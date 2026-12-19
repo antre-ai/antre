@@ -7,8 +7,9 @@ import { SelectField } from "../../components/ui/Select";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { formatDateTime, formatNumber } from "../../format";
 import { useTranslation } from "../../i18n";
+import { reasonOf } from "../../refusal";
 import type { ConnectorDataset, ConnectorRun, ConnectorRunStatus } from "../../types/connector";
-import { connectorRpc, errorText } from "./rpc";
+import { connectorRpc } from "./rpc";
 
 const ACTIVITY_LIMIT = 30;
 const POLL_INTERVAL_MS = 20_000;
@@ -49,7 +50,7 @@ export function ActivityTab({ datasets, refreshes }: ActivityTabProps): VNode {
 				setRuns(payload.runs);
 				setError(null);
 			} catch (caught: unknown) {
-				if (active) setError(errorText(caught));
+				if (active) setError(reasonOf(caught));
 			} finally {
 				if (active) setLoading(false);
 			}

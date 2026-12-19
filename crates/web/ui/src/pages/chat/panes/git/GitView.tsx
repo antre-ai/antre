@@ -4,11 +4,13 @@
 // the commit box and the pull request. Push, pull request creation and
 // worktree removal only ever run from a click here.
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { Badge } from "../../../../components/ui/Badge";
 import { Button } from "../../../../components/ui/Button";
+import { RetryNotice } from "../../../../components/ui/Failures";
 import { Icon } from "../../../../components/ui/Icon";
 import { IconButton } from "../../../../components/ui/IconButton";
+import { focusNext } from "../../../../components/ui/kept-focus";
 import { MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
 import { Notice } from "../../../../components/ui/Notice";
 import { PathText } from "../../../../components/ui/PathText";
@@ -17,11 +19,10 @@ import { TextAreaField } from "../../../../components/ui/Textarea";
 import { tipAttributes } from "../../../../components/ui/Tooltip";
 import { confirmAction } from "../../../../confirm";
 import { useTranslation } from "../../../../i18n";
+import { reasonOf } from "../../../../refusal";
 import { showToast } from "../../../../ui";
 import { ChangeMark } from "../ChangeMark";
 import { FileRow } from "../FileRow";
-import { recoverFocus } from "../focus";
-import { LoadError } from "../LoadError";
 import { PickProject } from "../PickProject";
 import { useAgentDraft } from "./agent-draft";
 import {
@@ -47,7 +48,6 @@ import {
 } from "./api";
 import { GitDiffView } from "./GitDiffView";
 import { PullRequestPanel } from "./PullRequestPanel";
-import { holdRowFocus } from "./row-focus";
 import { Section } from "./Section";
 
 interface Selection {
@@ -66,14 +66,21 @@ interface FileListProps {
 function FileList({ sessionKey, files, staged, selected, onSelect }: FileListProps) {
 	const { t } = useTranslation("git");
 	if (files.length === 0) return null;
-	const move = (button: HTMLElement, paths: string[]) => {
-		const giveFocusBack = holdRowFocus(button);
-		void stagePaths(sessionKey, paths, staged)
-			.then(giveFocusBack)
-			.catch((reason: Error) => showToast(reason.message, "error"));
+	const list = staged ? "staged" : "unstaged";
+	/** The same button of the next file takes the focus once this one has left the list, else the first file. */
+	const focusNextFile = (act: "move" | "discard", file?: GitFile) => {
+		const index = file ? files.indexOf(file) : -1;
+		const next = file && (files[index + 1] ?? files[index - 1]);
+		focusNext(
+			`.git-view [data-list="${list}"] [data-act="${act}"][data-path="${CSS.escape(next?.path ?? "")}"]`,
+			".git-view .side-file",
+		);
 	};
-	const discard = async (button: HTMLElement, file: GitFile) => {
-		const giveFocusBack = holdRowFocus(button);
+	const move = (paths: string[], file?: GitFile) => {
+		focusNextFile("move", file);
+		void stagePaths(sessionKey, paths, staged).catch((reason: Error) => showToast(reasonOf(reason), "error"));
+	};
+	const discard = async (file: GitFile) => {
 		const yes = await confirmAction({
 			title: t(file.untracked ? "discardNewConfirm" : "discardConfirm", { path: file.path }),
 			text: t(file.untracked ? "discardNewConfirmText" : "discardConfirmText"),
@@ -82,11 +89,11 @@ function FileList({ sessionKey, files, staged, selected, onSelect }: FileListPro
 		});
 		if (!yes) return;
 		try {
+			focusNextFile("discard", file);
 			await discardPaths(sessionKey, [file.path]);
-			giveFocusBack();
 			showToast(t(file.untracked ? "deleted" : "discarded", { path: file.path }), "success");
 		} catch (reason) {
-			showToast((reason as Error).message, "error");
+			showToast(reasonOf(reason), "error");
 		}
 	};
 	return (
@@ -94,21 +101,12 @@ function FileList({ sessionKey, files, staged, selected, onSelect }: FileListPro
 			title={staged ? t("stagedChanges") : t("unstagedChanges")}
 			count={files.length}
 			action={
-				<Button
-					variant="ghost"
-					size="sm"
-					onClick={(event) =>
-						move(
-							event.currentTarget,
-							files.map((file) => file.path),
-						)
-					}
-				>
+				<Button variant="ghost" size="sm" onClick={() => move(files.map((file) => file.path))}>
 					{staged ? t("unstageAll") : t("stageAll")}
 				</Button>
 			}
 		>
-			<ul className="side-changes">
+			<ul className="side-changes" data-list={list}>
 				{files.map((file) => {
 					const change = staged ? file.staged : file.unstaged;
 					const mark = file.untracked ? "untracked" : change;
@@ -127,13 +125,17 @@ function FileList({ sessionKey, files, staged, selected, onSelect }: FileListPro
 												icon={file.untracked ? "trash" : "rewind"}
 												tone="danger"
 												label={t(file.untracked ? "deletePath" : "discardFile", { path: file.path })}
-												onClick={(event) => void discard(event.currentTarget, file)}
+												data-act="discard"
+												data-path={file.path}
+												onClick={() => void discard(file)}
 											/>
 										)}
 										<IconButton
 											icon={staged ? "minus" : "plus"}
 											label={t(staged ? "unstageFile" : "stageFile", { path: file.path })}
-											onClick={(event) => move(event.currentTarget, [file.path])}
+											data-act="move"
+											data-path={file.path}
+											onClick={() => move([file.path], file)}
 										/>
 									</>
 								}
@@ -165,13 +167,11 @@ function CommitBox({ sessionKey, repo, step }: StepProps) {
 		written: message,
 		onUse: (text) => setMessage(commitMessage(text)),
 	});
-	const form = useRef<HTMLFormElement>(null);
 	const busy = committing || draft.busy;
 	const nothingStaged = hasStaged(repo) ? undefined : t("stageFirst");
 	const notReady = nothingStaged ?? (message.trim() ? undefined : t("messageFirst"));
 
 	const submit = async () => {
-		const view = form.current?.closest<HTMLElement>(".git-view");
 		setCommitting(true);
 		try {
 			const done = await commit(sessionKey, message);
@@ -179,9 +179,9 @@ function CommitBox({ sessionKey, repo, step }: StepProps) {
 			setMessage("");
 			draft.withdraw();
 			// The form goes away with the last file: the push comes next.
-			recoverFocus(() => view?.querySelector<HTMLElement>("[data-push]"));
+			focusNext(".git-view [data-push]");
 		} catch (reason) {
-			showToast((reason as Error).message, "error");
+			showToast(reasonOf(reason), "error");
 		} finally {
 			setCommitting(false);
 		}
@@ -191,7 +191,6 @@ function CommitBox({ sessionKey, repo, step }: StepProps) {
 	if (repo.files.length === 0) return null;
 	return (
 		<form
-			ref={form}
 			className="side-section"
 			aria-label={t("commit")}
 			onSubmit={(event) => {
@@ -255,7 +254,7 @@ function BranchBar({ sessionKey, repo, step }: StepProps) {
 		try {
 			await action();
 		} catch (reason) {
-			showToast((reason as Error).message, "error");
+			showToast(reasonOf(reason), "error");
 		} finally {
 			setBusy(null);
 		}
@@ -379,7 +378,7 @@ export function useRepository(sessionKey: string, visible: boolean) {
 			setError(null);
 			if (withPull && read?.branch) await refreshPull(sessionKey).catch(() => undefined);
 		} catch (reason) {
-			setError((reason as Error).message);
+			setError(reasonOf(reason));
 		}
 	};
 
@@ -402,7 +401,11 @@ export function GitView({ sessionKey, repository }: GitViewProps) {
 
 	useEffect(() => setSelected(null), [sessionKey]);
 
-	const failure = error ? <LoadError message={error} onRetry={() => void refresh(true)} /> : null;
+	const failure = error ? (
+		<RetryNotice compact className="side-pane__notice" onRetry={() => void refresh(true)}>
+			{error}
+		</RetryNotice>
+	) : null;
 	if (!repo)
 		return (
 			<div className="git-view" data-testid="git-view">
@@ -423,15 +426,13 @@ export function GitView({ sessionKey, repository }: GitViewProps) {
 	const steps = { sessionKey, repo, step: nextStep(repo, gitPulls.value[sessionKey]) };
 
 	return (
-		<div className="git-view" data-testid="git-view" tabIndex={-1}>
+		<div className="git-view" data-testid="git-view">
 			{failure}
 			<BranchBar {...steps} />
 			{repo.shared ? (
-				<div className="side-pane__notice">
-					<Notice tone="neutral" compact>
-						{t("sharedBranch")}
-					</Notice>
-				</div>
+				<Notice className="side-pane__notice" tone="neutral" compact>
+					{t("sharedBranch")}
+				</Notice>
 			) : null}
 			{repo.files.length === 0 ? <EmptyState compact title={t("clean")} /> : null}
 			<FileList sessionKey={sessionKey} files={staged} staged selected={selected} onSelect={setSelected} />

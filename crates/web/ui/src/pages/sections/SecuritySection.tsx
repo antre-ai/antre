@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../components/ui/Button";
 import { Actions, Card } from "../../components/ui/Card";
+import { RetryNotice, RowFailure } from "../../components/ui/Failures";
 import { InlineEdit } from "../../components/ui/InlineEdit";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
@@ -14,24 +15,12 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { refresh as refreshGon } from "../../gon";
 import { t as translate, useTranslation } from "../../i18n";
-import { detectPasskeyName } from "../../passkey-detect";
-import { prepareCreationOptions } from "../../webauthn-helpers";
+import { fetchAnswer, fetchOrThrow, reasonOf, responseReason, withReason } from "../../refusal";
+import { createPasskey, isIpAddress, relyingPartyOf } from "../../webauthn-helpers";
 import { rerender } from "./_shared";
-import { NotLoaded, Refused } from "./FailureNotice";
-import { focusRow } from "./focus-row";
-import { type Failure, fetchOrThrow, refusalText, toFailure } from "./refusal";
 import { ApiKeys } from "./security/ApiKeys";
 import { ExecAllowlist } from "./security/ExecAllowlist";
 import { UtcTime } from "./UtcTime";
-
-// ── b64/buf helpers (used by passkey registration) ──────────
-
-export function bufToB64(buf: ArrayBuffer): string {
-	const bytes = new Uint8Array(buf);
-	let str = "";
-	for (const b of bytes) str += String.fromCharCode(b);
-	return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 interface PasskeyEntry {
 	id: number;
@@ -64,8 +53,8 @@ export function SecuritySection(): VNode {
 	const [pkErr, setPkErr] = useState<string | null>(null);
 	const [pkLoading, setPkLoading] = useState(true);
 	const [editingPk, setEditingPk] = useState<number | null>(null);
-	const [pkFailure, setPkFailure] = useState<{ id: number; failure: Failure } | null>(null);
-	const [pkLoadFailure, setPkLoadFailure] = useState<Failure | null>(null);
+	const [pkRefused, setPkRefused] = useState<{ id: number; reason: string } | null>(null);
+	const [pkLoadError, setPkLoadError] = useState<string | null>(null);
 	/** Counts the readings of the list: only the last one asked is right about the last change. */
 	const pkReadings = useRef(0);
 	const [passkeyOrigins, setPasskeyOrigins] = useState<string[]>([]);
@@ -148,9 +137,9 @@ export function SecuritySection(): VNode {
 			if (reading !== pkReadings.current) return;
 			setPasskeys(read);
 			setHasPasskeys(read.length > 0);
-			setPkLoadFailure(null);
+			setPkLoadError(null);
 		} catch (error) {
-			if (reading === pkReadings.current) setPkLoadFailure(toFailure(t("security.passkeysLoadFailed"), error));
+			if (reading === pkReadings.current) setPkLoadError(reasonOf(error));
 		}
 		setPkLoading(false);
 		rerender();
@@ -159,7 +148,7 @@ export function SecuritySection(): VNode {
 	async function passwordRefusal(response: Response): Promise<string> {
 		if (response.status === 403) return t("security.currentPasswordWrong");
 		if (response.status === 423) return t("security.passwordNotOfVault");
-		return (await refusalText(response)) || t("security.passwordNotSaved");
+		return responseReason(response, t("security.passwordNotSaved"));
 	}
 
 	function onChangePw(e: Event): void {
@@ -180,7 +169,7 @@ export function SecuritySection(): VNode {
 		if (settingFirstPassword) deferNextPasswordChangedRedirect();
 		const payload: { new_password: string; current_password?: string } = { new_password: newPw };
 		if (hasPassword) payload.current_password = curPw;
-		fetch("/api/auth/password/change", {
+		fetchAnswer("/api/auth/password/change", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(payload),
@@ -227,7 +216,7 @@ export function SecuritySection(): VNode {
 			})
 			.catch((err: Error) => {
 				clearPasswordChangedRedirectDeferral();
-				setPwErr(err.message);
+				setPwErr(reasonOf(err));
 				setPwSaving(false);
 				setPwAwaitingReauth(false);
 				rerender();
@@ -238,41 +227,24 @@ export function SecuritySection(): VNode {
 		event.preventDefault();
 		setPkMsg(null);
 		setPkErr(null);
-		if (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) || location.hostname.startsWith("[")) {
+		if (isIpAddress()) {
 			setPkErr(t("security.passkeyRequiresDomain", { hostname: location.hostname }));
 			rerender();
 			return;
 		}
-		let requestedRpId: string | null = null;
-		fetch("/api/auth/passkey/register/begin", { method: "POST" })
+		let requestedRpId: string | undefined;
+		const failed = t("security.failedToAddPasskey");
+		fetchOrThrow("/api/auth/passkey/register/begin", { method: "POST" }, failed)
 			.then((r) => r.json())
-			.then((data: { options: { publicKey: Record<string, unknown> }; challenge_id: string }) => {
-				const pk = data.options.publicKey;
-				requestedRpId = (pk.rp as { id?: string })?.id || null;
-				const publicKey = prepareCreationOptions(pk);
-				return navigator.credentials
-					.create({ publicKey })
-					.then((cred) => ({ cred: cred as PublicKeyCredential, challengeId: data.challenge_id }));
+			.then((challenge) => {
+				requestedRpId = relyingPartyOf(challenge);
+				return createPasskey(challenge, pkName);
 			})
-			.then(({ cred, challengeId }: { cred: PublicKeyCredential; challengeId: string }) => {
-				const response = cred.response as AuthenticatorAttestationResponse;
-				const body = {
-					challenge_id: challengeId,
-					name: pkName.trim() || detectPasskeyName(cred),
-					credential: {
-						id: cred.id,
-						rawId: bufToB64(cred.rawId),
-						type: cred.type,
-						response: {
-							attestationObject: bufToB64(response.attestationObject),
-							clientDataJSON: bufToB64(response.clientDataJSON),
-						},
-					},
-				};
-				return fetch("/api/auth/passkey/register/finish", {
+			.then((passkey) => {
+				return fetchAnswer("/api/auth/passkey/register/finish", {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(body),
+					body: JSON.stringify(passkey),
 				});
 			})
 			.then((r) => {
@@ -291,13 +263,13 @@ export function SecuritySection(): VNode {
 						});
 					});
 				}
-				return refusalText(r).then((reason) => {
-					setPkErr(reason || t("security.failedToAddPasskey"));
+				return responseReason(r, failed).then((reason) => {
+					setPkErr(reason);
 					rerender();
 				});
 			})
 			.catch((err: Error) => {
-				let msg = err.message || t("security.failedToAddPasskey");
+				let msg = reasonOf(err, failed);
 				if (requestedRpId) {
 					msg += t("security.passkeyOriginDetails", { rpId: requestedRpId, origin: location.origin });
 				}
@@ -313,18 +285,18 @@ export function SecuritySection(): VNode {
 
 	function onCancelRename(id: number): void {
 		setEditingPk((current) => (current === id ? null : current));
-		setPkFailure((current) => (current?.id === id ? null : current));
+		setPkRefused((current) => (current?.id === id ? null : current));
 		rerender();
 	}
 
 	/** Resolves to whether one passkey was changed. Its row says why it was refused. */
 	async function changePasskey(id: number, init: RequestInit, failed: string): Promise<boolean> {
-		setPkFailure(null);
+		setPkRefused(null);
 		try {
 			await fetchOrThrow(`/api/auth/passkeys/${id}`, init);
 			return true;
 		} catch (error) {
-			setPkFailure({ id, failure: toFailure(failed, error) });
+			setPkRefused({ id, reason: withReason(failed, error) });
 			return false;
 		}
 	}
@@ -353,11 +325,9 @@ export function SecuritySection(): VNode {
 		if (!answer) return;
 		const failed = t("security.passkeyRemoveFailed", { name: passkey.name });
 		if (!(await changePasskey(passkey.id, { method: "DELETE" }, failed))) return;
-		await focusRow(document.getElementById(`passkey-${passkey.id}`), () => {
-			setPasskeys((current) => current.filter((other) => other.id !== passkey.id));
-			setHasPasskeys(passkeys.length > 1);
-			return loadPasskeys();
-		});
+		setPasskeys((current) => current.filter((other) => other.id !== passkey.id));
+		setHasPasskeys(passkeys.length > 1);
+		await loadPasskeys();
 		await refreshPasskeyHostStatus();
 		notifyAuthStatusChanged();
 		rerender();
@@ -377,20 +347,10 @@ export function SecuritySection(): VNode {
 		setResetBusy(true);
 		setResetErr(null);
 		rerender();
-		fetch("/api/auth/reset", { method: "POST" })
-			.then((r) => {
-				if (r.ok) {
-					window.location.reload();
-				} else {
-					return refusalText(r).then((reason) => {
-						setResetErr(reason || t("security.authNotRemoved"));
-						setResetBusy(false);
-						rerender();
-					});
-				}
-			})
-			.catch((err: Error) => {
-				setResetErr(err.message);
+		fetchOrThrow("/api/auth/reset", { method: "POST" }, t("security.authNotRemoved"))
+			.then(() => window.location.reload())
+			.catch((err: unknown) => {
+				setResetErr(reasonOf(err));
 				setResetBusy(false);
 				rerender();
 			});
@@ -525,7 +485,7 @@ export function SecuritySection(): VNode {
 										key={pk.id}
 										passkey={pk}
 										editing={editingPk === pk.id}
-										failure={pkFailure?.id === pk.id ? pkFailure.failure : null}
+										refused={pkRefused?.id === pk.id ? pkRefused.reason : null}
 										onStartRename={() => onStartRename(pk.id)}
 										onRename={(name) => void onConfirmRename(pk, name)}
 										onCancelRename={() => onCancelRename(pk.id)}
@@ -533,10 +493,14 @@ export function SecuritySection(): VNode {
 									/>
 								))}
 							</List>
-						) : pkLoadFailure ? null : (
+						) : pkLoadError ? null : (
 							<EmptyState compact title={t("security.noPasskeys")} />
 						)}
-						<NotLoaded failure={pkLoadFailure} onRetry={() => void loadPasskeys()} />
+						{pkLoadError ? (
+							<RetryNotice title={t("security.passkeysLoadFailed")} onRetry={() => void loadPasskeys()}>
+								{pkLoadError}
+							</RetryNotice>
+						) : null}
 						<form className="flex flex-col gap-4" onSubmit={onAddPasskey}>
 							<div className="flex flex-wrap items-end gap-x-2 gap-y-3">
 								<TextField
@@ -584,7 +548,7 @@ export function SecuritySection(): VNode {
 interface PasskeyRowProps {
 	passkey: PasskeyEntry;
 	editing: boolean;
-	failure: Failure | null;
+	refused: string | null;
 	onStartRename: () => void;
 	onRename: (name: string) => void;
 	onCancelRename: () => void;
@@ -592,11 +556,10 @@ interface PasskeyRowProps {
 }
 
 function PasskeyRow(props: PasskeyRowProps): VNode {
-	const { passkey, editing, failure, onStartRename, onRename, onCancelRename, onRemove } = props;
+	const { passkey, editing, refused, onStartRename, onRename, onCancelRename, onRemove } = props;
 	const rename = useRef<HTMLSpanElement>(null);
 	return (
 		<ListRow
-			id={`passkey-${passkey.id}`}
 			title={
 				editing ? (
 					<InlineEdit
@@ -623,8 +586,7 @@ function PasskeyRow(props: PasskeyRowProps): VNode {
 					</Button>
 				</>
 			}
-		>
-			{failure ? <Refused failure={failure} /> : null}
-		</ListRow>
+			error={refused ? <RowFailure>{refused}</RowFailure> : null}
+		/>
 	);
 }

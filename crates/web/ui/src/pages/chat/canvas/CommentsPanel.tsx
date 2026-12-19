@@ -5,17 +5,18 @@ import { Button } from "../../../components/ui/Button";
 import { Actions, Card } from "../../../components/ui/Card";
 import { CodeBlock } from "../../../components/ui/CodeBlock";
 import { IconButton } from "../../../components/ui/IconButton";
+import { focusNext } from "../../../components/ui/kept-focus";
 import { List, ListRow } from "../../../components/ui/List";
 import { Notice } from "../../../components/ui/Notice";
 import { TextAreaField } from "../../../components/ui/Textarea";
 import { tipAttributes } from "../../../components/ui/Tooltip";
 import { confirmAction } from "../../../confirm";
 import { t as translate, useTranslation } from "../../../i18n";
+import { reasonOf } from "../../../refusal";
 import { activeSessionKey } from "../../../stores/session-store";
 import { showToast } from "../../../ui";
 import { dispatchChatMessage } from "../chat-send";
 import { elementName, elementPhrase } from "./element-name";
-import { focusIsLost } from "./focus";
 import { commentsPrompt, elementLabel } from "./prompts";
 import {
 	activeDesign,
@@ -38,22 +39,24 @@ interface CommentsPanelProps {
 	/** Comment the frame asked to show (`pin.open`). */
 	focusedId: string | null;
 	onHighlight: (target: { mid?: string; selector?: string }) => void;
-	/** The control that had the focus here is gone, and nothing here is left to take it. */
-	onLeave: () => void;
 }
+
+/** The button of the toolbar that starts a comment: the keyboard goes on from it once the comments are gone. */
+export const COMMENT_TOOL_ID = "canvas-tool-comment";
+const focusCommentTool = () => focusNext(`#${COMMENT_TOOL_ID}`);
 
 /** The chat shows the message, or why it failed: a toast says it where the pane hides the chat. */
 async function sendToAgent(text: string, sent: string): Promise<boolean> {
 	const response = await dispatchChatMessage({ sessionKey: activeSessionKey.value, text });
 	if (coversChat()) {
 		if (response.ok) showToast(sent, "success");
-		else showToast(response.error?.message ?? translate("canvas:sendFailed"), "error");
+		else showToast(reasonOf(response.error, translate("canvas:sendFailed")), "error");
 	}
 	return response.ok;
 }
 
 /** Keyed by the picked element, so each pick starts with its own text. */
-function PendingCommentForm({ element, onLeave }: { element: PickedElement; onLeave: () => void }) {
+function PendingCommentForm({ element }: { element: PickedElement }) {
 	const { t } = useTranslation("canvas");
 	const draft = commentDraft(element);
 	const [body, setBody] = useState(draft ?? "");
@@ -67,11 +70,11 @@ function PendingCommentForm({ element, onLeave }: { element: PickedElement; onLe
 		setSaving(false);
 		if (!saved) return;
 		setBody("");
-		if (focusIsLost()) onLeave();
+		focusCommentTool();
 	};
 	const cancel = () => {
 		pendingComment.value = null;
-		onLeave();
+		focusCommentTool();
 	};
 	useEscape((event) => {
 		if (!formRef.current?.contains(event.target as Node)) return false;
@@ -190,27 +193,22 @@ function CommentPlace({ comment, number, onShow }: { comment: DesignComment; num
 	);
 }
 
-export function CommentsPanel({ focusedId, onHighlight, onLeave }: CommentsPanelProps) {
+export function CommentsPanel({ focusedId, onHighlight }: CommentsPanelProps) {
 	const { t } = useTranslation("canvas");
 	const list = comments.value;
 	const listRef = useRef<HTMLDivElement>(null);
-	const removed = useRef<{ id: string; index: number } | null>(null);
 	useEffect(() => {
 		if (!focusedId) return;
 		listRef.current?.querySelector(`[data-comment-id="${CSS.escape(focusedId)}"]`)?.scrollIntoView({
 			block: "nearest",
 		});
 	}, [focusedId]);
-	useEffect(() => {
-		const { current: gone } = removed;
-		if (!gone || list.some((comment) => comment.id === gone.id)) return;
-		removed.current = null;
-		if (!focusIsLost()) return;
-		const buttons = listRef.current?.querySelectorAll<HTMLElement>("[data-remove-comment]");
-		const next = buttons?.[Math.min(gone.index, buttons.length - 1)];
-		if (next) next.focus();
-		else onLeave();
-	}, [list]);
+	const remove = (index: number) => {
+		const next = list[index + 1] ?? list[index - 1];
+		if (next) focusNext(`[data-remove-comment="${CSS.escape(next.id)}"]`);
+		else focusCommentTool();
+		void removeComments([list[index].id]);
+	};
 	return (
 		<div className="flex flex-col gap-2" data-testid="canvas-comments">
 			<div className="canvas-news" aria-live="polite">
@@ -220,7 +218,6 @@ export function CommentsPanel({ focusedId, onHighlight, onLeave }: CommentsPanel
 				<PendingCommentForm
 					key={`${pendingComment.value.selector}@${pendingComment.value.rect.x},${pendingComment.value.rect.y}`}
 					element={pendingComment.value}
-					onLeave={onLeave}
 				/>
 			) : null}
 			{list.length > 0 ? (
@@ -247,10 +244,7 @@ export function CommentsPanel({ focusedId, onHighlight, onLeave }: CommentsPanel
 										tone="danger"
 										label={t("deleteComment", { n: index + 1 })}
 										data-remove-comment={comment.id}
-										onClick={() => {
-											removed.current = { id: comment.id, index };
-											void removeComments([comment.id]);
-										}}
+										onClick={() => remove(index)}
 									/>
 								}
 							/>
@@ -263,25 +257,19 @@ export function CommentsPanel({ focusedId, onHighlight, onLeave }: CommentsPanel
 }
 
 /** Always in sight under the preview, as under the changes of the agent. */
-export function CommentsFooter({ onLeave }: Pick<CommentsPanelProps, "onLeave">) {
+export function CommentsFooter() {
 	const { t } = useTranslation("canvas");
 	const [sending, setSending] = useState(false);
-	const emptied = useRef(false);
 	const list = comments.value;
 	const design = activeDesign.value;
 	const count = list.length;
-	useEffect(() => {
-		if (count > 0 || !emptied.current) return;
-		emptied.current = false;
-		if (focusIsLost()) onLeave();
-	}, [count]);
 	if (!(design && count > 0)) return null;
 	const send = async () => {
 		setSending(true);
 		const version = shownVersion.value ?? design.currentVersion;
 		const sent = await sendToAgent(commentsPrompt(design, version, list), t("commentsSent", { count }));
 		if (sent) {
-			emptied.current = true;
+			focusCommentTool();
 			await resolveSentComments(list);
 		}
 		setSending(false);
@@ -296,7 +284,7 @@ export function CommentsFooter({ onLeave }: Pick<CommentsPanelProps, "onLeave">)
 				tone: "danger",
 			}));
 		if (!answer) return;
-		emptied.current = true;
+		focusCommentTool();
 		await removeComments(list.map((comment) => comment.id));
 	};
 	return (

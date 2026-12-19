@@ -9,13 +9,13 @@ import { TextField } from "../components/ui/Input";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { completeProviderOAuth, startProviderOAuth } from "../provider-oauth";
+import { reasonOf } from "../refusal";
 import { LoginCode } from "./LoginCode";
 import { showModelChoice } from "./ModelChoice";
 import { showOutcome } from "./outcome";
 import { RefusalNotice } from "./RefusalNotice";
-import { refusalText } from "./refusal";
 import { isShown, type SetupStep, showStep } from "./setup";
-import { errorText, refreshProviderViews } from "./shared";
+import { refreshProviderViews } from "./shared";
 import type { ModelEntry, ProviderInfo } from "./types";
 
 const POLL_MS = 2000;
@@ -205,9 +205,9 @@ export function showOAuthSignIn(provider: ProviderInfo, onBack: () => void): voi
 		try {
 			const res = await completeProviderOAuth(provider.name, callback);
 			if (res?.ok) void finish();
-			else signIn.error.value = refusalText(res, "providers:modal.oauthCallbackFailed");
+			else signIn.error.value = reasonOf(res?.error, t("providers:modal.oauthCallbackFailed"));
 		} catch (error) {
-			signIn.error.value = errorText(error, "providers:modal.oauthCallbackFailed");
+			signIn.error.value = reasonOf(error, t("providers:modal.oauthCallbackFailed"));
 		} finally {
 			signIn.submitting.value = false;
 		}

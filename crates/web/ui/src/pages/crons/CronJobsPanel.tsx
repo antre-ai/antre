@@ -7,18 +7,17 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { PageHeader } from "../../components/ui/Card";
 import { Switch } from "../../components/ui/Checkbox";
+import { RetryNotice } from "../../components/ui/Failures";
 import { IconButton } from "../../components/ui/IconButton";
 import { List, ListRow } from "../../components/ui/List";
 import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
-import { Notice } from "../../components/ui/Notice";
 import { Page, Section } from "../../components/ui/Page";
 import { EmptyState } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { formatDateTime, formatNumber } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { useRowFocus } from "../../row-focus";
-import { refusalReason } from "../../rpc-error";
+import { reasonOf } from "../../refusal";
 import { modelStore } from "../../stores/model-store";
 import { showToast } from "../../ui";
 import { RunList, RunStatusBadge } from "./CronRuns";
@@ -104,7 +103,7 @@ function JobStatusBadge({ job }: { job: CronJob }): VNode | null {
 async function switchJob(job: CronJob, enabled: boolean): Promise<void> {
 	const res = await sendRpc("cron.update", { id: job.id, patch: { enabled } });
 	if (!res?.ok) {
-		showToast(t("crons:jobs.updateFailed", { name: job.name, error: refusalReason(res?.error) }), "error");
+		showToast(t("crons:jobs.updateFailed", { name: job.name, error: reasonOf(res?.error) }), "error");
 	}
 	refreshJobs();
 }
@@ -201,6 +200,7 @@ function RunHistory({ history, onClose }: RunHistoryProps): VNode {
 		<Section
 			id={HISTORY_ID}
 			tabIndex={-1}
+			data-opened
 			title={title}
 			actions={<IconButton icon="x" label={t("common:actions.close")} onClick={onClose} />}
 		>
@@ -224,7 +224,6 @@ export function CronJobsPanel(): VNode {
 	const jobs = cronJobs.value.filter((job) => !job.system);
 	useRunWatch(jobs);
 	const [historiesOpened, setHistoriesOpened] = useState(0);
-	const { listRef, leaving } = useRowFocus(jobs.map((job) => job.id));
 
 	async function onDelete(job: CronJob): Promise<void> {
 		const yes = await confirmAction({
@@ -234,10 +233,9 @@ export function CronJobsPanel(): VNode {
 			tone: "danger",
 		});
 		if (!yes) return;
-		leaving(job.id);
 		const res = await sendRpc("cron.remove", { id: job.id });
 		if (!res?.ok) {
-			showToast(t("crons:jobs.deleteFailed", { name: job.name, error: refusalReason(res?.error) }), "error");
+			showToast(t("crons:jobs.deleteFailed", { name: job.name, error: reasonOf(res?.error) }), "error");
 		} else if (runsHistory.value?.jobId === job.id) {
 			runsHistory.value = null;
 		}
@@ -247,14 +245,6 @@ export function CronJobsPanel(): VNode {
 	function openHistory(job: CronJob): void {
 		loadHistory(job);
 		setHistoriesOpened(historiesOpened + 1);
-	}
-
-	function closeHistory(): void {
-		const id = runsHistory.value?.jobId ?? "";
-		runsHistory.value = null;
-		listRef.current
-			?.querySelector<HTMLElement>(`[data-job-id="${CSS.escape(id)}"] button[aria-haspopup="menu"]`)
-			?.focus();
 	}
 
 	const addButton = (
@@ -273,34 +263,27 @@ export function CronJobsPanel(): VNode {
 	return (
 		<Page scrolls>
 			<PageHeader title={t("crons:jobs.title")} subtitle={statusLine()} actions={isEmpty ? undefined : addButton} />
-			{jobsError.value ? (
-				<Notice
-					tone="error"
-					actions={
-						<Button size="sm" onClick={refreshJobs}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
-					{jobsError.value}
-				</Notice>
+			{jobsError.value ? <RetryNotice onRetry={refreshJobs}>{jobsError.value}</RetryNotice> : null}
+			{jobs.length > 0 ? (
+				<List label={t("crons:jobs.title")}>
+					{jobs.map((job) => (
+						<CronJobRow key={job.id} job={job} onDelete={(gone) => void onDelete(gone)} onHistory={openHistory} />
+					))}
+				</List>
 			) : null}
-			<div ref={listRef}>
-				{jobs.length > 0 ? (
-					<List label={t("crons:jobs.title")}>
-						{jobs.map((job) => (
-							<CronJobRow key={job.id} job={job} onDelete={(gone) => void onDelete(gone)} onHistory={openHistory} />
-						))}
-					</List>
-				) : null}
-				{isEmpty ? (
-					<EmptyState icon="clock" title={t("crons:jobs.noCronJobs")} action={addButton}>
-						{t("crons:jobs.noCronJobsHint")}
-					</EmptyState>
-				) : null}
-			</div>
+			{isEmpty ? (
+				<EmptyState icon="clock" title={t("crons:jobs.noCronJobs")} action={addButton}>
+					{t("crons:jobs.noCronJobsHint")}
+				</EmptyState>
+			) : null}
 			{runsHistory.value ? (
-				<RunHistory key={historiesOpened} history={runsHistory.value} onClose={closeHistory} />
+				<RunHistory
+					key={historiesOpened}
+					history={runsHistory.value}
+					onClose={() => {
+						runsHistory.value = null;
+					}}
+				/>
 			) : null}
 		</Page>
 	);

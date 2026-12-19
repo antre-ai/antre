@@ -1,6 +1,5 @@
 import type { VNode } from "preact";
-import { useRef, useState } from "preact/hooks";
-import { focusListAfterRemoval } from "../../components/list-focus";
+import { useState } from "preact/hooks";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { ActionCards, type Choice } from "../../components/ui/ChoiceCards";
@@ -186,7 +185,6 @@ export function ConnectionsTab({
 	const { t } = useTranslation("connectors");
 	const [editing, setEditing] = useState<ConnectorAccount | ConnectorKind | null>(null);
 	const [testing, setTesting] = useState<ConnectorAccount | null>(null);
-	const listBox = useRef<HTMLDivElement>(null);
 
 	function source(kind: ConnectorKind, title: string, hint: string): Choice<ConnectorKind> {
 		const blocker = available.includes(kind)
@@ -212,31 +210,28 @@ export function ConnectionsTab({
 			t("connections.removed"),
 		);
 		if (refused) showToast(refused, "error");
-		else focusListAfterRemoval(listBox.current);
 	}
 
 	return (
 		<div className="flex flex-col gap-6">
-			<div ref={listBox} tabIndex={-1}>
-				{accounts.length === 0 ? (
-					<EmptyState icon="plug" title={t("connections.empty")}>
-						{t("connections.emptyHint")}
-					</EmptyState>
-				) : (
-					<List label={t("tabs.connections")}>
-						{accounts.map((account) => (
-							<ConnectionRow
-								key={account.id}
-								account={account}
-								channelSources={channelSources}
-								onTest={() => setTesting(account)}
-								onEdit={() => setEditing(account)}
-								onRemove={() => void remove(account)}
-							/>
-						))}
-					</List>
-				)}
-			</div>
+			{accounts.length === 0 ? (
+				<EmptyState icon="plug" title={t("connections.empty")}>
+					{t("connections.emptyHint")}
+				</EmptyState>
+			) : (
+				<List label={t("tabs.connections")}>
+					{accounts.map((account) => (
+						<ConnectionRow
+							key={account.id}
+							account={account}
+							channelSources={channelSources}
+							onTest={() => setTesting(account)}
+							onEdit={() => setEditing(account)}
+							onRemove={() => void remove(account)}
+						/>
+					))}
+				</List>
+			)}
 			<Section title={t("connections.addHeading")}>
 				<ActionCards
 					label={t("connections.addHeading")}

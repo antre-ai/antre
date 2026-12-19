@@ -6,6 +6,7 @@ import { ModelAccountSelect } from "../../components/AccountSelect";
 import { Button } from "../../components/ui/Button";
 import { ComboboxField } from "../../components/ui/Combobox";
 import { Dialog } from "../../components/ui/Dialog";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage } from "../../components/ui/Notice";
 import { SaveButton } from "../../components/ui/SaveButton";
@@ -14,12 +15,9 @@ import { TextAreaField } from "../../components/ui/Textarea";
 import * as gon from "../../gon";
 import { parseAgentsListPayload, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { refusalReason } from "../../rpc-error";
+import { reasonOf } from "../../refusal";
 import { models as modelsSig } from "../../stores/model-store";
 import { loadWebhooks, profiles, sourceLabel, type Webhook } from "./webhook-store";
-
-const NAME_FIELD = "webhookName";
-const SECRET_FIELD = "webhookSecret";
 
 interface WebhookDraft {
 	name: string;
@@ -121,27 +119,23 @@ interface WebhookDialogProps {
 export function WebhookDialog({ webhook, onClose }: WebhookDialogProps): VNode {
 	const isEdit = !!webhook;
 	const [draft, setDraft] = useState(() => draftOf(webhook));
-	const [missing, setMissing] = useState<typeof NAME_FIELD | typeof SECRET_FIELD | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const errors = useFormErrors("webhook");
 	const [saving, setSaving] = useState(false);
 
 	function change(patch: Partial<WebhookDraft>): void {
 		setDraft((current) => ({ ...current, ...patch }));
-		setMissing(null);
-		setError(null);
+		errors.clear();
 	}
 
 	const keepsSecret = !!webhook?.authConfig && draft.authMode === webhook.authMode;
 	const needsSecret = draft.authMode !== "none" && !keepsSecret;
 
 	async function save(): Promise<void> {
-		setError(null);
-		const field = draft.name.trim() ? (needsSecret && !draft.secret.trim() ? SECRET_FIELD : null) : NAME_FIELD;
-		setMissing(field);
-		if (field) {
-			document.getElementById(field)?.focus();
-			return;
-		}
+		const wrong = {
+			name: draft.name.trim() ? null : t("settings:webhooks.nameRequired"),
+			secret: needsSecret && !draft.secret.trim() ? t("settings:webhooks.secretRequired") : null,
+		};
+		if (!errors.accept(wrong)) return;
 		setSaving(true);
 		const params = paramsOf(draft, isEdit);
 		const res = await sendRpc(
@@ -150,7 +144,7 @@ export function WebhookDialog({ webhook, onClose }: WebhookDialogProps): VNode {
 		);
 		setSaving(false);
 		if (!res?.ok) {
-			setError(t("settings:webhooks.saveFailed", { error: refusalReason(res?.error) }));
+			errors.refuse(t("settings:webhooks.saveFailed", { error: reasonOf(res?.error) }));
 			return;
 		}
 		onClose();
@@ -163,7 +157,7 @@ export function WebhookDialog({ webhook, onClose }: WebhookDialogProps): VNode {
 			onClose={onClose}
 			title={isEdit ? t("settings:webhooks.editTitle") : t("settings:webhooks.createTitle")}
 			onSubmit={() => void save()}
-			message={<FormMessage error={error} />}
+			message={<FormMessage error={errors.refusal} />}
 			footer={
 				<>
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
@@ -176,9 +170,8 @@ export function WebhookDialog({ webhook, onClose }: WebhookDialogProps): VNode {
 			}
 		>
 			<TextField
-				id={NAME_FIELD}
+				{...errors.field("name")}
 				label={t("settings:webhooks.name")}
-				error={missing === NAME_FIELD ? t("settings:webhooks.nameRequired") : undefined}
 				required
 				placeholder={t("settings:webhooks.namePlaceholder")}
 				value={draft.name}
@@ -208,11 +201,10 @@ export function WebhookDialog({ webhook, onClose }: WebhookDialogProps): VNode {
 			/>
 			{draft.authMode === "none" ? null : (
 				<TextField
-					id={SECRET_FIELD}
+					{...errors.field("secret")}
 					type="password"
 					label={t("settings:webhooks.secret")}
 					hint={keepsSecret ? t("settings:webhooks.secretKept") : undefined}
-					error={missing === SECRET_FIELD ? t("settings:webhooks.secretRequired") : undefined}
 					required={needsSecret}
 					value={draft.secret}
 					onInput={(secret) => change({ secret })}

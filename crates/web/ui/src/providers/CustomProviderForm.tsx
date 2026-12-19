@@ -7,11 +7,11 @@ import { TextField } from "../components/ui/Input";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { providerBaseUrlError, validateProviderKey } from "../provider-validation";
+import { reasonOf } from "../refusal";
 import { showConfigured, showModelChoice } from "./ModelChoice";
 import { RefusalNotice } from "./RefusalNotice";
-import { refusalText } from "./refusal";
 import { focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
-import { errorText, refreshProviderViews } from "./shared";
+import { refreshProviderViews } from "./shared";
 import type { AddCustomPayload, ModelEntry, ProviderInfo } from "./types";
 import {
 	advance,
@@ -118,7 +118,7 @@ export function showCustomProviderForm(onBack: () => void): void {
 		}
 		const saved = await sendRpc("providers.save_model", { provider: providerName, model });
 		if (!saved?.ok) {
-			refuse(refusalText(saved, "providers:modal.saveModelsFailed"));
+			refuse(reasonOf(saved?.error, t("providers:modal.saveModelsFailed")));
 			return;
 		}
 		refreshProviderViews();
@@ -128,7 +128,7 @@ export function showCustomProviderForm(onBack: () => void): void {
 	async function add(request: CustomRequest): Promise<void> {
 		const res = await sendRpc<AddCustomPayload>("providers.add_custom", { ...request });
 		if (res?.ok && res.payload) await addModels(res.payload, request);
-		else refuse(refusalText(res, "providers:custom.addFailed"));
+		else refuse(reasonOf(res?.error, t("providers:custom.addFailed")));
 	}
 
 	async function save(): Promise<void> {
@@ -150,7 +150,7 @@ export function showCustomProviderForm(onBack: () => void): void {
 		try {
 			await add({ baseUrl, apiKey, model: form.model.value.trim() || null });
 		} catch (error) {
-			refuse(errorText(error, "providers:custom.addFailed"));
+			refuse(reasonOf(error, t("providers:custom.addFailed")));
 		} finally {
 			form.busy.value = false;
 		}

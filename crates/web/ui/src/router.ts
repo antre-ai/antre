@@ -6,6 +6,8 @@ import { sendRpc } from "./helpers";
 import { routes, settingsPath } from "./routes";
 import * as S from "./state";
 
+export { sessionPath } from "./session-path";
+
 interface PageEntry {
 	init: (container: HTMLElement, param?: string | null) => void;
 	teardown: () => void;
@@ -30,9 +32,6 @@ export let currentPrefix: string | null = null;
 /** True while a chat session is the page on screen. */
 export const chatPageOpen = signal(false);
 
-export function sessionPath(key: string): string {
-	return `/chats/${key.replace(/:/g, "/")}`;
-}
 const pageContent = S.$("pageContent")!;
 const sessionsPanel = S.$("sessionsPanel")!;
 

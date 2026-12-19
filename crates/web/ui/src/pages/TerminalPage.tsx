@@ -5,8 +5,8 @@
 
 import type { ITerminalOptions } from "@xterm/xterm";
 import { createRef, render } from "preact";
-import { localizedApiErrorMessage } from "../helpers";
 import { t } from "../i18n";
+import { fetchOrThrow, reasonOf } from "../refusal";
 import { followTheme, terminalColours } from "../terminal-theme";
 import type { StateText, StatusLevel, WindowInfo } from "./terminal/view";
 import * as view from "./terminal/view";
@@ -216,10 +216,8 @@ function applyWindowsState(payload: WindowsPayload, preferred: string | null): v
 
 /** Asks the windows of the host, or a new one with a POST. */
 async function askTerminalWindows(init: RequestInit, failure: string): Promise<WindowsPayload> {
-	const response = await fetch("/api/terminal/windows", init);
-	const payload: WindowsPayload = await response.json().catch(() => ({}));
-	if (!response.ok) throw new Error(localizedApiErrorMessage(payload as never, failure));
-	return payload;
+	const response = await fetchOrThrow("/api/terminal/windows", init, failure);
+	return response.json().catch(() => ({}));
 }
 
 async function refreshTerminalWindows(opts?: { preferredWindowId?: string | null; silent?: boolean }): Promise<void> {
@@ -233,7 +231,7 @@ async function refreshTerminalWindows(opts?: { preferredWindowId?: string | null
 		if (pendingWindowId && view.activeWindowId.value === pendingWindowId) pendingWindowId = null;
 		if (!view.persistent.value) clearWindowsRefreshTimer();
 	} catch (e) {
-		if (!opts?.silent) setStatus((e as Error)?.message || t("common:errors.terminalRefreshFailed"), "error");
+		if (!opts?.silent) setStatus(reasonOf(e, t("common:errors.terminalRefreshFailed")), "error");
 	}
 }
 
@@ -357,7 +355,7 @@ async function createTerminalWindow(): Promise<void> {
 		if (xterm) xterm.reset();
 		connectTerminalSocket();
 	} catch (e) {
-		setStatus((e as Error)?.message || t("common:errors.createTabFailed"), "error");
+		setStatus(reasonOf(e, t("common:errors.createTabFailed")), "error");
 	} finally {
 		view.creatingWindow.value = false;
 	}
@@ -715,7 +713,7 @@ export async function initTerminal(container: HTMLElement): Promise<void> {
 		await refreshTerminalWindows({ silent: true });
 		if (_container === container) connectTerminalSocket();
 	} catch (err) {
-		setConnection((err as Error).message || t("common:errors.terminalInitFailed"), "error");
+		setConnection(reasonOf(err, t("common:errors.terminalInitFailed")), "error");
 	}
 }
 

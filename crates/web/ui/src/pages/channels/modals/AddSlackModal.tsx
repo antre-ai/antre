@@ -5,11 +5,9 @@ import type { VNode } from "preact";
 import { useEffect } from "preact/hooks";
 
 import {
-	addChannel,
 	buildSlackEndpoint,
 	defaultTeamsBaseUrl,
 	normalizeBaseUrlForWebhook,
-	parseChannelConfigPatch,
 	type SlackEndpoint,
 } from "../../../channel-utils";
 import { CopyField } from "../../../components/ui/CopyButton";
@@ -17,27 +15,19 @@ import { Field, Fieldset } from "../../../components/ui/Field";
 import { TextField } from "../../../components/ui/Input";
 import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { ChannelType, type RpcError } from "../../../types";
+import { ChannelType } from "../../../types";
+import { type ChannelConfig, connectionModeHint, finishDialog, slackInboundMode } from "../../ChannelsPage";
+import { GuideSteps, GuideText } from "../ChannelDialog";
 import {
-	type ChannelConfig,
-	connectionModeHint,
-	loadChannels,
-	showAddSlack,
-	slackInboundMode,
-} from "../../ChannelsPage";
-import { ChannelDialog, GuideSteps, GuideText } from "../ChannelDialog";
-import {
-	ADVANCED_FIELD,
-	AdvancedConfigPatchField,
 	AllowlistField,
-	applyModelToConfig,
 	ChoiceField,
 	DraftField,
 	PlacePolicyField,
 	SecretField,
 	SharedChannelFields,
 } from "../ChannelFields";
-import { failureReason, useFormErrors } from "../form-errors";
+import { ConnectDialog } from "../ConnectDialog";
+import { required, useChannelForm } from "../channel-form";
 import { fetchTailscaleStatus, funnelAddress, TUNNEL_LINKS } from "../public-address";
 
 /** Where Slack asks for each address, under the names of its own pages. */
@@ -92,10 +82,7 @@ function RequestUrls({ accountId, publicAddress }: RequestUrlsProps): VNode {
 }
 
 export function AddSlackModal(): VNode {
-	const errors = useFormErrors();
-	const saving = useSignal(false);
-	const addModel = useSignal("");
-	const addAccount = useSignal("");
+	const form = useChannelForm(ChannelType.Slack);
 	const dmPolicy = useSignal("allowlist");
 	const groupPolicy = useSignal("open");
 	const mentionMode = useSignal("mention");
@@ -109,36 +96,19 @@ export function AddSlackModal(): VNode {
 	const signingSecretDraft = useSignal("");
 	const publicAddress = useSignal(defaultTeamsBaseUrl());
 	const streamMode = useSignal("edit_in_place");
-	const advancedConfigPatch = useSignal("");
 
 	function onSubmit(): void {
 		const accountId = accountDraft.value.trim();
-		const botToken = botTokenDraft.value.trim();
-		if (!accountId) {
-			errors.blame("accountId", t("channels:form.accountIdRequired"));
-			return;
-		}
-		if (!botToken) {
-			errors.blame("botToken", t("channels:slack.botTokenRequired"));
-			return;
-		}
-		if (connectionMode.value === "socket_mode" && !appTokenDraft.value.trim()) {
-			errors.blame("appToken", t("channels:slack.appTokenRequired"));
-			return;
-		}
-		if (connectionMode.value === "events_api" && !signingSecretDraft.value.trim()) {
-			errors.blame("signingSecret", t("channels:slack.signingSecretRequired"));
-			return;
-		}
-		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
-		if (!advancedPatch.ok) {
-			errors.blame(ADVANCED_FIELD, advancedPatch.error);
-			return;
-		}
-		errors.clear();
-		saving.value = true;
-		const addConfig: ChannelConfig = {
-			bot_token: botToken,
+		const bySocket = connectionMode.value === "socket_mode";
+		const wrong = {
+			accountId: required(accountId, t("channels:form.accountIdRequired")),
+			botToken: required(botTokenDraft.value, t("channels:slack.botTokenRequired")),
+			appToken: bySocket ? required(appTokenDraft.value, t("channels:slack.appTokenRequired")) : null,
+			signingSecret: bySocket ? null : required(signingSecretDraft.value, t("channels:slack.signingSecretRequired")),
+		};
+		if (!form.check(wrong)) return;
+		const config: ChannelConfig = {
+			bot_token: botTokenDraft.value.trim(),
 			app_token: appTokenDraft.value.trim(),
 			connection_mode: connectionMode.value,
 			dm_policy: dmPolicy.value,
@@ -148,58 +118,15 @@ export function AddSlackModal(): VNode {
 			channel_allowlist: channelAllowlistItems.value,
 			stream_mode: streamMode.value,
 		};
-		if (connectionMode.value === "events_api") {
-			addConfig.signing_secret = signingSecretDraft.value.trim();
-		}
-		if (apiBaseUrlDraft.value.trim()) {
-			addConfig.api_base_url = apiBaseUrlDraft.value.trim();
-		}
-		applyModelToConfig(addConfig, addModel.value, addAccount.value);
-		Object.assign(addConfig, advancedPatch.value);
-		if (addConfig.stream_mode === "native") {
-			addConfig.thread_replies = true;
-			addConfig.rich_blocks = false;
-		}
-		addChannel(ChannelType.Slack, accountId, addConfig).then((res: unknown) => {
-			saving.value = false;
-			const r = res as { ok?: boolean; error?: RpcError } | undefined;
-			if (r?.ok) {
-				showAddSlack.value = false;
-				addModel.value = "";
-				addAccount.value = "";
-				dmPolicy.value = "allowlist";
-				groupPolicy.value = "open";
-				mentionMode.value = "mention";
-				allowlistItems.value = [];
-				channelAllowlistItems.value = [];
-				accountDraft.value = "";
-				botTokenDraft.value = "";
-				appTokenDraft.value = "";
-				apiBaseUrlDraft.value = "";
-				signingSecretDraft.value = "";
-				publicAddress.value = defaultTeamsBaseUrl();
-				connectionMode.value = "socket_mode";
-				streamMode.value = "edit_in_place";
-				advancedConfigPatch.value = "";
-				loadChannels();
-			} else {
-				errors.refuse(failureReason(r?.error, t("common:errors.slackFailed")));
-			}
+		if (!bySocket) config.signing_secret = signingSecretDraft.value.trim();
+		if (apiBaseUrlDraft.value.trim()) config.api_base_url = apiBaseUrlDraft.value.trim();
+		void form.connect(accountId, config).then((connected) => {
+			if (connected) finishDialog(ChannelType.Slack);
 		});
 	}
 
 	return (
-		<ChannelDialog
-			open={showAddSlack.value}
-			onClose={() => {
-				showAddSlack.value = false;
-			}}
-			title={t("channels:slack.connect")}
-			submitLabel={saving.value ? t("common:status.connecting") : t("channels:slack.connect")}
-			busy={saving.value}
-			errors={errors}
-			onSubmit={onSubmit}
-		>
+		<ConnectDialog type={ChannelType.Slack} title={t("channels:slack.connect")} form={form} onSubmit={onSubmit}>
 			<Notice tone="neutral" title={t("channels:slack.guideTitle")} data-testid="slack-setup-guide">
 				<GuideSteps
 					steps={[
@@ -283,8 +210,7 @@ export function AddSlackModal(): VNode {
 				type={ChannelType.Slack}
 				dmPolicy={dmPolicy}
 				mentionMode={mentionMode}
-				addModel={addModel}
-				addAccount={addAccount}
+				form={form}
 				allowlistItems={allowlistItems}
 			/>
 			<AllowlistField
@@ -292,7 +218,6 @@ export function AddSlackModal(): VNode {
 				items={channelAllowlistItems}
 				example="C0123456789"
 			/>
-			<AdvancedConfigPatchField patch={advancedConfigPatch} />
-		</ChannelDialog>
+		</ConnectDialog>
 	);
 }

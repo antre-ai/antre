@@ -3,18 +3,17 @@
 import { type Signal, signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { Badge } from "../components/ui/Badge";
-import { Button } from "../components/ui/Button";
+import { RetryNotice } from "../components/ui/Failures";
 import { List, ListRow } from "../components/ui/List";
-import { Notice } from "../components/ui/Notice";
 import { Loading } from "../components/ui/States";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { reasonOf } from "../refusal";
 import { showApiKeyForm } from "./ApiKeyForm";
 import { showCustomProviderForm } from "./CustomProviderForm";
 import { showLocalModels } from "./LocalModels";
 import { localizeProviderNames } from "./names";
 import { showOAuthSignIn } from "./OAuthSignIn";
-import { refusalText } from "./refusal";
 import { showStep } from "./setup";
 import type { ProviderInfo } from "./types";
 
@@ -37,17 +36,9 @@ function ProviderList({ providers, error }: ProviderListProps): VNode {
 	const list = providers.value;
 	if (error.value) {
 		return (
-			<Notice
-				tone="error"
-				title={t("providers:failedToLoadProviders")}
-				actions={
-					<Button size="sm" icon="refresh" onClick={openProviderModal}>
-						{t("common:actions.retry")}
-					</Button>
-				}
-			>
+			<RetryNotice title={t("providers:failedToLoadProviders")} onRetry={openProviderModal}>
 				{error.value}
-			</Notice>
+			</RetryNotice>
 		);
 	}
 	if (!list) return <Loading />;
@@ -107,6 +98,6 @@ export function openProviderModal(): void {
 	});
 	void sendRpc<ProviderInfo[]>("providers.available", {}).then((res) => {
 		if (res?.ok) providers.value = sortProviders(localizeProviderNames(res.payload || []));
-		else error.value = refusalText(res, "providers:failedToLoadProviders");
+		else error.value = reasonOf(res?.error, t("providers:failedToLoadProviders"));
 	});
 }

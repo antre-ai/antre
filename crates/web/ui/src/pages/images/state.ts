@@ -1,8 +1,8 @@
 // What the Sandboxes page shows and asks of the server, shared by its tabs.
 
 import { signal } from "@preact/signals";
-import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";
+import { answerReason, fetchAnswer, fetchOrThrow, reasonOf } from "../../refusal";
 import { sandboxInfo } from "../../signals";
 import type { SandboxGonInfo } from "../../types/gon";
 
@@ -128,8 +128,7 @@ export const backendsFailed = signal(false);
 export async function fetchAvailableBackends(): Promise<void> {
 	backendsFailed.value = false;
 	try {
-		const response = await fetch("/api/sandbox/available-backends");
-		if (!response.ok) throw new Error(response.statusText);
+		const response = await fetchOrThrow("/api/sandbox/available-backends");
 		const data = await response.json();
 		availableBackendsList.value = data.backends || [];
 		defaultBackendId.value = data.default || "auto";
@@ -161,34 +160,17 @@ export function blockedWithoutRuntime(): string | undefined {
 	return sandboxRuntimeAvailable() ? undefined : t("images:noRuntimeHint");
 }
 
-async function responseErrorMessage(response: Response, fallback: string): Promise<string> {
-	try {
-		const payload = await response.json();
-		return localizedApiErrorMessage(payload, fallback);
-	} catch {
-		try {
-			const text = await response.text();
-			return text || fallback;
-		} catch {
-			return fallback;
-		}
-	}
-}
-
 export function fetchImages(): void {
 	loading.value = true;
-	fetch("/api/images/cached")
-		.then(async (r) => {
-			if (!r.ok) throw new Error(await responseErrorMessage(r, r.statusText));
-			return r.json();
-		})
+	fetchOrThrow("/api/images/cached")
+		.then((r) => r.json())
 		.then((data) => {
 			images.value = data.images || [];
 			imageListError.value = "";
 		})
 		.catch((e: Error) => {
 			images.value = [];
-			imageListError.value = t("images:imagesFailed", { error: e.message });
+			imageListError.value = t("images:imagesFailed", { error: reasonOf(e) });
 		})
 		.finally(() => {
 			loading.value = false;
@@ -198,10 +180,10 @@ export function fetchImages(): void {
 /** What went wrong, or "" when the server did it. */
 async function failureOf(path: string, init: RequestInit): Promise<string> {
 	try {
-		const response = await fetch(path, init);
-		return response.ok ? "" : await responseErrorMessage(response, response.statusText || `HTTP ${response.status}`);
+		await fetchOrThrow(path, init);
+		return "";
 	} catch (error) {
-		return (error as Error).message;
+		return reasonOf(error);
 	}
 }
 
@@ -222,7 +204,7 @@ export async function deleteAllImages(): Promise<void> {
 
 function doBuild(name: string, base: string, pkgs: string[]): void {
 	buildOutcome.value = { tone: "busy", text: t("images:build.buildingImage") };
-	fetch("/api/images/build", {
+	fetchAnswer("/api/images/build", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ name, base, packages: pkgs }),
@@ -232,7 +214,7 @@ function doBuild(name: string, base: string, pkgs: string[]): void {
 			if (data.error) {
 				buildOutcome.value = {
 					tone: "error",
-					text: localizedApiErrorMessage(data, t("common:errors.buildImageFailed")),
+					text: answerReason(data, t("common:errors.buildImageFailed")),
 				};
 			} else {
 				buildOutcome.value = { tone: "ok", text: t("images:build.builtTag", { tag: data.tag }) };
@@ -242,7 +224,7 @@ function doBuild(name: string, base: string, pkgs: string[]): void {
 			}
 		})
 		.catch((e: Error) => {
-			buildOutcome.value = { tone: "error", text: e.message };
+			buildOutcome.value = { tone: "error", text: reasonOf(e) };
 		})
 		.finally(() => {
 			building.value = false;
@@ -300,11 +282,8 @@ export function buildImage(): void {
 
 export function fetchContainers(): void {
 	loadingContainers.value = true;
-	fetch("/api/sandbox/containers")
-		.then(async (r) => {
-			if (!r.ok) throw new Error(await responseErrorMessage(r, r.statusText));
-			return r.json();
-		})
+	fetchOrThrow("/api/sandbox/containers")
+		.then((r) => r.json())
 		.then((data) => {
 			containers.value = data.containers || [];
 			containerError.value = "";
@@ -313,7 +292,7 @@ export function fetchContainers(): void {
 		.catch((e: Error) => {
 			containers.value = [];
 			// Without an engine the page already says what is missing.
-			if (sandboxRuntimeAvailable()) containerListError.value = t("images:containersFailed", { error: e.message });
+			if (sandboxRuntimeAvailable()) containerListError.value = t("images:containersFailed", { error: reasonOf(e) });
 		})
 		.finally(() => {
 			loadingContainers.value = false;
@@ -379,18 +358,11 @@ export function fetchSharedHomeConfig(): void {
 	sharedHomeLoading.value = true;
 	sharedHomeErr.value = "";
 	sharedHomeMsg.value = "";
-	fetch("/api/sandbox/shared-home")
-		.then(async (r) => {
-			if (!r.ok) {
-				throw new Error(await responseErrorMessage(r, t("common:errors.sharedFolderLoadFailed")));
-			}
-			return r.json();
-		})
-		.then((data) => {
-			applySharedHomeConfig(data);
-		})
+	fetchOrThrow("/api/sandbox/shared-home", undefined, t("common:errors.sharedFolderLoadFailed"))
+		.then((r) => r.json())
+		.then(applySharedHomeConfig)
 		.catch((e: Error) => {
-			sharedHomeErr.value = e.message;
+			sharedHomeErr.value = reasonOf(e);
 		})
 		.finally(() => {
 			sharedHomeLoading.value = false;
@@ -401,20 +373,16 @@ export function saveSharedHomeConfig(): void {
 	sharedHomeSaving.value = true;
 	sharedHomeErr.value = "";
 	sharedHomeMsg.value = "";
-	fetch("/api/sandbox/shared-home", {
+	const init = {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({
 			enabled: sharedHomeEnabled.value,
 			path: sharedHomePath.value || "",
 		}),
-	})
-		.then(async (r) => {
-			if (!r.ok) {
-				throw new Error(await responseErrorMessage(r, t("common:errors.sharedFolderSaveFailed")));
-			}
-			return r.json();
-		})
+	};
+	fetchOrThrow("/api/sandbox/shared-home", init, t("common:errors.sharedFolderSaveFailed"))
+		.then((r) => r.json())
 		.then((data) => {
 			applySharedHomeConfig(data?.config || {});
 			sharedHomeMsg.value = t("images:sharedSaved");
@@ -428,7 +396,7 @@ export function saveSharedHomeConfig(): void {
 			}
 		})
 		.catch((e: Error) => {
-			sharedHomeErr.value = e.message;
+			sharedHomeErr.value = reasonOf(e);
 		})
 		.finally(() => {
 			sharedHomeSaving.value = false;
@@ -437,31 +405,27 @@ export function saveSharedHomeConfig(): void {
 
 export function fetchRemoteBackends(): void {
 	remoteErr.value = "";
-	fetch("/api/sandbox/remote-backends")
-		.then(async (r) => {
-			if (!r.ok) throw new Error(await responseErrorMessage(r, t("common:errors.remoteBackendLoadFailed")));
-			return r.json() as Promise<RemoteBackendsConfig>;
-		})
-		.then((data) => {
+	fetchOrThrow("/api/sandbox/remote-backends", undefined, t("common:errors.remoteBackendLoadFailed"))
+		.then((r) => r.json())
+		.then((data: RemoteBackendsConfig) => {
 			remoteConfig.value = data;
 			vercelProjectId.value = data.vercel?.project_id || "";
 			vercelTeamId.value = data.vercel?.team_id || "";
 			daytonaApiUrl.value = data.daytona?.api_url || "https://app.daytona.io/api";
 		})
 		.catch((e: Error) => {
-			remoteErr.value = e.message;
+			remoteErr.value = reasonOf(e);
 		});
 }
 
 async function putRemoteBackend(backend: string, config: Record<string, unknown>): Promise<void> {
-	const response = await fetch("/api/sandbox/remote-backends", {
+	const init = {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ backend, config }),
-	});
-	if (!response.ok) {
-		throw new Error(await responseErrorMessage(response, t("common:errors.remoteBackendSaveFailed")));
-	}
+	};
+	const failed = t("common:errors.remoteBackendSaveFailed");
+	const response = await fetchOrThrow("/api/sandbox/remote-backends", init, failed);
 	const data = await response.json();
 	if (data?.config) remoteConfig.value = data.config;
 }
@@ -476,7 +440,7 @@ export async function saveRemoteBackend(backend: string, config: Record<string, 
 		vercelToken.value = "";
 		daytonaApiKey.value = "";
 	} catch (error) {
-		remoteErr.value = (error as Error).message;
+		remoteErr.value = reasonOf(error);
 	} finally {
 		remoteSaving.value = "";
 	}
@@ -487,17 +451,17 @@ export async function saveDefaultImage(image: string): Promise<void> {
 	defaultImageSaved.value = false;
 	defaultImageError.value = "";
 	try {
-		const response = await fetch("/api/images/default", {
+		const init = {
 			method: "PUT",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ image: image.trim() || null }),
-		});
-		if (!response.ok) throw new Error(await responseErrorMessage(response, t("common:errors.saveFailed")));
+		};
+		const response = await fetchOrThrow("/api/images/default", init, t("common:errors.saveFailed"));
 		const data = await response.json();
 		defaultImage.value = data.image;
 		defaultImageSaved.value = true;
 	} catch (error) {
-		defaultImageError.value = (error as Error).message;
+		defaultImageError.value = reasonOf(error);
 	} finally {
 		savingDefault.value = false;
 	}
@@ -515,7 +479,7 @@ export async function changeDefaultBackend(id: string): Promise<void> {
 		backendSaved.value = id;
 	} catch (error) {
 		defaultBackendId.value = former;
-		backendError.value = (error as Error).message;
+		backendError.value = reasonOf(error);
 	} finally {
 		backendSaving.value = false;
 	}

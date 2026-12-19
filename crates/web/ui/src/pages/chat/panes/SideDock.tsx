@@ -9,6 +9,7 @@
 import { ActionCards } from "../../../components/ui/ChoiceCards";
 import { IconButton } from "../../../components/ui/IconButton";
 import { Kbd } from "../../../components/ui/Kbd";
+import { focusNext, keepFocus } from "../../../components/ui/kept-focus";
 import { contextMenuTrigger, MenuButton, type MenuItem, type MenuSpec } from "../../../components/ui/Menu";
 import { ResizeHandle } from "../../../components/ui/ResizeHandle";
 import { EmptyState } from "../../../components/ui/States";
@@ -108,7 +109,7 @@ function PaneChooser() {
 						onSelect={(id) => {
 							choices.find((choice) => choice.id === id)?.select();
 							// The card that had the focus is gone: its tab takes it.
-							requestAnimationFrame(() => document.getElementById(`${TABS}-tab-${id}`)?.focus());
+							focusNext(`#${CSS.escape(`${TABS}-tab-${id}`)}`);
 						}}
 					/>
 				}
@@ -130,6 +131,7 @@ export function SideDock() {
 
 	return (
 		<aside
+			ref={keepFocus}
 			className="side-dock"
 			style={{ "--dock-width": `${dockWidth.value}px` }}
 			aria-label={t("dockLabel")}

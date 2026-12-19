@@ -7,9 +7,9 @@ import { onEvent } from "../events";
 import { formatBytes } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { reasonOf } from "../refusal";
 import type { RpcResponse } from "../types";
 import { showFailure, showOutcome } from "./outcome";
-import { refusalText } from "./refusal";
 import { isShown, type SetupStep, showStep } from "./setup";
 import { refreshProviderViews } from "./shared";
 import type { LocalLlmDownloadPayload, ProviderInfo } from "./types";
@@ -149,6 +149,6 @@ export function showModelDownloadProgress(
 	}
 	void request.then((res) => {
 		if (res?.ok) poll();
-		else fail(refusalText(res, "providers:localModels.configureFailed"));
+		else fail(reasonOf(res?.error, t("providers:localModels.configureFailed")));
 	});
 }

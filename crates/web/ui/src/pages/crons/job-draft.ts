@@ -1,5 +1,6 @@
 // A scheduled job as the fields of its form: what they start with, what is wrong, what is sent.
 
+import type { FieldErrors } from "../../components/ui/form-errors";
 import { t } from "../../i18n";
 import type { CronJob, CronPayload, CronSchedule, NamedSession } from "./cron-store";
 
@@ -29,14 +30,6 @@ export interface JobDraft {
 	sandboxImage: string;
 	deleteAfterRun: boolean;
 	enabled: boolean;
-}
-
-/** The fields that can be wrong. */
-export type DraftField = "name" | ScheduleKind | "tz" | "message" | "channel" | "chatId";
-
-export interface DraftProblem {
-	field: DraftField;
-	text: string;
 }
 
 export const NEW_JOB: JobDraft = {
@@ -140,35 +133,35 @@ function isTimezone(name: string): boolean {
 /** "@daily", or five fields; the server also takes seconds and years. */
 const CRON_SHAPE = /^(@\w+|\S+(\s+\S+){4,6})$/;
 
-function scheduleProblem(draft: JobDraft): DraftProblem | null {
+function scheduleProblem(draft: JobDraft): FieldErrors | null {
 	if (draft.scheduleKind === "at") {
 		const at = new Date(draft.at).getTime();
-		if (Number.isNaN(at)) return { field: "at", text: t("crons:modal.atRequired") };
+		if (Number.isNaN(at)) return { at: t("crons:modal.atRequired") };
 		// The server takes a past date, and never runs the job.
-		return at > Date.now() ? null : { field: "at", text: t("crons:modal.atPast") };
+		return at > Date.now() ? null : { at: t("crons:modal.atPast") };
 	}
 	if (draft.scheduleKind === "every") {
-		return parseInt(draft.everySeconds, 10) > 0 ? null : { field: "every", text: t("crons:modal.everyRequired") };
+		return parseInt(draft.everySeconds, 10) > 0 ? null : { every: t("crons:modal.everyRequired") };
 	}
 	const expr = draft.cron.trim();
-	if (!expr) return { field: "cron", text: t("crons:modal.cronRequired") };
-	if (!CRON_SHAPE.test(expr)) return { field: "cron", text: t("crons:modal.cronWrong") };
+	if (!expr) return { cron: t("crons:modal.cronRequired") };
+	if (!CRON_SHAPE.test(expr)) return { cron: t("crons:modal.cronWrong") };
 	const tz = draft.timezone.trim();
-	return !tz || isTimezone(tz) ? null : { field: "tz", text: t("crons:modal.tzWrong") };
+	return !tz || isTimezone(tz) ? null : { tz: t("crons:modal.tzWrong") };
 }
 
-function deliveryProblem(draft: JobDraft): DraftProblem | null {
+function deliveryProblem(draft: JobDraft): FieldErrors | null {
 	if (draft.payloadKind !== "agentTurn" || !draft.deliver) return null;
-	if (!draft.channel) return { field: "channel", text: t("crons:jobs.channelRequired") };
-	return draft.chatId.trim() ? null : { field: "chatId", text: t("crons:jobs.chatIdRequired") };
+	if (!draft.channel) return { channel: t("crons:jobs.channelRequired") };
+	return draft.chatId.trim() ? null : { chatId: t("crons:jobs.chatIdRequired") };
 }
 
 /** The first wrong field, in the order of the form. */
-export function problemOf(draft: JobDraft, original: CronJob | null): DraftProblem | null {
-	if (!draft.name.trim()) return { field: "name", text: t("crons:modal.nameRequired") };
+export function problemOf(draft: JobDraft, original: CronJob | null): FieldErrors | null {
+	if (!draft.name.trim()) return { name: t("crons:modal.nameRequired") };
 	const problem = keepsSchedule(draft, original) ? null : scheduleProblem(draft);
 	if (problem) return problem;
-	if (!draft.message.trim()) return { field: "message", text: t("crons:modal.messageRequired") };
+	if (!draft.message.trim()) return { message: t("crons:modal.messageRequired") };
 	return deliveryProblem(draft);
 }
 

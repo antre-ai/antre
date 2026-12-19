@@ -2,15 +2,16 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { RetryNotice } from "../../components/ui/Failures";
+import { type FieldErrors, useFormErrors } from "../../components/ui/form-errors";
 import { Page } from "../../components/ui/Page";
 import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import { confirmAction } from "../../confirm";
 import * as gon from "../../gon";
 import { t } from "../../i18n";
+import { fetchOrThrow, reasonOf } from "../../refusal";
 import { showToast } from "../../ui";
-import { focusRow } from "./focus-row";
-import { type Failure, fetchOrThrow, toFailure } from "./refusal";
-import type { Outcome, SshField, SshPlace } from "./ssh/outcome";
+import type { Outcome, SshPlace } from "./ssh/outcome";
 import { type KeyDrafts, type KeyImport, type SshKeyEntry, SshKeys } from "./ssh/SshKeys";
 import { failureReason, type SshTargetEntry, SshTargets, type TargetDraft, type TestResult } from "./ssh/SshTargets";
 
@@ -57,8 +58,9 @@ function readPort(text: string): number | null {
 export function SshSection(): VNode {
 	const [keys, setKeys] = useState<SshKeyEntry[] | null>(null);
 	const [targets, setTargets] = useState<SshTargetEntry[] | null>(null);
-	const [loadFailure, setLoadFailure] = useState<Failure | null>(null);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
+	const errors = useFormErrors("ssh");
 	const [busyAction, setBusyAction] = useState("");
 	const [keyDrafts, setKeyDrafts] = useState<KeyDrafts>({ generateName: "", toImport: NO_IMPORT });
 	const [draft, setDraft] = useState<TargetDraft>({
@@ -94,11 +96,11 @@ export function SshSection(): VNode {
 			const data: { keys?: SshKeyEntry[]; targets?: SshTargetEntry[] } = await response.json();
 			setKeys(data.keys || []);
 			setTargets(data.targets || []);
-			setLoadFailure(null);
+			setLoadError(null);
 			const firstKey = data.keys?.[0];
 			if (firstKey) setDraft((current) => (current.keyId ? current : { ...current, keyId: String(firstKey.id) }));
 		} catch (error) {
-			setLoadFailure(toFailure(t("settings:ssh.loadFailed"), error));
+			setLoadError(reasonOf(error));
 		}
 	}
 
@@ -116,20 +118,21 @@ export function SshSection(): VNode {
 			if (success) setOutcome({ place, success });
 			return true;
 		} catch (error) {
-			setOutcome({ place, failure: toFailure(failed, error) });
+			setOutcome({ place, refused: { failed, reason: reasonOf(error) } });
 			return false;
 		} finally {
 			setBusyAction((current) => (current === busy ? "" : current));
 		}
 	}
 
-	function refuse(place: SshPlace, field: SshField, reason: string): void {
-		setOutcome({ place, wrong: { field, reason } });
+	function check(wrong: FieldErrors): boolean {
+		setOutcome(null);
+		return errors.accept(wrong);
 	}
 
 	async function onGenerateKey(): Promise<void> {
 		const name = keyDrafts.generateName.trim();
-		if (!name) return refuse("generate", "generateName", t("settings:ssh.keyNameRequired"));
+		if (!check({ generateName: name ? null : t("settings:ssh.keyNameRequired") })) return;
 		const done = await act({
 			place: "generate",
 			busy: "generate-key",
@@ -146,8 +149,11 @@ export function SshSection(): VNode {
 	async function onImportKey(): Promise<void> {
 		const { privateKey, passphrase } = keyDrafts.toImport;
 		const name = keyDrafts.toImport.name.trim();
-		if (!name) return refuse("import", "importName", t("settings:ssh.keyNameRequired"));
-		if (!privateKey.trim()) return refuse("import", "privateKey", t("settings:ssh.privateKeyRequired"));
+		const wrong = {
+			importName: name ? null : t("settings:ssh.keyNameRequired"),
+			privateKey: privateKey.trim() ? null : t("settings:ssh.privateKeyRequired"),
+		};
+		if (!check(wrong)) return;
 		const done = await act({
 			place: "import",
 			busy: "import-key",
@@ -180,10 +186,8 @@ export function SshSection(): VNode {
 			run: async () => {
 				await fetchOrThrow(`/api/ssh/keys/${entry.id}`, { method: "DELETE" });
 				showToast(t("settings:ssh.keyDeleted"), "success");
-				await focusRow(document.getElementById(`ssh-key-${entry.id}`), () => {
-					setKeys((current) => current?.filter((other) => other.id !== entry.id) ?? null);
-					return load();
-				});
+				setKeys((current) => current?.filter((other) => other.id !== entry.id) ?? null);
+				await load();
 				return undefined;
 			},
 		});
@@ -195,10 +199,13 @@ export function SshSection(): VNode {
 		const port = readPort(draft.port);
 		const managed = draft.authMode === "managed";
 		const keyId = managed && draft.keyId ? Number.parseInt(draft.keyId, 10) : null;
-		if (!label) return refuse("target", "label", t("settings:ssh.labelRequired"));
-		if (!target) return refuse("target", "host", t("settings:ssh.targetRequired"));
-		if (Number.isNaN(port)) return refuse("target", "port", t("settings:ssh.portInvalid"));
-		if (managed && !keyId) return refuse("target", "key", t("settings:ssh.chooseKey"));
+		const wrong = {
+			label: label ? null : t("settings:ssh.labelRequired"),
+			host: target ? null : t("settings:ssh.targetRequired"),
+			port: Number.isNaN(port) ? t("settings:ssh.portInvalid") : null,
+			key: managed && !keyId ? t("settings:ssh.chooseKey") : null,
+		};
+		if (!check(wrong)) return;
 		const isFirst = targets?.length === 0;
 		const done = await act({
 			place: "target",
@@ -224,8 +231,11 @@ export function SshSection(): VNode {
 	async function onScanCreateTargetHost(): Promise<void> {
 		const target = draft.target.trim();
 		const port = readPort(draft.port);
-		if (!target) return refuse("scan", "host", t("settings:ssh.targetRequiredScan"));
-		if (Number.isNaN(port)) return refuse("scan", "port", t("settings:ssh.portInvalid"));
+		const wrong = {
+			host: target ? null : t("settings:ssh.targetRequiredScan"),
+			port: Number.isNaN(port) ? t("settings:ssh.portInvalid") : null,
+		};
+		if (!check(wrong)) return;
 		await act({
 			place: "scan",
 			busy: "scan-create-target",
@@ -253,10 +263,8 @@ export function SshSection(): VNode {
 			run: async () => {
 				await fetchOrThrow(`/api/ssh/targets/${entry.id}`, { method: "DELETE" });
 				showToast(t("settings:ssh.targetDeleted"), "success");
-				await focusRow(document.getElementById(`ssh-target-${entry.id}`), () => {
-					setTargets((current) => current?.filter((other) => other.id !== entry.id) ?? null);
-					return load();
-				});
+				setTargets((current) => current?.filter((other) => other.id !== entry.id) ?? null);
+				await load();
 				return undefined;
 			},
 		});
@@ -324,6 +332,11 @@ export function SshSection(): VNode {
 	}
 
 	const [sshTab, setSshTab] = useState("keys");
+	const loadNotice = loadError ? (
+		<RetryNotice title={t("settings:ssh.loadFailed")} onRetry={load}>
+			{loadError}
+		</RetryNotice>
+	) : null;
 
 	return (
 		<Page
@@ -353,6 +366,7 @@ export function SshSection(): VNode {
 				active={sshTab}
 				onChange={(tab) => {
 					setOutcome(null);
+					errors.clear();
 					setSshTab(tab);
 				}}
 			/>
@@ -367,11 +381,10 @@ export function SshSection(): VNode {
 							forget("toImport" in part ? "import" : "generate");
 							changeKeyDrafts(part);
 						}}
-						onReload={load}
 						onGenerate={onGenerateKey}
 						onImport={onImportKey}
 						onDelete={onDeleteKey}
-						{...{ keys, loadFailure, busyAction, outcome }}
+						{...{ keys, loadNotice, busyAction, outcome, errors }}
 					/>
 				) : (
 					<SshTargets
@@ -380,7 +393,6 @@ export function SshSection(): VNode {
 							forget("target", "scan");
 							changeDraft(part);
 						}}
-						onReload={load}
 						onScan={onScanCreateTargetHost}
 						onSubmit={onCreateTarget}
 						onTest={onTestTarget}
@@ -388,7 +400,7 @@ export function SshSection(): VNode {
 						onClearPin={onClearTargetPin}
 						onMakeDefault={onSetDefaultTarget}
 						onDelete={onDeleteTarget}
-						{...{ draft, keys, targets, loadFailure, busyAction, outcome }}
+						{...{ draft, keys, targets, loadNotice, busyAction, outcome, errors }}
 					/>
 				)}
 			</TabPanel>

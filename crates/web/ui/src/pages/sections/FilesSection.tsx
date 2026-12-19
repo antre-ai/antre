@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { Disclosure } from "../../components/ui/Disclosure";
+import { RetryNotice } from "../../components/ui/Failures";
 import { DropArea, FileButton } from "../../components/ui/Files";
 import { IconButton } from "../../components/ui/IconButton";
 import { Notice } from "../../components/ui/Notice";
@@ -10,13 +11,13 @@ import { Page } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
 import { type Answer, confirmAction, type Question } from "../../confirm";
 import { t } from "../../i18n";
+import { reasonOf } from "../../refusal";
 import { showToast } from "../../ui";
 import {
 	bufferDownload,
 	deleteEntry,
 	downloadFile,
 	type FileEntry,
-	failureReason,
 	isConflict,
 	kindAt,
 	listEntries,
@@ -28,7 +29,6 @@ import { FilePathNav } from "./files/FilePathNav";
 import { FilesTable } from "./files/FilesTable";
 import { joinPath } from "./files/paths";
 import { createFolders, type UploadFailure, uploadFiles } from "./files/uploads";
-import { focusRow } from "./focus-row";
 
 interface SaveFileHandle {
 	createWritable(): Promise<WritableStream<Uint8Array>>;
@@ -116,7 +116,7 @@ export function FilesSection(): VNode {
 			setLoadError(null);
 		} catch (refusal) {
 			if (controller.signal.aborted) return;
-			setLoadError(failureReason(refusal));
+			setLoadError(reasonOf(refusal));
 		}
 		setLoading(false);
 	}
@@ -148,7 +148,7 @@ export function FilesSection(): VNode {
 		for (const { item, error } of refused) {
 			const name = item.relativePath;
 			if (!isConflict(error)) {
-				failures.push({ name, reason: failureReason(error) });
+				failures.push({ name, reason: reasonOf(error) });
 				continue;
 			}
 			const path = joinPath(destination, name);
@@ -157,7 +157,7 @@ export function FilesSection(): VNode {
 				await uploadFile(path, item.file, true, signal);
 				replaced += 1;
 			} catch (refusal) {
-				failures.push({ name, reason: failureReason(refusal) });
+				failures.push({ name, reason: reasonOf(refusal) });
 			}
 		}
 		return { replaced, failures };
@@ -196,7 +196,7 @@ export function FilesSection(): VNode {
 		}
 	}
 
-	async function removeEntry(entry: FileEntry, row: Element | null): Promise<void> {
+	async function removeEntry(entry: FileEntry): Promise<void> {
 		const { name } = entry;
 		const folder = entry.kind === "directory";
 		const confirmed = await ask({
@@ -210,11 +210,11 @@ export function FilesSection(): VNode {
 		try {
 			await deleteEntry(entry.path, folder);
 		} catch (refusal) {
-			setFailure({ title: t("settings:files.deleteNamedFailed", { name }), reason: failureReason(refusal) });
+			setFailure({ title: t("settings:files.deleteNamedFailed", { name }), reason: reasonOf(refusal) });
 			return;
 		}
 		showToast(t("settings:files.deleted", { name }), "success");
-		await focusRow(row, refresh);
+		await refresh();
 	}
 
 	async function startDownload(entry: FileEntry): Promise<void> {
@@ -244,7 +244,7 @@ export function FilesSection(): VNode {
 			if (refusal instanceof Error && refusal.name === "AbortError") return;
 			setFailure({
 				title: t("settings:files.downloadNamedFailed", { name: entry.name }),
-				reason: failureReason(refusal),
+				reason: reasonOf(refusal),
 			});
 		}
 	}
@@ -254,7 +254,7 @@ export function FilesSection(): VNode {
 		try {
 			await uploadContents(await collectDroppedContents(data), destination);
 		} catch (refusal) {
-			setFailure({ title: t("settings:files.dropFailed"), reason: failureReason(refusal) });
+			setFailure({ title: t("settings:files.dropFailed"), reason: reasonOf(refusal) });
 		}
 	}
 
@@ -317,17 +317,9 @@ export function FilesSection(): VNode {
 					</Notice>
 				) : null}
 				{loadError ? (
-					<Notice
-						tone="error"
-						title={t("settings:files.loadFailed")}
-						actions={
-							<Button size="sm" busy={loading} onClick={() => void refresh()}>
-								{t("common:actions.retry")}
-							</Button>
-						}
-					>
+					<RetryNotice title={t("settings:files.loadFailed")} retrying={loading} onRetry={() => void refresh()}>
 						{loadError}
-					</Notice>
+					</RetryNotice>
 				) : null}
 
 				{loadError && !entries ? null : (
@@ -337,7 +329,7 @@ export function FilesSection(): VNode {
 						onDownload={(entry) => void startDownload(entry)}
 						onRename={(entry) => setEditor({ kind: "rename", entry })}
 						onMove={(entry) => setEditor({ kind: "move", entry })}
-						onDelete={(entry, row) => void removeEntry(entry, row)}
+						onDelete={(entry) => void removeEntry(entry)}
 					/>
 				)}
 

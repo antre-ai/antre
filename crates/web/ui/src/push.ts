@@ -5,7 +5,8 @@
  */
 
 import { t } from "./i18n";
-import { sessionPath } from "./router";
+import { fetchAnswer, reasonOf } from "./refusal";
+import { sessionPath } from "./session-path";
 import { activeSessionKey } from "./stores/session-store";
 
 let currentSubscription: PushSubscription | null = null;
@@ -261,7 +262,7 @@ function failure(reason: unknown, error: string): PushResult {
 	if (reason instanceof PushRegistrationError) {
 		return { success: false, error: t("settings:push.serverRefused", { status: reason.status }) };
 	}
-	return { success: false, error, detail: reason instanceof Error ? reason.message : String(reason) };
+	return { success: false, error, detail: reasonOf(reason) };
 }
 
 /** Post a subscription to the server, optionally replacing a rotated endpoint. */
@@ -272,7 +273,7 @@ async function registerWithServer(subscription: PushSubscription, replaces?: str
 		throw new Error("Push subscription is missing encryption keys");
 	}
 
-	const response = await fetch("/api/push/subscribe", {
+	const response = await fetchAnswer("/api/push/subscribe", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({
@@ -385,7 +386,7 @@ async function unsubscribeFromPushInner(): Promise<PushResult> {
 		await subscription.unsubscribe();
 
 		// Notify server
-		await fetch("/api/push/unsubscribe", {
+		await fetchAnswer("/api/push/unsubscribe", {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
@@ -538,7 +539,7 @@ export async function getPushStatus(): Promise<PushStatus | null> {
  */
 async function removeSubscriptionInner(endpoint: string): Promise<PushResult> {
 	try {
-		const response = await fetch("/api/push/unsubscribe", {
+		const response = await fetchAnswer("/api/push/unsubscribe", {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
@@ -588,7 +589,7 @@ interface TestNotificationResult extends PushResult {
 
 export async function sendTestNotification(): Promise<TestNotificationResult> {
 	try {
-		const response = await fetch("/api/push/test", { method: "POST" });
+		const response = await fetchAnswer("/api/push/test", { method: "POST" });
 		if (!response.ok) {
 			return {
 				success: false,

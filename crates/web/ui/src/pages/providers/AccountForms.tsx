@@ -64,6 +64,7 @@ export function AccountForm({ provider, initial, onDone }: AccountFormProps): VN
 	return (
 		<form
 			ref={form}
+			data-opened
 			tabIndex={-1}
 			aria-label={isNew ? t("providers:accounts.add") : t("providers:accounts.edit", { name: initial.label })}
 			className="flex flex-col gap-4 py-1"
@@ -131,6 +132,7 @@ export function LoginForm({ provider, title, onDone }: LoginFormProps): VNode {
 	return (
 		<form
 			ref={form}
+			data-opened
 			tabIndex={-1}
 			aria-label={title}
 			className="flex flex-col gap-4 py-1"

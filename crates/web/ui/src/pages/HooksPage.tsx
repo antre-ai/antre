@@ -10,6 +10,7 @@ import { Actions, PageHeader } from "../components/ui/Card";
 import { Switch } from "../components/ui/Checkbox";
 import { Disclosure } from "../components/ui/Disclosure";
 import { ExternalLink } from "../components/ui/ExternalLink";
+import { RetryNotice } from "../components/ui/Failures";
 import { useUniqueId } from "../components/ui/hooks";
 import { KeyValue, type KeyValueItem } from "../components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../components/ui/List";
@@ -23,8 +24,9 @@ import { TabBar, TabPanel } from "../components/ui/Tabs";
 import { TextAreaField } from "../components/ui/Textarea";
 import { onEvent } from "../events";
 import { formatDuration } from "../format";
-import { sendRpc } from "../helpers";
+import { readOrCall, sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { reasonOf } from "../refusal";
 import { showToast } from "../ui";
 
 interface Hook {
@@ -62,23 +64,13 @@ function showHooks(list: Hook[]): void {
 	listError.value = null;
 }
 
-async function listOverHttp(): Promise<Hook[] | null> {
-	try {
-		const res = await fetch("/api/hooks");
-		return res.ok ? ((await res.json()) as { hooks?: Hook[] } | null)?.hooks || [] : null;
-	} catch {
-		return null;
-	}
-}
-
 async function refreshHooks(): Promise<void> {
 	loading.value = true;
-	const list = await listOverHttp();
-	if (list) showHooks(list);
-	else {
-		const res = await sendRpc<{ hooks?: Hook[] }>("hooks.list", {});
-		if (res.ok) showHooks(res.payload?.hooks || []);
-		else listError.value = res.error?.message || t("common:errors.unknown");
+	try {
+		const answer = await readOrCall<{ hooks?: Hook[] } | null>("/api/hooks", "hooks.list");
+		showHooks(answer?.hooks ?? []);
+	} catch (error) {
+		listError.value = reasonOf(error);
 	}
 	loading.value = false;
 }
@@ -87,11 +79,7 @@ async function refreshHooks(): Promise<void> {
 async function setEnabled(hook: Hook, enabled: boolean): Promise<void> {
 	const res = await sendRpc(enabled ? "hooks.enable" : "hooks.disable", { name: hook.name });
 	if (res.ok) showToast(t(enabled ? "hooks:hookEnabled" : "hooks:hookDisabled", { name: hook.name }), "success");
-	else
-		showToast(
-			t("hooks:failedAction", { name: hook.name, error: res.error?.message || t("common:errors.unknown") }),
-			"error",
-		);
+	else showToast(t("hooks:failedAction", { name: hook.name, error: reasonOf(res.error) }), "error");
 }
 
 function StatusBadge({ hook }: { hook: Hook }): VNode {
@@ -262,10 +250,7 @@ function HookEditor({ hook, draft }: HookBodyProps): VNode {
 			dirty.value = false;
 			showToast(t("hooks:savedHook", { name: hook.name }), "success");
 		} else {
-			showToast(
-				t("hooks:failedToSave", { name: hook.name, error: res?.error?.message || t("common:errors.unknown") }),
-				"error",
-			);
+			showToast(t("hooks:failedToSave", { name: hook.name, error: reasonOf(res?.error) }), "error");
 		}
 	}
 
@@ -458,7 +443,7 @@ function HooksPageComponent(): VNode {
 		loading.value = true;
 		const res = await sendRpc("hooks.reload", {});
 		if (res?.ok) showToast(t("hooks:hooksReloaded"), "success");
-		else showToast(t("hooks:reloadFailed", { error: res?.error?.message || t("common:errors.unknown") }), "error");
+		else showToast(t("hooks:reloadFailed", { error: reasonOf(res?.error) }), "error");
 		await refreshHooks();
 	}
 
@@ -482,17 +467,9 @@ function HooksPageComponent(): VNode {
 				</div>
 			</Disclosure>
 			{listError.value ? (
-				<Notice
-					tone="error"
-					title={t("hooks:listFailed")}
-					actions={
-						<Button size="sm" busy={loading.value} onClick={refreshHooks}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
+				<RetryNotice title={t("hooks:listFailed")} retrying={loading.value} onRetry={refreshHooks}>
 					{listError.value}
-				</Notice>
+				</RetryNotice>
 			) : null}
 			{hooks.value.length > 0 ? (
 				<List label={t("hooks:title")}>

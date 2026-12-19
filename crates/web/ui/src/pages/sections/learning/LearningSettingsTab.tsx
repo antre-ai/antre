@@ -4,14 +4,15 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Actions } from "../../../components/ui/Card";
 import { Checkbox } from "../../../components/ui/Checkbox";
+import { RetryNotice } from "../../../components/ui/Failures";
 import { TextField } from "../../../components/ui/Input";
 import { FormMessage, Notice } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
 import { SaveButton, useSaveState } from "../../../components/ui/SaveButton";
 import { Loading } from "../../../components/ui/States";
 import { useTranslation } from "../../../i18n";
+import { reasonOf } from "../../../refusal";
 import { type LearningConfig, learningApi } from "../../../stores/learning-store";
-import { LearningFailure } from "./LearningFailure";
 import { LearningModelField } from "./LearningModelField";
 
 function toNumber(value: string, fallback: number): number {
@@ -34,11 +35,17 @@ export function LearningSettingsTab(): VNode {
 				setConfig(view.config);
 				setRestartRequired(view.restartRequired);
 			})
-			.catch((err: Error) => setLoadError(err.message));
+			.catch((err: Error) => setLoadError(reasonOf(err)));
 	};
 	useEffect(load, []);
 
-	if (loadError) return <LearningFailure message={loadError} onRetry={load} />;
+	if (loadError) {
+		return (
+			<RetryNotice title={t("errors.load")} onRetry={load}>
+				{loadError}
+			</RetryNotice>
+		);
+	}
 	if (!config) return <Loading block />;
 
 	const set = (patch: Partial<LearningConfig>) => setConfig({ ...config, ...patch });
@@ -56,7 +63,7 @@ export function LearningSettingsTab(): VNode {
 			setRestartRequired(view.restartRequired);
 			save.flashSaved();
 		} catch (err) {
-			save.setError((err as Error).message);
+			save.setError(reasonOf(err));
 		} finally {
 			save.setSaving(false);
 		}

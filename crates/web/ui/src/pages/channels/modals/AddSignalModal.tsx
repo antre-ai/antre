@@ -3,18 +3,15 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
-import { addChannel, deriveSignalAccountId, parseChannelConfigPatch } from "../../../channel-utils";
+import { deriveSignalAccountId } from "../../../channel-utils";
 import { CodeBlock } from "../../../components/ui/CodeBlock";
 import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { ChannelType, type RpcError } from "../../../types";
-import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddSignal } from "../../ChannelsPage";
-import { ChannelDialog, GuideText } from "../ChannelDialog";
+import { ChannelType } from "../../../types";
+import { ConnectionModeHint, finishDialog } from "../../ChannelsPage";
+import { GuideText } from "../ChannelDialog";
 import {
-	ADVANCED_FIELD,
-	AdvancedConfigPatchField,
 	AllowlistField,
-	applyModelToConfig,
 	ChannelModelField,
 	DmPolicyField,
 	DraftField,
@@ -22,13 +19,11 @@ import {
 	PlacePolicyField,
 	SenderAllowlistField,
 } from "../ChannelFields";
-import { failureReason, useFormErrors } from "../form-errors";
+import { ConnectDialog } from "../ConnectDialog";
+import { required, useChannelForm } from "../channel-form";
 
 export function AddSignalModal(): VNode {
-	const errors = useFormErrors();
-	const saving = useSignal(false);
-	const addModel = useSignal("");
-	const addAccount = useSignal("");
+	const form = useChannelForm(ChannelType.Signal);
 	const allowlistItems = useSignal<string[]>([]);
 	const groupAllowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
@@ -36,77 +31,31 @@ export function AddSignalModal(): VNode {
 	const dmPolicy = useSignal("allowlist");
 	const groupPolicy = useSignal("disabled");
 	const mentionMode = useSignal("mention");
-	const advancedConfigPatch = useSignal("");
-
-	function reset(): void {
-		addModel.value = "";
-		addAccount.value = "";
-		allowlistItems.value = [];
-		groupAllowlistItems.value = [];
-		accountDraft.value = "";
-		httpUrlDraft.value = "http://127.0.0.1:8080";
-		dmPolicy.value = "allowlist";
-		groupPolicy.value = "disabled";
-		mentionMode.value = "mention";
-		advancedConfigPatch.value = "";
-		errors.clear();
-	}
 
 	function onSubmit(): void {
 		const account = accountDraft.value.trim();
-		const httpUrl = httpUrlDraft.value.trim();
-		if (!account) {
-			errors.blame("account", t("channels:signal.accountRequired"));
-			return;
-		}
-		if (!httpUrl) {
-			errors.blame("httpUrl", t("channels:signal.daemonRequired"));
-			return;
-		}
-		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
-		if (!advancedPatch.ok) {
-			errors.blame(ADVANCED_FIELD, advancedPatch.error);
-			return;
-		}
-		errors.clear();
-		saving.value = true;
-		const addConfig: ChannelConfig = {
-			http_url: httpUrl,
-			dm_policy: dmPolicy.value,
-			allowlist: allowlistItems.value,
-			group_policy: groupPolicy.value,
-			group_allowlist: groupAllowlistItems.value,
-			mention_mode: mentionMode.value,
+		const wrong = {
+			account: required(account, t("channels:signal.accountRequired")),
+			httpUrl: required(httpUrlDraft.value, t("channels:signal.daemonRequired")),
 		};
-		addConfig.account = account;
-		const accountId = deriveSignalAccountId(account);
-		applyModelToConfig(addConfig, addModel.value, addAccount.value);
-		Object.assign(addConfig, advancedPatch.value);
-		addChannel(ChannelType.Signal, accountId, addConfig).then((res: unknown) => {
-			saving.value = false;
-			const r = res as { ok?: boolean; error?: RpcError } | undefined;
-			if (r?.ok) {
-				showAddSignal.value = false;
-				reset();
-				loadChannels();
-			} else {
-				errors.refuse(failureReason(r?.error, t("common:errors.connectChannelFailed")));
-			}
-		});
+		if (!form.check(wrong)) return;
+		void form
+			.connect(deriveSignalAccountId(account), {
+				http_url: httpUrlDraft.value.trim(),
+				dm_policy: dmPolicy.value,
+				allowlist: allowlistItems.value,
+				group_policy: groupPolicy.value,
+				group_allowlist: groupAllowlistItems.value,
+				mention_mode: mentionMode.value,
+				account,
+			})
+			.then((connected) => {
+				if (connected) finishDialog(ChannelType.Signal);
+			});
 	}
 
 	return (
-		<ChannelDialog
-			open={showAddSignal.value}
-			onClose={() => {
-				showAddSignal.value = false;
-			}}
-			title={t("channels:signal.connect")}
-			submitLabel={saving.value ? t("common:status.connecting") : t("channels:signal.connect")}
-			busy={saving.value}
-			errors={errors}
-			onSubmit={onSubmit}
-		>
+		<ConnectDialog type={ChannelType.Signal} title={t("channels:signal.connect")} form={form} onSubmit={onSubmit}>
 			<Notice tone="neutral" title={t("channels:signal.requires")}>
 				<p className="text-small">
 					<GuideText text={t("channels:signal.intro")} links={{ link: "https://github.com/AsamK/signal-cli" }} />
@@ -137,14 +86,13 @@ export function AddSignalModal(): VNode {
 			<DmPolicyField policy={dmPolicy} />
 			<PlacePolicyField type={ChannelType.Signal} policy={groupPolicy} />
 			<MentionModeField type={ChannelType.Signal} policy={mentionMode} />
-			<ChannelModelField model={addModel} account={addAccount} />
+			<ChannelModelField model={form.model} account={form.account} />
 			<SenderAllowlistField type={ChannelType.Signal} items={allowlistItems} />
 			<AllowlistField
 				label={t("channels:signal.groupAllowlist")}
 				items={groupAllowlistItems}
 				placeholder={t("channels:signal.groupIdPlaceholder")}
 			/>
-			<AdvancedConfigPatchField patch={advancedConfigPatch} />
-		</ChannelDialog>
+		</ConnectDialog>
 	);
 }

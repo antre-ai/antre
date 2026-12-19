@@ -5,6 +5,7 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card, PageHeader } from "../../components/ui/Card";
 import { Disclosure } from "../../components/ui/Disclosure";
+import { RetryNotice } from "../../components/ui/Failures";
 import { SearchInput } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { List, ListRow } from "../../components/ui/List";
@@ -13,6 +14,7 @@ import { Page, Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { reasonOf } from "../../refusal";
 
 interface ToolEntry {
 	name?: string;
@@ -231,7 +233,7 @@ export function ToolsSection(): VNode {
 			const list = nodes.ok && Array.isArray(nodes.payload) ? nodes.payload : [];
 			setOverview({ context: context.payload || {}, nodes: list });
 		}
-		setFailure(context.ok ? null : context.error?.message || t("common:errors.unknown"));
+		setFailure(context.ok ? null : reasonOf(context.error));
 		setLoading(false);
 	}
 
@@ -251,17 +253,9 @@ export function ToolsSection(): VNode {
 				}
 			/>
 			{failure ? (
-				<Notice
-					tone="error"
-					title={t("settings:tools.loadFailed")}
-					actions={
-						<Button size="sm" busy={loading} onClick={load}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
+				<RetryNotice title={t("settings:tools.loadFailed")} retrying={loading} onRetry={load}>
 					{failure}
-				</Notice>
+				</RetryNotice>
 			) : null}
 			{overview ? <Overview {...overview} /> : failure ? null : <Loading block label={t("settings:tools.loading")} />}
 		</Page>

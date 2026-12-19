@@ -6,8 +6,8 @@
 // `external_agent_id`.
 
 import { computed, signal } from "@preact/signals";
-import { sendRpc } from "../helpers";
-import { refusalReason } from "../rpc-error";
+import { callRpc, sendRpc } from "../helpers";
+import { reasonOf } from "../refusal";
 import type { ExternalAgentInfo, ExternalSessionSummary } from "../types";
 import { type Session, sessionStore } from "./session-store";
 
@@ -47,7 +47,7 @@ export function sessionAgentName(session: Pick<Session, "external_agent_kind" | 
 export async function fetchExternalAgents(): Promise<ExternalAgentInfo[] | null> {
 	try {
 		const res = await sendRpc<ExternalAgentInfo[]>("external_agents.list", {});
-		externalAgentsError.value = res?.ok ? null : refusalReason(res?.error);
+		externalAgentsError.value = res?.ok ? null : reasonOf(res?.error);
 		if (!res?.ok) return null;
 		externalAgents.value = res.payload || [];
 		externalAgentsLoaded.value = true;
@@ -122,24 +122,20 @@ export async function startAgentSession(
 	options: StartAgentSessionOptions = {},
 ): Promise<StartedAgentSession> {
 	const sessionKey = newSessionKey();
-	const res = await sendRpc<{ imported?: number }>("external_agents.bind", {
+	const bound = await callRpc<{ imported?: number }>("external_agents.bind", {
 		sessionKey,
 		kind: agent.kind,
 		agentId: agent.agentId,
 		externalSessionId: options.externalSessionId,
 	});
-	if (!res?.ok) throw new Error(refusalReason(res?.error));
 	if (options.label) await sendRpc("sessions.patch", { key: sessionKey, label: options.label });
-	return { sessionKey, imported: res.payload?.imported || 0 };
+	return { sessionKey, imported: bound?.imported || 0 };
 }
 
 export async function listAgentSessions(agent: ExternalAgentInfo): Promise<ExternalSessionSummary[]> {
-	const res = await sendRpc<{ sessions: ExternalSessionSummary[] }>("external_agents.sessions", {
-		kind: agent.kind,
-		agentId: agent.agentId,
-	});
-	if (!res?.ok) throw new Error(refusalReason(res?.error));
-	return res.payload?.sessions || [];
+	const { kind, agentId } = agent;
+	const found = await callRpc<{ sessions?: ExternalSessionSummary[] }>("external_agents.sessions", { kind, agentId });
+	return found?.sessions || [];
 }
 
 export interface CustomAgentInput {
@@ -150,13 +146,11 @@ export interface CustomAgentInput {
 }
 
 export async function saveCustomAgent(input: CustomAgentInput): Promise<void> {
-	const res = await sendRpc("external_agents.custom.save", input);
-	if (!res?.ok) throw new Error(refusalReason(res?.error));
+	await callRpc("external_agents.custom.save", input);
 	await fetchExternalAgents();
 }
 
 export async function removeCustomAgent(id: string): Promise<void> {
-	const res = await sendRpc("external_agents.custom.remove", { id });
-	if (!res?.ok) throw new Error(refusalReason(res?.error));
+	await callRpc("external_agents.custom.remove", { id });
 	await fetchExternalAgents();
 }

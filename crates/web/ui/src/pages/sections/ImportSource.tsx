@@ -15,6 +15,7 @@ import { Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { reasonOf, withReason } from "../../refusal";
 
 /** The names used by `ImportCategory` and `ImportStatus` in the import crates. */
 type ReportCategory =
@@ -114,7 +115,7 @@ export function ImportSource<Scan extends { detected?: boolean }, Key extends st
 		sendRpc<Scan>(detectMethod, {}).then((res) => {
 			if (cancelled) return;
 			if (res?.ok) setScan(res.payload ?? null);
-			else setError(`${t("settings:importer.scanFailed", { product })}\n${res?.error?.serverMessage ?? ""}`.trim());
+			else setError(withReason(t("settings:importer.scanFailed", { product }), res?.error));
 			setLoading(false);
 		});
 		return () => {
@@ -129,7 +130,7 @@ export function ImportSource<Scan extends { detected?: boolean }, Key extends st
 		sendRpc<ImportReport>(importMethod, selection).then((res) => {
 			setImporting(false);
 			if (res?.ok) setReport(res.payload ?? {});
-			else setError(res?.error?.serverMessage || res?.error?.message || t("settings:importer.failed"));
+			else setError(reasonOf(res?.error, t("settings:importer.failed")));
 		});
 	}
 

@@ -4,32 +4,20 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect } from "preact/hooks";
 
-import {
-	addChannel,
-	buildTeamsEndpoint,
-	defaultTeamsBaseUrl,
-	generateWebhookSecretHex,
-	parseChannelConfigPatch,
-	validateChannelFields,
-} from "../../../channel-utils";
+import { buildTeamsEndpoint, defaultTeamsBaseUrl, generateWebhookSecretHex } from "../../../channel-utils";
 import { Button } from "../../../components/ui/Button";
 import { CopyField } from "../../../components/ui/CopyButton";
 import { ExternalLink } from "../../../components/ui/ExternalLink";
 import { Field } from "../../../components/ui/Field";
 import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { ChannelType, type RpcError } from "../../../types";
-import { type ChannelConfig, loadChannels, showAddTeams, type TailscaleStatus } from "../../ChannelsPage";
-import { ChannelDialog, GuideSteps, GuideText } from "../ChannelDialog";
-import {
-	ADVANCED_FIELD,
-	AdvancedConfigPatchField,
-	applyModelToConfig,
-	DraftField,
-	SecretField,
-	SharedChannelFields,
-} from "../ChannelFields";
-import { failureReason, useFormErrors } from "../form-errors";
+import { answerReason, fetchAnswer, reasonOf } from "../../../refusal";
+import { ChannelType } from "../../../types";
+import { type ChannelConfig, finishDialog, type TailscaleStatus } from "../../ChannelsPage";
+import { GuideSteps, GuideText } from "../ChannelDialog";
+import { DraftField, SecretField, SharedChannelFields } from "../ChannelFields";
+import { ConnectDialog } from "../ConnectDialog";
+import { required, useChannelForm } from "../channel-form";
 import { fetchTailscaleStatus, funnelAddress, TUNNEL_LINKS } from "../public-address";
 
 interface PublicUrlNoticeProps {
@@ -72,10 +60,7 @@ function PublicUrlNotice({ status, enabling, onEnableFunnel }: PublicUrlNoticePr
 }
 
 export function AddTeamsModal(): VNode {
-	const errors = useFormErrors();
-	const saving = useSignal(false);
-	const addModel = useSignal("");
-	const addAccount = useSignal("");
+	const form = useChannelForm(ChannelType.MsTeams);
 	const dmPolicy = useSignal("allowlist");
 	const mentionMode = useSignal("mention");
 	const allowlistItems = useSignal<string[]>([]);
@@ -87,7 +72,6 @@ export function AddTeamsModal(): VNode {
 	const tsStatus = useSignal<TailscaleStatus | null>(null);
 	const tsLoading = useSignal(true);
 	const enablingFunnel = useSignal(false);
-	const advancedConfigPatch = useSignal("");
 
 	useEffect(() => {
 		void fetchTailscaleStatus().then((status) => {
@@ -100,8 +84,8 @@ export function AddTeamsModal(): VNode {
 
 	function onEnableFunnel(): void {
 		enablingFunnel.value = true;
-		errors.clear();
-		fetch("/api/tailscale/configure", {
+		form.errors.clear();
+		fetchAnswer("/api/tailscale/configure", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ mode: "funnel" }),
@@ -114,12 +98,12 @@ export function AddTeamsModal(): VNode {
 					tsStatus.value = data;
 					refreshBootstrapEndpoint();
 				} else {
-					errors.refuse(data?.error || t("common:errors.funnelFailed"));
+					form.errors.refuse(answerReason(data, t("common:errors.funnelFailed")));
 				}
 			})
-			.catch((e: Error) => {
+			.catch((e: unknown) => {
 				enablingFunnel.value = false;
-				errors.refuse(t("channels:validation.tailscaleError", { error: e.message }));
+				form.errors.refuse(reasonOf(e));
 			});
 	}
 
@@ -130,84 +114,36 @@ export function AddTeamsModal(): VNode {
 
 	function onBootstrapTeams(): void {
 		const accountId = accountDraft.value.trim();
-		if (!accountId) {
-			errors.blame("accountId", t("channels:validation.appIdFirst"));
-			return;
+		if (!form.errors.accept({ accountId: required(accountId, t("channels:validation.appIdFirst")) })) return;
+		if (!webhookSecret.value.trim()) webhookSecret.value = generateWebhookSecretHex();
+		const endpoint = buildTeamsEndpoint(baseUrlDraft.value, accountId, webhookSecret.value.trim());
+		if (form.errors.accept({ publicBaseUrl: endpoint ? null : t("channels:teams.invalidBaseUrl") })) {
+			bootstrapEndpoint.value = endpoint;
 		}
-		let secret = webhookSecret.value.trim();
-		if (!secret) {
-			secret = generateWebhookSecretHex();
-			webhookSecret.value = secret;
-		}
-		const endpoint = buildTeamsEndpoint(baseUrlDraft.value, accountId, secret);
-		if (!endpoint) {
-			errors.blame("publicBaseUrl", t("channels:teams.invalidBaseUrl"));
-			return;
-		}
-		bootstrapEndpoint.value = endpoint;
-		errors.clear();
 	}
 
 	function onSubmit(): void {
 		const accountId = accountDraft.value.trim();
-		const credential = passwordDraft.value.trim();
-		const v = validateChannelFields(ChannelType.MsTeams, accountId, credential);
-		if (!v.valid) {
-			errors.blame(v.field, v.error);
-			return;
-		}
-		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
-		if (!advancedPatch.ok) {
-			errors.blame(ADVANCED_FIELD, advancedPatch.error);
-			return;
-		}
-		errors.clear();
-		saving.value = true;
-		const addConfig: ChannelConfig = {
+		const wrong = {
+			accountId: required(accountId, t("channels:validation.appIdRequired")),
+			credential: required(passwordDraft.value, t("channels:teams.appPasswordRequired")),
+		};
+		if (!form.check(wrong)) return;
+		const config: ChannelConfig = {
 			app_id: accountId,
-			app_password: credential,
+			app_password: passwordDraft.value.trim(),
 			dm_policy: dmPolicy.value,
 			mention_mode: mentionMode.value,
 			allowlist: allowlistItems.value,
 		};
-		if (webhookSecret.value.trim()) addConfig.webhook_secret = webhookSecret.value.trim();
-		applyModelToConfig(addConfig, addModel.value, addAccount.value);
-		Object.assign(addConfig, advancedPatch.value);
-		addChannel(ChannelType.MsTeams, accountId, addConfig).then((res: unknown) => {
-			saving.value = false;
-			const r = res as { ok?: boolean; error?: RpcError } | undefined;
-			if (r?.ok) {
-				showAddTeams.value = false;
-				addModel.value = "";
-				addAccount.value = "";
-				dmPolicy.value = "allowlist";
-				mentionMode.value = "mention";
-				allowlistItems.value = [];
-				accountDraft.value = "";
-				passwordDraft.value = "";
-				webhookSecret.value = "";
-				baseUrlDraft.value = funnelAddress(tsStatus.value) || defaultTeamsBaseUrl();
-				bootstrapEndpoint.value = "";
-				advancedConfigPatch.value = "";
-				loadChannels();
-			} else {
-				errors.refuse(failureReason(r?.error, t("common:errors.connectChannelFailed")));
-			}
+		if (webhookSecret.value.trim()) config.webhook_secret = webhookSecret.value.trim();
+		void form.connect(accountId, config).then((connected) => {
+			if (connected) finishDialog(ChannelType.MsTeams);
 		});
 	}
 
 	return (
-		<ChannelDialog
-			open={showAddTeams.value}
-			onClose={() => {
-				showAddTeams.value = false;
-			}}
-			title={t("channels:page.connectTeams")}
-			submitLabel={saving.value ? t("common:status.connecting") : t("channels:page.connectTeams")}
-			busy={saving.value}
-			errors={errors}
-			onSubmit={onSubmit}
-		>
+		<ConnectDialog type={ChannelType.MsTeams} title={t("channels:page.connectTeams")} form={form} onSubmit={onSubmit}>
 			{!tsLoading.value && (
 				<PublicUrlNotice status={tsStatus.value} enabling={enablingFunnel.value} onEnableFunnel={onEnableFunnel} />
 			)}
@@ -280,11 +216,9 @@ export function AddTeamsModal(): VNode {
 				type={ChannelType.MsTeams}
 				dmPolicy={dmPolicy}
 				mentionMode={mentionMode}
-				addModel={addModel}
-				addAccount={addAccount}
+				form={form}
 				allowlistItems={allowlistItems}
 			/>
-			<AdvancedConfigPatchField patch={advancedConfigPatch} />
-		</ChannelDialog>
+		</ConnectDialog>
 	);
 }

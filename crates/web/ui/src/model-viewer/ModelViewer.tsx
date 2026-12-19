@@ -6,6 +6,7 @@ import { Button } from "../components/ui/Button";
 import { Notice } from "../components/ui/Notice";
 import { Loading } from "../components/ui/States";
 import { useTranslation } from "../i18n";
+import { fetchOrThrow, reasonOf } from "../refusal";
 import { modelFormat, rawUrl, resolveResource } from "./formats";
 import type { ModelScene } from "./scene";
 
@@ -26,8 +27,7 @@ function isDark(): boolean {
 }
 
 async function fetchModel(sessionKey: string, path: string): Promise<ArrayBuffer> {
-	const response = await fetch(rawUrl(sessionKey, path), { credentials: "same-origin" });
-	if (!response.ok) throw new Error((await response.text()) || `HTTP ${response.status}`);
+	const response = await fetchOrThrow(rawUrl(sessionKey, path), { credentials: "same-origin" });
 	return response.arrayBuffer();
 }
 
@@ -69,7 +69,7 @@ export function ModelViewer({ sessionKey, path, compact = false, actions }: Mode
 				setState({ kind: "ready", triangles: scene.triangles });
 			})
 			.catch((reason: unknown) => {
-				if (!cancelled) setState({ kind: "error", message: reason instanceof Error ? reason.message : String(reason) });
+				if (!cancelled) setState({ kind: "error", message: reasonOf(reason) });
 			});
 		return () => {
 			cancelled = true;

@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Switch } from "../../components/ui/Checkbox";
 import { ExternalLink } from "../../components/ui/ExternalLink";
+import { RetryNotice } from "../../components/ui/Failures";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
 import { FormMessage, Notice } from "../../components/ui/Notice";
@@ -14,8 +15,9 @@ import { PathText } from "../../components/ui/PathText";
 import { Loading } from "../../components/ui/States";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { confirmAction } from "../../confirm";
-import { localizedApiErrorMessage, sendRpc } from "../../helpers";
+import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { answerReason, fetchAnswer, fetchOrThrow, reasonOf } from "../../refusal";
 import { restartAndReload } from "../../restart";
 import { clearAllSessions } from "../../sessions";
 import { connected } from "../../signals";
@@ -67,13 +69,13 @@ export function GraphqlSection(): VNode {
 					setEnabled((res.payload as { enabled?: boolean })?.enabled !== false);
 					setErr(null);
 				} else {
-					setErr((res?.error as { message?: string })?.message || t("common:errors.graphqlLoadFailed"));
+					setErr(reasonOf(res?.error, t("common:errors.graphqlLoadFailed")));
 				}
 				setLoadingConfig(false);
 				rerender();
 			})
 			.catch((error: Error) => {
-				setErr(error?.message || t("common:errors.graphqlLoadFailed"));
+				setErr(reasonOf(error, t("common:errors.graphqlLoadFailed")));
 				setLoadingConfig(false);
 				rerender();
 			});
@@ -110,13 +112,13 @@ export function GraphqlSection(): VNode {
 						setWarning(t("settings:config.graphqlNotPersisted"));
 					}
 				} else {
-					setErr((res?.error as { message?: string })?.message || t("common:errors.graphqlUpdateFailed"));
+					setErr(reasonOf(res?.error, t("common:errors.graphqlUpdateFailed")));
 				}
 				rerender();
 			})
 			.catch((error: Error) => {
 				setSaving(false);
-				setErr(error?.message || t("common:errors.graphqlUpdateFailed"));
+				setErr(reasonOf(error, t("common:errors.graphqlUpdateFailed")));
 				rerender();
 			});
 	}
@@ -207,19 +209,8 @@ export function ConfigSection(): VNode {
 	function fetchConfig({ dropDraft = false } = {}): void {
 		setConfigLoading(true);
 		rerender();
-		fetch("/api/config")
-			.then((r) => {
-				if (!r.ok) {
-					return r.text().then((text) => {
-						try {
-							return { error: localizedApiErrorMessage(JSON.parse(text), `HTTP ${r.status}: ${r.statusText}`) };
-						} catch (_e) {
-							return { error: `HTTP ${r.status}: ${r.statusText}` };
-						}
-					});
-				}
-				return r.json().catch(() => ({ error: t("common:errors.invalidJson") }));
-			})
+		fetchOrThrow("/api/config")
+			.then((r) => r.json().catch(() => ({ error: t("common:errors.invalidJson") })))
 			.then((d: { error?: string; toml?: string; path?: string }) => {
 				if (d.error) {
 					showUnread(d.error);
@@ -237,11 +228,7 @@ export function ConfigSection(): VNode {
 				rerender();
 			})
 			.catch((fetchErr: Error) => {
-				let errMsg = fetchErr.message || t("common:errors.networkError");
-				if (errMsg.includes("pattern")) {
-					errMsg = t("common:errors.serverUnreachableHint");
-				}
-				showUnread(errMsg);
+				showUnread(reasonOf(fetchErr));
 				setConfigLoading(false);
 				rerender();
 			});
@@ -274,7 +261,7 @@ export function ConfigSection(): VNode {
 		setWarnings([]);
 		rerender();
 
-		fetch("/api/config/validate", {
+		fetchAnswer("/api/config/validate", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ toml }),
@@ -286,17 +273,13 @@ export function ConfigSection(): VNode {
 					setMsg(t("settings:config.valid"));
 					setWarnings(d.warnings || []);
 				} else {
-					setErr(d.error || t("common:errors.invalidConfig"));
+					setErr(answerReason(d, t("common:errors.invalidConfig")));
 				}
 				rerender();
 			})
 			.catch((fetchErr: Error) => {
 				setTesting(false);
-				let errMsg = fetchErr.message || t("common:errors.networkError");
-				if (errMsg.includes("pattern")) {
-					errMsg = t("common:errors.serverUnreachable");
-				}
-				setErr(errMsg);
+				setErr(reasonOf(fetchErr));
 				rerender();
 			});
 	}
@@ -310,7 +293,7 @@ export function ConfigSection(): VNode {
 		setRestartNeeded(false);
 		rerender();
 
-		fetch("/api/config", {
+		fetchAnswer("/api/config", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ toml }),
@@ -326,17 +309,13 @@ export function ConfigSection(): VNode {
 					setRestartNeeded(d.restart_required === true);
 					setMsg(configSavedMessage(d));
 				} else {
-					setErr(d.error || t("common:errors.saveFailed"));
+					setErr(answerReason(d, t("common:errors.saveFailed")));
 				}
 				rerender();
 			})
 			.catch((fetchErr: Error) => {
 				setSaving(false);
-				let errMsg = fetchErr.message || t("common:errors.networkError");
-				if (errMsg.includes("pattern")) {
-					errMsg = t("common:errors.serverUnreachable");
-				}
-				setErr(errMsg);
+				setErr(reasonOf(fetchErr));
 				rerender();
 			});
 	}
@@ -400,7 +379,7 @@ export function ConfigSection(): VNode {
 		setWarnings([]);
 		rerender();
 
-		fetch("/api/config/template")
+		fetchAnswer("/api/config/template")
 			.then((r) => {
 				if (!r.ok) {
 					return { error: t("settings:config.templateFailed", { status: r.status }) };
@@ -419,11 +398,7 @@ export function ConfigSection(): VNode {
 			})
 			.catch((fetchErr: Error) => {
 				setResettingTemplate(false);
-				let errMsg = fetchErr.message || t("common:errors.networkError");
-				if (errMsg.includes("pattern")) {
-					errMsg = t("common:errors.serverUnreachable");
-				}
-				setErr(errMsg);
+				setErr(reasonOf(fetchErr));
 				rerender();
 			});
 	}
@@ -494,17 +469,9 @@ export function ConfigSection(): VNode {
 				) : null}
 
 				{loadError ? (
-					<Notice
-						tone="error"
-						title={t("settings:config.notRead")}
-						actions={
-							<Button size="sm" disabled={running} onClick={() => fetchConfig()}>
-								{t("common:actions.retry")}
-							</Button>
-						}
-					>
+					<RetryNotice title={t("settings:config.notRead")} disabled={running} onRetry={() => fetchConfig()}>
 						{loadError}
-					</Notice>
+					</RetryNotice>
 				) : null}
 
 				{changedSince ? (

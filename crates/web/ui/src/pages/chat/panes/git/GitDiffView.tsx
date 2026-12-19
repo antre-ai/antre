@@ -1,14 +1,17 @@
 // ── One file's staged or unstaged diff, staged hunk by hunk ─
 
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { Button } from "../../../../components/ui/Button";
+import { RetryNotice } from "../../../../components/ui/Failures";
+import { focusNext } from "../../../../components/ui/kept-focus";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import { useTranslation } from "../../../../i18n";
+import { reasonOf } from "../../../../refusal";
 import { showToast } from "../../../../ui";
 import { DiffHunk } from "../DiffHunk";
-import { LoadError } from "../LoadError";
 import { applyHunk, type GitDiff, gitDiff } from "./api";
-import { holdRowFocus } from "./row-focus";
+
+const hunkAt = (index: number) => `.git-view [data-hunk="${index}"]`;
 
 interface GitDiffViewProps {
 	sessionKey: string;
@@ -24,8 +27,6 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 	const [error, setError] = useState<string | null>(null);
 	const [attempt, setAttempt] = useState(0);
 	const [busy, setBusy] = useState<number | null>(null);
-	const view = useRef<HTMLDivElement>(null);
-	const left = useRef<number | null>(null);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -35,45 +36,39 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 				if (!cancelled) setDiff(result);
 			})
 			.catch((reason: Error) => {
-				if (!cancelled) setError(reason.message);
+				if (!cancelled) setError(reasonOf(reason));
 			});
 		return () => {
 			cancelled = true;
 		};
 	}, [sessionKey, path, staged, version, attempt]);
 
-	// A hunk goes away with the focus once it is staged: the next one takes it.
-	useLayoutEffect(() => {
-		const place = left.current;
-		left.current = null;
-		if (place === null || document.activeElement !== document.body) return;
-		const buttons = view.current?.querySelectorAll("button") ?? [];
-		buttons[Math.min(place, buttons.length - 1)]?.focus();
-	}, [diff]);
-
-	if (error) return <LoadError message={error} onRetry={() => setAttempt(attempt + 1)} />;
+	if (error)
+		return (
+			<RetryNotice compact className="side-pane__notice" onRetry={() => setAttempt(attempt + 1)}>
+				{error}
+			</RetryNotice>
+		);
 	if (!diff) return <Loading className="p-3" />;
 	if (diff.kind === "binary") return <EmptyState compact title={t("binaryFile")} />;
 	if (diff.kind === "tooLarge") return <EmptyState compact title={t("largeFile")} />;
 	if (diff.hunks.length === 0) return <EmptyState compact title={t(diff.emptyFile ? "emptyFile" : "noHunks")} />;
 
-	const act = async (button: HTMLElement, index: number, header: string) => {
-		const giveFocusBack = holdRowFocus(button);
-		left.current = index;
+	const act = async (index: number, header: string) => {
 		setBusy(index);
+		// A hunk goes away once it is staged: the next one takes the focus, or the first file once there is none.
+		focusNext(hunkAt(index), hunkAt(index - 1), ".git-view .side-file");
 		try {
 			await applyHunk(sessionKey, path, index, header, staged ? "unstage" : "stage");
-			giveFocusBack();
 		} catch (reason) {
-			left.current = null;
-			showToast((reason as Error).message, "error");
+			showToast(reasonOf(reason), "error");
 		} finally {
 			setBusy(null);
 		}
 	};
 
 	return (
-		<div ref={view} className="side-diff" data-testid="git-diff">
+		<div className="side-diff" data-testid="git-diff">
 			{diff.hunks.map((hunk, index) => (
 				<DiffHunk
 					key={hunk.header}
@@ -86,7 +81,8 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 							busy={busy === index}
 							disabled={busy !== null && busy !== index}
 							aria-label={t(staged ? "unstageHunkAt" : "stageHunkAt", { line: hunk.newStart })}
-							onClick={(event) => void act(event.currentTarget, index, hunk.header)}
+							data-hunk={index}
+							onClick={() => void act(index, hunk.header)}
 						>
 							{t(staged ? "unstageHunk" : "stageHunk")}
 						</Button>

@@ -6,13 +6,14 @@
 import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../../../components/RichText";
 import { Button } from "../../../../components/ui/Button";
+import { RetryNotice } from "../../../../components/ui/Failures";
 import { List, ListRow } from "../../../../components/ui/List";
 import { Select } from "../../../../components/ui/Select";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
+import { reasonOf } from "../../../../refusal";
 import { LiveScreen, type ScreenInput } from "../devices/LiveScreen";
-import { LoadError } from "../LoadError";
 import { type EmulatorDevice, type EmulatorList, listDevices, streamUrl } from "./api";
 
 type Load = { kind: "loading" } | { kind: "ready"; list: EmulatorList } | { kind: "error"; message: string };
@@ -45,7 +46,7 @@ export function EmulatorsPane({ visible }: PaneContext) {
 					});
 				})
 				.catch((reason: Error) => {
-					if (!cancelled) setLoad({ kind: "error", message: reason.message });
+					if (!cancelled) setLoad({ kind: "error", message: reasonOf(reason) });
 				});
 		void refresh();
 		const timer = window.setInterval(refresh, REFRESH_MS);
@@ -56,7 +57,12 @@ export function EmulatorsPane({ visible }: PaneContext) {
 	}, [visible, attempt]);
 
 	if (load.kind === "loading") return <Loading block />;
-	if (load.kind === "error") return <LoadError message={load.message} onRetry={() => setAttempt(attempt + 1)} />;
+	if (load.kind === "error")
+		return (
+			<RetryNotice compact className="side-pane__notice" onRetry={() => setAttempt(attempt + 1)}>
+				{load.message}
+			</RetryNotice>
+		);
 	const { list } = load;
 	if (!list.enabled) {
 		return (

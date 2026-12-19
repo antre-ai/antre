@@ -4,7 +4,6 @@ export default {
 		"Copiez ici les données de vos calendriers, boîtes mail et canaux, pour que les agents puissent y chercher.",
 	refresh: "Actualiser",
 	refreshFailed: "La modification est enregistrée, mais la liste n’a pas pu être relue.",
-	requestFailed: "Antre n’a pas donné la raison de cet échec ({{method}}). Réessayez.",
 	loadFailed: "Impossible de lire les connecteurs",
 	tabs: {
 		connections: "Connexions",

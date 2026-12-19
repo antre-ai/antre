@@ -15,10 +15,10 @@ import { confirmAction } from "../../confirm";
 import * as gon from "../../gon";
 import { refresh as refreshGon } from "../../gon";
 import { t } from "../../i18n";
+import { fetchAnswer, reasonOf, responseReason } from "../../refusal";
 import { restartAndReload } from "../../restart";
 import type { VaultStatus } from "../../types/gon";
 import { rerender } from "./_shared";
-import { refusalText } from "./refusal";
 
 interface VaultRequest {
 	action: "unlock" | "recovery" | "initialize" | "disable";
@@ -32,13 +32,13 @@ const WRONG_SECRET = [403, 423];
 
 /** Resolves to the answer, or throws why it was refused. */
 async function postVault({ action, body, wrong, failure }: VaultRequest): Promise<Response> {
-	const response = await fetch(`/api/auth/vault/${action}`, {
+	const response = await fetchAnswer(`/api/auth/vault/${action}`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(body),
 	});
 	if (response.ok) return response;
-	throw new Error(WRONG_SECRET.includes(response.status) ? wrong : (await refusalText(response)) || failure);
+	throw new Error(WRONG_SECRET.includes(response.status) ? wrong : await responseReason(response, failure));
 }
 
 interface Submission {
@@ -56,7 +56,7 @@ function useSubmission(): Submission {
 		setBusy(true);
 		setError(null);
 		action()
-			.catch((failure: Error) => setError(failure.message))
+			.catch((failure: Error) => setError(reasonOf(failure)))
 			.finally(() => setBusy(false));
 	}
 

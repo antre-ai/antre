@@ -2,6 +2,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { useId } from "preact/hooks";
 import { PageHeader } from "./Card";
 import { classNames } from "./class-names";
+import { keepFocus } from "./kept-focus";
 import type { RootProps } from "./root-props";
 
 interface PageProps extends RootProps {
@@ -17,7 +18,10 @@ interface PageProps extends RootProps {
 	children?: ComponentChildren;
 }
 
-/** The frame of a page: its margins, its width and the space between its parts. */
+/**
+ * The frame of a page: its margins, its width and the space between its parts. Keeps the focus in it when what has it
+ * goes away (`kept-focus.ts`).
+ */
 export function Page({
 	width = "normal",
 	scrolls,
@@ -31,6 +35,7 @@ export function Page({
 	const page = (
 		<div
 			{...(scrolls ? undefined : rest)}
+			ref={keepFocus}
 			className={classNames("an-page", width !== "normal" && `an-page--${width}`, className)}
 		>
 			{title ? <PageHeader title={title} subtitle={subtitle} actions={actions} /> : null}

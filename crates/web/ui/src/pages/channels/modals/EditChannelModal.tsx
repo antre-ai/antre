@@ -17,10 +17,12 @@ import {
 import { RichText } from "../../../components/RichText";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { ExternalLink } from "../../../components/ui/ExternalLink";
+import { useFormErrors } from "../../../components/ui/form-errors";
 import { KeyValue, type KeyValueItem } from "../../../components/ui/KeyValue";
 import { SelectField } from "../../../components/ui/Select";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
+import { reasonOf } from "../../../refusal";
 import { ChannelType } from "../../../types";
 import { showToast } from "../../../ui";
 import {
@@ -33,10 +35,8 @@ import {
 } from "../../ChannelsPage";
 import { ChannelDialog } from "../ChannelDialog";
 import {
-	ADVANCED_FIELD,
 	AdvancedConfigPatchField,
 	AllowlistField,
-	applyModelToConfig,
 	ChannelModelField,
 	ChoiceField,
 	DmPolicyField,
@@ -46,7 +46,7 @@ import {
 	SecretField,
 	SenderAllowlistField,
 } from "../ChannelFields";
-import { failureReason, useFormErrors } from "../form-errors";
+import { ADVANCED_FIELD, applyModelToConfig, applyNativeStreaming } from "../channel-form";
 import { MatrixAutoJoinField, MatrixEncryptionNotice, MatrixOwnershipField, MatrixPinFields } from "../MatrixFields";
 
 interface AgentChoice {
@@ -241,17 +241,14 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 	function onSave(): void {
 		const advancedPatch = parseChannelConfigPatch(editAdvancedConfigPatch.value);
 		if (!advancedPatch.ok) {
-			errors.blame(ADVANCED_FIELD, advancedPatch.error);
+			errors.accept({ [ADVANCED_FIELD]: advancedPatch.error });
 			return;
 		}
 		errors.clear();
 		saving.value = true;
 		const updateConfig = buildUpdateConfig();
 		Object.assign(updateConfig, advancedPatch.value);
-		if (isSlack && updateConfig.stream_mode === "native") {
-			updateConfig.thread_replies = true;
-			updateConfig.rich_blocks = false;
-		}
+		if (isSlack) applyNativeStreaming(updateConfig);
 		sendRpc("channels.update", {
 			type: channelType(ch.type),
 			account_id: ch.account_id,
@@ -264,7 +261,7 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 				loadChannels();
 				return;
 			}
-			const reason = failureReason(res?.error, t("common:errors.updateChannelFailed"));
+			const reason = reasonOf(res?.error, t("common:errors.updateChannelFailed"));
 			if (open.current) errors.refuse(reason);
 			else showToast(t("channels:edit.saveFailed", { name: ch.name || ch.account_id, reason }), "error");
 		});

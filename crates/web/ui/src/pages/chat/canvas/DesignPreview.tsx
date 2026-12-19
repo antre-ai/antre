@@ -1,14 +1,15 @@
 // ── Design preview: version picker, tools, frame and comments ──
 
-import type { RefObject } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Actions } from "../../../components/ui/Card";
 import { CopyField } from "../../../components/ui/CopyButton";
 import { classNames } from "../../../components/ui/class-names";
+import { RetryNotice } from "../../../components/ui/Failures";
 import { useNarrow } from "../../../components/ui/hooks";
 import type { IconName } from "../../../components/ui/Icon";
 import { IconButton } from "../../../components/ui/IconButton";
+import { focusNext } from "../../../components/ui/kept-focus";
 import { MenuButton, type MenuItem } from "../../../components/ui/Menu";
 import { Notice } from "../../../components/ui/Notice";
 import { Segmented } from "../../../components/ui/Segmented";
@@ -18,11 +19,12 @@ import { tipAttributes } from "../../../components/ui/Tooltip";
 import { isTouch } from "../../../components/ui/viewport";
 import { formatPercent } from "../../../format";
 import { useTranslation } from "../../../i18n";
+import { reasonOf } from "../../../refusal";
 import { publishDesign } from "./api";
 import { fromFrame, type PinMarker, parseFrameMessage, postToFrame, withHostHash } from "./bridge";
-import { CommentsFooter, CommentsPanel } from "./CommentsPanel";
+import { COMMENT_TOOL_ID, CommentsFooter, CommentsPanel } from "./CommentsPanel";
 import { downloadExport } from "./download";
-import { focusComposer, focusIsLost } from "./focus";
+import { focusComposer } from "./focus";
 import { SandboxFrame } from "./SandboxFrame";
 import {
 	activeDesign,
@@ -46,8 +48,7 @@ import {
 	versions,
 	viewport,
 } from "./store";
-import type { ExportFormat, PublishedLink, Viewport } from "./types";
-import { VIEWPORT_WIDTHS } from "./types";
+import { type ExportFormat, type PublishedLink, VIEWPORT_WIDTHS, type Viewport } from "./types";
 import { useFrameFit } from "./use-frame-fit";
 import { versionReason } from "./version-reason";
 
@@ -59,6 +60,10 @@ const VIEWPORTS: { id: Viewport; icon: IconName }[] = [
 
 /** The live files, in the list of versions. */
 const LIVE = "live";
+
+const VERSION_ID = "canvas-version";
+const RETRY_ID = "canvas-retry";
+const focusVersion = () => focusNext(`#${VERSION_ID}`);
 
 /** Under this width of the toolbar, the buttons of one line lose their texts. */
 const NARROW_TOOLBAR_PX = 480;
@@ -105,7 +110,7 @@ function DesignPicker({ narrow }: { narrow: boolean }) {
 	);
 }
 
-function VersionPicker({ controlRef }: { controlRef: RefObject<HTMLSelectElement | null> }) {
+function VersionPicker() {
 	const { t } = useTranslation("canvas");
 	const design = activeDesign.value;
 	const shown = shownVersion.value;
@@ -113,7 +118,7 @@ function VersionPicker({ controlRef }: { controlRef: RefObject<HTMLSelectElement
 	return (
 		<div className="canvas-toolbar__select">
 			<Select
-				ref={controlRef}
+				id={VERSION_ID}
 				size="sm"
 				aria-label={t("version")}
 				value={shown === null ? LIVE : String(shown)}
@@ -131,7 +136,7 @@ function VersionPicker({ controlRef }: { controlRef: RefObject<HTMLSelectElement
 }
 
 /** Says that the design has changed since the version on screen, and takes it back. */
-function OldVersionNotice({ onReverted }: { onReverted: () => void }) {
+function OldVersionNotice() {
 	const { t } = useTranslation("canvas");
 	const [busy, setBusy] = useState(false);
 	const design = activeDesign.value;
@@ -141,7 +146,7 @@ function OldVersionNotice({ onReverted }: { onReverted: () => void }) {
 		setBusy(true);
 		await revertToVersion(shown);
 		setBusy(false);
-		if (shownVersion.value === null) onReverted();
+		if (shownVersion.value === null) focusVersion();
 	};
 	return (
 		<Notice
@@ -161,14 +166,15 @@ function OldVersionNotice({ onReverted }: { onReverted: () => void }) {
 /** One of the two ways to click in the frame: on until it is used, pressed again or cancelled. */
 interface PickTool {
 	mode: Exclude<PaneMode, "view">;
+	id: string;
 	icon: IconName;
 	label: string;
 	hint: string;
 }
 
 const PICK_TOOLS: PickTool[] = [
-	{ mode: "pick", icon: "pointer", label: "pick", hint: "pickHint" },
-	{ mode: "comment", icon: "chat", label: "comment", hint: "commentHint" },
+	{ mode: "pick", id: "canvas-tool-pick", icon: "pointer", label: "pick", hint: "pickHint" },
+	{ mode: "comment", id: COMMENT_TOOL_ID, icon: "chat", label: "comment", hint: "commentHint" },
 ];
 
 function PickNotice({ onCancel }: { onCancel: () => void }) {
@@ -192,22 +198,11 @@ function PickNotice({ onCancel }: { onCancel: () => void }) {
 }
 
 /** What went wrong with the design shown, or the way to ask again for one that did not open. */
-function FailureNotice({ onOpened }: { onOpened: () => void }) {
+function FailureNotice() {
 	const { t } = useTranslation("canvas");
-	const retryRef = useRef<HTMLButtonElement>(null);
-	const retried = useRef(false);
 	const failure = paneError.value;
-	const opened = previewLink.value !== null;
-	// Retry goes away with its notice, and leaves the keyboard nowhere.
-	useEffect(() => {
-		if (!(retried.current && (opened || failure))) return;
-		retried.current = false;
-		if (!focusIsLost()) return;
-		if (opened) onOpened();
-		else retryRef.current?.focus();
-	}, [opened, failure]);
 	if (!failure) return null;
-	if (opened) {
+	if (previewLink.value !== null) {
 		return (
 			<Notice tone="error" onDismiss={() => (paneError.value = null)}>
 				{failure}
@@ -215,21 +210,13 @@ function FailureNotice({ onOpened }: { onOpened: () => void }) {
 		);
 	}
 	const retry = () => {
-		retried.current = true;
+		focusNext(`#${VERSION_ID}`, `#${RETRY_ID}`);
 		retryOpen();
 	};
 	return (
-		<Notice
-			tone="error"
-			title={t("openFailed")}
-			actions={
-				<Button ref={retryRef} size="sm" icon="refresh" onClick={retry}>
-					{t("common:actions.retry")}
-				</Button>
-			}
-		>
+		<RetryNotice title={t("openFailed")} retryId={RETRY_ID} onRetry={retry}>
 			{failure}
-		</Notice>
+		</RetryNotice>
 	);
 }
 
@@ -237,8 +224,6 @@ export function DesignPreview() {
 	const { t } = useTranslation("canvas");
 	const frameRef = useRef<HTMLIFrameElement | null>(null);
 	const toolbarRef = useRef<HTMLDivElement>(null);
-	const versionRef = useRef<HTMLSelectElement>(null);
-	const toolRefs = { pick: useRef<HTMLButtonElement>(null), comment: useRef<HTMLButtonElement>(null) };
 	const narrow = useNarrow(toolbarRef, NARROW_TOOLBAR_PX);
 	const fit = useFrameFit(VIEWPORT_WIDTHS[viewport.value]);
 	// Key of the frame whose bridge reported ready. Compared with the current
@@ -253,8 +238,6 @@ export function DesignPreview() {
 	const currentMode = mode.value;
 	const frameKey = link ? `${link.url}#${reloadNonce.value}` : null;
 	const ready = frameKey !== null && readyFrame === frameKey;
-
-	const focusCommentTool = () => toolRefs.comment.current?.focus();
 
 	const onFrame = useCallback((frame: HTMLIFrameElement | null) => {
 		frameRef.current = frame;
@@ -322,7 +305,7 @@ export function DesignPreview() {
 		try {
 			setPublished(await publishDesign(design.id, shownVersion.value, visibility));
 		} catch (error) {
-			paneError.value = error instanceof Error ? error.message : String(error);
+			paneError.value = reasonOf(error);
 		} finally {
 			setBusy(false);
 		}
@@ -363,9 +346,9 @@ export function DesignPreview() {
 			: null;
 
 	const cancelPick = () => {
-		const { current: tool } = mode.value === "view" ? versionRef : toolRefs[mode.value];
+		const tool = PICK_TOOLS.find((entry) => entry.mode === mode.value);
 		mode.value = "view";
-		tool?.focus();
+		focusNext(`#${tool?.id ?? VERSION_ID}`);
 	};
 
 	const atScale = t("scaled", { percent: formatPercent(fit.scale) });
@@ -376,7 +359,7 @@ export function DesignPreview() {
 				<div ref={toolbarRef} className="canvas-toolbar">
 					<div className="canvas-toolbar__view">
 						<DesignPicker narrow={narrow} />
-						<VersionPicker controlRef={versionRef} />
+						<VersionPicker />
 						<Segmented
 							label={t("viewport")}
 							size="sm"
@@ -405,7 +388,7 @@ export function DesignPreview() {
 						<fieldset className="canvas-toolbar__group" aria-label={t("tools")}>
 							{PICK_TOOLS.map((tool) => {
 								const shared = {
-									ref: toolRefs[tool.mode],
+									id: tool.id,
 									icon: tool.icon,
 									pressed: currentMode === tool.mode,
 									title: t(tool.hint),
@@ -438,10 +421,10 @@ export function DesignPreview() {
 				</div>
 			) : null}
 			<div className="canvas-pane__body">
-				<FailureNotice onOpened={() => versionRef.current?.focus()} />
+				<FailureNotice />
 				<div className="canvas-news" aria-live="polite">
 					{published ? <PublishResult published={published} onClose={() => setPublished(null)} /> : null}
-					<OldVersionNotice onReverted={() => versionRef.current?.focus()} />
+					<OldVersionNotice />
 					<PickNotice onCancel={cancelPick} />
 				</div>
 				<div
@@ -467,10 +450,9 @@ export function DesignPreview() {
 				<CommentsPanel
 					focusedId={focusedComment}
 					onHighlight={(target) => postToFrame(frameRef.current, { type: "highlight", ...target })}
-					onLeave={focusCommentTool}
 				/>
 			</div>
-			<CommentsFooter onLeave={focusCommentTool} />
+			<CommentsFooter />
 		</>
 	);
 }

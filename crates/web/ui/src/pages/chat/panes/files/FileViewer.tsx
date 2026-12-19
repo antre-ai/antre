@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { type CodeToken, highlightToTokens } from "../../../../code-highlight";
 import { Button } from "../../../../components/ui/Button";
 import { classNames } from "../../../../components/ui/class-names";
+import { RetryNotice } from "../../../../components/ui/Failures";
 import { useNarrow } from "../../../../components/ui/hooks";
 import { IconButton, IconLink } from "../../../../components/ui/IconButton";
 import { PathText } from "../../../../components/ui/PathText";
@@ -14,7 +15,7 @@ import { useTranslation } from "../../../../i18n";
 import { Markdown } from "../../../../markdown/MarkdownView";
 import { rawDownloadUrl, rawUrl } from "../../../../model-viewer/formats";
 import { ModelViewer } from "../../../../model-viewer/ModelViewer";
-import { LoadError } from "../LoadError";
+import { fetchOrThrow, reasonOf } from "../../../../refusal";
 import { type FileContent, readFile } from "./api";
 import { isMediaKind, type PreviewKind, previewKind } from "./preview";
 
@@ -55,8 +56,7 @@ const MEDIA_TYPES: Record<string, string> = { pdf: "application/pdf" };
 
 async function loadMedia(source: ViewerSource, kind: PreviewKind): Promise<string> {
 	const url = source.kind === "workspace" ? rawUrl(source.sessionKey, source.path) : source.url;
-	const response = await fetch(url, { credentials: "same-origin" });
-	if (!response.ok) throw new Error((await response.text()) || response.statusText);
+	const response = await fetchOrThrow(url, { credentials: "same-origin" });
 	const bytes = await response.arrayBuffer();
 	// The type is set here, not taken from the server, so a PDF frame can
 	// only ever hold the PDF viewer.
@@ -66,8 +66,7 @@ async function loadMedia(source: ViewerSource, kind: PreviewKind): Promise<strin
 
 async function loadText(source: ViewerSource): Promise<FileContent> {
 	if (source.kind === "workspace") return readFile(source.sessionKey, source.path);
-	const response = await fetch(source.url, { credentials: "same-origin" });
-	if (!response.ok) throw new Error(response.statusText);
+	const response = await fetchOrThrow(source.url, { credentials: "same-origin" });
 	const blob = await response.blob();
 	if (blob.size > URL_TEXT_MAX_BYTES) return { kind: "tooLarge", path: source.name, sizeBytes: blob.size };
 	return { kind: "text", path: source.name, text: await blob.text(), sizeBytes: blob.size };
@@ -91,7 +90,7 @@ export function FileViewer({ source, language, onClose, onOpenDiff, model }: Fil
 		let cancelled = false;
 		let objectUrl: string | null = null;
 		const fail = (reason: Error) => {
-			if (!cancelled) setError(reason.message);
+			if (!cancelled) setError(reasonOf(reason));
 		};
 		if (isMediaKind(kind)) {
 			loadMedia(source, kind)
@@ -172,7 +171,11 @@ export function FileViewer({ source, language, onClose, onOpenDiff, model }: Fil
 			{model && source.kind === "workspace" ? <ModelViewer sessionKey={source.sessionKey} path={source.path} /> : null}
 			{model || kind ? null : <EmptyState icon="file" title={t("cannotPreview")} />}
 			{isLoading ? <Loading block /> : null}
-			{error ? <LoadError message={error} onRetry={retry} /> : null}
+			{error ? (
+				<RetryNotice compact className="side-pane__notice" onRetry={retry}>
+					{error}
+				</RetryNotice>
+			) : null}
 			{media && kind === "image" ? (
 				<div className="side-preview side-preview--image">
 					<img src={media.url} alt={name} />

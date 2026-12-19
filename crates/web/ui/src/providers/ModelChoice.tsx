@@ -8,12 +8,12 @@ import { type Choice, MultiChoiceCards } from "../components/ui/ChoiceCards";
 import { Fieldset } from "../components/ui/Field";
 import { EmptyState } from "../components/ui/States";
 import { t } from "../i18n";
+import { reasonOf } from "../refusal";
 import { showOutcome } from "./outcome";
 import { RefusalNotice } from "./RefusalNotice";
 import { SetupSearch } from "./SetupSearch";
 import { type Credentials, saveProvider } from "./save-provider";
 import { isShown, type SetupStep, showStep } from "./setup";
-import { errorText } from "./shared";
 import type { ModelEntry, ProviderInfo } from "./types";
 
 /** Above this many models the list gets a search field. */
@@ -139,7 +139,7 @@ export function showModelChoice({ provider, models, credentials, onBack }: Model
 			const saved = await saveProvider({ provider, credentials, modelIds });
 			if (isShown(step)) showConfigured(saved.displayName, modelIds.length, saved.timedOut);
 		} catch (error) {
-			choice.error.value = errorText(error, "providers:failedToSave");
+			choice.error.value = reasonOf(error, t("providers:failedToSave"));
 		} finally {
 			choice.saving.value = false;
 		}

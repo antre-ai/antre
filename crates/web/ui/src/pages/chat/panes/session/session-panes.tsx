@@ -7,7 +7,7 @@
 
 import { effect } from "@preact/signals";
 import { findPane, registerPane } from "../../../../contrib/panes";
-import { sessionPath } from "../../../../router";
+import { sessionPath } from "../../../../session-path";
 import { dockState, dockWidth, openPane, setDockWidth } from "../store";
 
 const PANE_PREFIX = "core/pane.session.";

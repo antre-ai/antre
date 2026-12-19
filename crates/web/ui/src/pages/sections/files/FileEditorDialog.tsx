@@ -7,7 +7,8 @@ import { List, ListRow } from "../../../components/ui/List";
 import { FormMessage } from "../../../components/ui/Notice";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { t } from "../../../i18n";
-import { createDirectory, type FileEntry, failureReason, isConflict, listEntries, moveEntry } from "./api";
+import { reasonOf } from "../../../refusal";
+import { createDirectory, type FileEntry, isConflict, listEntries, moveEntry } from "./api";
 import { FilePathNav } from "./FilePathNav";
 import { joinPath, parentPath, validName } from "./paths";
 
@@ -114,7 +115,7 @@ export function FileEditorDialog({ task, folder, askReplace, onClose, onDone }: 
 		try {
 			if (await send()) onDone(done);
 		} catch (refusal) {
-			setError(failureReason(refusal));
+			setError(reasonOf(refusal));
 		}
 		setBusy(false);
 	}
@@ -179,7 +180,7 @@ function FolderBrowser({ entry: moved, start, onOpen }: FolderBrowserProps): VNo
 				if (refusal instanceof Error && refusal.name === "AbortError") return;
 				setFolders([]);
 				setLoading(false);
-				setError(failureReason(refusal));
+				setError(reasonOf(refusal));
 			});
 		return () => controller.abort();
 	}, [path]);

@@ -3,16 +3,14 @@
 // showing historical usage patterns. Uses WebSocket for live updates.
 
 import { signal } from "@preact/signals";
-import type { ComponentChildren, VNode } from "preact";
-import { render, toChildArray } from "preact";
+import { type ComponentChildren, render, toChildArray, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
-import { KeepFocus } from "../components/KeepFocus";
 import { Badge } from "../components/ui/Badge";
-import { Button } from "../components/ui/Button";
 import { Card, PageHeader } from "../components/ui/Card";
 import { CodeBlock } from "../components/ui/CodeBlock";
 import { CopyField } from "../components/ui/CopyButton";
+import { RetryNotice } from "../components/ui/Failures";
 import { Stat } from "../components/ui/KeyValue";
 import { Notice } from "../components/ui/Notice";
 import { Page, Section } from "../components/ui/Page";
@@ -782,19 +780,11 @@ function InsightsTab(): VNode {
 				onChange={setInsightsDays}
 				options={insightsRanges()}
 			/>
-			<KeepFocus className="flex flex-col gap-8">
+			<div className="flex flex-col gap-8">
 				{insightsLoading ? (
 					<Loading block label={t("metrics:insights.loading")} />
 				) : failed ? (
-					<Notice
-						tone="error"
-						title={t("metrics:insights.loadFailed")}
-						actions={
-							<Button size="sm" icon="refresh" onClick={load}>
-								{t("common:actions.retry")}
-							</Button>
-						}
-					/>
+					<RetryNotice title={t("metrics:insights.loadFailed")} onRetry={load} />
 				) : data && data.data_points > 0 ? (
 					<Insights data={data} />
 				) : (
@@ -802,7 +792,7 @@ function InsightsTab(): VNode {
 						{t("metrics:insights.emptyHint")}
 					</EmptyState>
 				)}
-			</KeepFocus>
+			</div>
 		</>
 	);
 }

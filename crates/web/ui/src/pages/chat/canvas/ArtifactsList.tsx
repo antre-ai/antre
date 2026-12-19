@@ -1,14 +1,15 @@
 // ── List of the session's (or project's) artifacts ──────────
 
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Disclosure } from "../../../components/ui/Disclosure";
+import { RetryNotice } from "../../../components/ui/Failures";
 import { Icon, type IconName } from "../../../components/ui/Icon";
 import { IconButton } from "../../../components/ui/IconButton";
+import { focusNext } from "../../../components/ui/kept-focus";
 import { List, ListRow } from "../../../components/ui/List";
-import { Notice } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
 import { Segmented } from "../../../components/ui/Segmented";
 import { EmptyState, Loading } from "../../../components/ui/States";
@@ -28,7 +29,6 @@ import {
 	transcriptArtifacts,
 } from "./artifacts";
 import { downloadExport } from "./download";
-import { focusIsLost } from "./focus";
 import { showInChat } from "./show-in-chat";
 import { activeDesign, frameSubject, openDesign, openFrame, shownVersion } from "./store";
 import type { DesignArtifacts } from "./types";
@@ -170,21 +170,13 @@ export function ArtifactsList() {
 	const nothing = designsShown.length + snippets.length + apps.length === 0;
 	const loading = nothing && artifactsLoading.value;
 	const empty = nothing && !loading && !failure;
-	const scopeRef = useRef<HTMLDivElement>(null);
-	const retried = useRef(false);
-	// Retry goes away with its notice, and leaves the keyboard nowhere.
-	useEffect(() => {
-		if (failure || !retried.current) return;
-		retried.current = false;
-		if (focusIsLost()) scopeRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
-	}, [failure]);
 	const retry = () => {
-		retried.current = true;
+		focusNext('[data-testid="canvas-artifacts"] [aria-checked="true"]');
 		void loadArtifacts();
 	};
 	return (
 		<div className="canvas-pane__body canvas-pane__body--list" data-testid="canvas-artifacts">
-			<div ref={scopeRef} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+			<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
 				<Segmented
 					label={t("artifactScope")}
 					size="sm"
@@ -198,17 +190,9 @@ export function ArtifactsList() {
 				{projectId ? null : <span className="an-type-caption text-ink-muted">{t("noProject")}</span>}
 			</div>
 			{failure ? (
-				<Notice
-					tone="error"
-					title={t("listFailed")}
-					actions={
-						<Button size="sm" icon="refresh" busy={artifactsLoading.value} onClick={retry}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
+				<RetryNotice title={t("listFailed")} retrying={artifactsLoading.value} onRetry={retry}>
 					{failure}
-				</Notice>
+				</RetryNotice>
 			) : null}
 			{loading && !failure ? <Loading block /> : null}
 			{empty && scope === "session" ? (

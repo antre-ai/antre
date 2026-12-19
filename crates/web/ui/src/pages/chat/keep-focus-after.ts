@@ -1,11 +1,11 @@
-import { isFocusLost } from "../../components/keep-focus";
+import { isFocusLost } from "../../components/ui/kept-focus";
 
 /**
  * Runs what takes its own button away: an answer, a removal. The keyboard then goes on from `next`, else from the
  * message box, instead of the top of the page. A click needs nothing, and on a phone the message box would open the
  * keyboard of the screen.
  */
-export async function keepFocus<Result>(
+export async function keepFocusAfter<Result>(
 	action: () => Result | Promise<Result>,
 	next?: () => HTMLElement | null | undefined,
 ): Promise<Result> {

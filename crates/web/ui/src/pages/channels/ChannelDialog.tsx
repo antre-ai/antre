@@ -1,25 +1,16 @@
 // The frame and the setup instructions shared by the dialogs of the channels.
 
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
 import { ExternalLink } from "../../components/ui/ExternalLink";
+import type { FormErrors } from "../../components/ui/form-errors";
 import { FormMessage } from "../../components/ui/Notice";
 import { Steps } from "../../components/ui/Steps";
 import { t } from "../../i18n";
-import { type FormErrors, FormErrorsContext } from "./form-errors";
-
-/** Brings the field at fault on screen, out of the folded part it may be in, and puts the cursor in it. */
-function showField(form: HTMLElement | null, field: string): void {
-	const control = form?.querySelector<HTMLElement>(`[data-field="${field}"]`);
-	if (!control) return;
-	const folded = control.closest("details");
-	if (folded) folded.open = true;
-	control.focus();
-	control.scrollIntoView({ block: "center" });
-}
+import { FormErrorsContext } from "./ChannelFields";
 
 interface ChannelDialogProps {
 	open: boolean;
@@ -46,17 +37,10 @@ export function ChannelDialog({
 	onSubmit,
 	children,
 }: ChannelDialogProps): VNode {
-	const formRef = useRef<HTMLDivElement>(null);
-	const problem = errors.problem.value;
-
 	// What was wrong last time is not news when the form opens again.
 	useEffect(() => {
 		if (open) errors.clear();
-	}, [open, errors]);
-
-	useEffect(() => {
-		if (problem) showField(formRef.current, problem.field);
-	}, [problem]);
+	}, [open]);
 
 	return (
 		<Dialog
@@ -65,7 +49,7 @@ export function ChannelDialog({
 			title={title}
 			subtitle={subtitle}
 			onSubmit={onSubmit}
-			message={<FormMessage error={errors.refusal.value} />}
+			message={<FormMessage error={errors.refusal} />}
 			footer={
 				<>
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
@@ -75,9 +59,7 @@ export function ChannelDialog({
 				</>
 			}
 		>
-			<div ref={formRef} className="contents">
-				<FormErrorsContext.Provider value={errors}>{children}</FormErrorsContext.Provider>
-			</div>
+			<FormErrorsContext.Provider value={errors}>{children}</FormErrorsContext.Provider>
 		</Dialog>
 	);
 }
@@ -103,8 +85,8 @@ export function GuideText({ text, links = {} }: GuideTextProps): VNode {
 	return <RichText text={text} tags={tags} />;
 }
 
-interface GuideStepsProps {
-	steps: ReadonlyArray<string | GuideTextProps>;
+export interface GuideStepsProps {
+	steps: ReadonlyArray<string | VNode | GuideTextProps>;
 }
 
 /** What to do on the side of the service, in order. */
@@ -112,6 +94,7 @@ export function GuideSteps({ steps }: GuideStepsProps): VNode {
 	return (
 		<Steps
 			steps={steps.map((step) => {
+				if (typeof step !== "string" && !("text" in step)) return step;
 				const { text, links } = typeof step === "string" ? { text: step } : step;
 				return <GuideText key={text} text={text} links={links} />;
 			})}

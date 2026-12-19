@@ -9,11 +9,6 @@ export function focusComposer(): void {
 	composerField()?.focus();
 }
 
-/** What had the focus has left the page. */
-export function focusIsLost(): boolean {
-	return document.activeElement === document.body;
-}
-
 /** What a text field holds; `null` for anything else. */
 export function typedText(node: EventTarget | null): string | null {
 	if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) return node.value;

@@ -1,13 +1,14 @@
 // Creates or edits a scheduled job.
 
 import type { VNode } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { ModelAccountSelect } from "../../components/AccountSelect";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { ComboboxField } from "../../components/ui/Combobox";
 import { Dialog } from "../../components/ui/Dialog";
+import { type FormErrors, useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage } from "../../components/ui/Notice";
 import { SaveButton } from "../../components/ui/SaveButton";
@@ -15,20 +16,10 @@ import { SelectField } from "../../components/ui/Select";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { refusalReason } from "../../rpc-error";
+import { reasonOf } from "../../refusal";
 import { models as modelsSig } from "../../stores/model-store";
 import { type CronJob, channelAccounts, refreshJobs } from "./cron-store";
-import {
-	browserTimezone,
-	type DraftField,
-	type DraftProblem,
-	draftOf,
-	type JobDraft,
-	NEW_JOB,
-	namedSessionOf,
-	problemOf,
-	settingsOf,
-} from "./job-draft";
+import { browserTimezone, draftOf, type JobDraft, NEW_JOB, namedSessionOf, problemOf, settingsOf } from "./job-draft";
 import { SandboxImageField } from "./SandboxImageField";
 
 function timezoneHint(): string {
@@ -38,19 +29,19 @@ function timezoneHint(): string {
 
 interface DraftFieldsProps {
 	draft: JobDraft;
-	errorOf: (field: DraftField) => string | undefined;
+	errors: FormErrors;
 	onChange: (patch: Partial<JobDraft>) => void;
 }
 
-function ScheduleFields({ draft, errorOf, onChange }: DraftFieldsProps): VNode {
+function ScheduleFields({ draft, errors, onChange }: DraftFieldsProps): VNode {
 	if (draft.scheduleKind === "at") {
 		return (
 			<TextField
 				data-field="at"
+				{...errors.field("at")}
 				type="datetime-local"
 				label={t("crons:modal.atLabel")}
 				hint={t("crons:modal.atHint", { tz: browserTimezone() })}
-				error={errorOf("at")}
 				required
 				value={draft.at}
 				onInput={(at) => onChange({ at })}
@@ -61,10 +52,10 @@ function ScheduleFields({ draft, errorOf, onChange }: DraftFieldsProps): VNode {
 		return (
 			<TextField
 				data-field="every"
+				{...errors.field("every")}
 				type="number"
 				min="1"
 				label={t("crons:modal.everyLabel")}
-				error={errorOf("every")}
 				required
 				value={draft.everySeconds}
 				onInput={(everySeconds) => onChange({ everySeconds })}
@@ -75,9 +66,9 @@ function ScheduleFields({ draft, errorOf, onChange }: DraftFieldsProps): VNode {
 		<>
 			<TextField
 				data-field="cron"
+				{...errors.field("cron")}
 				label={t("crons:modal.cronLabel")}
 				hint={<RichText text={t("crons:modal.cronHint")} />}
-				error={errorOf("cron")}
 				placeholder="*/5 * * * *"
 				mono
 				required
@@ -86,9 +77,9 @@ function ScheduleFields({ draft, errorOf, onChange }: DraftFieldsProps): VNode {
 			/>
 			<TextField
 				data-field="tz"
+				{...errors.field("tz")}
 				label={t("crons:heartbeat.timezoneLabel")}
 				hint={timezoneHint()}
-				error={errorOf("tz")}
 				placeholder="Europe/Paris"
 				value={draft.timezone}
 				onInput={(timezone) => onChange({ timezone })}
@@ -98,7 +89,7 @@ function ScheduleFields({ draft, errorOf, onChange }: DraftFieldsProps): VNode {
 }
 
 /** Where the answer of an agent turn goes. */
-function DeliveryFields({ draft, errorOf, onChange }: DraftFieldsProps): VNode {
+function DeliveryFields({ draft, errors, onChange }: DraftFieldsProps): VNode {
 	return (
 		<>
 			<Checkbox
@@ -110,8 +101,8 @@ function DeliveryFields({ draft, errorOf, onChange }: DraftFieldsProps): VNode {
 				<>
 					<ComboboxField
 						data-field="channel"
+						{...errors.field("channel")}
 						label={t("crons:jobs.channelAccount")}
-						error={errorOf("channel")}
 						required
 						options={channelAccounts.value.map((channel) => ({
 							value: channel.account_id,
@@ -124,9 +115,9 @@ function DeliveryFields({ draft, errorOf, onChange }: DraftFieldsProps): VNode {
 					/>
 					<TextField
 						data-field="chatId"
+						{...errors.field("chatId")}
 						label={t("crons:jobs.chatId")}
 						hint={t("crons:jobs.chatIdHint")}
-						error={errorOf("chatId")}
 						required
 						placeholder="123456789"
 						value={draft.chatId}
@@ -146,37 +137,24 @@ interface CronJobDialogProps {
 
 export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 	const [draft, setDraft] = useState<JobDraft>(() => (job ? draftOf(job) : NEW_JOB));
-	const [problem, setProblem] = useState<DraftProblem | null>(null);
-	const [refusal, setRefusal] = useState<string | null>(null);
+	const errors = useFormErrors("cron");
 	const [saving, setSaving] = useState(false);
-	const fields = useRef<HTMLDivElement>(null);
 	const namedSession = namedSessionOf(job);
 	const agentSession = namedSession ? "named" : "isolated";
 
 	function change(patch: Partial<JobDraft>): void {
 		setDraft((current) => ({ ...current, ...patch }));
-		setProblem(null);
-		setRefusal(null);
-	}
-
-	function errorOf(field: DraftField): string | undefined {
-		return problem?.field === field ? problem.text : undefined;
+		errors.clear();
 	}
 
 	async function save(): Promise<void> {
-		const found = problemOf(draft, job);
-		setProblem(found);
-		setRefusal(null);
-		if (found) {
-			fields.current?.querySelector<HTMLElement>(`[data-field="${found.field}"]`)?.focus();
-			return;
-		}
+		if (!errors.accept(problemOf(draft, job))) return;
 		const patch = settingsOf(draft, job);
 		setSaving(true);
 		const res = await sendRpc(job ? "cron.update" : "cron.add", job ? { id: job.id, patch } : patch);
 		setSaving(false);
 		if (!res?.ok) {
-			setRefusal(t("crons:modal.saveFailed", { error: refusalReason(res?.error) }));
+			errors.refuse(t("crons:modal.saveFailed", { error: reasonOf(res?.error) }));
 			return;
 		}
 		onClose();
@@ -190,7 +168,7 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 			onClose={onClose}
 			title={job ? t("crons:modal.editJobTitle") : t("crons:jobs.addJob")}
 			onSubmit={() => void save()}
-			message={<FormMessage error={refusal} />}
+			message={<FormMessage error={errors.refusal} />}
 			footer={
 				<>
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
@@ -202,11 +180,11 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 				</>
 			}
 		>
-			<div ref={fields} className="flex flex-col gap-4">
+			<div className="flex flex-col gap-4">
 				<TextField
 					data-field="name"
+					{...errors.field("name")}
 					label={t("crons:jobs.headerName")}
-					error={errorOf("name")}
 					required
 					placeholder={t("crons:modal.namePlaceholder")}
 					value={draft.name}
@@ -223,7 +201,7 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 						{ value: "cron", label: t("crons:modal.cronLabel") },
 					]}
 				/>
-				<ScheduleFields draft={draft} errorOf={errorOf} onChange={change} />
+				<ScheduleFields draft={draft} errors={errors} onChange={change} />
 				<SelectField
 					data-field="payloadKind"
 					label={t("crons:modal.payloadTypeLabel")}
@@ -239,8 +217,8 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 				/>
 				<TextAreaField
 					data-field="message"
+					{...errors.field("message")}
 					label={t("crons:modal.messageLabel")}
-					error={errorOf("message")}
 					required
 					placeholder={isTurn ? t("crons:jobs.promptPlaceholder") : t("crons:jobs.messagePlaceholder")}
 					value={draft.message}
@@ -257,7 +235,7 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 							onChange={(model, account) => change({ model, account })}
 							accountFieldId="cronAccount"
 						/>
-						<DeliveryFields draft={draft} errorOf={errorOf} onChange={change} />
+						<DeliveryFields draft={draft} errors={errors} onChange={change} />
 					</>
 				) : null}
 				<SelectField

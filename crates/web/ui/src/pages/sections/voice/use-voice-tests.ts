@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import * as gon from "../../../gon";
 import { t } from "../../../i18n";
+import { agentDisplayName } from "../../../identity-utils";
+import { reasonOf, responseReason, withReason } from "../../../refusal";
 import * as S from "../../../state";
 import { fetchPhrase } from "../../../tts-phrases";
-import { showToast } from "../../../ui";
 import { decodeBase64Safe, testTts, transcribeAudio } from "../../../voice-utils";
-import { type RpcResponse, refusalText } from "../_shared";
+import type { RpcResponse } from "../_shared";
 import type { VoiceDirection, VoiceTesting, VoiceTestResult } from "./types";
 
 interface TranscriptionResponse {
@@ -25,15 +26,19 @@ function micErrorText(err: { name?: string; message?: string }): string {
 	if (err.name === "OverconstrainedError" || (err.message && /constraint/i.test(err.message))) {
 		return t("settings:voice.noCompatibleMic");
 	}
-	if (err.name === "NotFoundError" || err.name === "NotAllowedError") return t("settings:voice.micAccess");
+	if (err.name === "NotAllowedError") return t("settings:voice.micDenied");
+	if (err.name === "NotFoundError") return t("settings:voice.noMicFound");
 	if (err.name === "NotReadableError") return t("settings:voice.micBusy");
 	return err.message || t("settings:voice.sttTestFailed");
 }
 
+/** Where a voice is tested: it says something else the first time. */
+type VoiceTestPlace = "settings" | "onboarding";
+
 /** A sentence to read aloud, with the names of the user and of the assistant. */
-export function testPhrase(assistantName?: string): Promise<string> {
+export function testPhrase(assistantName?: string, place: VoiceTestPlace = "settings"): Promise<string> {
 	const identity = gon.get("identity") as { user_name?: string; name?: string } | undefined;
-	return fetchPhrase("settings", identity?.user_name || "friend", assistantName || identity?.name || "Antre");
+	return fetchPhrase(place, identity?.user_name || "friend", assistantName || agentDisplayName(identity?.name));
 }
 
 function closeMicrophone(stream: MediaStream): void {
@@ -42,7 +47,7 @@ function closeMicrophone(stream: MediaStream): void {
 
 /** Plays the answer of a speech call. Resolves once the sound has started, and fails with the reason otherwise. */
 export async function playSpeech(res: RpcResponse, onEnded?: () => void): Promise<void> {
-	if (!res?.ok) throw new Error(refusalText(res, t("settings:voice.ttsTestFailed")));
+	if (!res?.ok) throw new Error(withReason(t("settings:voice.ttsTestFailed"), res?.error));
 	const payload = res.payload as SpeechPayload | undefined;
 	if (!payload?.audio) throw new Error(t("settings:voice.noSound"));
 	const bytes = decodeBase64Safe(payload.audio);
@@ -64,31 +69,19 @@ export async function playSpeech(res: RpcResponse, onEnded?: () => void): Promis
 	audio.onerror = end;
 }
 
-async function speak(providerId: string): Promise<VoiceTestResult> {
+async function speak(providerId: string, place: VoiceTestPlace): Promise<VoiceTestResult> {
 	try {
-		await playSpeech((await testTts(await testPhrase(), providerId)) as RpcResponse);
+		await playSpeech((await testTts(await testPhrase(undefined, place), providerId)) as RpcResponse);
 		return { success: true, error: null };
 	} catch (err) {
-		return { success: false, error: (err as Error).message || t("settings:voice.ttsTestFailed") };
+		return { success: false, error: reasonOf(err) };
 	}
-}
-
-async function refusedUpload(resp: Response): Promise<VoiceTestResult> {
-	const body = await resp.text();
-	console.error("[STT] upload failed: status=%d body=%s", resp.status, body);
-	let message = t("settings:voice.sttTestFailed");
-	try {
-		message = (JSON.parse(body) as { error?: string })?.error || message;
-	} catch (_e) {
-		// not JSON
-	}
-	return { text: null, error: `${message} (HTTP ${resp.status})` };
 }
 
 async function transcribe(providerId: string, audio: Blob): Promise<VoiceTestResult> {
 	try {
 		const resp = await transcribeAudio(S.activeSessionKey, providerId, audio);
-		if (!resp.ok) return await refusedUpload(resp);
+		if (!resp.ok) return { text: null, error: await responseReason(resp, t("settings:voice.sttTestFailed")) };
 		const result = (await resp.json()) as TranscriptionResponse;
 		if (!(result.ok && typeof result.transcription?.text === "string")) {
 			return { text: null, error: result.transcriptionError || result.error || t("settings:voice.sttTestFailed") };
@@ -96,18 +89,18 @@ async function transcribe(providerId: string, audio: Blob): Promise<VoiceTestRes
 		const text = result.transcription.text.trim();
 		return { text: text || null, error: text ? null : t("settings:voice.noSpeech") };
 	} catch (err) {
-		return { text: null, error: (err as Error).message || t("settings:voice.sttTestFailed") };
+		return { text: null, error: reasonOf(err) };
 	}
 }
 
 export interface VoiceTests {
 	testing: VoiceTesting | null;
 	results: Record<string, VoiceTestResult>;
-	/** Starts the test of a provider; while it records, ends the recording. */
-	run: (providerId: string, type: VoiceDirection) => void;
+	/** Starts the test of a provider, after `prepare`, which says why it cannot; while it records, ends the recording. */
+	run: (providerId: string, type: VoiceDirection, prepare?: () => Promise<string | null>) => void;
 }
 
-export function useVoiceTests(): VoiceTests {
+export function useVoiceTests(place: VoiceTestPlace = "settings"): VoiceTests {
 	const [testing, setTesting] = useState<VoiceTesting | null>(null);
 	const [results, setResults] = useState<Record<string, VoiceTestResult>>({});
 	const recorder = useRef<MediaRecorder | null>(null);
@@ -164,7 +157,7 @@ export function useVoiceTests(): VoiceTests {
 		setTesting({ id: providerId, type: "stt", phase: "recording" });
 	}
 
-	async function run(providerId: string, type: VoiceDirection): Promise<void> {
+	const run: VoiceTests["run"] = async (providerId, type, prepare) => {
 		if (testing?.id === providerId && testing.phase === "recording") {
 			recorder.current?.stop();
 			return;
@@ -174,17 +167,18 @@ export function useVoiceTests(): VoiceTests {
 		dropRecording();
 		setTesting({ id: providerId, type, phase: "testing" });
 		setResults(({ [providerId]: _previous, ...others }) => others);
-		if (type === "tts") {
-			finish(thisRun, providerId, await speak(providerId));
+		const refused = await prepare?.();
+		if (thisRun !== lastRun.current) return;
+		if (refused || type === "tts") {
+			finish(thisRun, providerId, refused ? { success: false, error: refused } : await speak(providerId, place));
 			return;
 		}
 		try {
 			await record(thisRun, providerId);
 		} catch (err) {
-			showToast(micErrorText(err as { name?: string; message?: string }), "error");
-			if (thisRun === lastRun.current) setTesting(null);
+			finish(thisRun, providerId, { text: null, error: micErrorText(err as { name?: string; message?: string }) });
 		}
-	}
+	};
 
-	return { testing, results, run: (providerId, type) => void run(providerId, type) };
+	return { testing, results, run };
 }

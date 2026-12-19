@@ -2,11 +2,10 @@
 
 import type { VNode } from "preact";
 import { Badge, type Tone } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
 import { CodeBlock } from "../../components/ui/CodeBlock";
 import { Disclosure } from "../../components/ui/Disclosure";
+import { RetryNotice } from "../../components/ui/Failures";
 import { List, ListRow } from "../../components/ui/List";
-import { Notice } from "../../components/ui/Notice";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { formatCompact, formatDateTime, formatDuration } from "../../format";
 import { t } from "../../i18n";
@@ -66,18 +65,7 @@ interface RunListProps extends LoadedRuns {
 
 export function RunList({ label, runs, error, onRetry }: RunListProps): VNode {
 	if (error) {
-		return (
-			<Notice
-				tone="error"
-				actions={
-					<Button size="sm" onClick={onRetry}>
-						{t("common:actions.retry")}
-					</Button>
-				}
-			>
-				{error}
-			</Notice>
-		);
+		return <RetryNotice onRetry={onRetry}>{error}</RetryNotice>;
 	}
 	if (runs === null) return <Loading />;
 	if (runs.length === 0) return <EmptyState icon="clock" title={t("crons:heartbeat.noRunsYet")} />;

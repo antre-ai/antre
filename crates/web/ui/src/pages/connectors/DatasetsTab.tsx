@@ -1,6 +1,5 @@
 import type { VNode } from "preact";
-import { useRef, useState } from "preact/hooks";
-import { focusListAfterRemoval } from "../../components/list-focus";
+import { useState } from "preact/hooks";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
@@ -129,7 +128,6 @@ export function DatasetsTab({
 	const [editing, setEditing] = useState<ConnectorDataset | "new" | null>(null);
 	const [previewing, setPreviewing] = useState<ConnectorDataset | null>(null);
 	const [syncingId, setSyncingId] = useState<string | null>(null);
-	const listBox = useRef<HTMLDivElement>(null);
 
 	async function sync(dataset: ConnectorDataset): Promise<void> {
 		setSyncingId(dataset.id);
@@ -156,7 +154,6 @@ export function DatasetsTab({
 			t("datasets.removed"),
 		);
 		if (refused) showToast(refused, "error");
-		else focusListAfterRemoval(listBox.current);
 	}
 
 	function row(dataset: ConnectorDataset): VNode {
@@ -199,25 +196,23 @@ export function DatasetsTab({
 	return (
 		<div className="flex flex-col gap-4">
 			{datasets.length > 0 && accounts.length > 0 ? <Actions>{addButton}</Actions> : null}
-			<div ref={listBox} tabIndex={-1}>
-				{datasets.length === 0 ? (
-					<EmptyState
-						icon="archive"
-						title={t("datasets.empty")}
-						action={
-							accounts.length > 0 ? (
-								addButton
-							) : (
-								<Button onClick={onOpenConnections}>{t("datasets.goToConnections")}</Button>
-							)
-						}
-					>
-						{t("datasets.emptyHint")} {accounts.length > 0 ? null : t("datasets.needsAccount")}
-					</EmptyState>
-				) : (
-					<List label={t("tabs.datasets")}>{datasets.map(row)}</List>
-				)}
-			</div>
+			{datasets.length === 0 ? (
+				<EmptyState
+					icon="archive"
+					title={t("datasets.empty")}
+					action={
+						accounts.length > 0 ? (
+							addButton
+						) : (
+							<Button onClick={onOpenConnections}>{t("datasets.goToConnections")}</Button>
+						)
+					}
+				>
+					{t("datasets.emptyHint")} {accounts.length > 0 ? null : t("datasets.needsAccount")}
+				</EmptyState>
+			) : (
+				<List label={t("tabs.datasets")}>{datasets.map(row)}</List>
+			)}
 			{editing ? (
 				<DatasetDialog
 					key={editing === "new" ? "new" : editing.id}

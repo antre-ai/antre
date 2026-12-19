@@ -2,10 +2,10 @@
 
 import type { VNode } from "preact";
 import { Badge, type Tone } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
 import { PageHeader } from "../../components/ui/Card";
+import { RetryNotice } from "../../components/ui/Failures";
+import { focusNext } from "../../components/ui/kept-focus";
 import { List, ListRow } from "../../components/ui/List";
-import { Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { formatDateTime, formatDuration } from "../../format";
@@ -43,16 +43,7 @@ function DeliveryList({ label }: { label: string }): VNode {
 	const rows = deliveries.value;
 	if (deliveriesError.value) {
 		return (
-			<Notice
-				tone="error"
-				actions={
-					<Button size="sm" onClick={() => openDeliveries(openedWebhook.value as string)}>
-						{t("common:actions.retry")}
-					</Button>
-				}
-			>
-				{deliveriesError.value}
-			</Notice>
+			<RetryNotice onRetry={() => openDeliveries(openedWebhook.value as string)}>{deliveriesError.value}</RetryNotice>
 		);
 	}
 	if (rows === null) return <Loading />;
@@ -80,6 +71,7 @@ export function WebhookDeliveries(): VNode {
 			<PageHeader
 				title={title}
 				onBack={() => {
+					focusNext(`[data-webhook-id="${openedWebhook.value}"] [data-opens="deliveries"]`);
 					openedWebhook.value = null;
 				}}
 			/>

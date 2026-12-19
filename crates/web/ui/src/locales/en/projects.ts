@@ -12,6 +12,7 @@ export default {
 	confirmRemoveText:
 		"Its system prompt, its commands and its sandbox settings are lost, and its sessions are no longer linked to it. The folder and its files do not change.",
 	confirmRemoveButton: "Remove the project",
+	removeFailed: "Could not remove the project: {{error}}",
 	confirmClearAll_one: "Remove the only project from Antre?",
 	confirmClearAll_other: "Remove the {{count}} projects from Antre?",
 	confirmClearAllText:
@@ -22,6 +23,7 @@ export default {
 	detected_one: "{{count}} project added",
 	detected_other: "{{count}} projects added",
 	detectedNone: "No new projects found",
+	detectFailed: "Could not search for projects: {{error}}",
 	clearAll: "Remove all the projects",
 	autoDetectTooltip: "Looks for git repositories in the usual folders and adds them as projects",
 	pathInput: {

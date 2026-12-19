@@ -1,9 +1,9 @@
 import type { VNode } from "preact";
-import { KeepFocus } from "../../components/KeepFocus";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { CodeBlock } from "../../components/ui/CodeBlock";
+import { RetryNotice } from "../../components/ui/Failures";
 import { IconButton } from "../../components/ui/IconButton";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
@@ -221,16 +221,9 @@ interface ListFailureProps {
 /** In place of a list that could not be read, which is not an empty one. */
 function ListFailure({ text, busy, onRetry }: ListFailureProps): VNode {
 	return (
-		<Notice
-			tone="error"
-			actions={
-				<Button size="sm" icon="refresh" busy={busy} onClick={onRetry}>
-					{t("common:actions.retry")}
-				</Button>
-			}
-		>
+		<RetryNotice retrying={busy} onRetry={onRetry}>
 			{text}
-		</Notice>
+		</RetryNotice>
 	);
 }
 
@@ -273,23 +266,21 @@ function Containers(): VNode {
 			{restarting.value ? <Loading label={t("images:restarting")} /> : null}
 			{cleaningAll.value ? <Loading label={t("images:cleaning")} /> : null}
 			{containerError.value ? <Notice tone="error">{containerError.value}</Notice> : null}
-			<KeepFocus>
-				{list.length > 0 ? (
-					<List label={t("images:runningContainers")}>
-						{list.map((container) => (
-							<ContainerRow key={container.name} container={container} />
-						))}
-					</List>
-				) : containerListError.value ? (
-					<ListFailure text={containerListError.value} busy={loadingContainers.value} onRetry={refreshContainers} />
-				) : loadingContainers.value ? (
-					<Loading />
-				) : (
-					<EmptyState icon="box" title={t("images:noContainers")}>
-						{t("images:noContainersHint")}
-					</EmptyState>
-				)}
-			</KeepFocus>
+			{list.length > 0 ? (
+				<List label={t("images:runningContainers")}>
+					{list.map((container) => (
+						<ContainerRow key={container.name} container={container} />
+					))}
+				</List>
+			) : containerListError.value ? (
+				<ListFailure text={containerListError.value} busy={loadingContainers.value} onRetry={refreshContainers} />
+			) : loadingContainers.value ? (
+				<Loading />
+			) : (
+				<EmptyState icon="box" title={t("images:noContainers")}>
+					{t("images:noContainersHint")}
+				</EmptyState>
+			)}
 		</Section>
 	);
 }
@@ -386,23 +377,21 @@ function CachedImages(): VNode {
 		>
 			{pruning.value ? <Loading label={t("images:pruning")} /> : null}
 			{imageError.value ? <Notice tone="error">{imageError.value}</Notice> : null}
-			<KeepFocus>
-				{list.length > 0 ? (
-					<List label={t("images:cachedImages")}>
-						{list.map((image) => (
-							<ImageRow key={image.tag} image={image} />
-						))}
-					</List>
-				) : imageListError.value ? (
-					<ListFailure text={imageListError.value} busy={loading.value} onRetry={fetchImages} />
-				) : loading.value ? (
-					<Loading />
-				) : (
-					<EmptyState icon="layers" title={t("images:noCachedImages")}>
-						{t("images:noCachedImagesHint")}
-					</EmptyState>
-				)}
-			</KeepFocus>
+			{list.length > 0 ? (
+				<List label={t("images:cachedImages")}>
+					{list.map((image) => (
+						<ImageRow key={image.tag} image={image} />
+					))}
+				</List>
+			) : imageListError.value ? (
+				<ListFailure text={imageListError.value} busy={loading.value} onRetry={fetchImages} />
+			) : loading.value ? (
+				<Loading />
+			) : (
+				<EmptyState icon="layers" title={t("images:noCachedImages")}>
+					{t("images:noCachedImagesHint")}
+				</EmptyState>
+			)}
 		</Section>
 	);
 }

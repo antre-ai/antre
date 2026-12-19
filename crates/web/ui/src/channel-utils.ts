@@ -5,7 +5,7 @@
 import { get as getGon } from "./gon";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
-import { ChannelType } from "./types";
+import type { RpcResponse } from "./types";
 
 export const MATRIX_DOCS_URL = "https://antre-ai.github.io/docs/matrix";
 export const MATRIX_DEFAULT_HOMESERVER = "https://matrix.org";
@@ -24,64 +24,6 @@ export function channelStoragePath(): string {
 
 export function channelStorageNote(): string {
 	return t("channels:form.storageNoteText", { dbPath: channelStoragePath() });
-}
-
-interface ValidationSuccess {
-	valid: true;
-}
-
-interface ValidationFailure {
-	valid: false;
-	/** The `data-field` of the field at fault. */
-	field: string;
-	error: string;
-}
-
-type ValidationResult = ValidationSuccess | ValidationFailure;
-
-interface ValidateChannelOptions {
-	matrixAuthMode?: string;
-	matrixUserId?: string;
-}
-
-/** Names the account as the form of the service does. */
-function accountIdError(type: string): string {
-	if (type === ChannelType.Telegram) return t("channels:validation.usernameRequired");
-	if (type === ChannelType.MsTeams) return t("channels:validation.appIdRequired");
-	return t("channels:form.accountIdRequired");
-}
-
-/**
- * Validate required channel fields before submission, in the order of the forms.
- */
-export function validateChannelFields(
-	type: string,
-	accountId: string,
-	credential: string,
-	options: ValidateChannelOptions = {},
-): ValidationResult {
-	if (!accountId.trim()) {
-		return { valid: false, field: "accountId", error: accountIdError(type) };
-	}
-	if (
-		type === ChannelType.Matrix &&
-		normalizeMatrixAuthMode(options.matrixAuthMode) === "password" &&
-		!String(options.matrixUserId || "").trim()
-	) {
-		return { valid: false, field: "userId", error: t("channels:matrix.userIdRequiredForPassword") };
-	}
-	if (!credential.trim() && normalizeMatrixAuthMode(options.matrixAuthMode) !== "oidc") {
-		if (type === ChannelType.Matrix) {
-			return { valid: false, field: "credential", error: matrixCredentialError(options.matrixAuthMode) };
-		}
-		return {
-			valid: false,
-			field: "credential",
-			error:
-				type === ChannelType.MsTeams ? t("channels:teams.appPasswordRequired") : t("channels:slack.botTokenRequired"),
-		};
-	}
-	return { valid: true };
 }
 
 export function normalizeMatrixAuthMode(authMode: string | undefined): string {
@@ -227,14 +169,11 @@ export function parseChannelConfigPatch(text: string | null | undefined): ParseR
 /**
  * Add a new channel (e.g. Telegram bot).
  */
-export function addChannel(type: string, accountId: string, config: Record<string, unknown>): Promise<unknown> {
+export function addChannel(type: string, accountId: string, config: object): Promise<RpcResponse> {
 	return sendRpc("channels.add", { type, account_id: accountId, config });
 }
 
-/**
- * Fetch the current status of all configured channels.
- * Resolves with the RPC response; payload has `{ channels: [] }`.
- */
+/** The current status of all configured channels: the payload has `{ channels: [] }`. */
 export function fetchChannelStatus(): Promise<unknown> {
 	return sendRpc("channels.status", {});
 }
@@ -303,4 +242,16 @@ export function buildTeamsEndpoint(
 	const secret = (webhookSecret || "").trim();
 	if (!(normalizedBase && account && secret)) return "";
 	return `${normalizedBase}/api/channels/msteams/${encodeURIComponent(account)}/webhook?secret=${encodeURIComponent(secret)}`;
+}
+
+/** Where to invite a bot of Discord. Its token starts with its id. */
+export function discordInviteUrl(token: string): string {
+	const parts = token.split(".");
+	if (parts.length < 3) return "";
+	try {
+		const id = atob(parts[0]);
+		return /^\d+$/.test(id) ? `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot&permissions=100352` : "";
+	} catch {
+		return "";
+	}
 }

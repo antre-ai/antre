@@ -6,6 +6,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../../../components/ui/Button";
+import { RetryNotice } from "../../../../components/ui/Failures";
 import { IconButton } from "../../../../components/ui/IconButton";
 import { PathText } from "../../../../components/ui/PathText";
 import { Segmented } from "../../../../components/ui/Segmented";
@@ -16,16 +17,15 @@ import { confirmAction } from "../../../../confirm";
 import type { PaneContext } from "../../../../contrib/panes";
 import { onEvent } from "../../../../events";
 import { t as translate, useTranslation } from "../../../../i18n";
+import { reasonOf } from "../../../../refusal";
 import { WsEventName } from "../../../../types/ws-events";
 import { showToast } from "../../../../ui";
 import { dispatchChatMessage } from "../../chat-send";
 import { ChangeMark } from "../ChangeMark";
 import { DiffHunk } from "../DiffHunk";
 import { FileRow } from "../FileRow";
-import { recoverFocus } from "../focus";
 import { changesMode } from "../git/api";
 import { GitView, useRepository } from "../git/GitView";
-import { LoadError } from "../LoadError";
 import {
 	addComment,
 	type ChangedFile,
@@ -74,7 +74,7 @@ function useLineFocus(diff: FileDiff) {
 		if (!place || (active !== document.body && !active?.dataset.place)) return;
 		const now = followLine(diff, place);
 		const button = now && view.current?.querySelector<HTMLElement>(`[data-place="${placeKey(now)}"]`);
-		(button ?? view.current)?.focus();
+		button?.focus();
 	}, [diff]);
 	return view;
 }
@@ -209,7 +209,6 @@ function DiffView({ sessionKey, file, diff, onWriting }: DiffViewProps) {
 				onClick={(event) => {
 					lineButton(event.currentTarget)?.focus();
 					removeComment(sessionKey, comment.id);
-					recoverFocus(() => view.current);
 				}}
 			/>
 		</div>
@@ -244,7 +243,7 @@ function DiffView({ sessionKey, file, diff, onWriting }: DiffViewProps) {
 	};
 
 	return (
-		<div ref={view} tabIndex={-1} className="side-diff" data-testid="changes-diff">
+		<div ref={view} className="side-diff" data-testid="changes-diff">
 			{lost.map((comment) => (
 				<div key={comment.id} className="side-diff__note">
 					{note(
@@ -288,7 +287,7 @@ function useSessionChanges(sessionKey: string, visible: boolean) {
 				setVersion((count) => count + 1);
 				setError(null);
 			})
-			.catch((reason: Error) => setError(reason.message));
+			.catch((reason: Error) => setError(reasonOf(reason)));
 
 	useEffect(() => {
 		if (visible) void refresh();
@@ -329,7 +328,7 @@ function FileChanges({ sessionKey, file, version, writing, onWriting }: FileChan
 				setError(null);
 			})
 			.catch((reason: Error) => {
-				if (!cancelled) setError(reason.message);
+				if (!cancelled) setError(reasonOf(reason));
 			});
 		return () => {
 			cancelled = true;
@@ -344,7 +343,11 @@ function FileChanges({ sessionKey, file, version, writing, onWriting }: FileChan
 	// The last diff stays under an error.
 	return (
 		<>
-			{error ? <LoadError message={error} onRetry={() => setAttempt(attempt + 1)} /> : null}
+			{error ? (
+				<RetryNotice compact className="side-pane__notice" onRetry={() => setAttempt(attempt + 1)}>
+					{error}
+				</RetryNotice>
+			) : null}
 			{diff ? <DiffView sessionKey={sessionKey} file={file} diff={diff} onWriting={onWriting} /> : null}
 			{diff || error ? null : <Loading className="p-3" />}
 		</>
@@ -362,7 +365,6 @@ function SessionChanges({ sessionKey, changes }: SessionChangesProps) {
 	const [selected, setSelected] = useState<string | null>(null);
 	const [sending, setSending] = useState(false);
 	const [writing, setWriting] = useState(false);
-	const body = useRef<HTMLDivElement>(null);
 	const pending = (lineComments.value[sessionKey] ?? []).length;
 
 	const request = diffRequest.value;
@@ -378,11 +380,10 @@ function SessionChanges({ sessionKey, changes }: SessionChangesProps) {
 		const response = await dispatchChatMessage({ sessionKey, text });
 		setSending(false);
 		if (!response.ok) {
-			showToast(response.error?.message ?? t("sendFailed"), "error");
+			showToast(reasonOf(response.error, t("sendFailed")), "error");
 			return;
 		}
 		clearComments(sessionKey);
-		recoverFocus(() => body.current);
 	};
 
 	const discard = async () => {
@@ -394,7 +395,6 @@ function SessionChanges({ sessionKey, changes }: SessionChangesProps) {
 		});
 		if (!yes) return;
 		clearComments(sessionKey);
-		recoverFocus(() => body.current);
 	};
 
 	// The agent may put a file back as it was while a comment is written on it.
@@ -403,14 +403,14 @@ function SessionChanges({ sessionKey, changes }: SessionChangesProps) {
 		files?.find((file) => file.absolutePath === selected) ?? (writing ? commented.current : null) ?? null;
 	commented.current = selectedFile;
 	const hasFiles = Boolean(files?.length || selectedFile);
-	const follow = (isWriting: boolean) => {
-		setWriting(isWriting);
-		if (!isWriting) recoverFocus(() => body.current);
-	};
 
 	return (
 		<>
-			{error ? <LoadError message={error} onRetry={() => void refresh()} /> : null}
+			{error ? (
+				<RetryNotice compact className="side-pane__notice" onRetry={() => void refresh()}>
+					{error}
+				</RetryNotice>
+			) : null}
 			{files || error ? null : <Loading block />}
 			{files && !hasFiles ? <EmptyState icon="diff" title={t("noChanges")} /> : null}
 			{files && hasFiles ? (
@@ -435,7 +435,7 @@ function SessionChanges({ sessionKey, changes }: SessionChangesProps) {
 							</li>
 						))}
 					</ul>
-					<div ref={body} tabIndex={-1} className="side-pane__body">
+					<div className="side-pane__body">
 						{selectedFile ? (
 							<FileChanges
 								key={selectedFile.absolutePath}
@@ -443,7 +443,7 @@ function SessionChanges({ sessionKey, changes }: SessionChangesProps) {
 								file={selectedFile}
 								version={version}
 								writing={writing}
-								onWriting={follow}
+								onWriting={setWriting}
 							/>
 						) : (
 							<EmptyState title={t("pickChange")}>{t("pickChangeHint")}</EmptyState>

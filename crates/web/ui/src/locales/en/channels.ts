@@ -66,7 +66,6 @@ export default {
 		botUsernamePlaceholder: "e.g. my_assistant_bot",
 		botTokenLabel: "Bot token (from @BotFather)",
 		connectBtn: "Connect the bot",
-		failedToConnect: "Could not connect the bot.",
 	},
 
 	// ── Edit channel modal ──────────────────────────────────
@@ -145,7 +144,6 @@ export default {
 	},
 	matrix: {
 		homeserverRequired: "Enter the homeserver URL.",
-		connectFailed: "Could not connect Matrix.",
 		connectTitle: "Connect a Matrix account for the bot",
 		stepHomeserver: "For a matrix.org account, keep the homeserver <code>{{url}}</code>",
 		stepPassword:
@@ -279,7 +277,6 @@ export default {
 		startAgain: "Start again",
 		startAgainHint:
 			"WhatsApp refused the code. If it sends another one, the code appears here. Otherwise, start again with another account ID: “{{name}}” can only be used again after Antre restarts.",
-		startFailed: "Could not start the pairing.",
 		qrRefresh: "The QR code is renewed automatically. Keep this window open.",
 		modalStep1: "Choose an account ID below: any name you like",
 	},
@@ -287,7 +284,6 @@ export default {
 		botTokenRequired: "Enter the bot token.",
 		appTokenRequired: "Enter the app token, which Socket Mode needs.",
 		signingSecretRequired: "Enter the signing secret, which the Events API needs.",
-		connectFailed: "Could not connect Slack.",
 		guideTitle: "How to set up a Slack bot",
 		guide1: "Go to <link>api.slack.com/apps</link> and create a new app",
 		guide2:
@@ -436,7 +432,6 @@ export default {
 	signal: {
 		accountRequired: "Enter the Signal account (phone number).",
 		daemonRequired: "Enter the URL of the signal-cli daemon.",
-		connectFailed: "Could not connect Signal.",
 		requires: "Needs signal-cli",
 		intro:
 			"Signal needs a running <link>signal-cli</link> daemon, with JSON-RPC over HTTP enabled. Install it, register or link your Signal account, then start the daemon:",
@@ -492,7 +487,6 @@ export default {
 	validation: {
 		usernameRequired: "Enter the username of the bot.",
 		appIdRequired: "Enter the App ID.",
-		tailscaleError: "Could not enable Tailscale Funnel: {{error}}",
 		appIdFirst: "Enter the App ID or account ID first.",
 	},
 };

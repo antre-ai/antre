@@ -14,7 +14,7 @@ import { useTranslation } from "../../../i18n";
 import { answerQuestion, type PendingQuestion, questionsForSession } from "../../../stores/question-store";
 import { sessionStore } from "../../../stores/session-store";
 import type { AskQuestion, QuestionReply } from "../../../types/questions";
-import { keepFocus } from "../keep-focus";
+import { keepFocusAfter } from "../keep-focus-after";
 import { canRefuseFrom } from "../key-target";
 import { TimeLeft } from "../TimeLeft";
 import { useNow } from "../use-now";
@@ -24,7 +24,7 @@ import { isAnswerStarted, useStartedAnswer } from "./started";
 const MAX_OPTION_KEYS = 9;
 
 function answer(id: string, reply: QuestionReply): void {
-	void keepFocus(() => answerQuestion(id, reply));
+	void keepFocusAfter(() => answerQuestion(id, reply));
 }
 
 interface AskCardProps {

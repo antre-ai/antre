@@ -23,13 +23,13 @@ import {
 	resolvePendingApproval,
 } from "../../stores/approval-store";
 import { sessionStore } from "../../stores/session-store";
-import { keepFocus } from "./keep-focus";
+import { keepFocusAfter } from "./keep-focus-after";
 import { canRefuseFrom } from "./key-target";
 import { TimeLeft } from "./TimeLeft";
 import { useNow } from "./use-now";
 
 function answer(requestId: string, choice: ApprovalChoice): void {
-	void keepFocus(() => resolvePendingApproval(requestId, choice));
+	void keepFocusAfter(() => resolvePendingApproval(requestId, choice));
 }
 
 interface ApprovalCardProps {

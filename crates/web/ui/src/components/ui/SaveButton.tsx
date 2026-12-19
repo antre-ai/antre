@@ -11,14 +11,17 @@ export interface SaveState {
 	error: string | null;
 	setSaving: (saving: boolean) => void;
 	flashSaved: () => void;
-	/** Said in a toast when the form has left the page meanwhile. */
+	/** Said in a toast when the form has left the page meanwhile, after the `name` of `useSaveState`. */
 	setError: (message: string | null) => void;
 	reset: () => void;
 }
 
 const SAVED_MS = 2000;
 
-/** `name` says what is saved, in the toast of a failure that comes once the form has left the page. */
+/**
+ * `name` is what the form saves, for the toast of a failure that comes once it has left the page: "Memory: not saved.
+ * The disk is full". Give none when the messages already name it: "Could not save the memory settings: the disk is full".
+ */
 export function useSaveState(name?: string): SaveState {
 	const [saving, setSaving] = useState(false);
 	const [saved, setSaved] = useState(false);

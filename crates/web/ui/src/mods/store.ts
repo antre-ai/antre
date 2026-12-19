@@ -8,6 +8,7 @@
 import { effect, signal } from "@preact/signals";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
+import { reasonOf } from "../refusal";
 import { connected } from "../signals";
 import { showToast } from "../ui";
 import type { Effect, ModUi, Reaction, UiEventPayload, ViewNode } from "./types";
@@ -78,7 +79,7 @@ export interface RenderResult {
 export async function renderSurface(modId: string, surface: string): Promise<RenderResult> {
 	const res = await sendRpc<{ view: ViewNode }>("mods.render", { id: modId, surface }, 15_000);
 	if (res.ok && res.payload) return { view: res.payload.view };
-	return { error: res.error?.serverMessage ?? res.error?.message ?? "render failed" };
+	return { error: reasonOf(res.error) };
 }
 
 export interface ReactionResult {
@@ -89,13 +90,13 @@ export interface ReactionResult {
 export async function sendUiEvent(modId: string, surface: string, event: UiEventPayload): Promise<ReactionResult> {
 	const res = await sendRpc<Reaction>("mods.uiEvent", { id: modId, surface, event }, 15_000);
 	if (res.ok && res.payload) return { reaction: res.payload };
-	return { error: res.error?.serverMessage ?? res.error?.message ?? "event failed" };
+	return { error: reasonOf(res.error) };
 }
 
 export async function runModCommand(modId: string, command: string): Promise<ReactionResult> {
 	const res = await sendRpc<Reaction>("mods.runCommand", { id: modId, command }, 15_000);
 	if (res.ok && res.payload) return { reaction: res.payload };
-	return { error: res.error?.serverMessage ?? res.error?.message ?? "command failed" };
+	return { error: reasonOf(res.error) };
 }
 
 type PanelOpener = (paneId: string) => void;

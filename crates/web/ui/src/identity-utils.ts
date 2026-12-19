@@ -5,12 +5,6 @@
 import { APP_NAME } from "./branding";
 import { sendRpc } from "./helpers";
 
-/** What is wrong with each field; empty when both are there. */
-export interface IdentityErrors {
-	name?: string;
-	userName?: string;
-}
-
 export interface IdentityFields {
 	name?: string;
 	emoji?: string;
@@ -20,6 +14,7 @@ export interface IdentityFields {
 	user_timezone?: string;
 }
 
+import type { FieldErrors } from "./components/ui/form-errors";
 import { t } from "./i18n";
 import type { RpcResponse } from "./types/rpc";
 
@@ -30,11 +25,11 @@ interface UpdateIdentityOptions {
 /**
  * Validate identity fields before submission.
  */
-export function validateIdentityFields(name: string, userName: string): IdentityErrors {
-	const errors: IdentityErrors = {};
-	if (!name.trim()) errors.name = t("onboarding:identityErrors.agent");
-	if (!userName.trim()) errors.userName = t("onboarding:identityErrors.user");
-	return errors;
+export function validateIdentityFields(name: string, userName: string): FieldErrors {
+	return {
+		userName: userName.trim() ? null : t("onboarding:identityErrors.user"),
+		name: name.trim() ? null : t("onboarding:identityErrors.agent"),
+	};
 }
 
 /** The server calls an agent nobody named "antre", in lower case. */
@@ -42,21 +37,10 @@ export function agentDisplayName(name: string | undefined): string {
 	return !name || name === APP_NAME.toLowerCase() ? APP_NAME : name;
 }
 
-function isMissingMethodError(res: RpcResponse | null | undefined): boolean {
-	return res?.error?.code === "UNKNOWN_METHOD";
-}
-
 /**
  * Update agent identity fields.
  */
-export function updateIdentity(fields: IdentityFields, options: UpdateIdentityOptions = {}): Promise<RpcResponse> {
-	const agentId = options.agentId;
-	if (!agentId) {
-		return sendRpc("agent.identity.update", fields);
-	}
-	const params = { ...fields, agent_id: agentId };
-	return sendRpc("agents.identity.update", params).then((res) => {
-		if (res?.ok || !isMissingMethodError(res as RpcResponse)) return res as RpcResponse;
-		return sendRpc("agent.identity.update", fields) as unknown as Promise<RpcResponse>;
-	}) as unknown as Promise<RpcResponse>;
+export function updateIdentity(fields: IdentityFields, { agentId }: UpdateIdentityOptions = {}): Promise<RpcResponse> {
+	if (!agentId) return sendRpc("agent.identity.update", fields);
+	return sendRpc("agents.identity.update", { ...fields, agent_id: agentId });
 }

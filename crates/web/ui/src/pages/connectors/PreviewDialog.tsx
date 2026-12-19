@@ -7,8 +7,9 @@ import { Notice } from "../../components/ui/Notice";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { formatDateTime } from "../../format";
 import { t, useTranslation } from "../../i18n";
+import { reasonOf } from "../../refusal";
 import type { ConnectorDataset, ConnectorItem } from "../../types/connector";
-import { connectorRpc, errorText } from "./rpc";
+import { connectorRpc } from "./rpc";
 
 const PREVIEW_LIMIT = 25;
 const PREVIEW_TEXT_LIMIT = 12_000;
@@ -45,7 +46,7 @@ export function PreviewDialog({ dataset, onClose }: PreviewDialogProps): VNode {
 				if (active) setItems(payload.items);
 			})
 			.catch((caught: unknown) => {
-				if (active) setError(errorText(caught));
+				if (active) setError(reasonOf(caught));
 			});
 		return () => {
 			active = false;

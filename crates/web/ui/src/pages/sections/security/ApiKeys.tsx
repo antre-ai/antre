@@ -7,6 +7,7 @@ import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { Disclosure } from "../../../components/ui/Disclosure";
+import { RetryNotice, RowFailure } from "../../../components/ui/Failures";
 import { Fieldset } from "../../../components/ui/Field";
 import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
@@ -17,9 +18,7 @@ import { EmptyState, Loading } from "../../../components/ui/States";
 import { tipAttributes } from "../../../components/ui/Tooltip";
 import { confirmAction } from "../../../confirm";
 import { useTranslation } from "../../../i18n";
-import { NotLoaded, Refused } from "../FailureNotice";
-import { focusRow } from "../focus-row";
-import { type Failure, fetchOrThrow, toFailure } from "../refusal";
+import { fetchOrThrow, reasonOf, withReason } from "../../../refusal";
 import { UtcTime } from "../UtcTime";
 
 interface ApiKeyEntry {
@@ -83,12 +82,12 @@ export function ApiKeys(): VNode {
 	const { t } = useTranslation("settings");
 	const [keys, setKeys] = useState<ApiKeyEntry[] | null>(null);
 	const [created, setCreated] = useState<CreatedKey | null>(null);
-	const [loadFailure, setLoadFailure] = useState<Failure | null>(null);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	/** The key being revoked, or the form. */
 	const [busy, setBusy] = useState<number | "form" | null>(null);
 	/** What was refused, and which of them says so. */
-	const [refused, setRefused] = useState<{ at: number | "form"; failure: Failure } | null>(null);
-	const formFailure = refused?.at === "form" ? refused.failure : null;
+	const [refused, setRefused] = useState<{ at: number | "form"; failed: string; reason: string } | null>(null);
+	const refusedForm = refused?.at === "form" ? refused : null;
 	const readings = useRef(0);
 	const [label, setLabel] = useState("");
 	const [fullAccess, setFullAccess] = useState(true);
@@ -100,9 +99,9 @@ export function ApiKeys(): VNode {
 			const read = await fetchKeys();
 			if (reading !== readings.current) return;
 			setKeys(read);
-			setLoadFailure(null);
+			setLoadError(null);
 		} catch (error) {
-			if (reading === readings.current) setLoadFailure(toFailure(t("security.apiKeysLoadFailed"), error));
+			if (reading === readings.current) setLoadError(reasonOf(error));
 		}
 	}
 
@@ -118,7 +117,7 @@ export function ApiKeys(): VNode {
 			await request();
 			return true;
 		} catch (error) {
-			setRefused({ at, failure: toFailure(failed, error) });
+			setRefused({ at, failed, reason: reasonOf(error) });
 			return false;
 		} finally {
 			setBusy((current) => (current === at ? null : current));
@@ -158,10 +157,8 @@ export function ApiKeys(): VNode {
 		});
 		if (!done) return;
 		setCreated((shown) => (shown?.id === key.id ? null : shown));
-		await focusRow(document.getElementById(`api-key-${key.id}`), () => {
-			setKeys((current) => current?.filter((other) => other.id !== key.id) ?? null);
-			return load();
-		});
+		setKeys((current) => current?.filter((other) => other.id !== key.id) ?? null);
+		await load();
 	}
 
 	const missing = label.trim()
@@ -170,14 +167,16 @@ export function ApiKeys(): VNode {
 			: t("security.apiKeyNeedsScope")
 		: t("security.apiKeyNeedsLabel");
 
+	const loadNotice = loadError ? (
+		<RetryNotice title={t("security.apiKeysLoadFailed")} onRetry={() => void load()}>
+			{loadError}
+		</RetryNotice>
+	) : null;
+
 	return (
 		<Section title={t("security.apiKeys")} hint={t("security.apiKeysHint")}>
 			{keys === null ? (
-				loadFailure ? (
-					<NotLoaded failure={loadFailure} onRetry={() => void load()} />
-				) : (
-					<Loading />
-				)
+				(loadNotice ?? <Loading />)
 			) : (
 				<>
 					{keys.length > 0 ? (
@@ -185,7 +184,6 @@ export function ApiKeys(): VNode {
 							{keys.map((key) => (
 								<ListRow
 									key={key.id}
-									id={`api-key-${key.id}`}
 									title={key.label}
 									meta={
 										<>
@@ -206,15 +204,18 @@ export function ApiKeys(): VNode {
 											{t("security.revoke")}
 										</Button>
 									}
-								>
-									{refused?.at === key.id ? <Refused failure={refused.failure} /> : null}
-								</ListRow>
+									error={
+										refused?.at === key.id ? (
+											<RowFailure>{withReason(refused.failed, refused.reason)}</RowFailure>
+										) : null
+									}
+								/>
 							))}
 						</List>
-					) : loadFailure ? null : (
+					) : loadNotice ? null : (
 						<EmptyState compact title={t("security.noApiKeys")} />
 					)}
-					<NotLoaded failure={loadFailure} onRetry={() => void load()} />
+					{loadNotice}
 					{created ? (
 						<SecretShownOnce
 							title={t("security.apiKeyCopyWarning")}
@@ -229,7 +230,7 @@ export function ApiKeys(): VNode {
 							title={t("security.newApiKey")}
 							footer={
 								<>
-									<FormMessage error={formFailure?.title} reason={formFailure?.reason} />
+									<FormMessage error={refusedForm?.failed} reason={refusedForm?.reason} />
 									<Button type="submit" variant="primary" busy={busy === "form"} disabledReason={missing}>
 										{t("security.generateKey")}
 									</Button>

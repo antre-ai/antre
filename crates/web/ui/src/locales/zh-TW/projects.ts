@@ -11,6 +11,7 @@ export default {
 	confirmRemove: "要移除專案「{{name}}」嗎？",
 	confirmRemoveText: "其系統提示詞、指令和沙盒設定將會遺失，其工作階段也不再與它連結。資料夾及其中的檔案不會改變。",
 	confirmRemoveButton: "移除專案",
+	removeFailed: "無法移除專案：{{error}}",
 	confirmClearAll_one: "要從 Antre 移除唯一的專案嗎？",
 	confirmClearAll_other: "要從 Antre 移除這 {{count}} 個專案嗎？",
 	confirmClearAllText: "其系統提示詞、指令和沙盒設定將會遺失。資料夾及其中的檔案不會改變。",
@@ -20,6 +21,7 @@ export default {
 	detected_one: "已新增 {{count}} 個專案",
 	detected_other: "已新增 {{count}} 個專案",
 	detectedNone: "沒有找到新專案",
+	detectFailed: "無法尋找專案：{{error}}",
 	clearAll: "移除所有專案",
 	autoDetectTooltip: "在常用資料夾中尋找 git 儲存庫，並將其新增為專案",
 	pathInput: {

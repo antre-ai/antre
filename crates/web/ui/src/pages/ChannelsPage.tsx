@@ -1,10 +1,8 @@
 // ── Channels page (Preact + Signals) ──────────────────────────
 
-import type { Signal } from "@preact/signals";
-import { signal, useSignal } from "@preact/signals";
-import type { VNode } from "preact";
-import { render } from "preact";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { type Signal, signal, useSignal } from "@preact/signals";
+import { type ComponentType, render, type VNode } from "preact";
+import { useEffect } from "preact/hooks";
 import {
 	fetchChannelStatus,
 	matrixOwnershipModeGuidance,
@@ -20,6 +18,7 @@ import { ActionCards } from "../components/ui/ChoiceCards";
 import { CopyButton } from "../components/ui/CopyButton";
 import { Disclosure } from "../components/ui/Disclosure";
 import { ExternalLink } from "../components/ui/ExternalLink";
+import { RetryNotice } from "../components/ui/Failures";
 import { IconButton } from "../components/ui/IconButton";
 import { KeyValue, type KeyValueItem } from "../components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../components/ui/List";
@@ -36,19 +35,18 @@ import { formatDateTime, formatNumber } from "../format";
 import { get as getGon } from "../gon";
 import { sendRpc } from "../helpers";
 import { hasTranslation, t } from "../i18n";
+import { reasonOf } from "../refusal";
 import { connected } from "../signals";
 import * as S from "../state";
 import { ChannelType, type RpcResponse } from "../types";
 import { showToast } from "../ui";
 import { ChannelStorage } from "./channels/ChannelStorage";
-import { failureReason } from "./channels/form-errors";
 import { AddDiscordModal } from "./channels/modals/AddDiscordModal";
 import { AddMatrixModal } from "./channels/modals/AddMatrixModal";
 import { AddNostrModal } from "./channels/modals/AddNostrModal";
 import { AddSignalModal } from "./channels/modals/AddSignalModal";
 import { AddSlackModal } from "./channels/modals/AddSlackModal";
 import { AddTeamsModal } from "./channels/modals/AddTeamsModal";
-// ── Sub-module imports (modals + shared fields) ──────────────
 import { AddTelegramModal } from "./channels/modals/AddTelegramModal";
 import { AddWhatsAppModal } from "./channels/modals/AddWhatsAppModal";
 import { ApproveSenderModal } from "./channels/modals/ApproveSenderModal";
@@ -214,7 +212,7 @@ const WAITING: LoadState = { ready: false, error: "", retrying: false };
 const LOADED: LoadState = { ready: true, error: "", retrying: false };
 
 function failed(load: LoadState, error: RpcResponse["error"]): LoadState {
-	return { ready: load.ready, error: failureReason(error), retrying: false };
+	return { ready: load.ready, error: reasonOf(error), retrying: false };
 }
 
 export const channels: Signal<Channel[]> = signal([]);
@@ -241,20 +239,14 @@ export function prefetchChannels(): Promise<void> {
 	});
 }
 
-/** Place in the list of the channel that was just removed, until the list arrives without it. */
-const removedAt: Signal<number | null> = signal(null);
 const senders: Signal<SenderEntry[]> = signal([]);
 const sendersLoad: Signal<LoadState> = signal(WAITING);
 type ChannelsTabId = "channels" | "senders";
 const activeTab: Signal<ChannelsTabId> = signal("channels");
-export const showAddTelegram: Signal<boolean> = signal(false);
-export const showAddTeams: Signal<boolean> = signal(false);
-export const showAddDiscord: Signal<boolean> = signal(false);
-export const showAddWhatsApp: Signal<boolean> = signal(false);
-export const showAddSlack: Signal<boolean> = signal(false);
-export const showAddMatrix: Signal<boolean> = signal(false);
-export const showAddNostr: Signal<boolean> = signal(false);
-export const showAddSignal: Signal<boolean> = signal(false);
+/** The service whose dialog is open, to connect a channel. */
+export const openDialog: Signal<string | null> = signal(null);
+/** Grows with each channel connected from its dialog. */
+const connectedCounts = signal<Record<string, number>>({});
 export const editingChannel: Signal<Channel | null> = signal(null);
 const sendersAccount: Signal<string> = signal("");
 
@@ -349,36 +341,11 @@ function StatusBadge({ status }: StatusBadgeProps): VNode {
 	return <Badge>{status || t("channels:card.statusUnknown")}</Badge>;
 }
 
-interface LoadFailureProps {
-	title: string;
-	load: LoadState;
-	onRetry: () => void;
-}
-
-function LoadFailure({ title, load, onRetry }: LoadFailureProps): VNode {
-	const notice = useRef<HTMLDivElement>(null);
-	// The notice goes with its button once the list is there: the focus moves on to what took its place.
-	// A passive effect would run too late, when the button is gone and its focus with it.
-	useLayoutEffect(
-		() => () => {
-			if (notice.current?.contains(document.activeElement)) queueMicrotask(() => focusInPanel());
-		},
-		[],
-	);
+function ChannelsNotLoaded(): VNode {
 	return (
-		<div ref={notice}>
-			<Notice
-				tone="error"
-				title={title}
-				actions={
-					<Button size="sm" icon="refresh" busy={load.retrying} onClick={onRetry}>
-						{t(load.retrying ? "common:status.loading" : "common:actions.retry")}
-					</Button>
-				}
-			>
-				{load.error}
-			</Notice>
-		</div>
+		<RetryNotice title={t("channels:page.loadFailed")} retrying={channelsLoad.value.retrying} onRetry={retryChannels}>
+			{channelsLoad.value.error}
+		</RetryNotice>
 	);
 }
 
@@ -464,7 +431,7 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 				loadChannels();
 				return;
 			}
-			retryOwnershipError.value = failureReason(res?.error, t("channels:matrix.retryFailed"));
+			retryOwnershipError.value = reasonOf(res?.error, t("channels:matrix.retryFailed"));
 		});
 	}
 
@@ -559,6 +526,13 @@ export function loadChannels(): void {
 	void prefetchChannels();
 }
 
+/** Closes the dialog of a channel that is connected. Its form, kept until then, starts again empty. */
+export function finishDialog(type: string): void {
+	if (openDialog.value === type) openDialog.value = null;
+	connectedCounts.value = { ...connectedCounts.value, [type]: (connectedCounts.value[type] ?? 0) + 1 };
+	loadChannels();
+}
+
 function retryChannels(): void {
 	channelsLoad.value = { ...channelsLoad.value, retrying: true };
 	loadChannels();
@@ -616,11 +590,6 @@ function MatrixVerifications({ prompts }: MatrixVerificationsProps): VNode {
 	);
 }
 
-interface ChannelCardProps {
-	channel: Channel;
-	index: number;
-}
-
 /** The server forgets its settings. The keys that these services keep in files of their own stay where they are. */
 const KEPT_KEYS: Record<string, string> = {
 	[ChannelType.WhatsApp]: "channels:card.keptWhatsApp",
@@ -647,7 +616,7 @@ function RemovalText({ type }: RemovalTextProps): VNode {
 	);
 }
 
-function ChannelCard({ channel: ch, index }: ChannelCardProps): VNode {
+function ChannelCard({ channel: ch }: { channel: Channel }): VNode {
 	const removing = useSignal(false);
 
 	async function onRemove(): Promise<void> {
@@ -663,9 +632,8 @@ function ChannelCard({ channel: ch, index }: ChannelCardProps): VNode {
 		// Some services need several seconds to stop.
 		removing.value = true;
 		const res = await sendRpc("channels.remove", { type, account_id: ch.account_id });
-		if (res?.ok) removedAt.value = index;
-		else {
-			showToast(t("channels:card.removeFailed", { name, reason: failureReason(res?.error) }), "error");
+		if (!res?.ok) {
+			showToast(t("channels:card.removeFailed", { name, reason: reasonOf(res?.error) }), "error");
 		}
 		await prefetchChannels();
 		removing.value = false;
@@ -698,7 +666,6 @@ function ChannelCard({ channel: ch, index }: ChannelCardProps): VNode {
 
 	return (
 		<ListRow
-			data-channel-row
 			leading={
 				<Avatar>
 					<BrandIcon name={channelType(ch.type)} />
@@ -759,18 +726,18 @@ function ChannelCard({ channel: ch, index }: ChannelCardProps): VNode {
 interface ConnectChoice {
 	type: string;
 	labelKey: string;
-	dialog: Signal<boolean>;
+	Dialog: ComponentType;
 }
 
 const CONNECT_CHOICES: ConnectChoice[] = [
-	{ type: ChannelType.Telegram, labelKey: "onboarding:channel.connectTelegram", dialog: showAddTelegram },
-	{ type: ChannelType.MsTeams, labelKey: "channels:page.connectTeams", dialog: showAddTeams },
-	{ type: ChannelType.Discord, labelKey: "channels:page.connectDiscord", dialog: showAddDiscord },
-	{ type: ChannelType.Slack, labelKey: "channels:slack.connect", dialog: showAddSlack },
-	{ type: ChannelType.Matrix, labelKey: "channels:matrix.connect", dialog: showAddMatrix },
-	{ type: ChannelType.WhatsApp, labelKey: "channels:page.connectWhatsApp", dialog: showAddWhatsApp },
-	{ type: ChannelType.Nostr, labelKey: "channels:nostr.connect", dialog: showAddNostr },
-	{ type: ChannelType.Signal, labelKey: "channels:signal.connect", dialog: showAddSignal },
+	{ type: ChannelType.Telegram, labelKey: "onboarding:channel.connectTelegram", Dialog: AddTelegramModal },
+	{ type: ChannelType.MsTeams, labelKey: "channels:page.connectTeams", Dialog: AddTeamsModal },
+	{ type: ChannelType.Discord, labelKey: "channels:page.connectDiscord", Dialog: AddDiscordModal },
+	{ type: ChannelType.Slack, labelKey: "channels:slack.connect", Dialog: AddSlackModal },
+	{ type: ChannelType.Matrix, labelKey: "channels:matrix.connect", Dialog: AddMatrixModal },
+	{ type: ChannelType.WhatsApp, labelKey: "channels:page.connectWhatsApp", Dialog: AddWhatsAppModal },
+	{ type: ChannelType.Nostr, labelKey: "channels:nostr.connect", Dialog: AddNostrModal },
+	{ type: ChannelType.Signal, labelKey: "channels:signal.connect", Dialog: AddSignalModal },
 ];
 
 function ConnectCards({ label }: { label: string }): VNode {
@@ -788,7 +755,7 @@ function ConnectCards({ label }: { label: string }): VNode {
 			}))}
 			onSelect={(type) => {
 				const choice = CONNECT_CHOICES.find((candidate) => candidate.type === type);
-				if (choice) choice.dialog.value = true;
+				if (choice) openDialog.value = choice.type;
 			}}
 		/>
 	);
@@ -796,27 +763,11 @@ function ConnectCards({ label }: { label: string }): VNode {
 
 // ── Channels tab ─────────────────────────────────────────────
 
-/** Gives back the focus that went with a button, to the row at this place or to the first control of the tab. */
-function focusInPanel(index = 0): void {
-	if (document.activeElement !== document.body) return;
-	const panel = document.getElementById(`channels-panel-${activeTab.value}`);
-	const rows = panel?.querySelectorAll("[data-channel-row]");
-	const place = rows?.length ? rows[Math.min(index, rows.length - 1)] : panel;
-	place?.querySelector<HTMLElement>("button, select")?.focus();
-}
-
 function ChannelsTab(): VNode {
 	const { ready, error } = channelsLoad.value;
-	useEffect(() => {
-		if (removedAt.value === null) return;
-		focusInPanel(removedAt.value);
-		removedAt.value = null;
-	}, [channels.value]);
 	const offline = connected.value ? undefined : t("channels:page.offline");
 	const connectTitle = t(channels.value.length > 0 ? "channels:form.connectAnother" : "channels:page.connectFirst");
-	const failure = error && (
-		<LoadFailure title={t("channels:page.loadFailed")} load={channelsLoad.value} onRetry={retryChannels} />
-	);
+	const failure = error && <ChannelsNotLoaded />;
 	if (!(ready || error)) {
 		return (
 			<>
@@ -841,8 +792,8 @@ function ChannelsTab(): VNode {
 			{failure}
 			{channels.value.length > 0 && (
 				<List label={t("channels:title")}>
-					{channels.value.map((ch, index) => (
-						<ChannelCard key={senderSelectionKey(ch)} channel={ch} index={index} />
+					{channels.value.map((ch) => (
+						<ChannelCard key={senderSelectionKey(ch)} channel={ch} />
 					))}
 				</List>
 			)}
@@ -943,9 +894,7 @@ function SendersTab(): VNode {
 
 	if (channels.value.length === 0) {
 		const { ready, error } = channelsLoad.value;
-		if (error) {
-			return <LoadFailure title={t("channels:page.loadFailed")} load={channelsLoad.value} onRetry={retryChannels} />;
-		}
+		if (error) return <ChannelsNotLoaded />;
 		if (!ready) return <Loading block />;
 		return (
 			<EmptyState icon="users" title={t("channels:page.noChannels")}>
@@ -970,7 +919,7 @@ function SendersTab(): VNode {
 			const name = sender.sender_name || sender.peer_id;
 			if (res?.ok) showToast(t("channels:senders.deniedToast", { name }));
 			else {
-				showToast(t("channels:senders.denyFailed", { name, reason: failureReason(res?.error) }), "error");
+				showToast(t("channels:senders.denyFailed", { name, reason: reasonOf(res?.error) }), "error");
 			}
 			loadSenders();
 			loadChannels();
@@ -987,7 +936,13 @@ function SendersTab(): VNode {
 				options={channels.value.map((ch) => ({ value: senderSelectionKey(ch), label: ch.name || ch.account_id }))}
 			/>
 			{sendersLoad.value.error && (
-				<LoadFailure title={t("channels:senders.loadFailed")} load={sendersLoad.value} onRetry={retrySenders} />
+				<RetryNotice
+					title={t("channels:senders.loadFailed")}
+					retrying={sendersLoad.value.retrying}
+					onRetry={retrySenders}
+				>
+					{sendersLoad.value.error}
+				</RetryNotice>
 			)}
 			{!(sendersLoad.value.ready || sendersLoad.value.error) && <Loading block />}
 			{sendersLoad.value.ready && senders.value.length === 0 && (
@@ -1017,9 +972,8 @@ export function finishWhatsAppPairing(accountId: string | undefined): void {
 	waPairingAccountId.value = null;
 	waQrData.value = null;
 	waQrSvg.value = null;
-	showAddWhatsApp.value = false;
 	showToast(t("channels:page.whatsappConnected"));
-	loadChannels();
+	finishDialog(ChannelType.WhatsApp);
 }
 
 /** A code that was not there before also ends a failure: WhatsApp gives another chance. */
@@ -1093,14 +1047,9 @@ function ChannelsPageComponent(): VNode {
 			<TabPanel idBase="channels" tab={activeTab.value} className="flex flex-col gap-6">
 				{activeTab.value === "channels" ? <ChannelsTab /> : <SendersTab />}
 			</TabPanel>
-			<AddTelegramModal />
-			<AddTeamsModal />
-			<AddDiscordModal />
-			<AddSlackModal />
-			<AddMatrixModal />
-			<AddNostrModal />
-			<AddSignalModal />
-			<AddWhatsAppModal />
+			{CONNECT_CHOICES.map(({ type, Dialog }) => (
+				<Dialog key={`${type}-${connectedCounts.value[type] ?? 0}`} />
+			))}
 			<EditChannelModal />
 			<ApproveSenderModal />
 		</Page>
@@ -1114,16 +1063,8 @@ let _channelsContainer: HTMLElement | null = null;
 export function initChannels(container: HTMLElement): void {
 	_channelsContainer = container;
 	activeTab.value = "channels";
-	showAddTelegram.value = false;
-	showAddTeams.value = false;
-	showAddDiscord.value = false;
-	showAddSlack.value = false;
-	showAddMatrix.value = false;
-	showAddNostr.value = false;
-	showAddSignal.value = false;
-	showAddWhatsApp.value = false;
+	openDialog.value = null;
 	editingChannel.value = null;
-	removedAt.value = null;
 	selectSendersAccount("");
 	// What was read before this page opened shows at once, while it is read again.
 	const cached = S.cachedChannels as Channel[] | null;

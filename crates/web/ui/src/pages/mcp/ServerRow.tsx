@@ -6,6 +6,8 @@ import { useEffect, useRef } from "preact/hooks";
 import { SettingsHint } from "../../components/SettingsHint";
 import { Badge, type Tone } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
+import { RetryNotice } from "../../components/ui/Failures";
+import { useUniqueId } from "../../components/ui/hooks";
 import { IconButton } from "../../components/ui/IconButton";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { List, ListRow } from "../../components/ui/List";
@@ -14,12 +16,12 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { reasonOf } from "../../refusal";
 import type { RpcResponse } from "../../types";
 import { showToast } from "../../ui";
 import { ApprovalPolicy, policyLabel } from "./ApprovalPolicy";
 import { ServerEditForm, type ServerProblem } from "./ServerEditForm";
 import {
-	failureReason,
 	isRemote,
 	listedServer,
 	type McpServer,
@@ -63,7 +65,7 @@ function ToolList({ server }: { server: McpServer }): VNode {
 	async function load(): Promise<void> {
 		answer.value = null;
 		const res = await sendRpc<McpTool[]>("mcp.tools", { name: server.name });
-		answer.value = res.ok ? { tools: res.payload || [] } : { error: failureReason(res.error) };
+		answer.value = res.ok ? { tools: res.payload || [] } : { error: reasonOf(res.error) };
 	}
 
 	useEffect(() => {
@@ -74,17 +76,9 @@ function ToolList({ server }: { server: McpServer }): VNode {
 	if (!answer.value) return <Loading label={t("mcp:loadingTools")} />;
 	if ("error" in answer.value) {
 		return (
-			<Notice
-				tone="error"
-				title={t("mcp:toolsFailed")}
-				actions={
-					<Button size="sm" onClick={load}>
-						{t("common:actions.retry")}
-					</Button>
-				}
-			>
+			<RetryNotice title={t("mcp:toolsFailed")} onRetry={load}>
 				{answer.value.error}
-			</Notice>
+			</RetryNotice>
 		);
 	}
 	const { tools } = answer.value;
@@ -138,12 +132,7 @@ function ServerDetail({ server }: { server: McpServer }): VNode {
 	);
 }
 
-interface ServerRowProps {
-	server: McpServer;
-	onRemoved: () => void;
-}
-
-export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
+export function ServerRow({ server }: { server: McpServer }): VNode {
 	const expanded = useSignal(false);
 	const toggling = useSignal(false);
 	const restarting = useSignal(false);
@@ -152,8 +141,8 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 	const editing = useSignal(false);
 	/** Why the last action on this server failed. */
 	const problem = useSignal<ServerProblem | null>(null);
-	const editButton = useRef<HTMLButtonElement>(null);
 	const editForm = useRef<HTMLDivElement>(null);
+	const editButton = useUniqueId();
 	const name = serverLabel(server);
 	const asked = serverToEdit.value === server.name;
 
@@ -173,7 +162,7 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 		await refreshServers();
 		if (res.ok) return;
 		if (tells?.(listedServer(server.name))) showToast(t("mcp:notStarted", { name }), "error");
-		else problem.value = { title, reason: failureReason(res.error) };
+		else problem.value = { title, reason: reasonOf(res.error) };
 	}
 
 	function openSignIn(url: unknown): void {
@@ -227,7 +216,6 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 	}
 
 	function closeEdit(): void {
-		if (editForm.current?.contains(document.activeElement)) editButton.current?.focus();
 		editing.value = false;
 	}
 
@@ -245,7 +233,6 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 		removing.value = false;
 		if (res.ok) showToast(t("mcp:removed", { name }), "success");
 		await settle(res, t("mcp:notRemoved"));
-		if (res.ok) onRemoved();
 	}
 
 	const state = server.state || "stopped";
@@ -290,7 +277,7 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 						{server.enabled ? t("common:actions.disable") : t("common:actions.enable")}
 					</Button>
 					<IconButton
-						ref={editButton}
+						id={editButton}
 						icon="edit"
 						label={t("mcp:edit")}
 						disabledReason={modOnly}
@@ -318,18 +305,9 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 			{notStarted || asksSignIn || problem.value || editing.value || expanded.value ? (
 				<div className="flex flex-col gap-4 py-1">
 					{notStarted ? (
-						<Notice
-							tone="error"
-							live="off"
-							title={t("mcp:didNotStartTitle")}
-							actions={
-								<Button size="sm" busy={restarting.value} onClick={restart}>
-									{t("common:actions.retry")}
-								</Button>
-							}
-						>
+						<RetryNotice live="off" title={t("mcp:didNotStartTitle")} retrying={restarting.value} onRetry={restart}>
 							<span className="font-code break-words">{notStarted}</span>
-						</Notice>
+						</RetryNotice>
 					) : null}
 					{asksSignIn ? (
 						<Notice
@@ -357,7 +335,7 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 						</Notice>
 					) : null}
 					{editing.value ? (
-						<div ref={editForm}>
+						<div ref={editForm} data-opened={editButton}>
 							<ServerEditForm
 								server={server}
 								onClose={closeEdit}

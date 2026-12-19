@@ -8,10 +8,9 @@
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { useFocusAfterRemoval } from "../../components/keep-focus";
-import { RetryNotice } from "../../components/RetryNotice";
 import { Button } from "../../components/ui/Button";
 import { Actions, Card, PageHeader } from "../../components/ui/Card";
+import { RetryNotice } from "../../components/ui/Failures";
 import { TextField } from "../../components/ui/Input";
 import { List } from "../../components/ui/List";
 import { Page, Section } from "../../components/ui/Page";
@@ -64,7 +63,6 @@ export function ModsSection(): VNode {
 		return { news: t("mods:installDone", { mod: value.id }) };
 	};
 
-	const list = useFocusAfterRemoval(mods?.length ?? 0);
 	const wanted = wantedPath.value.trim();
 	return (
 		<Page scrolls>
@@ -105,32 +103,30 @@ export function ModsSection(): VNode {
 				}}
 			/>
 			<Section title={t("mods:installed")}>
-				<div ref={list} tabIndex={-1} className="outline-none">
-					{loadError ? (
-						<RetryNotice title={t("mods:loadFailed")} onRetry={() => void refresh()}>
-							{loadError}
-						</RetryNotice>
-					) : null}
-					{mods === null && !loadError ? <Loading /> : null}
-					{mods?.length === 0 ? (
-						<EmptyState icon="puzzle" title={t("mods:none")}>
-							{t("mods:noneText")}
-						</EmptyState>
-					) : null}
-					{mods?.length ? (
-						<List label={t("mods:installed")}>
-							{mods.map((mod) => (
-								<ModCard
-									key={mod.id}
-									mod={mod}
-									reviewing={mod.id === reviewId}
-									onReviewed={() => setReviewId(null)}
-									onChanged={() => void refresh()}
-								/>
-							))}
-						</List>
-					) : null}
-				</div>
+				{loadError ? (
+					<RetryNotice title={t("mods:loadFailed")} onRetry={() => void refresh()}>
+						{loadError}
+					</RetryNotice>
+				) : null}
+				{mods === null && !loadError ? <Loading /> : null}
+				{mods?.length === 0 ? (
+					<EmptyState icon="puzzle" title={t("mods:none")}>
+						{t("mods:noneText")}
+					</EmptyState>
+				) : null}
+				{mods?.length ? (
+					<List label={t("mods:installed")}>
+						{mods.map((mod) => (
+							<ModCard
+								key={mod.id}
+								mod={mod}
+								reviewing={mod.id === reviewId}
+								onReviewed={() => setReviewId(null)}
+								onChanged={() => void refresh()}
+							/>
+						))}
+					</List>
+				) : null}
 			</Section>
 		</Page>
 	);

@@ -2,14 +2,12 @@
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { useEffect, useRef } from "preact/hooks";
-import { useFocusInRow } from "../../components/keep-focus";
-import { RetryNotice } from "../../components/RetryNotice";
-import { RowFailure } from "../../components/RowFailure";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { CopyField } from "../../components/ui/CopyButton";
 import { ExternalLink } from "../../components/ui/ExternalLink";
+import { RetryNotice, RowFailure } from "../../components/ui/Failures";
 import { SearchInput } from "../../components/ui/Input";
 import { KeyValue, type KeyValueItem } from "../../components/ui/KeyValue";
 import { List, ListRow } from "../../components/ui/List";
@@ -20,6 +18,7 @@ import { confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { type JobEnd, useFailure, useJob } from "../../outcomes";
+import { reasonOf } from "../../refusal";
 import { showToast } from "../../ui";
 import { Picture } from "./Picture";
 import { repoHref, repoOwner, repoPicture } from "./repo-links";
@@ -30,7 +29,6 @@ import {
 	fetchAll,
 	fetchAllAsync,
 	type RepoSummary,
-	reasonOf,
 	type SkillDetail,
 	type SkillSummary,
 	searchSkills,
@@ -81,7 +79,6 @@ function RepoSkillRow({ source, skill, blocked, onView, onEnabled }: RepoSkillRo
 	const reading = useSignal(false);
 	const enabling = useSignal(false);
 	const [failure, setFailure] = useFailure();
-	const actions = useFocusInRow();
 	const { name } = skill;
 
 	async function view(): Promise<void> {
@@ -99,7 +96,7 @@ function RepoSkillRow({ source, skill, blocked, onView, onEnabled }: RepoSkillRo
 		const res = await changeSkill("enable", name, source);
 		enabling.value = false;
 		if (!res?.ok) {
-			setFailure(t("skills:enableSkillFailed", { name, error: reasonOf(res) }));
+			setFailure(t("skills:enableSkillFailed", { name, error: reasonOf(res?.error) }));
 			return;
 		}
 		onEnabled();
@@ -111,10 +108,10 @@ function RepoSkillRow({ source, skill, blocked, onView, onEnabled }: RepoSkillRo
 			title={<span className="font-code">{skill.display_name || name}</span>}
 			badges={skill.enabled ? <Badge tone="ok">{t("skills:on")}</Badge> : null}
 			meta={skill.description}
-			error={failure ? <RowFailure lines={[failure]} /> : null}
+			error={failure ? <RowFailure>{failure}</RowFailure> : null}
 			onSelect={() => void view()}
 			actions={
-				<div ref={actions} className="contents">
+				<>
 					<Button size="sm" busy={reading.value} onClick={() => void view()}>
 						{t("skills:view")}
 					</Button>
@@ -123,7 +120,7 @@ function RepoSkillRow({ source, skill, blocked, onView, onEnabled }: RepoSkillRo
 							{t("common:actions.enable")}
 						</Button>
 					)}
-				</div>
+				</>
 			}
 		/>
 	);
@@ -148,7 +145,6 @@ function SkillsOfRepo({ repo, skills, onRetry, onEnabled }: SkillsOfRepoProps): 
 	const wanted = useRef<string | null>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const panel = useRef<HTMLDivElement>(null);
-	const opener = useRef<HTMLElement | null>(null);
 
 	useEffect(
 		() => () => {
@@ -158,11 +154,10 @@ function SkillsOfRepo({ repo, skills, onRetry, onEnabled }: SkillsOfRepoProps): 
 		[],
 	);
 
-	// The panel takes the place of the list that opened it, and gives it back.
+	// The panel takes the place of the list that opened it.
 	const opened = detail.value?.name;
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (opened) panel.current?.focus();
-		else opener.current?.focus();
 	}, [opened]);
 
 	function search(value: string): void {
@@ -170,7 +165,6 @@ function SkillsOfRepo({ repo, skills, onRetry, onEnabled }: SkillsOfRepoProps): 
 		query.value = value;
 		detail.value = null;
 		wanted.current = null;
-		opener.current = null;
 		found.value = null;
 		searchFailed.value = false;
 		if (timer.current) clearTimeout(timer.current);
@@ -194,12 +188,10 @@ function SkillsOfRepo({ repo, skills, onRetry, onEnabled }: SkillsOfRepoProps): 
 	}
 
 	async function showDetail(name: string): Promise<string | null> {
-		const from = document.activeElement as HTMLElement | null;
 		wanted.current = name;
 		const res = await sendRpc<SkillDetail>("skills.skill.detail", { source, skill: name });
 		if (wanted.current !== name) return null;
 		if (!(res?.ok && res.payload)) return failureText(res);
-		opener.current = from;
 		detail.value = res.payload;
 		markEnabled(name, !!res.payload.enabled);
 		return null;
@@ -228,7 +220,7 @@ function SkillsOfRepo({ repo, skills, onRetry, onEnabled }: SkillsOfRepoProps): 
 					}}
 				/>
 			) : null}
-			<div hidden={!!detail.value} tabIndex={-1} className="outline-none">
+			<div hidden={!!detail.value}>
 				{unreadable ? (
 					<RetryNotice
 						title={t("skills:repoUnreadable")}
@@ -280,7 +272,6 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 	const unreadable = useSignal(false);
 	const job = useJob<Work>(`skills:repo:${source}`);
 	const { working } = job;
-	const actions = useFocusInRow();
 	const toEnable = skills.value?.filter((skill) => !skill.enabled).length ?? total - enabledCount;
 
 	async function readSkills(): Promise<SkillSummary[] | null> {
@@ -323,7 +314,7 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 		for (const { name: skill } of waiting) {
 			const res = await changeSkill("enable", skill, source);
 			if (res?.ok) done += 1;
-			else failures.push(t("skills:enableSkillFailed", { name: skill, error: reasonOf(res) }));
+			else failures.push(t("skills:enableSkillFailed", { name: skill, error: reasonOf(res?.error) }));
 		}
 		if (done) showToast(t("skills:enabledCount", { count: done }), "success");
 		// The counts come from the server, not from what was asked.
@@ -335,7 +326,7 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 		job.forget();
 		await job.run("export", async () => {
 			const res = await sendRpc<{ path?: string }>("skills.repos.export", { source }, EXPORT_TIMEOUT_MS);
-			if (!res?.ok) return { failures: [t("skills:exportFailed", { name: source, error: reasonOf(res) })] };
+			if (!res?.ok) return { failures: [t("skills:exportFailed", { name: source, error: reasonOf(res?.error) })] };
 			const news = t("skills:exported", { source });
 			if (res.payload?.path) return { result: res.payload.path, news };
 			showToast(news, "success");
@@ -354,7 +345,7 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 
 	async function leaveQuarantine(): Promise<JobEnd> {
 		const res = await sendRpc("skills.repos.unquarantine", { source });
-		if (!res?.ok) return { failures: [t("skills:quarantineKept", { name: source, error: reasonOf(res) })] };
+		if (!res?.ok) return { failures: [t("skills:quarantineKept", { name: source, error: reasonOf(res?.error) })] };
 		showToast(t("skills:quarantineCleared", { source }), "success");
 		await fetchAllAsync();
 		return {};
@@ -372,7 +363,7 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 
 	async function remove(): Promise<JobEnd> {
 		const res = await sendRpc("skills.repos.remove", { source });
-		if (!res?.ok) return { failures: [t("skills:removeFailed", { name, error: reasonOf(res) })] };
+		if (!res?.ok) return { failures: [t("skills:removeFailed", { name, error: reasonOf(res?.error) })] };
 		await fetchAllAsync();
 		return {};
 	}
@@ -417,12 +408,12 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 					t("skills:orphaned")
 				)
 			}
-			error={job.failures.length ? <RowFailure lines={job.failures} /> : null}
+			error={job.failures.length ? <RowFailure>{job.failures}</RowFailure> : null}
 			expanded={orphan ? undefined : expanded.value}
 			onSelect={orphan ? undefined : toggle}
 			{...contextMenuTrigger(() => (expanded.value || working ? null : menu()))}
 			actions={
-				<div ref={actions} className="contents">
+				<>
 					{working === "export" ? <Loading label={t("skills:exporting")} /> : null}
 					{working === "remove" ? <Loading label={t("skills:removing")} /> : null}
 					{!orphan && toEnable > 0 ? (
@@ -447,7 +438,7 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 						</Button>
 					) : null}
 					<MenuButton label={t("skills:actionsFor", { name })} getMenu={menu} busy={!!working} />
-				</div>
+				</>
 			}
 		>
 			{job.result ? (

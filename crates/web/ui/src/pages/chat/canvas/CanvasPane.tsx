@@ -3,6 +3,7 @@
 import type { ComponentProps } from "preact";
 import { classNames } from "../../../components/ui/class-names";
 import { IconButton } from "../../../components/ui/IconButton";
+import { keepFocus } from "../../../components/ui/kept-focus";
 import type { MenuItem } from "../../../components/ui/Menu";
 import { ResizeHandle } from "../../../components/ui/ResizeHandle";
 import { TabBar, TabPanel } from "../../../components/ui/Tabs";
@@ -73,6 +74,7 @@ export function CanvasPane() {
 
 	return (
 		<aside
+			ref={keepFocus}
 			className={classNames("canvas-pane", isFullscreen && "canvas-pane--fullscreen")}
 			style={{ width: `${paneWidth.value}px` }}
 			aria-label={t("paneLabel")}

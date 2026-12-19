@@ -6,9 +6,9 @@ import { t } from "../../i18n";
 import { fetchModels } from "../../models";
 import { testModel } from "../../provider-validation";
 import { localizeProviderNames } from "../../providers/names";
-import { refusalReason, refusalText } from "../../providers/refusal";
 import { stripModelNamespace } from "../../providers/shared";
 import type { ProviderInfo } from "../../providers/types";
+import { reasonOf } from "../../refusal";
 import { connected } from "../../signals";
 import type { RpcResponse } from "../../types";
 import type { ModelCatalogDetails } from "../../types/model";
@@ -103,7 +103,7 @@ function forgetRefusal(provider: string): void {
 
 /** Says what could not be done, then the reason of the server. */
 function refuse(provider: string, action: string, res: RpcResponse | null | undefined, modelId?: string): void {
-	const message = [t(action), refusalReason(res)].filter(Boolean).join(" ");
+	const message = `${t(action)} ${reasonOf(res?.error)}`;
 	providerRefusals.value = changed(providerRefusals.value, provider, { modelId, message });
 }
 
@@ -164,7 +164,7 @@ export async function fetchProviders(): Promise<void> {
 	// A later load may have answered first; its data is newer.
 	if (fetchId !== latestFetch) return;
 	const failed = [providersRes, modelsRes].find((res) => !res?.ok);
-	loadError.value = failed ? refusalText(failed, "providers:failedToLoadProviders") : "";
+	loadError.value = failed ? reasonOf(failed?.error, t("providers:failedToLoadProviders")) : "";
 	if (providersRes?.ok) {
 		providerInfos.value = localizeProviderNames(rows(providersRes.payload)).filter((info) => info.configured);
 		loaded.value = true;
@@ -261,7 +261,7 @@ export async function refreshAll(): Promise<void> {
 	detectSummary.value = null;
 	detectStopped.value = false;
 	const res = await sendRpc<Partial<DetectProgress> & { skipped?: boolean }>("models.detect_supported", {});
-	if (!res?.ok) pageError.value = { title: t("providers:failedToDetectModels"), reason: refusalReason(res) };
+	if (!res?.ok) pageError.value = { title: t("providers:failedToDetectModels"), reason: reasonOf(res?.error) };
 	else if (!res.payload?.skipped) detectSummary.value = progressOf(res.payload);
 	detecting.value = false;
 	await Promise.all([fetchModels(), fetchProviders()]);
@@ -269,7 +269,7 @@ export async function refreshAll(): Promise<void> {
 
 export async function cancelRefresh(): Promise<void> {
 	const res = await sendRpc("models.cancel_detect", {});
-	if (!res?.ok) pageError.value = { title: t("providers:stopDetectionFailed"), reason: refusalReason(res) };
+	if (!res?.ok) pageError.value = { title: t("providers:stopDetectionFailed"), reason: reasonOf(res?.error) };
 }
 
 /** Look for new models of one provider, then check which ones answer. */

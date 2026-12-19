@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { classNames } from "../../../../components/ui/class-names";
+import { RetryNotice } from "../../../../components/ui/Failures";
 import { Icon } from "../../../../components/ui/Icon";
+import { focusNext } from "../../../../components/ui/kept-focus";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
 import { PathText } from "../../../../components/ui/PathText";
 import { EmptyState, Loading } from "../../../../components/ui/States";
@@ -10,14 +12,13 @@ import type { PaneContext } from "../../../../contrib/panes";
 import { onEvent } from "../../../../events";
 import { useTranslation } from "../../../../i18n";
 import { isModelPath } from "../../../../model-viewer/formats";
+import { reasonOf } from "../../../../refusal";
 import { WsEventName } from "../../../../types/ws-events";
 import { copyToClipboard, showToast } from "../../../../ui";
 import { ChangeMark } from "../ChangeMark";
 import { type ChangedFile, diffRequest, listChanges } from "../changes/api";
 import { insertIntoComposer } from "../composer";
 import { FileRow } from "../FileRow";
-import { recoverFocus } from "../focus";
-import { LoadError } from "../LoadError";
 import { PickProject } from "../PickProject";
 import { openPane } from "../store";
 import { languageFor, listDirectory, relativeTo, revealRequest, type WorkspaceEntry } from "./api";
@@ -57,7 +58,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 			}));
 			return result.entries;
 		} catch (error) {
-			setLoad({ kind: "error", message: (error as Error).message });
+			setLoad({ kind: "error", message: reasonOf(error) });
 			return null;
 		}
 	};
@@ -113,16 +114,11 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 		setSelected(path);
 	};
 
-	const pane = useRef<HTMLDivElement>(null);
 	const closeFile = () => {
 		const places = selected ? [selected, ...parents(selected).reverse()] : [];
 		select(null);
 		// The row of the file takes the focus, or the folder that hides it.
-		recoverFocus(
-			...places.map((path) => () => pane.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`)),
-			() => pane.current?.querySelector<HTMLElement>(".side-file"),
-			() => pane.current,
-		);
+		focusNext(...places.map((path) => `.side-files [data-path="${CSS.escape(path)}"]`), ".side-files .side-file");
 	};
 
 	useEffect(() => {
@@ -223,7 +219,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 
 	if (load.kind === "ready" && tree.root === null) {
 		return (
-			<div ref={pane} tabIndex={-1} className="side-pane">
+			<div className="side-pane">
 				{documentViewer ? (
 					<div className="side-files has-file">{documentViewer}</div>
 				) : (
@@ -238,14 +234,18 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 	const selectedChange = selected ? changeFor(selected) : undefined;
 
 	return (
-		<div ref={pane} tabIndex={-1} className="side-pane">
+		<div className="side-pane">
 			{tree.root ? (
 				<div className="side-pane__path">
 					<PathText path={tree.root} />
 				</div>
 			) : null}
 			{load.kind === "loading" ? <Loading block /> : null}
-			{load.kind === "error" ? <LoadError message={load.message} onRetry={open} /> : null}
+			{load.kind === "error" ? (
+				<RetryNotice compact className="side-pane__notice" onRetry={open}>
+					{load.message}
+				</RetryNotice>
+			) : null}
 			<div className={classNames("side-files", (selected || document) && "has-file")}>
 				<ul className="side-tree" aria-label={t("filesTree")}>
 					{renderEntries("", 0)}

@@ -60,7 +60,7 @@ export function LearningSection({ subPath }: LearningSectionProps): VNode {
 				active={tab}
 				onChange={open}
 			/>
-			<TabPanel idBase="learning" tab={tab} tabIndex={-1} className="outline-none">
+			<TabPanel idBase="learning" tab={tab}>
 				{tab === "review" ? <ReviewTab /> : null}
 				{tab === "history" ? <HistoryTab skill={skillFilter} onClearSkill={() => setSkillFilter(null)} /> : null}
 				{tab === "skills" ? (

@@ -3,13 +3,14 @@
 import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../../../components/RichText";
 import { Disclosure } from "../../../../components/ui/Disclosure";
+import { RetryNotice } from "../../../../components/ui/Failures";
 import { Notice } from "../../../../components/ui/Notice";
 import { Select } from "../../../../components/ui/Select";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
+import { reasonOf } from "../../../../refusal";
 import { LiveScreen } from "../devices/LiveScreen";
-import { LoadError } from "../LoadError";
 import { type DesktopList, listWindows, streamUrl, windowLabel } from "./api";
 
 type Load = { kind: "loading" } | { kind: "ready"; list: DesktopList } | { kind: "error"; message: string };
@@ -37,7 +38,7 @@ export function DesktopPane({ visible }: PaneContext) {
 					);
 				})
 				.catch((reason: Error) => {
-					if (!cancelled) setLoad({ kind: "error", message: reason.message });
+					if (!cancelled) setLoad({ kind: "error", message: reasonOf(reason) });
 				});
 		void refresh();
 		const timer = window.setInterval(refresh, REFRESH_MS);
@@ -48,7 +49,12 @@ export function DesktopPane({ visible }: PaneContext) {
 	}, [visible, attempt]);
 
 	if (load.kind === "loading") return <Loading block />;
-	if (load.kind === "error") return <LoadError message={load.message} onRetry={() => setAttempt(attempt + 1)} />;
+	if (load.kind === "error")
+		return (
+			<RetryNotice compact className="side-pane__notice" onRetry={() => setAttempt(attempt + 1)}>
+				{load.message}
+			</RetryNotice>
+		);
 	const { list } = load;
 	if (!list.enabled) {
 		return (
@@ -62,11 +68,9 @@ export function DesktopPane({ visible }: PaneContext) {
 	return (
 		<div className="side-pane">
 			{list.error ? (
-				<div className="side-pane__notice">
-					<Notice tone="error" compact>
-						{list.error}
-					</Notice>
-				</div>
+				<Notice className="side-pane__notice" tone="error" compact>
+					{list.error}
+				</Notice>
 			) : null}
 			{current ? (
 				<LiveScreen

@@ -4,11 +4,11 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
 import { Actions, Card } from "../../components/ui/Card";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { ChoiceCards } from "../../components/ui/ChoiceCards";
 import { Disclosure } from "../../components/ui/Disclosure";
+import { RetryNotice } from "../../components/ui/Failures";
 import { Field } from "../../components/ui/Field";
 import { Input } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
@@ -20,8 +20,9 @@ import { Loading } from "../../components/ui/States";
 import { formatBytes, formatNumber, formatPercent } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { withReason } from "../../refusal";
 import { connected } from "../../signals";
-import { type RpcResponse, refusalText } from "./_shared";
+import type { RpcResponse } from "./_shared";
 import { CompactionSettings } from "./CompactionSettings";
 import { MemoryEngineTable } from "./memory-settings/MemoryEngineTable";
 import { QmdStatusNotice } from "./memory-settings/QmdStatusNotice";
@@ -116,7 +117,7 @@ export function MemorySection(): VNode {
 	const [qmdStatus, setQmdStatus] = useState<QmdStatus | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-	const save = useSaveState(t("settings:memory.title"));
+	const save = useSaveState();
 	const change: ChangeSettings = (changes) => setSettings((current) => ({ ...current, ...changes }));
 
 	function load(): void {
@@ -150,7 +151,7 @@ export function MemorySection(): VNode {
 				setConfig(res.payload as MemoryConfig);
 				save.flashSaved();
 			} else {
-				save.setError(refusalText(res, t("common:errors.saveFailed")));
+				save.setError(withReason(t("settings:memory.saveFailed"), res?.error));
 			}
 		});
 	}
@@ -159,18 +160,7 @@ export function MemorySection(): VNode {
 		if (loading) return <Loading block />;
 		// Saving the defaults in place of settings that were not read would erase them.
 		if (!config) {
-			return (
-				<Notice
-					tone="error"
-					actions={
-						<Button size="sm" onClick={load}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
-					{t("settings:memory.loadFailed")}
-				</Notice>
-			);
+			return <RetryNotice onRetry={load}>{t("settings:memory.loadFailed")}</RetryNotice>;
 		}
 		return (
 			<>

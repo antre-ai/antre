@@ -6,14 +6,12 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { t } from "../../i18n";
 import { Button } from "./Button";
 import { classNames } from "./class-names";
-import { hasNextStop, tabStops } from "./focus-stops";
+import { hasNextStop, TEXT_ENTRY, tabStops } from "./focus-stops";
 import { useUniqueId } from "./hooks";
 import { IconButton } from "./IconButton";
 import { useLayer } from "./layers";
 import type { RootProps } from "./root-props";
 import { isTouch } from "./viewport";
-
-const TEXT_ENTRY = 'input:not([type="checkbox"], [type="radio"]), textarea';
 
 /** The marked element, else the first control after the close button, else the dialog itself. */
 function initialFocus(dialog: HTMLElement): HTMLElement {

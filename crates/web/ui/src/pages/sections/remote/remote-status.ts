@@ -1,20 +1,13 @@
-// Reads and changes the four ways to reach Antre from outside.
+// Reads and changes the four ways to reach Antre from outside, on their settings page and in the first setup.
 
 import { useEffect, useState } from "preact/hooks";
-import { serverText } from "../../../server-text";
+import { t } from "../../../i18n";
+import { type ApiRefusal, answerReason, fetchAnswer, reasonOf } from "../../../refusal";
 
-interface Answer {
-	error?: string;
-	code?: string;
-}
-
-/** Why a change was refused. Only a missing token has a text of its own: the tools know the rest better. */
-function refusal({ code, error }: Answer, failed: string): string {
-	return serverText(`settings:remote.refusals.${code}`, error) || failed;
-}
+type Answer = ApiRefusal;
 
 async function post<Body extends Answer>(url: string, body: object): Promise<{ ok: boolean; data: Body }> {
-	const response = await fetch(url, {
+	const response = await fetchAnswer(url, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(body),
@@ -25,11 +18,11 @@ async function post<Body extends Answer>(url: string, body: object): Promise<{ o
 
 /** A build without the feature has no such route: it answers 404, or with the page of the app. */
 async function readStatus<Status extends Answer>(url: string, notBuilt: string): Promise<Status> {
-	const response = await fetch(url);
+	const response = await fetchAnswer(url);
 	const type = response.headers.get("content-type") || "";
 	if (response.status === 404 || !type.includes("application/json")) throw new Error(notBuilt);
 	const data = (await response.json()) as Status;
-	if (data.error) throw new Error(data.error);
+	if (data.error) throw new Error(answerReason(data));
 	return data;
 }
 
@@ -59,7 +52,7 @@ function useStatus<Status extends Answer>(
 			setLoadError(null);
 			onRead?.(data);
 		} catch (error) {
-			setLoadError((error as Error).message);
+			setLoadError(reasonOf(error));
 		} finally {
 			setLoading(false);
 		}
@@ -110,7 +103,7 @@ export interface Mesh<Status extends MeshStatus> extends StatusReader<Status> {
 }
 
 /** Tailscale or NetBird: a tool installed on this machine, whose mode applies at once. */
-export function useMesh<Status extends MeshStatus>(provider: "tailscale" | "netbird", texts: MeshTexts): Mesh<Status> {
+function useMesh<Status extends MeshStatus>(provider: "tailscale" | "netbird", texts: MeshTexts): Mesh<Status> {
 	const reader = useStatus<Status>(`/api/${provider}/status`, texts.notBuilt);
 	const [configuring, setConfiguring] = useState<RemoteMode | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -121,9 +114,9 @@ export function useMesh<Status extends MeshStatus>(provider: "tailscale" | "netb
 		try {
 			const { ok, data } = await post(`/api/${provider}/configure`, { mode });
 			if (ok) await reader.refresh();
-			else setError(refusal(data, texts.failed));
+			else setError(answerReason(data, texts.failed));
 		} catch (failure) {
-			setError((failure as Error).message);
+			setError(reasonOf(failure));
 		} finally {
 			setConfiguring(null);
 		}
@@ -173,7 +166,7 @@ export interface Tunnel extends StatusReader<TunnelStatus> {
 const EMPTY_FORM: TunnelForm = { enabled: false, token: "", clearToken: false, host: "" };
 
 /** ngrok or Cloudflare: a public address, from a token. */
-export function useTunnel({ path, tokenField, hostField, notBuilt, failed }: TunnelApi): Tunnel {
+function useTunnel({ path, tokenField, hostField, notBuilt, failed }: TunnelApi): Tunnel {
 	const [form, setForm] = useState<TunnelForm>(EMPTY_FORM);
 	const [saving, setSaving] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
@@ -207,9 +200,9 @@ export function useTunnel({ path, tokenField, hostField, notBuilt, failed }: Tun
 				await reader.refresh();
 			}
 			if (ok) setSaved(success);
-			else setSaveError(refusal(data, failed));
+			else setSaveError(answerReason(data, failed));
 		} catch (error) {
-			setSaveError((error as Error).message);
+			setSaveError(reasonOf(error));
 		} finally {
 			setSaving(false);
 		}
@@ -225,4 +218,59 @@ export function useTunnel({ path, tokenField, hostField, notBuilt, failed }: Tun
 		save: (success) => persist(form, success),
 		toggle: () => persist({ ...form, enabled: !form.enabled }, null),
 	};
+}
+
+/** `notBuilt` says that this version comes without the tool: how to compile it is for the settings, not for the first setup. */
+export function useTailscale(notBuilt = t("settings:tailscale.featureNotEnabled")): Mesh<TailscaleStatus> {
+	return useMesh("tailscale", {
+		notBuilt,
+		failed: t("onboarding:remote.tailscaleFailed"),
+	});
+}
+
+export function useNetbird(notBuilt = t("settings:remote.netbirdNotEnabled")): Mesh<NetbirdStatus> {
+	return useMesh("netbird", {
+		notBuilt,
+		failed: t("onboarding:remote.netbirdFailed"),
+	});
+}
+
+export function useNgrok(notBuilt = t("settings:remote.ngrokNotEnabled")): Tunnel {
+	return useTunnel({
+		path: "ngrok",
+		tokenField: "authtoken",
+		hostField: "domain",
+		notBuilt,
+		failed: t("onboarding:remote.ngrokFailed"),
+	});
+}
+
+export function useCloudflare(notBuilt = t("settings:remote.cfNotEnabled")): Tunnel {
+	return useTunnel({
+		path: "cloudflare-tunnel",
+		tokenField: "token",
+		hostField: "hostname",
+		notBuilt,
+		failed: t("onboarding:remote.cloudflareFailed"),
+	});
+}
+
+/** An address that the services of the internet can call, or "". */
+export function publicAddress(cloudflare: Tunnel, ngrok: Tunnel, tailscale: Mesh<TailscaleStatus>): string {
+	const tunnel = (cloudflare.status?.enabled && cloudflare.status.public_url) || ngrok.status?.public_url;
+	return (tunnel || (tailscale.mode === "funnel" && tailscale.status?.url) || "").trim();
+}
+
+/** False when nothing asks visitors who they are: they get the setup page. Null until it is known. */
+export function useAuthReady(): boolean | null {
+	const [ready, setReady] = useState<boolean | null>(null);
+	useEffect(() => {
+		fetch("/api/auth/status")
+			.then((response) => (response.ok ? response.json() : null))
+			.then((auth: { auth_disabled?: boolean; setup_complete?: boolean } | null) => {
+				setReady(auth !== null && !auth.auth_disabled && auth.setup_complete === true);
+			})
+			.catch(() => setReady(false));
+	}, []);
+	return ready;
 }

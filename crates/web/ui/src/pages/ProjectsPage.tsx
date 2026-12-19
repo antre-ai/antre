@@ -3,14 +3,14 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren, VNode } from "preact";
 import { render } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { KeepFocus } from "../components/KeepFocus";
+import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../components/RichText";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Actions, PageHeader } from "../components/ui/Card";
 import { Checkbox } from "../components/ui/Checkbox";
 import { Disclosure } from "../components/ui/Disclosure";
+import { useUniqueId } from "../components/ui/hooks";
 import { IconButton } from "../components/ui/IconButton";
 import { TextField } from "../components/ui/Input";
 import { List, ListRow } from "../components/ui/List";
@@ -21,9 +21,10 @@ import { PathText } from "../components/ui/PathText";
 import { EmptyState } from "../components/ui/States";
 import { TextAreaField } from "../components/ui/Textarea";
 import { confirmAction } from "../confirm";
-import { localizedRpcErrorMessage, sendRpc } from "../helpers";
+import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { fetchProjects } from "../projects";
+import { reasonOf } from "../refusal";
 import { registerMovedPage } from "../router";
 import { routes } from "../routes";
 import { projects as projectsSig } from "../stores/project-store";
@@ -51,6 +52,8 @@ interface CachedImage {
 
 interface ProjectEditFormProps {
 	project: Project;
+	/** The button that the focus goes back to. */
+	openerId: string;
 	onClose: () => void;
 }
 
@@ -125,7 +128,7 @@ function AddProjectForm(): VNode {
 		const res = await addProject(directory);
 		setAdding(false);
 		if (res.ok) setPath("");
-		else setError(localizedRpcErrorMessage(res.error));
+		else setError(reasonOf(res.error));
 		fetchProjects();
 	}
 
@@ -167,7 +170,7 @@ function fetchCachedImages(): void {
 		});
 }
 
-function ProjectEditForm({ project, onClose }: ProjectEditFormProps): VNode {
+function ProjectEditForm({ project, openerId, onClose }: ProjectEditFormProps): VNode {
 	const [draft, setDraft] = useState(project);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -196,7 +199,7 @@ function ProjectEditForm({ project, onClose }: ProjectEditFormProps): VNode {
 		const res = await sendRpc("projects.upsert", updated);
 		setSaving(false);
 		if (!res.ok) {
-			setError(localizedRpcErrorMessage(res.error));
+			setError(reasonOf(res.error));
 			return;
 		}
 		onClose();
@@ -204,7 +207,7 @@ function ProjectEditForm({ project, onClose }: ProjectEditFormProps): VNode {
 	}
 
 	return (
-		<form className="flex flex-col gap-4 pt-2" onSubmit={onSave}>
+		<form data-opened={openerId} className="flex flex-col gap-4 pt-2" onSubmit={onSave}>
 			<FieldPair>
 				<TextField
 					label={t("projects:editForm.label")}
@@ -307,13 +310,8 @@ function ProjectBadges({ project }: ProjectRowProps): VNode {
 }
 
 function ProjectRow({ project }: ProjectRowProps): VNode {
-	const editButton = useRef<HTMLButtonElement>(null);
 	const editing = editingProject.value === project.id;
-
-	function closeForm(): void {
-		editButton.current?.focus();
-		editingProject.value = null;
-	}
+	const editButton = useUniqueId();
 
 	async function onDelete(): Promise<void> {
 		const yes = await confirmAction({
@@ -343,7 +341,7 @@ function ProjectRow({ project }: ProjectRowProps): VNode {
 			actions={
 				<>
 					<IconButton
-						ref={editButton}
+						id={editButton}
 						icon="edit"
 						label={t("projects:card.editProject")}
 						expanded={editing}
@@ -355,7 +353,9 @@ function ProjectRow({ project }: ProjectRowProps): VNode {
 				</>
 			}
 		>
-			{editing ? <ProjectEditForm project={project} onClose={closeForm} /> : null}
+			{editing ? (
+				<ProjectEditForm project={project} openerId={editButton} onClose={() => (editingProject.value = null)} />
+			) : null}
 		</ListRow>
 	);
 }
@@ -363,7 +363,7 @@ function ProjectRow({ project }: ProjectRowProps): VNode {
 async function removeProjects(ids: string[]): Promise<void> {
 	const answers = await Promise.all(ids.map((id) => sendRpc("projects.delete", { id })));
 	const failure = answers.find((res) => !res.ok);
-	if (failure) showToast(localizedRpcErrorMessage(failure.error), "error");
+	if (failure) showToast(t("projects:removeFailed", { error: reasonOf(failure.error) }), "error");
 	fetchProjects();
 }
 
@@ -392,7 +392,7 @@ async function onDetect(): Promise<void> {
 	const res = await sendRpc<Project[]>("projects.detect", { directories: [] });
 	detecting.value = false;
 	if (!res.ok) {
-		showToast(localizedRpcErrorMessage(res.error), "error");
+		showToast(t("projects:detectFailed", { error: reasonOf(res.error) }), "error");
 		return;
 	}
 	const count = res.payload?.length ?? 0;
@@ -422,19 +422,17 @@ function ProjectsPageComponent(): VNode {
 				}
 			/>
 			<AddProjectForm />
-			<KeepFocus>
-				{list.length === 0 ? (
-					<EmptyState icon="folder" title={t("projects:empty")}>
-						{t("projects:emptyHint")}
-					</EmptyState>
-				) : (
-					<List label={t("settings:nav.items.projects")}>
-						{list.map((project) => (
-							<ProjectRow key={project.id} project={project} />
-						))}
-					</List>
-				)}
-			</KeepFocus>
+			{list.length === 0 ? (
+				<EmptyState icon="folder" title={t("projects:empty")}>
+					{t("projects:emptyHint")}
+				</EmptyState>
+			) : (
+				<List label={t("settings:nav.items.projects")}>
+					{list.map((project) => (
+						<ProjectRow key={project.id} project={project} />
+					))}
+				</List>
+			)}
 			<Disclosure label={t("projects:about")} className="max-w-160 text-sm text-ink-muted">
 				<p>{t("projects:context")}</p>
 				<p>

@@ -1,7 +1,7 @@
 // ── Remote access section ────────────────────────────────────
 
 import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { Button } from "../../components/ui/Button";
 import { Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
@@ -11,7 +11,14 @@ import { navigate } from "../../router";
 import { settingsPath } from "../../routes";
 import { NetbirdCard } from "./remote/NetbirdCard";
 import { modeLabel } from "./remote/RemoteParts";
-import { type NetbirdStatus, type RemoteMode, type TailscaleStatus, useMesh, useTunnel } from "./remote/remote-status";
+import {
+	type RemoteMode,
+	useAuthReady,
+	useCloudflare,
+	useNetbird,
+	useNgrok,
+	useTailscale,
+} from "./remote/remote-status";
 import { TailscaleCard } from "./remote/TailscaleCard";
 import { CloudflareCard, NgrokCard } from "./remote/TunnelCard";
 
@@ -26,20 +33,6 @@ export function cloneHidden(id: string): HTMLElement | null {
 }
 
 type ProviderId = "tailscale" | "netbird" | "ngrok" | "cloudflare";
-
-/** False when nothing asks visitors who they are: they get the setup page. Null until it is known. */
-function useAuthReady(): boolean | null {
-	const [ready, setReady] = useState<boolean | null>(null);
-	useEffect(() => {
-		fetch("/api/auth/status")
-			.then((response) => (response.ok ? response.json() : null))
-			.then((auth: { auth_disabled?: boolean; setup_complete?: boolean } | null) => {
-				setReady(auth !== null && !auth.auth_disabled && auth.setup_complete === true);
-			})
-			.catch(() => setReady(false));
-	}, []);
-	return ready;
-}
 
 function NoSignInNotice({ exposed }: { exposed: boolean }): VNode {
 	return (
@@ -64,28 +57,10 @@ function activeMode(mode: RemoteMode): string | undefined {
 export function RemoteAccessSection(): VNode {
 	const [active, setActive] = useState<ProviderId>("tailscale");
 	const authReady = useAuthReady();
-	const tailscale = useMesh<TailscaleStatus>("tailscale", {
-		notBuilt: t("settings:tailscale.featureNotEnabled"),
-		failed: t("onboarding:remote.tailscaleFailed"),
-	});
-	const netbird = useMesh<NetbirdStatus>("netbird", {
-		notBuilt: t("settings:remote.netbirdNotEnabled"),
-		failed: t("onboarding:remote.netbirdFailed"),
-	});
-	const ngrok = useTunnel({
-		path: "ngrok",
-		tokenField: "authtoken",
-		hostField: "domain",
-		notBuilt: t("settings:remote.ngrokNotEnabled"),
-		failed: t("onboarding:remote.ngrokFailed"),
-	});
-	const cloudflare = useTunnel({
-		path: "cloudflare-tunnel",
-		tokenField: "token",
-		hostField: "hostname",
-		notBuilt: t("settings:remote.cfNotEnabled"),
-		failed: t("onboarding:remote.cloudflareFailed"),
-	});
+	const tailscale = useTailscale();
+	const netbird = useNetbird();
+	const ngrok = useNgrok();
+	const cloudflare = useCloudflare();
 
 	const exposed =
 		tailscale.mode !== "off" ||

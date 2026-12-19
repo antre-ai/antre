@@ -5,8 +5,7 @@
 // Voice (conditional) → Skills → Remote Access → Channel → Identity → Summary
 // No new Rust code — all existing RPC methods and REST endpoints.
 
-import type { ComponentChildren, VNode } from "preact";
-import { render } from "preact";
+import { type ComponentChildren, render, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { fetchChannelStatus } from "./channel-utils";
 import { RichText } from "./components/RichText";
@@ -14,6 +13,7 @@ import { Badge, type Tone } from "./components/ui/Badge";
 import { Button, ButtonLink } from "./components/ui/Button";
 import { ExternalLink } from "./components/ui/ExternalLink";
 import { Icon, type IconName } from "./components/ui/Icon";
+import { keepFocus } from "./components/ui/kept-focus";
 import { List, ListRow } from "./components/ui/List";
 import { Loading } from "./components/ui/States";
 import { Stepper } from "./components/ui/Steps";
@@ -24,7 +24,7 @@ import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 import { agentDisplayName } from "./identity-utils";
 // ── Sub-module imports ──────────────────────────────────────
-import { ensureWsConnected, preferredChatPath, Step, StepActions } from "./onboarding/shared";
+import { ensureWsConnected, Step, StepActions } from "./onboarding/shared";
 import { AuthStep } from "./onboarding/steps/AuthStep";
 import { ChannelStep } from "./onboarding/steps/ChannelStep";
 import { channelDisplayLabel } from "./onboarding/steps/channel-forms";
@@ -36,6 +36,7 @@ import { SkillsStep } from "./onboarding/steps/SkillsStep";
 import { VoiceStep } from "./onboarding/steps/VoiceStep";
 import type { ExternalAgentInfo, IdentityInfo } from "./onboarding/types";
 import { backendName } from "./sandbox-backends";
+import { lastSessionPath } from "./session-path";
 import { UnreachableNotice } from "./unreachable-notice";
 import { fetchVoiceProviders } from "./voice-utils";
 
@@ -570,7 +571,7 @@ function OnboardingPage(): VNode {
 
 	if (step === -1) {
 		return (
-			<div className="entry-card onboarding-card an-type-body" data-testid="onboarding-card">
+			<div ref={keepFocus} className="entry-card onboarding-card an-type-body" data-testid="onboarding-card">
 				{unreachable ? <UnreachableNotice onRetry={checkStatus} /> : <Loading block />}
 			</div>
 		);
@@ -609,12 +610,12 @@ function OnboardingPage(): VNode {
 	const lastStep = summaryStep;
 
 	function goNext(): void {
-		if (step === lastStep) window.location.assign(preferredChatPath());
+		if (step === lastStep) window.location.assign(lastSessionPath());
 		else setStep(step + 1);
 	}
 
 	function goFinish(): void {
-		window.location.assign(preferredChatPath());
+		window.location.assign(lastSessionPath());
 	}
 
 	function goBack(): void {
@@ -626,7 +627,7 @@ function OnboardingPage(): VNode {
 	const version = String(getGon("version") || "").trim();
 
 	return (
-		<div className="entry-card onboarding-card an-type-body" data-testid="onboarding-card">
+		<div ref={keepFocus} className="entry-card onboarding-card an-type-body" data-testid="onboarding-card">
 			<Stepper label={t("onboarding:steps.label")} steps={steps} current={stepIndex} />
 			{step === 0 && <AuthStep onNext={goNext} skippable={authSkippable} />}
 			{step === importStep && <ImportStep onNext={goNext} onBack={authNeeded ? goBack : null} />}

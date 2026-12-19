@@ -17,6 +17,8 @@
 }
 :is(.an-btn, .an-check, .an-radio, .an-switch, .an-choice, .an-chip--button, .an-chip__remove, .an-tab__close, .an-item__hit, .an-disclosure > summary, .an-slider > input, .an-drop__zone):focus-visible { outline: 2px solid var(--lake); outline-offset: 2px; }
 :is(.an-tab, .an-segment button, .an-menu__item, .an-table__sort, .an-table__open, .an-table-box, .an-modal, .an-combo__list, .an-code-block__text, .an-resize):focus-visible { outline: 2px solid var(--lake); outline-offset: -2px; }
+/* Not a control: it holds the place of the keyboard when nothing closer is left (kept-focus.ts). */
+[tabindex="-1"]:is([role="tabpanel"], .an-page, .entry-card, aside):focus-visible { outline: none; }
 
 /* What clips or scrolls has no minimum height of its own: in a full column it would be squashed to a line. */
 :is(.an-tabs, .an-segment__row, .an-list, .an-table-box, .an-card__flush) { min-height: min-content; }
@@ -579,6 +581,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-toast > .an-btn--icon { margin-right: -8px; }
 .an-toast__title { font-family: var(--font-display); font-weight: 600; font-size: 13px; color: var(--ink-strong); overflow-wrap: anywhere; }
 .an-toast__text { overflow-wrap: anywhere; }
+/* The answer of git or of a tool has its reason on one of several lines. */
+:is(.an-toast__title, .an-toast__text) { white-space: pre-line; }
 .an-toast__icon { margin-top: 1px; color: var(--ink-muted); }
 .an-toast--ok .an-toast__icon { color: var(--state-ok); }
 .an-toast--warn .an-toast__icon { color: var(--state-warn); }

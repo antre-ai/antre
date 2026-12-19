@@ -30,8 +30,9 @@ import * as _providers from "./providers";
 import { initModelLifecycleTracking } from "./providers";
 import { initPWA } from "./pwa";
 import { initInstallBanner } from "./pwa-install";
-import { mount, registerPage, sessionPath } from "./router";
+import { mount, registerPage } from "./router";
 import { updateSandboxImageUI, updateSandboxUI } from "./sandbox";
+import { lastSessionPath } from "./session-path";
 import * as _sessions from "./sessions";
 import {
 	fetchSessions,
@@ -137,14 +138,9 @@ interface SessionEntry {
 
 // ── Helpers ──────────────────────────────────────────────────
 
-function preferredChatPath(): string {
-	const key = localStorage.getItem("antre-session") || "main";
-	return sessionPath(key);
-}
-
 // Redirect root to the active/default chat session.
 registerPage("/", () => {
-	const path = preferredChatPath();
+	const path = lastSessionPath();
 	if (location.pathname !== path) {
 		history.replaceState(null, "", path);
 	}
@@ -590,7 +586,7 @@ function startApp(): void {
 
 	let path = location.pathname;
 	if (path === "/") {
-		path = preferredChatPath();
+		path = lastSessionPath();
 		history.replaceState(null, "", path);
 	}
 	mount(path);

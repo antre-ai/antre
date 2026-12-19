@@ -1,22 +1,23 @@
-import type { VNode } from "preact";
-import { render } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { render, type VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { AuthCard } from "./auth-card";
 import { APP_NAME } from "./branding";
 import { Button } from "./components/ui/Button";
+import { type FormErrors, useFormErrors } from "./components/ui/form-errors";
 import { TextField } from "./components/ui/Input";
 import { Notice } from "./components/ui/Notice";
 import { Loading } from "./components/ui/States";
-import { focusToRetype } from "./focus-to-retype";
 import { formatDuration } from "./format";
 import { mountHosts } from "./hosts";
 import { init as initI18n, t } from "./i18n";
 import { type DeviceView, guessDevice, parseDeviceKind } from "./pairing/api";
 import { PairThisDevice } from "./pairing/PairThisDevice";
+import { fetchAnswer, fetchOrThrow, reasonOf, responseReason } from "./refusal";
 import * as S from "./state";
 import { initTheme } from "./theme";
 import type { VaultStatus } from "./types/gon";
 import { UnreachableNotice } from "./unreachable-notice";
+import { answerWithPasskey, isIpAddress } from "./webauthn-helpers";
 import * as _wsConnect from "./ws-connect";
 
 // Expose state module for E2E test WS mocking via shims.
@@ -48,8 +49,7 @@ interface PasswordFormProps {
 	/** The way in that waits for an answer. */
 	pending: LoginMethod | null;
 	retrySecondsLeft: number;
-	/** What is wrong with the password. */
-	passwordError: string | null;
+	errors: FormErrors;
 }
 
 interface LoginCardProps extends PasswordFormProps {
@@ -116,79 +116,32 @@ async function parseLoginFailure(response: Response): Promise<LoginFailure> {
 		return { type: "invalid_password" };
 	}
 
-	const bodyText = await response.text();
-	return { type: "error", message: bodyText || t("login:loginFailed") };
+	return { type: "error", message: await responseReason(response, t("login:loginFailed")) };
 }
 
 // ── Passkey helpers ──────────────────────────────────────────
 
-function startPasskeyLogin(
-	setError: (v: string | null) => void,
-	setPending: (method: LoginMethod | null) => void,
-): void {
-	setError(null);
-	if (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) || location.hostname.startsWith("[")) {
-		setError(t("login:passkeyRequiresDomain", { hostname: location.hostname }));
+function startPasskeyLogin(errors: FormErrors, setPending: (method: LoginMethod | null) => void): void {
+	errors.clear();
+	if (isIpAddress()) {
+		errors.refuse(t("login:passkeyRequiresDomain", { hostname: location.hostname }));
 		return;
 	}
 	setPending("passkey");
-	fetch("/api/auth/passkey/auth/begin", { method: "POST" })
+	const failed = t("login:passkeyAuthFailed");
+	fetchOrThrow("/api/auth/passkey/auth/begin", { method: "POST" }, failed)
 		.then((r) => r.json())
-		.then(
-			(data: {
-				options: PublicKeyCredentialRequestOptions & {
-					publicKey: { challenge: string; allowCredentials?: Array<{ id: string }> };
-				};
-				challenge_id: string;
-			}) => {
-				const options = data.options;
-				(options.publicKey as unknown as { challenge: ArrayBuffer }).challenge = base64ToBuffer(
-					options.publicKey.challenge as unknown as string,
-				);
-				if (options.publicKey.allowCredentials) {
-					for (const c of options.publicKey.allowCredentials) {
-						(c as unknown as { id: ArrayBuffer }).id = base64ToBuffer(c.id as unknown as string);
-					}
-				}
-				return navigator.credentials
-					.get({ publicKey: options.publicKey as unknown as PublicKeyCredentialRequestOptions })
-					.then((cred) => ({ cred: cred as PublicKeyCredential, challengeId: data.challenge_id }));
-			},
-		)
-		.then(({ cred, challengeId }) => {
-			const assertionResponse = cred.response as AuthenticatorAssertionResponse;
-			const body = {
-				challenge_id: challengeId,
-				credential: {
-					id: cred.id,
-					rawId: bufferToBase64(cred.rawId),
-					type: cred.type,
-					response: {
-						authenticatorData: bufferToBase64(assertionResponse.authenticatorData),
-						clientDataJSON: bufferToBase64(assertionResponse.clientDataJSON),
-						signature: bufferToBase64(assertionResponse.signature),
-						userHandle: assertionResponse.userHandle ? bufferToBase64(assertionResponse.userHandle) : null,
-					},
-				},
-			};
-			return fetch("/api/auth/passkey/auth/finish", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(body),
-			});
+		.then(answerWithPasskey)
+		.then((body) => {
+			const headers = { "Content-Type": "application/json" };
+			const init = { method: "POST", headers, body: JSON.stringify(body) };
+			return fetchOrThrow("/api/auth/passkey/auth/finish", init, failed);
 		})
-		.then((r) => {
-			if (r.ok) {
-				location.href = "/";
-			} else {
-				return r.text().then((msg: string) => {
-					setError(msg || t("login:passkeyAuthFailed"));
-					setPending(null);
-				});
-			}
+		.then(() => {
+			location.href = "/";
 		})
-		.catch((err: Error) => {
-			setError(err.message || t("login:passkeyAuthFailed"));
+		.catch((err: unknown) => {
+			errors.refuse(reasonOf(err, failed));
 			setPending(null);
 		});
 }
@@ -201,26 +154,18 @@ function PasswordForm({
 	onPasswordLogin,
 	pending,
 	retrySecondsLeft,
-	passwordError,
+	errors,
 }: PasswordFormProps): VNode {
-	const formRef = useRef<HTMLFormElement>(null);
-
-	// Back on the refused password, which a screen reader then reads with its error.
-	useEffect(() => {
-		if (passwordError) focusToRetype(formRef.current);
-	}, [passwordError]);
-
 	return (
-		<form ref={formRef} onSubmit={onPasswordLogin} className="flex flex-col gap-4">
+		<form onSubmit={onPasswordLogin} className="flex flex-col gap-4">
 			<TextField
-				id="login-password"
+				{...errors.field("password")}
 				type="password"
 				label={t("login:password")}
 				autoComplete="current-password"
 				value={password}
 				onInput={setPassword}
 				placeholder={t("login:enterPassword")}
-				error={passwordError}
 				focusOnMount
 			/>
 			<Button
@@ -279,8 +224,7 @@ function LoginCard({
 
 function LoginApp(): VNode {
 	const [password, setPassword] = useState("");
-	const [passwordError, setPasswordError] = useState<string | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const errors = useFormErrors("login");
 	const [pending, setPending] = useState<LoginMethod | null>(null);
 	const [retrySecondsLeft, setRetrySecondsLeft] = useState(0);
 	const [hasPasskeys, setHasPasskeys] = useState(false);
@@ -321,18 +265,12 @@ function LoginApp(): VNode {
 		return () => clearInterval(timer);
 	}, [retrySecondsLeft]);
 
-	function onPasswordInput(value: string): void {
-		setPassword(value);
-		setPasswordError(null);
-	}
-
 	function onPasswordLogin(e: Event): void {
 		e.preventDefault();
 		if (pending || retrySecondsLeft > 0) return;
-		setError(null);
-		setPasswordError(null);
+		errors.clear();
 		setPending("password");
-		fetch("/api/auth/login", {
+		fetchAnswer("/api/auth/login", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ password }),
@@ -347,21 +285,14 @@ function LoginApp(): VNode {
 				if (failure.type === "retry") {
 					setRetrySecondsLeft(failure.retryAfter || 1);
 				} else if (failure.type === "invalid_password") {
-					setPasswordError(t("login:wrongPassword"));
-				} else {
-					setError(failure.message || null);
-				}
+					errors.accept({ password: t("login:wrongPassword") });
+				} else errors.refuse(failure.message || t("login:loginFailed"));
 				setPending(null);
 			})
 			.catch((err: Error) => {
-				setError(err.message);
+				errors.refuse(reasonOf(err));
 				setPending(null);
 			});
-	}
-
-	function onPasskeyLogin(): void {
-		setPasswordError(null);
-		startPasskeyLogin(setError, setPending);
 	}
 
 	if (check === "waiting") {
@@ -394,34 +325,16 @@ function LoginApp(): VNode {
 			showPasskeys={hasPasskeys}
 			showDivider={showPassword && hasPasskeys}
 			password={password}
-			setPassword={onPasswordInput}
+			setPassword={setPassword}
 			onPasswordLogin={onPasswordLogin}
-			onPasskeyLogin={onPasskeyLogin}
+			onPasskeyLogin={() => startPasskeyLogin(errors, setPending)}
 			pending={pending}
 			retrySecondsLeft={retrySecondsLeft}
-			passwordError={passwordError}
-			error={retrySecondsLeft > 0 ? t("login:tooManyAttempts") : error}
+			errors={errors}
+			error={retrySecondsLeft > 0 ? t("login:tooManyAttempts") : errors.refusal}
 			onPair={() => setPairOpen(true)}
 		/>
 	);
-}
-
-// ── Base64url helpers for WebAuthn ───────────────────────────
-
-function base64ToBuffer(b64: string): ArrayBuffer {
-	let str = b64.replace(/-/g, "+").replace(/_/g, "/");
-	while (str.length % 4) str += "=";
-	const bin = atob(str);
-	const buf = new Uint8Array(bin.length);
-	for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-	return buf.buffer;
-}
-
-function bufferToBase64(buf: ArrayBuffer): string {
-	const bytes = new Uint8Array(buf);
-	let str = "";
-	for (const b of bytes) str += String.fromCharCode(b);
-	return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 // ── Mount ────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 // ── Emulators pane API (`/api/emulators/*`) ─────────────────
 
+import { fetchOrThrow } from "../../../../refusal";
 import { wsUrl } from "../composer";
 
 export type DevicePlatform = "android" | "ios";
@@ -21,8 +22,7 @@ export interface EmulatorList {
 }
 
 export async function listDevices(): Promise<EmulatorList> {
-	const response = await fetch("/api/emulators/devices", { credentials: "same-origin" });
-	if (!response.ok) throw new Error(`HTTP ${response.status}`);
+	const response = await fetchOrThrow("/api/emulators/devices", { credentials: "same-origin" });
 	return (await response.json()) as EmulatorList;
 }
 

@@ -1,5 +1,6 @@
 // ── Desktop pane API (`/api/desktop/*`) ─────────────────────
 
+import { fetchOrThrow } from "../../../../refusal";
 import { wsUrl } from "../composer";
 
 export interface DesktopWindow {
@@ -19,8 +20,7 @@ export interface DesktopList {
 }
 
 export async function listWindows(): Promise<DesktopList> {
-	const response = await fetch("/api/desktop/windows", { credentials: "same-origin" });
-	if (!response.ok) throw new Error(`HTTP ${response.status}`);
+	const response = await fetchOrThrow("/api/desktop/windows", { credentials: "same-origin" });
 	return (await response.json()) as DesktopList;
 }
 

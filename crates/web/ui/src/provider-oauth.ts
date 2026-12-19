@@ -1,6 +1,6 @@
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
-import { refusalText } from "./providers/refusal";
+import { reasonOf } from "./refusal";
 import type { RpcResponse } from "./types";
 
 interface OAuthStartPayload {
@@ -65,7 +65,7 @@ function normalizeOAuthStartResponse(res: RpcResponse<OAuthStartPayload> | null)
 
 	return {
 		status: "error",
-		error: refusalText(res, "providers:failedToStartOAuth"),
+		error: reasonOf(res?.error, t("providers:failedToStartOAuth")),
 	};
 }
 

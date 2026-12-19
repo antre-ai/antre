@@ -1,7 +1,7 @@
 // ── Files pane RPCs (`workspace.*`) ─────────────────────────
 
 import { signal } from "@preact/signals";
-import { sendRpc } from "../../../../helpers";
+import { callRpc } from "../../../../helpers";
 
 export type EntryKind = "file" | "directory" | "other";
 
@@ -22,18 +22,12 @@ export type FileContent =
 	| { kind: "binary"; path: string; sizeBytes: number }
 	| { kind: "tooLarge"; path: string; sizeBytes: number };
 
-async function rpc<T>(method: string, params: Record<string, unknown>): Promise<T> {
-	const response = await sendRpc<T>(method, params);
-	if (!(response.ok && response.payload)) throw new Error(response.error?.message ?? method);
-	return response.payload;
-}
-
 export function listDirectory(sessionKey: string, path: string): Promise<ListResult> {
-	return rpc<ListResult>("workspace.list", { sessionKey, path });
+	return callRpc<ListResult>("workspace.list", { sessionKey, path });
 }
 
 export function readFile(sessionKey: string, path: string): Promise<FileContent> {
-	return rpc<FileContent>("workspace.read", { sessionKey, path });
+	return callRpc<FileContent>("workspace.read", { sessionKey, path });
 }
 
 /** A file another part of the chat asked the Files pane to show. */

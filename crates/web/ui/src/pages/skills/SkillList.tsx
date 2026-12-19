@@ -2,10 +2,9 @@
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { useFocusAfterRemoval, useFocusInRow } from "../../components/keep-focus";
-import { RowFailure } from "../../components/RowFailure";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
+import { RowFailure } from "../../components/ui/Failures";
 import { SearchInput } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../components/ui/Menu";
@@ -16,6 +15,7 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { useFailure } from "../../outcomes";
+import { reasonOf } from "../../refusal";
 import { categoryLabel, isDiscoveredSource, SkillSource, skillSourceLabel } from "../../types/skill-source";
 import { showToast } from "../../ui";
 import { SkillFacts } from "./SkillFacts";
@@ -28,7 +28,6 @@ import {
 	isOff,
 	loadFailed,
 	loading,
-	reasonOf,
 	type SkillDetail,
 	type SkillSummary,
 	skills,
@@ -84,7 +83,6 @@ function SkillRow({ skill, opened, onToggle, onClose }: SkillRowProps): VNode {
 	const { name, source, category, description } = skill;
 	const off = isOff(skill);
 	const deletes = isDiscoveredSource(source);
-	const actions = useFocusInRow();
 	const origin = [source ? skillSourceLabel(source) : "", category ? categoryLabel(category) : ""].filter(Boolean);
 
 	/** Deleting is for the server the same as disabling a skill that is a folder of this machine. */
@@ -94,7 +92,7 @@ function SkillRow({ skill, opened, onToggle, onClose }: SkillRowProps): VNode {
 		const res = await changeSkill(to, name, source);
 		busy.value = false;
 		if (!res?.ok) {
-			setFailure(t(failed, { name, error: reasonOf(res) }));
+			setFailure(t(failed, { name, error: reasonOf(res?.error) }));
 			return;
 		}
 		onClose();
@@ -162,16 +160,10 @@ function SkillRow({ skill, opened, onToggle, onClose }: SkillRowProps): VNode {
 					{origin.length ? <div>{origin.join(" · ")}</div> : null}
 				</>
 			}
-			error={failure ? <RowFailure lines={[failure]} /> : null}
+			error={failure ? <RowFailure>{failure}</RowFailure> : null}
 			expanded={!!opened}
 			onSelect={onToggle}
-			actions={
-				action ? (
-					<div ref={actions} className="flex">
-						{action}
-					</div>
-				) : null
-			}
+			actions={action}
 			{...contextMenuTrigger(() => (opened ? null : menu()))}
 		>
 			{opened ? <OpenedSkill opened={opened} described={!!description} /> : null}
@@ -191,7 +183,6 @@ export function SkillList(): VNode | null {
 	const open = useSignal<Opened | null>(null);
 	const category = useSignal(ALL);
 	const query = useSignal("");
-	const list = useFocusAfterRemoval(all.length);
 
 	if (!all.length) {
 		if (loading.value) return <Loading block label={t("skills:loadingSkills")} />;
@@ -255,39 +246,37 @@ export function SkillList(): VNode | null {
 					/>
 				) : null}
 			</div>
-			<div ref={list} tabIndex={-1} className="outline-none">
-				{shown.length ? (
-					<List label={t("skills:availableTitle")}>
-						{shown.map((skill) => {
-							const key = keyOf(skill);
-							return (
-								<SkillRow
-									key={key}
-									skill={skill}
-									opened={open.value?.key === key ? open.value : undefined}
-									onToggle={() => void toggle(skill)}
-									onClose={close}
-								/>
-							);
-						})}
-					</List>
-				) : (
-					<EmptyState
-						icon="search"
-						title={t("skills:noMatch")}
-						action={
-							<Button
-								onClick={() => {
-									query.value = "";
-									category.value = ALL;
-								}}
-							>
-								{t("skills:showAll")}
-							</Button>
-						}
-					/>
-				)}
-			</div>
+			{shown.length ? (
+				<List label={t("skills:availableTitle")}>
+					{shown.map((skill) => {
+						const key = keyOf(skill);
+						return (
+							<SkillRow
+								key={key}
+								skill={skill}
+								opened={open.value?.key === key ? open.value : undefined}
+								onToggle={() => void toggle(skill)}
+								onClose={close}
+							/>
+						);
+					})}
+				</List>
+			) : (
+				<EmptyState
+					icon="search"
+					title={t("skills:noMatch")}
+					action={
+						<Button
+							onClick={() => {
+								query.value = "";
+								category.value = ALL;
+							}}
+						>
+							{t("skills:showAll")}
+						</Button>
+					}
+				/>
+			)}
 		</Section>
 	);
 }

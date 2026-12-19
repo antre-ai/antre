@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
+import { RowFailure } from "../../components/ui/Failures";
 import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Page, Section } from "../../components/ui/Page";
@@ -13,9 +14,7 @@ import { useTranslation } from "../../i18n";
 import { ApproveDevice } from "../../pairing/ApproveDevice";
 import { type DeviceSession, pairingApi } from "../../pairing/api";
 import { ConnectDevice } from "../../pairing/ConnectDevice";
-import { Refused } from "./FailureNotice";
-import { focusRow } from "./focus-row";
-import { type Failure, toFailure } from "./refusal";
+import { reasonOf, withReason } from "../../refusal";
 import { UtcTime } from "./UtcTime";
 
 const LIST_REFRESH_MS = 5000;
@@ -30,7 +29,7 @@ export function DevicesSection(): VNode {
 	const [devices, setDevices] = useState<DeviceSession[] | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	/** Kept apart from `error`, which the next reading of the list clears. */
-	const [refused, setRefused] = useState<{ id: string; failure: Failure } | null>(null);
+	const [refused, setRefused] = useState<{ id: string; reason: string } | null>(null);
 
 	function load(): Promise<void> {
 		return pairingApi
@@ -39,7 +38,7 @@ export function DevicesSection(): VNode {
 				setDevices(list);
 				setError(null);
 			})
-			.catch((failure: unknown) => setError(failure instanceof Error ? failure.message : String(failure)));
+			.catch((failure: unknown) => setError(reasonOf(failure)));
 	}
 
 	// An approved device signs in a moment after the approval, when it next
@@ -50,7 +49,7 @@ export function DevicesSection(): VNode {
 		return () => clearInterval(timer);
 	}, []);
 
-	async function revoke(device: DeviceSession, row: Element | null): Promise<void> {
+	async function revoke(device: DeviceSession): Promise<void> {
 		const name = device.device_name || t("devices.unnamed");
 		const answer = await confirmAction({
 			title: device.current ? t("devices.revokeCurrentConfirm") : t("devices.revokeConfirm", { name }),
@@ -63,17 +62,15 @@ export function DevicesSection(): VNode {
 		try {
 			await pairingApi.revokeDevice(device.id);
 		} catch (failure) {
-			setRefused({ id: device.id, failure: toFailure(t("devices.revokeFailed", { name }), failure) });
+			setRefused({ id: device.id, reason: withReason(t("devices.revokeFailed", { name }), failure) });
 			return;
 		}
 		if (device.current) {
 			window.location.href = "/login";
 			return;
 		}
-		await focusRow(row, () => {
-			setDevices((current) => current?.filter((other) => other.id !== device.id) ?? null);
-			return load();
-		});
+		setDevices((current) => current?.filter((other) => other.id !== device.id) ?? null);
+		await load();
 	}
 
 	return (
@@ -111,17 +108,12 @@ export function DevicesSection(): VNode {
 									</>
 								}
 								actions={
-									<Button
-										variant="danger"
-										size="sm"
-										onClick={(event) => void revoke(device, event.currentTarget.closest("li"))}
-									>
+									<Button variant="danger" size="sm" onClick={() => void revoke(device)}>
 										{t("devices.revoke")}
 									</Button>
 								}
-							>
-								{refused?.id === device.id ? <Refused failure={refused.failure} /> : null}
-							</ListRow>
+								error={refused?.id === device.id ? <RowFailure>{refused.reason}</RowFailure> : null}
+							/>
 						))}
 					</List>
 				) : null}

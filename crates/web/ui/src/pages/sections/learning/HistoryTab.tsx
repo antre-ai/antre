@@ -2,10 +2,9 @@
 
 import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { useFocusInRow } from "../../../components/keep-focus";
-import { RowFailure } from "../../../components/RowFailure";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
+import { RetryNotice, RowFailure } from "../../../components/ui/Failures";
 import { List, ListRow } from "../../../components/ui/List";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
 import { Notice } from "../../../components/ui/Notice";
@@ -14,9 +13,9 @@ import { confirmAction } from "../../../confirm";
 import { formatDateTime } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import { useFailures } from "../../../outcomes";
+import { reasonOf } from "../../../refusal";
 import { type LedgerView, learningApi, learningRevision, targetLabel } from "../../../stores/learning-store";
 import { showToast } from "../../../ui";
-import { LearningFailure } from "./LearningFailure";
 import { DiffView, LearningPane } from "./LearningPane";
 
 interface HistoryTabProps {
@@ -38,7 +37,6 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 	const [diffError, setDiffError] = useState("");
 	const [busy, setBusy] = useState<string[]>([]);
 	const failures = useFailures();
-	const main = useFocusInRow();
 	const revision = learningRevision.value;
 
 	const load = useCallback(() => {
@@ -48,7 +46,7 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 				setItems(entries);
 				setError("");
 			})
-			.catch((err: Error) => setError(err.message));
+			.catch((err: Error) => setError(reasonOf(err)));
 	}, [skill]);
 
 	useEffect(load, [load, revision]);
@@ -63,7 +61,7 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 				if (current) setDiff(text);
 			},
 			(err: Error) => {
-				if (current) setDiffError(err.message);
+				if (current) setDiffError(reasonOf(err));
 			},
 		);
 		return () => {
@@ -118,13 +116,17 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 		],
 	});
 
-	if (error && !items) return <LearningFailure message={error} onRetry={load} />;
-	if (!items) return <Loading block />;
+	const notLoaded = error ? (
+		<RetryNotice title={t("errors.load")} onRetry={load}>
+			{error}
+		</RetryNotice>
+	) : null;
+	if (!items) return notLoaded ?? <Loading block />;
 
 	return (
 		<div className="learning-split">
-			<div ref={main} className="learning-split-main">
-				{error ? <LearningFailure message={error} onRetry={load} /> : null}
+			<div className="learning-split-main">
+				{notLoaded}
 				{skill ? (
 					<p className="text-small text-ink-muted">
 						{t("history.filteredBy", { skill })}{" "}
@@ -162,7 +164,7 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 											</div>
 										</>
 									}
-									error={failure && entry.id !== selectedId ? <RowFailure lines={[failure]} /> : null}
+									error={failure && entry.id !== selectedId ? <RowFailure>{failure}</RowFailure> : null}
 									selected={entry.id === selectedId}
 									onSelect={() => setSelectedId(entry.id)}
 									actions={

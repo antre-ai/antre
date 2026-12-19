@@ -1,5 +1,5 @@
 import type { VNode } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Actions } from "../../../components/ui/Card";
 import { Icon } from "../../../components/ui/Icon";
@@ -18,7 +18,7 @@ interface FileRowHandlers {
 	onDownload: (entry: FileEntry) => void;
 	onRename: (entry: FileEntry) => void;
 	onMove: (entry: FileEntry) => void;
-	onDelete: (entry: FileEntry, row: Element | null) => void;
+	onDelete: (entry: FileEntry) => void;
 }
 
 interface FilesTableProps extends FileRowHandlers {
@@ -44,7 +44,6 @@ function FileName({ entry, onOpenFolder, onDownload }: { entry: FileEntry } & Fi
 
 function FileActions({ entry, onDownload, onRename, onMove, onDelete }: { entry: FileEntry } & FileRowHandlers): VNode {
 	const { name, kind } = entry;
-	const cell = useRef<HTMLDivElement>(null);
 	const label = t("settings:files.actionsNamed", { name });
 	const changes: MenuSpec["items"] =
 		kind === "other"
@@ -54,7 +53,7 @@ function FileActions({ entry, onDownload, onRename, onMove, onDelete }: { entry:
 					{ id: "move", label: t("settings:files.move"), icon: "folder", onSelect: () => onMove(entry) },
 				];
 	return (
-		<Actions ref={cell} align="end">
+		<Actions align="end">
 			{kind === "file" ? (
 				<IconButton
 					icon="download"
@@ -74,7 +73,7 @@ function FileActions({ entry, onDownload, onRename, onMove, onDelete }: { entry:
 							icon: "trash",
 							danger: true,
 							separatorBefore: changes.length > 0,
-							onSelect: () => onDelete(entry, cell.current?.closest("tr") ?? null),
+							onSelect: () => onDelete(entry),
 						},
 					],
 				})}

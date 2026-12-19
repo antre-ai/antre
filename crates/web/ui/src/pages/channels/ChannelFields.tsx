@@ -1,9 +1,11 @@
 // ── Shared channel form components ────────────────────────────
 
 import type { Signal } from "@preact/signals";
-import type { VNode } from "preact";
+import { createContext, type VNode } from "preact";
+import { useContext } from "preact/hooks";
 import { ModelAccountSelect } from "../../components/AccountSelect";
 import { Disclosure } from "../../components/ui/Disclosure";
+import type { FormErrors } from "../../components/ui/form-errors";
 import { TextField, type TextFieldProps } from "../../components/ui/Input";
 import { SelectField, type SelectFieldProps, type SelectOption } from "../../components/ui/Select";
 import { TagField, type TagFieldProps } from "../../components/ui/TagInput";
@@ -12,28 +14,32 @@ import { t } from "../../i18n";
 import { models as modelsSig } from "../../stores/model-store";
 import { ChannelType } from "../../types";
 import type { ChannelConfig } from "../ChannelsPage";
-import { useFieldError } from "./form-errors";
+import { ADVANCED_FIELD, type ChannelForm } from "./channel-form";
 
 // ── Fields that write in a signal ────────────────────────────
 
-interface DraftFieldProps extends Omit<TextFieldProps, "value" | "onInput" | "error"> {
+/** Why the form was refused, for the field at fault. */
+export const FormErrorsContext = createContext<FormErrors | null>(null);
+
+interface DraftFieldProps extends Omit<TextFieldProps, "value" | "onInput" | "error" | "name"> {
 	draft: Signal<string>;
 	/** After the draft changed. */
 	onEdit?: () => void;
-	/** Names the field when the form is refused because of it. */
+	name?: string;
+	/** Names the field when the form is refused because of it; `name` by default. */
 	"data-field"?: string;
 }
 
 export function DraftField({ draft, onEdit, ...field }: DraftFieldProps): VNode {
-	const { error, clearError } = useFieldError(field["data-field"]);
+	const name = field["data-field"] ?? field.name;
+	const errors = useContext(FormErrorsContext);
 	return (
 		<TextField
 			{...field}
-			error={error}
+			{...(name ? errors?.field(name) : undefined)}
 			value={draft.value}
 			onInput={(value) => {
 				draft.value = value;
-				clearError();
 				onEdit?.();
 			}}
 		/>
@@ -139,6 +145,8 @@ export function SenderAllowlistField({ type, items }: SenderAllowlistFieldProps)
 
 interface PolicyFieldProps {
 	policy: Signal<string>;
+	/** Says which policy is recommended. */
+	recommended?: boolean;
 }
 
 /** The same three answers for every list of who may write: only the names of the first two change. */
@@ -150,13 +158,16 @@ function policyOptions(allowed: string, open: string): SelectOption[] {
 	];
 }
 
-export function DmPolicyField({ policy }: PolicyFieldProps): VNode {
+export function DmPolicyField({ policy, recommended }: PolicyFieldProps): VNode {
 	return (
 		<ChoiceField
 			label={t("channels:form.dmPolicyLabel")}
 			data-field="dmPolicy"
 			choice={policy}
-			options={policyOptions(t("channels:form.dmPolicyAllowlist"), t("channels:form.dmPolicyOpen"))}
+			options={policyOptions(
+				t(recommended ? "channels:form.dmAllowlistRecommended" : "channels:form.dmPolicyAllowlist"),
+				t("channels:form.dmPolicyOpen"),
+			)}
 		/>
 	);
 }
@@ -170,7 +181,16 @@ function placeOf(type: string): Place {
 	return "group";
 }
 
-const PLACE_POLICIES: Record<Place, { field: string; label: string; allowed: string; open: string }> = {
+interface PlacePolicyTexts {
+	field: string;
+	label: string;
+	allowed: string;
+	/** `allowed`, said to be the recommended answer. */
+	recommended?: string;
+	open: string;
+}
+
+const PLACE_POLICIES: Record<Place, PlacePolicyTexts> = {
 	group: {
 		field: "groupPolicy",
 		label: "channels:signal.groupPolicy",
@@ -181,6 +201,7 @@ const PLACE_POLICIES: Record<Place, { field: string; label: string; allowed: str
 		field: "roomPolicy",
 		label: "channels:matrix.roomPolicy",
 		allowed: "channels:matrix.roomAllowlistShort",
+		recommended: "channels:matrix.roomAllowlistOnly",
 		open: "channels:matrix.roomOpen",
 	},
 	channel: {
@@ -195,10 +216,16 @@ interface PlacePolicyFieldProps extends PolicyFieldProps {
 	type: string;
 }
 
-export function PlacePolicyField({ policy, type }: PlacePolicyFieldProps): VNode {
-	const { field, label, allowed, open } = PLACE_POLICIES[placeOf(type)];
+export function PlacePolicyField({ policy, type, recommended }: PlacePolicyFieldProps): VNode {
+	const place = PLACE_POLICIES[placeOf(type)];
+	const allowed = (recommended && place.recommended) || place.allowed;
 	return (
-		<ChoiceField label={t(label)} data-field={field} choice={policy} options={policyOptions(t(allowed), t(open))} />
+		<ChoiceField
+			label={t(place.label)}
+			data-field={place.field}
+			choice={policy}
+			options={policyOptions(t(allowed), t(place.open))}
+		/>
 	);
 }
 
@@ -253,15 +280,6 @@ export function ChannelModelField({ model, account }: ChannelModelFieldProps): V
 	);
 }
 
-/** Write the chosen model, its provider and its account into a channel's settings. */
-export function applyModelToConfig(config: ChannelConfig, model: string, account: string): void {
-	if (!model) return;
-	config.model = model;
-	const found = modelsSig.value.find((entry) => entry.id === model);
-	if (found?.provider) config.model_provider = found.provider;
-	if (account) config.account_id = account;
-}
-
 // ── Advanced config patch field ──────────────────────────────
 
 interface AdvancedConfigPatchFieldProps {
@@ -269,10 +287,8 @@ interface AdvancedConfigPatchFieldProps {
 	currentConfig?: ChannelConfig | null;
 }
 
-export const ADVANCED_FIELD = "advancedConfigPatch";
-
 export function AdvancedConfigPatchField({ patch, currentConfig = null }: AdvancedConfigPatchFieldProps): VNode {
-	const { error, clearError } = useFieldError(ADVANCED_FIELD);
+	const errors = useContext(FormErrorsContext);
 	return (
 		<Disclosure label={t("channels:form.advancedTitle")}>
 			<p className="text-xs text-ink-muted">{t("channels:form.advancedHint")}</p>
@@ -287,14 +303,14 @@ export function AdvancedConfigPatchField({ patch, currentConfig = null }: Advanc
 			)}
 			<TextAreaField
 				label={t("channels:form.advancedLabel")}
-				error={error}
+				{...errors?.field(ADVANCED_FIELD)}
 				data-field={ADVANCED_FIELD}
+				name="channel_advanced_config"
 				mono
 				rows={6}
 				value={patch.value}
 				onInput={(value) => {
 					patch.value = value;
-					clearError();
 				}}
 				placeholder='{"reply_to_message": true}'
 			/>
@@ -316,8 +332,7 @@ interface SharedChannelFieldsProps {
 	type: string;
 	dmPolicy: Signal<string>;
 	mentionMode: Signal<string>;
-	addModel: Signal<string>;
-	addAccount: Signal<string>;
+	form: ChannelForm;
 	allowlistItems: Signal<string[]>;
 }
 
@@ -325,15 +340,14 @@ export function SharedChannelFields({
 	type,
 	dmPolicy,
 	mentionMode,
-	addModel,
-	addAccount,
+	form,
 	allowlistItems,
 }: SharedChannelFieldsProps): VNode {
 	return (
 		<>
 			<DmPolicyField policy={dmPolicy} />
 			<MentionModeField type={type} policy={mentionMode} />
-			<ChannelModelField model={addModel} account={addAccount} />
+			<ChannelModelField model={form.model} account={form.account} />
 			<SenderAllowlistField type={type} items={allowlistItems} />
 		</>
 	);

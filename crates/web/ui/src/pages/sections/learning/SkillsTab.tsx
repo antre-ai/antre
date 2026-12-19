@@ -2,16 +2,16 @@
 
 import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { RowFailure } from "../../../components/RowFailure";
 import { Badge } from "../../../components/ui/Badge";
+import { RetryNotice, RowFailure } from "../../../components/ui/Failures";
 import { List, ListRow } from "../../../components/ui/List";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { t, useTranslation } from "../../../i18n";
 import { useFailures } from "../../../outcomes";
+import { fetchOrThrow, reasonOf } from "../../../refusal";
 import { type LearningStatus, learningApi, learningRevision } from "../../../stores/learning-store";
 import { SkillSource } from "../../../types/skill-source";
-import { LearningFailure } from "./LearningFailure";
 
 interface SkillRow {
 	name: string;
@@ -25,8 +25,7 @@ interface SkillsResponse {
 }
 
 async function personalSkills(): Promise<string[]> {
-	const res = await fetch("/api/skills");
-	if (!res.ok) throw new Error(t("skills:loadFailed"));
+	const res = await fetchOrThrow("/api/skills", undefined, t("skills:loadFailed"));
 	const data = (await res.json()) as SkillsResponse;
 	return (data.skills ?? []).filter((skill) => skill.source === SkillSource.Personal).map((skill) => skill.name);
 }
@@ -58,7 +57,7 @@ export function SkillsTab({ onShowHistory }: SkillsTabProps): VNode {
 				setRows(rowsFrom(status, names));
 				setError("");
 			})
-			.catch((err: Error) => setError(err.message));
+			.catch((err: Error) => setError(reasonOf(err)));
 	}, []);
 
 	useEffect(load, [load, revision]);
@@ -103,12 +102,16 @@ export function SkillsTab({ onShowHistory }: SkillsTabProps): VNode {
 		],
 	});
 
-	if (error && !rows) return <LearningFailure message={error} onRetry={load} />;
-	if (!rows) return <Loading block />;
+	const notLoaded = error ? (
+		<RetryNotice title={t("errors.load")} onRetry={load}>
+			{error}
+		</RetryNotice>
+	) : null;
+	if (!rows) return notLoaded ?? <Loading block />;
 
 	return (
 		<div className="flex flex-col gap-3">
-			{error ? <LearningFailure message={error} onRetry={load} /> : null}
+			{notLoaded}
 			<p className="text-small text-ink-muted">{t("skills.help")}</p>
 			{rows.length === 0 ? (
 				<EmptyState icon="book" title={t("skills.empty")} />
@@ -127,7 +130,7 @@ export function SkillsTab({ onShowHistory }: SkillsTabProps): VNode {
 										{row.stale ? <Badge tone="warn">{t("skills.staleBadge")}</Badge> : null}
 									</>
 								}
-								error={failure ? <RowFailure lines={[failure]} /> : null}
+								error={failure ? <RowFailure>{failure}</RowFailure> : null}
 								actions={<MenuButton label={t("skills.menuLabel", { skill: row.name })} getMenu={() => menuFor(row)} />}
 								{...contextMenuTrigger(() => menuFor(row))}
 							/>

@@ -2,10 +2,9 @@
 
 import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { useFocusAfterRemoval } from "../../../components/keep-focus";
-import { RowFailure } from "../../../components/RowFailure";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
+import { RetryNotice, RowFailure } from "../../../components/ui/Failures";
 import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
@@ -15,6 +14,7 @@ import { TextAreaField } from "../../../components/ui/Textarea";
 import { formatDateTime } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import { useFailures } from "../../../outcomes";
+import { reasonOf } from "../../../refusal";
 import {
 	addedText,
 	changedLines,
@@ -27,7 +27,6 @@ import {
 	targetLabel,
 } from "../../../stores/learning-store";
 import { showToast } from "../../../ui";
-import { LearningFailure } from "./LearningFailure";
 import { DiffView, LearningPane } from "./LearningPane";
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
@@ -184,7 +183,7 @@ export function ReviewTab(): VNode {
 				setItems(pending);
 				setError("");
 			})
-			.catch((err: Error) => setError(err.message));
+			.catch((err: Error) => setError(reasonOf(err)));
 	}, []);
 
 	useEffect(load, [load, revision]);
@@ -218,7 +217,6 @@ export function ReviewTab(): VNode {
 	/** For an answer that arrives late: another change can be open by then. */
 	const replacePane = (id: string, next: Pane | null) => setPane((open) => (open?.id === id ? next : open));
 
-	const list = useFocusAfterRemoval(items?.length ?? 0);
 	const settle = async (view: PendingView, action: () => Promise<unknown>, success: string) => {
 		if (!(await run(view, action))) return;
 		showToast(success, "success");
@@ -266,13 +264,17 @@ export function ReviewTab(): VNode {
 		],
 	});
 
-	if (error && !items) return <LearningFailure message={error} onRetry={load} />;
-	if (!items) return <Loading block />;
+	const notLoaded = error ? (
+		<RetryNotice title={t("errors.load")} onRetry={load}>
+			{error}
+		</RetryNotice>
+	) : null;
+	if (!items) return notLoaded ?? <Loading block />;
 
 	return (
 		<div className="learning-split">
-			<div ref={list} tabIndex={-1} className="learning-split-main outline-none">
-				{error ? <LearningFailure message={error} onRetry={load} /> : null}
+			<div className="learning-split-main">
+				{notLoaded}
 				{items.length === 0 ? (
 					<EmptyState icon="check-circle" title={t("review.empty")}>
 						{t("review.emptyText")}
@@ -303,7 +305,7 @@ export function ReviewTab(): VNode {
 											</div>
 										</>
 									}
-									error={failure && !isOpen ? <RowFailure lines={[failure]} /> : null}
+									error={failure && !isOpen ? <RowFailure>{failure}</RowFailure> : null}
 									selected={isOpen}
 									onSelect={() => {
 										// Again on the open one: what is typed in it stays.

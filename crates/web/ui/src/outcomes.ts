@@ -2,6 +2,7 @@
 
 import { signal } from "@preact/signals";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { reasonOf } from "./refusal";
 import { showToast } from "./ui";
 
 // ── Short calls ──────────────────────────────────────────────
@@ -98,7 +99,7 @@ async function runJob(id: string, work: string, call: () => Promise<JobEnd>): Pr
 	try {
 		end = await call();
 	} catch (cause) {
-		end = { failures: [cause instanceof Error ? cause.message : String(cause)] };
+		end = { failures: [reasonOf(cause)] };
 	}
 	const { failures = [], result = before.result, news } = end;
 	setJob(id, failures.length || result ? { working: null, last: work, failures, result } : null);

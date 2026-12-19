@@ -7,8 +7,9 @@ import { IconButton } from "../../components/ui/IconButton";
 import { Notice } from "../../components/ui/Notice";
 import { t } from "../../i18n";
 import { useFailure } from "../../outcomes";
+import { reasonOf } from "../../refusal";
 import { SkillFacts } from "./SkillFacts";
-import { changeSkill, fetchAll, reasonOf, type SkillDetail } from "./store";
+import { changeSkill, fetchAll, type SkillDetail } from "./store";
 
 interface SkillDetailPanelProps {
 	detail: SkillDetail;
@@ -40,7 +41,7 @@ export function SkillDetailPanel({
 		busy.value = false;
 		if (!res?.ok) {
 			const failed = enabled ? "skills:disableSkillFailed" : "skills:enableSkillFailed";
-			setFailure(t(failed, { name, error: reasonOf(res) }));
+			setFailure(t(failed, { name, error: reasonOf(res?.error) }));
 			return;
 		}
 		onEnabled(!enabled);
@@ -51,6 +52,7 @@ export function SkillDetailPanel({
 		<section
 			ref={panelRef}
 			tabIndex={-1}
+			data-opened
 			aria-label={detail.display_name || name}
 			className="flex flex-col gap-3 pt-2 outline-none"
 		>

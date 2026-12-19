@@ -13,10 +13,10 @@ import { EmptyState, Loading } from "../components/ui/States";
 import { formatCompact } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { reasonOf } from "../refusal";
 import { serverText } from "../server-text";
 import { showModelDownloadProgress } from "./LocalDownload";
 import { RefusalNotice } from "./RefusalNotice";
-import { refusalText } from "./refusal";
 import { SetupSearch } from "./SetupSearch";
 import { focusField, focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
 import { refreshProviderViews } from "./shared";
@@ -359,12 +359,12 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 	async function load(): Promise<void> {
 		const system = await sendRpc<SystemInfo>("providers.local.system_info", {});
 		if (!(system?.ok && system.payload)) {
-			setup.failure.value = refusalText(system, "providers:localModels.failedToGetSystemInfo");
+			setup.failure.value = reasonOf(system?.error, t("providers:localModels.failedToGetSystemInfo"));
 			return;
 		}
 		const models = await sendRpc<ModelsData>("providers.local.models", {});
 		if (!models?.ok) {
-			setup.failure.value = refusalText(models, "providers:localModels.failedToGetModels");
+			setup.failure.value = reasonOf(models?.error, t("providers:localModels.failedToGetModels"));
 			return;
 		}
 		backend.value = system.payload.recommendedBackend || GGUF;
@@ -386,7 +386,7 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 		// The text changed since: a later search has the answer to show.
 		if (searchId !== lastSearch) return;
 		searching.value = false;
-		searchError.value = res?.ok ? "" : refusalText(res, "providers:localModels.searchFailed");
+		searchError.value = res?.ok ? "" : reasonOf(res?.error, t("providers:localModels.searchFailed"));
 		results.value = res?.payload?.results || [];
 	}
 
@@ -408,7 +408,7 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 		const res = await sendRpc<{ modelId: string }>("providers.local.configure_custom", params);
 		configuring.value = "";
 		if (!(res?.ok && res.payload)) {
-			const reason = refusalText(res, "providers:localModels.configureFailed");
+			const reason = reasonOf(res?.error, t("providers:localModels.configureFailed"));
 			refusal.value = { source, model: model.name, reason };
 			return;
 		}

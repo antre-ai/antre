@@ -6,6 +6,7 @@
 
 import { computed, signal } from "@preact/signals";
 import { onEvent } from "../../../events";
+import { reasonOf } from "../../../refusal";
 import { activeSession, activeSessionKey } from "../../../stores/session-store";
 import type { ToolItem, TranscriptItem } from "../transcript/model";
 import { transcriptItems } from "../transcript/store";
@@ -90,10 +91,6 @@ export const transcriptArtifacts = computed<TranscriptArtifact[]>(() => {
 let reloadTimer: ReturnType<typeof setTimeout> | null = null;
 let loadToken = 0;
 
-function message(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
-
 /** Reload the session's designs, and the project's when that scope is shown. */
 export async function loadArtifacts(): Promise<void> {
 	loadToken += 1;
@@ -112,7 +109,7 @@ export async function loadArtifacts(): Promise<void> {
 		if (project) projectArtifacts.value = project;
 		artifactsError.value = null;
 	} catch (error) {
-		if (token === loadToken) artifactsError.value = message(error);
+		if (token === loadToken) artifactsError.value = reasonOf(error);
 	} finally {
 		if (token === loadToken) artifactsLoading.value = false;
 	}

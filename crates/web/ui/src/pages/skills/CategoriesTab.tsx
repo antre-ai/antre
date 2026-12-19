@@ -2,20 +2,29 @@
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { RetryNotice } from "../../components/RetryNotice";
+import { Button } from "../../components/ui/Button";
 import { MultiChoiceCards } from "../../components/ui/ChoiceCards";
+import { RetryNotice } from "../../components/ui/Failures";
 import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { useFailures } from "../../outcomes";
+import { reasonOf } from "../../refusal";
 import { categoryDescription, categoryLabel } from "../../types/skill-source";
 import { categoryIcon } from "./category-icons";
-import { bundledCategories, categoriesFailure, fetchAll, fetchBundledCategories, reasonOf } from "./store";
+import { bundledCategories, categoriesFailure, fetchAll, fetchBundledCategories } from "./store";
 
-export function CategoriesTab(): VNode {
+interface CategoriesTabProps {
+	/** Adds the buttons that turn all of them on or off. */
+	bulk?: boolean;
+}
+
+export function CategoriesTab({ bulk = false }: CategoriesTabProps): VNode {
 	const toggling = useSignal<string[]>([]);
+	/** What all of them are being turned into. */
+	const changingAll = useSignal<boolean | null>(null);
 	const failures = useFailures();
 	const categories = bundledCategories.value;
 	if (categoriesFailure.value) {
@@ -30,22 +39,39 @@ export function CategoriesTab(): VNode {
 
 	const on = categories.filter((category) => category.enabled).map((category) => category.name);
 
-	async function toggle(name: string): Promise<void> {
+	async function change(name: string, enabled: boolean): Promise<void> {
 		if (toggling.value.includes(name)) return;
-		const enabled = !on.includes(name);
 		toggling.value = [...toggling.value, name];
 		failures.set(name, null);
 		const res = await sendRpc("skills.bundled.toggle_category", { category: name, enabled });
 		toggling.value = toggling.value.filter((other) => other !== name);
 		if (!res?.ok) {
-			failures.set(name, t("skills:categoryFailed", { name: categoryLabel(name), error: reasonOf(res) }));
+			failures.set(name, t("skills:categoryFailed", { name: categoryLabel(name), error: reasonOf(res?.error) }));
 			return;
 		}
 		bundledCategories.value =
 			bundledCategories.value?.map((category) => (category.name === name ? { ...category, enabled } : category)) ??
 			null;
+	}
+
+	async function changeAll(enabled: boolean): Promise<void> {
+		const names = categories?.filter((category) => category.enabled !== enabled).map((category) => category.name) ?? [];
+		changingAll.value = enabled;
+		await Promise.all(names.map((name) => change(name, enabled)));
+		changingAll.value = null;
 		fetchAll();
 	}
+
+	const allButton = (enabled: boolean): VNode => (
+		<Button
+			size="sm"
+			busy={changingAll.value === enabled}
+			disabled={toggling.value.length > 0 && changingAll.value !== enabled}
+			onClick={() => void changeAll(enabled)}
+		>
+			{t(enabled ? "onboarding:skills.enableAll" : "onboarding:skills.disableAll")}
+		</Button>
+	);
 
 	return (
 		<Section
@@ -58,6 +84,14 @@ export function CategoriesTab(): VNode {
 				</>
 			}
 			hint={t("skills:bundledDescription")}
+			actions={
+				bulk ? (
+					<>
+						{allButton(true)}
+						{allButton(false)}
+					</>
+				) : null
+			}
 		>
 			{failures.lines.length ? (
 				<Notice tone="error">
@@ -76,7 +110,7 @@ export function CategoriesTab(): VNode {
 					busy: toggling.value.includes(name),
 				}))}
 				values={on}
-				onChange={(_names, toggled) => void toggle(toggled)}
+				onChange={(names, toggled) => void change(toggled, names.includes(toggled)).then(fetchAll)}
 			/>
 		</Section>
 	);

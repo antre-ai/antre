@@ -2,11 +2,13 @@ import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Dialog } from "../../../components/ui/Dialog";
+import { useFormErrors } from "../../../components/ui/form-errors";
 import { TextField } from "../../../components/ui/Input";
 import { FormMessage } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
+import { reasonOf } from "../../../refusal";
 import { personaText } from "../../../voice-provider-text";
 import {
 	createVoicePersona,
@@ -93,17 +95,18 @@ function detailsOf(draft: PersonaDraft, existing: VoicePersonaResponse | null): 
 export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved }: PersonaEditDialogProps): VNode {
 	const isNew = editingId === NEW_PERSONA;
 	const [draft, setDraft] = useState(() => draftOf(existingPersona));
-	const [missing, setMissing] = useState<{ id?: boolean; label?: boolean }>({});
+	const errors = useFormErrors();
 	const [saving, setSaving] = useState(false);
 	const [testing, setTesting] = useState(false);
-	const [error, setError] = useState<string | null>(null);
 
 	async function save(): Promise<void> {
 		const id = draft.id.trim();
 		const label = draft.label.trim();
-		setError(null);
-		setMissing({ id: isNew && !id, label: !label });
-		if ((isNew && !id) || !label) return;
+		const wrong = {
+			id: isNew && !id ? t("settings:voiceModals.idRequired") : null,
+			label: label ? null : t("settings:voiceModals.nameRequired"),
+		};
+		if (!errors.accept(wrong)) return;
 		const { prompt, bindings } = detailsOf(draft, existingPersona);
 		setSaving(true);
 		try {
@@ -112,7 +115,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 			else await updateVoicePersona(editingId, details);
 			onSaved();
 		} catch (err: unknown) {
-			setError((err as Error).message);
+			errors.refuse(reasonOf(err));
 		} finally {
 			setSaving(false);
 		}
@@ -121,7 +124,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 	/** With what is typed, without saving it. */
 	async function test(): Promise<void> {
 		const { prompt, bindings } = detailsOf(draft, existingPersona);
-		setError(null);
+		errors.clear();
 		setTesting(true);
 		try {
 			const res = await sendRpc("tts.convert", {
@@ -136,7 +139,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 			});
 			await playSpeech(res as RpcResponse);
 		} catch (err: unknown) {
-			setError((err as Error).message);
+			errors.refuse(reasonOf(err));
 		} finally {
 			setTesting(false);
 		}
@@ -157,7 +160,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 					? t("settings:voiceModals.editPersona", { name: personaText(existingPersona, "label") })
 					: t("settings:voiceModals.newPersona")
 			}
-			message={<FormMessage error={error} />}
+			message={<FormMessage error={errors.refusal} />}
 			footerStart={
 				<Button busy={testing} onClick={() => void test()}>
 					{testing ? t("common:status.testing") : t("settings:voiceModals.testVoice")}
@@ -178,7 +181,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 						<TextField
 							label={t("settings:voiceModals.idLabel")}
 							hint={t("settings:voiceModals.idHint")}
-							error={missing.id ? t("settings:voiceModals.idRequired") : null}
+							{...errors.field("id")}
 							mono
 							placeholder="alfred"
 							{...field("id")}
@@ -186,7 +189,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 					) : null}
 					<TextField
 						label={t("settings:voiceModals.displayName")}
-						error={missing.label ? t("settings:voiceModals.nameRequired") : null}
+						{...errors.field("label")}
 						placeholder={t("settings:voiceModals.displayNamePlaceholder")}
 						{...field("label")}
 					/>

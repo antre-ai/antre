@@ -11,10 +11,11 @@ import { TextField } from "../../components/ui/Input";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { withReason } from "../../refusal";
 import { showToast } from "../../ui";
 import { voiceProviderDescription, voiceProviderHint } from "../../voice-provider-text";
 import { saveVoiceKey, saveVoiceSettings } from "../../voice-utils";
-import { type RpcResponse, refusalText } from "./_shared";
+import type { RpcResponse } from "./_shared";
 import { LocalProviderSetup } from "./voice/LocalProviderSetup";
 import type { CatalogEntry, VoiceProviderData, VoxtralRequirements } from "./voice/types";
 
@@ -180,7 +181,7 @@ function CloudProviderDialog({ provider, title, onClose, onSaved }: CloudProvide
 				? saveVoiceKey(provider.id, apiKey, settings)
 				: saveVoiceSettings(provider.id, settings))) as RpcResponse;
 			if (!res?.ok) {
-				throw new Error(refusalText(res, t("settings:voice.failedToSaveKey")));
+				throw new Error(withReason(t("settings:voice.failedToSaveKey"), res?.error));
 			}
 			await onSaved();
 			showToast(t("settings:voice.providerSaved", { name: provider.name }), "success");

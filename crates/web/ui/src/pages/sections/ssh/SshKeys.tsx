@@ -4,15 +4,16 @@ import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { CodeBlock } from "../../../components/ui/CodeBlock";
 import { CopyButton } from "../../../components/ui/CopyButton";
+import { RowFailure } from "../../../components/ui/Failures";
+import type { FormErrors } from "../../../components/ui/form-errors";
 import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
 import { Notice } from "../../../components/ui/Notice";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { TextAreaField } from "../../../components/ui/Textarea";
 import { t } from "../../../i18n";
-import { NotLoaded, Refused } from "../FailureNotice";
-import type { Failure } from "../refusal";
-import { type Outcome, OutcomeMessage, useWrongField, wrongReason } from "./outcome";
+import { withReason } from "../../../refusal";
+import { type Outcome, OutcomeMessage } from "./outcome";
 
 export interface SshKeyEntry {
 	id: number;
@@ -40,28 +41,27 @@ interface SshKeysProps {
 	onChange: (part: Partial<KeyDrafts>) => void;
 	/** Null until they are read. */
 	keys: SshKeyEntry[] | null;
-	loadFailure: Failure | null;
-	onReload: () => void;
+	/** Says that the keys could not be read. */
+	loadNotice: VNode | null;
 	/** The action that runs, such as "delete-key:3". */
 	busyAction: string;
 	outcome: Outcome | null;
+	errors: FormErrors;
 	onGenerate: () => void;
 	onImport: () => void;
 	onDelete: (entry: SshKeyEntry) => void;
 }
 
-type GenerateFormProps = Pick<SshKeysProps, "drafts" | "onChange" | "busyAction" | "outcome" | "onGenerate">;
+type GenerateFormProps = Pick<SshKeysProps, "drafts" | "onChange" | "busyAction" | "outcome" | "errors" | "onGenerate">;
 
-function GenerateForm({ drafts, onChange, busyAction, outcome, onGenerate }: GenerateFormProps): VNode {
-	const form = useWrongField(outcome);
-
+function GenerateForm({ drafts, onChange, busyAction, outcome, errors, onGenerate }: GenerateFormProps): VNode {
 	function submit(event: Event): void {
 		event.preventDefault();
 		onGenerate();
 	}
 
 	return (
-		<form ref={form} onSubmit={submit}>
+		<form onSubmit={submit}>
 			<Card
 				title={t("settings:ssh.generateKey")}
 				footer={
@@ -75,7 +75,7 @@ function GenerateForm({ drafts, onChange, busyAction, outcome, onGenerate }: Gen
 			>
 				<TextField
 					label={t("settings:ssh.nameLabel")}
-					error={wrongReason(outcome, "generateName")}
+					{...errors.field("generateName")}
 					placeholder="production-box"
 					value={drafts.generateName}
 					onInput={(generateName) => onChange({ generateName })}
@@ -85,11 +85,10 @@ function GenerateForm({ drafts, onChange, busyAction, outcome, onGenerate }: Gen
 	);
 }
 
-type ImportFormProps = Pick<SshKeysProps, "drafts" | "onChange" | "busyAction" | "outcome" | "onImport">;
+type ImportFormProps = Pick<SshKeysProps, "drafts" | "onChange" | "busyAction" | "outcome" | "errors" | "onImport">;
 
-function ImportForm({ drafts, onChange, busyAction, outcome, onImport }: ImportFormProps): VNode {
+function ImportForm({ drafts, onChange, busyAction, outcome, errors, onImport }: ImportFormProps): VNode {
 	const { toImport } = drafts;
-	const form = useWrongField(outcome);
 
 	function change(part: Partial<KeyImport>): void {
 		onChange({ toImport: { ...toImport, ...part } });
@@ -101,7 +100,7 @@ function ImportForm({ drafts, onChange, busyAction, outcome, onImport }: ImportF
 	}
 
 	return (
-		<form ref={form} onSubmit={submit}>
+		<form onSubmit={submit}>
 			<Card
 				title={t("settings:ssh.importKey")}
 				footer={
@@ -115,14 +114,14 @@ function ImportForm({ drafts, onChange, busyAction, outcome, onImport }: ImportF
 			>
 				<TextField
 					label={t("settings:ssh.nameLabel")}
-					error={wrongReason(outcome, "importName")}
+					{...errors.field("importName")}
 					placeholder="existing-deploy-key"
 					value={toImport.name}
 					onInput={(name) => change({ name })}
 				/>
 				<TextAreaField
 					label={t("settings:ssh.privateKeyLabel")}
-					error={wrongReason(outcome, "privateKey")}
+					{...errors.field("privateKey")}
 					placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
 					mono
 					rows={6}
@@ -150,10 +149,9 @@ interface KeyRowProps extends Pick<SshKeysProps, "busyAction" | "outcome" | "onD
 function KeyRow({ entry, busyAction, outcome, onDelete }: KeyRowProps): VNode {
 	const usedBy = entry.target_count ?? 0;
 	const deleting = busyAction === `delete-key:${entry.id}`;
-	const failure = outcome?.place === `key:${entry.id}` ? outcome.failure : undefined;
+	const refused = outcome?.place === `key:${entry.id}` ? outcome.refused : undefined;
 	return (
 		<ListRow
-			id={`ssh-key-${entry.id}`}
 			title={entry.name}
 			meta={
 				<>
@@ -180,26 +178,24 @@ function KeyRow({ entry, busyAction, outcome, onDelete }: KeyRowProps): VNode {
 					</Button>
 				</>
 			}
+			error={refused ? <RowFailure>{withReason(refused.failed, refused.reason)}</RowFailure> : null}
 		>
-			<div className="flex flex-col gap-2">
-				{failure ? <Refused failure={failure} /> : null}
-				<CodeBlock
-					label={t("settings:ssh.publicKey", { name: entry.name })}
-					text={entry.public_key || ""}
-					wrap
-					copy={false}
-				/>
-			</div>
+			<CodeBlock
+				label={t("settings:ssh.publicKey", { name: entry.name })}
+				text={entry.public_key || ""}
+				wrap
+				copy={false}
+			/>
 		</ListRow>
 	);
 }
 
 export function SshKeys(props: SshKeysProps): VNode {
-	const { drafts, onChange, keys, loadFailure, onReload, busyAction, outcome, onGenerate, onImport, onDelete } = props;
+	const { drafts, onChange, keys, loadNotice, busyAction, outcome, errors, onGenerate, onImport, onDelete } = props;
 	return (
 		<>
-			{keys === null && !loadFailure ? <Loading label={t("settings:ssh.loadingKeys")} /> : null}
-			{keys?.length === 0 && !loadFailure ? <EmptyState compact title={t("settings:ssh.noKeys")} /> : null}
+			{keys === null && !loadNotice ? <Loading label={t("settings:ssh.loadingKeys")} /> : null}
+			{keys?.length === 0 && !loadNotice ? <EmptyState compact title={t("settings:ssh.noKeys")} /> : null}
 			{keys?.length ? (
 				<List label={t("settings:ssh.deployKeys")}>
 					{keys.map((entry) => (
@@ -207,12 +203,12 @@ export function SshKeys(props: SshKeysProps): VNode {
 					))}
 				</List>
 			) : null}
-			<NotLoaded failure={loadFailure} onRetry={onReload} />
+			{loadNotice}
 			<Notice tone="neutral">
 				<RichText text={t("settings:ssh.flow")} />
 			</Notice>
-			<GenerateForm {...{ drafts, onChange, busyAction, outcome, onGenerate }} />
-			<ImportForm {...{ drafts, onChange, busyAction, outcome, onImport }} />
+			<GenerateForm {...{ drafts, onChange, busyAction, outcome, errors, onGenerate }} />
+			<ImportForm {...{ drafts, onChange, busyAction, outcome, errors, onImport }} />
 		</>
 	);
 }

@@ -6,6 +6,7 @@ import { Badge } from "../../../../components/ui/Badge";
 import { Button } from "../../../../components/ui/Button";
 import { Checkbox } from "../../../../components/ui/Checkbox";
 import { ExternalLink } from "../../../../components/ui/ExternalLink";
+import { RetryNotice } from "../../../../components/ui/Failures";
 import { Icon } from "../../../../components/ui/Icon";
 import { TextField } from "../../../../components/ui/Input";
 import { List, ListRow } from "../../../../components/ui/List";
@@ -13,8 +14,8 @@ import { Notice } from "../../../../components/ui/Notice";
 import { Loading } from "../../../../components/ui/States";
 import { TextAreaField } from "../../../../components/ui/Textarea";
 import { useTranslation } from "../../../../i18n";
+import { reasonOf } from "../../../../refusal";
 import { showToast } from "../../../../ui";
-import { LoadError } from "../LoadError";
 import { useAgentDraft } from "./agent-draft";
 import { createPull, type GitRepo, type GitStep, gitPullErrors, gitPulls, refreshPull } from "./api";
 import { AutofixToggle, CommentList, WrapUp } from "./PullRequestWatch";
@@ -52,7 +53,11 @@ export function PullRequestPanel({ sessionKey, repo, step }: PullRequestPanelPro
 	useEffect(() => setBase(repo.base), [repo.base]);
 
 	const error = gitPullErrors.value[sessionKey];
-	const failure = error ? <LoadError message={t("pullFailed", { reason: error })} onRetry={load} /> : null;
+	const failure = error ? (
+		<RetryNotice compact className="side-pane__notice" onRetry={load}>
+			{t("pullFailed", { reason: error })}
+		</RetryNotice>
+	) : null;
 	if (!info) return <Section title={t("pullRequest")}>{failure ?? <Loading />}</Section>;
 	if (info.unavailable)
 		return (
@@ -74,7 +79,7 @@ export function PullRequestPanel({ sessionKey, repo, step }: PullRequestPanelPro
 			draft.withdraw();
 			await refreshPull(sessionKey);
 		} catch (reason) {
-			showToast((reason as Error).message, "error");
+			showToast(reasonOf(reason), "error");
 		} finally {
 			setCreating(false);
 		}

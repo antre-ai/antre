@@ -1,9 +1,11 @@
 // ── QR code for a pairing link ───────────────────────────────
 
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { takeLostFocus } from "../next-focus";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { focusNext } from "../components/ui/kept-focus";
 import { formatCountdown } from "./api";
+
+const CODE_ID = "pairing-code";
 
 interface PairingCodeCardProps {
 	code: string;
@@ -31,16 +33,15 @@ function useSvgUrl(svg: string | undefined): string | null {
 
 export function PairingCodeCard({ code, qrSvg, secondsLeft, qrLabel, expiresLabel }: PairingCodeCardProps): VNode {
 	const url = useSvgUrl(qrSvg);
-	const codeRef = useRef<HTMLDivElement>(null);
 
 	// The button that asked for the code is gone: a screen reader now reads the code.
-	useEffect(() => takeLostFocus(codeRef.current), []);
+	useLayoutEffect(() => focusNext(`#${CODE_ID}`), []);
 
 	return (
 		<div className="flex flex-col items-center gap-3" data-testid="pairing-code-card">
 			{url ? <img src={url} alt={qrLabel} className="size-50 rounded-corner-m bg-paper" /> : null}
 			<div
-				ref={codeRef}
+				id={CODE_ID}
 				className="select-all font-code text-2xl tracking-widest text-ink-strong"
 				data-testid="pairing-code"
 			>

@@ -3,7 +3,6 @@ export default {
 	subtitle: "Copy the data of your calendars, mailboxes and channels here, so that agents can search it.",
 	refresh: "Refresh",
 	refreshFailed: "The change was saved, but the list could not be read again.",
-	requestFailed: "Antre gave no reason for this failure ({{method}}). Try again.",
 	loadFailed: "Could not read the connectors",
 	tabs: {
 		connections: "Connections",

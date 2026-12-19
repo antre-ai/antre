@@ -111,11 +111,6 @@ export function ErrorPanel({ message }: { message: string }): VNode {
 
 // ── Utility helpers ─────────────────────────────────────────
 
-export function preferredChatPath(): string {
-	const key = localStorage.getItem("antre-session") || "main";
-	return `/chats/${key.replace(/:/g, "/")}`;
-}
-
 export function detectBrowserTimezone(): string {
 	try {
 		const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -123,11 +118,4 @@ export function detectBrowserTimezone(): string {
 	} catch {
 		return "";
 	}
-}
-
-export function bufferToBase64(buf: ArrayBuffer): string {
-	const bytes = new Uint8Array(buf);
-	let str = "";
-	for (const b of bytes) str += String.fromCharCode(b);
-	return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }

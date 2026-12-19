@@ -8,7 +8,7 @@ import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
-import { keepFocus } from "./keep-focus";
+import { keepFocusAfter } from "./keep-focus-after";
 import { applyQueueMode, editQueued, type QueuedEntry, queuedForSession, removeQueued } from "./queue";
 import { shortcutText } from "./shortcut-keys";
 
@@ -35,7 +35,7 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 	const [busy, setBusy] = useState(false);
 	const act = async (action: () => Promise<boolean>, failure: string) => {
 		const next = nextInQueue();
-		const ok = await keepFocus(async () => {
+		const ok = await keepFocusAfter(async () => {
 			setBusy(true);
 			const done = await action();
 			setBusy(false);

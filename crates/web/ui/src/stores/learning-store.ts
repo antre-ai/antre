@@ -4,6 +4,7 @@ import { signal } from "@preact/signals";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { reasonOf } from "../refusal";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
 import { idKey, serverText } from "../server-text";
@@ -134,7 +135,7 @@ export function reasonText(details: unknown, sentence: string): string {
 async function call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
 	const res = await sendRpc<T>(method, params, { waitForConnection: true });
 	if (!res?.ok) {
-		const sentence = res?.error?.serverMessage || res?.error?.message || t("learning:errors.generic");
+		const sentence = reasonOf(res?.error, t("learning:errors.generic"));
 		throw new LearningRpcError(reasonText(res?.error?.details, sentence));
 	}
 	return res.payload as T;

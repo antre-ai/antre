@@ -1,12 +1,11 @@
 import type { VNode } from "preact";
-import { KeepFocus } from "../../components/KeepFocus";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { type Choice, ChoiceCards } from "../../components/ui/ChoiceCards";
 import { CodeBlock } from "../../components/ui/CodeBlock";
+import { RetryNotice } from "../../components/ui/Failures";
 import { TextField } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../components/ui/Notice";
@@ -103,35 +102,25 @@ function BackendsSection(): VNode | null {
 	}));
 	return (
 		<Section title={t("images:availableBackends")} hint={t("images:availableBackendsHint")}>
-			<KeepFocus>
-				{backends.length > 0 ? (
-					<div className="flex flex-col gap-2">
-						<ChoiceCards
-							label={t("images:availableBackends")}
-							options={options}
-							value={active}
-							activation="manual"
-							onChange={changeDefaultBackend}
-						/>
-						<FormMessage
-							error={backendError.value}
-							success={saved ? t("images:backendSaved", { name: backendName(saved) }) : undefined}
-						/>
-					</div>
-				) : backendsFailed.value ? (
-					<Notice
-						tone="error"
-						title={t("images:backendsFailed")}
-						actions={
-							<Button size="sm" icon="refresh" onClick={fetchAvailableBackends}>
-								{t("common:actions.retry")}
-							</Button>
-						}
+			{backends.length > 0 ? (
+				<div className="flex flex-col gap-2">
+					<ChoiceCards
+						label={t("images:availableBackends")}
+						options={options}
+						value={active}
+						activation="manual"
+						onChange={changeDefaultBackend}
 					/>
-				) : (
-					<Loading label={t("images:loadingBackends")} />
-				)}
-			</KeepFocus>
+					<FormMessage
+						error={backendError.value}
+						success={saved ? t("images:backendSaved", { name: backendName(saved) }) : undefined}
+					/>
+				</div>
+			) : backendsFailed.value ? (
+				<RetryNotice title={t("images:backendsFailed")} onRetry={fetchAvailableBackends} />
+			) : (
+				<Loading label={t("images:loadingBackends")} />
+			)}
 			{advice ? <Notice tone={advice.tone}>{advice.text}</Notice> : null}
 			{backends
 				.filter((backend) => !backend.available && (backend.installHint || backend.installCommand))

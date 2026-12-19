@@ -3,6 +3,9 @@
 export const FOCUSABLE =
 	"a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]";
 
+/** What opens the keyboard of a phone. */
+export const TEXT_ENTRY = 'input:not([type="checkbox"], [type="radio"]), textarea';
+
 function isSameRadioGroup(one: Element, other: Element): boolean {
 	const both = [one, other].every((element) => element instanceof HTMLInputElement && element.type === "radio");
 	return both && (one as HTMLInputElement).name === (other as HTMLInputElement).name;

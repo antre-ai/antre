@@ -148,11 +148,9 @@ export function LiveScreen({ url, label, icon, mode, picker, controls, controlDi
 			</div>
 			{controlling && controls ? <div className="side-pane__bar">{controls(send)}</div> : null}
 			{controlDisabledReason && state === "live" ? (
-				<div className="side-pane__notice">
-					<Notice tone="neutral" compact>
-						{controlDisabledReason}
-					</Notice>
-				</div>
+				<Notice className="side-pane__notice" tone="neutral" compact>
+					{controlDisabledReason}
+				</Notice>
 			) : null}
 			{controlling ? (
 				<div className="side-pane__notice" role="status">
@@ -162,11 +160,9 @@ export function LiveScreen({ url, label, icon, mode, picker, controls, controlDi
 				</div>
 			) : null}
 			{error ? (
-				<div className="side-pane__notice">
-					<Notice tone="error" compact>
-						{error}
-					</Notice>
-				</div>
+				<Notice className="side-pane__notice" tone="error" compact>
+					{error}
+				</Notice>
 			) : null}
 			<div className="side-pane__body side-screen__stage">
 				{state === "connecting" ? <Loading block /> : null}

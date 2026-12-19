@@ -1,4 +1,3 @@
-import { t } from "../i18n";
 import { fetchModels } from "../models";
 import * as S from "../state";
 import type { ProviderInfo } from "./types";
@@ -49,8 +48,4 @@ export function stripModelNamespace(modelId: string | null | undefined): string 
 export function refreshProviderViews(): void {
 	void fetchModels();
 	S.refreshProvidersPage?.();
-}
-
-export function errorText(error: unknown, fallback: string): string {
-	return (error instanceof Error && error.message) || t(fallback);
 }

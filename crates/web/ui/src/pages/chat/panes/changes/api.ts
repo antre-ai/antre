@@ -1,7 +1,7 @@
 // ── Changes pane RPCs (`changes.*`) and line comments ───────
 
 import { signal } from "@preact/signals";
-import { sendRpc } from "../../../../helpers";
+import { callRpc } from "../../../../helpers";
 
 export type ChangeStatus = "added" | "modified" | "deleted";
 
@@ -34,19 +34,13 @@ export type FileDiff =
 	| { kind: "binary"; path: string; status: ChangeStatus }
 	| { kind: "tooLarge"; path: string; status: ChangeStatus };
 
-async function rpc<T>(method: string, params: Record<string, unknown>): Promise<T> {
-	const response = await sendRpc<T>(method, params);
-	if (!(response.ok && response.payload)) throw new Error(response.error?.message ?? method);
-	return response.payload;
-}
-
 export async function listChanges(sessionKey: string): Promise<ChangedFile[]> {
-	const payload = await rpc<{ files: ChangedFile[] }>("changes.list", { sessionKey, path: "" });
+	const payload = await callRpc<{ files: ChangedFile[] }>("changes.list", { sessionKey, path: "" });
 	return payload.files;
 }
 
 export function fileDiff(sessionKey: string, absolutePath: string): Promise<FileDiff> {
-	return rpc<FileDiff>("changes.diff", { sessionKey, path: absolutePath });
+	return callRpc<FileDiff>("changes.diff", { sessionKey, path: absolutePath });
 }
 
 /** The file the Changes pane should open (from Files or a tool card). */

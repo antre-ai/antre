@@ -5,6 +5,7 @@ import { formatCompact, formatNumber } from "./format";
 import * as gon from "./gon";
 import { hasTranslation, t } from "./i18n";
 import { type ReasonsKind, reasonsText } from "./pages/chat/provider-status";
+import { codeText, reasonOf } from "./refusal";
 import { connected } from "./signals";
 import * as S from "./state";
 import type { RpcResponse } from "./types";
@@ -48,12 +49,6 @@ interface RpcErrorObj {
 
 interface LocalizedRpcError extends RpcErrorObj {
 	serverMessage?: string;
-}
-
-interface ApiPayload {
-	error?: string | RpcErrorObj;
-	code?: string;
-	message?: string;
 }
 
 interface ToolCallArgs {
@@ -168,7 +163,7 @@ function request<T>(method: string, params: unknown, timeoutMs: number): Promise
 		const timer = setTimeout(() => {
 			if (S.pending[id]) {
 				delete S.pending[id];
-				const message = `${localizedRpcErrorMessage({ code: "TIMEOUT", message: "RPC request timed out" })} (${method})`;
+				const message = `${t("errors:codes.TIMEOUT")} (${method})`;
 				console.warn("RPC request timed out", { method, timeoutMs });
 				resolve({ ok: false, error: { code: "TIMEOUT", message } });
 			}
@@ -198,33 +193,18 @@ export function sendRpc<T = unknown>(
 	return nextConnection().then(() => request<T>(method, params, timeoutMs));
 }
 
-/** What every route that needs the vault answers while it is locked: the one refusal without a code. */
-export const VAULT_SEALED = "vault is sealed";
-
-/** The text of an error code, or "" when no locale has it: the sentence of the server is then the one to show. */
-function translatedCode(code: string | null | undefined): string {
-	const key = `errors:codes.${code}`;
-	return code && hasTranslation(key) ? t(key) : "";
+/** What the server answered. Throws the reason when it refuses. */
+export async function callRpc<T>(method: string, params: unknown, options?: number | RpcOptions): Promise<T> {
+	const { ok, payload, error } = await sendRpc<T>(method, params, options);
+	if (!ok) throw new Error(reasonOf(error));
+	return payload as T;
 }
 
-export function localizedRpcErrorMessage(error: RpcErrorObj | null | undefined): string {
-	if (!error) return t("errors:generic.title");
-	return translatedCode(error.code) || error.message || t("errors:generic.title");
-}
-
-export function localizedApiErrorMessage(payload: ApiPayload | null | undefined, fallbackMessage?: string): string {
-	if (payload && typeof payload.error === "object") {
-		return localizedRpcErrorMessage(payload.error);
-	}
-	const translated = translatedCode(payload?.error === VAULT_SEALED ? "VAULT_SEALED" : payload?.code);
-	if (translated) return translated;
-	if (payload && typeof payload.error === "string" && payload.error.trim()) {
-		return payload.error;
-	}
-	if (payload && typeof payload.message === "string" && payload.message.trim()) {
-		return payload.message;
-	}
-	return fallbackMessage || t("errors:generic.title");
+/** Reads `path`, which does not wait for the socket to be open, and asks the RPC `method` when it does not answer. */
+export async function readOrCall<T>(path: string, method: string): Promise<T> {
+	const response = await fetch(path).catch(() => null);
+	if (response?.ok) return response.json() as Promise<T>;
+	return callRpc<T>(method, {});
 }
 
 export function localizeRpcError(error: RpcErrorObj | null | undefined): LocalizedRpcError | null | undefined {
@@ -232,7 +212,7 @@ export function localizeRpcError(error: RpcErrorObj | null | undefined): Localiz
 	// When the server provides a specific message (not just an error code),
 	// preserve it as `serverMessage` so callers like model probes can show
 	// the precise backend reason instead of a generic locale string.
-	const message = localizedRpcErrorMessage(error);
+	const message = codeText(error.code) || error.message || t("errors:generic.title");
 	if (error.message === message) return error;
 	return Object.assign({}, error, { message: message, serverMessage: error.message });
 }

@@ -8,9 +8,11 @@ import { Actions, PageHeader } from "../../components/ui/Card";
 import { Checkbox, RadioGroup } from "../../components/ui/Checkbox";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { EmojiField } from "../../components/ui/EmojiField";
+import { RetryNotice } from "../../components/ui/Failures";
 import { Fieldset } from "../../components/ui/Field";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
-import { FormMessage, Notice } from "../../components/ui/Notice";
+import { FormMessage } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { SaveButton } from "../../components/ui/SaveButton";
 import { SelectField } from "../../components/ui/Select";
@@ -18,7 +20,7 @@ import { TextAreaField } from "../../components/ui/Textarea";
 import { refresh as refreshGon } from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { refusalReason } from "../../rpc-error";
+import { reasonOf } from "../../refusal";
 import type { RpcError, RpcResponse } from "../../types";
 import { type AgentCompaction, AgentCompactionFields } from "./AgentCompactionFields";
 import { askAgain } from "./agent-rpc";
@@ -54,9 +56,6 @@ interface McpServer {
 
 type McpMode = "all" | "allow" | "deny";
 
-const ID_FIELD = "agentId";
-const NAME_FIELD = "agentName";
-
 export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	const isEdit = !!agent;
 	const [id, setId] = useState(agent?.id || "");
@@ -78,8 +77,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	// Once the agent is there, sending the form again changes it: a second creation would be refused.
 	const [created, setCreated] = useState(isEdit);
 	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const [missing, setMissing] = useState<"id" | "name" | null>(null);
+	const errors = useFormErrors("agent");
 
 	const [mcpMode, setMcpMode] = useState<McpMode>("all");
 	const [mcpServers, setMcpServers] = useState<string[]>([]);
@@ -91,7 +89,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	const [capabilitiesOpen, setCapabilitiesOpen] = useState(false);
 
 	function loadFailed(refusal: RpcError | undefined): void {
-		setLoadError(t("agents:page.settingsFailed", { error: refusalReason(refusal) }));
+		setLoadError(t("agents:page.settingsFailed", { error: reasonOf(refusal) }));
 	}
 
 	useEffect(() => {
@@ -220,36 +218,25 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 							: {}),
 					}),
 		]);
-		if (!tomlRes?.ok) return t("agents:page.saveSettingsFailed", { error: refusalReason(tomlRes?.error) });
-		return soulRes?.ok ? null : t("agents:page.saveSoulFailed", { error: refusalReason(soulRes?.error) });
-	}
-
-	function ask(field: "id" | "name"): void {
-		setMissing(field);
-		document.getElementById(field === "id" ? ID_FIELD : NAME_FIELD)?.focus();
+		if (!tomlRes?.ok) return t("agents:page.saveSettingsFailed", { error: reasonOf(tomlRes?.error) });
+		return soulRes?.ok ? null : t("agents:page.saveSoulFailed", { error: reasonOf(soulRes?.error) });
 	}
 
 	async function save(event: Event): Promise<void> {
 		event.preventDefault();
-		setError(null);
-		if (!(isEdit || id.trim())) {
-			ask("id");
-			return;
-		}
-		if (!name.trim()) {
-			ask("name");
-			return;
-		}
+		const wrong = {
+			id: isEdit || id.trim() ? null : t("agents:page.idRequired"),
+			name: name.trim() ? null : t("agents:page.nameRequired"),
+		};
+		if (!errors.accept(wrong)) return;
 		setSaving(true);
 		const params = buildParams();
 		const res = await sendRpc(created ? "agents.update" : "agents.create", params);
 		if (res?.ok) setCreated(true);
-		const refused = res?.ok
-			? await saveRest(params.id)
-			: t("agents:page.saveFailed", { error: refusalReason(res?.error) });
+		const refused = res?.ok ? await saveRest(params.id) : t("agents:page.saveFailed", { error: reasonOf(res?.error) });
 		setSaving(false);
 		if (refused) {
-			setError(refused);
+			errors.refuse(refused);
 			return;
 		}
 		refreshGon();
@@ -271,37 +258,25 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 				onBack={leave}
 			/>
 			{loadError ? (
-				<Notice
-					tone="error"
-					actions={
-						<Button
-							size="sm"
-							onClick={() => {
-								setLoadError(null);
-								setLoads(loads + 1);
-							}}
-						>
-							{t("common:actions.retry")}
-						</Button>
-					}
+				<RetryNotice
+					onRetry={() => {
+						setLoadError(null);
+						setLoads(loads + 1);
+					}}
 				>
 					{loadError}
-				</Notice>
+				</RetryNotice>
 			) : null}
 			<form noValidate onSubmit={(event) => void save(event)} className="flex flex-col gap-4">
 				{isEdit ? null : (
 					<TextField
-						id={ID_FIELD}
+						{...errors.field("id")}
 						label={t("agents:page.idLabel")}
 						hint={t("agents:page.idHint")}
-						error={missing === "id" ? t("agents:page.idRequired") : undefined}
 						required
 						value={id}
 						disabled={created}
-						onInput={(next) => {
-							setId(toAgentId(next));
-							setMissing(null);
-						}}
+						onInput={(next) => setId(toAgentId(next))}
 						placeholder={t("agents:page.idPlaceholder")}
 						maxLength={50}
 					/>
@@ -309,16 +284,12 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 				<div className="flex items-start gap-3">
 					<EmojiField label={t("agents:page.emoji")} value={emoji} onChange={setEmoji} className="flex-none" />
 					<TextField
-						id={NAME_FIELD}
+						{...errors.field("name")}
 						className="flex-1 min-w-0"
 						label={t("agents:coding.name")}
-						error={missing === "name" ? t("agents:page.nameRequired") : undefined}
 						required
 						value={name}
-						onInput={(next) => {
-							setName(next);
-							setMissing(null);
-						}}
+						onInput={setName}
 						placeholder={t("agents:page.namePlaceholder")}
 					/>
 				</div>
@@ -449,7 +420,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 				</Disclosure>
 
 				<Actions align="end">
-					<FormMessage error={error} />
+					<FormMessage error={errors.refusal} />
 					<Button onClick={leave}>{t("common:actions.cancel")}</Button>
 					<SaveButton
 						type="submit"

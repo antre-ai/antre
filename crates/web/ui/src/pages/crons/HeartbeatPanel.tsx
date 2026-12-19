@@ -1,12 +1,13 @@
 // The heartbeat: a check-in the agent runs at intervals.
 
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { ModelAccountSelect } from "../../components/AccountSelect";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { Actions, PageHeader } from "../../components/ui/Card";
 import { Checkbox, Switch } from "../../components/ui/Checkbox";
+import { type FieldErrors, useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Page, Section } from "../../components/ui/Page";
@@ -16,7 +17,7 @@ import { TextAreaField } from "../../components/ui/Textarea";
 import { refresh as refreshGon } from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { refusalReason } from "../../rpc-error";
+import { reasonOf } from "../../refusal";
 import { models as modelsSig } from "../../stores/model-store";
 import { showToast } from "../../ui";
 import { Moment, RunList, RunStatusBadge } from "./CronRuns";
@@ -123,22 +124,15 @@ function promptSourceOf(status: HeartbeatStatusInfo | null): string {
 	return status?.promptSource || "default";
 }
 
-type HeartbeatField = "every" | "channel" | "chatId";
-
-interface HeartbeatProblem {
-	field: HeartbeatField;
-	text: string;
-}
-
 /** The first wrong field, in the order of the form. The server takes an interval it cannot read, and uses 30 minutes. */
-function problemOf(draft: HeartbeatDraft, config: HeartbeatConfig): HeartbeatProblem | null {
+function problemOf(draft: HeartbeatDraft, config: HeartbeatConfig): FieldErrors | null {
 	const every = draft.every.trim();
 	if (every && every !== config.every && !/^[1-9]\d*\s*[smh]$/.test(every)) {
-		return { field: "every", text: t("crons:heartbeat.intervalWrong") };
+		return { every: t("crons:heartbeat.intervalWrong") };
 	}
 	if (!draft.deliver) return null;
-	if (!draft.channel.trim()) return { field: "channel", text: t("crons:jobs.channelRequired") };
-	return draft.chatId.trim() ? null : { field: "chatId", text: t("crons:jobs.chatIdRequired") };
+	if (!draft.channel.trim()) return { channel: t("crons:jobs.channelRequired") };
+	return draft.chatId.trim() ? null : { chatId: t("crons:jobs.chatIdRequired") };
 }
 
 function runBlockedReason(config: HeartbeatConfig, job: CronJob | null): string | null {
@@ -211,9 +205,8 @@ function HeartbeatSettings(): VNode {
 	const config = heartbeatConfig.value;
 	const [draft, setDraft] = useState(() => draftOf(config));
 	const [switching, setSwitching] = useState(false);
-	const [problem, setProblem] = useState<HeartbeatProblem | null>(null);
-	const { saving, saved, error, setSaving, flashSaved, setError } = useSaveState();
-	const form = useRef<HTMLFormElement>(null);
+	const errors = useFormErrors("heartbeat");
+	const { saving, saved, setSaving, flashSaved, setError } = useSaveState();
 	const enabled = config.enabled !== false;
 	const job = findHeartbeatJob();
 	const running = isJobRunning(job);
@@ -227,18 +220,13 @@ function HeartbeatSettings(): VNode {
 
 	function change(patch: Partial<HeartbeatDraft>): void {
 		setDraft((current) => ({ ...current, ...patch }));
-		setProblem(null);
-		setError(null);
-	}
-
-	function errorOf(field: HeartbeatField): string | undefined {
-		return problem?.field === field ? problem.text : undefined;
+		errors.clear();
 	}
 
 	/** Gives back why it was refused, or null. */
 	async function update(patch: HeartbeatConfig): Promise<string | null> {
 		const res = await sendRpc("heartbeat.update", patch);
-		if (!res?.ok) return t("crons:heartbeat.saveFailed", { error: refusalReason(res?.error) });
+		if (!res?.ok) return t("crons:heartbeat.saveFailed", { error: reasonOf(res?.error) });
 		heartbeatConfig.value = { ...heartbeatConfig.value, ...patch };
 		refreshGon();
 		loadHeartbeatStatus();
@@ -248,17 +236,12 @@ function HeartbeatSettings(): VNode {
 
 	async function onSave(event: Event): Promise<void> {
 		event.preventDefault();
-		const found = problemOf(draft, config);
-		setProblem(found);
-		setError(null);
-		if (found) {
-			form.current?.querySelector<HTMLElement>(`[data-field="${found.field}"]`)?.focus();
-			return;
-		}
+		if (!errors.accept(problemOf(draft, config))) return;
 		setSaving(true);
 		const refused = await update(configOf(draft, account));
 		setSaving(false);
 		if (refused) {
+			errors.refuse(refused);
 			setError(refused);
 			return;
 		}
@@ -305,13 +288,13 @@ function HeartbeatSettings(): VNode {
 			) : null}
 			<HeartbeatJobStatus job={job} />
 
-			<form ref={form} noValidate className="flex flex-col gap-6" onSubmit={(event) => void onSave(event)}>
+			<form noValidate className="flex flex-col gap-6" onSubmit={(event) => void onSave(event)}>
 				<Section title={t("crons:heartbeat.scheduleTitle")}>
 					<TextField
 						data-field="every"
+						{...errors.field("every")}
 						label={t("crons:heartbeat.intervalLabel")}
 						hint={t("crons:heartbeat.intervalHint")}
-						error={errorOf("every")}
 						placeholder="30m"
 						value={draft.every}
 						onInput={(every) => change({ every })}
@@ -356,9 +339,9 @@ function HeartbeatSettings(): VNode {
 						<div className="grid items-start gap-4 sm:grid-cols-2">
 							<TextField
 								data-field="channel"
+								{...errors.field("channel")}
 								label={t("crons:jobs.channelAccount")}
 								hint={t("crons:heartbeat.channelHint")}
-								error={errorOf("channel")}
 								required
 								placeholder="my-bot"
 								suggestions={channelAccounts.value.map((channel) => ({
@@ -370,9 +353,9 @@ function HeartbeatSettings(): VNode {
 							/>
 							<TextField
 								data-field="chatId"
+								{...errors.field("chatId")}
 								label={t("crons:jobs.chatId")}
 								hint={t("crons:jobs.chatIdHint")}
-								error={errorOf("chatId")}
 								required
 								placeholder="123456789"
 								value={draft.chatId}
@@ -417,7 +400,7 @@ function HeartbeatSettings(): VNode {
 				</Section>
 
 				<Actions align="end">
-					<FormMessage error={error} />
+					<FormMessage error={errors.refusal} />
 					<SaveButton type="submit" saving={saving} saved={saved} label={t("crons:heartbeat.save")} />
 				</Actions>
 			</form>

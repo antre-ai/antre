@@ -9,6 +9,7 @@ import { useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Notice } from "../../../components/ui/Notice";
 import { useTranslation } from "../../../i18n";
+import { reasonOf } from "../../../refusal";
 import { activeSessionKey } from "../../../stores/session-store";
 import { SnippetCard } from "./ArtifactCard";
 import { stageFrame } from "./api";
@@ -64,7 +65,7 @@ export function SnippetBlock({ lang, code }: { lang: string; code: string }) {
 			setUrl((await stageFrame("artifact", snippetDocument(snippet))).url);
 			setError(null);
 		} catch (stageError) {
-			setError(stageError instanceof Error ? stageError.message : String(stageError));
+			setError(reasonOf(stageError));
 		} finally {
 			setBusy(false);
 		}

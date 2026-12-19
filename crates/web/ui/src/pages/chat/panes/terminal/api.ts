@@ -1,3 +1,4 @@
+import { type ApiRefusal, answerReason, fetchAnswer } from "../../../../refusal";
 // ── Session terminal REST calls ─────────────────────────────
 
 export interface TerminalTab {
@@ -29,12 +30,14 @@ export class TerminalApiError extends Error {
 async function call<T>(method: string, sessionKey: string, tab?: string): Promise<T> {
 	const query = new URLSearchParams({ session: sessionKey });
 	if (tab) query.set("tab", tab);
-	const response = await fetch(`/api/terminal/session/tabs?${query.toString()}`, {
+	const response = await fetchAnswer(`/api/terminal/session/tabs?${query.toString()}`, {
 		method,
 		credentials: "same-origin",
 	});
-	const body = (await response.json().catch(() => ({}))) as { code?: string; error?: string } & T;
-	if (!response.ok) throw new TerminalApiError(body.error ?? response.statusText, body.code ?? "TERMINAL_ERROR");
+	const body = (await response.json().catch(() => ({}))) as ApiRefusal & T;
+	if (!response.ok) {
+		throw new TerminalApiError(answerReason(body, `HTTP ${response.status}`), body.code ?? "TERMINAL_ERROR");
+	}
 	return body;
 }
 

@@ -1,9 +1,9 @@
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { automaticHint } from "../../account-format";
 import { Button } from "../../components/ui/Button";
+import { RetryNotice, RowFailure } from "../../components/ui/Failures";
 import { List, ListRow } from "../../components/ui/List";
-import { Notice } from "../../components/ui/Notice";
 import { Segmented } from "../../components/ui/Segmented";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { t } from "../../i18n";
@@ -22,7 +22,6 @@ import {
 	setAutomatic,
 } from "./accounts";
 import { DetailSection } from "./DetailSection";
-import { focusAfterRemoval } from "./focus";
 import type { ProviderGroup } from "./state";
 
 const AUTOMATIC_MODES: AutomaticMode[] = ["rotate", "first"];
@@ -37,7 +36,7 @@ function AutomaticModeRow({ info }: { info: AccountsInfo }): VNode {
 			meta={[automaticHint(info.automatic), info.automaticReadOnly ? t("providers:accounts.automaticReadOnly") : ""]
 				.filter(Boolean)
 				.join(" ")}
-			error={refusal?.row === AUTOMATIC_ROW ? <span role="alert">{refusal.message}</span> : null}
+			error={refusal?.row === AUTOMATIC_ROW ? <RowFailure>{refusal.message}</RowFailure> : null}
 			actions={
 				<Segmented
 					size="sm"
@@ -94,11 +93,10 @@ function AddAccountButtons({ group, info, editing, onEdit }: EditingProps): VNod
 /** The accounts in the order they are tried, with the forms that add one. */
 function AccountRows({ group, info, editing, onEdit }: EditingProps): VNode {
 	const provider = group.provider;
-	const box = useRef<HTMLDivElement>(null);
 	const accounts = info?.accounts ?? [];
 	const close = (): void => onEdit(null);
 	return (
-		<div ref={box} tabIndex={-1}>
+		<>
 			{accounts.length > 0 || editing ? (
 				<List label={t("providers:accounts.title")}>
 					{editing === LOGIN_FORM ? (
@@ -114,7 +112,6 @@ function AccountRows({ group, info, editing, onEdit }: EditingProps): VNode {
 							accounts={accounts}
 							editing={editing === account.id}
 							onEdit={(open) => onEdit(open ? account.id : null)}
-							onRemoved={() => focusAfterRemoval(box.current)}
 						/>
 					))}
 					{editing === KEY_FORM ? (
@@ -127,7 +124,7 @@ function AccountRows({ group, info, editing, onEdit }: EditingProps): VNode {
 			) : (
 				<EmptyState compact title={t("providers:accounts.none")} />
 			)}
-		</div>
+		</>
 	);
 }
 
@@ -156,17 +153,9 @@ export function AccountList({ group }: AccountListProps): VNode {
 				{login ? <LoginProgress provider={provider} login={login} /> : null}
 			</div>
 			{loadError ? (
-				<Notice
-					tone="error"
-					title={t("providers:accounts.loadFailed")}
-					actions={
-						<Button size="sm" icon="refresh" onClick={() => void fetchAccounts(provider)}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
+				<RetryNotice title={t("providers:accounts.loadFailed")} onRetry={() => void fetchAccounts(provider)}>
 					{loadError}
-				</Notice>
+				</RetryNotice>
 			) : null}
 			{info ? <AccountRows {...form} info={info} /> : loadError ? null : <Loading />}
 		</DetailSection>

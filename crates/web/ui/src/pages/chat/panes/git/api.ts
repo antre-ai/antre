@@ -1,7 +1,8 @@
 // ── Session git workflow RPCs (`git.*`) and shared state ────
 
 import { signal } from "@preact/signals";
-import { sendRpc } from "../../../../helpers";
+import { callRpc } from "../../../../helpers";
+import { reasonOf } from "../../../../refusal";
 import { sessionStore } from "../../../../stores/session-store";
 import type { DiffLine } from "../changes/api";
 
@@ -120,12 +121,8 @@ export type RebaseOutcome = { kind: "rebased"; onto: string } | { kind: "conflic
 /** Git answers once a push, a rebase or the agent's draft is done: far more than the 5 s a call has by default. */
 const GIT_TIMEOUT_MS = 2 * 60_000;
 
-async function rpc<T>(method: string, params: Record<string, unknown>): Promise<T> {
-	const response = await sendRpc<T>(method, params, GIT_TIMEOUT_MS);
-	// What git or GitHub answered says why: the text of the error code only says that it failed.
-	if (!(response.ok && response.payload))
-		throw new Error(response.error?.serverMessage ?? response.error?.message ?? method);
-	return response.payload;
+function rpc<T>(method: string, params: Record<string, unknown>): Promise<T> {
+	return callRpc<T>(method, params, GIT_TIMEOUT_MS);
 }
 
 /** Repository state per session; `null` when the session has no repository. */
@@ -170,7 +167,7 @@ async function read<T>(
 		if (isLast()) show(answer);
 		return answer;
 	} catch (reason) {
-		if (fail && isLast()) fail((reason as Error).message);
+		if (fail && isLast()) fail(reasonOf(reason));
 		throw reason;
 	}
 }

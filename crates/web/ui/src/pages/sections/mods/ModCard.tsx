@@ -2,12 +2,12 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { isFocusLost, useFocusInRow } from "../../../components/keep-focus";
-import { RowFailure } from "../../../components/RowFailure";
 import { Badge, type Tone } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Switch } from "../../../components/ui/Checkbox";
+import { RowFailure } from "../../../components/ui/Failures";
 import { useUniqueId } from "../../../components/ui/hooks";
+import { isFocusLost } from "../../../components/ui/kept-focus";
 import { ListRow } from "../../../components/ui/List";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
 import { confirmAction } from "../../../confirm";
@@ -87,7 +87,7 @@ function problemsOf(mod: ModInfo, failure?: string): VNode | null {
 				</div>
 			))}
 			{error ? <div role="alert">{error}</div> : null}
-			{failure && failure !== mod.error ? <RowFailure lines={[failure]} /> : null}
+			{failure && failure !== mod.error ? <RowFailure>{failure}</RowFailure> : null}
 		</>
 	);
 }
@@ -101,7 +101,6 @@ export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps)
 	const [panel, setPanel] = useState<Panel>("none");
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useFailure();
-	const actions = useFocusInRow();
 	const reviewButton = useUniqueId();
 	useEffect(() => {
 		if (!reviewing) return;
@@ -150,10 +149,7 @@ export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps)
 		if (reviewing) onReviewed();
 	};
 	const toggle = (next: Panel) => show(panel === next ? "none" : next);
-	const closeReview = () => {
-		show("none");
-		document.getElementById(reviewButton)?.focus();
-	};
+	const closeReview = () => show("none");
 
 	const menu = (): MenuSpec => ({
 		label: t("mods:actionsFor", { mod: mod.name }),
@@ -190,7 +186,7 @@ export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps)
 			error={problemsOf(mod, failure)}
 			{...contextMenuTrigger(() => (busy ? null : menu()))}
 			actions={
-				<div ref={actions} className="contents">
+				<>
 					{granted && !mod.pendingUpdate ? (
 						<Switch
 							hideLabel
@@ -216,11 +212,11 @@ export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps)
 						</Button>
 					) : null}
 					<MenuButton label={t("mods:actionsFor", { mod: mod.name })} getMenu={menu} busy={busy} />
-				</div>
+				</>
 			}
 		>
 			{panel === "none" ? null : (
-				<div className="mt-2 border-t border-line pt-4">
+				<div data-opened={panel === "review" ? reviewButton : true} className="mt-2 border-t border-line pt-4">
 					{panel === "review" ? (
 						<ConsentReview
 							key={reviewKey(mod)}

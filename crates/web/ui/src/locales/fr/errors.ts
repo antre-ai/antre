@@ -136,6 +136,8 @@ export default {
 		TAILSCALE_MODE_INVALID: "Mode Tailscale invalide.",
 		TAILSCALE_CONFIG_INVALID: "Réglages de Tailscale invalides.",
 		TAILSCALE_CONFIGURE_FAILED: "Impossible de configurer Tailscale.",
+		NGROK_CONFIG_INVALID: "Collez d’abord votre jeton ngrok.",
+		CLOUDFLARE_TUNNEL_CONFIG_INVALID: "Collez d’abord votre jeton Cloudflare.",
 		MCP_LIST_FAILED: "Impossible de charger les serveurs MCP.",
 		IMAGE_CACHE_DELETE_FAILED: "Impossible de supprimer l’image.",
 		IMAGE_CACHE_PRUNE_FAILED: "Impossible de supprimer les images.",

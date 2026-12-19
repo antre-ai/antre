@@ -62,7 +62,6 @@ export default {
 		botUsernamePlaceholder: "例如 my_assistant_bot",
 		botTokenLabel: "机器人令牌（来自 @BotFather）",
 		connectBtn: "连接机器人",
-		failedToConnect: "无法连接机器人。",
 	},
 
 	// ── Edit channel modal ──────────────────────────────────
@@ -136,7 +135,6 @@ export default {
 	},
 	matrix: {
 		homeserverRequired: "请输入 homeserver URL。",
-		connectFailed: "无法连接 Matrix。",
 		connectTitle: "为机器人连接 Matrix 账户",
 		stepHomeserver: "对于 matrix.org 账户，请将 homeserver 保持为 <code>{{url}}</code>",
 		stepPassword: "默认使用密码，因为加密的 Matrix 聊天需要它。访问令牌仅适用于未加密的聊天",
@@ -263,7 +261,6 @@ export default {
 		startAgain: "重新开始",
 		startAgainHint:
 			"WhatsApp 拒绝了该二维码。如果它发来新的二维码，会显示在这里。否则请换一个账户 ID 重新开始：“{{name}}”要等 Antre 重启后才能再次使用。",
-		startFailed: "无法开始配对。",
 		qrRefresh: "二维码会自动刷新，请保持此窗口打开。",
 		modalStep1: "在下方输入一个账户 ID：任意名称均可",
 	},
@@ -271,7 +268,6 @@ export default {
 		botTokenRequired: "请输入机器人令牌。",
 		appTokenRequired: "请输入应用令牌，Socket Mode 需要它。",
 		signingSecretRequired: "请输入签名密钥，Events API 需要它。",
-		connectFailed: "无法连接 Slack。",
 		guideTitle: "如何设置 Slack 机器人",
 		guide1: "前往 <link>api.slack.com/apps</link> 并创建新应用",
 		guide2:
@@ -413,7 +409,6 @@ export default {
 	signal: {
 		accountRequired: "请输入 Signal 账户（电话号码）。",
 		daemonRequired: "请输入 signal-cli 守护进程的 URL。",
-		connectFailed: "无法连接 Signal。",
 		requires: "需要 signal-cli",
 		intro:
 			"Signal 需要运行中的 <link>signal-cli</link> 守护进程，并启用基于 HTTP 的 JSON-RPC。请安装它，注册或关联你的 Signal 账户，然后启动守护进程：",
@@ -468,7 +463,6 @@ export default {
 	validation: {
 		usernameRequired: "请输入机器人的用户名。",
 		appIdRequired: "请输入 App ID。",
-		tailscaleError: "无法启用 Tailscale Funnel：{{error}}",
 		appIdFirst: "请先输入 App ID 或账户 ID。",
 	},
 };

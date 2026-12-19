@@ -7,7 +7,7 @@ import { onEvent } from "../../events";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { refusalReason } from "../../rpc-error";
+import { reasonOf } from "../../refusal";
 import { connected } from "../../signals";
 import type { RpcResponse } from "../../types";
 import { showToast } from "../../ui";
@@ -184,7 +184,7 @@ export function findHeartbeatJob(): CronJob | null {
 
 function runsOf(res: RpcResponse): LoadedRuns {
 	if (res?.ok) return { runs: (res.payload as CronRun[]) || [], error: null };
-	return { runs: null, error: t("crons:runs.loadFailed", { error: refusalReason(res?.error) }) };
+	return { runs: null, error: t("crons:runs.loadFailed", { error: reasonOf(res?.error) }) };
 }
 
 export function loadHeartbeatRuns(): void {
@@ -219,7 +219,7 @@ export function loadStatus(): void {
 export function loadJobs(): void {
 	sendRpc("cron.list", {}).then((res) => {
 		if (res?.ok) cronJobs.value = (res.payload as CronJob[]) || [];
-		jobsError.value = res?.ok ? null : t("crons:jobs.loadFailed", { error: refusalReason(res?.error) });
+		jobsError.value = res?.ok ? null : t("crons:jobs.loadFailed", { error: reasonOf(res?.error) });
 	});
 }
 
@@ -242,7 +242,7 @@ async function run(id: string, method: string, params: unknown): Promise<RpcResp
 export async function runJob(job: CronJob): Promise<void> {
 	const res = await run(job.id, "cron.run", { id: job.id, force: true });
 	if (!res?.ok) {
-		showToast(t("crons:jobs.runFailed", { name: job.name, error: refusalReason(res?.error) }), "error");
+		showToast(t("crons:jobs.runFailed", { name: job.name, error: reasonOf(res?.error) }), "error");
 	}
 	refreshJobs();
 	if (runsHistory.value?.jobId === job.id) loadHistory(job);
@@ -250,7 +250,7 @@ export async function runJob(job: CronJob): Promise<void> {
 
 export async function runHeartbeat(): Promise<void> {
 	const res = await run(HEARTBEAT, "heartbeat.run", {});
-	if (!res?.ok) showToast(t("crons:heartbeat.runFailed", { error: refusalReason(res?.error) }), "error");
+	if (!res?.ok) showToast(t("crons:heartbeat.runFailed", { error: reasonOf(res?.error) }), "error");
 	refreshJobs();
 	loadHeartbeatStatus();
 }

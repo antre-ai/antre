@@ -7,7 +7,6 @@
 
 import { signal } from "@preact/signals";
 import { sendRpc } from "../../helpers";
-import { t } from "../../i18n";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -70,27 +69,10 @@ export function isMobileViewport(): boolean {
 	return window.innerWidth < 768;
 }
 
-/** What failed and why. The server's own sentence: the one of its error code is the same for nearly every refusal. */
-export function refusalText(res: RpcResponse | null | undefined, failed: string): string {
-	const reason = res?.error?.serverMessage || res?.error?.message;
-	return reason ? t("common:errors.withReason", { failed, reason }) : failed;
-}
-
-export function isMissingMethodError(res: RpcResponse | null): boolean {
-	return res?.error?.code === "UNKNOWN_METHOD";
-}
-
-export function fetchMainIdentity(): Promise<RpcResponse> {
-	return sendRpc("agents.identity.get", { agent_id: "main" }).then((res: RpcResponse) => {
-		if (res?.ok || !isMissingMethodError(res)) return res;
-		return sendRpc("agent.identity.get", {});
-	});
-}
-
 export function fetchIdentity(): void {
 	if (!_mounted) return;
-	fetchMainIdentity().then((res: RpcResponse) => {
-		if (res?.ok) identity.value = res.payload as IdentityData;
+	sendRpc<IdentityData>("agents.identity.get", { agent_id: "main" }).then((res) => {
+		if (res?.ok) identity.value = res.payload ?? null;
 		loading.value = false;
 		rerender();
 	});

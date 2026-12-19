@@ -13,8 +13,10 @@ import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { RichText } from "../../../components/RichText";
 import { ChoiceCards } from "../../../components/ui/ChoiceCards";
+import { useFormErrors } from "../../../components/ui/form-errors";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
+import { reasonOf } from "../../../refusal";
 import type { RpcError } from "../../../types";
 import { showToast } from "../../../ui";
 import {
@@ -26,7 +28,6 @@ import {
 	selectedSenderChannel,
 } from "../../ChannelsPage";
 import { ChannelDialog } from "../ChannelDialog";
-import { failureReason, useFormErrors } from "../form-errors";
 
 type ApprovalRole = "guest" | "operator";
 
@@ -76,7 +77,7 @@ function ApproveSenderForm({ sender, channel }: ApproveSenderFormProps): VNode {
 			.then((res) => {
 				const r = res as { ok?: boolean; error?: RpcError } | undefined;
 				if (!r?.ok) {
-					const reason = failureReason(r?.error, t("common:errors.approvalFailed"));
+					const reason = reasonOf(r?.error, t("common:errors.approvalFailed"));
 					if (open.current) errors.refuse(reason);
 					else showToast(reason, "error");
 					saving.value = false;
@@ -88,7 +89,7 @@ function ApproveSenderForm({ sender, channel }: ApproveSenderFormProps): VNode {
 				loadChannels();
 			})
 			.catch((e: unknown) => {
-				errors.refuse(e instanceof Error ? e.message : String(e));
+				errors.refuse(reasonOf(e));
 				saving.value = false;
 			});
 	}

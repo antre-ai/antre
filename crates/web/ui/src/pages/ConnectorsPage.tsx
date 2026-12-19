@@ -3,11 +3,12 @@ import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
-import { Notice } from "../components/ui/Notice";
+import { RetryNotice } from "../components/ui/Failures";
 import { Page } from "../components/ui/Page";
 import { Loading } from "../components/ui/States";
 import { TabBar, TabPanel } from "../components/ui/Tabs";
 import { useTranslation } from "../i18n";
+import { reasonOf } from "../refusal";
 import { settingsPath } from "../routes";
 import type {
 	ConnectorAccount,
@@ -18,7 +19,7 @@ import type {
 import { ActivityTab } from "./connectors/ActivityTab";
 import { ConnectionsTab } from "./connectors/ConnectionsTab";
 import { DatasetsTab } from "./connectors/DatasetsTab";
-import { connectorRpc, errorText } from "./connectors/rpc";
+import { connectorRpc } from "./connectors/rpc";
 
 type ConnectorsTab = "connections" | "datasets" | "activity";
 
@@ -68,7 +69,7 @@ function ConnectorsPage({ initialTab }: ConnectorsPageProps): VNode {
 				setError(null);
 			}
 		} catch (caught: unknown) {
-			if (loadRevision.current === revision) setError(errorText(caught));
+			if (loadRevision.current === revision) setError(reasonOf(caught));
 			if (propagate) throw caught;
 		} finally {
 			if (loadRevision.current === revision) setLoading(false);
@@ -116,17 +117,9 @@ function ConnectorsPage({ initialTab }: ConnectorsPageProps): VNode {
 				onChange={selectTab}
 			/>
 			{error ? (
-				<Notice
-					tone="error"
-					title={t("loadFailed")}
-					actions={
-						<Button size="sm" busy={loading} onClick={refresh}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
+				<RetryNotice title={t("loadFailed")} retrying={loading} onRetry={refresh}>
 					{error}
-				</Notice>
+				</RetryNotice>
 			) : null}
 			<TabPanel idBase={TABS_ID} tab={activeTab}>
 				{loaded ? (

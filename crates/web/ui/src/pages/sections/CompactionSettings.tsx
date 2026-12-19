@@ -5,20 +5,21 @@ import { useEffect, useState } from "preact/hooks";
 import { AccountSelect } from "../../components/AccountSelect";
 import { compactionModelOptions } from "../../components/compaction-model-options";
 import { RichText } from "../../components/RichText";
-import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { Disclosure } from "../../components/ui/Disclosure";
+import { RetryNotice } from "../../components/ui/Failures";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
-import { FormMessage, Notice } from "../../components/ui/Notice";
+import { FormMessage } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
 import { SelectField } from "../../components/ui/Select";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { withReason } from "../../refusal";
 import { connected } from "../../signals";
 import { keepAccount } from "../../stores/account-store";
-import { refusalText } from "./_shared";
 
 interface CompactionSettingsPayload {
 	model: string | null;
@@ -33,10 +34,10 @@ export function CompactionSettings(): VNode {
 	const [account, setAccount] = useState("");
 	const [instructions, setInstructions] = useState("");
 	const [ceiling, setCeiling] = useState("");
-	const [ceilingError, setCeilingError] = useState<string | null>(null);
+	const errors = useFormErrors("compaction");
 	const [loaded, setLoaded] = useState(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
-	const save = useSaveState(t("settings:compaction.title"));
+	const save = useSaveState();
 
 	const isConnected = connected.value;
 
@@ -45,7 +46,7 @@ export function CompactionSettings(): VNode {
 		const res = await sendRpc<CompactionSettingsPayload>("memory.compaction.get", {});
 		if (!(res?.ok && res.payload)) {
 			// A read that ends with the connection is made again by the next one.
-			if (connected.value) setLoadError(refusalText(res, t("settings:compaction.loadFailed")));
+			if (connected.value) setLoadError(withReason(t("settings:compaction.loadFailed"), res?.error));
 			return;
 		}
 		setModel(res.payload.model || "");
@@ -64,17 +65,18 @@ export function CompactionSettings(): VNode {
 	const onSubmit = (e: Event): void => {
 		e.preventDefault();
 		const tokens = Number(ceiling);
-		save.setError(null);
-		if (!Number.isInteger(tokens) || tokens < 0) {
-			setCeilingError(t("settings:compaction.invalidCeiling"));
-			return;
-		}
-		setCeilingError(null);
+		const right = Number.isInteger(tokens) && tokens >= 0;
+		if (!errors.accept({ ceiling: right ? null : t("settings:compaction.invalidCeiling") })) return;
 		save.setSaving(true);
 		sendRpc("memory.compaction.update", { model, account, instructions, maxContextTokens: tokens }).then((res) => {
 			save.setSaving(false);
-			if (res?.ok) save.flashSaved();
-			else save.setError(refusalText(res, t("settings:compaction.saveFailed")));
+			if (res?.ok) {
+				save.flashSaved();
+				return;
+			}
+			const refused = withReason(t("settings:compaction.saveFailed"), res?.error);
+			errors.refuse(refused);
+			save.setError(refused);
 		});
 	};
 
@@ -85,16 +87,7 @@ export function CompactionSettings(): VNode {
 			data-testid="compaction-settings"
 		>
 			{loadError ? (
-				<Notice
-					tone="error"
-					actions={
-						<Button size="sm" onClick={() => void load()}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
-					{loadError}
-				</Notice>
+				<RetryNotice onRetry={() => void load()}>{loadError}</RetryNotice>
 			) : (
 				<form className="flex min-w-0 flex-col gap-4" onSubmit={onSubmit}>
 					<SelectField
@@ -128,13 +121,12 @@ export function CompactionSettings(): VNode {
 						disabled={!loaded}
 					/>
 					<TextField
-						id="compactionCeiling"
+						{...errors.field("ceiling")}
 						label={t("settings:compaction.ceiling")}
 						type="number"
 						value={ceiling}
 						onInput={setCeiling}
 						hint={t("settings:compaction.ceilingHelp")}
-						error={ceilingError}
 						disabled={!loaded}
 					/>
 					<Disclosure label={t("settings:technicalDetails")}>
@@ -150,7 +142,7 @@ export function CompactionSettings(): VNode {
 							disabled={!loaded}
 							label={t("settings:compaction.save")}
 						/>
-						<FormMessage error={save.error} />
+						<FormMessage error={errors.refusal} />
 					</Actions>
 				</form>
 			)}

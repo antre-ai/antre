@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Notice } from "../../../components/ui/Notice";
 import { Loading } from "../../../components/ui/States";
 import { useTranslation } from "../../../i18n";
+import { reasonOf } from "../../../refusal";
 import { McpAppView } from "../transcript/tools/apps";
 import { stageFrame } from "./api";
 import { withHostHash } from "./bridge";
@@ -24,7 +25,7 @@ function SnippetFrame({ subject }: { subject: Extract<FrameSubject, { kind: "sni
 				if (!cancelled) setUrl(link.url);
 			})
 			.catch((stageError: unknown) => {
-				if (!cancelled) setError(stageError instanceof Error ? stageError.message : String(stageError));
+				if (!cancelled) setError(reasonOf(stageError));
 			});
 		return () => {
 			cancelled = true;

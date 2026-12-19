@@ -3,14 +3,13 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { useFocusInRow } from "../../components/keep-focus";
-import { RetryNotice } from "../../components/RetryNotice";
 import { RichText } from "../../components/RichText";
 import { Badge, StatusDot, type Tone } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { CodeBlock } from "../../components/ui/CodeBlock";
 import { ExternalLink } from "../../components/ui/ExternalLink";
+import { RetryNotice } from "../../components/ui/Failures";
 import { SearchInput } from "../../components/ui/Input";
 import { KeyValue, type KeyValueItem } from "../../components/ui/KeyValue";
 import { List, ListRow } from "../../components/ui/List";
@@ -21,8 +20,9 @@ import { formatCompact, formatRelative } from "../../format";
 import { sendRpc } from "../../helpers";
 import { hasTranslation, t } from "../../i18n";
 import { type JobEnd, useJob } from "../../outcomes";
+import { reasonOf } from "../../refusal";
 import { Picture } from "./Picture";
-import { fetchAllAsync, INSTALL_TIMEOUT_MS, isOff, reasonOf, type SkillSummary, skills } from "./store";
+import { fetchAllAsync, INSTALL_TIMEOUT_MS, isOff, type SkillSummary, skills } from "./store";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -194,7 +194,6 @@ function ClawHubDetail({ result }: { result: ClawHubResult }): VNode {
 	const loading = useSignal(true);
 	const unreadable = useSignal<string | null>(null);
 	const job = useJob<"install">(`skills:clawhub:${reference}`);
-	const actions = useFocusInRow();
 	const skill = installedFrom(result);
 	const installed = !!(skill || job.result);
 
@@ -206,7 +205,7 @@ function ClawHubDetail({ result }: { result: ClawHubResult }): VNode {
 		]);
 		loading.value = false;
 		info.value = about.ok ? (about.payload ?? null) : null;
-		unreadable.value = about.ok ? null : reasonOf(about);
+		unreadable.value = about.ok ? null : reasonOf(about.error);
 		scan.value = (safety.ok && safety.payload?.security) || null;
 	}
 
@@ -214,17 +213,17 @@ function ClawHubDetail({ result }: { result: ClawHubResult }): VNode {
 
 	async function install(): Promise<JobEnd> {
 		const res = await sendRpc("skills.clawhub.install", { reference }, INSTALL_TIMEOUT_MS);
-		if (!res?.ok) return { failures: [t("skills:installFailed", { name, error: reasonOf(res) })] };
+		if (!res?.ok) return { failures: [t("skills:installFailed", { name, error: reasonOf(res?.error) })] };
 		await fetchAllAsync();
 		return { result: reference, news: t("skills:clawhub.installedNews", { name }) };
 	}
 
 	const owner = info.value?.owner?.handle || result.ownerHandle || "_";
 	return (
-		<div tabIndex={-1} className="flex flex-col gap-3 pt-2 outline-none">
+		<div className="flex flex-col gap-3 pt-2">
 			{loading.value && !unreadable.value ? <Loading /> : null}
 			{unreadable.value ? (
-				<RetryNotice title={t("skills:clawhub.loadFailed")} busy={loading.value} onRetry={() => void load()}>
+				<RetryNotice title={t("skills:clawhub.loadFailed")} retrying={loading.value} onRetry={() => void load()}>
 					{unreadable.value}
 				</RetryNotice>
 			) : null}
@@ -237,24 +236,22 @@ function ClawHubDetail({ result }: { result: ClawHubResult }): VNode {
 					</Notice>
 				) : null}
 			</div>
-			<div ref={actions}>
-				<Actions>
-					<ButtonLink size="sm" external href={`https://clawhub.ai/${owner}/${slug}`}>
-						{t("skills:clawhub.openPage")}
-					</ButtonLink>
-					{installed ? null : (
-						<Button
-							size="sm"
-							variant="primary"
-							busy={!!job.working}
-							disabled={loading.value}
-							onClick={() => void job.run("install", install)}
-						>
-							{t("skills:install")}
-						</Button>
-					)}
-				</Actions>
-			</div>
+			<Actions>
+				<ButtonLink size="sm" external href={`https://clawhub.ai/${owner}/${slug}`}>
+					{t("skills:clawhub.openPage")}
+				</ButtonLink>
+				{installed ? null : (
+					<Button
+						size="sm"
+						variant="primary"
+						busy={!!job.working}
+						disabled={loading.value}
+						onClick={() => void job.run("install", install)}
+					>
+						{t("skills:install")}
+					</Button>
+				)}
+			</Actions>
 		</div>
 	);
 }
@@ -353,7 +350,7 @@ export function ClawHubSection(): VNode {
 					return;
 				}
 				results.value = [];
-				error.value = reasonOf(res);
+				error.value = reasonOf(res?.error);
 				console.error("ClawHub search failed", { query: trimmedQuery, error: res?.error });
 			})
 			.catch((cause: unknown) => {
@@ -361,7 +358,7 @@ export function ClawHubSection(): VNode {
 				searching.value = false;
 				searched.value = true;
 				results.value = [];
-				error.value = cause instanceof Error ? cause.message : t("common:errors.unknown");
+				error.value = reasonOf(cause);
 				console.error("ClawHub search failed", { query: trimmedQuery, cause });
 			});
 	}

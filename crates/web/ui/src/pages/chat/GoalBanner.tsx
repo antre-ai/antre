@@ -9,7 +9,7 @@ import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import { changeGoal, type GoalStatus, refreshGoal, sessionGoal, watchGoal } from "./goal";
-import { keepFocus } from "./keep-focus";
+import { keepFocusAfter } from "./keep-focus-after";
 import { RunBanner } from "./RunBanner";
 
 /** A stopped goal has no banner. */
@@ -36,7 +36,7 @@ export function GoalBanner() {
 	if (!goal || goal.status === "stopped" || dismissed === goal.updatedAtMs) return null;
 	const act = async (action: "pause" | "resume" | "stop") => {
 		setBusy(true);
-		const ok = await keepFocus(() => changeGoal(action, sessionKey).finally(() => setBusy(false)));
+		const ok = await keepFocusAfter(() => changeGoal(action, sessionKey).finally(() => setBusy(false)));
 		if (!ok) showToast(t("goal.actionFailed"), "error");
 	};
 	const { status } = goal;
@@ -75,7 +75,7 @@ export function GoalBanner() {
 						<IconButton
 							icon="x"
 							label={t("goal.dismiss")}
-							onClick={() => void keepFocus(() => setDismissed(goal.updatedAtMs))}
+							onClick={() => void keepFocusAfter(() => setDismissed(goal.updatedAtMs))}
 						/>
 					) : null}
 				</>

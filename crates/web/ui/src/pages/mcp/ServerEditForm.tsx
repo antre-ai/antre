@@ -2,11 +2,11 @@
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { useRef } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { Field } from "../../components/ui/Field";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { Notice } from "../../components/ui/Notice";
@@ -15,9 +15,9 @@ import { Segmented } from "../../components/ui/Segmented";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { reasonOf } from "../../refusal";
 import { showToast } from "../../ui";
 import {
-	failureReason,
 	isRemote,
 	listedServer,
 	type McpServer,
@@ -48,14 +48,6 @@ interface ServerEditFormProps {
 	onProblem: (problem: ServerProblem) => void;
 }
 
-interface EditErrors {
-	command?: string;
-	url?: string;
-	timeout?: string;
-	/** What the server answered. */
-	save?: string;
-}
-
 export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormProps): VNode {
 	const name = useSignal(serverLabel(server));
 	const transport = useSignal(transportOf(server.transport));
@@ -72,8 +64,7 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 	const clearHeaders = useSignal(false);
 	const timeout = useSignal(server.request_timeout_secs == null ? "" : String(server.request_timeout_secs));
 	const saving = useSignal(false);
-	const errors = useSignal<EditErrors>({});
-	const form = useRef<HTMLFormElement>(null);
+	const errors = useFormErrors();
 	const currentUrl = server.url?.trim() || "";
 	const wasRemote = isRemote(server.transport);
 
@@ -101,15 +92,12 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 	async function save(): Promise<void> {
 		const remote = isRemote(transport.value);
 		const parsed = parseTimeout(timeout.value);
-		errors.value = {
-			command: remote || command.value.trim() ? undefined : t("mcp:commandRequired"),
-			url: remote && !wasRemote && !url.value.trim() ? t("mcp:urlRequired") : undefined,
-			timeout: "error" in parsed ? parsed.error : undefined,
+		const wrong = {
+			command: remote || command.value.trim() ? null : t("mcp:commandRequired"),
+			url: remote && !wasRemote && !url.value.trim() ? t("mcp:urlRequired") : null,
+			timeout: "error" in parsed ? parsed.error : null,
 		};
-		if ("error" in parsed || errors.value.command || errors.value.url) {
-			requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
-			return;
-		}
+		if (!errors.accept(wrong) || "error" in parsed) return;
 		saving.value = true;
 		const displayName = name.value.trim();
 		const changes = {
@@ -126,13 +114,13 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 			onClose();
 		}
 		await refreshServers();
-		if (!res.ok) explain(label, failureReason(res.error));
+		if (!res.ok) explain(label, reasonOf(res.error));
 		saving.value = false;
 	}
 
 	function explain(label: string, reason: string): void {
 		if (!wasChangeSaved(server, reason)) {
-			errors.value = { save: reason };
+			errors.refuse(reason);
 			return;
 		}
 		const title = t("mcp:savedNotStarted", { name: label });
@@ -143,7 +131,6 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 
 	return (
 		<form
-			ref={form}
 			noValidate
 			className="flex flex-col gap-4 py-2"
 			onSubmit={(event) => {
@@ -179,7 +166,7 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 						mono
 						label={t(wasRemote ? "mcp:replaceUrl" : "mcp:serverUrlLabel")}
 						hint={<RichText text={t(wasRemote ? "mcp:replaceUrlHint" : "mcp:firstUrlHint")} />}
-						error={errors.value.url}
+						{...errors.field("url")}
 						placeholder={currentUrl || "https://mcp.example.com/mcp"}
 						value={url.value}
 						onInput={(value) => {
@@ -226,7 +213,7 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 						key="command"
 						mono
 						label={t("mcp:commandLabel")}
-						error={errors.value.command}
+						{...errors.field("command")}
 						value={command.value}
 						onInput={(value) => {
 							command.value = value;
@@ -271,16 +258,16 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 				min="1"
 				step="1"
 				label={t("mcp:timeoutOverrideOptional")}
-				error={errors.value.timeout}
+				{...errors.field("timeout")}
 				placeholder={t("mcp:useGlobalDefault")}
 				value={timeout.value}
 				onInput={(value) => {
 					timeout.value = value;
 				}}
 			/>
-			{errors.value.save ? (
+			{errors.refusal ? (
 				<Notice tone="error" title={t("mcp:saveFailed")}>
-					{errors.value.save}
+					{errors.refusal}
 				</Notice>
 			) : null}
 			<Actions align="end">

@@ -3,7 +3,7 @@
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { saveProviderKey, testModel } from "../provider-validation";
-import { refusalText } from "./refusal";
+import { reasonOf } from "../refusal";
 import { refreshProviderViews, shouldUseCustomProviderForOpenAi, stripModelNamespace } from "./shared";
 import type { AddCustomPayload, ProviderInfo } from "./types";
 
@@ -42,7 +42,7 @@ async function storeCredentials({ provider, credentials, modelIds }: SaveRequest
 		const payload: Record<string, string | null> = { baseUrl: endpoint, apiKey };
 		if (firstModel) payload.model = stripModelNamespace(firstModel);
 		const res = await sendRpc<AddCustomPayload>("providers.add_custom", payload);
-		if (!res?.ok) throw new Error(refusalText(res, "providers:failedToSave"));
+		if (!res?.ok) throw new Error(reasonOf(res?.error, t("providers:failedToSave")));
 		return {
 			name: res.payload?.providerName || provider.name,
 			displayName: res.payload?.displayName || provider.displayName,
@@ -50,7 +50,7 @@ async function storeCredentials({ provider, credentials, modelIds }: SaveRequest
 		};
 	}
 	const res = await saveProviderKey(provider.name, apiKey, endpoint, (provider.keyOptional && firstModel) || model);
-	if (!res?.ok) throw new Error(refusalText(res, "providers:failedToSave"));
+	if (!res?.ok) throw new Error(reasonOf(res?.error, t("providers:failedToSave")));
 	return known;
 }
 
@@ -71,7 +71,7 @@ export async function saveProvider(request: SaveRequest): Promise<SavedProvider>
 	if (untestable) console.warn("models.test unavailable in provider settings, saving the models without a test");
 
 	const saved = await sendRpc("providers.save_models", { provider: stored.name, models });
-	if (!saved?.ok) throw new Error(refusalText(saved, "providers:modal.saveModelsFailed"));
+	if (!saved?.ok) throw new Error(reasonOf(saved?.error, t("providers:modal.saveModelsFailed")));
 	localStorage.setItem("antre-model", tested);
 	refreshProviderViews();
 	return { displayName, timedOut };

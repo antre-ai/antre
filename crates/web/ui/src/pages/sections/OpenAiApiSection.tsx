@@ -11,7 +11,9 @@ import { Actions, Card } from "../../components/ui/Card";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { CodeBlock } from "../../components/ui/CodeBlock";
 import { CopyField } from "../../components/ui/CopyButton";
+import { RetryNotice, RowFailure } from "../../components/ui/Failures";
 import { Field, Fieldset } from "../../components/ui/Field";
+import { type FieldErrors, useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
@@ -24,12 +26,9 @@ import { Table } from "../../components/ui/Table";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { confirmAction } from "../../confirm";
 import { formatNumber } from "../../format";
-import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";
+import { fetchOrThrow, reasonOf, withReason } from "../../refusal";
 import { rerender } from "./_shared";
-import { NotLoaded, Refused } from "./FailureNotice";
-import { focusRow } from "./focus-row";
-import { type Failure, toFailure } from "./refusal";
 import { UtcTime } from "./UtcTime";
 
 type AgentTools = "trusted" | "public" | "none";
@@ -81,13 +80,11 @@ const ALL_AGENTS = "openai.agents";
 const AGENT_PREFIX = "openai.agent:";
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-	const response = await fetch(url, {
+	const response = await fetchOrThrow(url, {
 		...init,
 		headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
 	});
-	const body = (await response.json().catch(() => ({}))) as T & { error?: string };
-	if (!response.ok) throw new Error(localizedApiErrorMessage(body, `HTTP ${response.status}`));
-	return body;
+	return response.json();
 }
 
 /** Human label of a stored scope. */
@@ -129,24 +126,17 @@ interface SettingsFormProps {
 	onSaved: (settings: OpenAiApiSettings) => void;
 }
 
-interface Refusal {
-	field: "origins" | "timeout" | null;
-	text: string;
-}
-
-/** The server starts with the setting it refuses: "allowed_origins[0]: …". */
-function readRefusal(message: string, origins: string[]): Refusal {
+/** The field at fault. The server starts with the setting it refuses: "allowed_origins[0]: …". */
+function wrongFieldOf(message: string, origins: string[]): FieldErrors | null {
 	const index = /^allowed_origins\[(\d+)\]/.exec(message)?.[1];
 	if (index) {
 		const origin = origins[Number(index)];
-		const text =
-			origin === "*" ? t("settings:openaiApi.originWildcard") : t("settings:openaiApi.originInvalid", { origin });
-		return { field: "origins", text };
+		return {
+			origins:
+				origin === "*" ? t("settings:openaiApi.originWildcard") : t("settings:openaiApi.originInvalid", { origin }),
+		};
 	}
-	if (message.startsWith("agent_timeout_secs")) {
-		return { field: "timeout", text: t("settings:openaiApi.agentTimeoutTooShort") };
-	}
-	return { field: null, text: message };
+	return message.startsWith("agent_timeout_secs") ? { timeout: t("settings:openaiApi.agentTimeoutTooShort") } : null;
 }
 
 function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
@@ -156,14 +146,14 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 	const [tools, setTools] = useState<AgentTools>(settings.agent_tools);
 	const [origins, setOrigins] = useState(settings.allowed_origins.join("\n"));
 	const save = useSaveState(t("settings:openaiApi.title"));
-	const [refusal, setRefusal] = useState<Refusal | null>(null);
+	const errors = useFormErrors("openai-api");
 	const baseUrl = `${window.location.origin}/v1`;
 
 	function onSave(event: Event): void {
 		event.preventDefault();
 		save.reset();
 		save.setSaving(true);
-		setRefusal(null);
+		errors.clear();
 		const body = {
 			enabled,
 			requests_per_minute: Number.parseInt(rpm, 10) || 0,
@@ -180,18 +170,17 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 				save.flashSaved();
 			})
 			.catch((error: Error) => {
-				const refused = readRefusal(error.message, body.allowed_origins);
-				setRefusal(refused);
-				save.setError(refused.text);
+				const reason = reasonOf(error);
+				const wrong = wrongFieldOf(reason, body.allowed_origins);
+				if (wrong) errors.accept(wrong);
+				else errors.refuse(reason);
+				save.setError(Object.values(wrong ?? {})[0] ?? reason);
 			})
 			.finally(() => {
 				save.setSaving(false);
 				rerender();
 			});
 	}
-
-	const errorOf = (field: Refusal["field"]): string | undefined =>
-		refusal?.field === field ? refusal.text : undefined;
 
 	return (
 		<Section title={t("settings:openaiApi.endpointHeading")}>
@@ -215,9 +204,8 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 					onInput={setRpm}
 				/>
 				<TextField
-					id="openai-api-timeout"
+					{...errors.field("timeout")}
 					label={t("settings:openaiApi.agentTimeout")}
-					error={errorOf("timeout")}
 					type="number"
 					min={1}
 					value={timeout}
@@ -236,10 +224,9 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 					]}
 				/>
 				<TextAreaField
-					id="openai-api-origins"
+					{...errors.field("origins")}
 					label={t("settings:openaiApi.allowedOrigins")}
 					hint={t("settings:openaiApi.allowedOriginsHelp")}
-					error={errorOf("origins")}
 					placeholder="https://app.example.com"
 					mono
 					value={origins}
@@ -247,7 +234,7 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 				/>
 				<Actions>
 					<SaveButton type="submit" saving={save.saving} saved={save.saved} />
-					<FormMessage error={errorOf(null)} />
+					<FormMessage error={errors.refusal} />
 				</Actions>
 			</form>
 		</Section>
@@ -293,7 +280,7 @@ function CreateKeyForm({ agents, onCreated }: CreateKeyFormProps): VNode {
 				setLabel("");
 				onCreated(created);
 			})
-			.catch((e: Error) => setError(e.message))
+			.catch((e: Error) => setError(reasonOf(e)))
 			.finally(() => {
 				setBusy(false);
 				rerender();
@@ -364,15 +351,14 @@ interface KeyRowProps {
 	agents: AgentOption[];
 	usageDays: number;
 	busy: boolean;
-	failure: Failure | null;
+	refused: string | null;
 	onRevoke: () => void;
 }
 
-function KeyRow({ apiKey, agents, usageDays, busy, failure, onRevoke }: KeyRowProps): VNode {
+function KeyRow({ apiKey, agents, usageDays, busy, refused, onRevoke }: KeyRowProps): VNode {
 	const sum = totals(apiKey.usage);
 	return (
 		<ListRow
-			id={`openai-key-${apiKey.id}`}
 			title={apiKey.label}
 			badges={apiKey.scopes.map((scope) => (
 				<Badge key={scope} size="sm">
@@ -400,46 +386,42 @@ function KeyRow({ apiKey, agents, usageDays, busy, failure, onRevoke }: KeyRowPr
 					{t("settings:openaiApi.revoke")}
 				</Button>
 			}
+			error={refused ? <RowFailure>{refused}</RowFailure> : null}
 		>
-			{apiKey.usage.length > 0 || failure ? (
-				<div className="flex flex-col gap-2">
-					{failure ? <Refused failure={failure} /> : null}
-					{apiKey.usage.length > 0 ? (
-						<Table
-							label={t("settings:openaiApi.usageTable", { name: apiKey.label })}
-							stackOnPhone
-							rows={apiKey.usage}
-							rowKey={(row) => row.model}
-							columns={[
-								{
-									id: "model",
-									header: t("settings:openaiApi.usageModel"),
-									cell: (row) => <span className="font-code">{row.model}</span>,
-									wrap: true,
-									card: "title",
-								},
-								{
-									id: "requests",
-									header: t("settings:openaiApi.usageRequests"),
-									cell: (row) => formatNumber(row.requests),
-									align: "end",
-								},
-								{
-									id: "tokens",
-									header: t("settings:openaiApi.usageTokens"),
-									cell: (row) => formatNumber(row.input_tokens + row.output_tokens),
-									align: "end",
-								},
-								{
-									id: "errors",
-									header: t("settings:openaiApi.usageErrors"),
-									cell: (row) => formatNumber(row.errors),
-									align: "end",
-								},
-							]}
-						/>
-					) : null}
-				</div>
+			{apiKey.usage.length > 0 ? (
+				<Table
+					label={t("settings:openaiApi.usageTable", { name: apiKey.label })}
+					stackOnPhone
+					rows={apiKey.usage}
+					rowKey={(row) => row.model}
+					columns={[
+						{
+							id: "model",
+							header: t("settings:openaiApi.usageModel"),
+							cell: (row) => <span className="font-code">{row.model}</span>,
+							wrap: true,
+							card: "title",
+						},
+						{
+							id: "requests",
+							header: t("settings:openaiApi.usageRequests"),
+							cell: (row) => formatNumber(row.requests),
+							align: "end",
+						},
+						{
+							id: "tokens",
+							header: t("settings:openaiApi.usageTokens"),
+							cell: (row) => formatNumber(row.input_tokens + row.output_tokens),
+							align: "end",
+						},
+						{
+							id: "errors",
+							header: t("settings:openaiApi.usageErrors"),
+							cell: (row) => formatNumber(row.errors),
+							align: "end",
+						},
+					]}
+				/>
 			) : null}
 		</ListRow>
 	);
@@ -464,8 +446,8 @@ export function OpenAiApiSection(): VNode {
 	const [keys, setKeys] = useState<KeysPayload | null>(null);
 	const [created, setCreated] = useState<CreatedKey | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [loadFailure, setLoadFailure] = useState<Failure | null>(null);
-	const [refused, setRefused] = useState<{ id: number; failure: Failure } | null>(null);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [refused, setRefused] = useState<{ id: number; reason: string } | null>(null);
 	const [revoking, setRevoking] = useState<number | null>(null);
 
 	useEffect(() => {
@@ -477,16 +459,16 @@ export function OpenAiApiSection(): VNode {
 				setSettings(loadedSettings);
 				setKeys(loadedKeys);
 			})
-			.catch((e: Error) => setError(e.message))
+			.catch((e: Error) => setError(reasonOf(e)))
 			.finally(rerender);
 	}, []);
 
 	async function reloadKeys(): Promise<void> {
 		try {
 			setKeys(await requestJson<KeysPayload>("/api/openai-api/keys"));
-			setLoadFailure(null);
+			setLoadError(null);
 		} catch (failure) {
-			setLoadFailure(toFailure(t("settings:security.apiKeysLoadFailed"), failure));
+			setLoadError(reasonOf(failure));
 		}
 	}
 
@@ -504,16 +486,14 @@ export function OpenAiApiSection(): VNode {
 			await requestJson<{ ok: boolean }>(`/api/openai-api/keys/${apiKey.id}`, { method: "DELETE" });
 		} catch (failure) {
 			const title = t("settings:security.apiKeyRevokeFailed", { name: apiKey.label });
-			setRefused({ id: apiKey.id, failure: toFailure(title, failure) });
+			setRefused({ id: apiKey.id, reason: withReason(title, failure) });
 			return;
 		} finally {
 			setRevoking(null);
 		}
 		setCreated((shown) => (shown?.id === apiKey.id ? null : shown));
-		await focusRow(document.getElementById(`openai-key-${apiKey.id}`), () => {
-			setKeys((current) => current && { ...current, keys: current.keys.filter((other) => other.id !== apiKey.id) });
-			return reloadKeys();
-		});
+		setKeys((current) => current && { ...current, keys: current.keys.filter((other) => other.id !== apiKey.id) });
+		await reloadKeys();
 	}
 
 	const title = t("settings:openaiApi.title");
@@ -538,15 +518,19 @@ export function OpenAiApiSection(): VNode {
 								agents={keys.agents}
 								usageDays={keys.usage_days}
 								busy={revoking === apiKey.id}
-								failure={refused?.id === apiKey.id ? refused.failure : null}
+								refused={refused?.id === apiKey.id ? refused.reason : null}
 								onRevoke={() => void onRevoke(apiKey)}
 							/>
 						))}
 					</List>
-				) : loadFailure ? null : (
+				) : loadError ? null : (
 					<EmptyState compact title={t("settings:openaiApi.noKeys")} />
 				)}
-				<NotLoaded failure={loadFailure} onRetry={() => void reloadKeys()} />
+				{loadError ? (
+					<RetryNotice title={t("settings:security.apiKeysLoadFailed")} onRetry={() => void reloadKeys()}>
+						{loadError}
+					</RetryNotice>
+				) : null}
 				{created ? (
 					<SecretShownOnce
 						title={t("settings:openaiApi.copyWarning")}

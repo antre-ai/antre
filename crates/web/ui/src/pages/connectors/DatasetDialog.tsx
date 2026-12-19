@@ -16,6 +16,7 @@ import { FormMessage, Notice } from "../../components/ui/Notice";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { formatDate } from "../../format";
 import { useTranslation } from "../../i18n";
+import { reasonOf } from "../../refusal";
 import type {
 	CalDavConnectorDataset,
 	ConnectorAccount,
@@ -27,7 +28,7 @@ import type {
 } from "../../types/connector";
 import { accountSummary } from "./account-summary";
 import { FormFooter } from "./FormFooter";
-import { type ConnectorRpcParams, changeThenReload, connectorRpc, errorText } from "./rpc";
+import { type ConnectorRpcParams, changeThenReload, connectorRpc } from "./rpc";
 
 interface DatasetDialogProps {
 	accounts: ConnectorAccount[];
@@ -236,7 +237,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 			setCheckedOnce(true);
 		} catch (caught: unknown) {
 			if (revision.current === compileRevision) {
-				setError(errorText(caught));
+				setError(reasonOf(caught));
 			}
 		} finally {
 			if (revision.current === compileRevision) setCompiling(false);

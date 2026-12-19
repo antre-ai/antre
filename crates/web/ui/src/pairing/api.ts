@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { t } from "../i18n";
+import { type ApiRefusal, answerReason, fetchAnswer, reasonOf } from "../refusal";
 
 export type DeviceKind = "desktop" | "mobile" | "browser";
 
@@ -70,25 +71,17 @@ export function pairingFailureText(failure: unknown): string {
 		if (failure.status === 429) return t("login:pairing.tooManyAttempts");
 		if (failure.code === "PAIRING_UNAVAILABLE") return t("login:pairing.unavailable");
 	}
-	return failure instanceof Error ? failure.message : String(failure);
+	return reasonOf(failure);
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-	const response = await fetch(path, {
+	const response = await fetchAnswer(path, {
 		...init,
 		headers: init?.body ? { "Content-Type": "application/json" } : undefined,
 	});
 	if (!response.ok) {
-		let message = response.statusText;
-		let code: string | undefined;
-		try {
-			const body = (await response.json()) as { error?: string; code?: string };
-			message = body.error || message;
-			code = body.code;
-		} catch {
-			// Not JSON: keep the status text.
-		}
-		throw new PairingError(message, response.status, code);
+		const refusal: ApiRefusal | null = await response.json().catch(() => null);
+		throw new PairingError(answerReason(refusal, `HTTP ${response.status}`), response.status, refusal?.code);
 	}
 	if (response.status === 204) return undefined as T;
 	return (await response.json()) as T;

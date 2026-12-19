@@ -1,5 +1,6 @@
-import { sendRpc } from "../../helpers";
+import { callRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { reasonOf } from "../../refusal";
 import type {
 	AvailableConnectorsResponse,
 	ChannelType,
@@ -131,21 +132,11 @@ const CONNECTOR_RPC_TIMEOUT_MS: Partial<Record<ConnectorRpcMethod, number>> = {
 	"connectors.datasets.sync": 5 * 60_000,
 };
 
-export async function connectorRpc<M extends ConnectorRpcMethod>(
+export function connectorRpc<M extends ConnectorRpcMethod>(
 	method: M,
 	params: ConnectorRpcParams[M],
 ): Promise<ConnectorRpcResults[M]> {
-	const response = await sendRpc<ConnectorRpcResults[M]>(method, params, {
-		timeoutMs: CONNECTOR_RPC_TIMEOUT_MS[method],
-	});
-	if (response.ok && response.payload !== undefined) return response.payload;
-	throw new Error(
-		response.error?.serverMessage || response.error?.message || t("connectors:requestFailed", { method }),
-	);
-}
-
-export function errorText(caught: unknown): string {
-	return caught instanceof Error ? caught.message : String(caught);
+	return callRpc(method, params, { timeoutMs: CONNECTOR_RPC_TIMEOUT_MS[method] });
 }
 
 /**
@@ -160,7 +151,7 @@ export async function changeThenReload(
 	try {
 		await change();
 	} catch (caught: unknown) {
-		return errorText(caught);
+		return reasonOf(caught);
 	}
 	try {
 		await reload();

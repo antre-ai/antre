@@ -3,7 +3,6 @@ export default {
 	subtitle: "把日历、邮箱和渠道中的数据复制到这里，供智能体搜索。",
 	refresh: "刷新",
 	refreshFailed: "更改已保存，但无法重新读取列表。",
-	requestFailed: "Antre 未说明失败原因（{{method}}）。请重试。",
 	loadFailed: "无法读取连接器",
 	tabs: {
 		connections: "连接",

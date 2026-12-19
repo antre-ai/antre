@@ -6,22 +6,19 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { ChoiceCards } from "../../components/ui/ChoiceCards";
 import { CodeBlock } from "../../components/ui/CodeBlock";
+import { type FieldErrors, type FormErrors, useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
 import { t, useTranslation } from "../../i18n";
-import { detectPasskeyName } from "../../passkey-detect";
-import { prepareCreationOptions } from "../../webauthn-helpers";
+import { fetchAnswer, fetchOrThrow, reasonOf, responseReason } from "../../refusal";
+import { createPasskey, isIpAddress, relyingPartyOf } from "../../webauthn-helpers";
 import { getLaunchSetupCode } from "../launch-setup-code";
-import { bufferToBase64, ErrorPanel, ensureWsConnected, Step, StepActions } from "../shared";
+import { ErrorPanel, ensureWsConnected, Step, StepActions } from "../shared";
 
 type AuthMethod = "passkey" | "password";
 
 const MIN_PASSWORD_LENGTH = 12;
-
-const SETUP_CODE_ID = "onboarding-setup-code";
-const PASSWORD_ID = "onboarding-password";
-const PASSKEY_PASSWORD_ID = "onboarding-passkey-password";
 
 interface AuthStatus {
 	authenticated?: boolean;
@@ -35,32 +32,24 @@ interface AuthStatus {
 /** Leaves the passkey registration once its refusal is on the screen. */
 class RefusalShown extends Error {}
 
-/** What is wrong with each field of the form. */
-interface AuthFieldErrors {
-	code?: string;
-	password?: string;
-	confirm?: string;
-}
+const SETUP_CODE = "setup-code";
 
-function checkNewPassword(password: string, confirm: string): AuthFieldErrors {
+function checkNewPassword(password: string, confirm: string): FieldErrors {
 	if (password.length < MIN_PASSWORD_LENGTH) return { password: t("onboarding:auth.passwordMinLength") };
-	if (password !== confirm) return { confirm: t("onboarding:auth.passwordsDoNotMatch") };
+	if (password !== confirm) return { "password-confirm": t("onboarding:auth.passwordsDoNotMatch") };
 	return {};
 }
 
 interface NewPasswordFieldsProps {
-	/** Of the password; the confirmation adds `-confirm`. */
-	id: string;
 	required?: boolean;
 	password: string;
 	confirm: string;
-	errors: AuthFieldErrors;
+	errors: FormErrors;
 	onPassword: (value: string) => void;
 	onConfirm: (value: string) => void;
 }
 
 function NewPasswordFields({
-	id,
 	required,
 	password,
 	confirm,
@@ -71,25 +60,27 @@ function NewPasswordFields({
 	return (
 		<>
 			<TextField
-				id={id}
+				{...errors.field("password")}
 				type="password"
 				name="password"
 				autoComplete="new-password"
 				label={t("onboarding:auth.passwordLabel")}
 				required={required}
-				error={errors.password}
 				value={password}
-				onInput={onPassword}
+				onInput={(value) => {
+					// The confirmation may be right now.
+					errors.clear();
+					onPassword(value);
+				}}
 				placeholder={t("onboarding:auth.passwordPlaceholder")}
 			/>
 			<TextField
-				id={`${id}-confirm`}
+				{...errors.field("password-confirm")}
 				type="password"
 				name="confirm_password"
 				autoComplete="new-password"
 				label={t("onboarding:auth.confirmPassword")}
 				required={required}
-				error={errors.confirm}
 				value={confirm}
 				onInput={onConfirm}
 				placeholder={t("onboarding:auth.confirmPasswordPlaceholder")}
@@ -110,8 +101,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	const [codeRequired, setCodeRequired] = useState(false);
 	const [localhostOnly, setLocalhostOnly] = useState(false);
 	const [webauthnAvailable, setWebauthnAvailable] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({});
+	const errors = useFormErrors("onboarding");
 	const [saving, setSaving] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [passkeyOrigins, setPasskeyOrigins] = useState<string[]>([]);
@@ -121,9 +111,8 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	const [optPwSaving, setOptPwSaving] = useState(false);
 	const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
 
-	const isIpAddress = /^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) || location.hostname.startsWith("[");
 	const browserSupportsWebauthn = !!window.PublicKeyCredential;
-	const passkeyEnabled = webauthnAvailable && browserSupportsWebauthn && !isIpAddress;
+	const passkeyEnabled = webauthnAvailable && browserSupportsWebauthn && !isIpAddress();
 
 	const [setupComplete, setSetupComplete] = useState(false);
 	const [signedOut, setSignedOut] = useState(false);
@@ -151,56 +140,44 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 		if (passkeyEnabled && method === null) setMethod("passkey");
 	}, [passkeyEnabled]);
 
-	/** Shows what is wrong beside its field, and says whether everything is right. */
-	function accept(errors: AuthFieldErrors): boolean {
-		setError(null);
-		setFieldErrors(errors);
-		if (Object.keys(errors).length === 0) return true;
-		const passwordId = passkeyDone ? PASSKEY_PASSWORD_ID : PASSWORD_ID;
-		const wrong = errors.code ? SETUP_CODE_ID : errors.password ? passwordId : `${passwordId}-confirm`;
-		document.getElementById(wrong)?.focus();
-		return false;
+	function checkSetupCode(): FieldErrors {
+		return codeRequired && setupCode.trim().length === 0 ? { [SETUP_CODE]: authT("auth.enterSetupCode") } : {};
 	}
 
-	function checkSetupCode(): AuthFieldErrors {
-		return codeRequired && setupCode.trim().length === 0 ? { code: authT("auth.enterSetupCode") } : {};
-	}
-
-	/** The server answers a refusal in English, or with JSON. */
 	async function showRefusal(response: Response, fallback: string): Promise<void> {
-		const text = await response.text();
+		const reason = await responseReason(response, fallback);
 		// A 403 is a wrong code, or a setup that somebody else has done since.
 		const status = response.status === 403 ? await readStatus() : {};
 		setSaving(false);
 		if (status.setup_complete) {
 			setSignedOut(!status.authenticated);
 		} else if (response.status === 403 && (codeRequired || status.setup_code_required)) {
-			accept({ code: authT("auth.wrongSetupCode") });
+			errors.accept({ [SETUP_CODE]: authT("auth.wrongSetupCode") });
 		} else if (response.status === 410) {
-			accept({ code: authT("auth.setupCodeExpired") });
+			errors.accept({ [SETUP_CODE]: authT("auth.setupCodeExpired") });
 		} else if (response.status === 429) {
-			setError(t("login:pairing.tooManyAttempts"));
+			errors.refuse(t("login:pairing.tooManyAttempts"));
 		} else {
-			setError(text || fallback);
+			errors.refuse(reason);
 		}
 	}
 
 	function onPasswordSubmit(e: Event): void {
 		e.preventDefault();
 		if (saving) return;
-		if (accept({ ...checkNewPassword(password, confirm), ...checkSetupCode() })) setUp(password);
+		if (errors.accept({ ...checkSetupCode(), ...checkNewPassword(password, confirm) })) setUp(password);
 	}
 
 	/** On the machine itself, the setup may end without a password. */
 	function setUpWithoutPassword(): void {
-		if (!saving && accept(checkSetupCode())) setUp("");
+		if (!saving && errors.accept(checkSetupCode())) setUp("");
 	}
 
 	function setUp(newPassword: string): void {
 		setSaving(true);
 		const body: Record<string, string> = newPassword ? { password: newPassword } : {};
 		if (codeRequired) body.setup_code = setupCode.trim();
-		fetch("/api/auth/setup", {
+		fetchAnswer("/api/auth/setup", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(body),
@@ -223,17 +200,17 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 				return showRefusal(r, authT("auth.setupFailed"));
 			})
 			.catch((err: Error) => {
-				setError(err.message);
+				errors.refuse(reasonOf(err));
 				setSaving(false);
 			});
 	}
 
 	function onPasskeyRegister(): void {
-		if (!accept(checkSetupCode())) return;
+		if (!errors.accept(checkSetupCode())) return;
 		setSaving(true);
 		const codeBody: Record<string, string> = codeRequired ? { setup_code: setupCode.trim() } : {};
-		let requestedRpId: string | null = null;
-		fetch("/api/auth/setup/passkey/register/begin", {
+		let requestedRpId: string | undefined;
+		fetchAnswer("/api/auth/setup/passkey/register/begin", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(codeBody),
@@ -243,44 +220,15 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 				await showRefusal(r, authT("auth.passkeyRegistrationFailed"));
 				throw new RefusalShown();
 			})
-			.then((data: { options: Record<string, unknown>; challenge_id: string }) => {
-				const pk = data.options.publicKey as Record<string, unknown>;
-				requestedRpId = (pk.rp as Record<string, string>)?.id || null;
-				const publicKey = prepareCreationOptions(pk);
-				return navigator.credentials
-					.create({ publicKey })
-					.then((cred) => ({ cred: cred as PublicKeyCredential, challengeId: data.challenge_id }));
+			.then((challenge) => {
+				requestedRpId = relyingPartyOf(challenge);
+				return createPasskey(challenge, passkeyName);
 			})
-			.then(({ cred, challengeId }) => {
-				const attestation = cred.response as AuthenticatorAttestationResponse;
-				const body: {
-					challenge_id: string;
-					name: string;
-					credential: {
-						id: string;
-						rawId: string;
-						type: string;
-						response: { attestationObject: string; clientDataJSON: string };
-					};
-					setup_code?: string;
-				} = {
-					challenge_id: challengeId,
-					name: passkeyName.trim() || detectPasskeyName(cred),
-					credential: {
-						id: cred.id,
-						rawId: bufferToBase64(cred.rawId),
-						type: cred.type,
-						response: {
-							attestationObject: bufferToBase64(attestation.attestationObject),
-							clientDataJSON: bufferToBase64(attestation.clientDataJSON),
-						},
-					},
-				};
-				if (codeRequired) body.setup_code = setupCode.trim();
-				return fetch("/api/auth/setup/passkey/register/finish", {
+			.then((passkey) => {
+				return fetchAnswer("/api/auth/setup/passkey/register/finish", {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(body),
+					body: JSON.stringify({ ...passkey, ...codeBody }),
 				});
 			})
 			.then((r) => {
@@ -292,16 +240,16 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 			.catch((err: Error & { name?: string }) => {
 				if (err instanceof RefusalShown) return;
 				if (err.name === "NotAllowedError") {
-					setError(authT("auth.passkeyRegistrationCancelled"));
+					errors.refuse(authT("auth.passkeyRegistrationCancelled"));
 				} else {
-					let msg = err.message || authT("auth.passkeyRegistrationError");
+					let msg = reasonOf(err, authT("auth.passkeyRegistrationError"));
 					if (requestedRpId) {
 						msg += t("settings:security.passkeyOriginDetails", {
 							rpId: requestedRpId,
 							origin: location.origin,
 						});
 					}
-					setError(msg);
+					errors.refuse(msg);
 				}
 				setSaving(false);
 			});
@@ -309,26 +257,17 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 
 	function onOptionalPassword(e: Event): void {
 		e.preventDefault();
-		if (optPwSaving || !accept(checkNewPassword(optPw, optPwConfirm))) return;
+		if (optPwSaving || !errors.accept(checkNewPassword(optPw, optPwConfirm))) return;
 		setOptPwSaving(true);
-		fetch("/api/auth/password/change", {
+		const init = {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ new_password: optPw }),
-		})
-			.then((r) => {
-				if (r.ok) {
-					ensureWsConnected();
-					onNext();
-				} else {
-					return r.text().then((txt: string) => {
-						setError(txt || authT("auth.failedToSetPassword"));
-						setOptPwSaving(false);
-					});
-				}
-			})
-			.catch((err: Error) => {
-				setError(err.message);
+		};
+		fetchOrThrow("/api/auth/password/change", init, authT("auth.failedToSetPassword"))
+			.then(goOn)
+			.catch((err: unknown) => {
+				errors.refuse(reasonOf(err));
 				setOptPwSaving(false);
 			});
 	}
@@ -382,7 +321,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 
 	const passkeyDisabledReason = webauthnAvailable
 		? browserSupportsWebauthn
-			? isIpAddress
+			? isIpAddress()
 				? authT("auth.passkeyDisabledDomain")
 				: undefined
 			: authT("auth.passkeyDisabledBrowser")
@@ -399,20 +338,13 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 				<p className="text-body text-ink-muted">{authT("auth.optionalPasswordAfterPasskey")}</p>
 				<form onSubmit={onOptionalPassword} noValidate className="flex flex-col gap-4">
 					<NewPasswordFields
-						id={PASSKEY_PASSWORD_ID}
 						password={optPw}
 						confirm={optPwConfirm}
-						errors={fieldErrors}
-						onPassword={(value) => {
-							setOptPw(value);
-							setFieldErrors({});
-						}}
-						onConfirm={(value) => {
-							setOptPwConfirm(value);
-							setFieldErrors({});
-						}}
+						errors={errors}
+						onPassword={setOptPw}
+						onConfirm={setOptPwConfirm}
 					/>
-					{error && <ErrorPanel message={error} />}
+					{errors.refusal && <ErrorPanel message={errors.refusal} />}
 					<StepActions onSkip={goOn}>
 						<Button
 							type="submit"
@@ -438,9 +370,8 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 		>
 			{codeRequired && (
 				<TextField
-					id={SETUP_CODE_ID}
+					{...errors.field(SETUP_CODE)}
 					label={authT("auth.setupCode")}
-					error={fieldErrors.code}
 					hint={
 						launchSetupCode && setupCode === launchSetupCode
 							? authT("auth.setupCodePrefilledHint")
@@ -449,10 +380,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 					autoCapitalize="characters"
 					autoComplete="off"
 					value={setupCode}
-					onInput={(value) => {
-						setSetupCode(value);
-						setFieldErrors({});
-					}}
+					onInput={setSetupCode}
 					placeholder={authT("auth.setupCodeFromTerminal")}
 				/>
 			)}
@@ -483,7 +411,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						onInput={setPasskeyName}
 						placeholder={authT("auth.passkeyNamePlaceholder")}
 					/>
-					{error && <ErrorPanel message={error} />}
+					{errors.refusal && <ErrorPanel message={errors.refusal} />}
 					<StepActions onSkip={onSkip}>
 						<Button variant="primary" size="lg" busy={saving} onClick={onPasskeyRegister}>
 							{saving ? authT("auth.registering") : authT("auth.registerPasskey")}
@@ -495,21 +423,14 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 			{method === "password" && (
 				<form onSubmit={onPasswordSubmit} noValidate className="flex flex-col gap-4">
 					<NewPasswordFields
-						id={PASSWORD_ID}
 						required={!localhostOnly}
 						password={password}
 						confirm={confirm}
-						errors={fieldErrors}
-						onPassword={(value) => {
-							setPassword(value);
-							setFieldErrors({});
-						}}
-						onConfirm={(value) => {
-							setConfirm(value);
-							setFieldErrors({});
-						}}
+						errors={errors}
+						onPassword={setPassword}
+						onConfirm={setConfirm}
 					/>
-					{error && <ErrorPanel message={error} />}
+					{errors.refusal && <ErrorPanel message={errors.refusal} />}
 					<StepActions onSkip={onSkip}>
 						<Button
 							type="submit"
@@ -524,7 +445,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 				</form>
 			)}
 
-			{method === null && error && <ErrorPanel message={error} />}
+			{method === null && errors.refusal && <ErrorPanel message={errors.refusal} />}
 			{method === null && onSkip && <StepActions onSkip={onSkip} />}
 		</Step>
 	);

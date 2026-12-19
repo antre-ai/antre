@@ -130,6 +130,8 @@ export default {
 		TAILSCALE_MODE_INVALID: "Tailscale 模式無效。",
 		TAILSCALE_CONFIG_INVALID: "Tailscale 設定無效。",
 		TAILSCALE_CONFIGURE_FAILED: "無法設定 Tailscale。",
+		NGROK_CONFIG_INVALID: "請先貼上你的 ngrok 權杖。",
+		CLOUDFLARE_TUNNEL_CONFIG_INVALID: "請先貼上你的 Cloudflare 權杖。",
 		MCP_LIST_FAILED: "無法載入 MCP 伺服器。",
 		IMAGE_CACHE_DELETE_FAILED: "無法刪除映像檔。",
 		IMAGE_CACHE_PRUNE_FAILED: "無法刪除映像檔。",

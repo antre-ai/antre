@@ -8,11 +8,12 @@ import { TextField } from "../components/ui/Input";
 import { t } from "../i18n";
 import { providerApiKeyHelp } from "../provider-key-help";
 import { providerBaseUrlError, validateProviderKey } from "../provider-validation";
+import { reasonOf } from "../refusal";
 import { showConfigured, showModelChoice } from "./ModelChoice";
 import { RefusalNotice } from "./RefusalNotice";
 import { type Credentials, saveProvider } from "./save-provider";
 import { focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
-import { BYOM_PROVIDERS, errorText, OPENAI_COMPATIBLE_PROVIDERS } from "./shared";
+import { BYOM_PROVIDERS, OPENAI_COMPATIBLE_PROVIDERS } from "./shared";
 import type { ModelEntry, ProviderInfo } from "./types";
 import {
 	advance,
@@ -166,7 +167,7 @@ export function showApiKeyForm(provider: ProviderInfo, onBack: () => void): void
 		try {
 			await check(credentials);
 		} catch (error) {
-			refuse(errorText(error, "providers:modal.connectFailed"));
+			refuse(reasonOf(error, t("providers:modal.connectFailed")));
 		} finally {
 			form.busy.value = false;
 		}

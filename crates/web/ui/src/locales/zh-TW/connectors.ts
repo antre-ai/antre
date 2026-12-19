@@ -3,7 +3,6 @@ export default {
 	subtitle: "把行事曆、信箱和渠道中的資料複製到這裡，供代理搜尋。",
 	refresh: "重新整理",
 	refreshFailed: "變更已儲存，但無法重新讀取清單。",
-	requestFailed: "Antre 未說明失敗原因（{{method}}）。請再試一次。",
 	loadFailed: "無法讀取連接器",
 	tabs: {
 		connections: "連線",

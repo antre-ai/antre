@@ -11,6 +11,7 @@ import { Prose } from "../../../../components/ui/Prose";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import { sendRpc } from "../../../../helpers";
 import { t, useTranslation } from "../../../../i18n";
+import { reasonOf } from "../../../../refusal";
 import { Markdown } from "../../transcript/Markdown";
 import { startCommand } from "../composer";
 
@@ -37,7 +38,7 @@ export async function askSideQuestion(question: string): Promise<void> {
 	sideQuestions.value = [...sideQuestions.value, { id, question, answer: null, error: null }];
 	const res = await sendRpc("chat.send_sync", { text: question, _ephemeral: true, _tool_policy: { deny: ["*"] } });
 	if (!(res.ok && res.payload)) {
-		update(id, { error: res.error?.message || t("panes:btw.failed") });
+		update(id, { error: reasonOf(res.error, t("panes:btw.failed")) });
 		return;
 	}
 	const payload = res.payload as string | { text?: string };

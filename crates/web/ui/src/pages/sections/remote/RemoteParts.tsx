@@ -5,8 +5,8 @@ import { ChoiceCards } from "../../../components/ui/ChoiceCards";
 import { ExternalLink } from "../../../components/ui/ExternalLink";
 import { Field } from "../../../components/ui/Field";
 import { Notice } from "../../../components/ui/Notice";
-import { VAULT_SEALED } from "../../../helpers";
 import { t } from "../../../i18n";
+import { codeText } from "../../../refusal";
 import { navigate } from "../../../router";
 import { settingsPath } from "../../../routes";
 import type { RemoteMode } from "./remote-status";
@@ -29,20 +29,19 @@ function linkedText(text: string): ComponentChildren[] {
 
 export function RemoteError({ error }: { error: string | null }): VNode | null {
 	if (!error) return null;
+	const isSealed = error === codeText("VAULT_SEALED");
 	return (
 		<Notice
 			tone="error"
 			actions={
-				error === VAULT_SEALED ? (
+				isSealed ? (
 					<Button size="sm" onClick={() => navigate(settingsPath("vault"))}>
 						{t("settings:remote.unlockVault")}
 					</Button>
 				) : undefined
 			}
 		>
-			<span className="whitespace-pre-line">
-				{error === VAULT_SEALED ? t("errors:codes.VAULT_SEALED") : linkedText(error)}
-			</span>
+			<span className="whitespace-pre-line">{linkedText(error)}</span>
 		</Notice>
 	);
 }

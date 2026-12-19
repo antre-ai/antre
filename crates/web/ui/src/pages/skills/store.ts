@@ -4,6 +4,7 @@ import { signal } from "@preact/signals";
 import { type Answer, confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { reasonOf } from "../../refusal";
 import type { RpcResponse } from "../../types";
 import type { BundledCategory } from "../../types/skill-source";
 import { showToast } from "../../ui";
@@ -80,16 +81,9 @@ export function stopInstallProgress(id: string): void {
 	installProgresses.value = installProgresses.value.filter((progress) => progress.id !== id);
 }
 
-/** One code stands for most refusals of the server: only its own sentence then says why. */
-export function reasonOf(res: RpcResponse | undefined): string {
-	const error = res?.error;
-	if (error?.code === "INTERNAL" && error.serverMessage) return error.serverMessage;
-	return error?.message || t("common:errors.unknown");
-}
-
 /** What a row or a panel says when the skill it opens cannot be read. */
 export function failureText(res: RpcResponse | undefined): string {
-	return t("skills:openFailed", { error: reasonOf(res) });
+	return t("skills:openFailed", { error: reasonOf(res?.error) });
 }
 
 let lastChange: Promise<unknown> = Promise.resolve();
@@ -131,7 +125,7 @@ export function fetchAll(): void {
 export function fetchBundledCategories(): void {
 	sendRpc<{ categories?: BundledCategory[] }>("skills.bundled.categories", {}).then((res) => {
 		if (res?.ok) bundledCategories.value = res.payload?.categories || [];
-		categoriesFailure.value = res?.ok ? null : reasonOf(res);
+		categoriesFailure.value = res?.ok ? null : reasonOf(res?.error);
 	});
 }
 
@@ -154,7 +148,7 @@ export async function emergencyDisableAllSkills(): Promise<string | null> {
 	});
 	if (!yes) return null;
 	const res = await sendRpc<{ disabled?: number }>("skills.emergency_disable", {});
-	if (!res?.ok) return t("skills:emergencyDisableFailed", { error: reasonOf(res) });
+	if (!res?.ok) return t("skills:emergencyDisableFailed", { error: reasonOf(res?.error) });
 	showToast(t("skills:disabledCount", { count: res.payload?.disabled ?? 0 }), "success");
 	fetchAll();
 	return null;
@@ -167,7 +161,7 @@ export async function installRepo(source: string): Promise<string | null> {
 	const res = await sendRpc<{ installed?: unknown[] }>("skills.install", { source, op_id: id }, INSTALL_TIMEOUT_MS);
 	if (res?.ok) await fetchAllAsync();
 	stopInstallProgress(id);
-	if (!res?.ok) return t("skills:installFailed", { name: source, error: reasonOf(res) });
+	if (!res?.ok) return t("skills:installFailed", { name: source, error: reasonOf(res?.error) });
 	showToast(t("skills:installedReview", { source, count: res.payload?.installed?.length ?? 0 }), "success");
 	return null;
 }

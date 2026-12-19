@@ -2,7 +2,7 @@
 
 import { Chip } from "../../../components/ui/Chip";
 import { useTranslation } from "../../../i18n";
-import { keepFocus } from "../keep-focus";
+import { keepFocusAfter } from "../keep-focus-after";
 import { elementName } from "./element-name";
 import { elementLabel } from "./prompts";
 import { elementContexts, removeElementContext } from "./store";
@@ -21,7 +21,7 @@ export function ElementChips() {
 							icon="frame"
 							title={`${context.designTitle} · ${elementLabel(context.element)}\n${context.element.text}`}
 							removeLabel={t("removeElement", { element: label })}
-							onRemove={() => void keepFocus(() => removeElementContext(context.id))}
+							onRemove={() => void keepFocusAfter(() => removeElementContext(context.id))}
 						>
 							{label}
 						</Chip>

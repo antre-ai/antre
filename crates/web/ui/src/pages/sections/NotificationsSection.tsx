@@ -17,7 +17,6 @@ import { t } from "../../i18n";
 import * as push from "../../push";
 import { isNativeApp, isStandalone } from "../../pwa";
 import { showToast } from "../../ui";
-import { focusRow } from "./focus-row";
 
 interface PushSubscription {
 	endpoint: string;
@@ -143,8 +142,7 @@ function DeviceList({ subscriptions, onRemoved }: DeviceListProps): VNode {
 	const [failure, setFailure] = useState<Failure | null>(null);
 	const [removing, setRemoving] = useState<string | null>(null);
 
-	async function onRemove(subscription: PushSubscription, button: HTMLElement): Promise<void> {
-		const row = button.closest("li");
+	async function onRemove(subscription: PushSubscription): Promise<void> {
 		const answer = await confirmAction({
 			title: t("settings:notifications.removeTitle", { device: subscription.device }),
 			text: t("settings:notifications.removeText"),
@@ -161,7 +159,7 @@ function DeviceList({ subscriptions, onRemoved }: DeviceListProps): VNode {
 			return;
 		}
 		showToast(t("settings:notifications.removed", { device: subscription.device }), "success");
-		await focusRow(row, onRemoved);
+		await onRemoved();
 	}
 
 	if (subscriptions.length === 0) return <EmptyState compact title={t("settings:notifications.noDevicesYet")} />;
@@ -184,7 +182,7 @@ function DeviceList({ subscriptions, onRemoved }: DeviceListProps): VNode {
 								tone="danger"
 								label={t("common:actions.remove")}
 								busy={removing === subscription.endpoint}
-								onClick={(event: MouseEvent) => onRemove(subscription, event.currentTarget as HTMLElement)}
+								onClick={() => onRemove(subscription)}
 							/>
 						}
 					/>

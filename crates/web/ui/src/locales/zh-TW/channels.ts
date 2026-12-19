@@ -62,7 +62,6 @@ export default {
 		botUsernamePlaceholder: "例如 my_assistant_bot",
 		botTokenLabel: "機器人權杖（來自 @BotFather）",
 		connectBtn: "連接機器人",
-		failedToConnect: "無法連接機器人。",
 	},
 
 	// ── Edit channel modal ──────────────────────────────────
@@ -136,7 +135,6 @@ export default {
 	},
 	matrix: {
 		homeserverRequired: "請輸入 homeserver URL。",
-		connectFailed: "無法連接 Matrix。",
 		connectTitle: "為機器人連接 Matrix 帳號",
 		stepHomeserver: "對於 matrix.org 帳號，請將 homeserver 保持為 <code>{{url}}</code>",
 		stepPassword: "預設使用密碼，因為加密的 Matrix 聊天需要它。存取權杖僅適用於未加密的聊天",
@@ -263,7 +261,6 @@ export default {
 		startAgain: "重新開始",
 		startAgainHint:
 			"WhatsApp 拒絕了此 QR 碼。如果它傳來新的 QR 碼，會顯示在這裡。否則請換一個帳號 ID 重新開始：「{{name}}」要等 Antre 重新啟動後才能再次使用。",
-		startFailed: "無法開始配對。",
 		qrRefresh: "QR 碼會自動更新，請保持此視窗開啟。",
 		modalStep1: "在下方輸入一個帳號 ID：任意名稱均可",
 	},
@@ -271,7 +268,6 @@ export default {
 		botTokenRequired: "請輸入機器人權杖。",
 		appTokenRequired: "請輸入應用程式權杖，Socket Mode 需要它。",
 		signingSecretRequired: "請輸入簽署金鑰，Events API 需要它。",
-		connectFailed: "無法連接 Slack。",
 		guideTitle: "如何設定 Slack 機器人",
 		guide1: "前往 <link>api.slack.com/apps</link> 並建立新應用程式",
 		guide2:
@@ -413,7 +409,6 @@ export default {
 	signal: {
 		accountRequired: "請輸入 Signal 帳號（電話號碼）。",
 		daemonRequired: "請輸入 signal-cli 常駐程式的 URL。",
-		connectFailed: "無法連接 Signal。",
 		requires: "需要 signal-cli",
 		intro:
 			"Signal 需要執行中的 <link>signal-cli</link> 常駐程式，並啟用透過 HTTP 的 JSON-RPC。請安裝它，註冊或連結你的 Signal 帳號，然後啟動常駐程式：",
@@ -468,7 +463,6 @@ export default {
 	validation: {
 		usernameRequired: "請輸入機器人的使用者名稱。",
 		appIdRequired: "請輸入 App ID。",
-		tailscaleError: "無法啟用 Tailscale Funnel：{{error}}",
 		appIdFirst: "請先輸入 App ID 或帳號 ID。",
 	},
 };

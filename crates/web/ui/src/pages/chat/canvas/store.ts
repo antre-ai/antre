@@ -9,6 +9,7 @@ import { signal } from "@preact/signals";
 import { readStored, writeStored } from "../../../browser-storage";
 import { isPhone } from "../../../components/ui/viewport";
 import { onEvent } from "../../../events";
+import { reasonOf } from "../../../refusal";
 import { activeSessionKey } from "../../../stores/session-store";
 import type { ToolItem } from "../transcript/model";
 import * as api from "./api";
@@ -86,7 +87,7 @@ let wanted: { designId: string; version: number | null; sessionKey: string } | n
 const commentDrafts = new WeakMap<PickedElement, string>();
 
 function report(error: unknown): void {
-	paneError.value = error instanceof Error ? error.message : String(error);
+	paneError.value = reasonOf(error);
 }
 
 /** Leaves the chat a readable width. */

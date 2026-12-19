@@ -6,10 +6,9 @@
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
-import { RetryNotice } from "../../../components/RetryNotice";
-import { RowFailure } from "../../../components/RowFailure";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
+import { RetryNotice, RowFailure } from "../../../components/ui/Failures";
 import { List, ListRow } from "../../../components/ui/List";
 import { Notice } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
@@ -19,6 +18,7 @@ import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
 import type { ModInfo } from "../../../mods/types";
 import { type JobEnd, useJob } from "../../../outcomes";
+import { reasonOf } from "../../../refusal";
 
 interface RegistryEntry {
 	id: string;
@@ -67,7 +67,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 			setListing(list.payload);
 			setError(null);
 		} else {
-			setError(list.error?.serverMessage ?? list.error?.message ?? "");
+			setError(reasonOf(list.error));
 		}
 		setUpdates(check.ok && check.payload ? check.payload.updates : []);
 	};
@@ -76,7 +76,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 		const res = await sendRpc<{ id: string }>(method, { id }, 120_000);
 		if (!res.ok) {
 			const failed = method === "mods.update" ? "mods:registry.updateFailed" : "mods:installFailed";
-			const reason = res.error?.serverMessage ?? res.error?.message ?? method;
+			const reason = reasonOf(res.error);
 			return { failures: [t(failed, { mod: id, error: reason })] };
 		}
 		setUpdates((entries) => entries.filter((entry) => entry.id !== id));
@@ -84,14 +84,12 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 		return { news: t("mods:installDone", { mod: id }) };
 	};
 
-	const failureOf = (id: string) => (job.last === id ? <RowFailure lines={job.failures} /> : null);
+	const failureOf = (id: string) => (job.last === id ? <RowFailure>{job.failures}</RowFailure> : null);
 	const staleReason = listing?.index.stale ? t("mods:registry.staleBlocks") : undefined;
 	const installedIds = new Set(installed.map((mod) => mod.id));
 
 	return (
 		<Section
-			tabIndex={-1}
-			className="outline-none"
 			title={t("mods:registry.title")}
 			hint={t("mods:registry.hint")}
 			actions={
@@ -104,7 +102,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 				<RetryNotice
 					title={t("mods:registry.failed")}
 					details={error}
-					busy={loading}
+					retrying={loading}
 					disabled={!!working}
 					onRetry={() => void load()}
 				>

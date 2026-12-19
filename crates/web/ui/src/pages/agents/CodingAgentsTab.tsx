@@ -9,6 +9,8 @@ import { useEffect, useState } from "preact/hooks";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
+import { RetryNotice } from "../../components/ui/Failures";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
 import { MenuButton, type MenuItem } from "../../components/ui/Menu";
@@ -21,8 +23,9 @@ import { TextAreaField } from "../../components/ui/Textarea";
 import { confirmAction } from "../../confirm";
 import { formatDateTime } from "../../format";
 import { useTranslation } from "../../i18n";
-import { navigate, sessionPath } from "../../router";
-import { useRowFocus } from "../../row-focus";
+import { reasonOf } from "../../refusal";
+import { navigate } from "../../router";
+import { sessionPath } from "../../session-path";
 import {
 	externalAgents,
 	externalAgentsError,
@@ -36,10 +39,6 @@ import {
 } from "../../stores/external-agents-store";
 import type { ExternalAgentInfo, ExternalSessionSummary } from "../../types";
 import { showToast } from "../../ui";
-
-function errorText(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
 
 async function openStartedSession(sessionKey: string): Promise<void> {
 	const { fetchSessions } = await import("../../sessions");
@@ -63,7 +62,7 @@ function ResumeDialog({ agent, onClose }: ResumeDialogProps): VNode {
 	useEffect(() => {
 		listAgentSessions(agent)
 			.then(setSessions)
-			.catch((err: unknown) => setError(errorText(err)));
+			.catch((err: unknown) => setError(reasonOf(err)));
 	}, [agent]);
 
 	async function resume(summary: ExternalSessionSummary): Promise<void> {
@@ -77,7 +76,7 @@ function ResumeDialog({ agent, onClose }: ResumeDialogProps): VNode {
 			onClose();
 			await openStartedSession(started.sessionKey);
 		} catch (err) {
-			showToast(t("coding.startFailed", { error: errorText(err) }), "error");
+			showToast(t("coding.startFailed", { error: reasonOf(err) }), "error");
 		} finally {
 			setBusyId(null);
 		}
@@ -138,18 +137,15 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 	const [name, setName] = useState("");
 	const [command, setCommand] = useState("");
 	const [args, setArgs] = useState("");
-	const [missing, setMissing] = useState<"name" | "command" | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const errors = useFormErrors("custom-agent");
 	const [saving, setSaving] = useState(false);
 
 	async function save(): Promise<void> {
-		const needed = name.trim() ? (command.trim() ? null : "command") : "name";
-		setMissing(needed);
-		setError(null);
-		if (needed) {
-			document.getElementById(`custom-agent-${needed}`)?.focus();
-			return;
-		}
+		const wrong = {
+			name: name.trim() ? null : t("page.nameRequired"),
+			command: command.trim() ? null : t("coding.commandRequired"),
+		};
+		if (!errors.accept(wrong)) return;
 		setSaving(true);
 		try {
 			await saveCustomAgent({
@@ -162,7 +158,7 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 			});
 			onClose();
 		} catch (err) {
-			setError(t("coding.saveFailed", { error: errorText(err) }));
+			errors.refuse(t("coding.saveFailed", { error: reasonOf(err) }));
 		} finally {
 			setSaving(false);
 		}
@@ -175,7 +171,7 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 			title={t("coding.addTitle")}
 			subtitle={t("coding.addIntro")}
 			onSubmit={() => void save()}
-			message={<FormMessage error={error} />}
+			message={<FormMessage error={errors.refusal} />}
 			footer={
 				<>
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
@@ -183,21 +179,13 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 				</>
 			}
 		>
+			<TextField {...errors.field("name")} label={t("coding.name")} value={name} onInput={setName} required />
 			<TextField
-				id="custom-agent-name"
-				label={t("coding.name")}
-				value={name}
-				onInput={setName}
-				error={missing === "name" ? t("page.nameRequired") : undefined}
-				required
-			/>
-			<TextField
-				id="custom-agent-command"
+				{...errors.field("command")}
 				label={t("coding.command")}
 				value={command}
 				onInput={setCommand}
 				hint={t("coding.commandHint")}
-				error={missing === "command" ? t("coding.commandRequired") : undefined}
 				mono
 				required
 			/>
@@ -224,7 +212,7 @@ function CodingAgentRow({ agent, onResume, onRemove }: CodingAgentRowProps): VNo
 			const started = await startAgentSession(agent);
 			await openStartedSession(started.sessionKey);
 		} catch (err) {
-			showToast(t("coding.startFailed", { error: errorText(err) }), "error");
+			showToast(t("coding.startFailed", { error: reasonOf(err) }), "error");
 		} finally {
 			setStarting(false);
 		}
@@ -298,7 +286,6 @@ export function CodingAgentsTab({ adding, onAdded }: CodingAgentsTabProps): VNod
 	const loadError = externalAgentsError.value;
 	const installed = externalAgents.value.filter((agent) => agent.installed);
 	const others = externalAgents.value.filter((agent) => !agent.installed);
-	const { listRef, leaving } = useRowFocus([...installed, ...others].map(infoIdentity));
 
 	async function remove(agent: ExternalAgentInfo): Promise<void> {
 		if (!agent.agentId) return;
@@ -309,11 +296,10 @@ export function CodingAgentsTab({ adding, onAdded }: CodingAgentsTabProps): VNod
 			tone: "danger",
 		});
 		if (!yes) return;
-		leaving(infoIdentity(agent));
 		try {
 			await removeCustomAgent(agent.agentId);
 		} catch (err) {
-			showToast(t("coding.removeFailed", { error: errorText(err) }), "error");
+			showToast(t("coding.removeFailed", { error: reasonOf(err) }), "error");
 		}
 	}
 
@@ -334,7 +320,7 @@ export function CodingAgentsTab({ adding, onAdded }: CodingAgentsTabProps): VNod
 
 	function groups(): VNode {
 		return (
-			<div ref={listRef} className="flex flex-col gap-6">
+			<div className="flex flex-col gap-6">
 				{installed.length > 0 ? (
 					<Section title={t("coding.installed")}>{rows(installed, t("coding.installed"))}</Section>
 				) : (
@@ -353,22 +339,14 @@ export function CodingAgentsTab({ adding, onAdded }: CodingAgentsTabProps): VNod
 		<div className="flex flex-col gap-4">
 			<p className="m-0 an-type-small text-ink-muted">{t("coding.intro")}</p>
 			{loadError ? (
-				<Notice
-					tone="error"
-					actions={
-						<Button
-							size="sm"
-							onClick={() => {
-								externalAgentsError.value = null;
-								void fetchExternalAgents();
-							}}
-						>
-							{t("common:actions.retry")}
-						</Button>
-					}
+				<RetryNotice
+					onRetry={() => {
+						externalAgentsError.value = null;
+						void fetchExternalAgents();
+					}}
 				>
 					{t("page.loadFailed", { error: loadError })}
-				</Notice>
+				</RetryNotice>
 			) : null}
 			{externalAgentsLoaded.value ? groups() : loadError ? null : <Loading />}
 			{resuming ? <ResumeDialog agent={resuming} onClose={() => setResuming(null)} /> : null}

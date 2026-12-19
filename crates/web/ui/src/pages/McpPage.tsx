@@ -1,11 +1,11 @@
 import { render, type VNode } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect } from "preact/hooks";
 import { FlowSteps } from "../components/FlowSteps";
-import { focusListAfterRemoval } from "../components/list-focus";
 import { RichText } from "../components/RichText";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
 import { Disclosure } from "../components/ui/Disclosure";
+import { RetryNotice } from "../components/ui/Failures";
 import { TextField } from "../components/ui/Input";
 import { List } from "../components/ui/List";
 import { Notice } from "../components/ui/Notice";
@@ -34,38 +34,27 @@ import {
 } from "./mcp/servers";
 
 function ConfiguredServersSection(): VNode {
-	const box = useRef<HTMLDivElement>(null);
 	const failure = serversError.value ? (
-		<Notice
-			tone="error"
-			title={t("mcp:serversFailed")}
-			actions={
-				<Button size="sm" busy={serversLoading.value} onClick={refreshServers}>
-					{t("common:actions.retry")}
-				</Button>
-			}
-		>
+		<RetryNotice title={t("mcp:serversFailed")} retrying={serversLoading.value} onRetry={refreshServers}>
 			{serversError.value}
-		</Notice>
+		</RetryNotice>
 	) : null;
 	return (
 		<Section title={t("mcp:configuredTitle")}>
 			{failure}
-			<div ref={box} tabIndex={-1}>
-				{servers.value.length > 0 ? (
-					<List label={t("mcp:configuredTitle")}>
-						{servers.value.map((server) => (
-							<ServerRow key={server.name} server={server} onRemoved={() => focusListAfterRemoval(box.current)} />
-						))}
-					</List>
-				) : failure ? null : serversLoading.value ? (
-					<Loading block label={t("mcp:loadingServers")} />
-				) : (
-					<EmptyState icon="plug" title={t("mcp:noServers")}>
-						{t("mcp:noServersHint")}
-					</EmptyState>
-				)}
-			</div>
+			{servers.value.length > 0 ? (
+				<List label={t("mcp:configuredTitle")}>
+					{servers.value.map((server) => (
+						<ServerRow key={server.name} server={server} />
+					))}
+				</List>
+			) : failure ? null : serversLoading.value ? (
+				<Loading block label={t("mcp:loadingServers")} />
+			) : (
+				<EmptyState icon="plug" title={t("mcp:noServers")}>
+					{t("mcp:noServersHint")}
+				</EmptyState>
+			)}
 		</Section>
 	);
 }

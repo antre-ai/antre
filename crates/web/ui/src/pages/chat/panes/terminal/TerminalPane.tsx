@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { Button } from "../../../../components/ui/Button";
+import { RetryNotice } from "../../../../components/ui/Failures";
 import { IconButton } from "../../../../components/ui/IconButton";
 import { PathText } from "../../../../components/ui/PathText";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import { TabBar, TabPanel } from "../../../../components/ui/Tabs";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
-import { LoadError } from "../LoadError";
+import { reasonOf } from "../../../../refusal";
 import { closeTab, folderOf, listTabs, numberTabs, openTab, type TerminalTab } from "./api";
 import { TerminalView } from "./TerminalView";
 
@@ -46,7 +47,7 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 			setActive(tab.id);
 			setStatus({ kind: "ready" });
 		} catch (error) {
-			setStatus({ kind: "error", message: (error as Error).message });
+			setStatus({ kind: "error", message: reasonOf(error) });
 		}
 	}, [sessionKey]);
 
@@ -69,7 +70,7 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 				setStatus({ kind: "ready" });
 			})
 			.catch((error: Error) => {
-				if (!cancelled) setStatus({ kind: "error", message: error.message });
+				if (!cancelled) setStatus({ kind: "error", message: reasonOf(error) });
 			});
 		return () => {
 			cancelled = true;
@@ -129,7 +130,9 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 			) : null}
 			{status.kind === "loading" ? <Loading block /> : null}
 			{status.kind === "error" ? (
-				<LoadError message={status.message} onRetry={isEmpty ? load : () => void addTab()} />
+				<RetryNotice compact className="side-pane__notice" onRetry={isEmpty ? load : () => void addTab()}>
+					{status.message}
+				</RetryNotice>
 			) : null}
 			{status.kind === "ready" && isEmpty ? (
 				<EmptyState icon="terminal" title={t("noTerminal")} action={newTerminal}>

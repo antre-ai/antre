@@ -3,31 +3,36 @@
 // Shared helpers and simple channel forms (Telegram, Discord, Nostr).
 // Complex forms (Matrix, WhatsApp, Slack, Teams) live in ChannelStep.tsx.
 
+import { type Signal, useSignal } from "@preact/signals";
 import type { ComponentChildren, VNode } from "preact";
-import { useState } from "preact/hooks";
-import { addChannel, channelStorageNote, deriveSignalAccountId, parseChannelConfigPatch } from "../../channel-utils";
-import { RichText } from "../../components/RichText";
+import { channelStorageNote, deriveSignalAccountId, discordInviteUrl } from "../../channel-utils";
 import { BrandIcon } from "../../components/ui/BrandIcon";
 import { Button } from "../../components/ui/Button";
 import { ActionCards } from "../../components/ui/ChoiceCards";
 import { CodeBlock } from "../../components/ui/CodeBlock";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { ExternalLink } from "../../components/ui/ExternalLink";
-import { TextField } from "../../components/ui/Input";
 import { Notice } from "../../components/ui/Notice";
-import { SelectField } from "../../components/ui/Select";
-import { Steps } from "../../components/ui/Steps";
-import { TextAreaField } from "../../components/ui/Textarea";
+import { TextAreaField, type TextAreaFieldProps } from "../../components/ui/Textarea";
 import { t } from "../../i18n";
-import { useFieldErrors } from "../field-errors";
+import type { ChannelConfig } from "../../pages/ChannelsPage";
+import { GuideSteps, type GuideStepsProps, GuideText } from "../../pages/channels/ChannelDialog";
+import {
+	AdvancedConfigPatchField,
+	ChoiceField,
+	DmPolicyField,
+	DraftField,
+	FormErrorsContext,
+	SecretField,
+} from "../../pages/channels/ChannelFields";
+import { type ChannelForm, entriesOf, required, useChannelForm } from "../../pages/channels/channel-form";
+import { ChannelType } from "../../types";
 import { ErrorPanel } from "../shared";
 
 // ── Types ───────────────────────────────────────────────────
 
 export interface ChannelFormProps {
 	onConnected: (name: string, type: string) => void;
-	error: string | null;
-	setError: (e: string | null) => void;
 }
 
 // ── Shared components ───────────────────────────────────────
@@ -40,8 +45,6 @@ export const VERBATIM = {
 	spellcheck: false,
 } as const;
 
-export const VERBATIM_SECRET = { ...VERBATIM, autoComplete: "new-password" } as const;
-
 /** Where the channels are kept, for those who edit `antre.toml` by hand. */
 export function ChannelStorageDetails(): VNode {
 	return (
@@ -51,35 +54,9 @@ export function ChannelStorageDetails(): VNode {
 	);
 }
 
-interface GuideTextProps {
-	text: string;
-	/** Where the `<link>` of the text leads. */
-	href?: string;
-}
-
-/** One instruction of a guide. */
-export function GuideText({ text, href }: GuideTextProps): VNode {
-	return (
-		<RichText
-			text={text}
-			tags={
-				href
-					? {
-							link: (children, key) => (
-								<ExternalLink key={key} href={href}>
-									{children}
-								</ExternalLink>
-							),
-						}
-					: undefined
-			}
-		/>
-	);
-}
-
 interface GuideProps {
 	title: string;
-	steps: readonly ComponentChildren[];
+	steps: GuideStepsProps["steps"];
 	/** After the steps. */
 	children?: ComponentChildren;
 	"data-testid"?: string;
@@ -89,74 +66,60 @@ interface GuideProps {
 export function Guide({ title, steps, children, ...rest }: GuideProps): VNode {
 	return (
 		<Notice {...rest} tone="neutral" title={title}>
-			<Steps steps={steps} />
+			<GuideSteps steps={steps} />
 			{children}
 		</Notice>
 	);
 }
 
-interface DmPolicyFieldProps {
-	value: string;
-	onChange: (policy: string) => void;
-	/** Says which policy is recommended. */
-	recommended?: boolean;
+interface ListAreaProps extends Omit<TextAreaFieldProps, "value" | "onInput"> {
+	draft: Signal<string>;
 }
 
-export function DmPolicyField({ value, onChange, recommended }: DmPolicyFieldProps): VNode {
+/** A list, with one entry per line. */
+export function ListArea({ draft, ...field }: ListAreaProps): VNode {
 	return (
-		<SelectField
-			label={t("channels:form.dmPolicyLabel")}
-			value={value}
-			onChange={onChange}
-			options={[
-				{
-					value: "allowlist",
-					label: recommended ? t("channels:form.dmAllowlistRecommended") : t("channels:form.dmPolicyAllowlist"),
-				},
-				{ value: "open", label: t("channels:form.dmPolicyOpen") },
-				{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
-			]}
+		<TextAreaField
+			rows={2}
+			{...field}
+			value={draft.value}
+			onInput={(value) => {
+				draft.value = value;
+			}}
 		/>
 	);
 }
 
-export const ADVANCED_CONFIG = "channel_advanced_config";
-
-interface AdvancedConfigPatchFieldProps {
-	name: string;
-	value: string;
-	error: string | null;
-	onInput: (v: string) => void;
-}
-
-export function AdvancedConfigPatchField(field: AdvancedConfigPatchFieldProps): VNode {
-	return (
-		<Disclosure label={t("channels:form.advancedTitle")}>
-			<TextAreaField
-				{...field}
-				label={t("channels:form.advancedLabel")}
-				hint={t("channels:form.advancedHint")}
-				mono
-				rows={6}
-				placeholder={'{"reply_to_message": true}'}
-			/>
-		</Disclosure>
-	);
-}
-
-interface ConnectButtonProps {
-	saving: boolean;
-	/** While it runs; "Connecting…" by default. */
+interface ChannelFormFrameProps {
+	form: ChannelForm;
+	/** Of the button that sends the form. */
+	label: string;
+	/** Of the button while it runs; "Connecting…" by default. */
 	savingLabel?: string;
+	onSubmit: () => void;
 	children: ComponentChildren;
 }
 
-/** Sends the form of a channel. */
-export function ConnectButton({ saving, savingLabel, children }: ConnectButtonProps): VNode {
+/** What each form has in common: the advanced settings, why the server refused, and the button. */
+export function ChannelFormFrame({ form, label, savingLabel, onSubmit, children }: ChannelFormFrameProps): VNode {
+	const saving = form.saving.value;
 	return (
-		<Button type="submit" variant="primary" size="lg" block busy={saving}>
-			{saving ? (savingLabel ?? t("common:status.connecting")) : children}
-		</Button>
+		<form
+			onSubmit={(event) => {
+				event.preventDefault();
+				onSubmit();
+			}}
+			className="flex flex-col gap-4"
+		>
+			<FormErrorsContext.Provider value={form.errors}>
+				{children}
+				<AdvancedConfigPatchField patch={form.advanced} />
+			</FormErrorsContext.Provider>
+			{form.errors.refusal && <ErrorPanel message={form.errors.refusal} />}
+			<Button type="submit" variant="primary" size="lg" block busy={saving}>
+				{saving ? (savingLabel ?? t("common:status.connecting")) : label}
+			</Button>
+		</form>
 	);
 }
 
@@ -217,7 +180,10 @@ export function ChannelSuccess({
 				<Notice tone="neutral" title={t("channels:form.nextSteps")}>
 					<ul className="flex list-disc flex-col gap-1 pl-4">
 						<li>
-							<GuideText text={t("channels:form.discordInvite")} href="https://discord.com/developers/applications" />
+							<GuideText
+								text={t("channels:form.discordInvite")}
+								links={{ link: "https://discord.com/developers/applications" }}
+							/>
 						</li>
 						<li>
 							<GuideText text={t("channels:form.discordDm")} />
@@ -237,192 +203,122 @@ export function ChannelSuccess({
 
 // ── Telegram form ───────────────────────────────────────────
 
-export function TelegramForm({ onConnected, error, setError }: ChannelFormProps): VNode {
-	const [accountId, setAccountId] = useState("");
-	const [token, setToken] = useState("");
-	const [dmPolicy, setDmPolicy] = useState("allowlist");
-	const [allowlist, setAllowlist] = useState("");
-	const [advancedConfig, setAdvancedConfig] = useState("");
-	const [saving, setSaving] = useState(false);
-	const { field, accept } = useFieldErrors();
+export function TelegramForm({ onConnected }: ChannelFormProps): VNode {
+	const accountId = useSignal("");
+	const token = useSignal("");
+	const dmPolicy = useSignal("allowlist");
+	const allowlist = useSignal("");
+	const form = useChannelForm(ChannelType.Telegram);
 
-	function onSubmit(e: Event): void {
-		e.preventDefault();
-		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		setError(null);
-		const right = accept(e.currentTarget as HTMLFormElement, {
-			telegram_bot_username: accountId.trim() ? null : t("channels:validation.usernameRequired"),
-			telegram_bot_token: token.trim() ? null : t("channels:slack.botTokenRequired"),
-			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
-		});
-		if (!(right && advancedPatch.ok)) return;
-		setSaving(true);
-		const allowlistEntries = allowlist
-			.trim()
-			.split(/\n/)
-			.map((s) => s.trim())
-			.filter(Boolean);
-		const config: Record<string, unknown> = {
-			token: token.trim(),
-			dm_policy: dmPolicy,
-			mention_mode: "mention",
-			allowlist: allowlistEntries,
+	function onSubmit(): void {
+		const id = accountId.value.trim();
+		const wrong = {
+			telegram_bot_username: required(id, t("channels:validation.usernameRequired")),
+			telegram_bot_token: required(token.value, t("channels:slack.botTokenRequired")),
 		};
-		Object.assign(config, advancedPatch.value);
-		(
-			addChannel("telegram", accountId.trim(), config) as Promise<{
-				ok?: boolean;
-				error?: { message?: string; detail?: string };
-			}>
-		).then((res) => {
-			setSaving(false);
-			if (res?.ok) {
-				onConnected(accountId.trim(), "telegram");
-			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:add.failedToConnect"));
-			}
-		});
+		if (!form.check(wrong)) return;
+		void form
+			.connect(id, {
+				token: token.value.trim(),
+				dm_policy: dmPolicy.value,
+				mention_mode: "mention",
+				allowlist: entriesOf(allowlist.value),
+			})
+			.then((connected) => {
+				if (connected) onConnected(id, ChannelType.Telegram);
+			});
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-4">
+		<ChannelFormFrame form={form} onSubmit={onSubmit} label={t("channels:add.connectBtn")}>
 			<Guide
 				title={t("channels:add.helpHeading")}
 				steps={[
-					<GuideText text={t("channels:telegram.step1")} href="https://t.me/BotFather" />,
+					{ text: t("channels:telegram.step1"), links: { link: "https://t.me/BotFather" } },
 					t("channels:add.helpStep2"),
 					t("onboarding:channel.step3"),
 				]}
 			/>
-			<TextField
+			<DraftField
 				{...VERBATIM}
-				{...field("telegram_bot_username", setAccountId)}
+				name="telegram_bot_username"
 				label={t("channels:add.botUsernameLabel")}
-				value={accountId}
+				draft={accountId}
 				placeholder={t("channels:add.botUsernamePlaceholder")}
 			/>
-			<TextField
-				{...VERBATIM_SECRET}
-				type="password"
-				mono
-				{...field("telegram_bot_token", setToken)}
+			<SecretField
+				name="telegram_bot_token"
 				label={t("channels:add.botTokenLabel")}
-				value={token}
+				draft={token}
 				placeholder="123456:ABC-DEF..."
 			/>
-			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} recommended />
-			<TextAreaField
+			<DmPolicyField policy={dmPolicy} recommended />
+			<ListArea
 				label={t("onboarding:channel.telegramUsernames")}
 				hint={t("onboarding:channel.usernameHint")}
 				rows={2}
-				value={allowlist}
-				onInput={setAllowlist}
+				draft={allowlist}
 				placeholder={t("channels:form.example", { value: "alice" })}
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
-			{error && <ErrorPanel message={error} />}
-			<ConnectButton saving={saving}>{t("channels:add.connectBtn")}</ConnectButton>
-		</form>
+		</ChannelFormFrame>
 	);
 }
 
 // ── Discord form ────────────────────────────────────────────
 
-function discordInviteUrl(token: string): string {
-	if (!token) return "";
-	const parts = token.split(".");
-	if (parts.length < 3) return "";
-	try {
-		const id = atob(parts[0]);
-		if (!/^\d+$/.test(id)) return "";
-		return `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot&permissions=100352`;
-	} catch {
-		return "";
-	}
-}
+export function DiscordForm({ onConnected }: ChannelFormProps): VNode {
+	const accountId = useSignal("");
+	const token = useSignal("");
+	const dmPolicy = useSignal("allowlist");
+	const allowlist = useSignal("");
+	const channelPatterns = useSignal("");
+	const form = useChannelForm(ChannelType.Discord);
 
-export function DiscordForm({ onConnected, error, setError }: ChannelFormProps): VNode {
-	const [accountId, setAccountId] = useState("");
-	const [token, setToken] = useState("");
-	const [dmPolicy, setDmPolicy] = useState("allowlist");
-	const [allowlist, setAllowlist] = useState("");
-	const [channelPatterns, setChannelPatterns] = useState("");
-	const [advancedConfig, setAdvancedConfig] = useState("");
-	const [saving, setSaving] = useState(false);
-	const { field, accept } = useFieldErrors();
-
-	function onSubmit(e: Event): void {
-		e.preventDefault();
-		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		setError(null);
-		const right = accept(e.currentTarget as HTMLFormElement, {
-			discord_account_id: accountId.trim() ? null : t("channels:form.accountIdRequired"),
-			discord_bot_token: token.trim() ? null : t("channels:slack.botTokenRequired"),
-			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
-		});
-		if (!(right && advancedPatch.ok)) return;
-		setSaving(true);
-		const allowlistEntries = allowlist
-			.trim()
-			.split(/\n/)
-			.map((s) => s.trim())
-			.filter(Boolean);
-		const patternEntries = channelPatterns
-			.trim()
-			.split(/\n/)
-			.map((s) => s.trim())
-			.filter(Boolean);
-		const config: Record<string, unknown> = {
-			token: token.trim(),
-			dm_policy: dmPolicy,
-			mention_mode: "mention",
-			allowlist: allowlistEntries,
+	function onSubmit(): void {
+		const id = accountId.value.trim();
+		const wrong = {
+			discord_account_id: required(id, t("channels:form.accountIdRequired")),
+			discord_bot_token: required(token.value, t("channels:slack.botTokenRequired")),
 		};
-		if (patternEntries.length > 0) config.channel_name_patterns = patternEntries;
-		Object.assign(config, advancedPatch.value);
-		(
-			addChannel("discord", accountId.trim(), config) as Promise<{
-				ok?: boolean;
-				error?: { message?: string; detail?: string };
-			}>
-		).then((res) => {
-			setSaving(false);
-			if (res?.ok) {
-				onConnected(accountId.trim(), "discord");
-			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:add.failedToConnect"));
-			}
+		if (!form.check(wrong)) return;
+		const config: ChannelConfig = {
+			token: token.value.trim(),
+			dm_policy: dmPolicy.value,
+			mention_mode: "mention",
+			allowlist: entriesOf(allowlist.value),
+		};
+		const patterns = entriesOf(channelPatterns.value);
+		if (patterns.length > 0) config.channel_name_patterns = patterns;
+		void form.connect(id, config).then((connected) => {
+			if (connected) onConnected(id, ChannelType.Discord);
 		});
 	}
 
-	const inviteUrl = discordInviteUrl(token);
+	const inviteUrl = discordInviteUrl(token.value);
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-4">
+		<ChannelFormFrame form={form} onSubmit={onSubmit} label={t("channels:add.connectBtn")}>
 			<Guide
 				title={t("channels:discord.guideTitle")}
 				steps={[
-					<GuideText text={t("channels:discord.step1")} href="https://discord.com/developers/applications" />,
-					<GuideText text={t("channels:discord.step2")} />,
-					<GuideText text={t("channels:discord.step3")} />,
-					<GuideText text={t("channels:discord.step4")} />,
-					<GuideText text={t("channels:discord.step5")} />,
+					{ text: t("channels:discord.step1"), links: { link: "https://discord.com/developers/applications" } },
+					t("channels:discord.step2"),
+					t("channels:discord.step3"),
+					t("channels:discord.step4"),
+					t("channels:discord.step5"),
 				]}
 			/>
-			<TextField
+			<DraftField
 				{...VERBATIM}
-				{...field("discord_account_id", setAccountId)}
+				name="discord_account_id"
 				label={t("channels:form.accountId")}
-				value={accountId}
+				draft={accountId}
 				placeholder={t("channels:discord.accountIdPlaceholder")}
 			/>
-			<TextField
-				{...VERBATIM_SECRET}
-				type="password"
-				mono
-				{...field("discord_bot_token", setToken)}
+			<SecretField
+				name="discord_bot_token"
 				label={t("channels:discord.botToken")}
-				value={token}
+				draft={token}
 				placeholder={t("channels:discord.botTokenPlaceholder")}
 			/>
 			{inviteUrl && (
@@ -433,197 +329,134 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 					</ExternalLink>
 				</Notice>
 			)}
-			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} recommended />
-			<TextAreaField
+			<DmPolicyField policy={dmPolicy} recommended />
+			<ListArea
 				label={t("channels:discord.allowedUsers")}
 				hint={t("channels:discord.allowedUsersHint")}
 				rows={2}
-				value={allowlist}
-				onInput={setAllowlist}
+				draft={allowlist}
 				placeholder={t("channels:form.example", { value: "alice" })}
 			/>
-			<TextAreaField
+			<ListArea
 				label={t("channels:discord.channelPatterns")}
 				hint={t("channels:discord.channelPatternsHint")}
 				rows={2}
-				value={channelPatterns}
-				onInput={setChannelPatterns}
+				draft={channelPatterns}
 				placeholder="ticket-*"
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
-			{error && <ErrorPanel message={error} />}
-			<ConnectButton saving={saving}>{t("channels:add.connectBtn")}</ConnectButton>
-		</form>
+		</ChannelFormFrame>
 	);
 }
 
 // ── Nostr form ──────────────────────────────────────────────
 
-export function NostrForm({ onConnected, error, setError }: ChannelFormProps): VNode {
-	const [accountId, setAccountId] = useState("");
-	const [secretKey, setSecretKey] = useState("");
-	const [relays, setRelays] = useState("wss://relay.damus.io, wss://relay.nostr.band, wss://nos.lol");
-	const [dmPolicy, setDmPolicy] = useState("allowlist");
-	const [allowlist, setAllowlist] = useState("");
-	const [advancedConfig, setAdvancedConfig] = useState("");
-	const [saving, setSaving] = useState(false);
-	const { field, accept } = useFieldErrors();
+export function NostrForm({ onConnected }: ChannelFormProps): VNode {
+	const accountId = useSignal("");
+	const secretKey = useSignal("");
+	const relays = useSignal("wss://relay.damus.io, wss://relay.nostr.band, wss://nos.lol");
+	const dmPolicy = useSignal("allowlist");
+	const allowlist = useSignal("");
+	const form = useChannelForm(ChannelType.Nostr);
 
-	function onSubmit(e: Event): void {
-		e.preventDefault();
-		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		setError(null);
-		const right = accept(e.currentTarget as HTMLFormElement, {
-			nostr_account_id: accountId.trim() ? null : t("channels:form.accountIdRequired"),
-			nostr_secret_key: secretKey.trim() ? null : t("channels:nostr.secretKeyRequired"),
-			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
-		});
-		if (!(right && advancedPatch.ok)) return;
-		setSaving(true);
-		const relayList = relays
-			.split(",")
-			.map((r) => r.trim())
-			.filter(Boolean);
-		const allowlistEntries = allowlist
-			.trim()
-			.split(/\n/)
-			.map((s) => s.trim())
-			.filter(Boolean);
-		const config: Record<string, unknown> = {
-			secret_key: secretKey.trim(),
-			relays: relayList,
-			dm_policy: dmPolicy,
-			allowed_pubkeys: allowlistEntries,
+	function onSubmit(): void {
+		const id = accountId.value.trim();
+		const wrong = {
+			nostr_account_id: required(id, t("channels:form.accountIdRequired")),
+			nostr_secret_key: required(secretKey.value, t("channels:nostr.secretKeyRequired")),
 		};
-		Object.assign(config, advancedPatch.value);
-		(
-			addChannel("nostr", accountId.trim(), config) as Promise<{
-				ok?: boolean;
-				error?: { message?: string; detail?: string };
-			}>
-		).then((res) => {
-			setSaving(false);
-			if (res?.ok) {
-				onConnected(accountId.trim(), "nostr");
-			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:form.connectFailed"));
-			}
-		});
+		if (!form.check(wrong)) return;
+		void form
+			.connect(id, {
+				secret_key: secretKey.value.trim(),
+				relays: entriesOf(relays.value, ","),
+				dm_policy: dmPolicy.value,
+				allowed_pubkeys: entriesOf(allowlist.value),
+			})
+			.then((connected) => {
+				if (connected) onConnected(id, ChannelType.Nostr);
+			});
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-4">
+		<ChannelFormFrame form={form} onSubmit={onSubmit} label={t("channels:nostr.connect")}>
 			<Guide
 				title={t("channels:nostr.guideTitle")}
 				steps={[
-					<GuideText text={t("channels:nostr.step1")} />,
-					<GuideText text={t("channels:nostr.step2")} />,
-					<GuideText text={t("channels:nostr.step3")} />,
-					<GuideText text={t("channels:nostr.step4")} />,
+					t("channels:nostr.step1"),
+					t("channels:nostr.step2"),
+					t("channels:nostr.step3"),
+					t("channels:nostr.step4"),
 				]}
 			/>
-			<TextField
+			<DraftField
 				{...VERBATIM}
-				{...field("nostr_account_id", setAccountId)}
+				name="nostr_account_id"
 				label={t("channels:form.accountId")}
-				value={accountId}
+				draft={accountId}
 				placeholder={t("channels:nostr.accountIdPlaceholder")}
 			/>
-			<TextField
-				{...VERBATIM_SECRET}
-				type="password"
-				mono
-				{...field("nostr_secret_key", setSecretKey)}
+			<SecretField
+				name="nostr_secret_key"
 				label={t("channels:nostr.secretKey")}
-				value={secretKey}
+				draft={secretKey}
 				placeholder={t("channels:nostr.secretKeyPlaceholder")}
 			/>
-			<TextField
+			<DraftField
 				mono
 				name="nostr_relays"
 				label={t("channels:nostr.relays")}
-				value={relays}
-				onInput={setRelays}
+				draft={relays}
 				placeholder="wss://relay.damus.io, wss://nos.lol"
 			/>
-			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} />
-			<TextAreaField
+			<DmPolicyField policy={dmPolicy} />
+			<ListArea
 				mono
 				name="nostr_allowed_pubkeys"
 				label={t("channels:nostr.allowedKeys")}
-				value={allowlist}
-				onInput={setAllowlist}
+				draft={allowlist}
 				placeholder={"npub1abc123...\nnpub1def456..."}
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
-			{error && <ErrorPanel message={error} />}
-			<ConnectButton saving={saving}>{t("channels:nostr.connect")}</ConnectButton>
-		</form>
+		</ChannelFormFrame>
 	);
 }
 
 // ── Signal form ──────────────────────────────────────────────
 
-export function SignalForm({ onConnected, error, setError }: ChannelFormProps): VNode {
-	const [account, setAccount] = useState("");
-	const [httpUrl, setHttpUrl] = useState("http://127.0.0.1:8080");
-	const [dmPolicy, setDmPolicy] = useState("allowlist");
-	const [groupPolicy, setGroupPolicy] = useState("disabled");
-	const [allowlist, setAllowlist] = useState("");
-	const [groupAllowlist, setGroupAllowlist] = useState("");
-	const [advancedConfig, setAdvancedConfig] = useState("");
-	const [saving, setSaving] = useState(false);
-	const { field, accept } = useFieldErrors();
+export function SignalForm({ onConnected }: ChannelFormProps): VNode {
+	const account = useSignal("");
+	const httpUrl = useSignal("http://127.0.0.1:8080");
+	const dmPolicy = useSignal("allowlist");
+	const groupPolicy = useSignal("disabled");
+	const allowlist = useSignal("");
+	const groupAllowlist = useSignal("");
+	const form = useChannelForm(ChannelType.Signal);
 
-	function splitLines(value: string): string[] {
-		return value
-			.trim()
-			.split(/\n/)
-			.map((s) => s.trim())
-			.filter(Boolean);
-	}
-
-	function onSubmit(e: Event): void {
-		e.preventDefault();
-		const advancedPatch = parseChannelConfigPatch(advancedConfig);
-		setError(null);
-		const right = accept(e.currentTarget as HTMLFormElement, {
-			signal_account: account.trim() ? null : t("channels:signal.accountRequired"),
-			signal_http_url: httpUrl.trim() ? null : t("channels:signal.daemonRequired"),
-			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
-		});
-		if (!(right && advancedPatch.ok)) return;
-		setSaving(true);
-		const accountId = deriveSignalAccountId(account);
-		const config: Record<string, unknown> = {
-			http_url: httpUrl.trim(),
-			dm_policy: dmPolicy,
-			allowlist: splitLines(allowlist),
-			group_policy: groupPolicy,
-			group_allowlist: splitLines(groupAllowlist),
-			mention_mode: "mention",
-			account: account.trim(),
+	function onSubmit(): void {
+		const wrong = {
+			signal_account: required(account.value, t("channels:signal.accountRequired")),
+			signal_http_url: required(httpUrl.value, t("channels:signal.daemonRequired")),
 		};
-		Object.assign(config, advancedPatch.value);
-		(
-			addChannel("signal", accountId, config) as Promise<{
-				ok?: boolean;
-				error?: { message?: string; detail?: string };
-			}>
-		).then((res) => {
-			setSaving(false);
-			if (res?.ok) {
-				onConnected(accountId, "signal");
-			} else {
-				setError((res?.error && (res.error.message || res.error.detail)) || t("channels:signal.connectFailed"));
-			}
-		});
+		if (!form.check(wrong)) return;
+		const id = deriveSignalAccountId(account.value);
+		void form
+			.connect(id, {
+				http_url: httpUrl.value.trim(),
+				dm_policy: dmPolicy.value,
+				allowlist: entriesOf(allowlist.value),
+				group_policy: groupPolicy.value,
+				group_allowlist: entriesOf(groupAllowlist.value),
+				mention_mode: "mention",
+				account: account.value.trim(),
+			})
+			.then((connected) => {
+				if (connected) onConnected(id, ChannelType.Signal);
+			});
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-4">
+		<ChannelFormFrame form={form} onSubmit={onSubmit} label={t("channels:signal.connect")}>
 			<Notice tone="neutral" title={t("channels:signal.requires")}>
-				<GuideText text={t("channels:signal.intro")} href="https://github.com/AsamK/signal-cli" />
+				<GuideText text={t("channels:signal.intro")} links={{ link: "https://github.com/AsamK/signal-cli" }} />
 				<CodeBlock
 					className="mt-2"
 					label={t("channels:signal.requires")}
@@ -631,51 +464,45 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 					wrap
 				/>
 			</Notice>
-			<TextField
+			<DraftField
 				{...VERBATIM}
-				{...field("signal_account", setAccount)}
+				name="signal_account"
 				label={t("channels:signal.account")}
-				value={account}
+				draft={account}
 				placeholder="+15551234567"
 			/>
-			<TextField
+			<DraftField
 				type="url"
 				mono
-				{...field("signal_http_url", setHttpUrl)}
+				name="signal_http_url"
 				label={t("channels:signal.daemonUrl")}
-				value={httpUrl}
+				draft={httpUrl}
 				placeholder="http://127.0.0.1:8080"
 			/>
-			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} />
-			<SelectField
+			<DmPolicyField policy={dmPolicy} />
+			<ChoiceField
 				label={t("channels:signal.groupPolicy")}
-				value={groupPolicy}
-				onChange={setGroupPolicy}
+				choice={groupPolicy}
 				options={[
 					{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
 					{ value: "allowlist", label: t("channels:signal.groupAllowlistOnly") },
 					{ value: "open", label: t("channels:signal.groupOpen") },
 				]}
 			/>
-			<TextAreaField
+			<ListArea
 				name="signal_allowlist"
 				label={t("channels:form.dmAllowlistLabel")}
 				rows={2}
-				value={allowlist}
-				onInput={setAllowlist}
+				draft={allowlist}
 				placeholder={"+15551234567\n550e8400-e29b-41d4-a716-446655440000"}
 			/>
-			<TextAreaField
+			<ListArea
 				name="signal_group_allowlist"
 				label={t("channels:signal.groupAllowlist")}
 				rows={2}
-				value={groupAllowlist}
-				onInput={setGroupAllowlist}
+				draft={groupAllowlist}
 				placeholder={t("channels:signal.groupIdPlaceholder")}
 			/>
-			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
-			{error && <ErrorPanel message={error} />}
-			<ConnectButton saving={saving}>{t("channels:signal.connect")}</ConnectButton>
-		</form>
+		</ChannelFormFrame>
 	);
 }

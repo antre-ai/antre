@@ -14,9 +14,8 @@ export default {
 
 	// ── Install ─────────────────────────────────────────────
 	installLabel: "Install from a repository",
-	installPlaceholder: "owner/repo or full URL (e.g. anthropics/skills)",
+	installHint: "owner/repo, or the full URL of the repository.",
 	install: "Install",
-	installing: "Installing\u2026",
 	installFailed: "Could not install {{name}}: {{error}}",
 	openFailed: "Could not open the skill: {{error}}",
 
@@ -87,8 +86,10 @@ export default {
 
 	// ── Featured skill descriptions ─────────────────────────
 	installedBadge: "Installed",
-	installedReview_one: "{{source}} installed, with {{count}} skill. Review it, then enable it if you need it.",
-	installedReview_other: "{{source}} installed, with {{count}} skills. Review them, then enable the ones you need.",
+	installedReview_one:
+		"{{source}} installed, with {{count}} skill. Review it in Settings › Skills, then enable it if you need it.",
+	installedReview_other:
+		"{{source}} installed, with {{count}} skills. Review them in Settings › Skills, then enable the ones you need.",
 	exported: "{{source}} exported",
 	exportFailed: "Could not export {{name}}: {{error}}",
 	bundlePath: "Path of the archive",

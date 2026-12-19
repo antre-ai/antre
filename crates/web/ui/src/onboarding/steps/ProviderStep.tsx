@@ -1,7 +1,7 @@
 // ── Provider step (provider config, model selection) ─────────
 
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
@@ -10,6 +10,7 @@ import { ActionCards, type Choice, ChoiceCards, MultiChoiceCards } from "../../c
 import { Field } from "../../components/ui/Field";
 import { Icon } from "../../components/ui/Icon";
 import { SearchInput, TextField } from "../../components/ui/Input";
+import { focusNext } from "../../components/ui/kept-focus";
 import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
@@ -17,7 +18,6 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { formatBytes, formatCompact } from "../../format";
 import { modelVersionScore, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { takeLostFocus } from "../../next-focus";
 import { providerApiKeyHelp } from "../../provider-key-help";
 import { completeProviderOAuth, startProviderOAuth } from "../../provider-oauth";
 import {
@@ -29,6 +29,7 @@ import {
 	validateProviderKey,
 } from "../../provider-validation";
 import { localizeProviderNames } from "../../providers/names";
+import { reasonOf } from "../../refusal";
 import { serverText } from "../../server-text";
 import { ErrorPanel, Step, StepActions } from "../shared";
 import type {
@@ -281,8 +282,9 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 	}, [isExpanded]);
 
 	// The button that opened this screen of the row is gone, and the key has no field here.
-	useEffect(() => {
-		if (isModelSelect || isOAuth || isLocal) takeLostFocus(rowRef.current);
+	const rowId = `onboarding-provider-${provider.name}`;
+	useLayoutEffect(() => {
+		if (isModelSelect || isOAuth || isLocal) focusNext(`#${CSS.escape(rowId)}`);
 	}, [isModelSelect, isOAuth, isLocal]);
 
 	const supportsEndpoint = OPENAI_COMPATIBLE.includes(provider.name);
@@ -321,6 +323,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 	return (
 		<ListRow
 			ref={rowRef}
+			id={rowId}
 			title={provider.displayName}
 			badges={
 				<>
@@ -609,7 +612,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				refreshAcpAgents(() => cancelled);
 			}
 			setLoading(false);
-			if (!res.ok) setError(res.error?.message || t("providers:failedToLoadProviders"));
+			if (!res.ok) setError(reasonOf(res.error, t("providers:failedToLoadProviders")));
 		});
 		return () => {
 			cancelled = true;
@@ -620,9 +623,9 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 	// the row has moved among the configured ones.
 	const openRow = configuring || oauthProvider || localProvider;
 	const lastOpenRow = useRef<string | null>(null);
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (openRow) lastOpenRow.current = openRow;
-		else if (lastOpenRow.current) takeLostFocus(document.getElementById(configureButtonId(lastOpenRow.current)));
+		else if (lastOpenRow.current) focusNext(`#${CSS.escape(configureButtonId(lastOpenRow.current))}`);
 	}, [openRow, providers]);
 
 	useEffect(() => {
@@ -735,7 +738,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				const saveRes = await saveProviderKey(p.name, keyVal, endpointVal, modelVal);
 				if (!saveRes?.ok) {
 					setPhase("form");
-					setError((saveRes?.error as { message?: string })?.message || t("common:errors.credentialsSaveFailed"));
+					setError(reasonOf(saveRes?.error, t("common:errors.credentialsSaveFailed")));
 					return;
 				}
 				setProviderModels(result.models || []);
@@ -743,7 +746,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			})
 			.catch((err: Error) => {
 				setPhase("form");
-				setError(err?.message || t("common:errors.validationFailed"));
+				setError(reasonOf(err, t("common:errors.validationFailed")));
 			});
 	}
 
@@ -794,14 +797,14 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				const res = await saveProviderKey(providerName, keyVal, endpointVal, modelVal);
 				if (!res?.ok) {
 					setSavingModels(false);
-					setError((res?.error as { message?: string })?.message || t("common:errors.credentialsSaveFailed"));
+					setError(reasonOf(res?.error, t("common:errors.credentialsSaveFailed")));
 					return false;
 				}
 			}
 			const res = await sendRpc("providers.save_models", { provider: providerName, models: modelIds });
 			if (!res?.ok) {
 				setSavingModels(false);
-				setError((res?.error as { message?: string })?.message || t("common:errors.modelPrefsFailed"));
+				setError(reasonOf(res?.error, t("common:errors.modelPrefsFailed")));
 				return false;
 			}
 			if (modelIds.length > 0) localStorage.setItem("antre-model", modelIds[0]);
@@ -811,7 +814,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			return true;
 		} catch (err) {
 			setSavingModels(false);
-			setError((err as Error)?.message || t("common:errors.credentialsSaveFailed"));
+			setError(reasonOf(err, t("common:errors.credentialsSaveFailed")));
 			return false;
 		}
 	}
@@ -836,7 +839,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			.then(async (res: { ok?: boolean; error?: { message?: string } } | null) => {
 				if (!res?.ok) {
 					setPhase("form");
-					setError(res?.error?.message || t("common:errors.credentialsSaveFailed"));
+					setError(reasonOf(res?.error, t("common:errors.credentialsSaveFailed")));
 					return;
 				}
 				if (modelVal) {
@@ -865,7 +868,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			})
 			.catch((err: Error) => {
 				setPhase("form");
-				setError(err?.message || t("common:errors.credentialsSaveFailed"));
+				setError(reasonOf(err, t("common:errors.credentialsSaveFailed")));
 			});
 	}
 
@@ -966,10 +969,10 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 					onOAuthAuthenticated(providerName);
 					return;
 				}
-				setError(res?.error?.message || t("common:errors.oauthCallbackFailed"));
+				setError(reasonOf(res?.error, t("common:errors.oauthCallbackFailed")));
 			})
 			.catch((err: Error) => {
-				setError(err?.message || t("common:errors.oauthCallbackFailed"));
+				setError(reasonOf(err, t("common:errors.oauthCallbackFailed")));
 			})
 			.finally(() => {
 				setOauthSubmitting(false);
@@ -980,7 +983,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 		setLocalProvider(p.name);
 		sendRpc<SysInfo>("providers.local.system_info", {}).then((sysRes) => {
 			if (!sysRes?.ok) {
-				setError((sysRes?.error as { message?: string })?.message || t("common:errors.systemInfoFailed"));
+				setError(reasonOf(sysRes?.error, t("common:errors.systemInfoFailed")));
 				setLocalProvider(null);
 				return;
 			}
@@ -1004,7 +1007,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				setLocalModels([]);
 				setValidationResults((prev) => ({ ...prev, [provName!]: { ok: true, message: null } }));
 				refreshProviders();
-			} else setError((res?.error as { message?: string })?.message || t("common:errors.configureModelFailed"));
+			} else setError(reasonOf(res?.error, t("common:errors.configureModelFailed")));
 		});
 	}
 

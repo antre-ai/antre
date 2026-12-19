@@ -6,7 +6,7 @@ import { Chip } from "../../components/ui/Chip";
 import { formatBytes } from "../../format";
 import { useTranslation } from "../../i18n";
 import { getPendingAttachments, type PendingAttachment, removePendingAttachments } from "../../media-drop";
-import { keepFocus } from "./keep-focus";
+import { keepFocusAfter } from "./keep-focus-after";
 
 /** A picture too large to be sent inline still has a thumbnail. */
 function useThumbnail({ dataUrl, mimeType, file }: PendingAttachment): string | undefined {
@@ -31,7 +31,7 @@ function Attachment({ attachment }: { attachment: PendingAttachment }): VNode {
 				icon={thumbnail ? <img className="composer-attachments__thumb" src={thumbnail} alt={name} /> : "file"}
 				title={`${name} · ${mimeType} · ${size}`}
 				removeLabel={`${t("actions.remove")} ${name}`}
-				onRemove={() => void keepFocus(() => removePendingAttachments([attachment]))}
+				onRemove={() => void keepFocusAfter(() => removePendingAttachments([attachment]))}
 			>
 				<span className="flex min-w-0 gap-1">
 					<span className="truncate">{name}</span>

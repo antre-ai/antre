@@ -134,6 +134,8 @@ export default {
 		TAILSCALE_MODE_INVALID: "Invalid Tailscale mode.",
 		TAILSCALE_CONFIG_INVALID: "Invalid Tailscale settings.",
 		TAILSCALE_CONFIGURE_FAILED: "Could not set up Tailscale.",
+		NGROK_CONFIG_INVALID: "Paste your ngrok token first.",
+		CLOUDFLARE_TUNNEL_CONFIG_INVALID: "Paste your Cloudflare token first.",
 		MCP_LIST_FAILED: "Could not load the MCP servers.",
 		IMAGE_CACHE_DELETE_FAILED: "Could not delete the image.",
 		IMAGE_CACHE_PRUNE_FAILED: "Could not delete the images.",

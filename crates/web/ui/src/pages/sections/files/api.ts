@@ -1,5 +1,5 @@
-import { localizedApiErrorMessage } from "../../../helpers";
 import { t } from "../../../i18n";
+import { fetchAnswer, responseReason } from "../../../refusal";
 import { parentPath } from "./paths";
 
 export type FileEntryKind = "file" | "directory" | "other";
@@ -34,19 +34,8 @@ function pathHeader(path: string): string {
 	return `base64url:${btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")}`;
 }
 
-async function responseError(response: Response, fallback: string): Promise<FilesApiError> {
-	const text = (await response.text().catch(() => "")).trim();
-	let message = text || fallback;
-	try {
-		message = localizedApiErrorMessage(JSON.parse(text), fallback);
-	} catch {
-		// A plain text answer is already suitable for display.
-	}
-	return new FilesApiError(response.status, message);
-}
-
 async function requireOk(response: Response, fallback: string): Promise<Response> {
-	if (!response.ok) throw await responseError(response, fallback);
+	if (!response.ok) throw new FilesApiError(response.status, await responseReason(response, fallback));
 	return response;
 }
 
@@ -54,16 +43,8 @@ export function isConflict(error: unknown): error is FilesApiError {
 	return error instanceof FilesApiError && error.status === 409;
 }
 
-/** Why a request failed, for the page. `fetch` itself only fails with the words of the browser, in English. */
-export function failureReason(error: unknown): string {
-	if (error instanceof TypeError || !(error instanceof Error) || !error.message) {
-		return t("common:errors.serverUnreachableHint");
-	}
-	return error.message;
-}
-
 export async function listEntries(path: string, signal?: AbortSignal): Promise<FileEntriesResponse> {
-	const response = await fetch("/api/files/entries", {
+	const response = await fetchAnswer("/api/files/entries", {
 		headers: { "X-Antre-File-Path": pathHeader(path) },
 		signal,
 	});
@@ -87,7 +68,7 @@ export async function uploadFile(path: string, file: File, overwrite = false, si
 		"X-Antre-File-Path": pathHeader(path),
 	};
 	if (overwrite) headers["X-Antre-Overwrite"] = "true";
-	const response = await fetch("/api/files/content", {
+	const response = await fetchAnswer("/api/files/content", {
 		method: "PUT",
 		headers,
 		body: file,
@@ -97,7 +78,7 @@ export async function uploadFile(path: string, file: File, overwrite = false, si
 }
 
 export async function downloadFile(path: string): Promise<Response> {
-	const response = await fetch("/api/files/content", {
+	const response = await fetchAnswer("/api/files/content", {
 		headers: { "X-Antre-File-Path": pathHeader(path) },
 	});
 	return requireOk(response, t("settings:files.downloadFailed"));
@@ -127,7 +108,7 @@ export async function bufferDownload(response: Response, maxBytes: number): Prom
 }
 
 export async function createDirectory(path: string): Promise<void> {
-	const response = await fetch("/api/files/directories", {
+	const response = await fetchAnswer("/api/files/directories", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ path }),
@@ -136,7 +117,7 @@ export async function createDirectory(path: string): Promise<void> {
 }
 
 export async function moveEntry(source: string, destination: string, overwrite = false): Promise<void> {
-	const response = await fetch("/api/files/move", {
+	const response = await fetchAnswer("/api/files/move", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ source, destination, overwrite }),
@@ -145,7 +126,7 @@ export async function moveEntry(source: string, destination: string, overwrite =
 }
 
 export async function deleteEntry(path: string, recursive: boolean): Promise<void> {
-	const response = await fetch("/api/files/entries", {
+	const response = await fetchAnswer("/api/files/entries", {
 		method: "DELETE",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ path, recursive }),

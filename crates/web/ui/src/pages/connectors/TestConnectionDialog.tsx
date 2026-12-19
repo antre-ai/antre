@@ -7,8 +7,9 @@ import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
 import { useTranslation } from "../../i18n";
+import { reasonOf } from "../../refusal";
 import type { ConnectorAccount, ConnectorCalendar } from "../../types/connector";
-import { connectorRpc, errorText } from "./rpc";
+import { connectorRpc } from "./rpc";
 
 interface TestConnectionDialogProps {
 	account: ConnectorAccount;
@@ -39,7 +40,7 @@ export function TestConnectionDialog({ account, onClose }: TestConnectionDialogP
 				}
 			})
 			.catch((caught: unknown) => {
-				if (active) setError(errorText(caught));
+				if (active) setError(reasonOf(caught));
 			});
 		return () => {
 			active = false;

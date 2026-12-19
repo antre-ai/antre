@@ -5,19 +5,17 @@ import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 
 import {
-	addChannel,
 	deriveMatrixAccountId,
 	fetchChannelStatus,
 	MATRIX_DEFAULT_HOMESERVER,
 	MATRIX_DOCS_URL,
 	matrixAuthModeGuidance,
+	matrixCredentialError,
 	matrixCredentialLabel,
 	matrixCredentialPlaceholder,
 	normalizeMatrixAuthMode,
 	normalizeMatrixOtpCooldown,
 	normalizeMatrixOwnershipMode,
-	parseChannelConfigPatch,
-	validateChannelFields,
 } from "../../../channel-utils";
 import { RichText } from "../../../components/RichText";
 import { ExternalLink } from "../../../components/ui/ExternalLink";
@@ -25,14 +23,19 @@ import { Notice } from "../../../components/ui/Notice";
 import { SelectField } from "../../../components/ui/Select";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
-import { ChannelType, type RpcError, type RpcResponse } from "../../../types";
-import { type Channel, type ChannelConfig, ConnectionModeHint, loadChannels, showAddMatrix } from "../../ChannelsPage";
-import { ChannelDialog, GuideSteps } from "../ChannelDialog";
+import { reasonOf } from "../../../refusal";
+import { ChannelType, type RpcResponse } from "../../../types";
 import {
-	ADVANCED_FIELD,
-	AdvancedConfigPatchField,
+	type Channel,
+	type ChannelConfig,
+	ConnectionModeHint,
+	finishDialog,
+	loadChannels,
+	openDialog,
+} from "../../ChannelsPage";
+import { GuideSteps } from "../ChannelDialog";
+import {
 	AllowlistField,
-	applyModelToConfig,
 	ChannelModelField,
 	DmPolicyField,
 	DraftField,
@@ -41,7 +44,8 @@ import {
 	SecretField,
 	SenderAllowlistField,
 } from "../ChannelFields";
-import { failureReason, useFormErrors } from "../form-errors";
+import { ConnectDialog } from "../ConnectDialog";
+import { required, useChannelForm } from "../channel-form";
 import { MatrixAutoJoinField, MatrixEncryptionNotice, MatrixOwnershipField, MatrixPinFields } from "../MatrixFields";
 
 const SIGN_IN_PATIENCE_MS = 120_000;
@@ -57,10 +61,7 @@ interface PendingSignIn {
 const pendingSignIn: Signal<PendingSignIn | null> = signal(null);
 
 export function AddMatrixModal(): VNode {
-	const errors = useFormErrors();
-	const saving = useSignal(false);
-	const addModel = useSignal("");
-	const addAccount = useSignal("");
+	const form = useChannelForm(ChannelType.Matrix);
 	const dmPolicy = useSignal("allowlist");
 	const roomPolicy = useSignal("allowlist");
 	const mentionMode = useSignal("mention");
@@ -69,6 +70,7 @@ export function AddMatrixModal(): VNode {
 	const roomAllowlistItems = useSignal<string[]>([]);
 	const homeserverDraft = useSignal(MATRIX_DEFAULT_HOMESERVER);
 	const authModeDraft = useSignal("oidc");
+	const authMode = authModeDraft.value;
 	const userIdDraft = useSignal("");
 	const credentialDraft = useSignal("");
 	const deviceDisplayNameDraft = useSignal("");
@@ -78,7 +80,6 @@ export function AddMatrixModal(): VNode {
 	const attempt = useRef(0);
 	const otpSelfApprovalDraft = useSignal(true);
 	const otpCooldownDraft = useSignal("300");
-	const advancedConfigPatch = useSignal("");
 
 	function stopWaiting(): void {
 		attempt.current++;
@@ -89,12 +90,9 @@ export function AddMatrixModal(): VNode {
 
 	function onSignedIn(): void {
 		pendingSignIn.value = null;
-		const openForAnother = showAddMatrix.value && !oidcWaiting.value;
-		if (!openForAnother) {
-			showAddMatrix.value = false;
-			resetForm();
-		}
-		loadChannels();
+		const openForAnother = openDialog.value === ChannelType.Matrix && !oidcWaiting.value;
+		if (openForAnother) loadChannels();
+		else finishDialog(ChannelType.Matrix);
 	}
 
 	const signIn = pendingSignIn.value;
@@ -103,7 +101,7 @@ export function AddMatrixModal(): VNode {
 		const timer = setInterval(() => {
 			if (Date.now() > signIn.until) {
 				pendingSignIn.value = null;
-				if (oidcWaiting.value) errors.refuse(t("channels:matrix.oidcTimedOut"));
+				if (oidcWaiting.value) form.errors.refuse(t("channels:matrix.oidcTimedOut"));
 				stopWaiting();
 				return;
 			}
@@ -118,99 +116,43 @@ export function AddMatrixModal(): VNode {
 		return () => clearInterval(timer);
 	}, [signIn]);
 
-	function resetForm(): void {
-		stopWaiting();
-		addModel.value = "";
-		addAccount.value = "";
-		dmPolicy.value = "allowlist";
-		roomPolicy.value = "allowlist";
-		mentionMode.value = "mention";
-		autoJoin.value = "always";
-		userAllowlistItems.value = [];
-		roomAllowlistItems.value = [];
-		homeserverDraft.value = MATRIX_DEFAULT_HOMESERVER;
-		authModeDraft.value = "oidc";
-		userIdDraft.value = "";
-		credentialDraft.value = "";
-		deviceDisplayNameDraft.value = "";
-		ownershipModeDraft.value = "antre_owned";
-		otpSelfApprovalDraft.value = true;
-		otpCooldownDraft.value = "300";
-		advancedConfigPatch.value = "";
+	async function startSignIn(accountId: string, config: ChannelConfig): Promise<void> {
+		const started = ++attempt.current;
+		form.saving.value = true;
+		const res = await sendRpc<{ auth_url?: string }>("channels.oauth_start", {
+			account_id: accountId,
+			homeserver: config.homeserver,
+			redirect_uri: `${window.location.origin}/auth/callback`,
+			config: form.settings(config),
+		});
+		form.saving.value = false;
+		// Cancelled, or the page was left, before the server answered.
+		if (attempt.current !== started) return;
+		if (res?.ok && res.payload?.auth_url) {
+			oidcWaiting.value = true;
+			window.open(res.payload.auth_url, "_blank", "noopener");
+			pendingSignIn.value = { accountId, until: Date.now() + SIGN_IN_PATIENCE_MS };
+		} else {
+			form.errors.refuse(reasonOf(res?.error, t("common:errors.oidcStartFailed")));
+		}
 	}
 
 	function onSubmit(): void {
-		const authMode = normalizeMatrixAuthMode(authModeDraft.value);
 		const credential = credentialDraft.value.trim();
 		const homeserver = homeserverDraft.value.trim();
 		const userId = userIdDraft.value.trim();
-		if (!homeserver) {
-			errors.blame("homeserver", t("channels:matrix.homeserverRequired"));
-			return;
-		}
+		const byPassword = authMode === "password";
+		const wrong = {
+			homeserver: required(homeserver, t("channels:matrix.homeserverRequired")),
+			userId: byPassword ? required(userId, t("channels:matrix.userIdRequiredForPassword")) : null,
+			credential: authMode === "oidc" ? null : required(credential, matrixCredentialError(authMode)),
+		};
+		if (!form.check(wrong)) return;
 		const accountId = deriveMatrixAccountId({ userId, homeserver });
-		const v = validateChannelFields(ChannelType.Matrix, accountId, credential, {
-			matrixAuthMode: authMode,
-			matrixUserId: userId,
-		});
-		if (!v.valid) {
-			errors.blame(v.field, v.error);
-			return;
-		}
-		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
-		if (!advancedPatch.ok) {
-			errors.blame(ADVANCED_FIELD, advancedPatch.error);
-			return;
-		}
-		errors.clear();
-		saving.value = true;
-
-		if (authMode === "oidc") {
-			const redirectUri = `${window.location.origin}/auth/callback`;
-			const oidcConfig: ChannelConfig = {
-				homeserver,
-				ownership_mode: normalizeMatrixOwnershipMode(ownershipModeDraft.value),
-				dm_policy: dmPolicy.value,
-				room_policy: roomPolicy.value,
-				mention_mode: mentionMode.value,
-				auto_join: autoJoin.value,
-				user_allowlist: userAllowlistItems.value,
-				room_allowlist: roomAllowlistItems.value,
-				otp_self_approval: otpSelfApprovalDraft.value,
-				otp_cooldown_secs: normalizeMatrixOtpCooldown(otpCooldownDraft.value),
-			};
-			if (deviceDisplayNameDraft.value.trim()) oidcConfig.device_display_name = deviceDisplayNameDraft.value.trim();
-			applyModelToConfig(oidcConfig, addModel.value, addAccount.value);
-			Object.assign(oidcConfig, advancedPatch.value);
-			const started = ++attempt.current;
-			sendRpc("channels.oauth_start", {
-				account_id: accountId,
-				homeserver,
-				redirect_uri: redirectUri,
-				config: oidcConfig,
-			}).then((res) => {
-				const r = res as {
-					ok?: boolean;
-					payload?: { auth_url?: string };
-					error?: RpcError;
-				};
-				saving.value = false;
-				// Cancelled, or the page was left, before the server answered.
-				if (attempt.current !== started) return;
-				if (r?.ok && r.payload?.auth_url) {
-					oidcWaiting.value = true;
-					window.open(r.payload.auth_url, "_blank", "noopener");
-					pendingSignIn.value = { accountId, until: Date.now() + SIGN_IN_PATIENCE_MS };
-				} else {
-					errors.refuse(failureReason(r?.error, t("common:errors.oidcStartFailed")));
-				}
-			});
-			return;
-		}
-
-		const addConfig: ChannelConfig = {
+		const config: ChannelConfig = {
 			homeserver,
-			ownership_mode: authMode === "password" ? normalizeMatrixOwnershipMode(ownershipModeDraft.value) : "user_managed",
+			ownership_mode:
+				authMode === "access_token" ? "user_managed" : normalizeMatrixOwnershipMode(ownershipModeDraft.value),
 			dm_policy: dmPolicy.value,
 			room_policy: roomPolicy.value,
 			mention_mode: mentionMode.value,
@@ -220,48 +162,32 @@ export function AddMatrixModal(): VNode {
 			otp_self_approval: otpSelfApprovalDraft.value,
 			otp_cooldown_secs: normalizeMatrixOtpCooldown(otpCooldownDraft.value),
 		};
-		if (authMode === "password") {
-			addConfig.password = credential;
-		} else {
-			addConfig.access_token = credential;
+		if (deviceDisplayNameDraft.value.trim()) config.device_display_name = deviceDisplayNameDraft.value.trim();
+		if (authMode === "oidc") {
+			void startSignIn(accountId, config);
+			return;
 		}
-		if (userId) addConfig.user_id = userId;
-		if (deviceDisplayNameDraft.value.trim()) addConfig.device_display_name = deviceDisplayNameDraft.value.trim();
-		applyModelToConfig(addConfig, addModel.value, addAccount.value);
-		Object.assign(addConfig, advancedPatch.value);
-		addChannel(ChannelType.Matrix, accountId, addConfig).then((res: unknown) => {
-			saving.value = false;
-			const r = res as { ok?: boolean; error?: RpcError } | undefined;
-			if (r?.ok) {
-				showAddMatrix.value = false;
-				resetForm();
-				loadChannels();
-			} else {
-				errors.refuse(failureReason(r?.error, t("common:errors.matrixFailed")));
-			}
+		if (byPassword) config.password = credential;
+		else config.access_token = credential;
+		if (userId) config.user_id = userId;
+		void form.connect(accountId, config).then((connected) => {
+			if (connected) finishDialog(ChannelType.Matrix);
 		});
 	}
 
-	const authMode = authModeDraft.value;
-	const submitLabel = saving.value
-		? t("common:status.connecting")
-		: oidcWaiting.value
-			? t("channels:matrix.waitingOidc")
-			: authMode === "oidc"
-				? t("channels:matrix.authOidcBtn")
-				: t("channels:matrix.connect");
+	const signInLabel =
+		authMode === "oidc"
+			? t(oidcWaiting.value ? "channels:matrix.waitingOidc" : "channels:matrix.authOidcBtn")
+			: undefined;
 
 	return (
-		<ChannelDialog
-			open={showAddMatrix.value}
-			onClose={() => {
-				showAddMatrix.value = false;
-				stopWaiting();
-			}}
+		<ConnectDialog
+			type={ChannelType.Matrix}
 			title={t("channels:matrix.connect")}
-			submitLabel={submitLabel}
-			busy={saving.value || oidcWaiting.value}
-			errors={errors}
+			form={form}
+			submitLabel={signInLabel}
+			waiting={oidcWaiting.value}
+			onClose={stopWaiting}
 			onSubmit={onSubmit}
 		>
 			<Notice tone="neutral" title={t("channels:matrix.connectTitle")}>
@@ -339,7 +265,7 @@ export function AddMatrixModal(): VNode {
 			<MentionModeField type={ChannelType.Matrix} policy={mentionMode} />
 			<MatrixAutoJoinField policy={autoJoin} />
 			<MatrixPinFields selfApproval={otpSelfApprovalDraft} cooldown={otpCooldownDraft} />
-			<ChannelModelField model={addModel} account={addAccount} />
+			<ChannelModelField model={form.model} account={form.account} />
 			<SenderAllowlistField type={ChannelType.Matrix} items={userAllowlistItems} />
 			<AllowlistField
 				label={t("channels:matrix.roomAllowlist")}
@@ -347,7 +273,6 @@ export function AddMatrixModal(): VNode {
 				example="!room:matrix.org"
 				preserveAt
 			/>
-			<AdvancedConfigPatchField patch={advancedConfigPatch} />
-		</ChannelDialog>
+		</ConnectDialog>
 	);
 }

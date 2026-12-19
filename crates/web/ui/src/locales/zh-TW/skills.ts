@@ -14,9 +14,8 @@ export default {
 
 	// ── Install ─────────────────────────────────────────────
 	installLabel: "從儲存庫安裝",
-	installPlaceholder: "owner/repo 或完整 URL（例如 anthropics/skills）",
+	installHint: "owner/repo 或儲存庫的完整 URL。",
 	install: "安裝",
-	installing: "正在安裝…",
 	installFailed: "無法安裝 {{name}}：{{error}}",
 	openFailed: "無法開啟技能：{{error}}",
 
@@ -86,8 +85,8 @@ export default {
 
 	// ── Featured skill descriptions ─────────────────────────
 	installedBadge: "已安裝",
-	installedReview_one: "已安裝 {{source}}，包含 {{count}} 個技能。請先檢查，再啟用你需要的技能。",
-	installedReview_other: "已安裝 {{source}}，包含 {{count}} 個技能。請先檢查，再啟用你需要的技能。",
+	installedReview_one: "已安裝 {{source}}，包含 {{count}} 個技能。請先在「設定 › 技能」中檢查，再啟用你需要的技能。",
+	installedReview_other: "已安裝 {{source}}，包含 {{count}} 個技能。請先在「設定 › 技能」中檢查，再啟用你需要的技能。",
 	exported: "已匯出 {{source}}",
 	exportFailed: "無法匯出 {{name}}：{{error}}",
 	bundlePath: "封存檔的路徑",

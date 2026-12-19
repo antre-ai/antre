@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { refusalReason } from "../../rpc-error";
+import { reasonOf } from "../../refusal";
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -85,7 +85,7 @@ export function webhookAddress(webhook: Webhook): string {
 export function loadWebhooks(): void {
 	sendRpc("webhooks.list", {}).then((res) => {
 		if (res?.ok) webhooks.value = (res.payload as Webhook[]) || [];
-		webhooksError.value = res?.ok ? null : t("settings:webhooks.loadFailed", { error: refusalReason(res?.error) });
+		webhooksError.value = res?.ok ? null : t("settings:webhooks.loadFailed", { error: reasonOf(res?.error) });
 	});
 }
 
@@ -96,7 +96,7 @@ export function openDeliveries(webhookId: string): void {
 	sendRpc("webhooks.deliveries", { webhookId, limit: 50, offset: 0 }).then((res) => {
 		if (openedWebhook.value !== webhookId) return;
 		if (res?.ok) deliveries.value = (res.payload as Delivery[]) || [];
-		else deliveriesError.value = t("settings:webhooks.deliveriesFailed", { error: refusalReason(res?.error) });
+		else deliveriesError.value = t("settings:webhooks.deliveriesFailed", { error: reasonOf(res?.error) });
 	});
 }
 

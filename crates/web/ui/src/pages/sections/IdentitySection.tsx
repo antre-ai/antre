@@ -18,13 +18,13 @@ import * as gon from "../../gon";
 import { refresh as refreshGon } from "../../gon";
 import { setLocale, t } from "../../i18n";
 import { updateIdentity } from "../../identity-utils";
-import type { IdentityData, RpcResponse } from "./_shared";
-import { identity, loading, refusalText, rerender } from "./_shared";
+import { reasonOf, withReason } from "../../refusal";
+import { type IdentityData, identity, loading, type RpcResponse, rerender } from "./_shared";
 
 function UserNameSection(): VNode {
 	const id = identity.value;
 	const [userName, setUserName] = useState(id?.user_name || "");
-	const save = useSaveState(t("settings:identity.yourNameTitle"));
+	const save = useSaveState();
 	const editingRef = useRef(false);
 
 	useEffect(() => {
@@ -58,7 +58,7 @@ function UserNameSection(): VNode {
 				setUserName(payload?.user_name || "");
 				save.flashSaved();
 			} else {
-				save.setError(refusalText(res, t("common:errors.saveFailed")));
+				save.setError(withReason(t("settings:identity.yourNameNotSaved"), res?.error));
 			}
 		});
 	}
@@ -101,7 +101,7 @@ function LanguageSection(): VNode {
 				if (language === "auto") localStorage.removeItem("antre-locale");
 				save.flashSaved();
 			})
-			.catch((err: Error) => save.setError(err?.message || t("common:errors.languageFailed")))
+			.catch((err: Error) => save.setError(reasonOf(err, t("common:errors.languageFailed"))))
 			.finally(() => {
 				save.setSaving(false);
 				// The texts outside this section follow the new language too.

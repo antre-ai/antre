@@ -11,6 +11,7 @@ export default {
 	confirmRemove: "移除项目“{{name}}”？",
 	confirmRemoveText: "其系统提示词、命令和沙盒设置将会丢失，其会话也不再与它关联。文件夹及其中的文件不会改变。",
 	confirmRemoveButton: "移除项目",
+	removeFailed: "无法移除项目：{{error}}",
 	confirmClearAll_one: "从 Antre 移除唯一的项目？",
 	confirmClearAll_other: "从 Antre 移除这 {{count}} 个项目？",
 	confirmClearAllText: "其系统提示词、命令和沙盒设置将会丢失。文件夹及其中的文件不会改变。",
@@ -20,6 +21,7 @@ export default {
 	detected_one: "已添加 {{count}} 个项目",
 	detected_other: "已添加 {{count}} 个项目",
 	detectedNone: "没有发现新项目",
+	detectFailed: "无法查找项目：{{error}}",
 	clearAll: "移除所有项目",
 	autoDetectTooltip: "在常用文件夹中查找 git 仓库，并将其添加为项目",
 	pathInput: {

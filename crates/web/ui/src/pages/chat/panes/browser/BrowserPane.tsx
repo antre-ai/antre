@@ -252,11 +252,9 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 				</div>
 			) : null}
 			{error ? (
-				<div className="side-pane__notice">
-					<Notice tone="error" compact>
-						{error}
-					</Notice>
-				</div>
+				<Notice className="side-pane__notice" tone="error" compact>
+					{error}
+				</Notice>
 			) : null}
 			<div className="side-pane__body side-browser__stage">
 				{state === "connecting" ? <Loading block /> : null}

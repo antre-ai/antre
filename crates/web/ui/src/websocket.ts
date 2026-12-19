@@ -20,8 +20,7 @@ import { handleApprovalRequested, handleApprovalResolved, refreshPendingApproval
 import { handleQuestionRequested, handleQuestionResolved, refreshPendingQuestions } from "./stores/question-store";
 import { handleSessionRow, refreshSessionRows } from "./stores/session-row-store";
 import { sessionStore } from "./stores/session-store";
-import type { ConnectOptions } from "./ws-connect";
-import { connectWs, forceReconnect, subscribeEvents } from "./ws-connect";
+import { type ConnectOptions, connectWs, forceReconnect, subscribeEvents } from "./ws-connect";
 
 // ── Handler imports from ws/ sub-modules ─────────────────────
 
@@ -48,6 +47,7 @@ import {
 // ── Types ────────────────────────────────────────────────────
 
 import { t } from "./i18n";
+import { reasonOf } from "./refusal";
 import { startLearningNotifications } from "./stores/learning-store";
 import type { StreamMeta, WsFrame } from "./types/ws-events";
 
@@ -182,7 +182,7 @@ const connectOpts: ConnectOptions = {
 	},
 	onHandshakeFailed: (frame) => {
 		setStatus("", "chat:ws.handshakeFailedStatus");
-		const reason = frame.error?.message || t("common:errors.unknown");
+		const reason = reasonOf(frame.error);
 		chatAddMsg("error", t("chat:ws.handshakeFailed", { reason }));
 	},
 	onDisconnected: (wasConnected: boolean) => {

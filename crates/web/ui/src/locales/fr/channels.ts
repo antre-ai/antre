@@ -66,7 +66,6 @@ export default {
 		botUsernamePlaceholder: "ex. mon_assistant_bot",
 		botTokenLabel: "Jeton du bot (fourni par @BotFather)",
 		connectBtn: "Connecter le bot",
-		failedToConnect: "Impossible de connecter le bot.",
 	},
 
 	// ── Edit channel modal ──────────────────────────────────
@@ -146,7 +145,6 @@ export default {
 	},
 	matrix: {
 		homeserverRequired: "Saisissez l’URL du homeserver.",
-		connectFailed: "Impossible de connecter Matrix.",
 		connectTitle: "Connectez un compte Matrix pour le bot",
 		stepHomeserver: "Pour un compte matrix.org, gardez le homeserver <code>{{url}}</code>",
 		stepPassword:
@@ -282,7 +280,6 @@ export default {
 		startAgain: "Recommencer",
 		startAgainHint:
 			"WhatsApp a refusé le code. S’il en envoie un autre, il s’affichera ici. Sinon, recommencez avec un autre ID de compte : « {{name}} » ne pourra resservir qu’après un redémarrage d’Antre.",
-		startFailed: "Impossible de démarrer l’appairage.",
 		qrRefresh: "Le QR code se renouvelle automatiquement. Gardez cette fenêtre ouverte.",
 		modalStep1: "Choisissez un ID de compte ci-dessous : le nom que vous voulez",
 	},
@@ -290,7 +287,6 @@ export default {
 		botTokenRequired: "Saisissez le jeton du bot.",
 		appTokenRequired: "Saisissez le jeton d’application, dont le mode Socket a besoin.",
 		signingSecretRequired: "Saisissez le secret de signature, dont l’Events API a besoin.",
-		connectFailed: "Impossible de connecter Slack.",
 		guideTitle: "Comment configurer un bot Slack",
 		guide1: "Allez sur <link>api.slack.com/apps</link> et créez une application",
 		guide2:
@@ -443,7 +439,6 @@ export default {
 	signal: {
 		accountRequired: "Saisissez le compte Signal (numéro de téléphone).",
 		daemonRequired: "Saisissez l’URL du démon signal-cli.",
-		connectFailed: "Impossible de connecter Signal.",
 		requires: "A besoin de signal-cli",
 		intro:
 			"Signal a besoin d’un démon <link>signal-cli</link> en marche, avec JSON-RPC sur HTTP activé. Installez-le, enregistrez ou associez votre compte Signal, puis lancez le démon :",
@@ -500,7 +495,6 @@ export default {
 	validation: {
 		usernameRequired: "Saisissez le nom d’utilisateur du bot.",
 		appIdRequired: "Saisissez l’App ID.",
-		tailscaleError: "Impossible d’activer Tailscale Funnel : {{error}}",
 		appIdFirst: "Saisissez d’abord l’App ID ou l’ID du compte.",
 	},
 };

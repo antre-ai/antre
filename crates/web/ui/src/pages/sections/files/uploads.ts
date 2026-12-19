@@ -1,4 +1,5 @@
-import { createDirectory, failureReason, isConflict, uploadFile } from "./api";
+import { reasonOf } from "../../../refusal";
+import { createDirectory, isConflict, uploadFile } from "./api";
 import type { UploadDirectory, UploadFile } from "./drop-files";
 import { joinPath } from "./paths";
 
@@ -55,7 +56,7 @@ export async function createFolders(
 		try {
 			await createDirectory(joinPath(destination, relativePath));
 		} catch (error) {
-			if (!isConflict(error)) failures.push({ name: relativePath, reason: failureReason(error) });
+			if (!isConflict(error)) failures.push({ name: relativePath, reason: reasonOf(error) });
 		}
 	}
 	return failures;

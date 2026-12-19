@@ -1,6 +1,4 @@
 import { render } from "preact";
-import { Button } from "./components/ui/Button";
-import { Notice } from "./components/ui/Notice";
 import { EntryBrand } from "./entry-brand";
 import { mountHosts } from "./hosts";
 import { init as initI18n, t } from "./i18n";
@@ -8,6 +6,8 @@ import { captureLaunchSetupCode } from "./onboarding/launch-setup-code";
 import * as S from "./state";
 import { initTheme, injectMarkdownStyles } from "./theme";
 import "./time-format";
+import { Button } from "./components/ui/Button";
+import { Notice } from "./components/ui/Notice";
 
 // Expose state module for E2E test WS mocking via shims.
 window.__antre_state = S;

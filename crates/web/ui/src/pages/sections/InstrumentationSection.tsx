@@ -21,6 +21,7 @@ import { Loading } from "../../components/ui/States";
 import { formatDateTime, formatNumber } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { reasonOf } from "../../refusal";
 import { connected } from "../../signals";
 import { rerender } from "./_shared";
 
@@ -294,9 +295,9 @@ export function InstrumentationSection(): VNode {
 		sendRpc<InstrumentationStatus>("instrumentation.status", {})
 			.then((res) => {
 				if (res.payload) setStatus(res.payload);
-				else setError(res.error?.serverMessage ?? res.error?.message ?? t("common:errors.instrumentationLoadFailed"));
+				else setError(reasonOf(res.error, t("common:errors.instrumentationLoadFailed")));
 			})
-			.catch((e: Error) => setError(e.message))
+			.catch((e: Error) => setError(reasonOf(e)))
 			.finally(() => {
 				setLoading(false);
 				rerender();
@@ -312,14 +313,10 @@ export function InstrumentationSection(): VNode {
 				if (res.payload?.ok) setOutcome({ success: t("settings:instrumentation.langfuseOk") });
 				else
 					setOutcome({
-						error:
-							res.payload?.error ??
-							res.error?.serverMessage ??
-							res.error?.message ??
-							t("common:errors.connectionTestFailed"),
+						error: res.payload?.error ?? reasonOf(res.error, t("common:errors.connectionTestFailed")),
 					});
 			})
-			.catch((e: Error) => setOutcome({ error: e.message }))
+			.catch((e: Error) => setOutcome({ error: reasonOf(e) }))
 			.finally(() => {
 				setTesting(false);
 				rerender();

@@ -9,6 +9,7 @@ import { FormMessage } from "../../../components/ui/Notice";
 import { EmptyState } from "../../../components/ui/States";
 import { confirmAction } from "../../../confirm";
 import { t } from "../../../i18n";
+import { reasonOf } from "../../../refusal";
 import { showToast } from "../../../ui";
 import { personaText } from "../../../voice-provider-text";
 import {
@@ -19,7 +20,6 @@ import {
 	type VoicePersonaResponse,
 } from "../../../voice-utils";
 import type { RpcResponse } from "../_shared";
-import { focusRow } from "../focus-row";
 import { NEW_PERSONA, PersonaEditDialog } from "./PersonaEditDialog";
 import { playSpeech, testPhrase } from "./use-voice-tests";
 
@@ -106,7 +106,7 @@ function PersonaRow({ entry, onEdit, onChanged }: PersonaRowProps): VNode {
 			await playSpeech(res, () => setTest("idle"));
 			setTest("playing");
 		} catch (err) {
-			setTestError((err as Error).message || t("settings:voice.ttsTestFailed"));
+			setTestError(reasonOf(err, t("settings:voice.ttsTestFailed")));
 			setTest("idle");
 		}
 	}
@@ -116,12 +116,11 @@ function PersonaRow({ entry, onEdit, onChanged }: PersonaRowProps): VNode {
 			await setActiveVoicePersona(isActive ? null : persona.id);
 			await onChanged();
 		} catch (err) {
-			showToast((err as Error).message, "error");
+			showToast(reasonOf(err), "error");
 		}
 	}
 
-	async function remove(event: Event): Promise<void> {
-		const row = (event.currentTarget as HTMLElement).closest("li");
+	async function remove(): Promise<void> {
 		const answer = await confirmAction({
 			title: t("settings:voice.deletePersonaTitle", { name }),
 			text: t(isActive ? "settings:voice.deleteActivePersonaText" : "settings:voice.deletePersonaText"),
@@ -132,9 +131,9 @@ function PersonaRow({ entry, onEdit, onChanged }: PersonaRowProps): VNode {
 		try {
 			await deleteVoicePersona(persona.id);
 			showToast(t("settings:voice.personaDeleted", { name }), "success");
-			await focusRow(row, onChanged);
+			await onChanged();
 		} catch (err) {
-			showToast((err as Error).message, "error");
+			showToast(reasonOf(err), "error");
 		}
 	}
 
@@ -163,12 +162,7 @@ function PersonaRow({ entry, onEdit, onChanged }: PersonaRowProps): VNode {
 						{isActive ? t("settings:voice.deactivate") : t("settings:voice.activate")}
 					</Button>
 					<IconButton icon="edit" label={t("settings:voice.edit")} onClick={onEdit} />
-					<IconButton
-						icon="trash"
-						tone="danger"
-						label={t("common:actions.delete")}
-						onClick={(event) => void remove(event)}
-					/>
+					<IconButton icon="trash" tone="danger" label={t("common:actions.delete")} onClick={() => void remove()} />
 				</>
 			}
 		>

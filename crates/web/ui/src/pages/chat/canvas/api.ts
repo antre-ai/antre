@@ -1,6 +1,6 @@
 // ── Typed wrappers around the `canvas.*` RPC namespace ───────────
 
-import { sendRpc } from "../../../helpers";
+import { callRpc } from "../../../helpers";
 import { absoluteUrl, separateOriginReachable } from "./render-origin";
 import type {
 	Design,
@@ -15,16 +15,6 @@ import type {
 	PublishedLink,
 } from "./types";
 
-export class CanvasError extends Error {}
-
-async function call<T>(method: string, params: Record<string, unknown>): Promise<T> {
-	const res = await sendRpc<T>(method, params);
-	if (!(res.ok && res.payload !== undefined)) {
-		throw new CanvasError(res.error?.message || `${method} failed`);
-	}
-	return res.payload;
-}
-
 /** Where links should point: the host name the user typed, and the render origin this page reaches. */
 async function linkTarget(): Promise<{ host: string; separate: boolean }> {
 	return { host: location.host, separate: await separateOriginReachable() };
@@ -36,29 +26,29 @@ async function withAbsoluteUrl<T extends { url: string }>(link: Promise<T>): Pro
 }
 
 export async function listDesigns(sessionKey: string): Promise<Design[]> {
-	const payload = await call<{ designs: Design[] }>("canvas.list", { sessionKey, limit: 50 });
+	const payload = await callRpc<{ designs: Design[] }>("canvas.list", { sessionKey, limit: 50 });
 	return payload.designs;
 }
 
 /** Designs of a session (created or edited there) or of a project. */
 export async function listArtifacts(filter: { sessionKey?: string; projectId?: string }): Promise<DesignArtifacts[]> {
-	const payload = await call<{ entries: DesignArtifacts[] }>("canvas.artifacts", { ...filter, limit: 100 });
+	const payload = await callRpc<{ entries: DesignArtifacts[] }>("canvas.artifacts", { ...filter, limit: 100 });
 	return payload.entries;
 }
 
 export async function getDesign(designId: string): Promise<{ design: Design; versions: DesignVersion[] }> {
-	return call("canvas.get", { designId });
+	return callRpc("canvas.get", { designId });
 }
 
 export async function previewUrl(designId: string, version: number | null): Promise<PreviewLink> {
 	const target = await linkTarget();
 	return withAbsoluteUrl(
-		call<PreviewLink>("canvas.preview_url", { designId, version: version ?? undefined, ...target }),
+		callRpc<PreviewLink>("canvas.preview_url", { designId, version: version ?? undefined, ...target }),
 	);
 }
 
 export async function revertTo(designId: string, version: number): Promise<DesignVersion> {
-	const payload = await call<{ version: DesignVersion }>("canvas.revert", { designId, version });
+	const payload = await callRpc<{ version: DesignVersion }>("canvas.revert", { designId, version });
 	return payload.version;
 }
 
@@ -69,17 +59,17 @@ export async function publishDesign(
 ): Promise<PublishedLink> {
 	const target = await linkTarget();
 	return withAbsoluteUrl(
-		call<PublishedLink>("canvas.publish", { designId, version: version ?? undefined, visibility, ...target }),
+		callRpc<PublishedLink>("canvas.publish", { designId, version: version ?? undefined, visibility, ...target }),
 	);
 }
 
 export async function stageFrame(kind: FrameKind, html: string, network?: FrameNetwork): Promise<PreviewLink> {
 	const target = await linkTarget();
-	return withAbsoluteUrl(call<PreviewLink>("canvas.stage", { kind, html, network: network ?? {}, ...target }));
+	return withAbsoluteUrl(callRpc<PreviewLink>("canvas.stage", { kind, html, network: network ?? {}, ...target }));
 }
 
 export async function listComments(designId: string, version: number | null): Promise<DesignComment[]> {
-	const payload = await call<{ comments: DesignComment[] }>("canvas.comments.list", {
+	const payload = await callRpc<{ comments: DesignComment[] }>("canvas.comments.list", {
 		designId,
 		version: version ?? undefined,
 	});
@@ -92,7 +82,7 @@ export async function addComment(
 	element: PickedElement,
 	body: string,
 ): Promise<DesignComment> {
-	const payload = await call<{ comment: DesignComment }>("canvas.comments.add", {
+	const payload = await callRpc<{ comment: DesignComment }>("canvas.comments.add", {
 		designId,
 		version: version ?? undefined,
 		mid: element.mid,
@@ -106,12 +96,12 @@ export async function addComment(
 }
 
 export async function resolveComments(designId: string, commentIds: string[]): Promise<number> {
-	const payload = await call<{ resolved: number }>("canvas.comments.resolve", { designId, commentIds });
+	const payload = await callRpc<{ resolved: number }>("canvas.comments.resolve", { designId, commentIds });
 	return payload.resolved;
 }
 
 export async function deleteComment(designId: string, commentId: string): Promise<boolean> {
-	const payload = await call<{ deleted: boolean }>("canvas.comments.delete", { designId, commentId });
+	const payload = await callRpc<{ deleted: boolean }>("canvas.comments.delete", { designId, commentId });
 	return payload.deleted;
 }
 

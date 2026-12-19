@@ -7,6 +7,7 @@ import { useEffect } from "preact/hooks";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
 import { ExternalLink } from "../components/ui/ExternalLink";
+import { RetryNotice } from "../components/ui/Failures";
 import { Notice } from "../components/ui/Notice";
 import { Page } from "../components/ui/Page";
 import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
@@ -18,7 +19,6 @@ import { routes } from "../routes";
 import { CategoriesTab } from "./skills/CategoriesTab";
 import { ClawHubSection } from "./skills/ClawHubSection";
 import { InvalidSkills } from "./skills/InvalidSkills";
-import { LoadFailure } from "./skills/LoadFailure";
 import { RepositoriesTab } from "./skills/RepositoriesTab";
 import { SkillList } from "./skills/SkillList";
 import {
@@ -28,6 +28,8 @@ import {
 	fetchBundledCategories,
 	invalidSkills,
 	isOff,
+	loadFailed,
+	loading,
 	repos,
 	skills,
 	startInstallProgress,
@@ -95,6 +97,10 @@ function SkillsPageComponent(): VNode {
 	}
 
 	const tab = activeTab.value;
+	// Skills and repositories come in one answer.
+	const notLoaded = loadFailed.value ? (
+		<RetryNotice title={t("skills:loadFailed")} retrying={loading.value} onRetry={fetchAll} />
+	) : null;
 	return (
 		<Page scrolls>
 			<PageHeader
@@ -127,10 +133,10 @@ function SkillsPageComponent(): VNode {
 					activeTab.value = id;
 				}}
 			/>
-			<TabPanel idBase="skills" tab={tab} tabIndex={-1} className="flex flex-col gap-6 outline-none">
+			<TabPanel idBase="skills" tab={tab} className="flex flex-col gap-6">
 				{tab === "skills" ? (
 					<>
-						<LoadFailure />
+						{notLoaded}
 						<InvalidSkills skills={invalidSkills.value} />
 						<SkillList />
 					</>
@@ -139,7 +145,7 @@ function SkillsPageComponent(): VNode {
 				{tab === "clawhub" ? <ClawHubSection /> : null}
 				{tab === "repositories" ? (
 					<>
-						<LoadFailure />
+						{notLoaded}
 						<RepositoriesTab />
 					</>
 				) : null}

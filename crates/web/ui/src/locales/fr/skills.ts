@@ -14,9 +14,8 @@ export default {
 
 	// ── Install ─────────────────────────────────────────────
 	installLabel: "Installer depuis un dépôt",
-	installPlaceholder: "propriétaire/dépôt ou URL complète (ex. anthropics/skills)",
+	installHint: "propriétaire/dépôt, ou l’URL complète du dépôt.",
 	install: "Installer",
-	installing: "Installation…",
 	installFailed: "Impossible d’installer {{name}} : {{error}}",
 	openFailed: "Impossible d’ouvrir la compétence : {{error}}",
 
@@ -88,9 +87,9 @@ export default {
 	// ── Featured skill descriptions ─────────────────────────
 	installedBadge: "Installé",
 	installedReview_one:
-		"{{source}} est installé, avec {{count}} compétence. Relisez-la, puis activez-la si elle vous est utile.",
+		"{{source}} est installé, avec {{count}} compétence. Relisez-la dans Paramètres › Compétences, puis activez-la si elle vous est utile.",
 	installedReview_other:
-		"{{source}} est installé, avec {{count}} compétences. Relisez-les, puis activez celles dont vous avez besoin.",
+		"{{source}} est installé, avec {{count}} compétences. Relisez-les dans Paramètres › Compétences, puis activez celles dont vous avez besoin.",
 	exported: "{{source}} exporté",
 	exportFailed: "Impossible d’exporter {{name}} : {{error}}",
 	bundlePath: "Chemin de l’archive",

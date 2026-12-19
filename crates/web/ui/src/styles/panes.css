@@ -82,7 +82,7 @@
     color: var(--ink-muted);
   }
 
-  .side-pane__notice { flex: none; padding: var(--space-2); }
+  .side-pane__notice { flex: none; margin: var(--space-2); }
   .side-pane__body { flex: 1; min-height: 0; overflow: auto; }
 
   .side-pane__footer {
@@ -127,7 +127,7 @@
     color: var(--ink);
   }
 
-  .side-section > .side-pane__notice { padding: 0; }
+  .side-section > .side-pane__notice { margin: 0; }
   .side-section__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 
   /* Terminal */

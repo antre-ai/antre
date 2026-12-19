@@ -3,7 +3,7 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
-import { Button } from "../../components/ui/Button";
+import { RetryNotice } from "../../components/ui/Failures";
 import { List } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
@@ -12,6 +12,7 @@ import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { reasonOf, withReason } from "../../refusal";
 import { connected } from "../../signals";
 import { showToast } from "../../ui";
 import {
@@ -20,7 +21,7 @@ import {
 	toggleVoiceProvider,
 	type VoicePersonaResponse,
 } from "../../voice-utils";
-import { type RpcResponse, refusalText } from "./_shared";
+import type { RpcResponse } from "./_shared";
 import { VoiceProviderDialog } from "./VoiceModals";
 import type { VoiceDirection, VoiceProviderData, VoxtralRequirements } from "./voice/types";
 import { useVoiceTests, type VoiceTests } from "./voice/use-voice-tests";
@@ -127,7 +128,7 @@ export function VoiceSection(): VNode {
 				{activeTab === "personas" ? (
 					<>
 						<p className="m-0 text-small text-ink-muted">{t("settings:voice.personasIntro")}</p>
-						{personasFailed ? <LoadFailure text={t("settings:voice.personasFailed")} onRetry={fetchPersonas} /> : null}
+						{personasFailed ? <RetryNotice title={t("settings:voice.personasFailed")} onRetry={fetchPersonas} /> : null}
 						{personas ? <VoicePersonasPanel personas={personas} onChanged={fetchPersonas} /> : null}
 						{personas || personasFailed ? null : <Loading block />}
 					</>
@@ -145,21 +146,6 @@ export function VoiceSection(): VNode {
 				/>
 			) : null}
 		</Page>
-	);
-}
-
-function LoadFailure({ text, onRetry }: { text: string; onRetry: () => Promise<void> }): VNode {
-	return (
-		<Notice
-			tone="error"
-			actions={
-				<Button size="sm" onClick={() => void onRetry()}>
-					{t("common:actions.retry")}
-				</Button>
-			}
-		>
-			{text}
-		</Notice>
 	);
 }
 
@@ -194,7 +180,7 @@ function VoiceProvidersPanel({
 			.then((r: unknown) => {
 				const res = r as RpcResponse;
 				if (!res?.ok) {
-					showToast(refusalText(res, t("settings:voice.toggleFailed")), "error");
+					showToast(withReason(t("settings:voice.toggleFailed"), res?.error), "error");
 					return;
 				}
 				showToast(
@@ -203,14 +189,14 @@ function VoiceProvidersPanel({
 				);
 				void onChanged();
 			})
-			.catch((err: Error) => showToast(err.message, "error"))
+			.catch((err: Error) => showToast(reasonOf(err), "error"))
 			.finally(() => setSaving(null));
 	}
 
 	async function prefer(provider: VoiceProviderData): Promise<void> {
 		const res = (await sendRpc("tts.setProvider", { provider: provider.id })) as RpcResponse;
 		if (!res?.ok) {
-			showToast(refusalText(res, t("settings:voice.toggleFailed")), "error");
+			showToast(withReason(t("settings:voice.toggleFailed"), res?.error), "error");
 			return;
 		}
 		await onChanged();
@@ -224,7 +210,7 @@ function VoiceProvidersPanel({
 					<RichText text={t(texts.disabled)} />
 				</Notice>
 			) : null}
-			{failed ? <LoadFailure text={t("settings:voice.providersFailed")} onRetry={onChanged} /> : null}
+			{failed ? <RetryNotice title={t("settings:voice.providersFailed")} onRetry={onChanged} /> : null}
 			{providers?.length ? (
 				<List label={t(texts.name)}>
 					{providers.map((provider) => (

@@ -6,10 +6,10 @@ import { Button } from "../components/ui/Button";
 import { Actions, Card } from "../components/ui/Card";
 import { Field } from "../components/ui/Field";
 import { Input } from "../components/ui/Input";
+import { focusNext } from "../components/ui/kept-focus";
 import { FormMessage, Notice } from "../components/ui/Notice";
 import { Section } from "../components/ui/Page";
 import { useTranslation } from "../i18n";
-import { useNextFocus } from "../next-focus";
 import { type DeviceView, PairingError, pairingApi, pairingFailureText, type RequestDetails } from "./api";
 
 const CODE_ID = "approve-code";
@@ -27,7 +27,6 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 	const [message, setMessage] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState<"check" | "approve" | "deny" | null>(null);
-	const focusNext = useNextFocus();
 
 	function failureText(failure: unknown): string {
 		if (failure instanceof PairingError && failure.status === 404) return t("devices.noSuchRequest");
@@ -43,7 +42,7 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 			.inspectRequest(code)
 			.then((found) => {
 				setDetails(found);
-				if (event) focusNext(DETAILS_ID);
+				if (event) focusNext(`#${DETAILS_ID}`);
 			})
 			.catch((failure: unknown) => {
 				setDetails(null);
@@ -63,7 +62,7 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 			.then(({ device }) => {
 				setDetails(null);
 				setCode("");
-				focusNext(CODE_ID);
+				focusNext(`#${CODE_ID}`);
 				setMessage(approve ? t("devices.approved", { name: device.name }) : t("devices.denied", { name: device.name }));
 				if (approve) onApproved(device);
 			})

@@ -4,10 +4,10 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Button } from "../components/ui/Button";
 import { CopyField } from "../components/ui/CopyButton";
+import { focusNext } from "../components/ui/kept-focus";
 import { FormMessage } from "../components/ui/Notice";
 import { Section } from "../components/ui/Page";
 import { useTranslation } from "../i18n";
-import { useNextFocus } from "../next-focus";
 import {
 	type DeviceView,
 	type PairingOffer,
@@ -32,11 +32,10 @@ export function ConnectDevice({ onConnected }: ConnectDeviceProps): VNode {
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const secondsLeft = useCountdown(offer?.expires_in ?? null, startedAt);
-	const focusNext = useNextFocus();
 
 	function closeOffer(): void {
 		setOffer(null);
-		focusNext(START_ID);
+		focusNext(`#${START_ID}`);
 	}
 
 	useEffect(() => {

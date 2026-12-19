@@ -1,75 +1,44 @@
 // ── Voice step (TTS/STT configuration) ───────────────────────
 
-import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import type { VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
-import { Badge, StatusDot } from "../../components/ui/Badge";
+import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
-import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
-import { get as getGon } from "../../gon";
 import { t } from "../../i18n";
-import { agentDisplayName } from "../../identity-utils";
-import { takeLostFocus } from "../../next-focus";
-import { activeSessionKey } from "../../state";
-import { fetchPhrase } from "../../tts-phrases";
+import type { VoiceDirection, VoiceProviderData } from "../../pages/sections/voice/types";
+import { useVoiceTests, type VoiceTests } from "../../pages/sections/voice/use-voice-tests";
+import { VoiceTestButton, VoiceTestOutcome } from "../../pages/sections/voice/VoiceTest";
+import { reasonOf } from "../../refusal";
+import type { RpcResponse } from "../../types";
 import { voiceProviderDescription, voiceProviderHint } from "../../voice-provider-text";
 import {
-	decodeBase64Safe,
 	fetchVoiceProviders,
 	saveVoiceKey,
 	saveVoiceSettings,
-	testTts,
 	toggleVoiceProvider,
-	transcribeAudio,
 	VOICE_COUNTERPART_IDS,
 } from "../../voice-utils";
 import { ErrorPanel, ensureWsConnected, Step, StepActions } from "../shared";
-import type { IdentityInfo } from "../types";
 
 // ── Types ───────────────────────────────────────────────────
 
-interface VoiceProvider {
-	id: string;
-	name: string;
-	category: string;
-	available: boolean;
-	enabled: boolean;
-	keySource?: string;
-	keyUrl?: string;
-	keyUrlLabel?: string;
-	keyPlaceholder?: string;
-	capabilities?: { baseUrl?: boolean };
-	settings?: { baseUrl?: string };
-	[key: string]: unknown;
-}
-
 interface VoiceProviders {
-	tts: VoiceProvider[];
-	stt: VoiceProvider[];
-}
-
-interface VoiceTesting {
-	id: string;
-	type: string;
-	phase: string;
-}
-
-interface VoiceTestResult {
-	success?: boolean;
-	text?: string | null;
-	error?: string | null;
+	tts: VoiceProviderData[];
+	stt: VoiceProviderData[];
 }
 
 // ── OnboardingVoiceRow ──────────────────────────────────────
 
 interface OnboardingVoiceRowProps {
-	provider: VoiceProvider;
-	type: string;
+	provider: VoiceProviderData;
+	type: VoiceDirection;
 	configuring: string | null;
 	apiKey: string;
 	setApiKey: (v: string) => void;
@@ -80,9 +49,8 @@ interface OnboardingVoiceRowProps {
 	onSaveKey: (e: Event) => void;
 	onStartConfigure: (id: string) => void;
 	onCancelConfigure: () => void;
+	tests: VoiceTests;
 	onTest: () => void;
-	voiceTesting: VoiceTesting | null;
-	voiceTestResult: VoiceTestResult | null;
 }
 
 function OnboardingVoiceRow({
@@ -98,19 +66,10 @@ function OnboardingVoiceRow({
 	onSaveKey,
 	onStartConfigure,
 	onCancelConfigure,
+	tests,
 	onTest,
-	voiceTesting,
-	voiceTestResult,
 }: OnboardingVoiceRowProps): VNode {
 	const isConfiguring = configuring === provider.id;
-	const configureRef = useRef<HTMLButtonElement>(null);
-	const wasConfiguring = useRef(false);
-
-	useEffect(() => {
-		if (!isConfiguring && wasConfiguring.current) takeLostFocus(configureRef.current);
-		wasConfiguring.current = isConfiguring;
-	}, [isConfiguring]);
-
 	const supportsBaseUrl = provider.capabilities?.baseUrl === true;
 	const keySourceLabel =
 		provider.keySource === "env"
@@ -119,20 +78,8 @@ function OnboardingVoiceRow({
 				? t("onboarding:voice.fromLlmProvider")
 				: "";
 
-	// Test button state
-	const testState = voiceTesting?.id === provider.id && voiceTesting?.type === type ? voiceTesting : null;
-	const showTestBtn = provider.available;
-	let testBtnText = t("common:actions.test");
-	let testBtnDisabled = false;
-	if (testState) {
-		if (testState.phase === "recording") {
-			testBtnText = t("onboarding:voice.stop");
-		} else {
-			testBtnText = t("common:status.testing");
-			testBtnDisabled = true;
-		}
-	}
-
+	const testing = tests.testing?.id === provider.id && tests.testing.type === type ? tests.testing : null;
+	const result = tests.results[provider.id];
 	const description = voiceProviderDescription(provider.id);
 	const keyHelp = provider.keyUrl ? (
 		<RichText
@@ -140,14 +87,6 @@ function OnboardingVoiceRow({
 			href={provider.keyUrl}
 		/>
 	) : null;
-	const phase = testState?.phase;
-
-	let testSuccess: ComponentChildren = null;
-	if (voiceTestResult?.text) {
-		testSuccess = t("onboarding:voice.transcribed", { text: voiceTestResult.text });
-	} else if (voiceTestResult?.success) {
-		testSuccess = t("onboarding:voice.audioPlayedSuccessfully");
-	}
 
 	return (
 		<ListRow
@@ -166,40 +105,29 @@ function OnboardingVoiceRow({
 				<>
 					{description}
 					{description && !isConfiguring && keyHelp ? <> {keyHelp}</> : null}
-					{/* In the row from the start: a status that comes with its text is not announced. */}
-					<FormMessage className="mt-1" error={voiceTestResult?.error} success={testSuccess} />
 				</>
 			}
 			actions={
 				<>
 					{isConfiguring ? null : (
-						<Button ref={configureRef} size="sm" onClick={() => onStartConfigure(provider.id)}>
+						<Button size="sm" onClick={() => onStartConfigure(provider.id)}>
 							{t("common:actions.configure")}
 						</Button>
 					)}
-					{showTestBtn ? (
-						<Button
-							size="sm"
-							onClick={onTest}
-							busy={testBtnDisabled}
-							disabled={voiceTesting !== null && !testState}
-							title={type === "tts" ? t("onboarding:voice.testVoiceOutput") : t("onboarding:voice.testVoiceInput")}
-						>
-							{testBtnText}
-						</Button>
+					{provider.available ? (
+						<VoiceTestButton
+							type={type}
+							testing={testing}
+							disabled={tests.testing !== null && !testing}
+							onTest={onTest}
+						/>
 					) : null}
 				</>
 			}
 		>
-			{type === "stt" ? (
-				<StatusDot tone="error" live>
-					{phase === "recording" ? t("onboarding:voice.speakNow") : ""}
-				</StatusDot>
-			) : null}
-			{phase === "transcribing" ? <Loading label={t("onboarding:voice.transcribing")} /> : null}
-			{phase === "testing" && type === "tts" ? <Loading label={t("onboarding:voice.playingAudio")} /> : null}
+			<VoiceTestOutcome type={type} testing={testing} result={result} />
 			{isConfiguring ? (
-				<form onSubmit={onSaveKey} className={`flex flex-col gap-4 ${phase ? "mt-4" : ""}`}>
+				<form data-opened onSubmit={onSaveKey} className={`flex flex-col gap-4 ${testing || result ? "mt-4" : ""}`}>
 					<TextField
 						focusOnMount
 						type="password"
@@ -249,10 +177,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 	const [baseUrl, setBaseUrl] = useState("");
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [voiceTesting, setVoiceTesting] = useState<VoiceTesting | null>(null);
-	const [voiceTestResults, setVoiceTestResults] = useState<Record<string, VoiceTestResult>>({});
-	const recorderRef = useRef<MediaRecorder | null>(null);
-	const leftRef = useRef(false);
+	const tests = useVoiceTests("onboarding");
 	const [enableSaving, setEnableSaving] = useState(false);
 
 	/** False when the server has no voice, or did not answer. */
@@ -276,14 +201,6 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 		};
 	}, []);
 
-	// The microphone must not stay open behind the next steps.
-	useEffect(() => {
-		return () => {
-			leftRef.current = true;
-			stopRecording();
-		};
-	}, []);
-
 	// Cloud providers only (filter out local for onboarding)
 	const cloudStt = allProviders.stt.filter((p) => p.category === "cloud");
 	const cloudTts = allProviders.tts.filter((p) => p.category === "cloud");
@@ -294,27 +211,43 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 	);
 	const hasAutoDetected = autoDetected.length > 0;
 
-	function enableAutoDetected(): void {
+	/** A service is in both lists under two names, with one key. */
+	function inBothLists(id: string): Array<{ type: VoiceDirection; provider: VoiceProviderData }> {
+		return (["stt", "tts"] as const).flatMap((type) => {
+			const find = (name: string) => allProviders[type].find((candidate) => candidate.id === name);
+			const provider = find(id) ?? find(VOICE_COUNTERPART_IDS[id]);
+			return provider ? [{ type, provider }] : [];
+		});
+	}
+
+	function turnOn(provider: VoiceProviderData, type: VoiceDirection): Promise<RpcResponse> {
+		return toggleVoiceProvider(provider.id, true, type) as Promise<RpcResponse>;
+	}
+
+	async function enableAutoDetected(): Promise<void> {
 		setEnableSaving(true);
 		setError(null);
-		const firstStt = allProviders.stt.find((p) => p.available && p.keySource === "llm_provider" && !p.enabled);
-		const firstTts = allProviders.tts.find((p) => p.available && p.keySource === "llm_provider" && !p.enabled);
-		const toggles: Promise<unknown>[] = [];
-		if (firstStt) toggles.push(toggleVoiceProvider(firstStt.id, true, "stt"));
-		if (firstTts) toggles.push(toggleVoiceProvider(firstTts.id, true, "tts"));
-		if (toggles.length === 0) {
-			setEnableSaving(false);
-			return;
-		}
-		Promise.all(toggles).then((results) => {
-			setEnableSaving(false);
-			const failed = (results as Array<{ ok?: boolean; error?: { message?: string } }>).find((r) => !r?.ok);
-			if (failed) {
-				setError(failed?.error?.message || t("common:errors.voiceProviderFailed"));
-				return;
-			}
-			fetchProviders();
-		});
+		const answers = await Promise.all(
+			(["stt", "tts"] as const).flatMap((type) => {
+				const first = allProviders[type].find(({ available, keySource, enabled }) => {
+					return available && keySource === "llm_provider" && !enabled;
+				});
+				return first ? [turnOn(first, type)] : [];
+			}),
+		);
+		setEnableSaving(false);
+		const refused = answers.find((answer) => !answer.ok);
+		if (refused) setError(reasonOf(refused.error, t("common:errors.voiceProviderFailed")));
+		else void fetchProviders();
+	}
+
+	/** Why a provider that is to be tested cannot be turned on. The other half of its service comes with it. */
+	async function enableBeforeTest({ id }: VoiceProviderData, type: VoiceDirection): Promise<string | null> {
+		const halves = inBothLists(id).filter(({ provider }) => provider.available && !provider.enabled);
+		const answers = await Promise.all(halves.map((half) => turnOn(half.provider, half.type)));
+		void fetchProviders();
+		const { ok, error: refusal } = answers[halves.findIndex((half) => half.type === type)];
+		return ok ? null : reasonOf(refusal, t("common:errors.enableProviderFailed"));
 	}
 
 	function onStartConfigure(providerId: string): void {
@@ -352,24 +285,9 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 					baseUrl: shouldSaveBaseUrl ? trimmedBaseUrl : undefined,
 				})
 			: saveVoiceSettings(providerId, shouldSaveBaseUrl ? { baseUrl: trimmedBaseUrl } : undefined);
-		(req as Promise<{ ok?: boolean; error?: { message?: string } }>).then(async (res) => {
+		(req as Promise<RpcResponse>).then(async (res) => {
 			if (res?.ok) {
-				// Auto-enable in onboarding: toggle on for each type this provider appears in.
-				const counterId = VOICE_COUNTERPART_IDS[providerId];
-				const toggles: Promise<unknown>[] = [];
-				const sttMatch =
-					allProviders.stt.find((p) => p.id === providerId) ||
-					(counterId && allProviders.stt.find((p) => p.id === counterId));
-				const ttsMatch =
-					allProviders.tts.find((p) => p.id === providerId) ||
-					(counterId && allProviders.tts.find((p) => p.id === counterId));
-				if (sttMatch) {
-					toggles.push(toggleVoiceProvider(sttMatch.id, true, "stt"));
-				}
-				if (ttsMatch) {
-					toggles.push(toggleVoiceProvider(ttsMatch.id, true, "tts"));
-				}
-				await Promise.all(toggles);
+				await Promise.all(inBothLists(providerId).map((half) => turnOn(half.provider, half.type)));
 				setSaving(false);
 				setConfiguring(null);
 				setApiKey("");
@@ -377,210 +295,16 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 				fetchProviders();
 			} else {
 				setSaving(false);
-				setError(res?.error?.message || t("common:errors.saveFailed"));
+				setError(reasonOf(res?.error, t("common:errors.saveFailed")));
 			}
 		});
-	}
-
-	function stopRecording(): void {
-		if (recorderRef.current?.state === "recording") recorderRef.current.stop();
-	}
-
-	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: test function handles TTS playback and STT mic recording flows
-	async function testVoiceProvider(providerId: string, type: string): Promise<void> {
-		// If already recording for this provider, stop it
-		if (voiceTesting?.id === providerId && voiceTesting?.type === "stt" && voiceTesting?.phase === "recording") {
-			stopRecording();
-			return;
-		}
-
-		setError(null);
-		setVoiceTestResults(({ [providerId]: _previous, ...others }) => others);
-		setVoiceTesting({ id: providerId, type, phase: "testing" });
-
-		// Auto-enable the provider if it's available but not yet enabled
-		const prov = (type === "stt" ? allProviders.stt : allProviders.tts).find((p) => p.id === providerId);
-		if (prov?.available && !prov?.enabled) {
-			const toggleRes = (await toggleVoiceProvider(providerId, true, type)) as {
-				ok?: boolean;
-				error?: { message?: string };
-			};
-			if (!toggleRes?.ok) {
-				setVoiceTestResults((prev) => ({
-					...prev,
-					[providerId]: {
-						success: false,
-						error: toggleRes?.error?.message || t("common:errors.enableProviderFailed"),
-					},
-				}));
-				setVoiceTesting(null);
-				return;
-			}
-			// ElevenLabs/Google share API keys - enable the counterpart too.
-			const counterType = type === "stt" ? "tts" : "stt";
-			const counterList = type === "stt" ? allProviders.tts : allProviders.stt;
-			const counterId = VOICE_COUNTERPART_IDS[providerId] || providerId;
-			const counterProv = counterList.find((p) => p.id === counterId);
-			if (counterProv?.available && !counterProv?.enabled) {
-				await toggleVoiceProvider(counterId, true, counterType);
-			}
-			// Refresh provider list in background
-			fetchProviders();
-		}
-
-		if (type === "tts") {
-			try {
-				const identity = getGon("identity") as IdentityInfo | null;
-				const user = identity?.user_name || "friend";
-				const bot = agentDisplayName(identity?.name);
-				const ttsText = await fetchPhrase("onboarding", user, bot);
-				const res = (await testTts(ttsText, providerId)) as {
-					ok?: boolean;
-					payload?: { audio?: string; mimeType?: string; content_type?: string; format?: string };
-					error?: { message?: string };
-				};
-				if (leftRef.current) return;
-				if (res?.ok && res.payload?.audio) {
-					const bytes = decodeBase64Safe(res.payload.audio);
-					const audioMime = res.payload.mimeType || res.payload.content_type || "audio/mpeg";
-					const blob = new Blob([bytes.buffer as ArrayBuffer], { type: audioMime });
-					const url = URL.createObjectURL(blob);
-					const audio = new Audio(url);
-					audio.onerror = (e) => {
-						console.error("[TTS] audio element error:", audio.error?.message || e);
-						URL.revokeObjectURL(url);
-					};
-					audio.onended = () => URL.revokeObjectURL(url);
-					audio.play().catch((e) => console.error("[TTS] play() failed:", e));
-					setVoiceTestResults((prev) => ({
-						...prev,
-						[providerId]: { success: true, error: null },
-					}));
-				} else {
-					setVoiceTestResults((prev) => ({
-						...prev,
-						[providerId]: {
-							success: false,
-							error: res?.error?.message || t("onboarding:voice.ttsTestFailed"),
-						},
-					}));
-				}
-			} catch (err) {
-				setVoiceTestResults((prev) => ({
-					...prev,
-					[providerId]: {
-						success: false,
-						error: (err as Error).message || t("onboarding:voice.ttsTestFailed"),
-					},
-				}));
-			}
-			setVoiceTesting(null);
-		} else {
-			// STT: record then transcribe
-			try {
-				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-				if (leftRef.current) {
-					for (const track of stream.getTracks()) track.stop();
-					return;
-				}
-				const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-					? "audio/webm;codecs=opus"
-					: "audio/webm";
-				const mediaRecorder = new MediaRecorder(stream, { mimeType });
-				const audioChunks: Blob[] = [];
-
-				mediaRecorder.ondataavailable = (e) => {
-					if (e.data.size > 0) audioChunks.push(e.data);
-				};
-
-				mediaRecorder.start();
-				recorderRef.current = mediaRecorder;
-				setVoiceTesting({ id: providerId, type, phase: "recording" });
-
-				mediaRecorder.onstop = async () => {
-					for (const track of stream.getTracks()) track.stop();
-					if (leftRef.current) return;
-					setVoiceTesting({ id: providerId, type, phase: "transcribing" });
-
-					const audioBlob = new Blob(audioChunks, {
-						type: mediaRecorder.mimeType || mimeType,
-					});
-
-					try {
-						const resp = await transcribeAudio(activeSessionKey, providerId, audioBlob);
-						if (resp.ok) {
-							const sttRes = (await resp.json()) as {
-								ok?: boolean;
-								transcription?: { text?: string };
-								transcriptionError?: string;
-								error?: string;
-							};
-
-							if (sttRes.ok && typeof sttRes.transcription?.text === "string") {
-								const transcriptText = sttRes.transcription.text.trim();
-								setVoiceTestResults((prev) => ({
-									...prev,
-									[providerId]: {
-										text: transcriptText || null,
-										error: transcriptText ? null : t("settings:voice.noSpeech"),
-									},
-								}));
-							} else {
-								setVoiceTestResults((prev) => ({
-									...prev,
-									[providerId]: {
-										text: null,
-										error: sttRes.transcriptionError || sttRes.error || t("onboarding:voice.sttTestFailed"),
-									},
-								}));
-							}
-						} else {
-							const errBody = await resp.text();
-							console.error("[STT] upload failed: status=%d body=%s", resp.status, errBody);
-							let errMsg = t("onboarding:voice.sttTestFailed");
-							try {
-								errMsg = (JSON.parse(errBody) as { error?: string })?.error || errMsg;
-							} catch (_e) {
-								// not JSON
-							}
-							setVoiceTestResults((prev) => ({
-								...prev,
-								[providerId]: {
-									text: null,
-									error: `${errMsg} (HTTP ${resp.status})`,
-								},
-							}));
-						}
-					} catch (fetchErr) {
-						setVoiceTestResults((prev) => ({
-							...prev,
-							[providerId]: {
-								text: null,
-								error: (fetchErr as Error).message || t("onboarding:voice.sttTestFailed"),
-							},
-						}));
-					}
-					setVoiceTesting(null);
-				};
-			} catch (err) {
-				const domErr = err as DOMException;
-				if (domErr.name === "NotAllowedError") {
-					setError(t("onboarding:voice.micDenied"));
-				} else if (domErr.name === "NotFoundError") {
-					setError(t("onboarding:voice.noMicFound"));
-				} else {
-					setError(domErr.message || t("onboarding:voice.sttTestFailed"));
-				}
-				setVoiceTesting(null);
-			}
-		}
 	}
 
 	// ── Render ────────────────────────────────────────────────
 
 	if (loading) return <Loading block label={t("onboarding:voice.checkingProviders")} />;
 
-	function rows(title: string, type: "stt" | "tts", providers: VoiceProvider[]): VNode | null {
+	function rows(title: string, type: VoiceDirection, providers: VoiceProviderData[]): VNode | null {
 		if (providers.length === 0) return null;
 		return (
 			<Section title={title}>
@@ -600,9 +324,11 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 							onSaveKey={onSaveKey}
 							onStartConfigure={onStartConfigure}
 							onCancelConfigure={onCancelConfigure}
-							onTest={() => testVoiceProvider(prov.id, type)}
-							voiceTesting={voiceTesting}
-							voiceTestResult={voiceTestResults[prov.id] || null}
+							tests={tests}
+							onTest={() => {
+								setError(null);
+								tests.run(prov.id, type, prov.enabled ? undefined : () => enableBeforeTest(prov, type));
+							}}
 						/>
 					))}
 				</List>

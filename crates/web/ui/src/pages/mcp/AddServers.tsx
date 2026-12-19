@@ -2,7 +2,6 @@
 
 import { type Signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { useRef } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { SettingsHint } from "../../components/SettingsHint";
 import { Badge } from "../../components/ui/Badge";
@@ -11,6 +10,7 @@ import { Actions } from "../../components/ui/Card";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { Field } from "../../components/ui/Field";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
@@ -81,25 +81,19 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 	const args = useSignal((server.args || []).join(" "));
 	const env = useSignal((server.envKeys || []).map((key) => `${key}=`).join("\n"));
 	const url = useSignal(server.url || "");
-	const urlError = useSignal<string | null>(null);
+	const errors = useFormErrors();
 	const headers = useSignal("");
 	const outcome = useSignal<AddOutcome | null>(null);
-	const opener = useRef<HTMLButtonElement>(null);
-	const form = useRef<HTMLFormElement>(null);
 	const remote = isRemote(server.transport);
 	const needsConfig = remote || Boolean(server.argsHint || server.envKeys);
 
 	function closeForm(): void {
-		if (form.current?.contains(document.activeElement)) opener.current?.focus();
 		configuring.value = false;
 	}
 
 	async function add(): Promise<void> {
 		const address = url.value.trim();
-		if (remote && !address) {
-			urlError.value = t("mcp:urlRequired");
-			return;
-		}
+		if (!errors.accept({ url: remote && !address ? t("mcp:urlRequired") : null })) return;
 		adding.value = true;
 		outcome.value = null;
 		const result = await addServer({
@@ -136,7 +130,6 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 			actions={
 				needsConfig ? (
 					<Button
-						ref={opener}
 						size="sm"
 						aria-expanded={configuring.value}
 						onClick={() => {
@@ -154,7 +147,7 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 		>
 			{configuring.value ? (
 				<form
-					ref={form}
+					data-opened
 					noValidate
 					className="flex flex-col gap-4 py-2"
 					onSubmit={(event) => {
@@ -168,11 +161,10 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 							<TextField
 								mono
 								label={t("mcp:serverUrlLabel")}
-								error={urlError.value}
+								{...errors.field("url")}
 								value={url.value}
 								onInput={(value) => {
 									url.value = value;
-									urlError.value = null;
 								}}
 							/>
 							<TextAreaField
@@ -252,7 +244,7 @@ export function CustomServerSection(): VNode {
 	const url = useSignal("");
 	const headers = useSignal("");
 	const timeout = useSignal("");
-	const timeoutError = useSignal<string | null>(null);
+	const errors = useFormErrors();
 	const adding = useSignal(false);
 	const outcome = useSignal<AddOutcome | null>(null);
 	const remote = isRemote(transport.value);
@@ -270,10 +262,7 @@ export function CustomServerSection(): VNode {
 	async function add(): Promise<void> {
 		if (missing || adding.value) return;
 		const parsed = parseTimeout(timeout.value);
-		if ("error" in parsed) {
-			timeoutError.value = parsed.error;
-			return;
-		}
+		if (!errors.accept({ timeout: "error" in parsed ? parsed.error : null }) || "error" in parsed) return;
 		adding.value = true;
 		outcome.value = null;
 		const result = await addServer({
@@ -371,12 +360,11 @@ export function CustomServerSection(): VNode {
 					min="1"
 					step="1"
 					label={t("mcp:timeoutOverrideOptional")}
-					error={timeoutError.value}
+					{...errors.field("timeout")}
 					placeholder={t("mcp:useGlobalDefault")}
 					value={timeout.value}
 					onInput={(value) => {
 						timeout.value = value;
-						timeoutError.value = null;
 					}}
 				/>
 				{addProblem(outcome)}

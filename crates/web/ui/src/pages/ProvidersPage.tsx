@@ -1,9 +1,11 @@
 import type { VNode } from "preact";
 import { render } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect } from "preact/hooks";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
+import { RetryNotice } from "../components/ui/Failures";
 import { IconButton } from "../components/ui/IconButton";
+import { focusNext } from "../components/ui/kept-focus";
 import { List } from "../components/ui/List";
 import { Notice } from "../components/ui/Notice";
 import { Page } from "../components/ui/Page";
@@ -17,7 +19,6 @@ import { closeProviderSetup, setupStep } from "../providers/setup";
 import { connected } from "../signals";
 import * as S from "../state";
 import { fetchKeyFiles, refreshLoadedAccounts } from "./providers/accounts";
-import { focusAfterRemoval } from "./providers/focus";
 import { KeyBackups, PendingKeyImport } from "./providers/KeyBackups";
 import { ProviderRow } from "./providers/ProviderRow";
 import {
@@ -102,38 +103,28 @@ function ActionFailure(): VNode | null {
 function LoadFailure(): VNode | null {
 	if (!loadError.value) return null;
 	return (
-		<Notice
-			tone="error"
+		<RetryNotice
 			title={t("providers:failedToLoadProviders")}
-			actions={
-				<Button size="sm" icon="refresh" onClick={() => void fetchProviders()}>
-					{t("common:actions.retry")}
-				</Button>
-			}
+			onRetry={() => void fetchProviders()}
 			data-testid="providers-load-error"
 		>
 			{loadError.value}
-		</Notice>
+		</RetryNotice>
 	);
 }
 
-function ProviderList({ groups }: { groups: ProviderGroup[] }): VNode {
-	const box = useRef<HTMLDivElement>(null);
-	const settingUp = setupStep.value !== null;
-	// The first provider takes the place of the button that opened the window.
-	useEffect(() => (settingUp ? () => focusAfterRemoval(box.current) : undefined), [settingUp]);
-
-	let content: VNode | null = null;
+function ProviderList({ groups }: { groups: ProviderGroup[] }): VNode | null {
 	if (groups.length > 0) {
-		content = (
+		return (
 			<List label={t("providers:title")} data-testid="providers-configured-list">
 				{groups.map((group) => (
-					<ProviderRow key={group.provider} group={group} onRemoved={() => focusAfterRemoval(box.current)} />
+					<ProviderRow key={group.provider} group={group} />
 				))}
 			</List>
 		);
-	} else if (loaded.value) {
-		content = (
+	}
+	if (loaded.value) {
+		return (
 			<EmptyState
 				icon="cpu"
 				title={t("providers:noProvidersConfigured")}
@@ -143,18 +134,17 @@ function ProviderList({ groups }: { groups: ProviderGroup[] }): VNode {
 				{t("providers:noProvidersHint")}
 			</EmptyState>
 		);
-	} else if (!loadError.value) {
-		content = <Loading block />;
 	}
-	return (
-		<div ref={box} tabIndex={-1}>
-			{content}
-		</div>
-	);
+	return loadError.value ? null : <Loading block />;
 }
 
 function ProvidersPageComponent(): VNode {
 	const groups = groupProviders();
+	const settingUp = setupStep.value !== null;
+
+	// The first provider takes the place of the button that opened the window.
+	useLayoutEffect(() => (settingUp ? () => focusNext("li[data-provider] button") : undefined), [settingUp]);
+
 	useEffect(() => {
 		if (connected.value) {
 			void fetchProviders();
@@ -170,39 +160,37 @@ function ProvidersPageComponent(): VNode {
 	});
 
 	return (
-		<div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-			<Page>
-				<PageHeader
-					id="providersTitle"
-					title={t("providers:title")}
-					subtitle={t("providers:description")}
-					actions={
-						<>
-							<IconButton
-								icon="refresh"
-								size="md"
-								label={t("providers:page.refreshAll")}
-								busy={detecting.value}
-								disabled={!connected.value}
-								onClick={() => void refreshAll()}
-								testId="providers-detect-models"
-							/>
-							{groups.length > 0 || !loaded.value ? <AddProviderButton /> : null}
-						</>
-					}
-				/>
-				<LoadFailure />
-				<ActionFailure />
-				<RefreshProgress />
-				<RefreshSummary />
-				<div aria-live="polite" className="empty:hidden">
-					<PendingKeyImport />
-				</div>
-				<KeyBackups />
-				<ProviderList groups={groups} />
-			</Page>
+		<Page scrolls>
+			<PageHeader
+				id="providersTitle"
+				title={t("providers:title")}
+				subtitle={t("providers:description")}
+				actions={
+					<>
+						<IconButton
+							icon="refresh"
+							size="md"
+							label={t("providers:page.refreshAll")}
+							busy={detecting.value}
+							disabled={!connected.value}
+							onClick={() => void refreshAll()}
+							testId="providers-detect-models"
+						/>
+						{groups.length > 0 || !loaded.value ? <AddProviderButton /> : null}
+					</>
+				}
+			/>
+			<LoadFailure />
+			<ActionFailure />
+			<RefreshProgress />
+			<RefreshSummary />
+			<div aria-live="polite" className="empty:hidden">
+				<PendingKeyImport />
+			</div>
+			<KeyBackups />
+			<ProviderList groups={groups} />
 			<ProviderSetupDialog />
-		</div>
+		</Page>
 	);
 }
 

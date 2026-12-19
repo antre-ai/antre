@@ -1,11 +1,13 @@
 // ── Environment section ──────────────────────────────────────
 
 import { Fragment, type VNode } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
+import { RetryNotice, RowFailure } from "../../components/ui/Failures";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { IconButton } from "../../components/ui/IconButton";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
@@ -15,11 +17,10 @@ import { useSaveState } from "../../components/ui/SaveButton";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import * as gon from "../../gon";
-import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";
+import { fetchOrThrow, reasonOf, withReason } from "../../refusal";
 import type { VaultStatus } from "../../types/gon";
 import { showToast } from "../../ui";
-import { focusRow } from "./focus-row";
 
 interface EnvVar {
 	id: string;
@@ -28,16 +29,13 @@ interface EnvVar {
 	updated_at?: string;
 }
 
-type ApiAnswer = Parameters<typeof localizedApiErrorMessage>[0];
-
-/** What went wrong, in the language of the app; null when the server accepted. */
+/** What went wrong; null when the server accepted. */
 async function sendEnv(address: string, init: RequestInit, failed: string): Promise<string | null> {
 	try {
-		const response = await fetch(address, init);
-		if (response.ok) return null;
-		return localizedApiErrorMessage((await response.json()) as ApiAnswer, failed);
-	} catch {
-		return failed;
+		await fetchOrThrow(address, init);
+		return null;
+	} catch (cause) {
+		return withReason(failed, cause);
 	}
 }
 
@@ -116,14 +114,6 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 	const [value, setValue] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
-	const updateRef = useRef<HTMLSpanElement>(null);
-	const wasEditing = useRef(false);
-
-	// The button comes back in place of the form: without this, the keyboard starts again from the top of the page.
-	useLayoutEffect(() => {
-		if (!editing && wasEditing.current) updateRef.current?.querySelector("button")?.focus();
-		wasEditing.current = editing;
-	}, [editing]);
 
 	/** The refusal of a deletion is not about the new value, nor the other way round. */
 	function edit(open: boolean): void {
@@ -145,8 +135,7 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 		await onChanged();
 	}
 
-	async function onDelete(event: MouseEvent): Promise<void> {
-		const row = (event.currentTarget as HTMLElement).closest("li");
+	async function onDelete(): Promise<void> {
 		const answer = await confirmAction({
 			title: t("settings:environment.deleteTitle", { name: envVar.key }),
 			text: t("settings:environment.deleteText"),
@@ -160,7 +149,7 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 		setError(refused);
 		if (refused) return;
 		showToast(t("settings:environment.variableDeleted", { name: envVar.key }), "success");
-		await focusRow(row, onChanged);
+		await onChanged();
 	}
 
 	return (
@@ -181,22 +170,20 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 					</span>
 				)
 			}
-			error={editing ? null : error}
+			error={error && !editing ? <RowFailure>{error}</RowFailure> : null}
 			actions={
 				editing ? null : (
 					<>
-						<span ref={updateRef} className="contents">
-							<Button size="sm" onClick={() => edit(true)}>
-								{t("common:actions.update")}
-							</Button>
-						</span>
+						<Button size="sm" onClick={() => edit(true)}>
+							{t("common:actions.update")}
+						</Button>
 						<IconButton icon="trash" tone="danger" label={t("common:actions.delete")} busy={busy} onClick={onDelete} />
 					</>
 				)
 			}
 		>
 			{editing ? (
-				<form className="flex flex-wrap items-start gap-2" onSubmit={onSave}>
+				<form data-opened className="flex flex-wrap items-start gap-2" onSubmit={onSave}>
 					<TextField
 						type="password"
 						label={t("common:actions.newValue")}
@@ -227,21 +214,17 @@ export function EnvironmentSection(): VNode {
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [newKey, setNewKey] = useState("");
 	const [newValue, setNewValue] = useState("");
-	const [keyError, setKeyError] = useState<string | null>(null);
-	const save = useSaveState(t("settings:environment.title"));
+	const errors = useFormErrors();
+	const save = useSaveState();
 
 	async function fetchEnvVars(): Promise<void> {
 		try {
-			const response = await fetch("/api/env");
-			const answer: unknown = await response.json();
-			if (response.ok) {
-				setEnvVars((answer as { env_vars?: EnvVar[] }).env_vars || []);
-				setLoadError(null);
-			} else {
-				setLoadError(localizedApiErrorMessage(answer as ApiAnswer, t("errors:codes.ENV_LIST_FAILED")));
-			}
-		} catch {
-			setLoadError(t("errors:codes.ENV_LIST_FAILED"));
+			const response = await fetchOrThrow("/api/env");
+			const { env_vars: read = [] }: { env_vars?: EnvVar[] } = await response.json();
+			setEnvVars(read);
+			setLoadError(null);
+		} catch (cause) {
+			setLoadError(reasonOf(cause));
 		}
 		setEnvLoading(false);
 	}
@@ -253,16 +236,13 @@ export function EnvironmentSection(): VNode {
 	async function onAdd(event: Event): Promise<void> {
 		event.preventDefault();
 		save.reset();
-		setKeyError(null);
 		const key = newKey.trim();
-		if (!key) {
-			setKeyError(t("settings:environment.keyRequired"));
-			return;
-		}
-		if (!/^[A-Za-z0-9_]+$/.test(key)) {
-			setKeyError(t("settings:environment.keyInvalid"));
-			return;
-		}
+		const wrong = key
+			? /^[A-Za-z0-9_]+$/.test(key)
+				? null
+				: t("settings:environment.keyInvalid")
+			: t("settings:environment.keyRequired");
+		if (!errors.accept({ key: wrong })) return;
 		save.setSaving(true);
 		const refused = await saveVariable(key, newValue);
 		save.setSaving(false);
@@ -305,16 +285,9 @@ export function EnvironmentSection(): VNode {
 			) : (
 				<>
 					{loadError ? (
-						<Notice
-							tone="error"
-							actions={
-								<Button size="sm" onClick={fetchEnvVars}>
-									{t("common:actions.retry")}
-								</Button>
-							}
-						>
+						<RetryNotice title={t("errors:codes.ENV_LIST_FAILED")} onRetry={fetchEnvVars}>
 							{loadError}
-						</Notice>
+						</RetryNotice>
 					) : null}
 					{renderList()}
 
@@ -331,7 +304,7 @@ export function EnvironmentSection(): VNode {
 								spellcheck={false}
 								value={newKey}
 								onInput={setNewKey}
-								error={keyError}
+								{...errors.field("key")}
 								placeholder={t("settings:environment.namePlaceholder")}
 							/>
 							<TextField

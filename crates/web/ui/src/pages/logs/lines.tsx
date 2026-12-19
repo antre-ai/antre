@@ -3,12 +3,11 @@
 import { type ReadonlySignal, type Signal, useSignal } from "@preact/signals";
 import type { ComponentChildren, RefObject, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { KeepFocus } from "../../components/KeepFocus";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { PageHeader } from "../../components/ui/Card";
+import { RetryNotice } from "../../components/ui/Failures";
 import { SearchInput } from "../../components/ui/Input";
-import { Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { formatNumber } from "../../format";
@@ -239,18 +238,8 @@ export function LinesPage<Entry>({
 					{actions}
 				</div>
 				<LinesCount lines={lines} />
-				<KeepFocus className="flex min-w-0 flex-[1_0_auto] flex-col gap-2">
-					{failed ? (
-						<Notice
-							tone="error"
-							title={t("logs:loadFailed")}
-							actions={
-								<Button size="sm" icon="refresh" onClick={onRetry}>
-									{t("common:actions.retry")}
-								</Button>
-							}
-						/>
-					) : null}
+				<div className="flex min-w-0 flex-[1_0_auto] flex-col gap-2">
+					{failed ? <RetryNotice title={t("logs:loadFailed")} onRetry={onRetry} /> : null}
 					<div className="relative flex min-w-0 flex-[1_0_auto] flex-col">
 						<LinesArea id={areaId} label={title} area={lines.area} />
 						{count.value || failed ? null : (
@@ -263,7 +252,7 @@ export function LinesPage<Entry>({
 							</div>
 						)}
 					</div>
-				</KeepFocus>
+				</div>
 			</div>
 		</Page>
 	);

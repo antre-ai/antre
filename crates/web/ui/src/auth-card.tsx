@@ -1,4 +1,5 @@
 import type { ComponentChildren, VNode } from "preact";
+import { keepFocus } from "./components/ui/kept-focus";
 import type { RootProps } from "./components/ui/root-props";
 import { EntryBrand } from "./entry-brand";
 
@@ -14,7 +15,7 @@ export function AuthCard({ title, subtitle, children, ...rest }: AuthCardProps):
 	return (
 		<>
 			<EntryBrand />
-			<div {...rest} className="entry-card auth-card an-type-body">
+			<div {...rest} ref={keepFocus} className="entry-card auth-card an-type-body">
 				{title ? (
 					<div className="flex flex-col gap-1 text-center">
 						<h1 className="an-type-title text-ink-strong">{title}</h1>

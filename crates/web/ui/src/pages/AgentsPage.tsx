@@ -8,19 +8,19 @@ import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../components/RichText";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
+import { RetryNotice } from "../components/ui/Failures";
+import { focusNext } from "../components/ui/kept-focus";
 import { List } from "../components/ui/List";
-import { Notice } from "../components/ui/Notice";
 import { Page } from "../components/ui/Page";
 import { EmptyState, Loading } from "../components/ui/States";
 import { TabBar, TabPanel } from "../components/ui/Tabs";
 import { confirmAction } from "../confirm";
 import { refresh as refreshGon } from "../gon";
 import { parseAgentsListPayload, sendRpc } from "../helpers";
-import { t, useTranslation } from "../i18n";
+import { useTranslation } from "../i18n";
+import { reasonOf } from "../refusal";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
-import { useFocusBack, useRowFocus } from "../row-focus";
-import { refusalReason } from "../rpc-error";
 import { fetchSessions } from "../sessions";
 import type { RpcResponse } from "../types";
 import { showToast } from "../ui";
@@ -35,6 +35,7 @@ import { PresetForm } from "./agents/PresetForm";
 type AgentsTab = "chat" | "subagents" | "modes" | "coding";
 
 const TABS_ID = "agents";
+const NEW_BUTTON = '[data-opens="new"]';
 
 let containerRef: HTMLElement | null = null;
 
@@ -72,18 +73,7 @@ function AgentList<T>({ intro, items, error, onRetry, children }: AgentListProps
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="m-0 an-type-small text-ink-muted">{intro}</p>
-			{error ? (
-				<Notice
-					tone="error"
-					actions={
-						<Button size="sm" onClick={onRetry}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
-					{error}
-				</Notice>
-			) : null}
+			{error ? <RetryNotice onRetry={onRetry}>{error}</RetryNotice> : null}
 			{items ? children(items) : error ? null : <Loading />}
 		</div>
 	);
@@ -100,12 +90,9 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	const [creatingPresetId, setCreatingPresetId] = useState<string | null>(null);
 	const [activeTab, setActiveTab] = useState<AgentsTab>(subPath === "coding" ? "coding" : "chat");
 	const { t } = useTranslation("agents");
-	const agentFocus = useRowFocus((agents.items ?? []).map((agent) => agent.id));
-	const presetFocus = useRowFocus((presets.items ?? []).map((preset) => preset.id));
-	const backTo = useFocusBack(!!(editing || editingPreset));
 
 	function failed<T>(update: Update<T>, sentence: string, res: RpcResponse): void {
-		update(({ items }) => ({ items, error: t(sentence, { error: refusalReason(res?.error) }) }));
+		update(({ items }) => ({ items, error: t(sentence, { error: reasonOf(res?.error) }) }));
 	}
 
 	function fetchAgents(): void {
@@ -154,7 +141,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 
 	/** True when the server did it; else says why not. */
 	function succeeded(res: RpcResponse, failure: string): boolean {
-		if (!res?.ok) showToast(t(failure, { error: refusalReason(res?.error) }), "error");
+		if (!res?.ok) showToast(t(failure, { error: reasonOf(res?.error) }), "error");
 		return !!res?.ok;
 	}
 
@@ -166,7 +153,6 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			tone: "danger",
 		});
 		if (!yes) return;
-		agentFocus.leaving(agent.id);
 		if (!succeeded(await sendRpc("agents.delete", { id: agent.id }), "agents:page.deleteFailed")) return;
 		refreshGon();
 		fetchSessions();
@@ -195,7 +181,6 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			tone: "danger",
 		});
 		if (!yes) return;
-		presetFocus.leaving(preset.id);
 		const res = await sendRpc("agents.preset.delete", { id: preset.id });
 		if (succeeded(res, "agents:page.deletePresetFailed")) fetchConfigPresets();
 	}
@@ -210,7 +195,6 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 
 	async function onCreateFromPreset(preset: ConfigPreset): Promise<void> {
 		setCreatingPresetId(preset.id);
-		presetFocus.leaving(preset.id);
 		// The agent is told its name and theme: they stay the words of the preset, not those of the page.
 		const created = await sendRpc("agents.create", {
 			id: preset.id,
@@ -232,16 +216,28 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 		setCreatingPresetId(null);
 	}
 
+	function closeAgent(): void {
+		focusNext(editing === "new" ? NEW_BUTTON : `[data-agent-id="${editing?.id}"] [data-opens="edit"]`);
+		setEditing(null);
+	}
+
+	function closePreset(): void {
+		focusNext(
+			editingPreset === "new" ? NEW_BUTTON : `[data-preset-id="${editingPreset?.id}"] button[aria-haspopup="menu"]`,
+		);
+		setEditingPreset(null);
+	}
+
 	if (editing) {
 		return (
 			<AgentForm
 				agent={editing === "new" ? null : editing}
 				onSave={() => {
-					setEditing(null);
+					closeAgent();
 					fetchAgents();
 					fetchConfigPresets();
 				}}
-				onCancel={() => setEditing(null)}
+				onCancel={closeAgent}
 			/>
 		);
 	}
@@ -251,39 +247,30 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			<PresetForm
 				preset={editingPreset === "new" ? null : editingPreset}
 				onSave={() => {
-					setEditingPreset(null);
+					closePreset();
 					fetchConfigPresets();
 				}}
-				onCancel={() => setEditingPreset(null)}
+				onCancel={closePreset}
 			/>
 		);
-	}
-
-	function openForm(open: () => void, opener = '[data-opens="new"]'): void {
-		backTo(opener);
-		open();
 	}
 
 	const panels: Record<AgentsTab, () => VNode> = {
 		chat: () => (
 			<AgentList {...agents} intro={t("agents:page.chatAgentsIntro")} onRetry={retry(fetchAgents, setAgents)}>
 				{(items) => (
-					<div ref={agentFocus.listRef}>
-						<List label={t("agents:page.chatAgents")}>
-							{items.map((agent) => (
-								<AgentRow
-									key={agent.id}
-									agent={agent}
-									isDefault={agent.id === defaultId}
-									onEdit={(edited) =>
-										openForm(() => setEditing(edited), `[data-agent-id="${edited.id}"] [data-opens="edit"]`)
-									}
-									onDelete={(gone) => void onDelete(gone)}
-									onSetDefault={(chosen) => void onSetDefault(chosen)}
-								/>
-							))}
-						</List>
-					</div>
+					<List label={t("agents:page.chatAgents")}>
+						{items.map((agent) => (
+							<AgentRow
+								key={agent.id}
+								agent={agent}
+								isDefault={agent.id === defaultId}
+								onEdit={setEditing}
+								onDelete={(gone) => void onDelete(gone)}
+								onSetDefault={(chosen) => void onSetDefault(chosen)}
+							/>
+						))}
+					</List>
 				)}
 			</AgentList>
 		),
@@ -295,26 +282,19 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			>
 				{(items) =>
 					items.length > 0 ? (
-						<div ref={presetFocus.listRef}>
-							<List label={t("agents:page.subAgents")}>
-								{items.map((preset) => (
-									<PresetRow
-										key={preset.id}
-										preset={preset}
-										creating={creatingPresetId === preset.id}
-										onCreate={(added) => void onCreateFromPreset(added)}
-										onEdit={(edited) =>
-											openForm(
-												() => setEditingPreset(edited),
-												`[data-preset-id="${edited.id}"] button[aria-haspopup="menu"]`,
-											)
-										}
-										onDelete={(gone) => void onDeletePreset(gone)}
-										onRevert={(reverted) => void onRevertPreset(reverted)}
-									/>
-								))}
-							</List>
-						</div>
+						<List label={t("agents:page.subAgents")}>
+							{items.map((preset) => (
+								<PresetRow
+									key={preset.id}
+									preset={preset}
+									creating={creatingPresetId === preset.id}
+									onCreate={(added) => void onCreateFromPreset(added)}
+									onEdit={setEditingPreset}
+									onDelete={(gone) => void onDeletePreset(gone)}
+									onRevert={(reverted) => void onRevertPreset(reverted)}
+								/>
+							))}
+						</List>
 					) : (
 						<EmptyState icon="agent" title={t("agents:page.presetsAllUsed")} />
 					)
@@ -345,12 +325,12 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 
 	const actions: Record<AgentsTab, VNode> = {
 		chat: (
-			<Button variant="primary" icon="plus" data-opens="new" onClick={() => openForm(() => setEditing("new"))}>
+			<Button variant="primary" icon="plus" data-opens="new" onClick={() => setEditing("new")}>
 				{t("agents:page.newAgent")}
 			</Button>
 		),
 		subagents: (
-			<Button variant="primary" icon="plus" data-opens="new" onClick={() => openForm(() => setEditingPreset("new"))}>
+			<Button variant="primary" icon="plus" data-opens="new" onClick={() => setEditingPreset("new")}>
 				{t("agents:page.newSubAgent")}
 			</Button>
 		),

@@ -12,7 +12,7 @@ import { TextAreaField } from "../../../components/ui/Textarea";
 import { useTranslation } from "../../../i18n";
 import { answerQuestion, type PendingQuestion } from "../../../stores/question-store";
 import type { ElicitationQuestion, QuestionReply } from "../../../types/questions";
-import { keepFocus } from "../keep-focus";
+import { keepFocusAfter } from "../keep-focus-after";
 import { TimeLeft } from "../TimeLeft";
 import {
 	buildContent,
@@ -128,7 +128,7 @@ export function ElicitationCard({ pending, question, expired, now }: Elicitation
 	const disabled = pending.submitting || expired;
 	const isStarted = json !== firstJson || JSON.stringify(values) !== JSON.stringify(firstValues);
 	useStartedAnswer(question.id, isStarted);
-	const answer = (reply: QuestionReply): void => void keepFocus(() => answerQuestion(question.id, reply));
+	const answer = (reply: QuestionReply): void => void keepFocusAfter(() => answerQuestion(question.id, reply));
 
 	const refuse = (found: Record<string, string>): void => {
 		setErrors(found);

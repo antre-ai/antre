@@ -3,6 +3,7 @@ import { accountLabel, currentStatus, runningLimits } from "../../account-choice
 import { keyHintText, limitText, originText } from "../../account-format";
 import { Badge, type Tone } from "../../components/ui/Badge";
 import { Switch } from "../../components/ui/Checkbox";
+import { RowFailure } from "../../components/ui/Failures";
 import { IconButton } from "../../components/ui/IconButton";
 import { ListRow } from "../../components/ui/List";
 import { confirmAction } from "../../confirm";
@@ -93,11 +94,9 @@ interface AccountRowProps {
 	editing: boolean;
 	/** Opens or closes the form. */
 	onEdit: (open: boolean) => void;
-	/** Once the row is gone, with the button that had the focus. */
-	onRemoved: () => void;
 }
 
-function AccountActions({ provider, account, accounts, editing, onEdit, onRemoved }: AccountRowProps): VNode | null {
+function AccountActions({ provider, account, accounts, editing, onEdit }: AccountRowProps): VNode | null {
 	const name = accountLabel(account);
 	const canLogin = account.credential === "oauth" && (account.origin === "ui" || account.origin === "config");
 	const relogin = canLogin ? (
@@ -119,7 +118,7 @@ function AccountActions({ provider, account, accounts, editing, onEdit, onRemove
 			confirmLabel: t("providers:accounts.removeConfirmLabel"),
 			tone: "danger",
 		});
-		if (yes && (await removeAccount(provider, account.id))) onRemoved();
+		if (yes) void removeAccount(provider, account.id);
 	}
 
 	return (
@@ -196,7 +195,7 @@ export function AccountRow(props: AccountRowProps): VNode {
 					<AccountNotes account={account} />
 				</>
 			}
-			error={refusal?.row === account.id ? <span role="alert">{refusal.message}</span> : null}
+			error={refusal?.row === account.id ? <RowFailure>{refusal.message}</RowFailure> : null}
 			actions={<AccountActions {...props} />}
 		>
 			{editing ? (

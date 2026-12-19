@@ -127,11 +127,9 @@ function RowErrors({ group, health }: { group: ProviderGroup; health: ProviderHe
 
 interface ProviderRowProps {
 	group: ProviderGroup;
-	/** Once the row is gone, with the button that had the focus. */
-	onRemoved: () => void;
 }
 
-function ProviderActions({ group, onRemoved }: ProviderRowProps): VNode {
+function ProviderActions({ group }: ProviderRowProps): VNode {
 	const { info } = group;
 	const name = group.displayName;
 	const busy = busyProviders.value.get(group.provider);
@@ -143,9 +141,7 @@ function ProviderActions({ group, onRemoved }: ProviderRowProps): VNode {
 			confirmLabel: t("providers:removeProviderConfirmLabel"),
 			tone: "danger",
 		});
-		if (!yes) return;
-		await removeProvider(group);
-		onRemoved();
+		if (yes) void removeProvider(group);
 	}
 
 	async function onTest(): Promise<void> {
@@ -197,7 +193,7 @@ function ProviderActions({ group, onRemoved }: ProviderRowProps): VNode {
 }
 
 /** One configured provider. Opens on its accounts and its models. */
-export function ProviderRow({ group, onRemoved }: ProviderRowProps): VNode {
+export function ProviderRow({ group }: ProviderRowProps): VNode {
 	const [open, setOpen] = useState(false);
 	const health = providerHealth(group);
 	const tested = testResults.value.get(group.provider)?.ok && health.kind !== "error";
@@ -219,7 +215,7 @@ export function ProviderRow({ group, onRemoved }: ProviderRowProps): VNode {
 				</>
 			}
 			error={<RowErrors group={group} health={health} />}
-			actions={<ProviderActions group={group} onRemoved={onRemoved} />}
+			actions={<ProviderActions group={group} />}
 			onSelect={() => setOpen(!open)}
 			expanded={open}
 		>

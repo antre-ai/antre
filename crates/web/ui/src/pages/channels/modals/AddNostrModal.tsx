@@ -3,17 +3,13 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
-import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { ChannelType, type RpcError } from "../../../types";
-import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddNostr } from "../../ChannelsPage";
-import { ChannelDialog, GuideSteps } from "../ChannelDialog";
+import { ChannelType } from "../../../types";
+import { type ChannelConfig, ConnectionModeHint, finishDialog } from "../../ChannelsPage";
+import { GuideSteps } from "../ChannelDialog";
 import {
-	ADVANCED_FIELD,
-	AdvancedConfigPatchField,
-	applyModelToConfig,
 	ChannelModelField,
 	ChoiceField,
 	DmPolicyField,
@@ -22,15 +18,13 @@ import {
 	SecretField,
 	SenderAllowlistField,
 } from "../ChannelFields";
-import { failureReason, useFormErrors } from "../form-errors";
+import { ConnectDialog } from "../ConnectDialog";
+import { entriesOf, required, useChannelForm } from "../channel-form";
 
 const DEFAULT_RELAYS = "wss://relay.damus.io, wss://relay.nostr.band, wss://nos.lol";
 
 export function AddNostrModal(): VNode {
-	const errors = useFormErrors();
-	const saving = useSignal(false);
-	const addModel = useSignal("");
-	const addAccount = useSignal("");
+	const form = useChannelForm(ChannelType.Nostr);
 	const dmPolicy = useSignal("allowlist");
 	const allowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
@@ -40,87 +34,37 @@ export function AddNostrModal(): VNode {
 	const groupMentionMode = useSignal("mention");
 	const groupMessageKind = useSignal("nip29");
 	const groupAckReactions = useSignal(true);
-	const advancedConfigPatch = useSignal("");
 
 	function onSubmit(): void {
 		const accountId = accountDraft.value.trim();
-		const secretKey = secretKeyDraft.value.trim();
-		if (!accountId) {
-			errors.blame("accountId", t("channels:form.accountIdRequired"));
-			return;
-		}
-		if (!secretKey) {
-			errors.blame("credential", t("channels:nostr.secretKeyRequired"));
-			return;
-		}
-		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
-		if (!advancedPatch.ok) {
-			errors.blame(ADVANCED_FIELD, advancedPatch.error);
-			return;
-		}
-		errors.clear();
-		saving.value = true;
-		const relays = relaysDraft.value
-			.split(",")
-			.map((r) => r.trim())
-			.filter(Boolean);
-		const addConfig: ChannelConfig = {
-			secret_key: secretKey,
-			relays,
+		const wrong = {
+			accountId: required(accountId, t("channels:form.accountIdRequired")),
+			credential: required(secretKeyDraft.value, t("channels:nostr.secretKeyRequired")),
+		};
+		if (!form.check(wrong)) return;
+		const config: ChannelConfig = {
+			secret_key: secretKeyDraft.value.trim(),
+			relays: entriesOf(relaysDraft.value, ","),
 			dm_policy: dmPolicy.value,
 			allowed_pubkeys: allowlistItems.value,
 		};
-		const groups = groupsDraft.value
-			.split(",")
-			.map((g) => g.trim())
-			.filter(Boolean);
+		const groups = entriesOf(groupsDraft.value, ",");
 		if (groups.length > 0) {
 			// NIP-29 group chat (Buzz channels). Left empty keeps DM-only mode.
 			// `groups` is both the join list and the allowlist, so there is no
 			// separate group policy to send.
-			addConfig.groups = groups;
-			addConfig.group_mention_mode = groupMentionMode.value;
-			addConfig.group_message_kind = groupMessageKind.value;
-			addConfig.group_ack_reactions = groupAckReactions.value;
+			config.groups = groups;
+			config.group_mention_mode = groupMentionMode.value;
+			config.group_message_kind = groupMessageKind.value;
+			config.group_ack_reactions = groupAckReactions.value;
 		}
-		applyModelToConfig(addConfig, addModel.value, addAccount.value);
-		Object.assign(addConfig, advancedPatch.value);
-		addChannel(ChannelType.Nostr, accountId, addConfig).then((res: unknown) => {
-			saving.value = false;
-			const r = res as { ok?: boolean; error?: RpcError } | undefined;
-			if (r?.ok) {
-				showAddNostr.value = false;
-				addModel.value = "";
-				addAccount.value = "";
-				dmPolicy.value = "allowlist";
-				allowlistItems.value = [];
-				accountDraft.value = "";
-				secretKeyDraft.value = "";
-				relaysDraft.value = DEFAULT_RELAYS;
-				groupsDraft.value = "";
-				groupMentionMode.value = "mention";
-				groupMessageKind.value = "nip29";
-				groupAckReactions.value = true;
-				advancedConfigPatch.value = "";
-				loadChannels();
-			} else {
-				errors.refuse(failureReason(r?.error, t("common:errors.connectChannelFailed")));
-			}
+		void form.connect(accountId, config).then((connected) => {
+			if (connected) finishDialog(ChannelType.Nostr);
 		});
 	}
 
 	return (
-		<ChannelDialog
-			open={showAddNostr.value}
-			onClose={() => {
-				showAddNostr.value = false;
-			}}
-			title={t("channels:nostr.connect")}
-			submitLabel={saving.value ? t("common:status.connecting") : t("channels:nostr.connect")}
-			busy={saving.value}
-			errors={errors}
-			onSubmit={onSubmit}
-		>
+		<ConnectDialog type={ChannelType.Nostr} title={t("channels:nostr.connect")} form={form} onSubmit={onSubmit}>
 			<Notice tone="neutral" title={t("channels:nostr.guideTitle")}>
 				<GuideSteps
 					steps={[
@@ -154,7 +98,7 @@ export function AddNostrModal(): VNode {
 				draft={relaysDraft}
 			/>
 			<DmPolicyField policy={dmPolicy} />
-			<ChannelModelField model={addModel} account={addAccount} />
+			<ChannelModelField model={form.model} account={form.account} />
 			<SenderAllowlistField type={ChannelType.Nostr} items={allowlistItems} />
 			<DraftField
 				label={t("channels:nostr.groups")}
@@ -182,7 +126,6 @@ export function AddNostrModal(): VNode {
 					groupAckReactions.value = checked;
 				}}
 			/>
-			<AdvancedConfigPatchField patch={advancedConfigPatch} />
-		</ChannelDialog>
+		</ConnectDialog>
 	);
 }

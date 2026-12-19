@@ -5,7 +5,7 @@ import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { fetchModels } from "../../models";
 import { completeProviderOAuth, type OAuthAccountTarget, startProviderOAuth } from "../../provider-oauth";
-import { refusalText } from "../../providers/refusal";
+import { reasonOf } from "../../refusal";
 import type { RpcResponse } from "../../types";
 import type { AutomaticMode, KeyFiles, ProviderAccount } from "../../types/account";
 import { changed, fetchProviders } from "./state";
@@ -68,7 +68,7 @@ export async function fetchAccounts(provider: string): Promise<void> {
 	accountLoadErrors.value = changed(
 		accountLoadErrors.value,
 		provider,
-		info ? null : refusalText(res, "providers:accounts.loadFailed"),
+		info ? null : reasonOf(res?.error, t("providers:accounts.loadFailed")),
 	);
 	if (info) providerAccounts.value = changed(providerAccounts.value, provider, info);
 }
@@ -86,7 +86,7 @@ async function showChange(provider: string): Promise<void> {
 /** A change made in a row, which says there when it was refused. */
 async function afterChange(provider: string, row: string, res: RpcResponse | null | undefined): Promise<boolean> {
 	if (!res?.ok) {
-		const message = refusalText(res, "providers:accounts.saveFailed");
+		const message = reasonOf(res?.error, t("providers:accounts.saveFailed"));
 		accountRefusals.value = changed(accountRefusals.value, provider, { row, message });
 		return false;
 	}
@@ -101,7 +101,7 @@ export async function saveAccount(provider: string, draft: AccountDraft): Promis
 	if (draft.id) params.id = draft.id;
 	if (draft.apiKey.trim()) params.apiKey = draft.apiKey.trim();
 	const res = await sendRpc("providers.accounts.save", params);
-	if (!res?.ok) return refusalText(res, "providers:accounts.saveFailed");
+	if (!res?.ok) return reasonOf(res?.error, t("providers:accounts.saveFailed"));
 	await showChange(provider);
 	return "";
 }
@@ -151,7 +151,7 @@ export async function fetchKeyFiles(): Promise<void> {
 export async function deleteKeyBackups(): Promise<string> {
 	const res = await sendRpc("providers.accounts.delete_backups", {});
 	await fetchKeyFiles();
-	return res?.ok ? "" : refusalText(res, "providers:backups.deleteFailed");
+	return res?.ok ? "" : reasonOf(res?.error, t("providers:backups.deleteFailed"));
 }
 
 function setLogin(provider: string, login: AccountLogin | null): void {
@@ -228,7 +228,7 @@ export async function startAccountLogin(provider: string, target: OAuthAccountTa
 /** Finish a browser login by pasting the callback URL it landed on. Returns the error to show, empty when done. */
 export async function completeAccountLogin(provider: string, callback: string): Promise<string> {
 	const res = await completeProviderOAuth(provider, callback);
-	if (!res?.ok) return refusalText(res, "providers:accounts.loginFailed");
+	if (!res?.ok) return reasonOf(res?.error, t("providers:accounts.loginFailed"));
 	cancelAccountLogin(provider);
 	await showChange(provider);
 	return "";

@@ -12,6 +12,7 @@ export default {
 	confirmRemoveText:
 		"Son prompt système, ses commandes et ses réglages de bac à sable sont perdus, et ses sessions ne lui sont plus liées. Le dossier et ses fichiers ne changent pas.",
 	confirmRemoveButton: "Retirer le projet",
+	removeFailed: "Impossible de retirer le projet : {{error}}",
 	confirmClearAll_one: "Retirer d’Antre le seul projet ?",
 	confirmClearAll_other: "Retirer d’Antre les {{count}} projets ?",
 	confirmClearAllText:
@@ -22,6 +23,7 @@ export default {
 	detected_one: "{{count}} projet ajouté",
 	detected_other: "{{count}} projets ajoutés",
 	detectedNone: "Aucun nouveau projet trouvé",
+	detectFailed: "Impossible de chercher des projets : {{error}}",
 	clearAll: "Retirer tous les projets",
 	autoDetectTooltip: "Cherche des dépôts git dans les dossiers habituels et les ajoute comme projets",
 	pathInput: {

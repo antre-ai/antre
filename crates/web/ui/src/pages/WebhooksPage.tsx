@@ -9,17 +9,16 @@ import { PageHeader } from "../components/ui/Card";
 import { Switch } from "../components/ui/Checkbox";
 import { CodeBlock } from "../components/ui/CodeBlock";
 import { ExternalLink } from "../components/ui/ExternalLink";
+import { RetryNotice } from "../components/ui/Failures";
 import { List, ListRow } from "../components/ui/List";
 import { MenuButton, type MenuSpec } from "../components/ui/Menu";
-import { Notice } from "../components/ui/Notice";
 import { Page } from "../components/ui/Page";
 import { EmptyState } from "../components/ui/States";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { agentDisplayName, sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { useFocusBack, useRowFocus } from "../row-focus";
-import { refusalReason } from "../rpc-error";
+import { reasonOf } from "../refusal";
 import { connected } from "../signals";
 import { copyToClipboard, showToast } from "../ui";
 import { WebhookDeliveries } from "./webhooks/WebhookDeliveries";
@@ -66,7 +65,7 @@ function testCommand(address: string, authMode = ""): string {
 async function switchWebhook(webhook: Webhook, enabled: boolean): Promise<void> {
 	const res = await sendRpc("webhooks.update", { id: webhook.id, patch: { enabled } });
 	if (!res?.ok) {
-		const error = refusalReason(res?.error);
+		const error = reasonOf(res?.error);
 		showToast(t("settings:webhooks.updateFailed", { name: webhook.name, error }), "error");
 	}
 	loadWebhooks();
@@ -74,11 +73,10 @@ async function switchWebhook(webhook: Webhook, enabled: boolean): Promise<void> 
 
 interface WebhookRowProps {
 	webhook: Webhook;
-	onOpenDeliveries: (webhook: Webhook) => void;
 	onDelete: (webhook: Webhook) => void;
 }
 
-function WebhookRow({ webhook, onOpenDeliveries, onDelete }: WebhookRowProps): VNode {
+function WebhookRow({ webhook, onDelete }: WebhookRowProps): VNode {
 	const address = webhookAddress(webhook);
 	const menu: MenuSpec = {
 		label: t("chat:a11y.actionsFor", { name: webhook.name }),
@@ -124,7 +122,7 @@ function WebhookRow({ webhook, onOpenDeliveries, onDelete }: WebhookRowProps): V
 						checked={webhook.enabled}
 						onChange={(enabled) => void switchWebhook(webhook, enabled)}
 					/>
-					<Button size="sm" data-opens="deliveries" onClick={() => onOpenDeliveries(webhook)}>
+					<Button size="sm" data-opens="deliveries" onClick={() => openDeliveries(webhook.id)}>
 						{t("settings:webhooks.deliveries")}
 					</Button>
 					<MenuButton label={menu.label} getMenu={() => menu} />
@@ -137,9 +135,7 @@ function WebhookRow({ webhook, onOpenDeliveries, onDelete }: WebhookRowProps): V
 	);
 }
 
-function WebhooksList({ onOpenDeliveries }: Pick<WebhookRowProps, "onOpenDeliveries">): VNode {
-	const { listRef, leaving } = useRowFocus(webhooks.value.map((webhook) => webhook.id));
-
+function WebhooksList(): VNode {
 	async function onDelete(webhook: Webhook): Promise<void> {
 		const yes = await confirmAction({
 			title: t("settings:webhooks.deleteConfirm", { name: webhook.name }),
@@ -148,10 +144,9 @@ function WebhooksList({ onOpenDeliveries }: Pick<WebhookRowProps, "onOpenDeliver
 			tone: "danger",
 		});
 		if (!yes) return;
-		leaving(webhook.id);
 		const res = await sendRpc("webhooks.delete", { id: webhook.id });
 		if (!res?.ok) {
-			const error = refusalReason(res?.error);
+			const error = reasonOf(res?.error);
 			showToast(t("settings:webhooks.deleteFailed", { name: webhook.name, error }), "error");
 		}
 		loadWebhooks();
@@ -174,37 +169,19 @@ function WebhooksList({ onOpenDeliveries }: Pick<WebhookRowProps, "onOpenDeliver
 	return (
 		<Page scrolls>
 			<PageHeader title={t("settings:nav.items.webhooks")} actions={isEmpty ? undefined : createButton} />
-			{webhooksError.value ? (
-				<Notice
-					tone="error"
-					actions={
-						<Button size="sm" onClick={loadWebhooks}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
-					{webhooksError.value}
-				</Notice>
+			{webhooksError.value ? <RetryNotice onRetry={loadWebhooks}>{webhooksError.value}</RetryNotice> : null}
+			{isEmpty ? (
+				<EmptyState icon="webhook" title={t("settings:webhooks.none")} action={createButton}>
+					{t("settings:webhooks.noneHint")}
+				</EmptyState>
 			) : null}
-			<div ref={listRef}>
-				{isEmpty ? (
-					<EmptyState icon="webhook" title={t("settings:webhooks.none")} action={createButton}>
-						{t("settings:webhooks.noneHint")}
-					</EmptyState>
-				) : null}
-				{hasWebhooks ? (
-					<List label={t("settings:nav.items.webhooks")}>
-						{webhooks.value.map((webhook) => (
-							<WebhookRow
-								key={webhook.id}
-								webhook={webhook}
-								onOpenDeliveries={onOpenDeliveries}
-								onDelete={(gone) => void onDelete(gone)}
-							/>
-						))}
-					</List>
-				) : null}
-			</div>
+			{hasWebhooks ? (
+				<List label={t("settings:nav.items.webhooks")}>
+					{webhooks.value.map((webhook) => (
+						<WebhookRow key={webhook.id} webhook={webhook} onDelete={(gone) => void onDelete(gone)} />
+					))}
+				</List>
+			) : null}
 			{hasWebhooks ? (
 				<p className="m-0 an-type-small text-ink-muted">
 					<RichText
@@ -230,19 +207,9 @@ function WebhooksPage(): VNode {
 		return onEvent("providers.accounts.changed", loadWebhooks);
 	}, [connected.value]);
 	const edited = editedWebhook.value;
-	const backTo = useFocusBack(openedWebhook.value !== null);
 	return (
 		<>
-			{openedWebhook.value === null ? (
-				<WebhooksList
-					onOpenDeliveries={(webhook) => {
-						backTo(`[data-webhook-id="${webhook.id}"] [data-opens="deliveries"]`);
-						openDeliveries(webhook.id);
-					}}
-				/>
-			) : (
-				<WebhookDeliveries />
-			)}
+			{openedWebhook.value === null ? <WebhooksList /> : <WebhookDeliveries />}
 			{edited ? (
 				<WebhookDialog
 					webhook={edited === "new" ? null : edited}

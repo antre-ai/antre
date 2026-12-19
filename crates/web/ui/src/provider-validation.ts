@@ -1,6 +1,6 @@
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
-import { refusalText } from "./providers/refusal";
+import { reasonOf } from "./refusal";
 import type { RpcResponse } from "./types";
 
 const MODEL_SERVICE_NOT_CONFIGURED = "model service not configured";
@@ -134,7 +134,7 @@ export async function validateProviderKey(
 	if (!res?.ok) {
 		return {
 			valid: false,
-			error: humanizeProbeError(refusalText(res, "common:errors.validateFailed")) as string,
+			error: humanizeProbeError(reasonOf(res?.error, t("common:errors.validateFailed"))) as string,
 		};
 	}
 
@@ -159,7 +159,7 @@ export async function testModel(modelId: string): Promise<TestModelResult> {
 			return { ok: true };
 		}
 
-		const reason = refusalText(res, "common:errors.modelTestFailed");
+		const reason = reasonOf(res?.error, t("common:errors.modelTestFailed"));
 		const untestable = isModelServiceNotConfigured(reason);
 
 		if (!untestable || attempt === MODEL_TEST_RETRY_ATTEMPTS - 1) {

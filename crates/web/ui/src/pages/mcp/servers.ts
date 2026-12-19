@@ -1,9 +1,9 @@
 // Data of the MCP page: the servers, their settings and the calls that change them.
 
 import { signal } from "@preact/signals";
-import { sendRpc } from "../../helpers";
+import { readOrCall, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import type { RpcError } from "../../types";
+import { reasonOf } from "../../refusal";
 import { showToast } from "../../ui";
 
 /** A first start may download the server (`npx`), which takes more than the usual wait. */
@@ -78,23 +78,12 @@ export function showServers(list: McpServer[]): void {
 	serversError.value = null;
 }
 
-async function listOverHttp(): Promise<McpServer[] | null> {
-	try {
-		const res = await fetch("/api/mcp");
-		return res.ok ? ((await res.json()) as McpServer[] | null) || [] : null;
-	} catch {
-		return null;
-	}
-}
-
 export async function refreshServers(): Promise<void> {
 	serversLoading.value = true;
-	const list = await listOverHttp();
-	if (list) showServers(list);
-	else {
-		const res = await sendRpc<McpServer[]>("mcp.list", {});
-		if (res.ok) showServers(res.payload || []);
-		else serversError.value = failureReason(res.error);
+	try {
+		showServers((await readOrCall<McpServer[] | null>("/api/mcp", "mcp.list")) ?? []);
+	} catch (error) {
+		serversError.value = reasonOf(error);
 	}
 	serversLoading.value = false;
 }
@@ -112,7 +101,7 @@ export async function refreshConfig(): Promise<void> {
 			configDirty.value = false;
 			timeoutError.value = null;
 			configError.value = null;
-		} else configError.value = failureReason(res.error);
+		} else configError.value = reasonOf(res.error);
 	} finally {
 		configLoading.value = false;
 	}
@@ -139,7 +128,7 @@ export async function saveConfig(): Promise<void> {
 			requestTimeoutSecs.value = String(res.payload?.request_timeout_secs || parsed.value);
 			configDirty.value = false;
 			showToast(t("mcp:settingsSaved"), "success");
-		} else timeoutError.value = t("mcp:timeoutNotSaved", { error: failureReason(res.error) });
+		} else timeoutError.value = t("mcp:timeoutNotSaved", { error: reasonOf(res.error) });
 	} finally {
 		configSaving.value = false;
 	}
@@ -164,7 +153,7 @@ export async function addServer(payload: Record<string, unknown>): Promise<AddOu
 	}
 	// A taken name gets a number, and a refused server is not listed at all.
 	const saved = servers.value.find((server) => !namesBefore.has(server.name));
-	return { ok: false, name: label, saved, reason: saved?.last_error || failureReason(res?.error) };
+	return { ok: false, name: label, saved, reason: saved?.last_error || reasonOf(res?.error) };
 }
 
 export function listedServer(name: string): McpServer | undefined {
@@ -194,11 +183,6 @@ export function needsSignIn(server: McpServer): boolean {
 /** The row of this server says by itself why it does not run. */
 export function tellsWhyStopped(server: McpServer | undefined): boolean {
 	return Boolean(server && (server.last_error || needsSignIn(server)));
-}
-
-/** What the server said went wrong: the text of its error code alone is "internal error". */
-export function failureReason(error: RpcError | undefined): string {
-	return error?.serverMessage || error?.message || t("common:errors.unknown");
 }
 
 /** The technical name of a server, which starts the names of its tools. */

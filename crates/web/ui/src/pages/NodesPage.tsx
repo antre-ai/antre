@@ -3,13 +3,13 @@
 import { type Signal, signal } from "@preact/signals";
 import { render, type VNode } from "preact";
 import { useEffect } from "preact/hooks";
-import { KeepFocus } from "../components/KeepFocus";
 import { RichText } from "../components/RichText";
 import { Badge, StatusDot } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card, PageHeader } from "../components/ui/Card";
 import { CodeBlock } from "../components/ui/CodeBlock";
 import { classNames } from "../components/ui/class-names";
+import { RetryNotice } from "../components/ui/Failures";
 import { KeyValue, type KeyValueItem } from "../components/ui/KeyValue";
 import { List, ListRow } from "../components/ui/List";
 import { Notice } from "../components/ui/Notice";
@@ -20,8 +20,9 @@ import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { formatBytes, formatDate, formatDuration, formatNumber, formatPercent } from "../format";
-import { localizedRpcErrorMessage, sendRpc } from "../helpers";
+import { sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { fetchOrThrow, reasonOf, withReason } from "../refusal";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
 import { showToast } from "../ui";
@@ -153,7 +154,7 @@ async function loadList<Item>(method: string, list: Signal<ServerList<Item>>): P
 	const res = await sendRpc<Item[]>(method, {});
 	list.value = res.ok
 		? { items: res.payload || [], error: "" }
-		: { items: list.value.items, error: localizedRpcErrorMessage(res.error) };
+		: { items: list.value.items, error: reasonOf(res.error) };
 }
 
 const refreshNodes = (): Promise<void> => loadList("node.list", nodes);
@@ -176,11 +177,10 @@ async function refreshDoctor(): Promise<void> {
 	doctorLoading.value = true;
 	doctorError.value = "";
 	try {
-		const response = await fetch("/api/ssh/doctor");
-		if (!response.ok) throw new Error(t("settings:nodes.loadStatusFailed"));
+		const response = await fetchOrThrow("/api/ssh/doctor", undefined, t("settings:nodes.loadStatusFailed"));
 		doctor.value = await response.json();
 	} catch (err) {
-		doctorError.value = (err as Error).message || t("settings:nodes.loadStatusFailed");
+		doctorError.value = reasonOf(err, t("settings:nodes.loadStatusFailed"));
 	} finally {
 		doctorLoading.value = false;
 	}
@@ -190,9 +190,9 @@ async function testActiveSshRoute(): Promise<void> {
 	doctorTestLoading.value = true;
 	doctorError.value = "";
 	try {
-		const response = await fetch("/api/ssh/doctor/test-active", { method: "POST" });
+		const failed = t("settings:nodes.testRouteFailed");
+		const response = await fetchOrThrow("/api/ssh/doctor/test-active", { method: "POST" }, failed);
 		const data = await response.json();
-		if (!response.ok) throw new Error(data?.error || t("settings:nodes.testRouteFailed"));
 		doctorTest.value = data;
 		showToast(
 			data.reachable
@@ -201,7 +201,7 @@ async function testActiveSshRoute(): Promise<void> {
 			data.reachable ? "success" : "error",
 		);
 	} catch (err) {
-		doctorError.value = (err as Error).message || t("settings:nodes.testRouteFailed");
+		doctorError.value = reasonOf(err, t("settings:nodes.testRouteFailed"));
 		showToast(doctorError.value, "error");
 	} finally {
 		doctorTestLoading.value = false;
@@ -218,24 +218,20 @@ async function repairActiveRouteHostPin(): Promise<void> {
 	doctorPinTask.value = "scan";
 	doctorError.value = "";
 	try {
-		const scanResponse = await fetch("/api/ssh/host-key/scan", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ target: activeRoute.target, port: activeRoute.port ?? null }),
-		});
-		const scanData = await scanResponse.json();
-		if (!scanResponse.ok) throw new Error(scanData?.error || t("settings:nodes.scanFailed"));
-		const pinResponse = await fetch(`/api/ssh/targets/${activeRoute.target_id}/pin`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ known_host: scanData.known_host }),
-		});
-		const pinData = await pinResponse.json();
-		if (!pinResponse.ok) throw new Error(pinData?.error || t("settings:nodes.pinFailed"));
+		const post = (url: string, body: object, failed: string) =>
+			fetchOrThrow(
+				url,
+				{ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+				failed,
+			);
+		const route = { target: activeRoute.target, port: activeRoute.port ?? null };
+		const scan = await post("/api/ssh/host-key/scan", route, t("settings:nodes.scanFailed"));
+		const { known_host } = await scan.json();
+		await post(`/api/ssh/targets/${activeRoute.target_id}/pin`, { known_host }, t("settings:nodes.pinFailed"));
 		await refreshDoctor();
 		showToast(activeRoute.host_pinned ? t("settings:nodes.pinRefreshed") : t("settings:nodes.pinned"), "success");
 	} catch (err) {
-		doctorError.value = (err as Error).message || t("settings:nodes.repairFailed");
+		doctorError.value = reasonOf(err, t("settings:nodes.repairFailed"));
 		showToast(doctorError.value, "error");
 	} finally {
 		doctorPinTask.value = null;
@@ -252,13 +248,12 @@ async function clearActiveRouteHostPin(): Promise<void> {
 	doctorPinTask.value = "clear";
 	doctorError.value = "";
 	try {
-		const response = await fetch(`/api/ssh/targets/${activeRoute.target_id}/pin`, { method: "DELETE" });
-		const data = await response.json();
-		if (!response.ok) throw new Error(data?.error || t("settings:nodes.clearFailed"));
+		const failed = t("settings:nodes.clearFailed");
+		await fetchOrThrow(`/api/ssh/targets/${activeRoute.target_id}/pin`, { method: "DELETE" }, failed);
 		await refreshDoctor();
 		showToast(t("settings:nodes.pinCleared"), "success");
 	} catch (err) {
-		doctorError.value = (err as Error).message || t("settings:nodes.clearFailed");
+		doctorError.value = reasonOf(err, t("settings:nodes.clearFailed"));
 		showToast(doctorError.value, "error");
 	} finally {
 		doctorPinTask.value = null;
@@ -282,20 +277,12 @@ async function refreshAll(): Promise<void> {
 
 async function setPairingEnabled(enabled: boolean): Promise<void> {
 	pairingStatusLoading.value = true;
-	const method = enabled ? "node.pairing.enable" : "node.pairing.disable";
-	try {
-		const res = await sendRpc<PairingStatus>(method, {});
-		if (res?.ok) {
-			pairingEnabled.value = Boolean(res.payload?.enabled);
-			showToast(pairingEnabled.value ? t("settings:nodes.pairingOn") : t("settings:nodes.pairingOff"), "success");
-		} else {
-			showToast(localizedRpcErrorMessage(res.error), "error");
-		}
-	} catch (err) {
-		showToast(err instanceof Error ? err.message : t("settings:nodes.pairingFailed"), "error");
-	} finally {
-		pairingStatusLoading.value = false;
-	}
+	const res = await sendRpc<PairingStatus>(enabled ? "node.pairing.enable" : "node.pairing.disable", {});
+	pairingStatusLoading.value = false;
+	if (res?.ok) {
+		pairingEnabled.value = Boolean(res.payload?.enabled);
+		showToast(pairingEnabled.value ? t("settings:nodes.pairingOn") : t("settings:nodes.pairingOff"), "success");
+	} else showToast(withReason(t("settings:nodes.pairingFailed"), res?.error), "error");
 }
 
 async function approvePair(id: string): Promise<void> {
@@ -303,7 +290,7 @@ async function approvePair(id: string): Promise<void> {
 	if (res?.ok) {
 		showToast(t("settings:nodes.approved"), "success");
 		await refreshAll();
-	} else showToast(res?.error?.message || t("settings:nodes.approveFailed"), "error");
+	} else showToast(withReason(t("settings:nodes.approveFailed"), res?.error), "error");
 }
 
 async function rejectPair(id: string): Promise<void> {
@@ -311,7 +298,7 @@ async function rejectPair(id: string): Promise<void> {
 	if (res?.ok) {
 		showToast(t("settings:nodes.rejected"), "success");
 		await refreshAll();
-	} else showToast(res?.error?.message || t("settings:nodes.rejectFailed"), "error");
+	} else showToast(withReason(t("settings:nodes.rejectFailed"), res?.error), "error");
 }
 
 async function revokeDevice({ deviceId, displayName }: PairedDevice): Promise<void> {
@@ -326,7 +313,7 @@ async function revokeDevice({ deviceId, displayName }: PairedDevice): Promise<vo
 	if (res?.ok) {
 		showToast(t("settings:nodes.revoked"), "success");
 		await refreshAll();
-	} else showToast(res?.error?.message || t("settings:nodes.revokeFailed"), "error");
+	} else showToast(withReason(t("settings:nodes.revokeFailed"), res?.error), "error");
 }
 
 // ── Components ──────────────────────────────────────────────
@@ -622,17 +609,9 @@ function ConnectedNodeRow({ node }: { node: NodeInfo }): VNode {
 function ListState<Item>({ list, empty }: { list: ServerList<Item>; empty: string }): VNode | null {
 	if (list.error) {
 		return (
-			<Notice
-				tone="error"
-				title={t("settings:nodes.listFailed")}
-				actions={
-					<Button size="sm" icon="refresh" busy={refreshing.value} onClick={refreshAll}>
-						{t("common:actions.retry")}
-					</Button>
-				}
-			>
+			<RetryNotice title={t("settings:nodes.listFailed")} retrying={refreshing.value} onRetry={refreshAll}>
 				{list.error}
-			</Notice>
+			</RetryNotice>
 		);
 	}
 	if (!list.items) return <Loading block />;
@@ -822,22 +801,12 @@ function NodesPage(): VNode {
 			<TabPanel idBase="nodes" tab={tab} className="flex flex-col gap-6">
 				{tab === "connected" ? (
 					<>
-						<KeepFocus className="flex flex-col gap-6">
-							<ConnectedNodesList />
-						</KeepFocus>
+						<ConnectedNodesList />
 						<ConnectNodeCard />
 					</>
 				) : null}
-				{tab === "paired" ? (
-					<KeepFocus>
-						<PairedDevicesList />
-					</KeepFocus>
-				) : null}
-				{tab === "pending" ? (
-					<KeepFocus>
-						<PendingPairsList />
-					</KeepFocus>
-				) : null}
+				{tab === "paired" ? <PairedDevicesList /> : null}
+				{tab === "pending" ? <PendingPairsList /> : null}
 			</TabPanel>
 			<RemoteExecStatus />
 		</Page>
