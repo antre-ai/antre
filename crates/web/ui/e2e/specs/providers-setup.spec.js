@@ -374,6 +374,100 @@ test.describe("Provider setup window", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	for (const { name, width, height } of [
+		{ name: "a desktop", width: 1280, height: 900 },
+		{ name: "a phone", width: 390, height: 844 },
+	]) {
+		test(`a model of Hugging Face that is refused says why beside the results, on ${name}`, async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await page.setViewportSize({ width, height });
+			const rpc = await openPicker(page, {
+				"providers.local.system_info": {
+					...APPLE_SILICON,
+					recommendedBackend: "MLX",
+					availableBackends: APPLE_SILICON.availableBackends.map((backend) => ({ ...backend, available: true })),
+				},
+				"providers.local.models": { recommended: LOCAL_MODELS },
+				"providers.local.search_hf": {
+					results: Array.from({ length: 15 }, (_, index) => ({
+						id: `mlx-community/Qwen-${index}`,
+						displayName: `Qwen ${index}`,
+						backend: "MLX",
+					})),
+				},
+				"providers.local.configure_custom": { __error: "no space left on device" },
+			});
+			const { dialog } = rpc;
+			await rpc.choose("local-llm");
+			await dialog.getByRole("searchbox", { name: "Search Hugging Face", exact: true }).fill("qwen");
+			for (const index of [0, 14]) {
+				await dialog.locator(`[data-value="mlx-community/Qwen-${index}"]`).click();
+				const alert = dialog.getByRole("alert");
+				await expect(alert).toContainText(`Qwen ${index}`);
+				await expect(alert).toContainText("no space left on device");
+				await expect(alert).toBeInViewport({ ratio: 1 });
+				await expect(dialog.locator(`[data-value="mlx-community/Qwen-${index}"]`)).toBeInViewport();
+			}
+			await dialog
+				.getByRole("textbox", { name: "Or enter a Hugging Face repository", exact: true })
+				.fill("mlx-community/Other");
+			await page.keyboard.press("Enter");
+			await expect(dialog.getByRole("alert")).toHaveText("no space left on device");
+			await expect(dialog.getByRole("alert")).toBeInViewport({ ratio: 1 });
+			expect(rpc.params("providers.local.configure_custom").map(({ hfRepo }) => hfRepo)).toEqual([
+				"mlx-community/Qwen-0",
+				"mlx-community/Qwen-14",
+				"mlx-community/Other",
+			]);
+			expect(pageErrors).toEqual([]);
+		});
+	}
+
+	test("Escape clears a search before it closes the window", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openPicker(page, {
+			"providers.validate_key": { valid: true, models: FOUND },
+			"providers.local.system_info": APPLE_SILICON,
+			"providers.local.models": { recommended: LOCAL_MODELS },
+			"providers.local.search_hf": { results: [] },
+		});
+		const { dialog } = rpc;
+		await rpc.choose("local-llm");
+		const local = dialog.getByRole("searchbox", { name: "Search Hugging Face", exact: true });
+		await local.fill("q");
+		await local.press("Escape");
+		await expect(local).toHaveValue("");
+		await dialog.getByRole("button", { name: "Back", exact: true }).click();
+
+		await rpc.choose("openai");
+		await dialog.getByLabel("API key", { exact: true }).fill(SECRET);
+		await dialog.getByRole("button", { name: "Save", exact: true }).click();
+		await dialog.locator('[data-value="openai::gpt-a"]').click();
+		const search = dialog.getByRole("searchbox", { name: "Search OpenAI models", exact: true });
+		await search.fill("zzz");
+		await expect(dialog.getByText("No models match your search.", { exact: true })).toBeVisible();
+		await search.press("Escape");
+		await expect(search).toHaveValue("");
+		await expect(search).toBeFocused();
+		await expect(dialog.locator('[data-value="openai::gpt-a"]')).toBeChecked();
+		await search.press("Escape");
+		await expect(dialog).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a key that gives no model keeps its form, which says so", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openPicker(page, { "providers.validate_key": { valid: true, models: [] } });
+		const { dialog } = rpc;
+		await rpc.choose("openai");
+		await dialog.getByLabel("API key", { exact: true }).fill(SECRET);
+		await dialog.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(dialog.getByRole("alert")).toContainText("No models available for this provider.");
+		await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+		expect(rpc.params("providers.save_key")).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the window fits a phone at every step", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 375, height: 812 });

@@ -62,7 +62,7 @@ function RefreshSummary(): VNode {
 			? t("providers:detectSummary", {
 					supported: summary.supported,
 					unsupported: summary.unsupported,
-					total: summary.total,
+					count: summary.total,
 				})
 			: "",
 	].filter(Boolean);
@@ -89,18 +89,13 @@ function AddProviderButton(): VNode {
 	);
 }
 
-/** The row it is about may be far below: on a phone the page comes back up to show the reason. */
 function ActionFailure(): VNode | null {
-	const place = useRef<HTMLDivElement>(null);
 	const failure = pageError.value;
-	useEffect(() => place.current?.scrollIntoView({ block: "nearest" }), [failure]);
 	if (!failure) return null;
 	return (
-		<div ref={place} className="scroll-m-4">
-			<Notice tone="error" title={failure.title} data-testid="providers-action-error">
-				{failure.reason || undefined}
-			</Notice>
-		</div>
+		<Notice tone="error" title={failure.title} data-testid="providers-action-error">
+			{failure.reason || undefined}
+		</Notice>
 	);
 }
 

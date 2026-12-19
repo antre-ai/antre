@@ -7,7 +7,7 @@ import { Button } from "../components/ui/Button";
 import { ActionCards, type Choice, ChoiceCards } from "../components/ui/ChoiceCards";
 import { CodeBlock } from "../components/ui/CodeBlock";
 import { Field, Fieldset } from "../components/ui/Field";
-import { SearchInput, TextField } from "../components/ui/Input";
+import { TextField } from "../components/ui/Input";
 import { Notice } from "../components/ui/Notice";
 import { EmptyState, Loading } from "../components/ui/States";
 import { formatCompact } from "../format";
@@ -15,7 +15,9 @@ import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { serverText } from "../server-text";
 import { showModelDownloadProgress } from "./LocalDownload";
+import { RefusalNotice } from "./RefusalNotice";
 import { refusalText } from "./refusal";
+import { SetupSearch } from "./SetupSearch";
 import { focusField, focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
 import { refreshProviderViews } from "./shared";
 import type { BackendInfo, HfSearchResult, LocalModelInfo, ModelsData, ProviderInfo, SystemInfo } from "./types";
@@ -27,6 +29,9 @@ const SEARCH_LIMIT = 15;
 const GGUF = "GGUF";
 const MLX = "MLX";
 const FILENAME_FIELD = "gguf-filename";
+
+/** Where a repository was chosen: what is said about it is drawn there. */
+type RepositorySource = "search" | "fields";
 
 interface LocalSetup {
 	/** Null while it is being read. */
@@ -46,7 +51,7 @@ interface LocalSetup {
 	repoError: Signal<string>;
 	/** The repository being configured; empty while none is. */
 	configuring: Signal<string>;
-	refusal: Signal<string>;
+	refusal: Signal<{ source: RepositorySource; model: string; reason: string } | null>;
 	search: () => void;
 	typeQuery: (query: string) => void;
 	chooseResult: (result: HfSearchResult) => void;
@@ -214,16 +219,22 @@ function SearchResults({ setup }: { setup: LocalSetup }): VNode | null {
 	}
 	if (!results) return null;
 	if (results.length === 0) return <EmptyState compact title={t("providers:localModels.noResultsFound")} />;
+	const refusal = setup.refusal.value;
 	return (
-		<ActionCards
-			layout="list"
-			label={t("providers:localModels.searchHuggingFace")}
-			options={results.map((result) => resultOption(result, setup.configuring.value))}
-			onSelect={(id) => {
-				const chosen = results.find((result) => result.id === id);
-				if (chosen) setup.chooseResult(chosen);
-			}}
-		/>
+		<>
+			<div className="-m-1 max-h-[38dvh] overflow-y-auto p-1">
+				<ActionCards
+					layout="list"
+					label={t("providers:localModels.searchHuggingFace")}
+					options={results.map((result) => resultOption(result, setup.configuring.value))}
+					onSelect={(id) => {
+						const chosen = results.find((result) => result.id === id);
+						if (chosen) setup.chooseResult(chosen);
+					}}
+				/>
+			</div>
+			{refusal?.source === "search" ? <RefusalNotice title={refusal.model} reason={refusal.reason} /> : null}
+		</>
 	);
 }
 
@@ -234,7 +245,7 @@ function HuggingFaceSearch({ setup }: { setup: LocalSetup }): VNode {
 		<div className="flex flex-col gap-2">
 			<Field label={label}>
 				<div className="flex gap-2">
-					<SearchInput
+					<SetupSearch
 						className="min-w-0 flex-1"
 						label={label}
 						placeholder={t("providers:localModels.searchModelsPlaceholder")}
@@ -293,7 +304,7 @@ function RepositoryFields({ setup }: { setup: LocalSetup }): VNode {
 					}}
 				/>
 			) : null}
-			{refusal.value ? <Notice tone="error">{refusal.value}</Notice> : null}
+			{refusal.value?.source === "fields" ? <RefusalNotice reason={refusal.value.reason} /> : null}
 			<Button type="submit" className="self-start" busy={busy}>
 				{busy ? t("providers:localModels.configuring") : t("providers:localModels.use")}
 			</Button>
@@ -334,7 +345,7 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 		filenameError: signal(""),
 		repoError: signal(""),
 		configuring: signal(""),
-		refusal: signal(""),
+		refusal: signal(null),
 		search: () => void search(),
 		typeQuery,
 		chooseResult,
@@ -385,16 +396,20 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 		if (text.trim().length >= SEARCH_MIN_LENGTH) searchTimer = setTimeout(() => void search(), SEARCH_DELAY_MS);
 	}
 
-	async function configure(model: { repo: string; backend: string; file?: string; name: string }): Promise<void> {
+	async function configure(
+		model: { repo: string; backend: string; file?: string; name: string },
+		source: RepositorySource,
+	): Promise<void> {
 		if (configuring.value) return;
 		configuring.value = model.repo;
-		refusal.value = "";
+		refusal.value = null;
 		const params: Record<string, string> = { hfRepo: model.repo, backend: model.backend };
 		if (model.file) params.hfFilename = model.file;
 		const res = await sendRpc<{ modelId: string }>("providers.local.configure_custom", params);
 		configuring.value = "";
 		if (!(res?.ok && res.payload)) {
-			refusal.value = refusalText(res, "providers:localModels.configureFailed");
+			const reason = refusalText(res, "providers:localModels.configureFailed");
+			refusal.value = { source, model: model.name, reason };
 			return;
 		}
 		refreshProviderViews();
@@ -403,7 +418,7 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 
 	function chooseResult(result: HfSearchResult): void {
 		if (result.backend !== GGUF) {
-			void configure({ repo: result.id, backend: result.backend, name: result.displayName });
+			void configure({ repo: result.id, backend: result.backend, name: result.displayName }, "search");
 			return;
 		}
 		backend.value = GGUF;
@@ -421,9 +436,9 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 			return;
 		}
 		if (backend.value !== GGUF) {
-			void configure({ repo: repository, backend: backend.value, name: repository });
+			void configure({ repo: repository, backend: backend.value, name: repository }, "fields");
 		} else if (file) {
-			void configure({ repo: repository, backend: GGUF, file, name: repository });
+			void configure({ repo: repository, backend: GGUF, file, name: repository }, "fields");
 		} else {
 			filenameError.value = t("providers:localModels.ggufFilenameRequired");
 			focusFieldAtFault();

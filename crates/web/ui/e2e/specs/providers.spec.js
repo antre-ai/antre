@@ -8,6 +8,22 @@ async function openProvidersPage(page) {
 	await expect(page.locator("#providersTitle")).toBeVisible();
 }
 
+/** The page with OpenAI and one model of it, unless `answers` says otherwise. */
+async function openWithOpenAi(page, answers) {
+	const rpc = await mockRpcs(page, {
+		"models.list_all": [{ id: "openai::gpt-a", provider: "openai", displayName: "GPT A", supportsTools: true }],
+		"providers.status": [],
+		"providers.available": [
+			{ name: "openai", displayName: "OpenAI", authType: "api-key", configured: true, uiOrder: 1 },
+		],
+		...answers,
+	});
+	await openProvidersPage(page);
+	await waitForWsConnected(page);
+	await expect(page.getByTestId("provider-row")).toHaveCount(1);
+	return rpc;
+}
+
 function setupDialog(page) {
 	return page.getByRole("dialog", { name: "Add a provider", exact: true });
 }
@@ -189,15 +205,108 @@ test.describe("Provider setup page", () => {
 		const last = page.getByTestId("provider-row").last();
 		await last.getByTestId("provider-remove").click();
 
-		const question = page.getByRole("alertdialog", { name: /^Supprimer Cohere et tous ses identifiants/ });
-		await expect(question).toContainText("Ses comptes et ses modèles préférés sont supprimés d’Antre");
+		const question = page.getByRole("alertdialog", { name: /^Supprimer Cohere\s\?$/ });
+		await expect(question).toContainText("Les comptes et les connexions enregistrés dans Antre");
+		await expect(question).toContainText("sont supprimés définitivement");
+		await expect(question).toContainText("Une clé définie dans antre.toml");
 		await question.getByRole("button", { name: "Supprimer le fournisseur", exact: true }).click();
 
-		const failure = page.getByTestId("providers-action-error");
+		const failure = last.getByRole("alert");
 		await expect(failure).toContainText("Impossible de supprimer le fournisseur.");
 		await expect(failure).toContainText("cohere is set in antre.toml");
-		await expect(failure).toBeInViewport();
+		await expect(failure).toBeInViewport({ ratio: 1 });
+		await expect(page.getByTestId("providers-action-error")).toHaveCount(0);
 		await expect(page.getByTestId("provider-row")).toHaveCount(names.length);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a change of a model that is refused is explained in its row, and the page stays where it is", async ({
+		page,
+	}) => {
+		const pageErrors = watchPageErrors(page);
+		const models = Array.from({ length: 20 }, (_, index) => ({
+			id: `openai::gpt-${index}`,
+			provider: "openai",
+			displayName: `GPT ${index}`,
+			supportsTools: true,
+			disabled: index === 19,
+			createdAt: 1_700_000_000 - index,
+		}));
+		await openWithOpenAi(page, {
+			"models.list_all": models,
+			"models.disable": { __error: "antre.toml cannot be written" },
+			"models.enable": { __error: "antre.toml cannot be written" },
+			"providers.save_models": { __error: "the database is locked" },
+		});
+		await page.getByRole("button", { name: "OpenAI", exact: true }).click();
+		const row = (index) =>
+			page.getByTestId("provider-model").and(page.locator(`[data-model-id="openai::gpt-${index}"]`));
+		const top = () => row(18).evaluate((element) => element.getBoundingClientRect().top);
+
+		await page.getByRole("switch", { name: "Disable GPT 18", exact: true }).scrollIntoViewIfNeeded();
+		const before = await top();
+		await page.getByRole("switch", { name: "Disable GPT 18", exact: true }).click();
+		await expect(row(18).getByRole("alert")).toHaveText("Failed to update model state. antre.toml cannot be written");
+		await expect(row(18).getByRole("alert")).toBeInViewport();
+		expect(await top()).toBe(before);
+		await expect(page.getByRole("switch", { name: "Disable GPT 18", exact: true })).toBeChecked();
+
+		await page.getByRole("switch", { name: "Enable GPT 19", exact: true }).click();
+		await expect(row(19).getByRole("alert")).toContainText("antre.toml cannot be written");
+		await page.getByRole("button", { name: "Mark GPT 17 as preferred", exact: true }).click();
+		await expect(row(17).getByRole("alert")).toHaveText("Failed to save model preferences. the database is locked");
+		await expect(page.getByRole("alert")).toHaveCount(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a test of a provider says how it ended, also when it is out of quota", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let answer = { __error: "HTTP 402 no credit left, request id req_9" };
+		const rpc = await openWithOpenAi(page, {
+			"models.test": () => answer,
+			"providers.status": () => [{ provider: "openai", quotaResetsAt: Date.now() + 3_600_000 }],
+		});
+		const row = page.getByTestId("provider-row");
+		const runTest = async () => {
+			await row.getByTestId("provider-test").click();
+			await page
+				.getByRole("alertdialog", { name: "Test OpenAI?", exact: true })
+				.getByRole("button", { name: "Test OpenAI", exact: true })
+				.click();
+		};
+		await expect(row.getByRole("status")).toBeAttached();
+		await runTest();
+		const failure = row.getByRole("alert");
+		await expect(failure).toHaveText("HTTP 402 no credit left, request id req_9");
+		await expect(row.getByTestId("provider-status")).toHaveAttribute("data-status", "quota");
+
+		// The button of the row covers it: the text has to stay over it to be selected and copied.
+		await failure.click({ clickCount: 3 });
+		expect(await page.evaluate(() => getSelection().toString().trim())).toBe(
+			"HTTP 402 no credit left, request id req_9",
+		);
+		await expect(row.getByRole("button", { name: "OpenAI", exact: true })).toHaveAttribute("aria-expanded", "false");
+
+		answer = { ok: true };
+		await runTest();
+		await expect(row.getByRole("status")).toHaveText("Connection successful.");
+		await expect(failure).toHaveCount(0);
+		expect(rpc.params("models.test")).toHaveLength(2);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the end of a refresh counts one model as one", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let total = 1;
+		await openWithOpenAi(page, {
+			"models.detect_supported": () => ({ total, checked: total, supported: total, unsupported: 0, errors: 0 }),
+		});
+		const refresh = page.getByRole("button", { name: "Refresh all models", exact: true });
+		await refresh.click();
+		await expect(page.getByText("1 of 1 model can be used, 0 cannot.", { exact: true })).toBeVisible();
+		total = 3;
+		await refresh.click();
+		await expect(page.getByText("3 of 3 models can be used, 0 cannot.", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

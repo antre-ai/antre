@@ -10,6 +10,7 @@ import { refusalReason, refusalText } from "../../providers/refusal";
 import { stripModelNamespace } from "../../providers/shared";
 import type { ProviderInfo } from "../../providers/types";
 import { connected } from "../../signals";
+import type { RpcResponse } from "../../types";
 import type { ModelCatalogDetails } from "../../types/model";
 
 export interface ConfiguredModel {
@@ -36,11 +37,7 @@ export interface ProviderGroup {
 	models: ConfiguredModel[];
 }
 
-export type ProviderHealth =
-	| { kind: "quota"; resetsAt: number }
-	| { kind: "error"; message: string }
-	| { kind: "ready" }
-	| { kind: "empty" };
+export type ProviderHealth = { kind: "quota"; resetsAt: number } | { kind: "error" | "ready" | "empty" };
 
 interface DetectProgress {
 	total: number;
@@ -73,15 +70,41 @@ export interface PageError {
 	reason: string;
 }
 
+/** Why an action on the whole page failed; those of a row say it in their row. */
 export const pageError = signal<PageError | null>(null);
+
+/** A change the server refused, shown in the row it was made in. */
+export interface ProviderRefusal {
+	/** The model it was about, if it was not the provider itself. */
+	modelId?: string;
+	message: string;
+}
+
+/** The last refusal of each provider. */
+export const providerRefusals = signal<Map<string, ProviderRefusal>>(new Map());
 export const busyProviders = signal<Map<string, "refresh" | "test" | "delete">>(new Map());
 export const testResults = signal<Map<string, { ok: boolean; error?: string }>>(new Map());
 
+/** The map with one entry set, or taken out with `null`. */
+export function changed<Value>(map: Map<string, Value>, key: string, value: Value | null): Map<string, Value> {
+	const next = new Map(map);
+	if (value) next.set(key, value);
+	else next.delete(key);
+	return next;
+}
+
 function setBusy(provider: string, action: "refresh" | "test" | "delete" | null): void {
-	const next = new Map(busyProviders.value);
-	if (action) next.set(provider, action);
-	else next.delete(provider);
-	busyProviders.value = next;
+	busyProviders.value = changed(busyProviders.value, provider, action);
+}
+
+function forgetRefusal(provider: string): void {
+	providerRefusals.value = changed(providerRefusals.value, provider, null);
+}
+
+/** Says what could not be done, then the reason of the server. */
+function refuse(provider: string, action: string, res: RpcResponse | null | undefined, modelId?: string): void {
+	const message = [t(action), refusalReason(res)].filter(Boolean).join(" ");
+	providerRefusals.value = changed(providerRefusals.value, provider, { modelId, message });
 }
 
 function progressOf(payload: Partial<DetectProgress> | null | undefined): DetectProgress {
@@ -212,18 +235,23 @@ export function groupProviders(): ProviderGroup[] {
 	});
 }
 
+/** Why the last test failed; empty when it did not. */
+export function testFailure(group: ProviderGroup): string {
+	const test = testResults.value.get(group.provider);
+	return test && !test.ok ? test.error || t("providers:testFailed") : "";
+}
+
+/** Why none of its models can be used; empty when one can, or when it has none. */
+export function unusableReason({ models }: ProviderGroup): string {
+	if (models.length === 0 || models.some((model) => !model.unsupported)) return "";
+	return models.find((model) => model.unsupportedReason)?.unsupportedReason || t("providers:modelNotSupported");
+}
+
 export function providerHealth(group: ProviderGroup): ProviderHealth {
 	const resetsAt = quotaResets.value.get(group.provider);
 	if (resetsAt !== undefined && resetsAt > Date.now()) return { kind: "quota", resetsAt };
-	const test = testResults.value.get(group.provider);
-	if (test && !test.ok) return { kind: "error", message: test.error || t("providers:testFailed") };
-	if (group.models.length === 0) return { kind: "empty" };
-	const usable = group.models.filter((model) => !model.unsupported);
-	if (usable.length === 0) {
-		const reason = group.models.find((model) => model.unsupportedReason)?.unsupportedReason;
-		return { kind: "error", message: reason || t("providers:modelNotSupported") };
-	}
-	return { kind: "ready" };
+	if (testFailure(group) || unusableReason(group)) return { kind: "error" };
+	return { kind: group.models.length > 0 ? "ready" : "empty" };
 }
 
 export async function refreshAll(): Promise<void> {
@@ -248,9 +276,9 @@ export async function cancelRefresh(): Promise<void> {
 export async function refreshProvider(group: ProviderGroup): Promise<void> {
 	if (busyProviders.value.has(group.provider)) return;
 	setBusy(group.provider, "refresh");
-	pageError.value = null;
+	forgetRefusal(group.provider);
 	const res = await sendRpc("models.detect_supported", { provider: group.provider });
-	if (!res?.ok) pageError.value = { title: t("providers:failedToDetectModels"), reason: refusalReason(res) };
+	if (!res?.ok) refuse(group.provider, "providers:failedToDetectModels", res);
 	setBusy(group.provider, null);
 	await Promise.all([fetchModels(), fetchProviders()]);
 }
@@ -259,35 +287,41 @@ export async function testProvider(group: ProviderGroup): Promise<void> {
 	const model = group.models.find((entry) => !(entry.disabled || entry.unsupported)) || group.models[0];
 	if (!model || busyProviders.value.has(group.provider)) return;
 	setBusy(group.provider, "test");
+	forgetRefusal(group.provider);
+	// The same result twice would look, and sound, as if nothing had been tested.
+	testResults.value = changed(testResults.value, group.provider, null);
 	const result = await testModel(model.id).catch(() => ({ ok: false, error: t("providers:testFailed") }));
-	const next = new Map(testResults.value);
-	next.set(group.provider, { ok: result.ok, error: result.ok ? undefined : result.error });
-	testResults.value = next;
+	testResults.value = changed(testResults.value, group.provider, {
+		ok: result.ok,
+		error: result.ok ? undefined : result.error,
+	});
 	setBusy(group.provider, null);
 }
 
 export async function removeProvider(group: ProviderGroup): Promise<void> {
 	setBusy(group.provider, "delete");
-	pageError.value = null;
+	forgetRefusal(group.provider);
 	const res = await sendRpc("providers.remove_key", { provider: group.provider });
 	setBusy(group.provider, null);
 	if (!res?.ok) {
-		pageError.value = { title: t("providers:failedToDeleteProvider"), reason: refusalReason(res) };
+		refuse(group.provider, "providers:failedToDeleteProvider", res);
 		return;
 	}
-	const tests = new Map(testResults.value);
-	tests.delete(group.provider);
-	testResults.value = tests;
+	testResults.value = changed(testResults.value, group.provider, null);
 	await Promise.all([fetchModels(), fetchProviders()]);
 }
 
-export async function setModelEnabled(model: ConfiguredModel, enabled: boolean): Promise<void> {
+export async function setModelEnabled(
+	{ provider }: ProviderGroup,
+	model: ConfiguredModel,
+	enabled: boolean,
+): Promise<void> {
 	const res = await sendRpc(enabled ? "models.enable" : "models.disable", { modelId: model.id });
 	if (!res?.ok) {
-		pageError.value = { title: t("providers:failedToUpdateModel"), reason: refusalReason(res) };
+		refuse(provider, "providers:failedToUpdateModel", res, model.id);
 		return;
 	}
-	pageError.value = null;
+	forgetRefusal(provider);
 	configuredModels.value = configuredModels.value.map((entry) =>
 		entry.id === model.id ? { ...entry, disabled: !enabled } : entry,
 	);
@@ -309,10 +343,10 @@ export async function toggleStar(group: ProviderGroup, model: ConfiguredModel): 
 	const res = await sendRpc("providers.save_models", { provider: group.provider, models: next });
 	if (!res?.ok) {
 		setStarred(group.provider, previous);
-		pageError.value = { title: t("providers:failedToSaveModelPreferences"), reason: refusalReason(res) };
+		refuse(group.provider, "providers:failedToSaveModelPreferences", res, model.id);
 		return;
 	}
-	pageError.value = null;
+	forgetRefusal(group.provider);
 	void fetchModels();
 }
 

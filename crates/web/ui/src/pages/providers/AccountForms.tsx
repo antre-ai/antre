@@ -10,6 +10,7 @@ import { TextField } from "../../components/ui/Input";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { t } from "../../i18n";
 import { LoginCode } from "../../providers/LoginCode";
+import { useInView } from "../../providers/RefusalNotice";
 import {
 	type AccountDraft,
 	type AccountLogin,
@@ -46,6 +47,7 @@ export function AccountForm({ provider, initial, onDone }: AccountFormProps): VN
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const form = useFormFocus();
+	const outcome = useInView<HTMLDivElement>(error);
 	const isNew = !initial.id;
 
 	async function submit(event: Event): Promise<void> {
@@ -62,6 +64,8 @@ export function AccountForm({ provider, initial, onDone }: AccountFormProps): VN
 	return (
 		<form
 			ref={form}
+			tabIndex={-1}
+			aria-label={isNew ? t("providers:accounts.add") : t("providers:accounts.edit", { name: initial.label })}
 			className="flex flex-col gap-4 py-1"
 			data-testid="provider-account-form"
 			noValidate
@@ -95,24 +99,28 @@ export function AccountForm({ provider, initial, onDone }: AccountFormProps): VN
 				checked={draft.standby}
 				onChange={(standby) => setDraft({ ...draft, standby })}
 			/>
-			<Actions>
-				<Button onClick={onDone}>{t("common:actions.cancel")}</Button>
-				<Button type="submit" variant="primary" busy={busy} disabled={isNew && !draft.apiKey.trim()}>
-					{t("providers:accounts.save")}
-				</Button>
-				<FormMessage error={error} />
-			</Actions>
+			<div ref={outcome} className="scroll-m-4">
+				<Actions>
+					<Button onClick={onDone}>{t("common:actions.cancel")}</Button>
+					<Button type="submit" variant="primary" busy={busy} disabled={isNew && !draft.apiKey.trim()}>
+						{t("providers:accounts.save")}
+					</Button>
+					<FormMessage error={error} />
+				</Actions>
+			</div>
 		</form>
 	);
 }
 
 interface LoginFormProps {
 	provider: string;
+	/** Names the form: the first login of a provider, or another one. */
+	title: string;
 	onDone: () => void;
 }
 
 /** Name a new account, then start its OAuth login. */
-export function LoginForm({ provider, onDone }: LoginFormProps): VNode {
+export function LoginForm({ provider, title, onDone }: LoginFormProps): VNode {
 	const [label, setLabel] = useState("");
 	const form = useFormFocus();
 	function submit(event: Event): void {
@@ -121,7 +129,14 @@ export function LoginForm({ provider, onDone }: LoginFormProps): VNode {
 		onDone();
 	}
 	return (
-		<form ref={form} className="flex flex-col gap-4 py-1" data-testid="provider-login-form" onSubmit={submit}>
+		<form
+			ref={form}
+			tabIndex={-1}
+			aria-label={title}
+			className="flex flex-col gap-4 py-1"
+			data-testid="provider-login-form"
+			onSubmit={submit}
+		>
 			<NameField value={label} onInput={setLabel} />
 			<Actions>
 				<Button onClick={onDone}>{t("common:actions.cancel")}</Button>

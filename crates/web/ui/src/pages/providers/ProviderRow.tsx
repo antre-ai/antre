@@ -1,6 +1,6 @@
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
-import { accountSummary } from "../../account-format";
+import { accountSummary, isLoggedOut } from "../../account-format";
 import { Badge, type BadgeProps } from "../../components/ui/Badge";
 import { IconButton } from "../../components/ui/IconButton";
 import { Avatar, ListRow } from "../../components/ui/List";
@@ -8,6 +8,7 @@ import { confirmAction } from "../../confirm";
 import { formatDate, formatTime } from "../../format";
 import { t } from "../../i18n";
 import { openProviderSetup } from "../../providers";
+import type { ProviderAccountSummary } from "../../types/account";
 import { AccountList } from "./AccountList";
 import { ModelList } from "./ModelList";
 import {
@@ -17,10 +18,13 @@ import {
 	type ProviderGroup,
 	type ProviderHealth,
 	providerHealth,
+	providerRefusals,
 	refreshProvider,
 	removeProvider,
+	testFailure,
 	testProvider,
 	testResults,
+	unusableReason,
 } from "./state";
 
 function authLabel(authType: string): string {
@@ -66,20 +70,57 @@ function metaLine(group: ProviderGroup, health: ProviderHealth): string {
 	return parts.join(" · ");
 }
 
+/** Why the account in use cannot answer. Once `open`, the words of the provider about a limit are in the row of the account. */
+function blockedReason(account: ProviderAccountSummary, open: boolean): string {
+	if (isLoggedOut(account)) return t("providers:accounts.loginAgain");
+	switch (account.status) {
+		case "locked":
+			return t("providers:accounts.lockedHint");
+		case "ignored":
+			return t("providers:accounts.ignoredHint");
+		case "missing":
+			return account.origin === "env" ? t("providers:accounts.missingVariable") : account.reason || "";
+		case "limited":
+			return open ? "" : account.reason || "";
+		default:
+			return "";
+	}
+}
+
 /** The account calls use now, whatever set it. */
-function AccountInUse({ group }: { group: ProviderGroup }): VNode | null {
+function AccountInUse({ group, open }: { group: ProviderGroup; open: boolean }): VNode | null {
 	const account = group.info?.account;
 	if (!(account && supportsAccounts(group))) return null;
 	const blocked = account.status !== "ready" && account.status !== "limited";
+	const reason = blockedReason(account, open);
 	return (
-		<div
-			className={blocked ? "text-state-warn" : undefined}
-			data-testid="provider-account-in-use"
-			data-status={account.status}
-			title={account.reason || undefined}
-		>
-			{accountSummary(account)}
-			{account.protection === "plain" ? ` · ${t("providers:accounts.plain")}` : ""}
+		<div className={blocked ? "text-state-warn" : undefined}>
+			<div data-testid="provider-account-in-use" data-status={account.status}>
+				{accountSummary(account)}
+				{account.protection === "plain" ? ` · ${t("providers:accounts.plain")}` : ""}
+			</div>
+			{reason ? (
+				<div className="line-clamp-2" data-testid="provider-account-reason">
+					{reason}
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+/** What is wrong with the provider, and what was just refused. */
+function RowErrors({ group, health }: { group: ProviderGroup; health: ProviderHealth }): VNode | null {
+	const failure = testFailure(group);
+	const unusable = !failure && health.kind === "error" ? unusableReason(group) : "";
+	const refusal = providerRefusals.value.get(group.provider);
+	const refused = refusal && !refusal.modelId ? refusal.message : "";
+	if (!(failure || unusable || refused)) return null;
+	// Over the button that covers the row, so that the text can be selected for the support of the provider.
+	return (
+		<div className="relative w-fit" data-testid="provider-error">
+			{unusable ? <div>{unusable}</div> : null}
+			{failure ? <div role="alert">{failure}</div> : null}
+			{refused ? <div role="alert">{refused}</div> : null}
 		</div>
 	);
 }
@@ -98,7 +139,7 @@ function ProviderActions({ group, onRemoved }: ProviderRowProps): VNode {
 	async function onRemove(): Promise<void> {
 		const yes = await confirmAction({
 			title: t("providers:removeProviderConfirm", { name }),
-			text: t("providers:removeProviderConfirmText"),
+			text: t(`providers:${supportsAccounts(group) ? "removeProviderConfirmText" : "removeLocalConfirmText"}`),
 			confirmLabel: t("providers:removeProviderConfirmLabel"),
 			tone: "danger",
 		});
@@ -171,11 +212,13 @@ export function ProviderRow({ group, onRemoved }: ProviderRowProps): VNode {
 			meta={
 				<>
 					<div>{metaLine(group, health)}</div>
-					<AccountInUse group={group} />
-					{tested ? <div className="text-state-ok">{t("providers:testSuccess")}</div> : null}
+					<AccountInUse group={group} open={open} />
+					<div role="status" className="text-state-ok">
+						{tested ? t("providers:testSuccess") : null}
+					</div>
 				</>
 			}
-			error={health.kind === "error" ? <span data-testid="provider-error">{health.message}</span> : null}
+			error={<RowErrors group={group} health={health} />}
 			actions={<ProviderActions group={group} onRemoved={onRemoved} />}
 			onSelect={() => setOpen(!open)}
 			expanded={open}

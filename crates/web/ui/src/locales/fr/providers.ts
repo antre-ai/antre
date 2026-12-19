@@ -13,13 +13,16 @@ export default {
 	stopDetection: "Arr\u00eater",
 	detectionCancelled: "D\u00e9tection arr\u00eat\u00e9e.",
 	probingModels: "Test des modèles : {{checked}}/{{total}} ({{pct}} %)",
-	detectSummary: "{{supported}} modèles pris en charge et {{unsupported}} non pris en charge sur {{total}}.",
+	detectSummary_one: "Sur {{count}} modèle, {{supported}} pris en charge et {{unsupported}} non pris en charge.",
+	detectSummary_other: "Sur {{count}} modèles, {{supported}} pris en charge et {{unsupported}} non pris en charge.",
 	noProvidersConfigured: "Aucun fournisseur de LLM configuré pour l’instant.",
 	noProvidersHint:
-		"Antre en a besoin d’au moins un pour répondre : une clé API, une connexion ou un modèle qui tourne sur cette machine.",
-	removeProviderConfirm: "Supprimer {{name}} et tous ses identifiants ?",
+		"Antre a besoin d’au moins un fournisseur pour répondre : une clé API, une connexion ou un modèle qui tourne sur cette machine.",
+	removeProviderConfirm: "Supprimer {{name}} ?",
 	removeProviderConfirmText:
-		"Ses comptes et ses modèles préférés sont supprimés d’Antre, et ses modèles ne sont plus utilisables. Cette action est définitive.",
+		"Ses modèles ne seront plus utilisables. Les comptes et les connexions enregistrés dans Antre, ainsi que les modèles préférés, sont supprimés définitivement. Une clé définie dans antre.toml, dans l’environnement ou par un autre outil y reste, mais Antre ne l’utilise plus.",
+	removeLocalConfirmText:
+		"Ses modèles ne seront plus utilisables tant que vous ne l’aurez pas configuré à nouveau, et les modèles préférés sont supprimés. Les fichiers téléchargés restent sur cette machine.",
 	removeProviderConfirmLabel: "Supprimer le fournisseur",
 	unsupported: "Non pris en charge",
 	modelNotSupported: "Ce modèle n’est pas disponible pour ce compte",
@@ -181,6 +184,7 @@ export default {
 		ignoredHint:
 			"Les jetons d’abonnement Claude sont désactivés : allow_claude_subscription_tokens n’est pas activé dans antre.toml.",
 		missingVariable: "Cette variable n’est pas définie.",
+		loginAgain: "Reconnectez-vous pour l’utiliser.",
 		plain: "non chiffré",
 		plainHint: "Enregistré sans chiffrement.",
 		lockedHint: "Sa clé est dans le coffre verrouillé.",

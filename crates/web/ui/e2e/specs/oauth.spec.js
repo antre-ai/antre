@@ -292,7 +292,7 @@ test.describe("OAuth provider connection", () => {
 		await expect(codexRow).toBeVisible();
 		await codexRow.getByRole("button", { name: "Remove OpenAI Codex", exact: true }).click();
 		await page
-			.getByRole("alertdialog", { name: "Remove OpenAI Codex and all its credentials?", exact: true })
+			.getByRole("alertdialog", { name: "Remove OpenAI Codex?", exact: true })
 			.getByRole("button", { name: "Remove the provider", exact: true })
 			.click();
 		await expect(codexRow).toHaveCount(0);

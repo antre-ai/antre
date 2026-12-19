@@ -5,11 +5,11 @@ import type { VNode } from "preact";
 import { Button } from "../components/ui/Button";
 import { ExternalLink } from "../components/ui/ExternalLink";
 import { TextField } from "../components/ui/Input";
-import { Notice } from "../components/ui/Notice";
 import { t } from "../i18n";
 import { type ApiKeyHelp, providerApiKeyHelp } from "../provider-key-help";
 import { providerBaseUrlError, validateProviderKey } from "../provider-validation";
 import { showConfigured, showModelChoice } from "./ModelChoice";
+import { RefusalNotice } from "./RefusalNotice";
 import { type Credentials, saveProvider } from "./save-provider";
 import { focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
 import { BYOM_PROVIDERS, errorText, OPENAI_COMPATIBLE_PROVIDERS } from "./shared";
@@ -91,11 +91,7 @@ function ApiKeyFields({ form }: { form: ApiKeyForm }): VNode {
 					}}
 				/>
 			) : null}
-			{refusal.value ? (
-				<Notice tone="error">
-					<span className="whitespace-pre-line">{refusal.value}</span>
-				</Notice>
-			) : null}
+			<RefusalNotice reason={refusal.value} />
 			<ValidationProgressBar progress={progress} />
 		</>
 	);
@@ -154,10 +150,15 @@ export function showApiKeyForm(provider: ProviderInfo, onBack: () => void): void
 			if (isShown(step)) showConfigured(saved.displayName, 0);
 			return;
 		}
+		const models = (result.models || []) as ModelEntry[];
+		if (models.length === 0) {
+			refuse(t("providers:validation.noModels"));
+			return;
+		}
 		if (!isShown(step)) return;
 		showModelChoice({
 			provider,
-			models: (result.models || []) as ModelEntry[],
+			models,
 			credentials,
 			onBack: () => showApiKeyForm(provider, onBack),
 		});

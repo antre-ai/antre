@@ -1,4 +1,4 @@
-import type { VNode } from "preact";
+import { Fragment, type VNode } from "preact";
 import { accountLabel, currentStatus, runningLimits } from "../../account-choices";
 import { keyHintText, limitText, originText } from "../../account-format";
 import { Badge, type Tone } from "../../components/ui/Badge";
@@ -44,15 +44,18 @@ function StatusBadge({ account }: { account: ProviderAccount }): VNode {
 	);
 }
 
-/** Lines of text and not badges: with the date they are too long for a phone. */
+/** Lines of text and not badges: with the date they are too long for a phone. Each with what the provider said. */
 function LimitNotes({ account }: { account: ProviderAccount }): VNode {
 	const limits = currentStatus(account) === "limited" ? runningLimits(account.limits) : [];
 	return (
 		<>
 			{limits.map((limit) => (
-				<div key={limit.kind} className="text-state-warn" data-testid="provider-account-limit" title={limit.message}>
-					{limitText(limit)}
-				</div>
+				<Fragment key={limit.kind}>
+					<div className="text-state-warn" data-testid="provider-account-limit">
+						{limitText(limit)}
+					</div>
+					{limit.message ? <div data-testid="provider-account-limit-message">{limit.message}</div> : null}
+				</Fragment>
 			))}
 		</>
 	);

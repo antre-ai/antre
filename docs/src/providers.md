@@ -224,9 +224,15 @@ Each configured provider then gets one row, with:
   test, or no model the account can use); **Out of quota**, with the time the
   quota comes back (shown while a run waits for that reset, see
   [Rate limits and quotas](rate-limits.md)); or **No models**.
+- the account in use and, when it cannot answer, why.
 - icon buttons, each with a tooltip: refresh this provider's models, test it
   (sends one short message), change its key or sign in again, and remove it.
+  The result of a test, and the reason of a refused change, show in the row.
 - its name, which opens its [accounts](provider-accounts.md) and its models.
+
+Removing a provider deletes the accounts and logins saved in Antre and its
+preferred models. A key set in `antre.toml`, in the environment or by another
+tool stays there, unused until you set the provider up again.
 
 The refresh button at the top of the page refreshes every provider. A refresh
 asks the provider API for new models, then checks which models answer.

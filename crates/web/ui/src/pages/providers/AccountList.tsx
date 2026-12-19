@@ -103,7 +103,7 @@ function AccountRows({ group, info, editing, onEdit }: EditingProps): VNode {
 				<List label={t("providers:accounts.title")}>
 					{editing === LOGIN_FORM ? (
 						<ListRow title={loginText(info)}>
-							<LoginForm provider={provider} onDone={close} />
+							<LoginForm provider={provider} title={loginText(info)} onDone={close} />
 						</ListRow>
 					) : null}
 					{accounts.map((account) => (

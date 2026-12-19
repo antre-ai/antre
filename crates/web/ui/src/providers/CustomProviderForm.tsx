@@ -4,11 +4,11 @@ import { type Signal, signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { Button } from "../components/ui/Button";
 import { TextField } from "../components/ui/Input";
-import { Notice } from "../components/ui/Notice";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { providerBaseUrlError, validateProviderKey } from "../provider-validation";
 import { showConfigured, showModelChoice } from "./ModelChoice";
+import { RefusalNotice } from "./RefusalNotice";
 import { refusalText } from "./refusal";
 import { focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
 import { errorText, refreshProviderViews } from "./shared";
@@ -77,11 +77,7 @@ function CustomFields({ form }: { form: CustomForm }): VNode {
 					model.value = value;
 				}}
 			/>
-			{refusal.value ? (
-				<Notice tone="error">
-					<span className="whitespace-pre-line">{refusal.value}</span>
-				</Notice>
-			) : null}
+			<RefusalNotice reason={refusal.value} />
 			<ValidationProgressBar progress={progress} />
 		</>
 	);

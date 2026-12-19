@@ -14,6 +14,7 @@ import {
 	filterModels,
 	isStarred,
 	type ProviderGroup,
+	providerRefusals,
 	setModelEnabled,
 	toggleStar,
 } from "./state";
@@ -26,15 +27,32 @@ interface ModelRowProps {
 	model: ConfiguredModel;
 }
 
+/** The last change of this model, when the server refused it. */
+function refusedChange({ group, model }: ModelRowProps): string {
+	const refusal = providerRefusals.value.get(group.provider);
+	return refusal?.modelId === model.id ? refusal.message : "";
+}
+
+function ModelErrors({ model, refused }: { model: ConfiguredModel; refused: string }): VNode {
+	return (
+		<>
+			{model.unsupported && model.unsupportedReason ? <div>{model.unsupportedReason}</div> : null}
+			{refused ? <div role="alert">{refused}</div> : null}
+		</>
+	);
+}
+
 function ModelRow({ group, model }: ModelRowProps): VNode {
 	const name = model.displayName || model.id;
 	const starred = isStarred(group, model.id);
 	const enabled = !model.disabled;
+	const refused = refusedChange({ group, model });
 	return (
 		<ListRow
 			data-testid="provider-model"
 			data-model-id={model.id}
-			disabled={model.disabled}
+			// A disabled row is faded, and what was refused must stay easy to read.
+			disabled={model.disabled && !refused}
 			leading={
 				<IconButton
 					icon={starred ? "star-filled" : "star"}
@@ -62,13 +80,13 @@ function ModelRow({ group, model }: ModelRowProps): VNode {
 					<CopyButton iconOnly text={model.id} label={t("providers:page.copyId", { model: name })} />
 				</span>
 			}
-			error={model.unsupported ? model.unsupportedReason : null}
+			error={<ModelErrors model={model} refused={refused} />}
 			actions={
 				<Switch
 					hideLabel
 					label={enabled ? t("providers:page.disable", { model: name }) : t("providers:page.enable", { model: name })}
 					checked={enabled}
-					onChange={(checked) => void setModelEnabled(model, checked)}
+					onChange={(checked) => void setModelEnabled(group, model, checked)}
 				/>
 			}
 		/>

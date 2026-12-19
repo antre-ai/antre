@@ -13,15 +13,18 @@ export function focusAfterRemoval(list: HTMLElement | null): void {
 }
 
 /**
- * For a form that opens inside a list: puts the cursor in its first field, except on touch where it
- * would bring the keyboard, and gives the focus back to the button that opened it.
+ * For a form that opens in a row of a list: brings the whole row into view, as it may be far from the
+ * button that opened it, and puts the cursor in its first field. On touch, where that would bring the
+ * keyboard, the form itself takes the focus (`tabIndex={-1}` and a name). Then gives the focus back to the button.
  */
 export function useFormFocus(): RefObject<HTMLFormElement | null> {
 	const form = useRef<HTMLFormElement>(null);
 	useLayoutEffect(() => {
 		const opener = document.activeElement;
-		const list = form.current?.closest<HTMLElement>('[tabindex="-1"]') ?? null;
-		if (!isTouch()) form.current?.querySelector("input")?.focus();
+		const row = form.current?.closest("li");
+		const list = row?.closest<HTMLElement>('[tabindex="-1"]') ?? null;
+		(isTouch() ? form.current : form.current?.querySelector("input"))?.focus({ preventScroll: true });
+		row?.scrollIntoView({ block: "nearest" });
 		return () => {
 			const backToOpener = opener instanceof HTMLElement && opener !== document.body;
 			focusAfterRemoval(backToOpener ? opener : list);

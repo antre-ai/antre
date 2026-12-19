@@ -5,13 +5,13 @@ import type { VNode } from "preact";
 import { Button } from "../components/ui/Button";
 import { ExternalLink } from "../components/ui/ExternalLink";
 import { TextField } from "../components/ui/Input";
-import { Notice } from "../components/ui/Notice";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { completeProviderOAuth, startProviderOAuth } from "../provider-oauth";
 import { LoginCode } from "./LoginCode";
 import { showModelChoice } from "./ModelChoice";
 import { showOutcome } from "./outcome";
+import { RefusalNotice } from "./RefusalNotice";
 import { refusalText } from "./refusal";
 import { isShown, type SetupStep, showStep } from "./setup";
 import { errorText, refreshProviderViews } from "./shared";
@@ -92,7 +92,7 @@ function SignInFields({ signIn }: { signIn: SignIn }): VNode {
 					</Button>
 				</div>
 			) : null}
-			{error.value ? <Notice tone="error">{error.value}</Notice> : null}
+			<RefusalNotice reason={error.value} />
 		</>
 	);
 }

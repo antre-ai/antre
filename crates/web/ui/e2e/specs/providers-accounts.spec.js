@@ -20,7 +20,10 @@ function startAccounts() {
 			readOnly: true,
 			protection: null,
 			status: "limited",
-			limits: [limit("quota_weekly", 48), limit("rate_limit", 1, { resetKnown: false })],
+			limits: [
+				limit("quota_weekly", 48, { message: "This plan has no request left" }),
+				limit("rate_limit", 1, { resetKnown: false }),
+			],
 		}),
 		account("work", "Work", { protection: "plain" }),
 		account("home", "Home", { keyHint: "2222", endpoint: "https://alt.example/v1" }),
@@ -132,6 +135,42 @@ test.describe("Provider accounts", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the collapsed row says why the account in use cannot answer", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const words = "You have reached your weekly usage limit for this plan.";
+		const used = { ...IN_USE, reason: words };
+		const options = { inUse: used };
+		const rpc = await openAccounts(page, options);
+		const reason = page.getByTestId("provider-account-reason");
+		await expect(reason).toHaveText(words);
+		const states = [
+			[{ origin: "ui", status: "missing", reason: "log in again" }, "Log in again to use it."],
+			[{ origin: "env", status: "missing", reason: "KIMI_API_KEY has no value" }, "This variable is not set."],
+			[{ status: "locked", reason: "the vault is locked" }, "Its key is in the locked vault."],
+		];
+		for (const [change, text] of states) {
+			options.inUse = { ...IN_USE, ...change };
+			rpc.emit("providers.accounts.changed");
+			await expect(reason).toHaveText(text);
+		}
+		options.inUse = { ...IN_USE, origin: "ui", login: "ada@example.com", status: "missing", reason: "log in again" };
+		rpc.emit("providers.accounts.changed");
+		await expect(page.getByTestId("provider-account-in-use")).toHaveText(
+			"Main · Added here · ada@example.com · Not logged in",
+		);
+		options.inUse = { ...IN_USE, status: "ready", reason: null };
+		rpc.emit("providers.accounts.changed");
+		await expect(reason).toHaveCount(0);
+
+		options.inUse = used;
+		rpc.emit("providers.accounts.changed");
+		await expect(reason).toHaveText(words);
+		// The row of the account now says it.
+		await expand(page);
+		await expect(reason).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("an ignored Claude token is shown on the collapsed row too", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openAccounts(page, { inUse: { ...IN_USE, label: "Claude", origin: "env", status: "ignored" } });
@@ -164,6 +203,7 @@ test.describe("Provider accounts", () => {
 		await expect(file.getByTestId("provider-account-limit")).toHaveCount(2);
 		await expect(file.getByTestId("provider-account-limit").nth(0)).toContainText("Weekly quota used up until");
 		await expect(file.getByTestId("provider-account-limit").nth(1)).toContainText("Rate limited, next try at");
+		await expect(file.getByText("This plan has no request left", { exact: true })).toBeVisible();
 		await expect(file.getByRole("button")).toHaveCount(0);
 
 		await expect(rows.nth(1).getByText("Stored without encryption.", { exact: true })).toBeVisible();
@@ -278,6 +318,42 @@ test.describe("Provider accounts", () => {
 		await expect(page.getByTestId("provider-accounts").getByRole("alert")).toHaveText("this name is taken");
 		await expect(form.getByRole("alert")).toBeInViewport();
 		await expect(form).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a new account refused after Enter in a field shows the reason, however long the list is", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 1280, height: 560 });
+		await openAccounts(page, { saveError: "this name is taken" });
+		const section = await expand(page);
+		await section.getByTestId("provider-account-add").click();
+		const form = section.getByTestId("provider-account-form");
+		await form.getByRole("textbox", { name: "Account name", exact: true }).fill("Work");
+		const key = form.getByLabel("API key", { exact: true });
+		await key.fill("sk-team-3333");
+		// Where the person typed it: the button is then under the window.
+		await key.evaluate((field) => field.scrollIntoView({ block: "end" }));
+		await key.press("Enter");
+		await expect(form.getByRole("alert")).toHaveText("this name is taken");
+		await expect(form.getByRole("alert")).toBeInViewport({ ratio: 1 });
+		await expect(key).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("in French, on a phone, the form of a new account comes into view and takes the focus", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await openAccounts(page);
+		await page.getByRole("button", { name: "Kimi Code", exact: true }).click();
+		const section = page.getByTestId("provider-accounts");
+		await section.getByRole("button", { name: "Ajouter un compte", exact: true }).click();
+		const form = section.getByRole("form", { name: "Ajouter un compte", exact: true });
+		await expect(form).toBeFocused();
+		await expect(form).toBeInViewport({ ratio: 1 });
+		await form.getByRole("button", { name: "Annuler", exact: true }).click();
+		await expect(form).toHaveCount(0);
+		await expect(page.locator("body")).not.toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 

@@ -8,7 +8,7 @@ import { completeProviderOAuth, type OAuthAccountTarget, startProviderOAuth } fr
 import { refusalText } from "../../providers/refusal";
 import type { RpcResponse } from "../../types";
 import type { AutomaticMode, KeyFiles, ProviderAccount } from "../../types/account";
-import { fetchProviders } from "./state";
+import { changed, fetchProviders } from "./state";
 
 /** Everything the server answers about a provider's accounts. */
 export interface AccountsInfo {
@@ -61,13 +61,6 @@ export const accountLogins = signal<Map<string, AccountLogin>>(new Map());
 const LOGIN_POLL_MS = 2000;
 const LOGIN_POLL_ATTEMPTS = 90;
 const loginTimers = new Map<string, ReturnType<typeof setInterval>>();
-
-function changed<Value>(map: Map<string, Value>, key: string, value: Value | null): Map<string, Value> {
-	const next = new Map(map);
-	if (value) next.set(key, value);
-	else next.delete(key);
-	return next;
-}
 
 export async function fetchAccounts(provider: string): Promise<void> {
 	const res = await sendRpc<AccountsInfo>("providers.accounts.list", { provider });

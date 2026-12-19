@@ -6,11 +6,11 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { type Choice, MultiChoiceCards } from "../components/ui/ChoiceCards";
 import { Fieldset } from "../components/ui/Field";
-import { SearchInput } from "../components/ui/Input";
-import { Notice } from "../components/ui/Notice";
 import { EmptyState } from "../components/ui/States";
 import { t } from "../i18n";
 import { showOutcome } from "./outcome";
+import { RefusalNotice } from "./RefusalNotice";
+import { SetupSearch } from "./SetupSearch";
 import { type Credentials, saveProvider } from "./save-provider";
 import { isShown, type SetupStep, showStep } from "./setup";
 import { errorText } from "./shared";
@@ -75,7 +75,7 @@ function ModelFields({ choice }: { choice: ModelChoice }): VNode {
 			<Fieldset legend={t("providers:modal.selectModelsToAdd")} hint={t("providers:modal.selectModelsHint")}>
 				<div className="flex items-center gap-2">
 					{models.length > SEARCH_THRESHOLD ? (
-						<SearchInput
+						<SetupSearch
 							className="min-w-0 flex-1"
 							label={t("providers:page.searchModelsIn", { name: provider.displayName })}
 							placeholder={t("providers:page.searchModels")}
@@ -110,7 +110,7 @@ function ModelFields({ choice }: { choice: ModelChoice }): VNode {
 					{count === 0 ? t("providers:validation.noneSelected") : t("providers:validation.selected", { count })}
 				</div>
 			</Fieldset>
-			{error.value ? <Notice tone="error">{error.value}</Notice> : null}
+			<RefusalNotice reason={error.value} />
 		</>
 	);
 }

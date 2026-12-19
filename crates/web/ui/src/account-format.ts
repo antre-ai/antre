@@ -49,10 +49,16 @@ export function originText(account: { origin: AccountOrigin; reference?: string 
 	return t("providers:accounts.originAt", { origin: name, reference: account.reference });
 }
 
+/** Whether it waits for a login and not for a key: one that is added here is stored with its key. */
+export function isLoggedOut({ status, origin, login }: ProviderAccountSummary): boolean {
+	return status === "missing" && (origin === "ui" || !!login);
+}
+
 /** One line for the account in use: name, origin, key or login, status. */
 export function accountSummary(account: ProviderAccountSummary): string {
 	const login = account.login === account.label ? "" : account.login;
-	return [account.label, originText(account), login || keyHintText(account.keyHint), accountStatusText(account)]
+	const status = isLoggedOut(account) ? t("providers:accounts.notLoggedIn") : accountStatusText(account);
+	return [account.label, originText(account), login || keyHintText(account.keyHint), status]
 		.filter(Boolean)
 		.join(" · ");
 }
