@@ -71,7 +71,7 @@ export function StatusDot({
 	children,
 	...rest
 }: StatusDotProps): VNode {
-	const className = classNames("an-dot", TONE_CLASS[tone] && `an-dot--${TONE_CLASS[tone]}`, live && "an-dot--live");
+	const className = classNames("an-dot", `an-dot--${TONE_CLASS[tone] || "neutral"}`, live && "an-dot--live");
 	if (children !== undefined) {
 		return (
 			<span {...rest} role="status" className="an-status">

@@ -192,7 +192,7 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 | `CodeBlock` | A command, JSON or an output, to read and copy. `showLabel` writes its name above, `wrap` breaks the lines, a `max-h-*` makes it scroll. Code written by an agent is drawn by `src/markdown/` |
 | `SecretShownOnce` | A new key, a recovery key: the only time it can be read. It is whole, on several lines if needed, with its copy button and one that says it was kept |
 | `KeyValue`, `Stat` | Facts about one thing; one figure. On a phone a short value ends the line of its label, a long one goes under it |
-| `Badge`, `StatusDot` | A state or a kind, in one or two words. Not clickable. A `StatusDot` with children draws its text too, as one live part. `live` says that it goes on: an agent at work, or a recording with `tone="error"` |
+| `Badge`, `StatusDot` | A state or a kind, in one or two words. Not clickable. A `StatusDot` with children draws its text too, as one live part. `live` says that it goes on: an agent at work, or what its `tone` says, such as a recording with `error` |
 | `Chip`, `ChipButton` | A thing attached to another (file, branch); a filter that is on or off, or a `popup` in a toolbar. `iconOnly` where there is no room, with `useNarrow` (`hooks.ts`) to know it; `MenuButton` and `Combobox` have it too. `marks` is a badge, a dot or an icon after the text, which is cut before them |
 | `BrandIcon` | The logo of a messaging service, from the type of its channel. `Icon` has no brand |
 | `DropArea` | A part of a page that also takes dropped files: a folder, a chat. Always with a `FileButton`. A `DropZone` inside it takes its own files, and an open dialog covers it |

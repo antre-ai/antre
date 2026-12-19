@@ -256,14 +256,15 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-badge--lantern { background: var(--lantern-wash); color: var(--lantern-ink); }
 .an-badge--outline { background: transparent; border: 1px solid var(--line-strong); }
 .an-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); }
-.an-dot--ok { background: var(--state-ok); }
-.an-dot--warn { background: var(--state-warn); }
-.an-dot--error { background: var(--state-error); }
-.an-dot--info { background: var(--state-info); }
-.an-dot--lake { background: var(--lake); }
-.an-dot--lantern { background: var(--lantern); }
-.an-dot--live { --pulse: var(--lantern-wash); background: var(--lantern); animation: an-pulse var(--dur-pulse) var(--ease-in-out) infinite; }
-.an-dot--error.an-dot--live { --pulse: var(--state-error-wash); background: var(--state-error); }
+/* Before the tones, which give it their colour. */
+.an-dot--live { background: var(--lantern); animation: an-pulse var(--dur-pulse) var(--ease-in-out) infinite; }
+.an-dot--neutral { --pulse: var(--line-strong); background: var(--ink-faint); }
+.an-dot--ok { --pulse: var(--state-ok-wash); background: var(--state-ok); }
+.an-dot--warn { --pulse: var(--state-warn-wash); background: var(--state-warn); }
+.an-dot--error { --pulse: var(--state-error-wash); background: var(--state-error); }
+.an-dot--info { --pulse: var(--state-info-wash); background: var(--state-info); }
+.an-dot--lake { --pulse: var(--lake-wash); background: var(--lake); }
+.an-dot--lantern { --pulse: var(--lantern-wash); background: var(--lantern); }
 /* The dot sits on the baseline of the first line of its text. */
 .an-status { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 .an-status > :last-child { min-width: 0; }

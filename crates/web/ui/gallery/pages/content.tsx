@@ -283,7 +283,11 @@ function Labels(): VNode {
 					<StatusDot key={tone} tone={tone} label={tone} />
 				))}
 				<StatusDot live label="working" />
-				<StatusDot tone="error" live label="recording" />
+			</Show>
+			<Show title="StatusDot that goes on, in each tone">
+				{TONES.map((tone) => (
+					<StatusDot key={tone} tone={tone} live label={`${tone}, live`} />
+				))}
 			</Show>
 			<Show title="StatusDot with its text: one part, read when it changes" as="stack">
 				<StatusDot tone="error" live>

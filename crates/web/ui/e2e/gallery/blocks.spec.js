@@ -24,6 +24,16 @@ test("a quiet empty state is as large as the text and starts on its line", async
 	expect((await box(section.getByRole("button", { name: "Pair a device" }))).x).toBeCloseTo(hint.x, 0);
 });
 
+test("a dot that goes on keeps the colour of its tone", async ({ page }) => {
+	await openGallery(page, "content");
+	const colour = (name) =>
+		page.getByRole("img", { name, exact: true }).evaluate((dot) => getComputedStyle(dot).backgroundColor);
+	for (const tone of ["neutral", "ok", "warn", "error", "info", "accent", "agent"]) {
+		expect(await colour(`${tone}, live`), tone).toBe(await colour(tone));
+	}
+	expect(await colour("working")).toBe(await colour("agent"));
+});
+
 test("the action of an empty state has the same space, a button or cards", async ({ page }) => {
 	await openGallery(page, "feedback");
 	const cards = page.getByTestId("empty-cards");
