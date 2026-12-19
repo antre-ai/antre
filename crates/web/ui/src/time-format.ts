@@ -1,40 +1,39 @@
-// ── Auto-hydration for <time> elements using luxon ──────────
+// Writes the <time> elements of the page: how long ago when it is recent, the
+// date when it is not, and the exact date in the tooltip.
 
-import { DateTime } from "luxon";
-import { locale, t } from "./i18n";
+import { formatDate, formatDateTime, formatRelative } from "./format";
+import { t } from "./i18n";
 
+const JUST_NOW_MS = 30_000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
-function parseTime(el: Element): DateTime | null {
+/** The database writes "2026-12-19 02:35:11", in UTC: JavaScript would read it as a local time. */
+const WITHOUT_ZONE = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d(?::\d\d(?:\.\d+)?)?)$/;
+
+function readTime(el: Element): Date | null {
 	const epochMs = el.getAttribute("data-epoch-ms");
-	if (epochMs) return DateTime.fromMillis(Number(epochMs));
-
-	const val = el.getAttribute("datetime");
-	if (!val) return null;
-
-	return DateTime.fromISO(val, { zone: "utc" }).toLocal();
+	const when = epochMs
+		? new Date(Number(epochMs))
+		: new Date((el.getAttribute("datetime") ?? "").replace(WITHOUT_ZONE, "$1T$2Z"));
+	return Number.isNaN(when.getTime()) ? null : when;
 }
 
-function formatTime(dt: DateTime, format: string | null): string {
-	if (format === "year-month") return dt.setLocale(locale.value).toFormat("LLL yyyy");
-	const now = DateTime.now();
-	const diff = now.toMillis() - dt.toMillis();
-	if (diff >= 0 && diff < 30000) return t("common:time.justNow");
-	const localized = dt.setLocale(locale.value);
-	if (diff >= 0 && diff < SEVEN_DAYS_MS) return localized.toRelative() ?? "";
-	return localized.toLocaleString(DateTime.DATETIME_MED);
+function shortText(when: Date, format: string | null): string {
+	if (format === "year-month") return formatDate(when, { month: "short", year: "numeric" });
+	const age = Date.now() - when.getTime();
+	if (age < 0 || age >= SEVEN_DAYS_MS) return formatDateTime(when);
+	return age < JUST_NOW_MS ? t("common:time.justNow") : formatRelative(when);
 }
 
 function hydrateTimeElements(): void {
-	const els = document.querySelectorAll(
+	const els = document.querySelectorAll<HTMLElement>(
 		"time[datetime]:not([data-hydrated]), time[data-epoch-ms]:not([data-hydrated])",
 	);
 	for (const el of els) {
-		const dt = parseTime(el);
-		if (!dt?.isValid) continue;
-		const fmt = el.getAttribute("data-format") || null;
-		el.textContent = formatTime(dt, fmt);
-		(el as HTMLElement).title = dt.setLocale(locale.value).toLocaleString(DateTime.DATETIME_MED);
+		const when = readTime(el);
+		if (!when) continue;
+		el.textContent = shortText(when, el.getAttribute("data-format"));
+		el.title = formatDateTime(when);
 		el.setAttribute("data-hydrated", "1");
 	}
 }
