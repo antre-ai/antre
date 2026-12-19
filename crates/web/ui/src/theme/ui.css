@@ -706,7 +706,7 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-empty__action { display: flex; flex-direction: column; align-items: center; align-self: stretch; gap: var(--space-2); margin-top: var(--space-2); }
 .an-empty__action > .an-choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-self: stretch; text-align: left; }
 .an-empty--compact { align-items: flex-start; padding: var(--space-3) var(--space-4); text-align: left; }
-:is(.an-section, .an-card__body, .an-item, .an-modal__body) .an-empty--compact { padding: 0; }
+:is(.an-page, .an-section, .an-card__body, .an-item, .an-modal__body) .an-empty--compact { padding: 0; }
 :is(.an-card__flush, .an-list, .an-table-box) > .an-empty--compact { padding: var(--space-3) var(--space-4); }
 .an-empty--compact > .an-empty__title { font: inherit; font-size: 14px; line-height: 20px; color: inherit; }
 .an-empty--compact > .an-empty__action { align-items: flex-start; }

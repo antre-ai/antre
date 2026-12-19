@@ -5,7 +5,7 @@ import { Card } from "../../src/components/ui/Card";
 import { ActionCards } from "../../src/components/ui/ChoiceCards";
 import { Disclosure } from "../../src/components/ui/Disclosure";
 import { Notice, type NoticeTone } from "../../src/components/ui/Notice";
-import { Section as PageSection } from "../../src/components/ui/Page";
+import { Page, Section as PageSection } from "../../src/components/ui/Page";
 import { Progress } from "../../src/components/ui/Progress";
 import { SecretShownOnce } from "../../src/components/ui/SecretShownOnce";
 import { Spinner } from "../../src/components/ui/Spinner";
@@ -124,6 +124,9 @@ export function FeedbackPage(): VNode {
 					<PageSection title="Devices" hint="What may open Antre without the password." data-testid="empty-section">
 						<EmptyState compact title="No device yet." action={<Button size="sm">Pair a device</Button>} />
 					</PageSection>
+					<Page title="Voice" subtitle="In a page, under its title." data-testid="empty-page">
+						<EmptyState compact title="No voice yet." />
+					</Page>
 					<EmptyState
 						icon="plug"
 						title="No connection yet"

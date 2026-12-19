@@ -24,6 +24,13 @@ test("a quiet empty state is as large as the text and starts on its line", async
 	expect((await box(section.getByRole("button", { name: "Pair a device" }))).x).toBeCloseTo(hint.x, 0);
 });
 
+test("a quiet empty state starts on the line of the title of its page", async ({ page }) => {
+	await openGallery(page, "feedback");
+	const inPage = page.getByTestId("empty-page");
+	const [empty, title] = [inPage.getByText("No voice yet."), inPage.getByRole("heading", { name: "Voice" })];
+	expect((await textBox(empty)).x).toBeCloseTo((await textBox(title)).x, 0);
+});
+
 test("a dot that goes on keeps the colour of its tone", async ({ page }) => {
 	await openGallery(page, "content");
 	const colour = (name) =>
