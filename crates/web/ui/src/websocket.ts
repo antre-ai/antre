@@ -115,7 +115,7 @@ const connectOpts: ConnectOptions = {
 			window.location.reload();
 			return;
 		}
-		setStatus("connected", "");
+		setStatus("connected", "common:status.connected");
 		const ts = formatTime(new Date());
 		chatAddMsg("system", t("chat:ws.connected", { version: hello.server.version, time: ts }));
 		if ((S.sandboxInfo as Record<string, unknown> | null)?.image_building) {
@@ -179,13 +179,13 @@ const connectOpts: ConnectOptions = {
 		if ((currentPage === "/chats" || currentPrefix === "/chats") && !resumeChatSession()) mount(currentPage || "");
 	},
 	onHandshakeFailed: (frame) => {
-		setStatus("", t("chat:ws.handshakeFailedStatus"));
+		setStatus("", "chat:ws.handshakeFailedStatus");
 		const reason = frame.error?.message || t("common:errors.unknown");
 		chatAddMsg("error", t("chat:ws.handshakeFailed", { reason }));
 	},
 	onDisconnected: (wasConnected: boolean) => {
 		if (wasConnected) {
-			setStatus("", t("chat:ws.reconnecting"));
+			setStatus("", "chat:ws.reconnecting");
 		}
 		// Reset active session's stream state
 		const activeS = sessionStore.activeSession.value;
@@ -196,17 +196,26 @@ const connectOpts: ConnectOptions = {
 };
 
 export function connect(): void {
-	setStatus("connecting", "connecting...");
+	setStatus("connecting", "common:status.connecting");
 	connectWs(connectOpts);
 }
 
-function setStatus(state: string, text: string): void {
+/** `key` names the state. It stays on the elements, for when the language changes. */
+function setStatus(state: "" | "connecting" | "connected", key: string): void {
 	const dot = S.$("statusDot");
 	const sText = S.$("statusText");
-	if (dot) dot.className = `status-dot ${state}`;
+	const live = state === "connected";
+	if (dot) {
+		dot.className = `status-dot ${state}`;
+		dot.title = t(key);
+		dot.dataset.i18nTitle = key;
+	}
 	if (sText) {
-		sText.textContent = text;
-		sText.classList.toggle("status-text-live", state === "connected");
+		// The dot is enough when all is well.
+		sText.textContent = live ? "" : t(key);
+		if (live) delete sText.dataset.i18n;
+		else sText.dataset.i18n = key;
+		sText.classList.toggle("status-text-live", live);
 	}
 	const sendBtn = S.$<HTMLButtonElement>("sendBtn");
 	if (sendBtn) sendBtn.disabled = state !== "connected";

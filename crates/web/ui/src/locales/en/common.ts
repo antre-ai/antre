@@ -41,7 +41,7 @@ export default {
 		loading: "Loading\u2026",
 		connecting: "Connecting\u2026",
 		connected: "Connected",
-		disconnected: "disconnected",
+		disconnected: "Disconnected",
 		configured: "configured",
 		enabled: "Enabled",
 		disabled: "Disabled",

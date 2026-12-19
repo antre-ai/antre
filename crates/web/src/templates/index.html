@@ -83,8 +83,8 @@
     <div data-instructions class="flex-1 min-w-0"></div>
   </div>
   <div class="flex gap-2 justify-end">
-    <button data-install-btn class="provider-btn" style="display:none">Install</button>
-    <button data-dismiss-btn class="provider-btn provider-btn-secondary">Not now</button>
+    <button data-install-btn class="provider-btn" style="display:none" data-i18n="common:actions.install">Install</button>
+    <button data-dismiss-btn class="provider-btn provider-btn-secondary" data-i18n="common:actions.notNow">Not now</button>
   </div>
 </div>
 
@@ -94,13 +94,13 @@
 <!-- Main layout: sidebar on the left, page on the right -->
 <div class="flex flex-1 min-h-0 overflow-hidden">
   <!-- Sidebar: brand, new chat, search, sessions, account. A drawer on phones. -->
-  <aside class="app-sidebar hidden" id="sessionsPanel" aria-label="Sessions">
+  <aside class="app-sidebar hidden" id="sessionsPanel" aria-label="Sessions" data-i18n-aria-label="sessions:groups.sessions">
     <div class="app-sidebar-brand">
       <a href="{{ routes.chats }}" id="titleLink" class="app-brand"><svg class="app-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle class="app-brand-dot" cx="16" cy="20" r="2.6"/></svg><span id="titleName">Antre</span>{% if !instance_name.is_empty() %}<span class="app-brand-instance">{{ instance_name }}</span>{% endif %}</a>
-      <span class="status-dot" id="statusDot" title="Connection"></span>
-      <span class="app-status-text" id="statusText">disconnected</span>
+      <span class="status-dot" id="statusDot" title="Disconnected" data-i18n-title="common:status.disconnected"></span>
+      <span class="app-status-text" id="statusText" data-i18n="common:status.disconnected">Disconnected</span>
       <span class="flex-1"></span>
-      <button id="sidebarCollapseBtn" type="button" class="app-icon-btn app-sidebar-collapse" title="Collapse sidebar" aria-label="Collapse sidebar">
+      <button id="sidebarCollapseBtn" type="button" class="app-icon-btn app-sidebar-collapse" title="Collapse sidebar" aria-label="Collapse sidebar" data-i18n-title="common:sidebar.collapse" data-i18n-aria-label="common:sidebar.collapse">
         <span class="icon icon-md icon-sidebar"></span>
       </button>
       <button id="sidebarCloseBtn" type="button" class="app-icon-btn app-sidebar-close" title="Close" aria-label="Close sidebar" data-i18n-title="common:actions.close" data-i18n-aria-label="common:labels.closeSidebar">

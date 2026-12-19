@@ -41,7 +41,7 @@ export default {
 		loading: "Chargement…",
 		connecting: "Connexion…",
 		connected: "Connecté",
-		disconnected: "déconnecté",
+		disconnected: "Déconnecté",
 		configured: "configuré",
 		enabled: "Activé",
 		disabled: "Désactivé",
