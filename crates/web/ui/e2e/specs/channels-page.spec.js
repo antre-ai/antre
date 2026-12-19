@@ -129,7 +129,7 @@ test.describe("Channels page", () => {
 			[listOf(DISCORD), listOf()],
 		);
 		await expect(page.getByRole("tabpanel").getByText("Team bot", { exact: true })).toBeVisible();
-		await expect(page.getByText("No channels connected", { exact: true })).toHaveCount(0);
+		await expect(page.getByText("No channels yet", { exact: true })).toHaveCount(0);
 	});
 
 	test("removing a channel says what is lost, and a refusal is not silent", async ({ page }) => {
