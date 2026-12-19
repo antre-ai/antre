@@ -4,27 +4,10 @@ const {
 	expectNoPageHorizontalOverflow,
 	expectRpcOk,
 	navigateAndWait,
+	waitForChatSessionReady,
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
-
-/**
- * Wait for the chat session to finish loading so injected DOM elements
- * aren't blown away by a late renderHistory() call.
- */
-async function waitForSessionReady(page) {
-	await page.waitForFunction(
-		async () => {
-			var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-			if (!appScript) return false;
-			var appUrl = new URL(appScript.src, window.location.origin);
-			var prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
-			var state = await import(`${prefix}js/state.js`);
-			return !(state.sessionSwitchInProgress || state.chatBatchLoading);
-		},
-		{ timeout: 10_000 },
-	);
-}
 
 /**
  * Inject messages with long text content to stress the layout.
@@ -164,7 +147,7 @@ test.describe("Chat layout — sandbox availability", () => {
 
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
-		await waitForSessionReady(page);
+		await waitForChatSessionReady(page);
 
 		await expect(page.locator("#sandboxToggle")).toHaveText("direct");
 		await expect(page.locator("#sandboxImageBtn")).toHaveText("unavailable");
@@ -196,7 +179,7 @@ test.describe("Chat layout — sandbox availability", () => {
 		hold();
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
-		await waitForSessionReady(page);
+		await waitForChatSessionReady(page);
 		const button = page.locator("#sandboxImageBtn");
 		await expect(button).toHaveAccessibleName(/^Image de la sandbox\u00a0: \S/);
 		const menu = page.getByRole("menu");
@@ -232,7 +215,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 	test.beforeEach(async ({ page }) => {
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
-		await waitForSessionReady(page);
+		await waitForChatSessionReady(page);
 	});
 
 	test("sandbox controls sit in the session header next to the branch chip", async ({ page }) => {
