@@ -55,6 +55,7 @@ export default {
 		backToChats: "Back to sessions",
 		find: "Find a setting",
 		noMatch: "No setting matches",
+		sections: "Sections",
 	},
 
 	appearance: {

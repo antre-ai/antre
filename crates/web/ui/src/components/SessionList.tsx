@@ -1,21 +1,11 @@
-// ── SessionList Preact component ─────���───────────────────────
-//
-// Replaces the imperative renderSessionList() with a reactive Preact
-// component that auto-rerenders from sessionStore signals.
+// ── Session list of the sidebar ─────────────────────────────
 
-import type { VNode } from "preact";
+import type { RefObject, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { formatDate, formatDateTime, formatDay, formatTime } from "../format";
 import { agentDisplayName } from "../helpers";
 import { t, useTranslation } from "../i18n";
-import {
-	makeCronIcon,
-	makeDiscordIcon,
-	makeMatrixIcon,
-	makeSlackIcon,
-	makeTeamsIcon,
-	makeTelegramIcon,
-} from "../icons";
+import { ChannelMark } from "../pages/channels/ChannelMark";
 import { quotaWaitChipText, quotaWaitShortText } from "../pages/chat/quota-wait";
 import { currentPrefix, navigate, sessionPath } from "../router";
 import { switchSession } from "../sessions";
@@ -58,9 +48,11 @@ import {
 	SessionViewEmpty,
 	SessionViewHeader,
 } from "./SessionViews";
+import { Badge } from "./ui/Badge";
+import { ChipButton } from "./ui/Chip";
+import { Icon } from "./ui/Icon";
+import { InlineEdit } from "./ui/InlineEdit";
 import { contextMenuTrigger, MenuButton } from "./ui/Menu";
-
-// ── Helpers ─────────���────────────────────────────────────────
 
 function channelSessionType(s: Session): ChannelType | null {
 	const key = s.key || "";
@@ -116,7 +108,7 @@ export function formatSessionTimestamp(epochMs: number, nowMs = Date.now()): str
 
 // ── Origin icon (cron, channel) ─────────────────────────────
 
-const CHANNEL_LABELS: Partial<Record<ChannelType, string>> = {
+const CHANNEL_NAMES: Partial<Record<ChannelType, string>> = {
 	[ChannelType.Telegram]: "Telegram",
 	[ChannelType.MsTeams]: "Microsoft Teams",
 	[ChannelType.Discord]: "Discord",
@@ -124,49 +116,36 @@ const CHANNEL_LABELS: Partial<Record<ChannelType, string>> = {
 	[ChannelType.Matrix]: "Matrix",
 };
 
-const CHANNEL_ICONS: Partial<Record<ChannelType, () => SVGElement | HTMLElement>> = {
-	[ChannelType.Telegram]: makeTelegramIcon,
-	[ChannelType.MsTeams]: makeTeamsIcon,
-	[ChannelType.Discord]: makeDiscordIcon,
-	[ChannelType.Slack]: makeSlackIcon,
-	[ChannelType.Matrix]: makeMatrixIcon,
-};
-
 /**
  * Only an icon that says where the session comes from: a cron job or a
  * channel. Plain chats and sub-sessions have none, their place says it.
  */
 function SessionOriginIcon({ session }: { session: Session }): VNode | null {
-	const iconRef = useRef<HTMLSpanElement>(null);
-	const cron = (session.key || "").startsWith("cron:");
-	const channelType = cron ? null : channelSessionType(session);
-	const make = cron ? makeCronIcon : channelType ? CHANNEL_ICONS[channelType] : undefined;
-	useEffect(() => {
-		if (!(iconRef.current && make)) return;
-		iconRef.current.textContent = "";
-		iconRef.current.appendChild(make());
-	}, [session.key, make]);
-	if (!make) return null;
-
-	const channelLabel = channelType ? CHANNEL_LABELS[channelType] || "Telegram" : "";
-	const label = cron
-		? t("sessions:row.cron")
-		: session.activeChannel
-			? t("sessions:list.channelActive", { channel: channelLabel })
-			: t("sessions:list.channelInactive", { channel: channelLabel });
-	const active = cron || Boolean(session.activeChannel);
+	if ((session.key || "").startsWith("cron:")) {
+		const label = t("sessions:row.cron");
+		return (
+			<span className="session-icon" role="img" aria-label={label} title={label}>
+				<Icon name="clock" size="sm" />
+			</span>
+		);
+	}
+	const type = channelSessionType(session);
+	const channel = type && CHANNEL_NAMES[type];
+	if (!channel) return null;
+	const label = session.activeChannel
+		? t("sessions:list.channelActive", { channel })
+		: t("sessions:list.channelInactive", { channel });
 	return (
 		<span
-			className={`session-icon${channelType ? " session-icon--channel" : ""}${active ? "" : " session-icon--inactive"}`}
+			className={`session-icon ${session.activeChannel ? "session-icon--channel" : "session-icon--inactive"}`}
 			role="img"
 			aria-label={label}
 			title={label}
-			ref={iconRef}
-		/>
+		>
+			<ChannelMark type={type} />
+		</span>
 	);
 }
-
-// ── SessionItem component ───────────���───────────────────────
 
 interface KeyMap {
 	[key: string]: Session;
@@ -188,33 +167,25 @@ interface SessionItemProps {
 	inAgentSection?: boolean;
 }
 
-function SessionRenameInput({ session }: { session: Session }): VNode {
-	const ref = useRef<HTMLInputElement>(null);
-	useEffect(() => {
-		ref.current?.focus();
-		ref.current?.select();
-	}, []);
-	const finish = (commit: boolean): void => {
-		const value = ref.current?.value || "";
+interface SessionRenameInputProps {
+	session: Session;
+	row: RefObject<HTMLElement | null>;
+}
+
+function SessionRenameInput({ session, row }: SessionRenameInputProps): VNode {
+	const close = (): void => {
 		renamingSessionKey.value = null;
-		if (commit && value.trim() && value.trim() !== session.label) void renameSession(session.key, value);
 	};
 	return (
-		<input
-			ref={ref}
-			className="session-rename-input min-w-0 flex-1 text-xs bg-raised-2 border border-line rounded px-1 text-ink"
-			aria-label={t("sessions:list.sessionName")}
-			defaultValue={session.label || ""}
-			onClick={(e) => {
-				e.preventDefault();
-				e.stopPropagation();
+		<InlineEdit
+			value={session.label || ""}
+			label={t("sessions:list.sessionName")}
+			returnFocus={row}
+			onCancel={close}
+			onCommit={(name) => {
+				close();
+				void renameSession(session.key, name);
 			}}
-			onKeyDown={(e) => {
-				e.stopPropagation();
-				if (e.key === "Enter") finish(true);
-				else if (e.key === "Escape") finish(false);
-			}}
-			onBlur={() => finish(true)}
 		/>
 	);
 }
@@ -300,22 +271,10 @@ function SessionItem({
 
 	const renaming = renamingSessionKey.value === session.key;
 	const trigger = contextMenuTrigger(() => sessionMenu(session));
-	const toggle =
-		descendants.total > 0 ? (
-			<button
-				type="button"
-				className="session-toggle"
-				aria-expanded={expanded}
-				aria-label={expanded ? t("sessions:list.collapse") : t("sessions:list.expand")}
-				title={t("sessions:list.subSessions", { count: descendants.total })}
-				onClick={onToggle}
-			>
-				<span className="icon icon-sm icon-chevron-right session-toggle-chevron" aria-hidden="true" />
-			</button>
-		) : null;
-
+	const link = useRef<HTMLAnchorElement>(null);
 	return (
 		<a
+			ref={link}
 			href={href}
 			className={className}
 			data-session-key={session.key}
@@ -338,28 +297,25 @@ function SessionItem({
 					/>
 					<SessionOriginIcon session={session} />
 					{pinnedSessionKeys.value.has(session.key) ? (
-						<span
-							className="icon icon-xs icon-list-plus text-ink-muted"
-							title={chatT("a11y.pinned")}
-							aria-hidden="true"
-						/>
+						<span className="session-icon" role="img" aria-label={chatT("a11y.pinned")} title={chatT("a11y.pinned")}>
+							<Icon name="pin" size="sm" />
+						</span>
 					) : null}
 					{renaming ? (
-						<SessionRenameInput session={session} />
+						<SessionRenameInput session={session} row={link} />
 					) : (
 						<span data-label-text>{sessionDisplayName(session)}</span>
 					)}
 					{showAgentBadge && (
-						<span
-							className="text-[10px] text-ink-muted border border-line rounded px-1 py-0 ml-1"
-							title={`Agent: ${agentName}`}
-						>
+						<Badge size="sm" outline title={t("sessions:row.agent", { name: agentName })}>
 							@{agentName}
-						</span>
+						</Badge>
 					)}
 					{codingAgent && (
-						<span className="session-agent-badge" title={agentsT("filter.badgeTitle", { name: codingAgent })}>
-							{codingAgent}
+						<span className="session-agent-badge">
+							<Badge tone="accent" size="sm" outline title={agentsT("filter.badgeTitle", { name: codingAgent })}>
+								{codingAgent}
+							</Badge>
 						</span>
 					)}
 					{unreadReplies > 0 ? (
@@ -371,12 +327,12 @@ function SessionItem({
 							</span>
 						)
 					)}
-					<MenuButton
-						bare
-						className="session-menu-btn"
-						label={chatT("a11y.actionsFor", { name: sessionDisplayName(session) })}
-						getMenu={() => sessionMenu(session)}
-					/>
+					<span className="session-menu-btn">
+						<MenuButton
+							label={chatT("a11y.actionsFor", { name: sessionDisplayName(session) })}
+							getMenu={() => sessionMenu(session)}
+						/>
+					</span>
 				</div>
 				<SessionSecondLine
 					slot={slot}
@@ -384,7 +340,8 @@ function SessionItem({
 					approvalCommand={approval?.command || null}
 					worktreeBranch={session.worktree_branch || ""}
 					children={descendants.total > 0 ? descendants : null}
-					toggle={toggle}
+					expanded={expanded}
+					onToggle={onToggle}
 					nextRunAtMs={row.nextRunAtMs}
 					nowMs={nowMs}
 					quotaWait={
@@ -412,15 +369,9 @@ function SessionAgentFilter(): VNode | null {
 	return (
 		<fieldset className="session-agent-filter" aria-label={agentsT("filter.label")}>
 			{options.map((option) => (
-				<button
-					key={option.id}
-					type="button"
-					className="session-agent-filter-chip"
-					aria-pressed={active === option.id}
-					onClick={() => setSessionAgentFilter(option.id)}
-				>
+				<ChipButton key={option.id} pressed={active === option.id} onClick={() => setSessionAgentFilter(option.id)}>
 					{option.name}
-				</button>
+				</ChipButton>
 			))}
 		</fieldset>
 	);
@@ -434,13 +385,15 @@ interface OrganizedRootsProps {
 	activeKey: string;
 	nowMs: number;
 	renderTree: (session: Session, depth: number, inAgentSection?: boolean) => VNode;
+	/** Gets the focus back once a new group is named. */
+	newGroupButton: RefObject<HTMLButtonElement | null>;
 }
 
 /**
  * Pinned sessions, then each group, then the others by agent, project and
  * date, then the sessions each API key created that were not put elsewhere.
  */
-function OrganizedRoots({ roots, pinned, activeKey, nowMs, renderTree }: OrganizedRootsProps): VNode {
+function OrganizedRoots({ roots, pinned, activeKey, nowMs, renderTree, newGroupButton }: OrganizedRootsProps): VNode {
 	const { t: sessionsT } = useTranslation("sessions");
 	const groups = sessionGroups.value;
 	void sessionPlacements.value;
@@ -483,7 +436,7 @@ function OrganizedRoots({ roots, pinned, activeKey, nowMs, renderTree }: Organiz
 			})}
 			{creating && (
 				<div className="session-section-header">
-					<GroupNameInput />
+					<GroupNameInput returnFocus={newGroupButton} />
 				</div>
 			)}
 			<SessionSection
@@ -522,7 +475,6 @@ function addFilteredOutParents(shown: Session[], all: Session[], hidden: Set<str
 	return contextKeys;
 }
 
-// ── SessionList component ──────────────────���────────────────
 export function SessionList(): VNode {
 	const allSessions = sessionStore.sessions.value;
 	const activeKey = sessionStore.activeSessionKey.value;
@@ -531,6 +483,7 @@ export function SessionList(): VNode {
 	const query = archivedQuery.value;
 	const expandedKeys = sessionStore.expandedSessionKeys.value;
 	const [nowMs, setNowMs] = useState(Date.now);
+	const newGroupButton = useRef<HTMLButtonElement>(null);
 
 	// Session date buckets change at local midnight even when no session data
 	// changes. Schedule the next boundary exactly and repeat after each rollover.
@@ -647,10 +600,17 @@ export function SessionList(): VNode {
 	return (
 		<div>
 			<SessionAgentFilter />
-			<SessionFilters sessions={everyday}>
+			<SessionFilters sessions={everyday} newGroupButton={newGroupButton}>
 				<SessionViewButtons sessions={visible} activeKey={activeKey} />
 			</SessionFilters>
-			<OrganizedRoots roots={roots} pinned={pinned} activeKey={activeKey} nowMs={nowMs} renderTree={renderTree} />
+			<OrganizedRoots
+				roots={roots}
+				pinned={pinned}
+				activeKey={activeKey}
+				nowMs={nowMs}
+				renderTree={renderTree}
+				newGroupButton={newGroupButton}
+			/>
 		</div>
 	);
 }

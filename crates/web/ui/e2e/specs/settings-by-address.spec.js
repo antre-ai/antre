@@ -253,7 +253,7 @@ test.describe("settings pages opened by their address", () => {
 		};
 
 		await loseConnection();
-		await page.getByRole("button", { name: /^Learning/ }).click();
+		await page.getByRole("link", { name: /^Learning/ }).click();
 		await backOnline(2);
 		await expect(page.getByText("memory/trains.md")).toBeVisible();
 		expect(rpc.params("learning.pending.list")).toHaveLength(1);

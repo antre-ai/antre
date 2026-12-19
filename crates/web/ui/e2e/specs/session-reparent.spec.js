@@ -18,8 +18,10 @@ function paddingLeft(row) {
 
 /** A parent's sub-sessions start folded unless one of them is open. */
 async function expandChildren(page, parentKey) {
-	const expand = sessionRow(page, parentKey).getByRole("button", { name: "Expand sub-sessions", exact: true });
-	if (await expand.isVisible()) await expand.click();
+	const toggle = sessionRow(page, parentKey).getByRole("button", { name: "1 sub-session", exact: true });
+	await expect(toggle).toBeVisible();
+	if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+	await expect(toggle).toHaveAttribute("aria-expanded", "true");
 }
 
 function parentOf(page, key) {
@@ -62,9 +64,6 @@ test.describe("Nesting sessions from the session menu", () => {
 		await page.getByRole("menuitem", { name: parent.label, exact: true }).click();
 
 		await expect.poll(() => parentOf(page, child.key)).toBe(parent.key);
-		await expect(
-			sessionRow(page, parent.key).getByRole("button", { name: "Expand sub-sessions", exact: true }),
-		).toBeVisible();
 		await expandChildren(page, parent.key);
 		await expect
 			.poll(

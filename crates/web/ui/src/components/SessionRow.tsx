@@ -8,6 +8,10 @@ import { formatDate, formatDay, formatTime } from "../format";
 import { t } from "../i18n";
 import { branchFacts, type ChildCounts, type PrTone, prTone, type SlotKind, toolText } from "../sessions/row-status";
 import type { RowGit, RowPullRequest, SessionRowState } from "../stores/session-row-store";
+import { Badge, StatusDot, type Tone } from "./ui/Badge";
+import { Button } from "./ui/Button";
+import { Icon, type IconName } from "./ui/Icon";
+import { Spinner } from "./ui/Spinner";
 
 const SLOT_LABEL_KEYS: Record<SlotKind, string> = {
 	approval: "sessions:row.awaitingApproval",
@@ -17,6 +21,8 @@ const SLOT_LABEL_KEYS: Record<SlotKind, string> = {
 	unread: "sessions:row.unread",
 };
 
+const SLOT_DOTS: Partial<Record<SlotKind, Tone>> = { approval: "agent", error: "error", unread: "accent" };
+
 interface StateSlotProps {
 	kind: SlotKind | null;
 	sessionKey: string;
@@ -24,12 +30,21 @@ interface StateSlotProps {
 	label?: string;
 }
 
+function SlotMark({ kind, label }: { kind: SlotKind; label: string }): VNode {
+	const tone = SLOT_DOTS[kind];
+	if (tone) return <StatusDot tone={tone} label={label} />;
+	return (
+		<span className={`session-slot--${kind}`} role="img" aria-label={label} title={label}>
+			{kind === "running" ? <Spinner tone="agent" /> : <Icon name="clock" size="sm" />}
+		</span>
+	);
+}
+
 /** Always takes its width, so titles line up whatever the state. */
 export function SessionStateSlot({ kind, sessionKey, label }: StateSlotProps): VNode {
-	const text = kind ? label || t(SLOT_LABEL_KEYS[kind]) : "";
 	return (
 		<span className="session-slot" data-session-key={sessionKey} data-slot={kind || undefined}>
-			{kind && <span className={`session-slot-mark session-slot--${kind}`} role="img" aria-label={text} title={text} />}
+			{kind && <SlotMark kind={kind} label={label || t(SLOT_LABEL_KEYS[kind])} />}
 		</span>
 	);
 }
@@ -41,10 +56,10 @@ interface UnreadCountProps {
 export function SessionUnreadCount({ count }: UnreadCountProps): VNode {
 	const label = t("sessions:row.unreadReplies", { count });
 	return (
-		<span className="session-unread-count" title={label}>
+		<Badge tone="accent" size="sm" className="session-unread-count" title={label}>
 			<span aria-hidden="true">{count > 99 ? "99+" : count}</span>
 			<span className="sr-only">{label}</span>
-		</span>
+		</Badge>
 	);
 }
 
@@ -52,71 +67,41 @@ export function SessionUnreadCount({ count }: UnreadCountProps): VNode {
 
 type ChipTone = PrTone | "approval" | "error" | "neutral";
 
+/** A pull request on its way is work in progress, like an approval that waits. */
+const CHIP_TONES: Record<ChipTone, Tone> = {
+	approval: "agent",
+	running: "agent",
+	ready: "ok",
+	blocked: "error",
+	error: "error",
+	merged: "info",
+	closed: "neutral",
+	neutral: "neutral",
+};
+
 interface ChipProps {
 	tone: ChipTone;
-	icon?: VNode;
+	icon?: IconName;
 	children: string;
 	title?: string;
 }
 
 function Chip({ tone, icon, children, title }: ChipProps): VNode {
 	return (
-		<span className={`session-chip session-chip--${tone}`} title={title}>
-			{icon}
-			{children}
+		<span className={`session-chip ${tone === "error" ? "session-chip--long" : ""}`} data-tone={tone} title={title}>
+			<Badge size="sm" tone={CHIP_TONES[tone]} icon={icon}>
+				{children}
+			</Badge>
 		</span>
 	);
 }
 
-function Fact({ children }: { children: string }): VNode {
-	return <span className="session-fact">{children}</span>;
-}
-
-const ICON = {
-	width: 11,
-	height: 11,
-	viewBox: "0 0 24 24",
-	fill: "none",
-	stroke: "currentColor",
-	"stroke-width": 2,
-	"stroke-linecap": "round",
-	"stroke-linejoin": "round",
-} as const;
-
-function PrIcon({ tone }: { tone: PrTone }): VNode {
-	if (tone === "merged") {
-		return (
-			<svg {...ICON} aria-hidden="true">
-				<circle cx="6" cy="6" r="2.5" />
-				<circle cx="6" cy="18" r="2.5" />
-				<circle cx="18" cy="12" r="2.5" />
-				<path d="M6 8.5v7M8 7.5c2 3 5 4.5 7.5 4.5" />
-			</svg>
-		);
-	}
+function Fact({ icon, children }: { icon?: IconName; children: string }): VNode {
 	return (
-		<svg {...ICON} aria-hidden="true">
-			<circle cx="6" cy="6" r="2.5" />
-			<circle cx="6" cy="18" r="2.5" />
-			<circle cx="18" cy="18" r="2.5" />
-			<path d="M6 8.5v7M18 15.5V9a3 3 0 00-3-3h-4M13 3.5L10.5 6 13 8.5" />
-		</svg>
-	);
-}
-
-function CheckIcon(): VNode {
-	return (
-		<svg {...ICON} aria-hidden="true">
-			<path d="M5 12.5l4.5 4.5L19 7.5" />
-		</svg>
-	);
-}
-
-function CrossIcon(): VNode {
-	return (
-		<svg {...ICON} aria-hidden="true">
-			<path d="M6 6l12 12M18 6L6 18" />
-		</svg>
+		<>
+			{icon ? <Icon name={icon} size="sm" className="text-ink-muted" /> : null}
+			<span className="session-fact">{children}</span>
+		</>
 	);
 }
 
@@ -124,7 +109,7 @@ function PrChips({ pr }: { pr: RowPullRequest }): VNode {
 	const tone = prTone(pr);
 	if (tone === "merged") {
 		return (
-			<Chip tone="merged" icon={<PrIcon tone="merged" />}>
+			<Chip tone="merged" icon="branch">
 				{t("sessions:row.merged", { number: pr.number })}
 			</Chip>
 		);
@@ -136,17 +121,17 @@ function PrChips({ pr }: { pr: RowPullRequest }): VNode {
 	const title = pr.state === "draft" ? t("sessions:row.draft") : undefined;
 	return (
 		<>
-			<Chip tone={tone} icon={<PrIcon tone={tone} />} title={title}>
+			<Chip tone={tone} icon="pull-request" title={title}>
 				{number}
 			</Chip>
 			{pr.ci === "pending" && <Chip tone={tone}>{t("sessions:row.ciRunning")}</Chip>}
 			{pr.ci === "success" && (
-				<Chip tone={tone} icon={<CheckIcon />} title={t("sessions:row.ciPassed")}>
+				<Chip tone={tone} icon="check" title={t("sessions:row.ciPassed")}>
 					{t("sessions:row.ci")}
 				</Chip>
 			)}
 			{pr.ci === "failure" && (
-				<Chip tone="blocked" icon={<CrossIcon />} title={t("sessions:row.ciFailed")}>
+				<Chip tone="blocked" icon="x" title={t("sessions:row.ciFailed")}>
 					{t("sessions:row.ci")}
 				</Chip>
 			)}
@@ -172,10 +157,10 @@ function GitFacts({ git, fallbackBranch }: { git: RowGit; fallbackBranch: string
 	}
 	const name = branch?.name || fallbackBranch;
 	if (!name) return null;
-	const parts = [`\u2387 ${name}`];
+	const parts = [name];
 	if (branch?.diff) parts.push(branch.diff);
 	if (branch && branch.unpushed > 0) parts.push(t("sessions:row.unpushed", { count: branch.unpushed }));
-	return <Fact>{parts.join(" \u00b7 ")}</Fact>;
+	return <Fact icon="branch">{parts.join(" \u00b7 ")}</Fact>;
 }
 
 export interface SecondLineProps {
@@ -184,12 +169,12 @@ export interface SecondLineProps {
 	approvalCommand: string | null;
 	worktreeBranch: string;
 	children: ChildCounts | null;
-	/** Rendered before the sub-session count; the toggle that opens them. */
-	toggle: VNode | null;
+	/** Whether the sub-sessions are shown. */
+	expanded: boolean;
+	onToggle: (event: MouseEvent) => void;
 	nextRunAtMs: number | null;
 	nowMs: number;
-	/** "kimi-code quota used up — resumes at 14:30" while the run is parked. */
-	/** The short label, and the full sentence shown on hover. */
+	/** While the run is parked: the short label, and the full sentence shown on hover. */
 	quotaWait?: { label: string; title: string };
 }
 
@@ -213,7 +198,8 @@ export function SessionSecondLine({
 	approvalCommand,
 	worktreeBranch,
 	children,
-	toggle,
+	expanded,
+	onToggle,
 	nextRunAtMs,
 	nowMs,
 	quotaWait,
@@ -234,7 +220,7 @@ export function SessionSecondLine({
 		if (approvalCommand) parts.push(<Fact key="command">{`exec \u00b7 ${approvalCommand}`}</Fact>);
 	} else if (slot === "error" && row.activity.error) {
 		parts.push(
-			<Chip key="error" tone="error" icon={<CrossIcon />} title={row.activity.error}>
+			<Chip key="error" tone="error" icon="x" title={row.activity.error}>
 				{t("sessions:row.failed", { reason: row.activity.error })}
 			</Chip>,
 		);
@@ -251,10 +237,18 @@ export function SessionSecondLine({
 				? `${t("sessions:list.subSessions", { count: children.total })} \u00b7 ${t("sessions:row.childrenRunning", { count: children.running })}`
 				: t("sessions:list.subSessions", { count: children.total });
 		parts.push(
-			<span key="children" className="session-children">
-				{toggle}
-				<span className="session-fact">{text}</span>
-			</span>,
+			<Button
+				key="children"
+				variant="ghost"
+				size="sm"
+				icon={expanded ? "chevron-down" : "chevron-right"}
+				className="session-children"
+				aria-expanded={expanded}
+				title={expanded ? t("sessions:list.collapse") : t("sessions:list.expand")}
+				onClick={onToggle}
+			>
+				{text}
+			</Button>,
 		);
 	}
 	if (parts.length === 0) return null;

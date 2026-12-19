@@ -50,7 +50,7 @@ test.describe("App shell", () => {
 		await page.getByRole("button", { name: "Open sidebar" }).click();
 		await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 		await expect(page.locator("#newSessionBtn")).toBeVisible();
-		await expect(page.locator(".sidebar-account-btn")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Settings and account", exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Close sidebar" })).toBeVisible();
 
 		await page.locator("#sessionsOverlay").click({ position: { x: 370, y: 400 } });
@@ -63,13 +63,27 @@ test.describe("App shell", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("an empty chat starts at its title on a screen too short for the card", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 400 });
+		await navigateAndWait(page, "/chats/main");
+
+		const card = page.locator("#welcomeCard, #noProvidersCard");
+		await expect(card).toBeVisible();
+		const thread = page.locator(".chat-messages-empty");
+		await expect.poll(() => thread.evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true);
+		await expect(card.getByRole("heading")).toBeInViewport({ ratio: 1 });
+
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("phone settings opens on a full-width section list", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await navigateAndWait(page, "/settings/profile");
 
-		await page.locator(".settings-mobile-menu-btn").click();
-		const memory = page.locator(".settings-nav-item", { hasText: "Memory" });
+		await page.getByRole("button", { name: "Sections", exact: true }).click();
+		const memory = page.getByRole("link", { name: "Memory", exact: true });
 		await expect(memory).toBeVisible();
 		const box = await memory.boundingBox();
 		expect(box?.width ?? 0).toBeGreaterThan(300);
@@ -86,7 +100,7 @@ test.describe("App shell", () => {
 		await expect(page.getByRole("heading", { name: "Mods", exact: true })).toBeVisible();
 		await expect(page.getByLabel("Install from a folder", { exact: true })).toBeVisible();
 		await expect(page.getByRole("region", { name: "Registry" })).toBeVisible();
-		await expect(page.locator('.settings-nav-item[data-section="mods"]')).toHaveClass(/active/);
+		await expect(page.getByRole("link", { name: "Mods", exact: true })).toHaveAttribute("aria-current", "page");
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -108,13 +122,15 @@ test.describe("App shell", () => {
 
 		await page.getByRole("button", { name: "Open sidebar" }).click();
 		await page.locator("#commandPaletteBtn").click();
-		const palette = page.locator(".cmd-palette");
+		const palette = page.getByRole("dialog", { name: "Command palette", exact: true });
 		await expect(palette).toBeVisible();
 		await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);
 		const box = await palette.boundingBox();
 		expect(box?.width ?? 0).toBeGreaterThanOrEqual(388);
 		expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBeGreaterThanOrEqual(843);
-		await page.keyboard.press("Escape");
+		// Without a keyboard, the only way out is the page behind it.
+		await page.mouse.click(195, 120);
+		await expect(palette).toBeHidden();
 
 		expect(pageErrors).toEqual([]);
 	});

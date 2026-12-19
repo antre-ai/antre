@@ -8,8 +8,12 @@ import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { useTranslation } from "../i18n";
 import { type Session, type SessionListView, setSessionListView } from "../stores/session-store";
-import { targetValue } from "../typed-events";
 import { isUnread } from "./SessionSections";
+import { Badge } from "./ui/Badge";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
+import { SearchInput } from "./ui/Input";
+import { EmptyState } from "./ui/States";
 
 export const archivedQuery = signal<string>("");
 
@@ -41,37 +45,36 @@ export function SessionViewButtons({ sessions, activeKey }: SessionViewButtonsPr
 	const archived = sessions.filter((session) => session.archived).length;
 	if (cron.length === 0 && archived === 0) return null;
 	const cronLabel = unreadCron > 0 ? t("views.cronUnread", { count: unreadCron }) : t("views.cron");
+	const archivedLabel = t("views.archivedCount", { count: archived });
 	return (
 		<div className="session-view-buttons">
-			{cron.length > 0 && (
-				<button
-					type="button"
-					className="session-view-btn"
+			{unreadCron > 0 ? (
+				<Button
+					variant="ghost"
+					size="sm"
+					icon="clock"
 					aria-label={cronLabel}
 					title={cronLabel}
 					onClick={() => openView("cron")}
 				>
-					<span className="icon icon-sm icon-cron" aria-hidden="true" />
-					{unreadCron > 0 && (
-						<span className="session-view-badge" aria-hidden="true">
-							{unreadCron}
-						</span>
-					)}
-				</button>
-			)}
+					<Badge tone="accent" size="sm">
+						{unreadCron}
+					</Badge>
+				</Button>
+			) : cron.length > 0 ? (
+				<IconButton icon="clock" label={cronLabel} onClick={() => openView("cron")} />
+			) : null}
 			{archived > 0 && (
-				<button
-					type="button"
-					className="session-view-btn"
-					aria-label={t("views.archivedCount", { count: archived })}
-					title={t("views.archivedCount", { count: archived })}
+				<Button
+					variant="ghost"
+					size="sm"
+					icon="archive"
+					aria-label={archivedLabel}
+					title={archivedLabel}
 					onClick={() => openView("archived")}
 				>
-					<span className="icon icon-sm icon-archive" aria-hidden="true" />
-					<span className="session-view-count" aria-hidden="true">
-						{archived}
-					</span>
-				</button>
+					{archived}
+				</Button>
 			)}
 		</div>
 	);
@@ -91,31 +94,21 @@ export function SessionViewHeader({ view, count }: SessionViewHeaderProps): VNod
 	return (
 		<div className="session-view-header">
 			<div className="session-view-title-row">
-				<button
-					type="button"
-					className="session-view-back"
-					aria-label={t("views.back")}
-					title={t("views.back")}
-					onClick={() => openView("sessions")}
-				>
-					<span className="icon icon-sm icon-chevron-right" aria-hidden="true" />
-				</button>
+				<IconButton icon="chevron-left" label={t("views.back")} onClick={() => openView("sessions")} />
 				<h2 className="session-view-title">{view === "cron" ? t("views.cronTitle") : t("views.archivedTitle")}</h2>
 				<span className="session-view-count">{count}</span>
 			</div>
 			{view === "archived" && (
-				<input
+				<SearchInput
 					ref={searchRef}
-					type="search"
-					className="session-view-search"
-					placeholder={t("views.searchArchived")}
-					aria-label={t("views.searchArchived")}
+					size="sm"
+					label={t("views.searchArchived")}
 					value={archivedQuery.value}
-					onInput={(e) => {
-						archivedQuery.value = targetValue(e);
+					onInput={(query) => {
+						archivedQuery.value = query;
 					}}
-					onKeyDown={(e) => {
-						if (e.key === "Escape" && !archivedQuery.value) openView("sessions");
+					onKeyDown={(event) => {
+						if (event.key === "Escape" && !archivedQuery.value) openView("sessions");
 					}}
 				/>
 			)}
@@ -128,5 +121,5 @@ export function SessionViewEmpty({ view }: { view: Exclude<SessionListView, "ses
 	const query = archivedQuery.value.trim();
 	let text = t("views.noCron");
 	if (view === "archived") text = query ? t("views.noArchivedMatch") : t("views.noArchived");
-	return <p className="session-view-empty">{text}</p>;
+	return <EmptyState compact title={text} />;
 }

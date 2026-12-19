@@ -1,19 +1,38 @@
 const { expect, test } = require("../base-test");
 const { expectPageContentMounted, navigateAndWait, watchPageErrors } = require("../helpers");
 
+function palette(page) {
+	return page.getByRole("dialog", { name: "Command palette", exact: true });
+}
+
+function searchField(page) {
+	return palette(page).getByRole("combobox", { name: "Search…", exact: true });
+}
+
+/** The option that Enter picks: the search field keeps the focus and points at it. */
+async function expectActive(page, option) {
+	await expect(option).toBeVisible();
+	await expect
+		.poll(async () => {
+			const id = await option.getAttribute("id");
+			return id !== null && id === (await searchField(page).getAttribute("aria-activedescendant"));
+		})
+		.toBe(true);
+}
+
 test.describe("Command palette", () => {
 	test("opens on Ctrl+K and closes on Escape", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/");
 
-		await expect(page.locator(".cmd-palette")).toHaveCount(0);
+		await expect(palette(page)).toHaveCount(0);
 
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette")).toBeVisible();
-		await expect(page.locator(".cmd-palette-input")).toBeVisible();
+		await expect(palette(page)).toBeVisible();
+		await expect(searchField(page)).toBeVisible();
 
 		await page.keyboard.press("Escape");
-		await expect(page.locator(".cmd-palette")).toHaveCount(0);
+		await expect(palette(page)).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -23,7 +42,7 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette")).toBeVisible();
+		await expect(palette(page)).toBeVisible();
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
@@ -36,8 +55,8 @@ test.describe("Command palette", () => {
 		const btn = page.locator("#commandPaletteBtn");
 		await expect(btn).toBeVisible();
 		await btn.click();
-		await expect(page.locator(".cmd-palette")).toBeVisible();
-		await expect(page.locator(".cmd-palette-input")).toBeFocused();
+		await expect(palette(page)).toBeVisible();
+		await expect(searchField(page)).toBeFocused();
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
@@ -48,13 +67,10 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette")).toBeVisible();
+		await expect(palette(page)).toBeVisible();
 
-		// Click the backdrop well below the dialog to avoid edge/DPR issues
-		const backdrop = page.locator(".cmd-palette-backdrop");
-		const box = await backdrop.boundingBox();
-		await backdrop.click({ position: { x: 10, y: box.height - 20 } });
-		await expect(page.locator(".cmd-palette")).toHaveCount(0);
+		await page.mouse.click(10, 10);
+		await expect(palette(page)).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -64,10 +80,10 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette")).toBeVisible();
+		await expect(palette(page)).toBeVisible();
 
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette")).toHaveCount(0);
+		await expect(palette(page)).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -77,16 +93,16 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette")).toBeVisible();
+		await expect(palette(page)).toBeVisible();
 
 		// Should show group headers
-		await expect(page.locator(".cmd-palette-group", { hasText: "Navigation" })).toBeVisible();
-		await expect(page.locator(".cmd-palette-group", { hasText: "Settings" })).toBeVisible();
-		await expect(page.locator(".cmd-palette-group", { hasText: "Actions" })).toBeVisible();
+		await expect(palette(page).getByRole("group", { name: "Navigation", exact: true })).toBeVisible();
+		await expect(palette(page).getByRole("group", { name: "Settings", exact: true })).toBeVisible();
+		await expect(palette(page).getByRole("group", { name: "Actions", exact: true })).toBeVisible();
 
 		// Should show some commands
-		await expect(page.locator(".cmd-palette-item", { hasText: "Chats" })).toBeVisible();
-		await expect(page.locator(".cmd-palette-item", { hasText: "New Session" })).toBeVisible();
+		await expect(palette(page).getByRole("option", { name: "Chats", exact: true })).toBeVisible();
+		await expect(palette(page).getByRole("option", { name: /^New session/ })).toBeVisible();
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
@@ -97,15 +113,15 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette")).toBeVisible();
+		await expect(palette(page)).toBeVisible();
 
-		await page.locator(".cmd-palette-input").fill("prov");
+		await searchField(page).fill("prov");
 
 		// Should show Provider-related items
-		await expect(page.locator(".cmd-palette-item", { hasText: "Models & providers" })).toBeVisible();
+		await expect(palette(page).getByRole("option", { name: "Models & providers", exact: true })).toBeVisible();
 
 		// Navigation items that don't match should be gone
-		await expect(page.locator(".cmd-palette-item", { hasText: "Crons" })).toHaveCount(0);
+		await expect(palette(page).getByRole("option", { name: "Crons", exact: true })).toHaveCount(0);
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
@@ -132,12 +148,11 @@ test.describe("Command palette", () => {
 		});
 
 		await page.keyboard.press("Control+k");
-		await page.getByRole("dialog", { name: "Command palette" }).getByRole("textbox").fill("xyznonexistent");
+		await searchField(page).fill("xyznonexistent");
 
 		const askAgent = page.getByRole("option", { name: /Ask agent/ });
-		await expect(askAgent).toBeVisible();
 		await expect(askAgent).toContainText("xyznonexistent");
-		await expect(askAgent).toHaveAttribute("aria-selected", "true");
+		await expectActive(page, askAgent);
 		await expect.poll(() => page.evaluate(() => window.__paletteSessionSearchId)).not.toBeNull();
 		await page.evaluate(async () => {
 			const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
@@ -156,7 +171,7 @@ test.describe("Command palette", () => {
 		});
 
 		await expect(page.getByRole("option", { name: /Existing session/ })).toBeVisible();
-		await expect(askAgent).toHaveAttribute("aria-selected", "true");
+		await expectActive(page, askAgent);
 		await page.keyboard.press("Enter");
 
 		await expect(page).toHaveURL(/\/chats\/session\/[0-9a-f-]+$/);
@@ -185,7 +200,7 @@ test.describe("Command palette", () => {
 		});
 
 		await page.keyboard.press("Control+k");
-		await page.getByRole("dialog", { name: "Command palette" }).getByRole("textbox").fill("Plan a weekend in Lisbon");
+		await searchField(page).fill("Plan a weekend in Lisbon");
 		await expect(page.getByRole("option", { name: /Ask agent/ })).toBeVisible();
 		await page.keyboard.press("Enter");
 
@@ -209,10 +224,10 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await page.locator(".cmd-palette-input").fill("docker");
+		await searchField(page).fill("docker");
 
 		// "docker" is a keyword for Sandboxes
-		await expect(page.locator(".cmd-palette-item", { hasText: "Sandboxes" })).toBeVisible();
+		await expect(palette(page).getByRole("option", { name: "Sandboxes", exact: true })).toBeVisible();
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
@@ -223,21 +238,20 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette")).toBeVisible();
+		await expect(palette(page)).toBeVisible();
 
 		// First item should be active by default
-		const firstItem = page.locator(".cmd-palette-item").first();
-		await expect(firstItem).toHaveClass(/cmd-palette-item-active/);
+		const firstItem = palette(page).getByRole("option").first();
+		await expectActive(page, firstItem);
 
 		// Arrow down moves to second item
 		await page.keyboard.press("ArrowDown");
-		const secondItem = page.locator(".cmd-palette-item").nth(1);
-		await expect(secondItem).toHaveClass(/cmd-palette-item-active/);
-		await expect(firstItem).not.toHaveClass(/cmd-palette-item-active/);
+		const secondItem = palette(page).getByRole("option").nth(1);
+		await expectActive(page, secondItem);
 
 		// Arrow up moves back
 		await page.keyboard.press("ArrowUp");
-		await expect(firstItem).toHaveClass(/cmd-palette-item-active/);
+		await expectActive(page, firstItem);
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
@@ -248,15 +262,15 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await page.locator(".cmd-palette-input").fill("Skills");
+		await searchField(page).fill("Skills");
 
 		// Wait for the filtered result to become the active command before pressing Enter.
-		await expect(page.locator(".cmd-palette-item-active .cmd-palette-item-label")).toHaveText("Skills");
+		await expectActive(page, palette(page).getByRole("option", { name: "Skills", exact: true }));
 
 		await page.keyboard.press("Enter");
 
 		// Palette should close
-		await expect(page.locator(".cmd-palette")).toHaveCount(0);
+		await expect(palette(page)).toHaveCount(0);
 
 		// Should open the skills in the settings
 		await expect(page).toHaveURL(/\/settings\/skills$/, { timeout: 10_000 });
@@ -270,13 +284,13 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await page.locator(".cmd-palette-input").fill("Logs");
+		await searchField(page).fill("Logs");
 
-		const logsItem = page.locator(".cmd-palette-item", { hasText: "Logs" }).first();
+		const logsItem = palette(page).getByRole("option", { name: "Logs", exact: true });
 		await expect(logsItem).toBeVisible();
 		await logsItem.click();
 
-		await expect(page.locator(".cmd-palette")).toHaveCount(0);
+		await expect(palette(page)).toHaveCount(0);
 		await expect(page).toHaveURL(/\/logs$|\/settings\/logs$/, { timeout: 10_000 });
 
 		expect(pageErrors).toEqual([]);
@@ -287,11 +301,11 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette")).toBeVisible();
+		await expect(palette(page)).toBeVisible();
 
-		const thirdItem = page.locator(".cmd-palette-item").nth(2);
+		const thirdItem = palette(page).getByRole("option").nth(2);
 		await thirdItem.hover();
-		await expect(thirdItem).toHaveClass(/cmd-palette-item-active/);
+		await expectActive(page, thirdItem);
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
@@ -303,16 +317,16 @@ test.describe("Command palette", () => {
 
 		// Open and type a query
 		await page.keyboard.press("Control+k");
-		await page.locator(".cmd-palette-input").fill("test");
+		await searchField(page).fill("test");
 		await page.keyboard.press("ArrowDown");
 		await page.keyboard.press("ArrowDown");
 		await page.keyboard.press("Escape");
 
 		// Reopen — should be reset
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette-input")).toHaveValue("");
-		const firstItem = page.locator(".cmd-palette-item").first();
-		await expect(firstItem).toHaveClass(/cmd-palette-item-active/);
+		await expect(searchField(page)).toHaveValue("");
+		const firstItem = palette(page).getByRole("option").first();
+		await expectActive(page, firstItem);
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
@@ -350,12 +364,11 @@ test.describe("Command palette", () => {
 		await navigateAndWait(page, "/");
 
 		await page.keyboard.press("Control+k");
-		await expect(page.locator(".cmd-palette")).toBeVisible();
+		await expect(palette(page)).toBeVisible();
 
-		await expect(page.locator('[role="dialog"][aria-modal="true"]')).toBeVisible();
-		await expect(page.locator('[role="listbox"]')).toBeVisible();
-		const firstOption = page.locator('[role="option"]').first();
-		await expect(firstOption).toBeVisible();
+		await expect(palette(page)).toHaveAttribute("aria-modal", "true");
+		await expect(palette(page).getByRole("listbox", { name: "Command palette", exact: true })).toBeVisible();
+		await expect(palette(page).getByRole("option").first()).toBeVisible();
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);

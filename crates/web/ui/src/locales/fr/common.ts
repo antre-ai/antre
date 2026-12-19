@@ -190,6 +190,13 @@ export default {
 		askAgent: "Demander à l’agent",
 		chats: "Discussions",
 		toggleTheme: "Changer de thème",
+		groups: {
+			navigation: "Navigation",
+			settings: "Paramètres",
+			actions: "Actions",
+			sessions: "Sessions",
+			agent: "Agent",
+		},
 	},
 	update: {
 		updating: "Mise à jour…",

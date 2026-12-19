@@ -42,7 +42,8 @@ let isAutoScrolling = false;
 // user scroll intent. Pass force=true for imperative scrolls (indicator click,
 // autoScrollMode "always", user-sent messages).
 export function scrollChatToBottom(force = false): void {
-	if (!S.chatMsgBox) return;
+	// The welcome card reads from its top, also where it is taller than the screen.
+	if (!S.chatMsgBox || S.chatMsgBox.classList.contains("chat-messages-empty")) return;
 	if (!force && (isAutoScrolling || !isChatAtBottom())) return;
 
 	isAutoScrolling = true;

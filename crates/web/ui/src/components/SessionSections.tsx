@@ -3,8 +3,8 @@
 // Pinned sessions, the user's groups and the ungrouped sessions, each a
 // collapsible section that session rows can be dragged onto.
 
-import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren, RefObject, VNode } from "preact";
+import { useRef, useState } from "preact/hooks";
 import { useTranslation } from "../i18n";
 import {
 	branchFilter,
@@ -27,8 +27,11 @@ import {
 	UNGROUPED,
 } from "../sessions/organization";
 import type { Session } from "../stores/session-store";
-import type { MenuSpec } from "./ui/Menu";
-import { MenuButton } from "./ui/Menu";
+import { Button } from "./ui/Button";
+import { InlineEdit } from "./ui/InlineEdit";
+import { MenuButton, type MenuSpec } from "./ui/Menu";
+import { Segmented } from "./ui/Segmented";
+import { Select } from "./ui/Select";
 
 // ── Filters ─────────────────────────────────────────────────
 
@@ -56,60 +59,56 @@ export function matchesFilters(session: Session, activeKey: string): boolean {
 
 interface SessionFiltersProps {
 	sessions: Session[];
+	newGroupButton: RefObject<HTMLButtonElement | null>;
 	children?: ComponentChildren;
 }
 
-/** Status chips, a branch picker once sessions have branches, and New group. */
-export function SessionFilters({ sessions, children }: SessionFiltersProps): VNode {
+/** The status filter, a branch picker once sessions have branches, and New group. */
+export function SessionFilters({ sessions, newGroupButton, children }: SessionFiltersProps): VNode {
 	const { t } = useTranslation("sessions");
 	const branches = [...new Set(sessions.map((s) => s.worktree_branch).filter((b): b is string => !!b))].sort();
-	const status = statusFilter.value;
+	const branch = branchFilter.value;
 	return (
 		<div className="session-filters">
-			<fieldset className="session-agent-filter" aria-label={t("filters.status")}>
-				{STATUSES.map((value) => (
-					<button
-						key={value}
-						type="button"
-						className="session-agent-filter-chip"
-						aria-pressed={status === value}
-						onClick={() => {
-							statusFilter.value = value;
-						}}
-					>
-						{t(`filters.${value}`)}
-					</button>
-				))}
-			</fieldset>
+			<Segmented
+				size="sm"
+				label={t("filters.status")}
+				value={statusFilter.value}
+				onChange={(status) => {
+					statusFilter.value = status;
+				}}
+				options={STATUSES.map((value) => ({ value, label: t(`filters.${value}`) }))}
+			/>
 			{children}
-			{(branches.length > 0 || branchFilter.value) && (
-				<select
+			{(branches.length > 0 || branch) && (
+				<Select
+					size="sm"
 					className="session-branch-filter"
 					aria-label={t("filters.branch")}
-					value={branchFilter.value}
-					onChange={(e) => {
-						branchFilter.value = (e.target as HTMLSelectElement).value;
+					value={branch}
+					placeholder={branch}
+					onChange={(picked) => {
+						branchFilter.value = picked;
 					}}
-				>
-					<option value="">{t("filters.allBranches")}</option>
-					{branches.map((branch) => (
-						<option key={branch} value={branch}>
-							{branch}
-						</option>
-					))}
-				</select>
+					options={[
+						{ value: "", label: t("filters.allBranches") },
+						...branches.map((name) => ({ value: name, label: name })),
+					]}
+				/>
 			)}
-			<button
-				type="button"
-				className="session-new-group"
+			<Button
+				ref={newGroupButton}
+				variant="ghost"
+				size="sm"
+				icon="list-plus"
+				className="ml-auto"
 				onClick={() => {
 					pendingGroupSession.value = null;
 					editingGroupId.value = "new";
 				}}
 			>
-				<span className="icon icon-xs icon-list-plus" aria-hidden="true" />
 				{t("groups.new")}
-			</button>
+			</Button>
 		</div>
 	);
 }
@@ -118,42 +117,30 @@ export function SessionFilters({ sessions, children }: SessionFiltersProps): VNo
 
 interface GroupNameInputProps {
 	group?: SessionGroup;
+	/** Where the name is shown, or the list while there is none yet. */
+	returnFocus: RefObject<HTMLElement | null>;
 }
 
-export function GroupNameInput({ group }: GroupNameInputProps): VNode {
+export function GroupNameInput({ group, returnFocus }: GroupNameInputProps): VNode {
 	const { t } = useTranslation("sessions");
-	const ref = useRef<HTMLInputElement>(null);
-	useEffect(() => {
-		ref.current?.focus();
-		ref.current?.select();
-	}, []);
-	const finish = (commit: boolean): void => {
-		if (editingGroupId.value === null) return;
-		const name = (ref.current?.value || "").trim();
-		const sessionKey = pendingGroupSession.value;
+	const close = (): void => {
 		editingGroupId.value = null;
 		pendingGroupSession.value = null;
-		if (!(commit && name)) return;
-		if (group) {
-			if (name !== group.name) void renameGroup(group.id, name);
-		} else {
-			void createGroup(name, sessionKey ?? undefined);
-		}
 	};
 	return (
-		<input
-			ref={ref}
-			className="session-group-input"
-			aria-label={t("groups.nameLabel")}
+		<InlineEdit
+			value={group?.name ?? ""}
+			label={t("groups.nameLabel")}
 			placeholder={t("groups.namePlaceholder")}
-			defaultValue={group?.name || ""}
 			maxLength={80}
-			onKeyDown={(e) => {
-				e.stopPropagation();
-				if (e.key === "Enter") finish(true);
-				else if (e.key === "Escape") finish(false);
+			returnFocus={returnFocus}
+			onCancel={close}
+			onCommit={(name) => {
+				const sessionKey = pendingGroupSession.value;
+				close();
+				if (group) void renameGroup(group.id, name);
+				else void createGroup(name, sessionKey ?? undefined);
 			}}
-			onBlur={() => finish(true)}
 		/>
 	);
 }
@@ -185,7 +172,7 @@ function groupMenu(group: SessionGroup, index: number, total: number, t: (key: s
 			{
 				id: "rename",
 				label: t("groups.rename"),
-				icon: "icon-code",
+				icon: "edit",
 				onSelect: () => {
 					editingGroupId.value = group.id;
 				},
@@ -193,19 +180,21 @@ function groupMenu(group: SessionGroup, index: number, total: number, t: (key: s
 			{
 				id: "up",
 				label: t("groups.moveUp"),
+				icon: "chevron-up",
 				disabled: index === 0,
 				onSelect: () => void moveGroup(group.id, -1),
 			},
 			{
 				id: "down",
 				label: t("groups.moveDown"),
+				icon: "chevron-down",
 				disabled: index === total - 1,
 				onSelect: () => void moveGroup(group.id, 1),
 			},
 			{
 				id: "delete",
 				label: t("groups.delete"),
-				icon: "icon-x-circle",
+				icon: "trash",
 				danger: true,
 				separatorBefore: true,
 				onSelect: () => void deleteGroup(group.id),
@@ -232,6 +221,8 @@ export function SessionSection({
 	const groups = sessionGroups.value;
 	const index = group ? groups.findIndex((g) => g.id === group.id) : -1;
 	const renaming = !!group && editingGroupId.value === group.id;
+	const header = useRef<HTMLDivElement>(null);
+	const sectionMenu = group ? () => groupMenu(group, index, groups.length, t) : menu;
 
 	const accepts = (e: DragEvent): boolean => !!onDropSession && !!e.dataTransfer?.types.includes(SESSION_DRAG_TYPE);
 	return (
@@ -255,39 +246,27 @@ export function SessionSection({
 				onDropSession(key);
 			}}
 		>
-			<div className="session-section-header">
+			<div className="session-section-header" ref={header}>
 				{renaming ? (
-					<GroupNameInput group={group} />
+					<GroupNameInput group={group} returnFocus={header} />
 				) : (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="sm"
+						icon={collapsed ? "chevron-right" : "chevron-down"}
 						className="session-section-toggle"
 						aria-expanded={!collapsed}
 						onClick={() => toggleSectionCollapsed(id, collapsedByDefault)}
 					>
-						<span className="session-section-chevron" aria-hidden="true">
-							{"›"}
-						</span>
-						<span className="session-section-title">{title}</span>
+						<span className="truncate">{title}</span>
 						<span className="session-section-count">{count}</span>
-					</button>
+					</Button>
 				)}
-				{group && !renaming && (
-					<MenuButton
-						bare
-						className="session-menu-btn"
-						label={t("groups.actionsFor", { name: group.name })}
-						getMenu={() => groupMenu(group, index, groups.length, t)}
-					/>
-				)}
-				{!group && menu && (
-					<MenuButton
-						bare
-						className="session-menu-btn"
-						label={t("groups.actionsFor", { name: title })}
-						getMenu={menu}
-					/>
-				)}
+				{sectionMenu && !renaming ? (
+					<span className="session-menu-btn">
+						<MenuButton label={t("groups.actionsFor", { name: title })} getMenu={sectionMenu} />
+					</span>
+				) : null}
 			</div>
 			{!collapsed && children}
 		</section>

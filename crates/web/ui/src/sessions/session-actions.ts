@@ -121,6 +121,22 @@ export async function shareSession(key: string): Promise<void> {
 	}
 }
 
+/** Gives the session to another agent; false when the server refused, which is then said. */
+export async function setSessionAgent(key: string, agentId: string): Promise<boolean> {
+	const res = await sendRpc("agents.set_session", { session_key: key, agent_id: agentId });
+	if (!res?.ok) {
+		showToast(errorMessage(res, t("sessions:header.agentSwitchFailed")), "error");
+		return false;
+	}
+	const session = sessionStore.getByKey(key);
+	if (session) {
+		session.agent_id = agentId;
+		session.dataVersion.value++;
+	}
+	void fetchSessions();
+	return true;
+}
+
 export async function setArchived(key: string, archived: boolean): Promise<void> {
 	const res = await sendRpc("sessions.patch", { key, archived });
 	if (!res?.ok) {

@@ -177,10 +177,9 @@ test.describe("Session management", () => {
 
 		const sessionsPanel = page.locator("#sessionsPanel");
 		await expect(sessionsPanel).toBeVisible();
-		await expect(page.locator("#sessionSearch")).toHaveCount(0);
 		await expect(page.locator("#newSessionBtn")).toBeVisible();
 		await expect(sessionsPanel.locator("#commandPaletteBtn")).toBeVisible();
-		await expect(sessionsPanel.locator(".app-sidebar-footer .sidebar-account-btn")).toBeVisible();
+		await expect(sessionsPanel.getByRole("button", { name: "Settings and account", exact: true })).toBeVisible();
 
 		const newChatBox = await page.locator("#newSessionBtn").boundingBox();
 		const searchBox = await sessionsPanel.locator("#commandPaletteBtn").boundingBox();
@@ -435,7 +434,7 @@ test.describe("Session management", () => {
 			};
 		});
 
-		await assistant.locator('.msg-action-btn[title="Fork into new session"]').click();
+		await assistant.getByRole("button", { name: "Fork into new session", exact: true }).click();
 		await expect
 			.poll(
 				() =>
@@ -647,13 +646,11 @@ test.describe("Session management", () => {
 
 		const activeItem = page.locator(`#sessionList .session-item[data-session-key="${keys.activeKey}"]`);
 		const archivedItem = page.locator(`#sessionList .session-item[data-session-key="${keys.archivedKey}"]`);
-		await expect(page.locator("#sessionTabBar")).toHaveCount(0);
-		await expect(page.locator("#showArchivedSessions")).toHaveCount(0);
 		await expect(activeItem).toHaveCount(0);
 		await expect(archivedItem).toHaveCount(0);
 
 		const cronButton = page.getByRole("button", { name: "Cron runs, 1 unread", exact: true });
-		await expect(cronButton.locator(".session-view-badge")).toHaveText("1");
+		await expect(cronButton).toHaveText("1");
 		await expect(page.getByRole("button", { name: "1 archived session", exact: true })).toBeVisible();
 		await cronButton.click();
 		await expect(page.getByRole("heading", { name: "Cron runs", exact: true })).toBeVisible();
@@ -915,7 +912,7 @@ test.describe("Session management", () => {
 
 		await page.locator("#commandPaletteBtn").click();
 		const palette = page.getByRole("dialog", { name: "Command palette" });
-		const input = palette.locator(".cmd-palette-input");
+		const input = palette.getByRole("combobox");
 		await input.fill("zzz_no_match_zzz");
 		await expect(palette.getByRole("group", { name: "Sessions" })).toHaveCount(0);
 
@@ -935,7 +932,7 @@ test.describe("Session management", () => {
 			};
 		}, targetKey);
 		await input.fill("Sandbox has been enabled");
-		const hit = palette.getByRole("group", { name: "Sessions" }).locator(".cmd-palette-item");
+		const hit = palette.getByRole("group", { name: "Sessions" }).getByRole("option");
 		await expect(hit).toHaveCount(1);
 		await hit.click();
 		await expect(palette).toBeHidden();
@@ -995,12 +992,11 @@ test.describe("Session management", () => {
 
 		const parentRow = page.locator(`#sessionList .session-item[data-session-key="${parentKey}"]`);
 		const childRow = page.locator(`#sessionList .session-item[data-session-key="${childKey}"]`);
-		const toggle = parentRow.locator(".session-toggle");
+		const toggle = parentRow.getByRole("button", { name: "1 sub-session", exact: true });
 
 		// The active fork keeps its parent open even though nothing was expanded.
 		await expect(childRow).toBeVisible();
 		await expect(toggle).toHaveAttribute("aria-expanded", "true");
-		await expect(parentRow.locator(".session-children")).toHaveText("1 sub-session");
 		const box = await toggle.boundingBox();
 		expect(box?.width).toBeGreaterThanOrEqual(24);
 		expect(box?.height).toBeGreaterThanOrEqual(24);
@@ -1020,7 +1016,7 @@ test.describe("Session management", () => {
 		await waitForWsConnected(page);
 		await expect(childRow).toBeVisible({ timeout: 10_000 });
 
-		await parentRow.locator(".session-toggle").click();
+		await toggle.click();
 		await expect(childRow).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
@@ -1187,7 +1183,7 @@ test.describe("Session management", () => {
 		await renameInput.press("Enter");
 
 		// The display name should update in the toolbar.
-		await expect(nameMount.locator(".chat-session-name").first()).toHaveText(newName, { timeout: 5_000 });
+		await expect(titleButton).toHaveText(newName, { timeout: 5_000 });
 
 		expect(pageErrors).toEqual([]);
 	});

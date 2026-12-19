@@ -163,6 +163,15 @@ function Toolbar({ label }: { label: string }): VNode {
 			<MenuButton chip="default" iconOnly={iconOnly} icon="branch" label="Branch: main" getMenu={branches}>
 				main
 			</MenuButton>
+			<MenuButton
+				chip="default"
+				iconOnly={iconOnly}
+				icon={<Avatar size="sm">A</Avatar>}
+				label="Agent: Atlas"
+				getMenu={branches}
+			>
+				Atlas
+			</MenuButton>
 			<ChipButton iconOnly={iconOnly} icon="bell" pressed={quiet} onClick={() => setQuiet(!quiet)}>
 				Notify me
 			</ChipButton>

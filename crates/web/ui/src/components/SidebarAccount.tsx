@@ -12,33 +12,36 @@ import { routes, settingsPath } from "../routes";
 import { canSignOut, signOut } from "../stores/auth-ui-store";
 import { learningPendingCount } from "../stores/learning-store";
 import { setThemeMode, type ThemeMode, themeMode } from "../theme";
+import { StatusDot } from "./ui/Badge";
+import type { IconName } from "./ui/Icon";
+import { Avatar } from "./ui/List";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
 
-const LINKS: Array<{ id: string; labelKey: string; href: string; icon: string }> = [
+const LINKS: Array<{ id: string; labelKey: string; href: string; icon: IconName }> = [
 	{
 		id: "changelog",
 		labelKey: "common:header.changelog",
 		href: "https://github.com/antre-ai/antre/releases",
-		icon: "icon-document",
+		icon: "scroll",
 	},
 	{
 		id: "issues",
 		labelKey: "common:header.reportIssueTitle",
 		href: "https://github.com/antre-ai/antre/issues/new/choose",
-		icon: "icon-github-issue",
+		icon: "target",
 	},
 	{
 		id: "discussions",
 		labelKey: "common:header.discussions",
 		href: "https://github.com/antre-ai/antre/discussions",
-		icon: "icon-github-discussion",
+		icon: "chat",
 	},
 ];
 
-const THEMES: Array<{ mode: ThemeMode; labelKey: string; icon: string }> = [
-	{ mode: "light", labelKey: "common:header.themeLight", icon: "icon-sun" },
-	{ mode: "system", labelKey: "common:header.themeSystem", icon: "icon-monitor" },
-	{ mode: "dark", labelKey: "common:header.themeDark", icon: "icon-moon" },
+const THEMES: Array<{ mode: ThemeMode; labelKey: string; icon: IconName }> = [
+	{ mode: "light", labelKey: "common:header.themeLight", icon: "sun" },
+	{ mode: "system", labelKey: "common:header.themeSystem", icon: "monitor" },
+	{ mode: "dark", labelKey: "common:header.themeDark", icon: "moon" },
 ];
 
 /** Opens a page; on phones the drawer holding this menu closes first. */
@@ -53,13 +56,13 @@ function accountMenu(): MenuSpec {
 		{
 			id: "settings",
 			label: t("common:header.settings"),
-			icon: "icon-settings",
+			icon: "settings",
 			onSelect: () => go(routes.profile as string),
 		},
 		{
 			id: "appearance",
 			label: t("settings:appearance.title"),
-			icon: "icon-palette",
+			icon: "palette",
 			onSelect: () => go(settingsPath("appearance")),
 		},
 		...(learningPendingCount.value
@@ -67,7 +70,7 @@ function accountMenu(): MenuSpec {
 					{
 						id: "learning",
 						label: t("learning:notify.menuItem", { count: learningPendingCount.value }),
-						icon: "icon-brain",
+						icon: "layers",
 						onSelect: () => go(settingsPath("learning")),
 					},
 				]
@@ -85,16 +88,14 @@ function accountMenu(): MenuSpec {
 			label: t(link.labelKey),
 			icon: link.icon,
 			separatorBefore: index === 0,
-			onSelect: () => {
-				window.open(link.href, "_blank", "noopener,noreferrer");
-			},
+			href: link.href,
 		})),
 	];
 	if (canSignOut.value) {
 		items.push({
 			id: "sign-out",
 			label: t("common:header.signOut"),
-			icon: "icon-logout",
+			icon: "logout",
 			separatorBefore: true,
 			onSelect: signOut,
 		});
@@ -114,10 +115,10 @@ export function SidebarAccount() {
 	const name = identity?.user_name || commonT("header.settings");
 	const pending = learningPendingCount.value;
 	return (
-		<div className="sidebar-account flex items-center px-1 py-1.5">
+		<div className="sidebar-account flex items-center">
 			<MenuButton
 				bare
-				className="sidebar-account-btn flex-1 min-w-0 flex items-center gap-2 bg-transparent border-0 cursor-pointer text-left p-1 rounded-corner-m"
+				className="sidebar-account-btn flex-1 min-w-0"
 				label={
 					pending
 						? `${commonT("chat:a11y.accountMenu")}, ${commonT("learning:notify.awaiting", { count: pending })}`
@@ -125,14 +126,15 @@ export function SidebarAccount() {
 				}
 				getMenu={accountMenu}
 			>
-				<span
-					className="sidebar-account-avatar relative shrink-0 w-8 h-8 grid place-items-center rounded-corner-m bg-raised-2 border border-line font-display text-[13px] font-semibold text-ink-strong"
-					aria-hidden="true"
-				>
-					{initials(name)}
-					{pending ? <span className="sidebar-account-dot" /> : null}
+				<span className="sidebar-account-avatar relative flex">
+					<Avatar>{initials(name)}</Avatar>
+					{pending ? (
+						<span className="sidebar-account-dot">
+							<StatusDot tone="accent" />
+						</span>
+					) : null}
 				</span>
-				<span className="truncate font-display text-label text-ink-strong">{name}</span>
+				<span className="sidebar-account-name truncate">{name}</span>
 			</MenuButton>
 		</div>
 	);

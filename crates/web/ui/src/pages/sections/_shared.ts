@@ -6,7 +6,6 @@
 // section files.
 
 import { signal } from "@preact/signals";
-import type { VNode } from "preact";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 
@@ -24,14 +23,6 @@ export interface IdentityData {
 import type { RpcResponse } from "../../types/rpc";
 
 export type { RpcResponse };
-
-export interface SectionItem {
-	id?: string;
-	label?: string;
-	icon?: VNode;
-	page?: boolean;
-	group?: string;
-}
 
 // ── Module-level signals ─────────────────────────────────────
 

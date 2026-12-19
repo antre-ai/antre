@@ -188,7 +188,8 @@ interface MenuButtonProps
 	title?: string;
 	/** For a button with a text. The default draws the "…" icon alone. */
 	children?: ComponentChildren;
-	icon?: IconName;
+	/** An icon of the set, or beside a text or in a chip a drawn one, such as a small `Avatar`. */
+	icon?: IconName | VNode;
 	variant?: ButtonVariant;
 	size?: ButtonSize;
 	/** Draws the trigger as a chip of a toolbar, with its `children`. */
@@ -249,8 +250,10 @@ export function MenuButton({
 			</ChipButton>
 		);
 	}
-	if (!children)
-		return <IconButton {...trigger} icon={icon ?? "more"} label={label} size={size} className={className} />;
+	if (!children) {
+		const name = typeof icon === "string" ? icon : "more";
+		return <IconButton {...trigger} icon={name} label={label} size={size} className={className} />;
+	}
 	return (
 		<Button {...trigger} {...{ icon, variant, size, className }} aria-label={label} iconEnd="chevron-down">
 			{children}

@@ -55,6 +55,7 @@ export default {
 		backToChats: "Retour aux sessions",
 		find: "Trouver un réglage",
 		noMatch: "Aucun réglage ne correspond",
+		sections: "Rubriques",
 	},
 
 	appearance: {

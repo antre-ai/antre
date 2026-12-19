@@ -188,6 +188,13 @@ export default {
 		askAgent: "询问代理",
 		chats: "聊天",
 		toggleTheme: "切换主题",
+		groups: {
+			navigation: "导航",
+			settings: "设置",
+			actions: "操作",
+			sessions: "会话",
+			agent: "代理",
+		},
 	},
 	update: {
 		updating: "正在更新…",

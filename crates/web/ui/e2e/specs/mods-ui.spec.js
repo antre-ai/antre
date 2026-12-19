@@ -94,7 +94,7 @@ test.describe("App-drawn mod UI", () => {
 		await expect(panel.getByText("Hello, Ada", { exact: true })).toBeVisible();
 
 		await page.keyboard.press("Control+k");
-		await page.locator(".cmd-palette-input").fill("Refresh the board");
+		await page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox").fill("Refresh the board");
 		await expect(page.getByRole("option", { name: /Refresh the board \(UI demo\)/ })).toBeVisible();
 		await page.keyboard.press("Escape");
 

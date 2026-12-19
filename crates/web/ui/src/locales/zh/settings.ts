@@ -55,6 +55,7 @@ export default {
 		},
 		find: "查找设置",
 		noMatch: "没有匹配的设置",
+		sections: "栏目",
 	},
 
 	// ── Identity section ─────────────────────────────────────

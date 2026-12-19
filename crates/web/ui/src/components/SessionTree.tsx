@@ -76,7 +76,7 @@ export function SessionTree({ sessions, pinned, nowMs, renderTree }: SessionTree
 			{
 				id: "new-chat",
 				label: t("tree.newChatHere"),
-				icon: "icon-plus",
+				icon: "plus",
 				onSelect: () => startNewSession(undefined, projectId),
 			},
 		],

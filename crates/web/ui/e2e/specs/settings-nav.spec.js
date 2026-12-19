@@ -24,72 +24,47 @@ test.describe("Settings navigation", () => {
 		await expect(page.getByRole("heading", { name: "User profile", exact: true })).toBeVisible();
 	});
 
-	test("settings nav keeps distinct icons for systems and integrations", async ({ page }) => {
+	test("every entry of the settings has an icon, and none shares it", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/profile");
-		await expect(page.locator(".settings-sidebar-nav")).toBeVisible();
+		const entries = page.getByRole("navigation", { name: "Settings", exact: true }).getByRole("link");
+		await expect(entries.first()).toBeVisible();
 
-		const masks = await page.evaluate(() => {
-			const readableRules = (group) => {
-				try {
-					return Array.from(group.cssRules || []).flatMap((rule) =>
-						rule instanceof CSSLayerBlockRule ? readableRules(rule) : rule,
-					);
-				} catch {
-					return [];
-				}
-			};
+		const icons = await entries.evaluateAll((links) =>
+			links.map((link) => {
+				const icon = link.querySelector('[aria-hidden="true"]');
+				const { width, height, webkitMaskImage } = getComputedStyle(icon);
+				return { section: link.dataset.section, size: `${width} ${height}`, drawing: webkitMaskImage };
+			}),
+		);
+		expect(icons.length).toBeGreaterThan(30);
+		for (const { section, size, drawing } of icons) {
+			expect(drawing, section).toContain("url(");
+			expect(size, section).toBe("16px 16px");
+		}
+		expect(new Set(icons.map(({ drawing }) => drawing)).size).toBe(icons.length);
 
-			const readRuleMask = (selector) => {
-				for (const sheet of Array.from(document.styleSheets || [])) {
-					const rule = readableRules(sheet).find(
-						(candidate) => candidate.type === CSSRule.STYLE_RULE && candidate.selectorText === selector,
-					);
-					if (rule)
-						return rule.style.getPropertyValue("-webkit-mask-image") || rule.style.getPropertyValue("mask-image") || "";
-				}
-				return null;
-			};
-			return {
-				files: readRuleMask('.settings-nav-item[data-section="files"]::before'),
-				nodes: readRuleMask('.settings-nav-item[data-section="nodes"]::before'),
-				ssh: readRuleMask('.settings-nav-item[data-section="ssh"]::before'),
-				tools: readRuleMask('.settings-nav-item[data-section="tools"]::before'),
-				remoteAccess: readRuleMask('.settings-nav-item[data-section="remote-access"]::before'),
-				networkAudit: readRuleMask('.settings-nav-item[data-section="network-audit"]::before'),
-				mcp: readRuleMask('.settings-nav-item[data-section="mcp"]::before'),
-				connectors: readRuleMask('.settings-nav-item[data-section="connectors"]::before'),
-				openclawImport: readRuleMask('.settings-nav-item[data-section="import"]::before'),
-				instrumentation: readRuleMask('.settings-nav-item[data-section="instrumentation"]::before'),
-			};
+		const sections = icons.map(({ section }) => section);
+		expect(sections.indexOf("files")).toBe(sections.indexOf("projects") + 1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the entries of the settings are links, and the open page is announced", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/profile");
+		const nav = page.getByRole("navigation", { name: "Settings", exact: true });
+		const memory = nav.getByRole("link", { name: "Memory", exact: true });
+		await expect(memory).toHaveAttribute("href", "/settings/memory");
+		await expect(nav.getByRole("link", { name: "User profile", exact: true })).toHaveAttribute("aria-current", "page");
+
+		await page.evaluate(() => {
+			window.__samePage = true;
 		});
-
-		const hasMask = (value) => {
-			if (typeof value !== "string") return false;
-			const normalized = value.trim().toLowerCase();
-			return normalized !== "" && normalized !== "none";
-		};
-		if (masks.nodes !== null) {
-			expect(hasMask(masks.nodes)).toBeTruthy();
-		}
-		expect(hasMask(masks.files)).toBeTruthy();
-		expect(hasMask(masks.ssh)).toBeTruthy();
-		expect(hasMask(masks.tools)).toBeTruthy();
-		expect(hasMask(masks.remoteAccess)).toBeTruthy();
-		expect(hasMask(masks.networkAudit)).toBeTruthy();
-		expect(hasMask(masks.instrumentation)).toBeTruthy();
-		expect(hasMask(masks.mcp)).toBeTruthy();
-		expect(hasMask(masks.connectors)).toBeTruthy();
-		expect(masks.remoteAccess).not.toBe(masks.networkAudit);
-		const generalNavLabels = await page.locator(".settings-sidebar-nav .settings-nav-item").allTextContents();
-		expect(generalNavLabels.indexOf("Files")).toBe(generalNavLabels.indexOf("Projects") + 1);
-
-		// Import appears only when OpenClaw is detected in this run.
-		if (masks.openclawImport !== null) {
-			expect(hasMask(masks.openclawImport)).toBeTruthy();
-			expect(masks.openclawImport).not.toBe(masks.mcp);
-		}
-
+		await memory.click();
+		await expect(page).toHaveURL(/\/settings\/memory$/);
+		await expect(memory).toHaveAttribute("aria-current", "page");
+		await expect(nav.locator("[aria-current]")).toHaveCount(1);
+		expect(await page.evaluate(() => window.__samePage)).toBe(true);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -549,18 +524,21 @@ test.describe("Settings navigation", () => {
 		await expect(page.getByRole("heading", { name: "Authentication" })).toBeVisible();
 	});
 
-	test("encryption page shows vault status when vault is enabled", async ({ page }) => {
+	test("the encryption page is there, with its state, when the server has a vault", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/vault");
-		const heading = page.getByRole("heading", { name: "Encryption" });
-		const hasVault = await heading.isVisible().catch(() => false);
-		if (hasVault) {
-			await expect(heading).toBeVisible();
-			// Should show a status badge
-			await expect(page.getByText(/^(Unlocked|Locked|Off)$/)).toBeVisible();
+		const vault = await page.evaluate(() => window.__ANTRE__.vault_status);
+		if (!vault || vault === "disabled") {
+			await expect(page).toHaveURL(/\/settings\/profile$/);
+			await expect(page.getByRole("link", { name: "Encryption", exact: true })).toHaveCount(0);
+		} else {
+			await expect(page.getByRole("heading", { name: "Encryption" })).toBeVisible();
+			await expect(page.getByText(/^(Unlocked|Locked|Off)$/).first()).toBeVisible();
 		}
+		expect(pageErrors).toEqual([]);
 	});
 
-	test("environment page shows encrypted badges on env vars", async ({ page }) => {
+	test("an environment variable says whether it is encrypted", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/environment");
 		await expect(page.getByRole("heading", { name: "Environment" })).toBeVisible();
@@ -601,7 +579,7 @@ test.describe("Settings navigation", () => {
 		await navigateAndWait(page, "/settings/profile");
 		await waitForWsConnected(page);
 
-		const graphQlNavItem = page.locator(".settings-nav-item", { hasText: "GraphQL" });
+		const graphQlNavItem = page.getByRole("link", { name: "GraphQL", exact: true });
 		const hasGraphql = (await graphQlNavItem.count()) > 0;
 		test.skip(!hasGraphql, "GraphQL feature not enabled in this build");
 
@@ -649,7 +627,7 @@ test.describe("Settings navigation", () => {
 		await expect(page.locator(".settings-group-label").nth(2)).toHaveText("Integrations");
 		await expect(page.locator(".settings-group-label").nth(3)).toHaveText("System");
 
-		const navItems = (await page.locator(".settings-nav-item").allTextContents()).map((text) => text.trim());
+		const navItems = (await page.locator("a[data-section]").allTextContents()).map((text) => text.trim());
 		const presentOptionalItems = (items) => items.filter((item) => navItems.includes(item));
 		const expected = [
 			"User profile",
@@ -691,22 +669,20 @@ test.describe("Settings navigation", () => {
 		];
 		expect(navItems).toEqual(expected);
 
-		await expect(page.locator('.settings-nav-item[data-section="providers"]')).toHaveText("Models & providers");
-		await expect(page.locator('.settings-nav-item[data-section="logs"]')).toHaveText("Logs");
-		await expect(page.locator('.settings-nav-item[data-section="terminal"]')).toHaveText("Terminal");
-		await expect(page.locator('.settings-nav-item[data-section="config"]')).toHaveText("Configuration");
+		await expect(page.locator('a[data-section="providers"]')).toHaveText("Models & providers");
+		await expect(page.locator('a[data-section="logs"]')).toHaveText("Logs");
+		await expect(page.locator('a[data-section="terminal"]')).toHaveText("Terminal");
+		await expect(page.locator('a[data-section="config"]')).toHaveText("Configuration");
 
 		if (navItems.includes("GraphQL")) {
-			await expect(page.locator('.settings-nav-item[data-section="graphql"]')).toHaveText("GraphQL");
+			await expect(page.locator('a[data-section="graphql"]')).toHaveText("GraphQL");
 		}
 	});
 
-	test("nav uses the Antre icon set and follows the interface language", async ({ page }) => {
+	test("the nav follows the interface language", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/profile");
-		const profile = page.locator('.settings-nav-item[data-section="profile"]');
-		const mask = await profile.evaluate((el) => getComputedStyle(el, "::before").webkitMaskImage);
-		expect(mask).toContain("an-user.svg");
+		const profile = page.locator('a[data-section="profile"]');
 
 		const setLocale = (locale) =>
 			page.evaluate(async (next) => {
@@ -721,7 +697,7 @@ test.describe("Settings navigation", () => {
 			await expect(profile).toHaveText("Profil");
 			await expect(page.locator(".settings-group-label").nth(3)).toHaveText("Système");
 			await page.getByRole("searchbox", { name: "Trouver un réglage" }).fill("audit");
-			await expect(page.locator('.settings-nav-item[data-section="network-audit"]')).toHaveText("Audit réseau");
+			await expect(page.locator('a[data-section="network-audit"]')).toHaveText("Audit réseau");
 		} finally {
 			await setLocale("en");
 		}

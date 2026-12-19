@@ -1,5 +1,6 @@
 // ── Session rendering: history messages, welcome card, session list ──
 
+import { type ComponentChild, h, render } from "preact";
 import {
 	type DocumentAttachment,
 	highlightAndScroll,
@@ -8,9 +9,8 @@ import {
 	updateCommandInputUI,
 	updateTokenBar,
 } from "../chat-ui";
-import * as gon from "../gon";
-import { parseAgentsListPayload, sendRpc } from "../helpers";
-import { t, translateStaticElements } from "../i18n";
+import { sendRpc } from "../helpers";
+import { t } from "../i18n";
 import { restoreQueuedFromServer } from "../pages/chat/queue";
 import { isMessageOrigin } from "../pages/chat/shell-tasks";
 import {
@@ -32,8 +32,6 @@ import {
 	type UserItem,
 } from "../pages/chat/transcript/model";
 import { getItem, hasItem, removeItem, replaceItems } from "../pages/chat/transcript/store";
-import { navigate } from "../router";
-import { settingsPath } from "../routes";
 import * as S from "../state";
 import { modelStore } from "../stores/model-store";
 import { sessionStore } from "../stores/session-store";
@@ -45,6 +43,7 @@ import {
 	historyIndexFromMessage,
 	syncHistoryState,
 } from "./session-history";
+import { NoProvidersCard, WelcomeCard } from "./welcome-card";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -110,12 +109,6 @@ interface UserMsg extends Omit<HistoryMessage, "content"> {
 	};
 	audio?: string;
 	origin?: unknown;
-}
-
-interface AgentInfo {
-	id?: string;
-	name?: string;
-	emoji?: string;
 }
 
 interface ExternalAgentInfo {
@@ -390,75 +383,6 @@ export function postHistoryLoadActions(
 	}
 }
 
-export function renderWelcomeAgentPicker(
-	card: HTMLElement,
-	activeAgentId: string,
-	onActiveAgentResolved: (agent: AgentInfo | null) => void,
-): void {
-	const container = card.querySelector("[data-welcome-agents]") as HTMLElement | null;
-	if (!container) return;
-
-	sendRpc("agents.list", {}).then((res) => {
-		if (!card.isConnected) return;
-		if (!res?.ok) {
-			container.classList.add("hidden");
-			return;
-		}
-		const parsed = parseAgentsListPayload(res.payload as Parameters<typeof parseAgentsListPayload>[0]);
-		const agents = (parsed.agents || []) as AgentInfo[];
-		const defaultId = (parsed.defaultId || "main") as string;
-		const effectiveActive = activeAgentId || defaultId;
-
-		container.textContent = "";
-		container.classList.remove("hidden");
-		container.classList.add("flex");
-
-		let activeAgent: AgentInfo | null = null;
-		for (const agent of agents) {
-			if (!agent?.id) continue;
-			if (agent.id === effectiveActive) activeAgent = agent;
-			const chip = document.createElement("button");
-			chip.type = "button";
-			chip.className = agent.id === effectiveActive ? "provider-btn" : "provider-btn provider-btn-secondary";
-			chip.style.fontSize = "0.7rem";
-			chip.style.padding = "3px 8px";
-			const labelPrefix = agent.emoji ? `${agent.emoji} ` : "";
-			chip.textContent = `${labelPrefix}${agent.name || agent.id}`;
-			chip.addEventListener("click", () => {
-				const key = sessionStore.activeSessionKey.value || S.activeSessionKey || "main";
-				sendRpc("agents.set_session", { session_key: key, agent_id: agent.id }).then((setRes) => {
-					if (!setRes?.ok) return;
-					const live = sessionStore.getByKey(key);
-					if (live) {
-						live.agent_id = agent.id || "";
-						live.dataVersion.value++;
-					}
-					// Lazy import to avoid circular dependency with sessions.ts
-					void import("../sessions").then(({ fetchSessions }) => fetchSessions());
-					if (hasItem("dom-welcomeCard")) {
-						removeItem("dom-welcomeCard");
-						showWelcomeCard();
-					}
-				});
-			});
-			container.appendChild(chip);
-		}
-
-		const hatchBtn = document.createElement("button");
-		hatchBtn.type = "button";
-		hatchBtn.className = "provider-btn provider-btn-secondary";
-		hatchBtn.style.fontSize = "0.7rem";
-		hatchBtn.style.padding = "3px 8px";
-		hatchBtn.textContent = `\u{1F95A} ${t("chat:welcome.hatch")}`;
-		hatchBtn.addEventListener("click", () => {
-			navigate(settingsPath("agents/new"));
-		});
-		container.appendChild(hatchBtn);
-
-		onActiveAgentResolved(activeAgent);
-	});
-}
-
 function hasInstalledExternalAgent(): boolean {
 	if (externalAgentsLoaded) return installedExternalAgents.size > 0;
 	if (!externalAgentsLoadingPromise) {
@@ -488,53 +412,26 @@ function hasChatBackend(): boolean {
 	return modelStore.models.value.length > 0 || hasInstalledExternalAgent();
 }
 
+let emptyCard: HTMLElement | null = null;
+
+/** What an empty session shows: the welcome card, or how to connect a first model. */
+function showEmptyCard(id: "welcomeCard" | "noProvidersCard", card: ComponentChild): void {
+	if (emptyCard) render(null, emptyCard);
+	emptyCard = document.createElement("div");
+	emptyCard.id = id;
+	render(card, emptyCard);
+	appendNode(emptyCard);
+}
+
 function showWelcomeCard(): void {
 	if (!S.chatMsgBox) return;
 	S.chatMsgBox.classList.add("chat-messages-empty");
-
 	if (!hasChatBackend()) {
-		const noProvTpl = S.$<HTMLTemplateElement>("tpl-no-providers-card");
-		if (!noProvTpl) return;
-		const noProvCard = (noProvTpl.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
-		translateStaticElements(noProvCard);
-		appendNode(noProvCard);
-		S.chatMsgBox.classList.add("chat-messages-empty");
+		showEmptyCard("noProvidersCard", h(NoProvidersCard, {}));
 		return;
 	}
-
-	const tpl = S.$<HTMLTemplateElement>("tpl-welcome-card");
-	if (!tpl) return;
-	const card = (tpl.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
-	translateStaticElements(card);
-	const identity = gon.get("identity");
-	const userName = identity?.user_name;
-	const botName = identity?.name || "antre";
-	const botEmoji = identity?.emoji || "";
-
-	const greetingEl = card.querySelector("[data-welcome-greeting]") as HTMLElement | null;
-	if (greetingEl)
-		greetingEl.textContent = userName
-			? t("chat:welcome.greeting", { name: userName })
-			: t("chat:welcome.greetingNoName");
-	// The bot name keeps its own styled span, so split the sentence around it.
-	const [introBefore, introAfter = ""] = t("chat:welcome.intro", { name: "\u0001" }).split("\u0001");
-	const beforeEl = card.querySelector("[data-welcome-intro-before]");
-	if (beforeEl) beforeEl.textContent = introBefore;
-	const afterEl = card.querySelector("[data-welcome-intro-after]");
-	if (afterEl) afterEl.textContent = introAfter;
-	const emojiEl = card.querySelector("[data-welcome-emoji]") as HTMLElement | null;
-	if (emojiEl) emojiEl.textContent = botEmoji;
-	const nameEl = card.querySelector("[data-welcome-bot-name]") as HTMLElement | null;
-	if (nameEl) nameEl.textContent = botName;
-	const activeAgentId = sessionStore.activeSession.value?.agent_id || "main";
-	renderWelcomeAgentPicker(card, activeAgentId, (activeAgent) => {
-		if (!activeAgent) return;
-		if (emojiEl) emojiEl.textContent = activeAgent.emoji || "";
-		if (nameEl) nameEl.textContent = activeAgent.name || botName;
-	});
-
-	appendNode(card);
-	S.chatMsgBox.classList.add("chat-messages-empty");
+	const key = sessionStore.activeSessionKey.value || S.activeSessionKey || "main";
+	showEmptyCard("welcomeCard", h(WelcomeCard, { sessionKey: key }));
 }
 
 export function refreshWelcomeCardIfNeeded(): void {

@@ -50,7 +50,6 @@ test.describe("Account menu", () => {
 		const footer = page.locator(".app-sidebar-footer");
 		await expect(footer.getByRole("button")).toHaveCount(1);
 		await expect(footer.getByRole("button", { name: "Settings and account", exact: true })).toBeVisible();
-		await expect(page.locator("#settingsBtn, #themeToggle, #logoutBtn")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -146,8 +145,10 @@ test.describe("Account menu", () => {
 		await expect(page.locator("body")).toHaveClass(/sidebar-collapsed/);
 		const button = accountButton(page);
 		await expect(button).toBeVisible();
-		await expect(button.locator(".sidebar-account-avatar")).toBeVisible();
-		await expect(button.locator(".truncate")).toBeHidden();
+		const [initials, name] = [button.locator("[aria-hidden='true']"), button.locator("span").last()];
+		await expect(initials).toBeVisible();
+		await expect(name).toHaveText(/.+/);
+		await expect(name).toBeHidden();
 		await expect.poll(async () => (await button.boundingBox())?.width ?? 0).toBeLessThan(56);
 
 		await button.click();
@@ -170,8 +171,8 @@ test.describe("Account menu on a phone", () => {
 		await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 
 		await accountButton(page).click();
-		const sheet = page.locator(".an-sheet");
-		await expect(sheet).toBeVisible();
+		const sheet = page.getByRole("menu");
+		await expect(sheet.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
 		await sheet.getByRole("menuitemradio", { name: "Dark theme", exact: true }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 

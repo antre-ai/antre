@@ -2,8 +2,8 @@
 
 export default {
 	install: {
-		title: "Install antre on your device",
-		quickAccessTitle: "Install antre for quick access",
+		title: "Install Antre on your device",
+		quickAccessTitle: "Install Antre for quick access",
 		quickAccessDesc: "Get a native app experience with offline support.",
 	},
 	ios: {

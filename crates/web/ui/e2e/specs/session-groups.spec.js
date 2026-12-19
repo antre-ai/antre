@@ -146,17 +146,17 @@ test.describe("Session list groups, pins and filters", () => {
 		const pageErrors = watchPageErrors(page);
 		await createSession(page);
 		const key = await activeSessionKey(page);
-		const filters = page.getByRole("group", { name: "Filter by status", exact: true });
+		const filters = page.getByRole("radiogroup", { name: "Filter by status", exact: true });
 		await expect(sessionRow(page, key)).toBeVisible();
 		await page.evaluate((k) => {
 			window.__antre_stores.sessionStore.getByKey(k).replying.value = true;
 		}, key);
 
-		await filters.getByRole("button", { name: "Running", exact: true }).click();
+		await filters.getByRole("radio", { name: "Running", exact: true }).click();
 		await expect(sessionRow(page, key)).toBeVisible();
 		await expect(sessionRow(page, "main")).toHaveCount(0);
 
-		await filters.getByRole("button", { name: "All", exact: true }).click();
+		await filters.getByRole("radio", { name: "All", exact: true }).click();
 		await expect(sessionRow(page, "main")).toBeVisible();
 		await page.evaluate((k) => {
 			window.__antre_stores.sessionStore.getByKey(k).replying.value = false;

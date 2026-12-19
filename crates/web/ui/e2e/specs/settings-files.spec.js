@@ -262,7 +262,7 @@ test.describe("Settings > Files", () => {
 		});
 		const question = page.getByRole("alertdialog");
 		const openFilesFromMenu = async () => {
-			await page.getByRole("button", { name: "Files", exact: true }).click();
+			await page.getByRole("link", { name: "Files", exact: true }).click();
 			await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible();
 		};
 		await navigateAndWait(page, "/settings/profile");
@@ -271,7 +271,7 @@ test.describe("Settings > Files", () => {
 		await chooseAction(page, "a.txt", "Delete");
 		await expect(question).toBeVisible();
 		await page.keyboard.press("Control+k");
-		await page.locator(".cmd-palette-input").fill("crons");
+		await page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox").fill("crons");
 		await page.keyboard.press("Enter");
 		await expect(page).toHaveURL(/\/settings\/crons$/);
 		await expect(question).toHaveCount(0);
@@ -655,7 +655,7 @@ test.describe("Settings > Files", () => {
 			.setInputFiles(names.map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("new") })));
 		await uploaded;
 		await expect.poll(() => uploads.length).toBeGreaterThan(1);
-		await page.getByRole("button", { name: "User profile", exact: true }).click();
+		await page.getByRole("link", { name: "User profile", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/profile$/);
 
 		const toasts = page.getByTestId("toast");

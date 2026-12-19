@@ -34,6 +34,7 @@ export default {
 
 	// Session list row: state slot and second line
 	row: {
+		agent: "Agent: {{name}}",
 		running: "Replying",
 		awaitingApproval: "Waiting for your approval",
 		quotaWait: "Waiting for a provider quota",

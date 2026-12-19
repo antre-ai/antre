@@ -48,45 +48,38 @@
 <body class="app-page">
 
 <!-- Git branch banner (shown when running on a non-main branch) -->
-<div id="branchBanner" class="branch-banner" style="display:none">
-  <span class="icon icon-md icon-link"></span>
-  <span><span data-i18n="common:branch.runningOn">Running on:</span> <strong id="branchName"></strong></span>
+<div id="branchBanner" class="an-banner an-banner--warn an-banner--compact app-banner branch-banner" style="display:none">
+  <i class="an-i an-i-branch" aria-hidden="true"></i>
+  <div class="an-banner__text"><div><span data-i18n="common:branch.runningOn">Running on:</span> <strong id="branchName"></strong></div></div>
 </div>
 
 <!-- Auth disabled warning banner (shown by JS when auth is removed) -->
-<div id="authDisabledBanner" class="auth-disabled-banner" style="display:none">
-  <span data-i18n="common:banners.authDisabled">Authentication is disabled. Anyone with network access can control antre and your computer.</span>
-  <a href="{{ routes.security }}" class="auth-disabled-setup" data-i18n="common:banners.setupAuthentication">Set up authentication</a>
+<div id="authDisabledBanner" class="an-banner an-banner--error an-banner--compact app-banner" style="display:none">
+  <i class="an-i an-i-warn" aria-hidden="true"></i>
+  <div class="an-banner__text" data-i18n="common:banners.authDisabled">Authentication is disabled. Anyone with network access can control antre and your computer.</div>
+  <div class="an-actions"><a href="{{ routes.security }}" class="an-btn an-btn--sm" data-i18n="common:banners.setupAuthentication">Set up authentication</a></div>
 </div>
 
 <!-- Update available banner (shown when a newer GitHub release exists) -->
-<div id="updateBanner" class="info-banner" style="display:none">
-  <span>
-    <span data-i18n="common:banners.updateAvailable">An update is available</span>
-    <strong id="updateLatestVersion"></strong>
-  </span>
-  <button id="updateNowBtn" type="button" class="auth-disabled-setup" data-i18n="common:banners.updateNow">Update now</button>
-  <a id="updateReleaseLink" href="https://github.com/antre-ai/antre/releases/latest" target="_blank" rel="noopener noreferrer" class="auth-disabled-setup" data-i18n="common:banners.viewRelease">View release</a>
-  <button id="updateDismissBtn" type="button" class="auth-disabled-setup bg-transparent border-0 p-0 cursor-pointer" data-i18n="common:banners.dismiss">Dismiss</button>
+<div id="updateBanner" class="an-banner an-banner--compact app-banner" style="display:none">
+  <i class="an-i an-i-download" aria-hidden="true"></i>
+  <div class="an-banner__text"><div><span data-i18n="common:banners.updateAvailable">An update is available</span> <strong id="updateLatestVersion"></strong></div></div>
+  <div class="an-actions">
+    <button id="updateDismissBtn" type="button" class="an-btn an-btn--ghost an-btn--sm" data-i18n="common:banners.dismiss">Dismiss</button>
+    <a id="updateReleaseLink" href="https://github.com/antre-ai/antre/releases/latest" target="_blank" rel="noopener noreferrer" class="an-btn an-btn--sm" data-i18n="common:banners.viewRelease">View release</a>
+    <button id="updateNowBtn" type="button" class="an-btn an-btn--primary an-btn--sm" data-i18n="common:banners.updateNow">Update now</button>
+  </div>
 </div>
 
 <!-- Vault sealed banner (shown when vault is locked after restart) -->
-<div id="vaultBanner" class="info-banner" style="display:none">
-  <span data-i18n="common:banners.vaultLocked">Your encryption vault is locked — API keys are unavailable until unlocked.</span>
-  <a href="{{ routes.settings }}/vault" class="auth-disabled-setup" data-i18n="common:banners.unlockVault">Unlock vault</a>
+<div id="vaultBanner" class="an-banner an-banner--warn an-banner--compact app-banner" style="display:none">
+  <i class="an-i an-i-lock" aria-hidden="true"></i>
+  <span class="an-banner__text" data-i18n="common:banners.vaultLocked">Your encryption vault is locked — API keys are unavailable until unlocked.</span>
+  <div class="an-actions"><a href="{{ routes.settings }}/vault" class="an-btn an-btn--sm" data-i18n="common:banners.unlockVault">Unlock vault</a></div>
 </div>
 
-<!-- PWA Install Banner (shown on mobile when not installed) -->
-<div id="installBanner" class="hidden fixed bottom-0 left-0 right-0 z-50 bg-raised border-t border-line p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg flex-col gap-3 md:hidden">
-  <div class="flex items-start gap-3">
-    <img src="{{ asset_prefix }}icons/icon-72.png" alt="Antre" class="w-12 h-12 rounded-corner-l shrink-0">
-    <div data-instructions class="flex-1 min-w-0"></div>
-  </div>
-  <div class="flex gap-2 justify-end">
-    <button data-install-btn class="provider-btn" style="display:none" data-i18n="common:actions.install">Install</button>
-    <button data-dismiss-btn class="provider-btn provider-btn-secondary" data-i18n="common:actions.notNow">Not now</button>
-  </div>
-</div>
+<!-- PWA install banner (filled by pwa-install.ts on phones) -->
+<div id="installBanner" class="app-banner app-install-banner"></div>
 
 <!-- Overlay behind the sidebar drawer on phones -->
 <div id="sessionsOverlay" class="sessions-overlay"></div>
@@ -97,26 +90,22 @@
   <aside class="app-sidebar hidden" id="sessionsPanel" aria-label="Sessions" data-i18n-aria-label="sessions:groups.sessions">
     <div class="app-sidebar-brand">
       <a href="{{ routes.chats }}" id="titleLink" class="app-brand"><svg class="app-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle class="app-brand-dot" cx="16" cy="20" r="2.6"/></svg><span id="titleName">Antre</span>{% if !instance_name.is_empty() %}<span class="app-brand-instance">{{ instance_name }}</span>{% endif %}</a>
-      <span class="status-dot" id="statusDot" title="Disconnected" data-i18n-title="common:status.disconnected"></span>
+      <span class="app-status-dot" id="statusDot" title="Disconnected" data-i18n-title="common:status.disconnected"></span>
       <span class="app-status-text" id="statusText" data-i18n="common:status.disconnected">Disconnected</span>
       <span class="flex-1"></span>
-      <button id="sidebarCollapseBtn" type="button" class="app-icon-btn app-sidebar-collapse" title="Collapse sidebar" aria-label="Collapse sidebar" data-i18n-title="common:sidebar.collapse" data-i18n-aria-label="common:sidebar.collapse">
-        <span class="icon icon-md icon-sidebar"></span>
-      </button>
-      <button id="sidebarCloseBtn" type="button" class="app-icon-btn app-sidebar-close" title="Close" aria-label="Close sidebar" data-i18n-title="common:actions.close" data-i18n-aria-label="common:labels.closeSidebar">
-        <span class="icon icon-md icon-x"></span>
-      </button>
+      <span class="app-sidebar-collapse"><button id="sidebarCollapseBtn" type="button" class="an-btn an-btn--ghost an-btn--sm an-btn--icon" title="Collapse sidebar" aria-label="Collapse sidebar" data-i18n-title="common:sidebar.collapse" data-i18n-aria-label="common:sidebar.collapse"><span class="an-i an-i-sidebar" aria-hidden="true"></span></button></span>
+      <span class="app-sidebar-close"><button id="sidebarCloseBtn" type="button" class="an-btn an-btn--ghost an-btn--icon" title="Close" aria-label="Close sidebar" data-i18n-title="common:actions.close" data-i18n-aria-label="common:labels.closeSidebar"><span class="an-i an-i-x" aria-hidden="true"></span></button></span>
     </div>
     <div class="app-sidebar-actions">
-      <button id="newSessionBtn" type="button" class="app-new-chat" title="New session" data-i18n-title="common:sessions.newSessionTitle">
-        <span class="icon icon-md icon-plus"></span>
-        <span class="app-sidebar-label" data-i18n="common:header.newChat">New chat</span>
-        <kbd class="app-kbd app-new-chat-kbd" id="newChatKbd" aria-hidden="true"></kbd>
+      <button id="newSessionBtn" type="button" class="an-btn an-btn--primary an-btn--block" title="New session" data-i18n-title="common:sessions.newSessionTitle">
+        <span class="an-i an-i-plus" aria-hidden="true"></span>
+        <span class="an-btn__label app-sidebar-label" data-i18n="common:header.newChat">New chat</span>
+        <kbd class="an-kbd app-new-chat-kbd" id="newChatKbd" aria-hidden="true"></kbd>
       </button>
-      <button id="commandPaletteBtn" type="button" class="app-nav-item" title="Command palette" data-i18n-title="common:header.commandPalette">
-        <span class="icon icon-md icon-search"></span>
-        <span class="app-sidebar-label" data-i18n="common:header.search">Search</span>
-        <kbd class="app-kbd" id="cmdPaletteKbd"></kbd>
+      <button id="commandPaletteBtn" type="button" class="an-btn an-btn--ghost an-btn--block" title="Command palette" data-i18n-title="common:header.commandPalette">
+        <span class="an-i an-i-search" aria-hidden="true"></span>
+        <span class="an-btn__label app-sidebar-label" data-i18n="common:header.search">Search</span>
+        <kbd class="an-kbd" id="cmdPaletteKbd"></kbd>
       </button>
     </div>
     <div class="app-sidebar-body">
@@ -133,9 +122,7 @@
   <div class="app-main">
     <!-- Phone top bar: opens the sidebar drawer -->
     <header class="app-topbar">
-      <button id="mobileMenuBtn" type="button" class="app-icon-btn" title="Menu" aria-label="Open sidebar" data-i18n-title="common:labels.menu" data-i18n-aria-label="common:labels.openSidebar" aria-controls="sessionsPanel">
-        <span class="icon icon-md icon-burger-mobile"></span>
-      </button>
+      <button id="mobileMenuBtn" type="button" class="an-btn an-btn--ghost an-btn--icon" title="Menu" aria-label="Open sidebar" data-i18n-title="common:labels.menu" data-i18n-aria-label="common:labels.openSidebar" aria-controls="sessionsPanel"><span class="an-i an-i-sidebar" aria-hidden="true"></span></button>
       <span class="app-topbar-title">Antre</span>
     </header>
     <!-- Page content (swapped by router) -->
@@ -175,59 +162,6 @@
       </div>
       <div class="ctx-disabled" style="margin-top:8px"><span data-i18n="chat:modelNotice.toolsDisabled">Tools disabled — file operations, shell commands, and memory search are not available.</span></div>
     </div>
-  </div>
-</template>
-
-<template id="tpl-welcome-card">
-  <div id="welcomeCard" class="my-auto self-center flex flex-col items-center text-center px-6 py-10 max-w-md">
-    <div data-welcome-emoji class="text-4xl mb-4"></div>
-    <h2 class="text-lg font-medium text-ink mb-1">
-      <span data-welcome-greeting></span>
-    </h2>
-    <p class="text-sm text-ink-muted mb-6">
-      <span data-welcome-intro-before>I'm </span><span data-welcome-bot-name class="font-medium text-ink"></span><span data-welcome-intro-after>. How can I help?</span>
-    </p>
-    <div data-welcome-agents class="hidden flex-wrap items-center justify-center gap-2 w-full mb-6"></div>
-    <ul class="text-left text-sm text-ink-muted flex flex-col gap-3 w-full">
-      <li class="flex items-start gap-3">
-        <span class="text-lake mt-0.5 flex-shrink-0">
-          <span class="icon icon-chat-bubble"></span>
-        </span>
-        <span data-i18n="chat:welcome.features.models">Chat with multiple LLM providers and models</span>
-      </li>
-      <li class="flex items-start gap-3">
-        <span class="text-lake mt-0.5 flex-shrink-0">
-          <span class="icon icon-terminal-cmd"></span>
-        </span>
-        <span data-i18n="chat:welcome.features.sandbox">Run commands in a sandboxed environment</span>
-      </li>
-      <li class="flex items-start gap-3">
-        <span class="text-lake mt-0.5 flex-shrink-0">
-          <span class="icon icon-search"></span>
-        </span>
-        <span data-i18n="chat:welcome.features.web">Browse the web and fetch content</span>
-      </li>
-      <li class="flex items-start gap-3">
-        <span class="text-lake mt-0.5 flex-shrink-0">
-          <span class="icon icon-file"></span>
-        </span>
-        <span data-i18n="chat:welcome.features.memory">Remember context across sessions with long-term memory</span>
-      </li>
-      <li class="flex items-start gap-3">
-        <span class="text-lake mt-0.5 flex-shrink-0">
-          <span class="icon icon-layers"></span>
-        </span>
-        <span data-i18n="chat:welcome.features.extend">Extend with MCP tools, skills, and plugins</span>
-      </li>
-    </ul>
-  </div>
-</template>
-
-<template id="tpl-no-providers-card">
-  <div id="noProvidersCard" class="my-auto self-center flex flex-col items-center text-center px-6 py-10 max-w-md">
-    <h2 class="text-lg font-medium text-ink mb-1" data-i18n="chat:noProviders.title">No LLMs connected</h2>
-    <p class="text-sm text-ink-muted mb-6"><span data-i18n="chat:noProviders.description">You have not connected any LLM providers yet. Add one to start chatting.</span></p>
-    <a href="{{ routes.providers }}" class="provider-btn" data-i18n="chat:noProviders.goToLlms">Go to LLMs</a>
   </div>
 </template>
 

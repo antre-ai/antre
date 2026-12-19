@@ -160,7 +160,9 @@ test.describe("a header without room", () => {
 		const wide = page.getByTestId("Wide header");
 		await expect(wide.getByRole("button", { name: "Branch: main" })).toHaveText("main");
 		expect((await wide.getByRole("button", { name: "Branch: main" }).boundingBox()).width).toBeGreaterThan(50);
-		for (const name of ["Project: atlas", "Branch: main", "Notify me", "Permissions: no approval"]) {
+		await expect(wide.getByRole("button", { name: "Agent: Atlas" })).toHaveText("AAtlas");
+		await expect(narrow.getByRole("button", { name: "Agent: Atlas" }).getByText("A", { exact: true })).toBeVisible();
+		for (const name of ["Project: atlas", "Branch: main", "Agent: Atlas", "Notify me", "Permissions: no approval"]) {
 			const box = await narrow.getByRole("button", { name, exact: true }).boundingBox();
 			expect([box.width, box.height]).toEqual([26, 26]);
 		}

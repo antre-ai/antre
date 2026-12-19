@@ -116,7 +116,7 @@ test.describe("Settings > Voice > Speech test", () => {
 		await expect(stop("OpenAI Whisper")).toHaveCount(0);
 		await expect.poll(microphones).toEqual(["ended", "live"]);
 
-		await page.getByRole("button", { name: "User profile", exact: true }).click();
+		await page.getByRole("link", { name: "User profile", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/profile$/);
 		await expect.poll(microphones).toEqual(["ended", "ended"]);
 		expect(pageErrors).toEqual([]);

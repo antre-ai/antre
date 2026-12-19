@@ -34,6 +34,7 @@ export default {
 
 	// Session list row: state slot and second line
 	row: {
+		agent: "Agent : {{name}}",
 		running: "En cours",
 		awaitingApproval: "Attend votre accord",
 		quotaWait: "Attend la réinitialisation d'un quota",
@@ -124,7 +125,7 @@ export default {
 		archiveFailed: "Échec de l’archivage",
 		unarchiveFailed: "Échec du désarchivage",
 		mainNotDeletable: "La session principale ne peut pas être supprimée",
-		deleted: "« {{name}} » supprimée",
+		deleted: "« {{name}} » supprimée",
 		undo: "Annuler",
 		deleteFailed: "Échec de la suppression de la session",
 		untitled: "Session",

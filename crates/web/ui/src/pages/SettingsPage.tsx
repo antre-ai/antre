@@ -9,7 +9,6 @@ import { t, useTranslation } from "../i18n";
 import { navigate, registerPrefix } from "../router";
 import { routes, settingsPath } from "../routes";
 import { learningPendingCount } from "../stores/learning-store";
-import { targetValue } from "../typed-events";
 import { initAgents, teardownAgents } from "./AgentsPage";
 import { initChannels, teardownChannels } from "./ChannelsPage";
 import { initConnectors, teardownConnectors } from "./ConnectorsPage";
@@ -30,8 +29,15 @@ import { initWebhooks, teardownWebhooks } from "./WebhooksPage";
 // ── Section components (extracted into ./sections/) ──────
 
 import { RichText } from "../components/RichText";
+import { StatusDot } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { PageHeader } from "../components/ui/Card";
+import { Icon } from "../components/ui/Icon";
+import { SearchInput } from "../components/ui/Input";
+import { Notice } from "../components/ui/Notice";
+import { Page } from "../components/ui/Page";
+import { EmptyState } from "../components/ui/States";
 import { connected } from "../signals";
-import type { SectionItem } from "./sections/_shared";
 import {
 	activeSection,
 	activeSubPath,
@@ -65,211 +71,7 @@ import { SshSection } from "./sections/SshSection";
 import { ToolsSection } from "./sections/ToolsSection";
 import { VaultSection } from "./sections/VaultSection";
 import { VoiceSection } from "./sections/VoiceSection";
-
-// ── Sidebar navigation items ─────────────────────────────────
-
-const sections: SectionItem[] = [
-	{ group: "General" },
-	{
-		id: "profile",
-		label: "User profile",
-		icon: <span className="icon icon-person" />,
-	},
-	{
-		id: "appearance",
-		label: "Appearance",
-		icon: <span className="icon icon-palette" />,
-	},
-	{
-		id: "agents",
-		label: "Agents",
-		icon: <span className="icon icon-users" />,
-		page: true,
-	},
-	{
-		id: "nodes",
-		label: "Nodes",
-		icon: <span className="icon icon-nodes" />,
-		page: true,
-	},
-	{
-		id: "projects",
-		label: "Projects",
-		icon: <span className="icon icon-folder" />,
-		page: true,
-	},
-	{
-		id: "files",
-		label: "Files",
-		icon: <span className="icon icon-files" />,
-	},
-	{
-		id: "environment",
-		label: "Environment",
-		icon: <span className="icon icon-terminal" />,
-	},
-	{
-		id: "memory",
-		label: "Memory",
-		icon: <span className="icon icon-database" />,
-	},
-	{
-		id: "learning",
-		label: "Learning",
-		icon: <span className="icon icon-brain" />,
-	},
-	{
-		id: "notifications",
-		label: "Notifications",
-		icon: <span className="icon icon-bell" />,
-	},
-	{
-		id: "crons",
-		label: "Crons",
-		icon: <span className="icon icon-cron" />,
-		page: true,
-	},
-	{
-		id: "webhooks",
-		label: "Webhooks",
-		icon: <span className="icon icon-webhooks" />,
-		page: true,
-	},
-	{
-		id: "heartbeat",
-		label: "Heartbeat",
-		icon: <span className="icon icon-heart" />,
-		page: true,
-	},
-	{ group: "Security" },
-	{
-		id: "security",
-		label: "Authentication",
-		icon: <span className="icon icon-key" />,
-	},
-	{
-		id: "devices",
-		label: "Devices",
-		icon: <span className="icon icon-devices" />,
-	},
-	{
-		id: "vault",
-		label: "Encryption",
-		icon: <span className="icon icon-lock" />,
-	},
-	{
-		id: "ssh",
-		label: "SSH",
-		icon: <span className="icon icon-ssh" />,
-	},
-	{
-		id: "remote-access",
-		label: "Remote access",
-		icon: <span className="icon icon-share" />,
-	},
-	{
-		id: "network-audit",
-		label: "Network audit",
-		icon: <span className="icon icon-shield-check" />,
-		page: true,
-	},
-	{
-		id: "sandboxes",
-		label: "Sandboxes",
-		icon: <span className="icon icon-cube" />,
-		page: true,
-	},
-	{ group: "Integrations" },
-	{
-		id: "providers",
-		label: "Models & providers",
-		icon: <span className="icon icon-layers" />,
-		page: true,
-	},
-	{
-		id: "channels",
-		label: "Channels",
-		icon: <span className="icon icon-channels" />,
-		page: true,
-	},
-	{
-		id: "connectors",
-		label: "Connectors",
-		icon: <span className="icon icon-connectors" />,
-		page: true,
-	},
-	{
-		id: "mcp",
-		label: "MCP",
-		icon: <span className="icon icon-link" />,
-		page: true,
-	},
-	{
-		id: "skills",
-		label: "Skills",
-		icon: <span className="icon icon-sparkles" />,
-		page: true,
-	},
-	{
-		id: "hooks",
-		label: "Hooks",
-		icon: <span className="icon icon-wrench" />,
-		page: true,
-	},
-	{
-		id: "tools",
-		label: "Tools",
-		icon: <span className="icon icon-settings-gear" />,
-	},
-	{
-		id: "mods",
-		label: "Mods",
-		icon: <span className="icon icon-puzzle" />,
-	},
-	{
-		id: "import",
-		label: "Imports",
-		icon: <span className="icon icon-openclaw" />,
-	},
-	{
-		id: "voice",
-		label: "Voice",
-		icon: <span className="icon icon-microphone" />,
-	},
-	{
-		id: "phone",
-		label: "Phone",
-		icon: <span className="icon icon-phone" />,
-	},
-	{ group: "System" },
-	{ id: "terminal", label: "Terminal", page: true },
-	{ id: "monitoring", label: "Monitoring", page: true },
-	{ id: "logs", label: "Logs", page: true },
-	{
-		id: "instrumentation",
-		label: "Instrumentation",
-		icon: <span className="icon icon-instrumentation" />,
-	},
-	{ id: "graphql", label: "GraphQL" },
-	{ id: "openai-api", label: "OpenAI API" },
-	{ id: "config", label: "Configuration" },
-];
-
-function getVisibleSections(): SectionItem[] {
-	const vs = gon.get("vault_status");
-	return sections.filter((s) => {
-		if (!s.id) return true;
-		if (s.id === "graphql" && !gon.get("graphql_enabled")) return false;
-		if (s.id === "connectors" && !gon.get("connectors_enabled")) return false;
-		if (s.id === "vault" && (!vs || vs === "disabled")) return false;
-		return true;
-	});
-}
-
-/** Return only items with an id (no group headings). */
-function getSectionItems(): SectionItem[] {
-	return getVisibleSections().filter((s) => s.id);
-}
+import { filterSections, getVisibleSections, hasSection, type SectionEntry, sectionLabel } from "./settings-sections";
 
 // ── Rerender wiring ──────────────────────────────────────────
 
@@ -282,37 +84,6 @@ function rerender(): void {
 
 const settingsQuery = signal("");
 
-/** Translated label of a nav item or group heading; English stays the fallback. */
-export function sectionLabel(
-	item: SectionItem,
-	translate: (key: string, opts?: Record<string, unknown>) => string = t,
-): string {
-	if (item.group) return translate(`settings:nav.groups.${item.group.toLowerCase()}`, { defaultValue: item.group });
-	return translate(`settings:nav.items.${item.id}`, { defaultValue: item.label || "" });
-}
-
-/** Visible sections whose label matches `query`, under their group headings. */
-export function filterSections(list: SectionItem[], query: string): SectionItem[] {
-	const needle = query.trim().toLowerCase();
-	if (!needle) return list;
-	const out: SectionItem[] = [];
-	let heading: SectionItem | null = null;
-	for (const item of list) {
-		if (item.group) {
-			heading = item;
-			continue;
-		}
-		const labels = [item.label || "", sectionLabel(item)];
-		if (!labels.some((label) => label.toLowerCase().includes(needle))) continue;
-		if (heading) {
-			out.push(heading);
-			heading = null;
-		}
-		out.push(item);
-	}
-	return out;
-}
-
 function goToSection(id: string): void {
 	if (isMobileViewport()) {
 		mobileSidebarVisible.value = false;
@@ -321,59 +92,71 @@ function goToSection(id: string): void {
 	navigate(settingsPath(id));
 }
 
+function BackToSessions(): VNode {
+	const { t: navT } = useTranslation("settings");
+	return (
+		<Button variant="ghost" size="sm" icon="chat" onClick={() => navigate(routes.chats || "/chats")}>
+			{navT("nav.backToChats")}
+		</Button>
+	);
+}
+
+function SectionLink({ section }: { section: SectionEntry }): VNode {
+	const { t: navT } = useTranslation("settings");
+	const active = activeSection.value === section.id;
+	return (
+		<a
+			href={settingsPath(section.id)}
+			className={`settings-nav-item ${active ? "active" : ""}`}
+			aria-current={active ? "page" : undefined}
+			data-section={section.id}
+			onClick={(event) => {
+				if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+				event.preventDefault();
+				goToSection(section.id);
+			}}
+		>
+			<Icon name={section.icon} className={active ? "text-lake" : undefined} />
+			<span className="flex-1 min-w-0">{sectionLabel(section, navT)}</span>
+			{section.id === "learning" && learningPendingCount.value ? (
+				<StatusDot tone="accent" label={t("learning:notify.navDot")} />
+			) : null}
+		</a>
+	);
+}
+
 function SettingsSidebar(): VNode {
 	const { t: navT } = useTranslation("settings");
 	const shown = filterSections(getVisibleSections(), settingsQuery.value);
 	return (
 		<div className="settings-sidebar">
 			<div className="settings-sidebar-header">
-				<button
-					className="settings-back-slot"
-					onClick={() => {
-						navigate(routes.chats as string);
-					}}
-				>
-					<span className="icon icon-chat" />
-					{t("settings:nav.backToChats")}
-				</button>
-				<input
-					type="search"
-					className="settings-search"
-					placeholder={t("settings:nav.find")}
-					aria-label={t("settings:nav.find")}
+				<BackToSessions />
+				<SearchInput
+					label={navT("nav.find")}
 					value={settingsQuery.value}
-					onInput={(e) => {
-						settingsQuery.value = targetValue(e);
+					onInput={(query) => {
+						settingsQuery.value = query;
 					}}
-					onKeyDown={(e) => {
-						if (e.key !== "Enter") return;
-						const first = shown.find((item) => item.id);
+					onKeyDown={(event) => {
+						if (event.key !== "Enter") return;
+						const first = shown.find((item) => item.id !== undefined);
 						if (first?.id) goToSection(first.id);
 					}}
 				/>
 			</div>
-			<div className="settings-sidebar-nav">
-				{shown.length === 0 ? <div className="settings-search-empty">{t("settings:nav.noMatch")}</div> : null}
-				{shown.map((s) =>
-					s.group ? (
-						<div key={s.group} className="settings-group-label">
-							{sectionLabel(s, navT)}
-						</div>
+			<nav className="settings-sidebar-nav" aria-label={t("common:header.settings")}>
+				{shown.length === 0 ? <EmptyState compact title={navT("nav.noMatch")} /> : null}
+				{shown.map((item) =>
+					item.group === undefined ? (
+						<SectionLink key={item.id} section={item} />
 					) : (
-						<button
-							key={s.id}
-							className={`settings-nav-item ${activeSection.value === s.id ? "active" : ""}`}
-							data-section={s.id}
-							onClick={() => goToSection(s.id as string)}
-						>
-							{sectionLabel(s, navT)}
-							{s.id === "learning" && learningPendingCount.value ? (
-								<span className="settings-nav-dot" role="img" aria-label={t("learning:notify.navDot")} />
-							) : null}
-						</button>
+						<div key={item.group} className="settings-group-label">
+							{sectionLabel(item, navT)}
+						</div>
 					),
 				)}
-			</div>
+			</nav>
 		</div>
 	);
 }
@@ -411,14 +194,13 @@ const pageSectionHandlers: Record<string, PageSectionHandler> = {
 	"network-audit": { init: initNetworkAudit, teardown: teardownNetworkAudit },
 };
 
-/** Wrapper that mounts a page init/teardown pair into a ref div. */
-
 interface PageSectionProps {
 	initFn: (container: HTMLElement, subPath?: string) => void;
 	teardownFn: (() => void) | null;
 	subPath?: string;
 }
 
+/** A page with its own init and teardown, in an element of its own. */
 function PageSection({ initFn, teardownFn, subPath }: PageSectionProps): VNode {
 	const ref = useRef<HTMLDivElement>(null);
 	useEffect(() => {
@@ -433,6 +215,7 @@ function PageSection({ initFn, teardownFn, subPath }: PageSectionProps): VNode {
 // ── Main layout ──────────────────────────────────────────────
 
 function SettingsPage(): VNode {
+	const { t: settingsT } = useTranslation("settings");
 	useEffect(() => {
 		if (connected.value) fetchIdentity();
 	}, [connected.value]);
@@ -443,7 +226,6 @@ function SettingsPage(): VNode {
 	const mobile = isMobileViewport();
 	const showSidebar = !mobile || mobileSidebarVisible.value;
 	const showContent = !(mobile && showSidebar);
-	const mobileSectionsLabel = showSidebar ? "Hide Sections" : "Sections";
 
 	return (
 		<div className={`settings-layout ${mobile && !showSidebar ? "settings-layout-mobile-collapsed" : ""}`}>
@@ -452,31 +234,27 @@ function SettingsPage(): VNode {
 				<div className="settings-content-wrap">
 					{mobile ? (
 						<div className="settings-mobile-controls">
-							<button className="settings-mobile-chat-btn" type="button" onClick={() => navigate(routes.chats!)}>
-								<span className="icon icon-chat" />
-								<span>{t("settings:nav.backToChats")}</span>
-							</button>
-							<button
-								className="settings-mobile-menu-btn"
-								type="button"
+							<BackToSessions />
+							<Button
+								size="sm"
+								icon="sidebar"
 								onClick={() => {
-									mobileSidebarVisible.value = !mobileSidebarVisible.value;
+									mobileSidebarVisible.value = true;
 									rerender();
 								}}
 							>
-								<span className="icon icon-burger" />
-								<span>{mobileSectionsLabel}</span>
-							</button>
+								{settingsT("nav.sections")}
+							</Button>
 						</div>
 					) : null}
 					{ps ? (
 						section === "terminal" && gon.get("terminal_enabled") !== true ? (
-							<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-								<h2 className="text-base font-medium text-ink-strong">{t("settings:nav.items.terminal")}</h2>
-								<div className="text-xs text-ink-muted max-w-form">
-									<RichText text={t("settings:terminalPage.disabled")} />
-								</div>
-							</div>
+							<Page>
+								<PageHeader title={settingsT("nav.items.terminal")} />
+								<Notice tone="neutral">
+									<RichText text={settingsT("terminalPage.disabled")} />
+								</Notice>
+							</Page>
 						) : (
 							<PageSection key={`${section}:${subPath}`} initFn={ps.init} teardownFn={ps.teardown} subPath={subPath} />
 						)
@@ -497,10 +275,10 @@ function SettingsPage(): VNode {
 						gon.get("voice_enabled") === true ? (
 							<VoiceSection />
 						) : (
-							<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-								<h2 className="text-base font-medium text-ink-strong">{t("settings:nav.items.voice")}</h2>
-								<div className="text-xs text-ink-muted max-w-form">{t("settings:voice.unavailableBuild")}</div>
-							</div>
+							<Page>
+								<PageHeader title={settingsT("nav.items.voice")} />
+								<Notice tone="neutral">{settingsT("voice.unavailableBuild")}</Notice>
+							</Page>
 						)
 					) : null}
 					{section === "mods" ? <ModsSection /> : null}
@@ -535,7 +313,7 @@ registerPrefix(
 					? "profile"
 					: requestedSection;
 		const subPath = parts.slice(1).join("/");
-		const isValidSection = requestedSectionAlias && getSectionItems().some((s) => s.id === requestedSectionAlias);
+		const isValidSection = hasSection(requestedSectionAlias);
 		const section = isValidSection ? requestedSectionAlias : DEFAULT_SECTION;
 		activeSection.value = section;
 		activeSubPath.value = isValidSection ? subPath : "";

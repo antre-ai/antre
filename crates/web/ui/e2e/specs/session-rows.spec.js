@@ -169,14 +169,14 @@ test.describe("Sidebar session rows", () => {
 				event: "sessions.row",
 				payload: { sessionKey: key, activity: null, unreadReplies: 0, git },
 			});
-		const prChip = (tone) => row.locator(`.session-chip--${tone}`, { hasText: "PR #42" });
+		const prChip = (tone) => row.locator(`[data-tone="${tone}"]`, { hasText: "PR #42" });
 		const pr = { number: 42, url: "https://example.invalid/pull/42", state: "open", comments: 0 };
 
 		await sendRow({
 			branch: { name: "feat/rows", added: 120, removed: 8, files: 4, commits: 3, unpushed: 2, pushed: true },
 			pr: null,
 		});
-		await expect(row.getByText("⎇ feat/rows · +120 −8 · 2 unpushed commits", { exact: true })).toBeVisible();
+		await expect(row.getByText("feat/rows · +120 −8 · 2 unpushed commits", { exact: true })).toBeVisible();
 
 		await sendRow({ branch: null, pr: { ...pr, ci: "pending" } });
 		await expect(prChip("running")).toBeVisible();

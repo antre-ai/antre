@@ -5,7 +5,7 @@
 
 import type { VNode } from "preact";
 import { createPortal } from "preact/compat";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import * as gon from "../gon";
@@ -21,6 +21,7 @@ import {
 	removeSessionFromClientState,
 	switchSession,
 } from "../sessions";
+import { setSessionAgent } from "../sessions/session-actions";
 import { sessionDisplayName } from "../sessions/session-label";
 import { saveSessionAsMarkdown } from "../sessions/session-markdown";
 import { shareLinkDialog, shareVisibilityDialog } from "../share-dialogs";
@@ -29,6 +30,8 @@ import { showToast } from "../ui";
 import { type AgentOption, SessionAgent } from "./SessionAgent";
 import { Combobox } from "./ui/Combobox";
 import type { ComboboxOption } from "./ui/combobox-options";
+import { useNarrow } from "./ui/hooks";
+import { InlineEdit } from "./ui/InlineEdit";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
 import { isPhone } from "./ui/viewport";
 
@@ -117,7 +120,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		: [];
 	const initialDefaultAgentId = typeof gonAgentsPayload?.defaultId === "string" ? gonAgentsPayload.defaultId : "main";
 
-	const [renaming, setRenaming] = useState(false);
+	const [renamingKey, setRenamingKey] = useState<string | null>(null);
 	const [clearing, setClearing] = useState(false);
 	const [savingMarkdown, setSavingMarkdown] = useState(false);
 	const [switchingAgent, setSwitchingAgent] = useState(false);
@@ -126,7 +129,10 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 	const [agentOptionsLoaded, setAgentOptionsLoaded] = useState(initialAgentOptions.length > 0);
 	const [nodeOptions, setNodeOptions] = useState<NodeInfo[]>([]);
 	const [switchingNode, setSwitchingNode] = useState(false);
-	const inputRef = useRef<HTMLInputElement>(null);
+	const title = useRef<HTMLDivElement>(null);
+	const toolbar = useRef<HTMLElement | null>(null);
+	toolbar.current = nameMount?.parentElement ?? null;
+	const narrow = useNarrow(toolbar, 640);
 
 	const fullName = session ? sessionDisplayName(session) : currentKey;
 	const displayName = fullName.length > 20 ? `${fullName.slice(0, 20)}\u2026` : fullName;
@@ -179,45 +185,12 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		};
 	}, [currentKey]);
 
-	const startRename = useCallback(() => {
-		if (!canRename) return;
-		setRenaming(true);
-	}, [canRename]);
-
-	// Populate, focus, and select the rename input synchronously after
-	// render (useLayoutEffect) so there is no rAF race with Playwright
-	// or other async interactions that could blur the input.
-	useLayoutEffect(() => {
-		if (renaming && inputRef.current) {
-			inputRef.current.value = fullName;
-			inputRef.current.focus();
-			inputRef.current.select();
-		}
-	}, [renaming, fullName]);
-
-	const commitRename = useCallback(() => {
-		if (!inputRef.current) return;
-		const val = inputRef.current.value.trim() || "";
-		setRenaming(false);
-		if (val && val !== fullName) {
-			sendRpc("sessions.patch", { key: currentKey, label: val }).then((res) => {
-				if (res?.ok) fetchSessions();
-			});
-		}
-	}, [currentKey, fullName]);
-
-	const onKeyDown = useCallback(
-		(e: KeyboardEvent) => {
-			if (e.key === "Enter" && !e.isComposing) {
-				e.preventDefault();
-				commitRename();
-			}
-			if (e.key === "Escape") {
-				setRenaming(false);
-			}
-		},
-		[commitRename],
-	);
+	const commitRename = (name: string): void => {
+		setRenamingKey(null);
+		sendRpc("sessions.patch", { key: currentKey, label: name }).then((res) => {
+			if (res?.ok) fetchSessions();
+		});
+	};
 
 	const [generatingTitle, setGeneratingTitle] = useState(false);
 	const onGenerateTitle = useCallback(() => {
@@ -393,25 +366,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 				return;
 			}
 			setSwitchingAgent(true);
-			sendRpc("agents.set_session", {
-				session_key: currentKey,
-				agent_id: nextAgentId,
-			})
-				.then((res) => {
-					if (!res?.ok) {
-						showToast((res?.error as { message?: string })?.message || sessionT("header.agentSwitchFailed"), "error");
-						return;
-					}
-					const currentSession = sessionStore.getByKey(currentKey);
-					if (currentSession) {
-						currentSession.agent_id = nextAgentId;
-						currentSession.dataVersion.value++;
-					}
-					fetchSessions();
-				})
-				.finally(() => {
-					setSwitchingAgent(false);
-				});
+			void setSessionAgent(currentKey, nextAgentId).finally(() => setSwitchingAgent(false));
 		},
 		[currentAgentId, currentKey, switchingAgent],
 	);
@@ -473,26 +428,24 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 			items.push({
 				id: "rename",
 				label: sessionT("header.renameSessionTooltip"),
-				icon: "icon-code",
-				onSelect: startRename,
+				icon: "edit",
+				onSelect: () => setRenamingKey(currentKey),
 			});
 			items.push({
 				id: "auto-title",
 				label: sessionT("header.autoTitle"),
-				icon: "icon-sparkles",
+				icon: "spark",
 				disabled: generatingTitle,
 				title: sessionT("header.generateTitleTooltip"),
 				onSelect: onGenerateTitle,
 			});
 		}
-		if (!isCron)
-			items.push({ id: "fork", label: sessionT("header.forkTooltip"), icon: "icon-layers", onSelect: onFork });
-		if (!isCron)
-			items.push({ id: "share", label: sessionT("header.shareTooltip"), icon: "icon-share", onSelect: onShare });
+		if (!isCron) items.push({ id: "fork", label: sessionT("header.forkTooltip"), icon: "fork", onSelect: onFork });
+		if (!isCron) items.push({ id: "share", label: sessionT("header.shareTooltip"), icon: "share", onSelect: onShare });
 		items.push({
 			id: "markdown",
 			label: sessionT("header.saveMarkdownTooltip"),
-			icon: "icon-document",
+			icon: "file",
 			disabled: savingMarkdown,
 			onSelect: onSaveMarkdown,
 		});
@@ -500,7 +453,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 			items.push({
 				id: "archive",
 				label: session?.archived ? sessionT("header.unarchiveTooltip") : sessionT("header.archiveTooltip"),
-				icon: "icon-layers",
+				icon: "archive",
 				onSelect: onArchive,
 			});
 		}
@@ -508,7 +461,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 			items.push({
 				id: "unbind",
 				label: sessionT("header.releaseChannel"),
-				icon: "icon-link",
+				icon: "link",
 				disabled: unbinding,
 				title: boundChannelLabel
 					? sessionT("header.attachedToNamedChannel", { channel: boundChannelLabel })
@@ -520,14 +473,14 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 			items.push({
 				id: "clear",
 				label: sessionT("header.clearTooltip"),
-				icon: "icon-retry",
+				icon: "eraser",
 				disabled: clearing,
 				onSelect: onClear,
 			});
 		items.push({
 			id: "delete",
 			label: sessionT("header.deleteTooltip"),
-			icon: "icon-x-circle",
+			icon: "trash",
 			danger: true,
 			separatorBefore: true,
 			onSelect: onDelete,
@@ -556,43 +509,41 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 			{nameMount
 				? createPortal(
 						<div className="flex items-center gap-1 min-w-0">
-							<SessionAgent
-								agentId={currentAgentId}
-								name={agentDisplayName(currentAgentId)}
-								agents={agentOptions}
-								defaultAgentId={defaultAgentId}
-								canSwitch={canSwitchAgent}
-								switching={switchingAgent}
-								onSelect={onAgentChange}
-							/>
+							<div className="flex max-w-56 shrink-0">
+								<SessionAgent
+									agentId={currentAgentId}
+									name={agentDisplayName(currentAgentId)}
+									agents={agentOptions}
+									defaultAgentId={defaultAgentId}
+									canSwitch={canSwitchAgent}
+									switching={switchingAgent}
+									narrow={narrow}
+									onSelect={onAgentChange}
+								/>
+							</div>
 							<span className="shrink-0 text-ink-faint" aria-hidden="true">
 								/
 							</span>
-							{renaming ? (
-								<input
-									ref={inputRef}
-									className="chat-session-rename-input"
-									onBlur={commitRename}
-									onKeyDown={onKeyDown}
-								/>
-							) : (
-								<div className="session-title-stack">
+							<div className="flex items-center min-w-0" ref={title}>
+								{renamingKey === currentKey ? (
+									<InlineEdit
+										value={fullName}
+										label={sessionT("list.sessionName")}
+										returnFocus={title}
+										onCommit={commitRename}
+										onCancel={() => setRenamingKey(null)}
+									/>
+								) : (
 									<MenuButton
-										bare
-										className="session-title-btn"
+										variant="ghost"
+										className="min-w-0"
 										label={t("chat:a11y.sessionActions")}
 										getMenu={sessionMenu}
 									>
-										<span
-											className="chat-session-name min-w-0 truncate"
-											style={{ cursor: canRename ? "pointer" : "default" }}
-										>
-											{displayName}
-										</span>
-										<span className="icon icon-sm icon-chevron-down shrink-0" aria-hidden="true" />
+										{displayName}
 									</MenuButton>
-								</div>
-							)}
+								)}
+							</div>
 						</div>,
 						nameMount,
 					)

@@ -53,13 +53,19 @@ test.describe("Context menus", () => {
 		const time = row.locator(".session-time");
 		const style = (locator, property) =>
 			locator.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
+		const opacity = (locator) =>
+			locator.evaluate((el) => {
+				let seen = 1;
+				for (let node = el; node; node = node.parentElement) seen *= Number(getComputedStyle(node).opacity);
+				return seen;
+			});
 
 		await page.mouse.move(0, 0);
-		await expect.poll(() => style(button, "opacity")).toBe("0");
+		await expect.poll(() => opacity(button)).toBe(0);
 		await expect.poll(() => style(time, "visibility")).toBe("visible");
 
 		await row.hover();
-		await expect.poll(() => style(button, "opacity")).toBe("1");
+		await expect.poll(() => opacity(button)).toBe(1);
 		await expect.poll(() => style(time, "visibility")).toBe("hidden");
 		const rowBox = await row.boundingBox();
 		const buttonBox = await button.boundingBox();
@@ -238,8 +244,8 @@ test.describe("Context menus on touch", () => {
 			});
 			el.dispatchEvent(new TouchEvent("touchstart", { touches: [touch], changedTouches: [touch], bubbles: true }));
 		});
-		const sheet = page.locator(".an-sheet");
-		await expect(sheet).toBeVisible();
+		const sheet = page.getByRole("menu");
+		await expect(sheet.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
 		await reply.evaluate((el) => {
 			el.dispatchEvent(
 				new TouchEvent("touchend", { touches: [], changedTouches: [], bubbles: true, cancelable: true }),

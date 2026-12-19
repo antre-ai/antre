@@ -188,6 +188,13 @@ export default {
 		askAgent: "Ask agent",
 		chats: "Chats",
 		toggleTheme: "Toggle theme",
+		groups: {
+			navigation: "Navigation",
+			settings: "Settings",
+			actions: "Actions",
+			sessions: "Sessions",
+			agent: "Agent",
+		},
 	},
 	update: {
 		updating: "Updating…",

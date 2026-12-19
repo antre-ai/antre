@@ -1,7 +1,7 @@
 @layer components {
   /* Messages */
 
-  .chat-messages-empty { justify-content: center; align-items: center; }
+  .chat-messages-empty { justify-content: safe center; align-items: center; }
 
   .chat-messages-empty > #welcomeCard,
   .chat-messages-empty > #noProvidersCard {

@@ -34,6 +34,7 @@ export default {
 
 	// Session list row: state slot and second line
 	row: {
+		agent: "代理：{{name}}",
 		running: "回复中",
 		awaitingApproval: "等待你的批准",
 		quotaWait: "等待提供商配额重置",

@@ -2,6 +2,8 @@
 
 import type { VNode } from "preact";
 import { useTranslation } from "../i18n";
+import { Chip } from "./ui/Chip";
+import { Avatar } from "./ui/List";
 import { MenuButton, type MenuSpec } from "./ui/Menu";
 
 export interface AgentOption {
@@ -21,6 +23,8 @@ interface SessionAgentProps {
 	/** False when there is no other agent to pick, or the session keeps its own. */
 	canSwitch: boolean;
 	switching: boolean;
+	/** No room for both names: the avatar stands for the agent. */
+	narrow: boolean;
 	onSelect: (agentId: string) => void;
 }
 
@@ -31,31 +35,19 @@ export function SessionAgent({
 	defaultAgentId,
 	canSwitch,
 	switching,
+	narrow,
 	onSelect,
 }: SessionAgentProps): VNode {
 	const { t } = useTranslation("sessions");
 	const emoji = agents.find((agent) => agent.id === agentId)?.emoji?.trim();
-	const initial = [...name.trim()][0]?.toUpperCase() || "?";
-
-	// Phones have no room for both names: the avatar stands for the agent there.
-	const content = (
-		<>
-			<span
-				className={`shrink-0 w-[18px] h-[18px] inline-flex items-center justify-center rounded-corner-xs leading-none ${
-					emoji ? "text-sm" : "bg-lake text-on-lake text-[11px] font-semibold"
-				}`}
-				aria-hidden="true"
-			>
-				{emoji || initial}
-			</span>
-			<span className="max-sm:sr-only max-w-40 truncate">{switching ? t("header.switching") : name}</span>
-		</>
-	);
+	const avatar = <Avatar size="sm">{emoji || [...name.trim()][0]?.toUpperCase() || "?"}</Avatar>;
 
 	if (!canSwitch) {
+		if (!narrow) return <Chip icon={avatar}>{name}</Chip>;
 		return (
-			<span className="session-agent" title={name}>
-				{content}
+			<span className="inline-flex" title={name}>
+				{avatar}
+				<span className="sr-only">{name}</span>
 			</span>
 		);
 	}
@@ -73,8 +65,14 @@ export function SessionAgent({
 		})),
 	});
 	return (
-		<MenuButton bare className="session-agent" label={t("header.changeAgent", { agent: name })} getMenu={menu}>
-			{content}
+		<MenuButton
+			chip="default"
+			icon={avatar}
+			iconOnly={narrow}
+			label={t("header.changeAgent", { agent: name })}
+			getMenu={menu}
+		>
+			{switching ? t("header.switching") : name}
 		</MenuButton>
 	);
 }

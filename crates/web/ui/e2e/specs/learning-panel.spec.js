@@ -330,7 +330,7 @@ test.describe("Learned changes panel", () => {
 		await toast.getByRole("button", { name: "Review", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/learning$/);
 		await expect(reviewList(page).getByRole("listitem")).toHaveCount(2);
-		await expect(page.getByRole("button", { name: "Learning Changes await review", exact: true })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Learning Changes await review", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

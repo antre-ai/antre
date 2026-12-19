@@ -52,21 +52,24 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await expect(page).toHaveURL(/\/chats\/main$/);
 	await expectPageContentMounted(page);
 
-	await expect(page.locator(".sidebar-account-btn")).toBeHidden();
+	const account = page.getByRole("button", { name: "Settings and account", exact: true });
+	await expect(account).toBeHidden();
 	await expect(page.locator("#chatMenuBtn")).toBeVisible();
 	await page.locator("#chatMenuBtn").click();
 	await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 	await expect(page.locator("#sessionsOverlay")).toHaveClass(/visible/);
 	// Settings sits at the bottom of the drawer, never in its top row.
-	await expect(page.locator(".app-sidebar-brand .icon-settings")).toHaveCount(0);
-	await page.getByRole("button", { name: "Settings and account", exact: true }).click();
+	const topRow = page.locator(".app-sidebar-brand");
+	await expect(topRow.getByRole("button", { name: "Close sidebar", exact: true })).toBeVisible();
+	await expect(topRow.getByRole("button")).toHaveCount(1);
+	await account.click();
 	await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
 	await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);
 	await expect(page).toHaveURL(/\/settings\/profile$/);
 	await expect(page.locator(".settings-sidebar")).toHaveCount(0);
-	await page.locator(".settings-mobile-menu-btn").click();
+	await page.getByRole("button", { name: "Sections", exact: true }).click();
 	await expect(page.locator(".settings-sidebar")).toBeVisible();
-	await page.locator(".settings-nav-item", { hasText: "Memory" }).click();
+	await page.getByRole("link", { name: "Memory", exact: true }).click();
 	await expect(page).toHaveURL(/\/settings\/memory$/);
 	await expect(page.locator(".settings-sidebar")).toHaveCount(0);
 	await expect(page.getByText("Memory style", { exact: true })).toBeVisible();
@@ -76,14 +79,14 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await expect(page.getByText("Embedding provider", { exact: true })).toBeVisible();
 	await expect(page.getByText("Search merge strategy", { exact: true })).toBeVisible();
 	await expect(page.getByText("Session export", { exact: true })).toBeVisible();
-	await page.locator(".settings-mobile-menu-btn").click();
-	var voiceNav = page.locator(".settings-nav-item", { hasText: "Voice" });
+	await page.getByRole("button", { name: "Sections", exact: true }).click();
+	var voiceNav = page.getByRole("link", { name: "Voice", exact: true });
 	await voiceNav.scrollIntoViewIfNeeded();
 	await voiceNav.click();
 	await expect(page).toHaveURL(/\/settings\/voice$/);
 	await expect(page.locator(".settings-sidebar")).toHaveCount(0);
-	await page.locator(".settings-mobile-menu-btn").click();
-	var heartbeatNav = page.locator(".settings-nav-item", { hasText: "Heartbeat" });
+	await page.getByRole("button", { name: "Sections", exact: true }).click();
+	var heartbeatNav = page.getByRole("link", { name: "Heartbeat", exact: true });
 	await heartbeatNav.scrollIntoViewIfNeeded();
 	await heartbeatNav.click();
 	await expect(page).toHaveURL(/\/settings\/heartbeat$/);
@@ -96,7 +99,6 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 
 	await page.goto("/chats/main");
 	await expectPageContentMounted(page);
-	await expect(page.locator("#sessionsToggle")).toHaveCount(0);
 	await page.locator("#chatMenuBtn").click();
 	await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 	await expect(page.locator("#sessionsOverlay")).toHaveClass(/visible/);

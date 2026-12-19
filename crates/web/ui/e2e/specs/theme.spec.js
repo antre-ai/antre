@@ -5,8 +5,8 @@ test.describe("Theme", () => {
 	test("pages carry no separate theme toggle (it lives in the account menu)", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats/main");
-		await expect(page.locator("#themeToggle")).toHaveCount(0);
-		await expect(page.locator(".theme-btn")).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Settings and account", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: /theme/i })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

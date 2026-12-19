@@ -45,7 +45,7 @@ test.describe("i18n", () => {
 		expect(translated.save).toBe("Save");
 		expect(translated.cancel).toBe("Cancel");
 		expect(translated.errorTitle).toBe("Error");
-		expect(translated.pwaInstallTitle).toBe("Install antre on your device");
+		expect(translated.pwaInstallTitle).toBe("Install Antre on your device");
 		expect(translated.greeting).toBe("Hello, Sam!");
 		// Default locale should be English (or start with "en").
 		expect(translated.locale).toMatch(/^en/);

@@ -30,7 +30,7 @@ function projectMenu(session: Session, anchor: { x: number; y: number }): void {
 	const items: MenuItem[] = projectStore.projects.value.map((project) => ({
 		id: `project-${project.id}`,
 		label: String(project.label || project.id),
-		icon: project.id === session.projectId ? "icon-checkmark" : "icon-folder",
+		icon: project.id === session.projectId ? "check" : "folder",
 		onSelect: () => void moveSessionToProject(session.key, project.id),
 	}));
 	items.push({
@@ -48,7 +48,7 @@ function groupMenu(session: Session, anchor: { x: number; y: number }): void {
 	const items: MenuItem[] = sessionGroups.value.map((group) => ({
 		id: `group-${group.id}`,
 		label: group.name,
-		icon: group.id === current ? "icon-checkmark" : "icon-layers",
+		icon: group.id === current ? "check" : "list-plus",
 		onSelect: () => void moveSessionToGroup(session.key, group.id),
 	}));
 	items.push(
@@ -62,7 +62,7 @@ function groupMenu(session: Session, anchor: { x: number; y: number }): void {
 		{
 			id: "group-new",
 			label: t("sessions:groups.new"),
-			icon: "icon-list-plus",
+			icon: "plus",
 			onSelect: () => {
 				pendingGroupSession.value = session.key;
 				editingGroupId.value = "new";
@@ -101,7 +101,7 @@ function nestMenu(session: Session, anchor: { x: number; y: number }): void {
 	const items: MenuItem[] = candidates.map((other) => ({
 		id: `nest-${other.key}`,
 		label: sessionDisplayName(other),
-		icon: other.key === session.parentSessionKey ? "icon-checkmark" : "icon-chat",
+		icon: other.key === session.parentSessionKey ? "check" : "chat",
 		disabled: other.key === session.parentSessionKey,
 		onSelect: () => void setSessionParent(session.key, other.key),
 	}));
@@ -131,7 +131,7 @@ export function sessionMenu(session: Session): MenuSpec {
 			{
 				id: "rename",
 				label: t("sessions:menu.rename"),
-				icon: "icon-code",
+				icon: "edit",
 				disabled: !canRenameSession(session.key),
 				onSelect: () => {
 					renamingSessionKey.value = session.key;
@@ -140,54 +140,48 @@ export function sessionMenu(session: Session): MenuSpec {
 			{
 				id: "pin",
 				label: pinned ? t("sessions:menu.unpin") : t("sessions:menu.pin"),
-				icon: "icon-list-plus",
+				icon: "pin",
 				onSelect: () => togglePinned(session.key),
 			},
 			{
 				id: "move",
 				label: t("sessions:menu.moveToProject"),
-				icon: "icon-folder",
+				icon: "folder",
 				disabled: isCron,
-				onSelect: () => {
-					const row = document.querySelector<HTMLElement>(
-						`.session-item[data-session-key="${CSS.escape(session.key)}"]`,
-					);
-					const rect = row?.getBoundingClientRect();
-					projectMenu(session, { x: rect ? rect.right : 80, y: rect ? rect.top : 80 });
-				},
+				onSelect: () => projectMenu(session, rowAnchor(session.key)),
 			},
 			{
 				id: "open-in-pane",
 				label: t("sessions:menu.openInPane"),
-				icon: "icon-chat",
+				icon: "pane",
 				disabled: session.key === activeSessionKey.value || document.body.classList.contains("is-embedded"),
 				onSelect: () => openSessionInPane(session.key, sessionDisplayName(session)),
 			},
 			{
 				id: "group",
 				label: t("sessions:groups.moveTo"),
-				icon: "icon-layers",
+				icon: "list-plus",
 				disabled: isCron,
 				onSelect: () => groupMenu(session, rowAnchor(session.key)),
 			},
 			{
 				id: "nest",
 				label: t("sessions:menu.nestUnder"),
-				icon: "icon-layers",
+				icon: "indent",
 				disabled: isCron,
 				onSelect: () => nestMenu(session, rowAnchor(session.key)),
 			},
 			{
 				id: "unnest",
 				label: t("sessions:menu.moveToTopLevel"),
-				icon: "icon-layers",
+				icon: "outdent",
 				disabled: isCron || !session.parentSessionKey,
 				onSelect: () => void setSessionParent(session.key, null),
 			},
 			{
 				id: "fork",
 				label: t("sessions:header.fork"),
-				icon: "icon-git-fork",
+				icon: "fork",
 				disabled: isCron,
 				separatorBefore: true,
 				onSelect: () => void forkSession(session.key),
@@ -195,14 +189,14 @@ export function sessionMenu(session: Session): MenuSpec {
 			{
 				id: "share",
 				label: t("sessions:menu.share"),
-				icon: "icon-share",
+				icon: "share",
 				disabled: isCron,
 				onSelect: () => void shareSession(session.key),
 			},
 			{
 				id: "archive",
 				label: session.archived ? t("sessions:header.unarchive") : t("sessions:header.archive"),
-				icon: "icon-layers",
+				icon: "archive",
 				// Archiving main stays in the chat header; an archived main must be
 				// restorable from the archived list, where only this menu exists.
 				disabled: session.key === "main" && !session.archived,
@@ -211,7 +205,7 @@ export function sessionMenu(session: Session): MenuSpec {
 			{
 				id: "delete",
 				label: t("sessions:header.delete"),
-				icon: "icon-x-circle",
+				icon: "trash",
 				danger: true,
 				separatorBefore: true,
 				disabled: session.key === "main",

@@ -363,8 +363,10 @@ test.describe("Settings > Connectors", () => {
 		await expect(page.locator('.settings-nav-item[data-section="connectors"]')).toHaveCount(0);
 
 		await page.keyboard.press("Control+k");
-		await page.locator(".cmd-palette-input").fill("caldav");
-		await expect(page.locator(".cmd-palette-item").filter({ hasText: "Connectors" })).toHaveCount(0);
+		await page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox").fill("caldav");
+		await expect(
+			page.getByRole("dialog", { name: "Command palette" }).getByRole("option", { name: "Connectors" }),
+		).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -1069,8 +1071,8 @@ test.describe("Settings > Connectors", () => {
 	test("command palette finds the connectors settings entry by CalDAV keyword", async ({ page }) => {
 		await navigateAndWait(page, "/settings/profile");
 		await page.keyboard.press("Control+k");
-		await page.locator(".cmd-palette-input").fill("caldav");
-		const item = page.locator(".cmd-palette-item").filter({ hasText: "Connectors" });
+		await page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox").fill("caldav");
+		const item = page.getByRole("dialog", { name: "Command palette" }).getByRole("option", { name: "Connectors" });
 		await expect(item).toBeVisible();
 		await item.click();
 		await expect(page).toHaveURL(/\/settings\/connectors$/);

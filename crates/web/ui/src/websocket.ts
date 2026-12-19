@@ -1,6 +1,8 @@
 // ── WebSocket ─────────────────────────────────────────────────
 
+import { h, render } from "preact";
 import { chatAddMsg } from "./chat-ui";
+import { StatusDot } from "./components/ui/Badge";
 import { eventListeners } from "./events";
 import { formatTime } from "./format";
 import { sendRpc } from "./helpers";
@@ -206,7 +208,8 @@ function setStatus(state: "" | "connecting" | "connected", key: string): void {
 	const sText = S.$("statusText");
 	const live = state === "connected";
 	if (dot) {
-		dot.className = `status-dot ${state}`;
+		dot.className = `app-status-dot ${state}`;
+		render(h(StatusDot, { tone: live ? "ok" : "warn" }), dot);
 		dot.title = t(key);
 		dot.dataset.i18nTitle = key;
 	}
@@ -215,7 +218,6 @@ function setStatus(state: "" | "connecting" | "connected", key: string): void {
 		sText.textContent = live ? "" : t(key);
 		if (live) delete sText.dataset.i18n;
 		else sText.dataset.i18n = key;
-		sText.classList.toggle("status-text-live", live);
 	}
 	const sendBtn = S.$<HTMLButtonElement>("sendBtn");
 	if (sendBtn) sendBtn.disabled = state !== "connected";

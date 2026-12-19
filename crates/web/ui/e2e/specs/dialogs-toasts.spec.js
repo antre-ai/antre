@@ -57,10 +57,7 @@ test.describe("questions", () => {
 	test("going back to another page answers no", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openWebhooks(page);
-		await page
-			.getByRole("link", { name: "Crons", exact: true })
-			.or(page.getByRole("button", { name: "Crons", exact: true }))
-			.click();
+		await page.getByRole("link", { name: "Crons", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/crons$/);
 		await page.goBack();
 		await chooseRowAction(page, "Deploys", "Delete");
@@ -78,7 +75,7 @@ test.describe("questions", () => {
 		await chooseRowAction(page, "Deploys", "Delete");
 		await expect(page.getByRole("alertdialog")).toBeVisible();
 		await page.keyboard.press("Control+k");
-		await page.locator(".cmd-palette-input").fill("crons");
+		await page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox").fill("crons");
 		await page.keyboard.press("Enter");
 		await expect(page).toHaveURL(/\/settings\/crons$/);
 		await expect(page.getByRole("alertdialog")).toHaveCount(0);
