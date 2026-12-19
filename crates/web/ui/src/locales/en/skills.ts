@@ -17,6 +17,7 @@ export default {
 	installPlaceholder: "owner/repo or full URL (e.g. anthropics/skills)",
 	install: "Install",
 	installing: "Installing\u2026",
+	installFailed: "{{name}} was not installed: {{error}}",
 	failedGeneric: "Failed: {{error}}",
 
 	// ── Loading ─────────────────────────────────────────────
@@ -42,6 +43,7 @@ export default {
 	actionsFor: "Actions for {{name}}",
 	remove: "Remove",
 	removing: "Removing…",
+	removeFailed: "{{name}} was not removed: {{error}}",
 
 	// ── Skills of this machine ────────────────────────────────
 	availableTitle: "Available skills",
@@ -88,8 +90,10 @@ export default {
 	installedReview_one: "{{source}} installed, with {{count}} skill. Review it, then enable it if you need it.",
 	installedReview_other: "{{source}} installed, with {{count}} skills. Review them, then enable the ones you need.",
 	exported: "{{source}} exported",
+	exportFailed: "{{name}} was not exported: {{error}}",
 	bundlePath: "Path of the bundle",
 	quarantineCleared: "{{source}} is out of quarantine",
+	quarantineKept: "{{name}} is still in quarantine: {{error}}",
 	installingSource: "Installing {{source}}…",
 	mayTakeWhile: "This may take a while.",
 	recipeHint: "{{title}} — ask the agent: “run the {{name}} setup recipe”",
@@ -98,6 +102,8 @@ export default {
 	version: "Version",
 	homepage: "Website",
 	enableSkillFailed: "{{name}} was not enabled: {{error}}",
+	disableSkillFailed: "{{name}} was not disabled: {{error}}",
+	deleteSkillFailed: "{{name}} was not deleted: {{error}}",
 	enabledCount_one: "{{count}} skill enabled",
 	enabledCount_other: "{{count}} skills enabled",
 	enableAll: "Enable all",
@@ -127,6 +133,9 @@ export default {
 		viewReport: "View the report",
 		aiAnalysis: "AI analysis",
 		loadFailed: "This skill could not be loaded from ClawHub",
+		installed: "Installed",
+		installFailed: "{{name}} was not installed: {{error}}",
+		installedNews: "{{name}} is installed. It stays off until you enable it.",
 		installedText: "It stays off until you enable it in Settings › Skills.",
 		openPage: "View on ClawHub",
 		usage: "Usage",

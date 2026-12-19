@@ -13,6 +13,7 @@ export default {
 	errors: {
 		generic: "The learning service did not answer.",
 		load: "This list could not be loaded",
+		about: "{{target}}: {{error}}",
 	},
 	// Why the server refuses a change, by the `reason` of crates/learning/src/refusal.rs.
 	reason: {
@@ -102,6 +103,7 @@ export default {
 		staleBadge: "File changed",
 		problem: "This change cannot apply as it is",
 		problemBadge: "Cannot apply",
+		wanted: "What the agent wanted to change",
 		editLabel: "Text the change adds",
 		rejectNote: "Why? (optional, helps the agent not propose it again)",
 		rejectNotePlaceholder: "Not accurate, too specific…",

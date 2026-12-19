@@ -16,6 +16,7 @@ import { Fieldset } from "../../../components/ui/Field";
 import { FormMessage } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
 import type { CapabilityView, ModInfo, Risk } from "../../../mods/types";
+import { useFailure } from "../../../outcomes";
 import { grantMod } from "./api";
 import { capabilityText } from "./mod-text";
 
@@ -60,7 +61,7 @@ export function ConsentReview({ mod, onApproved, onCancel }: ConsentReviewProps)
 	const alreadyDenied = new Set(mod.denied.map((item) => item.capability));
 	const [denied, setDenied] = useState<Set<string>>(alreadyDenied);
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useFailure();
 
 	const toggle = (capability: string, allowed: boolean) => {
 		const next = new Set(denied);

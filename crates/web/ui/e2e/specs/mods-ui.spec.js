@@ -134,12 +134,14 @@ test.describe("App-drawn mod UI", () => {
 
 		await choose("Revoke the permissions");
 		const revoke = page.getByRole("alertdialog", { name: "Revoke the permissions of UI demo?", exact: true });
+		await expect(revoke).toContainText("only this mod is turned back on");
 		await expect(revoke).toContainText("Its settings and data are kept.");
 		await revoke.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(demo.getByText("Enabled", { exact: true })).toBeVisible();
 		await choose("Revoke the permissions");
 		await revoke.getByRole("button", { name: "Revoke the permissions", exact: true }).click();
 		await expect(demo.getByText("Needs approval", { exact: true })).toBeVisible();
+		await expect(demo.getByRole("button", { name: "Actions for UI demo", exact: true })).toBeFocused();
 
 		await choose("Uninstall");
 		const uninstall = page.getByRole("alertdialog", { name: "Uninstall UI demo?", exact: true });
@@ -162,6 +164,42 @@ test.describe("App-drawn mod UI", () => {
 		const row = card(page, ADDON);
 		await row.getByRole("switch", { name: "Enable UI demo add-on" }).click();
 		await expect(row.getByRole("alert")).toContainText("needs acme.ui-demo ^0.2");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("installing a mod moves the focus to the review of its permissions", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.getByLabel("Install from a folder", { exact: true }).fill(DEMO_DIR);
+		await page.getByRole("button", { name: "Install", exact: true }).press("Enter");
+		const review = card(page, DEMO).getByRole("button", { name: "Review permissions", exact: true });
+		await expect(review).toBeFocused();
+		await expect(review).toHaveAttribute("aria-expanded", "true");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("an installation that fails after the page is left says so", async ({ page }) => {
+		await page.addInitScript(() => {
+			const originalSend = WebSocket.prototype.send;
+			WebSocket.prototype.send = function (payload) {
+				const frame = typeof payload === "string" && payload.startsWith("{") ? JSON.parse(payload) : null;
+				if (frame?.method !== "mods.install") return originalSend.call(this, payload);
+				window.__refuseInstall = () => {
+					const error = { code: "INTERNAL", message: "the disk is full" };
+					const data = JSON.stringify({ type: "res", id: frame.id, ok: false, error });
+					this.onmessage?.(new MessageEvent("message", { data }));
+				};
+			};
+		});
+		const pageErrors = await navigateAndWait(page, "/settings/mods");
+		await waitForWsConnected(page);
+		const field = page.getByLabel("Install from a folder", { exact: true });
+		await field.fill("/mods/clock");
+		await field.press("Enter");
+		const skills = { name: "Skills", exact: true };
+		await page.getByRole("button", skills).or(page.getByRole("link", skills)).click();
+		await expect(field).toHaveCount(0);
+		await page.evaluate(() => window.__refuseInstall());
+		await expect(page.getByTestId("toast")).toContainText("/mods/clock was not installed: the disk is full");
 		expect(pageErrors).toEqual([]);
 	});
 

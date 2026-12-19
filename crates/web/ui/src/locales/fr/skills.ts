@@ -17,6 +17,7 @@ export default {
 	installPlaceholder: "propriétaire/dépôt ou URL complète (ex. anthropics/skills)",
 	install: "Installer",
 	installing: "Installation…",
+	installFailed: "{{name}} n’a pas été installé : {{error}}",
 	failedGeneric: "Échec : {{error}}",
 
 	// ── Loading ─────────────────────────────────────────────
@@ -42,6 +43,7 @@ export default {
 	actionsFor: "Actions pour {{name}}",
 	remove: "Retirer",
 	removing: "Suppression…",
+	removeFailed: "{{name}} n’a pas été retiré : {{error}}",
 
 	// ── Skills of this machine ────────────────────────────────
 	availableTitle: "Compétences disponibles",
@@ -90,8 +92,10 @@ export default {
 	installedReview_other:
 		"{{source}} est installé, avec {{count}} compétences. Relisez-les, puis activez celles dont vous avez besoin.",
 	exported: "{{source}} est exporté",
+	exportFailed: "{{name}} n’a pas été exporté : {{error}}",
 	bundlePath: "Chemin de l’archive",
 	quarantineCleared: "{{source}} n’est plus en quarantaine",
+	quarantineKept: "{{name}} est toujours en quarantaine : {{error}}",
 	installingSource: "Installation de {{source}}…",
 	mayTakeWhile: "Cela peut prendre un moment.",
 	recipeHint: "{{title}} — demandez à l’agent : « lance la recette d’installation {{name}} »",
@@ -100,6 +104,8 @@ export default {
 	version: "Version",
 	homepage: "Site web",
 	enableSkillFailed: "{{name}} n’a pas été activée : {{error}}",
+	disableSkillFailed: "{{name}} n’a pas été désactivée : {{error}}",
+	deleteSkillFailed: "{{name}} n’a pas été supprimée : {{error}}",
 	enabledCount_one: "{{count}} compétence activée",
 	enabledCount_other: "{{count}} compétences activées",
 	enableAll: "Tout activer",
@@ -120,15 +126,18 @@ export default {
 		verdict: {
 			benign: "Aucune menace",
 			clean: "Aucune menace",
-			suspicious: "Suspect",
-			malicious: "Malveillant",
+			suspicious: "Compétence suspecte",
+			malicious: "Compétence malveillante",
 			pending: "En cours",
-			unknown: "Inconnu",
+			unknown: "Résultat inconnu",
 		},
 		hasWarnings: "(avec avertissements)",
 		viewReport: "Voir le rapport",
 		aiAnalysis: "Analyse IA",
 		loadFailed: "Cette compétence n’a pas pu être chargée depuis ClawHub",
+		installed: "Installée",
+		installFailed: "{{name}} n’a pas été installée : {{error}}",
+		installedNews: "{{name}} est installée. Elle reste désactivée tant que vous ne l’activez pas.",
 		installedText: "Elle reste désactivée tant que vous ne l’activez pas dans Paramètres › Compétences.",
 		openPage: "Voir sur ClawHub",
 		usage: "Utilisation",

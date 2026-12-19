@@ -1,6 +1,6 @@
 // ── Skills page: skills, categories, ClawHub, repositories ───
 
-import { signal, useSignal } from "@preact/signals";
+import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
@@ -12,6 +12,7 @@ import { Page } from "../components/ui/Page";
 import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
 import { onEvent } from "../events";
 import { t } from "../i18n";
+import { useFailure } from "../outcomes";
 import { registerPage } from "../router";
 import { routes } from "../routes";
 import { CategoriesTab } from "./skills/CategoriesTab";
@@ -58,12 +59,13 @@ function onOutOf(on: number, total: number): string | undefined {
 
 function tabs(): Tab<SkillsTab>[] {
 	const categories = bundledCategories.value ?? [];
-	const all = skills.value;
+	const total = skills.value.length;
+	const on = skills.value.filter((skill) => !isOff(skill)).length;
 	return [
 		{
 			id: "skills",
 			label: t("skills:title"),
-			count: onOutOf(all.filter((skill) => !isOff(skill)).length, all.length),
+			count: on < total ? onOutOf(on, total) : total || undefined,
 		},
 		{
 			id: "categories",
@@ -81,15 +83,15 @@ function refresh(): void {
 }
 
 function SkillsPageComponent(): VNode {
-	const failure = useSignal<string | null>(null);
+	const [failure, setFailure] = useFailure();
 	useEffect(() => {
 		refresh();
 		return onEvent("skills.install.progress", followInstall);
 	}, []);
 
 	async function disableAll(): Promise<void> {
-		failure.value = null;
-		failure.value = await emergencyDisableAllSkills();
+		setFailure(null);
+		setFailure(await emergencyDisableAllSkills());
 	}
 
 	const tab = activeTab.value;
@@ -112,14 +114,9 @@ function SkillsPageComponent(): VNode {
 						</>
 					}
 				/>
-				{failure.value ? (
-					<Notice
-						tone="error"
-						onDismiss={() => {
-							failure.value = null;
-						}}
-					>
-						{failure.value}
+				{failure ? (
+					<Notice tone="error" onDismiss={() => setFailure(null)}>
+						{failure}
 					</Notice>
 				) : null}
 				<TabBar
@@ -131,7 +128,7 @@ function SkillsPageComponent(): VNode {
 						activeTab.value = id;
 					}}
 				/>
-				<TabPanel idBase="skills" tab={tab} className="flex flex-col gap-6">
+				<TabPanel idBase="skills" tab={tab} tabIndex={-1} className="flex flex-col gap-6 outline-none">
 					{tab === "skills" ? (
 						<>
 							<LoadFailure />
@@ -140,7 +137,7 @@ function SkillsPageComponent(): VNode {
 						</>
 					) : null}
 					{tab === "categories" ? <CategoriesTab /> : null}
-					{tab === "clawhub" ? <ClawHubSection onChanged={fetchAll} /> : null}
+					{tab === "clawhub" ? <ClawHubSection /> : null}
 					{tab === "repositories" ? (
 						<>
 							<LoadFailure />

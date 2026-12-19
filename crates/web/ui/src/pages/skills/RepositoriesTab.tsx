@@ -1,7 +1,8 @@
 // ── Repositories of skills: install, suggested, installed ────
 
-import { useSignal } from "@preact/signals";
+import { signal } from "@preact/signals";
 import type { VNode } from "preact";
+import { useFocusAfterRemoval, useFocusInRow } from "../../components/keep-focus";
 import { RowFailure } from "../../components/RowFailure";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -13,8 +14,8 @@ import { Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { type JobEnd, useJob } from "../../outcomes";
 import { showToast } from "../../ui";
-import { useFocusAfterRemoval } from "./focus-after-removal";
 import { Picture } from "./Picture";
 import { RepoRow } from "./RepoRow";
 import { repoHref, repoOwner, repoPicture } from "./repo-links";
@@ -50,23 +51,33 @@ async function announceRecipe(source: string): Promise<void> {
 	);
 }
 
+/** What is typed in the install field. It stays when another tab is shown. */
+const wanted = signal("");
+
 function InstallForm(): VNode {
-	const source = useSignal("");
-	const installing = useSignal(false);
-	const failure = useSignal<string | null>(null);
+	const job = useJob<"install">("skills:install");
+	const form = useFocusInRow<HTMLFormElement>();
 
 	async function install(): Promise<void> {
-		const wanted = source.value.trim();
-		if (!wanted || installing.value) return;
-		installing.value = true;
-		failure.value = null;
-		failure.value = await installRepo(wanted);
-		installing.value = false;
-		if (!failure.value) source.value = "";
+		const source = wanted.value.trim();
+		if (!source) return;
+		await job.run("install", async () => {
+			const failure = await installRepo(source);
+			// Another address can have been typed since: it stays, and is not the one that failed.
+			const isSame = wanted.value.trim() === source;
+			if (!failure) {
+				if (isSame) wanted.value = "";
+				return {};
+			}
+			if (isSame) return { failures: [failure] };
+			showToast(failure, "error");
+			return {};
+		});
 	}
 
 	return (
 		<form
+			ref={form}
 			className="flex items-start gap-2"
 			onSubmit={(event) => {
 				event.preventDefault();
@@ -78,14 +89,14 @@ function InstallForm(): VNode {
 				label={t("skills:installLabel")}
 				placeholder={t("skills:installPlaceholder")}
 				mono
-				error={failure.value}
-				value={source.value}
+				error={job.failures[0]}
+				value={wanted.value}
 				onInput={(value) => {
-					source.value = value;
-					failure.value = null;
+					wanted.value = value;
+					job.forget();
 				}}
 			/>
-			<Button type="submit" variant="primary" className="mt-6" busy={installing.value} disabled={!source.value.trim()}>
+			<Button type="submit" variant="primary" className="mt-6" busy={!!job.working} disabled={!wanted.value.trim()}>
 				{t("skills:install")}
 			</Button>
 		</form>
@@ -94,16 +105,15 @@ function InstallForm(): VNode {
 
 function FeaturedRow({ featured }: { featured: FeaturedRepo }): VNode {
 	const { repo, about, hasRecipe } = featured;
-	const installing = useSignal(false);
-	const failure = useSignal<string | null>(null);
+	const job = useJob<"install">(`skills:featured:${repo}`);
+	const action = useFocusInRow();
 	const installed = repos.value.some((other) => other.source === repo);
 
-	async function install(): Promise<void> {
-		installing.value = true;
-		failure.value = null;
-		failure.value = await installRepo(repo);
-		installing.value = false;
-		if (hasRecipe && !failure.value) await announceRecipe(repo);
+	async function install(): Promise<JobEnd> {
+		const failure = await installRepo(repo);
+		if (failure) return { failures: [failure] };
+		if (hasRecipe) void announceRecipe(repo);
+		return {};
 	}
 
 	return (
@@ -116,12 +126,14 @@ function FeaturedRow({ featured }: { featured: FeaturedRepo }): VNode {
 			}
 			meta={t(about)}
 			badges={installed ? <Badge tone="ok">{t("skills:installedBadge")}</Badge> : null}
-			error={failure.value ? <RowFailure lines={[failure.value]} /> : null}
+			error={job.failures.length ? <RowFailure lines={job.failures} /> : null}
 			actions={
 				installed ? null : (
-					<Button size="sm" busy={installing.value} onClick={() => void install()}>
-						{t("skills:install")}
-					</Button>
+					<div ref={action}>
+						<Button size="sm" busy={!!job.working} onClick={() => void job.run("install", install)}>
+							{t("skills:install")}
+						</Button>
+					</div>
 				)
 			}
 		/>

@@ -2,23 +2,26 @@
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
+import { useFocusAfterRemoval, useFocusInRow } from "../../components/keep-focus";
 import { RowFailure } from "../../components/RowFailure";
+import { RowMenu } from "../../components/RowMenu";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { SearchInput } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
-import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../components/ui/Menu";
+import { contextMenuTrigger, type MenuSpec } from "../../components/ui/Menu";
 import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { Select } from "../../components/ui/Select";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { useFailure } from "../../outcomes";
 import { categoryLabel, isDiscoveredSource, SkillSource, skillSourceLabel } from "../../types/skill-source";
 import { showToast } from "../../ui";
-import { useFocusAfterRemoval } from "./focus-after-removal";
 import { SkillFacts } from "./SkillFacts";
 import {
+	changeSkill,
 	confirmDeleteSkill,
 	failureText,
 	fetchAll,
@@ -26,6 +29,7 @@ import {
 	isOff,
 	loadFailed,
 	loading,
+	reasonOf,
 	type SkillDetail,
 	type SkillSummary,
 	skills,
@@ -77,35 +81,37 @@ interface SkillRowProps {
 
 function SkillRow({ skill, opened, onToggle, onClose }: SkillRowProps): VNode {
 	const busy = useSignal(false);
-	const failure = useSignal<string | null>(null);
+	const [failure, setFailure] = useFailure();
 	const { name, source, category, description } = skill;
 	const off = isOff(skill);
 	const deletes = isDiscoveredSource(source);
-	const actions = useFocusAfterRemoval(off ? 1 : 0);
+	const actions = useFocusInRow();
 	const origin = [source ? skillSourceLabel(source) : "", category ? categoryLabel(category) : ""].filter(Boolean);
 
-	async function change(method: "skills.skill.enable" | "skills.skill.disable", done: string): Promise<void> {
+	/** Deleting is for the server the same as disabling a skill that is a folder of this machine. */
+	async function change(to: "enable" | "disable", done: string, failed: string): Promise<void> {
 		busy.value = true;
-		failure.value = null;
-		const res = await sendRpc(method, { source, skill: name });
+		setFailure(null);
+		const res = await changeSkill(to, name, source);
 		busy.value = false;
 		if (!res?.ok) {
-			failure.value = failureText(res);
+			setFailure(t(failed, { name, error: reasonOf(res) }));
 			return;
 		}
 		onClose();
-		showToast(done, "success");
+		showToast(t(done, { name }), "success");
 		fetchAll();
 		// The server turns the category of a built-in skill on with it.
 		if (source === SkillSource.Bundled) fetchBundledCategories();
 	}
 
 	async function remove(): Promise<void> {
-		if (await confirmDeleteSkill(name)) await change("skills.skill.disable", t("skills:extra.deleted", { name }));
+		if (await confirmDeleteSkill(name)) await change("disable", "skills:extra.deleted", "skills:deleteSkillFailed");
 	}
 
+	const hasMenu = !(off || (deletes && skill.protected));
 	const menu = (): MenuSpec | null => {
-		if (off || (deletes && skill.protected)) return null;
+		if (!hasMenu || busy.value) return null;
 		return {
 			label: t("skills:actionsFor", { name }),
 			items: [
@@ -121,7 +127,7 @@ function SkillRow({ skill, opened, onToggle, onClose }: SkillRowProps): VNode {
 							id: "disable",
 							label: t("common:actions.disable"),
 							icon: "pause",
-							onSelect: () => void change("skills.skill.disable", t("skills:extra.disabled", { name })),
+							onSelect: () => void change("disable", "skills:extra.disabled", "skills:disableSkillFailed"),
 						},
 			],
 		};
@@ -133,20 +139,13 @@ function SkillRow({ skill, opened, onToggle, onClose }: SkillRowProps): VNode {
 			<Button
 				size="sm"
 				busy={busy.value}
-				onClick={() => void change("skills.skill.enable", t("skills:extra.enabled", { name }))}
+				onClick={() => void change("enable", "skills:extra.enabled", "skills:enableSkillFailed")}
 			>
 				{t("common:actions.enable")}
 			</Button>
 		);
-	} else if (menu()) {
-		action = (
-			<MenuButton
-				size="sm"
-				label={t("skills:actionsFor", { name })}
-				getMenu={menu}
-				disabled={busy.value || undefined}
-			/>
-		);
+	} else if (hasMenu) {
+		action = <RowMenu size="sm" label={t("skills:actionsFor", { name })} getMenu={menu} busy={busy.value} />;
 	}
 
 	return (
@@ -164,13 +163,15 @@ function SkillRow({ skill, opened, onToggle, onClose }: SkillRowProps): VNode {
 					{origin.length ? <div>{origin.join(" · ")}</div> : null}
 				</>
 			}
-			error={failure.value ? <RowFailure lines={[failure.value]} /> : null}
+			error={failure ? <RowFailure lines={[failure]} /> : null}
 			expanded={!!opened}
 			onSelect={onToggle}
 			actions={
-				<div ref={actions} tabIndex={-1} className="flex outline-none empty:hidden">
-					{action}
-				</div>
+				action ? (
+					<div ref={actions} className="flex">
+						{action}
+					</div>
+				) : null
 			}
 			{...contextMenuTrigger(() => (opened ? null : menu()))}
 		>

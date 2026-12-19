@@ -87,9 +87,18 @@ export function reasonOf(res: RpcResponse | undefined): string {
 	return error?.message || t("common:errors.unknown");
 }
 
-/** What a row or a panel says when its action failed. */
+/** What a row or a panel says when what it opens cannot be read. */
 export function failureText(res: RpcResponse | undefined): string {
 	return t("skills:failedGeneric", { error: reasonOf(res) });
+}
+
+let lastChange: Promise<unknown> = Promise.resolve();
+
+/** One change after the other: for each of them the server reads the list of skills, then writes it whole. */
+export function changeSkill(change: "enable" | "disable", skill: string, source?: string): Promise<RpcResponse> {
+	const turn = lastChange.then(() => sendRpc(`skills.skill.${change}`, { source, skill }));
+	lastChange = turn.catch(() => undefined);
+	return turn;
 }
 
 /** On this machine, but not offered to the agents. */
@@ -156,10 +165,10 @@ export async function installRepo(source: string): Promise<string | null> {
 	const id = `skills-install-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 	startInstallProgress(id, source);
 	const res = await sendRpc<{ installed?: unknown[] }>("skills.install", { source, op_id: id }, INSTALL_TIMEOUT_MS);
+	if (res?.ok) await fetchAllAsync();
 	stopInstallProgress(id);
-	if (!res?.ok) return failureText(res);
+	if (!res?.ok) return t("skills:installFailed", { name: source, error: reasonOf(res) });
 	showToast(t("skills:installedReview", { source, count: res.payload?.installed?.length ?? 0 }), "success");
-	fetchAll();
 	return null;
 }
 

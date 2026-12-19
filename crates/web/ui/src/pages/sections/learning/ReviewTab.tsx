@@ -2,20 +2,24 @@
 
 import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
+import { useFocusAfterRemoval } from "../../../components/keep-focus";
 import { RowFailure } from "../../../components/RowFailure";
+import { RowMenu } from "../../../components/RowMenu";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { useUniqueId } from "../../../components/ui/hooks";
 import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
-import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
+import { contextMenuTrigger, type MenuSpec } from "../../../components/ui/Menu";
 import { FormMessage, Notice } from "../../../components/ui/Notice";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { TextAreaField } from "../../../components/ui/Textarea";
 import { formatDateTime } from "../../../format";
 import { useTranslation } from "../../../i18n";
+import { useFailures } from "../../../outcomes";
 import {
 	addedText,
+	changedLines,
 	type LearningOrigin,
 	learningApi,
 	learningRevision,
@@ -25,7 +29,6 @@ import {
 	targetLabel,
 } from "../../../stores/learning-store";
 import { showToast } from "../../../ui";
-import { useFocusAfterRemoval } from "../../skills/focus-after-removal";
 import { LearningFailure } from "./LearningFailure";
 import { DiffView, LearningPane } from "./LearningPane";
 
@@ -36,20 +39,33 @@ function originLabel(origin: LearningOrigin, t: Translate): string {
 	return t(`origin.${origin.kind}`);
 }
 
-/** What came of the last action: the open pane says it, else the row. */
-interface Outcome {
-	id: string;
-	error?: string;
-	success?: string;
-}
-
 /** What the pane of a change asks for. */
 type Mode = "read" | "edit" | "reject";
+
+interface Pane {
+	id: string;
+	mode: Mode;
+}
+
+/** A change that does not fit its file has no diff: what it asks for is then all there is to show. */
+function ChangeDiff({ view }: { view: PendingView }): VNode {
+	const { t } = useTranslation("learning");
+	const wanted = view.problem && !view.diff.trim() ? changedLines(view.proposal.change) : "";
+	if (!wanted) return <DiffView diff={view.diff} label={t("diff.label")} />;
+	return (
+		<div className="flex flex-col gap-2">
+			<p className="text-small text-ink-muted">{t("review.wanted")}</p>
+			<DiffView diff={wanted} label={t("review.wanted")} />
+		</div>
+	);
+}
 
 interface DetailProps {
 	view: PendingView;
 	busy: boolean;
-	outcome: Outcome | null;
+	failure?: string;
+	/** The text was just changed. */
+	saved: boolean;
 	mode: Mode;
 	onMode: (mode: Mode) => void;
 	onApprove: () => void;
@@ -61,7 +77,8 @@ interface DetailProps {
 function PendingDetail({
 	view,
 	busy,
-	outcome,
+	failure,
+	saved,
 	mode,
 	onMode,
 	onApprove,
@@ -135,10 +152,10 @@ function PendingDetail({
 					rows={12}
 					value={draft}
 					onInput={setTyped}
-					error={outcome?.error}
+					error={failure}
 				/>
 			) : (
-				<DiffView diff={view.diff} label={t("diff.label")} />
+				<ChangeDiff view={view} />
 			)}
 			{mode === "reject" ? (
 				<TextField
@@ -149,7 +166,7 @@ function PendingDetail({
 					placeholder={t("review.rejectNotePlaceholder")}
 				/>
 			) : null}
-			{mode === "edit" ? null : <FormMessage error={outcome?.error} success={outcome?.success} />}
+			{mode === "edit" ? null : <FormMessage error={failure} success={saved ? t("review.saved") : undefined} />}
 		</LearningPane>
 	);
 }
@@ -158,10 +175,11 @@ export function ReviewTab(): VNode {
 	const { t } = useTranslation("learning");
 	const [items, setItems] = useState<PendingView[] | null>(null);
 	const [error, setError] = useState("");
-	const [selectedId, setSelectedId] = useState<string | null>(null);
-	const [mode, setMode] = useState<Mode>("read");
-	const [busy, setBusy] = useState(false);
-	const [outcome, setOutcome] = useState<Outcome | null>(null);
+	const [pane, setPane] = useState<Pane | null>(null);
+	/** The changes being answered: another one can be read meanwhile. */
+	const [busy, setBusy] = useState<string[]>([]);
+	const [savedId, setSavedId] = useState<string | null>(null);
+	const failures = useFailures();
 	const revision = learningRevision.value;
 
 	const load = useCallback(() => {
@@ -176,44 +194,50 @@ export function ReviewTab(): VNode {
 
 	useEffect(load, [load, revision]);
 
-	const selected = items?.find((item) => item.proposal.id === selectedId) ?? null;
+	const selected = items?.find((item) => item.proposal.id === pane?.id) ?? null;
 
-	const run = async (view: PendingView, action: () => Promise<unknown>): Promise<boolean> => {
-		setBusy(true);
-		setOutcome(null);
+	const run = async ({ proposal }: PendingView, action: () => Promise<unknown>): Promise<boolean> => {
+		const { id } = proposal;
+		setBusy((ids) => [...ids, id]);
+		setSavedId(null);
+		failures.set(id, null);
 		try {
 			await action();
-			if (view.proposal.id === selectedId) setMode("read");
 			load();
 			void refreshLearningStatus();
 			return true;
 		} catch (err) {
-			setOutcome({ id: view.proposal.id, error: (err as Error).message });
+			const { message } = err as Error;
+			failures.set(id, message, t("errors.about", { target: targetLabel(proposal.target), error: message }));
 			return false;
 		} finally {
-			setBusy(false);
+			setBusy((ids) => ids.filter((other) => other !== id));
 		}
 	};
 
-	const show = (id: string | null, next: Mode = "read") => {
-		setSelectedId(id);
-		setMode(next);
-		setOutcome(null);
+	const show = (id: string, mode: Mode) => {
+		setPane({ id, mode });
+		setSavedId(null);
+		failures.set(id, null);
 	};
+	/** For an answer that arrives late: another change can be open by then. */
+	const replacePane = (id: string, next: Pane | null) => setPane((open) => (open?.id === id ? next : open));
 
 	const list = useFocusAfterRemoval(items?.length ?? 0);
 	const settle = async (view: PendingView, action: () => Promise<unknown>, success: string) => {
 		if (!(await run(view, action))) return;
 		showToast(success, "success");
-		if (selectedId === view.proposal.id) setSelectedId(null);
+		replacePane(view.proposal.id, null);
 	};
 	const approve = (view: PendingView) =>
 		settle(view, () => learningApi.approve(view.proposal.id), t("review.approved"));
 	const reject = (view: PendingView, note: string) =>
 		settle(view, () => learningApi.reject(view.proposal.id, note.trim() || undefined), t("review.rejected"));
 	const save = async (view: PendingView, text: string) => {
-		const ok = await run(view, () => learningApi.revise(view.proposal.id, text));
-		if (ok) setOutcome({ id: view.proposal.id, success: t("review.saved") });
+		const { id } = view.proposal;
+		if (!(await run(view, () => learningApi.revise(id, text)))) return;
+		replacePane(id, { id, mode: "read" });
+		setSavedId(id);
 	};
 
 	const menuFor = (view: PendingView): MenuSpec => ({
@@ -263,6 +287,9 @@ export function ReviewTab(): VNode {
 					<List label={t("review.listLabel")}>
 						{items.map((view) => {
 							const { proposal } = view;
+							const isOpen = proposal.id === pane?.id;
+							const isBusy = busy.includes(proposal.id);
+							const failure = failures.of(proposal.id);
 							return (
 								<ListRow
 									key={proposal.id}
@@ -282,41 +309,41 @@ export function ReviewTab(): VNode {
 											</div>
 										</>
 									}
-									error={
-										outcome?.error && outcome.id === proposal.id && proposal.id !== selectedId ? (
-											<RowFailure lines={[outcome.error]} />
-										) : null
-									}
-									selected={proposal.id === selectedId}
+									error={failure && !isOpen ? <RowFailure lines={[failure]} /> : null}
+									selected={isOpen}
 									onSelect={() => {
 										// Again on the open one: what is typed in it stays.
-										if (proposal.id !== selectedId) show(proposal.id);
+										if (isOpen) return;
+										setPane({ id: proposal.id, mode: "read" });
+										setSavedId(null);
 									}}
 									actions={
-										<MenuButton
+										<RowMenu
 											label={t("review.menuLabel", { target: targetLabel(proposal.target) })}
 											getMenu={() => menuFor(view)}
+											busy={isBusy}
 										/>
 									}
-									{...contextMenuTrigger(() => menuFor(view))}
+									{...contextMenuTrigger(() => (isBusy ? null : menuFor(view)))}
 								/>
 							);
 						})}
 					</List>
 				)}
 			</div>
-			{selected ? (
+			{selected && pane ? (
 				<PendingDetail
 					key={selected.proposal.id}
 					view={selected}
-					busy={busy}
-					outcome={outcome?.id === selected.proposal.id ? outcome : null}
-					mode={mode}
+					busy={busy.includes(pane.id)}
+					failure={failures.of(pane.id)}
+					saved={savedId === pane.id}
+					mode={pane.mode}
 					onMode={(next) => show(selected.proposal.id, next)}
 					onApprove={() => void approve(selected)}
 					onReject={(note) => void reject(selected, note)}
 					onSave={(text) => void save(selected, text)}
-					onClose={() => show(null)}
+					onClose={() => setPane(null)}
 				/>
 			) : null}
 		</div>

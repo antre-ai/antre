@@ -8,6 +8,8 @@ export default {
 	noneText: "Install one from a folder or from the registry.",
 	loadFailed: "The mods could not be loaded",
 	install: "Install",
+	installFailed: "{{mod}} was not installed: {{error}}",
+	installDone: "The mod {{mod}} is installed. Check its permissions.",
 	installPath: "Install from a folder",
 	installPathHint:
 		"An absolute path on the gateway host. The mod is installed disabled until you approve its permissions.",
@@ -19,7 +21,7 @@ export default {
 	revoke: "Revoke the permissions",
 	revokeConfirm: "Revoke the permissions of {{mod}}?",
 	revokeText:
-		"The mod and those that need it stop at once, and stay off until you approve its permissions again. Its settings and data are kept.",
+		"The mod and those that need it stop at once. When you approve its permissions again, only this mod is turned back on: you turn the others on yourself. Its settings and data are kept.",
 	uninstall: "Uninstall",
 	uninstallConfirm: "Uninstall {{mod}}?",
 	uninstallText: "Its files, its settings and the data it stored are deleted. Mods that need it are turned off.",
@@ -125,6 +127,7 @@ export default {
 		installed: "Installed",
 		update: "Update",
 		updateAvailable: "{{id}}: {{installed}} → {{available}}",
+		updateFailed: "{{mod}} was not updated: {{error}}",
 		stale:
 			"The registry index expired on {{expires}}. Installed mods keep working; new installs and updates wait for a fresh index.",
 		staleBlocks: "The registry index has expired",

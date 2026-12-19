@@ -178,6 +178,21 @@ export function addedText(change: LearningChange): string | null {
 	}
 }
 
+function withSign(sign: "+" | "-", text: string): string[] {
+	return text
+		.replace(/\n$/, "")
+		.split("\n")
+		.map((line) => sign + line);
+}
+
+/** What a change takes out and puts in, as the lines of a diff; empty when it has no text of its own. */
+export function changedLines(change: LearningChange): string {
+	const added = addedText(change);
+	if (added === null) return "";
+	const removed = change.op === "replace" ? withSign("-", change.old) : [];
+	return [...removed, ...withSign("+", added)].join("\n");
+}
+
 function onLearningPage(): boolean {
 	return window.location.pathname.startsWith(settingsPath("learning"));
 }

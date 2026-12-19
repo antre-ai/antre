@@ -47,6 +47,30 @@ async function mockRpc(page, method, response) {
 	);
 }
 
+/** Keeps the requests of one RPC method waiting until the test answers them, oldest first. */
+async function holdRpc(page, method) {
+	await page.addInitScript((wanted) => {
+		window.__waiting ??= {};
+		window.__waiting[wanted] = [];
+		const originalSend = WebSocket.prototype.send;
+		WebSocket.prototype.send = function (payload) {
+			const frame = typeof payload === "string" && payload.startsWith("{") ? JSON.parse(payload) : null;
+			if (frame?.method !== wanted) return originalSend.call(this, payload);
+			window.__waiting[wanted].push((answer) => {
+				const data = JSON.stringify({ type: "res", id: frame.id, ...answer });
+				this.onmessage?.(new MessageEvent("message", { data }));
+			});
+		};
+	}, method);
+	return {
+		count: () => page.evaluate((wanted) => window.__waiting[wanted].length, method),
+		answer: async (answer) => {
+			await page.waitForFunction((wanted) => window.__waiting[wanted].length > 0, method);
+			await page.evaluate(([wanted, sent]) => window.__waiting[wanted].shift()(sent), [method, answer]);
+		},
+	};
+}
+
 async function deferClawHubDebounceTimers(page) {
 	await page.evaluate(() => {
 		const deferred = [];
@@ -398,7 +422,7 @@ test.describe("Skills page", () => {
 		const row = skillRow(page, "XLSX");
 		await row.getByRole("button", { name: "Enable", exact: true }).click();
 
-		await expect(row.getByRole("alert")).toHaveText("Failed: skill 'xlsx' is not trusted");
+		await expect(row.getByRole("alert")).toHaveText("xlsx was not enabled: skill 'xlsx' is not trusted");
 		await expect(page.getByTestId("toast")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -732,6 +756,8 @@ test.describe("Skills page", () => {
 		await failure.getByRole("button", { name: "Retry", exact: true }).click();
 		await expect(page.getByRole("button", { name: "notes", exact: true })).toBeVisible();
 		await expect(failure).toHaveCount(0);
+		// The button is gone: the keyboard goes on from the list, not from the top of the page.
+		await expect(page.getByRole("tabpanel")).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -768,6 +794,170 @@ test.describe("Skills page", () => {
 		await expect(page.getByRole("textbox", { name: "Path of the bundle", exact: true })).toHaveValue(
 			"/data/exports/skills.tar.gz",
 		);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("an installation that fails after its tab is left says so, and is found again there", async ({ page }) => {
+		const install = await holdRpc(page, "skills.install");
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("tab", { name: /Repositories/ }).click();
+		const field = page.getByRole("textbox", { name: "Install from a repository", exact: true });
+		await field.fill("big/repo");
+		await field.press("Enter");
+		await page.getByRole("tab", { name: "Categories", exact: true }).click();
+		await expect(field).toHaveCount(0);
+
+		const reason = "big/repo was not installed: no space left";
+		await install.answer({ ok: false, error: { code: "INTERNAL", message: "no space left" } });
+		await expect(page.getByTestId("toast")).toContainText(reason);
+		await page.getByRole("tab", { name: /Repositories/ }).click();
+		await expect(field).toHaveValue("big/repo");
+		await expect(field).toHaveAccessibleDescription(new RegExp(reason));
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("an address typed during an installation stays", async ({ page }) => {
+		const install = await holdRpc(page, "skills.install");
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("tab", { name: /Repositories/ }).click();
+		const field = page.getByRole("textbox", { name: "Install from a repository", exact: true });
+		await field.fill("first/repo");
+		await field.press("Enter");
+		await field.fill("second/repo");
+		await install.answer({ ok: true, payload: { installed: [{ name: "one" }] } });
+		await expect(page.getByTestId("toast")).toContainText("first/repo");
+		await expect(field).toHaveValue("second/repo");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the row of a skill keeps the focus after its action", async ({ page }) => {
+		let enabled = true;
+		await page.route("**/api/skills", (route) =>
+			route.fulfill({
+				json: {
+					skills: [{ name: "csv", source: "ivan/csv", enabled }],
+					repos: [{ source: "test-org/skills", skill_count: 1, enabled_count: 0 }],
+				},
+			}),
+		);
+		await page.route("**/api/skills/search?*", (route) =>
+			route.fulfill({ json: { skills: [{ name: "xlsx", display_name: "XLSX", enabled: false }] } }),
+		);
+		await mockRpc(page, "skills.skill.enable", { ok: true, payload: {} });
+		await mockRpc(page, "skills.skill.disable", { ok: true, payload: {} });
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		const row = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "csv", exact: true }) });
+		const actions = row.getByRole("button", { name: "Actions for csv", exact: true });
+		await actions.click();
+		enabled = false;
+		await page.getByRole("menuitem", { name: "Disable", exact: true }).click();
+		const enable = row.getByRole("button", { name: "Enable", exact: true });
+		await expect(enable).toBeFocused();
+		enabled = true;
+		await enable.press("Enter");
+		await expect(actions).toBeFocused();
+
+		await page.getByRole("tab", { name: /Repositories/ }).click();
+		await page.getByRole("button", { name: "test-org/skills", exact: true }).click();
+		const inRepo = skillRow(page, "XLSX");
+		await inRepo.getByRole("button", { name: "Enable", exact: true }).press("Enter");
+		await expect(inRepo.getByText("Enabled", { exact: true })).toBeVisible();
+		await expect(inRepo.getByRole("button", { name: "View", exact: true })).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a detail that arrives during a search does not hide what it finds", async ({ page }) => {
+		await page.route("**/api/skills/search?*", (route) =>
+			route.fulfill({ json: { skills: [{ name: "xlsx", display_name: "XLSX", enabled: false }] } }),
+		);
+		await page.route("**/api/skills", (route) =>
+			route.fulfill({
+				json: { skills: [], repos: [{ source: "test-org/skills", skill_count: 1, enabled_count: 0 }] },
+			}),
+		);
+		const detail = await holdRpc(page, "skills.skill.detail");
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("tab", { name: /Repositories/ }).click();
+		await page.getByRole("button", { name: "test-org/skills", exact: true }).click();
+		await skillRow(page, "XLSX").getByRole("button", { name: "View", exact: true }).click();
+		const search = page.getByRole("searchbox", { name: "Search skills in test-org/skills…", exact: true });
+		await search.fill("xl");
+		await detail.answer({
+			ok: true,
+			payload: { name: "xlsx", source: "test-org/skills", body: "Reads spreadsheets." },
+		});
+		await expect(skillRow(page, "XLSX")).toBeVisible();
+		await expect(page.getByRole("region", { name: "xlsx", exact: true })).toHaveCount(0);
+		await expect(search).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("categories turned off one after the other all change", async ({ page }) => {
+		await mockRpc(page, "skills.bundled.categories", {
+			ok: true,
+			payload: {
+				categories: [
+					{ name: "audio", count: 4, enabled: true },
+					{ name: "devops", count: 2, enabled: true },
+					{ name: "note-taking", count: 1, enabled: true },
+				],
+			},
+		});
+		const toggle = await holdRpc(page, "skills.bundled.toggle_category");
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("tab", { name: "Categories", exact: true }).click();
+		const audio = page.getByRole("checkbox", { name: /^Audio \(4\)/ });
+		const notes = page.getByRole("checkbox", { name: /^Note taking \(1\)/ });
+		await audio.click();
+		await notes.click();
+		await expect.poll(toggle.count).toBe(2);
+		await toggle.answer({ ok: false, error: { code: "INTERNAL", message: "the disk is full" } });
+		await toggle.answer({ ok: true, payload: {} });
+		await expect(notes).not.toBeChecked();
+		await expect(audio).toBeChecked();
+		await expect(page.getByRole("alert")).toContainText("the disk is full");
+		await expect(page.getByText("2 of 3 enabled", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a ClawHub installation is followed after its row is closed", async ({ page }) => {
+		const result = { slug: "csv", installRef: "@ivan/csv", displayName: "CSV", ownerHandle: "ivan" };
+		let installed = [];
+		await page.route("**/api/skills", (route) => route.fulfill({ json: { skills: installed, repos: [] } }));
+		await mockClawHubSearch(page, { ok: true, payload: { results: [{ score: 1, ...result }] } });
+		await mockRpc(page, "skills.clawhub.info", { ok: true, payload: { skill: { slug: "csv" } } });
+		await mockRpc(page, "skills.clawhub.scan", { ok: true, payload: {} });
+		const install = await holdRpc(page, "skills.clawhub.install");
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("tab", { name: "ClawHub", exact: true }).click();
+		await page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)…").fill("csv");
+		const row = page.getByRole("list", { name: "ClawHub", exact: true }).getByRole("listitem");
+		const name = row.getByRole("button", { name: "@ivan / CSV", exact: true });
+		const button = row.getByRole("button", { name: "Install", exact: true });
+		const toast = page.getByTestId("toast");
+
+		await name.click();
+		await button.click();
+		await name.click();
+		await install.answer({ ok: false, error: { code: "INTERNAL", message: "download refused" } });
+		await expect(toast).toContainText("CSV was not installed: download refused");
+
+		await name.click();
+		await button.click();
+		await name.click();
+		installed = [{ name: "csv", source: "clawhub:@ivan/csv", enabled: false }];
+		await install.answer({ ok: true, payload: {} });
+		await expect(toast.filter({ hasText: "CSV is installed. It stays off until you enable it." })).toBeVisible();
+		await expect(row.getByText("Installed", { exact: true })).toBeVisible();
+		await name.click();
+		await expect(row.getByRole("link", { name: "View on ClawHub", exact: true })).toBeVisible();
+		await expect(button).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -814,6 +1004,24 @@ test.describe("Skills page in French", () => {
 		await page.getByRole("tab", { name: /^Dépôts/ }).click();
 		await expect(page.getByText("0 activée sur 2", { exact: true })).toBeVisible();
 		await expect(page.getByText("1 de confiance sur 2", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the security scan of a ClawHub skill says what it found in French", async ({ page }) => {
+		const result = { slug: "csv", installRef: "@ivan/csv", displayName: "CSV", ownerHandle: "ivan" };
+		await mockClawHubSearch(page, { ok: true, payload: { results: [{ score: 1, ...result }] } });
+		await mockRpc(page, "skills.clawhub.info", { ok: true, payload: { skill: { slug: "csv" } } });
+		const scanners = { vt: { verdict: "benign" }, llm: { verdict: "suspicious" } };
+		await mockRpc(page, "skills.clawhub.scan", { ok: true, payload: { security: { status: "suspicious", scanners } } });
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("tab", { name: "ClawHub", exact: true }).click();
+		await page.getByRole("searchbox").fill("csv");
+		const row = page.getByRole("list", { name: "ClawHub", exact: true }).getByRole("listitem");
+		await row.getByRole("button", { name: "@ivan / CSV", exact: true }).click();
+		await expect(row.getByText("Analyse de sécurité\u00a0: Compétence suspecte", { exact: true })).toBeVisible();
+		await expect(row.getByText("Aucune menace", { exact: true })).toBeVisible();
+		await expect(row.getByText("Compétence suspecte", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

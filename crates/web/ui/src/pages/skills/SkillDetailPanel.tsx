@@ -5,10 +5,10 @@ import type { RefObject, VNode } from "preact";
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { Notice } from "../../components/ui/Notice";
-import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { useFailure } from "../../outcomes";
 import { SkillFacts } from "./SkillFacts";
-import { failureText, fetchAll, type SkillDetail } from "./store";
+import { changeSkill, fetchAll, reasonOf, type SkillDetail } from "./store";
 
 interface SkillDetailPanelProps {
 	detail: SkillDetail;
@@ -30,16 +30,17 @@ export function SkillDetailPanel({
 	panelRef,
 }: SkillDetailPanelProps): VNode {
 	const busy = useSignal(false);
-	const failure = useSignal<string | null>(null);
+	const [failure, setFailure] = useFailure();
 	const { name, enabled } = detail;
 
 	async function toggle(): Promise<void> {
 		busy.value = true;
-		failure.value = null;
-		const res = await sendRpc(enabled ? "skills.skill.disable" : "skills.skill.enable", { source, skill: name });
+		setFailure(null);
+		const res = await changeSkill(enabled ? "disable" : "enable", name, source);
 		busy.value = false;
 		if (!res?.ok) {
-			failure.value = failureText(res);
+			const failed = enabled ? "skills:disableSkillFailed" : "skills:enableSkillFailed";
+			setFailure(t(failed, { name, error: reasonOf(res) }));
 			return;
 		}
 		onEnabled(!enabled);
@@ -68,7 +69,7 @@ export function SkillDetailPanel({
 				</Button>
 				<IconButton icon="x" label={t("common:actions.close")} onClick={onClose} />
 			</div>
-			{failure.value ? <Notice tone="error">{failure.value}</Notice> : null}
+			{failure ? <Notice tone="error">{failure}</Notice> : null}
 			<SkillFacts detail={detail} />
 		</section>
 	);

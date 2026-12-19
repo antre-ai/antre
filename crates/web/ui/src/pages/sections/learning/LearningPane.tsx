@@ -1,7 +1,7 @@
 // ── Side pane and diff view shared by the learning tabs ───────
 
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { Actions } from "../../../components/ui/Card";
 import { IconButton } from "../../../components/ui/IconButton";
 import { useTranslation } from "../../../i18n";
@@ -54,7 +54,8 @@ export function LearningPane({ title, onClose, children, footer }: LearningPaneP
 	}, [onClose]);
 	const paneRef = useRef<HTMLElement>(null);
 	const opener = useRef(document.activeElement).current;
-	useEffect(
+	// A layout effect: the others are cleaned up once the pane is gone, and the focus with it.
+	useLayoutEffect(
 		() => () => {
 			const isInside = paneRef.current?.contains(document.activeElement);
 			if (isInside && opener instanceof HTMLElement && opener.isConnected) opener.focus();

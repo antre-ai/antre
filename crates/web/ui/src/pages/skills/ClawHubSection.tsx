@@ -3,8 +3,10 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { useFocusInRow } from "../../components/keep-focus";
+import { RetryNotice } from "../../components/RetryNotice";
 import { RichText } from "../../components/RichText";
-import { Badge, type Tone } from "../../components/ui/Badge";
+import { Badge, StatusDot, type Tone } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { CodeBlock } from "../../components/ui/CodeBlock";
@@ -18,8 +20,9 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { formatCompact, formatRelative } from "../../format";
 import { sendRpc } from "../../helpers";
 import { hasTranslation, t } from "../../i18n";
+import { type JobEnd, useJob } from "../../outcomes";
 import { Picture } from "./Picture";
-import { failureText, INSTALL_TIMEOUT_MS, reasonOf } from "./store";
+import { fetchAllAsync, INSTALL_TIMEOUT_MS, isOff, reasonOf, type SkillSummary, skills } from "./store";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -73,8 +76,14 @@ function verdictText(verdict: string | undefined): string {
 	return hasTranslation(key) ? t(key) : verdict;
 }
 
+/** A dot, not a badge: on the notice, a badge of the same tone has no edge. */
 function Verdict({ verdict }: { verdict?: string }): VNode {
-	return <Badge tone={VERDICT_TONES[verdict ?? ""] ?? "warn"}>{verdictText(verdict)}</Badge>;
+	return (
+		<span className="flex items-center gap-2">
+			<StatusDot tone={VERDICT_TONES[verdict ?? ""] ?? "warn"} />
+			<span className="font-medium text-ink-strong">{verdictText(verdict)}</span>
+		</span>
+	);
 }
 
 function SecurityScan({ scan }: { scan: ScanData }): VNode {
@@ -168,21 +177,28 @@ function ClawHubFacts({ info, scan, result }: ClawHubFactsProps): VNode {
 	);
 }
 
-interface ClawHubDetailProps {
-	result: ClawHubResult;
-	onInstalled: () => void;
+function referenceOf({ installRef, slug }: ClawHubResult): string {
+	return installRef || slug;
 }
 
-function ClawHubDetail({ result, onInstalled }: ClawHubDetailProps): VNode {
+/** The skill that this result gave, when it is on this machine. */
+function installedFrom(result: ClawHubResult): SkillSummary | undefined {
+	const source = `clawhub:${referenceOf(result)}`;
+	return skills.value.find((skill) => skill.source === source);
+}
+
+function ClawHubDetail({ result }: { result: ClawHubResult }): VNode {
 	const { slug } = result;
-	const reference = result.installRef || slug;
+	const reference = referenceOf(result);
+	const name = result.displayName || slug;
 	const info = useSignal<ClawHubSkillInfo | null>(null);
 	const scan = useSignal<ScanData | null>(null);
 	const loading = useSignal(true);
 	const unreadable = useSignal<string | null>(null);
-	const failure = useSignal<string | null>(null);
-	const installing = useSignal(false);
-	const installed = useSignal(false);
+	const job = useJob<"install">(`skills:clawhub:${reference}`);
+	const actions = useFocusInRow();
+	const skill = installedFrom(result);
+	const installed = !!(skill || job.result);
 
 	async function load(): Promise<void> {
 		loading.value = true;
@@ -198,61 +214,49 @@ function ClawHubDetail({ result, onInstalled }: ClawHubDetailProps): VNode {
 
 	useEffect(() => void load(), []);
 
-	async function install(): Promise<void> {
-		installing.value = true;
-		failure.value = null;
+	async function install(): Promise<JobEnd> {
 		const res = await sendRpc("skills.clawhub.install", { reference }, INSTALL_TIMEOUT_MS);
-		installing.value = false;
-		if (!res?.ok) {
-			failure.value = failureText(res);
-			return;
-		}
-		installed.value = true;
-		onInstalled();
+		if (!res?.ok) return { failures: [t("skills:clawhub.installFailed", { name, error: reasonOf(res) })] };
+		await fetchAllAsync();
+		return { result: reference, news: t("skills:clawhub.installedNews", { name }) };
 	}
 
 	const owner = info.value?.owner?.handle || result.ownerHandle || "_";
 	return (
-		<div className="flex flex-col gap-3 pt-2">
-			{loading.value ? <Loading /> : null}
-			{unreadable.value && !loading.value ? (
-				<Notice
-					tone="error"
-					title={t("skills:clawhub.loadFailed")}
-					actions={
-						<Button size="sm" onClick={() => void load()}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
+		<div tabIndex={-1} className="flex flex-col gap-3 pt-2 outline-none">
+			{loading.value && !unreadable.value ? <Loading /> : null}
+			{unreadable.value ? (
+				<RetryNotice title={t("skills:clawhub.loadFailed")} busy={loading.value} onRetry={() => void load()}>
 					{unreadable.value}
-				</Notice>
+				</RetryNotice>
 			) : null}
 			{info.value ? <ClawHubFacts info={info.value} scan={scan.value} result={result} /> : null}
-			{failure.value ? <Notice tone="error">{failure.value}</Notice> : null}
+			{job.failures.length ? <Notice tone="error">{job.failures[0]}</Notice> : null}
 			<div aria-live="polite" className="empty:hidden">
-				{installed.value ? (
-					<Notice tone="ok" title={t("skills:installedBadge")}>
-						{t("skills:clawhub.installedText")}
+				{installed ? (
+					<Notice tone="ok" title={t("skills:clawhub.installed")}>
+						{!skill || isOff(skill) ? t("skills:clawhub.installedText") : null}
 					</Notice>
 				) : null}
 			</div>
-			<Actions>
-				<ButtonLink size="sm" external href={`https://clawhub.ai/${owner}/${slug}`}>
-					{t("skills:clawhub.openPage")}
-				</ButtonLink>
-				{installed.value ? null : (
-					<Button
-						size="sm"
-						variant="primary"
-						busy={installing.value}
-						disabled={loading.value}
-						onClick={() => void install()}
-					>
-						{t("skills:install")}
-					</Button>
-				)}
-			</Actions>
+			<div ref={actions}>
+				<Actions>
+					<ButtonLink size="sm" external href={`https://clawhub.ai/${owner}/${slug}`}>
+						{t("skills:clawhub.openPage")}
+					</ButtonLink>
+					{installed ? null : (
+						<Button
+							size="sm"
+							variant="primary"
+							busy={!!job.working}
+							disabled={loading.value}
+							onClick={() => void job.run("install", install)}
+						>
+							{t("skills:install")}
+						</Button>
+					)}
+				</Actions>
+			</div>
 		</div>
 	);
 }
@@ -276,7 +280,7 @@ function countsText({ stars, downloads, installsAllTime: installs }: CountsProps
 		.join(" · ");
 }
 
-function ResultRow({ result, onInstalled }: { result: ClawHubResult; onInstalled: () => void }): VNode {
+function ResultRow({ result }: { result: ClawHubResult }): VNode {
 	const expanded = useSignal(false);
 	const counts = countsText(result);
 	return (
@@ -291,6 +295,7 @@ function ResultRow({ result, onInstalled }: { result: ClawHubResult; onInstalled
 					<span>{result.displayName || result.slug}</span>
 				</>
 			}
+			badges={installedFrom(result) ? <Badge tone="ok">{t("skills:clawhub.installed")}</Badge> : null}
 			meta={
 				<>
 					{result.summary ? <div>{result.summary}</div> : null}
@@ -303,14 +308,14 @@ function ResultRow({ result, onInstalled }: { result: ClawHubResult; onInstalled
 				expanded.value = !expanded.value;
 			}}
 		>
-			{expanded.value ? <ClawHubDetail result={result} onInstalled={onInstalled} /> : null}
+			{expanded.value ? <ClawHubDetail result={result} /> : null}
 		</ListRow>
 	);
 }
 
 // ── Main section ─────────────────────────────────────────────
 
-export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode {
+export function ClawHubSection(): VNode {
 	const query = useSignal("");
 	const results = useSignal<ClawHubResult[]>([]);
 	const searching = useSignal(false);
@@ -414,27 +419,15 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 				</Button>
 			</form>
 			{error.value ? (
-				<Notice
-					tone="error"
-					title={t("skills:clawhub.searchFailed")}
-					actions={
-						<Button size="sm" onClick={() => searchNow(query.value)}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
+				<RetryNotice title={t("skills:clawhub.searchFailed")} onRetry={() => searchNow(query.value)}>
 					{error.value}
-				</Notice>
+				</RetryNotice>
 			) : null}
 			{searching.value ? <Loading label={t("skills:clawhub.searching")} /> : null}
 			{results.value.length > 0 ? (
 				<List label="ClawHub">
 					{results.value.map((result) => (
-						<ResultRow
-							key={result.installRef || `${result.ownerHandle || ""}/${result.slug}`}
-							result={result}
-							onInstalled={onChanged}
-						/>
+						<ResultRow key={result.installRef || `${result.ownerHandle || ""}/${result.slug}`} result={result} />
 					))}
 				</List>
 			) : null}

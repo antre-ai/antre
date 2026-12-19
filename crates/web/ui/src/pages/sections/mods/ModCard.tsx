@@ -2,16 +2,19 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { isFocusLost, useFocusInRow } from "../../../components/keep-focus";
 import { RowFailure } from "../../../components/RowFailure";
+import { RowMenu } from "../../../components/RowMenu";
 import { Badge, type Tone } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Switch } from "../../../components/ui/Checkbox";
 import { useUniqueId } from "../../../components/ui/hooks";
 import { ListRow } from "../../../components/ui/List";
-import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
+import { contextMenuTrigger, type MenuSpec } from "../../../components/ui/Menu";
 import { confirmAction } from "../../../confirm";
 import { t } from "../../../i18n";
 import type { ModInfo } from "../../../mods/types";
+import { useFailure } from "../../../outcomes";
 import { revokeMod, setEnabled, uninstallMod } from "./api";
 import { ConsentReview } from "./ConsentReview";
 import { ModSettingsForm } from "./ModSettingsForm";
@@ -69,7 +72,7 @@ function ModFacts({ mod }: { mod: ModInfo }): VNode {
 	);
 }
 
-function problemsOf(mod: ModInfo, failure: string | null): VNode | null {
+function problemsOf(mod: ModInfo, failure?: string): VNode | null {
 	const problems = mod.dependencies.filter((dependency) => dependency.problem);
 	const error = errorText(mod);
 	if (!(problems.length || error || failure)) return null;
@@ -98,13 +101,18 @@ function reviewKey({ contentHash, consent, pendingUpdate }: ModInfo): string {
 export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps): VNode {
 	const [panel, setPanel] = useState<Panel>("none");
 	const [busy, setBusy] = useState(false);
-	const [failure, setFailure] = useState<string | null>(null);
+	const [failure, setFailure] = useFailure();
+	const actions = useFocusInRow();
 	const reviewButton = useUniqueId();
 	useEffect(() => {
 		if (!reviewing) return;
 		setPanel("review");
 		// The row can be far under the form that installed the mod.
-		document.getElementById(reviewButton)?.scrollIntoView({ block: "center" });
+		const button = document.getElementById(reviewButton);
+		button?.scrollIntoView({ block: "center" });
+		const focused = document.activeElement;
+		const isInEmptyField = focused instanceof HTMLInputElement && focused.value === "";
+		if (isFocusLost() || isInEmptyField) button?.focus({ preventScroll: true });
 	}, [reviewing]);
 	const status = statusOf(mod);
 	const granted = mod.consent.state === "granted" && mod.grantedBy !== null;
@@ -181,9 +189,9 @@ export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps)
 			}
 			meta={<ModFacts mod={mod} />}
 			error={problemsOf(mod, failure)}
-			{...contextMenuTrigger(menu)}
+			{...contextMenuTrigger(() => (busy ? null : menu()))}
 			actions={
-				<>
+				<div ref={actions} className="contents">
 					{granted && !mod.pendingUpdate ? (
 						<Switch
 							hideLabel
@@ -208,8 +216,8 @@ export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps)
 							{t("mods:settings")}
 						</Button>
 					) : null}
-					<MenuButton label={t("mods:actionsFor", { mod: mod.name })} getMenu={menu} disabled={busy} />
-				</>
+					<RowMenu label={t("mods:actionsFor", { mod: mod.name })} getMenu={menu} busy={busy} />
+				</div>
 			}
 		>
 			{panel === "none" ? null : (

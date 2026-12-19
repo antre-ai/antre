@@ -147,10 +147,12 @@ that follows `write_approval`.
   approved.
 - **History** is the ledger, newest first. Select an entry to see its diff, and
   roll it back from the pane or its menu.
-- **Skills** lists the personal skills the loop manages, with Pin and Lock
-  toggles and a link to each skill's history.
-- **Settings** edits `[learning]` in `antre.toml`. The loop reads these
-  settings at startup, so the page says when a restart is needed.
+- **Skills** lists the personal skills the loop manages. A badge says which
+  ones are pinned or locked; the menu of a skill pins it, locks it and shows
+  its history.
+- **Settings** edits `[learning]` in `antre.toml`. The model is picked from a
+  list, or typed when it is not in it. The loop reads these settings at
+  startup, so the page says when a restart is needed.
 
 Every row also opens its actions from a right-click, a long-press or its "…"
 button. When new changes are staged, a toast offers to review them, and a dot
@@ -163,7 +165,7 @@ The `learning.*` methods let a client show and act on learned changes.
 | Method | Scope | Parameters | Returns |
 |--------|-------|------------|---------|
 | `learning.status` | read | — | Switches, pending count, ledger size, last curator run, stale, pinned and locked skills |
-| `learning.pending.list` | read | — | `pending`: each change with `stale`, a unified `diff` and any `problem` |
+| `learning.pending.list` | read | — | `pending`: each change with `stale`, a unified `diff`, and any `problem` with its `conflict` (a `reason` code and its facts) |
 | `learning.pending.get` | read | `id` | One pending change |
 | `learning.pending.approve` | write | `id` | The ledger `entry` |
 | `learning.pending.reject` | write | `id`, optional `note` | `rejected: true` |
@@ -176,6 +178,10 @@ The `learning.*` methods let a client show and act on learned changes.
 | `learning.curator.run` | write | optional `dryRun` | Curator report |
 | `learning.config.get` | read | — | The saved `[learning]` `config`, and `restartRequired` when the running loop still uses older settings |
 | `learning.config.update` | write | `config`: any part of `[learning]` | Same as `learning.config.get`, after saving |
+
+A refused call has the same kind of code in `error.details`: a `reason` such as
+`credential` or `skill_locked`, and its facts. Clients use it to write the
+sentence in their own language.
 
 Each change broadcasts a `learning` event with a `kind` (`review`, `approved`,
 `rejected`, `revised`, `rolled_back`, `curator`, `consolidation`) and the

@@ -12,6 +12,7 @@ export default {
 	errors: {
 		generic: "學習服務沒有回應。",
 		load: "無法載入此清單",
+		about: "{{target}}：{{error}}",
 	},
 	// Why the server refuses a change, by the `reason` of crates/learning/src/refusal.rs.
 	reason: {
@@ -100,6 +101,7 @@ export default {
 		staleBadge: "檔案已變",
 		problem: "此變更無法依原樣套用",
 		problemBadge: "無法套用",
+		wanted: "代理想要做的變更",
 		editLabel: "此變更新增的文字",
 		rejectNote: "原因？（選填，幫助智慧體不再提出）",
 		rejectNotePlaceholder: "不準確、太具體…",

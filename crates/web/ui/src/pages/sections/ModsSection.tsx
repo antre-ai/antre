@@ -5,30 +5,34 @@
 // settings; installs from a folder on the gateway host and from the signed
 // registry.
 
+import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { useFocusAfterRemoval } from "../../components/keep-focus";
+import { RetryNotice } from "../../components/RetryNotice";
 import { Button } from "../../components/ui/Button";
 import { Actions, Card, PageHeader } from "../../components/ui/Card";
 import { TextField } from "../../components/ui/Input";
 import { List } from "../../components/ui/List";
-import { Notice } from "../../components/ui/Notice";
 import { Page, Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { onEvent } from "../../events";
 import { t } from "../../i18n";
 import type { ModInfo } from "../../mods/types";
+import { type JobEnd, useJob } from "../../outcomes";
 import { connected } from "../../signals";
-import { useFocusAfterRemoval } from "../skills/focus-after-removal";
+import { showToast } from "../../ui";
 import { installMod, listMods } from "./mods/api";
 import { ModCard } from "./mods/ModCard";
 import { RegistryPanel } from "./mods/RegistryPanel";
 
+/** What is typed in the install field. It stays while another page is open. */
+const wantedPath = signal("");
+
 export function ModsSection(): VNode {
 	const [mods, setMods] = useState<ModInfo[] | null>(null);
 	const [loadError, setLoadError] = useState<string | null>(null);
-	const [path, setPath] = useState("");
-	const [installing, setInstalling] = useState(false);
-	const [installError, setInstallError] = useState<string | null>(null);
+	const job = useJob<"install">("mods:install");
 	const [reviewId, setReviewId] = useState<string | null>(null);
 
 	const refresh = async () => {
@@ -44,19 +48,24 @@ export function ModsSection(): VNode {
 	}, [online]);
 	useEffect(() => onEvent("mods.changed", () => void refresh()), []);
 
-	const install = async () => {
-		setInstalling(true);
-		setInstallError(null);
-		const result = await installMod(path.trim());
-		setInstalling(false);
-		setInstallError(result.error ?? null);
-		if (!result.value) return;
-		setPath("");
-		setReviewId(result.value.id);
+	const install = async (path: string): Promise<JobEnd> => {
+		const { value, error } = await installMod(path);
+		// Another path can have been typed since: it stays, and is not the one that failed.
+		const isSame = wantedPath.value.trim() === path;
+		if (!value) {
+			const failure = t("mods:installFailed", { mod: path, error });
+			if (isSame) return { failures: [failure] };
+			showToast(failure, "error");
+			return {};
+		}
+		if (isSame) wantedPath.value = "";
+		setReviewId(value.id);
 		await refresh();
+		return { news: t("mods:installDone", { mod: value.id }) };
 	};
 
 	const list = useFocusAfterRemoval(mods?.length ?? 0);
+	const wanted = wantedPath.value.trim();
 	return (
 		<div className="flex-1 min-h-0 overflow-y-auto">
 			<Page>
@@ -66,24 +75,24 @@ export function ModsSection(): VNode {
 						className="flex flex-col gap-4"
 						onSubmit={(event) => {
 							event.preventDefault();
-							if (path.trim()) void install();
+							if (wanted) void job.run("install", () => install(wanted));
 						}}
 					>
 						<TextField
 							id="mod-install-path"
 							label={t("mods:installPath")}
 							hint={t("mods:installPathHint")}
-							value={path}
+							value={wantedPath.value}
 							placeholder="/path/to/mod"
 							mono
-							error={installError}
+							error={job.failures[0]}
 							onInput={(next) => {
-								setPath(next);
-								setInstallError(null);
+								wantedPath.value = next;
+								job.forget();
 							}}
 						/>
 						<Actions>
-							<Button type="submit" variant="primary" busy={installing} disabled={!path.trim()}>
+							<Button type="submit" variant="primary" busy={!!job.working} disabled={!wanted}>
 								{t("mods:install")}
 							</Button>
 						</Actions>
@@ -99,17 +108,9 @@ export function ModsSection(): VNode {
 				<Section title={t("mods:installed")}>
 					<div ref={list} tabIndex={-1} className="outline-none">
 						{loadError ? (
-							<Notice
-								tone="error"
-								title={t("mods:loadFailed")}
-								actions={
-									<Button size="sm" onClick={() => void refresh()}>
-										{t("common:actions.retry")}
-									</Button>
-								}
-							>
+							<RetryNotice title={t("mods:loadFailed")} onRetry={() => void refresh()}>
 								{loadError}
-							</Notice>
+							</RetryNotice>
 						) : null}
 						{mods === null && !loadError ? <Loading /> : null}
 						{mods?.length === 0 ? (

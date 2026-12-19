@@ -318,7 +318,7 @@ export function SkillsStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 
 			{activeTab === "categories" && <CategoriesTab />}
 			{activeTab === "repositories" && <RepositoriesTab />}
-			{activeTab === "clawhub" && <ClawHubSection onChanged={() => {}} />}
+			{activeTab === "clawhub" && <ClawHubSection />}
 
 			<div className="flex flex-wrap items-center gap-3 mt-1">
 				{onBack && (

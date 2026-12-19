@@ -2,34 +2,27 @@
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { Button } from "../../components/ui/Button";
+import { RetryNotice } from "../../components/RetryNotice";
 import { MultiChoiceCards } from "../../components/ui/ChoiceCards";
 import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { useFailures } from "../../outcomes";
 import { categoryDescription, categoryLabel } from "../../types/skill-source";
 import { categoryIcon } from "./category-icons";
 import { bundledCategories, categoriesFailure, fetchAll, fetchBundledCategories, reasonOf } from "./store";
 
 export function CategoriesTab(): VNode {
-	const toggling = useSignal<string | null>(null);
-	const failure = useSignal<string | null>(null);
+	const toggling = useSignal<string[]>([]);
+	const failures = useFailures();
 	const categories = bundledCategories.value;
 	if (categoriesFailure.value) {
 		return (
-			<Notice
-				tone="error"
-				title={t("skills:categoriesFailed")}
-				actions={
-					<Button size="sm" onClick={fetchBundledCategories}>
-						{t("common:actions.retry")}
-					</Button>
-				}
-			>
+			<RetryNotice title={t("skills:categoriesFailed")} onRetry={fetchBundledCategories}>
 				{categoriesFailure.value}
-			</Notice>
+			</RetryNotice>
 		);
 	}
 	if (!categories) return <Loading block />;
@@ -38,14 +31,14 @@ export function CategoriesTab(): VNode {
 	const on = categories.filter((category) => category.enabled).map((category) => category.name);
 
 	async function toggle(name: string): Promise<void> {
-		if (toggling.value) return;
+		if (toggling.value.includes(name)) return;
 		const enabled = !on.includes(name);
-		toggling.value = name;
-		failure.value = null;
+		toggling.value = [...toggling.value, name];
+		failures.set(name, null);
 		const res = await sendRpc("skills.bundled.toggle_category", { category: name, enabled });
-		toggling.value = null;
+		toggling.value = toggling.value.filter((other) => other !== name);
 		if (!res?.ok) {
-			failure.value = t("skills:categoryFailed", { name: categoryLabel(name), error: reasonOf(res) });
+			failures.set(name, t("skills:categoryFailed", { name: categoryLabel(name), error: reasonOf(res) }));
 			return;
 		}
 		bundledCategories.value =
@@ -66,7 +59,13 @@ export function CategoriesTab(): VNode {
 			}
 			hint={t("skills:bundledDescription")}
 		>
-			{failure.value ? <Notice tone="error">{failure.value}</Notice> : null}
+			{failures.lines.length ? (
+				<Notice tone="error">
+					{failures.lines.map((line) => (
+						<div key={line}>{line}</div>
+					))}
+				</Notice>
+			) : null}
 			<MultiChoiceCards
 				label={t("skills:bundledTitle")}
 				options={categories.map(({ name, count }) => ({
@@ -74,7 +73,7 @@ export function CategoriesTab(): VNode {
 					title: `${categoryLabel(name)} (${count})`,
 					meta: categoryDescription(name),
 					icon: categoryIcon(name),
-					busy: toggling.value === name,
+					busy: toggling.value.includes(name),
 				}))}
 				values={on}
 				onChange={(_names, toggled) => void toggle(toggled)}

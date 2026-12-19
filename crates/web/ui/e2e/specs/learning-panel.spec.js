@@ -238,6 +238,60 @@ test.describe("Learned changes panel", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("closing the pane of a change gives the focus back to what opened it", async ({ page }) => {
+		const file = uniqueNote();
+		seedPending({ file, text: "- One.", reason: "one" });
+		const pageErrors = await navigateAndWait(page, "/settings/learning");
+		await waitForWsConnected(page);
+		const row = rowFor(reviewList(page), file);
+		const name = row.getByRole("button", { name: new RegExp(`^${escapeRegExp(file)}`) });
+		const actions = row.getByRole("button", { name: `Actions for ${file}`, exact: true });
+		const detail = pane(page, file);
+
+		await name.click();
+		await detail.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(detail).toHaveCount(0);
+		await expect(name).toBeFocused();
+
+		await actions.click();
+		await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+		await expect(detail.getByRole("textbox")).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(detail).toHaveCount(0);
+		await expect(actions).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the answer about one change leaves the pane of another one as it is", async ({ page }) => {
+		const [approved, edited] = [uniqueNote(), uniqueNote()];
+		const id = seedPending({ file: approved, text: "- One.", reason: "one" });
+		seedPending({ file: edited, text: "- Two.", reason: "two" });
+		await holdAnswers(page, "learning.pending.approve");
+		const pageErrors = await navigateAndWait(page, "/settings/learning");
+		await waitForWsConnected(page);
+		const choose = async (file, name) => {
+			await rowFor(reviewList(page), file)
+				.getByRole("button", { name: `Actions for ${file}`, exact: true })
+				.click();
+			await page.getByRole("menuitem", { name, exact: true }).click();
+		};
+		await page.evaluate(() => {
+			window.__holding = true;
+		});
+		await choose(approved, "Approve");
+		await choose(edited, "Edit");
+		const editor = pane(page, edited).getByRole("textbox", { name: "Text the change adds", exact: true });
+		await editor.fill("- Two, in better words.");
+		await expect.poll(() => page.evaluate((key) => window.__heldAnswers.has(key), id)).toBe(true);
+		await page.evaluate((key) => window.__heldAnswers.get(key)(), id);
+
+		await expect(page.getByText("Change applied.", { exact: true })).toBeVisible();
+		await expect(rowFor(reviewList(page), approved)).toHaveCount(0);
+		await expect(editor).toHaveValue("- Two, in better words.");
+		await expect(editor).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("an edit the guard refuses keeps the change as proposed", async ({ page }) => {
 		const file = uniqueNote();
 		seedPending({ file, text: "- Deploys run on Fridays.", reason: "habit" });
@@ -429,6 +483,9 @@ test.describe("Learned changes panel in French", () => {
 		const problem = pane(page, lost).getByRole("alert");
 		await expect(problem).toContainText("Ce changement ne peut pas s’appliquer tel quel");
 		await expect(problem).toContainText("Le fichier n’existe plus.");
+		const wanted = pane(page, lost).getByRole("figure", { name: "Ce que l’agent voulait changer", exact: true });
+		await expect(wanted).toContainText("-absent");
+		await expect(wanted).toContainText("+- Autre.");
 		await expect(pane(page, lost).getByRole("button", { name: "Approuver", exact: true })).toHaveAttribute(
 			"aria-disabled",
 			"true",
@@ -442,6 +499,25 @@ test.describe("Learned changes panel in French", () => {
 		await editor.fill("-----BEGIN RSA PRIVATE KEY----- abc");
 		await pane(page, file).getByRole("button", { name: "Enregistrer", exact: true }).click();
 		await expect(editor).toHaveAccessibleDescription(/Le texte semble contenir un mot de passe ou une clé/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("going back to the version before a change never reads as cancelling", async ({ page }) => {
+		const file = uniqueNote();
+		const id = seedPending({ file, text: "- Les livraisons partent de main.", reason: "fait" });
+		const pageErrors = await navigateAndWait(page, "/settings/learning/history");
+		await waitForWsConnected(page);
+		await expectRpcOk(page, "learning.pending.approve", { id });
+		const row = rowFor(page.getByRole("list", { name: "Changements effectués", exact: true }), file);
+		await row.getByRole("button", { name: `Actions pour ${file}`, exact: true }).click();
+		await page.getByRole("menuitem", { name: "Rétablir la version précédente", exact: true }).click();
+		const dialog = page.getByRole("alertdialog", {
+			name: `Rétablir la version précédente de ${file}\u00a0?`,
+			exact: true,
+		});
+		await dialog.getByRole("button", { name: "Rétablir la version précédente", exact: true }).click();
+		await expect(page.getByText("Version précédente rétablie.", { exact: true })).toBeVisible();
+		expect(fs.existsSync(path.join(dataDir, file))).toBe(false);
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -8,6 +8,7 @@ import { List, ListRow } from "../../../components/ui/List";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { t, useTranslation } from "../../../i18n";
+import { useFailures } from "../../../outcomes";
 import { type LearningStatus, learningApi, learningRevision } from "../../../stores/learning-store";
 import { SkillSource } from "../../../types/skill-source";
 import { LearningFailure } from "./LearningFailure";
@@ -48,7 +49,7 @@ export function SkillsTab({ onShowHistory }: SkillsTabProps): VNode {
 	const { t } = useTranslation("learning");
 	const [rows, setRows] = useState<SkillRow[] | null>(null);
 	const [error, setError] = useState("");
-	const [failure, setFailure] = useState<{ name: string; text: string } | null>(null);
+	const failures = useFailures();
 	const revision = learningRevision.value;
 
 	const load = useCallback(() => {
@@ -63,14 +64,15 @@ export function SkillsTab({ onShowHistory }: SkillsTabProps): VNode {
 	useEffect(load, [load, revision]);
 
 	const setFlag = async (row: SkillRow, flag: "pinned" | "locked", value: boolean) => {
-		setFailure(null);
+		failures.set(row.name, null);
 		try {
 			await learningApi.setSkill(row.name, { [flag]: value });
 			setRows(
 				(current) => current?.map((item) => (item.name === row.name ? { ...item, [flag]: value } : item)) ?? null,
 			);
 		} catch (err) {
-			setFailure({ name: row.name, text: (err as Error).message });
+			const { message } = err as Error;
+			failures.set(row.name, message, t("errors.about", { target: row.name, error: message }));
 		}
 	};
 
@@ -112,22 +114,25 @@ export function SkillsTab({ onShowHistory }: SkillsTabProps): VNode {
 				<EmptyState icon="book" title={t("skills.empty")} />
 			) : (
 				<List label={t("skills.listLabel")}>
-					{rows.map((row) => (
-						<ListRow
-							key={row.name}
-							title={row.name}
-							badges={
-								<>
-									{row.pinned ? <Badge icon="pin">{t("skills.pinned")}</Badge> : null}
-									{row.locked ? <Badge icon="lock">{t("skills.locked")}</Badge> : null}
-									{row.stale ? <Badge tone="warn">{t("skills.staleBadge")}</Badge> : null}
-								</>
-							}
-							error={failure?.name === row.name ? <RowFailure lines={[failure.text]} /> : null}
-							actions={<MenuButton label={t("skills.menuLabel", { skill: row.name })} getMenu={() => menuFor(row)} />}
-							{...contextMenuTrigger(() => menuFor(row))}
-						/>
-					))}
+					{rows.map((row) => {
+						const failure = failures.of(row.name);
+						return (
+							<ListRow
+								key={row.name}
+								title={row.name}
+								badges={
+									<>
+										{row.pinned ? <Badge icon="pin">{t("skills.pinned")}</Badge> : null}
+										{row.locked ? <Badge icon="lock">{t("skills.locked")}</Badge> : null}
+										{row.stale ? <Badge tone="warn">{t("skills.staleBadge")}</Badge> : null}
+									</>
+								}
+								error={failure ? <RowFailure lines={[failure]} /> : null}
+								actions={<MenuButton label={t("skills.menuLabel", { skill: row.name })} getMenu={() => menuFor(row)} />}
+								{...contextMenuTrigger(() => menuFor(row))}
+							/>
+						);
+					})}
 				</List>
 			)}
 		</div>

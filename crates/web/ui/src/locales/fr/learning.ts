@@ -13,6 +13,7 @@ export default {
 	errors: {
 		generic: "Le service d’apprentissage n’a pas répondu.",
 		load: "Cette liste n’a pas pu être chargée",
+		about: "{{target}} : {{error}}",
 	},
 	// Why the server refuses a change, by the `reason` of crates/learning/src/refusal.rs.
 	reason: {
@@ -54,7 +55,7 @@ export default {
 		skillExists: "Il y a déjà une compétence dans {{target}}.",
 		rollbackOfRollback: "Une annulation ne s’annule pas. Approuvez de nouveau le changement.",
 		alreadyRolledBack: "Ce changement a déjà été annulé.",
-		changedSince: "{{target}} a encore changé ensuite. Annulez d’abord les changements plus récents.",
+		changedSince: "{{target}} a encore changé ensuite. Revenez d’abord sur les changements plus récents.",
 		snapshotCorrupt: "La copie enregistrée de ce fichier est abîmée : elle ne peut pas être rétablie.",
 	},
 	notify: {
@@ -103,6 +104,7 @@ export default {
 		staleBadge: "Fichier modifié",
 		problem: "Ce changement ne peut pas s’appliquer tel quel",
 		problemBadge: "Inapplicable",
+		wanted: "Ce que l’agent voulait changer",
 		editLabel: "Texte ajouté par le changement",
 		rejectNote: "Pourquoi ? (facultatif, évite que l’agent le repropose)",
 		rejectNotePlaceholder: "Inexact, trop précis…",
@@ -115,12 +117,12 @@ export default {
 		menuLabel: "Actions pour {{target}}",
 		empty: "Aucun changement appris pour l’instant",
 		viewDiff: "Voir les modifications",
-		rollback: "Annuler ce changement",
+		rollback: "Rétablir la version précédente",
 		cannotRollback: "Déjà annulé, ou c’est lui-même une annulation.",
-		confirmRollback: "Annuler ce changement sur {{target}} ?",
+		confirmRollback: "Rétablir la version précédente de {{target}} ?",
 		confirmRollbackText: "Le fichier revient à son état précédent.",
 		rollbackReason: "Annulé depuis le panneau d’apprentissage",
-		rolledBack: "Changement annulé.",
+		rolledBack: "Version précédente rétablie.",
 		revertedBadge: "Annulé",
 		revertedNote: "Ce changement a été annulé.",
 		approved: "approuvé par vous",

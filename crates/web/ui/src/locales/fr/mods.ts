@@ -8,6 +8,8 @@ export default {
 	noneText: "Installez-en un depuis un dossier ou depuis le registre.",
 	loadFailed: "Les mods n’ont pas pu être chargés",
 	install: "Installer",
+	installFailed: "{{mod}} n’a pas été installé : {{error}}",
+	installDone: "Le mod {{mod}} est installé. Examinez ses permissions.",
 	installPath: "Installer depuis un dossier",
 	installPathHint:
 		"Chemin absolu sur la machine qui fait tourner Antre. Le mod reste désactivé tant que vous n’avez pas approuvé ses permissions.",
@@ -19,7 +21,7 @@ export default {
 	revoke: "Révoquer les permissions",
 	revokeConfirm: "Révoquer les permissions de {{mod}} ?",
 	revokeText:
-		"Le mod et ceux qui en dépendent s’arrêtent aussitôt et restent désactivés jusqu’à ce que vous approuviez de nouveau ses permissions. Ses réglages et ses données sont conservés.",
+		"Le mod et ceux qui en dépendent s’arrêtent aussitôt. Si vous approuvez de nouveau ses permissions, lui seul est réactivé : vous devrez réactiver les autres vous-même. Ses réglages et ses données sont conservés.",
 	uninstall: "Désinstaller",
 	uninstallConfirm: "Désinstaller {{mod}} ?",
 	uninstallText:
@@ -127,6 +129,7 @@ export default {
 		installed: "Installé",
 		update: "Mettre à jour",
 		updateAvailable: "{{id}} : {{installed}} → {{available}}",
+		updateFailed: "{{mod}} n’a pas été mis à jour : {{error}}",
 		stale:
 			"L’index du registre a expiré le {{expires}}. Les mods installés continuent de fonctionner ; installations et mises à jour attendent un index à jour.",
 		staleBlocks: "L’index du registre a expiré",
