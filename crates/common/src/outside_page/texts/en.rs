@@ -81,7 +81,7 @@ pub(super) const TEXTS: Texts = Texts {
         close_image: "Close the image",
         play: "Play",
         pause: "Pause",
-        copy_code: "Copy code",
+        copy_code: "Copy the code",
         copy: "Copy",
         copied: "Copied",
         copy_failed: "The browser refused to copy. Select the text and copy it yourself.",

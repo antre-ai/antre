@@ -266,7 +266,7 @@ test.describe("Chat quick wins", () => {
 		const button = page
 			.locator("#messages pre.code-block")
 			.last()
-			.getByRole("button", { name: "Copy code", exact: true });
+			.getByRole("button", { name: "Copy the code", exact: true });
 		await expect(button).toHaveCount(1);
 		await button.click();
 		await expect(button).toHaveText("Copied");

@@ -132,7 +132,7 @@ test.describe("Shared conversation", () => {
 	test("copies a code block", async ({ page, context }) => {
 		await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 		await page.goto(await share(page, [PLAN]));
-		const copy = page.getByRole("button", { name: "Copy code", exact: true });
+		const copy = page.getByRole("button", { name: "Copy the code", exact: true });
 		await copy.click();
 		await expect(copy).toHaveText("Copied");
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("const answer = 42;");
@@ -338,7 +338,7 @@ test.describe("Shared conversation", () => {
 			["fr", "2 vues", "Thème", "Copier le code"],
 			["zh", "3 次查看", "主题", "复制代码"],
 			["zh-TW", "4 次瀏覽", "主題", "複製程式碼"],
-			["en", "5 views", "Theme", "Copy code"],
+			["en", "5 views", "Theme", "Copy the code"],
 		]) {
 			await setLanguage(page, language);
 			await page.goto(path);

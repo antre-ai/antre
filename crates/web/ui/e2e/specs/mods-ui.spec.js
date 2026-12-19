@@ -314,8 +314,8 @@ test.describe("App-drawn mod UI", () => {
 		);
 		await expect(panel.getByText("<b>tags</b>")).toBeVisible();
 		await expect(panel.locator("pre code")).toHaveText("<h1>![x](y)</h1>");
-		await panel.getByRole("button", { name: "Copy code", exact: true }).click();
-		await expect(panel.getByRole("button", { name: "Copy code", exact: true })).toHaveText("Copied");
+		await panel.getByRole("button", { name: "Copy the code", exact: true }).click();
+		await expect(panel.getByRole("button", { name: "Copy the code", exact: true })).toHaveText("Copied");
 		await expect(panel.getByRole("button")).toHaveCount(1);
 		await expect(panel.locator("img, iframe, b")).toHaveCount(0);
 		expect(asked.filter((url) => url.includes("example.com"))).toEqual([]);
