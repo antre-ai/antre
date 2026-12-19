@@ -1,7 +1,7 @@
 // One row per agent, sub-agent and mode.
 
 import type { VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { CodeBlock } from "../../components/ui/CodeBlock";
@@ -66,6 +66,15 @@ export function AgentRow({ agent, isDefault, onEdit, onDelete, onSetDefault }: A
 			onSelect: () => onDelete(agent),
 		});
 	}
+	const hasMenu = menu.length > 0;
+	const hadMenu = useRef(hasMenu);
+	useLayoutEffect(() => {
+		// The main agent has no action left once it is the default: its menu goes, and the focus with it.
+		if (hadMenu.current && !hasMenu && document.activeElement === document.body) {
+			document.querySelector<HTMLElement>(`[data-agent-id="${agent.id}"] [data-opens="edit"]`)?.focus();
+		}
+		hadMenu.current = hasMenu;
+	}, [hasMenu]);
 	return (
 		<ListRow
 			data-agent-id={agent.id}

@@ -1,6 +1,12 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
-const { mockRpcs } = require("../account-mocks");
+const {
+	expectNoPageHorizontalOverflow,
+	expectRpcOk,
+	navigateAndWait,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
+const { lateAnswer, mockRpcs } = require("../account-mocks");
 const { chooseRowAction } = require("../row-menu");
 
 const AGENTS = {
@@ -12,6 +18,16 @@ const AGENTS = {
 };
 const PRESET = { id: "reader", name: "Reader", provenance: "custom", deletable: true };
 const CODEX = { kind: "codex", name: "Codex", installed: true, isAcp: false };
+const MINE = {
+	kind: "acp",
+	agentId: "mine",
+	name: "Mine",
+	installed: true,
+	isAcp: true,
+	custom: true,
+	command: "/opt/homebrew/bin/npx",
+	args: ["-y", "@example/a-coding-agent-with-a-long-name", "--permission-mode", "plan"],
+};
 const KIMI = { kind: "acp-kimi", name: "Kimi", installed: false, isAcp: true };
 
 async function open(page, handlers, options) {
@@ -68,6 +84,13 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await expect(group("Not installed")).toHaveText([/Kimi/]);
 		await expect(group("Not installed").getByRole("button", { name: "New session", exact: true })).toHaveCount(0);
 
+		// A refresh that fails says so above the agents already known.
+		locked = true;
+		await page.getByRole("tab", { name: /^Sub-agents/ }).click();
+		await page.getByRole("tab", { name: "Coding agents", exact: true }).click();
+		await expect(panel.getByText("Could not load the agents: codex did not answer", { exact: true })).toBeVisible();
+		await expect(group("Installed")).toHaveText([/Codex/]);
+
 		await page.getByRole("button", { name: "Add ACP agent", exact: true }).click();
 		const form = page.getByRole("dialog", { name: "Add an ACP agent", exact: true });
 		const add = form.getByRole("button", { name: "Add the agent", exact: true });
@@ -80,6 +103,20 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await add.click();
 		await expect(form.getByRole("alert")).toHaveText("Could not add the agent: disk is full");
 		await expect(form.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Mine");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("on a phone, an added agent shows its whole launch command", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await open(page, { "external_agents.list": [MINE] });
+		await page.getByRole("tab", { name: "Coding agents", exact: true }).click();
+		const row = page.getByRole("tabpanel").getByRole("listitem").filter({ hasText: "Mine" });
+		const command = row.getByText([MINE.command, ...MINE.args].join(" "), { exact: true });
+		await expect(command).toBeVisible();
+		const cut = await command.evaluate((element) => element.scrollWidth > element.parentElement.clientWidth);
+		expect(cut).toBe(false);
+		await expectNoPageHorizontalOverflow(page, "coding agents");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -163,6 +200,183 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await expect(page.getByRole("alert")).toHaveText("The agent is saved, but not its soul: disk is full");
 		await page.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(page.locator('[data-agent-id="poet"]')).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the fields of an agent wait for its values, and what is typed stays", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const soul = lateAnswer();
+		const settings = lateAnswer();
+		const mainSoul = lateAnswer();
+		await open(page, {
+			"agents.list": AGENTS,
+			"agents.identity.get": ({ agent_id }) => (agent_id === "writer" ? soul.answer : mainSoul.answer),
+			"agents.preset.get": () => settings.answer,
+		});
+		await waitForWsConnected(page);
+		await page.locator('[data-agent-id="writer"]').getByRole("button", { name: "Edit", exact: true }).click();
+		const soulField = page.getByRole("textbox", { name: "Soul", exact: true });
+		const skills = page.getByRole("textbox", { name: "Allowed skills", exact: true });
+		const toml = page.getByRole("textbox", { name: "Advanced TOML", exact: true });
+		await expect(soulField).toBeDisabled();
+		await page.getByText("Capabilities", { exact: true }).click();
+		await page.getByText("Advanced TOML", { exact: true }).first().click();
+		for (const field of [
+			skills,
+			page.getByRole("textbox", { name: "Denied skills", exact: true }),
+			page.getByRole("combobox", { name: "Sandbox", exact: true }),
+			page.getByRole("radio", { name: "Only selected", exact: true }),
+			toml,
+		]) {
+			await expect(field).toBeDisabled();
+		}
+		soul.give({ soul: "Old soul" });
+		await expect(soulField).toHaveValue("Old soul");
+		await soulField.fill("My new soul");
+		await expect(skills).toBeDisabled();
+		settings.give({ toml: "timeout_secs = 45", fields: { skills: { allow: ["reading"] } } });
+		await expect(skills).toBeEnabled();
+		await expect(skills).toHaveValue("reading");
+		await expect(toml).toHaveValue("timeout_secs = 45");
+		await expect(soulField).toHaveValue("My new soul");
+		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+
+		// A new agent has nothing to lose: its soul can be written at once.
+		await page.getByRole("button", { name: "New agent", exact: true }).click();
+		await soulField.fill("You write verses.");
+		mainSoul.give({ soul: "Soul of the main agent" });
+		// This answer comes after the one that was late.
+		await expectRpcOk(page, "agents.list", {});
+		await expect(soulField).toHaveValue("You write verses.");
+		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+		await page.getByRole("button", { name: "New agent", exact: true }).click();
+		await expect(soulField).toHaveValue("Soul of the main agent");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a soul that cannot be read is said, and is not replaced", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let locked = true;
+		const rpc = await open(page, {
+			"agents.list": AGENTS,
+			"agents.identity.get": () => (locked ? { __error: "disk is full" } : { soul: "Old soul" }),
+			"agents.identity.update_soul": { ok: true },
+			"agents.preset.get": { toml: "", fields: {} },
+			"agents.update": { ok: true },
+		});
+		await waitForWsConnected(page);
+		const edit = page.locator('[data-agent-id="writer"]').getByRole("button", { name: "Edit", exact: true });
+		await edit.click();
+		await expect(
+			page.getByText("Could not load the settings of this agent: disk is full", { exact: true }),
+		).toBeVisible();
+		const soulField = page.getByRole("textbox", { name: "Soul", exact: true });
+		await expect(soulField).toBeDisabled();
+		await page.getByRole("textbox", { name: "Name", exact: true }).fill("Poet");
+		locked = false;
+		await page.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(soulField).toHaveValue("Old soul");
+		await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Poet");
+		locked = true;
+		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+		await edit.click();
+		await expect(soulField).toBeDisabled();
+		await page.getByRole("button", { name: "Save the agent", exact: true }).click();
+		await expect(edit).toBeFocused();
+		expect(rpc.params("agents.update")).toHaveLength(1);
+		expect(rpc.params("agents.identity.update_soul")).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the TOML of a sub-agent waits for its text, and does not drop the other fields", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let locked = true;
+		const saved = lateAnswer();
+		const rpc = await open(page, {
+			"agents.list": AGENTS,
+			"agents.presets_list": { presets: [PRESET] },
+			"agents.preset.get": () => (locked ? { __error: "disk is full" } : saved.answer),
+			"agents.preset.update": { ok: true },
+			"agents.preset.create": { ok: true },
+		});
+		await waitForWsConnected(page);
+		await page.getByRole("tab", { name: /Sub-agents/ }).click();
+		await chooseRowAction(page, "Reader", "Edit");
+		// Said at the top of the form, not in the folded part.
+		await expect(
+			page.getByText("Could not load the TOML of this sub-agent: disk is full", { exact: true }),
+		).toBeVisible();
+		const toml = page.getByRole("textbox", { name: "Advanced TOML", exact: true });
+		const name = page.getByRole("textbox", { name: "Name", exact: true });
+		await page.getByText("Advanced TOML", { exact: true }).first().click();
+		await expect(toml).toBeDisabled();
+		locked = false;
+		await page.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(toml).toBeDisabled();
+		await name.fill("Close reader");
+		saved.give({ toml: "timeout_secs = 45" });
+		await expect(toml).toHaveValue("timeout_secs = 45");
+		await toml.fill("timeout_secs = 90");
+		await page.getByRole("button", { name: "Save the sub-agent", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Actions for Reader", exact: true })).toBeFocused();
+		expect(rpc.params("agents.preset.update")).toEqual([
+			{ id: "reader", toml: "timeout_secs = 90" },
+			{ id: "reader", name: "Close reader" },
+		]);
+
+		await page.getByRole("button", { name: "New sub-agent", exact: true }).click();
+		await page.getByRole("textbox", { name: "ID", exact: true }).fill("critic");
+		await name.fill("Critic");
+		await page.getByText("Advanced TOML", { exact: true }).first().click();
+		await toml.fill("timeout_secs = 30");
+		await page.getByRole("button", { name: "Create the sub-agent", exact: true }).click();
+		await expect(page.getByRole("button", { name: "New sub-agent", exact: true })).toBeFocused();
+		expect(rpc.params("agents.preset.create")).toEqual([{ id: "critic", toml: "timeout_secs = 30" }]);
+		expect(rpc.params("agents.preset.update")[2]).toEqual({ id: "critic", name: "Critic" });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a refresh that fails keeps the agents on screen", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let locked = false;
+		await open(page, {
+			"agents.list": () => (locked ? { __error: "database is locked" } : AGENTS),
+			"agents.set_default": () => {
+				locked = true;
+				return { ok: true };
+			},
+		});
+		await waitForWsConnected(page);
+		await chooseRowAction(page, "Writer", "Set as default");
+		const panel = page.getByRole("tabpanel");
+		await expect(panel.getByText("Could not load the agents: database is locked", { exact: true })).toBeVisible();
+		await expect(panel.getByRole("listitem")).toHaveCount(2);
+		await expect(panel.getByRole("listitem").filter({ hasText: "Default" })).toHaveText([/Writer/]);
+		locked = false;
+		await panel.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(panel.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+		await expect(panel.getByRole("listitem")).toHaveCount(2);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the main agent keeps the focus when its menu goes", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let defaultId = "writer";
+		await open(page, {
+			"agents.list": () => ({
+				default_id: defaultId,
+				agents: AGENTS.agents.map((agent) => ({ ...agent, is_default: agent.id === defaultId })),
+			}),
+			"agents.set_default": ({ id }) => {
+				defaultId = id;
+				return { ok: true };
+			},
+		});
+		await waitForWsConnected(page);
+		const main = page.locator('[data-agent-id="main"]');
+		await chooseRowAction(page, "Main", "Set as default");
+		await expect(main.getByRole("button", { name: "Actions for Main", exact: true })).toHaveCount(0);
+		await expect(main.getByRole("button", { name: "Edit", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 

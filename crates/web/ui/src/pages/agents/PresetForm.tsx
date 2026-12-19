@@ -1,7 +1,7 @@
 // Creates or edits a sub-agent: the role an agent gives to the work it delegates.
 
 import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { AccountSelect } from "../../components/AccountSelect";
 import { Button } from "../../components/ui/Button";
 import { Actions, PageHeader } from "../../components/ui/Card";
@@ -9,7 +9,7 @@ import { Checkbox } from "../../components/ui/Checkbox";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { EmojiField } from "../../components/ui/EmojiField";
 import { TextField } from "../../components/ui/Input";
-import { FormMessage } from "../../components/ui/Notice";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { SaveButton } from "../../components/ui/SaveButton";
 import { TextAreaField } from "../../components/ui/Textarea";
@@ -17,8 +17,10 @@ import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { refusalReason } from "../../rpc-error";
 import { keepAccount } from "../../stores/account-store";
+import type { RpcResponse } from "../../types";
 import { type AgentCompaction, AgentCompactionFields } from "./AgentCompactionFields";
-import type { ConfigPreset, PresetFields } from "./agent-types";
+import { askAgain } from "./agent-rpc";
+import type { ConfigPreset } from "./agent-types";
 import { presetText } from "./built-in-text";
 import { PRESET_TOML_PLACEHOLDER, parseCsvList, toAgentId } from "./preset-toml";
 
@@ -52,29 +54,64 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 	const [delegateOnly, setDelegateOnly] = useState(preset?.delegate_only ?? false);
 	const [advancedToml, setAdvancedToml] = useState("");
 	const [advancedDirty, setAdvancedDirty] = useState(false);
-	const [tomlError, setTomlError] = useState<string | null>(null);
+	// What is typed before the saved TOML is here would replace it.
+	const [tomlLoaded, setTomlLoaded] = useState(!isEdit);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [loads, setLoads] = useState(0);
+	// Once the sub-agent is there, sending the form again changes it: a second creation would be refused.
+	const [created, setCreated] = useState(isEdit);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [missing, setMissing] = useState<"id" | "name" | null>(null);
 
+	const fields = {
+		name,
+		emoji,
+		theme,
+		description,
+		model,
+		account,
+		compaction_model: compaction.model,
+		compaction_account: compaction.account,
+		compaction_instructions: compaction.instructions,
+		system_prompt_suffix: systemPrompt,
+		tools_allow: parseCsvList(toolsAllow),
+		tools_deny: parseCsvList(toolsDeny),
+		delegate_only: delegateOnly,
+	};
+	const initialFields = useRef(fields);
+
 	useEffect(() => {
-		if (!preset?.id) return;
-		sendRpc("agents.preset.get", { id: preset.id }).then((res) => {
+		if (tomlLoaded) return;
+		askAgain<{ toml?: string }>("agents.preset.get", { id: preset?.id }).then((res) => {
 			if (!res?.ok) {
-				setTomlError(t("agents:page.tomlFailed", { error: refusalReason(res?.error) }));
+				setLoadError(t("agents:page.tomlFailed", { error: refusalReason(res?.error) }));
 				return;
 			}
-			const payload = res.payload as { toml?: string; fields?: PresetFields };
-			if (payload.toml) setAdvancedToml(payload.toml);
+			setAdvancedToml(res.payload?.toml ?? "");
+			setTomlLoaded(true);
 		});
-	}, [preset?.id]);
+	}, [loads]);
+
+	/** The server takes a TOML or fields, never both: the TOML goes first, then the fields changed here. */
+	async function send(presetId: string): Promise<RpcResponse> {
+		const method = created ? "agents.preset.update" : "agents.preset.create";
+		if (!(advancedDirty && advancedToml.trim())) return sendRpc(method, { id: presetId, ...fields });
+		const res = await sendRpc(method, { id: presetId, toml: advancedToml });
+		if (!res?.ok) return res;
+		setCreated(true);
+		const saved: Record<string, unknown> = initialFields.current;
+		const changed = Object.entries(fields).filter(([key, value]) => String(value) !== String(saved[key]));
+		if (changed.length === 0) return res;
+		return sendRpc("agents.preset.update", { id: presetId, ...Object.fromEntries(changed) });
+	}
 
 	function ask(field: "id" | "name"): void {
 		setMissing(field);
 		document.getElementById(field === "id" ? ID_FIELD : NAME_FIELD)?.focus();
 	}
 
-	function onSubmit(event: Event): void {
+	async function onSubmit(event: Event): Promise<void> {
 		event.preventDefault();
 		setError(null);
 		const trimmedId = id.trim();
@@ -87,34 +124,19 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 			return;
 		}
 		setSaving(true);
-		const method = isEdit ? "agents.preset.update" : "agents.preset.create";
-		const params =
-			advancedDirty && advancedToml.trim()
-				? { id: trimmedId, toml: advancedToml }
-				: {
-						id: trimmedId,
-						name,
-						emoji,
-						theme,
-						description,
-						model,
-						account,
-						compaction_model: compaction.model,
-						compaction_account: compaction.account,
-						compaction_instructions: compaction.instructions,
-						system_prompt_suffix: systemPrompt,
-						tools_allow: parseCsvList(toolsAllow),
-						tools_deny: parseCsvList(toolsDeny),
-						delegate_only: delegateOnly,
-					};
-		sendRpc(method, params).then((res) => {
-			setSaving(false);
-			if (!res?.ok) {
-				setError(t("agents:page.saveSubAgentFailed", { error: refusalReason(res?.error) }));
-				return;
-			}
-			onSave();
-		});
+		const res = await send(trimmedId);
+		setSaving(false);
+		if (!res?.ok) {
+			setError(t("agents:page.saveSubAgentFailed", { error: refusalReason(res?.error) }));
+			return;
+		}
+		onSave();
+	}
+
+	function leave(): void {
+		// Created, but not all of it: the list does not know the sub-agent yet.
+		if (created && !isEdit) onSave();
+		else onCancel();
 	}
 
 	return (
@@ -125,9 +147,27 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 						? t("agents:page.editTitle", { name: presetText(preset).name || preset.id })
 						: t("agents:page.newSubAgent")
 				}
-				onBack={onCancel}
+				onBack={leave}
 			/>
-			<form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+			{loadError ? (
+				<Notice
+					tone="error"
+					actions={
+						<Button
+							size="sm"
+							onClick={() => {
+								setLoadError(null);
+								setLoads(loads + 1);
+							}}
+						>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{loadError}
+				</Notice>
+			) : null}
+			<form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
 				<TextField
 					id={ID_FIELD}
 					label={t("agents:page.idLabel")}
@@ -135,7 +175,7 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 					error={missing === "id" ? t("agents:page.idRequired") : undefined}
 					required
 					value={id}
-					disabled={isEdit}
+					disabled={created}
 					onInput={(next) => {
 						setId(toAgentId(next));
 						setMissing(null);
@@ -221,22 +261,21 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 					<TextAreaField
 						label={t("agents:page.advancedToml")}
 						hideLabel
-						error={tomlError}
 						value={advancedToml}
 						onInput={(next) => {
 							setAdvancedDirty(true);
-							setTomlError(null);
 							setAdvancedToml(next);
 						}}
-						placeholder={PRESET_TOML_PLACEHOLDER}
+						placeholder={tomlLoaded ? PRESET_TOML_PLACEHOLDER : t("common:status.loading")}
 						rows={8}
 						mono
+						disabled={!tomlLoaded}
 					/>
 				</Disclosure>
 
 				<Actions align="end">
 					<FormMessage error={error} />
-					<Button onClick={onCancel}>{t("common:actions.cancel")}</Button>
+					<Button onClick={leave}>{t("common:actions.cancel")}</Button>
 					<SaveButton
 						type="submit"
 						saving={saving}

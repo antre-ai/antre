@@ -54,11 +54,15 @@ export function teardownAgents(): void {
 	containerRef = null;
 }
 
-/** A list of the server: null while it is not known. */
+/** A list of the server. */
 interface Loaded<T> {
+	/** Null while it is not known. */
 	items: T[] | null;
+	/** Why the last call failed: the items are then older. */
 	error: string | null;
 }
+
+type Update<T> = (change: (list: Loaded<T>) => Loaded<T>) => void;
 
 const NOT_LOADED = { items: null, error: null };
 
@@ -85,11 +89,8 @@ function AgentList<T>({ intro, items, error, onRetry, children }: AgentListProps
 				>
 					{error}
 				</Notice>
-			) : items === null ? (
-				<Loading />
-			) : (
-				children(items)
-			)}
+			) : null}
+			{items ? children(items) : error ? null : <Loading />}
 		</div>
 	);
 }
@@ -109,10 +110,14 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	const presetFocus = useRowFocus((presets.items ?? []).map((preset) => preset.id));
 	const backTo = useFocusBack(!!(editing || editingPreset));
 
+	function failed<T>(update: Update<T>, sentence: string, res: RpcResponse): void {
+		update(({ items }) => ({ items, error: t(sentence, { error: refusalReason(res?.error) }) }));
+	}
+
 	function fetchAgents(): void {
 		askAgain("agents.list", {}).then((res) => {
 			if (!res?.ok) {
-				setAgents({ items: null, error: t("agents:page.loadFailed", { error: refusalReason(res?.error) }) });
+				failed(setAgents, "agents:page.loadFailed", res);
 				return;
 			}
 			const parsed = parseAgentsListPayload(res.payload as Parameters<typeof parseAgentsListPayload>[0]);
@@ -128,21 +133,15 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 
 	function fetchConfigPresets(): void {
 		askAgain<{ presets?: ConfigPreset[] }>("agents.presets_list", {}).then((res) => {
-			setPresets(
-				res?.ok
-					? { items: res.payload?.presets ?? [], error: null }
-					: { items: null, error: t("agents:page.loadSubAgentsFailed", { error: refusalReason(res?.error) }) },
-			);
+			if (res?.ok) setPresets({ items: res.payload?.presets ?? [], error: null });
+			else failed(setPresets, "agents:page.loadSubAgentsFailed", res);
 		});
 	}
 
 	function fetchModes(): void {
 		askAgain("modes.list", {}).then((res) => {
-			setModes(
-				res?.ok
-					? { items: parseModesPayload(res.payload), error: null }
-					: { items: null, error: t("agents:page.loadModesFailed", { error: refusalReason(res?.error) }) },
-			);
+			if (res?.ok) setModes({ items: parseModesPayload(res.payload), error: null });
+			else failed(setModes, "agents:page.loadModesFailed", res);
 		});
 	}
 
@@ -152,9 +151,9 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 		fetchModes();
 	}, []);
 
-	function retry(load: () => void, forget: (list: typeof NOT_LOADED) => void): () => void {
+	function retry<T>(load: () => void, update: Update<T>): () => void {
 		return () => {
-			forget(NOT_LOADED);
+			update(({ items }) => ({ items, error: null }));
 			load();
 		};
 	}
@@ -210,6 +209,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	async function onSetDefault(agent: AgentPersona): Promise<void> {
 		const res = await sendRpc("agents.set_default", { id: agent.id });
 		if (!succeeded(res, "agents:page.setDefaultFailed")) return;
+		setDefaultId(agent.id);
 		refreshGon();
 		fetchAgents();
 	}
@@ -280,7 +280,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 								<AgentRow
 									key={agent.id}
 									agent={agent}
-									isDefault={!!agent.is_default || agent.id === defaultId}
+									isDefault={agent.id === defaultId}
 									onEdit={(edited) =>
 										openForm(() => setEditing(edited), `[data-agent-id="${edited.id}"] [data-opens="edit"]`)
 									}

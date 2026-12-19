@@ -19,7 +19,7 @@ import { refresh as refreshGon } from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { refusalReason } from "../../rpc-error";
-import type { RpcResponse } from "../../types";
+import type { RpcError, RpcResponse } from "../../types";
 import { type AgentCompaction, AgentCompactionFields } from "./AgentCompactionFields";
 import { askAgain } from "./agent-rpc";
 import type { AgentPersona, PresetFields } from "./agent-types";
@@ -64,6 +64,8 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	const [emoji, setEmoji] = useState(agent?.emoji || "");
 	const [theme, setTheme] = useState(agent?.theme || "");
 	const [soul, setSoul] = useState("");
+	// What is typed before the saved text is here would replace it.
+	const [soulLoaded, setSoulLoaded] = useState(!isEdit);
 	const [presetToml, setPresetToml] = useState("");
 	const [compaction, setCompaction] = useState<AgentCompaction>({ model: "", account: "", instructions: "" });
 	const [compactionDirty, setCompactionDirty] = useState(false);
@@ -88,13 +90,22 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	const [skillsDeny, setSkillsDeny] = useState("");
 	const [capabilitiesOpen, setCapabilitiesOpen] = useState(false);
 
-	// A new agent starts with the soul of the main one.
+	function loadFailed(refusal: RpcError | undefined): void {
+		setLoadError(t("agents:page.settingsFailed", { error: refusalReason(refusal) }));
+	}
+
 	useEffect(() => {
-		const agentId = isEdit ? agent?.id : "main";
-		askAgain<{ soul?: string }>("agents.identity.get", { agent_id: agentId }).then((res) => {
-			if (res.payload?.soul) setSoul(res.payload.soul);
+		if (isEdit && soulLoaded) return;
+		// A new agent starts with the soul of the main one, unless its own is already being written.
+		askAgain<{ soul?: string | null }>("agents.identity.get", { agent_id: agent?.id ?? "main" }).then((res) => {
+			if (isEdit && !res?.ok) {
+				loadFailed(res?.error);
+				return;
+			}
+			setSoul((typed) => typed || res?.payload?.soul || "");
+			setSoulLoaded(true);
 		});
-	}, [isEdit, agent?.id]);
+	}, [loads]);
 
 	useEffect(() => {
 		sendRpc("mcp.list", {}).then((res) => {
@@ -111,10 +122,10 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	}, []);
 
 	useEffect(() => {
-		if (!isEdit) return;
-		sendRpc("agents.preset.get", { id: agent?.id }).then((res) => {
+		if (presetLoaded) return;
+		askAgain("agents.preset.get", { id: agent?.id }).then((res) => {
 			if (!res?.ok) {
-				setLoadError(t("agents:page.settingsFailed", { error: refusalReason(res?.error) }));
+				loadFailed(res?.error);
 				return;
 			}
 			const payload = res.payload as { toml?: string; fields?: PresetFields };
@@ -151,7 +162,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 				}
 			}
 		});
-	}, [isEdit, agent?.id, loads]);
+	}, [loads]);
 
 	function buildParams(): AgentParams {
 		return {
@@ -322,9 +333,10 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 					hint={t("agents:page.soulHint")}
 					value={soul}
 					onInput={setSoul}
-					placeholder={t("agents:page.soulPlaceholder")}
+					placeholder={soulLoaded ? t("agents:page.soulPlaceholder") : t("common:status.loading")}
 					rows={4}
 					mono
+					disabled={!soulLoaded}
 				/>
 
 				<AccountSelect
@@ -358,6 +370,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 							inline
 							value={mcpMode}
 							onChange={setMcpMode}
+							disabled={!presetLoaded}
 							options={[
 								{ value: "all", label: t("agents:page.allServers") },
 								{ value: "allow", label: t("agents:page.onlySelected") },
@@ -373,6 +386,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 											.filter(Boolean)
 											.join(" ")}
 										checked={mcpServers.includes(server.name)}
+										disabled={!presetLoaded}
 										onChange={(checked) =>
 											setMcpServers(
 												checked ? [...mcpServers, server.name] : mcpServers.filter((other) => other !== server.name),
@@ -390,6 +404,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 						label={t("agents:page.sandbox")}
 						value={sandboxMode}
 						onChange={setSandboxMode}
+						disabled={!presetLoaded}
 						options={[
 							{ value: "", label: t("agents:page.inheritGlobal") },
 							{ value: "all", label: t("agents:page.alwaysSandbox") },
@@ -407,6 +422,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 							setSkillsAllowSet(next.trim().length > 0);
 						}}
 						placeholder="web_search, research"
+						disabled={!presetLoaded}
 					/>
 					<TextField
 						label={t("agents:page.skillsDenied")}
@@ -414,6 +430,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 						value={skillsDeny}
 						onInput={setSkillsDeny}
 						placeholder="gaming, social-media"
+						disabled={!presetLoaded}
 					/>
 
 					<Disclosure label={t("agents:page.advancedToml")}>
@@ -422,7 +439,8 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 							hideLabel
 							value={presetToml}
 							onInput={setPresetToml}
-							placeholder={PRESET_TOML_PLACEHOLDER}
+							placeholder={presetLoaded ? PRESET_TOML_PLACEHOLDER : t("common:status.loading")}
+							disabled={!presetLoaded}
 							rows={6}
 							wrap="off"
 							mono

@@ -82,6 +82,7 @@ export default {
 		// Delete confirmation
 		delivery: "Envoi",
 		sentTo: "Envoyé à {{channel}}",
+		defaultModel: "Modèle par défaut",
 		channelAccount: "Compte du canal",
 		channelRequired: "Choisissez le compte du canal.",
 		chatId: "ID de la discussion",
@@ -127,6 +128,7 @@ export default {
 		sessionTargetLabel: "Session cible",
 		targetIsolated: "Isolée",
 		targetMain: "Principale",
+		targetNamed: "Session « {{name}} »",
 		deleteAfterRun: "Supprimer après exécution",
 		saveFailed: "Impossible d’enregistrer la tâche : {{error}}",
 		saveJob: "Enregistrer la tâche",

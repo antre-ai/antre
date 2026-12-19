@@ -82,6 +82,7 @@ export default {
 		// Delete confirmation
 		delivery: "Delivery",
 		sentTo: "Sent to {{channel}}",
+		defaultModel: "Default model",
 		channelAccount: "Channel account",
 		channelRequired: "Choose the channel account.",
 		chatId: "Chat ID",
@@ -127,6 +128,7 @@ export default {
 		sessionTargetLabel: "Session target",
 		targetIsolated: "Isolated",
 		targetMain: "Main",
+		targetNamed: "Session “{{name}}”",
 		deleteAfterRun: "Delete after run",
 		saveFailed: "Could not save the job: {{error}}",
 		saveJob: "Save the job",

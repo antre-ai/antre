@@ -169,7 +169,9 @@ function WebhooksList({ onOpenDeliveries }: Pick<WebhookRowProps, "onOpenDeliver
 			{t("settings:webhooks.create")}
 		</Button>
 	);
-	const isEmpty = webhooks.value.length === 0;
+	const hasWebhooks = webhooks.value.length > 0;
+	// After a failure, no webhook on screen does not mean that there is none.
+	const isEmpty = !(hasWebhooks || webhooksError.value);
 	return (
 		<Page>
 			<PageHeader title={t("settings:nav.items.webhooks")} actions={isEmpty ? undefined : createButton} />
@@ -190,7 +192,8 @@ function WebhooksList({ onOpenDeliveries }: Pick<WebhookRowProps, "onOpenDeliver
 					<EmptyState icon="webhook" title={t("settings:webhooks.none")} action={createButton}>
 						{t("settings:webhooks.noneHint")}
 					</EmptyState>
-				) : (
+				) : null}
+				{hasWebhooks ? (
 					<List label={t("settings:nav.items.webhooks")}>
 						{webhooks.value.map((webhook) => (
 							<WebhookRow
@@ -201,9 +204,9 @@ function WebhooksList({ onOpenDeliveries }: Pick<WebhookRowProps, "onOpenDeliver
 							/>
 						))}
 					</List>
-				)}
+				) : null}
 			</div>
-			{isEmpty ? null : (
+			{hasWebhooks ? (
 				<p className="m-0 an-type-small text-ink-muted">
 					<RichText
 						text={t("settings:webhooks.testHint")}
@@ -216,7 +219,7 @@ function WebhooksList({ onOpenDeliveries }: Pick<WebhookRowProps, "onOpenDeliver
 						}}
 					/>
 				</p>
-			)}
+			) : null}
 		</Page>
 	);
 }

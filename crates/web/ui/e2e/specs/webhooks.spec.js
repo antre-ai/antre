@@ -122,6 +122,9 @@ test.describe("Webhooks page", () => {
 			"webhooks.deliveries": () => (locked ? { __error: "database is locked" } : []),
 		});
 		await expect(page.getByText("Could not load the webhooks: database is locked", { exact: true })).toBeVisible();
+		// Nobody knows yet whether there are webhooks.
+		await expect(page.getByText("No webhooks configured.", { exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Create webhook", exact: true })).toHaveCount(1);
 		locked = false;
 		await page.getByRole("button", { name: "Retry", exact: true }).click();
 		await page.getByRole("switch", { name: "Deploys enabled", exact: true }).click();

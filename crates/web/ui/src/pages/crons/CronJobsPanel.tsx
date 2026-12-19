@@ -1,7 +1,7 @@
 // The scheduled jobs, and what one of them has done.
 
 import type { VNode } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { DeletedAccountNotice } from "../../components/AccountSelect";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -29,19 +29,19 @@ import {
 	cronJobs,
 	cronStatus,
 	editedJob,
+	isJobRunning,
 	jobsError,
 	loadChannelAccounts,
 	loadHistory,
 	loadSandboxImages,
 	loadStatus,
+	type RunsHistory,
 	refreshJobs,
 	runJob,
 	runsHistory,
-	startedJobs,
 	useFreshJobs,
+	useRunWatch,
 } from "./cron-store";
-
-const RUNNING_REFRESH_MS = 5000;
 
 function formatSchedule(schedule: CronSchedule): string {
 	if (schedule.kind === "at") return t("crons:status.at", { date: formatDateTime(schedule.at_ms) });
@@ -55,9 +55,9 @@ function formatSchedule(schedule: CronSchedule): string {
 	return JSON.stringify(schedule);
 }
 
-function statusLine(): string {
+function statusLine(): string | undefined {
 	const status = cronStatus.value;
-	if (!status) return t("common:status.loading");
+	if (!status) return jobsError.value ? undefined : t("common:status.loading");
 	const parts = [
 		status.running ? t("crons:status.running") : t("crons:status.stopped"),
 		t("crons:status.jobs", { count: status.jobCount }),
@@ -68,7 +68,7 @@ function statusLine(): string {
 }
 
 function modelName(id: string | undefined): string {
-	if (!id) return t("common:labels.serverDefaultModel");
+	if (!id) return t("crons:jobs.defaultModel");
 	return modelStore.models.value.find((model) => model.id === id)?.displayName || id;
 }
 
@@ -91,7 +91,7 @@ function jobFacts(job: CronJob): string {
 }
 
 function JobStatusBadge({ job }: { job: CronJob }): VNode | null {
-	if (startedJobs.value.has(job.id) || job.state?.runningAtMs) {
+	if (isJobRunning(job)) {
 		return (
 			<Badge tone="agent" dot="live">
 				{t("crons:jobs.statusRunning")}
@@ -112,9 +112,10 @@ async function switchJob(job: CronJob, enabled: boolean): Promise<void> {
 interface CronJobRowProps {
 	job: CronJob;
 	onDelete: (job: CronJob) => void;
+	onHistory: (job: CronJob) => void;
 }
 
-function CronJobRow({ job, onDelete }: CronJobRowProps): VNode {
+function CronJobRow({ job, onDelete, onHistory }: CronJobRowProps): VNode {
 	const menu: MenuSpec = {
 		label: t("chat:a11y.actionsFor", { name: job.name }),
 		items: [
@@ -130,9 +131,11 @@ function CronJobRow({ job, onDelete }: CronJobRowProps): VNode {
 				id: "run",
 				label: t("crons:jobs.run"),
 				icon: "play",
+				// The server would start it a second time.
+				disabled: isJobRunning(job),
 				onSelect: () => void runJob(job),
 			},
-			{ id: "history", label: t("crons:jobs.history"), icon: "clock", onSelect: () => loadHistory(job) },
+			{ id: "history", label: t("crons:jobs.history"), icon: "clock", onSelect: () => onHistory(job) },
 			{
 				id: "delete",
 				label: t("common:actions.delete"),
@@ -175,12 +178,32 @@ function CronJobRow({ job, onDelete }: CronJobRowProps): VNode {
 	);
 }
 
-function RunHistory({ onClose }: { onClose: () => void }): VNode | null {
-	const history = runsHistory.value;
-	if (!history) return null;
+const HISTORY_ID = "cronRunHistory";
+
+interface RunHistoryProps {
+	history: RunsHistory;
+	onClose: () => void;
+}
+
+function RunHistory({ history, onClose }: RunHistoryProps): VNode {
 	const title = t("crons:jobs.runHistoryTitle", { name: history.jobName });
+	const isWaiting = !(history.runs || history.error);
+
+	// It opens under the whole list, which may be longer than the screen.
+	useLayoutEffect(() => document.getElementById(HISTORY_ID)?.focus({ preventScroll: true }), []);
+	useLayoutEffect(() => {
+		// Again when the runs give it its height, unless the user has gone elsewhere.
+		const section = document.getElementById(HISTORY_ID);
+		if (section === document.activeElement) section?.scrollIntoView({ block: "start" });
+	}, [isWaiting]);
+
 	return (
-		<Section title={title} actions={<IconButton icon="x" label={t("common:actions.close")} onClick={onClose} />}>
+		<Section
+			id={HISTORY_ID}
+			tabIndex={-1}
+			title={title}
+			actions={<IconButton icon="x" label={t("common:actions.close")} onClick={onClose} />}
+		>
 			<RunList
 				label={title}
 				runs={history.runs}
@@ -199,13 +222,8 @@ export function CronJobsPanel(): VNode {
 		loadChannelAccounts();
 	}, []);
 	const jobs = cronJobs.value.filter((job) => !job.system);
-	// Nothing tells the page that a run the clock started is over.
-	const isRunning = jobs.some((job) => job.state?.runningAtMs && !startedJobs.value.has(job.id));
-	useEffect(() => {
-		if (!isRunning) return;
-		const timer = setInterval(refreshJobs, RUNNING_REFRESH_MS);
-		return () => clearInterval(timer);
-	}, [isRunning]);
+	useRunWatch(jobs);
+	const [historiesOpened, setHistoriesOpened] = useState(0);
 	const { listRef, leaving } = useRowFocus(jobs.map((job) => job.id));
 
 	async function onDelete(job: CronJob): Promise<void> {
@@ -220,8 +238,15 @@ export function CronJobsPanel(): VNode {
 		const res = await sendRpc("cron.remove", { id: job.id });
 		if (!res?.ok) {
 			showToast(t("crons:jobs.deleteFailed", { name: job.name, error: refusalReason(res?.error) }), "error");
+		} else if (runsHistory.value?.jobId === job.id) {
+			runsHistory.value = null;
 		}
 		refreshJobs();
+	}
+
+	function openHistory(job: CronJob): void {
+		loadHistory(job);
+		setHistoriesOpened(historiesOpened + 1);
 	}
 
 	function closeHistory(): void {
@@ -243,13 +268,11 @@ export function CronJobsPanel(): VNode {
 			{t("crons:jobs.addJob")}
 		</Button>
 	);
+	// After a failure, no job on screen does not mean that there is none.
+	const isEmpty = jobs.length === 0 && !jobsError.value;
 	return (
 		<Page>
-			<PageHeader
-				title={t("crons:jobs.title")}
-				subtitle={statusLine()}
-				actions={jobs.length > 0 ? addButton : undefined}
-			/>
+			<PageHeader title={t("crons:jobs.title")} subtitle={statusLine()} actions={isEmpty ? undefined : addButton} />
 			{jobsError.value ? (
 				<Notice
 					tone="error"
@@ -266,16 +289,19 @@ export function CronJobsPanel(): VNode {
 				{jobs.length > 0 ? (
 					<List label={t("crons:jobs.title")}>
 						{jobs.map((job) => (
-							<CronJobRow key={job.id} job={job} onDelete={(gone) => void onDelete(gone)} />
+							<CronJobRow key={job.id} job={job} onDelete={(gone) => void onDelete(gone)} onHistory={openHistory} />
 						))}
 					</List>
-				) : (
+				) : null}
+				{isEmpty ? (
 					<EmptyState icon="clock" title={t("crons:jobs.noCronJobs")} action={addButton}>
 						{t("crons:jobs.noCronJobsHint")}
 					</EmptyState>
-				)}
+				) : null}
 			</div>
-			<RunHistory onClose={closeHistory} />
+			{runsHistory.value ? (
+				<RunHistory key={historiesOpened} history={runsHistory.value} onClose={closeHistory} />
+			) : null}
 		</Page>
 	);
 }

@@ -258,7 +258,7 @@ function CodingAgentRow({ agent, onResume, onRemove }: CodingAgentRowProps): VNo
 			}
 			meta={
 				agent.custom ? (
-					<PathText path={command} className="font-code" />
+					<code className="font-code wrap-anywhere">{command}</code>
 				) : (
 					<code className="font-code">{agent.kind}</code>
 				)
@@ -295,6 +295,7 @@ export function CodingAgentsTab({ adding, onAdded }: CodingAgentsTabProps): VNod
 		void fetchExternalAgents();
 	}, []);
 
+	const loadError = externalAgentsError.value;
 	const installed = externalAgents.value.filter((agent) => agent.installed);
 	const others = externalAgents.value.filter((agent) => !agent.installed);
 	const { listRef, leaving } = useRowFocus([...installed, ...others].map(infoIdentity));
@@ -331,28 +332,7 @@ export function CodingAgentsTab({ adding, onAdded }: CodingAgentsTabProps): VNod
 		);
 	}
 
-	function content(): VNode {
-		if (externalAgentsError.value && !externalAgentsLoaded.value) {
-			return (
-				<Notice
-					tone="error"
-					actions={
-						<Button
-							size="sm"
-							onClick={() => {
-								externalAgentsError.value = null;
-								void fetchExternalAgents();
-							}}
-						>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				>
-					{t("page.loadFailed", { error: externalAgentsError.value })}
-				</Notice>
-			);
-		}
-		if (!externalAgentsLoaded.value) return <Loading />;
+	function groups(): VNode {
 		return (
 			<div ref={listRef} className="flex flex-col gap-6">
 				{installed.length > 0 ? (
@@ -372,7 +352,25 @@ export function CodingAgentsTab({ adding, onAdded }: CodingAgentsTabProps): VNod
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="m-0 an-type-small text-ink-muted">{t("coding.intro")}</p>
-			{content()}
+			{loadError ? (
+				<Notice
+					tone="error"
+					actions={
+						<Button
+							size="sm"
+							onClick={() => {
+								externalAgentsError.value = null;
+								void fetchExternalAgents();
+							}}
+						>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{t("page.loadFailed", { error: loadError })}
+				</Notice>
+			) : null}
+			{externalAgentsLoaded.value ? groups() : loadError ? null : <Loading />}
 			{resuming ? <ResumeDialog agent={resuming} onClose={() => setResuming(null)} /> : null}
 			{adding ? <AddAgentDialog onClose={onAdded} /> : null}
 		</div>

@@ -49,8 +49,8 @@ const CHOICES = { providers: { "kimi-code": { automatic: "rotate", accounts: [ch
 
 /**
  * Answer the RPCs named in `handlers` (a payload, or a function of the params;
- * `{ __error }` refuses). `connectAfterMs` opens the socket that late. Returns the
- * calls made to them, in order.
+ * `{ __error }` refuses, a promise answers late). `connectAfterMs` opens the socket
+ * that late. Returns the calls made to them, in order.
  */
 async function mockRpcs(page, handlers, { connectAfterMs = 0 } = {}) {
 	const calls = [];
@@ -68,14 +68,18 @@ async function mockRpcs(page, handlers, { connectAfterMs = 0 } = {}) {
 			}
 			calls.push({ method: frame.method, params: frame.params || {} });
 			const answer = answers[frame.method];
-			const payload = typeof answer === "function" ? answer(frame.params || {}) : answer;
-			ws.send(
-				JSON.stringify(
-					payload?.__error
-						? { type: "res", id: frame.id, ok: false, error: { code: "INVALID_REQUEST", message: payload.__error } }
-						: { type: "res", id: frame.id, ok: true, payload },
-				),
-			);
+			const given = typeof answer === "function" ? answer(frame.params || {}) : answer;
+			const reply = (payload) =>
+				ws.send(
+					JSON.stringify(
+						payload?.__error
+							? { type: "res", id: frame.id, ok: false, error: { code: "INVALID_REQUEST", message: payload.__error } }
+							: { type: "res", id: frame.id, ok: true, payload },
+					),
+				);
+			// Only a promise waits: the other answers keep the order of the calls.
+			if (given instanceof Promise) given.then(reply);
+			else reply(given);
 		});
 		server.onMessage((message) => ws.send(message));
 	});
@@ -86,4 +90,13 @@ async function mockRpcs(page, handlers, { connectAfterMs = 0 } = {}) {
 	};
 }
 
-module.exports = { account, choice, CHOICES, HOME, limit, mockRpcs, MODELS, WORK };
+/** An answer for `mockRpcs` that is given when the test calls `give`. */
+function lateAnswer() {
+	let give;
+	const answer = new Promise((resolve) => {
+		give = resolve;
+	});
+	return { answer, give };
+}
+
+module.exports = { account, choice, CHOICES, HOME, lateAnswer, limit, mockRpcs, MODELS, WORK };

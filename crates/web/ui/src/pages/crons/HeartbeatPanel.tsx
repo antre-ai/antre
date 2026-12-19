@@ -23,20 +23,21 @@ import { Moment, RunList, RunStatusBadge } from "./CronRuns";
 import {
 	type CronJob,
 	channelAccounts,
-	cronJobs,
 	findHeartbeatJob,
 	type HeartbeatConfig,
 	type HeartbeatStatusInfo,
 	heartbeatConfig,
 	heartbeatRuns,
 	heartbeatStatus,
+	isJobRunning,
 	loadChannelAccounts,
 	loadHeartbeatRuns,
 	loadHeartbeatStatus,
 	loadSandboxImages,
-	RUN_TIMEOUT_MS,
 	refreshJobs,
+	runHeartbeat,
 	useFreshJobs,
+	useRunWatch,
 } from "./cron-store";
 import { browserTimezone } from "./job-draft";
 import { SandboxImageField } from "./SandboxImageField";
@@ -56,7 +57,7 @@ const TIMEZONES = [
 	["Australia/Sydney", "Australia/Sydney (AEST/AEDT)"],
 ];
 
-/** What the form holds: the saved settings as texts. `enabled` is not here, its switch applies at once. */
+/** What the form holds: the saved settings as texts. */
 interface HeartbeatDraft {
 	every: string;
 	model: string;
@@ -95,11 +96,11 @@ function draftOf(config: HeartbeatConfig): HeartbeatDraft {
 
 /**
  * `heartbeat.update` merges what it gets onto the settings in effect, and JSON drops what is
- * undefined: an emptied field goes out as null.
+ * undefined: an emptied field goes out as null. `enabled` is not here: its switch applies at once,
+ * maybe while the form is saving.
  */
-function configOf(draft: HeartbeatDraft, enabled: boolean, account: string): HeartbeatConfig {
+function configOf(draft: HeartbeatDraft, account: string): HeartbeatConfig {
 	return {
-		enabled,
 		every: draft.every.trim() || "30m",
 		model: draft.model || null,
 		account: account || null,
@@ -202,15 +203,18 @@ function HeartbeatSettings(): VNode {
 	const config = heartbeatConfig.value;
 	const [draft, setDraft] = useState(() => draftOf(config));
 	const [switching, setSwitching] = useState(false);
-	const [running, setRunning] = useState(false);
 	const [problem, setProblem] = useState<HeartbeatProblem | null>(null);
 	const { saving, saved, error, setSaving, flashSaved, setError } = useSaveState();
 	const form = useRef<HTMLFormElement>(null);
 	const enabled = config.enabled !== false;
 	const job = findHeartbeatJob();
+	const running = isJobRunning(job);
+	useRunWatch(job ? [job] : []);
+	// The end of a run adds one, and a job that has just shown up may have some.
+	useEffect(loadHeartbeatRuns, [!!job, running]);
 	const blockedReason = runBlockedReason(config, job);
-	// Only `cron.list` says that the account was deleted: it then counts as Automatic, so saving clears it.
-	const deletedAccount = cronJobs.value.find((other) => other.name === "__heartbeat__")?.accountRemovedLabel || "";
+	// A deleted account counts as Automatic, so saving clears it.
+	const deletedAccount = job?.accountRemovedLabel || "";
 	const account = deletedAccount && draft.account === (config.account || "") ? "" : draft.account;
 
 	function change(patch: Partial<HeartbeatDraft>): void {
@@ -224,10 +228,10 @@ function HeartbeatSettings(): VNode {
 	}
 
 	/** Gives back why it was refused, or null. */
-	async function update(next: HeartbeatConfig): Promise<string | null> {
-		const res = await sendRpc("heartbeat.update", next);
+	async function update(patch: HeartbeatConfig): Promise<string | null> {
+		const res = await sendRpc("heartbeat.update", patch);
 		if (!res?.ok) return t("crons:heartbeat.saveFailed", { error: refusalReason(res?.error) });
-		heartbeatConfig.value = next;
+		heartbeatConfig.value = { ...heartbeatConfig.value, ...patch };
 		refreshGon();
 		loadHeartbeatStatus();
 		refreshJobs();
@@ -243,34 +247,23 @@ function HeartbeatSettings(): VNode {
 			form.current?.querySelector<HTMLElement>(`[data-field="${found.field}"]`)?.focus();
 			return;
 		}
-		const next = configOf(draft, enabled, account);
 		setSaving(true);
-		const refused = await update(next);
+		const refused = await update(configOf(draft, account));
 		setSaving(false);
 		if (refused) {
 			setError(refused);
 			return;
 		}
 		// What was typed while it was saving stays.
-		setDraft((current) => (current === draft ? draftOf(next) : current));
+		setDraft((current) => (current === draft ? draftOf(heartbeatConfig.value) : current));
 		flashSaved();
 	}
 
 	async function onSwitch(on: boolean): Promise<void> {
 		setSwitching(true);
-		const refused = await update({ ...config, enabled: on });
+		const refused = await update({ enabled: on });
 		setSwitching(false);
 		if (refused) showToast(refused, "error");
-	}
-
-	async function onRunNow(): Promise<void> {
-		setRunning(true);
-		const res = await sendRpc("heartbeat.run", {}, RUN_TIMEOUT_MS);
-		setRunning(false);
-		if (!res?.ok) showToast(t("crons:heartbeat.runFailed", { error: refusalReason(res?.error) }), "error");
-		loadHeartbeatStatus();
-		loadHeartbeatRuns();
-		refreshJobs();
 	}
 
 	return (
@@ -290,7 +283,7 @@ function HeartbeatSettings(): VNode {
 							icon="play"
 							busy={running}
 							disabledReason={blockedReason ?? undefined}
-							onClick={() => void onRunNow()}
+							onClick={() => void runHeartbeat()}
 						>
 							{running ? t("crons:heartbeat.running") : t("crons:heartbeat.runNow")}
 						</Button>
@@ -433,7 +426,6 @@ export function HeartbeatPanel(): VNode {
 		loadHeartbeatStatus();
 		loadSandboxImages();
 		loadChannelAccounts();
-		loadHeartbeatRuns();
 	}, []);
 	useFreshJobs();
 	return <HeartbeatSettings />;

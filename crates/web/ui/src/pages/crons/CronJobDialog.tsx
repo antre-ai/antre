@@ -17,7 +17,7 @@ import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { refusalReason } from "../../rpc-error";
 import { models as modelsSig } from "../../stores/model-store";
-import { type CronJob, type CronSchedule, channelAccounts, refreshJobs } from "./cron-store";
+import { type CronJob, channelAccounts, refreshJobs } from "./cron-store";
 import {
 	browserTimezone,
 	type DraftField,
@@ -25,6 +25,7 @@ import {
 	draftOf,
 	type JobDraft,
 	NEW_JOB,
+	namedSessionOf,
 	problemOf,
 	settingsOf,
 } from "./job-draft";
@@ -149,7 +150,8 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 	const [refusal, setRefusal] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
 	const fields = useRef<HTMLDivElement>(null);
-	const original: CronSchedule | null = job?.schedule ?? null;
+	const namedSession = namedSessionOf(job);
+	const agentSession = namedSession ? "named" : "isolated";
 
 	function change(patch: Partial<JobDraft>): void {
 		setDraft((current) => ({ ...current, ...patch }));
@@ -162,14 +164,14 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 	}
 
 	async function save(): Promise<void> {
-		const found = problemOf(draft, original);
+		const found = problemOf(draft, job);
 		setProblem(found);
 		setRefusal(null);
 		if (found) {
 			fields.current?.querySelector<HTMLElement>(`[data-field="${found.field}"]`)?.focus();
 			return;
 		}
-		const patch = settingsOf(draft, original);
+		const patch = settingsOf(draft, job);
 		setSaving(true);
 		const res = await sendRpc(job ? "cron.update" : "cron.add", job ? { id: job.id, patch } : patch);
 		setSaving(false);
@@ -228,7 +230,7 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 					hint={isTurn ? t("crons:jobs.agentTurnHint") : t("crons:jobs.systemEventHint")}
 					value={draft.payloadKind}
 					onChange={(payloadKind) =>
-						change({ payloadKind, sessionTarget: payloadKind === "systemEvent" ? "main" : "isolated" })
+						change({ payloadKind, sessionTarget: payloadKind === "systemEvent" ? "main" : agentSession })
 					}
 					options={[
 						{ value: "systemEvent", label: t("crons:modal.systemEventOption") },
@@ -268,6 +270,9 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 					options={[
 						{ value: "isolated", label: t("crons:modal.targetIsolated") },
 						{ value: "main", label: t("crons:modal.targetMain") },
+						...(namedSession
+							? [{ value: "named" as const, label: t("crons:modal.targetNamed", { name: namedSession.named }) }]
+							: []),
 					]}
 				/>
 				<SelectField

@@ -82,6 +82,7 @@ export default {
 		// Delete confirmation
 		delivery: "傳遞",
 		sentTo: "傳送到 {{channel}}",
+		defaultModel: "預設模型",
 		channelAccount: "頻道帳號",
 		channelRequired: "請選擇頻道帳號。",
 		chatId: "聊天 ID",
@@ -126,6 +127,7 @@ export default {
 		sessionTargetLabel: "工作階段目標",
 		targetIsolated: "隔離",
 		targetMain: "主要",
+		targetNamed: "工作階段「{{name}}」",
 		deleteAfterRun: "執行後刪除",
 		saveFailed: "無法儲存任務：{{error}}",
 		saveJob: "儲存任務",

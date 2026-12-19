@@ -82,6 +82,7 @@ export default {
 		// Delete confirmation
 		delivery: "投递",
 		sentTo: "发送到 {{channel}}",
+		defaultModel: "默认模型",
 		channelAccount: "渠道账户",
 		channelRequired: "请选择渠道账户。",
 		chatId: "聊天 ID",
@@ -126,6 +127,7 @@ export default {
 		sessionTargetLabel: "会话目标",
 		targetIsolated: "隔离",
 		targetMain: "主会话",
+		targetNamed: "会话“{{name}}”",
 		deleteAfterRun: "运行后删除",
 		saveFailed: "无法保存任务：{{error}}",
 		saveJob: "保存任务",

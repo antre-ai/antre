@@ -1,7 +1,7 @@
 const { expect, test } = require("../base-test");
 const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
-const { mockRpcs } = require("../account-mocks");
-const { chooseRowAction } = require("../row-menu");
+const { lateAnswer, mockRpcs } = require("../account-mocks");
+const { chooseRowAction, openRowMenu } = require("../row-menu");
 
 function jobRow(page, name) {
 	return page.getByRole("list", { name: "Cron jobs", exact: true }).getByRole("listitem").filter({ hasText: name });
@@ -555,7 +555,6 @@ test.describe("Cron jobs page", () => {
 		await save.click();
 		await expect.poll(() => rpc.params("heartbeat.update").length).toBe(1);
 		const saved = {
-			enabled: true,
 			every: "2h",
 			model: null,
 			account: null,
@@ -579,14 +578,205 @@ test.describe("Cron jobs page", () => {
 		const cleared = { ...saved, deliver: false, channel: null, every: "30m" };
 		expect(rpc.params("heartbeat.update")[1]).toEqual(cleared);
 
-		// The switch applies at once, without what is typed and not saved.
+		// The switch applies at once, and sends nothing else.
 		await page.getByRole("checkbox", { name: "Deliver to channel", exact: true }).check();
 		await channel.fill("other-bot");
 		await page.getByRole("switch", { name: "Active", exact: true }).click();
 		await expect.poll(() => rpc.params("heartbeat.update").length).toBe(3);
-		expect(rpc.params("heartbeat.update")[2]).toEqual({ ...cleared, enabled: false });
+		expect(rpc.params("heartbeat.update")[2]).toEqual({ enabled: false });
 		await expect(channel).toHaveValue("other-bot");
 		await expect(page.getByText(/^It is turned off\./)).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the heartbeat turned off while it is saving stays off, and keeps what was saved", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const saving = lateAnswer();
+		const rpc = await mockRpcs(page, {
+			"heartbeat.update": ({ every }) => (every ? saving.answer : { ok: true }),
+		});
+		await navigateAndWait(page, "/settings/heartbeat");
+		await waitForWsConnected(page);
+		const interval = page.getByRole("textbox", { name: "Interval", exact: true });
+		const active = page.getByRole("switch", { name: "Active", exact: true });
+		await interval.fill("2h");
+		await page.getByRole("button", { name: "Save the settings", exact: true }).click();
+		await active.click();
+		await expect(active).not.toBeChecked();
+		saving.give({ ok: true });
+		await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+		const [save, switched] = rpc.params("heartbeat.update");
+		expect(save).toMatchObject({ every: "2h" });
+		expect(save).not.toHaveProperty("enabled");
+		expect(switched).toEqual({ enabled: false });
+		await expect(active).not.toBeChecked();
+		await expect(interval).toHaveValue("2h");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a heartbeat that runs says so after a change of page, and is not started twice", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const run = lateAnswer();
+		const job = {
+			id: "__heartbeat__",
+			name: "__heartbeat__",
+			system: true,
+			enabled: true,
+			schedule: { kind: "every", every_ms: 1_800_000 },
+			payload: { kind: "agentTurn", message: "Check" },
+		};
+		let runs = [];
+		const rpc = await mockRpcs(page, {
+			"cron.list": () => [job],
+			"heartbeat.status": { promptSource: "config", job },
+			"heartbeat.runs": () => runs,
+			"heartbeat.run": () => run.answer,
+		});
+		await navigateAndWait(page, "/settings/heartbeat");
+		await waitForWsConnected(page);
+		const running = page.getByRole("button", { name: "Running…", exact: true });
+		await page.getByRole("button", { name: "Run now", exact: true }).click();
+		await expect(running).toBeVisible();
+		await page.locator('[data-section="webhooks"]').click();
+		await expect(page.getByRole("heading", { name: "Webhooks", exact: true })).toBeVisible();
+		await page.locator('[data-section="heartbeat"]').click();
+		await expect(running).toBeVisible();
+		await running.click({ force: true });
+		expect(rpc.params("heartbeat.run")).toHaveLength(1);
+
+		runs = [{ startedAtMs: 1_700_000_000_000, status: "ok", durationMs: 2500 }];
+		run.give({ ok: true });
+		await expect(page.getByRole("button", { name: "Run now", exact: true })).toBeVisible();
+		await expect(page.getByRole("list", { name: "Recent runs", exact: true }).getByRole("listitem")).toHaveCount(1);
+
+		// The clock can start it too.
+		job.state = { runningAtMs: 1_700_000_100_000 };
+		rpc.emit("providers.accounts.changed");
+		await expect(running).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("saving a job keeps what its form does not show", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const hidden = {
+			agent_id: "writer",
+			timeout_secs: 120,
+			active_tools: ["web_search"],
+			tool_choice: { type: "auto" },
+		};
+		const job = {
+			id: "job-1",
+			name: "Digest",
+			enabled: true,
+			schedule: { kind: "every", every_ms: 3_600_000, anchor_ms: 1000 },
+			payload: { kind: "agentTurn", message: "Sum up", ...hidden, deliver: false },
+			sessionTarget: { named: "news" },
+			sandbox: { enabled: false, image: "debian:12", autoPruneContainer: false },
+		};
+		const rpc = await mockRpcs(page, { "cron.list": [job], "cron.update": { ok: true } });
+		await navigateAndWait(page, "/settings/crons");
+		await waitForWsConnected(page);
+		const form = page.getByRole("dialog", { name: "Edit job", exact: true });
+		const save = form.getByRole("button", { name: "Save the job", exact: true });
+		await chooseRowAction(page, "Digest", "Edit");
+		const target = form.getByRole("combobox", { name: "Session target", exact: true });
+		await expect(target.locator("option:checked")).toHaveText("Session “news”");
+		await form.getByRole("textbox", { name: "Name", exact: true }).fill("Morning digest");
+		await save.click();
+		await expect(form).toHaveCount(0);
+		const { id, name, ...rest } = job;
+		expect(rpc.params("cron.update")).toEqual([
+			{
+				id,
+				patch: { ...rest, name: "Morning digest", payload: { ...job.payload, accountId: null }, deleteAfterRun: false },
+			},
+		]);
+
+		// Another kind and back, then another interval.
+		await chooseRowAction(page, "Digest", "Edit");
+		const kind = form.getByRole("combobox", { name: "Payload type", exact: true });
+		await kind.selectOption("systemEvent");
+		await expect(target.locator("option:checked")).toHaveText("Main");
+		await kind.selectOption("agentTurn");
+		await form.getByRole("spinbutton", { name: "Interval in seconds", exact: true }).fill("7200");
+		await save.click();
+		await expect(form).toHaveCount(0);
+		const { patch } = rpc.params("cron.update")[1];
+		expect(patch.payload).toMatchObject(hidden);
+		expect(patch.sessionTarget).toEqual({ named: "news" });
+		expect(patch.schedule).toEqual({ kind: "every", every_ms: 7_200_000, anchor_ms: 1000 });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a job that runs cannot be started again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const run = lateAnswer();
+		const job = (id, name, state) => ({
+			id,
+			name,
+			enabled: true,
+			schedule: { kind: "every", every_ms: 60000 },
+			payload: { kind: "agentTurn", message: "Sum up" },
+			state,
+		});
+		await mockRpcs(page, {
+			"cron.list": [job("job-1", "Digest", {}), job("job-2", "Report", { runningAtMs: 1_700_000_000_000 })],
+			"cron.run": () => run.answer,
+		});
+		await navigateAndWait(page, "/settings/crons");
+		await waitForWsConnected(page);
+		const runIn = (menu) => menu.getByRole("menuitem", { name: "Run", exact: true });
+		// Started by the clock.
+		await expect(runIn(await openRowMenu(page, "Report"))).toBeDisabled();
+		await page.keyboard.press("Escape");
+		await chooseRowAction(page, "Digest", "Run");
+		await expect(jobRow(page, "Digest").getByText("Running", { exact: true })).toBeVisible();
+		await expect(runIn(await openRowMenu(page, "Digest"))).toBeDisabled();
+		await page.keyboard.press("Escape");
+		run.give({ ok: true });
+		await expect(jobRow(page, "Digest").getByText("Running", { exact: true })).toHaveCount(0);
+		await expect(runIn(await openRowMenu(page, "Digest"))).toBeEnabled();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("on a phone, the history of a job opens in sight of the user", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		const names = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+		const runs = lateAnswer();
+		await mockRpcs(page, {
+			"cron.list": names.map((name) => ({
+				id: name,
+				name,
+				enabled: true,
+				schedule: { kind: "every", every_ms: 60000 },
+				payload: { kind: "systemEvent", text: "Hello" },
+			})),
+			"cron.runs": () => runs.answer,
+			"cron.remove": { ok: true },
+		});
+		await navigateAndWait(page, "/settings/crons");
+		await waitForWsConnected(page);
+		await chooseRowAction(page, "One", "History");
+		const history = page.getByRole("region", { name: "Run history: One", exact: true });
+		await expect(history).toBeFocused();
+		await expect(history.getByRole("heading")).toBeInViewport({ ratio: 1 });
+		runs.give(
+			Array.from({ length: 12 }, (_, index) => ({
+				startedAtMs: 1_700_000_000_000 + index,
+				status: "ok",
+				durationMs: 1,
+			})),
+		);
+		await expect(history.getByRole("listitem")).toHaveCount(12);
+		// Its title goes to the top once there is something under it.
+		await expect.poll(async () => (await history.boundingBox()).y).toBeLessThan(300);
+		await expect(history.getByRole("heading")).toBeInViewport({ ratio: 1 });
+
+		// The history of a deleted job goes with it.
+		await chooseRowAction(page, "One", "Delete");
+		await page.getByRole("alertdialog").getByRole("button", { name: "Delete the job", exact: true }).click();
+		await expect(history).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -652,13 +842,28 @@ test.describe("Cron jobs page", () => {
 		let locked = true;
 		await mockRpcs(page, {
 			"cron.list": () => (locked ? { __error: "database is locked" } : [job]),
+			"cron.status": { __error: "database is locked" },
 			"cron.update": { __error: "job is gone" },
 			"cron.run": { __error: "no model" },
 			"cron.runs": () => (locked ? { __error: "database is locked" } : []),
 		});
+		// The page comes with the state of the scheduler, unless the server could not read it.
+		await page.addInitScript(() => {
+			let injected;
+			Object.defineProperty(window, "__ANTRE__", {
+				get: () => injected,
+				set: (data) => {
+					injected = { ...data, cron_status: null };
+				},
+			});
+		});
 		await navigateAndWait(page, "/settings/crons");
 		await waitForWsConnected(page);
 		await expect(page.getByText("Could not load the jobs: database is locked", { exact: true })).toBeVisible();
+		await expect(page.getByText("Loading…", { exact: true })).toHaveCount(0);
+		// Nobody knows yet whether there are jobs.
+		await expect(page.getByText("No cron jobs configured.", { exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Add job", exact: true })).toHaveCount(1);
 		locked = false;
 		await page.getByRole("button", { name: "Retry", exact: true }).click();
 		const row = jobRow(page, "Digest");
@@ -713,7 +918,7 @@ test.describe("Cron jobs page", () => {
 					name: "Résumé",
 					enabled: true,
 					schedule: { kind: "every", every_ms: 900000 },
-					payload: { kind: "systemEvent", text: "Bonjour" },
+					payload: { kind: "agentTurn", message: "Bonjour" },
 					state: { lastStatus: "skipped" },
 				},
 			],
@@ -726,6 +931,7 @@ test.describe("Cron jobs page", () => {
 		await waitForWsConnected(page);
 		const row = page.getByRole("list", { name: "Tâches cron", exact: true }).getByRole("listitem");
 		await expect(row.getByText("Ignorée", { exact: true })).toBeVisible();
+		await expect(row.getByText("Sandbox · Modèle par défaut", { exact: true })).toBeVisible();
 		await row.getByRole("button", { name: /Résumé$/ }).click();
 		await page.getByRole("menuitem", { name: "Historique", exact: true }).click();
 		const runs = page.getByRole("region", { name: /^Historique des exécutions/ }).getByRole("listitem");

@@ -20,8 +20,11 @@ export interface CronSchedule {
 	tz?: string;
 	at_ms?: number;
 	every_ms?: number;
+	/** Where the intervals are counted from. */
+	anchor_ms?: number;
 }
 
+/** The fields of the forms; an agent or the CLI may have set others. */
 export interface CronPayload {
 	kind: string;
 	text?: string;
@@ -33,6 +36,11 @@ export interface CronPayload {
 	to?: string;
 }
 
+/** The same session at each run, instead of a new one. */
+export interface NamedSession {
+	named: string;
+}
+
 export interface CronJob {
 	id: string;
 	name: string;
@@ -42,10 +50,10 @@ export interface CronJob {
 	payload: CronPayload;
 	/** Name of the job's account when it was deleted. */
 	accountRemovedLabel?: string | null;
-	sessionTarget?: string;
+	sessionTarget?: "main" | "isolated" | NamedSession;
 	deleteAfterRun?: boolean;
 	state?: { lastStatus?: string; nextRunAtMs?: number; runningAtMs?: number };
-	sandbox?: { enabled?: boolean; image?: string };
+	sandbox?: { enabled?: boolean; image?: string | null };
 }
 
 export interface CronStatusInfo {
@@ -107,12 +115,15 @@ interface ChannelAccount {
 	status: string;
 }
 
+/** Id and name of the job of the heartbeat. */
+const HEARTBEAT = "__heartbeat__";
+
 // ── State ────────────────────────────────────────────────────
 
 export const cronJobs = signal<CronJob[]>([]);
 /** Why the last `cron.list` failed: the jobs shown are then older. */
 export const jobsError = signal<string | null>(null);
-/** Jobs started from this page whose run is not over. */
+/** Jobs started by the user whose run is not over; a change of page does not end it. */
 export const startedJobs = signal<ReadonlySet<string>>(new Set());
 export const cronStatus = signal<CronStatusInfo | null>(null);
 export const runsHistory = signal<RunsHistory | null>(null);
@@ -168,7 +179,7 @@ export function loadHeartbeatStatus(): void {
 }
 
 export function findHeartbeatJob(): CronJob | null {
-	return cronJobs.value.find((job) => job.name === "__heartbeat__") || heartbeatStatus.value?.job || null;
+	return cronJobs.value.find((job) => job.name === HEARTBEAT) || heartbeatStatus.value?.job || null;
 }
 
 function runsOf(res: RpcResponse): LoadedRuns {
@@ -181,7 +192,9 @@ export function loadHeartbeatRuns(): void {
 		heartbeatRuns.value = { runs: heartbeatRuns.value.runs || [], error: null };
 		return;
 	}
-	heartbeatRuns.value = { runs: null, error: null };
+	// The runs on screen stay until the new ones are here; an empty list may only be older.
+	const { runs } = heartbeatRuns.value;
+	heartbeatRuns.value = { runs: runs?.length ? runs : null, error: null };
 	sendRpc("heartbeat.runs", { limit: 10 }).then((res) => {
 		heartbeatRuns.value = runsOf(res);
 	});
@@ -189,7 +202,8 @@ export function loadHeartbeatRuns(): void {
 
 export function loadHistory(job: Pick<CronJob, "id" | "name">): void {
 	const history = { jobId: job.id, jobName: job.name };
-	runsHistory.value = { ...history, runs: null, error: null };
+	const shown = runsHistory.value?.jobId === job.id ? runsHistory.value.runs : null;
+	runsHistory.value = { ...history, runs: shown, error: null };
 	sendRpc("cron.runs", { id: job.id }).then((res) => {
 		// The user may have closed it, or opened the one of another job.
 		if (runsHistory.value?.jobId === job.id) runsHistory.value = { ...history, ...runsOf(res) };
@@ -215,17 +229,45 @@ export function refreshJobs(): void {
 }
 
 /** Both `run` methods answer when the run is over, and an agent may take minutes. */
-export const RUN_TIMEOUT_MS = 600_000;
+const RUN_TIMEOUT_MS = 600_000;
+const RUNNING_REFRESH_MS = 5000;
+
+async function run(id: string, method: string, params: unknown): Promise<RpcResponse> {
+	startedJobs.value = new Set([...startedJobs.value, id]);
+	const res = await sendRpc(method, params, RUN_TIMEOUT_MS);
+	startedJobs.value = new Set([...startedJobs.value].filter((other) => other !== id));
+	return res;
+}
 
 export async function runJob(job: CronJob): Promise<void> {
-	startedJobs.value = new Set([...startedJobs.value, job.id]);
-	const res = await sendRpc("cron.run", { id: job.id, force: true }, RUN_TIMEOUT_MS);
-	startedJobs.value = new Set([...startedJobs.value].filter((id) => id !== job.id));
+	const res = await run(job.id, "cron.run", { id: job.id, force: true });
 	if (!res?.ok) {
 		showToast(t("crons:jobs.runFailed", { name: job.name, error: refusalReason(res?.error) }), "error");
 	}
 	refreshJobs();
 	if (runsHistory.value?.jobId === job.id) loadHistory(job);
+}
+
+export async function runHeartbeat(): Promise<void> {
+	const res = await run(HEARTBEAT, "heartbeat.run", {});
+	if (!res?.ok) showToast(t("crons:heartbeat.runFailed", { error: refusalReason(res?.error) }), "error");
+	refreshJobs();
+	loadHeartbeatStatus();
+}
+
+/** Started from this page, also before the user went to another one, or by the clock. */
+export function isJobRunning(job: CronJob | null): boolean {
+	return !!job && (startedJobs.value.has(job.id) || !!job.state?.runningAtMs);
+}
+
+/** Nothing tells the page that a run it did not start is over: asks until then. */
+export function useRunWatch(jobs: CronJob[]): void {
+	const watched = jobs.some((job) => job.state?.runningAtMs && !startedJobs.value.has(job.id));
+	useEffect(() => {
+		if (!watched) return;
+		const timer = setInterval(refreshJobs, RUNNING_REFRESH_MS);
+		return () => clearInterval(timer);
+	}, [watched]);
 }
 
 /** Deleting an account anywhere changes what the jobs say. */
