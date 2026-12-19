@@ -5,6 +5,8 @@
 // render origin and show it in the shared sandboxed frame.
 
 import { useState } from "preact/hooks";
+import { Button } from "../../../components/ui/Button";
+import { Notice } from "../../../components/ui/Notice";
 import { useTranslation } from "../../../i18n";
 import { activeSessionKey } from "../../../stores/session-store";
 import { SnippetCard } from "./ArtifactCard";
@@ -72,18 +74,23 @@ export function SnippetBlock({ lang, code }: { lang: string; code: string }) {
 				title={title}
 				lang={snippet.lang}
 				code={snippet.code}
-			>
-				<button
-					type="button"
-					className="an-btn an-btn--ghost an-btn--sm artifact-card__extra"
-					aria-expanded={url !== null}
-					disabled={busy}
-					onClick={() => void toggleInline()}
-				>
-					{t(url ? "artifactHide" : "artifactPreview")}
-				</button>
-			</SnippetCard>
-			{error ? <div className="an-hint is-error">{error}</div> : null}
+				actions={
+					<Button
+						variant="ghost"
+						size="sm"
+						aria-expanded={url !== null}
+						busy={busy}
+						onClick={() => void toggleInline()}
+					>
+						{t(url ? "artifactHide" : "artifactPreview")}
+					</Button>
+				}
+			/>
+			{error ? (
+				<Notice tone="error" compact>
+					{error}
+				</Notice>
+			) : null}
 			{url ? <ArtifactFrame url={url} /> : null}
 		</div>
 	);

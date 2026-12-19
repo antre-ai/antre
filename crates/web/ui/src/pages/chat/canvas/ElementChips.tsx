@@ -1,5 +1,6 @@
 // ── Element context chips in the composer ───────────────────
 
+import { Chip } from "../../../components/ui/Chip";
 import { useTranslation } from "../../../i18n";
 import { elementLabel } from "./prompts";
 import { elementContexts, removeElementContext } from "./store";
@@ -13,21 +14,16 @@ export function ElementChips() {
 			{contexts.map((context) => {
 				const label = context.element.mid ?? context.element.tag;
 				return (
-					<li
-						key={context.id}
-						className="an-chip an-chip--file max-w-full"
-						title={`${context.designTitle} · ${elementLabel(context.element)}\n${context.element.text}`}
-					>
-						<span className="an-i an-i-frame an-i--sm" aria-hidden="true" />
-						<span className="truncate">{label}</span>
-						<button
-							type="button"
-							className="an-chip__remove"
-							aria-label={t("removeElement", { element: label })}
-							onClick={() => removeElementContext(context.id)}
+					<li key={context.id} className="min-w-0">
+						<Chip
+							icon="frame"
+							look="mono"
+							title={`${context.designTitle} · ${elementLabel(context.element)}\n${context.element.text}`}
+							removeLabel={t("removeElement", { element: label })}
+							onRemove={() => removeElementContext(context.id)}
 						>
-							<span className="an-i an-i-x an-i--sm" aria-hidden="true" />
-						</button>
+							{label}
+						</Chip>
 					</li>
 				);
 			})}

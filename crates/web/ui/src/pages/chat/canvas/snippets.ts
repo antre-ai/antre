@@ -26,10 +26,9 @@ export function snippetsOf(markdown: string): Snippet[] {
 	return found;
 }
 
+/** The parser decodes entities in a title, and reads no tag there. */
 function decodeEntities(text: string): string {
-	const area = document.createElement("textarea");
-	area.innerHTML = text;
-	return area.value;
+	return new DOMParser().parseFromString(`<title>${text}`, "text/html").title;
 }
 
 /** A short name for a snippet: its `<title>`, first heading, or "" when none. */

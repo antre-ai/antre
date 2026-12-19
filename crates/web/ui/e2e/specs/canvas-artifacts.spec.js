@@ -262,7 +262,7 @@ test.describe("Artifact list", () => {
 		).toBeVisible();
 
 		await page.getByRole("tab", { name: /Artifacts/ }).click();
-		await expect(list.getByRole("button", { name: "Project", exact: true })).toBeDisabled();
+		await expect(list.getByRole("radio", { name: "Project", exact: true })).toBeDisabled();
 		expect(pageErrors).toEqual([]);
 	});
 

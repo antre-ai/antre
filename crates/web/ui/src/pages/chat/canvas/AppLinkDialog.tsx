@@ -1,7 +1,9 @@
 // ── Confirmation before an MCP App view opens a link ────────
 
+import { Button } from "../../../components/ui/Button";
+import { CodeBlock } from "../../../components/ui/CodeBlock";
+import { Dialog } from "../../../components/ui/Dialog";
 import { useTranslation } from "../../../i18n";
-import { Modal } from "../../../ui";
 
 export interface LinkPrompt {
 	url: string;
@@ -22,19 +24,21 @@ export function AppLinkDialog({ prompt, server, onDone }: AppLinkDialogProps) {
 		onDone();
 	};
 	return (
-		<Modal show={true} onClose={() => answer(false)} title={t("appOpenLinkTitle")}>
-			<p className="text-sm text-ink mb-2">{t("appOpenLink", { server })}</p>
-			<p className="font-code text-xs break-all text-ink-strong mb-4" data-testid="app-link-url">
-				{prompt.url}
-			</p>
-			<div className="flex gap-2 justify-end">
-				<button type="button" className="an-btn" onClick={() => answer(false)}>
-					{t("common:actions.cancel")}
-				</button>
-				<button type="button" className="an-btn an-btn--primary" onClick={() => answer(true)}>
-					{t("appOpenLinkConfirm")}
-				</button>
-			</div>
-		</Modal>
+		<Dialog
+			open
+			onClose={() => answer(false)}
+			title={t("appOpenLinkTitle")}
+			footer={
+				<>
+					<Button onClick={() => answer(false)}>{t("common:actions.cancel")}</Button>
+					<Button variant="primary" onClick={() => answer(true)}>
+						{t("appOpenLinkConfirm")}
+					</Button>
+				</>
+			}
+		>
+			<p>{t("appOpenLink", { server })}</p>
+			<CodeBlock label={t("appLink")} text={prompt.url} wrap copy={false} data-testid="app-link-url" />
+		</Dialog>
 	);
 }

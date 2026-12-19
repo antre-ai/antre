@@ -5,7 +5,9 @@
 // browsers only allow a handful per page.
 
 import { useState } from "preact/hooks";
+import { Button } from "../components/ui/Button";
 import { useTranslation } from "../i18n";
+import { ChatCard } from "../pages/chat/canvas/ChatCard";
 import { revealRequest } from "../pages/chat/panes/files/api";
 import { openPane } from "../pages/chat/panes/store";
 import type { TranscriptItem } from "../pages/chat/transcript/model";
@@ -53,28 +55,23 @@ export function ModelCard({ sessionKey, path }: ModelCardProps) {
 		openPane(FILES_PANE);
 	};
 	return (
-		<div className="artifact-card model-card" data-testid="model-card">
-			<button type="button" className="artifact-card__main" onClick={() => setShown(!shown)} aria-expanded={shown}>
-				<span className="artifact-card__icon" aria-hidden="true">
-					<span className="an-i an-i-box" />
-				</span>
-				<span className="artifact-card__text">
-					<span className="artifact-card__title">{name}</span>
-					<span className="artifact-card__meta" title={path}>
-						{t("model.card")} · {path}
-					</span>
-				</span>
-				<span className="artifact-card__action">{t("model.show")}</span>
-			</button>
+		<ChatCard
+			icon="box"
+			title={name}
+			meta={`${t("model.card")} · ${path}`}
+			trailing={shown ? undefined : t("model.show")}
+			expanded={shown}
+			testId="model-card"
+			onSelect={() => setShown(!shown)}
+		>
 			{shown ? (
-				<div className="model-card__body">
+				<div className="model-file">
 					<ModelViewer sessionKey={sessionKey} path={path} compact />
-					<button type="button" className="an-btn an-btn--ghost an-btn--sm" onClick={openInFiles}>
-						<span className="an-i an-i-folder an-i--sm" aria-hidden="true" />
+					<Button variant="ghost" size="sm" icon="folder" className="self-start" onClick={openInFiles}>
 						{t("model.openInFiles")}
-					</button>
+					</Button>
 				</div>
 			) : null}
-		</div>
+		</ChatCard>
 	);
 }

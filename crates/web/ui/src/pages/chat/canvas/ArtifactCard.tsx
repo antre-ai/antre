@@ -7,6 +7,7 @@
 import type { ComponentChildren } from "preact";
 import { useTranslation } from "../../../i18n";
 import type { ToolItem, TranscriptItem } from "../transcript/model";
+import { ChatCard } from "./ChatCard";
 import { activeDesign, frameSubject, openDesign, openFrame, paneOpen, paneView, shownVersion } from "./store";
 import type { DesignArtifacts } from "./types";
 import { versionReason } from "./version-reason";
@@ -80,35 +81,6 @@ export function designCardAnchors(
 	return anchors;
 }
 
-interface CardShellProps {
-	icon: string;
-	title: string;
-	meta: string;
-	active: boolean;
-	onOpen: () => void;
-	testId: string;
-	children?: ComponentChildren;
-}
-
-function CardShell({ icon, title, meta, active, onOpen, testId, children }: CardShellProps) {
-	const { t } = useTranslation("canvas");
-	return (
-		<div className={`artifact-card${active ? " is-active" : ""}`} data-testid={testId}>
-			<button type="button" className="artifact-card__main" onClick={onOpen} aria-pressed={active}>
-				<span className="artifact-card__icon" aria-hidden="true">
-					<span className={`an-i ${icon}`} />
-				</span>
-				<span className="artifact-card__text">
-					<span className="artifact-card__title">{title}</span>
-					<span className="artifact-card__meta">{meta}</span>
-				</span>
-				<span className="artifact-card__action">{t(active ? "shownInPane" : "openInPane")}</span>
-			</button>
-			{children}
-		</div>
-	);
-}
-
 interface DesignCardProps {
 	cardRef: DesignCardRef;
 	entries: DesignArtifacts[];
@@ -142,13 +114,14 @@ export function DesignCard({ cardRef, entries }: DesignCardProps) {
 		activeDesign.value?.id === cardRef.designId &&
 		(isLatest ? shownVersion.value === null : shownVersion.value === version);
 	return (
-		<CardShell
-			icon="an-i-palette"
+		<ChatCard
+			icon="palette"
 			title={title}
 			meta={meta}
-			active={shown}
+			trailing={t(shown ? "shownInPane" : "openInPane")}
+			pressed={shown}
 			testId="artifact-card"
-			onOpen={() => void openDesign(cardRef.designId, isLatest ? null : version)}
+			onSelect={() => void openDesign(cardRef.designId, isLatest ? null : version)}
 		/>
 	);
 }
@@ -159,22 +132,23 @@ interface SnippetCardProps {
 	title: string;
 	lang: string;
 	code: string;
-	children?: ComponentChildren;
+	/** Buttons at the end of the card. */
+	actions?: ComponentChildren;
 }
 
-export function SnippetCard({ snippetKey, sessionKey, title, lang, code, children }: SnippetCardProps) {
+export function SnippetCard({ snippetKey, sessionKey, title, lang, code, actions }: SnippetCardProps) {
 	const { t } = useTranslation("canvas");
 	const shown = paneOpen.value && paneView.value === "preview" && frameSubject.value?.key === snippetKey;
 	return (
-		<CardShell
-			icon={lang === "svg" ? "an-i-image" : "an-i-file"}
+		<ChatCard
+			icon={lang === "svg" ? "image" : "file"}
 			title={title}
 			meta={t(lang === "svg" ? "svgKind" : "htmlKind")}
-			active={shown}
+			trailing={t(shown ? "shownInPane" : "openInPane")}
+			pressed={shown}
 			testId="snippet-card"
-			onOpen={() => openFrame({ kind: "snippet", key: snippetKey, sessionKey, title, lang, code })}
-		>
-			{children}
-		</CardShell>
+			onSelect={() => openFrame({ kind: "snippet", key: snippetKey, sessionKey, title, lang, code })}
+			actions={actions}
+		/>
 	);
 }

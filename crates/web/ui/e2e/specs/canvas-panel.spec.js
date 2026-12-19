@@ -151,6 +151,35 @@ test.describe("Design canvas pane", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the designs of the chat are one menu away", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await createDesign(page, "First design");
+		await createDesign(page, "Second design");
+		const title = page.getByTestId("canvas-title");
+		await expect(title).toHaveText("Second design");
+		await pane(page).getByRole("button", { name: "Switch design", exact: true }).click();
+		await page.getByRole("menuitem", { name: "First design", exact: true }).click();
+		await expect(title).toHaveText("First design");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("on a phone the pane fills the screen and its tabs stay in reach", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await createDesign(page, "A design with quite a long title to cut");
+		await expect.poll(async () => (await pane(page).boundingBox())?.width).toBe(390);
+		await expect(page.getByRole("button", { name: "Full screen", exact: true })).toBeHidden();
+		const tab = page.getByRole("tab", { name: "Artifacts", exact: true });
+		const close = page.getByRole("button", { name: "Close preview", exact: true });
+		const tabBox = await tab.boundingBox();
+		const closeBox = await close.boundingBox();
+		expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(closeBox.x);
+		expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(390);
+		await tab.click();
+		await expect(page.getByTestId("canvas-artifacts")).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("picking an element attaches it to the next message", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await createDesign(page, "Pick");
@@ -181,13 +210,16 @@ test.describe("Design canvas pane", () => {
 
 		await page.getByRole("button", { name: "Comment", exact: true }).click();
 		await designFrame(page).getByText("Welcome to the preview", { exact: true }).click();
-		await page.getByRole("textbox", { name: "Comment", exact: true }).fill("Warmer tone here");
+		const body = page.getByRole("textbox", { name: 'Comment on [data-mid="lede"]', exact: true });
+		await expect(body).toBeFocused();
+		await body.fill("Warmer tone here");
 		await page.getByRole("button", { name: "Add comment", exact: true }).click();
 
 		const comments = page.getByTestId("canvas-comments");
 		await expect(comments.getByText("Warmer tone here", { exact: true })).toBeVisible();
 		await expect(comments.getByText("1 open comment", { exact: true })).toBeVisible();
 		await expect(designFrame(page).getByRole("button", { name: "Comment 1", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Comment", exact: true })).toBeFocused();
 
 		await comments.getByRole("button", { name: "Send to agent", exact: true }).click();
 		await expect.poll(() => sentTexts(page)).toHaveLength(1);
@@ -198,12 +230,46 @@ test.describe("Design canvas pane", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the pane is resized from the keyboard and keeps its width", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await createDesign(page, "Width");
+		const handle = pane(page).getByRole("separator", { name: "Resize the design preview", exact: true });
+		const before = Number(await handle.getAttribute("aria-valuenow"));
+		await handle.press("ArrowLeft");
+		await expect(handle).toHaveAttribute("aria-valuenow", String(before + 24));
+		await page.reload();
+		await waitForWsConnected(page);
+		await createDesign(page, "Width again");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		await expect(handle).toHaveAttribute("aria-valuenow", String(before + 24));
+		await handle.dblclick();
+		await expect(handle).toHaveAttribute("aria-valuenow", "560");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("deleting a comment keeps the keyboard in the list", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const design = await createDesign(page, "Cleanup");
+		for (const body of ["First remark", "Second remark"]) {
+			await expectRpcOk(page, "canvas.comments.add", { designId: design.id, mid: "hero", body });
+		}
+		const comments = page.getByRole("list", { name: "2 open comments", exact: true });
+		await expect(comments.getByRole("listitem")).toHaveCount(2);
+		await comments.getByRole("button", { name: "Delete comment 1", exact: true }).click();
+		await expect(page.getByText("First remark", { exact: true })).toBeHidden();
+		await expect(page.getByRole("button", { name: "Delete comment 1", exact: true })).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("viewport toggle, fullscreen and exports", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const design = await createDesign(page, "Layout");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 
-		await page.getByRole("button", { name: "Phone (390 px)", exact: true }).click();
+		await page
+			.getByRole("radiogroup", { name: "Viewport", exact: true })
+			.getByRole("radio", { name: "Phone (390 px)", exact: true })
+			.click();
 		await expect
 			.poll(async () => Math.round((await page.getByTestId("canvas-frame").boundingBox())?.width ?? 0))
 			.toBe(390);

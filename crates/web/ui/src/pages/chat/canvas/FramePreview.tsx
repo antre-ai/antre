@@ -1,6 +1,8 @@
 // ── A snippet or an MCP App view shown in the pane ──────────
 
 import { useEffect, useState } from "preact/hooks";
+import { Notice } from "../../../components/ui/Notice";
+import { Loading } from "../../../components/ui/States";
 import { useTranslation } from "../../../i18n";
 import { McpAppView } from "../transcript/tools/apps";
 import { stageFrame } from "./api";
@@ -30,8 +32,13 @@ function SnippetFrame({ subject }: { subject: Extract<FrameSubject, { kind: "sni
 			cancelled = true;
 		};
 	}, [subject.key]);
-	if (error) return <div className="an-hint is-error">{error}</div>;
-	if (!url) return <div className="an-empty">{t("loading")}</div>;
+	if (error)
+		return (
+			<Notice tone="error" className="m-3 self-start">
+				{error}
+			</Notice>
+		);
+	if (!url) return <Loading block />;
 	const width = VIEWPORT_WIDTHS[viewport.value];
 	return (
 		<SandboxFrame
@@ -47,8 +54,8 @@ function SnippetFrame({ subject }: { subject: Extract<FrameSubject, { kind: "sni
 export function FramePreview({ subject }: { subject: FrameSubject }) {
 	const { t } = useTranslation("canvas");
 	return (
-		<div className="an-pane__body">
-			<div className="an-hint" data-testid="canvas-frame-kind">
+		<div className="canvas-pane__body">
+			<div className="an-type-caption text-ink-muted" data-testid="canvas-frame-kind">
 				{t(subject.kind === "app" ? "appKind" : subject.lang === "svg" ? "svgKind" : "htmlKind")}
 			</div>
 			<div className="canvas-stage">

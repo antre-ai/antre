@@ -17,8 +17,8 @@ it; closing it keeps it closed for that design until you reopen it).
 - **Live reload**: the preview reloads on every new version.
 - **Versions**: the version menu shows any past version; *Revert to vN*
   restores it as a new version.
-- **Viewport**: phone (390 px), tablet (768 px) or full width. *Full screen*
-  fills the window; Esc leaves it.
+- **Viewport**: phone (390 px), tablet (768 px) or full width. On a computer,
+  *Full screen* fills the window; Esc leaves it.
 - **Select**: click an element to attach it to your next message as a chip.
   The message then names the element (`data-mid` or CSS selector), its tag
   and text, and the design id and version, so the agent knows what "this"

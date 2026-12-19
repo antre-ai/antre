@@ -169,11 +169,11 @@ test.describe("MCP App view actions", () => {
 		const pageErrors = watchPageErrors(page);
 		const view = await showView(page, server);
 		const out = view.locator("#out");
-		const cards = page.locator(".approval-dock .approval-card");
+		const cards = page.getByRole("region", { name: "Command approval", exact: true });
 
 		await view.getByRole("button", { name: "Call tool" }).click();
 		const card = cards.first();
-		await expect(card.locator(".approval-cmd")).toContainText(`MCP tool ${server}/mock_echo requested by its app view`);
+		await expect(card).toContainText(`MCP tool ${server}/mock_echo requested by its app view`);
 		await expect(card.getByRole("button", { name: "Always allow" })).toHaveCount(0);
 
 		// A second call while the first waits is refused, not stacked.

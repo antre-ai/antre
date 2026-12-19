@@ -1,9 +1,15 @@
 // ── Comment pins and frame errors under the preview ─────────
 
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Button } from "../../../components/ui/Button";
+import { Card } from "../../../components/ui/Card";
+import { CodeBlock } from "../../../components/ui/CodeBlock";
+import { IconButton } from "../../../components/ui/IconButton";
+import { Avatar, List, ListRow } from "../../../components/ui/List";
+import { Notice } from "../../../components/ui/Notice";
+import { TextAreaField } from "../../../components/ui/Textarea";
 import { useTranslation } from "../../../i18n";
 import { activeSessionKey } from "../../../stores/session-store";
-import { targetValue } from "../../../typed-events";
 import { dispatchChatMessage } from "../chat-send";
 import { commentsPrompt, elementLabel } from "./prompts";
 import {
@@ -23,10 +29,16 @@ interface CommentsPanelProps {
 	/** Comment the frame asked to show (`pin.open`). */
 	focusedId: string | null;
 	onHighlight: (target: { mid?: string; selector?: string }) => void;
+	/** The control that had the focus here is gone, and nothing here is left to take it. */
+	onLeave: () => void;
+}
+
+function focusIsLost(): boolean {
+	return document.activeElement === document.body;
 }
 
 /** Keyed by the picked element, so each pick starts with an empty form. */
-function PendingCommentForm({ element }: { element: PickedElement }) {
+function PendingCommentForm({ element, onLeave }: { element: PickedElement; onLeave: () => void }) {
 	const { t } = useTranslation("canvas");
 	const [body, setBody] = useState("");
 	const [saving, setSaving] = useState(false);
@@ -35,47 +47,56 @@ function PendingCommentForm({ element }: { element: PickedElement }) {
 		inputRef.current?.focus();
 	}, []);
 	const submit = async () => {
+		if (saving || !body.trim()) return;
 		setSaving(true);
 		const saved = await saveComment(body);
 		setSaving(false);
-		if (saved) setBody("");
+		if (!saved) return;
+		setBody("");
+		if (focusIsLost()) onLeave();
+	};
+	const cancel = () => {
+		pendingComment.value = null;
+		onLeave();
 	};
 	return (
 		<form
-			className="flex flex-col gap-2 rounded-corner-m border border-line bg-raised p-2"
 			onSubmit={(event) => {
 				event.preventDefault();
 				void submit();
 			}}
 		>
-			<span className="an-hint truncate" title={element.text}>
-				{t("commentOn", { element: elementLabel(element) })}
-			</span>
-			<textarea
-				ref={inputRef}
-				className="an-input min-h-[60px] text-sm"
-				aria-label={t("commentLabel")}
-				placeholder={t("commentPlaceholder")}
-				value={body}
-				maxLength={2000}
-				onInput={(event) => setBody(targetValue(event))}
-				onKeyDown={(event) => {
-					if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-						event.preventDefault();
-						void submit();
-					} else if (event.key === "Escape") {
-						pendingComment.value = null;
-					}
-				}}
-			/>
-			<div className="flex justify-end gap-2">
-				<button type="button" className="an-btn an-btn--ghost an-btn--sm" onClick={() => (pendingComment.value = null)}>
-					{t("cancel")}
-				</button>
-				<button type="submit" className="an-btn an-btn--primary an-btn--sm" disabled={saving || !body.trim()}>
-					{t("addComment")}
-				</button>
-			</div>
+			<Card
+				footer={
+					<>
+						<Button variant="ghost" size="sm" onClick={cancel}>
+							{t("common:actions.cancel")}
+						</Button>
+						<Button type="submit" variant="primary" size="sm" busy={saving} disabled={!body.trim()}>
+							{t("addComment")}
+						</Button>
+					</>
+				}
+			>
+				<TextAreaField
+					ref={inputRef}
+					label={<span title={element.text}>{t("commentOn", { element: elementLabel(element) })}</span>}
+					placeholder={t("commentPlaceholder")}
+					value={body}
+					maxLength={2000}
+					onInput={setBody}
+					onKeyDown={(event) => {
+						if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+							event.preventDefault();
+							void submit();
+						} else if (event.key === "Escape") {
+							// Else the chat takes it too, and stops the agent.
+							event.preventDefault();
+							cancel();
+						}
+					}}
+				/>
+			</Card>
 		</form>
 	);
 }
@@ -97,40 +118,48 @@ function FrameErrors() {
 		clearFrameErrors();
 	};
 	return (
-		<div className="an-banner an-banner--warn flex-col items-stretch gap-1" role="status">
-			<div className="flex items-center gap-2">
-				<span className="an-i an-i-warn an-i--sm text-state-warn" aria-hidden="true" />
-				<span className="an-strong flex-1">{t("frameErrors", { count: errors.length })}</span>
-				<button type="button" className="an-btn an-btn--sm" onClick={sendErrors}>
+		<Notice
+			tone="warn"
+			title={t("frameErrors", { count: errors.length })}
+			actions={
+				<Button size="sm" onClick={sendErrors}>
 					{t("sendErrors")}
-				</button>
-				<button type="button" className="an-btn an-btn--ghost an-btn--sm" onClick={clearFrameErrors}>
-					{t("dismiss")}
-				</button>
-			</div>
-			<ul className="m-0 max-h-24 list-none overflow-y-auto p-0 font-code text-xs">
-				{errors.map((error, index) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: errors are append-only and positional.
-					<li key={index} className="truncate" title={error.message}>
-						{error.message}
-					</li>
-				))}
-			</ul>
-		</div>
+				</Button>
+			}
+			onDismiss={clearFrameErrors}
+		>
+			<CodeBlock
+				label={t("errorList")}
+				text={errors.map((error) => error.message).join("\n")}
+				wrap
+				className="max-h-24"
+			/>
+		</Notice>
 	);
 }
 
-export function CommentsPanel({ focusedId, onHighlight }: CommentsPanelProps) {
+export function CommentsPanel({ focusedId, onHighlight, onLeave }: CommentsPanelProps) {
 	const { t } = useTranslation("canvas");
 	const list = comments.value;
 	const design = activeDesign.value;
-	const listRef = useRef<HTMLOListElement>(null);
+	const listRef = useRef<HTMLDivElement>(null);
+	const removed = useRef<{ id: string; index: number } | null>(null);
 	useEffect(() => {
 		if (!focusedId) return;
 		listRef.current?.querySelector(`[data-comment-id="${CSS.escape(focusedId)}"]`)?.scrollIntoView({
 			block: "nearest",
 		});
 	}, [focusedId]);
+	useEffect(() => {
+		const { current: gone } = removed;
+		if (!gone || list.some((comment) => comment.id === gone.id)) return;
+		removed.current = null;
+		if (!focusIsLost()) return;
+		const buttons = listRef.current?.querySelectorAll<HTMLElement>("[data-remove-comment]");
+		const next = buttons?.[Math.min(gone.index, buttons.length - 1)];
+		if (next) next.focus();
+		else onLeave();
+	}, [list]);
 	const version = shownVersion.value ?? design?.currentVersion ?? 0;
 	const sendToAgent = async () => {
 		if (!(design && list.length)) return;
@@ -143,61 +172,62 @@ export function CommentsPanel({ focusedId, onHighlight }: CommentsPanelProps) {
 	};
 	return (
 		<div className="flex flex-col gap-2" data-testid="canvas-comments">
-			<FrameErrors />
+			<div className="canvas-news" aria-live="polite">
+				<FrameErrors />
+			</div>
 			{pendingComment.value ? (
 				<PendingCommentForm
 					key={`${pendingComment.value.selector}@${pendingComment.value.rect.x},${pendingComment.value.rect.y}`}
 					element={pendingComment.value}
+					onLeave={onLeave}
 				/>
 			) : null}
-			{list.length > 0 && (
-				<div className="flex items-center gap-2">
-					<span className="an-label flex-1">{t("comments", { count: list.length })}</span>
-					<button type="button" className="an-btn an-btn--primary an-btn--sm" onClick={() => void sendToAgent()}>
-						<span className="an-i an-i-send an-i--sm" aria-hidden="true" />
-						{t("sendToAgent")}
-					</button>
-				</div>
-			)}
-			{list.length > 0 && (
-				<ol ref={listRef} className="m-0 flex max-h-48 list-none flex-col gap-1 overflow-y-auto p-0">
-					{list.map((comment, index) => (
-						<li
-							key={comment.id}
-							data-comment-id={comment.id}
-							className={`flex items-start gap-2 rounded-corner-s border p-2 text-sm ${
-								comment.id === focusedId ? "border-lake bg-lake-wash" : "border-line bg-raised"
-							}`}
-						>
-							<button
-								type="button"
-								className="an-avatar h-6 w-6 shrink-0 cursor-pointer border-0 bg-lake text-[11px] text-on-lake"
-								aria-label={t("showComment", { n: index + 1 })}
-								onClick={() => onHighlight({ mid: comment.mid, selector: comment.selector })}
-							>
-								{index + 1}
-							</button>
-							<div className="min-w-0 flex-1">
-								<div className="whitespace-pre-wrap break-words text-ink-strong">{comment.body}</div>
-								<div className="an-hint truncate">
-									{comment.mid || comment.selector
-										? elementLabel({ mid: comment.mid, selector: comment.selector ?? "" })
-										: ""}
-								</div>
-							</div>
-							<button
-								type="button"
-								className="an-btn an-btn--ghost an-btn--sm an-btn--icon"
-								aria-label={t("deleteComment")}
-								title={t("deleteComment")}
-								onClick={() => void removeComment(comment.id)}
-							>
-								<span className="an-i an-i-trash an-i--sm" aria-hidden="true" />
-							</button>
-						</li>
-					))}
-				</ol>
-			)}
+			{list.length > 0 ? (
+				<>
+					<div className="flex items-center justify-between gap-2">
+						<h3 className="an-type-label text-ink-strong">{t("comments", { count: list.length })}</h3>
+						<Button variant="primary" size="sm" icon="send" onClick={() => void sendToAgent()}>
+							{t("sendToAgent")}
+						</Button>
+					</div>
+					<div ref={listRef} className="max-h-48 overflow-y-auto">
+						<List label={t("comments", { count: list.length })}>
+							{list.map((comment, index) => (
+								<ListRow
+									key={comment.id}
+									data-comment-id={comment.id}
+									leading={<Avatar>{index + 1}</Avatar>}
+									title={
+										<>
+											<span className="sr-only">{t("showComment", { n: index + 1 })} · </span>
+											<span className="whitespace-pre-wrap">{comment.body}</span>
+										</>
+									}
+									meta={
+										comment.mid || comment.selector
+											? elementLabel({ mid: comment.mid, selector: comment.selector ?? "" })
+											: undefined
+									}
+									selected={comment.id === focusedId}
+									onSelect={() => onHighlight({ mid: comment.mid, selector: comment.selector })}
+									actions={
+										<IconButton
+											icon="trash"
+											tone="danger"
+											label={t("deleteComment", { n: index + 1 })}
+											data-remove-comment={comment.id}
+											onClick={() => {
+												removed.current = { id: comment.id, index };
+												void removeComment(comment.id);
+											}}
+										/>
+									}
+								/>
+							))}
+						</List>
+					</div>
+				</>
+			) : null}
 		</div>
 	);
 }

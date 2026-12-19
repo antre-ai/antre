@@ -1,6 +1,9 @@
 // ── 3D model viewer: orbit, zoom, pan, reset, wireframe ─────
 
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Button } from "../components/ui/Button";
+import { Notice } from "../components/ui/Notice";
+import { Loading } from "../components/ui/States";
 import { useTranslation } from "../i18n";
 import { modelFormat, rawUrl, resolveResource } from "./formats";
 import type { ModelScene } from "./scene";
@@ -91,30 +94,24 @@ export function ModelViewer({ sessionKey, path, compact = false }: ModelViewerPr
 				className="model-viewer__canvas"
 				aria-label={t("model.canvas", { name: path.split("/").pop() ?? path })}
 			/>
-			{state.kind === "loading" ? <p className="model-viewer__status">{t("model.loading")}</p> : null}
+			{state.kind === "loading" ? (
+				<div className="model-viewer__status">
+					<Loading label={t("model.loading")} />
+				</div>
+			) : null}
 			{state.kind === "error" ? (
-				<p className="model-viewer__status" role="alert">
-					{t("model.failed", { message: state.message })}
-				</p>
+				<div className="model-viewer__status">
+					<Notice tone="error">{t("model.failed", { message: state.message })}</Notice>
+				</div>
 			) : null}
 			{state.kind === "ready" ? (
 				<div className="model-viewer__toolbar">
-					<button
-						type="button"
-						className="an-btn an-btn--ghost an-btn--sm"
-						onClick={() => sceneRef.current?.resetView()}
-					>
+					<Button variant="ghost" size="sm" onClick={() => sceneRef.current?.resetView()}>
 						{t("model.resetView")}
-					</button>
-					<button
-						type="button"
-						className="an-btn an-btn--ghost an-btn--sm"
-						aria-pressed={wireframe}
-						onClick={toggleWireframe}
-					>
+					</Button>
+					<Button variant="ghost" size="sm" pressed={wireframe} onClick={toggleWireframe}>
 						{t("model.wireframe")}
-					</button>
-					<span className="an-grow" />
+					</Button>
 					<span className="model-viewer__meta">{t("model.triangles", { count: state.triangles })}</span>
 				</div>
 			) : null}

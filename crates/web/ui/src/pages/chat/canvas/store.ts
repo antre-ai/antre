@@ -6,6 +6,7 @@
 // element contexts picked for the composer.
 
 import { signal } from "@preact/signals";
+import { readStored, writeStored } from "../../../browser-storage";
 import { onEvent } from "../../../events";
 import { activeSessionKey } from "../../../stores/session-store";
 import type { ToolItem } from "../transcript/model";
@@ -46,7 +47,7 @@ const MAX_ELEMENT_CONTEXTS = 8;
 const LINK_REFRESH_MARGIN_MS = 60_000;
 
 function storedWidth(): number {
-	const raw = Number(localStorage.getItem(WIDTH_KEY));
+	const raw = Number(readStored(WIDTH_KEY));
 	return Number.isFinite(raw) && raw >= MIN_PANE_WIDTH ? raw : DEFAULT_PANE_WIDTH;
 }
 
@@ -81,11 +82,13 @@ function report(error: unknown): void {
 	paneError.value = error instanceof Error ? error.message : String(error);
 }
 
-export function setPaneWidth(width: number): void {
-	const max = Math.max(MIN_PANE_WIDTH, window.innerWidth - 320);
-	const clamped = Math.round(Math.min(Math.max(width, MIN_PANE_WIDTH), max));
-	paneWidth.value = clamped;
-	localStorage.setItem(WIDTH_KEY, String(clamped));
+/** Leaves the chat a readable width. */
+export function maxPaneWidth(): number {
+	return Math.max(MIN_PANE_WIDTH, window.innerWidth - 320);
+}
+
+export function savePaneWidth(width: number): void {
+	writeStored(WIDTH_KEY, String(width));
 }
 
 function scheduleLinkRefresh(link: PreviewLink): void {
