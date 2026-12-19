@@ -83,7 +83,7 @@ export default {
 		calendarsFound_other: "La connexion fonctionne : {{count}} calendriers trouvés.",
 		calendars: "Calendriers",
 		noCalendars: "La connexion fonctionne, mais elle n’a aucun calendrier.",
-		supportsSync: "Ne synchronise que les changements",
+		supportsSync: "Ne synchronise que ce qui a changé",
 		edit: "Modifier",
 		remove: "Supprimer",
 		removeConnection: "Supprimer la connexion",

@@ -48,7 +48,7 @@ async function openStepInFrench(page, title) {
 	await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 	await page.goto("/onboarding");
 	await advanceUntil(page.getByRole("heading", { name: title, exact: true }), () =>
-		clickFirstVisibleButton(page, { name: /^(Passer pour l’instant|Continuer)$/ }),
+		clickFirstVisibleButton(page, { name: /^(Plus tard|Continuer)$/ }),
 	);
 }
 
@@ -430,8 +430,8 @@ test.describe("Onboarding, when something goes wrong", () => {
 			connect: "Connect Slack",
 			fields: {
 				"Account ID": "Enter an account ID.",
-				"Bot token (xoxb-...)": "Enter the bot token.",
-				"App token (xapp-...)": "Enter the app token, which Socket Mode needs.",
+				"Bot token (xoxb-…)": "Enter the bot token.",
+				"App token (xapp-…)": "Enter the app token, which Socket Mode needs.",
 			},
 		},
 		{

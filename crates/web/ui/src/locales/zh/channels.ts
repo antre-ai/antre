@@ -150,7 +150,7 @@ export default {
 		userIdOptional: "Matrix 用户 ID（可选）",
 		passwordHelp:
 			"机器人的 Matrix 账户的密码。加密的 Matrix 聊天需要此模式，因为 Antre 必须创建并保存自己的 Matrix 设备密钥。",
-		tokenWhere: "在 Element 的 <code>设置 › 帮助及关于 › 高级 › 访问令牌</code> 中获取访问令牌。",
+		tokenWhere: "在 Element 的“设置 › 帮助及关于 › 高级 › 访问令牌”中获取访问令牌。",
 		tokenNoEncryption: "访问令牌不支持加密的 Matrix 聊天，因为 Antre 无法导入现有设备的私有加密密钥。",
 		setupDocs: "Matrix 设置指南",
 		deviceName: "设备名称（可选）",
@@ -287,11 +287,11 @@ export default {
 		guideEvents:
 			"如改用 Events API：在下方的连接模式中选择它，然后把显示的三个地址分别粘贴到 <strong>Event Subscriptions</strong>、<strong>Interactivity</strong> 和 <strong>Slash Commands</strong>",
 		accountIdPlaceholder: "例如 my-slack-bot",
-		botToken: "机器人令牌（xoxb-...）",
+		botToken: "机器人令牌（xoxb-…）",
 		connectionMode: "连接模式",
 		socketMode: "Socket Mode（推荐）",
 		eventsApi: "Events API（HTTP Webhook）",
-		appToken: "应用令牌（xapp-...）",
+		appToken: "应用令牌（xapp-…）",
 		signingSecret: "签名密钥",
 		signingSecretPlaceholder: "Basic Information 中的签名密钥",
 		signingSecretWhere: "在 Slack 应用的 Basic Information › App Credentials 中。",

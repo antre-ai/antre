@@ -161,8 +161,7 @@ export default {
 		userIdOptional: "ID utilisateur Matrix (facultatif)",
 		passwordHelp:
 			"Le mot de passe du compte Matrix du bot. Les discussions Matrix chiffrées exigent ce mode, car Antre doit créer et conserver ses propres clés d’appareil Matrix.",
-		tokenWhere:
-			"Récupérez le jeton d’accès dans Element : <code>Paramètres › Aide et À propos › Avancé › Jeton d’accès</code>.",
+		tokenWhere: "Récupérez le jeton d’accès dans Element : « Paramètres › Aide et À propos › Avancé › Jeton d’accès ».",
 		tokenNoEncryption:
 			"Un jeton d’accès ne fonctionne pas avec les discussions Matrix chiffrées, car Antre ne peut pas importer les clés de chiffrement privées de l’appareil existant.",
 		setupDocs: "Guide de configuration de Matrix",
@@ -308,11 +307,11 @@ export default {
 		guideEvents:
 			"Pour Events API à la place : choisissez-le comme mode de connexion ci-dessous, puis collez les trois adresses affichées dans <strong>Event Subscriptions</strong>, <strong>Interactivity</strong> et <strong>Slash Commands</strong>",
 		accountIdPlaceholder: "ex. mon-bot-slack",
-		botToken: "Jeton du bot (xoxb-...)",
+		botToken: "Jeton du bot (xoxb-…)",
 		connectionMode: "Mode de connexion",
 		socketMode: "Mode Socket (recommandé)",
 		eventsApi: "Events API (webhook HTTP)",
-		appToken: "Jeton d’application (xapp-...)",
+		appToken: "Jeton d’application (xapp-…)",
 		signingSecret: "Secret de signature",
 		signingSecretPlaceholder: "Secret de signature de Basic Information",
 		signingSecretWhere: "Dans votre application Slack, sous Basic Information › App Credentials.",

@@ -1268,7 +1268,6 @@ export default {
 		baseUrlHint: "用於本機上的伺服器，或任意相容 OpenAI 的伺服器。如果它不需要 API 金鑰，請留空。",
 		realtimeModel: "即時模型（即時轉錄）",
 		defaultChoice: "{{value}}（預設）",
-		getKeyAt: "在 <link>{{label}}</link> 取得 API 金鑰",
 	},
 	push: {
 		unsupported: "此瀏覽器無法接收推播通知。",

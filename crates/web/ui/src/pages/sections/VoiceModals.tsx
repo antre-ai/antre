@@ -359,7 +359,7 @@ function ApiKeyHint({ provider }: { provider: VoiceProviderData }): VNode {
 			{keySource ? <div>{t("settings:voice.keepExistingKey")}</div> : null}
 			{keyUrl ? (
 				<RichText
-					text={t("settings:voiceModals.getKeyAt", { label: keyUrlLabel })}
+					text={t("providers:keyHelp.getKeyAt", { label: keyUrlLabel })}
 					tags={{
 						link: (children, key) => (
 							<ExternalLink key={key} href={keyUrl}>

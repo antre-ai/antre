@@ -73,14 +73,14 @@ test.describe("Settings > Environment", () => {
 
 		await remove.click();
 		await question.getByRole("button", { name: "Delete the variable", exact: true }).click();
-		await expect(row).toContainText("Failed to delete");
+		await expect(row).toContainText("Could not delete the environment variable.");
 
 		// The refusal is not about the value that is typed next.
 		await row.getByRole("button", { name: "Update", exact: true }).click();
 		const value = row.getByLabel("New value", { exact: true });
 		await expect(value).toBeVisible();
 		await expect(value).not.toHaveAttribute("aria-invalid", "true");
-		await expect(row).not.toContainText("Failed to delete");
+		await expect(row).not.toContainText("Could not delete the environment variable.");
 		await row.getByRole("button", { name: "Cancel", exact: true }).click();
 
 		delete answers.DELETE;

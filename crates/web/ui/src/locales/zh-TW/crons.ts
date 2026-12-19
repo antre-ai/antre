@@ -38,7 +38,7 @@ export default {
 		startLabel: "開始",
 		endLabel: "結束",
 		timezoneLabel: "時區",
-		timezoneLocal: "本地（{{tz}}）",
+		timezoneLocal: "本機（{{tz}}）",
 		// Sandbox
 		sandboxTitle: "沙盒",
 		sandboxDescription: "在隔離的容器中執行心跳檢查指令。",

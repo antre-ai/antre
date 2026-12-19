@@ -90,7 +90,7 @@ test.describe("Settings > Phone", () => {
 
 		await expect(page.getByText("Twilio", { exact: true })).toBeVisible();
 		await expect(page.getByText("Telnyx", { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Connect Phone Calls", exact: true })).not.toBeVisible();
+		await expect(page.getByRole("button", { name: /^Connect .*phone/i })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -100,7 +100,7 @@ test.describe("Settings > Phone", () => {
 		await waitForWsConnected(page);
 
 		await expect(page.getByRole("heading", { name: "Channels", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Connect Phone Calls", exact: true })).not.toBeVisible();
+		await expect(page.getByRole("button", { name: /phone/i })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

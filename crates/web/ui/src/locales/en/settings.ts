@@ -1304,7 +1304,6 @@ export default {
 			"For a server on this machine, or any OpenAI-compatible server. Leave the API key empty if it does not ask for one.",
 		realtimeModel: "Realtime model (live transcription)",
 		defaultChoice: "{{value}} (default)",
-		getKeyAt: "Get your API key at <link>{{label}}</link>",
 	},
 	push: {
 		unsupported: "This browser cannot receive push notifications.",

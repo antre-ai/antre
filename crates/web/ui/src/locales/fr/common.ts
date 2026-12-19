@@ -11,7 +11,7 @@ export default {
 		delete: "Supprimer",
 		back: "Retour",
 		continue: "Continuer",
-		skip: "Passer pour l’instant",
+		skip: "Plus tard",
 		reload: "Recharger",
 		add: "Ajouter",
 		remove: "Retirer",

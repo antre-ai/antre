@@ -858,7 +858,7 @@ export default {
 			"将智能体每轮所做的事（模型调用、工具调用、搜索）发送到其他服务。此页面仅用于查看：设置位于 <code>antre.toml</code> 的 <code>[instrumentation]</code> 下，更改后需要重启。",
 		off: "可观测性已关闭。只有你能开启它，因为它会把对话相关数据发送到其他服务。",
 		sampleRate: "采样",
-		sampleRateValue: "{{pct}}% 的轮次",
+		sampleRateValue: "{{pct}}% 的轮",
 		queueCapacity: "队列容量",
 		langfuseTraces: "Langfuse 追踪",
 		langfuseScores: "Langfuse 评分",
@@ -1265,7 +1265,6 @@ export default {
 		baseUrlHint: "用于本机上的服务器，或任意兼容 OpenAI 的服务器。如果它不需要 API 密钥，请留空。",
 		realtimeModel: "实时模型（实时转录）",
 		defaultChoice: "{{value}}（默认）",
-		getKeyAt: "在 <link>{{label}}</link> 获取 API 密钥",
 	},
 	push: {
 		unsupported: "此浏览器无法接收推送通知。",

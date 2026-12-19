@@ -166,9 +166,7 @@ function Overview({ context, nodes }: ToolsOverview): VNode {
 		session.label ? t("settings:tools.sessionLabel", { label: session.label }) : "",
 	];
 	const route = [
-		sandbox.enabled
-			? t("settings:tools.sandboxBackend", { backend: sandbox.backend || t("common:status.configured") })
-			: "",
+		sandbox.enabled && sandbox.backend ? t("settings:tools.sandboxBackend", { backend: sandbox.backend }) : "",
 		execution.promptSymbol ? t("settings:tools.promptSymbol", { symbol: execution.promptSymbol }) : "",
 		t("settings:tools.execRoutes"),
 	];

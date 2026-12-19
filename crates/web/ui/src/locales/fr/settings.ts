@@ -1323,7 +1323,6 @@ export default {
 			"Pour un serveur sur cette machine, ou tout serveur compatible OpenAI. Laissez la clé API vide s’il n’en demande pas.",
 		realtimeModel: "Modèle temps réel (transcription en direct)",
 		defaultChoice: "{{value}} (par défaut)",
-		getKeyAt: "Obtenez votre clé API sur <link>{{label}}</link>",
 	},
 	push: {
 		unsupported: "Ce navigateur ne peut pas recevoir de notifications push.",

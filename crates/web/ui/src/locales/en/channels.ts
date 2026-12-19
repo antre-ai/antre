@@ -160,7 +160,7 @@ export default {
 		userIdOptional: "Matrix user ID (optional)",
 		passwordHelp:
 			"The password of the Matrix account of the bot. Encrypted Matrix chats need this mode, because Antre must create and keep its own Matrix device keys.",
-		tokenWhere: "Get the access token in Element: <code>Settings › Help & About › Advanced › Access Token</code>.",
+		tokenWhere: "Get the access token in Element: “Settings › Help & About › Advanced › Access Token”.",
 		tokenNoEncryption:
 			"An access token does not work with encrypted Matrix chats, because Antre cannot import the private encryption keys of the existing device.",
 		setupDocs: "Matrix setup guide",
@@ -303,11 +303,11 @@ export default {
 		guideEvents:
 			"For Events API instead: choose it as the connection mode below, then paste the three addresses it shows under <strong>Event Subscriptions</strong>, <strong>Interactivity</strong> and <strong>Slash Commands</strong>",
 		accountIdPlaceholder: "e.g. my-slack-bot",
-		botToken: "Bot token (xoxb-...)",
+		botToken: "Bot token (xoxb-…)",
 		connectionMode: "Connection mode",
 		socketMode: "Socket Mode (recommended)",
 		eventsApi: "Events API (HTTP webhook)",
-		appToken: "App token (xapp-...)",
+		appToken: "App token (xapp-…)",
 		signingSecret: "Signing secret",
 		signingSecretPlaceholder: "Signing secret from Basic Information",
 		signingSecretWhere: "In your Slack app, under Basic Information › App Credentials.",

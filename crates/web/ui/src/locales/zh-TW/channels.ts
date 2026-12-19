@@ -150,7 +150,7 @@ export default {
 		userIdOptional: "Matrix 使用者 ID（選填）",
 		passwordHelp:
 			"機器人的 Matrix 帳號的密碼。加密的 Matrix 聊天需要此模式，因為 Antre 必須建立並保存自己的 Matrix 裝置金鑰。",
-		tokenWhere: "在 Element 的 <code>設定 › 說明與關於 › 進階 › 存取權杖</code> 中取得存取權杖。",
+		tokenWhere: "在 Element 的「設定 › 說明與關於 › 進階 › 存取權杖」中取得存取權杖。",
 		tokenNoEncryption: "存取權杖不支援加密的 Matrix 聊天，因為 Antre 無法匯入現有裝置的私密加密金鑰。",
 		setupDocs: "Matrix 設定指南",
 		deviceName: "裝置名稱（選填）",
@@ -287,11 +287,11 @@ export default {
 		guideEvents:
 			"如改用 Events API：在下方的連線模式中選擇它，然後把顯示的三個位址分別貼到 <strong>Event Subscriptions</strong>、<strong>Interactivity</strong> 和 <strong>Slash Commands</strong>",
 		accountIdPlaceholder: "例如 my-slack-bot",
-		botToken: "機器人權杖（xoxb-...）",
+		botToken: "機器人權杖（xoxb-…）",
 		connectionMode: "連線模式",
 		socketMode: "Socket Mode（推薦）",
 		eventsApi: "Events API（HTTP Webhook）",
-		appToken: "應用程式權杖（xapp-...）",
+		appToken: "應用程式權杖（xapp-…）",
 		signingSecret: "簽署金鑰",
 		signingSecretPlaceholder: "Basic Information 中的簽署金鑰",
 		signingSecretWhere: "在 Slack 應用程式的 Basic Information › App Credentials 中。",
