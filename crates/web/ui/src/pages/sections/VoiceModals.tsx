@@ -14,6 +14,7 @@ import { Section } from "../../components/ui/Page";
 import { EmptyState } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { showToast } from "../../ui";
 import { voiceProviderDescription, voiceProviderHint } from "../../voice-provider-text";
 import { saveVoiceKey, saveVoiceSettings } from "../../voice-utils";
 import type { RpcResponse } from "./_shared";
@@ -136,7 +137,8 @@ function named(entries: { id: string; name: string }[]): Suggestion[] {
 interface AddVoiceProviderModalProps {
 	unconfiguredProviders: VoiceProviderData[];
 	voxtralReqs: VoxtralRequirements | null;
-	onSaved: () => void;
+	/** Reads the providers again; the dialog closes once they are there. */
+	onSaved: () => Promise<void>;
 }
 
 export function AddVoiceProviderModal({
@@ -145,7 +147,7 @@ export function AddVoiceProviderModal({
 	onSaved,
 }: AddVoiceProviderModalProps): VNode {
 	const [fields, setFields] = useState(EMPTY_FIELDS);
-	const [saving, setSaving] = useState(false);
+	const [savingId, setSavingId] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
 	const selectedId = voiceSelectedProvider.value;
@@ -154,9 +156,9 @@ export function AddVoiceProviderModal({
 		: null;
 	const catalog = useElevenlabsCatalog(selectedId);
 
-	function select(providerId: string | null): void {
-		voiceSelectedProvider.value = providerId;
-		voiceSelectedProviderData.value = null;
+	function select(chosen: VoiceProviderData | null): void {
+		voiceSelectedProvider.value = chosen?.id ?? null;
+		voiceSelectedProviderData.value = chosen;
 		setFields(EMPTY_FIELDS);
 		setError(null);
 	}
@@ -166,7 +168,7 @@ export function AddVoiceProviderModal({
 		select(null);
 	}
 
-	function onSave(target: VoiceProviderData): void {
+	async function onSave(target: VoiceProviderData): Promise<void> {
 		const apiKey = fields.apiKey.trim();
 		const settings = changedSettings(target, fields);
 		if (!apiKey && Object.values(settings).every((value) => value === undefined)) {
@@ -174,20 +176,28 @@ export function AddVoiceProviderModal({
 			return;
 		}
 		setError(null);
-		setSaving(true);
-		const request = apiKey ? saveVoiceKey(target.id, apiKey, settings) : saveVoiceSettings(target.id, settings);
-		request
-			.then((r: unknown) => {
-				const res = r as RpcResponse;
-				if (res?.ok) {
-					setFields((current) => ({ ...current, apiKey: "" }));
-					onSaved();
-				} else {
-					setError((res?.error as { message?: string })?.message || t("settings:voice.failedToSaveKey"));
-				}
-			})
-			.catch((err: Error) => setError(err.message))
-			.finally(() => setSaving(false));
+		setSavingId(target.id);
+		// Meanwhile the dialog can be closed, and opened again on another provider.
+		const isStillOpen = (): boolean => voiceSelectedProvider.value === target.id;
+		const fail = (message: string): void => {
+			if (isStillOpen()) setError(message);
+			else showToast(message, "error");
+		};
+		try {
+			const res = (await (apiKey
+				? saveVoiceKey(target.id, apiKey, settings)
+				: saveVoiceSettings(target.id, settings))) as RpcResponse;
+			if (!res?.ok) {
+				fail((res?.error as { message?: string })?.message || t("settings:voice.failedToSaveKey"));
+				return;
+			}
+			await onSaved();
+			if (isStillOpen()) onClose();
+		} catch (err) {
+			fail((err as Error).message);
+		} finally {
+			setSavingId((current) => (current === target.id ? null : current));
+		}
 	}
 
 	// Before the fields can take input: a later run would erase what was typed.
@@ -205,6 +215,7 @@ export function AddVoiceProviderModal({
 	}, [selectedId, voiceSelectedProviderData.value]);
 
 	const open = voiceShowAddModal.value;
+	const saving = !!selectedId && savingId === selectedId;
 	const back = <Button onClick={() => select(null)}>{t("common:actions.back")}</Button>;
 
 	if (provider?.category === "cloud") {
@@ -212,7 +223,7 @@ export function AddVoiceProviderModal({
 			<Dialog
 				open={open}
 				onClose={onClose}
-				onSubmit={() => onSave(provider)}
+				onSubmit={() => void onSave(provider)}
 				title={t("settings:voice.addProvider", { name: provider.name })}
 				subtitle={voiceProviderDescription(provider.id)}
 				footer={
@@ -375,7 +386,7 @@ function ApiKeyHint({ provider }: { provider: VoiceProviderData }): VNode {
 
 interface ProviderChoiceProps {
 	providers: VoiceProviderData[];
-	onSelect: (providerId: string) => void;
+	onSelect: (provider: VoiceProviderData) => void;
 }
 
 function ProviderChoice({ providers, onSelect }: ProviderChoiceProps): VNode {
@@ -403,7 +414,10 @@ function ProviderChoice({ providers, onSelect }: ProviderChoiceProps): VNode {
 							title: name,
 							meta: voiceProviderDescription(id),
 						}))}
-						onSelect={onSelect}
+						onSelect={(id) => {
+							const chosen = group.providers.find((provider) => provider.id === id);
+							if (chosen) onSelect(chosen);
+						}}
 					/>
 				</Section>
 			))}

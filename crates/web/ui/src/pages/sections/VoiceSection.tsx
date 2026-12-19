@@ -1,7 +1,7 @@
 // ── Voice section ────────────────────────────────────────────
 
 import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { List } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
@@ -54,25 +54,25 @@ function openProviderDialog(provider: VoiceProviderData): void {
 
 export function VoiceSection(): VNode {
 	const [allProviders, setAllProviders] = useState<VoiceProviders>({ tts: [], stt: [] });
-	const [voiceLoading, setVoiceLoading] = useState(true);
+	const [loaded, setLoaded] = useState(false);
 	const [voxtralReqs, setVoxtralReqs] = useState<VoxtralRequirements | null>(null);
 	const [personas, setPersonas] = useState<VoicePersonaResponse[]>([]);
 	const [activeTab, setActiveTab] = useState<VoiceTab>("stt");
 	const tests = useVoiceTests();
+	const lastFetch = useRef(0);
 
-	function fetchVoiceStatus(options?: { silent?: boolean }): void {
-		if (!options?.silent) setVoiceLoading(true);
-		Promise.all([fetchVoiceProviders(), sendRpc("voice.config.voxtral_requirements", {})])
-			.then(([providers, voxtral]) => {
-				const provRes = providers as RpcResponse;
-				const voxtralRes = voxtral as RpcResponse;
-				if (provRes?.ok) setAllProviders((provRes.payload as VoiceProviders) || { tts: [], stt: [] });
-				if (voxtralRes?.ok) setVoxtralReqs(voxtralRes.payload as VoxtralRequirements);
-			})
-			.catch(() => undefined)
-			.finally(() => {
-				if (!options?.silent) setVoiceLoading(false);
-			});
+	async function fetchVoiceStatus(): Promise<void> {
+		lastFetch.current += 1;
+		const thisFetch = lastFetch.current;
+		const [providers, voxtral] = (await Promise.all([
+			fetchVoiceProviders(),
+			sendRpc("voice.config.voxtral_requirements", {}),
+		]).catch(() => [])) as RpcResponse[];
+		if (thisFetch !== lastFetch.current) return;
+		if (providers?.ok) setAllProviders((providers.payload as VoiceProviders) || { tts: [], stt: [] });
+		if (voxtral?.ok) setVoxtralReqs(voxtral.payload as VoxtralRequirements);
+		// A fetch that ends with the connection is made again by the next one.
+		if (providers?.ok || connected.value) setLoaded(true);
 	}
 
 	async function fetchPersonas(): Promise<void> {
@@ -86,20 +86,19 @@ export function VoiceSection(): VNode {
 
 	useEffect(() => {
 		if (connected.value) {
-			fetchVoiceStatus();
-			fetchPersonas();
+			void fetchVoiceStatus();
+			void fetchPersonas();
 		}
 	}, [connected.value]);
 
-	if (voiceLoading || !connected.value) {
+	// Once loaded, the page stays through a lost connection: what is typed in its dialogs would go with it.
+	if (!loaded) {
 		return (
 			<SettingsSectionPage title={t("settings:voice.title")}>
 				<Loading block label={connected.value ? undefined : t("common:status.connecting")} />
 			</SettingsSectionPage>
 		);
 	}
-
-	const refresh = (): void => fetchVoiceStatus({ silent: true });
 
 	return (
 		<SettingsSectionPage title={t("settings:voice.title")}>
@@ -123,7 +122,7 @@ export function VoiceSection(): VNode {
 						type={activeTab}
 						providers={allProviders[activeTab]}
 						tests={tests}
-						onChanged={refresh}
+						onChanged={() => void fetchVoiceStatus()}
 					/>
 				) : null}
 				{activeTab === "personas" ? (
@@ -138,12 +137,7 @@ export function VoiceSection(): VNode {
 			<AddVoiceProviderModal
 				unconfiguredProviders={[...allProviders.stt, ...allProviders.tts].filter((provider) => !provider.available)}
 				voxtralReqs={voxtralReqs}
-				onSaved={() => {
-					fetchVoiceStatus();
-					voiceShowAddModal.value = false;
-					voiceSelectedProvider.value = null;
-					voiceSelectedProviderData.value = null;
-				}}
+				onSaved={fetchVoiceStatus}
 			/>
 		</SettingsSectionPage>
 	);
