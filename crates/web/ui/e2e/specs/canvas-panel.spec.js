@@ -261,6 +261,41 @@ test.describe("Design canvas pane", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a late answer does not bring back an older list of comments", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const design = await createDesign(page, "Late answer");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		// Keeps the first list that is asked for from now on, to give it after the next one.
+		await page.evaluate(() => {
+			const state = window.__antre_modules.state;
+			const ws = state.ws;
+			const originalSend = ws.send.bind(ws);
+			ws.send = (raw) => {
+				const { id, method } = JSON.parse(raw);
+				if (method === "canvas.comments.list" && !window.__heldId) {
+					window.__heldId = id;
+					const resolve = state.pending[id];
+					state.pending[id] = (response) => {
+						window.__giveLateList = () => resolve(response);
+					};
+				}
+				originalSend(raw);
+			};
+		});
+		const add = (body) => expectRpcOk(page, "canvas.comments.add", { designId: design.id, mid: "hero", body });
+		await add("First remark");
+		await expect.poll(() => page.evaluate(() => typeof window.__giveLateList)).toBe("function");
+		await add("Second remark");
+		const comments = page.getByTestId("canvas-comments");
+		await expect(comments.getByText("Second remark", { exact: true })).toBeVisible();
+		await page.evaluate(async () => {
+			window.__giveLateList();
+			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		});
+		await expect(comments.getByRole("listitem")).toHaveCount(2);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("viewport toggle, fullscreen and exports", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const design = await createDesign(page, "Layout");

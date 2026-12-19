@@ -77,6 +77,7 @@ export const frameSubject = signal<FrameSubject | null>(null);
 const dismissed = new Set<string>();
 let linkTimer: ReturnType<typeof setTimeout> | null = null;
 let loadToken = 0;
+let commentsToken = 0;
 
 function report(error: unknown): void {
 	paneError.value = error instanceof Error ? error.message : String(error);
@@ -115,10 +116,14 @@ export async function refreshComments(): Promise<void> {
 	const design = activeDesign.value;
 	if (!design) return;
 	const version = shownVersion.value ?? design.currentVersion;
+	// Two changes in a row ask twice, and the older answer may come last.
+	commentsToken += 1;
+	const token = commentsToken;
 	try {
-		comments.value = await api.listComments(design.id, version || null);
+		const list = await api.listComments(design.id, version || null);
+		if (token === commentsToken) comments.value = list;
 	} catch (error) {
-		report(error);
+		if (token === commentsToken) report(error);
 	}
 }
 
@@ -365,6 +370,7 @@ export function initCanvasEvents(): () => void {
 /** Forget everything; used when the chat page unmounts. */
 export function resetCanvasPane(): void {
 	loadToken += 1;
+	commentsToken += 1;
 	paneOpen.value = false;
 	fullscreen.value = false;
 	activeDesign.value = null;
