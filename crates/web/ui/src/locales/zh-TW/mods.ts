@@ -3,6 +3,7 @@
 export default {
 	subtitle:
 		"模組可以新增面板、狀態項目、命令、工具和掛鉤。每個模組都會列出它可以存取的內容；在你核准之前不會執行任何東西，模組顯示的一切都由應用程式繪製。",
+	installed: "已安裝的模組",
 	none: "未安裝模組",
 	install: "安裝",
 	installPath: "從資料夾安裝",
@@ -11,7 +12,6 @@ export default {
 	permissions: "權限",
 	settings: "設定",
 	settingsOf: "{{mod}} 設定",
-	settingsSaved: "已儲存",
 	revoke: "撤銷",
 	uninstall: "解除安裝",
 	uninstallConfirm: "解除安裝 {{mod}} 並刪除其資料？",

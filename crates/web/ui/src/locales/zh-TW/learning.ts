@@ -3,7 +3,6 @@
 export default {
 	title: "學習",
 	subtitle: "智慧體從對話中學到的內容：待你審核的技能與記憶變更、它做過的所有變更，以及它的學習方式。",
-	loading: "載入中…",
 	tabs: {
 		review: "待審核",
 		history: "歷史",
@@ -20,9 +19,6 @@ export default {
 		navDot: "有變更等待審核",
 		menuItem_one: "審核 {{count}} 項學到的變更",
 		menuItem_other: "審核 {{count}} 項學到的變更",
-	},
-	pane: {
-		close: "關閉",
 	},
 	diff: {
 		label: "變更",
@@ -50,14 +46,14 @@ export default {
 		approve: "核准",
 		reject: "拒絕",
 		edit: "編輯",
-		cancel: "取消",
 		saveEdit: "儲存變更",
 		confirmReject: "拒絕變更",
 	},
 	review: {
 		listLabel: "待審核的變更",
 		menuLabel: "{{target}} 的操作",
-		empty: "沒有待審核的內容。智慧體學到新東西時，變更會出現在這裡。",
+		empty: "沒有待審核的內容",
+		emptyText: "智慧體學到新東西時，變更會出現在這裡。",
 		stale: "提出變更後該檔案已被修改。核准前請先檢查差異。",
 		staleBadge: "檔案已變",
 		problem: "此變更無法直接套用：{{problem}}",
@@ -72,7 +68,7 @@ export default {
 	history: {
 		listLabel: "已做的變更",
 		menuLabel: "{{target}} 的操作",
-		empty: "還沒有學到的變更。",
+		empty: "還沒有學到的變更",
 		viewDiff: "檢視變更",
 		rollback: "復原",
 		cannotRollback: "已復原，或本身就是一次復原。",
@@ -90,7 +86,7 @@ export default {
 		listLabel: "智慧體維護的技能",
 		menuLabel: "{{skill}} 的操作",
 		help: "釘選的技能不會因閒置而被封存。鎖定的技能永遠不會被智慧體修改。",
-		empty: "智慧體還沒有自己的技能。",
+		empty: "智慧體還沒有自己的技能",
 		staleBadge: "閒置",
 		pinned: "已釘選",
 		locked: "已鎖定",
@@ -127,8 +123,5 @@ export default {
 		minIdleHours: "僅在閒置這麼多小時後",
 		staleAfterDays: "閒置判定（天）",
 		archiveAfterDays: "封存前（天）",
-		save: "儲存",
-		saving: "儲存中…",
-		saved: "已儲存",
 	},
 };

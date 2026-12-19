@@ -19,7 +19,7 @@ async function cleanUp(page) {
 }
 
 function card(page, id) {
-	return page.locator(`.mod-card[data-mod-id="${id}"]`);
+	return page.getByTestId("mod").and(page.locator(`[data-mod-id="${id}"]`));
 }
 
 test.describe("App-drawn mod UI", () => {
@@ -62,7 +62,7 @@ test.describe("App-drawn mod UI", () => {
 		await expect(greeting).toHaveValue("world");
 		await greeting.fill("Ada");
 		await settings.getByRole("button", { name: "Save", exact: true }).click();
-		await expect(settings.getByText("Saved", { exact: true })).toBeVisible();
+		await expect(settings.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);

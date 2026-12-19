@@ -6,6 +6,13 @@
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
+import { Badge } from "../../../components/ui/Badge";
+import { Button } from "../../../components/ui/Button";
+import { List, ListRow } from "../../../components/ui/List";
+import { Notice } from "../../../components/ui/Notice";
+import { Section } from "../../../components/ui/Page";
+import { EmptyState, Loading } from "../../../components/ui/States";
+import { formatDate } from "../../../format";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
 import type { ModInfo } from "../../../mods/types";
@@ -39,15 +46,18 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 	const [listing, setListing] = useState<RegistryListing | null>(null);
 	const [updates, setUpdates] = useState<UpdateEntry[]>([]);
 	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
+	const [loading, setLoading] = useState(false);
+	/** The mod being installed or updated. */
+	const [working, setWorking] = useState<string | null>(null);
+	const busy = loading || working !== null;
 
 	const load = async () => {
-		setBusy(true);
+		setLoading(true);
 		const [list, check] = await Promise.all([
 			sendRpc<RegistryListing>("mods.registry.list", {}, 60_000),
 			sendRpc<{ updates: UpdateEntry[] }>("mods.updates.check", {}, 60_000),
 		]);
-		setBusy(false);
+		setLoading(false);
 		if (list.ok && list.payload) {
 			setListing(list.payload);
 			setError(null);
@@ -58,9 +68,9 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 	};
 
 	const install = async (method: "mods.registry.install" | "mods.update", id: string) => {
-		setBusy(true);
+		setWorking(id);
 		const res = await sendRpc<{ id: string }>(method, { id }, 120_000);
-		setBusy(false);
+		setWorking(null);
 		if (res.ok) {
 			setUpdates(updates.filter((entry) => entry.id !== id));
 			onInstalled(id);
@@ -72,72 +82,87 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 	const installedIds = new Set(installed.map((mod) => mod.id));
 
 	return (
-		<section
-			className="mods-registry an-card an-card__pad flex flex-col gap-2 max-w-[720px]"
-			aria-label={t("mods:registry.title")}
-		>
-			<div className="flex items-center gap-2">
-				<span className="font-display text-ink-strong flex-1">{t("mods:registry.title")}</span>
-				<button type="button" className="an-btn an-btn--sm" disabled={busy} onClick={() => void load()}>
+		<Section
+			title={t("mods:registry.title")}
+			hint={t("mods:registry.hint")}
+			actions={
+				<Button size="sm" busy={loading} disabled={working !== null} onClick={() => void load()}>
 					{listing ? t("mods:registry.refresh") : t("mods:registry.browse")}
-				</button>
-			</div>
-			<span className="text-xs text-ink-muted">{t("mods:registry.hint")}</span>
-			{error ? (
-				<span role="alert" className="text-xs text-state-error">
-					{error}
-				</span>
-			) : null}
+				</Button>
+			}
+		>
+			{error ? <Notice tone="error">{error}</Notice> : null}
 			{listing?.index.stale ? (
-				<span role="alert" className="text-xs text-state-error">
-					{t("mods:registry.stale", { expires: listing.index.expires })}
-				</span>
+				<Notice tone="warn" live="alert">
+					{t("mods:registry.stale", { expires: formatDate(listing.index.expires) })}
+				</Notice>
 			) : null}
-			{updates.map((update) => (
-				<div key={update.id} className="mods-update flex items-center gap-2 text-sm" data-mod-id={update.id}>
-					<span className="flex-1">{t("mods:registry.updateAvailable", { ...update })}</span>
-					<button
-						type="button"
-						className="an-btn an-btn--sm an-btn--primary"
-						disabled={busy}
-						onClick={() => void install("mods.update", update.id)}
-					>
-						{t("mods:registry.update")}
-					</button>
-				</div>
-			))}
-			{listing ? (
-				<ul className="flex flex-col gap-2 list-none p-0 m-0">
-					{listing.mods.length === 0 ? <li className="text-sm text-ink-muted">{t("mods:registry.empty")}</li> : null}
-					{listing.mods.map((entry) => (
-						<li key={entry.id} className="mods-registry-entry flex items-start gap-2" data-mod-id={entry.id}>
-							<div className="flex flex-col gap-0.5 flex-1 min-w-0">
-								<div className="flex items-center gap-2 flex-wrap">
-									<span className="text-sm font-medium">{entry.name}</span>
-									<span className="an-badge an-badge--outline">{t(`mods:trust.${entry.tier}`)}</span>
-									<span className="text-xs text-ink-muted font-code">
-										{entry.id} {entry.latest.version}
-									</span>
-								</div>
-								{entry.description ? <span className="text-xs text-ink-muted">{entry.description}</span> : null}
-								<span className="text-xs text-ink-muted">
-									{entry.signer.sigstore
-										? t("mods:registry.sigstore", { repository: entry.signer.sigstore.repository })
-										: t("mods:registry.minisign")}
-								</span>
-							</div>
-							<button
-								type="button"
-								className="an-btn an-btn--sm"
-								disabled={busy || installedIds.has(entry.id)}
-								onClick={() => void install("mods.registry.install", entry.id)}
-							>
-								{installedIds.has(entry.id) ? t("mods:registry.installed") : t("mods:install")}
-							</button>
-						</li>
+			{updates.length ? (
+				<List label={t("mods:registry.update")}>
+					{updates.map((update) => (
+						<ListRow
+							key={update.id}
+							data-mod-id={update.id}
+							title={t("mods:registry.updateAvailable", { ...update })}
+							actions={
+								<Button
+									size="sm"
+									variant="primary"
+									busy={working === update.id}
+									disabled={busy && working !== update.id}
+									onClick={() => void install("mods.update", update.id)}
+								>
+									{t("mods:registry.update")}
+								</Button>
+							}
+						/>
 					))}
-				</ul>
+				</List>
 			) : null}
-		</section>
+			{loading && !listing ? <Loading /> : null}
+			{listing?.mods.length === 0 ? <EmptyState compact title={t("mods:registry.empty")} /> : null}
+			{listing?.mods.length ? (
+				<List label={t("mods:registry.title")}>
+					{listing.mods.map((entry) => (
+						<ListRow
+							key={entry.id}
+							data-mod-id={entry.id}
+							title={entry.name}
+							badges={
+								<>
+									<Badge outline>{t(`mods:trust.${entry.tier}`)}</Badge>
+									{installedIds.has(entry.id) ? <Badge tone="ok">{t("mods:registry.installed")}</Badge> : null}
+								</>
+							}
+							meta={
+								<>
+									<div className="font-code">
+										{entry.id} {entry.latest.version}
+									</div>
+									{entry.description ? <div>{entry.description}</div> : null}
+									<div>
+										{entry.signer.sigstore
+											? t("mods:registry.sigstore", { repository: entry.signer.sigstore.repository })
+											: t("mods:registry.minisign")}
+									</div>
+								</>
+							}
+							actions={
+								installedIds.has(entry.id) ? null : (
+									<Button
+										size="sm"
+										busy={working === entry.id}
+										disabled={busy && working !== entry.id}
+										onClick={() => void install("mods.registry.install", entry.id)}
+									>
+										{t("mods:install")}
+									</Button>
+								)
+							}
+						/>
+					))}
+				</List>
+			) : null}
+		</Section>
 	);
 }

@@ -1,7 +1,9 @@
 // ── Side pane and diff view shared by the learning tabs ───────
 
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
+import { Actions } from "../../../components/ui/Card";
+import { IconButton } from "../../../components/ui/IconButton";
 import { useTranslation } from "../../../i18n";
 
 interface DiffViewProps {
@@ -9,12 +11,11 @@ interface DiffViewProps {
 	label: string;
 }
 
-function lineClass(line: string): string {
-	if (line.startsWith("+++") || line.startsWith("---")) return "tool-diff-line tool-diff-gap";
-	if (line.startsWith("@@")) return "tool-diff-line tool-diff-gap";
-	if (line.startsWith("+")) return "tool-diff-line tool-diff-add";
-	if (line.startsWith("-")) return "tool-diff-line tool-diff-del";
-	return "tool-diff-line";
+function lineClass(line: string): string | undefined {
+	if (/^(\+\+\+|---|@@)/.test(line)) return "is-head";
+	if (line.startsWith("+")) return "is-added";
+	if (line.startsWith("-")) return "is-removed";
+	return undefined;
 }
 
 export function DiffView({ diff, label }: DiffViewProps): VNode {
@@ -23,7 +24,7 @@ export function DiffView({ diff, label }: DiffViewProps): VNode {
 	if (!diff.trim()) return <p className="text-small text-ink-muted">{t("diff.empty")}</p>;
 	return (
 		<figure className="m-0" aria-label={label}>
-			<pre className="tool-diff learning-diff" data-testid="learning-diff">
+			<pre className="learning-diff" data-testid="learning-diff">
 				{lines.map((line, index) => (
 					<span key={index} className={lineClass(line)}>
 						{line || " "}
@@ -51,22 +52,27 @@ export function LearningPane({ title, onClose, children, footer }: LearningPaneP
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
 	}, [onClose]);
+	const paneRef = useRef<HTMLElement>(null);
+	const opener = useRef(document.activeElement).current;
+	useEffect(
+		() => () => {
+			const isInside = paneRef.current?.contains(document.activeElement);
+			if (isInside && opener instanceof HTMLElement && opener.isConnected) opener.focus();
+		},
+		[],
+	);
 	return (
-		<aside className="learning-pane" aria-label={title}>
-			<header className="learning-pane-header">
+		<aside ref={paneRef} className="learning-pane" aria-label={title}>
+			<div className="learning-pane-header">
 				<h3 className="font-display text-heading text-ink-strong truncate">{title}</h3>
-				<button
-					type="button"
-					className="learning-pane-close"
-					onClick={onClose}
-					aria-label={t("pane.close")}
-					title={t("pane.close")}
-				>
-					<span className="icon icon-sm icon-x" aria-hidden="true" />
-				</button>
-			</header>
+				<IconButton icon="x" size="md" label={t("common:actions.close")} onClick={onClose} />
+			</div>
 			<div className="learning-pane-body">{children}</div>
-			{footer ? <footer className="learning-pane-footer">{footer}</footer> : null}
+			{footer ? (
+				<footer className="learning-pane-footer">
+					<Actions align="end">{footer}</Actions>
+				</footer>
+			) : null}
 		</aside>
 	);
 }

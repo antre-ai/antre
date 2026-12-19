@@ -2,8 +2,12 @@
 
 import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { Badge, EmptyState, Loading } from "../../../components/forms";
+import { Badge } from "../../../components/ui/Badge";
+import { Button } from "../../../components/ui/Button";
+import { List, ListRow } from "../../../components/ui/List";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
+import { Notice } from "../../../components/ui/Notice";
+import { EmptyState, Loading } from "../../../components/ui/States";
 import { useTranslation } from "../../../i18n";
 import { type LearningStatus, learningApi, learningRevision } from "../../../stores/learning-store";
 import { SkillSource } from "../../../types/skill-source";
@@ -79,69 +83,69 @@ export function SkillsTab({ onShowHistory }: SkillsTabProps): VNode {
 			{
 				id: "pin",
 				label: row.pinned ? t("skills.unpin") : t("skills.pin"),
-				icon: "icon-list-plus",
+				icon: "pin",
 				onSelect: () => void setFlag(row, "pinned", !row.pinned),
 			},
 			{
 				id: "lock",
 				label: row.locked ? t("skills.unlock") : t("skills.lock"),
-				icon: "icon-lock",
+				icon: row.locked ? "lock-open" : "lock",
 				onSelect: () => void setFlag(row, "locked", !row.locked),
 			},
 			{
 				id: "history",
 				label: t("skills.history"),
-				icon: "icon-activity",
+				icon: "activity",
 				separatorBefore: true,
 				onSelect: () => onShowHistory(row.name),
 			},
 		],
 	});
 
-	if (error) return <p className="learning-notice learning-notice-error">{error}</p>;
-	if (!rows) return <Loading message={t("loading")} />;
+	if (error) return <Notice tone="error">{error}</Notice>;
+	if (!rows) return <Loading block />;
 
 	return (
-		<div className="learning-list-col">
-			<p className="text-small text-ink-muted max-w-[640px]">{t("skills.help")}</p>
+		<div className="flex flex-col gap-3">
+			<p className="text-small text-ink-muted">{t("skills.help")}</p>
 			{rows.length === 0 ? (
-				<EmptyState message={t("skills.empty")} />
+				<EmptyState icon="book" title={t("skills.empty")} />
 			) : (
-				<ul className="learning-list" aria-label={t("skills.listLabel")}>
+				<List label={t("skills.listLabel")}>
 					{rows.map((row) => (
-						<li key={row.name} className="learning-row" {...contextMenuTrigger(() => menuFor(row))}>
-							<div className="learning-row-main">
-								<span className="learning-row-title">
-									<span className="truncate">{row.name}</span>
-									{row.stale ? <Badge label={t("skills.staleBadge")} variant="warning" /> : null}
-								</span>
-							</div>
-							<div className="learning-row-toggles">
-								<button
-									type="button"
-									className="learning-toggle"
-									aria-pressed={row.pinned}
-									aria-label={t("skills.pinFor", { skill: row.name })}
-									title={t("skills.pinHelp")}
-									onClick={() => void setFlag(row, "pinned", !row.pinned)}
-								>
-									{t("skills.pinned")}
-								</button>
-								<button
-									type="button"
-									className="learning-toggle"
-									aria-pressed={row.locked}
-									aria-label={t("skills.lockFor", { skill: row.name })}
-									title={t("skills.lockHelp")}
-									onClick={() => void setFlag(row, "locked", !row.locked)}
-								>
-									{t("skills.locked")}
-								</button>
-							</div>
-							<MenuButton label={t("skills.menuLabel", { skill: row.name })} getMenu={() => menuFor(row)} />
-						</li>
+						<ListRow
+							key={row.name}
+							title={row.name}
+							badges={row.stale ? <Badge tone="warn">{t("skills.staleBadge")}</Badge> : null}
+							actions={
+								<>
+									<Button
+										size="sm"
+										icon="pin"
+										pressed={row.pinned}
+										aria-label={t("skills.pinFor", { skill: row.name })}
+										title={t("skills.pinHelp")}
+										onClick={() => void setFlag(row, "pinned", !row.pinned)}
+									>
+										{t("skills.pinned")}
+									</Button>
+									<Button
+										size="sm"
+										icon="lock"
+										pressed={row.locked}
+										aria-label={t("skills.lockFor", { skill: row.name })}
+										title={t("skills.lockHelp")}
+										onClick={() => void setFlag(row, "locked", !row.locked)}
+									>
+										{t("skills.locked")}
+									</Button>
+									<MenuButton label={t("skills.menuLabel", { skill: row.name })} getMenu={() => menuFor(row)} />
+								</>
+							}
+							{...contextMenuTrigger(() => menuFor(row))}
+						/>
 					))}
-				</ul>
+				</List>
 			)}
 		</div>
 	);

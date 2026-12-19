@@ -3,6 +3,7 @@
 export default {
 	subtitle:
 		"Les mods ajoutent des panneaux, des éléments de statut, des commandes, des outils et des hooks. Chacun liste ce qu'il peut toucher ; rien ne tourne avant ton accord, et l'app dessine tout ce qu'un mod affiche.",
+	installed: "Mods installés",
 	none: "Aucun mod installé",
 	install: "Installer",
 	installPath: "Installer depuis un dossier",
@@ -12,7 +13,6 @@ export default {
 	permissions: "Permissions",
 	settings: "Réglages",
 	settingsOf: "Réglages de {{mod}}",
-	settingsSaved: "Enregistré",
 	revoke: "Révoquer",
 	uninstall: "Désinstaller",
 	uninstallConfirm: "Désinstaller {{mod}} et supprimer ses données ?",

@@ -8,17 +8,21 @@
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
+import { Badge, type BadgeProps } from "../../../components/ui/Badge";
+import { Button } from "../../../components/ui/Button";
+import { Actions } from "../../../components/ui/Card";
+import { Checkbox } from "../../../components/ui/Checkbox";
+import { Fieldset } from "../../../components/ui/Field";
 import { t } from "../../../i18n";
 import type { CapabilityView, ModInfo, Risk } from "../../../mods/types";
-import { targetChecked } from "../../../typed-events";
 import { grantMod } from "./api";
 import { capabilityText } from "./mod-text";
 
-const RISK_BADGE: Record<Risk, string> = {
-	low: "an-badge an-badge--outline",
-	medium: "an-badge an-badge--info",
-	high: "an-badge an-badge--warn",
-	critical: "an-badge an-badge--error",
+const RISK_LOOK: Record<Risk, Pick<BadgeProps, "tone" | "outline">> = {
+	low: { outline: true },
+	medium: { tone: "info" },
+	high: { tone: "warn" },
+	critical: { tone: "error" },
 };
 
 interface ConsentReviewProps {
@@ -72,66 +76,50 @@ export function ConsentReview({ mod, onDone, onCancel }: ConsentReviewProps): VN
 	};
 
 	return (
-		<fieldset
-			className="mod-consent an-card an-card__pad flex flex-col gap-3 m-0"
-			aria-label={t("mods:consent.title", { mod: mod.name })}
+		<Fieldset
+			legend={t("mods:consent.title", { mod: mod.name })}
+			hint={update ? t("mods:consent.updateHint", { version: update }) : t("mods:consent.hint")}
 		>
-			<div className="flex flex-col gap-1">
-				<span className="font-display text-ink-strong">{t("mods:consent.title", { mod: mod.name })}</span>
-				<span className="text-xs text-ink-muted">
-					{update ? t("mods:consent.updateHint", { version: update }) : t("mods:consent.hint")}
-				</span>
-			</div>
 			{capabilities.length === 0 ? (
-				<p className="text-sm m-0">{t("mods:consent.nothing")}</p>
+				<p className="text-body">{t("mods:consent.nothing")}</p>
 			) : (
-				<ul className="flex flex-col gap-2 list-none p-0 m-0">
+				<ul className="flex flex-col gap-3">
 					{capabilities.map((item) => {
-						const elevated = item.risk === "high" || item.risk === "critical";
-						const allowed = !denied.has(item.capability);
+						const { capability, risk } = item;
+						const elevated = risk === "high" || risk === "critical";
 						return (
-							<li
-								key={item.capability}
-								className={`mod-capability flex items-start gap-2 ${elevated ? "mod-capability--elevated" : ""}`}
-								data-capability={item.capability}
-								data-risk={item.risk}
-							>
-								<input
-									type="checkbox"
-									className="an-check mt-0.5"
-									checked={allowed}
+							<li key={capability} data-capability={capability} data-risk={risk}>
+								<Checkbox
+									checked={!denied.has(capability)}
 									disabled={busy}
-									aria-label={t("mods:consent.allow", { capability: item.capability })}
-									onChange={(event) => toggle(item.capability, targetChecked(event))}
+									// A name of its own: the label also holds the badges.
+									aria-labelledby={undefined}
+									aria-label={t("mods:consent.allow", { capability })}
+									label={
+										<span className="flex flex-wrap items-center gap-2">
+											<code className="font-code text-code">{capability}</code>
+											<Badge {...RISK_LOOK[risk]}>{t(`mods:risk.${risk}`)}</Badge>
+											{fresh.has(capability) && mod.grantedBy ? (
+												<Badge tone="warn">{t("mods:consent.new")}</Badge>
+											) : null}
+										</span>
+									}
+									hint={elevated ? <span className="text-ink">{capabilityText(item)}</span> : capabilityText(item)}
+									onChange={(allowed) => toggle(capability, allowed)}
 								/>
-								<div className="flex flex-col gap-0.5 min-w-0">
-									<div className="flex items-center gap-2 flex-wrap">
-										<code className="text-xs">{item.capability}</code>
-										<span className={RISK_BADGE[item.risk]}>{t(`mods:risk.${item.risk}`)}</span>
-										{fresh.has(item.capability) && mod.grantedBy ? (
-											<span className="an-badge an-badge--lantern">{t("mods:consent.new")}</span>
-										) : null}
-									</div>
-									<span className={`text-xs ${elevated ? "text-ink" : "text-ink-muted"}`}>{capabilityText(item)}</span>
-								</div>
 							</li>
 						);
 					})}
 				</ul>
 			)}
-			<div className="flex gap-2">
-				<button
-					type="button"
-					className="an-btn an-btn--sm an-btn--primary"
-					disabled={busy || !hash}
-					onClick={() => void approve()}
-				>
-					{denied.size > 0 ? t("mods:consent.approvePartial") : t("mods:consent.approve")}
-				</button>
-				<button type="button" className="an-btn an-btn--sm an-btn--ghost" disabled={busy} onClick={onCancel}>
+			<Actions>
+				<Button disabled={busy} onClick={onCancel}>
 					{t("common:actions.cancel")}
-				</button>
-			</div>
-		</fieldset>
+				</Button>
+				<Button variant="primary" busy={busy} disabled={!hash} onClick={() => void approve()}>
+					{denied.size > 0 ? t("mods:consent.approvePartial") : t("mods:consent.approve")}
+				</Button>
+			</Actions>
+		</Fieldset>
 	);
 }

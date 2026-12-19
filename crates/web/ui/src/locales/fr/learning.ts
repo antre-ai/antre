@@ -4,7 +4,6 @@ export default {
 	title: "Apprentissage",
 	subtitle:
 		"Ce que l’agent a appris de vos conversations : les changements de compétences et de mémoire à relire, tout ce qu’il a modifié, et sa façon d’apprendre.",
-	loading: "Chargement…",
 	tabs: {
 		review: "À relire",
 		history: "Historique",
@@ -21,9 +20,6 @@ export default {
 		navDot: "Des changements attendent votre relecture",
 		menuItem_one: "Relire {{count}} changement appris",
 		menuItem_other: "Relire {{count}} changements appris",
-	},
-	pane: {
-		close: "Fermer",
 	},
 	diff: {
 		label: "Modifications",
@@ -51,14 +47,14 @@ export default {
 		approve: "Approuver",
 		reject: "Refuser",
 		edit: "Modifier",
-		cancel: "Annuler",
 		saveEdit: "Enregistrer",
 		confirmReject: "Refuser le changement",
 	},
 	review: {
 		listLabel: "Changements à relire",
 		menuLabel: "Actions pour {{target}}",
-		empty: "Rien à relire. Les nouveaux changements apparaissent ici quand l’agent apprend quelque chose.",
+		empty: "Rien à relire",
+		emptyText: "Les nouveaux changements apparaissent ici quand l’agent apprend quelque chose.",
 		stale: "Ce fichier a changé depuis la proposition. Vérifiez les modifications avant d’approuver.",
 		staleBadge: "Fichier modifié",
 		problem: "Ce changement ne peut pas s’appliquer tel quel : {{problem}}",
@@ -73,7 +69,7 @@ export default {
 	history: {
 		listLabel: "Changements effectués",
 		menuLabel: "Actions pour {{target}}",
-		empty: "Aucun changement appris pour l’instant.",
+		empty: "Aucun changement appris pour l’instant",
 		viewDiff: "Voir les modifications",
 		rollback: "Annuler ce changement",
 		cannotRollback: "Déjà annulé, ou c’est lui-même une annulation.",
@@ -91,7 +87,7 @@ export default {
 		listLabel: "Compétences gérées par l’agent",
 		menuLabel: "Actions pour {{skill}}",
 		help: "Une compétence épinglée n’est jamais archivée faute d’usage. Une compétence verrouillée n’est jamais modifiée par l’agent.",
-		empty: "L’agent n’a pas encore de compétences à lui.",
+		empty: "L’agent n’a pas encore de compétences à lui",
 		staleBadge: "Inutilisée",
 		pinned: "Épinglée",
 		locked: "Verrouillée",
@@ -131,8 +127,5 @@ export default {
 		minIdleHours: "Seulement après ce nombre d’heures d’inactivité",
 		staleAfterDays: "Inutilisée après (jours)",
 		archiveAfterDays: "Archivée après (jours)",
-		save: "Enregistrer",
-		saving: "Enregistrement…",
-		saved: "Enregistré",
 	},
 };

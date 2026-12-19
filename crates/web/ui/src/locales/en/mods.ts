@@ -3,6 +3,7 @@
 export default {
 	subtitle:
 		"Mods add panels, status items, commands, tools and hooks. Each one lists what it may touch; nothing runs until you approve it, and the app draws everything a mod shows.",
+	installed: "Installed mods",
 	none: "No mods installed",
 	install: "Install",
 	installPath: "Install from a folder",
@@ -12,7 +13,6 @@ export default {
 	permissions: "Permissions",
 	settings: "Settings",
 	settingsOf: "{{mod}} settings",
-	settingsSaved: "Saved",
 	revoke: "Revoke",
 	uninstall: "Uninstall",
 	uninstallConfirm: "Uninstall {{mod}} and delete its data?",

@@ -2,6 +2,10 @@
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
+import { Badge, type Tone } from "../../../components/ui/Badge";
+import { Button } from "../../../components/ui/Button";
+import { Switch } from "../../../components/ui/Checkbox";
+import { ListRow } from "../../../components/ui/List";
 import { confirmAction } from "../../../confirm";
 import { t } from "../../../i18n";
 import type { ModInfo } from "../../../mods/types";
@@ -19,16 +23,11 @@ interface ModCardProps {
 
 type Panel = "none" | "review" | "settings";
 
-function statusBadge(mod: ModInfo): { text: string; className: string } {
-	if (mod.pendingUpdate)
-		return {
-			text: t("mods:status.update", { version: mod.pendingUpdate.version }),
-			className: "an-badge an-badge--lantern",
-		};
-	if (mod.consent.state === "pending")
-		return { text: t("mods:status.needsApproval"), className: "an-badge an-badge--warn" };
-	if (mod.enabled) return { text: t("mods:status.enabled"), className: "an-badge an-badge--ok" };
-	return { text: t("mods:status.disabled"), className: "an-badge an-badge--outline" };
+function statusOf(mod: ModInfo): { text: string; tone: Tone } {
+	if (mod.pendingUpdate) return { text: t("mods:status.update", { version: mod.pendingUpdate.version }), tone: "info" };
+	if (mod.consent.state === "pending") return { text: t("mods:status.needsApproval"), tone: "warn" };
+	if (mod.enabled) return { text: t("mods:status.enabled"), tone: "ok" };
+	return { text: t("mods:status.disabled"), tone: "neutral" };
 }
 
 function contributionsSummary(mod: ModInfo): string {
@@ -41,10 +40,54 @@ function contributionsSummary(mod: ModInfo): string {
 	return parts.join(" · ");
 }
 
+function ModFacts({ mod }: { mod: ModInfo }): VNode {
+	const summary = contributionsSummary(mod);
+	return (
+		<>
+			<div className="font-code">
+				{mod.id} {mod.version}
+				{mod.sdk ? ` · SDK ${mod.sdk}` : ""}
+			</div>
+			{mod.description ? <p className="text-small text-ink">{mod.description}</p> : null}
+			{summary ? <div>{summary}</div> : null}
+			{mod.signature ? (
+				<div>{t("mods:signedBy", { scheme: mod.signature.scheme, identity: mod.signature.identity })}</div>
+			) : null}
+			{mod.dependencies
+				.filter((dependency) => !dependency.problem)
+				.map(({ id, requirement }) => (
+					<div key={id}>{t("mods:dependency.ok", { id, requirement })}</div>
+				))}
+			{(mod.skippedParts?.map(skippedText) ?? mod.skipped).map((reason) => (
+				<div key={reason}>{t("mods:skipped", { reason })}</div>
+			))}
+		</>
+	);
+}
+
+function problemsOf(mod: ModInfo): VNode | null {
+	const problems = mod.dependencies.filter((dependency) => dependency.problem);
+	if (!(problems.length || mod.error)) return null;
+	return (
+		<>
+			{problems.map(({ id, requirement, problem }) => (
+				<div key={id}>
+					{t(`mods:dependency.${problem?.problem}`, {
+						id,
+						requirement,
+						installed: problem?.installed ?? "",
+					})}
+				</div>
+			))}
+			{mod.error ? <div role="alert">{mod.error}</div> : null}
+		</>
+	);
+}
+
 export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 	const [panel, setPanel] = useState<Panel>(reviewing ? "review" : "none");
 	const [busy, setBusy] = useState(false);
-	const status = statusBadge(mod);
+	const status = statusOf(mod);
 	const granted = mod.consent.state === "granted" && mod.grantedBy !== null;
 	const needsReview = mod.consent.state === "pending" || mod.pendingUpdate !== null;
 	const trust = mod.trust ?? (mod.source.kind === "registry" ? "registry" : "local");
@@ -64,131 +107,76 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 		if (yes) await run(() => uninstallMod(mod.id));
 	};
 
+	const toggle = (next: Panel) => setPanel(panel === next ? "none" : next);
+
 	return (
-		<li className="mod-card an-card an-card__pad flex flex-col gap-2" data-mod-id={mod.id}>
-			<div className="flex items-start gap-3">
-				<span className="an-i an-i-puzzle an-i--lg text-ink-muted mt-0.5" aria-hidden="true" />
-				<div className="flex flex-col gap-1 min-w-0 flex-1">
-					<div className="flex items-center gap-2 flex-wrap">
-						<span className="font-display text-ink-strong">{mod.name}</span>
-						<span className={status.className}>{status.text}</span>
-						<span className="an-badge an-badge--outline" data-trust={trust}>
-							{t(`mods:trust.${trust}`)}
-						</span>
-						{mod.sdk ? <span className="text-xs text-ink-muted">SDK {mod.sdk}</span> : null}
-					</div>
-					<span className="text-xs text-ink-muted font-code">
-						{mod.id} {mod.version}
-					</span>
-					{mod.description ? <p className="text-sm m-0">{mod.description}</p> : null}
-					{contributionsSummary(mod) ? (
-						<span className="text-xs text-ink-muted">{contributionsSummary(mod)}</span>
-					) : null}
-					{mod.signature ? (
-						<span className="text-xs text-ink-muted">
-							{t("mods:signedBy", { scheme: mod.signature.scheme, identity: mod.signature.identity })}
-						</span>
-					) : null}
-					{mod.dependencies.map((dependency) => (
-						<span
-							key={dependency.id}
-							className={`text-xs ${dependency.problem ? "text-state-error" : "text-ink-muted"}`}
-						>
-							{dependency.problem
-								? t(`mods:dependency.${dependency.problem.problem}`, {
-										id: dependency.id,
-										requirement: dependency.requirement,
-										installed: dependency.problem.installed ?? "",
-									})
-								: t("mods:dependency.ok", { id: dependency.id, requirement: dependency.requirement })}
-						</span>
-					))}
-					{(mod.skippedParts?.map(skippedText) ?? mod.skipped).map((reason) => (
-						<span key={reason} className="text-xs text-ink-muted">
-							{t("mods:skipped", { reason })}
-						</span>
-					))}
-					{mod.error ? (
-						<span role="alert" className="text-xs text-state-error">
-							{mod.error}
-						</span>
-					) : null}
-				</div>
-				{granted && !mod.pendingUpdate ? (
-					<label className="flex items-center gap-2 text-xs text-ink-muted shrink-0">
-						<input
-							type="checkbox"
-							className="an-switch"
-							role="switch"
-							aria-checked={mod.enabled}
+		<ListRow
+			data-testid="mod"
+			data-mod-id={mod.id}
+			leading="puzzle"
+			title={mod.name}
+			badges={
+				<>
+					<Badge tone={status.tone}>{status.text}</Badge>
+					<Badge outline data-trust={trust}>
+						{t(`mods:trust.${trust}`)}
+					</Badge>
+				</>
+			}
+			meta={<ModFacts mod={mod} />}
+			error={problemsOf(mod)}
+			actions={
+				<>
+					{granted && !mod.pendingUpdate ? (
+						<Switch
+							hideLabel
+							label={t("mods:enableLabel", { mod: mod.name })}
 							checked={mod.enabled}
-							disabled={busy}
-							aria-label={t("mods:enableLabel", { mod: mod.name })}
-							onChange={() => void run(() => setEnabled(mod.id, !mod.enabled))}
+							busy={busy}
+							onChange={(enabled) => void run(() => setEnabled(mod.id, enabled))}
 						/>
-					</label>
-				) : null}
-			</div>
-			<div className="flex gap-2 flex-wrap">
-				{needsReview ? (
-					<button
-						type="button"
-						className="an-btn an-btn--sm an-btn--primary"
+					) : null}
+					<Button
+						size="sm"
+						variant={needsReview ? "primary" : "neutral"}
 						disabled={busy}
-						onClick={() => setPanel(panel === "review" ? "none" : "review")}
+						aria-expanded={panel === "review"}
+						onClick={() => toggle("review")}
 					>
-						{t("mods:review")}
-					</button>
-				) : (
-					<button
-						type="button"
-						className="an-btn an-btn--sm"
-						disabled={busy}
-						onClick={() => setPanel(panel === "review" ? "none" : "review")}
-					>
-						{t("mods:permissions")}
-					</button>
-				)}
-				{mod.ui.settings > 0 && granted ? (
-					<button
-						type="button"
-						className="an-btn an-btn--sm"
-						disabled={busy}
-						onClick={() => setPanel(panel === "settings" ? "none" : "settings")}
-					>
-						{t("mods:settings")}
-					</button>
-				) : null}
-				{mod.grantedBy ? (
-					<button
-						type="button"
-						className="an-btn an-btn--sm an-btn--ghost"
-						disabled={busy}
-						onClick={() => void run(() => revokeMod(mod.id))}
-					>
-						{t("mods:revoke")}
-					</button>
-				) : null}
-				<button
-					type="button"
-					className="an-btn an-btn--sm an-btn--danger"
-					disabled={busy}
-					onClick={() => void uninstall()}
-				>
-					{t("mods:uninstall")}
-				</button>
-			</div>
-			{panel === "review" ? (
-				<ConsentReview
-					mod={mod}
-					onCancel={() => setPanel("none")}
-					onDone={(error) => {
-						if (!error) setPanel("none");
-						onChanged(error);
-					}}
-				/>
-			) : null}
-			{panel === "settings" ? <ModSettingsForm modId={mod.id} modName={mod.name} /> : null}
-		</li>
+						{needsReview ? t("mods:review") : t("mods:permissions")}
+					</Button>
+					{mod.ui.settings > 0 && granted ? (
+						<Button size="sm" disabled={busy} aria-expanded={panel === "settings"} onClick={() => toggle("settings")}>
+							{t("mods:settings")}
+						</Button>
+					) : null}
+					{mod.grantedBy ? (
+						<Button size="sm" disabled={busy} onClick={() => void run(() => revokeMod(mod.id))}>
+							{t("mods:revoke")}
+						</Button>
+					) : null}
+					<Button size="sm" variant="danger" disabled={busy} onClick={() => void uninstall()}>
+						{t("mods:uninstall")}
+					</Button>
+				</>
+			}
+		>
+			{panel === "none" ? null : (
+				<div className="mt-2 border-t border-line pt-4">
+					{panel === "review" ? (
+						<ConsentReview
+							mod={mod}
+							onCancel={() => setPanel("none")}
+							onDone={(error) => {
+								if (!error) setPanel("none");
+								onChanged(error);
+							}}
+						/>
+					) : (
+						<ModSettingsForm modId={mod.id} modName={mod.name} />
+					)}
+				</div>
+			)}
+		</ListRow>
 	);
 }

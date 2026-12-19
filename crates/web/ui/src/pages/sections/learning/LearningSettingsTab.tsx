@@ -2,7 +2,13 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { CheckboxField, Loading, SaveButton, SubHeading, TextField, useSaveState } from "../../../components/forms";
+import { Actions } from "../../../components/ui/Card";
+import { Checkbox } from "../../../components/ui/Checkbox";
+import { TextField } from "../../../components/ui/Input";
+import { FormMessage, Notice } from "../../../components/ui/Notice";
+import { Section } from "../../../components/ui/Page";
+import { SaveButton, useSaveState } from "../../../components/ui/SaveButton";
+import { Loading } from "../../../components/ui/States";
 import { useTranslation } from "../../../i18n";
 import { type LearningConfig, learningApi } from "../../../stores/learning-store";
 
@@ -28,8 +34,8 @@ export function LearningSettingsTab(): VNode {
 			.catch((err: Error) => setLoadError(err.message));
 	}, []);
 
-	if (loadError) return <p className="learning-notice learning-notice-error">{loadError}</p>;
-	if (!config) return <Loading message={t("loading")} />;
+	if (loadError) return <Notice tone="error">{loadError}</Notice>;
+	if (!config) return <Loading block />;
 
 	const set = (patch: Partial<LearningConfig>) => setConfig({ ...config, ...patch });
 	const setReview = (patch: Partial<LearningConfig["review"]>) => set({ review: { ...config.review, ...patch } });
@@ -54,66 +60,61 @@ export function LearningSettingsTab(): VNode {
 	};
 
 	return (
-		<form className="flex flex-col gap-4 max-w-form" onSubmit={onSave}>
-			{restartRequired ? (
-				<p className="learning-notice learning-notice-warn" role="status">
-					{t("settings.restartRequired")}
-				</p>
-			) : null}
-			<div>
-				<CheckboxField
+		<form className="flex flex-col gap-6" onSubmit={onSave}>
+			{/* In the page before its text, or it is not announced; out of the flow while empty, to take no gap. */}
+			<div role="status" className="empty:absolute">
+				{restartRequired ? <Notice tone="warn">{t("settings.restartRequired")}</Notice> : null}
+			</div>
+			<div className="flex flex-col gap-4">
+				<Checkbox
 					id="learning-enabled"
 					label={t("settings.enabled")}
+					hint={t("settings.enabledHelp")}
 					checked={config.enabled}
 					onChange={(enabled) => set({ enabled })}
 				/>
-				<p className="text-small text-ink-muted ml-6">{t("settings.enabledHelp")}</p>
-			</div>
-			<div>
-				<CheckboxField
+				<Checkbox
 					id="learning-write-approval"
 					label={t("settings.writeApproval")}
+					hint={t("settings.writeApprovalHelp")}
 					checked={config.write_approval}
 					disabled={off}
 					onChange={(write_approval) => set({ write_approval })}
 				/>
-				<p className="text-small text-ink-muted ml-6">{t("settings.writeApprovalHelp")}</p>
+				<TextField
+					id="learning-model"
+					label={t("settings.model")}
+					hint={t("settings.modelHelp")}
+					value={config.model ?? ""}
+					placeholder={t("settings.modelPlaceholder")}
+					disabled={off}
+					mono
+					onInput={(model) => set({ model })}
+				/>
 			</div>
-			<TextField
-				id="learning-model"
-				label={t("settings.model")}
-				value={config.model ?? ""}
-				placeholder={t("settings.modelPlaceholder")}
-				help={t("settings.modelHelp")}
-				disabled={off}
-				monospace
-				onInput={(model) => set({ model })}
-			/>
-
-			<section aria-label={t("settings.review")}>
-				<SubHeading title={t("settings.review")} />
-				<CheckboxField
+			<Section title={t("settings.review")}>
+				<Checkbox
 					id="learning-review-enabled"
 					label={t("settings.reviewEnabled")}
 					checked={config.review.enabled}
 					disabled={off}
 					onChange={(enabled) => setReview({ enabled })}
 				/>
-				<CheckboxField
+				<Checkbox
 					id="learning-review-skills"
 					label={t("settings.reviewSkills")}
 					checked={config.review.skills}
 					disabled={off}
 					onChange={(skills) => setReview({ skills })}
 				/>
-				<CheckboxField
+				<Checkbox
 					id="learning-review-memory"
 					label={t("settings.reviewMemory")}
 					checked={config.review.memory}
 					disabled={off}
 					onChange={(memory) => setReview({ memory })}
 				/>
-				<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
+				<div className="grid grid-cols-1 sm:grid-cols-3 items-end gap-4">
 					<TextField
 						id="learning-every-turns"
 						type="number"
@@ -139,25 +140,23 @@ export function LearningSettingsTab(): VNode {
 						onInput={(value) => setReview({ max_changes: toNumber(value, config.review.max_changes) })}
 					/>
 				</div>
-			</section>
-
-			<section aria-label={t("settings.curator")}>
-				<SubHeading title={t("settings.curator")} />
-				<CheckboxField
+			</Section>
+			<Section title={t("settings.curator")}>
+				<Checkbox
 					id="learning-curator-enabled"
 					label={t("settings.curatorEnabled")}
 					checked={config.curator.enabled}
 					disabled={off}
 					onChange={(enabled) => setCurator({ enabled })}
 				/>
-				<CheckboxField
+				<Checkbox
 					id="learning-consolidate"
 					label={t("settings.consolidate")}
 					checked={config.curator.consolidate}
 					disabled={off}
 					onChange={(consolidate) => setCurator({ consolidate })}
 				/>
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+				<div className="grid grid-cols-1 sm:grid-cols-2 items-end gap-4">
 					<TextField
 						id="learning-interval"
 						type="number"
@@ -191,23 +190,11 @@ export function LearningSettingsTab(): VNode {
 						onInput={(value) => setCurator({ archive_after_days: toNumber(value, config.curator.archive_after_days) })}
 					/>
 				</div>
-			</section>
-
-			<div className="flex items-center gap-3">
-				<SaveButton
-					type="submit"
-					saving={save.saving}
-					saved={save.saved}
-					label={t("settings.save")}
-					savingLabel={t("settings.saving")}
-					savedLabel={t("settings.saved")}
-				/>
-				{save.error ? (
-					<span className="text-small text-state-error" role="alert">
-						{save.error}
-					</span>
-				) : null}
-			</div>
+			</Section>
+			<Actions>
+				<SaveButton type="submit" saving={save.saving} saved={save.saved} />
+				<FormMessage error={save.error} />
+			</Actions>
 		</form>
 	);
 }

@@ -180,6 +180,38 @@ test.describe("Learned changes panel", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a change that leaves the list gives the focus to it, and never takes it from an open editor", async ({
+		page,
+	}) => {
+		const [edited, approved] = [uniqueNote(), uniqueNote()];
+		seedPending({ file: edited, text: "- One.", reason: "one" });
+		seedPending({ file: approved, text: "- Two.", reason: "two" });
+		const pageErrors = await navigateAndWait(page, "/settings/learning");
+		await waitForWsConnected(page);
+		const choose = async (file, name) => {
+			await rowFor(reviewList(page), file)
+				.getByRole("button", { name: `Actions for ${file}`, exact: true })
+				.click();
+			await page.getByRole("menuitem", { name, exact: true }).click();
+		};
+
+		await choose(approved, "Approve");
+		await expect(rowFor(reviewList(page), approved)).toHaveCount(0);
+		await expect(page.locator(":focus").getByRole("listitem").filter({ hasText: edited })).toBeVisible();
+
+		await choose(edited, "Edit");
+		const editor = pane(page, edited).getByRole("textbox", { name: "Text the change adds", exact: true });
+		await expect(editor).toBeFocused();
+		const other = uniqueNote();
+		const id = seedPending({ file: other, text: "- Three.", reason: "three" });
+		await expectRpcOk(page, "learning.pending.update", { id, text: "- Three, revised." });
+		await expect(rowFor(reviewList(page), other)).toBeVisible();
+		await expectRpcOk(page, "learning.pending.reject", { id });
+		await expect(rowFor(reviewList(page), other)).toHaveCount(0);
+		await expect(editor).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("an edit the guard refuses keeps the change as proposed", async ({ page }) => {
 		const file = uniqueNote();
 		seedPending({ file, text: "- Deploys run on Fridays.", reason: "habit" });
@@ -195,7 +227,7 @@ test.describe("Learned changes panel", () => {
 			.getByRole("textbox", { name: "Text the change adds", exact: true })
 			.fill("-----BEGIN RSA PRIVATE KEY----- abc");
 		await detail.getByRole("button", { name: "Save changes", exact: true }).click();
-		await expect(page.getByTestId("toast").filter({ hasText: "private key" })).toBeVisible();
+		await expect(detail.getByText(/private key/)).toBeVisible();
 		await detail.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(detail.getByTestId("learning-diff")).toContainText("+- Deploys run on Fridays.");
 		expect(pageErrors).toEqual([]);

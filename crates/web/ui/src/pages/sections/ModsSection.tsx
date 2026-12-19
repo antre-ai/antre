@@ -7,11 +7,18 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { SectionHeading, TextField } from "../../components/forms";
+import { Button } from "../../components/ui/Button";
+import { Actions, Card, PageHeader } from "../../components/ui/Card";
+import { TextField } from "../../components/ui/Input";
+import { List } from "../../components/ui/List";
+import { Notice } from "../../components/ui/Notice";
+import { Page, Section } from "../../components/ui/Page";
+import { EmptyState, Loading } from "../../components/ui/States";
 import { onEvent } from "../../events";
 import { t } from "../../i18n";
 import type { ModInfo } from "../../mods/types";
 import { connected } from "../../signals";
+import { useFocusAfterRemoval } from "../skills/focus-after-removal";
 import { installMod, listMods } from "./mods/api";
 import { ModCard } from "./mods/ModCard";
 import { RegistryPanel } from "./mods/RegistryPanel";
@@ -47,57 +54,62 @@ export function ModsSection(): VNode {
 		await refresh(result.error);
 	};
 
+	const list = useFocusAfterRemoval(mods?.length ?? 0);
 	return (
-		<div className="mods-section flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title={t("settings:nav.items.mods")} subtitle={t("mods:subtitle")} />
-			{error ? (
-				<div role="alert" className="mods-error an-banner an-banner--warn text-sm max-w-[720px]">
-					{error}
-				</div>
-			) : null}
-			<form
-				className="mods-install an-card an-card__pad flex flex-col gap-1 max-w-[720px]"
-				onSubmit={(event) => {
-					event.preventDefault();
-					if (path.trim()) void install(() => installMod(path.trim()));
-				}}
-			>
-				<TextField
-					id="mod-install-path"
-					label={t("mods:installPath")}
-					value={path}
-					placeholder="/path/to/mod"
-					help={t("mods:installPathHint")}
-					monospace
-					onInput={setPath}
-				/>
-				<div>
-					<button type="submit" className="an-btn an-btn--sm an-btn--primary" disabled={installing || !path.trim()}>
-						{t("mods:install")}
-					</button>
-				</div>
-			</form>
-			<RegistryPanel
-				installed={mods ?? []}
-				onInstalled={(id, failure) => {
-					if (id) setReviewId(id);
-					void refresh(failure);
-				}}
-			/>
-			{mods === null ? null : mods.length === 0 ? (
-				<p className="mods-empty text-sm text-ink-muted m-0">{t("mods:none")}</p>
-			) : (
-				<ul className="mods-list flex flex-col gap-3 max-w-[720px] list-none p-0 m-0">
-					{mods.map((mod) => (
-						<ModCard
-							key={`${mod.id}:${mod.contentHash}:${mod.consent.state}`}
-							mod={mod}
-							reviewing={mod.id === reviewId}
-							onChanged={(failure) => void refresh(failure)}
+		<div className="flex-1 min-h-0 overflow-y-auto">
+			<Page>
+				<PageHeader title={t("settings:nav.items.mods")} subtitle={t("mods:subtitle")} />
+				{error ? <Notice tone="error">{error}</Notice> : null}
+				<Card>
+					<form
+						className="flex flex-col gap-4"
+						onSubmit={(event) => {
+							event.preventDefault();
+							if (path.trim()) void install(() => installMod(path.trim()));
+						}}
+					>
+						<TextField
+							id="mod-install-path"
+							label={t("mods:installPath")}
+							hint={t("mods:installPathHint")}
+							value={path}
+							placeholder="/path/to/mod"
+							mono
+							onInput={setPath}
 						/>
-					))}
-				</ul>
-			)}
+						<Actions>
+							<Button type="submit" variant="primary" busy={installing} disabled={!path.trim()}>
+								{t("mods:install")}
+							</Button>
+						</Actions>
+					</form>
+				</Card>
+				<RegistryPanel
+					installed={mods ?? []}
+					onInstalled={(id, failure) => {
+						if (id) setReviewId(id);
+						void refresh(failure);
+					}}
+				/>
+				<Section title={t("mods:installed")}>
+					<div ref={list} tabIndex={-1} className="outline-none">
+						{mods === null && !error ? <Loading /> : null}
+						{mods?.length === 0 ? <EmptyState icon="puzzle" title={t("mods:none")} /> : null}
+						{mods?.length ? (
+							<List label={t("mods:installed")}>
+								{mods.map((mod) => (
+									<ModCard
+										key={`${mod.id}:${mod.contentHash}:${mod.consent.state}`}
+										mod={mod}
+										reviewing={mod.id === reviewId}
+										onChanged={(failure) => void refresh(failure)}
+									/>
+								))}
+							</List>
+						) : null}
+					</div>
+				</Section>
+			</Page>
 		</div>
 	);
 }

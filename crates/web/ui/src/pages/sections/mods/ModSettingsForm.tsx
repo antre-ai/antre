@@ -5,7 +5,14 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { CheckboxField, SelectField, TextAreaField, TextField } from "../../../components/forms";
+import { Actions } from "../../../components/ui/Card";
+import { Checkbox } from "../../../components/ui/Checkbox";
+import { TextField } from "../../../components/ui/Input";
+import { FormMessage } from "../../../components/ui/Notice";
+import { SaveButton, useSaveState } from "../../../components/ui/SaveButton";
+import { SelectField } from "../../../components/ui/Select";
+import { Loading } from "../../../components/ui/States";
+import { TextAreaField } from "../../../components/ui/Textarea";
 import { t } from "../../../i18n";
 import type { SettingField } from "../../../mods/types";
 import { getSettings, saveSettings } from "./api";
@@ -25,10 +32,10 @@ function FieldInput({
 	onChange: (value: unknown) => void;
 }): VNode {
 	const id = `mod-setting-${field.key}`;
-	const help = field.description || undefined;
+	const hint = field.description || undefined;
 	switch (field.type) {
 		case "boolean":
-			return <CheckboxField id={id} label={field.label} checked={Boolean(value)} help={help} onChange={onChange} />;
+			return <Checkbox id={id} label={field.label} hint={hint} checked={Boolean(value)} onChange={onChange} />;
 		case "select":
 			return (
 				<SelectField
@@ -36,7 +43,7 @@ function FieldInput({
 					label={field.label}
 					value={typeof value === "string" ? value : ""}
 					options={field.options}
-					help={help}
+					hint={hint}
 					onChange={onChange}
 				/>
 			);
@@ -47,7 +54,7 @@ function FieldInput({
 					label={field.label}
 					type="number"
 					value={typeof value === "number" ? String(value) : ""}
-					help={help}
+					hint={hint}
 					onInput={(text) => onChange(text === "" ? null : Number(text))}
 				/>
 			);
@@ -58,7 +65,7 @@ function FieldInput({
 					label={field.label}
 					value={typeof value === "string" ? value : ""}
 					placeholder={field.placeholder ?? undefined}
-					help={help}
+					hint={hint}
 					onInput={onChange}
 				/>
 			) : (
@@ -67,7 +74,7 @@ function FieldInput({
 					label={field.label}
 					value={typeof value === "string" ? value : ""}
 					placeholder={field.placeholder ?? undefined}
-					help={help}
+					hint={hint}
 					onInput={onChange}
 				/>
 			);
@@ -75,10 +82,9 @@ function FieldInput({
 }
 
 export function ModSettingsForm({ modId, modName }: ModSettingsFormProps): VNode {
-	const [fields, setFields] = useState<SettingField[]>([]);
+	const [fields, setFields] = useState<SettingField[] | null>(null);
 	const [values, setValues] = useState<Record<string, unknown>>({});
-	const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-	const [busy, setBusy] = useState(false);
+	const state = useSaveState();
 
 	useEffect(() => {
 		void getSettings(modId).then((result) => {
@@ -86,34 +92,36 @@ export function ModSettingsForm({ modId, modName }: ModSettingsFormProps): VNode
 				setFields(result.value.fields);
 				setValues(result.value.values);
 			} else {
-				setStatus({ kind: "error", text: result.error ?? "" });
+				state.setError(result.error ?? "");
 			}
 		});
 	}, [modId]);
 
 	const save = async () => {
-		setBusy(true);
+		state.setSaving(true);
+		state.setError(null);
 		const result = await saveSettings(modId, values);
-		setBusy(false);
+		state.setSaving(false);
 		if (result.value) {
 			setValues(result.value.values);
-			setStatus({ kind: "ok", text: t("mods:settingsSaved") });
+			state.flashSaved();
 		} else {
-			setStatus({ kind: "error", text: result.error ?? "" });
+			state.setError(result.error ?? "");
 		}
 	};
 
 	return (
 		<form
-			className="mod-settings an-card an-card__pad flex flex-col gap-1"
+			className="flex flex-col gap-4"
 			aria-label={t("mods:settingsOf", { mod: modName })}
 			onSubmit={(event) => {
 				event.preventDefault();
 				void save();
 			}}
 		>
-			<span className="font-display text-ink-strong mb-2">{t("mods:settingsOf", { mod: modName })}</span>
-			{fields.map((field) => (
+			<div className="font-display text-label text-ink-strong">{t("mods:settingsOf", { mod: modName })}</div>
+			{fields === null && state.error === null ? <Loading /> : null}
+			{fields?.map((field) => (
 				<FieldInput
 					key={field.key}
 					field={field}
@@ -121,19 +129,10 @@ export function ModSettingsForm({ modId, modName }: ModSettingsFormProps): VNode
 					onChange={(value) => setValues({ ...values, [field.key]: value })}
 				/>
 			))}
-			<div className="flex items-center gap-3">
-				<button type="submit" className="an-btn an-btn--sm an-btn--primary" disabled={busy}>
-					{t("common:actions.save")}
-				</button>
-				{status ? (
-					<span
-						role={status.kind === "error" ? "alert" : "status"}
-						className={`text-xs ${status.kind === "error" ? "text-state-error" : "text-ink-muted"}`}
-					>
-						{status.text}
-					</span>
-				) : null}
-			</div>
+			<Actions>
+				{fields ? <SaveButton type="submit" saving={state.saving} saved={state.saved} /> : null}
+				<FormMessage error={state.error} />
+			</Actions>
 		</form>
 	);
 }

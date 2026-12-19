@@ -17,11 +17,6 @@ export function isDiscoveredSource(source: string | undefined): boolean {
 	return source === SkillSource.Personal || source === SkillSource.Project;
 }
 
-/** Whether a source string looks like a repo path (contains `/`). */
-export function isRepoSource(source: string | undefined): boolean {
-	return !!source?.includes("/");
-}
-
 // ── Bundled category display metadata ────────────────────────
 
 export interface BundledCategory {

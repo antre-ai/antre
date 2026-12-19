@@ -1,5 +1,6 @@
 // ── Skills whose SKILL.md could not be loaded ────────────────
 import type { VNode } from "preact";
+import { Notice } from "../../components/ui/Notice";
 import { t } from "../../i18n";
 
 export interface InvalidSkill {
@@ -18,25 +19,21 @@ function folderName(path: string): string {
 
 export function InvalidSkills({ skills }: InvalidSkillsProps): VNode | null {
 	if (!skills.length) return null;
+	const title = t("skills:invalid.title", { count: skills.length });
 	return (
-		<section
-			className="flex flex-col gap-2 rounded-corner-l border border-state-error p-3"
-			aria-labelledby="invalid-skills-title"
-			data-testid="invalid-skills"
-		>
-			<h3 id="invalid-skills-title" className="m-0 text-sm font-medium text-state-error">
-				{t("skills:invalid.title", { count: skills.length })}
-			</h3>
-			<p className="m-0 text-xs text-ink-muted">{t("skills:invalid.hint")}</p>
-			<ul className="m-0 flex list-none flex-col gap-2 p-0">
-				{skills.map((skill) => (
-					<li key={skill.path} className="flex flex-col gap-1">
-						<span className="text-sm font-medium text-ink-strong">{folderName(skill.path)}</span>
-						<code className="break-all text-xs text-ink-muted">{skill.path}/SKILL.md</code>
-						<span className="break-words text-xs text-state-error">{skill.error}</span>
-					</li>
-				))}
-			</ul>
+		<section aria-label={title} data-testid="invalid-skills">
+			<Notice tone="error" live="off" title={title}>
+				<p>{t("skills:invalid.hint")}</p>
+				<ul className="mt-2 flex flex-col gap-2">
+					{skills.map((skill) => (
+						<li key={skill.path} className="flex flex-col gap-0.5">
+							<span className="font-medium text-ink-strong">{folderName(skill.path)}</span>
+							<code className="break-all font-code text-code-sm text-ink-muted">{skill.path}/SKILL.md</code>
+							<span className="break-words text-state-error">{skill.error}</span>
+						</li>
+					))}
+				</ul>
+			</Notice>
 		</section>
 	);
 }

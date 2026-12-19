@@ -4,7 +4,6 @@ export default {
 	title: "Learning",
 	subtitle:
 		"What the agent learned from your conversations: skill and memory changes waiting for your review, everything it changed, and how it learns.",
-	loading: "Loading…",
 	tabs: {
 		review: "To review",
 		history: "History",
@@ -21,9 +20,6 @@ export default {
 		navDot: "Changes await review",
 		menuItem_one: "Review {{count}} learned change",
 		menuItem_other: "Review {{count}} learned changes",
-	},
-	pane: {
-		close: "Close",
 	},
 	diff: {
 		label: "Changes",
@@ -51,14 +47,14 @@ export default {
 		approve: "Approve",
 		reject: "Reject",
 		edit: "Edit",
-		cancel: "Cancel",
 		saveEdit: "Save changes",
 		confirmReject: "Reject change",
 	},
 	review: {
 		listLabel: "Changes to review",
 		menuLabel: "Actions for {{target}}",
-		empty: "Nothing to review. New changes appear here when the agent learns something.",
+		empty: "Nothing to review",
+		emptyText: "New changes appear here when the agent learns something.",
 		stale: "This file changed since the agent proposed the change. Check the diff before approving.",
 		staleBadge: "File changed",
 		problem: "This change cannot apply as is: {{problem}}",
@@ -73,7 +69,7 @@ export default {
 	history: {
 		listLabel: "Changes made",
 		menuLabel: "Actions for {{target}}",
-		empty: "No learned change yet.",
+		empty: "No learned change yet",
 		viewDiff: "View changes",
 		rollback: "Roll back",
 		cannotRollback: "Already rolled back, or a rollback itself.",
@@ -91,7 +87,7 @@ export default {
 		listLabel: "Skills the agent maintains",
 		menuLabel: "Actions for {{skill}}",
 		help: "Pinned skills are never archived for lack of use. Locked skills are never changed by the agent.",
-		empty: "The agent has no skills of its own yet.",
+		empty: "The agent has no skills of its own yet",
 		staleBadge: "Unused",
 		pinned: "Pinned",
 		locked: "Locked",
@@ -129,8 +125,5 @@ export default {
 		minIdleHours: "Only after this many idle hours",
 		staleAfterDays: "Unused after (days)",
 		archiveAfterDays: "Archive after (days)",
-		save: "Save",
-		saving: "Saving…",
-		saved: "Saved",
 	},
 };

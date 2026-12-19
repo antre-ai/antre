@@ -3,6 +3,7 @@
 export default {
 	subtitle:
 		"模组可以添加面板、状态项、命令、工具和钩子。每个模组都会列出它可以访问的内容；在你批准之前不会运行任何东西，模组显示的一切都由应用绘制。",
+	installed: "已安装的模组",
 	none: "未安装模组",
 	install: "安装",
 	installPath: "从文件夹安装",
@@ -11,7 +12,6 @@ export default {
 	permissions: "权限",
 	settings: "设置",
 	settingsOf: "{{mod}} 设置",
-	settingsSaved: "已保存",
 	revoke: "撤销",
 	uninstall: "卸载",
 	uninstallConfirm: "卸载 {{mod}} 并删除其数据？",

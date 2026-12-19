@@ -3,7 +3,6 @@
 export default {
 	title: "学习",
 	subtitle: "智能体从对话中学到的内容：待你审核的技能和记忆更改、它做过的所有更改，以及它的学习方式。",
-	loading: "加载中…",
 	tabs: {
 		review: "待审核",
 		history: "历史",
@@ -20,9 +19,6 @@ export default {
 		navDot: "有更改等待审核",
 		menuItem_one: "审核 {{count}} 项学到的更改",
 		menuItem_other: "审核 {{count}} 项学到的更改",
-	},
-	pane: {
-		close: "关闭",
 	},
 	diff: {
 		label: "更改",
@@ -50,14 +46,14 @@ export default {
 		approve: "批准",
 		reject: "拒绝",
 		edit: "编辑",
-		cancel: "取消",
 		saveEdit: "保存更改",
 		confirmReject: "拒绝更改",
 	},
 	review: {
 		listLabel: "待审核的更改",
 		menuLabel: "{{target}} 的操作",
-		empty: "没有待审核的内容。智能体学到新东西时，更改会出现在这里。",
+		empty: "没有待审核的内容",
+		emptyText: "智能体学到新东西时，更改会出现在这里。",
 		stale: "提出更改后该文件已被修改。批准前请先检查差异。",
 		staleBadge: "文件已变",
 		problem: "此更改无法直接应用：{{problem}}",
@@ -72,7 +68,7 @@ export default {
 	history: {
 		listLabel: "已做的更改",
 		menuLabel: "{{target}} 的操作",
-		empty: "还没有学到的更改。",
+		empty: "还没有学到的更改",
 		viewDiff: "查看更改",
 		rollback: "回滚",
 		cannotRollback: "已回滚，或本身就是一次回滚。",
@@ -90,7 +86,7 @@ export default {
 		listLabel: "智能体维护的技能",
 		menuLabel: "{{skill}} 的操作",
 		help: "固定的技能不会因闲置而被归档。锁定的技能永远不会被智能体修改。",
-		empty: "智能体还没有自己的技能。",
+		empty: "智能体还没有自己的技能",
 		staleBadge: "闲置",
 		pinned: "已固定",
 		locked: "已锁定",
@@ -127,8 +123,5 @@ export default {
 		minIdleHours: "仅在空闲这么多小时后",
 		staleAfterDays: "闲置判定（天）",
 		archiveAfterDays: "归档前（天）",
-		save: "保存",
-		saving: "保存中…",
-		saved: "已保存",
 	},
 };

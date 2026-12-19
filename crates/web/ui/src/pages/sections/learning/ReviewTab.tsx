@@ -2,8 +2,15 @@
 
 import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { Badge, EmptyState, Loading } from "../../../components/forms";
+import { Badge } from "../../../components/ui/Badge";
+import { Button } from "../../../components/ui/Button";
+import { useUniqueId } from "../../../components/ui/hooks";
+import { TextField } from "../../../components/ui/Input";
+import { List, ListRow } from "../../../components/ui/List";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
+import { FormMessage, Notice } from "../../../components/ui/Notice";
+import { EmptyState, Loading } from "../../../components/ui/States";
+import { TextAreaField } from "../../../components/ui/Textarea";
 import { formatDateTime } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import {
@@ -15,8 +22,8 @@ import {
 	refreshLearningStatus,
 	targetLabel,
 } from "../../../stores/learning-store";
-import { targetValue } from "../../../typed-events";
 import { showToast } from "../../../ui";
+import { useFocusAfterRemoval } from "../../skills/focus-after-removal";
 import { DiffView, LearningPane } from "./LearningPane";
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
@@ -26,9 +33,16 @@ function originLabel(origin: LearningOrigin, t: Translate): string {
 	return t(`origin.${origin.kind}`);
 }
 
+/** What came of the last action. The pane says it: a toast would cover its buttons. */
+interface Outcome {
+	error?: string;
+	success?: string;
+}
+
 interface DetailProps {
 	view: PendingView;
 	busy: boolean;
+	outcome: Outcome;
 	editing: boolean;
 	onEdit: (editing: boolean) => void;
 	onApprove: () => void;
@@ -37,7 +51,17 @@ interface DetailProps {
 	onClose: () => void;
 }
 
-function PendingDetail({ view, busy, editing, onEdit, onApprove, onReject, onSave, onClose }: DetailProps): VNode {
+function PendingDetail({
+	view,
+	busy,
+	outcome,
+	editing,
+	onEdit,
+	onApprove,
+	onReject,
+	onSave,
+	onClose,
+}: DetailProps): VNode {
 	const { t } = useTranslation("learning");
 	const { proposal } = view;
 	const editable = addedText(proposal.change);
@@ -46,51 +70,40 @@ function PendingDetail({ view, busy, editing, onEdit, onApprove, onReject, onSav
 	const draft = typed ?? editable ?? "";
 	const [rejecting, setRejecting] = useState(false);
 	const [note, setNote] = useState("");
+	const editorId = useUniqueId();
 	useEffect(() => {
-		if (!editing) setTyped(null);
+		// The Edit button is gone from the footer by now, and the focus with it.
+		if (editing) document.getElementById(editorId)?.focus();
+		else setTyped(null);
 	}, [editing]);
 
 	const footer = editing ? (
 		<>
-			<button type="button" className="provider-btn provider-btn-secondary" onClick={() => onEdit(false)}>
-				{t("actions.cancel")}
-			</button>
-			<button type="button" className="provider-btn" disabled={busy || !draft.trim()} onClick={() => onSave(draft)}>
+			<Button onClick={() => onEdit(false)}>{t("common:actions.cancel")}</Button>
+			<Button variant="primary" busy={busy} disabled={!draft.trim()} onClick={() => onSave(draft)}>
 				{t("actions.saveEdit")}
-			</button>
+			</Button>
 		</>
 	) : rejecting ? (
 		<>
-			<button type="button" className="provider-btn provider-btn-secondary" onClick={() => setRejecting(false)}>
-				{t("actions.cancel")}
-			</button>
-			<button type="button" className="provider-btn provider-btn-danger" disabled={busy} onClick={() => onReject(note)}>
+			<Button onClick={() => setRejecting(false)}>{t("common:actions.cancel")}</Button>
+			<Button variant="danger" busy={busy} onClick={() => onReject(note)}>
 				{t("actions.confirmReject")}
-			</button>
+			</Button>
 		</>
 	) : (
 		<>
-			<button
-				type="button"
-				className="provider-btn provider-btn-secondary"
-				disabled={busy}
-				onClick={() => setRejecting(true)}
-			>
+			<Button disabled={busy} onClick={() => setRejecting(true)}>
 				{t("actions.reject")}
-			</button>
+			</Button>
 			{editable === null ? null : (
-				<button
-					type="button"
-					className="provider-btn provider-btn-secondary"
-					disabled={busy}
-					onClick={() => onEdit(true)}
-				>
+				<Button disabled={busy} onClick={() => onEdit(true)}>
 					{t("actions.edit")}
-				</button>
+				</Button>
 			)}
-			<button type="button" className="provider-btn" disabled={busy || !!view.problem} onClick={onApprove}>
+			<Button variant="primary" busy={busy} disabled={!!view.problem} onClick={onApprove}>
 				{t("actions.approve")}
-			</button>
+			</Button>
 		</>
 	);
 
@@ -100,42 +113,30 @@ function PendingDetail({ view, busy, editing, onEdit, onApprove, onReject, onSav
 			<p className="text-small text-ink-muted">
 				{t(`verb.${proposal.change.op}`)} · {originLabel(proposal.origin, t)} · {formatDateTime(proposal.created_at)}
 			</p>
-			{view.stale ? (
-				<p className="learning-notice learning-notice-warn" role="note">
-					{t("review.stale")}
-				</p>
-			) : null}
-			{view.problem ? (
-				<p className="learning-notice learning-notice-error" role="alert">
-					{t("review.problem", { problem: view.problem })}
-				</p>
-			) : null}
+			{view.stale ? <Notice tone="warn">{t("review.stale")}</Notice> : null}
+			{view.problem ? <Notice tone="error">{t("review.problem", { problem: view.problem })}</Notice> : null}
 			{editing ? (
-				<label className="flex flex-col gap-1 text-small text-ink-muted">
-					{t("review.editLabel")}
-					<textarea
-						className="learning-edit"
-						value={draft}
-						rows={12}
-						onInput={(e) => setTyped(targetValue(e))}
-						// biome-ignore lint/a11y/noAutofocus: the editor opens on an explicit Edit click
-						autoFocus
-					/>
-				</label>
+				<TextAreaField
+					id={editorId}
+					label={t("review.editLabel")}
+					mono
+					rows={12}
+					value={draft}
+					onInput={setTyped}
+					error={outcome.error}
+				/>
 			) : (
 				<DiffView diff={view.diff} label={t("diff.label")} />
 			)}
-			{rejecting ? (
-				<label className="flex flex-col gap-1 text-small text-ink-muted">
-					{t("review.rejectNote")}
-					<input
-						className="learning-input"
-						value={note}
-						onInput={(e) => setNote(targetValue(e))}
-						placeholder={t("review.rejectNotePlaceholder")}
-					/>
-				</label>
+			{rejecting && !editing ? (
+				<TextField
+					label={t("review.rejectNote")}
+					value={note}
+					onInput={setNote}
+					placeholder={t("review.rejectNotePlaceholder")}
+				/>
 			) : null}
+			{editing ? null : <FormMessage {...outcome} />}
 		</LearningPane>
 	);
 }
@@ -147,6 +148,7 @@ export function ReviewTab(): VNode {
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [editing, setEditing] = useState(false);
 	const [busy, setBusy] = useState(false);
+	const [outcome, setOutcome] = useState<Outcome>({});
 	const revision = learningRevision.value;
 
 	const load = useCallback(() => {
@@ -163,36 +165,45 @@ export function ReviewTab(): VNode {
 
 	const selected = items?.find((item) => item.proposal.id === selectedId) ?? null;
 
-	const run = useCallback(
-		async (action: () => Promise<unknown>, success: string) => {
-			setBusy(true);
-			try {
-				await action();
-				showToast(success, "success");
-				setEditing(false);
-				load();
-				void refreshLearningStatus();
-				return true;
-			} catch (err) {
-				showToast((err as Error).message, "error");
-				return false;
-			} finally {
-				setBusy(false);
-			}
-		},
-		[load],
-	);
+	const run = async (view: PendingView, action: () => Promise<unknown>): Promise<boolean> => {
+		setBusy(true);
+		setOutcome({});
+		try {
+			await action();
+			if (view.proposal.id === selectedId) setEditing(false);
+			load();
+			void refreshLearningStatus();
+			return true;
+		} catch (err) {
+			const { message } = err as Error;
+			if (view.proposal.id === selectedId) setOutcome({ error: message });
+			else showToast(message, "error");
+			return false;
+		} finally {
+			setBusy(false);
+		}
+	};
 
+	const show = (id: string | null, edit = false) => {
+		setSelectedId(id);
+		setEditing(edit);
+		setOutcome({});
+	};
+
+	const list = useFocusAfterRemoval(items?.length ?? 0);
+	const settle = async (view: PendingView, action: () => Promise<unknown>, success: string) => {
+		if (!(await run(view, action))) return;
+		showToast(success, "success");
+		if (selectedId === view.proposal.id) setSelectedId(null);
+	};
 	const approve = (view: PendingView) =>
-		run(() => learningApi.approve(view.proposal.id), t("review.approved")).then((ok) => {
-			if (ok && selectedId === view.proposal.id) setSelectedId(null);
-		});
+		settle(view, () => learningApi.approve(view.proposal.id), t("review.approved"));
 	const reject = (view: PendingView, note = "") =>
-		run(() => learningApi.reject(view.proposal.id, note.trim() || undefined), t("review.rejected")).then((ok) => {
-			if (ok && selectedId === view.proposal.id) setSelectedId(null);
-		});
-	const save = (view: PendingView, text: string) =>
-		run(() => learningApi.revise(view.proposal.id, text), t("review.saved"));
+		settle(view, () => learningApi.reject(view.proposal.id, note.trim() || undefined), t("review.rejected"));
+	const save = async (view: PendingView, text: string) => {
+		const ok = await run(view, () => learningApi.revise(view.proposal.id, text));
+		if (ok) setOutcome({ success: t("review.saved") });
+	};
 
 	const menuFor = (view: PendingView): MenuSpec => ({
 		label: t("review.menuLabel", { target: targetLabel(view.proposal.target) }),
@@ -200,7 +211,7 @@ export function ReviewTab(): VNode {
 			{
 				id: "approve",
 				label: t("actions.approve"),
-				icon: "icon-checkmark",
+				icon: "check",
 				disabled: !!view.problem,
 				onSelect: () => void approve(view),
 			},
@@ -210,17 +221,14 @@ export function ReviewTab(): VNode {
 						{
 							id: "edit",
 							label: t("actions.edit"),
-							icon: "icon-pencil",
-							onSelect: () => {
-								setSelectedId(view.proposal.id);
-								setEditing(true);
-							},
+							icon: "edit",
+							onSelect: () => show(view.proposal.id, true),
 						},
 					]),
 			{
 				id: "reject",
 				label: t("actions.reject"),
-				icon: "icon-x",
+				icon: "x",
 				danger: true,
 				separatorBefore: true,
 				onSelect: () => void reject(view),
@@ -228,53 +236,55 @@ export function ReviewTab(): VNode {
 		],
 	});
 
-	if (error) return <p className="learning-notice learning-notice-error">{error}</p>;
-	if (!items) return <Loading message={t("loading")} />;
+	if (error) return <Notice tone="error">{error}</Notice>;
+	if (!items) return <Loading block />;
 
 	return (
-		<div className={`learning-split ${selected ? "has-pane" : ""}`}>
-			<div className="learning-list-col">
+		<div className="learning-split">
+			<div ref={list} tabIndex={-1} className="learning-split-main outline-none">
 				{items.length === 0 ? (
-					<EmptyState message={t("review.empty")} />
+					<EmptyState icon="check-circle" title={t("review.empty")}>
+						{t("review.emptyText")}
+					</EmptyState>
 				) : (
-					<ul className="learning-list" aria-label={t("review.listLabel")}>
+					<List label={t("review.listLabel")}>
 						{items.map((view) => {
 							const { proposal } = view;
-							const active = proposal.id === selectedId;
 							return (
-								<li
+								<ListRow
 									key={proposal.id}
-									className={`learning-row ${active ? "active" : ""}`}
+									title={targetLabel(proposal.target)}
+									badges={
+										<>
+											<Badge>{t(`verb.${proposal.change.op}`)}</Badge>
+											{view.stale ? <Badge tone="warn">{t("review.staleBadge")}</Badge> : null}
+											{view.problem ? <Badge tone="error">{t("review.problemBadge")}</Badge> : null}
+										</>
+									}
+									meta={
+										<>
+											<div>{proposal.reason}</div>
+											<div>
+												{originLabel(proposal.origin, t)} · {formatDateTime(proposal.created_at)}
+											</div>
+										</>
+									}
+									selected={proposal.id === selectedId}
+									onSelect={() => {
+										// Again on the open one: what is typed in it stays.
+										if (proposal.id !== selectedId) show(proposal.id);
+									}}
+									actions={
+										<MenuButton
+											label={t("review.menuLabel", { target: targetLabel(proposal.target) })}
+											getMenu={() => menuFor(view)}
+										/>
+									}
 									{...contextMenuTrigger(() => menuFor(view))}
-								>
-									<button
-										type="button"
-										className="learning-row-main"
-										aria-current={active ? "true" : undefined}
-										onClick={() => {
-											setSelectedId(proposal.id);
-											setEditing(false);
-										}}
-									>
-										<span className="learning-row-title">
-											<span className="truncate">{targetLabel(proposal.target)}</span>
-											<Badge label={t(`verb.${proposal.change.op}`)} />
-											{view.stale ? <Badge label={t("review.staleBadge")} variant="warning" /> : null}
-											{view.problem ? <Badge label={t("review.problemBadge")} variant="error" /> : null}
-										</span>
-										<span className="learning-row-meta">{proposal.reason}</span>
-										<span className="learning-row-meta">
-											{originLabel(proposal.origin, t)} · {formatDateTime(proposal.created_at)}
-										</span>
-									</button>
-									<MenuButton
-										label={t("review.menuLabel", { target: targetLabel(proposal.target) })}
-										getMenu={() => menuFor(view)}
-									/>
-								</li>
+								/>
 							);
 						})}
-					</ul>
+					</List>
 				)}
 			</div>
 			{selected ? (
@@ -282,15 +292,13 @@ export function ReviewTab(): VNode {
 					key={selected.proposal.id}
 					view={selected}
 					busy={busy}
+					outcome={outcome}
 					editing={editing}
-					onEdit={setEditing}
+					onEdit={(edit) => show(selected.proposal.id, edit)}
 					onApprove={() => void approve(selected)}
 					onReject={(note) => void reject(selected, note)}
 					onSave={(text) => void save(selected, text)}
-					onClose={() => {
-						setSelectedId(null);
-						setEditing(false);
-					}}
+					onClose={() => show(null)}
 				/>
 			) : null}
 		</div>

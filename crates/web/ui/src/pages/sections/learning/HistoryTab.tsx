@@ -2,8 +2,12 @@
 
 import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { Badge, EmptyState, Loading } from "../../../components/forms";
+import { Badge } from "../../../components/ui/Badge";
+import { Button } from "../../../components/ui/Button";
+import { List, ListRow } from "../../../components/ui/List";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
+import { Notice } from "../../../components/ui/Notice";
+import { EmptyState, Loading } from "../../../components/ui/States";
 import { confirmAction } from "../../../confirm";
 import { formatDateTime } from "../../../format";
 import { useTranslation } from "../../../i18n";
@@ -28,6 +32,7 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [diff, setDiff] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
+	const [failure, setFailure] = useState("");
 	const revision = learningRevision.value;
 
 	const load = useCallback(() => {
@@ -44,6 +49,7 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 
 	useEffect(() => {
 		setDiff(null);
+		setFailure("");
 		if (!selectedId) return;
 		learningApi
 			.ledgerDiff(selectedId)
@@ -62,12 +68,16 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 		});
 		if (!yes) return;
 		setBusy(true);
+		setFailure("");
 		try {
 			await learningApi.rollback(view.entry.id, t("history.rollbackReason"));
 			showToast(t("history.rolledBack"), "success");
 			load();
 		} catch (err) {
-			showToast((err as Error).message, "error");
+			const { message } = err as Error;
+			// Beside the button of the pane: a toast would cover it.
+			if (view.entry.id === selectedId) setFailure(message);
+			else showToast(message, "error");
 		} finally {
 			setBusy(false);
 		}
@@ -79,13 +89,13 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 			{
 				id: "diff",
 				label: t("history.viewDiff"),
-				icon: "icon-document",
+				icon: "file",
 				onSelect: () => setSelectedId(view.entry.id),
 			},
 			{
 				id: "rollback",
 				label: t("history.rollback"),
-				icon: "icon-retry",
+				icon: "rewind",
 				danger: true,
 				disabled: !canRollBack(view),
 				title: canRollBack(view) ? undefined : t("history.cannotRollback"),
@@ -95,59 +105,55 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 		],
 	});
 
-	if (error) return <p className="learning-notice learning-notice-error">{error}</p>;
-	if (!items) return <Loading message={t("loading")} />;
+	if (error) return <Notice tone="error">{error}</Notice>;
+	if (!items) return <Loading block />;
 
 	return (
-		<div className={`learning-split ${selected ? "has-pane" : ""}`}>
-			<div className="learning-list-col">
+		<div className="learning-split">
+			<div className="learning-split-main">
 				{skill ? (
-					<p className="learning-filter">
-						{t("history.filteredBy", { skill })}
-						<button type="button" className="learning-link" onClick={onClearSkill}>
+					<p className="text-small text-ink-muted">
+						{t("history.filteredBy", { skill })}{" "}
+						<Button variant="link" onClick={onClearSkill}>
 							{t("history.showAll")}
-						</button>
+						</Button>
 					</p>
 				) : null}
 				{items.length === 0 ? (
-					<EmptyState message={t("history.empty")} />
+					<EmptyState icon="clock" title={t("history.empty")} />
 				) : (
-					<ul className="learning-list" aria-label={t("history.listLabel")}>
+					<List label={t("history.listLabel")}>
 						{items.map((view) => {
 							const { entry } = view;
-							const active = entry.id === selectedId;
+							const target = targetLabel(entry.target);
 							return (
-								<li
+								<ListRow
 									key={entry.id}
-									className={`learning-row ${active ? "active" : ""} ${view.reverted_by ? "reverted" : ""}`}
+									title={view.reverted_by ? <span className="line-through text-ink-muted">{target}</span> : target}
+									badges={
+										<>
+											<Badge>{t(`verb.${entry.action}`)}</Badge>
+											{view.reverted_by ? <Badge tone="warn">{t("history.revertedBadge")}</Badge> : null}
+										</>
+									}
+									meta={
+										<>
+											<div>{entry.reason}</div>
+											<div>
+												{t(`actor.${entry.actor}`)}
+												{entry.approved && entry.actor !== "user" ? ` · ${t("history.approved")}` : ""} ·{" "}
+												{formatDateTime(entry.at)}
+											</div>
+										</>
+									}
+									selected={entry.id === selectedId}
+									onSelect={() => setSelectedId(entry.id)}
+									actions={<MenuButton label={t("history.menuLabel", { target })} getMenu={() => menuFor(view)} />}
 									{...contextMenuTrigger(() => menuFor(view))}
-								>
-									<button
-										type="button"
-										className="learning-row-main"
-										aria-current={active ? "true" : undefined}
-										onClick={() => setSelectedId(entry.id)}
-									>
-										<span className="learning-row-title">
-											<span className="truncate">{targetLabel(entry.target)}</span>
-											<Badge label={t(`verb.${entry.action}`)} />
-											{view.reverted_by ? <Badge label={t("history.revertedBadge")} variant="warning" /> : null}
-										</span>
-										<span className="learning-row-meta">{entry.reason}</span>
-										<span className="learning-row-meta">
-											{t(`actor.${entry.actor}`)}
-											{entry.approved && entry.actor !== "user" ? ` · ${t("history.approved")}` : ""} ·{" "}
-											{formatDateTime(entry.at)}
-										</span>
-									</button>
-									<MenuButton
-										label={t("history.menuLabel", { target: targetLabel(entry.target) })}
-										getMenu={() => menuFor(view)}
-									/>
-								</li>
+								/>
 							);
 						})}
-					</ul>
+					</List>
 				)}
 			</div>
 			{selected ? (
@@ -156,14 +162,9 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 					onClose={() => setSelectedId(null)}
 					footer={
 						canRollBack(selected) ? (
-							<button
-								type="button"
-								className="provider-btn provider-btn-danger"
-								disabled={busy}
-								onClick={() => void rollback(selected)}
-							>
+							<Button variant="danger" busy={busy} onClick={() => void rollback(selected)}>
 								{t("history.rollback")}
-							</button>
+							</Button>
 						) : null
 					}
 				>
@@ -172,12 +173,9 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 						{t(`verb.${selected.entry.action}`)} · {t(`actor.${selected.entry.actor}`)} ·{" "}
 						{formatDateTime(selected.entry.at)}
 					</p>
-					{selected.reverted_by ? (
-						<p className="learning-notice learning-notice-warn" role="note">
-							{t("history.revertedNote")}
-						</p>
-					) : null}
-					{diff === null ? <Loading message={t("loading")} /> : <DiffView diff={diff} label={t("diff.label")} />}
+					{selected.reverted_by ? <Notice tone="warn">{t("history.revertedNote")}</Notice> : null}
+					{failure ? <Notice tone="error">{failure}</Notice> : null}
+					{diff === null ? <Loading /> : <DiffView diff={diff} label={t("diff.label")} />}
 				</LearningPane>
 			) : null}
 		</div>
