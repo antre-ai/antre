@@ -21,8 +21,8 @@ own E2EE keys locally. After that:
 - Reply `verify yes`, `verify no`, `verify show`, or `verify cancel` in Matrix
 - Older encrypted history may remain unreadable until keys are shared
 
-For dedicated bot accounts, the web UI now defaults to **Let Antre own this
-Matrix account**. In that mode Antre bootstraps cross-signing and recovery for
+For dedicated bot accounts, the web UI now defaults to **Let Antre manage
+this Matrix account**. In that mode Antre bootstraps cross-signing and recovery for
 the bot account so its own device can be verified automatically. If you want to
 open the same bot account in Element yourself, switch the channel to
 user-managed mode instead.
@@ -101,7 +101,7 @@ OIDC is the recommended authentication mode for homeservers that support it.
 Antre uses the matrix-sdk built-in OAuth 2.0 flow (MSC3861):
 
 1. In the web UI, select **OIDC (recommended)** as the authentication mode
-2. Enter the homeserver URL and click **Authenticate with OIDC**
+2. Enter the homeserver URL and click **Log in with OIDC**
 3. A browser window opens for you to log in at the homeserver's identity provider
 4. After successful authentication, the browser redirects back to Antre
 5. Antre automatically registers a device, exchanges tokens, and starts syncing
@@ -317,7 +317,7 @@ When you add Matrix through the web UI:
 - Antre auto-generates the internal `account_id`
 - the saved account lives in `data_dir()/antre.db`, not in `antre.toml`
 - the web UI defaults to password auth because encrypted Matrix chats require it
-- password-based channels default to **Let Antre own this Matrix account**
+- password-based channels default to **Let Antre manage this Matrix account**
 - Matrix channels can be added, edited, removed, and retried entirely from **Settings › Channels**
 - access-token auth is for plain Matrix traffic only, because Antre cannot import the existing device's private E2EE keys from an access token
 - if you switch a channel to user-managed mode, the Channels page shows the homeserver, user ID, device ID, and device name you need to open that bot account in Element

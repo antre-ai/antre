@@ -91,9 +91,9 @@ headers when `behind_proxy` is set, as for a password login.
 ## Logged-in devices
 
 **Settings › Devices** lists the active browser sessions with their name,
-kind (desktop, mobile, browser), when they logged in and when they last
-connected. Sessions from a password or passkey login show as "Browser
-session". **Log out** deletes the session and closes its open WebSocket
+kind (desktop app, mobile app, browser), when they logged in and when they
+last connected. Sessions from a password or passkey login show as "Browser
+without a name". **Log out** deletes the session and closes its open WebSocket
 connections at once; logging out the current device returns it to the
 login page.
 

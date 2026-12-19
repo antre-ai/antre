@@ -388,8 +388,8 @@ provider-reported size as a floor under its estimate.
 
 Shared channel sessions compact like any other; their compaction skips the
 silent memory turn so room content never reaches owner memory. `/context`
-shows the trigger as "Automatic compaction at", and the chat shows "Compacting
-conversation…" while it runs.
+shows the trigger as "Automatic compaction at", and the chat shows
+"Compacting the conversation…" while it runs.
 
 ### Choosing the compaction model and instructions
 

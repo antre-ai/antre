@@ -208,12 +208,12 @@ Managed SSH targets now support:
 - named labels, so session routing is readable instead of `deploy@box`
 - a default target, used when a chat session does not pin a specific route
 - connectivity tests from the web UI
-- either **System OpenSSH** auth or a **managed deploy key**
+- either **OpenSSH of this machine** or a **key managed by Antre**
 - optional host-key pinning via a pasted `known_hosts` line
 - one-click scan, refresh, and clear actions for saved host pins in Settings
 - passphrase-protected private-key imports during setup
 
-The page also includes a panel about remote execution that acts like a
+The page also includes a **Commands on other machines** panel that acts like a
 lightweight doctor:
 
 - shows whether Antre is currently configured for `local`, `node`, or `ssh`
@@ -271,7 +271,7 @@ Trust On First Use model as SSH:
   rejects any future connection from that device with a different key. This
   prevents impersonation.
 - **Re-keying**: If a node legitimately needs a new key (e.g., after a disk
-  wipe), revoke the old device in **Settings › Nodes**, then re-pair.
+  wipe), unpair the old device in **Settings › Nodes**, then pair it again.
 
 The private key (`~/.antre/node_key`) is stored with mode 0600. The gateway
 only stores the public key. No shared secret crosses the wire.

@@ -42,9 +42,9 @@ UI. Manually created connections require the password to be re-entered whenever
 the server URL or username changes, preventing a stored credential from being
 silently forwarded to a different authority.
 
-When an initialized vault is sealed, imports and password rotations that would
+When the vault is locked, imports and password rotations that would
 write a secret are deferred rather than stored as plaintext. Reconciliation is
-retried automatically after the vault is unsealed.
+retried automatically after the vault is unlocked.
 
 ## Inbound connector
 

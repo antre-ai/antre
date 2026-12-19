@@ -77,7 +77,7 @@ If Antre detects an OpenClaw installation at first launch, an **Import** step ap
 1. Open **Settings › Import and export**
 2. Choose the **OpenClaw** tab: Antre shows what it can import
 3. Check the categories you want to import
-4. Click **Import selected**
+4. Click **Import the selection**
 
 The tab only appears when an OpenClaw installation is detected.
 

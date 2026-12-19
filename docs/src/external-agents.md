@@ -156,7 +156,7 @@ COPILOT_AGENT_MODE = "workspace"
 
 ## Add any ACP agent from the web UI
 
-**Settings › Agents › Coding agents** lists every built-in agent with its install state and any ACP agent you added. **Add ACP agent** takes a name, the launch command (an absolute path or a name on `$PATH`) and its arguments, one per line. Antre saves the entry in `antre.toml`:
+**Settings › Agents › Coding agents** lists every built-in agent with its install state and any ACP agent you added. **Add a coding agent** takes a name, the launch command (an absolute path or a name on `$PATH`) and its arguments, one per line. Antre saves the entry in `antre.toml`:
 
 ```toml
 [external_agents.custom.my-agent]

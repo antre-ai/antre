@@ -72,12 +72,12 @@ The fastest way to connect WhatsApp:
 2. Open **Settings › Channels**
 3. Click **Connect WhatsApp**
 4. Enter an **Account ID** (any name you like, e.g. `my-whatsapp`)
-5. Choose a **DM policy** (open, allowlist only, or disabled)
+5. Choose who can write to it under **Direct messages**
 6. Optionally choose a **Default model**
 7. Click **Start pairing**: a QR code appears
-8. On your phone: **WhatsApp › Settings › Linked Devices › Link a Device**
+8. On your phone: **WhatsApp › Settings › Linked devices › Link a device**
 9. Scan the QR code
-10. Antre says that WhatsApp is connected, with your phone's display name
+10. The dialog says that WhatsApp is connected, with the display name of your phone
 
 That's it — messages to your WhatsApp account are now processed by Antre.
 
@@ -378,15 +378,15 @@ The Channels page shows all connected accounts across all channel types
 - **Status badge**: `connected`, `pairing`, or `disconnected`
 - **Display name**: Phone name from WhatsApp (after pairing)
 - **Sender summary**: List of recent senders with message counts
-- Buttons that edit and delete the channel
+- **Edit / Delete** buttons
 
 ### Adding a WhatsApp Channel
 
 1. Click **Connect another channel**, then **Connect WhatsApp**
-2. Fill in the account ID, DM policy, and optional model
+2. Enter the account ID, choose **Direct messages** and, if you want, a model
 3. Click **Start pairing**
 4. Scan the QR code on your phone
-5. Wait until Antre says that WhatsApp is connected
+5. Wait for the dialog to say that WhatsApp is connected
 
 ### Editing a Channel
 

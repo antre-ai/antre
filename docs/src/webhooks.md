@@ -47,9 +47,9 @@ using the `webhook` tool. They are not part of the onboarding flow.
 
 ### Creating a Webhook (in the app)
 
-1. Open **Settings › Webhooks** and click **Create webhook**.
-2. Choose a source profile (GitHub, GitLab, Stripe, or Generic).
-3. Choose how calls are authenticated (the profile selects the recommended mode) and enter the secret.
+1. Open **Settings › Webhooks** and click **Create a webhook**.
+2. Choose a source (GitHub, GitLab, Stripe, or **Other service**).
+3. Choose how calls are authenticated (the source selects the recommended way) and enter the secret.
 4. Choose an agent and, if you want, another model. When the provider of
    that model has several [accounts](provider-accounts.md), choose one or leave
    Automatic.
@@ -451,12 +451,12 @@ realistic sample payload with the correct headers and signature.
 
 A complete example of setting up a webhook that reviews pull requests:
 
-1. **Create webhook** in Settings › Webhooks:
+1. **Create a webhook** in Settings › Webhooks:
    - Source: **GitHub**
    - Auth: **GitHub HMAC-SHA256** (auto-selected)
    - Agent: `code-reviewer` (or your default agent)
-   - Session mode: **Group by entity** (one session for all the events of a PR)
-   - System prompt suffix:
+   - Session: **One for each pull request, issue…**
+   - Instructions for the agent:
 
      ```
      You are reviewing a GitHub pull request. Analyze the PR description and
@@ -476,11 +476,11 @@ A complete example of setting up a webhook that reviews pull requests:
 
 ## Example: Stripe Payment Handler
 
-1. **Create webhook** in Settings › Webhooks:
+1. **Create a webhook** in Settings › Webhooks:
    - Source: **Stripe**
    - Auth: **Stripe signature** (auto-selected)
-   - Session mode: **New session per delivery**
-   - System prompt suffix:
+   - Session: **A new one for each delivery**
+   - Instructions for the agent:
 
      ```
      Process this Stripe payment event. For successful payments, log the

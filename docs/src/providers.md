@@ -221,8 +221,8 @@ an [account](provider-accounts.md) of `anthropic`.
 Each configured provider then gets one row, with:
 
 - a status badge: **Ready**; **Failed**, with the reason underneath (a failed
-  test, or no model the account can use); **Quota used up**, with the time the
-  quota comes back (shown while a run waits for that reset, see
+  test, or no model the account can use); **Quota used up**, with the time
+  it comes back (shown while a run waits for that reset, see
   [Rate limits and quotas](rate-limits.md)); or **No models**.
 - the account in use and, when it cannot answer, why.
 - icon buttons, each with a tooltip: refresh this provider's models, test it
@@ -633,7 +633,7 @@ Local LLM runs GGUF models directly on your machine.
 - Check model ID spelling.
 - Check account access for that model.
 
-### "Rate limited"
+### "Too many requests"
 
 - Retry after a short delay.
 - Switch provider/model.

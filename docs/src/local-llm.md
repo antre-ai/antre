@@ -59,7 +59,7 @@ in the UI.
 
 1. Open **Settings › Models and providers**
 2. Click **Add a provider**
-3. Select **Local model (offline)**
+3. Choose **Local model (offline)**
 4. Choose a recommended model, or search HuggingFace — the model downloads
    automatically
 

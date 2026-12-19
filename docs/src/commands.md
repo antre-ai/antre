@@ -185,7 +185,7 @@ counts (input/output), errors, tool executions, and per-provider breakdowns.
 ```
 
 In the web UI, `/insights` renders a formatted markdown table inline. The same
-data is available as a dashboard in **Settings › Monitoring › Insights**, and via the
+data is available as a dashboard in **Settings › Monitoring › Statistics**, and via the
 REST API at `GET /api/metrics/insights?days=N`.
 
 ### /steer

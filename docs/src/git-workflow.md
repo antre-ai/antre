@@ -22,7 +22,8 @@ Everything runs in the session's repository: its worktree when it has one
 The Git view lists **Staged** and **Changes** (unstaged and untracked) files.
 The **+** and **−** buttons stage or unstage a file; *Stage all* and
 *Unstage all* do every file of a list. Click a file to see its diff: each
-hunk has its own **Stage the block** or **Unstage the block** button. When the file
+block of changed lines has its own **Stage the block** or **Unstage the block**
+button. When the file
 changed since the diff was loaded, the action is refused and the diff
 reloads, so a hunk is never applied to the wrong lines. A new file shows its
 whole content as added lines; a binary file, an empty one and one above 512 KB

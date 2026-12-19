@@ -27,8 +27,8 @@ that specific setting.
 
 ```admonish tip title="Don't copy defaults into antre.toml"
 Copying a built-in default into `antre.toml` "freezes" it — future built-in
-improvements for that setting won't apply. The Settings UI shows **Built-in**,
-**Overridden**, and **Custom** badges so you can see which values are yours
+improvements for that setting won't apply. The settings show **Built-in**,
+**Edited** and **Custom** badges so you can see which values are yours
 and which are inherited.
 ```
 
@@ -187,12 +187,12 @@ host = "local"                 # "local", "node", or "ssh"
 
 When `host = "ssh"`, Antre can work in two modes:
 
-- **System OpenSSH**: reuse your existing host aliases, agent forwarding policy,
+- **OpenSSH of this machine**: reuse your existing host aliases, agent forwarding policy,
   and `~/.ssh/config`.
-- **Managed targets**: create or import a deploy key in **Settings › SSH**,
+- **Key managed by Antre**: generate or import a key in **Settings › SSH**,
   then bind that key to a named target. Antre stores the private key in its
   credential store and encrypts it with the vault whenever the vault is
-  unsealed. Imported keys may be passphrase-protected, Antre strips the
+  unlocked. Imported keys may be passphrase-protected, Antre strips the
   passphrase during import so runtime execution can stay non-interactive.
 
 For stricter SSH verification, managed targets also accept a pasted

@@ -45,7 +45,7 @@ export interface ProviderAccountChoices {
 	accounts: AccountChoice[];
 }
 
-/** One account in Settings > LLMs. */
+/** One account in Settings › Models and providers. */
 export interface ProviderAccount extends AccountChoice {
 	credential: "api_key" | "setup_token" | "oauth" | "none";
 	origin: AccountOrigin;

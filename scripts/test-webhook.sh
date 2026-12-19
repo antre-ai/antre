@@ -232,7 +232,7 @@ send_webhook() {
     echo ""
     echo "⚠  Auth failed. If your webhook uses 'static_header' auth mode,"
     echo "   pass --secret <value> matching what you configured."
-    echo "   If your webhook uses 'none' auth, edit it in Settings → Webhooks."
+    echo "   If your webhook uses 'none' auth, edit it in Settings › Webhooks."
   elif [[ "$http_code" == "000" ]]; then
     echo ""
     echo "⚠  Connection failed. Check that:"
@@ -282,4 +282,4 @@ case "$PROFILE" in
     ;;
 esac
 
-echo "Done. Check Settings → Webhooks → Deliveries in the Antre UI."
+echo "Done. Check the deliveries of the webhook in Settings › Webhooks."

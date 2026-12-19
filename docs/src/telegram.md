@@ -317,12 +317,12 @@ You can also configure Telegram through the web interface:
 1. Open **Settings › Channels**
 2. Click **Connect Telegram**
 3. Enter an account ID (any alias) and your bot token
-4. Adjust DM policy, mention mode, and allowlist as needed
+4. Set **Direct messages**, **Replies in groups** and the allowlist as needed
 5. Click **Connect Telegram**
 
 The same form is available during onboarding when Telegram is in `channels.offered`.
 
-In **Settings › Channels**, use the **Advanced config JSON** of the account
+In **Settings › Channels**, use **Advanced configuration (JSON)** of the account
 for settings without dedicated form fields. To opt into trusted-audience tools
 and policy-based access, set:
 

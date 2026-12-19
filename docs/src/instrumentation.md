@@ -85,7 +85,7 @@ public_key = "pk-lf-..."
 Keys come from your Langfuse project settings. For a self-hosted deployment,
 point `host` at your own instance — no data leaves your network.
 
-Once Antre has restarted, use **Test connection** in **Settings › Instrumentation**
+Once Antre has restarted, use **Test the connection** in **Settings › Instrumentation**
 to verify the host is reachable and the credentials are accepted
 before relying on it.
 

@@ -67,8 +67,8 @@ working directory, so you see what the agent sees. Sandboxes without an
 interactive shell (WASM, Firecracker, remote backends) get no terminal rather
 than a host shell.
 
-Right-click the terminal, or press its **…** button, to choose **Add the output to the message**
-(the selection, or the last lines). The agent can also read the terminal itself
+Right-click the terminal, or press its **…** button, to **Add the output to the
+message** (the selection, or the last lines). The agent can also read the terminal itself
 with the read-only `terminal_read` tool: it sees the recent output of the
 session's own tabs, escape sequences removed, and cannot type.
 

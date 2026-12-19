@@ -246,7 +246,7 @@ You can also configure Discord through the web interface:
 1. Open **Settings › Channels**
 2. Click **Connect Discord**
 3. Enter an account ID (any alias) and your bot token
-4. Adjust DM policy, mention mode, and allowlist as needed
+4. Set **Direct messages**, **Replies in groups** and the allowlist as needed
 5. Click **Connect Discord**
 
 The same form is available during onboarding when Discord is in `channels.offered`.
@@ -268,7 +268,7 @@ To use the bot in a Discord server you need to invite it first:
 
 ```admonish tip
 The Antre web UI generates this invite link automatically when you paste your
-bot token. Look for the "Invite bot to a server" card in the Connect Discord
+bot token. Look for the "Invite the bot to a server" card in the Connect Discord
 dialog.
 ```
 

@@ -338,4 +338,4 @@ header snippet and passkey migration guidance.
 
 Environment variables and other sensitive data are encrypted at rest using
 the vault. The vault initializes automatically during password setup and
-unseals on login. See [Encryption at Rest (Vault)](vault.md) for details.
+unlocks on login. See [Encryption at Rest (Vault)](vault.md) for details.

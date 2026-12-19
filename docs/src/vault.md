@@ -321,7 +321,7 @@ When a password is set during first-time setup, the server returns a
 `recovery_key` field in the JSON response. The onboarding wizard shows an
 interstitial screen with:
 
-- A message that says the password is set and the vault is on
+- A success message ("Password set, vault turned on")
 - The recovery key in a monospace block, whole, whatever the width of the
   screen
 - A button that copies it, using the Clipboard API
@@ -336,7 +336,7 @@ new password makes authentication mandatory.
 If password authentication already exists but the vault is still
 uninitialized, **Settings › Encryption** shows a **Create the vault** form
 instead of sending the user back to Authentication. Submitting the current
-password initializes the vault, migrates plaintext secrets into encrypted
+password creates the vault, migrates plaintext secrets into encrypted
 storage, and returns the one-time recovery key.
 
 Passkey-only setup does not trigger vault initialization (no password to
@@ -351,9 +351,9 @@ on restart and unlocks on login.
 
 | Vault state | Badge | What it means |
 |-------------|-------|---------------|
-| **Unsealed** | Green ("Unlocked") | Your API keys and secrets are encrypted in the database. Everything is working. |
-| **Sealed** | Amber ("Locked") | Log in or unlock below to access your encrypted keys. |
-| **Uninitialized** | Gray ("Off") | Set a password, or initialize the vault if password authentication already exists. |
+| **Unsealed** | Green ("Unlocked") | The secrets are encrypted in the database, and Antre can use them. |
+| **Sealed** | Amber ("Locked") | Antre cannot read the secrets until you unlock the vault, or log in. |
+| **Uninitialized** | Gray ("Off") | The secrets are saved in clear text. Set a password, or create the vault if there is one already. |
 
 When the vault is **sealed**, the page asks for the password. The form for the
 recovery key is folded under **Unlock with the recovery key**. Submitting calls

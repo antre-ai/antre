@@ -191,8 +191,8 @@ and marked in the session list.
 
 - **Allow once** approves this request only.
 - **Always allow** also adds the command to `tools.exec.allowlist` in
-  `antre.toml`, so it runs without asking from then on. When the card says what
-  **Always allow** applies to, pick the exact command or a wider pattern such as
+  `antre.toml`, so it runs without asking from then on. When the card shows
+  **“Always allow” applies to**, pick the exact command or a wider pattern such as
   `npm run *` first. Dangerous commands have no Always allow button.
   **Settings › Authentication**, under **Always-allowed commands**, lists the
   entries and revokes them.
@@ -244,7 +244,7 @@ them in place of a tool card.
   the title and the brief; **Start the session** creates a session under the
   current one (same model, project and agent) and sends it the brief as its
   first message, without the current conversation. You stay where you are;
-  the card then shows the new session's state (running, finished and unread,
+  the card then shows the new session's state (running, done and unread,
   idle) and **Open the session**. Starting the same card again opens the session
   it already started.
 

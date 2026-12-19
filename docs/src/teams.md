@@ -343,12 +343,12 @@ You can configure Teams through the web interface:
 
 1. Open **Settings › Channels**
 2. Click **Connect Microsoft Teams**
-3. Enter your **App ID** and **App Password** from the Azure bot registration
-4. Optionally enter a **Webhook Secret** (one is generated if left blank)
-5. Set the **Public Base URL** to your Antre server's HTTPS URL
-6. Click **Generate endpoint** to generate the messaging endpoint
+3. Enter your **App ID** and **App password** from the Azure bot registration
+4. Optionally enter a **Webhook secret** (one is generated if left empty)
+5. Set the **Public base URL** to the HTTPS address of Antre
+6. Click **Generate the endpoint**
 7. Copy the **Messaging endpoint** that appears under the button and paste it into your bot's Messaging Endpoint in the Azure Portal or Teams Developer Portal
-8. Adjust DM policy, mention mode, and allowlist as needed
+8. Set **Direct messages**, **Replies in groups** and the allowlist as needed
 9. Click **Connect Microsoft Teams**
 
 The same form is available during onboarding when `"msteams"` is in

@@ -358,11 +358,11 @@ API keys, tokens, etc.) is encrypted at rest using XChaCha20-Poly1305.
 The encryption key is derived from the user's password via Argon2id.
 
 The vault initializes when a first password is set (during setup or later
-in Settings › Authentication), unseals automatically on login, and
-re-seals on server restart. A recovery key is provided at initialization
+in Settings › Authentication), unlocks automatically on login, and
+locks again when the server restarts. A recovery key is provided at initialization
 for emergency access.
 
-When the vault is sealed, a middleware layer blocks vault-protected API
+When the vault is locked, a middleware layer blocks vault-protected API
 requests with `423 Locked`. Session history and bootstrap endpoints remain
 available because those payloads are not yet encrypted at rest.
 

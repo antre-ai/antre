@@ -51,7 +51,7 @@ leaves the key's section. The session list returns the creating key as
 
 ## Enable it and create a key
 
-1. **Settings › OpenAI-compatible API**: tick *Serve the /v1 endpoints* and save. Or in
+1. **Settings › OpenAI-compatible API**: tick *Accept the requests sent to /v1* and save. Or in
    `antre.toml`:
 
    ```toml
@@ -60,7 +60,7 @@ leaves the key's section. The session list returns the creating key as
    ```
 
 2. Under *API keys*, name a key and pick what it may use:
-   - *Provider models*: passthrough calls (scope `openai.passthrough`);
+   - *Models of the providers*: passthrough calls (scope `openai.passthrough`);
    - *All agents* (`openai.agents`) or given agents (`openai.agent:<id>`).
 
    The key is shown once. Antre stores only a salted HMAC-SHA256 hash.
