@@ -4,6 +4,7 @@
 export default {
 	generic: {
 		title: "Erreur",
+		detail: "Un problème est survenu. Réessayez.",
 	},
 	usageLimitReached: {
 		title: "Limite d’utilisation atteinte",
@@ -23,7 +24,7 @@ export default {
 		detail: "Son service est peut-être interrompu. Réessayez plus tard.",
 	},
 	chat: {
-		waitCancelled: "Annulé : l’exécution ne reprendra pas.",
+		waitCancelled: "Annulé : la réponse ne reprendra pas.",
 		quotaWait: {
 			title: "En attente du quota",
 			detailSooner:
@@ -44,10 +45,10 @@ export default {
 			detail: "Tous les fournisseurs ont échoué.",
 		},
 		reasons: {
-			item: "{{provider}} : {{reason}}",
-			separator: " ; ",
-			toFix: "À corriger : {{list}}.",
-			others: "Autres fournisseurs : {{list}}.",
+			item: "{{provider}} : {{reason}}",
+			separator: " ; ",
+			toFix: "À corriger : {{list}}.",
+			others: "Autres fournisseurs : {{list}}.",
 			all: "{{list}}.",
 		},
 		quotaWindow: {

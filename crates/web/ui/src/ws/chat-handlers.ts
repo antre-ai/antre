@@ -547,7 +547,7 @@ function handleChatError(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	// A parked run has its own status line, sent as `quota_wait`.
 	if (p.error?.type !== "quota_wait") {
 		if (p.error?.title) chatAddErrorCard({ ...p.error, title: p.error.title, ...localizeStructuredError(p.error) });
-		else chatAddErrorMsg(p.message || t("common:errors.unknown"));
+		else chatAddErrorMsg(p.message || t("errors:generic.detail"));
 	}
 	S.setStreamEl(null);
 	S.setStreamText("");

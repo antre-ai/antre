@@ -119,7 +119,7 @@ test.describe("quota wait", () => {
 			"data-row-slot",
 			"quotaWait",
 		);
-		await expect(page.getByText("Canceled: the run will not resume.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Canceled: the reply will not resume.", { exact: true })).toBeVisible();
 
 		// "Stop waiting" with nothing parked on the server drops the stale state.
 		await parkMain(page, Date.now() + 10 * 60 * 1000);

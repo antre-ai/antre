@@ -1,4 +1,4 @@
-// ── Exec allowlist (Settings → Security) ────────────────────
+// The commands that run without asking (Settings › Authentication).
 //
 // Entries of `tools.exec.allowlist` in antre.toml, including the ones added
 // with "Always allow" on a command approval. Revoking one removes it from

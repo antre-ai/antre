@@ -782,7 +782,7 @@ export default {
 		activeModel: "Modèle de la session",
 		defaultModel: "Modèle par défaut",
 		autoProvider: "Fournisseur choisi automatiquement.",
-		sessionLabel: "Session : {{label}}.",
+		sessionLabel: "Session : {{label}}.",
 		executionRoutes: "Où les commandes s’exécutent",
 		sandboxBackend: "Moteur du bac à sable : {{backend}}.",
 		promptSymbol: "L’invite du shell est {{symbol}}.",
@@ -1091,7 +1091,7 @@ export default {
 		updateFailed: "Impossible de modifier « {{name}} » : {{error}}",
 		deliveries: "Livraisons",
 		edit: "Modifier",
-		deleteConfirm: "Supprimer le webhook « {{name}} » ?",
+		deleteConfirm: "Supprimer le webhook « {{name}} » ?",
 		deleteConfirmText:
 			"Son adresse ne fonctionnera plus et la liste de ses livraisons sera perdue. Les sessions qu’il a lancées sont gardées. Cette action est irréversible.",
 		deleteBtn: "Supprimer le webhook",

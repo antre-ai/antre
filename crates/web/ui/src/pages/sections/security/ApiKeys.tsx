@@ -1,4 +1,4 @@
-// API keys (Settings → Authentication): the keys of scripts and tools that connect over the WebSocket protocol.
+// API keys (Settings › Authentication): the keys of scripts and tools that connect over the WebSocket protocol.
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";

@@ -1,4 +1,4 @@
-// ── Phone section (Settings > Phone) ─────────────────────────
+// Settings › Phone.
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";

@@ -4,6 +4,7 @@
 export default {
 	generic: {
 		title: "Error",
+		detail: "Something went wrong. Try again.",
 	},
 	usageLimitReached: {
 		title: "Usage limit reached",
@@ -23,7 +24,7 @@ export default {
 		detail: "Its service may be down. Try again later.",
 	},
 	chat: {
-		waitCancelled: "Canceled: the run will not resume.",
+		waitCancelled: "Canceled: the reply will not resume.",
 		quotaWait: {
 			title: "Waiting for the quota",
 			detailSooner:

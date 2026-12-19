@@ -981,8 +981,8 @@ export default {
 		customFailed: "The command /{{name}} failed",
 	},
 	ctx: {
-		frozen: "Frozen when the session starts",
-		liveReload: "Read again at each turn",
+		frozen: "Read at the start of the session",
+		liveReload: "Read again with every message",
 		agentWorkspace: "Workspace of the agent",
 		rootWorkspace: "Root workspace",
 		toolSupport: "Tool support",

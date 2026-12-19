@@ -23,7 +23,7 @@ export function handleLogEntry(payload: LogEntryPayload): void {
 export function handleWsError(payload: WsErrorPayload): void {
 	const isChatPage = currentPrefix === "/chats";
 	if (!isChatPage) return;
-	chatAddErrorMsg(payload.message || t("common:errors.unknown"));
+	chatAddErrorMsg(payload.message || t("errors:generic.detail"));
 }
 
 export function handleLocationRequest(payload: LocationRequestPayload): void {

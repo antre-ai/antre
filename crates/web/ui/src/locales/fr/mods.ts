@@ -112,7 +112,7 @@ export default {
 	},
 	view: {
 		code: "Code",
-		failed: "{{mod}} : {{error}}",
+		failed: "{{mod}} : {{error}}",
 		unsupported: "{{mod}} utilise une vue « {{type}} » que cette version d’Antre ne sait pas afficher.",
 		openLink: "Ouvrir ce lien d’un mod dans un nouvel onglet ?",
 	},

@@ -1,4 +1,4 @@
-// Settings > Terminal (host shell via PTY + xterm.js over WebSocket)
+// Settings › Terminal (host shell via PTY + xterm.js over WebSocket)
 //
 // This file runs the xterm.js instance and the WebSocket to the server, and
 // tells `terminal/view.tsx` what to show around them.

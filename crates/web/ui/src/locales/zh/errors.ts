@@ -4,6 +4,7 @@
 export default {
 	generic: {
 		title: "错误",
+		detail: "出了问题。请重试。",
 	},
 	usageLimitReached: {
 		title: "已达使用上限",
@@ -22,7 +23,7 @@ export default {
 		detail: "其服务可能暂时中断。请稍后重试。",
 	},
 	chat: {
-		waitCancelled: "已取消：运行不会继续。",
+		waitCancelled: "已取消：回复不会继续。",
 		quotaWait: {
 			title: "等待配额",
 			detailSooner:

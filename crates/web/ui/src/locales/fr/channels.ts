@@ -161,7 +161,7 @@ export default {
 		userIdOptional: "ID utilisateur Matrix (facultatif)",
 		passwordHelp:
 			"Le mot de passe du compte Matrix du bot. Les discussions Matrix chiffrées exigent ce mode, car Antre doit créer et conserver ses propres clés d’appareil Matrix.",
-		tokenWhere: "Récupérez le jeton d’accès dans Element : « Paramètres › Aide et À propos › Avancé › Jeton d’accès ».",
+		tokenWhere: "Récupérez le jeton d’accès dans Element : « Paramètres › Aide et À propos › Avancé › Jeton d’accès ».",
 		tokenNoEncryption:
 			"Un jeton d’accès ne fonctionne pas avec les discussions Matrix chiffrées, car Antre ne peut pas importer les clés de chiffrement privées de l’appareil existant.",
 		setupDocs: "Guide de configuration de Matrix",

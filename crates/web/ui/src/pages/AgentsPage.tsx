@@ -1,4 +1,4 @@
-// ── Settings > Agents page (Preact + JSX) ───────────────────
+// The agents page (Settings › Agents).
 //
 // CRUD UI for agent personas. "main" agent is editable inline
 // and cannot be deleted.

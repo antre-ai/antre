@@ -57,8 +57,8 @@ export default {
 	missingOs: "Ne fonctionne pas sur ce système",
 	missingBins: "Programme introuvable : {{bins}}",
 	missingEnv: "Variable d’environnement non définie : {{vars}}",
-	missingFiles: "Script introuvable : {{files}}",
-	brokenReason: "Arrêté : {{reason}}",
+	missingFiles: "Script introuvable : {{files}}",
+	brokenReason: "Arrêté : {{reason}}",
 
 	// ── Tabs ────────────────────────────────────────────────
 	tabPreview: "Aperçu",
@@ -73,10 +73,10 @@ export default {
 	viewSourceOnGitHub: "Voir la source sur GitHub",
 
 	// ── Toasts ──────────────────────────────────────────────
-	hookEnabled: "Hook « {{name}} » activé",
-	hookDisabled: "Hook « {{name}} » désactivé",
+	hookEnabled: "Hook « {{name}} » activé",
+	hookDisabled: "Hook « {{name}} » désactivé",
 	failedAction: "Impossible de modifier « {{name}} » : {{error}}",
-	savedHook: "« {{name}} » enregistré",
+	savedHook: "« {{name}} » enregistré",
 	failedToSave: "Impossible d’enregistrer « {{name}} » : {{error}}",
 	hooksReloaded: "Hooks relus",
 	reloadFailed: "Impossible de relire les hooks : {{error}}",

@@ -350,7 +350,7 @@ test.describe("Chat input and slash commands", () => {
 		}
 
 		const panel = page.locator("#fullContextPanel");
-		await expect(panel).toContainText("Prompt memory: Frozen when the session starts", { timeout: 10_000 });
+		await expect(panel).toContainText("Prompt memory: Read at the start of the session", { timeout: 10_000 });
 		await expect(panel).toContainText("/tmp/MEMORY-v1.md", { timeout: 10_000 });
 
 		const refreshBtn = panel.getByRole("button", { name: "Refresh the memory", exact: true });

@@ -974,8 +974,8 @@ export default {
 		customFailed: "指令 /{{name}} 失敗",
 	},
 	ctx: {
-		frozen: "工作階段開始時固定",
-		liveReload: "每輪重新讀取",
+		frozen: "工作階段開始時讀取",
+		liveReload: "每則訊息時重新讀取",
 		agentWorkspace: "代理的工作區",
 		rootWorkspace: "根工作區",
 		toolSupport: "工具支援",

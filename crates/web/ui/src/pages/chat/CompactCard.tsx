@@ -94,7 +94,7 @@ function CompactCard({ data }: { data: CompactCardData }): VNode {
 				<KeyValue items={afterFacts(data.mode)} />
 			</Facts>
 			{data.settingsHint ? (
-				<Facts title={t("common:actions.configure")}>
+				<Facts title={t("common:header.settings")}>
 					<Note>{chatT("page.compaction.settingsHint")}</Note>
 				</Facts>
 			) : null}
