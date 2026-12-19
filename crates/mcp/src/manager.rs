@@ -66,6 +66,10 @@ pub struct ServerStatus {
     /// Started by the host (a plugin mod), not configured in the registry.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub managed: bool,
+    /// Why the last start failed, without the secrets of the configuration.
+    /// Cleared by a successful start and by a stop.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
 }
 
 /// Mutable state behind the single `RwLock` on [`McpManager`].
@@ -77,7 +81,8 @@ pub(crate) struct McpManagerInner {
     pub(crate) managed: HashMap<String, McpServerConfig>,
     /// OAuth auth providers for SSE servers, keyed by server name.
     auth_providers: HashMap<String, SharedAuthProvider>,
-    env_overrides: HashMap<String, String>,
+    pub(crate) env_overrides: HashMap<String, String>,
+    pub(crate) start_errors: HashMap<String, String>,
 }
 
 /// Manages the lifecycle of multiple MCP server connections.
@@ -127,6 +132,7 @@ impl McpManager {
                 managed: HashMap::new(),
                 auth_providers: HashMap::new(),
                 env_overrides,
+                start_errors: HashMap::new(),
             }),
             request_timeout_secs: AtomicU64::new(request_timeout_secs),
             host: HostContext::default(),
@@ -274,6 +280,7 @@ impl McpManager {
 
             if slot_is_current {
                 let replaced = slot.replace(client).await;
+                inner.start_errors.remove(name);
                 inner.tools.insert(name.to_string(), tool_defs);
                 if let Some(auth) = auth_provider {
                     inner.auth_providers.insert(name.to_string(), auth);
@@ -308,6 +315,7 @@ impl McpManager {
         let slot = {
             let mut inner = self.inner.write().await;
             inner.tools.remove(name);
+            inner.start_errors.remove(name);
             Arc::clone(
                 inner
                     .clients
@@ -320,6 +328,20 @@ impl McpManager {
             client.shutdown().await;
         }
 
+        let started = self.connect_slot(name, config, stdio_options, &slot).await;
+        if let Err(error) = &started {
+            self.record_start_error(name, config, &slot, error).await;
+        }
+        started
+    }
+
+    async fn connect_slot(
+        &self,
+        name: &str,
+        config: &McpServerConfig,
+        stdio_options: &StdioLaunchOptions,
+        slot: &Arc<ClientSlot>,
+    ) -> Result<()> {
         let setup = self.client_setup(config);
 
         // Network work happens outside the lock.
@@ -622,7 +644,7 @@ impl McpManager {
         // disable, and configuration changes invalidate an in-flight start by
         // removing its slot.
         let client: SharedMcpClient = Arc::new(RwLock::new(client));
-        self.publish_started_client(name, &slot, client, tool_defs, auth_provider)
+        self.publish_started_client(name, slot, client, tool_defs, auth_provider)
             .await
     }
 
@@ -633,6 +655,7 @@ impl McpManager {
         let slot = {
             let mut inner = self.inner.write().await;
             inner.tools.remove(name);
+            inner.start_errors.remove(name);
             inner.clients.remove(name)
         };
         if let Some(slot) = slot
@@ -788,8 +811,10 @@ impl McpManager {
                 always_allow: config.always_allow.clone(),
                 sampling_enabled: config.policy().sampling_allowed(),
                 managed: inner.managed.contains_key(name),
+                last_error: inner.start_errors.get(name).cloned(),
             });
         }
+        statuses.sort_by(|left, right| left.name.cmp(&right.name));
         statuses
     }
 

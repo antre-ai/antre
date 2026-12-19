@@ -5,11 +5,15 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { RichText } from "../components/RichText";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
+import { Notice } from "../components/ui/Notice";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
+import type { RpcError } from "../types";
 import { showToast } from "../ui";
 import { ApprovalPolicy, policyLabel } from "./mcp/ApprovalPolicy";
 
@@ -37,6 +41,8 @@ interface McpServer {
 	configured_request_timeout_secs?: number;
 	trust?: string;
 	always_allow?: string[];
+	/** Why the last start failed; absent once the server runs or is turned off. */
+	last_error?: string;
 }
 
 interface McpTool {
@@ -141,17 +147,30 @@ async function addServer(payload: Record<string, unknown>): Promise<void> {
 	const transport = (payload.transport as string) || "stdio";
 	if (transport === "sse" || transport === "streamable-http")
 		(req as Record<string, string>).redirectUri = oauthCallbackUrl();
+	const namesBefore = new Set(servers.value.map((server) => server.name));
 	const res = await sendRpc("mcp.add", req);
 	if (res?.ok) {
 		const p = res.payload as Record<string, unknown>;
 		showToast(t("mcp:addedServer", { name: p?.name || payload.name }), "success");
 		if (p?.oauthPending && p?.authUrl) window.open(p.authUrl as string, "_blank", "noopener,noreferrer");
-	} else
-		showToast(
-			t("mcp:failedToAdd", { name: payload.name, error: res?.error?.message || t("common:errors.unknown") }),
-			"error",
-		);
+		await refreshServers();
+		return;
+	}
 	await refreshServers();
+	// A taken name gets a number, and a refused server is not listed at all.
+	const added = servers.value.find((server) => !namesBefore.has(server.name));
+	showStartFailure(added?.name, t("mcp:failedToAdd", { name: payload.name, error: failureReason(res?.error) }));
+}
+
+/** What the server said went wrong: the text of its error code alone is "internal error". */
+function failureReason(error: RpcError | undefined): string {
+	return error?.serverMessage || error?.message || t("common:errors.unknown");
+}
+
+/** The card keeps the reason of a failed start, so the toast only names the server. */
+function showStartFailure(name: string | undefined, otherwise: string): void {
+	const server = servers.value.find((entry) => entry.name === name);
+	showToast(server?.last_error ? t("mcp:notStarted", { name: server.display_name || name }) : otherwise, "error");
 }
 
 function parseEnvLines(text: string): Record<string, string> {
@@ -649,6 +668,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 	const expanded = useSignal(false);
 	const tools = useSignal<McpTool[] | null>(null);
 	const toggling = useSignal(false);
+	const restarting = useSignal(false);
 	const authing = useSignal(false);
 	const editing = useSignal(false);
 	const editTransport = useSignal("stdio");
@@ -683,14 +703,22 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 				if (p?.authUrl) window.open(p.authUrl as string, "_blank", "noopener,noreferrer");
 			} else
 				showToast(t(server.enabled ? "mcp:serverDisabled" : "mcp:serverEnabled", { name: server.name }), "success");
-		} else showToast(t("mcp:failedGeneric", { error: res?.error?.message || t("common:errors.unknown") }), "error");
+		}
 		await refreshServers();
+		if (!res?.ok) {
+			showStartFailure(server.name, t("mcp:failedGeneric", { error: failureReason(res?.error) }));
+		}
 		toggling.value = false;
 	}
 	async function restart(): Promise<void> {
-		await sendRpc("mcp.restart", { name: server.name });
-		showToast(t("mcp:restarted", { name: server.name }), "success");
+		restarting.value = true;
+		const res = await sendRpc("mcp.restart", { name: server.name });
 		await refreshServers();
+		if (res?.ok) showToast(t("mcp:restarted", { name: server.name }), "success");
+		else {
+			showStartFailure(server.name, t("mcp:failedGeneric", { error: failureReason(res?.error) }));
+		}
+		restarting.value = false;
 	}
 	async function reauth(e: Event): Promise<void> {
 		e.stopPropagation();
@@ -791,6 +819,8 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 	}
 
 	const needsReauth = server.auth_state === "awaiting_browser" || server.auth_state === "failed";
+	const notStarted =
+		server.enabled && !needsReauth && (server.state || "stopped") === "stopped" ? server.last_error : undefined;
 	const displayName = server.display_name || server.name;
 	const showTechnical = server.display_name && server.display_name !== server.name;
 	const currentSafeUrl = typeof server.url === "string" ? server.url.trim() : "";
@@ -813,9 +843,15 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 							{server.name}
 						</span>
 					)}
-					<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
-						{server.state || "stopped"}
-					</span>
+					{notStarted ? (
+						<Badge tone="error" size="sm">
+							{t("mcp:didNotStart")}
+						</Badge>
+					) : (
+						<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
+							{server.state || "stopped"}
+						</span>
+					)}
 					<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
 						{transportLabel(server.transport)}
 					</span>
@@ -849,7 +885,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					<IconButton
 						icon="refresh"
 						label={t("mcp:restart")}
-						disabled={!server.enabled}
+						disabled={!server.enabled || restarting.value}
 						onClick={(e) => {
 							e.stopPropagation();
 							restart();
@@ -858,6 +894,21 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					<IconButton icon="trash" tone="danger" label={t("common:actions.remove")} onClick={remove} />
 				</div>
 			</div>
+			{notStarted ? (
+				<Notice
+					tone="error"
+					live="off"
+					className="mt-2"
+					title={t("mcp:didNotStartTitle")}
+					actions={
+						<Button size="sm" busy={restarting.value} onClick={restart}>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					<span className="font-mono text-xs break-words">{notStarted}</span>
+				</Notice>
+			) : null}
 			{editing.value && (
 				<div
 					className="px-3 pb-3 border border-t-0 border-[var(--border)] rounded-b-[var(--radius-sm)]"

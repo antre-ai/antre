@@ -233,6 +233,91 @@ test.describe("MCP page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a server that is on but did not start says why and can be started again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const reason = "failed to spawn MCP server: notes-mcp: No such file or directory";
+		let failed = true;
+		await page.route("**/api/mcp", (route) =>
+			route.fulfill({
+				json: [
+					{
+						name: "notes",
+						state: failed ? "stopped" : "running",
+						enabled: true,
+						tool_count: 0,
+						transport: "stdio",
+						command: "notes-mcp",
+						...(failed ? { last_error: reason } : {}),
+					},
+					{ name: "quiet", state: "stopped", enabled: false, tool_count: 0, transport: "stdio", command: "quiet-mcp" },
+				],
+			}),
+		);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+
+		await navigateAndWait(page, "/settings/mcp");
+		await waitForWsConnected(page);
+		await expect(page.getByText("N’a pas démarré", { exact: true })).toHaveCount(1);
+		await expect(page.getByText("Le serveur est activé mais n’a pas démarré", { exact: true })).toBeVisible();
+		await expect(page.getByText(reason, { exact: true })).toBeVisible();
+
+		const retry = page.getByRole("button", { name: "Réessayer", exact: true });
+		await retry.click();
+		await expect(page.getByText(/^«\u00a0notes\u00a0» n’a pas démarré$/)).toBeVisible();
+		await expect(page.getByText(reason, { exact: true })).toBeVisible();
+
+		failed = false;
+		await retry.click();
+		await expect(page.getByText(reason, { exact: true })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a failed add names the server that was added, or says why nothing was", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const reason = "failed to spawn MCP server: notes-mcp: No such file or directory";
+		const notStarted = { state: "stopped", enabled: true, tool_count: 0, transport: "stdio", last_error: reason };
+		const listed = [{ ...notStarted, name: "filesystem", command: "notes-mcp" }];
+		await page.route("**/api/mcp", (route) => route.fulfill({ json: listed }));
+		await navigateAndWait(page, "/settings/mcp");
+		await waitForWsConnected(page);
+		await expect(page.getByText("Did not start", { exact: true })).toHaveCount(1);
+
+		let answer = "the configuration is not valid";
+		let onAdd = () => undefined;
+		await page.exposeFunction("answerAdd", () => {
+			onAdd();
+			return answer;
+		});
+		await page.evaluate(() => {
+			const send = WebSocket.prototype.send;
+			WebSocket.prototype.send = function (data) {
+				const frame = typeof data === "string" ? JSON.parse(data) : {};
+				if (frame.method !== "mcp.add") return send.call(this, data);
+				window.answerAdd().then((message) => {
+					const error = { code: "INTERNAL", message };
+					const reply = JSON.stringify({ type: "res", id: frame.id, ok: false, error });
+					this.dispatchEvent(new MessageEvent("message", { data: reply }));
+				});
+			};
+		});
+		const add = async () => {
+			const card = page.locator(".provider-item").filter({ has: page.getByText("filesystem", { exact: true }) });
+			await card.getByRole("button", { name: "Configure", exact: true }).click();
+			await card.getByRole("button", { name: "Confirm", exact: true }).click();
+		};
+
+		await add();
+		await expect(page.getByText(`Failed to add "filesystem": ${answer}`, { exact: true })).toBeVisible();
+		await expect(page.getByText("“filesystem” did not start", { exact: true })).toHaveCount(0);
+
+		answer = reason;
+		onAdd = () => listed.push({ ...notStarted, name: "filesystem-2", command: "notes-mcp" });
+		await add();
+		await expect(page.getByText("“filesystem-2” did not start", { exact: true })).toBeVisible();
+		await expect(page.getByText("Did not start", { exact: true })).toHaveCount(2);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("approval policy shows the server tier and its always-allowed tools", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.route("**/api/mcp", async (route) => {

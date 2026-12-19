@@ -399,7 +399,7 @@ In the web UI, go to **Settings** → **MCP Servers** to see:
 - Connection status (connected/disconnected/error)
 - Available tools
 - Sanitized remote URL and configured header names
-- Recent errors
+- The last error of a server that did not start
 
 ### View Logs
 
@@ -526,6 +526,13 @@ MCP servers run with the same permissions as Antre. Only use servers from truste
 ## Troubleshooting
 
 ### Server won't start
+
+A server that is on but did not start is marked **Did not start** in
+**Settings** → **MCP Servers**, with the last error and a **Retry** button. The
+status sent by the API has the same text in `last_error`. Values of the
+configuration (variables, headers, URL parameters, `--token`-like arguments) are
+replaced with `[hidden]`, and so are long random strings, such as the token a
+remote server quotes when it refuses it.
 
 - Check the command exists: `which npx`
 - Verify the package: `npx @modelcontextprotocol/server-filesystem --help`

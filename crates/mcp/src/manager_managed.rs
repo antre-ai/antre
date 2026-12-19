@@ -26,7 +26,9 @@ impl McpManager {
             .await
             .with_context(|| format!("starting managed MCP server '{name}'"));
         if started.is_err() {
-            self.inner.write().await.managed.remove(name);
+            let mut inner = self.inner.write().await;
+            inner.managed.remove(name);
+            inner.start_errors.remove(name);
         }
         started
     }

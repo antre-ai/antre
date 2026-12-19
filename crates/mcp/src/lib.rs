@@ -31,6 +31,7 @@ pub mod remote;
 pub mod sampling;
 mod sse_stream;
 pub mod sse_transport;
+mod start_error;
 pub mod tool_bridge;
 pub mod traits;
 pub mod transport;
