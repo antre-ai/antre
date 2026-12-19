@@ -29,9 +29,8 @@ export interface ChannelFormProps {
 
 export function ChannelStorageNotice(): VNode {
 	return (
-		<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)]">
-			<span className="font-medium text-[var(--text-strong)]">{t("channels:form.storageNote")}</span>{" "}
-			{channelStorageNote()}
+		<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted">
+			<span className="font-medium text-ink-strong">{t("channels:form.storageNote")}</span> {channelStorageNote()}
 		</div>
 	);
 }
@@ -43,17 +42,17 @@ interface AdvancedConfigPatchFieldProps {
 
 export function AdvancedConfigPatchField({ value, onInput }: AdvancedConfigPatchFieldProps): VNode {
 	return (
-		<details className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3">
-			<summary className="cursor-pointer text-xs font-medium text-[var(--text-strong)]">
+		<details className="rounded-md border border-line bg-raised-2 p-3">
+			<summary className="cursor-pointer text-xs font-medium text-ink-strong">
 				{t("channels:form.advancedTitle")}
 			</summary>
 			<div className="mt-3 flex flex-col gap-2">
-				<div className="text-xs text-[var(--muted)]">{t("channels:form.advancedHint")}</div>
+				<div className="text-xs text-ink-muted">{t("channels:form.advancedHint")}</div>
 				<div>
-					<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.advancedLabel")}</label>
+					<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.advancedLabel")}</label>
 					<textarea
 						name="channel_advanced_config"
-						className="provider-key-input w-full min-h-[140px] font-mono text-xs"
+						className="provider-key-input w-full min-h-[140px] font-code text-xs"
 						value={value}
 						onInput={(e) => onInput(targetValue(e))}
 						placeholder={'{"reply_to_message": true}'}
@@ -95,7 +94,7 @@ export function ChannelTypeSelector({ onSelect, offered }: ChannelTypeSelectorPr
 					onClick={() => onSelect(type)}
 				>
 					<span className={`icon icon-xl ${iconClass}`} />
-					<span className="text-sm font-medium text-[var(--text-strong)]">{label}</span>
+					<span className="text-sm font-medium text-ink-strong">{label}</span>
 				</button>
 			))}
 		</div>
@@ -127,18 +126,18 @@ export function ChannelSuccess({
 	const label = channelDisplayLabel(type);
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="rounded-md border border-[var(--ok)] bg-[var(--surface)] p-4 flex gap-3 items-center">
-				<span className="icon icon-lg icon-check-circle shrink-0" style="color:var(--ok)" />
+			<div className="rounded-md border border-state-ok bg-raised p-4 flex gap-3 items-center">
+				<span className="icon icon-lg icon-check-circle shrink-0" style="color:var(--state-ok)" />
 				<div>
-					<div className="text-sm font-medium text-[var(--text-strong)]">{t("channels:form.connected")}</div>
-					<div className="text-xs text-[var(--muted)] mt-0.5">
+					<div className="text-sm font-medium text-ink-strong">{t("channels:form.connected")}</div>
+					<div className="text-xs text-ink-muted mt-0.5">
 						{t("channels:form.connectedDetail", { name: channelName, label })}
 					</div>
 				</div>
 			</div>
 			{type === "discord" && (
-				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1.5">
-					<span className="font-medium text-[var(--text-strong)]">{t("channels:form.nextSteps")}</span>
+				<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1.5">
+					<span className="font-medium text-ink-strong">{t("channels:form.nextSteps")}</span>
 					<span>
 						&bull;{" "}
 						<RichText
@@ -150,7 +149,7 @@ export function ChannelSuccess({
 										href="https://discord.com/developers/applications"
 										target="_blank"
 										rel="noopener"
-										className="text-[var(--accent)] underline"
+										className="text-lake underline"
 									>
 										{children}
 									</a>
@@ -168,7 +167,7 @@ export function ChannelSuccess({
 			)}
 			<button
 				type="button"
-				className="text-xs text-[var(--accent)] cursor-pointer bg-transparent border-none underline self-start"
+				className="text-xs text-lake cursor-pointer bg-transparent border-none underline self-start"
 				onClick={onAnother}
 			>
 				{t("channels:form.connectAnother")}
@@ -230,8 +229,8 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">{t("channels:add.helpHeading")}</span>
+			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
+				<span className="font-medium text-ink-strong">{t("channels:add.helpHeading")}</span>
 				<span>
 					<RichText
 						text={t("channels:telegram.step1")}
@@ -242,7 +241,7 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 									href="https://t.me/BotFather"
 									target="_blank"
 									rel="noopener"
-									className="text-[var(--accent)] underline"
+									className="text-lake underline"
 								>
 									{children}
 								</a>
@@ -254,7 +253,7 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 				<span>{t("onboarding:channel.step3")}</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:add.botUsernameLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:add.botUsernameLabel")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -270,7 +269,7 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:add.botTokenLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:add.botTokenLabel")}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
@@ -285,7 +284,7 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={dmPolicy}
@@ -297,16 +296,16 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("onboarding:channel.telegramUsernames")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:channel.telegramUsernames")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
 					value={allowlist}
 					onInput={(e) => setAllowlist(targetValue(e))}
 					placeholder="your_username"
-					style="resize:vertical;font-family:var(--font-body);"
+					style="resize:vertical;font-family:var(--font-text);"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">{t("onboarding:channel.usernameHint")}</div>
+				<div className="text-xs text-ink-muted mt-1">{t("onboarding:channel.usernameHint")}</div>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
@@ -392,8 +391,8 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">{t("channels:discord.guideTitle")}</span>
+			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
+				<span className="font-medium text-ink-strong">{t("channels:discord.guideTitle")}</span>
 				<span>
 					<RichText
 						text={t("channels:discord.step1")}
@@ -404,7 +403,7 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 									href="https://discord.com/developers/applications"
 									target="_blank"
 									rel="noopener"
-									className="text-[var(--accent)] underline"
+									className="text-lake underline"
 								>
 									{children}
 								</a>
@@ -420,7 +419,7 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 				<span>{t("channels:discord.step5")}</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.accountId")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.accountId")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -436,7 +435,7 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:discord.botToken")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:discord.botToken")}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
@@ -451,16 +450,16 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 				/>
 			</div>
 			{inviteUrl && (
-				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-2.5 text-xs flex flex-col gap-1">
-					<span className="font-medium text-[var(--text-strong)]">{t("channels:discord.inviteTitle")}</span>
-					<span className="text-[var(--muted)]">{t("channels:discord.inviteHint")}</span>
-					<a href={inviteUrl} target="_blank" rel="noopener" className="text-[var(--accent)] underline break-all">
+				<div className="rounded-md border border-line bg-raised-2 p-2.5 text-xs flex flex-col gap-1">
+					<span className="font-medium text-ink-strong">{t("channels:discord.inviteTitle")}</span>
+					<span className="text-ink-muted">{t("channels:discord.inviteHint")}</span>
+					<a href={inviteUrl} target="_blank" rel="noopener" className="text-lake underline break-all">
 						{inviteUrl}
 					</a>
 				</div>
 			)}
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={dmPolicy}
@@ -472,28 +471,28 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:discord.allowedUsers")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:discord.allowedUsers")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
 					value={allowlist}
 					onInput={(e) => setAllowlist(targetValue(e))}
 					placeholder="your_username"
-					style="resize:vertical;font-family:var(--font-body);"
+					style="resize:vertical;font-family:var(--font-text);"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:discord.allowedUsersHint")}</div>
+				<div className="text-xs text-ink-muted mt-1">{t("channels:discord.allowedUsersHint")}</div>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:discord.channelPatterns")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:discord.channelPatterns")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
 					value={channelPatterns}
 					onInput={(e) => setChannelPatterns(targetValue(e))}
 					placeholder="ticket-*"
-					style="resize:vertical;font-family:var(--font-body);"
+					style="resize:vertical;font-family:var(--font-text);"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:discord.channelPatternsHint")}</div>
+				<div className="text-xs text-ink-muted mt-1">{t("channels:discord.channelPatternsHint")}</div>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
@@ -565,15 +564,15 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">{t("channels:nostr.guideTitle")}</span>
+			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
+				<span className="font-medium text-ink-strong">{t("channels:nostr.guideTitle")}</span>
 				<span>{t("channels:nostr.step1")}</span>
 				<span>{t("channels:nostr.step2")}</span>
 				<span>{t("channels:nostr.step3")}</span>
 				<span>{t("channels:nostr.step4")}</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.accountId")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.accountId")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -589,7 +588,7 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:nostr.secretKey")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:nostr.secretKey")}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
@@ -604,7 +603,7 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:nostr.relays")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:nostr.relays")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -615,7 +614,7 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select className="channel-select w-full" value={dmPolicy} onChange={(e) => setDmPolicy(targetValue(e))}>
 					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
 					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
@@ -623,7 +622,7 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:nostr.allowedKeys")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:nostr.allowedKeys")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={3}
@@ -634,7 +633,7 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 				/>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
-			{error && <div className="text-xs text-[var(--error)]">{error}</div>}
+			{error && <div className="text-xs text-state-error">{error}</div>}
 			<button type="submit" className="provider-btn self-start" disabled={saving}>
 				{saving ? t("common:status.connecting") : t("channels:nostr.connect")}
 			</button>
@@ -707,8 +706,8 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">{t("channels:signal.requires")}</span>
+			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
+				<span className="font-medium text-ink-strong">{t("channels:signal.requires")}</span>
 				{/* biome-ignore lint: single-line keeps whitespace intact */}
 				<span>
 					<RichText
@@ -720,7 +719,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 									href="https://github.com/AsamK/signal-cli"
 									target="_blank"
 									rel="noopener noreferrer"
-									className="underline text-[var(--text-strong)]"
+									className="underline text-ink-strong"
 								>
 									{children}
 								</a>
@@ -728,12 +727,12 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 						}}
 					/>
 				</span>
-				<code className="text-[10px] bg-[var(--surface1)] px-1.5 py-0.5 rounded mt-0.5">
+				<code className="text-[10px] bg-raised px-1.5 py-0.5 rounded mt-0.5">
 					signal-cli daemon --http localhost:8080
 				</code>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:signal.account")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:signal.account")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -748,7 +747,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:signal.daemonUrl")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:signal.daemonUrl")}</label>
 				<input
 					type="url"
 					className="provider-key-input w-full"
@@ -759,7 +758,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select className="channel-select w-full" value={dmPolicy} onChange={(e) => setDmPolicy(targetValue(e))}>
 					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
 					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
@@ -767,7 +766,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:signal.groupPolicy")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:signal.groupPolicy")}</label>
 				<select className="channel-select w-full" value={groupPolicy} onChange={(e) => setGroupPolicy(targetValue(e))}>
 					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
@@ -775,7 +774,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:signal.dmAllowlist")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:signal.dmAllowlist")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
@@ -786,7 +785,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:signal.groupAllowlist")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:signal.groupAllowlist")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
@@ -797,7 +796,7 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				/>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
-			{error && <div className="text-xs text-[var(--error)]">{error}</div>}
+			{error && <div className="text-xs text-state-error">{error}</div>}
 			<button type="submit" className="provider-btn self-start" disabled={saving}>
 				{saving ? t("common:status.connecting") : t("channels:signal.connect")}
 			</button>

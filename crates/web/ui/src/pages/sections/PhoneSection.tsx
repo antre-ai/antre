@@ -118,16 +118,16 @@ export function PhoneSection(): VNode {
 	if (loading) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-				<h2 className="text-base font-medium text-[var(--text-strong)]">{t("settings:nav.items.phone")}</h2>
-				<div className="text-xs text-[var(--muted)]">{t("settings:phone.loadingProviders")}</div>
+				<h2 className="text-base font-medium text-ink-strong">{t("settings:nav.items.phone")}</h2>
+				<div className="text-xs text-ink-muted">{t("settings:phone.loadingProviders")}</div>
 			</div>
 		);
 	}
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-			<h2 className="text-base font-medium text-[var(--text-strong)]">{t("settings:nav.items.phone")}</h2>
-			<p className="text-xs text-[var(--muted)] max-w-form leading-relaxed">
+			<h2 className="text-base font-medium text-ink-strong">{t("settings:nav.items.phone")}</h2>
+			<p className="text-xs text-ink-muted max-w-form leading-relaxed">
 				<RichText text={t("settings:phone.description")} />
 			</p>
 
@@ -145,7 +145,7 @@ export function PhoneSection(): VNode {
 						onRemoveKey={() => onRemoveKey(p)}
 					/>
 				))}
-				{providers.length === 0 && <div className="text-xs text-[var(--muted)]">{t("settings:phone.noProviders")}</div>}
+				{providers.length === 0 && <div className="text-xs text-ink-muted">{t("settings:phone.noProviders")}</div>}
 			</div>
 
 			<PhoneConfigModal
@@ -173,24 +173,20 @@ function PhoneProviderCard({ provider, saving, onToggle, onConfigure, onRemoveKe
 	const enabled = provider.enabled;
 
 	return (
-		<div
-			className={`rounded-lg border p-3 flex flex-col gap-2 ${enabled ? "border-[var(--accent)]" : "border-[var(--border)]"}`}
-		>
+		<div className={`rounded-corner-l border p-3 flex flex-col gap-2 ${enabled ? "border-lake" : "border-line"}`}>
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-2">
 					<span className="icon icon-phone" />
-					<span className="text-sm font-medium text-[var(--text-strong)]">{provider.name}</span>
+					<span className="text-sm font-medium text-ink-strong">{provider.name}</span>
 					{provider.category && (
-						<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface2)] text-[var(--muted)]">
-							{provider.category}
-						</span>
+						<span className="text-[10px] px-1.5 py-0.5 rounded bg-raised-2 text-ink-muted">{provider.category}</span>
 					)}
 				</div>
 				<div className="flex items-center gap-2">
 					{configured && (
 						<label className="flex items-center gap-1.5 cursor-pointer">
 							<input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => onToggle(targetChecked(e))} />
-							<span className="text-xs text-[var(--muted)]">
+							<span className="text-xs text-ink-muted">
 								{enabled ? t("common:status.enabled") : t("common:status.disabled")}
 							</span>
 						</label>
@@ -199,15 +195,15 @@ function PhoneProviderCard({ provider, saving, onToggle, onConfigure, onRemoveKe
 			</div>
 
 			{provider.description && (
-				<div className="text-xs text-[var(--muted)]">
+				<div className="text-xs text-ink-muted">
 					{serverText(`settings:phoneProviders.${provider.id}.description`, provider.description)}
 				</div>
 			)}
 
 			{provider.settings?.from_number && (
-				<div className="text-xs text-[var(--muted)]">
+				<div className="text-xs text-ink-muted">
 					{t("settings:phone.numberLabel")}{" "}
-					<span className="font-mono text-[var(--text-strong)]">{provider.settings.from_number}</span>
+					<span className="font-code text-ink-strong">{provider.settings.from_number}</span>
 				</div>
 			)}
 
@@ -308,26 +304,21 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 		>
 			<form className="flex flex-col gap-3" onSubmit={onSubmit}>
 				{provider?.hint && (
-					<div className="text-xs text-[var(--muted)]">
+					<div className="text-xs text-ink-muted">
 						{serverText(`settings:phoneProviders.${provider.id}.hint`, provider.hint)}
 					</div>
 				)}
 
 				{provider?.keyUrl && (
-					<div className="text-xs text-[var(--muted)]">
+					<div className="text-xs text-ink-muted">
 						{t("settings:phone.credentialsFrom")}{" "}
-						<a
-							href={provider.keyUrl}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="underline text-[var(--accent)]"
-						>
+						<a href={provider.keyUrl} target="_blank" rel="noopener noreferrer" className="underline text-lake">
 							{provider.keyUrlLabel || provider.keyUrl}
 						</a>
 					</div>
 				)}
 
-				<label className="text-xs text-[var(--muted)]" htmlFor="phone-primary-credential">
+				<label className="text-xs text-ink-muted" htmlFor="phone-primary-credential">
 					{credentialFields.primaryLabel}
 				</label>
 				<PlainInput
@@ -339,7 +330,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 					onInput={(e) => setPrimaryCredential(targetValue(e))}
 				/>
 
-				<label className="text-xs text-[var(--muted)]" htmlFor="phone-secondary-credential">
+				<label className="text-xs text-ink-muted" htmlFor="phone-secondary-credential">
 					{credentialFields.secondaryLabel}
 				</label>
 				<PlainInput
@@ -351,7 +342,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 					onInput={(e) => setSecondaryCredential(targetValue(e))}
 				/>
 
-				<label className="text-xs text-[var(--muted)]" htmlFor="phone-from-number">
+				<label className="text-xs text-ink-muted" htmlFor="phone-from-number">
 					{t("settings:phone.phoneNumber")}
 				</label>
 				<input
@@ -363,7 +354,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 					onInput={(e) => setFromNumber(targetValue(e))}
 				/>
 
-				<label className="text-xs text-[var(--muted)]" htmlFor="phone-webhook-url">
+				<label className="text-xs text-ink-muted" htmlFor="phone-webhook-url">
 					{t("settings:phone.webhookUrl")}
 				</label>
 				<input
@@ -374,7 +365,7 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 					value={webhookUrl}
 					onInput={(e) => setWebhookUrl(targetValue(e))}
 				/>
-				<span className="text-[10px] text-[var(--muted)]">{t("settings:phone.webhookUrlHint")}</span>
+				<span className="text-[10px] text-ink-muted">{t("settings:phone.webhookUrlHint")}</span>
 
 				{error && <div className="text-xs text-red-500">{error}</div>}
 

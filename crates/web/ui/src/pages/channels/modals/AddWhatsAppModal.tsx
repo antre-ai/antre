@@ -54,7 +54,7 @@ function QrCodeDisplay({ data, svg }: QrCodeDisplayProps): VNode {
 
 	if (!data)
 		return (
-			<div className="flex items-center justify-center p-8 text-[var(--muted)] text-sm">
+			<div className="flex items-center justify-center p-8 text-ink-muted text-sm">
 				{t("channels:whatsapp.waitingQr")}
 			</div>
 		);
@@ -62,7 +62,7 @@ function QrCodeDisplay({ data, svg }: QrCodeDisplayProps): VNode {
 	return (
 		<div className="flex flex-col items-center gap-3 p-4">
 			<div
-				className="rounded-lg bg-white p-3"
+				className="rounded-corner-l bg-white p-3"
 				style={{ width: "200px", height: "200px", display: "flex", alignItems: "center", justifyContent: "center" }}
 			>
 				{svgUrl ? (
@@ -87,7 +87,7 @@ function QrCodeDisplay({ data, svg }: QrCodeDisplayProps): VNode {
 					</div>
 				)}
 			</div>
-			<div className="text-xs text-[var(--muted)] text-center">{t("channels:whatsapp.scanHint")}</div>
+			<div className="text-xs text-ink-muted text-center">{t("channels:whatsapp.scanHint")}</div>
 		</div>
 	);
 }
@@ -188,11 +188,11 @@ export function AddWhatsAppModal(): VNode {
 				{pairingStarted.value ? (
 					<div className="flex flex-col items-center gap-4">
 						{waPairingError.value ? (
-							<div className="text-sm text-[var(--error)]">{waPairingError.value}</div>
+							<div className="text-sm text-state-error">{waPairingError.value}</div>
 						) : (
 							<QrCodeDisplay data={waQrData.value} svg={waQrSvg.value} />
 						)}
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							{t("channels:whatsapp.qrRefresh")}
 							<br />
 							{t("channels:whatsapp.onlyNew")}
@@ -202,17 +202,15 @@ export function AddWhatsAppModal(): VNode {
 					<>
 						<div className="channel-card">
 							<div>
-								<span className="text-xs font-medium text-[var(--text-strong)]">
-									{t("channels:whatsapp.linkTitle")}
-								</span>
-								<div className="text-xs text-[var(--muted)] channel-help">{t("channels:whatsapp.modalStep1")}</div>
-								<div className="text-xs text-[var(--muted)]">{t("channels:whatsapp.step1")}</div>
-								<div className="text-xs text-[var(--muted)]">{t("channels:whatsapp.modalStep3")}</div>
-								<div className="text-xs text-[var(--muted)]">{t("channels:whatsapp.modalStep4")}</div>
+								<span className="text-xs font-medium text-ink-strong">{t("channels:whatsapp.linkTitle")}</span>
+								<div className="text-xs text-ink-muted channel-help">{t("channels:whatsapp.modalStep1")}</div>
+								<div className="text-xs text-ink-muted">{t("channels:whatsapp.step1")}</div>
+								<div className="text-xs text-ink-muted">{t("channels:whatsapp.modalStep3")}</div>
+								<div className="text-xs text-ink-muted">{t("channels:whatsapp.modalStep4")}</div>
 							</div>
 						</div>
 						<ConnectionModeHint type={ChannelType.WhatsApp} />
-						<label className="text-xs text-[var(--muted)]">{t("channels:form.accountId")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:form.accountId")}</label>
 						<input
 							data-field="accountId"
 							type="text"
@@ -223,7 +221,7 @@ export function AddWhatsAppModal(): VNode {
 								accountDraft.value = targetValue(e);
 							}}
 						/>
-						<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
 						<select data-field="dmPolicy" className="channel-select">
 							<option value="open">{t("channels:form.dmPolicyOpen")}</option>
 							<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
@@ -240,7 +238,7 @@ export function AddWhatsAppModal(): VNode {
 							}}
 							accountFieldId="channelAccount"
 						/>
-						<label className="text-xs text-[var(--muted)]">{t("channels:form.dmAllowlistLabel")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:form.dmAllowlistLabel")}</label>
 						<AllowlistInput
 							value={allowlistItems.value}
 							onChange={(v) => {
@@ -253,7 +251,7 @@ export function AddWhatsAppModal(): VNode {
 								advancedConfigPatch.value = value;
 							}}
 						/>
-						{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
+						{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
 						<button className="provider-btn" onClick={onStartPairing} disabled={saving.value}>
 							{saving.value ? t("channels:whatsapp.starting") : t("channels:whatsapp.startPairing")}
 						</button>

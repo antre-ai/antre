@@ -149,7 +149,7 @@ function WebhooksListPanel(): VNode {
 	return (
 		<div className="p-4 flex flex-col gap-4">
 			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:nav.items.webhooks")}</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("settings:nav.items.webhooks")}</h2>
 				<button
 					className="provider-btn"
 					onClick={() => {
@@ -162,7 +162,7 @@ function WebhooksListPanel(): VNode {
 			</div>
 
 			{webhooks.value.length === 0 ? (
-				<div className="text-sm text-[var(--muted)] py-8 text-center">{t("settings:webhooks.none")}</div>
+				<div className="text-sm text-ink-muted py-8 text-center">{t("settings:webhooks.none")}</div>
 			) : (
 				<div className="flex flex-col gap-2">
 					{webhooks.value.map((wh) => (
@@ -171,7 +171,7 @@ function WebhooksListPanel(): VNode {
 				</div>
 			)}
 
-			<div className="text-xs text-[var(--muted)]">
+			<div className="text-xs text-ink-muted">
 				<RichText
 					text={t("settings:webhooks.testHint")}
 					tags={{
@@ -181,7 +181,7 @@ function WebhooksListPanel(): VNode {
 								href="https://hoppscotch.io/download"
 								target="_blank"
 								rel="noopener"
-								className="text-[var(--accent)] underline"
+								className="text-lake underline"
 							>
 								{children}
 							</a>
@@ -228,8 +228,8 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-3">
 					<div>
-						<div className="text-sm font-medium text-[var(--text-strong)]">{wh.name}</div>
-						<div className="text-xs text-[var(--muted)] mt-0.5">
+						<div className="text-sm font-medium text-ink-strong">{wh.name}</div>
+						<div className="text-xs text-ink-muted mt-0.5">
 							{profileName}
 							{wh.agentId ? ` \u00B7 ${t("settings:webhooks.agentLabel", { id: wh.agentId })}` : ""}
 						</div>
@@ -238,7 +238,7 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 
 				<div className="flex items-center gap-2">
 					{wh.deliveryCount != null && wh.deliveryCount > 0 ? (
-						<span className="text-xs text-[var(--muted)]">
+						<span className="text-xs text-ink-muted">
 							{t("settings:webhooks.deliveryCount", { count: wh.deliveryCount })}
 						</span>
 					) : (
@@ -247,7 +247,7 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 
 					<span
 						className={`provider-item-badge ${wh.enabled ? "configured" : ""}`}
-						style={wh.enabled ? undefined : { background: "var(--surface2)", color: "var(--muted)" }}
+						style={wh.enabled ? undefined : { background: "var(--raised-2)", color: "var(--ink-muted)" }}
 					>
 						{wh.enabled ? t("settings:webhooks.active") : t("settings:webhooks.paused")}
 					</span>
@@ -307,7 +307,7 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 			</div>
 
 			<div className="flex items-center gap-2 mt-1">
-				<div className="text-xs text-[var(--muted)] font-mono select-all flex-1 min-w-0 truncate">
+				<div className="text-xs text-ink-muted font-code select-all flex-1 min-w-0 truncate">
 					{publicBaseUrl.value || window.location.origin}/api/webhooks/ingest/{wh.publicId}
 				</div>
 				<CopyTestCommandButton webhook={wh} />
@@ -338,13 +338,11 @@ function DeliveriesPanel(): VNode {
 				>
 					{t("common:actions.back")}
 				</button>
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">
-					{t("settings:webhooks.deliveriesTitle", { name })}
-				</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("settings:webhooks.deliveriesTitle", { name })}</h2>
 			</div>
 
 			{deliveries.value.length === 0 ? (
-				<div className="text-sm text-[var(--muted)] py-8 text-center">{t("settings:webhooks.noDeliveries")}</div>
+				<div className="text-sm text-ink-muted py-8 text-center">{t("settings:webhooks.noDeliveries")}</div>
 			) : (
 				<div className="flex flex-col gap-1">
 					{deliveries.value.map((d) => (
@@ -359,12 +357,12 @@ function DeliveriesPanel(): VNode {
 function DeliveryRow({ delivery }: { delivery: Delivery }): VNode {
 	const d = delivery;
 	const statusColors: Record<string, string> = {
-		completed: "var(--ok)",
-		failed: "var(--error)",
-		processing: "var(--warning)",
-		filtered: "var(--muted)",
-		deduplicated: "var(--muted)",
-		rejected: "var(--error)",
+		completed: "var(--state-ok)",
+		failed: "var(--state-error)",
+		processing: "var(--state-warn)",
+		filtered: "var(--ink-muted)",
+		deduplicated: "var(--ink-muted)",
+		rejected: "var(--state-error)",
 	};
 	const statusColor = statusColors[d.status];
 
@@ -374,12 +372,12 @@ function DeliveryRow({ delivery }: { delivery: Delivery }): VNode {
 				<span className="font-medium" style={statusColor ? { color: statusColor } : undefined}>
 					{t(`settings:webhooks.status.${d.status}`, { defaultValue: d.status })}
 				</span>
-				<span className="text-[var(--muted)]">{d.eventType || "\u2014"}</span>
-				<span className="text-[var(--muted)]">{formatDateTime(d.receivedAt)}</span>
-				{d.durationMs == null ? "" : <span className="text-[var(--muted)]">{d.durationMs}ms</span>}
+				<span className="text-ink-muted">{d.eventType || "\u2014"}</span>
+				<span className="text-ink-muted">{formatDateTime(d.receivedAt)}</span>
+				{d.durationMs == null ? "" : <span className="text-ink-muted">{d.durationMs}ms</span>}
 			</div>
 			<div className="flex items-center gap-2">
-				{d.sessionKey ? <span className="text-[var(--muted)] font-mono text-[10px]">{d.sessionKey}</span> : ""}
+				{d.sessionKey ? <span className="text-ink-muted font-code text-[10px]">{d.sessionKey}</span> : ""}
 			</div>
 		</div>
 	);
@@ -521,9 +519,9 @@ function WebhookModal(): VNode | null {
 			title={isEdit ? t("settings:webhooks.editTitle") : t("settings:webhooks.createTitle")}
 		>
 			<form onSubmit={onSave} className="provider-key-form" style={{ maxWidth: "460px" }}>
-				{error.value && <div className="text-xs text-[var(--error)] mb-2">{error.value}</div>}
+				{error.value && <div className="text-xs text-state-error mb-2">{error.value}</div>}
 
-				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.name")}</label>
+				<label className="text-xs text-ink-muted">{t("settings:webhooks.name")}</label>
 				<input
 					ref={nameRef}
 					className="provider-key-input"
@@ -531,7 +529,7 @@ function WebhookModal(): VNode | null {
 					value={wh?.name || ""}
 				/>
 
-				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.description")}</label>
+				<label className="text-xs text-ink-muted">{t("settings:webhooks.description")}</label>
 				<input
 					ref={descRef}
 					className="provider-key-input"
@@ -539,7 +537,7 @@ function WebhookModal(): VNode | null {
 					value={wh?.description || ""}
 				/>
 
-				<label className="text-xs text-[var(--muted)]">
+				<label className="text-xs text-ink-muted">
 					{isEdit ? t("settings:webhooks.sourceProfileReadOnly") : t("settings:webhooks.sourceProfile")}
 				</label>
 				<select
@@ -559,7 +557,7 @@ function WebhookModal(): VNode | null {
 					))}
 				</select>
 
-				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.authMode")}</label>
+				<label className="text-xs text-ink-muted">{t("settings:webhooks.authMode")}</label>
 				<select
 					className="provider-key-input"
 					value={authMode.value}
@@ -576,7 +574,7 @@ function WebhookModal(): VNode | null {
 
 				{authMode.value !== "none" && (
 					<div>
-						<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.secret")}</label>
+						<label className="text-xs text-ink-muted">{t("settings:webhooks.secret")}</label>
 						<input
 							ref={authSecretRef}
 							type="password"
@@ -610,7 +608,7 @@ function WebhookModal(): VNode | null {
 					accountFieldId="webhookAccount"
 				/>
 
-				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.sessionMode")}</label>
+				<label className="text-xs text-ink-muted">{t("settings:webhooks.sessionMode")}</label>
 				<select
 					className="provider-key-input"
 					value={sessionMode.value}
@@ -625,14 +623,14 @@ function WebhookModal(): VNode | null {
 					))}
 				</select>
 
-				<label className="text-xs text-[var(--muted)]">{t("settings:webhooks.promptSuffix")}</label>
+				<label className="text-xs text-ink-muted">{t("settings:webhooks.promptSuffix")}</label>
 				<textarea
 					ref={promptSuffixRef}
 					className="provider-key-input"
 					style={{
 						minHeight: "80px",
 						resize: "vertical",
-						fontFamily: "var(--font-mono)",
+						fontFamily: "var(--font-code)",
 						fontSize: "0.75rem",
 					}}
 					placeholder={t("settings:webhooks.promptSuffixPlaceholder")}

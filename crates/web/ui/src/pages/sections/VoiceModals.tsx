@@ -251,7 +251,7 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 				}}
 			>
 				{isNew ? (
-					<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
+					<label className="text-xs text-ink-muted flex flex-col gap-1">
 						{t("settings:voiceModals.idLabel")}
 						<input
 							className="provider-key-input w-full"
@@ -261,7 +261,7 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 						/>
 					</label>
 				) : null}
-				<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
+				<label className="text-xs text-ink-muted flex flex-col gap-1">
 					{t("settings:voiceModals.displayName")}
 					<input
 						className="provider-key-input w-full"
@@ -270,7 +270,7 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 						onInput={(e) => setLabel(targetValue(e))}
 					/>
 				</label>
-				<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
+				<label className="text-xs text-ink-muted flex flex-col gap-1">
 					{t("settings:voiceModals.description")}
 					<input
 						className="provider-key-input w-full"
@@ -280,11 +280,11 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 					/>
 				</label>
 
-				<hr style={{ border: "none", borderTop: "1px solid var(--border)", margin: "4px 0" }} />
-				<p className="text-xs text-[var(--muted)]" style={{ margin: 0 }}>
+				<hr style={{ border: "none", borderTop: "1px solid var(--line)", margin: "4px 0" }} />
+				<p className="text-xs text-ink-muted" style={{ margin: 0 }}>
 					{t("settings:voiceModals.direction")}
 				</p>
-				<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
+				<label className="text-xs text-ink-muted flex flex-col gap-1">
 					{t("settings:voiceModals.profile")}
 					<input
 						className="provider-key-input w-full"
@@ -293,7 +293,7 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 						onInput={(e) => setProfile(targetValue(e))}
 					/>
 				</label>
-				<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
+				<label className="text-xs text-ink-muted flex flex-col gap-1">
 					{t("settings:voiceModals.style")}
 					<input
 						className="provider-key-input w-full"
@@ -302,7 +302,7 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 						onInput={(e) => setStyle(targetValue(e))}
 					/>
 				</label>
-				<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
+				<label className="text-xs text-ink-muted flex flex-col gap-1">
 					{t("settings:voiceModals.accent")}
 					<input
 						className="provider-key-input w-full"
@@ -311,7 +311,7 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 						onInput={(e) => setAccent(targetValue(e))}
 					/>
 				</label>
-				<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
+				<label className="text-xs text-ink-muted flex flex-col gap-1">
 					{t("settings:voiceModals.pacing")}
 					<input
 						className="provider-key-input w-full"
@@ -321,16 +321,13 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 					/>
 				</label>
 
-				<hr style={{ border: "none", borderTop: "1px solid var(--border)", margin: "4px 0" }} />
-				<p className="text-xs text-[var(--muted)]" style={{ margin: 0 }}>
+				<hr style={{ border: "none", borderTop: "1px solid var(--line)", margin: "4px 0" }} />
+				<p className="text-xs text-ink-muted" style={{ margin: 0 }}>
 					{t("settings:voiceModals.bindings")}
 				</p>
-				<div
-					className="flex flex-col gap-2 p-2 rounded border border-[var(--border)]"
-					style={{ background: "var(--surface)" }}
-				>
-					<span className="text-xs font-medium text-[var(--text-strong)]">OpenAI TTS</span>
-					<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
+				<div className="flex flex-col gap-2 p-2 rounded border border-line" style={{ background: "var(--raised)" }}>
+					<span className="text-xs font-medium text-ink-strong">OpenAI TTS</span>
+					<label className="text-xs text-ink-muted flex flex-col gap-1">
 						{t("settings:voiceModals.openaiVoice")}
 						<input
 							className="provider-key-input w-full"
@@ -339,7 +336,7 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 							onInput={(e) => setOpenaiVoice(targetValue(e))}
 						/>
 					</label>
-					<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
+					<label className="text-xs text-ink-muted flex flex-col gap-1">
 						{t("settings:voice.modelFieldLabel")}
 						<input
 							className="provider-key-input w-full"
@@ -349,12 +346,9 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 						/>
 					</label>
 				</div>
-				<div
-					className="flex flex-col gap-2 p-2 rounded border border-[var(--border)]"
-					style={{ background: "var(--surface)" }}
-				>
-					<span className="text-xs font-medium text-[var(--text-strong)]">ElevenLabs</span>
-					<label className="text-xs text-[var(--muted)] flex flex-col gap-1">
+				<div className="flex flex-col gap-2 p-2 rounded border border-line" style={{ background: "var(--raised)" }}>
+					<span className="text-xs font-medium text-ink-strong">ElevenLabs</span>
+					<label className="text-xs text-ink-muted flex flex-col gap-1">
 						{t("settings:voiceModals.voiceId")}
 						<input
 							className="provider-key-input w-full"
@@ -365,7 +359,7 @@ export function PersonaEditModal({ editingId, existingPersona, onClose, onSaved 
 					</label>
 				</div>
 
-				{error ? <div className="text-xs text-[var(--error)]">{error}</div> : null}
+				{error ? <div className="text-xs text-state-error">{error}</div> : null}
 				<div className="flex gap-2 justify-end" style={{ marginTop: "8px" }}>
 					<button type="button" className="provider-btn provider-btn-secondary" disabled={testing} onClick={handleTest}>
 						{testing ? t("common:status.testing") : t("settings:voiceModals.testVoice")}
@@ -442,7 +436,7 @@ function LocalProviderInstructions({ providerId, voxtralReqs }: LocalProviderIns
 				}
 			} else {
 				const loadingEl = document.createElement("div");
-				loadingEl.className = "text-xs text-[var(--muted)] mb-3";
+				loadingEl.className = "text-xs text-ink-muted mb-3";
 				loadingEl.textContent = t("settings:voice.checkingRequirements");
 				reqsContainer.appendChild(loadingEl);
 			}
@@ -630,10 +624,10 @@ export function AddVoiceProviderModal({
 					title={t("settings:voice.addProvider", { name: providerMeta.name })}
 				>
 					<div className="channel-form">
-						<div className="text-sm text-[var(--text-strong)]">{providerMeta.name}</div>
-						<div className="mb-3 text-xs text-[var(--muted)]">{voiceProviderDescription(providerMeta.id)}</div>
+						<div className="text-sm text-ink-strong">{providerMeta.name}</div>
+						<div className="mb-3 text-xs text-ink-muted">{voiceProviderDescription(providerMeta.id)}</div>
 
-						<label className="text-xs text-[var(--muted)]">{t("settings:voice.apiKeyLabel")}</label>
+						<label className="text-xs text-ink-muted">{t("settings:voice.apiKeyLabel")}</label>
 						<input
 							type="password"
 							className="provider-key-input w-full"
@@ -645,7 +639,7 @@ export function AddVoiceProviderModal({
 							}
 						/>
 						{providerMeta.keyUrl ? (
-							<div className="text-xs text-[var(--muted)]">
+							<div className="text-xs text-ink-muted">
 								<RichText
 									text={t("settings:voiceModals.getKeyAt", { label: providerMeta.keyUrlLabel })}
 									tags={{
@@ -655,7 +649,7 @@ export function AddVoiceProviderModal({
 												href={providerMeta.keyUrl}
 												target="_blank"
 												rel="noopener"
-												className="hover:underline text-[var(--accent)]"
+												className="hover:underline text-lake"
 											>
 												{children}
 											</a>
@@ -667,7 +661,7 @@ export function AddVoiceProviderModal({
 
 						{supportsBaseUrl ? (
 							<div className="mt-2 flex flex-col gap-2">
-								<label className="text-xs text-[var(--muted)]">{t("settings:voiceModals.baseUrl")}</label>
+								<label className="text-xs text-ink-muted">{t("settings:voiceModals.baseUrl")}</label>
 								<input
 									type="text"
 									className="provider-key-input w-full"
@@ -676,18 +670,18 @@ export function AddVoiceProviderModal({
 									onInput={(e: Event) => setBaseUrlValue(targetValue(e))}
 									placeholder="http://localhost:8000/v1"
 								/>
-								<div className="text-xs text-[var(--muted)]">{t("settings:voiceModals.baseUrlHint")}</div>
+								<div className="text-xs text-ink-muted">{t("settings:voiceModals.baseUrlHint")}</div>
 							</div>
 						) : null}
 
 						{supportsTtsVoiceSettings ? (
 							<div className="flex flex-col gap-2">
-								<label className="text-xs text-[var(--muted)]">{t("settings:voice.title")}</label>
+								<label className="text-xs text-ink-muted">{t("settings:voice.title")}</label>
 								{isElevenLabsProvider && elevenlabsCatalogLoading ? (
-									<div className="text-xs text-[var(--muted)]">{t("settings:voice.loadingVoices")}</div>
+									<div className="text-xs text-ink-muted">{t("settings:voice.loadingVoices")}</div>
 								) : null}
 								{isElevenLabsProvider && elevenlabsCatalog.warning ? (
-									<div className="text-xs text-[var(--muted)]">{elevenlabsCatalog.warning}</div>
+									<div className="text-xs text-ink-muted">{elevenlabsCatalog.warning}</div>
 								) : null}
 								{isElevenLabsProvider && elevenlabsCatalog.voices.length > 0 ? (
 									<select className="provider-key-input w-full" onChange={(e: Event) => setVoiceValue(targetValue(e))}>
@@ -721,7 +715,7 @@ export function AddVoiceProviderModal({
 
 						{supportsModelSettings ? (
 							<div className="flex flex-col gap-2">
-								<label className="text-xs text-[var(--muted)]">{t("settings:voice.modelFieldLabel")}</label>
+								<label className="text-xs text-ink-muted">{t("settings:voice.modelFieldLabel")}</label>
 								{isElevenLabsProvider && elevenlabsCatalog.models.length > 0 ? (
 									<select className="provider-key-input w-full" onChange={(e: Event) => setModelValue(targetValue(e))}>
 										<option value="">{t("settings:voice.pickModel")}</option>
@@ -764,7 +758,7 @@ export function AddVoiceProviderModal({
 								) : null}
 								{realtimeModelChoices.length > 0 ? (
 									<>
-										<label className="text-xs text-[var(--muted)]" htmlFor="voice-realtime-model">
+										<label className="text-xs text-ink-muted" htmlFor="voice-realtime-model">
 											{t("settings:voiceModals.realtimeModel")}
 										</label>
 										<input
@@ -788,7 +782,7 @@ export function AddVoiceProviderModal({
 
 						{supportsTtsVoiceSettings && (selectedProvider === "google" || selectedProvider === "google-tts") ? (
 							<div className="flex flex-col gap-2">
-								<label className="text-xs text-[var(--muted)]">{t("settings:voice.languageCode")}</label>
+								<label className="text-xs text-ink-muted">{t("settings:voice.languageCode")}</label>
 								<input
 									type="text"
 									className="provider-key-input w-full"
@@ -801,11 +795,11 @@ export function AddVoiceProviderModal({
 
 						{voiceProviderHint(providerMeta.id) ? (
 							<div
-								className="text-xs text-[var(--muted)]"
+								className="text-xs text-ink-muted"
 								style={{
 									marginTop: "8px",
 									padding: "8px",
-									background: "var(--surface-alt)",
+									background: "var(--raised-2)",
 									borderRadius: "4px",
 									fontStyle: "italic",
 								}}
@@ -815,7 +809,7 @@ export function AddVoiceProviderModal({
 						) : null}
 
 						{error ? (
-							<div className="text-xs" style={{ color: "var(--error)" }}>
+							<div className="text-xs" style={{ color: "var(--state-error)" }}>
 								{error}
 							</div>
 						) : null}
@@ -848,8 +842,8 @@ export function AddVoiceProviderModal({
 					title={t("settings:voice.addProvider", { name: providerMeta.name })}
 				>
 					<div className="channel-form">
-						<div className="text-sm text-[var(--text-strong)]">{providerMeta.name}</div>
-						<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "12px" }}>
+						<div className="text-sm text-ink-strong">{providerMeta.name}</div>
+						<div className="text-xs text-ink-muted" style={{ marginBottom: "12px" }}>
 							{voiceProviderDescription(providerMeta.id)}
 						</div>
 						<LocalProviderInstructions providerId={selectedProvider} voxtralReqs={voxtralReqs} />
@@ -878,17 +872,17 @@ export function AddVoiceProviderModal({
 				borderRadius: "6px",
 				cursor: "pointer",
 				textAlign: "left",
-				border: "1px solid var(--border)",
-				background: "var(--surface)",
+				border: "1px solid var(--line)",
+				background: "var(--raised)",
 			}}
 			onClick={() => onSelectProvider(p.id)}
 		>
 			<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 				<div style={{ flex: 1 }}>
-					<div className="text-sm text-[var(--text-strong)]">{p.name}</div>
-					<div className="text-xs text-[var(--muted)]">{voiceProviderDescription(p.id)}</div>
+					<div className="text-sm text-ink-strong">{p.name}</div>
+					<div className="text-xs text-ink-muted">{voiceProviderDescription(p.id)}</div>
 				</div>
-				<span className="icon icon-chevron-right" style={{ color: "var(--muted)" }} />
+				<span className="icon icon-chevron-right" style={{ color: "var(--ink-muted)" }} />
 			</div>
 		</button>
 	);
@@ -899,7 +893,7 @@ export function AddVoiceProviderModal({
 				{sttCloud.length > 0 ? (
 					<div>
 						<h4
-							className="text-xs font-medium text-[var(--muted)]"
+							className="text-xs font-medium text-ink-muted"
 							style={{ margin: "0 0 8px", textTransform: "uppercase", letterSpacing: "0.5px" }}
 						>
 							{t("settings:voice.sttCloud")}
@@ -911,7 +905,7 @@ export function AddVoiceProviderModal({
 				{sttLocal.length > 0 ? (
 					<div>
 						<h4
-							className="text-xs font-medium text-[var(--muted)]"
+							className="text-xs font-medium text-ink-muted"
 							style={{ margin: "0 0 8px", textTransform: "uppercase", letterSpacing: "0.5px" }}
 						>
 							{t("settings:voice.sttLocal")}
@@ -923,7 +917,7 @@ export function AddVoiceProviderModal({
 				{ttsProviders.length > 0 ? (
 					<div>
 						<h4
-							className="text-xs font-medium text-[var(--muted)]"
+							className="text-xs font-medium text-ink-muted"
 							style={{ margin: "0 0 8px", textTransform: "uppercase", letterSpacing: "0.5px" }}
 						>
 							{t("settings:voice.ttsCategory")}
@@ -935,7 +929,7 @@ export function AddVoiceProviderModal({
 				) : null}
 
 				{unconfiguredProviders.length === 0 ? (
-					<div className="text-sm text-[var(--muted)]" style={{ textAlign: "center", padding: "20px 0" }}>
+					<div className="text-sm text-ink-muted" style={{ textAlign: "center", padding: "20px 0" }}>
 						{t("settings:voice.allProvidersConfigured")}
 					</div>
 				) : null}

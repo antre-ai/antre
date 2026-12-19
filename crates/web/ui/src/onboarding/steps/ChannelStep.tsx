@@ -141,10 +141,10 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">{t("channels:matrix.connectTitle")}</span>
+			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
+				<span className="font-medium text-ink-strong">{t("channels:matrix.connectTitle")}</span>
 				<span>
-					{t("channels:matrix.stepHomeserverBefore")} <span className="font-mono">{MATRIX_DEFAULT_HOMESERVER}</span>{" "}
+					{t("channels:matrix.stepHomeserverBefore")} <span className="font-code">{MATRIX_DEFAULT_HOMESERVER}</span>{" "}
 					{t("channels:matrix.stepHomeserverAfter")}
 				</span>
 				<span>{t("channels:matrix.stepPassword")}</span>
@@ -155,7 +155,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				<span>{matrixEncryptionGuidance()}</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.homeserverLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.homeserverLabel")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -171,7 +171,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.authLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.authLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={authMode}
@@ -180,10 +180,10 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					<option value="password">{t("channels:matrix.authPassword")}</option>
 					<option value="access_token">{t("channels:matrix.authAccessToken")}</option>
 				</select>
-				<div className="text-xs text-[var(--muted)] mt-1">{matrixAuthModeGuidance(authMode)}</div>
+				<div className="text-xs text-ink-muted mt-1">{matrixAuthModeGuidance(authMode)}</div>
 			</div>
 			{authMode === "password" ? (
-				<label className="flex items-start gap-2 rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3">
+				<label className="flex items-start gap-2 rounded-md border border-line bg-raised-2 p-3">
 					<input
 						type="checkbox"
 						aria-label={t("channels:matrix.ownAccount")}
@@ -191,15 +191,15 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 						onChange={(e) => setOwnershipMode(targetChecked(e) ? "antre_owned" : "user_managed")}
 					/>
 					<span className="flex flex-col gap-1">
-						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:matrix.ownAccount")}</span>
-						<span className="text-xs text-[var(--muted)]">{matrixOwnershipModeGuidance(authMode, ownershipMode)}</span>
+						<span className="text-xs font-medium text-ink-strong">{t("channels:matrix.ownAccount")}</span>
+						<span className="text-xs text-ink-muted">{matrixOwnershipModeGuidance(authMode, ownershipMode)}</span>
 					</span>
 				</label>
 			) : (
-				<div className="text-xs text-[var(--muted)]">{matrixOwnershipModeGuidance(authMode, "user_managed")}</div>
+				<div className="text-xs text-ink-muted">{matrixOwnershipModeGuidance(authMode, "user_managed")}</div>
 			)}
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">
+				<label className="text-xs text-ink-muted mb-1 block">
 					{authMode === "password" ? t("channels:matrix.userIdRequired") : t("channels:matrix.userIdOptional")}
 				</label>
 				<input
@@ -216,7 +216,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{matrixCredentialLabel(authMode)}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{matrixCredentialLabel(authMode)}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
@@ -229,23 +229,23 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					spellcheck={false}
 					name="matrix_credential"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">
+				<div className="text-xs text-ink-muted mt-1">
 					{authMode === "password" ? (
 						t("channels:matrix.passwordHelp")
 					) : (
 						<>
 							{t("channels:matrix.tokenWhere")}{" "}
-							<span className="font-mono">Settings -&gt; Help &amp; About -&gt; Advanced -&gt; Access Token</span>.
+							<span className="font-code">Settings -&gt; Help &amp; About -&gt; Advanced -&gt; Access Token</span>.
 							{t("channels:matrix.tokenNoEncryption")}
 						</>
 					)}{" "}
-					<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">
+					<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-lake underline">
 						{t("channels:matrix.setupDocs")}
 					</a>
 				</div>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.deviceName")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.deviceName")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -260,7 +260,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={dmPolicy}
@@ -272,7 +272,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.roomPolicy")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.roomPolicy")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={roomPolicy}
@@ -284,7 +284,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.mentionMode")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.mentionMode")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={mentionMode}
@@ -296,7 +296,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.autoJoin")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.autoJoin")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={autoJoin}
@@ -308,7 +308,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.unknownDm")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.unknownDm")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={otpSelfApproval ? "on" : "off"}
@@ -319,7 +319,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.pinCooldown")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.pinCooldown")}</label>
 				<input
 					type="number"
 					min="1"
@@ -329,28 +329,28 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					onInput={(e) => setOtpCooldown(targetValue(e))}
 					name="matrix_otp_cooldown_secs"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:matrix.pinHint")}</div>
+				<div className="text-xs text-ink-muted mt-1">{t("channels:matrix.pinHint")}</div>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.dmAllowlist")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.dmAllowlist")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
 					value={userAllowlist}
 					onInput={(e) => setUserAllowlist(targetValue(e))}
 					placeholder="@alice:example.com"
-					style="resize:vertical;font-family:var(--font-body);"
+					style="resize:vertical;font-family:var(--font-text);"
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:matrix.roomAllowlist")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.roomAllowlist")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
 					value={roomAllowlist}
 					onInput={(e) => setRoomAllowlist(targetValue(e))}
 					placeholder="!room:example.com"
-					style="resize:vertical;font-family:var(--font-body);"
+					style="resize:vertical;font-family:var(--font-text);"
 				/>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
@@ -494,7 +494,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 					<ErrorPanel message={pairingError} />
 				) : qrData ? (
 					<div
-						className="rounded-lg bg-white p-3"
+						className="rounded-corner-l bg-white p-3"
 						style="width:200px;height:200px;display:flex;align-items:center;justify-content:center;"
 					>
 						{qrSvgUrl ? (
@@ -508,25 +508,25 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 						)}
 					</div>
 				) : (
-					<div className="text-sm text-[var(--muted)]">{t("channels:whatsapp.waitingQr")}</div>
+					<div className="text-sm text-ink-muted">{t("channels:whatsapp.waitingQr")}</div>
 				)}
-				<div className="text-xs text-[var(--muted)] text-center">{t("channels:whatsapp.scanHint")}</div>
-				<div className="text-xs text-[var(--muted)] text-center italic">{t("channels:whatsapp.onlyNew")}</div>
+				<div className="text-xs text-ink-muted text-center">{t("channels:whatsapp.scanHint")}</div>
+				<div className="text-xs text-ink-muted text-center italic">{t("channels:whatsapp.onlyNew")}</div>
 			</div>
 		);
 	}
 
 	return (
 		<form onSubmit={onStartPairing} className="flex flex-col gap-3">
-			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-				<span className="font-medium text-[var(--text-strong)]">{t("channels:whatsapp.linkTitle")}</span>
+			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
+				<span className="font-medium text-ink-strong">{t("channels:whatsapp.linkTitle")}</span>
 				<span>{t("channels:whatsapp.step1")}</span>
 				<span>{t("channels:whatsapp.step2")}</span>
 				<span>{t("channels:whatsapp.step3")}</span>
 				<span className="mt-1 italic">{t("channels:whatsapp.onlyNew")}</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:whatsapp.accountIdOptional")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:whatsapp.accountIdOptional")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -541,7 +541,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={dmPolicy}
@@ -553,16 +553,16 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:whatsapp.allowlistOptional")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:whatsapp.allowlistOptional")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
 					value={allowlist}
 					onInput={(e) => setAllowlist(targetValue(e))}
 					placeholder={t("channels:whatsapp.allowlistPlaceholder")}
-					style="resize:vertical;font-family:var(--font-body);"
+					style="resize:vertical;font-family:var(--font-text);"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:whatsapp.allowlistHint")}</div>
+				<div className="text-xs text-ink-muted mt-1">{t("channels:whatsapp.allowlistHint")}</div>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
@@ -652,10 +652,10 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
 			<div
-				className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1"
+				className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1"
 				data-testid="slack-setup-guide"
 			>
-				<span className="font-medium text-[var(--text-strong)]">{t("channels:slack.guideTitle")}</span>
+				<span className="font-medium text-ink-strong">{t("channels:slack.guideTitle")}</span>
 				<span>
 					<RichText
 						text={t("channels:slack.guide1")}
@@ -666,7 +666,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 									href="https://api.slack.com/apps"
 									target="_blank"
 									rel="noopener"
-									className="text-[var(--accent)] underline"
+									className="text-lake underline"
 								>
 									{children}
 								</a>
@@ -679,7 +679,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 						text={t("channels:slack.guide2")}
 						tags={{
 							code: (children, key) => (
-								<code key={key} className="text-[var(--accent)]">
+								<code key={key} className="text-lake">
 									{children}
 								</code>
 							),
@@ -691,7 +691,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 						text={t("channels:slack.guide3")}
 						tags={{
 							code: (children, key) => (
-								<code key={key} className="text-[var(--accent)]">
+								<code key={key} className="text-lake">
 									{children}
 								</code>
 							),
@@ -703,7 +703,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 						text={t("channels:slack.guide4")}
 						tags={{
 							code: (children, key) => (
-								<code key={key} className="text-[var(--accent)]">
+								<code key={key} className="text-lake">
 									{children}
 								</code>
 							),
@@ -716,7 +716,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 						text={t("channels:slack.guide6")}
 						tags={{
 							code: (children, key) => (
-								<code key={key} className="text-[var(--accent)]">
+								<code key={key} className="text-lake">
 									{children}
 								</code>
 							),
@@ -728,7 +728,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 						text={t("channels:slack.guide7")}
 						tags={{
 							code: (children, key) => (
-								<code key={key} className="text-[var(--accent)]">
+								<code key={key} className="text-lake">
 									{children}
 								</code>
 							),
@@ -737,7 +737,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.accountId")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.accountId")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -753,7 +753,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.botToken")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.botToken")}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
@@ -768,7 +768,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.connectionMode")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.connectionMode")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={connectionMode}
@@ -780,7 +780,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			</div>
 			{connectionMode === "socket_mode" && (
 				<div>
-					<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.appToken")}</label>
+					<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.appToken")}</label>
 					<input
 						type="password"
 						className="provider-key-input w-full"
@@ -797,7 +797,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			)}
 			{connectionMode === "events_api" && (
 				<div>
-					<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.signingSecret")}</label>
+					<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.signingSecret")}</label>
 					<input
 						type="password"
 						className="provider-key-input w-full"
@@ -813,7 +813,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</div>
 			)}
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.apiBaseUrl")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.apiBaseUrl")}</label>
 				<input
 					type="url"
 					className="provider-key-input w-full"
@@ -826,10 +826,10 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					spellcheck={false}
 					name="slack_api_base_url"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:slack.apiBaseUrlHint")}</div>
+				<div className="text-xs text-ink-muted mt-1">{t("channels:slack.apiBaseUrlHint")}</div>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block" htmlFor="onboarding-slack-stream-mode">
+				<label className="text-xs text-ink-muted mb-1 block" htmlFor="onboarding-slack-stream-mode">
 					{t("channels:slack.streaming")}
 				</label>
 				<select
@@ -843,10 +843,10 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 					<option value="native">{t("channels:slack.streamNative")}</option>
 					<option value="off">{t("channels:slack.streamOff")}</option>
 				</select>
-				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:slack.streamHint")}</div>
+				<div className="text-xs text-ink-muted mt-1">{t("channels:slack.streamHint")}</div>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					className="provider-key-input w-full cursor-pointer"
 					value={dmPolicy}
@@ -858,16 +858,16 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</select>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:slack.allowedUsers")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.allowedUsers")}</label>
 				<textarea
 					className="provider-key-input w-full"
 					rows={2}
 					value={allowlist}
 					onInput={(e) => setAllowlist(targetValue(e))}
 					placeholder="slack_username"
-					style="resize:vertical;font-family:var(--font-body);"
+					style="resize:vertical;font-family:var(--font-text);"
 				/>
-				<div className="text-xs text-[var(--muted)] mt-1">{t("channels:slack.allowedUsersHint")}</div>
+				<div className="text-xs text-ink-muted mt-1">{t("channels:slack.allowedUsersHint")}</div>
 			</div>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
@@ -981,17 +981,15 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		<form onSubmit={onSubmit} className="flex flex-col gap-3">
 			{isLocalUrl && (
 				<div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs flex flex-col gap-1">
-					<span className="font-medium text-[var(--text-strong)]">{t("channels:teams.publicUrlRequired")}</span>
-					<span className="text-[var(--muted)]">
+					<span className="font-medium text-ink-strong">{t("channels:teams.publicUrlRequired")}</span>
+					<span className="text-ink-muted">
 						<RichText text={t("channels:teams.publicUrlHint")} />
 					</span>
 				</div>
 			)}
-			<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-2">
-				<span className="font-medium text-[var(--text-strong)]">{t("channels:teams.guideTitle")}</span>
-				<span className="font-medium text-[var(--text-strong)] text-[10px] opacity-70">
-					{t("channels:teams.optionA")}
-				</span>
+			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-2">
+				<span className="font-medium text-ink-strong">{t("channels:teams.guideTitle")}</span>
+				<span className="font-medium text-ink-strong text-[10px] opacity-70">{t("channels:teams.optionA")}</span>
 				<span>
 					<RichText
 						text={t("channels:teams.a1")}
@@ -1002,7 +1000,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 									href="https://dev.teams.microsoft.com/bots"
 									target="_blank"
 									rel="noopener"
-									className="text-[var(--accent)] underline"
+									className="text-lake underline"
 								>
 									{children}
 								</a>
@@ -1019,9 +1017,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				<span>
 					<RichText text={t("channels:teams.a4")} />
 				</span>
-				<span className="font-medium text-[var(--text-strong)] text-[10px] opacity-70 mt-1">
-					{t("channels:teams.optionB")}
-				</span>
+				<span className="font-medium text-ink-strong text-[10px] opacity-70 mt-1">{t("channels:teams.optionB")}</span>
 				<span>
 					<RichText
 						text={t("channels:teams.b1")}
@@ -1032,7 +1028,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 									href="https://portal.azure.com/#create/Microsoft.AzureBot"
 									target="_blank"
 									rel="noopener"
-									className="text-[var(--accent)] underline"
+									className="text-lake underline"
 								>
 									{children}
 								</a>
@@ -1051,7 +1047,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</span>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:teams.appId")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:teams.appId")}</label>
 				<input
 					type="text"
 					className="provider-key-input w-full"
@@ -1067,7 +1063,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">{t("channels:teams.appPassword")}</label>
+				<label className="text-xs text-ink-muted mb-1 block">{t("channels:teams.appPassword")}</label>
 				<input
 					type="password"
 					className="provider-key-input w-full"
@@ -1082,7 +1078,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">
+				<label className="text-xs text-ink-muted mb-1 block">
 					{t("channels:teams.webhookSecret")}{" "}
 					<span className="opacity-60">{t("channels:teams.webhookSecretHint")}</span>
 				</label>
@@ -1095,7 +1091,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				/>
 			</div>
 			<div>
-				<label className="text-xs text-[var(--muted)] mb-1 block">
+				<label className="text-xs text-ink-muted mb-1 block">
 					{t("channels:teams.publicBaseUrl")}{" "}
 					<span className="opacity-60">{t("channels:teams.publicBaseUrlHint")}</span>
 				</label>
@@ -1123,8 +1119,8 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				)}
 			</div>
 			{bootstrapEndpoint && (
-				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-2">
-					<div className="text-xs text-[var(--muted)] mb-1">{t("channels:teams.endpointHint")}</div>
+				<div className="rounded-md border border-line bg-raised-2 p-2">
+					<div className="text-xs text-ink-muted mb-1">{t("channels:teams.endpointHint")}</div>
 					<code className="text-xs block break-all select-all">{bootstrapEndpoint}</code>
 				</div>
 			)}
@@ -1182,8 +1178,8 @@ export function ChannelStep({ onNext, onBack }: { onNext: () => void; onBack: ()
 
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:channel.title")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:channel.description")}</p>
+			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:channel.title")}</h2>
+			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:channel.description")}</p>
 			<ChannelStorageNotice />
 			{phase === "select" && <ChannelTypeSelector onSelect={onSelectType} offered={offered} />}
 			{phase === "form" && selectedType === "telegram" && (
@@ -1228,7 +1224,7 @@ export function ChannelStep({ onNext, onBack }: { onNext: () => void; onBack: ()
 				)}
 				<button
 					type="button"
-					className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
+					className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
 					onClick={onNext}
 				>
 					{t("common:actions.skip")}

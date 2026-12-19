@@ -417,18 +417,18 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:remote.title")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:remote.description")}</p>
+			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:remote.title")}</h2>
+			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:remote.description")}</p>
 			{activePublicUrl ? (
-				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)] flex flex-col gap-1">
-					<span className="font-medium text-[var(--text-strong)]">{t("onboarding:remote.activeUrl")}</span>
-					<a href={activePublicUrl} target="_blank" rel="noopener" className="text-[var(--accent)] underline break-all">
+				<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
+					<span className="font-medium text-ink-strong">{t("onboarding:remote.activeUrl")}</span>
+					<a href={activePublicUrl} target="_blank" rel="noopener" className="text-lake underline break-all">
 						{activePublicUrl}
 					</a>
 					<span>{t("onboarding:remote.teamsPrefill")}</span>
 				</div>
 			) : (
-				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 text-xs text-[var(--muted)]">
+				<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted">
 					{t("onboarding:remote.teamsNeedsUrl")}
 				</div>
 			)}
@@ -454,21 +454,16 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 			{remoteTab === "tailscale" && (
 				<div className="flex flex-col gap-4">
-					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:remote.tailscaleIntro")}</p>
+					<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:remote.tailscaleIntro")}</p>
 					{tsLoading ? (
-						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.loadingTailscale")}</div>
+						<div className="text-xs text-ink-muted">{t("onboarding:remote.loadingTailscale")}</div>
 					) : (
-						<div className="text-sm text-[var(--text-strong)]">
+						<div className="text-sm text-ink-strong">
 							{tailscaleFunnelEnabled ? t("onboarding:remote.funnelEnabled") : t("onboarding:remote.funnelDisabled")}
 						</div>
 					)}
 					{tsStatus?.url && tailscaleFunnelEnabled ? (
-						<a
-							href={tsStatus.url}
-							target="_blank"
-							rel="noopener"
-							className="text-sm text-[var(--accent)] underline break-all"
-						>
+						<a href={tsStatus.url} target="_blank" rel="noopener" className="text-sm text-lake underline break-all">
 							{tsStatus.url}
 						</a>
 					) : null}
@@ -513,11 +508,11 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 			{remoteTab === "ngrok" && (
 				<div className="flex flex-col gap-4">
-					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:remote.ngrokIntro")}</p>
+					<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:remote.ngrokIntro")}</p>
 					{ngLoading ? (
-						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.loadingNgrok")}</div>
+						<div className="text-xs text-ink-muted">{t("onboarding:remote.loadingNgrok")}</div>
 					) : (
-						<div className="text-sm text-[var(--text-strong)]">
+						<div className="text-sm text-ink-strong">
 							{ngForm.enabled ? t("onboarding:remote.ngrokEnabled") : t("onboarding:remote.ngrokDisabled")}
 						</div>
 					)}
@@ -526,7 +521,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							href={ngStatus.public_url}
 							target="_blank"
 							rel="noopener"
-							className="text-sm text-[var(--accent)] underline break-all"
+							className="text-sm text-lake underline break-all"
 						>
 							{ngStatus.public_url}
 						</a>
@@ -536,7 +531,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						<div className="alert-warning-text max-w-form">{ngStatus.passkey_warning}</div>
 					) : null}
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]" htmlFor="onboarding-ngrok-authtoken">
+						<label className="text-xs text-ink-muted" htmlFor="onboarding-ngrok-authtoken">
 							{t("onboarding:remote.authtoken")}
 						</label>
 						<input
@@ -549,13 +544,13 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							value={ngForm.authtoken}
 							onInput={(e) => setNgForm({ ...ngForm, authtoken: targetValue(e) })}
 						/>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							{t("onboarding:remote.authtokenFrom")}{" "}
 							<a
 								href="https://dashboard.ngrok.com/get-started/your-authtoken"
 								target="_blank"
 								rel="noopener"
-								className="text-[var(--accent)] underline"
+								className="text-lake underline"
 							>
 								{t("onboarding:remote.ngrokDashboard")}
 							</a>
@@ -563,7 +558,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						</div>
 					</div>
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]" htmlFor="onboarding-ngrok-domain">
+						<label className="text-xs text-ink-muted" htmlFor="onboarding-ngrok-domain">
 							{t("onboarding:remote.reservedDomain")}
 						</label>
 						<input
@@ -574,9 +569,9 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							value={ngForm.domain}
 							onInput={(e) => setNgForm({ ...ngForm, domain: targetValue(e) })}
 						/>
-						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.reservedDomainHint")}</div>
+						<div className="text-xs text-ink-muted">{t("onboarding:remote.reservedDomainHint")}</div>
 					</div>
-					{ngMsg ? <div className="text-xs text-[var(--ok)]">{ngMsg}</div> : null}
+					{ngMsg ? <div className="text-xs text-state-ok">{ngMsg}</div> : null}
 					<button
 						type="button"
 						className="provider-btn self-start"
@@ -594,21 +589,16 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 			{remoteTab === "netbird" && (
 				<div className="flex flex-col gap-4">
-					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:remote.netbirdIntro")}</p>
+					<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:remote.netbirdIntro")}</p>
 					{nbLoading ? (
-						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.loadingNetbird")}</div>
+						<div className="text-xs text-ink-muted">{t("onboarding:remote.loadingNetbird")}</div>
 					) : (
-						<div className="text-sm text-[var(--text-strong)]">
+						<div className="text-sm text-ink-strong">
 							{netbirdServeEnabled ? t("onboarding:remote.netbirdEnabled") : t("onboarding:remote.netbirdDisabled")}
 						</div>
 					)}
 					{nbStatus?.url ? (
-						<a
-							href={nbStatus.url}
-							target="_blank"
-							rel="noopener"
-							className="text-sm text-[var(--accent)] underline break-all"
-						>
+						<a href={nbStatus.url} target="_blank" rel="noopener" className="text-sm text-lake underline break-all">
 							{nbStatus.url}
 						</a>
 					) : null}
@@ -626,7 +616,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 					{nbStatus?.netbird_up === false ? (
 						<div className="alert-warning-text max-w-form">
 							<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
-							{t("onboarding:remote.netbirdConnectBefore")} <code className="font-mono">netbird up</code>{" "}
+							{t("onboarding:remote.netbirdConnectBefore")} <code className="font-code">netbird up</code>{" "}
 							{t("onboarding:remote.netbirdConnectAfter")}
 						</div>
 					) : null}
@@ -647,11 +637,11 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 
 			{remoteTab === "cloudflare" && (
 				<div className="flex flex-col gap-4">
-					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:remote.cloudflareIntro")}</p>
+					<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:remote.cloudflareIntro")}</p>
 					{cfLoading ? (
-						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.loadingCloudflare")}</div>
+						<div className="text-xs text-ink-muted">{t("onboarding:remote.loadingCloudflare")}</div>
 					) : (
-						<div className="text-sm text-[var(--text-strong)]">
+						<div className="text-sm text-ink-strong">
 							{cfForm.enabled ? t("onboarding:remote.cloudflareEnabled") : t("onboarding:remote.cloudflareDisabled")}
 						</div>
 					)}
@@ -660,7 +650,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							href={cfStatus.public_url}
 							target="_blank"
 							rel="noopener"
-							className="text-sm text-[var(--accent)] underline break-all"
+							className="text-sm text-lake underline break-all"
 						>
 							{cfStatus.public_url}
 						</a>
@@ -670,7 +660,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						<div className="alert-warning-text max-w-form">{cfStatus.passkey_warning}</div>
 					) : null}
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]" htmlFor="onboarding-cloudflare-token">
+						<label className="text-xs text-ink-muted" htmlFor="onboarding-cloudflare-token">
 							{t("onboarding:remote.tunnelToken")}
 						</label>
 						<input
@@ -685,7 +675,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						/>
 					</div>
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]" htmlFor="onboarding-cloudflare-hostname">
+						<label className="text-xs text-ink-muted" htmlFor="onboarding-cloudflare-hostname">
 							{t("onboarding:remote.publicHostname")}
 						</label>
 						<input
@@ -696,7 +686,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							value={cfForm.hostname}
 							onInput={(e) => setCfForm({ ...cfForm, hostname: targetValue(e) })}
 						/>
-						<div className="text-xs text-[var(--muted)]">{t("onboarding:remote.publicHostnameHint")}</div>
+						<div className="text-xs text-ink-muted">{t("onboarding:remote.publicHostnameHint")}</div>
 					</div>
 					{authReady ? null : (
 						<div className="alert-warning-text max-w-form">
@@ -704,7 +694,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 							{t("onboarding:remote.visitorsSetupWarning")}
 						</div>
 					)}
-					{cfMsg ? <div className="text-xs text-[var(--ok)]">{cfMsg}</div> : null}
+					{cfMsg ? <div className="text-xs text-state-ok">{cfMsg}</div> : null}
 					<button
 						type="button"
 						className="provider-btn self-start"
@@ -729,7 +719,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 				</button>
 				<button
 					type="button"
-					className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
+					className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
 					onClick={onNext}
 				>
 					{t("common:actions.skip")}

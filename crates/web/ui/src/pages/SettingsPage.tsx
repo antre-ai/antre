@@ -475,8 +475,8 @@ function SettingsPage(): VNode {
 					{ps ? (
 						section === "terminal" && gon.get("terminal_enabled") !== true ? (
 							<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-								<h2 className="text-base font-medium text-[var(--text-strong)]">{t("settings:nav.items.terminal")}</h2>
-								<div className="text-xs text-[var(--muted)] max-w-form">
+								<h2 className="text-base font-medium text-ink-strong">{t("settings:nav.items.terminal")}</h2>
+								<div className="text-xs text-ink-muted max-w-form">
 									<RichText text={t("settings:terminalPage.disabled")} />
 								</div>
 							</div>
@@ -501,8 +501,8 @@ function SettingsPage(): VNode {
 							<VoiceSection />
 						) : (
 							<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-								<h2 className="text-base font-medium text-[var(--text-strong)]">{t("settings:nav.items.voice")}</h2>
-								<div className="text-xs text-[var(--muted)] max-w-form">{t("settings:voice.unavailableBuild")}</div>
+								<h2 className="text-base font-medium text-ink-strong">{t("settings:nav.items.voice")}</h2>
+								<div className="text-xs text-ink-muted max-w-form">{t("settings:voice.unavailableBuild")}</div>
 							</div>
 						)
 					) : null}

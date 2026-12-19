@@ -37,10 +37,10 @@ const entryCount = signal(0);
 const maxEntries = 2000;
 
 function actionColor(action: string): string {
-	if (action === "allowed" || action === "approved_by_user") return "var(--ok)";
-	if (action === "denied") return "var(--error)";
-	if (action === "timeout") return "var(--warn)";
-	return "var(--text)";
+	if (action === "allowed" || action === "approved_by_user") return "var(--state-ok)";
+	if (action === "denied") return "var(--state-error)";
+	if (action === "timeout") return "var(--state-warn)";
+	return "var(--ink)";
 }
 
 function actionBg(action: string): string {
@@ -62,7 +62,7 @@ function renderEntry(entry: AuditEntry): HTMLDivElement {
 	// Protocol badge
 	const proto = document.createElement("span");
 	proto.className = "logs-level";
-	proto.style.color = "var(--accent)";
+	proto.style.color = "var(--lake)";
 	proto.textContent = entry.protocol === "http_connect" ? "CONNECT" : "HTTP";
 
 	// Action badge
@@ -165,7 +165,7 @@ function Toolbar(): VNode {
 				onClick={() => {
 					paused.value = !paused.value;
 				}}
-				style={paused.value ? { borderColor: "var(--warn)" } : undefined}
+				style={paused.value ? { borderColor: "var(--state-warn)" } : undefined}
 			>
 				{paused.value ? t("logs:toolbar.resume") : t("logs:toolbar.pause")}
 			</button>

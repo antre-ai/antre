@@ -203,7 +203,7 @@ export function LearningSettingsTab(): VNode {
 					savedLabel={t("settings.saved")}
 				/>
 				{save.error ? (
-					<span className="text-small text-[var(--error)]" role="alert">
+					<span className="text-small text-state-error" role="alert">
 						{save.error}
 					</span>
 				) : null}

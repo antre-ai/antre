@@ -65,8 +65,8 @@ export function ConnectDevice({ onConnected }: ConnectDeviceProps): VNode {
 
 	return (
 		<div className="flex flex-col gap-2" data-testid="connect-device">
-			<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("devices.connectTitle")}</h3>
-			<p className="text-xs text-[var(--muted)] max-w-[640px]">{t("devices.connectHelp")}</p>
+			<h3 className="text-sm font-medium text-ink-strong">{t("devices.connectTitle")}</h3>
+			<p className="text-xs text-ink-muted max-w-[640px]">{t("devices.connectHelp")}</p>
 			{offer ? (
 				<div className="flex flex-col items-start gap-2">
 					<PairingCodeCard
@@ -76,7 +76,7 @@ export function ConnectDevice({ onConnected }: ConnectDeviceProps): VNode {
 						qrLabel={t("devices.qrLabel")}
 						expiresLabel={t("devices.expiresIn")}
 					/>
-					{offer.link ? <code className="text-xs break-all text-[var(--muted)]">{offer.link}</code> : null}
+					{offer.link ? <code className="text-xs break-all text-ink-muted">{offer.link}</code> : null}
 					<button type="button" className="provider-btn provider-btn-sm provider-btn-secondary" onClick={cancel}>
 						{t("devices.cancel")}
 					</button>
@@ -89,11 +89,11 @@ export function ConnectDevice({ onConnected }: ConnectDeviceProps): VNode {
 				</div>
 			)}
 			{connected ? (
-				<p className="text-xs text-[var(--ok,var(--text))]" role="status">
+				<p className="text-xs text-[var(--state-ok,var(--ink))]" role="status">
 					{t("devices.connected", { name: connected.name })}
 				</p>
 			) : null}
-			{error ? <p className="text-xs text-[var(--error)]">{error}</p> : null}
+			{error ? <p className="text-xs text-state-error">{error}</p> : null}
 		</div>
 	);
 }

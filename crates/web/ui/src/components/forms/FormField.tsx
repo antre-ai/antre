@@ -44,8 +44,8 @@ export function TextField({
 }: TextFieldProps): VNode {
 	const fieldId = id ?? `field-${label.toLowerCase().replace(/\s+/g, "-")}`;
 	const inputCls = [
-		"w-full text-sm bg-[var(--bg)] border border-[var(--border)] rounded px-3 py-2 text-[var(--text)] focus:outline-none focus:border-[var(--border-strong)]",
-		monospace ? "font-mono text-xs" : "",
+		"w-full text-sm bg-ground border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-line-strong",
+		monospace ? "font-code text-xs" : "",
 		inputClassName ?? "",
 	]
 		.filter(Boolean)
@@ -53,10 +53,10 @@ export function TextField({
 
 	return (
 		<div className={className ?? "mb-3"}>
-			<label htmlFor={fieldId} className="block text-xs text-[var(--muted)] mb-1">
+			<label htmlFor={fieldId} className="block text-xs text-ink-muted mb-1">
 				{label}
 				{required && (
-					<span className="text-[var(--error)] ml-0.5" aria-hidden="true">
+					<span className="text-state-error ml-0.5" aria-hidden="true">
 						*
 					</span>
 				)}
@@ -73,7 +73,7 @@ export function TextField({
 				autoComplete={autoComplete}
 				className={inputCls}
 			/>
-			{help && <div className="text-xs text-[var(--muted)] mt-1">{help}</div>}
+			{help && <div className="text-xs text-ink-muted mt-1">{help}</div>}
 			{children}
 		</div>
 	);
@@ -110,18 +110,18 @@ export function TextAreaField({
 }: TextAreaFieldProps): VNode {
 	const fieldId = id ?? `field-${label.toLowerCase().replace(/\s+/g, "-")}`;
 	const textCls = [
-		"w-full text-sm bg-[var(--bg)] border border-[var(--border)] rounded px-3 py-2 text-[var(--text)] focus:outline-none focus:border-[var(--border-strong)] resize-y",
-		monospace ? "font-mono text-xs" : "",
+		"w-full text-sm bg-ground border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-line-strong resize-y",
+		monospace ? "font-code text-xs" : "",
 	]
 		.filter(Boolean)
 		.join(" ");
 
 	return (
 		<div className={className ?? "mb-3"}>
-			<label htmlFor={fieldId} className="block text-xs text-[var(--muted)] mb-1">
+			<label htmlFor={fieldId} className="block text-xs text-ink-muted mb-1">
 				{label}
 				{required && (
-					<span className="text-[var(--error)] ml-0.5" aria-hidden="true">
+					<span className="text-state-error ml-0.5" aria-hidden="true">
 						*
 					</span>
 				)}
@@ -137,7 +137,7 @@ export function TextAreaField({
 				rows={rows}
 				className={textCls}
 			/>
-			{help && <div className="text-xs text-[var(--muted)] mt-1">{help}</div>}
+			{help && <div className="text-xs text-ink-muted mt-1">{help}</div>}
 		</div>
 	);
 }
@@ -169,7 +169,7 @@ export function SelectField({
 
 	return (
 		<div className={className ?? "mb-3"}>
-			<label htmlFor={fieldId} className="block text-xs text-[var(--muted)] mb-1">
+			<label htmlFor={fieldId} className="block text-xs text-ink-muted mb-1">
 				{label}
 			</label>
 			<select
@@ -177,7 +177,7 @@ export function SelectField({
 				value={value}
 				onChange={(e) => onChange(targetValue(e))}
 				disabled={disabled}
-				className="w-full text-sm bg-[var(--bg)] border border-[var(--border)] rounded px-3 py-2 text-[var(--text)] focus:outline-none focus:border-[var(--border-strong)]"
+				className="w-full text-sm bg-ground border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-line-strong"
 			>
 				{options.map((opt) => (
 					<option key={opt.value} value={opt.value}>
@@ -185,7 +185,7 @@ export function SelectField({
 					</option>
 				))}
 			</select>
-			{help && <div className="text-xs text-[var(--muted)] mt-1">{help}</div>}
+			{help && <div className="text-xs text-ink-muted mt-1">{help}</div>}
 		</div>
 	);
 }
@@ -206,10 +206,7 @@ export function CheckboxField({ label, checked, onChange, id, help, disabled, cl
 	const fieldId = id ?? `field-${label.toLowerCase().replace(/\s+/g, "-")}`;
 
 	return (
-		<label
-			htmlFor={fieldId}
-			className={className ?? "flex items-center gap-2 text-sm text-[var(--text)] cursor-pointer mb-2"}
-		>
+		<label htmlFor={fieldId} className={className ?? "flex items-center gap-2 text-sm text-ink cursor-pointer mb-2"}>
 			<input
 				id={fieldId}
 				type="checkbox"
@@ -219,7 +216,7 @@ export function CheckboxField({ label, checked, onChange, id, help, disabled, cl
 				className="cursor-pointer"
 			/>
 			<span>{label}</span>
-			{help && <span className="text-xs text-[var(--muted)]">({help})</span>}
+			{help && <span className="text-xs text-ink-muted">({help})</span>}
 		</label>
 	);
 }

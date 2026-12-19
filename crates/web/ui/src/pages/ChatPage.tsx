@@ -231,11 +231,11 @@ function refreshDebugPanel(): void {
 	const panel = S.$("debugPanel") as HTMLElement | null;
 	if (!panel) return;
 	panel.textContent = "";
-	panel.appendChild(ctxEl("div", "text-xs text-[var(--muted)]", t("chat:slash.loadingContext")));
+	panel.appendChild(ctxEl("div", "text-xs text-ink-muted", t("chat:slash.loadingContext")));
 	sendRpc("chat.context", {}).then((res: any) => {
 		panel.textContent = "";
 		if (!(res?.ok && res.payload)) {
-			panel.appendChild(ctxEl("div", "text-xs text-[var(--error)]", t("chat:page.contextFailed")));
+			panel.appendChild(ctxEl("div", "text-xs text-state-error", t("chat:page.contextFailed")));
 			return;
 		}
 		slashInjectStyles();
@@ -265,14 +265,14 @@ function toggleDebugPanel(): void {
 
 // ── Full context panel ───────────────────────────────────────
 const ROLE_COLORS: Record<string, string> = {
-	system: "var(--accent)",
-	user: "var(--ok, #22c55e)",
-	assistant: "var(--info, #3b82f6)",
-	tool: "var(--muted)",
+	system: "var(--lake)",
+	user: "var(--state-ok, #22c55e)",
+	assistant: "var(--state-info, #3b82f6)",
+	tool: "var(--ink-muted)",
 };
 
 function ctxMsgBadge(role: string): HTMLElement {
-	const color = ROLE_COLORS[role] || "var(--text)";
+	const color = ROLE_COLORS[role] || "var(--ink)";
 	const badge = ctxEl("span", "text-xs font-semibold uppercase px-1.5 py-0.5 rounded");
 	badge.style.cssText = `color:${color};background:color-mix(in srgb, ${color} 15%, transparent)`;
 	badge.textContent = role;
@@ -290,13 +290,13 @@ function ctxMsgMeta(msg: ContextMessage, contentStr: string): string {
 }
 
 function ctxMsgToolCall(tc: NonNullable<ContextMessage["tool_calls"]>[number]): HTMLElement {
-	const div = ctxEl("div", "mt-1 border border-[var(--border)] rounded-md p-2 bg-[var(--surface)]");
-	const hdr = ctxEl("div", "text-xs font-semibold text-[var(--text)] mb-1");
+	const div = ctxEl("div", "mt-1 border border-line rounded-md p-2 bg-raised");
+	const hdr = ctxEl("div", "text-xs font-semibold text-ink mb-1");
 	hdr.textContent = `\ud83d\udee0 ${tc.function?.name || t("common:errors.unknown")}`;
-	if (tc.id) hdr.appendChild(ctxEl("span", "font-normal text-[var(--muted)] ml-2", `id: ${tc.id}`));
+	if (tc.id) hdr.appendChild(ctxEl("span", "font-normal text-ink-muted ml-2", `id: ${tc.id}`));
 	div.appendChild(hdr);
 	if (tc.function?.arguments) {
-		const pre = ctxEl("pre", "text-xs font-mono whitespace-pre-wrap break-words text-[var(--text)]");
+		const pre = ctxEl("pre", "text-xs font-code whitespace-pre-wrap break-words text-ink");
 		try {
 			pre.textContent = JSON.stringify(JSON.parse(tc.function.arguments), null, 2);
 		} catch {
@@ -312,10 +312,10 @@ function renderContextMessage(msg: ContextMessage, index: number): HTMLElement {
 	const contentStr = typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content, null, 2);
 	const hdr = ctxEl("div", "flex items-center gap-2 cursor-pointer select-none");
 	hdr.appendChild(ctxMsgBadge(msg.role || "unknown"));
-	hdr.appendChild(ctxEl("span", "text-xs text-[var(--muted)]", `#${index}`));
+	hdr.appendChild(ctxEl("span", "text-xs text-ink-muted", `#${index}`));
 	const meta = ctxMsgMeta(msg, contentStr);
-	if (meta) hdr.appendChild(ctxEl("span", "text-xs text-[var(--muted)]", meta));
-	const chevron = ctxEl("span", "text-xs text-[var(--muted)] ml-auto");
+	if (meta) hdr.appendChild(ctxEl("span", "text-xs text-ink-muted", meta));
+	const chevron = ctxEl("span", "text-xs text-ink-muted ml-auto");
 	const startOpen = index !== 0;
 	chevron.textContent = startOpen ? "\u25bc" : "\u25b6";
 	hdr.appendChild(chevron);
@@ -330,7 +330,7 @@ function renderContextMessage(msg: ContextMessage, index: number): HTMLElement {
 	if (contentStr) {
 		const pre = ctxEl(
 			"pre",
-			"text-xs font-mono whitespace-pre-wrap break-words bg-[var(--surface)] border border-[var(--border)] rounded-md p-2 text-[var(--text)]",
+			"text-xs font-code whitespace-pre-wrap break-words bg-raised border border-line rounded-md p-2 text-ink",
 		);
 		pre.textContent = contentStr;
 		body.appendChild(pre);
@@ -342,15 +342,12 @@ function renderContextMessage(msg: ContextMessage, index: number): HTMLElement {
 
 function buildFullContextPromptMemoryBox(pm: PromptMemoryData | null): HTMLElement | null {
 	if (!pm) return null;
-	const box = ctxEl(
-		"div",
-		"text-xs mb-3 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)]",
-	);
+	const box = ctxEl("div", "text-xs mb-3 rounded-md border border-line bg-raised p-2 text-ink");
 	const summaryLine = ctxEl("div", "font-semibold");
 	summaryLine.textContent = t("chat:page.pmSummary", { summary: buildPromptMemorySummary(pm) });
 	box.appendChild(summaryLine);
 	const dp = promptMemoryDetailParts(pm);
-	if (dp.length > 0) box.appendChild(ctxEl("div", "mt-1 text-[var(--muted)]", dp.join(" \u00b7 ")));
+	if (dp.length > 0) box.appendChild(ctxEl("div", "mt-1 text-ink-muted", dp.join(" \u00b7 ")));
 	return box;
 }
 
@@ -359,10 +356,7 @@ function appendFullContextWorkspaceWarnings(panel: HTMLElement, payload: any): v
 	if (!payload.truncated || wf.length === 0) return;
 	const tf = wf.filter((f: any) => f?.truncated);
 	if (tf.length === 0) return;
-	const warning = ctxEl(
-		"div",
-		"text-xs mb-3 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)]",
-	);
+	const warning = ctxEl("div", "text-xs mb-3 rounded-md border border-line bg-raised p-2 text-ink");
 	warning.textContent = tf
 		.map((f: any) => {
 			const name = typeof f.name === "string" ? f.name : "workspace file";
@@ -377,7 +371,7 @@ function buildFullContextHeaderRow(
 	onRefresh: (btn: HTMLButtonElement) => void,
 ): { headerRow: HTMLElement; copyBtn: HTMLElement; downloadBtn: HTMLElement; llmOutputBtn: HTMLElement } {
 	const headerRow = ctxEl("div", "flex items-center gap-3 mb-3");
-	const headerText = ctxEl("span", "text-xs text-[var(--muted)]");
+	const headerText = ctxEl("span", "text-xs text-ink-muted");
 	headerText.textContent = t("chat:page.fullHeader", {
 		messages: payload.messageCount,
 		prompt: formatNumber(payload.systemPromptChars),
@@ -449,13 +443,13 @@ function buildFullContextLlmOutputPanel(llmOutputs: any[]): HTMLElement {
 	panel.appendChild(
 		ctxEl(
 			"div",
-			"text-xs text-[var(--muted)] mb-1",
+			"text-xs text-ink-muted mb-1",
 			`${llmOutputs.length} assistant output${llmOutputs.length === 1 ? "" : "s"}`,
 		),
 	);
 	const pre = ctxEl(
 		"pre",
-		"text-xs font-mono whitespace-pre-wrap break-words bg-[var(--surface)] border border-[var(--border)] rounded-md p-2 text-[var(--text)]",
+		"text-xs font-code whitespace-pre-wrap break-words bg-raised border border-line rounded-md p-2 text-ink",
 	);
 	pre.id = "fullContextLlmOutput";
 	pre.textContent = JSON.stringify(llmOutputs, null, 2);
@@ -492,11 +486,11 @@ function refreshFullContextPanel(): void {
 	const panel = S.$("fullContextPanel") as HTMLElement | null;
 	if (!panel) return;
 	panel.textContent = "";
-	panel.appendChild(ctxEl("div", "text-xs text-[var(--muted)]", t("chat:page.buildingContext")));
+	panel.appendChild(ctxEl("div", "text-xs text-ink-muted", t("chat:page.buildingContext")));
 	sendRpc("chat.full_context", {}).then((res: any) => {
 		panel.textContent = "";
 		if (!(res?.ok && res.payload)) {
-			panel.appendChild(ctxEl("div", "text-xs text-[var(--error)]", t("chat:page.buildFailed")));
+			panel.appendChild(ctxEl("div", "text-xs text-state-error", t("chat:page.buildFailed")));
 			return;
 		}
 		const pm = res.payload.promptMemory || null;
@@ -989,7 +983,7 @@ function initializeChatMediaDrop(): void {
 const chatPageHTML =
 	'<div class="absolute inset-0 flex min-w-0">' +
 	'<div style="position:relative;flex:1;min-width:0;display:grid;grid-template-rows:auto auto 1fr auto auto auto;grid-template-columns:minmax(0,1fr);overflow:hidden">' +
-	'<div class="chat-toolbar h-12 px-4 border-b border-[var(--border)] bg-[var(--surface)] flex items-center gap-2" style="grid-row:1;">' +
+	'<div class="chat-toolbar h-12 px-4 border-b border-line bg-raised flex items-center gap-2" style="grid-row:1;">' +
 	// The session title and its menu lead; context pickers and status follow.
 	// overflow-hidden keeps a long session name inside its own box.
 	'<button id="chatMenuBtn" type="button" class="app-icon-btn chat-toolbar-menu" title="Menu" aria-label="Open sidebar" data-i18n-title="common:labels.menu" data-i18n-aria-label="common:labels.openSidebar" aria-controls="sessionsPanel"><span class="icon icon-md icon-burger-mobile"></span></button>' +
@@ -1002,7 +996,7 @@ const chatPageHTML =
 	'<div id="gitStatusMount" class="flex items-center min-w-0"></div>' +
 	'<div id="modStatusMount" class="flex items-center min-w-0"></div>' +
 	'<button id="sandboxToggle" class="header-chip sandbox-toggle" type="button" title="Toggle sandbox mode" data-i18n-title="chat:sandboxToggleTooltip"><span class="an-i an-i-lock an-i--sm" aria-hidden="true"></span><span id="sandboxLabel">direct</span></button>' +
-	'<div class="chat-badge-desktop-only relative inline-block"><button id="sandboxImageBtn" class="header-chip" type="button" title="Sandbox image" data-i18n-title="chat:sandboxImageTooltip"><span class="an-i an-i-box an-i--sm" aria-hidden="true"></span><span id="sandboxImageLabel" class="header-chip__label truncate">unavailable</span></button><div id="sandboxImageDropdown" class="hidden" style="position:absolute;top:100%;right:0;z-index:50;margin-top:4px;min-width:200px;max-height:300px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);"></div></div>' +
+	'<div class="chat-badge-desktop-only relative inline-block"><button id="sandboxImageBtn" class="header-chip" type="button" title="Sandbox image" data-i18n-title="chat:sandboxImageTooltip"><span class="an-i an-i-box an-i--sm" aria-hidden="true"></span><span id="sandboxImageLabel" class="header-chip__label truncate">unavailable</span></button><div id="sandboxImageDropdown" class="hidden" style="position:absolute;top:100%;right:0;z-index:50;margin-top:4px;min-width:200px;max-height:300px;overflow-y:auto;background:var(--raised);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);"></div></div>' +
 	'<div id="chatWidthToggleMount" class="chat-badge-desktop-only flex items-center"></div>' +
 	'<div id="panesToggleMount" class="flex items-center"></div>' +
 	'<div id="approvalsBadgeMount" class="flex items-center"></div>' +

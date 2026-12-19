@@ -82,11 +82,11 @@ function TranscriptDialog({ taskId, onClose }: TranscriptDialogProps) {
 				</div>
 				<div className="provider-modal-body delegation-dialog-body">
 					{detail === null ? (
-						<div className="text-xs text-[var(--muted)]">{t("delegation.loading")}</div>
+						<div className="text-xs text-ink-muted">{t("delegation.loading")}</div>
 					) : (
 						<>
 							{detail.transcript.length === 0 ? (
-								<div className="text-xs text-[var(--muted)]">{t("delegation.noSteps")}</div>
+								<div className="text-xs text-ink-muted">{t("delegation.noSteps")}</div>
 							) : (
 								detail.transcript.map((step) => <StepLine key={step.seq} step={step} />)
 							)}

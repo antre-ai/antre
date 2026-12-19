@@ -124,26 +124,26 @@ function OnboardingVoiceRow({
 	}
 
 	return (
-		<div className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3">
+		<div className="rounded-md border border-line bg-raised p-3">
 			<div className="flex items-center gap-3">
 				<div className="flex-1 min-w-0 flex flex-col gap-0.5">
 					<div className="flex items-center gap-2 flex-wrap">
-						<span className="text-sm font-medium text-[var(--text-strong)]">{provider.name}</span>
+						<span className="text-sm font-medium text-ink-strong">{provider.name}</span>
 						{provider.available ? (
 							<span className="provider-item-badge configured">{t("common:status.configured")}</span>
 						) : (
 							<span className="provider-item-badge needs-key">{t("onboarding:voice.needsKey")}</span>
 						)}
-						{keySourceLabel ? <span className="text-xs text-[var(--muted)]">{keySourceLabel}</span> : null}
+						{keySourceLabel ? <span className="text-xs text-ink-muted">{keySourceLabel}</span> : null}
 					</div>
 					{voiceProviderDescription(provider.id) ? (
-						<span className="text-xs text-[var(--muted)]">
+						<span className="text-xs text-ink-muted">
 							{voiceProviderDescription(provider.id)}
 							{!isConfiguring && provider.keyUrl ? (
 								<>
 									{" \u2014 "}
 									{t("onboarding:voice.getKeyAtPrefix")}{" "}
-									<a href={provider.keyUrl} target="_blank" rel="noopener" className="text-[var(--accent)] underline">
+									<a href={provider.keyUrl} target="_blank" rel="noopener" className="text-lake underline">
 										{provider.keyUrlLabel || provider.keyUrl}
 									</a>
 								</>
@@ -181,10 +181,10 @@ function OnboardingVoiceRow({
 				</div>
 			) : null}
 			{testState?.phase === "transcribing" ? (
-				<span className="text-xs text-[var(--muted)] mt-1 block">{t("onboarding:voice.transcribing")}</span>
+				<span className="text-xs text-ink-muted mt-1 block">{t("onboarding:voice.transcribing")}</span>
 			) : null}
 			{testState?.phase === "testing" && type === "tts" ? (
-				<span className="text-xs text-[var(--muted)] mt-1 block">{t("onboarding:voice.playingAudio")}</span>
+				<span className="text-xs text-ink-muted mt-1 block">{t("onboarding:voice.playingAudio")}</span>
 			) : null}
 			{voiceTestResult?.text ? (
 				<div className="voice-transcription-result mt-2">
@@ -205,9 +205,9 @@ function OnboardingVoiceRow({
 				</div>
 			) : null}
 			{isConfiguring ? (
-				<form onSubmit={onSaveKey} className="flex flex-col gap-2 mt-3 border-t border-[var(--border)] pt-3">
+				<form onSubmit={onSaveKey} className="flex flex-col gap-2 mt-3 border-t border-line pt-3">
 					<div>
-						<label className="text-xs text-[var(--muted)] mb-1 block">{t("onboarding:voice.apiKeyLabel")}</label>
+						<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:voice.apiKeyLabel")}</label>
 						<input
 							type="password"
 							className="provider-key-input w-full"
@@ -219,7 +219,7 @@ function OnboardingVoiceRow({
 					</div>
 					{supportsBaseUrl ? (
 						<div>
-							<label className="text-xs text-[var(--muted)] mb-1 block">{t("onboarding:voice.baseUrl")}</label>
+							<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:voice.baseUrl")}</label>
 							<input
 								type="text"
 								className="provider-key-input w-full"
@@ -228,19 +228,19 @@ function OnboardingVoiceRow({
 								onInput={(e) => setBaseUrl(targetValue(e))}
 								placeholder="http://localhost:8000/v1"
 							/>
-							<div className="text-xs text-[var(--muted)] mt-1">{t("onboarding:voice.baseUrlHint")}</div>
+							<div className="text-xs text-ink-muted mt-1">{t("onboarding:voice.baseUrlHint")}</div>
 						</div>
 					) : null}
 					{provider.keyUrl ? (
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							{t("onboarding:voice.getKeyAtLabel")}{" "}
-							<a href={provider.keyUrl} target="_blank" rel="noopener" className="text-[var(--accent)] underline">
+							<a href={provider.keyUrl} target="_blank" rel="noopener" className="text-lake underline">
 								{provider.keyUrlLabel || provider.keyUrl}
 							</a>
 						</div>
 					) : null}
 					{voiceProviderHint(provider.id) ? (
-						<div className="text-xs text-[var(--accent)]">{voiceProviderHint(provider.id)}</div>
+						<div className="text-xs text-lake">{voiceProviderHint(provider.id)}</div>
 					) : null}
 					{error ? <ErrorPanel message={error} /> : null}
 					<div className="flex items-center gap-2 mt-1">
@@ -589,17 +589,17 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 	// ── Render ────────────────────────────────────────────────
 
 	if (loading) {
-		return <div className="text-sm text-[var(--muted)]">{t("onboarding:voice.checkingProviders")}</div>;
+		return <div className="text-sm text-ink-muted">{t("onboarding:voice.checkingProviders")}</div>;
 	}
 
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:voice.title")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:voice.description")}</p>
+			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:voice.title")}</h2>
+			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:voice.description")}</p>
 
 			{hasAutoDetected ? (
-				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 flex flex-col gap-2">
-					<div className="text-xs text-[var(--muted)]">{t("onboarding:voice.autoDetected")}</div>
+				<div className="rounded-md border border-line bg-raised-2 p-3 flex flex-col gap-2">
+					<div className="text-xs text-ink-muted">{t("onboarding:voice.autoDetected")}</div>
 					<div className="flex flex-wrap gap-2">
 						{autoDetected.map((p) => (
 							<span key={p.id} className="provider-item-badge configured">
@@ -620,7 +620,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 
 			{cloudStt.length > 0 ? (
 				<div>
-					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">{t("onboarding:voice.speechToText")}</h3>
+					<h3 className="text-sm font-medium text-ink-strong mb-2">{t("onboarding:voice.speechToText")}</h3>
 					<div className="flex flex-col gap-2">
 						{cloudStt.map((prov) => (
 							<OnboardingVoiceRow
@@ -648,7 +648,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 
 			{cloudTts.length > 0 ? (
 				<div>
-					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">{t("onboarding:voice.textToSpeech")}</h3>
+					<h3 className="text-sm font-medium text-ink-strong mb-2">{t("onboarding:voice.textToSpeech")}</h3>
 					<div className="flex flex-col gap-2">
 						{cloudTts.map((prov) => (
 							<OnboardingVoiceRow
@@ -684,7 +684,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 				</button>
 				<button
 					type="button"
-					className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
+					className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
 					onClick={onNext}
 				>
 					{t("common:actions.skip")}

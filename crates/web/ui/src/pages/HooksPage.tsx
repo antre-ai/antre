@@ -90,7 +90,7 @@ function MarkdownPreview({ html: serverHtml }: { html: string }): VNode {
 	return (
 		<div
 			ref={divRef}
-			className="skill-body-md text-sm bg-[var(--surface2)] border border-[var(--border)] rounded-[var(--radius-sm)] p-3 overflow-y-auto"
+			className="skill-body-md text-sm bg-raised-2 border border-line rounded-corner-s p-3 overflow-y-auto"
 			style={{ minHeight: "120px", maxHeight: "400px" }}
 		/>
 	);
@@ -154,30 +154,25 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 	if (hook.broken) missingInfo.push(t("hooks:brokenReason", { reason: hook.broken }));
 
 	return (
-		<div className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius)] overflow-hidden">
-			<div
-				className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-[var(--bg-hover)]"
-				onClick={handleToggle}
-			>
+		<div className="bg-raised border border-line rounded-corner-m overflow-hidden">
+			<div className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-raised-2" onClick={handleToggle}>
 				{hook.emoji ? <span className="text-base">{hook.emoji}</span> : null}
 				<div className="flex-1 min-w-0">
 					<div className="flex items-center gap-2">
-						<span className="text-sm font-medium text-[var(--text-strong)]">{hook.name}</span>
+						<span className="text-sm font-medium text-ink-strong">{hook.name}</span>
 						<StatusBadge hook={hook} />
 						<SourceBadge source={hook.source} />
 					</div>
-					{hook.description ? (
-						<div className="text-xs text-[var(--muted)] mt-0.5 truncate">{hook.description}</div>
-					) : null}
+					{hook.description ? <div className="text-xs text-ink-muted mt-0.5 truncate">{hook.description}</div> : null}
 				</div>
-				<div className="flex items-center gap-2 text-xs text-[var(--muted)] shrink-0">
+				<div className="flex items-center gap-2 text-xs text-ink-muted shrink-0">
 					{hook.enabled && hook.call_count > 0 ? (
 						<>
 							<span title={t("hooks:callCountTitle")}>
 								{hook.call_count} {t("hooks:callCountTitle")}
 							</span>
 							{hook.failure_count > 0 ? (
-								<span className="text-[var(--danger)]">{t("hooks:failedCount", { count: hook.failure_count })}</span>
+								<span className="text-state-error">{t("hooks:failedCount", { count: hook.failure_count })}</span>
 							) : null}
 							{hook.avg_latency_ms > 0 ? <span>{t("hooks:avgLatency", { value: hook.avg_latency_ms })}</span> : null}
 						</>
@@ -187,9 +182,9 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 			</div>
 
 			{expanded.value ? (
-				<div className="border-t border-[var(--border)] px-4 py-3 flex flex-col gap-3">
+				<div className="border-t border-line px-4 py-3 flex flex-col gap-3">
 					<div className="flex flex-wrap gap-2 text-xs">
-						<span className="text-[var(--muted)]">{t("hooks:eventsLabel")}</span>
+						<span className="text-ink-muted">{t("hooks:eventsLabel")}</span>
 						{hook.events.map((ev) => (
 							<span key={ev} className="tier-badge">
 								{ev}
@@ -198,15 +193,15 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 					</div>
 					{hook.command ? (
 						<div className="flex items-center gap-2 text-xs">
-							<span className="text-[var(--muted)]">{t("hooks:commandLabel")}</span>
-							<code className="font-mono text-[var(--text)]">{hook.command}</code>
+							<span className="text-ink-muted">{t("hooks:commandLabel")}</span>
+							<code className="font-code text-ink">{hook.command}</code>
 						</div>
 					) : null}
-					<div className="flex items-center gap-2 text-xs text-[var(--muted)]">
+					<div className="flex items-center gap-2 text-xs text-ink-muted">
 						<span>{t("hooks:priorityLabel", { value: hook.priority })}</span>
 						<span>{t("hooks:timeoutLabel", { value: hook.timeout })}</span>
 						<span
-							className="truncate cursor-pointer hover:text-[var(--text)] transition-colors"
+							className="truncate cursor-pointer hover:text-ink transition-colors"
 							title={t("hooks:clickToCopyPath")}
 							onClick={(e) => {
 								e.stopPropagation();
@@ -219,20 +214,20 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 						</span>
 					</div>
 					{missingInfo.length > 0 ? (
-						<div className="text-xs text-[var(--warn)] bg-state-warn-wash border border-[var(--warn)] rounded-[var(--radius-sm)] px-3 py-2">
+						<div className="text-xs text-state-warn bg-state-warn-wash border border-state-warn rounded-corner-s px-3 py-2">
 							{missingInfo.join(" \u2022 ")}
 						</div>
 					) : null}
 
 					<div className="flex flex-col gap-1">
 						{hook.source === "builtin" ? null : (
-							<div className="flex items-center gap-1 border-b border-[var(--border)] px-1">
+							<div className="flex items-center gap-1 border-b border-line px-1">
 								<button
 									className={
-										"px-3 py-1.5 text-xs font-medium rounded-t-[var(--radius-sm)] transition-colors -mb-px " +
+										"px-3 py-1.5 text-xs font-medium rounded-t-corner-s transition-colors -mb-px " +
 										(tab.value === "preview"
-											? "bg-[var(--surface2)] border border-[var(--border)] border-b-[var(--surface2)] text-[var(--text-strong)]"
-											: "text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg-hover)] border border-transparent")
+											? "bg-raised-2 border border-line border-b-raised-2 text-ink-strong"
+											: "text-ink-muted hover:text-ink hover:bg-raised-2 border border-transparent")
 									}
 									onClick={() => {
 										tab.value = "preview";
@@ -242,10 +237,10 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 								</button>
 								<button
 									className={
-										"px-3 py-1.5 text-xs font-medium rounded-t-[var(--radius-sm)] transition-colors -mb-px " +
+										"px-3 py-1.5 text-xs font-medium rounded-t-corner-s transition-colors -mb-px " +
 										(tab.value === "source"
-											? "bg-[var(--surface2)] border border-[var(--border)] border-b-[var(--surface2)] text-[var(--text-strong)]"
-											: "text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg-hover)] border border-transparent")
+											? "bg-raised-2 border border-line border-b-raised-2 text-ink-strong"
+											: "text-ink-muted hover:text-ink hover:bg-raised-2 border border-transparent")
 									}
 									onClick={() => {
 										tab.value = "source";
@@ -257,7 +252,7 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 						)}
 						{hook.source === "builtin" ? (
 							<div
-								className="skill-body-md text-sm bg-[var(--surface2)] border border-[var(--border)] rounded-[var(--radius-sm)] p-3 overflow-y-auto"
+								className="skill-body-md text-sm bg-raised-2 border border-line rounded-corner-s p-3 overflow-y-auto"
 								style={{ minHeight: "60px", maxHeight: "400px" }}
 							>
 								<p>{hook.description}</p>
@@ -266,7 +261,7 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 										href={`https://github.com/antre-ai/antre/blob/main/${hook.source_path}`}
 										target="_blank"
 										rel="noopener noreferrer"
-										className="text-[var(--accent)] hover:underline"
+										className="text-lake hover:underline"
 									>
 										{t("hooks:viewSourceOnGitHub")}
 									</a>
@@ -275,7 +270,7 @@ function HookCard({ hook }: { hook: Hook }): VNode {
 						) : tab.value === "source" ? (
 							<textarea
 								ref={textareaRef}
-								className="w-full font-mono text-xs bg-[var(--surface2)] border border-[var(--border)] rounded-[var(--radius-sm)] p-3 text-[var(--text)] focus:outline-none focus:border-[var(--border-strong)] resize-y"
+								className="w-full font-code text-xs bg-raised-2 border border-line rounded-corner-s p-3 text-ink focus:outline-none focus:border-line-strong resize-y"
 								rows={16}
 								spellcheck={false}
 								value={editContent.value}
@@ -336,7 +331,7 @@ function HooksPageComponent(): VNode {
 		<>
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 				<div className="flex items-center gap-3">
-					<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("hooks:title")}</h2>
+					<h2 className="text-lg font-medium text-ink-strong">{t("hooks:title")}</h2>
 					<button
 						className="provider-btn provider-btn-secondary provider-btn-sm"
 						onClick={handleReload}
@@ -346,26 +341,26 @@ function HooksPageComponent(): VNode {
 					</button>
 				</div>
 
-				<div className="max-w-[600px] bg-[var(--surface2)] border border-[var(--border)] rounded-[var(--radius)] px-5 py-4 leading-relaxed">
-					<p className="text-sm text-[var(--text)] mb-2.5">
-						<strong className="text-[var(--text-strong)]">{t("hooks:title")}</strong> {t("hooks:introDescriptionBody")}{" "}
-						<code className="font-mono text-xs">.antre/hooks/</code> {t("hooks:introDescriptionSuffix")}
+				<div className="max-w-[600px] bg-raised-2 border border-line rounded-corner-m px-5 py-4 leading-relaxed">
+					<p className="text-sm text-ink mb-2.5">
+						<strong className="text-ink-strong">{t("hooks:title")}</strong> {t("hooks:introDescriptionBody")}{" "}
+						<code className="font-code text-xs">.antre/hooks/</code> {t("hooks:introDescriptionSuffix")}
 					</p>
-					<div className="flex items-center gap-2 my-3 px-3.5 py-2.5 bg-[var(--surface)] rounded-[var(--radius-sm)] font-mono text-xs text-[var(--text-strong)]">
+					<div className="flex items-center gap-2 my-3 px-3.5 py-2.5 bg-raised rounded-corner-s font-code text-xs text-ink-strong">
 						<span className="opacity-50">{t("hooks:flowEvent")}</span>
-						<span className="text-[var(--accent)]">{"\u2192"}</span>
+						<span className="text-lake">{"\u2192"}</span>
 						<span>{t("hooks:flowHookScript")}</span>
-						<span className="text-[var(--accent)]">{"\u2192"}</span>
+						<span className="text-lake">{"\u2192"}</span>
 						<span>{t("hooks:flowResult")}</span>
 					</div>
-					<p className="text-xs text-[var(--muted)]">
-						{t("hooks:introHookMdPrefix")} <code className="font-mono">HOOK.md</code> {t("hooks:introHookMdMiddle")}{" "}
+					<p className="text-xs text-ink-muted">
+						{t("hooks:introHookMdPrefix")} <code className="font-code">HOOK.md</code> {t("hooks:introHookMdMiddle")}{" "}
 						<strong>{t("common:actions.save")}</strong> {t("hooks:introHookMdSuffix")}
 					</p>
 				</div>
 
 				{hooks.value.length === 0 && !loading.value ? (
-					<div className="max-w-[600px] text-sm text-[var(--muted)] px-1">
+					<div className="max-w-[600px] text-sm text-ink-muted px-1">
 						<RichText text={t("hooks:emptyState")} />
 					</div>
 				) : null}
@@ -377,7 +372,7 @@ function HooksPageComponent(): VNode {
 				</div>
 
 				{loading.value && hooks.value.length === 0 ? (
-					<Loading message={t("hooks:loadingHooks")} className="p-6 text-center text-[var(--muted)] text-sm" />
+					<Loading message={t("hooks:loadingHooks")} className="p-6 text-center text-ink-muted text-sm" />
 				) : null}
 			</div>
 		</>

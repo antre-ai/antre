@@ -216,7 +216,7 @@ export function renderContextSkillsSection(card: HTMLElement, data: ContextData)
 			const tag = ctxEl("span", "ctx-tag");
 			const dot = ctxEl("span", "ctx-tag-dot");
 			const isPlugin = s.source === "plugin";
-			dot.style.background = isPlugin ? "var(--accent)" : "var(--success, #4a9)";
+			dot.style.background = isPlugin ? "var(--lake)" : "var(--state-ok, #4a9)";
 			tag.appendChild(dot);
 			tag.appendChild(document.createTextNode(s.name));
 			tag.title = (isPlugin ? "[Plugin] " : "[Skill] ") + (s.description || "");
@@ -243,7 +243,7 @@ export function renderContextMcpSection(card: HTMLElement, data: ContextData): v
 			running.forEach((s) => {
 				const tag = ctxEl("span", "ctx-tag");
 				const dot = ctxEl("span", "ctx-tag-dot");
-				dot.style.background = "var(--ok)";
+				dot.style.background = "var(--state-ok)";
 				tag.appendChild(dot);
 				tag.appendChild(document.createTextNode(s.name));
 				tag.title = `${t("chat:ctx.toolCount", { count: s.tool_count })} \u2014 ${s.state}`;

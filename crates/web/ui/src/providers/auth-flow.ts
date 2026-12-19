@@ -51,7 +51,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 
 	// API Key field
 	const keyLabel = document.createElement("label");
-	keyLabel.className = "text-xs text-[var(--muted)]";
+	keyLabel.className = "text-xs text-ink-muted";
 	keyLabel.textContent = t("providers:apiKey");
 	form.appendChild(keyLabel);
 
@@ -62,21 +62,21 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 	form.appendChild(keyInp);
 
 	const errorPanel = document.createElement("div");
-	errorPanel.className = "alert-error-text text-[var(--error)] whitespace-pre-line";
+	errorPanel.className = "alert-error-text text-state-error whitespace-pre-line";
 	errorPanel.style.display = "none";
 	form.appendChild(errorPanel);
 
 	const keyHelp = providerApiKeyHelp(provider as Parameters<typeof providerApiKeyHelp>[0]);
 	if (keyHelp) {
 		const keyHelpLine = document.createElement("div");
-		keyHelpLine.className = "text-xs text-[var(--muted)] mt-1";
+		keyHelpLine.className = "text-xs text-ink-muted mt-1";
 		if (keyHelp.url) {
 			keyHelpLine.append(`${keyHelp.text} `);
 			const keyLink = document.createElement("a");
 			keyLink.href = keyHelp.url;
 			keyLink.target = "_blank";
 			keyLink.rel = "noopener noreferrer";
-			keyLink.className = "text-[var(--accent)] underline";
+			keyLink.className = "text-lake underline";
 			keyLink.textContent = keyHelp.label || keyHelp.url;
 			keyHelpLine.appendChild(keyLink);
 		} else {
@@ -89,7 +89,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 	let endpointInp: HTMLInputElement | null = null;
 	if (supportsEndpoint) {
 		const endpointLabel = document.createElement("label");
-		endpointLabel.className = "text-xs text-[var(--muted)]";
+		endpointLabel.className = "text-xs text-ink-muted";
 		endpointLabel.style.marginTop = "8px";
 		endpointLabel.textContent = t("providers:endpointOptional");
 		form.appendChild(endpointLabel);
@@ -101,7 +101,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 		form.appendChild(endpointInp);
 
 		const hint = document.createElement("div");
-		hint.className = "text-xs text-[var(--muted)]";
+		hint.className = "text-xs text-ink-muted";
 		hint.style.marginTop = "2px";
 		hint.textContent = t("providers:endpointHint");
 		form.appendChild(hint);
@@ -112,7 +112,7 @@ export function showApiKeyForm(provider: ProviderInfo): void {
 	const needsModel = BYOM_PROVIDERS.includes(provider.name);
 	if (needsModel) {
 		const modelLabel = document.createElement("label");
-		modelLabel.className = "text-xs text-[var(--muted)]";
+		modelLabel.className = "text-xs text-ink-muted";
 		modelLabel.style.marginTop = "8px";
 		modelLabel.textContent = t("providers:modelId");
 		form.appendChild(modelLabel);
@@ -229,12 +229,12 @@ export function showModelSelector(
 	wrapper.className = "provider-key-form flex flex-col min-h-0 flex-1";
 
 	const label = document.createElement("div");
-	label.className = "text-xs font-medium text-[var(--text-strong)] mb-1 shrink-0";
+	label.className = "text-xs font-medium text-ink-strong mb-1 shrink-0";
 	label.textContent = t("providers:modal.selectModelsToAdd");
 	wrapper.appendChild(label);
 
 	const hint = document.createElement("div");
-	hint.className = "text-xs text-[var(--muted)] mb-2 shrink-0";
+	hint.className = "text-xs text-ink-muted mb-2 shrink-0";
 	hint.textContent = t("providers:modal.selectModelsHint");
 	wrapper.appendChild(hint);
 
@@ -286,7 +286,7 @@ export function showModelSelector(
 	wrapper.appendChild(list);
 
 	const statusArea = document.createElement("div");
-	statusArea.className = "text-xs text-[var(--muted)] mt-2 shrink-0";
+	statusArea.className = "text-xs text-ink-muted mt-2 shrink-0";
 	wrapper.appendChild(statusArea);
 
 	function updateStatus(): void {
@@ -296,7 +296,7 @@ export function showModelSelector(
 	}
 
 	const errorArea = document.createElement("div");
-	errorArea.className = "alert-error-text text-[var(--error)] whitespace-pre-line shrink-0";
+	errorArea.className = "alert-error-text text-state-error whitespace-pre-line shrink-0";
 	errorArea.style.display = "none";
 	wrapper.appendChild(errorArea);
 
@@ -311,7 +311,7 @@ export function showModelSelector(
 		}
 		if (filtered.length === 0) {
 			const empty = document.createElement("div");
-			empty.className = "text-xs text-[var(--muted)] py-4 text-center";
+			empty.className = "text-xs text-ink-muted py-4 text-center";
 			empty.textContent = t("providers:selectModel.noMatches");
 			list.appendChild(empty);
 			return;
@@ -324,7 +324,7 @@ export function showModelSelector(
 			header.className = "flex items-center justify-between";
 
 			const name = document.createElement("span");
-			name.className = "text-sm font-medium text-[var(--text)]";
+			name.className = "text-sm font-medium text-ink";
 			name.textContent = mdl.displayName;
 			header.appendChild(name);
 
@@ -342,7 +342,7 @@ export function showModelSelector(
 			card.appendChild(header);
 
 			const idLine = document.createElement("div");
-			idLine.className = "text-xs text-[var(--muted)] mt-1 font-mono";
+			idLine.className = "text-xs text-ink-muted mt-1 font-code";
 			idLine.textContent = mdl.id;
 			card.appendChild(idLine);
 
@@ -519,7 +519,7 @@ function saveAndFinishProvider(
 			m.body.appendChild(status);
 			if (modelTimedOut) {
 				const slowHint = document.createElement("div");
-				slowHint.className = "text-xs text-[var(--muted)] mt-1";
+				slowHint.className = "text-xs text-ink-muted mt-1";
 				slowHint.textContent = t("providers:modal.slowModel");
 				m.body.appendChild(slowHint);
 			}
@@ -543,7 +543,7 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 	wrapper.className = "provider-key-form";
 
 	const desc = document.createElement("div");
-	desc.className = "text-xs text-[var(--muted)]";
+	desc.className = "text-xs text-ink-muted";
 	desc.textContent = t("providers:oauthAuthenticateWith", { provider: provider.displayName });
 	wrapper.appendChild(desc);
 
@@ -551,7 +551,7 @@ export function showOAuthFlow(provider: ProviderInfo): void {
 	manualWrap.className = "flex flex-col gap-2 mt-2 hidden";
 
 	const manualHint = document.createElement("div");
-	manualHint.className = "text-xs text-[var(--muted)]";
+	manualHint.className = "text-xs text-ink-muted";
 	manualHint.textContent = t("onboarding:provider.oauthCallbackHint");
 	manualWrap.appendChild(manualHint);
 
@@ -689,7 +689,7 @@ function pollOAuthStatus(provider: ProviderInfo, onAuthenticated: () => void): v
 				clearOAuthStatusTimer();
 				m.body.textContent = "";
 				const timeout = document.createElement("div");
-				timeout.className = "text-xs text-[var(--error)]";
+				timeout.className = "text-xs text-state-error";
 				timeout.textContent = t("providers:oauthTimedOut");
 				m.body.appendChild(timeout);
 				return;

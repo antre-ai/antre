@@ -344,7 +344,7 @@
   /* One line when it fits: the title, then what happened. */
   .error-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
   .error-body > .error-title { color: var(--state-error); font-size: 0.85rem; font-weight: 600; }
-  .error-detail { color: var(--fg); opacity: 0.85; min-width: 0; font-size: 0.8rem; overflow-wrap: anywhere; }
+  .error-detail { color: var(--ink); opacity: 0.85; min-width: 0; font-size: 0.8rem; overflow-wrap: anywhere; }
   .error-detail.error-provider { opacity: 0.7; }
   .error-continue-btn { flex-shrink: 0; }
 

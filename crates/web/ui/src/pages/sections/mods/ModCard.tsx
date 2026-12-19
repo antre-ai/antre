@@ -67,7 +67,7 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 	return (
 		<li className="mod-card an-card an-card__pad flex flex-col gap-2" data-mod-id={mod.id}>
 			<div className="flex items-start gap-3">
-				<span className="an-i an-i-puzzle an-i--lg text-[var(--muted)] mt-0.5" aria-hidden="true" />
+				<span className="an-i an-i-puzzle an-i--lg text-ink-muted mt-0.5" aria-hidden="true" />
 				<div className="flex flex-col gap-1 min-w-0 flex-1">
 					<div className="flex items-center gap-2 flex-wrap">
 						<span className="font-display text-ink-strong">{mod.name}</span>
@@ -75,24 +75,24 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 						<span className="an-badge an-badge--outline" data-trust={trust}>
 							{t(`mods:trust.${trust}`)}
 						</span>
-						{mod.sdk ? <span className="text-xs text-[var(--muted)]">SDK {mod.sdk}</span> : null}
+						{mod.sdk ? <span className="text-xs text-ink-muted">SDK {mod.sdk}</span> : null}
 					</div>
-					<span className="text-xs text-[var(--muted)] font-mono">
+					<span className="text-xs text-ink-muted font-code">
 						{mod.id} {mod.version}
 					</span>
 					{mod.description ? <p className="text-sm m-0">{mod.description}</p> : null}
 					{contributionsSummary(mod) ? (
-						<span className="text-xs text-[var(--muted)]">{contributionsSummary(mod)}</span>
+						<span className="text-xs text-ink-muted">{contributionsSummary(mod)}</span>
 					) : null}
 					{mod.signature ? (
-						<span className="text-xs text-[var(--muted)]">
+						<span className="text-xs text-ink-muted">
 							{t("mods:signedBy", { scheme: mod.signature.scheme, identity: mod.signature.identity })}
 						</span>
 					) : null}
 					{mod.dependencies.map((dependency) => (
 						<span
 							key={dependency.id}
-							className={`text-xs ${dependency.problem ? "text-[var(--error)]" : "text-[var(--muted)]"}`}
+							className={`text-xs ${dependency.problem ? "text-state-error" : "text-ink-muted"}`}
 						>
 							{dependency.problem
 								? t(`mods:dependency.${dependency.problem.problem}`, {
@@ -104,18 +104,18 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 						</span>
 					))}
 					{(mod.skippedParts?.map(skippedText) ?? mod.skipped).map((reason) => (
-						<span key={reason} className="text-xs text-[var(--muted)]">
+						<span key={reason} className="text-xs text-ink-muted">
 							{t("mods:skipped", { reason })}
 						</span>
 					))}
 					{mod.error ? (
-						<span role="alert" className="text-xs text-[var(--error)]">
+						<span role="alert" className="text-xs text-state-error">
 							{mod.error}
 						</span>
 					) : null}
 				</div>
 				{granted && !mod.pendingUpdate ? (
-					<label className="flex items-center gap-2 text-xs text-[var(--muted)] shrink-0">
+					<label className="flex items-center gap-2 text-xs text-ink-muted shrink-0">
 						<input
 							type="checkbox"
 							className="an-switch"

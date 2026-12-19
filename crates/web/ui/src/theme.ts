@@ -48,8 +48,8 @@ export function initTheme(): void {
 export function injectMarkdownStyles(): void {
 	const ms = document.createElement("style");
 	ms.textContent =
-		".skill-body-md h1{font-size:1.25rem;font-weight:700;margin:16px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--border)}" +
-		".skill-body-md h2{font-size:1.1rem;font-weight:600;margin:14px 0 6px;padding-bottom:3px;border-bottom:1px solid var(--border)}" +
+		".skill-body-md h1{font-size:1.25rem;font-weight:700;margin:16px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}" +
+		".skill-body-md h2{font-size:1.1rem;font-weight:600;margin:14px 0 6px;padding-bottom:3px;border-bottom:1px solid var(--line)}" +
 		".skill-body-md h3{font-size:.95rem;font-weight:600;margin:12px 0 4px}" +
 		".skill-body-md h4{font-size:.88rem;font-weight:600;margin:10px 0 4px}" +
 		".skill-body-md h5,.skill-body-md h6{font-size:.82rem;font-weight:600;margin:8px 0 4px}" +
@@ -59,19 +59,19 @@ export function injectMarkdownStyles(): void {
 		".skill-body-md ol{list-style:decimal}" +
 		".skill-body-md li{margin:2px 0;line-height:1.5}" +
 		".skill-body-md li>ul,.skill-body-md li>ol{margin:2px 0 2px 16px}" +
-		".skill-body-md code{background:var(--surface);padding:1px 5px;border-radius:4px;font-size:.82em;font-family:var(--font-mono)}" +
-		".skill-body-md pre{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;overflow-x:auto;margin:8px 0;line-height:1.45}" +
+		".skill-body-md code{background:var(--raised);padding:1px 5px;border-radius:4px;font-size:.82em;font-family:var(--font-code)}" +
+		".skill-body-md pre{background:var(--raised);border:1px solid var(--line);border-radius:var(--corner-s);padding:10px 12px;overflow-x:auto;margin:8px 0;line-height:1.45}" +
 		".skill-body-md pre code{background:none;padding:0;font-size:.78rem}" +
-		".skill-body-md blockquote{border-left:3px solid var(--border);margin:8px 0;padding:4px 12px;color:var(--muted)}" +
-		".skill-body-md a{color:var(--accent);text-decoration:underline}" +
+		".skill-body-md blockquote{border-left:3px solid var(--line);margin:8px 0;padding:4px 12px;color:var(--ink-muted)}" +
+		".skill-body-md a{color:var(--lake);text-decoration:underline}" +
 		".skill-body-md a:hover{opacity:.8}" +
-		".skill-body-md hr{border:none;border-top:1px solid var(--border);margin:12px 0}" +
+		".skill-body-md hr{border:none;border-top:1px solid var(--line);margin:12px 0}" +
 		".skill-body-md table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.8rem}" +
-		".skill-body-md th,.skill-body-md td{border:1px solid var(--border);padding:5px 8px;text-align:left}" +
-		".skill-body-md th{background:var(--surface);font-weight:600}" +
+		".skill-body-md th,.skill-body-md td{border:1px solid var(--line);padding:5px 8px;text-align:left}" +
+		".skill-body-md th{background:var(--raised);font-weight:600}" +
 		".skill-body-md strong{font-weight:600}" +
 		".skill-body-md em{font-style:italic}" +
-		".skill-body-md img{max-width:100%;border-radius:var(--radius-sm)}" +
+		".skill-body-md img{max-width:100%;border-radius:var(--corner-s)}" +
 		".skill-body-md input[type=checkbox]{margin-right:4px}";
 	document.head.appendChild(ms);
 }

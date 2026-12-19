@@ -107,15 +107,15 @@ export function AddNostrModal(): VNode {
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:nostr.guideTitle")}</span>
-						<div className="text-xs text-[var(--muted)] channel-help">{t("channels:nostr.step1")}</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:nostr.step2")}</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:nostr.step3")}</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:nostr.step4")}</div>
+						<span className="text-xs font-medium text-ink-strong">{t("channels:nostr.guideTitle")}</span>
+						<div className="text-xs text-ink-muted channel-help">{t("channels:nostr.step1")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:nostr.step2")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:nostr.step3")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:nostr.step4")}</div>
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Nostr} />
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.accountId")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:form.accountId")}</label>
 				<input
 					data-field="accountId"
 					type="text"
@@ -126,7 +126,7 @@ export function AddNostrModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.secretKey")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:nostr.secretKey")}</label>
 				<input
 					data-field="credential"
 					type="password"
@@ -142,7 +142,7 @@ export function AddNostrModal(): VNode {
 					spellcheck={false}
 					name="nostr_secret_key"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.relays")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:nostr.relays")}</label>
 				<input
 					data-field="relays"
 					type="text"
@@ -153,7 +153,7 @@ export function AddNostrModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
 				<select data-field="dmPolicy" className="channel-select">
 					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
 					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
@@ -170,14 +170,14 @@ export function AddNostrModal(): VNode {
 					}}
 					accountFieldId="channelAccount"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.allowedKeysShort")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:nostr.allowedKeysShort")}</label>
 				<AllowlistInput
 					value={allowlistItems.value}
 					onChange={(v) => {
 						allowlistItems.value = v;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.groups")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:nostr.groups")}</label>
 				<input
 					data-field="groups"
 					type="text"
@@ -188,8 +188,8 @@ export function AddNostrModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<div className="text-xs text-[var(--muted)]">{t("channels:nostr.groupsHint")}</div>
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.mentionModeLabel")}</label>
+				<div className="text-xs text-ink-muted">{t("channels:nostr.groupsHint")}</div>
+				<label className="text-xs text-ink-muted">{t("channels:form.mentionModeLabel")}</label>
 				<select
 					data-field="groupMentionMode"
 					className="channel-select"
@@ -202,7 +202,7 @@ export function AddNostrModal(): VNode {
 					<option value="always">{t("channels:form.mentionModeAlways")}</option>
 					<option value="none">{t("channels:nostr.neverRespond")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:nostr.messageKind")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:nostr.messageKind")}</label>
 				<select
 					data-field="groupMessageKind"
 					className="channel-select"
@@ -214,8 +214,8 @@ export function AddNostrModal(): VNode {
 					<option value="nip29">{t("channels:nostr.kindStandard")}</option>
 					<option value="buzz_v2">{t("channels:nostr.kindBuzz")}</option>
 				</select>
-				<div className="text-xs text-[var(--muted)]">{t("channels:nostr.kindHint")}</div>
-				<label className="flex items-center gap-2 text-xs text-[var(--muted)]">
+				<div className="text-xs text-ink-muted">{t("channels:nostr.kindHint")}</div>
+				<label className="flex items-center gap-2 text-xs text-ink-muted">
 					<input
 						data-field="groupAckReactions"
 						type="checkbox"
@@ -232,7 +232,7 @@ export function AddNostrModal(): VNode {
 						advancedConfigPatch.value = value;
 					}}
 				/>
-				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
+				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
 					{saving.value ? t("common:status.connecting") : t("channels:nostr.connect")}
 				</button>

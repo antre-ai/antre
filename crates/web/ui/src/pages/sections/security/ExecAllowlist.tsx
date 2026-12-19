@@ -48,15 +48,15 @@ export function ExecAllowlist(): VNode {
 
 	return (
 		<section
-			className="max-w-[600px] border-t border-[var(--border)] pt-4"
+			className="max-w-[600px] border-t border-line pt-4"
 			aria-labelledby="exec-allowlist-title"
 			data-testid="exec-allowlist"
 		>
-			<h3 id="exec-allowlist-title" className="text-sm font-medium text-[var(--text-strong)] mb-1">
+			<h3 id="exec-allowlist-title" className="text-sm font-medium text-ink-strong mb-1">
 				{t("security.execAllowlist")}
 			</h3>
-			<p className="text-xs text-[var(--muted)] leading-relaxed mt-0 mb-3">{t("security.execAllowlistDescription")}</p>
-			{error ? <div className="text-xs text-[var(--error)] mb-2">{error}</div> : null}
+			<p className="text-xs text-ink-muted leading-relaxed mt-0 mb-3">{t("security.execAllowlistDescription")}</p>
+			{error ? <div className="text-xs text-state-error mb-2">{error}</div> : null}
 			{entries === null ? (
 				<Loading />
 			) : entries.length === 0 ? (
@@ -66,7 +66,7 @@ export function ExecAllowlist(): VNode {
 					{entries.map((entry) => (
 						<li key={entry}>
 							<ListItem
-								name={<code className="font-mono text-xs break-all">{entry}</code>}
+								name={<code className="font-code text-xs break-all">{entry}</code>}
 								meta={entry.endsWith("*") ? t("security.execAllowlistPattern") : undefined}
 								actions={
 									<button

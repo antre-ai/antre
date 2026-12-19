@@ -82,7 +82,7 @@ export function BackgroundTaskCard({ notice, itemId, historyIndex }: BackgroundT
 			{tail ? (
 				<details className="bg-task-output">
 					<summary>{t("shellTasks.card.lastOutput")}</summary>
-					<pre className="m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs font-mono">{tail}</pre>
+					<pre className="m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs font-code">{tail}</pre>
 				</details>
 			) : (
 				<div className="bg-task-empty">{t("shellTasks.card.noOutput")}</div>

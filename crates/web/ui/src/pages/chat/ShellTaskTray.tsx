@@ -111,10 +111,10 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 						</section>
 					) : null}
 					<span className="an-label">{t("shellTasks.output")}</span>
-					{skipped > 0 ? <div className="text-xs text-[var(--muted)]">{t("shellTasks.skipped")}</div> : null}
+					{skipped > 0 ? <div className="text-xs text-ink-muted">{t("shellTasks.skipped")}</div> : null}
 					<pre
 						ref={bodyRef}
-						className="m-0 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words text-xs font-mono"
+						className="m-0 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words text-xs font-code"
 						data-testid="shell-task-output"
 					>
 						{text || (task ? t("shellTasks.noOutput") : t("shellTasks.loading"))}

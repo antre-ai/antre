@@ -483,7 +483,7 @@ export function RemoteAccessSection(): VNode {
 		const active = currentMode === mode && !configuring;
 		const classes = active
 			? "ts-mode-active"
-			: "text-[var(--muted)] border-[var(--border)] bg-transparent hover:text-[var(--text)] hover:border-[var(--border-strong)]";
+			: "text-ink-muted border-line bg-transparent hover:text-ink hover:border-line-strong";
 		return (
 			<button
 				type="button"
@@ -503,15 +503,13 @@ export function RemoteAccessSection(): VNode {
 		const currentMode = tsStatus?.mode || "off";
 		const tsVaultBlocked = tsError === "vault is sealed";
 		return (
-			<section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-4">
+			<section className="rounded-corner-m border border-line bg-raised p-4 flex flex-col gap-4">
 				<div className="flex flex-col gap-1">
-					<h3 className="text-base font-medium text-[var(--text-strong)]">{t("settings:tailscale.title")}</h3>
-					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("settings:tailscale.description")}</p>
+					<h3 className="text-base font-medium text-ink-strong">{t("settings:tailscale.title")}</h3>
+					<p className="text-xs text-ink-muted leading-relaxed">{t("settings:tailscale.description")}</p>
 				</div>
 
-				{tsLoading ? (
-					<div className="text-xs text-[var(--muted)]">{t("settings:tailscale.loadingSlowHint")}</div>
-				) : null}
+				{tsLoading ? <div className="text-xs text-ink-muted">{t("settings:tailscale.loadingSlowHint")}</div> : null}
 				{tsStatus?.installed ? (
 					<div className="info-bar">
 						<span className="info-field">
@@ -557,7 +555,7 @@ export function RemoteAccessSection(): VNode {
 						className="info-bar"
 						style={{ justifyContent: "center", flexDirection: "column", gap: "12px", textAlign: "center" }}
 					>
-						<p className="text-sm text-[var(--text)]">
+						<p className="text-sm text-ink">
 							<RichText text={t("settings:remote.cliMissing", { cli: "tailscale" })} />
 						</p>
 						<div className="flex items-center justify-center gap-2 flex-wrap">
@@ -587,12 +585,12 @@ export function RemoteAccessSection(): VNode {
 						) : null}
 
 						<div className="max-w-form flex flex-col gap-2">
-							<h4 className="text-sm font-medium text-[var(--text-strong)]">{t("settings:remote.mode")}</h4>
+							<h4 className="text-sm font-medium text-ink-strong">{t("settings:remote.mode")}</h4>
 							<div className="flex gap-2 flex-wrap">
 								{(["off", "serve", "funnel"] as const).map((mode) => renderTailscaleModeButton(mode, currentMode))}
 							</div>
 							{configuring ? (
-								<div className="text-xs text-[var(--muted)]">
+								<div className="text-xs text-ink-muted">
 									{t("settings:tailscale.configuringMode", { mode: configuringMode })}
 								</div>
 							) : null}
@@ -620,29 +618,29 @@ export function RemoteAccessSection(): VNode {
 
 						{tsStatus?.hostname ? (
 							<div className="max-w-form">
-								<h4 className="text-sm font-medium text-[var(--text-strong)] mb-1">{t("settings:remote.hostname")}</h4>
+								<h4 className="text-sm font-medium text-ink-strong mb-1">{t("settings:remote.hostname")}</h4>
 								{tsStatus.url && currentMode !== "off" ? (
 									<a
 										href={tsStatus.url}
 										target="_blank"
 										rel="noopener"
-										className="font-mono text-sm text-[var(--accent)] no-underline"
+										className="font-code text-sm text-lake no-underline"
 									>
 										{tsStatus.hostname}
 									</a>
 								) : (
-									<div className="font-mono text-sm">{tsStatus.hostname}</div>
+									<div className="font-code text-sm">{tsStatus.hostname}</div>
 								)}
 							</div>
 						) : null}
 						{tsStatus?.url && currentMode !== "off" ? (
 							<div className="max-w-form">
-								<h4 className="text-sm font-medium text-[var(--text-strong)] mb-1">{t("settings:remote.url")}</h4>
+								<h4 className="text-sm font-medium text-ink-strong mb-1">{t("settings:remote.url")}</h4>
 								<a
 									href={tsStatus.url}
 									target="_blank"
 									rel="noopener"
-									className="font-mono text-sm text-[var(--accent)] no-underline break-all"
+									className="font-code text-sm text-lake no-underline break-all"
 								>
 									{tsStatus.url}
 								</a>
@@ -670,15 +668,13 @@ export function RemoteAccessSection(): VNode {
 		const ngVaultBlocked = ngError === "vault is sealed";
 
 		return (
-			<section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-4">
+			<section className="rounded-corner-m border border-line bg-raised p-4 flex flex-col gap-4">
 				<div className="flex flex-col gap-1">
-					<h3 className="text-base font-medium text-[var(--text-strong)]">ngrok</h3>
-					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("settings:remote.ngrokIntro")}</p>
+					<h3 className="text-base font-medium text-ink-strong">ngrok</h3>
+					<p className="text-xs text-ink-muted leading-relaxed">{t("settings:remote.ngrokIntro")}</p>
 				</div>
 
-				{ngLoading ? (
-					<div className="text-xs text-[var(--muted)]">{t("settings:tailscale.loadingSlowHint")}</div>
-				) : null}
+				{ngLoading ? <div className="text-xs text-ink-muted">{t("settings:tailscale.loadingSlowHint")}</div> : null}
 				{ngError ? (
 					<div className="settings-alert-error whitespace-pre-line max-w-form">
 						<span className="icon icon-lg icon-warn-triangle shrink-0 mt-0.5" />
@@ -693,12 +689,12 @@ export function RemoteAccessSection(): VNode {
 
 				{ngLoading || ngError ? null : (
 					<form className="flex flex-col gap-4" onSubmit={saveNgrokConfig}>
-						<div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 flex items-center justify-between gap-3">
+						<div className="rounded-corner-s border border-line bg-ground px-3 py-2.5 flex items-center justify-between gap-3">
 							<div>
-								<div className="text-sm font-medium text-[var(--text-strong)]">
+								<div className="text-sm font-medium text-ink-strong">
 									{ngForm.enabled ? t("onboarding:remote.ngrokEnabled") : t("onboarding:remote.ngrokDisabled")}
 								</div>
-								<div className="text-xs text-[var(--muted)]">{t("settings:remote.ngrokUse")}</div>
+								<div className="text-xs text-ink-muted">{t("settings:remote.ngrokUse")}</div>
 							</div>
 							<button type="button" className="provider-btn" disabled={ngSaving} onClick={toggleNgrokEnabled}>
 								{ngSaving
@@ -710,27 +706,27 @@ export function RemoteAccessSection(): VNode {
 						</div>
 
 						<div className="flex flex-col gap-1">
-							<label className="text-sm font-medium text-[var(--text-strong)]" htmlFor="ngrok-authtoken">
+							<label className="text-sm font-medium text-ink-strong" htmlFor="ngrok-authtoken">
 								{t("onboarding:remote.authtoken")}
 							</label>
 							<input
 								id="ngrok-authtoken"
 								type="password"
-								className="w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+								className="w-full rounded-corner-s border border-line bg-ground px-3 py-2 text-sm text-ink"
 								placeholder={
 									ngStatus?.authtoken_source ? t("onboarding:remote.keepToken") : t("onboarding:remote.pasteNgrokToken")
 								}
 								value={ngForm.authtoken}
 								onInput={(e: Event) => setNgForm({ ...ngForm, authtoken: targetValue(e) })}
 							/>
-							<div className="text-xs text-[var(--muted)]">{authSourceLabel}</div>
-							<div className="text-xs text-[var(--muted)]">
+							<div className="text-xs text-ink-muted">{authSourceLabel}</div>
+							<div className="text-xs text-ink-muted">
 								{t("onboarding:remote.authtokenFrom")}{" "}
 								<a
 									href="https://dashboard.ngrok.com/get-started/your-authtoken"
 									target="_blank"
 									rel="noopener"
-									className="text-[var(--accent)] no-underline hover:underline"
+									className="text-lake no-underline hover:underline"
 								>
 									{t("onboarding:remote.ngrokDashboard")}
 								</a>
@@ -740,7 +736,7 @@ export function RemoteAccessSection(): VNode {
 								<div className="flex flex-col gap-1">
 									<button
 										type="button"
-										className="text-xs text-[var(--accent)] self-start bg-transparent border-0 p-0 cursor-pointer hover:underline"
+										className="text-xs text-lake self-start bg-transparent border-0 p-0 cursor-pointer hover:underline"
 										onClick={() => void toggleNgrokTokenDeletion()}
 									>
 										{ngForm.clearAuthtoken
@@ -748,35 +744,35 @@ export function RemoteAccessSection(): VNode {
 											: t("settings:remote.deleteCurrentToken")}
 									</button>
 									{ngForm.clearAuthtoken ? (
-										<div className="text-xs text-[var(--muted)]">{t("settings:remote.tokenWillBeDeleted")}</div>
+										<div className="text-xs text-ink-muted">{t("settings:remote.tokenWillBeDeleted")}</div>
 									) : null}
 								</div>
 							) : null}
 						</div>
 
 						<div className="flex flex-col gap-1">
-							<label className="text-sm font-medium text-[var(--text-strong)]" htmlFor="ngrok-domain">
+							<label className="text-sm font-medium text-ink-strong" htmlFor="ngrok-domain">
 								{t("settings:remote.reservedDomain")}
 							</label>
 							<input
 								id="ngrok-domain"
 								type="text"
-								className="w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+								className="w-full rounded-corner-s border border-line bg-ground px-3 py-2 text-sm text-ink"
 								placeholder="team-gateway.ngrok.app"
 								value={ngForm.domain}
 								onInput={(e: Event) => setNgForm({ ...ngForm, domain: targetValue(e) })}
 							/>
-							<div className="text-xs text-[var(--muted)]">{t("settings:remote.reservedDomainHint")}</div>
+							<div className="text-xs text-ink-muted">{t("settings:remote.reservedDomainHint")}</div>
 						</div>
 
 						{ngStatus?.public_url ? (
 							<div className="flex flex-col gap-1">
-								<h4 className="text-sm font-medium text-[var(--text-strong)]">{t("onboarding:remote.activeUrl")}</h4>
+								<h4 className="text-sm font-medium text-ink-strong">{t("onboarding:remote.activeUrl")}</h4>
 								<a
 									href={ngStatus.public_url}
 									target="_blank"
 									rel="noopener"
-									className="font-mono text-sm text-[var(--accent)] no-underline break-all"
+									className="font-code text-sm text-lake no-underline break-all"
 								>
 									{ngStatus.public_url}
 								</a>
@@ -791,7 +787,7 @@ export function RemoteAccessSection(): VNode {
 								{t("settings:remote.ngrokAuthWarning")}
 							</div>
 						) : null}
-						{ngMsg ? <div className="text-xs text-[var(--ok)]">{ngMsg}</div> : null}
+						{ngMsg ? <div className="text-xs text-state-ok">{ngMsg}</div> : null}
 
 						<div className="flex flex-wrap gap-2">
 							<button type="submit" className="provider-btn" disabled={ngSaving}>
@@ -807,12 +803,12 @@ export function RemoteAccessSection(): VNode {
 	function renderNetbirdCard(): VNode {
 		const currentMode = nbStatus?.mode || "off";
 		return (
-			<section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-4">
+			<section className="rounded-corner-m border border-line bg-raised p-4 flex flex-col gap-4">
 				<div className="flex flex-col gap-1">
-					<h3 className="text-base font-medium text-[var(--text-strong)]">NetBird</h3>
-					<p className="text-xs text-[var(--muted)] leading-relaxed">{t("settings:remote.netbirdIntro")}</p>
+					<h3 className="text-base font-medium text-ink-strong">NetBird</h3>
+					<p className="text-xs text-ink-muted leading-relaxed">{t("settings:remote.netbirdIntro")}</p>
 				</div>
-				{nbLoading ? <div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div> : null}
+				{nbLoading ? <div className="text-xs text-ink-muted">{t("common:status.loading")}</div> : null}
 				{nbError ? (
 					<div className="settings-alert-error whitespace-pre-line max-w-form">
 						<span className="icon icon-lg icon-warn-triangle shrink-0 mt-0.5" />
@@ -821,7 +817,7 @@ export function RemoteAccessSection(): VNode {
 				) : null}
 				{nbStatus?.installed === false ? (
 					<div className="info-bar flex-col gap-3 text-center">
-						<p className="text-sm text-[var(--text)]">
+						<p className="text-sm text-ink">
 							<RichText text={t("settings:remote.cliMissing", { cli: "netbird" })} />
 						</p>
 						<div className="flex items-center justify-center gap-2 flex-wrap">
@@ -848,7 +844,7 @@ export function RemoteAccessSection(): VNode {
 							</div>
 						) : null}
 						<div className="max-w-form flex flex-col gap-2">
-							<h4 className="text-sm font-medium text-[var(--text-strong)]">{t("settings:remote.mode")}</h4>
+							<h4 className="text-sm font-medium text-ink-strong">{t("settings:remote.mode")}</h4>
 							<div className="flex gap-2 flex-wrap">
 								{(["off", "serve"] as const).map((mode) => (
 									<button
@@ -856,7 +852,7 @@ export function RemoteAccessSection(): VNode {
 										className={`text-xs border px-3 py-1.5 rounded-md cursor-pointer transition-colors font-medium ${
 											currentMode === mode && !nbConfiguring
 												? "ts-mode-active"
-												: "text-[var(--muted)] border-[var(--border)] bg-transparent hover:text-[var(--text)] hover:border-[var(--border-strong)]"
+												: "text-ink-muted border-line bg-transparent hover:text-ink hover:border-line-strong"
 										}`}
 										disabled={nbConfiguring}
 										onClick={() => setNetbirdMode(mode)}
@@ -867,17 +863,17 @@ export function RemoteAccessSection(): VNode {
 							</div>
 						</div>
 						{nbStatus?.peer_ip ? (
-							<div className="font-mono text-sm">{t("settings:remote.peerIp", { ip: nbStatus.peer_ip })}</div>
+							<div className="font-code text-sm">{t("settings:remote.peerIp", { ip: nbStatus.peer_ip })}</div>
 						) : null}
 						{nbStatus?.dns_name ? (
-							<div className="font-mono text-sm">{t("settings:remote.dns", { name: nbStatus.dns_name })}</div>
+							<div className="font-code text-sm">{t("settings:remote.dns", { name: nbStatus.dns_name })}</div>
 						) : null}
 						{nbStatus?.url ? (
 							<a
 								href={nbStatus.url}
 								target="_blank"
 								rel="noopener"
-								className="font-mono text-sm text-[var(--accent)] no-underline break-all"
+								className="font-code text-sm text-lake no-underline break-all"
 							>
 								{nbStatus.url}
 							</a>
@@ -902,14 +898,14 @@ export function RemoteAccessSection(): VNode {
 					? t("settings:remote.cloudflareFromEnv")
 					: t("settings:remote.noToken");
 		return (
-			<section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-4">
+			<section className="rounded-corner-m border border-line bg-raised p-4 flex flex-col gap-4">
 				<div className="flex flex-col gap-1">
-					<h3 className="text-base font-medium text-[var(--text-strong)]">Cloudflare Tunnel</h3>
-					<p className="text-xs text-[var(--muted)] leading-relaxed">
+					<h3 className="text-base font-medium text-ink-strong">Cloudflare Tunnel</h3>
+					<p className="text-xs text-ink-muted leading-relaxed">
 						<RichText text={t("settings:remote.cloudflareIntro")} />
 					</p>
 				</div>
-				{cfLoading ? <div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div> : null}
+				{cfLoading ? <div className="text-xs text-ink-muted">{t("common:status.loading")}</div> : null}
 				{cfError ? (
 					<div className="settings-alert-error whitespace-pre-line max-w-form">
 						<span className="icon icon-lg icon-warn-triangle shrink-0 mt-0.5" />
@@ -918,14 +914,14 @@ export function RemoteAccessSection(): VNode {
 				) : null}
 				{cfLoading || cfError ? null : (
 					<form className="flex flex-col gap-4" onSubmit={saveCloudflareTunnelConfig}>
-						<div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 flex items-center justify-between gap-3">
+						<div className="rounded-corner-s border border-line bg-ground px-3 py-2.5 flex items-center justify-between gap-3">
 							<div>
-								<div className="text-sm font-medium text-[var(--text-strong)]">
+								<div className="text-sm font-medium text-ink-strong">
 									{cfForm.enabled
 										? t("onboarding:remote.cloudflareEnabled")
 										: t("onboarding:remote.cloudflareDisabled")}
 								</div>
-								<div className="text-xs text-[var(--muted)]">{t("settings:remote.cloudflareUse")}</div>
+								<div className="text-xs text-ink-muted">{t("settings:remote.cloudflareUse")}</div>
 							</div>
 							<button
 								type="button"
@@ -941,13 +937,13 @@ export function RemoteAccessSection(): VNode {
 							</button>
 						</div>
 						<div className="flex flex-col gap-1">
-							<label className="text-sm font-medium text-[var(--text-strong)]" htmlFor="cloudflare-token">
+							<label className="text-sm font-medium text-ink-strong" htmlFor="cloudflare-token">
 								{t("onboarding:remote.tunnelToken")}
 							</label>
 							<input
 								id="cloudflare-token"
 								type="password"
-								className="w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+								className="w-full rounded-corner-s border border-line bg-ground px-3 py-2 text-sm text-ink"
 								placeholder={
 									cfStatus?.token_source
 										? t("onboarding:remote.keepToken")
@@ -956,28 +952,28 @@ export function RemoteAccessSection(): VNode {
 								value={cfForm.token}
 								onInput={(e: Event) => setCfForm({ ...cfForm, token: targetValue(e) })}
 							/>
-							<div className="text-xs text-[var(--muted)]">{tokenSourceLabel}</div>
+							<div className="text-xs text-ink-muted">{tokenSourceLabel}</div>
 						</div>
 						<div className="flex flex-col gap-1">
-							<label className="text-sm font-medium text-[var(--text-strong)]" htmlFor="cloudflare-hostname">
+							<label className="text-sm font-medium text-ink-strong" htmlFor="cloudflare-hostname">
 								{t("settings:remote.hostname")}
 							</label>
 							<input
 								id="cloudflare-hostname"
 								type="text"
-								className="w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+								className="w-full rounded-corner-s border border-line bg-ground px-3 py-2 text-sm text-ink"
 								placeholder="antre.example.com"
 								value={cfForm.hostname}
 								onInput={(e: Event) => setCfForm({ ...cfForm, hostname: targetValue(e) })}
 							/>
-							<div className="text-xs text-[var(--muted)]">{t("settings:remote.hostnameHint")}</div>
+							<div className="text-xs text-ink-muted">{t("settings:remote.hostnameHint")}</div>
 						</div>
 						{cfStatus?.public_url ? (
 							<a
 								href={cfStatus.public_url}
 								target="_blank"
 								rel="noopener"
-								className="font-mono text-sm text-[var(--accent)] no-underline break-all"
+								className="font-code text-sm text-lake no-underline break-all"
 							>
 								{cfStatus.public_url}
 							</a>
@@ -991,7 +987,7 @@ export function RemoteAccessSection(): VNode {
 								{t("settings:remote.cloudflareAuthWarning")}
 							</div>
 						) : null}
-						{cfMsg ? <div className="text-xs text-[var(--ok)]">{cfMsg}</div> : null}
+						{cfMsg ? <div className="text-xs text-state-ok">{cfMsg}</div> : null}
 						<button type="submit" className="provider-btn self-start" disabled={cfSaving}>
 							{cfSaving ? t("common:actions.saving") : t("settings:remote.saveCloudflare")}
 						</button>
@@ -1017,8 +1013,8 @@ export function RemoteAccessSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:remote.title")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed max-w-[60rem]" style={{ margin: 0 }}>
+			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:remote.title")}</h2>
+			<p className="text-xs text-ink-muted leading-relaxed max-w-[60rem]" style={{ margin: 0 }}>
 				{t("settings:remote.intro")}
 			</p>
 			<TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />

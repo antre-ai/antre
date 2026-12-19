@@ -23,7 +23,7 @@ function DisabledVaultState({ error, success }: DisabledVaultStateProps): VNode 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<SectionHeading title={t("settings:nav.items.vault")} />
-			<p className="text-xs text-[var(--muted)]">{t("settings:vault.unavailable")}</p>
+			<p className="text-xs text-ink-muted">{t("settings:vault.unavailable")}</p>
 			<StatusMessage error={error} success={success} />
 		</div>
 	);
@@ -102,7 +102,7 @@ function DisableVaultForm({ vaultStatus, onDisabled, onError }: DisableVaultForm
 	return (
 		<form onSubmit={onDisableVault} className="mt-6 rounded border border-red-900/50 bg-red-950/20 p-3">
 			<div className="text-sm font-semibold text-red-200">{t("settings:vault.disableTitle")}</div>
-			<p className="my-2 text-xs leading-relaxed text-[var(--muted)]">{t("settings:vault.disableHint")}</p>
+			<p className="my-2 text-xs leading-relaxed text-ink-muted">{t("settings:vault.disableHint")}</p>
 			{needsPassword ? (
 				<input
 					type="password"
@@ -147,7 +147,7 @@ function UnlockForms({
 	return (
 		<div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
 			<form onSubmit={onUnlockPw} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-				<div className="text-xs text-[var(--muted)]">{t("settings:vault.unlockPassword")}</div>
+				<div className="text-xs text-ink-muted">{t("settings:vault.unlockPassword")}</div>
 				<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
 					<input
 						type="password"
@@ -163,17 +163,17 @@ function UnlockForms({
 				</div>
 			</form>
 			<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-				<div style={{ flex: 1, borderTop: "1px solid var(--border)" }} />
-				<span className="text-xs text-[var(--muted)]">{t("settings:memory.or")}</span>
-				<div style={{ flex: 1, borderTop: "1px solid var(--border)" }} />
+				<div style={{ flex: 1, borderTop: "1px solid var(--line)" }} />
+				<span className="text-xs text-ink-muted">{t("settings:memory.or")}</span>
+				<div style={{ flex: 1, borderTop: "1px solid var(--line)" }} />
 			</div>
 			<form onSubmit={onUnlockRecovery} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-				<div className="text-xs text-[var(--muted)]">{t("settings:vault.unlockRecovery")}</div>
+				<div className="text-xs text-ink-muted">{t("settings:vault.unlockRecovery")}</div>
 				<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
 					<input
 						type="password"
 						className="provider-key-input"
-						style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: ".78rem" }}
+						style={{ flex: 1, fontFamily: "var(--font-code)", fontSize: ".78rem" }}
 						value={recoveryKey}
 						onInput={(e: Event) => onRecoveryKeyInput(targetValue(e))}
 						placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
@@ -189,12 +189,12 @@ function UnlockForms({
 
 function VaultIntro(): VNode {
 	return (
-		<div className="rounded border border-[var(--border)] bg-[var(--surface2)] p-3 mb-4">
-			<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mb-1.5">
+		<div className="rounded border border-line bg-raised-2 p-3 mb-4">
+			<p className="text-xs text-ink-muted leading-relaxed m-0 mb-1.5">
 				<RichText text={t("settings:vault.intro1")} />
 			</p>
-			<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mb-1.5">{t("settings:vault.intro2")}</p>
-			<p className="text-xs text-[var(--muted)] leading-relaxed m-0">{t("settings:vault.intro3")}</p>
+			<p className="text-xs text-ink-muted leading-relaxed m-0 mb-1.5">{t("settings:vault.intro2")}</p>
+			<p className="text-xs text-ink-muted leading-relaxed m-0">{t("settings:vault.intro3")}</p>
 		</div>
 	);
 }
@@ -226,7 +226,7 @@ function VaultStatusRow({ vaultStatus, hasPassword }: VaultStatusRowProps): VNod
 			>
 				{label}
 			</span>
-			<span className="text-xs text-[var(--muted)]">{detail}</span>
+			<span className="text-xs text-ink-muted">{detail}</span>
 		</div>
 	);
 }
@@ -247,19 +247,19 @@ function InitializeVaultForm({
 	onInitialize,
 }: InitializeVaultFormProps): VNode {
 	return (
-		<div className="mt-3 rounded border border-[var(--border)] bg-[var(--surface2)] p-3">
+		<div className="mt-3 rounded border border-line bg-raised-2 p-3">
 			{recoveryKey ? (
 				<>
-					<div className="text-sm font-semibold text-[var(--text)]">{t("settings:vault.initialized")}</div>
-					<p className="my-2 text-xs leading-relaxed text-[var(--muted)]">{t("settings:vault.keyOnce")}</p>
-					<code className="block select-all rounded border border-[var(--border)] bg-[var(--bg)] p-2 font-mono text-xs">
+					<div className="text-sm font-semibold text-ink">{t("settings:vault.initialized")}</div>
+					<p className="my-2 text-xs leading-relaxed text-ink-muted">{t("settings:vault.keyOnce")}</p>
+					<code className="block select-all rounded border border-line bg-ground p-2 font-code text-xs">
 						{recoveryKey}
 					</code>
 				</>
 			) : (
 				<form onSubmit={onInitialize}>
-					<div className="text-sm font-semibold text-[var(--text)]">{t("settings:vault.initTitle")}</div>
-					<p className="my-2 text-xs leading-relaxed text-[var(--muted)]">{t("settings:vault.initHint")}</p>
+					<div className="text-sm font-semibold text-ink">{t("settings:vault.initTitle")}</div>
+					<p className="my-2 text-xs leading-relaxed text-ink-muted">{t("settings:vault.initHint")}</p>
 					<div className="flex items-center gap-2">
 						<input
 							type="password"

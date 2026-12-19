@@ -90,7 +90,7 @@ export function openProviderModalImpl(): void {
 
 		// Separator + "OpenAI Compatible" entry
 		const separator = document.createElement("div");
-		separator.className = "border-t border-[var(--border)] my-2";
+		separator.className = "border-t border-line my-2";
 		m.body.appendChild(separator);
 
 		const customItem = document.createElement("div");

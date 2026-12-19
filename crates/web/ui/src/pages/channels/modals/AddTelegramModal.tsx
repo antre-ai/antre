@@ -74,8 +74,8 @@ export function AddTelegramModal(): VNode {
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:add.helpHeading")}</span>
-						<div className="text-xs text-[var(--muted)] channel-help">
+						<span className="text-xs font-medium text-ink-strong">{t("channels:add.helpHeading")}</span>
+						<div className="text-xs text-ink-muted channel-help">
 							<RichText
 								text={t("channels:telegram.step1")}
 								tags={{
@@ -84,7 +84,7 @@ export function AddTelegramModal(): VNode {
 											key={key}
 											href="https://t.me/BotFather"
 											target="_blank"
-											className="text-[var(--accent)] underline"
+											className="text-lake underline"
 											rel="noopener"
 										>
 											{children}
@@ -93,12 +93,12 @@ export function AddTelegramModal(): VNode {
 								}}
 							/>
 						</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:add.helpStep2")}</div>
-						<div className="text-xs text-[var(--muted)]">{t("onboarding:channel.step3")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:add.helpStep2")}</div>
+						<div className="text-xs text-ink-muted">{t("onboarding:channel.step3")}</div>
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Telegram} />
-				<label className="text-xs text-[var(--muted)]">{t("channels:add.botUsernameLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:add.botUsernameLabel")}</label>
 				<input
 					data-field="accountId"
 					type="text"
@@ -109,7 +109,7 @@ export function AddTelegramModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:add.botTokenLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:add.botTokenLabel")}</label>
 				<input
 					data-field="credential"
 					type="password"
@@ -123,12 +123,12 @@ export function AddTelegramModal(): VNode {
 				/>
 				{accountDraft.value.trim() && (
 					<div className="flex items-center gap-1.5 text-xs py-1">
-						<span className="text-[var(--muted)]">{t("channels:telegram.chatWithBot")}</span>
+						<span className="text-ink-muted">{t("channels:telegram.chatWithBot")}</span>
 						<a
 							href={`https://t.me/${encodeURIComponent(accountDraft.value.trim())}`}
 							target="_blank"
 							rel="noopener noreferrer"
-							className="text-[var(--accent)] underline"
+							className="text-lake underline"
 						>
 							t.me/{accountDraft.value.trim()}
 						</a>
@@ -141,7 +141,7 @@ export function AddTelegramModal(): VNode {
 						advancedConfigPatch.value = value;
 					}}
 				/>
-				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
+				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
 					{saving.value ? t("common:status.connecting") : t("onboarding:channel.connectTelegram")}
 				</button>

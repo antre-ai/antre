@@ -70,7 +70,7 @@ function SecurityScanPanel({ scan }: { scan: ScanData | null }): VNode | null {
 	if (!scan) return null;
 
 	const isClean = scan.status === "clean";
-	const bg = isClean ? "var(--success-bg)" : "var(--warning-bg)";
+	const bg = isClean ? "var(--state-ok-wash)" : "var(--state-warn-wash)";
 	const vt = scan.scanners?.vt;
 	const llm = scan.scanners?.llm;
 
@@ -79,7 +79,7 @@ function SecurityScanPanel({ scan }: { scan: ScanData | null }): VNode | null {
 			style={{
 				marginTop: "8px",
 				padding: "8px 10px",
-				borderRadius: "var(--radius-sm)",
+				borderRadius: "var(--corner-s)",
 				background: bg,
 				fontSize: ".72rem",
 			}}
@@ -89,13 +89,13 @@ function SecurityScanPanel({ scan }: { scan: ScanData | null }): VNode | null {
 					status: isClean ? t("skills:clawhub.benign") : scan.status || t("skills:clawhub.unknownStatus"),
 				})}
 				{!isClean && scan.hasWarnings && (
-					<span style={{ color: "var(--warning)", marginLeft: "6px" }}>{t("skills:clawhub.hasWarnings")}</span>
+					<span style={{ color: "var(--state-warn)", marginLeft: "6px" }}>{t("skills:clawhub.hasWarnings")}</span>
 				)}
 			</div>
 			{vt && (
 				<div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px" }}>
 					<span style={{ fontWeight: 500 }}>VirusTotal:</span>
-					<span style={{ color: vt.verdict === "benign" ? "var(--success)" : "var(--warning)" }}>
+					<span style={{ color: vt.verdict === "benign" ? "var(--state-ok)" : "var(--state-warn)" }}>
 						{vt.verdict || t("skills:clawhub.unknown")}
 					</span>
 					{scan.virustotalUrl && (
@@ -103,7 +103,7 @@ function SecurityScanPanel({ scan }: { scan: ScanData | null }): VNode | null {
 							href={scan.virustotalUrl}
 							target="_blank"
 							rel="noopener noreferrer"
-							style={{ color: "var(--accent)", fontSize: ".68rem" }}
+							style={{ color: "var(--lake)", fontSize: ".68rem" }}
 						>
 							{t("skills:clawhub.viewReport")}
 						</a>
@@ -113,7 +113,7 @@ function SecurityScanPanel({ scan }: { scan: ScanData | null }): VNode | null {
 			{llm && (
 				<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
 					<span style={{ fontWeight: 500 }}>{t("skills:clawhub.aiAnalysis")}</span>
-					<span style={{ color: llm.verdict === "benign" ? "var(--success)" : "var(--warning)" }}>
+					<span style={{ color: llm.verdict === "benign" ? "var(--state-ok)" : "var(--state-warn)" }}>
 						{llm.verdict || t("skills:clawhub.unknown")}
 					</span>
 				</div>
@@ -188,9 +188,9 @@ function DetailPanel({
 	return (
 		<div
 			style={{
-				border: "1px solid var(--border)",
-				borderRadius: "var(--radius-sm)",
-				background: "var(--surface)",
+				border: "1px solid var(--line)",
+				borderRadius: "var(--corner-s)",
+				background: "var(--raised)",
 				padding: "12px 14px",
 				marginTop: "8px",
 			}}
@@ -198,9 +198,9 @@ function DetailPanel({
 			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
 				<div style={{ flex: 1, minWidth: 0 }}>
 					{loading.value && (
-						<div style={{ color: "var(--muted)", fontSize: ".78rem" }}>{t("common:status.loading")}</div>
+						<div style={{ color: "var(--ink-muted)", fontSize: ".78rem" }}>{t("common:status.loading")}</div>
 					)}
-					{error.value && <div style={{ color: "var(--danger)", fontSize: ".78rem" }}>{error.value}</div>}
+					{error.value && <div style={{ color: "var(--state-error)", fontSize: ".78rem" }}>{error.value}</div>}
 					{s && (
 						<>
 							<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -209,13 +209,13 @@ function DetailPanel({
 								)}
 								<div>
 									{owner?.handle && (
-										<span style={{ fontSize: ".72rem", color: "var(--muted)" }}>@{owner.handle} / </span>
+										<span style={{ fontSize: ".72rem", color: "var(--ink-muted)" }}>@{owner.handle} / </span>
 									)}
 									<span
 										style={{
 											fontSize: ".92rem",
 											fontWeight: 600,
-											color: "var(--text-strong)",
+											color: "var(--ink-strong)",
 										}}
 									>
 										{s.displayName || s.slug}
@@ -226,9 +226,9 @@ function DetailPanel({
 												fontSize: ".68rem",
 												padding: "1px 5px",
 												marginLeft: "6px",
-												borderRadius: "var(--radius-sm)",
-												background: "var(--surface2)",
-												color: "var(--muted)",
+												borderRadius: "var(--corner-s)",
+												background: "var(--raised-2)",
+												color: "var(--ink-muted)",
 											}}
 										>
 											v{ver.version}
@@ -236,11 +236,19 @@ function DetailPanel({
 									)}
 								</div>
 							</div>
-							{s.summary && <p style={{ fontSize: ".78rem", color: "var(--muted)", margin: "6px 0" }}>{s.summary}</p>}
+							{s.summary && (
+								<p style={{ fontSize: ".78rem", color: "var(--ink-muted)", margin: "6px 0" }}>{s.summary}</p>
+							)}
 
 							{/* Stats row */}
 							<div
-								style={{ display: "flex", gap: "10px", fontSize: ".72rem", color: "var(--muted)", marginTop: "6px" }}
+								style={{
+									display: "flex",
+									gap: "10px",
+									fontSize: ".72rem",
+									color: "var(--ink-muted)",
+									marginTop: "6px",
+								}}
 							>
 								{stats?.stars != null && stats.stars > 0 && <span>&#11088; {stats.stars}</span>}
 								{stats?.downloads != null && stats.downloads > 0 && (
@@ -259,15 +267,13 @@ function DetailPanel({
 							{/* Changelog */}
 							{ver?.changelog && (
 								<div style={{ marginTop: "8px" }}>
-									<div
-										style={{ fontSize: ".72rem", fontWeight: 600, color: "var(--text-strong)", marginBottom: "2px" }}
-									>
+									<div style={{ fontSize: ".72rem", fontWeight: 600, color: "var(--ink-strong)", marginBottom: "2px" }}>
 										{t("skills:clawhub.changelog", { version: ver.version })}
 									</div>
 									<div
 										style={{
 											fontSize: ".72rem",
-											color: "var(--muted)",
+											color: "var(--ink-muted)",
 											whiteSpace: "pre-wrap",
 											maxHeight: "100px",
 											overflow: "auto",
@@ -279,7 +285,7 @@ function DetailPanel({
 							)}
 
 							{ver?.license && (
-								<div style={{ marginTop: "4px", fontSize: ".68rem", color: "var(--muted)" }}>
+								<div style={{ marginTop: "4px", fontSize: ".68rem", color: "var(--ink-muted)" }}>
 									{t("skills:clawhub.license", { license: ver.license })}
 								</div>
 							)}
@@ -340,33 +346,33 @@ function ResultCard({ result, onInstalled }: { result: ClawHubResult; onInstalle
 				<div style={{ flex: 1, minWidth: 0 }}>
 					<div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
 						{result.ownerHandle && (
-							<span style={{ fontSize: ".68rem", color: "var(--muted)" }}>@{result.ownerHandle} /</span>
+							<span style={{ fontSize: ".68rem", color: "var(--ink-muted)" }}>@{result.ownerHandle} /</span>
 						)}
 						<span
 							style={{
-								fontFamily: "var(--font-mono)",
+								fontFamily: "var(--font-code)",
 								fontSize: ".82rem",
 								fontWeight: 500,
-								color: "var(--text-strong)",
+								color: "var(--ink-strong)",
 							}}
 						>
 							{result.displayName || result.slug}
 						</span>
 						{result.updatedAt && (
-							<span style={{ fontSize: ".65rem", color: "var(--muted)" }}>{relativeTime(result.updatedAt)}</span>
+							<span style={{ fontSize: ".65rem", color: "var(--ink-muted)" }}>{relativeTime(result.updatedAt)}</span>
 						)}
 						{result.stars != null && result.stars > 0 && (
-							<span style={{ fontSize: ".65rem", color: "var(--muted)" }}>&#11088; {result.stars}</span>
+							<span style={{ fontSize: ".65rem", color: "var(--ink-muted)" }}>&#11088; {result.stars}</span>
 						)}
 						{result.downloads != null && result.downloads > 0 && (
-							<span style={{ fontSize: ".65rem", color: "var(--muted)" }}>{formatCompact(result.downloads)}</span>
+							<span style={{ fontSize: ".65rem", color: "var(--ink-muted)" }}>{formatCompact(result.downloads)}</span>
 						)}
 					</div>
 					{result.summary && (
 						<div
 							style={{
 								fontSize: ".75rem",
-								color: "var(--muted)",
+								color: "var(--ink-muted)",
 								overflow: "hidden",
 								textOverflow: "ellipsis",
 								whiteSpace: "nowrap",
@@ -379,7 +385,7 @@ function ResultCard({ result, onInstalled }: { result: ClawHubResult; onInstalle
 				<span
 					style={{
 						fontSize: ".68rem",
-						color: "var(--accent)",
+						color: "var(--lake)",
 						whiteSpace: "nowrap",
 					}}
 				>
@@ -493,7 +499,7 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 				<span
 					style={{
 						fontSize: ".72rem",
-						color: "var(--muted)",
+						color: "var(--ink-muted)",
 						fontWeight: 400,
 						marginLeft: "8px",
 					}}
@@ -507,7 +513,7 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 									href="https://clawhub.ai"
 									target="_blank"
 									rel="noopener noreferrer"
-									style={{ color: "var(--accent)" }}
+									style={{ color: "var(--lake)" }}
 								>
 									{children}
 								</a>
@@ -537,7 +543,7 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 			{error.value && (
 				<div
 					role="alert"
-					className="mt-2 rounded border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2 text-sm text-[var(--danger)]"
+					className="mt-2 rounded border border-state-error/40 bg-state-error/10 px-3 py-2 text-sm text-state-error"
 				>
 					{t("skills:clawhub.searchFailedWith", { error: error.value })}
 				</div>
@@ -553,7 +559,7 @@ export function ClawHubSection({ onChanged }: { onChanged: () => void }): VNode 
 				<div
 					style={{
 						fontSize: ".78rem",
-						color: "var(--muted)",
+						color: "var(--ink-muted)",
 						padding: "12px 0",
 						textAlign: "center",
 					}}

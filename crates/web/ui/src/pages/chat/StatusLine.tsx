@@ -29,7 +29,7 @@ const CHAR_WIDTH_PX = 7;
 function segmentStyle(style: AnsiStyle): Record<string, string> {
 	const css: Record<string, string> = {};
 	const color = style.inverse ? style.background : style.color;
-	const background = style.inverse ? (style.color ?? "var(--text)") : style.background;
+	const background = style.inverse ? (style.color ?? "var(--ink)") : style.background;
 	if (color) css.color = color;
 	if (background) css.backgroundColor = background;
 	return css;
@@ -118,7 +118,7 @@ export function StatusLine() {
 	return (
 		<div
 			ref={rootRef}
-			className="status-line font-mono text-xs text-[var(--muted)] whitespace-pre overflow-x-auto px-3 pb-1"
+			className="status-line font-code text-xs text-ink-muted whitespace-pre overflow-x-auto px-3 pb-1"
 			data-testid="status-line"
 			aria-live="polite"
 		>

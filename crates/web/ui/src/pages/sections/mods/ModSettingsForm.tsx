@@ -128,7 +128,7 @@ export function ModSettingsForm({ modId, modName }: ModSettingsFormProps): VNode
 				{status ? (
 					<span
 						role={status.kind === "error" ? "alert" : "status"}
-						className={`text-xs ${status.kind === "error" ? "text-[var(--error)]" : "text-[var(--muted)]"}`}
+						className={`text-xs ${status.kind === "error" ? "text-state-error" : "text-ink-muted"}`}
 					>
 						{status.text}
 					</span>

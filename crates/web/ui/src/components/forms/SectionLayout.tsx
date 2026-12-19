@@ -124,7 +124,7 @@ interface StatusMessageProps {
 
 export function StatusMessage({ error, success, className }: StatusMessageProps): VNode | null {
 	if (!(error || success)) return null;
-	const color = error ? "var(--error)" : "var(--accent)";
+	const color = error ? "var(--state-error)" : "var(--lake)";
 	const text = error ?? success;
 	return (
 		<div
@@ -146,9 +146,5 @@ interface SettingsCardProps {
 }
 
 export function SettingsCard({ children, className }: SettingsCardProps): VNode {
-	return (
-		<div className={className ?? "bg-[var(--surface)] border border-[var(--border)] rounded-lg p-4 mb-4"}>
-			{children}
-		</div>
-	);
+	return <div className={className ?? "bg-raised border border-line rounded-corner-l p-4 mb-4"}>{children}</div>;
 }

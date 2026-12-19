@@ -211,13 +211,13 @@ export function AddMatrixModal(): VNode {
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:matrix.connectTitle")}</span>
-						<div className="text-xs text-[var(--muted)] channel-help">
-							{t("channels:matrix.stepHomeserverBefore")} <span className="font-mono">{MATRIX_DEFAULT_HOMESERVER}</span>{" "}
+						<span className="text-xs font-medium text-ink-strong">{t("channels:matrix.connectTitle")}</span>
+						<div className="text-xs text-ink-muted channel-help">
+							{t("channels:matrix.stepHomeserverBefore")} <span className="font-code">{MATRIX_DEFAULT_HOMESERVER}</span>{" "}
 							{t("channels:matrix.stepHomeserverAfter")}
 						</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:matrix.stepOidc")}</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:matrix.stepAccountId")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:matrix.stepOidc")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:matrix.stepAccountId")}</div>
 					</div>
 				</div>
 				<div className="rounded-md border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
@@ -225,7 +225,7 @@ export function AddMatrixModal(): VNode {
 					<div>{matrixEncryptionGuidance()}</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Matrix} />
-				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.homeserverLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:matrix.homeserverLabel")}</label>
 				<input
 					data-field="homeserver"
 					type="text"
@@ -240,7 +240,7 @@ export function AddMatrixModal(): VNode {
 					autoCorrect="off"
 					spellcheck={false}
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.authLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:matrix.authLabel")}</label>
 				<select
 					data-field="authMode"
 					className="channel-select"
@@ -253,9 +253,9 @@ export function AddMatrixModal(): VNode {
 					<option value="password">{t("channels:matrix.authPassword")}</option>
 					<option value="access_token">{t("channels:matrix.authAccessToken")}</option>
 				</select>
-				<div className="text-xs text-[var(--muted)]">{matrixAuthModeGuidance(authModeDraft.value)}</div>
+				<div className="text-xs text-ink-muted">{matrixAuthModeGuidance(authModeDraft.value)}</div>
 				{authModeDraft.value === "password" || authModeDraft.value === "oidc" ? (
-					<label className="flex items-start gap-2 rounded-md border border-[var(--border)] bg-[var(--surface2)] px-3 py-2">
+					<label className="flex items-start gap-2 rounded-md border border-line bg-raised-2 px-3 py-2">
 						<input
 							type="checkbox"
 							aria-label={t("channels:matrix.ownAccount")}
@@ -265,20 +265,20 @@ export function AddMatrixModal(): VNode {
 							}}
 						/>
 						<span className="flex flex-col gap-1">
-							<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:matrix.ownAccount")}</span>
-							<span className="text-xs text-[var(--muted)]">
+							<span className="text-xs font-medium text-ink-strong">{t("channels:matrix.ownAccount")}</span>
+							<span className="text-xs text-ink-muted">
 								{matrixOwnershipModeGuidance(authModeDraft.value, ownershipModeDraft.value)}
 							</span>
 						</span>
 					</label>
 				) : (
-					<div className="text-xs text-[var(--muted)]">
+					<div className="text-xs text-ink-muted">
 						{matrixOwnershipModeGuidance(authModeDraft.value, "user_managed")}
 					</div>
 				)}
 				{authModeDraft.value !== "oidc" && (
 					<>
-						<label className="text-xs text-[var(--muted)]">
+						<label className="text-xs text-ink-muted">
 							{t("channels:matrix.userIdLabel")}
 							{authModeDraft.value === "password" ? " (required)" : " (optional)"}
 						</label>
@@ -292,7 +292,7 @@ export function AddMatrixModal(): VNode {
 							}}
 							className="channel-input"
 						/>
-						<label className="text-xs text-[var(--muted)]">{matrixCredentialLabel(authModeDraft.value)}</label>
+						<label className="text-xs text-ink-muted">{matrixCredentialLabel(authModeDraft.value)}</label>
 						<input
 							data-field="credential"
 							type="password"
@@ -307,23 +307,23 @@ export function AddMatrixModal(): VNode {
 							autoCorrect="off"
 							spellcheck={false}
 						/>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							{authModeDraft.value === "password" ? (
 								t("channels:matrix.passwordHelp")
 							) : (
 								<>
 									{t("channels:matrix.tokenWhere")}{" "}
-									<span className="font-mono">Settings -&gt; Help & About -&gt; Advanced -&gt; Access Token</span>.{" "}
+									<span className="font-code">Settings -&gt; Help & About -&gt; Advanced -&gt; Access Token</span>.{" "}
 									{t("channels:matrix.tokenNoEncryption")}
 								</>
 							)}{" "}
-							<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">
+							<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-lake underline">
 								{t("channels:matrix.setupDocs")}
 							</a>
 						</div>
 					</>
 				)}
-				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.deviceName")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:matrix.deviceName")}</label>
 				<input
 					data-field="deviceDisplayName"
 					type="text"
@@ -334,31 +334,31 @@ export function AddMatrixModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
 				<select data-field="dmPolicy" className="channel-select">
 					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
 					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
 					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.roomPolicy")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:matrix.roomPolicy")}</label>
 				<select data-field="roomPolicy" className="channel-select">
 					<option value="allowlist">{t("channels:matrix.roomAllowlistShort")}</option>
 					<option value="open">{t("channels:matrix.roomOpen")}</option>
 					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.mentionMode")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:matrix.mentionMode")}</label>
 				<select data-field="mentionMode" className="channel-select">
 					<option value="mention">{t("channels:matrix.mustMention")}</option>
 					<option value="always">{t("channels:form.mentionModeAlways")}</option>
 					<option value="none">{t("channels:matrix.neverInRooms")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.autoJoin")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:matrix.autoJoin")}</label>
 				<select data-field="autoJoin" className="channel-select">
 					<option value="always">{t("channels:matrix.autoJoinAlways")}</option>
 					<option value="allowlist">{t("channels:matrix.autoJoinAllowlist")}</option>
 					<option value="off">{t("channels:matrix.autoJoinOff")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.unknownDm")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:matrix.unknownDm")}</label>
 				<select
 					data-field="otpSelfApproval"
 					className="channel-select"
@@ -370,7 +370,7 @@ export function AddMatrixModal(): VNode {
 					<option value="on">{t("channels:matrix.pinOn")}</option>
 					<option value="off">{t("channels:matrix.pinOff")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.pinCooldown")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:matrix.pinCooldown")}</label>
 				<input
 					data-field="otpCooldown"
 					type="number"
@@ -382,7 +382,7 @@ export function AddMatrixModal(): VNode {
 						otpCooldownDraft.value = targetValue(e);
 					}}
 				/>
-				<div className="text-xs text-[var(--muted)]">{t("channels:matrix.pinHint")}</div>
+				<div className="text-xs text-ink-muted">{t("channels:matrix.pinHint")}</div>
 				<ModelAccountSelect
 					label={t("channels:form.defaultModelLabel")}
 					models={modelsSig.value}
@@ -394,7 +394,7 @@ export function AddMatrixModal(): VNode {
 					}}
 					accountFieldId="channelAccount"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.dmAllowlist")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:matrix.dmAllowlist")}</label>
 				<AllowlistInput
 					value={userAllowlistItems.value}
 					preserveAt={true}
@@ -402,7 +402,7 @@ export function AddMatrixModal(): VNode {
 						userAllowlistItems.value = items;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.roomAllowlist")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:matrix.roomAllowlist")}</label>
 				<AllowlistInput
 					value={roomAllowlistItems.value}
 					preserveAt={true}
@@ -416,7 +416,7 @@ export function AddMatrixModal(): VNode {
 						advancedConfigPatch.value = value;
 					}}
 				/>
-				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
+				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value || oidcWaiting.value}>
 					{saving.value
 						? t("common:status.connecting")

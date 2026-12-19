@@ -86,7 +86,7 @@ function AskCard({ pending, question, expired, countdown, primary }: AskCardProp
 			{question.allowFreeText ? (
 				<div className="flex items-end gap-2">
 					<textarea
-						className="question-input flex-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-sm text-[var(--text)] resize-none"
+						className="question-input flex-1 rounded-corner-s border border-line bg-raised px-2 py-1 text-sm text-ink resize-none"
 						rows={1}
 						aria-label={t("questions.answerLabel")}
 						placeholder={t("questions.answerPlaceholder")}

@@ -38,11 +38,11 @@ const maxEntries = 2000;
 
 function levelColor(level: string): string {
 	const l = level.toUpperCase();
-	if (l === "ERROR") return "var(--error)";
-	if (l === "WARN") return "var(--warn)";
-	if (l === "DEBUG") return "var(--muted)";
-	if (l === "TRACE") return "color-mix(in oklab, var(--muted) 60%, transparent)";
-	return "var(--text)";
+	if (l === "ERROR") return "var(--state-error)";
+	if (l === "WARN") return "var(--state-warn)";
+	if (l === "DEBUG") return "var(--ink-muted)";
+	if (l === "TRACE") return "color-mix(in oklab, var(--ink-muted) 60%, transparent)";
+	return "var(--ink)";
 }
 
 function levelBg(level: string): string {
@@ -146,7 +146,7 @@ function Toolbar(): VNode {
 				onClick={() => {
 					paused.value = !paused.value;
 				}}
-				style={paused.value ? { borderColor: "var(--warn)" } : undefined}
+				style={paused.value ? { borderColor: "var(--state-warn)" } : undefined}
 			>
 				{paused.value ? t("logs:toolbar.resume") : t("logs:toolbar.pause")}
 			</button>

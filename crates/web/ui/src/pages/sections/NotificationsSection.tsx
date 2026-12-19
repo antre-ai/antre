@@ -125,7 +125,7 @@ export function NotificationsSection(): VNode {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 				<SectionHeading title={t("settings:notifications.title")} />
-				<div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>
+				<div className="text-xs text-ink-muted">{t("common:status.loading")}</div>
 			</div>
 		);
 	}
@@ -134,9 +134,9 @@ export function NotificationsSection(): VNode {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 				<SectionHeading title={t("settings:notifications.title")} />
-				<div className="max-w-[600px] rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-					<p className="m-0 text-sm text-[var(--text)]">{t("settings:notifications.nativeApp")}</p>
-					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">{t("settings:notifications.nativeAppHint")}</p>
+				<div className="max-w-[600px] rounded-md border border-line bg-raised px-4 py-3">
+					<p className="m-0 text-sm text-ink">{t("settings:notifications.nativeApp")}</p>
+					<p className="mt-2 mb-0 text-xs text-ink-muted">{t("settings:notifications.nativeAppHint")}</p>
 				</div>
 			</div>
 		);
@@ -146,9 +146,9 @@ export function NotificationsSection(): VNode {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 				<SectionHeading title={t("settings:notifications.title")} />
-				<div className="max-w-[600px] rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-					<p className="m-0 text-sm text-[var(--text)]">{t("settings:notifications.notSupported")}</p>
-					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">{t("settings:notifications.trySupportedBrowser")}</p>
+				<div className="max-w-[600px] rounded-md border border-line bg-raised px-4 py-3">
+					<p className="m-0 text-sm text-ink">{t("settings:notifications.notSupported")}</p>
+					<p className="mt-2 mb-0 text-xs text-ink-muted">{t("settings:notifications.trySupportedBrowser")}</p>
 				</div>
 			</div>
 		);
@@ -158,9 +158,9 @@ export function NotificationsSection(): VNode {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 				<SectionHeading title={t("settings:notifications.title")} />
-				<div className="max-w-[600px] rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-					<p className="m-0 text-sm text-[var(--text)]">{t("settings:notifications.notConfigured")}</p>
-					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">
+				<div className="max-w-[600px] rounded-md border border-line bg-raised px-4 py-3">
+					<p className="m-0 text-sm text-ink">{t("settings:notifications.notConfigured")}</p>
+					<p className="mt-2 mb-0 text-xs text-ink-muted">
 						<RichText text={t("settings:notifications.featureNotBuiltRich")} />
 					</p>
 				</div>
@@ -174,7 +174,7 @@ export function NotificationsSection(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<SectionHeading title={t("settings:notifications.title")} />
-			<p className="m-0 max-w-[600px] text-xs leading-relaxed text-[var(--muted)]">
+			<p className="m-0 max-w-[600px] text-xs leading-relaxed text-ink-muted">
 				{t("settings:notifications.description")}
 			</p>
 
@@ -182,7 +182,7 @@ export function NotificationsSection(): VNode {
 				<div className="provider-item mb-0">
 					<div className="min-w-0 flex-1">
 						<div className="provider-item-name text-sm">{t("settings:notifications.pushNotifications")}</div>
-						<div className="mt-0.5 text-xs text-[var(--muted)]">
+						<div className="mt-0.5 text-xs text-ink-muted">
 							{needsInstall
 								? t("settings:notifications.addToDock")
 								: subscribed
@@ -217,7 +217,7 @@ export function NotificationsSection(): VNode {
 					<div className="provider-item mt-1.5 mb-0">
 						<div className="min-w-0 flex-1">
 							<div className="provider-item-name text-sm">{t("settings:notifications.testTitle")}</div>
-							<div className="mt-0.5 text-xs text-[var(--muted)]">{t("settings:notifications.testHint")}</div>
+							<div className="mt-0.5 text-xs text-ink-muted">{t("settings:notifications.testHint")}</div>
 						</div>
 						<button
 							type="button"
@@ -231,34 +231,30 @@ export function NotificationsSection(): VNode {
 						</button>
 					</div>
 				) : null}
-				<div className="mt-2 text-xs text-[var(--muted)]" role="status" aria-live="polite" aria-atomic="true">
+				<div className="mt-2 text-xs text-ink-muted" role="status" aria-live="polite" aria-atomic="true">
 					{testResult}
 				</div>
 			</div>
 
-			<p className="m-0 max-w-[600px] text-xs leading-relaxed text-[var(--muted)]">
-				{t("settings:notifications.grouping")}
-			</p>
+			<p className="m-0 max-w-[600px] text-xs leading-relaxed text-ink-muted">{t("settings:notifications.grouping")}</p>
 
 			{needsInstall ? (
-				<div className="max-w-[600px] rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-					<p className="m-0 text-sm font-medium text-[var(--text)]">{t("settings:notifications.installRequired")}</p>
-					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">
+				<div className="max-w-[600px] rounded-md border border-line bg-raised px-4 py-3">
+					<p className="m-0 text-sm font-medium text-ink">{t("settings:notifications.installRequired")}</p>
+					<p className="mt-2 mb-0 text-xs text-ink-muted">
 						<RichText text={t("settings:notifications.safariInstall")} />
 					</p>
 				</div>
 			) : null}
 
 			{permission === "denied" && !needsInstall ? (
-				<div className="max-w-[600px] rounded-md border border-[var(--error)] bg-[var(--surface)] px-4 py-3">
-					<p className="m-0 text-sm font-medium text-[var(--error)]">
-						{t("settings:notifications.notificationsBlocked")}
-					</p>
-					<p className="mt-2 mb-0 text-xs text-[var(--muted)]">{t("settings:notifications.blockedExplanation")}</p>
+				<div className="max-w-[600px] rounded-md border border-state-error bg-raised px-4 py-3">
+					<p className="m-0 text-sm font-medium text-state-error">{t("settings:notifications.notificationsBlocked")}</p>
+					<p className="mt-2 mb-0 text-xs text-ink-muted">{t("settings:notifications.blockedExplanation")}</p>
 				</div>
 			) : null}
 
-			<div className="mt-2 max-w-[600px] border-t border-[var(--border)] pt-4">
+			<div className="mt-2 max-w-[600px] border-t border-line pt-4">
 				<SubHeading title={t("settings:notifications.subscribed", { count: serverStatus?.subscription_count || 0 })} />
 				{(serverStatus?.subscriptions?.length || 0) > 0 ? (
 					<div className="flex flex-col gap-1.5">
@@ -266,8 +262,8 @@ export function NotificationsSection(): VNode {
 							<div className="provider-item mb-0" key={sub.endpoint}>
 								<div className="min-w-0 flex-1">
 									<div className="provider-item-name text-[.85rem]">{sub.device}</div>
-									<div className="mt-0.5 flex flex-wrap gap-3 text-[.7rem] text-[var(--muted)]">
-										{sub.ip ? <span className="font-mono">{sub.ip}</span> : null}
+									<div className="mt-0.5 flex flex-wrap gap-3 text-[.7rem] text-ink-muted">
+										{sub.ip ? <span className="font-code">{sub.ip}</span> : null}
 										<time dateTime={sub.created_at}>{formatDate(sub.created_at)}</time>
 									</div>
 								</div>
@@ -281,7 +277,7 @@ export function NotificationsSection(): VNode {
 						))}
 					</div>
 				) : (
-					<div className="py-1 text-xs text-[var(--muted)]">{t("settings:notifications.noDevicesYet")}</div>
+					<div className="py-1 text-xs text-ink-muted">{t("settings:notifications.noDevicesYet")}</div>
 				)}
 			</div>
 		</div>

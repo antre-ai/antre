@@ -157,7 +157,7 @@ function SettingsForm({ settings, onSaved }: SettingsCardProps): VNode {
 	}
 
 	return (
-		<div className="rounded border border-[var(--border)] p-3 flex flex-col gap-2 max-w-form">
+		<div className="rounded border border-line p-3 flex flex-col gap-2 max-w-form">
 			<SubHeading title={t("settings:openaiApi.endpointHeading")} />
 			<CheckboxField
 				id="openai-api-enabled"
@@ -166,8 +166,8 @@ function SettingsForm({ settings, onSaved }: SettingsCardProps): VNode {
 				onChange={setEnabled}
 			/>
 			<div className="flex items-center gap-2 flex-wrap">
-				<span className="text-xs text-[var(--muted)]">{t("settings:openaiApi.baseUrl")}</span>
-				<CodeDisplay className="font-mono text-xs px-1.5 py-0.5 bg-[var(--bg)] rounded">{baseUrl}</CodeDisplay>
+				<span className="text-xs text-ink-muted">{t("settings:openaiApi.baseUrl")}</span>
+				<CodeDisplay className="font-code text-xs px-1.5 py-0.5 bg-ground rounded">{baseUrl}</CodeDisplay>
 				<CopyButton text={baseUrl} small={true} />
 			</div>
 			<TextField
@@ -253,7 +253,7 @@ function CreateKeyForm({ agents, onCreated }: CreateKeyFormProps): VNode {
 	}
 
 	return (
-		<div className="rounded border border-[var(--border)] p-3 flex flex-col gap-1">
+		<div className="rounded border border-line p-3 flex flex-col gap-1">
 			<SubHeading title={t("settings:openaiApi.newKey")} />
 			<TextField
 				id="openai-api-key-label"
@@ -262,7 +262,7 @@ function CreateKeyForm({ agents, onCreated }: CreateKeyFormProps): VNode {
 				onInput={setLabel}
 				placeholder={t("settings:openaiApi.keyLabelPlaceholder")}
 			/>
-			<div className="text-xs text-[var(--muted)] mb-1">{t("settings:openaiApi.keyCanUse")}</div>
+			<div className="text-xs text-ink-muted mb-1">{t("settings:openaiApi.keyCanUse")}</div>
 			<CheckboxField
 				id="openai-api-scope-passthrough"
 				label={t("settings:openaiApi.scopePassthrough")}
@@ -324,7 +324,7 @@ function KeyRow({ apiKey, agents, usageDays, onRevoke }: KeyRowProps): VNode {
 			))}
 			meta={
 				<span className="flex gap-3 flex-wrap">
-					<span className="font-mono">{apiKey.key_prefix}…</span>
+					<span className="font-code">{apiKey.key_prefix}…</span>
 					<time dateTime={apiKey.created_at}>{apiKey.created_at}</time>
 					<span data-testid="openai-key-usage">
 						{t("settings:openaiApi.usageSummary", {
@@ -345,7 +345,7 @@ function KeyRow({ apiKey, agents, usageDays, onRevoke }: KeyRowProps): VNode {
 			{apiKey.usage.length > 0 ? (
 				<table className="w-full text-xs mt-2">
 					<thead>
-						<tr className="text-[var(--muted)] text-left">
+						<tr className="text-ink-muted text-left">
 							<th className="font-normal pr-2">{t("settings:openaiApi.usageModel")}</th>
 							<th className="font-normal pr-2 text-right">{t("settings:openaiApi.usageRequests")}</th>
 							<th className="font-normal pr-2 text-right">{t("settings:openaiApi.usageTokens")}</th>
@@ -355,7 +355,7 @@ function KeyRow({ apiKey, agents, usageDays, onRevoke }: KeyRowProps): VNode {
 					<tbody>
 						{apiKey.usage.map((row) => (
 							<tr key={row.model}>
-								<td className="font-mono pr-2 break-all">{row.model}</td>
+								<td className="font-code pr-2 break-all">{row.model}</td>
 								<td className="pr-2 text-right">{row.requests}</td>
 								<td className="pr-2 text-right">{row.input_tokens + row.output_tokens}</td>
 								<td className="text-right">{row.errors}</td>
@@ -374,10 +374,10 @@ function UsageExample({ baseUrl }: { baseUrl: string }): VNode {
   -H "Content-Type: application/json" \\
   -d '{"model": "agent:main", "messages": [{"role": "user", "content": "Hello"}]}'`;
 	return (
-		<div className="rounded border border-[var(--border)] p-3 flex flex-col gap-1 max-w-form">
+		<div className="rounded border border-line p-3 flex flex-col gap-1 max-w-form">
 			<SubHeading title={t("settings:openaiApi.exampleHeading")} />
-			<p className="text-xs text-[var(--muted)]">{t("settings:openaiApi.exampleText")}</p>
-			<pre className="font-mono text-xs p-2 bg-[var(--bg)] rounded overflow-x-auto whitespace-pre">{curl}</pre>
+			<p className="text-xs text-ink-muted">{t("settings:openaiApi.exampleText")}</p>
+			<pre className="font-code text-xs p-2 bg-ground rounded overflow-x-auto whitespace-pre">{curl}</pre>
 		</div>
 	);
 }
@@ -435,15 +435,12 @@ export function OpenAiApiSection(): VNode {
 			<SettingsForm settings={settings} onSaved={setSettings} />
 			<div className="flex flex-col gap-2 max-w-form">
 				<SubHeading title={t("settings:openaiApi.keysHeading")} />
-				<p className="text-xs text-[var(--muted)]">{t("settings:openaiApi.keysIntro")}</p>
+				<p className="text-xs text-ink-muted">{t("settings:openaiApi.keysIntro")}</p>
 				{created ? (
-					<div
-						className="rounded border border-[var(--border)] bg-[var(--bg)] p-3 flex flex-col gap-1"
-						data-testid="openai-new-key"
-					>
-						<div className="text-xs text-[var(--muted)]">{t("settings:openaiApi.copyWarning")}</div>
+					<div className="rounded border border-line bg-ground p-3 flex flex-col gap-1" data-testid="openai-new-key">
+						<div className="text-xs text-ink-muted">{t("settings:openaiApi.copyWarning")}</div>
 						<div className="flex items-center gap-2">
-							<code className="font-mono text-xs break-all text-[var(--text-strong)]">{created.key}</code>
+							<code className="font-code text-xs break-all text-ink-strong">{created.key}</code>
 							<CopyButton text={created.key} small={true} />
 						</div>
 					</div>

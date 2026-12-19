@@ -244,26 +244,26 @@ export function slashInjectStyles(): void {
 	const s = document.createElement("style");
 	s.id = "slashMenuStyles";
 	s.textContent =
-		".ctx-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);align-self:center;max-width:520px;width:100%;padding:0;font-size:.8rem;line-height:1.55;animation:.2s ease-out msg-in;overflow:hidden;flex-shrink:0}" +
-		".ctx-header{background:var(--surface2);padding:10px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}" +
+		".ctx-card{background:var(--raised);border:1px solid var(--line);border-radius:var(--corner-m);align-self:center;max-width:520px;width:100%;padding:0;font-size:.8rem;line-height:1.55;animation:.2s ease-out msg-in;overflow:hidden;flex-shrink:0}" +
+		".ctx-header{background:var(--raised-2);padding:10px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}" +
 		".ctx-header svg,.ctx-header .icon{flex-shrink:0;opacity:.7}" +
-		".ctx-header-title{font-weight:600;font-size:.85rem;color:var(--text)}" +
-		".ctx-section{padding:10px 16px;border-bottom:1px solid var(--border)}" +
+		".ctx-header-title{font-weight:600;font-size:.85rem;color:var(--ink)}" +
+		".ctx-section{padding:10px 16px;border-bottom:1px solid var(--line)}" +
 		".ctx-section:last-child{border-bottom:none}" +
-		".ctx-section-title{font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px}" +
+		".ctx-section-title{font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);margin-bottom:6px}" +
 		".ctx-row{display:flex;gap:8px;padding:2px 0;align-items:baseline}" +
-		".ctx-label{color:var(--muted);min-width:80px;flex-shrink:0;font-size:.78rem}" +
-		".ctx-value{color:var(--text);overflow-wrap:anywhere;min-width:0;font-size:.78rem}" +
-		".ctx-value.mono{font-family:var(--font-mono);font-size:.74rem}" +
-		".ctx-tag{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:2px 8px;font-size:.72rem;color:var(--text);margin:2px 2px 2px 0}" +
-		".ctx-tag .ctx-tag-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0}" +
-		".ctx-file{font-family:var(--font-mono);font-size:.72rem;color:var(--muted);padding:3px 0;display:flex;justify-content:space-between;gap:12px}" +
-		".ctx-file-path{color:var(--text);word-break:break-all}" +
+		".ctx-label{color:var(--ink-muted);min-width:80px;flex-shrink:0;font-size:.78rem}" +
+		".ctx-value{color:var(--ink);overflow-wrap:anywhere;min-width:0;font-size:.78rem}" +
+		".ctx-value.mono{font-family:var(--font-code);font-size:.74rem}" +
+		".ctx-tag{display:inline-flex;align-items:center;gap:4px;background:var(--raised-2);border:1px solid var(--line);border-radius:var(--corner-s);padding:2px 8px;font-size:.72rem;color:var(--ink);margin:2px 2px 2px 0}" +
+		".ctx-tag .ctx-tag-dot{width:6px;height:6px;border-radius:50%;background:var(--lake);flex-shrink:0}" +
+		".ctx-file{font-family:var(--font-code);font-size:.72rem;color:var(--ink-muted);padding:3px 0;display:flex;justify-content:space-between;gap:12px}" +
+		".ctx-file-path{color:var(--ink);word-break:break-all}" +
 		".ctx-file-size{flex-shrink:0;opacity:.7}" +
-		".ctx-empty{color:var(--muted);font-style:italic;font-size:.78rem;padding:2px 0}" +
-		".ctx-warning{background:var(--warning-bg,rgba(234,179,8,.15));border:1px solid var(--warning-border,rgba(234,179,8,.3));border-radius:var(--radius-sm);padding:8px 12px;margin:8px 12px;font-size:.78rem;color:var(--text);display:flex;align-items:center;gap:8px}" +
-		".ctx-warning svg,.ctx-warning .icon{flex-shrink:0;color:var(--warning,#eab308)}" +
-		".ctx-disabled{color:var(--muted);font-style:italic;font-size:.78rem;padding:2px 0;background:var(--warning-bg,rgba(234,179,8,.1));border-radius:var(--radius-sm);padding:6px 10px;border-left:3px solid var(--warning,#eab308)}";
+		".ctx-empty{color:var(--ink-muted);font-style:italic;font-size:.78rem;padding:2px 0}" +
+		".ctx-warning{background:var(--state-warn-wash,rgba(234,179,8,.15));border:1px solid var(--state-warn,rgba(234,179,8,.3));border-radius:var(--corner-s);padding:8px 12px;margin:8px 12px;font-size:.78rem;color:var(--ink);display:flex;align-items:center;gap:8px}" +
+		".ctx-warning svg,.ctx-warning .icon{flex-shrink:0;color:var(--state-warn,#eab308)}" +
+		".ctx-disabled{color:var(--ink-muted);font-style:italic;font-size:.78rem;padding:2px 0;background:var(--state-warn-wash,rgba(234,179,8,.1));border-radius:var(--corner-s);padding:6px 10px;border-left:3px solid var(--state-warn,#eab308)}";
 	document.head.appendChild(s);
 }
 
@@ -316,7 +316,7 @@ function showMenuEntries(matches: SlashMenuEntry[], active: number): void {
 		item.appendChild(nameSpan);
 		if (cmd.args) {
 			const argsSpan = document.createElement("span");
-			argsSpan.className = "slash-args text-ink-muted font-mono text-xs";
+			argsSpan.className = "slash-args text-ink-muted font-code text-xs";
 			argsSpan.textContent = cmd.args;
 			item.appendChild(argsSpan);
 		}

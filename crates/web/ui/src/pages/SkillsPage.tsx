@@ -228,15 +228,15 @@ function InstallProgressBar(): VNode | null {
 				<div
 					key={p.id}
 					style={{
-						border: "1px solid var(--border)",
-						borderRadius: "var(--radius-sm)",
+						border: "1px solid var(--line)",
+						borderRadius: "var(--corner-s)",
 						padding: "8px 10px",
-						background: "var(--surface)",
+						background: "var(--raised)",
 						fontSize: ".78rem",
-						color: "var(--muted)",
+						color: "var(--ink-muted)",
 					}}
 				>
-					<strong style={{ color: "var(--text-strong)" }}>
+					<strong style={{ color: "var(--ink-strong)" }}>
 						{t("skills:installingLabel")} {p.source}...
 					</strong>
 					<div style={{ marginTop: "3px" }}>{t("skills:mayTakeWhile")}</div>
@@ -341,7 +341,7 @@ function FeaturedCard({ skill: f }: { skill: FeaturedSkill }): VNode {
 				style={{
 					width: "24px",
 					height: "24px",
-					borderRadius: "var(--radius-sm)",
+					borderRadius: "var(--corner-s)",
 					flexShrink: 0,
 				}}
 			/>
@@ -351,16 +351,16 @@ function FeaturedCard({ skill: f }: { skill: FeaturedSkill }): VNode {
 					target="_blank"
 					rel="noopener noreferrer"
 					style={{
-						fontFamily: "var(--font-mono)",
+						fontFamily: "var(--font-code)",
 						fontSize: ".82rem",
 						fontWeight: 500,
-						color: "var(--text-strong)",
+						color: "var(--ink-strong)",
 						textDecoration: "none",
 					}}
 				>
 					{f.repo}
 				</a>
-				<div style={{ fontSize: ".75rem", color: "var(--muted)" }}>{t(f.desc)}</div>
+				<div style={{ fontSize: ".75rem", color: "var(--ink-muted)" }}>{t(f.desc)}</div>
 			</div>
 			<button
 				onClick={() => {
@@ -377,10 +377,10 @@ function FeaturedCard({ skill: f }: { skill: FeaturedSkill }): VNode {
 				}}
 				disabled={isInstalled || installing.value}
 				style={{
-					background: "var(--surface2)",
-					border: "1px solid var(--border)",
-					color: isInstalled ? "var(--success)" : "var(--text)",
-					borderRadius: "var(--radius-sm)",
+					background: "var(--raised-2)",
+					border: "1px solid var(--line)",
+					color: isInstalled ? "var(--state-ok)" : "var(--ink)",
+					borderRadius: "var(--corner-s)",
 					fontSize: ".72rem",
 					padding: "4px 10px",
 					cursor: isInstalled ? "default" : "pointer",
@@ -416,7 +416,7 @@ function SkillMetadata({ detail: d }: { detail: SkillDetail }): VNode | null {
 				gap: "12px",
 				marginBottom: "8px",
 				fontSize: ".75rem",
-				color: "var(--muted)",
+				color: "var(--ink-muted)",
 				flexWrap: "wrap",
 			}}
 		>
@@ -436,7 +436,7 @@ function SkillMetadata({ detail: d }: { detail: SkillDetail }): VNode | null {
 					href={d.homepage}
 					target="_blank"
 					rel="noopener noreferrer"
-					style={{ color: "var(--accent)", textDecoration: "none" }}
+					style={{ color: "var(--lake)", textDecoration: "none" }}
 				>
 					{d.homepage.replace(/^https?:\/\//, "")}
 				</a>
@@ -505,7 +505,7 @@ function SkillDetailPanel({
 		<div className="skills-detail-panel" style={{ display: "block" }}>
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
 				<span
-					style={{ fontFamily: "var(--font-mono)", fontSize: ".9rem", fontWeight: 600, color: "var(--text-strong)" }}
+					style={{ fontFamily: "var(--font-code)", fontSize: ".9rem", fontWeight: 600, color: "var(--ink-strong)" }}
 				>
 					{d.display_name || d.name}
 				</span>
@@ -531,7 +531,7 @@ function SkillDetailPanel({
 					</button>
 					<button
 						onClick={onClose}
-						style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}
+						style={{ background: "none", border: "none", color: "var(--ink-muted)", cursor: "pointer" }}
 					>
 						&times;
 					</button>
@@ -543,18 +543,18 @@ function SkillDetailPanel({
 				<div
 					style={{
 						marginTop: "10px",
-						border: "1px solid var(--border)",
-						borderRadius: "var(--radius-sm)",
-						background: "var(--surface2)",
+						border: "1px solid var(--line)",
+						borderRadius: "var(--corner-s)",
+						background: "var(--raised-2)",
 					}}
 				>
 					<div
 						style={{
 							padding: "6px 10px",
-							borderBottom: "1px solid var(--border)",
+							borderBottom: "1px solid var(--line)",
 							fontSize: ".68rem",
-							color: "var(--muted)",
-							fontFamily: "var(--font-mono)",
+							color: "var(--ink-muted)",
+							fontFamily: "var(--font-code)",
 							textTransform: "uppercase",
 						}}
 					>
@@ -571,9 +571,9 @@ function SkillDetailPanel({
 				<div
 					style={{
 						marginTop: "10px",
-						border: "1px solid var(--border)",
-						borderRadius: "var(--radius-sm)",
-						background: "var(--surface2)",
+						border: "1px solid var(--line)",
+						borderRadius: "var(--corner-s)",
+						background: "var(--raised-2)",
 					}}
 				>
 					<pre
@@ -581,7 +581,7 @@ function SkillDetailPanel({
 							whiteSpace: "pre-wrap",
 							wordBreak: "break-word",
 							fontSize: ".78rem",
-							fontFamily: "var(--font-mono)",
+							fontFamily: "var(--font-code)",
 							margin: 0,
 							padding: "10px",
 							maxHeight: "400px",
@@ -705,14 +705,16 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 		<div className="skills-repo-card">
 			<div className="skills-repo-header" onClick={toggle}>
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<span style={{ fontSize: ".65rem", color: "var(--muted)", transform: expanded.value ? "rotate(90deg)" : "" }}>
+					<span
+						style={{ fontSize: ".65rem", color: "var(--ink-muted)", transform: expanded.value ? "rotate(90deg)" : "" }}
+					>
 						{"\u25B6"}
 					</span>
 					{!isOrphan && (
 						<img
 							src={orgAvatarUrl(repo.source)}
 							alt=""
-							style={{ width: "20px", height: "20px", borderRadius: "var(--radius-sm)" }}
+							style={{ width: "20px", height: "20px", borderRadius: "var(--corner-s)" }}
 						/>
 					)}
 					{href ? (
@@ -722,10 +724,10 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 							rel="noopener noreferrer"
 							onClick={(e) => e.stopPropagation()}
 							style={{
-								fontFamily: "var(--font-mono)",
+								fontFamily: "var(--font-code)",
 								fontSize: ".82rem",
 								fontWeight: 500,
-								color: "var(--text-strong)",
+								color: "var(--ink-strong)",
 								textDecoration: "none",
 							}}
 						>
@@ -734,16 +736,16 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 					) : (
 						<span
 							style={{
-								fontFamily: "var(--font-mono)",
+								fontFamily: "var(--font-code)",
 								fontSize: ".82rem",
 								fontWeight: 500,
-								color: "var(--text-strong)",
+								color: "var(--ink-strong)",
 							}}
 						>
 							{sourceLabel}
 						</span>
 					)}
-					<span style={{ fontSize: ".72rem", color: "var(--muted)" }}>
+					<span style={{ fontSize: ".72rem", color: "var(--ink-muted)" }}>
 						{repo.enabled_count}/{repo.skill_count} {t("skills:enabled")}
 					</span>
 					{repo.trusted_count != null && repo.skill_count > 0 && (
@@ -751,9 +753,9 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 							style={{
 								fontSize: ".68rem",
 								padding: "1px 5px",
-								borderRadius: "var(--radius-sm)",
-								background: repo.trusted_count === repo.skill_count ? "var(--success-bg)" : "var(--warning-bg)",
-								color: repo.trusted_count === repo.skill_count ? "var(--success)" : "var(--warning)",
+								borderRadius: "var(--corner-s)",
+								background: repo.trusted_count === repo.skill_count ? "var(--state-ok-wash)" : "var(--state-warn-wash)",
+								color: repo.trusted_count === repo.skill_count ? "var(--state-ok)" : "var(--state-warn)",
 							}}
 						>
 							{repo.trusted_count === repo.skill_count
@@ -835,9 +837,9 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 				</div>
 			</div>
 			{(repo.quarantined || repo.provenance) && expanded.value && (
-				<div style={{ padding: "8px 12px", fontSize: ".78rem", color: "var(--muted)" }}>
+				<div style={{ padding: "8px 12px", fontSize: ".78rem", color: "var(--ink-muted)" }}>
 					{repo.quarantined && (
-						<div style={{ marginBottom: "6px", color: "var(--warning)", fontWeight: 600 }}>
+						<div style={{ marginBottom: "6px", color: "var(--state-warn)", fontWeight: 600 }}>
 							{t("skills:quarantined")}
 							{repo.quarantine_reason ? `: ${repo.quarantine_reason}` : ""}
 						</div>
@@ -871,12 +873,12 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 							style={{
 								width: "100%",
 								padding: "6px 10px",
-								border: "1px solid var(--border)",
-								borderRadius: "var(--radius-sm)",
-								background: "var(--surface)",
-								color: "var(--text)",
+								border: "1px solid var(--line)",
+								borderRadius: "var(--corner-s)",
+								background: "var(--raised)",
+								color: "var(--ink)",
 								fontSize: ".8rem",
-								fontFamily: "var(--font-mono)",
+								fontFamily: "var(--font-code)",
 								boxSizing: "border-box",
 							}}
 						/>
@@ -899,11 +901,11 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 											if (e.key === "Enter" || e.key === " ") loadDetail(sk);
 										}}
 									>
-										<span style={{ fontFamily: "var(--font-mono)", fontWeight: 500, color: "var(--text-strong)" }}>
+										<span style={{ fontFamily: "var(--font-code)", fontWeight: 500, color: "var(--ink-strong)" }}>
 											{sk.display_name || sk.name}
 										</span>
 										{sk.description && (
-											<span style={{ color: "var(--muted)", fontSize: ".72rem", marginLeft: "6px" }}>
+											<span style={{ color: "var(--ink-muted)", fontSize: ".72rem", marginLeft: "6px" }}>
 												{sk.description}
 											</span>
 										)}
@@ -934,7 +936,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 												style={{
 													fontSize: ".72rem",
 													padding: "4px 8px",
-													color: "var(--success)",
+													color: "var(--state-ok)",
 													fontWeight: 500,
 												}}
 											>
@@ -947,7 +949,7 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 						</div>
 					)}
 					{searching.value && !activeDetail.value && (
-						<div style={{ padding: "8px", color: "var(--muted)", fontSize: ".78rem" }}>
+						<div style={{ padding: "8px", color: "var(--ink-muted)", fontSize: ".78rem" }}>
 							{t("providers:localModels.searching")}
 						</div>
 					)}
@@ -1012,12 +1014,12 @@ function BundledCategoriesSection(): VNode | null {
 			<div className="flex items-center gap-3 mb-2">
 				<h3 className="skills-section-title" style={{ margin: 0 }}>
 					{t("skills:bundledTitle")}
-					<span className="ml-2 text-xs font-normal text-[var(--muted)]">
+					<span className="ml-2 text-xs font-normal text-ink-muted">
 						{t("skills:categoriesEnabled", { enabled: enabledCount, total: cats.length })}
 					</span>
 				</h3>
 			</div>
-			<p className="text-xs text-[var(--muted)] mb-3">{t("skills:bundledDescription")}</p>
+			<p className="text-xs text-ink-muted mb-3">{t("skills:bundledDescription")}</p>
 			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
 				{cats.map((cat) => {
 					const icon = CATEGORY_ICONS[cat.name] || "\uD83D\uDCE6";
@@ -1029,21 +1031,19 @@ function BundledCategoriesSection(): VNode | null {
 							onClick={() => toggle(cat)}
 							disabled={toggling.value === cat.name}
 							className={`flex items-center gap-2 px-3 py-2 rounded-md border text-left cursor-pointer transition-colors ${
-								cat.enabled
-									? "border-[var(--accent)] bg-[var(--accent-bg)]"
-									: "border-[var(--border)] bg-[var(--surface)] opacity-60"
+								cat.enabled ? "border-lake bg-lake-wash" : "border-line bg-raised opacity-60"
 							}`}
 						>
 							<span className="text-base shrink-0">{icon}</span>
 							<div className="flex-1 min-w-0">
-								<span className="text-xs font-medium text-[var(--text-strong)]">{categoryLabel(cat.name)}</span>
-								<span className="text-xs text-[var(--muted)] ml-1">({cat.count})</span>
-								{desc && <div className="text-xs text-[var(--muted)] truncate">{desc}</div>}
+								<span className="text-xs font-medium text-ink-strong">{categoryLabel(cat.name)}</span>
+								<span className="text-xs text-ink-muted ml-1">({cat.count})</span>
+								{desc && <div className="text-xs text-ink-muted truncate">{desc}</div>}
 							</div>
 							{cat.enabled ? (
-								<span className="icon icon-check-circle text-[var(--accent)] shrink-0" />
+								<span className="icon icon-check-circle text-lake shrink-0" />
 							) : (
-								<span className="w-4 h-4 rounded-full border-2 border-[var(--border)] inline-block shrink-0" />
+								<span className="w-4 h-4 rounded-full border-2 border-line inline-block shrink-0" />
 							)}
 						</button>
 					);
@@ -1059,7 +1059,7 @@ function ReposSection(): VNode {
 			<h3 className="skills-section-title">{t("skills:reposTitle")}</h3>
 			<div className="skills-section">
 				{!repos.value?.length && (
-					<div style={{ padding: "12px", color: "var(--muted)", fontSize: ".82rem" }}>{t("skills:noRepos")}</div>
+					<div style={{ padding: "12px", color: "var(--ink-muted)", fontSize: ".82rem" }}>{t("skills:noRepos")}</div>
 				)}
 				{repos.value.map((r) => (
 					<RepoCard key={r.source} repo={r} />
@@ -1142,7 +1142,7 @@ function EnabledSkillsTable(): VNode | null {
 			<div className="flex items-center gap-3 mb-2">
 				<h3 className="skills-section-title" style={{ margin: 0 }}>
 					{t("skills:enabledTitle")}
-					<span className="ml-2 text-xs font-normal text-[var(--muted)]">
+					<span className="ml-2 text-xs font-normal text-ink-muted">
 						({filtered.length}
 						{filtered.length === s.length ? "" : ` of ${s.length}`})
 					</span>
@@ -1187,13 +1187,13 @@ function EnabledSkillsTable(): VNode | null {
 			<div className="skills-table-wrap">
 				<table style={{ width: "100%", borderCollapse: "collapse", fontSize: ".82rem" }}>
 					<thead>
-						<tr style={{ borderBottom: "1px solid var(--border)", background: "var(--surface)" }}>
+						<tr style={{ borderBottom: "1px solid var(--line)", background: "var(--raised)" }}>
 							<th
 								style={{
 									textAlign: "left",
 									padding: "8px 12px",
 									fontWeight: 500,
-									color: "var(--muted)",
+									color: "var(--ink-muted)",
 									fontSize: ".75rem",
 									textTransform: "uppercase",
 								}}
@@ -1205,7 +1205,7 @@ function EnabledSkillsTable(): VNode | null {
 									textAlign: "left",
 									padding: "8px 12px",
 									fontWeight: 500,
-									color: "var(--muted)",
+									color: "var(--ink-muted)",
 									fontSize: ".75rem",
 									textTransform: "uppercase",
 								}}
@@ -1217,7 +1217,7 @@ function EnabledSkillsTable(): VNode | null {
 									textAlign: "left",
 									padding: "8px 12px",
 									fontWeight: 500,
-									color: "var(--muted)",
+									color: "var(--ink-muted)",
 									fontSize: ".75rem",
 									textTransform: "uppercase",
 								}}
@@ -1236,8 +1236,8 @@ function EnabledSkillsTable(): VNode | null {
 										key={sk.name}
 										className="cursor-pointer"
 										style={{
-											borderBottom: isActive ? "none" : "1px solid var(--border)",
-											background: isActive ? "var(--bg-hover)" : undefined,
+											borderBottom: isActive ? "none" : "1px solid var(--line)",
+											background: isActive ? "var(--raised-2)" : undefined,
 										}}
 										onClick={() => loadDetail(sk)}
 									>
@@ -1245,8 +1245,8 @@ function EnabledSkillsTable(): VNode | null {
 											style={{
 												padding: "8px 12px",
 												fontWeight: 500,
-												color: "var(--accent)",
-												fontFamily: "var(--font-mono)",
+												color: "var(--lake)",
+												fontFamily: "var(--font-code)",
 											}}
 										>
 											{sk.name}
@@ -1283,7 +1283,7 @@ function EnabledSkillsTable(): VNode | null {
 									</tr>
 									{isActive && activeDetail.value && (
 										<tr key={`${sk.name}-detail`}>
-											<td colSpan={4} style={{ padding: 0, borderBottom: "1px solid var(--border)" }}>
+											<td colSpan={4} style={{ padding: 0, borderBottom: "1px solid var(--line)" }}>
 												<SkillDetailPanel
 													detail={activeDetail.value}
 													repoSource={activeDetail.value.source}
@@ -1343,7 +1343,7 @@ function SkillsPageComponent(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("skills:title")}</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("skills:title")}</h2>
 				<button className="provider-btn provider-btn-secondary provider-btn-sm" onClick={fetchAll}>
 					{t("skills:refresh")}
 				</button>
@@ -1351,13 +1351,13 @@ function SkillsPageComponent(): VNode {
 					{t("skills:emergencyDisable")}
 				</button>
 			</div>
-			<p className="text-sm text-[var(--muted)]">
+			<p className="text-sm text-ink-muted">
 				{t("skills:skillMdBased")}{" "}
 				<a
 					href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-[var(--accent)]"
+					className="text-lake"
 				>
 					{t("skills:howToWriteSkill")}
 				</a>
@@ -1372,7 +1372,7 @@ function SkillsPageComponent(): VNode {
 			{activeTab.value === "skills" && (
 				<>
 					{loading.value && !enabledSkills.value.length && (
-						<div style={{ padding: "24px", textAlign: "center", color: "var(--muted)" }}>
+						<div style={{ padding: "24px", textAlign: "center", color: "var(--ink-muted)" }}>
 							{t("skills:loadingSkills")}
 						</div>
 					)}

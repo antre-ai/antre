@@ -263,7 +263,7 @@ function ImportDataSection(): VNode {
 			{/* File picker */}
 			<button
 				type="button"
-				className="border-2 border-dashed border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-gray-400 transition-colors w-full bg-transparent"
+				className="border-2 border-dashed border-gray-600 rounded-corner-l p-6 text-center cursor-pointer hover:border-gray-400 transition-colors w-full bg-transparent"
 				onClick={() => fileRef.current?.click()}
 				onDragOver={(e) => e.preventDefault()}
 				onDrop={(e) => {
@@ -327,7 +327,7 @@ function PreviewTable({ preview, onApply, applying }: PreviewTableProps): VNode 
 		.filter((value): value is string => value !== null)
 		.join(", ");
 	return (
-		<div className="flex flex-col gap-3 p-3 bg-gray-800 rounded-lg">
+		<div className="flex flex-col gap-3 p-3 bg-gray-800 rounded-corner-l">
 			<SubHeading title={t("settings:data.preview")} />
 			<p className="text-xs text-gray-400">
 				Antre {preview.manifest.antre_version} — {preview.manifest.created_at}
@@ -368,7 +368,7 @@ function PreviewTable({ preview, onApply, applying }: PreviewTableProps): VNode 
 
 function ResultTable({ result }: { result: ImportPreview }): VNode {
 	return (
-		<div className="flex flex-col gap-2 p-3 bg-gray-800 rounded-lg">
+		<div className="flex flex-col gap-2 p-3 bg-gray-800 rounded-corner-l">
 			<SubHeading title={t("settings:data.complete")} />
 			<StatusMessage
 				success={t("settings:data.summary", { imported: result.imported.length, skipped: result.skipped.length })}

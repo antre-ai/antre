@@ -84,7 +84,7 @@ export function ApprovalPolicy({ serverName, trust, alwaysAllow, onSaved }: Appr
 	return (
 		<div className="py-2">
 			<fieldset className="border-0 p-0 m-0" disabled={saving.value}>
-				<legend className="text-xs text-[var(--muted)] mb-1">{t("mcp:policy.title")}</legend>
+				<legend className="text-xs text-ink-muted mb-1">{t("mcp:policy.title")}</legend>
 				<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
 					{policyOptions().map((option) => {
 						const selected = option.tier === current;
@@ -101,9 +101,9 @@ export function ApprovalPolicy({ serverName, trust, alwaysAllow, onSaved }: Appr
 										checked={selected}
 										onChange={() => void update({ trust: option.tier }, `"${serverName}": ${option.label}`)}
 									/>
-									<span className="text-sm font-medium text-[var(--text-strong)]">{option.label}</span>
+									<span className="text-sm font-medium text-ink-strong">{option.label}</span>
 								</span>
-								<span className="text-xs text-[var(--muted)]">{option.description}</span>
+								<span className="text-xs text-ink-muted">{option.description}</span>
 							</label>
 						);
 					})}
@@ -111,20 +111,20 @@ export function ApprovalPolicy({ serverName, trust, alwaysAllow, onSaved }: Appr
 			</fieldset>
 			{remembersApprovals(current) && (
 				<div className="mt-2">
-					<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:policy.alwaysAllowed")}</div>
+					<div className="text-xs text-ink-muted mb-1">{t("mcp:policy.alwaysAllowed")}</div>
 					{alwaysAllow.length === 0 ? (
-						<div className="text-xs text-[var(--muted)]">{t("mcp:policy.alwaysAllowedEmpty")}</div>
+						<div className="text-xs text-ink-muted">{t("mcp:policy.alwaysAllowedEmpty")}</div>
 					) : (
 						<ul className="flex flex-wrap gap-1.5" aria-label={t("mcp:policy.alwaysAllowed")}>
 							{alwaysAllow.map((tool) => (
 								<li
 									key={tool}
-									className="flex items-center gap-1 rounded-full bg-[var(--surface2)] px-2 py-0.5 text-xs font-mono"
+									className="flex items-center gap-1 rounded-full bg-raised-2 px-2 py-0.5 text-xs font-code"
 								>
 									{tool}
 									<button
 										type="button"
-										className="text-[var(--muted)] hover:text-[var(--text-strong)]"
+										className="text-ink-muted hover:text-ink-strong"
 										aria-label={t("mcp:forgetTool", { tool })}
 										disabled={saving.value}
 										onClick={() =>

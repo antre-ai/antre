@@ -478,13 +478,13 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3" style={{ maxWidth: "500px" }}>
-			<h3 className="text-sm font-medium text-[var(--text-strong)]">
+			<h3 className="text-sm font-medium text-ink-strong">
 				{isEdit ? t("agents:page.editTitle", { name: agent?.name }) : t("agents:page.createAgent")}
 			</h3>
 
 			{!isEdit && (
 				<label className="flex flex-col gap-1">
-					<span className="text-xs text-[var(--muted)]">{t("agents:page.idLabel")}</span>
+					<span className="text-xs text-ink-muted">{t("agents:page.idLabel")}</span>
 					<input
 						type="text"
 						className="provider-key-input"
@@ -503,7 +503,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 			)}
 
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:coding.name")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:coding.name")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -514,12 +514,12 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 			</label>
 
 			<div className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.emoji")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.emoji")}</span>
 				<EmojiPicker value={emoji} onChange={setEmoji} />
 			</div>
 
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.theme")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.theme")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -530,14 +530,14 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 			</label>
 
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.soul")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.soul")}</span>
 				<textarea
 					className="provider-key-input"
 					value={soul}
 					onInput={(e) => setSoul(targetValue(e))}
 					placeholder={t("agents:page.soulPlaceholder")}
 					rows={4}
-					style={{ resize: "vertical", fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}
+					style={{ resize: "vertical", fontFamily: "var(--font-code)", fontSize: "0.75rem" }}
 				/>
 			</label>
 
@@ -565,7 +565,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 			<div className="flex flex-col gap-1">
 				<button
 					type="button"
-					className="text-xs text-[var(--muted)] text-left flex items-center gap-1"
+					className="text-xs text-ink-muted text-left flex items-center gap-1"
 					onClick={() => setCapabilitiesOpen(!capabilitiesOpen)}
 				>
 					<span style={{ fontSize: "0.6rem" }}>{capabilitiesOpen ? "\u25BC" : "\u25B6"}</span>
@@ -573,15 +573,13 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 				</button>
 				{capabilitiesOpen && (
 					<div className="flex flex-col gap-3 mt-1">
-						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
+						<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
 							{t("agents:page.capabilitiesHint")}
 						</p>
 
 						{/* MCP Server Access */}
-						<fieldset className="flex flex-col gap-1 border border-[var(--border)] rounded p-2">
-							<legend className="text-xs font-medium text-[var(--text-strong)] px-1">
-								{t("agents:page.mcpServers")}
-							</legend>
+						<fieldset className="flex flex-col gap-1 border border-line rounded p-2">
+							<legend className="text-xs font-medium text-ink-strong px-1">{t("agents:page.mcpServers")}</legend>
 							<div className="flex gap-3 text-xs">
 								<label className="flex items-center gap-1">
 									<input type="radio" name="mcp-mode" checked={mcpMode === "all"} onChange={() => setMcpMode("all")} />
@@ -619,21 +617,21 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 												}}
 											/>
 											{s.display_name || s.name}
-											{!s.enabled && <span className="text-[var(--muted)]">{t("agents:page.disabled")}</span>}
+											{!s.enabled && <span className="text-ink-muted">{t("agents:page.disabled")}</span>}
 										</label>
 									))}
 								</div>
 							)}
 							{mcpMode !== "all" && availableMcpServers.length === 0 && (
-								<span className="text-xs text-[var(--muted)]">{t("agents:page.noMcp")}</span>
+								<span className="text-xs text-ink-muted">{t("agents:page.noMcp")}</span>
 							)}
 						</fieldset>
 
 						{/* Sandbox Mode */}
-						<fieldset className="flex flex-col gap-2 border border-[var(--border)] rounded p-2">
-							<legend className="text-xs font-medium text-[var(--text-strong)] px-1">{t("agents:page.sandbox")}</legend>
+						<fieldset className="flex flex-col gap-2 border border-line rounded p-2">
+							<legend className="text-xs font-medium text-ink-strong px-1">{t("agents:page.sandbox")}</legend>
 							<label className="flex flex-col gap-1 text-xs">
-								<span className="text-[var(--muted)]">{t("agents:page.mode")}</span>
+								<span className="text-ink-muted">{t("agents:page.mode")}</span>
 								<select
 									className="provider-key-input"
 									value={sandboxMode}
@@ -649,10 +647,10 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 						</fieldset>
 
 						{/* Skills */}
-						<fieldset className="flex flex-col gap-2 border border-[var(--border)] rounded p-2">
-							<legend className="text-xs font-medium text-[var(--text-strong)] px-1">{t("common:nav.skills")}</legend>
+						<fieldset className="flex flex-col gap-2 border border-line rounded p-2">
+							<legend className="text-xs font-medium text-ink-strong px-1">{t("common:nav.skills")}</legend>
 							<label className="flex flex-col gap-1">
-								<span className="text-xs text-[var(--muted)]">{t("agents:page.skillsAllowed")}</span>
+								<span className="text-xs text-ink-muted">{t("agents:page.skillsAllowed")}</span>
 								<input
 									type="text"
 									className="provider-key-input"
@@ -667,7 +665,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 								/>
 							</label>
 							<label className="flex flex-col gap-1">
-								<span className="text-xs text-[var(--muted)]">{t("agents:page.skillsDenied")}</span>
+								<span className="text-xs text-ink-muted">{t("agents:page.skillsDenied")}</span>
 								<input
 									type="text"
 									className="provider-key-input"
@@ -682,7 +680,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 						{/* Advanced TOML fallback */}
 						<button
 							type="button"
-							className="text-xs text-[var(--muted)] text-left flex items-center gap-1"
+							className="text-xs text-ink-muted text-left flex items-center gap-1"
 							onClick={() => setAdvancedTomlOpen(!advancedTomlOpen)}
 						>
 							<span style={{ fontSize: "0.6rem" }}>{advancedTomlOpen ? "\u25BC" : "\u25B6"}</span>
@@ -697,7 +695,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 								rows={6}
 								style={{
 									resize: "vertical",
-									fontFamily: "var(--font-mono)",
+									fontFamily: "var(--font-code)",
 									fontSize: "0.7rem",
 									whiteSpace: "pre",
 									overflowX: "auto",
@@ -709,7 +707,7 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 			</div>
 
 			{error && (
-				<span className="text-xs" style={{ color: "var(--error)" }}>
+				<span className="text-xs" style={{ color: "var(--state-error)" }}>
 					{error}
 				</span>
 			)}
@@ -804,11 +802,11 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 
 	return (
 		<form onSubmit={onSubmit} className="flex flex-col gap-3 max-w-lg">
-			<h3 className="text-sm font-medium text-[var(--text-strong)]">
+			<h3 className="text-sm font-medium text-ink-strong">
 				{isEdit ? t("agents:page.editTitle", { name: preset?.name || preset?.id }) : t("agents:page.createSubAgent")}
 			</h3>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.idLabel")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.idLabel")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -826,7 +824,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:coding.name")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:coding.name")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -836,11 +834,11 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 				/>
 			</label>
 			<div className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.emoji")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.emoji")}</span>
 				<EmojiPicker value={emoji} onChange={setEmoji} />
 			</div>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.theme")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.theme")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -850,7 +848,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.whenToDelegate")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.whenToDelegate")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -860,7 +858,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.modelOverride")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.modelOverride")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -883,9 +881,9 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 			/>
 			<AgentCompactionFields value={compaction} onChange={setCompaction} />
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.systemPrompt")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.systemPrompt")}</span>
 				<textarea
-					className="provider-key-input font-mono text-xs resize-y"
+					className="provider-key-input font-code text-xs resize-y"
 					value={systemPrompt}
 					onInput={(e) => setSystemPrompt(targetValue(e))}
 					placeholder={t("agents:page.systemPromptPlaceholder")}
@@ -893,7 +891,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.toolsAllowed")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.toolsAllowed")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -903,7 +901,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 				/>
 			</label>
 			<label className="flex flex-col gap-1">
-				<span className="text-xs text-[var(--muted)]">{t("agents:page.toolsDenied")}</span>
+				<span className="text-xs text-ink-muted">{t("agents:page.toolsDenied")}</span>
 				<input
 					type="text"
 					className="provider-key-input"
@@ -912,13 +910,13 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 					placeholder="exec, Write"
 				/>
 			</label>
-			<label className="flex items-center gap-2 text-xs text-[var(--text)]">
+			<label className="flex items-center gap-2 text-xs text-ink">
 				<input type="checkbox" checked={delegateOnly} onChange={(e) => setDelegateOnly(targetChecked(e))} />
 				{t("agents:page.delegateOnly")}
 			</label>
 			<button
 				type="button"
-				className="text-xs text-[var(--muted)] text-left flex items-center gap-1"
+				className="text-xs text-ink-muted text-left flex items-center gap-1"
 				onClick={() => setAdvancedOpen(!advancedOpen)}
 			>
 				<span className="text-[0.6rem]">{advancedOpen ? "\u25BC" : "\u25B6"}</span>
@@ -926,7 +924,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 			</button>
 			{advancedOpen && (
 				<textarea
-					className="provider-key-input font-mono text-xs resize-y"
+					className="provider-key-input font-code text-xs resize-y"
 					value={advancedToml}
 					onInput={(e) => {
 						setAdvancedDirty(true);
@@ -936,7 +934,7 @@ function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode {
 					rows={8}
 				/>
 			)}
-			{error && <span className="text-xs text-[var(--error)]">{error}</span>}
+			{error && <span className="text-xs text-state-error">{error}</span>}
 			<div className="flex gap-2">
 				<button type="submit" className="provider-btn" disabled={saving}>
 					{saving ? t("common:actions.saving") : isEdit ? t("agents:coding.save") : t("agents:page.create")}
@@ -961,7 +959,7 @@ function AgentCard({ agent, defaultId, onEdit, onDelete, onSetDefault }: AgentCa
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-2">
 					{agent.emoji && <span className="text-lg">{agent.emoji}</span>}
-					<span className="text-sm font-medium text-[var(--text-strong)]">{agent.name}</span>
+					<span className="text-sm font-medium text-ink-strong">{agent.name}</span>
 					{isDefault && <span className="recommended-badge">{t("agents:page.default")}</span>}
 				</div>
 				<div className="flex gap-2">
@@ -981,9 +979,9 @@ function AgentCard({ agent, defaultId, onEdit, onDelete, onSetDefault }: AgentCa
 					)}
 				</div>
 			</div>
-			{agent.theme && <div className="text-xs text-[var(--muted)] mt-1">{agent.theme}</div>}
+			{agent.theme && <div className="text-xs text-ink-muted mt-1">{agent.theme}</div>}
 			{truncatedWorkspacePromptFiles.length > 0 && (
-				<div className="text-xs mt-2 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)]">
+				<div className="text-xs mt-2 rounded-md border border-line bg-raised p-2 text-ink">
 					{truncatedWorkspacePromptFiles.map((file, index) => {
 						const name = typeof file.name === "string" ? file.name : t("agents:page.workspaceFile");
 						const charCount = formatNumber(Number(file.original_chars || 0));
@@ -1024,9 +1022,9 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-2">
 					{preset.emoji && <span className="text-lg">{preset.emoji}</span>}
-					<span className="text-sm font-medium text-[var(--text-strong)]">{text.name}</span>
+					<span className="text-sm font-medium text-ink-strong">{text.name}</span>
 					{provenanceBadge(preset.provenance)}
-					{preset.model && <span className="text-xs text-[var(--muted)]">{preset.model}</span>}
+					{preset.model && <span className="text-xs text-ink-muted">{preset.model}</span>}
 				</div>
 				<div className="flex gap-2">
 					{canEdit && (
@@ -1073,14 +1071,14 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 					)}
 				</div>
 			</div>
-			{preset.description && <div className="text-xs text-[var(--text)] mt-1">{preset.description}</div>}
-			{text.theme && <div className="text-xs text-[var(--muted)] mt-1">{text.theme}</div>}
+			{preset.description && <div className="text-xs text-ink mt-1">{preset.description}</div>}
+			{text.theme && <div className="text-xs text-ink-muted mt-1">{text.theme}</div>}
 			{expanded && preset.toml && (
 				<pre
 					className="text-xs mt-2 p-2 rounded"
 					style={{
-						background: "var(--bg-offset)",
-						fontFamily: "var(--font-mono)",
+						background: "var(--raised-2)",
+						fontFamily: "var(--font-code)",
 						whiteSpace: "pre-wrap",
 						overflowX: "auto",
 						maxHeight: "200px",
@@ -1104,10 +1102,10 @@ function ModeCard({ mode }: ModeCardProps): VNode {
 			<div className="flex items-center justify-between gap-3">
 				<div className="flex min-w-0 flex-col gap-1">
 					<div className="flex items-center gap-2">
-						<span className="text-sm font-medium text-[var(--text-strong)]">{name || mode.id}</span>
+						<span className="text-sm font-medium text-ink-strong">{name || mode.id}</span>
 						<span className="tier-badge">{mode.id}</span>
 					</div>
-					{description && <div className="text-xs text-[var(--muted)]">{description}</div>}
+					{description && <div className="text-xs text-ink-muted">{description}</div>}
 				</div>
 				<button
 					type="button"
@@ -1119,7 +1117,7 @@ function ModeCard({ mode }: ModeCardProps): VNode {
 				</button>
 			</div>
 			{expanded && (
-				<pre className="text-xs mt-2 p-2 rounded bg-[var(--bg-offset)] font-mono whitespace-pre-wrap overflow-x-auto max-h-[200px] overflow-y-auto">
+				<pre className="text-xs mt-2 p-2 rounded bg-raised-2 font-code whitespace-pre-wrap overflow-x-auto max-h-[200px] overflow-y-auto">
 					{mode.prompt}
 				</pre>
 			)}
@@ -1321,7 +1319,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<div className="flex items-center gap-3 flex-wrap">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:nav.items.agents")}</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("settings:nav.items.agents")}</h2>
 				{activeTab === "chat" && (
 					<button type="button" className="provider-btn provider-btn-sm" onClick={() => setEditing("new")}>
 						{t("agents:page.newAgent")}
@@ -1345,7 +1343,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			/>
 
 			{error && (
-				<span className="text-xs" style={{ color: "var(--error)" }}>
+				<span className="text-xs" style={{ color: "var(--state-error)" }}>
 					{error}
 				</span>
 			)}
@@ -1353,8 +1351,8 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			{activeTab === "chat" && (
 				<section className="flex flex-col gap-3 max-w-[600px]" aria-label={t("agents:page.chatAgentsPanel")}>
 					<div className="flex flex-col gap-1">
-						<h3 className="text-xs font-medium text-[var(--muted)]">{t("agents:page.chatAgents")}</h3>
-						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
+						<h3 className="text-xs font-medium text-ink-muted">{t("agents:page.chatAgents")}</h3>
+						<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
 							{t("agents:page.chatAgentsIntro")}
 						</p>
 					</div>
@@ -1376,8 +1374,8 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			{activeTab === "subagents" && (
 				<section className="flex flex-col gap-2 max-w-[600px]" aria-label={t("agents:page.subAgentsPanel")}>
 					<div className="flex flex-col gap-1">
-						<h3 className="text-xs font-medium text-[var(--muted)]">{t("agents:page.presetsTitle")}</h3>
-						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
+						<h3 className="text-xs font-medium text-ink-muted">{t("agents:page.presetsTitle")}</h3>
+						<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
 							<RichText text={t("agents:page.presetsIntro")} />
 						</p>
 					</div>
@@ -1394,7 +1392,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 							/>
 						))
 					) : (
-						<div className="backend-card text-xs text-[var(--muted)]">{t("agents:page.presetsAllUsed")}</div>
+						<div className="backend-card text-xs text-ink-muted">{t("agents:page.presetsAllUsed")}</div>
 					)}
 				</section>
 			)}
@@ -1404,15 +1402,15 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 			{activeTab === "modes" && (
 				<section className="flex flex-col gap-2 max-w-[600px]" aria-label={t("agents:page.modesPanel")}>
 					<div className="flex flex-col gap-1">
-						<h3 className="text-xs font-medium text-[var(--muted)]">{t("agents:page.modes")}</h3>
-						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
+						<h3 className="text-xs font-medium text-ink-muted">{t("agents:page.modes")}</h3>
+						<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
 							<RichText text={t("agents:page.modesIntro")} />
 						</p>
 					</div>
 					{modes.length > 0 ? (
 						modes.map((mode) => <ModeCard key={mode.id} mode={mode} />)
 					) : (
-						<div className="backend-card text-xs text-[var(--muted)]">{t("agents:page.noModes")}</div>
+						<div className="backend-card text-xs text-ink-muted">{t("agents:page.noModes")}</div>
 					)}
 				</section>
 			)}

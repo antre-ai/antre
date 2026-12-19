@@ -90,7 +90,7 @@ it imports the theme and one file per area from `ui/src/styles/`:
 | `canvas.css` | Canvas, artifacts, model viewer |
 | `agents.css`, `channels.css`, `connectors.css`, `skills.css`, `work.css`, `providers.css` | The pages of the settings |
 | `entry.css` | Login, onboarding, pairing |
-| `legacy.css` | What the component library replaces, and the old names of the tokens |
+| `legacy.css` | What the component library replaces |
 
 A later line wins over an earlier one:
 
@@ -122,9 +122,8 @@ The Antre visual identity lives in `crates/web/ui/src/theme/`:
 | `components.css`, `icons.css` | Parts of the chat, the shell and the panes (tool cards, diffs, approval card, composer…), and mask icons. |
 
 After editing `tokens.json`, run `npm run build:theme` then `npm run build:css`.
-The legacy variables (`--bg`, `--surface`, `--text`, `--accent`, `--ok`…) are
-aliases of these tokens, defined in `ui/src/styles/legacy.css`; use the token
-names and Tailwind utilities in new code.
+Use the token names (`var(--ink-muted)`) in a stylesheet and the utilities made
+from them (`text-ink-muted`) in a component. There is no other set of names.
 
 The app shell (left sidebar, phone top bar and drawer) is markup in
 `crates/web/src/templates/index.html`, wired by `ui/src/app-shell.ts` and styled

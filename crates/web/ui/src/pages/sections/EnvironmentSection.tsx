@@ -42,18 +42,18 @@ function EnvVaultNotice({ vaultStatus, authHasPassword }: EnvVaultNoticeProps): 
 				maxWidth: "600px",
 				padding: "8px 12px",
 				borderRadius: "6px",
-				border: "1px solid var(--border)",
-				background: "var(--bg)",
+				border: "1px solid var(--line)",
+				background: "var(--ground)",
 			}}
 		>
 			{vaultStatus === "unsealed" ? (
 				<>
-					<span style={{ color: "var(--accent)" }}>{t("settings:environment.vaultUnlocked")}</span>{" "}
+					<span style={{ color: "var(--lake)" }}>{t("settings:environment.vaultUnlocked")}</span>{" "}
 					{t("settings:environment.keysEncrypted")}
 				</>
 			) : vaultStatus === "sealed" ? (
 				<>
-					<span style={{ color: "var(--warning)" }}>{t("settings:environment.vaultLocked")}</span>{" "}
+					<span style={{ color: "var(--state-warn)" }}>{t("settings:environment.vaultLocked")}</span>{" "}
 					{t("settings:environment.lockedHint")}{" "}
 					<a href="/settings/vault" style={{ color: "inherit", textDecoration: "underline" }}>
 						{t("settings:environment.unlockInSettings")}
@@ -61,7 +61,7 @@ function EnvVaultNotice({ vaultStatus, authHasPassword }: EnvVaultNoticeProps): 
 				</>
 			) : (
 				<>
-					<span className="text-[var(--muted)]">{t("settings:environment.vaultNotSetUp")}</span>{" "}
+					<span className="text-ink-muted">{t("settings:environment.vaultNotSetUp")}</span>{" "}
 					{authHasPassword ? (
 						<>
 							<a href="/settings/vault" style={{ color: "inherit", textDecoration: "underline" }}>
@@ -195,7 +195,7 @@ export function EnvironmentSection(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<SectionHeading title={t("settings:environment.title")} />
-			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ maxWidth: "600px", margin: 0 }}>
+			<p className="text-xs text-ink-muted leading-relaxed" style={{ maxWidth: "600px", margin: 0 }}>
 				{t("settings:environment.description")}
 			</p>
 			<EnvVaultNotice vaultStatus={envVaultStatus} authHasPassword={authHasPassword} />
@@ -218,7 +218,7 @@ export function EnvironmentSection(): VNode {
 													onConfirmUpdate(v.key);
 												}}
 											>
-												<code style={{ fontSize: "0.8rem", fontFamily: "var(--font-mono)" }}>{v.key}</code>
+												<code style={{ fontSize: "0.8rem", fontFamily: "var(--font-code)" }}>{v.key}</code>
 												{v.encrypted ? (
 													<Badge label={t("settings:environment.encrypted")} variant="configured" />
 												) : (
@@ -248,7 +248,7 @@ export function EnvironmentSection(): VNode {
 									) : (
 										<ListItem
 											key={v.id}
-											name={<span style={{ fontFamily: "var(--font-mono)", fontSize: ".8rem" }}>{v.key}</span>}
+											name={<span style={{ fontFamily: "var(--font-code)", fontSize: ".8rem" }}>{v.key}</span>}
 											badges={[
 												v.encrypted ? (
 													<Badge label={t("settings:environment.encrypted")} variant="configured" />
@@ -289,7 +289,7 @@ export function EnvironmentSection(): VNode {
 					</div>
 
 					{/* Add variable */}
-					<div style={{ maxWidth: "600px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
+					<div style={{ maxWidth: "600px", borderTop: "1px solid var(--line)", paddingTop: "16px" }}>
 						<SubHeading title={t("settings:environment.addVariable")} />
 						<form onSubmit={onAdd}>
 							<div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -304,7 +304,7 @@ export function EnvironmentSection(): VNode {
 									value={newKey}
 									onInput={(e: Event) => setNewKey(targetValue(e))}
 									placeholder="KEY_NAME"
-									style={{ flex: 1, minWidth: "120px", fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
+									style={{ flex: 1, minWidth: "120px", fontFamily: "var(--font-code)", fontSize: ".8rem" }}
 								/>
 								<input
 									type="password"

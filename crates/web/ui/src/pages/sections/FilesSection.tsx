@@ -193,7 +193,7 @@ function EditorDialog({
 	return (
 		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation">
 			<div
-				className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl"
+				className="w-full max-w-lg rounded-corner-l border border-line bg-raised p-5 shadow-xl"
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="files-editor-title"
@@ -205,19 +205,19 @@ function EditorDialog({
 					}}
 				>
 					<div className="flex items-center justify-between gap-3">
-						<h3 id="files-editor-title" className="text-base font-semibold text-[var(--text-strong)]">
+						<h3 id="files-editor-title" className="text-base font-semibold text-ink-strong">
 							{title}
 						</h3>
 						<button
 							type="button"
-							className="text-lg text-[var(--muted)]"
+							className="text-lg text-ink-muted"
 							aria-label={t("settings:files.closeDialog")}
 							onClick={onClose}
 						>
 							x
 						</button>
 					</div>
-					<label className="mt-4 block text-xs text-[var(--muted)]" htmlFor="files-editor-input">
+					<label className="mt-4 block text-xs text-ink-muted" htmlFor="files-editor-input">
 						{label}
 					</label>
 					<input
@@ -230,14 +230,14 @@ function EditorDialog({
 					/>
 
 					{state.kind === "move" ? (
-						<div className="mt-4 rounded-md border border-[var(--border)] bg-[var(--bg)] p-3">
+						<div className="mt-4 rounded-md border border-line bg-ground p-3">
 							<nav
 								className="flex flex-wrap items-center gap-1 text-xs"
 								aria-label={t("settings:files.browseDestinations")}
 							>
 								<button
 									type="button"
-									className="text-[var(--accent)] hover:underline"
+									className="text-lake hover:underline"
 									onClick={() => onChange({ ...state, browsePath: "" })}
 								>
 									{t("settings:nav.items.files")}
@@ -247,7 +247,7 @@ function EditorDialog({
 										<span aria-hidden="true">/</span>
 										<button
 											type="button"
-											className="text-[var(--accent)] hover:underline"
+											className="text-lake hover:underline"
 											onClick={() => onChange({ ...state, browsePath: part.path })}
 										>
 											{part.label}
@@ -263,23 +263,23 @@ function EditorDialog({
 								{t("settings:files.useFolder")}
 							</button>
 							{browseLoading ? (
-								<p className="mt-3 text-xs text-[var(--muted)]">{t("settings:files.loadingFolders")}</p>
+								<p className="mt-3 text-xs text-ink-muted">{t("settings:files.loadingFolders")}</p>
 							) : null}
 							{browseError ? (
-								<p className="mt-3 text-xs text-[var(--error)]" role="alert">
+								<p className="mt-3 text-xs text-state-error" role="alert">
 									{browseError}
 								</p>
 							) : null}
 							{browseLoading || browseError ? null : (
 								<ul className="mt-3 max-h-36 space-y-1 overflow-y-auto" aria-label={t("settings:files.folders")}>
 									{browseFolders.length === 0 ? (
-										<li className="text-xs text-[var(--muted)]">{t("settings:files.noSubfolders")}</li>
+										<li className="text-xs text-ink-muted">{t("settings:files.noSubfolders")}</li>
 									) : null}
 									{browseFolders.map((folder) => (
 										<li key={folder.path}>
 											<button
 												type="button"
-												className="w-full rounded px-2 py-1 text-left text-xs text-[var(--text)] hover:bg-[var(--bg-hover)]"
+												className="w-full rounded px-2 py-1 text-left text-xs text-ink hover:bg-raised-2"
 												onClick={() => onChange({ ...state, browsePath: joinPath(state.browsePath, folder.name) })}
 											>
 												{folder.name}
@@ -608,14 +608,14 @@ export function FilesSection(): VNode {
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: The full file browser is intentionally a drag-and-drop target.
 		<div
-			className={`relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 ${dragging ? "bg-[var(--accent-subtle)]" : ""}`}
+			className={`relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 ${dragging ? "bg-lake-wash" : ""}`}
 			onDragEnter={onDragEnter}
 			onDragOver={(event) => event.preventDefault()}
 			onDragLeave={onDragLeave}
 			onDrop={onDrop}
 		>
 			<SectionHeading title={t("settings:nav.items.files")} subtitle={t("settings:files.subtitle")} />
-			<p className="max-w-3xl text-xs leading-relaxed text-[var(--muted)]">
+			<p className="max-w-3xl text-xs leading-relaxed text-ink-muted">
 				<RichText text={t("settings:files.intro")} />
 			</p>
 
@@ -675,19 +675,15 @@ export function FilesSection(): VNode {
 			/>
 
 			<nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={t("settings:files.filePath")}>
-				<button type="button" className="text-[var(--accent)] hover:underline" onClick={() => setCurrentPath("")}>
+				<button type="button" className="text-lake hover:underline" onClick={() => setCurrentPath("")}>
 					{t("settings:nav.items.files")}
 				</button>
 				{breadcrumbParts(currentPath).map((part) => (
 					<span key={part.path} className="flex items-center gap-1">
-						<span className="text-[var(--muted)]" aria-hidden="true">
+						<span className="text-ink-muted" aria-hidden="true">
 							/
 						</span>
-						<button
-							type="button"
-							className="text-[var(--accent)] hover:underline"
-							onClick={() => setCurrentPath(part.path)}
-						>
+						<button type="button" className="text-lake hover:underline" onClick={() => setCurrentPath(part.path)}>
 							{part.label}
 						</button>
 					</span>
@@ -700,51 +696,39 @@ export function FilesSection(): VNode {
 				</div>
 			) : null}
 			{status ? (
-				<div className="text-xs text-[var(--accent)]" role="status" aria-live="polite">
+				<div className="text-xs text-lake" role="status" aria-live="polite">
 					{status}
 				</div>
 			) : null}
 
 			<section
-				className={`min-h-48 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)] ${dragging ? "border-[var(--accent)]" : ""}`}
+				className={`min-h-48 overflow-x-auto rounded-corner-l border border-line bg-raised ${dragging ? "border-lake" : ""}`}
 				aria-label={t("settings:files.filesTable")}
 			>
 				{dragging ? (
-					<div className="pointer-events-none absolute inset-4 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-[var(--accent)] bg-[var(--surface)]/90 text-sm font-medium text-[var(--accent)]">
+					<div className="pointer-events-none absolute inset-4 z-10 flex items-center justify-center rounded-corner-l border-2 border-dashed border-lake bg-raised/90 text-sm font-medium text-lake">
 						{t("settings:files.dropHere")}
 					</div>
 				) : null}
 				<table className="w-full min-w-[720px] border-collapse text-sm">
 					<thead>
-						<tr className="border-b border-[var(--border)] bg-[var(--bg)] text-left text-xs text-[var(--muted)]">
+						<tr className="border-b border-line bg-ground text-left text-xs text-ink-muted">
 							<th className="px-4 py-3 font-medium" aria-sort={ariaSort("name")}>
-								<button
-									type="button"
-									className="font-medium hover:text-[var(--text)]"
-									onClick={() => setSortKey("name")}
-								>
+								<button type="button" className="font-medium hover:text-ink" onClick={() => setSortKey("name")}>
 									{t("settings:files.filename")}
 									<span aria-hidden="true">{sortIndicator("name")}</span>
 									<span className="sr-only">{t("settings:files.sortFilename")}</span>
 								</button>
 							</th>
 							<th className="px-4 py-3 font-medium" aria-sort={ariaSort("modifiedAt")}>
-								<button
-									type="button"
-									className="font-medium hover:text-[var(--text)]"
-									onClick={() => setSortKey("modifiedAt")}
-								>
+								<button type="button" className="font-medium hover:text-ink" onClick={() => setSortKey("modifiedAt")}>
 									{t("settings:files.modified")}
 									<span aria-hidden="true">{sortIndicator("modifiedAt")}</span>
 									<span className="sr-only">{t("settings:files.sortModified")}</span>
 								</button>
 							</th>
 							<th className="px-4 py-3 font-medium" aria-sort={ariaSort("sizeBytes")}>
-								<button
-									type="button"
-									className="font-medium hover:text-[var(--text)]"
-									onClick={() => setSortKey("sizeBytes")}
-								>
+								<button type="button" className="font-medium hover:text-ink" onClick={() => setSortKey("sizeBytes")}>
 									{t("settings:files.size")}
 									<span aria-hidden="true">{sortIndicator("sizeBytes")}</span>
 									<span className="sr-only">{t("settings:files.sortSize")}</span>
@@ -756,14 +740,14 @@ export function FilesSection(): VNode {
 					<tbody>
 						{loading ? (
 							<tr>
-								<td colSpan={4} className="px-4 py-10 text-center text-sm text-[var(--muted)]">
+								<td colSpan={4} className="px-4 py-10 text-center text-sm text-ink-muted">
 									{t("settings:files.loadingFiles")}
 								</td>
 							</tr>
 						) : null}
 						{!loading && displayedEntries.length === 0 ? (
 							<tr>
-								<td colSpan={4} className="px-4 py-10 text-center text-sm text-[var(--muted)]">
+								<td colSpan={4} className="px-4 py-10 text-center text-sm text-ink-muted">
 									{t("settings:files.empty")}
 								</td>
 							</tr>
@@ -773,11 +757,8 @@ export function FilesSection(): VNode {
 							: displayedEntries.map(
 									// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Row controls vary intentionally by entry kind.
 									(entry) => (
-										<tr
-											key={entry.path}
-											className="border-b border-[var(--border)] last:border-0 hover:bg-[var(--bg-hover)]"
-										>
-											<td className="px-4 py-3 font-medium text-[var(--text-strong)]">
+										<tr key={entry.path} className="border-b border-line last:border-0 hover:bg-raised-2">
+											<td className="px-4 py-3 font-medium text-ink-strong">
 												<div className="flex items-center gap-2">
 													<span
 														className={`icon ${entry.kind === "directory" ? "icon-folder" : "icon-document"}`}
@@ -786,7 +767,7 @@ export function FilesSection(): VNode {
 													{entry.kind === "directory" ? (
 														<button
 															type="button"
-															className="text-left hover:text-[var(--accent)] hover:underline"
+															className="text-left hover:text-lake hover:underline"
 															onClick={() => setCurrentPath(joinPath(currentPath, entry.name))}
 														>
 															{entry.name}
@@ -794,7 +775,7 @@ export function FilesSection(): VNode {
 													) : entry.kind === "file" ? (
 														<button
 															type="button"
-															className="text-left hover:text-[var(--accent)] hover:underline"
+															className="text-left hover:text-lake hover:underline"
 															onClick={() => void startDownload(entry)}
 														>
 															{entry.name}
@@ -804,10 +785,10 @@ export function FilesSection(): VNode {
 													)}
 												</div>
 											</td>
-											<td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--muted)]">
+											<td className="whitespace-nowrap px-4 py-3 text-xs text-ink-muted">
 												{formatDateTime(entry.modifiedAt)}
 											</td>
-											<td className="whitespace-nowrap px-4 py-3 text-xs text-[var(--muted)]">
+											<td className="whitespace-nowrap px-4 py-3 text-xs text-ink-muted">
 												{entry.kind === "directory" ? "-" : formatBytes(entry.sizeBytes)}
 											</td>
 											<td className="px-4 py-3">

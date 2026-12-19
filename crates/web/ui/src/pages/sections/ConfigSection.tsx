@@ -135,15 +135,15 @@ export function GraphqlSection(): VNode {
 					maxWidth: "900px",
 					padding: "12px 14px",
 					borderRadius: "8px",
-					border: "1px solid var(--border)",
-					background: "var(--surface)",
+					border: "1px solid var(--line)",
+					background: "var(--raised)",
 				}}
 			>
 				<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
 					<div>
-						<div className="text-sm font-medium text-[var(--text-strong)]">{t("settings:config.graphqlServer")}</div>
+						<div className="text-sm font-medium text-ink-strong">{t("settings:config.graphqlServer")}</div>
 						{enabled ? (
-							<div className="text-xs text-[var(--muted)]" style={{ marginTop: "8px" }}>
+							<div className="text-xs text-ink-muted" style={{ marginTop: "8px" }}>
 								<div>
 									{t("settings:config.httpEndpoint")} <code>{httpEndpoint}</code>
 								</div>
@@ -165,24 +165,24 @@ export function GraphqlSection(): VNode {
 					</label>
 				</div>
 				{saving ? (
-					<div className="text-xs text-[var(--muted)]" style={{ marginTop: "8px" }}>
+					<div className="text-xs text-ink-muted" style={{ marginTop: "8px" }}>
 						{t("onboarding:remote.applying")}
 					</div>
 				) : null}
 				{msg ? (
-					<div className="text-xs text-[var(--ok)]" style={{ marginTop: "8px" }}>
+					<div className="text-xs text-state-ok" style={{ marginTop: "8px" }}>
 						{msg}
 					</div>
 				) : null}
 				{err ? (
-					<div className="text-xs text-[var(--error)]" style={{ marginTop: "8px" }}>
+					<div className="text-xs text-state-error" style={{ marginTop: "8px" }}>
 						{err}
 					</div>
 				) : null}
 			</div>
 
 			{enabled ? (
-				<div className="flex-1 min-h-0 overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)]">
+				<div className="flex-1 min-h-0 overflow-hidden rounded-corner-m border border-line bg-raised">
 					<iframe
 						src="/graphql"
 						className="h-full w-full border-0"
@@ -382,7 +382,7 @@ export function ConfigSection(): VNode {
 	if (configLoading) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:config.title")}</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("settings:config.title")}</h2>
 				<Loading />
 			</div>
 		);
@@ -390,20 +390,20 @@ export function ConfigSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:config.title")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ maxWidth: "700px", margin: 0 }}>
+			<h2 className="text-lg font-medium text-ink-strong">{t("settings:config.title")}</h2>
+			<p className="text-xs text-ink-muted leading-relaxed" style={{ maxWidth: "700px", margin: 0 }}>
 				{t("settings:config.descriptionShort")}{" "}
 				<a
 					href="https://antre-ai.github.io/docs/configuration"
 					target="_blank"
 					rel="noopener"
-					style={{ color: "var(--accent)", textDecoration: "underline" }}
+					style={{ color: "var(--lake)", textDecoration: "underline" }}
 				>
 					{t("settings:config.viewDocs")}
 				</a>
 			</p>
 			{configPath ? (
-				<div className="text-xs text-[var(--muted)]" style={{ fontFamily: "var(--font-mono)" }}>
+				<div className="text-xs text-ink-muted" style={{ fontFamily: "var(--font-code)" }}>
 					<span style={{ opacity: 0.7 }}>{t("settings:config.fileLabel")}</span> {configPath}
 				</div>
 			) : null}
@@ -417,7 +417,7 @@ export function ConfigSection(): VNode {
 							width: "100%",
 							minHeight: "320px",
 							resize: "vertical",
-							fontFamily: "var(--font-mono)",
+							fontFamily: "var(--font-code)",
 							fontSize: ".78rem",
 							lineHeight: 1.5,
 							whiteSpace: "pre",
@@ -450,7 +450,7 @@ export function ConfigSection(): VNode {
 						</div>
 						<ul style={{ margin: 0, paddingLeft: "16px" }}>
 							{warnings.map((w, i) => (
-								<li key={i} className="text-xs text-[var(--muted)]" style={{ margin: "4px 0" }}>
+								<li key={i} className="text-xs text-ink-muted" style={{ margin: "4px 0" }}>
 									{w}
 								</li>
 							))}
@@ -502,27 +502,32 @@ export function ConfigSection(): VNode {
 				</div>
 
 				{msg ? (
-					<div className="text-xs" style={{ marginTop: "8px", color: "var(--accent)" }}>
+					<div className="text-xs" style={{ marginTop: "8px", color: "var(--lake)" }}>
 						{msg}
 					</div>
 				) : null}
 				{err ? (
 					<div
 						className="text-xs"
-						style={{ marginTop: "8px", color: "var(--error)", whiteSpace: "pre-wrap", fontFamily: "var(--font-mono)" }}
+						style={{
+							marginTop: "8px",
+							color: "var(--state-error)",
+							whiteSpace: "pre-wrap",
+							fontFamily: "var(--font-code)",
+						}}
 					>
 						{err}
 					</div>
 				) : null}
 				{restarting ? (
-					<div className="text-xs text-[var(--muted)]" style={{ marginTop: "8px" }}>
+					<div className="text-xs text-ink-muted" style={{ marginTop: "8px" }}>
 						{t("settings:config.autoReloadHint")}
 					</div>
 				) : null}
 			</form>
 
-			<div style={{ maxWidth: "800px", marginTop: "8px", paddingTop: "16px", borderTop: "1px solid var(--border)" }}>
-				<p className="text-xs text-[var(--muted)] leading-relaxed">
+			<div style={{ maxWidth: "800px", marginTop: "8px", paddingTop: "16px", borderTop: "1px solid var(--line)" }}>
+				<p className="text-xs text-ink-muted leading-relaxed">
 					<strong>{t("settings:config.tipLabel")}</strong> {t("settings:config.templateTip")}
 				</p>
 			</div>
@@ -557,13 +562,13 @@ function DeleteAllSessionsCard(): VNode {
 				maxWidth: "800px",
 				marginTop: "16px",
 				paddingTop: "16px",
-				borderTop: "1px solid var(--border)",
+				borderTop: "1px solid var(--line)",
 			}}
 		>
-			<div className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "6px" }}>
+			<div className="text-sm font-medium text-ink-strong" style={{ marginBottom: "6px" }}>
 				{t("settings:security.dangerZone")}
 			</div>
-			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 10px" }}>
+			<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: "0 0 10px" }}>
 				{t("settings:config.deleteSessionsHint")}
 			</p>
 			<button

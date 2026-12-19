@@ -351,7 +351,7 @@ function SessionItem({
 					)}
 					{showAgentBadge && (
 						<span
-							className="text-[10px] text-[var(--muted)] border border-[var(--border)] rounded px-1 py-0 ml-1"
+							className="text-[10px] text-ink-muted border border-line rounded px-1 py-0 ml-1"
 							title={`Agent: ${agentName}`}
 						>
 							@{agentName}

@@ -110,7 +110,7 @@ test.describe("Settings > Phone", () => {
 		await mockPhoneProviders(page, providers);
 
 		const telnyxCard = page
-			.locator("div.rounded-lg")
+			.locator("div.rounded-corner-l")
 			.filter({ has: page.getByText("Telnyx", { exact: true }) })
 			.first();
 		await telnyxCard.getByRole("button", { name: "Set up credentials", exact: true }).click();

@@ -85,14 +85,14 @@ function PathInput(props: PathInputProps): VNode {
 
 	return (
 		<div className="project-dir-group">
-			<div className="text-xs text-[var(--muted)] mb-1">{t("projects:pathInput.directory")}</div>
+			<div className="text-xs text-ink-muted mb-1">{t("projects:pathInput.directory")}</div>
 			<div className="flex gap-2 items-center">
 				<input
 					ref={inputRef}
 					type="text"
 					className="provider-key-input flex-1"
 					placeholder={t("projects:pathInput.placeholder")}
-					style={{ fontFamily: "var(--font-mono)" }}
+					style={{ fontFamily: "var(--font-code)" }}
 					onInput={onInput}
 				/>
 				<button
@@ -177,14 +177,14 @@ function ProjectEditForm(props: ProjectEditFormProps): VNode {
 	): VNode {
 		return (
 			<div className="project-edit-group">
-				<div className="text-xs text-[var(--muted)] project-edit-label">{label}</div>
+				<div className="text-xs text-ink-muted project-edit-label">{label}</div>
 				<input
 					ref={ref}
 					type="text"
 					className="provider-key-input"
 					value={value || ""}
 					placeholder={placeholder || ""}
-					style={mono ? { fontFamily: "var(--font-mono)", width: "100%" } : { width: "100%" }}
+					style={mono ? { fontFamily: "var(--font-code)", width: "100%" } : { width: "100%" }}
 				/>
 			</div>
 		);
@@ -195,7 +195,7 @@ function ProjectEditForm(props: ProjectEditFormProps): VNode {
 			{field(t("projects:editForm.label"), labelRef, p.label, t("projects:editForm.labelPlaceholder"))}
 			{field(t("projects:editForm.directory"), dirRef, p.directory, t("projects:editForm.directoryPlaceholder"), true)}
 			<div className="project-edit-group">
-				<div className="text-xs text-[var(--muted)] project-edit-label">{t("projects:editForm.systemPrompt")}</div>
+				<div className="text-xs text-ink-muted project-edit-label">{t("projects:editForm.systemPrompt")}</div>
 				<textarea
 					ref={promptRef}
 					className="provider-key-input"
@@ -227,7 +227,7 @@ function ProjectEditForm(props: ProjectEditFormProps): VNode {
 				true,
 			)}
 			<div className="project-edit-group">
-				<div className="text-xs text-[var(--muted)] project-edit-label">{t("projects:editForm.sandboxImage")}</div>
+				<div className="text-xs text-ink-muted project-edit-label">{t("projects:editForm.sandboxImage")}</div>
 				<input
 					ref={imageRef}
 					type="text"
@@ -235,7 +235,7 @@ function ProjectEditForm(props: ProjectEditFormProps): VNode {
 					list="project-image-list"
 					value={p.sandbox_image || ""}
 					placeholder={t("projects:editForm.sandboxImagePlaceholder")}
-					style={{ width: "100%", fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
+					style={{ width: "100%", fontFamily: "var(--font-code)", fontSize: ".8rem" }}
 				/>
 				<datalist id="project-image-list">
 					{cachedImages.value.map((img) => (
@@ -245,11 +245,11 @@ function ProjectEditForm(props: ProjectEditFormProps): VNode {
 			</div>
 			<label style={{ marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
 				<input ref={wtRef} type="checkbox" defaultChecked={p.auto_worktree} />
-				<span className="text-xs text-[var(--text)]">{t("projects:editForm.autoWorktree")}</span>
+				<span className="text-xs text-ink">{t("projects:editForm.autoWorktree")}</span>
 			</label>
 			<label style={{ marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
 				<input ref={indexRef} type="checkbox" defaultChecked={p.code_index_enabled !== false} />
-				<span className="text-xs text-[var(--text)]">{t("projects:editForm.codeIndex")}</span>
+				<span className="text-xs text-ink">{t("projects:editForm.codeIndex")}</span>
 			</label>
 			<div style={{ display: "flex", gap: "8px" }}>
 				<button className="provider-btn" onClick={onSave}>
@@ -297,8 +297,8 @@ function ProjectCard(props: ProjectCardProps): VNode {
 				<div
 					style={{
 						fontSize: ".72rem",
-						color: "var(--muted)",
-						fontFamily: "var(--font-mono)",
+						color: "var(--ink-muted)",
+						fontFamily: "var(--font-code)",
 						whiteSpace: "nowrap",
 						overflow: "hidden",
 						textOverflow: "ellipsis",
@@ -308,7 +308,7 @@ function ProjectCard(props: ProjectCardProps): VNode {
 					{p.directory}
 				</div>
 				{p.system_prompt && (
-					<div style={{ fontSize: ".7rem", color: "var(--muted)", marginTop: "2px", fontStyle: "italic" }}>
+					<div style={{ fontSize: ".7rem", color: "var(--ink-muted)", marginTop: "2px", fontStyle: "italic" }}>
 						{t("projects:card.systemPromptPrefix")}
 						{p.system_prompt.substring(0, 80)}
 						{p.system_prompt.length > 80 ? "..." : ""}
@@ -396,7 +396,7 @@ function ProjectsPageComponent(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("projects:title")}</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("projects:title")}</h2>
 				<button
 					className="provider-btn provider-btn-secondary"
 					onClick={onDetect}
@@ -414,16 +414,16 @@ function ProjectsPageComponent(): VNode {
 					{clearing.value ? t("projects:clearing") : t("projects:clearAll")}
 				</button>
 			</div>
-			<p className="text-xs text-[var(--muted)] max-w-form">{t("projects:clearAllHint")}</p>
-			<p className="text-sm text-[var(--muted)]" style={{ maxWidth: "600px", margin: 0 }}>
+			<p className="text-xs text-ink-muted max-w-form">{t("projects:clearAllHint")}</p>
+			<p className="text-sm text-ink-muted" style={{ maxWidth: "600px", margin: 0 }}>
 				{t("projects:description")}
 			</p>
-			<p className="text-sm text-[var(--muted)]" style={{ maxWidth: "600px", margin: 0 }}>
+			<p className="text-sm text-ink-muted" style={{ maxWidth: "600px", margin: 0 }}>
 				<RichText
 					text={t("projects:autoDetectHint")}
 					tags={{
 						code: (children, key) => (
-							<code key={key} className="font-mono text-xs">
+							<code key={key} className="font-code text-xs">
 								{children}
 							</code>
 						),
@@ -435,7 +435,7 @@ function ProjectsPageComponent(): VNode {
 			</div>
 			<div style={{ maxWidth: "600px", marginTop: "8px" }}>
 				{list.length === 0 && (
-					<div className="text-sm text-[var(--muted)]" style={{ padding: "12px 0" }}>
+					<div className="text-sm text-ink-muted" style={{ padding: "12px 0" }}>
 						{t("projects:noProjectsConfigured")}
 					</div>
 				)}

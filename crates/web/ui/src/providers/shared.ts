@@ -143,7 +143,7 @@ export function createValidationProgress(form: HTMLElement, marginClass?: string
 	wrapper.appendChild(progress);
 
 	const progressText = document.createElement("div");
-	progressText.className = "text-xs text-[var(--muted)]";
+	progressText.className = "text-xs text-ink-muted";
 	progressText.textContent = VALIDATION_HINT_TEXT;
 	wrapper.appendChild(progressText);
 

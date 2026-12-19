@@ -22,13 +22,13 @@ export function AppearanceSection(): VNode {
 			<SectionHeading title={t("appearance.title")} />
 			<div className="max-w-form flex flex-col gap-2">
 				<SubHeading title={t("appearance.theme")} />
-				<p className="text-xs text-[var(--muted)] m-0">{t("appearance.themeHint")}</p>
+				<p className="text-xs text-ink-muted m-0">{t("appearance.themeHint")}</p>
 				<fieldset className="grid grid-cols-3 gap-2 border-0 p-0 m-0">
 					<legend className="sr-only">{t("appearance.theme")}</legend>
 					{MODES.map(({ mode, icon }) => (
 						<label
 							key={mode}
-							className={`backend-card items-center gap-1.5 text-[var(--text)]${current === mode ? " selected" : ""}`}
+							className={`backend-card items-center gap-1.5 text-ink${current === mode ? " selected" : ""}`}
 						>
 							<input
 								type="radio"

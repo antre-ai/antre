@@ -64,7 +64,7 @@ function AccountSelector({ accounts, accountId, disabled, onChange }: AccountSel
 	const { t } = useTranslation("connectors");
 	return (
 		<fieldset className="mb-3" disabled={disabled}>
-			<legend className="mb-2 text-xs text-[var(--muted)]">{t("datasets.account")}</legend>
+			<legend className="mb-2 text-xs text-ink-muted">{t("datasets.account")}</legend>
 			<div className="grid gap-2 sm:grid-cols-2">
 				{accounts.map((account) => (
 					<button
@@ -74,8 +74,8 @@ function AccountSelector({ accounts, accountId, disabled, onChange }: AccountSel
 						className={`backend-card ${accountId === account.id ? "selected" : ""} block w-full p-3 text-left`}
 						onClick={() => onChange(account.id)}
 					>
-						<div className="text-sm font-medium text-[var(--text)]">{account.name}</div>
-						<div className="mt-1 text-xs text-[var(--muted)]">
+						<div className="text-sm font-medium text-ink">{account.name}</div>
+						<div className="mt-1 text-xs text-ink-muted">
 							{account.kind === "caldav"
 								? account.username
 								: account.kind === "channel_history"
@@ -125,37 +125,34 @@ function DraftPreview({ preview, compiled }: DraftPreviewProps): VNode {
 	].filter((projection): projection is string => projection !== null);
 
 	return (
-		<section
-			className="mb-3 rounded border border-[var(--border)] bg-[var(--surface)] p-3"
-			aria-label={t("datasets.previewDraft")}
-		>
+		<section className="mb-3 rounded border border-line bg-raised p-3" aria-label={t("datasets.previewDraft")}>
 			<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-				<div className="text-sm font-medium text-[var(--text-strong)]">{t("datasets.previewDraft")}</div>
+				<div className="text-sm font-medium text-ink-strong">{t("datasets.previewDraft")}</div>
 				{compiled ? <Badge label={t("datasets.readyToSave")} variant="configured" /> : null}
 			</div>
-			<p className="mb-3 text-sm text-[var(--text)]">{preview.summary}</p>
+			<p className="mb-3 text-sm text-ink">{preview.summary}</p>
 			<dl className="grid gap-x-4 gap-y-2 text-xs sm:grid-cols-[9rem_1fr]">
-				<dt className="text-[var(--muted)]">{t("datasets.previewName")}</dt>
-				<dd className="break-words text-[var(--text)]">{draft.name}</dd>
-				<dt className="text-[var(--muted)]">{t("datasets.previewCalendars")}</dt>
-				<dd className="break-words text-[var(--text)]">{calendars}</dd>
-				<dt className="text-[var(--muted)]">{t("datasets.previewDates")}</dt>
-				<dd className="text-[var(--text)]">{dates}</dd>
-				<dt className="text-[var(--muted)]">{t("datasets.previewAccepted")}</dt>
-				<dd className="text-[var(--text)]">
+				<dt className="text-ink-muted">{t("datasets.previewName")}</dt>
+				<dd className="break-words text-ink">{draft.name}</dd>
+				<dt className="text-ink-muted">{t("datasets.previewCalendars")}</dt>
+				<dd className="break-words text-ink">{calendars}</dd>
+				<dt className="text-ink-muted">{t("datasets.previewDates")}</dt>
+				<dd className="text-ink">{dates}</dd>
+				<dt className="text-ink-muted">{t("datasets.previewAccepted")}</dt>
+				<dd className="text-ink">
 					{filters.acceptedByAccount ? t("datasets.acceptedOnly") : t("datasets.anyAcceptance")}
 				</dd>
-				<dt className="text-[var(--muted)]">{t("datasets.previewSchedule")}</dt>
-				<dd className="text-[var(--text)]">
+				<dt className="text-ink-muted">{t("datasets.previewSchedule")}</dt>
+				<dd className="text-ink">
 					{draft.scheduleMinutes ? t("datasets.everyMinutes", { count: draft.scheduleMinutes }) : t("datasets.manual")}
 				</dd>
-				<dt className="text-[var(--muted)]">{t("datasets.previewProjections")}</dt>
-				<dd className="text-[var(--text)]">{projections.join(", ") || t("datasets.none")}</dd>
-				<dt className="text-[var(--muted)]">{t("datasets.previewEnabled")}</dt>
-				<dd className="text-[var(--text)]">{draft.enabled ? t("status.enabled") : t("status.disabled")}</dd>
+				<dt className="text-ink-muted">{t("datasets.previewProjections")}</dt>
+				<dd className="text-ink">{projections.join(", ") || t("datasets.none")}</dd>
+				<dt className="text-ink-muted">{t("datasets.previewEnabled")}</dt>
+				<dd className="text-ink">{draft.enabled ? t("status.enabled") : t("status.disabled")}</dd>
 			</dl>
 			{preview.warnings.length > 0 ? (
-				<div className="mt-3 rounded border border-[var(--warning)] p-2 text-xs text-[var(--warning)]" role="status">
+				<div className="mt-3 rounded border border-state-warn p-2 text-xs text-state-warn" role="status">
 					<div className="mb-1 font-medium">{t("datasets.previewWarnings")}</div>
 					<ul className="list-disc space-y-1 pl-4">
 						{preview.warnings.map((warning) => (
@@ -164,7 +161,7 @@ function DraftPreview({ preview, compiled }: DraftPreviewProps): VNode {
 					</ul>
 				</div>
 			) : null}
-			{compiled ? null : <div className="mt-3 text-xs text-[var(--warning)]">{t("datasets.compileRequired")}</div>}
+			{compiled ? null : <div className="mt-3 text-xs text-state-warn">{t("datasets.compileRequired")}</div>}
 		</section>
 	);
 }
@@ -440,7 +437,7 @@ function DatasetFormModal({ accounts, dataset, onClose, onSaved }: DatasetFormMo
 				/>
 				{channelHistory ? (
 					<>
-						<div className="mb-3 rounded border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--muted)]">
+						<div className="mb-3 rounded border border-line bg-ground p-3 text-xs text-ink-muted">
 							{t("datasets.channelHelp")}
 						</div>
 						<TextField
@@ -489,7 +486,7 @@ function DatasetFormModal({ accounts, dataset, onClose, onSaved }: DatasetFormMo
 							/>
 						</div>
 						<fieldset className="mb-2">
-							<legend className="mb-2 text-xs text-[var(--muted)]">{t("datasets.projections")}</legend>
+							<legend className="mb-2 text-xs text-ink-muted">{t("datasets.projections")}</legend>
 							<div className="flex flex-wrap gap-4">
 								<CheckboxField label={t("datasets.jsonl")} checked={jsonl} onChange={setJsonl} />
 								<CheckboxField label={t("datasets.markdown")} checked={markdown} onChange={setMarkdown} />
@@ -499,7 +496,7 @@ function DatasetFormModal({ accounts, dataset, onClose, onSaved }: DatasetFormMo
 					</>
 				) : emailDataset ? (
 					<>
-						<div className="mb-3 rounded border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--muted)]">
+						<div className="mb-3 rounded border border-line bg-ground p-3 text-xs text-ink-muted">
 							{t("datasets.emailHelp")}
 						</div>
 						<TextField
@@ -552,7 +549,7 @@ function DatasetFormModal({ accounts, dataset, onClose, onSaved }: DatasetFormMo
 						</div>
 						<CheckboxField label={t("datasets.includeBodies")} checked={includeBodies} onChange={setIncludeBodies} />
 						<fieldset className="mb-2">
-							<legend className="mb-2 text-xs text-[var(--muted)]">{t("datasets.projections")}</legend>
+							<legend className="mb-2 text-xs text-ink-muted">{t("datasets.projections")}</legend>
 							<div className="flex flex-wrap gap-4">
 								<CheckboxField label={t("datasets.jsonl")} checked={jsonl} onChange={setJsonl} />
 								<CheckboxField label={t("datasets.markdown")} checked={markdown} onChange={setMarkdown} />
@@ -575,17 +572,15 @@ function DatasetFormModal({ accounts, dataset, onClose, onSaved }: DatasetFormMo
 							rows={5}
 							required
 						/>
-						<div className="mb-3 rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--muted)]">
-							<div className="mb-1 font-medium text-[var(--text)]">{t("datasets.examples")}</div>
+						<div className="mb-3 rounded border border-line bg-ground px-3 py-2 text-xs text-ink-muted">
+							<div className="mb-1 font-medium text-ink">{t("datasets.examples")}</div>
 							<ul className="list-disc space-y-1 pl-4">
 								<li>{t("datasets.exampleAll")}</li>
 								<li>{t("datasets.exampleFiltered")}</li>
 							</ul>
 						</div>
-						<details className="mb-3 rounded border border-[var(--border)] bg-[var(--bg)] p-3">
-							<summary className="cursor-pointer text-sm font-medium text-[var(--text)]">
-								{t("datasets.advanced")}
-							</summary>
+						<details className="mb-3 rounded border border-line bg-ground p-3">
+							<summary className="cursor-pointer text-sm font-medium text-ink">{t("datasets.advanced")}</summary>
 							<TextAreaField
 								id="connector-dataset-overrides"
 								label={t("datasets.overrides")}
@@ -668,18 +663,18 @@ function PreviewModal({ dataset, onClose }: PreviewModalProps): VNode {
 	return (
 		<Modal show={true} onClose={onClose} title={t("datasets.previewTitle")}>
 			<div className="flex flex-col gap-3">
-				<div className="text-xs text-[var(--muted)]">{dataset.name}</div>
+				<div className="text-xs text-ink-muted">{dataset.name}</div>
 				{items || error ? null : <Loading />}
 				<StatusMessage error={error} />
 				{items?.length === 0 ? <EmptyState message={t("datasets.previewEmpty")} /> : null}
 				<div className="flex max-h-[55vh] flex-col gap-3 overflow-y-auto">
 					{items?.map((item) => (
-						<div key={item.id} className="rounded border border-[var(--border)] bg-[var(--bg)] p-3">
-							<div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+						<div key={item.id} className="rounded border border-line bg-ground p-3">
+							<div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
 								<Badge label={item.kind} />
 								<span>{item.occurredAt || item.updatedAt || item.storedAt}</span>
 							</div>
-							<pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs text-[var(--text)]">
+							<pre className="overflow-x-auto whitespace-pre-wrap break-words font-code text-xs text-ink">
 								{previewJson(item)}
 							</pre>
 						</div>
@@ -737,11 +732,7 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="flex items-center justify-between gap-3">
-				{accounts.length === 0 ? (
-					<div className="text-xs text-[var(--muted)]">{t("datasets.needsAccount")}</div>
-				) : (
-					<span />
-				)}
+				{accounts.length === 0 ? <div className="text-xs text-ink-muted">{t("datasets.needsAccount")}</div> : <span />}
 				<button
 					type="button"
 					className="provider-btn"
@@ -776,11 +767,11 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 									});
 				const canRun = account?.enabled === true && (account.kind !== "caldav" || account.hasPassword);
 				return (
-					<SettingsCard key={dataset.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-lg p-4">
+					<SettingsCard key={dataset.id} className="bg-raised border border-line rounded-corner-l p-4">
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 							<div className="min-w-0">
 								<div className="flex flex-wrap items-center gap-2">
-									<h3 className="text-sm font-medium text-[var(--text-strong)]">{dataset.name}</h3>
+									<h3 className="text-sm font-medium text-ink-strong">{dataset.name}</h3>
 									<Badge
 										label={dataset.enabled ? t("status.enabled") : t("status.disabled")}
 										variant={dataset.enabled ? "configured" : "muted"}
@@ -788,14 +779,14 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 									<Badge label={t("datasets.items", { count: dataset.itemCount })} />
 									{dataset.needsSync ? <Badge label={t("datasets.needsSync")} variant="warning" /> : null}
 								</div>
-								<div className="mt-2 text-xs text-[var(--muted)]">
+								<div className="mt-2 text-xs text-ink-muted">
 									{account?.name || dataset.accountId} ·{" "}
 									{dataset.scheduleMinutes
 										? t("datasets.everyMinutes", { count: dataset.scheduleMinutes })
 										: t("datasets.manual")}{" "}
 									· {scope}
 								</div>
-								<div className="mt-1 text-xs text-[var(--muted)]">
+								<div className="mt-1 text-xs text-ink-muted">
 									{t("datasets.lastSync", {
 										time: dataset.lastSyncAt ? formatDateTime(dataset.lastSyncAt) : t("datasets.never"),
 									})}
@@ -808,7 +799,7 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 									{dataset.projections.markdown ? <Badge label={t("datasets.markdown")} /> : null}
 								</div>
 								{dataset.projectionPath ? (
-									<div className="mt-2 break-all font-mono text-xs text-[var(--muted)]">
+									<div className="mt-2 break-all font-code text-xs text-ink-muted">
 										{t("datasets.outputPath", { path: dataset.projectionPath })}
 									</div>
 								) : null}

@@ -24,8 +24,7 @@ interface FieldProps {
 	onChange: (value: FormValue) => void;
 }
 
-const INPUT_CLASS =
-	"w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-sm text-[var(--text)]";
+const INPUT_CLASS = "w-full rounded-corner-s border border-line bg-raised px-2 py-1 text-sm text-ink";
 
 function inputType(control: FormControl): "number" | "email" | "url" | "date" | "text" {
 	if (control.kind === "number" || control.kind === "integer") return "number";
@@ -158,7 +157,7 @@ export function ElicitationCard({ pending, question, expired, countdown }: Elici
 							idPrefix={idPrefix}
 							onChange={(value) => setValues({ ...values, [control.name]: value })}
 						/>
-						{control.description ? <div className="text-xs text-[var(--muted)]">{control.description}</div> : null}
+						{control.description ? <div className="text-xs text-ink-muted">{control.description}</div> : null}
 					</div>
 				))
 			) : (
@@ -166,7 +165,7 @@ export function ElicitationCard({ pending, question, expired, countdown }: Elici
 					<span className="question-field-label">{t("questions.jsonLabel")}</span>
 					<textarea
 						id={`${idPrefix}-json`}
-						className={`${INPUT_CLASS} font-mono`}
+						className={`${INPUT_CLASS} font-code`}
 						rows={4}
 						value={json}
 						disabled={disabled}

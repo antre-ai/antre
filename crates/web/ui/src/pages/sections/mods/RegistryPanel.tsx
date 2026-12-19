@@ -82,14 +82,14 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 					{listing ? t("mods:registry.refresh") : t("mods:registry.browse")}
 				</button>
 			</div>
-			<span className="text-xs text-[var(--muted)]">{t("mods:registry.hint")}</span>
+			<span className="text-xs text-ink-muted">{t("mods:registry.hint")}</span>
 			{error ? (
-				<span role="alert" className="text-xs text-[var(--error)]">
+				<span role="alert" className="text-xs text-state-error">
 					{error}
 				</span>
 			) : null}
 			{listing?.index.stale ? (
-				<span role="alert" className="text-xs text-[var(--error)]">
+				<span role="alert" className="text-xs text-state-error">
 					{t("mods:registry.stale", { expires: listing.index.expires })}
 				</span>
 			) : null}
@@ -108,21 +108,19 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 			))}
 			{listing ? (
 				<ul className="flex flex-col gap-2 list-none p-0 m-0">
-					{listing.mods.length === 0 ? (
-						<li className="text-sm text-[var(--muted)]">{t("mods:registry.empty")}</li>
-					) : null}
+					{listing.mods.length === 0 ? <li className="text-sm text-ink-muted">{t("mods:registry.empty")}</li> : null}
 					{listing.mods.map((entry) => (
 						<li key={entry.id} className="mods-registry-entry flex items-start gap-2" data-mod-id={entry.id}>
 							<div className="flex flex-col gap-0.5 flex-1 min-w-0">
 								<div className="flex items-center gap-2 flex-wrap">
 									<span className="text-sm font-medium">{entry.name}</span>
 									<span className="an-badge an-badge--outline">{t(`mods:trust.${entry.tier}`)}</span>
-									<span className="text-xs text-[var(--muted)] font-mono">
+									<span className="text-xs text-ink-muted font-code">
 										{entry.id} {entry.latest.version}
 									</span>
 								</div>
-								{entry.description ? <span className="text-xs text-[var(--muted)]">{entry.description}</span> : null}
-								<span className="text-xs text-[var(--muted)]">
+								{entry.description ? <span className="text-xs text-ink-muted">{entry.description}</span> : null}
+								<span className="text-xs text-ink-muted">
 									{entry.signer.sigstore
 										? t("mods:registry.sigstore", { repository: entry.signer.sigstore.repository })
 										: t("mods:registry.minisign")}

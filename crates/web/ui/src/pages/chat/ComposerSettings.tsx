@@ -151,7 +151,7 @@ function ComposerSettings() {
 				<span className="truncate">{label}</span>
 				{fast ? (
 					<span
-						className="icon icon-sm icon-bolt shrink-0 text-[var(--accent)]"
+						className="icon icon-sm icon-bolt shrink-0 text-lake"
 						role="img"
 						aria-label={t("chat:fastMode.label")}
 					/>

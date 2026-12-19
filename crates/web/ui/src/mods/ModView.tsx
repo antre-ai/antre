@@ -37,10 +37,10 @@ const BADGE_TONES: Record<Tone, string> = {
 
 const TEXT_TONES: Record<Tone, string> = {
 	neutral: "",
-	info: "text-[var(--accent)]",
-	success: "text-[var(--ok,var(--accent))]",
-	warning: "text-[var(--warn,var(--text))]",
-	danger: "text-[var(--error)]",
+	info: "text-lake",
+	success: "text-[var(--state-ok,var(--lake))]",
+	warning: "text-[var(--state-warn,var(--ink))]",
+	danger: "text-state-error",
 };
 
 const BUTTON_TONES: Record<Tone, string> = {
@@ -117,7 +117,7 @@ function FormNode({ node, ctx }: { node: Extract<ViewNode, { type: "form" }>; ct
 
 function Field({ label, children }: { label: string; children: ComponentChildren }): VNode {
 	return (
-		<label className="flex flex-col gap-1 text-xs text-[var(--muted)]">
+		<label className="flex flex-col gap-1 text-xs text-ink-muted">
 			<span>{label}</span>
 			{children}
 		</label>
@@ -152,7 +152,7 @@ function TextFieldNode({ node, ctx }: { node: Extract<ViewNode, { type: "textFie
 function ToggleNode({ node, ctx }: { node: Extract<ViewNode, { type: "toggle" }>; ctx: Ctx }): VNode {
 	const [checked, setChecked] = useState(Boolean(node.value));
 	return (
-		<label className="flex items-center gap-2 text-sm text-[var(--text)]">
+		<label className="flex items-center gap-2 text-sm text-ink">
 			<input
 				type="checkbox"
 				className="an-check"
@@ -214,14 +214,14 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 		case "section":
 			return node.collapsible ? (
 				<details open className="flex flex-col gap-2">
-					<summary className="text-sm font-medium text-[var(--text-strong)] cursor-pointer">{node.title}</summary>
+					<summary className="text-sm font-medium text-ink-strong cursor-pointer">{node.title}</summary>
 					<div className="flex flex-col gap-2 mt-2">
 						<Children nodes={node.children} ctx={ctx} />
 					</div>
 				</details>
 			) : (
 				<section className="flex flex-col gap-2">
-					<h3 className="text-sm font-medium text-[var(--text-strong)] m-0">{node.title}</h3>
+					<h3 className="text-sm font-medium text-ink-strong m-0">{node.title}</h3>
 					<Children nodes={node.children} ctx={ctx} />
 				</section>
 			);
@@ -229,11 +229,7 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 			return <hr className="an-hr" />;
 		case "text": {
 			const emphasis =
-				node.emphasis === "strong"
-					? "font-medium text-[var(--text-strong)]"
-					: node.emphasis === "muted"
-						? "text-[var(--muted)]"
-						: "";
+				node.emphasis === "strong" ? "font-medium text-ink-strong" : node.emphasis === "muted" ? "text-ink-muted" : "";
 			return (
 				<p className={`text-sm m-0 whitespace-pre-wrap break-words ${emphasis} ${TEXT_TONES[node.tone ?? "neutral"]}`}>
 					{node.text}
@@ -255,7 +251,7 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 		case "progress":
 			return (
 				<div className="flex flex-col gap-1">
-					{node.label ? <span className="text-xs text-[var(--muted)]">{node.label}</span> : null}
+					{node.label ? <span className="text-xs text-ink-muted">{node.label}</span> : null}
 					<progress className="w-full" max={1} value={node.value} />
 				</div>
 			);
@@ -264,7 +260,7 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 				<dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm m-0">
 					{node.items.map((item, index) => (
 						<Fragment key={`${item.label}-${index}`}>
-							<dt className="text-[var(--muted)]">{item.label}</dt>
+							<dt className="text-ink-muted">{item.label}</dt>
 							<dd className="m-0 break-words">{item.value}</dd>
 						</Fragment>
 					))}
@@ -310,7 +306,7 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 				<img src={node.src} alt={node.alt} className="max-w-full rounded" />
 			) : null;
 		case "empty":
-			return <div className="an-empty text-sm text-[var(--muted)]">{node.text}</div>;
+			return <div className="an-empty text-sm text-ink-muted">{node.text}</div>;
 		case "button":
 			return (
 				<button
@@ -334,7 +330,7 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 			return (
 				<a
 					href={node.href}
-					className="text-sm text-[var(--accent)] underline"
+					className="text-sm text-lake underline"
 					rel="noopener noreferrer"
 					onClick={(event) => {
 						event.preventDefault();
@@ -357,7 +353,7 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 
 function Unsupported({ original, modName }: { original: string; modName: string }): VNode {
 	return (
-		<div className="mod-view-unsupported text-xs text-[var(--muted)] border border-dashed border-[var(--border)] rounded px-2 py-1">
+		<div className="mod-view-unsupported text-xs text-ink-muted border border-dashed border-line rounded px-2 py-1">
 			{t("mods:view.unsupported", { mod: modName, type: original })}
 		</div>
 	);

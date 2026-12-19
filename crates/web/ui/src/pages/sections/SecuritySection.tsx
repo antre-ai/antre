@@ -443,7 +443,7 @@ export function SecuritySection(): VNode {
 	if (authLoading) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("security.authentication")}</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("security.authentication")}</h2>
 				<Loading />
 			</div>
 		);
@@ -452,18 +452,18 @@ export function SecuritySection(): VNode {
 	if (authDisabled && !localhostOnly) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("security.authentication")}</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("security.authentication")}</h2>
 				<div
 					style={{
 						maxWidth: "600px",
 						padding: "12px 16px",
 						borderRadius: "6px",
-						border: "1px solid var(--error)",
-						background: "color-mix(in srgb, var(--error) 5%, transparent)",
+						border: "1px solid var(--state-error)",
+						background: "color-mix(in srgb, var(--state-error) 5%, transparent)",
 					}}
 				>
-					<strong style={{ color: "var(--error)" }}>{t("security.authDisabled")}</strong>
-					<p className="text-xs text-[var(--muted)]" style={{ margin: "8px 0 0" }}>
+					<strong style={{ color: "var(--state-error)" }}>{t("security.authDisabled")}</strong>
+					<p className="text-xs text-ink-muted" style={{ margin: "8px 0 0" }}>
 						{t("security.authDisabledWarning")}
 					</p>
 					<button
@@ -483,7 +483,7 @@ export function SecuritySection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("security.authentication")}</h2>
+			<h2 className="text-lg font-medium text-ink-strong">{t("security.authentication")}</h2>
 
 			{authDisabled && localhostOnly ? (
 				<div
@@ -491,12 +491,12 @@ export function SecuritySection(): VNode {
 						maxWidth: "600px",
 						padding: "12px 16px",
 						borderRadius: "6px",
-						border: "1px solid var(--error)",
-						background: "color-mix(in srgb, var(--error) 5%, transparent)",
+						border: "1px solid var(--state-error)",
+						background: "color-mix(in srgb, var(--state-error) 5%, transparent)",
 					}}
 				>
-					<strong style={{ color: "var(--error)" }}>{t("security.authDisabled")}</strong>
-					<p className="text-xs text-[var(--muted)]" style={{ margin: "8px 0 0" }}>
+					<strong style={{ color: "var(--state-error)" }}>{t("security.authDisabled")}</strong>
+					<p className="text-xs text-ink-muted" style={{ margin: "8px 0 0" }}>
 						{t("security.localhostBypassWarning")}
 					</p>
 				</div>
@@ -511,14 +511,14 @@ export function SecuritySection(): VNode {
 
 			{/* Password */}
 			<div style={{ maxWidth: "600px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "8px" }}>
+				<h3 className="text-sm font-medium text-ink-strong" style={{ marginBottom: "8px" }}>
 					{hasPassword ? t("security.changePassword") : t("security.setPasswordTitle")}
 				</h3>
 				<form onSubmit={onChangePw}>
 					<div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px" }}>
 						{hasPassword ? (
 							<div>
-								<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
+								<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
 									{t("security.currentPassword")}
 								</div>
 								<input
@@ -531,7 +531,7 @@ export function SecuritySection(): VNode {
 							</div>
 						) : null}
 						<div>
-							<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
+							<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
 								{hasPassword ? t("security.newPassword") : t("security.passwordLabel")}
 							</div>
 							<input
@@ -544,7 +544,7 @@ export function SecuritySection(): VNode {
 							/>
 						</div>
 						<div>
-							<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
+							<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
 								{hasPassword ? t("security.confirmNewPassword") : t("security.confirmPassword")}
 							</div>
 							<input
@@ -567,12 +567,12 @@ export function SecuritySection(): VNode {
 									: t("security.setPasswordBtn")}
 						</button>
 						{pwMsg ? (
-							<span className="text-xs" style={{ color: "var(--accent)" }}>
+							<span className="text-xs" style={{ color: "var(--lake)" }}>
 								{pwMsg}
 							</span>
 						) : null}
 						{pwErr ? (
-							<span className="text-xs" style={{ color: "var(--error)" }}>
+							<span className="text-xs" style={{ color: "var(--state-error)" }}>
 								{pwErr}
 							</span>
 						) : null}
@@ -584,19 +584,19 @@ export function SecuritySection(): VNode {
 							marginTop: "12px",
 							padding: "12px 16px",
 							borderRadius: "6px",
-							border: "1px solid var(--border)",
-							background: "var(--bg)",
+							border: "1px solid var(--line)",
+							background: "var(--ground)",
 						}}
 					>
-						<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
+						<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
 							{t("security.vaultRecoveryKey")}
 						</div>
 						<code
 							className="select-all break-all"
 							style={{
-								fontFamily: "var(--font-mono)",
+								fontFamily: "var(--font-code)",
 								fontSize: ".8rem",
-								color: "var(--text-strong)",
+								color: "var(--ink-strong)",
 								display: "block",
 								lineHeight: 1.5,
 							}}
@@ -634,7 +634,7 @@ export function SecuritySection(): VNode {
 								</button>
 							) : null}
 						</div>
-						<div className="text-xs" style={{ color: "var(--error)", marginTop: "8px" }}>
+						<div className="text-xs" style={{ color: "var(--state-error)", marginTop: "8px" }}>
 							{t("security.recoveryKeyWarning")}
 						</div>
 					</div>
@@ -642,12 +642,12 @@ export function SecuritySection(): VNode {
 			</div>
 
 			{/* Passkeys */}
-			<div style={{ maxWidth: "600px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "8px" }}>
+			<div style={{ maxWidth: "600px", borderTop: "1px solid var(--line)", paddingTop: "16px" }}>
+				<h3 className="text-sm font-medium text-ink-strong" style={{ marginBottom: "8px" }}>
 					{t("security.passkeys")}
 				</h3>
 				{passkeyOrigins.length > 1 && (
-					<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "8px" }}>
+					<div className="text-xs text-ink-muted" style={{ marginBottom: "8px" }}>
 						{t("security.passkeyOrigins", {
 							origins: passkeyOrigins.map((o) => o.replace(/^https?:\/\//, "")).join(", "),
 						})}
@@ -736,7 +736,7 @@ export function SecuritySection(): VNode {
 							</button>
 						</div>
 						{pkMsg ? (
-							<div className="text-xs text-[var(--muted)]" style={{ marginTop: "6px" }}>
+							<div className="text-xs text-ink-muted" style={{ marginTop: "6px" }}>
 								{pkMsg}
 							</div>
 						) : null}
@@ -745,16 +745,16 @@ export function SecuritySection(): VNode {
 			</div>
 
 			{/* API Keys */}
-			<div style={{ maxWidth: "600px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "4px" }}>
+			<div style={{ maxWidth: "600px", borderTop: "1px solid var(--line)", paddingTop: "16px" }}>
+				<h3 className="text-sm font-medium text-ink-strong" style={{ marginBottom: "4px" }}>
 					{t("security.apiKeys")}
 				</h3>
-				<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 12px" }}>
+				<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: "0 0 12px" }}>
 					{t("security.apiKeysProtocolDescription")
 						.split(/(\b(?:api_key|auth|connect)\b)/g)
 						.map((part, index) =>
 							part === "api_key" || part === "auth" || part === "connect" ? (
-								<code key={`${part}-${index}`} style={{ fontFamily: "var(--font-mono)", fontSize: ".75rem" }}>
+								<code key={`${part}-${index}`} style={{ fontFamily: "var(--font-code)", fontSize: ".75rem" }}>
 									{part}
 								</code>
 							) : (
@@ -771,20 +771,20 @@ export function SecuritySection(): VNode {
 								style={{
 									marginBottom: "12px",
 									padding: "10px 12px",
-									background: "var(--bg)",
-									border: "1px solid var(--border)",
+									background: "var(--ground)",
+									border: "1px solid var(--line)",
 									borderRadius: "6px",
 								}}
 							>
-								<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
+								<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
 									{t("security.apiKeyCopyWarning")}
 								</div>
 								<code
 									style={{
-										fontFamily: "var(--font-mono)",
+										fontFamily: "var(--font-code)",
 										fontSize: ".78rem",
 										wordBreak: "break-all",
-										color: "var(--text-strong)",
+										color: "var(--ink-strong)",
 									}}
 								>
 									{akNew}
@@ -799,14 +799,14 @@ export function SecuritySection(): VNode {
 										name={ak.label}
 										meta={
 											<span style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-												<span style={{ fontFamily: "var(--font-mono)" }}>{ak.key_prefix}...</span>
+												<span style={{ fontFamily: "var(--font-code)" }}>{ak.key_prefix}...</span>
 												<span>
 													<time dateTime={ak.created_at}>{ak.created_at}</time>
 												</span>
 												{ak.scopes ? (
-													<span style={{ color: "var(--accent)" }}>{ak.scopes.join(", ")}</span>
+													<span style={{ color: "var(--lake)" }}>{ak.scopes.join(", ")}</span>
 												) : (
-													<span style={{ color: "var(--accent)" }}>{t("security.fullAccess")}</span>
+													<span style={{ color: "var(--lake)" }}>{t("security.fullAccess")}</span>
 												)}
 											</span>
 										}
@@ -842,12 +842,12 @@ export function SecuritySection(): VNode {
 											rerender();
 										}}
 									/>
-									<span className="text-xs text-[var(--text)]">{t("security.fullAccessAll")}</span>
+									<span className="text-xs text-ink">{t("security.fullAccessAll")}</span>
 								</label>
 							</div>
 							{akFullAccess ? null : (
 								<div style={{ paddingLeft: "20px", display: "flex", flexDirection: "column", gap: "6px" }}>
-									<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "2px" }}>
+									<div className="text-xs text-ink-muted" style={{ marginBottom: "2px" }}>
 										{t("security.selectPermissions")}
 									</div>
 									<label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
@@ -856,8 +856,8 @@ export function SecuritySection(): VNode {
 											checked={akScopes["operator.read"]}
 											onChange={() => toggleScope("operator.read")}
 										/>
-										<span className="text-xs text-[var(--text)]">{t("security.scopeOperatorRead")}</span>
-										<span className="text-xs text-[var(--muted)]">{t("security.scopeOperatorReadDesc")}</span>
+										<span className="text-xs text-ink">{t("security.scopeOperatorRead")}</span>
+										<span className="text-xs text-ink-muted">{t("security.scopeOperatorReadDesc")}</span>
 									</label>
 									<label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
 										<input
@@ -865,8 +865,8 @@ export function SecuritySection(): VNode {
 											checked={akScopes["operator.write"]}
 											onChange={() => toggleScope("operator.write")}
 										/>
-										<span className="text-xs text-[var(--text)]">{t("security.scopeOperatorWrite")}</span>
-										<span className="text-xs text-[var(--muted)]">{t("security.scopeOperatorWriteDesc")}</span>
+										<span className="text-xs text-ink">{t("security.scopeOperatorWrite")}</span>
+										<span className="text-xs text-ink-muted">{t("security.scopeOperatorWriteDesc")}</span>
 									</label>
 									<label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
 										<input
@@ -874,8 +874,8 @@ export function SecuritySection(): VNode {
 											checked={akScopes["operator.approvals"]}
 											onChange={() => toggleScope("operator.approvals")}
 										/>
-										<span className="text-xs text-[var(--text)]">{t("security.scopeOperatorApprovals")}</span>
-										<span className="text-xs text-[var(--muted)]">{t("security.scopeOperatorApprovalsDesc")}</span>
+										<span className="text-xs text-ink">{t("security.scopeOperatorApprovals")}</span>
+										<span className="text-xs text-ink-muted">{t("security.scopeOperatorApprovalsDesc")}</span>
 									</label>
 									<label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
 										<input
@@ -883,8 +883,8 @@ export function SecuritySection(): VNode {
 											checked={akScopes["operator.pairing"]}
 											onChange={() => toggleScope("operator.pairing")}
 										/>
-										<span className="text-xs text-[var(--text)]">{t("security.scopeOperatorPairing")}</span>
-										<span className="text-xs text-[var(--muted)]">{t("security.scopeOperatorPairingDesc")}</span>
+										<span className="text-xs text-ink">{t("security.scopeOperatorPairing")}</span>
+										<span className="text-xs text-ink-muted">{t("security.scopeOperatorPairingDesc")}</span>
 									</label>
 								</div>
 							)}
@@ -911,20 +911,20 @@ export function SecuritySection(): VNode {
 					<div
 						style={{
 							padding: "12px 16px",
-							border: "1px solid var(--error)",
+							border: "1px solid var(--state-error)",
 							borderRadius: "6px",
-							background: "color-mix(in srgb, var(--error) 5%, transparent)",
+							background: "color-mix(in srgb, var(--state-error) 5%, transparent)",
 						}}
 					>
-						<strong className="text-sm" style={{ color: "var(--text-strong)" }}>
+						<strong className="text-sm" style={{ color: "var(--ink-strong)" }}>
 							{t("security.removeAllAuth")}
 						</strong>
-						<p className="text-xs text-[var(--muted)]" style={{ margin: "6px 0 0" }}>
+						<p className="text-xs text-ink-muted" style={{ margin: "6px 0 0" }}>
 							{t("security.removeAllAuthWarning")}
 						</p>
 						{resetConfirm ? (
 							<div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "10px" }}>
-								<span className="text-xs" style={{ color: "var(--error)" }}>
+								<span className="text-xs" style={{ color: "var(--state-error)" }}>
 									{t("security.removeAllAuthConfirm")}
 								</span>
 								<button

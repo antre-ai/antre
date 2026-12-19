@@ -461,10 +461,10 @@ function saveRemoteBackend(backend: string, config: Record<string, unknown>): vo
 }
 
 const STATE_LABELS: Record<string, { label: string; color: string }> = {
-	running: { label: "running", color: "var(--accent)" },
-	stopped: { label: "stopped", color: "var(--muted)" },
-	exited: { label: "exited", color: "var(--muted)" },
-	unknown: { label: "unknown", color: "var(--muted)" },
+	running: { label: "running", color: "var(--lake)" },
+	stopped: { label: "stopped", color: "var(--ink-muted)" },
+	exited: { label: "exited", color: "var(--ink-muted)" },
+	unknown: { label: "unknown", color: "var(--ink-muted)" },
 };
 
 const BACKEND_ICONS: Record<string, string> = {
@@ -512,7 +512,7 @@ function ContainerRow({
 	return (
 		<div className="provider-item flex-col gap-1 mb-1" style={{ alignItems: "stretch" }}>
 			<div className="flex items-center justify-between gap-2 w-full min-w-0">
-				<span className="font-mono text-xs truncate flex-1 text-[var(--text-strong)]" title={c.name}>
+				<span className="font-code text-xs truncate flex-1 text-ink-strong" title={c.name}>
 					{truncateContainerName(c.name)}
 				</span>
 				<span
@@ -524,9 +524,9 @@ function ContainerRow({
 				</span>
 			</div>
 			<div className="flex items-center justify-between gap-2 w-full">
-				<div className="flex items-center gap-2 text-xs text-[var(--muted)]">
+				<div className="flex items-center gap-2 text-xs text-ink-muted">
 					<span title={c.backend}>{backendIcon}</span>
-					<span className="font-mono" title={c.image}>
+					<span className="font-code" title={c.image}>
 						{truncateHash(c.image)}
 					</span>
 					{resources.length > 0 && <span>{resources.join(" \u00b7 ")}</span>}
@@ -534,7 +534,7 @@ function ContainerRow({
 				<div className="flex items-center gap-1">
 					{isRunning && (
 						<button
-							className="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-transparent text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+							className="text-xs px-2 py-0.5 rounded border border-line bg-transparent text-ink-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
 							onClick={() => stopContainer(c.name)}
 							disabled={!sandboxAvailable}
 							title={sandboxAvailable ? t("images:stopContainer") : sandboxDisabledHint()}
@@ -561,7 +561,7 @@ function DiskUsageBar(): VNode | null {
 	if (!du) return null;
 
 	return (
-		<div className="text-xs text-[var(--muted)] flex flex-wrap gap-x-4 gap-y-1 mt-1 mb-2">
+		<div className="text-xs text-ink-muted flex flex-wrap gap-x-4 gap-y-1 mt-1 mb-2">
 			<span>
 				{t("images:diskContainers", {
 					total: du.containers_total,
@@ -588,12 +588,12 @@ function RunningContainersSection(): VNode {
 	return (
 		<div className="max-w-form">
 			<div className="flex items-center gap-3 mb-2">
-				<h3 className="text-sm font-medium text-[var(--text-strong)]">
+				<h3 className="text-sm font-medium text-ink-strong">
 					{t("images:runningContainers")}
 					{list.length > 0 ? ` (${list.length})` : ""}
 				</h3>
 				<button
-					className="text-xs text-[var(--muted)] border border-[var(--border)] px-2 py-0.5 rounded-md hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer bg-transparent"
+					className="text-xs text-ink-muted border border-line px-2 py-0.5 rounded-md hover:text-ink hover:border-line-strong transition-colors cursor-pointer bg-transparent"
 					onClick={restartDaemon}
 					disabled={restarting.value || !sandboxAvailable}
 					title={sandboxAvailable ? t("images:restartDaemon") : sandboxDisabledHint()}
@@ -601,7 +601,7 @@ function RunningContainersSection(): VNode {
 					{restarting.value ? t("settings:config.restarting") : t("settings:config.restartBtn")}
 				</button>
 				<button
-					className="text-xs text-[var(--muted)] border border-[var(--border)] px-2 py-0.5 rounded-md hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer bg-transparent"
+					className="text-xs text-ink-muted border border-line px-2 py-0.5 rounded-md hover:text-ink hover:border-line-strong transition-colors cursor-pointer bg-transparent"
 					onClick={() => {
 						fetchContainers();
 						fetchDiskUsage();
@@ -613,7 +613,7 @@ function RunningContainersSection(): VNode {
 				</button>
 				{list.length > 0 && (
 					<button
-						className="text-xs text-ground border border-[var(--error)] px-2 py-0.5 rounded-md bg-[var(--error)] hover:opacity-80 transition-colors cursor-pointer"
+						className="text-xs text-ground border border-state-error px-2 py-0.5 rounded-md bg-state-error hover:opacity-80 transition-colors cursor-pointer"
 						onClick={cleanAllContainers}
 						disabled={cleaningAll.value || !sandboxAvailable}
 						title={sandboxAvailable ? t("images:cleanAllTitle") : sandboxDisabledHint()}
@@ -625,10 +625,10 @@ function RunningContainersSection(): VNode {
 			<DiskUsageBar />
 			{containerError.value && <div className="alert-error-text mb-2">{containerError.value}</div>}
 			{loadingContainers.value && list.length === 0 && (
-				<div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>
+				<div className="text-xs text-ink-muted">{t("common:status.loading")}</div>
 			)}
 			{!loadingContainers.value && list.length === 0 && (
-				<div className="text-xs text-[var(--muted)]" style={{ padding: "4px 0" }}>
+				<div className="text-xs text-ink-muted" style={{ padding: "4px 0" }}>
 					{t("images:noContainers")}
 				</div>
 			)}
@@ -729,10 +729,10 @@ function SandboxBanner(): VNode | null {
 
 	return (
 		<div className="max-w-form">
-			<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "8px" }}>
+			<h3 className="text-sm font-medium text-ink-strong" style={{ marginBottom: "8px" }}>
 				{t("images:availableBackends")}
 			</h3>
-			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 10px" }}>
+			<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: "0 0 10px" }}>
 				{t("images:availableBackendsHint")}
 			</p>
 
@@ -753,9 +753,9 @@ function SandboxBanner(): VNode | null {
 								key={b.id}
 								className={`rounded-md border px-3 py-1.5 text-xs bg-transparent transition-colors ${b.available ? "cursor-pointer" : "cursor-not-allowed"}`}
 								style={{
-									borderColor: isDefault ? "var(--accent)" : "var(--border)",
-									color: b.available ? (isDefault ? "var(--accent)" : "var(--text)") : "var(--muted)",
-									fontFamily: "var(--font-mono)",
+									borderColor: isDefault ? "var(--lake)" : "var(--line)",
+									color: b.available ? (isDefault ? "var(--lake)" : "var(--ink)") : "var(--ink-muted)",
+									fontFamily: "var(--font-code)",
 									fontWeight: isDefault ? "600" : "400",
 									opacity: b.available ? 1 : 0.7,
 								}}
@@ -778,7 +778,7 @@ function SandboxBanner(): VNode | null {
 					})}
 				</div>
 			) : (
-				<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "12px" }}>
+				<div className="text-xs text-ink-muted" style={{ marginBottom: "12px" }}>
 					{t("images:loadingBackends")}
 				</div>
 			)}
@@ -798,9 +798,7 @@ function SandboxBanner(): VNode | null {
 						<span className="alert-label-info">{t("images:recommendedLabel")} </span>
 						<RichText text={backendInstallHint(b)} />
 						{b.installCommand && (
-							<code className="ml-1 rounded border border-[var(--border)] px-1 py-0.5 text-[10px]">
-								{b.installCommand}
-							</code>
+							<code className="ml-1 rounded border border-line px-1 py-0.5 text-[10px]">{b.installCommand}</code>
 						)}
 					</div>
 				))}
@@ -835,10 +833,10 @@ function DefaultImageSelector(): VNode {
 
 	return (
 		<div className="max-w-form">
-			<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "8px" }}>
+			<h3 className="text-sm font-medium text-ink-strong" style={{ marginBottom: "8px" }}>
 				{t("images:defaultImage.title")}
 			</h3>
-			<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
+			<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
 				{t("images:defaultImage.description")}
 			</p>
 			<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
@@ -847,7 +845,7 @@ function DefaultImageSelector(): VNode {
 					className="provider-key-input"
 					list="default-image-list"
 					placeholder="ubuntu:25.10"
-					style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
+					style={{ flex: 1, fontFamily: "var(--font-code)", fontSize: ".8rem" }}
 					value={current}
 					onInput={(e) => {
 						defaultImage.value = (e.target as HTMLInputElement).value;
@@ -878,24 +876,26 @@ function SharedHomeSection(): VNode {
 			: t("images:sharedDisabled", { mode: sharedHomeMode.value });
 
 	return (
-		<div className="max-w-form" style={{ borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
-			<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "8px" }}>
+		<div className="max-w-form" style={{ borderTop: "1px solid var(--line)", paddingTop: "16px" }}>
+			<h3 className="text-sm font-medium text-ink-strong" style={{ marginBottom: "8px" }}>
 				{t("images:sharedHome")}
 			</h3>
-			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 10px" }}>
+			<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: "0 0 10px" }}>
 				<RichText text={t("images:sharedHomeHint")} />
 			</p>
-			<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "10px" }}>
+			<div className="text-xs text-ink-muted" style={{ marginBottom: "10px" }}>
 				{t("images:statusLabel")}{" "}
-				<span style={{ color: sharedHomeMode.value === "shared" ? "var(--accent)" : "var(--muted)" }}>{modeLabel}</span>
+				<span style={{ color: sharedHomeMode.value === "shared" ? "var(--lake)" : "var(--ink-muted)" }}>
+					{modeLabel}
+				</span>
 			</div>
 			{sharedHomeLoading.value ? (
-				<div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>
+				<div className="text-xs text-ink-muted">{t("common:status.loading")}</div>
 			) : (
 				<div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
 					<label
 						htmlFor="sandboxSharedHomeEnabled"
-						className="text-xs text-[var(--text)]"
+						className="text-xs text-ink"
 						style={{ display: "flex", alignItems: "center", gap: "8px" }}
 					>
 						<input
@@ -908,7 +908,7 @@ function SharedHomeSection(): VNode {
 						/>
 						<span>{t("images:enableSharedHome")}</span>
 					</label>
-					<label htmlFor="sandboxSharedHomePath" className="text-xs text-[var(--muted)]">
+					<label htmlFor="sandboxSharedHomePath" className="text-xs text-ink-muted">
 						{t("images:sharedLocation")}
 					</label>
 					<input
@@ -920,14 +920,14 @@ function SharedHomeSection(): VNode {
 						onInput={(e) => {
 							sharedHomePath.value = (e.target as HTMLInputElement).value;
 						}}
-						style={{ fontFamily: "var(--font-mono)", fontSize: ".75rem" }}
+						style={{ fontFamily: "var(--font-code)", fontSize: ".75rem" }}
 					/>
 					{sharedHomeConfiguredPath.value ? (
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							{t("images:configuredPath")} <code>{sharedHomeConfiguredPath.value}</code>
 						</div>
 					) : (
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							{t("images:configuredPath")} <em>{t("images:defaultPath")}</em>
 						</div>
 					)}
@@ -936,11 +936,11 @@ function SharedHomeSection(): VNode {
 							{sharedHomeSaving.value ? t("common:actions.saving") : t("common:actions.save")}
 						</button>
 						{sharedHomeErr.value ? (
-							<span className="text-xs" style={{ color: "var(--error)" }}>
+							<span className="text-xs" style={{ color: "var(--state-error)" }}>
 								{sharedHomeErr.value}
 							</span>
 						) : sharedHomeMsg.value ? (
-							<span className="text-xs" style={{ color: "var(--accent)" }}>
+							<span className="text-xs" style={{ color: "var(--lake)" }}>
 								{sharedHomeMsg.value}
 							</span>
 						) : null}
@@ -953,14 +953,14 @@ function SharedHomeSection(): VNode {
 
 function ImageRow({ image: img, sandboxAvailable }: { image: CachedImage; sandboxAvailable: boolean }): VNode {
 	const kindLabel = img.kind === "sandbox" ? "sandbox" : img.kind === "browser" ? "browser" : "tool";
-	const kindColor = img.kind === "sandbox" || img.kind === "browser" ? "var(--accent)" : "var(--muted)";
+	const kindColor = img.kind === "sandbox" || img.kind === "browser" ? "var(--lake)" : "var(--ink-muted)";
 	return (
 		<div className="provider-item" style={{ marginBottom: "4px" }}>
 			<div style={{ flex: 1, minWidth: 0 }}>
 				<div className="flex items-center gap-2">
 					<span
 						className="provider-item-name"
-						style={{ fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
+						style={{ fontFamily: "var(--font-code)", fontSize: ".8rem" }}
 						title={img.tag}
 					>
 						{truncateHash(img.tag)}
@@ -972,7 +972,7 @@ function ImageRow({ image: img, sandboxAvailable }: { image: CachedImage; sandbo
 						{kindLabel}
 					</span>
 				</div>
-				<div style={{ fontSize: ".7rem", color: "var(--muted)", marginTop: "2px", display: "flex", gap: "12px" }}>
+				<div style={{ fontSize: ".7rem", color: "var(--ink-muted)", marginTop: "2px", display: "flex", gap: "12px" }}>
 					<span>{img.size}</span>
 					<span>{img.created}</span>
 				</div>
@@ -1002,7 +1002,7 @@ function ImagesPage(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
 			<div className="px-4 pt-4 pb-0">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]" style={{ marginBottom: "8px" }}>
+				<h2 className="text-lg font-medium text-ink-strong" style={{ marginBottom: "8px" }}>
 					{t("images:title")}
 				</h2>
 				{!sandboxRuntimeAvailable() && (
@@ -1018,7 +1018,7 @@ function ImagesPage(): VNode {
 				onChange={(id) => {
 					activeTab.value = id;
 				}}
-				className="flex border-b border-[var(--border)] text-xs px-4"
+				className="flex border-b border-line text-xs px-4"
 			/>
 			<div className="flex-1 flex flex-col p-4 gap-4 overflow-y-auto">
 				{activeTab.value === "general" && <GeneralTabContent />}
@@ -1054,24 +1054,24 @@ function VercelTabContent(): VNode {
 	return (
 		<div className="max-w-form">
 			<div className="flex items-center gap-2" style={{ marginBottom: "8px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("images:vercelTitle")}</h3>
+				<h3 className="text-sm font-medium text-ink-strong">{t("images:vercelTitle")}</h3>
 				{cfg?.vercel?.configured ? (
 					<span
 						className="text-[10px] px-1.5 py-0.5 rounded-full border"
-						style={{ borderColor: "var(--success)", color: "var(--success)" }}
+						style={{ borderColor: "var(--state-ok)", color: "var(--state-ok)" }}
 					>
 						{t("common:status.configured")}
 					</span>
 				) : (
 					<span
 						className="text-[10px] px-1.5 py-0.5 rounded-full border"
-						style={{ borderColor: "var(--muted)", color: "var(--muted)" }}
+						style={{ borderColor: "var(--ink-muted)", color: "var(--ink-muted)" }}
 					>
 						{t("images:notConfigured")}
 					</span>
 				)}
 			</div>
-			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 12px" }}>
+			<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: "0 0 12px" }}>
 				{t("images:vercelHint")}
 			</p>
 			<div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -1085,20 +1085,20 @@ function VercelTabContent(): VNode {
 								? t("images:setInConfig")
 								: t("images:vercelToken")
 					}
-					style={{ fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
+					style={{ fontFamily: "var(--font-code)", fontSize: ".8rem" }}
 					value={vercelToken.value}
 					disabled={cfg?.vercel?.from_env}
 					onInput={(e) => {
 						vercelToken.value = (e.target as HTMLInputElement).value;
 					}}
 				/>
-				{cfg?.vercel?.from_env && <div className="text-[10px] text-[var(--muted)]">{t("images:vercelEnvManaged")}</div>}
+				{cfg?.vercel?.from_env && <div className="text-[10px] text-ink-muted">{t("images:vercelEnvManaged")}</div>}
 				<div style={{ display: "flex", gap: "6px" }}>
 					<input
 						type="text"
 						className="provider-key-input"
 						placeholder={t("images:projectId")}
-						style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
+						style={{ flex: 1, fontFamily: "var(--font-code)", fontSize: ".8rem" }}
 						value={vercelProjectId.value}
 						onInput={(e) => {
 							vercelProjectId.value = (e.target as HTMLInputElement).value;
@@ -1108,7 +1108,7 @@ function VercelTabContent(): VNode {
 						type="text"
 						className="provider-key-input"
 						placeholder={t("images:teamId")}
-						style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
+						style={{ flex: 1, fontFamily: "var(--font-code)", fontSize: ".8rem" }}
 						value={vercelTeamId.value}
 						onInput={(e) => {
 							vercelTeamId.value = (e.target as HTMLInputElement).value;
@@ -1125,7 +1125,7 @@ function VercelTabContent(): VNode {
 				</button>
 			</div>
 			{remoteMsg.value && remoteMsg.value.includes("vercel") && (
-				<div className="text-xs" style={{ marginTop: "8px", color: "var(--success)" }}>
+				<div className="text-xs" style={{ marginTop: "8px", color: "var(--state-ok)" }}>
 					{remoteMsg.value}
 				</div>
 			)}
@@ -1151,24 +1151,24 @@ function DaytonaTabContent(): VNode {
 	return (
 		<div className="max-w-form">
 			<div className="flex items-center gap-2" style={{ marginBottom: "8px" }}>
-				<h3 className="text-sm font-medium text-[var(--text-strong)]">Daytona</h3>
+				<h3 className="text-sm font-medium text-ink-strong">Daytona</h3>
 				{cfg?.daytona?.configured ? (
 					<span
 						className="text-[10px] px-1.5 py-0.5 rounded-full border"
-						style={{ borderColor: "var(--success)", color: "var(--success)" }}
+						style={{ borderColor: "var(--state-ok)", color: "var(--state-ok)" }}
 					>
 						{t("common:status.configured")}
 					</span>
 				) : (
 					<span
 						className="text-[10px] px-1.5 py-0.5 rounded-full border"
-						style={{ borderColor: "var(--muted)", color: "var(--muted)" }}
+						style={{ borderColor: "var(--ink-muted)", color: "var(--ink-muted)" }}
 					>
 						{t("images:notConfigured")}
 					</span>
 				)}
 			</div>
-			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: "0 0 12px" }}>
+			<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: "0 0 12px" }}>
 				{t("images:daytonaHint")}
 			</p>
 			<div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -1182,21 +1182,19 @@ function DaytonaTabContent(): VNode {
 								? t("images:setInConfig")
 								: t("images:daytonaKey")
 					}
-					style={{ fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
+					style={{ fontFamily: "var(--font-code)", fontSize: ".8rem" }}
 					value={daytonaApiKey.value}
 					disabled={cfg?.daytona?.from_env}
 					onInput={(e) => {
 						daytonaApiKey.value = (e.target as HTMLInputElement).value;
 					}}
 				/>
-				{cfg?.daytona?.from_env && (
-					<div className="text-[10px] text-[var(--muted)]">{t("images:daytonaEnvManaged")}</div>
-				)}
+				{cfg?.daytona?.from_env && <div className="text-[10px] text-ink-muted">{t("images:daytonaEnvManaged")}</div>}
 				<input
 					type="text"
 					className="provider-key-input"
 					placeholder={t("images:daytonaUrl")}
-					style={{ fontFamily: "var(--font-mono)", fontSize: ".8rem" }}
+					style={{ fontFamily: "var(--font-code)", fontSize: ".8rem" }}
 					value={daytonaApiUrl.value}
 					onInput={(e) => {
 						daytonaApiUrl.value = (e.target as HTMLInputElement).value;
@@ -1212,7 +1210,7 @@ function DaytonaTabContent(): VNode {
 				</button>
 			</div>
 			{remoteMsg.value && remoteMsg.value.includes("daytona") && (
-				<div className="text-xs" style={{ marginTop: "8px", color: "var(--success)" }}>
+				<div className="text-xs" style={{ marginTop: "8px", color: "var(--state-ok)" }}>
 					{remoteMsg.value}
 				</div>
 			)}
@@ -1241,7 +1239,7 @@ function ContainersTabContent(): VNode {
 				</button>
 			</div>
 			{sbInfo?.backend === "apple-container" && (
-				<p className="text-xs text-[var(--muted)] leading-relaxed max-w-form" style={{ margin: 0 }}>
+				<p className="text-xs text-ink-muted leading-relaxed max-w-form" style={{ margin: 0 }}>
 					{t("images:appleContainerShort")}
 				</p>
 			)}
@@ -1249,9 +1247,9 @@ function ContainersTabContent(): VNode {
 
 			{/* Cached images list */}
 			<div className="max-w-form">
-				{loading.value && <div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>}
+				{loading.value && <div className="text-xs text-ink-muted">{t("common:status.loading")}</div>}
 				{!loading.value && images.value.length === 0 && (
-					<div className="text-xs text-[var(--muted)]" style={{ padding: "12px 0" }}>
+					<div className="text-xs text-ink-muted" style={{ padding: "12px 0" }}>
 						{t("images:noCachedImages")}
 					</div>
 				)}
@@ -1261,15 +1259,12 @@ function ContainersTabContent(): VNode {
 			</div>
 
 			{/* Build custom image */}
-			<div
-				className="max-w-form"
-				style={{ marginTop: "8px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}
-			>
-				<h3 className="text-sm font-medium text-[var(--text-strong)]" style={{ marginBottom: "12px" }}>
+			<div className="max-w-form" style={{ marginTop: "8px", borderTop: "1px solid var(--line)", paddingTop: "16px" }}>
+				<h3 className="text-sm font-medium text-ink-strong" style={{ marginBottom: "12px" }}>
 					{t("images:build.title")}
 				</h3>
 				<div className="project-edit-group" style={{ marginBottom: "8px" }}>
-					<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
+					<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
 						{t("images:build.imageNameLabel")}
 					</div>
 					<input
@@ -1284,14 +1279,14 @@ function ContainersTabContent(): VNode {
 					/>
 				</div>
 				<div className="project-edit-group" style={{ marginBottom: "8px" }}>
-					<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
+					<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
 						{t("images:build.baseImageLabel")}
 					</div>
 					<input
 						type="text"
 						className="provider-key-input"
 						placeholder="ubuntu:25.10"
-						style={{ width: "100%", fontFamily: "var(--font-mono)" }}
+						style={{ width: "100%", fontFamily: "var(--font-code)" }}
 						value={buildBase.value}
 						onInput={(e) => {
 							buildBase.value = (e.target as HTMLInputElement).value;
@@ -1299,7 +1294,7 @@ function ContainersTabContent(): VNode {
 					/>
 				</div>
 				<div className="project-edit-group" style={{ marginBottom: "8px" }}>
-					<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "4px" }}>
+					<div className="text-xs text-ink-muted" style={{ marginBottom: "4px" }}>
 						{t("images:build.packagesLabel")}
 					</div>
 					<textarea
@@ -1309,7 +1304,7 @@ function ContainersTabContent(): VNode {
 							width: "100%",
 							minHeight: "60px",
 							resize: "vertical",
-							fontFamily: "var(--font-mono)",
+							fontFamily: "var(--font-code)",
 							fontSize: ".8rem",
 						}}
 						value={buildPackages.value}
@@ -1340,7 +1335,7 @@ function ContainersTabContent(): VNode {
 							<pre>{buildStatus.value}</pre>
 						</div>
 					) : (
-						<div className="text-xs" style={{ marginTop: "8px", color: "var(--muted)" }}>
+						<div className="text-xs" style={{ marginTop: "8px", color: "var(--ink-muted)" }}>
 							{buildStatus.value}
 						</div>
 					))}

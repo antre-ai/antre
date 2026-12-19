@@ -845,7 +845,7 @@ function buildTerminalHtml(): string {
 		'<div class="terminal-page">',
 		'<div class="terminal-toolbar">',
 		'<div class="terminal-heading">',
-		`<h2 class="text-lg font-medium text-[var(--text-strong)]">${htmlText(t("settings:nav.items.terminal"))}</h2>`,
+		`<h2 class="text-lg font-medium text-ink-strong">${htmlText(t("settings:nav.items.terminal"))}</h2>`,
 		'<div id="terminalMeta" class="terminal-meta"></div>',
 		"</div>",
 		'<div class="terminal-actions">',

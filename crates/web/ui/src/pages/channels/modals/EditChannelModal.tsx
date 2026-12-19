@@ -264,12 +264,12 @@ export function EditChannelModal(): VNode | null {
 			title={t("channels:edit.title", { channel: channelLabel(ch.type) })}
 		>
 			<div className="channel-form">
-				<div className="text-sm text-[var(--text-strong)]">{ch.name || ch.account_id}</div>
+				<div className="text-sm text-ink-strong">{ch.name || ch.account_id}</div>
 				{isTelegram && ch.account_id && (
 					<a
 						href={`https://t.me/${ch.account_id}`}
 						target="_blank"
-						className="text-xs text-[var(--accent)] underline"
+						className="text-xs text-lake underline"
 						rel="noopener"
 					>
 						t.me/{ch.account_id}
@@ -277,7 +277,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isTeams && (
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]">{t("channels:edit.appPasswordKeep")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:edit.appPasswordKeep")}</label>
 						<input
 							type="password"
 							className="channel-input w-full"
@@ -291,7 +291,7 @@ export function EditChannelModal(): VNode | null {
 				{isTeams && (
 					<>
 						<div className="flex flex-col gap-1">
-							<label className="text-xs text-[var(--muted)]">{t("channels:teams.webhookSecret")}</label>
+							<label className="text-xs text-ink-muted">{t("channels:teams.webhookSecret")}</label>
 							<input
 								type="text"
 								className="channel-input w-full"
@@ -303,7 +303,7 @@ export function EditChannelModal(): VNode | null {
 						</div>
 						<div className="flex gap-3">
 							<div className="flex-1">
-								<label className="text-xs text-[var(--muted)]">{t("channels:edit.streaming")}</label>
+								<label className="text-xs text-ink-muted">{t("channels:edit.streaming")}</label>
 								<select
 									className="channel-select"
 									value={editStreamMode.value}
@@ -316,7 +316,7 @@ export function EditChannelModal(): VNode | null {
 								</select>
 							</div>
 							<div className="flex-1">
-								<label className="text-xs text-[var(--muted)]">{t("channels:edit.replyStyle")}</label>
+								<label className="text-xs text-ink-muted">{t("channels:edit.replyStyle")}</label>
 								<select
 									className="channel-select"
 									value={editReplyStyle.value}
@@ -331,7 +331,7 @@ export function EditChannelModal(): VNode | null {
 						</div>
 						<div className="flex gap-3 items-end">
 							<div className="flex-1">
-								<label className="text-xs text-[var(--muted)]">{t("channels:edit.botName")}</label>
+								<label className="text-xs text-ink-muted">{t("channels:edit.botName")}</label>
 								<input
 									type="text"
 									className="channel-input"
@@ -342,7 +342,7 @@ export function EditChannelModal(): VNode | null {
 									placeholder="Antre"
 								/>
 							</div>
-							<label className="flex items-center gap-2 text-xs text-[var(--muted)] pb-2 cursor-pointer">
+							<label className="flex items-center gap-2 text-xs text-ink-muted pb-2 cursor-pointer">
 								<input
 									type="checkbox"
 									checked={editWelcomeCard.value}
@@ -357,7 +357,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isDiscord && (
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]">{t("channels:edit.botTokenKeep")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:edit.botTokenKeep")}</label>
 						<input
 							type="password"
 							className="channel-input w-full"
@@ -370,7 +370,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isDiscord && (
 					<>
-						<label className="text-xs text-[var(--muted)]">{t("channels:discord.channelPatterns")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:discord.channelPatterns")}</label>
 						<AllowlistInput
 							value={editChannelNamePatterns.value}
 							onChange={(v) => {
@@ -378,8 +378,8 @@ export function EditChannelModal(): VNode | null {
 							}}
 							placeholder={t("channels:discord.patternPlaceholder")}
 						/>
-						<div className="text-xs text-[var(--muted)] -mt-1">{t("channels:discord.patternHint")}</div>
-						<label className="text-xs text-[var(--muted)]">{t("channels:discord.categoryIds")}</label>
+						<div className="text-xs text-ink-muted -mt-1">{t("channels:discord.patternHint")}</div>
+						<label className="text-xs text-ink-muted">{t("channels:discord.categoryIds")}</label>
 						<AllowlistInput
 							value={editCategoryAllowlist.value}
 							onChange={(v) => {
@@ -387,12 +387,12 @@ export function EditChannelModal(): VNode | null {
 							}}
 							placeholder={t("channels:discord.categoryPlaceholder")}
 						/>
-						<div className="text-xs text-[var(--muted)] -mt-1">{t("channels:discord.categoryHint")}</div>
+						<div className="text-xs text-ink-muted -mt-1">{t("channels:discord.categoryHint")}</div>
 					</>
 				)}
 				{isSlack && (
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]">{t("channels:slack.apiBaseUrl")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:slack.apiBaseUrl")}</label>
 						<input
 							type="url"
 							className="channel-input w-full"
@@ -406,8 +406,8 @@ export function EditChannelModal(): VNode | null {
 							autoCorrect="off"
 							spellcheck={false}
 						/>
-						<div className="text-xs text-[var(--muted)]">{t("channels:edit.slackEndpointHint")}</div>
-						<label className="text-xs text-[var(--muted)]" htmlFor="edit-slack-stream-mode">
+						<div className="text-xs text-ink-muted">{t("channels:edit.slackEndpointHint")}</div>
+						<label className="text-xs text-ink-muted" htmlFor="edit-slack-stream-mode">
 							{t("channels:slack.streaming")}
 						</label>
 						<select
@@ -425,7 +425,7 @@ export function EditChannelModal(): VNode | null {
 							<option value="native">{t("channels:slack.streamNative")}</option>
 							<option value="off">{t("channels:slack.streamOff")}</option>
 						</select>
-						<div className="text-xs text-[var(--muted)]">{t("channels:slack.streamHint")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:slack.streamHint")}</div>
 						<label className="flex items-start gap-2 cursor-pointer mt-1">
 							<input
 								type="checkbox"
@@ -435,8 +435,8 @@ export function EditChannelModal(): VNode | null {
 								}}
 							/>
 							<span className="flex flex-col gap-1">
-								<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:edit.ackReactions")}</span>
-								<span className="text-xs text-[var(--muted)]">{t("channels:edit.ackReactionsHint")}</span>
+								<span className="text-xs font-medium text-ink-strong">{t("channels:edit.ackReactions")}</span>
+								<span className="text-xs text-ink-muted">{t("channels:edit.ackReactionsHint")}</span>
 							</span>
 						</label>
 						<label className="flex items-start gap-2 cursor-pointer">
@@ -448,10 +448,8 @@ export function EditChannelModal(): VNode | null {
 								}}
 							/>
 							<span className="flex flex-col gap-1">
-								<span className="text-xs font-medium text-[var(--text-strong)]">
-									{t("channels:edit.reactionTriggers")}
-								</span>
-								<span className="text-xs text-[var(--muted)]">
+								<span className="text-xs font-medium text-ink-strong">{t("channels:edit.reactionTriggers")}</span>
+								<span className="text-xs text-ink-muted">
 									<RichText text={t("channels:edit.reactionTriggersHint")} />
 								</span>
 							</span>
@@ -469,8 +467,8 @@ export function EditChannelModal(): VNode | null {
 								}}
 							/>
 							<span className="flex flex-col gap-1">
-								<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:edit.blockKit")}</span>
-								<span className="text-xs text-[var(--muted)]">{t("channels:edit.blockKitHint")}</span>
+								<span className="text-xs font-medium text-ink-strong">{t("channels:edit.blockKit")}</span>
+								<span className="text-xs text-ink-muted">{t("channels:edit.blockKitHint")}</span>
 							</span>
 						</label>
 					</div>
@@ -478,7 +476,7 @@ export function EditChannelModal(): VNode | null {
 				{isNostr && (
 					<>
 						<div className="flex flex-col gap-1">
-							<label className="text-xs text-[var(--muted)]">{t("channels:edit.secretKeyKeep")}</label>
+							<label className="text-xs text-ink-muted">{t("channels:edit.secretKeyKeep")}</label>
 							<input
 								type="password"
 								className="channel-input w-full"
@@ -490,7 +488,7 @@ export function EditChannelModal(): VNode | null {
 							/>
 						</div>
 						<div className="flex flex-col gap-1">
-							<label className="text-xs text-[var(--muted)]">{t("channels:nostr.relays")}</label>
+							<label className="text-xs text-ink-muted">{t("channels:nostr.relays")}</label>
 							<input
 								data-field="relays"
 								type="text"
@@ -503,7 +501,7 @@ export function EditChannelModal(): VNode | null {
 				{isSignal && (
 					<>
 						<div className="flex flex-col gap-1">
-							<label className="text-xs text-[var(--muted)]">{t("channels:edit.signalAccount")}</label>
+							<label className="text-xs text-ink-muted">{t("channels:edit.signalAccount")}</label>
 							<input
 								type="text"
 								className="channel-input w-full"
@@ -515,7 +513,7 @@ export function EditChannelModal(): VNode | null {
 							/>
 						</div>
 						<div className="flex flex-col gap-1">
-							<label className="text-xs text-[var(--muted)]">{t("channels:signal.daemonUrl")}</label>
+							<label className="text-xs text-ink-muted">{t("channels:signal.daemonUrl")}</label>
 							<input
 								type="url"
 								className="channel-input w-full"
@@ -536,7 +534,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isMatrix && (
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]">{t("channels:matrix.authLabel")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:matrix.authLabel")}</label>
 						<select
 							className="channel-select w-full"
 							value={editMatrixAuthMode.value}
@@ -547,13 +545,13 @@ export function EditChannelModal(): VNode | null {
 							<option value="access_token">{t("channels:matrix.authAccessToken")}</option>
 							<option value="password">{t("channels:matrix.authPassword")}</option>
 						</select>
-						<div className="text-xs text-[var(--muted)]">{matrixAuthModeGuidance(editMatrixAuthMode.value)}</div>
+						<div className="text-xs text-ink-muted">{matrixAuthModeGuidance(editMatrixAuthMode.value)}</div>
 					</div>
 				)}
 				{isMatrix && (
 					<div className="flex flex-col gap-1">
 						{editMatrixAuthMode.value === "password" ? (
-							<label className="flex items-start gap-2 rounded-md border border-[var(--border)] bg-[var(--surface2)] px-3 py-2">
+							<label className="flex items-start gap-2 rounded-md border border-line bg-raised-2 px-3 py-2">
 								<input
 									type="checkbox"
 									aria-label={t("channels:matrix.ownAccount")}
@@ -563,16 +561,14 @@ export function EditChannelModal(): VNode | null {
 									}}
 								/>
 								<span className="flex flex-col gap-1">
-									<span className="text-xs font-medium text-[var(--text-strong)]">
-										{t("channels:matrix.ownAccount")}
-									</span>
-									<span className="text-xs text-[var(--muted)]">
+									<span className="text-xs font-medium text-ink-strong">{t("channels:matrix.ownAccount")}</span>
+									<span className="text-xs text-ink-muted">
 										{matrixOwnershipModeGuidance(editMatrixAuthMode.value, editMatrixOwnershipMode.value)}
 									</span>
 								</span>
 							</label>
 						) : (
-							<div className="text-xs text-[var(--muted)]">
+							<div className="text-xs text-ink-muted">
 								{matrixOwnershipModeGuidance(editMatrixAuthMode.value, "user_managed")}
 							</div>
 						)}
@@ -580,7 +576,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isMatrix && (
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]">{t("channels:matrix.homeserverLabel")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:matrix.homeserverLabel")}</label>
 						<input
 							data-field="homeserver"
 							type="text"
@@ -591,7 +587,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isMatrix && (
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]">
+						<label className="text-xs text-ink-muted">
 							{t("channels:matrix.userIdLabel")}
 							{editMatrixAuthMode.value === "password" ? " (required)" : " (optional)"}
 						</label>
@@ -605,7 +601,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isMatrix && (
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]">
+						<label className="text-xs text-ink-muted">
 							{matrixCredentialLabel(editMatrixAuthMode.value)} {t("channels:edit.keepExisting")}
 						</label>
 						<input
@@ -617,11 +613,11 @@ export function EditChannelModal(): VNode | null {
 							}}
 							placeholder={matrixCredentialPlaceholder(editMatrixAuthMode.value)}
 						/>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							{editMatrixAuthMode.value === "password"
 								? t("channels:edit.matrixPasswordNeeded")
 								: t("channels:matrix.tokenNoEncryption")}{" "}
-							<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">
+							<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-lake underline">
 								{t("channels:matrix.setupDocs")}
 							</a>
 						</div>
@@ -629,7 +625,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isMatrix && (
 					<div className="flex flex-col gap-1">
-						<label className="text-xs text-[var(--muted)]">{t("channels:matrix.deviceName")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:matrix.deviceName")}</label>
 						<input
 							type="text"
 							className="channel-input w-full"
@@ -640,7 +636,7 @@ export function EditChannelModal(): VNode | null {
 						/>
 					</div>
 				)}
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					data-field="dmPolicy"
 					className="channel-select"
@@ -653,7 +649,7 @@ export function EditChannelModal(): VNode | null {
 				</select>
 				{!isWhatsApp && (
 					<>
-						<label className="text-xs text-[var(--muted)]">{t("channels:form.mentionModeLabel")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:form.mentionModeLabel")}</label>
 						<select
 							data-field="mentionMode"
 							className="channel-select"
@@ -667,7 +663,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isMatrix && (
 					<>
-						<label className="text-xs text-[var(--muted)]">{t("channels:matrix.unknownDm")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:matrix.unknownDm")}</label>
 						<select
 							className="channel-select"
 							value={editMatrixOtpSelfApproval.value ? "on" : "off"}
@@ -678,7 +674,7 @@ export function EditChannelModal(): VNode | null {
 							<option value="on">{t("channels:matrix.pinOn")}</option>
 							<option value="off">{t("channels:matrix.pinOff")}</option>
 						</select>
-						<label className="text-xs text-[var(--muted)]">{t("channels:matrix.pinCooldown")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:matrix.pinCooldown")}</label>
 						<input
 							type="number"
 							min={1}
@@ -689,8 +685,8 @@ export function EditChannelModal(): VNode | null {
 								editMatrixOtpCooldown.value = targetValue(e);
 							}}
 						/>
-						<div className="text-xs text-[var(--muted)]">{t("channels:matrix.pinHint")}</div>
-						<label className="text-xs text-[var(--muted)]">{t("channels:matrix.roomPolicy")}</label>
+						<div className="text-xs text-ink-muted">{t("channels:matrix.pinHint")}</div>
+						<label className="text-xs text-ink-muted">{t("channels:matrix.roomPolicy")}</label>
 						<select
 							data-field="roomPolicy"
 							className="channel-select"
@@ -700,7 +696,7 @@ export function EditChannelModal(): VNode | null {
 							<option value="open">{t("channels:matrix.roomOpen")}</option>
 							<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 						</select>
-						<label className="text-xs text-[var(--muted)]">{t("channels:matrix.autoJoin")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:matrix.autoJoin")}</label>
 						<select data-field="autoJoin" className="channel-select" value={(cfg.auto_join as string) || "always"}>
 							<option value="always">{t("channels:matrix.autoJoinAlways")}</option>
 							<option value="allowlist">{t("channels:matrix.autoJoinAllowlist")}</option>
@@ -710,7 +706,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isSignal && (
 					<>
-						<label className="text-xs text-[var(--muted)]">{t("channels:signal.groupPolicy")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:signal.groupPolicy")}</label>
 						<select
 							data-field="groupPolicy"
 							className="channel-select"
@@ -733,7 +729,7 @@ export function EditChannelModal(): VNode | null {
 					}}
 					accountFieldId="channelAccount"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:edit.agent")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:edit.agent")}</label>
 				<select
 					className="channel-select"
 					value={editAgent.value}
@@ -749,7 +745,7 @@ export function EditChannelModal(): VNode | null {
 						</option>
 					))}
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.dmAllowlistLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:form.dmAllowlistLabel")}</label>
 				<AllowlistInput
 					value={allowlistItems.value}
 					preserveAt={isMatrix}
@@ -757,8 +753,8 @@ export function EditChannelModal(): VNode | null {
 						allowlistItems.value = v;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:edit.operators")}</label>
-				<p className="text-xs text-[var(--muted)]" data-testid="operators-description">
+				<label className="text-xs text-ink-muted">{t("channels:edit.operators")}</label>
+				<p className="text-xs text-ink-muted" data-testid="operators-description">
 					<RichText text={t("channels:edit.operatorsHint")} />
 				</p>
 				<AllowlistInput
@@ -769,12 +765,12 @@ export function EditChannelModal(): VNode | null {
 						operatorItems.value = v;
 					}}
 				/>
-				<p className="text-xs text-[var(--muted)]" data-testid="operators-hint">
+				<p className="text-xs text-ink-muted" data-testid="operators-hint">
 					{operatorItems.value.length > 0 ? t("channels:edit.operatorsSet") : t("channels:edit.operatorsNone")}
 				</p>
 				{isMatrix && (
 					<>
-						<label className="text-xs text-[var(--muted)]">{t("channels:edit.roomAllowlist")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:edit.roomAllowlist")}</label>
 						<AllowlistInput
 							value={roomAllowlistItems.value}
 							preserveAt={true}
@@ -786,7 +782,7 @@ export function EditChannelModal(): VNode | null {
 				)}
 				{isSignal && (
 					<>
-						<label className="text-xs text-[var(--muted)]">{t("channels:signal.groupAllowlist")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:signal.groupAllowlist")}</label>
 						<AllowlistInput
 							value={roomAllowlistItems.value}
 							onChange={(v) => {
@@ -802,7 +798,7 @@ export function EditChannelModal(): VNode | null {
 					}}
 					currentConfig={cfg}
 				/>
-				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
+				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSave} disabled={saving.value}>
 					{saving.value ? t("common:actions.saving") : t("channels:edit.saveChangesBtn")}
 				</button>

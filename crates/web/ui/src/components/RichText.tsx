@@ -11,14 +11,14 @@ interface RichTextProps {
 
 const DEFAULT_TAGS: Record<string, TagRenderer> = {
 	code: (children, key) => (
-		<code key={key} className="font-mono">
+		<code key={key} className="font-code">
 			{children}
 		</code>
 	),
 	strong: (children, key) => <strong key={key}>{children}</strong>,
 	em: (children, key) => <em key={key}>{children}</em>,
 	kbd: (children, key) => (
-		<kbd key={key} className="font-mono">
+		<kbd key={key} className="font-code">
 			{children}
 		</kbd>
 	),

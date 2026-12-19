@@ -73,15 +73,15 @@ function ResumeDialog({ agent, onClose }: ResumeDialogProps): VNode {
 
 	return (
 		<Modal show={true} onClose={onClose} title={t("coding.resumeTitle", { name: agent.name })}>
-			<p className="text-xs text-[var(--muted)] leading-relaxed mt-0 mb-3">{t("coding.resumeIntro")}</p>
+			<p className="text-xs text-ink-muted leading-relaxed mt-0 mb-3">{t("coding.resumeIntro")}</p>
 			{error ? (
-				<p className="text-xs text-[var(--error)] m-0" role="alert">
+				<p className="text-xs text-state-error m-0" role="alert">
 					{t("coding.sessionsFailed", { error })}
 				</p>
 			) : sessions === null ? (
-				<p className="text-xs text-[var(--muted)] m-0">{t("coding.loadingSessions")}</p>
+				<p className="text-xs text-ink-muted m-0">{t("coding.loadingSessions")}</p>
 			) : sessions.length === 0 ? (
-				<p className="text-xs text-[var(--muted)] m-0">{t("coding.noSessions")}</p>
+				<p className="text-xs text-ink-muted m-0">{t("coding.noSessions")}</p>
 			) : (
 				<ul
 					className="flex flex-col gap-2 list-none p-0 m-0"
@@ -90,10 +90,8 @@ function ResumeDialog({ agent, onClose }: ResumeDialogProps): VNode {
 					{sessions.map((summary) => (
 						<li key={summary.sessionId} className="backend-card flex items-center gap-3">
 							<div className="flex-1 min-w-0">
-								<div className="text-sm text-[var(--text-strong)] truncate">
-									{summary.title || t("coding.untitled")}
-								</div>
-								<div className="text-xs text-[var(--muted)] truncate font-mono">
+								<div className="text-sm text-ink-strong truncate">{summary.title || t("coding.untitled")}</div>
+								<div className="text-xs text-ink-muted truncate font-code">
 									{[summary.cwd, formatDateTime(summary.updatedAt)].filter(Boolean).join(" · ")}
 								</div>
 							</div>
@@ -145,7 +143,7 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 	return (
 		<Modal show={true} onClose={onClose} title={t("coding.addTitle")}>
 			<form onSubmit={(event) => void onSubmit(event)}>
-				<p className="text-xs text-[var(--muted)] leading-relaxed mt-0 mb-3">{t("coding.addIntro")}</p>
+				<p className="text-xs text-ink-muted leading-relaxed mt-0 mb-3">{t("coding.addIntro")}</p>
 				<TextField id="custom-agent-name" label={t("coding.name")} value={name} onInput={setName} required />
 				<TextField
 					id="custom-agent-command"
@@ -225,7 +223,7 @@ function CodingAgentCard({ agent, onResume }: CodingAgentCardProps): VNode {
 	return (
 		<li className="backend-card flex flex-col gap-2" data-agent={infoIdentity(agent)}>
 			<div className="flex items-center gap-2 flex-wrap">
-				<span className="text-sm font-medium text-[var(--text-strong)]">{agent.name}</span>
+				<span className="text-sm font-medium text-ink-strong">{agent.name}</span>
 				<Badge
 					label={agent.installed ? t("coding.installed") : t("coding.notInstalled")}
 					variant={agent.installed ? "configured" : "muted"}
@@ -233,7 +231,7 @@ function CodingAgentCard({ agent, onResume }: CodingAgentCardProps): VNode {
 				{agent.isAcp && <Badge label={t("coding.acp")} />}
 				{agent.custom && <Badge label={t("coding.custom")} />}
 			</div>
-			<code className="text-xs text-[var(--muted)] break-all">{command}</code>
+			<code className="text-xs text-ink-muted break-all">{command}</code>
 			{agent.installed ? (
 				<div className="flex gap-2 flex-wrap">
 					<button
@@ -259,7 +257,7 @@ function CodingAgentCard({ agent, onResume }: CodingAgentCardProps): VNode {
 				</div>
 			) : (
 				<div className="flex items-center gap-2 flex-wrap">
-					<span className="text-xs text-[var(--muted)]">{t("coding.notInstalledHint")}</span>
+					<span className="text-xs text-ink-muted">{t("coding.notInstalledHint")}</span>
 					{agent.custom && (
 						<IconButton icon="trash" tone="danger" label={t("coding.remove")} onClick={() => void remove()} />
 					)}
@@ -287,15 +285,15 @@ export function CodingAgentsTab(): VNode {
 		<section className="flex flex-col gap-3 max-w-[600px]" aria-label={t("coding.title")}>
 			<div className="flex flex-col gap-1">
 				<div className="flex items-center gap-2">
-					<h3 className="text-xs font-medium text-[var(--muted)] m-0">{t("coding.title")}</h3>
+					<h3 className="text-xs font-medium text-ink-muted m-0">{t("coding.title")}</h3>
 					<button type="button" className="provider-btn provider-btn-sm ml-auto" onClick={() => setAdding(true)}>
 						{t("coding.add")}
 					</button>
 				</div>
-				<p className="text-xs text-[var(--muted)] leading-relaxed m-0">{t("coding.intro")}</p>
+				<p className="text-xs text-ink-muted leading-relaxed m-0">{t("coding.intro")}</p>
 			</div>
 			{externalAgentsLoaded.value && !agents.some((agent) => agent.installed) && (
-				<div className="backend-card text-xs text-[var(--muted)]">{t("coding.empty")}</div>
+				<div className="backend-card text-xs text-ink-muted">{t("coding.empty")}</div>
 			)}
 			<ul className="flex flex-col gap-2 list-none p-0 m-0">
 				{agents.map((agent) => (

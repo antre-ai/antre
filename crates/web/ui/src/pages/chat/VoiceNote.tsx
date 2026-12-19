@@ -221,7 +221,7 @@ export function VoiceNoteBar() {
 				: t("chat:voiceNote.ready");
 	return (
 		<fieldset
-			className="m-0 flex min-w-0 items-center gap-2 border-0 px-2 py-1 text-xs text-[var(--muted)]"
+			className="m-0 flex min-w-0 items-center gap-2 border-0 px-2 py-1 text-xs text-ink-muted"
 			aria-label={t("chat:voiceNote.label")}
 		>
 			<span className="icon icon-sm icon-microphone" aria-hidden="true" />

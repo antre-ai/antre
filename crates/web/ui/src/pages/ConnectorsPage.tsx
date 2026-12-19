@@ -95,7 +95,7 @@ function ConnectorsPage({ initialTab }: ConnectorsPageProps): VNode {
 					</button>
 				</SectionHeading>
 				<TabBar
-					className="mb-4 flex overflow-x-auto border-b border-[var(--border)] text-xs"
+					className="mb-4 flex overflow-x-auto border-b border-line text-xs"
 					tabs={[
 						{ id: "connections", label: t("tabs.connections"), badge: accounts.length },
 						{ id: "datasets", label: t("tabs.datasets"), badge: datasets.length },

@@ -199,7 +199,7 @@ function renderLoginCard({
 			{showPassword ? (
 				<form onSubmit={onPasswordLogin} className="flex flex-col gap-3">
 					<div>
-						<label htmlFor="login-password" className="text-xs text-[var(--muted)] mb-1 block">
+						<label htmlFor="login-password" className="text-xs text-ink-muted mb-1 block">
 							{t("login:password")}
 						</label>
 						<input
@@ -239,7 +239,7 @@ function renderLoginCard({
 			{error ? <p className="auth-error mt-2">{error}</p> : null}
 			<button
 				type="button"
-				className="mt-3 w-full bg-transparent border-0 cursor-pointer text-xs text-[var(--muted)] underline hover:text-[var(--text)]"
+				className="mt-3 w-full bg-transparent border-0 cursor-pointer text-xs text-ink-muted underline hover:text-ink"
 				onClick={onPair}
 			>
 				{t("login:pairing.open")}
@@ -325,7 +325,7 @@ function LoginApp(): VNode {
 	if (!ready) {
 		return (
 			<div className="auth-card">
-				<div className="text-sm text-[var(--muted)]">{t("common:status.loading")}</div>
+				<div className="text-sm text-ink-muted">{t("common:status.loading")}</div>
 			</div>
 		);
 	}

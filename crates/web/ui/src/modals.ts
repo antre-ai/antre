@@ -20,13 +20,12 @@ function createModal(id: string, titleId: string, bodyId: string, closeId: strin
 
 	const title = document.createElement("span");
 	title.id = titleId;
-	title.className = "text-sm font-medium text-[var(--text-strong)]";
+	title.className = "text-sm font-medium text-ink-strong";
 	header.appendChild(title);
 
 	const closeBtn = document.createElement("button");
 	closeBtn.id = closeId;
-	closeBtn.className =
-		"text-[var(--muted)] hover:text-[var(--text)] cursor-pointer bg-transparent border-none text-lg leading-none";
+	closeBtn.className = "text-ink-muted hover:text-ink cursor-pointer bg-transparent border-none text-lg leading-none";
 	closeBtn.textContent = "\u00D7";
 	header.appendChild(closeBtn);
 

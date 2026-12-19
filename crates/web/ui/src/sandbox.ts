@@ -308,17 +308,16 @@ function appendBackendOptions(dropdown: HTMLElement, backends: AvailableBackend[
 	if (available.length === 0) return;
 
 	const header = document.createElement("div");
-	header.className = "px-3 py-1 text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider";
+	header.className = "px-3 py-1 text-[10px] font-medium text-ink-muted uppercase tracking-wider";
 	header.textContent = t("settings:memory.backendHeading");
 	dropdown.appendChild(header);
 
 	for (const backend of available) {
 		const isCurrent = S.sessionSandboxBackend === backend.id;
 		const opt = document.createElement("div");
-		opt.className =
-			"px-3 py-1.5 text-xs cursor-pointer hover:bg-[var(--surface2)] transition-colors flex items-center gap-2";
+		opt.className = "px-3 py-1.5 text-xs cursor-pointer hover:bg-raised-2 transition-colors flex items-center gap-2";
 		if (isCurrent) {
-			opt.style.color = "var(--accent)";
+			opt.style.color = "var(--lake)";
 			opt.style.fontWeight = "600";
 		}
 		const kindBadge = backend.kind === "remote" ? " \u2601" : "";
@@ -333,11 +332,11 @@ function appendBackendOptions(dropdown: HTMLElement, backends: AvailableBackend[
 
 function appendImageOptions(dropdown: HTMLElement, images: CachedImage[]): void {
 	const divider = document.createElement("div");
-	divider.className = "border-t border-[var(--border)] my-1";
+	divider.className = "border-t border-line my-1";
 	dropdown.appendChild(divider);
 
 	const imgHeader = document.createElement("div");
-	imgHeader.className = "px-3 py-1 text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider";
+	imgHeader.className = "px-3 py-1 text-[10px] font-medium text-ink-muted uppercase tracking-wider";
 	imgHeader.textContent = t("chat:sandbox.image");
 	dropdown.appendChild(imgHeader);
 
@@ -362,9 +361,9 @@ function selectBackend(backendId: string): void {
 
 function addImageOption(dropdown: HTMLElement, tag: string, isActive: boolean, subtitle?: string): void {
 	const opt = document.createElement("div");
-	opt.className = "px-3 py-2 text-xs cursor-pointer hover:bg-[var(--surface2)] transition-colors";
+	opt.className = "px-3 py-2 text-xs cursor-pointer hover:bg-raised-2 transition-colors";
 	if (isActive) {
-		opt.style.color = "var(--accent)";
+		opt.style.color = "var(--lake)";
 		opt.style.fontWeight = "600";
 	}
 
@@ -376,7 +375,7 @@ function addImageOption(dropdown: HTMLElement, tag: string, isActive: boolean, s
 	if (subtitle) {
 		const sub = document.createElement("div");
 		sub.textContent = subtitle;
-		sub.style.color = "var(--muted)";
+		sub.style.color = "var(--ink-muted)";
 		sub.style.fontSize = "0.65rem";
 		opt.appendChild(sub);
 	}

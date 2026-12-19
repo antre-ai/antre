@@ -78,7 +78,7 @@ export function ConsentReview({ mod, onDone, onCancel }: ConsentReviewProps): VN
 		>
 			<div className="flex flex-col gap-1">
 				<span className="font-display text-ink-strong">{t("mods:consent.title", { mod: mod.name })}</span>
-				<span className="text-xs text-[var(--muted)]">
+				<span className="text-xs text-ink-muted">
 					{update ? t("mods:consent.updateHint", { version: update }) : t("mods:consent.hint")}
 				</span>
 			</div>
@@ -112,9 +112,7 @@ export function ConsentReview({ mod, onDone, onCancel }: ConsentReviewProps): VN
 											<span className="an-badge an-badge--lantern">{t("mods:consent.new")}</span>
 										) : null}
 									</div>
-									<span className={`text-xs ${elevated ? "text-[var(--text)]" : "text-[var(--muted)]"}`}>
-										{capabilityText(item)}
-									</span>
+									<span className={`text-xs ${elevated ? "text-ink" : "text-ink-muted"}`}>{capabilityText(item)}</span>
 								</div>
 							</li>
 						);

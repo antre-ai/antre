@@ -23,8 +23,8 @@ export function AppLinkDialog({ prompt, server, onDone }: AppLinkDialogProps) {
 	};
 	return (
 		<Modal show={true} onClose={() => answer(false)} title={t("appOpenLinkTitle")}>
-			<p className="text-sm text-[var(--text)] mb-2">{t("appOpenLink", { server })}</p>
-			<p className="font-mono text-xs break-all text-[var(--text-strong)] mb-4" data-testid="app-link-url">
+			<p className="text-sm text-ink mb-2">{t("appOpenLink", { server })}</p>
+			<p className="font-code text-xs break-all text-ink-strong mb-4" data-testid="app-link-url">
 				{prompt.url}
 			</p>
 			<div className="flex gap-2 justify-end">

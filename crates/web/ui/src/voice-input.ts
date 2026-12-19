@@ -401,7 +401,7 @@ function createTranscribingIndicator(message: string, isError: boolean): HTMLEle
 
 	const text = document.createElement("span");
 	text.className = "voice-transcribing-text";
-	if (isError) text.classList.add("text-[var(--error)]");
+	if (isError) text.classList.add("text-state-error");
 	text.textContent = message;
 
 	if (!isError) el.appendChild(spinner);
@@ -414,7 +414,7 @@ function updateTranscribingMessage(message: string, isError: boolean): void {
 	transcribingEl.textContent = "";
 	const text = document.createElement("span");
 	text.className = "voice-transcribing-text";
-	text.classList.add(isError ? "text-[var(--error)]" : "text-[var(--muted)]");
+	text.classList.add(isError ? "text-state-error" : "text-ink-muted");
 	text.textContent = message;
 	transcribingEl.appendChild(text);
 }

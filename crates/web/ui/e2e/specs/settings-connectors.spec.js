@@ -291,7 +291,7 @@ async function installConnectorsRpcMock(page) {
 function cardForHeading(page, name) {
 	return page
 		.getByRole("heading", { name, exact: true })
-		.locator("xpath=ancestor::div[contains(@class, 'rounded-lg')][1]");
+		.locator("xpath=ancestor::div[contains(@class, 'rounded-corner-l')][1]");
 }
 
 test.describe("Settings > Connectors", () => {

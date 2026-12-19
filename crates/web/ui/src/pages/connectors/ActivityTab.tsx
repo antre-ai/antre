@@ -87,18 +87,18 @@ export function ActivityTab({ datasets }: ActivityTabProps): VNode {
 			<StatusMessage error={error} />
 			{!(loading || error) && runs.length === 0 ? <EmptyState message={t("activity.emptyRuns")} /> : null}
 			{runs.map((run) => (
-				<SettingsCard key={run.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-lg p-4">
+				<SettingsCard key={run.id} className="bg-raised border border-line rounded-corner-l p-4">
 					<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
 						<div>
 							<div className="flex items-center gap-2">
 								<Badge label={t(`status.${run.status}`)} variant={statusVariant(run.status)} />
-								<span className="font-mono text-xs text-[var(--muted)]">{run.id}</span>
+								<span className="font-code text-xs text-ink-muted">{run.id}</span>
 							</div>
-							<div className="mt-2 text-xs text-[var(--muted)]">
+							<div className="mt-2 text-xs text-ink-muted">
 								{t("activity.started", { time: formatDateTime(run.startedAt) })}
 								{run.finishedAt ? ` · ${t("activity.finished", { time: formatDateTime(run.finishedAt) })}` : ""}
 							</div>
-							<div className="mt-1 text-xs text-[var(--muted)]">
+							<div className="mt-1 text-xs text-ink-muted">
 								{t("activity.counts", { upserted: run.upserted, deleted: run.deleted, active: run.active })}
 							</div>
 							{run.error ? <StatusMessage error={run.error} className="mt-2 text-xs" /> : null}

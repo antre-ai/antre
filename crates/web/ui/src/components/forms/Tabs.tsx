@@ -21,14 +21,12 @@ interface TabBarProps {
 
 export function TabBar({ tabs, active, onChange, className }: TabBarProps): VNode {
 	return (
-		<div className={className ?? "flex border-b border-[var(--border)] text-xs"} role="tablist">
+		<div className={className ?? "flex border-b border-line text-xs"} role="tablist">
 			{tabs.map((tab) => {
 				const isActive = tab.id === active;
 				const tabClass = [
 					"py-2 px-3 cursor-pointer bg-transparent border-b-2 transition-colors text-sm flex items-center gap-1.5",
-					isActive
-						? "border-[var(--accent)] text-[var(--text)] font-medium"
-						: "border-transparent text-[var(--muted)] hover:text-[var(--text)]",
+					isActive ? "border-lake text-ink font-medium" : "border-transparent text-ink-muted hover:text-ink",
 				].join(" ");
 
 				return (
@@ -43,10 +41,7 @@ export function TabBar({ tabs, active, onChange, className }: TabBarProps): VNod
 						{tab.icon}
 						{tab.label}
 						{tab.badge != null && (
-							<span
-								aria-hidden="true"
-								className="ml-1.5 text-xs px-1.5 py-0.5 rounded-full bg-[var(--surface2)] text-[var(--muted)]"
-							>
+							<span aria-hidden="true" className="ml-1.5 text-xs px-1.5 py-0.5 rounded-full bg-raised-2 text-ink-muted">
 								{tab.badge}
 							</span>
 						)}

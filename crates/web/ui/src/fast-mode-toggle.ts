@@ -32,7 +32,7 @@ function render(enabled: boolean): void {
 	fastModeEnabled.value = enabled;
 	if (!button) return;
 	button.setAttribute("aria-pressed", enabled ? "true" : "false");
-	button.classList.toggle("text-[var(--accent)]", enabled);
+	button.classList.toggle("text-lake", enabled);
 	button.title = enabled ? t("chat:fastMode.on") : t("chat:fastMode.off");
 }
 

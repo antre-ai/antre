@@ -93,8 +93,8 @@ function CategoriesTab(): VNode {
 	if (loading) {
 		return (
 			<div className="flex items-center justify-center gap-2 py-8">
-				<div className="inline-block w-5 h-5 border-2 border-[var(--border)] border-t-[var(--accent)] rounded-full animate-spin" />
-				<span className="text-sm text-[var(--muted)]">{t("common:status.loading")}</span>
+				<div className="inline-block w-5 h-5 border-2 border-line border-t-lake rounded-full animate-spin" />
+				<span className="text-sm text-ink-muted">{t("common:status.loading")}</span>
 			</div>
 		);
 	}
@@ -102,7 +102,7 @@ function CategoriesTab(): VNode {
 	return (
 		<>
 			<div className="flex items-center justify-between">
-				<span className="text-xs text-[var(--muted)]">
+				<span className="text-xs text-ink-muted">
 					{t("onboarding:skills.enabledSummary", {
 						categories: enabledCount,
 						totalCategories: categories.length,
@@ -113,16 +113,16 @@ function CategoriesTab(): VNode {
 				<div className="flex gap-2">
 					<button
 						type="button"
-						className="text-xs text-[var(--accent)] hover:underline cursor-pointer bg-transparent border-none p-0"
+						className="text-xs text-lake hover:underline cursor-pointer bg-transparent border-none p-0"
 						disabled={busy}
 						onClick={() => bulkToggle(true)}
 					>
 						{t("onboarding:skills.enableAll")}
 					</button>
-					<span className="text-xs text-[var(--muted)]">/</span>
+					<span className="text-xs text-ink-muted">/</span>
 					<button
 						type="button"
-						className="text-xs text-[var(--accent)] hover:underline cursor-pointer bg-transparent border-none p-0"
+						className="text-xs text-lake hover:underline cursor-pointer bg-transparent border-none p-0"
 						disabled={busy}
 						onClick={() => bulkToggle(false)}
 					>
@@ -142,24 +142,22 @@ function CategoriesTab(): VNode {
 							onClick={() => toggle(cat)}
 							disabled={busy}
 							className={`flex items-start gap-3 p-3 rounded-md border text-left cursor-pointer transition-colors ${
-								cat.enabled
-									? "border-[var(--accent)] bg-[var(--accent-bg)]"
-									: "border-[var(--border)] bg-[var(--surface)] opacity-60"
+								cat.enabled ? "border-lake bg-lake-wash" : "border-line bg-raised opacity-60"
 							}`}
 						>
 							<span className="text-lg shrink-0 mt-0.5">{icon}</span>
 							<div className="flex-1 min-w-0">
 								<div className="flex items-center gap-2">
-									<span className="text-sm font-medium text-[var(--text-strong)]">{categoryLabel(cat.name)}</span>
-									<span className="text-xs text-[var(--muted)]">({cat.count})</span>
+									<span className="text-sm font-medium text-ink-strong">{categoryLabel(cat.name)}</span>
+									<span className="text-xs text-ink-muted">({cat.count})</span>
 								</div>
-								{desc && <div className="text-xs text-[var(--muted)] mt-0.5">{desc}</div>}
+								{desc && <div className="text-xs text-ink-muted mt-0.5">{desc}</div>}
 							</div>
 							<div className="shrink-0 mt-1">
 								{cat.enabled ? (
-									<span className="icon icon-check-circle text-[var(--accent)]" />
+									<span className="icon icon-check-circle text-lake" />
 								) : (
-									<span className="w-4 h-4 rounded-full border-2 border-[var(--border)] inline-block" />
+									<span className="w-4 h-4 rounded-full border-2 border-line inline-block" />
 								)}
 							</div>
 						</button>
@@ -240,7 +238,7 @@ function RepositoriesTab(): VNode {
 			</div>
 
 			<div>
-				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">{t("skills:featuredTitle")}</h3>
+				<h3 className="text-sm font-medium text-ink-strong mb-2">{t("skills:featuredTitle")}</h3>
 				<div className="skills-featured-grid">
 					{FEATURED.map((f) => {
 						const installed = isInstalled(f.repo);
@@ -250,7 +248,7 @@ function RepositoriesTab(): VNode {
 								<img
 									src={orgAvatarUrl(f.repo)}
 									alt=""
-									style={{ width: "24px", height: "24px", borderRadius: "var(--radius-sm)", flexShrink: 0 }}
+									style={{ width: "24px", height: "24px", borderRadius: "var(--corner-s)", flexShrink: 0 }}
 								/>
 								<div style={{ flex: 1, minWidth: 0 }}>
 									<a
@@ -258,16 +256,16 @@ function RepositoriesTab(): VNode {
 										target="_blank"
 										rel="noopener noreferrer"
 										style={{
-											fontFamily: "var(--font-mono)",
+											fontFamily: "var(--font-code)",
 											fontSize: ".82rem",
 											fontWeight: 500,
-											color: "var(--text-strong)",
+											color: "var(--ink-strong)",
 											textDecoration: "none",
 										}}
 									>
 										{f.repo}
 									</a>
-									<div style={{ fontSize: ".75rem", color: "var(--muted)" }}>{t(f.desc)}</div>
+									<div style={{ fontSize: ".75rem", color: "var(--ink-muted)" }}>{t(f.desc)}</div>
 								</div>
 								<button
 									type="button"
@@ -276,10 +274,10 @@ function RepositoriesTab(): VNode {
 									}}
 									disabled={installed || busy}
 									style={{
-										background: "var(--surface2)",
-										border: "1px solid var(--border)",
-										color: installed ? "var(--success)" : "var(--text)",
-										borderRadius: "var(--radius-sm)",
+										background: "var(--raised-2)",
+										border: "1px solid var(--line)",
+										color: installed ? "var(--state-ok)" : "var(--ink)",
+										borderRadius: "var(--corner-s)",
 										fontSize: ".72rem",
 										padding: "4px 10px",
 										cursor: installed ? "default" : "pointer",
@@ -313,8 +311,8 @@ export function SkillsStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:skills.title")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:skills.description")}</p>
+			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:skills.title")}</h2>
+			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:skills.description")}</p>
 
 			<TabBar tabs={skillTabs()} active={activeTab} onChange={setActiveTab} />
 

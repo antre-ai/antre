@@ -156,7 +156,7 @@ export function ModelSelectCard({
 	return (
 		<div className={`model-card ${selected ? "selected" : ""}`} onClick={onToggle}>
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<span className="text-sm font-medium text-[var(--text)]">{model.displayName}</span>
+				<span className="text-sm font-medium text-ink">{model.displayName}</span>
 				<div className="flex flex-wrap gap-2 justify-end">
 					{model.supportsTools ? <span className="recommended-badge">{t("onboarding:provider.tools")}</span> : null}
 					{probe === "probing" ? <span className="tier-badge">{t("onboarding:provider.probing")}</span> : null}
@@ -165,11 +165,11 @@ export function ModelSelectCard({
 					) : null}
 				</div>
 			</div>
-			<div className="text-xs text-[var(--muted)] mt-1 font-mono">{model.id}</div>
-			{probeError ? <div className="text-xs font-medium text-[var(--danger)] mt-0.5">{probeError}</div> : null}
+			<div className="text-xs text-ink-muted mt-1 font-code">{model.id}</div>
+			{probeError ? <div className="text-xs font-medium text-state-error mt-0.5">{probeError}</div> : null}
 			{model.createdAt ? (
 				<time
-					className="text-xs text-[var(--muted)] mt-0.5 opacity-60 block"
+					className="text-xs text-ink-muted mt-0.5 opacity-60 block"
 					data-epoch-ms={model.createdAt * 1000}
 					data-format="year-month"
 				/>
@@ -310,16 +310,16 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 	const hiddenModelCount = filteredModels.length - DEFAULT_VISIBLE;
 
 	return (
-		<div ref={rowRef} className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3">
+		<div ref={rowRef} className="rounded-md border border-line bg-raised p-3">
 			<div className="flex items-center gap-3">
 				<div className="flex-1 min-w-0 flex flex-col gap-0.5">
 					<div className="flex items-center gap-2 flex-wrap">
-						<span className="text-sm font-medium text-[var(--text-strong)]">{provider.displayName}</span>
+						<span className="text-sm font-medium text-ink-strong">{provider.displayName}</span>
 						{provider.configured ? (
 							<span className="provider-item-badge configured">{t("common:status.configured")}</span>
 						) : null}
 						{validationResult?.ok === true ? (
-							<span className="icon icon-md icon-check-circle inline-block" style={{ color: "var(--ok)" }} />
+							<span className="icon icon-md icon-check-circle inline-block" style={{ color: "var(--state-ok)" }} />
 						) : null}
 						<span className={`provider-item-badge ${provider.authType}`}>
 							{provider.authType === "oauth"
@@ -342,12 +342,12 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 				</div>
 			</div>
 			{validationResult?.ok === false && !isExpanded ? (
-				<div className="text-xs text-[var(--warning)] mt-1">{validationResult.message}</div>
+				<div className="text-xs text-state-warn mt-1">{validationResult.message}</div>
 			) : null}
 			{isApiKeyForm ? (
-				<form onSubmit={onSaveKey} className="flex flex-col gap-2 mt-3 border-t border-[var(--border)] pt-3">
+				<form onSubmit={onSaveKey} className="flex flex-col gap-2 mt-3 border-t border-line pt-3">
 					<div>
-						<label className="text-xs text-[var(--muted)] mb-1 block">{t("onboarding:provider.apiKey")}</label>
+						<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:provider.apiKey")}</label>
 						<input
 							type="password"
 							className="provider-key-input w-full"
@@ -357,16 +357,11 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 							placeholder={provider.keyOptional ? t("onboarding:provider.apiKeyOptional") : "sk-..."}
 						/>
 						{keyHelp ? (
-							<div className="text-xs text-[var(--muted)] mt-1">
+							<div className="text-xs text-ink-muted mt-1">
 								{keyHelp.url ? (
 									<>
 										{keyHelp.text}{" "}
-										<a
-											href={keyHelp.url}
-											target="_blank"
-											rel="noopener noreferrer"
-											className="text-[var(--accent)] underline"
-										>
+										<a href={keyHelp.url} target="_blank" rel="noopener noreferrer" className="text-lake underline">
 											{keyHelp.label || keyHelp.url}
 										</a>
 									</>
@@ -378,9 +373,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 					</div>
 					{supportsEndpoint ? (
 						<div>
-							<label className="text-xs text-[var(--muted)] mb-1 block">
-								{t("onboarding:provider.endpointOptional")}
-							</label>
+							<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:provider.endpointOptional")}</label>
 							<input
 								type="text"
 								className="provider-key-input w-full"
@@ -388,12 +381,12 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 								onInput={(e) => setEndpoint(targetValue(e))}
 								placeholder={provider.defaultBaseUrl || "https://api.example.com/v1"}
 							/>
-							<div className="text-xs text-[var(--muted)] mt-1">{t("onboarding:provider.endpointHint")}</div>
+							<div className="text-xs text-ink-muted mt-1">{t("onboarding:provider.endpointHint")}</div>
 						</div>
 					) : null}
 					{needsModel ? (
 						<div>
-							<label className="text-xs text-[var(--muted)] mb-1 block">{t("onboarding:provider.modelId")}</label>
+							<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:provider.modelId")}</label>
 							<input
 								type="text"
 								className="provider-key-input w-full"
@@ -423,14 +416,14 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 						</button>
 					</div>
 					{phase === "validating" ? (
-						<div className="text-xs text-[var(--muted)] mt-1">{t("onboarding:provider.discoveringModels")}</div>
+						<div className="text-xs text-ink-muted mt-1">{t("onboarding:provider.discoveringModels")}</div>
 					) : null}
 				</form>
 			) : null}
 			{isModelSelect ? (
-				<div className="flex flex-col gap-2 mt-3 border-t border-[var(--border)] pt-3">
-					<div className="text-xs font-medium text-[var(--text-strong)]">{t("onboarding:provider.selectModels")}</div>
-					<div className="text-xs text-[var(--muted)]">{t("onboarding:provider.selectModelsDescription")}</div>
+				<div className="flex flex-col gap-2 mt-3 border-t border-line pt-3">
+					<div className="text-xs font-medium text-ink-strong">{t("onboarding:provider.selectModels")}</div>
+					<div className="text-xs text-ink-muted">{t("onboarding:provider.selectModelsDescription")}</div>
 					{(providerModels || []).length > 5 ? (
 						<input
 							type="text"
@@ -442,9 +435,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 					) : null}
 					<div className="flex flex-col gap-1">
 						{visibleModels.length === 0 ? (
-							<div className="text-xs text-[var(--muted)] py-4 text-center">
-								{t("onboarding:provider.noModelsMatch")}
-							</div>
+							<div className="text-xs text-ink-muted py-4 text-center">{t("onboarding:provider.noModelsMatch")}</div>
 						) : (
 							visibleModels.map((m) => (
 								<ModelSelectCard
@@ -458,7 +449,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 						)}
 						{hasMoreModels ? (
 							<button
-								className="text-xs text-[var(--accent)] cursor-pointer bg-transparent border-none py-1 text-left hover:underline"
+								className="text-xs text-lake cursor-pointer bg-transparent border-none py-1 text-left hover:underline"
 								onClick={() => setShowAllModels(!showAllModels)}
 							>
 								{showAllModels
@@ -467,7 +458,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 							</button>
 						) : null}
 					</div>
-					<div className="text-xs text-[var(--muted)]">
+					<div className="text-xs text-ink-muted">
 						{selectedModels.size === 0
 							? t("onboarding:provider.noModelsSelected")
 							: t("onboarding:provider.modelsSelected", { count: selectedModels.size })}
@@ -492,27 +483,27 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 						</button>
 					</div>
 					{savingModels ? (
-						<div className="text-xs text-[var(--muted)] mt-1">{t("onboarding:provider.savingAndValidating")}</div>
+						<div className="text-xs text-ink-muted mt-1">{t("onboarding:provider.savingAndValidating")}</div>
 					) : null}
 				</div>
 			) : null}
 			{isOAuth ? (
-				<div className="flex flex-col gap-2 mt-3 border-t border-[var(--border)] pt-3">
+				<div className="flex flex-col gap-2 mt-3 border-t border-line pt-3">
 					{oauthInfo?.status === "device" ? (
-						<div className="text-sm text-[var(--text)]">
+						<div className="text-sm text-ink">
 							{t("onboarding:provider.oauthOpen")}{" "}
-							<a href={oauthInfo.uri} target="_blank" className="text-[var(--accent)] underline" rel="noopener">
+							<a href={oauthInfo.uri} target="_blank" className="text-lake underline" rel="noopener">
 								{oauthInfo.uri}
 							</a>{" "}
 							{t("onboarding:provider.oauthEnterCode")}
-							<strong className="font-mono ml-1">{oauthInfo.code}</strong>
+							<strong className="font-code ml-1">{oauthInfo.code}</strong>
 						</div>
 					) : (
-						<div className="text-sm text-[var(--muted)]">{t("onboarding:provider.oauthWaiting")}</div>
+						<div className="text-sm text-ink-muted">{t("onboarding:provider.oauthWaiting")}</div>
 					)}
 					{oauthInfo?.status === "device" ? null : (
 						<>
-							<div className="text-xs text-[var(--muted)]">{t("onboarding:provider.oauthCallbackHint")}</div>
+							<div className="text-xs text-ink-muted">{t("onboarding:provider.oauthCallbackHint")}</div>
 							<input
 								type="text"
 								className="provider-key-input w-full"
@@ -537,21 +528,17 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 				</div>
 			) : null}
 			{isLocal ? (
-				<div className="flex flex-col gap-2 mt-3 border-t border-[var(--border)] pt-3">
+				<div className="flex flex-col gap-2 mt-3 border-t border-line pt-3">
 					{sysInfo ? (
 						<div className="flex flex-col gap-3">
-							<div className="flex gap-3 text-xs text-[var(--muted)]">
+							<div className="flex gap-3 text-xs text-ink-muted">
 								<span>{t("onboarding:provider.ram", { totalRamGb: sysInfo.totalRamGb })}</span>
 								<span>{t("onboarding:provider.tier", { memoryTier: sysInfo.memoryTier })}</span>
-								{sysInfo.hasGpu ? (
-									<span className="text-[var(--ok)]">{t("onboarding:provider.gpuAvailable")}</span>
-								) : null}
+								{sysInfo.hasGpu ? <span className="text-state-ok">{t("onboarding:provider.gpuAvailable")}</span> : null}
 							</div>
 							{sysInfo.isAppleSilicon && (sysInfo.availableBackends || []).length > 0 ? (
 								<div className="flex flex-col gap-2">
-									<div className="text-xs font-medium text-[var(--text-strong)]">
-										{t("onboarding:provider.backend")}
-									</div>
+									<div className="text-xs font-medium text-ink-strong">{t("onboarding:provider.backend")}</div>
 									<div className="flex flex-col gap-2">
 										{(sysInfo.availableBackends || []).map((b) => (
 											<div
@@ -562,7 +549,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 												}}
 											>
 												<div className="flex flex-wrap items-center justify-between gap-2">
-													<span className="text-sm font-medium text-[var(--text)]">{b.name}</span>
+													<span className="text-sm font-medium text-ink">{b.name}</span>
 													<div className="flex flex-wrap gap-2 justify-end">
 														{b.id === sysInfo.recommendedBackend && b.available ? (
 															<span className="recommended-badge">{t("onboarding:provider.recommended")}</span>
@@ -572,18 +559,16 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 														)}
 													</div>
 												</div>
-												<div className="text-xs text-[var(--muted)] mt-1">{b.description}</div>
+												<div className="text-xs text-ink-muted mt-1">{b.description}</div>
 											</div>
 										))}
 									</div>
 								</div>
 							) : null}
-							<div className="text-xs font-medium text-[var(--text-strong)]">
-								{t("onboarding:provider.selectAModel")}
-							</div>
+							<div className="text-xs font-medium text-ink-strong">{t("onboarding:provider.selectAModel")}</div>
 							<div className="flex flex-col gap-2">
 								{localModels.filter((m) => m.backend === selectedBackend).length === 0 ? (
-									<div className="text-xs text-[var(--muted)] py-4 text-center">
+									<div className="text-xs text-ink-muted py-4 text-center">
 										{t("onboarding:provider.noModelsForBackend", { backend: selectedBackend })}
 									</div>
 								) : (
@@ -592,7 +577,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 										.map((mdl) => (
 											<div key={mdl.id} className="model-card" onClick={() => onConfigureLocalModel(mdl)}>
 												<div className="flex flex-wrap items-center justify-between gap-2">
-													<span className="text-sm font-medium text-[var(--text)]">{mdl.displayName}</span>
+													<span className="text-sm font-medium text-ink">{mdl.displayName}</span>
 													<div className="flex flex-wrap gap-2 justify-end">
 														<span className="tier-badge">{mdl.minRamGb}GB</span>
 														{mdl.suggested ? (
@@ -600,19 +585,17 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 														) : null}
 													</div>
 												</div>
-												<div className="text-xs text-[var(--muted)] mt-1">
+												<div className="text-xs text-ink-muted mt-1">
 													{t("onboarding:provider.contextTokens", { tokens: formatCompact(mdl.contextWindow) })}
 												</div>
 											</div>
 										))
 								)}
 							</div>
-							{saving ? (
-								<div className="text-xs text-[var(--muted)]">{t("onboarding:provider.configuring")}</div>
-							) : null}
+							{saving ? <div className="text-xs text-ink-muted">{t("onboarding:provider.configuring")}</div> : null}
 						</div>
 					) : (
-						<div className="text-xs text-[var(--muted)]">{t("onboarding:provider.loadingSystemInfo")}</div>
+						<div className="text-xs text-ink-muted">{t("onboarding:provider.loadingSystemInfo")}</div>
 					)}
 					{error ? <ErrorPanel message={error} /> : null}
 					<button className="provider-btn provider-btn-secondary provider-btn-sm self-start" onClick={onCancelLocal}>
@@ -1077,7 +1060,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 		setError(null);
 	}
 
-	if (loading) return <div className="text-sm text-[var(--muted)]">{t("onboarding:provider.loadingLlms")}</div>;
+	if (loading) return <div className="text-sm text-ink-muted">{t("onboarding:provider.loadingLlms")}</div>;
 
 	const configuredProviders = providers.filter((p) => p.configured);
 	const recommendedProviders = providers.filter((p) => p.configured || RECOMMENDED_PROVIDERS.has(p.name));
@@ -1135,20 +1118,20 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="flex items-baseline justify-between gap-2">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:provider.addLlms")}</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:provider.addLlms")}</h2>
 				<a
 					href="https://antre-ai.github.io/docs/choosing-a-provider"
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-xs text-[var(--accent)] hover:underline shrink-0"
+					className="text-xs text-lake hover:underline shrink-0"
 				>
 					{t("onboarding:provider.helpMeChoose")}
 				</a>
 			</div>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:provider.addLlmsDescription")}</p>
+			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:provider.addLlmsDescription")}</p>
 			{acpAgents.length > 0 ? (
-				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 flex flex-col gap-2">
-					<div className="text-xs text-[var(--muted)]">{t("onboarding:provider.detectedAcpAgents")}</div>
+				<div className="rounded-md border border-line bg-raised-2 p-3 flex flex-col gap-2">
+					<div className="text-xs text-ink-muted">{t("onboarding:provider.detectedAcpAgents")}</div>
 					<div className="flex flex-wrap gap-2">
 						{acpAgents.map((agent) => (
 							<span key={agent.kind} className="provider-item-badge configured">
@@ -1156,12 +1139,12 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 							</span>
 						))}
 					</div>
-					<div className="text-xs text-[var(--muted)]">{t("onboarding:provider.acpAgentsHint")}</div>
+					<div className="text-xs text-ink-muted">{t("onboarding:provider.acpAgentsHint")}</div>
 				</div>
 			) : null}
 			{configuredProviders.length > 0 ? (
-				<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-3 flex flex-col gap-2">
-					<div className="text-xs text-[var(--muted)]">{t("onboarding:provider.detectedProviders")}</div>
+				<div className="rounded-md border border-line bg-raised-2 p-3 flex flex-col gap-2">
+					<div className="text-xs text-ink-muted">{t("onboarding:provider.detectedProviders")}</div>
 					<div className="flex flex-wrap gap-2">
 						{configuredProviders.map((p) => (
 							<span key={p.name} className="provider-item-badge configured">
@@ -1172,7 +1155,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				</div>
 			) : null}
 			<div className="flex flex-col gap-2">
-				<div className="text-xs font-medium text-[var(--text)] uppercase tracking-wide">
+				<div className="text-xs font-medium text-ink uppercase tracking-wide">
 					{t("onboarding:provider.recommended")}
 				</div>
 				{recommendedProviders.map(renderProviderRow)}
@@ -1181,7 +1164,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				<div className="flex flex-col gap-2">
 					<button
 						type="button"
-						className="text-xs text-[var(--muted)] hover:text-[var(--text)] cursor-pointer bg-transparent border-none text-left flex items-center gap-1"
+						className="text-xs text-ink-muted hover:text-ink cursor-pointer bg-transparent border-none text-left flex items-center gap-1"
 						onClick={() => setShowAllProviders((v) => !v)}
 					>
 						<span className={`inline-block transition-transform ${showOther ? "rotate-90" : ""}`}>{"\u25B6"}</span>
@@ -1198,10 +1181,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				<button className="provider-btn" onClick={onContinue} disabled={phase === "validating" || savingModels}>
 					{t("common:actions.continue")}
 				</button>
-				<button
-					className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
-					onClick={onNext}
-				>
+				<button className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline" onClick={onNext}>
 					{t("common:actions.skip")}
 				</button>
 			</div>

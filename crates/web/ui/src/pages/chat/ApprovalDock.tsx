@@ -115,7 +115,7 @@ function AlwaysScope({ approval, disabled }: AlwaysScopeProps) {
 	if (approval.alwaysOptions.length < 2) return null;
 	return (
 		<fieldset className="approval-scope flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mt-1 border-0 p-0">
-			<legend className="text-[var(--muted)] float-left mr-2">{t("approvals.alwaysScope")}</legend>
+			<legend className="text-ink-muted float-left mr-2">{t("approvals.alwaysScope")}</legend>
 			{approval.alwaysOptions.map((option, index) => (
 				<label key={option} className="inline-flex items-center gap-1 cursor-pointer">
 					<input

@@ -61,14 +61,14 @@ function isIOSSafari(): boolean {
 // Create share icon element
 function createShareIcon(): HTMLSpanElement {
 	const el = document.createElement("span");
-	el.className = "icon icon-share inline-block text-[var(--accent)]";
+	el.className = "icon icon-share inline-block text-lake";
 	return el;
 }
 
 // Create menu icon element
 function createMenuIcon(): HTMLSpanElement {
 	const el = document.createElement("span");
-	el.className = "icon icon-menu-dots inline-block text-[var(--accent)]";
+	el.className = "icon icon-menu-dots inline-block text-lake";
 	return el;
 }
 
@@ -77,12 +77,12 @@ function renderIOSInstructions(container: HTMLElement): void {
 	while (container.firstChild) container.removeChild(container.firstChild);
 
 	const title = document.createElement("p");
-	title.className = "text-sm font-medium text-[var(--text-strong)] mb-2";
+	title.className = "text-sm font-medium text-ink-strong mb-2";
 	title.textContent = t("pwa:install.title");
 	container.appendChild(title);
 
 	const steps = document.createElement("ol");
-	steps.className = "text-xs text-[var(--text)] space-y-1.5 list-decimal list-inside";
+	steps.className = "text-xs text-ink space-y-1.5 list-decimal list-inside";
 
 	const step1 = document.createElement("li");
 	step1.className = "flex items-center gap-1.5";
@@ -102,7 +102,7 @@ function renderIOSInstructions(container: HTMLElement): void {
 
 	if (!isIOSSafari()) {
 		const note = document.createElement("p");
-		note.className = "text-xs text-[var(--muted)] mt-2";
+		note.className = "text-xs text-ink-muted mt-2";
 		note.textContent = t("pwa:ios.safariTip");
 		container.appendChild(note);
 	}
@@ -113,12 +113,12 @@ function renderAndroidInstructions(container: HTMLElement): void {
 	while (container.firstChild) container.removeChild(container.firstChild);
 
 	const title = document.createElement("p");
-	title.className = "text-sm font-medium text-[var(--text-strong)] mb-2";
+	title.className = "text-sm font-medium text-ink-strong mb-2";
 	title.textContent = t("pwa:install.title");
 	container.appendChild(title);
 
 	const steps = document.createElement("ol");
-	steps.className = "text-xs text-[var(--text)] space-y-1.5 list-decimal list-inside";
+	steps.className = "text-xs text-ink space-y-1.5 list-decimal list-inside";
 
 	const step1 = document.createElement("li");
 	step1.className = "flex items-center gap-1.5";
@@ -138,12 +138,12 @@ function renderNativePrompt(container: HTMLElement): void {
 	while (container.firstChild) container.removeChild(container.firstChild);
 
 	const title = document.createElement("p");
-	title.className = "text-sm font-medium text-[var(--text-strong)]";
+	title.className = "text-sm font-medium text-ink-strong";
 	title.textContent = t("pwa:install.quickAccessTitle");
 	container.appendChild(title);
 
 	const desc = document.createElement("p");
-	desc.className = "text-xs text-[var(--muted)] mt-1";
+	desc.className = "text-xs text-ink-muted mt-1";
 	desc.textContent = t("pwa:install.quickAccessDesc");
 	container.appendChild(desc);
 }

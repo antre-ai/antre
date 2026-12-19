@@ -114,8 +114,8 @@ export function AddSlackModal(): VNode {
 			<div className="channel-form">
 				<div className="channel-card" data-testid="slack-setup-guide">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:slack.guideTitle")}</span>
-						<div className="text-xs text-[var(--muted)] channel-help">
+						<span className="text-xs font-medium text-ink-strong">{t("channels:slack.guideTitle")}</span>
+						<div className="text-xs text-ink-muted channel-help">
 							<RichText
 								text={t("channels:slack.guide1")}
 								tags={{
@@ -124,7 +124,7 @@ export function AddSlackModal(): VNode {
 											key={key}
 											href="https://api.slack.com/apps"
 											target="_blank"
-											className="text-[var(--accent)] underline"
+											className="text-lake underline"
 											rel="noopener"
 										>
 											{children}
@@ -133,61 +133,61 @@ export function AddSlackModal(): VNode {
 								}}
 							/>
 						</div>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							<RichText
 								text={t("channels:slack.guide2")}
 								tags={{
 									code: (children, key) => (
-										<code key={key} className="text-[var(--accent)]">
+										<code key={key} className="text-lake">
 											{children}
 										</code>
 									),
 								}}
 							/>
 						</div>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							<RichText
 								text={t("channels:slack.guide3")}
 								tags={{
 									code: (children, key) => (
-										<code key={key} className="text-[var(--accent)]">
+										<code key={key} className="text-lake">
 											{children}
 										</code>
 									),
 								}}
 							/>
 						</div>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							<RichText
 								text={t("channels:slack.guide4")}
 								tags={{
 									code: (children, key) => (
-										<code key={key} className="text-[var(--accent)]">
+										<code key={key} className="text-lake">
 											{children}
 										</code>
 									),
 								}}
 							/>
 						</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:slack.guide5")}</div>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">{t("channels:slack.guide5")}</div>
+						<div className="text-xs text-ink-muted">
 							<RichText
 								text={t("channels:slack.guide6")}
 								tags={{
 									code: (children, key) => (
-										<code key={key} className="text-[var(--accent)]">
+										<code key={key} className="text-lake">
 											{children}
 										</code>
 									),
 								}}
 							/>
 						</div>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							<RichText
 								text={t("channels:slack.guide7")}
 								tags={{
 									code: (children, key) => (
-										<code key={key} className="text-[var(--accent)]">
+										<code key={key} className="text-lake">
 											{children}
 										</code>
 									),
@@ -197,7 +197,7 @@ export function AddSlackModal(): VNode {
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Slack} />
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.accountId")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:form.accountId")}</label>
 				<input
 					data-field="accountId"
 					type="text"
@@ -208,7 +208,7 @@ export function AddSlackModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:slack.botToken")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:slack.botToken")}</label>
 				<input
 					data-field="botToken"
 					type="password"
@@ -223,7 +223,7 @@ export function AddSlackModal(): VNode {
 					autoCorrect="off"
 					spellcheck={false}
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:slack.connectionMode")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:slack.connectionMode")}</label>
 				<select
 					data-field="connectionMode"
 					className="channel-select"
@@ -237,7 +237,7 @@ export function AddSlackModal(): VNode {
 				</select>
 				{connectionMode.value === "socket_mode" && (
 					<>
-						<label className="text-xs text-[var(--muted)]">{t("channels:slack.appToken")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:slack.appToken")}</label>
 						<input
 							data-field="appToken"
 							type="password"
@@ -256,7 +256,7 @@ export function AddSlackModal(): VNode {
 				)}
 				{connectionMode.value === "events_api" && (
 					<>
-						<label className="text-xs text-[var(--muted)]">{t("channels:slack.signingSecret")}</label>
+						<label className="text-xs text-ink-muted">{t("channels:slack.signingSecret")}</label>
 						<input
 							data-field="signingSecret"
 							type="password"
@@ -273,7 +273,7 @@ export function AddSlackModal(): VNode {
 						/>
 					</>
 				)}
-				<label className="text-xs text-[var(--muted)]">{t("channels:slack.apiBaseUrl")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:slack.apiBaseUrl")}</label>
 				<input
 					data-field="apiBaseUrl"
 					type="url"
@@ -288,8 +288,8 @@ export function AddSlackModal(): VNode {
 					autoCorrect="off"
 					spellcheck={false}
 				/>
-				<div className="text-xs text-[var(--muted)] -mt-2">{t("channels:slack.apiBaseUrlHint")}</div>
-				<label className="text-xs text-[var(--muted)]" htmlFor="slack-stream-mode">
+				<div className="text-xs text-ink-muted -mt-2">{t("channels:slack.apiBaseUrlHint")}</div>
+				<label className="text-xs text-ink-muted" htmlFor="slack-stream-mode">
 					{t("channels:slack.streaming")}
 				</label>
 				<select
@@ -305,15 +305,15 @@ export function AddSlackModal(): VNode {
 					<option value="native">{t("channels:slack.streamNative")}</option>
 					<option value="off">{t("channels:slack.streamOff")}</option>
 				</select>
-				<div className="text-xs text-[var(--muted)] -mt-2">{t("channels:slack.nativeStreamingHint")}</div>
-				<label className="text-xs text-[var(--muted)]">{t("channels:slack.groupPolicy")}</label>
+				<div className="text-xs text-ink-muted -mt-2">{t("channels:slack.nativeStreamingHint")}</div>
+				<label className="text-xs text-ink-muted">{t("channels:slack.groupPolicy")}</label>
 				<select data-field="groupPolicy" className="channel-select">
 					<option value="open">{t("channels:slack.groupOpen")}</option>
 					<option value="allowlist">{t("channels:slack.groupAllowlist")}</option>
 					<option value="disabled">{t("channels:slack.groupDisabled")}</option>
 				</select>
 				<SharedChannelFields addModel={addModel} addAccount={addAccount} allowlistItems={allowlistItems} />
-				<label className="text-xs text-[var(--muted)]">{t("channels:slack.channelAllowlist")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:slack.channelAllowlist")}</label>
 				<AllowlistInput
 					value={channelAllowlistItems.value}
 					onChange={(items) => {
@@ -326,7 +326,7 @@ export function AddSlackModal(): VNode {
 						advancedConfigPatch.value = value;
 					}}
 				/>
-				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
+				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
 					{saving.value ? t("common:status.connecting") : t("channels:slack.connect")}
 				</button>

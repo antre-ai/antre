@@ -23,12 +23,12 @@ export interface ContextBreakdownData {
 type Category = "systemPrompt" | "tools" | "mcpTools" | "memoryFiles" | "messages" | "free";
 
 const CATEGORIES: { key: Category; swatch: string }[] = [
-	{ key: "systemPrompt", swatch: "bg-[var(--accent)]" },
-	{ key: "tools", swatch: "bg-[var(--info)]" },
-	{ key: "mcpTools", swatch: "bg-[var(--warn)]" },
-	{ key: "memoryFiles", swatch: "bg-[var(--ok)]" },
-	{ key: "messages", swatch: "bg-[var(--text-strong)]" },
-	{ key: "free", swatch: "bg-transparent border border-[var(--border)]" },
+	{ key: "systemPrompt", swatch: "bg-lake" },
+	{ key: "tools", swatch: "bg-state-info" },
+	{ key: "mcpTools", swatch: "bg-state-warn" },
+	{ key: "memoryFiles", swatch: "bg-state-ok" },
+	{ key: "messages", swatch: "bg-ink-strong" },
+	{ key: "free", swatch: "bg-transparent border border-line" },
 ];
 
 const CELLS = 100;
@@ -83,7 +83,7 @@ export function renderContextGrid(data: ContextBreakdownData): HTMLElement {
 	const counts = cellCounts(data);
 	for (const { key, swatch } of CATEGORIES) {
 		for (let index = 0; index < counts[key]; index += 1) {
-			const cell = el("span", `block w-3 h-3 rounded-sm ${swatch}`);
+			const cell = el("span", `block w-3 h-3 rounded-corner-s ${swatch}`);
 			cell.dataset.category = key;
 			grid.appendChild(cell);
 		}
@@ -95,17 +95,15 @@ export function renderContextGrid(data: ContextBreakdownData): HTMLElement {
 	for (const { key, swatch } of CATEGORIES) {
 		if (key === "free" && !data.contextWindowKnown) continue;
 		const item = el("li", "flex items-center gap-2");
-		item.appendChild(el("span", `inline-block w-3 h-3 rounded-sm shrink-0 ${swatch}`));
-		item.appendChild(el("span", "text-[var(--text)]", t(`chat:context.category.${key}`)));
-		item.appendChild(
-			el("span", "font-mono text-[var(--muted)]", `${formatCompact(data[key])}${percent(data[key], data)}`),
-		);
+		item.appendChild(el("span", `inline-block w-3 h-3 rounded-corner-s shrink-0 ${swatch}`));
+		item.appendChild(el("span", "text-ink", t(`chat:context.category.${key}`)));
+		item.appendChild(el("span", "font-code text-ink-muted", `${formatCompact(data[key])}${percent(data[key], data)}`));
 		legend.appendChild(item);
 	}
 	layout.appendChild(legend);
 	section.appendChild(layout);
 
-	section.appendChild(el("div", "text-xs text-[var(--muted)] mt-2", summary));
-	if (data.estimated) section.appendChild(el("div", "text-xs text-[var(--muted)]", t("chat:context.estimated")));
+	section.appendChild(el("div", "text-xs text-ink-muted mt-2", summary));
+	if (data.estimated) section.appendChild(el("div", "text-xs text-ink-muted", t("chat:context.estimated")));
 	return section;
 }

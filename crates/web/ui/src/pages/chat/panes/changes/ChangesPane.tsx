@@ -261,8 +261,8 @@ function SessionChanges({ sessionKey, visible }: PaneContext) {
 								<span className="an-grow" />
 								{file.binary ? null : (
 									<span className="side-changes__counts">
-										<span className="text-[var(--ok)]">+{file.additions}</span>{" "}
-										<span className="text-[var(--danger)]">−{file.deletions}</span>
+										<span className="text-state-ok">+{file.additions}</span>{" "}
+										<span className="text-state-error">−{file.deletions}</span>
 									</span>
 								)}
 							</button>

@@ -29,7 +29,7 @@ function showFallbackError(container: HTMLElement): void {
 	alert.setAttribute("role", "alert");
 	alert.className = "alert-error-text whitespace-pre-line";
 	const errorSpan = document.createElement("span");
-	errorSpan.className = "text-[var(--error)] font-medium";
+	errorSpan.className = "text-state-error font-medium";
 	errorSpan.textContent = t("onboarding:errorPrefix");
 	alert.appendChild(errorSpan);
 	alert.appendChild(

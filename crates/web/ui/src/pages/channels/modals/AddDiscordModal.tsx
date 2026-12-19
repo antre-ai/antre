@@ -99,8 +99,8 @@ export function AddDiscordModal(): VNode {
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:discord.guideTitle")}</span>
-						<div className="text-xs text-[var(--muted)] channel-help">
+						<span className="text-xs font-medium text-ink-strong">{t("channels:discord.guideTitle")}</span>
+						<div className="text-xs text-ink-muted channel-help">
 							<RichText
 								text={t("channels:discord.step1")}
 								tags={{
@@ -109,7 +109,7 @@ export function AddDiscordModal(): VNode {
 											key={key}
 											href="https://discord.com/developers/applications"
 											target="_blank"
-											className="text-[var(--accent)] underline"
+											className="text-lake underline"
 											rel="noopener"
 										>
 											{children}
@@ -118,14 +118,14 @@ export function AddDiscordModal(): VNode {
 								}}
 							/>
 						</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:discord.step2")}</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:discord.step3Plain")}</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:discord.step4")}</div>
-						<div className="text-xs text-[var(--muted)]">{t("channels:discord.step5")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:discord.step2")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:discord.step3Plain")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:discord.step4")}</div>
+						<div className="text-xs text-ink-muted">{t("channels:discord.step5")}</div>
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Discord} />
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.accountId")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:form.accountId")}</label>
 				<input
 					data-field="accountId"
 					type="text"
@@ -136,7 +136,7 @@ export function AddDiscordModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:discord.botToken")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:discord.botToken")}</label>
 				<input
 					data-field="credential"
 					type="password"
@@ -153,21 +153,16 @@ export function AddDiscordModal(): VNode {
 					name="discord_bot_token"
 				/>
 				{inviteUrl && (
-					<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] p-2.5 flex flex-col gap-1">
-						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:discord.inviteTitle")}</span>
-						<span className="text-xs text-[var(--muted)]">{t("channels:discord.inviteHint")}</span>
-						<a
-							href={inviteUrl}
-							target="_blank"
-							className="text-xs text-[var(--accent)] underline break-all"
-							rel="noopener"
-						>
+					<div className="rounded-md border border-line bg-raised-2 p-2.5 flex flex-col gap-1">
+						<span className="text-xs font-medium text-ink-strong">{t("channels:discord.inviteTitle")}</span>
+						<span className="text-xs text-ink-muted">{t("channels:discord.inviteHint")}</span>
+						<a href={inviteUrl} target="_blank" className="text-xs text-lake underline break-all" rel="noopener">
 							{inviteUrl}
 						</a>
 					</div>
 				)}
 				<SharedChannelFields addModel={addModel} addAccount={addAccount} allowlistItems={allowlistItems} />
-				<label className="text-xs text-[var(--muted)]">{t("channels:discord.channelPatterns")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:discord.channelPatterns")}</label>
 				<AllowlistInput
 					value={channelNamePatterns.value}
 					onChange={(v) => {
@@ -175,8 +170,8 @@ export function AddDiscordModal(): VNode {
 					}}
 					placeholder={t("channels:discord.patternPlaceholder")}
 				/>
-				<div className="text-xs text-[var(--muted)] -mt-1">{t("channels:discord.patternHint")}</div>
-				<label className="text-xs text-[var(--muted)]">{t("channels:discord.categoryIds")}</label>
+				<div className="text-xs text-ink-muted -mt-1">{t("channels:discord.patternHint")}</div>
+				<label className="text-xs text-ink-muted">{t("channels:discord.categoryIds")}</label>
 				<AllowlistInput
 					value={categoryAllowlist.value}
 					onChange={(v) => {
@@ -184,14 +179,14 @@ export function AddDiscordModal(): VNode {
 					}}
 					placeholder={t("channels:discord.categoryPlaceholder")}
 				/>
-				<div className="text-xs text-[var(--muted)] -mt-1">{t("channels:discord.categoryHint")}</div>
+				<div className="text-xs text-ink-muted -mt-1">{t("channels:discord.categoryHint")}</div>
 				<AdvancedConfigPatchField
 					value={advancedConfigPatch.value}
 					onInput={(value) => {
 						advancedConfigPatch.value = value;
 					}}
 				/>
-				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
+				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
 					{saving.value ? t("common:status.connecting") : t("channels:page.connectDiscord")}
 				</button>

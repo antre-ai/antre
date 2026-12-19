@@ -68,7 +68,7 @@ export function ModSurface({ modId, modName, surface, inline }: ModSurfaceProps)
 
 	if (error !== null) {
 		return (
-			<div className="mod-surface-error text-xs text-[var(--error)]" role="alert" data-mod-id={modId}>
+			<div className="mod-surface-error text-xs text-state-error" role="alert" data-mod-id={modId}>
 				{t("mods:view.failed", { mod: modName, error })}
 			</div>
 		);
@@ -77,7 +77,7 @@ export function ModSurface({ modId, modName, surface, inline }: ModSurfaceProps)
 		return inline ? (
 			<span className="an-spin" aria-hidden="true" />
 		) : (
-			<div className="text-xs text-[var(--muted)]">{t("mods:view.loading")}</div>
+			<div className="text-xs text-ink-muted">{t("mods:view.loading")}</div>
 		);
 	}
 	return (

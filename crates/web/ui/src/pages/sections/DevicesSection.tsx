@@ -64,15 +64,15 @@ export function DevicesSection(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-5 overflow-y-auto" data-testid="devices-section">
 			<div className="flex flex-col gap-1">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("devices.title")}</h2>
-				<p className="text-xs text-[var(--muted)] leading-relaxed max-w-[760px]" style={{ margin: 0 }}>
+				<h2 className="text-lg font-medium text-ink-strong">{t("devices.title")}</h2>
+				<p className="text-xs text-ink-muted leading-relaxed max-w-[760px]" style={{ margin: 0 }}>
 					{t("devices.intro")}
 				</p>
 			</div>
 			<ConnectDevice onConnected={load} />
 			<ApproveDevice initialCode={approveCodeFromUrl()} onApproved={load} />
 			<div className="flex flex-col gap-2">
-				<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("devices.signedInTitle")}</h3>
+				<h3 className="text-sm font-medium text-ink-strong">{t("devices.signedInTitle")}</h3>
 				{devices === null && !error ? <Loading /> : null}
 				{devices && devices.length === 0 ? <EmptyState message={t("devices.none")} /> : null}
 				{devices && devices.length > 0 ? (
@@ -111,7 +111,7 @@ export function DevicesSection(): VNode {
 						))}
 					</div>
 				) : null}
-				{error ? <p className="text-xs text-[var(--error)]">{error}</p> : null}
+				{error ? <p className="text-xs text-state-error">{error}</p> : null}
 			</div>
 		</div>
 	);

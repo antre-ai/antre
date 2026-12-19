@@ -151,7 +151,7 @@ test.describe("Onboarding OpenAI provider", () => {
 		await expect(openaiRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
 		const firstModelCard = openaiRow.locator(".model-card").first();
 		await expect(firstModelCard).toBeVisible({ timeout: 45_000 });
-		const selectedModelId = (await firstModelCard.locator(".font-mono").first().textContent())?.trim() || "";
+		const selectedModelId = (await firstModelCard.locator(".font-code").first().textContent())?.trim() || "";
 		expect(selectedModelId).not.toBe("");
 
 		await firstModelCard.evaluate((element) => {

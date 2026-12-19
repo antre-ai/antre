@@ -50,7 +50,7 @@ export function IdentitySection(): VNode {
 	if (loading.value) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<div className="text-xs text-[var(--muted)]">{t("common:status.loading")}</div>
+				<div className="text-xs text-ink-muted">{t("common:status.loading")}</div>
 			</div>
 		);
 	}
@@ -120,7 +120,7 @@ export function IdentitySection(): VNode {
 				{/* User name */}
 				<div>
 					<SubHeading title={t("settings:identity.yourNameTitle")} />
-					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
+					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
 						<RichText text={t("settings:identity.userNameSavedTo")} />
 					</p>
 					<div className="flex items-center gap-2">
@@ -136,7 +136,7 @@ export function IdentitySection(): VNode {
 							onBlur={onUserNameBlur}
 							placeholder={t("settings:identity.yourNamePlaceholder")}
 						/>
-						{userNameSaving && <span className="text-xs text-[var(--muted)]">{t("common:actions.saving")}</span>}
+						{userNameSaving && <span className="text-xs text-ink-muted">{t("common:actions.saving")}</span>}
 						<StatusMessage error={error} success={saved ? t("common:actions.saved") : null} />
 					</div>
 				</div>
@@ -144,11 +144,11 @@ export function IdentitySection(): VNode {
 				{/* Language */}
 				<div>
 					<SubHeading title={t("settings:identity.languageSection")} />
-					<p className="text-xs text-[var(--muted)]" style={{ margin: "0 0 8px" }}>
+					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
 						{t("settings:identity.uiLanguageHint")}
 					</p>
 					<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-						<label htmlFor="identityLanguageSelect" className="text-xs text-[var(--muted)]">
+						<label htmlFor="identityLanguageSelect" className="text-xs text-ink-muted">
 							{t("settings:identity.uiLanguage")}
 						</label>
 						<select
@@ -186,7 +186,7 @@ export function IdentitySection(): VNode {
 				</div>
 			</div>
 			{gon.get("version") ? (
-				<p className="text-xs text-[var(--muted)]" style={{ marginTop: "auto", paddingTop: "16px" }}>
+				<p className="text-xs text-ink-muted" style={{ marginTop: "auto", paddingTop: "16px" }}>
 					v{gon.get("version")}
 				</p>
 			) : null}

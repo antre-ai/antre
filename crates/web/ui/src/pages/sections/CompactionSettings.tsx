@@ -68,7 +68,7 @@ export function CompactionSettings(): VNode {
 	return (
 		<form className="flex flex-col gap-3 max-w-[600px]" onSubmit={onSubmit} data-testid="compaction-settings">
 			<SubHeading title={t("settings:compaction.title")} />
-			<p className="text-xs text-[var(--muted)] m-0">{t("settings:compaction.description")}</p>
+			<p className="text-xs text-ink-muted m-0">{t("settings:compaction.description")}</p>
 			<SelectField
 				id="compactionModel"
 				label={t("settings:compaction.model")}

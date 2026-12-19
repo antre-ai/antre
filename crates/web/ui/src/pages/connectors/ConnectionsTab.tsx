@@ -134,7 +134,7 @@ function EmailConnectionFormModal({ kind, account, onClose, onSaved }: EmailConn
 						/>
 					</>
 				) : (
-					<div className="mb-3 rounded border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--muted)]">
+					<div className="mb-3 rounded border border-line bg-ground p-3 text-xs text-ink-muted">
 						{t("connections.gmailCredentialHelp")}
 					</div>
 				)}
@@ -286,7 +286,7 @@ function ConnectionFormModal({ account, onClose, onSaved }: ConnectionFormModalP
 		<Modal show={true} onClose={onClose} title={account ? t("connections.editTitle") : t("connections.addTitle")}>
 			<form onSubmit={submit} className="flex flex-col gap-1">
 				{managed ? (
-					<div className="mb-3 rounded border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--muted)]">
+					<div className="mb-3 rounded border border-line bg-ground p-3 text-xs text-ink-muted">
 						{t("connections.managedHelp")}
 					</div>
 				) : null}
@@ -331,10 +331,8 @@ function ConnectionFormModal({ account, onClose, onSaved }: ConnectionFormModalP
 					disabled={managed}
 				/>
 				<CheckboxField label={t("connections.enabled")} checked={enabled} onChange={setEnabled} disabled={managed} />
-				<details className="mb-3 rounded border border-[var(--border)] bg-[var(--bg)] p-3">
-					<summary className="cursor-pointer text-sm font-medium text-[var(--text)]">
-						{t("connections.advanced")}
-					</summary>
+				<details className="mb-3 rounded border border-line bg-ground p-3">
+					<summary className="cursor-pointer text-sm font-medium text-ink">{t("connections.advanced")}</summary>
 					<div className="mt-3">
 						<TextField
 							id="connector-timeout"
@@ -444,7 +442,7 @@ function ChannelConnectionFormModal({ account, sources, onClose, onSaved }: Chan
 					required
 				/>
 				<fieldset className="mb-3" disabled={Boolean(account)}>
-					<legend className="mb-2 text-xs text-[var(--muted)]">{t("connections.channelSource")}</legend>
+					<legend className="mb-2 text-xs text-ink-muted">{t("connections.channelSource")}</legend>
 					<div className="grid gap-2 sm:grid-cols-2">
 						{sources.map((source) => {
 							const key = `${source.channelType}:${source.accountId}`;
@@ -456,8 +454,8 @@ function ChannelConnectionFormModal({ account, sources, onClose, onSaved }: Chan
 									className={`backend-card ${sourceKey === key ? "selected" : ""} block w-full p-3 text-left`}
 									onClick={() => setSourceKey(key)}
 								>
-									<div className="text-sm font-medium text-[var(--text)]">{source.displayName}</div>
-									<div className="mt-1 text-xs text-[var(--muted)]">
+									<div className="text-sm font-medium text-ink">{source.displayName}</div>
+									<div className="mt-1 text-xs text-ink-muted">
 										{source.channelType} · {source.accountId}
 									</div>
 								</button>
@@ -466,7 +464,7 @@ function ChannelConnectionFormModal({ account, sources, onClose, onSaved }: Chan
 					</div>
 					{sources.length === 0 ? <EmptyState message={t("connections.noChannelSources")} /> : null}
 				</fieldset>
-				<div className="mb-3 rounded border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--muted)]">
+				<div className="mb-3 rounded border border-line bg-ground p-3 text-xs text-ink-muted">
 					{t("connections.channelSourceHelp")}
 				</div>
 				<CheckboxField label={t("connections.enabled")} checked={enabled} onChange={setEnabled} />
@@ -535,7 +533,7 @@ function TestConnectionModal({ account, onClose }: TestConnectionModalProps): VN
 			}
 		>
 			<div className="flex flex-col gap-3">
-				<div className="text-xs text-[var(--muted)]">{account.name}</div>
+				<div className="text-xs text-ink-muted">{account.name}</div>
 				{calendars || channelReady || emailReady || error ? null : <Loading message={t("connections.testing")} />}
 				<StatusMessage error={error} />
 				{channelReady ? <StatusMessage success={t("connections.channelReady")} /> : null}
@@ -547,23 +545,18 @@ function TestConnectionModal({ account, onClose }: TestConnectionModalProps): VN
 					/>
 				) : null}
 				{mailboxes.map((mailbox) => (
-					<div
-						key={mailbox.id}
-						className="rounded border border-[var(--border)] bg-[var(--bg)] p-3 text-sm text-[var(--text)]"
-					>
+					<div key={mailbox.id} className="rounded border border-line bg-ground p-3 text-sm text-ink">
 						{mailbox.displayName || mailbox.id}
 					</div>
 				))}
 				{calendars?.length === 0 ? <EmptyState message={t("connections.noCalendars")} /> : null}
 				{calendars?.map((calendar) => (
-					<div key={calendar.href} className="rounded border border-[var(--border)] bg-[var(--bg)] p-3">
+					<div key={calendar.href} className="rounded border border-line bg-ground p-3">
 						<div className="flex items-center justify-between gap-2">
-							<div className="text-sm font-medium text-[var(--text)]">{calendar.displayName || calendar.href}</div>
+							<div className="text-sm font-medium text-ink">{calendar.displayName || calendar.href}</div>
 							{calendar.supportsSync ? <Badge label={t("connections.supportsSync")} variant="configured" /> : null}
 						</div>
-						{calendar.description ? (
-							<div className="mt-1 text-xs text-[var(--muted)]">{calendar.description}</div>
-						) : null}
+						{calendar.description ? <div className="mt-1 text-xs text-ink-muted">{calendar.description}</div> : null}
 					</div>
 				))}
 				<div className="flex justify-end">
@@ -642,11 +635,11 @@ export function ConnectionsTab({
 			) : null}
 			{accounts.length === 0 ? <EmptyState message={t("connections.empty")} /> : null}
 			{accounts.map((account) => (
-				<SettingsCard key={account.id} className="bg-[var(--surface)] border border-[var(--border)] rounded-lg p-4">
+				<SettingsCard key={account.id} className="bg-raised border border-line rounded-corner-l p-4">
 					<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 						<div className="min-w-0">
 							<div className="flex flex-wrap items-center gap-2">
-								<h3 className="text-sm font-medium text-[var(--text-strong)]">{account.name}</h3>
+								<h3 className="text-sm font-medium text-ink-strong">{account.name}</h3>
 								<Badge
 									label={account.enabled ? t("status.enabled") : t("status.disabled")}
 									variant={account.enabled ? "configured" : "muted"}
@@ -665,17 +658,17 @@ export function ConnectionsTab({
 							</div>
 							{account.kind === "caldav" ? (
 								<>
-									<div className="mt-2 break-all text-xs text-[var(--muted)]">{safeServerUrl(account.serverUrl)}</div>
-									<div className="mt-1 text-xs text-[var(--muted)]">
+									<div className="mt-2 break-all text-xs text-ink-muted">{safeServerUrl(account.serverUrl)}</div>
+									<div className="mt-1 text-xs text-ink-muted">
 										{account.username} · {account.timeoutSeconds}s
 									</div>
 								</>
 							) : account.kind === "channel_history" ? (
-								<div className="mt-2 text-xs text-[var(--muted)]">
+								<div className="mt-2 text-xs text-ink-muted">
 									{account.channelType} · {account.channelAccountId}
 								</div>
 							) : (
-								<div className="mt-2 text-xs text-[var(--muted)]">
+								<div className="mt-2 text-xs text-ink-muted">
 									{account.kind === "gmail"
 										? t("connections.googleWorkspaceCredentials")
 										: `${account.himalayaBackend} · ${account.himalayaAccountName}`}

@@ -171,11 +171,11 @@ export function AddTeamsModal(): VNode {
 			<div className="channel-form">
 				{!(tsLoading.value || (tsStatus.value?.mode === "funnel" && tsStatus.value?.url)) && (
 					<div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs flex flex-col gap-2">
-						<span className="font-medium text-[var(--text-strong)]">{t("channels:teams.publicUrlRequired")}</span>
-						<span className="text-[var(--muted)]">{t("channels:teams.webhookHttps")}</span>
+						<span className="font-medium text-ink-strong">{t("channels:teams.publicUrlRequired")}</span>
+						<span className="text-ink-muted">{t("channels:teams.webhookHttps")}</span>
 						{tsStatus.value?.installed && tsStatus.value?.tailscale_up ? (
 							<div className="flex flex-col gap-2">
-								<span className="text-[var(--muted)]">
+								<span className="text-ink-muted">
 									<RichText text={t("channels:teams.tailscaleConnected")} />
 								</span>
 								<button
@@ -188,7 +188,7 @@ export function AddTeamsModal(): VNode {
 								</button>
 							</div>
 						) : (
-							<span className="text-[var(--muted)]">
+							<span className="text-ink-muted">
 								<RichText
 									text={t("channels:teams.enableFunnelOr")}
 									tags={{
@@ -197,7 +197,7 @@ export function AddTeamsModal(): VNode {
 												key={key}
 												href="https://ngrok.com/"
 												target="_blank"
-												className="text-[var(--accent)] underline"
+												className="text-lake underline"
 												rel="noopener"
 											>
 												{children}
@@ -208,7 +208,7 @@ export function AddTeamsModal(): VNode {
 												key={key}
 												href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/"
 												target="_blank"
-												className="text-[var(--accent)] underline"
+												className="text-lake underline"
 												rel="noopener"
 											>
 												{children}
@@ -223,18 +223,18 @@ export function AddTeamsModal(): VNode {
 				{tsStatus.value?.mode === "funnel" && tsStatus.value?.url && (
 					<div className="rounded-md border border-green-500/30 bg-green-500/5 p-3 text-xs flex items-center gap-2">
 						<span className="text-green-600">{"\u2713"}</span>
-						<span className="text-[var(--muted)]">
+						<span className="text-ink-muted">
 							{t("channels:teams.funnelActive")} <strong>{tsStatus.value.url}</strong>
 						</span>
 					</div>
 				)}
 				<div className="channel-card">
 					<div className="flex flex-col gap-1">
-						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:teams.guideTitle")}</span>
-						<span className="text-xs font-medium text-[var(--text-strong)] opacity-70" style={{ fontSize: "10px" }}>
+						<span className="text-xs font-medium text-ink-strong">{t("channels:teams.guideTitle")}</span>
+						<span className="text-xs font-medium text-ink-strong opacity-70" style={{ fontSize: "10px" }}>
 							{t("channels:teams.optionA")}
 						</span>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							<RichText
 								text={t("channels:teams.a1")}
 								tags={{
@@ -243,7 +243,7 @@ export function AddTeamsModal(): VNode {
 											key={key}
 											href="https://dev.teams.microsoft.com/bots"
 											target="_blank"
-											className="text-[var(--accent)] underline"
+											className="text-lake underline"
 											rel="noopener"
 										>
 											{children}
@@ -252,19 +252,19 @@ export function AddTeamsModal(): VNode {
 								}}
 							/>
 						</div>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							<RichText text={t("channels:teams.modalA2")} />
 						</div>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							<RichText text={t("channels:teams.modalA3")} />
 						</div>
 						<span
-							className="text-xs font-medium text-[var(--text-strong)] opacity-70"
+							className="text-xs font-medium text-ink-strong opacity-70"
 							style={{ fontSize: "10px", marginTop: "4px" }}
 						>
 							{t("channels:teams.optionB")}
 						</span>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							<RichText
 								text={t("channels:teams.modalB1")}
 								tags={{
@@ -273,7 +273,7 @@ export function AddTeamsModal(): VNode {
 											key={key}
 											href="https://portal.azure.com/#create/Microsoft.AzureBot"
 											target="_blank"
-											className="text-[var(--accent)] underline"
+											className="text-lake underline"
 											rel="noopener"
 										>
 											{children}
@@ -282,15 +282,15 @@ export function AddTeamsModal(): VNode {
 								}}
 							/>
 						</div>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							<RichText text={t("channels:teams.modalB2")} />
 						</div>
-						<div className="text-xs text-[var(--muted)]" style={{ marginTop: "4px" }}>
+						<div className="text-xs text-ink-muted" style={{ marginTop: "4px" }}>
 							<RichText text={t("channels:teams.thenGenerate")} />{" "}
 							<a
 								href="https://antre-ai.github.io/docs/teams"
 								target="_blank"
-								className="text-[var(--accent)] underline"
+								className="text-lake underline"
 								rel="noopener"
 							>
 								{t("channels:teams.fullGuide")}
@@ -299,7 +299,7 @@ export function AddTeamsModal(): VNode {
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.MsTeams} />
-				<label className="text-xs text-[var(--muted)]">{t("channels:teams.appId")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:teams.appId")}</label>
 				<input
 					data-field="accountId"
 					type="text"
@@ -311,7 +311,7 @@ export function AddTeamsModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:teams.appPassword")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:teams.appPassword")}</label>
 				<input
 					data-field="credential"
 					type="password"
@@ -324,7 +324,7 @@ export function AddTeamsModal(): VNode {
 					name="teams_app_password"
 				/>
 				<div>
-					<label className="text-xs text-[var(--muted)]">
+					<label className="text-xs text-ink-muted">
 						{t("channels:teams.webhookSecret")}{" "}
 						<span className="opacity-60">{t("channels:teams.webhookSecretHint")}</span>
 					</label>
@@ -338,7 +338,7 @@ export function AddTeamsModal(): VNode {
 							refreshBootstrapEndpoint();
 						}}
 					/>
-					<label className="text-xs text-[var(--muted)] mt-2">
+					<label className="text-xs text-ink-muted mt-2">
 						{t("channels:teams.publicBaseUrl")}{" "}
 						<span className="opacity-60">{t("channels:teams.publicBaseUrlHint")}</span>
 					</label>
@@ -371,23 +371,17 @@ export function AddTeamsModal(): VNode {
 						)}
 					</div>
 					{bootstrapEndpoint.value && (
-						<div className="mt-2 rounded-md border border-[var(--border)] bg-[var(--surface2)] p-2">
-							<div className="text-xs text-[var(--muted)] mb-1">{t("channels:teams.endpointHint")}</div>
+						<div className="mt-2 rounded-md border border-line bg-raised-2 p-2">
+							<div className="text-xs text-ink-muted mb-1">{t("channels:teams.endpointHint")}</div>
 							<code className="text-xs block break-all select-all">{bootstrapEndpoint.value}</code>
 						</div>
 					)}
-					<div className="text-[10px] text-[var(--muted)] mt-1 opacity-70">
+					<div className="text-[10px] text-ink-muted mt-1 opacity-70">
 						<RichText
 							text={t("channels:teams.httpsLocal")}
 							tags={{
 								ngrok: (children, key) => (
-									<a
-										key={key}
-										href="https://ngrok.com/"
-										target="_blank"
-										className="text-[var(--accent)] underline"
-										rel="noopener"
-									>
+									<a key={key} href="https://ngrok.com/" target="_blank" className="text-lake underline" rel="noopener">
 										{children}
 									</a>
 								),
@@ -396,7 +390,7 @@ export function AddTeamsModal(): VNode {
 										key={key}
 										href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/"
 										target="_blank"
-										className="text-[var(--accent)] underline"
+										className="text-lake underline"
 										rel="noopener"
 									>
 										{children}
@@ -413,7 +407,7 @@ export function AddTeamsModal(): VNode {
 						advancedConfigPatch.value = value;
 					}}
 				/>
-				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
+				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
 					{saving.value ? t("common:status.connecting") : t("channels:page.connectTeams")}
 				</button>

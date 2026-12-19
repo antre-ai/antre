@@ -278,7 +278,7 @@ export function ConnectionModeHint({ type }: ConnectionModeHintProps): VNode | n
 	const hint = hintKey ? t(hintKey) : undefined;
 	if (!hint) return null;
 	return (
-		<div className="text-xs text-[var(--muted)] mt-1 flex items-center gap-1">
+		<div className="text-xs text-ink-muted mt-1 flex items-center gap-1">
 			<span className="tier-badge">{modeLabelFor(desc.capabilities.inbound_mode)}</span>
 			<span>{hint}</span>
 		</div>
@@ -287,9 +287,8 @@ export function ConnectionModeHint({ type }: ConnectionModeHintProps): VNode | n
 
 function ChannelStorageNotice(): VNode {
 	return (
-		<div className="rounded-md border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs text-[var(--muted)] max-w-3xl">
-			<span className="font-medium text-[var(--text-strong)]">{t("channels:form.storageNote")}</span>{" "}
-			{channelStorageNote()}
+		<div className="rounded-md border border-line bg-raised-2 px-3 py-2 text-xs text-ink-muted max-w-3xl">
+			<span className="font-medium text-ink-strong">{t("channels:form.storageNote")}</span> {channelStorageNote()}
 		</div>
 	);
 }
@@ -308,7 +307,7 @@ function MatrixInfoRow({ label, value, copyLabel = null }: MatrixInfoRowProps): 
 		<div className="flex items-center justify-between gap-3">
 			<div className="min-w-0">
 				<div className="text-[11px] uppercase tracking-wide text-sky-700">{label}</div>
-				<div className="truncate font-mono text-sky-900">{text || "\u2014"}</div>
+				<div className="truncate font-code text-sky-900">{text || "\u2014"}</div>
 			</div>
 			{text && (
 				<button
@@ -473,7 +472,7 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 					</div>
 					<div className="mt-2 text-[11px] text-sky-800">
 						{t("channels:matrix.signedInto")}{" "}
-						<span className="font-mono text-sky-800">
+						<span className="font-code text-sky-800">
 							{matrixStatus?.user_id || t("channels:matrix.theBotAccount")}
 						</span>
 						.
@@ -595,17 +594,17 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 		!!(matrixStatus?.user_id || matrixStatus?.device_id || ch.config?.homeserver || matrixStatus?.ownership_error);
 
 	return (
-		<div className="provider-card p-3 rounded-lg mb-2">
+		<div className="provider-card p-3 rounded-corner-l mb-2">
 			<div className="flex items-center gap-2.5">
-				<span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[var(--surface2)]">
+				<span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-raised-2">
 					<ChannelIcon type={ch.type} />
 				</span>
 				<div className="flex flex-col gap-0.5">
-					<span className="text-sm text-[var(--text-strong)]">{ch.name || ch.account_id || channelLabel(ch.type)}</span>
-					{ch.details && <span className="text-xs text-[var(--muted)]">{ch.details}</span>}
-					{sessionLine && <span className="text-xs text-[var(--muted)]">{sessionLine}</span>}
+					<span className="text-sm text-ink-strong">{ch.name || ch.account_id || channelLabel(ch.type)}</span>
+					{ch.details && <span className="text-xs text-ink-muted">{ch.details}</span>}
+					{sessionLine && <span className="text-xs text-ink-muted">{sessionLine}</span>}
 					{channelType(ch.type) === "matrix" && verificationStateLabel && (
-						<span className="text-xs text-[var(--muted)]">
+						<span className="text-xs text-ink-muted">
 							{t("channels:matrix.deviceState", { state: verificationStateLabel })}
 						</span>
 					)}
@@ -613,7 +612,7 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 						<a
 							href={`https://t.me/${ch.account_id}`}
 							target="_blank"
-							className="text-xs text-[var(--accent)] underline"
+							className="text-xs text-lake underline"
 							rel="noopener"
 						>
 							t.me/{ch.account_id}
@@ -634,7 +633,7 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 									text={t("channels:matrix.verifyHint")}
 									tags={{
 										code: (children, key) => (
-											<span key={key} className="font-mono">
+											<span key={key} className="font-code">
 												{children}
 											</span>
 										),
@@ -765,7 +764,7 @@ function ChannelsTab(): VNode {
 	if (channels.value.length === 0) {
 		return (
 			<div className="text-center py-10">
-				<div className="text-sm text-[var(--muted)] mb-4">{t("channels:page.noChannels")}</div>
+				<div className="text-sm text-ink-muted mb-4">{t("channels:page.noChannels")}</div>
 				<div className="flex justify-center">
 					<ConnectButtons />
 				</div>
@@ -789,7 +788,7 @@ function renderSenderRow(s: SenderEntry, onAction: (sender: SenderEntry, action:
 	const statusBadge = s.otp_pending ? (
 		<span
 			className="provider-item-badge cursor-pointer select-none"
-			style={{ background: "var(--warning-bg)", color: "var(--warning-text)" }}
+			style={{ background: "var(--state-warn-wash)", color: "var(--state-warn)" }}
 			onClick={() => copyToClipboard(s.otp_pending?.code ?? "", "OTP code copied")}
 		>
 			{t("channels:senders.otpPrefix")} <code className="text-xs">{s.otp_pending.code}</code>
@@ -811,11 +810,11 @@ function renderSenderRow(s: SenderEntry, onAction: (sender: SenderEntry, action:
 	return (
 		<tr key={s.peer_id}>
 			<td className="senders-td">{s.sender_name || s.peer_id}</td>
-			<td className="senders-td" style={{ color: "var(--muted)" }}>
+			<td className="senders-td" style={{ color: "var(--ink-muted)" }}>
 				{usernameLabel}
 			</td>
 			<td className="senders-td">{s.message_count}</td>
-			<td className="senders-td" style={{ color: "var(--muted)", fontSize: "12px" }}>
+			<td className="senders-td" style={{ color: "var(--ink-muted)", fontSize: "12px" }}>
 				{lastSeenMs ? <time data-epoch-ms={String(lastSeenMs)}>{new Date(lastSeenMs).toISOString()}</time> : "\u2014"}
 			</td>
 			<td className="senders-td">{statusBadge}</td>
@@ -838,7 +837,7 @@ function SendersTab(): VNode {
 	}, [sendersAccount.value]);
 
 	if (channels.value.length === 0) {
-		return <div className="text-sm text-[var(--muted)]">{t("channels:empty.noChannelsConfigured")}</div>;
+		return <div className="text-sm text-ink-muted">{t("channels:empty.noChannelsConfigured")}</div>;
 	}
 
 	// Approving asks for a role first: access and host privilege are separate
@@ -862,14 +861,14 @@ function SendersTab(): VNode {
 	return (
 		<div>
 			<div style={{ marginBottom: "12px" }}>
-				<label className="text-xs text-[var(--muted)]" style={{ marginRight: "6px" }}>
+				<label className="text-xs text-ink-muted" style={{ marginRight: "6px" }}>
 					{t("channels:senders.accountLabel")}
 				</label>
 				<select
 					style={{
-						background: "var(--surface2)",
-						color: "var(--text)",
-						border: "1px solid var(--border)",
+						background: "var(--raised-2)",
+						color: "var(--ink)",
+						border: "1px solid var(--line)",
 						borderRadius: "4px",
 						padding: "4px 8px",
 						fontSize: "12px",
@@ -887,7 +886,7 @@ function SendersTab(): VNode {
 				</select>
 			</div>
 			{senders.value.length === 0 && (
-				<div className="text-sm text-[var(--muted)] senders-empty">{t("channels:senders.noMessagesYet")}</div>
+				<div className="text-sm text-ink-muted senders-empty">{t("channels:senders.noMessagesYet")}</div>
 			)}
 			{senders.value.length > 0 && (
 				<table className="senders-table">
@@ -975,7 +974,7 @@ function ChannelsPageComponent(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<div className="flex items-center gap-3 flex-wrap">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("channels:title")}</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("channels:title")}</h2>
 				{activeTab.value === "channels" && channels.value.length > 0 && <ConnectButtons />}
 			</div>
 			<TabBar

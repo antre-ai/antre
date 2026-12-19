@@ -97,9 +97,9 @@ export function AddSignalModal(): VNode {
 			<div className="channel-form">
 				<div className="channel-card">
 					<div>
-						<span className="text-xs font-medium text-[var(--text-strong)]">{t("channels:signal.requires")}</span>
+						<span className="text-xs font-medium text-ink-strong">{t("channels:signal.requires")}</span>
 						{/* biome-ignore lint: single-line keeps whitespace intact */}
-						<div className="text-xs text-[var(--muted)] channel-help">
+						<div className="text-xs text-ink-muted channel-help">
 							<RichText
 								text={t("channels:signal.intro")}
 								tags={{
@@ -109,7 +109,7 @@ export function AddSignalModal(): VNode {
 											href="https://github.com/AsamK/signal-cli"
 											target="_blank"
 											rel="noopener noreferrer"
-											className="underline text-[var(--text-strong)]"
+											className="underline text-ink-strong"
 										>
 											{children}
 										</a>
@@ -117,13 +117,13 @@ export function AddSignalModal(): VNode {
 								}}
 							/>
 						</div>
-						<code className="text-[10px] bg-[var(--surface1)] px-1.5 py-0.5 rounded mt-1 block">
+						<code className="text-[10px] bg-raised px-1.5 py-0.5 rounded mt-1 block">
 							signal-cli daemon --http localhost:8080
 						</code>
 					</div>
 				</div>
 				<ConnectionModeHint type={ChannelType.Signal} />
-				<label className="text-xs text-[var(--muted)]">{t("channels:signal.account")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:signal.account")}</label>
 				<input
 					data-field="account"
 					type="text"
@@ -135,7 +135,7 @@ export function AddSignalModal(): VNode {
 					className="channel-input"
 					autoComplete="off"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:signal.daemonUrl")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:signal.daemonUrl")}</label>
 				<input
 					data-field="httpUrl"
 					type="url"
@@ -146,7 +146,7 @@ export function AddSignalModal(): VNode {
 					}}
 					className="channel-input"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
 				<select
 					data-field="dmPolicy"
 					className="channel-select"
@@ -159,7 +159,7 @@ export function AddSignalModal(): VNode {
 					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
 					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:signal.groupPolicy")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:signal.groupPolicy")}</label>
 				<select
 					data-field="groupPolicy"
 					className="channel-select"
@@ -172,7 +172,7 @@ export function AddSignalModal(): VNode {
 					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
 					<option value="open">{t("channels:signal.groupOpen")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.mentionModeLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:form.mentionModeLabel")}</label>
 				<select
 					data-field="mentionMode"
 					className="channel-select"
@@ -196,14 +196,14 @@ export function AddSignalModal(): VNode {
 					}}
 					accountFieldId="channelAccount"
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.dmAllowlistLabel")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:form.dmAllowlistLabel")}</label>
 				<AllowlistInput
 					value={allowlistItems.value}
 					onChange={(v) => {
 						allowlistItems.value = v;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("channels:signal.groupAllowlist")}</label>
+				<label className="text-xs text-ink-muted">{t("channels:signal.groupAllowlist")}</label>
 				<AllowlistInput
 					value={groupAllowlistItems.value}
 					onChange={(v) => {
@@ -216,7 +216,7 @@ export function AddSignalModal(): VNode {
 						advancedConfigPatch.value = value;
 					}}
 				/>
-				{error.value && <div className="text-xs text-[var(--error)] py-1">{error.value}</div>}
+				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
 				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
 					{saving.value ? t("common:status.connecting") : t("channels:signal.connect")}
 				</button>

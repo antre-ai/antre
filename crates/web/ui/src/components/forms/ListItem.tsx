@@ -35,7 +35,7 @@ export function ListItem({ name, meta, badges, actions, className, children }: L
 						</span>
 					))}
 				</div>
-				{meta && <div style={{ fontSize: ".7rem", color: "var(--muted)", marginTop: "2px" }}>{meta}</div>}
+				{meta && <div style={{ fontSize: ".7rem", color: "var(--ink-muted)", marginTop: "2px" }}>{meta}</div>}
 				{children}
 			</div>
 			{actions && <div style={{ display: "flex", gap: "4px" }}>{actions}</div>}
@@ -63,7 +63,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ message, className }: EmptyStateProps): VNode {
 	return (
-		<div className={className ?? "text-xs text-[var(--muted)]"} style={{ padding: "12px 0" }}>
+		<div className={className ?? "text-xs text-ink-muted"} style={{ padding: "12px 0" }}>
 			{message}
 		</div>
 	);
@@ -77,7 +77,7 @@ interface LoadingProps {
 }
 
 export function Loading({ message = t("common:status.loading"), className }: LoadingProps): VNode {
-	return <div className={className ?? "text-xs text-[var(--muted)]"}>{message}</div>;
+	return <div className={className ?? "text-xs text-ink-muted"}>{message}</div>;
 }
 
 // ── Copy button ─────────────────────────────────────────────
@@ -138,11 +138,11 @@ export function DangerZone({ title = t("settings:security.dangerZone"), children
 			style={{
 				maxWidth: "600px",
 				marginTop: "24px",
-				borderTop: "1px solid var(--border)",
+				borderTop: "1px solid var(--line)",
 				paddingTop: "16px",
 			}}
 		>
-			<h3 className="text-sm font-medium" style={{ color: "var(--error)", marginBottom: "8px" }}>
+			<h3 className="text-sm font-medium" style={{ color: "var(--state-error)", marginBottom: "8px" }}>
 				{title}
 			</h3>
 			{children}
@@ -158,5 +158,5 @@ interface CodeDisplayProps {
 }
 
 export function CodeDisplay({ children, className }: CodeDisplayProps): VNode {
-	return <code className={className ?? "font-mono text-xs block my-1 p-1.5 bg-[var(--bg)] rounded"}>{children}</code>;
+	return <code className={className ?? "font-code text-xs block my-1 p-1.5 bg-ground rounded"}>{children}</code>;
 }

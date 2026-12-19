@@ -51,8 +51,8 @@ function RoleOption(props: {
 					onChange={() => props.onSelect(props.value)}
 				/>
 				<div className="min-w-0">
-					<div className="text-sm font-medium text-[var(--text)]">{props.title}</div>
-					<div className="text-xs text-[var(--muted)]">{props.detail}</div>
+					<div className="text-sm font-medium text-ink">{props.title}</div>
+					<div className="text-xs text-ink-muted">{props.detail}</div>
 				</div>
 			</div>
 		</label>
@@ -124,7 +124,7 @@ export function ApproveSenderModal(): VNode | null {
 			title={t("channels:approve.title", { name: sender.sender_name || sender.peer_id })}
 		>
 			<div className="flex flex-col gap-3">
-				<div className="text-xs text-[var(--muted)]" data-testid="approve-sender-identity">
+				<div className="text-xs text-ink-muted" data-testid="approve-sender-identity">
 					{sender.username ? `@${String(sender.username).replace(/^@/, "")} · ` : ""}
 					{sender.peer_id}
 				</div>
@@ -149,12 +149,12 @@ export function ApproveSenderModal(): VNode | null {
 				/>
 
 				{!hasOperators && (
-					<p className="text-xs text-[var(--muted)]" data-testid="approve-first-operator-hint">
+					<p className="text-xs text-ink-muted" data-testid="approve-first-operator-hint">
 						<RichText text={t("channels:senders.noOperators")} />
 					</p>
 				)}
 
-				{error.value && <div className="text-xs text-[var(--danger)]">{error.value}</div>}
+				{error.value && <div className="text-xs text-state-error">{error.value}</div>}
 
 				<div className="flex justify-end gap-2">
 					<button type="button" className="provider-btn provider-btn-secondary" onClick={close}>

@@ -31,7 +31,7 @@ export function ensureWsConnected(): void {
 export function ErrorPanel({ message }: { message: string }): VNode {
 	return (
 		<div role="alert" className="alert-error-text whitespace-pre-line">
-			<span className="text-[var(--error)] font-medium">{t("onboarding:errorPrefix")}</span> {message}
+			<span className="text-state-error font-medium">{t("onboarding:errorPrefix")}</span> {message}
 		</div>
 	);
 }

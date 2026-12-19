@@ -132,8 +132,8 @@ export function ImportStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 	if (!wsReady) {
 		return (
 			<div className="flex flex-col items-center justify-center gap-3 min-h-[200px]">
-				<div className="inline-block w-8 h-8 border-2 border-[var(--border)] border-t-[var(--accent)] rounded-full animate-spin" />
-				<div className="text-sm text-[var(--muted)]">{t("common:status.connecting")}</div>
+				<div className="inline-block w-8 h-8 border-2 border-line border-t-lake rounded-full animate-spin" />
+				<div className="text-sm text-ink-muted">{t("common:status.connecting")}</div>
 			</div>
 		);
 	}
@@ -147,8 +147,8 @@ export function ImportStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:import.title")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:import.description")}</p>
+			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:import.title")}</h2>
+			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:import.description")}</p>
 			{tabs.length > 1 ? <TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} /> : null}
 			<div>{renderTab(activeTab)}</div>
 			<div className="flex flex-wrap items-center gap-3 mt-1">
@@ -162,7 +162,7 @@ export function ImportStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 				</button>
 				<button
 					type="button"
-					className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
+					className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
 					onClick={onNext}
 				>
 					{t("common:actions.skip")}

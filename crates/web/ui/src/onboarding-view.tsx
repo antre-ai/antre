@@ -81,7 +81,7 @@ function Emphasized({ k, values }: { k: string; values: Record<string, string | 
 		<>
 			{parts.map((part, i) =>
 				i % 2 === 1 ? (
-					<span key={i} className="font-medium text-[var(--text)]">
+					<span key={i} className="font-medium text-ink">
 						{values[marks[Number(part)]]}
 					</span>
 				) : (
@@ -93,19 +93,19 @@ function Emphasized({ k, values }: { k: string; values: Record<string, string | 
 }
 
 function CheckIcon(): VNode {
-	return <span className="icon icon-check-circle shrink-0" style="color:var(--ok)" />;
+	return <span className="icon icon-check-circle shrink-0" style="color:var(--state-ok)" />;
 }
 
 function WarnIcon(): VNode {
-	return <span className="icon icon-warn-triangle shrink-0" style="color:var(--warn)" />;
+	return <span className="icon icon-warn-triangle shrink-0" style="color:var(--state-warn)" />;
 }
 
 function ErrorIcon(): VNode {
-	return <span className="icon icon-x-circle shrink-0" style="color:var(--error)" />;
+	return <span className="icon icon-x-circle shrink-0" style="color:var(--state-error)" />;
 }
 
 function InfoIcon(): VNode {
-	return <span className="icon icon-info-circle shrink-0" style="color:var(--muted)" />;
+	return <span className="icon icon-info-circle shrink-0" style="color:var(--ink-muted)" />;
 }
 
 function SummaryRow({
@@ -118,11 +118,11 @@ function SummaryRow({
 	children: preact.ComponentChildren;
 }): VNode {
 	return (
-		<div className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 flex gap-3 items-start">
+		<div className="rounded-md border border-line bg-raised p-3 flex gap-3 items-start">
 			<div className="mt-0.5">{icon}</div>
 			<div className="flex-1 min-w-0">
-				<div className="text-sm font-medium text-[var(--text-strong)]">{label}</div>
-				<div className="text-xs text-[var(--muted)] mt-1">{children}</div>
+				<div className="text-sm font-medium text-ink-strong">{label}</div>
+				<div className="text-xs text-ink-muted mt-1">{children}</div>
 			</div>
 		</div>
 	);
@@ -293,8 +293,8 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 	if (loading || !data) {
 		return (
 			<div className="flex flex-col items-center justify-center gap-3 min-h-[200px]">
-				<div className="inline-block w-8 h-8 border-2 border-[var(--border)] border-t-[var(--accent)] rounded-full animate-spin" />
-				<div className="text-sm text-[var(--muted)]">{t("onboarding:summary.loadingSummary")}</div>
+				<div className="inline-block w-8 h-8 border-2 border-line border-t-lake rounded-full animate-spin" />
+				<div className="text-sm text-ink-muted">{t("onboarding:summary.loadingSummary")}</div>
 			</div>
 		);
 	}
@@ -307,8 +307,8 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:summary.title")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">{t("onboarding:summary.description")}</p>
+			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:summary.title")}</h2>
+			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:summary.description")}</p>
 
 			<div className="flex flex-col gap-2">
 				{/* Identity */}
@@ -325,7 +325,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							/>
 						</>
 					) : (
-						<span className="text-[var(--warn)]">{t("onboarding:summary.identityNotConfigured")}</span>
+						<span className="text-state-warn">{t("onboarding:summary.identityNotConfigured")}</span>
 					)}
 				</SummaryRow>
 
@@ -352,7 +352,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 					) : hasAcpOnlyAgent ? (
 						<span>{t("onboarding:summary.acpOnly")}</span>
 					) : (
-						<span className="text-[var(--error)]">{t("onboarding:summary.noLlmsConfigured")}</span>
+						<span className="text-state-error">{t("onboarding:summary.noLlmsConfigured")}</span>
 					)}
 				</SummaryRow>
 
@@ -398,11 +398,15 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 						<div className="flex flex-col gap-1">
 							{data.channels.map((ch) => {
 								const statusColor =
-									ch.status === "connected" ? "var(--ok)" : ch.status === "error" ? "var(--error)" : "var(--warn)";
+									ch.status === "connected"
+										? "var(--state-ok)"
+										: ch.status === "error"
+											? "var(--state-error)"
+											: "var(--state-warn)";
 								return (
 									<div key={ch.account_id} className="flex items-center gap-1">
 										<span style={`color:${statusColor}`}>{"\u25CF"}</span>
-										<span className="font-medium text-[var(--text)]">{ch.type}</span>: {ch.name || ch.account_id}
+										<span className="font-medium text-ink">{ch.type}</span>: {ch.name || ch.account_id}
 										<span>({ch.status})</span>
 									</div>
 								);
@@ -439,7 +443,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							<Emphasized k="onboarding:summary.totalMemory" values={{ size: formatBytes(data.mem.total) }} />{" "}
 							<Emphasized k="onboarding:summary.availableMemory" values={{ size: formatBytes(data.mem.available) }} />
 							{data.mem.total && data.mem.total < LOW_MEMORY_THRESHOLD ? (
-								<div className="text-[var(--warn)] mt-1">{t("onboarding:summary.lowMemory")}</div>
+								<div className="text-state-warn mt-1">{t("onboarding:summary.lowMemory")}</div>
 							) : null}
 						</>
 					) : (
@@ -471,7 +475,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 								href={data.update.release_url || "#"}
 								target="_blank"
 								rel="noopener"
-								className="text-[var(--accent)] underline font-medium"
+								className="text-lake underline font-medium"
 							>
 								{data.update.latest_version}
 							</a>
@@ -494,7 +498,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 						) : data.tailscale?.installed ? (
 							<>
 								{t("onboarding:summary.tailscaleInstalledNotConnected")} &mdash;{" "}
-								<a href="/settings/remote-access" className="text-[var(--accent)] underline">
+								<a href="/settings/remote-access" className="text-lake underline">
 									{t("onboarding:summary.configureInSettings")}
 								</a>
 							</>
@@ -586,7 +590,7 @@ function OnboardingPage(): VNode {
 	if (step === -1) {
 		return (
 			<div className="onboarding-card">
-				<div className="text-sm text-[var(--muted)]">{t("common:status.loading")}</div>
+				<div className="text-sm text-ink-muted">{t("common:status.loading")}</div>
 			</div>
 		);
 	}
@@ -655,7 +659,7 @@ function OnboardingPage(): VNode {
 				{step === summaryStep && <SummaryStep onBack={goBack} onFinish={goFinish} />}
 			</div>
 			{startedAt || version ? (
-				<div className="text-xs text-[var(--muted)] text-center mt-4 pt-3 border-t border-[var(--border)]">
+				<div className="text-xs text-ink-muted text-center mt-4 pt-3 border-t border-line">
 					{startedAt ? (
 						<span>
 							{t("onboarding:summary.serverStarted")} <time data-epoch-ms={startedAt} />

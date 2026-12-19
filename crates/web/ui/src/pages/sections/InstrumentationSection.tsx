@@ -100,11 +100,11 @@ interface RowProps {
 
 function Row({ label, value, hint }: RowProps): VNode {
 	return (
-		<div className="flex items-baseline justify-between gap-4 py-1 border-b border-[var(--border)] last:border-0">
-			<span className="text-xs text-[var(--muted)] shrink-0">{label}</span>
+		<div className="flex items-baseline justify-between gap-4 py-1 border-b border-line last:border-0">
+			<span className="text-xs text-ink-muted shrink-0">{label}</span>
 			<span className="text-xs text-right break-all">
 				{value}
-				{hint ? <span className="block text-[var(--muted)]">{hint}</span> : null}
+				{hint ? <span className="block text-ink-muted">{hint}</span> : null}
 			</span>
 		</div>
 	);
@@ -172,7 +172,7 @@ interface BackendCardProps {
 
 function BackendCard({ title, purpose, enabled, running, skippedReason, children }: BackendCardProps): VNode {
 	return (
-		<div className="rounded border border-[var(--border)] p-3 flex flex-col gap-2">
+		<div className="rounded border border-line p-3 flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-2">
 				<span className="font-medium text-sm">{title}</span>
 				{running ? (
@@ -183,9 +183,9 @@ function BackendCard({ title, purpose, enabled, running, skippedReason, children
 					<Badge label={t("settings:memory.off")} variant="muted" />
 				)}
 			</div>
-			<p className="text-xs text-[var(--muted)]">{purpose}</p>
+			<p className="text-xs text-ink-muted">{purpose}</p>
 			{skippedReason ? (
-				<p className="text-xs text-[var(--danger)]">
+				<p className="text-xs text-state-error">
 					{t("settings:instrumentation.didNotStart", { reason: skippedReason })}
 				</p>
 			) : null}
@@ -293,9 +293,9 @@ function Backends({ config, status, testing, onTestLangfuse }: BackendsProps): V
 /** Explains why backends receive different data. */
 function ProfileExplainer(): VNode {
 	return (
-		<div className="rounded border border-[var(--border)] p-3 flex flex-col gap-1">
+		<div className="rounded border border-line p-3 flex flex-col gap-1">
 			<SubHeading title={t("settings:instrumentation.whatReceives")} />
-			<p className="text-xs text-[var(--muted)]">{t("settings:instrumentation.whatReceivesText")}</p>
+			<p className="text-xs text-ink-muted">{t("settings:instrumentation.whatReceivesText")}</p>
 		</div>
 	);
 }
@@ -356,16 +356,16 @@ export function InstrumentationSection(): VNode {
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<SectionHeading title={t("settings:nav.items.instrumentation")} />
 
-			<p className="text-xs text-[var(--muted)]">
+			<p className="text-xs text-ink-muted">
 				<RichText text={t("settings:instrumentation.intro")} />
 			</p>
 
-			{config.enabled ? null : <p className="text-xs text-[var(--muted)]">{t("settings:instrumentation.off")}</p>}
+			{config.enabled ? null : <p className="text-xs text-ink-muted">{t("settings:instrumentation.off")}</p>}
 
 			<StatusMessage error={error} success={success} />
 			<ProfileExplainer />
 
-			<div className="rounded border border-[var(--border)] p-3 flex flex-col gap-1">
+			<div className="rounded border border-line p-3 flex flex-col gap-1">
 				<SubHeading title={t("settings:memory.statusHeading")} />
 				<Row
 					label={t("settings:instrumentation.active")}

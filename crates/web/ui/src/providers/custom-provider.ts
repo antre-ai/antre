@@ -31,7 +31,7 @@ export function showCustomProviderForm(): void {
 
 	// Endpoint URL
 	const urlLabel = document.createElement("label");
-	urlLabel.className = "text-xs text-[var(--muted)]";
+	urlLabel.className = "text-xs text-ink-muted";
 	urlLabel.textContent = t("providers:custom.endpointUrl");
 	form.appendChild(urlLabel);
 
@@ -43,7 +43,7 @@ export function showCustomProviderForm(): void {
 
 	// API Key
 	const keyLabel = document.createElement("label");
-	keyLabel.className = "text-xs text-[var(--muted)] mt-2";
+	keyLabel.className = "text-xs text-ink-muted mt-2";
 	keyLabel.textContent = t("providers:apiKey");
 	form.appendChild(keyLabel);
 
@@ -55,7 +55,7 @@ export function showCustomProviderForm(): void {
 
 	// Model ID (optional)
 	const modelLabel = document.createElement("label");
-	modelLabel.className = "text-xs text-[var(--muted)] mt-2";
+	modelLabel.className = "text-xs text-ink-muted mt-2";
 	modelLabel.textContent = t("providers:custom.modelIdOptional");
 	form.appendChild(modelLabel);
 
@@ -66,7 +66,7 @@ export function showCustomProviderForm(): void {
 	form.appendChild(modelInp);
 
 	const errorPanel = document.createElement("div");
-	errorPanel.className = "alert-error-text text-[var(--error)] whitespace-pre-line";
+	errorPanel.className = "alert-error-text text-state-error whitespace-pre-line";
 	errorPanel.style.display = "none";
 	form.appendChild(errorPanel);
 

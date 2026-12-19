@@ -421,10 +421,10 @@ export function SshSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:nav.items.ssh")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed max-w-[760px]" style={{ margin: 0 }}>
+			<h2 className="text-lg font-medium text-ink-strong">{t("settings:nav.items.ssh")}</h2>
+			<p className="text-xs text-ink-muted leading-relaxed max-w-[760px]" style={{ margin: 0 }}>
 				{t("settings:ssh.intro")}{" "}
-				<strong className="text-[var(--text)]">
+				<strong className="text-ink">
 					{vaultStatus === "unsealed"
 						? t("settings:ssh.pathVault")
 						: vaultStatus === "sealed"
@@ -433,19 +433,19 @@ export function SshSection(): VNode {
 				</strong>
 			</p>
 
-			{sshMsg ? <div className="text-xs text-[var(--accent)]">{sshMsg}</div> : null}
-			{sshErr ? <div className="text-xs text-[var(--error)]">{sshErr}</div> : null}
+			{sshMsg ? <div className="text-xs text-lake">{sshMsg}</div> : null}
+			{sshErr ? <div className="text-xs text-state-error">{sshErr}</div> : null}
 
 			<TabBar tabs={sshTabs} active={sshTab} onChange={setSshTab} />
 
 			{sshTab === "keys" && (
 				<div className="flex flex-col gap-4 max-w-[760px]">
-					<p className="text-xs text-[var(--muted)] m-0">{t("settings:ssh.keysIntro")}</p>
-					<div className="mb-3 rounded border border-[var(--border)] bg-[var(--surface2)] p-2 text-xs text-[var(--muted)] leading-relaxed">
+					<p className="text-xs text-ink-muted m-0">{t("settings:ssh.keysIntro")}</p>
+					<div className="mb-3 rounded border border-line bg-raised-2 p-2 text-xs text-ink-muted leading-relaxed">
 						<RichText text={t("settings:ssh.flow")} />
 					</div>
 					<form onSubmit={onGenerateKey} className="flex flex-col gap-2 mb-4">
-						<label className="text-xs text-[var(--muted)]">{t("settings:ssh.generateKey")}</label>
+						<label className="text-xs text-ink-muted">{t("settings:ssh.generateKey")}</label>
 						<div className="flex gap-2 flex-wrap">
 							<input
 								className="provider-key-input flex-1 min-w-[180px]"
@@ -461,7 +461,7 @@ export function SshSection(): VNode {
 					</form>
 
 					<form onSubmit={onImportKey} className="flex flex-col gap-2">
-						<label className="text-xs text-[var(--muted)]">{t("settings:ssh.importKey")}</label>
+						<label className="text-xs text-ink-muted">{t("settings:ssh.importKey")}</label>
 						<input
 							className="provider-key-input"
 							type="text"
@@ -470,7 +470,7 @@ export function SshSection(): VNode {
 							placeholder="existing-deploy-key"
 						/>
 						<textarea
-							className="provider-key-input min-h-[140px] font-mono text-xs"
+							className="provider-key-input min-h-[140px] font-code text-xs"
 							value={importPrivateKey}
 							onInput={(e: Event) => setImportPrivateKey(targetValue(e))}
 							placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
@@ -497,14 +497,14 @@ export function SshSection(): VNode {
 								<div className="provider-item items-start gap-4" key={entry.id}>
 									<div className="flex-1 min-w-0">
 										<div className="provider-item-name">{entry.name}</div>
-										<div className="text-xs text-[var(--muted)] break-all mt-1">
-											<span className="text-[var(--text)]">{t("settings:ssh.fingerprint")}</span> {entry.fingerprint}
+										<div className="text-xs text-ink-muted break-all mt-1">
+											<span className="text-ink">{t("settings:ssh.fingerprint")}</span> {entry.fingerprint}
 										</div>
-										<div className="text-xs text-[var(--muted)] mt-1">
+										<div className="text-xs text-ink-muted mt-1">
 											{entry.encrypted ? t("settings:ssh.encrypted") : t("settings:ssh.plaintext")}
 											{(entry.target_count ?? 0) > 0 ? t("settings:ssh.usedBy", { count: entry.target_count }) : ""}
 										</div>
-										<pre className="mt-3 whitespace-pre-wrap break-all rounded border border-[var(--border)] bg-[var(--surface2)] p-2 text-[11px] leading-relaxed text-[var(--muted)]">
+										<pre className="mt-3 whitespace-pre-wrap break-all rounded border border-line bg-raised-2 p-2 text-[11px] leading-relaxed text-ink-muted">
 											{entry.public_key}
 										</pre>
 									</div>
@@ -536,7 +536,7 @@ export function SshSection(): VNode {
 
 			{sshTab === "targets" && (
 				<div className="flex flex-col gap-4 max-w-[760px]">
-					<p className="text-xs text-[var(--muted)] m-0">{t("settings:ssh.targetsIntro")}</p>
+					<p className="text-xs text-ink-muted m-0">{t("settings:ssh.targetsIntro")}</p>
 					<form onSubmit={onCreateTarget} className="flex flex-col gap-2 mb-4">
 						<input
 							className="provider-key-input"
@@ -572,12 +572,12 @@ export function SshSection(): VNode {
 							</select>
 						</div>
 						<textarea
-							className="provider-key-input min-h-[96px] font-mono text-xs"
+							className="provider-key-input min-h-[96px] font-code text-xs"
 							value={targetKnownHost}
 							onInput={(e: Event) => setTargetKnownHost(targetValue(e))}
 							placeholder={t("settings:ssh.knownHostPlaceholder")}
 						/>
-						<div className="text-xs text-[var(--muted)]">
+						<div className="text-xs text-ink-muted">
 							<RichText text={t("settings:ssh.knownHostHint")} />
 						</div>
 						<button
@@ -603,9 +603,9 @@ export function SshSection(): VNode {
 							</select>
 						) : null}
 						{targetAuthMode === "managed" && keys.length === 0 ? (
-							<div className="text-xs text-[var(--muted)]">{t("settings:ssh.needKey")}</div>
+							<div className="text-xs text-ink-muted">{t("settings:ssh.needKey")}</div>
 						) : null}
-						<label className="text-xs text-[var(--muted)] flex items-center gap-2">
+						<label className="text-xs text-ink-muted flex items-center gap-2">
 							<input
 								type="checkbox"
 								checked={targetIsDefault}
@@ -645,11 +645,11 @@ export function SshSection(): VNode {
 												<Badge label={t("settings:ssh.globalKnownHosts")} variant="warning" />
 											)}
 										</div>
-										<div className="text-xs text-[var(--muted)] break-all">
+										<div className="text-xs text-ink-muted break-all">
 											{entry.target}
 											{entry.port ? `:${entry.port}` : ""}
 										</div>
-										<div className="text-xs text-[var(--muted)]">
+										<div className="text-xs text-ink-muted">
 											{entry.key_name
 												? t("settings:ssh.keyName", { name: entry.key_name })
 												: t("settings:ssh.localConfig")}
@@ -657,14 +657,14 @@ export function SshSection(): VNode {
 										{testResults[entry.id] ? (
 											<div className="mt-1">
 												<div
-													className={`text-xs ${testResults[entry.id].reachable ? "text-[var(--accent)]" : "text-[var(--error)]"}`}
+													className={`text-xs ${testResults[entry.id].reachable ? "text-lake" : "text-state-error"}`}
 												>
 													{testResults[entry.id].reachable
 														? t("settings:ssh.reachable")
 														: t("settings:ssh.unreachable")}
 												</div>
 												{sshFailureHint(testResults[entry.id]) ? (
-													<div className="text-xs text-[var(--text-muted)] mt-1">
+													<div className="text-xs text-ink-muted mt-1">
 														{t("settings:ssh.hint", { hint: sshFailureHint(testResults[entry.id]) })}
 													</div>
 												) : null}

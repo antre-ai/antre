@@ -347,8 +347,8 @@ export function VoiceSection(): VNode {
 	if (voiceLoading || !connected.value) {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:voice.title")}</h2>
-				<div className="text-xs text-[var(--muted)]">
+				<h2 className="text-lg font-medium text-ink-strong">{t("settings:voice.title")}</h2>
+				<div className="text-xs text-ink-muted">
 					{connected.value ? t("common:status.loading") : t("common:status.connecting")}
 				</div>
 			</div>
@@ -364,18 +364,18 @@ export function VoiceSection(): VNode {
 
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:voice.title")}</h2>
+			<h2 className="text-lg font-medium text-ink-strong">{t("settings:voice.title")}</h2>
 
 			<TabBar tabs={voiceTabs} active={activeTab} onChange={setActiveTab} />
 
 			<div style={{ maxWidth: "700px", display: "flex", flexDirection: "column", gap: "16px" }}>
 				{activeTab === "stt" && (
 					<div className="flex flex-col gap-3">
-						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
+						<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
 							{t("settings:voice.sttIntro")}
 						</p>
 						{gon.get("stt_enabled") === false && (
-							<div className="rounded border border-[var(--border-strong)] bg-[var(--surface2)] px-3 py-2 text-xs text-[var(--muted)]">
+							<div className="rounded border border-line-strong bg-raised-2 px-3 py-2 text-xs text-ink-muted">
 								<RichText text={t("settings:voice.sttDisabled")} />
 							</div>
 						)}
@@ -404,11 +404,11 @@ export function VoiceSection(): VNode {
 
 				{activeTab === "tts" && (
 					<div className="flex flex-col gap-3">
-						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
+						<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
 							{t("settings:voice.ttsIntro")}
 						</p>
 						{gon.get("tts_enabled") === false && (
-							<div className="rounded border border-[var(--border-strong)] bg-[var(--surface2)] px-3 py-2 text-xs text-[var(--muted)]">
+							<div className="rounded border border-line-strong bg-raised-2 px-3 py-2 text-xs text-ink-muted">
 								<RichText text={t("settings:voice.ttsDisabled")} />
 							</div>
 						)}
@@ -444,24 +444,22 @@ export function VoiceSection(): VNode {
 
 				{activeTab === "personas" && (
 					<div className="flex flex-col gap-3">
-						<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
+						<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
 							{t("settings:voice.personasIntro")}
 						</p>
 						{personas.length === 0 ? (
-							<p className="text-xs text-[var(--muted)] italic">{t("settings:voice.noPersonas")}</p>
+							<p className="text-xs text-ink-muted italic">{t("settings:voice.noPersonas")}</p>
 						) : (
 							<div className="flex flex-col gap-2">
 								{personas.map((pr) => (
 									<div
 										key={pr.persona.id}
-										className={`flex items-center gap-3 p-3 rounded border ${pr.isActive ? "border-[var(--accent)]" : "border-[var(--border)]"}`}
-										style={{ background: "var(--surface)" }}
+										className={`flex items-center gap-3 p-3 rounded border ${pr.isActive ? "border-lake" : "border-line"}`}
+										style={{ background: "var(--raised)" }}
 									>
 										<div className="flex-1 min-w-0">
 											<div className="flex items-center gap-2 flex-wrap">
-												<span className="text-sm font-medium text-[var(--text-strong)]">
-													{personaText(pr, "label")}
-												</span>
+												<span className="text-sm font-medium text-ink-strong">{personaText(pr, "label")}</span>
 												{pr.isActive ? (
 													<span className="text-[10px] px-1.5 py-0.5 rounded bg-lake text-on-lake">
 														{t("settings:voice.activeBadge")}
@@ -470,7 +468,7 @@ export function VoiceSection(): VNode {
 												{(pr.persona.provider_bindings || []).map((b) => (
 													<span
 														key={b.provider}
-														className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-alt)] text-[var(--muted)]"
+														className="text-[10px] px-1.5 py-0.5 rounded bg-raised-2 text-ink-muted"
 													>
 														{b.provider}
 														{b.voice_id ? `: ${b.voice_id}` : ""}
@@ -478,12 +476,12 @@ export function VoiceSection(): VNode {
 												))}
 											</div>
 											{pr.persona.description ? (
-												<p className="text-xs text-[var(--muted)] truncate" style={{ margin: "2px 0 0 0" }}>
+												<p className="text-xs text-ink-muted truncate" style={{ margin: "2px 0 0 0" }}>
 													{personaText(pr, "description")}
 												</p>
 											) : null}
 											{pr.persona.prompt.profile ? (
-												<p className="text-[10px] text-[var(--muted)] truncate italic" style={{ margin: "2px 0 0 0" }}>
+												<p className="text-[10px] text-ink-muted truncate italic" style={{ margin: "2px 0 0 0" }}>
 													{personaText(pr, "profile")}
 												</p>
 											) : null}
@@ -603,12 +601,12 @@ export function VoiceSection(): VNode {
 				{activeTab === "input" && (
 					<div className="flex flex-col gap-6">
 						<div className="flex flex-col gap-3">
-							<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("settings:voice.ptt")}</h3>
-							<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
+							<h3 className="text-sm font-medium text-ink-strong">{t("settings:voice.ptt")}</h3>
+							<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
 								{t("settings:voice.pttIntro")}
 							</p>
 							<div className="flex items-center gap-3">
-								<span className="text-xs text-[var(--muted)]">{t("settings:voice.pttKey")}</span>
+								<span className="text-xs text-ink-muted">{t("settings:voice.pttKey")}</span>
 								<PttKeyPicker
 									pttListening={pttListening}
 									setPttListening={setPttListening}
@@ -619,12 +617,12 @@ export function VoiceSection(): VNode {
 						</div>
 
 						<div className="flex flex-col gap-3">
-							<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("settings:voice.vad")}</h3>
-							<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
+							<h3 className="text-sm font-medium text-ink-strong">{t("settings:voice.vad")}</h3>
+							<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
 								{t("settings:voice.vadIntro")}
 							</p>
 							<div className="flex items-center gap-3">
-								<span className="text-xs text-[var(--muted)]" style={{ minWidth: "80px" }}>
+								<span className="text-xs text-ink-muted" style={{ minWidth: "80px" }}>
 									{t("settings:voice.sensitivity")}
 								</span>
 								<input
@@ -633,7 +631,7 @@ export function VoiceSection(): VNode {
 									max="100"
 									step="5"
 									value={vadSens}
-									style={{ flex: 1, maxWidth: "200px", accentColor: "var(--accent)" }}
+									style={{ flex: 1, maxWidth: "200px", accentColor: "var(--lake)" }}
 									onInput={(e) => {
 										const val = parseInt(targetValue(e), 10);
 										setVadSens(val);
@@ -641,7 +639,7 @@ export function VoiceSection(): VNode {
 										rerender();
 									}}
 								/>
-								<span className="text-xs text-[var(--muted)]" style={{ minWidth: "35px", textAlign: "right" }}>
+								<span className="text-xs text-ink-muted" style={{ minWidth: "35px", textAlign: "right" }}>
 									{vadSens}%
 								</span>
 							</div>
@@ -723,7 +721,7 @@ function VoiceProviderRow({
 		>
 			<div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "2px" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<span className="text-sm text-[var(--text-strong)]">{meta.name}</span>
+					<span className="text-sm text-ink-strong">{meta.name}</span>
 					{preferred ? (
 						<span className="text-[10px] px-1.5 py-0.5 rounded bg-lake text-on-lake">
 							{t("settings:voice.preferredBadge")}
@@ -732,21 +730,19 @@ function VoiceProviderRow({
 					{provider.category === "local" ? (
 						<span className="provider-item-badge">{t("settings:voice.localBadge")}</span>
 					) : null}
-					{keySourceLabel ? <span className="text-xs text-[var(--muted)]">{keySourceLabel}</span> : null}
+					{keySourceLabel ? <span className="text-xs text-ink-muted">{keySourceLabel}</span> : null}
 				</div>
-				<span className="text-xs text-[var(--muted)]">{voiceProviderDescription(meta.id)}</span>
+				<span className="text-xs text-ink-muted">{voiceProviderDescription(meta.id)}</span>
 				{provider.settingsSummary ? (
-					<span className="text-xs text-[var(--muted)]">
+					<span className="text-xs text-ink-muted">
 						{type === "tts" ? t("settings:voice.title") : t("common:header.settings")}: {provider.settingsSummary}
 					</span>
 				) : null}
 				{provider.binaryPath ? (
-					<span className="text-xs text-[var(--muted)]">
-						{t("settings:voice.foundAt", { path: provider.binaryPath })}
-					</span>
+					<span className="text-xs text-ink-muted">{t("settings:voice.foundAt", { path: provider.binaryPath })}</span>
 				) : null}
 				{!canEnable && provider.status ? (
-					<span className="text-xs text-[var(--muted)]">{voiceProviderStatus(provider.status, provider.id)}</span>
+					<span className="text-xs text-ink-muted">{voiceProviderStatus(provider.status, provider.id)}</span>
 				) : null}
 				{testState?.phase === "recording" ? (
 					<div className="voice-recording-hint">
@@ -755,10 +751,10 @@ function VoiceProviderRow({
 					</div>
 				) : null}
 				{testState?.phase === "transcribing" ? (
-					<span className="text-xs text-[var(--muted)]">{t("settings:voice.transcribing")}</span>
+					<span className="text-xs text-ink-muted">{t("settings:voice.transcribing")}</span>
 				) : null}
 				{testState?.phase === "testing" && type === "tts" ? (
-					<span className="text-xs text-[var(--muted)]">{t("settings:voice.playingAudio")}</span>
+					<span className="text-xs text-ink-muted">{t("settings:voice.playingAudio")}</span>
 				) : null}
 				{testResult?.text ? (
 					<div className="voice-transcription-result">
@@ -813,7 +809,7 @@ function VoiceProviderRow({
 						<span className="toggle-slider" />
 					</label>
 				) : provider.category === "local" ? (
-					<span className="text-xs text-[var(--muted)]">{t("settings:voice.installRequired")}</span>
+					<span className="text-xs text-ink-muted">{t("settings:voice.installRequired")}</span>
 				) : null}
 			</div>
 		</div>

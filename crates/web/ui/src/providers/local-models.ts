@@ -96,12 +96,12 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 	sysSection.className = "flex flex-col gap-2 mb-4";
 
 	const sysTitle = document.createElement("div");
-	sysTitle.className = "text-xs font-medium text-[var(--text-strong)]";
+	sysTitle.className = "text-xs font-medium text-ink-strong";
 	sysTitle.textContent = t("providers:localModels.systemInfo");
 	sysSection.appendChild(sysTitle);
 
 	const sysDetails = document.createElement("div");
-	sysDetails.className = "flex gap-3 text-xs text-[var(--muted)]";
+	sysDetails.className = "flex gap-3 text-xs text-ink-muted";
 
 	const ramSpan = document.createElement("span");
 	ramSpan.textContent = t("providers:localModels.ram", { gb: sysInfo.totalRamGb });
@@ -113,7 +113,7 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 
 	if (sysInfo.hasGpu) {
 		const gpuSpan = document.createElement("span");
-		gpuSpan.className = "text-[var(--ok)]";
+		gpuSpan.className = "text-state-ok";
 		gpuSpan.textContent = t("providers:localModels.gpuAvailable");
 		sysDetails.appendChild(gpuSpan);
 	}
@@ -128,7 +128,7 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 		backendSection.className = "flex flex-col gap-2 mb-4";
 
 		const backendLabel = document.createElement("div");
-		backendLabel.className = "text-xs font-medium text-[var(--text-strong)]";
+		backendLabel.className = "text-xs font-medium text-ink-strong";
 		backendLabel.textContent = t("providers:localModels.inferenceBackend");
 		backendSection.appendChild(backendLabel);
 
@@ -147,7 +147,7 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 			header.className = "flex items-center justify-between";
 
 			const name = document.createElement("span");
-			name.className = "backend-name text-sm font-medium text-[var(--text)]";
+			name.className = "backend-name text-sm font-medium text-ink";
 			name.textContent = b.name;
 			header.appendChild(name);
 
@@ -172,7 +172,7 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 			card.appendChild(header);
 
 			const desc = document.createElement("div");
-			desc.className = "text-xs text-[var(--muted)] mt-1";
+			desc.className = "text-xs text-ink-muted mt-1";
 			desc.textContent = b.description;
 			card.appendChild(desc);
 
@@ -225,7 +225,7 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 	} else if (sysInfo.backendNote) {
 		// Non-Apple Silicon - just show info
 		const backendDiv = document.createElement("div");
-		backendDiv.className = "text-xs text-[var(--muted)] mb-4";
+		backendDiv.className = "text-xs text-ink-muted mb-4";
 		// Safe: backendNote comes from server system info, not user input
 		backendDiv.textContent = `${t("providers:localModels.backend")} ${sysInfo.backendNote}`;
 		wrapper.appendChild(backendDiv);
@@ -233,7 +233,7 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 
 	// Models section
 	const modelsTitle = document.createElement("div");
-	modelsTitle.className = "text-xs font-medium text-[var(--text-strong)] mb-2";
+	modelsTitle.className = "text-xs font-medium text-ink-strong mb-2";
 	modelsTitle.textContent = t("providers:localModels.selectAModel");
 	wrapper.appendChild(modelsTitle);
 
@@ -248,7 +248,7 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 		const filtered = recommended.filter((mdl: LocalModelInfo) => mdl.backend === backend);
 		if (filtered.length === 0) {
 			const empty = document.createElement("div");
-			empty.className = "text-xs text-[var(--muted)] py-4 text-center";
+			empty.className = "text-xs text-ink-muted py-4 text-center";
 			empty.textContent = t("providers:localModels.noModelsForBackend", { backend });
 			modelsList.appendChild(empty);
 			return;
@@ -269,10 +269,10 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 
 	// HuggingFace search section
 	const searchSection = document.createElement("div");
-	searchSection.className = "flex flex-col gap-2 mt-4 pt-4 border-t border-[var(--border)]";
+	searchSection.className = "flex flex-col gap-2 mt-4 pt-4 border-t border-line";
 
 	const searchLabel = document.createElement("div");
-	searchLabel.className = "text-xs font-medium text-[var(--text-strong)]";
+	searchLabel.className = "text-xs font-medium text-ink-strong";
 	searchLabel.textContent = t("providers:localModels.searchHuggingFace");
 	searchSection.appendChild(searchLabel);
 
@@ -313,7 +313,7 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 		searchBtn.textContent = t("providers:localModels.search");
 		if (!(res?.ok && (res.payload as { results?: HfSearchResult[] })?.results?.length)) {
 			const noResults = document.createElement("div");
-			noResults.className = "text-xs text-[var(--muted)] py-2";
+			noResults.className = "text-xs text-ink-muted py-2";
 			noResults.textContent = t("providers:localModels.noResultsFound");
 			searchResults.appendChild(noResults);
 			return;
@@ -343,10 +343,10 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 
 	// Custom repo section
 	const customSection = document.createElement("div");
-	customSection.className = "flex flex-col gap-2 mt-4 pt-4 border-t border-[var(--border)]";
+	customSection.className = "flex flex-col gap-2 mt-4 pt-4 border-t border-line";
 
 	const customLabel = document.createElement("div");
-	customLabel.className = "text-xs font-medium text-[var(--text-strong)]";
+	customLabel.className = "text-xs font-medium text-ink-strong";
 	customLabel.textContent = t("providers:localModels.orEnterRepoUrl");
 	customSection.appendChild(customLabel);
 
@@ -416,7 +416,7 @@ function renderLocalModelSelection(provider: ProviderInfo, sysInfo: SystemInfo, 
 		} else {
 			const err = res?.error?.message || t("providers:localModels.configureFailed");
 			const errEl = document.createElement("div");
-			errEl.className = "text-xs text-[var(--error)] py-2";
+			errEl.className = "text-xs text-state-error py-2";
 			errEl.textContent = err;
 			searchResults.textContent = "";
 			searchResults.appendChild(errEl);
@@ -448,12 +448,12 @@ function createHfSearchResultCard(model: HfSearchResult, provider: ProviderInfo)
 	header.className = "flex items-center justify-between";
 
 	const name = document.createElement("span");
-	name.className = "text-sm font-medium text-[var(--text)]";
+	name.className = "text-sm font-medium text-ink";
 	name.textContent = model.displayName;
 	header.appendChild(name);
 
 	const stats = document.createElement("div");
-	stats.className = "flex gap-2 text-xs text-[var(--muted)]";
+	stats.className = "flex gap-2 text-xs text-ink-muted";
 	if (model.downloads) {
 		const dl = document.createElement("span");
 		dl.textContent = `\u2193${formatCompact(model.downloads)}`;
@@ -469,7 +469,7 @@ function createHfSearchResultCard(model: HfSearchResult, provider: ProviderInfo)
 	card.appendChild(header);
 
 	const repo = document.createElement("div");
-	repo.className = "text-xs text-[var(--muted)] mt-1";
+	repo.className = "text-xs text-ink-muted mt-1";
 	repo.textContent = model.id;
 	card.appendChild(repo);
 
@@ -500,7 +500,7 @@ function createHfSearchResultCard(model: HfSearchResult, provider: ProviderInfo)
 		const statusWrapper = document.createElement("div");
 		statusWrapper.className = "provider-key-form";
 		const statusText = document.createElement("div");
-		statusText.className = "text-sm text-[var(--text)]";
+		statusText.className = "text-sm text-ink";
 		statusText.textContent = t("providers:localModels.configuringModel", { model: model.displayName });
 		statusWrapper.appendChild(statusText);
 		modalEls.body.appendChild(statusWrapper);
@@ -515,7 +515,7 @@ function createHfSearchResultCard(model: HfSearchResult, provider: ProviderInfo)
 			);
 		} else {
 			const err = res?.error?.message || t("providers:localModels.configureFailed");
-			statusText.className = "text-sm text-[var(--error)]";
+			statusText.className = "text-sm text-state-error";
 			statusText.textContent = err;
 		}
 	});
@@ -533,7 +533,7 @@ function createModelCard(model: LocalModelInfo, provider: ProviderInfo, totalRam
 	header.className = "flex items-center justify-between";
 
 	const name = document.createElement("span");
-	name.className = "text-sm font-medium text-[var(--text)]";
+	name.className = "text-sm font-medium text-ink";
 	name.textContent = model.displayName;
 	header.appendChild(name);
 
@@ -563,14 +563,14 @@ function createModelCard(model: LocalModelInfo, provider: ProviderInfo, totalRam
 	card.appendChild(header);
 
 	const meta = document.createElement("div");
-	meta.className = "text-xs text-[var(--muted)] mt-1";
+	meta.className = "text-xs text-ink-muted mt-1";
 	meta.textContent = t("providers:localModels.contextTokens", { tokens: formatCompact(model.contextWindow) });
 	card.appendChild(meta);
 
 	if (!hasEnoughRam) {
 		card.classList.add("disabled");
 		const warning = document.createElement("div");
-		warning.className = "text-xs text-[var(--error)] mt-1";
+		warning.className = "text-xs text-state-error mt-1";
 		warning.textContent = t("providers:localModels.insufficientRamWarning", {
 			detected: detectedRamGb,
 			required: model.minRamGb,
@@ -593,7 +593,7 @@ export function showModelDownloadProgress(model: { id: string; displayName: stri
 	wrapper.className = "provider-key-form";
 
 	const status = document.createElement("div");
-	status.className = "text-sm text-[var(--text)]";
+	status.className = "text-sm text-ink";
 	status.textContent = t("providers:localModels.configuringModel", { model: model.displayName });
 	wrapper.appendChild(status);
 
@@ -606,7 +606,7 @@ export function showModelDownloadProgress(model: { id: string; displayName: stri
 	progress.appendChild(progressBar);
 
 	const progressText = document.createElement("div");
-	progressText.className = "text-xs text-[var(--muted)] mt-2";
+	progressText.className = "text-xs text-ink-muted mt-2";
 	progress.appendChild(progressText);
 
 	wrapper.appendChild(progress);
@@ -619,7 +619,7 @@ export function showModelDownloadProgress(model: { id: string; displayName: stri
 
 		if (p.error) {
 			status.textContent = p.error;
-			status.className = "text-sm text-[var(--error)]";
+			status.className = "text-sm text-state-error";
 			off();
 			return;
 		}
@@ -665,7 +665,7 @@ function selectLocalModel(model: LocalModelInfo, provider: ProviderInfo): void {
 	wrapper.className = "provider-key-form";
 
 	const status = document.createElement("div");
-	status.className = "text-sm text-[var(--text)]";
+	status.className = "text-sm text-ink";
 	status.textContent = t("providers:localModels.configuringModel", { model: model.displayName });
 	wrapper.appendChild(status);
 
@@ -678,7 +678,7 @@ function selectLocalModel(model: LocalModelInfo, provider: ProviderInfo): void {
 	progress.appendChild(progressBar);
 
 	const progressText = document.createElement("div");
-	progressText.className = "text-xs text-[var(--muted)] mt-2";
+	progressText.className = "text-xs text-ink-muted mt-2";
 	progress.appendChild(progressText);
 
 	wrapper.appendChild(progress);
@@ -692,7 +692,7 @@ function selectLocalModel(model: LocalModelInfo, provider: ProviderInfo): void {
 
 		if (p.error) {
 			status.textContent = p.error;
-			status.className = "text-sm text-[var(--error)]";
+			status.className = "text-sm text-state-error";
 			off();
 			return;
 		}
@@ -731,7 +731,7 @@ function selectLocalModel(model: LocalModelInfo, provider: ProviderInfo): void {
 	sendRpc("providers.local.configure", { modelId: model.id, backend: selectedBackend }).then((res: RpcResponse) => {
 		if (!res?.ok) {
 			status.textContent = res?.error?.message || t("providers:localModels.configureFailed");
-			status.className = "text-sm text-[var(--error)]";
+			status.className = "text-sm text-state-error";
 			off(); // Unsubscribe from events
 			return;
 		}
@@ -761,7 +761,7 @@ function pollLocalStatus(
 			clearInterval(timer);
 			if (offEvent) offEvent();
 			statusEl.textContent = t("providers:localModels.configurationTimedOut");
-			statusEl.className = "text-sm text-[var(--error)]";
+			statusEl.className = "text-sm text-state-error";
 			return;
 		}
 
@@ -786,7 +786,7 @@ function pollLocalStatus(
 					clearInterval(timer);
 					if (offEvent) offEvent();
 					statusEl.textContent = st.error || t("providers:localModels.configurationFailed");
-					statusEl.className = "text-sm text-[var(--error)]";
+					statusEl.className = "text-sm text-state-error";
 				}
 				// Don't update progress here - let WebSocket events handle it
 			},

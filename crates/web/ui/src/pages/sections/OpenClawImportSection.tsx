@@ -113,7 +113,7 @@ export function OpenClawImportSection(): VNode {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 				<SectionHeading title={t("settings:importer.openclawTitle")} />
-				<div className="text-xs text-[var(--muted)]">{t("settings:importer.scanning")}</div>
+				<div className="text-xs text-ink-muted">{t("settings:importer.scanning")}</div>
 			</div>
 		);
 	}
@@ -122,7 +122,7 @@ export function OpenClawImportSection(): VNode {
 		return (
 			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 				<SectionHeading title={t("settings:importer.openclawTitle")} />
-				<div className="text-xs text-[var(--muted)]">{t("settings:importer.notDetected", { product: "OpenClaw" })}</div>
+				<div className="text-xs text-ink-muted">{t("settings:importer.notDetected", { product: "OpenClaw" })}</div>
 			</div>
 		);
 	}
@@ -185,18 +185,18 @@ export function OpenClawImportSection(): VNode {
 	return (
 		<div>
 			<SectionHeading title="OpenClaw" />
-			<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ maxWidth: "600px", margin: 0 }}>
+			<p className="text-xs text-ink-muted leading-relaxed" style={{ maxWidth: "600px", margin: 0 }}>
 				<RichText text={t("settings:importer.introAt", { product: "OpenClaw", path: scan.home_dir })} />{" "}
 				{t("settings:importer.keepBoth")}
 			</p>
 			{error ? (
 				<div role="alert" className="alert-error-text whitespace-pre-line" style={{ maxWidth: "600px" }}>
-					<span className="text-[var(--error)] font-medium">{t("settings:importer.error")}</span> {error}
+					<span className="text-state-error font-medium">{t("settings:importer.error")}</span> {error}
 				</div>
 			) : null}
 			{done && result ? (
 				<div className="flex flex-col gap-2" style={{ maxWidth: "600px" }}>
-					<div className="text-sm font-medium text-[var(--ok)]">
+					<div className="text-sm font-medium text-state-ok">
 						{t("settings:importer.complete", {
 							count: (result.categories || []).reduce((sum, cat) => sum + (Number(cat.items_imported) || 0), 0),
 						})}
@@ -204,8 +204,8 @@ export function OpenClawImportSection(): VNode {
 					{result.categories ? (
 						<div className="flex flex-col gap-1">
 							{result.categories.map((cat) => (
-								<div key={cat.category} className="text-xs text-[var(--text)]">
-									<span className="font-mono">
+								<div key={cat.category} className="text-xs text-ink">
+									<span className="font-code">
 										[
 										{cat.status === "success"
 											? "\u2713"
@@ -250,26 +250,26 @@ export function OpenClawImportSection(): VNode {
 								className={`flex items-center gap-3 p-3 rounded-md border text-left cursor-pointer transition-colors ${
 									cat.available
 										? checked
-											? "border-[var(--accent)] bg-[var(--accent-bg)]"
-											: "border-[var(--border)] bg-[var(--surface)] opacity-60"
-										: "border-[var(--border)] bg-[var(--surface)] opacity-40 cursor-not-allowed"
+											? "border-lake bg-lake-wash"
+											: "border-line bg-raised opacity-60"
+										: "border-line bg-raised opacity-40 cursor-not-allowed"
 								}`}
 							>
 								<span className="text-lg shrink-0">{IMPORT_CATEGORY_ICONS[cat.key] || "\uD83D\uDCE6"}</span>
 								<div className="flex-1 min-w-0">
-									<span className="text-sm font-medium text-[var(--text-strong)]">{cat.label}</span>
+									<span className="text-sm font-medium text-ink-strong">{cat.label}</span>
 									{cat.detail && cat.available ? (
-										<div className="text-xs text-[var(--muted)] mt-0.5">{cat.detail}</div>
+										<div className="text-xs text-ink-muted mt-0.5">{cat.detail}</div>
 									) : null}
 									{cat.available ? null : (
-										<div className="text-xs text-[var(--muted)] mt-0.5">{t("settings:importer.notFound")}</div>
+										<div className="text-xs text-ink-muted mt-0.5">{t("settings:importer.notFound")}</div>
 									)}
 								</div>
 								<div className="shrink-0">
 									{checked ? (
-										<span className="icon icon-check-circle text-[var(--accent)]" />
+										<span className="icon icon-check-circle text-lake" />
 									) : (
-										<span className="w-4 h-4 rounded-full border-2 border-[var(--border)] inline-block" />
+										<span className="w-4 h-4 rounded-full border-2 border-line inline-block" />
 									)}
 								</div>
 							</button>
@@ -278,7 +278,7 @@ export function OpenClawImportSection(): VNode {
 				</div>
 			)}
 			{!done && unsupportedChannels.length > 0 ? (
-				<p className="text-xs text-[var(--muted)]" style={{ maxWidth: "600px" }}>
+				<p className="text-xs text-ink-muted" style={{ maxWidth: "600px" }}>
 					{t("settings:importer.unsupportedChannels", { list: unsupportedChannels.join(", ") })}
 				</p>
 			) : null}

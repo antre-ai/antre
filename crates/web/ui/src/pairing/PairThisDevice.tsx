@@ -109,7 +109,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 			<p className="auth-subtitle">{t("login:pairing.subtitle")}</p>
 			<div className="flex flex-col gap-3">
 				<div>
-					<label htmlFor="pair-device-name" className="text-xs text-[var(--muted)] mb-1 block">
+					<label htmlFor="pair-device-name" className="text-xs text-ink-muted mb-1 block">
 						{t("login:pairing.deviceName")}
 					</label>
 					<input
@@ -132,14 +132,14 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 				/>
 				{mode === "enter" ? (
 					<form onSubmit={onRedeem} className="flex flex-col gap-3">
-						<p className="text-xs text-[var(--muted)]">{t("login:pairing.enterHelp")}</p>
+						<p className="text-xs text-ink-muted">{t("login:pairing.enterHelp")}</p>
 						<label htmlFor="pair-code" className="sr-only">
 							{t("login:pairing.code")}
 						</label>
 						<input
 							id="pair-code"
 							type="text"
-							className="provider-key-input w-full font-mono tracking-widest uppercase"
+							className="provider-key-input w-full font-code tracking-widest uppercase"
 							value={code}
 							placeholder="XXXX-XXXX"
 							autoComplete="one-time-code"
@@ -154,7 +154,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 					</form>
 				) : request ? (
 					<div className="flex flex-col gap-2">
-						<p className="text-xs text-[var(--muted)]">{t("login:pairing.showHelp")}</p>
+						<p className="text-xs text-ink-muted">{t("login:pairing.showHelp")}</p>
 						<PairingCodeCard
 							code={request.code}
 							qrSvg={request.qr_svg}
@@ -162,11 +162,11 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 							qrLabel={t("login:pairing.qrLabel")}
 							expiresLabel={t("login:pairing.expiresIn")}
 						/>
-						<p className="text-xs text-center text-[var(--muted)]">{t("login:pairing.waiting")}</p>
+						<p className="text-xs text-center text-ink-muted">{t("login:pairing.waiting")}</p>
 					</div>
 				) : (
 					<div className="flex flex-col gap-3">
-						<p className="text-xs text-[var(--muted)]">{t("login:pairing.showIntro")}</p>
+						<p className="text-xs text-ink-muted">{t("login:pairing.showIntro")}</p>
 						<button type="button" className="provider-btn w-full" disabled={busy || nameMissing} onClick={onShowCode}>
 							{t("login:pairing.showCode")}
 						</button>

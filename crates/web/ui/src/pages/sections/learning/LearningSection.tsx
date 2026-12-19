@@ -55,7 +55,7 @@ export function LearningSection({ subPath }: LearningSectionProps): VNode {
 				]}
 				active={tab}
 				onChange={(id) => open(id as TabId)}
-				className="learning-tabs flex border-b border-[var(--border)] text-xs overflow-x-auto"
+				className="learning-tabs flex border-b border-line text-xs overflow-x-auto"
 			/>
 			{tab === "review" ? <ReviewTab /> : null}
 			{tab === "history" ? <HistoryTab skill={skillFilter} onClearSkill={() => setSkillFilter(null)} /> : null}

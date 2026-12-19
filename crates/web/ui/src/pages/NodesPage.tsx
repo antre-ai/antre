@@ -342,7 +342,7 @@ function TabBar(): VNode {
 				<button
 					type="button"
 					key={tab.id}
-					className={`px-3 py-1.5 text-sm rounded-md transition-colors ${activeTab.value === tab.id ? "bg-lake text-on-lake" : "bg-[var(--surface-alt)] text-[var(--text-muted)] hover:bg-[var(--hover)]"}`}
+					className={`px-3 py-1.5 text-sm rounded-md transition-colors ${activeTab.value === tab.id ? "bg-lake text-on-lake" : "bg-raised-2 text-ink-muted hover:bg-raised-2"}`}
 					onClick={() => {
 						activeTab.value = tab.id;
 					}}
@@ -368,9 +368,9 @@ function TelemetryBar({
 	const pct = Math.min(100, Math.max(0, (value / max) * 100));
 	const color = pct > 80 ? "bg-red-500" : pct > 60 ? "bg-yellow-500" : "bg-green-500";
 	return (
-		<div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+		<div className="flex items-center gap-2 text-xs text-ink-muted">
 			<span className="w-8 shrink-0">{label}</span>
-			<div className="flex-1 h-1.5 rounded bg-[var(--border)] overflow-hidden">
+			<div className="flex-1 h-1.5 rounded bg-line overflow-hidden">
 				<div className={`${color} h-full rounded`} style={{ width: `${pct.toFixed(1)}%` }} />
 			</div>
 			<span className="w-16 text-right shrink-0">{formatPercent(pct / 100)}</span>
@@ -396,7 +396,7 @@ function NodeTelemetry({ telemetry }: { telemetry?: TelemetryData }): VNode | nu
 			{telemetry.memTotal != null && telemetry.memAvailable != null ? (
 				<TelemetryBar label="MEM" value={telemetry.memTotal - telemetry.memAvailable} max={telemetry.memTotal} />
 			) : null}
-			{parts.length > 0 ? <div className="text-xs text-[var(--text-muted)] flex gap-2 flex-wrap">{parts}</div> : null}
+			{parts.length > 0 ? <div className="text-xs text-ink-muted flex gap-2 flex-wrap">{parts}</div> : null}
 		</div>
 	);
 }
@@ -407,11 +407,11 @@ function ConnectNodeForm(): VNode {
 	const enableCmd = `antre node pairing enable --host ${location.origin}`;
 	const isPairingEnabled = pairingEnabled.value;
 	return (
-		<div className="rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] p-4">
+		<div className="rounded-corner-l border border-line bg-raised-2 p-4">
 			<div className="flex items-start justify-between gap-3 mb-3">
 				<div>
-					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-1">{t("settings:nodes.connectTitle")}</h3>
-					<div className="text-xs text-[var(--text-muted)]">
+					<h3 className="text-sm font-medium text-ink-strong mb-1">{t("settings:nodes.connectTitle")}</h3>
+					<div className="text-xs text-ink-muted">
 						<span className={isPairingEnabled ? "text-green-500" : "text-yellow-500"}>
 							{isPairingEnabled ? t("settings:nodes.pairingIsOn") : t("settings:nodes.pairingIsOff")}
 						</span>
@@ -432,12 +432,12 @@ function ConnectNodeForm(): VNode {
 							: t("settings:nodes.enablePairing")}
 				</button>
 			</div>
-			<p className="text-xs text-[var(--text-muted)] mb-3">
+			<p className="text-xs text-ink-muted mb-3">
 				{isPairingEnabled ? t("settings:nodes.runCommand") : t("settings:nodes.enableFirst")}
 			</p>
 			{isPairingEnabled ? null : (
 				<div className="flex items-center gap-2 mb-3">
-					<code className="flex-1 text-xs bg-[var(--bg)] px-2 py-1.5 rounded border border-[var(--border)] break-all select-all">
+					<code className="flex-1 text-xs bg-ground px-2 py-1.5 rounded border border-line break-all select-all">
 						{enableCmd}
 					</code>
 					<button
@@ -454,7 +454,7 @@ function ConnectNodeForm(): VNode {
 				</div>
 			)}
 			<div className="flex items-center gap-2 mb-3">
-				<code className="flex-1 text-xs bg-[var(--bg)] px-2 py-1.5 rounded border border-[var(--border)] break-all select-all">
+				<code className="flex-1 text-xs bg-ground px-2 py-1.5 rounded border border-line break-all select-all">
 					{addCmd}
 				</code>
 				<button
@@ -469,11 +469,11 @@ function ConnectNodeForm(): VNode {
 					{t("common:actions.copy")}
 				</button>
 			</div>
-			<p className="text-xs text-[var(--text-muted)]">
+			<p className="text-xs text-ink-muted">
 				{t("settings:nodes.replaceHost")}{" "}
 				<button
 					type="button"
-					className="underline hover:text-[var(--text-strong)]"
+					className="underline hover:text-ink-strong"
 					onClick={() => {
 						activeTab.value = "pending";
 					}}
@@ -494,11 +494,11 @@ function RemoteExecStatusCard(): VNode {
 	const canManageActivePin = Boolean(activeRoute?.target_id);
 
 	return (
-		<div className="rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] p-4 flex flex-col gap-3">
+		<div className="rounded-corner-l border border-line bg-raised-2 p-4 flex flex-col gap-3">
 			<div className="flex items-start justify-between gap-3 flex-wrap">
 				<div>
-					<h3 className="text-sm font-medium text-[var(--text-strong)] mb-1">{t("settings:nodes.statusTitle")}</h3>
-					<p className="text-xs text-[var(--text-muted)] m-0">
+					<h3 className="text-sm font-medium text-ink-strong mb-1">{t("settings:nodes.statusTitle")}</h3>
+					<p className="text-xs text-ink-muted m-0">
 						<RichText
 							text={
 								activeRoute
@@ -507,7 +507,7 @@ function RemoteExecStatusCard(): VNode {
 							}
 							tags={{
 								strong: (children, key) => (
-									<strong key={key} className="text-[var(--text-strong)]">
+									<strong key={key} className="text-ink-strong">
 										{children}
 									</strong>
 								),
@@ -515,7 +515,7 @@ function RemoteExecStatusCard(): VNode {
 						/>
 					</p>
 					{activeRoute ? (
-						<div className="text-xs text-[var(--text-muted)] mt-1">
+						<div className="text-xs text-ink-muted mt-1">
 							{activeRoute.host_pinned
 								? t("settings:nodes.routePinned")
 								: canManageActivePin
@@ -577,40 +577,34 @@ function RemoteExecStatusCard(): VNode {
 				</div>
 			</div>
 			<div className="grid gap-2 md:grid-cols-5">
-				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+				<div className="rounded border border-line bg-ground px-3 py-2">
+					<div className="text-[10px] uppercase tracking-wide text-ink-muted">
 						{t("settings:memory.backendHeading")}
 					</div>
-					<div className="text-sm text-[var(--text-strong)] mt-1">{execHost}</div>
+					<div className="text-sm text-ink-strong mt-1">{execHost}</div>
 				</div>
-				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
-						{t("settings:nodes.pairedNodes")}
-					</div>
-					<div className="text-sm text-[var(--text-strong)] mt-1">{snapshot?.paired_node_count ?? 0}</div>
+				<div className="rounded border border-line bg-ground px-3 py-2">
+					<div className="text-[10px] uppercase tracking-wide text-ink-muted">{t("settings:nodes.pairedNodes")}</div>
+					<div className="text-sm text-ink-strong mt-1">{snapshot?.paired_node_count ?? 0}</div>
 				</div>
-				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
-						{t("settings:nodes.managedTargets")}
-					</div>
-					<div className="text-sm text-[var(--text-strong)] mt-1">
+				<div className="rounded border border-line bg-ground px-3 py-2">
+					<div className="text-[10px] uppercase tracking-wide text-ink-muted">{t("settings:nodes.managedTargets")}</div>
+					<div className="text-sm text-ink-strong mt-1">
 						{snapshot?.managed_target_count ?? 0}
 						{snapshot?.pinned_target_count ? (
-							<span className="text-xs text-[var(--text-muted)]">
+							<span className="text-xs text-ink-muted">
 								{" "}
 								{t("settings:nodes.pinnedCount", { count: snapshot.pinned_target_count })}
 							</span>
 						) : null}
 					</div>
 				</div>
-				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
-						{t("settings:nodes.managedKeys")}
-					</div>
-					<div className="text-sm text-[var(--text-strong)] mt-1">
+				<div className="rounded border border-line bg-ground px-3 py-2">
+					<div className="text-[10px] uppercase tracking-wide text-ink-muted">{t("settings:nodes.managedKeys")}</div>
+					<div className="text-sm text-ink-strong mt-1">
 						{snapshot?.managed_key_count ?? 0}
 						{snapshot?.encrypted_key_count ? (
-							<span className="text-xs text-[var(--text-muted)]">
+							<span className="text-xs text-ink-muted">
 								{" "}
 								{t("settings:nodes.encryptedCount", { count: snapshot.encrypted_key_count })}
 							</span>
@@ -620,8 +614,8 @@ function RemoteExecStatusCard(): VNode {
 			</div>
 			{doctorError.value ? <div className="text-xs text-red-500">{doctorError.value}</div> : null}
 			{doctorTest.value ? (
-				<div className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs">
-					<div className="font-medium text-[var(--text-strong)]">
+				<div className="rounded border border-line bg-ground px-3 py-2 text-xs">
+					<div className="font-medium text-ink-strong">
 						{doctorTest.value.route_label || t("settings:nodes.activeRoute")}
 					</div>
 					<div className={`${doctorTest.value.reachable ? "text-green-500" : "text-red-500"} mt-1`}>
@@ -631,12 +625,12 @@ function RemoteExecStatusCard(): VNode {
 							: t("settings:nodes.exitCode", { code: doctorTest.value.exit_code })}
 					</div>
 					{sshFailureHint(doctorTest.value) ? (
-						<div className="mt-1 text-[11px] text-[var(--text-muted)]">
+						<div className="mt-1 text-[11px] text-ink-muted">
 							{t("settings:ssh.hint", { hint: sshFailureHint(doctorTest.value) })}
 						</div>
 					) : null}
 					{doctorTest.value.stderr ? (
-						<pre className="mt-2 whitespace-pre-wrap break-all text-[11px] text-[var(--text-muted)]">
+						<pre className="mt-2 whitespace-pre-wrap break-all text-[11px] text-ink-muted">
 							{doctorTest.value.stderr}
 						</pre>
 					) : null}
@@ -644,18 +638,16 @@ function RemoteExecStatusCard(): VNode {
 			) : null}
 			<div className="flex flex-col gap-2">
 				{checkList.map((check) => (
-					<div key={check.id} className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
+					<div key={check.id} className="rounded border border-line bg-ground px-3 py-2">
 						<div className="flex items-center gap-2 flex-wrap">
-							<div className="text-sm text-[var(--text-strong)]">{checkTitle(check)}</div>
+							<div className="text-sm text-ink-strong">{checkTitle(check)}</div>
 							<Badge tone={check.level} size="sm">
 								{checkLevel(check)}
 							</Badge>
 						</div>
-						<div className="text-xs text-[var(--text-muted)] mt-1">{checkMessage(check)}</div>
+						<div className="text-xs text-ink-muted mt-1">{checkMessage(check)}</div>
 						{checkHint(check) ? (
-							<div className="text-xs text-[var(--text-muted)] mt-1">
-								{t("settings:ssh.hint", { hint: checkHint(check) })}
-							</div>
+							<div className="text-xs text-ink-muted mt-1">{t("settings:ssh.hint", { hint: checkHint(check) })}</div>
 						) : null}
 					</div>
 				))}
@@ -667,22 +659,22 @@ function RemoteExecStatusCard(): VNode {
 function SshTargetCard({ node }: { node: NodeInfo }): VNode {
 	const target = sshTargetValue(node) || "configured target";
 	return (
-		<div className="flex items-start gap-3 p-3 rounded-lg bg-[var(--surface-alt)] border border-[var(--border)]">
+		<div className="flex items-start gap-3 p-3 rounded-corner-l bg-raised-2 border border-line">
 			<div className="w-2 h-2 rounded-full bg-sky-500 shrink-0 mt-1" title={t("settings:nodes.configuredTarget")} />
 			<div className="flex-1 min-w-0">
 				<div className="flex items-center gap-2 flex-wrap">
-					<div className="text-sm font-medium text-[var(--text-strong)] truncate">{nodeDisplayLabel(node)}</div>
+					<div className="text-sm font-medium text-ink-strong truncate">{nodeDisplayLabel(node)}</div>
 					<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500">
 						{t("settings:nav.items.ssh")}
 					</span>
-					<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--text-muted)] border border-[var(--border)]">
+					<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-ground text-ink-muted border border-line">
 						{t("common:status.configured")}
 					</span>
 				</div>
-				<div className="text-xs text-[var(--text-muted)] mt-1">
+				<div className="text-xs text-ink-muted mt-1">
 					<code>{target}</code>
 				</div>
-				<p className="text-xs text-[var(--text-muted)] mt-2 mb-0">{t("settings:nodes.sshTargetHint")}</p>
+				<p className="text-xs text-ink-muted mt-2 mb-0">{t("settings:nodes.sshTargetHint")}</p>
 			</div>
 		</div>
 	);
@@ -694,7 +686,7 @@ function ConnectedNodesList(): VNode {
 	if (connectedNodes.length === 0 && sshTargets.length === 0) {
 		return (
 			<div className="flex flex-col gap-4">
-				<div className="text-sm text-[var(--text-muted)] py-4 text-center">
+				<div className="text-sm text-ink-muted py-4 text-center">
 					<p>{t("settings:nodes.noNodes")}</p>
 				</div>
 			</div>
@@ -704,9 +696,7 @@ function ConnectedNodesList(): VNode {
 		<div className="flex flex-col gap-2">
 			{sshTargets.length > 0 && (
 				<div className="flex flex-col gap-2">
-					<div className="text-xs uppercase tracking-wide text-[var(--text-muted)]">
-						{t("settings:nodes.sshTargets")}
-					</div>
+					<div className="text-xs uppercase tracking-wide text-ink-muted">{t("settings:nodes.sshTargets")}</div>
 					{sshTargets.map((node) => (
 						<SshTargetCard key={node.nodeId} node={node} />
 					))}
@@ -714,23 +704,18 @@ function ConnectedNodesList(): VNode {
 			)}
 			{connectedNodes.length > 0 && (
 				<div className="flex flex-col gap-2">
-					<div className="text-xs uppercase tracking-wide text-[var(--text-muted)]">
-						{t("settings:nodes.connectedNodes")}
-					</div>
+					<div className="text-xs uppercase tracking-wide text-ink-muted">{t("settings:nodes.connectedNodes")}</div>
 					{connectedNodes.map((n) => (
-						<div
-							key={n.nodeId}
-							className="flex items-center gap-3 p-3 rounded-lg bg-[var(--surface-alt)] border border-[var(--border)]"
-						>
+						<div key={n.nodeId} className="flex items-center gap-3 p-3 rounded-corner-l bg-raised-2 border border-line">
 							<div className="w-2 h-2 rounded-full bg-green-500 shrink-0" title={t("common:status.connected")} />
 							<div className="flex-1 min-w-0">
-								<div className="text-sm font-medium text-[var(--text-strong)] truncate">{nodeDisplayLabel(n)}</div>
-								<div className="text-xs text-[var(--text-muted)]">
+								<div className="text-sm font-medium text-ink-strong truncate">{nodeDisplayLabel(n)}</div>
+								<div className="text-xs text-ink-muted">
 									{n.platform || t("settings:nodes.unknown")} &middot; v{n.version || "?"}
 									{n.remoteIp ? <> &middot; {n.remoteIp}</> : null}
 								</div>
 								{n.capabilities?.length ? (
-									<div className="text-xs text-[var(--text-muted)] mt-1">
+									<div className="text-xs text-ink-muted mt-1">
 										{t("settings:nodes.caps", { list: n.capabilities.join(", ") })}
 									</div>
 								) : null}
@@ -746,19 +731,14 @@ function ConnectedNodesList(): VNode {
 
 function PairedDevicesList(): VNode {
 	if (pairedDevices.value.length === 0)
-		return <div className="text-sm text-[var(--text-muted)] py-8 text-center">{t("settings:nodes.noPaired")}</div>;
+		return <div className="text-sm text-ink-muted py-8 text-center">{t("settings:nodes.noPaired")}</div>;
 	return (
 		<div className="flex flex-col gap-2">
 			{pairedDevices.value.map((d) => (
-				<div
-					key={d.deviceId}
-					className="flex items-center gap-3 p-3 rounded-lg bg-[var(--surface-alt)] border border-[var(--border)]"
-				>
+				<div key={d.deviceId} className="flex items-center gap-3 p-3 rounded-corner-l bg-raised-2 border border-line">
 					<div className="flex-1 min-w-0">
 						<div className="flex items-center gap-2 flex-wrap">
-							<div className="text-sm font-medium text-[var(--text-strong)] truncate">
-								{d.displayName || d.deviceId}
-							</div>
+							<div className="text-sm font-medium text-ink-strong truncate">{d.displayName || d.deviceId}</div>
 							{d.publicKey ? (
 								<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-green-500/15 text-green-500">
 									{t("settings:nodes.keyVerified")}
@@ -769,12 +749,12 @@ function PairedDevicesList(): VNode {
 								</span>
 							)}
 						</div>
-						<div className="text-xs text-[var(--text-muted)]">
+						<div className="text-xs text-ink-muted">
 							{d.platform || t("settings:nodes.unknown")}
 							{d.createdAt ? <> &middot; {t("settings:nodes.pairedAt", { date: d.createdAt })}</> : null}
 						</div>
 						{d.fingerprint ? (
-							<div className="text-xs font-mono text-[var(--text-muted)] mt-1 break-all">{d.fingerprint}</div>
+							<div className="text-xs font-code text-ink-muted mt-1 break-all">{d.fingerprint}</div>
 						) : null}
 					</div>
 					<button
@@ -792,19 +772,16 @@ function PairedDevicesList(): VNode {
 
 function PendingPairsList(): VNode {
 	if (pendingPairs.value.length === 0)
-		return <div className="text-sm text-[var(--text-muted)] py-8 text-center">{t("settings:nodes.noPending")}</div>;
+		return <div className="text-sm text-ink-muted py-8 text-center">{t("settings:nodes.noPending")}</div>;
 	return (
 		<div className="flex flex-col gap-2">
 			{pendingPairs.value.map((r) => (
-				<div
-					key={r.id}
-					className="flex items-center gap-3 p-3 rounded-lg bg-[var(--surface-alt)] border border-[var(--border)]"
-				>
+				<div key={r.id} className="flex items-center gap-3 p-3 rounded-corner-l bg-raised-2 border border-line">
 					<div className="flex-1 min-w-0">
-						<div className="text-sm font-medium text-[var(--text-strong)] truncate">{r.displayName || r.deviceId}</div>
-						<div className="text-xs text-[var(--text-muted)]">{r.platform || t("settings:nodes.unknown")}</div>
+						<div className="text-sm font-medium text-ink-strong truncate">{r.displayName || r.deviceId}</div>
+						<div className="text-xs text-ink-muted">{r.platform || t("settings:nodes.unknown")}</div>
 						{r.fingerprint ? (
-							<div className="text-xs font-mono text-[var(--text-muted)] mt-1 break-all">{r.fingerprint}</div>
+							<div className="text-xs font-code text-ink-muted mt-1 break-all">{r.fingerprint}</div>
 						) : null}
 					</div>
 					<div className="flex gap-1.5">
@@ -872,7 +849,7 @@ function NodesPage(): VNode {
 			<div className="max-w-form flex flex-col gap-4">
 				<div>
 					<div className="flex items-center gap-3 mb-1">
-						<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("settings:nav.items.nodes")}</h2>
+						<h2 className="text-lg font-medium text-ink-strong">{t("settings:nav.items.nodes")}</h2>
 						<button
 							type="button"
 							className="provider-btn provider-btn-secondary provider-btn-sm"
@@ -882,7 +859,7 @@ function NodesPage(): VNode {
 							{loading.value ? t("settings:nodes.refreshing") : t("settings:nodes.refresh")}
 						</button>
 					</div>
-					<p className="text-xs text-[var(--muted)] leading-relaxed" style={{ margin: 0 }}>
+					<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
 						{t("settings:nodes.intro")}
 					</p>
 				</div>

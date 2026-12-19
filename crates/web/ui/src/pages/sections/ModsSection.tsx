@@ -85,7 +85,7 @@ export function ModsSection(): VNode {
 				}}
 			/>
 			{mods === null ? null : mods.length === 0 ? (
-				<p className="mods-empty text-sm text-[var(--muted)] m-0">{t("mods:none")}</p>
+				<p className="mods-empty text-sm text-ink-muted m-0">{t("mods:none")}</p>
 			) : (
 				<ul className="mods-list flex flex-col gap-3 max-w-[720px] list-none p-0 m-0">
 					{mods.map((mod) => (

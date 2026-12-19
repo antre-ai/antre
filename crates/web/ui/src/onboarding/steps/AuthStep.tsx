@@ -244,15 +244,15 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	}
 
 	if (loading) {
-		return <div className="text-sm text-[var(--muted)]">{authT("auth.checkingAuth")}</div>;
+		return <div className="text-sm text-ink-muted">{authT("auth.checkingAuth")}</div>;
 	}
 
 	// Setup already complete (passkeys/password configured) — let user proceed.
 	if (setupComplete) {
 		return (
 			<div className="flex flex-col gap-4">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:auth.secureYourInstance")}</h2>
-				<div className="flex items-center gap-2 text-sm text-[var(--accent)]">
+				<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:auth.secureYourInstance")}</h2>
+				<div className="flex items-center gap-2 text-sm text-lake">
 					<span className="icon icon-checkmark" />
 					{authT("auth.authenticationConfigured")}
 				</div>
@@ -277,8 +277,8 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	if (recoveryKey) {
 		return (
 			<div className="flex flex-col gap-4">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{authT("auth.secureYourInstance")}</h2>
-				<div className="flex items-center gap-2 text-sm text-[var(--accent)]">
+				<h2 className="text-lg font-medium text-ink-strong">{authT("auth.secureYourInstance")}</h2>
+				<div className="flex items-center gap-2 text-sm text-lake">
 					<span className="icon icon-checkmark" />
 					{authT("auth.passwordSetVaultInitialized")}
 				</div>
@@ -287,19 +287,19 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						maxWidth: "600px",
 						padding: "12px 16px",
 						borderRadius: "6px",
-						border: "1px solid var(--border)",
-						background: "var(--bg)",
+						border: "1px solid var(--line)",
+						background: "var(--ground)",
 					}}
 				>
-					<div className="text-xs text-[var(--muted)]" style={{ marginBottom: "8px" }}>
+					<div className="text-xs text-ink-muted" style={{ marginBottom: "8px" }}>
 						{authT("auth.recoveryKey")}
 					</div>
 					<code
 						className="select-all break-all"
 						style={{
-							fontFamily: "var(--font-mono)",
+							fontFamily: "var(--font-code)",
 							fontSize: ".8rem",
-							color: "var(--text-strong)",
+							color: "var(--ink-strong)",
 							display: "block",
 							lineHeight: "1.5",
 						}}
@@ -322,7 +322,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						</button>
 					</div>
 				</div>
-				<div className="text-xs" style={{ color: "var(--error)", maxWidth: "600px" }}>
+				<div className="text-xs" style={{ color: "var(--state-error)", maxWidth: "600px" }}>
 					{authT("auth.recoveryKeyWarning")}
 				</div>
 				<div className="flex flex-wrap items-center gap-3 mt-1">
@@ -349,15 +349,15 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	if (passkeyDone) {
 		return (
 			<div className="flex flex-col gap-4">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:auth.secureYourInstance")}</h2>
-				<div className="flex items-center gap-2 text-sm text-[var(--accent)]">
+				<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:auth.secureYourInstance")}</h2>
+				<div className="flex items-center gap-2 text-sm text-lake">
 					<span className="icon icon-checkmark" />
 					{authT("auth.passkeyRegistered")}
 				</div>
-				<p className="text-xs text-[var(--muted)] leading-relaxed">{authT("auth.optionalPasswordAfterPasskey")}</p>
+				<p className="text-xs text-ink-muted leading-relaxed">{authT("auth.optionalPasswordAfterPasskey")}</p>
 				<form onSubmit={onOptionalPassword} className="flex flex-col gap-3">
 					<div>
-						<label htmlFor="onboarding-passkey-password" className="text-xs text-[var(--muted)] mb-1 block">
+						<label htmlFor="onboarding-passkey-password" className="text-xs text-ink-muted mb-1 block">
 							{authT("auth.passwordLabel")}
 						</label>
 						<input
@@ -373,7 +373,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						/>
 					</div>
 					<div>
-						<label htmlFor="onboarding-passkey-password-confirm" className="text-xs text-[var(--muted)] mb-1 block">
+						<label htmlFor="onboarding-passkey-password-confirm" className="text-xs text-ink-muted mb-1 block">
 							{authT("auth.confirmPassword")}
 						</label>
 						<input
@@ -394,7 +394,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						</button>
 						<button
 							type="button"
-							className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
+							className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
 							onClick={() => {
 								ensureWsConnected();
 								onNext();
@@ -411,14 +411,14 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 	// ── Method selection ─────────────────────────────────────
 	return (
 		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("onboarding:auth.secureYourInstance")}</h2>
-			<p className="text-xs text-[var(--muted)] leading-relaxed">
+			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:auth.secureYourInstance")}</h2>
+			<p className="text-xs text-ink-muted leading-relaxed">
 				{localhostOnly ? authT("auth.chooseHowToSecureWithVault") : authT("auth.chooseHowToSecureRequired")}
 			</p>
 
 			{codeRequired && (
 				<div>
-					<label className="text-xs text-[var(--muted)] mb-1 block">{authT("auth.setupCode")}</label>
+					<label className="text-xs text-ink-muted mb-1 block">{authT("auth.setupCode")}</label>
 					<input
 						type="text"
 						className="provider-key-input w-full"
@@ -428,7 +428,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						onInput={(e) => setSetupCode(targetValue(e))}
 						placeholder={authT("auth.setupCodeFromTerminal")}
 					/>
-					<div className="text-xs text-[var(--muted)] mt-1">
+					<div className="text-xs text-ink-muted mt-1">
 						{launchSetupCode && setupCode === launchSetupCode
 							? authT("auth.setupCodePrefilledHint")
 							: authT("auth.setupCodeHint")}
@@ -442,29 +442,29 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 					onClick={passkeyEnabled ? () => setMethod("passkey") : undefined}
 				>
 					<div className="flex flex-wrap items-center justify-between gap-2">
-						<span className="text-sm font-medium text-[var(--text)]">{authT("auth.passkey")}</span>
+						<span className="text-sm font-medium text-ink">{authT("auth.passkey")}</span>
 						<div className="flex flex-wrap gap-2 justify-end">
 							{passkeyEnabled ? <span className="recommended-badge">{authT("auth.recommended")}</span> : null}
 							{passkeyDisabledReason ? <span className="tier-badge">{passkeyDisabledReason}</span> : null}
 						</div>
 					</div>
-					<div className="text-xs text-[var(--muted)] mt-1">{authT("auth.usePasskey")}</div>
+					<div className="text-xs text-ink-muted mt-1">{authT("auth.usePasskey")}</div>
 				</div>
 				<div
 					className={`backend-card ${method === "password" ? "selected" : ""}`}
 					onClick={() => setMethod("password")}
 				>
 					<div className="flex flex-wrap items-center justify-between gap-2">
-						<span className="text-sm font-medium text-[var(--text)]">{authT("auth.passwordLabel")}</span>
+						<span className="text-sm font-medium text-ink">{authT("auth.passwordLabel")}</span>
 					</div>
-					<div className="text-xs text-[var(--muted)] mt-1">{authT("auth.passwordVaultDescription")}</div>
+					<div className="text-xs text-ink-muted mt-1">{authT("auth.passwordVaultDescription")}</div>
 				</div>
 			</div>
 
 			{method === "passkey" && (
 				<div className="flex flex-col gap-3">
 					<div>
-						<label className="text-xs text-[var(--muted)] mb-1 block">{authT("auth.passkeyName")}</label>
+						<label className="text-xs text-ink-muted mb-1 block">{authT("auth.passkeyName")}</label>
 						<input
 							type="text"
 							className="provider-key-input w-full"
@@ -474,7 +474,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						/>
 					</div>
 					{originsHint && (
-						<div className="text-xs text-[var(--muted)]">{authT("auth.passkeyOrigins", { origins: originsHint })}</div>
+						<div className="text-xs text-ink-muted">{authT("auth.passkeyOrigins", { origins: originsHint })}</div>
 					)}
 					{error && <ErrorPanel message={error} />}
 					<div className="flex flex-wrap items-center gap-3 mt-1">
@@ -490,7 +490,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						{skippable ? (
 							<button
 								type="button"
-								className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
+								className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
 								onClick={onNext}
 							>
 								{t("common:actions.skip")}
@@ -503,7 +503,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 			{method === "password" && (
 				<form onSubmit={onPasswordSubmit} className="flex flex-col gap-3">
 					<div>
-						<label htmlFor="onboarding-password" className="text-xs text-[var(--muted)] mb-1 block">
+						<label htmlFor="onboarding-password" className="text-xs text-ink-muted mb-1 block">
 							{authT("auth.passwordLabel")}
 							{localhostOnly ? "" : " *"}
 						</label>
@@ -520,7 +520,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						/>
 					</div>
 					<div>
-						<label htmlFor="onboarding-password-confirm" className="text-xs text-[var(--muted)] mb-1 block">
+						<label htmlFor="onboarding-password-confirm" className="text-xs text-ink-muted mb-1 block">
 							{authT("auth.confirmPassword")}
 						</label>
 						<input
@@ -546,7 +546,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						{skippable ? (
 							<button
 								type="button"
-								className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
+								className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
 								onClick={onNext}
 							>
 								{t("common:actions.skip")}
@@ -561,7 +561,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 					{skippable ? (
 						<button
 							type="button"
-							className="text-xs text-[var(--muted)] cursor-pointer bg-transparent border-none underline"
+							className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
 							onClick={onNext}
 						>
 							{t("common:actions.skip")}

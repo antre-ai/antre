@@ -59,16 +59,16 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 
 	return (
 		<div className="flex flex-col gap-2" data-testid="approve-device">
-			<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("devices.approveTitle")}</h3>
-			<p className="text-xs text-[var(--muted)] max-w-[640px]">{t("devices.approveHelp")}</p>
+			<h3 className="text-sm font-medium text-ink-strong">{t("devices.approveTitle")}</h3>
+			<p className="text-xs text-ink-muted max-w-[640px]">{t("devices.approveHelp")}</p>
 			{details ? (
-				<div className="flex flex-col gap-2 border border-[var(--border)] rounded-md p-3 max-w-[480px]">
-					<div className="text-sm text-[var(--text-strong)]">{details.device.name}</div>
-					<div className="text-xs text-[var(--muted)]">
+				<div className="flex flex-col gap-2 border border-line rounded-md p-3 max-w-[480px]">
+					<div className="text-sm text-ink-strong">{details.device.name}</div>
+					<div className="text-xs text-ink-muted">
 						{t(`devices.kind.${details.device.kind}`)} · {details.address} ·{" "}
 						{t("devices.requestedAgo", { seconds: details.age_seconds })}
 					</div>
-					<p className="text-xs text-[var(--warn,var(--muted))]">{t("devices.approveWarning")}</p>
+					<p className="text-xs text-[var(--state-warn,var(--ink-muted))]">{t("devices.approveWarning")}</p>
 					<div className="flex gap-2">
 						<button type="button" className="provider-btn provider-btn-sm" disabled={busy} onClick={() => decide(true)}>
 							{t("devices.approve")}
@@ -91,7 +91,7 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 					<input
 						id="approve-code"
 						type="text"
-						className="provider-key-input font-mono tracking-widest uppercase w-[160px]"
+						className="provider-key-input font-code tracking-widest uppercase w-[160px]"
 						placeholder="XXXX-XXXX"
 						value={code}
 						spellcheck={false}
@@ -103,11 +103,11 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 				</form>
 			)}
 			{message ? (
-				<p className="text-xs text-[var(--text)]" role="status">
+				<p className="text-xs text-ink" role="status">
 					{message}
 				</p>
 			) : null}
-			{error ? <p className="text-xs text-[var(--error)]">{error}</p> : null}
+			{error ? <p className="text-xs text-state-error">{error}</p> : null}
 		</div>
 	);
 }

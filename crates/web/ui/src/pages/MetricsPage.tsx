@@ -175,10 +175,10 @@ function formatUptime(seconds: number | undefined | null): string {
 // Empty state component with icon
 function EmptyState({ icon, title, description }: { icon: VNode; title: string; description: string }): VNode {
 	return (
-		<div className="flex flex-col items-center justify-center py-20 px-8 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
-			<div className="w-20 h-20 mb-6 text-[var(--muted)] opacity-40">{icon}</div>
-			<h3 className="text-lg font-medium text-[var(--text)] mb-3">{title}</h3>
-			<p className="text-sm text-[var(--muted)] text-center max-w-md">{description}</p>
+		<div className="flex flex-col items-center justify-center py-20 px-8 bg-raised border border-line rounded-corner-l">
+			<div className="w-20 h-20 mb-6 text-ink-muted opacity-40">{icon}</div>
+			<h3 className="text-lg font-medium text-ink mb-3">{title}</h3>
+			<p className="text-sm text-ink-muted text-center max-w-md">{description}</p>
 		</div>
 	);
 }
@@ -193,7 +193,7 @@ const activityIcon = <span className="icon icon-activity w-full h-full" />;
 function LiveIndicator({ live }: { live: boolean }): VNode {
 	if (!live) {
 		return (
-			<div className="flex items-center gap-2 text-xs text-[var(--muted)]">
+			<div className="flex items-center gap-2 text-xs text-ink-muted">
 				<span className="inline-flex rounded-full h-2.5 w-2.5 bg-gray-500" />
 				{t("common:status.connecting")}
 			</div>
@@ -222,8 +222,8 @@ function MetricCard({
 	trend?: number;
 }): VNode {
 	return (
-		<div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg p-6">
-			<div className="text-xs text-[var(--muted)] uppercase tracking-wide mb-2">{title}</div>
+		<div className="bg-raised border border-line rounded-corner-l p-6">
+			<div className="text-xs text-ink-muted uppercase tracking-wide mb-2">{title}</div>
 			<div className="flex items-baseline gap-2">
 				<div className="text-2xl font-semibold">{value}</div>
 				{trend !== undefined && (
@@ -233,7 +233,7 @@ function MetricCard({
 					</span>
 				)}
 			</div>
-			{subtitle && <div className="text-xs text-[var(--muted)] mt-2">{subtitle}</div>}
+			{subtitle && <div className="text-xs text-ink-muted mt-2">{subtitle}</div>}
 		</div>
 	);
 }
@@ -354,7 +354,7 @@ function TimeSeriesChart({
 	}, [data]);
 
 	return (
-		<div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg p-6">
+		<div className="bg-raised border border-line rounded-corner-l p-6">
 			<h3 className="text-sm font-medium mb-4">{title}</h3>
 			<div ref={containerRef} className="w-full" />
 		</div>
@@ -488,7 +488,7 @@ function MetricsGrid({
 		<div className="space-y-10">
 			{/* System Overview */}
 			<section>
-				<h3 className="text-sm font-medium text-[var(--muted)] uppercase tracking-wide mb-5">
+				<h3 className="text-sm font-medium text-ink-muted uppercase tracking-wide mb-5">
 					{t("metrics:sections.system")}
 				</h3>
 				<div className="grid grid-cols-2 md:grid-cols-4 gap-6">
@@ -502,7 +502,7 @@ function MetricsGrid({
 
 			{/* LLM Metrics */}
 			<section>
-				<h3 className="text-sm font-medium text-[var(--muted)] uppercase tracking-wide mb-5">
+				<h3 className="text-sm font-medium text-ink-muted uppercase tracking-wide mb-5">
 					{t("metrics:sections.llmUsage")}
 				</h3>
 				<div className="grid grid-cols-2 md:grid-cols-4 gap-6">
@@ -525,7 +525,7 @@ function MetricsGrid({
 
 			{/* Tools & MCP */}
 			<section>
-				<h3 className="text-sm font-medium text-[var(--muted)] uppercase tracking-wide mb-5">
+				<h3 className="text-sm font-medium text-ink-muted uppercase tracking-wide mb-5">
 					{t("metrics:sections.toolsMcp")}
 				</h3>
 				<div className="grid grid-cols-2 md:grid-cols-4 gap-6">
@@ -659,11 +659,11 @@ function ChartsSection({
 
 function TimeRangeSelector({ value, onChange }: { value: string; onChange: (key: string) => void }): VNode {
 	return (
-		<div className="flex items-center gap-1 bg-[var(--surface)] border border-[var(--border)] rounded-md p-1">
+		<div className="flex items-center gap-1 bg-raised border border-line rounded-md p-1">
 			{Object.entries(TIME_RANGES).map(([key, range]) => (
 				<button
 					key={key}
-					className={`px-3 py-1.5 text-xs rounded transition-colors ${value === key ? "bg-[var(--surface2)] text-[var(--text)] font-medium" : "text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface2)]"}`}
+					className={`px-3 py-1.5 text-xs rounded transition-colors ${value === key ? "bg-raised-2 text-ink font-medium" : "text-ink-muted hover:text-ink hover:bg-raised-2"}`}
 					onClick={() => onChange(key)}
 				>
 					{range.label()}
@@ -678,13 +678,13 @@ function ProviderTable({ byProvider }: { byProvider?: Record<string, ProviderSta
 
 	return (
 		<section>
-			<h3 className="text-sm font-medium text-[var(--muted)] uppercase tracking-wide mb-5">
+			<h3 className="text-sm font-medium text-ink-muted uppercase tracking-wide mb-5">
 				{t("metrics:sections.byProvider")}
 			</h3>
-			<div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg overflow-hidden">
+			<div className="bg-raised border border-line rounded-corner-l overflow-hidden">
 				<table className="w-full text-sm">
 					<thead>
-						<tr className="border-b border-[var(--border)] bg-[var(--surface2)]">
+						<tr className="border-b border-line bg-raised-2">
 							<th className="text-left px-6 py-4 font-medium">{t("metrics:table.provider")}</th>
 							<th className="text-right px-6 py-4 font-medium">{t("metrics:table.completions")}</th>
 							<th className="text-right px-6 py-4 font-medium">{t("metrics:table.inputTokens")}</th>
@@ -694,12 +694,12 @@ function ProviderTable({ byProvider }: { byProvider?: Record<string, ProviderSta
 					</thead>
 					<tbody>
 						{Object.entries(byProvider).map(([name, stats]) => (
-							<tr key={name} className="border-b border-[var(--border)] last:border-0">
+							<tr key={name} className="border-b border-line last:border-0">
 								<td className="px-6 py-4">{name}</td>
 								<td className="text-right px-6 py-4">{formatCount(stats.completions)}</td>
 								<td className="text-right px-6 py-4">{formatCount(stats.input_tokens)}</td>
 								<td className="text-right px-6 py-4">{formatCount(stats.output_tokens)}</td>
-								<td className={`text-right px-6 py-4 ${(stats.errors ?? 0) > 0 ? "text-[var(--error)]" : ""}`}>
+								<td className={`text-right px-6 py-4 ${(stats.errors ?? 0) > 0 ? "text-state-error" : ""}`}>
 									{formatCount(stats.errors)}
 								</td>
 							</tr>
@@ -725,15 +725,13 @@ function PrometheusEndpoint(): VNode {
 
 	return (
 		<section>
-			<h3 className="text-sm font-medium text-[var(--muted)] uppercase tracking-wide mb-5">
+			<h3 className="text-sm font-medium text-ink-muted uppercase tracking-wide mb-5">
 				{t("metrics:sections.prometheus")}
 			</h3>
-			<div className="p-6 bg-[var(--surface)] border border-[var(--border)] rounded-lg">
-				<p className="text-sm text-[var(--muted)] mb-5">{t("metrics:prometheusDescription")}</p>
+			<div className="p-6 bg-raised border border-line rounded-corner-l">
+				<p className="text-sm text-ink-muted mb-5">{t("metrics:prometheusDescription")}</p>
 				<div className="flex items-center gap-4">
-					<code className="flex-1 px-4 py-3 bg-[var(--surface2)] rounded-md text-sm font-mono overflow-x-auto">
-						{endpoint}
-					</code>
+					<code className="flex-1 px-4 py-3 bg-raised-2 rounded-md text-sm font-code overflow-x-auto">{endpoint}</code>
 					<button className="provider-btn provider-btn-secondary text-sm shrink-0" onClick={copyEndpoint}>
 						{copied ? t("common:actions.copied") : t("common:actions.copy")}
 					</button>
@@ -790,14 +788,12 @@ function InsightsTab(): VNode {
 	}, [insightsDays]);
 
 	if (insightsLoading) {
-		return (
-			<div className="flex items-center justify-center h-32 text-[var(--muted)]">{t("metrics:insights.loading")}</div>
-		);
+		return <div className="flex items-center justify-center h-32 text-ink-muted">{t("metrics:insights.loading")}</div>;
 	}
 
 	if (!data || data.data_points === 0) {
 		return (
-			<div className="text-center text-[var(--muted)] py-16">
+			<div className="text-center text-ink-muted py-16">
 				<p className="text-lg mb-2">{t("metrics:insights.empty")}</p>
 				<p className="text-sm">{t("metrics:insights.emptyHint")}</p>
 			</div>
@@ -819,9 +815,7 @@ function InsightsTab(): VNode {
 						key={r.days}
 						type="button"
 						className={`px-3 py-1.5 rounded text-sm transition-colors ${
-							insightsDays === r.days
-								? "bg-lake text-on-lake"
-								: "bg-[var(--bg-secondary)] text-[var(--fg)] hover:bg-[var(--bg-hover)]"
+							insightsDays === r.days ? "bg-lake text-on-lake" : "bg-raised-2 text-ink hover:bg-raised-2"
 						}`}
 						onClick={() => setInsightsDays(r.days)}
 					>
@@ -849,13 +843,13 @@ function InsightsTab(): VNode {
 			{/* Provider breakdown */}
 			{providers.length > 0 && (
 				<div>
-					<h3 className="text-sm font-semibold text-[var(--muted)] uppercase tracking-wider mb-4">
+					<h3 className="text-sm font-semibold text-ink-muted uppercase tracking-wider mb-4">
 						{t("metrics:insights.byProvider")}
 					</h3>
-					<div className="border border-[var(--border)] rounded-lg overflow-hidden">
+					<div className="border border-line rounded-corner-l overflow-hidden">
 						<table className="w-full text-sm">
 							<thead>
-								<tr className="bg-[var(--bg-secondary)] text-[var(--muted)]">
+								<tr className="bg-raised-2 text-ink-muted">
 									<th className="text-left px-4 py-2 font-medium">{t("metrics:table.provider")}</th>
 									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.completions")}</th>
 									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.inputTokens")}</th>
@@ -865,7 +859,7 @@ function InsightsTab(): VNode {
 							</thead>
 							<tbody>
 								{providers.map(([name, stats]) => (
-									<tr key={name} className="border-t border-[var(--border)]">
+									<tr key={name} className="border-t border-line">
 										<td className="px-4 py-2 font-medium">{name}</td>
 										<td className="text-right px-4 py-2 tabular-nums">{formatCount(stats.completions)}</td>
 										<td className="text-right px-4 py-2 tabular-nums">{formatCount(stats.input_tokens)}</td>
@@ -882,7 +876,7 @@ function InsightsTab(): VNode {
 			)}
 
 			{/* Footer */}
-			<p className="text-xs text-[var(--muted)]">
+			<p className="text-xs text-ink-muted">
 				{t("metrics:insights.basedOn", { points: formatCount(data.data_points), hours: formatNumber(data.span_hours) })}
 			</p>
 		</div>
@@ -892,12 +886,12 @@ function InsightsTab(): VNode {
 function InsightCard({ label, value, alert }: { label: string; value: string; alert?: boolean }): VNode {
 	return (
 		<div
-			className={`p-4 rounded-lg border ${
-				alert ? "border-[var(--error)] bg-[var(--error-bg)]" : "border-[var(--border)] bg-[var(--bg-secondary)]"
+			className={`p-4 rounded-corner-l border ${
+				alert ? "border-state-error bg-state-error-wash" : "border-line bg-raised-2"
 			}`}
 		>
-			<div className="text-xs text-[var(--muted)] mb-1">{label}</div>
-			<div className={`text-xl font-semibold tabular-nums ${alert ? "text-[var(--error)]" : ""}`}>{value}</div>
+			<div className="text-xs text-ink-muted mb-1">{label}</div>
+			<div className={`text-xl font-semibold tabular-nums ${alert ? "text-state-error" : ""}`}>{value}</div>
 		</div>
 	);
 }
@@ -935,9 +929,9 @@ function MonitoringPage({ initialTab }: { initialTab: string }): VNode {
 
 	if (loading.value) {
 		return (
-			<div className="flex items-center justify-center h-64 text-[var(--muted)]">
+			<div className="flex items-center justify-center h-64 text-ink-muted">
 				<div className="text-center">
-					<div className="inline-block w-8 h-8 border-2 border-[var(--border)] border-t-[var(--accent)] rounded-full animate-spin mb-4" />
+					<div className="inline-block w-8 h-8 border-2 border-line border-t-lake rounded-full animate-spin mb-4" />
 					<p>{t("metrics:loadingMetrics")}</p>
 				</div>
 			</div>
@@ -948,7 +942,7 @@ function MonitoringPage({ initialTab }: { initialTab: string }): VNode {
 		return (
 			<div className="p-10">
 				<div className="max-w-3xl mx-auto space-y-10">
-					<div className="p-6 bg-[var(--error-bg)] border border-[var(--error)] rounded-lg text-[var(--error)]">
+					<div className="p-6 bg-state-error-wash border border-state-error rounded-corner-l text-state-error">
 						{error.value}
 					</div>
 					<PrometheusEndpoint />

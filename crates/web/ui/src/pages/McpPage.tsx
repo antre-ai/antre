@@ -290,10 +290,10 @@ function featuredServers(): FeaturedServer[] {
 
 function StatusBadge({ state }: { state?: string }): VNode {
 	const colors: Record<string, string> = {
-		running: "bg-[var(--ok)]",
-		stopped: "bg-[var(--muted)]",
-		dead: "bg-[var(--error)]",
-		connecting: "bg-[var(--warn)]",
+		running: "bg-state-ok",
+		stopped: "bg-ink-muted",
+		dead: "bg-state-error",
+		connecting: "bg-state-warn",
 	};
 	return <span className={`inline-block w-2 h-2 rounded-full ${colors[state || "stopped"] || colors.stopped}`} />;
 }
@@ -358,10 +358,10 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 		<div className="mb-1">
 			<div className="provider-item">
 				<div className="flex-1 min-w-0">
-					<div className="provider-item-name font-mono text-sm">{f.name}</div>
-					<div className="text-xs text-[var(--muted)] mt-0.5 flex gap-3 items-center">
+					<div className="provider-item-name font-code text-sm">{f.name}</div>
+					<div className="text-xs text-ink-muted mt-0.5 flex gap-3 items-center">
 						<span>{f.desc}</span>
-						<span className="text-[0.6rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
+						<span className="text-[0.6rem] px-1.5 py-px rounded-full bg-raised-2 text-ink-muted font-medium">
 							{transportLabel(f.transport)}
 						</span>
 					</div>
@@ -381,36 +381,36 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 				</button>
 			</div>
 			{configuring.value && (
-				<div className="px-3 pb-3 border border-t-0 border-[var(--border)] rounded-b-[var(--radius-sm)]">
+				<div className="px-3 pb-3 border border-t-0 border-line rounded-b-corner-s">
 					{isSse ? (
 						<>
 							<div className="project-edit-group">
-								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:serverUrlLabel")}</div>
+								<div className="text-xs text-ink-muted mb-1">{t("mcp:serverUrlLabel")}</div>
 								<input
 									type="text"
 									value={urlVal.value}
 									onInput={(e) => {
 										urlVal.value = (e.target as HTMLInputElement).value;
 									}}
-									className="provider-key-input w-full font-mono"
+									className="provider-key-input w-full font-code"
 								/>
 							</div>
 							<div className="project-edit-group">
-								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:headersLabel")}</div>
+								<div className="text-xs text-ink-muted mb-1">{t("mcp:headersLabel")}</div>
 								<textarea
 									value={headerVal.value}
 									onInput={(e) => {
 										headerVal.value = (e.target as HTMLTextAreaElement).value;
 									}}
 									rows={3}
-									className="provider-key-input w-full resize-y font-mono text-sm"
+									className="provider-key-input w-full resize-y font-code text-sm"
 								/>
 							</div>
 						</>
 					) : (
 						<>
 							<div className="project-edit-group">
-								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:argumentsLabel")}</div>
+								<div className="text-xs text-ink-muted mb-1">{t("mcp:argumentsLabel")}</div>
 								<input
 									type="text"
 									value={argsVal.value}
@@ -422,7 +422,7 @@ function FeaturedCard({ server: f }: { server: FeaturedServer }): VNode {
 							</div>
 							{f.envKeys?.length ? (
 								<div className="project-edit-group">
-									<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:envLabel")}</div>
+									<div className="text-xs text-ink-muted mb-1">{t("mcp:envLabel")}</div>
 									<textarea
 										value={envVal.value}
 										onInput={(e) => {
@@ -453,12 +453,12 @@ function FeaturedSection(): VNode {
 	return (
 		<div>
 			<div className="flex items-center justify-between mb-2">
-				<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("mcp:popularTitle")}</h3>
+				<h3 className="text-sm font-medium text-ink-strong">{t("mcp:popularTitle")}</h3>
 				<a
 					href="https://github.com/modelcontextprotocol/servers"
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-xs text-[var(--accent)] hover:underline"
+					className="text-xs text-lake hover:underline"
 				>
 					{t("mcp:browseAll")}
 				</a>
@@ -536,8 +536,8 @@ function InstallBox(): VNode {
 	}
 
 	return (
-		<div className="max-w-[600px] border-t border-[var(--border)] pt-4">
-			<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">{t("mcp:addCustomTitle")}</h3>
+		<div className="max-w-[600px] border-t border-line pt-4">
+			<h3 className="text-sm font-medium text-ink-strong mb-3">{t("mcp:addCustomTitle")}</h3>
 			<div className="flex gap-2 mb-3">
 				<button
 					onClick={() => {
@@ -566,10 +566,10 @@ function InstallBox(): VNode {
 			</div>
 			{!isSse && (
 				<div className="project-edit-group mb-2">
-					<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:commandLabel")}</div>
+					<div className="text-xs text-ink-muted mb-1">{t("mcp:commandLabel")}</div>
 					<input
 						type="text"
-						className="provider-key-input w-full font-mono"
+						className="provider-key-input w-full font-code"
 						placeholder="npx -y mcp-remote https://..."
 						value={cmdLine.value}
 						onInput={(e) => {
@@ -583,10 +583,10 @@ function InstallBox(): VNode {
 			)}
 			{isSse && (
 				<div className="project-edit-group mb-2">
-					<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:serverUrlLabel")}</div>
+					<div className="text-xs text-ink-muted mb-1">{t("mcp:serverUrlLabel")}</div>
 					<input
 						type="text"
-						className="provider-key-input w-full font-mono"
+						className="provider-key-input w-full font-code"
 						placeholder="https://mcp.linear.app/mcp"
 						value={sseUrl.value}
 						onInput={(e) => {
@@ -596,16 +596,16 @@ function InstallBox(): VNode {
 							if ((e as KeyboardEvent).key === "Enter") onAdd();
 						}}
 					/>
-					<div className="text-xs text-[var(--muted)] mt-1">
+					<div className="text-xs text-ink-muted mt-1">
 						<RichText text={t("mcp:sseUrlHint")} />
 					</div>
 				</div>
 			)}
 			{isSse && (
 				<div className="project-edit-group mb-2">
-					<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:requestHeaders")}</div>
+					<div className="text-xs text-ink-muted mb-1">{t("mcp:requestHeaders")}</div>
 					<textarea
-						className="provider-key-input w-full min-h-[72px] resize-y font-mono text-sm"
+						className="provider-key-input w-full min-h-[72px] resize-y font-code text-sm"
 						rows={3}
 						placeholder="Authorization=Bearer ..."
 						value={sseHeaders.value}
@@ -613,16 +613,16 @@ function InstallBox(): VNode {
 							sseHeaders.value = (e.target as HTMLTextAreaElement).value;
 						}}
 					/>
-					<div className="text-xs text-[var(--muted)] mt-1">
+					<div className="text-xs text-ink-muted mt-1">
 						<RichText text={t("mcp:headersHint")} />
 					</div>
 				</div>
 			)}
 			{showEnv.value && (
 				<div className="project-edit-group mb-2">
-					<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:envLabel")}</div>
+					<div className="text-xs text-ink-muted mb-1">{t("mcp:envLabel")}</div>
 					<textarea
-						className="provider-key-input w-full min-h-[60px] resize-y font-mono text-sm"
+						className="provider-key-input w-full min-h-[60px] resize-y font-code text-sm"
 						rows={3}
 						value={envVal.value}
 						onInput={(e) => {
@@ -632,10 +632,10 @@ function InstallBox(): VNode {
 				</div>
 			)}
 			<div className="project-edit-group mb-2">
-				<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:timeoutOverrideOptional")}</div>
+				<div className="text-xs text-ink-muted mb-1">{t("mcp:timeoutOverrideOptional")}</div>
 				<input
 					type="number"
-					className="provider-key-input w-full font-mono"
+					className="provider-key-input w-full font-code"
 					min="1"
 					step="1"
 					placeholder={t("mcp:useGlobalDefault")}
@@ -832,14 +832,14 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 			<div className="skills-repo-header" onClick={toggleTools}>
 				<div className="flex items-center gap-2">
 					<span
-						className={`text-[0.65rem] text-[var(--muted)] transition-transform duration-150 ${expanded.value ? "rotate-90" : ""}`}
+						className={`text-[0.65rem] text-ink-muted transition-transform duration-150 ${expanded.value ? "rotate-90" : ""}`}
 					>
 						{"\u25B6"}
 					</span>
 					<StatusBadge state={server.state} />
-					<span className="text-sm font-medium text-[var(--text-strong)]">{displayName}</span>
+					<span className="text-sm font-medium text-ink-strong">{displayName}</span>
 					{showTechnical && (
-						<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-mono">
+						<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-raised-2 text-ink-muted font-code">
 							{server.name}
 						</span>
 					)}
@@ -848,15 +848,15 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 							{t("mcp:didNotStart")}
 						</Badge>
 					) : (
-						<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
+						<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-raised-2 text-ink-muted font-medium">
 							{server.state || "stopped"}
 						</span>
 					)}
-					<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
+					<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-raised-2 text-ink-muted font-medium">
 						{transportLabel(server.transport)}
 					</span>
-					<span className="text-xs text-[var(--muted)]">{t("mcp:toolCountLabel", { count: server.tool_count })}</span>
-					<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
+					<span className="text-xs text-ink-muted">{t("mcp:toolCountLabel", { count: server.tool_count })}</span>
+					<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-raised-2 text-ink-muted font-medium">
 						{policyLabel(server.trust)}
 					</span>
 					{needsReauth && (
@@ -906,16 +906,16 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 						</Button>
 					}
 				>
-					<span className="font-mono text-xs break-words">{notStarted}</span>
+					<span className="font-code text-xs break-words">{notStarted}</span>
 				</Notice>
 			) : null}
 			{editing.value && (
 				<div
-					className="px-3 pb-3 border border-t-0 border-[var(--border)] rounded-b-[var(--radius-sm)]"
+					className="px-3 pb-3 border border-t-0 border-line rounded-b-corner-s"
 					onClick={(e) => e.stopPropagation()}
 				>
 					<div className="project-edit-group mb-2 mt-2">
-						<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:transport")}</div>
+						<div className="text-xs text-ink-muted mb-1">{t("mcp:transport")}</div>
 						<div className="flex gap-2">
 							<button
 								onClick={() => {
@@ -946,27 +946,27 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					{editTransport.value === "sse" || editTransport.value === "streamable-http" ? (
 						<>
 							<div className="project-edit-group mb-2">
-								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:currentUrl")}</div>
-								<div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs font-mono text-[var(--text)]">
+								<div className="text-xs text-ink-muted mb-1">{t("mcp:currentUrl")}</div>
+								<div className="rounded-corner-s border border-line bg-raised-2 px-3 py-2 text-xs font-code text-ink">
 									{currentSafeUrl || t("mcp:urlHidden")}
 								</div>
-								<div className="text-xs text-[var(--muted)] mt-2 mb-1">{t("mcp:replaceUrl")}</div>
+								<div className="text-xs text-ink-muted mt-2 mb-1">{t("mcp:replaceUrl")}</div>
 								<input
 									type="text"
-									className="provider-key-input w-full font-mono"
+									className="provider-key-input w-full font-code"
 									value={editUrl.value}
 									placeholder={currentSafeUrl || "https://mcp.example.com/mcp"}
 									onInput={(e) => {
 										editUrl.value = (e.target as HTMLInputElement).value;
 									}}
 								/>
-								<div className="text-xs text-[var(--muted)] mt-1">
+								<div className="text-xs text-ink-muted mt-1">
 									<RichText text={t("mcp:replaceUrlHint")} />
 								</div>
 							</div>
 							<div className="project-edit-group mb-2">
-								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:currentHeaders")}</div>
-								<div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs font-mono text-[var(--text)]">
+								<div className="text-xs text-ink-muted mb-1">{t("mcp:currentHeaders")}</div>
+								<div className="rounded-corner-s border border-line bg-raised-2 px-3 py-2 text-xs font-code text-ink">
 									{currentHeaderSummary}
 								</div>
 								<div className="mt-2">
@@ -979,9 +979,9 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 										{clearHeaders.value ? t("mcp:keepHeaders") : t("mcp:clearHeaders")}
 									</button>
 								</div>
-								<div className="text-xs text-[var(--muted)] mt-2 mb-1">{t("mcp:replaceHeaders")}</div>
+								<div className="text-xs text-ink-muted mt-2 mb-1">{t("mcp:replaceHeaders")}</div>
 								<textarea
-									className="provider-key-input w-full min-h-[72px] resize-y font-mono text-sm"
+									className="provider-key-input w-full min-h-[72px] resize-y font-code text-sm"
 									rows={3}
 									placeholder="Authorization=Bearer ..."
 									value={editHeaders.value}
@@ -990,7 +990,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 										editHeaders.value = (e.target as HTMLTextAreaElement).value;
 									}}
 								/>
-								<div className="text-xs text-[var(--muted)] mt-1">
+								<div className="text-xs text-ink-muted mt-1">
 									{clearHeaders.value ? t("mcp:clearHeadersWarning") : <RichText text={t("mcp:replaceHeadersHint")} />}
 								</div>
 							</div>
@@ -998,10 +998,10 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					) : (
 						<>
 							<div className="project-edit-group mb-2">
-								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:commandLabel")}</div>
+								<div className="text-xs text-ink-muted mb-1">{t("mcp:commandLabel")}</div>
 								<input
 									type="text"
-									className="provider-key-input w-full font-mono"
+									className="provider-key-input w-full font-code"
 									value={editCmd.value}
 									onInput={(e) => {
 										editCmd.value = (e.target as HTMLInputElement).value;
@@ -1009,10 +1009,10 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 								/>
 							</div>
 							<div className="project-edit-group mb-2">
-								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:argumentsLabel")}</div>
+								<div className="text-xs text-ink-muted mb-1">{t("mcp:argumentsLabel")}</div>
 								<input
 									type="text"
-									className="provider-key-input w-full font-mono"
+									className="provider-key-input w-full font-code"
 									value={editArgs.value}
 									onInput={(e) => {
 										editArgs.value = (e.target as HTMLInputElement).value;
@@ -1020,8 +1020,8 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 								/>
 							</div>
 							<div className="project-edit-group mb-2">
-								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:currentEnv")}</div>
-								<div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs font-mono text-[var(--text)] mb-2">
+								<div className="text-xs text-ink-muted mb-1">{t("mcp:currentEnv")}</div>
+								<div className="rounded-corner-s border border-line bg-raised-2 px-3 py-2 text-xs font-code text-ink mb-2">
 									{currentEnvSummary}
 								</div>
 								<div className="mb-2">
@@ -1034,9 +1034,9 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 										{clearEnv.value ? t("mcp:keepEnv") : t("mcp:clearEnv")}
 									</button>
 								</div>
-								<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:replaceEnv")}</div>
+								<div className="text-xs text-ink-muted mb-1">{t("mcp:replaceEnv")}</div>
 								<textarea
-									className="provider-key-input w-full min-h-[40px] resize-y font-mono text-sm"
+									className="provider-key-input w-full min-h-[40px] resize-y font-code text-sm"
 									rows={2}
 									value={editEnv.value}
 									disabled={clearEnv.value}
@@ -1044,17 +1044,17 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 										editEnv.value = (e.target as HTMLTextAreaElement).value;
 									}}
 								/>
-								<div className="text-xs text-[var(--muted)] mt-1">
+								<div className="text-xs text-ink-muted mt-1">
 									{clearEnv.value ? t("mcp:clearEnvWarning") : t("mcp:envHint")}
 								</div>
 							</div>
 						</>
 					)}
 					<div className="project-edit-group mb-2">
-						<div className="text-xs text-[var(--muted)] mb-1">{t("mcp:timeoutOverride")}</div>
+						<div className="text-xs text-ink-muted mb-1">{t("mcp:timeoutOverride")}</div>
 						<input
 							type="number"
-							className="provider-key-input w-full font-mono"
+							className="provider-key-input w-full font-code"
 							min="1"
 							step="1"
 							placeholder={t("mcp:useGlobalDefault")}
@@ -1092,48 +1092,43 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 					/>
 					{isSse ? (
 						<div>
-							<div className="flex items-center gap-1.5 py-1.5 text-xs text-[var(--muted)]">
+							<div className="flex items-center gap-1.5 py-1.5 text-xs text-ink-muted">
 								<span className="opacity-60">URL</span>
-								<code className="font-mono text-[var(--text)]">{currentSafeUrl || t("mcp:hidden")}</code>
+								<code className="font-code text-ink">{currentSafeUrl || t("mcp:hidden")}</code>
 							</div>
-							<div className="flex items-center gap-1.5 py-1.5 text-xs text-[var(--muted)]">
+							<div className="flex items-center gap-1.5 py-1.5 text-xs text-ink-muted">
 								<span className="opacity-60">{t("mcp:headersShort")}</span>
-								<code className="font-mono text-[var(--text)]">{currentHeaderSummary}</code>
+								<code className="font-code text-ink">{currentHeaderSummary}</code>
 							</div>
 						</div>
 					) : (
 						<div>
-							<div className="flex items-center gap-1.5 py-1.5 text-xs text-[var(--muted)]">
+							<div className="flex items-center gap-1.5 py-1.5 text-xs text-ink-muted">
 								<span className="opacity-60">$</span>
-								<code className="font-mono text-[var(--text)]">
+								<code className="font-code text-ink">
 									{server.command} {(server.args || []).join(" ")}
 								</code>
 							</div>
-							<div className="flex items-center gap-1.5 py-1.5 text-xs text-[var(--muted)]">
+							<div className="flex items-center gap-1.5 py-1.5 text-xs text-ink-muted">
 								<span className="opacity-60">ENV</span>
-								<code className="font-mono text-[var(--text)]">{currentEnvSummary}</code>
+								<code className="font-code text-ink">{currentEnvSummary}</code>
 							</div>
 						</div>
 					)}
-					{!tools.value && <div className="text-[var(--muted)] text-sm py-2">{t("mcp:loadingTools")}</div>}
+					{!tools.value && <div className="text-ink-muted text-sm py-2">{t("mcp:loadingTools")}</div>}
 					{tools.value && tools.value.length > 0 && (
 						<div className="max-h-[360px] overflow-y-auto">
 							{tools.value.map((tool) => (
-								<div
-									key={tool.name}
-									className="flex items-center justify-between py-1.5 border-b border-[var(--border)]"
-								>
+								<div key={tool.name} className="flex items-center justify-between py-1.5 border-b border-line">
 									<div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-										<span className="font-mono text-sm font-medium text-[var(--text-strong)] whitespace-nowrap">
-											{tool.name}
-										</span>
+										<span className="font-code text-sm font-medium text-ink-strong whitespace-nowrap">{tool.name}</span>
 										{tool.annotations?.readOnlyHint && (
-											<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-[var(--surface2)] text-[var(--muted)] font-medium">
+											<span className="text-[0.62rem] px-1.5 py-px rounded-full bg-raised-2 text-ink-muted font-medium">
 												{t("mcp:readOnly")}
 											</span>
 										)}
 										{tool.description && (
-											<span className="text-[var(--muted)] text-xs overflow-hidden text-ellipsis whitespace-nowrap">
+											<span className="text-ink-muted text-xs overflow-hidden text-ellipsis whitespace-nowrap">
 												{tool.description}
 											</span>
 										)}
@@ -1143,7 +1138,7 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 						</div>
 					)}
 					{tools.value && tools.value.length === 0 && (
-						<div className="text-[var(--muted)] text-sm py-2">{t("mcp:noTools")}</div>
+						<div className="text-ink-muted text-sm py-2">{t("mcp:noTools")}</div>
 					)}
 				</div>
 			)}
@@ -1154,10 +1149,10 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 function ConfiguredServersSection(): VNode {
 	return (
 		<div>
-			<h3 className="text-sm font-medium text-[var(--text-strong)] mb-2">{t("mcp:configuredTitle")}</h3>
+			<h3 className="text-sm font-medium text-ink-strong mb-2">{t("mcp:configuredTitle")}</h3>
 			<div>
 				{(!servers.value || servers.value.length === 0) && !loading.value && (
-					<div className="p-3 text-[var(--muted)] text-sm">{t("mcp:noServers")}</div>
+					<div className="p-3 text-ink-muted text-sm">{t("mcp:noServers")}</div>
 				)}
 				{servers.value.map((s) => (
 					<ServerCard key={s.name} server={s} />
@@ -1169,9 +1164,9 @@ function ConfiguredServersSection(): VNode {
 
 function ConfigSection(): VNode {
 	return (
-		<div className="max-w-[600px] bg-[var(--surface2)] border border-[var(--border)] rounded-[var(--radius)] px-5 py-4">
+		<div className="max-w-[600px] bg-raised-2 border border-line rounded-corner-m px-5 py-4">
 			<div className="flex items-center justify-between gap-3 mb-2">
-				<h3 className="text-sm font-medium text-[var(--text-strong)]">{t("mcp:requestTimeout")}</h3>
+				<h3 className="text-sm font-medium text-ink-strong">{t("mcp:requestTimeout")}</h3>
 				<button
 					className="provider-btn provider-btn-secondary provider-btn-sm"
 					onClick={refreshConfig}
@@ -1180,10 +1175,10 @@ function ConfigSection(): VNode {
 					{configLoading.value ? t("common:status.loading") : t("common:actions.reload")}
 				</button>
 			</div>
-			<p className="text-xs text-[var(--muted)] mb-3">{t("mcp:requestTimeoutHint")}</p>
+			<p className="text-xs text-ink-muted mb-3">{t("mcp:requestTimeoutHint")}</p>
 			<div className="flex flex-wrap items-end gap-3">
 				<label className="flex flex-col gap-1">
-					<span className="text-xs text-[var(--muted)]">{t("mcp:timeoutSeconds")}</span>
+					<span className="text-xs text-ink-muted">{t("mcp:timeoutSeconds")}</span>
 					<input
 						type="number"
 						min="1"
@@ -1221,25 +1216,25 @@ function McpPageComponent(): VNode {
 	return (
 		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
 			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-medium text-[var(--text-strong)]">{t("mcp:title")}</h2>
+				<h2 className="text-lg font-medium text-ink-strong">{t("mcp:title")}</h2>
 				<button className="provider-btn provider-btn-secondary provider-btn-sm" onClick={refreshServers}>
 					{t("mcp:refresh")}
 				</button>
 			</div>
-			<div className="max-w-[600px] bg-[var(--surface2)] border border-[var(--border)] rounded-[var(--radius)] px-5 py-4 leading-relaxed">
-				<p className="text-sm text-[var(--text)] mb-2.5">
-					<strong className="text-[var(--text-strong)]">{t("mcp:introTitle")}</strong> {t("mcp:introShort")}
+			<div className="max-w-[600px] bg-raised-2 border border-line rounded-corner-m px-5 py-4 leading-relaxed">
+				<p className="text-sm text-ink mb-2.5">
+					<strong className="text-ink-strong">{t("mcp:introTitle")}</strong> {t("mcp:introShort")}
 				</p>
-				<div className="flex items-center gap-2 my-3 px-3.5 py-2.5 bg-[var(--surface)] rounded-[var(--radius-sm)] font-mono text-xs text-[var(--text-strong)]">
+				<div className="flex items-center gap-2 my-3 px-3.5 py-2.5 bg-raised rounded-corner-s font-code text-xs text-ink-strong">
 					<span className="opacity-50">{t("mcp:flowAgent")}</span>
-					<span className="text-[var(--accent)]">&rarr;</span>
+					<span className="text-lake">&rarr;</span>
 					<span>{t("mcp:flowAntre")}</span>
-					<span className="text-[var(--accent)]">&rarr;</span>
+					<span className="text-lake">&rarr;</span>
 					<span>{t("mcp:flowLocalRemote")}</span>
-					<span className="text-[var(--accent)]">&rarr;</span>
+					<span className="text-lake">&rarr;</span>
 					<span className="opacity-50">{t("mcp:flowExternalApi")}</span>
 				</div>
-				<p className="text-xs text-[var(--muted)]">
+				<p className="text-xs text-ink-muted">
 					<RichText text={t("mcp:supportsBoth")} />
 				</p>
 			</div>
@@ -1257,7 +1252,7 @@ function McpPageComponent(): VNode {
 			<FeaturedSection />
 			<ConfiguredServersSection />
 			{loading.value && servers.value.length === 0 && (
-				<div className="p-6 text-center text-[var(--muted)] text-sm">{t("mcp:loadingServers")}</div>
+				<div className="p-6 text-center text-ink-muted text-sm">{t("mcp:loadingServers")}</div>
 			)}
 		</div>
 	);
