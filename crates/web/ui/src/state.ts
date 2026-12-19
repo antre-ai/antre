@@ -35,6 +35,8 @@ export let sessionTokens: SessionTokens = { input: 0, output: 0 };
 export let sessionCurrentInputTokens = 0;
 // Last assistant turn context tokens, matching OpenCode's input+output+cache basis.
 export let sessionCurrentContextTokens = 0;
+/** How many times it was set: a late answer must not undo what was counted since its question. */
+export let contextTokensWrites = 0;
 
 export let selectedModelId: string = localStorage.getItem("antre-model") || "";
 
@@ -156,6 +158,7 @@ export function setSessionCurrentInputTokens(v: number): void {
 }
 export function setSessionCurrentContextTokens(v: number): void {
 	sessionCurrentContextTokens = v;
+	contextTokensWrites += 1;
 }
 export function setSelectedModelId(v: string): void {
 	selectedModelId = v;

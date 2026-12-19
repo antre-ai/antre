@@ -31,6 +31,47 @@ async function mockRpc(page, method, payload) {
 	);
 }
 
+/** Keep the questions about the context unanswered, for `answerContext` to answer them in any order. */
+async function holdContext(page) {
+	await page.evaluate(() => {
+		const state = window.__antre_modules.state;
+		const originalSend = state.ws.send.bind(state.ws);
+		window.__contextQuestions = [];
+		state.ws.send = (raw) => {
+			const { method, id } = JSON.parse(raw);
+			if (method === "chat.context") window.__contextQuestions.push(id);
+			else originalSend(raw);
+		};
+	});
+}
+
+/** Opens a session and gives the questions it asked: one for the history at hand, one for the server's. */
+async function openAndAsk(page, sessionKey) {
+	await page.evaluate((key) => window.__antre_modules.sessions.switchSession(key), sessionKey);
+	// A session drawn from the cache is ready before the server's history is in.
+	await page.waitForFunction(
+		() => window.__contextQuestions.length > 0 && !window.__antre_stores.sessionStore.refreshInProgressKey.value,
+	);
+	await waitForChatSessionReady(page);
+	// The drawing of the cached history asks in the next frame, which may be after the server's.
+	await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+	return page.evaluate(() => window.__contextQuestions.splice(0));
+}
+
+async function answerContext(page, questions, tokenUsage) {
+	await page.evaluate(
+		({ ids, usage }) => {
+			const { pending } = window.__antre_modules.state;
+			for (const id of ids) {
+				const resolve = pending[id];
+				delete pending[id];
+				resolve({ ok: true, payload: { supportsTools: true, tokenUsage: usage } });
+			}
+		},
+		{ ids: questions, usage: tokenUsage },
+	);
+}
+
 async function runSlash(page, command) {
 	const input = page.locator("#chatInput");
 	await input.fill(command);
@@ -43,6 +84,49 @@ test.describe("Context, usage, effort and fast mode", () => {
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
+	});
+
+	test("a late answer about the context keeps what a reply counted meanwhile", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const meter = page.locator("#tokenBar");
+		await holdContext(page);
+		const questions = await openAndAsk(page, "main");
+		await expectRpcOk(page, "system-event", {
+			event: "chat",
+			payload: {
+				sessionKey: "main",
+				state: "final",
+				runId: "run-late-context",
+				text: "Done.",
+				inputTokens: 110_000,
+				outputTokens: 0,
+				requestInputTokens: 110_000,
+				requestOutputTokens: 0,
+			},
+		});
+		await expect(meter).toHaveText(/^110K/);
+
+		await answerContext(page, questions, { contextWindow: 128_000, contextWindowKnown: true, currentTotal: 2000 });
+		await expect(meter).toHaveAttribute("title", "Context used by the latest turn: 110K of 128K");
+		await expect(meter).toHaveText("110K");
+		await expect(meter).toHaveClass(/an-meter--warn/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the context of a session left meanwhile does not show in the next one", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const meter = page.locator("#tokenBar");
+		await holdContext(page);
+		const before = await openAndAsk(page, "main");
+		const asked = await openAndAsk(page, `session:e2e-context-${Date.now()}`);
+		await answerContext(page, asked, { contextWindow: 128_000, contextWindowKnown: true, currentTotal: 30_000 });
+		await expect(meter).toHaveText("30K");
+
+		await answerContext(page, before, { contextWindow: 64_000, contextWindowKnown: true, currentTotal: 60_000 });
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+		await expect(meter).toHaveText("30K");
+		await expect(meter).toHaveAttribute("title", "Context used by the latest turn: 30K of 128K");
+		expect(pageErrors).toEqual([]);
 	});
 
 	test("/context draws the window as a grid with a legend", async ({ page }) => {

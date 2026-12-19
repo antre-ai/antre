@@ -335,6 +335,54 @@ function historyElements(history: HistoryMessage[]): (HTMLElement | null)[] {
 	});
 }
 
+function applyContextUsage(usage: TokenUsage): void {
+	S.setSessionContextWindow(usage.contextWindow || 0);
+	S.setSessionContextWindowKnown(usage.contextWindowKnown !== false);
+	S.setSessionTokens({
+		input: usage.inputTokens || 0,
+		output: usage.outputTokens || 0,
+	});
+	S.setSessionCurrentInputTokens(usage.estimatedNextInputTokens || usage.currentInputTokens || usage.inputTokens || 0);
+	S.setSessionCurrentContextTokens(
+		usage.currentTotal || usage.estimatedNextInputTokens || usage.currentInputTokens || 0,
+	);
+}
+
+function applyExecution(execution: ExecutionInfo): void {
+	const mode = execution.mode === "sandbox" ? "sandbox" : "host";
+	const hostIsRoot = execution.hostIsRoot === true;
+	const isRoot = typeof execution.isRoot === "boolean" ? execution.isRoot : mode === "sandbox" || hostIsRoot;
+	S.setHostExecIsRoot(hostIsRoot);
+	S.setSessionExecMode(mode);
+	S.setSessionExecPromptSymbol(isRoot ? "#" : "$");
+}
+
+let contextRequests = 0;
+
+/** Ask the server what fills the context. Its answer may come after a reply that says more, or for a session left since. */
+function refreshContext(key: string): void {
+	contextRequests += 1;
+	const request = contextRequests;
+	const writes = S.contextTokensWrites;
+	sendRpc<ChatContextPayload>("chat.context", {}).then((res) => {
+		if (request !== contextRequests || key !== sessionStore.activeSessionKey.value) return;
+		const context = res?.ok ? res.payload : undefined;
+		if (context) {
+			const usage = context.tokenUsage;
+			if (usage && writes === S.contextTokensWrites) {
+				applyContextUsage(usage);
+			} else if (usage && !(S.sessionContextWindowKnown && S.sessionContextWindow > 0)) {
+				S.setSessionContextWindow(usage.contextWindow || 0);
+				S.setSessionContextWindowKnown(usage.contextWindowKnown !== false);
+			}
+			S.setSessionToolsEnabled(context.supportsTools !== false);
+			applyExecution(context.execution || {});
+		}
+		updateCommandInputUI();
+		updateTokenBar();
+	});
+}
+
 export function postHistoryLoadActions(
 	key: string,
 	searchContext: SearchContext | null,
@@ -343,35 +391,7 @@ export function postHistoryLoadActions(
 	skipAutoScroll: boolean,
 ): void {
 	if (key !== sessionStore.activeSessionKey.value) return;
-	sendRpc("chat.context", {}).then((ctxRes) => {
-		if (ctxRes?.ok && ctxRes.payload) {
-			const p = ctxRes.payload as ChatContextPayload;
-			if (p.tokenUsage) {
-				const tu = p.tokenUsage;
-				S.setSessionContextWindow(tu.contextWindow || 0);
-				S.setSessionContextWindowKnown(tu.contextWindowKnown !== false);
-				S.setSessionTokens({
-					input: tu.inputTokens || 0,
-					output: tu.outputTokens || 0,
-				});
-				S.setSessionCurrentInputTokens(tu.estimatedNextInputTokens || tu.currentInputTokens || tu.inputTokens || 0);
-				S.setSessionCurrentContextTokens(tu.currentTotal || tu.estimatedNextInputTokens || tu.currentInputTokens || 0);
-			}
-			S.setSessionToolsEnabled(p.supportsTools !== false);
-			const execution = p.execution || {};
-			const mode = execution.mode === "sandbox" ? "sandbox" : "host";
-			const hostIsRoot = execution.hostIsRoot === true;
-			let isRoot = execution.isRoot;
-			if (typeof isRoot !== "boolean") {
-				isRoot = mode === "sandbox" ? true : hostIsRoot;
-			}
-			S.setHostExecIsRoot(hostIsRoot);
-			S.setSessionExecMode(mode);
-			S.setSessionExecPromptSymbol(isRoot ? "#" : "$");
-		}
-		updateCommandInputUI();
-		updateTokenBar();
-	});
+	refreshContext(key);
 	updateTokenBar();
 
 	const found =

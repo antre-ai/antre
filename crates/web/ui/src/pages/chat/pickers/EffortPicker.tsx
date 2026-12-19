@@ -1,7 +1,8 @@
 // ── Reasoning effort of the session ──────────────────────────
 
-import { useSignalEffect } from "@preact/signals";
+import { effect } from "@preact/signals";
 import type { VNode } from "preact";
+import { useEffect } from "preact/hooks";
 import { Combobox } from "../../../components/ui/Combobox";
 import { useTranslation } from "../../../i18n";
 import {
@@ -16,7 +17,8 @@ import { modelStore } from "../../../stores/model-store";
 
 export function EffortPicker(): VNode | null {
 	const { t } = useTranslation("chat");
-	useSignalEffect(dropUnsupportedEffort);
+	// `useSignalEffect` waits for the next frame: a model without effort would keep the old one until then.
+	useEffect(() => effect(dropUnsupportedEffort), []);
 	if (!canChooseEffort()) return null;
 	// The chip of a picker takes a tooltip, which its type does not say.
 	const tip = { title: t("reasoningTooltip") };
