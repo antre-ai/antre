@@ -665,6 +665,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 				refreshAcpAgents(() => cancelled);
 			}
 			setLoading(false);
+			if (!res.ok) setError(res.error?.message || t("providers:failedToLoadProviders"));
 		});
 		return () => {
 			cancelled = true;

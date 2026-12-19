@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
+const { mockRpcs } = require("../account-mocks");
 
 const LLM_STEP_HEADING = /^(Add LLMs|Add providers)$/;
 
@@ -604,6 +605,50 @@ test.describe("Onboarding wizard", () => {
 		await expect(acpRow.getByText("ACP: Copilot", { exact: true })).toBeVisible();
 		await expect(acpRow.getByText("ACP: Gemini", { exact: true })).toHaveCount(0);
 		await expect(acpRow.getByText("Codex", { exact: true })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("LLM step shows the providers however late the connection", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => {
+			window.__antreTestRpcTimeoutMs = 800;
+		});
+		await page.routeWebSocket("**/ws/chat", async (socket) => {
+			await new Promise((resolve) => setTimeout(resolve, 4_000));
+			socket.connectToServer();
+		});
+		await page.goto("/onboarding");
+		expect(await moveToLlmStep(page)).toBeTruthy();
+		await waitForOnboardingWsOpen(page);
+		await expect(page.getByText("OpenAI", { exact: true }).first()).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("LLM step says why it has no provider", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockRpcs(page, { "providers.available": { __error: "The provider list is locked" } });
+		await page.goto("/onboarding");
+		expect(await moveToLlmStep(page)).toBeTruthy();
+		await expect(page.getByRole("alert")).toContainText("The request was invalid.");
+		await expect(page.getByRole("button", { name: "Skip for now", exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("voice step waits for a connection that was lost", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.goto("/onboarding");
+		await page.waitForLoadState("networkidle");
+		await waitForOnboardingWsOpen(page);
+		expect(await moveToLlmStep(page)).toBeTruthy();
+		expect(await page.evaluate(() => window.__ANTRE__?.voice_enabled)).toBe(true);
+
+		await page.evaluate(() => {
+			// The next connection is tried after a second.
+			window.__antreTestRpcTimeoutMs = 600;
+			window.__antre_state.ws.close();
+		});
+		await page.getByRole("button", { name: "Skip for now", exact: true }).click();
+		await expect(page.getByRole("heading", { name: "Voice (optional)", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

@@ -72,6 +72,20 @@ test.describe("questions", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("opening another page with the command palette answers no", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openWebhooks(page);
+		await page.getByRole("button", { name: "Delete", exact: true }).click();
+		await expect(page.getByRole("alertdialog")).toBeVisible();
+		await page.keyboard.press("Control+k");
+		await page.locator(".cmd-palette-input").fill("crons");
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(/\/settings\/crons$/);
+		await expect(page.getByRole("alertdialog")).toHaveCount(0);
+		expect(rpc.params("webhooks.delete")).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("Escape in the model list of a form closes the list, then the form", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openWebhooks(page);
@@ -158,6 +172,68 @@ test.describe("toasts", () => {
 		await toast(page, "Chat archived").getByRole("button", { name: "Undo", exact: true }).click();
 		await expect(toast(page, "Chat archived")).toHaveCount(0);
 		expect(await page.evaluate(() => window.__undone)).toBe(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("what waits for an undo is done once its toast is gone", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/profile");
+		await page.clock.install();
+		const events = () => page.evaluate(() => window.__events.splice(0));
+		const show = (message) =>
+			page.evaluate((text) => {
+				window.__events ||= [];
+				const action = {
+					label: "Undo",
+					onClick: () => window.__events.push(`undo ${text}`),
+					onUnused: () => window.__events.push(`done ${text}`),
+				};
+				window.__antre_modules.ui.showToast(text, "info", { action });
+			}, message);
+
+		await show("first");
+		await toast(page, "first").hover();
+		await page.clock.runFor(20_000);
+		expect(await events()).toEqual([]);
+		await page.mouse.move(5, 5);
+		await page.clock.runFor(4_000);
+		await expect(toast(page, "first")).toHaveCount(0);
+		expect(await events()).toEqual(["done first"]);
+
+		await show("second");
+		await toast(page, "second").getByRole("button", { name: "Dismiss", exact: true }).click();
+		expect(await events()).toEqual(["done second"]);
+
+		await show("third");
+		await toast(page, "third").getByRole("button", { name: "Undo", exact: true }).click();
+		await page.mouse.move(5, 5);
+		await page.clock.runFor(20_000);
+		expect(await events()).toEqual(["undo third"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("an undo is not lost to the next toasts", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/profile");
+		await page.evaluate(() => {
+			window.__undone = [];
+			for (const [index, name] of ["Draft", "Draft", "One", "Two", "Three"].entries()) {
+				const action = { label: "Undo", onClick: () => window.__undone.push(index), onUnused: () => undefined };
+				window.__antre_modules.ui.showToast(`${name} deleted`, "info", { action, durationMs: 60_000 });
+			}
+		});
+		await expect(toast(page, "Draft deleted")).toHaveCount(2);
+		for (const message of ["Saved", "Copied"]) await showToast(page, message, "success");
+		await expect(toast(page, "Copied")).toBeVisible();
+		await expect(toast(page, "Saved")).toHaveCount(0);
+
+		const undo = page.getByRole("button", { name: "Undo", exact: true });
+		await expect(undo).toHaveCount(5);
+		for (let left = 5; left > 0; left--) {
+			await undo.first().click();
+			await expect(undo).toHaveCount(left - 1);
+		}
+		expect(await page.evaluate(() => window.__undone)).toEqual([0, 1, 2, 3, 4]);
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -117,6 +117,46 @@ test.describe("Context menus", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a session is deleted when its toast leaves, so Undo works as long as it shows", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await createSession(page);
+		const key = await activeSessionKey(page);
+		const row = sessionRow(page, key);
+		const deleteFromMenu = async () => {
+			await row.click({ button: "right" });
+			await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+			await expect(row).toHaveCount(0);
+		};
+		await page.evaluate(() => {
+			const socket = window.__antre_modules.state.ws;
+			const send = socket.send.bind(socket);
+			window.__deletedSessions = [];
+			socket.send = (text) => {
+				const { method, params } = JSON.parse(text);
+				if (method === "sessions.delete") window.__deletedSessions.push(params.key);
+				send(text);
+			};
+		});
+		const deleted = () => page.evaluate(() => window.__deletedSessions);
+		await page.clock.install();
+
+		await deleteFromMenu();
+		await page.getByTestId("toast").hover();
+		await page.clock.runFor(20_000);
+		expect(await deleted()).toEqual([]);
+		await page.getByRole("button", { name: "Undo", exact: true }).click();
+		await expect(row).toBeVisible();
+		expect(await activeSessionKey(page)).toBe(key);
+
+		await deleteFromMenu();
+		await page.mouse.move(5, 5);
+		await page.clock.runFor(6_000);
+		await expect(page.getByTestId("toast")).toHaveCount(0);
+		expect(await deleted()).toEqual([key]);
+		await expect(row).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("replies and tool cards have their own menus", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await expectRpcOk(page, "chat.clear", {});

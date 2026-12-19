@@ -1,6 +1,7 @@
 // ── Router ──────────────────────────────────────────────────
 
 import { signal } from "@preact/signals";
+import { cancelQuestions } from "./confirm";
 import { sendRpc } from "./helpers";
 import { routes } from "./routes";
 import * as S from "./state";
@@ -70,6 +71,7 @@ export function navigate(path: string): void {
 	if (path === currentPage) return;
 	history.pushState(null, "", path);
 	mount(path);
+	cancelQuestions();
 }
 
 function teardownCurrentPage(): void {
@@ -123,6 +125,7 @@ export function mount(path: string): void {
 
 window.addEventListener("popstate", () => {
 	mount(location.pathname);
+	cancelQuestions();
 });
 
 const titleLink = document.getElementById("titleLink");

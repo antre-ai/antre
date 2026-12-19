@@ -117,7 +117,7 @@ export function ProviderRow({ group }: ProviderRowProps): VNode {
 	function onRemove(): void {
 		void confirmAction({
 			title: t("providers:removeProviderConfirm", { name }),
-			confirmLabel: t("common:actions.remove"),
+			confirmLabel: t("providers:removeProviderConfirmLabel"),
 			tone: "danger",
 		}).then((yes) => {
 			if (yes) void removeProvider(group);

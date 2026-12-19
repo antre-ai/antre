@@ -182,15 +182,17 @@ The codebase enforces strict TypeScript with zero tolerance for `any`:
 rejects. It handles the connection, so a page asks for its data when it mounts,
 with no check and no retry:
 
-- **Before the first connection**, the call waits for it. A page opened by its
-  address is drawn before the socket is open.
+- **Before the first connection**, the call waits for it, however long it takes.
+  A page opened by its address is drawn before the socket is open, and a server
+  that restarts may be away for a while.
 - **After a connection was lost**, the call fails at once with `UNAVAILABLE`:
   the composer keeps the message instead of sending it later.
 - **With `{ waitForConnection: true }`**, it waits for the next connection too.
   This is for a page that has nothing to show without the answer.
 
-Every call settles within its timeout: `timeoutMs`, else `server.rpc_timeout_ms`,
-else 5 seconds. The wait for the connection counts.
+The server then has `timeoutMs` to answer, else `server.rpc_timeout_ms`, else 5
+seconds. The wait for the connection does not count: the page keeps its loading
+state until then.
 
 A page that must not miss what changed while the connection was down reads the
 `connected` signal and asks again when it comes back.

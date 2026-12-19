@@ -192,7 +192,7 @@ test.describe("Provider OAuth accounts", () => {
 		await page.getByRole("button", { name: "Remove Work", exact: true }).click();
 		await page
 			.getByRole("alertdialog", { name: "Remove the account Work?", exact: true })
-			.getByRole("button", { name: "Remove", exact: true })
+			.getByRole("button", { name: "Remove the account", exact: true })
 			.click();
 		await expect
 			.poll(() => calls(page, "providers.accounts.remove"))

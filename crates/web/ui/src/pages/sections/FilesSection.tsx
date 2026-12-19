@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
 import { RichText } from "../../components/RichText";
 import { IconButton } from "../../components/ui/IconButton";
-import { confirmAction } from "../../confirm";
+import { type Answer, confirmAction, type Question } from "../../confirm";
 import { formatBytes, formatDateTime } from "../../format";
 import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
@@ -328,14 +328,21 @@ export function FilesSection(): VNode {
 	const dragDepth = useRef(0);
 	const uploadActive = useRef(false);
 	const uploadController = useRef<AbortController | null>(null);
+	const closing = useRef(new AbortController());
 
 	useEffect(() => {
 		folderInputRef.current?.setAttribute("webkitdirectory", "");
 		folderInputRef.current?.setAttribute("directory", "");
 		return () => {
+			closing.current.abort();
 			uploadController.current?.abort();
 		};
 	}, []);
+
+	/** A request can meet a conflict once the page is gone. */
+	function ask(question: Question): Promise<Answer> {
+		return confirmAction({ ...question, signal: closing.current.signal });
+	}
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -433,7 +440,7 @@ export function FilesSection(): VNode {
 					);
 					continue;
 				}
-				const overwrite = await confirmAction({
+				const overwrite = await ask({
 					title: t("settings:files.replaceFileTitle"),
 					text: t("settings:files.replaceFileMessage", { name: result.item.relativePath }),
 					confirmLabel: t("settings:files.overwrite"),
@@ -489,7 +496,7 @@ export function FilesSection(): VNode {
 					if (editor.entry.kind !== "file") {
 						throw new Error(t("settings:files.folderExists"));
 					}
-					const overwrite = await confirmAction({
+					const overwrite = await ask({
 						title: t("settings:files.replaceItemTitle"),
 						text: t("settings:files.replaceItemMessage", { name: destination }),
 						confirmLabel: t("settings:files.replace"),
@@ -511,7 +518,7 @@ export function FilesSection(): VNode {
 	}
 
 	async function removeEntry(entry: FileEntry): Promise<void> {
-		const confirmed = await confirmAction({
+		const confirmed = await ask({
 			title: t("settings:files.deleteTitle", { name: entry.name }),
 			text: t("settings:files.deleteMessage", { name: entry.name }),
 			confirmLabel: t("settings:files.delete"),
@@ -526,7 +533,7 @@ export function FilesSection(): VNode {
 				setError(errorMessage(requestError, t("settings:files.deleteNamedFailed", { name: entry.name })));
 				return;
 			}
-			const recursive = await confirmAction({
+			const recursive = await ask({
 				title: t("settings:files.deleteFolderTitle"),
 				text: t("settings:files.deleteFolderMessage", { name: entry.name }),
 				confirmLabel: t("settings:files.deleteAll"),

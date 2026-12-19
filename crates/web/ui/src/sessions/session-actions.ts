@@ -15,7 +15,7 @@ import { clearSessionHistoryCache } from "./session-history";
 
 const DELETE_UNDO_MS = 5000;
 
-/** Sessions whose deletion waits for its undo window to pass. */
+/** Sessions whose deletion can still be undone. */
 export const pendingDeleteKeys = signal<Set<string>>(new Set());
 
 function errorMessage(res: { error?: { message?: string } | string } | null | undefined, fallback: string): string {
@@ -153,9 +153,17 @@ function neighbourKey(key: string): string {
 	return sessions[index + 1]?.key || sessions[index - 1]?.key || "main";
 }
 
+async function deletePending(key: string, nextKey: string): Promise<void> {
+	const res = await sendRpc("sessions.delete", { key });
+	setPendingDelete(key, false);
+	if (res?.ok) removeSessionFromClientState(key, { nextKey });
+	else showToast(errorMessage(res, t("sessions:menu.deleteFailed")), "error");
+	fetchSessions();
+}
+
 /**
- * Hide the session at once and delete it on the server after an undo
- * window. Undo brings it back untouched.
+ * Hide the session at once, and delete it on the server when the toast that
+ * offers to undo is gone. Undo brings it back untouched.
  */
 export function deleteSessionWithUndo(key: string): void {
 	if (key === "main") {
@@ -166,32 +174,18 @@ export function deleteSessionWithUndo(key: string): void {
 	const next = neighbourKey(key);
 	setPendingDelete(key, true);
 	if (wasActive) switchSession(next);
-	let undone = false;
 	const label = sessionStore.getByKey(key)?.label || t("sessions:menu.untitled");
 	showToast(t("sessions:menu.deleted", { name: label }), "info", {
 		durationMs: DELETE_UNDO_MS,
 		action: {
 			label: t("sessions:menu.undo"),
 			onClick: () => {
-				undone = true;
 				setPendingDelete(key, false);
 				if (wasActive) switchSession(key);
 			},
+			onUnused: () => void deletePending(key, next),
 		},
 	});
-	setTimeout(() => {
-		if (undone) return;
-		sendRpc("sessions.delete", { key }).then((res) => {
-			setPendingDelete(key, false);
-			if (!res?.ok) {
-				showToast(errorMessage(res, t("sessions:menu.deleteFailed")), "error");
-				fetchSessions();
-				return;
-			}
-			removeSessionFromClientState(key, { nextKey: next });
-			fetchSessions();
-		});
-	}, DELETE_UNDO_MS);
 }
 
 /** The session whose name is being edited in the session list. */

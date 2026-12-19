@@ -2,6 +2,24 @@ const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { mockRpcs } = require("../account-mocks");
 
+const PENDING_CHANGES = {
+	pending: [
+		{
+			proposal: {
+				id: "trains",
+				created_at: "2026-12-01T10:00:00Z",
+				origin: { kind: "review", session_key: "main" },
+				target: { kind: "memory", file: "memory/trains.md" },
+				change: { op: "append", text: "- Prefers the train." },
+				reason: "a preference",
+			},
+			stale: false,
+			diff: "+- Prefers the train.",
+			problem: null,
+		},
+	],
+};
+
 // Opened by its address, a page asks for its data before the socket is open. The
 // socket opens late here, so that it is always the case.
 const PAGES = [
@@ -141,7 +159,49 @@ const PAGES = [
 		value: "Ada",
 		data: (page) => page.getByPlaceholder("e.g. Alice"),
 	},
+	{
+		path: "/settings/learning",
+		answers: { "learning.pending.list": PENDING_CHANGES },
+		data: (page) => page.getByRole("list", { name: "Changes to review", exact: true }).getByText("memory/trains.md"),
+	},
+	{
+		path: "/settings/learning/settings",
+		answers: {
+			"learning.config.get": {
+				config: {
+					enabled: true,
+					write_approval: true,
+					model: "mock/learner",
+					review: {
+						enabled: true,
+						every_user_turns: 10,
+						every_tool_calls: 10,
+						max_changes: 3,
+						skills: true,
+						memory: true,
+					},
+					curator: {
+						enabled: true,
+						interval_hours: 24,
+						min_idle_hours: 1,
+						stale_after_days: 30,
+						archive_after_days: 90,
+						consolidate: true,
+					},
+				},
+				restartRequired: false,
+			},
+		},
+		value: "mock/learner",
+		data: (page) => page.getByRole("textbox", { name: "Model", exact: true }),
+	},
 ];
+
+function setRpcTimeout(page, timeoutMs) {
+	return page.addInitScript((value) => {
+		window.__antreTestRpcTimeoutMs = value;
+	}, timeoutMs);
+}
 
 test.describe("settings pages opened by their address", () => {
 	for (const { path, prepare, answers, data, value } of PAGES) {
@@ -156,6 +216,53 @@ test.describe("settings pages opened by their address", () => {
 			expect(pageErrors).toEqual([]);
 		});
 	}
+
+	// A server that restarts is away for longer than it may take to answer a call.
+	for (const path of ["/settings/logs", "/settings/agents", "/settings/learning", "/settings/learning/settings"]) {
+		test(`${path} shows its data however late the connection`, async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			const { answers, data, value } = PAGES.find((other) => other.path === path);
+			await setRpcTimeout(page, 800);
+			await mockRpcs(page, answers, { connectAfterMs: 2_000 });
+			await navigateAndWait(page, path);
+			await waitForWsConnected(page);
+			await expect(data(page)).toBeVisible();
+			if (value) await expect(data(page)).toHaveValue(value);
+			expect(pageErrors).toEqual([]);
+		});
+	}
+
+	test("the chat asks for the models however late the connection", async ({ page }) => {
+		await setRpcTimeout(page, 800);
+		const rpc = await mockRpcs(page, {}, { connectAfterMs: 2_000 });
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await expect.poll(() => rpc.params("models.list").length).toBeGreaterThan(0);
+	});
+
+	test("a page opened while the connection is lost asks once, and an open one asks again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await mockRpcs(page, { "learning.pending.list": PENDING_CHANGES, "learning.status": { pending: 1 } });
+		await navigateAndWait(page, "/settings/profile");
+		await waitForWsConnected(page);
+		await expect.poll(() => rpc.params("learning.status").length).toBe(1);
+		const loseConnection = () => page.evaluate(() => window.__antre_modules.state.ws.close());
+		const backOnline = async (times) => {
+			await expect.poll(() => rpc.params("learning.status").length, { timeout: 15_000 }).toBe(times);
+			await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+		};
+
+		await loseConnection();
+		await page.getByRole("button", { name: /^Learning/ }).click();
+		await backOnline(2);
+		await expect(page.getByText("memory/trains.md")).toBeVisible();
+		expect(rpc.params("learning.pending.list")).toHaveLength(1);
+
+		await loseConnection();
+		await backOnline(3);
+		expect(rpc.params("learning.pending.list")).toHaveLength(2);
+		expect(pageErrors).toEqual([]);
+	});
 
 	test("the logs are asked once, and drawn once", async ({ page }) => {
 		const { answers, data, path } = PAGES[0];

@@ -212,10 +212,15 @@ showToast(t("keys.deleted"), "success", { action: { label: t("keys.undo"), onCli
 ```
 
 - `confirmAction` gives `null` when the answer is no: Cancel, Escape, a click
-  outside, or going back to another page. With a second way (`alternative`), it
-  gives `"confirm"` or `"alternative"`.
+  outside, or a change of page. With a second way (`alternative`), it gives
+  `"confirm"` or `"alternative"`.
+- What asks after a request, or in a loop, can outlive its page: it gives a
+  `signal`, aborted when the component goes away, and the answers are then no.
 - `showToast` takes `info`, `success`, `warning` or `error`. A toast waits while it
   is pointed at or focused. An error stays longer and interrupts a screen reader.
+- To undo something before it is done, do it in `action.onUnused`, not in a timer
+  of your own: it runs when the toast is gone and its action was not used. Such a
+  toast is never pushed out by the next ones.
 - A page that keeps something at the bottom of the window sets `--toast-inset` on
   the root element, as the chat does for its composer.
 

@@ -219,6 +219,78 @@ test.describe("Settings > Files", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("leaving the page answers no to its questions", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const uploads = [];
+		const deletions = [];
+		let refuseDeletion = null;
+		const conflict = { status: 409, contentType: "application/json", body: JSON.stringify({ message: "Conflict" }) };
+		await mockFileRoutes(page, async (route, request) => {
+			const pathname = new URL(request.url()).pathname;
+			if (request.method() === "GET" && pathname === "/api/files/entries") {
+				await fulfillEntries(route, "", [entry("docs", "directory"), entry("a.txt", "file")]);
+				return true;
+			}
+			if (request.method() === "PUT" && pathname === "/api/files/content") {
+				uploads.push(filePathHeader(request));
+				await route.fulfill(conflict);
+				return true;
+			}
+			if (request.method() === "DELETE" && pathname === "/api/files/entries") {
+				deletions.push(request.postDataJSON());
+				await new Promise((resolve) => {
+					refuseDeletion = resolve;
+				});
+				await route.fulfill(conflict);
+				return true;
+			}
+			return false;
+		});
+		const question = page.getByRole("alertdialog");
+		const openFilesFromMenu = async () => {
+			await page.getByRole("button", { name: "Files", exact: true }).click();
+			await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible();
+		};
+		await navigateAndWait(page, "/settings/profile");
+
+		await openFilesFromMenu();
+		await page.getByRole("button", { name: "Delete a.txt", exact: true }).click();
+		await expect(question).toBeVisible();
+		await page.keyboard.press("Control+k");
+		await page.locator(".cmd-palette-input").fill("crons");
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(/\/settings\/crons$/);
+		await expect(question).toHaveCount(0);
+		expect(deletions).toEqual([]);
+
+		await openFilesFromMenu();
+		await page
+			.getByLabel("Choose files to upload")
+			.setInputFiles(
+				["a.txt", "b.txt", "c.txt"].map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("new") })),
+			);
+		await expect(question).toContainText("already exists");
+		await page.goBack();
+		await expect(page).toHaveURL(/\/settings\/crons$/);
+		await expect(question).toHaveCount(0);
+		expect(uploads.sort()).toEqual(["a.txt", "b.txt", "c.txt"]);
+
+		// The folder turns out not to be empty once the page is gone.
+		await openFilesFromMenu();
+		await page.getByRole("button", { name: "Delete docs", exact: true }).click();
+		await question.getByRole("button", { name: "Delete", exact: true }).click();
+		await expect.poll(() => deletions.length).toBe(1);
+		await page.goBack();
+		await expect(page).toHaveURL(/\/settings\/crons$/);
+		const refused = page.waitForResponse((response) => response.request().method() === "DELETE");
+		refuseDeletion();
+		await (await refused).finished();
+		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+		await expect(question).toHaveCount(0);
+		expect(deletions).toEqual([{ path: "docs", recursive: false }]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("creates, renames, moves, recursively deletes, and displays download errors", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const directoryRequests = [];

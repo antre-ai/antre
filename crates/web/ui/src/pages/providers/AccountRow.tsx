@@ -98,7 +98,7 @@ function AccountActions({ provider, account, accounts, onEdit }: AccountRowProps
 	function onRemove(): void {
 		void confirmAction({
 			title: t("providers:accounts.removeConfirm", { name }),
-			confirmLabel: t("common:actions.remove"),
+			confirmLabel: t("providers:accounts.removeConfirmLabel"),
 			tone: "danger",
 		}).then((yes) => {
 			if (yes) void removeAccount(provider, account.id);

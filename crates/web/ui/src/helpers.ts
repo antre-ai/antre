@@ -169,23 +169,27 @@ export function renderMarkdown(raw: string): string {
 }
 
 export interface RpcOptions {
+	/** The time the server has to answer. The wait for the connection does not count. */
 	timeoutMs?: number;
 	/** Waits for the connection even after it was lost: for a page that has nothing to show without the answer. */
 	waitForConnection?: boolean;
 }
 
-/** False when the socket is still not ready after `timeoutMs`. */
-function connectionWithin(timeoutMs: number): Promise<boolean> {
+function isSocketOpen(): boolean {
+	return S.ws?.readyState === WebSocket.OPEN;
+}
+
+/** Resolves after what the page does itself on connection, such as subscribing to the events. */
+function nextConnection(): Promise<void> {
 	return new Promise((resolve) => {
-		const timer = setTimeout(() => settle(false), timeoutMs);
 		const stop = connected.subscribe((isConnected) => {
-			if (isConnected) queueMicrotask(() => settle(true));
+			// A socket that is closing still counts as connected.
+			if (!(isConnected && isSocketOpen())) return;
+			queueMicrotask(() => {
+				stop();
+				resolve();
+			});
 		});
-		function settle(isConnected: boolean): void {
-			clearTimeout(timer);
-			stop();
-			resolve(isConnected);
-		}
 	});
 }
 
@@ -196,7 +200,7 @@ function unavailable<T>(): RpcResponse<T> {
 
 function request<T>(method: string, params: unknown, timeoutMs: number): Promise<RpcResponse<T>> {
 	const socket = S.ws;
-	if (socket?.readyState !== WebSocket.OPEN) return Promise.resolve(unavailable());
+	if (!(socket && isSocketOpen())) return Promise.resolve(unavailable());
 	return new Promise((resolve) => {
 		const id = nextId();
 		const timer = setTimeout(() => {
@@ -217,8 +221,8 @@ function request<T>(method: string, params: unknown, timeoutMs: number): Promise
 
 /**
  * Calls the server. A page is drawn before its socket opens, so its calls wait for
- * the first connection, within their own timeout. Once a connection was lost, a
- * call fails at once.
+ * the first connection, however long it takes: nothing asks again once it is there.
+ * After a connection was lost, a call fails at once.
  */
 export function sendRpc<T = unknown>(
 	method: string,
@@ -227,12 +231,9 @@ export function sendRpc<T = unknown>(
 ): Promise<RpcResponse<T>> {
 	const { timeoutMs: requestedMs, waitForConnection } = typeof options === "number" ? { timeoutMs: options } : options;
 	const timeoutMs = rpcTimeoutMs(requestedMs);
-	const isOpen = S.ws?.readyState === WebSocket.OPEN;
-	if (isOpen || !(waitForConnection || !S.hasConnected)) return request(method, params, timeoutMs);
-	const deadline = Date.now() + timeoutMs;
-	return connectionWithin(timeoutMs).then((isConnected) =>
-		isConnected ? request<T>(method, params, deadline - Date.now()) : unavailable<T>(),
-	);
+	const waits = waitForConnection || !S.hasConnected;
+	if (isSocketOpen() || !waits) return request(method, params, timeoutMs);
+	return nextConnection().then(() => request<T>(method, params, timeoutMs));
 }
 
 export function localizedRpcErrorMessage(error: RpcErrorObj | null | undefined): string {

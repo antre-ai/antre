@@ -6,6 +6,7 @@ import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
+import { connected } from "../signals";
 import { showToast } from "../ui";
 
 export type LearningTarget = { kind: "skill"; name: string; file: string } | { kind: "memory"; file: string };
@@ -106,7 +107,7 @@ export interface LearningConfigView {
 
 /** Pending changes, or `null` before the first status arrives. */
 export const learningPendingCount = signal<number | null>(null);
-/** Bumped on every `learning` event so open views reload. */
+/** Bumped on every `learning` event, and when they stop coming, so open views reload. */
 export const learningRevision = signal(0);
 
 export class LearningRpcError extends Error {}
@@ -181,14 +182,15 @@ export async function refreshLearningStatus(): Promise<void> {
 
 let started = false;
 
-/** Follows the learning events. Call after each (re)connection: the open views reload, they may have missed some. */
+/** Follows the learning events. Call after each (re)connection. */
 export function startLearningNotifications(): void {
 	void refreshLearningStatus();
-	if (started) {
-		learningRevision.value++;
-		return;
-	}
+	if (started) return;
 	started = true;
+	// Events are missed from here on. The calls of the views wait for the next connection.
+	connected.subscribe((isConnected) => {
+		if (!isConnected) learningRevision.value++;
+	});
 	onEvent("learning", () => {
 		learningRevision.value++;
 		void refreshLearningStatus();

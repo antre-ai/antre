@@ -2,7 +2,6 @@
 
 import { signal } from "@preact/signals";
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect } from "preact/hooks";
 import { ConfirmDialog } from "./components/ui/Dialog";
 
 export interface Question {
@@ -16,6 +15,8 @@ export interface Question {
 	tone?: "primary" | "danger";
 	/** The label of a second way to go ahead. */
 	alternative?: string;
+	/** Answers no once aborted: for what asks after a request or in a loop, and can outlive its page. */
+	signal?: AbortSignal;
 }
 
 /** Null when cancelled, so `if (!(await confirmAction(…))) return;` is enough without an `alternative`. */
@@ -29,31 +30,32 @@ interface AskedQuestion extends Question {
 const asked = signal<AskedQuestion[]>([]);
 let lastId = 0;
 
+function settle(question: AskedQuestion, answer: Answer): void {
+	if (!asked.value.includes(question)) return;
+	asked.value = asked.value.filter((other) => other !== question);
+	question.resolve(answer);
+}
+
 /** Asks before what cannot be undone. Questions asked together are shown one after the other. */
 export function confirmAction(question: Question): Promise<Answer> {
+	const { signal: stop } = question;
+	if (stop?.aborted) return Promise.resolve(null);
 	return new Promise((resolve) => {
-		asked.value = [...asked.value, { ...question, id: ++lastId, resolve }];
+		const added: AskedQuestion = { ...question, id: ++lastId, resolve };
+		asked.value = [...asked.value, added];
+		stop?.addEventListener("abort", () => settle(added, null), { once: true });
 	});
 }
 
-function cancelAll(): void {
-	const questions = asked.value;
-	asked.value = [];
-	for (const question of questions) question.resolve(null);
+/** For the router: the page that asked is gone. */
+export function cancelQuestions(): void {
+	for (const question of asked.value) settle(question, null);
 }
 
 export function ConfirmHost(): VNode | null {
-	// Going back leaves the page that asked.
-	useEffect(() => {
-		window.addEventListener("popstate", cancelAll);
-		return () => window.removeEventListener("popstate", cancelAll);
-	}, []);
 	const question = asked.value[0];
 	if (!question) return null;
-	const answer = (value: Answer): void => {
-		asked.value = asked.value.filter((other) => other !== question);
-		question.resolve(value);
-	};
+	const answer = (value: Answer): void => settle(question, value);
 	return (
 		<ConfirmDialog
 			key={question.id}

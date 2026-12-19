@@ -14,6 +14,8 @@ import { t } from "./i18n";
 interface ToastAction {
 	label: string;
 	onClick: () => void;
+	/** The toast is gone and its action was not used: do now what it could still prevent. */
+	onUnused?: () => void;
 }
 
 interface ToastOptions {
@@ -41,11 +43,30 @@ const MAX_TOASTS = 4;
 const toasts = signal<ShownToast[]>([]);
 let lastToastId = 0;
 
-export function dismissToast(id: number): void {
-	toasts.value = toasts.value.filter((toast) => toast.id !== id);
+function removeToast(id: number): ShownToast | undefined {
+	const removed = toasts.value.find((toast) => toast.id === id);
+	if (removed) toasts.value = toasts.value.filter((toast) => toast !== removed);
+	return removed;
 }
 
-/** `type` is `info`, `success`, `warning` or `error`. The same message twice shows once. */
+export function dismissToast(id: number): void {
+	removeToast(id)?.action?.onUnused?.();
+}
+
+/** Drops the oldest above `MAX_TOASTS`, but never the last chance to prevent something. */
+function withinLimit(list: ShownToast[]): ShownToast[] {
+	const extra = Math.max(0, list.length - MAX_TOASTS);
+	const dropped = list
+		.slice(0, -1)
+		.filter((toast) => !toast.action?.onUnused)
+		.slice(0, extra);
+	return list.filter((toast) => !dropped.includes(toast));
+}
+
+/**
+ * `type` is `info`, `success`, `warning` or `error`. The same message twice shows
+ * once, unless it has an action: two of them do not act on the same thing.
+ */
 export function showToast(message: string, type = "info", options: ToastOptions = {}): number {
 	const tone = TONES[type] ?? "info";
 	const toast: ShownToast = {
@@ -55,8 +76,9 @@ export function showToast(message: string, type = "info", options: ToastOptions 
 		action: options.action,
 		durationMs: options.durationMs ?? (tone === "error" ? ERROR_DURATION_MS : DURATION_MS),
 	};
-	const others = toasts.value.filter((other) => other.message !== message || other.tone !== tone);
-	toasts.value = [...others, toast].slice(-MAX_TOASTS);
+	const isRepeated = (other: ShownToast): boolean =>
+		!(toast.action || other.action) && other.message === message && other.tone === tone;
+	toasts.value = withinLimit([...toasts.value.filter((other) => !isRepeated(other)), toast]);
 	return toast.id;
 }
 
@@ -74,10 +96,11 @@ export async function copyToClipboard(
 interface TimedToastProps {
 	toast: ShownToast;
 	paused: boolean;
+	onAction: () => void;
 	onDismiss: () => void;
 }
 
-function TimedToast({ toast, paused, onDismiss }: TimedToastProps): VNode {
+function TimedToast({ toast, paused, onAction, onDismiss }: TimedToastProps): VNode {
 	const { id, message, tone, action } = toast;
 	const left = useRef(toast.durationMs);
 	useEffect(() => {
@@ -94,15 +117,7 @@ function TimedToast({ toast, paused, onDismiss }: TimedToastProps): VNode {
 			tone={tone}
 			title={message}
 			data-testid="toast"
-			action={
-				action && {
-					label: action.label,
-					onClick: () => {
-						onDismiss();
-						action.onClick();
-					},
-				}
-			}
+			action={action && { label: action.label, onClick: onAction }}
 			onDismiss={onDismiss}
 		/>
 	);
@@ -122,11 +137,10 @@ export function ToastHost(): VNode {
 		setFocused(!!hostRef.current?.contains(document.activeElement));
 	}, [shown]);
 
-	const dismiss = (id: number): void => {
+	const leaveHost = (): void => {
 		const hasFocus = hostRef.current?.contains(document.activeElement);
 		if (hasFocus && cameFrom.current instanceof HTMLElement) cameFrom.current.focus({ preventScroll: true });
 		setHovered(false);
-		dismissToast(id);
 	};
 
 	return (
@@ -142,7 +156,19 @@ export function ToastHost(): VNode {
 		>
 			<ToastRegion>
 				{shown.map((toast) => (
-					<TimedToast key={toast.id} toast={toast} paused={hovered || focused} onDismiss={() => dismiss(toast.id)} />
+					<TimedToast
+						key={toast.id}
+						toast={toast}
+						paused={hovered || focused}
+						onAction={() => {
+							leaveHost();
+							removeToast(toast.id)?.action?.onClick();
+						}}
+						onDismiss={() => {
+							leaveHost();
+							dismissToast(toast.id);
+						}}
+					/>
 				))}
 			</ToastRegion>
 		</div>
