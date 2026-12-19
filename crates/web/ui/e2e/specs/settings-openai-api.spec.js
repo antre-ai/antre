@@ -93,7 +93,14 @@ test.describe("OpenAI API settings", () => {
 		expect((await callV1(page, "/v1/models", "not-a-key")).status).toBe(401);
 
 		await page.getByRole("button", { name: "Revoke", exact: true }).click();
+		const question = page.getByRole("alertdialog", { name: "Revoke the API key “Cursor”?", exact: true });
+		await question.getByRole("button", { name: "Cancel", exact: true }).click();
+		expect((await callV1(page, "/v1/models", key)).status).toBe(200);
+		await page.getByRole("button", { name: "Revoke", exact: true }).click();
+		await question.getByRole("button", { name: "Revoke the key", exact: true }).click();
 		await expect(page.getByText("No OpenAI API key yet.", { exact: true })).toBeVisible();
+		// The notice that asks to copy the key goes away with it.
+		await expect(newKey).toHaveCount(0);
 		expect((await callV1(page, "/v1/models", key)).status).toBe(401);
 		expect(pageErrors).toEqual([]);
 	});
@@ -111,11 +118,13 @@ test.describe("OpenAI API settings", () => {
 		await expect(page.getByTestId("openai-key-usage")).toHaveText("30 days: 0 requests, 0 tokens, 0 errors");
 	});
 
-	test("invalid origins are refused with a message", async ({ page }) => {
+	test("an invalid origin is refused on its own field", async ({ page }) => {
 		await navigateAndWait(page, "/settings/openai-api");
 
-		await page.getByLabel("Allowed browser origins").fill("*");
+		const origins = page.getByRole("textbox", { name: "Allowed browser origins", exact: true });
+		await origins.fill("*");
 		await page.getByRole("button", { name: "Save", exact: true }).click();
-		await expect(page.getByRole("alert")).toContainText("wildcard");
+		await expect(origins).toHaveAccessibleDescription(/A wildcard \(\*\) is not accepted\./);
+		await expect(origins).toHaveAttribute("aria-invalid", "true");
 	});
 });

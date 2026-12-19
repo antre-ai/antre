@@ -679,7 +679,7 @@ test.describe("Settings navigation", () => {
 			"Hooks",
 			"Tools",
 			"Mods",
-			...presentOptionalItems(["Imports"]),
+			...presentOptionalItems(["Import and export"]),
 			...presentOptionalItems(["OpenClaw import", "Voice", "Phone"]),
 			"Terminal",
 			"Monitoring",

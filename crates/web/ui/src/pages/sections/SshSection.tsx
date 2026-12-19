@@ -4,15 +4,15 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { FormMessage } from "../../components/ui/Notice";
 import { TabBar, TabPanel } from "../../components/ui/Tabs";
+import { confirmAction } from "../../confirm";
 import * as gon from "../../gon";
 import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";
 import { showToast } from "../../ui";
-import { sshFailureHint } from "../nodes/doctor-text";
 import { rerender } from "./_shared";
 import { SectionPage } from "./SectionPage";
 import { type KeyDrafts, type KeyImport, type SshKeyEntry, SshKeys } from "./ssh/SshKeys";
-import { type SshTargetEntry, SshTargets, type TargetDraft, type TestResult } from "./ssh/SshTargets";
+import { failureReason, type SshTargetEntry, SshTargets, type TargetDraft, type TestResult } from "./ssh/SshTargets";
 
 const NO_IMPORT: KeyImport = { name: "", privateKey: "", passphrase: "" };
 
@@ -33,6 +33,8 @@ export function SshSection(): VNode {
 		knownHost: "",
 		isDefault: true,
 	});
+	/** The row shows the outcome of a test; a screen reader, whose focus is on the button, hears this. */
+	const [testNews, setTestNews] = useState("");
 	const [testResults, setTestResults] = useState<Record<number, TestResult>>({});
 	const vaultStatus = gon.get("vault_status");
 
@@ -148,11 +150,18 @@ export function SshSection(): VNode {
 		if (done) changeKeyDrafts({ toImport: NO_IMPORT });
 	}
 
-	function onDeleteKey(id: number): void {
+	async function onDeleteKey(entry: SshKeyEntry): Promise<void> {
+		const answer = await confirmAction({
+			title: t("settings:ssh.deleteKeyConfirm", { name: entry.name }),
+			text: t("settings:ssh.deleteKeyConfirmText"),
+			confirmLabel: t("settings:ssh.deleteKeyAction"),
+			tone: "danger",
+		});
+		if (!answer) return;
 		clearFlash();
-		setBusyAction(`delete-key:${id}`);
+		setBusyAction(`delete-key:${entry.id}`);
 		rerender();
-		fetch(`/api/ssh/keys/${id}`, { method: "DELETE" })
+		fetch(`/api/ssh/keys/${entry.id}`, { method: "DELETE" })
 			.then(async (response) => {
 				if (!response.ok) {
 					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.deleteKeyFailed")));
@@ -247,11 +256,18 @@ export function SshSection(): VNode {
 			});
 	}
 
-	function onDeleteTarget(id: number): void {
+	async function onDeleteTarget(entry: SshTargetEntry): Promise<void> {
+		const answer = await confirmAction({
+			title: t("settings:ssh.deleteTargetConfirm", { name: entry.label }),
+			text: t("settings:ssh.deleteTargetConfirmText", { host: entry.target }),
+			confirmLabel: t("settings:ssh.deleteTargetAction"),
+			tone: "danger",
+		});
+		if (!answer) return;
 		clearFlash();
-		setBusyAction(`delete-target:${id}`);
+		setBusyAction(`delete-target:${entry.id}`);
 		rerender();
-		fetch(`/api/ssh/targets/${id}`, { method: "DELETE" })
+		fetch(`/api/ssh/targets/${entry.id}`, { method: "DELETE" })
 			.then(async (response) => {
 				if (!response.ok) {
 					throw new Error(localizedApiErrorMessage(await response.json(), t("settings:ssh.deleteTargetFailed")));
@@ -272,6 +288,7 @@ export function SshSection(): VNode {
 
 	function onTestTarget(id: number): void {
 		clearFlash();
+		setTestNews("");
 		setBusyAction(`test-target:${id}`);
 		rerender();
 		fetch(`/api/ssh/targets/${id}/test`, { method: "POST" })
@@ -286,8 +303,8 @@ export function SshSection(): VNode {
 					...testResults,
 					[id]: data,
 				});
-				setMessage(
-					data.reachable ? t("settings:ssh.testPassed") : sshFailureHint(data) || t("settings:ssh.testFailedDot"),
+				setTestNews(
+					data.reachable ? t("settings:ssh.testPassed") : failureReason(data) || t("settings:ssh.testFailedDot"),
 				);
 				rerender();
 			})
@@ -393,6 +410,9 @@ export function SshSection(): VNode {
 				active={sshTab}
 				onChange={setSshTab}
 			/>
+			<div className="sr-only" aria-live="polite">
+				{testNews}
+			</div>
 			<TabPanel idBase="ssh" tab={sshTab} className="flex flex-col gap-6">
 				{sshTab === "keys" ? (
 					<SshKeys

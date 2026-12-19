@@ -11,6 +11,7 @@ import { List, ListRow } from "../../../components/ui/List";
 import { Notice } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
 import { EmptyState, Loading } from "../../../components/ui/States";
+import { confirmAction } from "../../../confirm";
 import { sendRpc } from "../../../helpers";
 import { useTranslation } from "../../../i18n";
 
@@ -40,6 +41,13 @@ export function ExecAllowlist(): VNode {
 	}, []);
 
 	async function revoke(entry: string): Promise<void> {
+		const answer = await confirmAction({
+			title: t("security.execAllowlistRevokeConfirm", { entry }),
+			text: t("security.execAllowlistRevokeConfirmText"),
+			confirmLabel: t("security.revoke"),
+			tone: "danger",
+		});
+		if (!answer) return;
 		setBusy(entry);
 		const res = await sendRpc("exec.allowlist.remove", { entry });
 		setBusy(null);

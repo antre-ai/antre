@@ -1,18 +1,19 @@
 // ── Configuration + GraphQL sections ─────────────────────────
 
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Button } from "../../components/ui/Button";
-import { Actions, Card } from "../../components/ui/Card";
+import { Card } from "../../components/ui/Card";
 import { Switch } from "../../components/ui/Checkbox";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { KeyValue } from "../../components/ui/KeyValue";
+import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { PathText } from "../../components/ui/PathText";
 import { Loading } from "../../components/ui/States";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { confirmAction } from "../../confirm";
-import { sendRpc } from "../../helpers";
+import { localizedApiErrorMessage, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { restartAndReload } from "../../restart";
 import { clearAllSessions } from "../../sessions";
@@ -131,7 +132,7 @@ export function GraphqlSection(): VNode {
 	}
 
 	return (
-		<SectionPage title={title} width="full">
+		<SectionPage title={title} subtitle={t("settings:config.graphqlIntro")} width="full">
 			<Card>
 				<Switch
 					id="graphqlEnabledToggle"
@@ -167,8 +168,19 @@ export function GraphqlSection(): VNode {
 	);
 }
 
+interface Draft {
+	toml: string;
+	/** The file as it was when the typing started. */
+	base: string;
+}
+
+/** What is typed and not saved. It outlives the page, so that a look at another section loses nothing. */
+let draft: Draft | null = null;
+
 export function ConfigSection(): VNode {
 	const [toml, setToml] = useState("");
+	const [saved, setSaved] = useState("");
+	const [changedSince, setChangedSince] = useState(false);
 	const [configPath, setConfigPath] = useState("");
 	const [configLoading, setConfigLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
@@ -178,6 +190,8 @@ export function ConfigSection(): VNode {
 	const [msg, setMsg] = useState<string | null>(null);
 	const [err, setErr] = useState<string | null>(null);
 	const [warnings, setWarnings] = useState<string[]>([]);
+	const [restartNeeded, setRestartNeeded] = useState(false);
+	const unsaved = toml !== saved;
 
 	function fetchConfig(): void {
 		setConfigLoading(true);
@@ -187,8 +201,7 @@ export function ConfigSection(): VNode {
 				if (!r.ok) {
 					return r.text().then((text) => {
 						try {
-							const json = JSON.parse(text);
-							return { error: json.error || `HTTP ${r.status}: ${r.statusText}` };
+							return { error: localizedApiErrorMessage(JSON.parse(text), `HTTP ${r.status}: ${r.statusText}`) };
 						} catch (_e) {
 							return { error: `HTTP ${r.status}: ${r.statusText}` };
 						}
@@ -200,7 +213,10 @@ export function ConfigSection(): VNode {
 				if (d.error) {
 					setErr(d.error);
 				} else {
-					setToml(d.toml || "");
+					const file = d.toml || "";
+					setSaved(file);
+					setToml(draft?.toml ?? file);
+					setChangedSince(draft !== null && draft.base !== file);
 					setConfigPath(d.path || "");
 					setErr(null);
 				}
@@ -222,8 +238,22 @@ export function ConfigSection(): VNode {
 		fetchConfig();
 	}, []);
 
-	function onTest(e: Event): void {
-		e.preventDefault();
+	useEffect(() => {
+		if (!unsaved || restarting) return;
+		const askBeforeLeaving = (event: BeforeUnloadEvent): void => event.preventDefault();
+		window.addEventListener("beforeunload", askBeforeLeaving);
+		return () => window.removeEventListener("beforeunload", askBeforeLeaving);
+	}, [unsaved, restarting]);
+
+	function edit(value: string): void {
+		draft = value === saved ? null : { toml: value, base: draft?.base ?? saved };
+		setToml(value);
+		setMsg(null);
+		setErr(null);
+		setWarnings([]);
+	}
+
+	function onTest(): void {
 		setTesting(true);
 		setMsg(null);
 		setErr(null);
@@ -263,6 +293,7 @@ export function ConfigSection(): VNode {
 		setMsg(null);
 		setErr(null);
 		setWarnings([]);
+		setRestartNeeded(false);
 		rerender();
 
 		fetch("/api/config", {
@@ -274,6 +305,10 @@ export function ConfigSection(): VNode {
 			.then((d: ConfigSaveResponse) => {
 				setSaving(false);
 				if (d.ok) {
+					draft = null;
+					setSaved(toml);
+					setChangedSince(false);
+					setRestartNeeded(d.restart_required === true);
 					setMsg(configSavedMessage(d));
 				} else {
 					setErr(d.error || t("common:errors.saveFailed"));
@@ -291,32 +326,58 @@ export function ConfigSection(): VNode {
 			});
 	}
 
-	function onRestart(): void {
+	/** What a question adds when its answer loses what is typed. */
+	function withLoss(text: string | null): ComponentChildren {
+		return (
+			<div className="flex flex-col gap-2">
+				{text ? <p>{text}</p> : null}
+				{unsaved ? <p>{t("settings:config.unsavedLost")}</p> : null}
+			</div>
+		);
+	}
+
+	async function onRestart(): Promise<void> {
+		const answer = await confirmAction({
+			title: t("settings:config.restartConfirm"),
+			text: withLoss(t("settings:config.restartConfirmText")),
+			confirmLabel: t("settings:vault.restart"),
+			tone: "danger",
+		});
+		if (!answer) return;
 		setRestarting(true);
 		setMsg(null);
 		setErr(null);
 		rerender();
-
-		void restartAndReload().then((error) => {
-			if (!error) return;
-			setRestarting(false);
-			setErr(error);
-			rerender();
-		});
+		const error = await restartAndReload();
+		if (!error) return;
+		setRestarting(false);
+		setErr(error);
+		rerender();
 	}
 
-	function onReset(): void {
-		fetchConfig();
+	async function onReload(): Promise<void> {
+		if (unsaved) {
+			const answer = await confirmAction({
+				title: t("settings:config.reloadConfirm"),
+				text: withLoss(null),
+				confirmLabel: t("settings:config.reloadBtn"),
+				tone: "danger",
+			});
+			if (!answer) return;
+		}
+		draft = null;
 		setMsg(null);
 		setErr(null);
 		setWarnings([]);
+		fetchConfig();
 	}
 
-	async function onResetToTemplate(): Promise<void> {
+	async function onLoadTemplate(): Promise<void> {
 		const answer = await confirmAction({
-			title: t("settings:config.resetConfirm"),
-			text: t("settings:config.resetConfirmText"),
-			confirmLabel: t("settings:config.resetConfirmAction"),
+			title: t("settings:config.templateConfirm"),
+			text: withLoss(t("settings:config.templateConfirmText")),
+			confirmLabel: t("settings:config.templateConfirmAction"),
+			tone: unsaved ? "danger" : "primary",
 		});
 		if (!answer) return;
 		setResettingTemplate(true);
@@ -337,7 +398,7 @@ export function ConfigSection(): VNode {
 				if (d.error) {
 					setErr(d.error);
 				} else {
-					setToml(d.toml || "");
+					edit(d.toml || "");
 					setMsg(t("settings:config.templateLoaded"));
 				}
 				rerender();
@@ -363,6 +424,33 @@ export function ConfigSection(): VNode {
 	}
 
 	const running = saving || testing || resettingTemplate || restarting;
+	const moreActions = t("settings:config.moreActions");
+	const getMenu = (): MenuSpec => ({
+		label: moreActions,
+		items: [
+			{
+				id: "reload",
+				icon: "refresh",
+				label: t("settings:config.reloadBtn"),
+				onSelect: () => void onReload(),
+			},
+			{
+				id: "template",
+				icon: "book",
+				label: t("settings:config.loadTemplate"),
+				description: t("settings:config.loadTemplateHint"),
+				onSelect: () => void onLoadTemplate(),
+			},
+			{
+				id: "restart",
+				icon: "server",
+				label: t("settings:vault.restart"),
+				danger: true,
+				separatorBefore: true,
+				onSelect: () => void onRestart(),
+			},
+		],
+	});
 
 	return (
 		<SectionPage
@@ -384,13 +472,23 @@ export function ConfigSection(): VNode {
 					wrap="off"
 					rows={20}
 					value={toml}
-					onInput={(value) => {
-						setToml(value);
-						setMsg(null);
-						setErr(null);
-						setWarnings([]);
-					}}
+					readOnly={saving || restarting}
+					onInput={edit}
 				/>
+
+				{changedSince ? (
+					<Notice
+						tone="warn"
+						title={t("settings:config.changedSince")}
+						actions={
+							<Button size="sm" disabled={running} onClick={() => void onReload()}>
+								{t("settings:config.reloadBtn")}
+							</Button>
+						}
+					>
+						{t("settings:config.changedSinceText")}
+					</Notice>
+				) : null}
 
 				{warnings.length > 0 ? (
 					<Notice tone="warn" title={t("settings:config.warnings")}>
@@ -402,26 +500,15 @@ export function ConfigSection(): VNode {
 					</Notice>
 				) : null}
 
-				<div className="flex flex-wrap gap-2">
-					<Actions>
-						<Button onClick={onTest} busy={testing} disabled={running && !testing}>
-							{testing ? t("settings:config.testingBtn") : t("settings:config.testBtn")}
-						</Button>
-						<Button onClick={onReset} disabled={running}>
-							{t("settings:config.reloadBtn")}
-						</Button>
-						<Button
-							onClick={() => void onResetToTemplate()}
-							busy={resettingTemplate}
-							disabled={running && !resettingTemplate}
-						>
-							{resettingTemplate ? t("settings:config.resetting") : t("settings:config.resetToDefaults")}
-						</Button>
-						<Button variant="danger" onClick={onRestart} busy={restarting} disabled={running && !restarting}>
-							{restarting ? t("settings:config.restarting") : t("settings:config.restartBtn")}
-						</Button>
-					</Actions>
-					<Button type="submit" variant="primary" className="ml-auto" busy={saving} disabled={running && !saving}>
+				<div className="flex items-center gap-2">
+					<MenuButton size="md" label={moreActions} getMenu={getMenu} disabled={running} />
+					<span className="flex-1 min-w-0 text-right text-caption text-ink-muted" aria-live="polite">
+						{unsaved ? t("settings:config.unsaved") : null}
+					</span>
+					<Button onClick={onTest} busy={testing} disabled={running && !testing}>
+						{testing ? t("settings:config.testingBtn") : t("settings:config.testBtn")}
+					</Button>
+					<Button type="submit" variant="primary" busy={saving} disabled={running && !saving}>
 						{saving ? t("settings:config.savingBtn") : t("settings:config.saveBtn")}
 					</Button>
 				</div>
@@ -433,7 +520,18 @@ export function ConfigSection(): VNode {
 							{t("settings:config.autoReloadHint")}
 						</Notice>
 					) : msg ? (
-						<Notice tone="ok">{msg}</Notice>
+						<Notice
+							tone="ok"
+							actions={
+								restartNeeded ? (
+									<Button size="sm" onClick={() => void onRestart()}>
+										{t("settings:vault.restart")}
+									</Button>
+								) : undefined
+							}
+						>
+							{msg}
+						</Notice>
 					) : null}
 				</div>
 				{err ? (
@@ -442,10 +540,6 @@ export function ConfigSection(): VNode {
 					</Notice>
 				) : null}
 			</form>
-
-			<Notice tone="neutral" title={t("settings:config.tipLabel")}>
-				{t("settings:config.templateTip")}
-			</Notice>
 
 			<DeleteAllSessionsCard />
 		</SectionPage>

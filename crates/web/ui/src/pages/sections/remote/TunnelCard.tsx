@@ -9,12 +9,11 @@ import { FormMessage, Notice } from "../../../components/ui/Notice";
 import { Loading } from "../../../components/ui/States";
 import { confirmAction } from "../../../confirm";
 import { t } from "../../../i18n";
-import { RemoteError } from "./RemoteParts";
+import { PasskeyWarning, RemoteError } from "./RemoteParts";
 import type { Tunnel } from "./remote-status";
 
 interface TunnelCardProps {
 	tunnel: Tunnel;
-	authReady: boolean;
 	title: string;
 	intro: ComponentChildren;
 	loadingLabel?: string;
@@ -32,14 +31,12 @@ interface TunnelCardProps {
 	hostLabel: string;
 	hostPlaceholder: string;
 	hostHint: string;
-	/** Shown while the tunnel is on and nothing asks visitors who they are. */
-	authWarning: string;
 	saveLabel: string;
 	savedMessage: string;
 }
 
 /** The form of a public tunnel. Turning it on or off applies at once; the fields apply with Save. */
-function TunnelCard({ tunnel, authReady, ...texts }: TunnelCardProps): VNode {
+function TunnelCard({ tunnel, ...texts }: TunnelCardProps): VNode {
 	const { status, form, changeForm } = tunnel;
 
 	function submit(event: Event): void {
@@ -113,8 +110,12 @@ function TunnelCard({ tunnel, authReady, ...texts }: TunnelCardProps): VNode {
 						]}
 					/>
 				) : null}
-				{status.passkey_warning ? <Notice tone="warn">{status.passkey_warning}</Notice> : null}
-				{form.enabled && !authReady ? <Notice tone="warn">{texts.authWarning}</Notice> : null}
+				{status.passkey_warning ? (
+					<PasskeyWarning
+						text={status.passkey_warning}
+						host={status.public_url ? new URL(status.public_url).host : undefined}
+					/>
+				) : null}
 			</Card>
 		</form>
 	);
@@ -122,7 +123,6 @@ function TunnelCard({ tunnel, authReady, ...texts }: TunnelCardProps): VNode {
 
 interface ProviderProps {
 	tunnel: Tunnel;
-	authReady: boolean;
 }
 
 /** Only marks the stored token: it goes away with the next save. */
@@ -136,6 +136,7 @@ function NgrokTokenDeletion({ tunnel }: { tunnel: Tunnel }): VNode {
 		}
 		const confirmed = await confirmAction({
 			title: t("settings:remote.deleteNgrokConfirm"),
+			text: t("settings:remote.deleteNgrokConfirmText"),
 			confirmLabel: t("settings:remote.deleteCurrentToken"),
 			tone: "danger",
 		});
@@ -152,7 +153,7 @@ function NgrokTokenDeletion({ tunnel }: { tunnel: Tunnel }): VNode {
 	);
 }
 
-export function NgrokCard({ tunnel, authReady }: ProviderProps): VNode {
+export function NgrokCard({ tunnel }: ProviderProps): VNode {
 	const source = tunnel.status?.authtoken_source;
 	const on = tunnel.form.enabled;
 	const sourceLabel =
@@ -164,7 +165,6 @@ export function NgrokCard({ tunnel, authReady }: ProviderProps): VNode {
 	return (
 		<TunnelCard
 			tunnel={tunnel}
-			authReady={authReady}
 			title="ngrok"
 			intro={t("settings:remote.ngrokIntro")}
 			loadingLabel={t("settings:tailscale.loadingSlowHint")}
@@ -188,20 +188,18 @@ export function NgrokCard({ tunnel, authReady }: ProviderProps): VNode {
 			hostLabel={t("settings:remote.reservedDomain")}
 			hostPlaceholder="team-gateway.ngrok.app"
 			hostHint={t("settings:remote.reservedDomainHint")}
-			authWarning={t("settings:remote.ngrokAuthWarning")}
 			saveLabel={t("settings:remote.saveNgrok")}
 			savedMessage={t("settings:remote.ngrokApplied")}
 		/>
 	);
 }
 
-export function CloudflareCard({ tunnel, authReady }: ProviderProps): VNode {
+export function CloudflareCard({ tunnel }: ProviderProps): VNode {
 	const source = tunnel.status?.token_source;
 	const on = tunnel.form.enabled;
 	return (
 		<TunnelCard
 			tunnel={tunnel}
-			authReady={authReady}
 			title="Cloudflare Tunnel"
 			intro={<RichText text={t("settings:remote.cloudflareIntro")} />}
 			use={t("settings:remote.cloudflareUse")}
@@ -221,7 +219,6 @@ export function CloudflareCard({ tunnel, authReady }: ProviderProps): VNode {
 			hostLabel={t("settings:remote.hostname")}
 			hostPlaceholder="antre.example.com"
 			hostHint={t("settings:remote.hostnameHint")}
-			authWarning={t("settings:remote.cloudflareAuthWarning")}
 			saveLabel={t("settings:remote.saveCloudflare")}
 			savedMessage={t("settings:remote.cfApplied")}
 		/>

@@ -4,22 +4,37 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
-import { Actions } from "../../../components/ui/Card";
+import { Card } from "../../../components/ui/Card";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { Fieldset } from "../../../components/ui/Field";
 import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
+import { Notice } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
 import { EmptyState, Loading } from "../../../components/ui/States";
+import { tipAttributes } from "../../../components/ui/Tooltip";
+import { confirmAction } from "../../../confirm";
 import { useTranslation } from "../../../i18n";
+import { fetchOrThrow } from "../refusal";
 import { SecretShownOnce } from "../SecretShownOnce";
+import { UtcTime } from "../UtcTime";
 
 interface ApiKeyEntry {
-	id: string;
+	id: number;
 	label: string;
-	key_prefix?: string;
-	created_at?: string;
+	key_prefix: string;
+	created_at: string;
 	scopes?: string[];
+}
+
+interface CreatedKey {
+	id: number;
+	key: string;
+}
+
+interface Failure {
+	title: string;
+	reason: string;
 }
 
 const SCOPES = [
@@ -30,6 +45,18 @@ const SCOPES = [
 ] as const;
 
 type Scope = (typeof SCOPES)[number]["id"];
+
+/** The name of a permission, with the one the protocol uses on hover. */
+function ScopeBadge({ scope }: { scope: string }): VNode {
+	const { t } = useTranslation("settings");
+	const known = SCOPES.find((other) => other.id === scope);
+	const name = known ? t(known.label) : scope;
+	return (
+		<Badge {...tipAttributes(scope, name)} size="sm">
+			{name}
+		</Badge>
+	);
+}
 
 /** The names of the protocol stay as they are written in code, in every language. */
 function ProtocolText({ text }: { text: string }): VNode {
@@ -49,51 +76,69 @@ function ProtocolText({ text }: { text: string }): VNode {
 }
 
 async function fetchKeys(): Promise<ApiKeyEntry[]> {
-	const response = await fetch("/api/auth/api-keys");
-	const body: { api_keys?: ApiKeyEntry[] } = response.ok ? await response.json() : {};
+	const response = await fetchOrThrow("/api/auth/api-keys");
+	const body: { api_keys?: ApiKeyEntry[] } = await response.json();
 	return body.api_keys || [];
 }
 
 export function ApiKeys(): VNode {
 	const { t } = useTranslation("settings");
 	const [keys, setKeys] = useState<ApiKeyEntry[] | null>(null);
-	const [created, setCreated] = useState<string | null>(null);
+	const [created, setCreated] = useState<CreatedKey | null>(null);
+	const [failure, setFailure] = useState<Failure | null>(null);
+	/** The key being revoked, or the form. */
+	const [busy, setBusy] = useState<number | "form" | null>(null);
 	const [label, setLabel] = useState("");
 	const [fullAccess, setFullAccess] = useState(true);
 	const [scopes, setScopes] = useState<Scope[]>([]);
 
+	/** Runs one request, then reads the list again. Says what failed, with the reason of the server. */
+	async function run(subject: number | "form" | null, failed: string, request?: () => Promise<void>): Promise<void> {
+		setFailure(null);
+		setBusy(subject);
+		try {
+			await request?.();
+			setKeys(await fetchKeys());
+		} catch (error) {
+			setFailure({ title: failed, reason: error instanceof Error ? error.message : String(error) });
+		}
+		setBusy(null);
+	}
+
 	useEffect(() => {
-		fetchKeys()
-			.then(setKeys)
-			.catch(() => setKeys([]));
+		void run(null, t("security.apiKeysLoadFailed"));
 	}, []);
 
 	function create(event: Event): void {
 		event.preventDefault();
-		if (missing) return;
+		if (missing || busy !== null) return;
 		setCreated(null);
 		const chosen = SCOPES.map((scope) => scope.id).filter((scope) => scopes.includes(scope));
-		fetch("/api/auth/api-keys", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ label: label.trim(), scopes: fullAccess ? null : chosen }),
-		})
-			.then((response) => response.json())
-			.then((body: { key?: string }) => {
-				setCreated(body.key || null);
-				setLabel("");
-				setFullAccess(true);
-				setScopes([]);
-				return fetchKeys().then(setKeys);
-			})
-			.catch(() => undefined);
+		void run("form", t("security.apiKeyCreateFailed"), async () => {
+			const response = await fetchOrThrow("/api/auth/api-keys", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ label: label.trim(), scopes: fullAccess ? null : chosen }),
+			});
+			setCreated(await response.json());
+			setLabel("");
+			setFullAccess(true);
+			setScopes([]);
+		});
 	}
 
-	function revoke(id: string): void {
-		fetch(`/api/auth/api-keys/${id}`, { method: "DELETE" })
-			.then(fetchKeys)
-			.then(setKeys)
-			.catch(() => undefined);
+	async function revoke(key: ApiKeyEntry): Promise<void> {
+		const answer = await confirmAction({
+			title: t("security.apiKeyRevokeConfirm", { name: key.label }),
+			text: t("security.apiKeyRevokeConfirmText"),
+			confirmLabel: t("security.apiKeyRevokeAction"),
+			tone: "danger",
+		});
+		if (!answer) return;
+		await run(key.id, t("security.apiKeyRevokeFailed", { name: key.label }), async () => {
+			await fetchOrThrow(`/api/auth/api-keys/${key.id}`, { method: "DELETE" });
+			setCreated((shown) => (shown?.id === key.id ? null : shown));
+		});
 	}
 
 	const missing = label.trim()
@@ -104,15 +149,23 @@ export function ApiKeys(): VNode {
 
 	return (
 		<Section title={t("security.apiKeys")} hint={<ProtocolText text={t("security.apiKeysProtocolDescription")} />}>
+			{failure ? (
+				<Notice tone="error" title={failure.title}>
+					{failure.reason}
+				</Notice>
+			) : null}
 			{keys === null ? (
-				<Loading />
+				failure ? null : (
+					<Loading />
+				)
 			) : (
 				<>
 					{created ? (
 						<SecretShownOnce
 							title={t("security.apiKeyCopyWarning")}
 							label={t("security.newApiKey")}
-							secret={created}
+							secret={created.key}
+							onClose={() => setCreated(null)}
 							data-testid="new-api-key"
 						/>
 					) : null}
@@ -126,22 +179,18 @@ export function ApiKeys(): VNode {
 										<>
 											<span className="font-code">{key.key_prefix}…</span>
 											{" · "}
-											<time dateTime={key.created_at}>{key.created_at}</time>
+											<UtcTime value={key.created_at} />
 										</>
 									}
 									badges={
 										key.scopes ? (
-											key.scopes.map((scope) => (
-												<Badge key={scope} size="sm">
-													{scope}
-												</Badge>
-											))
+											key.scopes.map((scope) => <ScopeBadge key={scope} scope={scope} />)
 										) : (
 											<Badge size="sm">{t("security.fullAccess")}</Badge>
 										)
 									}
 									actions={
-										<Button variant="danger" size="sm" onClick={() => revoke(key.id)}>
+										<Button variant="danger" size="sm" busy={busy === key.id} onClick={() => void revoke(key)}>
 											{t("security.revoke")}
 										</Button>
 									}
@@ -151,36 +200,44 @@ export function ApiKeys(): VNode {
 					) : (
 						<EmptyState compact title={t("security.noApiKeys")} />
 					)}
-					<form className="flex flex-col gap-4" onSubmit={create}>
-						<TextField
-							label={t("security.apiKeyLabel")}
-							placeholder={t("security.apiKeyLabelPlaceholder")}
-							value={label}
-							onInput={setLabel}
-						/>
-						<Checkbox label={t("security.fullAccessAll")} checked={fullAccess} onChange={setFullAccess} />
-						{fullAccess ? null : (
-							<Fieldset legend={t("security.selectPermissions")}>
-								{SCOPES.map((scope) => (
-									<Checkbox
-										key={scope.id}
-										label={t(scope.label)}
-										hint={t(scope.hint)}
-										checked={scopes.includes(scope.id)}
-										onChange={(checked) =>
-											setScopes((current) =>
-												checked ? [...current, scope.id] : current.filter((other) => other !== scope.id),
-											)
-										}
-									/>
-								))}
-							</Fieldset>
-						)}
-						<Actions>
-							<Button type="submit" variant="primary" disabledReason={missing}>
-								{t("security.generateKey")}
-							</Button>
-						</Actions>
+					<form onSubmit={create}>
+						<Card
+							title={t("security.newApiKey")}
+							footer={
+								<Button type="submit" variant="primary" busy={busy === "form"} disabledReason={missing}>
+									{t("security.generateKey")}
+								</Button>
+							}
+						>
+							<TextField
+								label={t("security.apiKeyLabel")}
+								placeholder={t("security.apiKeyLabelPlaceholder")}
+								value={label}
+								onInput={setLabel}
+							/>
+							<Checkbox label={t("security.fullAccessAll")} checked={fullAccess} onChange={setFullAccess} />
+							{fullAccess ? null : (
+								<Fieldset legend={t("security.selectPermissions")}>
+									{SCOPES.map((scope) => (
+										<Checkbox
+											key={scope.id}
+											label={
+												<>
+													{t(scope.label)} <span className="font-code text-caption text-ink-muted">{scope.id}</span>
+												</>
+											}
+											hint={t(scope.hint)}
+											checked={scopes.includes(scope.id)}
+											onChange={(checked) =>
+												setScopes((current) =>
+													checked ? [...current, scope.id] : current.filter((other) => other !== scope.id),
+												)
+											}
+										/>
+									))}
+								</Fieldset>
+							)}
+						</Card>
 					</form>
 				</>
 			)}

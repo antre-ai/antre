@@ -27,6 +27,12 @@ export interface SshTargetEntry {
 
 export interface TestResult extends SshFailure {
 	reachable?: boolean;
+	stderr?: string;
+}
+
+/** What to do about a failed test or, when the server has no advice, what ssh said. */
+export function failureReason(result: TestResult): string {
+	return sshFailureHint(result) || result.stderr?.trim() || "";
 }
 
 /** The fields of a new target, as typed. */
@@ -61,7 +67,7 @@ function TargetForm({ draft, keys, busyAction, onChange, onScan, onSubmit }: Tar
 	return (
 		<form onSubmit={submit}>
 			<Card
-				title={t("settings:ssh.addTarget")}
+				title={t("settings:ssh.newTarget")}
 				footer={
 					<Button
 						type="submit"
@@ -145,7 +151,7 @@ interface TargetActions {
 	onPin: (entry: SshTargetEntry) => void;
 	onClearPin: (entry: SshTargetEntry) => void;
 	onMakeDefault: (id: number) => void;
-	onDelete: (id: number) => void;
+	onDelete: (entry: SshTargetEntry) => void;
 }
 
 interface TargetRowProps extends TargetActions {
@@ -155,13 +161,13 @@ interface TargetRowProps extends TargetActions {
 }
 
 function TestOutcome({ result }: { result: TestResult }): VNode {
-	const hint = sshFailureHint(result);
+	const reason = result.reachable ? "" : failureReason(result);
 	return (
 		<div className="flex flex-col items-start gap-1">
 			<Badge tone={result.reachable ? "ok" : "error"} icon={result.reachable ? "check" : "warn"}>
 				{result.reachable ? t("settings:ssh.reachable") : t("settings:ssh.unreachable")}
 			</Badge>
-			{hint ? <p className="text-caption text-ink-muted">{t("settings:ssh.hint", { hint })}</p> : null}
+			{reason ? <p className="text-caption text-ink-muted whitespace-pre-line">{reason}</p> : null}
 		</div>
 	);
 }
@@ -197,7 +203,7 @@ function targetMenu(entry: SshTargetEntry, actions: TargetActions): MenuSpec {
 		label: t("common:actions.delete"),
 		danger: true,
 		separatorBefore: true,
-		onSelect: () => actions.onDelete(entry.id),
+		onSelect: () => actions.onDelete(entry),
 	});
 	return { label: t("chat:a11y.actionsFor", { name: entry.label }), items };
 }
@@ -266,7 +272,6 @@ export function SshTargets(props: SshTargetsProps): VNode {
 	return (
 		<>
 			<p className="text-caption text-ink-muted">{t("settings:ssh.targetsIntro")}</p>
-			<TargetForm {...{ draft, keys, busyAction, onChange, onScan, onSubmit }} />
 			{loading ? (
 				<Loading label={t("settings:ssh.loadingTargets")} />
 			) : targets.length === 0 ? (
@@ -278,6 +283,7 @@ export function SshTargets(props: SshTargetsProps): VNode {
 					))}
 				</List>
 			)}
+			<TargetForm {...{ draft, keys, busyAction, onChange, onScan, onSubmit }} />
 		</>
 	);
 }

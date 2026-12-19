@@ -24,7 +24,7 @@ async function mockDetected(page, flags) {
 	});
 }
 
-test.describe("Imports from another tool", () => {
+test.describe("Import from another tool", () => {
 	test("takes only what is ticked, and says what was imported", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockDetected(page, { claude_detected: true });
@@ -67,7 +67,7 @@ test.describe("Imports from another tool", () => {
 		await page.getByRole("tab", { name: /Claude Code/ }).click();
 		await page.getByRole("checkbox", { name: /^Skills/ }).click();
 		await page.getByRole("button", { name: "Import selected", exact: true }).click();
-		await expect(page.getByRole("alert")).toBeVisible();
+		await expect(page.getByRole("alert")).toHaveText("could not read the settings of Claude Code");
 		await expect(page.getByRole("checkbox", { name: /^Skills/ })).not.toBeChecked();
 		await expect(page.getByRole("checkbox", { name: /^MCP servers/ })).toBeChecked();
 		expect(pageErrors).toEqual([]);

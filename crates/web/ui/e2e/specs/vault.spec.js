@@ -27,11 +27,13 @@ async function mockVaultStatus(page, state) {
 }
 
 test.describe("Encryption page", () => {
-	test("after the vault is disabled, the page and the banner ask for a restart", async ({ page }) => {
+	test("disabling the vault asks first; then the page and the banner ask for a restart", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const state = { vault: "unsealed" };
 		await mockVaultStatus(page, state);
+		let requests = 0;
 		await page.route("**/api/auth/vault/disable", (route) => {
+			requests += 1;
 			state.vault = "disabled_until_restart";
 			return route.fulfill({ json: { ok: true, report: {} } });
 		});
@@ -40,7 +42,19 @@ test.describe("Encryption page", () => {
 		await waitForWsConnected(page);
 		const banner = page.locator("#vaultBanner");
 		await expect(banner).toBeHidden();
-		await page.getByRole("button", { name: "Decrypt secrets and disable vault", exact: true }).click();
+		const disable = page.getByRole("button", { name: "Decrypt secrets and disable vault", exact: true });
+		const question = page.getByRole("alertdialog", {
+			name: "Decrypt your secrets and disable the vault?",
+			exact: true,
+		});
+		await disable.click();
+		await question.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(question).toHaveCount(0);
+		await expect(disable).toBeVisible();
+		expect(requests).toBe(0);
+
+		await disable.click();
+		await question.getByRole("button", { name: "Decrypt secrets and disable vault", exact: true }).click();
 
 		await expect(page.getByText("The vault is off. Restart Antre to finish.", { exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Decrypt secrets and disable vault", exact: true })).toHaveCount(0);
@@ -95,8 +109,9 @@ test.describe("Encryption page", () => {
 
 		await navigateAndWait(page, "/settings/vault");
 		await waitForWsConnected(page);
-		const byPassword = page.locator("form").filter({ has: page.getByText("Unlock with password", { exact: true }) });
-		const byKey = page.locator("form").filter({ has: page.getByText("Unlock with recovery key", { exact: true }) });
+		const byPassword = page.locator("form").filter({ has: page.getByLabel("Your password", { exact: true }) });
+		const byKey = page.locator("form").filter({ has: page.getByLabel("Recovery key", { exact: true }) });
+		await page.getByText("Unlock with recovery key", { exact: true }).click();
 
 		await expect(byPassword.getByRole("button", { name: "Unlock", exact: true })).toBeDisabled();
 		await byPassword.getByLabel("Your password", { exact: true }).fill("not-the-password");
@@ -104,7 +119,7 @@ test.describe("Encryption page", () => {
 		await expect(byPassword.getByRole("button", { name: "Unlocking…", exact: true })).toBeVisible();
 		await expect(byKey.getByRole("button", { name: "Unlock", exact: true })).toBeVisible();
 		refuse();
-		await expect(byPassword.getByRole("alert")).toHaveText("wrong password");
+		await expect(byPassword.getByRole("alert")).toHaveText("This password is not right.");
 		await expect(byKey.getByRole("alert")).toHaveCount(0);
 
 		await byKey.getByLabel("Recovery key", { exact: true }).fill("ABCD-EFGH");

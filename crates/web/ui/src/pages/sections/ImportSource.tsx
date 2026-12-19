@@ -114,7 +114,7 @@ export function ImportSource<Scan extends { detected?: boolean }, Key extends st
 		sendRpc<Scan>(detectMethod, {}).then((res) => {
 			if (cancelled) return;
 			if (res?.ok) setScan(res.payload ?? null);
-			else setError(t("settings:importer.scanFailed", { product }));
+			else setError(`${t("settings:importer.scanFailed", { product })}\n${res?.error?.serverMessage ?? ""}`.trim());
 			setLoading(false);
 		});
 		return () => {
@@ -129,7 +129,7 @@ export function ImportSource<Scan extends { detected?: boolean }, Key extends st
 		sendRpc<ImportReport>(importMethod, selection).then((res) => {
 			setImporting(false);
 			if (res?.ok) setReport(res.payload ?? {});
-			else setError(res?.error?.message || t("settings:importer.failed"));
+			else setError(res?.error?.serverMessage || res?.error?.message || t("settings:importer.failed"));
 		});
 	}
 

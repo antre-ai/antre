@@ -126,9 +126,9 @@ function deliveryItems(delivery: DeliveryStats[]): KeyValueItem[] {
 	}
 	return delivery.map((stats) => {
 		const failures = t("settings:instrumentation.failures", {
-			drops: stats.dropped_queue_full,
-			failed: stats.dropped_failed,
-			retries: stats.retries,
+			drops: formatNumber(stats.dropped_queue_full),
+			failed: formatNumber(stats.dropped_failed),
+			retries: formatNumber(stats.retries),
 		});
 		const latest = stats.last_error
 			? t("settings:instrumentation.latestWithError", {
@@ -140,11 +140,20 @@ function deliveryItems(delivery: DeliveryStats[]): KeyValueItem[] {
 		return {
 			label: deliveryLabel(stats.name),
 			value: explained(
-				t("settings:instrumentation.deliveryCounts", { accepted: stats.accepted, delivered: stats.delivered }),
+				t("settings:instrumentation.deliveryCounts", {
+					accepted: formatNumber(stats.accepted),
+					delivered: formatNumber(stats.delivered),
+				}),
 				`${failures}. ${latest}`,
 			),
 		};
 	});
+}
+
+function StateBadge({ enabled, running }: { enabled: boolean; running: boolean }): VNode {
+	if (running) return <Badge tone="ok">{t("crons:jobs.statusRunning")}</Badge>;
+	if (enabled) return <Badge tone="error">{t("settings:instrumentation.notRunning")}</Badge>;
+	return <Badge>{t("settings:memory.off")}</Badge>;
 }
 
 interface BackendCardProps {
@@ -159,19 +168,7 @@ interface BackendCardProps {
 
 function BackendCard({ title, purpose, enabled, running, skippedReason, facts, children }: BackendCardProps): VNode {
 	return (
-		<Card
-			title={title}
-			meta={purpose}
-			actions={
-				running ? (
-					<Badge tone="ok">{t("crons:jobs.statusRunning")}</Badge>
-				) : enabled ? (
-					<Badge tone="error">{t("settings:instrumentation.notRunning")}</Badge>
-				) : (
-					<Badge>{t("settings:memory.off")}</Badge>
-				)
-			}
-		>
+		<Card title={title} meta={purpose} actions={<StateBadge enabled={enabled} running={running} />}>
 			{skippedReason ? (
 				<Notice tone="error">{t("settings:instrumentation.didNotStart", { reason: skippedReason })}</Notice>
 			) : null}
@@ -225,7 +222,7 @@ function Backends({ config, status, testing, outcome, onTestLangfuse }: Backends
 					{ label: t("settings:instrumentation.publicKey"), value: config.langfuse.public_key || notSet },
 					{
 						label: t("channels:nostr.secretKey"),
-						value: config.langfuse.secret_key_set ? t("common:status.configured") : notSet,
+						value: config.langfuse.secret_key_set ? t("settings:instrumentation.set") : notSet,
 					},
 					{ label: t("settings:instrumentation.captures"), value: captures },
 				]}
@@ -272,7 +269,7 @@ function Backends({ config, status, testing, outcome, onTestLangfuse }: Backends
 					{
 						label: t("settings:voice.apiKeyLabel"),
 						value: config.datadog.api_key_set
-							? t("common:status.configured")
+							? t("settings:instrumentation.set")
 							: explained(notSet, t("settings:instrumentation.noAgentKey")),
 					},
 					{ label: t("settings:instrumentation.sends"), value: t(CONTENT_LABEL_KEYS[config.datadog.content]) },
@@ -296,7 +293,7 @@ export function InstrumentationSection(): VNode {
 		sendRpc<InstrumentationStatus>("instrumentation.status", {})
 			.then((res) => {
 				if (res.payload) setStatus(res.payload);
-				else setError(res.error?.message ?? t("common:errors.instrumentationLoadFailed"));
+				else setError(res.error?.serverMessage ?? res.error?.message ?? t("common:errors.instrumentationLoadFailed"));
 			})
 			.catch((e: Error) => setError(e.message))
 			.finally(() => {
@@ -314,7 +311,11 @@ export function InstrumentationSection(): VNode {
 				if (res.payload?.ok) setOutcome({ success: t("settings:instrumentation.langfuseOk") });
 				else
 					setOutcome({
-						error: res.payload?.error ?? res.error?.message ?? t("common:errors.connectionTestFailed"),
+						error:
+							res.payload?.error ??
+							res.error?.serverMessage ??
+							res.error?.message ??
+							t("common:errors.connectionTestFailed"),
 					});
 			})
 			.catch((e: Error) => setOutcome({ error: e.message }))
@@ -340,21 +341,12 @@ export function InstrumentationSection(): VNode {
 			{config.enabled ? null : <Notice tone="neutral">{t("settings:instrumentation.off")}</Notice>}
 			{error ? <Notice tone="error">{error}</Notice> : null}
 
-			<Card title={t("settings:instrumentation.whatReceives")}>
-				<p className="text-body">{t("settings:instrumentation.whatReceivesText")}</p>
-			</Card>
-
-			<Card title={t("settings:memory.statusHeading")}>
+			<Card
+				title={t("settings:memory.statusHeading")}
+				actions={<StateBadge enabled={config.enabled} running={status.active} />}
+			>
 				<KeyValue
 					items={[
-						{
-							label: t("settings:instrumentation.active"),
-							value: status.active ? t("common:status.yes") : t("common:status.no"),
-						},
-						{
-							label: t("settings:instrumentation.backends"),
-							value: status.backends.length > 0 ? status.backends.join(", ") : t("settings:memory.modelNone"),
-						},
 						{ label: t("settings:nav.items.environment"), value: config.environment },
 						{
 							label: t("settings:instrumentation.sampleRate"),
@@ -364,6 +356,10 @@ export function InstrumentationSection(): VNode {
 						...deliveryItems(status.delivery),
 					]}
 				/>
+			</Card>
+
+			<Card title={t("settings:instrumentation.whatReceives")}>
+				<p className="text-body">{t("settings:instrumentation.whatReceivesText")}</p>
 			</Card>
 
 			<Backends config={config} status={status} testing={testing} outcome={outcome} onTestLangfuse={onTestLangfuse} />

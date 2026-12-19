@@ -15,7 +15,7 @@ async function generateSshKey(page) {
 	const suffix = Date.now().toString().slice(-6);
 	const keyName = `e2e-clipboard-${suffix}`;
 	await page.getByPlaceholder("production-box").fill(keyName);
-	await page.getByRole("button", { name: "Generate", exact: true }).click();
+	await page.getByRole("button", { name: "Generate key", exact: true }).click();
 	await expect(page.getByRole("listitem").filter({ hasText: keyName })).toBeVisible({
 		timeout: 15_000,
 	});

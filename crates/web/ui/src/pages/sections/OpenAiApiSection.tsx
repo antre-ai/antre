@@ -21,11 +21,14 @@ import { SelectField } from "../../components/ui/Select";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { Table } from "../../components/ui/Table";
 import { TextAreaField } from "../../components/ui/Textarea";
+import { confirmAction } from "../../confirm";
 import { formatNumber } from "../../format";
+import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";
 import { rerender } from "./_shared";
 import { SecretShownOnce } from "./SecretShownOnce";
 import { SectionPage } from "./SectionPage";
+import { UtcTime } from "./UtcTime";
 
 type AgentTools = "trusted" | "public" | "none";
 
@@ -81,7 +84,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 		headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
 	});
 	const body = (await response.json().catch(() => ({}))) as T & { error?: string };
-	if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`);
+	if (!response.ok) throw new Error(localizedApiErrorMessage(body, `HTTP ${response.status}`));
 	return body;
 }
 
@@ -124,6 +127,26 @@ interface SettingsFormProps {
 	onSaved: (settings: OpenAiApiSettings) => void;
 }
 
+interface Refusal {
+	field: "origins" | "timeout" | null;
+	text: string;
+}
+
+/** The server starts with the setting it refuses: "allowed_origins[0]: …". */
+function readRefusal(message: string, origins: string[]): Refusal {
+	const index = /^allowed_origins\[(\d+)\]/.exec(message)?.[1];
+	if (index) {
+		const origin = origins[Number(index)];
+		const text =
+			origin === "*" ? t("settings:openaiApi.originWildcard") : t("settings:openaiApi.originInvalid", { origin });
+		return { field: "origins", text };
+	}
+	if (message.startsWith("agent_timeout_secs")) {
+		return { field: "timeout", text: t("settings:openaiApi.agentTimeoutTooShort") };
+	}
+	return { field: null, text: message };
+}
+
 function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 	const [enabled, setEnabled] = useState(settings.enabled);
 	const [rpm, setRpm] = useState(String(settings.requests_per_minute));
@@ -131,12 +154,13 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 	const [tools, setTools] = useState<AgentTools>(settings.agent_tools);
 	const [origins, setOrigins] = useState(settings.allowed_origins.join("\n"));
 	const save = useSaveState();
+	const [refusal, setRefusal] = useState<Refusal | null>(null);
 	const baseUrl = `${window.location.origin}/v1`;
 
 	function onSave(event: Event): void {
 		event.preventDefault();
 		save.setSaving(true);
-		save.setError(null);
+		setRefusal(null);
 		const body = {
 			enabled,
 			requests_per_minute: Number.parseInt(rpm, 10) || 0,
@@ -152,12 +176,15 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 				onSaved(saved);
 				save.flashSaved();
 			})
-			.catch((error: Error) => save.setError(error.message))
+			.catch((error: Error) => setRefusal(readRefusal(error.message, body.allowed_origins)))
 			.finally(() => {
 				save.setSaving(false);
 				rerender();
 			});
 	}
+
+	const errorOf = (field: Refusal["field"]): string | undefined =>
+		refusal?.field === field ? refusal.text : undefined;
 
 	return (
 		<Section title={t("settings:openaiApi.endpointHeading")}>
@@ -183,8 +210,9 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 				<TextField
 					id="openai-api-timeout"
 					label={t("settings:openaiApi.agentTimeout")}
+					error={errorOf("timeout")}
 					type="number"
-					min={0}
+					min={1}
 					value={timeout}
 					onInput={setTimeoutSecs}
 				/>
@@ -204,6 +232,7 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 					id="openai-api-origins"
 					label={t("settings:openaiApi.allowedOrigins")}
 					hint={t("settings:openaiApi.allowedOriginsHelp")}
+					error={errorOf("origins")}
 					placeholder="https://app.example.com"
 					mono
 					value={origins}
@@ -211,7 +240,7 @@ function SettingsForm({ settings, onSaved }: SettingsFormProps): VNode {
 				/>
 				<Actions>
 					<SaveButton type="submit" saving={save.saving} saved={save.saved} />
-					<FormMessage error={save.error} />
+					<FormMessage error={errorOf(null)} />
 				</Actions>
 			</form>
 		</Section>
@@ -327,10 +356,11 @@ interface KeyRowProps {
 	apiKey: OpenAiKey;
 	agents: AgentOption[];
 	usageDays: number;
-	onRevoke: (id: number) => void;
+	busy: boolean;
+	onRevoke: () => void;
 }
 
-function KeyRow({ apiKey, agents, usageDays, onRevoke }: KeyRowProps): VNode {
+function KeyRow({ apiKey, agents, usageDays, busy, onRevoke }: KeyRowProps): VNode {
 	const sum = totals(apiKey.usage);
 	return (
 		<ListRow
@@ -344,7 +374,7 @@ function KeyRow({ apiKey, agents, usageDays, onRevoke }: KeyRowProps): VNode {
 				<>
 					<span className="font-code">{apiKey.key_prefix}…</span>
 					{" · "}
-					<time dateTime={apiKey.created_at}>{apiKey.created_at}</time>
+					<UtcTime value={apiKey.created_at} />
 					{" · "}
 					<span data-testid="openai-key-usage">
 						{t("settings:openaiApi.usageSummary", {
@@ -357,7 +387,7 @@ function KeyRow({ apiKey, agents, usageDays, onRevoke }: KeyRowProps): VNode {
 				</>
 			}
 			actions={
-				<Button variant="danger" size="sm" onClick={() => onRevoke(apiKey.id)}>
+				<Button variant="danger" size="sm" busy={busy} onClick={onRevoke}>
 					{t("settings:openaiApi.revoke")}
 				</Button>
 			}
@@ -419,6 +449,7 @@ export function OpenAiApiSection(): VNode {
 	const [keys, setKeys] = useState<KeysPayload | null>(null);
 	const [created, setCreated] = useState<CreatedKey | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [revoking, setRevoking] = useState<number | null>(null);
 
 	function loadKeys(): Promise<void> {
 		return requestJson<KeysPayload>("/api/openai-api/keys").then((payload) => {
@@ -434,17 +465,24 @@ export function OpenAiApiSection(): VNode {
 			.finally(rerender);
 	}, []);
 
-	function onRevoke(id: number): void {
+	async function onRevoke(apiKey: OpenAiKey): Promise<void> {
+		const answer = await confirmAction({
+			title: t("settings:security.apiKeyRevokeConfirm", { name: apiKey.label }),
+			text: t("settings:security.apiKeyRevokeConfirmText"),
+			confirmLabel: t("settings:security.apiKeyRevokeAction"),
+			tone: "danger",
+		});
+		if (!answer) return;
 		setError(null);
-		requestJson<{ ok: boolean }>(`/api/openai-api/keys/${id}`, { method: "DELETE" })
-			.then(() => {
-				if (created?.id === id) setCreated(null);
-				return loadKeys();
-			})
-			.catch((e: Error) => {
-				setError(e.message);
-				rerender();
-			});
+		setRevoking(apiKey.id);
+		try {
+			await requestJson<{ ok: boolean }>(`/api/openai-api/keys/${apiKey.id}`, { method: "DELETE" });
+			setCreated((shown) => (shown?.id === apiKey.id ? null : shown));
+			await loadKeys();
+		} catch (failure) {
+			setError(failure instanceof Error ? failure.message : String(failure));
+		}
+		setRevoking(null);
 	}
 
 	const title = t("settings:openaiApi.title");
@@ -466,6 +504,7 @@ export function OpenAiApiSection(): VNode {
 						title={t("settings:openaiApi.copyWarning")}
 						label={t("settings:openaiApi.newKey")}
 						secret={created.key}
+						onClose={() => setCreated(null)}
 						data-testid="openai-new-key"
 					/>
 				) : null}
@@ -477,7 +516,8 @@ export function OpenAiApiSection(): VNode {
 								apiKey={apiKey}
 								agents={keys.agents}
 								usageDays={keys.usage_days}
-								onRevoke={onRevoke}
+								busy={revoking === apiKey.id}
+								onRevoke={() => void onRevoke(apiKey)}
 							/>
 						))}
 					</List>

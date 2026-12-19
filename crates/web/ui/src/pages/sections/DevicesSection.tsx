@@ -14,17 +14,13 @@ import { ApproveDevice } from "../../pairing/ApproveDevice";
 import { type DeviceSession, pairingApi } from "../../pairing/api";
 import { ConnectDevice } from "../../pairing/ConnectDevice";
 import { SectionPage } from "./SectionPage";
+import { UtcTime } from "./UtcTime";
 
 const LIST_REFRESH_MS = 5000;
 
 /** `?approve=CODE`, set by the QR code a new device shows. */
 function approveCodeFromUrl(): string {
 	return new URLSearchParams(window.location.search).get("approve") || "";
-}
-
-/** The server writes "2026-12-19 02:35:11", in UTC. */
-function UtcTime({ value }: { value: string }): VNode {
-	return <time dateTime={`${value.replace(" ", "T")}Z`}>{value}</time>;
 }
 
 export function DevicesSection(): VNode {

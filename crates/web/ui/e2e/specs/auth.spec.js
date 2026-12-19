@@ -286,7 +286,7 @@ test.describe("Authentication", () => {
 		await expect(page.getByRole("heading", { name: "Danger zone", exact: true })).toBeVisible();
 		await expect(
 			page.getByText(
-				"If you know what you're doing, you can fully disable authentication. Anyone with network access will be able to access antre and your computer. This removes your password, all passkeys, all API keys, and all sessions.",
+				"If you know what you're doing, you can fully disable authentication. Anyone with network access will be able to access Antre and your computer. This removes your password, all passkeys, all API keys, and all sessions.",
 				{ exact: true },
 			),
 		).toBeVisible();
@@ -465,11 +465,11 @@ test.describe("Authentication", () => {
 		});
 		await expect(page.getByRole("heading", { name: "Authentification", exact: true })).toBeVisible();
 		await expect(
-			page.getByText("Coffre-fort initialisé : conservez cette clé de récupération", { exact: true }),
+			page.getByText("Coffre initialisé\u00a0: conservez cette clé de récupération", { exact: true }),
 		).toBeVisible();
 		await expect(
 			page.getByText(
-				"Cette clé ne sera plus affichée. Vous en aurez besoin pour déverrouiller le coffre-fort si vous oubliez votre mot de passe.",
+				"Cette clé ne sera plus affichée. Vous en aurez besoin pour déverrouiller le coffre si vous oubliez votre mot de passe.",
 				{ exact: true },
 			),
 		).toBeVisible();

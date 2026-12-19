@@ -256,7 +256,8 @@ password differs from the login password or when recovering with the key.
 ## Disabling The Vault
 
 Use **Settings > Encryption > Disable encryption at rest** to opt out of the
-vault while keeping password login. Antre decrypts all known vault-backed data
+vault while keeping password login. The page asks you to confirm first: your
+secrets go back to plaintext on disk. Antre decrypts all known vault-backed data
 before writing `auth.vault_enabled = false`; if any decrypt step fails, the flag
 is not changed.
 
@@ -356,8 +357,8 @@ on restart and unlocks on login.
 | **Sealed** | Amber ("Locked") | Log in or unlock below to access your encrypted keys. |
 | **Uninitialized** | Gray ("Off") | Set a password, or initialize the vault if password authentication already exists. |
 
-When the vault is **sealed**, the page shows two unlock forms, each in its
-own card: one for the password and one for the recovery key. Submitting calls
+When the vault is **sealed**, the page asks for the password. The form for the
+recovery key is folded under **Unlock with recovery key**. Submitting calls
 `POST /api/auth/vault/unlock` or `POST /api/auth/vault/recovery`, then
 refreshes gon data to update the status badge.
 

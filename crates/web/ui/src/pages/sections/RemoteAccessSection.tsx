@@ -2,8 +2,12 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { Button } from "../../components/ui/Button";
+import { Notice } from "../../components/ui/Notice";
 import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import { t } from "../../i18n";
+import { navigate } from "../../router";
+import { settingsPath } from "../../routes";
 import { NetbirdCard } from "./remote/NetbirdCard";
 import { modeLabel } from "./remote/RemoteParts";
 import { type NetbirdStatus, type RemoteMode, type TailscaleStatus, useMesh, useTunnel } from "./remote/remote-status";
@@ -23,20 +27,34 @@ export function cloneHidden(id: string): HTMLElement | null {
 
 type ProviderId = "tailscale" | "netbird" | "ngrok" | "cloudflare";
 
-/** True when visitors have to sign in: without a password, anyone who finds the address gets the setup page. */
-function useAuthReady(): boolean {
-	const [ready, setReady] = useState(false);
+/** False when nothing asks visitors who they are: they get the setup page. Null until it is known. */
+function useAuthReady(): boolean | null {
+	const [ready, setReady] = useState<boolean | null>(null);
 	useEffect(() => {
 		fetch("/api/auth/status")
 			.then((response) => (response.ok ? response.json() : null))
-			.then((auth: { auth_disabled?: boolean; has_password?: boolean } | null) => {
-				if (auth) setReady(!auth.auth_disabled && auth.has_password === true);
+			.then((auth: { auth_disabled?: boolean; setup_complete?: boolean } | null) => {
+				setReady(auth !== null && !auth.auth_disabled && auth.setup_complete === true);
 			})
-			.catch(() => {
-				/* the warnings stay: better one too many */
-			});
+			.catch(() => setReady(false));
 	}, []);
 	return ready;
+}
+
+function NoSignInNotice({ exposed }: { exposed: boolean }): VNode {
+	return (
+		<Notice
+			tone={exposed ? "warn" : "info"}
+			title={t("settings:remote.noSignIn")}
+			actions={
+				<Button size="sm" onClick={() => navigate(settingsPath("security"))}>
+					{t("common:banners.setupAuthentication")}
+				</Button>
+			}
+		>
+			{exposed ? t("settings:remote.noSignInExposed") : t("settings:remote.noSignInYet")}
+		</Notice>
+	);
 }
 
 function activeMode(mode: RemoteMode): string | undefined {
@@ -69,18 +87,24 @@ export function RemoteAccessSection(): VNode {
 		failed: t("onboarding:remote.cloudflareFailed"),
 	});
 
+	const exposed =
+		tailscale.mode !== "off" ||
+		netbird.mode !== "off" ||
+		ngrok.status?.enabled === true ||
+		cloudflare.status?.enabled === true;
 	const on = t("settings:remote.tabOn");
 	const cards: Record<ProviderId, () => VNode> = {
-		tailscale: () => <TailscaleCard tailscale={tailscale} authReady={authReady} />,
-		netbird: () => <NetbirdCard netbird={netbird} authReady={authReady} />,
-		ngrok: () => <NgrokCard tunnel={ngrok} authReady={authReady} />,
-		cloudflare: () => <CloudflareCard tunnel={cloudflare} authReady={authReady} />,
+		tailscale: () => <TailscaleCard tailscale={tailscale} />,
+		netbird: () => <NetbirdCard netbird={netbird} />,
+		ngrok: () => <NgrokCard tunnel={ngrok} />,
+		cloudflare: () => <CloudflareCard tunnel={cloudflare} />,
 	};
 
 	return (
-		<SectionPage title={t("onboarding:remote.title")} subtitle={t("settings:remote.intro")} width="narrow">
+		<SectionPage title={t("settings:nav.items.remote-access")} subtitle={t("settings:remote.intro")} width="narrow">
+			{authReady === false ? <NoSignInNotice exposed={exposed} /> : null}
 			<TabBar
-				label={t("onboarding:remote.title")}
+				label={t("settings:nav.items.remote-access")}
 				idBase="remote"
 				tabs={[
 					{ id: "tailscale", label: t("settings:tailscale.title"), count: activeMode(tailscale.mode) },

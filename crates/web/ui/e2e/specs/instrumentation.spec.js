@@ -55,7 +55,7 @@ test.describe("Instrumentation settings", () => {
 		await navigateAndWait(page, "/settings/instrumentation");
 
 		await expect(page.getByText("Delivery", { exact: true })).toBeVisible();
-		await expect(page.getByText("no exporters running", { exact: true })).toBeVisible();
+		await expect(page.getByText("No exporter running", { exact: true })).toBeVisible();
 	});
 
 	test("status RPC never returns the secret key", async ({ page }) => {

@@ -40,16 +40,16 @@ test.describe("Remote access", () => {
 
 		await navigateAndWait(page, "/settings/remote-access");
 		const modes = page.getByRole("radiogroup", { name: "Mode", exact: true });
-		await expect(modes.getByRole("radio", { name: "Off", exact: true })).toBeChecked();
-		await modes.getByRole("radio", { name: "Off", exact: true }).focus();
+		await expect(modes.getByRole("radio", { name: /^Off/ })).toBeChecked();
+		await modes.getByRole("radio", { name: /^Off/ }).focus();
 		await page.keyboard.press("ArrowRight");
 		await page.keyboard.press("ArrowRight");
-		await expect(modes.getByRole("radio", { name: "Funnel", exact: true })).toBeFocused();
-		await expect(modes.getByRole("radio", { name: "Off", exact: true })).toBeChecked();
+		await expect(modes.getByRole("radio", { name: /^Funnel/ })).toBeFocused();
+		await expect(modes.getByRole("radio", { name: /^Off/ })).toBeChecked();
 		expect(requested).toEqual([]);
 
-		await modes.getByRole("radio", { name: "Serve", exact: true }).click();
-		await expect(modes.getByRole("radio", { name: "Serve", exact: true })).toBeChecked();
+		await modes.getByRole("radio", { name: /^Serve/ }).click();
+		await expect(modes.getByRole("radio", { name: /^Serve/ })).toBeChecked();
 		await expect(page.getByRole("tab", { name: /Tailscale/ })).toContainText("Serve");
 		await expect(page.getByRole("link", { name: /antre-box/ })).toHaveAttribute(
 			"href",
@@ -59,15 +59,83 @@ test.describe("Remote access", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	for (const { tab, path, host, refusal } of [
-		{ tab: /ngrok/, path: "ngrok", host: "Reserved domain", refusal: "ngrok requires an authtoken" },
-		{ tab: /Cloudflare/, path: "cloudflare-tunnel", host: "Hostname", refusal: "Cloudflare Tunnel requires a token" },
+	test("Funnel says what it opens, and asks before it opens it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const statuses = await mockStatuses(page);
+		const requested = [];
+		await page.route("**/api/tailscale/configure", (route) => {
+			const { mode } = route.request().postDataJSON();
+			requested.push(mode);
+			statuses.tailscale = { ...TAILSCALE, mode };
+			return route.fulfill({ json: { ok: true } });
+		});
+
+		await navigateAndWait(page, "/settings/remote-access");
+		const funnel = page.getByRole("radio", { name: /^Funnel/ });
+		await expect(funnel).toContainText("HTTPS for anyone on the internet.");
+		await funnel.click();
+		const question = page.getByRole("alertdialog", { name: "Open Antre to the internet with Funnel?", exact: true });
+		await question.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(question).toHaveCount(0);
+		await expect(page.getByRole("radio", { name: /^Off/ })).toBeChecked();
+		expect(requested).toEqual([]);
+
+		await funnel.click();
+		await question.getByRole("button", { name: "Enable Funnel", exact: true }).click();
+		await expect(funnel).toBeChecked();
+		await expect(page.getByRole("tab", { name: /Tailscale/ })).toContainText("Funnel");
+		expect(requested).toEqual(["funnel"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("one notice, above the tabs, when nobody can sign in", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const statuses = await mockStatuses(page);
+		await page.route("**/api/auth/status", async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...(await response.json()), ...statuses.auth } });
+		});
+		statuses.auth = { auth_disabled: false, setup_complete: false, has_password: false };
+
+		await navigateAndWait(page, "/settings/remote-access");
+		const notice = page.getByText("Nobody can sign in from outside yet", { exact: true });
+		await expect(notice).toHaveCount(1);
+		await page.getByRole("tab", { name: /ngrok/ }).click();
+		await expect(notice).toHaveCount(1);
+		await page.getByRole("button", { name: "Set up authentication", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/security$/);
+
+		// A passkey alone is enough to sign in.
+		statuses.auth = { auth_disabled: false, setup_complete: true, has_password: false };
+		await navigateAndWait(page, "/settings/remote-access");
+		await expect(page.getByRole("radio", { name: /^Off/ })).toBeChecked();
+		await expect(notice).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	for (const { tab, path, host, code, refusal, shown } of [
+		{
+			tab: /ngrok/,
+			path: "ngrok",
+			host: "Reserved domain",
+			code: "NGROK_CONFIG_INVALID",
+			refusal: "ngrok requires an authtoken in config",
+			shown: "Paste your ngrok authtoken first.",
+		},
+		{
+			tab: /Cloudflare/,
+			path: "cloudflare-tunnel",
+			host: "Hostname",
+			code: "CLOUDFLARE_TUNNEL_APPLY_FAILED",
+			refusal: "cloudflared exited early",
+			shown: "cloudflared exited early",
+		},
 	]) {
 		test(`${path}: a refused change says why and keeps the form`, async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
 			await mockStatuses(page);
 			await page.route(`**/api/${path}/config`, (route) =>
-				route.fulfill({ status: 400, json: { code: "CONFIG_INVALID", error: refusal } }),
+				route.fulfill({ status: 400, json: { code, error: refusal } }),
 			);
 
 			await navigateAndWait(page, "/settings/remote-access");
@@ -75,7 +143,7 @@ test.describe("Remote access", () => {
 			await page.getByLabel(host, { exact: true }).fill("antre.example.com");
 			await page.getByRole("button", { name: /^Enable/ }).click();
 
-			await expect(page.getByRole("alert")).toHaveText(refusal);
+			await expect(page.getByRole("alert")).toHaveText(shown);
 			await expect(page.getByLabel(host, { exact: true })).toHaveValue("antre.example.com");
 			// The server refused: the page must not claim that the tunnel is on.
 			await expect(page.getByRole("button", { name: /^Enable/ })).toBeVisible();
@@ -106,7 +174,7 @@ test.describe("Remote access", () => {
 
 		await page.getByRole("button", { name: "Save ngrok settings", exact: true }).click();
 		await expect(page.getByText("ngrok settings applied.", { exact: true })).toBeVisible();
-		await expect(page.getByText("No authtoken configured yet", { exact: true })).toBeVisible();
+		await expect(page.getByText("No authtoken yet", { exact: true })).toBeVisible();
 		expect(saved).toEqual([{ enabled: false, authtoken: "", clear_authtoken: true, domain: "" }]);
 		expect(pageErrors).toEqual([]);
 	});
@@ -116,12 +184,15 @@ test.describe("Remote access", () => {
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 		await mockStatuses(page);
 		await navigateAndWait(page, "/settings/remote-access");
-		await expect(page.getByRole("radio", { name: "Désactivé", exact: true })).toBeChecked();
+		await expect(page.getByRole("radio", { name: /^Désactivé/ })).toBeChecked();
 		await page.getByRole("tab", { name: /NetBird/ }).click();
 		await expect(page.getByRole("link", { name: "Installer NetBird", exact: true })).toHaveAttribute(
 			"href",
 			"https://docs.netbird.io/how-to/installation",
 		);
+		await page.getByRole("tab", { name: /Tailscale/ }).click();
+		await page.getByRole("radio", { name: /^Funnel/ }).click();
+		await expect(page.getByRole("alertdialog")).toHaveAccessibleName("Ouvrir Antre à Internet avec Funnel\u00a0?");
 		expect(pageErrors).toEqual([]);
 	});
 });

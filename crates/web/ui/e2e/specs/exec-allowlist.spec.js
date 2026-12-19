@@ -303,7 +303,13 @@ test.describe("Exec allowlist", () => {
 		await expect(list.getByText("cargo build", { exact: true })).toBeVisible();
 		await expect(list.getByText("Pattern: covers every command starting with this text")).toHaveCount(1);
 
+		const question = page.getByRole("alertdialog");
 		await page.getByRole("button", { name: "Revoke git *" }).click();
+		await question.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(question).toHaveCount(0);
+		expect(await rpcCalls(page, "exec.allowlist.remove")).toEqual([]);
+		await page.getByRole("button", { name: "Revoke git *" }).click();
+		await question.getByRole("button", { name: "Revoke", exact: true }).click();
 		await expect(list.getByText("git *", { exact: true })).toHaveCount(0);
 		await expect(list.getByText("cargo build", { exact: true })).toBeVisible();
 		expect(await rpcCalls(page, "exec.allowlist.remove")).toEqual([
@@ -311,6 +317,7 @@ test.describe("Exec allowlist", () => {
 		]);
 
 		await page.getByRole("button", { name: "Revoke cargo build" }).click();
+		await question.getByRole("button", { name: "Revoke", exact: true }).click();
 		await expect(page.getByText("No always-allowed commands.", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});

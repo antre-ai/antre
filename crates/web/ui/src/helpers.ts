@@ -236,29 +236,26 @@ export function sendRpc<T = unknown>(
 	return nextConnection().then(() => request<T>(method, params, timeoutMs));
 }
 
+/** What every route that needs the vault answers while it is locked: the one refusal without a code. */
+export const VAULT_SEALED = "vault is sealed";
+
+/** The text of an error code, or "" when no locale has it: the sentence of the server is then the one to show. */
+function translatedCode(code: string | null | undefined): string {
+	const key = `errors:codes.${code}`;
+	return code && hasTranslation(key) ? t(key) : "";
+}
+
 export function localizedRpcErrorMessage(error: RpcErrorObj | null | undefined): string {
 	if (!error) return t("errors:generic.title");
-	if (error.code) {
-		const key = `errors:codes.${error.code}`;
-		const translated = t(key);
-		if (translated && translated !== key) {
-			return translated;
-		}
-	}
-	return error.message || t("errors:generic.title");
+	return translatedCode(error.code) || error.message || t("errors:generic.title");
 }
 
 export function localizedApiErrorMessage(payload: ApiPayload | null | undefined, fallbackMessage?: string): string {
 	if (payload && typeof payload.error === "object") {
 		return localizedRpcErrorMessage(payload.error);
 	}
-	if (payload?.code) {
-		const key = `errors:codes.${payload.code}`;
-		const translated = t(key);
-		if (translated && translated !== key) {
-			return translated;
-		}
-	}
+	const translated = translatedCode(payload?.error === VAULT_SEALED ? "VAULT_SEALED" : payload?.code);
+	if (translated) return translated;
 	if (payload && typeof payload.error === "string" && payload.error.trim()) {
 		return payload.error;
 	}

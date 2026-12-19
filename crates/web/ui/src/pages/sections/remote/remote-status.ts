@@ -1,9 +1,16 @@
 // Reads and changes the four ways to reach Antre from outside.
 
 import { useEffect, useState } from "preact/hooks";
+import { serverText } from "../../../server-text";
 
 interface Answer {
 	error?: string;
+	code?: string;
+}
+
+/** Why a change was refused. Only a missing token has a text of its own: the tools know the rest better. */
+function refusal({ code, error }: Answer, failed: string): string {
+	return serverText(`settings:remote.refusals.${code}`, error) || failed;
 }
 
 async function post<Body extends Answer>(url: string, body: object): Promise<{ ok: boolean; data: Body }> {
@@ -114,7 +121,7 @@ export function useMesh<Status extends MeshStatus>(provider: "tailscale" | "netb
 		try {
 			const { ok, data } = await post(`/api/${provider}/configure`, { mode });
 			if (ok) await reader.refresh();
-			else setError(data.error || texts.failed);
+			else setError(refusal(data, texts.failed));
 		} catch (failure) {
 			setError((failure as Error).message);
 		} finally {
@@ -200,7 +207,7 @@ export function useTunnel({ path, tokenField, hostField, notBuilt, failed }: Tun
 				await reader.refresh();
 			}
 			if (ok) setSaved(success);
-			else setSaveError(data.error || failed);
+			else setSaveError(refusal(data, failed));
 		} catch (error) {
 			setSaveError((error as Error).message);
 		} finally {

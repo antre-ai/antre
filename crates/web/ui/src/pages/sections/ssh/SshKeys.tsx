@@ -41,7 +41,7 @@ interface SshKeysProps {
 	busyAction: string;
 	onGenerate: () => void;
 	onImport: () => void;
-	onDelete: (id: number) => void;
+	onDelete: (entry: SshKeyEntry) => void;
 }
 
 type GenerateFormProps = Pick<SshKeysProps, "drafts" | "onChange" | "busyAction" | "onGenerate">;
@@ -116,6 +116,7 @@ function ImportForm({ drafts, onChange, busyAction, onImport }: ImportFormProps)
 				<TextField
 					type="password"
 					label={t("settings:ssh.passphrase")}
+					hint={t("settings:ssh.passphraseHint")}
 					value={toImport.passphrase}
 					onInput={(passphrase) => change({ passphrase })}
 				/>
@@ -153,7 +154,7 @@ function KeyRow({ entry, busyAction, onDelete }: KeyRowProps): VNode {
 						size="sm"
 						busy={deleting}
 						disabledReason={usedBy > 0 ? t("settings:ssh.keyInUse") : undefined}
-						onClick={() => onDelete(entry.id)}
+						onClick={() => onDelete(entry)}
 					>
 						{deleting ? t("settings:ssh.deleting") : t("common:actions.delete")}
 					</Button>
@@ -174,12 +175,6 @@ export function SshKeys(props: SshKeysProps): VNode {
 	const { drafts, onChange, keys, loading, busyAction, onGenerate, onImport, onDelete } = props;
 	return (
 		<>
-			<p className="text-caption text-ink-muted">{t("settings:ssh.keysIntro")}</p>
-			<Notice tone="neutral">
-				<RichText text={t("settings:ssh.flow")} />
-			</Notice>
-			<GenerateForm {...{ drafts, onChange, busyAction, onGenerate }} />
-			<ImportForm {...{ drafts, onChange, busyAction, onImport }} />
 			{loading ? (
 				<Loading label={t("settings:ssh.loadingKeys")} />
 			) : keys.length === 0 ? (
@@ -191,6 +186,11 @@ export function SshKeys(props: SshKeysProps): VNode {
 					))}
 				</List>
 			)}
+			<Notice tone="neutral">
+				<RichText text={t("settings:ssh.flow")} />
+			</Notice>
+			<GenerateForm {...{ drafts, onChange, busyAction, onGenerate }} />
+			<ImportForm {...{ drafts, onChange, busyAction, onImport }} />
 		</>
 	);
 }

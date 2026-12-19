@@ -5,27 +5,40 @@ import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge, type Tone } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
-import { Card } from "../../components/ui/Card";
+import { Actions, Card } from "../../components/ui/Card";
+import { Disclosure } from "../../components/ui/Disclosure";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage, Notice } from "../../components/ui/Notice";
+import { confirmAction } from "../../confirm";
 import * as gon from "../../gon";
 import { refresh as refreshGon } from "../../gon";
 import { t } from "../../i18n";
 import { restartAndReload } from "../../restart";
 import type { VaultStatus } from "../../types/gon";
 import { rerender } from "./_shared";
+import { refusalText } from "./refusal";
 import { SecretShownOnce } from "./SecretShownOnce";
 import { SectionPage } from "./SectionPage";
 
-/** Resolves to the answer, or throws the text of the refusal. */
-async function postVault(action: string, body: object, failure: string): Promise<Response> {
+interface VaultRequest {
+	action: "unlock" | "recovery" | "initialize" | "disable";
+	body: object;
+	/** Said when the password or the key is not the right one. */
+	wrong: string;
+	failure: string;
+}
+
+const WRONG_SECRET = [403, 423];
+
+/** Resolves to the answer, or throws why it was refused. */
+async function postVault({ action, body, wrong, failure }: VaultRequest): Promise<Response> {
 	const response = await fetch(`/api/auth/vault/${action}`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(body),
 	});
-	if (!response.ok) throw new Error((await response.text()) || failure);
-	return response;
+	if (response.ok) return response;
+	throw new Error(WRONG_SECRET.includes(response.status) ? wrong : (await refusalText(response)) || failure);
 }
 
 interface Submission {
@@ -95,11 +108,24 @@ function DisableVaultForm({ sealed, onDisabled }: DisableVaultFormProps): VNode 
 	const { busy, error, run } = useSubmission();
 	const missing = sealed && !password.trim() ? t("settings:vault.needsPassword") : undefined;
 
-	function onSubmit(event: Event): void {
+	async function onSubmit(event: Event): Promise<void> {
 		event.preventDefault();
 		if (missing || busy) return;
+		const answer = await confirmAction({
+			title: t("settings:vault.disableConfirm"),
+			text: t("settings:vault.disableConfirmText"),
+			confirmLabel: t("settings:vault.decryptAndDisable"),
+			tone: "danger",
+		});
+		if (!answer) return;
 		run(async () => {
-			await postVault("disable", { password: password || undefined }, t("settings:vault.disableFailed"));
+			await postVault({
+				action: "disable",
+				body: { password: password || undefined },
+				// Without a field for it, the vault was locked again since the page was opened.
+				wrong: sealed ? t("settings:vault.passwordWrong") : t("settings:vault.detailLocked"),
+				failure: t("settings:vault.disableFailed"),
+			});
 			setPassword("");
 			onDisabled();
 		});
@@ -153,61 +179,70 @@ function UnlockForm({ by, onUnlocked }: UnlockFormProps): VNode {
 		event.preventDefault();
 		if (missing || busy) return;
 		run(async () => {
-			const failure = t("settings:vault.unlockFailed");
-			if (byPassword) await postVault("unlock", { password: secret }, failure);
-			else await postVault("recovery", { recovery_key: secret }, failure);
+			await postVault({
+				action: byPassword ? "unlock" : "recovery",
+				body: byPassword ? { password: secret } : { recovery_key: secret },
+				wrong: byPassword ? t("settings:vault.passwordWrong") : t("settings:vault.recoveryKeyWrong"),
+				failure: t("settings:vault.unlockFailed"),
+			});
 			setSecret("");
 			onUnlocked();
 		});
 	}
 
-	return (
-		<form onSubmit={onSubmit}>
-			<Card
-				title={byPassword ? t("settings:vault.unlockPassword") : t("settings:vault.unlockRecovery")}
-				footer={
-					<>
-						<FormMessage error={error} />
-						<Button type="submit" variant={byPassword ? "primary" : "neutral"} busy={busy} disabledReason={missing}>
-							{busy ? t("settings:vault.unlocking") : t("settings:vault.unlock")}
-						</Button>
-					</>
-				}
-			>
-				{byPassword ? (
-					<TextField
-						type="password"
-						label={t("settings:vault.yourPassword")}
-						autoComplete="current-password"
-						value={secret}
-						onInput={setSecret}
-					/>
-				) : (
+	const submit = (
+		<>
+			<FormMessage error={error} />
+			<Button type="submit" variant={byPassword ? "primary" : "neutral"} busy={busy} disabledReason={missing}>
+				{busy ? t("settings:vault.unlocking") : t("settings:vault.unlock")}
+			</Button>
+		</>
+	);
+
+	if (!byPassword) {
+		return (
+			<Disclosure label={t("settings:vault.unlockRecovery")}>
+				<form className="flex flex-col gap-4" onSubmit={onSubmit}>
 					<TextField
 						type="password"
 						label={t("settings:security.recoveryKey")}
+						hint={t("settings:vault.unlockRecoveryHint")}
 						placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
 						mono
 						value={secret}
 						onInput={setSecret}
 					/>
-				)}
+					<Actions>{submit}</Actions>
+				</form>
+			</Disclosure>
+		);
+	}
+	return (
+		<form onSubmit={onSubmit}>
+			<Card title={t("settings:vault.unlockPassword")} footer={submit}>
+				<TextField
+					type="password"
+					label={t("settings:vault.yourPassword")}
+					autoComplete="current-password"
+					value={secret}
+					onInput={setSecret}
+				/>
 			</Card>
 		</form>
 	);
 }
 
-function VaultIntro(): VNode {
+function HowItWorks(): VNode {
 	return (
-		<Notice tone="neutral">
-			<div className="flex flex-col gap-2">
+		<Disclosure label={t("settings:vault.howItWorks")}>
+			<div className="flex flex-col gap-2 text-body">
 				<p>
 					<RichText text={t("settings:vault.intro1")} />
 				</p>
 				<p>{t("settings:vault.intro2")}</p>
 				<p>{t("settings:vault.intro3")}</p>
 			</div>
-		</Notice>
+		</Disclosure>
 	);
 }
 
@@ -241,7 +276,12 @@ function InitializeVaultForm({ onInitialized }: InitializeVaultFormProps): VNode
 		event.preventDefault();
 		if (missing || busy) return;
 		run(async () => {
-			const response = await postVault("initialize", { password }, t("settings:vault.initFailed"));
+			const response = await postVault({
+				action: "initialize",
+				body: { password },
+				wrong: t("settings:vault.passwordWrong"),
+				failure: t("settings:vault.initFailed"),
+			});
 			const data = (await response.json()) as { recovery_key?: string; status?: VaultStatus };
 			setPassword("");
 			onInitialized(data.recovery_key || null, data.status || "sealed");
@@ -278,7 +318,6 @@ export function VaultSection(): VNode {
 	const [vaultStatus, setVaultStatus] = useState<VaultStatus | null>(gon.get("vault_status") ?? null);
 	const [hasPassword, setHasPassword] = useState(gon.get("auth_has_password") === true);
 	const [newRecoveryKey, setNewRecoveryKey] = useState<string | null>(null);
-	const [message, setMessage] = useState<string | null>(null);
 
 	useEffect(() => {
 		const onVaultStatusChange = (val: VaultStatus | undefined): void => {
@@ -300,17 +339,10 @@ export function VaultSection(): VNode {
 	function onInitialized(recoveryKey: string | null, status: VaultStatus): void {
 		setNewRecoveryKey(recoveryKey);
 		setVaultStatus(status);
-		setMessage(recoveryKey ? null : t("settings:vault.initialized"));
-		refreshGon();
-	}
-
-	function onUnlocked(): void {
-		setMessage(t("settings:environment.vaultUnlocked"));
 		refreshGon();
 	}
 
 	function onDisabled(): void {
-		setMessage(null);
 		gon.set("vault_status", "disabled_until_restart");
 	}
 
@@ -318,21 +350,16 @@ export function VaultSection(): VNode {
 
 	const title = t("settings:nav.items.vault");
 	if (!vaultStatus || vaultStatus === "disabled") {
-		return (
-			<SectionPage title={title} subtitle={t("settings:vault.unavailable")} width="narrow">
-				<FormMessage success={message} />
-			</SectionPage>
-		);
+		return <SectionPage title={title} subtitle={t("settings:vault.unavailable")} width="narrow" />;
 	}
 
 	const state = vaultState(vaultStatus, hasPassword);
 	const sealed = vaultStatus === "sealed";
 	return (
-		<SectionPage title={title} width="narrow">
-			<VaultIntro />
-			<div className="flex flex-wrap items-center gap-2">
+		<SectionPage title={title} subtitle={t("settings:vault.subtitle")} width="narrow">
+			<div className="flex flex-wrap items-center gap-2" aria-live="polite">
 				<Badge tone={state.tone}>{state.label}</Badge>
-				<span className="text-caption text-ink-muted">{state.detail}</span>
+				<span className="text-body">{state.detail}</span>
 			</div>
 			{newRecoveryKey ? (
 				<SecretShownOnce
@@ -340,17 +367,20 @@ export function VaultSection(): VNode {
 					text={t("settings:vault.keyOnce")}
 					label={t("settings:security.recoveryKey")}
 					secret={newRecoveryKey}
+					onClose={() => setNewRecoveryKey(null)}
 				/>
 			) : null}
-			<FormMessage success={message} />
-			{sealed ? <UnlockForm key="password" by="password" onUnlocked={onUnlocked} /> : null}
-			{sealed ? <UnlockForm key="recovery" by="recoveryKey" onUnlocked={onUnlocked} /> : null}
+			{sealed ? <UnlockForm key="password" by="password" onUnlocked={refreshGon} /> : null}
+			{sealed ? <UnlockForm key="recovery" by="recoveryKey" onUnlocked={refreshGon} /> : null}
 			{vaultStatus === "uninitialized" && hasPassword ? <InitializeVaultForm onInitialized={onInitialized} /> : null}
 			{vaultStatus === "uninitialized" && !hasPassword ? (
 				<div>
-					<ButtonLink href="/settings/security">{t("settings:environment.setPassword")}</ButtonLink>
+					<ButtonLink variant="primary" href="/settings/security">
+						{t("settings:vault.setPassword")}
+					</ButtonLink>
 				</div>
 			) : null}
+			<HowItWorks />
 			{sealed || vaultStatus === "unsealed" ? <DisableVaultForm sealed={sealed} onDisabled={onDisabled} /> : null}
 		</SectionPage>
 	);

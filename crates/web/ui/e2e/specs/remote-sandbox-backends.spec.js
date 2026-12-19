@@ -222,8 +222,8 @@ test.describe("Remote sandbox backend configuration", () => {
 		const saveBtn = section.getByRole("button", { name: "Save", exact: true });
 		await saveBtn.click();
 
-		// Verify error message is shown
-		await expect(section.getByRole("alert")).toBeVisible({ timeout: 5000 });
+		// The code has no text of its own: the sentence of the server shows, not the name of a key.
+		await expect(section.getByRole("alert")).toContainText("Permission denied");
 
 		expect(pageErrors).toEqual([]);
 	});

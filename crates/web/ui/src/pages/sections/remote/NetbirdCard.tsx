@@ -11,7 +11,6 @@ import type { Mesh, NetbirdStatus } from "./remote-status";
 
 interface NetbirdCardProps {
 	netbird: Mesh<NetbirdStatus>;
-	authReady: boolean;
 }
 
 function facts(status: NetbirdStatus): KeyValueItem[] {
@@ -29,7 +28,7 @@ function facts(status: NetbirdStatus): KeyValueItem[] {
 	return items;
 }
 
-export function NetbirdCard({ netbird, authReady }: NetbirdCardProps): VNode {
+export function NetbirdCard({ netbird }: NetbirdCardProps): VNode {
 	const { status, loading, mode, configuring, error } = netbird;
 	const items = status ? facts(status) : [];
 	return (
@@ -45,23 +44,23 @@ export function NetbirdCard({ netbird, authReady }: NetbirdCardProps): VNode {
 					onRecheck={() => void netbird.refresh()}
 				/>
 			) : null}
-			{(loading && !status) || status?.installed === false ? null : (
+			{status === null || status.installed === false ? null : (
 				<>
-					{status?.netbird_up === false ? (
+					{status.netbird_up === false ? (
 						<Notice tone="warn">
 							<RichText text={t("settings:remote.netbirdDown")} />
 						</Notice>
 					) : null}
 					<ModeField
-						modes={["off", "serve"]}
+						modes={[
+							{ mode: "off", meta: t("settings:remote.netbirdOffHint") },
+							{ mode: "serve", meta: t("settings:remote.netbirdServeHint") },
+						]}
 						value={mode}
-						busy={Boolean(configuring)}
+						configuring={configuring}
 						onChange={(next) => void netbird.setMode(next)}
 					/>
 					{items.length > 0 ? <KeyValue items={items} /> : null}
-					{mode === "serve" && !authReady ? (
-						<Notice tone="warn">{t("settings:remote.netbirdAuthWarning")}</Notice>
-					) : null}
 				</>
 			)}
 		</Card>
