@@ -22,6 +22,8 @@ export const artifactScope = signal<ArtifactScope>("session");
 export const sessionArtifacts = signal<DesignArtifacts[]>([]);
 export const projectArtifacts = signal<DesignArtifacts[]>([]);
 export const artifactsError = signal<string | null>(null);
+/** Until the server has answered, an empty list means nothing. */
+export const artifactsLoading = signal<boolean>(false);
 
 /** Project of the active session, or "" when it has none. */
 export const activeProjectId = computed<string>(() => activeSession.value?.projectId || "");
@@ -99,6 +101,7 @@ export async function loadArtifacts(): Promise<void> {
 	const sessionKey = activeSessionKey.value;
 	const projectId = activeProjectId.value;
 	if (!projectId && artifactScope.value === "project") artifactScope.value = "session";
+	artifactsLoading.value = true;
 	try {
 		const [session, project] = await Promise.all([
 			api.listArtifacts({ sessionKey }),
@@ -110,7 +113,14 @@ export async function loadArtifacts(): Promise<void> {
 		artifactsError.value = null;
 	} catch (error) {
 		if (token === loadToken) artifactsError.value = message(error);
+	} finally {
+		if (token === loadToken) artifactsLoading.value = false;
 	}
+}
+
+/** The name the list gives to a snippet without a title ("HTML #1"), so that its card has the same one. */
+export function listedTitle(snippet: string): string | undefined {
+	return transcriptArtifacts.value.find((artifact) => artifact.subject.key === snippet)?.subject.title;
 }
 
 export function setArtifactScope(scope: ArtifactScope): void {
@@ -151,5 +161,6 @@ export function resetArtifacts(): void {
 	sessionArtifacts.value = [];
 	projectArtifacts.value = [];
 	artifactsError.value = null;
+	artifactsLoading.value = false;
 	artifactScope.value = "session";
 }

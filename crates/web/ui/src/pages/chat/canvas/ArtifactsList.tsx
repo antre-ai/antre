@@ -1,50 +1,51 @@
 // ── List of the session's (or project's) artifacts ──────────
 
 import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Badge } from "../../../components/ui/Badge";
-import { ButtonLink } from "../../../components/ui/Button";
+import { Button } from "../../../components/ui/Button";
 import { Disclosure } from "../../../components/ui/Disclosure";
-import type { IconName } from "../../../components/ui/Icon";
+import { Icon, type IconName } from "../../../components/ui/Icon";
 import { IconButton } from "../../../components/ui/IconButton";
 import { List, ListRow } from "../../../components/ui/List";
 import { Notice } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
 import { Segmented } from "../../../components/ui/Segmented";
-import { EmptyState } from "../../../components/ui/States";
+import { EmptyState, Loading } from "../../../components/ui/States";
 import { formatDateTime } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import { activeSessionKey } from "../../../stores/session-store";
-import { exportUrl } from "./api";
 import {
 	activeProjectId,
 	artifactScope,
 	artifactsError,
+	artifactsLoading,
+	loadArtifacts,
 	projectArtifacts,
 	sessionArtifacts,
 	setArtifactScope,
 	type TranscriptArtifact,
 	transcriptArtifacts,
 } from "./artifacts";
+import { downloadExport } from "./download";
+import { focusIsLost } from "./focus";
+import { showInChat } from "./show-in-chat";
 import { activeDesign, frameSubject, openDesign, openFrame, shownVersion } from "./store";
 import type { DesignArtifacts } from "./types";
 import { versionReason } from "./version-reason";
 
-/** Versions listed under a design before "Show all". */
+/** Versions listed under a design until one asks for all. */
 const VERSIONS_SHOWN = 5;
 
 function when(seconds: number): string {
 	return formatDateTime(seconds * 1000);
 }
 
-function scrollToMessage(itemId: string): void {
-	const node = document.querySelector(`[data-item-id="${CSS.escape(itemId)}"]`);
-	node?.scrollIntoView({ block: "center", behavior: "smooth" });
-}
-
 /** The last versions of a design, and the files exported from it. */
 function DesignHistory({ entry, showing }: { entry: DesignArtifacts; showing: boolean }) {
 	const { t } = useTranslation("canvas");
 	const { design, versions, exports } = entry;
+	const [all, setAll] = useState(false);
 	const label = [
 		t("versionCount", { count: versions.length }),
 		exports.length ? t("exportCount", { count: exports.length }) : "",
@@ -54,7 +55,7 @@ function DesignHistory({ entry, showing }: { entry: DesignArtifacts; showing: bo
 	return (
 		<Disclosure label={label}>
 			<List label={t("versionsOf", { title: design.title })}>
-				{versions.slice(0, VERSIONS_SHOWN).map((version) => (
+				{versions.slice(0, all ? undefined : VERSIONS_SHOWN).map((version) => (
 					<ListRow
 						key={version.version}
 						title={t("versionOption", { version: version.version, reason: versionReason(version) })}
@@ -66,25 +67,24 @@ function DesignHistory({ entry, showing }: { entry: DesignArtifacts; showing: bo
 					/>
 				))}
 			</List>
+			{versions.length > VERSIONS_SHOWN ? (
+				<Button variant="ghost" size="sm" className="self-start" aria-expanded={all} onClick={() => setAll(!all)}>
+					{all ? t("showFewerVersions") : t("showAllVersions", { count: versions.length })}
+				</Button>
+			) : null}
 			{exports.length > 0 ? (
 				<List label={t("exportsOf", { title: design.title })}>
 					{exports.map((record) => (
 						<ListRow
 							key={record.id}
 							title={
-								<ButtonLink
-									variant="link"
-									size="sm"
-									longLabel="wrap"
-									icon="download"
-									href={exportUrl(design.id, record.format, record.version)}
-									download=""
-									rel="noopener"
-								>
+								<span className="inline-flex items-center gap-2">
+									<Icon name="download" size="sm" />
 									{t("exportRow", { format: t(`export_${record.format}`), version: record.version })}
-								</ButtonLink>
+								</span>
 							}
 							trailing={when(record.createdAt)}
+							onSelect={() => downloadExport(design.id, record.format, record.version)}
 						/>
 					))}
 				</List>
@@ -133,9 +133,9 @@ function TranscriptRow({ artifact }: { artifact: TranscriptArtifact }) {
 			onSelect={() => openFrame(subject)}
 			actions={
 				<IconButton
-					icon="chat"
+					icon="target"
 					label={t("showInChat", { title: subject.title })}
-					onClick={() => scrollToMessage(artifact.itemId)}
+					onClick={() => showInChat(artifact)}
 				/>
 			}
 		/>
@@ -166,26 +166,51 @@ export function ArtifactsList() {
 	const fromTranscript = scope === "session" ? transcriptArtifacts.value : [];
 	const snippets = fromTranscript.filter((artifact) => artifact.subject.kind === "snippet").reverse();
 	const apps = fromTranscript.filter((artifact) => artifact.subject.kind === "app").reverse();
-	const empty = designsShown.length + snippets.length + apps.length === 0;
+	const failure = artifactsError.value;
+	const nothing = designsShown.length + snippets.length + apps.length === 0;
+	const loading = nothing && artifactsLoading.value;
+	const empty = nothing && !loading && !failure;
+	const scopeRef = useRef<HTMLDivElement>(null);
+	const retried = useRef(false);
+	// Retry goes away with its notice, and leaves the keyboard nowhere.
+	useEffect(() => {
+		if (failure || !retried.current) return;
+		retried.current = false;
+		if (focusIsLost()) scopeRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+	}, [failure]);
+	const retry = () => {
+		retried.current = true;
+		void loadArtifacts();
+	};
 	return (
 		<div className="canvas-pane__body canvas-pane__body--list" data-testid="canvas-artifacts">
-			<Segmented
-				label={t("artifactScope")}
-				size="sm"
-				className="self-start"
-				value={scope}
-				onChange={setArtifactScope}
-				options={[
-					{ value: "session", label: t("scopeSession") },
-					{
-						value: "project",
-						label: t("scopeProject"),
-						disabled: !projectId,
-						title: projectId ? undefined : t("noProject"),
-					},
-				]}
-			/>
-			{artifactsError.value ? <Notice tone="error">{artifactsError.value}</Notice> : null}
+			<div ref={scopeRef} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+				<Segmented
+					label={t("artifactScope")}
+					size="sm"
+					value={scope}
+					onChange={setArtifactScope}
+					options={[
+						{ value: "session", label: t("scopeSession") },
+						{ value: "project", label: t("scopeProject"), disabled: !projectId },
+					]}
+				/>
+				{projectId ? null : <span className="an-type-caption text-ink-muted">{t("noProject")}</span>}
+			</div>
+			{failure ? (
+				<Notice
+					tone="error"
+					title={t("listFailed")}
+					actions={
+						<Button size="sm" icon="refresh" busy={artifactsLoading.value} onClick={retry}>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{failure}
+				</Notice>
+			) : null}
+			{loading && !failure ? <Loading block /> : null}
 			{empty && scope === "session" ? (
 				<EmptyState icon="layers" title={t("emptySession")}>
 					{t("emptySessionHint")}

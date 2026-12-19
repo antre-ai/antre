@@ -72,24 +72,39 @@
     }
   }
 
-  .canvas-toolbar {
+  .canvas-pane__footer {
     display: flex;
     flex: none;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+  }
+
+  /* One line where there is room, else two: what is shown, then what to do with it. */
+  .canvas-toolbar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--line);
   }
 
-  .canvas-toolbar__version,
+  .canvas-toolbar__view,
+  .canvas-toolbar__acts,
   .canvas-toolbar__group {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
+    gap: var(--space-2);
     min-width: 0;
   }
 
+  .canvas-toolbar__acts { flex: 1 1 auto; }
+  .canvas-toolbar__group { gap: var(--space-1); }
   .canvas-toolbar__select { min-width: 0; max-width: 180px; }
 
   /* Always in the page, so that what comes into it is read out; takes no room while empty. */
@@ -113,14 +128,16 @@
   .canvas-frame,
   .inline-frame { background: #fff; }
 
+  .canvas-stage.is-scaled { justify-content: flex-start; overflow: hidden; }
+
   .canvas-frame {
     flex: none;
     width: 100%;
-    max-width: 100%;
     height: 100%;
     min-height: 240px;
     border: 0;
     box-shadow: var(--elev-1);
+    transform-origin: 0 0;
   }
 
   .inline-frame {
@@ -129,6 +146,26 @@
     border: 1px solid var(--line);
     border-radius: var(--corner-m);
   }
+
+  /* The number of a comment, like the pin that the bridge draws in the frame (crates/canvas/vendor/canvas-bridge.js). */
+  .canvas-pin {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 var(--space-1);
+    border-radius: 11px 11px 11px 3px;
+    background: var(--lake);
+    color: var(--on-lake);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  /* What "Show in the chat" scrolled to. */
+  .canvas-found { border-radius: var(--corner-m); outline: 2px solid var(--lake); outline-offset: 4px; }
+  /* The box of a group of calls cuts what goes over its edge. */
+  .tool-group-body .canvas-found { outline-offset: -2px; }
 
   /* Cards in the transcript */
 
@@ -156,10 +193,7 @@
 
   /* Models */
 
-  .model-file { display: flex; flex-direction: column; gap: var(--space-2); }
-
   .model-viewer {
-    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -167,7 +201,11 @@
     background: var(--ground);
   }
 
-  .model-viewer--compact { flex: none; height: 280px; border-radius: var(--corner-m); overflow: hidden; }
+  .model-viewer--compact { flex: none; border: 1px solid var(--line); border-radius: var(--corner-m); overflow: hidden; }
+  .model-viewer__view { position: relative; display: flex; flex: 1; min-height: 0; }
+  .model-viewer--compact .model-viewer__view { flex: none; height: 240px; }
+  .model-viewer--compact[data-state="error"] .model-viewer__view { height: auto; }
+  .model-viewer--compact[data-state="error"] .model-viewer__status { position: static; flex: 1; }
 
   .model-viewer__canvas {
     display: block;
@@ -191,6 +229,7 @@
 
   .model-viewer__toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
     padding: var(--space-1) var(--space-2);
@@ -198,5 +237,5 @@
     background: var(--raised);
   }
 
-  .model-viewer__meta { margin-left: auto; color: var(--ink-muted); font-size: 11px; white-space: nowrap; }
+  .model-viewer__meta { margin-left: auto; padding: 0 var(--space-2); color: var(--ink-muted); font-size: 11px; white-space: nowrap; }
 }

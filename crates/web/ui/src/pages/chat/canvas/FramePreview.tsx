@@ -10,8 +10,6 @@ import { withHostHash } from "./bridge";
 import { SandboxFrame } from "./SandboxFrame";
 import { snippetDocument } from "./snippets";
 import type { FrameSubject } from "./store";
-import { viewport } from "./store";
-import { VIEWPORT_WIDTHS } from "./types";
 
 function SnippetFrame({ subject }: { subject: Extract<FrameSubject, { kind: "snippet" }> }) {
 	const { t } = useTranslation("canvas");
@@ -39,13 +37,11 @@ function SnippetFrame({ subject }: { subject: Extract<FrameSubject, { kind: "sni
 			</Notice>
 		);
 	if (!url) return <Loading block />;
-	const width = VIEWPORT_WIDTHS[viewport.value];
 	return (
 		<SandboxFrame
 			src={withHostHash(url)}
 			title={t("frameTitle", { title: subject.title })}
 			className="canvas-frame"
-			style={width ? { width: `${width}px` } : undefined}
 			testId="canvas-snippet-frame"
 		/>
 	);

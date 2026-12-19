@@ -7,10 +7,12 @@
 
 import { signal } from "@preact/signals";
 import { readStored, writeStored } from "../../../browser-storage";
+import { isPhone } from "../../../components/ui/viewport";
 import { onEvent } from "../../../events";
 import { activeSessionKey } from "../../../stores/session-store";
 import type { ToolItem } from "../transcript/model";
 import * as api from "./api";
+import { isWriting, leaveField } from "./focus";
 import type {
 	CommentsChangedEvent,
 	Design,
@@ -78,6 +80,10 @@ const dismissed = new Set<string>();
 let linkTimer: ReturnType<typeof setTimeout> | null = null;
 let loadToken = 0;
 let commentsToken = 0;
+/** What the last `openDesign` asked for, and in which chat, to ask again after a failure. */
+let wanted: { designId: string; version: number | null; sessionKey: string } | null = null;
+/** What is typed about an element, for as long as its comment is pending: the form comes and goes with the tab. */
+const commentDrafts = new WeakMap<PickedElement, string>();
 
 function report(error: unknown): void {
 	paneError.value = error instanceof Error ? error.message : String(error);
@@ -127,22 +133,55 @@ export async function refreshComments(): Promise<void> {
 	}
 }
 
+export function commentDraft(element: PickedElement): string | undefined {
+	return commentDrafts.get(element);
+}
+
+export function keepCommentDraft(element: PickedElement, text: string): void {
+	commentDrafts.set(element, text);
+}
+
+function hasCommentDraft(): boolean {
+	const { value: element } = pendingComment;
+	return element !== null && !!commentDraft(element)?.trim();
+}
+
+/** Takes the comment form away, unless something is written in it. */
+function dropEmptyComment(): void {
+	if (!hasCommentDraft()) pendingComment.value = null;
+}
+
+function dropDesign(): void {
+	activeDesign.value = null;
+	versions.value = [];
+	previewLink.value = null;
+	comments.value = [];
+}
+
 /** Show `designId` in the pane (live files unless `version` is given). */
-export async function openDesign(designId: string, version: number | null = null): Promise<void> {
+export function openDesign(designId: string, version: number | null = null): Promise<void> {
+	paneOpen.value = true;
+	return loadDesign(designId, version);
+}
+
+async function loadDesign(designId: string, version: number | null): Promise<void> {
 	loadToken += 1;
 	const token = loadToken;
+	const same = activeDesign.value?.id === designId && shownVersion.value === version;
+	wanted = { designId, version, sessionKey: activeSessionKey.value };
 	dismissed.delete(designId);
 	frameSubject.value = null;
 	paneView.value = "preview";
-	paneOpen.value = true;
 	paneError.value = null;
 	frameErrors.value = [];
 	mode.value = "view";
-	pendingComment.value = null;
+	if (same) dropEmptyComment();
+	else pendingComment.value = null;
 	shownVersion.value = version;
 	try {
 		const details = await api.getDesign(designId);
 		if (token !== loadToken) return;
+		if (activeDesign.value?.id !== designId) dropDesign();
 		activeDesign.value = details.design;
 		versions.value = details.versions;
 		if (!designs.value.some((design) => design.id === designId)) {
@@ -150,16 +189,39 @@ export async function openDesign(designId: string, version: number | null = null
 		}
 		await Promise.all([refreshLink(), refreshComments()]);
 	} catch (error) {
-		if (token === loadToken) report(error);
+		if (token !== loadToken) return;
+		// The design shown before is not the one the error is about.
+		if (activeDesign.value?.id !== designId) dropDesign();
+		report(error);
 	}
+}
+
+export function retryOpen(): void {
+	if (wanted) void openDesign(wanted.designId, wanted.version);
+}
+
+/** Whether the pane hides the chat: full screen, or on a phone. */
+export function coversChat(): boolean {
+	return paneOpen.value && (fullscreen.value || isPhone());
+}
+
+/** Shows the chat under the pane. Not `closePane`: the next change of the design may open it again. */
+export function uncoverChat(): void {
+	mode.value = "view";
+	fullscreen.value = false;
+	if (isPhone()) paneOpen.value = false;
+}
+
+function hidePane(): void {
+	paneOpen.value = false;
+	fullscreen.value = false;
+	mode.value = "view";
 }
 
 export function closePane(): void {
 	const design = activeDesign.value;
 	if (design) dismissed.add(design.id);
-	paneOpen.value = false;
-	fullscreen.value = false;
-	mode.value = "view";
+	hidePane();
 	pendingComment.value = null;
 }
 
@@ -213,7 +275,7 @@ export async function revertToVersion(version: number): Promise<void> {
 
 export function setMode(next: PaneMode): void {
 	mode.value = mode.value === next ? "view" : next;
-	if (mode.value !== "comment") pendingComment.value = null;
+	if (mode.value !== "comment") dropEmptyComment();
 }
 
 export function recordFrameError(error: FrameError): void {
@@ -264,15 +326,15 @@ export async function saveComment(body: string): Promise<boolean> {
 	}
 }
 
-export async function removeComment(commentId: string): Promise<void> {
+export async function removeComments(commentIds: string[]): Promise<void> {
 	const design = activeDesign.value;
 	if (!design) return;
 	try {
-		await api.deleteComment(design.id, commentId);
-		await refreshComments();
+		await Promise.all(commentIds.map((id) => api.deleteComment(design.id, id)));
 	} catch (error) {
 		report(error);
 	}
+	await refreshComments();
 }
 
 /** Resolve comments once they were sent to the agent. */
@@ -290,38 +352,55 @@ export async function resolveSentComments(sent: DesignComment[]): Promise<void> 
 	}
 }
 
-/** Reload the designs of `sessionKey`; closes a pane showing another session's design. */
+/** Closes the pane and forgets the design it shows, or failed to show. */
+function leaveDesign(): void {
+	loadToken += 1;
+	wanted = null;
+	paneError.value = null;
+	pendingComment.value = null;
+	dropDesign();
+	hidePane();
+}
+
+/** Reload the designs of `sessionKey`; closes a pane on a design asked for in another session. */
 export async function loadSessionDesigns(sessionKey: string): Promise<void> {
-	try {
-		const list = await api.listDesigns(sessionKey);
-		if (activeSessionKey.value !== sessionKey) return;
-		designs.value = list;
-		const shown = activeDesign.value;
-		if (frameSubject.value && frameSubject.value.sessionKey !== sessionKey) {
-			frameSubject.value = null;
-			if (paneView.value === "preview" && !shown) paneOpen.value = false;
-		}
-		if (shown && !list.some((design) => design.id === shown.id)) {
-			loadToken += 1;
-			activeDesign.value = null;
-			previewLink.value = null;
-			paneOpen.value = false;
-			fullscreen.value = false;
-		}
-	} catch {
-		designs.value = [];
+	const list = await api.listDesigns(sessionKey).catch(() => null);
+	if (activeSessionKey.value !== sessionKey) return;
+	designs.value = list ?? [];
+	if (frameSubject.value && frameSubject.value.sessionKey !== sessionKey) {
+		frameSubject.value = null;
+		if (paneView.value === "preview" && !activeDesign.value) hidePane();
 	}
+	// Not what was asked for in this chat: it may be newer than the list, or come from the list of the project.
+	const asked = wanted;
+	if (asked && asked.sessionKey !== sessionKey && !list?.some((design) => design.id === asked.designId)) leaveDesign();
 }
 
 function belongsToActiveSession(design: Design): boolean {
 	return !design.sessionKey || design.sessionKey === activeSessionKey.value;
 }
 
+/** The pane comes up by itself. Not on a phone, where it covers the chat, while a message is being written. */
+function comeUp(): void {
+	if (isPhone() && !paneOpen.value) {
+		if (isWriting() || elementContexts.value.length > 0) return;
+		leaveField();
+	}
+	paneOpen.value = true;
+}
+
+/** The agent has made or changed a design that the pane does not show. */
+function followAgent(designId: string): void {
+	if (hasCommentDraft()) return;
+	comeUp();
+	void loadDesign(designId, null);
+}
+
 function onDesignCreated(payload: DesignCreatedEvent): void {
 	const design = payload.design;
 	if (!(design && belongsToActiveSession(design))) return;
 	designs.value = [design, ...designs.value.filter((known) => known.id !== design.id)];
-	void openDesign(design.id);
+	followAgent(design.id);
 }
 
 function onVersionCreated(payload: VersionCreatedEvent): void {
@@ -337,11 +416,11 @@ function onVersionCreated(payload: VersionCreatedEvent): void {
 			frameErrors.value = [];
 			void refreshComments();
 		}
-		if (!(paneOpen.value || dismissed.has(shown.id))) paneOpen.value = true;
+		if (!dismissed.has(shown.id)) comeUp();
 		return;
 	}
 	const known = designs.value.find((design) => design.id === payload.designId);
-	if (known && !dismissed.has(known.id)) void openDesign(known.id);
+	if (known && !dismissed.has(known.id)) followAgent(known.id);
 }
 
 function onCommentsChanged(payload: CommentsChangedEvent): void {
@@ -369,18 +448,9 @@ export function initCanvasEvents(): () => void {
 
 /** Forget everything; used when the chat page unmounts. */
 export function resetCanvasPane(): void {
-	loadToken += 1;
 	commentsToken += 1;
-	paneOpen.value = false;
-	fullscreen.value = false;
-	activeDesign.value = null;
-	versions.value = [];
-	previewLink.value = null;
-	comments.value = [];
-	pendingComment.value = null;
+	leaveDesign();
 	frameErrors.value = [];
-	paneError.value = null;
-	mode.value = "view";
 	shownVersion.value = null;
 	frameSubject.value = null;
 	paneView.value = "preview";

@@ -120,7 +120,7 @@ test.describe("Artifacts in the chat", () => {
 		await expect(card).toContainText("Card landing");
 		await expect(card).toContainText("Design · v1 (latest)");
 
-		await card.getByRole("button").click();
+		await card.getByRole("button", { name: "Open", exact: true }).click();
 		await expect(pane(page)).toBeVisible();
 		await expect(page.getByTestId("canvas-title")).toHaveText("Card landing");
 		await expect(
@@ -157,7 +157,7 @@ test.describe("Artifacts in the chat", () => {
 		await expect(card).toHaveCount(1);
 		await expect(card).toContainText("Turn design");
 		await expect(card).toContainText("v2 (latest) · agent turn");
-		await card.getByRole("button").click();
+		await card.getByRole("button", { name: "Turn design", exact: true }).click();
 		await expect(page.getByTestId("canvas-title")).toHaveText("Turn design");
 		expect(pageErrors).toEqual([]);
 	});
@@ -178,11 +178,11 @@ test.describe("Artifacts in the chat", () => {
 			page.frameLocator('[data-testid="canvas-snippet-frame"]').getByText("Snippet from the agent", { exact: true }),
 		).toBeVisible();
 
-		await card.getByRole("button", { name: "Preview", exact: true }).click();
+		await card.getByRole("button", { name: "Show here", exact: true }).click();
 		await expect(
 			page.frameLocator('[data-testid="artifact-frame"]').getByText("Snippet from the agent", { exact: true }),
 		).toBeVisible();
-		await card.getByRole("button", { name: "Hide preview", exact: true }).click();
+		await card.getByRole("button", { name: "Hide", exact: true }).click();
 		await expect(page.getByTestId("artifact-frame")).toBeHidden();
 		expect(pageErrors).toEqual([]);
 	});
@@ -239,8 +239,12 @@ test.describe("Artifact list", () => {
 		const entry = designs.getByTestId("artifact-design").filter({ hasText: title });
 		await entry.getByText("1 version · 1 export", { exact: true }).click();
 		const exportsList = entry.getByRole("list", { name: `Exports of ${title}`, exact: true });
-		const exportLink = exportsList.getByRole("link", { name: /HTML \(single file\) · v1/ });
-		await expect(exportLink).toHaveAttribute("href", `/api/canvas/designs/${design.id}/export/html?version=1`);
+		const exportBox = await exportsList.getByRole("listitem").boundingBox();
+		const againPromise = page.waitForEvent("download");
+		// On its date: the whole row acts.
+		await page.mouse.click(exportBox.x + exportBox.width - 30, exportBox.y + exportBox.height / 2);
+		const again = await againPromise;
+		expect(again.url()).toContain(`/api/canvas/designs/${design.id}/export/html?version=1`);
 
 		await snippets.getByRole("button", { name: /^Pricing card/ }).click();
 		await expect(page.getByRole("tab", { name: "Pricing card" })).toHaveAttribute("aria-selected", "true");
@@ -263,6 +267,115 @@ test.describe("Artifact list", () => {
 
 		await page.getByRole("tab", { name: /Artifacts/ }).click();
 		await expect(list.getByRole("radio", { name: "Project", exact: true })).toBeDisabled();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the history of a design shows all its versions on demand", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const { design, version } = await createDesign(page, "Long history");
+		const versions = Array.from({ length: 8 }, (_, index) => ({ ...version, version: 8 - index }));
+		await mockRpc(page, "canvas.artifacts", {
+			entries: [{ design: { ...design, currentVersion: 8 }, versions, exports: [] }],
+		});
+		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		// Any canvas event reloads the list, now answered by the mock.
+		await createDesign(page, "Trigger reload");
+		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await page.getByTestId("canvas-artifacts").getByText("8 versions", { exact: true }).click();
+		const list = page.getByRole("list", { name: "Versions of Long history", exact: true });
+		await expect(list.getByRole("listitem")).toHaveCount(5);
+		await page.getByRole("button", { name: "Show all 8 versions", exact: true }).click();
+		await expect(list.getByRole("listitem")).toHaveCount(8);
+		await page.getByRole("button", { name: "Show fewer versions", exact: true }).click();
+		await expect(list.getByRole("listitem")).toHaveCount(5);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a snippet without a title has one name, in the chat and in the list", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await agentReply(page, "run-unnamed", "```html\n<p>No title</p>\n```", 994401);
+		const card = page.getByTestId("snippet-card");
+		await expect(card.getByRole("button", { name: "HTML #1", exact: true })).toBeVisible();
+		await expect(card.getByText("HTML preview", { exact: true })).toHaveCount(1);
+		await page.getByTestId("canvas-toggle").click();
+		await expect(page.getByTestId("artifact-snippet").getByText("HTML #1", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("on a phone, 'Show in the chat' leaves the pane and frames what the agent made", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await mockApp(page);
+		await agentReply(page, "run-show", `${"A long reply.\n\n".repeat(60)}${SNIPPET_REPLY}`, 994501);
+		await toolCall(page, "run-show-app", "app-3", "mcp__demo__chart", { query: "q4" }, { total: 9 });
+		await expect(page.getByTestId("mcp-app-frame")).toBeVisible();
+		const list = page.getByTestId("canvas-artifacts");
+		for (const [name, target] of [
+			["Pricing card", page.getByTestId("snippet-card")],
+			["chart", page.locator('[data-tool-name="mcp__demo__chart"]')],
+		]) {
+			await page.getByTestId("canvas-toggle").click();
+			await list.getByRole("button", { name: `Show ${name} in the chat`, exact: true }).click();
+			await expect(pane(page)).toBeHidden();
+			await expect(target).toBeInViewport();
+			await expect(target).toBeFocused();
+			await expect(target).toHaveCSS("outline-style", "solid");
+			await expect(target).toHaveCSS("outline-style", "none");
+		}
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("'Show in the chat' unfolds the calls that hide an app view", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockApp(page);
+		await toolCall(page, "run-folded", "app-4", "mcp__demo__chart", { query: "q1" }, { total: 3 });
+		await toolCall(page, "run-folded", "read-4", "Read", { file_path: "notes.txt" }, { content: "notes" });
+		const card = page.locator('[data-tool-name="mcp__demo__chart"]');
+		await expect(card).toBeHidden();
+		const show = page.getByRole("button", { name: "Show chart in the chat", exact: true });
+		await page.getByTestId("canvas-toggle").click();
+		await show.click();
+		await expect(card).toBeInViewport();
+		await expect(card).toHaveCSS("outline-style", "solid");
+		// Inside, or the box of the group cuts it.
+		await expect(card).toHaveCSS("outline-offset", "-2px");
+
+		await page.getByRole("button", { name: "Close preview", exact: true }).click();
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.locator("[data-tool-count='2']").getByRole("button").first().click();
+		await expect(card).toBeHidden();
+		await page.getByTestId("canvas-toggle").click();
+		await show.click();
+		await expect(pane(page)).toBeHidden();
+		await expect(card).toBeInViewport();
+		await expect(card).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a list that could not be loaded can be asked again from the keyboard", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await agentReply(page, "run-list-error", SNIPPET_REPLY, 994601);
+		await page.getByTestId("canvas-toggle").click();
+		const list = page.getByTestId("canvas-artifacts");
+		await page.evaluate(() => {
+			const { state } = window.__antre_modules;
+			const originalSend = state.ws.send.bind(state.ws);
+			state.ws.send = (raw) => {
+				const { id, method } = JSON.parse(raw);
+				if (method !== "canvas.artifacts") return originalSend(raw);
+				state.ws.send = originalSend;
+				const resolve = state.pending[id];
+				delete state.pending[id];
+				resolve({ ok: false, error: { code: "INTERNAL", message: "the list could not be read" } });
+			};
+		});
+		// Any canvas event reloads the list.
+		await createDesign(page, "After an error");
+		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await expect(list.getByRole("alert")).toContainText("the list could not be read");
+		await list.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+		await expect(list.getByRole("alert")).toBeHidden();
+		await expect(list.getByRole("radio", { name: "This chat", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 

@@ -11,24 +11,29 @@ previewed pages.
 ## Preview pane
 
 When the agent creates or changes a design of the current chat, a preview
-pane opens next to the conversation (the header's pane button shows or hides
-it; closing it keeps it closed for that design until you reopen it).
+pane opens next to the conversation (the palette button of the header shows or
+hides it; closing it keeps it closed for that design until you reopen it).
+On a phone, where the pane covers the chat, it does not open by itself while
+you are writing a message.
 
 - **Live reload**: the preview reloads on every new version.
-- **Versions**: the version menu shows any past version; *Revert to vN*
-  restores it as a new version.
-- **Viewport**: phone (390 px), tablet (768 px) or full width. On a computer,
-  *Full screen* fills the window; Esc leaves it.
+- **Versions**: the version menu shows any past version. The pane then says
+  so, and *Revert to vN* restores it as a new version.
+- **Viewport**: phone (390 px), tablet (768 px) or full width. A screen wider
+  than the pane is drawn smaller, with its scale next to the sizes. On a
+  computer, *Full screen* fills the window; Esc leaves it.
 - **Select**: click an element to attach it to your next message as a chip.
   The message then names the element (`data-mid` or CSS selector), its tag
   and text, and the design id and version, so the agent knows what "this"
   is. Hold Alt to pick the exact element instead of its `data-mid` block.
+  Esc or *Cancel* stops selecting. On a phone, the pane closes to show the
+  message.
 - **Comment**: click an element and type a note. Comments are pinned on that
   version (numbered badges in the preview) and kept in `antre.db`.
-  *Send to agent* turns all open comments into one message and marks them
-  resolved.
-- **Errors**: uncaught errors in the preview are listed under it; *Send to
-  agent* forwards them.
+  *Send to the agent* turns all open comments into one message and marks them
+  resolved; *Discard* deletes them.
+- **Errors**: uncaught errors in the preview are listed under it; *Send the
+  errors to the agent* forwards them.
 - **Export**: HTML (single file), ZIP, PNG or PDF of the shown version.
 - **Publish**: a private (access key) or public link to the shown version.
   Publishing the latest version first records the live files as a version.
@@ -46,7 +51,7 @@ the conversation:
   the call succeeded. Enable `mcp.apps_enabled` so servers know the host can
   show views.
 - **HTML snippets**: ```` ```html ```` and ```` ```svg ```` blocks in replies
-  get a card under them: *Open* shows the snippet in the pane, *Preview*
+  get a card under them: *Open* shows the snippet in the pane, *Show here*
   shows it right under the block.
 
 Both are staged in memory on the render origin (`canvas.stage`) behind a
@@ -72,15 +77,16 @@ reloaded.
 
 The pane's *Artifacts* tab lists everything the chat produced, newest first:
 
-- **Designs** created or edited in the chat, with their last versions and
-  the exports made from them. A version opens in the pane; an export link
-  downloads the same format of the same version again.
+- **Designs** created or edited in the chat, with their versions (the last
+  five until you ask for all) and the exports made from them. A version opens
+  in the pane; an export downloads the same format of the same version again.
 - **HTML previews** and **App views** found in the conversation. *Show in the
-  chat* scrolls to the message they came from.
+  chat* scrolls to where they came from, unfolds the calls that hide it and
+  frames it for a moment; on a phone, the pane closes first.
 
 *Project* switches the list to every design of the chat's project (snippets
-and app views stay listed in their own chat). The header's pane button opens
-the list when nothing is being previewed.
+and app views stay listed in their own chat). The palette button of the header
+opens the list when nothing is being previewed.
 
 ## Designs and versions
 

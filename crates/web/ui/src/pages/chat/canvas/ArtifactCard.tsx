@@ -4,7 +4,8 @@
 // opens it in the pane. Design cards sit after the turn (or the design tool
 // call) that produced the version; snippet cards sit under their code block.
 
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, VNode } from "preact";
+import { Badge } from "../../../components/ui/Badge";
 import { useTranslation } from "../../../i18n";
 import type { ToolItem, TranscriptItem } from "../transcript/model";
 import { ChatCard } from "./ChatCard";
@@ -81,6 +82,18 @@ export function designCardAnchors(
 	return anchors;
 }
 
+/** At the end of a card, what a click does; once the pane shows it, a state beside its name. */
+function paneState(shown: boolean, t: (key: string) => string): { badges?: VNode; action?: string } {
+	if (!shown) return { action: t("openInPane") };
+	return {
+		badges: (
+			<Badge tone="accent" size="sm" outline>
+				{t("shownInPane")}
+			</Badge>
+		),
+	};
+}
+
 interface DesignCardProps {
 	cardRef: DesignCardRef;
 	entries: DesignArtifacts[];
@@ -118,7 +131,7 @@ export function DesignCard({ cardRef, entries }: DesignCardProps) {
 			icon="palette"
 			title={title}
 			meta={meta}
-			trailing={t(shown ? "shownInPane" : "openInPane")}
+			{...paneState(shown, t)}
 			pressed={shown}
 			testId="artifact-card"
 			onSelect={() => void openDesign(cardRef.designId, isLatest ? null : version)}
@@ -139,12 +152,13 @@ interface SnippetCardProps {
 export function SnippetCard({ snippetKey, sessionKey, title, lang, code, actions }: SnippetCardProps) {
 	const { t } = useTranslation("canvas");
 	const shown = paneOpen.value && paneView.value === "preview" && frameSubject.value?.key === snippetKey;
+	const kind = t(lang === "svg" ? "svgKind" : "htmlKind");
 	return (
 		<ChatCard
 			icon={lang === "svg" ? "image" : "file"}
 			title={title}
-			meta={t(lang === "svg" ? "svgKind" : "htmlKind")}
-			trailing={t(shown ? "shownInPane" : "openInPane")}
+			meta={kind === title ? undefined : kind}
+			{...paneState(shown, t)}
 			pressed={shown}
 			testId="snippet-card"
 			onSelect={() => openFrame({ kind: "snippet", key: snippetKey, sessionKey, title, lang, code })}

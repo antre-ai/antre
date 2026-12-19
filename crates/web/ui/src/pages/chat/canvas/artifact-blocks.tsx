@@ -4,6 +4,7 @@
 // in the pane, or preview it right there. Both stage the snippet on the
 // render origin and show it in the shared sandboxed frame.
 
+import { useComputed } from "@preact/signals";
 import { useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Notice } from "../../../components/ui/Notice";
@@ -11,6 +12,7 @@ import { useTranslation } from "../../../i18n";
 import { activeSessionKey } from "../../../stores/session-store";
 import { SnippetCard } from "./ArtifactCard";
 import { stageFrame } from "./api";
+import { listedTitle } from "./artifacts";
 import { parseFrameMessage, withHostHash } from "./bridge";
 import { SandboxFrame } from "./SandboxFrame";
 import { normalizedSnippet, PREVIEWABLE_LANGS, snippetDocument, snippetKey, snippetTitle } from "./snippets";
@@ -18,13 +20,13 @@ import { normalizedSnippet, PREVIEWABLE_LANGS, snippetDocument, snippetKey, snip
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 1200;
 
-function ArtifactFrame({ url }: { url: string }) {
+function ArtifactFrame({ url, title }: { url: string; title: string }) {
 	const { t } = useTranslation("canvas");
 	const [height, setHeight] = useState(320);
 	return (
 		<SandboxFrame
 			src={withHostHash(url)}
-			title={t("artifactTitle")}
+			title={t("frameTitle", { title })}
 			className="inline-frame"
 			style={{ height: `${height}px` }}
 			lazy={true}
@@ -50,6 +52,8 @@ export function SnippetBlock({ lang, code }: { lang: string; code: string }) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const snippet = normalizedSnippet(lang, code);
+	const key = snippetKey(snippet);
+	const listed = useComputed(() => listedTitle(key));
 	const toggleInline = async () => {
 		if (url) {
 			setUrl(null);
@@ -65,11 +69,11 @@ export function SnippetBlock({ lang, code }: { lang: string; code: string }) {
 			setBusy(false);
 		}
 	};
-	const title = snippetTitle(snippet) || t(snippet.lang === "svg" ? "svgKind" : "htmlKind");
+	const title = snippetTitle(snippet) || listed.value || t(snippet.lang === "svg" ? "svgKind" : "htmlKind");
 	return (
-		<div className="artifact-block" data-artifact-block="1">
+		<div className="artifact-block" data-artifact-block={key}>
 			<SnippetCard
-				snippetKey={snippetKey(snippet)}
+				snippetKey={key}
 				sessionKey={activeSessionKey.value}
 				title={title}
 				lang={snippet.lang}
@@ -91,7 +95,7 @@ export function SnippetBlock({ lang, code }: { lang: string; code: string }) {
 					{error}
 				</Notice>
 			) : null}
-			{url ? <ArtifactFrame url={url} /> : null}
+			{url ? <ArtifactFrame url={url} title={title} /> : null}
 		</div>
 	);
 }

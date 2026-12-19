@@ -1,5 +1,6 @@
 // ── 3D model viewer: orbit, zoom, pan, reset, wireframe ─────
 
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../components/ui/Button";
 import { Notice } from "../components/ui/Notice";
@@ -14,6 +15,8 @@ interface ModelViewerProps {
 	path: string;
 	/** Smaller toolbar for chat cards. */
 	compact?: boolean;
+	/** Buttons after its own, shown whether the model could be read or not. */
+	actions?: ComponentChildren;
 }
 
 type LoadState = { kind: "loading" } | { kind: "ready"; triangles: number } | { kind: "error"; message: string };
@@ -28,7 +31,7 @@ async function fetchModel(sessionKey: string, path: string): Promise<ArrayBuffer
 	return response.arrayBuffer();
 }
 
-export function ModelViewer({ sessionKey, path, compact = false }: ModelViewerProps) {
+export function ModelViewer({ sessionKey, path, compact = false, actions }: ModelViewerProps) {
 	const { t } = useTranslation("panes");
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const sceneRef = useRef<ModelScene | null>(null);
@@ -89,30 +92,40 @@ export function ModelViewer({ sessionKey, path, compact = false }: ModelViewerPr
 			data-testid="model-viewer"
 			data-state={state.kind}
 		>
-			<canvas
-				ref={canvasRef}
-				className="model-viewer__canvas"
-				aria-label={t("model.canvas", { name: path.split("/").pop() ?? path })}
-			/>
-			{state.kind === "loading" ? (
-				<div className="model-viewer__status">
-					<Loading label={t("model.loading")} />
-				</div>
-			) : null}
-			{state.kind === "error" ? (
-				<div className="model-viewer__status">
-					<Notice tone="error">{t("model.failed", { message: state.message })}</Notice>
-				</div>
-			) : null}
-			{state.kind === "ready" ? (
+			<div className="model-viewer__view">
+				<canvas
+					ref={canvasRef}
+					className="model-viewer__canvas"
+					hidden={state.kind === "error"}
+					aria-label={t("model.canvas", { name: path.split("/").pop() ?? path })}
+				/>
+				{state.kind === "loading" ? (
+					<div className="model-viewer__status">
+						<Loading label={t("model.loading")} />
+					</div>
+				) : null}
+				{state.kind === "error" ? (
+					<div className="model-viewer__status">
+						<Notice tone="error">{t("model.failed", { message: state.message })}</Notice>
+					</div>
+				) : null}
+			</div>
+			{state.kind === "ready" || actions ? (
 				<div className="model-viewer__toolbar">
-					<Button variant="ghost" size="sm" onClick={() => sceneRef.current?.resetView()}>
-						{t("model.resetView")}
-					</Button>
-					<Button variant="ghost" size="sm" pressed={wireframe} onClick={toggleWireframe}>
-						{t("model.wireframe")}
-					</Button>
-					<span className="model-viewer__meta">{t("model.triangles", { count: state.triangles })}</span>
+					{state.kind === "ready" ? (
+						<>
+							<Button variant="ghost" size="sm" onClick={() => sceneRef.current?.resetView()}>
+								{t("model.resetView")}
+							</Button>
+							<Button variant="ghost" size="sm" pressed={wireframe} onClick={toggleWireframe}>
+								{t("model.wireframe")}
+							</Button>
+						</>
+					) : null}
+					{actions}
+					{state.kind === "ready" ? (
+						<span className="model-viewer__meta">{t("model.triangles", { count: state.triangles })}</span>
+					) : null}
 				</div>
 			) : null}
 		</div>

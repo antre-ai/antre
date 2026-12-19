@@ -59,18 +59,22 @@ export function ModelCard({ sessionKey, path }: ModelCardProps) {
 			icon="box"
 			title={name}
 			meta={`${t("model.card")} · ${path}`}
-			trailing={shown ? undefined : t("model.show")}
+			action={shown ? undefined : t("model.show")}
 			expanded={shown}
 			testId="model-card"
 			onSelect={() => setShown(!shown)}
 		>
 			{shown ? (
-				<div className="model-file">
-					<ModelViewer sessionKey={sessionKey} path={path} compact />
-					<Button variant="ghost" size="sm" icon="folder" className="self-start" onClick={openInFiles}>
-						{t("model.openInFiles")}
-					</Button>
-				</div>
+				<ModelViewer
+					sessionKey={sessionKey}
+					path={path}
+					compact
+					actions={
+						<Button variant="ghost" size="sm" onClick={openInFiles}>
+							{t("model.openInFiles")}
+						</Button>
+					}
+				/>
 			) : null}
 		</ChatCard>
 	);

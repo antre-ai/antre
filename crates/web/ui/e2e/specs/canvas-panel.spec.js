@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { expect, test } = require("../base-test");
 const {
+	createSession,
 	expectRpcOk,
 	navigateAndWait,
 	waitForChatSessionReady,
@@ -70,6 +71,67 @@ async function captureChatSends(page) {
 
 async function sentTexts(page) {
 	return page.evaluate(() => window.__canvasSent || []);
+}
+
+/** Counts the requests that stop the agent. */
+async function countAborts(page) {
+	await page.evaluate(() => {
+		const { ws } = window.__antre_modules.state;
+		const originalSend = ws.send.bind(ws);
+		window.__aborts = 0;
+		ws.send = (raw) => {
+			if (JSON.parse(raw).method === "chat.abort") window.__aborts += 1;
+			originalSend(raw);
+		};
+	});
+	return () => page.evaluate(() => window.__aborts);
+}
+
+/** Answer `method` RPCs with an error until the returned function is called. */
+async function failRpc(page, method, message) {
+	await page.evaluate(
+		({ failing, reason }) => {
+			const { state } = window.__antre_modules;
+			const originalSend = state.ws.send.bind(state.ws);
+			window.__failing = failing;
+			state.ws.send = (raw) => {
+				const { id, method: asked } = JSON.parse(raw);
+				if (asked !== window.__failing) return originalSend(raw);
+				const resolve = state.pending[id];
+				delete state.pending[id];
+				resolve({ ok: false, error: { code: "INTERNAL", message: reason } });
+			};
+		},
+		{ failing: method, reason: message },
+	);
+	return () => page.evaluate(() => (window.__failing = null));
+}
+
+/** The agent starts to work in the chat on screen. */
+async function startAgent(page, runId) {
+	const sessionKey = await page.evaluate(() => window.__antre_stores.sessionStore.activeSessionKey.value);
+	await expectRpcOk(page, "system-event", {
+		event: "chat",
+		payload: { sessionKey, state: "thinking", runId },
+	});
+	await expect(page.getByRole("button", { name: "Stop generation", exact: true })).toBeVisible();
+}
+
+/** Tells the page that the agent has recorded another version of `design`. */
+async function newVersion(page, design, version) {
+	await expectRpcOk(page, "system-event", {
+		event: "canvas.version.created",
+		payload: {
+			designId: design.id,
+			version: {
+				designId: design.id,
+				version,
+				reason: "agent turn",
+				reasonCode: "agentTurn",
+				createdAt: 1_797_600_000,
+			},
+		},
+	});
 }
 
 /** Answer `method` RPCs locally with `payload` for the rest of the test. */
@@ -145,21 +207,29 @@ test.describe("Design canvas pane", () => {
 
 		await picker.selectOption("1");
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		const notice = page.getByText("You are looking at v1. The latest is v2.", { exact: true });
+		await expect(notice).toBeVisible();
 		await page.getByRole("button", { name: "Revert to v1", exact: true }).click();
 		await expect(picker.locator("option:checked")).toHaveText("Latest (v3)");
+		await expect(notice).toBeHidden();
+		await expect(picker).toBeFocused();
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("the designs of the chat are one menu away", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await createDesign(page, "First design");
+		// The designs of the other tests stay in the menu.
+		const first = `First design ${Date.now()}`;
+		await createDesign(page, first);
 		await createDesign(page, "Second design");
 		const title = page.getByTestId("canvas-title");
 		await expect(title).toHaveText("Second design");
-		await pane(page).getByRole("button", { name: "Switch design", exact: true }).click();
-		await page.getByRole("menuitem", { name: "First design", exact: true }).click();
-		await expect(title).toHaveText("First design");
+		const menu = pane(page).getByRole("button", { name: "Designs in this chat", exact: true });
+		await menu.click();
+		await expect(page.getByRole("menuitemradio", { name: "Second design", exact: true }).first()).toBeChecked();
+		await page.getByRole("menuitemradio", { name: first, exact: true }).click();
+		await expect(title).toHaveText(first);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -175,6 +245,31 @@ test.describe("Design canvas pane", () => {
 		const closeBox = await close.boundingBox();
 		expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(closeBox.x);
 		expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(390);
+		await expect(page.getByRole("tab", { name: "A design with quite a long title to cut" })).toBeVisible();
+		await page.setViewportSize({ width: 320, height: 700 });
+		await expect
+			.poll(async () => {
+				const [shownTab, shownClose] = [await tab.boundingBox(), await close.boundingBox()];
+				return shownTab.x + shownTab.width - shownClose.x;
+			})
+			.toBeLessThanOrEqual(0);
+		await page.setViewportSize({ width: 390, height: 844 });
+
+		// Two lines of tools at most, the main action last.
+		const middles = [];
+		for (const tool of [
+			pane(page).getByRole("combobox", { name: "Version", exact: true }),
+			pane(page).getByRole("radiogroup", { name: "Viewport", exact: true }),
+			...["Select", "Comment", "Export", "Publish"].map((name) =>
+				pane(page).getByRole("button", { name, exact: true }),
+			),
+		]) {
+			const box = await tool.boundingBox();
+			expect(box.x + box.width).toBeLessThanOrEqual(390);
+			middles.push(Math.round(box.y + box.height / 2));
+		}
+		expect(new Set(middles).size).toBeLessThanOrEqual(2);
+
 		await tab.click();
 		await expect(page.getByTestId("canvas-artifacts")).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -189,7 +284,7 @@ test.describe("Design canvas pane", () => {
 		await page.getByRole("button", { name: "Select", exact: true }).click();
 		await designFrame(page).getByText("Hello canvas", { exact: true }).click();
 		const chips = page.getByRole("list", { name: "Elements attached to your message", exact: true });
-		await expect(chips.getByText("hero", { exact: true })).toBeVisible();
+		await expect(chips.getByText("Hello canvas", { exact: true })).toBeVisible();
 
 		await page.locator("#chatInput").fill("Make this bigger");
 		await page.locator("#chatInput").press("Enter");
@@ -210,23 +305,290 @@ test.describe("Design canvas pane", () => {
 
 		await page.getByRole("button", { name: "Comment", exact: true }).click();
 		await designFrame(page).getByText("Welcome to the preview", { exact: true }).click();
-		const body = page.getByRole("textbox", { name: 'Comment on [data-mid="lede"]', exact: true });
+		const body = page.getByRole("textbox", {
+			name: "Comment on the paragraph “Welcome to the preview”",
+			exact: true,
+		});
 		await expect(body).toBeFocused();
 		await body.fill("Warmer tone here");
 		await page.getByRole("button", { name: "Add comment", exact: true }).click();
 
 		const comments = page.getByTestId("canvas-comments");
 		await expect(comments.getByText("Warmer tone here", { exact: true })).toBeVisible();
-		await expect(comments.getByText("1 open comment", { exact: true })).toBeVisible();
+		await expect(comments.getByText("“Welcome to the preview”", { exact: true })).toBeVisible();
+		await expect(page.getByText("1 comment not sent", { exact: true })).toBeVisible();
 		await expect(designFrame(page).getByRole("button", { name: "Comment 1", exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Comment", exact: true })).toBeFocused();
 
-		await comments.getByRole("button", { name: "Send to agent", exact: true }).click();
+		await page.getByRole("button", { name: "Send to the agent", exact: true }).click();
 		await expect.poll(() => sentTexts(page)).toHaveLength(1);
 		const [text] = await sentTexts(page);
 		expect(text).toContain("Please address these comments");
 		expect(text).toContain('1. On `[data-mid="lede"]` ("Welcome to the preview"): Warmer tone here');
 		await expect(comments.getByText("Warmer tone here", { exact: true })).toBeHidden();
+		await expect(page.getByRole("button", { name: "Comment", exact: true })).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("several comments are discarded together, after a question", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const design = await createDesign(page, "Discard");
+		for (const body of ["First remark", "Second remark"]) {
+			await expectRpcOk(page, "canvas.comments.add", { designId: design.id, mid: "hero", body });
+		}
+		const footer = page.getByTestId("canvas-comments-footer");
+		await expect(footer).toContainText("2 comments not sent");
+		await footer.getByRole("button", { name: "Discard", exact: true }).click();
+		const question = page.getByRole("alertdialog", { name: "Discard the 2 comments?", exact: true });
+		await question.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(page.getByText("First remark", { exact: true })).toBeVisible();
+		await footer.getByRole("button", { name: "Discard", exact: true }).click();
+		await question.getByRole("button", { name: "Discard the comments", exact: true }).click();
+		await expect(footer).toBeHidden();
+		await expect(page.getByRole("button", { name: "Comment", exact: true })).toBeFocused();
+		const left = await expectRpcOk(page, "canvas.comments.list", { designId: design.id });
+		expect(left.payload.comments).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("comments that could not be sent stay, and a phone says why", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		const design = await createDesign(page, "Not sent");
+		await expectRpcOk(page, "canvas.comments.add", { designId: design.id, mid: "hero", body: "Keep this" });
+		const send = page.getByRole("button", { name: "Send to the agent", exact: true });
+		await expect(send).toBeVisible();
+		const stopFailing = await failRpc(page, "chat.send", "no model is configured");
+		await send.click();
+		await expect(page.getByTestId("toast")).toContainText("no model is configured");
+		await expect(pane(page).getByText("Keep this", { exact: true })).toBeVisible();
+
+		await stopFailing();
+		await captureChatSends(page);
+		await send.click();
+		await expect(page.getByTestId("toast").filter({ hasText: "Comment sent to the agent" })).toBeVisible();
+		await expect(pane(page).getByText("Keep this", { exact: true })).toBeHidden();
+	});
+
+	test("a design that cannot be opened says so and can be asked again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const stopFailing = await failRpc(page, "canvas.get", "the design could not be read");
+		await createDesign(page, "Unreadable");
+		const alert = pane(page).getByRole("alert");
+		await expect(alert).toContainText("This design could not be opened");
+		await expect(alert).toContainText("the design could not be read");
+		await expect(pane(page).getByText("Loading…", { exact: true })).toBeHidden();
+		const retry = alert.getByRole("button", { name: "Retry", exact: true });
+		await retry.press("Enter");
+		await expect(retry).toBeFocused();
+		await stopFailing();
+		await retry.press("Enter");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		await expect(alert).toBeHidden();
+		await expect(pane(page).getByRole("combobox", { name: "Version", exact: true })).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a design that could not be opened stays in its chat", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await createDesign(page, "Shown first");
+		await expect(page.getByTestId("canvas-title")).toHaveText("Shown first");
+		await failRpc(page, "canvas.get", "the design could not be read");
+		await createDesign(page, "Unreadable elsewhere");
+		await expect(pane(page).getByRole("alert")).toContainText("This design could not be opened");
+		await createSession(page);
+		await expect(pane(page)).toBeHidden();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Escape leaves the picking mode without stopping the agent", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await createDesign(page, "Cancel");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		await startAgent(page, "run-canvas-pick");
+		const aborts = await countAborts(page);
+		const select = page.getByRole("button", { name: "Select", exact: true });
+		await select.click();
+		await expect(select).toHaveAttribute("aria-pressed", "true");
+		await page.keyboard.press("Escape");
+		await expect(select).toHaveAttribute("aria-pressed", "false");
+		expect(await aborts()).toBe(0);
+
+		await select.click();
+		await pane(page).getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(select).toHaveAttribute("aria-pressed", "false");
+		await expect(select).toBeFocused();
+
+		// Where nothing says that an element is being picked, the key is for the chat.
+		await select.click();
+		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await page.keyboard.press("Escape");
+		await expect.poll(aborts).toBe(1);
+		await page.getByRole("tab", { name: "Cancel", exact: true }).click();
+		await expect(select).toHaveAttribute("aria-pressed", "true");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("after a change of chat, Escape is for the new one", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await createDesign(page, "Left behind");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Select", exact: true }).click();
+		await createSession(page);
+		await expect(pane(page)).toBeHidden();
+		await startAgent(page, "run-canvas-other-chat");
+		const aborts = await countAborts(page);
+		await page.keyboard.press("Escape");
+		await expect.poll(aborts).toBe(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Escape closes the menu of the message before it stops picking", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await createDesign(page, "Menu first");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		const select = page.getByRole("button", { name: "Select", exact: true });
+		await select.click();
+		const message = page.locator("#chatInput");
+		await message.fill("/");
+		const command = page.getByText("/mode", { exact: true });
+		await expect(command).toBeVisible();
+		await message.press("Escape");
+		await expect(command).toBeHidden();
+		await expect(select).toHaveAttribute("aria-pressed", "true");
+		await message.press("Escape");
+		await expect(select).toHaveAttribute("aria-pressed", "false");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("on a phone, a picked element leads back to the message it goes with", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await createDesign(page, "Pick on a phone");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Select", exact: true }).click();
+		await expect(pane(page).getByText("Tap an element in the preview to attach it to your message.")).toBeVisible();
+		await designFrame(page).getByText("Hello canvas", { exact: true }).click();
+		await expect(pane(page)).toBeHidden();
+		const chips = page.getByRole("list", { name: "Elements attached to your message", exact: true });
+		await expect(chips.getByText("Hello canvas", { exact: true })).toBeVisible();
+		await page.getByTestId("canvas-toggle").click();
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("on a phone, a new version does not cover the message being written", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		const design = await createDesign(page, "Written over");
+		await page.getByRole("button", { name: "Select", exact: true }).click();
+		await designFrame(page).getByText("Hello canvas", { exact: true }).click();
+		const message = page.locator("#chatInput");
+		await expect(message).toBeFocused();
+		await message.pressSequentially("Make this ");
+		await newVersion(page, design, 2);
+		await createDesign(page, "Another one");
+		await expect(page.getByTestId("canvas-toggle")).toBeVisible();
+		await expect(pane(page)).toBeHidden();
+		await message.pressSequentially("bigger");
+		await expect(message).toHaveValue("Make this bigger");
+
+		// Once it is sent, the pane follows the agent again.
+		await captureChatSends(page);
+		await message.press("Enter");
+		await expect.poll(() => sentTexts(page)).toHaveLength(1);
+		await newVersion(page, design, 3);
+		await expect(pane(page)).toBeVisible();
+		await expect(message).not.toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a comment being written survives another tab and another design", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await createDesign(page, "Half written");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Comment", exact: true }).click();
+		await designFrame(page).getByText("Welcome to the preview", { exact: true }).click();
+		const body = page.getByRole("textbox", { name: /^Comment on the paragraph/ });
+		await expect(body).toBeFocused();
+		await body.pressSequentially("half a comment");
+		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await expect(body).toBeHidden();
+		const preview = page.getByRole("tab", { name: "Half written", exact: true });
+		await preview.click();
+		await expect(body).toHaveValue("half a comment");
+		await expect(preview).toBeFocused();
+
+		const other = `Made meanwhile ${Date.now()}`;
+		await createDesign(page, other);
+		await pane(page).getByRole("button", { name: "Designs in this chat", exact: true }).click();
+		await expect(page.getByRole("menuitemradio", { name: other, exact: true })).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(body).toHaveValue("half a comment");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a comment can be copied, and its place shown in the preview", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const design = await createDesign(page, "To copy");
+		await expectRpcOk(page, "canvas.comments.add", {
+			designId: design.id,
+			mid: "lede",
+			elementText: "Welcome to the preview",
+			body: "Warmer please",
+		});
+		await page.getByTestId("canvas-comments").getByText("Warmer please", { exact: true }).click({ clickCount: 3 });
+		expect((await page.evaluate(() => getSelection().toString())).trim()).toBe("Warmer please");
+		const frame = designFrame(page).locator("body");
+		await expect(frame.getByRole("button", { name: "Comment 1", exact: true })).toBeVisible();
+		const dashed = () =>
+			frame.evaluate((body) =>
+				[...body.querySelectorAll("[data-antre-bridge]")]
+					.filter((box) => box.style.borderStyle === "dashed" && box.style.display === "block")
+					.map((box) => Math.round(box.getBoundingClientRect().top)),
+			);
+		expect(await dashed()).toEqual([]);
+		await page.getByRole("button", { name: "“Welcome to the preview” · Show comment 1 in the preview" }).click();
+		await expect.poll(dashed).toHaveLength(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the comments speak French", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.evaluate(() => localStorage.setItem("antre-locale", "fr"));
+		await page.reload();
+		await waitForWsConnected(page);
+		const design = await createDesign(page, "Page d’accueil");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Commenter", exact: true }).click();
+		await designFrame(page).getByText("Hello canvas", { exact: true }).click();
+		await expect(
+			page.getByRole("textbox", { name: "Commentaire sur le titre «\u00a0Hello canvas\u00a0»", exact: true }),
+		).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expectRpcOk(page, "canvas.comments.add", { designId: design.id, mid: "hero", body: "Plus court" });
+		await expect(page.getByTestId("canvas-comments-footer")).toContainText("1 commentaire non envoyé");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Escape drops a comment without stopping the agent", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await createDesign(page, "Escape");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Comment", exact: true }).click();
+		await designFrame(page).getByText("Welcome to the preview", { exact: true }).click();
+		const body = page.getByRole("textbox", { name: /^Comment on the paragraph/ });
+		await expect(body).toBeFocused();
+		await startAgent(page, "run-canvas-escape");
+		const aborts = await countAborts(page);
+
+		await body.press("Escape");
+		await expect(body).toBeHidden();
+		await expect(page.getByRole("button", { name: "Comment", exact: true })).toBeFocused();
+		expect(await aborts()).toBe(0);
+
+		// The next one is for the chat again.
+		await page.keyboard.press("Escape");
+		await expect.poll(aborts).toBe(1);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -253,7 +615,7 @@ test.describe("Design canvas pane", () => {
 		for (const body of ["First remark", "Second remark"]) {
 			await expectRpcOk(page, "canvas.comments.add", { designId: design.id, mid: "hero", body });
 		}
-		const comments = page.getByRole("list", { name: "2 open comments", exact: true });
+		const comments = page.getByRole("list", { name: "2 comments not sent", exact: true });
 		await expect(comments.getByRole("listitem")).toHaveCount(2);
 		await comments.getByRole("button", { name: "Delete comment 1", exact: true }).click();
 		await expect(page.getByText("First remark", { exact: true })).toBeHidden();
@@ -308,6 +670,19 @@ test.describe("Design canvas pane", () => {
 		await expect
 			.poll(async () => Math.round((await page.getByTestId("canvas-frame").boundingBox())?.width ?? 0))
 			.toBe(390);
+
+		// Wider than the pane: the page has its width, and is drawn smaller.
+		await page.getByRole("radio", { name: "Tablet (768 px)", exact: true }).click();
+		const inner = () =>
+			designFrame(page)
+				.locator("html")
+				.evaluate(() => window.innerWidth);
+		await expect.poll(inner).toBe(768);
+		const shown = (await page.getByTestId("canvas-frame").boundingBox()).width;
+		expect(shown).toBeLessThan((await pane(page).boundingBox()).width);
+		await expect(page.getByTestId("canvas-scale")).toContainText(`${Math.round((shown / 768) * 100)}%`);
+		await page.getByRole("radio", { name: "Full width", exact: true }).click();
+		await expect(page.getByTestId("canvas-scale")).toBeHidden();
 
 		await page.getByRole("button", { name: "Full screen", exact: true }).click();
 		const viewportSize = page.viewportSize();
@@ -417,14 +792,14 @@ test.describe("Inline sandboxed frames", () => {
 				replyMedium: "text",
 			},
 		});
-		const preview = page.getByRole("button", { name: "Preview", exact: true });
+		const preview = page.getByRole("button", { name: "Show here", exact: true });
 		await preview.click();
 		const frame = page.getByTestId("artifact-frame");
 		await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
 		await expect(
 			page.frameLocator('[data-testid="artifact-frame"]').getByText("Snippet from the agent", { exact: true }),
 		).toBeVisible();
-		await page.getByRole("button", { name: "Hide preview", exact: true }).click();
+		await page.getByRole("button", { name: "Hide", exact: true }).click();
 		await expect(frame).toBeHidden();
 		expect(pageErrors).toEqual([]);
 	});
