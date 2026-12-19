@@ -2,7 +2,7 @@
 
 import type { VNode } from "preact";
 import { Combobox } from "../../../components/ui/Combobox";
-import { type MenuItem, openContextMenu } from "../../../components/ui/Menu";
+import { type MenuItem, type MenuSpec, openContextMenu } from "../../../components/ui/Menu";
 import { t, useTranslation } from "../../../i18n";
 import { projectLabel, selectProject, sessionProjectId } from "../../../project-combo";
 import { projectStore } from "../../../stores/project-store";
@@ -31,28 +31,43 @@ export function ProjectPicker({ iconOnly }: ProjectPickerProps): VNode | null {
 	);
 }
 
-/** The same choice in the menu of the session, where the header has no room. */
-export function projectMenuItem(): MenuItem | null {
-	const projects = projectStore.projects.value;
-	if (projects.length === 0) return null;
+function projectMenu(): MenuSpec {
+	const current = sessionProjectId.value;
 	const options = [
 		{ id: "", label: t("common:sessions.noProject") },
-		...projects.map((project) => ({ id: project.id, label: projectLabel(project) })),
+		...projectStore.projects.value.map((project) => ({ id: project.id, label: projectLabel(project) })),
 	];
-	const current = sessionProjectId.value;
-	const label = t("chat:ctx.sec.project");
+	return {
+		label: t("chat:ctx.sec.project"),
+		items: options.map((option) => ({
+			...option,
+			checked: option.id === current,
+			onSelect: () => selectProject(option.id),
+		})),
+	};
+}
+
+/** The same choice in the menu of the session, where the header has no room. */
+export function projectMenuItem(): MenuItem | null {
+	if (projectStore.projects.value.length === 0) return null;
+	const { label, items } = projectMenu();
 	return {
 		id: "project",
 		label,
-		description: options.find((option) => option.id === current)?.label,
+		description: items.find((item) => item.checked)?.label,
 		icon: "folder",
-		onSelect: () => {
-			const items = options.map((option) => ({
-				...option,
-				checked: option.id === current,
-				onSelect: () => selectProject(option.id),
-			}));
-			openContextMenu({ label, items }, document.activeElement as HTMLElement);
-		},
+		onSelect: () => openContextMenu(projectMenu(), document.activeElement as HTMLElement),
 	};
+}
+
+/** Opens the list of projects: the one of the header, or under the title of the session where the header hides it. */
+export function openProjectPicker(): void {
+	const picker = document.getElementById("projectComboBtn");
+	if (picker?.getClientRects().length) {
+		picker.focus();
+		picker.click();
+		return;
+	}
+	const title = document.querySelector<HTMLElement>("#sessionNameMount .chat-toolbar__title button");
+	if (title) openContextMenu(projectMenu(), title, { returnFocus: title });
 }

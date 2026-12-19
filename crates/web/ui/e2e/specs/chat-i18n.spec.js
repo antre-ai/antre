@@ -113,7 +113,7 @@ test.describe("Chat strings follow the locale", () => {
 		});
 		await expect(page.locator("#tool-run-fr-send-s1").getByTestId("tool-toggle")).toContainText("Écrire à un agent");
 
-		await expect(page.getByRole("button", { name: /^Actions de la session : / })).toBeVisible();
+		await expect(page.getByRole("button", { name: /^Actions de la session/ })).toBeVisible();
 		await expect(
 			page
 				.locator('#sessionList .session-item[data-session-key="main"]')

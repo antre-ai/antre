@@ -24,6 +24,8 @@ interface SlashMenuState {
 }
 
 const slashMenu = signal<SlashMenuState | null>(null);
+/** The reader closed the menu: a list of commands that arrives late must not open it again. */
+let closed = false;
 
 function composer(): HTMLTextAreaElement | null {
 	return S.chatInput as HTMLTextAreaElement | null;
@@ -50,8 +52,14 @@ export function slashHideMenu(): void {
 	slashMenu.value = null;
 }
 
+function closeMenu(): void {
+	closed = true;
+	slashHideMenu();
+}
+
 /** Call on every input of the composer. */
 export function slashHandleInput(): void {
+	closed = false;
 	const text = composer()?.value ?? "";
 	if (text.startsWith("/model ") && !text.includes("\n")) {
 		const completions = modelCompletions(text.slice("/model ".length));
@@ -67,7 +75,7 @@ export function slashHandleInput(): void {
 	if (text !== "/") return;
 	void refreshCustomCommands(S.activeSessionKey).then(() => {
 		const now = composer()?.value ?? "";
-		if (now.startsWith("/") && !now.includes(" ")) showCommands(now);
+		if (!closed && now.startsWith("/") && !now.includes(" ")) showCommands(now);
 	});
 }
 
@@ -143,7 +151,7 @@ export function SlashMenu({ field, anchor, onSend }: SlashMenuProps): VNode | nu
 			options={options}
 			// Enter then sends the model that was typed, until an arrow has chosen another.
 			preselect={!completions}
-			onClose={slashHideMenu}
+			onClose={closeMenu}
 			onPick={(value, by) => {
 				const completion = completions?.find((each) => each.insert === value);
 				if (completion) pickCompletion(completion, by, onSend);

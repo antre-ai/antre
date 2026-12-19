@@ -30,7 +30,7 @@ test.describe("Files pane", () => {
 			await expect(dock(page).getByText("This session has no project", { exact: true })).toBeVisible();
 			await dock(page).getByRole("button", { name: "Choose a project", exact: true }).click();
 
-			// The list of the toolbar; on a phone the dock leaves it the screen.
+			// The list of the toolbar; on a phone the dock leaves it the screen, under the title of the session.
 			await page.getByText("E2E panes", { exact: true }).click();
 			if (width < 768) await page.getByRole("button", { name: "Panes", exact: true }).click();
 			const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });

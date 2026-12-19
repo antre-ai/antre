@@ -411,6 +411,40 @@ test.describe("Chat input and slash commands", () => {
 		await expect(slashMenu).toBeHidden();
 	});
 
+	test("the list of the custom commands does not open again a menu that was closed", async ({ page }) => {
+		await page.evaluate(() => {
+			const { state } = window.__antre_modules;
+			const send = state.ws.send.bind(state.ws);
+			state.ws.send = (raw) => {
+				const { id, method } = JSON.parse(raw);
+				if (method !== "commands.list") return send(raw);
+				const answer = state.pending[id];
+				window.__answerCommands = () => {
+					delete state.pending[id];
+					answer({ ok: true, payload: { commands: [{ name: "deploy", description: "Ship it", source: "project" }] } });
+				};
+			};
+		});
+		const chatInput = page.locator("#chatInput");
+		const slashMenu = page.getByRole("listbox", { name: "Commands", exact: true });
+		await chatInput.focus();
+		await chatInput.fill("/");
+		await expect(slashMenu).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(slashMenu).toBeHidden();
+		await page.evaluate(
+			() =>
+				new Promise((resolve) => {
+					window.__answerCommands();
+					requestAnimationFrame(() => requestAnimationFrame(resolve));
+				}),
+		);
+		await expect(slashMenu).toHaveCount(0);
+
+		await chatInput.pressSequentially("dep");
+		await expect(slashMenu.getByRole("option", { name: /^\/deploy/ })).toBeVisible();
+	});
+
 	test("Shift+Enter inserts newline without sending", async ({ page }) => {
 		const chatInput = page.locator("#chatInput");
 		await chatInput.focus();
