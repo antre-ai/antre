@@ -43,7 +43,8 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 	if (!diff) return null;
 	if (diff.kind === "binary") return <p className="side-pane__notice">{t("binaryFile")}</p>;
 	if (diff.kind === "tooLarge") return <p className="side-pane__notice">{t("largeFile")}</p>;
-	if (diff.hunks.length === 0) return <p className="side-pane__notice">{t("noHunks")}</p>;
+	if (diff.hunks.length === 0)
+		return <p className="side-pane__notice">{t(diff.emptyFile ? "emptyFile" : "noHunks")}</p>;
 
 	const act = async (index: number, header: string) => {
 		setBusy(true);

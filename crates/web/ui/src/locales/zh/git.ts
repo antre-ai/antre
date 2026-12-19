@@ -31,6 +31,7 @@ export default {
 	change_unmerged: "有冲突",
 	binaryFile: "二进制文件：请整体暂存。",
 	largeFile: "此差异过大，无法显示。",
+	emptyFile: "此文件为空。",
 	noHunks: "没有行修改（仅模式或重命名）。",
 	stageHunk: "暂存此块",
 	unstageHunk: "取消暂存此块",

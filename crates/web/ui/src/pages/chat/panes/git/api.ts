@@ -45,7 +45,9 @@ export interface GitHunk {
 	lines: DiffLine[];
 }
 
-export type GitDiff = { kind: "text"; hunks: GitHunk[] } | { kind: "binary" } | { kind: "tooLarge" };
+export type GitDiff =
+	/** `emptyFile`: a file without content was added or deleted. */
+	{ kind: "text"; hunks: GitHunk[]; emptyFile?: boolean } | { kind: "binary" } | { kind: "tooLarge" };
 
 export type PrState = "open" | "draft" | "merged" | "closed";
 export type CheckState = "pending" | "success" | "failure" | "neutral";

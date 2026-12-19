@@ -10,6 +10,16 @@ use {
 /// Diff bytes shown for one file; larger diffs are listed but not rendered.
 const MAX_DIFF_BYTES: usize = 512 * 1024;
 
+const DIFF_ARGS: [&str; 7] = [
+    "-c",
+    "core.quotepath=off",
+    "diff",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-renames",
+    "-U3",
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum LineKind {
@@ -49,6 +59,9 @@ pub struct Hunk {
 pub enum FileDiff {
     Text {
         hunks: Vec<Hunk>,
+        /// A file without content was added or deleted: there is no hunk to
+        /// show, and nothing but its mode changed either.
+        empty_file: bool,
         #[serde(skip)]
         preamble: Vec<String>,
     },
@@ -66,25 +79,72 @@ pub enum DiffSide {
 }
 
 pub async fn file_diff(dir: &Path, path: &RepoPath, side: DiffSide) -> Result<FileDiff> {
-    let mut args = vec![
-        "-c",
-        "core.quotepath=off",
-        "diff",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-renames",
-        "-U3",
-    ];
+    let mut args = DIFF_ARGS.to_vec();
     if side == DiffSide::Staged {
         args.push("--cached");
     }
     let spec = path.pathspec();
     args.extend(["--", spec.as_str()]);
     let raw = Git::new(args).output(dir, "git diff").await?;
+    if raw.is_empty() && side == DiffSide::Unstaged && is_untracked(dir, path).await? {
+        return untracked_diff(dir, path).await;
+    }
+    Ok(shown(&raw))
+}
+
+fn shown(raw: &str) -> FileDiff {
     if raw.len() > MAX_DIFF_BYTES {
+        return FileDiff::TooLarge;
+    }
+    parse_file_diff(raw)
+}
+
+/// Whether git lists exactly this path as new. It never does for an ignored
+/// file, or for one reached through a symbolic link, which may be outside the
+/// repository.
+async fn is_untracked(dir: &Path, path: &RepoPath) -> Result<bool> {
+    let spec = path.pathspec();
+    let listed = Git::new([
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "-z",
+        "--",
+        spec.as_str(),
+    ])
+    .output(dir, "git ls-files")
+    .await?;
+    Ok(listed
+        .split_terminator('\0')
+        .any(|listed| listed == path.as_str()))
+}
+
+/// The content of a new file as added lines. The file is only declared, in an
+/// index thrown away afterwards: the repository's own index does not change,
+/// and a symbolic link shows its target instead of being followed.
+async fn untracked_diff(dir: &Path, path: &RepoPath) -> Result<FileDiff> {
+    let size = tokio::fs::symlink_metadata(dir.join(path.as_str()))
+        .await
+        .ok()
+        .filter(|metadata| metadata.is_file())
+        .map_or(0, |metadata| metadata.len());
+    if usize::try_from(size).map_or(true, |size| size > MAX_DIFF_BYTES) {
         return Ok(FileDiff::TooLarge);
     }
-    Ok(parse_file_diff(&raw))
+    let scratch = tempfile::tempdir()?;
+    let index = scratch.path().join("index").to_string_lossy().into_owned();
+    let spec = path.pathspec();
+    Git::new(["add", "--intent-to-add", "--", spec.as_str()])
+        .env("GIT_INDEX_FILE", index.as_str())
+        .output(dir, "git add --intent-to-add")
+        .await?;
+    let mut args = DIFF_ARGS.to_vec();
+    args.extend(["--", spec.as_str()]);
+    let raw = Git::new(args)
+        .env("GIT_INDEX_FILE", index)
+        .output(dir, "git diff")
+        .await?;
+    Ok(shown(&raw))
 }
 
 /// Parse the unified diff of a single file.
@@ -142,7 +202,15 @@ pub fn parse_file_diff(raw: &str) -> FileDiff {
             text: text.to_string(),
         });
     }
-    FileDiff::Text { hunks, preamble }
+    let empty_file = hunks.is_empty()
+        && preamble.iter().any(|line| {
+            line.starts_with("new file mode ") || line.starts_with("deleted file mode ")
+        });
+    FileDiff::Text {
+        hunks,
+        empty_file,
+        preamble,
+    }
 }
 
 fn hunk_starts(header: &str) -> (u32, u32) {
@@ -161,7 +229,10 @@ fn hunk_starts(header: &str) -> (u32, u32) {
 /// A patch holding only the `index`-th hunk of a file diff, for `git apply`.
 pub fn hunk_patch(diff: &FileDiff, index: usize, header: &str) -> Result<String> {
     let stale = || Error::command_failed("stage hunk", "the diff changed, reload it and try again");
-    let FileDiff::Text { hunks, preamble } = diff else {
+    let FileDiff::Text {
+        hunks, preamble, ..
+    } = diff
+    else {
         return Err(stale());
     };
     let hunk = hunks.get(index).ok_or_else(stale)?;
@@ -203,10 +274,16 @@ mod tests {
 
     #[test]
     fn hunks_and_line_numbers_are_parsed() {
-        let FileDiff::Text { hunks, preamble } = parse_file_diff(DIFF) else {
+        let FileDiff::Text {
+            hunks,
+            empty_file,
+            preamble,
+        } = parse_file_diff(DIFF)
+        else {
             panic!("expected text");
         };
         assert_eq!(preamble.len(), 4);
+        assert!(!empty_file);
         assert_eq!(hunks.len(), 2);
         assert_eq!(hunks[0].lines[1].kind, LineKind::Del);
         assert_eq!(hunks[0].lines[1].old_line, Some(2));

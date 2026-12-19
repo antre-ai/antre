@@ -127,6 +127,28 @@ test.describe("Session git workflow", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("shows the content of a new file as added lines", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "antre/e2e");
+		fs.writeFileSync(path.join(project.directory, "added.txt"), "first\nsecond\n");
+		fs.writeFileSync(path.join(project.directory, "empty.txt"), "");
+		fs.writeFileSync(path.join(project.directory, "image.bin"), Buffer.from([0, 1, 2]));
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		const unstaged = dock(page).getByRole("region", { name: "Changes", exact: true });
+
+		await unstaged.getByRole("button", { name: /^\w added\.txt$/ }).click();
+		const diff = page.getByTestId("git-diff");
+		await expect(diff.locator(".side-diff__line--add")).toHaveText([/first$/, /second$/]);
+		await unstaged.getByRole("button", { name: /^\w empty\.txt$/ }).click();
+		await expect(dock(page).getByText("This file is empty.", { exact: true })).toBeVisible();
+		await unstaged.getByRole("button", { name: /^\w image\.bin$/ }).click();
+		await expect(dock(page).getByText("Binary file: stage it as a whole.", { exact: true })).toBeVisible();
+		await expect(dock(page).getByText(/No line changes/)).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("discards a file's unstaged changes after confirmation", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		origin = initRepository(project.directory, "antre/e2e");

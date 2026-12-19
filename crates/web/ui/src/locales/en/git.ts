@@ -31,6 +31,7 @@ export default {
 	change_unmerged: "Conflicted",
 	binaryFile: "Binary file: stage it as a whole.",
 	largeFile: "This diff is too large to show.",
+	emptyFile: "This file is empty.",
 	noHunks: "No line changes (mode or rename only).",
 	stageHunk: "Stage hunk",
 	unstageHunk: "Unstage hunk",

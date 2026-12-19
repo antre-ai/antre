@@ -31,6 +31,7 @@ export default {
 	change_unmerged: "En conflit",
 	binaryFile: "Fichier binaire : indexez-le en entier.",
 	largeFile: "Ce diff est trop gros pour être affiché.",
+	emptyFile: "Ce fichier est vide.",
 	noHunks: "Aucune ligne modifiée (mode ou renommage seulement).",
 	stageHunk: "Indexer le bloc",
 	unstageHunk: "Désindexer le bloc",

@@ -24,7 +24,9 @@ The **+** and **×** buttons stage or unstage a file; *Stage all* and
 *Unstage all* do every file of a list. Click a file to see its diff: each
 hunk has its own **Stage hunk** or **Unstage hunk** button. When the file
 changed since the diff was loaded, the action is refused and the diff
-reloads, so a hunk is never applied to the wrong lines.
+reloads, so a hunk is never applied to the wrong lines. A new file shows its
+whole content as added lines; a binary file, an empty one and one above 512 KB
+say so instead.
 
 The bin button of a file under **Changes** discards its unstaged changes,
 after a confirmation: a tracked file goes back to its staged (or
