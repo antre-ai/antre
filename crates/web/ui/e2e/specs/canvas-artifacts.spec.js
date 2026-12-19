@@ -339,7 +339,7 @@ test.describe("Artifact list", () => {
 		const card = page.getByTestId("snippet-card");
 		await expect(card).not.toBeInViewport();
 		await page.getByTestId("canvas-toggle").click();
-		await page.getByRole("button", { name: "Show Pricing card in the chat", exact: true }).click();
+		await page.getByRole("button", { name: "Show Pricing card in the conversation", exact: true }).click();
 		for (let line = 0; line < 5; line++) await write("One more line.\n\n");
 		await expect(page.locator("#messages .msg.assistant.streaming")).toContainText("One more line.");
 		await expect(card).toBeInViewport();

@@ -349,7 +349,7 @@ test.describe("Session git workflow", () => {
 			"chat.abort": {},
 			"exec.approval.resolve": {},
 		});
-		const stop = page.getByRole("button", { name: "Stop generation", exact: true });
+		const stop = page.getByRole("button", { name: "Stop the reply", exact: true });
 		rpc.emit("chat", { sessionKey: "main", state: "thinking", runId: "run-escape-dock" });
 		await expect(stop).toBeVisible();
 		const message = dock(page).getByRole("textbox", { name: "Commit message", exact: true });

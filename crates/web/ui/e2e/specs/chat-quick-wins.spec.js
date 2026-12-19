@@ -202,7 +202,7 @@ test.describe("Chat quick wins", () => {
 		const input = page.locator("#chatInput");
 		await input.fill("/sh");
 		await input.press("Enter");
-		await expect(input).toHaveAttribute("placeholder", "Run shell command…");
+		await expect(input).toHaveAttribute("placeholder", "Run a shell command…");
 		await chatEvent(page, { state: "thinking", runId: "run-esc-order" });
 		const sendBtn = page.locator("#sendBtn");
 		await expect(sendBtn).toHaveAttribute("data-mode", "stop");
@@ -216,7 +216,7 @@ test.describe("Chat quick wins", () => {
 
 		await input.focus();
 		await page.keyboard.press("Escape");
-		await expect(input).not.toHaveAttribute("placeholder", "Run shell command…");
+		await expect(input).not.toHaveAttribute("placeholder", "Run a shell command…");
 		await expect(sendBtn).not.toHaveAttribute("aria-busy");
 
 		await page.keyboard.press("Escape");

@@ -478,7 +478,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			}
 			await title(page).click();
 			await expect(page.getByRole("menuitem", { name: /^Changes.*#1482/ })).toBeVisible();
-			await expect(page.getByRole("menuitem", { name: "Toggle sandbox mode direct" })).toBeVisible();
+			await expect(page.getByRole("menuitem", { name: "Turn the sandbox on or off Direct" })).toBeVisible();
 			await page.getByRole("menuitem", { name: "Show or hide the design preview" }).click();
 			await expect(page.getByTestId("canvas-pane")).toBeVisible();
 
@@ -503,7 +503,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			]) {
 				await page.setViewportSize({ width, height: 844 });
 				await title(page).click();
-				await page.getByRole("menuitem", { name: "Rename session", exact: true }).click();
+				await page.getByRole("menuitem", { name: "Rename the session", exact: true }).click();
 				const field = page.getByRole("textbox", { name: "Session name" });
 				await expect
 					.poll(async () => (await field.boundingBox()).width, { message: `at ${width}px` })

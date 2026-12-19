@@ -106,7 +106,7 @@ async function openChatWithMic(page) {
 	await mockVoiceRpc(page);
 	const mic = micButton(page);
 	await expect(mic).toBeVisible();
-	await expect(mic).toHaveAttribute("title", "Click to start recording");
+	await expect(mic).toHaveAccessibleDescription("Click to start recording");
 	await expect(mic).toBeEnabled();
 	return mic;
 }
@@ -126,14 +126,14 @@ function composer(page) {
 	return page.getByRole("textbox", { name: "Message box" });
 }
 
-/** The dictation button keeps one accessible name; its title tells the state. */
+/** The dictation button keeps one accessible name; its description tells the state. */
 function micButton(page) {
 	return page.getByRole("button", { name: "Voice input", exact: true });
 }
 
 async function stopButton(page) {
 	const mic = micButton(page);
-	await expect(mic).toHaveAttribute("title", "Click to stop and transcribe");
+	await expect(mic).toHaveAccessibleDescription("Click to stop and transcribe");
 	return mic;
 }
 
@@ -321,7 +321,7 @@ test.describe("Voice notes in the composer", () => {
 
 		await expect(composer(page)).toHaveValue("my draft");
 		await expect(page.getByRole("group", { name: "Voice note", exact: true })).toHaveCount(0);
-		await expect(micButton(page)).toHaveAttribute("title", "Click to start recording");
+		await expect(micButton(page)).toHaveAccessibleDescription("Click to start recording");
 		expect(await chatSends(page)).toHaveLength(0);
 		expect(await page.evaluate(() => window.__sttRequests)).toHaveLength(0);
 		expect(uploads).toEqual([]);
@@ -347,7 +347,7 @@ test.describe("Voice notes in the composer", () => {
 		await expect.poll(() => page.evaluate(() => typeof window.__heldStt)).toBe("function");
 		await page.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(composer(page)).toHaveValue("keep me");
-		await expect(micButton(page)).toHaveAttribute("title", "Click to start recording");
+		await expect(micButton(page)).toHaveAccessibleDescription("Click to start recording");
 
 		await page.evaluate(() => window.__heldStt());
 		// Let the late reply's continuation run before checking it changed nothing.

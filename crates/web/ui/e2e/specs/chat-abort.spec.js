@@ -57,10 +57,10 @@ test.describe("Chat abort", () => {
 		await expect(button).toHaveAccessibleName("Envoyer");
 
 		rpc.emit("chat", { sessionKey: "main", state: "thinking", runId: "run-refused-stop" });
-		await expect(button).toHaveAccessibleName("Arrêter la génération");
+		await expect(button).toHaveAccessibleName("Arrêter la réponse");
 		await button.focus();
 		await button.press("Enter");
-		await expect(button).toHaveAccessibleName("Arrêt de la génération");
+		await expect(button).toHaveAccessibleName("Arrêt de la réponse…");
 		await expect(button).toHaveAttribute("aria-busy", "true");
 		// The focus stays where it was, and a second press asks nothing more.
 		await expect(button).toBeFocused();
@@ -68,7 +68,7 @@ test.describe("Chat abort", () => {
 		expect(rpc.params("chat.abort")).toEqual([{ sessionKey: "main" }]);
 
 		refuse();
-		await expect(button).toHaveAccessibleName("Arrêter la génération");
+		await expect(button).toHaveAccessibleName("Arrêter la réponse");
 		await expect(button).toBeEnabled();
 		rpc.emit("chat", { sessionKey: "main", state: "aborted", runId: "run-refused-stop" });
 		await expect(button).toHaveAccessibleName("Envoyer");
