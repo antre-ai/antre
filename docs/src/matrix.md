@@ -215,8 +215,8 @@ For older accounts with pre-existing Matrix crypto state, Matrix may require one
 browser approval before Antre is allowed to reset and take over cross-signing.
 When that happens, the Channels page shows:
 
-- an **Open approval page for @user:server** button
-- a retry button after you finish the reset in the browser
+- an **Open the approval page** button, with the account to be signed in to
+- a **Check again** button for after you finish the reset in the browser
 
 ### `user_managed`
 
@@ -501,9 +501,9 @@ seconds.
 ### Channels page says `Ownership approval required`
 
 - This means Antre connected, but Matrix wants one explicit browser approval before cross-signing can be reset for this older account
-- Use the **Open approval page for @user:server** button in the Matrix channel card
+- Use the **Open the approval page** button in the Matrix channel card
 - Make sure the browser page is signed into that exact Matrix account, not your personal one
-- After approving the reset, use the retry button in the same channel card so Antre can finish ownership bootstrap
+- After approving the reset, use the **Check again** button in the same channel card so Antre can finish ownership bootstrap
 - Until that finishes, the bot may still chat, but the device can remain `unverified`
 
 ### Bot can chat, but the Channels page still says `Device not yet verified by owner`

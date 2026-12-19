@@ -4,28 +4,30 @@ import type { Signal } from "@preact/signals";
 import { signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import {
-	channelStorageNote,
 	fetchChannelStatus,
 	matrixOwnershipModeGuidance,
 	normalizeMatrixAuthMode,
 	normalizeMatrixOwnershipMode,
 } from "../channel-utils";
 import { RichText } from "../components/RichText";
-import { Badge } from "../components/ui/Badge";
+import { Badge, type Tone } from "../components/ui/Badge";
 import { Button, ButtonLink } from "../components/ui/Button";
-import { Actions, PageHeader } from "../components/ui/Card";
+import { PageHeader } from "../components/ui/Card";
+import { ActionCards } from "../components/ui/ChoiceCards";
 import { CopyButton } from "../components/ui/CopyButton";
+import { classNames } from "../components/ui/class-names";
 import { Disclosure } from "../components/ui/Disclosure";
 import { ExternalLink } from "../components/ui/ExternalLink";
 import { IconButton } from "../components/ui/IconButton";
 import { KeyValue, type KeyValueItem } from "../components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../components/ui/List";
 import { FormMessage, Notice } from "../components/ui/Notice";
-import { Page } from "../components/ui/Page";
+import { Page, Section } from "../components/ui/Page";
 import { SelectField } from "../components/ui/Select";
-import { EmptyState } from "../components/ui/States";
+import { EmptyState, Loading } from "../components/ui/States";
+import { Steps } from "../components/ui/Steps";
 import { type Column, Table } from "../components/ui/Table";
 import { TabBar, TabPanel } from "../components/ui/Tabs";
 import { confirmAction } from "../confirm";
@@ -33,12 +35,14 @@ import { onEvent } from "../events";
 import { formatDateTime, formatNumber } from "../format";
 import { get as getGon } from "../gon";
 import { sendRpc } from "../helpers";
-import { t } from "../i18n";
+import { hasTranslation, t } from "../i18n";
 import { connected } from "../signals";
 import * as S from "../state";
-import { ChannelType } from "../types";
+import { ChannelType, type RpcResponse } from "../types";
 import { showToast } from "../ui";
 import { ChannelMark } from "./channels/ChannelMark";
+import { ChannelStorage } from "./channels/ChannelStorage";
+import { failureReason } from "./channels/form-errors";
 import { AddDiscordModal } from "./channels/modals/AddDiscordModal";
 import { AddMatrixModal } from "./channels/modals/AddMatrixModal";
 import { AddNostrModal } from "./channels/modals/AddNostrModal";
@@ -119,6 +123,8 @@ export interface ChannelConfig {
 	rich_blocks?: boolean;
 	// Matrix
 	homeserver?: string;
+	/** Set for an account that was signed in through the browser. */
+	auth_mode?: string;
 	user_id?: string;
 	password?: string | null;
 	access_token?: string;
@@ -195,20 +201,45 @@ interface ChannelEvent {
 
 // ── Module-level signals ─────────────────────────────────────
 
-const channels: Signal<Channel[]> = signal([]);
+/** What is known of a list that the server gives. A failed reload keeps the list that was there. */
+interface LoadState {
+	/** The list has arrived at least once: empty means none. */
+	ready: boolean;
+	/** Why the last attempt failed. */
+	error: string;
+	/** The server was asked again after a failure. */
+	retrying: boolean;
+}
+
+const WAITING: LoadState = { ready: false, error: "", retrying: false };
+const LOADED: LoadState = { ready: true, error: "", retrying: false };
+
+function failed(load: LoadState, error: RpcResponse["error"]): LoadState {
+	return { ready: load.ready, error: failureReason(error), retrying: false };
+}
+
+export const channels: Signal<Channel[]> = signal([]);
+const channelsLoad: Signal<LoadState> = signal(WAITING);
 
 export function prefetchChannels(): Promise<void> {
 	return fetchChannelStatus().then((res: unknown) => {
-		const r = res as { ok?: boolean; payload?: { channels?: Channel[] } } | undefined;
+		const r = res as RpcResponse<{ channels?: Channel[] }> | undefined;
 		if (r?.ok) {
-			const ch = r.payload?.channels || [];
-			channels.value = ch;
-			S.setCachedChannels(ch);
+			const list = r.payload?.channels || [];
+			channels.value = list;
+			channelsLoad.value = LOADED;
+			S.setCachedChannels(list);
+			if (sendersAccount.value && !selectedSenderChannel()) selectSendersAccount("");
+		} else {
+			channelsLoad.value = failed(channelsLoad.value, r?.error);
 		}
 	});
 }
 
+/** Place in the list of the channel that was just removed, until the list arrives without it. */
+const removedAt: Signal<number | null> = signal(null);
 const senders: Signal<SenderEntry[]> = signal([]);
+const sendersLoad: Signal<LoadState> = signal(WAITING);
 type ChannelsTabId = "channels" | "senders";
 const activeTab: Signal<ChannelsTabId> = signal("channels");
 export const showAddTelegram: Signal<boolean> = signal(false);
@@ -262,26 +293,29 @@ function channelDescriptor(type: string | undefined): ChannelDescriptor | null {
 	return descs.find((d) => d.channel_type === channelType(type)) || null;
 }
 
-const MODE_LABEL_KEYS: Record<string, string> = {
-	none: "channels:page.modeSendOnly",
-	polling: "channels:page.modePolling",
-	gateway_loop: "channels:page.modeGateway",
-	socket_mode: "channels:page.modeSocket",
-	webhook: "channels:page.modeWebhook",
+/** How messages arrive: in a few words for the line of a channel, in a sentence for its dialog. */
+const MODE_TEXTS: Record<string, { line: string; hint: string }> = {
+	none: { line: "channels:page.modeSendOnly", hint: "channels:page.hintSendOnly" },
+	polling: { line: "channels:page.modePolling", hint: "channels:page.hintPolling" },
+	gateway_loop: { line: "channels:page.modeGateway", hint: "channels:page.hintGateway" },
+	socket_mode: { line: "channels:page.modeSocket", hint: "channels:page.hintSocket" },
+	webhook: { line: "channels:page.modeWebhook", hint: "channels:page.hintWebhook" },
 };
 
-function modeLabelFor(mode: string): string | undefined {
-	const key = MODE_LABEL_KEYS[mode];
-	return key ? t(key) : undefined;
+/** Slack receives its messages in one of two ways, and its descriptor only tells the default one. */
+export function slackInboundMode(connectionMode: string | undefined): string {
+	return connectionMode === "events_api" ? "webhook" : "socket_mode";
 }
 
-const MODE_HINT_KEYS: Record<string, string> = {
-	webhook: "channels:page.hintWebhook",
-	polling: "channels:page.hintPolling",
-	gateway_loop: "channels:page.hintGateway",
-	socket_mode: "channels:page.hintSocket",
-	none: "channels:page.hintSendOnly",
-};
+function inboundMode(channel: Channel): string | undefined {
+	if (channelType(channel.type) === ChannelType.Slack) return slackInboundMode(channel.config?.connection_mode);
+	return channelDescriptor(channel.type)?.capabilities.inbound_mode;
+}
+
+export function connectionModeHint(mode: string | undefined): string | undefined {
+	const texts = mode ? MODE_TEXTS[mode] : undefined;
+	return texts && t(texts.hint);
+}
 
 // ── Small sub-components ─────────────────────────────────────
 
@@ -290,24 +324,56 @@ interface ConnectionModeHintProps {
 }
 
 export function ConnectionModeHint({ type }: ConnectionModeHintProps): VNode | null {
-	const desc = channelDescriptor(type);
-	if (!desc) return null;
-	const hintKey = MODE_HINT_KEYS[desc.capabilities.inbound_mode];
-	const hint = hintKey ? t(hintKey) : undefined;
-	if (!hint) return null;
-	return (
-		<p className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-			<Badge outline>{modeLabelFor(desc.capabilities.inbound_mode)}</Badge>
-			<span className="min-w-0">{hint}</span>
-		</p>
-	);
+	const hint = connectionModeHint(channelDescriptor(type)?.capabilities.inbound_mode);
+	return hint ? <p className="text-ink-muted">{hint}</p> : null;
 }
 
-function ChannelStorageNotice(): VNode {
+const STATUS_BADGES: Record<string, { tone: Tone; label: string }> = {
+	connected: { tone: "ok", label: "common:status.connected" },
+	disconnected: { tone: "warn", label: "common:status.disconnected" },
+	error: { tone: "error", label: "channels:card.statusError" },
+};
+
+interface StatusBadgeProps {
+	status: string | undefined;
+}
+
+function StatusBadge({ status }: StatusBadgeProps): VNode {
+	const known = status ? STATUS_BADGES[status] : undefined;
+	if (known) return <Badge tone={known.tone}>{t(known.label)}</Badge>;
+	return <Badge>{status || t("channels:card.statusUnknown")}</Badge>;
+}
+
+interface LoadFailureProps {
+	title: string;
+	load: LoadState;
+	onRetry: () => void;
+}
+
+function LoadFailure({ title, load, onRetry }: LoadFailureProps): VNode {
+	const notice = useRef<HTMLDivElement>(null);
+	// The notice goes with its button once the list is there: the focus moves on to what took its place.
+	// A passive effect would run too late, when the button is gone and its focus with it.
+	useLayoutEffect(
+		() => () => {
+			if (notice.current?.contains(document.activeElement)) queueMicrotask(() => focusInPanel());
+		},
+		[],
+	);
 	return (
-		<Notice tone="neutral">
-			<strong>{t("channels:form.storageNote")}</strong> {channelStorageNote()}
-		</Notice>
+		<div ref={notice}>
+			<Notice
+				tone="error"
+				title={title}
+				actions={
+					<Button size="sm" icon="refresh" busy={load.retrying} onClick={onRetry}>
+						{t(load.retrying ? "common:status.loading" : "common:actions.retry")}
+					</Button>
+				}
+			>
+				{load.error}
+			</Notice>
+		</div>
 	);
 }
 
@@ -316,6 +382,12 @@ function ChannelStorageNotice(): VNode {
 function matrixFact(label: string, value: unknown): KeyValueItem {
 	const text = String(value || "").trim();
 	return { label, value: text || "\u2014", mono: true, copy: text || undefined };
+}
+
+/** A state in the words of the interface; one it does not know yet is shown as it came. */
+function matrixState(kind: "verificationStates" | "recoveryStates", state: string): string {
+	const key = `channels:matrix.${kind}.${state}`;
+	return hasTranslation(key) ? t(key) : state;
 }
 
 // ── Matrix ownership card ────────────────────────────────────
@@ -360,17 +432,6 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 					: authMode === "password" || authMode === "oidc"
 						? matrixOwnershipModeGuidance(authMode, ownershipMode)
 						: t("channels:matrix.ownTokenText");
-	const approvalUser = matrixStatus?.user_id || t("channels:matrix.thisAccount");
-	const detailTitle =
-		ownershipIssue === "approval_required"
-			? t("channels:matrix.ownBrowserPending")
-			: ownershipError
-				? t("channels:matrix.ownNeedsAttention")
-				: "";
-	const detailText =
-		ownershipIssue === "approval_required"
-			? t("channels:matrix.approveResetText", { user: approvalUser })
-			: ownershipError;
 	const approvalUrl = approvalMatch ? approvalMatch[0].replace(/[;),.]+$/, "") : "";
 	const verificationText = deviceVerified
 		? t("channels:matrix.deviceVerified")
@@ -398,58 +459,75 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 				loadChannels();
 				return;
 			}
-			retryOwnershipError.value =
-				(res?.error as { message?: string; detail?: string })?.message ||
-				(res?.error as { detail?: string })?.detail ||
-				t("channels:matrix.retryFailed");
+			retryOwnershipError.value = failureReason(res?.error, t("channels:matrix.retryFailed"));
 		});
 	}
 
 	return (
 		<div className="flex flex-col gap-2 text-sm text-ink-muted">
+			{ownershipIssue === "none" ? (
+				<>
+					<p className="font-medium text-ink-strong">{modeTitle}</p>
+					<p>{modeText}</p>
+					{ownershipError && (
+						<Notice tone="warn" title={t("channels:matrix.ownNeedsAttention")}>
+							{ownershipError}
+						</Notice>
+					)}
+				</>
+			) : ownershipIssue === "approval_required" ? (
+				<Notice
+					tone="warn"
+					title={modeTitle}
+					actions={
+						<>
+							{approvalUrl && (
+								<ButtonLink variant="primary" size="sm" href={approvalUrl} external>
+									{t("channels:matrix.openApproval")}
+								</ButtonLink>
+							)}
+							<Button size="sm" busy={retryingOwnership.value} onClick={retryOwnershipSetup}>
+								{t("channels:matrix.checkAgain")}
+							</Button>
+							<FormMessage error={retryOwnershipError.value} />
+						</>
+					}
+				>
+					<p className="mb-2">{modeText}</p>
+					<Steps
+						steps={[
+							<RichText
+								key="approve"
+								text={t("channels:matrix.approveStep", {
+									user: matrixStatus?.user_id || t("channels:matrix.thisAccount"),
+								})}
+							/>,
+							t("channels:matrix.checkStep"),
+						]}
+					/>
+				</Notice>
+			) : (
+				<Notice tone="warn" title={modeTitle}>
+					<p className="mb-2">{modeText}</p>
+					<p className="text-xs">{ownershipError}</p>
+				</Notice>
+			)}
 			<div className="flex flex-wrap items-center gap-2">
-				<span className="font-medium text-ink-strong">{modeTitle}</span>
 				<Badge tone={deviceVerified ? "ok" : "warn"}>{verificationText}</Badge>
+				<p>
+					{t("channels:matrix.crossSigning")}{" "}
+					<span className="font-medium text-ink">
+						{matrixStatus?.cross_signing_complete ? t("channels:matrix.ready") : t("channels:matrix.notReady")}
+					</span>
+					{" \u00b7 "}
+					{t("channels:matrix.recovery")}{" "}
+					<span className="font-medium text-ink">{matrixState("recoveryStates", recoveryState)}</span>
+				</p>
 			</div>
-			<p>{modeText}</p>
-			<p>
-				{t("channels:matrix.crossSigning")}{" "}
-				<span className="font-medium text-ink">
-					{matrixStatus?.cross_signing_complete ? t("channels:matrix.ready") : t("channels:matrix.notReady")}
-				</span>
-				. {t("channels:matrix.recovery")} <span className="font-medium text-ink">{recoveryState}</span>.
-			</p>
 			{accountDetails.some((fact) => fact.copy) && (
 				<Disclosure label={t("channels:matrix.accountDetails")}>
 					<KeyValue items={accountDetails} />
 				</Disclosure>
-			)}
-			{detailTitle && (
-				<Notice
-					tone="warn"
-					title={detailTitle}
-					actions={
-						ownershipIssue === "approval_required" && approvalUrl ? (
-							<>
-								<ButtonLink variant="primary" size="sm" longLabel="wrap" href={approvalUrl} external>
-									{t("channels:matrix.openApproval", { user: approvalUser })}
-								</ButtonLink>
-								<Button size="sm" busy={retryingOwnership.value} onClick={retryOwnershipSetup}>
-									{retryingOwnership.value ? t("channels:matrix.retryingShort") : t("channels:matrix.resetDone")}
-								</Button>
-								<FormMessage error={retryOwnershipError.value} />
-							</>
-						) : undefined
-					}
-				>
-					<p>{detailText}</p>
-					{ownershipIssue === "approval_required" && approvalUrl && (
-						<p>
-							{t("channels:matrix.signedInto")}{" "}
-							<span className="font-code">{matrixStatus?.user_id || t("channels:matrix.theBotAccount")}</span>.
-						</p>
-					)}
-				</Notice>
 			)}
 		</div>
 	);
@@ -473,29 +551,43 @@ function parseSenderSelectionKey(key: string): { type: string; account_id: strin
 // ── Data loaders ─────────────────────────────────────────────
 
 export function loadChannels(): void {
-	fetchChannelStatus().then((res: unknown) => {
-		const r = res as { ok?: boolean; payload?: { channels?: Channel[] } } | undefined;
-		if (r?.ok) {
-			const ch = r.payload?.channels || [];
-			channels.value = ch;
-			S.setCachedChannels(ch);
-		}
-	});
+	void prefetchChannels();
+}
+
+function retryChannels(): void {
+	channelsLoad.value = { ...channelsLoad.value, retrying: true };
+	loadChannels();
 }
 
 export function loadSenders(): void {
 	const selected = sendersAccount.value;
-	if (!selected) {
-		senders.value = [];
-		return;
-	}
+	if (!selected) return;
 	const parsed = parseSenderSelectionKey(selected);
 	sendRpc<{ senders?: SenderEntry[] }>("channels.senders.list", {
 		type: parsed.type,
 		account_id: parsed.account_id,
 	}).then((res) => {
-		if (res?.ok) senders.value = (res.payload?.senders || []) as SenderEntry[];
+		// Another account was chosen while this answer was on its way.
+		if (sendersAccount.value !== selected) return;
+		if (res?.ok) {
+			senders.value = res.payload?.senders || [];
+			sendersLoad.value = LOADED;
+		} else {
+			sendersLoad.value = failed(sendersLoad.value, res?.error);
+		}
 	});
+}
+
+function retrySenders(): void {
+	sendersLoad.value = { ...sendersLoad.value, retrying: true };
+	loadSenders();
+}
+
+function selectSendersAccount(key: string): void {
+	senders.value = [];
+	sendersLoad.value = WAITING;
+	pendingApproval.value = null;
+	sendersAccount.value = key;
 }
 
 // ── Channel card ─────────────────────────────────────────────
@@ -521,20 +613,57 @@ function MatrixVerifications({ prompts }: MatrixVerificationsProps): VNode {
 
 interface ChannelCardProps {
 	channel: Channel;
+	index: number;
 }
 
-function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
-	function onRemove(): void {
-		confirmAction({
-			title: t("channels:card.removeConfirm", { name: ch.name || ch.account_id }),
-			confirmLabel: t("common:actions.remove"),
+/** The server forgets its settings. The keys that these services keep in files of their own stay where they are. */
+const KEPT_KEYS: Record<string, string> = {
+	[ChannelType.WhatsApp]: "channels:card.keptWhatsApp",
+	[ChannelType.Matrix]: "channels:card.keptMatrix",
+};
+
+interface RemovalTextProps {
+	type: string;
+}
+
+/** What the question before a removal says. */
+function RemovalText({ type }: RemovalTextProps): VNode {
+	const keptKeys = KEPT_KEYS[type];
+	return (
+		<>
+			<p>
+				{t(keptKeys ? "channels:card.removeSettings" : "channels:card.removeText", { service: channelLabel(type) })}
+			</p>
+			{keptKeys && <p>{t(keptKeys)}</p>}
+			<p>
+				<RichText text={t("channels:card.removeFromFile")} />
+			</p>
+		</>
+	);
+}
+
+function ChannelCard({ channel: ch, index }: ChannelCardProps): VNode {
+	const removing = useSignal(false);
+
+	async function onRemove(): Promise<void> {
+		const name = ch.name || ch.account_id;
+		const type = channelType(ch.type);
+		const yes = await confirmAction({
+			title: t("channels:card.removeConfirm", { name }),
+			text: <RemovalText type={type} />,
+			confirmLabel: t("channels:card.removeButton"),
 			tone: "danger",
-		}).then((yes) => {
-			if (!yes) return;
-			sendRpc("channels.remove", { type: channelType(ch.type), account_id: ch.account_id }).then((r) => {
-				if (r?.ok) loadChannels();
-			});
 		});
+		if (!yes) return;
+		// Some services need several seconds to stop.
+		removing.value = true;
+		const res = await sendRpc("channels.remove", { type, account_id: ch.account_id });
+		if (res?.ok) removedAt.value = index;
+		else {
+			showToast(t("channels:card.removeFailed", { name, reason: failureReason(res?.error) }), "error");
+		}
+		await prefetchChannels();
+		removing.value = false;
 	}
 
 	let sessionLine = "";
@@ -547,8 +676,9 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 						.join(", ")
 				: t("channels:page.noActiveSession");
 	}
-	const desc = channelDescriptor(ch.type);
-	const modeLabel = desc ? modeLabelFor(desc.capabilities.inbound_mode) || desc.capabilities.inbound_mode : null;
+	const mode = inboundMode(ch);
+	const modeTexts = mode ? MODE_TEXTS[mode] : undefined;
+	const inError = ch.status === "error";
 	const matrixStatus = ch.extra?.matrix || null;
 	const pendingVerifications = Array.isArray(matrixStatus?.pending_verifications)
 		? matrixStatus.pending_verifications
@@ -563,24 +693,26 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 
 	return (
 		<ListRow
+			data-channel-row
 			leading={
 				<Avatar>
 					<ChannelMark type={channelType(ch.type)} />
 				</Avatar>
 			}
 			title={<span>{ch.name || ch.account_id || channelLabel(ch.type)}</span>}
-			badges={
-				<>
-					<Badge tone={ch.status === "connected" ? "ok" : "info"}>{ch.status || "unknown"}</Badge>
-					{modeLabel && <Badge outline>{modeLabel}</Badge>}
-				</>
-			}
+			badges={removing.value ? <Badge>{t("channels:card.removing")}</Badge> : <StatusBadge status={ch.status} />}
+			error={inError ? ch.details : undefined}
 			meta={
 				<>
-					{ch.details && <div>{ch.details}</div>}
+					<div>{[channelLabel(ch.type), modeTexts ? t(modeTexts.line) : mode].filter(Boolean).join(" \u00b7 ")}</div>
+					{ch.details && !inError && <div>{ch.details}</div>}
 					{sessionLine && <div>{sessionLine}</div>}
 					{isMatrix && verificationStateLabel && (
-						<div>{t("channels:matrix.deviceState", { state: verificationStateLabel })}</div>
+						<div>
+							{t("channels:matrix.deviceState", {
+								state: matrixState("verificationStates", verificationStateLabel),
+							})}
+						</div>
 					)}
 					{channelType(ch.type) === "telegram" && ch.account_id && (
 						<ExternalLink href={`https://t.me/${ch.account_id}`}>t.me/{ch.account_id}</ExternalLink>
@@ -592,6 +724,7 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 					<IconButton
 						icon="edit"
 						label={t("channels:page.editTitle", { name: ch.account_id || t("channels:page.channelWord") })}
+						disabledReason={removing.value ? t("channels:card.removing") : undefined}
 						onClick={() => {
 							editingChannel.value = ch;
 						}}
@@ -600,7 +733,8 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 						icon="trash"
 						tone="danger"
 						label={t("channels:page.removeTitle", { name: ch.account_id || t("channels:page.channelWord") })}
-						onClick={onRemove}
+						busy={removing.value}
+						onClick={() => void onRemove()}
 					/>
 				</>
 			}
@@ -634,49 +768,94 @@ const CONNECT_CHOICES: ConnectChoice[] = [
 	{ type: ChannelType.Signal, labelKey: "channels:signal.connect", dialog: showAddSignal },
 ];
 
-function ConnectButtons(): VNode {
+interface ConnectCardsProps {
+	label: string;
+	className?: string;
+}
+
+function ConnectCards({ label, className }: ConnectCardsProps): VNode {
 	const offered = new Set(
 		(getGon("channels_offered") || ["telegram", "whatsapp", "discord", "slack", "matrix"]) as string[],
 	);
 	return (
-		<>
-			{CONNECT_CHOICES.filter(({ type }) => offered.has(type)).map(({ type, labelKey, dialog }) => (
-				<Button
-					key={type}
-					icon={<ChannelMark type={type} />}
-					onClick={() => {
-						if (connected.value) dialog.value = true;
-					}}
-				>
-					{t(labelKey)}
-				</Button>
-			))}
-		</>
+		<ActionCards
+			className={classNames("w-full", className)}
+			label={label}
+			disabled={!connected.value}
+			options={CONNECT_CHOICES.filter(({ type }) => offered.has(type)).map(({ type, labelKey }) => ({
+				value: type,
+				title: t(labelKey),
+				icon: <ChannelMark type={type} />,
+			}))}
+			onSelect={(type) => {
+				const choice = CONNECT_CHOICES.find((candidate) => candidate.type === type);
+				if (choice) choice.dialog.value = true;
+			}}
+		/>
 	);
 }
 
 // ── Channels tab ─────────────────────────────────────────────
 
+/** Gives back the focus that went with a button, to the row at this place or to the first control of the tab. */
+function focusInPanel(index = 0): void {
+	if (document.activeElement !== document.body) return;
+	const panel = document.getElementById(`channels-panel-${activeTab.value}`);
+	const rows = panel?.querySelectorAll("[data-channel-row]");
+	const place = rows?.length ? rows[Math.min(index, rows.length - 1)] : panel;
+	place?.querySelector<HTMLElement>("button, select")?.focus();
+}
+
 function ChannelsTab(): VNode {
-	if (channels.value.length === 0) {
+	const { ready, error } = channelsLoad.value;
+	useEffect(() => {
+		if (removedAt.value === null) return;
+		focusInPanel(removedAt.value);
+		removedAt.value = null;
+	}, [channels.value]);
+	const offline = connected.value ? undefined : t("channels:page.offline");
+	const connectTitle = t(channels.value.length > 0 ? "channels:form.connectAnother" : "channels:page.connectFirst");
+	const failure = error && (
+		<LoadFailure title={t("channels:page.loadFailed")} load={channelsLoad.value} onRetry={retryChannels} />
+	);
+	if (!(ready || error)) {
 		return (
-			<EmptyState
-				icon="chat"
-				title={t("channels:page.noChannels")}
-				action={
-					<Actions className="justify-center">
-						<ConnectButtons />
-					</Actions>
-				}
-			/>
+			<>
+				<Loading block />
+				<ChannelStorage />
+			</>
+		);
+	}
+	if (ready && channels.value.length === 0) {
+		return (
+			<>
+				{failure}
+				<EmptyState
+					icon="chat"
+					title={t("channels:page.noChannels")}
+					action={<ConnectCards label={connectTitle} className="mt-2" />}
+				>
+					{offline ?? t("channels:page.noChannelsHint")}
+				</EmptyState>
+				<ChannelStorage />
+			</>
 		);
 	}
 	return (
-		<List label={t("channels:title")}>
-			{channels.value.map((ch) => (
-				<ChannelCard key={senderSelectionKey(ch)} channel={ch} />
-			))}
-		</List>
+		<>
+			{failure}
+			{channels.value.length > 0 && (
+				<List label={t("channels:title")}>
+					{channels.value.map((ch, index) => (
+						<ChannelCard key={senderSelectionKey(ch)} channel={ch} index={index} />
+					))}
+				</List>
+			)}
+			<Section title={connectTitle} hint={offline}>
+				<ConnectCards label={connectTitle} />
+			</Section>
+			<ChannelStorage />
+		</>
 	);
 }
 
@@ -689,19 +868,19 @@ interface SenderStatusProps {
 function SenderStatus({ sender }: SenderStatusProps): VNode {
 	if (sender.otp_pending) {
 		return (
-			<span className="inline-flex items-center gap-1">
-				<Badge tone="warn">
-					{t("channels:senders.otpPrefix")}
+			<span className="inline-flex flex-wrap items-center gap-x-2">
+				<Badge tone="warn">{t("channels:senders.waiting")}</Badge>
+				<span className="inline-flex items-center gap-1">
 					<span className="font-code">{sender.otp_pending.code}</span>
-				</Badge>
-				<CopyButton iconOnly text={sender.otp_pending.code} label={t("channels:senders.copyCode")} />
+					<CopyButton iconOnly text={sender.otp_pending.code} label={t("channels:senders.copyCode")} />
+				</span>
 			</span>
 		);
 	}
 	return sender.allowed ? (
 		<Badge tone="ok">{t("channels:senders.allowed")}</Badge>
 	) : (
-		<Badge>{t("channels:senders.denied")}</Badge>
+		<Badge tone="error">{t("channels:senders.denied")}</Badge>
 	);
 }
 
@@ -757,16 +936,25 @@ function senderColumns(onAction: (sender: SenderEntry, action: "approve" | "deny
 function SendersTab(): VNode {
 	useEffect(() => {
 		if (channels.value.length > 0 && !sendersAccount.value) {
-			sendersAccount.value = senderSelectionKey(channels.value[0]);
+			selectSendersAccount(senderSelectionKey(channels.value[0]));
 		}
 	}, [channels.value]);
 
 	useEffect(() => {
-		loadSenders();
-	}, [sendersAccount.value]);
+		if (connected.value) loadSenders();
+	}, [sendersAccount.value, connected.value]);
 
 	if (channels.value.length === 0) {
-		return <EmptyState compact title={t("channels:empty.noChannelsConfigured")} />;
+		const { ready, error } = channelsLoad.value;
+		if (error) {
+			return <LoadFailure title={t("channels:page.loadFailed")} load={channelsLoad.value} onRetry={retryChannels} />;
+		}
+		if (!ready) return <Loading block />;
+		return (
+			<EmptyState icon="users" title={t("channels:page.noChannels")}>
+				{t("channels:senders.connectFirst")}
+			</EmptyState>
+		);
 	}
 
 	// Approving asks for a role first: access and host privilege are separate
@@ -781,7 +969,12 @@ function SendersTab(): VNode {
 			type: parsed.type,
 			account_id: parsed.account_id,
 			identifier: sender.username || sender.peer_id,
-		}).then(() => {
+		}).then((res) => {
+			const name = sender.sender_name || sender.peer_id;
+			if (res?.ok) showToast(t("channels:senders.deniedToast", { name }));
+			else {
+				showToast(t("channels:senders.denyFailed", { name, reason: failureReason(res?.error) }), "error");
+			}
 			loadSenders();
 			loadChannels();
 		});
@@ -793,14 +986,20 @@ function SendersTab(): VNode {
 				className="max-w-sm"
 				label={t("channels:senders.accountLabel")}
 				value={sendersAccount.value}
-				onChange={(key) => {
-					sendersAccount.value = key;
-				}}
+				onChange={selectSendersAccount}
 				options={channels.value.map((ch) => ({ value: senderSelectionKey(ch), label: ch.name || ch.account_id }))}
 			/>
-			{senders.value.length === 0 ? (
+			{sendersLoad.value.error && (
+				<LoadFailure title={t("channels:senders.loadFailed")} load={sendersLoad.value} onRetry={retrySenders} />
+			)}
+			{!(sendersLoad.value.ready || sendersLoad.value.error) && <Loading block />}
+			{sendersLoad.value.ready && senders.value.length === 0 && (
 				<EmptyState compact title={t("channels:senders.noMessagesYet")} />
-			) : (
+			)}
+			{senders.value.some((sender) => sender.otp_pending) && (
+				<p className="text-sm text-ink-muted">{t("channels:senders.codeHint")}</p>
+			)}
+			{senders.value.length > 0 && (
 				<Table
 					label={t("channels:tabs.senders")}
 					stackOnPhone
@@ -815,19 +1014,33 @@ function SendersTab(): VNode {
 
 // ── Channel event handlers ───────────────────────────────────
 
+/** The server and the dialog can both notice that the phone has paired: the second one finds nothing to do. */
+export function finishWhatsAppPairing(accountId: string | undefined): void {
+	if (!accountId || accountId !== waPairingAccountId.value) return;
+	waPairingAccountId.value = null;
+	waQrData.value = null;
+	waQrSvg.value = null;
+	showAddWhatsApp.value = false;
+	showToast(t("channels:page.whatsappConnected"));
+	loadChannels();
+}
+
+/** A code that was not there before also ends a failure: WhatsApp gives another chance. */
+export function showWhatsAppCode(data: string | undefined, svg: string | undefined): void {
+	if (!data) return;
+	if (data !== waQrData.value) {
+		waPairingError.value = null;
+		waQrSvg.value = null;
+	}
+	waQrData.value = data;
+	if (svg) waQrSvg.value = svg;
+}
+
 function handleWhatsAppPairingEvent(p: ChannelEvent): void {
 	if (p.kind === "pairing_qr_code" && p.account_id === waPairingAccountId.value) {
-		waQrData.value = p.qr_data || null;
-		waQrSvg.value = p.qr_svg || null;
+		showWhatsAppCode(p.qr_data, p.qr_svg);
 	}
-	if (p.kind === "pairing_complete" && p.account_id === waPairingAccountId.value) {
-		showToast(t("channels:page.whatsappConnected"));
-		showAddWhatsApp.value = false;
-		waPairingAccountId.value = null;
-		waQrData.value = null;
-		waQrSvg.value = null;
-		loadChannels();
-	}
+	if (p.kind === "pairing_complete") finishWhatsAppPairing(p.account_id);
 	if (p.kind === "pairing_failed" && p.account_id === waPairingAccountId.value) {
 		waPairingError.value = p.reason || t("common:errors.pairingFailed");
 	}
@@ -835,13 +1048,8 @@ function handleWhatsAppPairingEvent(p: ChannelEvent): void {
 
 function handleChannelEvent(_payload: unknown): void {
 	const p = _payload as ChannelEvent;
-	if (p.kind === "otp_resolved") {
-		loadChannels();
-	}
 	handleWhatsAppPairingEvent(p);
-	if (p.kind === "pairing_complete" || p.kind === "account_disabled") {
-		loadChannels();
-	}
+	if (["otp_resolved", "pairing_complete", "account_disabled", "status_changed"].includes(p.kind)) loadChannels();
 	const selected = parseSenderSelectionKey(sendersAccount.value || "");
 	if (
 		activeTab.value === "senders" &&
@@ -858,8 +1066,6 @@ function handleChannelEvent(_payload: unknown): void {
 function ChannelsPageComponent(): VNode {
 	useEffect(() => {
 		S.setRefreshChannelsPage(loadChannels);
-		// Use prefetched cache for instant render
-		if (S.cachedChannels !== null) channels.value = S.cachedChannels as Channel[];
 		if (connected.value) loadChannels();
 
 		const unsub = onEvent("channel", handleChannelEvent);
@@ -875,10 +1081,7 @@ function ChannelsPageComponent(): VNode {
 	return (
 		<div className="min-w-0 flex-1 overflow-y-auto">
 			<Page>
-				<PageHeader
-					title={t("channels:title")}
-					actions={activeTab.value === "channels" && channels.value.length > 0 && <ConnectButtons />}
-				/>
+				<PageHeader title={t("channels:title")} />
 				<TabBar<ChannelsTabId>
 					idBase="channels"
 					label={t("channels:title")}
@@ -891,15 +1094,8 @@ function ChannelsPageComponent(): VNode {
 						activeTab.value = id;
 					}}
 				/>
-				<TabPanel idBase="channels" tab={activeTab.value} className="flex flex-col gap-4">
-					{activeTab.value === "channels" ? (
-						<>
-							<ChannelStorageNotice />
-							<ChannelsTab />
-						</>
-					) : (
-						<SendersTab />
-					)}
+				<TabPanel idBase="channels" tab={activeTab.value} className="flex flex-col gap-6">
+					{activeTab.value === "channels" ? <ChannelsTab /> : <SendersTab />}
 				</TabPanel>
 			</Page>
 			<AddTelegramModal />
@@ -932,8 +1128,12 @@ export function initChannels(container: HTMLElement): void {
 	showAddSignal.value = false;
 	showAddWhatsApp.value = false;
 	editingChannel.value = null;
-	sendersAccount.value = "";
-	senders.value = [];
+	removedAt.value = null;
+	selectSendersAccount("");
+	// What was read before this page opened shows at once, while it is read again.
+	const cached = S.cachedChannels as Channel[] | null;
+	channels.value = cached ?? [];
+	channelsLoad.value = cached ? LOADED : WAITING;
 	render(<ChannelsPageComponent />, container);
 }
 

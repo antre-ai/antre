@@ -35,7 +35,7 @@ export default {
 			"network-audit": "网络审计",
 			sandboxes: "沙盒",
 			providers: "模型与供应商",
-			channels: "频道",
+			channels: "渠道",
 			connectors: "连接器",
 			mcp: "MCP",
 			skills: "技能",

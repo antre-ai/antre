@@ -12,39 +12,51 @@ export default {
 		sessionInfo_one: "{{label}} ({{count}} message)",
 		sessionInfo_other: "{{label}} ({{count}} messages)",
 		removeConfirm: "Remove {{name}}?",
-	},
-
-	// ── Empty states ────────────────────────────────────────
-	empty: {
-		noChannelsConfigured: "No channels configured.",
+		removeText:
+			"The bot stops answering on {{service}}. Its credentials, settings and allowlist are deleted from Antre's database. Past conversations stay.",
+		removeSettings:
+			"The bot stops answering on {{service}}. Its settings and allowlist are deleted from Antre's database. Past conversations stay.",
+		keptWhatsApp:
+			"The pairing keys stay on this machine, and your phone still lists Antre: unlink it in WhatsApp, under Linked Devices.",
+		keptMatrix:
+			"The Matrix session and its encryption keys stay on this machine. To end the session, sign this device out from another Matrix app.",
+		removeFromFile:
+			"If the channel is also declared in <code>antre.toml</code>, delete it there too, or it comes back when Antre restarts.",
+		removeButton: "Remove the channel",
+		removing: "Removing…",
+		removeFailed: "{{name}} could not be removed: {{reason}}",
+		statusError: "Error",
+		statusUnknown: "Unknown state",
 	},
 
 	// ── Senders tab ─────────────────────────────────────────
 	senders: {
 		accountLabel: "Account",
 		noMessagesYet: "No messages received yet for this account.",
+		connectFirst: "Connect a channel first. The people who write to it are then listed here.",
+		loadFailed: "The senders could not be loaded",
 		colSender: "Sender",
 		colUsername: "Username",
 		colMessages: "Messages",
 		colLastSeen: "Last seen",
 		colStatus: "Status",
 		colAction: "Action",
-		otpCopied: "OTP code copied",
-		otpPrefix: "OTP: ",
+		waiting: "Waiting for approval",
+		codeHint:
+			"Someone who waits for approval was asked for a code. Give them the one shown here, or approve them yourself.",
 		copyCode: "Copy the code",
 		allowed: "Allowed",
 		denied: "Denied",
 		approve: "Approve",
 		deny: "Deny",
+		deniedToast: "{{name}} is no longer on the allowlist",
+		denyFailed: "{{name}} could not be denied: {{reason}}",
 		guest: "Guest",
 		operator: "Operator",
 		noOperators:
 			"This channel has no operators yet, so nobody — including you — can run <code>/sh</code> or other privileged commands on it. Approve yourself as an operator to enable them.",
 		approveOperator: "Approve as operator",
 	},
-
-	// ── Allowlist input ─────────────────────────────────────
-	allowlistPlaceholder: "Type a username and press Enter",
 
 	// ── Add channel modal ───────────────────────────────────
 	add: {
@@ -60,6 +72,7 @@ export default {
 	// ── Edit channel modal ──────────────────────────────────
 	edit: {
 		saveChangesBtn: "Save changes",
+		saveFailed: "{{name}} could not be saved: {{reason}}",
 		streaming: "Streaming",
 		streamEditLive: "Edit-in-place (live updates)",
 		replyStyle: "Reply style",
@@ -78,20 +91,16 @@ export default {
 			"Render replies with headings, dividers, and code blocks instead of one flat message. Falls back to plain text when it can't fit Slack's limits.",
 		signalAccount: "Signal account",
 		keepExisting: "Leave blank to keep the current value.",
-		matrixPasswordNeeded:
-			"Password auth is required for encrypted Matrix chats because Antre needs its own Matrix device keys.",
 		agent: "Agent",
 		defaultAgent: "(default agent)",
 		operators: "Operators",
 		operatorsHint:
 			"Senders who may run <code>/sh</code> and other commands on <strong>this machine</strong>, and read this instance's sessions and memory. This is equivalent to giving someone your terminal — add yourself, or someone you trust with the host. Entries are exact, case-sensitive platform sender IDs.",
-		operatorPlaceholder: "Type a user ID and press Enter",
+		operatorPlaceholder: "Exact user ID",
 		operatorsSet:
 			"Only these exact sender IDs can use privileged commands. Shared-room agent turns remain restricted for everyone.",
 		operatorsNone:
 			"No operators set — privileged commands and private host access are disabled for every sender on this channel.",
-		roomAllowlist: "Room allowlist",
-		title: "Edit {{channel}} channel",
 	},
 
 	// ── Shared form labels ──────────────────────────────────
@@ -104,10 +113,12 @@ export default {
 		mentionModeMention: "Must @mention bot",
 		mentionModeAlways: "Always respond",
 		mentionModeNone: "Don't respond in groups",
+		mentionModeNoneRooms: "Don't respond in rooms",
+		mentionModeNoneChannels: "Don't respond in channels",
 		defaultModelLabel: "Default model",
-		modelDefault: "(default: {{model}})",
-		modelServerDefault: "(server default)",
 		dmAllowlistLabel: "DM allowlist",
+		enterAdds: "Press Enter after each one.",
+		example: "e.g. {{value}}",
 		dmAllowlistRecommended: "Allowlist only (recommended)",
 		accountIdRequired: "Account ID is required.",
 		accountId: "Account ID",
@@ -180,7 +191,7 @@ export default {
 		oidcGuidance:
 			"Recommended for homeservers using Matrix Authentication Service (e.g. matrix.org since April 2025). Antre authenticates via your browser — no password or token needed.",
 		passwordGuidance:
-			"Required for encrypted Matrix chats. Antre logs in as its own Matrix device and stores the device's encryption keys locally.",
+			"Works with encrypted Matrix chats. Antre logs in as its own Matrix device and stores the device's encryption keys locally.",
 		tokenGuidance:
 			"Does not support encrypted Matrix chats. Access tokens authenticate an existing Matrix session, but they do not transfer that device's private encryption keys into Antre.",
 		userIdRequiredForPassword: "Matrix user ID is required for password login.",
@@ -191,6 +202,7 @@ export default {
 		userManaged:
 			"Use this if you want to open the same bot account in Element or another Matrix client yourself. Antre will not try to take over the account's cross-signing or recovery state.",
 		accountPassword: "Account password",
+		passwordOf: "Use the password of the dedicated Matrix bot account.",
 		passwordRequired: "Password is required.",
 		tokenRequired: "Access token is required.",
 		ownApprovalRequired: "Ownership approval required",
@@ -198,46 +210,57 @@ export default {
 		ownUserManaged: "User-managed in Element",
 		ownBlocked: "Antre ownership blocked",
 		ownApprovalText:
-			"This existing Matrix account can already chat, but Matrix needs one browser approval before Antre can take over encryption ownership. Open the approval page, approve the reset, then retry ownership setup.",
+			"This existing Matrix account can already chat, but Matrix needs one browser approval before Antre can take over encryption ownership.",
 		ownPartialText:
 			"This account already has partial Matrix secure-backup state. Finish or repair it in Element, or switch this channel to user-managed mode.",
 		ownFailedText:
 			"Antre could not take ownership of this Matrix account automatically. Repair the account in Element or switch this channel to user-managed mode.",
 		ownTokenText:
 			"Access token auth is always user-managed. If you want encrypted Matrix chats, reconnect this channel with OIDC or password auth so Antre can create its own device.",
-		ownBrowserPending: "Browser approval pending",
 		ownNeedsAttention: "Ownership setup needs attention",
 		deviceVerified: "Device verified by owner",
 		deviceNotVerified: "Device not yet verified by owner",
 		retryFailed: "Failed to retry Matrix ownership setup.",
 		retrying: "Retrying Matrix ownership setup",
+		approveStep: "Open the approval page while signed in to <strong>{{user}}</strong>, and approve the reset.",
+		checkStep: "Come back here and check again: Antre then finishes taking ownership.",
 		homeserverShort: "Homeserver",
 		userShort: "Matrix user",
 		deviceId: "Device ID",
 		deviceNameShort: "Device name",
-		approveResetText:
-			"Approve the reset while signed into {{user}} in the browser, then use the retry button here so Antre can finish taking ownership.",
-		openApproval: "Open approval page for {{user}}",
+		openApproval: "Open the approval page",
+		checkAgain: "Check again",
 		thisAccount: "this Matrix account",
-		retryingShort: "Retrying ownership setup…",
-		resetDone: "Click here once you reset the account",
-		signedInto: "Make sure the browser page is signed into",
-		theBotAccount: "the Matrix bot account",
 		crossSigning: "Cross-signing:",
 		ready: "ready",
 		notReady: "not ready",
 		recovery: "Recovery:",
+		recoveryStates: {
+			unknown: "unknown",
+			enabled: "enabled",
+			disabled: "disabled",
+			incomplete: "incomplete",
+		},
 		accountDetails: "Matrix account details",
 		deviceState: "Encryption device state: {{state}}",
+		verificationStates: {
+			unknown: "unknown",
+			verified: "verified",
+			unverified: "unverified",
+		},
 		verificationPending: "Verification pending",
 		verifyWith: "With {{user}}",
 		verifyHint:
 			"Send <code>verify yes</code>, <code>verify no</code>, <code>verify show</code>, or <code>verify cancel</code> as a normal message in that same Matrix chat.",
-		stepOidc:
-			"OIDC is the default because it is the simplest and supports encrypted Matrix chats. Password also supports encryption. Access token auth is only for plain Matrix traffic",
-		encryptedNeedsOidc: "Encrypted chats require OIDC or password auth",
+		stepOidc: "Choose how Antre signs in. OIDC, the default, is the simplest",
+		encryptedNeedsOidc: "Encrypted chats require OIDC or a password",
+		encryptionMore: "Why, and how to verify the device",
+		encryptionWhy:
+			"An access token reuses an existing Matrix session without that device's private encryption keys, so Antre cannot reliably decrypt encrypted chats. It is enough for unencrypted ones. With OIDC (recommended) or a password, Antre creates and keeps its own Matrix device keys.",
+		encryptionVerify:
+			"Once connected, finish the verification from Element: send <code>verify yes</code>, <code>verify no</code>, <code>verify show</code>, or <code>verify cancel</code> as a normal message in the same Matrix DM or room.",
 		authOidc: "OIDC (recommended)",
-		roomAllowlistShort: "Room allowlist only",
+		signedInOidc: "Signed in with OIDC",
 		waitingOidc: "Waiting for OIDC…",
 		oidcTimedOut: "OIDC authentication timed out. Please try again.",
 		authOidcBtn: "Authenticate with OIDC",
@@ -258,6 +281,9 @@ export default {
 		starting: "Starting…",
 		startPairing: "Start pairing",
 		pairingFailed: "Pairing failed",
+		startAgain: "Start again",
+		startAgainHint:
+			"WhatsApp refused the code. If it sends another one, the code appears here. Otherwise, start again with another account ID: “{{name}}” can only be used again after Antre restarts.",
 		startFailed: "Failed to start pairing.",
 		qrRefresh: "QR code refreshes automatically. Keep this window open.",
 		modalStep1: "Choose an account ID below (any name you like)",
@@ -281,6 +307,8 @@ export default {
 		guide6: "6. For Socket Mode: enable it and generate an App-Level Token with <code>connections:write</code> scope",
 		guide7:
 			"7. For Events API, set these Request URLs (replace <code><id></code> with the Account ID below): Event Subscriptions <code>https://your-host/api/channels/slack/<id>/events</code>, Interactivity <code>https://your-host/api/channels/slack/<id>/interactions</code>, Slash Commands <code>https://your-host/api/channels/slack/<id>/commands</code>",
+		guideEvents:
+			"For Events API instead: choose it as the connection mode below, then paste the three addresses it shows under <strong>Event Subscriptions</strong>, <strong>Interactivity</strong> and <strong>Slash Commands</strong>",
 		accountIdPlaceholder: "e.g. my-slack-bot",
 		botToken: "Bot token (xoxb-...)",
 		connectionMode: "Connection mode",
@@ -289,6 +317,7 @@ export default {
 		appToken: "App token (xapp-...)",
 		signingSecret: "Signing secret",
 		signingSecretPlaceholder: "Signing secret from Basic Information",
+		signingSecretWhere: "In your Slack app: Basic Information, then App Credentials.",
 		apiBaseUrl: "Slack API base URL",
 		apiBaseUrlHint: "Leave blank for Slack. Set this only for Slack-compatible proxies or test gateways.",
 		streaming: "Response streaming",
@@ -300,11 +329,13 @@ export default {
 		allowedUsersHint: "One per line. These users can DM your bot.",
 		connect: "Connect Slack",
 		nativeStreamingHint: "Native streaming requires threaded replies and a Slack-compatible streaming API.",
-		groupPolicy: "Group/channel policy",
-		groupOpen: "Open (respond in any channel)",
-		groupAllowlist: "Channel allowlist only",
-		groupDisabled: "Disabled (no channel messages)",
+		groupPolicy: "Channel policy",
+		groupOpen: "Open (any channel)",
+		mentionMode: "Channel mention mode",
 		channelAllowlist: "Channel allowlist (Slack channel IDs)",
+		requestUrls: "Request URLs to give to Slack",
+		requestUrlsHint: "Paste each address on the page of the same name in your Slack app.",
+		requestUrlsWait: "Fill in the account ID first: the addresses contain it.",
 	},
 	teams: {
 		appIdFirst: "Enter the App ID first.",
@@ -340,7 +371,6 @@ export default {
 		endpointPaste: "Paste it into your bot’s configuration.",
 		connect: "Connect Teams",
 		appPasswordRequired: "App password is required.",
-		endpointGenerated: "Teams endpoint generated",
 		webhookHttps: "Teams sends messages to your server via webhook. Your Antre instance must be reachable over HTTPS.",
 		tailscaleConnected: "Tailscale is connected. Enable <strong>Funnel</strong> to make it publicly reachable:",
 		enableFunnel: "Enable Tailscale Funnel",
@@ -354,8 +384,8 @@ export default {
 		thenGenerate:
 			"Then generate the endpoint below and paste it as the <strong>Messaging endpoint</strong> in your bot settings.",
 		fullGuide: "Full guide",
-		bootstrap: "Bootstrap Teams",
-		httpsLocal: "Teams requires HTTPS. For local dev, use <ngrok>ngrok</ngrok> or <cf>Cloudflare Tunnel</cf>.",
+		httpsLocal:
+			"The HTTPS address of your server. For local development, use <ngrok>ngrok</ngrok> or <cf>Cloudflare Tunnel</cf>.",
 	},
 	telegram: {
 		step1: "1. Open <link>@BotFather</link> in Telegram",
@@ -381,11 +411,9 @@ export default {
 		step3Plain: 'Enable "Message Content Intent" under Privileged Gateway Intents',
 		accountIdPlaceholder2: "e.g. my-discord-bot",
 		tokenPlaceholder: "Discord bot token",
-		patternPlaceholder: "e.g. ticket-* (glob patterns, Enter to add)",
 		patternHint:
 			"When set, the bot only responds in guild channels whose name matches a pattern. Matched channels do not require @mention. Supports * wildcards.",
 		categoryIds: "Category IDs (optional)",
-		categoryPlaceholder: "Discord category ID (Enter to add)",
 		categoryHint: "Only respond in channels under these Discord categories. Combined with name patterns via OR.",
 	},
 	nostr: {
@@ -398,14 +426,13 @@ export default {
 		accountIdPlaceholder: "e.g. my-nostr-bot",
 		secretKey: "Secret key",
 		secretKeyPlaceholder: "nsec1... or 64-char hex",
+		secretKeyHint: "Starts with nsec1, or is 64 hexadecimal characters long.",
 		relays: "Relays (comma-separated)",
 		allowedKeys: "Allowed public keys (one per line, npub1 or hex)",
 		connect: "Connect Nostr",
 		allowedKeysShort: "Allowed public keys",
 		groups: "Buzz / NIP-29 groups (comma-separated, optional)",
 		groupsHint: "NIP-29 group ids to join on a Buzz-style relay. Leave empty for DM-only.",
-		mentionOnly: "Mention only (@-tagged)",
-		neverRespond: "Never respond",
 		messageKind: "Group message kind",
 		kindStandard: "Standard NIP-29 (kind 9)",
 		kindBuzz: "Buzz (kind 40002)",
@@ -430,14 +457,13 @@ export default {
 		groupAllowlist: "Group allowlist",
 		groupIdPlaceholder: "base64-encoded Signal group ID",
 		connect: "Connect Signal",
-		noGroups: "Do not respond in groups",
 	},
 	page: {
-		modeSendOnly: "Send only",
-		modePolling: "Polling",
-		modeGateway: "Gateway",
-		modeSocket: "Socket Mode",
-		modeWebhook: "Webhook",
+		modeSendOnly: "Sends only, receives nothing",
+		modePolling: "Regular checks for new messages",
+		modeGateway: "Permanent connection",
+		modeSocket: "Permanent connection (Socket Mode)",
+		modeWebhook: "Webhook: needs a public address",
 		hintWebhook:
 			"Requires a publicly reachable URL. Configure your platform to send events to the endpoint shown below.",
 		hintPolling: "Connects automatically via long-polling. No public URL needed.",
@@ -447,7 +473,16 @@ export default {
 		connectTeams: "Connect Microsoft Teams",
 		connectDiscord: "Connect Discord",
 		connectWhatsApp: "Connect WhatsApp",
-		noChannels: "No channels connected.",
+		noChannels: "No channels connected",
+		noChannelsHint: "Choose the service where your agent will answer.",
+		connectFirst: "Connect a channel",
+		offline: "Antre is not connected to its server. Wait for the connection to come back.",
+		loadFailed: "The channels could not be loaded",
+		storageTitle: "Where channels are stored",
+		storageText: "Channels added or edited in the web UI are stored in Antre's internal database, not in antre.toml:",
+		copyStoragePath: "Copy the path",
+		storageOffered:
+			"The services offered here come from <code>[channels].offered</code> in <code>antre.toml</code>: reload this page after editing that list.",
 		whatsappConnected: "WhatsApp connected!",
 		noActiveSession: "No active session",
 		editTitle: "Edit {{name}}",
@@ -463,6 +498,8 @@ export default {
 	},
 	validation: {
 		accountRequired: "Account ID is required.",
+		usernameRequired: "Bot username is required.",
+		appIdRequired: "App ID is required.",
 		botTokenRequired: "Bot token is required.",
 		appTokenRequired: "App token is required for Socket Mode.",
 		signingRequired: "Signing secret is required for Events API mode.",

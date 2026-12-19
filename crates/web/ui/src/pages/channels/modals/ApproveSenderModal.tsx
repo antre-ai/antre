@@ -10,12 +10,15 @@
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { RichText } from "../../../components/RichText";
 import { ChoiceCards } from "../../../components/ui/ChoiceCards";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
+import type { RpcError } from "../../../types";
+import { showToast } from "../../../ui";
 import {
+	type Channel,
 	loadChannels,
 	loadSenders,
 	pendingApproval,
@@ -23,28 +26,34 @@ import {
 	selectedSenderChannel,
 } from "../../ChannelsPage";
 import { ChannelDialog } from "../ChannelDialog";
+import { failureReason, useFormErrors } from "../form-errors";
 
 type ApprovalRole = "guest" | "operator";
 
 export function ApproveSenderModal(): VNode | null {
-	const sender: SenderEntry | null = pendingApproval.value;
+	const sender = pendingApproval.value;
 	const channel = selectedSenderChannel();
-	const hasOperators = (channel?.config?.operators?.length ?? 0) > 0;
-	const role = useSignal<ApprovalRole>("guest");
-	const error = useSignal("");
+	return sender && channel && <ApproveSenderForm sender={sender} channel={channel} />;
+}
+
+interface ApproveSenderFormProps {
+	sender: SenderEntry;
+	channel: Channel;
+}
+
+/** Mounted anew for each sender: the dialog puts the focus on the role that is chosen when it is first drawn. */
+function ApproveSenderForm({ sender, channel }: ApproveSenderFormProps): VNode {
+	const hasOperators = (channel.config?.operators?.length ?? 0) > 0;
+	const role = useSignal<ApprovalRole>(hasOperators ? "guest" : "operator");
+	const errors = useFormErrors();
 	const saving = useSignal(false);
-
-	// This component stays mounted and renders null while closed, so the default
-	// must be chosen when the dialog opens — a mount-time initializer would be
-	// computed before any channel is loaded and then never revisited.
-	useEffect(() => {
-		if (!sender) return;
-		role.value = hasOperators ? "guest" : "operator";
-		error.value = "";
-		saving.value = false;
-	}, [sender, hasOperators, role, error, saving]);
-
-	if (!(sender && channel)) return null;
+	const open = useRef(true);
+	useEffect(
+		() => () => {
+			open.current = false;
+		},
+		[],
+	);
 
 	// Operators are matched as exact platform IDs, so the operator grant needs
 	// peer_id even when the allowlist entry is a username.
@@ -52,14 +61,11 @@ export function ApproveSenderModal(): VNode | null {
 
 	function close(): void {
 		pendingApproval.value = null;
-		error.value = "";
-		saving.value = false;
 	}
 
 	function approve(): void {
-		if (!(sender && channel)) return;
 		saving.value = true;
-		error.value = "";
+		errors.clear();
 		sendRpc("channels.senders.approve", {
 			type: channel.type,
 			account_id: channel.account_id,
@@ -68,18 +74,21 @@ export function ApproveSenderModal(): VNode | null {
 			role: role.value,
 		})
 			.then((res) => {
-				const r = res as { ok?: boolean; error?: { message?: string } } | undefined;
+				const r = res as { ok?: boolean; error?: RpcError } | undefined;
 				if (!r?.ok) {
-					error.value = r?.error?.message || t("common:errors.approvalFailed");
+					const reason = failureReason(r?.error, t("common:errors.approvalFailed"));
+					if (open.current) errors.refuse(reason);
+					else showToast(reason, "error");
 					saving.value = false;
 					return;
 				}
-				close();
+				// Another sender may be on screen by now.
+				if (open.current) close();
 				loadSenders();
 				loadChannels();
 			})
 			.catch((e: unknown) => {
-				error.value = e instanceof Error ? e.message : String(e);
+				errors.refuse(e instanceof Error ? e.message : String(e));
 				saving.value = false;
 			});
 	}
@@ -97,7 +106,7 @@ export function ApproveSenderModal(): VNode | null {
 			}
 			submitLabel={role.value === "operator" ? t("channels:senders.approveOperator") : t("channels:senders.approve")}
 			busy={saving.value}
-			error={error.value}
+			errors={errors}
 			onSubmit={approve}
 		>
 			<ChoiceCards<ApprovalRole>

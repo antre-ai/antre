@@ -18,28 +18,19 @@ import { ExternalLink } from "../../../components/ui/ExternalLink";
 import { Field } from "../../../components/ui/Field";
 import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { ChannelType } from "../../../types";
-import { showToast } from "../../../ui";
-import {
-	type ChannelConfig,
-	ConnectionModeHint,
-	loadChannels,
-	showAddTeams,
-	type TailscaleStatus,
-} from "../../ChannelsPage";
+import { ChannelType, type RpcError } from "../../../types";
+import { type ChannelConfig, loadChannels, showAddTeams, type TailscaleStatus } from "../../ChannelsPage";
 import { ChannelDialog, GuideSteps, GuideText } from "../ChannelDialog";
 import {
+	ADVANCED_FIELD,
 	AdvancedConfigPatchField,
 	applyModelToConfig,
 	DraftField,
 	SecretField,
 	SharedChannelFields,
 } from "../ChannelFields";
-
-const TUNNEL_LINKS = {
-	ngrok: "https://ngrok.com/",
-	cf: "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/",
-};
+import { failureReason, useFormErrors } from "../form-errors";
+import { fetchTailscaleStatus, funnelAddress, TUNNEL_LINKS } from "../public-address";
 
 interface PublicUrlNoticeProps {
 	status: TailscaleStatus | null;
@@ -81,7 +72,7 @@ function PublicUrlNotice({ status, enabling, onEnableFunnel }: PublicUrlNoticePr
 }
 
 export function AddTeamsModal(): VNode {
-	const error = useSignal("");
+	const errors = useFormErrors();
 	const saving = useSignal(false);
 	const addModel = useSignal("");
 	const addAccount = useSignal("");
@@ -98,25 +89,18 @@ export function AddTeamsModal(): VNode {
 	const enablingFunnel = useSignal(false);
 	const advancedConfigPatch = useSignal("");
 
-	// Fetch Tailscale status on mount.
 	useEffect(() => {
-		fetch("/api/tailscale/status")
-			.then((r) => (r.ok ? r.json() : null))
-			.then((data: TailscaleStatus | null) => {
-				tsStatus.value = data;
-				tsLoading.value = false;
-				if (data?.mode === "funnel" && data?.url) {
-					baseUrlDraft.value = data.url.replace(/\/$/, "");
-				}
-			})
-			.catch(() => {
-				tsLoading.value = false;
-			});
+		void fetchTailscaleStatus().then((status) => {
+			tsStatus.value = status;
+			tsLoading.value = false;
+			const found = funnelAddress(status);
+			if (found && baseUrlDraft.value === defaultTeamsBaseUrl()) baseUrlDraft.value = found;
+		});
 	}, []);
 
 	function onEnableFunnel(): void {
 		enablingFunnel.value = true;
-		error.value = "";
+		errors.clear();
 		fetch("/api/tailscale/configure", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -130,12 +114,12 @@ export function AddTeamsModal(): VNode {
 					tsStatus.value = data;
 					refreshBootstrapEndpoint();
 				} else {
-					error.value = data?.error || t("common:errors.funnelFailed");
+					errors.refuse(data?.error || t("common:errors.funnelFailed"));
 				}
 			})
 			.catch((e: Error) => {
 				enablingFunnel.value = false;
-				error.value = t("channels:validation.tailscaleError", { error: e.message });
+				errors.refuse(t("channels:validation.tailscaleError", { error: e.message }));
 			});
 	}
 
@@ -147,7 +131,7 @@ export function AddTeamsModal(): VNode {
 	function onBootstrapTeams(): void {
 		const accountId = accountDraft.value.trim();
 		if (!accountId) {
-			error.value = t("channels:validation.appIdFirst");
+			errors.blame("accountId", t("channels:validation.appIdFirst"));
 			return;
 		}
 		let secret = webhookSecret.value.trim();
@@ -157,12 +141,11 @@ export function AddTeamsModal(): VNode {
 		}
 		const endpoint = buildTeamsEndpoint(baseUrlDraft.value, accountId, secret);
 		if (!endpoint) {
-			error.value = t("channels:validation.publicUrl");
+			errors.blame("publicBaseUrl", t("channels:validation.publicUrl"));
 			return;
 		}
 		bootstrapEndpoint.value = endpoint;
-		error.value = "";
-		showToast(t("channels:teams.endpointGenerated"));
+		errors.clear();
 	}
 
 	function onSubmit(): void {
@@ -170,15 +153,15 @@ export function AddTeamsModal(): VNode {
 		const credential = passwordDraft.value.trim();
 		const v = validateChannelFields(ChannelType.MsTeams, accountId, credential);
 		if (!v.valid) {
-			error.value = v.error;
+			errors.blame(v.field, v.error);
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
 		if (!advancedPatch.ok) {
-			error.value = advancedPatch.error;
+			errors.blame(ADVANCED_FIELD, advancedPatch.error);
 			return;
 		}
-		error.value = "";
+		errors.clear();
 		saving.value = true;
 		const addConfig: ChannelConfig = {
 			app_id: accountId,
@@ -192,7 +175,7 @@ export function AddTeamsModal(): VNode {
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.MsTeams, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
-			const r = res as { ok?: boolean; error?: { message?: string; detail?: string } } | undefined;
+			const r = res as { ok?: boolean; error?: RpcError } | undefined;
 			if (r?.ok) {
 				showAddTeams.value = false;
 				addModel.value = "";
@@ -203,12 +186,12 @@ export function AddTeamsModal(): VNode {
 				accountDraft.value = "";
 				passwordDraft.value = "";
 				webhookSecret.value = "";
-				baseUrlDraft.value = defaultTeamsBaseUrl();
+				baseUrlDraft.value = funnelAddress(tsStatus.value) || defaultTeamsBaseUrl();
 				bootstrapEndpoint.value = "";
 				advancedConfigPatch.value = "";
 				loadChannels();
 			} else {
-				error.value = r?.error?.message || r?.error?.detail || t("common:errors.connectChannelFailed");
+				errors.refuse(failureReason(r?.error, t("common:errors.connectChannelFailed")));
 			}
 		});
 	}
@@ -222,14 +205,14 @@ export function AddTeamsModal(): VNode {
 			title={t("channels:page.connectTeams")}
 			submitLabel={saving.value ? t("common:status.connecting") : t("channels:page.connectTeams")}
 			busy={saving.value}
-			error={error.value}
+			errors={errors}
 			onSubmit={onSubmit}
 		>
 			{!tsLoading.value && (
 				<PublicUrlNotice status={tsStatus.value} enabling={enablingFunnel.value} onEnableFunnel={onEnableFunnel} />
 			)}
 			<Notice tone="neutral" title={t("channels:teams.guideTitle")}>
-				<div className="flex flex-col gap-2">
+				<div className="flex flex-col gap-2 text-small">
 					<strong>{t("channels:teams.optionA")}</strong>
 					<GuideSteps
 						steps={[
@@ -254,7 +237,6 @@ export function AddTeamsModal(): VNode {
 					</p>
 				</div>
 			</Notice>
-			<ConnectionModeHint type={ChannelType.MsTeams} />
 			<DraftField
 				label={t("channels:teams.appId")}
 				data-field="accountId"
@@ -270,27 +252,32 @@ export function AddTeamsModal(): VNode {
 				draft={passwordDraft}
 			/>
 			<DraftField
-				label={`${t("channels:teams.webhookSecret")} ${t("channels:teams.webhookSecretHint")}`}
-				placeholder={t("channels:teams.autoGenerate")}
+				label={t("channels:teams.webhookSecret")}
+				hint={t("channels:teams.autoGenerate")}
+				data-field="webhookSecret"
 				draft={webhookSecret}
 				onEdit={refreshBootstrapEndpoint}
 			/>
 			<DraftField
-				label={`${t("channels:teams.publicBaseUrl")} ${t("channels:teams.publicBaseUrlHint")}`}
+				label={t("channels:teams.publicBaseUrl")}
+				data-field="publicBaseUrl"
 				hint={<GuideText text={t("channels:teams.httpsLocal")} links={TUNNEL_LINKS} />}
 				placeholder="https://bot.example.com"
 				draft={baseUrlDraft}
 				onEdit={refreshBootstrapEndpoint}
 			/>
-			<Button className="self-start" onClick={onBootstrapTeams}>
-				{t("channels:teams.bootstrap")}
-			</Button>
-			{bootstrapEndpoint.value && (
-				<Field label={t("channels:teams.endpointLabel")} hint={t("channels:teams.endpointPaste")}>
-					<CopyField label={t("channels:teams.endpointLabel")} value={bootstrapEndpoint.value} />
-				</Field>
-			)}
+			<div className="flex flex-col gap-4" aria-live="polite">
+				<Button className="self-start" onClick={onBootstrapTeams}>
+					{t("channels:teams.generateEndpoint")}
+				</Button>
+				{bootstrapEndpoint.value && (
+					<Field label={t("channels:teams.endpointLabel")} hint={t("channels:teams.endpointPaste")}>
+						<CopyField label={t("channels:teams.endpointLabel")} value={bootstrapEndpoint.value} />
+					</Field>
+				)}
+			</div>
 			<SharedChannelFields
+				type={ChannelType.MsTeams}
 				dmPolicy={dmPolicy}
 				mentionMode={mentionMode}
 				addModel={addModel}

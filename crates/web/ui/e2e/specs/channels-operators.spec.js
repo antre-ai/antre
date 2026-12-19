@@ -159,6 +159,11 @@ test.describe("Sender approval role", () => {
 		await expect(modal.getByTestId("approve-role-guest")).not.toBeChecked();
 		await expect(modal.getByTestId("approve-first-operator-hint")).toBeVisible();
 
+		// From the keyboard: the focus starts on the role that is chosen, and Enter does not change it.
+		await expect(modal.getByTestId("approve-role-operator")).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(modal.getByTestId("approve-role-operator")).toBeChecked();
+
 		// The operator grant must carry peer_id: operators match exact platform
 		// IDs, so approving on the username alone would never take effect.
 		await modal.getByRole("button", { name: "Approve as operator", exact: true }).click();
@@ -268,6 +273,69 @@ test.describe("Policies in the edit dialog", () => {
 			user_id: "@new:example.com",
 			access_token: "t",
 		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	// The browser holds this sign-in: there is no password and no token that the dialog could send back.
+	test("a Matrix channel signed in with OIDC stays so when it is saved", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const modal = await openEditDialog(page, {
+			type: "matrix",
+			config: { homeserver: "https://matrix.example.com", auth_mode: "oidc", ownership_mode: "antre_owned" },
+			extra: { matrix: { user_id: "@bot:example.com", auth_mode: "oidc" } },
+		});
+
+		await expect(modal.getByText("Signed in with OIDC", { exact: true })).toBeVisible();
+		await expect(modal.getByText("@bot:example.com", { exact: true })).toBeVisible();
+		await expect(
+			modal.locator('[data-field="authMode"], [data-field="credential"], [data-field="userId"]'),
+		).toHaveCount(0);
+		await expect(modal.getByRole("checkbox", { name: "Let Antre own this Matrix account", exact: true })).toBeChecked();
+		await modal.locator('select[data-field="roomPolicy"]').selectOption("open");
+
+		const config = await savedConfig(page, modal);
+		expect(config).toMatchObject({
+			homeserver: "https://matrix.example.com",
+			ownership_mode: "antre_owned",
+			room_policy: "open",
+		});
+		expect(config).not.toHaveProperty("password");
+		expect(config).not.toHaveProperty("access_token");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the mention mode of a Nostr channel is the one of its groups", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const modal = await openEditDialog(page, {
+			type: "nostr",
+			config: { secret_key: "k", relays: ["wss://one.example.com"], group_mention_mode: "always" },
+		});
+
+		const mentions = modal.locator('select[data-field="groupMentionMode"]');
+		await expect(mentions).toHaveValue("always");
+		await mentions.selectOption("none");
+
+		expect(await savedConfig(page, modal)).toMatchObject({ group_mention_mode: "none" });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a wrong advanced config opens its part and takes the cursor", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const modal = await openEditDialog(page, { type: "discord", config: {} });
+		const title = modal.getByText("Advanced config JSON", { exact: true });
+		const patch = modal.locator('textarea[data-field="advancedConfigPatch"]');
+		await title.click();
+		await patch.fill("[1]");
+		await title.click();
+		await expect(patch).toBeHidden();
+
+		await modal.getByRole("button", { name: "Save changes", exact: true }).click();
+		await expect(patch).toBeFocused();
+		await expect(patch).toHaveAttribute("aria-invalid", "true");
+		expect(await page.evaluate(() => window.__channelUpdateRequest)).toBeNull();
+		await patch.fill('{"reply_to_message":true}');
+		await expect(patch).not.toHaveAttribute("aria-invalid", "true");
+		expect(await savedConfig(page, modal)).toMatchObject({ reply_to_message: true });
 		expect(pageErrors).toEqual([]);
 	});
 

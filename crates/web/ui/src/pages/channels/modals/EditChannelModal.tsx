@@ -2,14 +2,13 @@
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 
 import {
 	MATRIX_DOCS_URL,
 	matrixAuthModeGuidance,
 	matrixCredentialLabel,
 	matrixCredentialPlaceholder,
-	matrixEncryptionGuidance,
 	normalizeMatrixAuthMode,
 	normalizeMatrixOtpCooldown,
 	normalizeMatrixOwnershipMode,
@@ -18,11 +17,12 @@ import {
 import { RichText } from "../../../components/RichText";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { ExternalLink } from "../../../components/ui/ExternalLink";
-import { Notice } from "../../../components/ui/Notice";
+import { KeyValue, type KeyValueItem } from "../../../components/ui/KeyValue";
 import { SelectField } from "../../../components/ui/Select";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
 import { ChannelType } from "../../../types";
+import { showToast } from "../../../ui";
 import {
 	type Channel,
 	type ChannelConfig,
@@ -33,6 +33,7 @@ import {
 } from "../../ChannelsPage";
 import { ChannelDialog } from "../ChannelDialog";
 import {
+	ADVANCED_FIELD,
 	AdvancedConfigPatchField,
 	AllowlistField,
 	applyModelToConfig,
@@ -41,10 +42,12 @@ import {
 	DmPolicyField,
 	DraftField,
 	MentionModeField,
+	PlacePolicyField,
 	SecretField,
+	SenderAllowlistField,
 } from "../ChannelFields";
-import { MatrixAutoJoinField, MatrixOwnershipField, MatrixPinFields, MatrixRoomPolicyField } from "../MatrixFields";
-import { SignalGroupPolicyField } from "../SignalFields";
+import { failureReason, useFormErrors } from "../form-errors";
+import { MatrixAutoJoinField, MatrixEncryptionNotice, MatrixOwnershipField, MatrixPinFields } from "../MatrixFields";
 
 interface AgentChoice {
 	id: string;
@@ -85,9 +88,19 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 	const isMatrix = chType === ChannelType.Matrix;
 	const isNostr = chType === ChannelType.Nostr;
 	const isSignal = chType === ChannelType.Signal;
+	const matrixStatus = ch.extra?.matrix;
+	// Signed in through the browser: there is no password and no token to change here.
+	const isOidc = isMatrix && (cfg.auth_mode || matrixStatus?.auth_mode) === "oidc";
 
-	const error = useSignal("");
+	const errors = useFormErrors();
 	const saving = useSignal(false);
+	const open = useRef(true);
+	useEffect(
+		() => () => {
+			open.current = false;
+		},
+		[],
+	);
 	const editModel = useSignal(cfg.model || "");
 	const editAccount = useSignal(cfg.account_id || "");
 	const editAgent = useSignal((cfg.agent_id as string) || "");
@@ -95,12 +108,12 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 	const operatorItems = useSignal<string[]>(cfg.operators || []);
 	const roomAllowlistItems = useSignal<string[]>(cfg.room_allowlist || cfg.group_allowlist || []);
 	const editDmPolicy = useSignal(cfg.dm_policy || (isWhatsApp ? "open" : "allowlist"));
-	const editMentionMode = useSignal(cfg.mention_mode || "mention");
+	const editMentionMode = useSignal((isNostr ? cfg.group_mention_mode : cfg.mention_mode) || "mention");
 	const editRoomPolicy = useSignal(cfg.room_policy || "allowlist");
 	const editAutoJoin = useSignal(cfg.auto_join || "always");
 	const editGroupPolicy = useSignal(cfg.group_policy || "disabled");
 	const editCredential = useSignal("");
-	const editWebhookSecret = useSignal(cfg.webhook_secret || "");
+	const editWebhookSecret = useSignal("");
 	const editStreamMode = useSignal(cfg.stream_mode || "edit_in_place");
 	const editReplyStyle = useSignal(cfg.reply_style || "top_level");
 	const editWelcomeCard = useSignal(cfg.welcome_card !== false);
@@ -108,10 +121,12 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 	const editNostrRelays = useSignal((cfg.relays || []).join(", "));
 	const editMatrixHomeserver = useSignal(cfg.homeserver || "");
 	const editMatrixUserId = useSignal(cfg.user_id || "");
-	const editMatrixAuthMode = useSignal(cfg.password ? "password" : "access_token");
+	const editMatrixAuthMode = useSignal(isOidc ? "oidc" : cfg.password ? "password" : "access_token");
 	const editMatrixDeviceDisplayName = useSignal(cfg.device_display_name || "");
 	const editMatrixOwnershipMode = useSignal(
-		normalizeMatrixOwnershipMode(cfg.ownership_mode || (cfg.password ? "antre_owned" : "user_managed")),
+		normalizeMatrixOwnershipMode(
+			cfg.ownership_mode || matrixStatus?.ownership_mode || (cfg.password || isOidc ? "antre_owned" : "user_managed"),
+		),
 	);
 	const editMatrixOtpSelfApproval = useSignal(cfg.otp_self_approval !== false);
 	const editMatrixOtpCooldown = useSignal(String(cfg.otp_cooldown_secs || 300));
@@ -133,7 +148,8 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 		if (isTeams) {
 			config.app_id = cfg.app_id || ch.account_id;
 			config.app_password = editCredential.value || cfg.app_password || "";
-			if (editWebhookSecret.value.trim()) config.webhook_secret = editWebhookSecret.value.trim();
+			const webhookSecret = editWebhookSecret.value.trim() || cfg.webhook_secret;
+			if (webhookSecret) config.webhook_secret = webhookSecret;
 		} else if (isDiscord) {
 			config.token = editCredential.value || cfg.token || "";
 		} else if (isTelegram) {
@@ -148,15 +164,15 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 			config.account = editSignalAccount.value.trim();
 			config.http_url = editSignalHttpUrl.value.trim() || "http://127.0.0.1:8080";
 		} else if (isMatrix) {
+			const authMode = normalizeMatrixAuthMode(editMatrixAuthMode.value);
 			config.homeserver = editMatrixHomeserver.value || cfg.homeserver || "";
-			config.user_id = editMatrixUserId.value || cfg.user_id || "";
-			config.device_id = cfg.device_id || undefined;
 			config.device_display_name = editMatrixDeviceDisplayName.value.trim() || null;
 			config.ownership_mode =
-				normalizeMatrixAuthMode(editMatrixAuthMode.value) === "password"
-					? normalizeMatrixOwnershipMode(editMatrixOwnershipMode.value)
-					: "user_managed";
-			if (normalizeMatrixAuthMode(editMatrixAuthMode.value) === "password") {
+				authMode === "access_token" ? "user_managed" : normalizeMatrixOwnershipMode(editMatrixOwnershipMode.value);
+			if (authMode === "oidc") return;
+			config.user_id = editMatrixUserId.value || cfg.user_id || "";
+			config.device_id = cfg.device_id || undefined;
+			if (authMode === "password") {
 				config.password = editCredential.value || cfg.password || "";
 				config.access_token = "";
 			} else {
@@ -194,9 +210,8 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 			updateConfig.text_chunk_limit = (cfg.text_chunk_limit as number) || 4000;
 			if (cfg.account_uuid) updateConfig.account_uuid = cfg.account_uuid as string;
 		}
-		if (!(isWhatsApp || isNostr)) {
-			updateConfig.mention_mode = editMentionMode.value;
-		}
+		if (isNostr) updateConfig.group_mention_mode = editMentionMode.value;
+		else if (!isWhatsApp) updateConfig.mention_mode = editMentionMode.value;
 		if (isDiscord) {
 			updateConfig.channel_name_patterns = editChannelNamePatterns.value;
 			updateConfig.category_allowlist = editCategoryAllowlist.value;
@@ -226,10 +241,10 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 	function onSave(): void {
 		const advancedPatch = parseChannelConfigPatch(editAdvancedConfigPatch.value);
 		if (!advancedPatch.ok) {
-			error.value = advancedPatch.error;
+			errors.blame(ADVANCED_FIELD, advancedPatch.error);
 			return;
 		}
-		error.value = "";
+		errors.clear();
 		saving.value = true;
 		const updateConfig = buildUpdateConfig();
 		Object.assign(updateConfig, advancedPatch.value);
@@ -244,18 +259,25 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 		}).then((res) => {
 			saving.value = false;
 			if (res?.ok) {
-				editingChannel.value = null;
+				// Closed while the server was saving: another channel may be open by now.
+				if (open.current) editingChannel.value = null;
 				loadChannels();
-			} else {
-				error.value =
-					(res?.error as { message?: string; detail?: string })?.message ||
-					(res?.error as { detail?: string })?.detail ||
-					t("common:errors.updateChannelFailed");
+				return;
 			}
+			const reason = failureReason(res?.error, t("common:errors.updateChannelFailed"));
+			if (open.current) errors.refuse(reason);
+			else showToast(t("channels:edit.saveFailed", { name: ch.name || ch.account_id, reason }), "error");
 		});
 	}
 
 	const matrixAuthMode = editMatrixAuthMode.value;
+	const matrixUserId = cfg.user_id || matrixStatus?.user_id;
+	const oidcFacts: KeyValueItem[] = [
+		{ label: t("channels:matrix.authLabel"), value: t("channels:matrix.signedInOidc") },
+	];
+	if (matrixUserId) {
+		oidcFacts.push({ label: t("channels:matrix.userShort"), value: matrixUserId, mono: true, copy: matrixUserId });
+	}
 	const keepHint = t("channels:edit.keepExisting");
 
 	return (
@@ -264,10 +286,10 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 			onClose={() => {
 				editingChannel.value = null;
 			}}
-			title={t("channels:edit.title", { channel: channelLabel(ch.type) })}
+			title={t("channels:page.editTitle", { name: ch.name || ch.account_id })}
 			subtitle={
 				<>
-					{ch.name || ch.account_id}
+					{channelLabel(ch.type)}
 					{isTelegram && ch.account_id && (
 						<>
 							{" · "}
@@ -278,13 +300,13 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 			}
 			submitLabel={saving.value ? t("common:actions.saving") : t("channels:edit.saveChangesBtn")}
 			busy={saving.value}
-			error={error.value}
+			errors={errors}
 			onSubmit={onSave}
 		>
 			{isTeams && (
 				<>
 					<SecretField label={t("channels:teams.appPassword")} hint={keepHint} draft={editCredential} />
-					<DraftField label={t("channels:teams.webhookSecret")} draft={editWebhookSecret} />
+					<SecretField label={t("channels:teams.webhookSecret")} hint={keepHint} draft={editWebhookSecret} />
 					<div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
 						<ChoiceField
 							label={t("channels:edit.streaming")}
@@ -320,13 +342,13 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 						label={t("channels:discord.channelPatterns")}
 						hint={t("channels:discord.patternHint")}
 						items={editChannelNamePatterns}
-						placeholder={t("channels:discord.patternPlaceholder")}
+						example="ticket-*"
 					/>
 					<AllowlistField
 						label={t("channels:discord.categoryIds")}
 						hint={t("channels:discord.categoryHint")}
 						items={editCategoryAllowlist}
-						placeholder={t("channels:discord.categoryPlaceholder")}
+						example="123456789012345678"
 					/>
 				</>
 			)}
@@ -410,21 +432,24 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 			)}
 			{isMatrix && (
 				<>
-					<Notice tone="info" title={t("channels:matrix.encryptedNeedsPassword")}>
-						{matrixEncryptionGuidance()}
-					</Notice>
-					<SelectField
-						label={t("channels:matrix.authLabel")}
-						hint={matrixAuthModeGuidance(matrixAuthMode)}
-						value={matrixAuthMode}
-						onChange={(mode) => {
-							editMatrixAuthMode.value = normalizeMatrixAuthMode(mode);
-						}}
-						options={[
-							{ value: "access_token", label: t("channels:matrix.authAccessToken") },
-							{ value: "password", label: t("channels:matrix.authPassword") },
-						]}
-					/>
+					{isOidc ? (
+						<KeyValue items={oidcFacts} />
+					) : (
+						<SelectField
+							label={t("channels:matrix.authLabel")}
+							hint={matrixAuthModeGuidance(matrixAuthMode)}
+							data-field="authMode"
+							value={matrixAuthMode}
+							onChange={(mode) => {
+								editMatrixAuthMode.value = normalizeMatrixAuthMode(mode);
+							}}
+							options={[
+								{ value: "access_token", label: t("channels:matrix.authAccessToken") },
+								{ value: "password", label: t("channels:matrix.authPassword") },
+							]}
+						/>
+					)}
+					<MatrixEncryptionNotice />
 					<MatrixOwnershipField authMode={matrixAuthMode} ownership={editMatrixOwnershipMode} />
 					<DraftField
 						label={t("channels:matrix.homeserverLabel")}
@@ -432,42 +457,43 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 						mono
 						draft={editMatrixHomeserver}
 					/>
-					<DraftField
-						label={t(
-							matrixAuthMode === "password" ? "channels:matrix.userIdRequired" : "channels:matrix.userIdOptional",
-						)}
-						data-field="userId"
-						draft={editMatrixUserId}
-					/>
-					<SecretField
-						label={matrixCredentialLabel(matrixAuthMode)}
-						hint={
-							<>
-								{keepHint}{" "}
-								{t(
-									matrixAuthMode === "password"
-										? "channels:edit.matrixPasswordNeeded"
-										: "channels:matrix.tokenNoEncryption",
-								)}{" "}
-								<ExternalLink href={MATRIX_DOCS_URL}>{t("channels:matrix.setupDocs")}</ExternalLink>
-							</>
-						}
-						placeholder={matrixCredentialPlaceholder(matrixAuthMode)}
-						draft={editCredential}
-					/>
+					{!isOidc && (
+						<>
+							<DraftField
+								label={t(
+									matrixAuthMode === "password" ? "channels:matrix.userIdRequired" : "channels:matrix.userIdOptional",
+								)}
+								data-field="userId"
+								draft={editMatrixUserId}
+							/>
+							<SecretField
+								label={matrixCredentialLabel(matrixAuthMode)}
+								hint={
+									<>
+										{keepHint} <ExternalLink href={MATRIX_DOCS_URL}>{t("channels:matrix.setupDocs")}</ExternalLink>
+									</>
+								}
+								data-field="credential"
+								placeholder={matrixCredentialPlaceholder(matrixAuthMode)}
+								draft={editCredential}
+							/>
+						</>
+					)}
 					<DraftField label={t("channels:matrix.deviceName")} draft={editMatrixDeviceDisplayName} />
 				</>
 			)}
-			<DmPolicyField policy={editDmPolicy} openFirst={isWhatsApp} />
-			{!isWhatsApp && <MentionModeField policy={editMentionMode} />}
+			<DmPolicyField policy={editDmPolicy} />
+			{isMatrix && <PlacePolicyField type={chType} policy={editRoomPolicy} />}
+			{isSignal && <PlacePolicyField type={chType} policy={editGroupPolicy} />}
+			{!isWhatsApp && (
+				<MentionModeField type={chType} policy={editMentionMode} field={isNostr ? "groupMentionMode" : undefined} />
+			)}
 			{isMatrix && (
 				<>
-					<MatrixPinFields selfApproval={editMatrixOtpSelfApproval} cooldown={editMatrixOtpCooldown} />
-					<MatrixRoomPolicyField policy={editRoomPolicy} />
 					<MatrixAutoJoinField policy={editAutoJoin} />
+					<MatrixPinFields selfApproval={editMatrixOtpSelfApproval} cooldown={editMatrixOtpCooldown} />
 				</>
 			)}
-			{isSignal && <SignalGroupPolicyField policy={editGroupPolicy} />}
 			<ChannelModelField model={editModel} account={editAccount} />
 			<ChoiceField
 				label={t("channels:edit.agent")}
@@ -480,7 +506,22 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 					})),
 				]}
 			/>
-			<AllowlistField label={t("channels:form.dmAllowlistLabel")} items={allowlistItems} preserveAt={isMatrix} />
+			<SenderAllowlistField type={chType} items={allowlistItems} />
+			{isMatrix && (
+				<AllowlistField
+					label={t("channels:matrix.roomAllowlist")}
+					items={roomAllowlistItems}
+					example="!room:matrix.org"
+					preserveAt
+				/>
+			)}
+			{isSignal && (
+				<AllowlistField
+					label={t("channels:signal.groupAllowlist")}
+					items={roomAllowlistItems}
+					placeholder={t("channels:signal.groupIdPlaceholder")}
+				/>
+			)}
 			<div className="flex flex-col gap-1.5" data-testid="operators-field">
 				<AllowlistField
 					label={t("channels:edit.operators")}
@@ -497,8 +538,6 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 					{operatorItems.value.length > 0 ? t("channels:edit.operatorsSet") : t("channels:edit.operatorsNone")}
 				</p>
 			</div>
-			{isMatrix && <AllowlistField label={t("channels:edit.roomAllowlist")} items={roomAllowlistItems} preserveAt />}
-			{isSignal && <AllowlistField label={t("channels:signal.groupAllowlist")} items={roomAllowlistItems} />}
 			<AdvancedConfigPatchField patch={editAdvancedConfigPatch} currentConfig={cfg} />
 		</ChannelDialog>
 	);

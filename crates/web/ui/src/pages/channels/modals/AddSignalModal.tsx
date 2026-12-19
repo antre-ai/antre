@@ -7,10 +7,11 @@ import { addChannel, deriveSignalAccountId, parseChannelConfigPatch } from "../.
 import { CodeBlock } from "../../../components/ui/CodeBlock";
 import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { ChannelType } from "../../../types";
+import { ChannelType, type RpcError } from "../../../types";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddSignal } from "../../ChannelsPage";
 import { ChannelDialog, GuideText } from "../ChannelDialog";
 import {
+	ADVANCED_FIELD,
 	AdvancedConfigPatchField,
 	AllowlistField,
 	applyModelToConfig,
@@ -18,11 +19,13 @@ import {
 	DmPolicyField,
 	DraftField,
 	MentionModeField,
+	PlacePolicyField,
+	SenderAllowlistField,
 } from "../ChannelFields";
-import { SignalGroupPolicyField } from "../SignalFields";
+import { failureReason, useFormErrors } from "../form-errors";
 
 export function AddSignalModal(): VNode {
-	const error = useSignal("");
+	const errors = useFormErrors();
 	const saving = useSignal(false);
 	const addModel = useSignal("");
 	const addAccount = useSignal("");
@@ -46,26 +49,26 @@ export function AddSignalModal(): VNode {
 		groupPolicy.value = "disabled";
 		mentionMode.value = "mention";
 		advancedConfigPatch.value = "";
-		error.value = "";
+		errors.clear();
 	}
 
 	function onSubmit(): void {
 		const account = accountDraft.value.trim();
 		const httpUrl = httpUrlDraft.value.trim();
 		if (!account) {
-			error.value = t("channels:validation.signalRequired");
+			errors.blame("account", t("channels:validation.signalRequired"));
 			return;
 		}
 		if (!httpUrl) {
-			error.value = t("channels:signal.daemonRequired");
+			errors.blame("httpUrl", t("channels:signal.daemonRequired"));
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
 		if (!advancedPatch.ok) {
-			error.value = advancedPatch.error;
+			errors.blame(ADVANCED_FIELD, advancedPatch.error);
 			return;
 		}
-		error.value = "";
+		errors.clear();
 		saving.value = true;
 		const addConfig: ChannelConfig = {
 			http_url: httpUrl,
@@ -81,13 +84,13 @@ export function AddSignalModal(): VNode {
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.Signal, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
-			const r = res as { ok?: boolean; error?: { message?: string; detail?: string } } | undefined;
+			const r = res as { ok?: boolean; error?: RpcError } | undefined;
 			if (r?.ok) {
 				showAddSignal.value = false;
 				reset();
 				loadChannels();
 			} else {
-				error.value = r?.error?.message || r?.error?.detail || t("common:errors.connectChannelFailed");
+				errors.refuse(failureReason(r?.error, t("common:errors.connectChannelFailed")));
 			}
 		});
 	}
@@ -101,11 +104,13 @@ export function AddSignalModal(): VNode {
 			title={t("channels:signal.connect")}
 			submitLabel={saving.value ? t("common:status.connecting") : t("channels:signal.connect")}
 			busy={saving.value}
-			error={error.value}
+			errors={errors}
 			onSubmit={onSubmit}
 		>
 			<Notice tone="neutral" title={t("channels:signal.requires")}>
-				<GuideText text={t("channels:signal.intro")} links={{ link: "https://github.com/AsamK/signal-cli" }} />
+				<p className="text-small">
+					<GuideText text={t("channels:signal.intro")} links={{ link: "https://github.com/AsamK/signal-cli" }} />
+				</p>
 				<CodeBlock
 					className="mt-2"
 					label={t("channels:signal.daemonCommand")}
@@ -130,15 +135,15 @@ export function AddSignalModal(): VNode {
 				draft={httpUrlDraft}
 			/>
 			<DmPolicyField policy={dmPolicy} />
-			<SignalGroupPolicyField policy={groupPolicy} />
-			<MentionModeField
-				policy={mentionMode}
-				mention={t("channels:matrix.mustMention")}
-				none={t("channels:signal.noGroups")}
-			/>
+			<PlacePolicyField type={ChannelType.Signal} policy={groupPolicy} />
+			<MentionModeField type={ChannelType.Signal} policy={mentionMode} />
 			<ChannelModelField model={addModel} account={addAccount} />
-			<AllowlistField label={t("channels:form.dmAllowlistLabel")} items={allowlistItems} />
-			<AllowlistField label={t("channels:signal.groupAllowlist")} items={groupAllowlistItems} />
+			<SenderAllowlistField type={ChannelType.Signal} items={allowlistItems} />
+			<AllowlistField
+				label={t("channels:signal.groupAllowlist")}
+				items={groupAllowlistItems}
+				placeholder={t("channels:signal.groupIdPlaceholder")}
+			/>
 			<AdvancedConfigPatchField patch={advancedConfigPatch} />
 		</ChannelDialog>
 	);

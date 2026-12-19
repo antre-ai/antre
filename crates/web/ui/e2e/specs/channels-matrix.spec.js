@@ -83,7 +83,7 @@ test.describe("Matrix channel", () => {
 		await expect(modal.locator('input[data-field="userId"]')).toBeVisible();
 
 		// Password guidance text shown
-		await expect(modal.getByText("Required for encrypted Matrix chats", { exact: false })).toBeVisible();
+		await expect(modal.getByText("Works with encrypted Matrix chats", { exact: false })).toBeVisible();
 
 		// Ownership checkbox visible for password mode
 		await expect(modal.getByRole("checkbox", { name: /Let Antre own this Matrix account/i })).toBeVisible();
@@ -145,6 +145,8 @@ test.describe("Matrix channel", () => {
 
 		// Should show error
 		await expect(modal.getByText("Homeserver URL is required.", { exact: true })).toBeVisible();
+		await expect(homeserverInput).toBeFocused();
+		await expect(homeserverInput).toHaveAccessibleDescription(/Homeserver URL is required\./);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -163,20 +165,23 @@ test.describe("Matrix channel", () => {
 		const authSelect = modal.locator('select[data-field="authMode"]');
 		await authSelect.selectOption("password");
 
-		// Submit without filling in credential
+		// Submit without filling in anything
 		const submitButton = modal.getByRole("button", { name: "Connect Matrix", exact: true });
+		await submitButton.click();
+
+		// The first empty field of the form is named first
+		const userIdInput = modal.locator('input[data-field="userId"]');
+		await expect(modal.getByText("Matrix user ID is required for password login.", { exact: true })).toBeVisible();
+		await expect(userIdInput).toBeFocused();
+
+		// Fill the user ID but not the password
+		await userIdInput.fill("@bot:example.com");
+		await expect(modal.getByText("Matrix user ID is required for password login.", { exact: true })).toHaveCount(0);
 		await submitButton.click();
 
 		// Should show credential error
 		await expect(modal.getByText("Password is required.", { exact: true })).toBeVisible();
-
-		// Fill password but not user ID
-		const credentialInput = modal.locator('input[data-field="credential"]');
-		await credentialInput.fill("test-password");
-		await submitButton.click();
-
-		// Should show user ID error
-		await expect(modal.getByText("Matrix user ID is required for password login.", { exact: true })).toBeVisible();
+		await expect(modal.locator('input[data-field="credential"]')).toBeFocused();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -215,11 +220,10 @@ test.describe("Matrix channel", () => {
 		await expect(modal.getByRole("heading", { name: "Connect Matrix", exact: true })).toBeVisible();
 
 		// Encryption guidance banner should mention OIDC
+		await expect(modal.getByText("Encrypted chats require OIDC or a password", { exact: true })).toBeVisible();
+		await modal.getByText("Why, and how to verify the device", { exact: true }).click();
 		await expect(
-			modal.getByText("Encrypted Matrix chats require OIDC or Password auth", { exact: false }),
-		).toBeVisible();
-		await expect(
-			modal.getByText("Use OIDC (recommended) or Password so Antre creates", { exact: false }),
+			modal.getByText("With OIDC (recommended) or a password, Antre creates", { exact: false }),
 		).toBeVisible();
 
 		expect(pageErrors).toEqual([]);

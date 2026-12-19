@@ -8,7 +8,7 @@ async function installWhatsAppMock(page) {
 	await page.evaluate(async () => {
 		const { href } = new URL(document.querySelector('script[type="module"][src*="js/app.js"]').src);
 		const state = await import(`${href.slice(0, href.indexOf("js/app.js"))}js/state.js`);
-		window.__whatsappAddRequest = null;
+		window.__whatsappCalls = [];
 		state.setConnected(true);
 		state.setWs({
 			readyState: WebSocket.OPEN,
@@ -16,12 +16,22 @@ async function installWhatsAppMock(page) {
 				const { id, method, params } = JSON.parse(raw);
 				const resolver = state.pending[id];
 				if (!resolver) return;
-				if (method === "channels.add") window.__whatsappAddRequest = params;
-				resolver({ ok: true, payload: method === "channels.status" ? { channels: [] } : {} });
+				if (method === "channels.status") window.__whatsappStatusAsked++;
+				else window.__whatsappCalls.push({ method, params });
+				const channels = window.__whatsappStatus || [];
+				resolver({ ok: true, payload: method === "channels.status" ? { channels } : {} });
 				delete state.pending[id];
 			},
 		});
 	});
+}
+
+/** What the page sent with this method, oldest first. */
+function sentWith(page, method) {
+	return page.evaluate(
+		(name) => window.__whatsappCalls.filter((call) => call.method === name).map((call) => call.params),
+		method,
+	);
 }
 
 async function sendChannelEvent(page, payload) {
@@ -51,10 +61,9 @@ test.describe("WhatsApp channel settings", () => {
 		await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
 
 		await expect(modal.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
-		expect(await page.evaluate(() => window.__whatsappAddRequest)).toMatchObject({
-			account_id: "family",
-			config: { dm_policy: "allowlist", allowlist: ["15550100"] },
-		});
+		expect(await sentWith(page, "channels.add")).toMatchObject([
+			{ account_id: "family", config: { dm_policy: "allowlist", allowlist: ["15550100"] } },
+		]);
 
 		await sendChannelEvent(page, {
 			kind: "pairing_qr_code",
@@ -67,7 +76,89 @@ test.describe("WhatsApp channel settings", () => {
 		await expect.poll(() => qrCode.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
 
 		await sendChannelEvent(page, { kind: "pairing_failed", account_id: "family", reason: "The code expired" });
-		await expect(modal.getByRole("alert")).toHaveText("The code expired");
+		const failure = modal.getByRole("alert");
+		await expect(failure).toContainText("Pairing failed");
+		await expect(failure).toContainText("The code expired");
+		await expect(qrCode).toHaveCount(0);
+		await expect(modal.getByText(/^QR code refreshes automatically\./)).toHaveCount(0);
+
+		// The server keeps the refused code in the state of the account: it must not come back on screen.
+		const setCode = (code) =>
+			page.evaluate(
+				([qr_data, qr_svg]) => {
+					window.__whatsappStatusAsked = 0;
+					const extra = { qr_data, qr_svg };
+					window.__whatsappStatus = [{ type: "whatsapp", account_id: "family", status: "disconnected", extra }];
+				},
+				[code, QR_SVG],
+			);
+		await setCode("2@example");
+		await expect.poll(() => page.evaluate(() => window.__whatsappStatusAsked)).toBeGreaterThan(1);
+		await expect(failure).toBeVisible();
+		await expect(qrCode).toHaveCount(0);
+
+		// WhatsApp can send another one after a refusal: it takes the place of the error.
+		await setCode("2@second");
+		await expect(qrCode).toBeVisible();
+		await expect(failure).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("after a failure one starts again under another account ID, with the rest of the form kept", async ({
+		page,
+	}) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/channels");
+		await waitForWsConnected(page);
+		await installWhatsAppMock(page);
+
+		await page.getByRole("button", { name: "Connect WhatsApp", exact: true }).click();
+		const modal = page.getByRole("dialog", { name: "Connect WhatsApp" });
+		const accountId = modal.locator('[data-field="accountId"]');
+		await modal.locator('select[data-field="dmPolicy"]').selectOption("allowlist");
+		await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
+		await expect(modal.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
+		await sendChannelEvent(page, { kind: "pairing_failed", account_id: "main", reason: "refused" });
+		await modal.getByRole("button", { name: "Start again", exact: true }).click();
+
+		// The server keeps the files of "main" locked until it restarts.
+		await expect(accountId).toHaveValue("main-2");
+		await expect(accountId).toBeFocused();
+		await expect(modal.locator('select[data-field="dmPolicy"]')).toHaveValue("allowlist");
+		expect(await sentWith(page, "channels.remove")).toEqual([{ type: "whatsapp", account_id: "main" }]);
+		await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
+		await expect(modal.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
+		expect((await sentWith(page, "channels.add")).at(-1)).toMatchObject({
+			account_id: "main-2",
+			config: { dm_policy: "allowlist" },
+		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("once paired the dialog closes, says so once, and opens again on an empty form", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/channels");
+		await waitForWsConnected(page);
+		await installWhatsAppMock(page);
+
+		const connect = page.getByRole("button", { name: "Connect WhatsApp", exact: true });
+		await connect.click();
+		const modal = page.getByRole("dialog", { name: "Connect WhatsApp" });
+		await modal.locator('[data-field="accountId"]').fill("family");
+		await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
+		await expect(modal.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
+
+		// The dialog also asks for the state by itself: that answer comes after the event of the server.
+		await page.evaluate(() => {
+			window.__whatsappStatus = [{ type: "whatsapp", account_id: "family", status: "connected" }];
+		});
+		await sendChannelEvent(page, { kind: "pairing_complete", account_id: "family" });
+		await sendChannelEvent(page, { kind: "pairing_complete", account_id: "family" });
+		await expect(modal).toBeHidden();
+		await expect(page.getByText("WhatsApp connected!", { exact: true })).toHaveCount(1);
+		await connect.click();
+		await expect(modal.locator('[data-field="accountId"]')).toHaveValue("");
+		await expect(modal.getByRole("button", { name: "Start pairing", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

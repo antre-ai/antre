@@ -91,13 +91,8 @@ test.describe("Slack channel settings", () => {
 			await expect(guide.getByText(event, { exact: true })).toBeVisible();
 		}
 
-		const routes = [
-			"https://your-host/api/channels/slack/<id>/events",
-			"https://your-host/api/channels/slack/<id>/interactions",
-			"https://your-host/api/channels/slack/<id>/commands",
-		];
-		for (const route of routes) {
-			await expect(guide.getByText(route, { exact: true })).toBeVisible();
+		for (const setting of ["Event Subscriptions", "Interactivity", "Slash Commands"]) {
+			await expect(guide.getByText(setting, { exact: true })).toBeVisible();
 		}
 
 		await expect(guide).toContainText("mention_mode = always");
@@ -120,6 +115,46 @@ test.describe("Slack channel settings", () => {
 				account_id: "test-add",
 				config: { stream_mode: "native", thread_replies: true, rich_blocks: false },
 			});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the addresses to give to Slack follow the account and the public address", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/api/tailscale/status", (route) =>
+			route.fulfill({
+				json: { installed: true, tailscale_up: true, mode: "funnel", url: "https://box.example.ts.net/" },
+			}),
+		);
+		await navigateAndWait(page, "/settings/channels");
+		await waitForWsConnected(page);
+		await installSlackChannelMock(page, null);
+
+		await page.getByRole("button", { name: "Connect Slack", exact: true }).click();
+		const modal = page.getByRole("dialog");
+		const urls = modal.getByTestId("slack-request-urls");
+		await expect(urls).toHaveCount(0);
+		await modal.locator('select[data-field="connectionMode"]').selectOption("events_api");
+		await expect(urls).toContainText("Fill in the account ID first");
+		await expect(urls.getByRole("button")).toHaveCount(0);
+
+		await modal.locator('[data-field="accountId"]').fill("team bot");
+		const routes = { "Event Subscriptions": "events", Interactivity: "interactions", "Slash Commands": "commands" };
+		const address = modal.getByLabel("Public base URL", { exact: true });
+		await expect(address).toHaveValue("https://box.example.ts.net");
+		for (const [setting, route] of Object.entries(routes)) {
+			await expect(urls.getByRole("textbox", { name: setting, exact: true })).toHaveValue(
+				`https://box.example.ts.net/api/channels/slack/team%20bot/${route}`,
+			);
+			await expect(urls.getByRole("button", { name: `Copy ${setting}`, exact: true })).toBeVisible();
+		}
+
+		await address.fill("bot.example.org/");
+		await expect(urls.getByRole("textbox", { name: "Interactivity", exact: true })).toHaveValue(
+			"https://bot.example.org/api/channels/slack/team%20bot/interactions",
+		);
+		await address.fill("https://");
+		await expect(address).toHaveAccessibleDescription(/^Enter a valid public base URL/);
+		await expect(urls.getByRole("button")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

@@ -10,23 +10,30 @@ import { TagField, type TagFieldProps } from "../../components/ui/TagInput";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { t } from "../../i18n";
 import { models as modelsSig } from "../../stores/model-store";
+import { ChannelType } from "../../types";
 import type { ChannelConfig } from "../ChannelsPage";
+import { useFieldError } from "./form-errors";
 
 // ── Fields that write in a signal ────────────────────────────
 
-interface DraftFieldProps extends Omit<TextFieldProps, "value" | "onInput"> {
+interface DraftFieldProps extends Omit<TextFieldProps, "value" | "onInput" | "error"> {
 	draft: Signal<string>;
 	/** After the draft changed. */
 	onEdit?: () => void;
+	/** Names the field when the form is refused because of it. */
+	"data-field"?: string;
 }
 
 export function DraftField({ draft, onEdit, ...field }: DraftFieldProps): VNode {
+	const { error, clearError } = useFieldError(field["data-field"]);
 	return (
 		<TextField
 			{...field}
+			error={error}
 			value={draft.value}
 			onInput={(value) => {
 				draft.value = value;
+				clearError();
 				onEdit?.();
 			}}
 		/>
@@ -56,20 +63,74 @@ export function ChoiceField({ choice, ...field }: ChoiceFieldProps): VNode {
 
 interface AllowlistFieldProps extends Omit<TagFieldProps, "values" | "onChange" | "normalize"> {
 	items: Signal<string[]>;
+	/** An entry of the right kind, shown while the list is empty. */
+	example?: string;
 	/** For ids that start with an @, such as those of Matrix. */
 	preserveAt?: boolean;
 }
 
-export function AllowlistField({ items, preserveAt, placeholder, ...field }: AllowlistFieldProps): VNode {
+export function AllowlistField({
+	items,
+	example,
+	preserveAt,
+	placeholder = example && t("channels:form.example", { value: example }),
+	hint,
+	...field
+}: AllowlistFieldProps): VNode {
+	const enterAdds = t("channels:form.enterAdds");
 	return (
 		<TagField
 			{...field}
+			hint={
+				hint ? (
+					<>
+						{hint} {enterAdds}
+					</>
+				) : (
+					enterAdds
+				)
+			}
 			values={items.value}
 			onChange={(values) => {
 				items.value = values;
 			}}
 			normalize={preserveAt ? undefined : (name) => name.replace(/^@/, "")}
-			placeholder={items.value.length === 0 ? (placeholder ?? t("channels:allowlistPlaceholder")) : undefined}
+			placeholder={items.value.length === 0 ? placeholder : undefined}
+		/>
+	);
+}
+
+/** What a service calls the people who write, as the server compares it with the list. */
+const SENDER_EXAMPLES: Record<string, string> = {
+	[ChannelType.Telegram]: "alice",
+	[ChannelType.Discord]: "alice",
+	[ChannelType.MsTeams]: "00000000-0000-0000-0000-000000000001",
+	[ChannelType.Slack]: "U0123456789",
+	[ChannelType.Matrix]: "@alice:matrix.org",
+	[ChannelType.WhatsApp]: "15551234567",
+	[ChannelType.Nostr]: "npub1\u2026",
+	[ChannelType.Signal]: "+15551234567",
+};
+
+function senderListLabel(type: string): string {
+	if (type === ChannelType.Matrix) return t("channels:matrix.dmAllowlist");
+	if (type === ChannelType.Nostr) return t("channels:nostr.allowedKeysShort");
+	return t("channels:form.dmAllowlistLabel");
+}
+
+interface SenderAllowlistFieldProps {
+	type: string;
+	items: Signal<string[]>;
+}
+
+/** Who may write to the bot in private. */
+export function SenderAllowlistField({ type, items }: SenderAllowlistFieldProps): VNode {
+	return (
+		<AllowlistField
+			label={senderListLabel(type)}
+			items={items}
+			example={SENDER_EXAMPLES[type]}
+			preserveAt={type === ChannelType.Matrix}
 		/>
 	);
 }
@@ -80,51 +141,73 @@ interface PolicyFieldProps {
 	policy: Signal<string>;
 }
 
-interface DmPolicyFieldProps extends PolicyFieldProps {
-	/** For a channel whose owner is the bot, where anyone may write by default. */
-	openFirst?: boolean;
+/** The same three answers for every list of who may write: only what is open changes. */
+function policyOptions(open: string): SelectOption[] {
+	return [
+		{ value: "allowlist", label: t("channels:form.dmPolicyAllowlist") },
+		{ value: "open", label: open },
+		{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
+	];
 }
 
-export function DmPolicyField({ policy, openFirst }: DmPolicyFieldProps): VNode {
-	const open: SelectOption = { value: "open", label: t("channels:form.dmPolicyOpen") };
-	const allowlist: SelectOption = { value: "allowlist", label: t("channels:form.dmPolicyAllowlist") };
+export function DmPolicyField({ policy }: PolicyFieldProps): VNode {
 	return (
 		<ChoiceField
 			label={t("channels:form.dmPolicyLabel")}
 			data-field="dmPolicy"
 			choice={policy}
-			options={[
-				...(openFirst ? [open, allowlist] : [allowlist, open]),
-				{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
-			]}
+			options={policyOptions(t("channels:form.dmPolicyOpen"))}
 		/>
 	);
 }
 
+/** Where several people talk: a group, a Matrix room or a Slack channel. */
+type Place = "group" | "room" | "channel";
+
+function placeOf(type: string): Place {
+	if (type === ChannelType.Matrix) return "room";
+	if (type === ChannelType.Slack) return "channel";
+	return "group";
+}
+
+const PLACE_POLICIES: Record<Place, { field: string; label: string; open: string }> = {
+	group: { field: "groupPolicy", label: "channels:signal.groupPolicy", open: "channels:signal.groupOpen" },
+	room: { field: "roomPolicy", label: "channels:matrix.roomPolicy", open: "channels:matrix.roomOpen" },
+	channel: { field: "groupPolicy", label: "channels:slack.groupPolicy", open: "channels:slack.groupOpen" },
+};
+
+interface PlacePolicyFieldProps extends PolicyFieldProps {
+	type: string;
+}
+
+export function PlacePolicyField({ policy, type }: PlacePolicyFieldProps): VNode {
+	const { field, label, open } = PLACE_POLICIES[placeOf(type)];
+	return <ChoiceField label={t(label)} data-field={field} choice={policy} options={policyOptions(t(open))} />;
+}
+
+const MENTION_TEXTS: Record<Place, { label: string; none: string }> = {
+	group: { label: "channels:form.mentionModeLabel", none: "channels:form.mentionModeNone" },
+	room: { label: "channels:matrix.mentionMode", none: "channels:form.mentionModeNoneRooms" },
+	channel: { label: "channels:slack.mentionMode", none: "channels:form.mentionModeNoneChannels" },
+};
+
 interface MentionModeFieldProps extends PolicyFieldProps {
-	/** The words of a service that does not speak of groups or of @mentions. */
-	label?: string;
-	mention?: string;
-	none?: string;
+	type: string;
 	field?: string;
 }
 
-export function MentionModeField({
-	policy,
-	label = t("channels:form.mentionModeLabel"),
-	mention = t("channels:form.mentionModeMention"),
-	none = t("channels:form.mentionModeNone"),
-	field = "mentionMode",
-}: MentionModeFieldProps): VNode {
+/** When the bot answers where several people talk. */
+export function MentionModeField({ policy, type, field = "mentionMode" }: MentionModeFieldProps): VNode {
+	const { label, none } = MENTION_TEXTS[placeOf(type)];
 	return (
 		<ChoiceField
-			label={label}
+			label={t(label)}
 			data-field={field}
 			choice={policy}
 			options={[
-				{ value: "mention", label: mention },
+				{ value: "mention", label: t("channels:form.mentionModeMention") },
 				{ value: "always", label: t("channels:form.mentionModeAlways") },
-				{ value: "none", label: none },
+				{ value: "none", label: t(none) },
 			]}
 		/>
 	);
@@ -169,7 +252,10 @@ interface AdvancedConfigPatchFieldProps {
 	currentConfig?: ChannelConfig | null;
 }
 
+export const ADVANCED_FIELD = "advancedConfigPatch";
+
 export function AdvancedConfigPatchField({ patch, currentConfig = null }: AdvancedConfigPatchFieldProps): VNode {
+	const { error, clearError } = useFieldError(ADVANCED_FIELD);
 	return (
 		<Disclosure label={t("channels:form.advancedTitle")}>
 			<p className="text-xs text-ink-muted">{t("channels:form.advancedHint")}</p>
@@ -184,12 +270,14 @@ export function AdvancedConfigPatchField({ patch, currentConfig = null }: Advanc
 			)}
 			<TextAreaField
 				label={t("channels:form.advancedLabel")}
-				data-field="advancedConfigPatch"
+				error={error}
+				data-field={ADVANCED_FIELD}
 				mono
 				rows={6}
 				value={patch.value}
 				onInput={(value) => {
 					patch.value = value;
+					clearError();
 				}}
 				placeholder='{"reply_to_message": true}'
 			/>
@@ -208,6 +296,7 @@ function prettyConfigJson(value: unknown): string {
 // ── Shared form fields ───────────────────────────────────────
 
 interface SharedChannelFieldsProps {
+	type: string;
 	dmPolicy: Signal<string>;
 	mentionMode: Signal<string>;
 	addModel: Signal<string>;
@@ -216,6 +305,7 @@ interface SharedChannelFieldsProps {
 }
 
 export function SharedChannelFields({
+	type,
 	dmPolicy,
 	mentionMode,
 	addModel,
@@ -225,9 +315,9 @@ export function SharedChannelFields({
 	return (
 		<>
 			<DmPolicyField policy={dmPolicy} />
-			<MentionModeField policy={mentionMode} />
+			<MentionModeField type={type} policy={mentionMode} />
 			<ChannelModelField model={addModel} account={addAccount} />
-			<AllowlistField label={t("channels:form.dmAllowlistLabel")} items={allowlistItems} />
+			<SenderAllowlistField type={type} items={allowlistItems} />
 		</>
 	);
 }

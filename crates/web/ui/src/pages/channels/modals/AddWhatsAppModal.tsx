@@ -5,19 +5,23 @@ import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
+import { Button } from "../../../components/ui/Button";
 import { Dialog } from "../../../components/ui/Dialog";
-import { FormMessage, Notice } from "../../../components/ui/Notice";
+import { Notice } from "../../../components/ui/Notice";
 import { Loading } from "../../../components/ui/States";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
-import { ChannelType } from "../../../types";
+import { ChannelType, type RpcError } from "../../../types";
 import { showToast } from "../../../ui";
 import {
 	type Channel,
 	type ChannelConfig,
 	ConnectionModeHint,
+	channels,
+	finishWhatsAppPairing,
 	loadChannels,
 	showAddWhatsApp,
+	showWhatsAppCode,
 	waPairingAccountId,
 	waPairingError,
 	waQrData,
@@ -25,13 +29,15 @@ import {
 } from "../../ChannelsPage";
 import { ChannelDialog, GuideSteps } from "../ChannelDialog";
 import {
+	ADVANCED_FIELD,
 	AdvancedConfigPatchField,
-	AllowlistField,
 	applyModelToConfig,
 	ChannelModelField,
 	DmPolicyField,
 	DraftField,
+	SenderAllowlistField,
 } from "../ChannelFields";
+import { failureReason, useFormErrors } from "../form-errors";
 
 // ── QR code display (WhatsApp pairing) ───────────────────────
 
@@ -76,8 +82,55 @@ function QrCodeDisplay({ data, svg }: QrCodeDisplayProps): VNode {
 	);
 }
 
+/** The next free name after this one: "main", "main-2", "main-3". */
+function nextAccountId(accountId: string): string {
+	const taken = channels.value.filter((ch) => ch.type === ChannelType.WhatsApp).map((ch) => ch.account_id);
+	const stem = accountId.replace(/-\d+$/, "");
+	let number = Number(accountId.slice(stem.length + 1) || 1);
+	do number++;
+	while (taken.includes(`${stem}-${number}`));
+	return `${stem}-${number}`;
+}
+
+/** Reads the state of the account, in case an event was lost. */
+async function followPairing(accountId: string): Promise<void> {
+	const res = await sendRpc<{ channels?: Channel[] }>("channels.status", {});
+	if (!res?.ok || waPairingAccountId.value !== accountId) return;
+	const account = res.payload?.channels?.find((ch) => ch.type === ChannelType.WhatsApp && ch.account_id === accountId);
+	if (!account) return;
+	const { qr_data: code, qr_svg: svg } = account.extra ?? {};
+	const failed = waPairingError.value !== null;
+	if (account.status === "connected" || (waQrData.value && !code && !failed)) finishWhatsAppPairing(accountId);
+	// The state still holds the code that was refused.
+	else if (failed && !waQrData.value) waQrData.value = code || null;
+	else showWhatsAppCode(code, svg);
+}
+
+interface PairingFailureProps {
+	accountId: string;
+	reason: string;
+	onStartAgain: () => void;
+}
+
+function PairingFailure({ accountId, reason, onStartAgain }: PairingFailureProps): VNode {
+	return (
+		<Notice
+			tone="error"
+			title={t("channels:whatsapp.pairingFailed")}
+			details={reason}
+			actions={
+				<Button size="sm" icon="refresh" onClick={onStartAgain}>
+					{t("channels:whatsapp.startAgain")}
+				</Button>
+			}
+		>
+			{t("channels:whatsapp.startAgainHint", { name: accountId })}
+		</Notice>
+	);
+}
+
 export function AddWhatsAppModal(): VNode {
-	const error = useSignal("");
+	const errors = useFormErrors();
 	const saving = useSignal(false);
 	const addModel = useSignal("");
 	const addAccount = useSignal("");
@@ -87,15 +140,35 @@ export function AddWhatsAppModal(): VNode {
 	const accountDraft = useSignal("");
 	const advancedConfigPatch = useSignal("");
 	const qrPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+	const open = showAddWhatsApp.value;
+
+	function stopPolling(): void {
+		if (qrPollRef.current) clearInterval(qrPollRef.current);
+		qrPollRef.current = null;
+	}
+
+	// The dialog also closes by itself, when the server says that the phone has paired.
+	useEffect(() => {
+		if (open) return;
+		stopPolling();
+		pairingStarted.value = false;
+		addModel.value = "";
+		addAccount.value = "";
+		dmPolicy.value = "open";
+		allowlistItems.value = [];
+		accountDraft.value = "";
+		advancedConfigPatch.value = "";
+	}, [open]);
+	useEffect(() => stopPolling, []);
 
 	function onStartPairing(): void {
 		const accountId = accountDraft.value.trim() || "main";
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
 		if (!advancedPatch.ok) {
-			error.value = advancedPatch.error;
+			errors.blame(ADVANCED_FIELD, advancedPatch.error);
 			return;
 		}
-		error.value = "";
+		errors.clear();
 		saving.value = true;
 		waQrData.value = null;
 		waQrSvg.value = null;
@@ -110,87 +183,85 @@ export function AddWhatsAppModal(): VNode {
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.WhatsApp, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
-			const r = res as { ok?: boolean; error?: { message?: string; detail?: string } } | undefined;
+			const r = res as { ok?: boolean; error?: RpcError } | undefined;
 			if (r?.ok) {
+				// Closed in the meantime: the channel is there, and waits for its phone.
+				if (waPairingAccountId.value !== accountId) {
+					loadChannels();
+					return;
+				}
 				pairingStarted.value = true;
-				// Poll channels.status as fallback for QR display and connection detection.
-				if (qrPollRef.current) clearInterval(qrPollRef.current);
-				qrPollRef.current = setInterval(async () => {
-					try {
-						const st = await sendRpc<{ channels?: Channel[] }>("channels.status", {});
-						if (!st?.ok) return;
-						const ch = (st.payload?.channels || []).find(
-							(c) => c.type === ChannelType.WhatsApp && c.account_id === accountId,
-						);
-						if (!ch) return;
-						if (ch.status === "connected" || (waQrData.value && !ch.extra?.qr_data)) {
-							clearInterval(qrPollRef.current!);
-							qrPollRef.current = null;
-							showToast(t("channels:page.whatsappConnected"));
-							showAddWhatsApp.value = false;
-							waPairingAccountId.value = null;
-							waQrData.value = null;
-							waQrSvg.value = null;
-							loadChannels();
-							return;
-						}
-						if (ch.extra?.qr_data) {
-							waQrData.value = ch.extra.qr_data;
-							if (ch.extra.qr_svg) waQrSvg.value = ch.extra.qr_svg;
-						}
-					} catch (_e) {
-						/* ignore */
-					}
-				}, 2000);
+				stopPolling();
+				qrPollRef.current = setInterval(() => void followPairing(accountId), 2000);
 			} else {
-				error.value = r?.error?.message || r?.error?.detail || t("common:errors.pairingStartFailed");
+				errors.refuse(failureReason(r?.error, t("common:errors.pairingStartFailed")));
 			}
 		});
 	}
 
-	function onClose(): void {
-		if (qrPollRef.current) {
-			clearInterval(qrPollRef.current);
-			qrPollRef.current = null;
-		}
-		showAddWhatsApp.value = false;
-		pairingStarted.value = false;
+	function forgetPairing(): void {
+		stopPolling();
 		waQrData.value = null;
 		waQrSvg.value = null;
 		waPairingError.value = null;
 		waPairingAccountId.value = null;
-		dmPolicy.value = "open";
-		allowlistItems.value = [];
-		accountDraft.value = "";
-		advancedConfigPatch.value = "";
+	}
+
+	function onClose(): void {
+		showAddWhatsApp.value = false;
+		forgetPairing();
 		loadChannels();
+	}
+
+	/**
+	 * The server keeps the files of an account locked after its removal, until it restarts: only another
+	 * account can ask for a code. The one that failed has no phone, so it does not stay in the list.
+	 */
+	function onStartAgain(): void {
+		const accountId = waPairingAccountId.value;
+		if (!accountId) return;
+		forgetPairing();
+		accountDraft.value = nextAccountId(accountId);
+		pairingStarted.value = false;
+		void sendRpc("channels.remove", { type: ChannelType.WhatsApp, account_id: accountId }).then((res) => {
+			if (!res?.ok) {
+				showToast(t("channels:card.removeFailed", { name: accountId, reason: failureReason(res?.error) }), "error");
+			}
+			loadChannels();
+		});
 	}
 
 	if (pairingStarted.value) {
 		return (
-			<Dialog open={showAddWhatsApp.value} onClose={onClose} title={t("channels:page.connectWhatsApp")}>
+			<Dialog open={open} onClose={onClose} title={t("channels:page.connectWhatsApp")}>
 				{waPairingError.value ? (
-					<FormMessage error={waPairingError.value} />
+					<PairingFailure
+						accountId={waPairingAccountId.value || ""}
+						reason={waPairingError.value}
+						onStartAgain={onStartAgain}
+					/>
 				) : (
-					<QrCodeDisplay data={waQrData.value} svg={waQrSvg.value} />
+					<>
+						<QrCodeDisplay data={waQrData.value} svg={waQrSvg.value} />
+						<p className="text-center text-xs text-ink-muted">
+							{t("channels:whatsapp.qrRefresh")}
+							<br />
+							{t("channels:whatsapp.onlyNew")}
+						</p>
+					</>
 				)}
-				<p className="text-center text-xs text-ink-muted">
-					{t("channels:whatsapp.qrRefresh")}
-					<br />
-					{t("channels:whatsapp.onlyNew")}
-				</p>
 			</Dialog>
 		);
 	}
 
 	return (
 		<ChannelDialog
-			open={showAddWhatsApp.value}
+			open={open}
 			onClose={onClose}
 			title={t("channels:page.connectWhatsApp")}
 			submitLabel={saving.value ? t("channels:whatsapp.starting") : t("channels:whatsapp.startPairing")}
 			busy={saving.value}
-			error={error.value}
+			errors={errors}
 			onSubmit={onStartPairing}
 		>
 			<Notice tone="neutral" title={t("channels:whatsapp.linkTitle")}>
@@ -205,9 +276,9 @@ export function AddWhatsAppModal(): VNode {
 			</Notice>
 			<ConnectionModeHint type={ChannelType.WhatsApp} />
 			<DraftField label={t("channels:form.accountId")} data-field="accountId" placeholder="main" draft={accountDraft} />
-			<DmPolicyField policy={dmPolicy} openFirst />
+			<DmPolicyField policy={dmPolicy} />
 			<ChannelModelField model={addModel} account={addAccount} />
-			<AllowlistField label={t("channels:form.dmAllowlistLabel")} items={allowlistItems} />
+			<SenderAllowlistField type={ChannelType.WhatsApp} items={allowlistItems} />
 			<AdvancedConfigPatchField patch={advancedConfigPatch} />
 		</ChannelDialog>
 	);

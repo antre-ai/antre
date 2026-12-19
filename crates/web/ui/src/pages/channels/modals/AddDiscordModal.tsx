@@ -7,10 +7,11 @@ import { addChannel, parseChannelConfigPatch, validateChannelFields } from "../.
 import { ExternalLink } from "../../../components/ui/ExternalLink";
 import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { ChannelType } from "../../../types";
+import { ChannelType, type RpcError } from "../../../types";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddDiscord } from "../../ChannelsPage";
 import { ChannelDialog, GuideSteps } from "../ChannelDialog";
 import {
+	ADVANCED_FIELD,
 	AdvancedConfigPatchField,
 	AllowlistField,
 	applyModelToConfig,
@@ -18,6 +19,7 @@ import {
 	SecretField,
 	SharedChannelFields,
 } from "../ChannelFields";
+import { failureReason, useFormErrors } from "../form-errors";
 
 // ── Discord invite URL helper ────────────────────────────────
 
@@ -35,7 +37,7 @@ function discordInviteUrl(token: string): string {
 }
 
 export function AddDiscordModal(): VNode {
-	const error = useSignal("");
+	const errors = useFormErrors();
 	const saving = useSignal(false);
 	const addModel = useSignal("");
 	const addAccount = useSignal("");
@@ -53,15 +55,15 @@ export function AddDiscordModal(): VNode {
 		const credential = tokenDraft.value.trim();
 		const v = validateChannelFields(ChannelType.Discord, accountId, credential);
 		if (!v.valid) {
-			error.value = v.error;
+			errors.blame(v.field, v.error);
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
 		if (!advancedPatch.ok) {
-			error.value = advancedPatch.error;
+			errors.blame(ADVANCED_FIELD, advancedPatch.error);
 			return;
 		}
-		error.value = "";
+		errors.clear();
 		saving.value = true;
 		const addConfig: ChannelConfig = {
 			token: credential,
@@ -75,7 +77,7 @@ export function AddDiscordModal(): VNode {
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.Discord, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
-			const r = res as { ok?: boolean; error?: { message?: string; detail?: string } } | undefined;
+			const r = res as { ok?: boolean; error?: RpcError } | undefined;
 			if (r?.ok) {
 				showAddDiscord.value = false;
 				addModel.value = "";
@@ -90,7 +92,7 @@ export function AddDiscordModal(): VNode {
 				advancedConfigPatch.value = "";
 				loadChannels();
 			} else {
-				error.value = r?.error?.message || r?.error?.detail || t("common:errors.connectChannelFailed");
+				errors.refuse(failureReason(r?.error, t("common:errors.connectChannelFailed")));
 			}
 		});
 	}
@@ -106,7 +108,7 @@ export function AddDiscordModal(): VNode {
 			title={t("channels:page.connectDiscord")}
 			submitLabel={saving.value ? t("common:status.connecting") : t("channels:page.connectDiscord")}
 			busy={saving.value}
-			error={error.value}
+			errors={errors}
 			onSubmit={onSubmit}
 		>
 			<Notice tone="neutral" title={t("channels:discord.guideTitle")}>
@@ -140,6 +142,7 @@ export function AddDiscordModal(): VNode {
 				</Notice>
 			)}
 			<SharedChannelFields
+				type={ChannelType.Discord}
 				dmPolicy={dmPolicy}
 				mentionMode={mentionMode}
 				addModel={addModel}
@@ -150,13 +153,13 @@ export function AddDiscordModal(): VNode {
 				label={t("channels:discord.channelPatterns")}
 				hint={t("channels:discord.patternHint")}
 				items={channelNamePatterns}
-				placeholder={t("channels:discord.patternPlaceholder")}
+				example="ticket-*"
 			/>
 			<AllowlistField
 				label={t("channels:discord.categoryIds")}
 				hint={t("channels:discord.categoryHint")}
 				items={categoryAllowlist}
-				placeholder={t("channels:discord.categoryPlaceholder")}
+				example="123456789012345678"
 			/>
 			<AdvancedConfigPatchField patch={advancedConfigPatch} />
 		</ChannelDialog>

@@ -78,7 +78,7 @@ async function mockChannelsStatus(page, { channels, senders = [], allowRetryOwne
 				{ channels, senders, allowRetryOwnership, label },
 			);
 			if (channels.length === 0) {
-				await expect(page.getByText("No channels connected.", { exact: false })).toBeVisible();
+				await expect(page.getByText("No channels connected", { exact: true })).toBeVisible();
 			} else {
 				await expect
 					.poll(
@@ -129,7 +129,11 @@ test.describe("Settings channels", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/channels");
 		await waitForWsConnected(page);
-		await expect(page.getByText(/stored in Antre's internal database \(.+antre\.db\)/)).toBeVisible();
+		const storage = page.getByText(/stored in Antre's internal database, not in antre\.toml/);
+		await expect(storage).toBeHidden();
+		await page.getByText("Where channels are stored", { exact: true }).click();
+		await expect(storage).toBeVisible();
+		await expect(page.getByTitle(/^.+antre\.db$/)).toBeVisible();
 
 		const addButton = page.getByRole("button", { name: "Connect Matrix", exact: true });
 		await expect(addButton).toBeVisible();
@@ -141,11 +145,11 @@ test.describe("Settings channels", () => {
 		await expect(modal.locator('input[data-field="homeserver"]')).toHaveValue("https://matrix.org");
 		await expect(modal.locator('input[data-field="homeserver"]')).toHaveAttribute("placeholder", "https://matrix.org");
 		await expect(modal.locator('select[data-field="authMode"]')).toHaveValue("oidc");
+		await expect(modal.getByText("Encrypted chats require OIDC or a password", { exact: true })).toBeVisible();
+		await expect(modal.getByText("verify yes", { exact: false })).toBeHidden();
+		await modal.getByText("Why, and how to verify the device", { exact: true }).click();
 		await expect(
-			modal.getByText("Encrypted Matrix chats require OIDC or Password auth.", { exact: false }),
-		).toBeVisible();
-		await expect(
-			modal.getByText("Use OIDC (recommended) or Password so Antre creates and persists its own Matrix device keys", {
+			modal.getByText("With OIDC (recommended) or a password, Antre creates and keeps its own Matrix device keys", {
 				exact: false,
 			}),
 		).toBeVisible();
@@ -266,7 +270,7 @@ test.describe("Settings channels", () => {
 
 		await modal.locator('input[data-field="homeserver"]').fill("https://matrix.example.com");
 		await modal.locator('select[data-field="authMode"]').selectOption("password");
-		await expect(modal.getByText("Required for encrypted Matrix chats.", { exact: false })).toBeVisible();
+		await expect(modal.getByText("Works with encrypted Matrix chats.", { exact: false })).toBeVisible();
 		await expect(modal.getByLabel("Let Antre own this Matrix account", { exact: true })).toBeChecked();
 		await modal.locator('input[data-field="userId"]').fill("@bot:example.com");
 		await modal.locator('input[data-field="credential"]').fill("correct horse battery staple");
@@ -395,7 +399,6 @@ test.describe("Settings channels", () => {
 				{ exact: true },
 			),
 		).toBeVisible();
-		await expect(page.getByText("Ownership setup needs attention", { exact: true })).toBeVisible();
 		await expect(
 			page.getByText("matrix account already has incomplete secret storage that this password could not unlock", {
 				exact: false,
@@ -441,13 +444,12 @@ test.describe("Settings channels", () => {
 		await expect(page.getByText("Ownership approval required", { exact: true })).toBeVisible();
 		await expect(
 			page.getByText(
-				"This existing Matrix account can already chat, but Matrix needs one browser approval before Antre can take over encryption ownership. Open the approval page, approve the reset, then retry ownership setup.",
+				"This existing Matrix account can already chat, but Matrix needs one browser approval before Antre can take over encryption ownership.",
 				{ exact: true },
 			),
 		).toBeVisible();
-		await expect(page.getByText("Browser approval pending", { exact: true })).toBeVisible();
 		const approvalLink = page.getByRole("link", {
-			name: "Open approval page for @antre-testbot:matrix.org",
+			name: "Open the approval page",
 			exact: true,
 		});
 		await expect(approvalLink).toHaveAttribute(
@@ -455,12 +457,14 @@ test.describe("Settings channels", () => {
 			"https://account.matrix.org/account/?action=org.matrix.cross_signing_reset",
 		);
 		const retryButton = page.getByRole("button", {
-			name: "Click here once you reset the account",
+			name: "Check again",
 			exact: true,
 		});
 		await expect(retryButton).toBeVisible();
 		await expect(
-			page.getByText("Make sure the browser page is signed into @antre-testbot:matrix.org.", { exact: true }),
+			page.getByText("Open the approval page while signed in to @antre-testbot:matrix.org, and approve the reset.", {
+				exact: true,
+			}),
 		).toBeVisible();
 		await retryButton.click();
 		await expect.poll(() => page.evaluate(() => window.__matrixOwnershipRetryRequest)).not.toBeNull();

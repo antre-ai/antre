@@ -20,12 +20,13 @@ export function matrixAuthModeGuidance(authMode: string | undefined): string {
 	return t("channels:matrix.tokenGuidance");
 }
 
+/** The database that holds the channels added in the interface. */
+export function channelStoragePath(): string {
+	return String(getGon("channel_storage_db_path") || "").trim() || "antre.db";
+}
+
 export function channelStorageNote(): string {
-	const dbPath = String(getGon("channel_storage_db_path") || "").trim();
-	if (dbPath) {
-		return t("channels:form.storageNoteText", { dbPath });
-	}
-	return t("channels:form.storageNoteText", { dbPath: "antre.db" });
+	return t("channels:form.storageNoteText", { dbPath: channelStoragePath() });
 }
 
 interface ValidationSuccess {
@@ -34,6 +35,8 @@ interface ValidationSuccess {
 
 interface ValidationFailure {
 	valid: false;
+	/** The `data-field` of the field at fault. */
+	field: string;
 	error: string;
 }
 
@@ -44,8 +47,15 @@ interface ValidateChannelOptions {
 	matrixUserId?: string;
 }
 
+/** Names the account as the form of the service does. */
+function accountIdError(type: string): string {
+	if (type === ChannelType.Telegram) return t("channels:validation.usernameRequired");
+	if (type === ChannelType.MsTeams) return t("channels:validation.appIdRequired");
+	return t("channels:form.accountIdRequired");
+}
+
 /**
- * Validate required channel fields before submission.
+ * Validate required channel fields before submission, in the order of the forms.
  */
 export function validateChannelFields(
 	type: string,
@@ -54,24 +64,25 @@ export function validateChannelFields(
 	options: ValidateChannelOptions = {},
 ): ValidationResult {
 	if (!accountId.trim()) {
-		return { valid: false, error: t("channels:form.accountIdRequired") };
-	}
-	if (!credential.trim() && normalizeMatrixAuthMode(options.matrixAuthMode) !== "oidc") {
-		if (type === ChannelType.Matrix) {
-			return { valid: false, error: matrixCredentialError(options.matrixAuthMode) };
-		}
-		return {
-			valid: false,
-			error:
-				type === ChannelType.MsTeams ? t("channels:teams.appPasswordRequired") : t("channels:slack.botTokenRequired"),
-		};
+		return { valid: false, field: "accountId", error: accountIdError(type) };
 	}
 	if (
 		type === ChannelType.Matrix &&
 		normalizeMatrixAuthMode(options.matrixAuthMode) === "password" &&
 		!String(options.matrixUserId || "").trim()
 	) {
-		return { valid: false, error: t("channels:matrix.userIdRequiredForPassword") };
+		return { valid: false, field: "userId", error: t("channels:matrix.userIdRequiredForPassword") };
+	}
+	if (!credential.trim() && normalizeMatrixAuthMode(options.matrixAuthMode) !== "oidc") {
+		if (type === ChannelType.Matrix) {
+			return { valid: false, field: "credential", error: matrixCredentialError(options.matrixAuthMode) };
+		}
+		return {
+			valid: false,
+			field: "credential",
+			error:
+				type === ChannelType.MsTeams ? t("channels:teams.appPasswordRequired") : t("channels:slack.botTokenRequired"),
+		};
 	}
 	return { valid: true };
 }
@@ -257,6 +268,13 @@ export function normalizeBaseUrlForWebhook(baseUrl: string | undefined): string 
 	} catch (_e) {
 		return "";
 	}
+}
+
+/** The three addresses that Slack calls in Events API mode. */
+export type SlackEndpoint = "events" | "interactions" | "commands";
+
+export function buildSlackEndpoint(baseUrl: string, accountId: string, endpoint: SlackEndpoint): string {
+	return `${normalizeBaseUrlForWebhook(baseUrl)}/api/channels/slack/${encodeURIComponent(accountId)}/${endpoint}`;
 }
 
 /**

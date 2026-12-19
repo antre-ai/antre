@@ -45,11 +45,14 @@ test.describe("Nostr channel", () => {
 		await expect(page.getByRole("heading", { name: "Connect Nostr", exact: true })).toBeVisible();
 
 		// Secret key field is a password input
-		const secretKeyInput = page.getByPlaceholder("nsec1... or 64-char hex");
+		const secretKeyInput = page.getByRole("dialog").getByLabel("Secret key", { exact: true });
 		await expect(secretKeyInput).toBeVisible();
 		await expect(secretKeyInput).toHaveAttribute("type", "password");
 		await expect(secretKeyInput).toHaveAttribute("autocomplete", "new-password");
 		await expect(secretKeyInput).toHaveAttribute("name", "nostr_secret_key");
+		await expect(secretKeyInput).toHaveAccessibleDescription(
+			"Starts with nsec1, or is 64 hexadecimal characters long.",
+		);
 
 		// Account ID field
 		const accountIdInput = page.locator('input[data-field="accountId"]');

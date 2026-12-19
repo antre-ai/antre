@@ -14,7 +14,9 @@ async function installTeamsMock(page) {
 				const resolver = state.pending[id];
 				if (!resolver) return;
 				if (method === "channels.add") window.__teamsAddRequest = params;
-				resolver({ ok: true, payload: method === "channels.status" ? { channels: [] } : {} });
+				if (method === "channels.update") window.__teamsUpdateRequest = params;
+				const channels = window.__teamsChannels || [];
+				resolver({ ok: true, payload: method === "channels.status" ? { channels } : {} });
 				delete state.pending[id];
 			},
 		});
@@ -43,15 +45,19 @@ test.describe("Microsoft Teams channel settings", () => {
 		const modal = page.getByRole("dialog", { name: "Connect Microsoft Teams" });
 		await expect(modal.getByText("Public URL required", { exact: true })).toBeVisible();
 
-		await modal.getByRole("button", { name: "Bootstrap Teams", exact: true }).click();
-		await expect(modal.getByRole("alert").filter({ hasText: "Enter the App ID" })).toBeVisible();
+		await modal.getByRole("button", { name: "Generate endpoint", exact: true }).click();
+		const appId = modal.locator('[data-field="accountId"]');
+		await expect(appId).toBeFocused();
+		await expect(appId).toHaveAccessibleDescription(/Enter the App ID/);
 
 		await modal.locator('[data-field="accountId"]').fill("bot-1");
 		await modal.locator('[data-field="credential"]').fill("client-secret");
 		await modal.getByPlaceholder("https://bot.example.com").fill("https://bot.example.org");
-		await modal.getByRole("button", { name: "Bootstrap Teams", exact: true }).click();
+		await modal.getByRole("button", { name: "Generate endpoint", exact: true }).click();
 		const endpoint = modal.getByLabel("Messaging endpoint", { exact: true });
 		await expect(endpoint).toHaveValue(/^https:\/\/bot\.example\.org\/.*bot-1.*secret=[0-9a-f]+/);
+		// The address is right under its button: a message over the page would only hide the buttons of a phone.
+		expect(await page.getByTestId("toast").count()).toBe(0);
 
 		// The endpoint follows the fields it is made of.
 		await modal.locator('[data-field="accountId"]').fill("bot-2");
@@ -66,6 +72,39 @@ test.describe("Microsoft Teams channel settings", () => {
 				config: { app_id: "bot-2", app_password: "client-secret", dm_policy: "open", mention_mode: "mention" },
 			});
 		await expect(modal).toBeHidden();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the webhook secret is never shown, and stays when it is not typed again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/channels");
+		await waitForWsConnected(page);
+		await installTeamsMock(page);
+		await page.evaluate(() => {
+			// The server sends this word in place of a secret, and leaves the secret alone when it comes back.
+			const config = { app_id: "bot-1", app_password: "[REDACTED]", webhook_secret: "[REDACTED]" };
+			window.__teamsChannels = [{ type: "msteams", account_id: "bot-1", name: "Team", status: "connected", config }];
+		});
+		await page.locator('[data-section="notifications"]').click();
+		await expect(page).toHaveURL(/\/settings\/notifications$/);
+		await page.locator('[data-section="channels"]').click();
+		const edit = page.getByRole("button", { name: "Edit bot-1", exact: true });
+		const modal = page.getByRole("dialog", { name: "Edit Team" });
+		const secret = modal.getByLabel("Webhook secret", { exact: true });
+		const save = modal.getByRole("button", { name: "Save changes", exact: true });
+		const savedSecret = () => page.evaluate(() => window.__teamsUpdateRequest?.config.webhook_secret);
+
+		await edit.click();
+		await expect(secret).toHaveValue("");
+		await expect(secret).toHaveAttribute("type", "password");
+		await expect(secret).toHaveAccessibleDescription("Leave blank to keep the current value.");
+		await save.click();
+		await expect.poll(savedSecret).toBe("[REDACTED]");
+
+		await edit.click();
+		await secret.fill("new-secret");
+		await save.click();
+		await expect.poll(savedSecret).toBe("new-secret");
 		expect(pageErrors).toEqual([]);
 	});
 });

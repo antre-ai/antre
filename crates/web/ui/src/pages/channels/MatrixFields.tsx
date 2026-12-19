@@ -7,7 +7,10 @@ import {
 	normalizeMatrixAuthMode,
 	normalizeMatrixOwnershipMode,
 } from "../../channel-utils";
+import { RichText } from "../../components/RichText";
 import { Checkbox } from "../../components/ui/Checkbox";
+import { Disclosure } from "../../components/ui/Disclosure";
+import { Notice } from "../../components/ui/Notice";
 import { SelectField } from "../../components/ui/Select";
 import { t } from "../../i18n";
 import { ChoiceField, DraftField } from "./ChannelFields";
@@ -34,26 +37,11 @@ export function MatrixOwnershipField({ authMode, ownership }: MatrixOwnershipFie
 	);
 }
 
-interface MatrixPolicyFieldProps {
+interface MatrixAutoJoinFieldProps {
 	policy: Signal<string>;
 }
 
-export function MatrixRoomPolicyField({ policy }: MatrixPolicyFieldProps): VNode {
-	return (
-		<ChoiceField
-			label={t("channels:matrix.roomPolicy")}
-			data-field="roomPolicy"
-			choice={policy}
-			options={[
-				{ value: "allowlist", label: t("channels:matrix.roomAllowlistShort") },
-				{ value: "open", label: t("channels:matrix.roomOpen") },
-				{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
-			]}
-		/>
-	);
-}
-
-export function MatrixAutoJoinField({ policy }: MatrixPolicyFieldProps): VNode {
+export function MatrixAutoJoinField({ policy }: MatrixAutoJoinFieldProps): VNode {
 	return (
 		<ChoiceField
 			label={t("channels:matrix.autoJoin")}
@@ -65,6 +53,20 @@ export function MatrixAutoJoinField({ policy }: MatrixPolicyFieldProps): VNode {
 				{ value: "off", label: t("channels:matrix.autoJoinOff") },
 			]}
 		/>
+	);
+}
+
+/** What an access token cannot do, under the choice of how to sign in. */
+export function MatrixEncryptionNotice(): VNode {
+	return (
+		<Notice tone="info" title={t("channels:matrix.encryptedNeedsOidc")}>
+			<Disclosure label={t("channels:matrix.encryptionMore")}>
+				<p>{t("channels:matrix.encryptionWhy")}</p>
+				<p>
+					<RichText text={t("channels:matrix.encryptionVerify")} />
+				</p>
+			</Disclosure>
+		</Notice>
 	);
 }
 

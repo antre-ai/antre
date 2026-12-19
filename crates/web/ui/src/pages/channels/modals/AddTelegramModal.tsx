@@ -7,19 +7,21 @@ import { addChannel, parseChannelConfigPatch, validateChannelFields } from "../.
 import { ExternalLink } from "../../../components/ui/ExternalLink";
 import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { ChannelType } from "../../../types";
+import { ChannelType, type RpcError } from "../../../types";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddTelegram } from "../../ChannelsPage";
 import { ChannelDialog, GuideSteps } from "../ChannelDialog";
 import {
+	ADVANCED_FIELD,
 	AdvancedConfigPatchField,
 	applyModelToConfig,
 	DraftField,
 	SecretField,
 	SharedChannelFields,
 } from "../ChannelFields";
+import { failureReason, useFormErrors } from "../form-errors";
 
 export function AddTelegramModal(): VNode {
-	const error = useSignal("");
+	const errors = useFormErrors();
 	const saving = useSignal(false);
 	const addModel = useSignal("");
 	const addAccount = useSignal("");
@@ -36,15 +38,15 @@ export function AddTelegramModal(): VNode {
 		const credential = tokenDraft.value.trim();
 		const v = validateChannelFields(ChannelType.Telegram, accountId, credential);
 		if (!v.valid) {
-			error.value = v.error;
+			errors.blame(v.field, v.error);
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
 		if (!advancedPatch.ok) {
-			error.value = advancedPatch.error;
+			errors.blame(ADVANCED_FIELD, advancedPatch.error);
 			return;
 		}
-		error.value = "";
+		errors.clear();
 		saving.value = true;
 		const addConfig: ChannelConfig = {
 			token: credential,
@@ -56,7 +58,7 @@ export function AddTelegramModal(): VNode {
 		Object.assign(addConfig, advancedPatch.value);
 		addChannel(ChannelType.Telegram, accountId, addConfig).then((res: unknown) => {
 			saving.value = false;
-			const r = res as { ok?: boolean; error?: { message?: string; detail?: string } } | undefined;
+			const r = res as { ok?: boolean; error?: RpcError } | undefined;
 			if (r?.ok) {
 				showAddTelegram.value = false;
 				addModel.value = "";
@@ -69,7 +71,7 @@ export function AddTelegramModal(): VNode {
 				advancedConfigPatch.value = "";
 				loadChannels();
 			} else {
-				error.value = r?.error?.message || r?.error?.detail || t("common:errors.connectChannelFailed");
+				errors.refuse(failureReason(r?.error, t("common:errors.connectChannelFailed")));
 			}
 		});
 	}
@@ -83,7 +85,7 @@ export function AddTelegramModal(): VNode {
 			title={t("onboarding:channel.connectTelegram")}
 			submitLabel={saving.value ? t("common:status.connecting") : t("onboarding:channel.connectTelegram")}
 			busy={saving.value}
-			error={error.value}
+			errors={errors}
 			onSubmit={onSubmit}
 		>
 			<Notice tone="neutral" title={t("channels:add.helpHeading")}>
@@ -116,6 +118,7 @@ export function AddTelegramModal(): VNode {
 				</p>
 			)}
 			<SharedChannelFields
+				type={ChannelType.Telegram}
 				dmPolicy={dmPolicy}
 				mentionMode={mentionMode}
 				addModel={addModel}
