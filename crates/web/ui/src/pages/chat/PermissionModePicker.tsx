@@ -5,12 +5,10 @@
 // one uses `tools.permission_mode`; older sessions that only turned
 // `autoApprove` on count as auto.
 
-import { render } from "preact";
 import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t, useTranslation } from "../../i18n";
-import * as S from "../../state";
 import { activeSession, type Session } from "../../stores/session-store";
 import type { PermissionMode } from "../../types/session";
 import { showToast } from "../../ui";
@@ -53,7 +51,12 @@ function permissionMenu(sessionKey: string, current: PermissionMode): MenuSpec {
 	};
 }
 
-export function PermissionModePicker() {
+interface PermissionModePickerProps {
+	/** Where there is no room for the name of the mode. */
+	iconOnly?: boolean;
+}
+
+export function PermissionModePicker({ iconOnly }: PermissionModePickerProps) {
 	const { t: chatT } = useTranslation("chat");
 	const session = activeSession.value;
 	if (!session) return null;
@@ -62,19 +65,13 @@ export function PermissionModePicker() {
 	const label = chatT(`permissions.${mode}`);
 	return (
 		<MenuButton
-			bare
+			chip={mode === "bypass" ? "warn" : "default"}
+			icon="shield"
+			iconOnly={iconOnly}
 			label={`${chatT("permissions.label")}: ${label}`}
-			className={`model-combo-btn permission-mode-btn is-${mode.replace("_", "-")}`}
 			getMenu={() => permissionMenu(session.key, mode)}
 		>
-			<span className="icon icon-sm icon-shield-check" aria-hidden="true" />
-			<span>{label}</span>
-			<span className="icon icon-sm icon-chevron-down model-combo-chevron" aria-hidden="true" />
+			{label}
 		</MenuButton>
 	);
-}
-
-export function mountPermissionModePicker(): void {
-	const mount = S.$("permissionModeMount");
-	if (mount) render(<PermissionModePicker />, mount);
 }

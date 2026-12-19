@@ -4,10 +4,8 @@
 // the root element so the thread, session work and composer follow together.
 
 import { signal } from "@preact/signals";
-import { render } from "preact";
 import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
-import * as S from "../../state";
 
 export type ChatWidth = "reading" | "full";
 
@@ -53,14 +51,4 @@ export function ChatWidthToggle() {
 			onClick={() => setChatWidth(full ? "reading" : "full")}
 		/>
 	);
-}
-
-export function mountChatWidthToggle(): void {
-	const mount = S.$("chatWidthToggleMount");
-	if (mount) render(<ChatWidthToggle />, mount);
-}
-
-export function unmountChatWidthToggle(): void {
-	const mount = S.$("chatWidthToggleMount");
-	if (mount) render(null, mount);
 }

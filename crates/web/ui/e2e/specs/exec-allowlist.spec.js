@@ -263,14 +263,16 @@ test.describe("Exec allowlist", () => {
 
 		await offerMockModels(page);
 		await page.locator("#modelComboBtn").click();
-		const search = page.locator("#modelSearchInput");
+		const search = page.getByRole("combobox", { name: "Search models or ACP agents…", exact: true });
 		await expect(search).toBeFocused();
-		await page.keyboard.press("Enter");
 		await page.keyboard.press("a");
 		await expect(search).toHaveValue("a");
-		await search.fill("");
+		await page.keyboard.press("Enter");
+		await expect(search).toHaveCount(0);
+		await page.locator("#modelComboBtn").click();
+		await expect(search).toBeFocused();
 		await page.keyboard.press("Escape");
-		await expect(page.locator("#modelDropdown")).toBeHidden();
+		await expect(search).toHaveCount(0);
 
 		await expect(card).toBeVisible();
 		await expect(sendBtn).not.toHaveClass(/is-stopping/);

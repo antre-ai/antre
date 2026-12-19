@@ -3,7 +3,8 @@
 import { chatAddMsg } from "../chat-ui";
 import { formatBytes, formatDuration } from "../format";
 import { t } from "../i18n";
-import { appendNode, removeNode } from "../pages/chat/transcript/actions";
+import { addThreadStatus, type ThreadStatus } from "../pages/chat/ThreadStatus";
+import { removeNode } from "../pages/chat/transcript/actions";
 import { currentPrefix } from "../router";
 import * as S from "../state";
 import type { LocalLlmDownloadPayload, LocalLlmLifecyclePayload, SandboxPhasePayload } from "../types/ws-events";
@@ -47,19 +48,13 @@ export function handleSandboxPrepare(payload: SandboxPhasePayload): void {
 	}
 }
 
-let buildIndicatorEl: HTMLElement | null = null;
-let buildTimerInterval: ReturnType<typeof setInterval> | null = null;
-let buildStartTime = 0;
+let build: ThreadStatus | null = null;
+let buildTimer: ReturnType<typeof setInterval> | undefined;
 
-function clearBuildIndicator(): void {
-	if (buildTimerInterval) {
-		clearInterval(buildTimerInterval);
-		buildTimerInterval = null;
-	}
-	if (buildIndicatorEl) {
-		removeNode(buildIndicatorEl);
-		buildIndicatorEl = null;
-	}
+function clearBuildStatus(): void {
+	clearInterval(buildTimer);
+	build?.remove();
+	build = null;
 }
 
 export function handleSandboxImageBuild(payload: SandboxPhasePayload): void {
@@ -71,54 +66,27 @@ export function handleSandboxImageBuild(payload: SandboxPhasePayload): void {
 	if (!isChatPage) return;
 
 	if (phase === "start") {
-		clearBuildIndicator();
-		buildStartTime = Date.now();
-
-		buildIndicatorEl = document.createElement("div");
-		buildIndicatorEl.className = "msg system download-indicator";
-
-		const status = document.createElement("div");
-		status.className = "download-status";
-		const pkgCount = payload.package_count || 0;
-		status.textContent =
-			pkgCount > 0 ? t("chat:sandbox.buildingWithPackages", { count: pkgCount }) : t("chat:sandbox.building");
-		buildIndicatorEl.appendChild(status);
-
-		const progressContainer = document.createElement("div");
-		progressContainer.className = "download-progress indeterminate";
-		const progressBar = document.createElement("div");
-		progressBar.className = "download-progress-bar";
-		progressContainer.appendChild(progressBar);
-		buildIndicatorEl.appendChild(progressContainer);
-
-		const progressText = document.createElement("div");
-		progressText.className = "download-progress-text";
-		progressText.textContent = t("chat:sandbox.firstRun");
-		buildIndicatorEl.appendChild(progressText);
-
-		if (S.chatMsgBox) {
-			clearChatEmptyState();
-			appendNode(buildIndicatorEl);
-		}
-
-		// Update elapsed time every second.
-		buildTimerInterval = setInterval(() => {
-			const textEl = buildIndicatorEl?.querySelector(".download-progress-text");
-			if (textEl) {
-				textEl.textContent = t("chat:sandbox.elapsed", {
-					time: formatDuration(Math.floor((Date.now() - buildStartTime) / 1000) * 1000),
-				});
-			}
+		clearBuildStatus();
+		clearChatEmptyState();
+		const startedAt = Date.now();
+		const packages = payload.package_count || 0;
+		build = addThreadStatus(
+			packages > 0 ? t("chat:sandbox.buildingWithPackages", { count: packages }) : t("chat:sandbox.building"),
+			{ detail: t("chat:sandbox.firstRun") },
+		);
+		buildTimer = setInterval(() => {
+			const elapsed = Math.floor((Date.now() - startedAt) / 1000) * 1000;
+			build?.update({ detail: t("chat:sandbox.elapsed", { time: formatDuration(elapsed) }) });
 		}, 1000);
 	} else if (phase === "done") {
-		clearBuildIndicator();
+		clearBuildStatus();
 		if (!payload.built) {
 			// Image was already cached — no need to tell the user about it.
 			return;
 		}
 		chatAddMsg("system", t("chat:sandbox.imageReady"));
 	} else if (phase === "error") {
-		clearBuildIndicator();
+		clearBuildStatus();
 		chatAddMsg("error", t("chat:sandbox.buildFailed", { error: payload.error || t("common:errors.unknown") }));
 	}
 }
@@ -171,10 +139,13 @@ export function handleBrowserImagePull(payload: SandboxPhasePayload): void {
 	}
 }
 
-// Track download indicator element
-let downloadIndicatorEl: HTMLElement | null = null;
+let download: ThreadStatus | null = null;
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Download progress UI with multiple states
+function clearDownloadStatus(): void {
+	download?.remove();
+	download = null;
+}
+
 export function handleLocalLlmDownload(payload: LocalLlmDownloadPayload): void {
 	const isChatPage = currentPrefix === "/chats";
 	if (!isChatPage) return;
@@ -182,78 +153,26 @@ export function handleLocalLlmDownload(payload: LocalLlmDownloadPayload): void {
 	const modelName = payload.displayName || payload.modelId || "model";
 
 	if (payload.error) {
-		// Download error
-		if (downloadIndicatorEl) {
-			removeNode(downloadIndicatorEl);
-			downloadIndicatorEl = null;
-		}
+		clearDownloadStatus();
 		chatAddMsg("error", t("chat:sandbox.downloadFailed", { model: modelName, error: payload.error }));
 		return;
 	}
 
 	if (payload.complete) {
-		// Download complete
-		if (downloadIndicatorEl) {
-			removeNode(downloadIndicatorEl);
-			downloadIndicatorEl = null;
-		}
+		clearDownloadStatus();
 		chatAddMsg("system", t("chat:sandbox.modelReady", { model: modelName }));
 		return;
 	}
 
-	// Download in progress - show/update progress indicator
-	if (!downloadIndicatorEl) {
-		downloadIndicatorEl = document.createElement("div");
-		downloadIndicatorEl.className = "msg system download-indicator";
-
-		const status = document.createElement("div");
-		status.className = "download-status";
-		status.textContent = t("chat:sandbox.downloading", { model: modelName });
-		downloadIndicatorEl.appendChild(status);
-
-		const progressContainer = document.createElement("div");
-		progressContainer.className = "download-progress";
-		const progressBar = document.createElement("div");
-		progressBar.className = "download-progress-bar";
-		progressContainer.appendChild(progressBar);
-		downloadIndicatorEl.appendChild(progressContainer);
-
-		const progressText = document.createElement("div");
-		progressText.className = "download-progress-text";
-		downloadIndicatorEl.appendChild(progressText);
-
-		if (S.chatMsgBox) {
-			clearChatEmptyState();
-			appendNode(downloadIndicatorEl);
-		}
+	const { progress, downloaded, total } = payload;
+	const sizes = [downloaded, total].filter((size) => size !== null && size !== undefined).map(formatBytes);
+	const state = { value: progress ?? undefined, detail: sizes.join(" / ") || undefined };
+	if (download) {
+		download.update(state);
+		return;
 	}
-
-	// Update progress bar
-	const barEl = downloadIndicatorEl.querySelector(".download-progress-bar") as HTMLElement | null;
-	const textEl = downloadIndicatorEl.querySelector(".download-progress-text") as HTMLElement | null;
-	const containerEl = downloadIndicatorEl.querySelector(".download-progress") as HTMLElement | null;
-
-	if (barEl && containerEl) {
-		if (payload.progress != null) {
-			// Determinate progress - show actual percentage
-			containerEl.classList.remove("indeterminate");
-			barEl.style.width = `${payload.progress.toFixed(1)}%`;
-		} else if (payload.total == null && payload.downloaded != null) {
-			// Indeterminate progress - CSS handles the animation
-			containerEl.classList.add("indeterminate");
-			barEl.style.width = ""; // Let CSS control width
-		}
-	}
-
-	if (payload.downloaded != null && textEl) {
-		const downloaded = formatBytes(payload.downloaded);
-		if (payload.total == null) {
-			textEl.textContent = downloaded;
-		} else {
-			const total = formatBytes(payload.total);
-			textEl.textContent = `${downloaded} / ${total}`;
-		}
-	}
+	clearChatEmptyState();
+	download = addThreadStatus(t("chat:sandbox.downloading", { model: modelName }), state);
 }
 
 // ── Local LLM lifecycle handler ──────────────────────────────

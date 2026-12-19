@@ -9,9 +9,11 @@ import { accountStatusText, automaticHint } from "../account-format";
 import { useTranslation } from "../i18n";
 import { choicesFor, fetchAccountChoices, keepAccount, providerOfModel } from "../stores/account-store";
 import type { AccountChoice, ProviderAccountChoices } from "../types/account";
-import { SelectField } from "./forms";
 import { ModelSelect } from "./ModelSelect";
+import { RadioGroup } from "./ui/Checkbox";
 import { MenuButton, type MenuSpec } from "./ui/Menu";
+import { Notice } from "./ui/Notice";
+import { SelectField } from "./ui/Select";
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
 
@@ -98,41 +100,33 @@ export function AccountSelect({
 	if (look === "chip") {
 		return (
 			<MenuButton
-				bare
+				chip="default"
+				icon={current.limited ? "clock" : "user"}
 				label={`${title}: ${current.name}`}
-				className="model-combo-btn account-chip"
 				disabled={disabled}
 				getMenu={() => {
 					void fetchAccountChoices();
 					return accountMenu(options, selected, title, onChange);
 				}}
 			>
-				<span className={`icon icon-sm ${current.limited ? "icon-clock" : "icon-person"}`} aria-hidden="true" />
-				<span className="truncate">{current.name}</span>
-				<span className="icon icon-sm icon-chevron-down model-combo-chevron" aria-hidden="true" />
+				{current.name}
 			</MenuButton>
 		);
 	}
 
 	if (look === "list") {
 		return (
-			<fieldset className="composer-sheet-models m-0 min-w-0 border-0 p-0" aria-label={title}>
-				{options.map((option) => (
-					<button
-						key={option.value || "automatic"}
-						type="button"
-						className="composer-sheet-model"
-						aria-pressed={option.value === selected}
-						disabled={disabled}
-						onClick={() => onChange(option.value)}
-					>
-						<span className="min-w-0 py-1">
-							<span className="block truncate">{option.name}</span>
-							{option.detail ? <span className="block text-xs text-ink-muted">{option.detail}</span> : null}
-						</span>
-					</button>
-				))}
-			</fieldset>
+			<RadioGroup
+				label={title}
+				value={selected}
+				onChange={onChange}
+				disabled={disabled}
+				options={options.map((option) => ({
+					value: option.value,
+					label: option.name,
+					hint: option.detail || undefined,
+				}))}
+			/>
 		);
 	}
 
@@ -141,7 +135,6 @@ export function AccountSelect({
 	return (
 		<SelectField
 			id={id}
-			className=""
 			label={title}
 			value={found ? selected : value}
 			onChange={onChange}
@@ -152,7 +145,7 @@ export function AccountSelect({
 				})),
 				...missing,
 			]}
-			help={missing.length > 0 ? t("accounts.deletedHelp") : undefined}
+			hint={missing.length > 0 ? t("accounts.deletedHelp") : undefined}
 			disabled={disabled}
 		/>
 	);
@@ -168,8 +161,10 @@ export function DeletedAccountNotice({ name }: DeletedAccountNoticeProps): VNode
 	const { t } = useTranslation("providers");
 	if (!name) return null;
 	return (
-		<div className="alert-warning-text" role="status" data-testid="deleted-account">
-			{t("accounts.deletedNamed", { name })}
+		<div role="status">
+			<Notice compact tone="warn" data-testid="deleted-account">
+				{t("accounts.deletedNamed", { name })}
+			</Notice>
 		</div>
 	);
 }

@@ -113,7 +113,7 @@ async function openChatWithMic(page) {
 
 // MediaRecorder needs about a second of audio for a clip the UI will upload.
 async function keepRecording(page, ms) {
-	await page.waitForFunction(() => document.querySelector("#micBtn.recording") !== null);
+	await expect(page.locator("#micBtn")).toHaveAttribute("aria-pressed", "true");
 	const started = Date.now();
 	await expect.poll(() => Date.now() - started, { intervals: [100] }).toBeGreaterThan(ms);
 }

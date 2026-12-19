@@ -38,10 +38,16 @@ test.describe("Chat keyboard shortcuts", () => {
 		).toBeVisible();
 		await expect(dialog.getByText("Stop the reply and send now", { exact: true })).toBeVisible();
 		await expect(dialog.getByText("Edit an earlier message (empty message box)", { exact: true })).toBeVisible();
-		// Keys pressed together are joined with "+", a sequence says "then".
-		await expect(dialog.locator('[data-shortcut="copy"] dd')).toHaveText("Alt+Shift+C");
-		await expect(dialog.locator('[data-shortcut="edit"] dd')).toHaveText("EscthenEsc");
-		await expect(dialog.locator('[data-shortcut="history"] dd')).toHaveText("↑or↓");
+		// A Mac writes keys pressed together as symbols, the others join them with "+"; a sequence says "then".
+		const onMac = process.platform === "darwin";
+		const keysOf = (name) =>
+			dialog
+				.locator("dl > div")
+				.filter({ has: page.getByText(name, { exact: true }) })
+				.getByRole("definition");
+		await expect(keysOf("Copy the last reply")).toHaveText(onMac ? "⌥⇧C" : "Alt+Shift+C");
+		await expect(keysOf("Edit an earlier message (empty message box)")).toHaveText(onMac ? "escthenesc" : "EscthenEsc");
+		await expect(keysOf("Previous or next sent message (caret at the start or end)")).toHaveText("↑or↓");
 		await page.keyboard.press("Escape");
 		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);

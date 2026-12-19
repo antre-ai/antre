@@ -29,7 +29,6 @@ export default {
 		unknownProvider: "Provider",
 		cancel: "Stop waiting",
 	},
-	nodeLocal: "Local",
 	welcome: {
 		greeting: "Hello, {{name}}!",
 		greetingNoName: "Hello!",
@@ -187,8 +186,12 @@ export default {
 
 	// ── Full context panel ───────────────────────────────────
 	fullContext: {
-		toolCall: "tool call",
-		toolCall_plural: "tool calls",
+		toolCalls_one: "{{count}} tool call",
+		toolCalls_other: "{{count}} tool calls",
+		outputs_one: "{{count}} assistant output",
+		outputs_other: "{{count}} assistant outputs",
+		fileCut: "{{name}}: {{chars}} chars, limit {{limit}}, truncated by {{cut}}",
+		workspaceFile: "workspace file",
 	},
 
 	// ── Context menus ────────────────────────────────────────
@@ -367,7 +370,6 @@ export default {
 		noFilesSince: "No file changed since",
 		title: "Edit message",
 		pickTitle: "Edit an earlier message",
-		close: "Close",
 		noFiles: "No file changes after this message",
 		attachmentsNote: "Its attachments are not put back.",
 		attachmentsDropped: "The message's attachments were not put back",
@@ -611,6 +613,7 @@ export default {
 		sessionActions: "Session actions: {{name}}",
 		actionsFor: "Actions for {{name}}",
 		accountMenu: "Settings and account",
+		commands: "Commands",
 		files: "Files",
 		promptSearch: "Search prompt history",
 		promptSearchResults: "Matching prompts",
@@ -703,8 +706,6 @@ export default {
 	shellTasks: {
 		dialogTitle: "Background command",
 		command: "Command",
-		copyCommand: "Copy the command",
-		copied: "Command copied",
 		summary_one: "{{count}} finished background command",
 		summary_other: "{{count}} finished background commands",
 		summaryRunning_one: "{{count}} background command running",
@@ -712,7 +713,6 @@ export default {
 		finished: "Finished ({{count}})",
 		output: "Output",
 		stop: "Stop",
-		close: "Close",
 		stopFailed: "Could not stop the command",
 		noOutput: "No output yet.",
 		loading: "Loading…",
@@ -752,7 +752,6 @@ export default {
 		cancelFailed: "Could not cancel the task",
 		rerun: "Run again",
 		rerunFailed: "Could not run the task again",
-		close: "Close",
 		loading: "Loading…",
 		noSteps: "No steps recorded yet.",
 		stepCall: "Called {{name}}",
@@ -850,7 +849,6 @@ export default {
 	},
 	modelNotice: {
 		title: "Chat-only mode",
-		llm: "LLM",
 		toolsDisabled: "Tools disabled — file operations, shell commands, and memory search are not available.",
 	},
 	noProviders: {
@@ -986,6 +984,11 @@ export default {
 		contextLeft: "Context left",
 		pctOf: "{{pct}} of {{total}}",
 		promptMemory: "Prompt memory",
+		memoryUnavailable: "Unavailable",
+		snapshotActive: "snapshot in use",
+		memoryEmpty: "empty",
+		plugin: "Plugin",
+		skill: "Skill",
 		chatOnly: "Tools disabled: the current model doesn't support tool calling. Running in chat-only mode.",
 		sec: {
 			session: "Session",
@@ -1088,7 +1091,6 @@ export default {
 			recency: "Recency preserving",
 			structured: "Structured",
 			llmReplace: "LLM replace",
-			unknown: "Unknown",
 		},
 		compacted: "Conversation compacted",
 		strategy: "Strategy",
@@ -1111,10 +1113,10 @@ export default {
 		buildFailed: "Failed to build the context",
 		stopping: "Stopping generation",
 	},
-	node: {
-		target: "Execution target: {{name}}",
-	},
 	media: {
+		attached: "Attached files",
+		toAttach: "Files to attach",
+		dropFiles: "Drop the files to attach them",
 		play: "Play",
 		pause: "Pause",
 		copyCode: "Copy code",

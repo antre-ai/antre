@@ -30,6 +30,18 @@ test.describe("a list", () => {
 		await expect(page.getByText("No matches")).toBeVisible();
 	});
 
+	test("is wide enough for the text of its search", async ({ page }) => {
+		await page.getByRole("combobox", { name: "Short options" }).click();
+		const search = page.getByPlaceholder("Rechercher un modèle ou un agent ACP…");
+		await expect(search).toBeVisible();
+		const room = await search.evaluate((input) => {
+			const pen = document.createElement("canvas").getContext("2d");
+			pen.font = getComputedStyle(input).font;
+			return input.clientWidth - pen.measureText(input.placeholder).width;
+		});
+		expect(room).toBeGreaterThanOrEqual(0);
+	});
+
 	test("keeps the typing after a press on an option that cannot be picked", async ({ page }) => {
 		await page.getByRole("combobox", { name: "Remote model" }).click();
 		// Forced: Playwright waits for a disabled option to be enabled.

@@ -1,71 +1,50 @@
 // ── Keyboard shortcuts help ─────────────────────────────────
 
-import { Fragment, render } from "preact";
-import { useEffect } from "preact/hooks";
+import { Fragment, render, type VNode } from "preact";
+import { Dialog } from "../../components/ui/Dialog";
+import { Kbd } from "../../components/ui/Kbd";
+import { KeyValue } from "../../components/ui/KeyValue";
 import { useTranslation } from "../../i18n";
-import { SHORTCUTS, shortcutsHelpOpen } from "./shortcut-keys";
+import { SHORTCUTS, type ShortcutSpec, shortcutsHelpOpen } from "./shortcut-keys";
 
-export function ShortcutsDialog() {
+function ShortcutKeys({ spec }: { spec: ShortcutSpec }): VNode {
 	const { t } = useTranslation("chat");
-	const open = shortcutsHelpOpen.value;
-	useEffect(() => {
-		if (!open) return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopPropagation();
-			shortcutsHelpOpen.value = false;
-		};
-		document.addEventListener("keydown", onKey, true);
-		return () => document.removeEventListener("keydown", onKey, true);
-	}, [open]);
-	if (!open) return null;
-	const close = () => {
-		shortcutsHelpOpen.value = false;
-	};
+	const { join } = spec;
+	if (!join) return <Kbd keys={spec.keys} />;
 	return (
-		<div
-			className="provider-modal-backdrop"
-			onClick={(e) => {
-				if (e.target === e.currentTarget) close();
+		<>
+			{spec.keys.map((key, index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: "Esc Esc" repeats a key.
+				<Fragment key={index}>
+					{index > 0 ? (
+						<span className="text-xs text-ink-muted">
+							{t(join === "then" ? "shortcuts.joinThen" : "shortcuts.joinOr")}
+						</span>
+					) : null}
+					<Kbd keys={[key]} />
+				</Fragment>
+			))}
+		</>
+	);
+}
+
+export function ShortcutsDialog(): VNode {
+	const { t } = useTranslation("chat");
+	return (
+		<Dialog
+			open={shortcutsHelpOpen.value}
+			onClose={() => {
+				shortcutsHelpOpen.value = false;
 			}}
+			title={t("shortcuts.title")}
 		>
-			<div
-				className="provider-modal shortcuts-dialog w-[min(440px,94vw)]"
-				role="dialog"
-				aria-modal="true"
-				aria-label={t("shortcuts.title")}
-			>
-				<div className="provider-modal-header">
-					<div className="provider-item-name">{t("shortcuts.title")}</div>
-					<button type="button" className="an-btn an-btn--sm" onClick={close}>
-						{t("edit.close")}
-					</button>
-				</div>
-				<div className="provider-modal-body">
-					<dl className="shortcuts-list m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm">
-						{SHORTCUTS.map((spec) => (
-							<div key={spec.id} className="contents" data-shortcut={spec.id}>
-								<dt className="text-ink">{t(`shortcuts.${spec.labelKey}`)}</dt>
-								<dd className="m-0 flex items-center gap-1 justify-end">
-									{spec.keys.map((key, index) => (
-										// biome-ignore lint/suspicious/noArrayIndexKey: "Esc Esc" repeats a key.
-										<Fragment key={index}>
-											{index > 0 ? (
-												<span className="text-ink-muted text-xs" aria-hidden={spec.join ? undefined : "true"}>
-													{spec.join ? t(spec.join === "then" ? "shortcuts.joinThen" : "shortcuts.joinOr") : "+"}
-												</span>
-											) : null}
-											<kbd className="shortcut-key">{key}</kbd>
-										</Fragment>
-									))}
-								</dd>
-							</div>
-						))}
-					</dl>
-				</div>
-			</div>
-		</div>
+			<KeyValue
+				items={SHORTCUTS.map((spec) => ({
+					label: t(`shortcuts.${spec.labelKey}`),
+					value: <ShortcutKeys spec={spec} />,
+				}))}
+			/>
+		</Dialog>
 	);
 }
 

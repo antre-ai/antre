@@ -303,6 +303,16 @@ export function CasesPage(): VNode {
 			<Show title="A list that is searched somewhere else">
 				<Remote />
 			</Show>
+			<Show title="A long search text over short options">
+				<Combobox
+					aria-label="Short options"
+					chip="default"
+					value="low"
+					onChange={noop}
+					options={EFFORTS}
+					search="Rechercher un modèle ou un agent ACP…"
+				/>
+			</Show>
 			<Show title="A list that starts open">
 				<StartsOpen />
 			</Show>

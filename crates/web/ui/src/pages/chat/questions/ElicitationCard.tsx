@@ -1,9 +1,16 @@
 // ── MCP elicitation form card ───────────────────────────────
 
 import { useMemo, useState } from "preact/hooks";
+import { Button } from "../../../components/ui/Button";
+import { Card } from "../../../components/ui/Card";
+import { Checkbox, RadioGroup } from "../../../components/ui/Checkbox";
+import { Fieldset } from "../../../components/ui/Field";
+import { useUniqueId } from "../../../components/ui/hooks";
+import { type InputType, TextField } from "../../../components/ui/Input";
+import { FormMessage } from "../../../components/ui/Notice";
+import { TextAreaField } from "../../../components/ui/Textarea";
 import { useTranslation } from "../../../i18n";
 import { answerQuestion, type PendingQuestion } from "../../../stores/question-store";
-import { targetChecked, targetValue } from "../../../typed-events";
 import type { ElicitationQuestion } from "../../../types/questions";
 import {
 	buildContent,
@@ -20,13 +27,10 @@ interface FieldProps {
 	control: FormControl;
 	value: FormValue;
 	disabled: boolean;
-	idPrefix: string;
 	onChange: (value: FormValue) => void;
 }
 
-const INPUT_CLASS = "w-full rounded-corner-s border border-line bg-raised px-2 py-1 text-sm text-ink";
-
-function inputType(control: FormControl): "number" | "email" | "url" | "date" | "text" {
+function inputType(control: FormControl): InputType {
 	if (control.kind === "number" || control.kind === "integer") return "number";
 	switch (control.format) {
 		case "email":
@@ -40,62 +44,57 @@ function inputType(control: FormControl): "number" | "email" | "url" | "date" | 
 	}
 }
 
-function FieldControl({ control, value, disabled, idPrefix, onChange }: FieldProps) {
-	const id = `${idPrefix}-${control.name}`;
+function FieldControl({ control, value, disabled, onChange }: FieldProps) {
+	const { label, description: hint } = control;
+	const hintId = useUniqueId();
 	if (control.kind === "boolean") {
+		return <Checkbox {...{ label, hint, disabled, onChange }} checked={value === true} />;
+	}
+	if (control.kind === "choice") {
 		return (
-			<label className="inline-flex items-center gap-2 text-sm cursor-pointer">
-				<input
-					type="checkbox"
-					checked={value === true}
-					disabled={disabled}
-					onChange={(e) => onChange(targetChecked(e))}
+			<div className="flex flex-col gap-1">
+				<RadioGroup
+					{...{ label, disabled, onChange }}
+					inline
+					value={typeof value === "string" ? value : ""}
+					options={control.choices}
+					aria-describedby={hint ? hintId : undefined}
 				/>
-				{control.label}
-			</label>
+				{hint ? (
+					<p id={hintId} className="m-0 text-xs text-ink-muted">
+						{hint}
+					</p>
+				) : null}
+			</div>
 		);
 	}
-	if (control.kind === "choice" || control.kind === "multi") {
-		const selected = Array.isArray(value) ? value : [value];
-		const toggle = (choice: string, checked: boolean): FormValue => {
-			if (control.kind === "choice") return choice;
-			const list = Array.isArray(value) ? value : [];
-			return checked ? [...list, choice] : list.filter((v) => v !== choice);
-		};
+	if (control.kind === "multi") {
+		const picked = Array.isArray(value) ? value : [];
 		return (
-			<fieldset className="question-field flex flex-wrap items-center gap-x-3 gap-y-1 border-0 p-0 m-0 text-sm">
-				<legend className="question-field-label mb-1">{control.label}</legend>
+			<Fieldset legend={label} hint={hint}>
 				{control.choices.map((choice) => (
-					<label key={choice.value} className="inline-flex items-center gap-1 cursor-pointer">
-						<input
-							type={control.kind === "choice" ? "radio" : "checkbox"}
-							name={id}
-							value={choice.value}
-							checked={selected.includes(choice.value)}
-							disabled={disabled}
-							onChange={(e) => onChange(toggle(choice.value, targetChecked(e)))}
-						/>
-						{choice.label}
-					</label>
+					<Checkbox
+						key={choice.value}
+						label={choice.label}
+						checked={picked.includes(choice.value)}
+						disabled={disabled}
+						onChange={(checked) =>
+							onChange(checked ? [...picked, choice.value] : picked.filter((each) => each !== choice.value))
+						}
+					/>
 				))}
-			</fieldset>
+			</Fieldset>
 		);
 	}
 	return (
-		<label className="question-field flex flex-col gap-1 text-sm" htmlFor={id}>
-			<span className="question-field-label">{control.label}</span>
-			<input
-				id={id}
-				// Preact types each `type` value as its own input variant, so a computed one needs a cast.
-				type={inputType(control) as "text"}
-				step={control.kind === "integer" ? 1 : "any"}
-				className={INPUT_CLASS}
-				value={typeof value === "string" ? value : ""}
-				required={control.required}
-				disabled={disabled}
-				onInput={(e) => onChange(targetValue(e))}
-			/>
-		</label>
+		<TextField
+			{...{ label, hint, disabled }}
+			type={inputType(control)}
+			step={control.kind === "integer" ? 1 : "any"}
+			value={typeof value === "string" ? value : ""}
+			required={control.required}
+			onInput={onChange}
+		/>
 	);
 }
 
@@ -113,7 +112,6 @@ export function ElicitationCard({ pending, question, expired, countdown }: Elici
 	const [json, setJson] = useState(() => initialJson(question.schema));
 	const [localError, setLocalError] = useState<string | null>(null);
 	const disabled = pending.submitting || expired;
-	const idPrefix = `question-${question.id}`;
 
 	const submit = (e: Event) => {
 		e.preventDefault();
@@ -144,63 +142,54 @@ export function ElicitationCard({ pending, question, expired, countdown }: Elici
 	};
 
 	return (
-		<form className="question-form flex flex-col gap-2" onSubmit={submit} onKeyDown={onKeyDown} noValidate={true}>
-			<div className="approval-label">{t("questions.fromServer", { server: question.server })}</div>
-			<div className="question-text whitespace-pre-wrap text-sm">{question.message}</div>
-			{controls ? (
-				controls.map((control) => (
-					<div key={control.name} className="flex flex-col gap-0.5">
+		<form onSubmit={submit} onKeyDown={onKeyDown} noValidate={true}>
+			<Card
+				active
+				title={t("questions.fromServer", { server: question.server })}
+				data-question-id={question.id}
+				aria-label={t("questions.region")}
+				footer={
+					<>
+						<span className="approval-countdown">{countdown}</span>
+						<Button
+							disabled={disabled}
+							title={t("questions.cancelKey")}
+							onClick={() => void answerQuestion(question.id, { type: "cancel" })}
+						>
+							{t("questions.cancel")}
+						</Button>
+						<Button disabled={disabled} onClick={() => void answerQuestion(question.id, { type: "decline" })}>
+							{t("questions.decline")}
+						</Button>
+						<Button type="submit" variant="primary" disabled={disabled}>
+							{t("questions.send")}
+						</Button>
+					</>
+				}
+			>
+				<div className="whitespace-pre-wrap">{question.message}</div>
+				{controls ? (
+					controls.map((control) => (
 						<FieldControl
+							key={control.name}
 							control={control}
 							value={values[control.name]}
 							disabled={disabled}
-							idPrefix={idPrefix}
 							onChange={(value) => setValues({ ...values, [control.name]: value })}
 						/>
-						{control.description ? <div className="text-xs text-ink-muted">{control.description}</div> : null}
-					</div>
-				))
-			) : (
-				<label className="flex flex-col gap-1 text-sm" htmlFor={`${idPrefix}-json`}>
-					<span className="question-field-label">{t("questions.jsonLabel")}</span>
-					<textarea
-						id={`${idPrefix}-json`}
-						className={`${INPUT_CLASS} font-code`}
+					))
+				) : (
+					<TextAreaField
+						label={t("questions.jsonLabel")}
+						mono
 						rows={4}
 						value={json}
 						disabled={disabled}
-						onInput={(e) => setJson(targetValue(e))}
+						onInput={setJson}
 					/>
-				</label>
-			)}
-			<div className="approval-btns">
-				<button type="submit" className="approval-btn approval-allow" disabled={disabled}>
-					{t("questions.send")}
-				</button>
-				<button
-					type="button"
-					className="approval-btn question-secondary"
-					disabled={disabled}
-					onClick={() => void answerQuestion(question.id, { type: "decline" })}
-				>
-					{t("questions.decline")}
-				</button>
-				<button
-					type="button"
-					className="approval-btn question-secondary"
-					disabled={disabled}
-					title={t("questions.cancelKey")}
-					onClick={() => void answerQuestion(question.id, { type: "cancel" })}
-				>
-					{t("questions.cancel")}
-				</button>
-			</div>
-			<div className="approval-countdown">{countdown}</div>
-			{localError || pending.error ? (
-				<div className="approval-status text-state-error" role="alert">
-					{localError || pending.error}
-				</div>
-			) : null}
+				)}
+				{localError || pending.error ? <FormMessage error={localError || pending.error} /> : null}
+			</Card>
 		</form>
 	);
 }

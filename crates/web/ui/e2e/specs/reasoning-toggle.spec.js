@@ -51,7 +51,7 @@ test.describe("reasoning effort toggle", () => {
 			"gpt-4o",
 		);
 
-		const reasoningCombo = page.locator("#reasoningCombo");
+		const reasoningCombo = page.locator("#reasoningComboBtn");
 		await expect(reasoningCombo).toBeHidden();
 		expect(pageErrors).toEqual([]);
 	});
@@ -65,7 +65,7 @@ test.describe("reasoning effort toggle", () => {
 			"claude-opus-4-5",
 		);
 
-		const reasoningCombo = page.locator("#reasoningCombo");
+		const reasoningCombo = page.locator("#reasoningComboBtn");
 		await expect(reasoningCombo).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -83,10 +83,10 @@ test.describe("reasoning effort toggle", () => {
 		await expect(comboBtn).toBeVisible();
 		await comboBtn.click();
 
-		const dropdown = page.locator("#reasoningDropdown");
+		const dropdown = page.getByRole("listbox", { name: "Reasoning effort", exact: true });
 		await expect(dropdown).toBeVisible();
 
-		const items = page.locator("#reasoningDropdownList .model-dropdown-item");
+		const items = page.getByRole("listbox", { name: "Reasoning effort", exact: true }).getByRole("option");
 		await expect(items).toHaveCount(7);
 		await expect(items.nth(0)).toHaveText("Off");
 		await expect(items.nth(1)).toHaveText("Minimal");
@@ -113,14 +113,17 @@ test.describe("reasoning effort toggle", () => {
 		await comboBtn.click();
 
 		// Wait for dropdown to be visible before selecting
-		const highItem = page.locator("#reasoningDropdownList .model-dropdown-item").filter({ hasText: /^High$/ });
+		const highItem = page
+			.getByRole("listbox", { name: "Reasoning effort", exact: true })
+			.getByRole("option")
+			.filter({ hasText: /^High$/ });
 		await expect(highItem).toBeVisible();
 		await highItem.click();
 
-		const dropdown = page.locator("#reasoningDropdown");
+		const dropdown = page.getByRole("listbox", { name: "Reasoning effort", exact: true });
 		await expect(dropdown).toBeHidden();
 
-		const label = page.locator("#reasoningComboLabel");
+		const label = page.locator("#reasoningComboBtn");
 		await expect(label).toHaveText("High");
 
 		expect(pageErrors).toEqual([]);
@@ -211,7 +214,7 @@ test.describe("reasoning effort toggle", () => {
 		const modelBtn = page.locator("#modelComboBtn");
 		await modelBtn.click();
 
-		const items = page.locator("#modelDropdownList .model-dropdown-item[data-model-id]");
+		const items = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true }).getByRole("option");
 		// Only the base model should appear among the model entries, not the 3 reasoning variants.
 		await expect(items).toHaveCount(1);
 		await expect(items.first()).toContainText("Claude Opus 4.5");
@@ -238,7 +241,7 @@ test.describe("reasoning effort toggle", () => {
 		);
 
 		// Verify reasoning is High
-		const label = page.locator("#reasoningComboLabel");
+		const label = page.locator("#reasoningComboBtn");
 		await expect(label).toHaveText("High");
 
 		// Switch to non-reasoning model
@@ -251,7 +254,7 @@ test.describe("reasoning effort toggle", () => {
 		});
 
 		// Combo should be hidden
-		const reasoningCombo = page.locator("#reasoningCombo");
+		const reasoningCombo = page.locator("#reasoningComboBtn");
 		await expect(reasoningCombo).toBeHidden();
 
 		// Effort should be reset
@@ -301,14 +304,14 @@ test.describe("configured reasoning default", () => {
 	test("main session default survives bootstrap and delayed model capabilities", async ({ page }) => {
 		const errors = watchPageErrors(page);
 		await setMockModels(page, models, "reasoning-model");
-		await expect(page.locator("#reasoningCombo").getByRole("button")).toHaveText("High");
+		await expect(page.locator("#reasoningComboBtn")).toHaveText("High");
 		await page.evaluate(() => {
 			const store = window.__antre_stores.modelStore;
 			const models = store.models.value;
 			store.models.value = [];
 			store.models.value = models;
 		});
-		await expect(page.locator("#reasoningCombo").getByRole("button")).toHaveText("High");
+		await expect(page.locator("#reasoningComboBtn")).toHaveText("High");
 		expect(errors).toEqual([]);
 	});
 
@@ -321,17 +324,20 @@ test.describe("configured reasoning default", () => {
 			await setMockModels(page, models, "reasoning-model");
 			await createSession(page);
 			const key = await page.evaluate(() => window.__antre_stores.sessionStore.activeSessionKey.value);
-			await expect(page.locator("#reasoningCombo").getByRole("button")).toHaveText("High");
-			await page.locator("#reasoningCombo").getByRole("button").click();
-			await page.locator("#reasoningDropdownList").getByText(label, { exact: true }).click();
+			await expect(page.locator("#reasoningComboBtn")).toHaveText("High");
+			await page.locator("#reasoningComboBtn").click();
+			await page
+				.getByRole("listbox", { name: "Reasoning effort", exact: true })
+				.getByText(label, { exact: true })
+				.click();
 			await createSession(page);
-			await expect(page.locator("#reasoningCombo").getByRole("button")).toHaveText("High");
+			await expect(page.locator("#reasoningComboBtn")).toHaveText("High");
 			const saved = await sendRpcFromPage(page, "sessions.switch", { key, include_history: false });
 			expect(saved.ok).toBe(true);
 			expect(saved.payload.entry.model).toBe(`reasoning-model${suffix}`);
 			await page.evaluate((key) => window.__antre_modules.sessions.switchSession(key), key);
 			await waitForChatSessionReady(page);
-			await expect(page.locator("#reasoningCombo").getByRole("button")).toHaveText(label);
+			await expect(page.locator("#reasoningComboBtn")).toHaveText(label);
 			expect(errors).toEqual([]);
 		});
 	}
@@ -341,12 +347,17 @@ test.describe("configured reasoning default", () => {
 	}) => {
 		const errors = watchPageErrors(page);
 		await setMockModels(page, models, "reasoning-model");
-		const button = page.locator("#reasoningCombo").getByRole("button");
+		const button = page.locator("#reasoningComboBtn");
 		await button.click();
-		await expect(page.locator("#reasoningDropdown")).toBeVisible();
-		const modelButton = page.locator("#modelCombo").getByRole("button");
+		const efforts = page.getByRole("listbox", { name: "Reasoning effort", exact: true });
+		await expect(efforts).toBeVisible();
+		const noEffort = await efforts.getByText("Off", { exact: true }).elementHandle();
+		await page.keyboard.press("Escape");
+		const modelButton = page.locator("#modelComboBtn");
 		await modelButton.click();
-		await expect(page.locator("#modelDropdown")).toBeVisible();
+		const choices = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
+		await expect(choices).toBeVisible();
+		const plainModel = await choices.getByText("Plain Model", { exact: true }).elementHandle();
 
 		let releaseHistory;
 		const historyGate = new Promise((resolve) => {
@@ -370,11 +381,11 @@ test.describe("configured reasoning default", () => {
 			await historyStarted;
 			await expect(button).toBeDisabled();
 			await expect(modelButton).toBeDisabled();
-			await expect(page.locator("#modelDropdown")).toBeHidden();
-			await expect(page.locator("#reasoningDropdown")).toBeHidden();
+			await expect(choices).toHaveCount(0);
+			await expect(efforts).toHaveCount(0);
 			// Even an already queued option click must not save an override while loading.
-			await page.locator("#reasoningDropdownList").getByText("Off", { exact: true }).dispatchEvent("click");
-			await page.locator("#modelDropdownList").getByText("Plain Model", { exact: true }).dispatchEvent("click");
+			await noEffort.dispatchEvent("click");
+			await plainModel.dispatchEvent("click");
 			expect(await page.evaluate(() => window.__antre_stores.modelStore.selectedModelId.value)).toBe("reasoning-model");
 			await expect(button).toHaveText("High");
 		} finally {
@@ -384,7 +395,10 @@ test.describe("configured reasoning default", () => {
 		await expect(button).toBeEnabled();
 		await expect(modelButton).toBeEnabled();
 		await button.click();
-		await page.locator("#reasoningDropdownList").getByText("Off", { exact: true }).click();
+		await page
+			.getByRole("listbox", { name: "Reasoning effort", exact: true })
+			.getByText("Off", { exact: true })
+			.click();
 		await expect(button).toHaveText("Off");
 		const saved = await sendRpcFromPage(page, "sessions.switch", { key: "main", include_history: false });
 		expect(saved.ok).toBe(true);
@@ -421,14 +435,20 @@ test.describe("configured reasoning default", () => {
 					return originalSend.call(this, data);
 				};
 			});
-			const button = page.locator("#reasoningCombo").getByRole("button");
+			const button = page.locator("#reasoningComboBtn");
 			await button.click();
-			await page.locator("#reasoningDropdownList").getByText("Off", { exact: true }).click();
+			await page
+				.getByRole("listbox", { name: "Reasoning effort", exact: true })
+				.getByText("Off", { exact: true })
+				.click();
 			const cachedModel = () => page.evaluate(() => window.__antre_stores.sessionStore.activeSession.value.model);
 			await expect.poll(cachedModel).toBe("reasoning-model");
 			if (change === "newer choice") {
 				await button.click();
-				await page.locator("#reasoningDropdownList").getByText("Max", { exact: true }).click();
+				await page
+					.getByRole("listbox", { name: "Reasoning effort", exact: true })
+					.getByText("Max", { exact: true })
+					.click();
 			} else if (change === "authoritative refresh") {
 				// Even a refresh with the same model value must supersede the optimistic write.
 				await page.evaluate(() => {
@@ -468,10 +488,10 @@ test.describe("configured reasoning default", () => {
 	test("unsupported models omit the suffix without erasing the default", async ({ page }) => {
 		const errors = watchPageErrors(page);
 		await setMockModels(page, models, "plain-model");
-		await expect(page.locator("#reasoningCombo")).toBeHidden();
+		await expect(page.locator("#reasoningComboBtn")).toBeHidden();
 		expect(await page.evaluate(() => window.__antre_stores.modelStore.effectiveModelId.value)).toBe("plain-model");
 		await page.evaluate(() => window.__antre_stores.modelStore.select("reasoning-model"));
-		await expect(page.locator("#reasoningCombo").getByRole("button")).toHaveText("High");
+		await expect(page.locator("#reasoningComboBtn")).toHaveText("High");
 		expect(errors).toEqual([]);
 	});
 });

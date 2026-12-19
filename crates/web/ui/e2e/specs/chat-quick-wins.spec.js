@@ -67,11 +67,11 @@ test.describe("Chat quick wins", () => {
 			command: "ls",
 			sessionKey: "session:elsewhere",
 		});
-		await expect(page.locator(".approvals-badge")).toBeVisible();
-		await expect(page.locator(".approvals-badge")).toHaveText("1");
+		await expect(page.getByTestId("approvals-badge")).toBeVisible();
+		await expect(page.getByTestId("approvals-badge")).toHaveText("1");
 		await expect(page.locator('[data-request-id="req-other"]')).toHaveCount(0);
 		await broadcast(page, "exec.approval.resolved", { requestId: "req-other" });
-		await expect(page.locator(".approvals-badge")).toHaveCount(0);
+		await expect(page.getByTestId("approvals-badge")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -114,9 +114,10 @@ test.describe("Chat quick wins", () => {
 		await expect(sendBtn).toHaveAttribute("data-mode", "stop");
 		const closeWithEscape = async () => {
 			await page.locator("#modelComboBtn").click();
-			await expect(page.locator("#modelSearchInput")).toBeFocused();
+			const search = page.getByRole("combobox", { name: "Search models or ACP agents…", exact: true });
+			await expect(search).toBeFocused();
 			await page.keyboard.press("Escape");
-			await expect(page.locator("#modelDropdown")).toBeHidden();
+			await expect(search).toHaveCount(0);
 		};
 
 		await closeWithEscape();
@@ -166,18 +167,20 @@ test.describe("Chat quick wins", () => {
 		await chatEvent(page, { state: "thinking", runId: "run-esc-menus" });
 		const sendBtn = page.locator("#sendBtn");
 		await expect(sendBtn).toHaveAttribute("data-mode", "stop");
-		// The combo stays hidden until the server has a project.
-		await page.evaluate(() => document.getElementById("projectCombo").classList.remove("hidden"));
+		// The picker stays away until the server has a project.
+		await page.evaluate(() => {
+			window.__antre_stores.projectStore.setAll([{ id: "esc-menus", label: "Esc menus", directory: "/tmp/esc-menus" }]);
+		});
 
-		for (const [button, menu] of [
-			["#projectComboBtn", "#projectDropdown"],
-			["#reasoningComboBtn", "#reasoningDropdown"],
-			["#sandboxImageBtn", "#sandboxImageDropdown"],
+		for (const [button, popup] of [
+			["#projectComboBtn", page.getByRole("listbox")],
+			["#reasoningComboBtn", page.getByRole("listbox", { name: "Reasoning effort", exact: true })],
+			["#sandboxImageBtn", page.getByRole("menu")],
 		]) {
 			await page.locator(button).click();
-			await expect(page.locator(menu)).toBeVisible();
+			await expect(popup).toBeVisible();
 			await page.keyboard.press("Escape");
-			await expect(page.locator(menu)).toBeHidden();
+			await expect(popup).toHaveCount(0);
 			await expect(page.locator(button)).toBeFocused();
 		}
 
@@ -216,10 +219,13 @@ test.describe("Chat quick wins", () => {
 		const input = page.locator("#chatInput");
 		await input.fill("");
 		await input.pressSequentially("/mo");
-		await expect(page.locator(".slash-menu-item.active .slash-name")).toHaveText("/mode");
+		const commands = page.getByRole("listbox", { name: "Commands", exact: true });
+		const highlighted = await input.getAttribute("aria-activedescendant");
+		expect(highlighted).toBeTruthy();
+		await expect(commands.locator(`#${highlighted}`)).toContainText("/mode");
 		await page.keyboard.press("Enter");
 		await expect(input).toHaveValue("/mode ");
-		await expect(page.locator(".slash-menu")).toHaveCount(0);
+		await expect(commands).toHaveCount(0);
 		await expect(page.locator("#messages .msg.user")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});

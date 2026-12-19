@@ -65,11 +65,15 @@ test("the welcome card and chat menus follow the interface language", async ({ p
 		await expect(card).toContainText("Comment puis-je vous aider ?");
 		await expect(card.getByText("Naviguez sur le web et récupérez du contenu", { exact: true })).toBeVisible();
 		await expect(card.getByRole("button", { name: "Créer un agent", exact: true })).toBeVisible();
-		await expect(page.locator("#modelSearchInput")).toHaveAttribute(
-			"placeholder",
-			"Rechercher un modèle ou un agent ACP…",
-		);
-		await expect(page.locator("#debugModal .provider-item-name")).toHaveText("Contexte de débogage");
+		await page.getByRole("combobox", { name: "Sélectionner un modèle ou un agent ACP", exact: true }).click();
+		const search = page.getByPlaceholder("Rechercher un modèle ou un agent ACP…", { exact: true });
+		await expect(search).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(search).toHaveCount(0);
+
+		await page.getByRole("button", { name: /^Actions de la session : / }).click();
+		await page.getByRole("menuitem", { name: "Contexte de débogage", exact: true }).click();
+		await expect(page.getByRole("dialog", { name: "Contexte de débogage", exact: true })).toBeVisible();
 	} finally {
 		await setLocale(page, "en");
 	}

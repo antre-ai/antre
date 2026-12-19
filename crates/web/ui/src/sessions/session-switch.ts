@@ -3,8 +3,7 @@
 import { chatAddMsg, removeThinking, setComposerStopButton, updateCommandInputUI, updateTokenBar } from "../chat-ui";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { modelDisplayLabel, modelTitle, updateModelComboAvailability } from "../models";
-import { restoreNodeSelection } from "../nodes-selector";
+import { updateModelComboAvailability } from "../models";
 import { mcpToolsEnabled } from "../pages/chat/chat-toggles";
 import { currentThinkingText as liveThinkingText, resumeStreamedText } from "../pages/chat/transcript/actions";
 import { clearTranscript } from "../pages/chat/transcript/store";
@@ -121,12 +120,6 @@ export function restoreSessionState(entry: SessionMeta, projectId?: string): voi
 		modelStore.select(baseModelId);
 		S.setSelectedModelId(baseModelId);
 		localStorage.setItem("antre-model", baseModelId);
-		const found = modelStore.getById(baseModelId);
-		if (S.modelComboLabel) {
-			const label = found ? modelDisplayLabel(found) : baseModelId;
-			S.modelComboLabel.textContent = label;
-			S.modelComboLabel.title = found ? modelTitle(found) : label;
-		}
 	}
 	const sandboxEnabled = entry.sandbox_enabled ?? defaultSessionSandbox(entry.key);
 	updateSandboxUI(sandboxEnabled);
@@ -138,7 +131,6 @@ export function restoreSessionState(entry: SessionMeta, projectId?: string): voi
 	S.setSessionExecPromptSymbol(effectiveSandboxRoute || S.hostExecIsRoot ? "#" : "$");
 	updateCommandInputUI();
 	restoreMcpToggle(!entry.mcpDisabled);
-	restoreNodeSelection(entry.node_id || null);
 	updateModelComboAvailability();
 }
 

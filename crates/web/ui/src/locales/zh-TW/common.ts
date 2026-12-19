@@ -88,7 +88,6 @@ export default {
 	labels: {
 		noMatches: "沒有符合的結果",
 		searchModels: "搜尋模型\u2026",
-		noMatchingModels: "沒有符合的模型",
 		defaultModel: "預設：{{model}}",
 		serverDefaultModel: "伺服器預設",
 		unsupported: "不支援",

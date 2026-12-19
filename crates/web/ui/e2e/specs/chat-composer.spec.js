@@ -78,7 +78,10 @@ test.describe("Chat composer", () => {
 		await composer(page).fill("/");
 		await composer(page).press("End");
 		await composer(page).pressSequentially("e2e");
-		const option = page.locator(".slash-menu-item").filter({ hasText: "/e2e-greet" });
+		const option = page
+			.getByRole("listbox", { name: "Commands", exact: true })
+			.getByRole("option")
+			.filter({ hasText: "/e2e-greet" });
 		await expect(option).toContainText("Greet someone (project)");
 		await expect(option).toContainText("<name> [mood]");
 
@@ -140,9 +143,9 @@ test.describe("Chat composer", () => {
 			}
 		});
 
-		const strip = page.locator(".media-preview-strip");
+		const strip = page.getByRole("list", { name: "Attached files", exact: true });
 		await expect(strip.getByRole("img", { name: "pasted.png", exact: true })).toBeVisible();
-		await expect(strip.locator(".media-preview-item").filter({ hasText: "notes.txt" })).toBeVisible();
+		await expect(strip.getByRole("listitem").filter({ hasText: "notes.txt" })).toBeVisible();
 
 		await strip.getByRole("button", { name: "Remove pasted.png", exact: true }).click();
 		await expect(strip.getByRole("img", { name: "pasted.png", exact: true })).toHaveCount(0);
@@ -170,7 +173,7 @@ test.describe("Chat composer", () => {
 
 		await composer(page).fill("");
 		await composer(page).press("Control+r");
-		const search = page.getByRole("searchbox", { name: "Search prompt history", exact: true });
+		const search = page.getByRole("combobox", { name: "Search prompt history", exact: true });
 		await expect(search).toBeFocused();
 		await search.fill("the s");
 		const results = page.getByRole("listbox", { name: "Matching prompts", exact: true });
@@ -184,7 +187,7 @@ test.describe("Chat composer", () => {
 		await expect(search).toHaveCount(0);
 
 		await composer(page).press("Control+r");
-		await page.getByRole("searchbox", { name: "Search prompt history", exact: true }).press("Escape");
+		await page.getByRole("combobox", { name: "Search prompt history", exact: true }).press("Escape");
 		await expect(composer(page)).toBeFocused();
 		await expect(composer(page)).toHaveValue("write the release notes");
 		expect(pageErrors).toEqual([]);
@@ -212,19 +215,21 @@ test.describe("Chat composer", () => {
 			const before = await composer(page).boundingBox();
 
 			await composer(page).press("Control+r");
-			const search = page.getByRole("searchbox", { name: "Search prompt history", exact: true });
+			const search = page.getByRole("combobox", { name: "Search prompt history", exact: true });
 			await expect(search).toBeFocused();
 			await expect.poll(() => composer(page).boundingBox()).toEqual(before);
-			const menu = await page.locator(".prompt-search").boundingBox();
-			expect(menu.y).toBeGreaterThanOrEqual(0);
-			expect(menu.y + menu.height).toBeLessThanOrEqual(before.y);
-			expect(menu.width).toBeGreaterThanOrEqual(before.width);
+			const prompts = page.getByRole("listbox", { name: "Matching prompts", exact: true });
+			const list = await prompts.boundingBox();
+			expect(list.y).toBeGreaterThanOrEqual(0);
+			expect(list.x).toBeGreaterThanOrEqual(0);
+			expect(list.x + list.width).toBeLessThanOrEqual(viewport.width);
 
-			const options = page.getByRole("listbox", { name: "Matching prompts", exact: true }).getByRole("option");
+			const options = prompts.getByRole("option");
 			const heights = await options.evaluateAll((items) => items.map((item) => item.clientHeight));
-			expect(new Set(heights).size).toBe(1);
+			// However long or broken into lines a prompt is, its row is one line, or two on a phone.
+			expect(Math.max(...heights)).toBeLessThanOrEqual(viewport.width < 768 ? 64 : Math.min(...heights));
 			for (let step = 0; step < 15; step += 1) await search.press("Control+r");
-			await expect(options.nth(15)).toHaveAttribute("aria-selected", "true");
+			await expect(search).toHaveAttribute("aria-activedescendant", await options.nth(15).getAttribute("id"));
 			await expect(options.nth(15)).toBeInViewport({ ratio: 1 });
 			expect(pageErrors).toEqual([]);
 		});

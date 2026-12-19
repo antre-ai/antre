@@ -4,9 +4,15 @@
 // list of the session's background commands.
 
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { CodeBlock } from "../../components/ui/CodeBlock";
+import { Dialog } from "../../components/ui/Dialog";
+import { List, ListRow } from "../../components/ui/List";
+import { Notice } from "../../components/ui/Notice";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
-import { copyToClipboard, showToast } from "../../ui";
+import { showToast } from "../../ui";
 import { FinishedFold } from "./FinishedFold";
 import {
 	fetchShellOutput,
@@ -18,13 +24,16 @@ import {
 	stopShellTask,
 	watchShellTasks,
 } from "./shell-tasks";
+import { TrayButton } from "./TrayButton";
+import { TASK_TONES } from "./task-tones";
 
 const OUTPUT_REFRESH_MS = 1500;
 /** Output kept in the dialog; older text is dropped from the top. */
 const MAX_SHOWN_CHARS = 200_000;
 
-function statusClass(task: ShellTask): string {
-	return shellStatusTone(task.status, task.exitCode);
+function StatusBadge({ task }: { task: ShellTask }) {
+	const { t } = useTranslation("chat");
+	return <Badge tone={TASK_TONES[shellStatusTone(task.status, task.exitCode)]}>{statusLabel(task, t)}</Badge>;
 }
 
 export function statusLabel(
@@ -48,7 +57,7 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 	const [text, setText] = useState("");
 	const [skipped, setSkipped] = useState(0);
 	const next = useRef(0);
-	const bodyRef = useRef<HTMLPreElement>(null);
+	const outputRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		let alive = true;
 		let timer = 0;
@@ -72,57 +81,34 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 		};
 	}, [taskId]);
 	useEffect(() => {
-		const body = bodyRef.current;
-		if (body) body.scrollTop = body.scrollHeight;
+		const output = outputRef.current?.querySelector("pre");
+		if (output) output.scrollTop = output.scrollHeight;
 	}, [text]);
 	return (
-		<div className="provider-modal-backdrop" role="dialog" aria-modal="true" aria-label={t("shellTasks.dialogTitle")}>
-			<div className="provider-modal delegation-dialog">
-				<div className="provider-modal-header">
-					<div className="provider-item-name flex items-center gap-2">
-						<span className="an-i an-i--sm an-i-terminal" aria-hidden="true" />
-						{t("shellTasks.dialogTitle")}
-						{task ? (
-							<span className={`delegation-status delegation-status-${statusClass(task)}`}>{statusLabel(task, t)}</span>
-						) : null}
-					</div>
-					<button type="button" className="an-btn an-btn--sm" onClick={onClose}>
-						{t("shellTasks.close")}
-					</button>
-				</div>
-				<div className="provider-modal-body delegation-dialog-body">
-					{task ? (
-						<section className="shell-task-section" aria-label={t("shellTasks.command")}>
-							<div className="shell-task-section-head">
-								<span className="an-label">{t("shellTasks.command")}</span>
-								<button
-									type="button"
-									className="msg-action-btn"
-									title={t("shellTasks.copyCommand")}
-									aria-label={t("shellTasks.copyCommand")}
-									onClick={() => void copyToClipboard(task.command, t("shellTasks.copied"))}
-								>
-									<span className="icon icon-sm icon-copy" aria-hidden="true" />
-								</button>
-							</div>
-							<pre className="shell-task-command-full" data-testid="shell-task-command">
-								{task.command}
-							</pre>
-						</section>
-					) : null}
-					<span className="an-label">{t("shellTasks.output")}</span>
-					{skipped > 0 ? <div className="text-xs text-ink-muted">{t("shellTasks.skipped")}</div> : null}
-					<pre
-						ref={bodyRef}
-						className="m-0 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words text-xs font-code"
-						data-testid="shell-task-output"
-					>
-						{text || (task ? t("shellTasks.noOutput") : t("shellTasks.loading"))}
-					</pre>
-					{task?.error ? <div className="delegation-error">{task.error}</div> : null}
-				</div>
+		<Dialog
+			open
+			onClose={onClose}
+			title={t("shellTasks.dialogTitle")}
+			subtitle={task ? <StatusBadge task={task} /> : undefined}
+			size="lg"
+		>
+			{task ? (
+				<CodeBlock label={t("shellTasks.command")} text={task.command} showLabel wrap className="max-h-[30dvh]" />
+			) : null}
+			{skipped > 0 ? <div className="text-xs text-ink-muted">{t("shellTasks.skipped")}</div> : null}
+			<div ref={outputRef}>
+				<CodeBlock
+					label={t("shellTasks.output")}
+					text={text || t(task ? "shellTasks.noOutput" : "shellTasks.loading")}
+					showLabel
+					wrap
+					copy={text !== ""}
+					className="max-h-[60dvh]"
+					data-testid="shell-task-output"
+				/>
 			</div>
-		</div>
+			{task?.error ? <Notice tone="error">{task.error}</Notice> : null}
+		</Dialog>
 	);
 }
 
@@ -136,25 +122,29 @@ function TaskRow({ task, onOpen }: { task: ShellTask; onOpen: (id: string) => vo
 		if (!ok) showToast(t("shellTasks.stopFailed"), "error");
 	};
 	return (
-		<div className="delegation-row" data-task-id={task.id} data-status={task.status}>
-			<span className={`delegation-status delegation-status-${statusClass(task)}`}>{statusLabel(task, t)}</span>
-			<button
-				type="button"
-				className="delegation-task shell-task-command"
-				title={task.command}
-				onClick={() => onOpen(task.id)}
-			>
-				{task.command}
-			</button>
-			<button type="button" className="queued-action" onClick={() => onOpen(task.id)}>
-				{t("shellTasks.output")}
-			</button>
-			{task.status === "running" ? (
-				<button type="button" className="queued-action" disabled={busy} onClick={() => void stop()}>
-					{t("shellTasks.stop")}
-				</button>
-			) : null}
-		</div>
+		<ListRow
+			data-task-id={task.id}
+			data-status={task.status}
+			title={
+				<span className="an-mono line-clamp-2" title={task.command}>
+					{task.command}
+				</span>
+			}
+			onSelect={() => onOpen(task.id)}
+			badges={<StatusBadge task={task} />}
+			actions={
+				<>
+					<Button variant="ghost" size="sm" onClick={() => onOpen(task.id)}>
+						{t("shellTasks.output")}
+					</Button>
+					{task.status === "running" ? (
+						<Button variant="ghost" size="sm" disabled={busy} onClick={() => void stop()}>
+							{t("shellTasks.stop")}
+						</Button>
+					) : null}
+				</>
+			}
+		/>
 	);
 }
 
@@ -180,27 +170,18 @@ export function ShellTaskTray() {
 	const running = active.length;
 	const row = (task: (typeof tasks)[number]) => <TaskRow key={task.id} task={task} onOpen={setOpenTask} />;
 	return (
-		<div className="shell-task-chip" data-testid="shell-task-tray" data-running={running > 0}>
-			<button
-				type="button"
-				className="shell-task-chip-btn"
-				aria-expanded={expanded}
-				onClick={() => setExpanded(!expanded)}
-			>
-				<span className="an-i an-i--sm an-i-terminal" aria-hidden="true" />
-				<span>
-					{running > 0
-						? t("shellTasks.summaryRunning", { count: running })
-						: t("shellTasks.summary", { count: tasks.length })}
-				</span>
-				<span className={`an-i an-i--sm ${expanded ? "an-i-chevron-down" : "an-i-chevron-right"}`} aria-hidden="true" />
-			</button>
+		<div className="task-tray" data-testid="shell-task-tray" data-running={running > 0}>
+			<TrayButton icon="terminal" running={running > 0} expanded={expanded} onToggle={() => setExpanded(!expanded)}>
+				{running > 0
+					? t("shellTasks.summaryRunning", { count: running })
+					: t("shellTasks.summary", { count: tasks.length })}
+			</TrayButton>
 			{expanded ? (
-				<div className="shell-task-list">
-					{(running > 0 ? active : tasks).map(row)}
+				<div className="task-tray__list" data-testid="shell-task-list">
+					<List>{(running > 0 ? active : tasks).map(row)}</List>
 					{running > 0 ? (
 						<FinishedFold count={finished.length} label={t("shellTasks.finished", { count: finished.length })}>
-							{finished.map(row)}
+							<List>{finished.map(row)}</List>
 						</FinishedFold>
 					) : null}
 				</div>

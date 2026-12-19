@@ -93,7 +93,6 @@ export default {
 	labels: {
 		noMatches: "No matches",
 		searchModels: "Search models\u2026",
-		noMatchingModels: "No matching models",
 		defaultModel: "Default: {{model}}",
 		serverDefaultModel: "Server default",
 		unsupported: "unsupported",

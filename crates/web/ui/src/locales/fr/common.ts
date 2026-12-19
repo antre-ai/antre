@@ -95,7 +95,6 @@ export default {
 	labels: {
 		noMatches: "Aucun résultat",
 		searchModels: "Rechercher un modèle…",
-		noMatchingModels: "Aucun modèle correspondant",
 		defaultModel: "Par défaut : {{model}}",
 		serverDefaultModel: "Défaut du serveur",
 		unsupported: "non pris en charge",

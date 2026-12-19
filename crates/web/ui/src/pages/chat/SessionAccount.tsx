@@ -1,9 +1,9 @@
 // ── The session's provider account, in the composer ─────────
 
-import { render } from "preact";
 import { findAccount } from "../../account-choices";
 import { AccountSelect } from "../../components/AccountSelect";
 import { IconButton } from "../../components/ui/IconButton";
+import { Notice } from "../../components/ui/Notice";
 import { useTranslation } from "../../i18n";
 import { setSessionAccount } from "../../models";
 import { choicesFor, providerOfModel } from "../../stores/account-store";
@@ -45,24 +45,31 @@ export function RemovedAccountNotice() {
 	const session = sessionStore.activeSession.value;
 	void session?.dataVersion.value;
 	const name = session?.accountRemovedLabel;
-	if (!(session && name)) return null;
 	// Nothing to pick from when the provider is down to one account.
 	const canChoose = Boolean(choicesFor(providerOfModel(modelStore.selectedModel.value?.id)));
 	return (
-		<div className="composer-account-removed" role="status" data-testid="account-removed">
-			<span className="an-i an-i--sm an-i-warn shrink-0 text-state-warn" aria-hidden="true" />
-			<span className="min-w-0 grow">{t("account.removed", { name })}</span>
-			{canChoose ? <SessionAccountSelect look="chip" /> : null}
-			<IconButton icon="x" label={t("account.keepAutomatic")} onClick={() => setSessionAccount(session.key, "")} />
+		<div aria-live="polite">
+			{session && name ? (
+				<Notice
+					compact
+					tone="warn"
+					data-testid="account-removed"
+					actions={
+						<>
+							{canChoose ? <SessionAccountSelect look="chip" /> : null}
+							<IconButton
+								icon="x"
+								label={t("account.keepAutomatic")}
+								onClick={() => setSessionAccount(session.key, "")}
+							/>
+						</>
+					}
+				>
+					{t("account.removed", { name })}
+				</Notice>
+			) : null}
 		</div>
 	);
-}
-
-export function mountSessionAccount(): void {
-	const chip = document.getElementById("composerAccountMount");
-	if (chip) render(<SessionAccountSelect look="chip" />, chip);
-	const notice = document.getElementById("composerAccountNoticeMount");
-	if (notice) render(<RemovedAccountNotice />, notice);
 }
 
 /** The chosen account's name for the phone chip; empty on Automatic. */

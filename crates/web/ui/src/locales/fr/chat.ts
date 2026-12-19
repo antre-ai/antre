@@ -30,7 +30,6 @@ export default {
 		unknownProvider: "du fournisseur",
 		cancel: "Ne plus attendre",
 	},
-	nodeLocal: "Local",
 	welcome: {
 		greeting: "Bonjour, {{name}} !",
 		greetingNoName: "Bonjour !",
@@ -189,8 +188,12 @@ export default {
 
 	// ── Full context panel ───────────────────────────────────
 	fullContext: {
-		toolCall: "appel d’outil",
-		toolCall_plural: "appels d’outils",
+		toolCalls_one: "{{count}} appel d’outil",
+		toolCalls_other: "{{count}} appels d’outils",
+		outputs_one: "{{count}} réponse de l’assistant",
+		outputs_other: "{{count}} réponses de l’assistant",
+		fileCut: "{{name}} : {{chars}} caractères, limite {{limit}}, tronqué de {{cut}}",
+		workspaceFile: "fichier de l’espace de travail",
 	},
 
 	// ── Context menus ────────────────────────────────────────
@@ -370,7 +373,6 @@ export default {
 		noFilesSince: "Aucun fichier modifié depuis",
 		title: "Modifier le message",
 		pickTitle: "Modifier un message précédent",
-		close: "Fermer",
 		noFiles: "Aucune modification de fichier après ce message",
 		attachmentsNote: "Ses pièces jointes ne sont pas remises.",
 		attachmentsDropped: "Les pièces jointes du message n’ont pas été remises",
@@ -614,6 +616,7 @@ export default {
 		sessionActions: "Actions de la session : {{name}}",
 		actionsFor: "Actions pour {{name}}",
 		accountMenu: "Paramètres et compte",
+		commands: "Commandes",
 		files: "Fichiers",
 		promptSearch: "Rechercher dans l’historique des messages",
 		promptSearchResults: "Messages correspondants",
@@ -706,8 +709,6 @@ export default {
 	shellTasks: {
 		dialogTitle: "Commande en arrière-plan",
 		command: "Commande",
-		copyCommand: "Copier la commande",
-		copied: "Commande copiée",
 		summary_one: "{{count}} commande en arrière-plan terminée",
 		summary_other: "{{count}} commandes en arrière-plan terminées",
 		summaryRunning_one: "{{count}} commande en arrière-plan en cours",
@@ -715,7 +716,6 @@ export default {
 		finished: "Terminées ({{count}})",
 		output: "Sortie",
 		stop: "Arrêter",
-		close: "Fermer",
 		stopFailed: "Impossible d’arrêter la commande",
 		noOutput: "Pas encore de sortie.",
 		loading: "Chargement…",
@@ -755,7 +755,6 @@ export default {
 		cancelFailed: "Impossible d'annuler la tâche",
 		rerun: "Relancer",
 		rerunFailed: "Impossible de relancer la tâche",
-		close: "Fermer",
 		loading: "Chargement…",
 		noSteps: "Aucune étape enregistrée pour l'instant.",
 		stepCall: "Appel de {{name}}",
@@ -853,7 +852,6 @@ export default {
 	},
 	modelNotice: {
 		title: "Mode discussion seule",
-		llm: "LLM",
 		toolsDisabled:
 			"Outils désactivés — opérations sur les fichiers, commandes shell et recherche en mémoire indisponibles.",
 	},
@@ -992,6 +990,11 @@ export default {
 		contextLeft: "Contexte restant",
 		pctOf: "{{pct}} de {{total}}",
 		promptMemory: "Mémoire du prompt",
+		memoryUnavailable: "Indisponible",
+		snapshotActive: "instantané utilisé",
+		memoryEmpty: "vide",
+		plugin: "Plugin",
+		skill: "Compétence",
 		chatOnly: "Outils désactivés : le modèle actuel ne gère pas les appels d’outils. Mode discussion uniquement.",
 		sec: {
 			session: "Session",
@@ -1095,7 +1098,6 @@ export default {
 			recency: "Préservation du récent",
 			structured: "Structuré",
 			llmReplace: "Remplacement par le LLM",
-			unknown: "Inconnu",
 		},
 		compacted: "Conversation compactée",
 		strategy: "Stratégie",
@@ -1118,10 +1120,10 @@ export default {
 		buildFailed: "Échec de la construction du contexte",
 		stopping: "Arrêt de la génération",
 	},
-	node: {
-		target: "Cible d’exécution : {{name}}",
-	},
 	media: {
+		attached: "Fichiers joints",
+		toAttach: "Fichiers à joindre",
+		dropFiles: "Déposez les fichiers pour les joindre",
 		play: "Lire",
 		pause: "Mettre en pause",
 		copyCode: "Copier le code",

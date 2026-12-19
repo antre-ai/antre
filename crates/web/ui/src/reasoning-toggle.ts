@@ -1,11 +1,7 @@
-// ── Reasoning effort toggle ──────────────────────────────────
+// ── Reasoning effort of the session ──────────────────────────
 //
-// Adds a "brain" combo next to the model selector that lets users
-// pick a supported reasoning effort for models that expose extended
-// thinking.  The selected effort is appended as a
-// `@reasoning-*` suffix on the model ID sent to the backend.
+// Goes to the backend as a `@reasoning-*` suffix on the model id.
 
-import { effect } from "@preact/signals";
 import * as gon from "./gon";
 import { t } from "./i18n";
 import { setSessionModel } from "./models";
@@ -13,13 +9,6 @@ import { modelStore } from "./stores/model-store";
 import { sessionStore } from "./stores/session-store";
 
 export const EFFORT_VALUES: string[] = ["", "minimal", "low", "medium", "high", "xhigh", "max"];
-
-let reasoningCombo: HTMLElement | null = null;
-let reasoningComboBtn: HTMLButtonElement | null = null;
-let reasoningComboLabel: HTMLElement | null = null;
-let reasoningDropdown: HTMLElement | null = null;
-let reasoningDropdownList: HTMLElement | null = null;
-let disposeVisibility: (() => void) | null = null;
 
 export function effortLabel(effort: string): string {
 	const map: Record<string, string> = {
@@ -34,117 +23,43 @@ export function effortLabel(effort: string): string {
 	return map[effort] ?? t("chat:reasoningOff");
 }
 
-function renderOptions(): void {
-	if (!reasoningDropdownList) return;
-	reasoningDropdownList.textContent = "";
-	const current = modelStore.reasoningEffort.value;
-	for (const value of EFFORT_VALUES) {
-		const el = document.createElement("div");
-		el.className = "model-dropdown-item";
-		if (value === current) el.classList.add("selected");
-		const label = document.createElement("span");
-		label.className = "model-item-label";
-		label.textContent = effortLabel(value);
-		el.appendChild(label);
-		el.addEventListener("click", selectEffort.bind(null, value));
-		reasoningDropdownList.appendChild(el);
-	}
+export function canChooseEffort(): boolean {
+	const session = sessionStore.activeSession.value;
+	void session?.dataVersion.value;
+	return modelStore.supportsReasoning.value && !session?.external_agent_kind;
+}
+
+/**
+ * Restoring a session applies its metadata after its history. Until then it
+ * would overwrite the effort picked here.
+ */
+export function effortChoiceBlocked(): boolean {
+	return sessionStore.refreshInProgressKey.value === sessionStore.activeSessionKey.value;
 }
 
 export function selectEffort(effort: string): void {
-	if (reasoningComboBtn?.disabled) return;
+	if (effortChoiceBlocked()) return;
 	modelStore.setReasoningEffort(effort);
 	const key = sessionStore.activeSessionKey.value;
 	const model = modelStore.effectiveModelId.value;
 	if (key && model) setSessionModel(key, model);
-	if (reasoningComboLabel) reasoningComboLabel.textContent = effortLabel(effort);
-	closeReasoningDropdown();
 }
 
-function openDropdown(): void {
-	if (!reasoningDropdown) return;
-	renderOptions();
-	reasoningDropdown.classList.remove("hidden");
-}
-
-export function closeReasoningDropdown(): void {
-	if (!reasoningDropdown) return;
-	reasoningDropdown.classList.add("hidden");
-}
-
-function handleOutsideClick(e: MouseEvent): void {
-	if (reasoningCombo && !reasoningCombo.contains(e.target as Node)) {
-		closeReasoningDropdown();
+/**
+ * Forgets the effort once the model is known not to reason. A configured
+ * default stays: `effectiveModelId` only adds the suffix to a model that reasons.
+ */
+export function dropUnsupportedEffort(): void {
+	const cannotReason = !!modelStore.selectedModel.value && !modelStore.supportsReasoning.value;
+	if (modelStore.reasoningEffort.value && cannotReason && !gon.get("reasoning_default")) {
+		modelStore.setReasoningEffort("");
 	}
 }
 
-export function bindReasoningToggle(): void {
-	reasoningCombo = document.getElementById("reasoningCombo");
-	reasoningComboBtn = document.querySelector<HTMLButtonElement>("#reasoningComboBtn");
-	reasoningComboLabel = document.getElementById("reasoningComboLabel");
-	reasoningDropdown = document.getElementById("reasoningDropdown");
-	reasoningDropdownList = document.getElementById("reasoningDropdownList");
-	if (!(reasoningCombo && reasoningComboBtn && reasoningDropdownList)) return;
-
-	reasoningComboBtn.addEventListener("click", () => {
-		if (reasoningDropdown?.classList.contains("hidden")) {
-			openDropdown();
-		} else {
-			closeReasoningDropdown();
-		}
-	});
-
-	document.addEventListener("click", handleOutsideClick);
-
-	// Reactively show/hide the combo based on model reasoning support
-	disposeVisibility = effect(() => {
-		const session = sessionStore.activeSession.value;
-		const sessionState = session
-			? { externalAgentKind: session.external_agent_kind, version: session.dataVersion.value }
-			: null;
-		const supportsReasoning = modelStore.supportsReasoning.value;
-		const show = supportsReasoning && !sessionState?.externalAgentKind;
-		reasoningCombo?.classList.toggle("hidden", !show);
-		// Restoration applies a metadata snapshot after history loads. Do not
-		// accept an effort override that this pending snapshot would overwrite.
-		const restoring = sessionStore.refreshInProgressKey.value === sessionStore.activeSessionKey.value;
-		if (reasoningComboBtn) reasoningComboBtn.disabled = restoring;
-		if (restoring) closeReasoningDropdown();
-		// Unknown capabilities must not erase restored effort during bootstrap.
-		// Configured defaults remain dormant on unsupported models; effectiveModelId
-		// only includes a suffix when the selected model supports reasoning.
-		if (
-			!gon.get("reasoning_default") &&
-			modelStore.selectedModel.value &&
-			!supportsReasoning &&
-			modelStore.reasoningEffort.value
-		) {
-			modelStore.setReasoningEffort("");
-		}
-		if (reasoningComboLabel) {
-			reasoningComboLabel.textContent = effortLabel(modelStore.reasoningEffort.value);
-		}
-	});
-}
-
-/** Restore reasoning toggle state from a session's stored model ID. */
+/** Takes the effort from a session's stored model id, and gives back the id without it. */
 export function restoreReasoningFromModelId(modelId: string): string {
 	const parsed = modelStore.parseReasoningSuffix(modelId);
 	if (modelId) modelStore.setReasoningEffort(parsed.effort);
 	else if (gon.get("reasoning_default")) modelStore.setReasoningEffort(gon.get("reasoning_default") || "");
-	if (reasoningComboLabel) {
-		reasoningComboLabel.textContent = effortLabel(modelStore.reasoningEffort.value);
-	}
 	return parsed.baseId || modelId;
-}
-
-export function unbindReasoningToggle(): void {
-	document.removeEventListener("click", handleOutsideClick);
-	disposeVisibility?.();
-	disposeVisibility = null;
-	reasoningCombo = null;
-	reasoningComboBtn = null;
-	reasoningComboLabel = null;
-	reasoningDropdown = null;
-	reasoningDropdownList = null;
 }

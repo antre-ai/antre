@@ -203,7 +203,7 @@ async function getBtwPayloads(page) {
 
 async function closeFullContextIfOpen(page, modal) {
 	if (!(await modal.isVisible().catch(() => false))) return;
-	await page.locator("#fullContextModalCloseBtn").click();
+	await modal.getByRole("button", { name: "Close", exact: true }).click();
 	await expect(modal).toBeHidden({ timeout: 8_000 });
 }
 
@@ -226,7 +226,7 @@ async function openFullContextWithRetry(page) {
 	const copiedBtn = panel.getByRole("button", { name: "Copied!", exact: true });
 	const downloadBtn = panel.getByRole("button", { name: "Download", exact: true });
 	const llmOutputBtn = panel.getByRole("button", { name: "LLM output", exact: true });
-	const failedMsg = panel.getByText("Failed to build context", { exact: true });
+	const failedMsg = panel.getByText("Failed to build the context");
 
 	for (let attempt = 0; attempt < 5; attempt++) {
 		await waitForWsConnectedIfPossible(page);
@@ -366,11 +366,11 @@ test.describe("Chat input and slash commands", () => {
 		await chatInput.focus();
 		await chatInput.fill("/");
 
-		const slashMenu = page.locator(".slash-menu");
+		const slashMenu = page.getByRole("listbox", { name: "Commands", exact: true });
 		await expect(slashMenu).toBeVisible({ timeout: 5_000 });
 
 		// Should have at least one menu item
-		const items = slashMenu.locator(".slash-menu-item");
+		const items = slashMenu.getByRole("option");
 		await expect
 			.poll(async () => await items.count(), {
 				timeout: 10_000,
@@ -385,15 +385,15 @@ test.describe("Chat input and slash commands", () => {
 		await chatInput.focus();
 		await chatInput.fill("/");
 
-		const slashMenu = page.locator(".slash-menu");
+		const slashMenu = page.getByRole("listbox", { name: "Commands", exact: true });
 		await expect(slashMenu).toBeVisible({ timeout: 5_000 });
 
-		const countAll = await slashMenu.locator(".slash-menu-item").count();
+		const countAll = await slashMenu.getByRole("option").count();
 
 		// Type more to filter
 		await chatInput.fill("/cl");
 		await expect
-			.poll(async () => await slashMenu.locator(".slash-menu-item").count(), {
+			.poll(async () => await slashMenu.getByRole("option").count(), {
 				timeout: 5_000,
 			})
 			.toBeLessThanOrEqual(countAll);
@@ -404,7 +404,7 @@ test.describe("Chat input and slash commands", () => {
 		await chatInput.focus();
 		await chatInput.fill("/");
 
-		const slashMenu = page.locator(".slash-menu");
+		const slashMenu = page.getByRole("listbox", { name: "Commands", exact: true });
 		await expect(slashMenu).toBeVisible({ timeout: 5_000 });
 
 		await page.keyboard.press("Escape");
@@ -428,12 +428,12 @@ test.describe("Chat input and slash commands", () => {
 		if (await modelBtn.isVisible()) {
 			await modelBtn.click();
 
-			const dropdown = page.locator("#modelDropdown");
-			await expect(dropdown).toBeVisible();
+			const search = page.getByRole("combobox", { name: "Search models or ACP agents…", exact: true });
+			await expect(search).toBeVisible();
 
-			// Close by clicking button again
-			await modelBtn.click();
-			await expect(dropdown).toBeHidden();
+			// A click beside it, here on the button again, closes it.
+			await modelBtn.click({ force: true });
+			await expect(search).toBeHidden();
 		}
 	});
 
@@ -442,14 +442,17 @@ test.describe("Chat input and slash commands", () => {
 		await page.waitForFunction(() => window.innerWidth === 390, { timeout: 5_000 });
 
 		await expect(page.locator("#modelComboBtn")).toBeHidden();
-		await page.locator(".composer-settings-chip").click();
+		await page.locator("#chatComposer").getByTitle("Message settings", { exact: true }).click();
 
 		const sheet = page.getByRole("dialog", { name: "Message settings", exact: true });
 		await expect(sheet).toBeVisible();
-		const box = await sheet.boundingBox();
-		expect(box?.height || 0).toBeGreaterThan(40);
-		expect(box?.width || 0).toBeLessThanOrEqual(390);
-		expect((box?.y || 0) + (box?.height || 0)).toBeLessThanOrEqual(844);
+		// It slides in from the bottom edge.
+		await expect
+			.poll(async () => {
+				const box = await sheet.boundingBox();
+				return box && box.height > 40 && box.width <= 390 && box.y + box.height <= 844;
+			})
+			.toBe(true);
 	});
 
 	test("model selector exposes long gateway model names", async ({ page }) => {
@@ -461,17 +464,17 @@ test.describe("Chat input and slash commands", () => {
 		await setMockModels(page, [{ id: modelId, displayName, provider: "requesty", supportsReasoning: false }], modelId);
 
 		await page.locator("#modelComboBtn").click();
-		const dropdown = page.locator("#modelDropdown");
+		const dropdown = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
 		await expect(dropdown).toBeVisible();
 
-		const box = await dropdown.boundingBox();
-		expect(box?.width || 0).toBeGreaterThan(360);
-
-		const item = page.locator("#modelDropdownList .model-dropdown-item", { hasText: displayName });
-		await expect(item).toHaveAttribute("title", fullTitle);
-		await expect(item.locator(".model-item-label")).toHaveAttribute("title", fullTitle);
+		const item = dropdown.getByRole("option").filter({ hasText: displayName });
+		await expect(item).toContainText(modelId);
+		const overflow = await item.evaluate((row) =>
+			[...row.querySelectorAll("span")].some((part) => part.scrollWidth > part.clientWidth + 1),
+		);
+		expect(overflow).toBe(false);
 		await item.click();
-		await expect(page.locator("#modelComboLabel")).toHaveAttribute("title", fullTitle);
+		await expect(page.locator("#modelComboBtn")).toHaveAttribute("title", fullTitle);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -664,8 +667,8 @@ test.describe("Chat input and slash commands", () => {
 		const composer = page.locator("#chatComposer");
 		const queuedMessages = page.locator("#queuedMessages");
 		await expect(composer).toBeVisible();
-		await expect(queuedMessages).toHaveClass(/\bhidden\b/);
-		await expect(page.locator("#modelCombo")).toBeVisible();
+		await expect(queuedMessages).toHaveCount(0);
+		await expect(page.locator("#modelComboBtn")).toBeVisible();
 		await expect(page.locator("#attachBtn")).toBeVisible();
 		await expect(page.locator("#micBtn")).toBeAttached();
 
@@ -706,12 +709,11 @@ test.describe("Chat input and slash commands", () => {
 		const order = await page.evaluate(() =>
 			Array.from(document.querySelectorAll(".chat-composer-footer [id]"))
 				.map((el) => el.id)
-				.filter((id) => ["attachBtn", "micBtn", "modelCombo", "tokenBar", "sendBtn"].includes(id)),
+				.filter((id) => ["attachBtn", "micBtn", "modelComboBtn", "tokenBar", "sendBtn"].includes(id)),
 		);
-		expect(order).toEqual(["attachBtn", "micBtn", "modelCombo", "tokenBar", "sendBtn"]);
+		expect(order).toEqual(["attachBtn", "micBtn", "modelComboBtn", "tokenBar", "sendBtn"]);
 		await expect(page.getByRole("button", { name: "Voice input" })).toBeVisible();
-		await expect(page.locator("#modelComboLabel")).not.toHaveText(/^loading/i);
-		await expect(page.locator("#modelComboLabel")).not.toHaveText("Loading models\u2026");
+		await expect(page.locator("#modelComboBtn")).not.toHaveText(/^loading/i);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -881,13 +883,17 @@ test.describe("Chat input and slash commands", () => {
 			window.__fileAttachmentWsSpyInstalled = true;
 		});
 
-		await page.locator("#attachInput").setInputFiles({
+		await page.getByLabel("Files to attach", { exact: true }).setInputFiles({
 			name: "calendar.ics",
 			mimeType: "text/calendar",
 			buffer: Buffer.from("BEGIN:VCALENDAR\nEND:VCALENDAR\n"),
 		});
-		await expect(page.locator(".media-preview-item")).toContainText("calendar.ics");
-		await expect(page.locator(".media-preview-item")).toContainText("30 B");
+		await expect(page.getByRole("list", { name: "Attached files", exact: true }).getByRole("listitem")).toContainText(
+			"calendar.ics",
+		);
+		await expect(page.getByRole("list", { name: "Attached files", exact: true }).getByRole("listitem")).toContainText(
+			"30 B",
+		);
 
 		await page.locator("#chatInput").fill("please inspect this");
 		await page.locator("#chatInput").press("Enter");
@@ -954,7 +960,7 @@ test.describe("Chat input and slash commands", () => {
 			};
 		});
 
-		await page.locator("#attachInput").setInputFiles({
+		await page.getByLabel("Files to attach", { exact: true }).setInputFiles({
 			name: "delayed.txt",
 			mimeType: "text/plain",
 			buffer: Buffer.from("delayed content"),
@@ -969,12 +975,15 @@ test.describe("Chat input and slash commands", () => {
 		await expect(page).toHaveURL(/\/chats\/session\/[0-9a-f-]+$/);
 		await waitForWsConnected(page);
 		await waitForChatInputReady(page);
-		await page.locator("#attachInput").setInputFiles({
+		await page.getByLabel("Files to attach", { exact: true }).setInputFiles({
 			name: "new-session.txt",
 			mimeType: "text/plain",
 			buffer: Buffer.from("new session attachment"),
 		});
-		const newSessionAttachment = page.locator(".media-preview-item").getByText("new-session.txt", { exact: true });
+		const newSessionAttachment = page
+			.getByRole("list", { name: "Attached files", exact: true })
+			.getByRole("listitem")
+			.getByText("new-session.txt", { exact: true });
 		await expect(newSessionAttachment).toBeVisible();
 		releaseUpload();
 
@@ -1002,7 +1011,7 @@ test.describe("Chat input and slash commands", () => {
 			});
 		});
 
-		await page.locator("#attachInput").setInputFiles({
+		await page.getByLabel("Files to attach", { exact: true }).setInputFiles({
 			name: "broken.ics",
 			mimeType: "text/calendar",
 			buffer: Buffer.from("BEGIN:VCALENDAR\nEND:VCALENDAR\n"),
@@ -1012,7 +1021,9 @@ test.describe("Chat input and slash commands", () => {
 
 		await expect(page.getByTestId("thread-error")).toContainText("File upload failed");
 		await expect(page.locator("#chatInput")).toHaveValue("do not lose this");
-		await expect(page.locator(".media-preview-item")).toContainText("broken.ics");
+		await expect(page.getByRole("list", { name: "Attached files", exact: true }).getByRole("listitem")).toContainText(
+			"broken.ics",
+		);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -1156,26 +1167,22 @@ test.describe("Chat input and slash commands", () => {
 		await expect(page.locator("#rawPromptBtn")).toHaveCount(0);
 	});
 
-	test("full context copy button uses small button style", async ({ page }) => {
+	test("full context copies the context, with what the model answered when it is shown", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockFullContextRpc(page);
 		const copyBtn = await openFullContextWithRetry(page);
 		if (copyBtn === null) {
-			await expect(
-				page.locator("#fullContextPanel").getByText("Failed to build context", { exact: true }),
-			).toBeVisible();
+			await expect(page.locator("#fullContextPanel").getByText("Failed to build the context")).toBeVisible();
 			expect(pageErrors).toEqual([]);
 			return;
 		}
 		expect(copyBtn).not.toBe(false);
 		expect(copyBtn).not.toBeNull();
 		await expect(copyBtn).toBeVisible();
-		await expect(copyBtn).toHaveClass(/provider-btn-sm/);
 
 		const panel = page.locator("#fullContextPanel");
 		const llmOutputBtn = panel.getByRole("button", { name: "LLM output", exact: true });
 		await expect(llmOutputBtn).toBeVisible();
-		await expect(llmOutputBtn).toHaveClass(/provider-btn-sm/);
 
 		// Stub clipboard before toggling the LLM output panel so that a
 		// WebSocket-triggered panel refresh between the toggle and the copy
@@ -1202,7 +1209,7 @@ test.describe("Chat input and slash commands", () => {
 		// minimize the window for a maybeRefreshFullContext() race.
 		await llmOutputBtn.click();
 		await expect(panel.getByRole("button", { name: "Hide LLM output", exact: true })).toBeVisible();
-		const llmOutput = panel.locator("#fullContextLlmOutput");
+		const llmOutput = panel.locator("#fullContextLlmOutput pre");
 		await expect(llmOutput).toBeVisible();
 		const llmOutputText = (await llmOutput.textContent()) || "";
 		expect(llmOutputText).not.toBe("");
@@ -1226,9 +1233,7 @@ test.describe("Chat input and slash commands", () => {
 		await mockFullContextRpc(page);
 		const copyBtn = await openFullContextWithRetry(page);
 		if (copyBtn === null) {
-			await expect(
-				page.locator("#fullContextPanel").getByText("Failed to build context", { exact: true }),
-			).toBeVisible();
+			await expect(page.locator("#fullContextPanel").getByText("Failed to build the context")).toBeVisible();
 			expect(pageErrors).toEqual([]);
 			return;
 		}
@@ -1238,7 +1243,6 @@ test.describe("Chat input and slash commands", () => {
 		const panel = page.locator("#fullContextPanel");
 		const downloadBtn = panel.getByRole("button", { name: "Download", exact: true });
 		await expect(downloadBtn).toBeVisible();
-		await expect(downloadBtn).toHaveClass(/provider-btn-sm/);
 
 		const downloadPromise = page.waitForEvent("download");
 		await downloadBtn.click();

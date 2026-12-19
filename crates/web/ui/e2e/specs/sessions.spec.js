@@ -203,9 +203,10 @@ test.describe("Session management", () => {
 		await waitForWsConnected(page);
 
 		await (await sessionMenuItem(page, "Full LLM context")).click();
-		await expect(page.locator("#fullContextModal")).toBeVisible({ timeout: 10_000 });
-		await page.locator("#fullContextModalCloseBtn").click();
-		await expect(page.locator("#fullContextModal")).toBeHidden({ timeout: 10_000 });
+		const fullContext = page.locator("#fullContextModal");
+		await expect(fullContext).toBeVisible({ timeout: 10_000 });
+		await fullContext.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(fullContext).toBeHidden({ timeout: 10_000 });
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -1136,21 +1137,20 @@ test.describe("Session management", () => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		const sandboxToggle = page.locator("#sandboxToggle");
-		const sandboxLabel = page.locator("#sandboxLabel");
 		await expect(sandboxToggle).toBeVisible();
 
-		const initialLabel = (await sandboxLabel.textContent())?.trim();
+		const initialLabel = (await sandboxToggle.textContent())?.trim();
 		if (initialLabel === "sandboxed") {
 			await sandboxToggle.click();
-			await expect(sandboxLabel).toHaveText("direct", { timeout: 5_000 });
+			await expect(sandboxToggle).toHaveText("direct", { timeout: 5_000 });
 			await sandboxToggle.click();
-			await expect(sandboxLabel).toHaveText("sandboxed", { timeout: 5_000 });
+			await expect(sandboxToggle).toHaveText("sandboxed", { timeout: 5_000 });
 		} else {
-			await expect(sandboxLabel).toHaveText("direct", { timeout: 5_000 });
+			await expect(sandboxToggle).toHaveText("direct", { timeout: 5_000 });
 			await sandboxToggle.click();
-			await expect(sandboxLabel).toHaveText("sandboxed", { timeout: 5_000 });
+			await expect(sandboxToggle).toHaveText("sandboxed", { timeout: 5_000 });
 			await sandboxToggle.click();
-			await expect(sandboxLabel).toHaveText("direct", { timeout: 5_000 });
+			await expect(sandboxToggle).toHaveText("direct", { timeout: 5_000 });
 		}
 
 		// The label must match what the server stores: later specs share this

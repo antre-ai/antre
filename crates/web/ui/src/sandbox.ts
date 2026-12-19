@@ -1,9 +1,9 @@
-// ── Sandbox toggle + image selector ─────────────────────────
+// ── Sandbox of the session on screen ─────────────────────────
 
+import { signal } from "@preact/signals";
 import { updateCommandInputUI, updateTokenBar } from "./chat-ui";
 import { sendRpc } from "./helpers";
-import { t } from "./i18n";
-import { backendName } from "./sandbox-backends";
+import * as sig from "./signals";
 import * as S from "./state";
 import type { SandboxMode } from "./types/gon";
 
@@ -20,7 +20,7 @@ export function defaultSessionSandbox(sessionKey: string): boolean {
 	return true;
 }
 
-interface AvailableBackend {
+export interface SandboxBackend {
 	id: string;
 	label?: string;
 	kind?: string;
@@ -28,11 +28,11 @@ interface AvailableBackend {
 }
 
 interface BackendsResponse {
-	backends?: AvailableBackend[];
+	backends?: SandboxBackend[];
 	default?: string;
 }
 
-interface CachedImage {
+export interface CachedImage {
 	tag: string;
 	skill_name?: string;
 	size?: string;
@@ -45,363 +45,89 @@ interface SessionPatchResult {
 	};
 }
 
-const SANDBOX_DISABLED_HINT = (): string => t("chat:sandboxDisabledHint");
 const NON_SANDBOX_BACKENDS = new Set(["none", "restricted-host"]);
+/** The image of a session that chose none. */
+export const DEFAULT_IMAGE = "ubuntu:25.10";
 
-let availableBackends: AvailableBackend[] | null = null;
+export const sandboxEnabled = signal(S.sessionSandboxEnabled);
+/** Null for the default image. */
+export const sandboxImage = signal(S.sessionSandboxImage);
+/** Null until the server says which there are. */
+const availableBackends = signal<SandboxBackend[] | null>(null);
 let backendsFetchStarted = false;
 
-function isRealSandboxBackend(backend: string | null | undefined): boolean {
-	return !!backend && !NON_SANDBOX_BACKENDS.has(backend);
+export function isSandboxBackend(backend: SandboxBackend): boolean {
+	return backend.available !== false && !!backend.id && !NON_SANDBOX_BACKENDS.has(backend.id);
 }
 
-function sandboxRuntimeAvailable(): boolean {
-	if (availableBackends) {
-		return availableBackends.some((backend) => backend.available !== false && isRealSandboxBackend(backend.id));
-	}
-	const info = S.sandboxInfo as SandboxInfoRecord | null;
-	return isRealSandboxBackend(info?.backend || "none");
+export function sandboxRuntimeAvailable(): boolean {
+	if (availableBackends.value) return availableBackends.value.some(isSandboxBackend);
+	const info = sig.sandboxInfo.value as SandboxInfoRecord | null;
+	return isSandboxBackend({ id: info?.backend || "none" });
 }
 
-function refreshAvailableBackends(): void {
+export function refreshAvailableBackends(): void {
 	if (backendsFetchStarted) return;
 	backendsFetchStarted = true;
 	fetch("/api/sandbox/available-backends")
-		.then((r) => (r.ok ? r.json() : { backends: [] }))
+		.then((res) => (res.ok ? res.json() : { backends: [] }))
 		.then((data: BackendsResponse) => {
-			availableBackends = data.backends || [];
-			updateSandboxUI(S.sessionSandboxEnabled);
-			updateSandboxImageUI(S.sessionSandboxImage);
+			availableBackends.value = data.backends || [];
 		})
 		.catch(() => {
-			availableBackends = [];
+			availableBackends.value = [];
 			backendsFetchStarted = false;
-			updateSandboxUI(S.sessionSandboxEnabled);
-			updateSandboxImageUI(S.sessionSandboxImage);
-		});
+		})
+		.finally(() => updateSandboxUI(S.sessionSandboxEnabled));
 }
 
-/** Truncate long hash suffixes: "repo:abcdef...uvwxyz" */
-function truncateHash(str: string): string {
-	const idx = str.lastIndexOf(":");
-	if (idx !== -1) {
-		const suffix = str.slice(idx + 1);
-		if (suffix.length > 12) {
-			return `${str.slice(0, idx + 1) + suffix.slice(0, 6)}\u2026${suffix.slice(-6)}`;
-		}
-	}
-	if (str.length > 24 && str.indexOf(":") === -1) {
-		return `${str.slice(0, 6)}\u2026${str.slice(-6)}`;
-	}
-	return str;
+export interface SandboxChoices {
+	backends: SandboxBackend[];
+	images: CachedImage[];
 }
 
-/** Apply disabled/enabled styling to a button element. */
-function applyButtonAvailability(
-	btn: HTMLButtonElement,
-	available: boolean,
-	enabledTitle: string,
-	disabledTitle: string,
-): void {
-	btn.disabled = !available;
-	btn.title = available ? enabledTitle : disabledTitle;
+/** What the session can run in. A list that does not load is left empty. */
+export async function fetchSandboxChoices(): Promise<SandboxChoices> {
+	const [{ backends }, { images }] = await Promise.all([
+		fetch("/api/sandbox/available-backends")
+			.then((res): Promise<BackendsResponse> => res.json())
+			.catch((): BackendsResponse => ({})),
+		fetch("/api/images/cached")
+			.then((res): Promise<{ images?: CachedImage[] }> => res.json())
+			.catch((): { images?: CachedImage[] } => ({})),
+	]);
+	return { backends: (backends ?? []).filter(isSandboxBackend), images: images ?? [] };
 }
 
-function applySandboxControlAvailability(): boolean {
-	const available = sandboxRuntimeAvailable();
-	const hint = available ? "" : SANDBOX_DISABLED_HINT();
-
-	const toggleBtn = S.sandboxToggleBtn;
-	if (toggleBtn) {
-		applyButtonAvailability(toggleBtn, available, t("chat:sandboxToggleTooltip"), hint);
-	}
-
-	const imageBtn = S.sandboxImageBtn;
-	if (imageBtn) {
-		applyButtonAvailability(imageBtn, available, t("chat:sandboxImageTooltip"), hint);
-	}
-
-	const dropdown = S.sandboxImageDropdown;
-	if (!available && dropdown) {
-		dropdown.classList.add("hidden");
-	}
-
-	return available;
-}
-
-// ── Sandbox enabled/disabled toggle ─────────────────────────
-
+/** Where commands run decides the prompt sign and the meter of the composer too. */
 export function updateSandboxUI(enabled: boolean): void {
 	S.setSessionSandboxEnabled(!!enabled);
-	const effectiveSandboxRoute = !!enabled && sandboxRuntimeAvailable();
-	S.setSessionExecMode(effectiveSandboxRoute ? "sandbox" : "host");
-	S.setSessionExecPromptSymbol(effectiveSandboxRoute || S.hostExecIsRoot ? "#" : "$");
+	sandboxEnabled.value = !!enabled;
+	const sandboxed = !!enabled && sandboxRuntimeAvailable();
+	S.setSessionExecMode(sandboxed ? "sandbox" : "host");
+	S.setSessionExecPromptSymbol(sandboxed || S.hostExecIsRoot ? "#" : "$");
 	updateCommandInputUI();
 	updateTokenBar();
-	const label = S.sandboxLabel;
-	const toggleBtn = S.sandboxToggleBtn;
-	if (!(label && toggleBtn)) return;
-	if (!applySandboxControlAvailability()) {
-		label.textContent = t("chat:sandboxDirect");
-		toggleBtn.classList.remove("is-active");
-		return;
-	}
-	label.textContent = S.sessionSandboxEnabled ? t("chat:sandboxed") : t("chat:sandboxDirect");
-	toggleBtn.classList.toggle("is-active", S.sessionSandboxEnabled);
 }
 
-export function bindSandboxToggleEvents(): void {
-	refreshAvailableBackends();
-	const toggleBtn = S.sandboxToggleBtn;
-	if (!toggleBtn) return;
-	toggleBtn.addEventListener("click", () => {
-		if (!sandboxRuntimeAvailable()) return;
-		const newVal = !S.sessionSandboxEnabled;
-		sendRpc<SessionPatchResult>("sessions.patch", {
-			key: S.activeSessionKey,
-			sandboxEnabled: newVal,
-		}).then((res) => {
-			if (res?.payload?.result) {
-				updateSandboxUI(res.payload.result.sandbox_enabled as boolean);
-			} else {
-				updateSandboxUI(newVal);
-			}
-		});
-	});
+export async function toggleSandbox(): Promise<void> {
+	const enabled = !S.sessionSandboxEnabled;
+	const res = await sendRpc<SessionPatchResult>("sessions.patch", { key: S.activeSessionKey, sandboxEnabled: enabled });
+	updateSandboxUI(res?.payload?.result ? !!res.payload.result.sandbox_enabled : enabled);
 }
-
-// ── Sandbox image selector ──────────────────────────────────
-
-const DEFAULT_IMAGE = "ubuntu:25.10";
-let sandboxImageBtnEl: HTMLButtonElement | null = null;
-let sandboxImageBtnClickHandler: ((e: MouseEvent) => void) | null = null;
-let sandboxImageDocClickHandler: (() => void) | null = null;
-let sandboxImageRepositionHandler: (() => void) | null = null;
 
 export function updateSandboxImageUI(image: string | null): void {
 	S.setSessionSandboxImage(image || null);
-	const imageLabel = S.sandboxImageLabel;
-	if (!imageLabel) return;
-	if (!applySandboxControlAvailability()) {
-		imageLabel.textContent = t("chat:sandboxUnavailable");
-		return;
-	}
-	imageLabel.textContent = truncateHash(image || DEFAULT_IMAGE);
+	sandboxImage.value = image || null;
 }
 
-export function bindSandboxImageEvents(): void {
-	refreshAvailableBackends();
-	const imageBtn = S.sandboxImageBtn;
-	if (!imageBtn) return;
-	if (sandboxImageBtnEl && sandboxImageBtnClickHandler) {
-		sandboxImageBtnEl.removeEventListener("click", sandboxImageBtnClickHandler);
-	}
-	if (sandboxImageDocClickHandler) {
-		document.removeEventListener("click", sandboxImageDocClickHandler);
-	}
-	if (sandboxImageRepositionHandler) {
-		window.removeEventListener("resize", sandboxImageRepositionHandler);
-		document.removeEventListener("scroll", sandboxImageRepositionHandler, true);
-	}
-
-	sandboxImageBtnClickHandler = (e: MouseEvent): void => {
-		if (!sandboxRuntimeAvailable()) return;
-		e.stopPropagation();
-		toggleImageDropdown();
-	};
-	sandboxImageDocClickHandler = closeSandboxImageDropdown;
-	sandboxImageRepositionHandler = (): void => positionImageDropdown();
-
-	sandboxImageBtnEl = imageBtn;
-	sandboxImageBtnEl.addEventListener("click", sandboxImageBtnClickHandler);
-	document.addEventListener("click", sandboxImageDocClickHandler);
-
-	window.addEventListener("resize", sandboxImageRepositionHandler);
-	document.addEventListener("scroll", sandboxImageRepositionHandler, true);
-}
-
-export function closeSandboxImageDropdown(): void {
-	S.sandboxImageDropdown?.classList.add("hidden");
-}
-
-function toggleImageDropdown(): void {
-	const dropdown = S.sandboxImageDropdown;
-	if (!(dropdown && S.sandboxImageBtn)) return;
-	const isHidden = dropdown.classList.contains("hidden");
-	if (isHidden) {
-		populateImageDropdown();
-		dropdown.classList.remove("hidden");
-		requestAnimationFrame(positionImageDropdown);
-	} else {
-		dropdown.classList.add("hidden");
-	}
-}
-
-function positionImageDropdown(): void {
-	const dropdown = S.sandboxImageDropdown;
-	const btn = S.sandboxImageBtn;
-	if (!(dropdown && btn)) return;
-	if (dropdown.classList.contains("hidden")) return;
-
-	const btnRect = btn.getBoundingClientRect();
-	const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
-	const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-
-	dropdown.style.position = "fixed";
-	dropdown.style.zIndex = "70";
-	dropdown.style.marginTop = "0";
-	dropdown.style.minWidth = `${Math.max(200, Math.round(btnRect.width))}px`;
-	dropdown.style.maxWidth = `${Math.max(220, viewportWidth - 16)}px`;
-
-	const preferredTop = btnRect.bottom + 4;
-	dropdown.style.top = `${preferredTop}px`;
-	dropdown.style.left = `${Math.max(8, Math.round(btnRect.left))}px`;
-
-	// Measure after placement so we can clamp to viewport and optionally open upward.
-	let dropdownRect = dropdown.getBoundingClientRect();
-	const spaceBelow = viewportHeight - btnRect.bottom - 8;
-	const spaceAbove = btnRect.top - 8;
-	const shouldOpenUp = spaceBelow < 180 && spaceAbove > spaceBelow;
-	const maxHeight = Math.max(120, shouldOpenUp ? spaceAbove : spaceBelow);
-	dropdown.style.maxHeight = `${Math.floor(maxHeight)}px`;
-
-	if (shouldOpenUp) {
-		const desiredTop = btnRect.top - Math.min(dropdownRect.height, maxHeight) - 4;
-		dropdown.style.top = `${Math.max(8, Math.round(desiredTop))}px`;
-	}
-
-	dropdownRect = dropdown.getBoundingClientRect();
-	const clampedLeft = Math.max(
-		8,
-		Math.min(Math.round(btnRect.left), Math.round(viewportWidth - dropdownRect.width - 8)),
-	);
-	dropdown.style.left = `${clampedLeft}px`;
-}
-
-function populateImageDropdown(): void {
-	const dropdown = S.sandboxImageDropdown;
-	if (!dropdown) return;
-	dropdown.textContent = "";
-
-	// Fetch available backends and images in parallel.
-	interface CachedImagesResponse {
-		images?: CachedImage[];
-	}
-
-	Promise.all([
-		fetch("/api/sandbox/available-backends")
-			.then((r) => r.json())
-			.catch(() => ({ backends: [] })),
-		fetch("/api/images/cached")
-			.then((r) => r.json())
-			.catch(() => ({ images: [] })),
-	]).then(([backendsData, imagesData]: [BackendsResponse, CachedImagesResponse]) => {
-		appendBackendOptions(dropdown, backendsData.backends || []);
-		appendImageOptions(dropdown, imagesData.images || []);
-
-		requestAnimationFrame(positionImageDropdown);
-	});
-}
-
-function appendBackendOptions(dropdown: HTMLElement, backends: AvailableBackend[]): void {
-	const available = backends.filter((backend) => backend.available !== false && isRealSandboxBackend(backend.id));
-	if (available.length === 0) return;
-
-	const header = document.createElement("div");
-	header.className = "px-3 py-1 text-[10px] font-medium text-ink-muted uppercase tracking-wider";
-	header.textContent = t("settings:memory.backendHeading");
-	dropdown.appendChild(header);
-
-	for (const backend of available) {
-		const isCurrent = S.sessionSandboxBackend === backend.id;
-		const opt = document.createElement("div");
-		opt.className = "px-3 py-1.5 text-xs cursor-pointer hover:bg-raised-2 transition-colors flex items-center gap-2";
-		if (isCurrent) {
-			opt.style.color = "var(--lake)";
-			opt.style.fontWeight = "600";
-		}
-		const kindBadge = backend.kind === "remote" ? " \u2601" : "";
-		opt.textContent = `${backendName(backend)}${kindBadge}`;
-		opt.addEventListener("click", (e: MouseEvent): void => {
-			e.stopPropagation();
-			selectBackend(backend.id);
-		});
-		dropdown.appendChild(opt);
-	}
-}
-
-function appendImageOptions(dropdown: HTMLElement, images: CachedImage[]): void {
-	const divider = document.createElement("div");
-	divider.className = "border-t border-line my-1";
-	dropdown.appendChild(divider);
-
-	const imgHeader = document.createElement("div");
-	imgHeader.className = "px-3 py-1 text-[10px] font-medium text-ink-muted uppercase tracking-wider";
-	imgHeader.textContent = t("chat:sandbox.image");
-	dropdown.appendChild(imgHeader);
-
-	addImageOption(dropdown, DEFAULT_IMAGE, !S.sessionSandboxImage);
-	for (const img of images) {
-		const isCurrent = S.sessionSandboxImage === img.tag;
-		addImageOption(dropdown, img.tag, isCurrent, `${img.skill_name} (${img.size})`);
-	}
-}
-
-function selectBackend(backendId: string): void {
-	sendRpc<SessionPatchResult>("sessions.patch", {
-		key: S.activeSessionKey,
-		sandboxBackend: backendId,
-	});
+export function selectSandboxBackend(backendId: string): void {
+	void sendRpc<SessionPatchResult>("sessions.patch", { key: S.activeSessionKey, sandboxBackend: backendId });
 	S.setSessionSandboxBackend(backendId);
-	const dropdown = S.sandboxImageDropdown;
-	if (dropdown) {
-		dropdown.classList.add("hidden");
-	}
 }
 
-function addImageOption(dropdown: HTMLElement, tag: string, isActive: boolean, subtitle?: string): void {
-	const opt = document.createElement("div");
-	opt.className = "px-3 py-2 text-xs cursor-pointer hover:bg-raised-2 transition-colors";
-	if (isActive) {
-		opt.style.color = "var(--lake)";
-		opt.style.fontWeight = "600";
-	}
-
-	const label = document.createElement("div");
-	label.textContent = truncateHash(tag);
-	label.title = tag;
-	opt.appendChild(label);
-
-	if (subtitle) {
-		const sub = document.createElement("div");
-		sub.textContent = subtitle;
-		sub.style.color = "var(--ink-muted)";
-		sub.style.fontSize = "0.65rem";
-		opt.appendChild(sub);
-	}
-
-	opt.addEventListener("click", (e: MouseEvent): void => {
-		e.stopPropagation();
-		selectImage(tag === DEFAULT_IMAGE ? null : tag);
-	});
-
-	dropdown.appendChild(opt);
-}
-
-function selectImage(tag: string | null): void {
-	const value = tag || "";
-	sendRpc<SessionPatchResult>("sessions.patch", {
-		key: S.activeSessionKey,
-		sandboxImage: value,
-	}).then((res) => {
-		if (res?.payload?.result) {
-			updateSandboxImageUI(res.payload.result.sandbox_image as string);
-		} else {
-			updateSandboxImageUI(tag);
-		}
-	});
-	const dropdown = S.sandboxImageDropdown;
-	if (dropdown) {
-		dropdown.classList.add("hidden");
-	}
+/** Null goes back to the default image. */
+export async function selectSandboxImage(tag: string | null): Promise<void> {
+	const res = await sendRpc<SessionPatchResult>("sessions.patch", { key: S.activeSessionKey, sandboxImage: tag || "" });
+	updateSandboxImageUI(res?.payload?.result ? (res.payload.result.sandbox_image ?? null) : tag);
 }

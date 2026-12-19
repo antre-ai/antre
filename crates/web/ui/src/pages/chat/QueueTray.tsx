@@ -1,10 +1,13 @@
 // ── Queued messages tray ────────────────────────────────────
 
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
+import { Button } from "../../components/ui/Button";
+import { Icon } from "../../components/ui/Icon";
+import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
-import { applyQueueMode, editQueued, type QueuedEntry, queuedForSession, queuedMessages, removeQueued } from "./queue";
+import { applyQueueMode, editQueued, type QueuedEntry, queuedForSession, removeQueued } from "./queue";
 import { shortcutText } from "./shortcut-keys";
 
 function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
@@ -27,7 +30,6 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 					? t("queue.next")
 					: t("queue.queued");
 	const locked = busy || !!entry.steering;
-	const withdrawLocked = busy;
 	return (
 		<div
 			className="an-queue__item queued"
@@ -36,67 +38,54 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 			data-wait-reason={entry.reason}
 			title={first && !entry.steering ? t("queue.reasonActiveRun") : undefined}
 		>
-			<span className="an-i an-i-clock an-i--sm queued-icon" aria-hidden="true" />
+			<Icon name="clock" className="queued-icon" />
 			<div className="queued-text an-grow">{entry.text}</div>
 			<span className="queued-label">{label}</span>
-			<button
-				type="button"
-				className="an-btn an-btn--ghost an-btn--sm queued-action"
+			<Button
+				variant="ghost"
+				size="sm"
 				disabled={locked}
 				title={first ? `${t("queue.steerTitle")} (${shortcutText("steerQueued")})` : t("queue.steerTitle")}
 				onClick={() => void act(() => applyQueueMode(entry, "steer"), t("queue.steerFailed"))}
 			>
 				{t("queue.steer")}
-			</button>
-			<button
-				type="button"
-				className="an-btn an-btn--ghost an-btn--sm queued-action"
+			</Button>
+			<Button
+				variant="ghost"
+				size="sm"
 				disabled={locked}
 				title={first ? `${t("queue.sendNowTitle")} (${shortcutText("sendQueuedNow")})` : t("queue.sendNowTitle")}
 				onClick={() => void act(() => applyQueueMode(entry, "now"), t("queue.sendNowFailed"))}
 			>
 				{t("queue.sendNow")}
-			</button>
-			<button
-				type="button"
-				className="an-btn an-btn--ghost an-btn--sm an-btn--icon queued-action"
-				disabled={withdrawLocked}
+			</Button>
+			<IconButton
+				icon="edit"
+				label={t("queue.edit")}
 				title={t("queue.editTitle")}
-				aria-label={t("queue.edit")}
+				disabled={busy}
 				onClick={() => void act(() => editQueued(entry), t("queue.editFailed"))}
-			>
-				<span className="an-i an-i-edit an-i--sm" aria-hidden="true" />
-			</button>
-			<button
-				type="button"
-				className="an-btn an-btn--ghost an-btn--sm an-btn--icon an-icon-btn--danger queued-cancel"
-				disabled={withdrawLocked}
-				title={t("queue.remove")}
-				aria-label={t("queue.remove")}
+			/>
+			<IconButton
+				icon="x"
+				tone="danger"
+				label={t("queue.remove")}
+				disabled={busy}
 				onClick={() => void act(() => removeQueued(entry), t("queue.removeFailed"))}
-			>
-				<span className="an-i an-i-x an-i--sm" aria-hidden="true" />
-			</button>
+			/>
 		</div>
 	);
 }
 
-interface QueueTrayProps {
-	host: HTMLElement;
-}
-
-export function QueueTray({ host }: QueueTrayProps) {
-	void queuedMessages.value;
+export function QueueTray() {
 	const entries = queuedForSession(sessionStore.activeSessionKey.value);
 	const firstActionable = entries.find((entry) => !entry.steering);
-	useLayoutEffect(() => {
-		host.classList.toggle("hidden", entries.length === 0);
-	}, [entries.length, host]);
+	if (entries.length === 0) return null;
 	return (
-		<>
+		<div id="queuedMessages" className="queued-tray an-queue">
 			{entries.map((entry) => (
 				<QueuedItem key={entry.seq} entry={entry} first={entry === firstActionable} />
 			))}
-		</>
+		</div>
 	);
 }

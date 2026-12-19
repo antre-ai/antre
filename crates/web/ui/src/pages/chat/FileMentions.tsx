@@ -6,21 +6,21 @@
 // where each path is.
 
 import { signal } from "@preact/signals";
+import type { VNode } from "preact";
+import { FieldOptions } from "../../components/ui/FieldOptions";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import * as S from "../../state";
 import { sessionStore } from "../../stores/session-store";
-import { useActiveOptionInView } from "./use-active-option";
 
 interface MentionState {
 	/** Index of the `@` in the composer text. */
 	start: number;
 	query: string;
 	files: string[];
-	active: number;
 }
 
-export const mentionState = signal<MentionState | null>(null);
+const mentionState = signal<MentionState | null>(null);
 
 const SEARCH_DEBOUNCE_MS = 120;
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -34,7 +34,7 @@ export function mentionAtCaret(text: string, caret: number): { start: number; qu
 	return { start: caret - match[2].length - 1, query: match[2] };
 }
 
-function closeMentions(): void {
+export function closeMentions(): void {
 	if (searchTimer) clearTimeout(searchTimer);
 	searchTimer = null;
 	searchGeneration += 1;
@@ -59,7 +59,7 @@ function searchFiles(start: number, query: string): void {
 		}).then((res) => {
 			if (generation !== searchGeneration) return;
 			const files = res?.ok ? res.payload?.files || [] : [];
-			mentionState.value = files.length ? { start, query, files, active: 0 } : null;
+			mentionState.value = files.length ? { start, query, files } : null;
 		});
 	}, SEARCH_DEBOUNCE_MS);
 }
@@ -90,60 +90,33 @@ function insertMention(path: string): void {
 	input.dispatchEvent(new Event("input"));
 }
 
-/** Call first in the composer keydown handler; returns true when handled. */
-export function mentionHandleKeydown(e: KeyboardEvent): boolean {
-	const state = mentionState.value;
-	if (!state) return false;
-	if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-		e.preventDefault();
-		const step = e.key === "ArrowDown" ? 1 : -1;
-		mentionState.value = { ...state, active: (state.active + step + state.files.length) % state.files.length };
-		return true;
-	}
-	if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
-		e.preventDefault();
-		insertMention(state.files[state.active]);
-		return true;
-	}
-	if (e.key === "Escape") {
-		e.preventDefault();
-		closeMentions();
-		return true;
-	}
-	return false;
+interface FileMentionMenuProps {
+	field: HTMLElement;
+	/** The whole composer. */
+	anchor: HTMLElement;
 }
 
-export function FileMentionMenu() {
+export function FileMentionMenu({ field, anchor }: FileMentionMenuProps): VNode | null {
 	const state = mentionState.value;
-	const activeRef = useActiveOptionInView(state?.active);
 	if (!state) return null;
 	return (
-		<div className="slash-menu file-mention-menu" role="listbox" aria-label={t("chat:a11y.files")}>
-			{state.files.map((path, index) => {
+		<FieldOptions
+			data-testid="file-mentions"
+			field={field}
+			anchor={anchor}
+			label={t("chat:a11y.files")}
+			onPick={insertMention}
+			onClose={closeMentions}
+			options={state.files.map((path) => {
 				const isFolder = path.endsWith("/");
 				const slash = path.lastIndexOf("/", isFolder ? path.length - 2 : path.length);
-				return (
-					<div
-						key={path}
-						ref={index === state.active ? activeRef : undefined}
-						role="option"
-						aria-selected={index === state.active}
-						tabIndex={-1}
-						className={`slash-menu-item${index === state.active ? " active" : ""}`}
-						onMouseDown={(e) => {
-							e.preventDefault();
-							insertMention(path);
-						}}
-					>
-						<span className="slash-name">{slash >= 0 ? path.slice(slash + 1) : path}</span>
-						<span className="slash-desc">{slash >= 0 ? path.slice(0, slash) : ""}</span>
-					</div>
-				);
+				return {
+					value: path,
+					label: path.slice(slash + 1),
+					suffix: slash >= 0 ? path.slice(0, slash) : undefined,
+					icon: isFolder ? "folder" : "file",
+				};
 			})}
-		</div>
+		/>
 	);
-}
-
-export function resetMentions(): void {
-	closeMentions();
 }

@@ -4,6 +4,7 @@
 // browser (Ctrl+Shift+C opens devtools) use Alt+Shift instead.
 
 import { setSidebarCollapsed } from "../../app-shell";
+import { isPhone } from "../../components/ui/viewport";
 import { t } from "../../i18n";
 import { toggleSessions } from "../../mobile";
 import { startNewSession, switchSession } from "../../sessions";
@@ -14,14 +15,12 @@ import { isMac, shortcutsHelpOpen } from "./shortcut-keys";
 import type { AssistantItem } from "./transcript/model";
 import { transcriptItems } from "./transcript/store";
 
-const PHONE_WIDTH = 768;
-
 function onChatPage(): boolean {
 	return window.location.pathname.startsWith("/chats");
 }
 
 export function toggleSidebar(): void {
-	if (window.innerWidth < PHONE_WIDTH) {
+	if (isPhone()) {
 		toggleSessions();
 		return;
 	}

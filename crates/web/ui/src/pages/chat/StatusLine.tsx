@@ -4,12 +4,10 @@
 // The server runs the command; this refreshes it after replies, session,
 // mode and model changes, and on the configured interval.
 
-import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type AnsiSegment, type AnsiStyle, parseAnsi } from "../../ansi";
 import { onEvent } from "../../events";
 import { sendRpc } from "../../helpers";
-import * as S from "../../state";
 import { activeSessionKey } from "../../stores/session-store";
 import { WsEventName } from "../../types/ws-events";
 
@@ -132,13 +130,4 @@ export function StatusLine() {
 			))}
 		</div>
 	);
-}
-
-export function mountStatusLine(): void {
-	const composer = S.$("chatComposer");
-	if (!composer || S.$("statusLineMount")) return;
-	const mount = document.createElement("div");
-	mount.id = "statusLineMount";
-	composer.after(mount);
-	render(<StatusLine />, mount);
 }

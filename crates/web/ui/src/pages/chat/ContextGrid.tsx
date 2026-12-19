@@ -4,8 +4,10 @@
 // by what fills it (system prompt, tools, MCP tools, memory files, messages)
 // and left empty for free space, with a legend of token counts.
 
+import type { VNode } from "preact";
 import { formatCompact, formatPercent } from "../../format";
 import { t } from "../../i18n";
+import { Facts, Note } from "./thread-card";
 
 export interface ContextBreakdownData {
 	systemPrompt: number;
@@ -34,7 +36,7 @@ const CATEGORIES: { key: Category; swatch: string }[] = [
 const CELLS = 100;
 
 /** How many of the grid's cells each category fills, in grid order. */
-export function cellCounts(data: ContextBreakdownData): Record<Category, number> {
+function cellCounts(data: ContextBreakdownData): Record<Category, number> {
 	const total = data.contextWindowKnown && data.contextWindow > 0 ? data.contextWindow : Math.max(data.used, 1);
 	const counts = {} as Record<Category, number>;
 	let assigned = 0;
@@ -55,19 +57,18 @@ function percent(tokens: number, data: ContextBreakdownData): string {
 	return ` (${formatPercent(tokens / data.contextWindow, 1)})`;
 }
 
-function el(tag: string, className: string, text?: string): HTMLElement {
-	const node = document.createElement(tag);
-	node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
+interface SwatchProps {
+	className: string;
+	/** What a cell of the grid stands for. */
+	category?: Category;
 }
 
-/** The grid and its legend, as a context card section. */
-export function renderContextGrid(data: ContextBreakdownData): HTMLElement {
-	const section = el("div", "ctx-section");
-	section.dataset.testid = "context-grid";
-	section.appendChild(el("div", "ctx-section-title", t("chat:context.windowTitle")));
+function Swatch({ className, category }: SwatchProps): VNode {
+	return <span className={`block size-3 shrink-0 rounded-corner-s ${className}`} data-category={category} />;
+}
 
+/** The grid and its legend, as a part of the context card. */
+export function ContextGrid({ data }: { data: ContextBreakdownData }): VNode {
 	const summary = data.contextWindowKnown
 		? t("chat:context.windowUsed", {
 				used: formatCompact(data.used),
@@ -75,35 +76,34 @@ export function renderContextGrid(data: ContextBreakdownData): HTMLElement {
 				percent: formatPercent(data.used / Math.max(data.contextWindow, 1)),
 			})
 		: t("chat:context.windowUnknown", { used: formatCompact(data.used) });
-
-	const layout = el("div", "flex flex-wrap items-start gap-4");
-	const grid = el("div", "grid grid-cols-10 gap-[3px] shrink-0");
-	grid.setAttribute("role", "img");
-	grid.setAttribute("aria-label", summary);
 	const counts = cellCounts(data);
-	for (const { key, swatch } of CATEGORIES) {
-		for (let index = 0; index < counts[key]; index += 1) {
-			const cell = el("span", `block w-3 h-3 rounded-corner-s ${swatch}`);
-			cell.dataset.category = key;
-			grid.appendChild(cell);
-		}
-	}
-	layout.appendChild(grid);
-
-	const legend = el("ul", "list-none m-0 p-0 flex flex-col gap-1 text-xs");
-	legend.setAttribute("aria-label", t("chat:context.legend"));
-	for (const { key, swatch } of CATEGORIES) {
-		if (key === "free" && !data.contextWindowKnown) continue;
-		const item = el("li", "flex items-center gap-2");
-		item.appendChild(el("span", `inline-block w-3 h-3 rounded-corner-s shrink-0 ${swatch}`));
-		item.appendChild(el("span", "text-ink", t(`chat:context.category.${key}`)));
-		item.appendChild(el("span", "font-code text-ink-muted", `${formatCompact(data[key])}${percent(data[key], data)}`));
-		legend.appendChild(item);
-	}
-	layout.appendChild(legend);
-	section.appendChild(layout);
-
-	section.appendChild(el("div", "text-xs text-ink-muted mt-2", summary));
-	if (data.estimated) section.appendChild(el("div", "text-xs text-ink-muted", t("chat:context.estimated")));
-	return section;
+	return (
+		<Facts title={t("chat:context.windowTitle")}>
+			<div className="flex flex-col gap-2" data-testid="context-grid">
+				<div className="flex flex-wrap items-start gap-4">
+					<div className="grid shrink-0 grid-cols-10 gap-[3px]" role="img" aria-label={summary}>
+						{CATEGORIES.flatMap(({ key, swatch }) =>
+							Array.from({ length: counts[key] }, (_, index) => (
+								<Swatch key={`${key}-${index}`} className={swatch} category={key} />
+							)),
+						)}
+					</div>
+					<ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs" aria-label={t("chat:context.legend")}>
+						{CATEGORIES.filter(({ key }) => key !== "free" || data.contextWindowKnown).map(({ key, swatch }) => (
+							<li key={key} className="flex items-center gap-2">
+								<Swatch className={swatch} />
+								<span className="text-ink">{t(`chat:context.category.${key}`)}</span>
+								<span className="font-code text-ink-muted">
+									{formatCompact(data[key])}
+									{percent(data[key], data)}
+								</span>
+							</li>
+						))}
+					</ul>
+				</div>
+				<Note>{summary}</Note>
+				{data.estimated ? <Note>{t("chat:context.estimated")}</Note> : null}
+			</div>
+		</Facts>
+	);
 }

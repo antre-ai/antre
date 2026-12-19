@@ -36,39 +36,12 @@ export let sessionCurrentInputTokens = 0;
 // Last assistant turn context tokens, matching OpenCode's input+output+cache basis.
 export let sessionCurrentContextTokens = 0;
 
-// Model selector elements — created dynamically inside the chat page
-export let modelCombo: HTMLElement | null = null;
-export let modelComboBtn: HTMLElement | null = null;
-export let modelComboLabel: HTMLElement | null = null;
-export let modelDropdown: HTMLElement | null = null;
-export let modelSearchInput: HTMLElement | null = null;
-export let modelDropdownList: HTMLElement | null = null;
 export let selectedModelId: string = localStorage.getItem("antre-model") || "";
-export let modelIdx = -1;
-
-// Node selector elements — created dynamically inside the chat page
-export let nodeCombo: HTMLElement | null = null;
-export let nodeComboBtn: HTMLElement | null = null;
-export let nodeComboLabel: HTMLElement | null = null;
-export let nodeDropdown: HTMLElement | null = null;
-export let nodeDropdownList: HTMLElement | null = null;
-
-// Session project combo (in chat header)
-export let projectCombo: HTMLElement | null = null;
-export let projectComboBtn: HTMLElement | null = null;
-export let projectComboLabel: HTMLElement | null = null;
-export let projectDropdown: HTMLElement | null = null;
-export let projectDropdownList: HTMLElement | null = null;
 
 // Sandbox toggle
-export let sandboxToggleBtn: HTMLButtonElement | null = null;
-export let sandboxLabel: HTMLElement | null = null;
 export let sessionSandboxEnabled = true;
 export let sessionSandboxImage: string | null = null;
 export let sessionSandboxBackend: string | null = null;
-export let sandboxImageBtn: HTMLButtonElement | null = null;
-export let sandboxImageDropdown: HTMLElement | null = null;
-export let sandboxImageLabel: HTMLElement | null = null;
 
 // Chat page DOM refs
 export let chatMsgBox: HTMLElement | null = null;
@@ -184,66 +157,9 @@ export function setSessionCurrentInputTokens(v: number): void {
 export function setSessionCurrentContextTokens(v: number): void {
 	sessionCurrentContextTokens = v;
 }
-export function setModelCombo(v: HTMLElement | null): void {
-	modelCombo = v;
-}
-export function setModelComboBtn(v: HTMLElement | null): void {
-	modelComboBtn = v;
-}
-export function setModelComboLabel(v: HTMLElement | null): void {
-	modelComboLabel = v;
-}
-export function setModelDropdown(v: HTMLElement | null): void {
-	modelDropdown = v;
-}
-export function setModelSearchInput(v: HTMLElement | null): void {
-	modelSearchInput = v;
-}
-export function setModelDropdownList(v: HTMLElement | null): void {
-	modelDropdownList = v;
-}
 export function setSelectedModelId(v: string): void {
 	selectedModelId = v;
 	// Store signal is now owned by model-store.ts; don't overwrite here.
-}
-export function setModelIdx(v: number): void {
-	modelIdx = v;
-}
-export function setNodeCombo(v: HTMLElement | null): void {
-	nodeCombo = v;
-}
-export function setNodeComboBtn(v: HTMLElement | null): void {
-	nodeComboBtn = v;
-}
-export function setNodeComboLabel(v: HTMLElement | null): void {
-	nodeComboLabel = v;
-}
-export function setNodeDropdown(v: HTMLElement | null): void {
-	nodeDropdown = v;
-}
-export function setNodeDropdownList(v: HTMLElement | null): void {
-	nodeDropdownList = v;
-}
-export function setProjectCombo(v: HTMLElement | null): void {
-	projectCombo = v;
-}
-export function setProjectComboBtn(v: HTMLElement | null): void {
-	projectComboBtn = v;
-}
-export function setProjectComboLabel(v: HTMLElement | null): void {
-	projectComboLabel = v;
-}
-export function setProjectDropdown(v: HTMLElement | null): void {
-	projectDropdown = v;
-}
-export function setProjectDropdownList(v: HTMLElement | null): void {
-	projectDropdownList = v;
-}
-export function setSandboxToggleBtn(v: HTMLButtonElement | null): void {
-	sandboxToggleBtn = v;
-}
-export function setSandboxLabel(v: HTMLElement | null): void {
-	sandboxLabel = v;
 }
 export function setSessionSandboxEnabled(v: boolean): void {
 	sessionSandboxEnabled = v;
@@ -253,15 +169,6 @@ export function setSessionSandboxImage(v: string | null): void {
 }
 export function setSessionSandboxBackend(v: string | null): void {
 	sessionSandboxBackend = v;
-}
-export function setSandboxImageBtn(v: HTMLButtonElement | null): void {
-	sandboxImageBtn = v;
-}
-export function setSandboxImageDropdown(v: HTMLElement | null): void {
-	sandboxImageDropdown = v;
-}
-export function setSandboxImageLabel(v: HTMLElement | null): void {
-	sandboxImageLabel = v;
 }
 export function setChatMsgBox(v: HTMLElement | null): void {
 	chatMsgBox = v;

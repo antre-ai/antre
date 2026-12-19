@@ -267,6 +267,8 @@ export function OptionList<Value extends string = string>({
 						autoComplete="off"
 						spellcheck={false}
 						placeholder={searchLabel}
+						// The list is as wide as its options, which may all be shorter than this text.
+						size={Math.max(20, searchLabel.length)}
 						value={query}
 						onInput={(event) => search(targetValue(event))}
 					/>

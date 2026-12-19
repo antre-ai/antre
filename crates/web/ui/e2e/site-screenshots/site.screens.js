@@ -112,7 +112,7 @@ async function settle(page) {
 	await page.evaluate(() => document.fonts.ready);
 	await page.waitForTimeout(800);
 	await page.evaluate(() => {
-		const label = document.getElementById("modelComboLabel");
+		const label = document.querySelector("#modelComboBtn .an-chip__label");
 		if (label) label.textContent = "qwen3-coder · local";
 		for (const input of document.querySelectorAll("input")) {
 			if (/^(\/private|\/tmp|\/home|\/Users)\//.test(input.value)) input.value = "~/.antre/sandbox/home";

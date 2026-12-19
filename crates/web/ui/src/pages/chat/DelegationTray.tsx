@@ -1,6 +1,13 @@
 // ── Background tasks: a chip beside the run status ──────────
 
 import { useEffect, useState } from "preact/hooks";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { CodeBlock } from "../../components/ui/CodeBlock";
+import { Dialog } from "../../components/ui/Dialog";
+import { List, ListRow } from "../../components/ui/List";
+import { Notice } from "../../components/ui/Notice";
+import { Loading } from "../../components/ui/States";
 import { useTranslation } from "../../i18n";
 import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
@@ -17,34 +24,43 @@ import {
 	watchDelegatedTasks,
 } from "./delegation";
 import { FinishedFold } from "./FinishedFold";
+import { TrayButton } from "./TrayButton";
+import { TASK_TONES } from "./task-tones";
 
 const TRANSCRIPT_REFRESH_MS = 3000;
+
+interface StepCodeProps {
+	label: string;
+	text: string;
+	failed?: boolean;
+}
+
+function StepCode({ label, text, failed }: StepCodeProps) {
+	return (
+		<div className="flex flex-col gap-1">
+			<div className={`text-xs ${failed ? "text-state-error" : "text-ink-muted"}`}>{label}</div>
+			<CodeBlock label={label} text={text} wrap copy={false} />
+		</div>
+	);
+}
 
 function StepLine({ step }: { step: TranscriptEvent }) {
 	const { t } = useTranslation("chat");
 	switch (step.kind) {
 		case "tool_call":
-			return (
-				<div className="delegation-step">
-					<span className="delegation-step-kind">{t("delegation.stepCall", { name: step.name })}</span>
-					<code className="delegation-step-body">{step.arguments}</code>
-				</div>
-			);
+			return <StepCode label={t("delegation.stepCall", { name: step.name })} text={step.arguments} />;
 		case "tool_result":
 			return (
-				<div className={`delegation-step${step.success ? "" : " failed"}`}>
-					<span className="delegation-step-kind">
-						{step.success
-							? t("delegation.stepOk", { name: step.name })
-							: t("delegation.stepFailed", { name: step.name })}
-					</span>
-					<code className="delegation-step-body">{step.summary}</code>
-				</div>
+				<StepCode
+					label={t(step.success ? "delegation.stepOk" : "delegation.stepFailed", { name: step.name })}
+					text={step.summary}
+					failed={!step.success}
+				/>
 			);
 		case "text":
-			return <div className="delegation-step delegation-step-text">{step.text}</div>;
+			return <div className="whitespace-pre-wrap">{step.text}</div>;
 		default:
-			return <div className="delegation-step delegation-step-note">{step.text}</div>;
+			return <div className="text-ink-muted">{step.text}</div>;
 	}
 }
 
@@ -72,30 +88,20 @@ function TranscriptDialog({ taskId, onClose }: TranscriptDialogProps) {
 		};
 	}, [taskId, running]);
 	return (
-		<div className="provider-modal-backdrop" role="dialog" aria-modal="true" aria-label={t("delegation.transcript")}>
-			<div className="provider-modal delegation-dialog">
-				<div className="provider-modal-header">
-					<div className="provider-item-name truncate">{detail?.task.task ?? t("delegation.transcript")}</div>
-					<button type="button" className="an-btn an-btn--sm" onClick={onClose}>
-						{t("delegation.close")}
-					</button>
-				</div>
-				<div className="provider-modal-body delegation-dialog-body">
-					{detail === null ? (
-						<div className="text-xs text-ink-muted">{t("delegation.loading")}</div>
+		<Dialog open onClose={onClose} title={t("delegation.transcript")} subtitle={detail?.task.task} size="lg">
+			{detail === null ? (
+				<Loading label={t("delegation.loading")} />
+			) : (
+				<>
+					{detail.transcript.length === 0 ? (
+						<div className="text-ink-muted">{t("delegation.noSteps")}</div>
 					) : (
-						<>
-							{detail.transcript.length === 0 ? (
-								<div className="text-xs text-ink-muted">{t("delegation.noSteps")}</div>
-							) : (
-								detail.transcript.map((step) => <StepLine key={step.seq} step={step} />)
-							)}
-							{detail.task.error ? <div className="delegation-error">{detail.task.error}</div> : null}
-						</>
+						detail.transcript.map((step) => <StepLine key={step.seq} step={step} />)
 					)}
-				</div>
-			</div>
-		</div>
+					{detail.task.error ? <Notice tone="error">{detail.task.error}</Notice> : null}
+				</>
+			)}
+		</Dialog>
 	);
 }
 
@@ -110,41 +116,49 @@ function TaskRow({ task, onOpen }: { task: DelegatedTask; onOpen: (id: string) =
 	};
 	const canRerun = task.resumable && (task.status === "failed" || task.status === "cancelled");
 	return (
-		<div className="delegation-row" data-task-id={task.task_id} data-status={task.status}>
-			<span className={`delegation-status delegation-status-${task.status}`}>
-				{t(`delegation.status.${task.status}`)}
-			</span>
-			<span className="delegation-task" title={task.task}>
-				{task.task}
-			</span>
-			{task.attempts > 1 ? (
-				<span className="delegation-meta">{t("delegation.attempt", { count: task.attempts })}</span>
-			) : null}
-			<span className="delegation-meta">{task.model}</span>
-			<button type="button" className="queued-action" onClick={() => onOpen(task.task_id)}>
-				{t("delegation.transcript")}
-			</button>
-			{task.status === "running" ? (
-				<button
-					type="button"
-					className="queued-action"
-					disabled={busy}
-					onClick={() => void act(() => cancelTask(task.task_id), t("delegation.cancelFailed"))}
-				>
-					{t("delegation.cancel")}
-				</button>
-			) : null}
-			{canRerun ? (
-				<button
-					type="button"
-					className="queued-action"
-					disabled={busy}
-					onClick={() => void act(() => rerunTask(task.task_id), t("delegation.rerunFailed"))}
-				>
-					{t("delegation.rerun")}
-				</button>
-			) : null}
-		</div>
+		<ListRow
+			data-task-id={task.task_id}
+			data-status={task.status}
+			title={
+				<span className="line-clamp-2" title={task.task}>
+					{task.task}
+				</span>
+			}
+			badges={<Badge tone={TASK_TONES[task.status]}>{t(`delegation.status.${task.status}`)}</Badge>}
+			meta={
+				<span className="flex flex-wrap gap-x-2">
+					{task.attempts > 1 ? <span>{t("delegation.attempt", { count: task.attempts })}</span> : null}
+					<span>{task.model}</span>
+				</span>
+			}
+			actions={
+				<>
+					<Button variant="ghost" size="sm" onClick={() => onOpen(task.task_id)}>
+						{t("delegation.transcript")}
+					</Button>
+					{task.status === "running" ? (
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => void act(() => cancelTask(task.task_id), t("delegation.cancelFailed"))}
+						>
+							{t("delegation.cancel")}
+						</Button>
+					) : null}
+					{canRerun ? (
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => void act(() => rerunTask(task.task_id), t("delegation.rerunFailed"))}
+						>
+							{t("delegation.rerun")}
+						</Button>
+					) : null}
+				</>
+			}
+		/>
 	);
 }
 
@@ -166,27 +180,18 @@ export function DelegationTray() {
 	const running = active.length;
 	const row = (task: (typeof tasks)[number]) => <TaskRow key={task.task_id} task={task} onOpen={setOpenTask} />;
 	return (
-		<div className="shell-task-chip" data-testid="delegation-tray" data-running={running > 0}>
-			<button
-				type="button"
-				className="shell-task-chip-btn"
-				aria-expanded={expanded}
-				onClick={() => setExpanded(!expanded)}
-			>
-				<span className="an-i an-i--sm an-i-agent" aria-hidden="true" />
-				<span>
-					{running > 0
-						? t("delegation.summaryRunning", { count: running })
-						: t("delegation.summary", { count: tasks.length })}
-				</span>
-				<span className={`an-i an-i--sm ${expanded ? "an-i-chevron-down" : "an-i-chevron-right"}`} aria-hidden="true" />
-			</button>
+		<div className="task-tray" data-testid="delegation-tray" data-running={running > 0}>
+			<TrayButton icon="agent" running={running > 0} expanded={expanded} onToggle={() => setExpanded(!expanded)}>
+				{running > 0
+					? t("delegation.summaryRunning", { count: running })
+					: t("delegation.summary", { count: tasks.length })}
+			</TrayButton>
 			{expanded ? (
-				<div className="shell-task-list delegation-list">
-					{(running > 0 ? active : tasks).map(row)}
+				<div className="task-tray__list" data-testid="delegation-list">
+					<List>{(running > 0 ? active : tasks).map(row)}</List>
 					{running > 0 ? (
 						<FinishedFold count={finished.length} label={t("delegation.finished", { count: finished.length })}>
-							{finished.map(row)}
+							<List>{finished.map(row)}</List>
 						</FinishedFold>
 					) : null}
 				</div>

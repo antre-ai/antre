@@ -6,7 +6,12 @@
 // composer holds no text). Nothing typed in the composer or any other field
 // allows a command, and Enter on a focused control is that control's own.
 
-import { useEffect, useState } from "preact/hooks";
+import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
+import { RadioGroup } from "../../components/ui/Checkbox";
+import { ChipButton } from "../../components/ui/Chip";
+import { CodeBlock } from "../../components/ui/CodeBlock";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { useTranslation } from "../../i18n";
 import { switchSession } from "../../sessions";
 import {
@@ -18,20 +23,11 @@ import {
 	resolvePendingApproval,
 } from "../../stores/approval-store";
 import { sessionStore } from "../../stores/session-store";
+import { useNow } from "./use-now";
 
 function secondsLeft(expiresAtMs: number, now: number): number | null {
 	if (!expiresAtMs) return null;
 	return Math.max(0, Math.ceil((expiresAtMs - now) / 1000));
-}
-
-function useNow(active: boolean): number {
-	const [now, setNow] = useState(Date.now());
-	useEffect(() => {
-		if (!active) return;
-		const timer = setInterval(() => setNow(Date.now()), 1000);
-		return () => clearInterval(timer);
-	}, [active]);
-	return now;
 }
 
 interface ApprovalCardProps {
@@ -46,61 +42,63 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 	const expired = left === 0;
 	const disabled = approval.resolving || expired;
 	const choose = (choice: ApprovalChoice) => void resolvePendingApproval(approval.requestId, choice);
+	const entry = approval.alwaysEntry;
 	return (
-		<section
-			className={`msg approval-card${expired ? " approval-expired" : ""}`}
+		<Card
+			active
+			icon="shield"
+			title={t("approvals.requires")}
+			className="approval-card"
 			id={`approval-${approval.requestId}`}
 			data-request-id={approval.requestId}
 			aria-label={t("approvals.region")}
-		>
-			<div className="approval-label">{t("approvals.requires")}</div>
-			<code className="approval-cmd">{approval.command}</code>
-			{approval.reason ? (
-				<div className="approval-reason text-xs text-state-warn">
-					{t("permissions.flagged", { reason: approval.reason })}
-				</div>
-			) : null}
-			<div className="approval-btns">
-				<button
-					type="button"
-					className="approval-btn approval-allow"
-					disabled={disabled}
-					onClick={() => choose("once")}
-					title={primary ? t("approvals.allowOnceKey") : t("approvals.allowOnce")}
-				>
-					{t("approvals.allowOnce")}
-				</button>
-				{approval.alwaysEntry ? (
-					<button
-						type="button"
-						className="approval-btn approval-always"
+			footer={
+				<>
+					<span className="approval-countdown">
+						{expired ? t("approvals.expired") : left === null ? "" : t("approvals.secondsLeft", { count: left })}
+					</span>
+					<Button
 						disabled={disabled}
-						onClick={() => choose("always")}
-						title={
-							primary
-								? t("approvals.alwaysAllowKey", { entry: approval.alwaysEntry })
-								: t("approvals.alwaysAllowTitle", { entry: approval.alwaysEntry })
-						}
+						onClick={() => choose("deny")}
+						title={primary ? t("approvals.denyKey") : t("approvals.deny")}
 					>
-						{t("approvals.alwaysAllow")}
-					</button>
-				) : null}
-				<button
-					type="button"
-					className="approval-btn approval-deny"
-					disabled={disabled}
-					onClick={() => choose("deny")}
-					title={primary ? t("approvals.denyKey") : t("approvals.deny")}
-				>
-					{t("approvals.deny")}
-				</button>
-			</div>
+						{t("approvals.deny")}
+					</Button>
+					{entry ? (
+						<Button
+							disabled={disabled}
+							onClick={() => choose("always")}
+							title={primary ? t("approvals.alwaysAllowKey", { entry }) : t("approvals.alwaysAllowTitle", { entry })}
+						>
+							{t("approvals.alwaysAllow")}
+						</Button>
+					) : null}
+					<Button
+						variant="primary"
+						disabled={disabled}
+						onClick={() => choose("once")}
+						title={primary ? t("approvals.allowOnceKey") : t("approvals.allowOnce")}
+					>
+						{t("approvals.allowOnce")}
+					</Button>
+				</>
+			}
+		>
+			<CodeBlock
+				label={t("shellTasks.command")}
+				text={approval.command}
+				wrap
+				copy={false}
+				className="approval-cmd max-h-[30dvh]"
+			/>
+			{approval.reason ? (
+				<Notice compact tone="warn" className="approval-reason">
+					{t("permissions.flagged", { reason: approval.reason })}
+				</Notice>
+			) : null}
 			<AlwaysScope approval={approval} disabled={disabled} />
-			<div className="approval-countdown">
-				{expired ? t("approvals.expired") : left === null ? "" : t("approvals.secondsLeft", { count: left })}
-			</div>
-			{approval.error ? <div className="approval-status text-state-error">{approval.error}</div> : null}
-		</section>
+			{approval.error ? <FormMessage error={approval.error} /> : null}
+		</Card>
 	);
 }
 
@@ -112,24 +110,20 @@ interface AlwaysScopeProps {
 /** Which allowlist entry "Always allow" stores, when wider patterns are offered. */
 function AlwaysScope({ approval, disabled }: AlwaysScopeProps) {
 	const { t } = useTranslation("chat");
-	if (approval.alwaysOptions.length < 2) return null;
+	const { alwaysOptions, alwaysEntry } = approval;
+	if (alwaysOptions.length < 2) return null;
 	return (
-		<fieldset className="approval-scope flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mt-1 border-0 p-0">
-			<legend className="text-ink-muted float-left mr-2">{t("approvals.alwaysScope")}</legend>
-			{approval.alwaysOptions.map((option, index) => (
-				<label key={option} className="inline-flex items-center gap-1 cursor-pointer">
-					<input
-						type="radio"
-						name={`approval-scope-${approval.requestId}`}
-						value={option}
-						checked={approval.alwaysEntry === option}
-						disabled={disabled}
-						onChange={() => chooseAlwaysEntry(approval.requestId, option)}
-					/>
-					{index === 0 ? <span>{t("approvals.alwaysExact")}</span> : <code>{option}</code>}
-				</label>
-			))}
-		</fieldset>
+		<RadioGroup
+			inline
+			label={t("approvals.alwaysScope")}
+			value={alwaysEntry ?? alwaysOptions[0]}
+			onChange={(option) => chooseAlwaysEntry(approval.requestId, option)}
+			disabled={disabled}
+			options={alwaysOptions.map((option, index) => ({
+				value: option,
+				label: index === 0 ? t("approvals.alwaysExact") : <code className="an-mono">{option}</code>,
+			}))}
+		/>
 	);
 }
 
@@ -181,7 +175,7 @@ export function ApprovalDock() {
 	const now = useNow(approvals.length > 0);
 	if (approvals.length === 0) return null;
 	return (
-		<div className="approval-dock flex flex-col gap-2 px-4 pt-2" aria-live="polite">
+		<div className="approval-dock composer-dock" aria-live="polite">
 			{approvals.map((approval, index) => (
 				<ApprovalCard key={approval.requestId} approval={approval} now={now} primary={index === 0} />
 			))}
@@ -198,15 +192,15 @@ export function ApprovalsBadge() {
 	const target = elsewhere[0].sessionKey as string;
 	const label = t("approvals.waiting", { count: elsewhere.length });
 	return (
-		<button
-			type="button"
-			className="approvals-badge text-xs border border-state-warn text-state-warn px-2 py-1 rounded-md bg-transparent cursor-pointer inline-flex items-center gap-1"
+		<ChipButton
+			look="warn"
+			icon="lock"
+			label={label}
 			title={t("approvals.waitingElsewhere", { label })}
-			aria-label={label}
+			data-testid="approvals-badge"
 			onClick={() => switchSession(target)}
 		>
-			<span className="icon icon-md icon-lock shrink-0" />
-			<span>{elsewhere.length}</span>
-		</button>
+			{elsewhere.length}
+		</ChipButton>
 	);
 }

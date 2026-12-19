@@ -134,8 +134,8 @@ test.describe("Chat layout — sandbox availability", () => {
 		await waitForWsConnected(page);
 		await waitForSessionReady(page);
 
-		await expect(page.locator("#sandboxLabel")).toHaveText("direct");
-		await expect(page.locator("#sandboxImageLabel")).toHaveText("unavailable");
+		await expect(page.locator("#sandboxToggle")).toHaveText("direct");
+		await expect(page.locator("#sandboxImageBtn")).toHaveText("unavailable");
 		await expect(page.locator("#sandboxToggle")).toBeDisabled();
 		await expect(page.locator("#sandboxImageBtn")).toBeDisabled();
 
@@ -156,9 +156,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		await waitForWsConnected(page);
 		const toggle = page.locator(".chat-toolbar #sandboxToggle");
 		await expect(toggle).toBeVisible();
-		await expect(toggle).toHaveClass(/header-chip/);
 		await expect(page.locator(".chat-toolbar #sandboxImageBtn")).toBeAttached();
-		await expect(page.locator(".chat-toolbar #sandboxImageBtn")).toHaveClass(/header-chip/);
 		await expect(page.locator("#chatComposer #sandboxToggle")).toHaveCount(0);
 		await expect(page.locator("#chatComposer #sandboxImageBtn")).toHaveCount(0);
 		// The chips follow the branch chip mount, not the composer tools.
@@ -224,7 +222,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		expect(sizes.composerPadding).toBe("12px");
 		expect(sizes.sendSize).toEqual([34, 34]);
 		expect(sizes.sendRadius).toBe("999px");
-		expect(sizes.attachSize).toEqual([34, 28]);
+		expect(sizes.attachSize).toEqual([28, 28]);
 		expect(sizes.modelHeight).toBe(26);
 		expect(sizes.inputFont).toEqual(["15px", "23px"]);
 		expect(pageErrors).toEqual([]);
@@ -304,10 +302,11 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		const pageErrors = watchPageErrors(page);
 
 		await page.evaluate(() => {
-			var modelLabel = document.getElementById("modelComboLabel");
-			if (modelLabel) modelLabel.textContent = "anthropic/claude-sonnet-with-a-very-long-display-name";
-			var sandboxImageLabel = document.getElementById("sandboxImageLabel");
-			if (sandboxImageLabel) sandboxImageLabel.textContent = "ubuntu:25.10-with-extra-packages";
+			const write = (id, text) => {
+				document.getElementById(id).querySelector("span:not([aria-hidden])").textContent = text;
+			};
+			write("modelComboBtn", "anthropic/claude-sonnet-with-a-very-long-display-name");
+			write("sandboxImageBtn", "ubuntu:25.10-with-extra-packages");
 		});
 
 		for (const width of [1055, 1000, 900, 800]) {

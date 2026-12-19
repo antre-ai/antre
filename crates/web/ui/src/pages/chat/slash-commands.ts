@@ -1,4 +1,4 @@
-// ── Slash command UI ─────────────────────────────────────────
+// ── Slash commands ───────────────────────────────────────────
 
 import { chatAddMsg, updateCommandInputUI } from "../../chat-ui";
 import { isTouch } from "../../components/ui/viewport";
@@ -8,11 +8,9 @@ import { t } from "../../i18n";
 import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
 import { modeText } from "../agents/built-in-text";
-import { type ContextData, renderContextCard } from "./context-card";
-import { customCommands, refreshCustomCommands } from "./custom-commands";
+import { addContextCard, type ContextData } from "./ContextCard";
 import { runGoalCommand } from "./goal";
 import { runLoopCommand } from "./loop";
-import { type ModelCompletion, modelCompletions } from "./model-completion";
 import { askSideQuestion, SIDE_QUESTIONS_PANE } from "./panes/session/side-questions";
 import { openPane } from "./panes/store";
 import { runEffortCommand, runModelCommand, runUsageCommand } from "./slash-model";
@@ -219,228 +217,8 @@ export const slashCommands: SlashCommand[] = [
 	},
 ];
 
-/** A slash menu row: a built-in command or a custom one from a command file. */
-interface SlashMenuEntry {
-	name: string;
-	description: string;
-	args?: string;
-	/** A completed argument: the whole command it makes. */
-	completion?: ModelCompletion;
-}
-
-let slashMenuEl: HTMLDivElement | null = null;
-let slashMenuIdx = 0;
-let slashMenuItems: SlashMenuEntry[] = [];
-let sendChatFn: (() => void) | null = null;
-
-/** Called by ChatPage to wire up the sendChat callback for slash menu selection. */
-export function setSendChatFn(fn: () => void): void {
-	sendChatFn = fn;
-}
-
-// ── Style injection ─────────────────────────────────────────
-
-export function slashInjectStyles(): void {
-	if (document.getElementById("slashMenuStyles")) return;
-	const s = document.createElement("style");
-	s.id = "slashMenuStyles";
-	s.textContent =
-		".ctx-card{background:var(--raised);border:1px solid var(--line);border-radius:var(--corner-m);align-self:center;max-width:520px;width:100%;padding:0;font-size:.8rem;line-height:1.55;animation:.2s ease-out msg-in;overflow:hidden;flex-shrink:0}" +
-		".ctx-header{background:var(--raised-2);padding:10px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}" +
-		".ctx-header svg,.ctx-header .icon{flex-shrink:0;opacity:.7}" +
-		".ctx-header-title{font-weight:600;font-size:.85rem;color:var(--ink)}" +
-		".ctx-section{padding:10px 16px;border-bottom:1px solid var(--line)}" +
-		".ctx-section:last-child{border-bottom:none}" +
-		".ctx-section-title{font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);margin-bottom:6px}" +
-		".ctx-row{display:flex;gap:8px;padding:2px 0;align-items:baseline}" +
-		".ctx-label{color:var(--ink-muted);min-width:80px;flex-shrink:0;font-size:.78rem}" +
-		".ctx-value{color:var(--ink);overflow-wrap:anywhere;min-width:0;font-size:.78rem}" +
-		".ctx-value.mono{font-family:var(--font-code);font-size:.74rem}" +
-		".ctx-tag{display:inline-flex;align-items:center;gap:4px;background:var(--raised-2);border:1px solid var(--line);border-radius:var(--corner-s);padding:2px 8px;font-size:.72rem;color:var(--ink);margin:2px 2px 2px 0}" +
-		".ctx-tag .ctx-tag-dot{width:6px;height:6px;border-radius:50%;background:var(--lake);flex-shrink:0}" +
-		".ctx-file{font-family:var(--font-code);font-size:.72rem;color:var(--ink-muted);padding:3px 0;display:flex;justify-content:space-between;gap:12px}" +
-		".ctx-file-path{color:var(--ink);word-break:break-all}" +
-		".ctx-file-size{flex-shrink:0;opacity:.7}" +
-		".ctx-empty{color:var(--ink-muted);font-style:italic;font-size:.78rem;padding:2px 0}" +
-		".ctx-warning{background:var(--state-warn-wash,rgba(234,179,8,.15));border:1px solid var(--state-warn,rgba(234,179,8,.3));border-radius:var(--corner-s);padding:8px 12px;margin:8px 12px;font-size:.78rem;color:var(--ink);display:flex;align-items:center;gap:8px}" +
-		".ctx-warning svg,.ctx-warning .icon{flex-shrink:0;color:var(--state-warn,#eab308)}" +
-		".ctx-disabled{color:var(--ink-muted);font-style:italic;font-size:.78rem;padding:2px 0;background:var(--state-warn-wash,rgba(234,179,8,.1));border-radius:var(--corner-s);padding:6px 10px;border-left:3px solid var(--state-warn,#eab308)}";
-	document.head.appendChild(s);
-}
-
-// ── Menu display ────────────────────────────────────────────
-
 export function isBuiltinSlashCommand(name: string): boolean {
 	return slashCommands.some((command) => command.name === name);
-}
-
-/** Built-in commands, then custom ones whose name no built-in takes. */
-function menuEntries(): SlashMenuEntry[] {
-	const custom = customCommands()
-		.filter((command) => !isBuiltinSlashCommand(command.name))
-		.map((command) => ({
-			name: command.name,
-			description: command.description ? `${command.description} (${command.source})` : `(${command.source})`,
-			args: command.argumentHint,
-		}));
-	return [...slashCommands, ...custom];
-}
-
-export function slashShowMenu(filter: string): void {
-	const matches = menuEntries().filter((c) => `/${c.name}`.indexOf(filter) === 0);
-	showMenuEntries(matches, 0);
-}
-
-/** `active` is -1 when nothing is preselected, so Enter sends what was typed. */
-function showMenuEntries(matches: SlashMenuEntry[], active: number): void {
-	if (matches.length === 0) {
-		slashHideMenu();
-		return;
-	}
-	slashMenuItems = matches;
-	slashMenuIdx = active;
-
-	if (!slashMenuEl) {
-		slashMenuEl = document.createElement("div");
-		slashMenuEl.className = "slash-menu";
-	}
-	while (slashMenuEl.firstChild) slashMenuEl.removeChild(slashMenuEl.firstChild);
-	matches.forEach((cmd, i) => {
-		const item = document.createElement("div");
-		item.className = `slash-menu-item${i === active ? " active" : ""}`;
-		const nameSpan = document.createElement("span");
-		nameSpan.className = "slash-name";
-		nameSpan.textContent = cmd.completion ? cmd.name : `/${cmd.name}`;
-		const descSpan = document.createElement("span");
-		descSpan.className = "slash-desc";
-		descSpan.textContent = cmd.description;
-		item.appendChild(nameSpan);
-		if (cmd.args) {
-			const argsSpan = document.createElement("span");
-			argsSpan.className = "slash-args text-ink-muted font-code text-xs";
-			argsSpan.textContent = cmd.args;
-			item.appendChild(argsSpan);
-		}
-		item.appendChild(descSpan);
-		item.addEventListener("mousedown", (e: MouseEvent) => {
-			e.preventDefault();
-			slashSelectItem(i);
-		});
-		slashMenuEl?.appendChild(item);
-	});
-
-	const inputWrap = S.chatInput?.parentElement;
-	if (inputWrap && !slashMenuEl.parentElement) {
-		inputWrap.classList.add("relative");
-		inputWrap.appendChild(slashMenuEl);
-	}
-}
-
-export function slashHideMenu(): void {
-	if (slashMenuEl?.parentElement) {
-		slashMenuEl.parentElement.removeChild(slashMenuEl);
-	}
-	slashMenuItems = [];
-	slashMenuIdx = 0;
-}
-
-/**
- * Put the command in the composer. `run` sends it at once when it takes no
- * arguments or was typed in full; otherwise it waits for its arguments.
- */
-export function slashSelectItem(idx: number, run = false): void {
-	const cmd = slashMenuItems[idx];
-	if (!cmd) return;
-	const input = S.chatInput as HTMLTextAreaElement;
-	if (cmd.completion) {
-		applyCompletion(input, cmd.completion, run);
-		return;
-	}
-	const typedInFull = input.value.trim() === `/${cmd.name}`;
-	slashHideMenu();
-	if (run && (!cmd.args || typedInFull)) {
-		input.value = `/${cmd.name}`;
-		sendChatFn?.();
-		return;
-	}
-	input.value = `/${cmd.name} `;
-	input.focus();
-	input.setSelectionRange(input.value.length, input.value.length);
-}
-
-function applyCompletion(input: HTMLTextAreaElement, completion: ModelCompletion, run: boolean): void {
-	slashHideMenu();
-	input.value = completion.insert;
-	if (run && !completion.more) {
-		sendChatFn?.();
-		return;
-	}
-	if (completion.more) input.value += " ";
-	input.focus();
-	input.setSelectionRange(input.value.length, input.value.length);
-	if (completion.more) slashHandleInput();
-}
-
-export function slashHandleInput(): void {
-	const val = (S.chatInput as HTMLTextAreaElement).value;
-	if (val.startsWith("/model ") && !val.includes("\n")) {
-		const rows = modelCompletions(val.slice("/model ".length));
-		showMenuEntries(
-			rows.map((row) => ({ name: row.name, description: row.description, completion: row })),
-			-1,
-		);
-		return;
-	}
-	if (val.indexOf("/") === 0 && val.indexOf(" ") === -1) {
-		slashShowMenu(val);
-		// Command files change on disk: list them again when a command starts.
-		if (val === "/") {
-			const typed = val;
-			void refreshCustomCommands(S.activeSessionKey).then(() => {
-				const current = (S.chatInput as HTMLTextAreaElement | null)?.value || "";
-				if (current.startsWith(typed) && current.indexOf(" ") === -1) slashShowMenu(current);
-			});
-		}
-	} else {
-		slashHideMenu();
-	}
-}
-
-export function slashHandleKeydown(e: KeyboardEvent): boolean {
-	if (!slashMenuEl?.parentElement || slashMenuItems.length === 0) return false;
-	if (e.key === "ArrowUp") {
-		e.preventDefault();
-		slashMenuIdx = (Math.max(slashMenuIdx, 0) - 1 + slashMenuItems.length) % slashMenuItems.length;
-		slashUpdateActive();
-		return true;
-	}
-	if (e.key === "ArrowDown") {
-		e.preventDefault();
-		slashMenuIdx = (slashMenuIdx + 1) % slashMenuItems.length;
-		slashUpdateActive();
-		return true;
-	}
-	if (e.key === "Enter" && slashMenuIdx < 0) return false;
-	if (e.key === "Enter" || e.key === "Tab") {
-		e.preventDefault();
-		slashSelectItem(Math.max(slashMenuIdx, 0), e.key === "Enter");
-		return true;
-	}
-	if (e.key === "Escape") {
-		e.preventDefault();
-		slashHideMenu();
-		return true;
-	}
-	return false;
-}
-
-export function slashUpdateActive(): void {
-	if (!slashMenuEl) return;
-	const items = slashMenuEl.querySelectorAll(".slash-menu-item");
-	items.forEach((el, i) => {
-		el.classList.toggle("active", i === slashMenuIdx);
-		if (i === slashMenuIdx) el.scrollIntoView({ block: "nearest" });
-	});
 }
 
 export function parseSlashCommand(text: string): ParsedSlash | null {
@@ -673,7 +451,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {
 				try {
-					renderContextCard(res.payload as ContextData);
+					addContextCard(res.payload as ContextData);
 				} catch (err: unknown) {
 					const message = err instanceof Error ? err.message : t("chat:slash.renderUnknown");
 					chatAddMsg("error", t("chat:slash.renderError", { error: message }));

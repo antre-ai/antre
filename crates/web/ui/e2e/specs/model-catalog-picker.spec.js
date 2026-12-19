@@ -76,25 +76,23 @@ test.describe("model picker catalog details", () => {
 		);
 
 		await page.locator("#modelComboBtn").click();
-		const items = page.locator("#modelDropdownList .model-dropdown-item[data-model-id]");
+		const items = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true }).getByRole("option");
 		await expect(items).toHaveCount(4);
 
 		const glm = items.filter({ hasText: "GLM 4.6 Air" });
-		await expect(glm.locator(".model-item-wire-id")).toHaveText("glm-4.6-air-0925");
-		await expect(glm.locator(".model-item-context")).toHaveText("?");
-		await expect(glm.locator(".model-item-context")).toHaveAttribute("title", "context window unknown");
+		await expect(glm.getByText("glm-4.6-air-0925", { exact: true })).toBeVisible();
+		await expect(glm.getByTitle("context window unknown", { exact: true })).toHaveText("?");
 
 		const opus = items.filter({ hasText: "Claude Opus 5.5" });
-		await expect(opus.locator(".model-item-context")).toHaveText("1M");
+		await expect(opus.getByText("1M", { exact: true })).toBeVisible();
 
 		const mini = items.filter({ hasText: "GPT-5 Mini" });
-		await expect(mini.locator(".model-item-context")).toHaveText("400K");
-		await expect(mini.locator(".model-item-deprecated")).toHaveText("deprecated");
-		await expect(mini.locator(".model-item-deprecated")).toHaveAttribute("title", "retires 2026-12-11");
+		await expect(mini.getByText("400K", { exact: true })).toBeVisible();
+		await expect(mini.getByTitle("retires 2026-12-11", { exact: true })).toHaveText("deprecated");
 
 		// A name equal to the wire id is not repeated on a second line.
 		const plain = items.filter({ hasText: "plain" });
-		await expect(plain.locator(".model-item-wire-id")).toHaveCount(0);
+		await expect(plain.getByText("plain", { exact: true })).toHaveCount(1);
 
 		expect(pageErrors).toEqual([]);
 	});

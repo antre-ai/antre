@@ -347,9 +347,7 @@ test.describe("Command palette", () => {
 		await expect(page.locator("#newChatKbd")).toBeHidden();
 		await page.locator("#commandPaletteBtn").hover();
 		await expect(kbd).toBeVisible();
-		const text = await kbd.textContent();
-		// Should be either ⌘+K or Ctrl+K
-		expect(text === "\u2318+K" || text === "Ctrl+K").toBeTruthy();
+		await expect(kbd).toHaveText(/^(\u2318K|Ctrl\+K)$/);
 
 		expect(pageErrors).toEqual([]);
 	});

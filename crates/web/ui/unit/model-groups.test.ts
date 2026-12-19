@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { COLLAPSE_AT, groupModels, isGroupOpen } from "../src/model-groups";
+import { groupModels } from "../src/model-groups";
 import type { ModelInfo } from "../src/types/model";
 
 function model(id: string, provider: string, extra: Partial<ModelInfo> = {}): ModelInfo {
@@ -18,9 +18,6 @@ function model(id: string, provider: string, extra: Partial<ModelInfo> = {}): Mo
 	};
 }
 
-const names: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI" };
-const providerName = (provider: string) => names[provider] || provider;
-
 const models = [
 	model("anthropic::claude-opus", "anthropic", { preferred: true }),
 	model("openai::gpt-5", "openai"),
@@ -31,7 +28,7 @@ const models = [
 
 describe("groupModels", () => {
 	test("pins starred models once and keeps provider order", () => {
-		const { starred, groups } = groupModels(models, "", providerName);
+		const { starred, groups } = groupModels(models);
 		assert.deepEqual(
 			starred.map((m) => m.id),
 			["anthropic::claude-opus", "openai::gpt-5-star"],
@@ -45,42 +42,11 @@ describe("groupModels", () => {
 		);
 	});
 
-	test("search matches every word across name, id and provider name", () => {
-		const { starred, groups } = groupModels(models, "OpenAI mini", providerName);
-		assert.equal(starred.length, 0);
-		assert.deepEqual(
-			groups.flatMap((g) => g.models.map((m) => m.id)),
-			["openai::gpt-5-mini"],
-		);
-		assert.equal(groupModels(models, "nothing-like-this", providerName).groups.length, 0);
-	});
-
 	test("hidden models are left out", () => {
-		const { groups } = groupModels(models, "", providerName, (m) => m.provider === "openai");
+		const { groups } = groupModels(models, (m) => m.provider === "openai");
 		assert.deepEqual(
 			groups.map((g) => g.provider),
 			["anthropic"],
 		);
-	});
-});
-
-describe("isGroupOpen", () => {
-	const big = {
-		provider: "openai",
-		models: Array.from({ length: COLLAPSE_AT + 1 }, (_, i) => model(`openai::m${i}`, "openai")),
-		unavailable: 0,
-	};
-	const small = { provider: "anthropic", models: [model("anthropic::a", "anthropic")], unavailable: 0 };
-
-	test("small sections are open, large ones collapsed", () => {
-		assert.equal(isGroupOpen(small, "", ""), true);
-		assert.equal(isGroupOpen(big, "", ""), false);
-	});
-
-	test("searching, holding the current model or a user toggle opens a large section", () => {
-		assert.equal(isGroupOpen(big, "m3", ""), true);
-		assert.equal(isGroupOpen(big, "", "openai::m2"), true);
-		assert.equal(isGroupOpen(big, "", "", true), true);
-		assert.equal(isGroupOpen(small, "", "", false), false);
 	});
 });

@@ -1,531 +1,46 @@
-// ── Chat page (Preact + JSX) ────────────────────────────────────────
-// This is a TypeScript/JSX conversion of page-chat.js. The page is
-// heavily imperative (DOM manipulation + registerPrefix router pattern)
-// so the conversion preserves that style while adding types.
+// ── Chat page ────────────────────────────────────────────────
+//
+// `ChatLayout` draws the page; this file opens it on a session, and holds the
+// keys of the composer and of the page.
 
-// NOTE: The chatPageHTML constant uses innerHTML assignment which is safe
-// because it is a compile-time static string with no user input interpolated.
-// The original JS file documents this explicitly. The eslint-disable comment
-// is preserved from the original source.
-
+import { effect, untracked } from "@preact/signals";
 import { render } from "preact";
-import { chatAddMsg, hideNewContentIndicator, isChatAtBottom, setComposerStopButton } from "../chat-ui";
-import { SessionHeader } from "../components/SessionHeader";
+import { hideNewContentIndicator, isChatAtBottom, setComposerStopButton, updateCommandInputUI } from "../chat-ui";
 import { hasOpenLayer } from "../components/ui/layers";
 import type { MenuItem } from "../components/ui/Menu";
-import { bindFastModeToggle, unbindFastModeToggle } from "../fast-mode-toggle";
-import { formatCompact, formatNumber, formatPercent } from "../format";
 import { sendRpc } from "../helpers";
-import { t, translateStaticElements } from "../i18n";
-import { initMediaDrop, teardownMediaDrop } from "../media-drop";
-import { toggleSessions } from "../mobile";
-import { bindModelComboEvents, closeModelDropdown, fetchModels, modelDisplayLabel, modelTitle } from "../models";
-import { bindNodeComboEvents, closeNodeDropdown, fetchNodes, unbindNodeEvents } from "../nodes-selector";
-import { bindProjectComboEvents, closeProjectDropdown } from "../project-combo";
+import { locale, t } from "../i18n";
+import { clearPendingAttachments } from "../media-drop";
+import { fetchModels } from "../models";
 import { fetchProjects } from "../projects";
-import { bindReasoningToggle, closeReasoningDropdown, unbindReasoningToggle } from "../reasoning-toggle";
 import { registerPrefix, sessionPath } from "../router";
 import { routes } from "../routes";
-import {
-	bindSandboxImageEvents,
-	bindSandboxToggleEvents,
-	closeSandboxImageDropdown,
-	defaultSessionSandbox,
-	updateSandboxImageUI,
-	updateSandboxUI,
-} from "../sandbox";
+import { defaultSessionSandbox, updateSandboxImageUI, updateSandboxUI } from "../sandbox";
 import { switchSession } from "../sessions";
 import * as S from "../state";
-import { copyToClipboard } from "../ui";
-import { initVadButton, initVoiceInput, teardownVoiceInput } from "../voice-input";
-import { ApprovalDock, ApprovalsBadge, handleApprovalShortcut } from "./chat/ApprovalDock";
-import { mountComposerSettings } from "./chat/ComposerSettings";
+import { initVoiceInput, teardownVoiceInput } from "../voice-input";
+import { handleApprovalShortcut } from "./chat/ApprovalDock";
+import { ChatLayout } from "./chat/ChatLayout";
+import { closeContextDialogs, openDebugContext, openFullContext } from "./chat/ContextDialogs";
 import { mountCanvas, unmountCanvas } from "./chat/canvas/mount";
-import {
-	chatAutoResize,
-	handleHistoryDown,
-	handleHistoryUp,
-	sendChat,
-	setMaybeRefreshFullContextFn,
-} from "./chat/chat-send";
+import { chatAutoResize, handleHistoryDown, handleHistoryUp, sendChat } from "./chat/chat-send";
 import { mcpToolsEnabled } from "./chat/chat-toggles";
-import { mountChatWidthToggle, unmountChatWidthToggle } from "./chat/chat-width";
 import { bindComposerDrafts } from "./chat/composer-drafts";
 import { queueModeForKey, submitComposer } from "./chat/composer-modes";
-import {
-	buildPromptMemorySummary,
-	ctxEl,
-	ctxRow,
-	ctxSection,
-	type PromptMemoryData,
-	promptMemoryDetailParts,
-	renderContextMcpSection,
-	renderContextProjectSection,
-	renderContextPromptMemorySection,
-	renderContextSandboxSection,
-	renderContextSessionSection,
-	renderContextSkillsSection,
-	renderContextTokensSection,
-	renderContextToolsSection,
-} from "./chat/context-card";
-import { EditDialog, reportEditError } from "./chat/EditDialog";
-import { FileMentionMenu, mentionHandleInput, mentionHandleKeydown, resetMentions } from "./chat/FileMentions";
-import { GoalBanner } from "./chat/GoalBanner";
-import { mountPermissionModePicker } from "./chat/PermissionModePicker";
-import { closePromptSearch, PromptSearch, promptSearchHandleKeydown } from "./chat/PromptSearch";
+import { reportEditError } from "./chat/EditDialog";
+import { closeMentions, mentionHandleInput } from "./chat/FileMentions";
+import { closePromptSearch, promptSearchHandleKeydown } from "./chat/PromptSearch";
 import { mountPanes, unmountPanes } from "./chat/panes/mount";
-import { QueueTray } from "./chat/QueueTray";
-import { handleQuestionShortcut, QuestionDock } from "./chat/questions/QuestionDock";
+import { handleQuestionShortcut } from "./chat/questions/QuestionDock";
 import { editPickerOpen, fetchRewindPoints } from "./chat/rewind";
-import { mountSessionAccount } from "./chat/SessionAccount";
-import { SessionWork } from "./chat/SessionWork";
-import { mountStatusLine } from "./chat/StatusLine";
-// ── Sub-module imports ──────────────────────────────────────
-import {
-	setSendChatFn,
-	slashHandleInput,
-	slashHandleKeydown,
-	slashHideMenu,
-	slashInjectStyles,
-} from "./chat/slash-commands";
+import { slashHandleInput, slashHideMenu } from "./chat/SlashMenu";
 import { keepToastsAbove } from "./chat/toast-inset";
-import { appendNode } from "./chat/transcript/actions";
 import { mountTranscript, unmountTranscript } from "./chat/transcript/Transcript";
-import { resetVoiceNote, VoiceNoteBar } from "./chat/VoiceNote";
+import { resetVoiceNote } from "./chat/VoiceNote";
 import { trackVersions } from "./chat/versions";
 
-// ── Module state ─────────────────────────────────────────────
-let contextModalsKeydownHandler: ((e: KeyboardEvent) => void) | null = null;
-
-// ── Compact card ─────────────────────────────────────────────
-
-interface CompactCardData {
-	mode?: string;
-	messageCount?: number;
-	totalTokens?: number;
-	estimatedNextInputTokens?: number;
-	contextWindow?: number;
-	contextWindowKnown?: boolean;
-	compactionTotalTokens?: number;
-	compactionInputTokens?: number;
-	compactionOutputTokens?: number;
-	settingsHint?: string;
-	fallbackReason?: string;
-	summaryModel?: string;
-}
-
-const COMPACTION_MODE_LABELS: Record<string, string> = {
-	deterministic: "chat:page.compaction.deterministic",
-	recency_preserving: "chat:page.compaction.recency",
-	structured: "chat:page.compaction.structured",
-	llm_replace: "chat:page.compaction.llmReplace",
-};
-
-function compactionModeLabel(mode: string | undefined): string {
-	if (!mode) return t("chat:page.compaction.unknown");
-	const key = COMPACTION_MODE_LABELS[mode];
-	return key ? t(key) : mode;
-}
-
-export function renderCompactCard(data: CompactCardData): void {
-	if (!S.chatMsgBox) return;
-	slashInjectStyles();
-	const card = ctxEl("div", "ctx-card");
-	const header = ctxEl("div", "ctx-header");
-	const icon = document.createElement("span");
-	icon.className = "icon icon-compress";
-	header.appendChild(icon);
-	header.appendChild(ctxEl("span", "ctx-header-title", t("chat:page.compacted")));
-	card.appendChild(header);
-	if (data.mode) {
-		const stratSec = ctxSection(t("chat:page.strategy"));
-		stratSec.appendChild(ctxRow(t("chat:ctx.row.mode"), compactionModeLabel(data.mode)));
-		if (data.summaryModel) {
-			stratSec.appendChild(ctxRow(t("chat:page.summaryModel"), data.summaryModel));
-		}
-		if (data.fallbackReason) {
-			stratSec.appendChild(ctxRow(t("chat:context.compactFallback"), data.fallbackReason));
-		}
-		const totalTokens = Number(data.compactionTotalTokens || 0);
-		if (totalTokens > 0) {
-			const inp = Number(data.compactionInputTokens || 0);
-			const outp = Number(data.compactionOutputTokens || 0);
-			stratSec.appendChild(
-				ctxRow(
-					t("chat:page.tokensUsed"),
-					t("chat:page.tokensInOut", {
-						total: formatCompact(totalTokens),
-						input: formatCompact(inp),
-						output: formatCompact(outp),
-					}),
-				),
-			);
-		} else if (!data.summaryModel) {
-			stratSec.appendChild(ctxRow(t("chat:page.tokensUsed"), t("chat:page.noLlmCall")));
-		}
-		card.appendChild(stratSec);
-	}
-	const statsSec = ctxSection(t("chat:page.before"));
-	statsSec.appendChild(ctxRow(t("chat:ctx.row.messages"), String(data.messageCount || 0)));
-	if (data.totalTokens) statsSec.appendChild(ctxRow(t("chat:slash.totalTokens"), formatCompact(data.totalTokens || 0)));
-	if (data.estimatedNextInputTokens)
-		statsSec.appendChild(ctxRow(t("chat:ctx.nextInput"), formatCompact(data.estimatedNextInputTokens), true));
-	if (data.contextWindowKnown === false) {
-		statsSec.appendChild(ctxRow(t("chat:page.contextUsage"), t("common:labels.contextUnknown")));
-	} else if (data.contextWindow) {
-		const basis = data.estimatedNextInputTokens || data.totalTokens || 0;
-		const pctUsed = formatPercent(basis / data.contextWindow);
-		statsSec.appendChild(
-			ctxRow(
-				t("chat:page.contextUsage"),
-				t("chat:ctx.pctOf", { pct: pctUsed, total: formatCompact(data.contextWindow) }),
-			),
-		);
-	}
-	card.appendChild(statsSec);
-	const afterSec = ctxSection(t("chat:page.after"));
-	const replacesAll = data.mode === "deterministic" || data.mode === "llm_replace" || !data.mode;
-	if (replacesAll) {
-		afterSec.appendChild(ctxRow(t("chat:ctx.row.messages"), t("chat:page.oneSummary")));
-		afterSec.appendChild(ctxRow(t("chat:ctx.row.status"), t("chat:page.replaced")));
-	} else {
-		afterSec.appendChild(ctxRow(t("chat:ctx.row.status"), t("chat:page.headTail")));
-	}
-	card.appendChild(afterSec);
-	if (data.settingsHint) {
-		const hintSec = ctxSection("Configure");
-		const hintRow = ctxEl("div", "ctx-value");
-		hintRow.textContent = data.settingsHint;
-		hintSec.appendChild(hintRow);
-		card.appendChild(hintSec);
-	}
-	appendNode(card);
-}
-
-// ── Debug / full context panels ──────────────────────────────
-
-interface ContextMessage {
-	role?: string;
-	content?: unknown;
-	tool_calls?: Array<{
-		id?: string;
-		function?: { name?: string; arguments?: string };
-	}>;
-	tool_call_id?: string;
-}
-
-function setDebugModalOpen(open: boolean): void {
-	const modal = S.$("debugModal") as HTMLElement | null;
-	if (!modal) return;
-	modal.classList.toggle("hidden", !open);
-}
-
-function setFullContextModalOpen(open: boolean): void {
-	const modal = S.$("fullContextModal") as HTMLElement | null;
-	if (!modal) return;
-	modal.classList.toggle("hidden", !open);
-}
-
-function refreshDebugPanel(): void {
-	const panel = S.$("debugPanel") as HTMLElement | null;
-	if (!panel) return;
-	panel.textContent = "";
-	panel.appendChild(ctxEl("div", "text-xs text-ink-muted", t("chat:slash.loadingContext")));
-	sendRpc("chat.context", {}).then((res: any) => {
-		panel.textContent = "";
-		if (!(res?.ok && res.payload)) {
-			panel.appendChild(ctxEl("div", "text-xs text-state-error", t("chat:page.contextFailed")));
-			return;
-		}
-		slashInjectStyles();
-		renderContextSessionSection(panel, res.payload);
-		renderContextProjectSection(panel, res.payload);
-		renderContextSkillsSection(panel, res.payload);
-		renderContextMcpSection(panel, res.payload);
-		renderContextToolsSection(panel, res.payload);
-		renderContextSandboxSection(panel, res.payload);
-		renderContextPromptMemorySection(panel, res.payload);
-		renderContextTokensSection(panel, res.payload);
-	});
-}
-
-function toggleDebugPanel(): void {
-	const modal = S.$("debugModal") as HTMLElement | null;
-	if (!modal) return;
-	const opening = modal.classList.contains("hidden");
-	if (!opening) {
-		setDebugModalOpen(false);
-		return;
-	}
-	setFullContextModalOpen(false);
-	setDebugModalOpen(true);
-	refreshDebugPanel();
-}
-
-// ── Full context panel ───────────────────────────────────────
-const ROLE_COLORS: Record<string, string> = {
-	system: "var(--lake)",
-	user: "var(--state-ok, #22c55e)",
-	assistant: "var(--state-info, #3b82f6)",
-	tool: "var(--ink-muted)",
-};
-
-function ctxMsgBadge(role: string): HTMLElement {
-	const color = ROLE_COLORS[role] || "var(--ink)";
-	const badge = ctxEl("span", "text-xs font-semibold uppercase px-1.5 py-0.5 rounded");
-	badge.style.cssText = `color:${color};background:color-mix(in srgb, ${color} 15%, transparent)`;
-	badge.textContent = role;
-	return badge;
-}
-
-function ctxMsgMeta(msg: ContextMessage, contentStr: string): string {
-	const parts: string[] = [];
-	const chars = contentStr ? contentStr.length : 0;
-	if (chars > 0) parts.push(`${formatNumber(chars)} chars`);
-	const toolCalls = msg.tool_calls || [];
-	if (toolCalls.length > 0) parts.push(`${toolCalls.length} tool call${toolCalls.length > 1 ? "s" : ""}`);
-	if (msg.role === "tool" && msg.tool_call_id) parts.push(`id: ${msg.tool_call_id}`);
-	return parts.join(" \u00b7 ");
-}
-
-function ctxMsgToolCall(tc: NonNullable<ContextMessage["tool_calls"]>[number]): HTMLElement {
-	const div = ctxEl("div", "mt-1 border border-line rounded-md p-2 bg-raised");
-	const hdr = ctxEl("div", "text-xs font-semibold text-ink mb-1");
-	hdr.textContent = `\ud83d\udee0 ${tc.function?.name || t("common:errors.unknown")}`;
-	if (tc.id) hdr.appendChild(ctxEl("span", "font-normal text-ink-muted ml-2", `id: ${tc.id}`));
-	div.appendChild(hdr);
-	if (tc.function?.arguments) {
-		const pre = ctxEl("pre", "text-xs font-code whitespace-pre-wrap break-words text-ink");
-		try {
-			pre.textContent = JSON.stringify(JSON.parse(tc.function.arguments), null, 2);
-		} catch {
-			pre.textContent = tc.function.arguments;
-		}
-		div.appendChild(pre);
-	}
-	return div;
-}
-
-function renderContextMessage(msg: ContextMessage, index: number): HTMLElement {
-	const wrapper = ctxEl("div", "mb-2");
-	const contentStr = typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content, null, 2);
-	const hdr = ctxEl("div", "flex items-center gap-2 cursor-pointer select-none");
-	hdr.appendChild(ctxMsgBadge(msg.role || "unknown"));
-	hdr.appendChild(ctxEl("span", "text-xs text-ink-muted", `#${index}`));
-	const meta = ctxMsgMeta(msg, contentStr);
-	if (meta) hdr.appendChild(ctxEl("span", "text-xs text-ink-muted", meta));
-	const chevron = ctxEl("span", "text-xs text-ink-muted ml-auto");
-	const startOpen = index !== 0;
-	chevron.textContent = startOpen ? "\u25bc" : "\u25b6";
-	hdr.appendChild(chevron);
-	wrapper.appendChild(hdr);
-	const body = ctxEl("div", "mt-1");
-	body.style.display = startOpen ? "block" : "none";
-	hdr.addEventListener("click", () => {
-		const open = body.style.display !== "none";
-		body.style.display = open ? "none" : "block";
-		chevron.textContent = open ? "\u25b6" : "\u25bc";
-	});
-	if (contentStr) {
-		const pre = ctxEl(
-			"pre",
-			"text-xs font-code whitespace-pre-wrap break-words bg-raised border border-line rounded-md p-2 text-ink",
-		);
-		pre.textContent = contentStr;
-		body.appendChild(pre);
-	}
-	for (const tc of msg.tool_calls || []) body.appendChild(ctxMsgToolCall(tc));
-	wrapper.appendChild(body);
-	return wrapper;
-}
-
-function buildFullContextPromptMemoryBox(pm: PromptMemoryData | null): HTMLElement | null {
-	if (!pm) return null;
-	const box = ctxEl("div", "text-xs mb-3 rounded-md border border-line bg-raised p-2 text-ink");
-	const summaryLine = ctxEl("div", "font-semibold");
-	summaryLine.textContent = t("chat:page.pmSummary", { summary: buildPromptMemorySummary(pm) });
-	box.appendChild(summaryLine);
-	const dp = promptMemoryDetailParts(pm);
-	if (dp.length > 0) box.appendChild(ctxEl("div", "mt-1 text-ink-muted", dp.join(" \u00b7 ")));
-	return box;
-}
-
-function appendFullContextWorkspaceWarnings(panel: HTMLElement, payload: any): void {
-	const wf: any[] = Array.isArray(payload.workspaceFiles) ? payload.workspaceFiles : [];
-	if (!payload.truncated || wf.length === 0) return;
-	const tf = wf.filter((f: any) => f?.truncated);
-	if (tf.length === 0) return;
-	const warning = ctxEl("div", "text-xs mb-3 rounded-md border border-line bg-raised p-2 text-ink");
-	warning.textContent = tf
-		.map((f: any) => {
-			const name = typeof f.name === "string" ? f.name : "workspace file";
-			return `${name}: ${formatNumber(Number(f.original_chars || 0))} chars, limit ${formatNumber(Number(f.limit_chars || 0))}, truncated by ${formatNumber(Number(f.truncated_chars || 0))}`;
-		})
-		.join(" | ");
-	panel.appendChild(warning);
-}
-
-function buildFullContextHeaderRow(
-	payload: any,
-	onRefresh: (btn: HTMLButtonElement) => void,
-): { headerRow: HTMLElement; copyBtn: HTMLElement; downloadBtn: HTMLElement; llmOutputBtn: HTMLElement } {
-	const headerRow = ctxEl("div", "flex items-center gap-3 mb-3");
-	const headerText = ctxEl("span", "text-xs text-ink-muted");
-	headerText.textContent = t("chat:page.fullHeader", {
-		messages: payload.messageCount,
-		prompt: formatNumber(payload.systemPromptChars),
-		total: formatNumber(payload.totalChars),
-	});
-	headerRow.appendChild(headerText);
-	const copyBtn = ctxEl("button", "provider-btn provider-btn-secondary provider-btn-sm");
-	copyBtn.textContent = t("common:actions.copy");
-	const downloadBtn = ctxEl("button", "provider-btn provider-btn-secondary provider-btn-sm");
-	downloadBtn.textContent = t("settings:files.download");
-	const llmOutputBtn = ctxEl("button", "provider-btn provider-btn-secondary provider-btn-sm");
-	llmOutputBtn.textContent = t("chat:page.llmOutput");
-	headerRow.appendChild(copyBtn);
-	headerRow.appendChild(downloadBtn);
-	headerRow.appendChild(llmOutputBtn);
-	const pm = payload.promptMemory || null;
-	if (pm?.mode === "frozen-at-session-start") {
-		const rb = ctxEl("button", "provider-btn provider-btn-secondary provider-btn-sm") as HTMLButtonElement;
-		rb.textContent = t("chat:page.refreshMemory");
-		rb.addEventListener("click", () => onRefresh(rb));
-		headerRow.appendChild(rb);
-	}
-	return { headerRow, copyBtn, downloadBtn, llmOutputBtn };
-}
-
-function wireFullContextCopyButton(
-	copyBtn: HTMLElement,
-	messages: ContextMessage[],
-	llmOutputs: any[],
-	isLlmOutputVisible: () => boolean,
-): void {
-	copyBtn.addEventListener("click", () => {
-		const lines = messages.map((m) => {
-			const content = typeof m.content === "string" ? m.content : JSON.stringify(m.content);
-			const parts = [content];
-			for (const tc of m.tool_calls || [])
-				parts.push(`[tool_call: ${tc.function?.name || "?"} ${tc.function?.arguments || ""}]`);
-			return `[${m.role}] ${parts.join("\n")}`;
-		});
-		const contextText = lines.join("\n");
-		let copyText = contextText;
-		if (isLlmOutputVisible())
-			copyText = `LLM output:\n${JSON.stringify(llmOutputs, null, 2)}\n\nContext:\n${contextText}`;
-		copyToClipboard(copyText, "", "").then((ok) => {
-			if (!ok) return;
-			copyBtn.textContent = t("common:actions.copied");
-			setTimeout(() => {
-				copyBtn.textContent = t("common:actions.copy");
-			}, 1500);
-		});
-	});
-}
-
-function wireFullContextDownloadButton(downloadBtn: HTMLElement, messages: ContextMessage[]): void {
-	downloadBtn.addEventListener("click", () => {
-		const lines = messages.map((m) => JSON.stringify(m));
-		const blob = new Blob([`${lines.join("\n")}\n`], { type: "application/x-jsonlines" });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement("a");
-		a.href = url;
-		a.download = `context-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.jsonl`;
-		a.click();
-		URL.revokeObjectURL(url);
-	});
-}
-
-function buildFullContextLlmOutputPanel(llmOutputs: any[]): HTMLElement {
-	const panel = ctxEl("div", "hidden mb-3");
-	panel.appendChild(
-		ctxEl(
-			"div",
-			"text-xs text-ink-muted mb-1",
-			`${llmOutputs.length} assistant output${llmOutputs.length === 1 ? "" : "s"}`,
-		),
-	);
-	const pre = ctxEl(
-		"pre",
-		"text-xs font-code whitespace-pre-wrap break-words bg-raised border border-line rounded-md p-2 text-ink",
-	);
-	pre.id = "fullContextLlmOutput";
-	pre.textContent = JSON.stringify(llmOutputs, null, 2);
-	panel.appendChild(pre);
-	return panel;
-}
-
-function wireFullContextLlmOutputToggle(button: HTMLElement, panel: HTMLElement): () => boolean {
-	let visible = false;
-	button.addEventListener("click", () => {
-		visible = !visible;
-		panel.classList.toggle("hidden", !visible);
-		button.textContent = visible ? t("chat:page.hideLlmOutput") : t("chat:page.llmOutput");
-	});
-	return () => visible;
-}
-
-function refreshFullContextMemory(refreshBtn: HTMLButtonElement): void {
-	refreshBtn.disabled = true;
-	refreshBtn.textContent = t("settings:nodes.refreshing");
-	sendRpc("chat.prompt_memory.refresh", {})
-		.then((res: any) => {
-			if (!(res?.ok && res.payload)) throw new Error(res?.error?.message || t("chat:page.pmRefreshFailed"));
-			maybeRefreshFullContext();
-		})
-		.catch((error: any) => chatAddMsg("error", error?.message || t("chat:page.pmRefreshFailed")))
-		.finally(() => {
-			refreshBtn.disabled = false;
-			refreshBtn.textContent = t("chat:page.refreshMemory");
-		});
-}
-
-function refreshFullContextPanel(): void {
-	const panel = S.$("fullContextPanel") as HTMLElement | null;
-	if (!panel) return;
-	panel.textContent = "";
-	panel.appendChild(ctxEl("div", "text-xs text-ink-muted", t("chat:page.buildingContext")));
-	sendRpc("chat.full_context", {}).then((res: any) => {
-		panel.textContent = "";
-		if (!(res?.ok && res.payload)) {
-			panel.appendChild(ctxEl("div", "text-xs text-state-error", t("chat:page.buildFailed")));
-			return;
-		}
-		const pm = res.payload.promptMemory || null;
-		const pmBox = buildFullContextPromptMemoryBox(pm);
-		if (pmBox) panel.appendChild(pmBox);
-		appendFullContextWorkspaceWarnings(panel, res.payload);
-		const messages: ContextMessage[] = res.payload.messages || [];
-		const llmOutputs = res.payload.llmOutputs || [];
-		const llmOutputPanel = buildFullContextLlmOutputPanel(llmOutputs);
-		const header = buildFullContextHeaderRow(res.payload, refreshFullContextMemory);
-		const isLlmOutputVisible = wireFullContextLlmOutputToggle(header.llmOutputBtn, llmOutputPanel);
-		wireFullContextCopyButton(header.copyBtn, messages, llmOutputs, isLlmOutputVisible);
-		wireFullContextDownloadButton(header.downloadBtn, messages);
-		panel.appendChild(header.headerRow);
-		panel.appendChild(llmOutputPanel);
-		for (let i = 0; i < messages.length; i++) panel.appendChild(renderContextMessage(messages[i], i));
-	});
-}
-
-function toggleFullContextPanel(): void {
-	const modal = S.$("fullContextModal") as HTMLElement | null;
-	if (!modal) return;
-	const opening = modal.classList.contains("hidden");
-	if (!opening) {
-		setFullContextModalOpen(false);
-		return;
-	}
-	setDebugModalOpen(false);
-	setFullContextModalOpen(true);
-	refreshFullContextPanel();
-}
-
-export function maybeRefreshFullContext(): void {
-	const modal = S.$("fullContextModal") as HTMLElement | null;
-	if (modal && !modal.classList.contains("hidden")) refreshFullContextPanel();
-}
+export { renderCompactCard } from "./chat/CompactCard";
+export { maybeRefreshFullContext } from "./chat/ContextDialogs";
 
 // ── MCP toggle ───────────────────────────────────────────────
 export function updateMcpToggleUI(enabled: boolean): void {
@@ -534,8 +49,8 @@ export function updateMcpToggleUI(enabled: boolean): void {
 
 function toggleMcp(): void {
 	const nextEnabled = !mcpToolsEnabled.value;
-	sendRpc("sessions.patch", { key: S.activeSessionKey, mcpDisabled: !nextEnabled }).then((res: any) => {
-		if (res?.ok) updateMcpToggleUI(nextEnabled);
+	sendRpc("sessions.patch", { key: S.activeSessionKey, mcpDisabled: !nextEnabled }).then((res) => {
+		if (res.ok) updateMcpToggleUI(nextEnabled);
 	});
 }
 
@@ -545,34 +60,12 @@ function chatMenuItems(): MenuItem[] {
 		{
 			id: "mcp",
 			label: mcpToolsEnabled.value ? t("chat:menu.disableMcp") : t("chat:menu.enableMcp"),
-			icon: "icon-link",
+			icon: "link",
 			onSelect: toggleMcp,
 		},
-		{ id: "debug", label: t("chat:menu.debugContext"), icon: "icon-wrench", onSelect: toggleDebugPanel },
-		{ id: "full-context", label: t("chat:menu.fullContext"), icon: "icon-document", onSelect: toggleFullContextPanel },
+		{ id: "debug", label: t("chat:menu.debugContext"), icon: "wrench", onSelect: openDebugContext },
+		{ id: "full-context", label: t("chat:menu.fullContext"), icon: "file", onSelect: openFullContext },
 	];
-}
-
-interface ModelNotice {
-	id: string;
-	displayName?: string;
-	provider?: string;
-	supportsTools?: boolean;
-}
-
-export function showModelNotice(model: ModelNotice): void {
-	if (!S.chatMsgBox) return;
-	if (model.supportsTools !== false) return;
-	slashInjectStyles();
-	const tpl = document.getElementById("tpl-model-notice") as HTMLTemplateElement | null;
-	if (!tpl) return;
-	const card = (tpl.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
-	translateStaticElements(card);
-	const nameEl = card.querySelector("[data-model-name]");
-	if (nameEl) nameEl.textContent = model.displayName || model.id;
-	const providerEl = card.querySelector("[data-provider]");
-	if (providerEl) providerEl.textContent = model.provider || "local";
-	appendNode(card);
 }
 
 // ── Chat copy handler ───────────────────────────────────────
@@ -600,125 +93,24 @@ function handleChatCopy(e: ClipboardEvent): void {
 	}
 }
 
-// ── Session header controls ──────────────────────────────────
+// ── Keys ──────────────────────────────────────────────────────
 
-let stopTrackingVersions: (() => void) | null = null;
-
-function mountApprovalControls(): void {
-	stopTrackingVersions?.();
-	stopTrackingVersions = trackVersions();
-	const dockMount = S.$("approvalDockMount");
-	if (dockMount) render(<ApprovalDock />, dockMount);
-	const questionMount = S.$("questionDockMount");
-	if (questionMount) render(<QuestionDock />, questionMount);
-	const rewindMount = S.$("rewindDialogMount");
-	if (rewindMount) render(<EditDialog />, rewindMount);
-	const queueMount = S.$("queuedMessages");
-	if (queueMount) render(<QueueTray host={queueMount} />, queueMount);
-	const workMount = S.$("sessionWorkMount");
-	if (workMount) render(<SessionWork />, workMount);
-	const goalMount = S.$("composerGoalMount");
-	if (goalMount) render(<GoalBanner />, goalMount);
-	mountSessionAccount();
-	const inputLine = S.chatInput?.parentElement;
-	if (inputLine) {
-		inputLine.classList.add("relative");
-		const mentionMount = document.createElement("div");
-		mentionMount.id = "fileMentionMount";
-		inputLine.appendChild(mentionMount);
-		render(<FileMentionMenu />, mentionMount);
-		const promptSearchMount = document.createElement("div");
-		promptSearchMount.id = "promptSearchMount";
-		inputLine.appendChild(promptSearchMount);
-		render(<PromptSearch />, promptSearchMount);
-	}
-	const inputRow = S.chatInput?.closest(".chat-input-row");
-	if (inputRow?.parentElement) {
-		const voiceNoteMount = document.createElement("div");
-		voiceNoteMount.id = "voiceNoteMount";
-		inputRow.parentElement.insertBefore(voiceNoteMount, inputRow);
-		render(<VoiceNoteBar />, voiceNoteMount);
-	}
-	mountPermissionModePicker();
-	mountStatusLine();
-	const badgeMount = S.$("approvalsBadgeMount");
-	if (badgeMount) render(<ApprovalsBadge />, badgeMount);
-}
-
-function unmountApprovalControls(): void {
-	resetMentions();
-	closePromptSearch();
-	resetVoiceNote();
-	stopTrackingVersions?.();
-	stopTrackingVersions = null;
-	for (const id of [
-		"approvalDockMount",
-		"questionDockMount",
-		"approvalsBadgeMount",
-		"rewindDialogMount",
-		"queuedMessages",
-		"sessionWorkMount",
-		"composerGoalMount",
-		"composerAccountNoticeMount",
-		"composerAccountMount",
-		"fileMentionMount",
-		"permissionModeMount",
-	]) {
-		const mount = S.$(id);
-		if (mount) render(null, mount);
-	}
-	for (const id of ["promptSearchMount", "voiceNoteMount"]) {
-		const mount = S.$(id);
-		if (!mount) continue;
-		render(null, mount);
-		mount.remove();
-	}
-}
-
-let sessionHeaderHost: HTMLElement | null = null;
-let unbindComposerDrafts: (() => void) | null = null;
-
-function mountSessionHeaderControls(): void {
-	sessionHeaderHost = document.createElement("div");
-	sessionHeaderHost.className = "hidden";
-	const selectorsMount = S.$("sessionHeaderToolbarMount");
-	selectorsMount?.after(sessionHeaderHost);
-	render(
-		<SessionHeader
-			nameMount={S.$("sessionNameMount")}
-			selectorsMount={selectorsMount}
-			extraMenuItems={chatMenuItems}
-		/>,
-		sessionHeaderHost,
-	);
-}
-
-function unmountSessionHeaderControls(): void {
-	if (!sessionHeaderHost) return;
-	render(null, sessionHeaderHost);
-	sessionHeaderHost.remove();
-	sessionHeaderHost = null;
-}
-
-function bindChatComposer(): void {
+/** Returns what stops keeping the draft. */
+function bindChatComposer(): () => void {
 	const chatInput = S.chatInput as HTMLTextAreaElement;
 	chatInput.addEventListener("input", () => {
 		chatAutoResize();
 		slashHandleInput();
 		mentionHandleInput();
 	});
-	unbindComposerDrafts?.();
-	unbindComposerDrafts = bindComposerDrafts(chatInput);
 	chatInput.addEventListener("keydown", (e: KeyboardEvent) => {
 		if (promptSearchHandleKeydown(e)) return;
-		if (mentionHandleKeydown(e)) return;
-		if (slashHandleKeydown(e)) return;
 		if (e.key === "Escape" && S.commandModeEnabled && !chatInput.value.trim()) {
 			e.preventDefault();
 			S.setCommandModeEnabled(false);
 			return;
 		}
-		if (e.key === "Enter" && !e.shiftKey && !(e as any).isComposing) {
+		if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
 			e.preventDefault();
 			submitComposer(queueModeForKey(e));
 			return;
@@ -733,7 +125,7 @@ function bindChatComposer(): void {
 			handleHistoryDown();
 		}
 	});
-	S.chatSendBtn?.addEventListener("click", handleComposerSendClick);
+	return bindComposerDrafts(chatInput);
 }
 
 function stopGeneration(btn: HTMLButtonElement | null): void {
@@ -754,30 +146,6 @@ function handleComposerSendClick(e: MouseEvent): void {
 		return;
 	}
 	stopGeneration(btn);
-}
-
-function anyChatModalOpen(): boolean {
-	// The second half is for the dialogs that are not drawn by `Dialog` yet.
-	return (
-		hasOpenLayer() ||
-		!!document.querySelector(".provider-modal-backdrop:not(.hidden), [role='dialog'][aria-modal='true']")
-	);
-}
-
-const OPEN_MENU =
-	"[role='menu'], .model-dropdown:not(.hidden), #sandboxImageDropdown:not(.hidden), .msg-action-popover, .slash-menu, .screenshot-lightbox";
-
-function anyChatMenuOpen(): boolean {
-	return document.querySelector(OPEN_MENU) !== null;
-}
-
-/** Escape for the menus that do not handle it, or that lost the focus. */
-function closeChatMenus(): void {
-	closeModelDropdown();
-	closeReasoningDropdown();
-	closeNodeDropdown();
-	closeProjectDropdown();
-	closeSandboxImageDropdown();
 }
 
 const DOUBLE_ESCAPE_MS = 600;
@@ -803,25 +171,15 @@ function handleDoubleEscape(e: KeyboardEvent): void {
 
 let approvalShortcutHandler: ((e: KeyboardEvent) => void) | null = null;
 let escapeStopHandler: ((e: KeyboardEvent) => void) | null = null;
-// Escape closes a picker before the bubble phase, where nothing shows it was open.
-let keyLeftToMenu: KeyboardEvent | null = null;
 
 function bindChatShortcuts(): void {
 	approvalShortcutHandler = (e: KeyboardEvent) => {
-		if (anyChatModalOpen()) return;
-		if (anyChatMenuOpen()) {
-			keyLeftToMenu = e;
-			return;
-		}
+		if (hasOpenLayer()) return;
 		if (!handleApprovalShortcut(e)) handleQuestionShortcut(e);
 	};
 	escapeStopHandler = (e: KeyboardEvent) => {
 		if (e.key !== "Escape" || e.shiftKey || e.defaultPrevented || e.isComposing) return;
-		if (e === keyLeftToMenu) {
-			closeChatMenus();
-			return;
-		}
-		if (anyChatModalOpen()) return;
+		if (hasOpenLayer()) return;
 		const btn = S.chatSendBtn as HTMLButtonElement | null;
 		if (btn?.dataset.mode === "stop" && !btn.disabled) {
 			e.preventDefault();
@@ -841,103 +199,7 @@ function unbindChatShortcuts(): void {
 	escapeStopHandler = null;
 }
 
-let unmountComposerSettings: (() => void) | null = null;
-
-function initializeChatControls(): void {
-	S.setModelCombo(S.$("modelCombo"));
-	S.setModelComboBtn(S.$("modelComboBtn"));
-	S.setModelComboLabel(S.$("modelComboLabel"));
-	S.setModelDropdown(S.$("modelDropdown"));
-	S.setModelSearchInput(S.$("modelSearchInput"));
-	S.modelSearchInput?.setAttribute("placeholder", t("chat:modelSelector.search"));
-	S.setModelDropdownList(S.$("modelDropdownList"));
-	bindModelComboEvents();
-	void fetchModels();
-	bindReasoningToggle();
-	bindFastModeToggle();
-	const settingsMount = S.$("composerSettingsMount");
-	if (settingsMount) unmountComposerSettings = mountComposerSettings(settingsMount);
-	S.setNodeCombo(S.$("nodeCombo"));
-	S.setNodeComboBtn(S.$("nodeComboBtn"));
-	S.setNodeComboLabel(S.$("nodeComboLabel"));
-	S.setNodeDropdown(S.$("nodeDropdown"));
-	S.setNodeDropdownList(S.$("nodeDropdownList"));
-	bindNodeComboEvents();
-	fetchNodes();
-	S.setProjectCombo(S.$("projectCombo"));
-	S.setProjectComboBtn(S.$("projectComboBtn"));
-	S.setProjectComboLabel(S.$("projectComboLabel"));
-	S.setProjectDropdown(S.$("projectDropdown"));
-	S.setProjectDropdownList(S.$("projectDropdownList"));
-	bindProjectComboEvents();
-	fetchProjects();
-	S.setSandboxToggleBtn(S.$("sandboxToggle"));
-	S.setSandboxLabel(S.$("sandboxLabel"));
-	bindSandboxToggleEvents();
-	updateSandboxUI(defaultSessionSandbox(S.activeSessionKey));
-	S.setSandboxImageBtn(S.$("sandboxImageBtn"));
-	S.setSandboxImageLabel(S.$("sandboxImageLabel"));
-	S.setSandboxImageDropdown(S.$("sandboxImageDropdown"));
-	bindSandboxImageEvents();
-	updateSandboxImageUI(null);
-}
-
-function bindContextModals(): {
-	debugModal: HTMLElement | null;
-	fullContextModal: HTMLElement | null;
-	closeDebugModal: (() => void) | null;
-	closeFullContextModal: (() => void) | null;
-} {
-	const debugModal = S.$("debugModal") as HTMLElement | null;
-	const debugCloseBtn = S.$("debugModalCloseBtn") as HTMLElement | null;
-	let closeDebugModal: (() => void) | null = null;
-	if (debugModal) {
-		closeDebugModal = () => setDebugModalOpen(false);
-		if (debugCloseBtn) debugCloseBtn.addEventListener("click", closeDebugModal);
-		debugModal.addEventListener("click", (e: MouseEvent) => {
-			if (e.target === debugModal) closeDebugModal?.();
-		});
-	}
-	const fullContextModal = S.$("fullContextModal") as HTMLElement | null;
-	const fcCloseBtn = S.$("fullContextModalCloseBtn") as HTMLElement | null;
-	let closeFullContextModal: (() => void) | null = null;
-	if (fullContextModal) {
-		closeFullContextModal = () => setFullContextModalOpen(false);
-		if (fcCloseBtn) fcCloseBtn.addEventListener("click", closeFullContextModal);
-		fullContextModal.addEventListener("click", (e: MouseEvent) => {
-			if (e.target === fullContextModal) closeFullContextModal?.();
-		});
-	}
-	contextModalsKeydownHandler = (e: KeyboardEvent): void => {
-		if (e.key !== "Escape") return;
-		if (fullContextModal && !fullContextModal.classList.contains("hidden")) {
-			closeFullContextModal?.();
-			return;
-		}
-		if (debugModal && !debugModal.classList.contains("hidden")) {
-			closeDebugModal?.();
-		}
-	};
-	document.addEventListener("keydown", contextModalsKeydownHandler);
-	return { debugModal, fullContextModal, closeDebugModal, closeFullContextModal };
-}
-
-function syncModelComboLabel(): void {
-	if (!(S.models.length > 0 && S.modelComboLabel)) return;
-	const models = S.models as Array<{ id: string; displayName?: string }>;
-	const found = models.find((m) => m.id === S.selectedModelId);
-	if (found) {
-		const label = modelDisplayLabel(found);
-		S.modelComboLabel.textContent = label;
-		S.modelComboLabel.title = modelTitle(found);
-		return;
-	}
-	if (models[0]) {
-		const label = modelDisplayLabel(models[0]);
-		S.modelComboLabel.textContent = label;
-		S.modelComboLabel.title = modelTitle(models[0]);
-	}
-}
+// ── Session ───────────────────────────────────────────────────
 
 function resolveInitialSessionKey(sessionKeyFromUrl: string | null): string {
 	if (sessionKeyFromUrl) return sessionKeyFromUrl;
@@ -971,160 +233,78 @@ export function resumeChatSession(): boolean {
 	return true;
 }
 
-function initializeChatMediaDrop(): void {
-	const inputArea = S.chatInput?.closest(".chat-input-row");
-	initMediaDrop(S.chatMsgBox!, inputArea as HTMLElement);
-}
-
-// Safe: static hardcoded HTML template string — no user input is interpolated.
-// This is a compile-time constant defined in the original JS source.
-const chatPageHTML =
-	'<div class="absolute inset-0 flex min-w-0">' +
-	'<div style="position:relative;flex:1;min-width:0;display:grid;grid-template-rows:auto auto 1fr auto auto auto;grid-template-columns:minmax(0,1fr);overflow:hidden">' +
-	'<div class="chat-toolbar h-12 px-4 border-b border-line bg-raised flex items-center gap-2" style="grid-row:1;">' +
-	// The session title and its menu lead; context pickers and status follow.
-	// overflow-hidden keeps a long session name inside its own box.
-	'<button id="chatMenuBtn" type="button" class="app-icon-btn chat-toolbar-menu" title="Menu" aria-label="Open sidebar" data-i18n-title="common:labels.menu" data-i18n-aria-label="common:labels.openSidebar" aria-controls="sessionsPanel"><span class="icon icon-md icon-burger-mobile"></span></button>' +
-	'<div id="sessionNameMount" class="flex items-center min-w-0 overflow-hidden"></div>' +
-	'<div id="permissionModeMount" class="model-combo"></div>' +
-	'<div class="flex-1"></div>' +
-	'<div id="nodeCombo" class="model-combo hidden"><button id="nodeComboBtn" class="model-combo-btn" type="button"><span class="icon icon-sm icon-server" style="flex-shrink:0;"></span><span id="nodeComboLabel">Local</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="nodeDropdown" class="model-dropdown hidden" tabindex="-1"><div id="nodeDropdownList" class="model-dropdown-list"></div></div></div>' +
-	'<div id="projectCombo" class="model-combo hidden"><button id="projectComboBtn" class="model-combo-btn" type="button"><span class="icon icon-sm icon-folder" style="flex-shrink:0;"></span><span id="projectComboLabel">No project</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="projectDropdown" class="model-dropdown hidden"><div id="projectDropdownList" class="model-dropdown-list"></div></div></div>' +
-	'<div id="canvasToggleMount" class="flex items-center"></div>' +
-	'<div id="gitStatusMount" class="flex items-center min-w-0"></div>' +
-	'<div id="modStatusMount" class="flex items-center min-w-0"></div>' +
-	'<button id="sandboxToggle" class="header-chip sandbox-toggle" type="button" title="Toggle sandbox mode" data-i18n-title="chat:sandboxToggleTooltip"><span class="an-i an-i-lock an-i--sm" aria-hidden="true"></span><span id="sandboxLabel">direct</span></button>' +
-	'<div class="chat-badge-desktop-only relative inline-block"><button id="sandboxImageBtn" class="header-chip" type="button" title="Sandbox image" data-i18n-title="chat:sandboxImageTooltip"><span class="an-i an-i-box an-i--sm" aria-hidden="true"></span><span id="sandboxImageLabel" class="header-chip__label truncate">unavailable</span></button><div id="sandboxImageDropdown" class="hidden" style="position:absolute;top:100%;right:0;z-index:50;margin-top:4px;min-width:200px;max-height:300px;overflow-y:auto;background:var(--raised);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);"></div></div>' +
-	'<div id="chatWidthToggleMount" class="chat-badge-desktop-only flex items-center"></div>' +
-	'<div id="panesToggleMount" class="flex items-center"></div>' +
-	'<div id="approvalsBadgeMount" class="flex items-center"></div>' +
-	'<div id="sessionHeaderToolbarMount" class="flex items-center gap-1.5"></div></div>' +
-	'<div id="debugModal" class="provider-modal-backdrop hidden"><div class="provider-modal" style="width:min(980px,96vw);max-width:96vw;max-height:88vh;"><div class="provider-modal-header"><div class="provider-item-name" data-i18n="chat:menu.debugContext">Debug context</div><button id="debugModalCloseBtn" type="button" class="provider-btn provider-btn-secondary provider-btn-sm" data-i18n="common:actions.close">Close</button></div><div class="provider-modal-body" style="padding:0;overflow:hidden;"><div id="debugPanel" class="px-4 py-3 overflow-y-auto" style="max-height:72vh;"></div></div></div></div>' +
-	'<div id="fullContextModal" class="provider-modal-backdrop hidden"><div class="provider-modal" style="width:min(1080px,96vw);max-width:96vw;max-height:88vh;"><div class="provider-modal-header"><div class="provider-item-name" data-i18n="chat:menu.fullContext">Full context</div><button id="fullContextModalCloseBtn" type="button" class="provider-btn provider-btn-secondary provider-btn-sm" data-i18n="common:actions.close">Close</button></div><div class="provider-modal-body" style="padding:0;overflow:hidden;"><div id="fullContextPanel" class="px-4 py-3 overflow-y-auto" style="max-height:72vh;"></div></div></div></div>' +
-	'<div class="p-4 flex flex-col gap-2" id="messages" role="log" aria-label="Chat messages" data-i18n-aria-label="chat:messagesLog" style="grid-row:3;overflow-y:auto;min-height:0;min-width:0"></div>' +
-	'<div style="grid-row:4;"><div id="sessionWorkMount" class="session-work"></div><div id="approvalDockMount"></div><div id="questionDockMount"></div></div>' +
-	'<div id="rewindDialogMount"></div>' +
-	'<div id="queuedMessages" class="queued-tray an-queue hidden" style="grid-row:5;"></div>' +
-	'<div class="chat-input-row bg-ground" style="grid-row:6;"><div id="chatComposer" class="chat-composer"><div id="composerGoalMount"></div><div id="composerAccountNoticeMount"></div><div id="canvasChipsMount"></div><div class="chat-composer-input-line"><span id="chatCommandPrompt" class="chat-command-prompt chat-command-prompt-hidden" title="Command prompt symbol" data-i18n-title="chat:commandPromptSymbol" aria-hidden="true">$</span><textarea id="chatInput" placeholder="Reply, or type / for commands and @ for files" rows="1" enterkeyhint="send" class="chat-composer-textarea"></textarea></div><div class="chat-composer-footer"><div class="chat-composer-tools"><input id="attachInput" class="hidden" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple /><button id="attachBtn" type="button" title="Attach files" aria-label="Attach files" data-i18n-title="chat:attachFiles" data-i18n-aria-label="chat:attachFiles" class="chat-composer-icon-btn"><span class="icon icon-lg icon-paperclip"></span></button><button id="micBtn" type="button" disabled aria-label="Voice input" data-i18n-aria-label="chat:voiceInput" class="mic-btn chat-composer-icon-btn"><span class="icon icon-lg icon-microphone"></span></button><button id="vadBtn" type="button" disabled title="Conversation mode (VAD)" data-i18n-title="settings:voice.vad" class="vad-btn chat-composer-icon-btn hidden"><span class="icon icon-lg icon-waveform"></span></button><div id="modelCombo" class="model-combo"><button id="modelComboBtn" class="model-combo-btn" type="button"><span id="modelComboLabel">Loading models\u2026</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="modelDropdown" class="model-dropdown hidden"><input id="modelSearchInput" type="text" placeholder="Search models\u2026" data-i18n-placeholder="common:labels.searchModels" class="model-search-input" autocomplete="off" /><div id="modelDropdownList" class="model-dropdown-list"></div></div></div><div id="composerAccountMount" class="composer-account"></div><div id="reasoningCombo" class="model-combo hidden"><button id="reasoningComboBtn" class="model-combo-btn" type="button" title="Reasoning effort" data-i18n-title="chat:reasoningTooltip"><span class="icon icon-sm icon-brain" style="flex-shrink:0;"></span><span id="reasoningComboLabel">Off</span><span class="icon icon-sm icon-chevron-down model-combo-chevron"></span></button><div id="reasoningDropdown" class="model-dropdown hidden"><div id="reasoningDropdownList" class="model-dropdown-list"></div></div></div><button id="fastModeBtn" class="model-combo-btn hidden" type="button" aria-pressed="false"><span class="icon icon-sm icon-bolt shrink-0"></span><span data-i18n="chat:fastShort">Fast</span></button><div id="composerSettingsMount" class="composer-settings"></div></div><div class="chat-composer-actions"><span id="tokenBar" class="token-bar an-meter"></span><button id="sendBtn" disabled aria-label="Send" title="Send" data-i18n-title="common:actions.send" data-i18n-aria-label="common:actions.send" class="chat-composer-send-btn"><span class="icon icon-lg icon-arrow-up"></span></button></div></div></div></div></div>' +
-	'<div id="canvasPaneMount" class="contents"></div>' +
-	'<div id="sideDockMount" class="contents"></div></div>';
-
 // ── Page registration ────────────────────────────────────────
 
-import { updateCommandInputUI } from "../chat-ui";
+/** What the page is drawn in, while it is open. */
+let page: HTMLElement | null = null;
+/** What to undo when the page closes, last first. */
+let cleanups: (() => void)[] = [];
 
-let chatScrollHandler: (() => void) | null = null;
-let releaseToasts: (() => void) | null = null;
-
-registerPrefix(
-	routes.chats!,
-	function initChat(container: HTMLElement, sessionKeyFromUrl?: string | null) {
-		container.style.cssText = "position:relative";
-		// Safe: chatPageHTML is a static hardcoded template with no user input.
-		// This is a compile-time constant defined above -- no dynamic or user data.
-		container.innerHTML = chatPageHTML;
-
-		S.setChatMsgBox(S.$("messages"));
-		if (S.chatMsgBox) {
-			mountTranscript(S.chatMsgBox);
-			releaseToasts = keepToastsAbove(S.chatMsgBox);
-		}
-		S.setChatInput(S.$("chatInput"));
-		S.setChatSendBtn(S.$("sendBtn"));
-		S.$("attachInput")?.removeAttribute("accept");
-		translateStaticElements(container);
-		updateCommandInputUI();
-		initializeChatControls();
-		S.$("chatMenuBtn")?.addEventListener("click", (event) => {
-			event.stopPropagation();
-			toggleSessions();
+/** The texts that `chat-ui.ts` writes by hand follow the language too. */
+function keepComposerTexts(): () => void {
+	return effect(() => {
+		void locale.value;
+		untracked(() => {
+			updateCommandInputUI();
+			const { mode, stopSessionKey } = S.chatSendBtn?.dataset ?? {};
+			setComposerStopButton(mode === "stop", stopSessionKey || S.activeSessionKey);
 		});
+	});
+}
 
-		// Wire sub-module callbacks
-		setSendChatFn(sendChat);
-		setMaybeRefreshFullContextFn(maybeRefreshFullContext);
+function openChatPage(container: HTMLElement, sessionKeyFromUrl?: string | null): void {
+	// Back and forward between two chats open the page again without closing it.
+	if (page) closeChatPage();
+	page = container;
+	render(<ChatLayout menuItems={chatMenuItems} onSend={sendChat} onSendClick={handleComposerSendClick} />, container);
+	const messages = S.$("messages")!;
+	S.setChatMsgBox(messages);
+	S.setChatInput(S.$("chatInput"));
+	S.setChatSendBtn(S.$("sendBtn"));
+	mountTranscript(messages);
 
-		mountSessionHeaderControls();
-		mountApprovalControls();
-		mountCanvas();
-		mountChatWidthToggle();
-		mountPanes();
-		bindChatShortcuts();
+	updateSandboxUI(defaultSessionSandbox(S.activeSessionKey));
+	updateSandboxImageUI(null);
+	updateMcpToggleUI(true);
+	void fetchModels();
+	fetchProjects();
+	mountCanvas();
+	mountPanes();
+	bindChatShortcuts();
+	cleanups = [keepToastsAbove(messages), keepComposerTexts(), trackVersions()];
 
-		updateMcpToggleUI(true);
+	startInitialChatSession(resolveInitialSessionKey(sessionKeyFromUrl ?? null));
+	cleanups.push(bindChatComposer());
 
-		bindContextModals();
+	messages.addEventListener("copy", handleChatCopy);
+	messages.addEventListener("scroll", () => isChatAtBottom() && hideNewContentIndicator(), { passive: true });
+	initVoiceInput();
+	S.chatInput?.focus();
+}
 
-		syncModelComboLabel();
-		const sessionKey = resolveInitialSessionKey(sessionKeyFromUrl ?? null);
-		startInitialChatSession(sessionKey);
-		bindChatComposer();
-		S.chatMsgBox?.addEventListener("copy", handleChatCopy);
+function closeChatPage(): void {
+	pageSessionKey = null;
+	pageSessionStarted = false;
+	for (const cleanup of cleanups.reverse()) cleanup();
+	cleanups = [];
+	unbindChatShortcuts();
+	slashHideMenu();
+	closeMentions();
+	closePromptSearch();
+	closeContextDialogs();
+	resetVoiceNote();
+	teardownVoiceInput();
+	clearPendingAttachments();
+	unmountCanvas();
+	unmountPanes();
+	unmountTranscript();
+	if (page) render(null, page);
+	page = null;
+	S.setChatMsgBox(null);
+	S.setChatInput(null);
+	S.setChatSendBtn(null);
+	S.setStreamEl(null);
+	S.setStreamText("");
+}
 
-		// Smart auto-scroll: detect when user scrolls back to bottom
-		chatScrollHandler = () => {
-			if (isChatAtBottom()) hideNewContentIndicator();
-		};
-		S.chatMsgBox?.addEventListener("scroll", chatScrollHandler, { passive: true });
-
-		initVoiceInput(S.$("micBtn") as HTMLButtonElement | null);
-		initVadButton(S.$("vadBtn") as HTMLButtonElement | null);
-		initializeChatMediaDrop();
-		S.chatInput?.focus();
-	},
-	function teardownChat() {
-		unbindComposerDrafts?.();
-		unbindComposerDrafts = null;
-		pageSessionKey = null;
-		pageSessionStarted = false;
-		if (chatScrollHandler) {
-			S.chatMsgBox?.removeEventListener("scroll", chatScrollHandler);
-			chatScrollHandler = null;
-		}
-		S.chatMsgBox?.removeEventListener("copy", handleChatCopy);
-		unbindChatShortcuts();
-		unmountApprovalControls();
-		unmountCanvas();
-		unmountChatWidthToggle();
-		unmountPanes();
-		teardownVoiceInput();
-		teardownMediaDrop();
-		unbindReasoningToggle();
-		unbindFastModeToggle();
-		unmountComposerSettings?.();
-		unmountComposerSettings = null;
-		unbindNodeEvents();
-		slashHideMenu();
-		if (contextModalsKeydownHandler) {
-			document.removeEventListener("keydown", contextModalsKeydownHandler);
-			contextModalsKeydownHandler = null;
-		}
-		unmountSessionHeaderControls();
-		unmountTranscript();
-		releaseToasts?.();
-		releaseToasts = null;
-		S.setChatMsgBox(null);
-		S.setChatInput(null);
-		S.setChatSendBtn(null);
-		S.setStreamEl(null);
-		S.setStreamText("");
-		S.setModelCombo(null);
-		S.setModelComboBtn(null);
-		S.setModelComboLabel(null);
-		S.setModelDropdown(null);
-		S.setModelSearchInput(null);
-		S.setModelDropdownList(null);
-		S.setNodeCombo(null);
-		S.setNodeComboBtn(null);
-		S.setNodeComboLabel(null);
-		S.setNodeDropdown(null);
-		S.setNodeDropdownList(null);
-		S.setSandboxToggleBtn(null);
-		S.setSandboxLabel(null);
-		S.setProjectCombo(null);
-		S.setProjectComboBtn(null);
-		S.setProjectComboLabel(null);
-		S.setProjectDropdown(null);
-		S.setProjectDropdownList(null);
-	},
-);
+registerPrefix(routes.chats!, openChatPage, closeChatPage);

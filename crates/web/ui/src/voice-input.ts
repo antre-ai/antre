@@ -9,11 +9,12 @@
 //      auto-detects speech via energy-based VAD, auto-sends on silence,
 //      auto-re-listens after TTS playback finishes.
 
+import { signal } from "@preact/signals";
 import * as gon from "./gon";
 import { sendRpc, warmAudioPlayback } from "./helpers";
 import { t } from "./i18n";
 import { dispatchChatMessage } from "./pages/chat/chat-send";
-import { appendNode, removeNode } from "./pages/chat/transcript/actions";
+import { addThreadStatus, type ThreadStatus } from "./pages/chat/ThreadStatus";
 import {
 	abandonVoiceNote,
 	beginVoiceNote,
@@ -32,16 +33,21 @@ import { sessionStore } from "./stores/session-store";
 import { showToast } from "./ui";
 import { LiveTranscription } from "./voice/live-transcription";
 
+// ── What the two buttons of the composer show ────────────────
+
+/** `off` in a build without voice, `setup` while no speech provider is ready. */
+export const dictationSupport = signal<"off" | "setup" | "ready">("setup");
+export const micPhase = signal<"idle" | "starting" | "recording" | "transcribing">("idle");
+export const vadPhase = signal<"off" | "on" | "listening" | "speech">("off");
+
 // ── Shared state ─────────────────────────────────────────────
-let micBtn: HTMLButtonElement | null = null;
-let vadBtn: HTMLButtonElement | null = null;
 let mediaRecorder: MediaRecorder | null = null;
 let audioChunks: Blob[] = [];
 let sttConfigured = false;
 let isRecording = false;
 let isStarting = false;
 let recordingCancelled = false;
-let transcribingEl: HTMLElement | null = null;
+let transcribing: ThreadStatus | null = null;
 let streamingAvailable = false;
 let livePending: Promise<LiveTranscription | null> | null = null;
 /** The composer voice note the current mic or PTT recording belongs to. */
@@ -137,8 +143,7 @@ async function checkSttStatus(): Promise<void> {
 	if (!isSttEnabled()) {
 		sttConfigured = false;
 		if (vadActive) stopVad();
-		updateMicButton();
-		updateVadButton();
+		updateSupport();
 		return;
 	}
 	const [providersRes, statusRes] = await Promise.all([
@@ -153,37 +158,13 @@ async function checkSttStatus(): Promise<void> {
 	}
 	streamingAvailable = statusRes?.ok === true && statusRes.payload?.streaming?.available === true;
 	if (!sttConfigured && vadActive) stopVad();
-	updateMicButton();
-	updateVadButton();
+	updateSupport();
 }
 
-// ── Mic button (toggle mode) ─────────────────────────────────
-
-function updateMicButton(): void {
-	if (!micBtn) return;
+function updateSupport(): void {
 	// A build without voice has no settings page to send the user to.
-	micBtn.classList.toggle("hidden", !isSttEnabled());
-	const available = sttConfigured && isSttEnabled();
-	micBtn.dataset.setup = available ? "" : "needed";
-	micBtn.disabled = available && !S.connected;
-	micBtn.title = available
-		? isStarting
-			? t("chat:micStarting")
-			: isRecording
-				? t("chat:micStopAndSend")
-				: t("chat:micTooltip")
-		: t("chat:micSetup");
-}
-
-// ── VAD button ───────────────────────────────────────────────
-
-function updateVadButton(): void {
-	if (!vadBtn) return;
-	const available = sttConfigured && isSttEnabled();
-	vadBtn.classList.toggle("hidden", !available);
-	vadBtn.style.display = available ? "" : "none";
-	vadBtn.disabled = !S.connected;
-	vadBtn.title = vadActive ? t("chat:vadStopTooltip") : t("chat:vadTooltip");
+	if (isSttEnabled()) dictationSupport.value = sttConfigured ? "ready" : "setup";
+	else dictationSupport.value = "off";
 }
 
 // ── Audio helpers ────────────────────────────────────────────
@@ -214,6 +195,12 @@ interface StartRecordingOpts {
 	stream?: MediaStream | null;
 }
 
+function sayMicFailure(err: unknown): void {
+	if (!(err instanceof DOMException)) return;
+	if (err.name === "NotAllowedError") showToast(t("settings:voice.micDenied"), "error");
+	else if (err.name === "NotFoundError") showToast(t("settings:voice.noMicFound"), "error");
+}
+
 async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 	if (isRecording || isStarting || !sttConfigured) return;
 
@@ -226,11 +213,7 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 	}
 
 	isStarting = true;
-	if (micBtn && !fromVad) {
-		micBtn.classList.add("starting");
-		micBtn.setAttribute("aria-busy", "true");
-		micBtn.title = t("chat:micStarting");
-	}
+	if (!fromVad) micPhase.value = "starting";
 
 	try {
 		if (!stream) {
@@ -246,11 +229,7 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 			if (!fromVad) {
 				for (const track of stream.getTracks()) track.stop();
 			}
-			if (micBtn) {
-				micBtn.classList.remove("starting");
-				micBtn.removeAttribute("aria-busy");
-				micBtn.title = t("chat:micTooltip");
-			}
+			micPhase.value = "idle";
 			return;
 		}
 		audioChunks = [];
@@ -260,15 +239,8 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 			if (recordingUiShown) return;
 			recordingUiShown = true;
 			isStarting = false;
-			if (fromVad) {
-				vadBtn?.classList.add("vad-speech");
-			} else if (micBtn) {
-				micBtn.classList.remove("starting");
-				micBtn.removeAttribute("aria-busy");
-				micBtn.classList.add("recording");
-				micBtn.setAttribute("aria-pressed", "true");
-				micBtn.title = t("chat:micStopAndSend");
-			}
+			if (fromVad) vadPhase.value = "speech";
+			else micPhase.value = "recording";
 		}
 
 		const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
@@ -300,7 +272,7 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 				}
 			}
 			if (fromVad) {
-				vadBtn?.classList.remove("vad-speech");
+				if (vadPhase.value === "speech") vadPhase.value = "on";
 				await transcribeAudio();
 			} else {
 				await transcribeVoiceNote(noteId);
@@ -319,19 +291,12 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 	} catch (err) {
 		isStarting = false;
 		isRecording = false;
-		if (micBtn && !fromVad) {
-			micBtn.classList.remove("starting");
-			micBtn.removeAttribute("aria-busy");
-			micBtn.setAttribute("aria-pressed", "false");
-			micBtn.title = t("chat:micTooltip");
+		if (!fromVad) {
+			micPhase.value = "idle";
+			abandonVoiceNote(noteId);
 		}
-		if (!fromVad) abandonVoiceNote(noteId);
 		console.error("Failed to start recording:", err);
-		if ((err as DOMException).name === "NotAllowedError") {
-			alert(t("settings:voice.micDenied"));
-		} else if ((err as DOMException).name === "NotFoundError") {
-			alert(t("settings:voice.noMicFound"));
-		}
+		sayMicFailure(err);
 	}
 }
 
@@ -340,14 +305,7 @@ function stopRecording(): void {
 
 	isStarting = false;
 	isRecording = false;
-	if (micBtn) {
-		micBtn.classList.remove("starting");
-		micBtn.removeAttribute("aria-busy");
-		micBtn.classList.remove("recording");
-		micBtn.setAttribute("aria-pressed", "false");
-		micBtn.classList.add("transcribing");
-		micBtn.title = t("chat:voiceTranscribing");
-	}
+	micPhase.value = "transcribing";
 	mediaRecorder.stop();
 }
 
@@ -364,13 +322,8 @@ function cancelRecording(): void {
 	audioChunks = [];
 	isStarting = false;
 	isRecording = false;
-	if (micBtn) {
-		micBtn.classList.remove("starting", "recording");
-		micBtn.removeAttribute("aria-busy");
-		micBtn.setAttribute("aria-pressed", "false");
-		micBtn.title = t("chat:micTooltip");
-	}
-	vadBtn?.classList.remove("vad-speech");
+	micPhase.value = "idle";
+	if (vadPhase.value === "speech") vadPhase.value = "on";
 	mediaRecorder.stop();
 }
 
@@ -392,53 +345,11 @@ async function finishLiveTranscription(live: Promise<LiveTranscription | null>):
 	return result.text || null;
 }
 
-function createTranscribingIndicator(message: string, isError: boolean): HTMLElement {
-	const el = document.createElement("div");
-	el.className = "msg voice-transcribing";
-
-	const spinner = document.createElement("span");
-	spinner.className = "voice-transcribing-spinner";
-
-	const text = document.createElement("span");
-	text.className = "voice-transcribing-text";
-	if (isError) text.classList.add("text-state-error");
-	text.textContent = message;
-
-	if (!isError) el.appendChild(spinner);
-	el.appendChild(text);
-	return el;
-}
-
-function updateTranscribingMessage(message: string, isError: boolean): void {
-	if (!transcribingEl) return;
-	transcribingEl.textContent = "";
-	const text = document.createElement("span");
-	text.className = "voice-transcribing-text";
-	text.classList.add(isError ? "text-state-error" : "text-ink-muted");
-	text.textContent = message;
-	transcribingEl.appendChild(text);
-}
-
-function showTemporaryMessage(message: string, isError: boolean, delayMs: number): void {
-	updateTranscribingMessage(message, isError);
-	setTimeout(() => {
-		if (transcribingEl) {
-			removeNode(transcribingEl);
-			transcribingEl = null;
-		}
-	}, delayMs);
-}
-
 function cleanupTranscribingState(): void {
 	isStarting = false;
-	micBtn?.classList.remove("starting");
-	micBtn?.removeAttribute("aria-busy");
-	micBtn?.classList.remove("transcribing");
-	if (micBtn) micBtn.title = t("chat:micTooltip");
-	if (transcribingEl) {
-		removeNode(transcribingEl);
-		transcribingEl = null;
-	}
+	micPhase.value = "idle";
+	transcribing?.remove();
+	transcribing = null;
 }
 
 async function resolveSttProviderInfo(): Promise<SttProviderInfo | null> {
@@ -556,10 +467,7 @@ async function transcribeAudio(): Promise<void> {
 	}
 	recordingCancelled = false;
 
-	if (S.chatMsgBox && !transcribingEl) {
-		transcribingEl = createTranscribingIndicator(t("chat:voiceTranscribingMessage"), false);
-		appendNode(transcribingEl);
-	}
+	transcribing ??= addThreadStatus(t("chat:voiceTranscribingMessage"));
 
 	try {
 		const blob = new Blob(audioChunks, { type: "audio/webm" });
@@ -579,30 +487,24 @@ async function transcribeAudio(): Promise<void> {
 
 		const res = await uploadClip(blob, true, providerInfo);
 
-		micBtn?.classList.remove("transcribing");
-		if (micBtn) micBtn.title = t("chat:micTooltip");
+		cleanupTranscribingState();
 
 		if (res.ok && res.transcription?.text) {
 			const text = String(res.transcription.text).trim();
 			const audioFilename = typeof res.filename === "string" ? res.filename.trim() : "";
-			if (text) {
-				cleanupTranscribingState();
-				sendTranscribedMessage(text, audioFilename || null, providerInfo);
-			} else {
-				showTemporaryMessage(t("chat:voiceNoSpeech"), false, 2000);
-			}
+			if (text) sendTranscribedMessage(text, audioFilename || null, providerInfo);
+			else showToast(t("chat:voiceNoSpeech"), "info");
 		} else if (res.transcriptionError) {
 			console.error("Transcription failed:", res.transcriptionError);
-			showTemporaryMessage(t("chat:voiceTranscriptionFailed", { error: res.transcriptionError }), true, 4000);
+			showToast(t("chat:voiceTranscriptionFailed", { error: res.transcriptionError }), "error");
 		} else if (!res.ok) {
 			console.error("Upload failed:", res.error);
-			showTemporaryMessage(t("chat:voiceUploadFailed", { error: res.error || t("chat:unknownError") }), true, 4000);
+			showToast(t("chat:voiceUploadFailed", { error: res.error || t("chat:unknownError") }), "error");
 		}
 	} catch (err) {
 		console.error("Transcription error:", err);
-		micBtn?.classList.remove("transcribing");
-		if (micBtn) micBtn.title = t("chat:micTooltip");
-		showTemporaryMessage(t("chat:voiceTranscriptionError"), true, 4000);
+		cleanupTranscribingState();
+		showToast(t("chat:voiceTranscriptionError"), "error");
 	}
 }
 
@@ -675,9 +577,8 @@ async function transcribeVoiceNote(id: number): Promise<void> {
 
 // ── Toggle mode (mic button click) ───────────────────────────
 
-function onMicClick(e: Event): void {
-	e.preventDefault();
-	if (micBtn?.dataset.setup === "needed") {
+export function toggleDictation(): void {
+	if (dictationSupport.value !== "ready") {
 		navigate(settingsPath("voice"));
 		return;
 	}
@@ -739,9 +640,7 @@ async function startVad(): Promise<void> {
 	} catch (err) {
 		vadStarting = false;
 		console.error("[voice] VAD mic access failed:", err);
-		if ((err as DOMException).name === "NotAllowedError") {
-			alert(t("settings:voice.micDenied"));
-		}
+		sayMicFailure(err);
 		return;
 	}
 
@@ -753,10 +652,7 @@ async function startVad(): Promise<void> {
 	vadMutedForTts = false;
 	claimVoiceLock();
 
-	if (vadBtn) {
-		vadBtn.classList.add("vad-active");
-		vadBtn.title = t("chat:vadStopTooltip");
-	}
+	vadPhase.value = "on";
 
 	vadAudioCtx = new AudioContext();
 	vadSourceNode = vadAudioCtx.createMediaStreamSource(vadStream);
@@ -785,7 +681,7 @@ function vadStartContinuousRecorder(): void {
 		if (e.data.size > 0) audioChunks.push(e.data);
 	};
 	vadMediaRecorder.onstop = async (): Promise<void> => {
-		vadBtn?.classList.remove("vad-speech");
+		if (vadPhase.value === "speech") vadPhase.value = "on";
 		if (audioChunks.length > 0 && vadSpeechDetected) {
 			vadSpeechDetected = false;
 			vadTranscribing = true;
@@ -875,10 +771,7 @@ function stopVad(): void {
 		vadStream = null;
 	}
 
-	if (vadBtn) {
-		vadBtn.classList.remove("vad-active", "vad-speech", "vad-listening");
-		vadBtn.title = t("chat:vadTooltip");
-	}
+	vadPhase.value = "off";
 
 	releaseVoiceLock();
 
@@ -913,7 +806,7 @@ function vadMonitorLoop(): void {
 	}
 
 	// Skip monitoring while TTS is playing or while transcribing
-	if (vadMutedForTts || micBtn?.classList.contains("transcribing")) {
+	if (vadMutedForTts || micPhase.value === "transcribing") {
 		if (vadMutedForTts && !vadMonitorMuteStart) {
 			vadMonitorMuteStart = Date.now();
 		} else if (vadMutedForTts && Date.now() - vadMonitorMuteStart > 10000) {
@@ -922,7 +815,7 @@ function vadMonitorLoop(): void {
 			vadMonitorMuteStart = 0;
 			vadSpeechDetected = false;
 			vadStartContinuousRecorder();
-			vadBtn?.classList.add("vad-listening");
+			vadPhase.value = "listening";
 		}
 		vadRafId = requestAnimationFrame(vadMonitorLoop);
 		return;
@@ -937,15 +830,7 @@ function vadMonitorLoop(): void {
 	}
 
 	// Show listening state when recorder is running
-	if (
-		vadMediaRecorder &&
-		vadMediaRecorder.state === "recording" &&
-		vadBtn &&
-		!vadBtn.classList.contains("vad-listening") &&
-		!vadBtn.classList.contains("vad-speech")
-	) {
-		vadBtn.classList.add("vad-listening");
-	}
+	if (vadMediaRecorder?.state === "recording" && vadPhase.value === "on") vadPhase.value = "listening";
 
 	// Restart recorder if it died
 	if (!vadTranscribing && (!vadMediaRecorder || vadMediaRecorder.state === "inactive")) {
@@ -963,7 +848,7 @@ function vadMonitorLoop(): void {
 			console.debug("[voice] VAD: max duration reached, auto-sending");
 			vadSilenceStart = 0;
 			vadRecordingStart = 0;
-			vadBtn?.classList.remove("vad-speech", "vad-listening");
+			vadPhase.value = "on";
 			if (vadMediaRecorder && vadMediaRecorder.state === "recording") {
 				vadMediaRecorder.stop();
 			}
@@ -980,7 +865,7 @@ function vadMonitorLoop(): void {
 				vadRecordingStart = now;
 				console.debug("[voice] VAD: speech detected (recorder already running)");
 				stopAllAudio();
-				vadBtn?.classList.add("vad-speech");
+				vadPhase.value = "speech";
 			}
 		}
 	} else {
@@ -993,7 +878,7 @@ function vadMonitorLoop(): void {
 				console.debug("[voice] VAD: silence detected, stopping & sending");
 				vadRecordingStart = 0;
 				vadSilenceStart = 0;
-				vadBtn?.classList.remove("vad-speech", "vad-listening");
+				vadPhase.value = "on";
 				if (vadMediaRecorder && vadMediaRecorder.state === "recording") {
 					vadMediaRecorder.stop();
 				} else {
@@ -1018,7 +903,7 @@ function onTtsPlay(e: Event): void {
 	if ((e.target as HTMLElement)?.tagName !== "AUDIO") return;
 	console.debug("[voice] VAD: TTS playing, muting VAD + stopping recorder");
 	vadMutedForTts = true;
-	vadBtn?.classList.remove("vad-listening", "vad-speech");
+	vadPhase.value = "on";
 	if (vadMediaRecorder && vadMediaRecorder.state === "recording") {
 		vadSpeechDetected = false;
 		audioChunks = [];
@@ -1041,7 +926,7 @@ function resumeVadAfterTts(): void {
 		vadMutedForTts = false;
 		if (!vadTranscribing) {
 			vadStartContinuousRecorder();
-			vadBtn?.classList.add("vad-listening");
+			vadPhase.value = "listening";
 		}
 	}, 400);
 }
@@ -1067,20 +952,9 @@ function onTtsPause(e: Event): void {
 
 // ── VAD button click ─────────────────────────────────────────
 
-function onVadClick(e: Event): void {
-	e.preventDefault();
-	if (vadActive) {
-		stopVad();
-	} else {
-		startVad();
-	}
-}
-
-function onMicKeydown(e: KeyboardEvent): void {
-	if (e.key === " " || e.key === "Enter") {
-		e.preventDefault();
-		onMicClick(e);
-	}
+export function toggleConversationMode(): void {
+	if (vadActive) stopVad();
+	else void startVad();
 }
 
 function onEscapeKeydown(e: KeyboardEvent): void {
@@ -1098,22 +972,15 @@ function onEscapeKeydown(e: KeyboardEvent): void {
 
 // ── Init / teardown ──────────────────────────────────────────
 
-/** Initialize voice input with the mic button element. */
-export function initVoiceInput(btn: HTMLButtonElement | null): void {
-	if (!btn) return;
-
-	micBtn = btn;
-	updateMicButton();
-	checkSttStatus();
-
-	micBtn.addEventListener("click", onMicClick);
+/** Starts with the chat page: the keys, and what the speech providers allow. */
+export function initVoiceInput(): void {
+	updateSupport();
+	void checkSttStatus();
 	setVoiceNoteCancelHandler(() => {
 		releaseVoiceLock();
 		cancelRecording();
 		cleanupTranscribingState();
 	});
-
-	micBtn.addEventListener("keydown", onMicKeydown);
 	document.addEventListener("keydown", onEscapeKeydown, true);
 
 	// PTT: global key handlers
@@ -1121,14 +988,6 @@ export function initVoiceInput(btn: HTMLButtonElement | null): void {
 	document.addEventListener("keyup", onPttKeyUp);
 
 	window.addEventListener("voice-config-changed", checkSttStatus);
-}
-
-/** Initialize VAD (conversation mode) button. */
-export function initVadButton(btn: HTMLButtonElement | null): void {
-	if (!btn) return;
-	vadBtn = btn;
-	updateVadButton();
-	vadBtn.addEventListener("click", onVadClick);
 }
 
 /** Teardown voice input module. */
@@ -1142,12 +1001,11 @@ export function teardownVoiceInput(): void {
 	document.removeEventListener("keydown", onEscapeKeydown, true);
 	document.removeEventListener("keydown", onPttKeyDown);
 	document.removeEventListener("keyup", onPttKeyUp);
-	micBtn?.removeEventListener("keydown", onMicKeydown);
 	window.removeEventListener("voice-config-changed", checkSttStatus);
 	setVoiceNoteCancelHandler(null);
 	releaseVoiceLock();
-	micBtn = null;
-	vadBtn = null;
+	micPhase.value = "idle";
+	vadPhase.value = "off";
 	mediaRecorder = null;
 	vadMediaRecorder = null;
 	vadTranscribing = false;

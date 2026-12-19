@@ -5,6 +5,8 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { Button } from "../../components/ui/Button";
+import { Icon } from "../../components/ui/Icon";
 import { sendRpc } from "../../helpers";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
@@ -43,12 +45,12 @@ export function QuotaWaitStatus(): VNode | null {
 	}
 
 	return (
-		<span className="an-quota-wait" role="status" data-testid="quota-wait-status">
-			<span className="icon icon-sm icon-clock" aria-hidden="true" />
-			<span className="an-quota-wait-text">{quotaWaitStatusText(wait, now)}</span>
-			<button type="button" className="an-btn an-btn--sm" disabled={cancelling} onClick={cancel}>
+		<span className="quota-wait-row" role="status" data-testid="quota-wait-status">
+			<Icon name="clock" className="quota-wait-row__icon" />
+			<span className="quota-wait-row__text">{quotaWaitStatusText(wait, now)}</span>
+			<Button size="sm" disabled={cancelling} onClick={cancel}>
 				{t("quotaWait.cancel")}
-			</button>
+			</Button>
 		</span>
 	);
 }

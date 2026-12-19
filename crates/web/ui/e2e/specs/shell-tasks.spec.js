@@ -107,7 +107,7 @@ test.describe("Background commands", () => {
 		});
 		await row.getByRole("button", { name: "Output", exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
-		await expect(dialog.getByTestId("shell-task-command")).toHaveText("cargo build --release");
+		await expect(dialog.getByRole("group", { name: "Command", exact: true })).toHaveText("cargo build --release");
 		const output = dialog.getByTestId("shell-task-output");
 		await expect(output).toContainText("Compiling antre v0.1");
 		await expect(output).toContainText("Finished release");
@@ -158,7 +158,15 @@ test.describe("Background commands", () => {
 		await page.getByRole("button", { name: "1 finished background command", exact: true }).click();
 		const row = page.locator('[data-task-id="sh-e2e0002"]');
 		await expect(row.getByText("Exited 101", { exact: true })).toBeVisible();
-		await expect(row.locator(".delegation-status-failed")).toHaveCount(1);
+		const colors = await row.getByText("Exited 101", { exact: true }).evaluate((label) => {
+			const probe = document.createElement("span");
+			probe.style.color = "var(--state-error)";
+			label.append(probe);
+			const found = { label: getComputedStyle(label).color, error: getComputedStyle(probe).color };
+			probe.remove();
+			return found;
+		});
+		expect(colors.label).toBe(colors.error);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -174,14 +182,14 @@ test.describe("Background commands", () => {
 
 		expect((await messages.boundingBox()).width).toBe(widthBefore);
 		expect(await messages.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-		const list = await page.locator(".shell-task-list").boundingBox();
+		const list = await page.getByTestId("shell-task-list").boundingBox();
 		expect(list.x + list.width).toBeLessThanOrEqual((await messages.boundingBox()).x + widthBefore);
 
 		// The whole command is one click away, in the output dialog.
 		await page.locator('[data-task-id="sh-e2e0003"]').getByRole("button", { name: command, exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
-		await expect(dialog.getByTestId("shell-task-command")).toHaveText(command);
-		const shown = dialog.getByTestId("shell-task-command");
+		const shown = dialog.getByRole("group", { name: "Command", exact: true });
+		await expect(shown).toHaveText(command);
 		expect(await shown.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 		expect(pageErrors).toEqual([]);
 	});
@@ -189,6 +197,8 @@ test.describe("Background commands", () => {
 	test("the commands sit next to the run status at the end of the thread", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
+		// The answer that opens the session says whether a run is under way.
+		await waitForChatSessionReady(page);
 		await emitTaskUpdate(page, task({}));
 		const tray = page.getByTestId("shell-task-tray");
 		await expect(tray).toBeVisible();

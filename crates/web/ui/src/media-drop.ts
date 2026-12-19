@@ -1,11 +1,7 @@
-// ── Attachment drag-and-drop + paste module ─────────────────
-// Handles drag-and-drop file upload, clipboard paste, and
-// attachment preview strip above the chat input area.
+// ── Files that go with the next message ─────────────────────
 
-import { formatBytes } from "./format";
-import { documentIcon } from "./helpers";
+import { signal } from "@preact/signals";
 import { t } from "./i18n";
-import * as S from "./state";
 
 export interface UploadedDocumentFile {
 	display_name: string;
@@ -16,6 +12,7 @@ export interface UploadedDocumentFile {
 }
 
 export interface PendingAttachment {
+	id: number;
 	file: File;
 	name: string;
 	mimeType: string;
@@ -23,23 +20,8 @@ export interface PendingAttachment {
 	dataUrl?: string;
 }
 
-let pendingAttachments: PendingAttachment[] = [];
-let previewStrip: HTMLElement | null = null;
-let chatMsgBoxRef: HTMLElement | null = null;
-/** Where files can be dropped: the messages and the composer. */
-let dropTargets: HTMLElement[] = [];
-/** Thumbnails of images too large to inline, revoked when they leave the strip. */
-const previewUrls = new Map<PendingAttachment, string>();
-
-// Track bound handlers for teardown
-let boundDragOver: ((e: DragEvent) => void) | null = null;
-let boundDragEnter: ((e: DragEvent) => void) | null = null;
-let boundDragLeave: ((e: DragEvent) => void) | null = null;
-let boundDrop: ((e: DragEvent) => void) | null = null;
-let boundPaste: ((e: ClipboardEvent) => void) | null = null;
-let boundAttachClick: (() => void) | null = null;
-let boundAttachChange: ((e: Event) => void) | null = null;
-let dragEnterCount = 0;
+const pending = signal<readonly PendingAttachment[]>([]);
+let lastId = 0;
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
 const MAX_INLINE_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -62,101 +44,21 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 function addAttachment(file: File, dataUrl?: string): void {
-	pendingAttachments.push({
-		file,
-		name: file.name,
-		mimeType: file.type || "application/octet-stream",
-		sizeBytes: file.size,
-		dataUrl,
-	});
-	renderPreview();
+	pending.value = [
+		...pending.value,
+		{
+			id: ++lastId,
+			file,
+			name: file.name,
+			mimeType: file.type || "application/octet-stream",
+			sizeBytes: file.size,
+			dataUrl,
+		},
+	];
 }
 
-function removeAttachment(index: number): void {
-	pendingAttachments.splice(index, 1);
-	renderPreview();
-}
-
-function revokeStalePreviewUrls(): void {
-	for (const [attachment, url] of previewUrls) {
-		if (pendingAttachments.includes(attachment)) continue;
-		URL.revokeObjectURL(url);
-		previewUrls.delete(attachment);
-	}
-}
-
-/** A thumbnail source for any image, inline or not. */
-function thumbnailUrl(attachment: PendingAttachment): string | undefined {
-	if (attachment.dataUrl) return attachment.dataUrl;
-	if (attachment.mimeType.split("/", 1)[0] !== "image") return undefined;
-	let url = previewUrls.get(attachment);
-	if (!url) {
-		url = URL.createObjectURL(attachment.file);
-		previewUrls.set(attachment, url);
-	}
-	return url;
-}
-
-function renderPreview(): void {
-	revokeStalePreviewUrls();
-	if (!previewStrip) return;
-	previewStrip.textContent = "";
-
-	if (pendingAttachments.length === 0) {
-		previewStrip.classList.add("hidden");
-		return;
-	}
-
-	previewStrip.classList.remove("hidden");
-
-	for (let i = 0; i < pendingAttachments.length; i++) {
-		const attachment = pendingAttachments[i];
-		const item = document.createElement("div");
-		item.className = "media-preview-item";
-
-		const thumbnail = thumbnailUrl(attachment);
-		if (thumbnail) {
-			const img = document.createElement("img");
-			img.className = "media-preview-thumb";
-			img.src = thumbnail;
-			img.alt = attachment.name;
-			item.appendChild(img);
-		} else {
-			const icon = document.createElement("span");
-			icon.className = "media-preview-file-icon";
-			icon.textContent = documentIcon(attachment.mimeType, attachment.name);
-			item.appendChild(icon);
-		}
-
-		const name = document.createElement("span");
-		name.className = "media-preview-name";
-		name.textContent = attachment.name;
-		name.title = `${attachment.name} \u00b7 ${attachment.mimeType} \u00b7 ${formatBytes(attachment.sizeBytes)}`;
-		item.appendChild(name);
-
-		const meta = document.createElement("span");
-		meta.className = "media-preview-meta";
-		meta.textContent = formatBytes(attachment.sizeBytes);
-		item.appendChild(meta);
-
-		const removeBtn = document.createElement("button");
-		removeBtn.className = "media-preview-remove";
-		removeBtn.textContent = "\u2715";
-		removeBtn.type = "button";
-		removeBtn.title = t("common:actions.remove");
-		removeBtn.setAttribute("aria-label", `${t("common:actions.remove")} ${attachment.name}`);
-		removeBtn.dataset.idx = String(i);
-		removeBtn.addEventListener("click", (e: MouseEvent): void => {
-			const idx = Number.parseInt((e.currentTarget as HTMLButtonElement).dataset.idx!, 10);
-			removeAttachment(idx);
-		});
-		item.appendChild(removeBtn);
-
-		previewStrip.appendChild(item);
-	}
-}
-
-async function handleFiles(files: FileList | File[]): Promise<void> {
+/** Adds files to the next message. */
+export async function attachFiles(files: Iterable<File>): Promise<void> {
 	for (const file of files) {
 		if (file.size > MAX_FILE_SIZE) continue;
 		try {
@@ -168,153 +70,30 @@ async function handleFiles(files: FileList | File[]): Promise<void> {
 	}
 }
 
-/** Only file drags are attachments: dragged text still lands in the composer. */
-function carriesFiles(e: DragEvent): boolean {
-	return Array.from(e.dataTransfer?.types || []).includes("Files");
+/** Pasted files are attached; pasted text goes in the composer. */
+export function attachPastedFiles(event: ClipboardEvent): void {
+	const files = Array.from(event.clipboardData?.files ?? []).filter((file) => file.size > 0);
+	if (files.length === 0) return;
+	event.preventDefault();
+	void attachFiles(files);
 }
 
-function onDragOver(e: DragEvent): void {
-	if (!carriesFiles(e)) return;
-	e.preventDefault();
-	if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+export function clearPendingAttachments(): void {
+	pending.value = [];
 }
 
-function onDragEnter(e: DragEvent): void {
-	if (!carriesFiles(e)) return;
-	e.preventDefault();
-	dragEnterCount += 1;
-	if (chatMsgBoxRef) chatMsgBoxRef.classList.add("drag-over");
-}
-
-function onDragLeave(e: DragEvent): void {
-	if (!carriesFiles(e)) return;
-	e.preventDefault();
-	dragEnterCount -= 1;
-	if (dragEnterCount <= 0) {
-		dragEnterCount = 0;
-		if (chatMsgBoxRef) chatMsgBoxRef.classList.remove("drag-over");
-	}
-}
-
-function onDrop(e: DragEvent): void {
-	if (!carriesFiles(e)) return;
-	e.preventDefault();
-	dragEnterCount = 0;
-	if (chatMsgBoxRef) chatMsgBoxRef.classList.remove("drag-over");
-
-	const files = e.dataTransfer?.files;
-	if (files && files.length > 0) {
-		handleFiles(files);
-	}
-}
-
-function onPaste(e: ClipboardEvent): void {
-	const items = e.clipboardData?.files;
-	if (!items || items.length === 0) return;
-
-	// Accept any non-empty clipboard file; handleFiles enforces size caps.
-	const pastedFiles: File[] = [];
-	for (const f of items) {
-		if (f.size > 0) pastedFiles.push(f);
-	}
-	if (pastedFiles.length > 0) {
-		e.preventDefault();
-		handleFiles(pastedFiles);
-	}
-}
-
-/**
- * Initialize drag-and-drop and paste handling.
- */
-export function initMediaDrop(msgBox: HTMLElement, inputArea: HTMLElement): void {
-	chatMsgBoxRef = msgBox;
-
-	// Create preview strip above the input row (not inside it)
-	previewStrip = document.createElement("div");
-	previewStrip.className = "media-preview-strip hidden";
-	if (inputArea?.parentElement) {
-		inputArea.parentElement.insertBefore(previewStrip, inputArea);
-	}
-
-	// Files can be dropped on the messages or straight on the composer.
-	boundDragOver = onDragOver;
-	boundDragEnter = onDragEnter;
-	boundDragLeave = onDragLeave;
-	boundDrop = onDrop;
-	dropTargets = [msgBox, inputArea].filter((target): target is HTMLElement => Boolean(target));
-	for (const target of dropTargets) {
-		target.addEventListener("dragover", boundDragOver);
-		target.addEventListener("dragenter", boundDragEnter);
-		target.addEventListener("dragleave", boundDragLeave);
-		target.addEventListener("drop", boundDrop);
-	}
-
-	// Bind paste to chat input
-	if (S.chatInput) {
-		boundPaste = onPaste;
-		(S.chatInput as HTMLElement).addEventListener("paste", boundPaste as EventListener);
-	}
-
-	const attachBtn = document.getElementById("attachBtn") as HTMLButtonElement | null;
-	const attachInput = document.getElementById("attachInput") as HTMLInputElement | null;
-	if (attachBtn && attachInput) {
-		boundAttachClick = (): void => attachInput.click();
-		boundAttachChange = (e: Event): void => {
-			const input = e.currentTarget as HTMLInputElement;
-			if (input.files && input.files.length > 0) handleFiles(input.files);
-			input.value = "";
-		};
-		attachBtn.addEventListener("click", boundAttachClick);
-		attachInput.addEventListener("change", boundAttachChange);
-	}
-}
-
-/** Remove all listeners and clean up. */
-export function teardownMediaDrop(): void {
-	for (const target of dropTargets) {
-		if (boundDragOver) target.removeEventListener("dragover", boundDragOver);
-		if (boundDragEnter) target.removeEventListener("dragenter", boundDragEnter);
-		if (boundDragLeave) target.removeEventListener("dragleave", boundDragLeave);
-		if (boundDrop) target.removeEventListener("drop", boundDrop);
-	}
-	dropTargets = [];
-	if (S.chatInput && boundPaste) {
-		(S.chatInput as HTMLElement).removeEventListener("paste", boundPaste as EventListener);
-	}
-	const attachBtn = document.getElementById("attachBtn");
-	const attachInput = document.getElementById("attachInput");
-	if (attachBtn && boundAttachClick) attachBtn.removeEventListener("click", boundAttachClick);
-	if (attachInput && boundAttachChange) attachInput.removeEventListener("change", boundAttachChange);
-	if (previewStrip?.parentElement) {
-		previewStrip.parentElement.removeChild(previewStrip);
-	}
-	pendingAttachments = [];
-	revokeStalePreviewUrls();
-	previewStrip = null;
-	chatMsgBoxRef = null;
-	boundDragOver = null;
-	boundDragEnter = null;
-	boundDragLeave = null;
-	boundDrop = null;
-	boundPaste = null;
-	boundAttachClick = null;
-	boundAttachChange = null;
-	dragEnterCount = 0;
-}
-
-export function getPendingAttachments(): PendingAttachment[] {
-	return pendingAttachments;
+export function getPendingAttachments(): readonly PendingAttachment[] {
+	return pending.value;
 }
 
 /** Remove attachments consumed by a send without discarding newer selections. */
 export function removePendingAttachments(attachments: readonly PendingAttachment[]): void {
 	const consumed = new Set(attachments);
-	pendingAttachments = pendingAttachments.filter((attachment) => !consumed.has(attachment));
-	renderPreview();
+	pending.value = pending.value.filter((attachment) => !consumed.has(attachment));
 }
 
 export function hasPendingAttachments(): boolean {
-	return pendingAttachments.length > 0;
+	return pending.value.length > 0;
 }
 
 function safeHeaderFilename(name: string): string {

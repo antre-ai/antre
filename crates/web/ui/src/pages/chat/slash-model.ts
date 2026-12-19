@@ -4,14 +4,14 @@ import { AUTO_ACCOUNT, findAccount, namesAccount, splitModelCommand } from "../.
 import { chatAddMsg } from "../../chat-ui";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { openModelDropdown, selectModel, setSessionAccount } from "../../models";
+import { openModelPicker, selectModel, setSessionAccount } from "../../models";
 import { EFFORT_VALUES, effortLabel, selectEffort } from "../../reasoning-toggle";
 import { accountChoices, choicesFor, providerOfModel } from "../../stores/account-store";
 import { modelStore } from "../../stores/model-store";
 import { sessionStore } from "../../stores/session-store";
 import type { ModelInfo } from "../../types";
 import { removeNode } from "./transcript/actions";
-import { showUsageCard, type UsageData } from "./usage-card";
+import { showUsageCard, type UsageData } from "./UsageCard";
 
 interface ResolvePayload {
 	model: { id: string } | null;
@@ -27,7 +27,7 @@ function accountNamed(provider: string | null, name: string): string | null {
 /** `/model` opens the model picker; `/model <name|alias> [account]` switches to the best match. */
 export function runModelCommand(args: string): void {
 	if (!args.trim()) {
-		openModelDropdown();
+		openModelPicker();
 		return;
 	}
 	const { model: query, account } = splitModelCommand(args, accountChoices.value);

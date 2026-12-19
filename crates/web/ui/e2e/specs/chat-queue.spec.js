@@ -78,7 +78,7 @@ test.describe("Queued messages", () => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["first queued", "second queued"]);
 		const tray = page.locator("#queuedMessages");
-		await expect(tray).not.toHaveClass(/\bhidden\b/);
+		await expect(tray).toBeVisible();
 		await expect(tray.locator(".queued-label")).toHaveText(["Next", "Queued"]);
 		await expect(page.locator("#messages .msg.user")).toHaveCount(0);
 		// The mockup's an-queue: a dashed frame in the composer's column, one row per message.
@@ -98,7 +98,6 @@ test.describe("Queued messages", () => {
 		expect(layout.rightGap).toBeLessThanOrEqual(2);
 		const first = queuedItem(page, "first queued");
 		await expect(first.getByRole("button", { name: "Remove from the queue" })).toBeVisible();
-		await expect(first.locator(".an-i-clock")).toBeVisible();
 		expect(await rpcCalls(page, "chat.inject_queued")).toEqual([]);
 		expect(await rpcCalls(page, "chat.steer")).toEqual([]);
 		// The run ends and the server replays the oldest message.
@@ -214,7 +213,7 @@ test.describe("Queued messages", () => {
 			runId: "run-steer",
 			messages: [{ seq, text: "use tabs, not spaces" }],
 		});
-		await expect(page.locator("#queuedMessages")).toHaveClass(/\bhidden\b/);
+		await expect(page.locator("#queuedMessages")).toHaveCount(0);
 		const shown = page.locator("#messages .msg.user");
 		await expect(shown).toHaveCount(1);
 		await expect(shown).toContainText("use tabs, not spaces");

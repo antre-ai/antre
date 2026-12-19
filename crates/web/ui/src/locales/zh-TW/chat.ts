@@ -126,8 +126,12 @@ export default {
 
 	// ── Full context panel ───────────────────────────────────
 	fullContext: {
-		toolCall: "工具呼叫",
-		toolCall_plural: "工具呼叫",
+		toolCalls_one: "{{count}} 次工具呼叫",
+		toolCalls_other: "{{count}} 次工具呼叫",
+		outputs_one: "{{count}} 則助理輸出",
+		outputs_other: "{{count}} 則助理輸出",
+		fileCut: "{{name}}：{{chars}} 個字元，上限 {{limit}}，截去 {{cut}}",
+		workspaceFile: "工作區檔案",
 	},
 
 	// ── Context menus ────────────────────────────────────────
@@ -306,7 +310,6 @@ export default {
 		noFilesSince: "之後沒有檔案修改",
 		title: "編輯訊息",
 		pickTitle: "編輯先前的訊息",
-		close: "關閉",
 		noFiles: "此訊息之後沒有檔案變更",
 		attachmentsNote: "其附件不會放回。",
 		attachmentsDropped: "訊息的附件未放回",
@@ -549,6 +552,7 @@ export default {
 		sessionActions: "工作階段操作：{{name}}",
 		actionsFor: "{{name}} 的操作",
 		accountMenu: "設定與帳戶",
+		commands: "指令",
 		files: "檔案",
 		reasoning: "思考過程",
 		loadingSession: "正在載入工作階段…",
@@ -641,8 +645,6 @@ export default {
 	shellTasks: {
 		dialogTitle: "背景命令",
 		command: "命令",
-		copyCommand: "複製命令",
-		copied: "命令已複製",
 		summary_one: "{{count}} 個背景命令已結束",
 		summary_other: "{{count}} 個背景命令已結束",
 		summaryRunning_one: "{{count}} 個背景命令執行中",
@@ -650,7 +652,6 @@ export default {
 		finished: "已結束（{{count}}）",
 		output: "輸出",
 		stop: "停止",
-		close: "關閉",
 		stopFailed: "無法停止命令",
 		noOutput: "尚無輸出。",
 		loading: "載入中…",
@@ -690,7 +691,6 @@ export default {
 		cancelFailed: "無法取消任務",
 		rerun: "重新執行",
 		rerunFailed: "無法重新執行任務",
-		close: "關閉",
 		loading: "載入中…",
 		noSteps: "尚無記錄的步驟。",
 		stepCall: "呼叫 {{name}}",
@@ -810,7 +810,6 @@ export default {
 		unknownProvider: "供應商",
 		cancel: "停止等待",
 	},
-	nodeLocal: "本機",
 	welcome: {
 		greeting: "你好，{{name}}！",
 		greetingNoName: "你好！",
@@ -846,7 +845,6 @@ export default {
 	},
 	modelNotice: {
 		title: "僅聊天模式",
-		llm: "LLM",
 		toolsDisabled: "工具已停用——檔案操作、Shell 指令和記憶搜尋均無法使用。",
 	},
 	noProviders: {
@@ -982,6 +980,11 @@ export default {
 		contextLeft: "剩餘上下文",
 		pctOf: "{{total}} 的 {{pct}}",
 		promptMemory: "提示詞記憶",
+		memoryUnavailable: "無法使用",
+		snapshotActive: "正在使用快照",
+		memoryEmpty: "空",
+		plugin: "外掛",
+		skill: "技能",
 		chatOnly: "工具已停用：目前模型不支援工具呼叫，僅以聊天模式執行。",
 		sec: {
 			session: "工作階段",
@@ -1084,7 +1087,6 @@ export default {
 			recency: "保留近期內容",
 			structured: "結構化",
 			llmReplace: "LLM 取代",
-			unknown: "未知",
 		},
 		compacted: "對話已壓縮",
 		strategy: "策略",
@@ -1107,10 +1109,10 @@ export default {
 		buildFailed: "建置上下文失敗",
 		stopping: "正在停止產生",
 	},
-	node: {
-		target: "執行目標：{{name}}",
-	},
 	media: {
+		attached: "已加入的附件",
+		toAttach: "要附加的檔案",
+		dropFiles: "放開即可附加檔案",
 		play: "播放",
 		pause: "暫停",
 		copyCode: "複製程式碼",

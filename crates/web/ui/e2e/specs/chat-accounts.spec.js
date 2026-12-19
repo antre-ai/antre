@@ -29,7 +29,7 @@ async function openChat(page, handlers = {}, model = KIMI) {
 	await navigateAndWait(page, "/chats/main");
 	await waitForWsConnected(page);
 	await waitForChatSessionReady(page);
-	await expect(page.locator("#modelComboLabel")).toHaveText(model === KIMI ? "Kimi K3" : "GLM 5.3");
+	await expect(page.locator("#modelComboBtn")).toHaveText(model === KIMI ? "Kimi K3" : "GLM 5.3");
 	return rpc;
 }
 
@@ -74,10 +74,16 @@ test.describe("the account in the chat", () => {
 		await expect(chip(page)).toHaveAccessibleName("Account: Work");
 
 		await page.locator("#modelComboBtn").click();
-		await page.locator("#modelDropdownList").getByText("GLM 5.3", { exact: true }).click();
+		await page
+			.getByRole("listbox", { name: "Select model or ACP agent", exact: true })
+			.getByText("GLM 5.3", { exact: true })
+			.click();
 		await expect(chip(page)).toHaveCount(0);
 		await page.locator("#modelComboBtn").click();
-		await page.locator("#modelDropdownList").getByText("Kimi K3", { exact: true }).click();
+		await page
+			.getByRole("listbox", { name: "Select model or ACP agent", exact: true })
+			.getByText("Kimi K3", { exact: true })
+			.click();
 		await expect(chip(page)).toHaveAccessibleName("Account: Automatic");
 		expect(pageErrors).toEqual([]);
 	});
@@ -170,7 +176,7 @@ test.describe("the account in the chat", () => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openChat(page, {}, GLM);
 		const input = page.locator("#chatInput");
-		const rows = page.locator(".slash-menu-item");
+		const rows = page.getByRole("listbox", { name: "Commands", exact: true }).getByRole("option");
 		await input.pressSequentially("/model kim");
 		await expect(rows).toHaveCount(1);
 		await input.press("Tab");
@@ -203,9 +209,9 @@ test.describe("the account in the chat", () => {
 		const rpc = await openChat(page);
 		const input = page.locator("#chatInput");
 		await input.pressSequentially("/model glm");
-		await expect(page.locator(".slash-menu-item")).toHaveCount(1);
+		await expect(page.getByRole("listbox", { name: "Commands", exact: true }).getByRole("option")).toHaveCount(1);
 		await input.press("Enter");
-		await expect(page.locator("#modelComboLabel")).toHaveText("GLM 5.3");
+		await expect(page.locator("#modelComboBtn")).toHaveText("GLM 5.3");
 		expect(rpc.params("models.resolve")).toEqual([{ query: "glm" }]);
 		expect(pageErrors).toEqual([]);
 	});
@@ -310,12 +316,12 @@ test.describe("the account in the chat", () => {
 		await page.setViewportSize({ width: 375, height: 812 });
 		const rpc = await openChat(page);
 		await expect(chip(page)).toBeHidden();
-		const open = page.locator("#composerSettingsMount").getByRole("button");
+		const open = page.locator("#chatComposer").getByTitle("Message settings", { exact: true });
 		await open.click();
 		const group = page.getByRole("dialog").getByRole("group", { name: "Account", exact: true });
-		await expect(group.getByRole("button")).toHaveCount(3);
-		await group.getByRole("button", { name: "Work", exact: true }).click();
-		await expect(group.getByRole("button", { name: "Work", exact: true })).toHaveAttribute("aria-pressed", "true");
+		await expect(group.getByRole("radio")).toHaveCount(3);
+		await group.getByRole("radio", { name: "Work", exact: true }).check();
+		await expect(group.getByRole("radio", { name: "Work", exact: true })).toBeChecked();
 		expect(rpc.params("sessions.patch").at(-1)).toEqual({ key: "main", model: KIMI, accountId: "acc_work" });
 		await page.keyboard.press("Escape");
 		await expect(open).toContainText("Kimi K3 · Work");

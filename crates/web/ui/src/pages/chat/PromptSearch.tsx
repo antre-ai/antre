@@ -5,20 +5,19 @@
 // again moves to the next older match, Escape closes.
 
 import { signal } from "@preact/signals";
+import type { VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { OptionList } from "../../components/ui/OptionList";
+import { Popover } from "../../components/ui/Popover";
 import { t } from "../../i18n";
 import * as S from "../../state";
-import { targetValue } from "../../typed-events";
-import { useActiveOptionInView } from "./use-active-option";
 
 const MAX_MATCHES = 20;
+/** A prompt may be pages long: the list shows how it starts. */
+const SHOWN_LENGTH = 90;
 
-interface SearchState {
-	query: string;
-	active: number;
-}
-
-export const promptSearchState = signal<SearchState | null>(null);
+/** What is searched, while the search is open. */
+const promptQuery = signal<string | null>(null);
 
 /** Distinct prompts containing `query` (case-insensitive), newest first. */
 export function matchingPrompts(history: readonly string[], query: string): string[] {
@@ -39,14 +38,11 @@ function composer(): HTMLTextAreaElement | null {
 }
 
 export function closePromptSearch(): void {
-	if (!promptSearchState.value) return;
-	promptSearchState.value = null;
-	composer()?.focus();
+	promptQuery.value = null;
 }
 
 function applyPrompt(prompt: string): void {
 	const input = composer();
-	promptSearchState.value = null;
 	if (!input) return;
 	input.value = prompt;
 	input.focus();
@@ -54,93 +50,71 @@ function applyPrompt(prompt: string): void {
 	input.dispatchEvent(new Event("input"));
 }
 
+function isSearchKey(event: KeyboardEvent): boolean {
+	return event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === "r";
+}
+
 /** Call in the composer keydown handler; returns true when it opened the search. */
-export function promptSearchHandleKeydown(e: KeyboardEvent): boolean {
-	if (!(e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "r")) return false;
-	e.preventDefault();
-	promptSearchState.value = { query: "", active: 0 };
+export function promptSearchHandleKeydown(event: KeyboardEvent): boolean {
+	if (!isSearchKey(event)) return false;
+	event.preventDefault();
+	promptQuery.value = "";
 	return true;
 }
 
-function onSearchKeydown(e: KeyboardEvent, matches: string[]): void {
-	const state = promptSearchState.value;
-	if (!state) return;
-	const step = (delta: number): void => {
-		if (matches.length === 0) return;
-		promptSearchState.value = { ...state, active: (state.active + delta + matches.length) % matches.length };
-	};
-	if (e.key === "Escape") {
-		e.preventDefault();
-		// Esc also stops a running reply: here it only closes the search.
-		e.stopPropagation();
-		closePromptSearch();
-	} else if (e.key === "Enter") {
-		e.preventDefault();
-		e.stopPropagation();
-		const prompt = matches[state.active];
-		if (prompt === undefined) closePromptSearch();
-		else applyPrompt(prompt);
-	} else if (e.key === "ArrowDown" || (e.ctrlKey && e.key.toLowerCase() === "r")) {
-		e.preventDefault();
-		step(1);
-	} else if (e.key === "ArrowUp") {
-		e.preventDefault();
-		step(-1);
-	}
+/** Ctrl+R again goes to the next older prompt, as the down arrow does. */
+function onListKey(event: KeyboardEvent): void {
+	if (!isSearchKey(event)) return;
+	event.preventDefault();
+	event.target?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
 }
 
-export function PromptSearch() {
-	const state = promptSearchState.value;
-	const inputRef = useRef<HTMLInputElement>(null);
-	// Layout effect: a passive one can run frames later, after Esc already
-	// closed the search, and would focus the removed input.
-	useLayoutEffect(() => {
-		if (promptSearchState.value) inputRef.current?.focus();
-	}, [state !== null]);
-	const activeRef = useActiveOptionInView(state?.active);
-	if (!state) return null;
-	const matches = matchingPrompts(S.chatHistory, state.query);
+function firstWords(prompt: string): string {
+	const line = prompt.replace(/\s+/g, " ").trim();
+	return line.length > SHOWN_LENGTH ? `${line.slice(0, SHOWN_LENGTH)}…` : line;
+}
+
+interface PromptOptionsProps {
+	query: string;
+	close: () => void;
+}
+
+function PromptOptions({ query, close }: PromptOptionsProps): VNode {
+	const box = useRef<HTMLDivElement>(null);
+	// A key opened the search: there is a keyboard, also where the list would spare the one of a phone.
+	useLayoutEffect(() => box.current?.querySelector("input")?.focus({ preventScroll: true }), []);
+	const matches = matchingPrompts(S.chatHistory, query);
 	return (
-		<div className="slash-menu prompt-search">
-			<input
-				ref={inputRef}
-				type="search"
-				className="an-input h-8 w-full shrink-0 text-sm"
-				aria-label={t("chat:a11y.promptSearch")}
-				placeholder={t("chat:a11y.promptSearch")}
-				value={state.query}
-				onInput={(e) => {
-					promptSearchState.value = { query: targetValue(e), active: 0 };
+		<div ref={box} className="contents">
+			<OptionList
+				label={t("chat:a11y.promptSearchResults")}
+				searchLabel={t("chat:a11y.promptSearch")}
+				options={matches.map((prompt) => ({ value: prompt, label: firstWords(prompt) }))}
+				onSearch={(next) => {
+					promptQuery.value = next;
 				}}
-				onKeyDown={(e) => onSearchKeydown(e, matches)}
-				onBlur={() => {
-					promptSearchState.value = null;
+				status={matches.length === 0 ? t("chat:a11y.promptSearchEmpty") : undefined}
+				onKeyDown={onListKey}
+				onPick={(prompt) => {
+					close();
+					applyPrompt(prompt);
 				}}
 			/>
-			{matches.length === 0 ? (
-				<div className="slash-menu-item">
-					<span className="slash-desc">{t("chat:a11y.promptSearchEmpty")}</span>
-				</div>
-			) : (
-				<div role="listbox" className="prompt-search-results" aria-label={t("chat:a11y.promptSearchResults")}>
-					{matches.map((prompt, index) => (
-						<div
-							key={prompt}
-							ref={index === state.active ? activeRef : undefined}
-							role="option"
-							aria-selected={index === state.active}
-							tabIndex={-1}
-							className={`slash-menu-item${index === state.active ? " active" : ""}`}
-							onMouseDown={(e) => {
-								e.preventDefault();
-								applyPrompt(prompt);
-							}}
-						>
-							<span className="prompt-search-text">{prompt}</span>
-						</div>
-					))}
-				</div>
-			)}
 		</div>
+	);
+}
+
+interface PromptSearchProps {
+	/** The text of the composer, which gets the focus back. */
+	field: HTMLTextAreaElement;
+}
+
+export function PromptSearch({ field }: PromptSearchProps): VNode | null {
+	const query = promptQuery.value;
+	if (query === null) return null;
+	return (
+		<Popover anchor={field} label={t("chat:a11y.promptSearch")} matchWidth onClose={closePromptSearch}>
+			{(close) => <PromptOptions query={query} close={close} />}
+		</Popover>
 	);
 }

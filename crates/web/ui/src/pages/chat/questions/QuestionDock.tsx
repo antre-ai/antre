@@ -5,25 +5,19 @@
 // text field when it takes a free answer; an MCP elicitation shows its form.
 // Esc cancels the first question when no text is being typed.
 
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
+import { Button } from "../../../components/ui/Button";
+import { Actions, Card } from "../../../components/ui/Card";
+import { FormMessage } from "../../../components/ui/Notice";
+import { Textarea } from "../../../components/ui/Textarea";
 import { useTranslation } from "../../../i18n";
 import { answerQuestion, type PendingQuestion, questionsForSession } from "../../../stores/question-store";
 import { sessionStore } from "../../../stores/session-store";
-import { targetValue } from "../../../typed-events";
 import type { AskQuestion } from "../../../types/questions";
+import { useNow } from "../use-now";
 import { ElicitationCard } from "./ElicitationCard";
 
 const MAX_OPTION_KEYS = 9;
-
-function useNow(active: boolean): number {
-	const [now, setNow] = useState(Date.now());
-	useEffect(() => {
-		if (!active) return;
-		const timer = setInterval(() => setNow(Date.now()), 1000);
-		return () => clearInterval(timer);
-	}, [active]);
-	return now;
-}
 
 function formatLeft(ms: number): string {
 	const seconds = Math.max(0, Math.ceil(ms / 1000));
@@ -60,16 +54,41 @@ function AskCard({ pending, question, expired, countdown, primary }: AskCardProp
 		}
 	};
 	return (
-		<>
-			<div className="approval-label">{t("questions.fromAgent")}</div>
-			<div className="question-text whitespace-pre-wrap text-sm">{question.question}</div>
+		<Card
+			active
+			title={t("questions.fromAgent")}
+			data-question-id={question.id}
+			aria-label={t("questions.region")}
+			footer={
+				<>
+					<span className="approval-countdown">{countdown}</span>
+					<Button
+						disabled={disabled}
+						title={primary ? t("questions.cancelKey") : t("questions.cancel")}
+						onClick={cancel}
+					>
+						{t("questions.cancel")}
+					</Button>
+					{question.allowFreeText ? (
+						<Button
+							variant="primary"
+							disabled={disabled || !text.trim()}
+							title={t("questions.sendKey")}
+							onClick={sendText}
+						>
+							{t("questions.send")}
+						</Button>
+					) : null}
+				</>
+			}
+		>
+			<div className="whitespace-pre-wrap">{question.question}</div>
 			{question.options.length > 0 ? (
-				<div className="approval-btns">
+				<Actions>
 					{question.options.map((option, index) => (
-						<button
+						<Button
 							key={option}
-							type="button"
-							className="approval-btn question-option"
+							longLabel="wrap"
 							disabled={disabled}
 							title={
 								primary && index < MAX_OPTION_KEYS
@@ -79,51 +98,23 @@ function AskCard({ pending, question, expired, countdown, primary }: AskCardProp
 							onClick={() => void answerQuestion(question.id, { type: "choice", index })}
 						>
 							{option}
-						</button>
+						</Button>
 					))}
-				</div>
+				</Actions>
 			) : null}
 			{question.allowFreeText ? (
-				<div className="flex items-end gap-2">
-					<textarea
-						className="question-input flex-1 rounded-corner-s border border-line bg-raised px-2 py-1 text-sm text-ink resize-none"
-						rows={1}
-						aria-label={t("questions.answerLabel")}
-						placeholder={t("questions.answerPlaceholder")}
-						value={text}
-						disabled={disabled}
-						onInput={(e) => setText(targetValue(e))}
-						onKeyDown={onKeyDown}
-					/>
-					<button
-						type="button"
-						className="approval-btn approval-allow"
-						disabled={disabled || !text.trim()}
-						title={t("questions.sendKey")}
-						onClick={sendText}
-					>
-						{t("questions.send")}
-					</button>
-				</div>
-			) : null}
-			<div className="flex items-center justify-between gap-2">
-				<button
-					type="button"
-					className="approval-btn question-secondary"
+				<Textarea
+					rows={1}
+					aria-label={t("questions.answerLabel")}
+					placeholder={t("questions.answerPlaceholder")}
+					value={text}
 					disabled={disabled}
-					title={primary ? t("questions.cancelKey") : t("questions.cancel")}
-					onClick={cancel}
-				>
-					{t("questions.cancel")}
-				</button>
-				<div className="approval-countdown">{countdown}</div>
-			</div>
-			{pending.error ? (
-				<div className="approval-status text-state-error" role="alert">
-					{pending.error}
-				</div>
+					onInput={setText}
+					onKeyDown={onKeyDown}
+				/>
 			) : null}
-		</>
+			{pending.error ? <FormMessage error={pending.error} /> : null}
+		</Card>
 	);
 }
 
@@ -140,18 +131,11 @@ function QuestionCard({ pending, now, primary }: QuestionCardProps) {
 	const expired = left !== null && left <= 0;
 	const countdown =
 		left === null ? "" : expired ? t("questions.expired") : t("questions.timeLeft", { time: formatLeft(left) });
-	return (
-		<section
-			className={`msg approval-card question-card${expired ? " approval-expired" : ""}`}
-			data-question-id={question.id}
-			aria-label={t("questions.region")}
-		>
-			{question.kind === "ask" ? (
-				<AskCard pending={pending} question={question} expired={expired} countdown={countdown} primary={primary} />
-			) : (
-				<ElicitationCard pending={pending} question={question} expired={expired} countdown={countdown} />
-			)}
-		</section>
+	const card = { pending, expired, countdown };
+	return question.kind === "ask" ? (
+		<AskCard {...card} question={question} primary={primary} />
+	) : (
+		<ElicitationCard {...card} question={question} />
 	);
 }
 
@@ -199,7 +183,7 @@ export function QuestionDock() {
 	const now = useNow(questions.length > 0);
 	if (questions.length === 0) return null;
 	return (
-		<div className="question-dock flex flex-col gap-2 px-4 pt-2" aria-live="polite">
+		<div className="composer-dock" aria-live="polite">
 			{questions.map((pending, index) => (
 				<QuestionCard key={pending.question.id} pending={pending} now={now} primary={index === 0} />
 			))}

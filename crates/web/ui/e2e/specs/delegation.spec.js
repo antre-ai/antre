@@ -85,7 +85,7 @@ test.describe("Background tasks", () => {
 		await expect(page.locator('[data-task-id="e2e-task-1"]')).toBeVisible();
 
 		expect((await messages.boundingBox()).width).toBe(widthBefore);
-		const tray = await page.locator(".delegation-list").boundingBox();
+		const tray = await page.getByTestId("delegation-list").boundingBox();
 		expect(tray.x + tray.width).toBeLessThanOrEqual(page.viewportSize().width);
 		expect(pageErrors).toEqual([]);
 	});

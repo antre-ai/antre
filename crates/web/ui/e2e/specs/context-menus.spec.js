@@ -203,8 +203,10 @@ test.describe("Context menus", () => {
 		const menu = page.getByRole("menu");
 		await expect(menu.getByRole("menuitem", { name: "Save as Markdown", exact: true })).toBeVisible();
 		await menu.getByRole("menuitem", { name: "Debug context", exact: true }).click();
-		await expect(page.locator("#debugModal")).toBeVisible();
-		await page.locator("#debugModalCloseBtn").click();
+		const debug = page.locator("#debugModal");
+		await expect(debug).toBeVisible();
+		await debug.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(debug).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

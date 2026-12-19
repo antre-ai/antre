@@ -28,7 +28,7 @@ async function startAgentSession(page) {
 	await agentCard(page).getByRole("button", { name: "New session", exact: true }).click();
 	await expect(page).toHaveURL(/\/chats\/session/);
 	await waitForWsConnected(page);
-	await expect(page.locator("#modelComboLabel")).toHaveText(AGENT_NAME);
+	await expect(page.locator("#modelComboBtn")).toHaveText(AGENT_NAME);
 }
 
 test.describe("ACP coding agents", () => {
@@ -59,7 +59,7 @@ test.describe("ACP coding agents", () => {
 		await agentCard(page).getByRole("button", { name: "New session", exact: true }).click();
 		await expect(page).toHaveURL(/\/chats\/session/);
 		await waitForWsConnected(page);
-		await expect(page.locator("#modelComboLabel")).toHaveText(AGENT_NAME);
+		await expect(page.locator("#modelComboBtn")).toHaveText(AGENT_NAME);
 
 		await sendChat(page, "update the notes");
 		await expect(page.getByText("Mock agent updated the notes.", { exact: true })).toBeVisible();

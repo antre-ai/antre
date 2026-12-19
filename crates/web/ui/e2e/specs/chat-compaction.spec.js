@@ -32,8 +32,7 @@ test.describe("Auto-compaction", () => {
 		expect(live.payload.tokenUsage.compactCeiling).toBe(400_000);
 
 		await runSlash(page, "/context");
-		const row = page.locator(".ctx-row", { hasText: "Auto-compact at" });
-		await expect(row).toBeVisible();
+		await expect(page.getByTestId("context-card").getByText("Auto-compact at", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -64,8 +63,9 @@ test.describe("Auto-compaction", () => {
 			compactionTotalTokens: 0,
 			messageCount: 12,
 		});
-		const row = page.locator(".ctx-card .ctx-row", { hasText: "Summary written by" });
-		await expect(row).toContainText("anthropic::claude-haiku-5-5");
+		const card = page.getByTestId("compact-card");
+		await expect(card.getByText("Summary written by", { exact: true })).toBeVisible();
+		await expect(card.getByText("anthropic::claude-haiku-5-5", { exact: true })).toBeVisible();
 		await expect(page.getByText("0 (no LLM call)", { exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});

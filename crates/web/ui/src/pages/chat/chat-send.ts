@@ -26,18 +26,19 @@ import { modelStore } from "../../stores/model-store";
 import { type SendError, sessionStore } from "../../stores/session-store";
 import type { RpcResponse } from "../../types/rpc";
 import { showToast } from "../../ui";
+import { maybeRefreshFullContext } from "./ContextDialogs";
 import { withElementContext } from "./canvas/prompts";
 import { elementContexts, takeElementContexts } from "./canvas/store";
 import { clearActiveDraft } from "./composer-drafts";
 import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
 import { applyQueueMode, holdSentMessage, isQueueWaitReason, type QueuedEntry, type QueueMode } from "./queue";
 import { sessionAccount } from "./SessionAccount";
+import { slashHideMenu } from "./SlashMenu";
 import {
 	handleSlashCommand,
 	isBuiltinSlashCommand,
 	parseSlashCommand,
 	shouldHandleSlashLocally,
-	slashHideMenu,
 } from "./slash-commands";
 import { sendErrorNotice, type UserMessageFields, userRow } from "./transcript/actions";
 import { localItemId, type UserItem } from "./transcript/model";
@@ -375,21 +376,13 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 			if (row) forActiveSession(sessionKey, () => moveToEnd(row));
 			void submit(true);
 		});
-		forActiveSession(sessionKey, () => maybeRefreshFullContextFn?.());
+		forActiveSession(sessionKey, () => maybeRefreshFullContext());
 		return res;
 	};
 	return submit();
 }
 
 // ── Main sendChat function ──────────────────────────────────
-// Exposed so ChatPage and slash-commands can call it.
-
-let maybeRefreshFullContextFn: (() => void) | null = null;
-
-/** Called by ChatPage to register the refresh callback. */
-export function setMaybeRefreshFullContextFn(fn: () => void): void {
-	maybeRefreshFullContextFn = fn;
-}
 
 let sendInProgress = false;
 

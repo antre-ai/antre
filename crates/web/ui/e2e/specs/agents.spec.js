@@ -593,20 +593,17 @@ test.describe("Agents settings page", () => {
 		await expect(page.getByTestId("external-agent-picker")).toHaveCount(0);
 		const picker = page.locator("#modelComboBtn");
 		await expect(picker).toBeEnabled({ timeout: 10_000 });
-		await expect(page.locator("#reasoningCombo")).toBeVisible();
+		await expect(page.locator("#reasoningComboBtn")).toBeVisible();
 		await page.locator("#reasoningComboBtn").click();
-		await page
-			.locator("#reasoningDropdownList .model-dropdown-item")
-			.filter({ hasText: /^High$/ })
-			.click();
-		await expect(page.locator("#reasoningComboLabel")).toHaveText("High");
+		await page.getByRole("option", { name: "High", exact: true }).click();
+		await expect(page.locator("#reasoningComboBtn")).toHaveText("High");
 		await picker.click();
-		const dropdown = page.locator("#modelDropdownList");
+		const dropdown = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
 		await expect(dropdown.getByText("E2E Model", { exact: true })).toBeVisible();
 		await expect(page.getByText("ACP: Copilot", { exact: true })).toBeVisible();
 		await expect(
-			dropdown.locator(".model-dropdown-item", { hasText: "ACP: Copilot" }).locator(".model-item-provider"),
-		).toHaveText("ACP agent");
+			dropdown.getByRole("option", { name: "ACP: Copilot" }).getByText("ACP agent", { exact: true }),
+		).toBeVisible();
 		await expect(page.getByText("ACP: Codex", { exact: true })).toBeVisible();
 		await expect(page.getByText("ACP: Claude", { exact: true })).toBeVisible();
 		await expect(page.getByText("ACP: Pi", { exact: true })).toBeVisible();
@@ -639,8 +636,8 @@ test.describe("Agents settings page", () => {
 			)
 			.toBe(true);
 		await expect(picker).toBeEnabled();
-		await expect(page.locator("#modelComboLabel")).toHaveText("ACP: Copilot");
-		await expect(page.locator("#reasoningCombo")).toBeHidden();
+		await expect(page.locator("#modelComboBtn")).toHaveText("ACP: Copilot");
+		await expect(page.locator("#reasoningComboBtn")).toBeHidden();
 
 		const requestsBeforeUnbind = await page.evaluate(() => window.__externalAgentE2ERequests.length);
 		await picker.click();
@@ -658,9 +655,9 @@ test.describe("Agents settings page", () => {
 				{ timeout: 10_000 },
 			)
 			.toBe(true);
-		await expect(page.locator("#modelComboLabel")).toHaveText("E2E Model");
-		await expect(page.locator("#reasoningCombo")).toBeVisible();
-		await expect(page.locator("#reasoningComboLabel")).toHaveText("High");
+		await expect(page.locator("#modelComboBtn")).toHaveText("E2E Model");
+		await expect(page.locator("#reasoningComboBtn")).toBeVisible();
+		await expect(page.locator("#reasoningComboBtn")).toHaveText("High");
 		await expect
 			.poll(
 				async () =>
@@ -715,7 +712,7 @@ test.describe("Agents settings page", () => {
 			.toBe(true);
 		await expect(page.getByTestId("external-agent-picker")).toHaveCount(0);
 		await page.locator("#modelComboBtn").click();
-		const dropdown = page.locator("#modelDropdownList");
+		const dropdown = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
 		for (const name of [
 			"ACP: Copilot",
 			"ACP: Codex",
@@ -755,7 +752,10 @@ test.describe("Agents settings page", () => {
 		const picker = page.locator("#modelComboBtn");
 		await expect(picker).toBeEnabled({ timeout: 10_000 });
 		await picker.click();
-		await page.locator("#modelDropdownList").getByText("ACP: Copilot", { exact: true }).click();
+		await page
+			.getByRole("listbox", { name: "Select model or ACP agent", exact: true })
+			.getByText("ACP: Copilot", { exact: true })
+			.click();
 		await expect(picker).toBeDisabled();
 
 		await createSession(page);
@@ -806,7 +806,7 @@ test.describe("Agents settings page", () => {
 				{ timeout: 10_000 },
 			)
 			.toBe(1);
-		await expect(page.locator("#modelComboLabel")).toHaveText("ACP: Copilot");
+		await expect(page.locator("#modelComboBtn")).toHaveText("ACP: Copilot");
 		await expect(page.locator("#modelComboBtn")).toBeEnabled();
 		expect(pageErrors).toEqual([]);
 	});
@@ -837,7 +837,7 @@ test.describe("Agents settings page", () => {
 				{ timeout: 10_000 },
 			)
 			.toBe(4);
-		await expect(page.locator("#modelComboLabel")).toHaveText("ACP: Copilot");
+		await expect(page.locator("#modelComboBtn")).toHaveText("ACP: Copilot");
 		expect(pageErrors).toEqual([]);
 	});
 

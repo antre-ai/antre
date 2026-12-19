@@ -60,34 +60,32 @@ test.describe("model picker sections", () => {
 		);
 
 		await page.locator("#modelComboBtn").click();
-		const list = page.locator("#modelDropdownList");
-		const headers = list.locator(".model-dropdown-group");
-		const items = list.locator(".model-dropdown-item[data-model-id]");
+		const list = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
+		const headers = list.getByRole("group");
+		const items = list.locator("[data-value]");
 
-		await expect(headers.first()).toHaveText("Starred");
-		const openai = headers.filter({ hasText: /openai/i });
-		const anthropic = headers.filter({ hasText: /anthropic/i });
-		await expect(openai).toContainText("10 models");
-		await expect(anthropic).toContainText("2 models · 1 unavailable");
+		await expect(headers.first()).toHaveAccessibleName(/^Starred/);
+		await expect(list.getByRole("group", { name: "anthropic, 2 models · 1 unavailable" })).toBeVisible();
 		// Starred models appear once, at the top; the 10-model section starts collapsed.
-		await expect(openai).toHaveAttribute("aria-expanded", "false");
+		const openai = list.getByRole("group", { name: "openai, 10 models" }).getByRole("option").first();
+		await expect(openai).toHaveText(/10 modelsfolded$/);
 		await expect(items).toHaveCount(4);
-		await expect(items.nth(0)).toHaveAttribute("data-model-id", "anthropic::claude-star");
-		await expect(items.nth(1)).toHaveAttribute("data-model-id", "openai::gpt-star");
+		await expect(items.nth(0)).toHaveAttribute("data-value", "anthropic::claude-star");
+		await expect(items.nth(1)).toHaveAttribute("data-value", "openai::gpt-star");
 
 		await openai.click();
-		await expect(page.locator("#modelDropdown")).toBeVisible();
-		await expect(openai).toHaveAttribute("aria-expanded", "true");
+		await expect(openai).toHaveText(/10 modelsunfolded$/);
 		await expect(items).toHaveCount(14);
 
-		await page.locator("#modelSearchInput").fill("test 3");
+		const search = page.getByRole("combobox", { name: "Search models or ACP agents…", exact: true });
+		await search.fill("test 3");
 		await expect(items).toHaveCount(1);
-		await expect(items.first()).toHaveAttribute("data-model-id", "openai::gpt-test-3");
+		await expect(items.first()).toHaveAttribute("data-value", "openai::gpt-test-3");
 		await expect(headers).toHaveCount(1);
 
-		await page.locator("#modelSearchInput").press("Enter");
-		await expect(page.locator("#modelDropdown")).toBeHidden();
-		await expect(page.locator("#modelComboLabel")).toContainText("gpt-test-3");
+		await search.press("Enter");
+		await expect(list).toHaveCount(0);
+		await expect(page.locator("#modelComboBtn")).toContainText("gpt-test-3");
 		expect(pageErrors).toEqual([]);
 	});
 });

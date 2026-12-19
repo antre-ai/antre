@@ -22,12 +22,10 @@ import { init as initI18n, t, translateStaticElements } from "./i18n";
 import { initMobile } from "./mobile";
 import { fetchModels, updateModelComboAvailability } from "./models";
 import { startModUi } from "./mods/store";
-import * as _nodeSelector from "./nodes-selector";
 import * as _channelsPage from "./pages/ChannelsPage";
 import { mountShortcutsDialog } from "./pages/chat/ShortcutsDialog";
 import { installChatShortcuts } from "./pages/chat/shortcuts";
 import { activeSection } from "./pages/sections/_shared";
-import { renderSessionProjectSelect } from "./project-combo";
 import { fetchProjects } from "./projects";
 import * as _providers from "./providers";
 import { initModelLifecycleTracking } from "./providers";
@@ -51,7 +49,6 @@ import { canSignOut } from "./stores/auth-ui-store";
 import { setAgentPromptHandler, togglePalette } from "./stores/command-store";
 import * as modelStore from "./stores/model-store";
 import * as _modelStore from "./stores/model-store";
-import * as _nodeStore from "./stores/node-store";
 import * as projectStore from "./stores/project-store";
 import * as _sessionHistoryCache from "./stores/session-history-cache";
 import * as _sessionStoreModule from "./stores/session-store";
@@ -76,13 +73,11 @@ window.__antre_modules = {
 	sessions: _sessions,
 	gon,
 	"ws-connect": _wsConnect,
-	"nodes-selector": _nodeSelector,
 	providers: _providers,
 	"page-channels": _channelsPage,
 	i18n: _i18n,
 	"stores/model-store": _modelStore,
 	"stores/session-store": _sessionStoreModule,
-	"stores/node-store": _nodeStore,
 	"stores/session-history-cache": _sessionHistoryCache,
 	"delivery-events": _deliveryEvents,
 	ui: _ui,
@@ -563,11 +558,6 @@ function fetchBootstrap(): void {
 				projectStore.setAll(bootProjects as never[]);
 				// Dual-write to state.js for backward compat
 				S.setProjects(bootProjects);
-				renderSessionProjectSelect();
-				// Show/hide project combo — matches fetchProjects() pattern
-				if (S.projectCombo) {
-					S.projectCombo.classList.toggle("hidden", bootProjects.length === 0);
-				}
 			}
 			S.setSandboxInfo(boot.sandbox || null);
 			// Re-apply sandbox UI now that we know the backend status.
