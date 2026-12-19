@@ -35,7 +35,7 @@ test.describe("the account next to a model in forms", () => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await open(page, "/settings/crons", { "cron.add": OK });
 		await offerModels(page);
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 		const modal = page.getByRole("dialog");
 		await modal.locator('[data-field="name"]').fill("Digest");
 		await modal.locator('[data-field="payloadKind"]').selectOption("agentTurn");
@@ -104,7 +104,9 @@ test.describe("the account next to a model in forms", () => {
 
 		await chooseRowAction(page, "Deploys", "Edit");
 		await expect(accountField(modal).locator("option:checked")).toHaveText("Deleted account");
-		await expect(modal.getByText("This account no longer exists: Automatic is used.", { exact: true })).toBeVisible();
+		await expect(
+			modal.getByText("This account no longer exists. Antre chooses one automatically.", { exact: true }),
+		).toBeVisible();
 		await accountField(modal).selectOption("");
 		await modal.getByRole("button", { name: "Save the webhook", exact: true }).click();
 		await expect.poll(() => rpc.params("webhooks.update").length).toBe(1);
@@ -156,7 +158,7 @@ test.describe("the account next to a model in forms", () => {
 		await offerModels(page);
 		await page.getByPlaceholder("e.g. researcher, reviewer, qa-helper").fill("reader");
 		await page.getByPlaceholder("Research specialist").fill("Reader");
-		await page.getByRole("textbox", { name: "Model override", exact: true }).fill(KIMI);
+		await page.getByRole("textbox", { name: "Model (optional)", exact: true }).fill(KIMI);
 		await page.getByLabel("Account for this model", { exact: true }).selectOption("work");
 		await page.getByLabel("Compaction model", { exact: true }).selectOption(KIMI);
 		await page.getByLabel("Account for compaction", { exact: true }).selectOption("home");
@@ -196,7 +198,7 @@ test.describe("the account next to a model in forms", () => {
 
 	// One account left: the provider is not in the choices, so no account field.
 	const ONE_LEFT = { "providers.accounts.choices": { providers: {} } };
-	const DELETED = "Account Old was deleted: Automatic is used.";
+	const DELETED = "The account “Old” was deleted. Antre chooses one automatically.";
 
 	function deletedNotice(scope) {
 		return scope.getByTestId("deleted-account");

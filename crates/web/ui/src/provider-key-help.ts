@@ -14,8 +14,8 @@ interface ProviderInfo {
 
 export interface ApiKeyHelp {
 	text: string;
+	/** Address of the `<link>` of the text. */
 	url?: string;
-	label?: string;
 }
 
 const KEY_SOURCE_BY_PROVIDER: Record<string, KeySource> = {
@@ -89,9 +89,8 @@ export function providerApiKeyHelp(provider: ProviderInfo | null): ApiKeyHelp | 
 	const source = KEY_SOURCE_BY_PROVIDER[provider.name];
 	if (source) {
 		return {
-			text: t("providers:keyHelp.getKeyAt"),
+			text: t("providers:keyHelp.getKeyAt", { label: source.label }),
 			url: source.url,
-			label: source.label,
 		};
 	}
 

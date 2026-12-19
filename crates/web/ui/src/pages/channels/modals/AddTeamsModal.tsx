@@ -141,7 +141,7 @@ export function AddTeamsModal(): VNode {
 		}
 		const endpoint = buildTeamsEndpoint(baseUrlDraft.value, accountId, secret);
 		if (!endpoint) {
-			errors.blame("publicBaseUrl", t("channels:validation.publicUrl"));
+			errors.blame("publicBaseUrl", t("channels:teams.invalidBaseUrl"));
 			return;
 		}
 		bootstrapEndpoint.value = endpoint;
@@ -228,7 +228,7 @@ export function AddTeamsModal(): VNode {
 								text: t("channels:teams.modalB1"),
 								links: { link: "https://portal.azure.com/#create/Microsoft.AzureBot" },
 							},
-							t("channels:teams.modalB2"),
+							t("channels:teams.b3"),
 						]}
 					/>
 					<p>

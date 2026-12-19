@@ -126,8 +126,8 @@ for (const theme of ["light", "dark"]) {
 			await navigateAndWait(page, "/settings/agents");
 			await waitForWsConnected(page);
 			await page.getByRole("tab", { name: "Coding agents", exact: true }).click();
-			await page.getByRole("button", { name: "Add ACP agent", exact: true }).click();
-			await expect(page.getByRole("dialog", { name: "Add an ACP agent" })).toBeVisible();
+			await page.getByRole("button", { name: "Add a coding agent", exact: true }).click();
+			await expect(page.getByRole("dialog", { name: "Add a coding agent" })).toBeVisible();
 			await expectReadableControls(page, `ACP agent dialog (${theme})`);
 			expect(pageErrors).toEqual([]);
 		});

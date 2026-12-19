@@ -1,7 +1,7 @@
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
 
-const SETUP_CODE_HINT = "Antre shows this code in the terminal where it runs, and in its log.";
+const SETUP_CODE_HINT = "Antre shows this code in the terminal where it runs, and in its logs.";
 
 function isVisible(locator) {
 	return locator.isVisible().catch(() => false);
@@ -27,12 +27,12 @@ async function detectOnboardingStep(page) {
 	if (!(await isVisible(currentHeading))) return "pending";
 	const headingText = ((await currentHeading.textContent()) || "").trim();
 
-	if (headingText === "Secure your instance") return "auth";
+	if (headingText === "Protect Antre") return "auth";
 	if (/^(Import your data|Import from OpenClaw)$/.test(headingText)) return "import";
 	if (headingText === "Set up your identity") return "identity";
-	if (/^(Add LLMs|Add providers)$/.test(headingText)) return "providers";
+	if (headingText === "Add a model") return "providers";
 	if (headingText === "Voice (optional)") return "voice";
-	if (headingText === "Bundled skills") return "skills";
+	if (headingText === "Built-in skills") return "skills";
 	if (headingText === "Remote access") return "remote-access";
 	if (headingText === "Connect a channel") return "channel";
 	if (headingText === "Setup summary") return "summary";
@@ -72,7 +72,7 @@ async function advanceToIdentityStep(page) {
 }
 
 async function dismissRecoveryKeyIfShown(page) {
-	const recoveryHeading = page.getByText("Password set and vault initialized", { exact: true });
+	const recoveryHeading = page.getByText("Password set, vault turned on", { exact: true });
 	if (await isVisible(recoveryHeading)) {
 		await expect(page.getByText("Recovery key", { exact: true })).toBeVisible();
 		await expect(
@@ -107,7 +107,7 @@ async function dismissRecoveryKeyIfShown(page) {
 }
 
 async function completePasswordAuthStep(page) {
-	if (await isVisible(page.getByText("Authentication is already configured.", { exact: true }))) {
+	if (await isVisible(page.getByText("Authentication is already set up.", { exact: true }))) {
 		expect(await clickFirstVisibleButton(page, { name: /^Continue$/ })).toBe(true);
 		await expect.poll(() => detectOnboardingStep(page)).not.toBe("auth");
 		return true;
@@ -118,19 +118,19 @@ async function completePasswordAuthStep(page) {
 	await expect(page.getByText("Setup code", { exact: true })).toBeVisible();
 	await expect(page.getByText(SETUP_CODE_HINT, { exact: true })).toBeVisible();
 	await expect(
-		page.getByText("Set a password and enable the encryption vault for stored secrets", { exact: true }),
+		page.getByText("Set a password and turn on the vault, which encrypts the stored secrets", { exact: true }),
 	).toBeVisible();
 	await setupCodeInput.fill("123456");
 	await page.getByRole("radio", { name: /^Password/ }).click();
 
 	const password = page.getByLabel("Password", { exact: true });
 	const confirmation = page.getByLabel("Confirm password", { exact: true });
-	const submit = page.getByRole("button", { name: "Set password", exact: true });
+	const submit = page.getByRole("button", { name: "Set the password", exact: true });
 	await expect(submit).toHaveAttribute("aria-disabled", "true");
 	await password.fill("short");
 	await submit.click();
 	await expect(password).toBeFocused();
-	await expect(password).toHaveAccessibleDescription("Password must be at least 12 characters.");
+	await expect(password).toHaveAccessibleDescription("Enter at least 12 characters.");
 	await password.fill("testpassword1");
 	await confirmation.fill("testpassword2");
 	await submit.click();
@@ -145,7 +145,7 @@ async function completePasswordAuthStep(page) {
 	expect(setupResponse.ok()).toBeTruthy();
 	const data = await setupResponse.json();
 	if (data.recovery_key) {
-		await expect(page.getByText("Password set and vault initialized", { exact: true })).toBeVisible();
+		await expect(page.getByText("Password set, vault turned on", { exact: true })).toBeVisible();
 		await dismissRecoveryKeyIfShown(page);
 	}
 	await expect.poll(() => detectOnboardingStep(page)).not.toBe("auth");
@@ -203,12 +203,12 @@ test.describe("Onboarding with forced auth (remote)", () => {
 			window.history.replaceState(window.history.state, "", "#setup=123456");
 		});
 		await page.reload();
-		const setupCodeInput = page.getByPlaceholder("Antre 终端中显示的代码");
+		const setupCodeInput = page.getByPlaceholder("Antre 终端中显示的设置码");
 		await expect(setupCodeInput).toHaveValue("123456");
 		await expect(page.getByText("已从 Antre 打开的链接中填入设置码。", { exact: true })).toBeVisible();
 		expect(new URL(page.url()).hash).toBe("");
 		await setupCodeInput.fill("654321");
-		await expect(page.getByText("此设置码显示在运行 Antre 的终端和它的日志中。", { exact: true })).toBeVisible();
+		await expect(page.getByText("此设置码显示在运行 Antre 的终端和日志中。", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -226,8 +226,8 @@ test.describe("Onboarding with forced auth (remote)", () => {
 		let pathname = new URL(page.url()).pathname;
 
 		if (pathname === "/login") {
-			await page.getByPlaceholder("Enter password").fill("testpassword1");
-			await page.getByRole("button", { name: "Sign in", exact: true }).click();
+			await page.getByPlaceholder("Enter your password").fill("testpassword1");
+			await page.getByRole("button", { name: "Log in", exact: true }).click();
 			await expect
 				.poll(() => new URL(page.url()).pathname, { timeout: 15_000 })
 				.toMatch(/^\/(?:onboarding|chats\/.+)$/);

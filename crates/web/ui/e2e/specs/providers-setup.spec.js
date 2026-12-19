@@ -8,7 +8,7 @@ const PROVIDERS = [
 	{ name: "openai", displayName: "OpenAI", authType: "api-key", configured: false, uiOrder: 2 },
 	{ name: "openai-codex", displayName: "OpenAI Codex", authType: "oauth", configured: true, uiOrder: 1 },
 	{ name: "venice", displayName: "Venice", authType: "api-key", configured: false, uiOrder: 3 },
-	{ name: "local-llm", displayName: "Local LLM (offline)", authType: "local", configured: false, uiOrder: 4 },
+	{ name: "local-llm", displayName: "Local model (offline)", authType: "local", configured: false, uiOrder: 4 },
 ];
 
 const FOUND = ["a", "b", "c", "d", "e", "f"].map((suffix) => ({
@@ -100,7 +100,7 @@ test.describe("Provider setup window", () => {
 		await expect(page.getByTestId("providers-add")).toHaveCount(1);
 
 		await saveOpenAi(rpc);
-		await expect(rpc.dialog.getByText("OpenAI configured!", { exact: true })).toBeVisible();
+		await expect(rpc.dialog.getByText("OpenAI is ready, with 1 model", { exact: true })).toBeVisible();
 		await expect(page.getByTestId("provider-row")).toHaveCount(1);
 		await rpc.dialog.getByRole("button", { name: "Done", exact: true }).click();
 		await expect(rpc.dialog).toHaveCount(0);
@@ -161,15 +161,17 @@ test.describe("Provider setup window", () => {
 		const { dialog } = rpc;
 		await expect(page.getByRole("dialog", { name: "Ajouter un fournisseur", exact: true })).toBeVisible();
 		await rpc.choose("local-llm");
-		await expect(dialog.getByText("RAM : 16 Go · Adapté aux modèles moyens · GPU disponible")).toBeVisible();
+		await expect(
+			dialog.getByText("Mémoire vive : 16 Go · Adapté aux modèles moyens · Carte graphique disponible"),
+		).toBeVisible();
 		await expect(dialog.locator('[data-value="GGUF"]')).toContainText(
 			"Fonctionne sur tous les systèmes, accéléré par la carte graphique (Metal)",
 		);
 		await dialog.getByRole("button", { name: "Retour", exact: true }).click();
 
 		await saveOpenAi(rpc, { key: "Clé API", save: "Enregistrer", next: "Continuer" });
-		await expect(dialog.getByRole("alert")).toContainText("OpenAI configuré !");
-		await expect(dialog.getByRole("alert")).toContainText("le modèle a mis du temps à répondre");
+		await expect(dialog.getByRole("alert")).toContainText("OpenAI est prêt, avec 1 modèle");
+		await expect(dialog.getByRole("alert")).toContainText("Le modèle a mis du temps à répondre.");
 		expect(rpc.params("providers.save_models")).toHaveLength(1);
 		await dialog.getByRole("button", { name: "Terminé", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
@@ -191,10 +193,10 @@ test.describe("Provider setup window", () => {
 		await expectSecretHidden(page);
 		await key.press("Enter");
 
-		await expect(page.getByRole("dialog", { name: "OpenAI — Select models", exact: true })).toBeVisible();
+		await expect(page.getByRole("dialog", { name: "Models of OpenAI", exact: true })).toBeVisible();
 		const save = dialog.getByRole("button", { name: "Continue", exact: true });
 		await save.click();
-		await expect(dialog.getByRole("alert")).toHaveText("Select at least one model to continue.");
+		await expect(dialog.getByRole("alert")).toHaveText("Choose at least one model.");
 
 		await dialog.getByRole("searchbox", { name: "Search OpenAI models", exact: true }).fill("gpt-b");
 		await dialog.getByRole("button", { name: "Select all", exact: true }).click();
@@ -207,7 +209,7 @@ test.describe("Provider setup window", () => {
 		await save.click();
 
 		await expect(page.getByRole("dialog", { name: "OpenAI", exact: true })).toBeVisible();
-		await expect(dialog.getByText("OpenAI configured with 2 models!", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("OpenAI is ready, with 2 models", { exact: true })).toBeVisible();
 		await dialog.getByRole("button", { name: "Done", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		expect(rpc.params("providers.save_key")).toEqual([expect.objectContaining({ provider: "openai", apiKey: SECRET })]);
@@ -253,17 +255,17 @@ test.describe("Provider setup window", () => {
 		await dialog.getByLabel("API key", { exact: true }).fill(SECRET);
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();
 		const model = dialog.getByRole("textbox", { name: "Model ID", exact: true });
-		await expect(model).toHaveAccessibleDescription("Model ID is required.");
+		await expect(model).toHaveAccessibleDescription("Enter a model ID.");
 		await model.fill("llama-4");
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();
-		await expect(dialog.getByText("Venice configured!", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("Venice is ready", { exact: true })).toBeVisible();
 		expect(rpc.params("providers.save_key")).toEqual([
 			expect.objectContaining({ provider: "venice", model: "llama-4" }),
 		]);
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("any OpenAI compatible endpoint can be added, with a model typed by hand", async ({ page }) => {
+	test("any OpenAI-compatible endpoint can be added, with a model typed by hand", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openPicker(page, {
 			"providers.add_custom": { providerName: "custom-example", displayName: "Example" },
@@ -275,12 +277,12 @@ test.describe("Provider setup window", () => {
 		await dialog.getByRole("button", { name: "Add a provider", exact: true }).click();
 		const endpoint = dialog.getByRole("textbox", { name: "Endpoint URL", exact: true });
 		await expect(endpoint).toBeFocused();
-		await expect(endpoint).toHaveAccessibleDescription("Endpoint URL is required.");
+		await expect(endpoint).toHaveAccessibleDescription("Enter the endpoint URL.");
 		await endpoint.fill("https://api.example.com/v1");
 		await dialog.getByLabel("API key", { exact: true }).fill(SECRET);
 		await dialog.getByRole("textbox", { name: "Model ID (optional)", exact: true }).fill("my-model");
 		await dialog.getByRole("button", { name: "Add a provider", exact: true }).click();
-		await expect(dialog.getByText("Example configured!", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("Example is ready, with 1 model", { exact: true })).toBeVisible();
 		expect(rpc.params("providers.add_custom")).toEqual([
 			{ baseUrl: "https://api.example.com/v1", apiKey: SECRET, model: "my-model" },
 		]);
@@ -301,7 +303,7 @@ test.describe("Provider setup window", () => {
 		});
 		const { dialog } = rpc;
 		await rpc.choose("openai-codex");
-		await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+		await dialog.getByRole("button", { name: "Log in", exact: true }).click();
 		await expect(dialog.getByText("ABCD-1234", { exact: true })).toBeVisible();
 		await expect(dialog.getByRole("button", { name: "Copy the code", exact: true })).toBeVisible();
 		await expect(dialog.getByRole("link", { name: /auth\.example\.test/ })).toHaveAttribute(
@@ -309,7 +311,7 @@ test.describe("Provider setup window", () => {
 			"https://auth.example.test/device",
 		);
 		authenticated = true;
-		await expect(dialog.getByText("OpenAI Codex connected successfully!", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("OpenAI Codex is ready", { exact: true })).toBeVisible();
 		await page.keyboard.press("Enter");
 		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -336,12 +338,14 @@ test.describe("Provider setup window", () => {
 		await expect(dialog.locator('[data-value="MLX"]')).toBeDisabled();
 		await expect(dialog.getByText("pip install mlx-lm", { exact: true })).toBeVisible();
 		await expect(dialog.locator('[data-value="large"]')).toBeDisabled();
-		await expect(dialog.locator('[data-value="large"]')).toContainText("16 GB detected, 64 GB required");
+		await expect(dialog.locator('[data-value="large"]')).toContainText(
+			"This machine has 16 GB of RAM, this model needs 64 GB.",
+		);
 
 		const search = dialog.getByRole("searchbox", { name: "Search Hugging Face", exact: true });
 		await search.fill("llama");
 		await expect(dialog.getByRole("alert")).toContainText("huggingface.co did not answer");
-		await expect(dialog.getByText("No results found", { exact: true })).toHaveCount(0);
+		await expect(dialog.getByText("No model matches this search.", { exact: true })).toHaveCount(0);
 		const file = dialog.getByRole("textbox", { name: "GGUF file name", exact: true });
 		const repository = dialog.getByRole("textbox", { name: "Or enter a Hugging Face repository", exact: true });
 		const use = dialog.getByRole("button", { name: "Use this model", exact: true });
@@ -445,7 +449,7 @@ test.describe("Provider setup window", () => {
 		await dialog.locator('[data-value="openai::gpt-a"]').click();
 		const search = dialog.getByRole("searchbox", { name: "Search OpenAI models", exact: true });
 		await search.fill("zzz");
-		await expect(dialog.getByText("No models match your search.", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("No model matches this search.", { exact: true })).toBeVisible();
 		await search.press("Escape");
 		await expect(search).toHaveValue("");
 		await expect(search).toBeFocused();
@@ -462,7 +466,7 @@ test.describe("Provider setup window", () => {
 		await rpc.choose("openai");
 		await dialog.getByLabel("API key", { exact: true }).fill(SECRET);
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();
-		await expect(dialog.getByRole("alert")).toContainText("No models available for this provider.");
+		await expect(dialog.getByRole("alert")).toContainText("No model is available from this provider.");
 		await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
 		expect(rpc.params("providers.save_key")).toEqual([]);
 		expect(pageErrors).toEqual([]);

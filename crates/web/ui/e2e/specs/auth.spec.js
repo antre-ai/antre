@@ -37,7 +37,7 @@ test.describe("Authentication", () => {
 		} else {
 			await expect(
 				page.getByRole("heading", {
-					name: /Secure your instance|Set up your identity/,
+					name: /Protect Antre|Set up your identity/,
 				}),
 			).toBeVisible();
 		}
@@ -234,7 +234,7 @@ test.describe("Authentication", () => {
 		} else {
 			await expect(
 				page.getByRole("heading", {
-					name: /^(Secure your instance|Set up your identity|Import from OpenClaw|Import your data|Add LLMs|Add providers|Voice \(optional\)|Remote access|Connect a channel|Setup summary)$/,
+					name: /^(Protect Antre|Set up your identity|Import from OpenClaw|Import your data|Add a model|Voice \(optional\)|Remote access|Connect a channel|Setup summary)$/,
 				}),
 			).toBeVisible();
 		}
@@ -251,7 +251,7 @@ test.describe("Authentication", () => {
 		if (/^\/onboarding$/.test(pathname)) {
 			await expect(
 				page.getByRole("heading", {
-					name: /Secure your instance|Set up your identity/,
+					name: /Protect Antre|Set up your identity/,
 				}),
 			).toBeVisible();
 			expect(pageErrors).toEqual([]);
@@ -613,9 +613,9 @@ test.describe("Login page", () => {
 
 		await page.goto("/login");
 
-		await expect(page.getByPlaceholder("Enter password")).toBeVisible();
-		await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Sign in with passkey" })).not.toBeVisible();
+		await expect(page.getByPlaceholder("Enter your password")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Log in with a passkey" })).not.toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -637,12 +637,12 @@ test.describe("Login page", () => {
 		await mockAuthStatus(page);
 
 		await page.goto("/login");
-		await expect(page.getByText("Sign in to continue", { exact: true })).toBeVisible();
+		await expect(page.getByText("Log in to continue", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("login page shows sealed vault banner when vault is locked", async ({ page }) => {
+	test("login page shows vault notice when vault is locked", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockAuthStatus(page);
 		await page.addInitScript(() => {
@@ -665,14 +665,12 @@ test.describe("Login page", () => {
 
 		await page.goto("/login");
 		const card = page.locator("#loginRoot");
-		await expect(
-			card.getByText("Your encryption vault is locked. Sign in to unlock it.", { exact: true }),
-		).toBeVisible();
+		await expect(card.getByText("The vault is locked. Log in to unlock it.", { exact: true })).toBeVisible();
 
 		await page.evaluate(() => localStorage.setItem("antre-locale", "fr"));
 		await page.reload();
 		await expect(
-			card.getByText("Votre coffre chiffré est verrouillé. Connectez-vous pour le déverrouiller.", { exact: true }),
+			card.getByText("Le coffre est verrouillé. Connectez-vous pour le déverrouiller.", { exact: true }),
 		).toBeVisible();
 		await expectReadableControls(page, "login with a locked vault", "#loginRoot .an-banner *");
 		expect(pageErrors).toEqual([]);
@@ -684,9 +682,9 @@ test.describe("Login page", () => {
 
 		await page.goto("/login");
 
-		await expect(page.getByPlaceholder("Enter password")).toBeVisible();
-		await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeVisible();
+		await expect(page.getByPlaceholder("Enter your password")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Log in with a passkey" })).toBeVisible();
 		await expect(page.locator("#loginRoot").getByText("or", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -697,8 +695,8 @@ test.describe("Login page", () => {
 
 		await page.goto("/login");
 
-		await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeVisible();
-		await expect(page.getByPlaceholder("Enter password")).not.toBeVisible();
+		await expect(page.getByRole("button", { name: "Log in with a passkey" })).toBeVisible();
+		await expect(page.getByPlaceholder("Enter your password")).not.toBeVisible();
 		await expect(page.locator("#loginRoot").getByText("or", { exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -739,21 +737,21 @@ test.describe("Login page", () => {
 
 		await page.goto("/login");
 
-		await page.getByPlaceholder("Enter password").fill("wrong-password");
-		await page.getByRole("button", { name: "Sign in", exact: true }).click();
+		await page.getByPlaceholder("Enter your password").fill("wrong-password");
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
 
 		const password = page.getByLabel("Password", { exact: true });
-		await expect(password).toHaveAccessibleDescription("Wrong password");
+		await expect(password).toHaveAccessibleDescription("Wrong password. Try again.");
 		await expect(password).toHaveAttribute("aria-invalid", "true");
 		await expect(password).toBeFocused();
 		await password.fill("another-password");
-		await expect(page.getByText("Wrong password", { exact: true })).toHaveCount(0);
+		await expect(page.getByText("Wrong password. Try again.", { exact: true })).toHaveCount(0);
 		await expect(password).not.toHaveAttribute("aria-invalid");
 		expect(pageErrors).toEqual([]);
 	});
 
 	for (const { locale, title, retry, signIn } of [
-		{ locale: "en", title: "Antre does not answer", retry: "Retry", signIn: "Sign in to continue" },
+		{ locale: "en", title: "Antre does not answer", retry: "Retry", signIn: "Log in to continue" },
 		{ locale: "fr", title: "Antre ne répond pas", retry: "Réessayer", signIn: "Connectez-vous pour continuer" },
 	]) {
 		test(`login page says that the server does not answer, and tries again (${locale})`, async ({ page }) => {
@@ -821,23 +819,23 @@ test.describe("Login page", () => {
 		});
 
 		await page.goto("/login");
-		await page.getByPlaceholder("Enter password").fill("wrong-password");
+		await page.getByPlaceholder("Enter your password").fill("wrong-password");
 
 		const signInBtn = page.locator('button[type="submit"]');
 		await signInBtn.click();
 
 		const error = page.getByRole("alert");
 		await expect(error).toContainText("Too many attempts");
-		await expect(error).not.toContainText("retry in");
+		await expect(error).not.toContainText("try again in");
 		// The server did not look at the password: it is not said to be wrong.
-		await expect(page.getByText("Wrong password")).toHaveCount(0);
+		await expect(page.getByText("Wrong password. Try again.")).toHaveCount(0);
 		await expect(signInBtn).toBeDisabled();
-		await expect(signInBtn).toContainText("Retry in 4s");
+		await expect(signInBtn).toContainText("Try again in 4s");
 
-		await expect.poll(async () => await signInBtn.textContent()).toMatch(/Retry in [1-3]s/);
+		await expect.poll(async () => await signInBtn.textContent()).toMatch(/Try again in [1-3]s/);
 
 		await expect.poll(async () => await signInBtn.isDisabled(), { timeout: 6000 }).toBe(false);
-		await expect(signInBtn).toContainText("Sign in");
+		await expect(signInBtn).toContainText("Log in");
 
 		expect(pageErrors).toEqual([]);
 	});

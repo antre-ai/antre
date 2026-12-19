@@ -2,11 +2,11 @@
 
 import type { VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { ActionCards, type Choice, ChoiceCards, MultiChoiceCards } from "../../components/ui/ChoiceCards";
-import { ExternalLink } from "../../components/ui/ExternalLink";
 import { Field } from "../../components/ui/Field";
 import { Icon } from "../../components/ui/Icon";
 import { SearchInput, TextField } from "../../components/ui/Input";
@@ -33,7 +33,6 @@ import { serverText } from "../../server-text";
 import { ErrorPanel, Step, StepActions } from "../shared";
 import type {
 	ExternalAgentInfo,
-	KeyHelp,
 	LocalModel,
 	ModelSelectorRow,
 	OAuthInfo,
@@ -169,7 +168,7 @@ function modelChoice(model: ModelSelectorRow, probe: string | ProbeResult | unde
 		badges:
 			model.supportsTools || probe === "probing" || probeError ? (
 				<>
-					{model.supportsTools ? <Badge tone="info">{t("onboarding:provider.tools")}</Badge> : null}
+					{model.supportsTools ? <Badge tone="info">{t("providers:badges.tools")}</Badge> : null}
 					{probe === "probing" ? <Badge>{t("onboarding:provider.probing")}</Badge> : null}
 					{probeError ? <Badge tone="warn">{t("onboarding:provider.unsupported")}</Badge> : null}
 				</>
@@ -179,7 +178,7 @@ function modelChoice(model: ModelSelectorRow, probe: string | ProbeResult | unde
 
 /** The server writes the tier as "small (8GB)". */
 function memoryTierText(tier: string): string {
-	return serverText(`onboarding:provider.tiers.${tier.split(" ")[0]}`, tier);
+	return serverText(`providers:localModels.tiers.${tier.split(" ")[0]}`, tier);
 }
 
 function configureButtonId(providerName: string): string {
@@ -293,7 +292,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 
 	const supportsEndpoint = OPENAI_COMPATIBLE.includes(provider.name);
 	const needsModel = BYOM_PROVIDERS.includes(provider.name);
-	const keyHelp = providerApiKeyHelp(provider) as KeyHelp | null;
+	const keyHelp = providerApiKeyHelp(provider);
 
 	const [showAllModels, setShowAllModels] = useState(false);
 	const DEFAULT_VISIBLE = 3;
@@ -334,10 +333,10 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 					{validationResult?.ok === true ? <Icon name="check-circle" className="text-state-ok" /> : null}
 					<Badge>
 						{provider.authType === "oauth"
-							? t("onboarding:provider.oauth")
+							? t("providers:oauth")
 							: provider.authType === "local" || provider.keyOptional
-								? t("onboarding:provider.local")
-								: t("onboarding:provider.apiKey")}
+								? t("providers:local")
+								: t("providers:apiKey")}
 					</Badge>
 				</>
 			}
@@ -357,25 +356,17 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 							<TextField
 								type="password"
 								mono
-								label={t("onboarding:provider.apiKey")}
+								label={t("providers:apiKey")}
 								value={apiKey}
 								onInput={setApiKey}
 								placeholder={provider.keyOptional ? t("onboarding:provider.apiKeyOptional") : "sk-..."}
-								hint={
-									keyHelp?.url ? (
-										<>
-											{keyHelp.text} <ExternalLink href={keyHelp.url}>{keyHelp.label || keyHelp.url}</ExternalLink>
-										</>
-									) : (
-										keyHelp?.text
-									)
-								}
+								hint={keyHelp ? <RichText text={keyHelp.text} href={keyHelp.url} /> : undefined}
 							/>
 							{supportsEndpoint ? (
 								<TextField
 									mono
-									label={t("onboarding:provider.endpointOptional")}
-									hint={t("onboarding:provider.endpointHint")}
+									label={t("providers:endpointOptional")}
+									hint={t("providers:endpointHint")}
 									value={endpoint}
 									onInput={setEndpoint}
 									placeholder={provider.defaultBaseUrl || "https://api.example.com/v1"}
@@ -384,7 +375,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 							{needsModel ? (
 								<TextField
 									mono
-									label={t("onboarding:provider.modelId")}
+									label={t("providers:modelId")}
 									value={model}
 									onInput={setModel}
 									placeholder={t("onboarding:provider.modelIdPlaceholder")}
@@ -409,14 +400,10 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 								<div className="text-small text-ink-muted">{t("onboarding:provider.selectModelsDescription")}</div>
 							</div>
 							{(providerModels || []).length > 5 ? (
-								<SearchInput
-									label={t("onboarding:provider.searchModels")}
-									value={modelSearch}
-									onInput={setModelSearch}
-								/>
+								<SearchInput label={t("providers:page.searchModels")} value={modelSearch} onInput={setModelSearch} />
 							) : null}
 							{visibleModels.length === 0 ? (
-								<EmptyState compact title={t("onboarding:provider.noModelsMatch")} />
+								<EmptyState compact title={t("providers:page.noMatches")} />
 							) : (
 								<MultiChoiceCards
 									layout="list"
@@ -435,8 +422,8 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 							) : null}
 							<div className="text-small text-ink-muted">
 								{selectedModels.size === 0
-									? t("onboarding:provider.noModelsSelected")
-									: t("onboarding:provider.modelsSelected", { count: selectedModels.size })}
+									? t("providers:validation.noneSelected")
+									: t("providers:validation.selected", { count: selectedModels.size })}
 							</div>
 							{error ? <ErrorPanel message={error} /> : null}
 							<Actions>
@@ -460,17 +447,16 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 						<div className="flex flex-col gap-4">
 							{oauthInfo?.status === "device" ? (
 								<div className="text-body text-ink">
-									{t("onboarding:provider.oauthOpen")}{" "}
-									<ExternalLink href={oauthInfo.uri || ""}>{oauthInfo.uri}</ExternalLink>{" "}
-									{t("onboarding:provider.oauthEnterCode")} <strong className="font-code">{oauthInfo.code}</strong>
+									<RichText text={t("providers:validation.goTo", { url: oauthInfo.uri })} href={oauthInfo.uri} />{" "}
+									<strong className="font-code">{oauthInfo.code}</strong>
 								</div>
 							) : (
 								<>
-									<Loading label={t("onboarding:provider.oauthWaiting")} />
+									<Loading label={t("providers:oauthWaitingForAuth")} />
 									<TextField
 										mono
-										label={t("onboarding:provider.callbackUrl")}
-										hint={t("onboarding:provider.oauthCallbackHint")}
+										label={t("providers:accounts.loginCallback")}
+										hint={t("providers:accounts.loginCallbackHint")}
 										placeholder="http://localhost:1455/auth/callback?code=...&state=..."
 										value={oauthCallbackInput}
 										onInput={setOauthCallbackInput}
@@ -485,7 +471,9 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 								</Button>
 								{oauthInfo?.status === "device" ? null : (
 									<Button size="sm" busy={oauthSubmitting} onClick={() => onSubmitOAuthCallback(provider.name)}>
-										{oauthSubmitting ? t("onboarding:provider.submitting") : t("onboarding:provider.submitCallback")}
+										{oauthSubmitting
+											? t("onboarding:provider.submitting")
+											: t("providers:accounts.loginCallbackSubmit")}
 									</Button>
 								)}
 							</Actions>
@@ -496,14 +484,14 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 							{sysInfo ? (
 								<>
 									<div className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-muted">
-										<span>{t("onboarding:provider.ram", { totalRamGb: sysInfo.totalRamGb })}</span>
-										<span>{t("onboarding:provider.tier", { memoryTier: memoryTierText(sysInfo.memoryTier) })}</span>
+										<span>{t("providers:localModels.ram", { gb: sysInfo.totalRamGb })}</span>
+										<span>{memoryTierText(sysInfo.memoryTier)}</span>
 										{sysInfo.hasGpu ? (
-											<span className="text-state-ok">{t("onboarding:provider.gpuAvailable")}</span>
+											<span className="text-state-ok">{t("providers:localModels.gpuAvailable")}</span>
 										) : null}
 									</div>
 									{sysInfo.isAppleSilicon && (sysInfo.availableBackends || []).length > 0 ? (
-										<Field label={t("onboarding:provider.backend")}>
+										<Field label={t("providers:localModels.inferenceBackend")}>
 											<ChoiceCards
 												layout="list"
 												value={selectedBackend}
@@ -518,17 +506,17 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 															<Badge tone="info">{t("onboarding:provider.recommended")}</Badge>
 														) : null
 													) : (
-														<Badge>{t("onboarding:provider.notInstalled")}</Badge>
+														<Badge>{t("providers:localModels.notInstalled")}</Badge>
 													),
 												}))}
 											/>
 										</Field>
 									) : null}
-									<Field label={t("onboarding:provider.selectAModel")}>
+									<Field label={t("providers:localModels.selectAModel")}>
 										{backendModels.length === 0 ? (
 											<EmptyState
 												compact
-												title={t("onboarding:provider.noModelsForBackend", { backend: selectedBackend })}
+												title={t("providers:localModels.noModelsForBackend", { backend: selectedBackend })}
 											/>
 										) : (
 											<ActionCards
@@ -540,7 +528,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 												options={backendModels.map((mdl) => ({
 													value: mdl.id,
 													title: mdl.displayName,
-													meta: t("onboarding:provider.contextTokens", { tokens: formatCompact(mdl.contextWindow) }),
+													meta: t("providers:localModels.contextTokens", { tokens: formatCompact(mdl.contextWindow) }),
 													badges: (
 														<>
 															<Badge>{formatBytes(mdl.minRamGb * 1024 ** 3)}</Badge>
@@ -551,10 +539,10 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 											/>
 										)}
 									</Field>
-									{saving ? <Loading label={t("onboarding:provider.configuring")} /> : null}
+									{saving ? <Loading label={t("providers:localModels.configuring")} /> : null}
 								</>
 							) : (
-								<Loading label={t("onboarding:provider.loadingSystemInfo")} />
+								<Loading label={t("providers:localModels.loadingSystemInfo")} />
 							)}
 							{error ? <ErrorPanel message={error} /> : null}
 							<Actions>
@@ -721,11 +709,11 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 		const p = providers.find((pr) => pr.name === configuring);
 		if (!p) return;
 		if (!(apiKey.trim() || p.keyOptional)) {
-			setError(t("onboarding:provider.apiKeyRequired"));
+			setError(t("providers:apiKeyRequired"));
 			return;
 		}
 		if (BYOM_PROVIDERS.includes(p.name) && !model.trim()) {
-			setError(t("onboarding:provider.modelIdRequired"));
+			setError(t("providers:validation.modelIdRequired"));
 			return;
 		}
 		setError(null);
@@ -938,7 +926,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			if (attempts > 60) {
 				clearInterval(oauthTimerRef.current!);
 				oauthTimerRef.current = null;
-				setError(t("onboarding:provider.oauthTimedOut"));
+				setError(t("providers:oauthTimedOut"));
 				setOauthProvider(null);
 				setOauthInfo(null);
 				setOauthCallbackInput("");

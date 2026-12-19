@@ -81,7 +81,7 @@ async function openProviderPicker(page) {
 /** The window says so, or offers the models of the account. */
 async function waitForOAuthConnectionComplete(page) {
 	var connected = page.getByText(/connected successfully/i);
-	var modelChoice = page.getByRole("dialog", { name: /Select models/ });
+	var modelChoice = page.getByRole("dialog", { name: /^Models of / });
 	await expect(connected.or(modelChoice).first()).toBeVisible({ timeout: 15_000 });
 }
 
@@ -113,7 +113,7 @@ test.describe("OAuth provider connection", () => {
 
 		// Click "Add a provider" to see available providers.
 		var codexCard = await openProviderPicker(page);
-		await expect(codexCard.getByText("OAuth", { exact: true })).toBeVisible();
+		await expect(codexCard.getByText("Login", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -127,10 +127,10 @@ test.describe("OAuth provider connection", () => {
 
 		// Click on OpenAI Codex to start the OAuth flow.
 		await codexCard.click();
-		await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
 
-		// Click "Connect" to start the OAuth flow
-		await page.getByRole("button", { name: "Connect", exact: true }).click();
+		// Click "Log in" to start the OAuth flow
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
 
 		// The popup navigates to the mock server /authorize, which redirects
 		// back to the gateway's /auth/callback with code + state. The gateway
@@ -168,10 +168,10 @@ test.describe("OAuth provider connection", () => {
 
 		var codexCard = await openProviderPicker(page);
 		await codexCard.click();
-		await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
 
 		var popupPromise = context.waitForEvent("page", { timeout: 10_000 });
-		await page.getByRole("button", { name: "Connect", exact: true }).click();
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
 		await popupPromise;
 
 		var callbackInput = page.getByPlaceholder("http://localhost:1455/auth/callback?code=...&state=...");
@@ -189,7 +189,7 @@ test.describe("OAuth provider connection", () => {
 			.toBe(true);
 
 		await callbackInput.fill(redirectUrl);
-		await page.getByRole("button", { name: "Submit callback", exact: true }).click();
+		await page.getByRole("button", { name: "Send the URL", exact: true }).click();
 
 		await waitForOAuthConnectionComplete(page);
 
@@ -206,7 +206,7 @@ test.describe("OAuth provider connection", () => {
 
 		var codexCard = await openProviderPicker(page);
 		await codexCard.click();
-		await page.getByRole("button", { name: "Connect", exact: true }).click();
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
 		await waitForOAuthConnectionComplete(page);
 		await closeSetup(page);
 
@@ -219,7 +219,7 @@ test.describe("OAuth provider connection", () => {
 		await expect(rows.nth(0).getByTestId("provider-account-detail")).toHaveText("user-1@example.com");
 		var firstId = await rows.nth(0).getAttribute("data-account-id");
 
-		await section.getByRole("button", { name: "Log in another account", exact: true }).click();
+		await section.getByRole("button", { name: "Log in to another account", exact: true }).click();
 		var form = section.getByTestId("provider-login-form");
 		await form.getByRole("textbox", { name: "Account name", exact: true }).fill("Work");
 		await form.getByRole("button", { name: "Log in", exact: true }).click();
@@ -229,7 +229,7 @@ test.describe("OAuth provider connection", () => {
 		await expect(rows).toHaveCount(2, { timeout: 15_000 });
 		await expect(rows.nth(0)).toHaveAttribute("data-account-id", firstId);
 		await expect(rows.nth(0).getByTestId("provider-account-detail")).toHaveText("user-1@example.com");
-		await expect(rows.nth(1).getByRole("button", { name: "Remove Work", exact: true })).toBeVisible();
+		await expect(rows.nth(1).getByRole("button", { name: "Delete Work", exact: true })).toBeVisible();
 		await expect(rows.nth(1).getByTestId("provider-account-detail")).toHaveText("user-2@example.com");
 
 		var accounts = await codexAccounts(page);
@@ -241,10 +241,10 @@ test.describe("OAuth provider connection", () => {
 			expect(content).not.toContain("openai-codex");
 		}
 
-		await page.getByRole("button", { name: "Remove Work", exact: true }).click();
+		await page.getByRole("button", { name: "Delete Work", exact: true }).click();
 		await page
-			.getByRole("alertdialog", { name: "Remove the account Work?", exact: true })
-			.getByRole("button", { name: "Remove the account", exact: true })
+			.getByRole("alertdialog", { name: "Delete the account “Work”?", exact: true })
+			.getByRole("button", { name: "Delete the account", exact: true })
 			.click();
 		await expect(rows).toHaveCount(1);
 		expect((await codexAccounts(page)).map((account) => account.id)).toEqual([firstId]);
@@ -274,9 +274,9 @@ test.describe("OAuth provider connection", () => {
 		// First, connect the provider.
 		var codexCard = await openProviderPicker(page);
 		await codexCard.click();
-		await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
 
-		await page.getByRole("button", { name: "Connect", exact: true }).click();
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
 
 		// Observe connection state, not the short-lived success popup.
 		await waitForOAuthConnectionComplete(page);
@@ -290,10 +290,10 @@ test.describe("OAuth provider connection", () => {
 		// The provider should appear in the list. Delete it and confirm.
 		var codexRow = page.getByTestId("provider-row").and(page.locator('[data-provider="openai-codex"]'));
 		await expect(codexRow).toBeVisible();
-		await codexRow.getByRole("button", { name: "Remove OpenAI Codex", exact: true }).click();
+		await codexRow.getByRole("button", { name: "Delete OpenAI Codex", exact: true }).click();
 		await page
-			.getByRole("alertdialog", { name: "Remove OpenAI Codex?", exact: true })
-			.getByRole("button", { name: "Remove the provider", exact: true })
+			.getByRole("alertdialog", { name: "Delete the provider “OpenAI Codex”?", exact: true })
+			.getByRole("button", { name: "Delete the provider", exact: true })
 			.click();
 		await expect(codexRow).toHaveCount(0);
 
@@ -310,10 +310,10 @@ test.describe("OAuth provider connection", () => {
 		// Start OAuth flow.
 		var codexCard = await openProviderPicker(page);
 		await codexCard.click();
-		await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
 
 		var popupPromise = context.waitForEvent("page", { timeout: 10_000 });
-		await page.getByRole("button", { name: "Connect", exact: true }).click();
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
 
 		var popup = await popupPromise;
 

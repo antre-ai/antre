@@ -18,7 +18,6 @@ import {
 	matrixCredentialError,
 	matrixCredentialLabel,
 	matrixCredentialPlaceholder,
-	matrixEncryptionGuidance,
 	matrixOwnershipModeGuidance,
 	normalizeMatrixAuthMode,
 	normalizeMatrixOtpCooldown,
@@ -30,7 +29,6 @@ import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { CopyField } from "../../components/ui/CopyButton";
-import { Disclosure } from "../../components/ui/Disclosure";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { Field } from "../../components/ui/Field";
 import { TextField } from "../../components/ui/Input";
@@ -44,6 +42,7 @@ import { get as getGon } from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { takeLostFocus } from "../../next-focus";
+import { MatrixEncryptionDetails } from "../../pages/channels/MatrixFields";
 import { WsEventName } from "../../types/ws-events";
 import { useFieldErrors } from "../field-errors";
 import { ErrorPanel, Step, StepActions } from "../shared";
@@ -158,21 +157,14 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 			<Guide
 				title={t("channels:matrix.connectTitle")}
 				steps={[
-					<>
-						<GuideText text={t("channels:matrix.stepHomeserverBefore")} />{" "}
-						<span className="font-code">{MATRIX_DEFAULT_HOMESERVER}</span> {t("channels:matrix.stepHomeserverAfter")}
-					</>,
+					<GuideText text={t("channels:matrix.stepHomeserver", { url: MATRIX_DEFAULT_HOMESERVER })} />,
 					<GuideText text={t("channels:matrix.stepPassword")} />,
 					<GuideText text={t("channels:matrix.stepAccountId")} />,
 				]}
 			/>
 			<Notice tone="info" title={t("onboarding:channel.matrixEncryption")}>
 				<p>{t("onboarding:channel.matrixOidcLater")}</p>
-				<Disclosure label={t("onboarding:channel.matrixEncryptionMore")}>
-					<p>
-						<RichText text={matrixEncryptionGuidance().replace(/`([^`]+)`/g, "<code>$1</code>")} />
-					</p>
-				</Disclosure>
+				<MatrixEncryptionDetails />
 			</Notice>
 			<TextField
 				{...VERBATIM}
@@ -223,9 +215,7 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 							t("channels:matrix.passwordHelp")
 						) : (
 							<>
-								{t("channels:matrix.tokenWhere")}{" "}
-								<span className="font-code">Settings -&gt; Help &amp; About -&gt; Advanced -&gt; Access Token</span>.{" "}
-								{t("channels:matrix.tokenNoEncryption")}
+								<RichText text={t("channels:matrix.tokenWhere")} /> {t("channels:matrix.tokenNoEncryption")}
 							</>
 						)}{" "}
 						<ExternalLink href={MATRIX_DOCS_URL}>{t("channels:matrix.setupDocs")}</ExternalLink>
@@ -256,9 +246,9 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				value={mentionMode}
 				onChange={setMentionMode}
 				options={[
-					{ value: "mention", label: t("channels:matrix.mustMention") },
+					{ value: "mention", label: t("channels:form.mentionModeMention") },
 					{ value: "always", label: t("channels:form.mentionModeAlways") },
-					{ value: "none", label: t("channels:matrix.neverInRooms") },
+					{ value: "none", label: t("channels:form.mentionModeNoneRooms") },
 				]}
 			/>
 			<SelectField
@@ -477,7 +467,7 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 										{qrData.substring(0, 200)}
 									</div>
 								)}
-								<p className="text-center text-small text-ink">{t("onboarding:channel.whatsappScan")}</p>
+								<p className="text-center text-small text-ink">{t("channels:whatsapp.scanHint")}</p>
 							</>
 						)}
 						<p className="text-center text-caption text-ink-muted">{t("channels:whatsapp.onlyNew")}</p>
@@ -699,7 +689,7 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				rows={2}
 				value={allowlist}
 				onInput={setAllowlist}
-				placeholder="slack_username"
+				placeholder={t("channels:form.example", { value: "U0123456789" })}
 			/>
 			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
@@ -876,13 +866,13 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 				</Button>
 			</Actions>
 			{bootstrapEndpoint && (
-				<Field label={t("onboarding:channel.endpoint")} hint={t("onboarding:channel.endpointHint")}>
-					<CopyField label={t("onboarding:channel.endpoint")} value={bootstrapEndpoint} />
+				<Field label={t("channels:teams.endpointLabel")} hint={t("channels:teams.endpointPaste")}>
+					<CopyField label={t("channels:teams.endpointLabel")} value={bootstrapEndpoint} />
 				</Field>
 			)}
 			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
-			<ConnectButton saving={saving}>{t("channels:teams.connect")}</ConnectButton>
+			<ConnectButton saving={saving}>{t("channels:page.connectTeams")}</ConnectButton>
 		</form>
 	);
 }

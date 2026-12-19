@@ -94,7 +94,7 @@ function ModelFields({ choice }: { choice: ModelChoice }): VNode {
 					</Button>
 				</div>
 				{shown.length === 0 ? (
-					<EmptyState compact title={t("providers:selectModel.noMatches")} />
+					<EmptyState compact title={t("providers:page.noMatches")} />
 				) : (
 					<div className="-m-1 max-h-[38dvh] overflow-y-auto p-1">
 						<MultiChoiceCards
@@ -163,7 +163,7 @@ export function showConfigured(provider: string, modelCount: number, timedOut = 
 	showOutcome({
 		title: provider,
 		message:
-			modelCount > 1
+			modelCount > 0
 				? t("providers:modal.configuredWithModels", { provider, count: modelCount })
 				: t("providers:modal.configured", { provider }),
 		hint: timedOut ? t("providers:modal.slowModel") : undefined,

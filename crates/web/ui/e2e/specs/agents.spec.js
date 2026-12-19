@@ -230,16 +230,16 @@ test.describe("Agents settings page", () => {
 
 		await expect(page).toHaveURL(/\/settings\/agents$/);
 		await expect(page.getByRole("heading", { name: "Agents", exact: true })).toBeVisible();
-		await expect(page.getByRole("tab", { name: /Chat agents/ })).toBeVisible();
+		await expect(page.getByRole("tab", { name: /^Agents/ })).toBeVisible();
 		await expect(page.getByRole("tab", { name: /Sub-agents/ })).toBeVisible();
 		await expect(page.getByRole("tab", { name: /Modes/ })).toBeVisible();
 
-		const chatPanel = page.getByRole("tabpanel", { name: "Chat agents", exact: true });
-		await expect(chatPanel.getByText("Persistent identities with their own memory", { exact: false })).toBeVisible();
+		const chatPanel = page.getByRole("tabpanel", { name: "Agents", exact: true });
+		await expect(chatPanel.getByText("Each agent has its own memory", { exact: false })).toBeVisible();
 
 		await page.getByRole("tab", { name: /Modes/ }).click();
 		const modesPanel = page.getByRole("tabpanel", { name: "Modes", exact: true });
-		await expect(modesPanel.getByText("Temporary per-session prompt overlays", { exact: false })).toBeVisible();
+		await expect(modesPanel.getByText("A mode adds instructions to a session", { exact: false })).toBeVisible();
 		await expect(modesPanel.getByRole("listitem").filter({ hasText: "Concise" })).toBeVisible({ timeout: 10_000 });
 		await expect(modesPanel.getByRole("listitem").filter({ hasText: "Review" })).toBeVisible();
 		await expect.poll(() => page.evaluate(() => window.__agentsModesListAttempts)).toBe(2);
@@ -288,12 +288,14 @@ test.describe("Agents settings page", () => {
 
 		await page.getByRole("tab", { name: /Sub-agents/ }).click();
 		const presetsPanel = page.getByRole("tabpanel", { name: "Sub-agents", exact: true });
-		await expect(presetsPanel.getByText("Roles that spawn_agent can use", { exact: false })).toBeVisible();
+		await expect(
+			presetsPanel.getByText("Roles to which an agent hands over part of its work", { exact: false }),
+		).toBeVisible();
 		const presetCard = row(page, "Coder").filter({ hasText: "Built-in" });
 		await expect(presetCard).toBeVisible({ timeout: 10_000 });
-		await presetCard.getByRole("button", { name: "Add to chat", exact: true }).click();
+		await presetCard.getByRole("button", { name: "Create an agent", exact: true }).click();
 		await expect(presetCard).toHaveCount(0, { timeout: 10_000 });
-		await page.getByRole("tab", { name: /Chat agents/ }).click();
+		await page.getByRole("tab", { name: /^Agents/ }).click();
 
 		const agentCard = row(page, "Coder");
 		await expect(agentCard).toBeVisible({ timeout: 10_000 });
@@ -341,9 +343,9 @@ test.describe("Agents settings page", () => {
 		await page.getByPlaceholder("e.g. researcher, reviewer, qa-helper").fill("e2e-sub-agent");
 		await page.getByPlaceholder("Research specialist").fill("E2E Sub Agent");
 		await page
-			.getByPlaceholder("Give this sub-agent a focused role and constraints…")
+			.getByPlaceholder("e.g. You review code. Report the bugs, and do not change the files.")
 			.fill("Answer with concise evidence.");
-		await page.getByPlaceholder("Reviews diffs for bugs and missing tests").fill("Checks evidence for claims");
+		await page.getByPlaceholder("e.g. Reviews changes for bugs and missing tests").fill("Checks evidence for claims");
 		await page.getByPlaceholder("Read, Glob, Grep, web_search").fill("Read, Grep");
 		await page.getByRole("button", { name: "Create the sub-agent", exact: true }).click();
 
@@ -851,16 +853,16 @@ test.describe("Agents settings page", () => {
 		// Submit with empty fields: the first one of the form is asked first
 		await page.getByRole("button", { name: "Create the agent", exact: true }).click();
 		const id = page.getByPlaceholder("e.g. writer, coder, researcher");
-		await expect(page.getByText("ID is required.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Enter an ID.", { exact: true })).toBeVisible();
 		await expect(id).toHaveAttribute("aria-invalid", "true");
 		await expect(id).toBeFocused();
 
 		// Fill ID but not name
 		await id.fill("test");
-		await expect(page.getByText("ID is required.", { exact: true })).toHaveCount(0);
+		await expect(page.getByText("Enter an ID.", { exact: true })).toHaveCount(0);
 		await page.getByRole("button", { name: "Create the agent", exact: true }).click();
 		const name = page.getByRole("textbox", { name: "Name", exact: true });
-		await expect(page.getByText("Name is required.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Enter a name.", { exact: true })).toBeVisible();
 		await expect(name).toHaveAttribute("aria-invalid", "true");
 		await expect(name).toBeFocused();
 
@@ -902,7 +904,7 @@ test.describe("Agents settings page", () => {
 			await navigateAndWait(page, "/settings/agents");
 			const mainCard = page.locator('[data-agent-id="main"]');
 			await expect(mainCard).toContainText("AGENTS.md", { timeout: 10_000 });
-			await expect(mainCard).toContainText("truncated by", { timeout: 10_000 });
+			await expect(mainCard).toContainText("is too long and was cut", { timeout: 10_000 });
 		} finally {
 			await sendRpcFromPage(page, "agents.files.set", {
 				agent_id: "main",

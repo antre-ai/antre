@@ -1,7 +1,7 @@
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
 
-const LLM_STEP_HEADING = /^(Add LLMs|Add providers)$/;
+const LLM_STEP_HEADING = "Add a model";
 const ANTHROPIC_API_KEY = process.env.ANTRE_E2E_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY || "";
 
 function isVisible(locator) {
@@ -9,7 +9,7 @@ function isVisible(locator) {
 }
 
 async function maybeSkipAuth(page) {
-	const authHeading = page.getByRole("heading", { name: "Secure your instance", exact: true });
+	const authHeading = page.getByRole("heading", { name: "Protect Antre", exact: true });
 	if (!(await isVisible(authHeading))) return;
 
 	const authSkip = page.getByRole("button", { name: "Skip for now", exact: true });
@@ -105,13 +105,15 @@ test.describe("Onboarding Anthropic provider", () => {
 		await anthropicRow.getByLabel("API key", { exact: true }).fill(ANTHROPIC_API_KEY);
 		await anthropicRow.getByRole("button", { name: "Save", exact: true }).click();
 
-		await expect(anthropicRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
+		await expect(anthropicRow.getByText("Choose your favorite models", { exact: true })).toBeVisible({
+			timeout: 45_000,
+		});
 		await selectModelAndSave(anthropicRow);
 
 		// Successful save + model probe collapses the form and marks provider configured.
 		await expect(anthropicRow.getByText("Configured", { exact: true })).toBeVisible({ timeout: 45_000 });
-		await expect(anthropicRow.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
-		await expect(page.getByText("Detected LLM providers", { exact: true })).toBeVisible();
+		await expect(anthropicRow.getByRole("button", { name: "Choose a model", exact: true })).toBeVisible();
+		await expect(page.getByText("Detected providers", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -141,7 +143,9 @@ test.describe("Onboarding Anthropic provider", () => {
 			await configureBtn.click();
 			await anthropicRow.getByLabel("API key", { exact: true }).fill(ANTHROPIC_API_KEY);
 			await anthropicRow.getByRole("button", { name: "Save", exact: true }).click();
-			await expect(anthropicRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
+			await expect(anthropicRow.getByText("Choose your favorite models", { exact: true })).toBeVisible({
+				timeout: 45_000,
+			});
 			await expect(anthropicRow.getByRole("checkbox").first()).toBeVisible({ timeout: 45_000 });
 		}
 
@@ -154,7 +158,7 @@ test.describe("Onboarding Anthropic provider", () => {
 		const anthropicRowAfter = anthropicProviderRow(page);
 		await expect(anthropicRowAfter).toBeVisible();
 		await expect(anthropicRowAfter.getByText("Configured", { exact: true })).toBeVisible({ timeout: 45_000 });
-		await expect(anthropicRowAfter.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
+		await expect(anthropicRowAfter.getByRole("button", { name: "Choose a model", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});

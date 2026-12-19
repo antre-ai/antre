@@ -1,7 +1,7 @@
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
 
-const LLM_STEP_HEADING = /^(Add LLMs|Add providers)$/;
+const LLM_STEP_HEADING = "Add a model";
 const OPENAI_API_KEY = process.env.ANTRE_E2E_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "";
 
 function onboardingCard(page) {
@@ -46,7 +46,7 @@ async function waitForOnboardingStepLoaded(page) {
 }
 
 async function maybeSkipAuth(page) {
-	const authHeading = page.getByRole("heading", { name: "Secure your instance", exact: true });
+	const authHeading = page.getByRole("heading", { name: "Protect Antre", exact: true });
 	if (!(await isVisible(authHeading))) return false;
 
 	return clickFirstVisibleButton(page, { name: /skip/i });
@@ -113,24 +113,24 @@ test.describe("Onboarding OpenAI provider", () => {
 
 		await moveToLlmStep(page);
 		await expect(page.getByRole("heading", { name: LLM_STEP_HEADING })).toBeVisible();
-		await expect(page.getByText("Detected LLM providers", { exact: true })).toBeVisible();
+		await expect(page.getByText("Detected providers", { exact: true })).toBeVisible();
 
 		const openaiRow = openaiProviderRow(page);
 
 		await expect(openaiRow).toBeVisible();
 		await expect(openaiRow.getByText("Configured", { exact: true })).toBeVisible();
-		await expect(openaiRow.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
+		await expect(openaiRow.getByRole("button", { name: "Choose a model", exact: true })).toBeVisible();
 		expect(await scrollsInside(page.getByRole("list", { name: "Recommended", exact: true }))).toBe(false);
 
-		await openaiRow.getByRole("button", { name: "Choose model", exact: true }).click();
+		await openaiRow.getByRole("button", { name: "Choose a model", exact: true }).click();
 
-		await expect(openaiRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
+		await expect(openaiRow.getByText("Choose your favorite models", { exact: true })).toBeVisible({ timeout: 45_000 });
 		const firstModelCard = openaiRow.getByRole("checkbox").first();
 		await expect(firstModelCard).toBeVisible({ timeout: 45_000 });
 		// Regression guard: keep model list from becoming a nested scroll region.
-		expect(await scrollsInside(openaiRow.getByRole("group", { name: "Select preferred models", exact: true }))).toBe(
-			false,
-		);
+		expect(
+			await scrollsInside(openaiRow.getByRole("group", { name: "Choose your favorite models", exact: true })),
+		).toBe(false);
 		await expect(openaiRow.locator("input[type='password']")).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
@@ -150,13 +150,13 @@ test.describe("Onboarding OpenAI provider", () => {
 
 		await moveToLlmStep(page);
 		await expect(page.getByRole("heading", { name: LLM_STEP_HEADING })).toBeVisible();
-		await expect(page.getByText("Detected LLM providers", { exact: true })).toBeVisible();
+		await expect(page.getByText("Detected providers", { exact: true })).toBeVisible();
 
 		const openaiRow = openaiProviderRow(page);
 
 		await expect(openaiRow).toBeVisible();
-		await openaiRow.getByRole("button", { name: "Choose model", exact: true }).click();
-		await expect(openaiRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
+		await openaiRow.getByRole("button", { name: "Choose a model", exact: true }).click();
+		await expect(openaiRow.getByText("Choose your favorite models", { exact: true })).toBeVisible({ timeout: 45_000 });
 		const firstModelCard = openaiRow.getByRole("checkbox").first();
 		await expect(firstModelCard).toBeVisible({ timeout: 45_000 });
 		const selectedModelId = (await firstModelCard.getAttribute("data-value")) || "";
@@ -177,7 +177,7 @@ test.describe("Onboarding OpenAI provider", () => {
 		const openaiRowAfterContinue = openaiProviderRow(page);
 
 		await expect(openaiRowAfterContinue).toBeVisible();
-		await openaiRowAfterContinue.getByRole("button", { name: "Choose model", exact: true }).click();
+		await openaiRowAfterContinue.getByRole("button", { name: "Choose a model", exact: true }).click();
 		const persistedCard = openaiRowAfterContinue.locator(`[role="checkbox"][data-value="${selectedModelId}"]`);
 		await expect(persistedCard).toBeVisible({ timeout: 45_000 });
 		await expect(persistedCard).toBeChecked();

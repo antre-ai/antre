@@ -19,6 +19,7 @@ import {
 	parseChannelConfigPatch,
 	validateChannelFields,
 } from "../../../channel-utils";
+import { RichText } from "../../../components/RichText";
 import { ExternalLink } from "../../../components/ui/ExternalLink";
 import { Notice } from "../../../components/ui/Notice";
 import { SelectField } from "../../../components/ui/Select";
@@ -144,7 +145,7 @@ export function AddMatrixModal(): VNode {
 		const homeserver = homeserverDraft.value.trim();
 		const userId = userIdDraft.value.trim();
 		if (!homeserver) {
-			errors.blame("homeserver", t("channels:validation.homeserverRequired"));
+			errors.blame("homeserver", t("channels:matrix.homeserverRequired"));
 			return;
 		}
 		const accountId = deriveMatrixAccountId({ userId, homeserver });
@@ -266,7 +267,7 @@ export function AddMatrixModal(): VNode {
 			<Notice tone="neutral" title={t("channels:matrix.connectTitle")}>
 				<GuideSteps
 					steps={[
-						`${t("channels:matrix.stepHomeserverBefore")} <code>${MATRIX_DEFAULT_HOMESERVER}</code> ${t("channels:matrix.stepHomeserverAfter")}`,
+						t("channels:matrix.stepHomeserver", { url: MATRIX_DEFAULT_HOMESERVER }),
 						t("channels:matrix.stepOidc"),
 						t("channels:matrix.stepAccountId"),
 					]}
@@ -316,10 +317,7 @@ export function AddMatrixModal(): VNode {
 								{authMode === "password" ? (
 									t("channels:matrix.passwordOf")
 								) : (
-									<>
-										{t("channels:matrix.tokenWhere")}{" "}
-										<span className="font-code">{t("channels:matrix.tokenPath")}</span>.
-									</>
+									<RichText text={t("channels:matrix.tokenWhere")} />
 								)}{" "}
 								<ExternalLink href={MATRIX_DOCS_URL}>{t("channels:matrix.setupDocs")}</ExternalLink>
 							</>

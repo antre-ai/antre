@@ -141,10 +141,10 @@ interface PolicyFieldProps {
 	policy: Signal<string>;
 }
 
-/** The same three answers for every list of who may write: only what is open changes. */
-function policyOptions(open: string): SelectOption[] {
+/** The same three answers for every list of who may write: only the names of the first two change. */
+function policyOptions(allowed: string, open: string): SelectOption[] {
 	return [
-		{ value: "allowlist", label: t("channels:form.dmPolicyAllowlist") },
+		{ value: "allowlist", label: allowed },
 		{ value: "open", label: open },
 		{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
 	];
@@ -156,7 +156,7 @@ export function DmPolicyField({ policy }: PolicyFieldProps): VNode {
 			label={t("channels:form.dmPolicyLabel")}
 			data-field="dmPolicy"
 			choice={policy}
-			options={policyOptions(t("channels:form.dmPolicyOpen"))}
+			options={policyOptions(t("channels:form.dmPolicyAllowlist"), t("channels:form.dmPolicyOpen"))}
 		/>
 	);
 }
@@ -170,10 +170,25 @@ function placeOf(type: string): Place {
 	return "group";
 }
 
-const PLACE_POLICIES: Record<Place, { field: string; label: string; open: string }> = {
-	group: { field: "groupPolicy", label: "channels:signal.groupPolicy", open: "channels:signal.groupOpen" },
-	room: { field: "roomPolicy", label: "channels:matrix.roomPolicy", open: "channels:matrix.roomOpen" },
-	channel: { field: "groupPolicy", label: "channels:slack.groupPolicy", open: "channels:slack.groupOpen" },
+const PLACE_POLICIES: Record<Place, { field: string; label: string; allowed: string; open: string }> = {
+	group: {
+		field: "groupPolicy",
+		label: "channels:signal.groupPolicy",
+		allowed: "channels:signal.groupAllowlistOnly",
+		open: "channels:signal.groupOpen",
+	},
+	room: {
+		field: "roomPolicy",
+		label: "channels:matrix.roomPolicy",
+		allowed: "channels:matrix.roomAllowlistShort",
+		open: "channels:matrix.roomOpen",
+	},
+	channel: {
+		field: "groupPolicy",
+		label: "channels:slack.groupPolicy",
+		allowed: "channels:slack.groupAllowlistOnly",
+		open: "channels:slack.groupOpen",
+	},
 };
 
 interface PlacePolicyFieldProps extends PolicyFieldProps {
@@ -181,8 +196,10 @@ interface PlacePolicyFieldProps extends PolicyFieldProps {
 }
 
 export function PlacePolicyField({ policy, type }: PlacePolicyFieldProps): VNode {
-	const { field, label, open } = PLACE_POLICIES[placeOf(type)];
-	return <ChoiceField label={t(label)} data-field={field} choice={policy} options={policyOptions(t(open))} />;
+	const { field, label, allowed, open } = PLACE_POLICIES[placeOf(type)];
+	return (
+		<ChoiceField label={t(label)} data-field={field} choice={policy} options={policyOptions(t(allowed), t(open))} />
+	);
 }
 
 const MENTION_TEXTS: Record<Place, { label: string; none: string }> = {

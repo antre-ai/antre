@@ -101,12 +101,12 @@ test.describe("Channels page", () => {
 		await serve(page, {});
 		const panel = page.getByRole("tabpanel");
 		await expect(panel.getByRole("status")).toBeVisible();
-		await expect(panel.getByText("No channels connected", { exact: true })).toHaveCount(0);
+		await expect(panel.getByText("No channels yet", { exact: true })).toHaveCount(0);
 
 		await serve(page, { "channels.status": refusal("database is locked") });
-		const failure = panel.getByRole("alert").filter({ hasText: "The channels could not be loaded" });
+		const failure = panel.getByRole("alert").filter({ hasText: "Could not load the channels" });
 		await expect(failure).toContainText("database is locked");
-		await expect(panel.getByText("No channels connected", { exact: true })).toHaveCount(0);
+		await expect(panel.getByText("No channels yet", { exact: true })).toHaveCount(0);
 
 		await change(page, { "channels.status": listOf(DISCORD) });
 		await failure.getByRole("button", { name: "Retry", exact: true }).click();
@@ -118,16 +118,16 @@ test.describe("Channels page", () => {
 	test("removing a channel says what is lost, and a refusal is not silent", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await serve(page, { "channels.status": listOf(DISCORD), "channels.remove": refusal("channel is busy") });
-		await page.getByRole("button", { name: "Remove team-bot", exact: true }).click();
+		await page.getByRole("button", { name: "Delete team-bot", exact: true }).click();
 
 		const question = page.getByRole("alertdialog");
 		await expect(question).toContainText("Team bot");
 		await expect(question).toContainText("Its credentials, settings and allowlist are deleted from Antre's database.");
 		await expect(question).toContainText("If the channel is also declared in antre.toml, delete it there too");
 		expect(await callsOf(page, "channels.remove")).toEqual([]);
-		await question.getByRole("button", { name: "Remove the channel", exact: true }).click();
+		await question.getByRole("button", { name: "Delete the channel", exact: true }).click();
 
-		await expect(page.getByText("Team bot could not be removed: channel is busy", { exact: true })).toBeVisible();
+		await expect(page.getByText("Could not delete “Team bot”: channel is busy", { exact: true })).toBeVisible();
 		await expect(page.getByRole("tabpanel").getByText("Team bot", { exact: true })).toBeVisible();
 		expect(await callsOf(page, "channels.remove")).toHaveLength(1);
 		expect(pageErrors).toEqual([]);
@@ -139,9 +139,9 @@ test.describe("Channels page", () => {
 		const removed = { ok: true, payload: {} };
 		await serve(page, { "channels.status": listOf(DISCORD, other), "channels.remove": removed });
 		const remove = async (name, left) => {
-			await page.getByRole("button", { name: `Remove ${name}`, exact: true }).click();
+			await page.getByRole("button", { name: `Delete ${name}`, exact: true }).click();
 			await change(page, { "channels.status": listOf(...left) });
-			await page.getByRole("button", { name: "Remove the channel", exact: true }).click();
+			await page.getByRole("button", { name: "Delete the channel", exact: true }).click();
 		};
 
 		await remove("team-bot", [other]);
@@ -159,7 +159,7 @@ test.describe("Channels page", () => {
 		test(`the question before removing a ${type} channel says which keys stay`, async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
 			await serve(page, { "channels.status": listOf({ ...DISCORD, type }) });
-			await page.getByRole("button", { name: "Remove team-bot", exact: true }).click();
+			await page.getByRole("button", { name: "Delete team-bot", exact: true }).click();
 			const question = page.getByRole("alertdialog");
 			await expect(question).toContainText("Its settings and allowlist are deleted from Antre's database.");
 			await expect(question).toContainText(left);
@@ -172,11 +172,11 @@ test.describe("Channels page", () => {
 		const pageErrors = watchPageErrors(page);
 		await serve(page, { "channels.status": listOf(DISCORD) });
 		const row = page.getByRole("tabpanel").getByRole("listitem").filter({ hasText: "Team bot" });
-		const remove = row.getByRole("button", { name: "Remove team-bot", exact: true });
+		const remove = row.getByRole("button", { name: "Delete team-bot", exact: true });
 		await remove.click();
-		await page.getByRole("button", { name: "Remove the channel", exact: true }).click();
+		await page.getByRole("button", { name: "Delete the channel", exact: true }).click();
 
-		await expect(row.getByText("Removing…", { exact: true })).toBeVisible();
+		await expect(row.getByText("Deleting…", { exact: true })).toBeVisible();
 		await expect(remove).toBeFocused();
 		await page.keyboard.press("Enter");
 		await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -194,7 +194,7 @@ test.describe("Channels page", () => {
 	test("Retry keeps the focus while it works, then gives it to the list", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await serve(page, { "channels.status": refusal("database is locked") });
-		const failure = page.getByRole("alert").filter({ hasText: "The channels could not be loaded" });
+		const failure = page.getByRole("alert").filter({ hasText: "Could not load the channels" });
 		const retry = failure.getByRole("button");
 		await expect(retry).toHaveText("Retry");
 		await hold(page, "channels.status");
@@ -232,14 +232,14 @@ test.describe("Channels page", () => {
 			return page.getByRole("dialog");
 		}
 
-		const signIn = (dialog) => dialog.getByRole("button", { name: "Authenticate with OIDC", exact: true });
+		const signIn = (dialog) => dialog.getByRole("button", { name: "Log in with OIDC", exact: true });
 		const cancel = (dialog) => dialog.getByRole("button", { name: "Cancel", exact: true });
 
 		test("its channel shows by itself, even after the dialog and the page were left", async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
 			const dialog = await openMatrixDialog(page, { "channels.oauth_start": STARTED });
 			await signIn(dialog).click();
-			await expect(dialog.getByRole("button", { name: "Waiting for OIDC…", exact: true })).toBeVisible();
+			await expect(dialog.getByRole("button", { name: "Waiting for the OIDC login…", exact: true })).toBeVisible();
 			const [{ params }] = await callsOf(page, "channels.oauth_start");
 			const before = (await callsOf(page, "channels.status")).length;
 			await page.clock.runFor(3000);
@@ -252,7 +252,7 @@ test.describe("Channels page", () => {
 			expect(await callsOf(page, "channels.status")).toHaveLength(after);
 
 			await comeBack(page);
-			await expect(page.getByText("No channels connected", { exact: true })).toBeVisible();
+			await expect(page.getByText("No channels yet", { exact: true })).toBeVisible();
 			const family = { ...MATRIX, account_id: params.account_id, status: "connected" };
 			await change(page, { "channels.status": listOf(family) });
 			await page.clock.runFor(2000);
@@ -281,7 +281,7 @@ test.describe("Channels page", () => {
 		test("the form is free again after Cancel, and with another way to sign in", async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
 			const dialog = await openMatrixDialog(page, { "channels.oauth_start": STARTED });
-			const waiting = dialog.getByRole("button", { name: "Waiting for OIDC…", exact: true });
+			const waiting = dialog.getByRole("button", { name: "Waiting for the OIDC login…", exact: true });
 			await signIn(dialog).click();
 			await expect(waiting).toBeVisible();
 			await cancel(dialog).click();
@@ -300,9 +300,9 @@ test.describe("Channels page", () => {
 			const pageErrors = watchPageErrors(page);
 			const dialog = await openMatrixDialog(page, { "channels.oauth_start": STARTED });
 			await signIn(dialog).click();
-			await expect(dialog.getByRole("button", { name: "Waiting for OIDC…", exact: true })).toBeVisible();
+			await expect(dialog.getByRole("button", { name: "Waiting for the OIDC login…", exact: true })).toBeVisible();
 			await page.clock.runFor(125_000);
-			await expect(dialog.getByRole("alert")).toHaveText("OIDC authentication timed out. Please try again.");
+			await expect(dialog.getByRole("alert")).toHaveText("The OIDC login took too long. Try again.");
 			await expect(signIn(dialog)).toBeVisible();
 			expect(pageErrors).toEqual([]);
 		});
@@ -318,17 +318,17 @@ test.describe("Channels page", () => {
 			"channels.remove": { ok: true, payload: {} },
 		});
 		await page.getByRole("tab", { name: /^Senders/ }).click();
-		const account = page.getByRole("combobox", { name: "Account", exact: true });
+		const account = page.getByRole("combobox", { name: "Channel", exact: true });
 		await expect(account).toHaveValue("discord::team-bot");
 		await expect(page.getByText("Alice", { exact: true })).toBeVisible();
 
 		await page.getByRole("tab", { name: /^Channels/ }).click();
-		await page.getByRole("button", { name: "Remove team-bot", exact: true }).click();
+		await page.getByRole("button", { name: "Delete team-bot", exact: true }).click();
 		await change(page, {
 			"channels.status": listOf(other),
 			"channels.senders.list": { ok: true, payload: { senders: [bob] } },
 		});
-		await page.getByRole("button", { name: "Remove the channel", exact: true }).click();
+		await page.getByRole("button", { name: "Delete the channel", exact: true }).click();
 		await expect(page.getByText("Team bot", { exact: true })).toHaveCount(0);
 
 		await page.getByRole("tab", { name: /^Senders/ }).click();
@@ -355,7 +355,7 @@ test.describe("Channels page", () => {
 		await save.click();
 		await openNext();
 		await answerHeld(page, "channels.update", refusal("token was revoked"));
-		await expect(page.getByTestId("toast")).toContainText("Team bot could not be saved: token was revoked");
+		await expect(page.getByTestId("toast")).toContainText("Could not save “Team bot”: token was revoked");
 		await expect(dialog.getByLabel("Bot token", { exact: true })).toHaveValue("typed-token");
 
 		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -378,15 +378,15 @@ test.describe("Channels page", () => {
 			"channels.senders.deny": refusal("allowlist is read-only"),
 		});
 		await page.getByRole("tab", { name: "Senders" }).click();
-		const failure = page.getByRole("alert").filter({ hasText: "The senders could not be loaded" });
+		const failure = page.getByRole("alert").filter({ hasText: "Could not load the senders" });
 		await expect(failure).toContainText("no such account");
-		await expect(page.getByText("No messages received yet for this account.", { exact: true })).toHaveCount(0);
+		await expect(page.getByText("Nobody has written on this channel yet.", { exact: true })).toHaveCount(0);
 		await change(page, { "channels.senders.list": { ok: true, payload: { senders: [ALICE] } } });
 		await failure.getByRole("button", { name: "Retry", exact: true }).click();
 
 		const deny = page.getByRole("button", { name: "Deny", exact: true });
 		await deny.click();
-		await expect(page.getByText("Alice could not be denied: allowlist is read-only", { exact: true })).toBeVisible();
+		await expect(page.getByText("Could not deny Alice: allowlist is read-only", { exact: true })).toBeVisible();
 		await change(page, { "channels.senders.deny": { ok: true, payload: {} } });
 		await deny.click();
 		await expect(page.getByText("Alice is no longer on the allowlist", { exact: true })).toBeVisible();
@@ -404,7 +404,7 @@ test.describe("Channels page", () => {
 			state.setConnected(false);
 		});
 		await expect(connect).toBeDisabled();
-		await expect(page.getByText(/^Antre is not connected to its server\./)).toBeVisible();
+		await expect(page.getByText(/^Connection to Antre lost\./)).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -427,8 +427,8 @@ test.describe("Channels page", () => {
 		const discord = rows.filter({ hasText: "Team bot" });
 		await expect(discord.getByText("Connecté", { exact: true })).toBeVisible();
 
-		await discord.getByRole("button", { name: "Retirer team-bot", exact: true }).click();
-		const question = page.getByRole("alertdialog", { name: "Retirer Team bot\u00a0?" });
+		await discord.getByRole("button", { name: "Supprimer team-bot", exact: true }).click();
+		const question = page.getByRole("alertdialog", { name: "Supprimer le canal «\u00a0Team bot\u00a0»\u00a0?" });
 		await expect(question).toContainText("sont supprimés de la base de données d’Antre");
 		await expect(question).toContainText("Si le canal est aussi déclaré dans antre.toml");
 		await question.getByRole("button", { name: "Annuler", exact: true }).click();

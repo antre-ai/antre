@@ -188,7 +188,7 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 		<Dialog
 			open
 			onClose={onClose}
-			title={job ? t("crons:modal.editJobTitle") : t("crons:modal.addJobTitle")}
+			title={job ? t("crons:modal.editJobTitle") : t("crons:jobs.addJob")}
 			onSubmit={() => void save()}
 			footer={
 				<>
@@ -214,13 +214,13 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 				/>
 				<SelectField
 					data-field="schedKind"
-					label={t("crons:modal.scheduleTypeLabel")}
+					label={t("crons:heartbeat.scheduleTitle")}
 					value={draft.scheduleKind}
 					onChange={(scheduleKind) => change({ scheduleKind })}
 					options={[
 						{ value: "at", label: t("crons:jobs.runOnce") },
 						{ value: "every", label: t("crons:modal.scheduleEveryOption") },
-						{ value: "cron", label: t("crons:modal.scheduleCronOption") },
+						{ value: "cron", label: t("crons:modal.cronLabel") },
 					]}
 				/>
 				<ScheduleFields draft={draft} errorOf={errorOf} onChange={change} />
@@ -282,7 +282,7 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 					onChange={(executionTarget) => change({ executionTarget })}
 					options={[
 						{ value: "sandbox", label: t("crons:heartbeat.sandboxTitle") },
-						{ value: "host", label: t("crons:jobs.host") },
+						{ value: "host", label: t("crons:jobs.thisMachine") },
 					]}
 				/>
 				{draft.executionTarget === "sandbox" ? (

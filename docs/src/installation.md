@@ -220,7 +220,7 @@ antre
 
 On first launch, when you run it from a terminal on your desktop, Antre opens
 the web UI in your browser at `http://localhost:<port>/onboarding`. The
-onboarding page walks you through securing the instance, configuring an LLM
+onboarding page walks you through protecting Antre, adding a model
 provider, and picking a name for your agent.
 
 - **The setup code is filled in for you.** The link Antre opens carries it in

@@ -230,17 +230,17 @@ Each configured provider then gets one row, with:
   The result of a test, and the reason of a refused change, show in the row.
 - its name, which opens its [accounts](provider-accounts.md) and its models.
 
-Removing a provider deletes the accounts and logins saved in Antre and its
-preferred models. A key set in `antre.toml`, in the environment or by another
+Deleting a provider deletes the accounts and logins saved in Antre and its
+favorite models. A key set in `antre.toml`, in the environment or by another
 tool stays there, unused until you set the provider up again.
 
 The refresh button at the top of the page refreshes every provider. A refresh
 asks the provider API for new models, then checks which models answer.
 
-In a provider's model list, the star marks a model as preferred. Preferred
-models come first in the model picker, marked with a star, in the order you
-starred them. You can star several per provider. The switch on each row turns
-a model off without removing the provider, and the copy button copies its ID.
+In a provider's model list, the star adds a model to your favorites. Favorites
+come first in the model picker, marked with a star, in the order you added
+them. You can add several per provider. The switch on each row disables a
+model without deleting the provider, and the copy button copies its ID.
 A provider with more than six models gets a search field.
 
 The page uses the `providers.status` RPC for quota state. It returns

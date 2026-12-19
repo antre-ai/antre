@@ -2,6 +2,7 @@
 
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { RichText } from "../../components/RichText";
 import { StatusDot } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import { ExternalLink } from "../../components/ui/ExternalLink";
@@ -463,12 +464,10 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 		running: tsStatus?.tailscale_up !== false,
 	});
 	const ngrokTokenSource = (
-		<>
-			{t("onboarding:remote.authtokenFrom")}{" "}
-			<ExternalLink href="https://dashboard.ngrok.com/get-started/your-authtoken">
-				{t("onboarding:remote.ngrokDashboard")}
-			</ExternalLink>
-		</>
+		<RichText
+			text={t("onboarding:remote.authtokenFrom")}
+			href="https://dashboard.ngrok.com/get-started/your-authtoken"
+		/>
 	);
 	const netbirdServeEnabled = nbStatus?.mode === "serve";
 	const netbirdInstalled = nbStatus?.installed !== false;
@@ -631,8 +630,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 						)}
 						{nbStatus?.netbird_up === false ? (
 							<Notice tone="warn">
-								{t("onboarding:remote.netbirdConnectBefore")} <code className="font-code">netbird up</code>{" "}
-								{t("onboarding:remote.netbirdConnectAfter")}
+								<RichText text={t("onboarding:remote.netbirdConnect")} />
 							</Notice>
 						) : null}
 						<Button

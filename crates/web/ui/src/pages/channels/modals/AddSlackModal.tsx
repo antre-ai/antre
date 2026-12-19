@@ -67,7 +67,7 @@ function RequestUrls({ accountId, publicAddress }: RequestUrlsProps): VNode {
 			<TextField
 				label={t("channels:teams.publicBaseUrl")}
 				hint={<GuideText text={t("channels:teams.httpsLocal")} links={TUNNEL_LINKS} />}
-				error={valid ? undefined : t("channels:validation.publicUrl")}
+				error={valid ? undefined : t("channels:teams.invalidBaseUrl")}
 				placeholder="https://bot.example.com"
 				value={publicAddress.value}
 				onInput={(address) => {
@@ -117,19 +117,19 @@ export function AddSlackModal(): VNode {
 		const accountId = accountDraft.value.trim();
 		const botToken = botTokenDraft.value.trim();
 		if (!accountId) {
-			errors.blame("accountId", t("channels:validation.accountRequired"));
+			errors.blame("accountId", t("channels:form.accountIdRequired"));
 			return;
 		}
 		if (!botToken) {
-			errors.blame("botToken", t("channels:validation.botTokenRequired"));
+			errors.blame("botToken", t("channels:slack.botTokenRequired"));
 			return;
 		}
 		if (connectionMode.value === "socket_mode" && !appTokenDraft.value.trim()) {
-			errors.blame("appToken", t("channels:validation.appTokenRequired"));
+			errors.blame("appToken", t("channels:slack.appTokenRequired"));
 			return;
 		}
 		if (connectionMode.value === "events_api" && !signingSecretDraft.value.trim()) {
-			errors.blame("signingSecret", t("channels:validation.signingRequired"));
+			errors.blame("signingSecret", t("channels:slack.signingSecretRequired"));
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);

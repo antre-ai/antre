@@ -55,7 +55,7 @@ async function openStepInFrench(page, title) {
 async function openSkillsStep(page) {
 	await page.goto("/onboarding");
 	expect(await moveToLlmStep(page)).toBeTruthy();
-	await advanceUntil(page.getByRole("heading", { name: "Bundled skills", exact: true }), () =>
+	await advanceUntil(page.getByRole("heading", { name: "Built-in skills", exact: true }), () =>
 		advanceVisibleOnboardingStep(page),
 	);
 }
@@ -96,7 +96,7 @@ const ENGLISH_SETUP = {
 	code: /^Setup code/,
 	password: /^Password/,
 	confirm: /^Confirm password/,
-	submit: "Set password",
+	submit: "Set the password",
 };
 
 const VOICE = { category: "cloud", available: true, enabled: true };
@@ -182,8 +182,8 @@ test.describe("Onboarding, when something goes wrong", () => {
 		await expect(page.getByRole("textbox", { name: /^Setup code/ })).toBeVisible();
 		state.complete = true;
 		await sendSetup(page, ENGLISH_SETUP);
-		await expect(page.getByText("Authentication is already configured.", { exact: true })).toBeVisible();
-		await page.getByRole("button", { name: "Sign in", exact: true }).click();
+		await expect(page.getByText("Authentication is already set up.", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
 		await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
 	});
 
@@ -240,7 +240,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 		});
 		await page.goto("/onboarding");
 		expect(await moveToLlmStep(page)).toBeTruthy();
-		await page.getByRole("button", { name: /^All providers/ }).click();
+		await page.getByRole("button", { name: /^Other providers/ }).click();
 		const row = providerRow(page, "Mistral");
 		await row.getByRole("button", { name: "Configure", exact: true }).click();
 		await row.getByLabel("API key", { exact: true }).fill("a-key");
@@ -251,7 +251,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 
 		const recommended = page.getByRole("list", { name: "Recommended", exact: true });
 		await expect(
-			recommended.getByRole("listitem").filter({ hasText: "Mistral" }).getByRole("button", { name: "Choose model" }),
+			recommended.getByRole("listitem").filter({ hasText: "Mistral" }).getByRole("button", { name: "Choose a model" }),
 		).toBeFocused();
 	});
 
@@ -269,10 +269,10 @@ test.describe("Onboarding, when something goes wrong", () => {
 				recommended: [{ id: "tiny", displayName: "Tiny", minRamGb: 4, contextWindow: 8192, backend: "GGUF" }],
 			},
 		});
-		await openStepInFrench(page, "Ajouter des LLM");
+		await openStepInFrench(page, "Ajoutez un modèle");
 		const row = onboardingCard(page).getByRole("listitem").filter({ hasText: "Local" }).last();
 		await row.getByRole("button", { name: "Configurer", exact: true }).click();
-		await expect(page.getByText("Niveau : petit (8 Go)", { exact: true })).toBeVisible();
+		await expect(page.getByText("Adapté aux petits modèles", { exact: true })).toBeVisible();
 		await expect(page.getByText("4 Go", { exact: true })).toBeVisible();
 	});
 
@@ -288,7 +288,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 		expect(await moveToVoiceStep(page)).toBe(true);
 
 		await providerRow(page, "OpenAI Whisper").getByRole("button", { name: "Test", exact: true }).click();
-		await expect(page.getByText("Speak now, then click Stop when finished", { exact: true })).toBeVisible();
+		await expect(page.getByText("Speak now, then click “Stop”.", { exact: true })).toBeVisible();
 		expect(await page.evaluate(() => window.__tracks.map((track) => track.readyState))).toEqual(["live"]);
 		await page.getByRole("button", { name: "Continue", exact: true }).click();
 		await expect(page.getByRole("heading", { name: "Voice (optional)", exact: true })).toHaveCount(0);
@@ -305,7 +305,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 		const other = providerRow(page, "Groq").getByRole("button", { name: "Test", exact: true });
 		await expect(other).toBeEnabled();
 		await providerRow(page, "OpenAI Whisper").getByRole("button", { name: "Test", exact: true }).click();
-		await expect(page.getByText("Speak now, then click Stop when finished", { exact: true })).toBeVisible();
+		await expect(page.getByText("Speak now, then click “Stop”.", { exact: true })).toBeVisible();
 		await expect(other).toBeDisabled();
 	});
 
@@ -331,7 +331,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 		});
 		await row.getByRole("button", { name: "Test", exact: true }).click();
 		const announced = row.locator("[data-before]");
-		await expect(announced).toHaveText("Audio played successfully");
+		await expect(announced).toHaveText("Audio played");
 	});
 
 	test("a category that cannot be changed is named", async ({ page }) => {
@@ -401,7 +401,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 				return route.fulfill({ json: { ok: true, status: { enabled: true } } });
 			});
 		}
-		await openStepInFrench(page, "Accès distant");
+		await openStepInFrench(page, "Accès à distance");
 		await page.getByRole("tab", { name: /ngrok/ }).click();
 		await page.getByRole("button", { name: "Activer ngrok", exact: true }).click();
 		const authtoken = page.getByLabel("Jeton d’authentification", { exact: true });
@@ -419,43 +419,43 @@ test.describe("Onboarding, when something goes wrong", () => {
 	for (const { channel, connect, fields } of [
 		{
 			channel: "Microsoft Teams",
-			connect: "Connect Teams",
+			connect: "Connect Microsoft Teams",
 			fields: {
 				"App ID (Bot ID from Azure)": "Enter the App ID first.",
-				"App password (client secret from Azure)": "App password is required.",
+				"App Password (client secret from Azure)": "Enter the App Password.",
 			},
 		},
 		{
 			channel: "Slack",
 			connect: "Connect Slack",
 			fields: {
-				"Account ID": "Account ID is required.",
-				"Bot token (xoxb-...)": "Bot token is required.",
-				"App token (xapp-...)": "App token is required for Socket Mode.",
+				"Account ID": "Enter an account ID.",
+				"Bot token (xoxb-...)": "Enter the bot token.",
+				"App token (xapp-...)": "Enter the app token, which Socket Mode needs.",
 			},
 		},
 		{
 			channel: "Matrix",
 			connect: "Connect Matrix",
 			fields: {
-				"Matrix user ID (required)": "Matrix user ID is required for password login.",
-				Password: "Password is required.",
+				"Matrix user ID (required)": "Enter the Matrix user ID to log in with a password.",
+				Password: "Enter the password.",
 			},
 		},
 		{
 			channel: "Discord",
-			connect: "Connect bot",
-			fields: { "Account ID": "Account ID is required.", "Bot token": "Bot token is required." },
+			connect: "Connect the bot",
+			fields: { "Account ID": "Enter an account ID.", "Bot token": "Enter the bot token." },
 		},
 		{
 			channel: "Nostr",
 			connect: "Connect Nostr",
-			fields: { "Account ID": "Account ID is required.", "Secret key": "Secret key is required." },
+			fields: { "Account ID": "Enter an account ID.", "Secret key": "Enter the secret key." },
 		},
 		{
 			channel: "Signal",
 			connect: "Connect Signal",
-			fields: { "Signal account (phone number)": "Signal account (phone number) is required." },
+			fields: { "Signal account (phone number)": "Enter the Signal account (phone number)." },
 		},
 	]) {
 		test(`${channel} says beside each field what is missing`, async ({ page }) => {
@@ -522,17 +522,17 @@ test.describe("Onboarding, when something goes wrong", () => {
 		await openChannel(page, "WhatsApp");
 		await page.getByLabel("Account ID (optional)", { exact: true }).fill("home");
 		await page.getByRole("button", { name: "Start pairing", exact: true }).press("Enter");
-		const pairing = page.getByRole("region", { name: "Link your WhatsApp", exact: true });
+		const pairing = page.getByRole("region", { name: "Pair your WhatsApp", exact: true });
 		await expect(pairing).toBeFocused();
-		await expect(pairing.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
+		await expect(pairing.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
 		await expect(pairing.getByText(/scan/i)).toHaveCount(0);
 
 		const event = { channel_type: "whatsapp", account_id: "home" };
 		const square = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'><rect width='1' height='1'/></svg>";
 		rpc.emit("channel", { ...event, kind: "pairing_qr_code", qr_data: "2@mock", qr_svg: square });
-		await expect(pairing.getByRole("img", { name: "WhatsApp pairing QR code", exact: true })).toBeVisible();
+		await expect(pairing.getByRole("img", { name: "QR code to pair WhatsApp", exact: true })).toBeVisible();
 		await expect(
-			pairing.getByText("Open WhatsApp > Settings > Linked Devices > Link a Device, then scan this QR code.", {
+			pairing.getByText("In WhatsApp, open Settings › Linked devices › Link a device, then scan this QR code.", {
 				exact: true,
 			}),
 		).toBeVisible();
@@ -540,12 +540,12 @@ test.describe("Onboarding, when something goes wrong", () => {
 
 		rpc.emit("channel", { ...event, kind: "pairing_failed", reason: "The phone refused" });
 		const failure = pairing.getByRole("alert");
-		await expect(failure).toContainText("Pairing failed");
+		await expect(failure).toContainText("The pairing failed");
 		await expect(failure).toContainText("The phone refused");
 		await expect(pairing.getByText(/then scan this QR code/)).toHaveCount(0);
 
 		await failure.getByRole("button", { name: "Retry", exact: true }).click();
-		await expect(pairing.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
+		await expect(pairing.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
 		expect(rpc.params("channels.remove")).toEqual([{ type: "whatsapp", account_id: "home" }]);
 		const [first, second] = rpc.params("channels.add");
 		expect(second).toEqual(first);

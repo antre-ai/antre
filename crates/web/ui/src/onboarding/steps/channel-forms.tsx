@@ -44,7 +44,7 @@ export const VERBATIM_SECRET = { ...VERBATIM, autoComplete: "new-password" } as 
 /** Where the channels are kept, for those who edit `antre.toml` by hand. */
 export function ChannelStorageDetails(): VNode {
 	return (
-		<Disclosure label={t("onboarding:channel.storageTitle")} className="text-small text-ink-muted">
+		<Disclosure label={t("channels:page.storageTitle")} className="text-small text-ink-muted">
 			<p className="wrap-anywhere">{channelStorageNote()}</p>
 		</Disclosure>
 	);
@@ -56,11 +56,11 @@ interface GuideTextProps {
 	href?: string;
 }
 
-/** One instruction of a guide. Some of these texts have their number typed in them, and `Steps` draws its own. */
+/** One instruction of a guide. */
 export function GuideText({ text, href }: GuideTextProps): VNode {
 	return (
 		<RichText
-			text={text.replace(/^\d+\.\s*/, "")}
+			text={text}
 			tags={
 				href
 					? {
@@ -250,7 +250,7 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 		const advancedPatch = parseChannelConfigPatch(advancedConfig);
 		setError(null);
 		const right = accept(e.currentTarget as HTMLFormElement, {
-			telegram_bot_username: accountId.trim() ? null : t("onboarding:channel.botUsernameRequired"),
+			telegram_bot_username: accountId.trim() ? null : t("channels:validation.usernameRequired"),
 			telegram_bot_token: token.trim() ? null : t("channels:slack.botTokenRequired"),
 			[ADVANCED_CONFIG]: advancedPatch.ok ? null : advancedPatch.error,
 		});
@@ -289,7 +289,7 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 				title={t("channels:add.helpHeading")}
 				steps={[
 					<GuideText text={t("channels:telegram.step1")} href="https://t.me/BotFather" />,
-					t("onboarding:channel.step2"),
+					t("channels:add.helpStep2"),
 					t("onboarding:channel.step3"),
 				]}
 			/>
@@ -316,7 +316,7 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 				rows={2}
 				value={allowlist}
 				onInput={setAllowlist}
-				placeholder="your_username"
+				placeholder={t("channels:form.example", { value: "alice" })}
 			/>
 			<AdvancedConfigPatchField value={advancedConfig} {...field(ADVANCED_CONFIG, setAdvancedConfig)} />
 			{error && <ErrorPanel message={error} />}
@@ -439,7 +439,7 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 				rows={2}
 				value={allowlist}
 				onInput={setAllowlist}
-				placeholder="your_username"
+				placeholder={t("channels:form.example", { value: "alice" })}
 			/>
 			<TextAreaField
 				label={t("channels:discord.channelPatterns")}
@@ -652,13 +652,13 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 				onChange={setGroupPolicy}
 				options={[
 					{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
-					{ value: "allowlist", label: t("channels:form.dmPolicyAllowlist") },
+					{ value: "allowlist", label: t("channels:signal.groupAllowlistOnly") },
 					{ value: "open", label: t("channels:signal.groupOpen") },
 				]}
 			/>
 			<TextAreaField
 				name="signal_allowlist"
-				label={t("channels:signal.dmAllowlist")}
+				label={t("channels:form.dmAllowlistLabel")}
 				rows={2}
 				value={allowlist}
 				onInput={setAllowlist}

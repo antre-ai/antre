@@ -65,7 +65,7 @@ async function readLoadState(): Promise<{ error?: string } | null> {
 	const status = res?.ok ? res.payload : undefined;
 	if (status?.status === "ready" || status?.status === "loaded") return {};
 	if (status?.status !== "error") return null;
-	return { error: status.error || t("providers:localModels.configurationFailed") };
+	return { error: status.error || t("providers:localModels.configureFailed") };
 }
 
 /**

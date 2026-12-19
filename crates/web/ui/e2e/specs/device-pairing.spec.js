@@ -84,10 +84,16 @@ test.describe("Device pairing", () => {
 		const reused = await newDevicePage(browser, baseURL, `?pair=${code}`);
 		await expect(reused.page.getByLabel("Pairing code")).toHaveValue(code);
 		await reused.page.getByRole("button", { name: "Connect", exact: true }).click();
-		await expect(reused.page.getByText("This code is wrong, already used or expired.", { exact: true })).toBeVisible();
+		await expect(
+			reused.page.getByText("This code is wrong, already used or expired. Show a new one on the other device.", {
+				exact: true,
+			}),
+		).toBeVisible();
 		// The error belongs to the code, which is ready to be typed again.
 		const refused = reused.page.getByLabel("Pairing code");
-		await expect(refused).toHaveAccessibleDescription("This code is wrong, already used or expired.");
+		await expect(refused).toHaveAccessibleDescription(
+			"This code is wrong, already used or expired. Show a new one on the other device.",
+		);
 		await expect(refused).toHaveAttribute("aria-invalid", "true");
 		await expect(refused).toBeFocused();
 		await refused.fill("AAAA-AAAA");
@@ -137,7 +143,7 @@ test.describe("Device pairing", () => {
 		const name = page.getByLabel("Nom de cet appareil");
 		await expect(name).not.toHaveValue("");
 		await name.fill("");
-		await expect(name).toHaveAccessibleDescription("Donnez un nom à cet appareil.");
+		await expect(name).toHaveAccessibleDescription("Saisissez un nom pour cet appareil.");
 		await expect(page.getByRole("button", { name: "Connecter", exact: true })).toBeDisabled();
 		expect(errors).toEqual([]);
 		await context.close();

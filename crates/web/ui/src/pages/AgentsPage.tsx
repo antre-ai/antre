@@ -363,7 +363,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 		modes: <Button onClick={() => navigate(settingsPath("config"))}>{t("agents:page.editModes")}</Button>,
 		coding: (
 			<Button variant="primary" icon="plus" onClick={() => setAddingCoding(true)}>
-				{t("agents:coding.add")}
+				{t("agents:coding.addTitle")}
 			</Button>
 		),
 	};

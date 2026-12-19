@@ -3,7 +3,7 @@
 
 const { expect } = require("./base-test");
 
-const LLM_STEP_HEADING = /^(Add LLMs|Add providers)$/;
+const LLM_STEP_HEADING = "Add a model";
 
 function onboardingCard(page) {
 	return page.getByTestId("onboarding-card");
@@ -45,13 +45,13 @@ async function waitForOnboardingStepLoaded(page) {
 	await expect(page.getByText("Scanning OpenClaw installation…", { exact: true })).not.toBeVisible({
 		timeout: 10_000,
 	});
-	await expect(page.getByText("Checking voice providers…", { exact: true })).not.toBeVisible({
+	await expect(page.getByText("Checking the voice providers…", { exact: true })).not.toBeVisible({
 		timeout: 10_000,
 	});
-	await expect(page.getByText("Loading LLMs…", { exact: true })).not.toBeVisible({
+	await expect(page.getByText("Loading the models…", { exact: true })).not.toBeVisible({
 		timeout: 10_000,
 	});
-	await expect(page.getByText("Loading summary…", { exact: true })).not.toBeVisible({
+	await expect(page.getByText("Loading the summary…", { exact: true })).not.toBeVisible({
 		timeout: 10_000,
 	});
 }
@@ -85,7 +85,7 @@ async function waitForOnboardingHeadingAdvance(page, previousHeading) {
 }
 
 async function waitForLlmStepReady(page) {
-	const llmLoading = page.getByText("Loading LLMs…", { exact: true });
+	const llmLoading = page.getByText("Loading the models…", { exact: true });
 	if (await isVisible(llmLoading)) {
 		await expect(llmLoading).not.toBeVisible({ timeout: 10_000 });
 	}
@@ -99,7 +99,7 @@ async function waitForStepToDisappear(locator) {
 }
 
 async function maybeSkipAuth(page) {
-	const authHeading = page.getByRole("heading", { name: "Secure your instance", exact: true });
+	const authHeading = page.getByRole("heading", { name: "Protect Antre", exact: true });
 	if (!(await isVisible(authHeading))) return false;
 
 	const clicked = await clickFirstVisibleButton(page, { name: /skip/i });
@@ -171,7 +171,7 @@ async function maybeSkipOpenClawImport(page) {
 				if (await isVisible(importHeading)) return "import";
 				const heading = await visibleOnboardingHeadingText(page);
 				if (heading) return heading;
-				const loadingLlms = page.getByText("Loading LLMs…", { exact: true });
+				const loadingLlms = page.getByText("Loading the models…", { exact: true });
 				if (await isVisible(loadingLlms)) return "loading-llm";
 				return "transitioning";
 			},
@@ -182,7 +182,7 @@ async function maybeSkipOpenClawImport(page) {
 }
 
 async function maybeWaitForLlmLoading(page) {
-	const loadingLlms = page.getByText("Loading LLMs…", { exact: true });
+	const loadingLlms = page.getByText("Loading the models…", { exact: true });
 	if (!(await isVisible(loadingLlms))) return false;
 	await expect(loadingLlms).toHaveCount(0, { timeout: 10_000 });
 	return true;
@@ -306,7 +306,7 @@ async function moveToIdentityStep(page) {
 	if (await isVisible(identityHeading)) return { reached: true, blockedByAuth: false };
 
 	const authHeading = page.getByRole("heading", {
-		name: "Secure your instance",
+		name: "Protect Antre",
 		exact: true,
 	});
 	if (await isVisible(authHeading)) {

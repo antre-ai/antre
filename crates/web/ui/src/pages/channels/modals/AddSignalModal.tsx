@@ -56,7 +56,7 @@ export function AddSignalModal(): VNode {
 		const account = accountDraft.value.trim();
 		const httpUrl = httpUrlDraft.value.trim();
 		if (!account) {
-			errors.blame("account", t("channels:validation.signalRequired"));
+			errors.blame("account", t("channels:signal.accountRequired"));
 			return;
 		}
 		if (!httpUrl) {

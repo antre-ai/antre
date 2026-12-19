@@ -96,7 +96,7 @@ test.describe("Provider setup page", () => {
 		const pageErrors = watchPageErrors(page);
 		await openProvidersPage(page);
 		const form = await openApiKeyForm(page, "openai");
-		await expect(form.getByText(/Get your key at/)).toBeVisible();
+		await expect(form.getByText(/Get your API key at/)).toBeVisible();
 		await expect(form.getByRole("link", { name: /OpenAI Platform/ })).toHaveAttribute(
 			"href",
 			"https://platform.openai.com/api-keys",
@@ -104,7 +104,7 @@ test.describe("Provider setup page", () => {
 
 		await form.getByRole("button", { name: "Back", exact: true }).click();
 		await setupDialog(page).getByTestId("provider-choice").and(page.locator('[data-value="ollama"]')).click();
-		await expect(form.getByText(/API key is optional/)).toBeVisible();
+		await expect(form.getByText(/works without an API key/)).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -116,7 +116,7 @@ test.describe("Provider setup page", () => {
 
 		const key = form.getByLabel("API key", { exact: true });
 		await expect(key).toHaveAttribute("aria-invalid", "true");
-		await expect(key).toHaveAccessibleDescription(/API key is required\./);
+		await expect(key).toHaveAccessibleDescription(/Enter an API key\./);
 		await expect(key).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
@@ -161,7 +161,7 @@ test.describe("Provider setup page", () => {
 
 			providers.showModelDownloadProgress(
 				{ id: "custom-test", displayName: "Custom.gguf" },
-				{ name: "local-llm", displayName: "Local LLM (offline)" },
+				{ name: "local-llm", displayName: "Local model (offline)" },
 			);
 
 			const listeners = events.eventListeners["local-llm.download"] || [];
@@ -177,8 +177,8 @@ test.describe("Provider setup page", () => {
 
 		await expect(page.getByText("Downloading Custom.gguf…", { exact: true })).toBeVisible();
 		await expect(page.getByText("50 MB / 100 MB", { exact: true })).toBeVisible();
-		const dialog = page.getByRole("dialog", { name: "Local LLM (offline)", exact: true });
-		await expect(dialog.getByText("Custom.gguf configured successfully!", { exact: true })).toBeVisible();
+		const dialog = page.getByRole("dialog", { name: "Local model (offline)", exact: true });
+		await expect(dialog.getByText("Custom.gguf is ready", { exact: true })).toBeVisible();
 		await dialog.getByRole("button", { name: "Done", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -205,9 +205,9 @@ test.describe("Provider setup page", () => {
 		const last = page.getByTestId("provider-row").last();
 		await last.getByTestId("provider-remove").click();
 
-		const question = page.getByRole("alertdialog", { name: /^Supprimer Cohere\s\?$/ });
+		const question = page.getByRole("alertdialog", { name: /^Supprimer le fournisseur «\sCohere\s»\s\?$/ });
 		await expect(question).toContainText("Les comptes et les connexions enregistrés dans Antre");
-		await expect(question).toContainText("sont supprimés définitivement");
+		await expect(question).toContainText("Cette action est irréversible");
 		await expect(question).toContainText("Une clé définie dans antre.toml");
 		await question.getByRole("button", { name: "Supprimer le fournisseur", exact: true }).click();
 
@@ -246,15 +246,15 @@ test.describe("Provider setup page", () => {
 		await page.getByRole("switch", { name: "Disable GPT 18", exact: true }).scrollIntoViewIfNeeded();
 		const before = await top();
 		await page.getByRole("switch", { name: "Disable GPT 18", exact: true }).click();
-		await expect(row(18).getByRole("alert")).toHaveText("Failed to update model state. antre.toml cannot be written");
+		await expect(row(18).getByRole("alert")).toHaveText("Could not update the model. antre.toml cannot be written");
 		await expect(row(18).getByRole("alert")).toBeInViewport();
 		expect(await top()).toBe(before);
 		await expect(page.getByRole("switch", { name: "Disable GPT 18", exact: true })).toBeChecked();
 
 		await page.getByRole("switch", { name: "Enable GPT 19", exact: true }).click();
 		await expect(row(19).getByRole("alert")).toContainText("antre.toml cannot be written");
-		await page.getByRole("button", { name: "Mark GPT 17 as preferred", exact: true }).click();
-		await expect(row(17).getByRole("alert")).toHaveText("Failed to save model preferences. the database is locked");
+		await page.getByRole("button", { name: "Add GPT 17 to the favorites", exact: true }).click();
+		await expect(row(17).getByRole("alert")).toHaveText("Could not save the favorite models. the database is locked");
 		await expect(page.getByRole("alert")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
@@ -289,7 +289,7 @@ test.describe("Provider setup page", () => {
 
 		answer = { ok: true };
 		await runTest();
-		await expect(row.getByRole("status")).toHaveText("Connection successful.");
+		await expect(row.getByRole("status")).toHaveText("The test succeeded.");
 		await expect(failure).toHaveCount(0);
 		expect(rpc.params("models.test")).toHaveLength(2);
 		expect(pageErrors).toEqual([]);
@@ -380,9 +380,9 @@ test.describe("Provider setup page", () => {
 		const anthropic = page.locator('[data-testid="provider-row"][data-provider="anthropic"]');
 		await expect(openai.getByTestId("provider-status")).toHaveAttribute("data-status", "ready");
 		await expect(anthropic.getByTestId("provider-status")).toHaveAttribute("data-status", "quota");
-		await expect(anthropic.getByText("Out of quota", { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Remove OpenAI", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Change OpenAI settings", exact: true })).toBeVisible();
+		await expect(anthropic.getByText("Quota used up", { exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Delete OpenAI", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Edit the OpenAI settings", exact: true })).toBeVisible();
 		await expect(page.getByRole("combobox")).toHaveCount(0);
 
 		await page.getByRole("button", { name: "Refresh OpenAI models", exact: true }).click();
@@ -397,8 +397,8 @@ test.describe("Provider setup page", () => {
 		await expect(models).toHaveCount(7);
 		await expect(models.first()).toHaveAttribute("data-model-id", "openai::gpt-b");
 
-		await page.getByRole("button", { name: "Mark GPT A as preferred", exact: true }).click();
-		await page.getByRole("button", { name: "Remove GPT B from preferred", exact: true }).click();
+		await page.getByRole("button", { name: "Add GPT A to the favorites", exact: true }).click();
+		await page.getByRole("button", { name: "Remove GPT B from the favorites", exact: true }).click();
 		await expect
 			.poll(() =>
 				page.evaluate(() =>

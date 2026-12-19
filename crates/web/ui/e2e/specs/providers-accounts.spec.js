@@ -202,7 +202,7 @@ test.describe("Provider accounts", () => {
 		);
 		await expect(file.getByTestId("provider-account-limit")).toHaveCount(2);
 		await expect(file.getByTestId("provider-account-limit").nth(0)).toContainText("Weekly quota used up until");
-		await expect(file.getByTestId("provider-account-limit").nth(1)).toContainText("Rate limited, next try at");
+		await expect(file.getByTestId("provider-account-limit").nth(1)).toContainText("Too many requests, next try at");
 		await expect(file.getByText("This plan has no request left", { exact: true })).toBeVisible();
 		await expect(file.getByRole("button")).toHaveCount(0);
 
@@ -217,7 +217,7 @@ test.describe("Provider accounts", () => {
 		);
 		await expect(variable.getByText("Standby", { exact: true })).toBeVisible();
 		await expect(
-			variable.getByText("Automatic uses it only when no other account is usable.", { exact: true }),
+			variable.getByText("Used automatically only when no other account can be.", { exact: true }),
 		).toBeVisible();
 		await expect(variable.getByRole("button")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -236,7 +236,7 @@ test.describe("Provider accounts", () => {
 		await expect(rows.nth(0).getByText("Ignored", { exact: true })).toBeVisible();
 		await expect(rows.nth(0).getByTestId("provider-account-note")).toContainText("allow_claude_subscription_tokens");
 		await expect(rows.nth(2).getByText("Not logged in", { exact: true })).toBeVisible();
-		await expect(rows.nth(2).getByRole("button", { name: "Log Codex in again", exact: true })).toBeVisible();
+		await expect(rows.nth(2).getByRole("button", { name: "Log in to Codex again", exact: true })).toBeVisible();
 		await expect(rows.nth(1).getByText("Vault locked", { exact: true })).toBeVisible();
 		await rows.nth(1).getByRole("button", { name: "Unlock the vault", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/vault$/);
@@ -258,7 +258,7 @@ test.describe("Provider accounts", () => {
 
 		await section.getByTestId("provider-account-add").click();
 		const form = section.getByTestId("provider-account-form");
-		const save = form.getByRole("button", { name: "Save account", exact: true });
+		const save = form.getByRole("button", { name: "Save the account", exact: true });
 		await expect(save).toBeDisabled();
 		await form.getByRole("textbox", { name: "Account name", exact: true }).fill("Team");
 		await form.getByLabel("API key", { exact: true }).fill("sk-team-3333");
@@ -278,10 +278,10 @@ test.describe("Provider accounts", () => {
 			enabled: false,
 		});
 
-		await page.getByRole("button", { name: "Remove Work", exact: true }).click();
-		const question = page.getByRole("alertdialog", { name: "Remove the account Work?", exact: true });
-		await expect(question).toContainText("What used this account goes on with Automatic.");
-		await question.getByRole("button", { name: "Remove the account", exact: true }).click();
+		await page.getByRole("button", { name: "Delete Work", exact: true }).click();
+		const question = page.getByRole("alertdialog", { name: "Delete the account “Work”?", exact: true });
+		await expect(question).toContainText("What used this account goes back to “Automatic”.");
+		await question.getByRole("button", { name: "Delete the account", exact: true }).click();
 		await expect
 			.poll(() => rpc.params("providers.accounts.remove"))
 			.toEqual([{ provider: "kimi-code", id: "acc_work" }]);
@@ -293,18 +293,18 @@ test.describe("Provider accounts", () => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openAccounts(page);
 		await expand(page);
-		await page.getByRole("button", { name: "Change Work", exact: true }).click();
+		await page.getByRole("button", { name: "Edit Work", exact: true }).click();
 		const form = page.getByTestId("provider-account-form");
 		const name = form.getByRole("textbox", { name: "Account name", exact: true });
 		await expect(name).toHaveValue("Work");
 		await expect(name).toBeFocused();
 		await name.fill("Work plan");
-		await form.getByRole("button", { name: "Save account", exact: true }).click();
+		await form.getByRole("button", { name: "Save the account", exact: true }).click();
 		await expect
 			.poll(() => rpc.params("providers.accounts.save"))
 			.toEqual([{ provider: "kimi-code", label: "Work plan", standby: false, baseUrl: "", id: "acc_work" }]);
 		await expect(form).toHaveCount(0);
-		await expect(page.getByRole("button", { name: "Change Work plan", exact: true })).toBeFocused();
+		await expect(page.getByRole("button", { name: "Edit Work plan", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -312,9 +312,9 @@ test.describe("Provider accounts", () => {
 		const pageErrors = watchPageErrors(page);
 		await openAccounts(page, { saveError: "this name is taken" });
 		await expand(page);
-		await page.getByRole("button", { name: "Change Work", exact: true }).click();
+		await page.getByRole("button", { name: "Edit Work", exact: true }).click();
 		const form = page.getByTestId("provider-account-form");
-		await form.getByRole("button", { name: "Save account", exact: true }).click();
+		await form.getByRole("button", { name: "Save the account", exact: true }).click();
 		await expect(page.getByTestId("provider-accounts").getByRole("alert")).toHaveText("this name is taken");
 		await expect(form.getByRole("alert")).toBeInViewport();
 		await expect(form).toBeVisible();
@@ -409,11 +409,11 @@ test.describe("Provider accounts", () => {
 		const rpc = await openAccounts(page, { backups: ["/home/ada/.antre/provider_keys.json.pre-accounts.bak"] });
 		const row = page.getByTestId("key-backups");
 		await expect(row.getByText("/home/ada/.antre/provider_keys.json.pre-accounts.bak", { exact: true })).toBeVisible();
-		await row.getByRole("button", { name: "Delete backup", exact: true }).click();
+		await row.getByRole("button", { name: "Delete the backup files", exact: true }).click();
 		expect(rpc.params("providers.accounts.delete_backups")).toEqual([]);
 		await page
 			.getByRole("alertdialog", { name: "Delete the backup files?", exact: true })
-			.getByRole("button", { name: "Delete backup", exact: true })
+			.getByRole("button", { name: "Delete the backup files", exact: true })
 			.click();
 		await expect(row).toHaveCount(0);
 		expect(rpc.params("providers.accounts.delete_backups")).toHaveLength(1);

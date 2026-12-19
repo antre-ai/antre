@@ -54,13 +54,13 @@ test.describe("WhatsApp channel settings", () => {
 		await modal.locator('[data-field="accountId"]').fill("family");
 		await expect(modal.locator('select[data-field="dmPolicy"]')).toHaveValue("open");
 		await modal.locator('select[data-field="dmPolicy"]').selectOption("allowlist");
-		const allowlist = modal.getByRole("textbox", { name: "DM allowlist", exact: true });
+		const allowlist = modal.getByRole("textbox", { name: "Allowlist for direct messages", exact: true });
 		await allowlist.fill("@15550100");
 		await allowlist.press("Enter");
 		await expect(modal.getByRole("button", { name: "Remove 15550100", exact: true })).toBeVisible();
 		await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
 
-		await expect(modal.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
+		await expect(modal.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
 		expect(await sentWith(page, "channels.add")).toMatchObject([
 			{ account_id: "family", config: { dm_policy: "allowlist", allowlist: ["15550100"] } },
 		]);
@@ -71,16 +71,16 @@ test.describe("WhatsApp channel settings", () => {
 			qr_data: "2@example",
 			qr_svg: QR_SVG,
 		});
-		const qrCode = modal.getByRole("img", { name: "WhatsApp pairing QR code", exact: true });
+		const qrCode = modal.getByRole("img", { name: "QR code to pair WhatsApp", exact: true });
 		await expect(qrCode).toBeVisible();
 		await expect.poll(() => qrCode.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
 
 		await sendChannelEvent(page, { kind: "pairing_failed", account_id: "family", reason: "The code expired" });
 		const failure = modal.getByRole("alert");
-		await expect(failure).toContainText("Pairing failed");
+		await expect(failure).toContainText("The pairing failed");
 		await expect(failure).toContainText("The code expired");
 		await expect(qrCode).toHaveCount(0);
-		await expect(modal.getByText(/^QR code refreshes automatically\./)).toHaveCount(0);
+		await expect(modal.getByText(/^The QR code is renewed automatically\./)).toHaveCount(0);
 
 		// The server keeps the refused code in the state of the account: it must not come back on screen.
 		const setCode = (code) =>
@@ -117,7 +117,7 @@ test.describe("WhatsApp channel settings", () => {
 		const accountId = modal.locator('[data-field="accountId"]');
 		await modal.locator('select[data-field="dmPolicy"]').selectOption("allowlist");
 		await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
-		await expect(modal.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
+		await expect(modal.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
 		await sendChannelEvent(page, { kind: "pairing_failed", account_id: "main", reason: "refused" });
 		await modal.getByRole("button", { name: "Start again", exact: true }).click();
 
@@ -127,7 +127,7 @@ test.describe("WhatsApp channel settings", () => {
 		await expect(modal.locator('select[data-field="dmPolicy"]')).toHaveValue("allowlist");
 		expect(await sentWith(page, "channels.remove")).toEqual([{ type: "whatsapp", account_id: "main" }]);
 		await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
-		await expect(modal.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
+		await expect(modal.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
 		expect((await sentWith(page, "channels.add")).at(-1)).toMatchObject({
 			account_id: "main-2",
 			config: { dm_policy: "allowlist" },
@@ -146,7 +146,7 @@ test.describe("WhatsApp channel settings", () => {
 		const modal = page.getByRole("dialog", { name: "Connect WhatsApp" });
 		await modal.locator('[data-field="accountId"]').fill("family");
 		await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
-		await expect(modal.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
+		await expect(modal.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
 
 		// The dialog also asks for the state by itself: that answer comes after the event of the server.
 		await page.evaluate(() => {
@@ -155,7 +155,7 @@ test.describe("WhatsApp channel settings", () => {
 		await sendChannelEvent(page, { kind: "pairing_complete", account_id: "family" });
 		await sendChannelEvent(page, { kind: "pairing_complete", account_id: "family" });
 		await expect(modal).toBeHidden();
-		await expect(page.getByText("WhatsApp connected!", { exact: true })).toHaveCount(1);
+		await expect(page.getByText("WhatsApp is connected", { exact: true })).toHaveCount(1);
 		await connect.click();
 		await expect(modal.locator('[data-field="accountId"]')).toHaveValue("");
 		await expect(modal.getByRole("button", { name: "Start pairing", exact: true })).toBeVisible();

@@ -4,7 +4,7 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, parseChannelConfigPatch, validateChannelFields } from "../../../channel-utils";
-import { ExternalLink } from "../../../components/ui/ExternalLink";
+import { RichText } from "../../../components/RichText";
 import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
 import { ChannelType, type RpcError } from "../../../types";
@@ -113,8 +113,10 @@ export function AddTelegramModal(): VNode {
 			/>
 			{username && (
 				<p className="text-xs text-ink-muted">
-					{t("channels:telegram.chatWithBot")}{" "}
-					<ExternalLink href={`https://t.me/${encodeURIComponent(username)}`}>t.me/{username}</ExternalLink>
+					<RichText
+						text={t("channels:telegram.chatWithBot", { username })}
+						href={`https://t.me/${encodeURIComponent(username)}`}
+					/>
 				</p>
 			)}
 			<SharedChannelFields

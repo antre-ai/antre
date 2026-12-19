@@ -73,7 +73,7 @@ test.describe("Texts of the server in the language of the app", () => {
 			.getByRole("tabpanel", { name: "Sous-agents", exact: true })
 			.getByRole("listitem")
 			.filter({ has: page.getByText("Relecteur", { exact: true }) });
-		await card.getByRole("button", { name: "Ajouter au chat", exact: true }).click();
+		await card.getByRole("button", { name: "Créer un agent", exact: true }).click();
 		await expect(card).toHaveCount(0);
 
 		try {

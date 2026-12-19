@@ -269,8 +269,8 @@ export function AddWhatsAppModal(): VNode {
 					steps={[
 						t("channels:whatsapp.modalStep1"),
 						t("channels:whatsapp.step1"),
-						t("channels:whatsapp.modalStep3"),
-						t("channels:whatsapp.modalStep4"),
+						t("channels:whatsapp.step2"),
+						t("channels:whatsapp.step3"),
 					]}
 				/>
 			</Notice>

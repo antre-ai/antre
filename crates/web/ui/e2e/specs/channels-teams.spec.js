@@ -43,9 +43,9 @@ test.describe("Microsoft Teams channel settings", () => {
 
 		await page.getByRole("button", { name: "Connect Microsoft Teams", exact: true }).click();
 		const modal = page.getByRole("dialog", { name: "Connect Microsoft Teams" });
-		await expect(modal.getByText("Public URL required", { exact: true })).toBeVisible();
+		await expect(modal.getByText("Teams needs a public URL", { exact: true })).toBeVisible();
 
-		await modal.getByRole("button", { name: "Generate endpoint", exact: true }).click();
+		await modal.getByRole("button", { name: "Generate the endpoint", exact: true }).click();
 		const appId = modal.locator('[data-field="accountId"]');
 		await expect(appId).toBeFocused();
 		await expect(appId).toHaveAccessibleDescription(/Enter the App ID/);
@@ -53,7 +53,7 @@ test.describe("Microsoft Teams channel settings", () => {
 		await modal.locator('[data-field="accountId"]').fill("bot-1");
 		await modal.locator('[data-field="credential"]').fill("client-secret");
 		await modal.getByPlaceholder("https://bot.example.com").fill("https://bot.example.org");
-		await modal.getByRole("button", { name: "Generate endpoint", exact: true }).click();
+		await modal.getByRole("button", { name: "Generate the endpoint", exact: true }).click();
 		const endpoint = modal.getByLabel("Messaging endpoint", { exact: true });
 		await expect(endpoint).toHaveValue(/^https:\/\/bot\.example\.org\/.*bot-1.*secret=[0-9a-f]+/);
 		// The address is right under its button: a message over the page would only hide the buttons of a phone.
@@ -97,7 +97,7 @@ test.describe("Microsoft Teams channel settings", () => {
 		await edit.click();
 		await expect(secret).toHaveValue("");
 		await expect(secret).toHaveAttribute("type", "password");
-		await expect(secret).toHaveAccessibleDescription("Leave blank to keep the current value.");
+		await expect(secret).toHaveAccessibleDescription("Leave empty to keep the current value.");
 		await save.click();
 		await expect.poll(savedSecret).toBe("[REDACTED]");
 

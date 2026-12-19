@@ -79,13 +79,13 @@ test.describe("Compaction model of an agent", () => {
 	test("says what it inherits when left empty", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.getByRole("button", { name: "New agent", exact: true }).click();
-		await expect(picker(page).locator("option:checked")).toHaveText("Inherited: Model of the session");
+		await expect(picker(page).locator("option:checked")).toHaveText("General setting:  Model of the session");
 
 		await expectRpcOk(page, "memory.compaction.update", { model: GLOBAL_MODEL.id });
 		await openAgents(page);
 		await page.getByRole("button", { name: "New agent", exact: true }).click();
 		await offerModels(page);
-		await expect(picker(page).locator("option:checked")).toHaveText("Inherited: E2E Flash (e2e)");
+		await expect(picker(page).locator("option:checked")).toHaveText("General setting:  E2E Flash (e2e)");
 		expect(pageErrors).toEqual([]);
 	});
 

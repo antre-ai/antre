@@ -60,13 +60,20 @@ export function MatrixAutoJoinField({ policy }: MatrixAutoJoinFieldProps): VNode
 export function MatrixEncryptionNotice(): VNode {
 	return (
 		<Notice tone="info" title={t("channels:matrix.encryptedNeedsOidc")}>
-			<Disclosure label={t("channels:matrix.encryptionMore")}>
-				<p>{t("channels:matrix.encryptionWhy")}</p>
-				<p>
-					<RichText text={t("channels:matrix.encryptionVerify")} />
-				</p>
-			</Disclosure>
+			<MatrixEncryptionDetails />
 		</Notice>
+	);
+}
+
+/** Also shown by the first-time setup, under its own title. */
+export function MatrixEncryptionDetails(): VNode {
+	return (
+		<Disclosure label={t("channels:matrix.encryptionMore")}>
+			<p>{t("channels:matrix.encryptionWhy")}</p>
+			<p>
+				<RichText text={t("channels:matrix.encryptionVerify")} />
+			</p>
+		</Disclosure>
 	);
 }
 

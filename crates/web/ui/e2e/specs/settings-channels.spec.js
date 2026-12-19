@@ -78,7 +78,7 @@ async function mockChannelsStatus(page, { channels, senders = [], allowRetryOwne
 				{ channels, senders, allowRetryOwnership, label },
 			);
 			if (channels.length === 0) {
-				await expect(page.getByText("No channels connected", { exact: true })).toBeVisible();
+				await expect(page.getByText("No channels yet", { exact: true })).toBeVisible();
 			} else {
 				await expect
 					.poll(
@@ -129,7 +129,7 @@ test.describe("Settings channels", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/channels");
 		await waitForWsConnected(page);
-		const storage = page.getByText(/stored in Antre's internal database, not in antre\.toml/);
+		const storage = page.getByText(/stored in Antre's database, not in antre\.toml/);
 		await expect(storage).toBeHidden();
 		await page.getByText("Where channels are stored", { exact: true }).click();
 		await expect(storage).toBeVisible();
@@ -145,7 +145,7 @@ test.describe("Settings channels", () => {
 		await expect(modal.locator('input[data-field="homeserver"]')).toHaveValue("https://matrix.org");
 		await expect(modal.locator('input[data-field="homeserver"]')).toHaveAttribute("placeholder", "https://matrix.org");
 		await expect(modal.locator('select[data-field="authMode"]')).toHaveValue("oidc");
-		await expect(modal.getByText("Encrypted chats require OIDC or a password", { exact: true })).toBeVisible();
+		await expect(modal.getByText("Encrypted chats need OIDC or a password", { exact: true })).toBeVisible();
 		await expect(modal.getByText("verify yes", { exact: false })).toBeHidden();
 		await modal.getByText("Why, and how to verify the device", { exact: true }).click();
 		await expect(
@@ -188,19 +188,19 @@ test.describe("Settings channels", () => {
 
 		await modal.locator('input[data-field="homeserver"]').fill("https://matrix.example.com");
 		await modal.locator('select[data-field="authMode"]').selectOption("access_token");
+		await expect(modal.getByText("Settings › Help & About › Advanced › Access Token", { exact: false })).toBeVisible();
 		await expect(
-			modal.getByText("Settings -> Help & About -> Advanced -> Access Token", { exact: false }),
+			modal.getByText("With an access token, you always manage the account yourself", { exact: false }),
 		).toBeVisible();
-		await expect(modal.getByText("Access token auth always stays user-managed", { exact: false })).toBeVisible();
 		await expect(
-			modal.getByText("do not transfer that device's private encryption keys into Antre", { exact: false }),
+			modal.getByText("does not give Antre the private encryption keys of that device", { exact: false }),
 		).toBeVisible();
-		await expect(modal.getByRole("link", { name: "Matrix setup docs", exact: true })).toHaveAttribute(
+		await expect(modal.getByRole("link", { name: "Matrix setup guide", exact: true })).toHaveAttribute(
 			"href",
 			"https://antre-ai.github.io/docs/matrix",
 		);
 		await modal.locator('input[data-field="credential"]').fill("syt_test_token");
-		await modal.getByText("Advanced config JSON", { exact: true }).click();
+		await modal.getByText("Advanced configuration (JSON)", { exact: true }).click();
 		await page
 			.locator('textarea[data-field="advancedConfigPatch"]')
 			.fill('{"reply_to_message":true,"stream_mode":"off"}');
@@ -271,11 +271,11 @@ test.describe("Settings channels", () => {
 		await modal.locator('input[data-field="homeserver"]').fill("https://matrix.example.com");
 		await modal.locator('select[data-field="authMode"]').selectOption("password");
 		await expect(modal.getByText("Works with encrypted Matrix chats.", { exact: false })).toBeVisible();
-		await expect(modal.getByLabel("Let Antre own this Matrix account", { exact: true })).toBeChecked();
+		await expect(modal.getByLabel("Let Antre manage this Matrix account", { exact: true })).toBeChecked();
 		await modal.locator('input[data-field="userId"]').fill("@bot:example.com");
 		await modal.locator('input[data-field="credential"]').fill("correct horse battery staple");
 		await modal.locator('select[data-field="autoJoin"]').selectOption("allowlist");
-		const matrixDmAllowlistInput = modal.getByLabel("DM allowlist (Matrix user IDs)", { exact: true });
+		const matrixDmAllowlistInput = modal.getByLabel("Allowlist for direct messages (Matrix user IDs)", { exact: true });
 		const matrixRoomAllowlistInput = modal.getByLabel("Room allowlist (room IDs or aliases)", { exact: true });
 		await matrixDmAllowlistInput.fill("@alice:example.com");
 		await matrixDmAllowlistInput.press("Enter");
@@ -342,16 +342,16 @@ test.describe("Settings channels", () => {
 		});
 
 		await expect(page.getByText("Matrix (antre-testbot)", { exact: true })).toBeVisible();
-		await expect(page.getByText("Encryption device state: unverified", { exact: false })).toBeVisible();
+		await expect(page.getByText("State of the encryption device: unverified", { exact: false })).toBeVisible();
 		await expect(page.getByText("Managed by Antre", { exact: true })).toBeVisible();
-		await expect(page.getByText("Device not yet verified by owner", { exact: true })).toBeVisible();
+		await expect(page.getByText("Device not verified by its owner yet", { exact: true })).toBeVisible();
 		await expect(page.getByText("ANTREBOT", { exact: true })).toBeHidden();
 		const matrixDetails = page.getByText("Matrix account details", { exact: true });
 		await expect(matrixDetails).toBeVisible();
 		await matrixDetails.click();
 		await expect(page.getByText("@antre-testbot:matrix.org", { exact: true })).toBeVisible();
 		await expect(page.getByText("ANTREBOT", { exact: true })).toBeVisible();
-		await expect(page.getByText("Verification pending", { exact: true })).toBeVisible();
+		await expect(page.getByText("Waiting for verification", { exact: true })).toBeVisible();
 		await expect(page.getByText("With @alice:matrix.org", { exact: true })).toBeVisible();
 		await expect(page.getByText("verify yes", { exact: false })).toBeVisible();
 		await expect(page.getByText("verify show", { exact: false })).toBeVisible();
@@ -392,10 +392,10 @@ test.describe("Settings channels", () => {
 		});
 
 		await expect(page.getByText("Matrix (antre-testbot)", { exact: true })).toBeVisible();
-		await expect(page.getByText("Antre ownership blocked", { exact: true })).toBeVisible();
+		await expect(page.getByText("Antre could not take over this account", { exact: true })).toBeVisible();
 		await expect(
 			page.getByText(
-				"This account already has partial Matrix secure-backup state. Finish or repair it in Element, or switch this channel to user-managed mode.",
+				"This account already has an incomplete Matrix secure backup. Finish or repair it in Element, or edit this channel and disable “Let Antre manage this Matrix account”.",
 				{ exact: true },
 			),
 		).toBeVisible();
@@ -441,10 +441,10 @@ test.describe("Settings channels", () => {
 			],
 		});
 
-		await expect(page.getByText("Ownership approval required", { exact: true })).toBeVisible();
+		await expect(page.getByText("Your approval is needed", { exact: true })).toBeVisible();
 		await expect(
 			page.getByText(
-				"This existing Matrix account can already chat, but Matrix needs one browser approval before Antre can take over encryption ownership.",
+				"This Matrix account can already chat, but Matrix needs your approval in the browser before Antre can manage its encryption.",
 				{ exact: true },
 			),
 		).toBeVisible();
@@ -462,7 +462,7 @@ test.describe("Settings channels", () => {
 		});
 		await expect(retryButton).toBeVisible();
 		await expect(
-			page.getByText("Open the approval page while signed in to @antre-testbot:matrix.org, and approve the reset.", {
+			page.getByText("Open the approval page while logged in to @antre-testbot:matrix.org, and approve the reset.", {
 				exact: true,
 			}),
 		).toBeVisible();

@@ -2,10 +2,10 @@
 
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { RichText } from "../../components/RichText";
 import { Badge, StatusDot } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
-import { ExternalLink } from "../../components/ui/ExternalLink";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
@@ -136,8 +136,11 @@ function OnboardingVoiceRow({
 	}
 
 	const description = voiceProviderDescription(provider.id);
-	const keyLink = provider.keyUrl ? (
-		<ExternalLink href={provider.keyUrl}>{provider.keyUrlLabel || provider.keyUrl}</ExternalLink>
+	const keyHelp = provider.keyUrl ? (
+		<RichText
+			text={t("providers:keyHelp.getKeyAt", { label: provider.keyUrlLabel || provider.keyUrl })}
+			href={provider.keyUrl}
+		/>
 	) : null;
 	const hasBody =
 		testState?.phase === "recording" ||
@@ -168,12 +171,7 @@ function OnboardingVoiceRow({
 			meta={
 				<>
 					{description}
-					{description && !isConfiguring && keyLink ? (
-						<>
-							{" "}
-							{t("onboarding:voice.getKeyAtLabel")} {keyLink}
-						</>
-					) : null}
+					{description && !isConfiguring && keyHelp ? <> {keyHelp}</> : null}
 					{/* In the row from the start: a status that comes with its text is not announced. */}
 					<FormMessage className="mt-1" error={voiceTestResult?.error} success={testSuccess} />
 				</>
@@ -222,13 +220,7 @@ function OnboardingVoiceRow({
 								value={apiKey}
 								onInput={setApiKey}
 								placeholder={provider.keyPlaceholder || t("onboarding:voice.apiKeyPlaceholder")}
-								hint={
-									keyLink ? (
-										<>
-											{t("onboarding:voice.getKeyAtLabel")} {keyLink}
-										</>
-									) : null
-								}
+								hint={keyHelp}
 							/>
 							{supportsBaseUrl ? (
 								<TextField

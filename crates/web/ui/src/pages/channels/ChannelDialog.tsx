@@ -116,8 +116,7 @@ export function GuideSteps({ steps }: GuideStepsProps): VNode {
 		<Steps
 			steps={steps.map((step) => {
 				const { text, links } = typeof step === "string" ? { text: step } : step;
-				// The first-time setup shows some of the same texts, with their number typed in them.
-				return <GuideText key={text} text={text.replace(/^\d+\.\s*/, "")} links={links} />;
+				return <GuideText key={text} text={text} links={links} />;
 			})}
 		/>
 	);

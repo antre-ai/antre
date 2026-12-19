@@ -177,10 +177,10 @@ export function NgrokCard({ tunnel }: ProviderProps): VNode {
 			tokenHint={
 				<>
 					<span className="block">{sourceLabel}</span>
-					{t("onboarding:remote.authtokenFrom")}{" "}
-					<ExternalLink href="https://dashboard.ngrok.com/get-started/your-authtoken">
-						{t("onboarding:remote.ngrokDashboard")}
-					</ExternalLink>
+					<RichText
+						text={t("onboarding:remote.authtokenFrom")}
+						href="https://dashboard.ngrok.com/get-started/your-authtoken"
+					/>
 				</>
 			}
 			tokenExtra={source === "config" ? <NgrokTokenDeletion tunnel={tunnel} /> : null}

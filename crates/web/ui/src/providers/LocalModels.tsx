@@ -218,7 +218,7 @@ function SearchResults({ setup }: { setup: LocalSetup }): VNode | null {
 		);
 	}
 	if (!results) return null;
-	if (results.length === 0) return <EmptyState compact title={t("providers:localModels.noResultsFound")} />;
+	if (results.length === 0) return <EmptyState compact title={t("providers:page.noMatches")} />;
 	const refusal = setup.refusal.value;
 	return (
 		<>
@@ -248,7 +248,7 @@ function HuggingFaceSearch({ setup }: { setup: LocalSetup }): VNode {
 					<SetupSearch
 						className="min-w-0 flex-1"
 						label={label}
-						placeholder={t("providers:localModels.searchModelsPlaceholder")}
+						placeholder={t("providers:page.searchModels")}
 						value={query.value}
 						onInput={setup.typeQuery}
 						onKeyDown={(event) => {

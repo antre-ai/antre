@@ -1,4 +1,5 @@
 import type { ComponentChildren, VNode } from "preact";
+import { ExternalLink } from "./ui/ExternalLink";
 
 type TagRenderer = (children: ComponentChildren, key: number) => VNode;
 
@@ -7,6 +8,8 @@ interface RichTextProps {
 	text: string;
 	/** Renderers for custom tags; `code`, `strong`, `em` and `kbd` have defaults. */
 	tags?: Record<string, TagRenderer>;
+	/** Address of the `<link>` of the text. */
+	href?: string;
 }
 
 const DEFAULT_TAGS: Record<string, TagRenderer> = {
@@ -30,8 +33,16 @@ const TAG_PATTERN = /<([a-z][a-z0-9]*)>([\s\S]*?)<\/\1>/g;
  * Render a translated sentence whose inline markup stays inside the string, so
  * translators can move it; nothing is parsed as HTML.
  */
-export function RichText({ text, tags = {} }: RichTextProps): VNode {
-	const renderers = { ...DEFAULT_TAGS, ...tags };
+export function RichText({ text, tags = {}, href }: RichTextProps): VNode {
+	const link: TagRenderer = (children, key) =>
+		href ? (
+			<ExternalLink key={key} href={href}>
+				{children}
+			</ExternalLink>
+		) : (
+			<span key={key}>{children}</span>
+		);
+	const renderers: Record<string, TagRenderer> = { ...DEFAULT_TAGS, link, ...tags };
 	const parts: ComponentChildren[] = [];
 	let last = 0;
 	let index = 0;

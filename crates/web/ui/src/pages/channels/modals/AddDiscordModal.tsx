@@ -116,7 +116,7 @@ export function AddDiscordModal(): VNode {
 					steps={[
 						{ text: t("channels:discord.step1"), links: { link: "https://discord.com/developers/applications" } },
 						t("channels:discord.step2"),
-						t("channels:discord.step3Plain"),
+						t("channels:discord.step3"),
 						t("channels:discord.step4"),
 						t("channels:discord.step5"),
 					]}

@@ -191,10 +191,18 @@ function PromptSource({ source }: { source: string }): VNode | null {
 	if (source === "default") return null;
 	return (
 		<p className="m-0 an-type-small text-ink-muted">
-			{t("crons:heartbeat.promptSourceLabel")}{" "}
-			<span className="text-ink">
-				{source === "config" ? t("crons:heartbeat.promptSourceConfig") : t("crons:heartbeat.promptSourceMd")}
-			</span>
+			<RichText
+				text={t("crons:heartbeat.promptSourceLabel", {
+					source: source === "config" ? t("crons:heartbeat.promptSourceConfig") : t("crons:heartbeat.promptSourceMd"),
+				})}
+				tags={{
+					source: (children, key) => (
+						<span key={key} className="text-ink">
+							{children}
+						</span>
+					),
+				}}
+			/>
 		</p>
 	);
 }
@@ -340,7 +348,7 @@ function HeartbeatSettings(): VNode {
 
 				<Section title={t("crons:jobs.delivery")} hint={t("crons:heartbeat.deliveryHint")}>
 					<Checkbox
-						label={t("crons:heartbeat.deliverToChannel")}
+						label={t("crons:jobs.deliverOutput")}
 						checked={draft.deliver}
 						onChange={(deliver) => change({ deliver })}
 					/>

@@ -30,7 +30,7 @@ The keys you add in Antre, and every login, are stored in its database,
 Open a provider's row in **Settings › Models and providers**. The list shows each account with
 its name, its origin, the end of its key or who the login belongs to, and its
 status. From there you can add an account, rename it, replace its key, log it in
-again, turn it off, change the order and remove it.
+again, disable it, change the order and delete it.
 
 ### In `antre.toml`
 

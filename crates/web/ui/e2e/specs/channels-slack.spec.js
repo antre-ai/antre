@@ -96,15 +96,15 @@ test.describe("Slack channel settings", () => {
 		}
 
 		await expect(guide).toContainText("mention_mode = always");
-		await expect(guide).toContainText("Each scope permits access; its paired event delivers messages");
-		const streaming = page.getByRole("combobox", { name: "Response streaming", exact: true });
+		await expect(guide).toContainText("Each scope gives access, and its event delivers the messages");
+		const streaming = page.getByRole("combobox", { name: "Reply streaming", exact: true });
 		await expect(streaming).toHaveValue("edit_in_place");
 		await expect(streaming.locator('option[value="native"]')).toHaveText("Slack live text and tool cards");
 
 		await modal.locator('[data-field="accountId"]').fill("test-add");
 		await modal.locator('[data-field="botToken"]').fill("xoxb-test");
 		await modal.locator('[data-field="appToken"]').fill("xapp-test");
-		await modal.getByText("Advanced config JSON", { exact: true }).click();
+		await modal.getByText("Advanced configuration (JSON)", { exact: true }).click();
 		await modal
 			.locator('[data-field="advancedConfigPatch"]')
 			.fill('{"stream_mode":"native","thread_replies":false,"rich_blocks":true}');
@@ -134,7 +134,7 @@ test.describe("Slack channel settings", () => {
 		const urls = modal.getByTestId("slack-request-urls");
 		await expect(urls).toHaveCount(0);
 		await modal.locator('select[data-field="connectionMode"]').selectOption("events_api");
-		await expect(urls).toContainText("Fill in the account ID first");
+		await expect(urls).toContainText("Enter the account ID first");
 		await expect(urls.getByRole("button")).toHaveCount(0);
 
 		await modal.locator('[data-field="accountId"]').fill("team bot");
@@ -153,7 +153,7 @@ test.describe("Slack channel settings", () => {
 			"https://bot.example.org/api/channels/slack/team%20bot/interactions",
 		);
 		await address.fill("https://");
-		await expect(address).toHaveAccessibleDescription(/^Enter a valid public base URL/);
+		await expect(address).toHaveAccessibleDescription(/^Enter a valid public URL/);
 		await expect(urls.getByRole("button")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -186,9 +186,9 @@ test.describe("Slack channel settings", () => {
 		await expect(modal.getByText("Acknowledge with reactions", { exact: true })).toBeVisible();
 
 		const ackCheckbox = modal.getByRole("checkbox", { name: "Acknowledge with reactions", exact: true });
-		const triggerCheckbox = modal.getByRole("checkbox", { name: "Reaction triggers", exact: true });
-		const richBlocksCheckbox = modal.getByRole("checkbox", { name: "Rich Block Kit rendering", exact: true });
-		const streaming = modal.getByRole("combobox", { name: "Response streaming", exact: true });
+		const triggerCheckbox = modal.getByRole("checkbox", { name: "Control the bot with reactions", exact: true });
+		const richBlocksCheckbox = modal.getByRole("checkbox", { name: "Formatted replies (Block Kit)", exact: true });
+		const streaming = modal.getByRole("combobox", { name: "Reply streaming", exact: true });
 
 		// Reflects current config: ack on, triggers off, rich blocks off.
 		await expect(ackCheckbox).toBeChecked();
@@ -203,7 +203,7 @@ test.describe("Slack channel settings", () => {
 		await richBlocksCheckbox.check();
 		await streaming.selectOption("native");
 		await streaming.selectOption("edit_in_place");
-		await modal.getByText("Advanced config JSON", { exact: true }).click();
+		await modal.getByText("Advanced configuration (JSON)", { exact: true }).click();
 		await modal
 			.locator('[data-field="advancedConfigPatch"]')
 			.fill('{"stream_mode":"native","thread_replies":false,"rich_blocks":true}');

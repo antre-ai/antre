@@ -24,8 +24,8 @@ own E2EE keys locally. After that:
 For dedicated bot accounts, the web UI now defaults to **Let Antre manage
 this Matrix account**. In that mode Antre bootstraps cross-signing and recovery for
 the bot account so its own device can be verified automatically. If you want to
-open the same bot account in Element yourself, switch the channel to
-user-managed mode instead.
+open the same bot account in Element yourself, edit the channel and disable
+that option.
 ```
 
 ## Feature Set
@@ -141,7 +141,7 @@ passwords, never commit them to version control. Antre stores them with
 If you want to use access-token auth, Element can show the token for the
 currently logged-in account:
 
-1. Sign into the dedicated Matrix bot account in Element
+1. Log in to the dedicated Matrix bot account in Element
 2. Open `Settings`
 3. Open `Help & About`
 4. Expand `Advanced`
@@ -498,7 +498,7 @@ seconds.
 - If an older stale verification request was replayed from sync history, start a fresh verification in Element and then use the `verify ...` commands
 - If nothing happens, check the Matrix logs for verification events and try starting verification again
 
-### Channels page says `Ownership approval required`
+### Channels page says `Your approval is needed`
 
 - This means Antre connected, but Matrix wants one explicit browser approval before cross-signing can be reset for this older account
 - Use the **Open the approval page** button in the Matrix channel card
@@ -506,7 +506,7 @@ seconds.
 - After approving the reset, use the **Check again** button in the same channel card so Antre can finish ownership bootstrap
 - Until that finishes, the bot may still chat, but the device can remain `unverified`
 
-### Bot can chat, but the Channels page still says `Device not yet verified by owner`
+### Bot can chat, but the Channels page still says `Device not verified by its owner yet`
 
 - Matrix encryption and Matrix cross-signing are related, but not identical
 - A Matrix device can already send and receive messages before it is verified by the account owner

@@ -69,12 +69,6 @@ export interface IdentityInfo {
 	[key: string]: unknown;
 }
 
-export interface KeyHelp {
-	text: string;
-	url?: string;
-	label?: string;
-}
-
 export interface ProbeResult {
 	error?: string;
 }

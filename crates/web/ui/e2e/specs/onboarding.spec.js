@@ -140,7 +140,7 @@ test.describe("Onboarding wizard", () => {
 		await expect(steps.first()).toHaveAttribute("aria-current", "step");
 		await expect(steps.and(page.locator("[aria-current]"))).toHaveCount(1);
 		const [firstStep] = await stepNames(page);
-		expect(["Security", "Import", "LLM"]).toContain(firstStep);
+		expect(["Security", "Import", "Models"]).toContain(firstStep);
 	});
 
 	test("step indicator orders Import before LLM when import is available", async ({ page }) => {
@@ -149,7 +149,7 @@ test.describe("Onboarding wizard", () => {
 
 		const labels = await stepNames(page);
 		const importIdx = labels.indexOf("Import");
-		const llmIdx = labels.indexOf("LLM");
+		const llmIdx = labels.indexOf("Models");
 		if (importIdx === -1 || llmIdx === -1) {
 			test.skip(true, "OpenClaw import is not available in this onboarding run");
 		}
@@ -231,13 +231,13 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
-		const authHeading = page.getByRole("heading", { name: "Secure your instance", exact: true });
+		const authHeading = page.getByRole("heading", { name: "Protect Antre", exact: true });
 		const isAuthStepVisible = await authHeading.isVisible().catch(() => false);
 
 		if (!isAuthStepVisible) {
 			// When auth is not needed, the wizard may show identity, OpenClaw import, or LLM step
 			const anyStepHeading = page.getByRole("heading", {
-				name: /^(Add LLMs|Add providers|Set up your identity|Import from OpenClaw|Import your data)$/,
+				name: /^(Add a model|Set up your identity|Import from OpenClaw|Import your data)$/,
 			});
 			await expect(anyStepHeading).toBeVisible();
 			return;
@@ -255,7 +255,7 @@ test.describe("Onboarding wizard", () => {
 		await expect(passwordInput).toHaveAttribute("autocomplete", "new-password");
 		await expect(confirmPasswordInput).toHaveAttribute("type", "password");
 		await expect(confirmPasswordInput).toHaveAttribute("autocomplete", "new-password");
-		await expect(page.getByRole("button", { name: /Set password|Skip/i }).first()).toBeVisible();
+		await expect(page.getByRole("button", { name: /Set the password|Skip/i }).first()).toBeVisible();
 	});
 
 	test("identity step has name input", async ({ page }) => {
@@ -267,7 +267,7 @@ test.describe("Onboarding wizard", () => {
 
 		if (identityStep.blockedByAuth) {
 			const authHeading = page.getByRole("heading", {
-				name: "Secure your instance",
+				name: "Protect Antre",
 				exact: true,
 			});
 			await expect(authHeading).toBeVisible();
@@ -281,7 +281,7 @@ test.describe("Onboarding wizard", () => {
 			const currentHeading = onboardingCard(page).getByRole("heading", { level: 2 }).first();
 			await expect(currentHeading).toBeVisible();
 			const headingText = (await currentHeading.textContent())?.trim() || "";
-			expect(["Add LLMs", "Voice (optional)", "Remote access", "Connect a channel"]).toContain(headingText);
+			expect(["Add a model", "Voice (optional)", "Remote access", "Connect a channel"]).toContain(headingText);
 			const canSkip = await clickFirstVisibleButton(page, { name: /skip/i });
 			const canContinue = await clickFirstVisibleButton(page, { name: /continue/i });
 			expect(canSkip || canContinue).toBeTruthy();
@@ -309,7 +309,7 @@ test.describe("Onboarding wizard", () => {
 
 		const acpRow = onboardingCard(page)
 			.getByRole("listitem")
-			.filter({ has: page.getByText("ACP agents", { exact: true }) });
+			.filter({ has: page.getByText("Coding agents", { exact: true }) });
 		await expect(acpRow).toBeVisible();
 		await expect(acpRow.getByText("ACP: Copilot", { exact: true })).toBeVisible();
 		await expect(acpRow.getByText("ACP: Gemini", { exact: true })).toHaveCount(0);
@@ -381,7 +381,7 @@ test.describe("Onboarding wizard", () => {
 		await expect(acpPanel.getByText("ACP: Copilot", { exact: true })).toBeVisible();
 		await expect(acpPanel.getByText("ACP: Gemini", { exact: true })).toHaveCount(0);
 		await expect(acpPanel.getByText("Codex", { exact: true })).toHaveCount(0);
-		await expect(acpPanel.getByText(/you can skip LLM setup/)).toBeVisible();
+		await expect(acpPanel.getByText(/skip this step: you need no model/)).toBeVisible();
 		await expect(page.getByRole("button", { name: "Skip for now", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -396,7 +396,7 @@ test.describe("Onboarding wizard", () => {
 		await expect.poll(() => horizontalOverflowPx(page), { timeout: 10_000 }).toBeLessThan(2);
 		for (const fontSize of await onboardingInputFontSizesPx(page)) expect(fontSize).toBeGreaterThanOrEqual(16);
 
-		const authHeading = page.getByRole("heading", { name: "Secure your instance", exact: true });
+		const authHeading = page.getByRole("heading", { name: "Protect Antre", exact: true });
 		if (await authHeading.isVisible().catch(() => false)) {
 			const skipBtn = page.getByRole("button", { name: "Skip for now", exact: true });
 			if (await skipBtn.isVisible().catch(() => false)) {
@@ -515,7 +515,7 @@ test.describe("Onboarding wizard", () => {
 		await page.locator('input[name="slack_account_id"]').fill("onboarding-slack");
 		await page.locator('input[name="slack_bot_token"]').fill("xoxb-test");
 		await page.locator('input[name="slack_app_token"]').fill("xapp-test");
-		await page.getByText("Advanced config JSON", { exact: true }).click();
+		await page.getByText("Advanced configuration (JSON)", { exact: true }).click();
 		await page
 			.locator('textarea[name="channel_advanced_config"]')
 			.fill('{"stream_mode":"native","thread_replies":false,"rich_blocks":true}');
@@ -553,7 +553,7 @@ test.describe("Onboarding wizard", () => {
 		const accountId = "e2e-whatsapp";
 		await page.getByLabel("Account ID (optional)", { exact: true }).fill(accountId);
 		await page.getByRole("button", { name: "Start pairing", exact: true }).click();
-		await expect(page.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
+		await expect(page.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
 
 		rpc.emit("channel", {
 			kind: "pairing_qr_code",
@@ -564,7 +564,7 @@ test.describe("Onboarding wizard", () => {
 				"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'><rect width='21' height='21' fill='#fff'/><rect x='2' y='2' width='5' height='5' fill='#000'/></svg>",
 		});
 
-		const qrImage = page.getByRole("img", { name: "WhatsApp pairing QR code", exact: true });
+		const qrImage = page.getByRole("img", { name: "QR code to pair WhatsApp", exact: true });
 		await expect(qrImage).toBeVisible();
 		await expect.poll(() => qrImage.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
 		await expect(page.getByText("2@mock_payload")).toHaveCount(0);
@@ -746,7 +746,7 @@ test.describe("Onboarding wizard", () => {
 		await page.getByRole("button", { name: "Start pairing", exact: true }).click();
 
 		// The QR SVG should render as an <img> via the blob URL path.
-		const qrImage = page.locator('img[alt="WhatsApp pairing QR code"]');
+		const qrImage = page.locator('img[alt="QR code to pair WhatsApp"]');
 		await expect(qrImage).toBeVisible({ timeout: 10_000 });
 		expect(pageErrors).toEqual([]);
 	});
@@ -806,7 +806,7 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 		expect(await moveToLlmStep(page)).toBeTruthy();
-		const skillsHeading = page.getByRole("heading", { name: "Bundled skills", exact: true });
+		const skillsHeading = page.getByRole("heading", { name: "Built-in skills", exact: true });
 		await expect
 			.poll(
 				async () => {
@@ -835,7 +835,7 @@ test.describe("Onboarding wizard", () => {
 
 		await page.getByRole("button", { name: "Microsoft Teams", exact: true }).click();
 		await page.getByLabel("App ID (Bot ID from Azure)", { exact: true }).fill("app-1");
-		await page.getByRole("button", { name: "Generate endpoint", exact: true }).click();
+		await page.getByRole("button", { name: "Generate the endpoint", exact: true }).click();
 		const endpoint = page.getByRole("textbox", { name: "Messaging endpoint", exact: true });
 		await expect(endpoint).toHaveValue(/\/api\/channels\/msteams\/app-1\/webhook\?secret=/);
 		await page.getByRole("button", { name: "Copy Messaging endpoint", exact: true }).click();
@@ -855,7 +855,7 @@ test.describe("Onboarding wizard", () => {
 			return;
 		}
 
-		const storage = page.getByText(/stored in Antre's internal database \(.+antre\.db\)/);
+		const storage = page.getByText(/stored in Antre's database \(.+antre\.db\)/);
 		await expect(storage).toBeHidden();
 		await page.getByText("Where channels are stored", { exact: true }).click();
 		await expect(storage).toBeVisible();
@@ -873,18 +873,18 @@ test.describe("Onboarding wizard", () => {
 		await expect(page.getByText("Encrypted chats need a password", { exact: true })).toBeVisible();
 		await page.getByText("Why, and how to verify the device", { exact: true }).click();
 		await expect(
-			page.getByText("Encrypted Matrix chats require OIDC or Password auth.", { exact: false }),
+			page.getByText("Once connected, finish the verification from Element", { exact: false }),
 		).toBeVisible();
 		await expect(
-			page.getByText("Password is the default because it supports encrypted Matrix chats", { exact: false }),
+			page.getByText("Password is the default, because encrypted Matrix chats need it", { exact: false }),
 		).toBeVisible();
 		await expect(
-			page.getByText("Use OIDC (recommended) or Password so Antre creates and persists its own Matrix device keys", {
+			page.getByText("With OIDC (recommended) or a password, Antre creates and keeps its own Matrix device keys", {
 				exact: false,
 			}),
 		).toBeVisible();
 		await expect(
-			page.getByText("reuses an existing Matrix session without that device's private encryption keys", {
+			page.getByText("reuses an existing Matrix session without the private encryption keys of its device", {
 				exact: false,
 			}),
 		).toBeVisible();
@@ -924,10 +924,10 @@ test.describe("Onboarding wizard", () => {
 		const authSelect = page.getByLabel("Authentication", { exact: true });
 		await expect(authSelect).toHaveValue("password");
 		await homeserverInput.fill("https://matrix.example.com");
-		await expect(page.getByLabel("Let Antre own this Matrix account", { exact: true })).toBeChecked();
+		await expect(page.getByLabel("Let Antre manage this Matrix account", { exact: true })).toBeChecked();
 		await authSelect.selectOption("access_token");
 		await page.locator('input[name="matrix_credential"]').fill("syt_test_token");
-		await page.getByText("Advanced config JSON", { exact: true }).click();
+		await page.getByText("Advanced configuration (JSON)", { exact: true }).click();
 		await page
 			.locator('textarea[name="channel_advanced_config"]')
 			.fill('{"reply_to_message":true,"stream_mode":"off"}');
@@ -1085,14 +1085,14 @@ test.describe("Onboarding wizard", () => {
 
 		await page.goto("/onboarding");
 		await moveToLlmStep(page);
-		await page.getByRole("button", { name: /All providers/ }).click();
+		await page.getByRole("button", { name: /^Other providers/ }).click();
 
 		const moonshotRow = providerRow(page, "Moonshot");
 		await moonshotRow.getByRole("button", { name: "Configure", exact: true }).click();
 		await moonshotRow.getByLabel("API key", { exact: true }).fill("sk-test-moonshot");
 		await moonshotRow.getByRole("button", { name: "Save", exact: true }).click();
 
-		await expect(moonshotRow.getByText("Select preferred models", { exact: true })).toBeVisible();
+		await expect(moonshotRow.getByText("Choose your favorite models", { exact: true })).toBeVisible();
 		await expect(moonshotRow.getByText("Kimi K3", { exact: true })).toBeVisible();
 		await expect(moonshotRow.getByText("kimi-k3", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -1159,7 +1159,7 @@ test.describe("Onboarding wizard", () => {
 		const recommendedList = page.getByRole("list", { name: "Recommended", exact: true });
 		await expect(recommendedList.getByText("Perplexity", { exact: true })).toBeVisible();
 		await expect(recommendedList.getByText("Together AI", { exact: true })).toHaveCount(0);
-		await expect(page.getByRole("button", { name: /All providers \(1 more\)/ })).toBeVisible();
+		await expect(page.getByRole("button", { name: /^Other providers \(1\)$/ })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -1172,7 +1172,7 @@ test.describe("Onboarding wizard", () => {
 		await page.waitForLoadState("networkidle");
 
 		expect(await moveToVoiceStep(page)).toBe(true);
-		const badge = providerRow(page, "OpenAI Whisper").getByText("Key needed", { exact: true }).locator("..");
+		const badge = providerRow(page, "OpenAI Whisper").getByText("Key missing", { exact: true }).locator("..");
 		await expect(badge).toBeVisible();
 		const style = await badge.evaluate((node) => {
 			const { backgroundColor, borderTopLeftRadius } = window.getComputedStyle(node);
@@ -1322,16 +1322,16 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await page.getByRole("radio", { name: /^Password/ }).click();
 
-		const submit = page.getByRole("button", { name: "Set password", exact: true });
+		const submit = page.getByRole("button", { name: "Set the password", exact: true });
 		await expect(submit).toHaveAttribute("aria-disabled", "true");
-		await expect(submit).toHaveAccessibleDescription("Type a password first");
+		await expect(submit).toHaveAccessibleDescription("Enter a password first");
 		await page.getByLabel("Password", { exact: true }).fill("a-long-password");
 		await expect(submit).not.toHaveAttribute("aria-disabled");
 		await page.getByLabel("Password", { exact: true }).fill("");
 		await expect(submit).toHaveAttribute("aria-disabled", "true");
 
 		await page.getByRole("button", { name: "Skip for now", exact: true }).click();
-		await expect(page.getByRole("heading", { name: "Secure your instance", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("heading", { name: "Protect Antre", exact: true })).toHaveCount(0);
 		expect(setups).toEqual([{}]);
 		expect(pageErrors).toEqual([]);
 	});
@@ -1369,12 +1369,12 @@ test.describe("Onboarding wizard", () => {
 		const funnel = page.getByRole("button", { name: "Enable Funnel", exact: true });
 		await expect(funnel).toHaveAttribute("aria-disabled", "true");
 		await expect(funnel).toHaveAccessibleDescription("Install Tailscale first");
-		await expect(page.getByText("Start Tailscale before enabling Funnel.", { exact: true })).toHaveCount(0);
-		await expect(page.getByText(/^Funnel can be enabled now/)).toHaveCount(0);
+		await expect(page.getByText("Start Tailscale before you enable Funnel.", { exact: true })).toHaveCount(0);
+		await expect(page.getByText(/^You can enable Funnel now/)).toHaveCount(0);
 
 		await page.getByRole("tab", { name: /ngrok/ }).click();
-		await expect(page.getByLabel("Authtoken", { exact: true })).toHaveAccessibleDescription(
-			/^Leave blank to keep the current token/,
+		await expect(page.getByLabel("Authentication token", { exact: true })).toHaveAccessibleDescription(
+			/^Leave empty to keep the current token\./,
 		);
 		await page.getByRole("button", { name: "Enable ngrok", exact: true }).click();
 		await expect(page.getByRole("button", { name: "Disable ngrok", exact: true })).toBeVisible();
@@ -1396,7 +1396,7 @@ test.describe("Onboarding wizard", () => {
 		await page.getByRole("button", { name: "Continue", exact: true }).click();
 		await expect(page.getByPlaceholder("e.g. Alice")).toBeFocused();
 		await expect(page.getByPlaceholder("e.g. Alice")).toHaveAccessibleDescription("Enter your name.");
-		await expect(page.getByPlaceholder("e.g. Rex")).toHaveAccessibleDescription("Give your agent a name.");
+		await expect(page.getByPlaceholder("e.g. Rex")).toHaveAccessibleDescription("Enter a name for your agent.");
 		expect(pageErrors).toEqual([]);
 	});
 

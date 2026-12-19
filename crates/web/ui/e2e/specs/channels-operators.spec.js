@@ -87,7 +87,7 @@ test.describe("Channel operators", () => {
 
 		const operators = operatorsField(modal);
 		await expect(operators.getByText("owner-id")).toBeVisible();
-		await expect(modal.getByTestId("operators-hint")).toContainText("Only these exact sender IDs");
+		await expect(modal.getByTestId("operators-hint")).toContainText("Only these senders can use privileged commands");
 
 		// Add a second operator via the tag input.
 		const operatorsInput = operators.getByRole("textbox");
@@ -113,7 +113,7 @@ test.describe("Channel operators", () => {
 		const modal = await openEditModal(page, discordChannel({ allowlist: ["owner-id"], operators: [] }));
 
 		await expect(modal.getByTestId("operators-hint")).toContainText(
-			"privileged commands and private host access are disabled for every sender",
+			"no sender of this channel can use privileged commands, or access this machine in private",
 		);
 
 		expect(pageErrors).toEqual([]);
@@ -126,7 +126,9 @@ test.describe("Channel operators", () => {
 
 		const modal = await openEditModal(page, discordChannel({ allowlist: [], operators: [] }));
 
-		await expect(modal.getByTestId("operators-hint")).toContainText("disabled for every sender");
+		await expect(modal.getByTestId("operators-hint")).toContainText(
+			"no sender of this channel can use privileged commands",
+		);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -285,12 +287,14 @@ test.describe("Policies in the edit dialog", () => {
 			extra: { matrix: { user_id: "@bot:example.com", auth_mode: "oidc" } },
 		});
 
-		await expect(modal.getByText("Signed in with OIDC", { exact: true })).toBeVisible();
+		await expect(modal.getByText("Logged in with OIDC", { exact: true })).toBeVisible();
 		await expect(modal.getByText("@bot:example.com", { exact: true })).toBeVisible();
 		await expect(
 			modal.locator('[data-field="authMode"], [data-field="credential"], [data-field="userId"]'),
 		).toHaveCount(0);
-		await expect(modal.getByRole("checkbox", { name: "Let Antre own this Matrix account", exact: true })).toBeChecked();
+		await expect(
+			modal.getByRole("checkbox", { name: "Let Antre manage this Matrix account", exact: true }),
+		).toBeChecked();
 		await modal.locator('select[data-field="roomPolicy"]').selectOption("open");
 
 		const config = await savedConfig(page, modal);
@@ -322,7 +326,7 @@ test.describe("Policies in the edit dialog", () => {
 	test("a wrong advanced config opens its part and takes the cursor", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const modal = await openEditDialog(page, { type: "discord", config: {} });
-		const title = modal.getByText("Advanced config JSON", { exact: true });
+		const title = modal.getByText("Advanced configuration (JSON)", { exact: true });
 		const patch = modal.locator('textarea[data-field="advancedConfigPatch"]');
 		await title.click();
 		await patch.fill("[1]");

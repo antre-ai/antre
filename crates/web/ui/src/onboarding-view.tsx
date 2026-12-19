@@ -9,6 +9,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { fetchChannelStatus } from "./channel-utils";
+import { RichText } from "./components/RichText";
 import { Badge, type Tone } from "./components/ui/Badge";
 import { Button, ButtonLink } from "./components/ui/Button";
 import { ExternalLink } from "./components/ui/ExternalLink";
@@ -640,7 +641,10 @@ function OnboardingPage(): VNode {
 				<div className="border-t border-line pt-4 text-center text-caption text-ink-muted">
 					{startedAt ? (
 						<span>
-							{t("onboarding:summary.serverStarted")} <time data-epoch-ms={startedAt} />
+							<RichText
+								text={t("onboarding:summary.serverStarted")}
+								tags={{ time: (_, key) => <time key={key} data-epoch-ms={startedAt} /> }}
+							/>
 						</span>
 					) : null}
 					{startedAt && version ? <span> {"\u00b7"} </span> : null}

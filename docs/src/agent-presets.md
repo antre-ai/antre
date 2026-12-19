@@ -70,7 +70,7 @@ Per preset (`[agents.presets.<name>]`):
 
 - `identity.name`, `identity.emoji`, `identity.theme`
 - `description` — when to delegate to this preset; `spawn_agent` lists the
-  presets that have one, and the Sub-Agents tab shows it
+  presets that have one, and the Sub-agents tab shows it
 - `model`
 - `account` — the [account](provider-accounts.md) of that model's provider;
   Automatic when unset

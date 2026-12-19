@@ -82,7 +82,7 @@ function jobFacts(job: CronJob): string {
 	const sandboxName = t("crons:heartbeat.sandboxTitle");
 	const place = sandbox?.image ? `${sandboxName} (${sandbox.image})` : sandboxName;
 	return [
-		sandbox?.enabled === false ? t("crons:jobs.host") : place,
+		sandbox?.enabled === false ? t("crons:jobs.thisMachine") : place,
 		payload?.kind === "agentTurn" ? modelName(payload.model) : "",
 		payload?.deliver && payload.channel ? t("crons:jobs.sentTo", { channel: channelName(payload.channel) }) : "",
 	]
@@ -129,7 +129,7 @@ function CronJobRow({ job, onDelete, onHistory }: CronJobRowProps): VNode {
 			},
 			{
 				id: "run",
-				label: t("crons:jobs.run"),
+				label: t("crons:heartbeat.runNow"),
 				icon: "play",
 				// The server would start it a second time.
 				disabled: isJobRunning(job),

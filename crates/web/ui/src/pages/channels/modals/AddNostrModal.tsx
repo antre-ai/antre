@@ -46,11 +46,11 @@ export function AddNostrModal(): VNode {
 		const accountId = accountDraft.value.trim();
 		const secretKey = secretKeyDraft.value.trim();
 		if (!accountId) {
-			errors.blame("accountId", t("channels:validation.accountRequired"));
+			errors.blame("accountId", t("channels:form.accountIdRequired"));
 			return;
 		}
 		if (!secretKey) {
-			errors.blame("credential", t("channels:validation.secretRequired"));
+			errors.blame("credential", t("channels:nostr.secretKeyRequired"));
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);

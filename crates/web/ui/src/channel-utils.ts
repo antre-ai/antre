@@ -9,9 +9,6 @@ import { ChannelType } from "./types";
 
 export const MATRIX_DOCS_URL = "https://antre-ai.github.io/docs/matrix";
 export const MATRIX_DEFAULT_HOMESERVER = "https://matrix.org";
-export function matrixEncryptionGuidance(): string {
-	return t("channels:matrix.encryptionGuidance");
-}
 
 export function matrixAuthModeGuidance(authMode: string | undefined): string {
 	const mode = normalizeMatrixAuthMode(authMode);

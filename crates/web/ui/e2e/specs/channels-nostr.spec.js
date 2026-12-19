@@ -71,8 +71,8 @@ test.describe("Nostr channel", () => {
 		await expect(dmPolicySelect).toHaveValue("allowlist");
 
 		// Setup instructions
-		await expect(page.getByText("How to set up Nostr DMs")).toBeVisible();
-		await expect(page.getByText("Generate or use an existing Nostr secret key")).toBeVisible();
+		await expect(page.getByText("How to set up direct messages on Nostr")).toBeVisible();
+		await expect(page.getByText("Generate a Nostr secret key, or use one you already have")).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -127,12 +127,12 @@ test.describe("Nostr channel", () => {
 
 		// Click connect without filling fields
 		await page.getByRole("button", { name: "Connect Nostr", exact: false }).last().click();
-		await expect(page.getByText("Account ID is required.")).toBeVisible();
+		await expect(page.getByText("Enter an account ID.")).toBeVisible();
 
 		// Fill account ID but not secret key
 		await page.locator('input[data-field="accountId"]').fill("test-nostr");
 		await page.getByRole("button", { name: "Connect Nostr", exact: false }).last().click();
-		await expect(page.getByText("Secret key is required.")).toBeVisible();
+		await expect(page.getByText("Enter the secret key.")).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});

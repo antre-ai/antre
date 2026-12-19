@@ -21,9 +21,9 @@ import type { ProviderInfo } from "./types";
 /** What the provider asks for. */
 function authText(provider: ProviderInfo): string {
 	if (provider.isCustom) return t("providers:modal.custom");
-	if (provider.authType === "oauth") return t("providers:badges.oauth");
-	if (provider.authType === "local") return t("providers:badges.local");
-	return t("providers:badges.apiKey");
+	if (provider.authType === "oauth") return t("providers:oauth");
+	if (provider.authType === "local") return t("providers:local");
+	return t("providers:apiKey");
 }
 
 interface ProviderListProps {

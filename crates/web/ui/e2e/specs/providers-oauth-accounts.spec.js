@@ -150,7 +150,7 @@ test.describe("Provider OAuth accounts", () => {
 		await expect(rows.nth(0).getByTestId("provider-account-detail")).toHaveText("ada@example.com");
 		await expect(section.getByTestId("provider-account-add")).toHaveCount(0);
 
-		await section.getByRole("button", { name: "Log in another account", exact: true }).click();
+		await section.getByRole("button", { name: "Log in to another account", exact: true }).click();
 		const form = section.getByTestId("provider-login-form");
 		await form.getByRole("textbox", { name: "Account name", exact: true }).fill("Work");
 		await form.getByRole("button", { name: "Log in", exact: true }).click();
@@ -169,31 +169,33 @@ test.describe("Provider OAuth accounts", () => {
 			.poll(() => page.evaluate(() => window.__opened))
 			.toEqual(["https://auth.example.test/authorize?state=state-work"]);
 		const progress = section.getByTestId("provider-login-progress");
-		await expect(progress.getByText("Waiting for the login to finish…", { exact: true })).toBeVisible();
-		await expect(progress.getByRole("textbox", { name: "Callback URL", exact: true })).toBeVisible();
+		await expect(progress.getByText("Waiting for the end of the login…", { exact: true })).toBeVisible();
+		await expect(progress.getByRole("textbox", { name: "URL to paste", exact: true })).toBeVisible();
 
 		await expect(rows).toHaveCount(2, { timeout: 10_000 });
 		await expect(progress).toHaveCount(0);
 		const work = rows.nth(1);
 		await expect(work).toHaveAttribute("data-account-id", "work");
 		await expect(work.getByTestId("provider-account-detail")).toHaveText("bob@example.com");
-		await expect(work.getByTestId("provider-account-limit")).toContainText("Rate limited until");
+		await expect(work.getByTestId("provider-account-limit")).toContainText("Too many requests until");
 		const flows = await calls(page, "providers.oauth.status");
 		expect(flows).toEqual(flows.map(() => ({ provider: "openai-codex", flow: "state-work" })));
 
-		await page.getByRole("button", { name: "Log Work in again", exact: true }).click();
+		await page.getByRole("button", { name: "Log in to Work again", exact: true }).click();
 		await expect
 			.poll(() => calls(page, "providers.oauth.start"))
 			.toContainEqual(expect.objectContaining({ provider: "openai-codex", account: "work" }));
 		await expect(section.getByTestId("provider-login-code")).toHaveText("ABCD-1234");
-		await expect(section.getByText("Login failed: access_denied", { exact: true })).toBeVisible({ timeout: 10_000 });
+		await expect(section.getByText("Could not log in: access_denied", { exact: true })).toBeVisible({
+			timeout: 10_000,
+		});
 		await section.getByRole("button", { name: "Close", exact: true }).click();
 		await expect(section.getByTestId("provider-login-progress")).toHaveCount(0);
 
-		await page.getByRole("button", { name: "Remove Work", exact: true }).click();
+		await page.getByRole("button", { name: "Delete Work", exact: true }).click();
 		await page
-			.getByRole("alertdialog", { name: "Remove the account Work?", exact: true })
-			.getByRole("button", { name: "Remove the account", exact: true })
+			.getByRole("alertdialog", { name: "Delete the account “Work”?", exact: true })
+			.getByRole("button", { name: "Delete the account", exact: true })
 			.click();
 		await expect
 			.poll(() => calls(page, "providers.accounts.remove"))
@@ -210,13 +212,13 @@ test.describe("Provider OAuth accounts", () => {
 		await mockLoginsBackend(page);
 		await page.getByRole("button", { name: "OpenAI Codex", exact: true }).click();
 		const section = page.getByTestId("provider-accounts");
-		await section.getByRole("button", { name: "Log in another account", exact: true }).click();
+		await section.getByRole("button", { name: "Log in to another account", exact: true }).click();
 		await section.getByTestId("provider-login-form").getByRole("button", { name: "Log in", exact: true }).click();
 
 		const callback = "http://localhost:1455/auth/callback?code=test&state=state-work";
 		const progress = section.getByTestId("provider-login-progress");
-		await progress.getByRole("textbox", { name: "Callback URL", exact: true }).fill(callback);
-		await progress.getByRole("button", { name: "Submit callback", exact: true }).click();
+		await progress.getByRole("textbox", { name: "URL to paste", exact: true }).fill(callback);
+		await progress.getByRole("button", { name: "Send the URL", exact: true }).click();
 		await expect.poll(() => calls(page, "providers.oauth.complete")).toEqual([{ provider: "openai-codex", callback }]);
 		await expect(progress).toHaveCount(0);
 		await expect(section.locator('[data-account-id="work"]')).toHaveCount(1);
@@ -254,8 +256,8 @@ test.describe("Provider OAuth accounts", () => {
 		await section.getByTestId("provider-login-form").getByRole("button", { name: "Se connecter", exact: true }).click();
 
 		const progress = section.getByTestId("provider-login-progress");
-		const callback = progress.getByRole("textbox", { name: "URL de retour", exact: true });
-		await expect(callback).toHaveAccessibleDescription(/Si la page de connexion finit sur une erreur/);
+		const callback = progress.getByRole("textbox", { name: "URL à coller", exact: true });
+		await expect(callback).toHaveAccessibleDescription(/Si la page de connexion se termine par une erreur/);
 		await callback.fill("code#state");
 		await progress.getByRole("button", { name: "Envoyer l’URL", exact: true }).click();
 		await expect(callback).toHaveAccessibleDescription(/unknown or expired OAuth state/);

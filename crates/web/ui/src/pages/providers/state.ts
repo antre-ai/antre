@@ -142,7 +142,7 @@ export function handleModelsUpdated(payload: unknown): void {
 			return;
 		case "error":
 			detecting.value = false;
-			pageError.value = { title: t("providers:modelDetectionFailed"), reason: data.error || "" };
+			pageError.value = { title: t("providers:failedToDetectModels"), reason: data.error || "" };
 			return;
 		default:
 	}
@@ -269,7 +269,7 @@ export async function refreshAll(): Promise<void> {
 
 export async function cancelRefresh(): Promise<void> {
 	const res = await sendRpc("models.cancel_detect", {});
-	if (!res?.ok) pageError.value = { title: t("providers:modelDetectionFailed"), reason: refusalReason(res) };
+	if (!res?.ok) pageError.value = { title: t("providers:stopDetectionFailed"), reason: refusalReason(res) };
 }
 
 /** Look for new models of one provider, then check which ones answer. */

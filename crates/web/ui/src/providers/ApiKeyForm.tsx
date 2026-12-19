@@ -2,11 +2,11 @@
 
 import { type Signal, signal } from "@preact/signals";
 import type { VNode } from "preact";
+import { RichText } from "../components/RichText";
 import { Button } from "../components/ui/Button";
-import { ExternalLink } from "../components/ui/ExternalLink";
 import { TextField } from "../components/ui/Input";
 import { t } from "../i18n";
-import { type ApiKeyHelp, providerApiKeyHelp } from "../provider-key-help";
+import { providerApiKeyHelp } from "../provider-key-help";
 import { providerBaseUrlError, validateProviderKey } from "../provider-validation";
 import { showConfigured, showModelChoice } from "./ModelChoice";
 import { RefusalNotice } from "./RefusalNotice";
@@ -41,14 +41,6 @@ interface ApiKeyForm {
 	progress: ValidationProgress;
 }
 
-function KeyHelp({ help }: { help: ApiKeyHelp }): VNode {
-	return (
-		<>
-			{help.text} {help.url ? <ExternalLink href={help.url}>{help.label || help.url}</ExternalLink> : null}
-		</>
-	);
-}
-
 function ApiKeyFields({ form }: { form: ApiKeyForm }): VNode {
 	const { provider, apiKey, endpoint, model, fieldErrors, refusal, progress } = form;
 	const help = providerApiKeyHelp(provider);
@@ -58,7 +50,7 @@ function ApiKeyFields({ form }: { form: ApiKeyForm }): VNode {
 				type="password"
 				mono
 				label={t("providers:apiKey")}
-				hint={help ? <KeyHelp help={help} /> : undefined}
+				hint={help ? <RichText text={help.text} href={help.url} /> : undefined}
 				error={fieldErrors.value.apiKey}
 				placeholder={provider.keyOptional ? undefined : "sk-..."}
 				value={apiKey.value}

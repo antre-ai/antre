@@ -55,12 +55,12 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await expect(panel.getByText("Could not load the agents: database is locked", { exact: true })).toBeVisible();
 		await page.getByRole("tab", { name: /Sub-agents/ }).click();
 		await expect(panel.getByText("Could not load the sub-agents: database is locked", { exact: true })).toBeVisible();
-		await expect(panel.getByText("Every sub-agent is already a chat agent.", { exact: true })).toHaveCount(0);
+		await expect(panel.getByText("Every sub-agent already has its agent", { exact: true })).toHaveCount(0);
 		locked = false;
 		await panel.getByRole("button", { name: "Retry", exact: true }).click();
-		await expect(panel.getByText("Every sub-agent is already a chat agent.", { exact: true })).toBeVisible();
+		await expect(panel.getByText("Every sub-agent already has its agent", { exact: true })).toBeVisible();
 
-		await page.getByRole("tab", { name: /Chat agents/ }).click();
+		await page.getByRole("tab", { name: /^Agents/ }).click();
 		await panel.getByRole("button", { name: "Retry", exact: true }).click();
 		await expect(panel.getByRole("listitem")).toHaveCount(2);
 		expect(pageErrors).toEqual([]);
@@ -91,8 +91,8 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await expect(panel.getByText("Could not load the agents: codex did not answer", { exact: true })).toBeVisible();
 		await expect(group("Installed")).toHaveText([/Codex/]);
 
-		await page.getByRole("button", { name: "Add ACP agent", exact: true }).click();
-		const form = page.getByRole("dialog", { name: "Add an ACP agent", exact: true });
+		await page.getByRole("button", { name: "Add a coding agent", exact: true }).click();
+		const form = page.getByRole("dialog", { name: "Add a coding agent", exact: true });
 		const add = form.getByRole("button", { name: "Add the agent", exact: true });
 		await add.click();
 		await expect(form.getByRole("textbox", { name: "Name", exact: true })).toBeFocused();
@@ -139,12 +139,12 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await expect(page.getByText("Could not delete the agent: sessions are busy", { exact: true })).toBeVisible();
 
 		await page.getByRole("tab", { name: /Sub-agents/ }).click();
-		await page.getByRole("button", { name: "Add to chat", exact: true }).click();
+		await page.getByRole("button", { name: "Create an agent", exact: true }).click();
 		await expect(
-			page.getByText("Could not add it to the chat: agent 'reader' already exists", { exact: true }),
+			page.getByText("Could not create the agent: agent 'reader' already exists", { exact: true }),
 		).toBeVisible();
 		await chooseRowAction(page, "Reader", "Delete");
-		await expect(question).toHaveAccessibleName('Delete sub-agent "Reader"?');
+		await expect(question).toHaveAccessibleName("Delete the sub-agent “Reader”?");
 		await question.getByRole("button", { name: "Delete the sub-agent", exact: true }).click();
 		await expect(page.getByText("Could not delete the sub-agent: file is read-only", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -217,15 +217,15 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await page.locator('[data-agent-id="writer"]').getByRole("button", { name: "Edit", exact: true }).click();
 		const soulField = page.getByRole("textbox", { name: "Soul", exact: true });
 		const skills = page.getByRole("textbox", { name: "Allowed skills", exact: true });
-		const toml = page.getByRole("textbox", { name: "Advanced TOML", exact: true });
+		const toml = page.getByRole("textbox", { name: "Advanced configuration (TOML)", exact: true });
 		await expect(soulField).toBeDisabled();
 		await page.getByText("Capabilities", { exact: true }).click();
-		await page.getByText("Advanced TOML", { exact: true }).first().click();
+		await page.getByText("Advanced configuration (TOML)", { exact: true }).first().click();
 		for (const field of [
 			skills,
 			page.getByRole("textbox", { name: "Denied skills", exact: true }),
 			page.getByRole("combobox", { name: "Sandbox", exact: true }),
-			page.getByRole("radio", { name: "Only selected", exact: true }),
+			page.getByRole("radio", { name: "Only the chosen ones", exact: true }),
 			toml,
 		]) {
 			await expect(field).toBeDisabled();
@@ -306,9 +306,9 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await expect(
 			page.getByText("Could not load the TOML of this sub-agent: disk is full", { exact: true }),
 		).toBeVisible();
-		const toml = page.getByRole("textbox", { name: "Advanced TOML", exact: true });
+		const toml = page.getByRole("textbox", { name: "Advanced configuration (TOML)", exact: true });
 		const name = page.getByRole("textbox", { name: "Name", exact: true });
-		await page.getByText("Advanced TOML", { exact: true }).first().click();
+		await page.getByText("Advanced configuration (TOML)", { exact: true }).first().click();
 		await expect(toml).toBeDisabled();
 		locked = false;
 		await page.getByRole("button", { name: "Retry", exact: true }).click();
@@ -327,7 +327,7 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await page.getByRole("button", { name: "New sub-agent", exact: true }).click();
 		await page.getByRole("textbox", { name: "ID", exact: true }).fill("critic");
 		await name.fill("Critic");
-		await page.getByText("Advanced TOML", { exact: true }).first().click();
+		await page.getByText("Advanced configuration (TOML)", { exact: true }).first().click();
 		await toml.fill("timeout_secs = 30");
 		await page.getByRole("button", { name: "Create the sub-agent", exact: true }).click();
 		await expect(page.getByRole("button", { name: "New sub-agent", exact: true })).toBeFocused();
@@ -409,7 +409,7 @@ test.describe("Agents settings, whatever the server answers", () => {
 		);
 		await page.getByRole("button", { name: "Annuler", exact: true }).click();
 		await page.getByRole("tab", { name: "Agents de code", exact: true }).click();
-		await expect(page.getByRole("button", { name: "Ajouter un agent ACP", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Ajouter un agent de code", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

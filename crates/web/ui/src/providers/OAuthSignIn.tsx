@@ -2,6 +2,7 @@
 
 import { type Signal, signal } from "@preact/signals";
 import type { VNode } from "preact";
+import { RichText } from "../components/RichText";
 import { Button } from "../components/ui/Button";
 import { ExternalLink } from "../components/ui/ExternalLink";
 import { TextField } from "../components/ui/Input";
@@ -52,8 +53,7 @@ function SignInText({ signIn }: { signIn: SignIn }): VNode {
 			return (
 				<div className="flex flex-col gap-2">
 					<p className="text-body text-ink">
-						{t("providers:validation.goTo")} <ExternalLink href={phase.url}>{phase.url}</ExternalLink>{" "}
-						{t("providers:validation.enterCode")}
+						<RichText text={t("providers:validation.goTo", { url: phase.url })} href={phase.url} />
 					</p>
 					<LoginCode code={phase.code} />
 				</div>
@@ -61,7 +61,7 @@ function SignInText({ signIn }: { signIn: SignIn }): VNode {
 		case "connected":
 			return (
 				<p className="text-body text-ink">
-					{t(phase.already ? "providers:oauthAlreadyConnected" : "providers:oauthConnectedSuccessfully", { provider })}
+					{t(phase.already ? "providers:oauthAlreadyConnected" : "providers:modal.configured", { provider })}
 				</p>
 			);
 		default:
@@ -100,14 +100,14 @@ function SignInFields({ signIn }: { signIn: SignIn }): VNode {
 function connectLabel(phase: SignInPhase): string {
 	switch (phase.kind) {
 		case "starting":
-			return t("channels:whatsapp.starting");
+			return t("providers:oauthStarting");
 		case "browser":
 		case "device":
 			return t("providers:oauthWaitingForAuth");
 		case "connected":
 			return t("common:status.connected");
 		default:
-			return t("providers:modal.connect");
+			return t("providers:accounts.loginStart");
 	}
 }
 
@@ -143,7 +143,7 @@ export function showOAuthSignIn(provider: ProviderInfo, onBack: () => void): voi
 		else {
 			showOutcome({
 				title: provider.displayName,
-				message: t("providers:oauthConnectedSuccessfully", { provider: provider.displayName }),
+				message: t("providers:modal.configured", { provider: provider.displayName }),
 			});
 		}
 	}

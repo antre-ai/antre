@@ -21,7 +21,7 @@ test.describe("Cron jobs page", () => {
 		await navigateAndWait(page, "/settings/heartbeat");
 
 		await expect(page.getByRole("heading", { name: /heartbeat/i })).toBeVisible();
-		await page.getByRole("checkbox", { name: "Deliver to channel", exact: true }).check();
+		await page.getByRole("checkbox", { name: "Send the result to a channel", exact: true }).check();
 		await expect(page.getByText("Channel account", { exact: true })).toBeVisible();
 		await expect(page.getByText("Chat ID", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -39,18 +39,18 @@ test.describe("Cron jobs page", () => {
 	test("create job button present", async ({ page }) => {
 		await navigateAndWait(page, "/settings/crons");
 
-		await expect(page.getByRole("button", { name: "Add job", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Add a job", exact: true })).toBeVisible();
 	});
 
 	test("cron modal exposes model and execution controls", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		await page.locator('[data-field="payloadKind"]').selectOption("agentTurn");
 		await expect(page.getByText("Model", { exact: true })).toBeVisible();
-		await expect(page.getByText("Execution target", { exact: true })).toBeVisible();
+		await expect(page.getByText("Where the commands run", { exact: true })).toBeVisible();
 		await expect(page.getByText("Sandbox image", { exact: true })).toBeVisible();
 
 		await page.locator('[data-field="executionTarget"]').selectOption("host");
@@ -64,7 +64,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("systemEvent");
 		await expect(page.locator('[data-field="target"]')).toHaveValue("main");
@@ -75,19 +75,19 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
-		await expect(page.locator('[data-field="schedKind"] option[value="at"]')).toHaveText("Run once");
+		await expect(page.locator('[data-field="schedKind"] option[value="at"]')).toHaveText("Once");
 		await expect(page.locator('[data-field="schedKind"]')).toHaveValue("cron");
-		await expect(page.getByText(/Leave blank to use UTC/)).toBeVisible();
-		await expect(page.getByText(/Adds this text to the main session as a system event/)).toBeVisible();
+		await expect(page.getByText(/Leave empty to use UTC/)).toBeVisible();
+		await expect(page.getByText(/Adds this message to the main session, as a system event/)).toBeVisible();
 		await expect(page.locator('[data-field="message"]')).toHaveAttribute(
 			"placeholder",
 			"Message sent to the main session",
 		);
 
 		await page.locator('[data-field="payloadKind"]').selectOption("agentTurn");
-		await expect(page.getByText(/Starts an isolated agent turn with this prompt/)).toBeVisible();
+		await expect(page.getByText(/The agent answers the prompt in a session made for the job/)).toBeVisible();
 		await expect(page.locator('[data-field="message"]')).toHaveAttribute("placeholder", "Prompt sent to the agent");
 
 		expect(pageErrors).toEqual([]);
@@ -97,7 +97,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		// Default state
 		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("systemEvent");
@@ -126,7 +126,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		// Fill in the name field
 		await page.locator('[data-field="name"]').fill("test-job-persist");
@@ -149,18 +149,18 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		// Default: systemEvent — no delivery toggle
-		await expect(page.getByText("Deliver output to channel")).not.toBeVisible();
+		await expect(page.getByText("Send the result to a channel", { exact: true })).not.toBeVisible();
 
 		// Switch to agentTurn — delivery toggle should appear
 		await page.locator('[data-field="payloadKind"]').selectOption("agentTurn");
-		await expect(page.getByText("Deliver output to channel")).toBeVisible();
+		await expect(page.getByText("Send the result to a channel", { exact: true })).toBeVisible();
 
 		// Switch back to systemEvent — delivery toggle should hide
 		await page.locator('[data-field="payloadKind"]').selectOption("systemEvent");
-		await expect(page.getByText("Deliver output to channel")).not.toBeVisible();
+		await expect(page.getByText("Send the result to a channel", { exact: true })).not.toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -169,7 +169,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 		await page.locator('[data-field="payloadKind"]').selectOption("agentTurn");
 
 		// Channel fields not visible before checking toggle
@@ -177,7 +177,7 @@ test.describe("Cron jobs page", () => {
 		await expect(page.getByText("Chat ID", { exact: true })).not.toBeVisible();
 
 		// Check the delivery toggle
-		const toggle = page.getByText("Deliver output to channel");
+		const toggle = page.getByText("Send the result to a channel", { exact: true });
 		await toggle.scrollIntoViewIfNeeded();
 		await toggle.click();
 
@@ -298,7 +298,7 @@ test.describe("Cron jobs page", () => {
 		await page.keyboard.press("Escape");
 
 		// Open Add modal
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		// Fields should be reset to defaults
 		await expect(page.locator('[data-field="name"]')).toHaveValue("");
@@ -324,7 +324,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		// Select "Every" schedule and enter a value
 		await page.locator('[data-field="schedKind"]').selectOption("every");
@@ -344,9 +344,9 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
-		// Select "Run once" schedule and pick a date
+		// Select "Once" schedule and pick a date
 		await page.locator('[data-field="schedKind"]').selectOption("at");
 		await page.locator('[data-field="at"]').fill("2026-12-25T12:00");
 		await expect(page.locator('[data-field="at"]')).toHaveValue("2026-12-25T12:00");
@@ -364,7 +364,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		// Cron is the default schedule type — enter an expression
 		await page.locator('[data-field="cron"]').fill("*/5 * * * *");
@@ -383,7 +383,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		// Fill only name and message, leave cron expression empty
 		await page.locator('[data-field="name"]').fill("error-test-job");
@@ -405,7 +405,7 @@ test.describe("Cron jobs page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		// Select Every, fill name and message, leave interval empty
 		await page.locator('[data-field="schedKind"]').selectOption("every");
@@ -427,7 +427,7 @@ test.describe("Cron jobs page", () => {
 		await navigateAndWait(page, "/settings/crons");
 		await waitForWsConnected(page);
 
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		// Fill all required fields
 		await page.locator('[data-field="name"]').fill("e2e-create-every");
@@ -443,12 +443,12 @@ test.describe("Cron jobs page", () => {
 
 		const row = jobRow(page, "e2e-create-every");
 		await expect(row).toBeVisible();
-		await expect(row).toContainText("Every 15m");
+		await expect(row).toContainText("Every 15 min");
 
 		// Clean up
 		await chooseRowAction(page, "e2e-create-every", "Delete");
 		await page
-			.getByRole("alertdialog", { name: 'Delete job "e2e-create-every"?', exact: true })
+			.getByRole("alertdialog", { name: "Delete the job “e2e-create-every”?", exact: true })
 			.getByRole("button", { name: "Delete the job", exact: true })
 			.click();
 		await expect(row).toHaveCount(0);
@@ -486,7 +486,7 @@ test.describe("Cron jobs page", () => {
 
 		await row.getByRole("switch", { name: "Digest enabled", exact: true }).click();
 		await expect.poll(() => rpc.params("cron.update")).toEqual([{ id: "job-1", patch: { enabled: false } }]);
-		await chooseRowAction(page, "Digest", "Run");
+		await chooseRowAction(page, "Digest", "Run now");
 		await expect.poll(() => rpc.params("cron.run")).toEqual([{ id: "job-1", force: true }]);
 
 		await chooseRowAction(page, "Digest", "History");
@@ -508,7 +508,7 @@ test.describe("Cron jobs page", () => {
 		await expectRpcOk(page, "heartbeat.update", { active_hours: { ...hours, timezone: "Europe/Madrid" } });
 		try {
 			await navigateAndWait(page, "/settings/heartbeat");
-			await expect(page.getByRole("combobox", { name: "Timezone", exact: true })).toHaveValue("Europe/Madrid");
+			await expect(page.getByRole("combobox", { name: "Time zone", exact: true })).toHaveValue("Europe/Madrid");
 		} finally {
 			await waitForWsConnected(page);
 			await expectRpcOk(page, "heartbeat.update", { active_hours: { ...hours, timezone: "local" } });
@@ -542,15 +542,15 @@ test.describe("Cron jobs page", () => {
 		await waitForWsConnected(page);
 		await page.getByRole("textbox", { name: "Interval", exact: true }).fill("2h");
 		await page.getByRole("textbox", { name: /^Custom prompt/ }).fill("Check the build");
-		await page.getByRole("spinbutton", { name: "Max response characters", exact: true }).fill("120");
-		await page.getByRole("checkbox", { name: "Deliver to channel", exact: true }).check();
+		await page.getByRole("spinbutton", { name: "Maximum characters per reply", exact: true }).fill("120");
+		await page.getByRole("checkbox", { name: "Send the result to a channel", exact: true }).check();
 		const channel = page.getByRole("combobox", { name: "Channel account", exact: true });
 		await channel.fill("team-bot");
 		await page.getByRole("textbox", { name: "Chat ID", exact: true }).fill("42");
 		await page.getByLabel("Start", { exact: true }).fill("09:30");
 		await page.getByLabel("End", { exact: true }).fill("18:00");
-		await page.getByRole("combobox", { name: "Timezone", exact: true }).selectOption("Asia/Tokyo");
-		await page.getByRole("checkbox", { name: "Enable sandbox", exact: true }).uncheck();
+		await page.getByRole("combobox", { name: "Time zone", exact: true }).selectOption("Asia/Tokyo");
+		await page.getByRole("checkbox", { name: "Use the sandbox", exact: true }).uncheck();
 		const save = page.getByRole("button", { name: "Save the settings", exact: true });
 		await save.click();
 		await expect.poll(() => rpc.params("heartbeat.update").length).toBe(1);
@@ -570,7 +570,7 @@ test.describe("Cron jobs page", () => {
 		expect(rpc.params("heartbeat.update")[0]).toEqual(saved);
 
 		await channel.fill("");
-		await page.getByRole("checkbox", { name: "Deliver to channel", exact: true }).uncheck();
+		await page.getByRole("checkbox", { name: "Send the result to a channel", exact: true }).uncheck();
 		await page.getByRole("textbox", { name: "Interval", exact: true }).fill("");
 		await expect(save).toBeVisible();
 		await save.click();
@@ -579,13 +579,13 @@ test.describe("Cron jobs page", () => {
 		expect(rpc.params("heartbeat.update")[1]).toEqual(cleared);
 
 		// The switch applies at once, and sends nothing else.
-		await page.getByRole("checkbox", { name: "Deliver to channel", exact: true }).check();
+		await page.getByRole("checkbox", { name: "Send the result to a channel", exact: true }).check();
 		await channel.fill("other-bot");
-		await page.getByRole("switch", { name: "Active", exact: true }).click();
+		await page.getByRole("switch", { name: "Enabled", exact: true }).click();
 		await expect.poll(() => rpc.params("heartbeat.update").length).toBe(3);
 		expect(rpc.params("heartbeat.update")[2]).toEqual({ enabled: false });
 		await expect(channel).toHaveValue("other-bot");
-		await expect(page.getByText(/^It is turned off\./)).toBeVisible();
+		await expect(page.getByText(/^It is disabled\./)).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -598,7 +598,7 @@ test.describe("Cron jobs page", () => {
 		await navigateAndWait(page, "/settings/heartbeat");
 		await waitForWsConnected(page);
 		const interval = page.getByRole("textbox", { name: "Interval", exact: true });
-		const active = page.getByRole("switch", { name: "Active", exact: true });
+		const active = page.getByRole("switch", { name: "Enabled", exact: true });
 		await interval.fill("2h");
 		await page.getByRole("button", { name: "Save the settings", exact: true }).click();
 		await active.click();
@@ -676,10 +676,10 @@ test.describe("Cron jobs page", () => {
 		const rpc = await mockRpcs(page, { "cron.list": [job], "cron.update": { ok: true } });
 		await navigateAndWait(page, "/settings/crons");
 		await waitForWsConnected(page);
-		const form = page.getByRole("dialog", { name: "Edit job", exact: true });
+		const form = page.getByRole("dialog", { name: "Edit the job", exact: true });
 		const save = form.getByRole("button", { name: "Save the job", exact: true });
 		await chooseRowAction(page, "Digest", "Edit");
-		const target = form.getByRole("combobox", { name: "Session target", exact: true });
+		const target = form.getByRole("combobox", { name: "Session", exact: true });
 		await expect(target.locator("option:checked")).toHaveText("Session “news”");
 		await form.getByRole("textbox", { name: "Name", exact: true }).fill("Morning digest");
 		await save.click();
@@ -694,9 +694,9 @@ test.describe("Cron jobs page", () => {
 
 		// Another kind and back, then another interval.
 		await chooseRowAction(page, "Digest", "Edit");
-		const kind = form.getByRole("combobox", { name: "Payload type", exact: true });
+		const kind = form.getByRole("combobox", { name: "What the job does", exact: true });
 		await kind.selectOption("systemEvent");
-		await expect(target.locator("option:checked")).toHaveText("Main");
+		await expect(target.locator("option:checked")).toHaveText("Main session");
 		await kind.selectOption("agentTurn");
 		await form.getByRole("spinbutton", { name: "Interval in seconds", exact: true }).fill("7200");
 		await save.click();
@@ -725,11 +725,11 @@ test.describe("Cron jobs page", () => {
 		});
 		await navigateAndWait(page, "/settings/crons");
 		await waitForWsConnected(page);
-		const runIn = (menu) => menu.getByRole("menuitem", { name: "Run", exact: true });
+		const runIn = (menu) => menu.getByRole("menuitem", { name: "Run now", exact: true });
 		// Started by the clock.
 		await expect(runIn(await openRowMenu(page, "Report"))).toBeDisabled();
 		await page.keyboard.press("Escape");
-		await chooseRowAction(page, "Digest", "Run");
+		await chooseRowAction(page, "Digest", "Run now");
 		await expect(jobRow(page, "Digest").getByText("Running", { exact: true })).toBeVisible();
 		await expect(runIn(await openRowMenu(page, "Digest"))).toBeDisabled();
 		await page.keyboard.press("Escape");
@@ -790,8 +790,8 @@ test.describe("Cron jobs page", () => {
 		});
 		await navigateAndWait(page, "/settings/crons");
 		await waitForWsConnected(page);
-		await page.getByRole("button", { name: "Add job", exact: true }).click();
-		const form = page.getByRole("dialog", { name: "Add job", exact: true });
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
+		const form = page.getByRole("dialog", { name: "Add a job", exact: true });
 		const add = form.getByRole("button", { name: "Add the job", exact: true });
 		await form.getByRole("textbox", { name: "Name", exact: true }).fill("Digest");
 		await form.getByRole("textbox", { name: "Message", exact: true }).fill("Sum up");
@@ -802,24 +802,24 @@ test.describe("Cron jobs page", () => {
 			await expect(field).toHaveAttribute("aria-invalid", "true");
 			await expect(field).toBeFocused();
 		};
-		const type = form.getByRole("combobox", { name: "Schedule type", exact: true });
+		const type = form.getByRole("combobox", { name: "Schedule", exact: true });
 		await type.selectOption("at");
 		const date = form.getByLabel("Date and time", { exact: true });
 		await date.fill("2020-01-01T08:00");
-		await refused(date, "Choose a date and a time to come.");
+		await refused(date, "Choose a date and a time in the future.");
 		await type.selectOption("cron");
 		const cron = form.getByRole("textbox", { name: "Cron expression", exact: true });
 		await cron.fill("every day");
-		await refused(cron, "Write five fields separated by spaces, or a word such as @daily.");
+		await refused(cron, "Enter five fields separated by spaces, or a word such as @daily.");
 		await cron.fill("61 * * * *");
-		const zone = form.getByRole("textbox", { name: "Timezone", exact: true });
+		const zone = form.getByRole("textbox", { name: "Time zone", exact: true });
 		await zone.fill("Europe/Pariss");
 		await refused(zone, "This time zone does not exist.");
 		await zone.fill("Europe/Paris");
-		await form.getByRole("combobox", { name: "Payload type", exact: true }).selectOption("agentTurn");
-		await form.getByRole("checkbox", { name: "Deliver output to channel", exact: true }).check();
-		await refused(form.locator('[data-field="channel"]'), "Choose the channel account.");
-		await form.getByRole("checkbox", { name: "Deliver output to channel", exact: true }).uncheck();
+		await form.getByRole("combobox", { name: "What the job does", exact: true }).selectOption("agentTurn");
+		await form.getByRole("checkbox", { name: "Send the result to a channel", exact: true }).check();
+		await refused(form.locator('[data-field="channel"]'), "Choose a channel account.");
+		await form.getByRole("checkbox", { name: "Send the result to a channel", exact: true }).uncheck();
 		expect(rpc.params("cron.add")).toEqual([]);
 
 		await add.click();
@@ -862,15 +862,15 @@ test.describe("Cron jobs page", () => {
 		await expect(page.getByText("Could not load the jobs: database is locked", { exact: true })).toBeVisible();
 		await expect(page.getByText("Loading…", { exact: true })).toHaveCount(0);
 		// Nobody knows yet whether there are jobs.
-		await expect(page.getByText("No cron jobs configured.", { exact: true })).toHaveCount(0);
-		await expect(page.getByRole("button", { name: "Add job", exact: true })).toHaveCount(1);
+		await expect(page.getByText("No cron jobs yet", { exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Add a job", exact: true })).toHaveCount(1);
 		locked = false;
 		await page.getByRole("button", { name: "Retry", exact: true }).click();
 		const row = jobRow(page, "Digest");
 		await row.getByRole("switch", { name: "Digest enabled", exact: true }).click();
 		await expect(page.getByText("Could not change “Digest”: job is gone", { exact: true })).toBeVisible();
 		await expect(row.getByRole("switch")).toBeChecked();
-		await chooseRowAction(page, "Digest", "Run");
+		await chooseRowAction(page, "Digest", "Run now");
 		await expect(page.getByText("Could not run “Digest”: no model", { exact: true })).toBeVisible();
 
 		locked = true;
@@ -879,7 +879,7 @@ test.describe("Cron jobs page", () => {
 		await expect(history.getByText("Could not load the runs: database is locked", { exact: true })).toBeVisible();
 		locked = false;
 		await history.getByRole("button", { name: "Retry", exact: true }).click();
-		await expect(history.getByText("No runs yet.", { exact: true })).toBeVisible();
+		await expect(history.getByText("No runs yet", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -892,12 +892,12 @@ test.describe("Cron jobs page", () => {
 		const interval = page.getByRole("textbox", { name: "Interval", exact: true });
 		await interval.fill("soon");
 		await save.click();
-		await expect(page.getByText("Write a number and a unit: 90s, 30m or 2h.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Enter a number and a unit, e.g. 90s, 30m or 2h.", { exact: true })).toBeVisible();
 		await expect(interval).toBeFocused();
 		await interval.fill("45m");
-		await page.getByRole("checkbox", { name: "Deliver to channel", exact: true }).check();
+		await page.getByRole("checkbox", { name: "Send the result to a channel", exact: true }).check();
 		await save.click();
-		await expect(page.getByText("Choose the channel account.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Choose a channel account.", { exact: true })).toBeVisible();
 		await page.getByRole("combobox", { name: "Channel account", exact: true }).fill("team-bot");
 		await save.click();
 		await expect(page.getByText("Enter the chat ID.", { exact: true })).toBeVisible();
@@ -929,15 +929,15 @@ test.describe("Cron jobs page", () => {
 		});
 		await navigateAndWait(page, "/settings/crons");
 		await waitForWsConnected(page);
-		const row = page.getByRole("list", { name: "Tâches cron", exact: true }).getByRole("listitem");
+		const row = page.getByRole("list", { name: "Tâches planifiées", exact: true }).getByRole("listitem");
 		await expect(row.getByText("Ignorée", { exact: true })).toBeVisible();
-		await expect(row.getByText("Sandbox · Modèle par défaut", { exact: true })).toBeVisible();
+		await expect(row.getByText("Bac à sable · Modèle par défaut", { exact: true })).toBeVisible();
 		await row.getByRole("button", { name: /Résumé$/ }).click();
 		await page.getByRole("menuitem", { name: "Historique", exact: true }).click();
 		const runs = page.getByRole("region", { name: /^Historique des exécutions/ }).getByRole("listitem");
 		// The last one first, whatever the order of the server.
 		await expect(runs.first()).toContainText("Réussie");
-		await expect(runs.first()).toContainText("1,2\u00a0k jetons en entrée · 80 jetons en sortie");
+		await expect(runs.first()).toContainText("1,2\u00a0k tokens en entrée · 80 tokens en sortie");
 		await expect(runs.last()).toContainText("Échec");
 
 		await row.getByRole("button", { name: /Résumé$/ }).click();

@@ -123,7 +123,7 @@ function presetMenu({ preset, onEdit, onDelete, onRevert }: PresetRowProps): Men
 	if (preset.provenance === "built_in") {
 		items.push({
 			id: "override",
-			label: t("agents:page.override"),
+			label: t("agents:page.edit"),
 			description: t("agents:page.overrideHint"),
 			icon: "edit",
 			onSelect: () => onEdit(preset),
