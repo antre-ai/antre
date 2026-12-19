@@ -83,6 +83,26 @@ test.describe("Permission mode", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the header says the mode of the session before the list is read", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "sessions.patch", { key: "main", permissionMode: "plan" });
+		let give;
+		const given = new Promise((resolve) => {
+			give = resolve;
+		});
+		await page.route("**/api/sessions?**", async (route) => {
+			await given;
+			await route.continue();
+		});
+		await page.reload();
+		await expect(picker(page)).toHaveAccessibleName("Permissions: Plan");
+		give();
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expect(picker(page)).toHaveAccessibleName("Permissions: Plan");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("sessions that only turned auto on still show Auto", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await expectRpcOk(page, "sessions.patch", { key: "main", autoApprove: true });
