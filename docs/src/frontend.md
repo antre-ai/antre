@@ -26,7 +26,7 @@ crates/web/
 │   │   ├── onboarding/          # Onboarding step components
 │   │   ├── ws/                  # WebSocket handler sub-modules
 │   │   ├── hooks/               # Custom Preact hooks
-│   │   └── locales/             # i18n translations (en, fr, zh)
+│   │   └── locales/             # i18n translations (en, fr, zh, zh-TW)
 │   ├── gallery/                 # Every library component in every state (dev and tests only)
 │   ├── e2e/                     # Playwright E2E tests
 │   ├── vite.config.ts           # Vite build configuration
@@ -162,7 +162,7 @@ npm run build:all      # Vite + Tailwind + service worker
 | Type checking | TypeScript strict mode (`tsc --noEmit`) |
 | Linting/formatting | [Biome](https://biomejs.dev/) |
 | CSS | [Tailwind CSS](https://tailwindcss.com/) v4 |
-| i18n | [i18next](https://www.i18next.com/) (en, fr, zh) |
+| i18n | [i18next](https://www.i18next.com/) (en, fr, zh, zh-TW), checked by `scripts/i18n-check.sh`; see [Words](design-system.md#words) |
 | Charts | [uPlot](https://github.com/leeoniya/uPlot) |
 | Terminal | [xterm.js](https://xtermjs.org/) |
 | Syntax highlighting | [Shiki](https://shiki.style/) (bundled, lazy-loaded) |

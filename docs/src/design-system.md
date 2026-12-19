@@ -37,8 +37,8 @@ migrated page and goes with the last one.
 6. **Blue-green (`lake`) is the only accent**: main action, link, focus,
    selection. **Gold (`lantern`) means an agent is present and working**, never
    a warning or a button. Green, orange, red and indigo are states.
-7. **Texts go through the locales**, in the four languages, in sentence case. A
-   button is a verb and its object: "Save the channel", not "OK". No emoji.
+7. **Texts go through the locales**, in the four languages. A button is a verb
+   and its object: "Save the channel", not "OK". No emoji. See [Words](#words).
 
 ## Tokens
 
@@ -223,6 +223,238 @@ showToast(t("keys.deleted"), "success", { action: { label: t("keys.undo"), onCli
   toast is never pushed out by the next ones.
 - A page that keeps something at the bottom of the window sets `--toast-inset` on
   the root element, as the chat does for its composer.
+
+## Words
+
+The same thing has the same name everywhere: in the menu, the pages, the
+errors, the messages of the channels and these docs, in four languages. A text
+says what happened and what to do, in the words people use, not those of the
+code.
+
+1. **Sentence case** in English and French: "Add a channel". American spelling.
+   Antre has a capital letter and no article. A command, a file, a value and a
+   product keep their exact form.
+2. **A button is a verb and its object**, short: "Delete the session". A title
+   names the thing. A question says what will be lost, and its buttons repeat
+   the verb, never "OK" or "Yes".
+3. **An error says what failed, then what to do**: "Could not save the agent:
+   {{error}}", "Check the key, then try again." No blame, no "please", no
+   "successfully". A success is one short sentence: "OpenAI is ready". No
+   exclamation mark.
+4. **A count has two keys**, `_one` and `_other`, and gets its number as a
+   number: never "(s)". In French 0 and 1 take `_one`; in English 0 takes
+   `_other`; in Chinese all take `_other`.
+5. **No symbol in a text** where the library draws it: `+`, `×`, `→`, `✓`, the
+   number of a step, an emoji. Use `icon`, `ExternalLink`, `Disclosure`,
+   `Steps`.
+6. **A path is made of the names of the menu**, joined by " › ": "Settings ›
+   Remote access". It is a link where the place allows it.
+7. **An introduction is one plain sentence** that helps to decide what to do on
+   the page. The rest goes in a `Disclosure` named "Technical details", and
+   nothing is lost: a limit, a warning, a default value, a path.
+8. **Each language reads as if written first in it**: natural order, agreement
+   (a state takes the gender of the thing it describes), `vous`, no English
+   word when the glossary has one. Traditional Chinese uses the words of
+   Taiwan.
+9. **One key, one meaning.** Two keys that say the same thing have the same
+   words. Every text of the interface is in `ui/src/locales/`.
+
+| Signs | English | French | Simplified | Traditional |
+|-------|---------|--------|------------|-------------|
+| Quotes | “ ” | « » | “ ” | 「 」 |
+| Ellipsis, one character | … | … | … | … |
+| Spaces | | no-break (U+00A0) before `: ; ? ! »` and after `«` | between Chinese and Latin words or numbers | the same |
+| Other signs | | apostrophe ’ | full-width ，。：；？！（） | the same |
+
+### The check
+
+`scripts/i18n-check.sh` compares the four languages and applies the rules that a
+program can check. It names the key, the rule and the word to use:
+
+```text
+[fr settings:sandbox.intro] glossary: say bac à sable: Les commandes d’une sandbox…
+```
+
+The rules and their words are in `scripts/i18n-wording.mjs`. A text that is
+right against a rule (a sign a reaction needs, "proxy" in Simplified Chinese)
+goes in the `except` of that rule, by key and with its reason. An exception
+whose key is gone fails the check too. `ui/unit/i18n-wording.test.ts` covers
+each rule.
+
+### Glossary
+
+The last column holds the words to replace. A new thing gets its line here
+first, then its texts. The old names stay in `settings:nav.keywords`, where
+people search with them.
+
+**The names of the menu**, for titles and paths, are those of
+`settings:nav.items`. These are easy to get wrong:
+
+| English | French | Simplified | Traditional | Not |
+|---------|--------|------------|-------------|-----|
+| Settings | Paramètres | 设置 | 設定 | Réglages |
+| Models and providers | Modèles et fournisseurs | 模型与提供商 | 模型與供應商 | LLMs |
+| Cron jobs | Tâches planifiées | 定时任务 | 排程任務 | Crons |
+| Sandboxes | Bacs à sable | 沙盒 | 沙盒 | 沙箱 |
+| Remote access | Accès à distance | 远程访问 | 遠端存取 | Accès distant |
+| Encryption | Chiffrement | 加密 | 加密 | Vault |
+| Authentication | Authentification | 身份验证 | 身分驗證 | Security |
+| Channels | Canaux | 渠道 | 渠道 | 频道, 頻道 |
+| Webhooks, Hooks | Webhooks, Hooks | Webhook, 钩子 | Webhook, Hook | 鉤子 |
+| Configuration | Configuration | 配置 | 設定檔 | 組態 |
+
+**Talking with the agent**
+
+| English | French | Simplified | Traditional | Not |
+|---------|--------|------------|-------------|-----|
+| session, sub-session (the object of the list) | session f., sous-session f. | 会话, 子会话 | 工作階段, 子工作階段 | chat, conversation, discussion |
+| conversation (what was said in a session) | conversation f. | 对话 | 對話 | discussion |
+| chat (only inside a messaging service) | discussion f. | 聊天 | 聊天 | |
+| message box | zone de saisie f. | 输入框 | 輸入框 | composer, chat input |
+| message, reply | message m., réponse f. | 消息, 回复 | 訊息, 回覆 | response |
+| fork (noun, verb) | copie f., dupliquer | 分叉 | 分叉 | branch, dériver, 分支 |
+| side question | question annexe f. | 旁支问题 | 旁支問題 | |
+| agent, sub-agent | agent m., sous-agent m. | 智能体, 子智能体 | 代理, 子代理 | 代理 (Simplified: a proxy), 助理 |
+| coding agent (Claude Code, Codex) | agent de code m. | 编程智能体 | 程式代理 | ACP agent |
+| personality | personnalité f. | 性格 | 個性 | theme, thème |
+| turn | tour m. | 轮 | 輪 | 回合, 轮次 |
+| run | exécution f. | 运行 | 執行 | « run », 执行 |
+| tool, tool call | outil m., appel d’outil m. | 工具, 工具调用 | 工具, 工具呼叫 | |
+| command | commande f. | 命令 | 指令 | 命令 (Traditional) |
+| script, program, process | script m., programme m., processus m. | 脚本, 程序, 进程 | 指令碼, 程式, 處理程序 | binary, 腳本 |
+| approval | approbation f. | 批准 | 核准 | validation, accord, 审批, 審核 |
+| review of a learned change; code review | relecture f.; revue de code f. | 审核; 审查 | 審核; 審查 | 审阅, 评审 |
+| goal, loop, plan | objectif m., boucle f., plan m. | 目标, 循环, 计划 | 目標, 循環, 計畫 | |
+| checkpoint | point de restauration m. | 检查点 | 檢查點 | point de contrôle |
+| context, context window | contexte m., fenêtre de contexte f. | 上下文, 上下文窗口 | 上下文, 上下文視窗 | 脈絡, 情境 |
+| compaction, compact | compactage m., compacter | 压缩 | 壓縮 | « compaction » |
+| thinking (the text), reasoning effort | réflexion f., effort de raisonnement m. | 思考, 推理强度 | 思考, 推理強度 | 推理深度 |
+| prompt, instructions | prompt m., instructions f. | 提示词, 指令 | 提示詞, 指示 | 提示 (a tip), consignes |
+| memory of the agent | mémoire f. | 记忆 | 記憶 | 内存, 記憶體 (the RAM) |
+| attachment, voice note | pièce jointe f., note vocale f. | 附件, 语音备忘 | 附件, 語音備忘 | |
+| design, artifact | maquette f., artefact m. | 设计, 产物 | 設計, 產物 | |
+| pane (beside a session), tab, window | volet m., onglet m., fenêtre f. | 面板, 标签页, 窗口 | 面板, 分頁, 視窗 | panel, panneau, 标签 |
+
+**Models, accounts and use**
+
+| English | French | Simplified | Traditional | Not |
+|---------|--------|------------|-------------|-----|
+| model, model calls | modèle m., appels aux modèles m. | 模型, 模型调用 | 模型, 模型呼叫 | LLM, completions, 大语言模型 |
+| provider | fournisseur m. | 提供商 | 供應商 | LLM provider, upstream, 供应商, 提供方 |
+| account, credentials | compte m., identifiants m. pl. | 账户, 凭据 | 帳號, 憑證 | 帳戶 |
+| API key; key, secret | clé API f.; clé f., secret m. | API 密钥; 密钥, 机密 | API 金鑰; 金鑰, 機密 | clé d’API, 密鑰 |
+| ID | ID m. | ID | ID | identifiant |
+| token (what a model counts) | token m. | token | token | jeton, 令牌, 權杖 |
+| token (proves who you are) | jeton m. | 令牌 | 權杖 | authtoken, « token » |
+| favorite models | modèles favoris | 收藏的模型 | 收藏的模型 | starred, preferred, 首选 |
+| usage, cost | utilisation f., coût m. | 用量, 费用 | 用量, 費用 | 成本 |
+| quota used up | quota épuisé | 配额已用尽 | 配額已用盡 | out of quota, 额度, 額度 |
+| too many requests, request limit | trop de requêtes, limite de requêtes | 请求过于频繁, 请求限制 | 請求過於頻繁, 請求限制 | rate limited, débit limité, 限流 |
+| fallback model | modèle de secours | 备用模型 | 備援模型 | failover, 故障转移 |
+| endpoint | point de terminaison m. | 端点 | 端點 | « endpoint » |
+
+**Machines, files and git**
+
+| English | French | Simplified | Traditional | Not |
+|---------|--------|------------|-------------|-----|
+| Antre | Antre | Antre | Antre | the gateway, the server, your instance |
+| the machine that runs Antre | la machine qui héberge Antre | 运行 Antre 的机器 | 執行 Antre 的機器 | the host, l’hôte |
+| computer, device | ordinateur m., appareil m. | 电脑, 设备 | 電腦, 裝置 | 计算机 |
+| server (MCP, Discord, remote) | serveur m. | 服务器 | 伺服器 | guild |
+| node, pairing | nœud m., appairage m. | 节点, 配对 | 節點, 配對 | |
+| local, remote | local, distant | 本地, 远程 | 本機, 遠端 | 本地 (Traditional) |
+| tunnel, port | tunnel m., port m. | 隧道, 端口 | 通道, 連接埠 | |
+| sandbox | bac à sable m. | 沙盒 | 沙盒 | « sandbox », 沙箱 |
+| container, container engine | conteneur m., moteur de conteneurs m. | 容器, 容器引擎 | 容器, 容器引擎 | runtime, daemon, 运行时 |
+| backend (that runs something) | moteur m. | 后端 | 後端 | « backend » |
+| image (of a container), package | image f., paquet m. | 镜像, 软件包 | 映像檔, 套件 | 映像 |
+| project, workspace | projet m., espace de travail m. | 项目, 工作区 | 專案, 工作區 | |
+| folder | dossier m. | 文件夹 | 資料夾 | directory, 目录, 目錄 |
+| file, document, data | fichier m., document m., données f. | 文件, 文档, 数据 | 檔案, 文件, 資料 | 文件 for a file (Traditional) |
+| repository, worktree | dépôt m., worktree m. | 仓库, 工作树 | 儲存庫, 工作樹 | repo, 工作目錄 |
+| pull request, issue | pull request f., ticket m. | 拉取请求, 议题 | 拉取請求, 議題 | PR |
+| changes | modifications f. | 更改 | 變更 | changements |
+| backup; template | sauvegarde f.; exemple m. | 备份; 模板 | 備份; 範本 | modèle for a template |
+
+**What extends the agent and what runs alone**
+
+| English | French | Simplified | Traditional | Not |
+|---------|--------|------------|-------------|-----|
+| skill, mod, plugin | compétence f., mod m., plugin m. | 技能, 模组, 插件 | 技能, 模組, 外掛 | « skill » |
+| registry of mods | registre m. | 模组库 | 模組庫 | 注册表, 登錄檔 |
+| connector, connection, dataset | connecteur m., connexion f., jeu de données m. | 连接器, 连接, 数据集 | 連接器, 連線, 資料集 | |
+| delivery of a webhook, source | livraison f., source f. | 投递, 来源 | 傳遞, 來源 | source profile, profil source |
+| built-in, custom | intégré, personnalisé | 内置, 自定义 | 內建, 自訂 | bundled, core, inclus |
+| cron job, schedule | tâche planifiée f., planification f. | 定时任务, 时间安排 | 排程任務, 排程 | scheduled job, tâche cron, 计划任务 |
+| heartbeat, learning | heartbeat m., apprentissage m. | 心跳, 学习 | 心跳檢查, 學習 | battement |
+| monitoring, metrics | supervision f., métriques f. | 监控, 指标 | 監控, 指標 | |
+| logs, log entry, history | journaux m., entrée f., historique m. | 日志, 记录, 历史记录 | 日誌, 紀錄, 歷史紀錄 | « logs » |
+
+**Channels, people and security**
+
+| English | French | Simplified | Traditional | Not |
+|---------|--------|------------|-------------|-----|
+| channel (way to reach the agent) | canal m. | 渠道 | 渠道 | 频道, 頻道 |
+| channel inside a service | canal m. (Slack, Teams), salon m. (Discord) | 频道 | 頻道 | 渠道 |
+| room, thread | salon m., fil m. | 房间, 话题 | 房間, 討論串 | 线程, 對話串 |
+| direct message | message privé m. | 私信 | 私訊 | DM |
+| allowlist | personnes autorisées f., or what is allowed: salons autorisés | 允许列表 | 允許清單 | liste autorisée, liste blanche, 白名单 |
+| sender, guest, operator | expéditeur m., invité m., opérateur m. | 发送者, 访客, 操作员 | 傳送者, 訪客, 操作員 | |
+| user, you | utilisateur m., vous | 用户, 你 | 使用者, 你 | 您 |
+| email, mailbox | e-mail m., boîte mail f. | 邮件, 邮箱 | 郵件, 信箱 | mail, courriel |
+| calendar, event | calendrier m., événement m. | 日历, 日程 | 行事曆, 活動 | agenda |
+| speech to text, text to speech | reconnaissance vocale f., synthèse vocale f. | 语音转文字, 文字转语音 | 語音轉文字, 文字轉語音 | STT, TTS, 转写 |
+| persona (voice) | persona m. | 角色 | 角色 | |
+| password, passkey | mot de passe m., clé d’accès f. | 密码, 通行密钥 | 密碼, 通行金鑰 | |
+| vault, locked | coffre m., verrouillé | 保险库, 已锁定 | 保險庫, 已鎖定 | coffre-fort, sealed |
+| recovery key, setup code | clé de récupération f., code de configuration m. | 恢复密钥, 设置码 | 復原金鑰, 設定碼 | |
+
+**Verbs**
+
+| English | French | Simplified | Traditional | What it means, and not |
+|---------|--------|------------|-------------|------------------------|
+| Add | Ajouter | 添加 | 新增 | Joins something that exists: provider, server, folder |
+| Create, New | Créer, Nouveau | 创建, 新建 | 建立, 新增 | Made from nothing: session, agent, job, key |
+| Delete | Supprimer | 删除 | 刪除 | Something is lost for good |
+| Remove | Retirer | 移除 | 移除 | Taken off a list, it still exists elsewhere: project, passkey, favorite |
+| Revoke | Révoquer | 撤销 | 撤銷 | Takes back a right |
+| Discard | Abandonner | 放弃 | 捨棄 | Work not saved or not sent. Not "Drop" |
+| Dismiss | Masquer | 关闭 | 關閉 | Hides a notice. Not « Ignorer » |
+| Save | Enregistrer | 保存 | 儲存 | « Sauvegarder » is for a backup |
+| Enable, Disable | Activer, Désactiver | 启用, 停用 | 啟用, 停用 | Not "Activate", 禁用 |
+| Allow, Always allow | Autoriser, Toujours autoriser | 允许, 始终允许 | 允許, 一律允許 | A tool or a command asks |
+| Approve; Deny, Reject, Decline | Approuver; Refuser | 批准; 拒绝 | 核准; 拒絕 | A device, a sender, a change |
+| Log in, Log out | Se connecter, Se déconnecter | 登录, 退出登录 | 登入, 登出 | An account with a login page. Not "Sign in", 注销 |
+| Connect, Disconnect | Connecter, Déconnecter | 连接, 断开连接 | 連接, 中斷連線 | A service or a device, never a login |
+| Refresh | Actualiser | 刷新 | 重新整理 | Reads the data again. Not « Rafraîchir » |
+| Reload antre.toml | Relire antre.toml | 重新读取 antre.toml | 重新讀取 antre.toml | Antre reads a file again: say which |
+| Retry | Réessayer | 重试 | 重試 | The button; in a sentence "Try again." |
+| Run | Exécuter (a command), Lancer (a job) | 运行 | 執行 | Once, now |
+| Start, Stop, Restart | Démarrer, Arrêter, Redémarrer | 启动, 停止, 重启 | 啟動, 停止, 重新啟動 | Stop ends what runs; Cancel leaves without doing it |
+| Choose | Choisir | 选择 | 選擇 | Not "Pick"; "Select" is to tick several |
+| Enter | Saisir | 输入 | 輸入 | Not "Type", « Entrer », « Renseigner » |
+| Edit | Modifier | 编辑 | 編輯 | |
+| Send | Envoyer | 发送 | 傳送 | Not "Submit", « Soumettre » |
+| Set up, Configure | Configurer | 配置 | 設定 | |
+
+**States.** In French they agree with the thing they describe: « Tâche
+terminée », « Agent arrêté ».
+
+| English | French | Simplified | Traditional | Use, and not |
+|---------|--------|------------|-------------|--------------|
+| Running | En cours; a service: En marche | 运行中 | 執行中 | |
+| Done; Succeeded | Terminé; Réussi | 已完成; 成功 | 已完成; 成功 | Succeeded only beside Failed. Not Finished, Completed |
+| Failed | Échec | 失败 | 失敗 | Not échoué, Error |
+| Stopped; Not running | Arrêté | 已停止; 未运行 | 已停止; 未執行 | |
+| Waiting for… | En attente de… | 等待… | 等待… | Say for what |
+| Queued; Pending | En file d’attente; En attente | 排队中; 待处理 | 排隊中; 待處理 | |
+| Enabled, Disabled | Activé, Désactivé | 已启用, 已停用 | 已啟用, 已停用 | Not Active, Inactive |
+| Off | Désactivé | 已关闭 | 已關閉 | A mode, a switch |
+| Connected, Disconnected | Connecté, Déconnecté | 已连接, 未连接 | 已連線, 未連線 | |
+| Missing; Not found | Manquant; Introuvable | 缺少; 未找到 | 缺少; 找不到 | Not found: it was looked for |
+| Expired; Timed out | Expiré; Délai dépassé | 已过期; 超时 | 已過期; 逾時 | |
+| Unavailable; Not supported | Indisponible; Non pris en charge | 不可用; 不支持 | 無法使用; 不支援 | Not "Not available" |
+| Saving…, Deleting… | Enregistrement…, Suppression… | 正在保存… | 正在儲存… | Not …中… |
 
 ## Phone and touch
 
