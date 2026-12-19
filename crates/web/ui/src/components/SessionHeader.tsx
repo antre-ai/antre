@@ -28,7 +28,9 @@ import { sessionStore } from "../stores/session-store";
 import { showToast } from "../ui";
 import { type AgentOption, SessionAgent } from "./SessionAgent";
 import { Combobox } from "./ui/Combobox";
+import type { ComboboxOption } from "./ui/combobox-options";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
+import { isPhone } from "./ui/viewport";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -37,11 +39,6 @@ interface NodeInfo {
 	displayName?: string;
 	platform?: string;
 	[key: string]: unknown;
-}
-
-interface SelectOption {
-	value: string;
-	label: string;
 }
 
 interface SharePayload {
@@ -451,11 +448,12 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 
 	const shouldShowNodePicker = !isCron && (nodeOptions.length > 0 || Boolean(currentNodeId));
 	const hasCurrentNodeOption = currentNodeId === "" || nodeOptions.some((node) => node.nodeId === currentNodeId);
-	let nodeSelectOptions: SelectOption[] = [
+	let nodeSelectOptions: ComboboxOption[] = [
 		{ value: "", label: sessionT("header.local") },
 		...nodeOptions.map((node) => ({
 			value: node.nodeId,
 			label: nodeOptionLabel(node),
+			meta: isSshTargetNode(node) ? "OpenSSH" : node.platform,
 		})),
 	];
 	if (!hasCurrentNodeOption && currentNodeId) {
@@ -536,6 +534,20 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		});
 		const extra = extraMenuItems();
 		if (extra.length) items.push({ ...extra[0], separatorBefore: true }, ...extra.slice(1));
+		// The toolbar of a phone has no room for the picker.
+		if (shouldShowNodePicker && isPhone()) {
+			for (const option of nodeSelectOptions) {
+				items.push({
+					id: `node:${option.value}`,
+					label: option.label,
+					description: option.meta,
+					checked: option.value === currentNodeId,
+					disabled: switchingNode,
+					heading: option === nodeSelectOptions[0] ? sessionT("header.sessionNode") : undefined,
+					onSelect: () => onNodeChange(option.value),
+				});
+			}
+		}
 		return { label: fullName || t("chat:ctx.sec.session"), items };
 	};
 
@@ -587,7 +599,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 				: null}
 			{selectorsMount
 				? createPortal(
-						<div className="flex items-center gap-2">
+						<div className="hidden md:flex items-center gap-2">
 							{shouldShowNodePicker && (
 								<Combobox
 									chip="default"

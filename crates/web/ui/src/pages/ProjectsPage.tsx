@@ -12,7 +12,6 @@ import { t } from "../i18n";
 import { fetchProjects } from "../projects";
 import { registerPage } from "../router";
 import { routes } from "../routes";
-import * as S from "../state";
 import { projects as projectsSig } from "../stores/project-store";
 import type { ProjectInfo } from "../types";
 
@@ -332,9 +331,7 @@ function ProjectCard(props: ProjectCardProps): VNode {
 
 function ProjectsPageComponent(): VNode {
 	useEffect(() => {
-		sendRpc("projects.list", {}).then((res) => {
-			if (res?.ok) S.setProjects((res.payload as Project[]) || []);
-		});
+		fetchProjects();
 	}, []);
 
 	function onAdd(dir: string): Promise<void> {

@@ -56,9 +56,6 @@ const RECOMMENDED_PROVIDERS = new Set([
 	"lmstudio",
 ]);
 
-const WS_RETRY_LIMIT = 75;
-const WS_RETRY_DELAY_MS = 200;
-
 // ── Helper functions ────────────────────────────────────────
 
 export function sortProviders(list: ProviderInfo[]): ProviderInfo[] {
@@ -677,30 +674,14 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 
 	useEffect(() => {
 		let cancelled = false;
-		let attempts = 0;
-		function loadProviders(): void {
+		sendRpc<ProviderInfo[]>("providers.available", {}, { waitForConnection: true }).then((res) => {
 			if (cancelled) return;
-			sendRpc<ProviderInfo[]>("providers.available", {}).then((res) => {
-				if (cancelled) return;
-				if (res?.ok) {
-					setProviders(sortProviders(res.payload || []));
-					setLoading(false);
-					refreshAcpAgents(() => cancelled);
-					return;
-				}
-				if (
-					((res?.error as { code?: string })?.code === "UNAVAILABLE" ||
-						(res?.error as { message?: string })?.message === "WebSocket not connected") &&
-					attempts < WS_RETRY_LIMIT
-				) {
-					attempts += 1;
-					window.setTimeout(loadProviders, WS_RETRY_DELAY_MS);
-					return;
-				}
-				setLoading(false);
-			});
-		}
-		loadProviders();
+			if (res.ok) {
+				setProviders(sortProviders(res.payload || []));
+				refreshAcpAgents(() => cancelled);
+			}
+			setLoading(false);
+		});
 		return () => {
 			cancelled = true;
 		};

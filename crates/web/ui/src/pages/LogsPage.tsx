@@ -177,6 +177,7 @@ function Toolbar(): VNode {
 
 function LogsPage(): VNode {
 	const logAreaRef = useRef<HTMLDivElement>(null);
+	const lastFetch = useRef(0);
 
 	function updateEnabledLevels(statusPayload: LogsStatusPayload): void {
 		const enabled = statusPayload?.enabled_levels || {};
@@ -220,6 +221,7 @@ function LogsPage(): VNode {
 	}
 
 	function refetch(): void {
+		const fetchId = ++lastFetch.current;
 		const area = logAreaRef.current;
 		if (area) area.textContent = "";
 		entryCount.value = 0;
@@ -229,7 +231,7 @@ function LogsPage(): VNode {
 			search: searchFilter.value.trim() || undefined,
 			limit: 500,
 		}).then((res) => {
-			if (!res?.ok) return;
+			if (!res?.ok || fetchId !== lastFetch.current) return;
 			const entries: LogEntry[] = (res.payload as { entries?: LogEntry[] })?.entries || [];
 			let i = 0;
 			const batchSize = 100;
@@ -250,7 +252,6 @@ function LogsPage(): VNode {
 				updateEnabledLevels((res.payload as LogsStatusPayload) || {});
 			})
 			.catch(() => undefined);
-		refetch();
 		S.setLogsEventHandler((entry: unknown) => {
 			if (paused.value) return;
 			const e = entry as LogEntry;
@@ -260,7 +261,6 @@ function LogsPage(): VNode {
 		return () => S.setLogsEventHandler(null);
 	}, []);
 
-	// Re-fetch when filters change
 	useEffect(() => {
 		refetch();
 	}, [levelFilter.value, targetFilter.value, searchFilter.value]);

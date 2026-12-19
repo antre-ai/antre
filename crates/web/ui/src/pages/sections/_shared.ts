@@ -8,7 +8,6 @@
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { sendRpc } from "../../helpers";
-import * as S from "../../state";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -96,15 +95,8 @@ export function fetchMainIdentity(): Promise<RpcResponse> {
 export function fetchIdentity(): void {
 	if (!_mounted) return;
 	fetchMainIdentity().then((res: RpcResponse) => {
-		if (res?.ok) {
-			identity.value = res.payload as IdentityData;
-			loading.value = false;
-			rerender();
-		} else if (_mounted && !S.connected) {
-			setTimeout(fetchIdentity, 500);
-		} else {
-			loading.value = false;
-			rerender();
-		}
+		if (res?.ok) identity.value = res.payload as IdentityData;
+		loading.value = false;
+		rerender();
 	});
 }

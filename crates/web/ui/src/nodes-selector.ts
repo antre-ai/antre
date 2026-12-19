@@ -61,18 +61,9 @@ function updateNodeComboLabel(node: Partial<NodeInfo> | null): void {
 	}
 }
 
+/** `#nodeCombo` stays hidden: the session header draws the picker of the session's node. */
 export function fetchNodes(): Promise<void> {
 	return nodeStore.fetch().then(() => {
-		const allNodes = nodeStore.nodes.value;
-		const selectedId = nodeStore.selectedNodeId.value;
-		// Show or hide the node selector depending on whether nodes are connected.
-		if (S.nodeCombo) {
-			if (allNodes.length > 0 || selectedId) {
-				S.nodeCombo.classList.remove("hidden");
-			} else {
-				S.nodeCombo.classList.add("hidden");
-			}
-		}
 		const selected = getSelectedNodeForDisplay();
 		updateNodeComboLabel(selected);
 	});

@@ -165,12 +165,12 @@ tail -f $(antre node logs)
 
 Once a node is connected, you can target it from a chat session:
 
-- **UI dropdown**: The chat toolbar shows a node selector next to the model
-  picker. Select a node to route all `exec` commands to it. Select "Local" to
-  revert to local execution. When `tools.exec.host = "ssh"`, Antre also shows
-  either the legacy configured SSH target from `tools.exec.ssh_target` or any
-  managed SSH targets you created in **Settings → SSH** as first-class
-  execution options.
+- **UI dropdown**: The chat toolbar shows a node selector. On a phone, the nodes
+  are in the menu of the session, under its name. Select a node to route all
+  `exec` commands to it. Select "Local" to revert to local execution. When
+  `tools.exec.host = "ssh"`, Antre also shows either the legacy configured SSH
+  target from `tools.exec.ssh_target` or any managed SSH targets you created in
+  **Settings → SSH** as first-class execution options.
 - **Agent tools**: The agent can call `nodes_list`, `nodes_describe`, and
   `nodes_select` to programmatically pick a node based on capabilities or
   telemetry.

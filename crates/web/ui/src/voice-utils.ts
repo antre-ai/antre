@@ -3,6 +3,7 @@
 // Used by page-settings.js and onboarding-view.js.
 
 import { sendRpc } from "./helpers";
+import type { RpcResponse } from "./types/rpc";
 
 /**
  * Counterpart IDs between TTS and STT for providers that share an API key.
@@ -19,8 +20,8 @@ export const VOICE_COUNTERPART_IDS: Record<string, string> = {
  * Fetch all voice providers (TTS + STT).
  * Resolves with the RPC response; payload has `{ tts: [], stt: [] }`.
  */
-export function fetchVoiceProviders(): Promise<unknown> {
-	return sendRpc("voice.providers.all", {});
+export function fetchVoiceProviders<T = unknown>(): Promise<RpcResponse<T>> {
+	return sendRpc<T>("voice.providers.all", {}, { waitForConnection: true });
 }
 
 /**

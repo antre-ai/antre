@@ -7,6 +7,7 @@ import { type HtmlOptions, markdownHtml } from "./markdown/html";
 import { parseMarkdown } from "./markdown/streaming";
 import { openDocumentInDock } from "./pages/chat/panes/files/preview";
 import { type ReasonsKind, reasonsText } from "./pages/chat/provider-status";
+import { connected } from "./signals";
 import * as S from "./state";
 import type { RpcResponse } from "./types";
 import type { AccountRef } from "./types/account";
@@ -170,48 +171,71 @@ export function renderMarkdown(raw: string): string {
 	return markdownHtml(parseMarkdown(raw), markdownHtmlOptions);
 }
 
-export function sendRpc<T = unknown>(
-	method: string,
-	params: unknown,
-	timeout?: number | { timeoutMs?: number },
-): Promise<RpcResponse<T>> {
+export interface RpcOptions {
+	timeoutMs?: number;
+	/** Waits for the connection even after it was lost: for a page that has nothing to show without the answer. */
+	waitForConnection?: boolean;
+}
+
+/** False when the socket is still not ready after `timeoutMs`. */
+function connectionWithin(timeoutMs: number): Promise<boolean> {
 	return new Promise((resolve) => {
-		if (!S.ws || S.ws.readyState !== WebSocket.OPEN) {
-			resolve({
-				ok: false,
-				error: {
-					code: "UNAVAILABLE",
-					message: localizedRpcErrorMessage({
-						code: "UNAVAILABLE",
-						message: "WebSocket not connected",
-					}),
-				},
-			});
-			return;
+		const timer = setTimeout(() => settle(false), timeoutMs);
+		const stop = connected.subscribe((isConnected) => {
+			if (isConnected) queueMicrotask(() => settle(true));
+		});
+		function settle(isConnected: boolean): void {
+			clearTimeout(timer);
+			stop();
+			resolve(isConnected);
 		}
+	});
+}
+
+function unavailable<T>(): RpcResponse<T> {
+	const message = localizedRpcErrorMessage({ code: "UNAVAILABLE", message: "WebSocket not connected" });
+	return { ok: false, error: { code: "UNAVAILABLE", message } };
+}
+
+function request<T>(method: string, params: unknown, timeoutMs: number): Promise<RpcResponse<T>> {
+	const socket = S.ws;
+	if (socket?.readyState !== WebSocket.OPEN) return Promise.resolve(unavailable());
+	return new Promise((resolve) => {
 		const id = nextId();
-		const requestedTimeoutMs = typeof timeout === "number" ? timeout : timeout?.timeoutMs;
-		const requestTimeoutMs = rpcTimeoutMs(requestedTimeoutMs);
 		const timer = setTimeout(() => {
 			if (S.pending[id]) {
 				delete S.pending[id];
 				const message = `${localizedRpcErrorMessage({ code: "TIMEOUT", message: "RPC request timed out" })} (${method})`;
-				console.warn("RPC request timed out", { method, timeoutMs: requestTimeoutMs });
-				resolve({
-					ok: false,
-					error: {
-						code: "TIMEOUT",
-						message,
-					},
-				} as unknown as RpcResponse<T>);
+				console.warn("RPC request timed out", { method, timeoutMs });
+				resolve({ ok: false, error: { code: "TIMEOUT", message } });
 			}
-		}, requestTimeoutMs);
-		S.pending[id] = ((res: RpcResponse) => {
+		}, timeoutMs);
+		S.pending[id] = (res: RpcResponse) => {
 			clearTimeout(timer);
 			resolve(res as RpcResponse<T>);
-		}) as (value: RpcResponse) => void;
-		S.ws.send(JSON.stringify({ type: "req", id: id, method: method, params: params }));
+		};
+		socket.send(JSON.stringify({ type: "req", id: id, method: method, params: params }));
 	});
+}
+
+/**
+ * Calls the server. A page is drawn before its socket opens, so its calls wait for
+ * the first connection, within their own timeout. Once a connection was lost, a
+ * call fails at once.
+ */
+export function sendRpc<T = unknown>(
+	method: string,
+	params: unknown,
+	options: number | RpcOptions = {},
+): Promise<RpcResponse<T>> {
+	const { timeoutMs: requestedMs, waitForConnection } = typeof options === "number" ? { timeoutMs: options } : options;
+	const timeoutMs = rpcTimeoutMs(requestedMs);
+	const isOpen = S.ws?.readyState === WebSocket.OPEN;
+	if (isOpen || !(waitForConnection || !S.hasConnected)) return request(method, params, timeoutMs);
+	const deadline = Date.now() + timeoutMs;
+	return connectionWithin(timeoutMs).then((isConnected) =>
+		isConnected ? request<T>(method, params, deadline - Date.now()) : unavailable<T>(),
+	);
 }
 
 export function localizedRpcErrorMessage(error: RpcErrorObj | null | undefined): string {

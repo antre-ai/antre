@@ -176,13 +176,7 @@ const connectOpts: ConnectOptions = {
 			prefetchChannels();
 		}
 		if (currentPage === routes.logs) sendRpc("logs.ack", {});
-		if (currentPage === "/chats" || currentPrefix === "/chats") {
-			if (!resumeChatSession()) mount(currentPage || "");
-			// A chat page that mounted before the socket opened asked for models
-			// and coding agents while RPCs could not go out, and resuming does not
-			// remount it. Reconnects already refetched them above.
-			else if (!isReconnect) fetchModels();
-		}
+		if ((currentPage === "/chats" || currentPrefix === "/chats") && !resumeChatSession()) mount(currentPage || "");
 	},
 	onHandshakeFailed: (frame) => {
 		setStatus("", t("chat:ws.handshakeFailedStatus"));

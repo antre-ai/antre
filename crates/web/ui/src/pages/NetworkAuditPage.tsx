@@ -188,6 +188,7 @@ function Toolbar(): VNode {
 
 function NetworkAuditPage(): VNode {
 	const areaRef = useRef<HTMLDivElement>(null);
+	const lastFetch = useRef(0);
 
 	function appendEntry(entry: AuditEntry): void {
 		const area = areaRef.current;
@@ -214,6 +215,7 @@ function NetworkAuditPage(): VNode {
 	}
 
 	function refetch(): void {
+		const fetchId = ++lastFetch.current;
 		const area = areaRef.current;
 		if (area) area.textContent = "";
 		entryCount.value = 0;
@@ -223,7 +225,7 @@ function NetworkAuditPage(): VNode {
 			action: actionFilter.value || undefined,
 			limit: 500,
 		}).then((res) => {
-			if (!res?.ok) return;
+			if (!res?.ok || fetchId !== lastFetch.current) return;
 			const entries: AuditEntry[] = (res.payload as { entries?: AuditEntry[] })?.entries || [];
 			let i = 0;
 			const batchSize = 100;
@@ -238,7 +240,6 @@ function NetworkAuditPage(): VNode {
 	}
 
 	useEffect(() => {
-		refetch();
 		S.setNetworkAuditEventHandler((entry: unknown) => {
 			if (paused.value) return;
 			const e = entry as AuditEntry;

@@ -108,8 +108,7 @@ interface UnknownRecord {
 	[key: string]: unknown;
 }
 
-const WS_RETRY_LIMIT = 75;
-const WS_RETRY_DELAY_MS = 200;
+const MAX_ATTEMPTS = 3;
 
 let containerRef: HTMLElement | null = null;
 
@@ -134,12 +133,13 @@ function parseModesPayload(value: unknown): ModePreset[] {
 	return value.modes.map(parseModePayload).filter((mode): mode is ModePreset => mode !== null);
 }
 
-function isRetryableRpcFailure(response: RpcResponse | null | undefined): boolean {
-	return (
-		response?.error?.code === "UNAVAILABLE" ||
-		response?.error?.code === "TIMEOUT" ||
-		response?.error?.message === "WebSocket not connected"
-	);
+/** A busy server can miss the deadline: asks again before the page shows nothing. */
+async function askAgain<T>(method: string, params: unknown): Promise<RpcResponse<T>> {
+	let response = await sendRpc<T>(method, params, { waitForConnection: true });
+	for (let attempt = 1; attempt < MAX_ATTEMPTS && response.error?.code === "TIMEOUT"; attempt++) {
+		response = await sendRpc<T>(method, params, { waitForConnection: true });
+	}
+	return response;
 }
 
 export function initAgents(container: HTMLElement, subPath?: string | null): void {
@@ -300,20 +300,9 @@ function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	// Load soul: for edits fetch the agent's soul, for new agents fetch main's soul as default
 	useEffect(() => {
 		const agentId = isEdit ? agent?.id : "main";
-		let attempts = 0;
-		function load(): void {
-			sendRpc("agents.identity.get", { agent_id: agentId }).then((res) => {
-				if (isRetryableRpcFailure(res) && attempts < WS_RETRY_LIMIT) {
-					attempts += 1;
-					window.setTimeout(load, WS_RETRY_DELAY_MS);
-					return;
-				}
-				if (res?.ok && (res.payload as { soul?: string })?.soul) {
-					setSoul((res.payload as { soul: string }).soul);
-				}
-			});
-		}
-		load();
+		askAgain<{ soul?: string }>("agents.identity.get", { agent_id: agentId }).then((res) => {
+			if (res.payload?.soul) setSoul(res.payload.soul);
+		});
 	}, [isEdit, agent?.id]);
 
 	// Fetch available MCP servers
@@ -1151,59 +1140,28 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 
 	function fetchAgents(): void {
 		setIsLoading(true);
-		let attempts = 0;
-		function load(): void {
-			sendRpc("agents.list", {}).then((res) => {
-				if (isRetryableRpcFailure(res) && attempts < WS_RETRY_LIMIT) {
-					attempts += 1;
-					window.setTimeout(load, WS_RETRY_DELAY_MS);
-					return;
-				}
-				setIsLoading(false);
-				if (res?.ok) {
-					const parsed = parseAgentsListPayload(res.payload as Parameters<typeof parseAgentsListPayload>[0]);
-					setDefaultId(parsed.defaultId);
-					setAgents(parsed.agents.map((a) => ({ ...a, id: a.id || "", name: a.name || a.id || "" }) as AgentPersona));
-				} else {
-					setError(res?.error?.message || t("common:errors.agentsLoadFailed"));
-				}
-			});
-		}
-		load();
+		askAgain("agents.list", {}).then((res) => {
+			setIsLoading(false);
+			if (res?.ok) {
+				const parsed = parseAgentsListPayload(res.payload as Parameters<typeof parseAgentsListPayload>[0]);
+				setDefaultId(parsed.defaultId);
+				setAgents(parsed.agents.map((a) => ({ ...a, id: a.id || "", name: a.name || a.id || "" }) as AgentPersona));
+			} else {
+				setError(res?.error?.message || t("common:errors.agentsLoadFailed"));
+			}
+		});
 	}
 
 	function fetchConfigPresets(): void {
-		let attempts = 0;
-		function load(): void {
-			sendRpc("agents.presets_list", {}).then((res) => {
-				if (isRetryableRpcFailure(res) && attempts < WS_RETRY_LIMIT) {
-					attempts += 1;
-					window.setTimeout(load, WS_RETRY_DELAY_MS);
-					return;
-				}
-				if (res?.ok && (res.payload as { presets?: ConfigPreset[] })?.presets) {
-					setConfigPresets((res.payload as { presets: ConfigPreset[] }).presets);
-				}
-			});
-		}
-		load();
+		askAgain<{ presets?: ConfigPreset[] }>("agents.presets_list", {}).then((res) => {
+			if (res.payload?.presets) setConfigPresets(res.payload.presets);
+		});
 	}
 
 	function fetchModes(): void {
-		let attempts = 0;
-		function load(): void {
-			sendRpc("modes.list", {}).then((res) => {
-				if (isRetryableRpcFailure(res) && attempts < WS_RETRY_LIMIT) {
-					attempts += 1;
-					window.setTimeout(load, WS_RETRY_DELAY_MS);
-					return;
-				}
-				if (res?.ok) {
-					setModes(parseModesPayload(res.payload));
-				}
-			});
-		}
-		load();
+		askAgain("modes.list", {}).then((res) => {
+			if (res.ok) setModes(parseModesPayload(res.payload));
+		});
 	}
 
 	useEffect(() => {

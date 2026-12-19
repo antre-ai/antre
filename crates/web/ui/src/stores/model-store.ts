@@ -53,7 +53,14 @@ export function parseReasoningSuffix(modelId: string): ReasoningSuffix {
 
 // ── Methods ──────────────────────────────────────────────────
 
-/** Replace the full model list (e.g. after fetch or bootstrap). */
+/** The list that came with the page. The answer of `models.list` wins, before or after it. */
+export function seed(arr: ModelInfo[]): void {
+	if (loaded.value) return;
+	models.value = arr;
+	loaded.value = true;
+}
+
+/** Replace the full model list, and drop the answer of a fetch under way. */
 export function setAll(arr: ModelInfo[]): void {
 	modelListGeneration++;
 	models.value = arr || [];
@@ -111,6 +118,7 @@ export const modelStore = {
 	supportsReasoning,
 	effectiveModelId,
 	parseReasoningSuffix,
+	seed,
 	setAll,
 	fetch,
 	select,

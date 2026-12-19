@@ -6,8 +6,6 @@ import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
-import { connected } from "../signals";
-import type { RpcResponse } from "../types/rpc";
 import { showToast } from "../ui";
 
 export type LearningTarget = { kind: "skill"; name: string; file: string } | { kind: "memory"; file: string };
@@ -113,21 +111,8 @@ export const learningRevision = signal(0);
 
 export class LearningRpcError extends Error {}
 
-/** Views mount before the WebSocket is up on a direct page load. */
-function whenConnected(): Promise<void> {
-	if (connected.value) return Promise.resolve();
-	return new Promise((resolve) => {
-		const stop = connected.subscribe((isConnected) => {
-			if (!isConnected) return;
-			queueMicrotask(() => stop());
-			resolve();
-		});
-	});
-}
-
 async function call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
-	await whenConnected();
-	const res = (await sendRpc(method, params)) as RpcResponse<T>;
+	const res = await sendRpc<T>(method, params, { waitForConnection: true });
 	if (!res?.ok) {
 		// The guard's reasons only exist in the server message.
 		const message = res?.error?.serverMessage || res?.error?.message || t("learning:errors.generic");
@@ -196,10 +181,13 @@ export async function refreshLearningStatus(): Promise<void> {
 
 let started = false;
 
-/** Listen for learning events once; call after the WebSocket subscribes. */
+/** Follows the learning events. Call after each (re)connection: the open views reload, they may have missed some. */
 export function startLearningNotifications(): void {
 	void refreshLearningStatus();
-	if (started) return;
+	if (started) {
+		learningRevision.value++;
+		return;
+	}
 	started = true;
 	onEvent("learning", () => {
 		learningRevision.value++;

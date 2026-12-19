@@ -30,6 +30,7 @@ import { initWebhooks, teardownWebhooks } from "./WebhooksPage";
 // ── Section components (extracted into ./sections/) ──────
 
 import { RichText } from "../components/RichText";
+import { connected } from "../signals";
 import type { SectionItem } from "./sections/_shared";
 import {
 	activeSection,
@@ -436,8 +437,8 @@ function PageSection({ initFn, teardownFn, subPath }: PageSectionProps): VNode {
 
 function SettingsPage(): VNode {
 	useEffect(() => {
-		fetchIdentity();
-	}, []);
+		if (connected.value) fetchIdentity();
+	}, [connected.value]);
 
 	const section = activeSection.value;
 	const subPath = activeSubPath.value;

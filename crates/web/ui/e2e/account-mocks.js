@@ -49,13 +49,15 @@ const CHOICES = { providers: { "kimi-code": { automatic: "rotate", accounts: [ch
 
 /**
  * Answer the RPCs named in `handlers` (a payload, or a function of the params;
- * `{ __error }` refuses). Returns the calls made to them, in order.
+ * `{ __error }` refuses). `connectAfterMs` opens the socket that late. Returns the
+ * calls made to them, in order.
  */
-async function mockRpcs(page, handlers) {
+async function mockRpcs(page, handlers, { connectAfterMs = 0 } = {}) {
 	const calls = [];
 	let socket = null;
 	const answers = { "models.list": MODELS, "providers.accounts.choices": CHOICES, ...handlers };
-	await page.routeWebSocket("**/ws/chat", (ws) => {
+	await page.routeWebSocket("**/ws/chat", async (ws) => {
+		if (connectAfterMs) await new Promise((resolve) => setTimeout(resolve, connectAfterMs));
 		socket = ws;
 		const server = ws.connectToServer();
 		ws.onMessage((message) => {

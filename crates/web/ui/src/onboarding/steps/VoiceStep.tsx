@@ -21,11 +21,6 @@ import {
 import { ErrorPanel, ensureWsConnected } from "../shared";
 import type { IdentityInfo } from "../types";
 
-// ── Constants ───────────────────────────────────────────────
-
-const WS_RETRY_LIMIT = 75;
-const WS_RETRY_DELAY_MS = 200;
-
 // ── Types ───────────────────────────────────────────────────
 
 interface VoiceProvider {
@@ -282,49 +277,22 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 	const [activeRecorder, setActiveRecorder] = useState<MediaRecorder | null>(null);
 	const [enableSaving, setEnableSaving] = useState(false);
 
-	function fetchProviders(): Promise<unknown> {
-		return (fetchVoiceProviders() as Promise<{ ok?: boolean; payload?: VoiceProviders }>).then((res) => {
-			if (res?.ok) {
-				setAllProviders(res.payload || { tts: [], stt: [] });
-			}
-			return res;
+	/** False when the server has no voice, or did not answer. */
+	function fetchProviders(): Promise<boolean> {
+		return fetchVoiceProviders<VoiceProviders>().then((res) => {
+			if (res.ok) setAllProviders(res.payload || { tts: [], stt: [] });
+			return res.ok;
 		});
 	}
 
 	useEffect(() => {
 		let cancelled = false;
-		let attempts = 0;
-
-		function load(): void {
+		ensureWsConnected();
+		fetchProviders().then((hasVoice) => {
 			if (cancelled) return;
-			(
-				fetchVoiceProviders() as Promise<{
-					ok?: boolean;
-					payload?: VoiceProviders;
-					error?: { code?: string; message?: string };
-				}>
-			).then((res) => {
-				if (cancelled) return;
-				if (res?.ok) {
-					setAllProviders(res.payload || { tts: [], stt: [] });
-					setLoading(false);
-					return;
-				}
-				if (
-					(res?.error?.code === "UNAVAILABLE" || res?.error?.message === "WebSocket not connected") &&
-					attempts < WS_RETRY_LIMIT
-				) {
-					attempts += 1;
-					ensureWsConnected();
-					window.setTimeout(load, WS_RETRY_DELAY_MS);
-					return;
-				}
-				// Voice not compiled -> skip
-				onNext();
-			});
-		}
-
-		load();
+			if (hasVoice) setLoading(false);
+			else onNext();
+		});
 		return () => {
 			cancelled = true;
 		};

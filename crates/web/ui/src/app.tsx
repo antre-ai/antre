@@ -491,8 +491,9 @@ function showBranchBanner(branch: string | null): void {
 }
 
 function applyModels(models: ModelEntry[]): void {
+	if (modelStore.loaded.value) return;
 	const arr = models || [];
-	modelStore.setAll(arr as never[]);
+	modelStore.seed(arr as never[]);
 	// Dual-write to state.js for backward compat
 	S.setModels(arr);
 	if (arr.length === 0) return;

@@ -6,6 +6,8 @@ import type { RpcResponse, SessionTokens } from "./types";
 export let ws: WebSocket | null = null;
 export let reqId = 0;
 export let connected = false;
+/** Stays true when the connection is lost. */
+export let hasConnected = false;
 export let subscribed = false;
 export let reconnectDelay = 1000;
 export const pending: Record<string, (value: RpcResponse) => void> = {};
@@ -121,6 +123,7 @@ export function setReqId(v: number): void {
 }
 export function setConnected(v: boolean): void {
 	connected = v;
+	hasConnected ||= v;
 	sig.connected.value = v;
 }
 export function setSubscribed(v: boolean): void {

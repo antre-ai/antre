@@ -15,9 +15,6 @@ import { HermesImportSection } from "../../pages/sections/HermesImportSection";
 import { OpenClawImportSection } from "../../pages/sections/OpenClawImportSection";
 import { ensureWsConnected } from "../shared";
 
-const WS_RETRY_LIMIT = 75;
-const WS_RETRY_DELAY_MS = 200;
-
 interface ImportTabDef {
 	id: string;
 	label: string;
@@ -105,36 +102,15 @@ export function ImportStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 	const [wsReady, setWsReady] = useState(false);
 	const [badges, setBadges] = useState<Record<string, number>>({});
 
-	// Ensure WS is connected with retry before showing import sections
+	// The import sections call the server as soon as they are drawn.
 	useEffect(() => {
 		let cancelled = false;
-		let attempts = 0;
-		let timer: ReturnType<typeof setTimeout> | null = null;
-
-		function tryConnect(): void {
-			if (cancelled) return;
-			ensureWsConnected();
-			(sendRpc("openclaw.scan", {}) as Promise<{ ok?: boolean; error?: { code?: string; message?: string } }>).then(
-				(res) => {
-					if (cancelled) return;
-					if (res?.ok || (res?.error?.code !== "UNAVAILABLE" && res?.error?.message !== "WebSocket not connected")) {
-						setWsReady(true);
-						return;
-					}
-					if (attempts < WS_RETRY_LIMIT) {
-						attempts += 1;
-						timer = setTimeout(tryConnect, WS_RETRY_DELAY_MS);
-					} else {
-						setWsReady(true);
-					}
-				},
-			);
-		}
-
-		tryConnect();
+		ensureWsConnected();
+		sendRpc("openclaw.scan", {}, { waitForConnection: true }).then(() => {
+			if (!cancelled) setWsReady(true);
+		});
 		return () => {
 			cancelled = true;
-			if (timer) clearTimeout(timer);
 		};
 	}, []);
 

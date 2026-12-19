@@ -176,6 +176,25 @@ The codebase enforces strict TypeScript with zero tolerance for `any`:
 - **`ChannelType` enum** for channel type comparisons (no raw strings)
 - **`targetValue(e)` / `targetChecked(e)`** helpers eliminate `(e.target as HTMLInputElement).value` casts
 
+## Calls to the Server
+
+`sendRpc(method, params)` resolves with `{ ok, payload, error }` and never
+rejects. It handles the connection, so a page asks for its data when it mounts,
+with no check and no retry:
+
+- **Before the first connection**, the call waits for it. A page opened by its
+  address is drawn before the socket is open.
+- **After a connection was lost**, the call fails at once with `UNAVAILABLE`:
+  the composer keeps the message instead of sending it later.
+- **With `{ waitForConnection: true }`**, it waits for the next connection too.
+  This is for a page that has nothing to show without the answer.
+
+Every call settles within its timeout: `timeoutMs`, else `server.rpc_timeout_ms`,
+else 5 seconds. The wait for the connection counts.
+
+A page that must not miss what changed while the connection was down reads the
+`connected` signal and asks again when it comes back.
+
 ## Shared Component Library
 
 The component library is `components/ui/`: see [Design System](design-system.md)
