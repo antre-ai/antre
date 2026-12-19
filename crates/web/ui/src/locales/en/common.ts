@@ -107,6 +107,7 @@ export default {
 		details: "Details",
 		folded: "folded",
 		unfolded: "unfolded",
+		nameAndValue: "{{name}}: {{value}}",
 		newTab: "Opens in a new tab",
 	},
 	errors: {

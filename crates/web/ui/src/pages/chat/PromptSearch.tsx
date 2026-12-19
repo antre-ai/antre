@@ -5,7 +5,7 @@
 // again moves to the next older match, Escape closes.
 
 import { signal } from "@preact/signals";
-import type { VNode } from "preact";
+import type { RefObject, VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { OptionList } from "../../components/ui/OptionList";
 import { Popover } from "../../components/ui/Popover";
@@ -13,8 +13,10 @@ import { t } from "../../i18n";
 import * as S from "../../state";
 
 const MAX_MATCHES = 20;
-/** A prompt may be pages long: the list shows how it starts. */
-const SHOWN_LENGTH = 90;
+/** How much of a prompt every row shows, also on a phone. */
+const ALWAYS_SHOWN = 40;
+/** What stands before the words found further in a prompt. */
+const LEAD = 20;
 
 /** What is searched, while the search is open. */
 const promptQuery = signal<string | null>(null);
@@ -69,27 +71,32 @@ function onListKey(event: KeyboardEvent): void {
 	event.target?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
 }
 
-function firstWords(prompt: string): string {
+/** The prompt on one line, which the row cuts. It starts a few words before what was searched when that comes late. */
+export function promptLine(prompt: string, query: string): string {
 	const line = prompt.replace(/\s+/g, " ").trim();
-	return line.length > SHOWN_LENGTH ? `${line.slice(0, SHOWN_LENGTH)}…` : line;
+	const needle = query.replace(/\s+/g, " ").trim().toLowerCase();
+	const found = line.toLowerCase().indexOf(needle);
+	if (found <= LEAD || found + needle.length <= ALWAYS_SHOWN) return line;
+	const word = line.indexOf(" ", found - LEAD) + 1;
+	return `…${line.slice(word > 0 && word <= found ? word : found)}`;
 }
 
 interface PromptOptionsProps {
+	box: RefObject<HTMLDivElement | null>;
 	query: string;
 	close: () => void;
 }
 
-function PromptOptions({ query, close }: PromptOptionsProps): VNode {
-	const box = useRef<HTMLDivElement>(null);
+function PromptOptions({ box, query, close }: PromptOptionsProps): VNode {
 	// A key opened the search: there is a keyboard, also where the list would spare the one of a phone.
 	useLayoutEffect(() => box.current?.querySelector("input")?.focus({ preventScroll: true }), []);
 	const matches = matchingPrompts(S.chatHistory, query);
 	return (
-		<div ref={box} className="contents">
+		<div ref={box} className="prompt-search">
 			<OptionList
 				label={t("chat:a11y.promptSearchResults")}
 				searchLabel={t("chat:a11y.promptSearch")}
-				options={matches.map((prompt) => ({ value: prompt, label: firstWords(prompt) }))}
+				options={matches.map((prompt) => ({ value: prompt, label: promptLine(prompt, query) }))}
 				onSearch={(next) => {
 					promptQuery.value = next;
 				}}
@@ -107,14 +114,22 @@ function PromptOptions({ query, close }: PromptOptionsProps): VNode {
 interface PromptSearchProps {
 	/** The text of the composer, which gets the focus back. */
 	field: HTMLTextAreaElement;
+	/** The whole composer, which the list must not cover. */
+	anchor: HTMLElement;
 }
 
-export function PromptSearch({ field }: PromptSearchProps): VNode | null {
+export function PromptSearch({ field, anchor }: PromptSearchProps): VNode | null {
+	const box = useRef<HTMLDivElement>(null);
 	const query = promptQuery.value;
 	if (query === null) return null;
+	const onClose = (): void => {
+		// The composer itself cannot take the focus that the popover gives back.
+		if (box.current?.contains(document.activeElement)) field.focus({ preventScroll: true });
+		closePromptSearch();
+	};
 	return (
-		<Popover anchor={field} label={t("chat:a11y.promptSearch")} matchWidth onClose={closePromptSearch}>
-			{(close) => <PromptOptions query={query} close={close} />}
+		<Popover anchor={anchor} label={t("chat:a11y.promptSearch")} matchWidth onClose={onClose}>
+			{(close) => <PromptOptions box={box} query={query} close={close} />}
 		</Popover>
 	);
 }

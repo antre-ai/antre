@@ -68,7 +68,7 @@ export function PermissionModePicker({ iconOnly }: PermissionModePickerProps) {
 			chip={mode === "bypass" ? "warn" : "default"}
 			icon="shield"
 			iconOnly={iconOnly}
-			label={`${chatT("permissions.label")}: ${label}`}
+			label={chatT("common:labels.nameAndValue", { name: chatT("permissions.label"), value: label })}
 			getMenu={() => permissionMenu(session.key, mode)}
 		>
 			{label}

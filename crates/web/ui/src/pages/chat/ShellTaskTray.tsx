@@ -10,6 +10,7 @@ import { CodeBlock } from "../../components/ui/CodeBlock";
 import { Dialog } from "../../components/ui/Dialog";
 import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
+import { Loading } from "../../components/ui/States";
 import { useTranslation } from "../../i18n";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
@@ -57,7 +58,9 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 	const [task, setTask] = useState<ShellTask | null>(
 		() => shellTasks.value.find((entry) => entry.id === taskId) ?? null,
 	);
-	const [text, setText] = useState("");
+	/** Null until the server has answered once: only then can it be empty. */
+	const [text, setText] = useState<string | null>(null);
+	const [failed, setFailed] = useState(false);
 	const [skipped, setSkipped] = useState(0);
 	const next = useRef(0);
 	const outputRef = useRef<HTMLDivElement>(null);
@@ -66,11 +69,13 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 		let timer = 0;
 		const load = async () => {
 			const slice = await fetchShellOutput(taskId, next.current);
-			if (!(alive && slice)) return;
+			if (!alive) return;
+			setFailed(slice === null);
+			if (!slice) return;
 			if (slice.skipped && next.current === 0) setSkipped(slice.skipped);
 			next.current = slice.next;
 			setTask(slice.task);
-			if (slice.output) setText((before) => (before + slice.output).slice(-MAX_SHOWN_CHARS));
+			setText((before) => ((before ?? "") + slice.output).slice(-MAX_SHOWN_CHARS));
 			if (slice.task.status !== "running" && timer) {
 				window.clearInterval(timer);
 				timer = 0;
@@ -88,7 +93,7 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 		if (output) output.scrollTop = output.scrollHeight;
 	}, [text]);
 	const ended = !!task && task.status !== "running";
-	const nothing = ended ? "shellTasks.emptyOutput" : task ? "shellTasks.noOutput" : "shellTasks.loading";
+	const nothing = ended ? "shellTasks.emptyOutput" : "shellTasks.noOutput";
 	return (
 		<Dialog
 			open
@@ -108,17 +113,28 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 				/>
 			) : null}
 			{skipped > 0 ? <div className="text-xs text-ink-muted">{t("shellTasks.skipped")}</div> : null}
-			<div ref={outputRef}>
-				<CodeBlock
-					label={t("shellTasks.output")}
-					text={text || t(nothing)}
-					showLabel
-					wrap
-					copy={text !== ""}
-					className="max-h-[60dvh]"
-					data-testid="shell-task-output"
-				/>
-			</div>
+			{failed ? (
+				<Notice compact tone="error">
+					{t("shellTasks.outputFailed")}
+				</Notice>
+			) : null}
+			{text === null ? (
+				failed ? null : (
+					<Loading label={t("shellTasks.loading")} />
+				)
+			) : (
+				<div ref={outputRef}>
+					<CodeBlock
+						label={t("shellTasks.output")}
+						text={text || t(nothing)}
+						showLabel
+						wrap
+						copy={text !== ""}
+						className="max-h-[60dvh]"
+						data-testid="shell-task-output"
+					/>
+				</div>
+			)}
 			{task?.error ? <Notice tone="error">{task.error}</Notice> : null}
 		</Dialog>
 	);

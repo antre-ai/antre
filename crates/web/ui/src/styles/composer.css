@@ -1,7 +1,8 @@
 @layer components {
   /* Chat header */
 
-  /* Nothing in it wraps or covers its neighbour: the branch and the project give way first, the session's name last. */
+  /* Nothing in it wraps or covers its neighbour: `useHeaderStep` takes texts away until each name has its `--room`,
+     then the names grow to their text with what is left. */
   .chat-toolbar {
     flex: none;
     display: flex;
@@ -14,16 +15,22 @@
   }
 
   .chat-toolbar > * { flex: none; display: flex; align-items: center; min-width: 0; }
-  .chat-toolbar > #sessionNameMount { flex: 0 0.05 auto; overflow: hidden; }
-  .chat-toolbar > #permissionModeMount { flex: none; }
-  .chat-toolbar--filled > #permissionModeMount { max-width: 170px; }
-  .chat-toolbar > #modStatusMount { flex: 0 3 auto; overflow: hidden; }
-  .chat-toolbar > #gitStatusMount { flex: 0 3 auto; max-width: 240px; }
-  .chat-toolbar > .chat-toolbar__project { flex: 0 3 auto; max-width: 200px; }
+  .chat-toolbar > :is(#sessionNameMount, #modStatusMount, #gitStatusMount, .chat-toolbar__project) {
+    --room: 180px;
+    flex: 100 1 var(--room);
+    max-width: max-content;
+  }
+
+  .chat-toolbar > #sessionNameMount { --room: 260px; }
+  .chat-toolbar > :is(#sessionNameMount, #modStatusMount) { overflow: hidden; }
   .chat-toolbar > .chat-toolbar__project:has(> .an-chip--icon) { flex: none; }
   .chat-toolbar > #sessionHeaderToolbarMount { gap: 6px; }
   .chat-toolbar > :empty { display: none; }
   .chat-toolbar > .chat-toolbar__space { flex: 1; display: block; }
+
+  /* While it is measured, it is as wide as what keeps every part readable. */
+  .chat-toolbar.is-measured { width: max-content; }
+  .chat-toolbar.is-measured > :is(#sessionNameMount, #modStatusMount, #gitStatusMount, .chat-toolbar__project) { max-width: var(--room); }
 
   .chat-toolbar--tight { gap: var(--space-1); }
   .chat-toolbar--tight > #gitStatusMount { flex: none; }
@@ -153,9 +160,23 @@
   }
 
   .composer-dock:empty { display: none; }
-  /* A long form scrolls: the composer below stays on the screen. */
-  .chat-column > .composer-dock { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
   .composer-dock > * { flex: none; }
+
+  /* Without room for all of it, what waits for an answer scrolls: the composer stays on the screen, and so do the
+     buttons of each card in view. */
+  .chat-column > .chat-requests { flex: 0 1 auto; min-height: 0; overflow-y: auto; scroll-padding-bottom: 8rem; }
+
+  .chat-requests .an-card__foot {
+    position: sticky;
+    bottom: 0;
+    /* Its margin stays in the card: buttons never cover the title and the start of what they answer. At the sides
+       and below, the frame of the card shows. */
+    margin: 8rem 1px 1px;
+    border-radius: 0 0 calc(var(--corner-l) - 2px) calc(var(--corner-l) - 2px);
+    background: var(--raised);
+  }
+
+  .chat-requests .an-card__body { margin-bottom: -8rem; }
 
   /* Composer */
 
@@ -254,6 +275,9 @@
 
   .composer-settings__models { max-height: 40dvh; }
 
+  .prompt-search { display: contents; }
+  .prompt-search [role="option"] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   /* The name gives way before the effort. */
   .composer-settings-chip__text { display: flex; white-space: nowrap; }
   .composer-settings-chip__text > span { flex: none; }
@@ -305,7 +329,7 @@
     padding-left: var(--space-1);
   }
 
-  .dictation > fieldset { flex: 1; }
+  .dictation > fieldset { flex: 1; flex-wrap: wrap; }
 
   .dictation__time {
     display: flex;

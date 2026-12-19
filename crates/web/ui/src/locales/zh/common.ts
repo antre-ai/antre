@@ -102,6 +102,7 @@ export default {
 		details: "详细信息",
 		folded: "已折叠",
 		unfolded: "已展开",
+		nameAndValue: "{{name}}：{{value}}",
 		newTab: "在新标签页中打开",
 	},
 	sidebar: {

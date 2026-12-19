@@ -74,6 +74,53 @@ test.describe("Background tasks", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the transcript of a long task is read without its description in the way", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+		const description = `Read every change.\n\n${Array.from({ length: 40 }, (_, index) => `${index + 1}. Check it.`).join("\n")}`;
+		const failed = task({ status: "failed", task: description, error: "The quota is reached." });
+		await page.evaluate(
+			(detail) => {
+				const { state } = window.__antre_modules;
+				const send = state.ws.send.bind(state.ws);
+				window.__isDown = true;
+				window.__transcriptQuestions = 0;
+				state.ws.send = (raw) => {
+					const { id, method } = JSON.parse(raw);
+					if (method !== "delegation.get") return send(raw);
+					const resolve = state.pending[id];
+					delete state.pending[id];
+					window.__transcriptQuestions += 1;
+					resolve(
+						window.__isDown
+							? { ok: false, error: { code: "INTERNAL", message: "down" } }
+							: { ok: true, payload: detail },
+					);
+				};
+			},
+			{ task: failed, transcript: [{ kind: "text", text: "Two changes so far.", seq: 1, atMs: 1 }] },
+		);
+		await emitTaskUpdate(page, failed);
+		await page.getByTestId("delegation-tray").getByRole("button").first().click();
+		await page.locator('[data-task-id="e2e-task-1"]').getByRole("button", { name: "Déroulé", exact: true }).click();
+
+		const dialog = page.getByRole("dialog", { name: "Déroulé", exact: true });
+		await expect(dialog.getByRole("alert")).toHaveText("Impossible de charger le déroulé. Nouvel essai en cours…");
+		// A server in trouble is asked again after a pause.
+		expect(await page.evaluate(() => window.__transcriptQuestions)).toBe(1);
+		await page.evaluate(() => {
+			window.__isDown = false;
+		});
+		await expect(dialog.getByText("Two changes so far.", { exact: true })).toBeInViewport({ ratio: 1 });
+		await expect(dialog.getByText("Impossible de charger", { exact: false })).toHaveCount(0);
+		await expect(dialog.getByText("Échec", { exact: true })).toBeVisible();
+		const described = dialog.getByRole("group", { name: "Tâche", exact: true });
+		expect(await described.textContent()).toContain("Read every change.\n\n1. Check it.\n2. Check it.");
+		expect((await described.boundingBox()).height).toBeLessThan(130);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a long task description does not push the chat off screen", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);

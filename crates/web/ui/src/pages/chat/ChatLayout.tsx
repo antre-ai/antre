@@ -21,6 +21,7 @@ import { Composer } from "./Composer";
 import { ContextDialogs } from "./ContextDialogs";
 import { ChatWidthToggle } from "./chat-width";
 import { EditDialog } from "./EditDialog";
+import { useHeaderStep } from "./header-room";
 import { PermissionModePicker } from "./PermissionModePicker";
 import { ProjectPicker, projectMenuItem } from "./pickers/ProjectPicker";
 import { SandboxImagePicker, SandboxToggle, sandboxImageMenuItem } from "./pickers/SandboxControls";
@@ -28,14 +29,14 @@ import { QueueTray } from "./QueueTray";
 import { QuestionDock } from "./questions/QuestionDock";
 import { SessionWork } from "./SessionWork";
 
-/** Under these widths of the header its chips lose their text: the less useful first. */
-const ROOM_FOR_PLACES = 900;
-/** A project brings its own name and the one of its branch. */
-const ROOM_FOR_IMAGE_WITH_PROJECT = 1400;
-const ROOM_FOR_RUN_PLACE_WITH_PROJECT = 1100;
-const ROOM_FOR_STATES = 760;
-/** Under this one, as on a phone, the choices of the place are in the menu of the session. */
-const ROOM_FOR_PLACE_CHIPS = 480;
+/**
+ * What the header gives up without room, the less useful first. `places` moves the choices of the place to the menu
+ * of the session, as on a phone.
+ */
+type HeaderText = "image" | "project" | "runPlace" | "mode" | "places";
+const GIVEN_UP: HeaderText[] = ["image", "project", "runPlace", "mode", "places"];
+/** The name of a project says more than that there is none. */
+const GIVEN_UP_IN_A_PROJECT: HeaderText[] = ["image", "runPlace", "project", "mode", "places"];
 /** The reading width and the margins of the thread: a narrower column has no other width to offer. */
 const ROOM_FOR_WIDTH_TOGGLE = 800;
 
@@ -46,12 +47,10 @@ interface ToolbarProps {
 function Toolbar({ menuItems }: ToolbarProps): VNode {
 	const { t } = useTranslation("chat");
 	const bar = useRef<HTMLDivElement>(null);
-	const hasProject = sessionProjectId.value !== "";
-	const cutsPlaces = useNarrow(bar, ROOM_FOR_PLACES);
-	const cutsImage = useNarrow(bar, hasProject ? ROOM_FOR_IMAGE_WITH_PROJECT : ROOM_FOR_PLACES);
-	const cutsRunPlace = useNarrow(bar, hasProject ? ROOM_FOR_RUN_PLACE_WITH_PROJECT : ROOM_FOR_STATES);
-	const cutsStates = useNarrow(bar, ROOM_FOR_STATES);
-	const isCrowded = useNarrow(bar, ROOM_FOR_PLACE_CHIPS);
+	const order = sessionProjectId.value ? GIVEN_UP_IN_A_PROJECT : GIVEN_UP;
+	const step = useHeaderStep(bar, order.length);
+	const cuts = (text: HeaderText): boolean => order.indexOf(text) < step;
+	const isCrowded = cuts("places");
 	const hasOneWidth = useNarrow(bar, ROOM_FOR_WIDTH_TOGGLE);
 	const [nameMount, setNameMount] = useState<HTMLElement | null>(null);
 	const [selectorsMount, setSelectorsMount] = useState<HTMLElement | null>(null);
@@ -64,8 +63,7 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			ref={bar}
 			className={classNames(
 				"chat-toolbar",
-				hasProject && cutsImage && "chat-toolbar--filled",
-				cutsStates && "chat-toolbar--tight",
+				cuts("mode") && "chat-toolbar--tight",
 				isCrowded && "chat-toolbar--crowded",
 			)}
 		>
@@ -85,18 +83,18 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			</div>
 			<div id="sessionNameMount" ref={setNameMount} />
 			<div id="permissionModeMount">
-				<PermissionModePicker iconOnly={cutsStates} />
+				<PermissionModePicker iconOnly={cuts("mode")} />
 			</div>
 			<div className="chat-toolbar__space" />
 			<div className="chat-toolbar__project">
-				<ProjectPicker iconOnly={cutsPlaces} />
+				<ProjectPicker iconOnly={cuts("project")} />
 			</div>
 			<div id="canvasToggleMount" />
 			<div id="gitStatusMount" />
 			<div id="modStatusMount" />
-			<SandboxToggle iconOnly={cutsRunPlace} />
+			<SandboxToggle iconOnly={cuts("runPlace")} />
 			<div className="chat-toolbar__image">
-				<SandboxImagePicker iconOnly={cutsImage} />
+				<SandboxImagePicker iconOnly={cuts("image")} />
 			</div>
 			{hasOneWidth ? null : <ChatWidthToggle />}
 			<div id="panesToggleMount" />
@@ -105,7 +103,7 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			<SessionHeader
 				nameMount={nameMount}
 				selectorsMount={selectorsMount}
-				nodeIconOnly={cutsRunPlace}
+				nodeIconOnly={cuts("runPlace")}
 				extraMenuItems={allMenuItems}
 			/>
 		</div>
@@ -131,8 +129,10 @@ export function ChatLayout({ menuItems, onSend, onSendClick }: ChatLayoutProps):
 				<div id="sessionWorkMount" className="session-work">
 					<SessionWork />
 				</div>
-				<ApprovalDock />
-				<QuestionDock />
+				<div className="chat-requests">
+					<ApprovalDock />
+					<QuestionDock />
+				</div>
 				<QueueTray />
 				<Composer onSend={onSend} onSendClick={onSendClick} />
 			</DropArea>

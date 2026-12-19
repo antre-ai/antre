@@ -209,6 +209,44 @@ test.describe("Voice notes in the composer", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("on a phone a transcribed note keeps each of its texts on one line", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await liveStream(page);
+		await fakeMicrophone(page);
+		await mockUpload(page, "unused clip transcript");
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await mockVoiceRpc(page);
+		const mic = page.getByRole("button", { name: "Dictée", exact: true });
+		await expect(mic).toHaveAttribute("data-setup", "");
+		await mic.click();
+		await keepRecording(page, 1500);
+		await mic.press("Enter");
+		await expect(page.locator("#chatInput")).toHaveValue("hello from live");
+
+		const note = page.getByRole("group", { name: "Note vocale", exact: true });
+		const parts = [
+			note.getByRole("status"),
+			note.getByText("Joindre l’enregistrement", { exact: true }),
+			note.getByRole("button", { name: "Retirer l’enregistrement", exact: true }),
+		];
+		await expect(parts[0]).toHaveText("Transcrit\u00a0: modifiez, puis envoyez", { useInnerText: true });
+		for (const part of parts) {
+			await expect(part).toBeInViewport({ ratio: 1 });
+			const lines = await part.evaluate((element) => {
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				return new Set(
+					[...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.bottom)),
+				).size;
+			});
+			expect(lines).toBe(1);
+		}
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a clip is transcribed into the composer and its recording attached on request", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await noLiveStream(page);

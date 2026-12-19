@@ -362,6 +362,68 @@ test.describe("MCP elicitation forms in the web chat", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	for (const viewport of [
+		{ width: 1280, height: 640 },
+		{ width: 390, height: 844 },
+	]) {
+		test(`an approval and a question that wait together keep their buttons at ${viewport.width}px`, async ({
+			page,
+		}) => {
+			const pageErrors = watchPageErrors(page);
+			await page.setViewportSize(viewport);
+			await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+			await navigateAndWait(page, "/chats/main");
+			await waitForWsConnected(page);
+			await waitForChatSessionReady(page);
+			await expectRpcOk(page, "system-event", {
+				event: "exec.approval.requested",
+				payload: {
+					requestId: "req-together",
+					command: "npm run build -- --mode production && npm run deploy --workspace apps/site",
+					sessionKey: "main",
+					expiresAtMs: Date.now() + 90_000,
+					alwaysOptions: ["npm run build", "npm run *", "npm *"],
+					reason: "the command changes files outside the project",
+				},
+			});
+			const names = Array.from({ length: 12 }, (_, index) => `Field ${index + 1}`);
+			await broadcastQuestion(page, {
+				id: "elicit-together",
+				sessionKey: "main",
+				expiresAtMs: Date.now() + 90_000,
+				kind: "elicitation",
+				server: "tickets",
+				message: "Details for the new ticket",
+				schema: {
+					type: "object",
+					properties: Object.fromEntries(names.map((title) => [title, { type: "string", title }])),
+				},
+			});
+			const approval = page.locator('[data-request-id="req-together"]');
+			const question = page.locator('[data-question-id="elicit-together"]');
+			const inView = (locator) => expect(locator).toBeInViewport({ ratio: 1 });
+			await inView(approval.getByRole("button", { name: "Refuser", exact: true }));
+			await inView(approval.getByRole("button", { name: "Autoriser une fois", exact: true }));
+			await inView(approval.locator(".approval-countdown"));
+			// The start of the other one says that there is more below.
+			await inView(question.getByRole("heading"));
+
+			await question.getByRole("textbox", { name: "Field 2", exact: true }).scrollIntoViewIfNeeded();
+			const send = question.getByRole("button", { name: "Envoyer", exact: true });
+			await inView(send);
+			await inView(question.getByRole("timer"));
+			for (const name of ["Field 2", "Field 6", "Field 12"]) {
+				const field = question.getByRole("textbox", { name, exact: true });
+				await field.focus();
+				await field.press("x");
+				const [fieldBox, sendBox] = await Promise.all([field.boundingBox(), send.boundingBox()]);
+				expect(fieldBox.y + fieldBox.height, name).toBeLessThanOrEqual(sendBox.y);
+			}
+			await inView(page.locator("#sendBtn"));
+			expect(pageErrors).toEqual([]);
+		});
+	}
+
 	test("other schemas fall back to a JSON field, and decline is offered", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats/main");

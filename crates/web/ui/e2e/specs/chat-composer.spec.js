@@ -193,6 +193,26 @@ test.describe("Chat composer", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("prompts that start alike show what was searched in them", async ({ page }) => {
+		const start = "Read the whole repository first, then look at the files of the web interface and tell me about";
+		await page.addInitScript(
+			(prompts) => localStorage.setItem("antre-chat-history", JSON.stringify(prompts)),
+			[`${start} the colours of the sidebar`, `${start} the deployment script`, `${start} the Sidebar and its width`],
+		);
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+		await composer(page).focus();
+		await composer(page).press("Control+r");
+		const options = page.getByRole("listbox", { name: "Matching prompts", exact: true }).getByRole("option");
+		await expect(options.first()).toHaveText(`${start} the Sidebar and its width`);
+		await page.getByRole("combobox", { name: "Search prompt history", exact: true }).fill("sidebar");
+		await expect(options).toHaveText(["…tell me about the Sidebar and its width", "…the colours of the sidebar"]);
+		await options.last().click();
+		await expect(composer(page)).toHaveValue(`${start} the colours of the sidebar`);
+		await expect(composer(page)).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
 	for (const viewport of [
 		{ width: 1280, height: 800 },
 		{ width: 390, height: 844 },
@@ -218,16 +238,25 @@ test.describe("Chat composer", () => {
 			const search = page.getByRole("combobox", { name: "Search prompt history", exact: true });
 			await expect(search).toBeFocused();
 			await expect.poll(() => composer(page).boundingBox()).toEqual(before);
-			const prompts = page.getByRole("listbox", { name: "Matching prompts", exact: true });
-			const list = await prompts.boundingBox();
-			expect(list.y).toBeGreaterThanOrEqual(0);
-			expect(list.x).toBeGreaterThanOrEqual(0);
-			expect(list.x + list.width).toBeLessThanOrEqual(viewport.width);
+			const list = page.getByRole("listbox", { name: "Matching prompts", exact: true });
+			const menu = page.locator(".an-menu, .an-sheet").filter({ has: list });
+			const row = await page.locator("#chatComposer").boundingBox();
+			// A phone shows it as a sheet, as it does any list to pick from: at the bottom and as wide as the window.
+			const isSheet = viewport.width < 768;
+			const limits = isSheet ? { width: viewport.width, bottom: viewport.height } : { width: row.width, bottom: row.y };
+			await expect(async () => {
+				const box = await menu.boundingBox();
+				expect(box.y).toBeGreaterThanOrEqual(0);
+				expect(box.x).toBeGreaterThanOrEqual(0);
+				expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+				expect(box.y + box.height).toBeLessThanOrEqual(limits.bottom);
+				expect(box.width).toBeGreaterThanOrEqual(limits.width);
+			}).toPass({ timeout: 5000 });
 
-			const options = prompts.getByRole("option");
+			const options = list.getByRole("option");
 			const heights = await options.evaluateAll((items) => items.map((item) => item.clientHeight));
-			// However long or broken into lines a prompt is, its row is one line, or two on a phone.
-			expect(Math.max(...heights)).toBeLessThanOrEqual(viewport.width < 768 ? 64 : Math.min(...heights));
+			// However long or broken into lines a prompt is, its row is one line.
+			expect(new Set(heights).size).toBe(1);
 			for (let step = 0; step < 15; step += 1) await search.press("Control+r");
 			await expect(search).toHaveAttribute("aria-activedescendant", await options.nth(15).getAttribute("id"));
 			await expect(options.nth(15)).toBeInViewport({ ratio: 1 });

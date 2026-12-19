@@ -207,6 +207,32 @@ test.describe("Context, usage, effort and fast mode", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a limit reset days away is told in days", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+		await mockRpc(page, "usage.cost", {
+			currency: "USD",
+			totalCost: 0,
+			tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			turns: 0,
+			unpricedTurns: 0,
+			models: [],
+			limits: [
+				{
+					provider: "anthropic",
+					kind: "quota",
+					window: "weekly",
+					resetsAtMs: Date.now() + (5 * 24 + 3) * 3_600_000 + 60_000,
+					reportedAtMs: Date.now(),
+					message: "Weekly limit reached",
+				},
+			],
+		});
+		await runSlash(page, "/usage");
+		await expect(page.getByTestId("usage-limit")).toContainText("réinitialisé dans 5j 3h");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("fast mode follows the session and stays hidden without a priority tier", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const on = await expectRpcOk(page, "chat.fast_mode", { sessionKey: "main", enabled: true });

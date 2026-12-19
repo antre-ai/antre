@@ -173,6 +173,21 @@ test.describe("a header without room", () => {
 		await expect(page.getByRole("menuitemradio", { name: "main" })).toBeFocused();
 	});
 
+	for (const [locale, tip] of [
+		["en", "Node: local"],
+		["fr", "Node\u00a0: local"],
+		["zh", "Node：local"],
+	]) {
+		test(`joins the name and the text of an icon as ${locale} does`, async ({ page }) => {
+			await page.addInitScript((tag) => localStorage.setItem("antre-locale", tag), locale);
+			await openGallery(page, "content");
+			await page.getByTestId("Narrow header").getByRole("button", { name: "Node", exact: true }).hover();
+			const shown = page.getByRole("tooltip");
+			await expect(shown).toBeVisible();
+			expect(await shown.textContent()).toBe(tip);
+		});
+	}
+
 	test("follows the width of its box", async ({ page }) => {
 		await openGallery(page, "content");
 		const project = page.getByTestId("Wide header").getByRole("button", { name: "Project: atlas" });

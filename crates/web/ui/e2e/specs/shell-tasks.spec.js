@@ -196,6 +196,47 @@ test.describe("Background commands", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the output is not said to be empty before the server has answered", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const ended = task({ status: "exited", exitCode: 0, finishedAt: 1_780_000_060_000 });
+		await page.evaluate(() => {
+			const { state } = window.__antre_modules;
+			const send = state.ws.send.bind(state.ws);
+			window.__answerOutput = null;
+			state.ws.send = (raw) => {
+				const { id, method } = JSON.parse(raw);
+				if (method !== "shell_tasks.output") return send(raw);
+				window.__answerOutput = (response) => {
+					const resolve = state.pending[id];
+					delete state.pending[id];
+					window.__answerOutput = null;
+					resolve(response);
+				};
+			};
+		});
+		const answer = async (response) => {
+			await page.waitForFunction(() => window.__answerOutput);
+			await page.evaluate((value) => window.__answerOutput(value), response);
+		};
+		await emitTaskUpdate(page, ended);
+		await page.getByRole("button", { name: "1 finished background command", exact: true }).click();
+		await page.getByRole("button", { name: "Output", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
+		const output = dialog.getByTestId("shell-task-output");
+		await expect(dialog.getByText("Loading…", { exact: true })).toBeVisible();
+		await expect(output).toHaveCount(0);
+
+		await answer({ ok: false, error: { code: "INTERNAL", message: "down" } });
+		await expect(dialog.getByRole("alert")).toHaveText("Could not read the output. Trying again…");
+		await expect(output).toHaveCount(0);
+
+		await answer({ ok: true, payload: { task: ended, output: "Finished release\n", next: 17, skipped: 0 } });
+		await expect(output).toContainText("Finished release");
+		await expect(dialog.getByRole("alert")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a long command does not make the thread scroll sideways", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);

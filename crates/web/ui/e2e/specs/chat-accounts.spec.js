@@ -29,6 +29,8 @@ async function openChat(page, handlers = {}, model = KIMI) {
 	await navigateAndWait(page, "/chats/main");
 	await waitForWsConnected(page);
 	await waitForChatSessionReady(page);
+	// A session drawn from the cache is ready before the server's history, which draws the thread again.
+	await page.waitForFunction(() => !window.__antre_stores.sessionStore.refreshInProgressKey.value);
 	await expect(page.locator("#modelComboBtn")).toHaveText(model === KIMI ? "Kimi K3" : "GLM 5.3");
 	return rpc;
 }

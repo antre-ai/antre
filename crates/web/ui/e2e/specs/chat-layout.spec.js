@@ -173,6 +173,59 @@ test.describe("Chat layout — sandbox availability", () => {
 
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("the menu of the image waits for its list, then does not change while it is open", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let images = [{ tag: "ubuntu:24.04", kind: "tool" }];
+		let release;
+		let answered = Promise.resolve();
+		const hold = () => {
+			answered = new Promise((resolve) => {
+				release = resolve;
+			});
+		};
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await page.route("**/api/sandbox/available-backends", (route) =>
+			route.fulfill({ json: { default: "docker", backends: [{ id: "docker", label: "Docker", available: true }] } }),
+		);
+		await page.route("**/api/images/cached", async (route) => {
+			const now = { images };
+			await answered;
+			await route.fulfill({ json: now });
+		});
+		hold();
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForSessionReady(page);
+		const button = page.locator("#sandboxImageBtn");
+		await expect(button).toHaveAccessibleName(/^Image de la sandbox\u00a0: \S/);
+		const menu = page.getByRole("menu");
+		await button.click();
+		await expect(menu).toHaveText("Chargement…");
+		release();
+		await expect(menu.getByRole("menuitemradio", { name: /^ubuntu:24\.04/ })).toBeVisible();
+
+		await page.keyboard.press("End");
+		const last = menu.getByRole("menuitemradio").last();
+		await expect(last).toBeFocused();
+		await page.keyboard.press("Escape");
+		images = [...images, { tag: "debian:13", kind: "tool" }];
+		hold();
+		await button.press("Enter");
+		await page.keyboard.press("End");
+		await expect(last).toBeFocused();
+		const before = await menu.textContent();
+		const arrived = page.waitForResponse("**/api/images/cached");
+		release();
+		await (await arrived).finished();
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+		expect(await menu.textContent()).toBe(before);
+		await expect(last).toBeFocused();
+		await page.keyboard.press("Escape");
+		await button.click();
+		await expect(menu.getByRole("menuitemradio", { name: /^debian:13/ })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
 });
 
 test.describe("Chat layout — no horizontal overflow (#945)", () => {
@@ -254,6 +307,48 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 				await page.setViewportSize({ width, height: 800 });
 				await expectHeaderInOrder(page);
 			}
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("the header gives up a text only when it has no room for it", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+			await page.setViewportSize({ width: 1800, height: 800 });
+			await navigateAndWait(page, "/chats/main");
+			await waitForWsConnected(page);
+			const project = page.locator("#projectComboBtn");
+			await expect(project).toContainText("Header of the conversations");
+			await expect(page.locator("#gitStatusMount button")).toBeVisible();
+			/** The chips without their text, the parts cut short, and the room left between the two sides. */
+			const header = () =>
+				page.evaluate(() => {
+					const bar = document.querySelector(".chat-toolbar");
+					const labels = [...bar.querySelectorAll(".an-chip__label")];
+					return {
+						icons: bar.querySelectorAll(".an-chip--icon").length,
+						cut: labels.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent),
+						room: bar.querySelector(".chat-toolbar__space").getBoundingClientRect().width,
+					};
+				});
+			await expect.poll(header).toMatchObject({ icons: 0, cut: [] });
+
+			let icons = 0;
+			for (const width of [1500, 1300, 1150, 1000, 850]) {
+				await page.setViewportSize({ width, height: 800 });
+				await expectHeaderInOrder(page);
+				const now = await header();
+				expect(now.icons, `at ${width}px`).toBeGreaterThanOrEqual(icons);
+				// Room is left only once a text is gone, and less of it than the longest text takes.
+				if (now.cut.length > 0) expect(now.room, `at ${width}px`).toBeLessThan(20);
+				expect(now.room, `at ${width}px`).toBeLessThan(now.icons > 0 ? 260 : 400);
+				icons = now.icons;
+			}
+			expect(icons).toBeGreaterThan(2);
+			const tip = await project.evaluate((chip) => chip.dataset.tip || chip.title);
+			expect(tip).toBe("Projet\u00a0: Header of the conversations");
+			// What it gave up comes back with the room.
+			await page.setViewportSize({ width: 1800, height: 800 });
+			await expect.poll(header).toMatchObject({ icons: 0, cut: [] });
 			expect(pageErrors).toEqual([]);
 		});
 

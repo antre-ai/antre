@@ -98,6 +98,7 @@ test.describe("Queued messages", () => {
 		expect(layout.rightGap).toBeLessThanOrEqual(2);
 		const first = queuedItem(page, "first queued");
 		await expect(first.getByRole("button", { name: "Remove from the queue" })).toBeVisible();
+		await expect(first.locator(".an-i-clock")).toBeVisible();
 		expect(await rpcCalls(page, "chat.inject_queued")).toEqual([]);
 		expect(await rpcCalls(page, "chat.steer")).toEqual([]);
 		// The run ends and the server replays the oldest message.

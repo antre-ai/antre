@@ -178,6 +178,9 @@ function Toolbar({ label }: { label: string }): VNode {
 			<ChipButton iconOnly={iconOnly} look="warn" icon="shield" popup="menu" label="Permissions: no approval">
 				No approval
 			</ChipButton>
+			<ChipButton iconOnly={iconOnly} icon="server" popup="listbox" label="Node">
+				local
+			</ChipButton>
 		</div>
 	);
 }

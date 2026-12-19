@@ -114,7 +114,7 @@ export function Composer({ onSend, onSendClick }: ComposerProps): VNode {
 					<>
 						<SlashMenu field={field} anchor={box} onSend={onSend} />
 						<FileMentionMenu field={field} anchor={box} />
-						<PromptSearch field={field} />
+						<PromptSearch field={field} anchor={box} />
 					</>
 				) : null}
 			</div>

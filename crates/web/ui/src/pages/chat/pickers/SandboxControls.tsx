@@ -82,23 +82,39 @@ function imageItem({ tag, skill_name, size }: CachedImage, index: number): MenuI
 	};
 }
 
-function sandboxMenu({ backends, images }: SandboxChoices): MenuSpec {
+function sandboxMenu(choices: SandboxChoices | null): MenuSpec {
+	const label = t("chat:sandboxImageTooltip");
+	if (!choices) return { label, items: [{ id: "loading", label: t("common:status.loading"), disabled: true }] };
+	const { backends, images } = choices;
 	const others = images.filter((image) => image.tag !== DEFAULT_IMAGE);
-	return {
-		label: t("chat:sandboxImageTooltip"),
-		items: [...backends.map(backendItem), ...[{ tag: DEFAULT_IMAGE }, ...others].map(imageItem)],
-	};
+	return { label, items: [...backends.map(backendItem), ...[{ tag: DEFAULT_IMAGE }, ...others].map(imageItem)] };
 }
 
-let known: SandboxChoices = { backends: [], images: [] };
+/** Null until the first answer. */
+let known: SandboxChoices | null = null;
+let asked: Promise<void> | null = null;
 
-/** Opens with what was known, then shows what there is now. */
+function refreshChoices(): Promise<void> {
+	asked ??= fetchSandboxChoices()
+		.then((choices) => {
+			known = choices;
+		})
+		.finally(() => {
+			asked = null;
+		});
+	return asked;
+}
+
+/**
+ * Opens with what is known: a list that changes under the pointer or the focus makes one pick the wrong row, so
+ * what the server says meanwhile is for the next opening. Only the loading row gives way to the list.
+ */
 function sandboxMenuOf(button: HTMLElement): MenuSpec {
-	void fetchSandboxChoices().then((choices) => {
-		known = choices;
+	const wasUnknown = !known;
+	void refreshChoices().then(() => {
 		const open = openMenuState.value;
-		const menu = sandboxMenu(choices);
-		if (open?.returnFocus === button && open.label === menu.label) {
+		const menu = sandboxMenu(known);
+		if (wasUnknown && open?.returnFocus === button && open.label === menu.label) {
 			openContextMenu(menu, button, { returnFocus: button });
 		}
 	});
@@ -123,7 +139,6 @@ export function sandboxImageMenuItem(): MenuItem {
 
 export function SandboxImagePicker({ iconOnly }: SandboxChipProps): VNode {
 	const { t: chatT } = useTranslation("chat");
-	const name = chatT("sandboxImageTooltip");
 	if (!sandboxRuntimeAvailable()) {
 		return (
 			<ChipButton
@@ -139,14 +154,17 @@ export function SandboxImagePicker({ iconOnly }: SandboxChipProps): VNode {
 	}
 
 	const image = sandboxImage.value ?? DEFAULT_IMAGE;
+	const name = chatT("common:labels.nameAndValue", { name: chatT("sandboxImageTooltip"), value: image });
 	return (
 		<MenuButton
 			id="sandboxImageBtn"
 			chip="default"
 			icon="box"
 			iconOnly={iconOnly}
-			label={`${name}: ${image}`}
-			title={`${name}: ${image}`}
+			label={name}
+			title={name}
+			// The answer is often there before the click.
+			onPointerEnter={() => void refreshChoices()}
 			getMenu={() => sandboxMenuOf(document.getElementById("sandboxImageBtn") as HTMLElement)}
 		>
 			{shortImage(image)}

@@ -466,6 +466,7 @@ test.describe("Chat input and slash commands", () => {
 		await page.locator("#modelComboBtn").click();
 		const dropdown = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
 		await expect(dropdown).toBeVisible();
+		expect((await dropdown.boundingBox()).width).toBeGreaterThan(360);
 
 		const item = dropdown.getByRole("option").filter({ hasText: displayName });
 		await expect(item).toContainText(modelId);

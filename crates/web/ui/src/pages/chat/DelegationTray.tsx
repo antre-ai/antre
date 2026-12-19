@@ -72,26 +72,47 @@ interface TranscriptDialogProps {
 function TranscriptDialog({ taskId, onClose }: TranscriptDialogProps) {
 	const { t } = useTranslation("chat");
 	const [detail, setDetail] = useState<DelegatedTaskDetail | null>(null);
-	const running = detail?.task.status === "running";
+	const [failed, setFailed] = useState(false);
+	const task = detail?.task ?? delegatedTasks.value.find((each) => each.task_id === taskId);
 	useEffect(() => {
 		let alive = true;
-		const load = () => {
-			void fetchTaskDetail(taskId).then((next) => {
-				if (alive) setDetail(next);
-			});
+		let timer = 0;
+		const load = async () => {
+			const next = await fetchTaskDetail(taskId);
+			if (!alive) return;
+			setFailed(next === null);
+			if (next) setDetail(next);
+			if (!next || next.task.status === "running") timer = window.setTimeout(load, TRANSCRIPT_REFRESH_MS);
 		};
-		load();
-		const timer = running ? window.setInterval(load, TRANSCRIPT_REFRESH_MS) : 0;
+		void load();
 		return () => {
 			alive = false;
-			if (timer) window.clearInterval(timer);
+			window.clearTimeout(timer);
 		};
-	}, [taskId, running]);
+	}, [taskId]);
 	return (
-		<Dialog open onClose={onClose} title={t("delegation.transcript")} subtitle={detail?.task.task} size="lg">
-			{detail === null ? (
-				<Loading label={t("delegation.loading")} />
-			) : (
+		<Dialog
+			open
+			onClose={onClose}
+			title={t("delegation.transcript")}
+			subtitle={task ? <StatusBadge status={task.status} /> : undefined}
+			size="lg"
+		>
+			{task ? (
+				<CodeBlock
+					label={t("delegation.task")}
+					text={task.task}
+					showLabel
+					wrap
+					className="shrink-0 max-h-[106px] max-md:max-h-32"
+				/>
+			) : null}
+			{failed ? (
+				<Notice compact tone="error">
+					{t("delegation.loadFailed")}
+				</Notice>
+			) : null}
+			{detail ? (
 				<>
 					{detail.transcript.length === 0 ? (
 						<div className="text-ink-muted">{t("delegation.noSteps")}</div>
@@ -100,9 +121,16 @@ function TranscriptDialog({ taskId, onClose }: TranscriptDialogProps) {
 					)}
 					{detail.task.error ? <Notice tone="error">{detail.task.error}</Notice> : null}
 				</>
+			) : failed ? null : (
+				<Loading label={t("delegation.loading")} />
 			)}
 		</Dialog>
 	);
+}
+
+function StatusBadge({ status }: Pick<DelegatedTask, "status">) {
+	const { t } = useTranslation("chat");
+	return <Badge tone={TASK_TONES[status]}>{t(`delegation.status.${status}`)}</Badge>;
 }
 
 function TaskRow({ task, onOpen }: { task: DelegatedTask; onOpen: (id: string) => void }) {
@@ -124,7 +152,7 @@ function TaskRow({ task, onOpen }: { task: DelegatedTask; onOpen: (id: string) =
 					{task.task}
 				</span>
 			}
-			badges={<Badge tone={TASK_TONES[task.status]}>{t(`delegation.status.${task.status}`)}</Badge>}
+			badges={<StatusBadge status={task.status} />}
 			meta={
 				<span className="flex flex-wrap gap-x-2">
 					{task.attempts > 1 ? <span>{t("delegation.attempt", { count: task.attempts })}</span> : null}

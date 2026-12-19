@@ -71,7 +71,8 @@ export function Chip({ icon, look, onRemove, removeLabel, className, children, .
 /** "Branch: main", from the name of a chip and the text it has no room for. */
 function wholeName(name: string | undefined, text: string | undefined): string | undefined {
 	if (!(name && text)) return name ?? text;
-	return name.toLowerCase().includes(text.toLowerCase()) ? name : `${name}: ${text}`;
+	if (name.toLowerCase().includes(text.toLowerCase())) return name;
+	return t("common:labels.nameAndValue", { name, value: text });
 }
 
 /** A compact control of a toolbar: a filter, the model, the effort. */

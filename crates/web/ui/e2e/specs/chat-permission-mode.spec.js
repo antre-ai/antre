@@ -151,7 +151,7 @@ test.describe("Permission mode", () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await expect(picker(page)).toBeInViewport();
 		await setLocale(page, "fr");
-		await expect(picker(page)).toHaveAccessibleName("Permissions: Accepter les modifications");
+		await expect(picker(page)).toHaveAccessibleName("Permissions\u00a0: Accepter les modifications");
 		await setLocale(page, "en");
 		expect(pageErrors).toEqual([]);
 	});
