@@ -3,8 +3,10 @@ import { useState } from "preact/hooks";
 import { Badge } from "../../src/components/ui/Badge";
 import { Checkbox, RadioGroup, Switch } from "../../src/components/ui/Checkbox";
 import { ActionCards, type Choice, ChoiceCards, MultiChoiceCards } from "../../src/components/ui/ChoiceCards";
+import { IconButton } from "../../src/components/ui/IconButton";
+import { contextMenuTrigger, mountContextMenuHost } from "../../src/components/ui/Menu";
 import { Segmented } from "../../src/components/ui/Segmented";
-import { TabBar } from "../../src/components/ui/Tabs";
+import { TabBar, TabPanel } from "../../src/components/ui/Tabs";
 import { Section, Show } from "../show";
 
 const noop = (): void => undefined;
@@ -137,6 +139,60 @@ function Modes(): VNode {
 	);
 }
 
+const PANES = {
+	terminal: { label: "Terminal", icon: "terminal", dot: { label: "running", live: true, tone: "agent" } },
+	files: { label: "Files", icon: "file" },
+	changes: { label: "Changes", icon: "diff", count: 12 },
+	preview: { label: "http://127.0.0.1:5173/settings/appearance", icon: "globe" },
+} as const;
+type Pane = keyof typeof PANES;
+
+/** The tabs of a side pane: the user closes, moves and adds them. */
+function Panes(): VNode {
+	const [open, setOpen] = useState(Object.keys(PANES) as Pane[]);
+	const [active, setActive] = useState<Pane | null>("terminal");
+	if (!document.getElementById("contextMenuHost")) mountContextMenuHost();
+	const close = (id: Pane): void => {
+		const rest = open.filter((pane) => pane !== id);
+		setOpen(rest);
+		if (id === active) setActive(rest[Math.min(open.indexOf(id), rest.length - 1)] ?? null);
+	};
+	return (
+		<Show title='TabBar size="sm": tabs that close, move and have a menu; a dot and a count' as="stack">
+			<div className="g-frame g-narrow">
+				<div className="an-row">
+					<TabBar
+						size="sm"
+						label="Panes"
+						idBase="pane"
+						className="an-grow"
+						active={active}
+						onChange={setActive}
+						tabs={open.map((id) => ({ id, ...PANES[id], onClose: () => close(id) }))}
+						onReorder={(id, index) => {
+							const rest = open.filter((pane) => pane !== id);
+							setOpen([...rest.slice(0, index), id, ...rest.slice(index)]);
+						}}
+						tabAttributes={(id) => ({
+							"data-testid": `pane-${id}`,
+							...contextMenuTrigger(() => ({
+								label: PANES[id].label,
+								items: [{ id: "close", label: "Close the tab", icon: "x", onSelect: () => close(id) }],
+							})),
+						})}
+					/>
+					<IconButton icon="plus" label="Open a pane" onClick={() => setOpen(Object.keys(PANES) as Pane[])} />
+				</div>
+				{active ? (
+					<TabPanel idBase="pane" tab={active} className="g-pad">
+						{PANES[active].label}
+					</TabPanel>
+				) : null}
+			</div>
+		</Show>
+	);
+}
+
 function Cards(): VNode {
 	const [backend, setBackend] = useState("docker");
 	const [tools, setTools] = useState(["files"]);
@@ -203,6 +259,7 @@ export function ChoicesPage(): VNode {
 			</Section>
 			<Section name="Segmented, TabBar">
 				<Modes />
+				<Panes />
 			</Section>
 			<Section name="Choice cards">
 				<Cards />

@@ -134,6 +134,9 @@ export default {
 		openSidebar: "開啟側邊欄",
 		closeSidebar: "關閉側邊欄",
 		details: "詳細資訊",
+		folded: "已摺疊",
+		unfolded: "已展開",
+		newTab: "在新分頁中開啟",
 	},
 	modals: {
 		addProvider: "新增供應商",
@@ -149,6 +152,7 @@ export default {
 		unknown: "未知錯誤",
 		failed: "失敗：{{error}}",
 		copyFailed: "無法複製，請手動複製。",
+		fileKind: "不支援此類檔案：{{files}}。支援的類型：{{accept}}",
 		requestFailed: "請求失敗",
 		saveFailed: "儲存失敗",
 		oauthCallbackFailed: "完成 OAuth 回呼失敗。",

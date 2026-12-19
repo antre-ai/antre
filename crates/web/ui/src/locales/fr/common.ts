@@ -141,6 +141,9 @@ export default {
 		openSidebar: "Ouvrir la barre latérale",
 		closeSidebar: "Fermer la barre latérale",
 		details: "Détails",
+		folded: "replié",
+		unfolded: "déplié",
+		newTab: "S’ouvre dans un nouvel onglet",
 	},
 	modals: {
 		addProvider: "Ajouter un fournisseur",
@@ -151,6 +154,7 @@ export default {
 		unknown: "erreur inconnue",
 		failed: "Échec : {{error}}",
 		copyFailed: "Copie impossible. Copiez manuellement.",
+		fileKind: "Ce type de fichier n’est pas accepté : {{files}}. Acceptés : {{accept}}",
 		requestFailed: "Échec de la requête",
 		saveFailed: "Échec de l’enregistrement",
 		oauthCallbackFailed: "Échec de la fin du rappel OAuth.",

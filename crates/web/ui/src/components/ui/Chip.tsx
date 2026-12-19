@@ -4,14 +4,16 @@ import { type BlockedProps, blockedAttributes } from "./blocked";
 import { classNames } from "./class-names";
 import { Icon, type IconName } from "./Icon";
 import { PathText } from "./PathText";
+import { plainText } from "./plain-text";
 import { Spinner } from "./Spinner";
-import { tipAttributes } from "./Tooltip";
+import { cutTipAttributes, tipAttributes } from "./Tooltip";
 
 /** `mono` for a file or a reference, `warn` for a mode that lowers a protection. */
 export type ChipLook = "default" | "mono" | "warn";
 
 interface ChipStyle {
-	icon?: IconName;
+	/** An icon of the set, or a drawn one such as a brand logo or a small `Avatar`. */
+	icon?: IconName | VNode;
 	look?: ChipLook;
 	/** Placement only. */
 	className?: string;
@@ -35,6 +37,13 @@ export interface ChipButtonProps extends Omit<Native<"button">, "type" | "label"
 	expanded?: boolean;
 	/** Accessible name when the text alone is not enough. */
 	label?: string;
+	/** Where there is no room for the text: it stays in the name of the chip and in its tooltip. Needs an `icon`. */
+	iconOnly?: boolean;
+}
+
+function ChipIcon({ icon }: Pick<ChipStyle, "icon">): VNode | null {
+	if (typeof icon === "string") return <Icon name={icon} size="sm" />;
+	return icon ?? null;
 }
 
 function chipClass(look: ChipLook | undefined, className?: string): string {
@@ -47,8 +56,8 @@ export function Chip({ icon, look, onRemove, removeLabel, className, children, .
 	const isPath = look === "mono" && typeof children === "string" && /[\\/]/.test(children);
 	const removeName = removeLabel ?? (typeof children === "string" ? `${remove} ${children}` : remove);
 	return (
-		<span {...rest} className={chipClass(look, className)}>
-			{icon ? <Icon name={icon} size="sm" /> : null}
+		<span {...(isPath ? {} : cutTipAttributes(plainText(children)))} {...rest} className={chipClass(look, className)}>
+			<ChipIcon icon={icon} />
 			<span className="an-chip__label">{isPath ? <PathText path={children} /> : children}</span>
 			{onRemove ? (
 				<button type="button" className="an-chip__remove" aria-label={removeName} onClick={onRemove}>
@@ -59,6 +68,12 @@ export function Chip({ icon, look, onRemove, removeLabel, className, children, .
 	);
 }
 
+/** "Branch: main", from the name of a chip and the text it has no room for. */
+function wholeName(name: string | undefined, text: string | undefined): string | undefined {
+	if (!(name && text)) return name ?? text;
+	return name.toLowerCase().includes(text.toLowerCase()) ? name : `${name}: ${text}`;
+}
+
 /** A compact control of a toolbar: a filter, the model, the effort. */
 export function ChipButton({
 	icon,
@@ -67,12 +82,16 @@ export function ChipButton({
 	popup,
 	expanded,
 	label,
+	iconOnly,
 	busy,
 	disabledReason,
 	className,
 	children,
 	...rest
 }: ChipButtonProps): VNode {
+	const text = plainText(children);
+	const name = rest["aria-label"]?.toString() ?? label;
+	const tip = iconOnly ? tipAttributes(wholeName(name, text), name ?? text) : cutTipAttributes(text);
 	return (
 		<button
 			aria-label={label}
@@ -80,14 +99,17 @@ export function ChipButton({
 			aria-haspopup={popup}
 			aria-expanded={popup ? !!expanded : undefined}
 			{...rest}
-			{...tipAttributes(disabledReason)}
+			{...(disabledReason ? tipAttributes(disabledReason) : tip)}
 			{...blockedAttributes({ busy, disabledReason })}
 			type="button"
-			className={chipClass(look, classNames("an-chip--button", pressed && "is-on", className))}
+			className={chipClass(
+				look,
+				classNames("an-chip--button", iconOnly && "an-chip--icon", pressed && "is-on", className),
+			)}
 		>
-			{busy ? <Spinner /> : icon ? <Icon name={icon} size="sm" /> : null}
-			<span className="an-chip__label">{children}</span>
-			{popup ? <Icon name="chevron-down" size="sm" /> : null}
+			{busy ? <Spinner /> : <ChipIcon icon={icon} />}
+			<span className={iconOnly ? "sr-only" : "an-chip__label"}>{children}</span>
+			{popup && !iconOnly ? <Icon name="chevron-down" size="sm" /> : null}
 		</button>
 	);
 }

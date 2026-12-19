@@ -3,6 +3,9 @@
 
 import { useLayoutEffect, useRef } from "preact/hooks";
 
+/** The boxes that open over the page. They are drawn where they are written, so what is around them gets their events. */
+export const LAYERS = ".an-scrim, .an-menu-layer, .an-field-options";
+
 interface Layer {
 	onEscape: () => void;
 	/** Keeps Tab inside a dialog. A layer without it leaves Tab to the one under it. */

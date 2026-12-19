@@ -211,6 +211,131 @@ test.describe("on a phone", () => {
 	});
 });
 
+test.describe("a table whose rows act", () => {
+	const acts = (page) => page.getByTestId("acts");
+	const state = (page) => page.getByRole("region", { name: "Agents" }).getByRole("cell", { name: "Ready" });
+
+	test("a picker opened from a cell is not the row", async ({ page }) => {
+		const role = page.getByRole("combobox", { name: "Role" });
+		await role.click();
+		await page.getByRole("option", { name: "Model 2", exact: true }).click();
+		await expect(role).toHaveText("Model 2");
+		await role.click();
+		await expect(page.getByRole("listbox")).toBeVisible();
+		await page.mouse.click(5, 5);
+		await expect(page.getByRole("listbox")).toBeHidden();
+		await expect(acts(page)).toHaveText("0");
+		await state(page).click();
+		await expect(acts(page)).toHaveText("1");
+	});
+
+	test("nor is a dialog, whose own rows act", async ({ page }) => {
+		await page.getByRole("button", { name: "Edit Scout" }).click();
+		const dialog = page.getByRole("dialog", { name: "Scout" });
+		await settled(page);
+		await dialog.getByText("What Scout may read.").click();
+		await dialog.getByRole("cell", { name: "Read" }).click();
+		await expect(page.getByTestId("inner-acts")).toHaveText("1");
+		await page.mouse.click(5, 5);
+		await expect(dialog).toBeHidden();
+		await expect(acts(page)).toHaveText("0");
+	});
+
+	test("nor is a button whose icon goes away with the click", async ({ page }) => {
+		const run = page.getByRole("button", { name: "Run Scout" });
+		await run.locator(".an-i").click();
+		await expect(run).toHaveAttribute("aria-busy", "true");
+		await expect(acts(page)).toHaveText("0");
+	});
+});
+
+test.describe("files held over a part of the page", () => {
+	const cover = (page) => page.getByText("Drop the files in the folder");
+	const taken = (page) => page.getByTestId("taken");
+
+	/** A drag of the system, so with the events the browser really sends. */
+	async function holdFile(page, context) {
+		const devtools = await context.newCDPSession(page);
+		const data = { items: [], files: [__filename], dragOperationsMask: 1 };
+		let at = { x: 1, y: 1 };
+		const send = (type) => devtools.send("Input.dispatchDragEvent", { type, ...at, data });
+		await send("dragEnter");
+		return {
+			async over(target) {
+				const { x, y, width, height } = await target.boundingBox();
+				at = { x: x + width / 2, y: y + height / 2 };
+				await send("dragOver");
+			},
+			drop: () => send("drop"),
+		};
+	}
+
+	const beside = (page) => page.getByRole("button", { name: "Drop it beside" });
+
+	for (const [name, moves] of [
+		["and the pointer moves on the new ones", true],
+		["and the pointer goes straight away", false],
+	]) {
+		test(`its message goes away when the rows were drawn again, ${name}`, async ({ page, context }) => {
+			await beside(page).scrollIntoViewIfNeeded();
+			const file = await holdFile(page, context);
+			await file.over(page.getByTestId("busy-row"));
+			await expect(cover(page)).toBeVisible();
+			await page.getByRole("button", { name: "Draw the rows again" }).evaluate((button) => button.click());
+			await expect(page.getByTestId("busy-row")).toHaveText("Row 1");
+			if (moves) await file.over(page.getByTestId("busy-row"));
+			await expect(cover(page)).toBeVisible();
+			await file.over(beside(page));
+			await expect(cover(page)).toBeHidden();
+			await file.drop();
+			await expect(taken(page)).toHaveText("beside");
+		});
+	}
+
+	test("a zone inside takes them alone, and stays in view", async ({ page, context }) => {
+		await beside(page).scrollIntoViewIfNeeded();
+		const logo = page.getByRole("button", { name: "Drop a logo here" });
+		const file = await holdFile(page, context);
+		await file.over(page.getByTestId("busy-row"));
+		await expect(cover(page)).toBeVisible();
+		await file.over(logo);
+		await expect(cover(page)).toBeHidden();
+		await expect(logo).toHaveClass(/is-over/);
+		await file.over(page.getByTestId("busy-row"));
+		await expect(cover(page)).toBeVisible();
+		await expect(logo).not.toHaveClass(/is-over/);
+		await file.over(logo);
+		await file.drop();
+		await expect(taken(page)).toHaveText("logo");
+		await expect(page.locator(".is-over, .an-drop-area__over")).toHaveCount(0);
+	});
+
+	test("what is behind a dialog takes none", async ({ page, context }) => {
+		await page.getByRole("button", { name: "Import a backup" }).click();
+		const dialog = page.getByRole("dialog", { name: "Import" });
+		await settled(page);
+		const file = await holdFile(page, context);
+		await file.over(dialog.getByText("The folder is behind."));
+		await expect(cover(page)).toBeHidden();
+		await file.drop();
+		const again = await holdFile(page, context);
+		await again.over(dialog.getByRole("button", { name: "Drop a backup here" }));
+		await again.drop();
+		await expect(taken(page)).toHaveText("backup");
+	});
+});
+
+test("a box that comes late, or is replaced, is measured too", async ({ page }) => {
+	const answer = page.getByTestId("narrow");
+	await expect(answer).toHaveText("wide");
+	await page.getByRole("button", { name: "Narrow box" }).click();
+	await expect(answer).toHaveText("narrow");
+	await page.getByRole("button", { name: "Wide box" }).click();
+	await expect(answer).toHaveText("wide");
+	await page.getByRole("button", { name: "Narrow box" }).click();
+	await expect(answer).toHaveText("narrow");
+});
+
 test("nothing is squashed in a full column", async ({ page }) => {
 	const cut = await page
 		.getByTestId("full")

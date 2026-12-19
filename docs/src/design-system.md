@@ -85,15 +85,23 @@ the choice cards.
 | Component | Variants and sizes | When |
 |-----------|--------------------|------|
 | `Button` | `neutral` (default), `primary`, `danger`, `ghost`, `link`; `sm`, `md`, `lg`; `block`, `icon`, `iconEnd`, `shortcut`, `pressed` | Something happens. `danger` opens or confirms what destroys data. `ghost` is for a quiet action beside others. `lg` is for login and onboarding |
-| `ButtonLink` | Same looks and sizes, plus `external`; no `pressed`, `busy` or `disabledReason` | Something opens. If it has an address, it is a link |
+| `ButtonLink` | Same looks and sizes, plus `external`, which opens a new tab and adds the arrow; no `pressed`, `busy` or `disabledReason` | Something opens. If it has an address, it is a link |
+| `ExternalLink` | | The same inside a text |
 | `IconButton`, `IconLink` | `sm` (default), `md`, `lg`; `tone` `danger`, `active` | The icon is known to everyone: close, delete, copy, refresh, "…". `label` is required |
 | `MenuButton` | The "…" of a row, a button with a text, or a `chip` | More than two actions on a row, or rare ones |
 | `SaveButton` + `useSaveState` | Ready, saving, saved, `disabledReason` | Saves a form that stays on screen |
-| `CopyButton`, `CopyField` | With text, `iconOnly`; a value in a box | Copies a text |
+| `CopyButton`, `CopyField` | With text, `iconOnly`; a value in a box | Copies a text. A secret that is shown once is a `CopyField` in a `Notice tone="warn"` whose action says it was copied |
+| `FileButton` | Same looks and sizes; `accept`, `multiple`, `folder` | Picks files from the computer. `useFilePicker` does it for an icon button or an entry of a menu |
 
 On a button, `busy` also shows a spinner: change the label with it
 ("Connecting…"). `disabledReason` blocks the button but keeps it in the
 Tab order and says why; prefer it to `disabled` when the reason is not obvious.
+
+A label that an agent, a server or the user wrote can be of any length:
+`longLabel="cut"` keeps it on one line, with the whole text in the tooltip, and
+`"wrap"` gives it the lines it needs. Without it, a label is cut where its
+container ends and wraps in `Actions` and in the foot of a dialog. This needs a
+label that is only text: no markup in the children.
 
 ### Fields
 
@@ -103,6 +111,7 @@ Tab order and says why; prefer it to `disabled` when the reason is not obvious.
 | `Input`, `Textarea`, `Select`, `Combobox`, `TagInput` | The control alone, with an `aria-label`: a toolbar, a table cell. `sm` or `md`, except `Textarea` and `TagInput` |
 | `EmojiField` | The emoji of an agent or a person, on the line of its name |
 | `SliderField`, `Slider` | A number where about right is enough: a volume, a sensitivity |
+| `DropZone` | The file that a form is about. It opens the picker too, and refuses the kinds that `accept` does not name |
 | `SearchInput`, `PasswordInput` | Filters what is on screen; a secret, with a button to show it (`TextField type="password"` uses it) |
 | `Field`, `Fieldset` | A label around something else; several controls under one question |
 | `InlineEdit` | Renames a thing where its name is shown. `returnFocus` is what gets the focus back |
@@ -111,7 +120,20 @@ Tab order and says why; prefer it to `disabled` when the reason is not obvious.
 - `error` replaces `hint`: what is wrong, then what to do.
 - `Select` up to about ten options; `Combobox` beyond, or when an option needs a
   second text. It has a search from ten options. `chip` draws it for a toolbar;
-  `onSearch` and `status` are for options that come from a server.
+  `onSearch` and `status` are for options that come from a server. `groups` gives
+  the groups a status and lets them fold: `folded: "auto"` folds all but the group
+  of the option in use, until the user chooses. The owner keeps what `onFold` says
+  and gives it back as `folded`, else the list forgets it when it closes.
+- `suggestions` on `Input` and `TextField` proposes values and takes any other.
+- An option that cannot be picked now keeps its place, with its
+  `disabledReason`, and the arrows stop on it so that a screen reader says why.
+  They pass over one that is only `disabled`. An option holds no button: what acts
+  on it goes elsewhere.
+- `FieldOptions` proposes options under, or above, a field that keeps the focus:
+  commands and names in the composer. It takes the arrows, Enter, Tab and Escape
+  before the field's own handlers, and only while it is drawn. The mouse picks by a
+  click only: it does not change what Enter does. `preselect={false}` lets Enter
+  send the text until an arrow has picked; Tab completes it with the first option.
 - `InlineEdit` stays until its owner takes it away, so a refused name can be
   tried again. `Slider` follows the handle by itself: pass `onInput` only when
   something else must move with it, `onChange` to save.
@@ -128,7 +150,7 @@ Tab order and says why; prefer it to `disabled` when the reason is not obvious.
 | `Checkbox` | On or off **saved later with the form**, or several items of a list |
 | `RadioGroup` | One of a few, in a form; each option fits on a line. `inline` when they are short |
 | `Segmented` | Two to four views or modes of the same content, applied at once |
-| `TabBar` + `TabPanel` | The parts of a page |
+| `TabBar` + `TabPanel` | The parts of a page. In a pane, `size="sm"`, with tabs that close (`onClose`, Delete, middle click) and move (`onReorder`, drag, Alt+Shift+Arrow). `dot` says that something runs or is new inside |
 | `ChoiceCards`, `MultiChoiceCards` | One, or several, among fewer than twelve, when each needs a line of explanation |
 | `ActionCards` | The same look, but a click acts: "add a channel" |
 | `OptionList` in `<Dialog bare>` | Finds one thing among many from anywhere: the command palette |
@@ -144,11 +166,14 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 | `PageHeader` | Title, one line under it, the page's main action |
 | `Section` | A titled part of a page, with a `hint` and `actions` |
 | `Card` | One thing with its content. `active` for the one in use, `tone="danger"` for a danger zone, `flush` for a list or a table inside. No card in a card |
-| `List` + `ListRow` | Things of one kind. `onSelect` or `href` makes the whole row clickable, and the `actions` stay separate |
-| `Table` | Figures to compare across rows. On phones it scrolls; `stackOnPhone` turns rows into cards |
+| `List` + `ListRow` | Things of one kind. `onSelect` or `href` makes the whole row clickable, and the `actions` stay separate. `expanded` is for a row that opens under itself, `pressed` for one that shows something somewhere else, `selected` for the current one; `trailing` is a short text at the end |
+| `Table` | Figures to compare across rows. `rowAction` makes the rows act, and opens their `detail`: the first cell becomes the button, so it names the row. `stickyHeader` with a height in `className` scrolls the rows under the headers. On phones it scrolls; `stackOnPhone` turns rows into cards |
+| `CodeBlock` | A command, JSON or an output, to read and copy. `showLabel` writes its name above, `wrap` breaks the lines, a `max-h-*` makes it scroll. Code written by an agent is drawn by `src/markdown/` |
 | `KeyValue`, `Stat` | Facts about one thing; one figure |
 | `Badge`, `StatusDot` | A state or a kind, in one or two words. Not clickable |
-| `Chip`, `ChipButton` | A thing attached to another (file, branch); a filter that is on or off, or a `popup` in a toolbar |
+| `Chip`, `ChipButton` | A thing attached to another (file, branch); a filter that is on or off, or a `popup` in a toolbar. `iconOnly` where there is no room, with `useNarrow` (`hooks.ts`) to know it; `MenuButton` and `Combobox` have it too |
+| `DropArea` | A part of a page that also takes dropped files: a folder, a chat. Always with a `FileButton`. A `DropZone` inside it takes its own files, and an open dialog covers it |
+| `ResizeHandle` | The edge of a side panel, by dragging or with the arrows. Not on phones |
 | `PathText` | A file path or an address on one line: the beginning is cut, and a copy takes it whole. Its full text is in a tooltip only, so put a `CopyField` beside one that has to be read on a phone |
 | `Prose` | Text from Markdown: a reply, a help text, a skill |
 | `Steps`, `Stepper` | Instructions to follow in order, without typing the numbers; the place in a wizard, which names the current step only: say the next one in the page when it matters |
@@ -198,8 +223,11 @@ or a code block.
   registers with `useLayer` (`layers.ts`), and page shortcuts stop while
   `hasOpenLayer()`.
 - Dialogs and pickers are drawn where they are written, over the whole window.
-  A `transform`, `filter` or `contain` left on something around them would hold
-  them inside it: an open drawer ends on `transform: none`.
+  A `transform`, `filter`, `contain` or `container-type` left on something around
+  them would hold them inside it: an open drawer ends on `transform: none`, and a
+  toolbar measures itself with `useNarrow`. What is around them also gets their
+  clicks and their drags: a row or an area that acts leaves them out with
+  `cameThrough(event, LAYERS)`, as `Table` and `DropArea` do.
 - Windows high contrast (`forced-colors`) drops backgrounds: a state shown by a
   ground only needs a line in the block at the end of `ui.css`.
 - Motion stops with `prefers-reduced-motion`. The components do it already.
@@ -229,7 +257,8 @@ stays in its feature, built from the library.
    `an-name--variant`, states `is-state`. Tokens only, no element selector, touch
    and phone rules next to the component.
 3. Show every state in `gallery/pages/`, with a long text.
-4. Cover the keyboard in `e2e/gallery/keyboard.spec.js`, then run
+4. Cover the keyboard in `e2e/gallery/` (`keyboard.spec.js`, or the file of its
+   subject: `options`, `panes`, `rows`, `files`), then run
    `npm run build:css && npm run e2e:gallery`. `layout.spec.js` checks heights,
    shapes, touch targets, overflow, names and the contrast of controls for the
    whole gallery. An owner that redraws, refuses or answers late goes in

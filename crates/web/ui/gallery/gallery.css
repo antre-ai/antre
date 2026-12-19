@@ -19,8 +19,14 @@ body { margin: 0; min-height: 100dvh; overflow: auto; background: var(--ground);
 .g-bar { height: 12px; background: var(--lake); }
 .g-corner { width: 34px; height: 34px; border: 1px solid var(--lake); background: var(--lake-wash); }
 .g-short { width: 160px; }
+.g-select { width: 280px; max-width: 100%; }
+.g-tight { width: 300px; max-width: 100%; }
+.g-wide { width: 600px; }
+.g-low { max-height: 180px; }
+.g-panel { position: relative; height: 80px; padding: var(--space-3); }
 .g-scroller { width: 120px; height: 60px; overflow-y: scroll; border: 1px solid var(--line); }
 .g-scroller > div { height: 400px; }
+.g-pad { padding: var(--space-3); }
 .g-frame { border: 1px dashed var(--line); border-radius: var(--corner-m); }
 .g-top { align-items: flex-start; }
 .g-full { display: flex; flex-direction: column; width: 240px; height: 120px; overflow: auto; }

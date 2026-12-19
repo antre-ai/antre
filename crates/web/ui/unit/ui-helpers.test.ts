@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { matchOptions, moveActive, movePage } from "../src/components/ui/combobox-options";
+import { isAccepted } from "../src/components/ui/accept";
+import {
+	cycleActive,
+	matchOptions,
+	moveActive,
+	movePage,
+	optionKey,
+	rowOf,
+	showGroups,
+	titleKey,
+} from "../src/components/ui/combobox-options";
 import { hangPopover, placePopover } from "../src/components/ui/place";
+import { plainText } from "../src/components/ui/plain-text";
 import { nextIndex } from "../src/components/ui/roving";
 
 describe("placePopover", () => {
@@ -108,11 +119,91 @@ describe("matchOptions", () => {
 		assert.equal(moveActive(rows, 2, 1), 2);
 		assert.equal(moveActive(rows, 2, -1), 0);
 	});
+	test("in a list driven by a field the arrows go round, and reach an end when nothing is highlighted", () => {
+		const rows = [options[0], { value: "old", label: "Old", disabled: true }, options[1]];
+		assert.equal(cycleActive(rows, 2, 1), 0);
+		assert.equal(cycleActive(rows, 0, -1), 2);
+		assert.equal(cycleActive(rows, -1, -1), 2);
+		assert.equal(cycleActive(rows, -1, 1), 0);
+		assert.equal(cycleActive([options[0]], 0, 1), 0);
+	});
 	test("a page stops on the nearest row that can be picked, and stays when there is none", () => {
 		const rows = ["a", "b", "c", "d"].map((value) => ({ value, label: value, disabled: value > "b" }));
 		assert.equal(movePage(rows, 1, 10), 1);
 		assert.equal(movePage(rows, 1, -10), 0);
 		assert.equal(movePage([...rows].reverse(), 3, -10), 2);
 		assert.equal(movePage([], 0, 10), 0);
+	});
+});
+
+describe("showGroups", () => {
+	const options = [
+		{ value: "first", label: "First" },
+		{ value: "opus", label: "Opus", group: "Anthropic" },
+		{ value: "codex", label: "Codex", group: "OpenAI", disabledReason: "Limit reached" },
+		{ value: "mini", label: "Mini", group: "OpenAI" },
+	];
+	const details = [{ name: "Anthropic", folded: true }, { name: "OpenAI", status: "1 limit" }, { name: "Nobody" }];
+	const groups = showGroups(options, details, (group) => group.folded);
+	const rows = groups.flatMap((group) => (group.title ? [group.title, ...group.rows] : group.rows));
+
+	test("hides the options of a folded group, whose title can be reached", () => {
+		assert.deepEqual(
+			groups.map((group) => [group.name, group.status, group.folded, group.rows.length, group.title?.key]),
+			[
+				[undefined, undefined, undefined, 1, undefined],
+				["Anthropic", undefined, true, 0, titleKey("Anthropic")],
+				["OpenAI", "1 limit", undefined, 2, undefined],
+			],
+		);
+	});
+	test("an option with a reason cannot be picked, and the arrows stop on it", () => {
+		const given = [...options, { value: "old", label: "Old", disabled: true }];
+		const [first, , codex, mini, old] = showGroups(given, details, (group) => group.folded)
+			.flatMap((group) => (group.title ? [group.title, ...group.rows] : group.rows))
+			.map(({ disabled, blocked }) => ({ disabled, blocked }));
+		assert.deepEqual([first, mini], Array(2).fill({ disabled: false, blocked: false }));
+		assert.deepEqual(codex, { disabled: false, blocked: true });
+		assert.deepEqual(old, { disabled: true, blocked: false });
+		assert.equal(moveActive(rows, 1, 1), 2);
+	});
+	test("starts on the first row asked for that is there", () => {
+		assert.equal(rowOf(rows, optionKey("mini")), 3);
+		assert.equal(rowOf(rows, titleKey("Anthropic")), 1);
+		assert.equal(rowOf(rows, null, optionKey("opus"), titleKey("Anthropic")), 1);
+		assert.equal(rowOf(rows, optionKey("codex")), 2);
+	});
+	test("else on the first option that can be picked, else on a title", () => {
+		assert.equal(rowOf(rows, undefined), 0);
+		assert.equal(rowOf(rows.slice(2)), 1);
+		assert.equal(rowOf(rows.slice(1, 3)), 0);
+		assert.equal(rowOf(rows.slice(2, 3)), -1);
+		assert.equal(rowOf([]), -1);
+	});
+});
+
+describe("isAccepted", () => {
+	const file = (name: string, type = ""): { name: string; type: string } => ({ name, type });
+
+	test("knows endings, types and families of types", () => {
+		assert.equal(isAccepted(file("Backup.TAR.GZ"), ".tar.gz, .tgz"), true);
+		assert.equal(isAccepted(file("backup.gz"), ".tar.gz,.tgz"), false);
+		assert.equal(isAccepted(file("logo", "image/png"), "image/*"), true);
+		assert.equal(isAccepted(file("logo", "image/png"), "image/jpeg,image/png"), true);
+		assert.equal(isAccepted(file("notes.md", "text/markdown"), "image/*"), false);
+	});
+	test("takes everything without a rule", () => {
+		assert.equal(isAccepted(file("a.bin"), undefined), true);
+		assert.equal(isAccepted(file("a.bin"), " "), true);
+	});
+});
+
+describe("plainText", () => {
+	test("joins texts and numbers, and gives up on markup", () => {
+		assert.equal(plainText("Save"), "Save");
+		assert.equal(plainText(["Delete ", 3, null, false, " files"]), "Delete 3 files");
+		assert.equal(plainText([]), undefined);
+		assert.equal(plainText([null, false]), undefined);
+		assert.equal(plainText({ type: "b", props: {} } as never), undefined);
 	});
 });

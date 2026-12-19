@@ -1,6 +1,7 @@
 import type { VNode } from "preact";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
+import { CopyField } from "../../src/components/ui/CopyButton";
 import { Disclosure } from "../../src/components/ui/Disclosure";
 import { Notice, type NoticeTone } from "../../src/components/ui/Notice";
 import { Progress } from "../../src/components/ui/Progress";
@@ -46,6 +47,12 @@ export function FeedbackPage(): VNode {
 						onDismiss={noop}
 					>
 						The bot token was revoked. Messages wait until a new one is set.
+					</Notice>
+				</Show>
+				<Show title="A secret that is shown once, with a CopyField" as="stack">
+					<Notice tone="warn" title="Copy this key now" actions={<Button size="sm">I have copied it</Button>}>
+						It cannot be shown again.
+						<CopyField label="API key" value="ak-test-0000-0000-0000-0000" />
 					</Notice>
 				</Show>
 				<Show title="compact: one line above the composer" as="stack">

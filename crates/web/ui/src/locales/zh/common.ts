@@ -134,6 +134,9 @@ export default {
 		openSidebar: "打开侧边栏",
 		closeSidebar: "关闭侧边栏",
 		details: "详细信息",
+		folded: "已折叠",
+		unfolded: "已展开",
+		newTab: "在新标签页中打开",
 	},
 	modals: {
 		addProvider: "添加供应商",
@@ -149,6 +152,7 @@ export default {
 		unknown: "未知错误",
 		failed: "失败：{{error}}",
 		copyFailed: "无法复制，请手动复制。",
+		fileKind: "不支持此类文件：{{files}}。支持的类型：{{accept}}",
 		requestFailed: "请求失败",
 		saveFailed: "保存失败",
 		oauthCallbackFailed: "完成 OAuth 回调失败。",

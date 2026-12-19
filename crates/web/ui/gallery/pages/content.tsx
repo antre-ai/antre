@@ -1,17 +1,21 @@
 import type { VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { Badge, StatusDot, type Tone } from "../../src/components/ui/Badge";
 import { Button } from "../../src/components/ui/Button";
 import { Card, PageHeader } from "../../src/components/ui/Card";
 import { Switch } from "../../src/components/ui/Checkbox";
 import { Chip, ChipButton } from "../../src/components/ui/Chip";
+import { CodeBlock } from "../../src/components/ui/CodeBlock";
+import { useNarrow } from "../../src/components/ui/hooks";
 import { IconButton } from "../../src/components/ui/IconButton";
 import { TextField } from "../../src/components/ui/Input";
 import { KeyValue, Stat } from "../../src/components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../../src/components/ui/List";
+import { MenuButton, type MenuSpec, mountContextMenuHost } from "../../src/components/ui/Menu";
 import { Page, Section as PageSection } from "../../src/components/ui/Page";
 import { PathText } from "../../src/components/ui/PathText";
 import { Prose } from "../../src/components/ui/Prose";
+import { ResizeHandle } from "../../src/components/ui/ResizeHandle";
 import { EmptyState } from "../../src/components/ui/States";
 import { Stepper, Steps } from "../../src/components/ui/Steps";
 import { type Column, type Sort, Table } from "../../src/components/ui/Table";
@@ -133,6 +137,97 @@ const COLUMNS: Column<Run>[] = [
 	},
 ];
 
+const branches = (): MenuSpec => ({
+	label: "Branch",
+	items: ["main", "design-system"].map((name) => ({
+		id: name,
+		label: name,
+		icon: "branch",
+		checked: name === "main",
+		onSelect: noop,
+	})),
+});
+
+/** A toolbar that gives up the texts of its chips under 420 px, whatever takes the room. */
+function Toolbar({ label }: { label: string }): VNode {
+	const ref = useRef<HTMLDivElement>(null);
+	const iconOnly = useNarrow(ref, 420);
+	const [quiet, setQuiet] = useState(true);
+	if (!document.getElementById("contextMenuHost")) mountContextMenuHost();
+	return (
+		<div ref={ref} className="an-row" data-testid={label}>
+			<span className="an-grow an-type-label">{label}</span>
+			<ChipButton iconOnly={iconOnly} popup="dialog" icon="folder" label="Project: atlas" onClick={noop}>
+				atlas
+			</ChipButton>
+			<MenuButton chip="default" iconOnly={iconOnly} icon="branch" label="Branch: main" getMenu={branches}>
+				main
+			</MenuButton>
+			<ChipButton iconOnly={iconOnly} icon="bell" pressed={quiet} onClick={() => setQuiet(!quiet)}>
+				Notify me
+			</ChipButton>
+			<ChipButton iconOnly={iconOnly} look="warn" icon="shield" popup="menu" label="Permissions: no approval">
+				No approval
+			</ChipButton>
+		</div>
+	);
+}
+
+/** A side panel and its edge. */
+function Panel(): VNode {
+	const [width, setWidth] = useState(220);
+	const [saved, setSaved] = useState(220);
+	return (
+		<Show title="ResizeHandle: drag it, or use the arrows; a double click goes back" as="stack">
+			<div className="g-frame g-panel" data-testid="panel" style={{ width: `${width}px` }}>
+				<ResizeHandle
+					label="Resize the panel"
+					side="right"
+					width={width}
+					min={180}
+					max={320}
+					defaultWidth={220}
+					onResize={setWidth}
+					onResized={setSaved}
+				/>
+				Saved at {saved} px
+			</div>
+		</Show>
+	);
+}
+
+const SETTINGS_JSON = JSON.stringify(
+	{
+		mcpServers: {
+			antre: {
+				command: "antre",
+				args: ["mcp", "--workspace", "/home/sam/projects/antre", "--a-flag-that-makes-this-line-a-long-one"],
+			},
+		},
+	},
+	null,
+	2,
+);
+
+function Code(): VNode {
+	return (
+		<>
+			<Show title="CodeBlock: one command, several lines that wrap" as="stack">
+				<CodeBlock label="install command" text="curl -fsSL https://example.com/install.sh | sh" />
+				<CodeBlock
+					wrap
+					label="pairing command"
+					text={"antre node add --host 192.168.1.20 --name workstation --token 0000-0000-0000\nantre node list"}
+				/>
+			</Show>
+			<Show title="With its label above, a height of its own; without the copy button" as="grid">
+				<CodeBlock showLabel label="Configuration of the client" text={SETTINGS_JSON} className="g-low" />
+				<CodeBlock wrap copy={false} label="answer of the server" text="503 Service Unavailable" />
+			</Show>
+		</>
+	);
+}
+
 function Labels(): VNode {
 	const [filter, setFilter] = useState(true);
 	const [files, setFiles] = useState(["src/app.tsx", "a/very/long/path/to/a/file/that/does/not/fit/in/the/row.tsx"]);
@@ -194,6 +289,22 @@ function Labels(): VNode {
 				<ChipButton busy onClick={noop}>
 					Switching…
 				</ChipButton>
+				<ChipButton popup="menu" icon={<Avatar size="sm">A</Avatar>} onClick={noop}>
+					Atlas
+				</ChipButton>
+			</Show>
+			<Show title="A label longer than its place: cut, whole in the tooltip" as="stack">
+				<div className="g-short">
+					<ChipButton popup="listbox" icon="branch" onClick={noop}>
+						claude/a-branch-with-a-long-name
+					</ChipButton>
+				</div>
+			</Show>
+			<Show title="iconOnly with useNarrow: a toolbar with room, then without" as="stack">
+				<Toolbar label="Wide header" />
+				<div className="g-tight">
+					<Toolbar label="Narrow header" />
+				</div>
 			</Show>
 		</>
 	);
@@ -202,6 +313,7 @@ function Labels(): VNode {
 function Rows(): VNode {
 	const [on, setOn] = useState(true);
 	const [open, setOpen] = useState(true);
+	const [shown, setShown] = useState(true);
 	return (
 		<List label="Providers">
 			<ListRow
@@ -252,8 +364,92 @@ function Rows(): VNode {
 					</>
 				}
 			/>
+			<ListRow
+				leading="palette"
+				title="Landing page"
+				meta="Design, version 4"
+				trailing={shown ? "Shown in the pane" : "Open in the pane"}
+				pressed={shown}
+				onSelect={() => setShown(!shown)}
+				actions={<IconButton icon="chat" label="Show Landing page in the chat" />}
+			/>
+			<ListRow leading="file" title="report.pdf" trailing="14:02" href="#list" />
 			<ListRow leading="box" title="Disabled" meta="Not available on this computer" disabled onSelect={noop} />
 		</List>
+	);
+}
+
+interface Call {
+	id: number;
+	host: string;
+	code: number;
+}
+
+const CALLS: Call[] = Array.from({ length: 30 }, (_, index) => ({
+	id: index,
+	host: `service-${index + 1}.example.com`,
+	code: index % 7 === 3 ? 503 : 200,
+}));
+
+function Audit(): VNode {
+	const [open, setOpen] = useState<number | null>(1);
+	const [copied, setCopied] = useState(0);
+	return (
+		<>
+			<Table
+				label="Calls"
+				stickyHeader
+				className="g-low"
+				data-testid="calls"
+				rows={CALLS}
+				rowKey={(call) => String(call.id)}
+				rowAction={(call) => (call.id === 2 ? undefined : () => setOpen(open === call.id ? null : call.id))}
+				detail={(call) => (call.id === open ? `POST /v1/messages, 41 ms, call ${call.id}.` : null)}
+				columns={[
+					{ id: "host", header: "Host", cell: (call) => call.host },
+					{ id: "code", header: "Answer", align: "end", cell: (call) => call.code },
+					{
+						id: "actions",
+						header: "Actions",
+						hideHeader: true,
+						align: "end",
+						cell: (call) => (
+							<IconButton icon="copy" label={`Copy ${call.host}`} onClick={() => setCopied(copied + 1)} />
+						),
+					},
+				]}
+			/>
+			<output data-testid="copied">{copied}</output>
+		</>
+	);
+}
+
+const FILES = [
+	{
+		path: "/home/sam/projects/antre/crates/web/ui/src/components/a-folder/with-a-long-path/settings.tsx",
+		size: "14 KB",
+	},
+	{ path: "Notes of the meeting about the release, with everything that was said and decided.md", size: "3 KB" },
+	{ path: "plan.md", size: "1 KB" },
+];
+
+/** On phones a name takes the lines it needs, over what comes next. */
+function LongNames(): VNode {
+	const [open, setOpen] = useState<string | null>(null);
+	return (
+		<Table
+			label="Files"
+			stackOnPhone
+			data-testid="long-names"
+			rows={FILES}
+			rowKey={(file) => file.path}
+			rowAction={(file) => () => setOpen(open === file.path ? null : file.path)}
+			detail={(file) => (file.path === open ? "Changed yesterday." : null)}
+			columns={[
+				{ id: "path", header: "File", wrap: true, cell: (file) => file.path },
+				{ id: "size", header: "Size", align: "end", cell: (file) => file.size },
+			]}
+		/>
 	);
 }
 
@@ -269,6 +465,12 @@ function Tables(): VNode {
 			<Show title="Table: sorted, numbers at the end, an opened row; scrolls sideways on phones" as="stack">
 				<Table {...shared} label="Runs" detail={(run) => (run.state === "failed" ? "Attempt 3 of 3, 41 s." : null)} />
 			</Show>
+			<Show
+				title="rowAction and detail: a click on a row opens it; stickyHeader: the rows scroll under the headers"
+				as="stack"
+			>
+				<Audit />
+			</Show>
 			<Show title="stackOnPhone: one card per row under 768 px" as="stack">
 				<Table
 					{...shared}
@@ -276,6 +478,9 @@ function Tables(): VNode {
 					stackOnPhone
 					detail={(run) => (run.state === "failed" ? "Attempt 3 of 3, 41 s." : null)}
 				/>
+			</Show>
+			<Show title="stackOnPhone with rowAction: names of any length" as="stack">
+				<LongNames />
 			</Show>
 			<Show title="No rows" as="stack">
 				<Table
@@ -350,6 +555,12 @@ export function ContentPage(): VNode {
 					<PathText path="C:\Users\sam\projects\antre\a-really-long-file-name-that-is-longer-than-the-column.test.tsx" />
 					<PathText path="settings.tsx" />
 				</Show>
+			</Section>
+			<Section name="CodeBlock">
+				<Code />
+			</Section>
+			<Section name="ResizeHandle">
+				<Panel />
 			</Section>
 			<Section name="PageHeader">
 				<Show title="Title of a page; onBack for a page opened from a list" as="stack">

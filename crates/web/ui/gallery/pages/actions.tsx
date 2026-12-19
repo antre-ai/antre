@@ -4,6 +4,8 @@ import { Button, ButtonLink } from "../../src/components/ui/Button";
 import type { ButtonSize, ButtonVariant } from "../../src/components/ui/button-class";
 import { Actions } from "../../src/components/ui/Card";
 import { CopyButton, CopyField } from "../../src/components/ui/CopyButton";
+import { ExternalLink } from "../../src/components/ui/ExternalLink";
+import { FileButton, useFilePicker } from "../../src/components/ui/Files";
 import { IconButton, IconLink } from "../../src/components/ui/IconButton";
 import { Input } from "../../src/components/ui/Input";
 import { Kbd } from "../../src/components/ui/Kbd";
@@ -22,6 +24,69 @@ const menu = (): MenuSpec => ({
 		{ id: "png", label: "As image", icon: "image", onSelect: noop },
 	],
 });
+
+const PROPOSAL = "Open the pull request and wait for the checks before merging it into the main branch";
+
+/** Buttons whose labels an agent wrote. */
+function Proposals(): VNode {
+	return (
+		<>
+			<Show title='longLabel="cut": the whole text is in the tooltip; "wrap"' as="stack">
+				<div className="g-narrow g-stack" data-testid="long-labels">
+					<Actions>
+						<Button variant="primary" size="sm" longLabel="cut">
+							{PROPOSAL}
+						</Button>
+						<Button size="sm" longLabel="cut">
+							Stop here
+						</Button>
+					</Actions>
+					<div className="an-row">
+						<Button icon="branch" longLabel="cut">
+							feature/a-branch-with-a-very-long-name-written-by-an-agent
+						</Button>
+						<Button>Merge</Button>
+					</div>
+					<div className="an-row">
+						<Button longLabel="wrap">{PROPOSAL}</Button>
+					</div>
+				</div>
+			</Show>
+			<Show title="By itself: cut where its container ends, on several lines in Actions" as="stack">
+				<div className="g-narrow g-stack">
+					<div>
+						<Button>{PROPOSAL}</Button>
+					</div>
+					<Actions>
+						<Button>{PROPOSAL}</Button>
+					</Actions>
+				</div>
+			</Show>
+		</>
+	);
+}
+
+function FilesPicked(): VNode {
+	const [names, setNames] = useState<string[]>([]);
+	const take = (files: File[]): void => setNames(files.map((file) => file.name));
+	const image = useFilePicker({ accept: "image/*", multiple: true, onPick: take, inputLabel: "Images" });
+	return (
+		<Show title="FileButton, a folder, and useFilePicker for an icon button" sameHeight>
+			<FileButton multiple onPick={take} inputLabel="Files">
+				Add files
+			</FileButton>
+			<FileButton folder icon="folder" onPick={take} inputLabel="Folder">
+				Add a folder
+			</FileButton>
+			<FileButton busy onPick={take} inputLabel="Files being sent">
+				Sending…
+			</FileButton>
+			<IconButton icon="paperclip" size="md" label="Attach images" onClick={image.open} />
+			{image.input}
+			<output data-testid="picked">{names.join(", ")}</output>
+		</Show>
+	);
+}
 
 function Saving(): VNode {
 	const [step, setStep] = useState(0);
@@ -77,30 +142,37 @@ export function ActionsPage(): VNode {
 						<Button variant="primary">Save the channel</Button>
 					</Actions>
 				</Show>
-				<Show title="block, and a label longer than its place" as="stack">
-					<div className="g-narrow g-stack">
+				<Show title="block" as="stack">
+					<div className="g-narrow">
 						<Button variant="primary" block>
 							Sign in
 						</Button>
-						<Actions>
-							<Button>Open the pull request and wait for the checks before merging it into the main branch</Button>
-						</Actions>
 					</div>
 				</Show>
+				<Proposals />
 			</Section>
-			<Section name="ButtonLink">
-				<Show title="A link that looks like a button; external adds the arrow's meaning in the icon you give">
+			<Section name="ButtonLink, ExternalLink">
+				<Show title="A link that looks like a button; external opens a new tab and shows the arrow">
 					<ButtonLink href="#button">Open the settings</ButtonLink>
 					<ButtonLink href="#button" variant="primary">
 						Go to the chat
 					</ButtonLink>
-					<ButtonLink href="https://example.com" external iconEnd="external" size="sm">
+					<ButtonLink href="https://example.com" external size="sm">
 						Documentation
 					</ButtonLink>
 					<ButtonLink href="#button" variant="link">
 						Learn more
 					</ButtonLink>
 				</Show>
+				<Show title="ExternalLink, in a text" as="stack">
+					<p className="an-type-body">
+						Create a key in the <ExternalLink href="https://example.com">console of the provider</ExternalLink>, then
+						paste it here.
+					</p>
+				</Show>
+			</Section>
+			<Section name="FileButton">
+				<FilesPicked />
 			</Section>
 			<Section name="IconButton">
 				{SIZES.map((size) => (

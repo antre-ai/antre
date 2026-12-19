@@ -30,13 +30,18 @@ export interface ListRowProps
 	leading?: IconName | VNode;
 	/** State, after the title. */
 	badges?: ComponentChildren;
+	/** Muted text at the end of the row: a date, a size, what the row does ("Open in the pane"). */
+	trailing?: string;
 	/** Buttons of size `sm`, or a switch, at the end of the row. */
 	actions?: ComponentChildren;
 	/** Makes the whole row act; `actions` stay separate targets. */
 	onSelect?: () => void;
-	/** For a row whose `onSelect` shows or hides its `children`. */
+	/** For a row whose `onSelect` shows or hides its `children`: adds a chevron. */
 	expanded?: boolean;
+	/** For a row whose `onSelect` turns something on or off, such as what a pane shows. */
+	pressed?: boolean;
 	href?: string;
+	/** The current one among the rows. */
 	selected?: boolean;
 	disabled?: boolean;
 	/** Under the row, inside its frame: the opened detail. */
@@ -52,9 +57,11 @@ export function ListRow({
 	error,
 	leading,
 	badges,
+	trailing,
 	actions,
 	onSelect,
 	expanded,
+	pressed,
 	href,
 	selected,
 	disabled,
@@ -77,6 +84,7 @@ export function ListRow({
 				disabled={disabled}
 				aria-current={selected ? "true" : undefined}
 				aria-expanded={expanded}
+				aria-pressed={pressed}
 				onClick={onSelect}
 			>
 				{title}
@@ -84,7 +92,10 @@ export function ListRow({
 		);
 	}
 	return (
-		<li {...rest} className={classNames("an-item", selected && "is-selected", disabled && "is-disabled", className)}>
+		<li
+			{...rest}
+			className={classNames("an-item", (selected || pressed) && "is-selected", disabled && "is-disabled", className)}
+		>
 			{typeof leading === "string" ? (
 				<span className="an-avatar" aria-hidden="true">
 					<Icon name={leading} />
@@ -100,16 +111,26 @@ export function ListRow({
 				{meta ? <div className="an-item__sub">{meta}</div> : null}
 				{error ? <div className="an-item__sub is-error">{error}</div> : null}
 			</div>
+			{trailing ? <span className="an-item__trailing">{trailing}</span> : null}
 			{actions ? <div className="an-item__actions">{actions}</div> : null}
+			{expanded === undefined ? null : (
+				<Icon name="chevron-down" size="sm" className={classNames("an-item__chevron", expanded && "is-flipped")} />
+			)}
 			{children ? <div className="an-item__body">{children}</div> : null}
 		</li>
 	);
 }
 
-/** One or two letters for a thing without a logo. */
-export function Avatar({ children }: { children: ComponentChildren }): VNode {
+interface AvatarProps {
+	/** `sm` on a line of text, such as the icon of a chip. */
+	size?: "sm" | "md";
+	children: ComponentChildren;
+}
+
+/** One or two letters, or an emoji, for a thing without a logo. */
+export function Avatar({ size, children }: AvatarProps): VNode {
 	return (
-		<span className="an-avatar" aria-hidden="true">
+		<span className={classNames("an-avatar", size === "sm" && "an-avatar--sm")} aria-hidden="true">
 			{children}
 		</span>
 	);

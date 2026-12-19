@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import type { ButtonSize } from "./button-class";
 import { ChipButton, type ChipLook } from "./Chip";
 import { classNames } from "./class-names";
-import type { ComboboxOption } from "./combobox-options";
+import type { ComboboxOption, OptionGroup } from "./combobox-options";
 import { type ControlProps, Field, type FieldTextProps, splitFieldProps, useFieldControl } from "./Field";
 import { useRedraw, useUniqueId } from "./hooks";
 import { Icon, type IconName } from "./Icon";
@@ -12,13 +12,17 @@ import { OptionList, type OptionListProps } from "./OptionList";
 import { Popover } from "./Popover";
 import type { RootProps } from "./root-props";
 
-export type { ComboboxOption };
+export type { ComboboxOption, OptionGroup };
 
 interface ComboboxBase<Value extends string>
 	extends Omit<RootProps<"button">, "type" | "id" | "onClick" | "onKeyDown" | "aria-label" | keyof ControlProps>,
 		ControlProps {
 	value: Value | "";
 	options: ReadonlyArray<ComboboxOption<Value>>;
+	/** The status of a group, and whether it folds. */
+	groups?: OptionListProps["groups"];
+	/** To remember what the user folded: the list starts again each time it opens. */
+	onFold?: OptionListProps["onFold"];
 	/** Shown while nothing is picked. */
 	placeholder?: string;
 	/** Adds a search field; its text is the placeholder. On by default from ten options and with `onSearch`. */
@@ -30,7 +34,9 @@ interface ComboboxBase<Value extends string>
 	/** Draws a chip of a toolbar instead of a field. */
 	chip?: ChipLook;
 	/** On the chip. */
-	icon?: IconName;
+	icon?: IconName | VNode;
+	/** The chip shows its icon alone; what is picked stays in its name and its tooltip. */
+	iconOnly?: boolean;
 	disabled?: boolean;
 	/** Why it cannot be used for now. On a chip only: a field says it in its hint. */
 	disabledReason?: string;
@@ -75,9 +81,11 @@ function Popup<Value extends string>({
 	options,
 	onPick,
 	onSearch,
+	onFold,
 	onClose,
 	...list
 }: PopupProps<Value | "">): VNode {
+	const redraw = useRedraw();
 	// Once there, the search stays: its results may be few.
 	const hasSearch = useRef(false);
 	hasSearch.current ||= !!search;
@@ -117,9 +125,14 @@ function Popup<Value extends string>({
 								}
 							: undefined
 					}
-					onPick={(picked) => {
+					onFold={(group, folded) => {
+						onFold?.(group, folded);
+						// The list has another height, and maybe no more room on this side.
+						redraw();
+					}}
+					onPick={(picked, by) => {
 						close();
-						onPick(picked);
+						onPick(picked, by);
 					}}
 				/>
 			)}
@@ -132,6 +145,8 @@ export function Combobox<Value extends string = string>({
 	value,
 	onChange,
 	options,
+	groups,
+	onFold,
 	placeholder,
 	emptyLabel,
 	onSearch,
@@ -140,6 +155,7 @@ export function Combobox<Value extends string = string>({
 	size = "md",
 	chip,
 	icon,
+	iconOnly,
 	disabled,
 	disabledReason,
 	open: controlledOpen,
@@ -203,7 +219,7 @@ export function Combobox<Value extends string = string>({
 	const popup =
 		open && triggerRef.current ? (
 			<Popup
-				{...{ listId, options, emptyLabel, search, onSearch, status }}
+				{...{ listId, options, groups, onFold, emptyLabel, search, onSearch, status }}
 				label={label ?? triggerRef.current.labels?.[0]?.textContent ?? undefined}
 				anchor={triggerRef.current}
 				value={value}
@@ -219,7 +235,7 @@ export function Combobox<Value extends string = string>({
 	if (chip) {
 		return (
 			<>
-				<ChipButton {...trigger} {...{ icon, disabledReason, className }} look={chip} popup="listbox">
+				<ChipButton {...trigger} {...{ icon, iconOnly, disabledReason, className }} look={chip} popup="listbox">
 					{text}
 				</ChipButton>
 				{popup}

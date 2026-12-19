@@ -7,6 +7,8 @@ import { Button } from "../../src/components/ui/Button";
 import { Combobox, ComboboxField, type ComboboxOption } from "../../src/components/ui/Combobox";
 import { Dialog } from "../../src/components/ui/Dialog";
 import { EmojiField } from "../../src/components/ui/EmojiField";
+import { DropArea, DropZone } from "../../src/components/ui/Files";
+import { useNarrow } from "../../src/components/ui/hooks";
 import { IconButton } from "../../src/components/ui/IconButton";
 import { InlineEdit } from "../../src/components/ui/InlineEdit";
 import { TextField } from "../../src/components/ui/Input";
@@ -203,6 +205,96 @@ function Scrolling(): VNode {
 	);
 }
 
+/** What opens in a cell is drawn in the row, and is not the row. */
+function ActingRows(): VNode {
+	const [acts, setActs] = useState(0);
+	const [inner, setInner] = useState(0);
+	const [role, setRole] = useState("m1");
+	const [editing, setEditing] = useState(false);
+	const [running, setRunning] = useState(false);
+	const controls = (
+		<div className="an-row">
+			<Combobox aria-label="Role" value={role} onChange={setRole} options={MODELS} />
+			<Button onClick={() => setEditing(true)}>Edit Scout</Button>
+			<Button icon="play" busy={running} onClick={() => setRunning(true)}>
+				Run Scout
+			</Button>
+			<Dialog open={editing} onClose={() => setEditing(false)} title="Scout">
+				<p>What Scout may read.</p>
+				<Table
+					label="Folders"
+					columns={[
+						{ id: "name", header: "Folder", cell: (folder: string) => folder },
+						{ id: "right", header: "Right", cell: () => "Read" },
+					]}
+					rows={["Documents"]}
+					rowKey={(folder) => folder}
+					rowAction={() => () => setInner((count) => count + 1)}
+				/>
+			</Dialog>
+		</div>
+	);
+	return (
+		<>
+			<Table
+				label="Agents"
+				columns={[
+					{ id: "name", header: "Agent", cell: (name: string) => name },
+					{ id: "state", header: "State", cell: () => "Ready" },
+					{ id: "controls", header: "Controls", cell: () => controls },
+				]}
+				rows={["Scout"]}
+				rowKey={(name) => name}
+				rowAction={() => () => setActs((count) => count + 1)}
+			/>
+			<output data-testid="acts">{acts}</output>
+			<output data-testid="inner-acts">{inner}</output>
+		</>
+	);
+}
+
+/** Drawn again while files are held over it, with other places for files inside and beside it. */
+function Folder(): VNode {
+	const [round, setRound] = useState(0);
+	const [asking, setAsking] = useState(false);
+	const [taken, setTaken] = useState<string[]>([]);
+	const take = (by: string): void => setTaken((all) => [...all, by]);
+	return (
+		<>
+			<DropArea label="Drop the files in the folder" data-testid="busy-folder" onDrop={() => take("folder")}>
+				<div key={round} className="g-pad" data-testid="busy-row">
+					Row {round}
+				</div>
+				<DropZone label="Drop a logo here" onPick={() => take("logo")} />
+				<Dialog open={asking} onClose={() => setAsking(false)} title="Import">
+					<p>The folder is behind.</p>
+					<DropZone label="Drop a backup here" onPick={() => take("backup")} />
+				</Dialog>
+			</DropArea>
+			<DropZone label="Drop it beside" onPick={() => take("beside")} />
+			<Button onClick={() => setRound(round + 1)}>Draw the rows again</Button>
+			<Button onClick={() => setAsking(true)}>Import a backup</Button>
+			<output data-testid="taken">{taken.join(" ")}</output>
+		</>
+	);
+}
+
+/** A header that has nothing to show at first, and is drawn again as another element. */
+function LateHeader(): VNode {
+	const ref = useRef<HTMLElement | null>(null);
+	const narrow = useNarrow(ref, 420);
+	const [width, setWidth] = useState<"none" | "wide" | "narrow">("none");
+	return (
+		<>
+			<Button onClick={() => setWidth("narrow")}>Narrow box</Button>
+			<Button onClick={() => setWidth("wide")}>Wide box</Button>
+			{width === "narrow" ? <nav ref={ref} className="g-tight g-frame" /> : null}
+			{width === "wide" ? <section ref={ref} className="g-wide g-frame" /> : null}
+			<output data-testid="narrow">{narrow ? "narrow" : "wide"}</output>
+		</>
+	);
+}
+
 export function CasesPage(): VNode {
 	const [senders, setSenders] = useState<string[]>([]);
 	if (!document.getElementById("contextMenuHost")) mountContextMenuHost();
@@ -257,6 +349,15 @@ export function CasesPage(): VNode {
 					/>
 					<div>What fills the column.</div>
 				</div>
+			</Show>
+			<Show title="Rows that act, with what opens from their cells" as="stack">
+				<ActingRows />
+			</Show>
+			<Show title="Files held over something that is drawn again" as="stack">
+				<Folder />
+			</Show>
+			<Show title="A box that comes late, then is replaced" as="stack">
+				<LateHeader />
 			</Show>
 			<Show title="Options that arrive once the list is open">
 				<Late />

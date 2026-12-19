@@ -104,7 +104,11 @@ test.describe("touch", () => {
 			await openGallery(page, family);
 			expect(await page.evaluate(tooSmall)).toEqual([]);
 			const small = await page.evaluate(() =>
-				[...document.querySelectorAll("input:not([type=checkbox], [type=radio], [type=range]), select, textarea")]
+				[
+					...document.querySelectorAll(
+						"input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea",
+					),
+				]
 					.filter((field) => Number.parseFloat(getComputedStyle(field).fontSize) < 16)
 					.map((field) => field.id),
 			);
@@ -119,7 +123,9 @@ for (const theme of THEMES) {
 			test(`${family}: readable, every control has a name`, async ({ page }) => {
 				await openGallery(page, family, theme);
 				await expectReadableControls(page, `${family}, ${theme}`);
-				for (const control of await page.locator("button, a[href], input, select, textarea, [role=combobox]").all()) {
+				for (const control of await page
+					.locator("button, a[href], input:not([hidden]), select, textarea, [role=combobox]")
+					.all()) {
 					await expect.soft(control).toHaveAccessibleName(/\S/);
 				}
 			});

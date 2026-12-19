@@ -16,6 +16,7 @@ import { SliderField } from "../../src/components/ui/Slider";
 import { TagField } from "../../src/components/ui/TagInput";
 import { TextAreaField } from "../../src/components/ui/Textarea";
 import { Section, Show } from "../show";
+import { Composer, Files, Providers, Suggestions } from "./lists";
 
 const REGIONS = [
 	{ value: "eu", label: "Europe" },
@@ -308,14 +309,20 @@ export function FieldsPage(): VNode {
 		<>
 			<Section name="Text">
 				<TextFields />
+				<Suggestions />
 			</Section>
 			<Section name="Lists of options">
 				<Lists />
+				<Providers />
+				<Composer />
 			</Section>
 			<Section name="Forms">
 				<Forms />
 				<Identity />
 				<HandMade />
+			</Section>
+			<Section name="Files">
+				<Files />
 			</Section>
 		</>
 	);

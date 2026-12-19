@@ -139,6 +139,9 @@ export default {
 		openSidebar: "Open sidebar",
 		closeSidebar: "Close sidebar",
 		details: "Details",
+		folded: "folded",
+		unfolded: "unfolded",
+		newTab: "Opens in a new tab",
 	},
 	modals: {
 		addProvider: "Add Provider",
@@ -149,6 +152,7 @@ export default {
 		unknown: "unknown error",
 		failed: "Failed: {{error}}",
 		copyFailed: "Could not copy. Copy it manually.",
+		fileKind: "This kind of file is not accepted: {{files}}. Accepted: {{accept}}",
 		requestFailed: "Request failed",
 		saveFailed: "Failed to save",
 		oauthCallbackFailed: "Failed to complete the OAuth callback.",

@@ -193,6 +193,8 @@ interface MenuButtonProps
 	size?: ButtonSize;
 	/** Draws the trigger as a chip of a toolbar, with its `children`. */
 	chip?: ChipLook;
+	/** The chip shows its icon alone, where there is no room for its text. */
+	iconOnly?: boolean;
 	/** The trigger draws itself with `className` and `children`, like the session title or the account row. */
 	bare?: boolean;
 	className?: string;
@@ -207,6 +209,7 @@ export function MenuButton({
 	variant,
 	size = "sm",
 	chip,
+	iconOnly,
 	bare,
 	className,
 	...rest
@@ -241,7 +244,7 @@ export function MenuButton({
 	}
 	if (chip) {
 		return (
-			<ChipButton {...trigger} {...{ icon, label, expanded, className }} look={chip} popup="menu">
+			<ChipButton {...trigger} {...{ icon, label, iconOnly, expanded, className }} look={chip} popup="menu">
 				{children ?? label}
 			</ChipButton>
 		);

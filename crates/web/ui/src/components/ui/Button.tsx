@@ -1,10 +1,12 @@
 import type { AnchorHTMLAttributes, ComponentChildren, ComponentProps, VNode } from "preact";
+import { t } from "../../i18n";
 import { type BlockedProps, blockedAttributes } from "./blocked";
 import { type ButtonSize, type ButtonStyle, buttonClass } from "./button-class";
 import { Icon, type IconName } from "./Icon";
 import { Kbd } from "./Kbd";
+import { plainText } from "./plain-text";
 import { Spinner } from "./Spinner";
-import { tipAttributes } from "./Tooltip";
+import { cutTipAttributes, tipAttributes } from "./Tooltip";
 
 interface ButtonContentProps {
 	/** An icon of the set, or a drawn one such as a brand logo. */
@@ -28,7 +30,7 @@ function ButtonContent({
 	return (
 		<>
 			{busy ? <Spinner /> : typeof icon === "string" ? <Icon name={icon} size={iconSize} /> : icon}
-			{children}
+			{plainText(children) === undefined ? children : <span className="an-btn__label">{children}</span>}
 			{iconEnd ? <Icon name={iconEnd} size={iconSize} /> : null}
 			{shortcut ? <Kbd>{shortcut}</Kbd> : null}
 		</>
@@ -54,6 +56,7 @@ export function Button({
 	icon,
 	iconEnd,
 	shortcut,
+	longLabel,
 	busy,
 	disabledReason,
 	pressed,
@@ -64,10 +67,10 @@ export function Button({
 		<button
 			aria-pressed={pressed}
 			{...rest}
-			{...tipAttributes(disabledReason)}
+			{...(disabledReason ? tipAttributes(disabledReason) : cutTipAttributes(plainText(children)))}
 			{...blockedAttributes({ busy, disabledReason })}
 			type={type}
-			className={buttonClass({ variant, size, block, className })}
+			className={buttonClass({ variant, size, block, longLabel, className })}
 		>
 			<ButtonContent icon={icon} iconEnd={iconEnd} shortcut={shortcut} busy={busy} size={size}>
 				{children}
@@ -84,8 +87,17 @@ export interface ButtonLinkProps
 		ButtonStyle,
 		ButtonContentProps {
 	href: string;
-	/** Opens in a new tab, without access to this page. */
+	/** Opens in a new tab, without access to this page, and shows the arrow that says so. */
 	external?: boolean;
+}
+
+/** What every link to another tab has. */
+export function newTabAttributes() {
+	return {
+		target: "_blank",
+		rel: "noopener noreferrer",
+		"aria-description": t("common:labels.newTab"),
+	} as const;
 }
 
 /** A link that looks like a button: it goes somewhere, a `Button` does something. */
@@ -94,16 +106,21 @@ export function ButtonLink({
 	size,
 	block,
 	className,
+	longLabel,
 	icon,
-	iconEnd,
-	shortcut,
 	external,
+	iconEnd = external ? "external" : undefined,
+	shortcut,
 	children,
 	...rest
 }: ButtonLinkProps): VNode {
-	const target = external ? { target: "_blank", rel: "noopener noreferrer" } : {};
 	return (
-		<a {...target} {...(rest as LinkAttributes)} className={buttonClass({ variant, size, block, className })}>
+		<a
+			{...(external && newTabAttributes())}
+			{...cutTipAttributes(plainText(children))}
+			{...(rest as LinkAttributes)}
+			className={buttonClass({ variant, size, block, longLabel, className })}
+		>
 			<ButtonContent icon={icon} iconEnd={iconEnd} shortcut={shortcut} size={size}>
 				{children}
 			</ButtonContent>

@@ -14,6 +14,7 @@ let hosted = false;
 interface TipAttributes {
 	title?: string;
 	"data-tip"?: string;
+	"data-tip-cut"?: string;
 	"aria-description"?: string;
 }
 
@@ -24,13 +25,26 @@ export function tipAttributes(tip: string | undefined, label?: string): TipAttri
 	return { "data-tip": tip, "aria-description": tip === label ? undefined : tip };
 }
 
+/** The whole text of a label, shown only while its box cuts it. Screen readers already have it whole. */
+export function cutTipAttributes(text: string | undefined): TipAttributes {
+	return hosted && text ? { "data-tip": text, "data-tip-cut": "" } : {};
+}
+
+const LABELS = ".an-btn__label, .an-chip__label, .an-tab__label";
+
+function isCut(anchor: HTMLElement): boolean {
+	const label = anchor.querySelector(LABELS);
+	return !!label && label.scrollWidth > label.clientWidth;
+}
+
 interface OpenTip {
 	text: string;
 	anchor: HTMLElement;
 }
 
 function tipTarget(event: Event): HTMLElement | null {
-	return event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
+	const anchor = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
+	return anchor?.hasAttribute("data-tip-cut") && !isCut(anchor) ? null : anchor;
 }
 
 /** Mount once, before the components it serves. */

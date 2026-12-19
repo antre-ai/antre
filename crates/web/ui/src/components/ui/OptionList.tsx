@@ -1,28 +1,41 @@
-import type { ComponentChildren, TargetedKeyboardEvent, VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import { classNames } from "./class-names";
 import {
 	type ComboboxOption,
+	cycleActive,
 	firstEnabled,
-	groupOptions,
 	matchOptions,
 	moveActive,
 	movePage,
+	type OptionGroup,
+	optionKey,
+	type Row,
+	rowOf,
+	showGroups,
+	titleKey,
 } from "./combobox-options";
 import { useUniqueId } from "./hooks";
 import { Icon } from "./Icon";
 import type { RootProps } from "./root-props";
 import { isTouch } from "./viewport";
 
+/** What picked an option: some commands run on Enter and are only completed by Tab. */
+export type PickedBy = "click" | "Enter" | "Tab";
+
 export interface OptionListProps<Value extends string = string> extends RootProps {
 	/** Names the list for screen readers. */
 	label?: string;
 	options: ReadonlyArray<ComboboxOption<Value>>;
+	/** The status of a group, and whether it folds. A group without one shows its title only. */
+	groups?: ReadonlyArray<OptionGroup>;
+	/** To remember what the user folded for the next time: the list itself forgets it when it closes. */
+	onFold?: (group: string, folded: boolean) => void;
 	/** The option in use; none in a list of commands. */
 	value?: Value;
-	onPick: (value: Value) => void;
+	onPick: (value: Value, by: PickedBy) => void;
 	/** Adds a search field; this is its placeholder and its name. */
 	searchLabel?: string;
 	/** For options that come from somewhere else as one types: they are then shown as they are given. */
@@ -31,15 +44,63 @@ export interface OptionListProps<Value extends string = string> extends RootProp
 	status?: ComponentChildren;
 	/** Id of the list itself, for the field that opens it. */
 	listId?: string;
+	/**
+	 * A field somewhere else that keeps the focus and drives the list: its arrows move, its Enter and its Tab pick.
+	 * See `FieldOptions`, which also places the list.
+	 */
+	field?: HTMLElement;
+	/**
+	 * With `field`: `false` highlights nothing until an arrow does, so that Enter still sends what was typed. Tab
+	 * completes it with the first option.
+	 */
+	preselect?: boolean;
 	/** Placement only. */
 	className?: string;
 }
 
 const PAGE = 10;
 
-function activeRow(shown: ReadonlyArray<ComboboxOption>, wanted: string | undefined): number {
-	const row = shown.findIndex((option) => option.value === wanted && !option.disabled);
-	return row >= 0 ? row : firstEnabled(shown);
+/** Says on the field which row is highlighted: the focus, which a screen reader follows, never leaves the field. */
+function useFieldAttributes(field: HTMLElement | undefined, listId: string, activeId: string | undefined): void {
+	useLayoutEffect(() => {
+		if (!field) return;
+		const given = { "aria-controls": listId, "aria-autocomplete": "list", "aria-haspopup": "listbox" };
+		for (const [name, value] of Object.entries(given)) field.setAttribute(name, value);
+		return () => {
+			for (const name of [...Object.keys(given), "aria-activedescendant"]) field.removeAttribute(name);
+		};
+	}, [field, listId]);
+	useLayoutEffect(() => {
+		if (activeId) field?.setAttribute("aria-activedescendant", activeId);
+		else field?.removeAttribute("aria-activedescendant");
+	}, [field, activeId]);
+}
+
+interface FieldEvents {
+	/** Whether the key was for the list. */
+	onKey: (event: KeyboardEvent) => boolean;
+	onInput: () => void;
+}
+
+/** Listens before the field's own handlers: the Enter that picks must not also send the message. */
+function useFieldEvents(field: HTMLElement | undefined, events: FieldEvents): void {
+	const latest = useRef(events);
+	latest.current = events;
+	useLayoutEffect(() => {
+		if (!field) return;
+		const onKeyDown = (event: KeyboardEvent): void => {
+			if (!latest.current.onKey(event)) return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		};
+		const onInput = (): void => latest.current.onInput();
+		field.addEventListener("keydown", onKeyDown, true);
+		field.addEventListener("input", onInput);
+		return () => {
+			field.removeEventListener("keydown", onKeyDown, true);
+			field.removeEventListener("input", onInput);
+		};
+	}, [field]);
 }
 
 /**
@@ -50,23 +111,39 @@ function activeRow(shown: ReadonlyArray<ComboboxOption>, wanted: string | undefi
 export function OptionList<Value extends string = string>({
 	label,
 	options,
+	groups,
+	onFold,
 	value,
 	onPick,
 	searchLabel,
 	onSearch,
 	status,
 	listId,
+	field,
+	preselect = true,
 	className,
 	...rest
 }: OptionListProps<Value>): VNode {
 	const ownId = useUniqueId();
 	const id = listId ?? ownId;
 	const [query, setQuery] = useState("");
-	const shown = onSearch ? options : matchOptions(options, query);
-	// A value and not a row: options may arrive or change while the list is open.
-	const [reached, setReached] = useState<Value | null>(null);
-	const active = activeRow(shown, reached ?? (query ? undefined : value));
-	const activeValue = shown[active]?.value;
+	const [folds, setFolds] = useState<Partial<Record<string, boolean>>>({});
+	const matching = onSearch ? options : matchOptions(options, query);
+	const shown = showGroups(matching, groups, (group, inside) => {
+		if (query || group.folded === undefined) return undefined;
+		const folded = folds[group.name] ?? group.folded;
+		return folded === "auto" ? !inside.some((option) => option.value === value) : folded;
+	});
+	const rows = shown.flatMap((group) => (group.title ? [group.title, ...group.rows] : group.rows));
+	const places = new Map(rows.map((row, index) => [row, index]));
+	// A key and not a row: options may arrive or change while the list is open.
+	const [reached, setReached] = useState<string | null>(null);
+	const used = query ? undefined : matching.find((option) => option.value === value);
+	const isReached = rows.some((row) => row.key === reached);
+	// In a folded group, the title stands for the option in use: Enter must not pick another one.
+	const start = [used && optionKey(used.value), used?.group && titleKey(used.group)];
+	const active = preselect || isReached ? rowOf(rows, reached, ...start) : -1;
+	const activeKey = rows[active]?.key;
 	const [byKey, setByKey] = useState(false);
 	const listRef = useRef<HTMLDivElement>(null);
 	const searchRef = useRef<HTMLInputElement>(null);
@@ -74,6 +151,7 @@ export function OptionList<Value extends string = string>({
 
 	// Again when the search comes with the options, after the list has opened.
 	useLayoutEffect(() => {
+		if (field) return;
 		// On touch the keyboard would cover the options before the user has seen them.
 		const target = isTouch() ? listRef.current : (searchRef.current ?? listRef.current);
 		target?.focus({ preventScroll: true });
@@ -82,32 +160,60 @@ export function OptionList<Value extends string = string>({
 	const rowId = (index: number): string => `${id}-${index}`;
 	useLayoutEffect(() => {
 		document.getElementById(rowId(active))?.scrollIntoView({ block: "nearest" });
-	}, [active, activeValue]);
+	}, [active, activeKey]);
 
-	const onKeyDown = (event: TargetedKeyboardEvent<HTMLDivElement>): void => {
-		rest.onKeyDown?.(event);
-		if (event.isComposing || event.defaultPrevented) return;
+	const fold = (name: string, folded: boolean): void => {
+		setFolds({ ...folds, [name]: folded });
+		setReached(titleKey(name));
+		onFold?.(name, folded);
+	};
+
+	const pick = (index: number, by: PickedBy): void => {
+		const row = rows[index];
+		if (!row || row.disabled || row.blocked) return;
+		if (row.option) onPick(row.option.value, by);
+		else {
+			const group = shown.find((each) => each.title === row);
+			if (group?.name) fold(group.name, !group.folded);
+		}
+	};
+
+	/** The keys that pick: in a text, the space bar writes. */
+	const pickingKey = (key: string): PickedBy | undefined => {
+		if (key === "Enter" || (key === " " && !(field || hasSearch))) return "Enter";
+		return field && key === "Tab" ? "Tab" : undefined;
+	};
+
+	/** Whether the key was for the list. */
+	const onKey = (event: KeyboardEvent): boolean => {
+		if (event.isComposing || event.defaultPrevented) return false;
+		const step = field ? cycleActive : moveActive;
 		const moves: Record<string, () => number> = {
-			ArrowDown: () => moveActive(shown, active, 1),
-			ArrowUp: () => moveActive(shown, active, -1),
-			PageDown: () => movePage(shown, active, PAGE),
-			PageUp: () => movePage(shown, active, -PAGE),
-			// In the search field these two move the caret.
-			...(!hasSearch && {
-				Home: () => firstEnabled(shown),
-				End: () => moveActive(shown, shown.length, -1),
+			ArrowDown: () => step(rows, active, 1),
+			ArrowUp: () => step(rows, active, -1),
+			PageDown: () => movePage(rows, active, PAGE),
+			PageUp: () => movePage(rows, active, -PAGE),
+			// In a text these two move the caret.
+			...(!(hasSearch || field) && {
+				Home: () => firstEnabled(rows),
+				End: () => moveActive(rows, rows.length, -1),
 			}),
 		};
+		const modified = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
+		// With a modifier, a key of a text is for the text.
+		if (field && modified) return false;
 		const move = moves[event.key];
 		if (move) {
-			event.preventDefault();
-			setReached(shown[move()]?.value ?? null);
+			setReached(rows[move()]?.key ?? null);
 			setByKey(true);
-		} else if (event.key === "Enter" || (event.key === " " && !hasSearch)) {
-			event.preventDefault();
-			const option = shown[active];
-			if (option && !option.disabled) onPick(option.value);
+			return true;
 		}
+		const by = pickingKey(event.key);
+		if (!by) return false;
+		const index = active < 0 && by === "Tab" ? rowOf(rows) : active;
+		if (field && index < 0) return false;
+		pick(index, by);
+		return true;
 	};
 
 	const search = (next: string): void => {
@@ -116,10 +222,36 @@ export function OptionList<Value extends string = string>({
 		setReached(null);
 	};
 
-	const activeId = shown[active] ? rowId(active) : undefined;
-	let index = -1;
+	const activeId = rows[active] ? rowId(active) : undefined;
+	useFieldAttributes(field, id, activeId);
+	useFieldEvents(field, { onKey, onInput: () => setReached(null) });
+
+	const rowState = (row: Row<Value>): RowState => {
+		const index = places.get(row) ?? -1;
+		return {
+			id: rowId(index),
+			active: index === active,
+			byKey,
+			// While one types, the list may open under a mouse that rests: Enter must not depend on it.
+			onReach: field
+				? undefined
+				: () => {
+						setByKey(false);
+						setReached(row.key);
+					},
+			onPick: () => pick(index, "click"),
+		};
+	};
+
 	return (
-		<div {...rest} className={classNames("an-combo", className)} onKeyDown={onKeyDown}>
+		<div
+			{...rest}
+			className={classNames("an-combo", className)}
+			onKeyDown={(event) => {
+				rest.onKeyDown?.(event);
+				if (onKey(event)) event.preventDefault();
+			}}
+		>
 			{searchLabel ? (
 				<div className="an-combo__search">
 					<Icon name="search" size="sm" />
@@ -145,80 +277,114 @@ export function OptionList<Value extends string = string>({
 				id={id}
 				role="listbox"
 				aria-label={label}
-				aria-activedescendant={activeId}
+				aria-activedescendant={field ? undefined : activeId}
 				tabIndex={-1}
 				className="an-combo__list"
 				// A press on a title or on an option that cannot be picked must not take the focus from the search.
 				onMouseDown={(event) => event.preventDefault()}
 			>
-				{groupOptions(shown).map((group) => (
+				{shown.map(({ key, name, status: state, folded, title, rows: inside }) => (
 					// biome-ignore lint/a11y/useSemanticElements: a <fieldset> is not allowed in a listbox.
-					<div key={group.options[0].value} role="group" aria-label={group.name}>
-						{group.name ? (
+					<div key={key} role="group" aria-label={name && state ? `${name}, ${state}` : name}>
+						{title && name ? (
+							<FoldingTitle {...rowState(title)} name={name} status={state} folded={!!folded} />
+						) : name ? (
 							<div className="an-menu__group" aria-hidden="true">
-								{group.name}
+								<span>{name}</span>
+								{state ? <span className="an-menu__status">{state}</span> : null}
 							</div>
 						) : null}
-						{group.options.map((option) => {
-							index += 1;
-							const at = index;
-							return (
+						{inside.map((row) =>
+							row.option ? (
 								<OptionRow
-									key={option.value}
-									id={rowId(at)}
-									option={option}
-									selected={option.value === value}
-									active={at === active}
-									byKey={byKey}
-									onReach={() => {
-										setByKey(false);
-										setReached(option.value);
-									}}
-									onPick={() => onPick(option.value)}
+									key={row.key}
+									{...rowState(row)}
+									option={row.option}
+									disabled={row.disabled || row.blocked}
+									selected={row.option.value === value}
 								/>
-							);
-						})}
+							) : null,
+						)}
 					</div>
 				))}
 			</div>
 			<div className="an-combo__none" role="status">
-				{status || (shown.length === 0 ? t("common:labels.noMatches") : null)}
+				{status || (matching.length === 0 ? t("common:labels.noMatches") : null)}
 			</div>
 		</div>
 	);
 }
 
-interface OptionRowProps {
+interface RowState {
 	id: string;
-	option: ComboboxOption;
-	selected: boolean;
 	active: boolean;
 	byKey: boolean;
-	onReach: () => void;
+	/** The mouse moves over it. */
+	onReach?: () => void;
 	onPick: () => void;
 }
 
-function OptionRow({ id, option, selected, active, byKey, onReach, onPick }: OptionRowProps): VNode {
-	const { icon, disabled } = option;
+function rowClass(base: string, { active, byKey }: RowState): string {
+	return classNames(base, active && "is-active", active && byKey && "is-key");
+}
+
+interface FoldingTitleProps extends RowState {
+	name: string;
+	status?: string;
+	folded: boolean;
+}
+
+/** An option for screen readers: a list of options may hold nothing else that acts. */
+function FoldingTitle({ name, status, folded, ...row }: FoldingTitleProps): VNode {
 	return (
 		<div
-			id={id}
+			id={row.id}
+			role="option"
+			tabIndex={-1}
+			aria-selected={false}
+			className={rowClass("an-menu__group an-menu__group--folds", row)}
+			onPointerMove={row.active && !row.byKey ? undefined : row.onReach}
+			onClick={row.onPick}
+		>
+			<span>{name}</span>
+			{status ? <span className="an-menu__status">{status}</span> : null}
+			<span className="sr-only">{folded ? t("common:labels.folded") : t("common:labels.unfolded")}</span>
+			<Icon name={folded ? "chevron-right" : "chevron-down"} size="sm" />
+		</div>
+	);
+}
+
+interface OptionRowProps extends RowState {
+	option: ComboboxOption;
+	disabled: boolean;
+	selected: boolean;
+}
+
+function OptionRow({ option, disabled, selected, ...row }: OptionRowProps): VNode {
+	const { icon, suffix, description, disabledReason, badges, meta } = option;
+	return (
+		<div
+			id={row.id}
 			role="option"
 			tabIndex={-1}
 			aria-selected={selected}
 			aria-disabled={disabled || undefined}
 			data-value={option.value}
-			className={classNames("an-menu__item", active && "is-active", active && byKey && "is-key")}
-			onPointerMove={disabled || (active && !byKey) ? undefined : onReach}
-			onClick={disabled ? undefined : onPick}
+			className={rowClass("an-menu__item", row)}
+			onPointerMove={disabled || (row.active && !row.byKey) ? undefined : row.onReach}
+			onClick={disabled ? undefined : row.onPick}
 		>
 			{typeof icon === "string" ? <Icon name={icon} size="sm" /> : icon}
 			<span className="an-menu__text">
-				<span>{option.label}</span>
-				{option.description ? <span className="an-menu__description">{option.description}</span> : null}
+				<span>
+					{option.label}
+					{suffix ? <span className="an-menu__suffix"> {suffix}</span> : null}
+				</span>
+				{description ? <span className="an-menu__description">{description}</span> : null}
+				{disabledReason ? <span className="an-menu__reason">{disabledReason}</span> : null}
 			</span>
-			{option.badges}
-			{option.meta ? <span className="an-menu__meta">{option.meta}</span> : null}
+			{badges}
+			{meta ? <span className="an-menu__meta">{meta}</span> : null}
 			{selected ? <Icon name="check" size="sm" className="an-menu__check" /> : null}
 		</div>
 	);

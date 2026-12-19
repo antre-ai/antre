@@ -33,6 +33,19 @@ async function settled(page) {
 	);
 }
 
+/** Sends a drag event with files, as the system does. */
+async function dragFiles(target, type, names) {
+	await target.scrollIntoViewIfNeeded();
+	await target.evaluate(
+		(element, [event, files]) => {
+			const dataTransfer = new DataTransfer();
+			for (const name of files) dataTransfer.items.add(new File(["text"], name));
+			element.dispatchEvent(new DragEvent(event, { dataTransfer, bubbles: true, cancelable: true }));
+		},
+		[type, names],
+	);
+}
+
 /** What opens over a page: how to open it, and what must then be on screen. */
 const OVERLAYS = {
 	async dialog(page, theme) {
@@ -73,6 +86,23 @@ const OVERLAYS = {
 		await expect(page.getByRole("listbox")).toBeVisible();
 		await settled(page);
 	},
+	async "picker-groups"(page, theme) {
+		await openGallery(page, "fields", theme);
+		await page.getByRole("combobox", { name: "Provider model" }).click();
+		await expect(page.getByRole("listbox")).toBeVisible();
+		await settled(page);
+	},
+	async commands(page, theme) {
+		await openGallery(page, "fields", theme);
+		await page.getByRole("textbox", { name: "Message" }).pressSequentially("/");
+		await expect(page.getByRole("listbox")).toBeVisible();
+		await settled(page);
+	},
+	async drop(page, theme) {
+		await openGallery(page, "fields", theme);
+		await dragFiles(page.getByTestId("folder"), "dragenter", ["plan.md"]);
+		await expect(page.getByText("Drop the files to add them to this folder")).toBeVisible();
+	},
 	async toasts(page, theme) {
 		await openFromButton(page, theme, "Show the toasts");
 		await expect(page.getByText("Channel saved", { exact: true })).toBeVisible();
@@ -80,4 +110,4 @@ const OVERLAYS = {
 	},
 };
 
-module.exports = { FAMILIES, OVERLAYS, SCREENS, THEMES, openGallery, settled };
+module.exports = { dragFiles, FAMILIES, OVERLAYS, SCREENS, THEMES, openGallery, settled };

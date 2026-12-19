@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import { classNames } from "./class-names";
 import { type ControlProps, Field, type FieldTextProps, splitFieldProps, useFieldControl } from "./Field";
-import { useRedraw } from "./hooks";
+import { useRedraw, useUniqueId } from "./hooks";
 import { Icon, type IconName } from "./Icon";
 import { IconButton } from "./IconButton";
 
@@ -20,10 +20,13 @@ export type InputType =
 	| "time"
 	| "datetime-local";
 
+/** A value, with the name people know it by when the value is an id. */
+export type Suggestion = string | { value: string; label: string };
+
 export interface InputProps
 	extends Omit<
 			ComponentProps<"input">,
-			"type" | "size" | "onInput" | "class" | "className" | "prefix" | "icon" | "role" | keyof ControlProps
+			"type" | "size" | "onInput" | "class" | "className" | "prefix" | "icon" | "role" | "list" | keyof ControlProps
 		>,
 		ControlProps {
 	type?: InputType;
@@ -35,6 +38,8 @@ export interface InputProps
 	icon?: IconName;
 	/** Inside the box, after the text: a unit, a small button. */
 	end?: ComponentChildren;
+	/** Proposed as one types, in the browser's own list; any other text stays valid. For a closed list, use a `Select`. */
+	suggestions?: ReadonlyArray<Suggestion>;
 	/** Placement only. */
 	className?: string;
 }
@@ -47,6 +52,7 @@ export function Input(props: InputProps): VNode {
 		size = "md",
 		icon,
 		end,
+		suggestions,
 		className,
 		id,
 		required,
@@ -54,6 +60,7 @@ export function Input(props: InputProps): VNode {
 		"aria-describedby": describedBy,
 		...rest
 	} = props;
+	const listId = useUniqueId();
 	const control = useFieldControl({ id, required, invalid, "aria-describedby": describedBy });
 	const redraw = useRedraw();
 	// A caller that filters what is typed may keep the same `value`: draw again, so the refused text goes away.
@@ -71,6 +78,7 @@ export function Input(props: InputProps): VNode {
 		...rest,
 		...control,
 		type,
+		list: suggestions ? listId : undefined,
 		onInput: handleInput,
 		onCompositionEnd: (event: TargetedCompositionEvent<HTMLInputElement>) => {
 			rest.onCompositionEnd?.(event);
@@ -79,13 +87,29 @@ export function Input(props: InputProps): VNode {
 	} as JSX.IntrinsicElements["input"];
 	// `end={busy ? <Spinner /> : undefined}` keeps the box: a new `<input>` would lose the focus.
 	const boxed = "icon" in props || "end" in props;
-	if (!boxed) return <input {...attributes} className={classNames(look, className)} />;
-	return (
+	const field = boxed ? (
 		<div className={classNames(look, "an-input--box", className)}>
 			{icon ? <Icon name={icon} /> : null}
 			<input {...attributes} className="an-input__native" />
 			{end}
 		</div>
+	) : (
+		<input {...attributes} className={classNames(look, className)} />
+	);
+	if (!("suggestions" in props)) return field;
+	return (
+		<>
+			{field}
+			<datalist id={listId}>
+				{suggestions?.map((each) =>
+					typeof each === "string" ? (
+						<option key={each} value={each} />
+					) : (
+						<option key={each.value} value={each.value} label={each.label} />
+					),
+				)}
+			</datalist>
+		</>
 	);
 }
 
