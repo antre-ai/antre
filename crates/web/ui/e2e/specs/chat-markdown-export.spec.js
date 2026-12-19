@@ -1,5 +1,12 @@
 const { expect, test } = require("../base-test");
-const { createSession, expectRpcOk, navigateAndWait, waitForWsConnected, sessionMenuItem } = require("../helpers");
+const {
+	createSession,
+	expectRpcOk,
+	navigateAndWait,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	sessionMenuItem,
+} = require("../helpers");
 
 function readClipboardMarkdown(page) {
 	return page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, "\n"));
@@ -75,6 +82,7 @@ test.describe("Chat Markdown export", () => {
 	test("session save downloads all history pages as Markdown", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/");
 		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
 
 		const requestedPages = [];
 		await page.route("**/api/sessions/main/history**", (route) => {
@@ -140,6 +148,7 @@ test.describe("Chat Markdown export", () => {
 	test("session save does not download a partial history", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/");
 		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
 
 		await page.route("**/api/sessions/main/history**", (route) => {
 			const cursor = new URL(route.request().url()).searchParams.get("cursor");
