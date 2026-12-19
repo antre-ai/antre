@@ -8,6 +8,22 @@ interface RowFocus {
 	leaving: (id: string) => void;
 }
 
+/**
+ * A form that takes the place of its page leaves the focus nowhere when it closes: gives it back to
+ * what opened it. Call the result with the selector of that control before `away` turns true.
+ */
+export function useFocusBack(away: boolean): (opener: string) => void {
+	const opener = useRef<string | null>(null);
+	useLayoutEffect(() => {
+		if (away || !opener.current) return;
+		document.querySelector<HTMLElement>(opener.current)?.focus();
+		opener.current = null;
+	}, [away]);
+	return (selector) => {
+		opener.current = selector;
+	};
+}
+
 /** A row that is removed takes the focus with it: gives it to the row that takes its place. */
 export function useRowFocus(ids: ReadonlyArray<string>): RowFocus {
 	const listRef = useRef<HTMLDivElement>(null);

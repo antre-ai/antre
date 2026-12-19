@@ -48,7 +48,7 @@ test.describe("questions", () => {
 		expect(rpc.params("webhooks.delete")).toEqual([]);
 
 		await chooseRowAction(page, "Deploys", "Delete");
-		await question.getByRole("button", { name: "Delete", exact: true }).click();
+		await question.getByRole("button", { name: "Delete the webhook", exact: true }).click();
 		await expect(question).toHaveCount(0);
 		await expect.poll(() => rpc.params("webhooks.delete")).toEqual([{ id: 7 }]);
 		expect(pageErrors).toEqual([]);

@@ -3,174 +3,54 @@
 import type { VNode } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { ModelAccountSelect } from "../../components/AccountSelect";
+import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { ComboboxField } from "../../components/ui/Combobox";
 import { Dialog } from "../../components/ui/Dialog";
 import { TextField } from "../../components/ui/Input";
+import { FormMessage } from "../../components/ui/Notice";
 import { SaveButton } from "../../components/ui/SaveButton";
 import { SelectField } from "../../components/ui/Select";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { refusalReason } from "../../rpc-error";
 import { models as modelsSig } from "../../stores/model-store";
-import { type CronJob, type CronSchedule, channelAccounts, loadJobs, loadStatus } from "./cron-store";
+import { type CronJob, type CronSchedule, channelAccounts, refreshJobs } from "./cron-store";
+import {
+	browserTimezone,
+	type DraftField,
+	type DraftProblem,
+	draftOf,
+	type JobDraft,
+	NEW_JOB,
+	problemOf,
+	settingsOf,
+} from "./job-draft";
 import { SandboxImageField } from "./SandboxImageField";
 
-type ScheduleKind = "at" | "every" | "cron";
-type PayloadKind = "systemEvent" | "agentTurn";
-type SessionTarget = "isolated" | "main";
-type ExecutionTarget = "sandbox" | "host";
-
-interface JobDraft {
-	name: string;
-	scheduleKind: ScheduleKind;
-	at: string;
-	everySeconds: string;
-	cron: string;
-	timezone: string;
-	payloadKind: PayloadKind;
-	message: string;
-	model: string;
-	account: string;
-	deliver: boolean;
-	channel: string;
-	chatId: string;
-	sessionTarget: SessionTarget;
-	executionTarget: ExecutionTarget;
-	sandboxImage: string;
-	deleteAfterRun: boolean;
-	enabled: boolean;
-}
-
-/** The fields a job cannot do without. */
-type NeededField = "name" | "at" | "every" | "cron" | "message";
-
-const NEW_JOB: JobDraft = {
-	name: "",
-	scheduleKind: "cron",
-	at: "",
-	everySeconds: "",
-	cron: "",
-	timezone: "",
-	payloadKind: "systemEvent",
-	message: "",
-	model: "",
-	account: "",
-	deliver: false,
-	channel: "",
-	chatId: "",
-	sessionTarget: "main",
-	executionTarget: "sandbox",
-	sandboxImage: "",
-	deleteAfterRun: false,
-	enabled: true,
-};
-
-function scheduleDraftOf(schedule: CronSchedule): Partial<JobDraft> {
-	if (schedule.kind === "at") {
-		return { scheduleKind: "at", at: new Date(schedule.at_ms ?? 0).toISOString().slice(0, 16) };
-	}
-	if (schedule.kind === "every") {
-		return { scheduleKind: "every", everySeconds: String(Math.round((schedule.every_ms ?? 0) / 1000)) };
-	}
-	return { scheduleKind: "cron", cron: schedule.expr || "", timezone: schedule.tz || "" };
-}
-
-function draftOf(job: CronJob): JobDraft {
-	const { schedule, payload } = job;
-	const isTurn = payload.kind === "agentTurn";
-	return {
-		...NEW_JOB,
-		...scheduleDraftOf(schedule),
-		name: job.name,
-		payloadKind: payload.kind as PayloadKind,
-		message: payload.text || payload.message || "",
-		model: isTurn ? payload.model || "" : "",
-		// A deleted account counts as Automatic, so saving clears it.
-		account: isTurn && !job.accountRemovedLabel ? payload.accountId || "" : "",
-		deliver: payload.deliver === true,
-		channel: payload.channel || "",
-		chatId: payload.to || "",
-		sessionTarget: (job.sessionTarget as SessionTarget | undefined) || "main",
-		executionTarget: job.sandbox?.enabled === false ? "host" : "sandbox",
-		sandboxImage: job.sandbox?.image || "",
-		deleteAfterRun: !!job.deleteAfterRun,
-		enabled: job.enabled,
-	};
-}
-
-/** Null when the field of the chosen kind is empty or makes no sense. */
-function scheduleOf(draft: JobDraft): CronSchedule | null {
-	if (draft.scheduleKind === "at") {
-		const at = new Date(draft.at).getTime();
-		return Number.isNaN(at) ? null : { kind: "at", at_ms: at };
-	}
-	if (draft.scheduleKind === "every") {
-		const seconds = parseInt(draft.everySeconds, 10);
-		return seconds > 0 ? { kind: "every", every_ms: seconds * 1000 } : null;
-	}
-	const expr = draft.cron.trim();
-	if (!expr) return null;
-	const tz = draft.timezone.trim();
-	return { kind: "cron", expr, ...(tz ? { tz } : {}) };
-}
-
-function payloadOf(draft: JobDraft): Record<string, unknown> {
-	const text = draft.message.trim();
-	if (draft.payloadKind === "systemEvent") return { kind: "systemEvent", text };
-	const chatId = draft.chatId.trim();
-	return {
-		kind: "agentTurn",
-		message: text,
-		deliver: draft.deliver,
-		...(draft.deliver && draft.channel ? { channel: draft.channel } : {}),
-		...(draft.deliver && chatId ? { to: chatId } : {}),
-		...(draft.model ? { model: draft.model, accountId: draft.account || null } : {}),
-	};
-}
-
-function missingField(draft: JobDraft): NeededField | null {
-	if (!draft.name.trim()) return "name";
-	if (!scheduleOf(draft)) return draft.scheduleKind;
-	return draft.message.trim() ? null : "message";
-}
-
-function settingsOf(draft: JobDraft): Record<string, unknown> {
-	const sandboxed = draft.executionTarget === "sandbox";
-	return {
-		name: draft.name.trim(),
-		schedule: scheduleOf(draft),
-		payload: payloadOf(draft),
-		sessionTarget: draft.sessionTarget,
-		deleteAfterRun: draft.deleteAfterRun,
-		enabled: draft.enabled,
-		sandbox: { enabled: sandboxed, image: sandboxed ? draft.sandboxImage || null : null },
-	};
-}
-
 function timezoneHint(): string {
-	const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+	const tz = browserTimezone();
 	return tz ? t("crons:status.tzHelp", { tz }) : t("crons:status.tzHelpGeneric");
 }
 
 interface DraftFieldsProps {
 	draft: JobDraft;
+	errorOf: (field: DraftField) => string | undefined;
 	onChange: (patch: Partial<JobDraft>) => void;
 }
 
-interface ScheduleFieldsProps extends DraftFieldsProps {
-	missing: NeededField | null;
-}
-
-function ScheduleFields({ draft, missing, onChange }: ScheduleFieldsProps): VNode {
+function ScheduleFields({ draft, errorOf, onChange }: DraftFieldsProps): VNode {
 	if (draft.scheduleKind === "at") {
 		return (
 			<TextField
 				data-field="at"
 				type="datetime-local"
 				label={t("crons:modal.atLabel")}
-				error={missing === "at" ? t("crons:modal.atRequired") : undefined}
+				hint={t("crons:modal.atHint", { tz: browserTimezone() })}
+				error={errorOf("at")}
+				required
 				value={draft.at}
 				onInput={(at) => onChange({ at })}
 			/>
@@ -183,7 +63,8 @@ function ScheduleFields({ draft, missing, onChange }: ScheduleFieldsProps): VNod
 				type="number"
 				min="1"
 				label={t("crons:modal.everyLabel")}
-				error={missing === "every" ? t("crons:modal.everyRequired") : undefined}
+				error={errorOf("every")}
+				required
 				value={draft.everySeconds}
 				onInput={(everySeconds) => onChange({ everySeconds })}
 			/>
@@ -194,9 +75,11 @@ function ScheduleFields({ draft, missing, onChange }: ScheduleFieldsProps): VNod
 			<TextField
 				data-field="cron"
 				label={t("crons:modal.cronLabel")}
-				error={missing === "cron" ? t("crons:modal.cronRequired") : undefined}
+				hint={<RichText text={t("crons:modal.cronHint")} />}
+				error={errorOf("cron")}
 				placeholder="*/5 * * * *"
 				mono
+				required
 				value={draft.cron}
 				onInput={(cron) => onChange({ cron })}
 			/>
@@ -204,6 +87,7 @@ function ScheduleFields({ draft, missing, onChange }: ScheduleFieldsProps): VNod
 				data-field="tz"
 				label={t("crons:heartbeat.timezoneLabel")}
 				hint={timezoneHint()}
+				error={errorOf("tz")}
 				placeholder="Europe/Paris"
 				value={draft.timezone}
 				onInput={(timezone) => onChange({ timezone })}
@@ -213,7 +97,7 @@ function ScheduleFields({ draft, missing, onChange }: ScheduleFieldsProps): VNod
 }
 
 /** Where the answer of an agent turn goes. */
-function DeliveryFields({ draft, onChange }: DraftFieldsProps): VNode {
+function DeliveryFields({ draft, errorOf, onChange }: DraftFieldsProps): VNode {
 	return (
 		<>
 			<Checkbox
@@ -224,7 +108,10 @@ function DeliveryFields({ draft, onChange }: DraftFieldsProps): VNode {
 			{draft.deliver ? (
 				<>
 					<ComboboxField
+						data-field="channel"
 						label={t("crons:jobs.channelAccount")}
+						error={errorOf("channel")}
+						required
 						options={channelAccounts.value.map((channel) => ({
 							value: channel.account_id,
 							label: channel.name || channel.account_id,
@@ -235,8 +122,12 @@ function DeliveryFields({ draft, onChange }: DraftFieldsProps): VNode {
 						search={t("crons:search.channels")}
 					/>
 					<TextField
-						label={t("crons:jobs.chatIdRecipient")}
-						placeholder="Telegram chat_id"
+						data-field="chatId"
+						label={t("crons:jobs.chatId")}
+						hint={t("crons:jobs.chatIdHint")}
+						error={errorOf("chatId")}
+						required
+						placeholder="123456789"
 						value={draft.chatId}
 						onInput={(chatId) => onChange({ chatId })}
 					/>
@@ -254,35 +145,40 @@ interface CronJobDialogProps {
 
 export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 	const [draft, setDraft] = useState<JobDraft>(() => (job ? draftOf(job) : NEW_JOB));
-	const [missing, setMissing] = useState<NeededField | null>(null);
+	const [problem, setProblem] = useState<DraftProblem | null>(null);
+	const [refusal, setRefusal] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
 	const fields = useRef<HTMLDivElement>(null);
+	const original: CronSchedule | null = job?.schedule ?? null;
 
 	function change(patch: Partial<JobDraft>): void {
 		setDraft((current) => ({ ...current, ...patch }));
-		setMissing(null);
+		setProblem(null);
+		setRefusal(null);
 	}
 
-	function ask(field: NeededField): void {
-		setMissing(field);
-		fields.current?.querySelector<HTMLElement>(`[data-field="${field}"]`)?.focus();
+	function errorOf(field: DraftField): string | undefined {
+		return problem?.field === field ? problem.text : undefined;
 	}
 
-	function save(): void {
-		const needed = missingField(draft);
-		if (needed) {
-			ask(needed);
+	async function save(): Promise<void> {
+		const found = problemOf(draft, original);
+		setProblem(found);
+		setRefusal(null);
+		if (found) {
+			fields.current?.querySelector<HTMLElement>(`[data-field="${found.field}"]`)?.focus();
 			return;
 		}
-		const patch = settingsOf(draft);
+		const patch = settingsOf(draft, original);
 		setSaving(true);
-		sendRpc(job ? "cron.update" : "cron.add", job ? { id: job.id, patch } : patch).then((res) => {
-			setSaving(false);
-			if (!res?.ok) return;
-			onClose();
-			loadJobs();
-			loadStatus();
-		});
+		const res = await sendRpc(job ? "cron.update" : "cron.add", job ? { id: job.id, patch } : patch);
+		setSaving(false);
+		if (!res?.ok) {
+			setRefusal(t("crons:modal.saveFailed", { error: refusalReason(res?.error) }));
+			return;
+		}
+		onClose();
+		refreshJobs();
 	}
 
 	const isTurn = draft.payloadKind === "agentTurn";
@@ -291,14 +187,15 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 			open
 			onClose={onClose}
 			title={job ? t("crons:modal.editJobTitle") : t("crons:modal.addJobTitle")}
-			onSubmit={save}
+			onSubmit={() => void save()}
 			footer={
 				<>
+					<FormMessage error={refusal} />
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
 					<SaveButton
 						type="submit"
 						saving={saving}
-						label={job ? t("common:actions.update") : t("crons:modal.create")}
+						label={job ? t("crons:modal.saveJob") : t("crons:modal.addThisJob")}
 					/>
 				</>
 			}
@@ -307,7 +204,8 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 				<TextField
 					data-field="name"
 					label={t("crons:jobs.headerName")}
-					error={missing === "name" ? t("crons:modal.nameRequired") : undefined}
+					error={errorOf("name")}
+					required
 					placeholder={t("crons:modal.namePlaceholder")}
 					value={draft.name}
 					onInput={(name) => change({ name })}
@@ -323,7 +221,7 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 						{ value: "cron", label: t("crons:modal.scheduleCronOption") },
 					]}
 				/>
-				<ScheduleFields draft={draft} missing={missing} onChange={change} />
+				<ScheduleFields draft={draft} errorOf={errorOf} onChange={change} />
 				<SelectField
 					data-field="payloadKind"
 					label={t("crons:modal.payloadTypeLabel")}
@@ -340,22 +238,26 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 				<TextAreaField
 					data-field="message"
 					label={t("crons:modal.messageLabel")}
-					error={missing === "message" ? t("crons:modal.messageRequired") : undefined}
+					error={errorOf("message")}
+					required
 					placeholder={isTurn ? t("crons:jobs.promptPlaceholder") : t("crons:jobs.messagePlaceholder")}
 					value={draft.message}
 					onInput={(message) => change({ message })}
 				/>
-				<ModelAccountSelect
-					label={t("crons:jobs.modelAgentTurn")}
-					hint={t("crons:jobs.modelAgentTurnHint")}
-					models={modelsSig.value}
-					model={draft.model}
-					account={draft.account}
-					deletedAccount={job?.accountRemovedLabel}
-					onChange={(model, account) => change({ model, account })}
-					accountFieldId="cronAccount"
-				/>
-				{isTurn ? <DeliveryFields draft={draft} onChange={change} /> : null}
+				{isTurn ? (
+					<>
+						<ModelAccountSelect
+							label={t("crons:heartbeat.modelLabel")}
+							models={modelsSig.value}
+							model={draft.model}
+							account={draft.account}
+							deletedAccount={job?.accountRemovedLabel}
+							onChange={(model, account) => change({ model, account })}
+							accountFieldId="cronAccount"
+						/>
+						<DeliveryFields draft={draft} errorOf={errorOf} onChange={change} />
+					</>
+				) : null}
 				<SelectField
 					data-field="target"
 					label={t("crons:modal.sessionTargetLabel")}
@@ -378,11 +280,9 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 						{ value: "host", label: t("crons:jobs.host") },
 					]}
 				/>
-				<SandboxImageField
-					value={draft.sandboxImage}
-					onChange={(sandboxImage) => change({ sandboxImage })}
-					hint={t("crons:jobs.sandboxOnly")}
-				/>
+				{draft.executionTarget === "sandbox" ? (
+					<SandboxImageField value={draft.sandboxImage} onChange={(sandboxImage) => change({ sandboxImage })} />
+				) : null}
 				<Checkbox
 					data-field="deleteAfter"
 					label={t("crons:modal.deleteAfterRun")}

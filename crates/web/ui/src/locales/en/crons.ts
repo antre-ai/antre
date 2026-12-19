@@ -8,25 +8,29 @@ export default {
 
 	// ── Heartbeat section ───────────────────────────────────
 	heartbeat: {
-		enable: "Enable",
+		active: "Active",
 		runNow: "Run now",
 		running: "Running\u2026",
+		runFailed: "Could not run the heartbeat: {{error}}",
+		save: "Save the settings",
+		saveFailed: "Could not save the heartbeat: {{error}}",
 		description: "Periodic AI check-in that monitors your environment and reports status.",
-		inactiveLabel: "Heartbeat inactive",
+		inactiveLabel: "The heartbeat does not run",
 		lastLabel: "Last:",
 		nextLabel: "Next:",
 		// Schedule
 		scheduleTitle: "Schedule",
 		intervalLabel: "Interval",
+		intervalHint: "A number and a unit: 90s, 30m or 2h.",
+		intervalWrong: "Write a number and a unit: 90s, 30m or 2h.",
 		modelLabel: "Model",
 		// Prompt
 		promptTitle: "Prompt",
 		customPromptLabel: "Custom prompt (optional)",
-		customPromptPlaceholder: "Leave blank to use default heartbeat prompt",
-		promptSourceLabel: "Effective prompt source:",
-		promptSourceConfig: "config custom prompt",
+		customPromptPlaceholder: "Check my inbox and tell me what cannot wait.",
+		promptSourceLabel: "Prompt in use:",
+		promptSourceConfig: "the custom one",
 		promptSourceMd: "HEARTBEAT.md",
-		promptSourceDefault: "none (heartbeat inactive)",
 		maxResponseCharsLabel: "Max response characters",
 		// Active Hours
 		activeHoursTitle: "Active hours",
@@ -46,12 +50,11 @@ export default {
 		recentRunsTitle: "Recent runs",
 		noRunsYet: "No runs yet.",
 		// Token display
-		deliveryHint: "Send heartbeat replies to a channel/chat destination.",
+		deliveryHint: "Sends what the heartbeat has to say to a chat.",
 		deliverToChannel: "Deliver to channel",
-		deliveryRequired:
-			"Required when delivery is enabled. Account is your configured channel account id, chat ID is the destination recipient/group id.",
+		channelHint: "Its ID, or one of the connected accounts.",
 		customPromptHintRich:
-			"Leave this empty to use <code>HEARTBEAT.md</code> in your workspace root. If that file exists but is empty/comments-only, heartbeat LLM runs are skipped to save tokens.",
+			"Leave it empty to use <code>HEARTBEAT.md</code> at the root of your workspace. With neither, the heartbeat does not run, to save tokens.",
 	},
 
 	// ── Cron Jobs section ───────────────────────────────────
@@ -59,35 +62,41 @@ export default {
 		title: "Cron jobs",
 		addJob: "Add job",
 		noCronJobs: "No cron jobs configured.",
+		noCronJobsHint: "A job sends a prompt to the agent at the times you choose.",
+		loadFailed: "Could not load the jobs: {{error}}",
 		// Status bar
 		statusRunning: "Running",
 		// Table headers
 		headerName: "Name",
 		headerEnabled: "Enabled",
+		enabledNamed: "{{name}} enabled",
 		// Actions
 		edit: "Edit",
 		run: "Run",
+		runFailed: "Could not run “{{name}}”: {{error}}",
+		updateFailed: "Could not change “{{name}}”: {{error}}",
+		deleteFailed: "Could not delete “{{name}}”: {{error}}",
 		history: "History",
 		// Run history panel
 		runHistoryTitle: "Run history: {{name}}",
 		// Delete confirmation
 		delivery: "Delivery",
+		sentTo: "Sent to {{channel}}",
 		channelAccount: "Channel account",
+		channelRequired: "Choose the channel account.",
 		chatId: "Chat ID",
+		chatIdHint: "The person or group that gets the message.",
+		chatIdRequired: "Enter the chat ID.",
 		runOnce: "Run once",
 		agentTurnHint:
 			"Starts an isolated agent turn with this prompt. Enable channel delivery below to send the result to a chat.",
 		systemEventHint: "Adds this text to the main session as a system event when the job runs.",
 		promptPlaceholder: "Prompt sent to the agent",
 		messagePlaceholder: "Message sent to the main session",
-		modelAgentTurn: "Model (agent turn)",
-		modelAgentTurnHint: "Only used for agent turn jobs.",
 		deliverOutput: "Deliver output to channel",
 		selectAccount: "Select channel account",
-		chatIdRecipient: "Chat ID (recipient)",
 		executionTarget: "Execution target",
 		host: "Host",
-		sandboxOnly: "Used only when the execution target is Sandbox.",
 	},
 
 	// ── Modal (Add / Edit) ──────────────────────────────────
@@ -101,10 +110,15 @@ export default {
 		scheduleCronOption: "Cron (expression)",
 		atLabel: "Date and time",
 		atRequired: "Choose a date and a time.",
+		atHint: "In your time zone, {{tz}}.",
+		atPast: "Choose a date and a time to come.",
 		everyLabel: "Interval in seconds",
 		everyRequired: "Enter a number of seconds, 1 or more.",
 		cronLabel: "Cron expression",
 		cronRequired: "Enter a cron expression.",
+		cronHint: "Minute, hour, day, month, weekday. For example: <code>0 8 * * MON-FRI</code>",
+		cronWrong: "Write five fields separated by spaces, or a word such as @daily.",
+		tzWrong: "This time zone does not exist.",
 		payloadTypeLabel: "Payload type",
 		systemEventOption: "System event",
 		agentTurnOption: "Agent turn",
@@ -114,16 +128,27 @@ export default {
 		targetIsolated: "Isolated",
 		targetMain: "Main",
 		deleteAfterRun: "Delete after run",
-		create: "Create",
+		saveFailed: "Could not save the job: {{error}}",
+		saveJob: "Save the job",
+		addThisJob: "Add the job",
+	},
+	runs: {
+		loadFailed: "Could not load the runs: {{error}}",
+		tokensIn: "{{value}} tokens in",
+		tokensOut: "{{value}} tokens out",
+		status: {
+			ok: "Succeeded",
+			error: "Failed",
+			skipped: "Skipped",
+		},
 	},
 	search: {
 		channels: "Search channels…",
 	},
 	status: {
-		hbDisabled: "Heartbeat is disabled. Enable it to allow manual runs.",
-		hbNoPrompt:
-			"Heartbeat is inactive because no prompt is configured. Add a custom prompt or write actionable content in HEARTBEAT.md.",
-		hbNoJob: "Heartbeat has no active cron job yet. Save the heartbeat settings to recreate it.",
+		hbDisabled: "It is turned off. Turn it on to run it, on schedule or by hand.",
+		hbNoPrompt: "Add a prompt below, or write instructions in HEARTBEAT.md.",
+		hbNoJob: "Nothing is scheduled yet. Save the settings to schedule it.",
 		at: "At {{date}}",
 		everyH: "Every {{value}}h",
 		everyM: "Every {{value}}m",
@@ -137,6 +162,8 @@ export default {
 		enabled_one: "{{count}} enabled",
 		enabled_other: "{{count}} enabled",
 		next: "next: {{date}}",
-		deleteConfirm: "Delete job '{{name}}'?",
+		deleteConfirm: 'Delete job "{{name}}"?',
+		deleteConfirmText: "It stops running, and its run history is lost.",
+		deleteJob: "Delete the job",
 	},
 };

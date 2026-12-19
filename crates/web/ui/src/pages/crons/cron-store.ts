@@ -6,7 +6,11 @@ import { fetchChannelStatus } from "../../channel-utils";
 import { onEvent } from "../../events";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
+import { refusalReason } from "../../rpc-error";
 import { connected } from "../../signals";
+import type { RpcResponse } from "../../types";
+import { showToast } from "../../ui";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -40,7 +44,7 @@ export interface CronJob {
 	accountRemovedLabel?: string | null;
 	sessionTarget?: string;
 	deleteAfterRun?: boolean;
-	state?: { lastStatus?: string; nextRunAtMs?: number };
+	state?: { lastStatus?: string; nextRunAtMs?: number; runningAtMs?: number };
 	sandbox?: { enabled?: boolean; image?: string };
 }
 
@@ -81,11 +85,16 @@ export interface CronRun {
 	outputTokens?: number;
 }
 
-export interface RunsHistory {
+/** The runs of a job, or why they are not there. */
+export interface LoadedRuns {
+	/** Null while they load, and after a failure. */
+	runs: CronRun[] | null;
+	error: string | null;
+}
+
+export interface RunsHistory extends LoadedRuns {
 	jobId: string;
 	jobName: string;
-	/** Null while they load. */
-	runs: CronRun[] | null;
 }
 
 interface SandboxImage {
@@ -101,6 +110,10 @@ interface ChannelAccount {
 // ── State ────────────────────────────────────────────────────
 
 export const cronJobs = signal<CronJob[]>([]);
+/** Why the last `cron.list` failed: the jobs shown are then older. */
+export const jobsError = signal<string | null>(null);
+/** Jobs started from this page whose run is not over. */
+export const startedJobs = signal<ReadonlySet<string>>(new Set());
 export const cronStatus = signal<CronStatusInfo | null>(null);
 export const runsHistory = signal<RunsHistory | null>(null);
 /** The job in the dialog; null when it is closed. */
@@ -108,7 +121,7 @@ export const editedJob = signal<CronJob | "new" | null>(null);
 
 export const heartbeatConfig = signal<HeartbeatConfig>({});
 export const heartbeatStatus = signal<HeartbeatStatusInfo | null>(null);
-export const heartbeatRuns = signal<CronRun[] | null>([]);
+export const heartbeatRuns = signal<LoadedRuns>({ runs: [], error: null });
 
 export const sandboxImages = signal<SandboxImage[]>([]);
 export const channelAccounts = signal<ChannelAccount[]>([]);
@@ -116,12 +129,13 @@ export const channelAccounts = signal<ChannelAccount[]>([]);
 /** Starts again from what came with the page. */
 export function resetCrons(): void {
 	cronJobs.value = (gon.get("crons") as CronJob[] | null) || [];
+	jobsError.value = null;
 	cronStatus.value = gon.get("cron_status") as CronStatusInfo | null;
 	runsHistory.value = null;
 	editedJob.value = null;
 	heartbeatConfig.value = (gon.get("heartbeat_config") as HeartbeatConfig | null) || {};
 	heartbeatStatus.value = null;
-	heartbeatRuns.value = (gon.get("heartbeat_runs") as CronRun[] | null) || [];
+	heartbeatRuns.value = { runs: (gon.get("heartbeat_runs") as CronRun[] | null) || [], error: null };
 	sandboxImages.value = [];
 	channelAccounts.value = [];
 }
@@ -157,14 +171,28 @@ export function findHeartbeatJob(): CronJob | null {
 	return cronJobs.value.find((job) => job.name === "__heartbeat__") || heartbeatStatus.value?.job || null;
 }
 
+function runsOf(res: RpcResponse): LoadedRuns {
+	if (res?.ok) return { runs: (res.payload as CronRun[]) || [], error: null };
+	return { runs: null, error: t("crons:runs.loadFailed", { error: refusalReason(res?.error) }) };
+}
+
 export function loadHeartbeatRuns(): void {
 	if (!findHeartbeatJob()) {
-		heartbeatRuns.value = heartbeatRuns.value || [];
+		heartbeatRuns.value = { runs: heartbeatRuns.value.runs || [], error: null };
 		return;
 	}
-	heartbeatRuns.value = null;
+	heartbeatRuns.value = { runs: null, error: null };
 	sendRpc("heartbeat.runs", { limit: 10 }).then((res) => {
-		heartbeatRuns.value = res?.ok ? (res.payload as CronRun[]) || [] : [];
+		heartbeatRuns.value = runsOf(res);
+	});
+}
+
+export function loadHistory(job: Pick<CronJob, "id" | "name">): void {
+	const history = { jobId: job.id, jobName: job.name };
+	runsHistory.value = { ...history, runs: null, error: null };
+	sendRpc("cron.runs", { id: job.id }).then((res) => {
+		// The user may have closed it, or opened the one of another job.
+		if (runsHistory.value?.jobId === job.id) runsHistory.value = { ...history, ...runsOf(res) };
 	});
 }
 
@@ -177,7 +205,27 @@ export function loadStatus(): void {
 export function loadJobs(): void {
 	sendRpc("cron.list", {}).then((res) => {
 		if (res?.ok) cronJobs.value = (res.payload as CronJob[]) || [];
+		jobsError.value = res?.ok ? null : t("crons:jobs.loadFailed", { error: refusalReason(res?.error) });
 	});
+}
+
+export function refreshJobs(): void {
+	loadJobs();
+	loadStatus();
+}
+
+/** Both `run` methods answer when the run is over, and an agent may take minutes. */
+export const RUN_TIMEOUT_MS = 600_000;
+
+export async function runJob(job: CronJob): Promise<void> {
+	startedJobs.value = new Set([...startedJobs.value, job.id]);
+	const res = await sendRpc("cron.run", { id: job.id, force: true }, RUN_TIMEOUT_MS);
+	startedJobs.value = new Set([...startedJobs.value].filter((id) => id !== job.id));
+	if (!res?.ok) {
+		showToast(t("crons:jobs.runFailed", { name: job.name, error: refusalReason(res?.error) }), "error");
+	}
+	refreshJobs();
+	if (runsHistory.value?.jobId === job.id) loadHistory(job);
 }
 
 /** Deleting an account anywhere changes what the jobs say. */

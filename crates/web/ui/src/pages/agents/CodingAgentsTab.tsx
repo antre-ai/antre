@@ -12,7 +12,7 @@ import { Dialog } from "../../components/ui/Dialog";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
 import { MenuButton, type MenuItem } from "../../components/ui/Menu";
-import { Notice } from "../../components/ui/Notice";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { PathText } from "../../components/ui/PathText";
 import { SaveButton } from "../../components/ui/SaveButton";
@@ -25,6 +25,7 @@ import { navigate, sessionPath } from "../../router";
 import { useRowFocus } from "../../row-focus";
 import {
 	externalAgents,
+	externalAgentsError,
 	externalAgentsLoaded,
 	fetchExternalAgents,
 	infoIdentity,
@@ -137,9 +138,18 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 	const [name, setName] = useState("");
 	const [command, setCommand] = useState("");
 	const [args, setArgs] = useState("");
+	const [missing, setMissing] = useState<"name" | "command" | null>(null);
+	const [error, setError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
 
 	async function save(): Promise<void> {
+		const needed = name.trim() ? (command.trim() ? null : "command") : "name";
+		setMissing(needed);
+		setError(null);
+		if (needed) {
+			document.getElementById(`custom-agent-${needed}`)?.focus();
+			return;
+		}
 		setSaving(true);
 		try {
 			await saveCustomAgent({
@@ -152,7 +162,7 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 			});
 			onClose();
 		} catch (err) {
-			showToast(t("coding.saveFailed", { error: errorText(err) }), "error");
+			setError(t("coding.saveFailed", { error: errorText(err) }));
 		} finally {
 			setSaving(false);
 		}
@@ -167,23 +177,27 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 			onSubmit={() => void save()}
 			footer={
 				<>
-					<Button onClick={onClose}>{t("coding.cancel")}</Button>
-					<SaveButton
-						type="submit"
-						saving={saving}
-						label={t("coding.save")}
-						disabled={!(name.trim() && command.trim())}
-					/>
+					<FormMessage error={error} />
+					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
+					<SaveButton type="submit" saving={saving} label={t("coding.save")} />
 				</>
 			}
 		>
-			<TextField id="custom-agent-name" label={t("coding.name")} value={name} onInput={setName} required />
+			<TextField
+				id="custom-agent-name"
+				label={t("coding.name")}
+				value={name}
+				onInput={setName}
+				error={missing === "name" ? t("page.nameRequired") : undefined}
+				required
+			/>
 			<TextField
 				id="custom-agent-command"
 				label={t("coding.command")}
 				value={command}
 				onInput={setCommand}
 				hint={t("coding.commandHint")}
+				error={missing === "command" ? t("coding.commandRequired") : undefined}
 				mono
 				required
 			/>
@@ -216,7 +230,7 @@ function CodingAgentRow({ agent, onResume, onRemove }: CodingAgentRowProps): VNo
 		}
 	}
 
-	const command = agent.custom ? [agent.command, ...(agent.args || [])].filter(Boolean).join(" ") : agent.kind;
+	const command = [agent.command, ...(agent.args || [])].filter(Boolean).join(" ");
 	const menu: MenuItem[] = [];
 	if (agent.installed && agent.isAcp) {
 		menu.push({ id: "resume", label: t("coding.resume"), icon: "clock", onSelect: () => onResume(agent) });
@@ -238,18 +252,16 @@ function CodingAgentRow({ agent, onResume, onRemove }: CodingAgentRowProps): VNo
 			title={agent.name}
 			badges={
 				<>
-					<Badge tone={agent.installed ? "ok" : "neutral"}>
-						{agent.installed ? t("coding.installed") : t("coding.notInstalled")}
-					</Badge>
 					{agent.isAcp ? <Badge outline>{t("coding.acp")}</Badge> : null}
 					{agent.custom ? <Badge outline>{t("coding.custom")}</Badge> : null}
 				</>
 			}
 			meta={
-				<>
-					<code className="font-code">{command}</code>
-					{agent.installed ? null : <div>{t("coding.notInstalledHint")}</div>}
-				</>
+				agent.custom ? (
+					<PathText path={command} className="font-code" />
+				) : (
+					<code className="font-code">{agent.kind}</code>
+				)
 			}
 			actions={
 				<>
@@ -269,25 +281,30 @@ function CodingAgentRow({ agent, onResume, onRemove }: CodingAgentRowProps): VNo
 
 // ── Tab ─────────────────────────────────────────────────────
 
-export function CodingAgentsTab(): VNode {
+interface CodingAgentsTabProps {
+	/** Shows the dialog that adds one; its button is in the header of the page. */
+	adding: boolean;
+	onAdded: () => void;
+}
+
+export function CodingAgentsTab({ adding, onAdded }: CodingAgentsTabProps): VNode {
 	const { t } = useTranslation("agents");
 	const [resuming, setResuming] = useState<ExternalAgentInfo | null>(null);
-	const [adding, setAdding] = useState(false);
 
 	useEffect(() => {
 		void fetchExternalAgents();
 	}, []);
 
-	// Installed agents first; the server's order is kept within each group.
-	const agents = [...externalAgents.value].sort((a, b) => Number(b.installed) - Number(a.installed));
-	const { listRef, leaving } = useRowFocus(agents.map(infoIdentity));
+	const installed = externalAgents.value.filter((agent) => agent.installed);
+	const others = externalAgents.value.filter((agent) => !agent.installed);
+	const { listRef, leaving } = useRowFocus([...installed, ...others].map(infoIdentity));
 
 	async function remove(agent: ExternalAgentInfo): Promise<void> {
 		if (!agent.agentId) return;
 		const yes = await confirmAction({
 			title: t("coding.removeConfirm", { name: agent.name }),
 			text: t("coding.removeConfirmText"),
-			confirmLabel: t("coding.remove"),
+			confirmLabel: t("coding.removeAgent"),
 			tone: "danger",
 		});
 		if (!yes) return;
@@ -299,35 +316,65 @@ export function CodingAgentsTab(): VNode {
 		}
 	}
 
-	return (
-		<Section
-			title={t("coding.title")}
-			hint={t("coding.intro")}
-			actions={
-				<Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
-					{t("coding.add")}
-				</Button>
-			}
-		>
-			{externalAgentsLoaded.value && !agents.some((agent) => agent.installed) ? (
-				<EmptyState icon="terminal" title={t("coding.empty")} />
-			) : null}
-			<div ref={listRef}>
-				{agents.length > 0 ? (
-					<List label={t("coding.title")}>
-						{agents.map((agent) => (
-							<CodingAgentRow
-								key={infoIdentity(agent)}
-								agent={agent}
-								onResume={setResuming}
-								onRemove={(removed) => void remove(removed)}
-							/>
-						))}
-					</List>
+	function rows(agents: ExternalAgentInfo[], label: string): VNode {
+		return (
+			<List label={label}>
+				{agents.map((agent) => (
+					<CodingAgentRow
+						key={infoIdentity(agent)}
+						agent={agent}
+						onResume={setResuming}
+						onRemove={(removed) => void remove(removed)}
+					/>
+				))}
+			</List>
+		);
+	}
+
+	function content(): VNode {
+		if (externalAgentsError.value && !externalAgentsLoaded.value) {
+			return (
+				<Notice
+					tone="error"
+					actions={
+						<Button
+							size="sm"
+							onClick={() => {
+								externalAgentsError.value = null;
+								void fetchExternalAgents();
+							}}
+						>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{t("page.loadFailed", { error: externalAgentsError.value })}
+				</Notice>
+			);
+		}
+		if (!externalAgentsLoaded.value) return <Loading />;
+		return (
+			<div ref={listRef} className="flex flex-col gap-6">
+				{installed.length > 0 ? (
+					<Section title={t("coding.installed")}>{rows(installed, t("coding.installed"))}</Section>
+				) : (
+					<EmptyState icon="terminal" title={t("coding.empty")} />
+				)}
+				{others.length > 0 ? (
+					<Section title={t("coding.notInstalled")} hint={t("coding.notInstalledHint")}>
+						{rows(others, t("coding.notInstalled"))}
+					</Section>
 				) : null}
 			</div>
+		);
+	}
+
+	return (
+		<div className="flex flex-col gap-4">
+			<p className="m-0 an-type-small text-ink-muted">{t("coding.intro")}</p>
+			{content()}
 			{resuming ? <ResumeDialog agent={resuming} onClose={() => setResuming(null)} /> : null}
-			{adding ? <AddAgentDialog onClose={() => setAdding(false)} /> : null}
-		</Section>
+			{adding ? <AddAgentDialog onClose={onAdded} /> : null}
+		</div>
 	);
 }

@@ -5,22 +5,24 @@ import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { DeletedAccountNotice } from "../components/AccountSelect";
 import { RichText } from "../components/RichText";
-import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
 import { Switch } from "../components/ui/Checkbox";
-import { CopyButton, CopyField } from "../components/ui/CopyButton";
+import { CodeBlock } from "../components/ui/CodeBlock";
 import { ExternalLink } from "../components/ui/ExternalLink";
 import { List, ListRow } from "../components/ui/List";
 import { MenuButton, type MenuSpec } from "../components/ui/Menu";
+import { Notice } from "../components/ui/Notice";
 import { Page } from "../components/ui/Page";
 import { EmptyState } from "../components/ui/States";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
-import { sendRpc } from "../helpers";
+import { agentDisplayName, sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { useRowFocus } from "../row-focus";
+import { useFocusBack, useRowFocus } from "../row-focus";
+import { refusalReason } from "../rpc-error";
 import { connected } from "../signals";
+import { copyToClipboard, showToast } from "../ui";
 import { WebhookDeliveries } from "./webhooks/WebhookDeliveries";
 import { WebhookDialog } from "./webhooks/WebhookDialog";
 import {
@@ -29,37 +31,55 @@ import {
 	loadWebhooks,
 	openDeliveries,
 	openedWebhook,
-	profileLabel,
-	profiles,
 	resetWebhooks,
+	sourceLabel,
 	type Webhook,
 	webhookAddress,
 	webhooks,
+	webhooksError,
 } from "./webhooks/webhook-store";
 
 function webhookFacts(webhook: Webhook): string {
-	const profile = profiles.value.find((other) => other.id === webhook.sourceProfile);
 	return [
-		profile ? profileLabel(profile) : webhook.sourceProfile || t("settings:webhooks.generic"),
-		webhook.agentId ? t("settings:webhooks.agentLabel", { id: webhook.agentId }) : "",
+		sourceLabel(webhook.sourceProfile || "generic"),
+		webhook.agentId ? t("settings:webhooks.agentLabel", { name: agentDisplayName(webhook.agentId) }) : "",
 		webhook.deliveryCount ? t("settings:webhooks.deliveryCount", { count: webhook.deliveryCount }) : "",
 	]
 		.filter(Boolean)
 		.join(" \u00B7 ");
 }
 
-function testCommand(address: string): string {
-	return `curl -sk -X POST ${address} \\
+/** The signatures of the other modes cannot be written by hand. */
+const SECRET_HEADERS: Record<string, string> = {
+	static_header: "X-Webhook-Secret: ",
+	bearer: "Authorization: Bearer ",
+	gitlab_token: "X-Gitlab-Token: ",
+};
+
+function testCommand(address: string, authMode = ""): string {
+	const header = SECRET_HEADERS[authMode];
+	const secret = header ? `\n  -H '${header}YOUR_SECRET' \\` : "";
+	return `curl -sk -X POST ${address} \\${secret}
   -H 'Content-Type: application/json' \\
   -d '{"event": "test", "timestamp": "${new Date().toISOString()}"}'`;
 }
 
+async function switchWebhook(webhook: Webhook, enabled: boolean): Promise<void> {
+	const res = await sendRpc("webhooks.update", { id: webhook.id, patch: { enabled } });
+	if (!res?.ok) {
+		const error = refusalReason(res?.error);
+		showToast(t("settings:webhooks.updateFailed", { name: webhook.name, error }), "error");
+	}
+	loadWebhooks();
+}
+
 interface WebhookRowProps {
 	webhook: Webhook;
+	onOpenDeliveries: (webhook: Webhook) => void;
 	onDelete: (webhook: Webhook) => void;
 }
 
-function WebhookRow({ webhook, onDelete }: WebhookRowProps): VNode {
+function WebhookRow({ webhook, onOpenDeliveries, onDelete }: WebhookRowProps): VNode {
 	const address = webhookAddress(webhook);
 	const menu: MenuSpec = {
 		label: t("chat:a11y.actionsFor", { name: webhook.name }),
@@ -73,6 +93,12 @@ function WebhookRow({ webhook, onDelete }: WebhookRowProps): VNode {
 				},
 			},
 			{
+				id: "copy-test",
+				label: t("settings:webhooks.copyTest"),
+				icon: "copy",
+				onSelect: () => void copyToClipboard(testCommand(address, webhook.authMode), t("settings:webhooks.testCopied")),
+			},
+			{
 				id: "delete",
 				label: t("common:actions.delete"),
 				icon: "trash",
@@ -83,54 +109,53 @@ function WebhookRow({ webhook, onDelete }: WebhookRowProps): VNode {
 	};
 	return (
 		<ListRow
+			data-webhook-id={webhook.id}
 			title={webhook.name}
-			badges={
-				<Badge tone={webhook.enabled ? "ok" : "neutral"}>
-					{webhook.enabled ? t("settings:webhooks.active") : t("settings:webhooks.paused")}
-				</Badge>
+			meta={
+				<>
+					{webhook.description ? <div className="text-ink">{webhook.description}</div> : null}
+					<div>{webhookFacts(webhook)}</div>
+				</>
 			}
-			meta={webhookFacts(webhook)}
 			actions={
 				<>
 					<Switch
-						label={t("settings:webhooks.enable")}
+						label={t("settings:webhooks.enabledNamed", { name: webhook.name })}
 						hideLabel
 						checked={webhook.enabled}
-						onChange={(enabled) => {
-							sendRpc("webhooks.update", { id: webhook.id, patch: { enabled } }).then(loadWebhooks);
-						}}
+						onChange={(enabled) => void switchWebhook(webhook, enabled)}
 					/>
-					<Button size="sm" onClick={() => openDeliveries(webhook.id)}>
+					<Button size="sm" data-opens="deliveries" onClick={() => onOpenDeliveries(webhook)}>
 						{t("settings:webhooks.deliveries")}
 					</Button>
 					<MenuButton label={menu.label} getMenu={() => menu} />
 				</>
 			}
 		>
-			<div className="flex flex-wrap items-center gap-2">
-				<div className="flex-1 min-w-60">
-					<CopyField value={address} label={t("settings:webhooks.address")} />
-				</div>
-				<CopyButton size="md" text={() => testCommand(address)} label={t("settings:webhooks.copyTest")} />
-			</div>
+			<CodeBlock label={t("settings:webhooks.address")} text={address} wrap />
 			{webhook.accountRemovedLabel ? <DeletedAccountNotice name={webhook.accountRemovedLabel} /> : null}
 		</ListRow>
 	);
 }
 
-function WebhooksList(): VNode {
+function WebhooksList({ onOpenDeliveries }: Pick<WebhookRowProps, "onOpenDeliveries">): VNode {
 	const { listRef, leaving } = useRowFocus(webhooks.value.map((webhook) => webhook.id));
 
 	async function onDelete(webhook: Webhook): Promise<void> {
 		const yes = await confirmAction({
 			title: t("settings:webhooks.deleteConfirm", { name: webhook.name }),
 			text: t("settings:webhooks.deleteConfirmText"),
-			confirmLabel: t("common:actions.delete"),
+			confirmLabel: t("settings:webhooks.deleteBtn"),
 			tone: "danger",
 		});
 		if (!yes) return;
 		leaving(webhook.id);
-		sendRpc("webhooks.delete", { id: webhook.id }).then(loadWebhooks);
+		const res = await sendRpc("webhooks.delete", { id: webhook.id });
+		if (!res?.ok) {
+			const error = refusalReason(res?.error);
+			showToast(t("settings:webhooks.deleteFailed", { name: webhook.name, error }), "error");
+		}
+		loadWebhooks();
 	}
 
 	const createButton = (
@@ -148,29 +173,50 @@ function WebhooksList(): VNode {
 	return (
 		<Page>
 			<PageHeader title={t("settings:nav.items.webhooks")} actions={isEmpty ? undefined : createButton} />
+			{webhooksError.value ? (
+				<Notice
+					tone="error"
+					actions={
+						<Button size="sm" onClick={loadWebhooks}>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{webhooksError.value}
+				</Notice>
+			) : null}
 			<div ref={listRef}>
 				{isEmpty ? (
-					<EmptyState icon="webhook" title={t("settings:webhooks.none")} action={createButton} />
+					<EmptyState icon="webhook" title={t("settings:webhooks.none")} action={createButton}>
+						{t("settings:webhooks.noneHint")}
+					</EmptyState>
 				) : (
 					<List label={t("settings:nav.items.webhooks")}>
 						{webhooks.value.map((webhook) => (
-							<WebhookRow key={webhook.id} webhook={webhook} onDelete={(gone) => void onDelete(gone)} />
+							<WebhookRow
+								key={webhook.id}
+								webhook={webhook}
+								onOpenDeliveries={onOpenDeliveries}
+								onDelete={(gone) => void onDelete(gone)}
+							/>
 						))}
 					</List>
 				)}
 			</div>
-			<p className="m-0 an-type-small text-ink-muted">
-				<RichText
-					text={t("settings:webhooks.testHint")}
-					tags={{
-						link: (children, key) => (
-							<ExternalLink key={key} href="https://hoppscotch.io/download">
-								{children}
-							</ExternalLink>
-						),
-					}}
-				/>
-			</p>
+			{isEmpty ? null : (
+				<p className="m-0 an-type-small text-ink-muted">
+					<RichText
+						text={t("settings:webhooks.testHint")}
+						tags={{
+							link: (children, key) => (
+								<ExternalLink key={key} href="https://hoppscotch.io/download">
+									{children}
+								</ExternalLink>
+							),
+						}}
+					/>
+				</p>
+			)}
 		</Page>
 	);
 }
@@ -182,9 +228,19 @@ function WebhooksPage(): VNode {
 		return onEvent("providers.accounts.changed", loadWebhooks);
 	}, [connected.value]);
 	const edited = editedWebhook.value;
+	const backTo = useFocusBack(openedWebhook.value !== null);
 	return (
 		<div className="flex-1 min-h-0 min-w-0 overflow-y-auto">
-			{openedWebhook.value ? <WebhookDeliveries /> : <WebhooksList />}
+			{openedWebhook.value === null ? (
+				<WebhooksList
+					onOpenDeliveries={(webhook) => {
+						backTo(`[data-webhook-id="${webhook.id}"] [data-opens="deliveries"]`);
+						openDeliveries(webhook.id);
+					}}
+				/>
+			) : (
+				<WebhookDeliveries />
+			)}
 			{edited ? (
 				<WebhookDialog
 					webhook={edited === "new" ? null : edited}

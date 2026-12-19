@@ -2,6 +2,7 @@ import { signal } from "@preact/signals";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { refusalReason } from "../../rpc-error";
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -18,6 +19,8 @@ export interface Webhook {
 	accountRemovedLabel?: string | null;
 	accountId?: string | null;
 	authMode?: string;
+	/** Redacted: only says that there is one. */
+	authConfig?: unknown;
 	sessionMode?: string;
 	systemPromptSuffix?: string;
 	deliveryCount?: number;
@@ -41,27 +44,35 @@ export interface Delivery {
 // ── State ───────────────────────────────────────────────────
 
 export const webhooks = signal<Webhook[]>([]);
+/** Why the last `webhooks.list` failed: the webhooks shown are then older. */
+export const webhooksError = signal<string | null>(null);
 export const profiles = signal<WebhookProfile[]>([]);
 /** The webhook in the dialog; null when it is closed. */
 export const editedWebhook = signal<Webhook | "new" | null>(null);
 /** Id of the webhook whose deliveries are shown, in place of the list. */
 export const openedWebhook = signal<string | null>(null);
-/** Null while they load. */
+/** Null while they load, and after a failure. */
 export const deliveries = signal<Delivery[] | null>(null);
+export const deliveriesError = signal<string | null>(null);
 const publicBaseUrl = signal("");
 
 /** Starts again from what came with the page. */
 export function resetWebhooks(): void {
 	webhooks.value = (gon.get("webhooks") as Webhook[] | null) || [];
+	webhooksError.value = null;
 	profiles.value = (gon.get("webhook_profiles") as WebhookProfile[] | null) || [];
 	editedWebhook.value = null;
 	openedWebhook.value = null;
 	deliveries.value = null;
 }
 
+/** Sources the server signs for, but describes no profile of. */
+const BRANDS: Record<string, string> = { linear: "Linear", pagerduty: "PagerDuty", sentry: "Sentry" };
+
 /** Services keep their brand name; "Generic" is a word. */
-export function profileLabel(profile: WebhookProfile): string {
-	return profile.id === "generic" ? t("settings:webhooks.generic") : profile.displayName;
+export function sourceLabel(id: string): string {
+	if (id === "generic") return t("settings:webhooks.generic");
+	return profiles.value.find((profile) => profile.id === id)?.displayName || BRANDS[id] || id;
 }
 
 /** Where the service sends its events. */
@@ -74,15 +85,18 @@ export function webhookAddress(webhook: Webhook): string {
 export function loadWebhooks(): void {
 	sendRpc("webhooks.list", {}).then((res) => {
 		if (res?.ok) webhooks.value = (res.payload as Webhook[]) || [];
+		webhooksError.value = res?.ok ? null : t("settings:webhooks.loadFailed", { error: refusalReason(res?.error) });
 	});
 }
 
 export function openDeliveries(webhookId: string): void {
 	openedWebhook.value = webhookId;
 	deliveries.value = null;
+	deliveriesError.value = null;
 	sendRpc("webhooks.deliveries", { webhookId, limit: 50, offset: 0 }).then((res) => {
 		if (openedWebhook.value !== webhookId) return;
-		deliveries.value = res?.ok ? (res.payload as Delivery[]) || [] : [];
+		if (res?.ok) deliveries.value = (res.payload as Delivery[]) || [];
+		else deliveriesError.value = t("settings:webhooks.deliveriesFailed", { error: refusalReason(res?.error) });
 	});
 }
 

@@ -53,7 +53,7 @@ test.describe("the account next to a model in forms", () => {
 		await pickModel(modal, "Kimi K3");
 		await expect(accountField(modal)).toHaveValue("");
 		await accountField(modal).selectOption({ label: "Work" });
-		await modal.getByRole("button", { name: "Create", exact: true }).click();
+		await modal.getByRole("button", { name: "Add the job", exact: true }).click();
 		await expect.poll(() => rpc.params("cron.add").length).toBe(1);
 		expect(rpc.params("cron.add")[0].payload).toMatchObject({ model: KIMI, accountId: "acc_work" });
 		expect(pageErrors).toEqual([]);
@@ -66,7 +66,7 @@ test.describe("the account next to a model in forms", () => {
 		const form = page.locator("form");
 		await pickModel(form, "Kimi K3");
 		await accountField(form).selectOption({ label: "Work" });
-		await form.getByRole("button", { name: "Save", exact: true }).click();
+		await form.getByRole("button", { name: "Save the settings", exact: true }).click();
 		await expect.poll(() => rpc.params("heartbeat.update").length).toBe(1);
 		expect(rpc.params("heartbeat.update")[0]).toMatchObject({ model: KIMI, account: "work" });
 		expect(pageErrors).toEqual([]);
@@ -97,7 +97,8 @@ test.describe("the account next to a model in forms", () => {
 		await pickModel(modal, "Kimi K3");
 		await accountField(modal).selectOption({ label: "Work" });
 		await modal.getByRole("textbox").first().fill("Deploys");
-		await modal.getByRole("button", { name: "Create", exact: true }).click();
+		await modal.getByLabel("Secret or token", { exact: true }).fill("e2e-secret");
+		await modal.getByRole("button", { name: "Create the webhook", exact: true }).click();
 		await expect.poll(() => rpc.params("webhooks.create").length).toBe(1);
 		expect(rpc.params("webhooks.create")[0]).toMatchObject({ model: KIMI, accountId: "acc_work" });
 
@@ -105,7 +106,7 @@ test.describe("the account next to a model in forms", () => {
 		await expect(accountField(modal).locator("option:checked")).toHaveText("Deleted account");
 		await expect(modal.getByText("This account no longer exists: Automatic is used.", { exact: true })).toBeVisible();
 		await accountField(modal).selectOption("");
-		await modal.getByRole("button", { name: "Save", exact: true }).click();
+		await modal.getByRole("button", { name: "Save the webhook", exact: true }).click();
 		await expect.poll(() => rpc.params("webhooks.update").length).toBe(1);
 		expect(rpc.params("webhooks.update")[0].patch).toMatchObject({ model: KIMI, accountId: null });
 		expect(pageErrors).toEqual([]);
@@ -159,7 +160,7 @@ test.describe("the account next to a model in forms", () => {
 		await page.getByLabel("Account for this model", { exact: true }).selectOption("work");
 		await page.getByLabel("Compaction model", { exact: true }).selectOption(KIMI);
 		await page.getByLabel("Account for compaction", { exact: true }).selectOption("home");
-		await page.getByRole("button", { name: "Create", exact: true }).click();
+		await page.getByRole("button", { name: "Create the sub-agent", exact: true }).click();
 		await expect.poll(() => rpc.params("agents.preset.create").length).toBe(1);
 		expect(rpc.params("agents.preset.create")[0]).toMatchObject({
 			model: KIMI,
@@ -187,7 +188,7 @@ test.describe("the account next to a model in forms", () => {
 		await page.locator('[data-agent-id="writer"]').getByRole("button", { name: "Edit", exact: true }).click();
 		const field = page.getByLabel("Account for this model", { exact: true });
 		await field.selectOption("work");
-		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await page.getByRole("button", { name: "Save the agent", exact: true }).click();
 		await expect.poll(() => rpc.params("agents.preset.save").length).toBe(1);
 		expect(rpc.params("agents.preset.save")[0]).toMatchObject({ id: "writer", account: "work" });
 		expect(pageErrors).toEqual([]);
@@ -231,7 +232,7 @@ test.describe("the account next to a model in forms", () => {
 		const modal = page.getByRole("dialog");
 		await expect(accountField(modal)).toHaveCount(0);
 		await expect(deletedNotice(modal)).toHaveText(DELETED);
-		await modal.getByRole("button", { name: "Update", exact: true }).click();
+		await modal.getByRole("button", { name: "Save the job", exact: true }).click();
 		await expect.poll(() => rpc.params("cron.update").length).toBe(1);
 		expect(rpc.params("cron.update")[0].patch.payload).toMatchObject({ model: KIMI, accountId: null });
 		await expect(deletedNotice(page)).toHaveCount(0);
@@ -273,7 +274,7 @@ test.describe("the account next to a model in forms", () => {
 		const modal = page.getByRole("dialog");
 		await expect(accountField(modal)).toHaveCount(0);
 		await expect(deletedNotice(modal)).toHaveText(DELETED);
-		await modal.getByRole("button", { name: "Save", exact: true }).click();
+		await modal.getByRole("button", { name: "Save the webhook", exact: true }).click();
 		await expect.poll(() => rpc.params("webhooks.update").length).toBe(1);
 		expect(rpc.params("webhooks.update")[0].patch).toMatchObject({ model: KIMI, accountId: null });
 		await expect(deletedNotice(page)).toHaveCount(0);
@@ -303,7 +304,7 @@ test.describe("the account next to a model in forms", () => {
 		});
 		const form = page.locator("form");
 		await expect(deletedNotice(form)).toHaveText(DELETED);
-		await form.getByRole("button", { name: "Save", exact: true }).click();
+		await form.getByRole("button", { name: "Save the settings", exact: true }).click();
 		await expect.poll(() => rpc.params("heartbeat.update").length).toBe(1);
 		expect(rpc.params("heartbeat.update")[0].account).toBeNull();
 		await expect(deletedNotice(form)).toHaveCount(0);

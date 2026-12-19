@@ -11,7 +11,6 @@ async function openCodingAgents(page) {
 	await navigateAndWait(page, "/settings/agents");
 	await waitForWsConnected(page);
 	await page.getByRole("tab", { name: "Coding agents", exact: true }).click();
-	return page.getByRole("region", { name: "Coding agents", exact: true });
 }
 
 function agentCard(page) {
@@ -45,15 +44,16 @@ test.describe("ACP coding agents", () => {
 
 	test("an ACP agent added by its command starts a session with tool cards and a plan", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const region = await openCodingAgents(page);
-		await region.getByRole("button", { name: "Add ACP agent", exact: true }).click();
+		await openCodingAgents(page);
+		await page.getByRole("button", { name: "Add ACP agent", exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Add an ACP agent" });
 		await dialog.getByLabel("Name").fill(AGENT_NAME);
 		await dialog.getByLabel("Launch command").fill(process.execPath);
 		await dialog.getByLabel("Arguments, one per line").fill(MOCK_AGENT);
-		await dialog.getByRole("button", { name: "Save", exact: true }).click();
+		await dialog.getByRole("button", { name: "Add the agent", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
-		await expect(agentCard(page)).toContainText("Installed");
+		const installed = page.getByRole("list", { name: "Installed", exact: true });
+		await expect(installed.getByRole("listitem").filter({ hasText: AGENT_NAME })).toBeVisible();
 		await expect(agentCard(page)).toContainText("Added");
 
 		await agentCard(page).getByRole("button", { name: "New session", exact: true }).click();

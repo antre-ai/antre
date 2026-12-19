@@ -75,7 +75,7 @@ export function AgentRow({ agent, isDefault, onEdit, onDelete, onSetDefault }: A
 			meta={agent.theme}
 			actions={
 				<>
-					<IconButton icon="edit" label={t("agents:page.edit")} onClick={() => onEdit(agent)} />
+					<IconButton icon="edit" label={t("agents:page.edit")} data-opens="edit" onClick={() => onEdit(agent)} />
 					<RowMenu name={agent.name} items={menu} />
 				</>
 			}
@@ -106,7 +106,7 @@ interface PresetRowProps {
 	onCreate: (preset: ConfigPreset) => void;
 	onEdit: (preset: ConfigPreset) => void;
 	onDelete: (preset: ConfigPreset) => void;
-	onRevert: (id: string) => void;
+	onRevert: (preset: ConfigPreset) => void;
 }
 
 function presetMenu({ preset, onEdit, onDelete, onRevert }: PresetRowProps): MenuItem[] {
@@ -128,7 +128,7 @@ function presetMenu({ preset, onEdit, onDelete, onRevert }: PresetRowProps): Men
 			label: t("agents:page.revert"),
 			icon: "rewind",
 			danger: true,
-			onSelect: () => onRevert(preset.id),
+			onSelect: () => onRevert(preset),
 		});
 	}
 	if (preset.deletable) {

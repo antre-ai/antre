@@ -15,9 +15,11 @@ import { SaveButton } from "../../components/ui/SaveButton";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { refusalReason } from "../../rpc-error";
 import { keepAccount } from "../../stores/account-store";
 import { type AgentCompaction, AgentCompactionFields } from "./AgentCompactionFields";
 import type { ConfigPreset, PresetFields } from "./agent-types";
+import { presetText } from "./built-in-text";
 import { PRESET_TOML_PLACEHOLDER, parseCsvList, toAgentId } from "./preset-toml";
 
 interface PresetFormProps {
@@ -50,6 +52,7 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 	const [delegateOnly, setDelegateOnly] = useState(preset?.delegate_only ?? false);
 	const [advancedToml, setAdvancedToml] = useState("");
 	const [advancedDirty, setAdvancedDirty] = useState(false);
+	const [tomlError, setTomlError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [missing, setMissing] = useState<"id" | "name" | null>(null);
@@ -57,7 +60,10 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 	useEffect(() => {
 		if (!preset?.id) return;
 		sendRpc("agents.preset.get", { id: preset.id }).then((res) => {
-			if (!res?.ok) return;
+			if (!res?.ok) {
+				setTomlError(t("agents:page.tomlFailed", { error: refusalReason(res?.error) }));
+				return;
+			}
 			const payload = res.payload as { toml?: string; fields?: PresetFields };
 			if (payload.toml) setAdvancedToml(payload.toml);
 		});
@@ -104,7 +110,7 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 		sendRpc(method, params).then((res) => {
 			setSaving(false);
 			if (!res?.ok) {
-				setError(res?.error?.message || t("agents:page.saveSubAgentFailed"));
+				setError(t("agents:page.saveSubAgentFailed", { error: refusalReason(res?.error) }));
 				return;
 			}
 			onSave();
@@ -115,7 +121,9 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 		<Page width="narrow">
 			<PageHeader
 				title={
-					isEdit ? t("agents:page.editTitle", { name: preset?.name || preset?.id }) : t("agents:page.createSubAgent")
+					preset
+						? t("agents:page.editTitle", { name: presetText(preset).name || preset.id })
+						: t("agents:page.newSubAgent")
 				}
 				onBack={onCancel}
 			/>
@@ -123,7 +131,9 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 				<TextField
 					id={ID_FIELD}
 					label={t("agents:page.idLabel")}
+					hint={isEdit ? undefined : t("agents:page.idHint")}
 					error={missing === "id" ? t("agents:page.idRequired") : undefined}
+					required
 					value={id}
 					disabled={isEdit}
 					onInput={(next) => {
@@ -140,6 +150,7 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 						className="flex-1 min-w-0"
 						label={t("agents:coding.name")}
 						error={missing === "name" ? t("agents:page.nameRequired") : undefined}
+						required
 						value={name}
 						onInput={(next) => {
 							setName(next);
@@ -188,24 +199,33 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 				/>
 				<TextField
 					label={t("agents:page.toolsAllowed")}
+					hint={t("agents:page.allowHint")}
 					value={toolsAllow}
 					onInput={setToolsAllow}
 					placeholder="Read, Glob, Grep, web_search"
 				/>
 				<TextField
 					label={t("agents:page.toolsDenied")}
+					hint={t("agents:page.denyHint")}
 					value={toolsDeny}
 					onInput={setToolsDeny}
 					placeholder="exec, Write"
 				/>
-				<Checkbox label={t("agents:page.delegateOnly")} checked={delegateOnly} onChange={setDelegateOnly} />
+				<Checkbox
+					label={t("agents:page.delegateOnly")}
+					hint={t("agents:page.delegateOnlyHint")}
+					checked={delegateOnly}
+					onChange={setDelegateOnly}
+				/>
 				<Disclosure label={t("agents:page.advancedToml")}>
 					<TextAreaField
 						label={t("agents:page.advancedToml")}
 						hideLabel
+						error={tomlError}
 						value={advancedToml}
 						onInput={(next) => {
 							setAdvancedDirty(true);
+							setTomlError(null);
 							setAdvancedToml(next);
 						}}
 						placeholder={PRESET_TOML_PLACEHOLDER}
@@ -216,11 +236,11 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 
 				<Actions align="end">
 					<FormMessage error={error} />
-					<Button onClick={onCancel}>{t("agents:coding.cancel")}</Button>
+					<Button onClick={onCancel}>{t("common:actions.cancel")}</Button>
 					<SaveButton
 						type="submit"
 						saving={saving}
-						label={isEdit ? t("agents:coding.save") : t("agents:page.create")}
+						label={isEdit ? t("agents:page.saveSubAgent") : t("agents:page.createSubAgent")}
 					/>
 				</Actions>
 			</form>

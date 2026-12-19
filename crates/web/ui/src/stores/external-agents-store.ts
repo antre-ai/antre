@@ -7,11 +7,14 @@
 
 import { computed, signal } from "@preact/signals";
 import { sendRpc } from "../helpers";
+import { refusalReason } from "../rpc-error";
 import type { ExternalAgentInfo, ExternalSessionSummary } from "../types";
 import { type Session, sessionStore } from "./session-store";
 
 export const externalAgents = signal<ExternalAgentInfo[]>([]);
 export const externalAgentsLoaded = signal<boolean>(false);
+/** Why the last `external_agents.list` failed: the agents shown are then older. */
+export const externalAgentsError = signal<string | null>(null);
 
 /** Stable identity of an agent: its kind, or `acp:<id>` for user-added ones. */
 export function agentIdentity(kind: string, agentId?: string | null): string {
@@ -44,6 +47,7 @@ export function sessionAgentName(session: Pick<Session, "external_agent_kind" | 
 export async function fetchExternalAgents(): Promise<ExternalAgentInfo[] | null> {
 	try {
 		const res = await sendRpc<ExternalAgentInfo[]>("external_agents.list", {});
+		externalAgentsError.value = res?.ok ? null : refusalReason(res?.error);
 		if (!res?.ok) return null;
 		externalAgents.value = res.payload || [];
 		externalAgentsLoaded.value = true;
@@ -124,7 +128,7 @@ export async function startAgentSession(
 		agentId: agent.agentId,
 		externalSessionId: options.externalSessionId,
 	});
-	if (!res?.ok) throw new Error(res?.error?.message || "bind failed");
+	if (!res?.ok) throw new Error(refusalReason(res?.error));
 	if (options.label) await sendRpc("sessions.patch", { key: sessionKey, label: options.label });
 	return { sessionKey, imported: res.payload?.imported || 0 };
 }
@@ -134,7 +138,7 @@ export async function listAgentSessions(agent: ExternalAgentInfo): Promise<Exter
 		kind: agent.kind,
 		agentId: agent.agentId,
 	});
-	if (!res?.ok) throw new Error(res?.error?.message || "list failed");
+	if (!res?.ok) throw new Error(refusalReason(res?.error));
 	return res.payload?.sessions || [];
 }
 
@@ -147,12 +151,12 @@ export interface CustomAgentInput {
 
 export async function saveCustomAgent(input: CustomAgentInput): Promise<void> {
 	const res = await sendRpc("external_agents.custom.save", input);
-	if (!res?.ok) throw new Error(res?.error?.message || "save failed");
+	if (!res?.ok) throw new Error(refusalReason(res?.error));
 	await fetchExternalAgents();
 }
 
 export async function removeCustomAgent(id: string): Promise<void> {
 	const res = await sendRpc("external_agents.custom.remove", { id });
-	if (!res?.ok) throw new Error(res?.error?.message || "remove failed");
+	if (!res?.ok) throw new Error(refusalReason(res?.error));
 	await fetchExternalAgents();
 }

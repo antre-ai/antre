@@ -28,7 +28,7 @@ async function editAgent(page) {
 }
 
 async function save(page) {
-	await page.getByRole("button", { name: "Save", exact: true }).click();
+	await page.getByRole("button", { name: "Save the agent", exact: true }).click();
 	await expect(picker(page)).toHaveCount(0);
 }
 
@@ -97,7 +97,7 @@ test.describe("Compaction model of an agent", () => {
 		await page.getByPlaceholder("e.g. researcher, reviewer, qa-helper").fill(PRESET);
 		await page.getByPlaceholder("Research specialist").fill("E2E Compaction Preset");
 		await picker(page).selectOption(MODEL.id);
-		await page.getByRole("button", { name: "Create", exact: true }).click();
+		await page.getByRole("button", { name: "Create the sub-agent", exact: true }).click();
 
 		await chooseRowAction(page, "E2E Compaction Preset", "Edit");
 		await expect(picker(page)).toHaveValue(MODEL.id);

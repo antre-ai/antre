@@ -8,25 +8,29 @@ export default {
 
 	// ── Heartbeat section ───────────────────────────────────
 	heartbeat: {
-		enable: "Activer",
+		active: "Actif",
 		runNow: "Lancer maintenant",
 		running: "En cours…",
+		runFailed: "Impossible de lancer le heartbeat : {{error}}",
+		save: "Enregistrer les réglages",
+		saveFailed: "Impossible d’enregistrer le heartbeat : {{error}}",
 		description: "Point régulier de l’IA qui surveille votre environnement et rend compte de son état.",
-		inactiveLabel: "Heartbeat inactif",
-		lastLabel: "Dernier :",
-		nextLabel: "Prochain :",
+		inactiveLabel: "Le heartbeat ne tourne pas",
+		lastLabel: "Dernière exécution :",
+		nextLabel: "Prochaine exécution :",
 		// Schedule
 		scheduleTitle: "Planification",
 		intervalLabel: "Intervalle",
+		intervalHint: "Un nombre et une unité : 90s, 30m ou 2h.",
+		intervalWrong: "Écrivez un nombre et une unité : 90s, 30m ou 2h.",
 		modelLabel: "Modèle",
 		// Prompt
 		promptTitle: "Prompt",
 		customPromptLabel: "Prompt personnalisé (facultatif)",
-		customPromptPlaceholder: "Laissez vide pour utiliser le prompt de heartbeat par défaut",
-		promptSourceLabel: "Source du prompt utilisée :",
-		promptSourceConfig: "prompt personnalisé de la configuration",
+		customPromptPlaceholder: "Regarde mes messages et dis-moi ce qui ne peut pas attendre.",
+		promptSourceLabel: "Prompt utilisé :",
+		promptSourceConfig: "le prompt personnalisé",
 		promptSourceMd: "HEARTBEAT.md",
-		promptSourceDefault: "aucune (heartbeat inactif)",
 		maxResponseCharsLabel: "Nombre maximal de caractères de réponse",
 		// Active Hours
 		activeHoursTitle: "Heures d’activité",
@@ -46,12 +50,11 @@ export default {
 		recentRunsTitle: "Exécutions récentes",
 		noRunsYet: "Aucune exécution pour l’instant.",
 		// Token display
-		deliveryHint: "Envoyer les réponses du heartbeat vers un canal ou une discussion.",
+		deliveryHint: "Envoie ce que le heartbeat a à dire dans une discussion.",
 		deliverToChannel: "Envoyer vers un canal",
-		deliveryRequired:
-			"Obligatoire quand l’envoi est activé. Le compte est l’identifiant du compte de canal configuré, l’ID de discussion celui du destinataire ou du groupe.",
+		channelHint: "Son ID, ou l’un des comptes connectés.",
 		customPromptHintRich:
-			"Laissez vide pour utiliser <code>HEARTBEAT.md</code> à la racine de votre espace de travail. Si ce fichier existe mais ne contient rien ou que des commentaires, les exécutions du LLM sont sautées pour économiser des jetons.",
+			"Laissez vide pour utiliser <code>HEARTBEAT.md</code> à la racine de votre espace de travail. Sans l’un ni l’autre, le heartbeat ne tourne pas, pour économiser des jetons.",
 	},
 
 	// ── Cron Jobs section ───────────────────────────────────
@@ -59,35 +62,41 @@ export default {
 		title: "Tâches cron",
 		addJob: "Ajouter une tâche",
 		noCronJobs: "Aucune tâche cron configurée.",
+		noCronJobsHint: "Une tâche envoie un prompt à l’agent aux heures que vous choisissez.",
+		loadFailed: "Impossible de charger les tâches : {{error}}",
 		// Status bar
 		statusRunning: "En cours",
 		// Table headers
 		headerName: "Nom",
 		headerEnabled: "Activée",
+		enabledNamed: "{{name}} activée",
 		// Actions
 		edit: "Modifier",
 		run: "Lancer",
+		runFailed: "Impossible de lancer « {{name}} » : {{error}}",
+		updateFailed: "Impossible de modifier « {{name}} » : {{error}}",
+		deleteFailed: "Impossible de supprimer « {{name}} » : {{error}}",
 		history: "Historique",
 		// Run history panel
 		runHistoryTitle: "Historique des exécutions : {{name}}",
 		// Delete confirmation
 		delivery: "Envoi",
+		sentTo: "Envoyé à {{channel}}",
 		channelAccount: "Compte du canal",
+		channelRequired: "Choisissez le compte du canal.",
 		chatId: "ID de la discussion",
+		chatIdHint: "La personne ou le groupe qui reçoit le message.",
+		chatIdRequired: "Saisissez l’ID de la discussion.",
 		runOnce: "Exécuter une fois",
 		agentTurnHint:
 			"Lance un tour d’agent isolé avec ce prompt. Activez l’envoi vers un canal ci-dessous pour recevoir le résultat dans une discussion.",
 		systemEventHint: "Ajoute ce texte à la session principale comme événement système à chaque exécution.",
 		promptPlaceholder: "Prompt envoyé à l’agent",
 		messagePlaceholder: "Message envoyé à la session principale",
-		modelAgentTurn: "Modèle (tour d’agent)",
-		modelAgentTurnHint: "Utilisé seulement pour les tâches de type tour d’agent.",
 		deliverOutput: "Envoyer le résultat vers un canal",
 		selectAccount: "Choisissez le compte du canal",
-		chatIdRecipient: "ID de la discussion (destinataire)",
 		executionTarget: "Cible d’exécution",
 		host: "Hôte",
-		sandboxOnly: "Utilisé seulement quand la cible d’exécution est la sandbox.",
 	},
 
 	// ── Modal (Add / Edit) ──────────────────────────────────
@@ -101,10 +110,15 @@ export default {
 		scheduleCronOption: "Expression cron",
 		atLabel: "Date et heure",
 		atRequired: "Choisissez une date et une heure.",
+		atHint: "Dans votre fuseau horaire, {{tz}}.",
+		atPast: "Choisissez une date et une heure à venir.",
 		everyLabel: "Intervalle en secondes",
 		everyRequired: "Saisissez un nombre de secondes, 1 ou plus.",
 		cronLabel: "Expression cron",
 		cronRequired: "Saisissez une expression cron.",
+		cronHint: "Minute, heure, jour, mois, jour de la semaine. Par exemple : <code>0 8 * * MON-FRI</code>",
+		cronWrong: "Écrivez cinq champs séparés par des espaces, ou un mot comme @daily.",
+		tzWrong: "Ce fuseau horaire n’existe pas.",
 		payloadTypeLabel: "Type de contenu",
 		systemEventOption: "Événement système",
 		agentTurnOption: "Tour de l’agent",
@@ -114,16 +128,27 @@ export default {
 		targetIsolated: "Isolée",
 		targetMain: "Principale",
 		deleteAfterRun: "Supprimer après exécution",
-		create: "Créer",
+		saveFailed: "Impossible d’enregistrer la tâche : {{error}}",
+		saveJob: "Enregistrer la tâche",
+		addThisJob: "Ajouter la tâche",
+	},
+	runs: {
+		loadFailed: "Impossible de charger les exécutions : {{error}}",
+		tokensIn: "{{value}} jetons en entrée",
+		tokensOut: "{{value}} jetons en sortie",
+		status: {
+			ok: "Réussie",
+			error: "Échec",
+			skipped: "Ignorée",
+		},
 	},
 	search: {
 		channels: "Rechercher un canal…",
 	},
 	status: {
-		hbDisabled: "Le heartbeat est désactivé. Activez-le pour permettre les exécutions manuelles.",
-		hbNoPrompt:
-			"Le heartbeat est inactif car aucun prompt n’est configuré. Ajoutez un prompt personnalisé ou écrivez des consignes dans HEARTBEAT.md.",
-		hbNoJob: "Le heartbeat n’a pas encore de tâche cron active. Enregistrez ses réglages pour la recréer.",
+		hbDisabled: "Il est désactivé. Activez-le pour qu’il tourne, à intervalles ou à la main.",
+		hbNoPrompt: "Ajoutez un prompt ci-dessous, ou écrivez des consignes dans HEARTBEAT.md.",
+		hbNoJob: "Rien n’est encore planifié. Enregistrez les réglages pour le planifier.",
 		at: "Le {{date}}",
 		everyH: "Toutes les {{value}} h",
 		everyM: "Toutes les {{value}} min",
@@ -137,6 +162,8 @@ export default {
 		enabled_one: "{{count}} activée",
 		enabled_other: "{{count}} activées",
 		next: "prochaine : {{date}}",
-		deleteConfirm: "Supprimer la tâche « {{name}} » ?",
+		deleteConfirm: "Supprimer la tâche « {{name}} » ?",
+		deleteConfirmText: "Elle ne tournera plus, et son historique sera perdu.",
+		deleteJob: "Supprimer la tâche",
 	},
 };

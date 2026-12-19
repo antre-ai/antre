@@ -10,7 +10,7 @@ import { Disclosure } from "../../components/ui/Disclosure";
 import { EmojiField } from "../../components/ui/EmojiField";
 import { Fieldset } from "../../components/ui/Field";
 import { TextField } from "../../components/ui/Input";
-import { FormMessage } from "../../components/ui/Notice";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { SaveButton } from "../../components/ui/SaveButton";
 import { SelectField } from "../../components/ui/Select";
@@ -18,6 +18,8 @@ import { TextAreaField } from "../../components/ui/Textarea";
 import { refresh as refreshGon } from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { refusalReason } from "../../rpc-error";
+import type { RpcResponse } from "../../types";
 import { type AgentCompaction, AgentCompactionFields } from "./AgentCompactionFields";
 import { askAgain } from "./agent-rpc";
 import type { AgentPersona, PresetFields } from "./agent-types";
@@ -41,7 +43,7 @@ interface AgentParams {
 	name: string;
 	emoji: string | null;
 	theme: string | null;
-	id?: string;
+	id: string;
 }
 
 interface McpServer {
@@ -69,6 +71,10 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	const [accountDirty, setAccountDirty] = useState(false);
 	// Saving rewrites the whole preset, so nothing may change before it is here.
 	const [presetLoaded, setPresetLoaded] = useState(!isEdit);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [loads, setLoads] = useState(0);
+	// Once the agent is there, sending the form again changes it: a second creation would be refused.
+	const [created, setCreated] = useState(isEdit);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [missing, setMissing] = useState<"id" | "name" | null>(null);
@@ -107,7 +113,10 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 	useEffect(() => {
 		if (!isEdit) return;
 		sendRpc("agents.preset.get", { id: agent?.id }).then((res) => {
-			if (!res?.ok) return;
+			if (!res?.ok) {
+				setLoadError(t("agents:page.settingsFailed", { error: refusalReason(res?.error) }));
+				return;
+			}
 			const payload = res.payload as { toml?: string; fields?: PresetFields };
 			if (payload?.toml?.trim()) {
 				setPresetToml(payload.toml);
@@ -142,77 +151,66 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 				}
 			}
 		});
-	}, [isEdit, agent?.id]);
+	}, [isEdit, agent?.id, loads]);
 
 	function buildParams(): AgentParams {
-		const base: AgentParams = {
+		return {
+			id: agent ? agent.id : id.trim(),
 			name: name.trim(),
 			emoji: emoji.trim() || null,
 			theme: theme.trim() || null,
 		};
-		base.id = isEdit ? agent?.id : id.trim();
-		return base;
 	}
 
-	function finishSave(agentId: string): void {
-		const trimmedSoul = soul.trim();
-		const pending: Promise<unknown>[] = [];
-		if (trimmedSoul) {
-			pending.push(sendRpc("agents.identity.update_soul", { agent_id: agentId, soul: trimmedSoul }));
-		}
+	/** The TOML to write, or null when the agent keeps the one it has, or none. */
+	function tomlToSave(): string | null {
 		// The capability fields write the [mcp], [sandbox] and [skills] sections, also when their panel
 		// was folded again before saving. The rest of the TOML stays as it is.
 		const capabilitiesConfigured =
 			mcpMode !== "all" || mcpServers.length > 0 || sandboxMode !== "" || skillsAllowSet || skillsDeny.trim() !== "";
-		let tomlToSave = presetToml.trim();
-		if (capabilitiesOpen || capabilitiesConfigured) {
-			const generated = buildCapabilitiesToml({
-				mcp: { mode: mcpMode, servers: mcpServers },
-				sandbox: { mode: sandboxMode || null },
-				skills: {
-					allow: skillsAllowSet ? parseCsvList(skillsAllow) : null,
-					deny: parseCsvList(skillsDeny),
-				},
-			});
-			// Top-level keys go before the first section: after it, `model` would belong to that section.
-			const rawWithoutStructured = stripTomlSections(tomlToSave, ["mcp", "sandbox", "skills"]).trim();
-			tomlToSave = rawWithoutStructured ? `${rawWithoutStructured}\n\n${generated}` : generated;
-		}
+		const written = presetToml.trim();
 		// Also when the TOML is empty: it clears the restrictions the user removed.
-		const savingToml = capabilitiesOpen || capabilitiesConfigured || compactionDirty || accountDirty || !!tomlToSave;
-		if (savingToml) {
-			// Untouched fields stay as the TOML has them.
-			const compactionParams = compactionDirty
-				? {
-						compaction_model: compaction.model,
-						compaction_account: compaction.account,
-						compaction_instructions: compaction.instructions,
-					}
-				: {};
-			const accountParams = accountDirty ? { account } : {};
-			pending.push(
-				sendRpc("agents.preset.save", { id: agentId, toml: tomlToSave, ...accountParams, ...compactionParams }),
-			);
+		if (!(capabilitiesOpen || capabilitiesConfigured)) {
+			return compactionDirty || accountDirty || written ? written : null;
 		}
-		if (pending.length > 0) {
-			Promise.all(pending).then((results) => {
-				const tomlResult = savingToml
-					? (results[results.length - 1] as { ok?: boolean; error?: { message?: string } })
-					: null;
-				if (tomlResult && !tomlResult?.ok) {
-					setSaving(false);
-					setError(tomlResult?.error?.message || t("common:errors.presetTomlFailed"));
-					return;
-				}
-				setSaving(false);
-				refreshGon();
-				onSave();
-			});
-		} else {
-			setSaving(false);
-			refreshGon();
-			onSave();
-		}
+		const generated = buildCapabilitiesToml({
+			mcp: { mode: mcpMode, servers: mcpServers },
+			sandbox: { mode: sandboxMode || null },
+			skills: {
+				allow: skillsAllowSet ? parseCsvList(skillsAllow) : null,
+				deny: parseCsvList(skillsDeny),
+			},
+		});
+		// Top-level keys go before the first section: after it, `model` would belong to that section.
+		const rawWithoutStructured = stripTomlSections(written, ["mcp", "sandbox", "skills"]).trim();
+		return rawWithoutStructured ? `${rawWithoutStructured}\n\n${generated}` : generated;
+	}
+
+	/** Saves what `agents.update` does not take. Gives back why it was refused, or null. */
+	async function saveRest(agentId: string): Promise<string | null> {
+		const written = soul.trim();
+		const toml = tomlToSave();
+		const done: Promise<RpcResponse> = Promise.resolve({ ok: true });
+		const [soulRes, tomlRes] = await Promise.all([
+			written ? sendRpc("agents.identity.update_soul", { agent_id: agentId, soul: written }) : done,
+			toml === null
+				? done
+				: sendRpc("agents.preset.save", {
+						id: agentId,
+						toml,
+						// Untouched fields stay as the TOML has them.
+						...(accountDirty ? { account } : {}),
+						...(compactionDirty
+							? {
+									compaction_model: compaction.model,
+									compaction_account: compaction.account,
+									compaction_instructions: compaction.instructions,
+								}
+							: {}),
+					}),
+		]);
+		if (!tomlRes?.ok) return t("agents:page.saveSettingsFailed", { error: refusalReason(tomlRes?.error) });
+		return soulRes?.ok ? null : t("agents:page.saveSoulFailed", { error: refusalReason(soulRes?.error) });
 	}
 
 	function ask(field: "id" | "name"): void {
@@ -220,43 +218,75 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 		document.getElementById(field === "id" ? ID_FIELD : NAME_FIELD)?.focus();
 	}
 
-	function onSubmit(event: Event): void {
+	async function save(event: Event): Promise<void> {
 		event.preventDefault();
 		setError(null);
-		if (!name.trim()) {
-			ask("name");
-			return;
-		}
 		if (!(isEdit || id.trim())) {
 			ask("id");
 			return;
 		}
+		if (!name.trim()) {
+			ask("name");
+			return;
+		}
 		setSaving(true);
+		const params = buildParams();
+		const res = await sendRpc(created ? "agents.update" : "agents.create", params);
+		if (res?.ok) setCreated(true);
+		const refused = res?.ok
+			? await saveRest(params.id)
+			: t("agents:page.saveFailed", { error: refusalReason(res?.error) });
+		setSaving(false);
+		if (refused) {
+			setError(refused);
+			return;
+		}
+		refreshGon();
+		onSave();
+	}
 
-		const method = isEdit ? "agents.update" : "agents.create";
-		sendRpc(method, buildParams()).then((res) => {
-			if (!res?.ok) {
-				setSaving(false);
-				setError(res?.error?.message || t("agents:page.saveFailed"));
-				return;
-			}
-			finishSave(isEdit ? agent?.id : id.trim());
-		});
+	function leave(): void {
+		// Created, but not all of it: the list does not know the agent yet.
+		if (created && !isEdit) {
+			refreshGon();
+			onSave();
+		} else onCancel();
 	}
 
 	return (
 		<Page width="narrow">
 			<PageHeader
-				title={isEdit ? t("agents:page.editTitle", { name: agent?.name }) : t("agents:page.createAgent")}
-				onBack={onCancel}
+				title={isEdit ? t("agents:page.editTitle", { name: agent?.name }) : t("agents:page.newAgent")}
+				onBack={leave}
 			/>
-			<form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+			{loadError ? (
+				<Notice
+					tone="error"
+					actions={
+						<Button
+							size="sm"
+							onClick={() => {
+								setLoadError(null);
+								setLoads(loads + 1);
+							}}
+						>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{loadError}
+				</Notice>
+			) : null}
+			<form noValidate onSubmit={(event) => void save(event)} className="flex flex-col gap-4">
 				{isEdit ? null : (
 					<TextField
 						id={ID_FIELD}
 						label={t("agents:page.idLabel")}
+						hint={t("agents:page.idHint")}
 						error={missing === "id" ? t("agents:page.idRequired") : undefined}
+						required
 						value={id}
+						disabled={created}
 						onInput={(next) => {
 							setId(toAgentId(next));
 							setMissing(null);
@@ -272,6 +302,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 						className="flex-1 min-w-0"
 						label={t("agents:coding.name")}
 						error={missing === "name" ? t("agents:page.nameRequired") : undefined}
+						required
 						value={name}
 						onInput={(next) => {
 							setName(next);
@@ -288,6 +319,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 				/>
 				<TextAreaField
 					label={t("agents:page.soul")}
+					hint={t("agents:page.soulHint")}
 					value={soul}
 					onInput={setSoul}
 					placeholder={t("agents:page.soulPlaceholder")}
@@ -327,7 +359,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 							value={mcpMode}
 							onChange={setMcpMode}
 							options={[
-								{ value: "all", label: t("agents:filter.all") },
+								{ value: "all", label: t("agents:page.allServers") },
 								{ value: "allow", label: t("agents:page.onlySelected") },
 								{ value: "deny", label: t("agents:page.allExcept") },
 							]}
@@ -366,23 +398,23 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 						]}
 					/>
 
-					<Fieldset legend={t("common:nav.skills")}>
-						<TextField
-							label={t("agents:page.skillsAllowed")}
-							value={skillsAllow}
-							onInput={(next) => {
-								setSkillsAllow(next);
-								setSkillsAllowSet(next.trim().length > 0);
-							}}
-							placeholder="web_search, research"
-						/>
-						<TextField
-							label={t("agents:page.skillsDenied")}
-							value={skillsDeny}
-							onInput={setSkillsDeny}
-							placeholder="gaming, social-media"
-						/>
-					</Fieldset>
+					<TextField
+						label={t("agents:page.skillsAllowed")}
+						hint={t("agents:page.allowHint")}
+						value={skillsAllow}
+						onInput={(next) => {
+							setSkillsAllow(next);
+							setSkillsAllowSet(next.trim().length > 0);
+						}}
+						placeholder="web_search, research"
+					/>
+					<TextField
+						label={t("agents:page.skillsDenied")}
+						hint={t("agents:page.denyHint")}
+						value={skillsDeny}
+						onInput={setSkillsDeny}
+						placeholder="gaming, social-media"
+					/>
 
 					<Disclosure label={t("agents:page.advancedToml")}>
 						<TextAreaField
@@ -400,11 +432,12 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 
 				<Actions align="end">
 					<FormMessage error={error} />
-					<Button onClick={onCancel}>{t("agents:coding.cancel")}</Button>
+					<Button onClick={leave}>{t("common:actions.cancel")}</Button>
 					<SaveButton
 						type="submit"
 						saving={saving}
-						label={isEdit ? t("agents:coding.save") : t("agents:page.create")}
+						label={isEdit ? t("agents:page.saveAgent") : t("agents:page.createAgent")}
+						disabled={!presetLoaded}
 					/>
 				</Actions>
 			</form>

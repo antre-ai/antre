@@ -14,10 +14,12 @@ import { TextAreaField } from "../../components/ui/Textarea";
 import * as gon from "../../gon";
 import { parseAgentsListPayload, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { refusalReason } from "../../rpc-error";
 import { models as modelsSig } from "../../stores/model-store";
-import { loadWebhooks, profileLabel, profiles, type Webhook } from "./webhook-store";
+import { loadWebhooks, profiles, sourceLabel, type Webhook } from "./webhook-store";
 
 const NAME_FIELD = "webhookName";
+const SECRET_FIELD = "webhookSecret";
 
 interface WebhookDraft {
 	name: string;
@@ -87,6 +89,13 @@ function authOptions(): SelectOption[] {
 	];
 }
 
+/** A webhook may come from a source that has no profile, or not any more. */
+function sourceOptions(current: string): SelectOption[] {
+	const ids = profiles.value.map((profile) => profile.id);
+	if (!ids.includes(current)) ids.push(current);
+	return ids.map((id) => ({ value: id, label: sourceLabel(id) }));
+}
+
 function sessionOptions(): SelectOption[] {
 	return [
 		{ value: "per_delivery", label: t("settings:webhooks.session.perDelivery") },
@@ -112,34 +121,40 @@ interface WebhookDialogProps {
 export function WebhookDialog({ webhook, onClose }: WebhookDialogProps): VNode {
 	const isEdit = !!webhook;
 	const [draft, setDraft] = useState(() => draftOf(webhook));
-	const [nameMissing, setNameMissing] = useState(false);
+	const [missing, setMissing] = useState<typeof NAME_FIELD | typeof SECRET_FIELD | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
 
 	function change(patch: Partial<WebhookDraft>): void {
 		setDraft((current) => ({ ...current, ...patch }));
+		setMissing(null);
+		setError(null);
 	}
 
-	function save(): void {
+	const keepsSecret = !!webhook?.authConfig && draft.authMode === webhook.authMode;
+	const needsSecret = draft.authMode !== "none" && !keepsSecret;
+
+	async function save(): Promise<void> {
 		setError(null);
-		if (!draft.name.trim()) {
-			setNameMissing(true);
-			document.getElementById(NAME_FIELD)?.focus();
+		const field = draft.name.trim() ? (needsSecret && !draft.secret.trim() ? SECRET_FIELD : null) : NAME_FIELD;
+		setMissing(field);
+		if (field) {
+			document.getElementById(field)?.focus();
 			return;
 		}
 		setSaving(true);
 		const params = paramsOf(draft, isEdit);
-		sendRpc(webhook ? "webhooks.update" : "webhooks.create", webhook ? { id: webhook.id, patch: params } : params).then(
-			(res) => {
-				setSaving(false);
-				if (!res?.ok) {
-					setError(res?.error?.message || t("settings:webhooks.saveFailed"));
-					return;
-				}
-				onClose();
-				loadWebhooks();
-			},
+		const res = await sendRpc(
+			webhook ? "webhooks.update" : "webhooks.create",
+			webhook ? { id: webhook.id, patch: params } : params,
 		);
+		setSaving(false);
+		if (!res?.ok) {
+			setError(t("settings:webhooks.saveFailed", { error: refusalReason(res?.error) }));
+			return;
+		}
+		onClose();
+		loadWebhooks();
 	}
 
 	return (
@@ -147,15 +162,15 @@ export function WebhookDialog({ webhook, onClose }: WebhookDialogProps): VNode {
 			open
 			onClose={onClose}
 			title={isEdit ? t("settings:webhooks.editTitle") : t("settings:webhooks.createTitle")}
-			onSubmit={save}
+			onSubmit={() => void save()}
 			footer={
 				<>
 					<FormMessage error={error} />
-					<Button onClick={onClose}>{t("settings:devices.cancel")}</Button>
+					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
 					<SaveButton
 						type="submit"
 						saving={saving}
-						label={isEdit ? t("settings:config.saveBtn") : t("settings:webhooks.createBtn")}
+						label={isEdit ? t("settings:webhooks.saveBtn") : t("settings:webhooks.createBtn")}
 					/>
 				</>
 			}
@@ -163,29 +178,27 @@ export function WebhookDialog({ webhook, onClose }: WebhookDialogProps): VNode {
 			<TextField
 				id={NAME_FIELD}
 				label={t("settings:webhooks.name")}
-				error={nameMissing ? t("settings:webhooks.nameRequired") : undefined}
+				error={missing === NAME_FIELD ? t("settings:webhooks.nameRequired") : undefined}
+				required
 				placeholder={t("settings:webhooks.namePlaceholder")}
 				value={draft.name}
-				onInput={(name) => {
-					change({ name });
-					setNameMissing(false);
-				}}
+				onInput={(name) => change({ name })}
 			/>
 			<TextField
 				label={t("settings:webhooks.description")}
-				placeholder={t("settings:webhooks.descriptionPlaceholder")}
 				value={draft.description}
 				onInput={(description) => change({ description })}
 			/>
 			<SelectField
-				label={isEdit ? t("settings:webhooks.sourceProfileReadOnly") : t("settings:webhooks.sourceProfile")}
+				label={t("settings:webhooks.sourceProfile")}
+				hint={isEdit ? t("settings:webhooks.sourceProfileReadOnly") : undefined}
 				value={draft.sourceProfile}
 				disabled={isEdit}
 				onChange={(sourceProfile) => {
 					const authMode = profiles.value.find((profile) => profile.id === sourceProfile)?.defaultAuthMode;
 					change({ sourceProfile, ...(authMode ? { authMode } : {}) });
 				}}
-				options={profiles.value.map((profile) => ({ value: profile.id, label: profileLabel(profile) }))}
+				options={sourceOptions(draft.sourceProfile)}
 			/>
 			<SelectField
 				label={t("settings:webhooks.authMode")}
@@ -195,15 +208,18 @@ export function WebhookDialog({ webhook, onClose }: WebhookDialogProps): VNode {
 			/>
 			{draft.authMode === "none" ? null : (
 				<TextField
+					id={SECRET_FIELD}
 					type="password"
 					label={t("settings:webhooks.secret")}
-					placeholder={t("settings:webhooks.secretPlaceholder")}
+					hint={keepsSecret ? t("settings:webhooks.secretKept") : undefined}
+					error={missing === SECRET_FIELD ? t("settings:webhooks.secretRequired") : undefined}
+					required={needsSecret}
 					value={draft.secret}
 					onInput={(secret) => change({ secret })}
 				/>
 			)}
 			<ComboboxField
-				label={t("settings:identity.agent")}
+				label={t("settings:webhooks.agent")}
 				options={agentOptions()}
 				value={draft.agent}
 				onChange={(agent: string) => change({ agent })}

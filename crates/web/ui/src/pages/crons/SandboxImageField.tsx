@@ -6,14 +6,12 @@ import { sandboxImages } from "./cron-store";
 interface SandboxImageFieldProps {
 	value: string;
 	onChange: (tag: string) => void;
-	hint?: string;
 }
 
-export function SandboxImageField({ value, onChange, hint }: SandboxImageFieldProps): VNode {
+export function SandboxImageField({ value, onChange }: SandboxImageFieldProps): VNode {
 	return (
 		<ComboboxField
 			label={t("crons:heartbeat.sandboxImageLabel")}
-			hint={hint}
 			options={sandboxImages.value.map((image) => ({ value: image.tag, label: image.tag }))}
 			value={value}
 			onChange={onChange}
