@@ -125,7 +125,6 @@
   .chat-toolbar #sessionNameMount { flex: 0 1 auto; }
 
   .chat-toolbar #sessionHeaderToolbarMount,
-  .chat-toolbar #sessionActionsMount,
   .chat-toolbar > .header-chip,
   .chat-toolbar > .relative,
   .chat-toolbar #canvasToggleMount,
@@ -152,7 +151,6 @@
   @media (max-width: 767px) {
     .chat-toolbar #modelCombo { min-width: 0; order: 0; }
     .chat-toolbar #reasoningCombo { order: 1; }
-    .chat-toolbar #sessionActionsMount { order: 3; }
     .chat-toolbar #sessionHeaderToolbarMount { order: 4; }
     .chat-toolbar #modelComboBtn { width: 100%; max-width: none; justify-content: space-between; }
   }

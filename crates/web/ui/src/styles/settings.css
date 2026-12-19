@@ -139,8 +139,8 @@
     .settings-nav-item { min-height: 44px; font-size: 15px; }
   }
 
-  /* These are the icons of the navigation. The `icon` of a section in SettingsPage.tsx is only a
-     fallback. */
+  /* The icon of an entry is its `data-section` rule below: without one, it is a solid square. The
+     `icon` of a section in SettingsPage.tsx is not drawn. */
   .settings-nav-item::before {
     content: "";
     display: inline-block;

@@ -18,7 +18,7 @@ import { useLayer } from "./layers";
 import { type Edges, type Place, type PlaceOptions, placePopover } from "./place";
 import { isPhone } from "./viewport";
 
-/** An `icon-*` class of the mask icon set of `input.css`, drawn until its menu moves to an `IconName`. */
+/** An `icon-*` class of the mask icon set of `styles/legacy.css`, drawn until its menu moves to an `IconName`. */
 type LegacyIcon = string & {};
 
 export interface MenuItem {

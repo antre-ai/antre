@@ -83,7 +83,7 @@ it imports the theme and one file per area from `ui/src/styles/`:
 |------|----------------|
 | `base.css` | The page itself: reset, body, scrollbars, safe areas, shared animations, width of the thread |
 | `shell.css` | Sidebar, phone bar and drawer, sessions, banners, command palette |
-| `settings.css` | Frame and navigation of the settings |
+| `settings.css` | Frame and navigation of the settings, with the icon of each section |
 | `transcript.css` | Messages, tool cards, reasoning, code, files and images |
 | `composer.css` | Composer, its menus and trays, approvals, chat header |
 | `panes.css` | Side panes: dock, files, changes, notes, browser, terminal, git |
@@ -106,6 +106,11 @@ not override a library part. The rules at the end of some files, after the
 `@layer` block, do: each one is an exception to remove when its page is migrated.
 Use the token names in these files: the old ones stay only for the pages that are
 not migrated yet.
+
+A new section of the settings needs its icon in `settings.css`: a
+`.settings-nav-item[data-section="<id>"]::before` rule that points to an SVG mask
+of `src/assets/icons/masks/`. Without it, the entry shows a solid square. The
+`icon` of a section in `SettingsPage.tsx` is not drawn.
 
 ### Antre design tokens
 
