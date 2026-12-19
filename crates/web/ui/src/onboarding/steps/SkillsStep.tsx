@@ -15,14 +15,15 @@ import { MultiChoiceCards } from "../../components/ui/ChoiceCards";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { Field } from "../../components/ui/Field";
 import { Input } from "../../components/ui/Input";
-import { Avatar, List, ListRow } from "../../components/ui/List";
+import { List, ListRow } from "../../components/ui/List";
 import { Section } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
 import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { ClawHubSection } from "../../pages/skills/ClawHubSection";
-import { type BundledCategory, CATEGORY_ICONS, categoryDescription, categoryLabel } from "../../types/skill-source";
+import { categoryIcon } from "../../pages/skills/category-icons";
+import { type BundledCategory, categoryDescription, categoryLabel } from "../../types/skill-source";
 import { showToast } from "../../ui";
 import { Step, StepActions } from "../shared";
 
@@ -140,16 +141,13 @@ function CategoriesTab(): VNode {
 					const category = categories.find((each) => each.name === toggled);
 					if (category) setEnabled([category], !category.enabled);
 				}}
-				options={categories.map((category) => {
-					const emoji = CATEGORY_ICONS[category.name];
-					return {
-						value: category.name,
-						title: `${categoryLabel(category.name)} (${category.count})`,
-						meta: categoryDescription(category.name),
-						icon: emoji ? <Avatar size="sm">{emoji}</Avatar> : "box",
-						busy: pending.includes(category.name),
-					};
-				})}
+				options={categories.map((category) => ({
+					value: category.name,
+					title: `${categoryLabel(category.name)} (${category.count})`,
+					meta: categoryDescription(category.name),
+					icon: categoryIcon(category.name),
+					busy: pending.includes(category.name),
+				}))}
 			/>
 		</>
 	);

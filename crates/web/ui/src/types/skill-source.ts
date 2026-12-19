@@ -32,28 +32,6 @@ export interface BundledCategory {
 	enabled: boolean;
 }
 
-export const CATEGORY_ICONS: Record<string, string> = {
-	apple: "\uD83C\uDF4E",
-	audio: "\uD83C\uDFB5",
-	"autonomous-ai-agents": "\uD83E\uDD16",
-	creative: "\uD83C\uDFA8",
-	"data-science": "\uD83D\uDCCA",
-	devops: "\u2699\uFE0F",
-	dogfood: "\uD83D\uDC36",
-	email: "\u2709\uFE0F",
-	gaming: "\uD83C\uDFAE",
-	github: "\uD83D\uDC19",
-	media: "\uD83D\uDCF7",
-	messaging: "\uD83D\uDCAC",
-	mlops: "\uD83E\uDDE0",
-	"note-taking": "\uD83D\uDCDD",
-	productivity: "\u26A1",
-	research: "\uD83D\uDD2C",
-	"smart-home": "\uD83C\uDFE0",
-	"social-media": "\uD83D\uDCF1",
-	"software-development": "\uD83D\uDCBB",
-};
-
 function categoryKey(name: string): string {
 	return name.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase());
 }
