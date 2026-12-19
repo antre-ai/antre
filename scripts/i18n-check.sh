@@ -9,13 +9,16 @@ if [[ ! -d "$locales_dir/en" ]]; then
 	exit 1
 fi
 
-node --input-type=module - "$locales_dir" <<'NODE'
+node --input-type=module - "$locales_dir" "$repo_root" <<'NODE'
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const localesDir = process.argv[2];
+const [localesDir, repoRoot] = process.argv.slice(2);
+const { staleExceptions, translationProblems, wordingProblems } = await import(
+	pathToFileURL(path.join(repoRoot, "scripts/i18n-wording.mjs")).href
+);
 
 function flattenKeys(value, prefix = "", out = new Set()) {
 	if (value == null || typeof value !== "object" || Array.isArray(value)) {
@@ -31,6 +34,12 @@ function flattenKeys(value, prefix = "", out = new Set()) {
 		}
 	}
 	return out;
+}
+
+function flattenTexts(value, prefix = "") {
+	if (typeof value === "string") return [[prefix, value]];
+	if (value == null || typeof value !== "object") return [];
+	return Object.entries(value).flatMap(([key, child]) => flattenTexts(child, prefix ? `${prefix}.${key}` : key));
 }
 
 // Node <22 cannot import .ts files directly.  The locale modules are
@@ -102,11 +111,39 @@ if (namespaceFiles.length === 0) {
 }
 
 let hasFailures = false;
+const problemCounts = new Map();
+const textKeys = [];
+
+function reportWording(where, problems) {
+	for (const { id, say, found } of problems) {
+		hasFailures = true;
+		problemCounts.set(id, (problemCounts.get(id) ?? 0) + 1);
+		console.error(`[${where}] ${id}: ${say}: ${found}`);
+	}
+}
+
+/** The pages that the server writes itself: their texts are in Rust, by language. */
+function checkServerTexts(locale) {
+	const name = `${locale.toLowerCase().replace("-", "_")}.rs`;
+	const file = path.join(repoRoot, "crates/common/src/outside_page/texts", name);
+	for (const [index, line] of fs.readFileSync(file, "utf8").split("\n").entries()) {
+		for (const [, text] of line.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
+			const where = `${path.relative(repoRoot, file)}:${index + 1}`;
+			reportWording(where, wordingProblems(locale, where, text.replaceAll("\\u{a0}", "\u00a0")));
+		}
+	}
+}
 
 for (const namespaceFile of namespaceFiles) {
 	const enPath = path.join(localesDir, "en", namespaceFile);
 	const enObj = await loadLocaleModule(enPath);
 	const enKeys = flattenKeys(enObj);
+	const namespace = namespaceFile.replace(/\.\w+$/, "");
+	const english = new Map(flattenTexts(enObj).map(([key, text]) => [`${namespace}:${key}`, text]));
+	for (const [key, text] of english) {
+		textKeys.push(key);
+		reportWording(`en ${key}`, wordingProblems("en", key, text));
+	}
 
 	for (const locale of localeDirs) {
 		if (locale === "en") continue;
@@ -120,6 +157,14 @@ for (const namespaceFile of namespaceFiles) {
 
 		const localeObj = await loadLocaleModule(localePath);
 		const localeKeys = flattenKeys(localeObj);
+
+		for (const [name, text] of flattenTexts(localeObj)) {
+			const key = `${namespace}:${name}`;
+			reportWording(`${locale} ${key}`, [
+				...wordingProblems(locale, key, text),
+				...(english.has(key) ? translationProblems(key, english.get(key), text) : []),
+			]);
+		}
 
 		const missing = [...enKeys].filter((k) => !localeKeys.has(k)).sort();
 		const extra = [...localeKeys].filter((k) => !enKeys.has(k)).sort();
@@ -147,9 +192,19 @@ for (const namespaceFile of namespaceFiles) {
 
 fs.rmSync(tmpDir, { recursive: true, force: true });
 
+for (const locale of localeDirs) checkServerTexts(locale);
+for (const pattern of staleExceptions(textKeys)) {
+	hasFailures = true;
+	console.error(`scripts/i18n-wording.mjs has an exception for ${pattern}, which is gone`);
+}
+
+if (problemCounts.size > 0) {
+	const counts = [...problemCounts].sort(([, one], [, other]) => other - one).map(([id, count]) => `${id} ${count}`);
+	console.error(`Wording rules ("Words" in docs/src/design-system.md): ${counts.join(", ")}`);
+}
 if (hasFailures) {
 	process.exit(1);
 }
 
-console.log(`i18n parity OK: ${localeDirs.length} locales, ${namespaceFiles.length} namespaces.`);
+console.log(`i18n OK: ${localeDirs.length} locales, ${namespaceFiles.length} namespaces.`);
 NODE
