@@ -67,6 +67,11 @@
 
 .terminal-output .xterm .xterm-viewport { background: transparent; }
 
+@media (max-width: 767px), (pointer: coarse) {
+  /* iOS zooms into a focused field whose text is under 16px. */
+  .xterm .xterm-helper-textarea { font-size: 16px; }
+}
+
 /* Charts: the names under a chart are as small as other hints, without a colon that French would space. */
 
 .uplot .u-legend { font-size: 12px; }

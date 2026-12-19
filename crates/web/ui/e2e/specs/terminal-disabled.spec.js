@@ -128,6 +128,13 @@ test.describe("Terminal controls", () => {
 		expect(errors).toHaveLength(0);
 	});
 
+	test("a phone does not zoom in when the shell takes the focus", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await mockShell(page, PERSISTENT);
+		await navigateAndWait(page, "/settings/terminal");
+		await expect(page.getByRole("textbox", { name: "Terminal input", exact: true })).toHaveCSS("font-size", "16px");
+	});
+
 	test("a running container can be the target, and the page forgets it when it is left", async ({ page }) => {
 		const errors = watchPageErrors(page);
 		const shell = await mockShell(page, PERSISTENT, [{ id: "@1", index: 0, name: "zsh", active: true }]);
