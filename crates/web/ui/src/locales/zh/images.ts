@@ -6,6 +6,7 @@ export default {
 	cachedImages: "镜像",
 	noCachedImages: "暂无镜像",
 	noCachedImagesHint: "沙盒首次启动时，Antre 会构建一个镜像。你也可以在下方构建自己的镜像。",
+	imagesFailed: "无法列出镜像：{{error}}",
 
 	// ── Prune ──────────────────────────────────────────────
 	pruneAll: "删除所有镜像",
@@ -100,8 +101,10 @@ export default {
 	confirmDeleteContainer: "删除容器“{{name}}”？",
 	confirmDeleteRunning: "它正在运行：其中的任务会立即停止。写在挂载目录之外的文件将会丢失。",
 	confirmDeleteStopped: "写在挂载目录之外的文件将会丢失。",
-	diskContainers: "本机：共 {{total}} 个容器，{{active}} 个运行中 · {{size}}（可回收 {{reclaimable}}）",
-	diskImages: "本机：共 {{total}} 个镜像，{{active}} 个使用中 · {{size}}",
+	diskContainers_one: "本机：共 {{count}} 个容器，{{active}} 个运行中 · {{size}}（可回收 {{reclaimable}}）",
+	diskContainers_other: "本机：共 {{count}} 个容器，{{active}} 个运行中 · {{size}}（可回收 {{reclaimable}}）",
+	diskImages_one: "本机：共 {{count}} 个镜像，{{active}} 个使用中 · {{size}}",
+	diskImages_other: "本机：共 {{count}} 个镜像，{{active}} 个使用中 · {{size}}",
 	runningContainers: "容器",
 	containerState: {
 		running: "运行中",

@@ -6,7 +6,6 @@ import { StatusDot } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { PageHeader } from "../../components/ui/Card";
 import { CodeBlock } from "../../components/ui/CodeBlock";
-import { classNames } from "../../components/ui/class-names";
 import { Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { Select } from "../../components/ui/Select";
@@ -24,7 +23,7 @@ export type StatusLevel = "ok" | "error" | "neutral";
 
 const TABS_ID = "terminal-window";
 
-interface StateText {
+export interface StateText {
 	text: string;
 	level: StatusLevel;
 }
@@ -88,7 +87,10 @@ export function TerminalView({ actions, screen }: TerminalViewProps): VNode {
 					actions={<ShellActions sendControl={actions.sendControl} />}
 				/>
 				<div className="flex min-w-0 flex-1 flex-col gap-3">
-					<WindowsBar actions={actions} />
+					<ShellBar actions={actions} />
+					<div id="terminalTabs" hidden={!persistent.value}>
+						<WindowTabs openWindow={actions.openWindow} />
+					</div>
 					<Screen screen={screen} />
 					<StatusLine />
 					<InstallTmux runInstall={actions.runInstall} />
@@ -151,27 +153,20 @@ function windowLabel({ index, name }: WindowInfo): string {
 	return `${index}: ${name.trim() || "shell"}`;
 }
 
-function WindowsBar({ actions }: { actions: TerminalActions }): VNode {
+function ShellBar({ actions }: { actions: TerminalActions }): VNode {
 	const host = { value: "", label: t("settings:terminal.host") };
 	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<div
-				className={classNames("flex items-center gap-2", persistent.value ? "max-md:w-full" : "min-w-0 max-md:flex-1")}
-			>
-				<label htmlFor="terminalTarget" className="shrink-0 text-xs text-ink-muted">
-					{t("settings:terminal.target")}
-				</label>
-				<div className="w-56 max-md:min-w-0 max-md:flex-1">
-					<Select
-						id="terminalTarget"
-						value={target.value}
-						onChange={actions.changeTarget}
-						options={[host, ...containers.value.map((name) => ({ value: name, label: name }))]}
-					/>
-				</div>
-			</div>
-			<div id="terminalTabs" hidden={!persistent.value} className="flex min-w-0 flex-1 items-center">
-				<WindowTabs openWindow={actions.openWindow} />
+		<div className="flex items-center gap-2">
+			<label htmlFor="terminalTarget" className="shrink-0 text-xs text-ink-muted">
+				{t("settings:terminal.target")}
+			</label>
+			<div className="w-56 max-md:min-w-0 max-md:flex-1">
+				<Select
+					id="terminalTarget"
+					value={target.value}
+					onChange={actions.changeTarget}
+					options={[host, ...containers.value.map((name) => ({ value: name, label: name }))]}
+				/>
 			</div>
 			<Button
 				id="terminalNewTab"
@@ -199,7 +194,6 @@ function WindowTabs({ openWindow }: Pick<TerminalActions, "openWindow">): VNode 
 	}
 	return (
 		<TabBar
-			className="flex-1"
 			label={t("settings:terminal.tmuxWindows")}
 			idBase={TABS_ID}
 			activation="manual"

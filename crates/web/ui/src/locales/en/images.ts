@@ -6,6 +6,7 @@ export default {
 	cachedImages: "Images",
 	noCachedImages: "No images yet",
 	noCachedImagesHint: "Antre builds one the first time a sandbox starts. You can also build your own below.",
+	imagesFailed: "Could not list the images: {{error}}",
 
 	// ── Prune ──────────────────────────────────────────────
 	pruneAll: "Delete all images",
@@ -107,8 +108,12 @@ export default {
 	confirmDeleteContainer: "Delete the container “{{name}}”?",
 	confirmDeleteRunning: "It is running: what it does stops now. Files written outside its mounted folders are lost.",
 	confirmDeleteStopped: "Files written outside its mounted folders are lost.",
-	diskContainers: "On this machine: {{total}} containers, {{active}} running · {{size}} ({{reclaimable}} reclaimable)",
-	diskImages: "On this machine: {{total}} images, {{active}} in use · {{size}}",
+	diskContainers_one:
+		"On this machine: {{count}} container, {{active}} running · {{size}} ({{reclaimable}} reclaimable)",
+	diskContainers_other:
+		"On this machine: {{count}} containers, {{active}} running · {{size}} ({{reclaimable}} reclaimable)",
+	diskImages_one: "On this machine: {{count}} image, {{active}} in use · {{size}}",
+	diskImages_other: "On this machine: {{count}} images, {{active}} in use · {{size}}",
 	runningContainers: "Containers",
 	containerState: {
 		running: "running",

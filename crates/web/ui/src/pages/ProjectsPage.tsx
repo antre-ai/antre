@@ -270,10 +270,10 @@ function ProjectEditForm({ project, onClose }: ProjectEditFormProps): VNode {
 				onChange={(code_index_enabled) => change({ code_index_enabled })}
 			/>
 			<Actions>
+				<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
 				<Button type="submit" variant="primary" busy={saving}>
 					{t("common:actions.save")}
 				</Button>
-				<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
 				<FormMessage error={error} />
 			</Actions>
 		</form>

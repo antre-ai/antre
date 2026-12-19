@@ -98,9 +98,18 @@ export function formatNumber(value: number | null | undefined, maximumFractionDi
 }
 
 /** For counts where about right is enough, such as tokens: "12.3K", "12,3 k" */
-export function formatCompact(value: number | null | undefined): string {
+export function formatCompact(value: number | null | undefined, maximumFractionDigits = 1): string {
 	if (!Number.isFinite(value)) return "";
-	return numbers({ notation: "compact", maximumFractionDigits: 1 }).format(value as number);
+	return numbers({ notation: "compact", maximumFractionDigits }).format(value as number);
+}
+
+/** From here a number has too many figures for an axis. */
+const COMPACT_TICKS_FROM = 10_000;
+
+/** The marks of an axis, exact and in one notation, or two of them could read the same: "1M", "1.001M", "1.002M" */
+export function formatTicks(ticks: ReadonlyArray<number>): string[] {
+	const write = ticks.some((tick) => Math.abs(tick) >= COMPACT_TICKS_FROM) ? formatCompact : formatNumber;
+	return ticks.map((tick) => write(tick, 6));
 }
 
 /** `share` is between 0 and 1. */

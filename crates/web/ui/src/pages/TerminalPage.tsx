@@ -8,7 +8,7 @@ import { createRef, render } from "preact";
 import { localizedApiErrorMessage } from "../helpers";
 import { t } from "../i18n";
 import { followTheme, terminalColours } from "../terminal-theme";
-import type { StatusLevel, WindowInfo } from "./terminal/view";
+import type { StateText, StatusLevel, WindowInfo } from "./terminal/view";
 import * as view from "./terminal/view";
 
 // ── Types ────────────────────────────────────────────────────
@@ -107,6 +107,8 @@ let oscHandlerDisposables: { dispose: () => void }[] = [];
 let lastSentCols = 0;
 let lastSentRows = 0;
 let pendingWindowId: string | null = null;
+/** What the page said when it last asked for a shell. */
+let statusBeforeShell: StateText | null = null;
 
 const RECONNECT_DELAY_MS = 800;
 const INPUT_FLUSH_MS = 16;
@@ -212,22 +214,20 @@ function applyWindowsState(payload: WindowsPayload, preferred: string | null): v
 	view.activeWindowId.value = chooseActiveWindow(next, preferred, pa);
 }
 
-async function fetchTerminalWindows(): Promise<WindowsPayload> {
-	const r = await fetch("/api/terminal/windows", { method: "GET", headers: { Accept: "application/json" } });
-	let p: WindowsPayload;
-	try {
-		p = await r.json();
-	} catch {
-		p = {};
-	}
-	if (!r.ok) throw new Error(localizedApiErrorMessage(p as never, t("common:errors.tmuxListFailed")));
-	return p;
+/** Asks the windows of the host, or a new one with a POST. */
+async function askTerminalWindows(init: RequestInit, failure: string): Promise<WindowsPayload> {
+	const response = await fetch("/api/terminal/windows", init);
+	const payload: WindowsPayload = await response.json().catch(() => ({}));
+	if (!response.ok) throw new Error(localizedApiErrorMessage(payload as never, failure));
+	return payload;
 }
 
 async function refreshTerminalWindows(opts?: { preferredWindowId?: string | null; silent?: boolean }): Promise<void> {
 	const preferred = opts?.preferredWindowId || pendingWindowId || null;
 	try {
-		const p = await fetchTerminalWindows();
+		const p = await askTerminalWindows({ headers: { Accept: "application/json" } }, t("common:errors.tmuxListFailed"));
+		// A container was chosen meanwhile, and these are the windows of the host.
+		if (view.target.value) return;
 		view.persistent.value = p?.available === true;
 		applyWindowsState(p, preferred);
 		if (pendingWindowId && view.activeWindowId.value === pendingWindowId) pendingWindowId = null;
@@ -331,18 +331,15 @@ async function createTerminalWindow(): Promise<void> {
 	view.creatingWindow.value = true;
 	setStatus(t("settings:terminal.creatingTab"));
 	try {
-		const r = await fetch("/api/terminal/windows", {
-			method: "POST",
-			headers: { Accept: "application/json", "Content-Type": "application/json" },
-			body: JSON.stringify({}),
-		});
-		let p: WindowsPayload;
-		try {
-			p = await r.json();
-		} catch {
-			p = {};
-		}
-		if (!r.ok) throw new Error(localizedApiErrorMessage(p as never, t("common:errors.createNewTabFailed")));
+		const p = await askTerminalWindows(
+			{
+				method: "POST",
+				headers: { Accept: "application/json", "Content-Type": "application/json" },
+				body: JSON.stringify({}),
+			},
+			t("common:errors.createNewTabFailed"),
+		);
+		if (shuttingDown || view.target.value) return;
 		const cid = p?.window?.id || p?.windowId || null;
 		if (Array.isArray(p?.windows)) {
 			view.persistent.value = true;
@@ -549,11 +546,18 @@ function connectionText({ persistenceEnabled, user }: ReadyPayload): string {
 	return persistenceEnabled ? t("settings:terminal.metaPersistent", who) : t("settings:terminal.metaEphemeral", who);
 }
 
+/** A failure or a wait that dates from the former shell says nothing of the new one. */
+function dropStaleStatus(): void {
+	const { value: status } = view.status;
+	if (status === statusBeforeShell && status.level !== "ok") setStatus("");
+}
+
 function applyReadyPayload(payload: ReadyPayload): void {
 	const { available, persistenceAvailable, tmuxInstallCommand = "" } = payload;
 	// The server speaks of the tmux of the host, which a shell in a container does not use.
 	const onHost = !view.target.value;
 	const persistent = onHost && payload.persistenceEnabled;
+	dropStaleStatus();
 	view.available.value = !!available;
 	view.persistent.value = persistent;
 	const windowId = payload.activeWindowId?.trim();
@@ -631,6 +635,7 @@ function connectTerminalSocket(): void {
 	if (view.target.value) params.push(`container=${encodeURIComponent(view.target.value)}`);
 	if (params.length > 0) wsUrl += `?${params.join("&")}`;
 	socket = new WebSocket(wsUrl);
+	statusBeforeShell = view.status.value;
 	setConnection(t("settings:terminal.connecting"));
 	socket.onmessage = (ev: MessageEvent) => {
 		let p: TerminalMessage | null = null;
@@ -671,6 +676,10 @@ function runInstall(): void {
 
 function changeTarget(container: string): void {
 	view.target.value = container;
+	// Nothing of the former shell can be used until the next one is ready.
+	view.available.value = false;
+	view.persistent.value = false;
+	clearWindowsRefreshTimer();
 	setStatus("");
 	connectTerminalSocket();
 }

@@ -825,7 +825,9 @@ function NodesPage(): VNode {
 				<TabPanel idBase="nodes" tab={tab} className="flex flex-col gap-6">
 					{tab === "connected" ? (
 						<>
-							<ConnectedNodesList />
+							<KeepFocus className="flex flex-col gap-6">
+								<ConnectedNodesList />
+							</KeepFocus>
 							<ConnectNodeCard />
 						</>
 					) : null}

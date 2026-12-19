@@ -11,9 +11,18 @@ const PERSISTENT = {
 
 /** A shell without a machine behind it: the page talks to the returned socket, and nothing runs. */
 async function mockShell(page, ready, windows = []) {
-	const shell = { sent: [], addresses: [] };
+	const shell = { sent: [], addresses: [], socket: null, refuses: false, listAnswer: null };
 	const list = { available: ready.persistenceEnabled, windows, activeWindowId: windows[0]?.id };
-	await page.route("**/api/terminal/windows", (route) => route.fulfill({ json: list }));
+	await page.route("**/api/terminal/windows", async (route) => {
+		await shell.listAnswer;
+		if (route.request().method() === "POST") {
+			list.windows = [...list.windows, { id: "@9", index: 9, name: "new", active: true }];
+			list.activeWindowId = "@9";
+			await route.fulfill({ json: { ...list, window: { id: "@9" } } });
+			return;
+		}
+		await route.fulfill({ json: list });
+	});
 	await page.route("**/api/sandbox/containers", (route) =>
 		route.fulfill({
 			json: {
@@ -26,12 +35,18 @@ async function mockShell(page, ready, windows = []) {
 	);
 	await page.routeWebSocket(/\/api\/terminal\/ws/, (socket) => {
 		shell.addresses.push(socket.url());
+		shell.socket = socket;
+		if (shell.refuses) {
+			socket.close();
+			return;
+		}
 		socket.onMessage((message) => {
 			const sent = JSON.parse(message);
 			shell.sent.push(sent);
 			if (sent.type === "switch_window") socket.send(JSON.stringify({ type: "active_window", windowId: sent.window }));
 		});
-		socket.send(JSON.stringify({ ...ready, activeWindowId: windows[0]?.id }));
+		const asked = new URL(socket.url()).searchParams.get("window");
+		socket.send(JSON.stringify({ ...ready, activeWindowId: asked ?? windows[0]?.id }));
 	});
 	return shell;
 }
@@ -161,6 +176,91 @@ test.describe("Terminal controls", () => {
 		await page.getByRole("button", { name: "Run the install command", exact: true }).click();
 		await expect(page.getByText(`Sent to the shell: ${command}`, { exact: true })).toBeVisible();
 		expect(shell.sent).toContainEqual({ type: "input", data: `${command}\n` });
+		expect(errors).toHaveLength(0);
+	});
+
+	test("what was said of a shell that ended goes when the next one is there", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		const shell = await mockShell(page, {
+			type: "ready",
+			available: true,
+			persistenceEnabled: false,
+			persistenceAvailable: false,
+			user: "ada",
+		});
+		await navigateAndWait(page, "/settings/terminal");
+		const connection = page.getByText("Shell of ada, which ends when you leave this page", { exact: true });
+		await expect(connection).toBeVisible();
+
+		const ended = page.getByText("host terminal process exited", { exact: true });
+		shell.socket.send(JSON.stringify({ type: "status", text: "host terminal process exited", level: "error" }));
+		shell.socket.close();
+		await expect(ended).toBeVisible();
+		await expect(connection).toHaveCount(0);
+		await expect(connection).toBeVisible();
+		await expect(ended).toHaveCount(0);
+		expect(shell.addresses).toHaveLength(2);
+		expect(errors).toHaveLength(0);
+	});
+
+	test("a tab picked while the shell is away is opened with it", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		const shell = await mockShell(page, PERSISTENT, [
+			{ id: "@1", index: 0, name: "zsh", active: true },
+			{ id: "@2", index: 1, name: "logs", active: false },
+		]);
+		await navigateAndWait(page, "/settings/terminal");
+		const logs = page.getByRole("tab", { name: "1: logs", exact: true });
+		await expect(logs).toBeVisible();
+
+		shell.refuses = true;
+		shell.socket.close();
+		await expect(page.getByText("Disconnected. Reconnecting…", { exact: true })).toBeVisible();
+		await logs.click();
+		const switching = page.getByText("Switching tmux window…", { exact: true });
+		await expect(switching).toBeVisible();
+		shell.refuses = false;
+		await expect(page.getByText("Persistent tmux session, user ada", { exact: true })).toBeVisible();
+		await expect(switching).toHaveCount(0);
+		expect(shell.addresses.at(-1)).toContain("window=%402");
+		expect(errors).toHaveLength(0);
+	});
+
+	test("a new tab is opened and shown, and the page still says so once the shell is there", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		const shell = await mockShell(page, PERSISTENT, [{ id: "@1", index: 0, name: "zsh", active: true }]);
+		await navigateAndWait(page, "/settings/terminal");
+		await expect(page.getByRole("tab", { name: "0: zsh", exact: true })).toBeVisible();
+
+		await page.getByRole("button", { name: "New tab", exact: true }).click();
+		await expect(page.getByRole("tab", { name: "9: new", exact: true })).toHaveAttribute("aria-selected", "true");
+		await expect.poll(() => shell.addresses.at(-1)).toContain("window=%409");
+		await expect(page.getByText("Persistent tmux session, user ada", { exact: true })).toBeVisible();
+		await expect(page.getByText("New tab created.", { exact: true })).toBeVisible();
+		expect(errors).toHaveLength(0);
+	});
+
+	test("tabs of the host that arrive late stay out of a container", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		const shell = await mockShell(page, PERSISTENT, [{ id: "@1", index: 0, name: "zsh", active: true }]);
+		await navigateAndWait(page, "/settings/terminal");
+		const tab = page.getByRole("tab", { name: "0: zsh", exact: true });
+		await expect(tab).toBeVisible();
+
+		let answer = () => undefined;
+		shell.listAnswer = new Promise((resolve) => {
+			answer = resolve;
+		});
+		// The page asks again every two seconds.
+		await page.waitForRequest("**/api/terminal/windows");
+		await page.getByRole("combobox", { name: "Run on", exact: true }).selectOption("antre-sandbox-main");
+		await expect(page.getByText(/^Shell in the container antre-sandbox-main/)).toBeVisible();
+		const late = page.waitForEvent("requestfinished", (request) => request.url().endsWith("/api/terminal/windows"));
+		answer();
+		await late;
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+		await expect(tab).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "New tab", exact: true })).toBeDisabled();
 		expect(errors).toHaveLength(0);
 	});
 

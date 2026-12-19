@@ -7,7 +7,7 @@ import { CodeBlock } from "../../components/ui/CodeBlock";
 import { IconButton } from "../../components/ui/IconButton";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
-import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
+import { MenuButton, type MenuItem, type MenuSpec } from "../../components/ui/Menu";
 import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
@@ -16,6 +16,7 @@ import { confirmAction } from "../../confirm";
 import { formatBytes, formatDateTime, formatNumber } from "../../format";
 import { t } from "../../i18n";
 import {
+	backendsFailed,
 	blockedWithoutRuntime,
 	buildBase,
 	buildImage,
@@ -29,23 +30,27 @@ import {
 	cleanAllContainers,
 	cleaningAll,
 	containerError,
+	containerListError,
 	containers,
 	currentSandbox,
 	deleteAllImages,
 	deleteImage,
 	diskUsage,
+	fetchAvailableBackends,
 	fetchContainers,
 	fetchDiskUsage,
+	fetchImages,
 	imageError,
+	imageListError,
 	images,
 	loading,
 	loadingContainers,
 	pruning,
 	removeContainer,
 	restartDaemon,
+	restartEffect,
 	restarting,
 	stopContainer,
-	usesAppleContainer,
 } from "./state";
 
 const MEBIBYTE = 1024 * 1024;
@@ -76,10 +81,13 @@ function truncateContainerName(name: string): string {
 
 const SIZE_UNITS = ["b", "kb", "mb", "gb", "tb"];
 
-/** The size of an image as its engine writes it, "764 MB" or "1.2GB", in the language of the page. */
+/**
+ * The size of an image as its engine writes it, "764 MB" or "1.2GB", in the language of the page. The figure stays the
+ * one of the engine, whether it counts by 1,000 as Docker or by 1,024 as the server does for Apple Container.
+ */
 function localSize(size: string): string {
 	const [, amount, unit] = size.match(/^([\d.]+)\s*([kmgt]?b)$/i) ?? [];
-	return unit ? formatBytes(Number(amount) * 1000 ** SIZE_UNITS.indexOf(unit.toLowerCase())) : size;
+	return unit ? formatBytes(Number(amount) * 1024 ** SIZE_UNITS.indexOf(unit.toLowerCase())) : size;
 }
 
 async function askToDeleteContainer({ name, state }: ContainerInfo): Promise<void> {
@@ -102,29 +110,42 @@ async function askToDeleteAllContainers(): Promise<void> {
 	if (yes) cleanAllContainers();
 }
 
-/** Apple Container restarts; Docker and Podman only have their stopped containers deleted. */
-async function askToRestart(): Promise<void> {
-	const apple = usesAppleContainer();
+async function askToRestart(restarts: boolean): Promise<void> {
 	const yes = await confirmAction({
-		title: apple ? t("images:confirmRestart") : t("images:confirmCleanStopped"),
-		text: apple ? t("images:confirmRestartText") : t("images:confirmCleanStoppedText"),
-		confirmLabel: apple ? t("images:restartDaemon") : t("images:cleanStopped"),
+		title: restarts ? t("images:confirmRestart") : t("images:confirmCleanStopped"),
+		text: restarts ? t("images:confirmRestartText") : t("images:confirmCleanStoppedText"),
+		confirmLabel: restarts ? t("images:restartDaemon") : t("images:cleanStopped"),
 		tone: "danger",
 	});
 	if (yes) restartDaemon();
 }
 
+/** Not offered before its effect is known: the question must say what will be lost. */
+function restartItem(): MenuItem {
+	const effect = restartEffect();
+	if (!effect) {
+		return {
+			id: "restart",
+			label: t("images:restartDaemon"),
+			description: backendsFailed.value ? t("images:backendsFailed") : t("images:loadingBackends"),
+			icon: "refresh",
+			disabled: true,
+		};
+	}
+	const restarts = effect === "restart";
+	return {
+		id: "restart",
+		label: restarts ? t("images:restartDaemon") : t("images:cleanStopped"),
+		icon: restarts ? "refresh" : "eraser",
+		onSelect: () => askToRestart(restarts),
+	};
+}
+
 function containersMenu(): MenuSpec {
-	const apple = usesAppleContainer();
 	return {
 		label: t("images:containersMenu"),
 		items: [
-			{
-				id: "restart",
-				label: apple ? t("images:restartDaemon") : t("images:cleanStopped"),
-				icon: apple ? "refresh" : "eraser",
-				onSelect: () => askToRestart(),
-			},
+			restartItem(),
 			{
 				id: "delete-all",
 				label: t("images:cleanAll"),
@@ -191,6 +212,34 @@ function ContainerRow({ container }: { container: ContainerInfo }): VNode {
 	);
 }
 
+interface ListFailureProps {
+	text: string;
+	busy: boolean;
+	onRetry: () => void;
+}
+
+/** In place of a list that could not be read, which is not an empty one. */
+function ListFailure({ text, busy, onRetry }: ListFailureProps): VNode {
+	return (
+		<Notice
+			tone="error"
+			actions={
+				<Button size="sm" icon="refresh" busy={busy} onClick={onRetry}>
+					{t("common:actions.retry")}
+				</Button>
+			}
+		>
+			{text}
+		</Notice>
+	);
+}
+
+function refreshContainers(): void {
+	fetchContainers();
+	fetchDiskUsage();
+	if (backendsFailed.value) fetchAvailableBackends();
+}
+
 function Containers(): VNode {
 	const usage = diskUsage.value;
 	const list = containers.value;
@@ -199,9 +248,9 @@ function Containers(): VNode {
 		<Section
 			title={t("images:runningContainers")}
 			hint={
-				usage
+				usage?.containers_total
 					? t("images:diskContainers", {
-							total: usage.containers_total,
+							count: usage.containers_total,
 							active: usage.containers_active,
 							size: formatBytes(usage.containers_size_bytes),
 							reclaimable: formatBytes(usage.containers_reclaimable_bytes),
@@ -215,10 +264,7 @@ function Containers(): VNode {
 						label={t("images:refresh")}
 						busy={loadingContainers.value}
 						disabledReason={blocked}
-						onClick={() => {
-							fetchContainers();
-							fetchDiskUsage();
-						}}
+						onClick={refreshContainers}
 					/>
 					{blocked ? null : <MenuButton label={t("images:containersMenu")} getMenu={containersMenu} />}
 				</>
@@ -234,6 +280,8 @@ function Containers(): VNode {
 							<ContainerRow key={container.name} container={container} />
 						))}
 					</List>
+				) : containerListError.value ? (
+					<ListFailure text={containerListError.value} busy={loadingContainers.value} onRetry={refreshContainers} />
 				) : loadingContainers.value ? (
 					<Loading />
 				) : (
@@ -322,9 +370,9 @@ function CachedImages(): VNode {
 		<Section
 			title={t("images:cachedImages")}
 			hint={
-				usage
+				usage?.images_total
 					? t("images:diskImages", {
-							total: usage.images_total,
+							count: usage.images_total,
 							active: usage.images_active,
 							size: formatBytes(usage.images_size_bytes),
 						})
@@ -345,6 +393,8 @@ function CachedImages(): VNode {
 							<ImageRow key={image.tag} image={image} />
 						))}
 					</List>
+				) : imageListError.value ? (
+					<ListFailure text={imageListError.value} busy={loading.value} onRetry={fetchImages} />
 				) : loading.value ? (
 					<Loading />
 				) : (

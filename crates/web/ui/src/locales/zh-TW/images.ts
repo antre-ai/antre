@@ -6,6 +6,7 @@ export default {
 	cachedImages: "映像檔",
 	noCachedImages: "尚無映像檔",
 	noCachedImagesHint: "沙盒首次啟動時，Antre 會建置一個映像檔。你也可以在下方建置自己的映像檔。",
+	imagesFailed: "無法列出映像檔：{{error}}",
 
 	// ── Prune ──────────────────────────────────────────────
 	pruneAll: "刪除所有映像檔",
@@ -102,8 +103,10 @@ export default {
 	confirmDeleteContainer: "要刪除容器「{{name}}」嗎？",
 	confirmDeleteRunning: "它正在執行：其中的工作會立即停止。寫在掛載目錄之外的檔案將會遺失。",
 	confirmDeleteStopped: "寫在掛載目錄之外的檔案將會遺失。",
-	diskContainers: "本機：共 {{total}} 個容器，{{active}} 個執行中 · {{size}}（可回收 {{reclaimable}}）",
-	diskImages: "本機：共 {{total}} 個映像檔，{{active}} 個使用中 · {{size}}",
+	diskContainers_one: "本機：共 {{count}} 個容器，{{active}} 個執行中 · {{size}}（可回收 {{reclaimable}}）",
+	diskContainers_other: "本機：共 {{count}} 個容器，{{active}} 個執行中 · {{size}}（可回收 {{reclaimable}}）",
+	diskImages_one: "本機：共 {{count}} 個映像檔，{{active}} 個使用中 · {{size}}",
+	diskImages_other: "本機：共 {{count}} 個映像檔，{{active}} 個使用中 · {{size}}",
 	runningContainers: "容器",
 	containerState: {
 		running: "執行中",

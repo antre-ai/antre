@@ -94,7 +94,7 @@ function Filters(): VNode {
 	return (
 		<>
 			<FilterInput label={t("settings:networkAudit.filterDomain")} filter={domainFilter} wide />
-			<FilterBox>
+			<FilterBox phone="list">
 				<Combobox
 					aria-label={t("settings:networkAudit.protocol")}
 					options={asOptions(PROTOCOLS)}
@@ -105,7 +105,7 @@ function Filters(): VNode {
 					emptyLabel={t("settings:networkAudit.allProtocols")}
 				/>
 			</FilterBox>
-			<FilterBox>
+			<FilterBox phone="list">
 				<Combobox
 					aria-label={t("settings:networkAudit.action")}
 					options={asOptions(actionNames())}

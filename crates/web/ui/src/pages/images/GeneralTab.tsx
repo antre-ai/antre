@@ -1,4 +1,5 @@
 import type { VNode } from "preact";
+import { KeepFocus } from "../../components/KeepFocus";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -107,33 +108,35 @@ function BackendsSection(): VNode | null {
 	}));
 	return (
 		<Section title={t("images:availableBackends")} hint={t("images:availableBackendsHint")}>
-			{backends.length > 0 ? (
-				<div className="flex flex-col gap-2">
-					<ChoiceCards
-						label={t("images:availableBackends")}
-						options={options}
-						value={active}
-						activation="manual"
-						onChange={changeDefaultBackend}
+			<KeepFocus>
+				{backends.length > 0 ? (
+					<div className="flex flex-col gap-2">
+						<ChoiceCards
+							label={t("images:availableBackends")}
+							options={options}
+							value={active}
+							activation="manual"
+							onChange={changeDefaultBackend}
+						/>
+						<FormMessage
+							error={backendError.value}
+							success={saved ? t("images:backendSaved", { name: backendName(saved) }) : undefined}
+						/>
+					</div>
+				) : backendsFailed.value ? (
+					<Notice
+						tone="error"
+						title={t("images:backendsFailed")}
+						actions={
+							<Button size="sm" icon="refresh" onClick={fetchAvailableBackends}>
+								{t("common:actions.retry")}
+							</Button>
+						}
 					/>
-					<FormMessage
-						error={backendError.value}
-						success={saved ? t("images:backendSaved", { name: backendName(saved) }) : undefined}
-					/>
-				</div>
-			) : backendsFailed.value ? (
-				<Notice
-					tone="error"
-					title={t("images:backendsFailed")}
-					actions={
-						<Button size="sm" icon="refresh" onClick={fetchAvailableBackends}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				/>
-			) : (
-				<Loading label={t("images:loadingBackends")} />
-			)}
+				) : (
+					<Loading label={t("images:loadingBackends")} />
+				)}
+			</KeepFocus>
 			{advice ? <Notice tone={advice.tone}>{advice.text}</Notice> : null}
 			{backends
 				.filter((backend) => !backend.available && (backend.installHint || backend.installCommand))

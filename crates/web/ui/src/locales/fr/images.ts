@@ -7,6 +7,7 @@ export default {
 	noCachedImages: "Aucune image pour l’instant",
 	noCachedImagesHint:
 		"Antre en construit une au premier démarrage d’une sandbox. Vous pouvez aussi construire la vôtre ci-dessous.",
+	imagesFailed: "Impossible de lister les images : {{error}}",
 
 	// ── Prune ──────────────────────────────────────────────
 	pruneAll: "Supprimer toutes les images",
@@ -110,9 +111,12 @@ export default {
 	confirmDeleteRunning:
 		"Il est en cours : ce qu’il fait s’arrête tout de suite. Les fichiers écrits hors de ses dossiers montés sont perdus.",
 	confirmDeleteStopped: "Les fichiers écrits hors de ses dossiers montés sont perdus.",
-	diskContainers:
-		"Sur cette machine : {{total}} conteneurs, {{active}} en cours · {{size}} ({{reclaimable}} récupérables)",
-	diskImages: "Sur cette machine : {{total}} images, {{active}} utilisées · {{size}}",
+	diskContainers_one:
+		"Sur cette machine : {{count}} conteneur, {{active}} en cours · {{size}} ({{reclaimable}} à récupérer)",
+	diskContainers_other:
+		"Sur cette machine : {{count}} conteneurs, {{active}} en cours · {{size}} ({{reclaimable}} à récupérer)",
+	diskImages_one: "Sur cette machine : {{count}} image, {{active}} en cours d’utilisation · {{size}}",
+	diskImages_other: "Sur cette machine : {{count}} images, {{active}} en cours d’utilisation · {{size}}",
 	runningContainers: "Conteneurs",
 	containerState: {
 		running: "en cours",

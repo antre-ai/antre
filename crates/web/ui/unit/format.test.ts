@@ -56,6 +56,16 @@ describe("format", () => {
 		assert.equal(plain(format.formatCurrency(0.43, "USD")), "0,43 $");
 		assert.equal(plain(format.formatBytes(366 * 1024 * 1024)), "366 Mo");
 	});
+	test("never gives two marks of an axis the same text, nor a rounded one", () => {
+		const marks = (...ticks: number[]): string[] => format.formatTicks(ticks).map(plain);
+		assert.deepEqual(marks(1_000_000, 1_001_000, 1_002_000), ["1M", "1.001M", "1.002M"]);
+		assert.deepEqual(marks(0, 5000, 10_000), ["0", "5K", "10K"]);
+		assert.deepEqual(marks(0, 1500, 3000), ["0", "1,500", "3,000"]);
+		assert.deepEqual(marks(524, 524.05, 524.1), ["524", "524.05", "524.1"]);
+		assert.deepEqual(marks(0.1 + 0.2, 0.4), ["0.3", "0.4"]);
+		locale.value = "fr";
+		assert.deepEqual(marks(1_000_000, 1_002_500), ["1 M", "1,0025 M"]);
+	});
 	test("writes durations with two units at most", () => {
 		assert.equal(format.formatDuration(420), "420ms");
 		assert.equal(format.formatDuration(1400), "1.4s");

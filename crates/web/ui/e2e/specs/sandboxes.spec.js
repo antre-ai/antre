@@ -496,6 +496,69 @@ test.describe("Sandboxes page – Container error handling", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("containers and images that cannot be listed are not an empty list", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let up = false;
+		const answer = (json) => (route) =>
+			up ? route.fulfill({ json }) : route.fulfill({ status: 500, json: { error: "the engine is stopped" } });
+		await page.route("**/api/sandbox/containers", answer({ containers: [] }));
+		await page.route("**/api/images/cached", answer({ images: [] }));
+		await openSandboxContainersTab(page);
+
+		for (const [failed, empty] of [
+			["Could not list the containers", "No containers yet"],
+			["Could not list the images", "No images yet"],
+		]) {
+			const failure = page.getByRole("alert").filter({ hasText: `${failed}: the engine is stopped` });
+			await expect(failure).toBeVisible();
+			await expect(page.getByText(empty, { exact: true })).toHaveCount(0);
+			up = true;
+			await failure.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+			await expect(failure).toHaveCount(0);
+			await expect(page.getByText(empty, { exact: true })).toBeVisible();
+			expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+			up = false;
+		}
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the engine is not restarted before its name is known", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let known = false;
+		const apple = { id: "apple-container", label: "Apple Container (VM)", kind: "local", available: true };
+		await page.route("**/api/sandbox/available-backends", (route) =>
+			known
+				? route.fulfill({ json: { default: "auto", backends: [apple] } })
+				: route.fulfill({ status: 500, json: {} }),
+		);
+		await page.route("**/api/sandbox/containers", (route) => route.fulfill({ json: { containers: [] } }));
+		await openSandboxContainersTab(page);
+
+		const menu = page.getByRole("button", { name: "More actions on containers", exact: true });
+		await menu.click();
+		const restart = page.getByRole("menuitem", { name: /^Restart the container engine/ });
+		await expect(restart).toBeDisabled();
+		await expect(restart).toContainText("Could not load the backends");
+		await expect(page.getByRole("menuitem", { name: "Delete stopped containers", exact: true })).toHaveCount(0);
+		await page.keyboard.press("Escape");
+
+		known = true;
+		await page.getByRole("button", { name: "Refresh", exact: true }).click();
+		await expect
+			.poll(async () => {
+				await menu.click();
+				const enabled = await restart.isEnabled();
+				if (!enabled) await page.keyboard.press("Escape");
+				return enabled;
+			})
+			.toBe(true);
+		await restart.click();
+		await expect(page.getByRole("alertdialog", { name: "Restart the container engine?", exact: true })).toContainText(
+			"including the sandboxes in use",
+		);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("error clears on successful container refresh", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		var callCount = 0;
@@ -663,6 +726,37 @@ test.describe("Sandboxes page – Deletions are asked first", () => {
 		await expect(question).toContainText("The custom images you built are lost.");
 		await question.getByRole("button", { name: "Delete all images", exact: true }).click();
 		await expect.poll(() => asked.at(-1)).toBe("DELETE /api/images/cached");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("one container and one image are counted in the singular, in French", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await openContainers(page);
+		const usage = {
+			containers_total: 1,
+			containers_active: 1,
+			containers_size_bytes: 3 * 1024 ** 2,
+			containers_reclaimable_bytes: 0,
+			images_total: 1,
+			images_active: 0,
+			images_size_bytes: 361 * 1024 ** 2,
+		};
+		await page.route("**/api/sandbox/disk-usage", (route) => route.fulfill({ json: { usage } }));
+		await navigateAndWait(page, "/settings/sandboxes");
+		await page.getByRole("tab", { name: "Conteneurs et images", exact: true }).click();
+
+		const containers = page.getByRole("region", { name: "Conteneurs", exact: true });
+		await expect(containers).toContainText(/Sur cette machine\s: 1 conteneur, 1 en cours · 3\sMo \(0\so à récupérer\)/);
+		const images = page.getByRole("region", { name: "Images", exact: true });
+		await expect(images).toContainText(/Sur cette machine\s: 1 image, 0 en cours d’utilisation · 361\sMo/);
+		// The engine wrote "1.2 GB": the figure stays, the unit is translated.
+		await expect(images).toContainText(/1,2\sGo/);
+
+		// An engine that gives no figures must not read as an empty machine.
+		usage.containers_total = 0;
+		await page.getByRole("button", { name: "Actualiser", exact: true }).click();
+		await expect(containers).not.toContainText("Sur cette machine");
 		expect(pageErrors).toEqual([]);
 	});
 

@@ -78,12 +78,16 @@ export const buildOutcome = signal<{ tone: "busy" | "ok" | "error"; text: string
 export const buildWarning = signal("");
 export const pruning = signal(false);
 export const imageError = signal("");
+/** Why the images are not known. */
+export const imageListError = signal("");
 export const containers = signal<ContainerInfo[]>([]);
 export const loadingContainers = signal(false);
 export const diskUsage = signal<DiskUsageInfo | null>(null);
 export const cleaningAll = signal(false);
 export const restarting = signal(false);
 export const containerError = signal("");
+/** Why the containers are not known. */
+export const containerListError = signal("");
 export const sharedHomeEnabled = signal(false);
 export const sharedHomeMode = signal("off");
 export const sharedHomePath = signal("");
@@ -134,9 +138,14 @@ export async function fetchAvailableBackends(): Promise<void> {
 	}
 }
 
-/** Whether the server restarts containers with Apple's tool. With Docker and Podman it can only clean up. */
-export function usesAppleContainer(): boolean {
-	return availableBackendsList.value.some((backend) => backend.id === "apple-container" && backend.available);
+/**
+ * What the server does when asked to restart the engine: with Apple's tool it stops every container, with Docker and
+ * Podman it deletes the stopped ones. Null while the backends are not known.
+ */
+export function restartEffect(): "restart" | "clean" | null {
+	const { value: backends } = availableBackendsList;
+	if (backends.length === 0) return null;
+	return backends.some((backend) => backend.id === "apple-container" && backend.available) ? "restart" : "clean";
 }
 
 export function currentSandbox(): SandboxInfoValue | null {
@@ -169,12 +178,17 @@ async function responseErrorMessage(response: Response, fallback: string): Promi
 export function fetchImages(): void {
 	loading.value = true;
 	fetch("/api/images/cached")
-		.then((r) => (r.ok ? r.json() : { images: [] }))
+		.then(async (r) => {
+			if (!r.ok) throw new Error(await responseErrorMessage(r, r.statusText));
+			return r.json();
+		})
 		.then((data) => {
 			images.value = data.images || [];
+			imageListError.value = "";
 		})
-		.catch(() => {
+		.catch((e: Error) => {
 			images.value = [];
+			imageListError.value = t("images:imagesFailed", { error: e.message });
 		})
 		.finally(() => {
 			loading.value = false;
@@ -294,11 +308,12 @@ export function fetchContainers(): void {
 		.then((data) => {
 			containers.value = data.containers || [];
 			containerError.value = "";
+			containerListError.value = "";
 		})
 		.catch((e: Error) => {
 			containers.value = [];
 			// Without an engine the page already says what is missing.
-			if (sandboxRuntimeAvailable()) containerError.value = t("images:containersFailed", { error: e.message });
+			if (sandboxRuntimeAvailable()) containerListError.value = t("images:containersFailed", { error: e.message });
 		})
 		.finally(() => {
 			loadingContainers.value = false;
@@ -516,9 +531,11 @@ export function resetSandboxPage(): void {
 	backendSaved.value = "";
 	backendError.value = "";
 	imageError.value = "";
+	imageListError.value = "";
 	buildOutcome.value = null;
 	buildWarning.value = "";
 	containerError.value = "";
+	containerListError.value = "";
 	sharedHomeEnabled.value = false;
 	sharedHomeMode.value = "off";
 	sharedHomePath.value = "";

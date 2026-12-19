@@ -87,6 +87,78 @@ test.describe("Monitoring tabs", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the last period asked wins, even when an older answer comes after", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openMonitoring(page);
+		let release = () => undefined;
+		const held = new Promise((resolve) => {
+			release = resolve;
+		});
+		await page.route("**/api/metrics/insights*", async (route) => {
+			const days = new URL(route.request().url()).searchParams.get("days");
+			if (days === "90") await held;
+			await route.fulfill({ json: { ...INSIGHTS, completions: days === "90" ? 9000 : 700 } });
+		});
+		await page.getByRole("tab", { name: "Insights", exact: true }).click();
+		const range = page.getByRole("radiogroup", { name: "Time range", exact: true });
+		await range.getByText("90 days", { exact: true }).click();
+		await range.getByText("7 days", { exact: true }).click();
+		const completions = page.getByText("700", { exact: true });
+		await expect(completions).toBeVisible();
+
+		const late = page.waitForEvent("requestfinished", (request) => request.url().endsWith("days=90"));
+		release();
+		await late;
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+		await expect(completions).toBeVisible();
+		await expect(page.getByText("9K", { exact: true })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the axis of a chart names each of its lines exactly", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		// The charts are drawn on a canvas: what it writes is all there is to read.
+		await page.addInitScript(() => {
+			window.drawnTexts = new Map();
+			const { fillText } = CanvasRenderingContext2D.prototype;
+			CanvasRenderingContext2D.prototype.fillText = function (text, ...place) {
+				const texts = window.drawnTexts.get(this.canvas) ?? new Set();
+				window.drawnTexts.set(this.canvas, texts.add(text));
+				return fillText.call(this, text, ...place);
+			};
+		});
+		// The server adds a point with its own figures every ten seconds.
+		await page.routeWebSocket("**/ws/chat", (socket) => {
+			socket.connectToServer().onMessage((message) => {
+				if (!String(message).includes("metrics.update")) socket.send(message);
+			});
+		});
+		await page.route("**/api/metrics", (route) => route.fulfill({ json: METRICS }));
+		const now = Date.now();
+		const points = Array.from({ length: 50 }, (_, index) => ({
+			timestamp: now - (50 - index) * 60_000,
+			llm_input_tokens: 1_000_000 + index * 100,
+			llm_output_tokens: 1_000_000,
+			process_memory_bytes: 549_453_824 + index * 1200,
+			ws_active: 1,
+			active_sessions: 2,
+		}));
+		await page.route("**/api/metrics/history", (route) => route.fulfill({ json: { points } }));
+		await navigateAndWait(page, "/settings/monitoring/charts");
+
+		const figures = (title) =>
+			page
+				.getByRole("heading", { name: title, exact: true })
+				.locator("xpath=following::canvas[1]")
+				.evaluate((canvas) => [...(window.drawnTexts.get(canvas) ?? [])].filter((text) => /^\d[\d.]*M?$/.test(text)));
+		await expect.poll(() => figures("Token usage (total)")).toEqual(["1M", "1.002M", "1.004M"]);
+		await expect.poll(() => figures("Connections")).toEqual(["1", "2"]);
+		const memory = await figures("Memory usage (MiB)");
+		expect(memory.length).toBeGreaterThan(2);
+		expect(memory.every((figure) => /^52\d(\.\d+)?$/.test(figure))).toBe(true);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the tabs and the tables fit on a phone", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openMonitoring(page);

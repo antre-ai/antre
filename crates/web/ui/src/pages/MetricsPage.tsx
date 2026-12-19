@@ -7,6 +7,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { render, toChildArray } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
+import { KeepFocus } from "../components/KeepFocus";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card, PageHeader } from "../components/ui/Card";
@@ -27,6 +28,7 @@ import {
 	formatDateTime,
 	formatDuration,
 	formatNumber,
+	formatTicks,
 	formatTime,
 } from "../format";
 import { t } from "../i18n";
@@ -250,15 +252,35 @@ function timeLabels(_chart: uPlot, times: number[], _axis: number, _space: numbe
 	});
 }
 
+/** The steps of an axis that counts things: there is no half session. */
+const COUNT_STEPS = Array.from({ length: 13 }, (_, power) => [1, 2, 5].map((step) => step * 10 ** power)).flat();
+
+const AXIS_FONT = "11px system-ui";
+const AXIS_WIDTH = 50;
+/** uPlot's mark, and the space after the text. */
+const AXIS_MARGIN = 15;
+
+/** uPlot keeps 50 px for the figures, and cuts a longer one. */
+function axisWidth({ ctx }: uPlot, labels: string[] | null): number {
+	ctx.save();
+	ctx.font = AXIS_FONT;
+	const widths = (labels ?? []).map((label) => ctx.measureText(label).width);
+	ctx.restore();
+	return Math.ceil(Math.max(AXIS_WIDTH - AXIS_MARGIN, ...widths)) + AXIS_MARGIN;
+}
+
 function TimeSeriesChart({
 	title,
 	data,
 	series,
+	measure,
 	height = 220,
 }: {
 	title: string;
 	data: (number | null)[][];
 	series: ChartSeries[];
+	/** Its figures are not a count: they can fall between two whole numbers. */
+	measure?: boolean;
 	height?: number;
 }): VNode {
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -288,7 +310,7 @@ function TimeSeriesChart({
 					stroke: getCssVar("--ink-muted", "currentColor"),
 					grid: { stroke: getCssVar("--line", "currentColor"), width: 1 },
 					ticks: { stroke: getCssVar("--line", "currentColor"), width: 1 },
-					font: "11px system-ui",
+					font: AXIS_FONT,
 					incrs: TIME_STEPS,
 					values: timeLabels,
 				},
@@ -296,9 +318,10 @@ function TimeSeriesChart({
 					stroke: getCssVar("--ink-muted", "currentColor"),
 					grid: { stroke: getCssVar("--line", "currentColor"), width: 1 },
 					ticks: { stroke: getCssVar("--line", "currentColor"), width: 1 },
-					font: "11px system-ui",
-					size: 50,
-					values: (_chart, ticks) => ticks.map(formatCompact),
+					font: AXIS_FONT,
+					size: axisWidth,
+					values: (_chart, ticks) => formatTicks(ticks),
+					...(measure ? {} : { incrs: COUNT_STEPS }),
 				},
 			],
 			series: [
@@ -342,7 +365,7 @@ function TimeSeriesChart({
 				chartRef.current = null;
 			}
 		};
-	}, [data, series, height]);
+	}, [data, series, measure, height]);
 
 	// Update data without destroying chart
 	useEffect(() => {
@@ -626,7 +649,12 @@ function Charts({ points }: { points: HistoryPoint[] }): VNode {
 				/>
 			)}
 			{memoryChart && (
-				<TimeSeriesChart title={t("metrics:charts.memoryUsage")} data={memoryChart.data} series={memoryChart.series} />
+				<TimeSeriesChart
+					measure
+					title={t("metrics:charts.memoryUsage")}
+					data={memoryChart.data}
+					series={memoryChart.series}
+				/>
 			)}
 			{toolsData && (
 				<TimeSeriesChart
@@ -713,28 +741,36 @@ function insightsRanges(): { label: string; value: InsightsRange }[] {
 	];
 }
 
+async function fetchInsights(days: InsightsRange): Promise<InsightsData | null> {
+	try {
+		const response = await fetch(`/api/metrics/insights?days=${days}`);
+		return response.ok ? await response.json() : null;
+	} catch {
+		return null;
+	}
+}
+
 function InsightsTab(): VNode {
 	const [data, setData] = useState<InsightsData | null>(null);
 	const [insightsDays, setInsightsDays] = useState<InsightsRange>("30");
 	const [insightsLoading, setInsightsLoading] = useState(true);
 	const [failed, setFailed] = useState(false);
+	const lastRequest = useRef(0);
 
-	function load(): void {
+	/** The answer for a long period can come after the one for a shorter period that was asked later. */
+	async function load(): Promise<void> {
+		const request = ++lastRequest.current;
 		setInsightsLoading(true);
-		fetch(`/api/metrics/insights?days=${insightsDays}`)
-			.then((resp) => {
-				if (resp.ok) return resp.json();
-				throw new Error(`HTTP ${resp.status}`);
-			})
-			.then((answer: InsightsData) => {
-				setData(answer);
-				setFailed(false);
-			})
-			.catch(() => setFailed(true))
-			.finally(() => setInsightsLoading(false));
+		const answer = await fetchInsights(insightsDays);
+		if (request !== lastRequest.current) return;
+		setData(answer);
+		setFailed(!answer);
+		setInsightsLoading(false);
 	}
 
-	useEffect(load, [insightsDays]);
+	useEffect(() => {
+		load();
+	}, [insightsDays]);
 
 	return (
 		<>
@@ -746,25 +782,27 @@ function InsightsTab(): VNode {
 				onChange={setInsightsDays}
 				options={insightsRanges()}
 			/>
-			{insightsLoading ? (
-				<Loading block label={t("metrics:insights.loading")} />
-			) : failed ? (
-				<Notice
-					tone="error"
-					title={t("metrics:insights.loadFailed")}
-					actions={
-						<Button size="sm" icon="refresh" onClick={load}>
-							{t("common:actions.retry")}
-						</Button>
-					}
-				/>
-			) : data && data.data_points > 0 ? (
-				<Insights data={data} />
-			) : (
-				<EmptyState icon="graph" title={t("metrics:insights.empty")}>
-					{t("metrics:insights.emptyHint")}
-				</EmptyState>
-			)}
+			<KeepFocus className="flex flex-col gap-8">
+				{insightsLoading ? (
+					<Loading block label={t("metrics:insights.loading")} />
+				) : failed ? (
+					<Notice
+						tone="error"
+						title={t("metrics:insights.loadFailed")}
+						actions={
+							<Button size="sm" icon="refresh" onClick={load}>
+								{t("common:actions.retry")}
+							</Button>
+						}
+					/>
+				) : data && data.data_points > 0 ? (
+					<Insights data={data} />
+				) : (
+					<EmptyState icon="graph" title={t("metrics:insights.empty")}>
+						{t("metrics:insights.emptyHint")}
+					</EmptyState>
+				)}
+			</KeepFocus>
 		</>
 	);
 }

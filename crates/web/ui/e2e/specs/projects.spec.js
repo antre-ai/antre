@@ -146,6 +146,9 @@ test.describe("Projects page", () => {
 		const edit = page.getByRole("button", { name: "Edit project", exact: true });
 		await edit.click();
 		await expect(edit).toHaveAttribute("aria-expanded", "true");
+		// As in every dialog: what cancels first, the main action last.
+		const row = page.getByRole("listitem").filter({ hasText: "/work/atlas" });
+		await expect(row.locator("form").getByRole("button")).toHaveText(["Cancel", "Save"]);
 		await page.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(edit).toBeFocused();
 		await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);

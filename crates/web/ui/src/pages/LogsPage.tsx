@@ -77,7 +77,7 @@ async function listEntries(): Promise<LogEntry[] | null> {
 function LevelFilter(): VNode {
 	const hidden = [!traceEnabled.value && "trace", !debugEnabled.value && "debug"];
 	return (
-		<FilterBox>
+		<FilterBox phone="list">
 			<Combobox
 				aria-label={t("logs:toolbar.level")}
 				options={LEVELS.filter((level) => !hidden.includes(level)).map((level) => ({

@@ -17,6 +17,9 @@ const AUDIT = {
 	duration_ms: 1500,
 };
 
+/** Whether something in the page has the keyboard, so that Tab goes on from there. */
+const hasFocus = (page) => page.evaluate(() => document.activeElement !== document.body);
+
 const line = (page, text) => page.locator("#logsArea > div", { hasText: text });
 
 test.describe("Logs page", () => {
@@ -84,7 +87,75 @@ test.describe("Logs page", () => {
 	});
 });
 
+test.describe("Filters of the logs", () => {
+	test("a letter typed as the search starts is not lost", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.clock.install();
+		const { params } = await mockRpcs(page, { "logs.list": { entries: LOGS } });
+		await navigateAndWait(page, "/settings/logs");
+		const search = page.getByRole("searchbox", { name: "Search…", exact: true });
+		await expect(line(page, "Ready to serve")).toBeVisible();
+
+		await page.clock.pauseAt(new Date(Date.now() + 60_000));
+		await search.press("a");
+		// The next letter comes right after the timer that starts the search.
+		await search.evaluate((input) => {
+			setTimeout(() => {
+				input.value = "ab";
+				input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+			}, 300);
+		});
+		await page.clock.runFor(400);
+		await expect(search).toHaveValue("ab");
+		await page.clock.runFor(400);
+		await expect.poll(() => params("logs.list").at(-1)).toMatchObject({ search: "ab" });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a button that goes when it is pressed leaves the keyboard in the lines", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let answer = { entries: [] };
+		await mockRpcs(page, { "logs.list": () => answer });
+		await navigateAndWait(page, "/settings/logs");
+		const search = page.getByRole("searchbox", { name: "Search…", exact: true });
+		await search.fill("nowhere");
+		const clear = page.getByRole("button", { name: "Clear the filters", exact: true });
+		await clear.press("Enter");
+		await expect(clear).toHaveCount(0);
+		await expect(search).toHaveValue("");
+		expect(await hasFocus(page)).toBe(true);
+
+		answer = { __error: "closed" };
+		await search.fill("a");
+		const retry = page.getByRole("button", { name: "Retry", exact: true });
+		await retry.press("Enter");
+		await expect(retry).toBeVisible();
+		expect(await hasFocus(page)).toBe(true);
+		answer = { entries: LOGS };
+		await retry.press("Enter");
+		await expect(line(page, "Ready to serve")).toBeVisible();
+		await expect(retry).toHaveCount(0);
+		expect(await hasFocus(page)).toBe(true);
+		expect(pageErrors).toEqual([]);
+	});
+});
+
 test.describe("Network audit page", () => {
+	test("on a phone in French, the lists show the whole of what is picked", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await mockRpcs(page, { "network.audit.list": { entries: [] } });
+		await navigateAndWait(page, "/settings/network-audit");
+		for (const text of ["Tous les protocoles", "Toutes les actions"]) {
+			const cut = await page
+				.getByRole("combobox")
+				.getByText(text, { exact: true })
+				.evaluate((value) => value.scrollWidth - value.clientWidth);
+			expect(cut, text).toBe(0);
+		}
+		await expectNoPageHorizontalOverflow(page, "network audit");
+	});
+
 	test("each request says in words what became of it", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const entries = ["allowed", "denied", "approved_by_user", "timeout"].map((action) => ({ ...AUDIT, action }));

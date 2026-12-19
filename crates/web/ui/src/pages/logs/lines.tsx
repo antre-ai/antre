@@ -3,6 +3,7 @@
 import { type ReadonlySignal, type Signal, useSignal } from "@preact/signals";
 import type { ComponentChildren, RefObject, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { KeepFocus } from "../../components/KeepFocus";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { PageHeader } from "../../components/ui/Card";
@@ -145,18 +146,20 @@ export function useLines<Entry>(draw: (entry: Entry) => HTMLElement): Lines<Entr
 	};
 }
 
+/** On a phone: a line of its own, room for a short text, or the whole of the text that a list shows. */
+const PHONE_WIDTHS = {
+	wide: "max-md:basis-full",
+	short: "max-md:w-auto max-md:min-w-36",
+	list: "max-md:w-auto max-md:min-w-max",
+};
+
 interface FilterBoxProps {
-	/** On a line of its own on a phone, where the others are two on a line. */
-	wide?: boolean;
+	phone: keyof typeof PHONE_WIDTHS;
 	children: ComponentChildren;
 }
 
-export function FilterBox({ wide, children }: FilterBoxProps): VNode {
-	return (
-		<div className={`w-48 max-md:flex-1 ${wide ? "max-md:basis-full" : "max-md:w-auto max-md:min-w-36"}`}>
-			{children}
-		</div>
-	);
+export function FilterBox({ phone, children }: FilterBoxProps): VNode {
+	return <div className={`w-48 max-md:flex-1 ${PHONE_WIDTHS[phone]}`}>{children}</div>;
 }
 
 interface FilterInputProps {
@@ -167,20 +170,21 @@ interface FilterInputProps {
 
 /** A filter the server applies: it waits for a pause in the typing. */
 export function FilterInput({ label, filter, wide }: FilterInputProps): VNode {
-	const [typed, setTyped] = useState(filter.value);
+	/** What is typed and not applied yet. */
+	const [draft, setDraft] = useState<string | null>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	useEffect(() => () => clearTimeout(timer.current), []);
-	useEffect(() => setTyped(filter.value), [filter.value]);
 	return (
-		<FilterBox wide={wide}>
+		<FilterBox phone={wide ? "wide" : "short"}>
 			<SearchInput
 				label={label}
-				value={typed}
+				value={draft ?? filter.value}
 				onInput={(value) => {
-					setTyped(value);
+					setDraft(value);
 					clearTimeout(timer.current);
 					timer.current = setTimeout(() => {
 						filter.value = value;
+						setDraft(null);
 					}, FILTER_AFTER_MS);
 				}}
 			/>
@@ -236,29 +240,31 @@ export function LinesPage<Entry>({
 						{actions}
 					</div>
 					<LinesCount lines={lines} />
-					{failed ? (
-						<Notice
-							tone="error"
-							title={t("logs:loadFailed")}
-							actions={
-								<Button size="sm" icon="refresh" onClick={onRetry}>
-									{t("common:actions.retry")}
-								</Button>
-							}
-						/>
-					) : null}
-					<div className="relative flex min-w-0 flex-[1_0_auto] flex-col">
-						<LinesArea id={areaId} label={title} area={lines.area} />
-						{count.value || failed ? null : (
-							<div className="absolute inset-0 grid place-items-center overflow-y-auto">
-								{state.value === "loading" ? (
-									<Loading block />
-								) : (
-									<NoLines about={about} onClearFilters={state.value === "cleared" ? undefined : onClearFilters} />
-								)}
-							</div>
-						)}
-					</div>
+					<KeepFocus className="flex min-w-0 flex-[1_0_auto] flex-col gap-2">
+						{failed ? (
+							<Notice
+								tone="error"
+								title={t("logs:loadFailed")}
+								actions={
+									<Button size="sm" icon="refresh" onClick={onRetry}>
+										{t("common:actions.retry")}
+									</Button>
+								}
+							/>
+						) : null}
+						<div className="relative flex min-w-0 flex-[1_0_auto] flex-col">
+							<LinesArea id={areaId} label={title} area={lines.area} />
+							{count.value || failed ? null : (
+								<div className="absolute inset-0 grid place-items-center overflow-y-auto">
+									{state.value === "loading" ? (
+										<Loading block />
+									) : (
+										<NoLines about={about} onClearFilters={state.value === "cleared" ? undefined : onClearFilters} />
+									)}
+								</div>
+							)}
+						</div>
+					</KeepFocus>
 				</div>
 			</Page>
 		</div>
