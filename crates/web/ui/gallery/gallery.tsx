@@ -15,6 +15,7 @@ import { ChoicesPage } from "./pages/choices";
 import { ContentPage } from "./pages/content";
 import { FeedbackPage } from "./pages/feedback";
 import { FieldsPage } from "./pages/fields";
+import { OutcomesPage } from "./pages/outcomes";
 import { OverlaysPage } from "./pages/overlays";
 import { TokensPage } from "./pages/tokens";
 
@@ -24,6 +25,7 @@ const PAGES = [
 	{ id: "choices", label: "Choices", view: ChoicesPage },
 	{ id: "content", label: "Content", view: ContentPage },
 	{ id: "feedback", label: "Feedback", view: FeedbackPage },
+	{ id: "outcomes", label: "Outcomes", view: OutcomesPage },
 	{ id: "overlays", label: "Overlays", view: OverlaysPage },
 	{ id: "tokens", label: "Tokens and icons", view: TokensPage },
 	{ id: "cases", label: "Hard cases", view: CasesPage },

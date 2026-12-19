@@ -8,7 +8,7 @@ const SCREENS = {
 	390: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
 };
 
-const FAMILIES = ["actions", "fields", "choices", "content", "feedback", "overlays", "tokens"];
+const FAMILIES = ["actions", "fields", "choices", "content", "feedback", "outcomes", "overlays", "tokens"];
 
 async function openGallery(page, family, theme = "dark") {
 	await forceTheme(page, theme);

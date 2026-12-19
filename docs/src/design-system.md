@@ -103,7 +103,7 @@ obvious.
 | `ExternalLink` | | The same inside a text |
 | `IconButton`, `IconLink` | `sm` (default), `md`, `lg`; `tone` `danger`, `active` | The icon is known to everyone: close, delete, copy, refresh, "…". `label` is required |
 | `MenuButton` | The "…" of a row, a button with a text, or a `chip`; `busy` while an action of its menu runs | More than two actions on a row, or rare ones |
-| `SaveButton` + `useSaveState` | Ready, saving, saved, `disabledReason` | Saves a form that stays on screen. `useSaveState(name)` says in a toast, with that name, a failure that comes once the form has left the page |
+| `SaveButton` + `useSaveState` | Ready, saving, saved, `disabledReason` | Saves a form that stays on screen. `useSaveState(name)` says in a toast, with that name, a failure that comes once the form has left the page: give no name when the message already says what was not saved |
 | `CopyButton`, `CopyField` | With text, `iconOnly`; a value in a box | Copies a text |
 | `FileButton` | Same looks and sizes; `accept`, `multiple`, `folder` | Picks files from the computer. `useFilePicker` does it for an icon button or an entry of a menu |
 
@@ -615,3 +615,79 @@ stroke; `npm run build:theme` makes its name a type.
 The token names in `tokens.css`, `html[data-theme]`, and the vocabulary of mod
 views (`tone`, `emphasis`, icon names). Class names are internal and change
 without notice.
+
+## Outcomes, refusals and focus
+
+An action can succeed, be refused or never be answered, and it can take away the
+control that started it. Four modules cover this, see the "Outcomes" page of the
+gallery. A page uses them and does not write its own.
+
+| Module | What it gives |
+|--------|---------------|
+| `refusal.ts` | `reasonOf(error)` says why: it takes the `error` of an RPC answer or what a `catch` got. `withReason("Could not save", error)` makes the sentence. `fetchOrThrow` is `fetch` that throws the reason of a refusal, or its third argument when the server gives none; `responseReason` and `answerReason` read an answer that the page already has. `fetchAnswer` is for a page that handles the refusal itself: like `fetchOrThrow`, it says in words that the server does not answer |
+| `RetryNotice` | What could not be read and why, where it would be, with "Retry". Pass `retrying` until the answer comes and keep the notice: its button keeps the focus. What was read before may stay on the page |
+| `RowFailure` | What was refused, for the `error` of the `ListRow` that asked. It scrolls into view and is read aloud. Its children are one sentence, or one for each thing that failed. Under the button of a form, use `FormMessage` |
+| `useFormErrors` | What is wrong in a form, by field, see below |
+| `keepFocus`, `focusNext` | Where the keyboard goes on from, see below |
+
+**The reason of a refusal** is the translated text of its code when that text
+says why ("This name is taken"). A code like `INTERNAL` only says that something
+failed: the sentence of the server is shown then, in English. A new code with a
+text in `locales/*/errors.ts` is used by every page. When its text does not say
+why, add the code to `VAGUE_CODE` too. Codes that end in `_FAILED` are in it
+already; one whose text says more than the server has to be taken out, as
+`FILES_STORAGE_FAILED` is. An answer of several lines, such as the output of a
+git hook, is kept whole.
+
+**A form** gives the hook what is wrong, in the order of its fields:
+
+```tsx
+const errors = useFormErrors();
+
+async function save(): Promise<void> {
+	if (!errors.accept({ name: name ? null : t("keys.nameRequired") })) return;
+	const res = await sendRpc("keys.add", { name });
+	if (!res.ok) errors.refuse(reasonOf(res.error));
+}
+
+<TextField {...errors.field("name")} label={t("keys.name")} value={name} onInput={setName} />
+<FormMessage error={errors.refusal} />
+```
+
+`accept` shows each error under its field, opens the closed `Disclosure` that
+holds the first one and puts the user in it. Typing in a field takes its error
+away. Do not turn the save button off while something is missing: the form says
+what. In a `Dialog`, the `FormMessage` goes in `message`. In a form that stays on
+its page, give the refusal to `setError` of `useSaveState` too: it says it in a
+toast when the user has left the page before the answer. The toast adds the name
+given to the hook, so pass either a name and the reason alone, or no name and a
+whole sentence.
+
+**The focus** is lost when the control that has it goes away or is turned off,
+and the keyboard starts again at the top of the page. `Page`, the sign-in pages,
+the steps of the first setup and the side panes keep it already; another frame
+passes `keepFocus` as its `ref`. The focus goes to the next control of the row or
+the form, else to the row that takes its place, else to the title of the part, or
+to its first control when it has no title; from a dialog or an `aside`, back to
+what opened it. It is never taken from where the user has put it, even when the
+field that is left draws the page at that moment, and it does not come back to a
+field left by a press on nothing.
+
+A form or a panel that opens in the page, such as one under its row, needs
+`data-opened` for the same way back. When another control stands between the
+button and the panel, give it the id of the button:
+
+```tsx
+<Button id={reviewButton} aria-expanded={open} onClick={toggle}>{t("mods:review")}</Button>
+<MenuButton label={t("mods:actionsFor", { mod })} getMenu={menu} />
+…
+{open ? <div data-opened={reviewButton}>…</div> : null}
+```
+
+When the right place is another one, say it in the handler, before or after the
+change:
+
+```tsx
+setEditing(null);
+focusNext(`#${ADD_ID}`, `#${TITLE_ID}`); // The first that is on the page, or that will be.
+```
