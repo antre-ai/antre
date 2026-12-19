@@ -9,7 +9,8 @@ export default {
 
 	// ── Channel card ────────────────────────────────────────
 	card: {
-		sessionInfo: "{{label}} ({{count}} 条消息)",
+		sessionInfo_one: "{{label}}（{{count}} 条消息）",
+		sessionInfo_other: "{{label}}（{{count}} 条消息）",
 		removeConfirm: "移除 {{name}}？",
 	},
 
@@ -20,7 +21,7 @@ export default {
 
 	// ── Senders tab ─────────────────────────────────────────
 	senders: {
-		accountLabel: "账户：",
+		accountLabel: "账户",
 		noMessagesYet: "此账户尚未收到消息。",
 		colSender: "发送者",
 		colUsername: "用户名",
@@ -30,6 +31,7 @@ export default {
 		colAction: "操作",
 		otpCopied: "OTP 验证码已复制",
 		otpPrefix: "OTP：",
+		copyCode: "复制验证码",
 		allowed: "已允许",
 		denied: "已拒绝",
 		approve: "批准",
@@ -47,7 +49,7 @@ export default {
 	// ── Add channel modal ───────────────────────────────────
 	add: {
 		helpHeading: "如何创建 Telegram 机器人",
-		helpStep2: "2. 发送 /newbot 并按提示选择名称和用户名",
+		helpStep2: "发送 /newbot 并按提示选择名称和用户名",
 		botUsernameLabel: "机器人用户名",
 		botUsernamePlaceholder: "例如 my_assistant_bot",
 		botTokenLabel: "机器人令牌（来自 @BotFather）",
@@ -58,7 +60,6 @@ export default {
 	// ── Edit channel modal ──────────────────────────────────
 	edit: {
 		saveChangesBtn: "保存更改",
-		appPasswordKeep: "App Password（可选：留空则保留现有值）",
 		streaming: "流式输出",
 		streamEditLive: "原地编辑（实时更新）",
 		replyStyle: "回复方式",
@@ -66,7 +67,6 @@ export default {
 		inThread: "在线程中回复",
 		botName: "机器人名称（用于欢迎卡片）",
 		welcomeCard: "欢迎卡片",
-		botTokenKeep: "机器人令牌（可选：留空则保留现有值）",
 		slackEndpointHint: "除非使用兼容 Slack 的代理或测试网关，否则请使用 Slack 的默认端点。",
 		ackReactions: "用表情回应确认",
 		ackReactionsHint: "收到提及机器人的消息（或私信）时用 👀 回应，完成后用 ✅ 或 ❌ 回应。",
@@ -75,9 +75,8 @@ export default {
 			"允许用户通过对消息作出表情回应来操控机器人（例如用 ✅ 表示批准）。可在高级配置中通过 <code>reaction_trigger_emojis</code> 限制触发的表情。",
 		blockKit: "富 Block Kit 渲染",
 		blockKitHint: "使用标题、分隔线和代码块渲染回复，而不是单条纯文本消息。超出 Slack 限制时回退为纯文本。",
-		secretKeyKeep: "密钥（可选：留空则保留现有值）",
 		signalAccount: "Signal 账户",
-		keepExisting: "（可选：留空则保留现有值）",
+		keepExisting: "留空则保留现有值。",
 		matrixPasswordNeeded: "加密的 Matrix 聊天需要密码认证，因为 Antre 需要自己的 Matrix 设备密钥。",
 		agent: "代理",
 		defaultAgent: "（默认代理）",
@@ -147,6 +146,7 @@ export default {
 		passwordHelp:
 			"请使用专用 Matrix 机器人账户的密码。加密的 Matrix 聊天必须使用此模式，因为 Antre 需要创建并保存自己的 Matrix 设备密钥。",
 		tokenWhere: "在 Element 中获取访问令牌：",
+		tokenPath: "设置 -> 帮助及关于 -> 高级 -> 访问令牌",
 		tokenNoEncryption: "访问令牌模式不支持加密的 Matrix 聊天，因为 Antre 无法导入现有设备的私有加密密钥。",
 		setupDocs: "Matrix 设置文档",
 		deviceName: "设备显示名称（可选）",
@@ -198,10 +198,6 @@ export default {
 		deviceNotVerified: "设备尚未由所有者验证",
 		retryFailed: "无法重试 Matrix 接管设置。",
 		retrying: "正在重试 Matrix 接管设置",
-		homeserverCopied: "已复制 Homeserver",
-		userIdCopied: "已复制 Matrix 用户 ID",
-		deviceIdCopied: "已复制 Matrix 设备 ID",
-		deviceNameCopied: "已复制 Matrix 设备名称",
 		homeserverShort: "Homeserver",
 		userShort: "Matrix 用户",
 		deviceId: "设备 ID",
@@ -224,12 +220,12 @@ export default {
 		verifyHint:
 			"在同一个 Matrix 聊天中以普通消息发送 <code>verify yes</code>、<code>verify no</code>、<code>verify show</code> 或 <code>verify cancel</code>。",
 		stepOidc:
-			"2. 默认使用 OIDC，因为它最简单且支持加密的 Matrix 聊天。密码也支持加密。访问令牌认证仅适用于未加密的 Matrix 通信",
+			"默认使用 OIDC，因为它最简单且支持加密的 Matrix 聊天。密码也支持加密。访问令牌认证仅适用于未加密的 Matrix 通信",
 		encryptedNeedsOidc: "加密聊天需要 OIDC 或密码认证",
 		authOidc: "OIDC（推荐）",
-		userIdLabel: "Matrix 用户 ID",
 		roomAllowlistShort: "仅限允许的房间",
 		waitingOidc: "正在等待 OIDC……",
+		oidcTimedOut: "OIDC 认证超时，请重试。",
 		authOidcBtn: "使用 OIDC 认证",
 	},
 	whatsapp: {
@@ -250,9 +246,9 @@ export default {
 		pairingFailed: "配对失败",
 		startFailed: "无法开始配对。",
 		qrRefresh: "二维码会自动刷新，请保持此窗口打开。",
-		modalStep1: "1. 在下方选择一个账户 ID（任意名称）",
-		modalStep3: "3. 在手机上打开 WhatsApp > 设置 > 已关联的设备 > 关联设备",
-		modalStep4: "4. 扫描二维码完成连接",
+		modalStep1: "在下方选择一个账户 ID（任意名称）",
+		modalStep3: "在手机上打开 WhatsApp > 设置 > 已关联的设备 > 关联设备",
+		modalStep4: "扫描二维码完成连接",
 	},
 	slack: {
 		botTokenRequired: "必须填写机器人令牌。",
@@ -325,6 +321,8 @@ export default {
 		localAddress: "这看起来是本地地址。Teams webhook 需要可公开访问的 HTTPS URL。",
 		generateEndpoint: "生成端点",
 		endpointHint: "消息端点——请将其粘贴到机器人配置中：",
+		endpointLabel: "消息端点",
+		endpointPaste: "将其粘贴到机器人的配置中。",
 		connect: "连接 Teams",
 		appPasswordRequired: "必须填写 App Password。",
 		endpointGenerated: "已生成 Teams 端点",
@@ -334,14 +332,13 @@ export default {
 		enableFunnelOr:
 			"在设置中启用 <strong>Tailscale Funnel</strong>，或使用 <ngrok>ngrok</ngrok> / <cf>Cloudflare Tunnel</cf>。",
 		funnelActive: "Tailscale Funnel 已启用——公开访问地址：",
-		modalA2: "2. 点击 <strong>+ New Bot</strong>，命名后复制 <strong>Bot ID</strong>（App ID）",
-		modalA3: "3. 在 <strong>Client secrets</strong> 下添加密钥并复制其值（App Password）",
-		modalB1: "1. <link>创建 Azure Bot</link>，然后在 Configuration 中找到 App ID",
-		modalB2: "2. 点击 <strong>Manage Password</strong> → <strong>New client secret</strong> 获取 App Password",
+		modalA2: "点击 <strong>+ New Bot</strong>，命名后复制 <strong>Bot ID</strong>（App ID）",
+		modalA3: "在 <strong>Client secrets</strong> 下添加密钥并复制其值（App Password）",
+		modalB1: "<link>创建 Azure Bot</link>，然后在 Configuration 中找到 App ID",
+		modalB2: "点击 <strong>Manage Password</strong> → <strong>New client secret</strong> 获取 App Password",
 		thenGenerate: "然后在下方生成端点，并将其粘贴到机器人设置中的 <strong>Messaging endpoint</strong>。",
-		fullGuide: "完整指南 →",
+		fullGuide: "完整指南",
 		bootstrap: "初始化 Teams",
-		copyEndpoint: "复制端点",
 		httpsLocal: "Teams 需要 HTTPS。本地开发可使用 <ngrok>ngrok</ngrok> 或 <cf>Cloudflare Tunnel</cf>。",
 	},
 	telegram: {
@@ -365,7 +362,7 @@ export default {
 		channelPatterns: "频道名称模式（可选）",
 		channelPatternsHint:
 			"每行一个 glob 模式。设置后，机器人只在匹配的服务器频道中回复（无需 @提及）。支持 * 通配符。例如 ticket-*、support-*。",
-		step3Plain: "3. 在 Privileged Gateway Intents 下启用“Message Content Intent”",
+		step3Plain: "在 Privileged Gateway Intents 下启用“Message Content Intent”",
 		accountIdPlaceholder2: "例如 my-discord-bot",
 		tokenPlaceholder: "Discord 机器人令牌",
 		patternPlaceholder: "例如 ticket-*（glob 模式，按 Enter 添加）",
@@ -406,6 +403,8 @@ export default {
 		intro:
 			"Signal 集成需要运行中的 <link>signal-cli</link> 守护进程，并启用 JSON-RPC HTTP。请安装它，注册或关联你的 Signal 账户，然后启动守护进程：",
 		account: "Signal 账户（电话号码）",
+		accountPlaceholder: "例如 +15551234567",
+		daemonCommand: "守护进程命令",
 		daemonUrl: "signal-cli 守护进程 URL",
 		groupPolicy: "群组策略",
 		groupOpen: "开放（任何群组）",
@@ -439,6 +438,9 @@ export default {
 	approve: {
 		title: "批准 {{name}}",
 		chatOnly: "可以与机器人聊天，无权访问这台机器。",
+		roleLabel: "角色",
+		fullAccess:
+			"可以在这台机器上运行 /sh 和其他命令，并读取此实例的会话和记忆。这相当于把你的终端交给别人——请只授予你自己或你信任的人。",
 	},
 	validation: {
 		accountRequired: "账户 ID 为必填项。",
@@ -451,7 +453,6 @@ export default {
 		tailscaleError: "Tailscale 错误：{{error}}",
 		appIdFirst: "请先输入 App ID 或账户 ID。",
 		publicUrl: "请输入有效的公共基础 URL（例如 https://bot.example.com）。",
-		endpointCopied: "已复制消息端点",
 		endpointCopiedShort: "已复制端点",
 	},
 };

@@ -10,20 +10,19 @@ import {
 	matrixCredentialLabel,
 	matrixCredentialPlaceholder,
 	matrixEncryptionGuidance,
-	matrixOwnershipModeGuidance,
 	normalizeMatrixAuthMode,
 	normalizeMatrixOtpCooldown,
 	normalizeMatrixOwnershipMode,
 	parseChannelConfigPatch,
 } from "../../../channel-utils";
-import { ModelAccountSelect } from "../../../components/AccountSelect";
 import { RichText } from "../../../components/RichText";
+import { Checkbox } from "../../../components/ui/Checkbox";
+import { ExternalLink } from "../../../components/ui/ExternalLink";
+import { Notice } from "../../../components/ui/Notice";
+import { SelectField } from "../../../components/ui/Select";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
-import { models as modelsSig } from "../../../stores/model-store";
-import { targetChecked, targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal } from "../../../ui";
 import {
 	type Channel,
 	type ChannelConfig,
@@ -32,7 +31,20 @@ import {
 	editingChannel,
 	loadChannels,
 } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig } from "../ChannelFields";
+import { ChannelDialog } from "../ChannelDialog";
+import {
+	AdvancedConfigPatchField,
+	AllowlistField,
+	applyModelToConfig,
+	ChannelModelField,
+	ChoiceField,
+	DmPolicyField,
+	DraftField,
+	MentionModeField,
+	SecretField,
+} from "../ChannelFields";
+import { MatrixAutoJoinField, MatrixOwnershipField, MatrixPinFields, MatrixRoomPolicyField } from "../MatrixFields";
+import { SignalGroupPolicyField } from "../SignalFields";
 
 interface AgentChoice {
 	id: string;
@@ -93,6 +105,9 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 	const editReplyStyle = useSignal(cfg.reply_style || "top_level");
 	const editWelcomeCard = useSignal(cfg.welcome_card !== false);
 	const editBotName = useSignal(cfg.bot_name || "");
+	const editNostrRelays = useSignal((cfg.relays || []).join(", "));
+	const editMatrixHomeserver = useSignal(cfg.homeserver || "");
+	const editMatrixUserId = useSignal(cfg.user_id || "");
 	const editMatrixAuthMode = useSignal(cfg.password ? "password" : "access_token");
 	const editMatrixDeviceDisplayName = useSignal(cfg.device_display_name || "");
 	const editMatrixOwnershipMode = useSignal(
@@ -114,7 +129,7 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 		config.agent_id = editAgent.value || null;
 	}
 
-	function addChannelCredentials(config: ChannelConfig, form: HTMLElement): void {
+	function addChannelCredentials(config: ChannelConfig): void {
 		if (isTeams) {
 			config.app_id = cfg.app_id || ch.account_id;
 			config.app_password = editCredential.value || cfg.app_password || "";
@@ -125,8 +140,7 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 			config.token = cfg.token || "";
 		} else if (isNostr) {
 			config.secret_key = editCredential.value || cfg.secret_key || "";
-			const relaysVal = (form.querySelector("[data-field=relays]") as HTMLInputElement)?.value || "";
-			config.relays = relaysVal
+			config.relays = editNostrRelays.value
 				.split(",")
 				.map((r) => r.trim())
 				.filter(Boolean);
@@ -134,9 +148,8 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 			config.account = editSignalAccount.value.trim();
 			config.http_url = editSignalHttpUrl.value.trim() || "http://127.0.0.1:8080";
 		} else if (isMatrix) {
-			config.homeserver =
-				(form.querySelector("[data-field=homeserver]") as HTMLInputElement)?.value || cfg.homeserver || "";
-			config.user_id = (form.querySelector("[data-field=userId]") as HTMLInputElement)?.value || cfg.user_id || "";
+			config.homeserver = editMatrixHomeserver.value || cfg.homeserver || "";
+			config.user_id = editMatrixUserId.value || cfg.user_id || "";
 			config.device_id = cfg.device_id || undefined;
 			config.device_display_name = editMatrixDeviceDisplayName.value.trim() || null;
 			config.ownership_mode =
@@ -153,7 +166,7 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 		}
 	}
 
-	function buildUpdateConfig(form: HTMLElement): ChannelConfig {
+	function buildUpdateConfig(): ChannelConfig {
 		const updateConfig: ChannelConfig = {};
 		updateConfig.dm_policy = editDmPolicy.value;
 		updateConfig.allowlist = allowlistItems.value;
@@ -196,7 +209,7 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 			updateConfig.reaction_triggers = editSlackReactionTriggers.value;
 			updateConfig.rich_blocks = editSlackRichBlocks.value;
 		}
-		addChannelCredentials(updateConfig, form);
+		addChannelCredentials(updateConfig);
 		applyModelToConfig(updateConfig, editModel.value, editAccount.value);
 		// Sent even when empty: the saved settings are merged with these.
 		updateConfig.account_id = editAccount.value || null;
@@ -210,9 +223,7 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 		return updateConfig;
 	}
 
-	function onSave(e: Event): void {
-		e.preventDefault();
-		const form = (e.target as HTMLElement).closest(".channel-form") as HTMLElement;
+	function onSave(): void {
 		const advancedPatch = parseChannelConfigPatch(editAdvancedConfigPatch.value);
 		if (!advancedPatch.ok) {
 			error.value = advancedPatch.error;
@@ -220,7 +231,7 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 		}
 		error.value = "";
 		saving.value = true;
-		const updateConfig = buildUpdateConfig(form);
+		const updateConfig = buildUpdateConfig();
 		Object.assign(updateConfig, advancedPatch.value);
 		if (isSlack && updateConfig.stream_mode === "native") {
 			updateConfig.thread_replies = true;
@@ -244,573 +255,251 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 		});
 	}
 
+	const matrixAuthMode = editMatrixAuthMode.value;
+	const keepHint = t("channels:edit.keepExisting");
+
 	return (
-		<Modal
-			show={true}
+		<ChannelDialog
+			open
 			onClose={() => {
 				editingChannel.value = null;
 			}}
 			title={t("channels:edit.title", { channel: channelLabel(ch.type) })}
+			subtitle={
+				<>
+					{ch.name || ch.account_id}
+					{isTelegram && ch.account_id && (
+						<>
+							{" · "}
+							<ExternalLink href={`https://t.me/${ch.account_id}`}>t.me/{ch.account_id}</ExternalLink>
+						</>
+					)}
+				</>
+			}
+			submitLabel={saving.value ? t("common:actions.saving") : t("channels:edit.saveChangesBtn")}
+			busy={saving.value}
+			error={error.value}
+			onSubmit={onSave}
 		>
-			<div className="channel-form">
-				<div className="text-sm text-ink-strong">{ch.name || ch.account_id}</div>
-				{isTelegram && ch.account_id && (
-					<a
-						href={`https://t.me/${ch.account_id}`}
-						target="_blank"
-						className="text-xs text-lake underline"
-						rel="noopener"
-					>
-						t.me/{ch.account_id}
-					</a>
-				)}
-				{isTeams && (
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted">{t("channels:edit.appPasswordKeep")}</label>
-						<input
-							type="password"
-							className="channel-input w-full"
-							value={editCredential.value}
-							onInput={(e) => {
-								editCredential.value = targetValue(e);
-							}}
+			{isTeams && (
+				<>
+					<SecretField label={t("channels:teams.appPassword")} hint={keepHint} draft={editCredential} />
+					<DraftField label={t("channels:teams.webhookSecret")} draft={editWebhookSecret} />
+					<div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
+						<ChoiceField
+							label={t("channels:edit.streaming")}
+							choice={editStreamMode}
+							options={[
+								{ value: "edit_in_place", label: t("channels:edit.streamEditLive") },
+								{ value: "off", label: t("channels:slack.streamOff") },
+							]}
+						/>
+						<ChoiceField
+							label={t("channels:edit.replyStyle")}
+							choice={editReplyStyle}
+							options={[
+								{ value: "top_level", label: t("channels:edit.topLevel") },
+								{ value: "thread", label: t("channels:edit.inThread") },
+							]}
 						/>
 					</div>
-				)}
-				{isTeams && (
-					<>
-						<div className="flex flex-col gap-1">
-							<label className="text-xs text-ink-muted">{t("channels:teams.webhookSecret")}</label>
-							<input
-								type="text"
-								className="channel-input w-full"
-								value={editWebhookSecret.value}
-								onInput={(e) => {
-									editWebhookSecret.value = targetValue(e);
-								}}
-							/>
-						</div>
-						<div className="flex gap-3">
-							<div className="flex-1">
-								<label className="text-xs text-ink-muted">{t("channels:edit.streaming")}</label>
-								<select
-									className="channel-select"
-									value={editStreamMode.value}
-									onChange={(e) => {
-										editStreamMode.value = targetValue(e);
-									}}
-								>
-									<option value="edit_in_place">{t("channels:edit.streamEditLive")}</option>
-									<option value="off">{t("channels:slack.streamOff")}</option>
-								</select>
-							</div>
-							<div className="flex-1">
-								<label className="text-xs text-ink-muted">{t("channels:edit.replyStyle")}</label>
-								<select
-									className="channel-select"
-									value={editReplyStyle.value}
-									onChange={(e) => {
-										editReplyStyle.value = targetValue(e);
-									}}
-								>
-									<option value="top_level">{t("channels:edit.topLevel")}</option>
-									<option value="thread">{t("channels:edit.inThread")}</option>
-								</select>
-							</div>
-						</div>
-						<div className="flex gap-3 items-end">
-							<div className="flex-1">
-								<label className="text-xs text-ink-muted">{t("channels:edit.botName")}</label>
-								<input
-									type="text"
-									className="channel-input"
-									value={editBotName.value}
-									onInput={(e) => {
-										editBotName.value = targetValue(e);
-									}}
-									placeholder="Antre"
-								/>
-							</div>
-							<label className="flex items-center gap-2 text-xs text-ink-muted pb-2 cursor-pointer">
-								<input
-									type="checkbox"
-									checked={editWelcomeCard.value}
-									onChange={(e) => {
-										editWelcomeCard.value = targetChecked(e);
-									}}
-								/>
-								{t("channels:edit.welcomeCard")}
-							</label>
-						</div>
-					</>
-				)}
-				{isDiscord && (
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted">{t("channels:edit.botTokenKeep")}</label>
-						<input
-							type="password"
-							className="channel-input w-full"
-							value={editCredential.value}
-							onInput={(e) => {
-								editCredential.value = targetValue(e);
-							}}
-						/>
-					</div>
-				)}
-				{isDiscord && (
-					<>
-						<label className="text-xs text-ink-muted">{t("channels:discord.channelPatterns")}</label>
-						<AllowlistInput
-							value={editChannelNamePatterns.value}
-							onChange={(v) => {
-								editChannelNamePatterns.value = v;
-							}}
-							placeholder={t("channels:discord.patternPlaceholder")}
-						/>
-						<div className="text-xs text-ink-muted -mt-1">{t("channels:discord.patternHint")}</div>
-						<label className="text-xs text-ink-muted">{t("channels:discord.categoryIds")}</label>
-						<AllowlistInput
-							value={editCategoryAllowlist.value}
-							onChange={(v) => {
-								editCategoryAllowlist.value = v;
-							}}
-							placeholder={t("channels:discord.categoryPlaceholder")}
-						/>
-						<div className="text-xs text-ink-muted -mt-1">{t("channels:discord.categoryHint")}</div>
-					</>
-				)}
-				{isSlack && (
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted">{t("channels:slack.apiBaseUrl")}</label>
-						<input
-							type="url"
-							className="channel-input w-full"
-							value={editSlackApiBaseUrl.value}
-							onInput={(e) => {
-								editSlackApiBaseUrl.value = targetValue(e);
-							}}
-							placeholder="https://slack.com/api"
-							autoComplete="off"
-							autoCapitalize="none"
-							autoCorrect="off"
-							spellcheck={false}
-						/>
-						<div className="text-xs text-ink-muted">{t("channels:edit.slackEndpointHint")}</div>
-						<label className="text-xs text-ink-muted" htmlFor="edit-slack-stream-mode">
-							{t("channels:slack.streaming")}
-						</label>
-						<select
-							id="edit-slack-stream-mode"
-							className="channel-select"
-							value={editStreamMode.value}
-							onChange={(e) => {
-								const mode = targetValue(e);
-								editStreamMode.value = mode;
-								if (mode === "native") editSlackRichBlocks.value = false;
-							}}
-							aria-label={t("channels:slack.streaming")}
-						>
-							<option value="edit_in_place">{t("channels:slack.streamEdit")}</option>
-							<option value="native">{t("channels:slack.streamNative")}</option>
-							<option value="off">{t("channels:slack.streamOff")}</option>
-						</select>
-						<div className="text-xs text-ink-muted">{t("channels:slack.streamHint")}</div>
-						<label className="flex items-start gap-2 cursor-pointer mt-1">
-							<input
-								type="checkbox"
-								checked={editSlackAckReactions.value}
-								onChange={(e) => {
-									editSlackAckReactions.value = targetChecked(e);
-								}}
-							/>
-							<span className="flex flex-col gap-1">
-								<span className="text-xs font-medium text-ink-strong">{t("channels:edit.ackReactions")}</span>
-								<span className="text-xs text-ink-muted">{t("channels:edit.ackReactionsHint")}</span>
-							</span>
-						</label>
-						<label className="flex items-start gap-2 cursor-pointer">
-							<input
-								type="checkbox"
-								checked={editSlackReactionTriggers.value}
-								onChange={(e) => {
-									editSlackReactionTriggers.value = targetChecked(e);
-								}}
-							/>
-							<span className="flex flex-col gap-1">
-								<span className="text-xs font-medium text-ink-strong">{t("channels:edit.reactionTriggers")}</span>
-								<span className="text-xs text-ink-muted">
-									<RichText text={t("channels:edit.reactionTriggersHint")} />
-								</span>
-							</span>
-						</label>
-						<label className="flex items-start gap-2 cursor-pointer">
-							<input
-								type="checkbox"
-								checked={editSlackRichBlocks.value}
-								onChange={(e) => {
-									const enabled = targetChecked(e);
-									editSlackRichBlocks.value = enabled;
-									if (enabled && editStreamMode.value === "native") {
-										editStreamMode.value = "edit_in_place";
-									}
-								}}
-							/>
-							<span className="flex flex-col gap-1">
-								<span className="text-xs font-medium text-ink-strong">{t("channels:edit.blockKit")}</span>
-								<span className="text-xs text-ink-muted">{t("channels:edit.blockKitHint")}</span>
-							</span>
-						</label>
-					</div>
-				)}
-				{isNostr && (
-					<>
-						<div className="flex flex-col gap-1">
-							<label className="text-xs text-ink-muted">{t("channels:edit.secretKeyKeep")}</label>
-							<input
-								type="password"
-								className="channel-input w-full"
-								value={editCredential.value}
-								onInput={(e) => {
-									editCredential.value = targetValue(e);
-								}}
-								autoComplete="new-password"
-							/>
-						</div>
-						<div className="flex flex-col gap-1">
-							<label className="text-xs text-ink-muted">{t("channels:nostr.relays")}</label>
-							<input
-								data-field="relays"
-								type="text"
-								className="channel-input w-full"
-								defaultValue={((cfg.relays as string[]) || []).join(", ")}
-							/>
-						</div>
-					</>
-				)}
-				{isSignal && (
-					<>
-						<div className="flex flex-col gap-1">
-							<label className="text-xs text-ink-muted">{t("channels:edit.signalAccount")}</label>
-							<input
-								type="text"
-								className="channel-input w-full"
-								value={editSignalAccount.value}
-								onInput={(e) => {
-									editSignalAccount.value = targetValue(e);
-								}}
-								placeholder="+15551234567"
-							/>
-						</div>
-						<div className="flex flex-col gap-1">
-							<label className="text-xs text-ink-muted">{t("channels:signal.daemonUrl")}</label>
-							<input
-								type="url"
-								className="channel-input w-full"
-								value={editSignalHttpUrl.value}
-								onInput={(e) => {
-									editSignalHttpUrl.value = targetValue(e);
-								}}
-								placeholder="http://127.0.0.1:8080"
-							/>
-						</div>
-					</>
-				)}
-				{isMatrix && (
-					<div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">
-						<div className="font-medium text-emerald-50">{t("channels:matrix.encryptedNeedsPassword")}</div>
-						<div>{matrixEncryptionGuidance()}</div>
-					</div>
-				)}
-				{isMatrix && (
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted">{t("channels:matrix.authLabel")}</label>
-						<select
-							className="channel-select w-full"
-							value={editMatrixAuthMode.value}
-							onChange={(e) => {
-								editMatrixAuthMode.value = normalizeMatrixAuthMode(targetValue(e));
-							}}
-						>
-							<option value="access_token">{t("channels:matrix.authAccessToken")}</option>
-							<option value="password">{t("channels:matrix.authPassword")}</option>
-						</select>
-						<div className="text-xs text-ink-muted">{matrixAuthModeGuidance(editMatrixAuthMode.value)}</div>
-					</div>
-				)}
-				{isMatrix && (
-					<div className="flex flex-col gap-1">
-						{editMatrixAuthMode.value === "password" ? (
-							<label className="flex items-start gap-2 rounded-md border border-line bg-raised-2 px-3 py-2">
-								<input
-									type="checkbox"
-									aria-label={t("channels:matrix.ownAccount")}
-									checked={normalizeMatrixOwnershipMode(editMatrixOwnershipMode.value) === "antre_owned"}
-									onChange={(e) => {
-										editMatrixOwnershipMode.value = targetChecked(e) ? "antre_owned" : "user_managed";
-									}}
-								/>
-								<span className="flex flex-col gap-1">
-									<span className="text-xs font-medium text-ink-strong">{t("channels:matrix.ownAccount")}</span>
-									<span className="text-xs text-ink-muted">
-										{matrixOwnershipModeGuidance(editMatrixAuthMode.value, editMatrixOwnershipMode.value)}
-									</span>
-								</span>
-							</label>
-						) : (
-							<div className="text-xs text-ink-muted">
-								{matrixOwnershipModeGuidance(editMatrixAuthMode.value, "user_managed")}
-							</div>
+					<DraftField label={t("channels:edit.botName")} placeholder="Antre" draft={editBotName} />
+					<Checkbox
+						label={t("channels:edit.welcomeCard")}
+						checked={editWelcomeCard.value}
+						onChange={(checked) => {
+							editWelcomeCard.value = checked;
+						}}
+					/>
+				</>
+			)}
+			{isDiscord && (
+				<>
+					<SecretField label={t("channels:discord.botToken")} hint={keepHint} draft={editCredential} />
+					<AllowlistField
+						label={t("channels:discord.channelPatterns")}
+						hint={t("channels:discord.patternHint")}
+						items={editChannelNamePatterns}
+						placeholder={t("channels:discord.patternPlaceholder")}
+					/>
+					<AllowlistField
+						label={t("channels:discord.categoryIds")}
+						hint={t("channels:discord.categoryHint")}
+						items={editCategoryAllowlist}
+						placeholder={t("channels:discord.categoryPlaceholder")}
+					/>
+				</>
+			)}
+			{isSlack && (
+				<>
+					<DraftField
+						label={t("channels:slack.apiBaseUrl")}
+						hint={t("channels:edit.slackEndpointHint")}
+						type="url"
+						mono
+						autoComplete="off"
+						autoCapitalize="none"
+						autoCorrect="off"
+						spellcheck={false}
+						placeholder="https://slack.com/api"
+						draft={editSlackApiBaseUrl}
+					/>
+					<SelectField
+						id="edit-slack-stream-mode"
+						label={t("channels:slack.streaming")}
+						hint={t("channels:slack.streamHint")}
+						value={editStreamMode.value}
+						onChange={(mode) => {
+							editStreamMode.value = mode;
+							if (mode === "native") editSlackRichBlocks.value = false;
+						}}
+						options={[
+							{ value: "edit_in_place", label: t("channels:slack.streamEdit") },
+							{ value: "native", label: t("channels:slack.streamNative") },
+							{ value: "off", label: t("channels:slack.streamOff") },
+						]}
+					/>
+					<Checkbox
+						label={t("channels:edit.ackReactions")}
+						hint={t("channels:edit.ackReactionsHint")}
+						checked={editSlackAckReactions.value}
+						onChange={(checked) => {
+							editSlackAckReactions.value = checked;
+						}}
+					/>
+					<Checkbox
+						label={t("channels:edit.reactionTriggers")}
+						hint={<RichText text={t("channels:edit.reactionTriggersHint")} />}
+						checked={editSlackReactionTriggers.value}
+						onChange={(checked) => {
+							editSlackReactionTriggers.value = checked;
+						}}
+					/>
+					<Checkbox
+						label={t("channels:edit.blockKit")}
+						hint={t("channels:edit.blockKitHint")}
+						checked={editSlackRichBlocks.value}
+						onChange={(checked) => {
+							editSlackRichBlocks.value = checked;
+							if (checked && editStreamMode.value === "native") editStreamMode.value = "edit_in_place";
+						}}
+					/>
+				</>
+			)}
+			{isNostr && (
+				<>
+					<SecretField label={t("channels:nostr.secretKey")} hint={keepHint} draft={editCredential} />
+					<DraftField label={t("channels:nostr.relays")} data-field="relays" mono draft={editNostrRelays} />
+				</>
+			)}
+			{isSignal && (
+				<>
+					<DraftField
+						label={t("channels:edit.signalAccount")}
+						placeholder={t("channels:signal.accountPlaceholder")}
+						draft={editSignalAccount}
+					/>
+					<DraftField
+						label={t("channels:signal.daemonUrl")}
+						type="url"
+						mono
+						placeholder="http://127.0.0.1:8080"
+						draft={editSignalHttpUrl}
+					/>
+				</>
+			)}
+			{isMatrix && (
+				<>
+					<Notice tone="info" title={t("channels:matrix.encryptedNeedsPassword")}>
+						{matrixEncryptionGuidance()}
+					</Notice>
+					<SelectField
+						label={t("channels:matrix.authLabel")}
+						hint={matrixAuthModeGuidance(matrixAuthMode)}
+						value={matrixAuthMode}
+						onChange={(mode) => {
+							editMatrixAuthMode.value = normalizeMatrixAuthMode(mode);
+						}}
+						options={[
+							{ value: "access_token", label: t("channels:matrix.authAccessToken") },
+							{ value: "password", label: t("channels:matrix.authPassword") },
+						]}
+					/>
+					<MatrixOwnershipField authMode={matrixAuthMode} ownership={editMatrixOwnershipMode} />
+					<DraftField
+						label={t("channels:matrix.homeserverLabel")}
+						data-field="homeserver"
+						mono
+						draft={editMatrixHomeserver}
+					/>
+					<DraftField
+						label={t(
+							matrixAuthMode === "password" ? "channels:matrix.userIdRequired" : "channels:matrix.userIdOptional",
 						)}
-					</div>
-				)}
-				{isMatrix && (
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted">{t("channels:matrix.homeserverLabel")}</label>
-						<input
-							data-field="homeserver"
-							type="text"
-							className="channel-input w-full"
-							defaultValue={(cfg.homeserver as string) || ""}
-						/>
-					</div>
-				)}
-				{isMatrix && (
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted">
-							{t("channels:matrix.userIdLabel")}
-							{editMatrixAuthMode.value === "password" ? " (required)" : " (optional)"}
-						</label>
-						<input
-							data-field="userId"
-							type="text"
-							className="channel-input w-full"
-							defaultValue={(cfg.user_id as string) || ""}
-						/>
-					</div>
-				)}
-				{isMatrix && (
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted">
-							{matrixCredentialLabel(editMatrixAuthMode.value)} {t("channels:edit.keepExisting")}
-						</label>
-						<input
-							type="password"
-							className="channel-input w-full"
-							value={editCredential.value}
-							onInput={(e) => {
-								editCredential.value = targetValue(e);
-							}}
-							placeholder={matrixCredentialPlaceholder(editMatrixAuthMode.value)}
-						/>
-						<div className="text-xs text-ink-muted">
-							{editMatrixAuthMode.value === "password"
-								? t("channels:edit.matrixPasswordNeeded")
-								: t("channels:matrix.tokenNoEncryption")}{" "}
-							<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-lake underline">
-								{t("channels:matrix.setupDocs")}
-							</a>
-						</div>
-					</div>
-				)}
-				{isMatrix && (
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted">{t("channels:matrix.deviceName")}</label>
-						<input
-							type="text"
-							className="channel-input w-full"
-							value={editMatrixDeviceDisplayName.value}
-							onInput={(e) => {
-								editMatrixDeviceDisplayName.value = targetValue(e);
-							}}
-						/>
-					</div>
-				)}
-				<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
-				<select
-					data-field="dmPolicy"
-					className="channel-select"
-					value={editDmPolicy.value}
-					onChange={(e) => {
-						editDmPolicy.value = targetValue(e);
-					}}
-				>
-					{isWhatsApp && <option value="open">{t("channels:form.dmPolicyOpen")}</option>}
-					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-					{!isWhatsApp && <option value="open">{t("channels:form.dmPolicyOpen")}</option>}
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-				{!isWhatsApp && (
-					<>
-						<label className="text-xs text-ink-muted">{t("channels:form.mentionModeLabel")}</label>
-						<select
-							data-field="mentionMode"
-							className="channel-select"
-							value={editMentionMode.value}
-							onChange={(e) => {
-								editMentionMode.value = targetValue(e);
-							}}
-						>
-							<option value="mention">{t("channels:form.mentionModeMention")}</option>
-							<option value="always">{t("channels:form.mentionModeAlways")}</option>
-							<option value="none">{t("channels:form.mentionModeNone")}</option>
-						</select>
-					</>
-				)}
-				{isMatrix && (
-					<>
-						<label className="text-xs text-ink-muted">{t("channels:matrix.unknownDm")}</label>
-						<select
-							className="channel-select"
-							value={editMatrixOtpSelfApproval.value ? "on" : "off"}
-							onChange={(e) => {
-								editMatrixOtpSelfApproval.value = targetValue(e) !== "off";
-							}}
-						>
-							<option value="on">{t("channels:matrix.pinOn")}</option>
-							<option value="off">{t("channels:matrix.pinOff")}</option>
-						</select>
-						<label className="text-xs text-ink-muted">{t("channels:matrix.pinCooldown")}</label>
-						<input
-							type="number"
-							min={1}
-							step={1}
-							className="channel-input"
-							value={editMatrixOtpCooldown.value}
-							onInput={(e) => {
-								editMatrixOtpCooldown.value = targetValue(e);
-							}}
-						/>
-						<div className="text-xs text-ink-muted">{t("channels:matrix.pinHint")}</div>
-						<label className="text-xs text-ink-muted">{t("channels:matrix.roomPolicy")}</label>
-						<select
-							data-field="roomPolicy"
-							className="channel-select"
-							value={editRoomPolicy.value}
-							onChange={(e) => {
-								editRoomPolicy.value = targetValue(e);
-							}}
-						>
-							<option value="allowlist">{t("channels:matrix.roomAllowlistShort")}</option>
-							<option value="open">{t("channels:matrix.roomOpen")}</option>
-							<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-						</select>
-						<label className="text-xs text-ink-muted">{t("channels:matrix.autoJoin")}</label>
-						<select
-							data-field="autoJoin"
-							className="channel-select"
-							value={editAutoJoin.value}
-							onChange={(e) => {
-								editAutoJoin.value = targetValue(e);
-							}}
-						>
-							<option value="always">{t("channels:matrix.autoJoinAlways")}</option>
-							<option value="allowlist">{t("channels:matrix.autoJoinAllowlist")}</option>
-							<option value="off">{t("channels:matrix.autoJoinOff")}</option>
-						</select>
-					</>
-				)}
-				{isSignal && (
-					<>
-						<label className="text-xs text-ink-muted">{t("channels:signal.groupPolicy")}</label>
-						<select
-							data-field="groupPolicy"
-							className="channel-select"
-							value={editGroupPolicy.value}
-							onChange={(e) => {
-								editGroupPolicy.value = targetValue(e);
-							}}
-						>
-							<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-							<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-							<option value="open">{t("channels:signal.groupOpen")}</option>
-						</select>
-					</>
-				)}
-				<ModelAccountSelect
-					label={t("channels:form.defaultModelLabel")}
-					models={modelsSig.value}
-					model={editModel.value}
-					account={editAccount.value}
-					onChange={(model, account) => {
-						editModel.value = model;
-						editAccount.value = account;
-					}}
-					accountFieldId="channelAccount"
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:edit.agent")}</label>
-				<select
-					className="channel-select"
-					value={editAgent.value}
-					onChange={(e: Event) => {
-						editAgent.value = targetValue(e);
-					}}
-				>
-					<option value="">{t("channels:edit.defaultAgent")}</option>
-					{agents.map((a) => (
-						<option key={a.id} value={a.id}>
-							{a.emoji ? `${a.emoji} ` : ""}
-							{a.name}
-						</option>
-					))}
-				</select>
-				<label className="text-xs text-ink-muted">{t("channels:form.dmAllowlistLabel")}</label>
-				<AllowlistInput
-					value={allowlistItems.value}
-					preserveAt={isMatrix}
-					onChange={(v) => {
-						allowlistItems.value = v;
-					}}
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:edit.operators")}</label>
-				<p className="text-xs text-ink-muted" data-testid="operators-description">
-					<RichText text={t("channels:edit.operatorsHint")} />
-				</p>
-				<AllowlistInput
-					value={operatorItems.value}
-					preserveAt={true}
+						data-field="userId"
+						draft={editMatrixUserId}
+					/>
+					<SecretField
+						label={matrixCredentialLabel(matrixAuthMode)}
+						hint={
+							<>
+								{keepHint}{" "}
+								{t(
+									matrixAuthMode === "password"
+										? "channels:edit.matrixPasswordNeeded"
+										: "channels:matrix.tokenNoEncryption",
+								)}{" "}
+								<ExternalLink href={MATRIX_DOCS_URL}>{t("channels:matrix.setupDocs")}</ExternalLink>
+							</>
+						}
+						placeholder={matrixCredentialPlaceholder(matrixAuthMode)}
+						draft={editCredential}
+					/>
+					<DraftField label={t("channels:matrix.deviceName")} draft={editMatrixDeviceDisplayName} />
+				</>
+			)}
+			<DmPolicyField policy={editDmPolicy} openFirst={isWhatsApp} />
+			{!isWhatsApp && <MentionModeField policy={editMentionMode} />}
+			{isMatrix && (
+				<>
+					<MatrixPinFields selfApproval={editMatrixOtpSelfApproval} cooldown={editMatrixOtpCooldown} />
+					<MatrixRoomPolicyField policy={editRoomPolicy} />
+					<MatrixAutoJoinField policy={editAutoJoin} />
+				</>
+			)}
+			{isSignal && <SignalGroupPolicyField policy={editGroupPolicy} />}
+			<ChannelModelField model={editModel} account={editAccount} />
+			<ChoiceField
+				label={t("channels:edit.agent")}
+				choice={editAgent}
+				options={[
+					{ value: "", label: t("channels:edit.defaultAgent") },
+					...agents.map((agent) => ({
+						value: agent.id,
+						label: agent.emoji ? `${agent.emoji} ${agent.name}` : agent.name,
+					})),
+				]}
+			/>
+			<AllowlistField label={t("channels:form.dmAllowlistLabel")} items={allowlistItems} preserveAt={isMatrix} />
+			<div className="flex flex-col gap-1.5" data-testid="operators-field">
+				<AllowlistField
+					label={t("channels:edit.operators")}
+					hint={
+						<span data-testid="operators-description">
+							<RichText text={t("channels:edit.operatorsHint")} />
+						</span>
+					}
+					items={operatorItems}
+					preserveAt
 					placeholder={t("channels:edit.operatorPlaceholder")}
-					onChange={(v) => {
-						operatorItems.value = v;
-					}}
 				/>
 				<p className="text-xs text-ink-muted" data-testid="operators-hint">
 					{operatorItems.value.length > 0 ? t("channels:edit.operatorsSet") : t("channels:edit.operatorsNone")}
 				</p>
-				{isMatrix && (
-					<>
-						<label className="text-xs text-ink-muted">{t("channels:edit.roomAllowlist")}</label>
-						<AllowlistInput
-							value={roomAllowlistItems.value}
-							preserveAt={true}
-							onChange={(v) => {
-								roomAllowlistItems.value = v;
-							}}
-						/>
-					</>
-				)}
-				{isSignal && (
-					<>
-						<label className="text-xs text-ink-muted">{t("channels:signal.groupAllowlist")}</label>
-						<AllowlistInput
-							value={roomAllowlistItems.value}
-							onChange={(v) => {
-								roomAllowlistItems.value = v;
-							}}
-						/>
-					</>
-				)}
-				<AdvancedConfigPatchField
-					value={editAdvancedConfigPatch.value}
-					onInput={(value) => {
-						editAdvancedConfigPatch.value = value;
-					}}
-					currentConfig={cfg}
-				/>
-				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
-				<button className="provider-btn" onClick={onSave} disabled={saving.value}>
-					{saving.value ? t("common:actions.saving") : t("channels:edit.saveChangesBtn")}
-				</button>
 			</div>
-		</Modal>
+			{isMatrix && <AllowlistField label={t("channels:edit.roomAllowlist")} items={roomAllowlistItems} preserveAt />}
+			{isSignal && <AllowlistField label={t("channels:signal.groupAllowlist")} items={roomAllowlistItems} />}
+			<AdvancedConfigPatchField patch={editAdvancedConfigPatch} currentConfig={cfg} />
+		</ChannelDialog>
 	);
 }

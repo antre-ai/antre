@@ -4,15 +4,22 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, deriveSignalAccountId, parseChannelConfigPatch } from "../../../channel-utils";
-import { ModelAccountSelect } from "../../../components/AccountSelect";
-import { RichText } from "../../../components/RichText";
+import { CodeBlock } from "../../../components/ui/CodeBlock";
+import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { models as modelsSig } from "../../../stores/model-store";
-import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal } from "../../../ui";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddSignal } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig } from "../ChannelFields";
+import { ChannelDialog, GuideText } from "../ChannelDialog";
+import {
+	AdvancedConfigPatchField,
+	AllowlistField,
+	applyModelToConfig,
+	ChannelModelField,
+	DmPolicyField,
+	DraftField,
+	MentionModeField,
+} from "../ChannelFields";
+import { SignalGroupPolicyField } from "../SignalFields";
 
 export function AddSignalModal(): VNode {
 	const error = useSignal("");
@@ -42,8 +49,7 @@ export function AddSignalModal(): VNode {
 		error.value = "";
 	}
 
-	function onSubmit(e: Event): void {
-		e.preventDefault();
+	function onSubmit(): void {
 		const account = accountDraft.value.trim();
 		const httpUrl = httpUrlDraft.value.trim();
 		if (!account) {
@@ -51,7 +57,7 @@ export function AddSignalModal(): VNode {
 			return;
 		}
 		if (!httpUrl) {
-			error.value = "signal-cli daemon URL is required.";
+			error.value = t("channels:signal.daemonRequired");
 			return;
 		}
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
@@ -87,140 +93,53 @@ export function AddSignalModal(): VNode {
 	}
 
 	return (
-		<Modal
-			show={showAddSignal.value}
+		<ChannelDialog
+			open={showAddSignal.value}
 			onClose={() => {
 				showAddSignal.value = false;
 			}}
 			title={t("channels:signal.connect")}
+			submitLabel={saving.value ? t("common:status.connecting") : t("channels:signal.connect")}
+			busy={saving.value}
+			error={error.value}
+			onSubmit={onSubmit}
 		>
-			<div className="channel-form">
-				<div className="channel-card">
-					<div>
-						<span className="text-xs font-medium text-ink-strong">{t("channels:signal.requires")}</span>
-						{/* biome-ignore lint: single-line keeps whitespace intact */}
-						<div className="text-xs text-ink-muted channel-help">
-							<RichText
-								text={t("channels:signal.intro")}
-								tags={{
-									link: (children, key) => (
-										<a
-											key={key}
-											href="https://github.com/AsamK/signal-cli"
-											target="_blank"
-											rel="noopener noreferrer"
-											className="underline text-ink-strong"
-										>
-											{children}
-										</a>
-									),
-								}}
-							/>
-						</div>
-						<code className="text-[10px] bg-raised px-1.5 py-0.5 rounded mt-1 block">
-							signal-cli daemon --http localhost:8080
-						</code>
-					</div>
-				</div>
-				<ConnectionModeHint type={ChannelType.Signal} />
-				<label className="text-xs text-ink-muted">{t("channels:signal.account")}</label>
-				<input
-					data-field="account"
-					type="text"
-					placeholder="e.g. +15551234567"
-					value={accountDraft.value}
-					onInput={(e) => {
-						accountDraft.value = targetValue(e);
-					}}
-					className="channel-input"
-					autoComplete="off"
+			<Notice tone="neutral" title={t("channels:signal.requires")}>
+				<GuideText text={t("channels:signal.intro")} links={{ link: "https://github.com/AsamK/signal-cli" }} />
+				<CodeBlock
+					className="mt-2"
+					label={t("channels:signal.daemonCommand")}
+					text="signal-cli daemon --http localhost:8080"
+					wrap
 				/>
-				<label className="text-xs text-ink-muted">{t("channels:signal.daemonUrl")}</label>
-				<input
-					data-field="httpUrl"
-					type="url"
-					placeholder="http://127.0.0.1:8080"
-					value={httpUrlDraft.value}
-					onInput={(e) => {
-						httpUrlDraft.value = targetValue(e);
-					}}
-					className="channel-input"
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
-				<select
-					data-field="dmPolicy"
-					className="channel-select"
-					value={dmPolicy.value}
-					onChange={(e) => {
-						dmPolicy.value = targetValue(e);
-					}}
-				>
-					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-				<label className="text-xs text-ink-muted">{t("channels:signal.groupPolicy")}</label>
-				<select
-					data-field="groupPolicy"
-					className="channel-select"
-					value={groupPolicy.value}
-					onChange={(e) => {
-						groupPolicy.value = targetValue(e);
-					}}
-				>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-					<option value="open">{t("channels:signal.groupOpen")}</option>
-				</select>
-				<label className="text-xs text-ink-muted">{t("channels:form.mentionModeLabel")}</label>
-				<select
-					data-field="mentionMode"
-					className="channel-select"
-					value={mentionMode.value}
-					onChange={(e) => {
-						mentionMode.value = targetValue(e);
-					}}
-				>
-					<option value="mention">{t("channels:matrix.mustMention")}</option>
-					<option value="always">{t("channels:form.mentionModeAlways")}</option>
-					<option value="none">{t("channels:signal.noGroups")}</option>
-				</select>
-				<ModelAccountSelect
-					label={t("channels:form.defaultModelLabel")}
-					models={modelsSig.value}
-					model={addModel.value}
-					account={addAccount.value}
-					onChange={(model, account) => {
-						addModel.value = model;
-						addAccount.value = account;
-					}}
-					accountFieldId="channelAccount"
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:form.dmAllowlistLabel")}</label>
-				<AllowlistInput
-					value={allowlistItems.value}
-					onChange={(v) => {
-						allowlistItems.value = v;
-					}}
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:signal.groupAllowlist")}</label>
-				<AllowlistInput
-					value={groupAllowlistItems.value}
-					onChange={(v) => {
-						groupAllowlistItems.value = v;
-					}}
-				/>
-				<AdvancedConfigPatchField
-					value={advancedConfigPatch.value}
-					onInput={(value) => {
-						advancedConfigPatch.value = value;
-					}}
-				/>
-				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
-				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
-					{saving.value ? t("common:status.connecting") : t("channels:signal.connect")}
-				</button>
-			</div>
-		</Modal>
+			</Notice>
+			<ConnectionModeHint type={ChannelType.Signal} />
+			<DraftField
+				label={t("channels:signal.account")}
+				data-field="account"
+				autoComplete="off"
+				placeholder={t("channels:signal.accountPlaceholder")}
+				draft={accountDraft}
+			/>
+			<DraftField
+				label={t("channels:signal.daemonUrl")}
+				data-field="httpUrl"
+				type="url"
+				mono
+				placeholder="http://127.0.0.1:8080"
+				draft={httpUrlDraft}
+			/>
+			<DmPolicyField policy={dmPolicy} />
+			<SignalGroupPolicyField policy={groupPolicy} />
+			<MentionModeField
+				policy={mentionMode}
+				mention={t("channels:matrix.mustMention")}
+				none={t("channels:signal.noGroups")}
+			/>
+			<ChannelModelField model={addModel} account={addAccount} />
+			<AllowlistField label={t("channels:form.dmAllowlistLabel")} items={allowlistItems} />
+			<AllowlistField label={t("channels:signal.groupAllowlist")} items={groupAllowlistItems} />
+			<AdvancedConfigPatchField patch={advancedConfigPatch} />
+		</ChannelDialog>
 	);
 }

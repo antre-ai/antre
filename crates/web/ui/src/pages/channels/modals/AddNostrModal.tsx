@@ -4,33 +4,43 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
-import { ModelAccountSelect } from "../../../components/AccountSelect";
+import { Checkbox } from "../../../components/ui/Checkbox";
+import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { models as modelsSig } from "../../../stores/model-store";
-import { targetChecked, targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal } from "../../../ui";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddNostr } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig } from "../ChannelFields";
+import { ChannelDialog, GuideSteps } from "../ChannelDialog";
+import {
+	AdvancedConfigPatchField,
+	AllowlistField,
+	applyModelToConfig,
+	ChannelModelField,
+	ChoiceField,
+	DmPolicyField,
+	DraftField,
+	MentionModeField,
+	SecretField,
+} from "../ChannelFields";
+
+const DEFAULT_RELAYS = "wss://relay.damus.io, wss://relay.nostr.band, wss://nos.lol";
 
 export function AddNostrModal(): VNode {
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const addModel = useSignal("");
 	const addAccount = useSignal("");
+	const dmPolicy = useSignal("allowlist");
 	const allowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
 	const secretKeyDraft = useSignal("");
-	const relaysDraft = useSignal("wss://relay.damus.io, wss://relay.nostr.band, wss://nos.lol");
+	const relaysDraft = useSignal(DEFAULT_RELAYS);
 	const groupsDraft = useSignal("");
 	const groupMentionMode = useSignal("mention");
 	const groupMessageKind = useSignal("nip29");
 	const groupAckReactions = useSignal(true);
 	const advancedConfigPatch = useSignal("");
 
-	function onSubmit(e: Event): void {
-		e.preventDefault();
-		const form = (e.target as HTMLElement).closest(".channel-form") as HTMLElement;
+	function onSubmit(): void {
 		const accountId = accountDraft.value.trim();
 		const secretKey = secretKeyDraft.value.trim();
 		if (!accountId) {
@@ -55,7 +65,7 @@ export function AddNostrModal(): VNode {
 		const addConfig: ChannelConfig = {
 			secret_key: secretKey,
 			relays,
-			dm_policy: (form.querySelector("[data-field=dmPolicy]") as HTMLSelectElement).value,
+			dm_policy: dmPolicy.value,
 			allowed_pubkeys: allowlistItems.value,
 		};
 		const groups = groupsDraft.value
@@ -80,10 +90,11 @@ export function AddNostrModal(): VNode {
 				showAddNostr.value = false;
 				addModel.value = "";
 				addAccount.value = "";
+				dmPolicy.value = "allowlist";
 				allowlistItems.value = [];
 				accountDraft.value = "";
 				secretKeyDraft.value = "";
-				relaysDraft.value = "wss://relay.damus.io, wss://relay.nostr.band, wss://nos.lol";
+				relaysDraft.value = DEFAULT_RELAYS;
 				groupsDraft.value = "";
 				groupMentionMode.value = "mention";
 				groupMessageKind.value = "nip29";
@@ -97,146 +108,83 @@ export function AddNostrModal(): VNode {
 	}
 
 	return (
-		<Modal
-			show={showAddNostr.value}
+		<ChannelDialog
+			open={showAddNostr.value}
 			onClose={() => {
 				showAddNostr.value = false;
 			}}
 			title={t("channels:nostr.connect")}
+			submitLabel={saving.value ? t("common:status.connecting") : t("channels:nostr.connect")}
+			busy={saving.value}
+			error={error.value}
+			onSubmit={onSubmit}
 		>
-			<div className="channel-form">
-				<div className="channel-card">
-					<div>
-						<span className="text-xs font-medium text-ink-strong">{t("channels:nostr.guideTitle")}</span>
-						<div className="text-xs text-ink-muted channel-help">{t("channels:nostr.step1")}</div>
-						<div className="text-xs text-ink-muted">{t("channels:nostr.step2")}</div>
-						<div className="text-xs text-ink-muted">{t("channels:nostr.step3")}</div>
-						<div className="text-xs text-ink-muted">{t("channels:nostr.step4")}</div>
-					</div>
-				</div>
-				<ConnectionModeHint type={ChannelType.Nostr} />
-				<label className="text-xs text-ink-muted">{t("channels:form.accountId")}</label>
-				<input
-					data-field="accountId"
-					type="text"
-					placeholder={t("channels:nostr.accountIdPlaceholder")}
-					value={accountDraft.value}
-					onInput={(e) => {
-						accountDraft.value = targetValue(e);
-					}}
-					className="channel-input"
+			<Notice tone="neutral" title={t("channels:nostr.guideTitle")}>
+				<GuideSteps
+					steps={[
+						t("channels:nostr.step1"),
+						t("channels:nostr.step2"),
+						t("channels:nostr.step3"),
+						t("channels:nostr.step4"),
+					]}
 				/>
-				<label className="text-xs text-ink-muted">{t("channels:nostr.secretKey")}</label>
-				<input
-					data-field="credential"
-					type="password"
-					placeholder={t("channels:nostr.secretKeyPlaceholder")}
-					className="channel-input"
-					value={secretKeyDraft.value}
-					onInput={(e) => {
-						secretKeyDraft.value = targetValue(e);
-					}}
-					autoComplete="new-password"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="nostr_secret_key"
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:nostr.relays")}</label>
-				<input
-					data-field="relays"
-					type="text"
-					placeholder="wss://relay.damus.io, wss://nos.lol"
-					value={relaysDraft.value}
-					onInput={(e) => {
-						relaysDraft.value = targetValue(e);
-					}}
-					className="channel-input"
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
-				<select data-field="dmPolicy" className="channel-select">
-					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-				<ModelAccountSelect
-					label={t("channels:form.defaultModelLabel")}
-					models={modelsSig.value}
-					model={addModel.value}
-					account={addAccount.value}
-					onChange={(model, account) => {
-						addModel.value = model;
-						addAccount.value = account;
-					}}
-					accountFieldId="channelAccount"
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:nostr.allowedKeysShort")}</label>
-				<AllowlistInput
-					value={allowlistItems.value}
-					onChange={(v) => {
-						allowlistItems.value = v;
-					}}
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:nostr.groups")}</label>
-				<input
-					data-field="groups"
-					type="text"
-					placeholder="buzz-general, buzz-dev"
-					value={groupsDraft.value}
-					onInput={(e) => {
-						groupsDraft.value = targetValue(e);
-					}}
-					className="channel-input"
-				/>
-				<div className="text-xs text-ink-muted">{t("channels:nostr.groupsHint")}</div>
-				<label className="text-xs text-ink-muted">{t("channels:form.mentionModeLabel")}</label>
-				<select
-					data-field="groupMentionMode"
-					className="channel-select"
-					value={groupMentionMode.value}
-					onChange={(e) => {
-						groupMentionMode.value = targetValue(e);
-					}}
-				>
-					<option value="mention">{t("channels:nostr.mentionOnly")}</option>
-					<option value="always">{t("channels:form.mentionModeAlways")}</option>
-					<option value="none">{t("channels:nostr.neverRespond")}</option>
-				</select>
-				<label className="text-xs text-ink-muted">{t("channels:nostr.messageKind")}</label>
-				<select
-					data-field="groupMessageKind"
-					className="channel-select"
-					value={groupMessageKind.value}
-					onChange={(e) => {
-						groupMessageKind.value = targetValue(e);
-					}}
-				>
-					<option value="nip29">{t("channels:nostr.kindStandard")}</option>
-					<option value="buzz_v2">{t("channels:nostr.kindBuzz")}</option>
-				</select>
-				<div className="text-xs text-ink-muted">{t("channels:nostr.kindHint")}</div>
-				<label className="flex items-center gap-2 text-xs text-ink-muted">
-					<input
-						data-field="groupAckReactions"
-						type="checkbox"
-						checked={groupAckReactions.value}
-						onChange={(e) => {
-							groupAckReactions.value = targetChecked(e);
-						}}
-					/>
-					{t("channels:nostr.ackReactions")}
-				</label>
-				<AdvancedConfigPatchField
-					value={advancedConfigPatch.value}
-					onInput={(value) => {
-						advancedConfigPatch.value = value;
-					}}
-				/>
-				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
-				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
-					{saving.value ? t("common:status.connecting") : t("channels:nostr.connect")}
-				</button>
-			</div>
-		</Modal>
+			</Notice>
+			<ConnectionModeHint type={ChannelType.Nostr} />
+			<DraftField
+				label={t("channels:form.accountId")}
+				data-field="accountId"
+				placeholder={t("channels:nostr.accountIdPlaceholder")}
+				draft={accountDraft}
+			/>
+			<SecretField
+				label={t("channels:nostr.secretKey")}
+				data-field="credential"
+				name="nostr_secret_key"
+				placeholder={t("channels:nostr.secretKeyPlaceholder")}
+				draft={secretKeyDraft}
+			/>
+			<DraftField
+				label={t("channels:nostr.relays")}
+				data-field="relays"
+				mono
+				placeholder="wss://relay.damus.io, wss://nos.lol"
+				draft={relaysDraft}
+			/>
+			<DmPolicyField policy={dmPolicy} />
+			<ChannelModelField model={addModel} account={addAccount} />
+			<AllowlistField label={t("channels:nostr.allowedKeysShort")} items={allowlistItems} />
+			<DraftField
+				label={t("channels:nostr.groups")}
+				hint={t("channels:nostr.groupsHint")}
+				data-field="groups"
+				placeholder="buzz-general, buzz-dev"
+				draft={groupsDraft}
+			/>
+			<MentionModeField
+				policy={groupMentionMode}
+				field="groupMentionMode"
+				mention={t("channels:nostr.mentionOnly")}
+				none={t("channels:nostr.neverRespond")}
+			/>
+			<ChoiceField
+				label={t("channels:nostr.messageKind")}
+				hint={t("channels:nostr.kindHint")}
+				data-field="groupMessageKind"
+				choice={groupMessageKind}
+				options={[
+					{ value: "nip29", label: t("channels:nostr.kindStandard") },
+					{ value: "buzz_v2", label: t("channels:nostr.kindBuzz") },
+				]}
+			/>
+			<Checkbox
+				label={t("channels:nostr.ackReactions")}
+				data-field="groupAckReactions"
+				checked={groupAckReactions.value}
+				onChange={(checked) => {
+					groupAckReactions.value = checked;
+				}}
+			/>
+			<AdvancedConfigPatchField patch={advancedConfigPatch} />
+		</ChannelDialog>
 	);
 }

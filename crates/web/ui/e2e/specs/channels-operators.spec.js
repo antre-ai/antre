@@ -63,16 +63,16 @@ function discordChannel(config) {
 async function openEditModal(page, channel) {
 	await installChannelMock(page, channel);
 	await expect(page.getByText("Test Discord", { exact: true })).toBeVisible({ timeout: 10_000 });
-	await page.locator('button[title="Edit test-bot"]').click();
+	await page.getByRole("button", { name: "Edit test-bot", exact: true }).click();
 	const modal = page.getByRole("dialog");
 	await expect(modal.getByText("Operators", { exact: true })).toBeVisible();
 	return modal;
 }
 
-// The tag list rendered by <AllowlistInput> for the Operators field. Scoping to
-// it keeps assertions off the Allowlist field above, which holds the same IDs.
+// The tags of the Operators field. Scoping to it keeps assertions off the
+// Allowlist field above, which holds the same IDs.
 function operatorsField(modal) {
-	return modal.locator("label", { hasText: "Operators" }).locator("xpath=following-sibling::div[1]");
+	return modal.getByTestId("operators-field");
 }
 
 // The Operators list decides who may use /sh and host-reaching tools, so the
@@ -85,15 +85,12 @@ test.describe("Channel operators", () => {
 
 		const modal = await openEditModal(page, discordChannel({ allowlist: ["owner-id"], operators: ["owner-id"] }));
 
-		// Existing operator renders as a tag. Each tag is a <span> holding the
-		// value plus a "×" remove button, so match on the tag rather than on
-		// text equal to the value alone.
 		const operators = operatorsField(modal);
 		await expect(operators.getByText("owner-id")).toBeVisible();
 		await expect(modal.getByTestId("operators-hint")).toContainText("Only these exact sender IDs");
 
 		// Add a second operator via the tag input.
-		const operatorsInput = operators.locator("input");
+		const operatorsInput = operators.getByRole("textbox");
 		await operatorsInput.fill("trusted-admin");
 		await operatorsInput.press("Enter");
 
@@ -158,8 +155,8 @@ test.describe("Sender approval role", () => {
 
 		const modal = await openApprovalDialog(page, { allowlist: [], operators: [] });
 
-		await expect(modal.getByTestId("approve-role-operator")).toHaveAttribute("data-selected", "true");
-		await expect(modal.getByTestId("approve-role-guest")).toHaveAttribute("data-selected", "false");
+		await expect(modal.getByTestId("approve-role-operator")).toBeChecked();
+		await expect(modal.getByTestId("approve-role-guest")).not.toBeChecked();
 		await expect(modal.getByTestId("approve-first-operator-hint")).toBeVisible();
 
 		// The operator grant must carry peer_id: operators match exact platform
@@ -183,8 +180,8 @@ test.describe("Sender approval role", () => {
 
 		const modal = await openApprovalDialog(page, { allowlist: [], operators: ["someone-else"] });
 
-		await expect(modal.getByTestId("approve-role-guest")).toHaveAttribute("data-selected", "true");
-		await expect(modal.getByTestId("approve-role-operator")).toHaveAttribute("data-selected", "false");
+		await expect(modal.getByTestId("approve-role-guest")).toBeChecked();
+		await expect(modal.getByTestId("approve-role-operator")).not.toBeChecked();
 		await expect(modal.getByTestId("approve-first-operator-hint")).toHaveCount(0);
 
 		await modal.getByRole("button", { name: "Approve", exact: true }).click();
@@ -200,7 +197,7 @@ test.describe("Policies in the edit dialog", () => {
 		await navigateAndWait(page, "/settings/channels");
 		await waitForWsConnected(page);
 		await installChannelMock(page, { account_id: "test-bot", name: "Test bot", status: "connected", ...channel });
-		await page.getByRole("button", { name: "Edit", exact: true }).click();
+		await page.getByRole("button", { name: "Edit test-bot", exact: true }).click();
 		return page.getByRole("dialog");
 	}
 
@@ -220,7 +217,7 @@ test.describe("Policies in the edit dialog", () => {
 		await modal.locator('select[data-field="dmPolicy"]').selectOption("disabled");
 		await modal.locator('select[data-field="groupPolicy"]').selectOption("disabled");
 		await modal.locator('select[data-field="mentionMode"]').selectOption("none");
-		await modal.getByPlaceholder("+15551234567").fill("+15550199");
+		await modal.getByLabel("Signal account", { exact: true }).fill("+15550199");
 
 		await expect(modal.locator('select[data-field="dmPolicy"]')).toHaveValue("disabled");
 		await expect(modal.locator('select[data-field="groupPolicy"]')).toHaveValue("disabled");
@@ -252,6 +249,42 @@ test.describe("Policies in the edit dialog", () => {
 			room_policy: "disabled",
 			auto_join: "off",
 			otp_cooldown_secs: 60,
+		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the server and the user of a Matrix channel are saved as typed", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const modal = await openEditDialog(page, {
+			type: "matrix",
+			config: { homeserver: "https://old.example.com", user_id: "@old:example.com", access_token: "t" },
+		});
+
+		await modal.getByLabel("Homeserver URL", { exact: true }).fill("https://new.example.com");
+		await modal.getByLabel("Matrix user ID (optional)", { exact: true }).fill("@new:example.com");
+
+		expect(await savedConfig(page, modal)).toMatchObject({
+			homeserver: "https://new.example.com",
+			user_id: "@new:example.com",
+			access_token: "t",
+		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the relays of a Nostr channel are saved as a list", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const modal = await openEditDialog(page, {
+			type: "nostr",
+			config: { secret_key: "k", relays: ["wss://one.example.com", "wss://two.example.com"] },
+		});
+
+		const relays = modal.locator('input[data-field="relays"]');
+		await expect(relays).toHaveValue("wss://one.example.com, wss://two.example.com");
+		await relays.fill("wss://one.example.com, wss://three.example.com,");
+
+		expect(await savedConfig(page, modal)).toMatchObject({
+			secret_key: "k",
+			relays: ["wss://one.example.com", "wss://three.example.com"],
 		});
 		expect(pageErrors).toEqual([]);
 	});

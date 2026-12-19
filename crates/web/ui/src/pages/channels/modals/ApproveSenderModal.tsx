@@ -12,9 +12,9 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect } from "preact/hooks";
 import { RichText } from "../../../components/RichText";
+import { ChoiceCards } from "../../../components/ui/ChoiceCards";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
-import { Modal } from "../../../ui";
 import {
 	loadChannels,
 	loadSenders,
@@ -22,42 +22,9 @@ import {
 	type SenderEntry,
 	selectedSenderChannel,
 } from "../../ChannelsPage";
+import { ChannelDialog } from "../ChannelDialog";
 
 type ApprovalRole = "guest" | "operator";
-
-// The prop is `value`, not `role`: a prop literally named `role` is read as the
-// ARIA role attribute by the a11y lint, and "guest"/"operator" are not roles in
-// that sense.
-function RoleOption(props: {
-	value: ApprovalRole;
-	selected: ApprovalRole;
-	title: string;
-	detail: string;
-	onSelect: (role: ApprovalRole) => void;
-}): VNode {
-	const isSelected = props.selected === props.value;
-	return (
-		<label
-			className={`backend-card ${isSelected ? "selected" : ""} block cursor-pointer p-3`}
-			data-testid={`approve-role-${props.value}`}
-			data-selected={isSelected ? "true" : "false"}
-		>
-			<div className="flex items-start gap-2">
-				<input
-					type="radio"
-					name="approve-role"
-					className="mt-1"
-					checked={isSelected}
-					onChange={() => props.onSelect(props.value)}
-				/>
-				<div className="min-w-0">
-					<div className="text-sm font-medium text-ink">{props.title}</div>
-					<div className="text-xs text-ink-muted">{props.detail}</div>
-				</div>
-			</div>
-		</label>
-	);
-}
 
 export function ApproveSenderModal(): VNode | null {
 	const sender: SenderEntry | null = pendingApproval.value;
@@ -118,53 +85,48 @@ export function ApproveSenderModal(): VNode | null {
 	}
 
 	return (
-		<Modal
-			show={true}
+		<ChannelDialog
+			open
 			onClose={close}
 			title={t("channels:approve.title", { name: sender.sender_name || sender.peer_id })}
-		>
-			<div className="flex flex-col gap-3">
-				<div className="text-xs text-ink-muted" data-testid="approve-sender-identity">
+			subtitle={
+				<span data-testid="approve-sender-identity">
 					{sender.username ? `@${String(sender.username).replace(/^@/, "")} · ` : ""}
 					{sender.peer_id}
-				</div>
-
-				<RoleOption
-					value="guest"
-					selected={role.value}
-					title={t("channels:senders.guest")}
-					detail={t("channels:approve.chatOnly")}
-					onSelect={(next) => {
-						role.value = next;
-					}}
-				/>
-				<RoleOption
-					value="operator"
-					selected={role.value}
-					title={t("channels:senders.operator")}
-					detail="Can run /sh and other commands on this machine, and read this instance's sessions and memory. This is equivalent to giving someone your terminal — grant it to yourself, or to someone you trust with the host."
-					onSelect={(next) => {
-						role.value = next;
-					}}
-				/>
-
-				{!hasOperators && (
-					<p className="text-xs text-ink-muted" data-testid="approve-first-operator-hint">
-						<RichText text={t("channels:senders.noOperators")} />
-					</p>
-				)}
-
-				{error.value && <div className="text-xs text-state-error">{error.value}</div>}
-
-				<div className="flex justify-end gap-2">
-					<button type="button" className="provider-btn provider-btn-secondary" onClick={close}>
-						{t("common:actions.cancel")}
-					</button>
-					<button type="button" className="provider-btn" disabled={saving.value} onClick={approve}>
-						{role.value === "operator" ? t("channels:senders.approveOperator") : t("channels:senders.approve")}
-					</button>
-				</div>
-			</div>
-		</Modal>
+				</span>
+			}
+			submitLabel={role.value === "operator" ? t("channels:senders.approveOperator") : t("channels:senders.approve")}
+			busy={saving.value}
+			error={error.value}
+			onSubmit={approve}
+		>
+			<ChoiceCards<ApprovalRole>
+				label={t("channels:approve.roleLabel")}
+				layout="list"
+				options={[
+					{
+						value: "guest",
+						title: t("channels:senders.guest"),
+						meta: t("channels:approve.chatOnly"),
+						"data-testid": "approve-role-guest",
+					},
+					{
+						value: "operator",
+						title: t("channels:senders.operator"),
+						meta: t("channels:approve.fullAccess"),
+						"data-testid": "approve-role-operator",
+					},
+				]}
+				value={role.value}
+				onChange={(next) => {
+					role.value = next;
+				}}
+			/>
+			{!hasOperators && (
+				<p className="text-xs text-ink-muted" data-testid="approve-first-operator-hint">
+					<RichText text={t("channels:senders.noOperators")} />
+				</p>
+			)}
+		</ChannelDialog>
 	);
 }

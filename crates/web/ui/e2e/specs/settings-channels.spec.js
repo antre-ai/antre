@@ -84,7 +84,8 @@ async function mockChannelsStatus(page, { channels, senders = [], allowRetryOwne
 					.poll(
 						async () => {
 							const cardCount = await page
-								.locator(".provider-card")
+								.getByRole("list", { name: "Channels", exact: true })
+								.getByRole("listitem")
 								.count()
 								.catch(() => 0);
 							const pageText = await page
@@ -199,16 +200,7 @@ test.describe("Settings channels", () => {
 		await page
 			.locator('textarea[data-field="advancedConfigPatch"]')
 			.fill('{"reply_to_message":true,"stream_mode":"off"}');
-		await page.evaluate(() => {
-			const submitButton = Array.from(document.querySelectorAll("[role='dialog'] button.provider-btn")).find(
-				(button) => button.textContent?.trim() === "Connect Matrix",
-			);
-			if (!(submitButton instanceof HTMLButtonElement)) {
-				throw new Error("visible Matrix submit button not found");
-			}
-			submitButton.scrollIntoView({ block: "nearest" });
-			submitButton.click();
-		});
+		await modal.getByRole("button", { name: "Connect Matrix", exact: true }).click();
 
 		await expect.poll(() => page.evaluate(() => window.__matrixSettingsAddRequest)).not.toBeNull();
 
@@ -279,26 +271,13 @@ test.describe("Settings channels", () => {
 		await modal.locator('input[data-field="userId"]').fill("@bot:example.com");
 		await modal.locator('input[data-field="credential"]').fill("correct horse battery staple");
 		await modal.locator('select[data-field="autoJoin"]').selectOption("allowlist");
-		const matrixDmAllowlistInput = modal
-			.getByText("DM allowlist (Matrix user IDs)", { exact: true })
-			.locator("xpath=following-sibling::div[1]//input");
-		const matrixRoomAllowlistInput = modal
-			.getByText("Room allowlist (room IDs or aliases)", { exact: true })
-			.locator("xpath=following-sibling::div[1]//input");
+		const matrixDmAllowlistInput = modal.getByLabel("DM allowlist (Matrix user IDs)", { exact: true });
+		const matrixRoomAllowlistInput = modal.getByLabel("Room allowlist (room IDs or aliases)", { exact: true });
 		await matrixDmAllowlistInput.fill("@alice:example.com");
 		await matrixDmAllowlistInput.press("Enter");
 		await matrixRoomAllowlistInput.fill("@ops:example.com");
 		await matrixRoomAllowlistInput.press("Enter");
-		await page.evaluate(() => {
-			const submitButton = Array.from(document.querySelectorAll("[role='dialog'] button.provider-btn")).find(
-				(button) => button.textContent?.trim() === "Connect Matrix",
-			);
-			if (!(submitButton instanceof HTMLButtonElement)) {
-				throw new Error("visible Matrix submit button not found");
-			}
-			submitButton.scrollIntoView({ block: "nearest" });
-			submitButton.click();
-		});
+		await modal.getByRole("button", { name: "Connect Matrix", exact: true }).click();
 
 		await expect.poll(() => page.evaluate(() => window.__matrixSettingsAddRequest)).not.toBeNull();
 
@@ -475,15 +454,14 @@ test.describe("Settings channels", () => {
 			"href",
 			"https://account.matrix.org/account/?action=org.matrix.cross_signing_reset",
 		);
-		await expect(approvalLink).toHaveClass(/provider-btn/);
-		await expect(approvalLink).not.toHaveClass(/provider-btn-secondary/);
 		const retryButton = page.getByRole("button", {
 			name: "Click here once you reset the account",
 			exact: true,
 		});
 		await expect(retryButton).toBeVisible();
-		const approvalNote = approvalLink.locator("xpath=../following-sibling::div[1]");
-		await expect(approvalNote).toContainText("Make sure the browser page is signed into @antre-testbot:matrix.org.");
+		await expect(
+			page.getByText("Make sure the browser page is signed into @antre-testbot:matrix.org.", { exact: true }),
+		).toBeVisible();
 		await retryButton.click();
 		await expect.poll(() => page.evaluate(() => window.__matrixOwnershipRetryRequest)).not.toBeNull();
 		const retryRequest = await page.evaluate(() => window.__matrixOwnershipRetryRequest);
@@ -528,12 +506,14 @@ test.describe("Settings channels", () => {
 
 		await expect(page.getByText("Matrix (antre-testbot)", { exact: true })).toBeVisible({ timeout: 10_000 });
 		await page.getByRole("tab", { name: /Senders/ }).click();
-		await expect.poll(() => page.locator(".senders-table tbody tr").count(), { timeout: 10_000 }).toBe(1);
+		const senderRows = page.getByRole("region", { name: "Senders", exact: true }).getByRole("row");
+		await expect(senderRows.filter({ hasText: "Alice" })).toHaveCount(1);
 		await expect(page.getByText("Alice", { exact: true })).toBeVisible();
 		await expect(page.getByText("@alice:matrix.org", { exact: true })).toBeVisible();
 		await expect(page.getByText("@@alice:matrix.org", { exact: true })).toHaveCount(0);
 		await expect(page.getByText("954502", { exact: true })).toBeVisible();
-		await expect(page.getByText("Approve", { exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Copy the code", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

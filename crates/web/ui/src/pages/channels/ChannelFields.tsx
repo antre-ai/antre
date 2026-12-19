@@ -1,144 +1,155 @@
 // ── Shared channel form components ────────────────────────────
 
 import type { Signal } from "@preact/signals";
-import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { ModelAccountSelect } from "../../components/AccountSelect";
+import { Disclosure } from "../../components/ui/Disclosure";
+import { TextField, type TextFieldProps } from "../../components/ui/Input";
+import { SelectField, type SelectFieldProps, type SelectOption } from "../../components/ui/Select";
+import { TagField, type TagFieldProps } from "../../components/ui/TagInput";
+import { TextAreaField } from "../../components/ui/Textarea";
 import { t } from "../../i18n";
 import { models as modelsSig } from "../../stores/model-store";
-import { targetValue } from "../../typed-events";
 import type { ChannelConfig } from "../ChannelsPage";
 
-// ── Advanced config patch field ──────────────────────────────
+// ── Fields that write in a signal ────────────────────────────
 
-interface AdvancedConfigPatchFieldProps {
-	value: string;
-	onInput: (value: string) => void;
-	currentConfig?: ChannelConfig | null;
+interface DraftFieldProps extends Omit<TextFieldProps, "value" | "onInput"> {
+	draft: Signal<string>;
+	/** After the draft changed. */
+	onEdit?: () => void;
 }
 
-export function AdvancedConfigPatchField({
-	value,
-	onInput,
-	currentConfig = null,
-}: AdvancedConfigPatchFieldProps): VNode {
+export function DraftField({ draft, onEdit, ...field }: DraftFieldProps): VNode {
 	return (
-		<details className="channel-card">
-			<summary className="cursor-pointer text-xs font-medium text-ink-strong">
-				{t("channels:form.advancedTitle")}
-			</summary>
-			<div className="mt-2 flex flex-col gap-3">
-				<div className="text-xs text-ink-muted">{t("channels:form.advancedHint")}</div>
-				{currentConfig && (
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted">{t("channels:form.storedConfig")}</label>
-						<textarea
-							className="channel-input min-h-[160px] font-code text-xs"
-							readOnly
-							value={prettyConfigJson(currentConfig)}
-						/>
-					</div>
-				)}
-				<div className="flex flex-col gap-1">
-					<label className="text-xs text-ink-muted">{t("channels:form.advancedLabel")}</label>
-					<textarea
-						data-field="advancedConfigPatch"
-						className="channel-input min-h-[140px] font-code text-xs"
-						value={value}
-						onInput={(e) => {
-							onInput(targetValue(e));
-						}}
-						placeholder='{"reply_to_message": true}'
-					/>
-				</div>
-			</div>
-		</details>
+		<TextField
+			{...field}
+			value={draft.value}
+			onInput={(value) => {
+				draft.value = value;
+				onEdit?.();
+			}}
+		/>
 	);
 }
 
-function prettyConfigJson(value: unknown): string {
-	try {
-		return JSON.stringify(value || {}, null, 2);
-	} catch (_error) {
-		return "{}";
-	}
+/** A token, a password or a key. Browsers offer their saved passwords in a field that does not say "new". */
+export function SecretField(props: DraftFieldProps): VNode {
+	return <DraftField mono autoComplete="new-password" autoCorrect="off" {...props} type="password" />;
 }
 
-// ── Tag-style allowlist input ────────────────────────────────
-
-interface AllowlistInputProps {
-	value: string[];
-	onChange: (items: string[]) => void;
-	preserveAt?: boolean;
-	placeholder?: string;
+interface ChoiceFieldProps extends Omit<SelectFieldProps, "value" | "onChange"> {
+	choice: Signal<string>;
 }
 
-export function AllowlistInput({ value, onChange, preserveAt, placeholder }: AllowlistInputProps): VNode {
-	const input = useSignal("");
-
-	function addTag(raw: string): void {
-		const tag = preserveAt ? raw.trim() : raw.trim().replace(/^@/, "");
-		if (tag && !value.includes(tag)) onChange([...value, tag]);
-		input.value = "";
-	}
-
-	function removeTag(tag: string): void {
-		onChange(value.filter((item) => item !== tag));
-	}
-
-	function onKeyDown(e: KeyboardEvent): void {
-		if ((e.key === "Enter" || e.key === ",") && !e.isComposing) {
-			e.preventDefault();
-			if (input.value.trim()) addTag(input.value);
-		} else if (e.key === "Backspace" && !input.value && value.length > 0) {
-			onChange(value.slice(0, -1));
-		}
-	}
-
+export function ChoiceField({ choice, ...field }: ChoiceFieldProps): VNode {
 	return (
-		<div
-			className="flex flex-wrap items-center gap-1.5 rounded border border-line bg-raised-2 px-2 py-1.5"
-			style={{ minHeight: "38px", cursor: "text" }}
-			onClick={(e) => (e.currentTarget as HTMLElement).querySelector("input")?.focus()}
-		>
-			{value.map((tag) => (
-				<span
-					key={tag}
-					className="inline-flex items-center gap-1 rounded-full bg-lake/10 px-2 py-0.5 text-xs text-lake"
-				>
-					{tag}
-					<button
-						type="button"
-						className="inline-flex items-center text-ink-muted hover:text-lake"
-						style={{
-							lineHeight: 1,
-							fontSize: "14px",
-							padding: 0,
-							background: "none",
-							border: "none",
-							cursor: "pointer",
-						}}
-						onClick={(e) => {
-							e.stopPropagation();
-							removeTag(tag);
-						}}
-					>
-						{"\u00d7"}
-					</button>
-				</span>
-			))}
-			<input
-				type="text"
-				value={input.value}
-				onInput={(e) => {
-					input.value = targetValue(e);
-				}}
-				onKeyDown={onKeyDown}
-				placeholder={value.length === 0 ? placeholder || t("channels:allowlistPlaceholder") : ""}
-				className="flex-1 bg-transparent text-ink text-sm outline-none border-none"
-				style={{ minWidth: "80px", padding: "2px 0", fontFamily: "var(--font-text)" }}
-			/>
-		</div>
+		<SelectField
+			{...field}
+			value={choice.value}
+			onChange={(value) => {
+				choice.value = value;
+			}}
+		/>
+	);
+}
+
+interface AllowlistFieldProps extends Omit<TagFieldProps, "values" | "onChange" | "normalize"> {
+	items: Signal<string[]>;
+	/** For ids that start with an @, such as those of Matrix. */
+	preserveAt?: boolean;
+}
+
+export function AllowlistField({ items, preserveAt, placeholder, ...field }: AllowlistFieldProps): VNode {
+	return (
+		<TagField
+			{...field}
+			values={items.value}
+			onChange={(values) => {
+				items.value = values;
+			}}
+			normalize={preserveAt ? undefined : (name) => name.replace(/^@/, "")}
+			placeholder={items.value.length === 0 ? (placeholder ?? t("channels:allowlistPlaceholder")) : undefined}
+		/>
+	);
+}
+
+// ── Policies ─────────────────────────────────────────────────
+
+interface PolicyFieldProps {
+	policy: Signal<string>;
+}
+
+interface DmPolicyFieldProps extends PolicyFieldProps {
+	/** For a channel whose owner is the bot, where anyone may write by default. */
+	openFirst?: boolean;
+}
+
+export function DmPolicyField({ policy, openFirst }: DmPolicyFieldProps): VNode {
+	const open: SelectOption = { value: "open", label: t("channels:form.dmPolicyOpen") };
+	const allowlist: SelectOption = { value: "allowlist", label: t("channels:form.dmPolicyAllowlist") };
+	return (
+		<ChoiceField
+			label={t("channels:form.dmPolicyLabel")}
+			data-field="dmPolicy"
+			choice={policy}
+			options={[
+				...(openFirst ? [open, allowlist] : [allowlist, open]),
+				{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
+			]}
+		/>
+	);
+}
+
+interface MentionModeFieldProps extends PolicyFieldProps {
+	/** The words of a service that does not speak of groups or of @mentions. */
+	label?: string;
+	mention?: string;
+	none?: string;
+	field?: string;
+}
+
+export function MentionModeField({
+	policy,
+	label = t("channels:form.mentionModeLabel"),
+	mention = t("channels:form.mentionModeMention"),
+	none = t("channels:form.mentionModeNone"),
+	field = "mentionMode",
+}: MentionModeFieldProps): VNode {
+	return (
+		<ChoiceField
+			label={label}
+			data-field={field}
+			choice={policy}
+			options={[
+				{ value: "mention", label: mention },
+				{ value: "always", label: t("channels:form.mentionModeAlways") },
+				{ value: "none", label: none },
+			]}
+		/>
+	);
+}
+
+// ── Model ────────────────────────────────────────────────────
+
+interface ChannelModelFieldProps {
+	model: Signal<string>;
+	account: Signal<string>;
+}
+
+export function ChannelModelField({ model, account }: ChannelModelFieldProps): VNode {
+	return (
+		<ModelAccountSelect
+			label={t("channels:form.defaultModelLabel")}
+			models={modelsSig.value}
+			model={model.value}
+			account={account.value}
+			onChange={(nextModel, nextAccount) => {
+				model.value = nextModel;
+				account.value = nextAccount;
+			}}
+			accountFieldId="channelAccount"
+		/>
 	);
 }
 
@@ -151,47 +162,72 @@ export function applyModelToConfig(config: ChannelConfig, model: string, account
 	if (account) config.account_id = account;
 }
 
+// ── Advanced config patch field ──────────────────────────────
+
+interface AdvancedConfigPatchFieldProps {
+	patch: Signal<string>;
+	currentConfig?: ChannelConfig | null;
+}
+
+export function AdvancedConfigPatchField({ patch, currentConfig = null }: AdvancedConfigPatchFieldProps): VNode {
+	return (
+		<Disclosure label={t("channels:form.advancedTitle")}>
+			<p className="text-xs text-ink-muted">{t("channels:form.advancedHint")}</p>
+			{currentConfig && (
+				<TextAreaField
+					label={t("channels:form.storedConfig")}
+					mono
+					rows={8}
+					readOnly
+					value={prettyConfigJson(currentConfig)}
+				/>
+			)}
+			<TextAreaField
+				label={t("channels:form.advancedLabel")}
+				data-field="advancedConfigPatch"
+				mono
+				rows={6}
+				value={patch.value}
+				onInput={(value) => {
+					patch.value = value;
+				}}
+				placeholder='{"reply_to_message": true}'
+			/>
+		</Disclosure>
+	);
+}
+
+function prettyConfigJson(value: unknown): string {
+	try {
+		return JSON.stringify(value || {}, null, 2);
+	} catch (_error) {
+		return "{}";
+	}
+}
+
 // ── Shared form fields ───────────────────────────────────────
 
 interface SharedChannelFieldsProps {
+	dmPolicy: Signal<string>;
+	mentionMode: Signal<string>;
 	addModel: Signal<string>;
 	addAccount: Signal<string>;
 	allowlistItems: Signal<string[]>;
 }
 
-export function SharedChannelFields({ addModel, addAccount, allowlistItems }: SharedChannelFieldsProps): VNode {
+export function SharedChannelFields({
+	dmPolicy,
+	mentionMode,
+	addModel,
+	addAccount,
+	allowlistItems,
+}: SharedChannelFieldsProps): VNode {
 	return (
 		<>
-			<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
-			<select data-field="dmPolicy" className="channel-select">
-				<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-				<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-				<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-			</select>
-			<label className="text-xs text-ink-muted">{t("channels:form.mentionModeLabel")}</label>
-			<select data-field="mentionMode" className="channel-select">
-				<option value="mention">{t("channels:form.mentionModeMention")}</option>
-				<option value="always">{t("channels:form.mentionModeAlways")}</option>
-				<option value="none">{t("channels:form.mentionModeNone")}</option>
-			</select>
-			<ModelAccountSelect
-				label={t("channels:form.defaultModelLabel")}
-				models={modelsSig.value}
-				model={addModel.value}
-				account={addAccount.value}
-				onChange={(model, account) => {
-					addModel.value = model;
-					addAccount.value = account;
-				}}
-				accountFieldId="channelAccount"
-			/>
-			<label className="text-xs text-ink-muted">{t("channels:form.dmAllowlistLabel")}</label>
-			<AllowlistInput
-				value={allowlistItems.value}
-				onChange={(v) => {
-					allowlistItems.value = v;
-				}}
-			/>
+			<DmPolicyField policy={dmPolicy} />
+			<MentionModeField policy={mentionMode} />
+			<ChannelModelField model={addModel} account={addAccount} />
+			<AllowlistField label={t("channels:form.dmAllowlistLabel")} items={allowlistItems} />
 		</>
 	);
 }

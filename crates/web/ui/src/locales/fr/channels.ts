@@ -9,7 +9,8 @@ export default {
 
 	// ── Channel card ────────────────────────────────────────
 	card: {
-		sessionInfo: "{{label}} ({{count}} messages)",
+		sessionInfo_one: "{{label}} ({{count}} message)",
+		sessionInfo_other: "{{label}} ({{count}} messages)",
 		removeConfirm: "Retirer {{name}} ?",
 	},
 
@@ -20,7 +21,7 @@ export default {
 
 	// ── Senders tab ─────────────────────────────────────────
 	senders: {
-		accountLabel: "Compte :",
+		accountLabel: "Compte",
 		noMessagesYet: "Aucun message reçu pour ce compte.",
 		colSender: "Expéditeur",
 		colUsername: "Nom d’utilisateur",
@@ -30,6 +31,7 @@ export default {
 		colAction: "Action",
 		otpCopied: "Code OTP copié",
 		otpPrefix: "OTP : ",
+		copyCode: "Copier le code",
 		allowed: "Autorisé",
 		denied: "Refusé",
 		approve: "Approuver",
@@ -47,7 +49,7 @@ export default {
 	// ── Add channel modal ───────────────────────────────────
 	add: {
 		helpHeading: "Créer un bot Telegram",
-		helpStep2: "2. Envoyez /newbot et suivez les instructions pour choisir un nom et un nom d’utilisateur",
+		helpStep2: "Envoyez /newbot et suivez les instructions pour choisir un nom et un nom d’utilisateur",
 		botUsernameLabel: "Nom d’utilisateur du bot",
 		botUsernamePlaceholder: "ex. mon_assistant_bot",
 		botTokenLabel: "Jeton du bot (fourni par @BotFather)",
@@ -58,7 +60,6 @@ export default {
 	// ── Edit channel modal ──────────────────────────────────
 	edit: {
 		saveChangesBtn: "Enregistrer les modifications",
-		appPasswordKeep: "App Password (facultatif : laissez vide pour garder l’actuel)",
 		streaming: "Diffusion",
 		streamEditLive: "Modification sur place (mises à jour en direct)",
 		replyStyle: "Style de réponse",
@@ -66,7 +67,6 @@ export default {
 		inThread: "Répondre dans le fil",
 		botName: "Nom du bot (pour la carte d’accueil)",
 		welcomeCard: "Carte d’accueil",
-		botTokenKeep: "Jeton du bot (facultatif : laissez vide pour garder l’actuel)",
 		slackEndpointHint:
 			"Utilisez le point de terminaison par défaut de Slack, sauf si vous passez par un proxy compatible Slack ou une passerelle de test.",
 		ackReactions: "Accuser réception par une réaction",
@@ -78,9 +78,8 @@ export default {
 		blockKit: "Rendu Block Kit enrichi",
 		blockKitHint:
 			"Afficher les réponses avec titres, séparateurs et blocs de code au lieu d’un message brut. Revient au texte simple quand les limites de Slack sont dépassées.",
-		secretKeyKeep: "Clé secrète (facultatif : laissez vide pour garder l’actuelle)",
 		signalAccount: "Compte Signal",
-		keepExisting: "(facultatif : laissez vide pour garder l’actuel)",
+		keepExisting: "Laissez vide pour garder la valeur actuelle.",
 		matrixPasswordNeeded:
 			"L’authentification par mot de passe est obligatoire pour les discussions Matrix chiffrées, car Antre a besoin de ses propres clés d’appareil.",
 		agent: "Agent",
@@ -156,6 +155,7 @@ export default {
 		passwordHelp:
 			"Utilisez le mot de passe du compte bot Matrix dédié. Ce mode est obligatoire pour les discussions Matrix chiffrées, car Antre doit créer et conserver ses propres clés d’appareil Matrix.",
 		tokenWhere: "Récupérez le jeton d’accès dans Element :",
+		tokenPath: "Paramètres -> Aide et À propos -> Avancé -> Jeton d’accès",
 		tokenNoEncryption:
 			"Le mode jeton d’accès ne prend pas en charge les discussions Matrix chiffrées, car Antre ne peut pas importer les clés de chiffrement privées de l’appareil existant.",
 		setupDocs: "Documentation de configuration Matrix",
@@ -215,10 +215,6 @@ export default {
 		deviceNotVerified: "Appareil pas encore vérifié par le propriétaire",
 		retryFailed: "Impossible de relancer la prise en main Matrix.",
 		retrying: "Nouvelle tentative de prise en main Matrix",
-		homeserverCopied: "Homeserver copié",
-		userIdCopied: "ID utilisateur Matrix copié",
-		deviceIdCopied: "ID d’appareil Matrix copié",
-		deviceNameCopied: "Nom d’appareil Matrix copié",
 		homeserverShort: "Homeserver",
 		userShort: "Utilisateur Matrix",
 		deviceId: "ID de l’appareil",
@@ -242,12 +238,12 @@ export default {
 		verifyHint:
 			"Envoyez <code>verify yes</code>, <code>verify no</code>, <code>verify show</code> ou <code>verify cancel</code> comme un message normal dans cette même discussion Matrix.",
 		stepOidc:
-			"2. OIDC est le mode par défaut : c’est le plus simple et il prend en charge les discussions Matrix chiffrées. Le mot de passe les prend aussi en charge. Le jeton d’accès ne convient qu’au trafic Matrix non chiffré",
+			"OIDC est le mode par défaut : c’est le plus simple et il prend en charge les discussions Matrix chiffrées. Le mot de passe les prend aussi en charge. Le jeton d’accès ne convient qu’au trafic Matrix non chiffré",
 		encryptedNeedsOidc: "Les discussions chiffrées exigent l’authentification OIDC ou par mot de passe",
 		authOidc: "OIDC (recommandé)",
-		userIdLabel: "ID utilisateur Matrix",
 		roomAllowlistShort: "Salons autorisés uniquement",
 		waitingOidc: "En attente d’OIDC…",
+		oidcTimedOut: "L’authentification OIDC a expiré. Réessayez.",
 		authOidcBtn: "S’authentifier avec OIDC",
 	},
 	whatsapp: {
@@ -269,9 +265,9 @@ export default {
 		pairingFailed: "Échec de l’appairage",
 		startFailed: "Impossible de démarrer l’appairage.",
 		qrRefresh: "Le QR code se renouvelle automatiquement. Gardez cette fenêtre ouverte.",
-		modalStep1: "1. Choisissez un ID de compte ci-dessous (le nom de votre choix)",
-		modalStep3: "3. Ouvrez WhatsApp sur votre téléphone > Réglages > Appareils connectés > Connecter un appareil",
-		modalStep4: "4. Scannez le QR code pour vous connecter",
+		modalStep1: "Choisissez un ID de compte ci-dessous (le nom de votre choix)",
+		modalStep3: "Ouvrez WhatsApp sur votre téléphone > Réglages > Appareils connectés > Connecter un appareil",
+		modalStep4: "Scannez le QR code pour vous connecter",
 	},
 	slack: {
 		botTokenRequired: "Le jeton du bot est obligatoire.",
@@ -348,6 +344,8 @@ export default {
 		localAddress: "Cette adresse semble locale. Les webhooks Teams ont besoin d’une URL HTTPS joignable publiquement.",
 		generateEndpoint: "Générer le point de terminaison",
 		endpointHint: "Point de terminaison de messagerie — collez-le dans la configuration du bot :",
+		endpointLabel: "Point de terminaison de messagerie",
+		endpointPaste: "Collez-le dans la configuration de votre bot.",
 		connect: "Connecter Teams",
 		appPasswordRequired: "L’App Password est obligatoire.",
 		endpointGenerated: "Point de terminaison Teams généré",
@@ -359,15 +357,14 @@ export default {
 		enableFunnelOr:
 			"Activez <strong>Tailscale Funnel</strong> dans Paramètres, ou utilisez <ngrok>ngrok</ngrok> / <cf>Cloudflare Tunnel</cf>.",
 		funnelActive: "Tailscale Funnel actif — joignable publiquement sur",
-		modalA2: "2. Cliquez sur <strong>+ New Bot</strong>, donnez-lui un nom, copiez le <strong>Bot ID</strong> (App ID)",
-		modalA3: "3. Dans <strong>Client secrets</strong>, ajoutez un secret et copiez sa valeur (App Password)",
-		modalB1: "1. <link>Créez un Azure Bot</link>, puis trouvez l’App ID dans Configuration",
-		modalB2: "2. Cliquez sur <strong>Manage Password</strong> → <strong>New client secret</strong> pour l’App Password",
+		modalA2: "Cliquez sur <strong>+ New Bot</strong>, donnez-lui un nom, copiez le <strong>Bot ID</strong> (App ID)",
+		modalA3: "Dans <strong>Client secrets</strong>, ajoutez un secret et copiez sa valeur (App Password)",
+		modalB1: "<link>Créez un Azure Bot</link>, puis trouvez l’App ID dans Configuration",
+		modalB2: "Cliquez sur <strong>Manage Password</strong> → <strong>New client secret</strong> pour l’App Password",
 		thenGenerate:
 			"Générez ensuite le point de terminaison ci-dessous et collez-le comme <strong>Messaging endpoint</strong> dans les réglages du bot.",
-		fullGuide: "Guide complet →",
+		fullGuide: "Guide complet",
 		bootstrap: "Préparer Teams",
-		copyEndpoint: "Copier le point de terminaison",
 		httpsLocal:
 			"Teams exige HTTPS. En développement local, utilisez <ngrok>ngrok</ngrok> ou <cf>Cloudflare Tunnel</cf>.",
 	},
@@ -392,7 +389,7 @@ export default {
 		channelPatterns: "Motifs de noms de salon (facultatif)",
 		channelPatternsHint:
 			"Un motif glob par ligne. Une fois renseigné, le bot ne répond que dans les salons correspondants (sans @mention). Le joker * est accepté. Ex. ticket-*, support-*.",
-		step3Plain: "3. Activez « Message Content Intent » dans Privileged Gateway Intents",
+		step3Plain: "Activez « Message Content Intent » dans Privileged Gateway Intents",
 		accountIdPlaceholder2: "ex. mon-bot-discord",
 		tokenPlaceholder: "Jeton du bot Discord",
 		patternPlaceholder: "ex. ticket-* (motifs glob, Entrée pour ajouter)",
@@ -436,6 +433,8 @@ export default {
 		intro:
 			"L’intégration Signal nécessite un démon <link>signal-cli</link> en marche avec JSON-RPC HTTP activé. Installez-le, enregistrez ou reliez votre compte Signal, puis lancez le démon :",
 		account: "Compte Signal (numéro de téléphone)",
+		accountPlaceholder: "ex. +33612345678",
+		daemonCommand: "Commande du démon",
 		daemonUrl: "URL du démon signal-cli",
 		groupPolicy: "Groupes",
 		groupOpen: "Ouvert (tout groupe)",
@@ -470,6 +469,9 @@ export default {
 	approve: {
 		title: "Approuver {{name}}",
 		chatOnly: "Peut discuter avec le bot. Aucun accès à cette machine.",
+		roleLabel: "Rôle",
+		fullAccess:
+			"Peut exécuter /sh et d’autres commandes sur cette machine, et lire les sessions et la mémoire de cette instance. C’est comme lui donner votre terminal : réservez ce rôle à vous-même ou à une personne de confiance.",
 	},
 	validation: {
 		accountRequired: "L’ID du compte est obligatoire.",
@@ -482,7 +484,6 @@ export default {
 		tailscaleError: "Erreur Tailscale : {{error}}",
 		appIdFirst: "Saisissez d’abord l’App ID ou l’ID du compte.",
 		publicUrl: "Saisissez une URL de base publique valide (par exemple https://bot.example.com).",
-		endpointCopied: "Point de terminaison de messagerie copié",
 		endpointCopiedShort: "Point de terminaison copié",
 	},
 };

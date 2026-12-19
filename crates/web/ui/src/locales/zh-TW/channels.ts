@@ -9,7 +9,8 @@ export default {
 
 	// ── Channel card ────────────────────────────────────────
 	card: {
-		sessionInfo: "{{label}}（{{count}} 則訊息）",
+		sessionInfo_one: "{{label}}（{{count}} 則訊息）",
+		sessionInfo_other: "{{label}}（{{count}} 則訊息）",
 		removeConfirm: "確定要移除 {{name}} 嗎？",
 	},
 
@@ -20,7 +21,7 @@ export default {
 
 	// ── Senders tab ─────────────────────────────────────────
 	senders: {
-		accountLabel: "帳號：",
+		accountLabel: "帳號",
 		noMessagesYet: "此帳號尚未收到任何訊息。",
 		colSender: "傳送者",
 		colUsername: "使用者名稱",
@@ -30,6 +31,7 @@ export default {
 		colAction: "操作",
 		otpCopied: "OTP 驗證碼已複製",
 		otpPrefix: "OTP:",
+		copyCode: "複製驗證碼",
 		allowed: "已允許",
 		denied: "已拒絕",
 		approve: "核准",
@@ -47,7 +49,7 @@ export default {
 	// ── Add channel modal ───────────────────────────────────
 	add: {
 		helpHeading: "如何建立 Telegram 機器人",
-		helpStep2: "2. 傳送 /newbot 並依提示選擇名稱與使用者名稱",
+		helpStep2: "傳送 /newbot 並依提示選擇名稱與使用者名稱",
 		botUsernameLabel: "機器人使用者名稱",
 		botUsernamePlaceholder: "例如 my_assistant_bot",
 		botTokenLabel: "機器人權杖（來自 @BotFather）",
@@ -58,7 +60,6 @@ export default {
 	// ── Edit channel modal ──────────────────────────────────
 	edit: {
 		saveChangesBtn: "儲存變更",
-		appPasswordKeep: "App Password（選填：留空則保留現有值）",
 		streaming: "串流",
 		streamEditLive: "原地編輯（即時更新）",
 		replyStyle: "回覆方式",
@@ -66,7 +67,6 @@ export default {
 		inThread: "在討論串中回覆",
 		botName: "機器人名稱（用於歡迎卡片）",
 		welcomeCard: "歡迎卡片",
-		botTokenKeep: "機器人權杖（選填：留空則保留現有值）",
 		slackEndpointHint: "除非使用相容 Slack 的代理或測試閘道，否則請使用 Slack 的預設端點。",
 		ackReactions: "用表情回應確認",
 		ackReactionsHint: "收到提及機器人的訊息（或私訊）時用 👀 回應，完成後用 ✅ 或 ❌ 回應。",
@@ -75,9 +75,8 @@ export default {
 			"允許使用者透過對訊息作出表情回應來操控機器人（例如用 ✅ 表示核准）。可在進階設定中透過 <code>reaction_trigger_emojis</code> 限制觸發的表情。",
 		blockKit: "豐富 Block Kit 轉譯",
 		blockKitHint: "使用標題、分隔線和程式碼區塊轉譯回覆，而不是單則純文字訊息。超出 Slack 限制時改用純文字。",
-		secretKeyKeep: "密鑰（選填：留空則保留現有值）",
 		signalAccount: "Signal 帳號",
-		keepExisting: "（選填：留空則保留現有值）",
+		keepExisting: "留空則保留現有值。",
 		matrixPasswordNeeded: "加密的 Matrix 聊天需要密碼驗證，因為 Antre 需要自己的 Matrix 裝置金鑰。",
 		agent: "代理",
 		defaultAgent: "（預設代理）",
@@ -147,6 +146,7 @@ export default {
 		passwordHelp:
 			"請使用專用 Matrix 機器人帳號的密碼。加密的 Matrix 聊天必須使用此模式，因為 Antre 需要建立並保存自己的 Matrix 裝置金鑰。",
 		tokenWhere: "在 Element 中取得存取權杖：",
+		tokenPath: "設定 -> 說明與關於 -> 進階 -> 存取權杖",
 		tokenNoEncryption: "存取權杖模式不支援加密的 Matrix 聊天，因為 Antre 無法匯入現有裝置的私密加密金鑰。",
 		setupDocs: "Matrix 設定文件",
 		deviceName: "裝置顯示名稱（選填）",
@@ -201,10 +201,6 @@ export default {
 		deviceNotVerified: "裝置尚未由擁有者驗證",
 		retryFailed: "無法重試 Matrix 接管設定。",
 		retrying: "正在重試 Matrix 接管設定",
-		homeserverCopied: "已複製 Homeserver",
-		userIdCopied: "已複製 Matrix 使用者 ID",
-		deviceIdCopied: "已複製 Matrix 裝置 ID",
-		deviceNameCopied: "已複製 Matrix 裝置名稱",
 		homeserverShort: "Homeserver",
 		userShort: "Matrix 使用者",
 		deviceId: "裝置 ID",
@@ -227,12 +223,12 @@ export default {
 		verifyHint:
 			"在同一個 Matrix 聊天中以一般訊息傳送 <code>verify yes</code>、<code>verify no</code>、<code>verify show</code> 或 <code>verify cancel</code>。",
 		stepOidc:
-			"2. 預設使用 OIDC，因為它最簡單且支援加密的 Matrix 聊天。密碼也支援加密。存取權杖驗證僅適用於未加密的 Matrix 通訊",
+			"預設使用 OIDC，因為它最簡單且支援加密的 Matrix 聊天。密碼也支援加密。存取權杖驗證僅適用於未加密的 Matrix 通訊",
 		encryptedNeedsOidc: "加密聊天需要 OIDC 或密碼驗證",
 		authOidc: "OIDC（推薦）",
-		userIdLabel: "Matrix 使用者 ID",
 		roomAllowlistShort: "僅限允許的房間",
 		waitingOidc: "正在等待 OIDC……",
+		oidcTimedOut: "OIDC 驗證逾時，請再試一次。",
 		authOidcBtn: "使用 OIDC 驗證",
 	},
 	whatsapp: {
@@ -253,9 +249,9 @@ export default {
 		pairingFailed: "配對失敗",
 		startFailed: "無法開始配對。",
 		qrRefresh: "QR 碼會自動更新，請保持此視窗開啟。",
-		modalStep1: "1. 在下方選擇一個帳號 ID（任意名稱）",
-		modalStep3: "3. 在手機上開啟 WhatsApp > 設定 > 已連結的裝置 > 連結裝置",
-		modalStep4: "4. 掃描 QR 碼完成連接",
+		modalStep1: "在下方選擇一個帳號 ID（任意名稱）",
+		modalStep3: "在手機上開啟 WhatsApp > 設定 > 已連結的裝置 > 連結裝置",
+		modalStep4: "掃描 QR 碼完成連接",
 	},
 	slack: {
 		botTokenRequired: "必須填寫機器人權杖。",
@@ -328,6 +324,8 @@ export default {
 		localAddress: "這看起來是本機位址。Teams webhook 需要可公開存取的 HTTPS URL。",
 		generateEndpoint: "產生端點",
 		endpointHint: "訊息端點——請將其貼到機器人設定中：",
+		endpointLabel: "訊息端點",
+		endpointPaste: "將它貼到機器人的設定中。",
 		connect: "連接 Teams",
 		appPasswordRequired: "必須填寫 App Password。",
 		endpointGenerated: "已產生 Teams 端點",
@@ -337,14 +335,13 @@ export default {
 		enableFunnelOr:
 			"在設定中啟用 <strong>Tailscale Funnel</strong>，或使用 <ngrok>ngrok</ngrok> / <cf>Cloudflare Tunnel</cf>。",
 		funnelActive: "Tailscale Funnel 已啟用——公開存取位址：",
-		modalA2: "2. 點擊 <strong>+ New Bot</strong>，命名後複製 <strong>Bot ID</strong>（App ID）",
-		modalA3: "3. 在 <strong>Client secrets</strong> 下新增密碼並複製其值（App Password）",
-		modalB1: "1. <link>建立 Azure Bot</link>，然後在 Configuration 中找到 App ID",
-		modalB2: "2. 點擊 <strong>Manage Password</strong> → <strong>New client secret</strong> 取得 App Password",
+		modalA2: "點擊 <strong>+ New Bot</strong>，命名後複製 <strong>Bot ID</strong>（App ID）",
+		modalA3: "在 <strong>Client secrets</strong> 下新增密碼並複製其值（App Password）",
+		modalB1: "<link>建立 Azure Bot</link>，然後在 Configuration 中找到 App ID",
+		modalB2: "點擊 <strong>Manage Password</strong> → <strong>New client secret</strong> 取得 App Password",
 		thenGenerate: "然後在下方產生端點，並將其貼到機器人設定中的 <strong>Messaging endpoint</strong>。",
-		fullGuide: "完整指南 →",
+		fullGuide: "完整指南",
 		bootstrap: "初始化 Teams",
-		copyEndpoint: "複製端點",
 		httpsLocal: "Teams 需要 HTTPS。本機開發可使用 <ngrok>ngrok</ngrok> 或 <cf>Cloudflare Tunnel</cf>。",
 	},
 	telegram: {
@@ -368,7 +365,7 @@ export default {
 		channelPatterns: "頻道名稱模式（選填）",
 		channelPatternsHint:
 			"每行一個 glob 模式。設定後，機器人只在符合的伺服器頻道中回覆（無需 @提及）。支援 * 萬用字元。例如 ticket-*、support-*。",
-		step3Plain: "3. 在 Privileged Gateway Intents 下啟用「Message Content Intent」",
+		step3Plain: "在 Privileged Gateway Intents 下啟用「Message Content Intent」",
 		accountIdPlaceholder2: "例如 my-discord-bot",
 		tokenPlaceholder: "Discord 機器人權杖",
 		patternPlaceholder: "例如 ticket-*（glob 模式，按 Enter 新增）",
@@ -409,6 +406,8 @@ export default {
 		intro:
 			"Signal 整合需要執行中的 <link>signal-cli</link> 常駐程式，並啟用 JSON-RPC HTTP。請安裝它，註冊或連結你的 Signal 帳號，然後啟動常駐程式：",
 		account: "Signal 帳號（電話號碼）",
+		accountPlaceholder: "例如 +15551234567",
+		daemonCommand: "常駐程式指令",
 		daemonUrl: "signal-cli 常駐程式 URL",
 		groupPolicy: "群組策略",
 		groupOpen: "開放（任何群組）",
@@ -442,6 +441,9 @@ export default {
 	approve: {
 		title: "核准 {{name}}",
 		chatOnly: "可以與機器人聊天，無權存取這台機器。",
+		roleLabel: "角色",
+		fullAccess:
+			"可以在這台機器上執行 /sh 和其他指令，並讀取此實例的工作階段和記憶。這相當於把你的終端機交給別人——請只授予你自己或你信任的人。",
 	},
 	validation: {
 		accountRequired: "帳號 ID 為必填。",
@@ -454,7 +456,6 @@ export default {
 		tailscaleError: "Tailscale 錯誤：{{error}}",
 		appIdFirst: "請先輸入 App ID 或帳號 ID。",
 		publicUrl: "請輸入有效的公用基礎 URL（例如 https://bot.example.com）。",
-		endpointCopied: "已複製訊息端點",
 		endpointCopiedShort: "已複製端點",
 	},
 };

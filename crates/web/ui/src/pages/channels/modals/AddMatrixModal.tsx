@@ -14,28 +14,41 @@ import {
 	matrixCredentialLabel,
 	matrixCredentialPlaceholder,
 	matrixEncryptionGuidance,
-	matrixOwnershipModeGuidance,
 	normalizeMatrixAuthMode,
 	normalizeMatrixOtpCooldown,
 	normalizeMatrixOwnershipMode,
 	parseChannelConfigPatch,
 	validateChannelFields,
 } from "../../../channel-utils";
-import { ModelAccountSelect } from "../../../components/AccountSelect";
+import { ExternalLink } from "../../../components/ui/ExternalLink";
+import { Notice } from "../../../components/ui/Notice";
+import { SelectField } from "../../../components/ui/Select";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
-import { models as modelsSig } from "../../../stores/model-store";
-import { targetChecked, targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal } from "../../../ui";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddMatrix } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig } from "../ChannelFields";
+import { ChannelDialog, GuideSteps } from "../ChannelDialog";
+import {
+	AdvancedConfigPatchField,
+	AllowlistField,
+	applyModelToConfig,
+	ChannelModelField,
+	DmPolicyField,
+	DraftField,
+	MentionModeField,
+	SecretField,
+} from "../ChannelFields";
+import { MatrixAutoJoinField, MatrixOwnershipField, MatrixPinFields, MatrixRoomPolicyField } from "../MatrixFields";
 
 export function AddMatrixModal(): VNode {
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const addModel = useSignal("");
 	const addAccount = useSignal("");
+	const dmPolicy = useSignal("allowlist");
+	const roomPolicy = useSignal("allowlist");
+	const mentionMode = useSignal("mention");
+	const autoJoin = useSignal("always");
 	const userAllowlistItems = useSignal<string[]>([]);
 	const roomAllowlistItems = useSignal<string[]>([]);
 	const homeserverDraft = useSignal(MATRIX_DEFAULT_HOMESERVER);
@@ -57,6 +70,10 @@ export function AddMatrixModal(): VNode {
 		}
 		addModel.value = "";
 		addAccount.value = "";
+		dmPolicy.value = "allowlist";
+		roomPolicy.value = "allowlist";
+		mentionMode.value = "mention";
+		autoJoin.value = "always";
 		userAllowlistItems.value = [];
 		roomAllowlistItems.value = [];
 		homeserverDraft.value = MATRIX_DEFAULT_HOMESERVER;
@@ -71,9 +88,7 @@ export function AddMatrixModal(): VNode {
 		oidcWaiting.value = false;
 	}
 
-	function onSubmit(e: Event): void {
-		e.preventDefault();
-		const form = (e.target as HTMLElement).closest(".channel-form") as HTMLElement;
+	function onSubmit(): void {
 		const authMode = normalizeMatrixAuthMode(authModeDraft.value);
 		const credential = credentialDraft.value.trim();
 		const homeserver = homeserverDraft.value.trim();
@@ -104,10 +119,10 @@ export function AddMatrixModal(): VNode {
 			const oidcConfig: ChannelConfig = {
 				homeserver,
 				ownership_mode: normalizeMatrixOwnershipMode(ownershipModeDraft.value),
-				dm_policy: (form.querySelector("[data-field=dmPolicy]") as HTMLSelectElement).value,
-				room_policy: (form.querySelector("[data-field=roomPolicy]") as HTMLSelectElement).value,
-				mention_mode: (form.querySelector("[data-field=mentionMode]") as HTMLSelectElement).value,
-				auto_join: (form.querySelector("[data-field=autoJoin]") as HTMLSelectElement).value,
+				dm_policy: dmPolicy.value,
+				room_policy: roomPolicy.value,
+				mention_mode: mentionMode.value,
+				auto_join: autoJoin.value,
 				user_allowlist: userAllowlistItems.value,
 				room_allowlist: roomAllowlistItems.value,
 				otp_self_approval: otpSelfApprovalDraft.value,
@@ -138,7 +153,7 @@ export function AddMatrixModal(): VNode {
 							clearInterval(oidcPollRef.current!);
 							oidcPollRef.current = null;
 							oidcWaiting.value = false;
-							error.value = "OIDC authentication timed out. Please try again.";
+							error.value = t("channels:matrix.oidcTimedOut");
 							return;
 						}
 						fetchChannelStatus().then((statusRes: unknown) => {
@@ -169,10 +184,10 @@ export function AddMatrixModal(): VNode {
 		const addConfig: ChannelConfig = {
 			homeserver,
 			ownership_mode: authMode === "password" ? normalizeMatrixOwnershipMode(ownershipModeDraft.value) : "user_managed",
-			dm_policy: (form.querySelector("[data-field=dmPolicy]") as HTMLSelectElement).value,
-			room_policy: (form.querySelector("[data-field=roomPolicy]") as HTMLSelectElement).value,
-			mention_mode: (form.querySelector("[data-field=mentionMode]") as HTMLSelectElement).value,
-			auto_join: (form.querySelector("[data-field=autoJoin]") as HTMLSelectElement).value,
+			dm_policy: dmPolicy.value,
+			room_policy: roomPolicy.value,
+			mention_mode: mentionMode.value,
+			auto_join: autoJoin.value,
 			user_allowlist: userAllowlistItems.value,
 			room_allowlist: roomAllowlistItems.value,
 			otp_self_approval: otpSelfApprovalDraft.value,
@@ -200,233 +215,116 @@ export function AddMatrixModal(): VNode {
 		});
 	}
 
+	const authMode = authModeDraft.value;
+	const submitLabel = saving.value
+		? t("common:status.connecting")
+		: oidcWaiting.value
+			? t("channels:matrix.waitingOidc")
+			: authMode === "oidc"
+				? t("channels:matrix.authOidcBtn")
+				: t("channels:matrix.connect");
+
 	return (
-		<Modal
-			show={showAddMatrix.value}
+		<ChannelDialog
+			open={showAddMatrix.value}
 			onClose={() => {
 				showAddMatrix.value = false;
 			}}
 			title={t("channels:matrix.connect")}
+			submitLabel={submitLabel}
+			busy={saving.value || oidcWaiting.value}
+			error={error.value}
+			onSubmit={onSubmit}
 		>
-			<div className="channel-form">
-				<div className="channel-card">
-					<div>
-						<span className="text-xs font-medium text-ink-strong">{t("channels:matrix.connectTitle")}</span>
-						<div className="text-xs text-ink-muted channel-help">
-							{t("channels:matrix.stepHomeserverBefore")} <span className="font-code">{MATRIX_DEFAULT_HOMESERVER}</span>{" "}
-							{t("channels:matrix.stepHomeserverAfter")}
-						</div>
-						<div className="text-xs text-ink-muted">{t("channels:matrix.stepOidc")}</div>
-						<div className="text-xs text-ink-muted">{t("channels:matrix.stepAccountId")}</div>
-					</div>
-				</div>
-				<div className="rounded-md border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-					<div className="font-medium text-emerald-800">{t("channels:matrix.encryptedNeedsOidc")}</div>
-					<div>{matrixEncryptionGuidance()}</div>
-				</div>
-				<ConnectionModeHint type={ChannelType.Matrix} />
-				<label className="text-xs text-ink-muted">{t("channels:matrix.homeserverLabel")}</label>
-				<input
-					data-field="homeserver"
-					type="text"
-					placeholder={MATRIX_DEFAULT_HOMESERVER}
-					value={homeserverDraft.value}
-					onInput={(e) => {
-						homeserverDraft.value = targetValue(e);
-					}}
-					className="channel-input"
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
+			<Notice tone="neutral" title={t("channels:matrix.connectTitle")}>
+				<GuideSteps
+					steps={[
+						`${t("channels:matrix.stepHomeserverBefore")} <code>${MATRIX_DEFAULT_HOMESERVER}</code> ${t("channels:matrix.stepHomeserverAfter")}`,
+						t("channels:matrix.stepOidc"),
+						t("channels:matrix.stepAccountId"),
+					]}
 				/>
-				<label className="text-xs text-ink-muted">{t("channels:matrix.authLabel")}</label>
-				<select
-					data-field="authMode"
-					className="channel-select"
-					value={authModeDraft.value}
-					onChange={(e) => {
-						authModeDraft.value = normalizeMatrixAuthMode(targetValue(e));
-					}}
-				>
-					<option value="oidc">{t("channels:matrix.authOidc")}</option>
-					<option value="password">{t("channels:matrix.authPassword")}</option>
-					<option value="access_token">{t("channels:matrix.authAccessToken")}</option>
-				</select>
-				<div className="text-xs text-ink-muted">{matrixAuthModeGuidance(authModeDraft.value)}</div>
-				{authModeDraft.value === "password" || authModeDraft.value === "oidc" ? (
-					<label className="flex items-start gap-2 rounded-md border border-line bg-raised-2 px-3 py-2">
-						<input
-							type="checkbox"
-							aria-label={t("channels:matrix.ownAccount")}
-							checked={normalizeMatrixOwnershipMode(ownershipModeDraft.value) === "antre_owned"}
-							onChange={(e) => {
-								ownershipModeDraft.value = targetChecked(e) ? "antre_owned" : "user_managed";
-							}}
-						/>
-						<span className="flex flex-col gap-1">
-							<span className="text-xs font-medium text-ink-strong">{t("channels:matrix.ownAccount")}</span>
-							<span className="text-xs text-ink-muted">
-								{matrixOwnershipModeGuidance(authModeDraft.value, ownershipModeDraft.value)}
-							</span>
-						</span>
-					</label>
-				) : (
-					<div className="text-xs text-ink-muted">
-						{matrixOwnershipModeGuidance(authModeDraft.value, "user_managed")}
-					</div>
-				)}
-				{authModeDraft.value !== "oidc" && (
-					<>
-						<label className="text-xs text-ink-muted">
-							{t("channels:matrix.userIdLabel")}
-							{authModeDraft.value === "password" ? " (required)" : " (optional)"}
-						</label>
-						<input
-							data-field="userId"
-							type="text"
-							placeholder="@bot:example.com"
-							value={userIdDraft.value}
-							onInput={(e) => {
-								userIdDraft.value = targetValue(e);
-							}}
-							className="channel-input"
-						/>
-						<label className="text-xs text-ink-muted">{matrixCredentialLabel(authModeDraft.value)}</label>
-						<input
-							data-field="credential"
-							type="password"
-							placeholder={matrixCredentialPlaceholder(authModeDraft.value)}
-							value={credentialDraft.value}
-							onInput={(e) => {
-								credentialDraft.value = targetValue(e);
-							}}
-							className="channel-input"
-							autoComplete="new-password"
-							autoCapitalize="none"
-							autoCorrect="off"
-							spellcheck={false}
-						/>
-						<div className="text-xs text-ink-muted">
-							{authModeDraft.value === "password" ? (
-								t("channels:matrix.passwordHelp")
-							) : (
-								<>
-									{t("channels:matrix.tokenWhere")}{" "}
-									<span className="font-code">Settings -&gt; Help & About -&gt; Advanced -&gt; Access Token</span>.{" "}
-									{t("channels:matrix.tokenNoEncryption")}
-								</>
-							)}{" "}
-							<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-lake underline">
-								{t("channels:matrix.setupDocs")}
-							</a>
-						</div>
-					</>
-				)}
-				<label className="text-xs text-ink-muted">{t("channels:matrix.deviceName")}</label>
-				<input
-					data-field="deviceDisplayName"
-					type="text"
-					placeholder="Antre Matrix Bot"
-					value={deviceDisplayNameDraft.value}
-					onInput={(e) => {
-						deviceDisplayNameDraft.value = targetValue(e);
-					}}
-					className="channel-input"
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
-				<select data-field="dmPolicy" className="channel-select">
-					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-				<label className="text-xs text-ink-muted">{t("channels:matrix.roomPolicy")}</label>
-				<select data-field="roomPolicy" className="channel-select">
-					<option value="allowlist">{t("channels:matrix.roomAllowlistShort")}</option>
-					<option value="open">{t("channels:matrix.roomOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-				<label className="text-xs text-ink-muted">{t("channels:matrix.mentionMode")}</label>
-				<select data-field="mentionMode" className="channel-select">
-					<option value="mention">{t("channels:matrix.mustMention")}</option>
-					<option value="always">{t("channels:form.mentionModeAlways")}</option>
-					<option value="none">{t("channels:matrix.neverInRooms")}</option>
-				</select>
-				<label className="text-xs text-ink-muted">{t("channels:matrix.autoJoin")}</label>
-				<select data-field="autoJoin" className="channel-select">
-					<option value="always">{t("channels:matrix.autoJoinAlways")}</option>
-					<option value="allowlist">{t("channels:matrix.autoJoinAllowlist")}</option>
-					<option value="off">{t("channels:matrix.autoJoinOff")}</option>
-				</select>
-				<label className="text-xs text-ink-muted">{t("channels:matrix.unknownDm")}</label>
-				<select
-					data-field="otpSelfApproval"
-					className="channel-select"
-					value={otpSelfApprovalDraft.value ? "on" : "off"}
-					onChange={(e) => {
-						otpSelfApprovalDraft.value = targetValue(e) !== "off";
-					}}
-				>
-					<option value="on">{t("channels:matrix.pinOn")}</option>
-					<option value="off">{t("channels:matrix.pinOff")}</option>
-				</select>
-				<label className="text-xs text-ink-muted">{t("channels:matrix.pinCooldown")}</label>
-				<input
-					data-field="otpCooldown"
-					type="number"
-					min={1}
-					step={1}
-					className="channel-input"
-					value={otpCooldownDraft.value}
-					onInput={(e) => {
-						otpCooldownDraft.value = targetValue(e);
-					}}
-				/>
-				<div className="text-xs text-ink-muted">{t("channels:matrix.pinHint")}</div>
-				<ModelAccountSelect
-					label={t("channels:form.defaultModelLabel")}
-					models={modelsSig.value}
-					model={addModel.value}
-					account={addAccount.value}
-					onChange={(model, account) => {
-						addModel.value = model;
-						addAccount.value = account;
-					}}
-					accountFieldId="channelAccount"
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:matrix.dmAllowlist")}</label>
-				<AllowlistInput
-					value={userAllowlistItems.value}
-					preserveAt={true}
-					onChange={(items) => {
-						userAllowlistItems.value = items;
-					}}
-				/>
-				<label className="text-xs text-ink-muted">{t("channels:matrix.roomAllowlist")}</label>
-				<AllowlistInput
-					value={roomAllowlistItems.value}
-					preserveAt={true}
-					onChange={(items) => {
-						roomAllowlistItems.value = items;
-					}}
-				/>
-				<AdvancedConfigPatchField
-					value={advancedConfigPatch.value}
-					onInput={(value) => {
-						advancedConfigPatch.value = value;
-					}}
-				/>
-				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
-				<button className="provider-btn" onClick={onSubmit} disabled={saving.value || oidcWaiting.value}>
-					{saving.value
-						? t("common:status.connecting")
-						: oidcWaiting.value
-							? t("channels:matrix.waitingOidc")
-							: authModeDraft.value === "oidc"
-								? t("channels:matrix.authOidcBtn")
-								: t("channels:matrix.connect")}
-				</button>
-			</div>
-		</Modal>
+			</Notice>
+			<Notice tone="info" title={t("channels:matrix.encryptedNeedsOidc")}>
+				{matrixEncryptionGuidance()}
+			</Notice>
+			<ConnectionModeHint type={ChannelType.Matrix} />
+			<DraftField
+				label={t("channels:matrix.homeserverLabel")}
+				data-field="homeserver"
+				mono
+				autoComplete="off"
+				autoCapitalize="none"
+				autoCorrect="off"
+				spellcheck={false}
+				placeholder={MATRIX_DEFAULT_HOMESERVER}
+				draft={homeserverDraft}
+			/>
+			<SelectField
+				label={t("channels:matrix.authLabel")}
+				hint={matrixAuthModeGuidance(authMode)}
+				data-field="authMode"
+				value={authMode}
+				onChange={(mode) => {
+					authModeDraft.value = normalizeMatrixAuthMode(mode);
+				}}
+				options={[
+					{ value: "oidc", label: t("channels:matrix.authOidc") },
+					{ value: "password", label: t("channels:matrix.authPassword") },
+					{ value: "access_token", label: t("channels:matrix.authAccessToken") },
+				]}
+			/>
+			<MatrixOwnershipField authMode={authMode} ownership={ownershipModeDraft} />
+			{authMode !== "oidc" && (
+				<>
+					<DraftField
+						label={t(authMode === "password" ? "channels:matrix.userIdRequired" : "channels:matrix.userIdOptional")}
+						data-field="userId"
+						placeholder="@bot:example.com"
+						draft={userIdDraft}
+					/>
+					<SecretField
+						label={matrixCredentialLabel(authMode)}
+						hint={
+							<>
+								{authMode === "password" ? (
+									t("channels:matrix.passwordHelp")
+								) : (
+									<>
+										{t("channels:matrix.tokenWhere")}{" "}
+										<span className="font-code">{t("channels:matrix.tokenPath")}</span>.{" "}
+										{t("channels:matrix.tokenNoEncryption")}
+									</>
+								)}{" "}
+								<ExternalLink href={MATRIX_DOCS_URL}>{t("channels:matrix.setupDocs")}</ExternalLink>
+							</>
+						}
+						data-field="credential"
+						placeholder={matrixCredentialPlaceholder(authMode)}
+						draft={credentialDraft}
+					/>
+				</>
+			)}
+			<DraftField
+				label={t("channels:matrix.deviceName")}
+				data-field="deviceDisplayName"
+				placeholder="Antre Matrix Bot"
+				draft={deviceDisplayNameDraft}
+			/>
+			<DmPolicyField policy={dmPolicy} />
+			<MatrixRoomPolicyField policy={roomPolicy} />
+			<MentionModeField
+				policy={mentionMode}
+				label={t("channels:matrix.mentionMode")}
+				mention={t("channels:matrix.mustMention")}
+				none={t("channels:matrix.neverInRooms")}
+			/>
+			<MatrixAutoJoinField policy={autoJoin} />
+			<MatrixPinFields selfApproval={otpSelfApprovalDraft} cooldown={otpCooldownDraft} />
+			<ChannelModelField model={addModel} account={addAccount} />
+			<AllowlistField label={t("channels:matrix.dmAllowlist")} items={userAllowlistItems} preserveAt />
+			<AllowlistField label={t("channels:matrix.roomAllowlist")} items={roomAllowlistItems} preserveAt />
+			<AdvancedConfigPatchField patch={advancedConfigPatch} />
+		</ChannelDialog>
 	);
 }

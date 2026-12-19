@@ -4,19 +4,29 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
-import { RichText } from "../../../components/RichText";
+import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal } from "../../../ui";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddSlack } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig, SharedChannelFields } from "../ChannelFields";
+import { ChannelDialog, GuideSteps } from "../ChannelDialog";
+import {
+	AdvancedConfigPatchField,
+	AllowlistField,
+	applyModelToConfig,
+	ChoiceField,
+	DraftField,
+	SecretField,
+	SharedChannelFields,
+} from "../ChannelFields";
 
 export function AddSlackModal(): VNode {
 	const error = useSignal("");
 	const saving = useSignal(false);
 	const addModel = useSignal("");
 	const addAccount = useSignal("");
+	const dmPolicy = useSignal("allowlist");
+	const groupPolicy = useSignal("open");
+	const mentionMode = useSignal("mention");
 	const allowlistItems = useSignal<string[]>([]);
 	const channelAllowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
@@ -28,9 +38,7 @@ export function AddSlackModal(): VNode {
 	const streamMode = useSignal("edit_in_place");
 	const advancedConfigPatch = useSignal("");
 
-	function onSubmit(e: Event): void {
-		e.preventDefault();
-		const form = (e.target as HTMLElement).closest(".channel-form") as HTMLElement;
+	function onSubmit(): void {
 		const accountId = accountDraft.value.trim();
 		const botToken = botTokenDraft.value.trim();
 		if (!accountId) {
@@ -60,9 +68,9 @@ export function AddSlackModal(): VNode {
 			bot_token: botToken,
 			app_token: appTokenDraft.value.trim(),
 			connection_mode: connectionMode.value,
-			dm_policy: (form.querySelector("[data-field=dmPolicy]") as HTMLSelectElement).value,
-			group_policy: (form.querySelector("[data-field=groupPolicy]") as HTMLSelectElement)?.value || "open",
-			mention_mode: (form.querySelector("[data-field=mentionMode]") as HTMLSelectElement).value,
+			dm_policy: dmPolicy.value,
+			group_policy: groupPolicy.value,
+			mention_mode: mentionMode.value,
 			allowlist: allowlistItems.value,
 			channel_allowlist: channelAllowlistItems.value,
 			stream_mode: streamMode.value,
@@ -86,6 +94,9 @@ export function AddSlackModal(): VNode {
 				showAddSlack.value = false;
 				addModel.value = "";
 				addAccount.value = "";
+				dmPolicy.value = "allowlist";
+				groupPolicy.value = "open";
+				mentionMode.value = "mention";
 				allowlistItems.value = [];
 				channelAllowlistItems.value = [];
 				accountDraft.value = "";
@@ -104,233 +115,113 @@ export function AddSlackModal(): VNode {
 	}
 
 	return (
-		<Modal
-			show={showAddSlack.value}
+		<ChannelDialog
+			open={showAddSlack.value}
 			onClose={() => {
 				showAddSlack.value = false;
 			}}
 			title={t("channels:slack.connect")}
+			submitLabel={saving.value ? t("common:status.connecting") : t("channels:slack.connect")}
+			busy={saving.value}
+			error={error.value}
+			onSubmit={onSubmit}
 		>
-			<div className="channel-form">
-				<div className="channel-card" data-testid="slack-setup-guide">
-					<div>
-						<span className="text-xs font-medium text-ink-strong">{t("channels:slack.guideTitle")}</span>
-						<div className="text-xs text-ink-muted channel-help">
-							<RichText
-								text={t("channels:slack.guide1")}
-								tags={{
-									link: (children, key) => (
-										<a
-											key={key}
-											href="https://api.slack.com/apps"
-											target="_blank"
-											className="text-lake underline"
-											rel="noopener"
-										>
-											{children}
-										</a>
-									),
-								}}
-							/>
-						</div>
-						<div className="text-xs text-ink-muted">
-							<RichText
-								text={t("channels:slack.guide2")}
-								tags={{
-									code: (children, key) => (
-										<code key={key} className="text-lake">
-											{children}
-										</code>
-									),
-								}}
-							/>
-						</div>
-						<div className="text-xs text-ink-muted">
-							<RichText
-								text={t("channels:slack.guide3")}
-								tags={{
-									code: (children, key) => (
-										<code key={key} className="text-lake">
-											{children}
-										</code>
-									),
-								}}
-							/>
-						</div>
-						<div className="text-xs text-ink-muted">
-							<RichText
-								text={t("channels:slack.guide4")}
-								tags={{
-									code: (children, key) => (
-										<code key={key} className="text-lake">
-											{children}
-										</code>
-									),
-								}}
-							/>
-						</div>
-						<div className="text-xs text-ink-muted">{t("channels:slack.guide5")}</div>
-						<div className="text-xs text-ink-muted">
-							<RichText
-								text={t("channels:slack.guide6")}
-								tags={{
-									code: (children, key) => (
-										<code key={key} className="text-lake">
-											{children}
-										</code>
-									),
-								}}
-							/>
-						</div>
-						<div className="text-xs text-ink-muted">
-							<RichText
-								text={t("channels:slack.guide7")}
-								tags={{
-									code: (children, key) => (
-										<code key={key} className="text-lake">
-											{children}
-										</code>
-									),
-								}}
-							/>
-						</div>
-					</div>
-				</div>
-				<ConnectionModeHint type={ChannelType.Slack} />
-				<label className="text-xs text-ink-muted">{t("channels:form.accountId")}</label>
-				<input
-					data-field="accountId"
-					type="text"
-					placeholder={t("channels:slack.accountIdPlaceholder")}
-					value={accountDraft.value}
-					onInput={(e) => {
-						accountDraft.value = targetValue(e);
-					}}
-					className="channel-input"
+			<Notice tone="neutral" title={t("channels:slack.guideTitle")} data-testid="slack-setup-guide">
+				<GuideSteps
+					steps={[
+						{ text: t("channels:slack.guide1"), links: { link: "https://api.slack.com/apps" } },
+						t("channels:slack.guide2"),
+						t("channels:slack.guide3"),
+						t("channels:slack.guide4"),
+						t("channels:slack.guide5"),
+						t("channels:slack.guide6"),
+						t("channels:slack.guide7"),
+					]}
 				/>
-				<label className="text-xs text-ink-muted">{t("channels:slack.botToken")}</label>
-				<input
-					data-field="botToken"
-					type="password"
-					placeholder="xoxb-..."
-					className="channel-input"
-					value={botTokenDraft.value}
-					onInput={(e) => {
-						botTokenDraft.value = targetValue(e);
-					}}
-					autoComplete="new-password"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
+			</Notice>
+			<ConnectionModeHint type={ChannelType.Slack} />
+			<DraftField
+				label={t("channels:form.accountId")}
+				data-field="accountId"
+				placeholder={t("channels:slack.accountIdPlaceholder")}
+				draft={accountDraft}
+			/>
+			<SecretField
+				label={t("channels:slack.botToken")}
+				data-field="botToken"
+				placeholder="xoxb-..."
+				draft={botTokenDraft}
+			/>
+			<ChoiceField
+				label={t("channels:slack.connectionMode")}
+				data-field="connectionMode"
+				choice={connectionMode}
+				options={[
+					{ value: "socket_mode", label: t("channels:slack.socketMode") },
+					{ value: "events_api", label: t("channels:slack.eventsApi") },
+				]}
+			/>
+			{connectionMode.value === "socket_mode" && (
+				<SecretField
+					key="appToken"
+					label={t("channels:slack.appToken")}
+					data-field="appToken"
+					placeholder="xapp-..."
+					draft={appTokenDraft}
 				/>
-				<label className="text-xs text-ink-muted">{t("channels:slack.connectionMode")}</label>
-				<select
-					data-field="connectionMode"
-					className="channel-select"
-					value={connectionMode.value}
-					onChange={(e) => {
-						connectionMode.value = targetValue(e);
-					}}
-				>
-					<option value="socket_mode">{t("channels:slack.socketMode")}</option>
-					<option value="events_api">{t("channels:slack.eventsApi")}</option>
-				</select>
-				{connectionMode.value === "socket_mode" && (
-					<>
-						<label className="text-xs text-ink-muted">{t("channels:slack.appToken")}</label>
-						<input
-							data-field="appToken"
-							type="password"
-							placeholder="xapp-..."
-							className="channel-input"
-							value={appTokenDraft.value}
-							onInput={(e) => {
-								appTokenDraft.value = targetValue(e);
-							}}
-							autoComplete="new-password"
-							autoCapitalize="none"
-							autoCorrect="off"
-							spellcheck={false}
-						/>
-					</>
-				)}
-				{connectionMode.value === "events_api" && (
-					<>
-						<label className="text-xs text-ink-muted">{t("channels:slack.signingSecret")}</label>
-						<input
-							data-field="signingSecret"
-							type="password"
-							placeholder={t("channels:slack.signingSecretPlaceholder")}
-							className="channel-input"
-							value={signingSecretDraft.value}
-							onInput={(e) => {
-								signingSecretDraft.value = targetValue(e);
-							}}
-							autoComplete="new-password"
-							autoCapitalize="none"
-							autoCorrect="off"
-							spellcheck={false}
-						/>
-					</>
-				)}
-				<label className="text-xs text-ink-muted">{t("channels:slack.apiBaseUrl")}</label>
-				<input
-					data-field="apiBaseUrl"
-					type="url"
-					placeholder="https://slack.com/api"
-					className="channel-input"
-					value={apiBaseUrlDraft.value}
-					onInput={(e) => {
-						apiBaseUrlDraft.value = targetValue(e);
-					}}
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
+			)}
+			{connectionMode.value === "events_api" && (
+				<SecretField
+					key="signingSecret"
+					label={t("channels:slack.signingSecret")}
+					data-field="signingSecret"
+					placeholder={t("channels:slack.signingSecretPlaceholder")}
+					draft={signingSecretDraft}
 				/>
-				<div className="text-xs text-ink-muted -mt-2">{t("channels:slack.apiBaseUrlHint")}</div>
-				<label className="text-xs text-ink-muted" htmlFor="slack-stream-mode">
-					{t("channels:slack.streaming")}
-				</label>
-				<select
-					id="slack-stream-mode"
-					className="channel-select"
-					value={streamMode.value}
-					onChange={(e) => {
-						streamMode.value = targetValue(e);
-					}}
-					aria-label={t("channels:slack.streaming")}
-				>
-					<option value="edit_in_place">{t("channels:slack.streamEdit")}</option>
-					<option value="native">{t("channels:slack.streamNative")}</option>
-					<option value="off">{t("channels:slack.streamOff")}</option>
-				</select>
-				<div className="text-xs text-ink-muted -mt-2">{t("channels:slack.nativeStreamingHint")}</div>
-				<label className="text-xs text-ink-muted">{t("channels:slack.groupPolicy")}</label>
-				<select data-field="groupPolicy" className="channel-select">
-					<option value="open">{t("channels:slack.groupOpen")}</option>
-					<option value="allowlist">{t("channels:slack.groupAllowlist")}</option>
-					<option value="disabled">{t("channels:slack.groupDisabled")}</option>
-				</select>
-				<SharedChannelFields addModel={addModel} addAccount={addAccount} allowlistItems={allowlistItems} />
-				<label className="text-xs text-ink-muted">{t("channels:slack.channelAllowlist")}</label>
-				<AllowlistInput
-					value={channelAllowlistItems.value}
-					onChange={(items) => {
-						channelAllowlistItems.value = items;
-					}}
-				/>
-				<AdvancedConfigPatchField
-					value={advancedConfigPatch.value}
-					onInput={(value) => {
-						advancedConfigPatch.value = value;
-					}}
-				/>
-				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
-				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
-					{saving.value ? t("common:status.connecting") : t("channels:slack.connect")}
-				</button>
-			</div>
-		</Modal>
+			)}
+			<DraftField
+				label={t("channels:slack.apiBaseUrl")}
+				hint={t("channels:slack.apiBaseUrlHint")}
+				data-field="apiBaseUrl"
+				type="url"
+				mono
+				autoComplete="off"
+				autoCapitalize="none"
+				autoCorrect="off"
+				spellcheck={false}
+				placeholder="https://slack.com/api"
+				draft={apiBaseUrlDraft}
+			/>
+			<ChoiceField
+				id="slack-stream-mode"
+				label={t("channels:slack.streaming")}
+				hint={t("channels:slack.nativeStreamingHint")}
+				choice={streamMode}
+				options={[
+					{ value: "edit_in_place", label: t("channels:slack.streamEdit") },
+					{ value: "native", label: t("channels:slack.streamNative") },
+					{ value: "off", label: t("channels:slack.streamOff") },
+				]}
+			/>
+			<ChoiceField
+				label={t("channels:slack.groupPolicy")}
+				data-field="groupPolicy"
+				choice={groupPolicy}
+				options={[
+					{ value: "open", label: t("channels:slack.groupOpen") },
+					{ value: "allowlist", label: t("channels:slack.groupAllowlist") },
+					{ value: "disabled", label: t("channels:slack.groupDisabled") },
+				]}
+			/>
+			<SharedChannelFields
+				dmPolicy={dmPolicy}
+				mentionMode={mentionMode}
+				addModel={addModel}
+				addAccount={addAccount}
+				allowlistItems={allowlistItems}
+			/>
+			<AllowlistField label={t("channels:slack.channelAllowlist")} items={channelAllowlistItems} />
+			<AdvancedConfigPatchField patch={advancedConfigPatch} />
+		</ChannelDialog>
 	);
 }

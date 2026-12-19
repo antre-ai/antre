@@ -5,13 +5,13 @@ import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { addChannel, parseChannelConfigPatch } from "../../../channel-utils";
-import { ModelAccountSelect } from "../../../components/AccountSelect";
+import { Dialog } from "../../../components/ui/Dialog";
+import { FormMessage, Notice } from "../../../components/ui/Notice";
+import { Loading } from "../../../components/ui/States";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
-import { models as modelsSig } from "../../../stores/model-store";
-import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal, showToast } from "../../../ui";
+import { showToast } from "../../../ui";
 import {
 	type Channel,
 	type ChannelConfig,
@@ -23,7 +23,15 @@ import {
 	waQrData,
 	waQrSvg,
 } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig } from "../ChannelFields";
+import { ChannelDialog, GuideSteps } from "../ChannelDialog";
+import {
+	AdvancedConfigPatchField,
+	AllowlistField,
+	applyModelToConfig,
+	ChannelModelField,
+	DmPolicyField,
+	DraftField,
+} from "../ChannelFields";
 
 // ── QR code display (WhatsApp pairing) ───────────────────────
 
@@ -52,42 +60,18 @@ function QrCodeDisplay({ data, svg }: QrCodeDisplayProps): VNode {
 		};
 	}, [svg]);
 
-	if (!data)
-		return (
-			<div className="flex items-center justify-center p-8 text-ink-muted text-sm">
-				{t("channels:whatsapp.waitingQr")}
-			</div>
-		);
+	if (!data) return <Loading block label={t("channels:whatsapp.waitingQr")} />;
 
 	return (
-		<div className="flex flex-col items-center gap-3 p-4">
-			<div
-				className="rounded-corner-l bg-white p-3"
-				style={{ width: "200px", height: "200px", display: "flex", alignItems: "center", justifyContent: "center" }}
-			>
-				{svgUrl ? (
-					<img
-						src={svgUrl}
-						alt={t("channels:whatsapp.qrAlt")}
-						style={{ width: "100%", height: "100%", display: "block" }}
-					/>
-				) : (
-					<div className="text-center text-xs text-gray-600">
-						<div
-							style={{
-								fontFamily: "monospace",
-								fontSize: "9px",
-								wordBreak: "break-all",
-								maxHeight: "180px",
-								overflow: "hidden",
-							}}
-						>
-							{data.substring(0, 200)}
-						</div>
-					</div>
-				)}
-			</div>
-			<div className="text-xs text-ink-muted text-center">{t("channels:whatsapp.scanHint")}</div>
+		<div className="flex flex-col items-center gap-3">
+			{svgUrl ? (
+				<img className="channel-qr" src={svgUrl} alt={t("channels:whatsapp.qrAlt")} />
+			) : (
+				<code className="block max-h-44 overflow-hidden break-all font-code text-xs text-ink-muted">
+					{data.substring(0, 200)}
+				</code>
+			)}
+			<p className="text-center text-sm text-ink-muted">{t("channels:whatsapp.scanHint")}</p>
 		</div>
 	);
 }
@@ -98,15 +82,14 @@ export function AddWhatsAppModal(): VNode {
 	const addModel = useSignal("");
 	const addAccount = useSignal("");
 	const pairingStarted = useSignal(false);
+	const dmPolicy = useSignal("open");
 	const allowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
 	const advancedConfigPatch = useSignal("");
 	const qrPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-	function onStartPairing(e: Event): void {
-		e.preventDefault();
+	function onStartPairing(): void {
 		const accountId = accountDraft.value.trim() || "main";
-		const form = (e.target as HTMLElement).closest(".channel-form") as HTMLElement;
 		const advancedPatch = parseChannelConfigPatch(advancedConfigPatch.value);
 		if (!advancedPatch.ok) {
 			error.value = advancedPatch.error;
@@ -120,7 +103,7 @@ export function AddWhatsAppModal(): VNode {
 		waPairingAccountId.value = accountId;
 
 		const addConfig: ChannelConfig = {
-			dm_policy: (form.querySelector("[data-field=dmPolicy]") as HTMLSelectElement)?.value || "open",
+			dm_policy: dmPolicy.value,
 			allowlist: allowlistItems.value,
 		};
 		applyModelToConfig(addConfig, addModel.value, addAccount.value);
@@ -176,88 +159,56 @@ export function AddWhatsAppModal(): VNode {
 		waQrSvg.value = null;
 		waPairingError.value = null;
 		waPairingAccountId.value = null;
+		dmPolicy.value = "open";
 		allowlistItems.value = [];
 		accountDraft.value = "";
 		advancedConfigPatch.value = "";
 		loadChannels();
 	}
 
-	return (
-		<Modal show={showAddWhatsApp.value} onClose={onClose} title={t("channels:page.connectWhatsApp")}>
-			<div className="channel-form">
-				{pairingStarted.value ? (
-					<div className="flex flex-col items-center gap-4">
-						{waPairingError.value ? (
-							<div className="text-sm text-state-error">{waPairingError.value}</div>
-						) : (
-							<QrCodeDisplay data={waQrData.value} svg={waQrSvg.value} />
-						)}
-						<div className="text-xs text-ink-muted">
-							{t("channels:whatsapp.qrRefresh")}
-							<br />
-							{t("channels:whatsapp.onlyNew")}
-						</div>
-					</div>
+	if (pairingStarted.value) {
+		return (
+			<Dialog open={showAddWhatsApp.value} onClose={onClose} title={t("channels:page.connectWhatsApp")}>
+				{waPairingError.value ? (
+					<FormMessage error={waPairingError.value} />
 				) : (
-					<>
-						<div className="channel-card">
-							<div>
-								<span className="text-xs font-medium text-ink-strong">{t("channels:whatsapp.linkTitle")}</span>
-								<div className="text-xs text-ink-muted channel-help">{t("channels:whatsapp.modalStep1")}</div>
-								<div className="text-xs text-ink-muted">{t("channels:whatsapp.step1")}</div>
-								<div className="text-xs text-ink-muted">{t("channels:whatsapp.modalStep3")}</div>
-								<div className="text-xs text-ink-muted">{t("channels:whatsapp.modalStep4")}</div>
-							</div>
-						</div>
-						<ConnectionModeHint type={ChannelType.WhatsApp} />
-						<label className="text-xs text-ink-muted">{t("channels:form.accountId")}</label>
-						<input
-							data-field="accountId"
-							type="text"
-							placeholder="main"
-							className="channel-input"
-							value={accountDraft.value}
-							onInput={(e) => {
-								accountDraft.value = targetValue(e);
-							}}
-						/>
-						<label className="text-xs text-ink-muted">{t("channels:form.dmPolicyLabel")}</label>
-						<select data-field="dmPolicy" className="channel-select">
-							<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-							<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-							<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-						</select>
-						<ModelAccountSelect
-							label={t("channels:form.defaultModelLabel")}
-							models={modelsSig.value}
-							model={addModel.value}
-							account={addAccount.value}
-							onChange={(model, account) => {
-								addModel.value = model;
-								addAccount.value = account;
-							}}
-							accountFieldId="channelAccount"
-						/>
-						<label className="text-xs text-ink-muted">{t("channels:form.dmAllowlistLabel")}</label>
-						<AllowlistInput
-							value={allowlistItems.value}
-							onChange={(v) => {
-								allowlistItems.value = v;
-							}}
-						/>
-						<AdvancedConfigPatchField
-							value={advancedConfigPatch.value}
-							onInput={(value) => {
-								advancedConfigPatch.value = value;
-							}}
-						/>
-						{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
-						<button className="provider-btn" onClick={onStartPairing} disabled={saving.value}>
-							{saving.value ? t("channels:whatsapp.starting") : t("channels:whatsapp.startPairing")}
-						</button>
-					</>
+					<QrCodeDisplay data={waQrData.value} svg={waQrSvg.value} />
 				)}
-			</div>
-		</Modal>
+				<p className="text-center text-xs text-ink-muted">
+					{t("channels:whatsapp.qrRefresh")}
+					<br />
+					{t("channels:whatsapp.onlyNew")}
+				</p>
+			</Dialog>
+		);
+	}
+
+	return (
+		<ChannelDialog
+			open={showAddWhatsApp.value}
+			onClose={onClose}
+			title={t("channels:page.connectWhatsApp")}
+			submitLabel={saving.value ? t("channels:whatsapp.starting") : t("channels:whatsapp.startPairing")}
+			busy={saving.value}
+			error={error.value}
+			onSubmit={onStartPairing}
+		>
+			<Notice tone="neutral" title={t("channels:whatsapp.linkTitle")}>
+				<GuideSteps
+					steps={[
+						t("channels:whatsapp.modalStep1"),
+						t("channels:whatsapp.step1"),
+						t("channels:whatsapp.modalStep3"),
+						t("channels:whatsapp.modalStep4"),
+					]}
+				/>
+			</Notice>
+			<ConnectionModeHint type={ChannelType.WhatsApp} />
+			<DraftField label={t("channels:form.accountId")} data-field="accountId" placeholder="main" draft={accountDraft} />
+			<DmPolicyField policy={dmPolicy} openFirst />
+			<ChannelModelField model={addModel} account={addAccount} />
+			<AllowlistField label={t("channels:form.dmAllowlistLabel")} items={allowlistItems} />
+			<AdvancedConfigPatchField patch={advancedConfigPatch} />
+		</ChannelDialog>
 	);
 }

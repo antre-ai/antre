@@ -146,17 +146,13 @@ test.describe("Slack channel settings", () => {
 		await expect(page.getByText("Test Slack", { exact: true })).toBeVisible({ timeout: 10_000 });
 
 		// Open the edit modal for the mocked Slack channel.
-		await page.locator('button[title="Edit test-bot"]').click();
+		await page.getByRole("button", { name: "Edit test-bot", exact: true }).click();
 		const modal = page.getByRole("dialog");
 		await expect(modal.getByText("Acknowledge with reactions", { exact: true })).toBeVisible();
 
-		const ackCheckbox = modal
-			.locator("label", { hasText: "Acknowledge with reactions" })
-			.locator('input[type="checkbox"]');
-		const triggerCheckbox = modal.locator("label", { hasText: "Reaction triggers" }).locator('input[type="checkbox"]');
-		const richBlocksCheckbox = modal
-			.locator("label", { hasText: "Rich Block Kit rendering" })
-			.locator('input[type="checkbox"]');
+		const ackCheckbox = modal.getByRole("checkbox", { name: "Acknowledge with reactions", exact: true });
+		const triggerCheckbox = modal.getByRole("checkbox", { name: "Reaction triggers", exact: true });
+		const richBlocksCheckbox = modal.getByRole("checkbox", { name: "Rich Block Kit rendering", exact: true });
 		const streaming = modal.getByRole("combobox", { name: "Response streaming", exact: true });
 
 		// Reflects current config: ack on, triggers off, rich blocks off.

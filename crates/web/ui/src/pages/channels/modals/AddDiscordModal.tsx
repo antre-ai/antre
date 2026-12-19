@@ -4,13 +4,20 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 
 import { addChannel, parseChannelConfigPatch, validateChannelFields } from "../../../channel-utils";
-import { RichText } from "../../../components/RichText";
+import { ExternalLink } from "../../../components/ui/ExternalLink";
+import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
-import { targetValue } from "../../../typed-events";
 import { ChannelType } from "../../../types";
-import { Modal } from "../../../ui";
 import { type ChannelConfig, ConnectionModeHint, loadChannels, showAddDiscord } from "../../ChannelsPage";
-import { AdvancedConfigPatchField, AllowlistInput, applyModelToConfig, SharedChannelFields } from "../ChannelFields";
+import { ChannelDialog, GuideSteps } from "../ChannelDialog";
+import {
+	AdvancedConfigPatchField,
+	AllowlistField,
+	applyModelToConfig,
+	DraftField,
+	SecretField,
+	SharedChannelFields,
+} from "../ChannelFields";
 
 // ── Discord invite URL helper ────────────────────────────────
 
@@ -32,6 +39,8 @@ export function AddDiscordModal(): VNode {
 	const saving = useSignal(false);
 	const addModel = useSignal("");
 	const addAccount = useSignal("");
+	const dmPolicy = useSignal("allowlist");
+	const mentionMode = useSignal("mention");
 	const allowlistItems = useSignal<string[]>([]);
 	const channelNamePatterns = useSignal<string[]>([]);
 	const categoryAllowlist = useSignal<string[]>([]);
@@ -39,9 +48,7 @@ export function AddDiscordModal(): VNode {
 	const tokenDraft = useSignal("");
 	const advancedConfigPatch = useSignal("");
 
-	function onSubmit(e: Event): void {
-		e.preventDefault();
-		const form = (e.target as HTMLElement).closest(".channel-form") as HTMLElement;
+	function onSubmit(): void {
 		const accountId = accountDraft.value.trim();
 		const credential = tokenDraft.value.trim();
 		const v = validateChannelFields(ChannelType.Discord, accountId, credential);
@@ -58,8 +65,8 @@ export function AddDiscordModal(): VNode {
 		saving.value = true;
 		const addConfig: ChannelConfig = {
 			token: credential,
-			dm_policy: (form.querySelector("[data-field=dmPolicy]") as HTMLSelectElement).value,
-			mention_mode: (form.querySelector("[data-field=mentionMode]") as HTMLSelectElement).value,
+			dm_policy: dmPolicy.value,
+			mention_mode: mentionMode.value,
 			allowlist: allowlistItems.value,
 		};
 		if (channelNamePatterns.value.length > 0) addConfig.channel_name_patterns = channelNamePatterns.value;
@@ -73,6 +80,8 @@ export function AddDiscordModal(): VNode {
 				showAddDiscord.value = false;
 				addModel.value = "";
 				addAccount.value = "";
+				dmPolicy.value = "allowlist";
+				mentionMode.value = "mention";
 				allowlistItems.value = [];
 				channelNamePatterns.value = [];
 				categoryAllowlist.value = [];
@@ -89,108 +98,67 @@ export function AddDiscordModal(): VNode {
 	const inviteUrl = discordInviteUrl(tokenDraft.value);
 
 	return (
-		<Modal
-			show={showAddDiscord.value}
+		<ChannelDialog
+			open={showAddDiscord.value}
 			onClose={() => {
 				showAddDiscord.value = false;
 			}}
 			title={t("channels:page.connectDiscord")}
+			submitLabel={saving.value ? t("common:status.connecting") : t("channels:page.connectDiscord")}
+			busy={saving.value}
+			error={error.value}
+			onSubmit={onSubmit}
 		>
-			<div className="channel-form">
-				<div className="channel-card">
-					<div>
-						<span className="text-xs font-medium text-ink-strong">{t("channels:discord.guideTitle")}</span>
-						<div className="text-xs text-ink-muted channel-help">
-							<RichText
-								text={t("channels:discord.step1")}
-								tags={{
-									link: (children, key) => (
-										<a
-											key={key}
-											href="https://discord.com/developers/applications"
-											target="_blank"
-											className="text-lake underline"
-											rel="noopener"
-										>
-											{children}
-										</a>
-									),
-								}}
-							/>
-						</div>
-						<div className="text-xs text-ink-muted">{t("channels:discord.step2")}</div>
-						<div className="text-xs text-ink-muted">{t("channels:discord.step3Plain")}</div>
-						<div className="text-xs text-ink-muted">{t("channels:discord.step4")}</div>
-						<div className="text-xs text-ink-muted">{t("channels:discord.step5")}</div>
-					</div>
-				</div>
-				<ConnectionModeHint type={ChannelType.Discord} />
-				<label className="text-xs text-ink-muted">{t("channels:form.accountId")}</label>
-				<input
-					data-field="accountId"
-					type="text"
-					placeholder={t("channels:discord.accountIdPlaceholder2")}
-					value={accountDraft.value}
-					onInput={(e) => {
-						accountDraft.value = targetValue(e);
-					}}
-					className="channel-input"
+			<Notice tone="neutral" title={t("channels:discord.guideTitle")}>
+				<GuideSteps
+					steps={[
+						{ text: t("channels:discord.step1"), links: { link: "https://discord.com/developers/applications" } },
+						t("channels:discord.step2"),
+						t("channels:discord.step3Plain"),
+						t("channels:discord.step4"),
+						t("channels:discord.step5"),
+					]}
 				/>
-				<label className="text-xs text-ink-muted">{t("channels:discord.botToken")}</label>
-				<input
-					data-field="credential"
-					type="password"
-					placeholder={t("channels:discord.tokenPlaceholder")}
-					className="channel-input"
-					value={tokenDraft.value}
-					onInput={(e) => {
-						tokenDraft.value = targetValue(e);
-					}}
-					autoComplete="new-password"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="discord_bot_token"
-				/>
-				{inviteUrl && (
-					<div className="rounded-md border border-line bg-raised-2 p-2.5 flex flex-col gap-1">
-						<span className="text-xs font-medium text-ink-strong">{t("channels:discord.inviteTitle")}</span>
-						<span className="text-xs text-ink-muted">{t("channels:discord.inviteHint")}</span>
-						<a href={inviteUrl} target="_blank" className="text-xs text-lake underline break-all" rel="noopener">
-							{inviteUrl}
-						</a>
-					</div>
-				)}
-				<SharedChannelFields addModel={addModel} addAccount={addAccount} allowlistItems={allowlistItems} />
-				<label className="text-xs text-ink-muted">{t("channels:discord.channelPatterns")}</label>
-				<AllowlistInput
-					value={channelNamePatterns.value}
-					onChange={(v) => {
-						channelNamePatterns.value = v;
-					}}
-					placeholder={t("channels:discord.patternPlaceholder")}
-				/>
-				<div className="text-xs text-ink-muted -mt-1">{t("channels:discord.patternHint")}</div>
-				<label className="text-xs text-ink-muted">{t("channels:discord.categoryIds")}</label>
-				<AllowlistInput
-					value={categoryAllowlist.value}
-					onChange={(v) => {
-						categoryAllowlist.value = v;
-					}}
-					placeholder={t("channels:discord.categoryPlaceholder")}
-				/>
-				<div className="text-xs text-ink-muted -mt-1">{t("channels:discord.categoryHint")}</div>
-				<AdvancedConfigPatchField
-					value={advancedConfigPatch.value}
-					onInput={(value) => {
-						advancedConfigPatch.value = value;
-					}}
-				/>
-				{error.value && <div className="text-xs text-state-error py-1">{error.value}</div>}
-				<button className="provider-btn" onClick={onSubmit} disabled={saving.value}>
-					{saving.value ? t("common:status.connecting") : t("channels:page.connectDiscord")}
-				</button>
-			</div>
-		</Modal>
+			</Notice>
+			<ConnectionModeHint type={ChannelType.Discord} />
+			<DraftField
+				label={t("channels:form.accountId")}
+				data-field="accountId"
+				placeholder={t("channels:discord.accountIdPlaceholder2")}
+				draft={accountDraft}
+			/>
+			<SecretField
+				label={t("channels:discord.botToken")}
+				data-field="credential"
+				name="discord_bot_token"
+				placeholder={t("channels:discord.tokenPlaceholder")}
+				draft={tokenDraft}
+			/>
+			{inviteUrl && (
+				<Notice tone="info" title={t("channels:discord.inviteTitle")}>
+					{t("channels:discord.inviteHint")} <ExternalLink href={inviteUrl}>{inviteUrl}</ExternalLink>
+				</Notice>
+			)}
+			<SharedChannelFields
+				dmPolicy={dmPolicy}
+				mentionMode={mentionMode}
+				addModel={addModel}
+				addAccount={addAccount}
+				allowlistItems={allowlistItems}
+			/>
+			<AllowlistField
+				label={t("channels:discord.channelPatterns")}
+				hint={t("channels:discord.patternHint")}
+				items={channelNamePatterns}
+				placeholder={t("channels:discord.patternPlaceholder")}
+			/>
+			<AllowlistField
+				label={t("channels:discord.categoryIds")}
+				hint={t("channels:discord.categoryHint")}
+				items={categoryAllowlist}
+				placeholder={t("channels:discord.categoryPlaceholder")}
+			/>
+			<AdvancedConfigPatchField patch={advancedConfigPatch} />
+		</ChannelDialog>
 	);
 }

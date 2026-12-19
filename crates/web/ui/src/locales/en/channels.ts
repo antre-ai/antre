@@ -9,7 +9,8 @@ export default {
 
 	// ── Channel card ────────────────────────────────────────
 	card: {
-		sessionInfo: "{{label}} ({{count}} msgs)",
+		sessionInfo_one: "{{label}} ({{count}} message)",
+		sessionInfo_other: "{{label}} ({{count}} messages)",
 		removeConfirm: "Remove {{name}}?",
 	},
 
@@ -20,7 +21,7 @@ export default {
 
 	// ── Senders tab ─────────────────────────────────────────
 	senders: {
-		accountLabel: "Account:",
+		accountLabel: "Account",
 		noMessagesYet: "No messages received yet for this account.",
 		colSender: "Sender",
 		colUsername: "Username",
@@ -30,6 +31,7 @@ export default {
 		colAction: "Action",
 		otpCopied: "OTP code copied",
 		otpPrefix: "OTP: ",
+		copyCode: "Copy the code",
 		allowed: "Allowed",
 		denied: "Denied",
 		approve: "Approve",
@@ -47,7 +49,7 @@ export default {
 	// ── Add channel modal ───────────────────────────────────
 	add: {
 		helpHeading: "How to create a Telegram bot",
-		helpStep2: "2. Send /newbot and follow the prompts to choose a name and username",
+		helpStep2: "Send /newbot and follow the prompts to choose a name and username",
 		botUsernameLabel: "Bot username",
 		botUsernamePlaceholder: "e.g. my_assistant_bot",
 		botTokenLabel: "Bot token (from @BotFather)",
@@ -58,7 +60,6 @@ export default {
 	// ── Edit channel modal ──────────────────────────────────
 	edit: {
 		saveChangesBtn: "Save changes",
-		appPasswordKeep: "App password (optional: leave blank to keep existing)",
 		streaming: "Streaming",
 		streamEditLive: "Edit-in-place (live updates)",
 		replyStyle: "Reply style",
@@ -66,7 +67,6 @@ export default {
 		inThread: "Reply in thread",
 		botName: "Bot name (for welcome card)",
 		welcomeCard: "Welcome card",
-		botTokenKeep: "Bot token (optional: leave blank to keep existing)",
 		slackEndpointHint: "Use Slack's default endpoint unless you use a Slack-compatible proxy or test gateway.",
 		ackReactions: "Acknowledge with reactions",
 		ackReactionsHint: "React to messages that mention the bot (or DMs) with 👀 on receipt, then ✅ or ❌ when done.",
@@ -76,9 +76,8 @@ export default {
 		blockKit: "Rich Block Kit rendering",
 		blockKitHint:
 			"Render replies with headings, dividers, and code blocks instead of one flat message. Falls back to plain text when it can't fit Slack's limits.",
-		secretKeyKeep: "Secret key (optional: leave blank to keep existing)",
 		signalAccount: "Signal account",
-		keepExisting: "(optional: leave blank to keep existing)",
+		keepExisting: "Leave blank to keep the current value.",
 		matrixPasswordNeeded:
 			"Password auth is required for encrypted Matrix chats because Antre needs its own Matrix device keys.",
 		agent: "Agent",
@@ -153,6 +152,7 @@ export default {
 		passwordHelp:
 			"Use the password for the dedicated Matrix bot account. This is the required mode for encrypted Matrix chats because Antre needs to create and persist its own Matrix device keys.",
 		tokenWhere: "Get the access token in Element:",
+		tokenPath: "Settings -> Help & About -> Advanced -> Access Token",
 		tokenNoEncryption:
 			"Access token mode does not support encrypted Matrix chats because Antre cannot import that existing device's private encryption keys.",
 		setupDocs: "Matrix setup docs",
@@ -211,10 +211,6 @@ export default {
 		deviceNotVerified: "Device not yet verified by owner",
 		retryFailed: "Failed to retry Matrix ownership setup.",
 		retrying: "Retrying Matrix ownership setup",
-		homeserverCopied: "Homeserver copied",
-		userIdCopied: "Matrix user ID copied",
-		deviceIdCopied: "Matrix device ID copied",
-		deviceNameCopied: "Matrix device name copied",
 		homeserverShort: "Homeserver",
 		userShort: "Matrix user",
 		deviceId: "Device ID",
@@ -238,12 +234,12 @@ export default {
 		verifyHint:
 			"Send <code>verify yes</code>, <code>verify no</code>, <code>verify show</code>, or <code>verify cancel</code> as a normal message in that same Matrix chat.",
 		stepOidc:
-			"2. OIDC is the default because it is the simplest and supports encrypted Matrix chats. Password also supports encryption. Access token auth is only for plain Matrix traffic",
+			"OIDC is the default because it is the simplest and supports encrypted Matrix chats. Password also supports encryption. Access token auth is only for plain Matrix traffic",
 		encryptedNeedsOidc: "Encrypted chats require OIDC or password auth",
 		authOidc: "OIDC (recommended)",
-		userIdLabel: "Matrix user ID",
 		roomAllowlistShort: "Room allowlist only",
 		waitingOidc: "Waiting for OIDC…",
+		oidcTimedOut: "OIDC authentication timed out. Please try again.",
 		authOidcBtn: "Authenticate with OIDC",
 	},
 	whatsapp: {
@@ -264,9 +260,9 @@ export default {
 		pairingFailed: "Pairing failed",
 		startFailed: "Failed to start pairing.",
 		qrRefresh: "QR code refreshes automatically. Keep this window open.",
-		modalStep1: "1. Choose an account ID below (any name you like)",
-		modalStep3: "3. Open WhatsApp on your phone > Settings > Linked Devices > Link a Device",
-		modalStep4: "4. Scan the QR code to connect",
+		modalStep1: "Choose an account ID below (any name you like)",
+		modalStep3: "Open WhatsApp on your phone > Settings > Linked Devices > Link a Device",
+		modalStep4: "Scan the QR code to connect",
 	},
 	slack: {
 		botTokenRequired: "Bot token is required.",
@@ -340,6 +336,8 @@ export default {
 		localAddress: "This looks like a local address. Teams webhooks need a publicly reachable HTTPS URL.",
 		generateEndpoint: "Generate endpoint",
 		endpointHint: "Messaging endpoint — paste this into your bot’s configuration:",
+		endpointLabel: "Messaging endpoint",
+		endpointPaste: "Paste it into your bot’s configuration.",
 		connect: "Connect Teams",
 		appPasswordRequired: "App password is required.",
 		endpointGenerated: "Teams endpoint generated",
@@ -349,15 +347,14 @@ export default {
 		enableFunnelOr:
 			"Enable <strong>Tailscale Funnel</strong> in Settings, or use <ngrok>ngrok</ngrok> / <cf>Cloudflare Tunnel</cf>.",
 		funnelActive: "Tailscale Funnel active — publicly reachable at",
-		modalA2: "2. Click <strong>+ New Bot</strong>, give it a name, copy the <strong>Bot ID</strong> (App ID)",
-		modalA3: "3. Under <strong>Client secrets</strong>, add a secret and copy the value (App Password)",
-		modalB1: "1. <link>Create an Azure Bot</link>, then find App ID in Configuration",
-		modalB2: "2. Click <strong>Manage Password</strong> → <strong>New client secret</strong> for the App Password",
+		modalA2: "Click <strong>+ New Bot</strong>, give it a name, copy the <strong>Bot ID</strong> (App ID)",
+		modalA3: "Under <strong>Client secrets</strong>, add a secret and copy the value (App Password)",
+		modalB1: "<link>Create an Azure Bot</link>, then find App ID in Configuration",
+		modalB2: "Click <strong>Manage Password</strong> → <strong>New client secret</strong> for the App Password",
 		thenGenerate:
 			"Then generate the endpoint below and paste it as the <strong>Messaging endpoint</strong> in your bot settings.",
-		fullGuide: "Full guide →",
+		fullGuide: "Full guide",
 		bootstrap: "Bootstrap Teams",
-		copyEndpoint: "Copy endpoint",
 		httpsLocal: "Teams requires HTTPS. For local dev, use <ngrok>ngrok</ngrok> or <cf>Cloudflare Tunnel</cf>.",
 	},
 	telegram: {
@@ -381,7 +378,7 @@ export default {
 		channelPatterns: "Channel name patterns (optional)",
 		channelPatternsHint:
 			"One glob pattern per line. When set, the bot only responds in matching guild channels (no @mention needed). Supports * wildcards. E.g., ticket-*, support-*.",
-		step3Plain: '3. Enable "Message Content Intent" under Privileged Gateway Intents',
+		step3Plain: 'Enable "Message Content Intent" under Privileged Gateway Intents',
 		accountIdPlaceholder2: "e.g. my-discord-bot",
 		tokenPlaceholder: "Discord bot token",
 		patternPlaceholder: "e.g. ticket-* (glob patterns, Enter to add)",
@@ -424,6 +421,8 @@ export default {
 		intro:
 			"Signal integration requires a running <link>signal-cli</link> daemon with JSON-RPC HTTP enabled. Install it, register or link your Signal account, then start the daemon:",
 		account: "Signal account (phone number)",
+		accountPlaceholder: "e.g. +15551234567",
+		daemonCommand: "Daemon command",
 		daemonUrl: "signal-cli daemon URL",
 		groupPolicy: "Group policy",
 		groupOpen: "Open (any group)",
@@ -458,6 +457,9 @@ export default {
 	approve: {
 		title: "Approve {{name}}",
 		chatOnly: "Can chat with the bot. No access to this machine.",
+		roleLabel: "Role",
+		fullAccess:
+			"Can run /sh and other commands on this machine, and read this instance's sessions and memory. This is equivalent to giving someone your terminal — grant it to yourself, or to someone you trust with the host.",
 	},
 	validation: {
 		accountRequired: "Account ID is required.",
@@ -470,7 +472,6 @@ export default {
 		tailscaleError: "Tailscale error: {{error}}",
 		appIdFirst: "Enter the App ID or account ID first.",
 		publicUrl: "Enter a valid public base URL (for example https://bot.example.com).",
-		endpointCopied: "Messaging endpoint copied",
 		endpointCopiedShort: "Endpoint copied",
 	},
 };

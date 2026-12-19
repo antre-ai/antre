@@ -13,8 +13,6 @@
     gap: 6px;
   }
 
-  .channel-help { display: flex; gap: 4px; }
-
   .channel-input {
     font-family: var(--font-text);
     background: var(--raised-2);
@@ -36,18 +34,17 @@
     cursor: pointer;
   }
 
-  .senders-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  /* The logo of a service, drawn in the colour of the text around it */
+  .channel-mark { flex: none; width: 16px; height: 16px; background: currentColor; mask: center / contain no-repeat; }
+  .channel-mark[data-channel="telegram"] { mask-image: url("./icons/masks/mask-99ebaaebfb879d04.svg"); }
+  .channel-mark[data-channel="whatsapp"] { mask-image: url("./icons/masks/mask-ff8575a617bb799d.svg"); }
+  .channel-mark[data-channel="msteams"] { mask-image: url("./icons/masks/mask-ec950173107b0700.svg"); }
+  .channel-mark[data-channel="discord"] { mask-image: url("./icons/masks/mask-2d05c0912a0ef15e.svg"); }
+  .channel-mark[data-channel="slack"] { mask-image: url("./icons/masks/mask-cdc2f9ff608bed4b.svg"); }
+  .channel-mark[data-channel="matrix"] { mask-image: url("./icons/masks/mask-7bc25523b909f60a.svg"); }
+  .channel-mark[data-channel="nostr"] { mask-image: url("./icons/masks/nostr.svg"); }
+  .channel-mark[data-channel="signal"] { mask-image: url("./icons/masks/signal.svg"); }
 
-  .senders-th {
-    text-align: left;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--line);
-    font-weight: 500;
-    color: var(--ink-muted);
-    font-size: 11px;
-    text-transform: uppercase;
-  }
-
-  .senders-td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
-  .senders-empty { text-align: center; padding: 30px 0; }
+  /* A QR code is read on white, whatever the theme */
+  .channel-qr { width: 200px; height: 200px; padding: var(--space-3); border-radius: var(--corner-m); background: white; }
 }

@@ -20,7 +20,7 @@ test.describe("Signal channel", () => {
 		const addButton = page.getByRole("button", { name: "Connect Signal", exact: true });
 		await expect(addButton).toBeVisible();
 
-		const icon = addButton.locator(".icon.icon-signal");
+		const icon = addButton.locator('[data-channel="signal"]');
 		await expect(icon).toBeVisible();
 		await expect
 			.poll(() =>

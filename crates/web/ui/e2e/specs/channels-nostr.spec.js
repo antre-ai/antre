@@ -20,7 +20,7 @@ test.describe("Nostr channel", () => {
 		const addButton = page.getByRole("button", { name: "Connect Nostr", exact: true });
 		await expect(addButton).toBeVisible();
 
-		const icon = addButton.locator(".icon.icon-nostr");
+		const icon = addButton.locator('[data-channel="nostr"]');
 		await expect(icon).toBeVisible();
 		await expect
 			.poll(() =>
@@ -188,8 +188,12 @@ test.describe("Nostr channel", () => {
 		});
 
 		// Wait for the channel to appear
-		await expect(page.getByText("my-nostr-bot")).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByText("2/3 relays connected")).toBeVisible();
+		const row = page.getByRole("list", { name: "Channels", exact: true }).getByRole("listitem");
+		await expect(row.getByText("my-nostr-bot", { exact: true })).toBeVisible({ timeout: 10_000 });
+		await expect(row.getByText("2/3 relays connected")).toBeVisible();
+		// Its own logo, not the one of another service.
+		const mask = await row.locator("[data-channel]").evaluate((mark) => getComputedStyle(mark).maskImage);
+		expect(mask).toContain("nostr.svg");
 
 		expect(pageErrors).toEqual([]);
 	});

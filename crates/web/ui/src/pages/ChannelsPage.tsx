@@ -1,7 +1,7 @@
 // ── Channels page (Preact + Signals) ──────────────────────────
 
 import type { Signal } from "@preact/signals";
-import { computed, signal, useSignal } from "@preact/signals";
+import { signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
@@ -12,17 +12,33 @@ import {
 	normalizeMatrixAuthMode,
 	normalizeMatrixOwnershipMode,
 } from "../channel-utils";
-import { TabBar } from "../components/forms/Tabs";
 import { RichText } from "../components/RichText";
+import { Badge } from "../components/ui/Badge";
+import { Button, ButtonLink } from "../components/ui/Button";
+import { Actions, PageHeader } from "../components/ui/Card";
+import { CopyButton } from "../components/ui/CopyButton";
+import { Disclosure } from "../components/ui/Disclosure";
+import { ExternalLink } from "../components/ui/ExternalLink";
 import { IconButton } from "../components/ui/IconButton";
+import { KeyValue, type KeyValueItem } from "../components/ui/KeyValue";
+import { Avatar, List, ListRow } from "../components/ui/List";
+import { FormMessage, Notice } from "../components/ui/Notice";
+import { Page } from "../components/ui/Page";
+import { SelectField } from "../components/ui/Select";
+import { EmptyState } from "../components/ui/States";
+import { type Column, Table } from "../components/ui/Table";
+import { TabBar, TabPanel } from "../components/ui/Tabs";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
+import { formatDateTime, formatNumber } from "../format";
 import { get as getGon } from "../gon";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { connected } from "../signals";
 import * as S from "../state";
-import { copyToClipboard, showToast } from "../ui";
+import { ChannelType } from "../types";
+import { showToast } from "../ui";
+import { ChannelMark } from "./channels/ChannelMark";
 import { AddDiscordModal } from "./channels/modals/AddDiscordModal";
 import { AddMatrixModal } from "./channels/modals/AddMatrixModal";
 import { AddNostrModal } from "./channels/modals/AddNostrModal";
@@ -45,6 +61,7 @@ interface ChannelSession {
 }
 
 interface MatrixVerificationPrompt {
+	flow_id?: string;
 	other_user_id: string;
 }
 
@@ -192,7 +209,8 @@ export function prefetchChannels(): Promise<void> {
 }
 
 const senders: Signal<SenderEntry[]> = signal([]);
-const activeTab: Signal<string> = signal("channels");
+type ChannelsTabId = "channels" | "senders";
+const activeTab: Signal<ChannelsTabId> = signal("channels");
 export const showAddTelegram: Signal<boolean> = signal(false);
 export const showAddTeams: Signal<boolean> = signal(false);
 export const showAddDiscord: Signal<boolean> = signal(false);
@@ -278,48 +296,26 @@ export function ConnectionModeHint({ type }: ConnectionModeHintProps): VNode | n
 	const hint = hintKey ? t(hintKey) : undefined;
 	if (!hint) return null;
 	return (
-		<div className="text-xs text-ink-muted mt-1 flex items-center gap-1">
-			<span className="tier-badge">{modeLabelFor(desc.capabilities.inbound_mode)}</span>
-			<span>{hint}</span>
-		</div>
+		<p className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+			<Badge outline>{modeLabelFor(desc.capabilities.inbound_mode)}</Badge>
+			<span className="min-w-0">{hint}</span>
+		</p>
 	);
 }
 
 function ChannelStorageNotice(): VNode {
 	return (
-		<div className="rounded-md border border-line bg-raised-2 px-3 py-2 text-xs text-ink-muted max-w-3xl">
-			<span className="font-medium text-ink-strong">{t("channels:form.storageNote")}</span> {channelStorageNote()}
-		</div>
+		<Notice tone="neutral">
+			<strong>{t("channels:form.storageNote")}</strong> {channelStorageNote()}
+		</Notice>
 	);
 }
 
-// ── Matrix info row ──────────────────────────────────────────
+// ── Matrix account details ───────────────────────────────────
 
-interface MatrixInfoRowProps {
-	label: string;
-	value: unknown;
-	copyLabel?: string | null;
-}
-
-function MatrixInfoRow({ label, value, copyLabel = null }: MatrixInfoRowProps): VNode {
+function matrixFact(label: string, value: unknown): KeyValueItem {
 	const text = String(value || "").trim();
-	return (
-		<div className="flex items-center justify-between gap-3">
-			<div className="min-w-0">
-				<div className="text-[11px] uppercase tracking-wide text-sky-700">{label}</div>
-				<div className="truncate font-code text-sky-900">{text || "\u2014"}</div>
-			</div>
-			{text && (
-				<button
-					type="button"
-					className="provider-btn provider-btn-sm provider-btn-secondary"
-					onClick={() => copyToClipboard(text, copyLabel || `${label} copied`)}
-				>
-					{t("common:actions.copy")}
-				</button>
-			)}
-		</div>
-	);
+	return { label, value: text || "\u2014", mono: true, copy: text || undefined };
 }
 
 // ── Matrix ownership card ────────────────────────────────────
@@ -364,6 +360,7 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 					: authMode === "password" || authMode === "oidc"
 						? matrixOwnershipModeGuidance(authMode, ownershipMode)
 						: t("channels:matrix.ownTokenText");
+	const approvalUser = matrixStatus?.user_id || t("channels:matrix.thisAccount");
 	const detailTitle =
 		ownershipIssue === "approval_required"
 			? t("channels:matrix.ownBrowserPending")
@@ -372,17 +369,21 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 				: "";
 	const detailText =
 		ownershipIssue === "approval_required"
-			? t("channels:matrix.approveResetText", { user: matrixStatus?.user_id || t("channels:matrix.thisAccount") })
+			? t("channels:matrix.approveResetText", { user: approvalUser })
 			: ownershipError;
 	const approvalUrl = approvalMatch ? approvalMatch[0].replace(/[;),.]+$/, "") : "";
 	const verificationText = deviceVerified
 		? t("channels:matrix.deviceVerified")
 		: t("channels:matrix.deviceNotVerified");
-	const hasAccountDetails =
-		!!String(channel.config?.homeserver || "").trim() ||
-		!!String(matrixStatus?.user_id || "").trim() ||
-		!!String(matrixStatus?.device_id || "").trim() ||
-		!!String(matrixStatus?.device_display_name || channel.config?.device_display_name || "").trim();
+	const accountDetails = [
+		matrixFact(t("channels:matrix.homeserverShort"), channel.config?.homeserver),
+		matrixFact(t("channels:matrix.userShort"), matrixStatus?.user_id),
+		matrixFact(t("channels:matrix.deviceId"), matrixStatus?.device_id),
+		matrixFact(
+			t("channels:matrix.deviceNameShort"),
+			matrixStatus?.device_display_name || channel.config?.device_display_name,
+		),
+	];
 
 	function retryOwnershipSetup(): void {
 		retryingOwnership.value = true;
@@ -405,90 +406,50 @@ function MatrixOwnershipCard({ channel, matrixStatus }: MatrixOwnershipCardProps
 	}
 
 	return (
-		<div className="rounded-md border border-sky-600/30 bg-sky-50 px-3 py-2 text-xs text-sky-900">
-			<div className="flex items-center gap-2">
-				<div className="font-medium text-sky-800">{modeTitle}</div>
-				<span className={`provider-item-badge ${deviceVerified ? "configured" : "oauth"}`}>{verificationText}</span>
+		<div className="flex flex-col gap-2 text-sm text-ink-muted">
+			<div className="flex flex-wrap items-center gap-2">
+				<span className="font-medium text-ink-strong">{modeTitle}</span>
+				<Badge tone={deviceVerified ? "ok" : "warn"}>{verificationText}</Badge>
 			</div>
-			<div className="mt-1 text-sky-900">{modeText}</div>
-			<div className="mt-2 text-sky-900">
+			<p>{modeText}</p>
+			<p>
 				{t("channels:matrix.crossSigning")}{" "}
-				<span className="font-medium">
+				<span className="font-medium text-ink">
 					{matrixStatus?.cross_signing_complete ? t("channels:matrix.ready") : t("channels:matrix.notReady")}
 				</span>
-				. {t("channels:matrix.recovery")} <span className="font-medium">{recoveryState}</span>.
-			</div>
-			{hasAccountDetails && (
-				<details className="mt-2 rounded-md border border-sky-600/20 bg-sky-100/50 px-3 py-2">
-					<summary className="cursor-pointer text-[11px] font-medium uppercase tracking-wide text-sky-800">
-						{t("channels:matrix.accountDetails")}
-					</summary>
-					<div className="mt-2 grid gap-2">
-						<MatrixInfoRow
-							label={t("channels:matrix.homeserverShort")}
-							value={channel.config?.homeserver || ""}
-							copyLabel={t("channels:matrix.homeserverCopied")}
-						/>
-						<MatrixInfoRow
-							label={t("channels:matrix.userShort")}
-							value={matrixStatus?.user_id || ""}
-							copyLabel={t("channels:matrix.userIdCopied")}
-						/>
-						<MatrixInfoRow
-							label={t("channels:matrix.deviceId")}
-							value={matrixStatus?.device_id || ""}
-							copyLabel={t("channels:matrix.deviceIdCopied")}
-						/>
-						<MatrixInfoRow
-							label={t("channels:matrix.deviceNameShort")}
-							value={matrixStatus?.device_display_name || channel.config?.device_display_name || ""}
-							copyLabel={t("channels:matrix.deviceNameCopied")}
-						/>
-					</div>
-				</details>
-			)}
-			{ownershipIssue === "approval_required" && approvalUrl && (
-				<div className="mt-2">
-					<div className="flex flex-wrap gap-2">
-						<a
-							href={approvalUrl}
-							target="_blank"
-							rel="noreferrer"
-							className="provider-btn provider-btn-sm"
-							aria-label={t("channels:matrix.openApproval", {
-								user: matrixStatus?.user_id || t("channels:matrix.thisAccount"),
-							})}
-						>
-							{t("channels:matrix.openApproval", { user: matrixStatus?.user_id || t("channels:matrix.thisAccount") })}
-						</a>
-						<button
-							type="button"
-							className="provider-btn provider-btn-sm"
-							onClick={retryOwnershipSetup}
-							disabled={retryingOwnership.value}
-						>
-							{retryingOwnership.value ? t("channels:matrix.retryingShort") : t("channels:matrix.resetDone")}
-						</button>
-					</div>
-					<div className="mt-2 text-[11px] text-sky-800">
-						{t("channels:matrix.signedInto")}{" "}
-						<span className="font-code text-sky-800">
-							{matrixStatus?.user_id || t("channels:matrix.theBotAccount")}
-						</span>
-						.
-					</div>
-					{retryOwnershipError.value && (
-						<div className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-100">
-							{retryOwnershipError.value}
-						</div>
-					)}
-				</div>
+				. {t("channels:matrix.recovery")} <span className="font-medium text-ink">{recoveryState}</span>.
+			</p>
+			{accountDetails.some((fact) => fact.copy) && (
+				<Disclosure label={t("channels:matrix.accountDetails")}>
+					<KeyValue items={accountDetails} />
+				</Disclosure>
 			)}
 			{detailTitle && (
-				<div className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-100">
-					<div className="font-medium text-amber-50">{detailTitle}</div>
-					<div className="mt-1">{detailText}</div>
-				</div>
+				<Notice
+					tone="warn"
+					title={detailTitle}
+					actions={
+						ownershipIssue === "approval_required" && approvalUrl ? (
+							<>
+								<ButtonLink variant="primary" size="sm" longLabel="wrap" href={approvalUrl} external>
+									{t("channels:matrix.openApproval", { user: approvalUser })}
+								</ButtonLink>
+								<Button size="sm" busy={retryingOwnership.value} onClick={retryOwnershipSetup}>
+									{retryingOwnership.value ? t("channels:matrix.retryingShort") : t("channels:matrix.resetDone")}
+								</Button>
+								<FormMessage error={retryOwnershipError.value} />
+							</>
+						) : undefined
+					}
+				>
+					<p>{detailText}</p>
+					{ownershipIssue === "approval_required" && approvalUrl && (
+						<p>
+							{t("channels:matrix.signedInto")}{" "}
+							<span className="font-code">{matrixStatus?.user_id || t("channels:matrix.theBotAccount")}</span>.
+						</p>
+					)}
+				</Notice>
 			)}
 		</div>
 	);
@@ -537,23 +498,26 @@ export function loadSenders(): void {
 	});
 }
 
-// ── Channel icon ─────────────────────────────────────────────
-
-interface ChannelIconProps {
-	type: string;
-}
-
-function ChannelIcon({ type }: ChannelIconProps): VNode {
-	const kind = channelType(type);
-	if (kind === "msteams") return <span className="icon icon-msteams" />;
-	if (kind === "discord") return <span className="icon icon-discord" />;
-	if (kind === "whatsapp") return <span className="icon icon-whatsapp" />;
-	if (kind === "slack") return <span className="icon icon-slack" />;
-	if (kind === "matrix") return <span className="icon icon-matrix" />;
-	return <span className="icon icon-telegram" />;
-}
-
 // ── Channel card ─────────────────────────────────────────────
+
+interface MatrixVerificationsProps {
+	prompts: MatrixVerificationPrompt[];
+}
+
+function MatrixVerifications({ prompts }: MatrixVerificationsProps): VNode {
+	return (
+		<Notice tone="info" title={t("channels:matrix.verificationPending")}>
+			{prompts.map((prompt) => (
+				<div key={prompt.flow_id ?? prompt.other_user_id}>
+					<p>{t("channels:matrix.verifyWith", { user: prompt.other_user_id })}</p>
+					<p>
+						<RichText text={t("channels:matrix.verifyHint")} />
+					</p>
+				</div>
+			))}
+		</Notice>
+	);
+}
 
 interface ChannelCardProps {
 	channel: Channel;
@@ -573,13 +537,14 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 		});
 	}
 
-	const statusClass = ch.status === "connected" ? "configured" : "oauth";
 	let sessionLine = "";
 	if (ch.sessions && ch.sessions.length > 0) {
 		const active = ch.sessions.filter((s) => s.active);
 		sessionLine =
 			active.length > 0
-				? active.map((s) => `${s.label || s.key} (${s.messageCount} msgs)`).join(", ")
+				? active
+						.map((s) => t("channels:card.sessionInfo", { label: s.label || s.key, count: s.messageCount ?? 0 }))
+						.join(", ")
 				: t("channels:page.noActiveSession");
 	}
 	const desc = channelDescriptor(ch.type);
@@ -589,172 +554,104 @@ function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 		? matrixStatus.pending_verifications
 		: [];
 	const verificationStateLabel = matrixStatus?.verification_state || null;
+	const isMatrix = channelType(ch.type) === "matrix";
+	const showVerifications = isMatrix && pendingVerifications.length > 0;
 	const showOwnershipCard =
-		channelType(ch.type) === "matrix" &&
-		!!(matrixStatus?.user_id || matrixStatus?.device_id || ch.config?.homeserver || matrixStatus?.ownership_error);
+		isMatrix &&
+		!!matrixStatus &&
+		!!(matrixStatus.user_id || matrixStatus.device_id || ch.config?.homeserver || matrixStatus.ownership_error);
 
 	return (
-		<div className="provider-card p-3 rounded-corner-l mb-2">
-			<div className="flex items-center gap-2.5">
-				<span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-raised-2">
-					<ChannelIcon type={ch.type} />
-				</span>
-				<div className="flex flex-col gap-0.5">
-					<span className="text-sm text-ink-strong">{ch.name || ch.account_id || channelLabel(ch.type)}</span>
-					{ch.details && <span className="text-xs text-ink-muted">{ch.details}</span>}
-					{sessionLine && <span className="text-xs text-ink-muted">{sessionLine}</span>}
-					{channelType(ch.type) === "matrix" && verificationStateLabel && (
-						<span className="text-xs text-ink-muted">
-							{t("channels:matrix.deviceState", { state: verificationStateLabel })}
-						</span>
+		<ListRow
+			leading={
+				<Avatar>
+					<ChannelMark type={channelType(ch.type)} />
+				</Avatar>
+			}
+			title={<span>{ch.name || ch.account_id || channelLabel(ch.type)}</span>}
+			badges={
+				<>
+					<Badge tone={ch.status === "connected" ? "ok" : "info"}>{ch.status || "unknown"}</Badge>
+					{modeLabel && <Badge outline>{modeLabel}</Badge>}
+				</>
+			}
+			meta={
+				<>
+					{ch.details && <div>{ch.details}</div>}
+					{sessionLine && <div>{sessionLine}</div>}
+					{isMatrix && verificationStateLabel && (
+						<div>{t("channels:matrix.deviceState", { state: verificationStateLabel })}</div>
 					)}
 					{channelType(ch.type) === "telegram" && ch.account_id && (
-						<a
-							href={`https://t.me/${ch.account_id}`}
-							target="_blank"
-							className="text-xs text-lake underline"
-							rel="noopener"
-						>
-							t.me/{ch.account_id}
-						</a>
+						<ExternalLink href={`https://t.me/${ch.account_id}`}>t.me/{ch.account_id}</ExternalLink>
 					)}
-				</div>
-				<span className={`provider-item-badge ${statusClass}`}>{ch.status || "unknown"}</span>
-				{modeLabel && <span className="tier-badge">{modeLabel}</span>}
-			</div>
-			{channelType(ch.type) === "matrix" && pendingVerifications.length > 0 && (
-				<div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">
-					<div className="font-medium text-sky-900">{t("channels:matrix.verificationPending")}</div>
-					{pendingVerifications.map((prompt, i) => (
-						<div key={i} className="mt-1">
-							<div>{t("channels:matrix.verifyWith", { user: prompt.other_user_id })}</div>
-							<div className="text-emerald-200/90">
-								<RichText
-									text={t("channels:matrix.verifyHint")}
-									tags={{
-										code: (children, key) => (
-											<span key={key} className="font-code">
-												{children}
-											</span>
-										),
-									}}
-								/>
-							</div>
-						</div>
-					))}
+				</>
+			}
+			actions={
+				<>
+					<IconButton
+						icon="edit"
+						label={t("channels:page.editTitle", { name: ch.account_id || t("channels:page.channelWord") })}
+						onClick={() => {
+							editingChannel.value = ch;
+						}}
+					/>
+					<IconButton
+						icon="trash"
+						tone="danger"
+						label={t("channels:page.removeTitle", { name: ch.account_id || t("channels:page.channelWord") })}
+						onClick={onRemove}
+					/>
+				</>
+			}
+		>
+			{(showVerifications || showOwnershipCard) && (
+				<div className="flex flex-col gap-3">
+					{showVerifications && <MatrixVerifications prompts={pendingVerifications} />}
+					{showOwnershipCard && matrixStatus && <MatrixOwnershipCard channel={ch} matrixStatus={matrixStatus} />}
 				</div>
 			)}
-			{showOwnershipCard && matrixStatus && <MatrixOwnershipCard channel={ch} matrixStatus={matrixStatus} />}
-			<div className="flex gap-2">
-				<IconButton
-					icon="edit"
-					label={t("mcp:edit")}
-					title={t("channels:page.editTitle", { name: ch.account_id || t("channels:page.channelWord") })}
-					onClick={() => {
-						editingChannel.value = ch;
-					}}
-				/>
-				<IconButton
-					icon="trash"
-					tone="danger"
-					label={t("common:actions.remove")}
-					title={t("channels:page.removeTitle", { name: ch.account_id || t("channels:page.channelWord") })}
-					onClick={onRemove}
-				/>
-			</div>
-		</div>
+		</ListRow>
 	);
 }
 
 // ── Connect channel buttons ──────────────────────────────────
+
+interface ConnectChoice {
+	type: string;
+	labelKey: string;
+	dialog: Signal<boolean>;
+}
+
+const CONNECT_CHOICES: ConnectChoice[] = [
+	{ type: ChannelType.Telegram, labelKey: "onboarding:channel.connectTelegram", dialog: showAddTelegram },
+	{ type: ChannelType.MsTeams, labelKey: "channels:page.connectTeams", dialog: showAddTeams },
+	{ type: ChannelType.Discord, labelKey: "channels:page.connectDiscord", dialog: showAddDiscord },
+	{ type: ChannelType.Slack, labelKey: "channels:slack.connect", dialog: showAddSlack },
+	{ type: ChannelType.Matrix, labelKey: "channels:matrix.connect", dialog: showAddMatrix },
+	{ type: ChannelType.WhatsApp, labelKey: "channels:page.connectWhatsApp", dialog: showAddWhatsApp },
+	{ type: ChannelType.Nostr, labelKey: "channels:nostr.connect", dialog: showAddNostr },
+	{ type: ChannelType.Signal, labelKey: "channels:signal.connect", dialog: showAddSignal },
+];
 
 function ConnectButtons(): VNode {
 	const offered = new Set(
 		(getGon("channels_offered") || ["telegram", "whatsapp", "discord", "slack", "matrix"]) as string[],
 	);
 	return (
-		<div className="flex gap-2 flex-wrap">
-			{offered.has("telegram") && (
-				<button
-					className="provider-btn provider-btn-secondary inline-flex items-center gap-1.5"
+		<>
+			{CONNECT_CHOICES.filter(({ type }) => offered.has(type)).map(({ type, labelKey, dialog }) => (
+				<Button
+					key={type}
+					icon={<ChannelMark type={type} />}
 					onClick={() => {
-						if (connected.value) showAddTelegram.value = true;
+						if (connected.value) dialog.value = true;
 					}}
 				>
-					<span className="icon icon-telegram" /> {t("onboarding:channel.connectTelegram")}
-				</button>
-			)}
-			{offered.has("msteams") && (
-				<button
-					className="provider-btn provider-btn-secondary inline-flex items-center gap-1.5"
-					onClick={() => {
-						if (connected.value) showAddTeams.value = true;
-					}}
-				>
-					<span className="icon icon-msteams" /> {t("channels:page.connectTeams")}
-				</button>
-			)}
-			{offered.has("discord") && (
-				<button
-					className="provider-btn provider-btn-secondary inline-flex items-center gap-1.5"
-					onClick={() => {
-						if (connected.value) showAddDiscord.value = true;
-					}}
-				>
-					<span className="icon icon-discord" /> {t("channels:page.connectDiscord")}
-				</button>
-			)}
-			{offered.has("slack") && (
-				<button
-					className="provider-btn provider-btn-secondary inline-flex items-center gap-1.5"
-					onClick={() => {
-						if (connected.value) showAddSlack.value = true;
-					}}
-				>
-					<span className="icon icon-slack" /> {t("channels:slack.connect")}
-				</button>
-			)}
-			{offered.has("matrix") && (
-				<button
-					className="provider-btn provider-btn-secondary inline-flex items-center gap-1.5"
-					onClick={() => {
-						if (connected.value) showAddMatrix.value = true;
-					}}
-				>
-					<span className="icon icon-matrix" /> {t("channels:matrix.connect")}
-				</button>
-			)}
-			{offered.has("whatsapp") && (
-				<button
-					className="provider-btn provider-btn-secondary inline-flex items-center gap-1.5"
-					onClick={() => {
-						if (connected.value) showAddWhatsApp.value = true;
-					}}
-				>
-					<span className="icon icon-whatsapp" /> {t("channels:page.connectWhatsApp")}
-				</button>
-			)}
-			{offered.has("nostr") && (
-				<button
-					className="provider-btn provider-btn-secondary inline-flex items-center gap-1.5"
-					onClick={() => {
-						if (connected.value) showAddNostr.value = true;
-					}}
-				>
-					<span className="icon icon-nostr" /> {t("channels:nostr.connect")}
-				</button>
-			)}
-			{offered.has("signal") && (
-				<button
-					className="provider-btn provider-btn-secondary inline-flex items-center gap-1.5"
-					onClick={() => {
-						if (connected.value) showAddSignal.value = true;
-					}}
-				>
-					<span className="icon icon-signal" /> {t("channels:signal.connect")}
-				</button>
-			)}
-		</div>
+					{t(labelKey)}
+				</Button>
+			))}
+		</>
 	);
 }
 
@@ -763,64 +660,96 @@ function ConnectButtons(): VNode {
 function ChannelsTab(): VNode {
 	if (channels.value.length === 0) {
 		return (
-			<div className="text-center py-10">
-				<div className="text-sm text-ink-muted mb-4">{t("channels:page.noChannels")}</div>
-				<div className="flex justify-center">
-					<ConnectButtons />
-				</div>
-			</div>
+			<EmptyState
+				icon="chat"
+				title={t("channels:page.noChannels")}
+				action={
+					<Actions className="justify-center">
+						<ConnectButtons />
+					</Actions>
+				}
+			/>
 		);
 	}
 	return (
-		<>
+		<List label={t("channels:title")}>
 			{channels.value.map((ch) => (
 				<ChannelCard key={senderSelectionKey(ch)} channel={ch} />
 			))}
-		</>
+		</List>
 	);
 }
 
-// ── Sender row renderer ──────────────────────────────────────
+// ── Senders table ────────────────────────────────────────────
 
-function renderSenderRow(s: SenderEntry, onAction: (sender: SenderEntry, action: string) => void): VNode {
-	const lastSeenMs = s.last_seen ? s.last_seen * 1000 : 0;
-	const usernameLabel = s.username ? (String(s.username).startsWith("@") ? s.username : `@${s.username}`) : "\u2014";
-	const statusBadge = s.otp_pending ? (
-		<span
-			className="provider-item-badge cursor-pointer select-none"
-			style={{ background: "var(--state-warn-wash)", color: "var(--state-warn)" }}
-			onClick={() => copyToClipboard(s.otp_pending?.code ?? "", "OTP code copied")}
-		>
-			{t("channels:senders.otpPrefix")} <code className="text-xs">{s.otp_pending.code}</code>
-		</span>
+interface SenderStatusProps {
+	sender: SenderEntry;
+}
+
+function SenderStatus({ sender }: SenderStatusProps): VNode {
+	if (sender.otp_pending) {
+		return (
+			<span className="inline-flex items-center gap-1">
+				<Badge tone="warn">
+					{t("channels:senders.otpPrefix")}
+					<span className="font-code">{sender.otp_pending.code}</span>
+				</Badge>
+				<CopyButton iconOnly text={sender.otp_pending.code} label={t("channels:senders.copyCode")} />
+			</span>
+		);
+	}
+	return sender.allowed ? (
+		<Badge tone="ok">{t("channels:senders.allowed")}</Badge>
 	) : (
-		<span className={`provider-item-badge ${s.allowed ? "configured" : "oauth"}`}>
-			{s.allowed ? t("channels:senders.allowed") : t("channels:senders.denied")}
-		</span>
+		<Badge>{t("channels:senders.denied")}</Badge>
 	);
-	const actionBtn = s.allowed ? (
-		<button className="provider-btn provider-btn-sm provider-btn-danger" onClick={() => onAction(s, "deny")}>
-			{t("channels:senders.deny")}
-		</button>
-	) : (
-		<button className="provider-btn provider-btn-sm" onClick={() => onAction(s, "approve")}>
-			{t("channels:senders.approve")}
-		</button>
-	);
-	return (
-		<tr key={s.peer_id}>
-			<td className="senders-td">{s.sender_name || s.peer_id}</td>
-			<td className="senders-td" style={{ color: "var(--ink-muted)" }}>
-				{usernameLabel}
-			</td>
-			<td className="senders-td">{s.message_count}</td>
-			<td className="senders-td" style={{ color: "var(--ink-muted)", fontSize: "12px" }}>
-				{lastSeenMs ? <time data-epoch-ms={String(lastSeenMs)}>{new Date(lastSeenMs).toISOString()}</time> : "\u2014"}
-			</td>
-			<td className="senders-td">{statusBadge}</td>
-			<td className="senders-td">{actionBtn}</td>
-		</tr>
-	);
+}
+
+function senderUsername(sender: SenderEntry): string {
+	const username = String(sender.username || "");
+	if (!username) return "\u2014";
+	return username.startsWith("@") ? username : `@${username}`;
+}
+
+function senderColumns(onAction: (sender: SenderEntry, action: "approve" | "deny") => void): Column<SenderEntry>[] {
+	return [
+		{
+			id: "sender",
+			header: t("channels:senders.colSender"),
+			wrap: true,
+			cell: (sender) => sender.sender_name || sender.peer_id,
+		},
+		{ id: "username", header: t("channels:senders.colUsername"), wrap: true, cell: senderUsername },
+		{
+			id: "messages",
+			header: t("channels:senders.colMessages"),
+			align: "end",
+			cell: (sender) => formatNumber(sender.message_count),
+		},
+		{
+			id: "lastSeen",
+			header: t("channels:senders.colLastSeen"),
+			cell: ({ last_seen: seconds }) =>
+				seconds ? <time data-epoch-ms={seconds * 1000}>{formatDateTime(seconds * 1000)}</time> : "\u2014",
+		},
+		{ id: "status", header: t("channels:senders.colStatus"), cell: (sender) => <SenderStatus sender={sender} /> },
+		{
+			id: "action",
+			header: t("channels:senders.colAction"),
+			hideHeader: true,
+			align: "end",
+			cell: (sender) =>
+				sender.allowed ? (
+					<Button size="sm" variant="danger" onClick={() => onAction(sender, "deny")}>
+						{t("channels:senders.deny")}
+					</Button>
+				) : (
+					<Button size="sm" onClick={() => onAction(sender, "approve")}>
+						{t("channels:senders.approve")}
+					</Button>
+				),
+		},
+	];
 }
 
 // ── Senders tab ──────────────────────────────────────────────
@@ -837,12 +766,12 @@ function SendersTab(): VNode {
 	}, [sendersAccount.value]);
 
 	if (channels.value.length === 0) {
-		return <div className="text-sm text-ink-muted">{t("channels:empty.noChannelsConfigured")}</div>;
+		return <EmptyState compact title={t("channels:empty.noChannelsConfigured")} />;
 	}
 
 	// Approving asks for a role first: access and host privilege are separate
 	// grants, so "Approve" must never silently confer the latter.
-	function onAction(sender: SenderEntry, action: string): void {
+	function onAction(sender: SenderEntry, action: "approve" | "deny"): void {
 		if (action === "approve") {
 			pendingApproval.value = sender;
 			return;
@@ -859,51 +788,28 @@ function SendersTab(): VNode {
 	}
 
 	return (
-		<div>
-			<div style={{ marginBottom: "12px" }}>
-				<label className="text-xs text-ink-muted" style={{ marginRight: "6px" }}>
-					{t("channels:senders.accountLabel")}
-				</label>
-				<select
-					style={{
-						background: "var(--raised-2)",
-						color: "var(--ink)",
-						border: "1px solid var(--line)",
-						borderRadius: "4px",
-						padding: "4px 8px",
-						fontSize: "12px",
-					}}
-					value={sendersAccount.value}
-					onChange={(e) => {
-						sendersAccount.value = (e.target as HTMLSelectElement).value;
-					}}
-				>
-					{channels.value.map((ch) => (
-						<option key={senderSelectionKey(ch)} value={senderSelectionKey(ch)}>
-							{ch.name || ch.account_id}
-						</option>
-					))}
-				</select>
-			</div>
-			{senders.value.length === 0 && (
-				<div className="text-sm text-ink-muted senders-empty">{t("channels:senders.noMessagesYet")}</div>
+		<>
+			<SelectField
+				className="max-w-sm"
+				label={t("channels:senders.accountLabel")}
+				value={sendersAccount.value}
+				onChange={(key) => {
+					sendersAccount.value = key;
+				}}
+				options={channels.value.map((ch) => ({ value: senderSelectionKey(ch), label: ch.name || ch.account_id }))}
+			/>
+			{senders.value.length === 0 ? (
+				<EmptyState compact title={t("channels:senders.noMessagesYet")} />
+			) : (
+				<Table
+					label={t("channels:tabs.senders")}
+					stackOnPhone
+					columns={senderColumns(onAction)}
+					rows={senders.value}
+					rowKey={(sender) => sender.peer_id}
+				/>
 			)}
-			{senders.value.length > 0 && (
-				<table className="senders-table">
-					<thead>
-						<tr>
-							<th className="senders-th">{t("channels:senders.colSender")}</th>
-							<th className="senders-th">{t("channels:senders.colUsername")}</th>
-							<th className="senders-th">{t("channels:senders.colMessages")}</th>
-							<th className="senders-th">{t("channels:senders.colLastSeen")}</th>
-							<th className="senders-th">{t("channels:senders.colStatus")}</th>
-							<th className="senders-th">{t("channels:senders.colAction")}</th>
-						</tr>
-					</thead>
-					<tbody>{senders.value.map((s) => renderSenderRow(s, onAction))}</tbody>
-				</table>
-			)}
-		</div>
+		</>
 	);
 }
 
@@ -966,26 +872,36 @@ function ChannelsPageComponent(): VNode {
 		};
 	}, [connected.value]);
 
-	const channelsTabs = computed(() => [
-		{ id: "channels", label: t("channels:title"), badge: channels.value.length || undefined },
-		{ id: "senders", label: t("channels:tabs.senders"), badge: senders.value.length || undefined },
-	]);
-
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<div className="flex items-center gap-3 flex-wrap">
-				<h2 className="text-lg font-medium text-ink-strong">{t("channels:title")}</h2>
-				{activeTab.value === "channels" && channels.value.length > 0 && <ConnectButtons />}
-			</div>
-			<TabBar
-				tabs={channelsTabs.value}
-				active={activeTab.value}
-				onChange={(id) => {
-					activeTab.value = id;
-				}}
-			/>
-			{activeTab.value === "channels" && <ChannelStorageNotice />}
-			{activeTab.value === "channels" ? <ChannelsTab /> : <SendersTab />}
+		<div className="min-w-0 flex-1 overflow-y-auto">
+			<Page>
+				<PageHeader
+					title={t("channels:title")}
+					actions={activeTab.value === "channels" && channels.value.length > 0 && <ConnectButtons />}
+				/>
+				<TabBar<ChannelsTabId>
+					idBase="channels"
+					label={t("channels:title")}
+					tabs={[
+						{ id: "channels", label: t("channels:title"), count: channels.value.length || undefined },
+						{ id: "senders", label: t("channels:tabs.senders"), count: senders.value.length || undefined },
+					]}
+					active={activeTab.value}
+					onChange={(id) => {
+						activeTab.value = id;
+					}}
+				/>
+				<TabPanel idBase="channels" tab={activeTab.value} className="flex flex-col gap-4">
+					{activeTab.value === "channels" ? (
+						<>
+							<ChannelStorageNotice />
+							<ChannelsTab />
+						</>
+					) : (
+						<SendersTab />
+					)}
+				</TabPanel>
+			</Page>
 			<AddTelegramModal />
 			<AddTeamsModal />
 			<AddDiscordModal />
@@ -1006,7 +922,6 @@ let _channelsContainer: HTMLElement | null = null;
 
 export function initChannels(container: HTMLElement): void {
 	_channelsContainer = container;
-	container.style.cssText = "flex-direction:column;padding:0;overflow:hidden;";
 	activeTab.value = "channels";
 	showAddTelegram.value = false;
 	showAddTeams.value = false;
