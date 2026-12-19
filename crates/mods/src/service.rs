@@ -24,6 +24,7 @@ use crate::{
     capability::{Capability, CapabilitySet, ConsentHash, Risk},
     deps::{self, InstalledNode, Unmet},
     error::{Error, Result},
+    failure::{Failure, StopReason, StoppedBy},
     grant::{ConsentState, Grant, GrantOrigin, InstallMode},
     hook_pins::{self, HookAdmission},
     host::{ComponentConfig, Export, HostLimits, KvStore, ModComponent, ModEngine},
@@ -147,6 +148,9 @@ pub struct ModInfo {
     /// The same parts as codes.
     pub skipped_parts: Vec<SkippedPart>,
     pub error: Option<String>,
+    /// When `error` only says that a mod it depends on went away.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stopped_by: Option<StoppedBy>,
     /// What a mod built from a Claude Code plugin contributes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub claude_plugin: Option<crate::claude_plugin::ClaudePlugin>,
@@ -184,7 +188,7 @@ pub struct ModService {
     engine: Arc<ModEngine>,
     registry: ContributionRegistry,
     loaded: Mutex<BTreeMap<ModId, LoadedMod>>,
-    errors: Mutex<BTreeMap<ModId, String>>,
+    errors: Mutex<BTreeMap<ModId, Failure>>,
     core: Mutex<Vec<Registration>>,
     synced_tools: Mutex<BTreeSet<String>>,
 }
@@ -256,7 +260,7 @@ impl ModService {
 
     /// Disable the enabled mods that depend on `id` (dependents first), with
     /// an attributed error. Called before `id` stops running.
-    fn cascade_disable(&self, id: &ModId, why: &str) -> Result<()> {
+    fn cascade_disable(&self, id: &ModId, reason: StopReason) -> Result<()> {
         let mut state = lock(&self.state);
         let dependents = deps::enabled_dependents(id, &self.dependency_nodes(&state));
         if dependents.is_empty() {
@@ -272,7 +276,11 @@ impl ModService {
         for dependent in dependents {
             self.unload(&dependent);
             warn!(mod_id = %dependent, dependency = %id, "dependent mod disabled");
-            lock(&self.errors).insert(dependent, format!("disabled because {id} was {why}"));
+            let stopped_by = StoppedBy {
+                id: id.clone(),
+                reason,
+            };
+            lock(&self.errors).insert(dependent, Failure::Dependency(stopped_by));
         }
         Ok(())
     }
@@ -324,7 +332,7 @@ impl ModService {
         for id in enabled {
             if let Err(error) = self.load(&id) {
                 warn!(mod_id = %id, %error, "failed to load mod");
-                lock(&self.errors).insert(id, error.to_string());
+                lock(&self.errors).insert(id, Failure::Load(error.to_string()));
             }
         }
     }
@@ -377,7 +385,7 @@ impl ModService {
                 missing: view(&missing),
             })
         });
-        let error = lock(&self.errors).get(id).cloned();
+        let failure = lock(&self.errors).get(id).cloned();
         let denied = installed
             .grant
             .as_ref()
@@ -446,7 +454,8 @@ impl ModService {
                     dependencies,
                     skipped,
                     skipped_parts,
-                    error,
+                    error: failure.as_ref().map(ToString::to_string),
+                    stopped_by: failure.as_ref().and_then(Failure::stopped_by).cloned(),
                     claude_plugin: manifest.claude_plugin.clone(),
                 }
             },
@@ -474,6 +483,7 @@ impl ModService {
                 skipped,
                 skipped_parts,
                 error: Some(manifest_error.to_string()),
+                stopped_by: None,
                 claude_plugin: None,
             },
         }
@@ -642,7 +652,7 @@ impl ModService {
 
     /// Remove a mod, its store copy (when unshared) and its storage.
     pub fn uninstall(&self, id: &ModId) -> Result<()> {
-        self.cascade_disable(id, "uninstalled")?;
+        self.cascade_disable(id, StopReason::Uninstalled)?;
         self.unload(id);
         let mut state = lock(&self.state);
         let removed = state
@@ -765,7 +775,7 @@ impl ModService {
 
     /// Withdraw consent: the mod is disabled and unloaded immediately.
     pub fn revoke(&self, id: &ModId) -> Result<ModInfo> {
-        self.cascade_disable(id, "revoked")?;
+        self.cascade_disable(id, StopReason::Revoked)?;
         self.unload(id);
         let mut state = lock(&self.state);
         let entry = state
@@ -818,7 +828,7 @@ impl ModService {
         }
         self.unload(id);
         if let Err(error) = self.load(id) {
-            lock(&self.errors).insert(id.clone(), error.to_string());
+            lock(&self.errors).insert(id.clone(), Failure::Load(error.to_string()));
             let mut state = lock(&self.state);
             if let Some(entry) = state.mods.get_mut(id) {
                 entry.enabled = false;
@@ -830,7 +840,7 @@ impl ModService {
     }
 
     pub fn disable(&self, id: &ModId) -> Result<ModInfo> {
-        self.cascade_disable(id, "disabled")?;
+        self.cascade_disable(id, StopReason::Disabled)?;
         self.unload(id);
         let mut state = lock(&self.state);
         let entry = state
@@ -852,7 +862,7 @@ impl ModService {
             },
             Err(error) => {
                 warn!(mod_id = %id, %error, "failed to reload mod");
-                lock(&self.errors).insert(id.clone(), error.to_string());
+                lock(&self.errors).insert(id.clone(), Failure::Load(error.to_string()));
             },
         }
     }

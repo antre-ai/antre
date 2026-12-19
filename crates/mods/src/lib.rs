@@ -14,6 +14,7 @@ pub mod claude_plugin;
 pub mod deps;
 pub mod distribution;
 pub mod error;
+pub mod failure;
 pub mod grant;
 pub mod hook_pins;
 #[cfg(feature = "wasm")]

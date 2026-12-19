@@ -280,20 +280,23 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 		if (expanded.value && !skills.value?.length) void readSkills();
 	}
 
-	async function enableAll(): Promise<void> {
-		const all = skills.value ?? (await readSkills());
-		if (!all) {
-			failures.value = [t("skills:repoUnreadable")];
-			return;
-		}
-		const waiting = all.filter((skill) => !skill.enabled);
+	async function askToEnableAll(): Promise<void> {
+		let waiting: SkillSummary[] = [];
+		await run("enable", async () => {
+			const all = skills.value ?? (await readSkills());
+			if (all) waiting = all.filter((skill) => !skill.enabled);
+			else failures.value = [t("skills:repoUnreadable")];
+		});
 		if (!waiting.length) return;
 		const yes = await confirmAction({
 			title: t("skills:extra.enableAllConfirm", { count: waiting.length, source }),
 			text: t("skills:extra.enableAllText"),
 			confirmLabel: t("skills:enableAll"),
 		});
-		if (!yes) return;
+		if (yes) await run("enable", () => enable(waiting));
+	}
+
+	async function enable(waiting: SkillSummary[]): Promise<void> {
 		let done = 0;
 		for (const { name: skill } of waiting) {
 			const res = await sendRpc("skills.skill.enable", { source, skill });
@@ -313,13 +316,16 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 		else showToast(t("skills:exported", { source }), "success");
 	}
 
-	async function leaveQuarantine(): Promise<void> {
+	async function askToLeaveQuarantine(): Promise<void> {
 		const yes = await confirmAction({
 			title: t("skills:extra.clearQuarantineConfirm", { source }),
 			text: t("skills:extra.clearQuarantineText"),
 			confirmLabel: t("skills:clearQuarantine"),
 		});
-		if (!yes) return;
+		if (yes) await run("quarantine", leaveQuarantine);
+	}
+
+	async function leaveQuarantine(): Promise<void> {
 		const res = await sendRpc("skills.repos.unquarantine", { source });
 		if (!res?.ok) {
 			failures.value = [failureText(res)];
@@ -329,14 +335,17 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 		fetchAll();
 	}
 
-	async function remove(): Promise<void> {
+	async function askToRemove(): Promise<void> {
 		const yes = await confirmAction({
 			title: t("skills:extra.removeRepoConfirm", { source: name }),
 			text: total ? t("skills:extra.removeRepoText", { count: total }) : t("skills:extra.removeFolderText"),
 			confirmLabel: t("skills:extra.removeRepo"),
 			tone: "danger",
 		});
-		if (!yes) return;
+		if (yes) await run("remove", remove);
+	}
+
+	async function remove(): Promise<void> {
 		const res = await sendRpc("skills.repos.remove", { source });
 		if (res?.ok) fetchAll();
 		else failures.value = [failureText(res)];
@@ -360,7 +369,7 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 				label: t("skills:remove"),
 				icon: "trash",
 				danger: true,
-				onSelect: () => void run("remove", remove),
+				onSelect: () => void askToRemove(),
 			},
 		],
 	});
@@ -395,17 +404,13 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 							size="sm"
 							busy={working.value === "enable"}
 							disabledReason={repo.quarantined ? t("skills:quarantinedCannotEnable") : undefined}
-							onClick={() => void run("enable", enableAll)}
+							onClick={() => void askToEnableAll()}
 						>
 							{t("skills:enableAll")}
 						</Button>
 					) : null}
 					{repo.quarantined ? (
-						<Button
-							size="sm"
-							busy={working.value === "quarantine"}
-							onClick={() => void run("quarantine", leaveQuarantine)}
-						>
+						<Button size="sm" busy={working.value === "quarantine"} onClick={() => void askToLeaveQuarantine()}>
 							{t("skills:clearQuarantine")}
 						</Button>
 					) : null}

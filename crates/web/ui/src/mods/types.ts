@@ -210,6 +210,13 @@ export interface ModInfo {
 	/** The same parts as `skipped`, as codes. */
 	skippedParts?: SkippedPart[];
 	error: string | null;
+	/** When `error` only says that a mod it depends on went away. */
+	stoppedBy?: StoppedBy;
+}
+
+export interface StoppedBy {
+	id: string;
+	reason: "disabled" | "revoked" | "uninstalled";
 }
 
 export interface SkippedPart {

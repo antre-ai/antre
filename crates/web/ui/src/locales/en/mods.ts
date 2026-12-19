@@ -93,6 +93,11 @@ export default {
 		wrong_version: "Needs {{id}} {{requirement}}, {{installed}} is installed",
 		disabled: "Needs {{id}} enabled",
 	},
+	stoppedBy: {
+		disabled: "Turned off because {{id}} was turned off",
+		revoked: "Turned off because the permissions of {{id}} were revoked",
+		uninstalled: "Turned off because {{id}} was uninstalled",
+	},
 	consent: {
 		title: "Permissions for {{mod}}",
 		hint: "Untick what you do not want to allow. Parts of the mod that need a refused permission stay off.",
@@ -122,6 +127,7 @@ export default {
 		updateAvailable: "{{id}}: {{installed}} → {{available}}",
 		stale:
 			"The registry index expired on {{expires}}. Installed mods keep working; new installs and updates wait for a fresh index.",
+		staleBlocks: "The registry index has expired",
 		sigstore: "Signed from {{repository}} (Sigstore)",
 		minisign: "Signed with a minisign key",
 	},

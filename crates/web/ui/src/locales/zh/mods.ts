@@ -91,6 +91,11 @@ export default {
 		wrong_version: "需要 {{id}} {{requirement}}，已安装 {{installed}}",
 		disabled: "需要启用 {{id}}",
 	},
+	stoppedBy: {
+		disabled: "因 {{id}} 已停用而停用",
+		revoked: "因 {{id}} 的权限已撤销而停用",
+		uninstalled: "因 {{id}} 已卸载而停用",
+	},
 	consent: {
 		title: "{{mod}} 的权限",
 		hint: "取消勾选你不想允许的项。需要被拒绝权限的模组部分将保持关闭。",
@@ -119,6 +124,7 @@ export default {
 		update: "更新",
 		updateAvailable: "{{id}}：{{installed}} → {{available}}",
 		stale: "注册表索引已于 {{expires}} 过期。已安装的模组仍可使用；新安装和更新需等待新的索引。",
+		staleBlocks: "注册表索引已过期",
 		sigstore: "从 {{repository}} 签名（Sigstore）",
 		minisign: "使用 minisign 密钥签名",
 	},

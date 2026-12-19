@@ -2,7 +2,7 @@
 
 import { formatBytes } from "../../../format";
 import { t } from "../../../i18n";
-import type { CapabilityView, SkippedPart } from "../../../mods/types";
+import type { CapabilityView, ModInfo, SkippedPart } from "../../../mods/types";
 import { serverText } from "../../../server-text";
 
 /** The permission each part of a mod needs. */
@@ -30,6 +30,11 @@ export function capabilityText({ capability, description }: CapabilityView): str
 		default:
 			return serverText(`mods:capability.${kind}`, description);
 	}
+}
+
+/** Why the mod is not running, or null. */
+export function errorText({ error, stoppedBy }: ModInfo): string | null {
+	return stoppedBy ? t(`mods:stoppedBy.${stoppedBy.reason}`, { id: stoppedBy.id }) : error;
 }
 
 export function skippedText(skipped: SkippedPart): string {

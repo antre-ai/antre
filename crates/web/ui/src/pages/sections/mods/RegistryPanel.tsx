@@ -84,6 +84,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 	};
 
 	const failureOf = (id: string) => (failure?.id === id ? <RowFailure lines={[failure.text]} /> : null);
+	const staleReason = listing?.index.stale ? t("mods:registry.staleBlocks") : undefined;
 	const installedIds = new Set(installed.map((mod) => mod.id));
 
 	return (
@@ -129,6 +130,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 									variant="primary"
 									busy={working === update.id}
 									disabled={busy && working !== update.id}
+									disabledReason={staleReason}
 									onClick={() => void install("mods.update", update.id)}
 								>
 									{t("mods:registry.update")}
@@ -173,6 +175,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 										size="sm"
 										busy={working === entry.id}
 										disabled={busy && working !== entry.id}
+										disabledReason={staleReason}
 										onClick={() => void install("mods.registry.install", entry.id)}
 									>
 										{t("mods:install")}

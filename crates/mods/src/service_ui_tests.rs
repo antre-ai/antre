@@ -4,6 +4,7 @@ use std::{fs, path::PathBuf, sync::Arc};
 
 use crate::{
     Capability, ConsentState, InstallMode, ModId,
+    failure::{StopReason, StoppedBy},
     service::{InstallOutcome, ModService, ModsSettings, UiEvent},
     skipped::SkippedPart,
     test_fixtures::test_limits,
@@ -227,6 +228,13 @@ fn dependencies_gate_enable_and_cascade_on_disable() {
             .error
             .as_deref()
             .is_some_and(|error| error.contains("acme.ui-demo was disabled"))
+    );
+    assert_eq!(
+        addon_info.stopped_by,
+        Some(StoppedBy {
+            id: demo.clone(),
+            reason: StopReason::Disabled,
+        })
     );
 
     env.service.enable(&demo).unwrap();

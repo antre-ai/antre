@@ -15,7 +15,7 @@ import type { ModInfo } from "../../../mods/types";
 import { revokeMod, setEnabled, uninstallMod } from "./api";
 import { ConsentReview } from "./ConsentReview";
 import { ModSettingsForm } from "./ModSettingsForm";
-import { skippedText } from "./mod-text";
+import { errorText, skippedText } from "./mod-text";
 
 interface ModCardProps {
 	mod: ModInfo;
@@ -71,7 +71,8 @@ function ModFacts({ mod }: { mod: ModInfo }): VNode {
 
 function problemsOf(mod: ModInfo, failure: string | null): VNode | null {
 	const problems = mod.dependencies.filter((dependency) => dependency.problem);
-	if (!(problems.length || mod.error || failure)) return null;
+	const error = errorText(mod);
+	if (!(problems.length || error || failure)) return null;
 	return (
 		<>
 			{problems.map(({ id, requirement, problem }) => (
@@ -83,7 +84,7 @@ function problemsOf(mod: ModInfo, failure: string | null): VNode | null {
 					})}
 				</div>
 			))}
-			{mod.error ? <div role="alert">{mod.error}</div> : null}
+			{error ? <div role="alert">{error}</div> : null}
 			{failure && failure !== mod.error ? <RowFailure lines={[failure]} /> : null}
 		</>
 	);

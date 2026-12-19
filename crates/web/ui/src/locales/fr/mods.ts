@@ -94,6 +94,11 @@ export default {
 		wrong_version: "A besoin de {{id}} {{requirement}}, {{installed}} est installé",
 		disabled: "A besoin que {{id}} soit activé",
 	},
+	stoppedBy: {
+		disabled: "Désactivé parce que {{id}} a été désactivé",
+		revoked: "Désactivé parce que les permissions de {{id}} ont été révoquées",
+		uninstalled: "Désactivé parce que {{id}} a été désinstallé",
+	},
 	consent: {
 		title: "Permissions de {{mod}}",
 		hint: "Décochez ce que vous ne voulez pas autoriser. Les parties du mod qui en ont besoin restent désactivées.",
@@ -124,6 +129,7 @@ export default {
 		updateAvailable: "{{id}} : {{installed}} → {{available}}",
 		stale:
 			"L’index du registre a expiré le {{expires}}. Les mods installés continuent de fonctionner ; installations et mises à jour attendent un index à jour.",
+		staleBlocks: "L’index du registre a expiré",
 		sigstore: "Signé depuis {{repository}} (Sigstore)",
 		minisign: "Signé avec une clé minisign",
 	},

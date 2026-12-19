@@ -33,11 +33,11 @@ export function SkillFacts({ detail, described }: SkillFactsProps): VNode {
 	const { description, body } = detail;
 	return (
 		<>
+			{description && !described ? <p className="text-body">{description}</p> : null}
 			{detail.protected ? (
 				<p className="text-small text-ink-muted">{t("skills:protectedCannotDelete", { name: detail.name })}</p>
 			) : null}
 			{items.length ? <KeyValue items={items} /> : null}
-			{description && !described ? <p className="text-body">{description}</p> : null}
 			{body ? (
 				<>
 					<div className="text-small text-ink-muted">{t("skills:skillMdSource")}</div>

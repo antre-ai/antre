@@ -64,7 +64,7 @@ export function LearningPane({ title, onClose, children, footer }: LearningPaneP
 	return (
 		<aside ref={paneRef} className="learning-pane" aria-label={title}>
 			<div className="learning-pane-header">
-				<h3 className="font-display text-heading text-ink-strong truncate">{title}</h3>
+				<h3 className="font-display min-w-0 break-words text-heading text-ink-strong">{title}</h3>
 				<IconButton icon="x" size="md" label={t("common:actions.close")} onClick={onClose} />
 			</div>
 			<div className="learning-pane-body">{children}</div>

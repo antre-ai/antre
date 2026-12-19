@@ -192,8 +192,8 @@ const PAGES = [
 				restartRequired: false,
 			},
 		},
-		value: "mock/learner",
-		data: (page) => page.getByRole("textbox", { name: "Model", exact: true }),
+		data: (page) =>
+			page.getByRole("combobox", { name: "Model", exact: true }).getByText("mock/learner", { exact: true }),
 	},
 ];
 

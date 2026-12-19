@@ -115,7 +115,7 @@ test.describe("App-drawn mod UI", () => {
 		await rpcPayload(page, "mods.disable", { id: DEMO });
 		await expect(card(page, ADDON).getByText("Disabled", { exact: true })).toBeVisible();
 		await expect(
-			card(page, ADDON).getByText("disabled because acme.ui-demo was disabled", { exact: true }),
+			card(page, ADDON).getByText("Turned off because acme.ui-demo was turned off", { exact: true }),
 		).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
@@ -172,12 +172,19 @@ test.describe("App-drawn mod UI", () => {
 				const frame = typeof payload === "string" && payload.startsWith("{") ? JSON.parse(payload) : null;
 				if (frame?.method !== "mods.registry.list") return originalSend.call(this, payload);
 				window.__registryReads = (window.__registryReads ?? 0) + 1;
+				const clock = {
+					id: "acme.clock",
+					name: "Clock",
+					tier: "registry",
+					latest: { version: "1.0.0", sdk: "0.2" },
+					signer: { minisign: true },
+				};
 				const answer =
 					window.__registryReads === 1
 						? { ok: false, error: { code: "INTERNAL", message: "dns error: failed to lookup address" } }
 						: {
 								ok: true,
-								payload: { index: { url: "", serial: 1, expires: "2099-01-01T00:00:00Z", stale: false }, mods: [] },
+								payload: { index: { url: "", serial: 1, expires: "2026-01-01T00:00:00Z", stale: true }, mods: [clock] },
 							};
 				setTimeout(() => {
 					const data = JSON.stringify({ type: "res", id: frame.id, ...answer });
@@ -195,8 +202,12 @@ test.describe("App-drawn mod UI", () => {
 		await failure.getByText("Details", { exact: true }).click();
 		await expect(raw).toBeVisible();
 		await failure.getByRole("button", { name: "Retry", exact: true }).click();
-		await expect(page.getByText("The registry lists no mods yet.", { exact: true })).toBeVisible();
+		const clock = page.getByRole("list", { name: "Registry", exact: true }).getByRole("listitem");
+		await expect(clock).toContainText("Clock");
 		await expect(failure).toHaveCount(0);
+		// The gateway refuses to install from an expired index.
+		const install = clock.getByRole("button", { name: "Install", exact: true });
+		await expect(install).toHaveAccessibleDescription("The registry index has expired");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -228,10 +239,20 @@ test.describe("App-drawn mod UI in French", () => {
 		const pageErrors = await navigateAndWait(page, "/settings/mods");
 		await waitForWsConnected(page);
 		await cleanUp(page);
-		await rpcPayload(page, "mods.install", { path: DEMO_DIR });
+		const installed = await rpcPayload(page, "mods.install", { path: DEMO_DIR });
 		const demo = card(page, DEMO);
 		await expect(demo.getByText(/\d+ panneaux? · /)).toBeVisible();
 		await expect(demo.getByText(/\((s|x)\)/)).toHaveCount(0);
+
+		const addon = await rpcPayload(page, "mods.install", { path: ADDON_DIR });
+		await rpcPayload(page, "mods.grant", { id: ADDON, consentHash: addon.consent.consent_hash });
+		await rpcPayload(page, "mods.grant", { id: DEMO, consentHash: installed.consent.consent_hash, enable: true });
+		await rpcPayload(page, "mods.enable", { id: ADDON });
+		await rpcPayload(page, "mods.disable", { id: DEMO });
+		await expect(
+			card(page, ADDON).getByText("Désactivé parce que acme.ui-demo a été désactivé", { exact: true }),
+		).toBeVisible();
+		await rpcPayload(page, "mods.uninstall", { id: ADDON });
 
 		await demo.getByRole("button", { name: "Actions pour UI demo", exact: true }).click();
 		await page.getByRole("menuitem", { name: "Désinstaller", exact: true }).click();
