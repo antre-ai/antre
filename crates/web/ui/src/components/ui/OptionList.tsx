@@ -42,6 +42,8 @@ export interface OptionListProps<Value extends string = string> extends RootProp
 	onSearch?: (query: string) => void;
 	/** Says that the options are loading, or why there are none. "No match" by default. */
 	status?: ComponentChildren;
+	/** Adds “Use …” after the options, to pick what was typed when no option is called that. */
+	allowOther?: boolean;
 	/** Id of the list itself, for the field that opens it. */
 	listId?: string;
 	/**
@@ -118,6 +120,7 @@ export function OptionList<Value extends string = string>({
 	searchLabel,
 	onSearch,
 	status,
+	allowOther,
 	listId,
 	field,
 	preselect = true,
@@ -128,7 +131,10 @@ export function OptionList<Value extends string = string>({
 	const id = listId ?? ownId;
 	const [query, setQuery] = useState("");
 	const [folds, setFolds] = useState<Partial<Record<string, boolean>>>({});
-	const matching = onSearch ? options : matchOptions(options, query);
+	const found = onSearch ? options : matchOptions(options, query);
+	const typed = query.trim() as Value;
+	const isOther = allowOther && typed && !options.some(({ value: known, label }) => known === typed || label === typed);
+	const matching = isOther ? [...found, { value: typed, label: t("common:labels.useTyped", { value: typed }) }] : found;
 	const shown = showGroups(matching, groups, (group, inside) => {
 		if (query || group.folded === undefined) return undefined;
 		const folded = folds[group.name] ?? group.folded;

@@ -1,25 +1,26 @@
+import type { VNode } from "preact";
+import { useRef, useState } from "preact/hooks";
 import { Badge, StatusDot, type Tone } from "../../src/components/ui/Badge";
 import { Button } from "../../src/components/ui/Button";
-import { Card, PageHeader } from "../../src/components/ui/Card";
+import { Actions, Card, PageHeader } from "../../src/components/ui/Card";
 import { Switch } from "../../src/components/ui/Checkbox";
 import { Chip, ChipButton } from "../../src/components/ui/Chip";
 import { CodeBlock } from "../../src/components/ui/CodeBlock";
+import { useNarrow } from "../../src/components/ui/hooks";
+import { Icon } from "../../src/components/ui/Icon";
 import { IconButton } from "../../src/components/ui/IconButton";
 import { TextField } from "../../src/components/ui/Input";
 import { KeyValue, Stat } from "../../src/components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../../src/components/ui/List";
-import { MenuButton, mountContextMenuHost, type MenuSpec } from "../../src/components/ui/Menu";
+import { MenuButton, type MenuSpec, mountContextMenuHost } from "../../src/components/ui/Menu";
 import { Page, Section as PageSection } from "../../src/components/ui/Page";
 import { PathText } from "../../src/components/ui/PathText";
 import { Prose } from "../../src/components/ui/Prose";
 import { ResizeHandle } from "../../src/components/ui/ResizeHandle";
 import { EmptyState } from "../../src/components/ui/States";
 import { Stepper, Steps } from "../../src/components/ui/Steps";
-import { Table, type Column, type Sort } from "../../src/components/ui/Table";
-import { useNarrow } from "../../src/components/ui/hooks";
+import { type Column, type Sort, Table } from "../../src/components/ui/Table";
 import { Section, Show } from "../show";
-import type { VNode } from "preact";
-import { useRef, useState } from "preact/hooks";
 
 const TONES: Tone[] = ["neutral", "ok", "warn", "error", "info", "accent", "agent"];
 const noop = (): void => undefined;
@@ -105,6 +106,9 @@ function Reply(): VNode {
 	);
 }
 
+const LONG_ADDRESS = "https://workstation.tail1234.ts.net/api/webhooks/ingest/wh_a4c4cbce4691cc9be636e09dda3b75a5";
+const LONG_PATH = "/home/sam/projects/antre/crates/web/ui/src/components/a-folder/with-a-long-path/settings.tsx";
+
 interface Run {
 	id: string;
 	name: string;
@@ -120,7 +124,7 @@ const RUNS: Run[] = [
 ];
 
 const COLUMNS: Column<Run>[] = [
-	{ id: "name", header: "Task", cell: (run) => run.name, sortable: true },
+	{ id: "name", header: "Task", card: "title", cell: (run) => run.name, sortable: true },
 	{
 		id: "state",
 		header: "State",
@@ -133,7 +137,13 @@ const COLUMNS: Column<Run>[] = [
 		header: "Actions",
 		hideHeader: true,
 		align: "end",
-		cell: (run) => <IconButton icon="play" label={`Run ${run.name}`} />,
+		card: "actions",
+		cell: (run) => (
+			<Actions align="end">
+				<IconButton icon="play" label={`Run ${run.name}`} />
+				<IconButton icon="trash" tone="danger" label={`Delete ${run.name}`} />
+			</Actions>
+		),
 	},
 ];
 
@@ -242,6 +252,7 @@ function Code(): VNode {
 
 function Labels(): VNode {
 	const [filter, setFilter] = useState(true);
+	const [linked, setLinked] = useState(false);
 	const [files, setFiles] = useState(["src/app.tsx", "a/very/long/path/to/a/file/that/does/not/fit/in/the/row.tsx"]);
 	return (
 		<>
@@ -271,7 +282,21 @@ function Labels(): VNode {
 				{TONES.map((tone) => (
 					<StatusDot key={tone} tone={tone} label={tone} />
 				))}
-				<StatusDot tone="agent" live label="working" />
+				<StatusDot live label="working" />
+				<StatusDot tone="error" live label="recording" />
+			</Show>
+			<Show title="StatusDot with its text: one part, read when it changes" as="stack">
+				<StatusDot tone="error" live>
+					Speak now, then click Stop.
+				</StatusDot>
+				<div className="g-narrow" data-testid="status">
+					<StatusDot tone={linked ? "ok" : "warn"}>
+						{linked ? "The tunnel is open, and this address reaches your computer." : "The tunnel is closed."}
+					</StatusDot>
+				</div>
+				<Button size="sm" onClick={() => setLinked(!linked)}>
+					Change the tunnel
+				</Button>
 			</Show>
 			<Show title="Chip: plain, a file, a lowered protection, removable">
 				<Chip icon="branch">main</Chip>
@@ -309,6 +334,23 @@ function Labels(): VNode {
 				<div className="g-short">
 					<ChipButton popup="listbox" icon="branch" onClick={noop}>
 						claude/a-branch-with-a-long-name
+					</ChipButton>
+				</div>
+				<div className="g-short" data-testid="marks">
+					<ChipButton
+						icon="branch"
+						onClick={noop}
+						marks={
+							<>
+								<StatusDot tone="warn" label="Files not committed" />
+								<Badge size="sm" tone="ok">
+									#128
+								</Badge>
+								<Icon name="check" size="sm" />
+							</>
+						}
+					>
+						claude/a-branch-with-marks
 					</ChipButton>
 				</div>
 			</Show>
@@ -350,7 +392,13 @@ function Rows(): VNode {
 			/>
 			<ListRow leading="folder" title="The whole row opens it" meta="onSelect" selected onSelect={noop} />
 			<ListRow leading="globe" title="The whole row is a link" meta="href" href="#list" />
-			<ListRow leading="clock" title="Opens under itself" onSelect={() => setOpen(!open)} expanded={open}>
+			<ListRow
+				leading="clock"
+				title="Opens under itself"
+				trailing="Every Monday"
+				onSelect={() => setOpen(!open)}
+				expanded={open}
+			>
 				{open ? (
 					<>
 						<KeyValue
@@ -365,7 +413,9 @@ function Rows(): VNode {
 			</ListRow>
 			<ListRow
 				leading="key"
-				title="Long actions wrap"
+				title="Long actions wrap, and the arrow stays with them"
+				onSelect={noop}
+				expanded={false}
 				badges={<Badge icon="clock">En attente jusqu’à demain 14:00, heure de Paris</Badge>}
 				actions={
 					<>
@@ -381,11 +431,12 @@ function Rows(): VNode {
 				title="Landing page"
 				meta="Design, version 4"
 				trailing={shown ? "Shown in the pane" : "Open in the pane"}
+				trailingTone={shown ? "muted" : "accent"}
 				pressed={shown}
 				onSelect={() => setShown(!shown)}
 				actions={<IconButton icon="chat" label="Show Landing page in the chat" />}
 			/>
-			<ListRow leading="file" title="report.pdf" trailing="14:02" href="#list" />
+			<ListRow leading="file" title="report.pdf" trailing="14:02" href="/index.html" download="report.pdf" />
 			<ListRow leading="box" title="Disabled" meta="Not available on this computer" disabled onSelect={noop} />
 		</List>
 	);
@@ -465,6 +516,18 @@ function LongNames(): VNode {
 	);
 }
 
+const ENGINES = [
+	{ what: "Search", builtin: "Words and vectors, in one file", zvec: "Vectors", qmd: "Words, vectors and reranking" },
+	{ what: "Needs", builtin: "Nothing", zvec: "The zvec library", qmd: "Node.js or Bun on this computer" },
+];
+
+const ENGINE_COLUMNS: Column<(typeof ENGINES)[number]>[] = [
+	{ id: "what", header: "", wrap: "narrow", cell: (row) => row.what },
+	{ id: "builtin", header: "Built in", wrap: "narrow", cell: (row) => row.builtin },
+	{ id: "zvec", header: "Zvec", wrap: "narrow", cell: (row) => row.zvec },
+	{ id: "qmd", header: "QMD", wrap: "narrow", cell: (row) => row.qmd },
+];
+
 function Tables(): VNode {
 	const [sort, setSort] = useState<Sort>({ column: "name", direction: "ascending" });
 	const rows = [...RUNS].sort((left, right) => {
@@ -483,16 +546,28 @@ function Tables(): VNode {
 			>
 				<Audit />
 			</Show>
-			<Show title="stackOnPhone: one card per row under 768 px" as="stack">
+			<Show title="stackOnPhone: one card per row under 768 px, with its title and its actions on one line" as="stack">
 				<Table
 					{...shared}
 					label="Runs, stacked"
+					data-testid="stacked"
 					stackOnPhone
 					detail={(run) => (run.state === "failed" ? "Attempt 3 of 3, 41 s." : null)}
 				/>
 			</Show>
 			<Show title="stackOnPhone with rowAction: names of any length" as="stack">
 				<LongNames />
+			</Show>
+			<Show title='wrap="narrow": columns of text that share the page' as="stack">
+				<div className="g-frame g-medium">
+					<Table
+						label="Engines"
+						data-testid="engines"
+						rows={ENGINES}
+						rowKey={(row) => row.what}
+						columns={ENGINE_COLUMNS}
+					/>
+				</div>
 			</Show>
 			<Show title="No rows" as="stack">
 				<Table
@@ -605,6 +680,12 @@ export function ContentPage(): VNode {
 						}
 					/>
 					<PageHeader title="Morning brief" onBack={noop} />
+					<PageHeader
+						title="Short"
+						subtitle="The button stays beside a title that leaves it room."
+						actions={<Button>Add</Button>}
+					/>
+					<PageHeader title="A title that takes the line of a phone" onBack={noop} actions={<Button>Add one</Button>} />
 				</Show>
 			</Section>
 			<Section name="Card">
@@ -629,6 +710,12 @@ export function ContentPage(): VNode {
 						/>
 					</Card>
 					<Card title="Research" meta="The default agent" active actions={<Badge tone="accent">Default</Badge>} />
+					<Card
+						title="Traces"
+						meta="Sends the duration of each call to a collector that you run, with the names of the tools."
+						actions={<Badge tone="ok">Running</Badge>}
+						data-testid="card-badge"
+					/>
 					<Card title="Delete all the chats" tone="danger" actions={<Button variant="danger">Delete…</Button>}>
 						This cannot be undone.
 					</Card>
@@ -640,6 +727,13 @@ export function ContentPage(): VNode {
 							<ListRow title="work@example.com" meta="Pro plan" />
 						</List>
 					</Card>
+					<Card title="Devices" flush data-testid="flush-wrapped">
+						<div>
+							<List label="Devices">
+								<ListRow title="Laptop" meta="Seen today" />
+							</List>
+						</div>
+					</Card>
 				</Show>
 			</Section>
 			<Section name="List">
@@ -649,6 +743,25 @@ export function ContentPage(): VNode {
 				<Tables />
 			</Section>
 			<Section name="KeyValue, Stat">
+				<Show title="KeyValue: on a phone a short value ends the line of its label" as="stack">
+					<KeyValue
+						data-testid="facts"
+						items={[
+							{ label: "Version", value: "20261218.01", mono: true, copy: "20261218.01" },
+							{ label: "State", value: <Badge tone="ok">Running</Badge> },
+							{
+								label: "Events",
+								value: ["before_tool", "after_tool", "session_start", "session_end", "message_sent"].map((name) => (
+									<Badge key={name} size="sm" outline>
+										{name}
+									</Badge>
+								)),
+							},
+							{ label: "Address", value: LONG_ADDRESS, mono: true, copy: LONG_ADDRESS },
+							{ label: "File", value: <PathText path={LONG_PATH} />, mono: true, copy: LONG_PATH },
+						]}
+					/>
+				</Show>
 				<Show title="Stat" as="grid">
 					<Stat label="Spent this month" value="$18.40" detail="of $50" />
 					<Stat label="Queue" value="12" tone="warn" detail="The oldest waits for 4 min" />

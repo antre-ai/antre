@@ -87,9 +87,6 @@ export function TerminalView({ actions, screen }: TerminalViewProps): VNode {
 			/>
 			<div className="flex min-w-0 flex-1 flex-col gap-3">
 				<ShellBar actions={actions} />
-				<div id="terminalTabs" hidden={!persistent.value}>
-					<WindowTabs openWindow={actions.openWindow} />
-				</div>
 				<Screen screen={screen} />
 				<StatusLine />
 				<InstallTmux runInstall={actions.runInstall} />
@@ -101,10 +98,9 @@ export function TerminalView({ actions, screen }: TerminalViewProps): VNode {
 function Connection(): VNode {
 	const { text, level } = connection.value;
 	return (
-		<span id="terminalMeta" role="status" className="inline-flex items-center gap-2">
-			{text ? <StatusDot tone={level} /> : null}
+		<StatusDot id="terminalMeta" tone={level}>
 			{text}
-		</span>
+		</StatusDot>
 	);
 }
 
@@ -154,7 +150,7 @@ function windowLabel({ index, name }: WindowInfo): string {
 function ShellBar({ actions }: { actions: TerminalActions }): VNode {
 	const host = { value: "", label: t("settings:terminal.host") };
 	return (
-		<div className="flex items-center gap-2">
+		<div className="flex flex-wrap items-center gap-2">
 			<label htmlFor="terminalTarget" className="shrink-0 text-xs text-ink-muted">
 				{t("settings:terminal.target")}
 			</label>
@@ -165,6 +161,9 @@ function ShellBar({ actions }: { actions: TerminalActions }): VNode {
 					onChange={actions.changeTarget}
 					options={[host, ...containers.value.map((name) => ({ value: name, label: name }))]}
 				/>
+			</div>
+			<div id="terminalTabs" className="min-w-0 flex-1 max-md:order-last max-md:basis-full" hidden={!persistent.value}>
+				<WindowTabs openWindow={actions.openWindow} />
 			</div>
 			<Button
 				id="terminalNewTab"
@@ -230,13 +229,10 @@ const STATUS_COLOURS: Record<StatusLevel, string> = {
 function StatusLine(): VNode {
 	const { text, level } = status.value;
 	return (
-		<div
-			id="terminalStatus"
-			role="status"
-			className={`flex min-h-5 items-center gap-2 text-xs ${STATUS_COLOURS[level]}`}
-		>
-			{text ? <StatusDot tone={level} /> : null}
-			<span className="min-w-0 wrap-anywhere">{text}</span>
+		<div className={`min-h-5 text-xs ${STATUS_COLOURS[level]}`}>
+			<StatusDot id="terminalStatus" tone={level}>
+				{text}
+			</StatusDot>
 		</div>
 	);
 }

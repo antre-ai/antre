@@ -1,11 +1,11 @@
-import type { TargetedKeyboardEvent, VNode } from "preact";
+import type { Ref, TargetedKeyboardEvent, VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import { classNames } from "./class-names";
 import { EMOJI } from "./emoji";
 import { Field, type FieldTextProps, splitFieldProps, useFieldControl, useFieldGroup } from "./Field";
-import { useUniqueId } from "./hooks";
+import { useControlRef, useUniqueId } from "./hooks";
 import { Icon } from "./Icon";
 import { Popover } from "./Popover";
 import type { RootProps } from "./root-props";
@@ -20,9 +20,11 @@ interface EmojiProps extends Omit<RootProps<"button">, "type" | "id" | "onClick"
 	value: string;
 	/** Also while another emoji is being typed. */
 	onChange: (emoji: string) => void;
-	/** Shown while nothing is picked. */
+	/** The emoji used while nothing is picked, drawn faint. A smile says that there is none. */
 	placeholder?: string;
 	disabled?: boolean;
+	focusOnMount?: boolean;
+	ref?: Ref<HTMLButtonElement>;
 }
 
 interface EmojiListProps {
@@ -87,12 +89,12 @@ function EmojiList({ value, label, onPick, onType, onDone }: EmojiListProps): VN
 	);
 }
 
-function EmojiButton({ value, onChange, placeholder, disabled, ...rest }: EmojiProps): VNode {
+function EmojiButton({ value, onChange, placeholder, disabled, focusOnMount, ref: given, ...rest }: EmojiProps): VNode {
 	const { required: _, ...control } = useFieldControl({});
 	const naming = useFieldGroup(undefined);
 	const valueId = useUniqueId();
 	const [open, setOpen] = useState(false);
-	const ref = useRef<HTMLButtonElement>(null);
+	const [ref, controlRef] = useControlRef(given, focusOnMount);
 	const shown = open && !disabled && !!ref.current;
 	const name = ref.current?.labels?.[0]?.textContent ?? undefined;
 	return (
@@ -100,7 +102,7 @@ function EmojiButton({ value, onChange, placeholder, disabled, ...rest }: EmojiP
 			<button
 				{...rest}
 				{...control}
-				ref={ref}
+				ref={controlRef}
 				type="button"
 				className="an-input"
 				aria-labelledby={classNames(naming["aria-labelledby"], valueId)}
@@ -111,7 +113,7 @@ function EmojiButton({ value, onChange, placeholder, disabled, ...rest }: EmojiP
 			>
 				{value ? null : (
 					<span className="an-emoji__value is-placeholder" aria-hidden="true">
-						{placeholder}
+						{placeholder || <Icon name="smile" />}
 					</span>
 				)}
 				<span id={valueId} className={value ? "an-emoji__value" : "sr-only"}>

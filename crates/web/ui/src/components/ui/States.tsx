@@ -13,9 +13,9 @@ interface EmptyStateProps extends RootProps {
 	title: ComponentChildren;
 	/** What it is for, or how to add one. */
 	children?: ComponentChildren;
-	/** The button that fills the view. */
+	/** The button that fills the view, or the cards of a first choice. */
 	action?: ComponentChildren;
-	/** Inside a card or a list: one quiet line instead of a centred block. */
+	/** Inside a section, a card or a list: one quiet line, like their text, instead of a centred block. */
 	compact?: boolean;
 	className?: string;
 }
@@ -24,9 +24,9 @@ export function EmptyState({ icon, title, children, action, compact, className, 
 	return (
 		<div {...rest} className={classNames("an-empty", compact && "an-empty--compact", className)}>
 			{icon && !compact ? <Icon name={icon} size="lg" /> : null}
-			<div className={compact ? undefined : "an-empty__title"}>{title}</div>
+			<div className="an-empty__title">{title}</div>
 			{children ? <div className="an-empty__text">{children}</div> : null}
-			{action}
+			{action ? <div className="an-empty__action">{action}</div> : null}
 		</div>
 	);
 }

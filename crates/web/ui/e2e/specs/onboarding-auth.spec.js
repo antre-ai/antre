@@ -123,7 +123,7 @@ async function completePasswordAuthStep(page) {
 	await setupCodeInput.fill("123456");
 	await page.getByRole("radio", { name: /^Password/ }).click();
 
-	const password = page.getByLabel("Password", { exact: true });
+	const password = page.getByRole("textbox", { name: "Password", exact: true });
 	const confirmation = page.getByLabel("Confirm password", { exact: true });
 	const submit = page.getByRole("button", { name: "Set the password", exact: true });
 	await expect(submit).toHaveAttribute("aria-disabled", "true");

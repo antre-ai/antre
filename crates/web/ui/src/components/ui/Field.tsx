@@ -24,6 +24,8 @@ export interface ControlProps {
 	/** Marks the value as wrong. Inside a `Field`, set the field's `error` instead. */
 	invalid?: boolean;
 	"aria-describedby"?: string;
+	/** Takes the focus once it is drawn: for the field that a button just opened. */
+	focusOnMount?: boolean;
 }
 
 interface ControlAttributes {

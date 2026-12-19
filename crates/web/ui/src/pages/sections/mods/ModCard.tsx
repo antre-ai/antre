@@ -4,13 +4,12 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { isFocusLost, useFocusInRow } from "../../../components/keep-focus";
 import { RowFailure } from "../../../components/RowFailure";
-import { RowMenu } from "../../../components/RowMenu";
 import { Badge, type Tone } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Switch } from "../../../components/ui/Checkbox";
 import { useUniqueId } from "../../../components/ui/hooks";
 import { ListRow } from "../../../components/ui/List";
-import { contextMenuTrigger, type MenuSpec } from "../../../components/ui/Menu";
+import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
 import { confirmAction } from "../../../confirm";
 import { t } from "../../../i18n";
 import type { ModInfo } from "../../../mods/types";
@@ -216,7 +215,7 @@ export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps)
 							{t("mods:settings")}
 						</Button>
 					) : null}
-					<RowMenu label={t("mods:actionsFor", { mod: mod.name })} getMenu={menu} busy={busy} />
+					<MenuButton label={t("mods:actionsFor", { mod: mod.name })} getMenu={menu} busy={busy} />
 				</div>
 			}
 		>

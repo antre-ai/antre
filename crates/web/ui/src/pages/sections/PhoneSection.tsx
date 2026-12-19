@@ -1,5 +1,7 @@
 // Settings › Phone.
 
+import type { VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -14,14 +16,20 @@ import { Page } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { t } from "../../i18n";
-import { fetchPhoneProviders, removePhoneKey, savePhoneKey, savePhoneSettings, togglePhoneProvider, type PhoneProviderData, type PhoneProviders } from "../../phone-utils";
+import {
+	fetchPhoneProviders,
+	type PhoneProviderData,
+	type PhoneProviders,
+	removePhoneKey,
+	savePhoneKey,
+	savePhoneSettings,
+	togglePhoneProvider,
+} from "../../phone-utils";
 import { serverText } from "../../server-text";
 import { connected } from "../../signals";
 import { showToast } from "../../ui";
-import { refusalText, type RpcResponse } from "./_shared";
+import { type RpcResponse, refusalText } from "./_shared";
 import { focusRow } from "./focus-row";
-import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
 
 export function PhoneSection(): VNode {
 	const [providers, setProviders] = useState<PhoneProviderData[]>([]);
@@ -170,7 +178,7 @@ function PhoneProviderRow({ provider, saving, onToggle, onConfigure, onRemoveKey
 	return (
 		<ListRow
 			leading="phone"
-			title={<span>{provider.name}</span>}
+			title={provider.name}
 			badges={provider.category ? <Badge outline>{provider.category}</Badge> : null}
 			meta={
 				<>

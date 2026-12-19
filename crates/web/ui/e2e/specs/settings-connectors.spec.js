@@ -761,9 +761,9 @@ test.describe("Settings > Connectors", () => {
 			has: page.getByRole("heading", { name: "Create an email dataset", exact: true }),
 		});
 		await expect(modal).toBeVisible();
-		await expect(
-			modal.getByRole("radio", { name: "Primary Gmail Google Workspace authorization", exact: true }),
-		).toBeChecked();
+		const gmailAccount = modal.getByRole("radio", { name: "Primary Gmail", exact: true });
+		await expect(gmailAccount).toBeChecked();
+		await expect(gmailAccount).toHaveAccessibleDescription("Google Workspace authorization");
 		await modal.getByLabel("Dataset name", { exact: true }).fill("Priority Gmail");
 		await modal.getByLabel("Search", { exact: true }).fill("from:alerts@example.test is:unread");
 		await modal.getByLabel("Message limit", { exact: true }).fill("40");
@@ -777,10 +777,8 @@ test.describe("Settings > Connectors", () => {
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Create an email dataset", exact: true }),
 		});
-		const himalayaAccount = modal.getByRole("radio", {
-			name: "Archive Mail Account archive-work · JMAP",
-			exact: true,
-		});
+		const himalayaAccount = modal.getByRole("radio", { name: "Archive Mail", exact: true });
+		await expect(himalayaAccount).toHaveAccessibleDescription("Account archive-work · JMAP");
 		await himalayaAccount.click();
 		await expect(himalayaAccount).toBeChecked();
 		await modal.getByLabel("Dataset name", { exact: true }).fill("Invoice Archive");
@@ -845,7 +843,9 @@ test.describe("Settings > Connectors", () => {
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Create an email dataset", exact: true }),
 		});
-		await modal.getByRole("radio", { name: "Archive Mail Account archive-work · Gmail API", exact: true }).click();
+		const gmailApi = modal.getByRole("radio", { name: "Archive Mail", exact: true });
+		await expect(gmailApi).toHaveAccessibleDescription("Account archive-work · Gmail API");
+		await gmailApi.click();
 		await expect(modal.getByLabel("Search", { exact: true })).toHaveCount(0);
 		await modal.getByRole("button", { name: "Cancel", exact: true }).click();
 		expect(pageErrors).toEqual([]);

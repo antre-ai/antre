@@ -384,7 +384,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 		? browserSupportsWebauthn
 			? isIpAddress
 				? authT("auth.passkeyDisabledDomain")
-				: null
+				: undefined
 			: authT("auth.passkeyDisabledBrowser")
 		: authT("auth.passkeyDisabledServer");
 
@@ -467,12 +467,8 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 						value: "passkey",
 						title: authT("auth.passkey"),
 						meta: authT("auth.usePasskey"),
-						disabled: !passkeyEnabled,
-						badges: passkeyDisabledReason ? (
-							<Badge>{passkeyDisabledReason}</Badge>
-						) : (
-							<Badge tone="accent">{authT("auth.recommended")}</Badge>
-						),
+						disabledReason: passkeyDisabledReason,
+						badges: passkeyDisabledReason ? null : <Badge tone="accent">{authT("auth.recommended")}</Badge>,
 					},
 					{ value: "password", title: authT("auth.passwordLabel"), meta: authT("auth.passwordVaultDescription") },
 				]}

@@ -1325,9 +1325,9 @@ test.describe("Onboarding wizard", () => {
 		const submit = page.getByRole("button", { name: "Set the password", exact: true });
 		await expect(submit).toHaveAttribute("aria-disabled", "true");
 		await expect(submit).toHaveAccessibleDescription("Enter a password first");
-		await page.getByLabel("Password", { exact: true }).fill("a-long-password");
+		await page.getByRole("textbox", { name: "Password", exact: true }).fill("a-long-password");
 		await expect(submit).not.toHaveAttribute("aria-disabled");
-		await page.getByLabel("Password", { exact: true }).fill("");
+		await page.getByRole("textbox", { name: "Password", exact: true }).fill("");
 		await expect(submit).toHaveAttribute("aria-disabled", "true");
 
 		await page.getByRole("button", { name: "Skip for now", exact: true }).click();

@@ -54,35 +54,32 @@ function FileActions({ entry, onDownload, onRename, onMove, onDelete }: { entry:
 					{ id: "move", label: t("settings:files.move"), icon: "folder", onSelect: () => onMove(entry) },
 				];
 	return (
-		// As wide as its buttons: the column would shrink until they stand on two lines.
-		<div ref={cell} className="ml-auto w-max">
-			<Actions align="end">
-				{kind === "file" ? (
-					<IconButton
-						icon="download"
-						label={t("settings:files.downloadNamed", { name })}
-						onClick={() => onDownload(entry)}
-					/>
-				) : null}
-				<MenuButton
-					label={label}
-					getMenu={() => ({
-						label,
-						items: [
-							...changes,
-							{
-								id: "delete",
-								label: t("settings:files.delete"),
-								icon: "trash",
-								danger: true,
-								separatorBefore: changes.length > 0,
-								onSelect: () => onDelete(entry, cell.current?.closest("tr") ?? null),
-							},
-						],
-					})}
+		<Actions ref={cell} align="end">
+			{kind === "file" ? (
+				<IconButton
+					icon="download"
+					label={t("settings:files.downloadNamed", { name })}
+					onClick={() => onDownload(entry)}
 				/>
-			</Actions>
-		</div>
+			) : null}
+			<MenuButton
+				label={label}
+				getMenu={() => ({
+					label,
+					items: [
+						...changes,
+						{
+							id: "delete",
+							label: t("settings:files.delete"),
+							icon: "trash",
+							danger: true,
+							separatorBefore: changes.length > 0,
+							onSelect: () => onDelete(entry, cell.current?.closest("tr") ?? null),
+						},
+					],
+				})}
+			/>
+		</Actions>
 	);
 }
 
@@ -111,6 +108,7 @@ export function FilesTable({ entries, ...handlers }: FilesTableProps): VNode {
 			header: t("settings:files.filename"),
 			sortable: true,
 			wrap: true,
+			card: "title",
 			cell: (entry) => <FileName entry={entry} {...handlers} />,
 		},
 		{
@@ -130,6 +128,8 @@ export function FilesTable({ entries, ...handlers }: FilesTableProps): VNode {
 			id: "actions",
 			header: t("settings:files.actions"),
 			hideHeader: true,
+			align: "end",
+			card: "actions",
 			cell: (entry) => <FileActions entry={entry} {...handlers} />,
 		},
 	];

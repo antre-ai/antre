@@ -1,5 +1,7 @@
 // ── Security section ─────────────────────────────────────────
 
+import type { VNode } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../components/ui/Button";
 import { Actions, Card } from "../../components/ui/Card";
 import { InlineEdit } from "../../components/ui/InlineEdit";
@@ -13,16 +15,14 @@ import { refresh as refreshGon } from "../../gon";
 import { t as translate, useTranslation } from "../../i18n";
 import { detectPasskeyName } from "../../passkey-detect";
 import { prepareCreationOptions } from "../../webauthn-helpers";
-import { NotLoaded, Refused } from "./FailureNotice";
-import { SecretShownOnce } from "./SecretShownOnce";
-import { UtcTime } from "./UtcTime";
 import { rerender } from "./_shared";
+import { NotLoaded, Refused } from "./FailureNotice";
 import { focusRow } from "./focus-row";
-import { fetchOrThrow, refusalText, toFailure, type Failure } from "./refusal";
+import { type Failure, fetchOrThrow, refusalText, toFailure } from "./refusal";
+import { SecretShownOnce } from "./SecretShownOnce";
 import { ApiKeys } from "./security/ApiKeys";
 import { ExecAllowlist } from "./security/ExecAllowlist";
-import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { UtcTime } from "./UtcTime";
 
 // ── b64/buf helpers (used by passkey registration) ──────────
 

@@ -69,6 +69,116 @@ test.describe("a table in cards, on a phone", () => {
 			expect(next.y).toBeGreaterThanOrEqual(name.y + name.height - 0.5);
 		}
 	});
+
+	test("the title and the actions share the first line, without a label", async ({ page }) => {
+		await openGallery(page, "content");
+		const card = page.getByTestId("stacked").getByRole("row").filter({ hasText: "Dependency check" });
+		const label = (cell) => cell.evaluate((element) => getComputedStyle(element, "::before").content);
+		const [title, state, tokens, note, actions] = await card.locator("td").all();
+		expect(await label(title)).toBe("none");
+		expect(await label(actions)).toBe("none");
+		expect(await label(state)).toBe('"State"');
+		const line = await title.boundingBox();
+		const buttons = await actions.boundingBox();
+		expect(Math.abs(line.y - buttons.y)).toBeLessThanOrEqual(1);
+		expect(buttons.x).toBeGreaterThanOrEqual(line.x + line.width - 1);
+		for (const cell of [state, tokens, note]) {
+			const box = await cell.boundingBox();
+			expect(box.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+			expect(box.width).toBeGreaterThan(line.width);
+		}
+	});
+});
+
+test("columns that ask for little room share it, and cut no word", async ({ page }) => {
+	await openGallery(page, "content");
+	const engines = page.getByTestId("engines");
+	await engines.scrollIntoViewIfNeeded();
+	const { scrolls, heights } = await engines.evaluate((box) => {
+		const cell = [...box.querySelectorAll("td")].find((each) => each.textContent === "Nothing");
+		const word = document.createRange();
+		word.selectNodeContents(cell);
+		return { scrolls: box.scrollWidth - box.clientWidth, heights: word.getClientRects().length };
+	});
+	expect(scrolls).toBe(0);
+	expect(heights).toBe(1);
+});
+
+test.describe("facts, on a phone", () => {
+	test.use(SCREENS[390]);
+
+	test("a short value ends the line of its label, a long one goes under it with its copy button", async ({ page }) => {
+		await openGallery(page, "content");
+		const facts = page.getByTestId("facts");
+		const boxes = async (label) => {
+			const name = facts.locator("dt").filter({ hasText: label });
+			const value = name.locator("xpath=following-sibling::dd");
+			const copy = value.getByRole("button");
+			return {
+				name: await name.boundingBox(),
+				value: await value.boundingBox(),
+				text: await value
+					.locator(".an-facts__value")
+					.first()
+					.boundingBox()
+					.catch(() => null),
+				copy: (await copy.count()) ? await copy.boundingBox() : null,
+			};
+		};
+		const version = await boxes("Version");
+		expect(version.value.x).toBeGreaterThan(version.name.x + version.name.width);
+		expect(version.value.y).toBeLessThan(version.name.y + version.name.height);
+		for (const label of ["Address", "File"]) {
+			const { name, value, text, copy } = await boxes(label);
+			expect(value.y, label).toBeGreaterThanOrEqual(name.y + name.height - 1);
+			expect(copy.x, label).toBeGreaterThanOrEqual(text.x + text.width);
+			expect(copy.y, label).toBeLessThan(text.y + text.height);
+		}
+	});
+});
+
+test("a state in words is one part, with its dot on its first line", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 800 });
+	await openGallery(page, "content");
+	const tunnel = page.getByTestId("status").getByRole("status");
+	await expect(tunnel).toHaveText("The tunnel is closed.");
+	await page.getByRole("button", { name: "Change the tunnel" }).click();
+	await expect(tunnel).toHaveText("The tunnel is open, and this address reaches your computer.");
+	const { height, dot } = await tunnel.evaluate((box) => {
+		const top = box.getBoundingClientRect().top;
+		const mark = box.firstElementChild.getBoundingClientRect();
+		return { height: box.offsetHeight, dot: mark.top + mark.height / 2 - top };
+	});
+	expect(height).toBeGreaterThan(30);
+	expect(dot).toBeGreaterThan(6);
+	expect(dot).toBeLessThan(14);
+});
+
+test.describe("the end of a row", () => {
+	for (const width of [320, 360, 390, 430, 600]) {
+		test(`the arrow follows what is before it, at ${width} px`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 800 });
+			await openGallery(page, "content");
+			for (const [title, before] of [
+				["Long actions wrap, and the arrow stays with them", ".an-item__actions"],
+				["Opens under itself", ".an-item__trailing"],
+			]) {
+				const row = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: title }) });
+				const arrow = await row.locator(".an-item__chevron").boundingBox();
+				const end = await row.locator(before).boundingBox();
+				expect(arrow.x, title).toBeGreaterThanOrEqual(end.x + end.width);
+				expect(arrow.y, title).toBeGreaterThanOrEqual(end.y - 1);
+				expect(arrow.y + arrow.height, title).toBeLessThanOrEqual(end.y + end.height + 1);
+			}
+		});
+	}
+
+	test("a title is found alone, and a link can save its file", async ({ page }) => {
+		await openGallery(page, "content");
+		await expect(page.getByText("Anthropic", { exact: true })).toBeVisible();
+		const file = page.getByRole("link", { name: "report.pdf", exact: true });
+		await expect(file).toHaveAttribute("download", "report.pdf");
+	});
 });
 
 test("a row that shows something somewhere else says whether it does", async ({ page }) => {
@@ -77,7 +187,8 @@ test("a row that shows something somewhere else says whether it does", async ({ 
 	await expect(design).toHaveAttribute("aria-pressed", "true");
 	await design.click();
 	await expect(design).toHaveAttribute("aria-pressed", "false");
-	await expect(page.getByText("Open in the pane")).toBeVisible();
+	const colour = (text) => page.getByText(text, { exact: true }).evaluate((element) => getComputedStyle(element).color);
+	expect(await colour("Open in the pane")).not.toBe(await colour("14:02"));
 });
 
 test("code is copied whole, and the keyboard stops only on what scrolls", async ({ page, context }) => {
@@ -104,6 +215,20 @@ test.describe("a label longer than its button", () => {
 		expect((await wrapped.boundingBox()).height).toBeGreaterThan(35);
 	});
 
+	test("is cut before its marks, which are always whole", async ({ page }) => {
+		await openGallery(page, "content");
+		const place = page.getByTestId("marks");
+		const chip = place.getByRole("button", { name: /a-branch-with-marks/ });
+		const [box, room] = [await chip.boundingBox(), await place.boundingBox()];
+		expect(box.x + box.width).toBeLessThanOrEqual(room.x + room.width + 1);
+		const badge = await chip.getByText("#128").evaluate((element) => element.scrollWidth - element.clientWidth);
+		expect(badge).toBeLessThanOrEqual(0);
+		const last = await chip.locator(".an-i").last().boundingBox();
+		expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width);
+		await chip.getByText("claude/a-branch-with-marks", { exact: true }).hover();
+		await expect(page.getByRole("tooltip")).toHaveText("claude/a-branch-with-marks");
+	});
+
 	test("links that leave the app say so", async ({ page }) => {
 		await openGallery(page, "actions");
 		for (const name of ["Documentation", "console of the provider"]) {
@@ -112,5 +237,27 @@ test.describe("a label longer than its button", () => {
 			await expect(link).toHaveAttribute("rel", "noopener noreferrer");
 			await expect(link.locator(".an-i-external")).toBeVisible();
 		}
+	});
+
+	test("their arrow never starts a line, nor leaves its place", async ({ page }) => {
+		await openGallery(page, "actions");
+		const links = page.getByTestId("links");
+		const misplaced = await links.evaluate((box) => {
+			const found = [];
+			for (let width = 90; width <= 280; width += 3) {
+				box.style.width = `${width}px`;
+				for (const link of box.querySelectorAll("a")) {
+					const arrow = link.querySelector(".an-i").getBoundingClientRect();
+					const text = document.createRange();
+					text.setStart(link, 0);
+					text.setEndBefore(link.querySelector(".an-i"));
+					const last = [...text.getClientRects()].at(-1);
+					if (arrow.top > last.bottom || arrow.left < last.right - 1) found.push(`${width}px: ${link.textContent}`);
+					if (arrow.right > box.getBoundingClientRect().right + 1) found.push(`${width}px, out: ${link.textContent}`);
+				}
+			}
+			return found;
+		});
+		expect(misplaced).toEqual([]);
 	});
 });

@@ -4,12 +4,11 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useFocusAfterRemoval, useFocusInRow } from "../../components/keep-focus";
 import { RowFailure } from "../../components/RowFailure";
-import { RowMenu } from "../../components/RowMenu";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { SearchInput } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
-import { contextMenuTrigger, type MenuSpec } from "../../components/ui/Menu";
+import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../components/ui/Menu";
 import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { Select } from "../../components/ui/Select";
@@ -145,7 +144,7 @@ function SkillRow({ skill, opened, onToggle, onClose }: SkillRowProps): VNode {
 			</Button>
 		);
 	} else if (hasMenu) {
-		action = <RowMenu size="sm" label={t("skills:actionsFor", { name })} getMenu={menu} busy={busy.value} />;
+		action = <MenuButton label={t("skills:actionsFor", { name })} getMenu={menu} busy={busy.value} />;
 	}
 
 	return (

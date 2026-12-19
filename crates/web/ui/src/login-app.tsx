@@ -221,7 +221,7 @@ function PasswordForm({
 				onInput={setPassword}
 				placeholder={t("login:enterPassword")}
 				error={passwordError}
-				autofocus
+				focusOnMount
 			/>
 			<Button
 				type="submit"

@@ -127,9 +127,8 @@ function restartItem(): MenuItem {
 		return {
 			id: "restart",
 			label: t("images:restartDaemon"),
-			description: backendsFailed.value ? t("images:backendsFailed") : t("images:loadingBackends"),
+			disabledReason: t(backendsFailed.value ? "images:backendsFailed" : "images:loadingBackends"),
 			icon: "refresh",
-			disabled: true,
 		};
 	}
 	const restarts = effect === "restart";

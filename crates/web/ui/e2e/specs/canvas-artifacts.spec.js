@@ -120,7 +120,8 @@ test.describe("Artifacts in the chat", () => {
 		await expect(card).toContainText("Card landing");
 		await expect(card).toContainText("Design · v1 (latest)");
 
-		await card.getByRole("button", { name: "Open", exact: true }).click();
+		await expect(card.getByText("Open", { exact: true })).toBeVisible();
+		await card.click();
 		await expect(pane(page)).toBeVisible();
 		await expect(page.getByTestId("canvas-title")).toHaveText("Card landing");
 		await expect(

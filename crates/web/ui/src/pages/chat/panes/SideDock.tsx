@@ -92,7 +92,7 @@ function PaneChooser() {
 				title={<h2 id="side-dock-chooser-title">{t("chooseTitle")}</h2>}
 				action={
 					<ActionCards
-						className="mt-2 w-full auto-rows-fr"
+						className="auto-rows-fr"
 						label={t("chooseTitle")}
 						options={choices.map((choice) => ({
 							value: choice.id,
@@ -148,6 +148,7 @@ export function SideDock() {
 				{openPanes.length > 0 ? (
 					<TabBar
 						size="sm"
+						className="self-stretch"
 						label={t("dockTabs")}
 						idBase={TABS}
 						tabs={openPanes.map((pane) => ({

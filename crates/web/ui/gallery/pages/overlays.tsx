@@ -9,6 +9,7 @@ import { InlineEdit } from "../../src/components/ui/InlineEdit";
 import { TextField } from "../../src/components/ui/Input";
 import { List, ListRow } from "../../src/components/ui/List";
 import { contextMenuTrigger, MenuButton, type MenuSpec, mountContextMenuHost } from "../../src/components/ui/Menu";
+import { FormMessage } from "../../src/components/ui/Notice";
 import { OptionList } from "../../src/components/ui/OptionList";
 import { TextAreaField } from "../../src/components/ui/Textarea";
 import { Toast, ToastRegion } from "../../src/components/ui/Toast";
@@ -22,7 +23,8 @@ const menu = (): MenuSpec => ({
 	items: [
 		{ id: "rename", label: "Rename", icon: "edit", shortcut: "F2", onSelect: noop },
 		{ id: "pin", label: "Pin", icon: "pin", onSelect: noop },
-		{ id: "copy", label: "Copy the link", icon: "link", disabled: true, title: "Not shared", onSelect: noop },
+		{ id: "copy", label: "Copy the link", icon: "link", disabledReason: "The chat is not shared.", onSelect: noop },
+		{ id: "up", label: "Move up", icon: "arrow-up", disabled: true, onSelect: noop },
 		{ id: "low", heading: "Effort", label: "Low", checked: false, description: "Fast answers.", onSelect: noop },
 		{ id: "high", label: "High", checked: true, badge: "New", description: "Takes its time.", onSelect: noop },
 		{ id: "docs", label: "Documentation", icon: "external", href: "https://example.com", separatorBefore: true },
@@ -46,6 +48,7 @@ function FormDialog({ open, onClose, long }: { open: boolean; onClose: () => voi
 			title={long ? "Edit the channel" : "Add a channel"}
 			subtitle="Telegram"
 			onSubmit={onClose}
+			message={long ? <FormMessage error="The channel was not saved." reason="The token was revoked." /> : undefined}
 			footerStart={long ? <Button variant="danger">Delete</Button> : undefined}
 			footer={
 				<>

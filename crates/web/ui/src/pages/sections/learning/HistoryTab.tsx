@@ -4,11 +4,10 @@ import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { useFocusInRow } from "../../../components/keep-focus";
 import { RowFailure } from "../../../components/RowFailure";
-import { RowMenu } from "../../../components/RowMenu";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { List, ListRow } from "../../../components/ui/List";
-import { contextMenuTrigger, type MenuSpec } from "../../../components/ui/Menu";
+import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
 import { Notice } from "../../../components/ui/Notice";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { confirmAction } from "../../../confirm";
@@ -112,8 +111,7 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 				label: t("history.rollback"),
 				icon: "rewind",
 				danger: true,
-				disabled: !canRollBack(view),
-				description: canRollBack(view) ? undefined : t("history.cannotRollback"),
+				disabledReason: canRollBack(view) ? undefined : t("history.cannotRollback"),
 				separatorBefore: true,
 				onSelect: () => void rollback(view),
 			},
@@ -168,7 +166,11 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 									selected={entry.id === selectedId}
 									onSelect={() => setSelectedId(entry.id)}
 									actions={
-										<RowMenu label={t("history.menuLabel", { target })} getMenu={() => menuFor(view)} busy={isBusy} />
+										<MenuButton
+											label={t("history.menuLabel", { target })}
+											getMenu={() => menuFor(view)}
+											busy={isBusy}
+										/>
 									}
 									{...contextMenuTrigger(() => (isBusy ? null : menuFor(view)))}
 								/>

@@ -25,7 +25,7 @@ interface OutcomeMessageProps {
 
 export function OutcomeMessage({ outcome, place }: OutcomeMessageProps): VNode {
 	const here = outcome?.place === place ? outcome : null;
-	return <FormMessage error={here?.failure && (here.failure.reason || here.failure.title)} success={here?.success} />;
+	return <FormMessage error={here?.failure?.title} reason={here?.failure?.reason} success={here?.success} />;
 }
 
 export function wrongReason(outcome: Outcome | null, field: SshField): string | undefined {

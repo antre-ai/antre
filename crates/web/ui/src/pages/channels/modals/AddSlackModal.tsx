@@ -79,15 +79,13 @@ function RequestUrls({ accountId, publicAddress }: RequestUrlsProps): VNode {
 				hint={t(accountId ? "channels:slack.requestUrlsHint" : "channels:slack.requestUrlsWait")}
 				data-testid="slack-request-urls"
 			>
-				{accountId && valid && (
-					<div className="mt-1 flex flex-col gap-3">
-						{REQUEST_URLS.map(({ label, endpoint }) => (
+				{accountId && valid
+					? REQUEST_URLS.map(({ label, endpoint }) => (
 							<Field key={endpoint} label={label}>
 								<CopyField label={label} value={buildSlackEndpoint(publicAddress.value, accountId, endpoint)} />
 							</Field>
-						))}
-					</div>
-				)}
+						))
+					: null}
 			</Fieldset>
 		</>
 	);

@@ -140,7 +140,7 @@ function PersonaRow({ entry, onEdit, onChanged }: PersonaRowProps): VNode {
 
 	return (
 		<ListRow
-			title={<span>{name}</span>}
+			title={name}
 			selected={isActive}
 			badges={isActive ? <Badge tone="accent">{t("settings:voice.activeBadge")}</Badge> : null}
 			meta={

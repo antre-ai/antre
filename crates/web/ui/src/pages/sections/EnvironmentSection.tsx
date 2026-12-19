@@ -116,14 +116,12 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 	const [value, setValue] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
-	const formRef = useRef<HTMLFormElement>(null);
 	const updateRef = useRef<HTMLSpanElement>(null);
 	const wasEditing = useRef(false);
 
-	// The button and the form replace each other: without this, the keyboard starts again from the top of the page.
+	// The button comes back in place of the form: without this, the keyboard starts again from the top of the page.
 	useLayoutEffect(() => {
-		if (editing) formRef.current?.querySelector("input")?.focus();
-		else if (wasEditing.current) updateRef.current?.querySelector("button")?.focus();
+		if (!editing && wasEditing.current) updateRef.current?.querySelector("button")?.focus();
 		wasEditing.current = editing;
 	}, [editing]);
 
@@ -198,12 +196,13 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 			}
 		>
 			{editing ? (
-				<form ref={formRef} className="flex flex-wrap items-start gap-2" onSubmit={onSave}>
+				<form className="flex flex-wrap items-start gap-2" onSubmit={onSave}>
 					<TextField
 						type="password"
 						label={t("common:actions.newValue")}
 						className="flex-1 basis-full md:basis-56"
 						name="env_update_value"
+						focusOnMount
 						autoComplete="new-password"
 						autoCorrect="off"
 						value={value}

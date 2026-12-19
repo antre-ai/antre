@@ -1,7 +1,7 @@
 // ── Voice step (TTS/STT configuration) ───────────────────────
 
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge, StatusDot } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -103,13 +103,11 @@ function OnboardingVoiceRow({
 	voiceTestResult,
 }: OnboardingVoiceRowProps): VNode {
 	const isConfiguring = configuring === provider.id;
-	const formRef = useRef<HTMLFormElement>(null);
 	const configureRef = useRef<HTMLButtonElement>(null);
 	const wasConfiguring = useRef(false);
 
-	useLayoutEffect(() => {
-		if (isConfiguring) formRef.current?.querySelector("input")?.focus();
-		else if (wasConfiguring.current) takeLostFocus(configureRef.current);
+	useEffect(() => {
+		if (!isConfiguring && wasConfiguring.current) takeLostFocus(configureRef.current);
 		wasConfiguring.current = isConfiguring;
 	}, [isConfiguring]);
 
@@ -157,7 +155,7 @@ function OnboardingVoiceRow({
 
 	return (
 		<ListRow
-			title={<span>{provider.name}</span>}
+			title={provider.name}
 			badges={
 				<>
 					{provider.available ? (
@@ -200,11 +198,10 @@ function OnboardingVoiceRow({
 			{hasBody ? (
 				<div className="flex flex-col gap-4">
 					{testState?.phase === "recording" ? (
-						<div className="flex items-center gap-2 text-small text-state-error">
-							<span className="inline-flex motion-safe:animate-pulse">
-								<StatusDot tone="error" />
-							</span>
-							{t("onboarding:voice.speakNow")}
+						<div className="text-small text-ink">
+							<StatusDot tone="error" live>
+								{t("onboarding:voice.speakNow")}
+							</StatusDot>
 						</div>
 					) : null}
 					{testState?.phase === "transcribing" ? <Loading label={t("onboarding:voice.transcribing")} /> : null}
@@ -212,8 +209,9 @@ function OnboardingVoiceRow({
 						<Loading label={t("onboarding:voice.playingAudio")} />
 					) : null}
 					{isConfiguring ? (
-						<form ref={formRef} onSubmit={onSaveKey} className="flex flex-col gap-4">
+						<form onSubmit={onSaveKey} className="flex flex-col gap-4">
 							<TextField
+								focusOnMount
 								type="password"
 								mono
 								label={t("onboarding:voice.apiKeyLabel")}

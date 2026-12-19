@@ -148,7 +148,7 @@ test.describe("SSH settings", () => {
 		await navigateAndWait(page, "/settings/ssh");
 		await page.getByPlaceholder("production-box").fill("paris");
 		await page.getByRole("button", { name: "Générer la clé", exact: true }).click();
-		await expect(page.getByRole("alert")).toHaveText("a key named paris already exists");
+		await expect(page.getByRole("alert")).toHaveText("Échec de l’action SSH a key named paris already exists");
 		await expect(page.getByRole("alert")).toBeInViewport();
 
 		await page.getByRole("tab", { name: /Cibles/ }).click();
@@ -177,7 +177,7 @@ test.describe("SSH settings", () => {
 
 		await importForm.getByLabel("Private key", { exact: true }).fill("not a key");
 		await submit.click();
-		await expect(importForm.getByRole("alert")).toHaveText("the server refused");
+		await expect(importForm.getByRole("alert")).toHaveText("Could not save the server refused");
 		await expect(importForm.getByRole("alert")).toBeInViewport();
 		await expect(page.getByRole("alert")).toHaveCount(1);
 
@@ -201,14 +201,14 @@ test.describe("SSH settings", () => {
 		await expect(host).toHaveAccessibleDescription("Enter the host first.");
 		await host.fill("deploy@box");
 		await form.getByRole("button", { name: "Read the host key", exact: true }).click();
-		await expect(form.getByRole("alert")).toHaveText("the server refused");
+		await expect(form.getByRole("alert")).toHaveText("Could not read the host key the server refused");
 		await expect(form.getByRole("alert")).toBeInViewport();
 
 		await form.getByRole("button", { name: "Add the target", exact: true }).click();
 		await expect(form.getByLabel("Name", { exact: true })).toBeFocused();
 		await form.getByLabel("Name", { exact: true }).fill("box");
 		await form.getByRole("button", { name: "Add the target", exact: true }).click();
-		await expect(form.getByRole("alert")).toHaveText("the server refused");
+		await expect(form.getByRole("alert")).toHaveText("Could not save the server refused");
 		await expect(form.getByRole("alert")).toBeInViewport();
 
 		server.refusal = null;

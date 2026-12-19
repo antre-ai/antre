@@ -108,6 +108,7 @@ export default {
 		unfolded: "déplié",
 		nameAndValue: "{{name}} : {{value}}",
 		newTab: "S’ouvre dans un nouvel onglet",
+		useTyped: "Utiliser « {{value}} »",
 	},
 	errors: {
 		unknown: "erreur inconnue",

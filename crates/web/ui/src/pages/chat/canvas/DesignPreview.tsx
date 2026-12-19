@@ -341,7 +341,7 @@ export function DesignPreview() {
 			: null;
 
 	const publishMenu = (): { label: string; items: MenuItem[] } | null =>
-		design && !busy
+		design
 			? {
 					label: t("publish"),
 					items: [
@@ -424,7 +424,7 @@ export function DesignPreview() {
 								label={t(busy ? "publishing" : "publish")}
 								icon="upload"
 								variant="primary"
-								aria-busy={busy}
+								busy={busy}
 							>
 								{t(busy ? "publishing" : "publish")}
 							</MenuButton>

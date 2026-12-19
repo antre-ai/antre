@@ -190,9 +190,9 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 			onClose={onClose}
 			title={job ? t("crons:modal.editJobTitle") : t("crons:jobs.addJob")}
 			onSubmit={() => void save()}
+			message={<FormMessage error={refusal} />}
 			footer={
 				<>
-					<FormMessage error={refusal} />
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
 					<SaveButton
 						type="submit"

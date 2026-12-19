@@ -94,17 +94,19 @@ export function GitHeader() {
 				showGit(sessionKey);
 				openPane(CHANGES_PANE);
 			}}
+			marks={
+				<>
+					{repo.files.length > 0 ? <StatusDot tone="warn" label={t("uncommitted")} /> : null}
+					{pull ? (
+						<Badge size="sm" tone={PULL_TONES[pull.state]}>
+							#{pull.number}
+						</Badge>
+					) : null}
+					{checksState ? <Icon name={CHECK_ICONS[checksState]} size="sm" className={CHECK_TONES[checksState]} /> : null}
+				</>
+			}
 		>
-			<span className="git-head">
-				<span className="git-head__branch">{repo.branch ?? t("detached")}</span>
-				{repo.files.length > 0 ? <StatusDot tone="warn" label={t("uncommitted")} /> : null}
-				{pull ? (
-					<Badge size="sm" tone={PULL_TONES[pull.state]}>
-						#{pull.number}
-					</Badge>
-				) : null}
-				{checksState ? <Icon name={CHECK_ICONS[checksState]} size="sm" className={CHECK_TONES[checksState]} /> : null}
-			</span>
+			<span className="block max-w-[22ch] truncate font-code max-sm:hidden">{repo.branch ?? t("detached")}</span>
 		</ChipButton>
 	);
 }

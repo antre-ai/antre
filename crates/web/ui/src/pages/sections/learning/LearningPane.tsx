@@ -1,7 +1,7 @@
 // ── Side pane and diff view shared by the learning tabs ───────
 
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { Actions } from "../../../components/ui/Card";
 import { IconButton } from "../../../components/ui/IconButton";
 import { useTranslation } from "../../../i18n";
@@ -45,7 +45,8 @@ interface LearningPaneProps {
 /** Detail pane: a right-hand column on desktop, a full-screen sheet on phones. */
 export function LearningPane({ title, onClose, children, footer }: LearningPaneProps): VNode {
 	const { t } = useTranslation("learning");
-	useEffect(() => {
+	// Before the paint, as a field of the pane takes the focus then: its Escape is already for the pane.
+	useLayoutEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape" && !event.defaultPrevented) onClose();
 		};

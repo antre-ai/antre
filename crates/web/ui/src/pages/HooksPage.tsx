@@ -8,7 +8,6 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Actions, PageHeader } from "../components/ui/Card";
 import { Switch } from "../components/ui/Checkbox";
-import { CopyButton } from "../components/ui/CopyButton";
 import { Disclosure } from "../components/ui/Disclosure";
 import { ExternalLink } from "../components/ui/ExternalLink";
 import { useUniqueId } from "../components/ui/hooks";
@@ -160,18 +159,8 @@ function commandFact(hook: Hook): KeyValueItem[] {
 }
 
 function pathFact(hook: Hook): KeyValueItem {
-	const label = t("hooks:pathLabel");
-	return {
-		label,
-		// One line: the path gives up its beginning before the button goes below it.
-		value: (
-			<span className="flex min-w-0 max-w-full items-center gap-2">
-				<PathText path={hook.source_path} />
-				<CopyButton iconOnly text={hook.source_path} label={`${t("common:actions.copy")} ${label}`} />
-			</span>
-		),
-		mono: true,
-	};
+	const path = hook.source_path;
+	return { label: t("hooks:pathLabel"), value: <PathText path={path} />, copy: path, mono: true };
 }
 
 /** Off until someone approves it. What would run is shown with the button, not only in the opened row. */

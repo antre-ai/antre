@@ -50,6 +50,20 @@ export function Notice({
 	className,
 	...rest
 }: NoticeProps): VNode {
+	const buttons = actions ? <div className="an-actions">{actions}</div> : null;
+	const text = (
+		<div className="an-banner__text">
+			{title ? <div className="an-banner__title">{title}</div> : null}
+			{children ? <div>{children}</div> : null}
+			{details ? (
+				<details className="an-disclosure">
+					<summary>{t("common:labels.details")}</summary>
+					<pre className="an-term">{details}</pre>
+				</details>
+			) : null}
+			{compact ? null : buttons}
+		</div>
+	);
 	return (
 		<div
 			{...rest}
@@ -57,36 +71,37 @@ export function Notice({
 			className={classNames("an-banner", `an-banner--${tone}`, compact && "an-banner--compact", className)}
 		>
 			<Icon name={NOTICE_ICONS[tone]} />
-			<div className="an-banner__text">
-				{title ? <div className="an-banner__title">{title}</div> : null}
-				{children ? <div>{children}</div> : null}
-				{details ? (
-					<details className="an-disclosure">
-						<summary>{t("common:labels.details")}</summary>
-						<pre className="an-term">{details}</pre>
-					</details>
-				) : null}
-				{actions && !compact ? <div className="an-actions">{actions}</div> : null}
-			</div>
-			{actions && compact ? <div className="an-actions">{actions}</div> : null}
+			{compact ? (
+				<div className="an-banner__line">
+					{text}
+					{buttons}
+				</div>
+			) : (
+				text
+			)}
 			{onDismiss ? <IconButton icon="x" label={t("common:banners.dismiss")} onClick={onDismiss} /> : null}
 		</div>
 	);
 }
 
 interface FormMessageProps extends RootProps {
+	/** What went wrong. */
 	error?: ComponentChildren;
+	/** Why, on a second line, when `error` is only the name of what failed. */
+	reason?: ComponentChildren;
 	success?: ComponentChildren;
 	className?: string;
 }
 
 /** The outcome of a form, on the line of its buttons. A wrong field says so itself (`Field` error). */
-export function FormMessage({ error, success, className, ...rest }: FormMessageProps): VNode {
+export function FormMessage({ error, reason, success, className, ...rest }: FormMessageProps): VNode {
 	if (error) {
 		return (
 			<div {...rest} key="error" role="alert" className={classNames("an-form-message", "is-error", className)}>
 				<Icon name="warn" size="sm" />
-				<span>{error}</span>
+				<span>
+					{error} {reason ? <span className="an-form-message__reason">{reason}</span> : null}
+				</span>
 			</div>
 		);
 	}

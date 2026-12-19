@@ -14,6 +14,42 @@ const textBox = (locator) =>
 		return { x, y, width, height };
 	});
 
+test("a quiet empty state is as large as the text and starts on its line", async ({ page }) => {
+	await openGallery(page, "feedback");
+	const section = page.getByTestId("empty-section");
+	const empty = section.getByText("No device yet.");
+	const [title, hint] = [await textBox(empty), await textBox(section.locator(".an-hint"))];
+	expect(title.x).toBeCloseTo(hint.x, 0);
+	await expect(empty).toHaveCSS("font-size", "14px");
+	expect((await box(section.getByRole("button", { name: "Pair a device" }))).x).toBeCloseTo(hint.x, 0);
+});
+
+test("the action of an empty state has the same space, a button or cards", async ({ page }) => {
+	await openGallery(page, "feedback");
+	const cards = page.getByTestId("empty-cards");
+	const cardGap =
+		(await box(cards.getByRole("button", { name: "Email" }))).y -
+		(await cards.getByText("No connection yet").evaluate((element) => element.getBoundingClientRect().bottom));
+	const text = page.getByText("Connect Telegram, Matrix or your email");
+	const buttonGap =
+		(await box(page.getByRole("button", { name: "Add a channel" }))).y -
+		(await text.evaluate((element) => element.getBoundingClientRect().bottom));
+	expect(cardGap).toBeCloseTo(buttonGap, 0);
+});
+
+test("a flush card draws no second border around a list in a wrapper", async ({ page }) => {
+	await openGallery(page, "content");
+	await expect(page.getByTestId("flush-wrapped").getByRole("list")).toHaveCSS("border-top-width", "0px");
+});
+
+test("a pressed icon button has a ground, as a pressed button", async ({ page }) => {
+	await openGallery(page, "actions");
+	const ground = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+	const icon = await ground(page.getByRole("button", { name: "Favourite", pressed: true }).first());
+	expect(icon).toBe(await ground(page.getByRole("button", { name: "Watching", exact: true })));
+	expect(icon).not.toBe("rgba(0, 0, 0, 0)");
+});
+
 test("a page that scrolls keeps its place, a short one fills it", async ({ page }) => {
 	await openGallery(page, "content");
 	const sizes = (name) =>
@@ -28,4 +64,53 @@ test("a page that scrolls keeps its place, a short one fills it", async ({ page 
 	expect(long.content).toBeGreaterThan(long.own);
 	expect(short.content).toBe(short.own);
 	expect(short.page).toBeCloseTo(short.own, 0);
+});
+
+test.describe("on a phone", () => {
+	test.use(SCREENS[390]);
+
+	test("the text under a title with a badge takes the whole width of the card", async ({ page }) => {
+		await openGallery(page, "content");
+		const card = page.getByTestId("card-badge");
+		const [title, badge, meta] = [
+			await box(card.getByRole("heading")),
+			await box(card.locator(".an-badge")),
+			await box(card.locator(".an-hint")),
+		];
+		expect(Math.abs(title.y + title.height / 2 - (badge.y + badge.height / 2))).toBeLessThanOrEqual(2);
+		expect(meta.y).toBeGreaterThanOrEqual(title.y + title.height);
+		expect(meta.x + meta.width).toBeCloseTo(badge.x + badge.width, 0);
+	});
+
+	test("a quiet notice keeps its icon on the first line and its button under its text", async ({ page }) => {
+		await openGallery(page, "feedback");
+		const notice = page.getByTestId("compact-title");
+		const [icon, title, text, button] = [
+			await box(notice.locator(".an-i").first()),
+			await textBox(notice.getByText("Voice is off")),
+			await textBox(notice.getByText("The answer was read by nobody")),
+			await box(notice.getByRole("button", { name: "Turn the voice on" })),
+		];
+		expect(Math.abs(icon.y + icon.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(2);
+		expect(button.y).toBeGreaterThanOrEqual(text.y + text.height);
+		expect(button.x).toBeCloseTo(text.x, 0);
+		expect(title.y - (await box(notice)).y, "the cross adds no room above the text").toBeLessThanOrEqual(8);
+	});
+
+	test("the main button stays on the line of a title that leaves it room", async ({ page }) => {
+		await openGallery(page, "content");
+		const head = (name) =>
+			page.locator(".an-page-head").filter({ has: page.getByRole("heading", { name, exact: true }) });
+		const lines = async (name, button) => {
+			const title = await box(head(name).getByRole("heading"));
+			const action = await box(head(name).getByRole("button", { name: button, exact: true }));
+			return { title, action };
+		};
+		const short = await lines("Short", "Add");
+		expect(short.action.y).toBeLessThan(short.title.y + short.title.height);
+		const long = await lines("A title that takes the line of a phone", "Add one");
+		expect(long.action.y).toBeGreaterThanOrEqual(long.title.y + long.title.height);
+		const back = await box(head("A title that takes the line of a phone").getByRole("button").first());
+		expect(long.title.y, "the title stays beside the way back").toBeLessThan(back.y + back.height);
+	});
 });

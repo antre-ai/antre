@@ -175,9 +175,9 @@ function AddAgentDialog({ onClose }: { onClose: () => void }): VNode {
 			title={t("coding.addTitle")}
 			subtitle={t("coding.addIntro")}
 			onSubmit={() => void save()}
+			message={<FormMessage error={error} />}
 			footer={
 				<>
-					<FormMessage error={error} />
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
 					<SaveButton type="submit" saving={saving} label={t("coding.save")} />
 				</>

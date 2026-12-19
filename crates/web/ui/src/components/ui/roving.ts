@@ -2,6 +2,8 @@
 // between the others (tabs, segmented controls, choice cards): the WAI-ARIA
 // roving tabindex. Items carry their value in `data-value`.
 
+import type { ComponentChildren } from "preact";
+
 /** `auto`: reaching an item picks it. `manual`: the arrows only move, Enter or Space picks. */
 export type Activation = "auto" | "manual";
 
@@ -23,7 +25,8 @@ export function nextIndex(key: string, current: number, count: number, axis: Axi
 }
 
 interface RovingOptions<Value extends string> {
-	items: ReadonlyArray<{ value: Value; disabled?: boolean }>;
+	/** The arrows stop on an item with a reason, to let it be read, but never pick it. */
+	items: ReadonlyArray<{ value: Value; disabled?: boolean; disabledReason?: ComponentChildren }>;
 	current: Value | null;
 	onReach: (value: Value) => void;
 	activation?: Activation;
@@ -42,9 +45,10 @@ export function rovingGroup<Value extends string>({
 	activation = "auto",
 	axis,
 }: RovingOptions<Value>): RovingGroup<Value> {
-	const enabled = items.filter((item) => !item.disabled);
+	const reachable = items.filter((item) => !item.disabled);
+	const enabled = reachable.filter((item) => !item.disabledReason);
 	// Nothing picked yet, or a value that is gone: the group must still be reachable.
-	const tabStop = enabled.some((item) => item.value === current) ? current : enabled[0]?.value;
+	const tabStop = reachable.some((item) => item.value === current) ? current : (enabled[0] ?? reachable[0])?.value;
 	return {
 		tabIndex: (value) => (value === tabStop ? 0 : -1),
 		onKeyDown: (event) => {

@@ -1,6 +1,6 @@
 // ── Comments and frame errors under the preview ─────────────
 
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Actions, Card } from "../../../components/ui/Card";
 import { CodeBlock } from "../../../components/ui/CodeBlock";
@@ -57,13 +57,8 @@ function PendingCommentForm({ element, onLeave }: { element: PickedElement; onLe
 	const draft = commentDraft(element);
 	const [body, setBody] = useState(draft ?? "");
 	const [saving, setSaving] = useState(false);
-	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const formRef = useRef<HTMLFormElement>(null);
-	useLayoutEffect(() => {
-		// Not when the form comes back with its tab, which has the focus.
-		if (draft === undefined) inputRef.current?.focus();
-		keepCommentDraft(element, body);
-	}, [body, element]);
+	useEffect(() => keepCommentDraft(element, body), [body, element]);
 	const submit = async () => {
 		if (saving || !body.trim()) return;
 		setSaving(true);
@@ -103,7 +98,8 @@ function PendingCommentForm({ element, onLeave }: { element: PickedElement; onLe
 				}
 			>
 				<TextAreaField
-					ref={inputRef}
+					// Not when the form comes back with its tab, which has the focus.
+					focusOnMount={draft === undefined}
 					label={<span title={elementLabel(element)}>{t("commentOn", { element: elementPhrase(element) })}</span>}
 					placeholder={t("commentPlaceholder")}
 					value={body}

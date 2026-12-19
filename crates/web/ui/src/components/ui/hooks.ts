@@ -1,5 +1,5 @@
-import type { RefObject } from "preact";
-import { useLayoutEffect, useState } from "preact/hooks";
+import type { Ref, RefObject } from "preact";
+import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 let lastId = 0;
 
@@ -17,6 +17,29 @@ export function useUniqueId(): string {
 export function useRedraw(): () => void {
 	const [, set] = useState({});
 	return () => set({});
+}
+
+/**
+ * The element of a control, for the control and for the `ref` its owner gives. With `focusOnMount` it takes the
+ * focus once it is drawn: the browser follows `autofocus` once per page only.
+ */
+export function useControlRef<Control extends HTMLElement>(
+	given: Ref<Control> | undefined,
+	focusOnMount = false,
+): [RefObject<Control | null>, (element: Control | null) => void] {
+	const own = useRef<Control>(null);
+	const set = useCallback(
+		(element: Control | null) => {
+			own.current = element;
+			if (typeof given === "function") given(element);
+			else if (given) given.current = element;
+		},
+		[given],
+	);
+	useLayoutEffect(() => {
+		if (focusOnMount) own.current?.focus();
+	}, []);
+	return [own, set];
 }
 
 /**

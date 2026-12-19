@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Badge } from "../../src/components/ui/Badge";
 import { Button, ButtonLink } from "../../src/components/ui/Button";
 import { Actions } from "../../src/components/ui/Card";
+import { Checkbox, Switch } from "../../src/components/ui/Checkbox";
 import { Combobox, ComboboxField, type ComboboxOption } from "../../src/components/ui/Combobox";
 import { EmojiField } from "../../src/components/ui/EmojiField";
 import { Field, Fieldset } from "../../src/components/ui/Field";
+import { DropZone } from "../../src/components/ui/Files";
 import { InlineEdit } from "../../src/components/ui/InlineEdit";
 import { Input, SearchInput, TextField } from "../../src/components/ui/Input";
 import { FormMessage } from "../../src/components/ui/Notice";
@@ -22,6 +24,11 @@ const REGIONS = [
 	{ value: "eu", label: "Europe" },
 	{ value: "us", label: "United States" },
 	{ value: "apac", label: "Asia Pacific", disabled: true },
+];
+
+const VOICES: ComboboxOption[] = [
+	{ value: "alloy", label: "Alloy" },
+	{ value: "verse", label: "Verse", meta: "Calm" },
 ];
 
 const MODELS: ComboboxOption[] = [
@@ -107,6 +114,7 @@ function Lists(): VNode {
 	const [none, setNone] = useState("");
 	const [model, setModel] = useState("opus");
 	const [unset, setUnset] = useState("");
+	const [voice, setVoice] = useState("my-cloned-voice");
 	const [senders, setSenders] = useState(["@sam", "@noor", "+33 6 00 00 00 00"]);
 	return (
 		<>
@@ -141,6 +149,14 @@ function Lists(): VNode {
 					options={[]}
 					placeholder="No project yet"
 					disabled
+				/>
+				<ComboboxField
+					label="Voice"
+					value={voice}
+					onChange={setVoice}
+					options={VOICES}
+					hint="allowOther takes any other text too."
+					allowOther
 				/>
 				<Field label="Small">
 					<Combobox size="sm" value={model} onChange={setModel} options={MODELS} />
@@ -237,15 +253,28 @@ function Forms(): VNode {
 						<TextField label="Port" type="number" value={3128} />
 					</div>
 				</Fieldset>
+				<Fieldset legend="The key can" data-testid="boxes">
+					<Checkbox label="Read the chats" checked onChange={() => undefined} />
+					<Checkbox label="Write messages" hint="In the chats it opened." checked={false} onChange={() => undefined} />
+					<Checkbox label="Change the settings" checked={false} onChange={() => undefined} />
+				</Fieldset>
 				<Actions align="end">
 					<FormMessage error="The proxy does not answer." />
 					<Button>Cancel</Button>
 					<Button variant="primary">Save the proxy</Button>
 				</Actions>
 				<Actions align="end">
+					<FormMessage error="The proxy was not saved." reason="The disk is full." />
+					<Button variant="primary">Save the proxy</Button>
+				</Actions>
+				<Actions align="end">
 					<FormMessage success="Saved" />
 					<Button variant="primary">Save the proxy</Button>
 				</Actions>
+			</Show>
+			<Show title="focusOnMount: the field of a form that opens; a ref brings back to it" as="stack">
+				<Note />
+				<OpenedFields />
 			</Show>
 			<Show title="InlineEdit: renames where the name is shown" as="stack">
 				<div className="g-narrow">
@@ -271,9 +300,63 @@ function Forms(): VNode {
 	);
 }
 
+function Note(): VNode {
+	const [open, setOpen] = useState(false);
+	const field = useRef<HTMLInputElement>(null);
+	return (
+		<>
+			<Actions>
+				<Button aria-expanded={open} onClick={() => setOpen(!open)}>
+					Add a note
+				</Button>
+				<Button disabled={!open} onClick={() => field.current?.focus()}>
+					Go to the note
+				</Button>
+			</Actions>
+			{open ? <TextField ref={field} focusOnMount label="Note" /> : null}
+		</>
+	);
+}
+
+const noop = (): void => undefined;
+
+const OPENED: Record<string, VNode> = {
+	none: <span className="an-hint">No form is open.</span>,
+	text: <TextField label="Name" focusOnMount />,
+	password: <TextField label="Key" type="password" focusOnMount />,
+	search: <SearchInput label="Search the notes" value="" onInput={noop} focusOnMount />,
+	area: <TextAreaField label="Instructions" focusOnMount />,
+	select: <SelectField label="Region" value="eu" onChange={noop} options={REGIONS} focusOnMount />,
+	combobox: <ComboboxField label="Voice" value="alloy" onChange={noop} options={VOICES} focusOnMount />,
+	tags: <TagField label="Senders" values={[]} onChange={noop} focusOnMount />,
+	slider: <SliderField label="Volume" value={5} min={0} max={10} focusOnMount />,
+	emoji: <EmojiField label="Emoji" value="" onChange={noop} focusOnMount />,
+	file: <DropZone label="Drop a backup here" onPick={noop} focusOnMount />,
+	checkbox: <Checkbox label="Keep a copy" checked onChange={noop} focusOnMount />,
+	switch: <Switch label="Notify me" checked onChange={noop} focusOnMount />,
+};
+
+function OpenedFields(): VNode {
+	const [kind, setKind] = useState("none");
+	return (
+		<>
+			<Select
+				aria-label="Form to open"
+				value={kind}
+				onChange={setKind}
+				options={Object.keys(OPENED).map((value) => ({ value, label: value }))}
+			/>
+			<div key={kind} data-testid="opened">
+				{OPENED[kind]}
+			</div>
+		</>
+	);
+}
+
 function Identity(): VNode {
 	const [emoji, setEmoji] = useState("🦊");
 	const [other, setOther] = useState("");
+	const [badge, setBadge] = useState("");
 	return (
 		<Show title="EmojiField, on the line of the name; nothing picked yet" as="stack">
 			<div className="an-row g-top">
@@ -281,6 +364,7 @@ function Identity(): VNode {
 				<TextField label="Name" defaultValue="Renard" />
 			</div>
 			<EmojiField label="Mascot" value={other} onChange={setOther} placeholder="🐾" hint="Shown beside the name." />
+			<EmojiField label="Badge" value={badge} onChange={setBadge} />
 		</Show>
 	);
 }

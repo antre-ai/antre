@@ -9,7 +9,7 @@ import { Disclosure } from "../../components/ui/Disclosure";
 import { Field, Fieldset } from "../../components/ui/Field";
 import { TextField } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
-import { Notice } from "../../components/ui/Notice";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { SelectField } from "../../components/ui/Select";
 import { EmptyState } from "../../components/ui/States";
 import { useTranslation } from "../../i18n";
@@ -80,9 +80,9 @@ export function EmailConnectionDialog({ kind, account, onClose, onSaved }: Email
 			onClose={onClose}
 			onSubmit={() => void submit()}
 			title={t(titles[account ? "edit" : "add"])}
+			message={<FormMessage error={error} />}
 			footer={
 				<FormFooter
-					error={error}
 					saving={saving}
 					saveLabel={account ? t("connections.save") : t("connections.create")}
 					onCancel={onClose}
@@ -245,9 +245,9 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 			onClose={onClose}
 			onSubmit={() => void submit()}
 			title={account ? t("connections.editTitle") : t("connections.addTitle")}
+			message={<FormMessage error={error} />}
 			footer={
 				<FormFooter
-					error={error}
 					saving={saving}
 					saveLabel={account ? t("connections.save") : t("connections.create")}
 					onCancel={onClose}
@@ -385,9 +385,9 @@ export function ChannelConnectionDialog({ account, sources, onClose, onSaved }: 
 			onClose={onClose}
 			onSubmit={() => void submit()}
 			title={account ? t("connections.editChannelTitle") : t("connections.addChannelTitle")}
+			message={<FormMessage error={error} />}
 			footer={
 				<FormFooter
-					error={error}
 					saving={saving}
 					disabledReason={!account && sources.length === 0 ? t("connections.noChannelSources") : undefined}
 					saveLabel={account ? t("connections.save") : t("connections.create")}

@@ -107,6 +107,7 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 				<div className="side-tabs">
 					<TabBar
 						size="sm"
+						className="self-stretch"
 						label={t("terminalTabs")}
 						idBase={TABS}
 						tabs={tabs.map((tab) => ({

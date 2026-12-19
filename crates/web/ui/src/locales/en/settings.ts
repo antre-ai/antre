@@ -359,7 +359,6 @@ export default {
 		modelFieldLabel: "Model",
 		pickModel: "Choose a model…",
 		searchModel: "Search for a model or enter its ID",
-		useTyped: "Use “{{value}}”",
 		optional: "Optional.",
 		languageCode: "Language code",
 		languageCodePlaceholder: "en-US",

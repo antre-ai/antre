@@ -1,5 +1,7 @@
 // ── Configuration + GraphQL sections ─────────────────────────
 
+import type { ComponentChildren, VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Switch } from "../../components/ui/Checkbox";
@@ -18,9 +20,7 @@ import { restartAndReload } from "../../restart";
 import { clearAllSessions } from "../../sessions";
 import { connected } from "../../signals";
 import { showToast } from "../../ui";
-import { rerender, type RpcResponse } from "./_shared";
-import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { type RpcResponse, rerender } from "./_shared";
 
 interface ConfigSaveResponse {
 	ok?: boolean;

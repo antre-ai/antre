@@ -4,13 +4,11 @@ import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { useFocusAfterRemoval } from "../../../components/keep-focus";
 import { RowFailure } from "../../../components/RowFailure";
-import { RowMenu } from "../../../components/RowMenu";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
-import { useUniqueId } from "../../../components/ui/hooks";
 import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
-import { contextMenuTrigger, type MenuSpec } from "../../../components/ui/Menu";
+import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
 import { FormMessage, Notice } from "../../../components/ui/Notice";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { TextAreaField } from "../../../components/ui/Textarea";
@@ -93,10 +91,7 @@ function PendingDetail({
 	const [typed, setTyped] = useState<string | null>(null);
 	const draft = typed ?? editable ?? "";
 	const [note, setNote] = useState("");
-	const fieldId = useUniqueId();
 	useEffect(() => {
-		// The button that was used is gone from the footer by now, and the focus with it.
-		if (mode !== "read") document.getElementById(fieldId)?.focus();
 		if (mode !== "edit") setTyped(null);
 	}, [mode]);
 	const blocked = view.problem ? t("review.problem") : undefined;
@@ -146,7 +141,7 @@ function PendingDetail({
 			) : null}
 			{mode === "edit" ? (
 				<TextAreaField
-					id={fieldId}
+					focusOnMount
 					label={t("review.editLabel")}
 					mono
 					rows={12}
@@ -159,7 +154,7 @@ function PendingDetail({
 			)}
 			{mode === "reject" ? (
 				<TextField
-					id={fieldId}
+					focusOnMount
 					label={t("review.rejectNote")}
 					value={note}
 					onInput={setNote}
@@ -247,8 +242,7 @@ export function ReviewTab(): VNode {
 				id: "approve",
 				label: t("actions.approve"),
 				icon: "check",
-				disabled: !!view.problem,
-				description: view.problem ? t("review.problem") : undefined,
+				disabledReason: view.problem ? t("review.problem") : undefined,
 				onSelect: () => void approve(view),
 			},
 			...(addedText(view.proposal.change) === null
@@ -318,7 +312,7 @@ export function ReviewTab(): VNode {
 										setSavedId(null);
 									}}
 									actions={
-										<RowMenu
+										<MenuButton
 											label={t("review.menuLabel", { target: targetLabel(proposal.target) })}
 											getMenu={() => menuFor(view)}
 											busy={isBusy}

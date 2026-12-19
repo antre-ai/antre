@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
+import { ComboboxField, type ComboboxOption } from "../../components/ui/Combobox";
 import { Dialog } from "../../components/ui/Dialog";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { TextField } from "../../components/ui/Input";
@@ -14,7 +15,6 @@ import { showToast } from "../../ui";
 import { voiceProviderDescription, voiceProviderHint } from "../../voice-provider-text";
 import { saveVoiceKey, saveVoiceSettings } from "../../voice-utils";
 import { type RpcResponse, refusalText } from "./_shared";
-import { CatalogField } from "./voice/CatalogField";
 import { LocalProviderSetup } from "./voice/LocalProviderSetup";
 import type { CatalogEntry, VoiceProviderData, VoxtralRequirements } from "./voice/types";
 
@@ -201,6 +201,7 @@ function CloudProviderDialog({ provider, title, onClose, onSaved }: CloudProvide
 			onSubmit={() => void onSave()}
 			title={title}
 			subtitle={voiceProviderDescription(provider.id)}
+			message={<FormMessage error={error} />}
 			footer={
 				<>
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
@@ -214,7 +215,6 @@ function CloudProviderDialog({ provider, title, onClose, onSaved }: CloudProvide
 				provider={provider}
 				fields={fields}
 				catalog={catalog}
-				error={error}
 				onInput={(changes) => setFields((current) => ({ ...current, ...changes }))}
 			/>
 		</Dialog>
@@ -227,11 +227,10 @@ interface CloudProviderFieldsProps {
 	provider: VoiceProviderData;
 	fields: VoiceProviderFields;
 	catalog: ElevenlabsCatalog | null;
-	error: string | null;
 	onInput: (changes: Partial<VoiceProviderFields>) => void;
 }
 
-function CloudProviderFields({ provider, fields, catalog, error, onInput }: CloudProviderFieldsProps): VNode {
+function CloudProviderFields({ provider, fields, catalog, onInput }: CloudProviderFieldsProps): VNode {
 	const support = supportOf(provider);
 	const hint = voiceProviderHint(provider.id);
 	return (
@@ -287,9 +286,13 @@ function CloudProviderFields({ provider, fields, catalog, error, onInput }: Clou
 				/>
 			) : null}
 			{hint ? <Notice>{hint}</Notice> : null}
-			{error ? <FormMessage error={error} /> : null}
 		</div>
 	);
+}
+
+/** What the account lists, by its name. */
+function catalogOptions(entries: CatalogEntry[]): ComboboxOption[] {
+	return entries.map(({ id, name }) => ({ value: id, label: name, description: id }));
 }
 
 interface VoiceFieldProps {
@@ -305,12 +308,13 @@ function VoiceField({ catalog, value, onInput }: VoiceFieldProps): VNode {
 	}
 	const status = catalog.loading ? t("settings:voice.loadingVoices") : catalog.warning;
 	return (
-		<CatalogField
+		<ComboboxField
+			allowOther
 			label={label}
 			hint={status || t("settings:voice.accountVoiceHint")}
 			placeholder={t("settings:voice.pickVoice")}
-			searchLabel={t("settings:voice.searchVoice")}
-			entries={catalog.voices}
+			search={t("settings:voice.searchVoice")}
+			options={catalogOptions(catalog.voices)}
 			status={status}
 			value={value}
 			onChange={onInput}
@@ -339,12 +343,13 @@ function ModelField({ catalog, choices, value, onInput }: ModelFieldProps): VNod
 		);
 	}
 	return (
-		<CatalogField
+		<ComboboxField
+			allowOther
 			label={label}
 			hint={hint}
 			placeholder={t("settings:voice.pickModel")}
-			searchLabel={t("settings:voice.searchModel")}
-			entries={catalog.models}
+			search={t("settings:voice.searchModel")}
+			options={catalogOptions(catalog.models)}
 			status={catalog.loading ? t("common:status.loading") : null}
 			value={value}
 			onChange={onInput}

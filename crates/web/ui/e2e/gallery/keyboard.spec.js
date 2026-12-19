@@ -176,6 +176,22 @@ test.describe("menu", () => {
 		expect(Math.abs(menuBox.x + menuBox.width - dotsBox.x - dotsBox.width)).toBeLessThan(1);
 	});
 
+	test("an entry that cannot be used says why; the arrows stop on it and Enter does nothing", async ({ page }) => {
+		await page.getByRole("button", { name: "Actions for Release notes" }).click();
+		const menu = page.getByRole("menu", { name: "Release notes" });
+		const copy = menu.getByRole("menuitem", { name: "Copy the link The chat is not shared." });
+		await expect(copy).toHaveAttribute("aria-disabled", "true");
+		await menu.getByRole("menuitem", { name: "Pin" }).focus();
+		await page.keyboard.press("ArrowDown");
+		await expect(copy).toBeFocused();
+		await page.keyboard.press("Enter");
+		await copy.click({ force: true });
+		await expect(menu).toBeVisible();
+		// What is disabled without a reason is not a stop.
+		await page.keyboard.press("ArrowDown");
+		await expect(menu.getByRole("menuitemradio", { name: /Low/ })).toBeFocused();
+	});
+
 	test("opens with a right click", async ({ page }) => {
 		const row = page.getByRole("button", { name: "Right click here" });
 		await row.click({ button: "right" });
@@ -362,6 +378,47 @@ test.describe("choices", () => {
 		await expect(keep).toHaveAccessibleDescription("It stays in the archive.");
 	});
 
+	test("a blocked switch says why, in words too when a finger taps its label", async ({ page }) => {
+		const blocked = page.getByRole("switch", { name: "Notify this device" });
+		await expect(blocked).toHaveAccessibleDescription("Notifications are blocked in the browser");
+		await blocked.press("Space");
+		await expect(blocked).not.toBeChecked();
+		await page.keyboard.press("Escape");
+		await expect(page.getByRole("tooltip")).toBeHidden();
+		await page.getByText("Notify this device", { exact: true }).click({ force: true });
+		await expect(page.getByRole("tooltip")).toHaveText("Notifications are blocked in the browser");
+		await expect(blocked).not.toBeChecked();
+	});
+
+	test("a choice that cannot be picked says why: the arrows stop on it and leave the choice as it is", async ({
+		page,
+	}) => {
+		const sandbox = page.getByRole("radiogroup", { name: "Sandbox" });
+		const podman = sandbox.getByRole("radio", { name: "Podman", exact: true });
+		await expect(podman).toHaveAccessibleDescription("Runs without a service. Podman is not installed.");
+		await sandbox.getByRole("radio", { name: "None", exact: true }).click();
+		await page.keyboard.press("ArrowRight");
+		await expect(podman).toBeFocused();
+		await page.keyboard.press("Enter");
+		await podman.click({ force: true });
+		await expect(sandbox.getByRole("radio", { name: "None", exact: true })).toBeChecked();
+
+		const phone = page.getByRole("button", { name: "Phone", exact: true });
+		await expect(phone).toHaveAccessibleDescription("Calls and answers. Add a SIP account first.");
+		await phone.click({ force: true });
+		await expect(page.getByTestId("added")).toBeEmpty();
+
+		const split = page.getByRole("radiogroup", { name: "Diff" }).getByRole("radio", { name: "Split" });
+		await split.click({ force: true });
+		await expect(page.getByRole("tooltip")).toHaveText("The pane is too narrow");
+		await expect(split).not.toBeChecked();
+	});
+
+	test("a card is named by its title, the rest describes it", async ({ page }) => {
+		const docker = page.getByRole("radio", { name: "Docker", exact: true });
+		await expect(docker).toHaveAccessibleDescription(/Recommended$/);
+	});
+
 	test("a switch whose owner refuses goes back, a busy one ignores clicks", async ({ page }) => {
 		const refused = page.getByRole("switch", { name: "Refused by its owner" });
 		await refused.click();
@@ -374,7 +431,7 @@ test.describe("choices", () => {
 
 	test("while a choice is applied the others wait", async ({ page }) => {
 		const trust = page.getByRole("radiogroup", { name: "Trust" });
-		const ask = trust.getByRole("radio", { name: /Ask each time/ });
+		const ask = trust.getByRole("radio", { name: "Ask each time", exact: true });
 		await expect(ask).toHaveAttribute("aria-disabled", "true");
 		await ask.focus();
 		await page.keyboard.press("ArrowRight");
@@ -387,10 +444,12 @@ test.describe("choices", () => {
 		await page.keyboard.press("ArrowRight");
 		await expect(theme.getByRole("radio", { name: "Light" })).toBeChecked();
 		await expect(theme.getByRole("radio", { name: "Light" })).toBeFocused();
-		const docker = page.getByRole("radio", { name: /Docker/ });
+		const docker = page.getByRole("radio", { name: "Docker", exact: true });
 		await docker.focus();
 		await page.keyboard.press("ArrowLeft");
-		await expect(page.getByRole("radio", { name: /^None/ })).toBeChecked();
+		// The last one cannot be picked: the arrow stops there, the next one picks.
+		await page.keyboard.press("ArrowLeft");
+		await expect(page.getByRole("radio", { name: "None", exact: true })).toBeChecked();
 		const accounts = page.getByRole("tab", { name: /Accounts/ });
 		await accounts.focus();
 		await page.keyboard.press("End");
@@ -410,6 +469,24 @@ test.describe("buttons", () => {
 		await page.keyboard.press("Escape");
 		await expect(page.getByRole("tooltip")).toBeHidden();
 		await expect(page.getByRole("button", { name: "Connecting…" })).toHaveAttribute("aria-busy", "true");
+	});
+
+	test("a menu button at work keeps the focus and opens nothing", async ({ page }) => {
+		await openGallery(page, "actions");
+		const publish = page.getByRole("button", { name: /^Publish/ });
+		await publish.focus();
+		await page.keyboard.press("Enter");
+		await page.getByRole("menuitem", { name: "Only for me" }).press("Enter");
+		await expect(publish).toHaveAccessibleName("Publishing…");
+		await expect(publish).toHaveAttribute("aria-busy", "true");
+		await expect(publish).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(page.getByRole("menu")).toBeHidden();
+
+		const exportAll = page.getByRole("button", { name: "Export all" });
+		await exportAll.click({ force: true });
+		await expect(page.getByRole("menu")).toBeHidden();
+		await expect(page.getByRole("tooltip")).toHaveText("Nothing to export yet");
 	});
 
 	test("the reason stays on screen when the focus scrolls to its control", async ({ page }) => {

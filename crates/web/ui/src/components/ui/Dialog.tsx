@@ -45,6 +45,8 @@ export interface DialogProps extends RootProps {
 	footer?: ComponentChildren;
 	/** At the other end of the footer: a delete button, a step back. */
 	footerStart?: ComponentChildren;
+	/** The `FormMessage` of the form: beside the buttons, above them on a phone, in sight whatever part of the form is. */
+	message?: ComponentChildren;
 	/** False while closing would lose work or leave something half done. */
 	dismissible?: boolean;
 	/** Submits on Enter, with a `submit` button in the footer. */
@@ -69,6 +71,7 @@ function OpenDialog({
 	size = "md",
 	footer,
 	footerStart,
+	message,
 	dismissible = true,
 	onSubmit,
 	role = "dialog",
@@ -157,6 +160,7 @@ function OpenDialog({
 					{footer || footerStart ? (
 						<div className="an-modal__foot">
 							{footerStart ? <div className="an-modal__foot-start">{footerStart}</div> : null}
+							{message}
 							{footer}
 						</div>
 					) : null}

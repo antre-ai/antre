@@ -248,8 +248,8 @@ function RepositoriesTab(): VNode {
 								key={f.repo}
 								leading={<img src={orgAvatarUrl(f.repo)} alt="" className="size-6 rounded-corner-s" />}
 								title={
-									<ExternalLink href={`https://github.com/${f.repo}`}>
-										<span className="font-code">{f.repo}</span>
+									<ExternalLink href={`https://github.com/${f.repo}`} className="font-code">
+										{f.repo}
 									</ExternalLink>
 								}
 								meta={t(f.desc)}

@@ -6,7 +6,6 @@ import { useEffect, useRef } from "preact/hooks";
 import { useFocusInRow } from "../../components/keep-focus";
 import { RetryNotice } from "../../components/RetryNotice";
 import { RowFailure } from "../../components/RowFailure";
-import { RowMenu } from "../../components/RowMenu";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { CopyField } from "../../components/ui/CopyButton";
@@ -14,7 +13,7 @@ import { ExternalLink } from "../../components/ui/ExternalLink";
 import { SearchInput } from "../../components/ui/Input";
 import { KeyValue, type KeyValueItem } from "../../components/ui/KeyValue";
 import { List, ListRow } from "../../components/ui/List";
-import { contextMenuTrigger, type MenuSpec } from "../../components/ui/Menu";
+import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../components/ui/Menu";
 import { Notice } from "../../components/ui/Notice";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
@@ -447,7 +446,7 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 							{t("skills:clearQuarantine")}
 						</Button>
 					) : null}
-					<RowMenu size="sm" label={t("skills:actionsFor", { name })} getMenu={menu} busy={!!working} />
+					<MenuButton label={t("skills:actionsFor", { name })} getMenu={menu} busy={!!working} />
 				</div>
 			}
 		>

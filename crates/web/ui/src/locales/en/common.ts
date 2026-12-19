@@ -107,6 +107,7 @@ export default {
 		unfolded: "unfolded",
 		nameAndValue: "{{name}}: {{value}}",
 		newTab: "Opens in a new tab",
+		useTyped: "Use “{{value}}”",
 	},
 	errors: {
 		unknown: "unknown error",

@@ -65,12 +65,9 @@ export function ChannelDialog({
 			title={title}
 			subtitle={subtitle}
 			onSubmit={onSubmit}
+			message={<FormMessage error={errors.refusal.value} />}
 			footer={
 				<>
-					<FormMessage
-						error={errors.refusal.value}
-						className="min-w-0 flex-1 basis-40 max-md:order-last max-md:basis-auto"
-					/>
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
 					<Button type="submit" variant="primary" busy={busy}>
 						{submitLabel}

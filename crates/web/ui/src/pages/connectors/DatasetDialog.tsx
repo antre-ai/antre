@@ -12,7 +12,7 @@ import { Disclosure } from "../../components/ui/Disclosure";
 import { Field, Fieldset } from "../../components/ui/Field";
 import { TextField } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
-import { Notice } from "../../components/ui/Notice";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { formatDate } from "../../format";
 import { useTranslation } from "../../i18n";
@@ -362,9 +362,9 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 			onClose={onClose}
 			onSubmit={() => void submit()}
 			title={t(titles[dataset ? "edit" : "add"])}
+			message={<FormMessage error={error} />}
 			footer={
 				<FormFooter
-					error={error}
 					saving={saving}
 					disabledReason={
 						channelHistory || emailDataset || (compiled && preview) ? undefined : t("datasets.compileFirst")

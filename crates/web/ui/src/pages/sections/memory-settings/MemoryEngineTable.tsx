@@ -84,18 +84,19 @@ function engineFeatures(): EngineFeature[] {
 	];
 }
 
-/** Lets four columns share the width of a page; a `wrap` column asks for 12rem. */
-function breakable(content: ComponentChildren): VNode {
-	return <span className="whitespace-normal">{content}</span>;
-}
-
 /** What each memory engine does, side by side. */
 export function MemoryEngineTable(): VNode {
 	const columns: Column<EngineFeature>[] = [
-		{ id: "feature", header: t("settings:memory.feature"), cell: (feature) => breakable(feature.name) },
-		{ id: "builtin", header: t("settings:memory.builtIn"), cell: (feature) => breakable(feature.builtin) },
-		{ id: "zvec", header: t("settings:memory.zvec"), cell: (feature) => breakable(feature.zvec) },
-		{ id: "qmd", header: t("settings:memory.qmd"), cell: (feature) => breakable(feature.qmd) },
+		{
+			id: "feature",
+			header: t("settings:memory.feature"),
+			wrap: "narrow",
+			card: "title",
+			cell: (feature) => feature.name,
+		},
+		{ id: "builtin", header: t("settings:memory.builtIn"), wrap: "narrow", cell: (feature) => feature.builtin },
+		{ id: "zvec", header: t("settings:memory.zvec"), wrap: "narrow", cell: (feature) => feature.zvec },
+		{ id: "qmd", header: t("settings:memory.qmd"), wrap: "narrow", cell: (feature) => feature.qmd },
 	];
 	return (
 		<Table

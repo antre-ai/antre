@@ -343,7 +343,6 @@ export default {
 		modelFieldLabel: "模型",
 		pickModel: "選擇模型…",
 		searchModel: "搜尋模型或輸入其 ID",
-		useTyped: "使用「{{value}}」",
 		optional: "選填。",
 		languageCode: "語言代碼",
 		languageCodePlaceholder: "zh-TW",

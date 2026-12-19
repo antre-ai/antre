@@ -162,15 +162,9 @@ function ConnectorPanel({ intro, loading, enabled, state, url, error, warning, c
 	return (
 		<>
 			<p className="text-small text-ink-muted">{intro}</p>
-			<div aria-live="polite">
-				{loading ? (
-					<Loading label={loading} />
-				) : (
-					<div className="flex items-center gap-2 text-body text-ink-strong">
-						<StatusDot tone={enabled ? "ok" : "neutral"} />
-						{state}
-					</div>
-				)}
+			<div className="text-body text-ink-strong">
+				{loading ? <Loading label={loading} /> : null}
+				<StatusDot tone={enabled ? "ok" : "neutral"}>{loading ? "" : state}</StatusDot>
 			</div>
 			{url ? (
 				<ExternalLink href={url} className="self-start break-all">

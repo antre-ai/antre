@@ -4,6 +4,7 @@ import { focusListAfterRemoval } from "../../components/list-focus";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { ActionCards, type Choice } from "../../components/ui/ChoiceCards";
+import type { IconName } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
 import { List, ListRow } from "../../components/ui/List";
 import { Section } from "../../components/ui/Page";
@@ -100,6 +101,13 @@ function testBlocker(account: ConnectorAccount): string | undefined {
 	return account.kind === "caldav" && !account.hasPassword ? t("connectors:connections.testNoPassword") : undefined;
 }
 
+const KIND_ICONS: Record<ConnectorKind, IconName> = {
+	caldav: "calendar",
+	channel_history: "chat",
+	gmail: "mail",
+	himalaya: "mail",
+};
+
 interface ConnectionRowProps {
 	account: ConnectorAccount;
 	channelSources: ConnectorChannelSource[];
@@ -112,6 +120,7 @@ function ConnectionRow({ account, channelSources, onTest, onEdit, onRemove }: Co
 	const { t } = useTranslation("connectors");
 	return (
 		<ListRow
+			leading={KIND_ICONS[account.kind]}
 			title={<h3>{account.name}</h3>}
 			badges={<AccountBadges account={account} />}
 			meta={<AccountDetail account={account} channelSources={channelSources} />}
@@ -179,14 +188,13 @@ export function ConnectionsTab({
 	const [testing, setTesting] = useState<ConnectorAccount | null>(null);
 	const listBox = useRef<HTMLDivElement>(null);
 
-	/** A kind of source; one that cannot be added for now says why in place of its description. */
 	function source(kind: ConnectorKind, title: string, hint: string): Choice<ConnectorKind> {
 		const blocker = available.includes(kind)
 			? kind === "channel_history" && channelSources.length === 0
 				? t("connections.noChannelSources")
-				: null
+				: undefined
 			: t("connections.unavailable");
-		return { value: kind, title, meta: blocker ?? hint, disabled: !!blocker };
+		return { value: kind, title, icon: KIND_ICONS[kind], meta: hint, disabledReason: blocker };
 	}
 
 	async function remove(account: ConnectorAccount): Promise<void> {

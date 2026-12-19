@@ -1,5 +1,7 @@
 // The heartbeat: a check-in the agent runs at intervals.
 
+import type { VNode } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { ModelAccountSelect } from "../../components/AccountSelect";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
@@ -18,11 +20,27 @@ import { refusalReason } from "../../rpc-error";
 import { models as modelsSig } from "../../stores/model-store";
 import { showToast } from "../../ui";
 import { Moment, RunList, RunStatusBadge } from "./CronRuns";
-import { SandboxImageField } from "./SandboxImageField";
-import { channelAccounts, findHeartbeatJob, heartbeatConfig, heartbeatRuns, heartbeatStatus, isJobRunning, loadChannelAccounts, loadHeartbeatRuns, loadHeartbeatStatus, loadSandboxImages, refreshJobs, runHeartbeat, type CronJob, type HeartbeatConfig, type HeartbeatStatusInfo, useFreshJobs, useRunWatch } from "./cron-store";
+import {
+	type CronJob,
+	channelAccounts,
+	findHeartbeatJob,
+	type HeartbeatConfig,
+	type HeartbeatStatusInfo,
+	heartbeatConfig,
+	heartbeatRuns,
+	heartbeatStatus,
+	isJobRunning,
+	loadChannelAccounts,
+	loadHeartbeatRuns,
+	loadHeartbeatStatus,
+	loadSandboxImages,
+	refreshJobs,
+	runHeartbeat,
+	useFreshJobs,
+	useRunWatch,
+} from "./cron-store";
 import { browserTimezone } from "./job-draft";
-import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { SandboxImageField } from "./SandboxImageField";
 
 const TIMEZONES = [
 	["UTC", "UTC"],

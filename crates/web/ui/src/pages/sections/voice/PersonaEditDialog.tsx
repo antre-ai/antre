@@ -1,5 +1,5 @@
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Dialog } from "../../../components/ui/Dialog";
 import { TextField } from "../../../components/ui/Input";
@@ -97,12 +97,6 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 	const [saving, setSaving] = useState(false);
 	const [testing, setTesting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const errorRef = useRef<HTMLDivElement>(null);
-
-	// The form is longer than the dialog: the reason would wait under what is on screen.
-	useEffect(() => {
-		if (error) errorRef.current?.scrollIntoView({ block: "nearest" });
-	}, [error]);
 
 	async function save(): Promise<void> {
 		const id = draft.id.trim();
@@ -163,6 +157,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 					? t("settings:voiceModals.editPersona", { name: personaText(existingPersona, "label") })
 					: t("settings:voiceModals.newPersona")
 			}
+			message={<FormMessage error={error} />}
 			footerStart={
 				<Button busy={testing} onClick={() => void test()}>
 					{testing ? t("common:status.testing") : t("settings:voiceModals.testVoice")}
@@ -248,12 +243,6 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 						/>
 					</div>
 				</Section>
-
-				{error ? (
-					<div ref={errorRef}>
-						<FormMessage error={error} />
-					</div>
-				) : null}
 			</div>
 		</Dialog>
 	);

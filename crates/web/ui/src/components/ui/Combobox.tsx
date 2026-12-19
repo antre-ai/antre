@@ -1,4 +1,4 @@
-import type { VNode } from "preact";
+import type { Ref, VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
 import type { ButtonSize } from "./button-class";
@@ -6,7 +6,7 @@ import { ChipButton, type ChipLook } from "./Chip";
 import { classNames } from "./class-names";
 import type { ComboboxOption, OptionGroup } from "./combobox-options";
 import { type ControlProps, Field, type FieldTextProps, splitFieldProps, useFieldControl } from "./Field";
-import { useRedraw, useUniqueId } from "./hooks";
+import { useControlRef, useRedraw, useUniqueId } from "./hooks";
 import { Icon, type IconName } from "./Icon";
 import { OptionList, type OptionListProps } from "./OptionList";
 import { Popover } from "./Popover";
@@ -30,6 +30,8 @@ interface ComboboxBase<Value extends string>
 	/** See `OptionList`: for options that come from somewhere else as one types. Called with "" when the list closes. */
 	onSearch?: (query: string) => void;
 	status?: OptionListProps["status"];
+	/** Takes what was typed when no option has it: the last row of the list is then “Use …”. Adds the search field. */
+	allowOther?: boolean;
 	size?: Exclude<ButtonSize, "lg">;
 	/** Draws a chip of a toolbar instead of a field. */
 	chip?: ChipLook;
@@ -46,6 +48,8 @@ interface ComboboxBase<Value extends string>
 	/** Placement and width only. */
 	className?: string;
 	"aria-label"?: string;
+	/** The button that opens the list. */
+	ref?: Ref<HTMLButtonElement>;
 }
 
 type ComboboxChange<Value extends string> =
@@ -150,7 +154,8 @@ export function Combobox<Value extends string = string>({
 	placeholder,
 	emptyLabel,
 	onSearch,
-	search = !!onSearch || options.length >= SEARCH_FROM,
+	allowOther,
+	search = !!onSearch || allowOther || options.length >= SEARCH_FROM,
 	status,
 	size = "md",
 	chip,
@@ -166,6 +171,8 @@ export function Combobox<Value extends string = string>({
 	invalid,
 	"aria-describedby": describedBy,
 	"aria-label": label,
+	focusOnMount,
+	ref,
 	...rest
 }: ComboboxProps<Value>): VNode {
 	const { required: isRequired, ...control } = useFieldControl({
@@ -176,7 +183,7 @@ export function Combobox<Value extends string = string>({
 	});
 	const [ownOpen, setOwnOpen] = useState(false);
 	const blocked = disabled || !!disabledReason;
-	const triggerRef = useRef<HTMLButtonElement>(null);
+	const [triggerRef, controlRef] = useControlRef(ref, focusOnMount);
 	const open = (controlledOpen ?? ownOpen) && !blocked && !!triggerRef.current;
 	const listId = useUniqueId();
 	const redraw = useRedraw();
@@ -201,7 +208,7 @@ export function Combobox<Value extends string = string>({
 		...rest,
 		...control,
 		"aria-required": isRequired,
-		ref: triggerRef,
+		ref: controlRef,
 		role: "combobox",
 		"aria-haspopup": "listbox",
 		"aria-expanded": open,
@@ -219,7 +226,8 @@ export function Combobox<Value extends string = string>({
 	const popup =
 		open && triggerRef.current ? (
 			<Popup
-				{...{ listId, options, groups, onFold, emptyLabel, search, onSearch, status }}
+				{...{ listId, groups, onFold, emptyLabel, search, onSearch, status, allowOther }}
+				options={allowOther && value && !listed ? [{ value, label: text ?? value }, ...options] : options}
 				label={label ?? triggerRef.current.labels?.[0]?.textContent ?? undefined}
 				anchor={triggerRef.current}
 				value={value}

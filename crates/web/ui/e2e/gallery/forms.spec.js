@@ -1,0 +1,90 @@
+// What a form needs around its fields: the focus, other texts, the outcome in sight.
+
+const { expect, test } = require("@playwright/test");
+const { openGallery, OVERLAYS, SCREENS } = require("./helpers");
+
+const box = (locator) => locator.boundingBox();
+
+test("a list can take any other text, and keeps the one in use in sight", async ({ page }) => {
+	await openGallery(page, "fields");
+	const voice = page.getByRole("combobox", { name: "Voice", exact: true });
+	await expect(voice).toContainText("my-cloned-voice");
+	await voice.click();
+	const options = page.getByRole("listbox").getByRole("option");
+	await expect(options.first()).toContainText("my-cloned-voice");
+	await page.keyboard.type("nova-2");
+	await expect(options).toHaveText(["Use “nova-2”"]);
+	await page.keyboard.press("Enter");
+	await expect(voice).toContainText("nova-2");
+	await expect(voice).toBeFocused();
+
+	await voice.click();
+	await page.keyboard.type("Alloy");
+	await expect(options).toHaveText(["Alloy"]);
+});
+
+test("the field of a form that opens takes the focus each time, and a ref brings back to it", async ({ page }) => {
+	await openGallery(page, "fields");
+	const open = page.getByRole("button", { name: "Add a note" });
+	const note = page.getByRole("textbox", { name: "Note", exact: true });
+	for (const _time of ["first", "second"]) {
+		await open.click();
+		await expect(note).toBeFocused();
+		await open.click();
+		await expect(note).toHaveCount(0);
+	}
+	await open.click();
+	await open.focus();
+	await page.getByRole("button", { name: "Go to the note" }).click();
+	await expect(note).toBeFocused();
+});
+
+test("every field can take the focus when its form opens", async ({ page }) => {
+	await openGallery(page, "fields");
+	const form = page.getByRole("combobox", { name: "Form to open", exact: true });
+	const kinds = (await form.locator("option").allTextContents()).filter((kind) => kind !== "none");
+	expect(kinds.length).toBeGreaterThan(10);
+	for (const kind of kinds) {
+		await form.selectOption(kind);
+		await expect(page.getByTestId("opened").locator(":focus"), kind).toHaveCount(1);
+	}
+});
+
+test("an emoji that is not picked yet shows what its button opens", async ({ page }) => {
+	await openGallery(page, "fields");
+	const badge = page.getByRole("button", { name: /^Badge/ });
+	await expect(badge.locator(".an-i").first()).toHaveClass(/an-i-smile/);
+	await expect(page.getByRole("button", { name: /^Mascot/ })).toContainText("🐾");
+});
+
+for (const width of [1280, 390]) {
+	test.describe(`at ${width} px`, () => {
+		test.use(SCREENS[width]);
+
+		test("the outcome of a dialog is in its foot, whatever part of the form is in sight", async ({ page }) => {
+			await OVERLAYS["dialog-long"](page, "dark");
+			const dialog = page.getByRole("dialog");
+			const message = dialog.getByRole("alert");
+			await expect(message).toBeInViewport();
+			await expect(message).toContainText("The channel was not saved.");
+			const [text, why, save] = [
+				await box(message),
+				await box(message.getByText("The token was revoked.")),
+				await box(dialog.getByRole("button", { name: "Save the channel" })),
+			];
+			expect(why.y, "the reason is on a line of its own").toBeGreaterThan(text.y + 10);
+			if (width === 390) expect(text.y + text.height).toBeLessThanOrEqual(save.y);
+			else expect(text.x + text.width).toBeLessThanOrEqual(save.x);
+		});
+
+		test("the boxes of one question stay close to each other", async ({ page }) => {
+			await openGallery(page, "fields");
+			const boxes = page.getByTestId("boxes").locator(".an-option");
+			const [first, second, third] = [await box(boxes.nth(0)), await box(boxes.nth(1)), await box(boxes.nth(2))];
+			const gap = width === 390 ? 0 : 8;
+			expect(second.y - (first.y + first.height)).toBeCloseTo(gap, 0);
+			expect(third.y - (second.y + second.height)).toBeCloseTo(gap, 0);
+			if (width === 390) expect(first.height).toBeGreaterThanOrEqual(44);
+		});
+	});
+}

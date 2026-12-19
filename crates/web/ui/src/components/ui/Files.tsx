@@ -1,4 +1,4 @@
-import type { ComponentChildren, TargetedDragEvent, VNode } from "preact";
+import type { ComponentChildren, Ref, TargetedDragEvent, VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
 import { isAccepted } from "./accept";
@@ -6,6 +6,7 @@ import { Button, type ButtonProps } from "./Button";
 import { blockedAttributes } from "./blocked";
 import { classNames } from "./class-names";
 import { cameThrough } from "./event-path";
+import { useControlRef } from "./hooks";
 import { Icon } from "./Icon";
 import { LAYERS } from "./layers";
 import { FormMessage } from "./Notice";
@@ -145,6 +146,10 @@ export interface DropZoneProps extends RootProps, Omit<FilePickerOptions, "folde
 	hint?: ComponentChildren;
 	busy?: boolean;
 	disabled?: boolean;
+	/** Takes the focus when it is drawn. */
+	focusOnMount?: boolean;
+	/** The button that opens the picker. */
+	ref?: Ref<HTMLButtonElement>;
 	/** Placement only. */
 	className?: string;
 }
@@ -159,9 +164,12 @@ export function DropZone({
 	multiple,
 	onPick,
 	inputLabel,
+	focusOnMount,
+	ref,
 	className,
 	...rest
 }: DropZoneProps): VNode {
+	const [, setControl] = useControlRef(ref, focusOnMount);
 	const [refused, setRefused] = useState<string[]>([]);
 	const take = (files: File[]): void => {
 		const wrong = files.filter((file) => !isAccepted(file, accept));
@@ -174,6 +182,7 @@ export function DropZone({
 	return (
 		<div {...rest} className={classNames("an-drop", className)}>
 			<button
+				ref={setControl}
 				type="button"
 				disabled={disabled}
 				onClick={picker.open}

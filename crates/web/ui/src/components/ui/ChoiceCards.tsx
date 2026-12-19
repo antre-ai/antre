@@ -1,6 +1,7 @@
 import type { ComponentChildren, VNode } from "preact";
 import { classNames } from "./class-names";
 import { useFieldGroup } from "./Field";
+import { useUniqueId } from "./hooks";
 import { Icon, type IconName } from "./Icon";
 import type { RootProps } from "./root-props";
 import { type Activation, rovingGroup } from "./roving";
@@ -9,12 +10,14 @@ import { Spinner } from "./Spinner";
 export interface Choice<Value extends string> {
 	value: Value;
 	title: string;
-	/** One line. For a disabled choice, why it cannot be picked. */
+	/** One line, read as the description of the card. */
 	meta?: ComponentChildren;
 	/** An icon of the set, or a drawn one such as a brand logo. */
 	icon?: IconName | VNode;
 	badges?: ComponentChildren;
 	disabled?: boolean;
+	/** Why it cannot be picked for now, under its description: the card keeps its place in the keyboard order. */
+	disabledReason?: ComponentChildren;
 	/** The choice is being applied: it ignores clicks, and so do the others when only one can be picked. */
 	busy?: boolean;
 	"data-testid"?: string;
@@ -24,8 +27,11 @@ interface ChoiceCardsBase<Value extends string> extends Omit<RootProps, "onKeyDo
 	/** Names the group for screen readers. Leave it out inside a `Field`, whose label names it. */
 	label?: string;
 	options: ReadonlyArray<Choice<Value>>;
-	/** `list` puts one card per line, for long titles or many choices. */
-	layout?: "grid" | "list";
+	/**
+	 * `list` puts one card per line, for long titles or many choices. `compact` keeps two or three choices
+	 * of one word or two on one line, on a phone too, with the icon over the title there.
+	 */
+	layout?: "grid" | "list" | "compact";
 	disabled?: boolean;
 	/** Placement only. */
 	className?: string;
@@ -52,25 +58,44 @@ function ChoiceCard({
 	tabIndex,
 	onSelect,
 }: ChoiceCardProps): VNode {
+	const id = useUniqueId();
+	const { busy, disabledReason, meta, badges } = choice;
+	const described = [meta && `${id}-meta`, badges && `${id}-badges`, disabledReason && `${id}-reason`].filter(Boolean);
+	const waits = blocked || !!disabledReason;
 	return (
 		<button
 			type="button"
 			{...(role && { role, "aria-checked": selected })}
-			aria-busy={choice.busy || undefined}
-			aria-disabled={blocked || undefined}
+			aria-labelledby={`${id}-title`}
+			aria-describedby={described.join(" ") || undefined}
+			aria-busy={busy || undefined}
+			aria-disabled={waits || undefined}
 			disabled={disabled}
 			tabIndex={tabIndex}
 			data-value={choice.value}
 			data-testid={choice["data-testid"]}
-			className={classNames("an-choice", selected && "is-selected")}
-			onClick={blocked ? undefined : onSelect}
+			className={classNames("an-choice", selected && "is-selected", !!disabledReason && "is-disabled")}
+			onClick={waits ? undefined : onSelect}
 		>
 			<span className="an-choice__title">
-				{choice.busy ? <Spinner /> : typeof choice.icon === "string" ? <Icon name={choice.icon} /> : choice.icon}
-				<span>{choice.title}</span>
+				{busy ? <Spinner /> : typeof choice.icon === "string" ? <Icon name={choice.icon} /> : choice.icon}
+				<span id={`${id}-title`}>{choice.title}</span>
 			</span>
-			{choice.meta ? <span className="an-choice__meta">{choice.meta}</span> : null}
-			{choice.badges ? <span className="an-choice__badges">{choice.badges}</span> : null}
+			{meta ? (
+				<span className="an-choice__meta" id={`${id}-meta`}>
+					{meta}
+				</span>
+			) : null}
+			{badges ? (
+				<span className="an-choice__badges" id={`${id}-badges`}>
+					{badges}
+				</span>
+			) : null}
+			{disabledReason ? (
+				<span className="an-choice__reason" id={`${id}-reason`}>
+					{disabledReason}
+				</span>
+			) : null}
 			{selected === undefined ? null : (
 				<span className="an-choice__tick" aria-hidden="true">
 					<Icon name="check" size="sm" />
@@ -81,7 +106,7 @@ function ChoiceCard({
 }
 
 function groupClass(layout: ChoiceCardsBase<string>["layout"], className?: string): string {
-	return classNames("an-choices", layout === "list" && "an-choices--list", className);
+	return classNames("an-choices", layout && layout !== "grid" && `an-choices--${layout}`, className);
 }
 
 export interface ChoiceCardsProps<Value extends string> extends ChoiceCardsBase<Value> {

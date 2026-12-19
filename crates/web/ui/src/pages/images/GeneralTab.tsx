@@ -79,11 +79,6 @@ function InstallNotice({ backend, inUse }: { backend: AvailableBackendInfo; inUs
 	);
 }
 
-function backendMeta(backend: AvailableBackendInfo): string {
-	if (!backend.available) return t("images:notInstalled");
-	return backend.kind === "remote" ? t("images:runsInCloud") : t("images:runsHere");
-}
-
 function BackendsSection(): VNode | null {
 	const info = currentSandbox();
 	if (!info) return null;
@@ -96,14 +91,14 @@ function BackendsSection(): VNode | null {
 		value: backend.id,
 		title: backendName(backend),
 		icon: backend.kind === "remote" ? "globe" : "box",
-		meta: backendMeta(backend),
+		meta: backend.available ? t(backend.kind === "remote" ? "images:runsInCloud" : "images:runsHere") : undefined,
 		badges:
 			backend.id === active ? (
 				<Badge tone="accent" size="sm">
 					{t("images:activeDefault")}
 				</Badge>
 			) : undefined,
-		disabled: !backend.available,
+		disabledReason: backend.available ? undefined : t("images:notInstalled"),
 		busy: backendSaving.value && backend.id === active,
 	}));
 	return (

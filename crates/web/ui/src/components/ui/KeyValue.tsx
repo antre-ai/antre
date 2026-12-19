@@ -9,7 +9,7 @@ export interface KeyValueItem {
 	value: ComponentChildren;
 	/** Ids, paths, versions. */
 	mono?: boolean;
-	/** Adds a copy button for this text. */
+	/** Adds a button that copies this text. It stays beside the value, whose lines break before it. */
 	copy?: string;
 }
 
@@ -25,11 +25,15 @@ export function KeyValue({ items, className, ...rest }: KeyValueProps): VNode {
 			{items.map((item) => (
 				<div key={item.label} className="an-facts__row">
 					<dt>{item.label}</dt>
-					<dd className={item.mono ? "an-mono" : undefined}>
-						{item.value}
+					<dd className={classNames(item.mono && "an-mono", item.copy && "is-copied") || undefined}>
 						{item.copy ? (
-							<CopyButton iconOnly text={item.copy} label={`${t("common:actions.copy")} ${item.label}`} />
-						) : null}
+							<>
+								<div className="an-facts__value">{item.value}</div>
+								<CopyButton iconOnly text={item.copy} label={`${t("common:actions.copy")} ${item.label}`} />
+							</>
+						) : (
+							item.value
+						)}
 					</dd>
 				</div>
 			))}

@@ -3,6 +3,8 @@
 // CRUD UI for agent personas. "main" agent is editable inline
 // and cannot be deleted.
 
+import { type ComponentChildren, render, type VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../components/RichText";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
@@ -24,13 +26,11 @@ import type { RpcResponse } from "../types";
 import { showToast } from "../ui";
 import { AgentForm } from "./agents/AgentForm";
 import { AgentRow, ModeRow, PresetRow } from "./agents/AgentRows";
-import { CodingAgentsTab } from "./agents/CodingAgentsTab";
-import { PresetForm } from "./agents/PresetForm";
 import { askAgain, parseModesPayload } from "./agents/agent-rpc";
 import type { AgentPersona, ConfigPreset, ModePreset } from "./agents/agent-types";
 import { presetText } from "./agents/built-in-text";
-import { render, type ComponentChildren, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { CodingAgentsTab } from "./agents/CodingAgentsTab";
+import { PresetForm } from "./agents/PresetForm";
 
 type AgentsTab = "chat" | "subagents" | "modes" | "coding";
 

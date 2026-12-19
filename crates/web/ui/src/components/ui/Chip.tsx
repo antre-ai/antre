@@ -1,4 +1,4 @@
-import type { ComponentProps, VNode } from "preact";
+import type { ComponentChildren, ComponentProps, VNode } from "preact";
 import { t } from "../../i18n";
 import { type BlockedProps, blockedAttributes } from "./blocked";
 import { classNames } from "./class-names";
@@ -15,11 +15,16 @@ interface ChipStyle {
 	/** An icon of the set, or a drawn one such as a brand logo or a small `Avatar`. */
 	icon?: IconName | VNode;
 	look?: ChipLook;
+	/** Tooltip that says more than the text. */
+	title?: string;
 	/** Placement only. */
 	className?: string;
 }
 
-type Native<Tag extends "span" | "button"> = Omit<ComponentProps<Tag>, "class" | "className" | "size" | "icon">;
+type Native<Tag extends "span" | "button"> = Omit<
+	ComponentProps<Tag>,
+	"class" | "className" | "size" | "icon" | "title"
+>;
 
 export interface ChipProps extends Native<"span">, ChipStyle {
 	/** Shows a cross that takes the chip away. */
@@ -39,6 +44,8 @@ export interface ChipButtonProps extends Omit<Native<"button">, "type" | "label"
 	label?: string;
 	/** Where there is no room for the text: it stays in the name of the chip and in its tooltip. Needs an `icon`. */
 	iconOnly?: boolean;
+	/** A `Badge`, a `StatusDot` or an `Icon` after the text: never cut, and still there with `iconOnly`. */
+	marks?: ComponentChildren;
 }
 
 function ChipIcon({ icon }: Pick<ChipStyle, "icon">): VNode | null {
@@ -51,12 +58,14 @@ function chipClass(look: ChipLook | undefined, className?: string): string {
 }
 
 /** A small thing picked or attached: a file, a tag. */
-export function Chip({ icon, look, onRemove, removeLabel, className, children, ...rest }: ChipProps): VNode {
+export function Chip({ icon, look, title, onRemove, removeLabel, className, children, ...rest }: ChipProps): VNode {
 	const remove = t("common:actions.remove");
 	const isPath = look === "mono" && typeof children === "string" && /[\\/]/.test(children);
 	const removeName = removeLabel ?? (typeof children === "string" ? `${remove} ${children}` : remove);
+	const text = plainText(children);
+	const tip = title ? tipAttributes(title, text) : isPath ? {} : cutTipAttributes(text);
 	return (
-		<span {...(isPath ? {} : cutTipAttributes(plainText(children)))} {...rest} className={chipClass(look, className)}>
+		<span {...tip} {...rest} className={chipClass(look, className)}>
 			<ChipIcon icon={icon} />
 			<span className="an-chip__label">{isPath ? <PathText path={children} /> : children}</span>
 			{onRemove ? (
@@ -84,15 +93,20 @@ export function ChipButton({
 	expanded,
 	label,
 	iconOnly,
+	marks,
 	busy,
 	disabledReason,
+	title,
 	className,
 	children,
 	...rest
 }: ChipButtonProps): VNode {
 	const text = plainText(children);
 	const name = rest["aria-label"]?.toString() ?? label;
-	const tip = iconOnly ? tipAttributes(wholeName(name, text), name ?? text) : cutTipAttributes(text);
+	const said = disabledReason ?? title ?? (iconOnly ? wholeName(name, text) : undefined);
+	const tip = said ? tipAttributes(said, name ?? text) : cutTipAttributes(text);
+	const shownLabel = <span className={iconOnly ? "sr-only" : "an-chip__label"}>{children}</span>;
+	const shownMarks = marks ? <span className="an-chip__marks">{marks}</span> : null;
 	return (
 		<button
 			aria-label={label}
@@ -100,16 +114,26 @@ export function ChipButton({
 			aria-haspopup={popup}
 			aria-expanded={popup ? !!expanded : undefined}
 			{...rest}
-			{...(disabledReason ? tipAttributes(disabledReason) : tip)}
+			{...tip}
 			{...blockedAttributes({ busy, disabledReason })}
 			type="button"
 			className={chipClass(
 				look,
-				classNames("an-chip--button", iconOnly && "an-chip--icon", pressed && "is-on", className),
+				classNames("an-chip--button", iconOnly && !marks && "an-chip--icon", pressed && "is-on", className),
 			)}
 		>
 			{busy ? <Spinner /> : <ChipIcon icon={icon} />}
-			<span className={iconOnly ? "sr-only" : "an-chip__label"}>{children}</span>
+			{shownMarks && !iconOnly ? (
+				<span className="an-chip__body">
+					{shownLabel}
+					{shownMarks}
+				</span>
+			) : (
+				<>
+					{shownLabel}
+					{shownMarks}
+				</>
+			)}
 			{popup && !iconOnly ? <Icon name="chevron-down" size="sm" /> : null}
 		</button>
 	);

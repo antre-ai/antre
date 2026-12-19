@@ -65,7 +65,7 @@ export function VoiceProviderRow({
 	const isLocal = category === "local";
 	return (
 		<ListRow
-			title={<span>{name}</span>}
+			title={name}
 			badges={
 				<>
 					{type === "tts" && preferred ? <Badge tone="accent">{t("settings:voice.preferredBadge")}</Badge> : null}
@@ -116,10 +116,11 @@ function testOutcome({ type, testing, result }: TestState): VNode | null {
 	return (
 		<div className="flex flex-col gap-1">
 			{testing?.phase === "recording" ? (
-				<p className="m-0 flex items-center gap-2 text-small text-ink" role="status">
-					<StatusDot tone="error" live />
-					{t("settings:voice.speakNow")}
-				</p>
+				<div className="text-small text-ink">
+					<StatusDot tone="error" live>
+						{t("settings:voice.speakNow")}
+					</StatusDot>
+				</div>
 			) : null}
 			{testing?.phase === "transcribing" ? <Loading label={t("settings:voice.transcribing")} /> : null}
 			{testing?.phase === "testing" && type === "tts" ? <Loading label={t("settings:voice.playingAudio")} /> : null}

@@ -1,5 +1,7 @@
 // ── Memory section ────────────────────────────────────────────
 
+import type { ComponentChildren, VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -19,12 +21,10 @@ import { formatBytes, formatNumber, formatPercent } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
+import { type RpcResponse, refusalText } from "./_shared";
 import { CompactionSettings } from "./CompactionSettings";
-import { refusalText, type RpcResponse } from "./_shared";
 import { MemoryEngineTable } from "./memory-settings/MemoryEngineTable";
 import { QmdStatusNotice } from "./memory-settings/QmdStatusNotice";
-import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
 
 interface MemoryStatus {
 	/** False when the memory does not run; `error` then says why. */
@@ -256,20 +256,6 @@ interface EngineSettingsProps extends SettingsGroupProps {
 }
 
 /** Who an engine is for, then why it cannot be picked. */
-function engineMeta(audienceKey: string, missingKey: string | null): ComponentChildren {
-	return (
-		<>
-			{t(audienceKey)}
-			{missingKey ? (
-				<>
-					{" "}
-					<RichText text={t(missingKey)} tags={UNBROKEN_CODE} />
-				</>
-			) : null}
-		</>
-	);
-}
-
 function EngineSettings({ settings, change, config, qmdStatus }: EngineSettingsProps): VNode {
 	const hasQmd = config?.qmd_feature_enabled !== false;
 	const hasZvec = config?.zvec_feature_enabled !== false;
@@ -290,15 +276,19 @@ function EngineSettings({ settings, change, config, qmdStatus }: EngineSettingsP
 					{
 						value: "zvec",
 						title: t("settings:memory.zvec"),
-						disabled: !hasZvec,
-						meta: engineMeta("settings:memory.zvecMeta", hasZvec ? null : "settings:memory.zvecRebuild"),
+						meta: t("settings:memory.zvecMeta"),
+						disabledReason: hasZvec ? undefined : (
+							<RichText text={t("settings:memory.zvecRebuild")} tags={UNBROKEN_CODE} />
+						),
 						badges: <Badge>{t("settings:memory.experimentalBadge")}</Badge>,
 					},
 					{
 						value: "qmd",
 						title: t("settings:memory.qmd"),
-						disabled: !hasQmd,
-						meta: engineMeta("settings:memory.qmdMeta", hasQmd ? null : "settings:memory.qmdRebuild"),
+						meta: t("settings:memory.qmdMeta"),
+						disabledReason: hasQmd ? undefined : (
+							<RichText text={t("settings:memory.qmdRebuild")} tags={UNBROKEN_CODE} />
+						),
 					},
 				]}
 			/>

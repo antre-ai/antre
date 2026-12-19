@@ -110,6 +110,9 @@ export const iconNames = [
 	"indent",
 	"outdent",
 	"pull-request",
+	"mail",
+	"calendar",
+	"smile",
 ] as const;
 
 export type IconName = (typeof iconNames)[number];

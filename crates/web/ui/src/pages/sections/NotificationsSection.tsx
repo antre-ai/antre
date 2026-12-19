@@ -111,7 +111,7 @@ function PushRows({ permission, subscribed, onSubscribed, deviceCount, onTested 
 							checked={subscribed}
 							onChange={onToggle}
 							busy={toggling}
-							disabled={unavailable}
+							disabledReason={unavailable ? hint() : undefined}
 						/>
 					}
 				/>

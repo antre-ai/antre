@@ -411,6 +411,7 @@ function KeyRow({ apiKey, agents, usageDays, busy, failure, onRevoke }: KeyRowPr
 									header: t("settings:openaiApi.usageModel"),
 									cell: (row) => <span className="font-code">{row.model}</span>,
 									wrap: true,
+									card: "title",
 								},
 								{
 									id: "requests",

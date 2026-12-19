@@ -2,35 +2,36 @@
 // keyboard, forms and screen readers work as everywhere else.
 
 import type { ComponentChildren, ComponentProps, VNode } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect } from "preact/hooks";
 import { targetChecked } from "../../typed-events";
-import { ignore } from "./blocked";
+import { type BlockedProps, blockedAttributes } from "./blocked";
 import { classNames } from "./class-names";
-import { useRedraw, useUniqueId } from "./hooks";
+import { useControlRef, useRedraw, useUniqueId } from "./hooks";
 import type { RootProps } from "./root-props";
+import { tipAttributes } from "./Tooltip";
 
-interface OptionTextProps {
+/** `busy`: the change is being applied. Like a reason, it keeps the focus, which `disabled` would drop. */
+interface OptionTextProps extends BlockedProps {
 	/** Beside the control, and part of its click area. */
 	label: ComponentChildren;
 	hint?: ComponentChildren;
 	/** The label is for screen readers only, for a control in a table cell or a row that already names it. */
 	hideLabel?: boolean;
-	/** The change is being applied: ignores clicks and keeps the focus, which `disabled` would drop. */
-	busy?: boolean;
 	/** Placement only. */
 	className?: string;
 }
 
-function busyAttributes(busy: boolean | undefined) {
-	return busy ? ({ "aria-busy": true, "aria-disabled": true, onClick: ignore } as const) : {};
+/** The reason is the tooltip of the box, and shows too when a finger taps the box or its label. */
+function optionAttributes({ busy, disabledReason }: BlockedProps) {
+	return { ...tipAttributes(disabledReason), ...blockedAttributes({ busy, disabledReason }) };
 }
 
 type NativeProps = Omit<
 	ComponentProps<"input">,
-	"type" | "checked" | "onChange" | "label" | "class" | "className" | "role" | "ref" | "size" | "id"
+	"type" | "checked" | "onChange" | "label" | "class" | "className" | "role" | "size" | "id"
 >;
 
-interface OptionRowProps extends Omit<OptionTextProps, "busy"> {
+interface OptionRowProps extends Omit<OptionTextProps, keyof BlockedProps> {
 	id: string;
 	disabled?: boolean;
 	/** The control goes after the text: settings rows with a switch. */
@@ -84,6 +85,8 @@ export interface CheckboxProps extends NativeProps, OptionTextProps {
 	/** Some, not all, of what the box stands for is checked. */
 	indeterminate?: boolean;
 	id?: string;
+	/** Takes the focus once it is drawn. */
+	focusOnMount?: boolean;
 }
 
 /** Picks items, or agrees to something that is saved later. `Switch` is for what applies at once. */
@@ -95,25 +98,28 @@ export function Checkbox({
 	hint,
 	hideLabel,
 	busy,
+	disabledReason,
 	className,
 	id,
+	focusOnMount,
+	ref: given,
 	...rest
 }: CheckboxProps): VNode {
 	const generatedId = useUniqueId();
 	const controlId = id ?? generatedId;
 	const redraw = useRedraw();
-	const ref = useRef<HTMLInputElement>(null);
+	const [ref, controlRef] = useControlRef(given, focusOnMount);
 	// After each render: a click clears it in the browser even when the prop stays.
 	useEffect(() => {
 		if (ref.current) ref.current.indeterminate = indeterminate;
 	});
 	return (
-		<OptionRow {...{ id: controlId, label, hint, hideLabel, className, disabled: !!rest.disabled }}>
+		<OptionRow {...{ id: controlId, label, hint, hideLabel, className, disabled: !!(rest.disabled || disabledReason) }}>
 			<input
 				{...textIds(controlId, hint)}
 				{...rest}
-				{...busyAttributes(busy)}
-				ref={ref}
+				{...optionAttributes({ busy, disabledReason })}
+				ref={controlRef}
 				id={controlId}
 				type="checkbox"
 				className="an-check"
@@ -133,6 +139,8 @@ export interface SwitchProps extends NativeProps, OptionTextProps {
 	/** `end` (default) puts the switch at the end of the row, as in settings. */
 	side?: "start" | "end";
 	id?: string;
+	/** Takes the focus once it is drawn. */
+	focusOnMount?: boolean;
 }
 
 /** Turns a setting on or off; applies at once, with no Save button. */
@@ -144,20 +152,29 @@ export function Switch({
 	hint,
 	hideLabel,
 	busy,
+	disabledReason,
 	className,
 	id,
+	focusOnMount,
+	ref,
 	...rest
 }: SwitchProps): VNode {
+	const [, controlRef] = useControlRef(ref, focusOnMount);
 	const generatedId = useUniqueId();
 	const controlId = id ?? generatedId;
 	const redraw = useRedraw();
-	const native = { ...textIds(controlId, hint), ...rest, ...busyAttributes(busy), role: "switch" } as const;
+	const native = {
+		...textIds(controlId, hint),
+		...rest,
+		...optionAttributes({ busy, disabledReason }),
+		role: "switch",
+	} as const;
+	const disabled = !!(rest.disabled || disabledReason);
 	return (
-		<OptionRow
-			{...{ id: controlId, label, hint, hideLabel, className, disabled: !!rest.disabled, controlLast: side === "end" }}
-		>
+		<OptionRow {...{ id: controlId, label, hint, hideLabel, className, disabled, controlLast: side === "end" }}>
 			<input
 				{...native}
+				ref={controlRef}
 				id={controlId}
 				type="checkbox"
 				className="an-switch"
@@ -228,7 +245,7 @@ export function RadioGroup<Value extends string>({
 								checked={option.value === value}
 								disabled={option.disabled}
 								{...textIds(id, option.hint)}
-								{...busyAttributes(busy)}
+								{...blockedAttributes({ busy })}
 								onChange={() => {
 									onChange(option.value);
 									redraw();

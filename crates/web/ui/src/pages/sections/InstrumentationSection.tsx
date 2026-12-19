@@ -7,6 +7,8 @@
 // know about it will either send prompts somewhere they should not, or wonder
 // why their Datadog spans look empty.
 
+import type { VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -21,8 +23,6 @@ import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
 import { rerender } from "./_shared";
-import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
 
 type ContentMode = "full" | "metadata_only" | "none";
 

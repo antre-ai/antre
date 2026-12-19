@@ -1,4 +1,4 @@
-import type { ComponentChildren, VNode } from "preact";
+import type { ComponentChildren, Ref, VNode } from "preact";
 import { t } from "../../i18n";
 import { classNames } from "./class-names";
 import { Icon, type IconName } from "./Icon";
@@ -85,6 +85,8 @@ export function PageHeader({ title, subtitle, actions, onBack, className, ...res
 
 interface ActionsProps extends Omit<RootProps, "align"> {
 	align?: "start" | "end";
+	/** To put the focus back on one of the buttons, or to find the row they belong to. */
+	ref?: Ref<HTMLDivElement>;
 	className?: string;
 	children: ComponentChildren;
 }

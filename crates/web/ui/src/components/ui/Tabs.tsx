@@ -1,4 +1,4 @@
-import type { ComponentChildren, ComponentProps, TargetedDragEvent, VNode } from "preact";
+import type { ComponentChildren, ComponentProps, RefObject, TargetedDragEvent, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
 import { StatusDot, type Tone } from "./Badge";
@@ -16,6 +16,8 @@ export interface Tab<Id extends string = string> {
 	/** Something new or running inside. `label` says what, after the name of the tab. */
 	dot?: { label: string; tone?: Tone; live?: boolean };
 	icon?: IconName;
+	/** For a title of any length beside short names: its end is cut before the row starts to scroll. */
+	shrinks?: boolean;
 	disabled?: boolean;
 	/** Adds a cross beside the tab. The Delete key and the middle button of the mouse do the same. */
 	onClose?: () => void;
@@ -51,7 +53,38 @@ function dropPlace(bar: HTMLElement, x: number): number {
 	return place < 0 ? boxes.length : place;
 }
 
-/** Sibling views of one thing. The row scrolls sideways when the tabs do not fit. */
+/** Width of the fade in ui.css: a tab brought into view stays clear of it. */
+const FADE_PX = 24;
+
+interface CutSides {
+	start: boolean;
+	end: boolean;
+}
+
+/** The room beside the text of a tab, in px: while only this is out of sight, nothing is hidden. */
+const TAB_ROOM = 12;
+
+/** The sides where tabs are out of sight. */
+function useCutSides(ref: RefObject<HTMLElement | null>, order: string): CutSides & { measure: () => void } {
+	const [cut, setCut] = useState<CutSides>({ start: false, end: false });
+	const measure = (): void => {
+		const { current: bar } = ref;
+		if (!bar) return;
+		const start = bar.scrollLeft > TAB_ROOM;
+		const end = bar.scrollLeft + bar.clientWidth < bar.scrollWidth - TAB_ROOM;
+		setCut((last) => (last.start === start && last.end === end ? last : { start, end }));
+	};
+	useLayoutEffect(() => {
+		const { current: bar } = ref;
+		if (!bar) return;
+		const observer = new ResizeObserver(measure);
+		for (const element of [bar, ...bar.children]) observer.observe(element);
+		return () => observer.disconnect();
+	}, [order]);
+	return { ...cut, measure };
+}
+
+/** Sibling views of one thing. The row scrolls sideways when the tabs do not fit, and fades where some are hidden. */
 export function TabBar<Id extends string = string>({
 	label,
 	tabs,
@@ -77,13 +110,14 @@ export function TabBar<Id extends string = string>({
 		// scrollIntoView would also scroll the page.
 		const { left, right } = (tab.closest(".an-tab-box") ?? tab).getBoundingClientRect();
 		const box = bar.getBoundingClientRect();
-		if (left < box.left) bar.scrollLeft -= box.left - left;
-		else if (right > box.right) bar.scrollLeft += right - box.right;
+		if (left < box.left + FADE_PX) bar.scrollLeft -= box.left + FADE_PX - left;
+		else if (right > box.right - FADE_PX) bar.scrollLeft += right - box.right + FADE_PX;
 	}, [active]);
 
 	// A tab loses the focus when it closes or moves: give it to the tab shown instead, or back to the one that moved.
 	const touched = useRef<{ id: Id; closing: boolean } | null>(null);
 	const order = tabs.map((tab) => tab.id).join("\n");
+	const cut = useCutSides(ref, order);
 	useLayoutEffect(() => {
 		const { current: last } = touched;
 		touched.current = null;
@@ -156,7 +190,7 @@ export function TabBar<Id extends string = string>({
 				disabled={tab.disabled}
 				data-value={tab.id}
 				{...cutTipAttributes(tab.label)}
-				className={classNames("an-tab", selected && "is-active")}
+				className={classNames("an-tab", selected && "is-active", tab.shrinks && "is-shrinking")}
 				onClick={() => onChange(tab.id)}
 				onKeyDown={(event) => onTabKey(event, tab, index)}
 				onAuxClick={(event) => {
@@ -180,6 +214,7 @@ export function TabBar<Id extends string = string>({
 				{...tabAttributes?.(tab.id)}
 				className={classNames(
 					"an-tab-box",
+					tab.shrinks && "is-shrinking",
 					drag?.id === tab.id && "is-dragged",
 					drag?.place === index && "is-drop",
 					drag?.place === tabs.length && index === tabs.length - 1 && "is-drop-after",
@@ -221,7 +256,17 @@ export function TabBar<Id extends string = string>({
 			ref={ref}
 			role="tablist"
 			aria-label={label}
-			className={classNames("an-tabs", size === "sm" && "an-tabs--sm", className)}
+			className={classNames(
+				"an-tabs",
+				size === "sm" && "an-tabs--sm",
+				cut.start && "is-cut-start",
+				cut.end && "is-cut-end",
+				className,
+			)}
+			onScroll={(event) => {
+				rest.onScroll?.(event);
+				cut.measure();
+			}}
 			onKeyDown={(event) => {
 				rest.onKeyDown?.(event);
 				group.onKeyDown(event);

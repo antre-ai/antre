@@ -88,6 +88,7 @@ export function ApiKeys(): VNode {
 	const [busy, setBusy] = useState<number | "form" | null>(null);
 	/** What was refused, and which of them says so. */
 	const [refused, setRefused] = useState<{ at: number | "form"; failure: Failure } | null>(null);
+	const formFailure = refused?.at === "form" ? refused.failure : null;
 	const readings = useRef(0);
 	const [label, setLabel] = useState("");
 	const [fullAccess, setFullAccess] = useState(true);
@@ -228,16 +229,7 @@ export function ApiKeys(): VNode {
 							title={t("security.newApiKey")}
 							footer={
 								<>
-									<FormMessage
-										error={
-											refused?.at === "form" ? (
-												<>
-													{refused.failure.title}
-													<span className="block">{refused.failure.reason}</span>
-												</>
-											) : null
-										}
-									/>
+									<FormMessage error={formFailure?.title} reason={formFailure?.reason} />
 									<Button type="submit" variant="primary" busy={busy === "form"} disabledReason={missing}>
 										{t("security.generateKey")}
 									</Button>

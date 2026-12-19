@@ -3,6 +3,7 @@ import { useState } from "preact/hooks";
 import { targetValue } from "../../typed-events";
 import { classNames } from "./class-names";
 import { type ControlProps, Field, type FieldTextProps, splitFieldProps, useFieldControl } from "./Field";
+import { useControlRef } from "./hooks";
 
 export interface SliderProps
 	extends Omit<
@@ -32,8 +33,11 @@ export function Slider({
 	required,
 	invalid,
 	"aria-describedby": describedBy,
+	focusOnMount,
+	ref,
 	...rest
 }: SliderProps): VNode {
+	const [, controlRef] = useControlRef(ref, focusOnMount);
 	const { required: _required, ...control } = useFieldControl({
 		id,
 		required,
@@ -49,6 +53,7 @@ export function Slider({
 			<input
 				{...rest}
 				{...control}
+				ref={controlRef}
 				type="range"
 				value={shown}
 				aria-valuetext={text}

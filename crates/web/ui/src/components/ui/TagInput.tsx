@@ -1,10 +1,10 @@
-import type { VNode } from "preact";
-import { useRef, useState } from "preact/hooks";
+import type { Ref, VNode } from "preact";
+import { useState } from "preact/hooks";
 import { targetValue } from "../../typed-events";
 import { Chip } from "./Chip";
 import { classNames } from "./class-names";
 import { type ControlProps, Field, type FieldTextProps, splitFieldProps, useFieldControl } from "./Field";
-import { useRedraw } from "./hooks";
+import { useControlRef, useRedraw } from "./hooks";
 
 export interface TagInputProps extends ControlProps {
 	values: ReadonlyArray<string>;
@@ -16,6 +16,7 @@ export interface TagInputProps extends ControlProps {
 	className?: string;
 	"aria-label"?: string;
 	"data-field"?: string;
+	ref?: Ref<HTMLInputElement>;
 }
 
 const SEPARATOR = /[,\n]/;
@@ -30,11 +31,13 @@ export function TagInput({
 	required,
 	invalid,
 	"aria-describedby": describedBy,
+	focusOnMount,
+	ref,
 	...rest
 }: TagInputProps): VNode {
 	const control = useFieldControl({ id, required, invalid, "aria-describedby": describedBy });
 	const [text, setText] = useState("");
-	const inputRef = useRef<HTMLInputElement>(null);
+	const [inputRef, controlRef] = useControlRef(ref, focusOnMount);
 
 	const redraw = useRedraw();
 
@@ -103,7 +106,7 @@ export function TagInput({
 				{...control}
 				required={undefined}
 				aria-required={control.required}
-				ref={inputRef}
+				ref={controlRef}
 				type="text"
 				autoComplete="off"
 				spellcheck={false}

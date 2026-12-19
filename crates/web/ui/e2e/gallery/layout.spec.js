@@ -6,7 +6,7 @@ const { expectReadableControls } = require("../contrast");
 const { FAMILIES, OVERLAYS, openGallery, SCREENS, THEMES } = require("./helpers");
 
 const CONTROLS =
-	".an-btn:not(.an-btn--link, .an-btn--block), .an-input:not(textarea, .an-input--tags), .an-select, .an-segment";
+	".an-btn:not(.an-btn--link, .an-btn--block), .an-input:not(textarea, .an-input--tags), .an-select, .an-segment, .an-tabs";
 
 /** Controls of one group whose heights differ, and icon buttons that are not square. */
 function misshapen(selector) {
@@ -52,10 +52,10 @@ function tooSmall() {
 		"button, a.an-btn, input, select, summary, [role=combobox], [role=option]",
 	);
 	for (const control of controls) {
-		// Links in a text take the size of their line, small fields are for toolbars, the crosses of chips
-		// share the space between them, and a click anywhere in a box of tags reaches its field.
+		// Links in a text take the size of their line, a small field of the browser reaches no further than its box,
+		// the crosses of chips share the space between them, and a click anywhere in a box of tags reaches its field.
 		const free =
-			":disabled, .sr-only, .an-btn--link, .an-input--sm, .an-input--sm *, .an-chip__remove, .an-input--tags *";
+			":disabled, .sr-only, .an-btn--link, .an-input--sm:not(button), .an-input--sm *, .an-chip__remove, .an-input--tags *";
 		if (control.matches(free)) continue;
 		control.scrollIntoView({ block: "center" });
 		const { left, top, width, height } = control.getBoundingClientRect();
@@ -95,6 +95,20 @@ for (const [screenName, screen] of Object.entries(SCREENS)) {
 		}
 	});
 }
+
+test("short choices stay on one line on a phone", async ({ browser }) => {
+	const context = await browser.newContext(SCREENS[390]);
+	const page = await context.newPage();
+	await openGallery(page, "choices");
+	const cards = page.getByRole("radiogroup", { name: "Look" }).getByRole("radio");
+	const boxes = await cards.evaluateAll((all) =>
+		all.map((card) => ({ top: card.offsetTop, width: card.offsetWidth, cut: card.scrollWidth > card.clientWidth })),
+	);
+	expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+	expect(new Set(boxes.map((box) => box.width)).size).toBe(1);
+	expect(boxes.filter((box) => box.cut)).toEqual([]);
+	await context.close();
+});
 
 test.describe("touch", () => {
 	test.use(SCREENS[390]);

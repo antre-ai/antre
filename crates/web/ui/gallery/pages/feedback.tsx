@@ -1,9 +1,11 @@
 import type { VNode } from "preact";
 import { Button } from "../../src/components/ui/Button";
 import { Card } from "../../src/components/ui/Card";
+import { ActionCards } from "../../src/components/ui/ChoiceCards";
 import { CopyField } from "../../src/components/ui/CopyButton";
 import { Disclosure } from "../../src/components/ui/Disclosure";
 import { Notice, type NoticeTone } from "../../src/components/ui/Notice";
+import { Section as PageSection } from "../../src/components/ui/Page";
 import { Progress } from "../../src/components/ui/Progress";
 import { Spinner } from "../../src/components/ui/Spinner";
 import { EmptyState, Loading } from "../../src/components/ui/States";
@@ -70,6 +72,16 @@ export function FeedbackPage(): VNode {
 					>
 						Quota reached. Goes on at 14:00.
 					</Notice>
+					<Notice
+						tone="warn"
+						compact
+						title="Voice is off"
+						actions={<Button size="sm">Turn the voice on</Button>}
+						onDismiss={noop}
+						data-testid="compact-title"
+					>
+						The answer was read by nobody: the provider refused the key twenty minutes ago.
+					</Notice>
 				</Show>
 			</Section>
 			<Section name="Toast">
@@ -99,6 +111,26 @@ export function FeedbackPage(): VNode {
 					<Card title="Recent runs">
 						<EmptyState compact title="No run yet." />
 					</Card>
+				</Show>
+				<Show title="In a section, on the line of its text; cards as its action" as="stack">
+					<PageSection title="Devices" hint="What may open Antre without the password." data-testid="empty-section">
+						<EmptyState compact title="No device yet." action={<Button size="sm">Pair a device</Button>} />
+					</PageSection>
+					<EmptyState
+						icon="plug"
+						title="No connection yet"
+						data-testid="empty-cards"
+						action={
+							<ActionCards
+								label="Add a connection"
+								onSelect={noop}
+								options={[
+									{ value: "mail", title: "Email", icon: "mail" },
+									{ value: "calendar", title: "Calendar", icon: "calendar" },
+								]}
+							/>
+						}
+					/>
 				</Show>
 			</Section>
 			<Section name="Loading, Spinner, Progress">

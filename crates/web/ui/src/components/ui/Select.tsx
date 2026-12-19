@@ -2,7 +2,7 @@ import type { ComponentProps, VNode } from "preact";
 import { targetValue } from "../../typed-events";
 import { classNames } from "./class-names";
 import { type ControlProps, Field, type FieldTextProps, splitFieldProps, useFieldControl } from "./Field";
-import { useRedraw } from "./hooks";
+import { useControlRef, useRedraw } from "./hooks";
 import { Icon } from "./Icon";
 
 export interface SelectOption<Value extends string = string> {
@@ -73,8 +73,11 @@ export function Select<Value extends string = string>({
 	required,
 	invalid,
 	"aria-describedby": describedBy,
+	focusOnMount,
+	ref,
 	...rest
 }: SelectProps<Value>): VNode {
+	const [, controlRef] = useControlRef(ref, focusOnMount);
 	const control = useFieldControl({ id, required, invalid, "aria-describedby": describedBy });
 	const redraw = useRedraw();
 	const known = options.some((option) => option.value === value);
@@ -83,6 +86,7 @@ export function Select<Value extends string = string>({
 			<select
 				{...rest}
 				{...control}
+				ref={controlRef}
 				value={value}
 				onChange={(event) => {
 					onChange(targetValue(event) as Value);

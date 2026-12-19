@@ -1,10 +1,12 @@
-import type { ComponentChildren, ComponentProps, VNode } from "preact";
+import type { ComponentChildren, ComponentProps, Ref, VNode } from "preact";
 import { classNames } from "./class-names";
 import { Icon, type IconName } from "./Icon";
 
 interface ListProps {
 	/** Names the list for screen readers when no heading does. */
 	label?: string;
+	/** To put the focus on a row when another one goes. */
+	ref?: Ref<HTMLUListElement>;
 	className?: string;
 	"data-testid"?: string;
 	children: ComponentChildren;
@@ -30,8 +32,10 @@ export interface ListRowProps
 	leading?: IconName | VNode;
 	/** State, after the title. */
 	badges?: ComponentChildren;
-	/** Muted text at the end of the row: a date, a size, what the row does ("Open in the pane"). */
+	/** Text at the end of the row: a date, a size, what the row does ("Open in the pane"). */
 	trailing?: string;
+	/** `accent` when `trailing` says what a click on the row does; muted otherwise. */
+	trailingTone?: "muted" | "accent";
 	/** Buttons of size `sm`, or a switch, at the end of the row. */
 	actions?: ComponentChildren;
 	/** Makes the whole row act; `actions` stay separate targets. */
@@ -41,6 +45,8 @@ export interface ListRowProps
 	/** For a row whose `onSelect` turns something on or off, such as what a pane shows. */
 	pressed?: boolean;
 	href?: string;
+	/** With `href`: saves the file instead of opening it, under this name if one is given. */
+	download?: string | boolean;
 	/** The current one among the rows. */
 	selected?: boolean;
 	disabled?: boolean;
@@ -58,21 +64,24 @@ export function ListRow({
 	leading,
 	badges,
 	trailing,
+	trailingTone = "muted",
 	actions,
 	onSelect,
 	expanded,
 	pressed,
 	href,
+	download,
 	selected,
 	disabled,
 	children,
 	className,
 	...rest
 }: ListRowProps): VNode {
-	let heading: ComponentChildren = title;
+	// An element of its own even without an action: the badges after it are not part of it.
+	let heading: ComponentChildren = typeof title === "string" ? <span>{title}</span> : title;
 	if (href && !disabled) {
 		heading = (
-			<a href={href} className="an-item__hit" aria-current={selected ? "true" : undefined}>
+			<a href={href} download={download} className="an-item__hit" aria-current={selected ? "true" : undefined}>
 				{title}
 			</a>
 		);
@@ -91,6 +100,10 @@ export function ListRow({
 			</button>
 		);
 	}
+	const text = trailing ? (
+		<span className={classNames("an-item__trailing", trailingTone === "accent" && "is-accent")}>{trailing}</span>
+	) : null;
+	const controls = actions ? <div className="an-item__actions">{actions}</div> : null;
 	return (
 		<li
 			{...rest}
@@ -111,10 +124,20 @@ export function ListRow({
 				{meta ? <div className="an-item__sub">{meta}</div> : null}
 				{error ? <div className="an-item__sub is-error">{error}</div> : null}
 			</div>
-			{trailing ? <span className="an-item__trailing">{trailing}</span> : null}
-			{actions ? <div className="an-item__actions">{actions}</div> : null}
-			{expanded === undefined ? null : (
-				<Icon name="chevron-down" size="sm" className={classNames("an-item__chevron", expanded && "is-flipped")} />
+			{expanded === undefined ? (
+				<>
+					{text}
+					{controls}
+				</>
+			) : (
+				<>
+					{controls ? text : null}
+					{/* With what it follows, so that it never goes alone on a line. */}
+					<div className="an-item__end">
+						{controls ?? text}
+						<Icon name="chevron-down" size="sm" className={classNames("an-item__chevron", expanded && "is-flipped")} />
+					</div>
+				</>
 			)}
 			{children ? <div className="an-item__body">{children}</div> : null}
 		</li>

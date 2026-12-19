@@ -177,8 +177,8 @@ test.describe("Sandboxes page – Backend recommendations", () => {
 
 		await navigateAndWait(page, "/settings/sandboxes");
 
-		const appleChoice = page.getByRole("radio", { name: /Apple Container \(virtual machine\).*install/ });
-		await expect(appleChoice).toBeVisible();
+		const appleChoice = page.getByRole("radio", { name: "Apple Container (virtual machine)", exact: true });
+		await expect(appleChoice).toHaveAccessibleDescription(/install/);
 		await expect(appleChoice).toBeDisabled();
 		await expect(
 			page.getByText("each sandbox runs in a light virtual machine, which starts much faster than Docker", {

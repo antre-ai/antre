@@ -1,19 +1,22 @@
 // ── Nodes page ──────────────────────────────────────────────
 
+import { type Signal, signal } from "@preact/signals";
+import { render, type VNode } from "preact";
+import { useEffect } from "preact/hooks";
 import { KeepFocus } from "../components/KeepFocus";
 import { RichText } from "../components/RichText";
 import { Badge, StatusDot } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card, PageHeader } from "../components/ui/Card";
 import { CodeBlock } from "../components/ui/CodeBlock";
+import { classNames } from "../components/ui/class-names";
 import { KeyValue, type KeyValueItem } from "../components/ui/KeyValue";
 import { List, ListRow } from "../components/ui/List";
 import { Notice } from "../components/ui/Notice";
 import { Page, Section } from "../components/ui/Page";
 import { Progress } from "../components/ui/Progress";
 import { EmptyState, Loading } from "../components/ui/States";
-import { TabBar, TabPanel, type Tab } from "../components/ui/Tabs";
-import { classNames } from "../components/ui/class-names";
+import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { formatBytes, formatDate, formatDuration, formatNumber, formatPercent } from "../format";
@@ -22,10 +25,15 @@ import { t } from "../i18n";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
 import { showToast } from "../ui";
-import { checkHint, checkLevel, checkMessage, checkTitle, sshFailureHint, type DoctorCheck, type SshFailure } from "./nodes/doctor-text";
-import { signal, type Signal } from "@preact/signals";
-import { render, type VNode } from "preact";
-import { useEffect } from "preact/hooks";
+import {
+	checkHint,
+	checkLevel,
+	checkMessage,
+	checkTitle,
+	type DoctorCheck,
+	type SshFailure,
+	sshFailureHint,
+} from "./nodes/doctor-text";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -374,10 +382,9 @@ function ConnectNodeCard(): VNode {
 		<Card
 			title={t("settings:nodes.connectTitle")}
 			meta={
-				<span className="inline-flex items-center gap-2">
-					<StatusDot tone={enabled ? "ok" : "warn"} />
+				<StatusDot tone={enabled ? "ok" : "warn"}>
 					{enabled ? t("settings:nodes.pairingIsOn") : t("settings:nodes.pairingIsOff")}
-				</span>
+				</StatusDot>
 			}
 			actions={
 				<Button
@@ -514,7 +521,7 @@ function DoctorCheckRow({ check }: { check: DoctorCheck }): VNode {
 	const hint = checkHint(check);
 	return (
 		<ListRow
-			title={<span>{checkTitle(check)}</span>}
+			title={checkTitle(check)}
 			badges={
 				<Badge tone={check.level} size="sm">
 					{checkLevel(check)}

@@ -161,7 +161,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 								autoCapitalize="characters"
 								spellcheck={false}
 								onInput={onCodeInput}
-								autofocus
+								focusOnMount
 							/>
 						</Field>
 						<Button type="submit" variant="primary" size="lg" block busy={busy} disabled={nameMissing || !code.trim()}>

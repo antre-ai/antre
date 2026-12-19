@@ -88,7 +88,7 @@ export function ConsentReview({ mod, onApproved, onCancel }: ConsentReviewProps)
 			{capabilities.length === 0 ? (
 				<p className="text-body">{t("mods:consent.nothing")}</p>
 			) : (
-				<ul className="flex flex-col gap-3">
+				<ul className="flex flex-col gap-3 max-md:gap-0 pointer-coarse:gap-0">
 					{capabilities.map((item) => {
 						const { capability, risk } = item;
 						const elevated = risk === "high" || risk === "critical";

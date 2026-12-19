@@ -21,7 +21,13 @@ const BACKENDS: Choice<string>[] = [
 	},
 	{ value: "apple", title: "Apple Container", icon: "box", meta: "Lighter, on macOS 26 and later." },
 	{ value: "none", title: "None", icon: "terminal", meta: "Commands run on this computer." },
-	{ value: "podman", title: "Podman", icon: "box", meta: "Podman is not installed.", disabled: true },
+	{
+		value: "podman",
+		title: "Podman",
+		icon: "box",
+		meta: "Runs without a service.",
+		disabledReason: "Podman is not installed.",
+	},
 ];
 
 function Toggles(): VNode {
@@ -41,6 +47,12 @@ function Toggles(): VNode {
 				<Switch label="Start with the computer" hint="Antre opens in the background." checked={on} onChange={setOn} />
 				<Switch label="Share anonymous errors" checked={off} onChange={setOff} />
 				<Switch label="Managed by your company" checked disabled onChange={noop} />
+				<Switch
+					label="Notify this device"
+					checked={false}
+					disabledReason="Notifications are blocked in the browser"
+					onChange={noop}
+				/>
 				<Switch side="start" label="Web search" checked={on} onChange={setOn} />
 				<Switch busy side="start" label="Being applied" checked onChange={setOn} />
 				<Switch side="start" label="Refused by its owner" checked={false} onChange={noop} />
@@ -77,6 +89,8 @@ function Modes(): VNode {
 	const [view, setView] = useState("list");
 	const [effort, setEffort] = useState("medium");
 	const [tab, setTab] = useState("accounts");
+	const [voice, setVoice] = useState("Providers");
+	const [canvas, setCanvas] = useState("title");
 	return (
 		<>
 			<Show title="Segmented: text, icons alone, small, with a disabled mode">
@@ -106,7 +120,7 @@ function Modes(): VNode {
 					onChange={setView}
 					options={[
 						{ value: "list", label: "Unified" },
-						{ value: "split", label: "Split", disabled: true, title: "The pane is too narrow" },
+						{ value: "split", label: "Split", disabledReason: "The pane is too narrow" },
 					]}
 				/>
 			</Show>
@@ -134,6 +148,28 @@ function Modes(): VNode {
 						{ id: "logs", label: "Logs", disabled: true },
 					]}
 				/>
+			</Show>
+			<Show title="TabBar without room: it fades where tabs are hidden; a title that shrinks before that" as="stack">
+				<div className="g-tight">
+					<TabBar
+						label="Voice"
+						active={voice}
+						onChange={setVoice}
+						tabs={["Providers", "Personas", "Output", "Input", "Phone"].map((label) => ({ id: label, label }))}
+					/>
+				</div>
+				<div className="g-tight">
+					<TabBar
+						size="sm"
+						label="Canvas"
+						active={canvas}
+						onChange={setCanvas}
+						tabs={[
+							{ id: "title", label: "A landing page for the shop of the museum", icon: "palette", shrinks: true },
+							{ id: "artifacts", label: "Artifacts", icon: "layers", count: 4 },
+						]}
+					/>
+				</div>
 			</Show>
 		</>
 	);
@@ -196,6 +232,8 @@ function Panes(): VNode {
 function Cards(): VNode {
 	const [backend, setBackend] = useState("docker");
 	const [tools, setTools] = useState(["files"]);
+	const [look, setLook] = useState("system");
+	const [added, setAdded] = useState("");
 	return (
 		<>
 			<Show title="ChoiceCards: one among a few, with a line each" as="stack">
@@ -209,6 +247,19 @@ function Cards(): VNode {
 					options={[
 						{ value: "ask", title: "Ask each time" },
 						{ value: "trust", title: "Trust it", meta: "Applying…", busy: true },
+					]}
+				/>
+			</Show>
+			<Show title='layout="compact": two or three short choices stay on one line on a phone' as="stack">
+				<ChoiceCards
+					layout="compact"
+					label="Look"
+					value={look}
+					onChange={setLook}
+					options={[
+						{ value: "light", title: "Light", icon: "sun" },
+						{ value: "dark", title: "Dark", icon: "moon" },
+						{ value: "system", title: "Système", icon: "monitor" },
 					]}
 				/>
 			</Show>
@@ -239,13 +290,22 @@ function Cards(): VNode {
 			<Show title="ActionCards: a click acts, nothing stays selected" as="stack">
 				<ActionCards
 					label="Add a channel"
-					onSelect={noop}
+					onSelect={setAdded}
 					options={[
-						{ value: "mail", title: "Email", icon: "send", meta: "Any IMAP address." },
+						{ value: "mail", title: "Email", icon: "mail", meta: "Any IMAP address." },
 						{ value: "web", title: "Webhook", icon: "webhook", meta: "From your own service." },
-						{ value: "voice", title: "Phone", icon: "phone", meta: "Needs a SIP account." },
+						{
+							value: "voice",
+							title: "Phone",
+							icon: "phone",
+							meta: "Calls and answers.",
+							disabledReason: "Add a SIP account first.",
+						},
 					]}
 				/>
+				<p className="an-type-caption" data-testid="added">
+					{added}
+				</p>
 			</Show>
 		</>
 	);

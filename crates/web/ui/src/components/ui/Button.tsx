@@ -45,6 +45,8 @@ export interface ButtonProps
 	type?: "button" | "submit" | "reset";
 	/** For a button that stays on. */
 	pressed?: boolean;
+	/** Tooltip that says more than the text. */
+	title?: string;
 }
 
 export function Button({
@@ -60,14 +62,17 @@ export function Button({
 	busy,
 	disabledReason,
 	pressed,
+	title,
 	children,
 	...rest
 }: ButtonProps): VNode {
+	const text = plainText(children);
+	const tip = disabledReason ?? title;
 	return (
 		<button
 			aria-pressed={pressed}
 			{...rest}
-			{...(disabledReason ? tipAttributes(disabledReason) : cutTipAttributes(plainText(children)))}
+			{...(tip ? tipAttributes(tip, text) : cutTipAttributes(text))}
 			{...blockedAttributes({ busy, disabledReason })}
 			type={type}
 			className={buttonClass({ variant, size, block, longLabel, className })}
@@ -89,6 +94,8 @@ export interface ButtonLinkProps
 	href: string;
 	/** Opens in a new tab, without access to this page, and shows the arrow that says so. */
 	external?: boolean;
+	/** Tooltip that says more than the text. */
+	title?: string;
 }
 
 /** What every link to another tab has. */
@@ -111,13 +118,15 @@ export function ButtonLink({
 	external,
 	iconEnd = external ? "external" : undefined,
 	shortcut,
+	title,
 	children,
 	...rest
 }: ButtonLinkProps): VNode {
+	const text = plainText(children);
 	return (
 		<a
+			{...(title ? tipAttributes(title, text) : cutTipAttributes(text))}
 			{...(external && newTabAttributes())}
-			{...cutTipAttributes(plainText(children))}
 			{...(rest as LinkAttributes)}
 			className={buttonClass({ variant, size, block, longLabel, className })}
 		>

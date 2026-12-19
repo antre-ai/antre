@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
 import { classNames } from "./class-names";
 import { type ControlProps, Field, type FieldTextProps, splitFieldProps, useFieldControl } from "./Field";
-import { useRedraw, useUniqueId } from "./hooks";
+import { useControlRef, useRedraw, useUniqueId } from "./hooks";
 import { Icon, type IconName } from "./Icon";
 import { IconButton } from "./IconButton";
 
@@ -58,9 +58,12 @@ export function Input(props: InputProps): VNode {
 		required,
 		invalid,
 		"aria-describedby": describedBy,
+		focusOnMount,
+		ref,
 		...rest
 	} = props;
 	const listId = useUniqueId();
+	const [, controlRef] = useControlRef(ref, focusOnMount);
 	const control = useFieldControl({ id, required, invalid, "aria-describedby": describedBy });
 	const redraw = useRedraw();
 	// A caller that filters what is typed may keep the same `value`: draw again, so the refused text goes away.
@@ -77,6 +80,7 @@ export function Input(props: InputProps): VNode {
 	const attributes = {
 		...rest,
 		...control,
+		ref: controlRef,
 		type,
 		list: suggestions ? listId : undefined,
 		onInput: handleInput,

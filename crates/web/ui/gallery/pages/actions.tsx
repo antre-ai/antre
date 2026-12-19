@@ -3,19 +3,32 @@ import { useState } from "preact/hooks";
 import { Button, ButtonLink } from "../../src/components/ui/Button";
 import type { ButtonSize, ButtonVariant } from "../../src/components/ui/button-class";
 import { Actions } from "../../src/components/ui/Card";
+import { Combobox } from "../../src/components/ui/Combobox";
 import { CopyButton, CopyField } from "../../src/components/ui/CopyButton";
 import { ExternalLink } from "../../src/components/ui/ExternalLink";
 import { FileButton, useFilePicker } from "../../src/components/ui/Files";
 import { IconButton, IconLink } from "../../src/components/ui/IconButton";
 import { Input } from "../../src/components/ui/Input";
 import { Kbd } from "../../src/components/ui/Kbd";
-import { MenuButton, type MenuSpec } from "../../src/components/ui/Menu";
+import { MenuButton, type MenuSpec, mountContextMenuHost } from "../../src/components/ui/Menu";
 import { SaveButton } from "../../src/components/ui/SaveButton";
+import { Segmented } from "../../src/components/ui/Segmented";
+import { Select } from "../../src/components/ui/Select";
+import { TabBar } from "../../src/components/ui/Tabs";
 import { Section, Show } from "../show";
 
 const VARIANTS: ButtonVariant[] = ["primary", "neutral", "ghost", "danger", "link"];
 const SIZES: ButtonSize[] = ["sm", "md", "lg"];
 const noop = (): void => undefined;
+
+const SIDES = [
+	{ value: "left", label: "Left" },
+	{ value: "right", label: "Right" },
+];
+const PLACES = [
+	{ value: "here", label: "Here" },
+	{ value: "there", label: "There" },
+];
 
 const menu = (): MenuSpec => ({
 	label: "Export",
@@ -100,7 +113,22 @@ function Saving(): VNode {
 	);
 }
 
+function PublishMenu(): VNode {
+	const [busy, setBusy] = useState(false);
+	const label = busy ? "Publishing…" : "Publish";
+	const getMenu = (): MenuSpec => ({
+		label,
+		items: [{ id: "private", label: "Only for me", icon: "lock", onSelect: () => setBusy(true) }],
+	});
+	return (
+		<MenuButton busy={busy} label={label} getMenu={getMenu} variant="primary" icon="upload">
+			{label}
+		</MenuButton>
+	);
+}
+
 export function ActionsPage(): VNode {
+	if (!document.getElementById("contextMenuHost")) mountContextMenuHost();
 	return (
 		<>
 			<Section name="Button">
@@ -169,6 +197,21 @@ export function ActionsPage(): VNode {
 						Create a key in the <ExternalLink href="https://example.com">console of the provider</ExternalLink>, then
 						paste it here.
 					</p>
+					<div className="g-select" data-testid="links">
+						<p>
+							<ExternalLink href="https://example.com">How to write a skill of your own for the agents</ExternalLink>
+						</p>
+						<p>
+							<ExternalLink href="https://example.com">
+								https://example.com/an/address/that/is/longer/than/the/place/it/has/in/this/text
+							</ExternalLink>
+						</p>
+						<p>
+							<ExternalLink href="https://example.com">
+								The source of <code className="an-mono">crates/web/ui/README.md</code>
+							</ExternalLink>
+						</p>
+					</div>
 				</Show>
 			</Section>
 			<Section name="FileButton">
@@ -193,6 +236,11 @@ export function ActionsPage(): VNode {
 					<MenuButton label="Export" getMenu={menu} size="md" icon="download">
 						Export
 					</MenuButton>
+					<PublishMenu />
+					<MenuButton busy label="Actions for a row at work" getMenu={menu} />
+					<MenuButton disabledReason="Nothing to export yet" label="Export all" getMenu={menu}>
+						Export all
+					</MenuButton>
 					<MenuButton label="Export" getMenu={menu}>
 						Export
 					</MenuButton>
@@ -204,6 +252,14 @@ export function ActionsPage(): VNode {
 					<Button variant="primary">Save</Button>
 					<Button>Cancel</Button>
 					<IconButton icon="trash" label="Delete" size="md" tone="danger" />
+					<Select aria-label="Place" value="here" onChange={noop} options={PLACES} className="g-short" />
+					<Segmented label="Side" value="left" onChange={noop} options={SIDES} />
+					<TabBar
+						label="Views"
+						active="left"
+						onChange={noop}
+						tabs={SIDES.map(({ value, label }) => ({ id: value, label }))}
+					/>
 				</Show>
 				<Show title='size="sm"' sameHeight>
 					<Input aria-label="Name" value="Atlas" size="sm" className="g-narrow" />
@@ -212,6 +268,9 @@ export function ActionsPage(): VNode {
 					</Button>
 					<Button size="sm">Cancel</Button>
 					<IconButton icon="trash" label="Delete" tone="danger" />
+					<Select aria-label="Place" size="sm" value="here" onChange={noop} options={PLACES} className="g-short" />
+					<Combobox aria-label="Agent" size="sm" value="here" onChange={noop} options={PLACES} />
+					<Segmented label="Side" size="sm" value="left" onChange={noop} options={SIDES} />
 				</Show>
 			</Section>
 			<Section name="CopyButton, CopyField, SaveButton, Kbd">

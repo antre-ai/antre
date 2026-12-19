@@ -681,7 +681,7 @@ function ProviderTable({ byProvider }: { byProvider?: Record<string, ProviderSta
 	const rows = Object.entries(byProvider ?? {}).map(([name, stats]) => ({ ...stats, name }));
 	if (rows.length === 0) return null;
 	const columns: Column<NamedStats>[] = [
-		{ id: "provider", header: t("metrics:table.provider"), cell: (row) => row.name },
+		{ id: "provider", header: t("metrics:table.provider"), card: "title", cell: (row) => row.name },
 		countColumn("completions", t("metrics:table.completions"), (row) => row.completions),
 		countColumn("input", t("metrics:table.inputTokens"), (row) => row.input_tokens),
 		countColumn("output", t("metrics:table.outputTokens"), (row) => row.output_tokens),
@@ -816,7 +816,7 @@ function Insights({ data }: { data: InsightsData }): VNode {
 		.sort((one, other) => total(other) - total(one));
 	const completionsPerHour = data.span_hours > 0 ? formatNumber(data.completions / data.span_hours) : "\u2014";
 	const columns: Column<InsightsRow>[] = [
-		{ id: "provider", header: t("metrics:table.provider"), cell: (row) => row.name },
+		{ id: "provider", header: t("metrics:table.provider"), card: "title", cell: (row) => row.name },
 		countColumn("completions", t("metrics:cards.completions"), (row) => row.completions),
 		countColumn("input", t("metrics:cards.inputTokens"), (row) => row.input_tokens),
 		countColumn("output", t("metrics:cards.outputTokens"), (row) => row.output_tokens),

@@ -13,7 +13,9 @@ export interface SegmentedOption<Value extends string> {
 	/** Shows the icon alone; the label becomes the accessible name and the tooltip. */
 	iconOnly?: boolean;
 	disabled?: boolean;
-	/** Tooltip when it should say more than the label, e.g. why the option is disabled. */
+	/** Why it cannot be picked for now: the arrows still stop on it, and its tooltip says why, on a tap too. */
+	disabledReason?: string;
+	/** Tooltip when it should say more than the label. */
 	title?: string;
 }
 
@@ -60,30 +62,33 @@ export function Segmented<Value extends string>({
 			className={classNames("an-segment", size === "sm" && "an-segment--sm", className)}
 			onKeyDown={group.onKeyDown}
 		>
-			{options.map((option) => {
-				const active = option.value === value;
-				const tip = option.title ?? (option.iconOnly ? option.label : undefined);
-				return (
-					// biome-ignore lint/a11y/useSemanticElements: a radio input cannot hold an icon, nor move without picking.
-					<button
-						key={option.value}
-						type="button"
-						role="radio"
-						aria-checked={active}
-						aria-label={option.iconOnly ? option.label : undefined}
-						{...tipAttributes(tip, option.label)}
-						data-value={option.value}
-						aria-disabled={busy || undefined}
-						disabled={disabled || option.disabled}
-						tabIndex={group.tabIndex(option.value)}
-						className={active ? "is-active" : undefined}
-						onClick={() => pick(option.value)}
-					>
-						{option.icon ? <Icon name={option.icon} size="sm" /> : null}
-						{option.iconOnly ? null : option.label}
-					</button>
-				);
-			})}
+			<div className="an-segment__row">
+				{options.map((option) => {
+					const active = option.value === value;
+					const { disabledReason } = option;
+					const tip = disabledReason ?? option.title ?? (option.iconOnly ? option.label : undefined);
+					return (
+						// biome-ignore lint/a11y/useSemanticElements: a radio input cannot hold an icon, nor move without picking.
+						<button
+							key={option.value}
+							type="button"
+							role="radio"
+							aria-checked={active}
+							aria-label={option.iconOnly ? option.label : undefined}
+							{...tipAttributes(tip, option.label)}
+							data-value={option.value}
+							aria-disabled={busy || !!disabledReason || undefined}
+							disabled={disabled || option.disabled}
+							tabIndex={group.tabIndex(option.value)}
+							className={active ? "is-active" : undefined}
+							onClick={disabledReason ? undefined : () => pick(option.value)}
+						>
+							{option.icon ? <Icon name={option.icon} size="sm" /> : null}
+							{option.iconOnly ? null : option.label}
+						</button>
+					);
+				})}
+			</div>
 		</div>
 	);
 }

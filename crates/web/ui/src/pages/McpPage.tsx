@@ -1,6 +1,8 @@
+import { render, type VNode } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import { FlowSteps } from "../components/FlowSteps";
-import { RichText } from "../components/RichText";
 import { focusListAfterRemoval } from "../components/list-focus";
+import { RichText } from "../components/RichText";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
 import { Disclosure } from "../components/ui/Disclosure";
@@ -14,9 +16,22 @@ import { onEvent } from "../events";
 import { t } from "../i18n";
 import { CustomServerSection, FeaturedSection } from "./mcp/AddServers";
 import { ServerRow } from "./mcp/ServerRow";
-import { configDirty, configError, configLoading, configSaving, refreshConfig, refreshServers, requestTimeoutSecs, saveConfig, servers, serversError, serversLoading, showServers, timeoutError, type McpServer } from "./mcp/servers";
-import { render, type VNode } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import {
+	configDirty,
+	configError,
+	configLoading,
+	configSaving,
+	type McpServer,
+	refreshConfig,
+	refreshServers,
+	requestTimeoutSecs,
+	saveConfig,
+	servers,
+	serversError,
+	serversLoading,
+	showServers,
+	timeoutError,
+} from "./mcp/servers";
 
 function ConfiguredServersSection(): VNode {
 	const box = useRef<HTMLDivElement>(null);

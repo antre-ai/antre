@@ -1,5 +1,7 @@
 // ── Vault (Encryption) section ──────────────────────────────
 
+import type { VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge, type Tone } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
@@ -14,11 +16,9 @@ import { refresh as refreshGon } from "../../gon";
 import { t } from "../../i18n";
 import { restartAndReload } from "../../restart";
 import type { VaultStatus } from "../../types/gon";
-import { SecretShownOnce } from "./SecretShownOnce";
 import { rerender } from "./_shared";
 import { refusalText } from "./refusal";
-import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { SecretShownOnce } from "./SecretShownOnce";
 
 interface VaultRequest {
 	action: "unlock" | "recovery" | "initialize" | "disable";

@@ -95,7 +95,7 @@ export function ActivityTab({ datasets, refreshes }: ActivityTabProps): VNode {
 					{runs.map((run) => (
 						<ListRow
 							key={run.id}
-							title={<span>{t("activity.started", { time: formatDateTime(run.startedAt) })}</span>}
+							title={t("activity.started", { time: formatDateTime(run.startedAt) })}
 							badges={
 								<Badge size="sm" dot tone={STATUS_TONES[run.status]}>
 									{t(`status.${run.status}`)}

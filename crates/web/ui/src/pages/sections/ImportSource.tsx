@@ -186,8 +186,8 @@ export function ImportSource<Scan extends { detected?: boolean }, Key extends st
 					value: choice.key,
 					title: choice.title,
 					icon: choice.icon,
-					meta: choice.available ? choice.detail : t("settings:importer.notFound"),
-					disabled: !choice.available,
+					meta: choice.available ? choice.detail : undefined,
+					disabledReason: choice.available ? undefined : t("settings:importer.notFound"),
 				}))}
 				values={taken}
 				disabled={importing}

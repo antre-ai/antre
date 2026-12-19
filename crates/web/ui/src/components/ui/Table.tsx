@@ -11,8 +11,12 @@ export interface Column<Row> {
 	cell: (row: Row) => ComponentChildren;
 	/** `end` for numbers, so their digits line up. */
 	align?: "start" | "end";
-	/** Lets long text wrap; cells stay on one line otherwise. */
-	wrap?: boolean;
+	/** Lets long text wrap, under 12rem only when the table scrolls; cells stay on one line otherwise.
+	    `narrow` goes down to the longest word, for several such columns that share the page. */
+	wrap?: boolean | "narrow";
+	/** Its place in the card of `stackOnPhone`: the `title` is the first line, without its header, and the
+	    `actions` are at the end of that line. The other columns come under them, each with its header. */
+	card?: "title" | "actions";
 	/** Can be sorted: the header becomes a button. */
 	sortable?: boolean;
 	/** The header is for screen readers only: an actions column. */
@@ -91,6 +95,17 @@ function isForRow(event: MouseEvent): boolean {
 	return !window.getSelection()?.toString();
 }
 
+function cellClass<Row>({ align, wrap, card }: Column<Row>): string | undefined {
+	return (
+		classNames(
+			align === "end" && "is-end",
+			wrap && "is-wrap",
+			wrap === "narrow" && "is-narrow",
+			card && `is-card-${card}`,
+		) || undefined
+	);
+}
+
 interface TableRowProps<Row> extends Pick<TableProps<Row>, "columns" | "rowAttributes" | "rowAction" | "detail"> {
 	row: Row;
 }
@@ -121,8 +136,8 @@ function TableRow<Row>({ row, columns, rowAttributes, rowAction, detail }: Table
 				{columns.map((column, index) => (
 					<td
 						key={column.id}
-						data-label={column.hideHeader ? undefined : column.header}
-						className={classNames(column.align === "end" && "is-end", column.wrap && "is-wrap") || undefined}
+						data-label={column.hideHeader || column.card ? undefined : column.header}
+						className={cellClass(column)}
 					>
 						{index === 0 ? firstCell(column.cell(row)) : column.cell(row)}
 					</td>

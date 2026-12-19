@@ -1,6 +1,7 @@
-import type { ComponentProps, VNode } from "preact";
+import type { ComponentChildren, ComponentProps, VNode } from "preact";
 import { classNames } from "./class-names";
 import { Icon, type IconName } from "./Icon";
+import { tipAttributes } from "./Tooltip";
 
 /** `agent` is the lantern gold: only for an agent that is present and working. */
 export type Tone = "neutral" | "ok" | "warn" | "error" | "info" | "accent" | "agent";
@@ -50,16 +51,41 @@ export function Badge({ tone = "neutral", size, outline, icon, dot, className, c
 
 interface StatusDotProps
 	extends Omit<ComponentProps<"span">, "class" | "className" | "children" | "label" | "role" | "title"> {
+	/** `error` with `live` is a recording. */
 	tone?: Tone;
+	/** It goes on now: the dot pulses, in the colour of the agents unless `tone` gives another. */
 	live?: boolean;
 	/** Needed when no text beside the dot says the same thing. */
 	label?: string;
+	/**
+	 * The state in words, after the dot: the two are one part that is read out when it changes. Draw it
+	 * from the start, with an empty text until there is something to say.
+	 */
+	children?: ComponentChildren;
 }
 
-export function StatusDot({ tone = "neutral", live, label, ...rest }: StatusDotProps): VNode {
+export function StatusDot({
+	live,
+	tone = live ? "agent" : "neutral",
+	label,
+	children,
+	...rest
+}: StatusDotProps): VNode {
 	const className = classNames("an-dot", TONE_CLASS[tone] && `an-dot--${TONE_CLASS[tone]}`, live && "an-dot--live");
+	if (children !== undefined) {
+		return (
+			<span {...rest} role="status" className="an-status">
+				{children ? (
+					<>
+						<span className={className} aria-hidden="true" />
+						<span>{children}</span>
+					</>
+				) : null}
+			</span>
+		);
+	}
 	return label ? (
-		<span {...rest} className={className} role="img" aria-label={label} title={label} />
+		<span {...rest} {...tipAttributes(label, label)} className={className} role="img" aria-label={label} />
 	) : (
 		<span {...rest} className={className} aria-hidden="true" />
 	);

@@ -15,8 +15,7 @@ interface BlockedAttributes {
 	onClick?: (event: MouseEvent) => void;
 }
 
-/** A click handler that does nothing, for a control whose change is still being applied. */
-export function ignore(event: MouseEvent): void {
+function ignore(event: MouseEvent): void {
 	event.preventDefault();
 	event.stopPropagation();
 }

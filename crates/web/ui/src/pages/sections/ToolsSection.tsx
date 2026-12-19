@@ -1,3 +1,5 @@
+import type { ComponentChildren, VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -11,8 +13,6 @@ import { Page, Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
 
 interface ToolEntry {
 	name?: string;

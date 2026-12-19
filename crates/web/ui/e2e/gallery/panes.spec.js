@@ -90,23 +90,28 @@ test.describe("tabs under a finger", () => {
 		await openGallery(page, "choices");
 		const bar = page.getByRole("tablist", { name: "Panes" });
 		const files = bar.getByRole("tab", { name: "Files", exact: true });
+		// A cross beside each name would leave no room for the names.
+		await expect(bar.locator(".an-tab__close:visible")).toHaveCount(1);
 		const widths = await bar.locator(".an-tab-box").evaluateAll((boxes) =>
 			boxes.map((box) => {
 				box.scrollIntoView({ block: "center", inline: "center" });
 				const { left, width, top, height } = box.getBoundingClientRect();
+				const active = box.querySelector('[aria-selected="true"]') !== null;
 				const nameEnd = box.querySelector(".an-tab__label").getBoundingClientRect().right;
-				const points = Array.from({ length: Math.floor(width) }, (_, step) => left + step);
+				const points = Array.from({ length: Math.floor(width) + 4 }, (_, step) => left + step);
 				const reaching = (selector) =>
 					points.filter((x) => document.elementFromPoint(x, top + height / 2)?.closest(selector));
 				const close = reaching(".an-tab__close");
-				return { tab: reaching(".an-tab").length, close: close.length, lost: close.filter((x) => x < nameEnd).length };
+				const lost = close.filter((x) => x < nameEnd).length;
+				return { active, tab: reaching(".an-tab").length, close: close.length, lost };
 			}),
 		);
 		expect(widths).toHaveLength(4);
-		for (const { tab, close, lost } of widths) {
+		for (const { active, tab, close, lost } of widths) {
 			expect(lost).toBe(0);
 			expect(tab).toBeGreaterThanOrEqual(44);
-			expect(close).toBeGreaterThanOrEqual(28);
+			if (active) expect(close).toBeGreaterThanOrEqual(43);
+			else expect(close).toBe(0);
 		}
 		await files.scrollIntoViewIfNeeded();
 		const label = await files.locator(".an-tab__label").boundingBox();
@@ -116,6 +121,58 @@ test.describe("tabs under a finger", () => {
 		await bar.getByRole("button", { name: "Close Files" }).tap();
 		await expect(bar.getByRole("tab")).toHaveCount(3);
 	});
+});
+
+test.describe("a bar without room for its tabs", () => {
+	test.beforeEach(({ page }) => openGallery(page, "choices"));
+
+	test("fades where tabs are out of sight, and keeps the one shown clear of it", async ({ page }) => {
+		const bar = page.getByRole("tablist", { name: "Voice" });
+		const fades = () => bar.evaluate((row) => [...row.classList].filter((name) => name.startsWith("is-cut")));
+		await bar.scrollIntoViewIfNeeded();
+		await expect.poll(fades).toEqual(["is-cut-end"]);
+		await bar.getByRole("tab", { name: "Input" }).click();
+		await expect.poll(fades).toEqual(["is-cut-start", "is-cut-end"]);
+		const row = await bar.boundingBox();
+		const shown = await bar.getByRole("tab", { name: "Input" }).boundingBox();
+		expect(shown.x).toBeGreaterThanOrEqual(row.x + 23);
+		expect(shown.x + shown.width).toBeLessThanOrEqual(row.x + row.width - 23);
+		await bar.getByRole("tab", { name: "Input" }).press("End");
+		await expect(bar.getByRole("tab", { name: "Phone" })).toBeFocused();
+		await expect.poll(fades).toEqual(["is-cut-start"]);
+		await bar.evaluate((row) => {
+			row.parentElement.style.width = "900px";
+		});
+		await expect.poll(fades).toEqual([]);
+
+		// The room after the last name may be cut: no letter is out of sight.
+		const missing = (width) =>
+			bar.evaluate((row, less) => {
+				const end = row.lastElementChild.getBoundingClientRect().right - row.getBoundingClientRect().left;
+				row.parentElement.style.width = `${row.parentElement.offsetWidth - row.clientWidth + end - less}px`;
+				row.scrollLeft = 0;
+			}, width);
+		await missing(24);
+		await expect.poll(fades).toEqual(["is-cut-end"]);
+		await missing(8);
+		await expect.poll(fades).toEqual([]);
+	});
+
+	test("a title that shrinks leaves the other tabs in sight", async ({ page }) => {
+		const bar = page.getByRole("tablist", { name: "Canvas" });
+		const title = bar.getByRole("tab", { name: "A landing page for the shop of the museum" });
+		expect(await bar.evaluate((row) => row.scrollWidth - row.clientWidth)).toBe(0);
+		await title.hover();
+		await expect(page.getByRole("tooltip")).toHaveText("A landing page for the shop of the museum");
+	});
+});
+
+test("small controls keep their height beside each other, and under a finger", async ({ page }) => {
+	await openGallery(page, "choices");
+	const diff = page.getByRole("radiogroup", { name: "Diff" });
+	expect((await diff.boundingBox()).height).toBe(28);
+	await page.setViewportSize({ width: 390, height: 800 });
+	expect((await diff.boundingBox()).height).toBe(36);
 });
 
 test.describe("the edge of a panel", () => {

@@ -1,5 +1,8 @@
 // What the Logs and Network audit pages share: a toolbar over lines that keep coming.
 
+import { type ReadonlySignal, type Signal, useSignal } from "@preact/signals";
+import type { ComponentChildren, RefObject, VNode } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { KeepFocus } from "../../components/KeepFocus";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -10,9 +13,6 @@ import { Page } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { formatNumber } from "../../format";
 import { t } from "../../i18n";
-import { type ReadonlySignal, type Signal, useSignal } from "@preact/signals";
-import type { ComponentChildren, RefObject, VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
 
 const MAX_LINES = 2000;
 const BATCH_SIZE = 100;

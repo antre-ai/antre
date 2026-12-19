@@ -1,5 +1,7 @@
 // ── Webhooks page (Preact + Signals) ────────────────────────
 
+import { render, type VNode } from "preact";
+import { useEffect } from "preact/hooks";
 import { DeletedAccountNotice } from "../components/AccountSelect";
 import { RichText } from "../components/RichText";
 import { Button } from "../components/ui/Button";
@@ -22,9 +24,19 @@ import { connected } from "../signals";
 import { copyToClipboard, showToast } from "../ui";
 import { WebhookDeliveries } from "./webhooks/WebhookDeliveries";
 import { WebhookDialog } from "./webhooks/WebhookDialog";
-import { editedWebhook, fetchPublicBaseUrl, loadWebhooks, openDeliveries, openedWebhook, resetWebhooks, sourceLabel, type Webhook, webhookAddress, webhooks, webhooksError } from "./webhooks/webhook-store";
-import { render, type VNode } from "preact";
-import { useEffect } from "preact/hooks";
+import {
+	editedWebhook,
+	fetchPublicBaseUrl,
+	loadWebhooks,
+	openDeliveries,
+	openedWebhook,
+	resetWebhooks,
+	sourceLabel,
+	type Webhook,
+	webhookAddress,
+	webhooks,
+	webhooksError,
+} from "./webhooks/webhook-store";
 
 function webhookFacts(webhook: Webhook): string {
 	return [

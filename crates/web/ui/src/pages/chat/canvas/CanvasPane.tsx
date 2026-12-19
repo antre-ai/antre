@@ -1,13 +1,10 @@
 // ── Design pane next to the chat: preview and artifact list ─
 
 import type { ComponentProps } from "preact";
-import { useRef } from "preact/hooks";
 import { classNames } from "../../../components/ui/class-names";
-import { useNarrow } from "../../../components/ui/hooks";
 import { IconButton } from "../../../components/ui/IconButton";
 import { ResizeHandle } from "../../../components/ui/ResizeHandle";
 import { TabBar, TabPanel } from "../../../components/ui/Tabs";
-import { tipAttributes } from "../../../components/ui/Tooltip";
 import { useTranslation } from "../../../i18n";
 import { ArtifactsList } from "./ArtifactsList";
 import { sessionArtifacts, transcriptArtifacts } from "./artifacts";
@@ -37,10 +34,6 @@ import { useEscape } from "./use-escape";
 
 const TABS_ID = "canvas-pane";
 
-/** Under this width of the pane, a long title would push the other tab out of sight. */
-const NARROW_PX = 390;
-const NARROW_TITLE_PX = 120;
-
 function previewTitle(fallback: string): string {
 	const subject = frameSubject.value;
 	if (subject) return subject.title;
@@ -49,8 +42,6 @@ function previewTitle(fallback: string): string {
 
 export function CanvasPane() {
 	const { t } = useTranslation("canvas");
-	const barRef = useRef<HTMLDivElement>(null);
-	const narrow = useNarrow(barRef, NARROW_PX);
 
 	useEscape(() => {
 		if (!paneOpen.value) return false;
@@ -71,11 +62,7 @@ export function CanvasPane() {
 
 	const titleAttributes = (id: PaneView): ComponentProps<"div"> & { "data-testid"?: string } => {
 		if (id !== "preview") return {};
-		return {
-			"data-testid": "canvas-title",
-			style: narrow ? { maxWidth: `${NARROW_TITLE_PX}px` } : undefined,
-			...tipAttributes(title, title),
-		};
+		return { "data-testid": "canvas-title" };
 	};
 
 	const showView = (next: PaneView) => {
@@ -102,7 +89,7 @@ export function CanvasPane() {
 					onResized={savePaneWidth}
 				/>
 			)}
-			<div ref={barRef} className="canvas-pane__bar">
+			<div className="canvas-pane__bar">
 				<TabBar
 					size="sm"
 					idBase={TABS_ID}
@@ -114,6 +101,7 @@ export function CanvasPane() {
 							id: "preview",
 							label: title,
 							icon: subject ? "eye" : "palette",
+							shrinks: true,
 							disabled: !(hasPreview() || paneError.value),
 						},
 						{ id: "artifacts", label: t("artifactsTab"), icon: "layers", count: artifactCount || undefined },

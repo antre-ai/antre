@@ -397,24 +397,8 @@
 
   /* The rows go from edge to edge, as in the other lists. */
   .side-section > .side-changes { margin: calc(var(--space-1) * -1) calc(var(--space-3) * -1); padding: 0; }
-  /* The chip of the branch in the header. When the header is narrow the branch is cut first:
-     its column counts for nothing in the least width, the pull request and the checks do. */
-
+  /* The chip of the branch: when the header is narrow its text is cut first, never its marks. */
   #gitStatusMount { min-width: min-content; }
-
-  .git-head { display: grid; grid-template-columns: minmax(0, auto); grid-auto-flow: column; align-items: center; gap: 6px; }
-
-  .git-head__branch {
-    max-width: 22ch;
-    overflow: hidden;
-    font-family: var(--font-code);
-    text-overflow: ellipsis;
-  }
-
-  @media (max-width: 640px) {
-    .git-head { grid-template-columns: none; }
-    .git-head__branch { display: none; }
-  }
 }
 
 /* Outside the layers, where the utilities of the page's templates cannot show them again. */

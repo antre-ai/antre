@@ -17,7 +17,6 @@ import { Button, ButtonLink } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
 import { ActionCards } from "../components/ui/ChoiceCards";
 import { CopyButton } from "../components/ui/CopyButton";
-import { classNames } from "../components/ui/class-names";
 import { Disclosure } from "../components/ui/Disclosure";
 import { ExternalLink } from "../components/ui/ExternalLink";
 import { IconButton } from "../components/ui/IconButton";
@@ -699,7 +698,7 @@ function ChannelCard({ channel: ch, index }: ChannelCardProps): VNode {
 					<ChannelMark type={channelType(ch.type)} />
 				</Avatar>
 			}
-			title={<span>{ch.name || ch.account_id || channelLabel(ch.type)}</span>}
+			title={ch.name || ch.account_id || channelLabel(ch.type)}
 			badges={removing.value ? <Badge>{t("channels:card.removing")}</Badge> : <StatusBadge status={ch.status} />}
 			error={inError ? ch.details : undefined}
 			meta={
@@ -768,18 +767,12 @@ const CONNECT_CHOICES: ConnectChoice[] = [
 	{ type: ChannelType.Signal, labelKey: "channels:signal.connect", dialog: showAddSignal },
 ];
 
-interface ConnectCardsProps {
-	label: string;
-	className?: string;
-}
-
-function ConnectCards({ label, className }: ConnectCardsProps): VNode {
+function ConnectCards({ label }: { label: string }): VNode {
 	const offered = new Set(
 		(getGon("channels_offered") || ["telegram", "whatsapp", "discord", "slack", "matrix"]) as string[],
 	);
 	return (
 		<ActionCards
-			className={classNames("w-full", className)}
 			label={label}
 			disabled={!connected.value}
 			options={CONNECT_CHOICES.filter(({ type }) => offered.has(type)).map(({ type, labelKey }) => ({
@@ -830,11 +823,7 @@ function ChannelsTab(): VNode {
 		return (
 			<>
 				{failure}
-				<EmptyState
-					icon="chat"
-					title={t("channels:page.noChannels")}
-					action={<ConnectCards label={connectTitle} className="mt-2" />}
-				>
+				<EmptyState icon="chat" title={t("channels:page.noChannels")} action={<ConnectCards label={connectTitle} />}>
 					{offline ?? t("channels:page.noChannelsHint")}
 				</EmptyState>
 				<ChannelStorage />
@@ -896,6 +885,7 @@ function senderColumns(onAction: (sender: SenderEntry, action: "approve" | "deny
 			id: "sender",
 			header: t("channels:senders.colSender"),
 			wrap: true,
+			card: "title",
 			cell: (sender) => sender.sender_name || sender.peer_id,
 		},
 		{ id: "username", header: t("channels:senders.colUsername"), wrap: true, cell: senderUsername },
@@ -917,6 +907,7 @@ function senderColumns(onAction: (sender: SenderEntry, action: "approve" | "deny
 			header: t("channels:senders.colAction"),
 			hideHeader: true,
 			align: "end",
+			card: "actions",
 			cell: (sender) =>
 				sender.allowed ? (
 					<Button size="sm" variant="danger" onClick={() => onAction(sender, "deny")}>

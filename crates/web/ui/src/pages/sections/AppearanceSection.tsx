@@ -23,6 +23,7 @@ export function AppearanceSection(): VNode {
 		<Page scrolls title={t("appearance.title")}>
 			<Section title={t("appearance.theme")} hint={t("appearance.themeHint")}>
 				<ChoiceCards
+					layout="compact"
 					label={t("appearance.theme")}
 					options={MODES.map(({ mode, icon }) => ({ value: mode, title: t(`appearance.${mode}`), icon }))}
 					value={current}

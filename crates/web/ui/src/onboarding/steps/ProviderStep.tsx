@@ -1,7 +1,7 @@
 // ── Provider step (provider config, model selection) ─────────
 
 import type { VNode } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
@@ -274,12 +274,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 	const isOAuth = oauthProvider === provider.name;
 	const isLocal = localProvider === provider.name;
 	const isExpanded = isApiKeyForm || isModelSelect || isOAuth || isLocal;
-	const formRef = useRef<HTMLFormElement>(null);
 	const rowRef = useRef<HTMLLIElement>(null);
-
-	useLayoutEffect(() => {
-		if (isApiKeyForm) formRef.current?.querySelector("input")?.focus();
-	}, [isApiKeyForm]);
 
 	useEffect(() => {
 		if (isExpanded && rowRef.current) rowRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -326,7 +321,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 	return (
 		<ListRow
 			ref={rowRef}
-			title={<span>{provider.displayName}</span>}
+			title={provider.displayName}
 			badges={
 				<>
 					{provider.configured ? <Badge tone="ok">{t("common:status.configured")}</Badge> : null}
@@ -352,11 +347,12 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 			{isExpanded ? (
 				<>
 					{isApiKeyForm ? (
-						<form ref={formRef} onSubmit={onSaveKey} className="flex flex-col gap-4">
+						<form onSubmit={onSaveKey} className="flex flex-col gap-4">
 							<TextField
 								type="password"
 								mono
 								label={t("providers:apiKey")}
+								focusOnMount
 								value={apiKey}
 								onInput={setApiKey}
 								placeholder={provider.keyOptional ? t("onboarding:provider.apiKeyOptional") : "sk-..."}
@@ -500,14 +496,11 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 													value: b.id,
 													title: b.name,
 													meta: b.description,
-													disabled: !b.available,
-													badges: b.available ? (
-														b.id === sysInfo.recommendedBackend ? (
+													disabledReason: b.available ? undefined : t("providers:localModels.notInstalled"),
+													badges:
+														b.available && b.id === sysInfo.recommendedBackend ? (
 															<Badge tone="info">{t("onboarding:provider.recommended")}</Badge>
-														) : null
-													) : (
-														<Badge>{t("providers:localModels.notInstalled")}</Badge>
-													),
+														) : null,
 												}))}
 											/>
 										</Field>

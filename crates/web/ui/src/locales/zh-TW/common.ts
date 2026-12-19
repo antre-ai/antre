@@ -102,6 +102,7 @@ export default {
 		unfolded: "已展開",
 		nameAndValue: "{{name}}：{{value}}",
 		newTab: "在新分頁中開啟",
+		useTyped: "使用「{{value}}」",
 	},
 	sidebar: {
 		resize: "調整側邊欄寬度",

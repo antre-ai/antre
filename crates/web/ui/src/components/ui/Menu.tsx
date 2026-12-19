@@ -3,11 +3,18 @@
 // long-press. Menus open from a right-click, a long-press, or a "…" button.
 
 import { signal } from "@preact/signals";
-import type { ComponentChildren, ComponentProps, TargetedKeyboardEvent, VNode } from "preact";
-import { Fragment, render } from "preact";
+import {
+	type ComponentChildren,
+	type ComponentProps,
+	Fragment,
+	render,
+	type TargetedKeyboardEvent,
+	type VNode,
+} from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
 import { Button } from "./Button";
+import { type BlockedProps, blockedAttributes } from "./blocked";
 import type { ButtonSize, ButtonVariant } from "./button-class";
 import { ChipButton, type ChipLook } from "./Chip";
 import { classNames } from "./class-names";
@@ -16,6 +23,7 @@ import { IconButton } from "./IconButton";
 import { Kbd } from "./Kbd";
 import { useLayer } from "./layers";
 import { type Edges, type Place, type PlaceOptions, placePopover } from "./place";
+import { tipAttributes } from "./Tooltip";
 import { isPhone } from "./viewport";
 
 /** An `icon-*` class of the mask icon set of `styles/legacy.css`, drawn until its menu moves to an `IconName`. */
@@ -27,6 +35,8 @@ export interface MenuItem {
 	icon?: IconName | LegacyIcon;
 	danger?: boolean;
 	disabled?: boolean;
+	/** Why it cannot be used for now, under its label: the arrows still stop on it, and a click does nothing. */
+	disabledReason?: string;
 	/** Tooltip explaining the action. */
 	title?: string;
 	/** Draw a divider above this item. */
@@ -178,9 +188,10 @@ export function contextMenuTrigger(getMenu: () => MenuSpec | null): {
 
 interface MenuButtonProps
 	extends Omit<
-		ComponentProps<"button">,
-		"class" | "className" | "children" | "type" | "size" | "icon" | "label" | "title" | "onClick" | "ref"
-	> {
+			ComponentProps<"button">,
+			"class" | "className" | "children" | "type" | "size" | "icon" | "label" | "title" | "onClick" | "ref"
+		>,
+		BlockedProps {
 	getMenu: () => MenuSpec | null;
 	/** Names the button; also its text when it has no `children`. */
 	label: string;
@@ -231,13 +242,15 @@ export function MenuButton({
 		},
 	} as const;
 	if (bare) {
+		const { busy, disabledReason, title, ...native } = trigger;
 		return (
 			<button
-				{...trigger}
+				{...native}
+				{...blockedAttributes({ busy, disabledReason })}
+				{...tipAttributes(disabledReason ?? title ?? label, label)}
 				type="button"
 				className={classNames("menu-trigger-btn", className)}
 				aria-label={label}
-				title={rest.title ?? label}
 			>
 				{children ?? <span className="icon icon-sm icon-menu-dots" aria-hidden="true" />}
 			</button>
@@ -293,7 +306,7 @@ function MenuRow({ item, iconColumn }: { item: MenuItem; iconColumn: boolean }) 
 		className: classNames("an-menu__item", item.danger && "an-menu__item--danger"),
 		"data-menu-item": item.id,
 		"data-label": item.label,
-		title: item.title,
+		...tipAttributes(item.title),
 		// One highlighted row at a time: the pointer takes the focus with it.
 		onPointerMove: (event: PointerEvent) => {
 			const row = event.currentTarget as HTMLElement;
@@ -312,6 +325,7 @@ function MenuRow({ item, iconColumn }: { item: MenuItem; iconColumn: boolean }) 
 			<span className="an-menu__text">
 				<span>{item.label}</span>
 				{item.description ? <span className="an-menu__description">{item.description}</span> : null}
+				{item.disabledReason ? <span className="an-menu__reason">{item.disabledReason}</span> : null}
 			</span>
 			{item.badge ? <span className="an-badge an-badge--lake an-badge--sm">{item.badge}</span> : null}
 			{item.checked ? <Icon name="check" size="sm" className="an-menu__check" /> : null}
@@ -322,7 +336,7 @@ function MenuRow({ item, iconColumn }: { item: MenuItem; iconColumn: boolean }) 
 			) : null}
 		</>
 	);
-	if (item.href && !item.disabled) {
+	if (item.href && !(item.disabled || item.disabledReason)) {
 		return (
 			<a {...common} href={item.href} target="_blank" rel="noopener noreferrer" onClick={closeContextMenu}>
 				{content}
@@ -334,7 +348,9 @@ function MenuRow({ item, iconColumn }: { item: MenuItem; iconColumn: boolean }) 
 			{...common}
 			type="button"
 			disabled={item.disabled}
+			aria-disabled={item.disabledReason ? true : undefined}
 			onClick={() => {
+				if (item.disabledReason) return;
 				closeContextMenu();
 				item.onSelect?.();
 			}}

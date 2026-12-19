@@ -163,9 +163,9 @@ export function WebhookDialog({ webhook, onClose }: WebhookDialogProps): VNode {
 			onClose={onClose}
 			title={isEdit ? t("settings:webhooks.editTitle") : t("settings:webhooks.createTitle")}
 			onSubmit={() => void save()}
+			message={<FormMessage error={error} />}
 			footer={
 				<>
-					<FormMessage error={error} />
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
 					<SaveButton
 						type="submit"

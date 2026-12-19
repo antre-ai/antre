@@ -88,7 +88,7 @@ export function TestConnectionDialog({ account, onClose }: TestConnectionDialogP
 					{calendars.map((calendar) => (
 						<ListRow
 							key={calendar.href}
-							title={<span>{calendar.displayName || calendar.href}</span>}
+							title={calendar.displayName || calendar.href}
 							badges={calendar.supportsSync ? <Badge size="sm">{t("connections.supportsSync")}</Badge> : null}
 							meta={calendar.description}
 						/>
