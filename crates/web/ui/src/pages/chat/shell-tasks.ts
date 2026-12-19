@@ -53,7 +53,7 @@ export function isMessageOrigin(value: unknown): value is MessageOrigin {
 	return origin.kind === "goal" && typeof origin.objective === "string" && typeof origin.turn === "number";
 }
 
-/** The colour state of a command: the `delegation-status-*` suffix. */
+/** How a command went, in the words of a task given to another agent. */
 export function shellStatusTone(
 	status: ShellTaskStatus,
 	exitCode?: number | null,

@@ -13,5 +13,4 @@ export default M;
 export const isArchivableSession = (...args) => M.isArchivableSession?.(...args);
 export const fetchSessions = (...args) => M.fetchSessions?.(...args);
 export const switchSession = (...args) => M.switchSession?.(...args);
-export const renderSessionList = (...args) => M.renderSessionList?.(...args);
 export const setSessionReplying = (...args) => M.setSessionReplying?.(...args);

@@ -11,5 +11,3 @@ const M = window.__antre_modules?.["page-channels"] || {};
 export default M;
 
 export const prefetchChannels = (...args) => M.prefetchChannels?.(...args);
-export const initChannels = (...args) => M.initChannels?.(...args);
-export const teardownChannels = (...args) => M.teardownChannels?.(...args);

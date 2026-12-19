@@ -10,5 +10,4 @@ const M = window.__antre_modules?.["providers"] || {};
 
 export default M;
 
-export const openProviderModal = (...args) => M.openProviderModal?.(...args);
 export const showModelDownloadProgress = (...args) => M.showModelDownloadProgress?.(...args);

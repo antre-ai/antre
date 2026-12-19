@@ -257,7 +257,6 @@ export function updateTokenBar(): void {
 		ring.className = "an-meter__ring";
 		ring.style.setProperty("--p", String(pct));
 		const count = document.createElement("span");
-		count.className = "token-bar-count";
 		count.textContent = S.sessionContextWindowKnown ? formatCompact(total) : `${formatCompact(total)} (?)`;
 		parts.push(ring, count);
 	}

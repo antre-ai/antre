@@ -126,7 +126,7 @@ export function SidebarAccount() {
 				}
 				getMenu={accountMenu}
 			>
-				<span className="sidebar-account-avatar relative flex">
+				<span className="relative flex">
 					<Avatar>{initials(name)}</Avatar>
 					{pending ? (
 						<span className="sidebar-account-dot">

@@ -64,7 +64,7 @@ export function SessionTree({ sessions, pinned, nowMs, renderTree }: SessionTree
 
 	const buckets = (nodes: BucketNode<Session>[]): VNode[] =>
 		nodes.map((node) => (
-			<div key={node.bucket} className="session-date-group">
+			<div key={node.bucket}>
 				<h4 className="session-date-heading">{t(`dates.${node.bucket}`)}</h4>
 				{node.sessions.map((session) => renderTree(session, 0, arrangement.byAgent))}
 			</div>

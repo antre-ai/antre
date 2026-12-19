@@ -50,7 +50,7 @@ export function ChapterDivider({ item }: { item: ToolItem }): VNode {
 	const summary = field(item, "summary");
 	return (
 		<h3 className="chapter-divider" id={chapterAnchorId(item)} title={summary || undefined}>
-			<span className="chapter-divider-title">{title}</span>
+			<span>{title}</span>
 		</h3>
 	);
 }

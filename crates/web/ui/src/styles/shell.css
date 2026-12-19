@@ -143,32 +143,6 @@
   }
 
   .app-status-text:empty { display: none; }
-
-  .app-icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    flex-shrink: 0;
-    padding: 0;
-    border: 0;
-    border-radius: var(--corner-s);
-    background: transparent;
-    color: var(--ink-muted);
-    cursor: pointer;
-  }
-
-  .app-icon-btn:focus-visible { outline-offset: -2px; }
-
-  .app-icon-btn:hover,
-  .app-icon-btn:focus-visible,
-  .app-icon-btn.active {
-    background: var(--raised-2);
-    color: var(--ink-strong);
-  }
-
-  .app-icon-btn.active { color: var(--lake); }
   .app-status-dot { display: inline-flex; flex: none; }
   .app-sidebar-collapse { display: inline-flex; margin-left: auto; }
   .app-sidebar-close { display: none; margin-left: auto; }

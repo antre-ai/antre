@@ -35,7 +35,7 @@ function SettingsSheet(): VNode {
 	const { options, groups } = modelChoices();
 	const blocked = modelChoiceBlocked();
 	return (
-		<Dialog open onClose={close} title={t("composerSettings.title")} className="composer-settings">
+		<Dialog open onClose={close} title={t("composerSettings.title")}>
 			<Fieldset legend={t("composerSettings.model")}>
 				<OptionList
 					className="composer-settings__models"

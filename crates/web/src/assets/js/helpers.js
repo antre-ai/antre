@@ -12,8 +12,6 @@ export default M;
 
 export const localizeStructuredError = (...args) => M.localizeStructuredError?.(...args);
 export const formatAssistantTokenUsage = (...args) => M.formatAssistantTokenUsage?.(...args);
-export const formatTokens = (...args) => M.formatTokens?.(...args);
-export const formatBytes = (...args) => M.formatBytes?.(...args);
 export const sendRpc = (...args) => M.sendRpc?.(...args);
 export const toolCallSummary = (...args) => M.toolCallSummary?.(...args);
 export const formatAudioDuration = (...args) => M.formatAudioDuration?.(...args);

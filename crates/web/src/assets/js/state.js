@@ -25,26 +25,12 @@ export default new Proxy({}, {
 export let connected = state().connected;
 export let ws = state().ws;
 export let pending = state().pending;
-export let reqId = state().reqId;
 export let activeSessionKey = state().activeSessionKey;
 export let sessions = state().sessions;
 export let models = state().models;
 export let chatSeq = state().chatSeq;
 export let chatInput = state().chatInput;
-export let chatMsgBox = state().chatMsgBox;
-export let sessionTokens = state().sessionTokens;
-export let sessionCurrentInputTokens = state().sessionCurrentInputTokens;
-export let sessionCurrentContextTokens = state().sessionCurrentContextTokens;
-export let sessionContextWindow = state().sessionContextWindow;
-export let sessionToolsEnabled = state().sessionToolsEnabled;
-export let sessionExecMode = state().sessionExecMode;
-export let sessionExecPromptSymbol = state().sessionExecPromptSymbol;
-export let commandModeEnabled = state().commandModeEnabled;
-export let streamEl = state().streamEl;
 export let streamText = state().streamText;
-export let voicePending = state().voicePending;
-export let sandboxInfo = state().sandboxInfo;
-export let cachedChannels = state().cachedChannels;
 export let selectedModelId = state().selectedModelId;
 
 // Sync all mutable state from the bundled namespace on each frame.
@@ -53,26 +39,12 @@ function _sync() {
 	connected = S.connected;
 	ws = S.ws;
 	pending = S.pending;
-	reqId = S.reqId;
 	activeSessionKey = S.activeSessionKey;
 	sessions = S.sessions;
 	models = S.models;
 	chatSeq = S.chatSeq;
 	chatInput = S.chatInput;
-	chatMsgBox = S.chatMsgBox;
-	sessionTokens = S.sessionTokens;
-	sessionCurrentInputTokens = S.sessionCurrentInputTokens;
-	sessionCurrentContextTokens = S.sessionCurrentContextTokens;
-	sessionContextWindow = S.sessionContextWindow;
-	sessionToolsEnabled = S.sessionToolsEnabled;
-	sessionExecMode = S.sessionExecMode;
-	sessionExecPromptSymbol = S.sessionExecPromptSymbol;
-	commandModeEnabled = S.commandModeEnabled;
-	streamEl = S.streamEl;
 	streamText = S.streamText;
-	voicePending = S.voicePending;
-	sandboxInfo = S.sandboxInfo;
-	cachedChannels = S.cachedChannels;
 	selectedModelId = S.selectedModelId;
 	requestAnimationFrame(_sync);
 }
@@ -81,35 +53,17 @@ requestAnimationFrame(_sync);
 // ── Setters (proxy to real state module) ────────────────────
 export function setConnected(v) { state().setConnected?.(v); connected = v; }
 export function setWs(v) { state().setWs?.(v); ws = v; }
-export function setReqId(v) { state().setReqId?.(v); reqId = v; }
-export function setSubscribed(v) { state().setSubscribed?.(v); }
-export function setModels(v) { state().setModels?.(v); models = v; }
-export function setSessions(v) { state().setSessions?.(v); sessions = v; }
-export function setActiveSessionKey(v) { state().setActiveSessionKey?.(v); activeSessionKey = v; }
 export function setChatSeq(v) { state().setChatSeq?.(v); chatSeq = v; }
-export function setChatInput(v) { state().setChatInput?.(v); chatInput = v; }
-export function setChatMsgBox(v) { state().setChatMsgBox?.(v); chatMsgBox = v; }
-export function setStreamEl(v) { state().setStreamEl?.(v); streamEl = v; }
-export function setStreamText(v) { state().setStreamText?.(v); streamText = v; }
-export function setVoicePending(v) { state().setVoicePending?.(v); voicePending = v; }
-export function setSessionTokens(v) { state().setSessionTokens?.(v); sessionTokens = v; }
-export function setSessionCurrentInputTokens(v) { state().setSessionCurrentInputTokens?.(v); sessionCurrentInputTokens = v; }
-export function setSessionCurrentContextTokens(v) { state().setSessionCurrentContextTokens?.(v); sessionCurrentContextTokens = v; }
-export function setSessionContextWindow(v) { state().setSessionContextWindow?.(v); sessionContextWindow = v; }
-export function setSessionToolsEnabled(v) { state().setSessionToolsEnabled?.(v); sessionToolsEnabled = v; }
-export function setSessionExecMode(v) { state().setSessionExecMode?.(v); sessionExecMode = v; }
-export function setSessionExecPromptSymbol(v) { state().setSessionExecPromptSymbol?.(v); sessionExecPromptSymbol = v; }
-export function setCommandModeEnabled(v) { state().setCommandModeEnabled?.(v); commandModeEnabled = v; }
-export function setSelectedModelId(v) { state().setSelectedModelId?.(v); selectedModelId = v; }
-export function setSandboxInfo(v) { state().setSandboxInfo?.(v); sandboxInfo = v; }
-export function setCachedChannels(v) { state().setCachedChannels?.(v); cachedChannels = v; }
-export function setLastHistoryIndex(v) { state().setLastHistoryIndex?.(v); }
+export function setSessionTokens(v) { state().setSessionTokens?.(v); }
+export function setSessionCurrentInputTokens(v) { state().setSessionCurrentInputTokens?.(v); }
+export function setSessionCurrentContextTokens(v) { state().setSessionCurrentContextTokens?.(v); }
+export function setSessionContextWindow(v) { state().setSessionContextWindow?.(v); }
+export function setSessionToolsEnabled(v) { state().setSessionToolsEnabled?.(v); }
+export function setSessionExecMode(v) { state().setSessionExecMode?.(v); }
+export function setSessionExecPromptSymbol(v) { state().setSessionExecPromptSymbol?.(v); }
+export function setCommandModeEnabled(v) { state().setCommandModeEnabled?.(v); }
+export function setCachedChannels(v) { state().setCachedChannels?.(v); }
 export function setSessionSwitchInProgress(v) { state().setSessionSwitchInProgress?.(v); }
-export function setChatBatchLoading(v) { state().setChatBatchLoading?.(v); }
-export function setHostExecIsRoot(v) { state().setHostExecIsRoot?.(v); }
-export function setLogsEventHandler(v) { state().setLogsEventHandler?.(v); }
-export function setNetworkAuditEventHandler(v) { state().setNetworkAuditEventHandler?.(v); }
-export function setReconnectDelay(v) { state().setReconnectDelay?.(v); }
 export function setAutoScrollMode(v) { state().setAutoScrollMode?.(v); }
 
 // DOM shorthand
