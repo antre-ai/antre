@@ -26,12 +26,12 @@ The app will appear on your home screen with the antre icon.
 
 The app will appear in your app drawer and home screen.
 
-### Signing in on the phone
+### Logging in on the phone
 
-No need to type the password on the phone: open **Settings → Devices →
-Connect a device** on a signed-in computer and scan the QR code with the
+No need to type the password on the phone: click **Connect a device** in
+**Settings › Devices** on a logged-in computer and scan the QR code with the
 phone's camera, or choose **Connect this device without a password** on the
-phone's sign-in page and show its code to the computer. See
+phone's login page and show its code to the computer. See
 [Device Pairing](device-pairing.md).
 
 ## PWA Features
@@ -63,23 +63,23 @@ UnifiedPush), the push relay and end-to-end encryption are described in
 ### Enabling Push Notifications
 
 1. Open the antre app (must be installed as PWA on Safari/iOS)
-2. Go to **Settings > Notifications**
+2. Go to **Settings › Notifications**
 3. Turn on **Push notifications**
 4. When prompted, allow notification permissions
 
-**Safari/iOS Note**: Push notifications only work when the app is installed as a PWA. If you see "Installation required", add antre to your Dock first:
+**Safari/iOS Note**: Push notifications only work when the app is installed as a PWA. If you see "Install Antre first", add Antre to your Dock first:
 - **macOS**: File → Add to Dock
 - **iOS**: Share → Add to Home Screen
 
 ### Managing Subscriptions
 
-The Settings > Notifications page shows all subscribed devices:
+**Settings › Notifications** shows all subscribed devices:
 
 - **Device name**: Parsed from user agent (e.g., "Safari on macOS", "iPhone")
 - **IP address**: Client IP at subscription time (supports proxies via X-Forwarded-For)
 - **Subscription date**: When the device subscribed
 
-You can remove any subscription by clicking the **Remove** button. This works
+You can remove any subscription with the **Remove the device** button. This works
 from any device and durably revokes that endpoint: automatic presence and
 rotation recovery cannot silently add it back. The user must explicitly enable
 notifications again on the removed device.
@@ -291,16 +291,16 @@ Note: iOS push notifications require iOS 16.4 or later and the app must be insta
 
 ### Notifications Not Working
 
-1. **Send a test notification**: Settings > Notifications has a **Send test notification**
+1. **Send a test notification**: **Settings › Notifications** has a **Send a test notification**
    button that pushes to every subscribed device and reports how many accepted it. This is the
    fastest way to tell a broken subscription apart from a chat that never fired one.
 2. **Check permissions**: Ensure notifications are allowed in browser/OS settings
-3. **Check subscription**: Go to Settings > Notifications to see if your device is listed
+3. **Check subscription**: Go to Settings › Notifications to see if your device is listed
 4. **Check server logs**: Look for `push notification` messages for delivery status
 5. **Safari/iOS specific**:
    - Must be installed as PWA (Add to Dock/Home Screen)
    - iOS requires version 16.4 or later
-   - The Enable button is disabled until installed as PWA
+   - **Push notifications** cannot be turned on until the app is installed as a PWA
 6. **Behind a proxy**: Ensure your proxy forwards `X-Forwarded-For` or `X-Real-IP` headers
 
 ### PWA Not Installing

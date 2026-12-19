@@ -77,7 +77,7 @@ list. It is included by default.
 ## Voice Notes
 
 Voice notes from approved senders are transcribed with the speech-to-text
-provider configured under **Settings -> Voice** (`[voice.stt]`), then sent to
+provider configured under **Settings › Voice** (`[voice.stt]`), then sent to
 the agent as the user message. Any text sent with the note is kept as a
 caption above the transcript. The audio is also saved to the session media so
 it can be played back from the web UI.
@@ -89,7 +89,7 @@ Opus, MP3, WAV, WebM), falling back to the file extension.
 
 The sender always gets an answer:
 
-- No STT provider configured: a reply pointing to **Settings -> Voice**.
+- No STT provider configured: a reply pointing to **Settings › Voice**.
 - Voice note larger than 25 MB, download failure, transcription failure, or
   empty transcript: a short reply asking to try again or type the message.
 - When a caption was sent with the note, the caption is forwarded to the agent

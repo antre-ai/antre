@@ -69,15 +69,15 @@ will then include the WhatsApp option.
 The fastest way to connect WhatsApp:
 
 1. Start Antre: `antre serve`
-2. Open the web UI and navigate to **Settings > Channels**
-3. Click **+ Add Channel** > **WhatsApp**
+2. Open **Settings › Channels**
+3. Click **Connect WhatsApp**
 4. Enter an **Account ID** (any name you like, e.g. `my-whatsapp`)
-5. Choose a **DM Policy** (Open, Allowlist, or Disabled)
-6. Optionally select a default **Model**
-7. Click **Start Pairing** — a QR code appears
-8. On your phone: **WhatsApp > Settings > Linked Devices > Link a Device**
+5. Choose a **DM policy** (open, allowlist only, or disabled)
+6. Optionally choose a **Default model**
+7. Click **Start pairing**: a QR code appears
+8. On your phone: **WhatsApp › Settings › Linked Devices › Link a Device**
 9. Scan the QR code
-10. The modal shows "Connected" with your phone's display name
+10. Antre says that WhatsApp is connected, with your phone's display name
 
 That's it — messages to your WhatsApp account are now processed by Antre.
 
@@ -370,7 +370,7 @@ the bot replies asking the user to send a text message instead.
 
 ## Managing Channels in the Web UI
 
-### Channels Tab
+### Channels tab
 
 The Channels page shows all connected accounts across all channel types
 (Telegram, WhatsApp). Each card displays:
@@ -378,28 +378,28 @@ The Channels page shows all connected accounts across all channel types
 - **Status badge**: `connected`, `pairing`, or `disconnected`
 - **Display name**: Phone name from WhatsApp (after pairing)
 - **Sender summary**: List of recent senders with message counts
-- **Edit / Remove** buttons
+- Buttons that edit and delete the channel
 
 ### Adding a WhatsApp Channel
 
-1. Click **+ Add Channel** > **WhatsApp**
+1. Click **Connect another channel**, then **Connect WhatsApp**
 2. Fill in the account ID, DM policy, and optional model
-3. Click **Start Pairing**
+3. Click **Start pairing**
 4. Scan the QR code on your phone
-5. Wait for the "Connected" confirmation
+5. Wait until Antre says that WhatsApp is connected
 
 ### Editing a Channel
 
-Click **Edit** on a channel card to modify:
+Click the edit button of a channel to change:
 - DM and group policies
 - Allowlist entries
 - Default model
 
 Changes take effect immediately — no restart needed.
 
-### Senders Tab
+### Senders tab
 
-Switch to the **Senders** tab to see everyone who has messaged the bot:
+Open **Settings › Channels › Senders** to see everyone who has messaged the bot:
 
 - Filter by account using the dropdown
 - See message counts, last activity, and access status
@@ -408,7 +408,7 @@ Switch to the **Senders** tab to see everyone who has messaged the bot:
 
 ## Troubleshooting
 
-### WhatsApp Not in Add Channel Menu
+### WhatsApp is not among the channels to connect
 
 - WhatsApp is not offered by default. Add `"whatsapp"` to the `offered` list in `antre.toml`:
   ```toml

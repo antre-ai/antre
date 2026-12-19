@@ -71,8 +71,8 @@ Use this when adding a new channel crate or bringing an existing one to parity.
 
 ## Web UI checklist
 
-- Add flow in `Settings -> Channels`.
-- Edit flow in `Settings -> Channels`.
+- Add flow in `Settings › Channels`.
+- Edit flow in `Settings › Channels`.
 - Onboarding flow support if the channel is offered there.
 - Channel-specific labels, icons, and validation help.
 - Access-token or credential guidance where needed.

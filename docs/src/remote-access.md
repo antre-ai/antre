@@ -1,8 +1,8 @@
 # Remote Access
 
 Antre can expose the gateway beyond `localhost` through private mesh networks
-or managed HTTPS tunnels. Configure these providers from **Settings -> Remote
-Access** in the web UI, or through `antre.toml` and the CLI.
+or managed HTTPS tunnels. Configure these providers in **Settings › Remote
+access**, or through `antre.toml` and the CLI.
 
 Use authentication before exposing Antre outside your machine. Public tunnels
 with `auth.disabled = true` are blocked by the setup-required page until

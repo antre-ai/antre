@@ -18,9 +18,9 @@ Use tool and channel policy, and set the sandbox mount to `none` when access is
 not appropriate.
 ```
 
-## Files Settings
+## The Files page
 
-Open **Settings > Files** to manage the tree. The file browser supports:
+Open **Settings › Files** to manage the tree. The file browser supports:
 
 - uploading multiple files or a complete folder
 - dropping files and nested directory trees into the current folder while

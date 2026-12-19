@@ -22,10 +22,9 @@ channels. See [Slash Commands](commands.md) for the full list.
 There are three ways to fork a session:
 
 - **`/fork` command** — type `/fork [label]` in the chat input.
-- **Chat header** — click the **Fork** button in the header bar (next to
-  Delete). This is visible for every session except cron sessions.
-- **Sidebar** — hover over a session in the sidebar and click the fork icon
-  that appears in the action buttons.
+- **Chat header**: open the menu of the session and choose **Fork**. It is there
+  for every session except cron sessions.
+- **Sidebar**: right-click a session, or open its menu, and choose **Fork**.
 
 All three create a new session that copies all messages from the current one and
 immediately switch you to it.
@@ -112,10 +111,9 @@ back to the next sibling or `main`.
 The web UI also lets you archive sessions when you want to keep them without
 leaving them in the main sidebar list.
 
-- Open **More controls** for a session and click **Archive**.
+- Open the menu of a session and choose **Archive**.
 - Archived sessions are hidden from the default sidebar list.
-- Open the archived list from the archive button above the sidebar list to
-  find, unarchive or delete them.
+- Click **Archived** in the sidebar to find, unarchive or delete them.
 
 Archive is available for any session — including `main`, cron, and
 channel-bound chats — except when the session is the current active session for

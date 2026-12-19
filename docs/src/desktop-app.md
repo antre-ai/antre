@@ -12,7 +12,7 @@ installers).
 |--------|--------|
 | `antre-shell` | The daemon configured in `~/.antre/antre.toml` when it already runs over plain HTTP, otherwise a sidecar on that same configuration |
 | `antre-shell --sidecar [--isolated]` | Always a sidecar; `--isolated` gives it its own config and data directories |
-| `antre-shell --remote https://host:13131` | A daemon on another machine, signed in by [device pairing](device-pairing.md) |
+| `antre-shell --remote https://host:13131` | A daemon on another machine, logged in by [device pairing](device-pairing.md) |
 
 A sidecar listens on a free loopback port, is restarted with backoff when it
 crashes, and stops when the app quits. Closing the window only hides it: the
@@ -50,7 +50,7 @@ daemon and subscribes to the `chat` and `exec.approval.requested` events,
 reconnecting with backoff when the daemon restarts.
 
 It authenticates with its own API key, labelled **Antre desktop
-notifications** in **Settings → API keys**, with the `operator.read` and
+notifications** in **Settings › Authentication**, with the `operator.read` and
 `operator.approvals` scopes only (no `operator.write`, no admin):
 
 - For a daemon on this machine (attached or sidecar), the app creates the key
@@ -63,10 +63,10 @@ notifications** in **Settings → API keys**, with the `operator.read` and
   revoked), the app creates a new one, once; a second rejection in a row
   turns chat notifications off until the next launch.
 - For a remote daemon, the app uses the key in `ANTRE_API_KEY` when one is
-  set. A remote window signed in by pairing gives the app no key, so it has
+  set. A remote window logged in by pairing gives the app no key, so it has
   no chat notifications.
 
-A key revoked in **Settings → API keys** is replaced the next time the app
+A key revoked in **Settings › Authentication** is replaced the next time the app
 connects. To turn the notifications off, turn off Antre's notifications in
 the system settings.
 

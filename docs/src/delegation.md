@@ -52,9 +52,9 @@ The chat shows a **background tasks** strip above the message box when the
 session has tasks. Expand it to see each task's status, model and attempt,
 and:
 
-- **Transcript** opens the steps the task took, refreshed while it runs;
-- **Cancel** stops a running task;
-- **Run again** restarts a failed or cancelled task from its stored
+- **Steps** opens the steps the task took, refreshed while it runs;
+- **Stop** stops a running task;
+- **Run again** restarts a failed or stopped task from its stored
   parameters, with the earlier steps as context.
 
 The agent itself uses `spawn_status`, `spawn_result`, `spawn_list` and

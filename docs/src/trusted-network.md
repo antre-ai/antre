@@ -104,7 +104,7 @@ Every proxied request is logged to an in-memory ring buffer (2048 entries)
 and persisted to `~/.antre/network-audit.jsonl`. The audit log is
 accessible from:
 
-- **Settings > Network Audit** in the web UI
+- **Settings › Network audit**
 - **RPC methods**: `network.audit.list`, `network.audit.tail`,
   `network.audit.stats`
 - **WebSocket events**: `network.audit.entry` streams entries in real time

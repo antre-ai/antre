@@ -324,7 +324,7 @@ voice "flair" per-message, a persona defines a stable spoken character.
 | Fallback policy | What happens when the active provider has no binding: `preserve-persona`, `provider-defaults`, `fail` |
 | Active persona | One persona active at a time, applied to all TTS calls automatically |
 
-**Manage personas** via the web UI (Settings > Voice > Voice Personas) or the RPC API.
+**Manage personas** in **Settings › Voice › Personas** or with the RPC API.
 
 #### RPC Methods
 
@@ -514,7 +514,7 @@ for what happens next.
 `realtime_model` is separate from `model`: `model` transcribes clips and is
 the fallback, `realtime_model` is used for the live stream. OpenAI also
 accepts `gpt-realtime-whisper`, `gpt-4o-transcribe` and
-`gpt-4o-mini-transcribe` here. Set it from Settings > Voice or in
+`gpt-4o-mini-transcribe` here. Set it in **Settings › Voice** or in
 `antre.toml`.
 
 Gemini segments speech into utterances with its own voice activity
@@ -894,7 +894,7 @@ the send button, so you can correct the transcript first.
 - Once transcribed, the bar offers **Attach the recording**. Only when it is
   ticked is the audio uploaded to the session and sent with the message (as a
   voice message, with its player in the transcript and the STT provider in a
-  footnote). **Drop the recording** keeps the text and forgets the audio.
+  footnote). **Discard the recording** keeps the text and forgets the audio.
   Without either, the audio is discarded when the message is sent.
 - A recording too short to transcribe, a transcript with no speech or a failed
   transcription leaves the message box as it was; the last two show a notice.
@@ -908,7 +908,7 @@ The voice feature integrates with the web UI:
 
 - **Microphone button**: Record a voice note into the message box, with a live
   transcript when the provider supports streaming
-- **Settings page**: Configure and enable/disable voice providers
+- **Settings › Voice**: set up voice providers, turn them on and off
 - **Auto-detection**: API keys are detected from environment variables and LLM provider configs
 - **Toggle switches**: Enable/disable providers without removing configuration
 - **Setup instructions**: Step-by-step guides for local provider installation

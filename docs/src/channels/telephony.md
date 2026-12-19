@@ -20,11 +20,11 @@ Antre can make and receive phone calls, enabling voice-based AI conversations ov
 
 ### 2. Configure Phone Settings
 
-Open the web UI and go to **Settings > Phone**. Choose a provider, save its credentials, set the
+Open the web UI and go to **Settings › Phone**. Choose a provider, save its credentials, set the
 caller phone number, and configure a public HTTPS webhook URL.
 
 For TOML-managed settings, keep phone configuration under `[phone]`. Credentials are best stored
-through **Settings > Phone** so they live in the credential store instead of plain TOML:
+through **Settings › Phone** so they live in the credential store instead of plain TOML:
 
 ```toml
 [phone]
@@ -139,7 +139,7 @@ Configure these in your provider's phone number or call-control settings, or the
 
 - **Webhook verification**: Twilio webhooks are verified using HMAC-SHA1 signature validation; Plivo and Telnyx verification are used when their signature credentials are configured
 - **Inbound access control**: Phone numbers can be restricted via allowlist. With `inbound_policy = "allowlist"`, an empty allowlist rejects all inbound calls
-- **Credential storage**: Provider credentials are stored in the credential store when configured from Settings > Phone
+- **Credential storage**: Provider credentials are stored in the credential store when configured from Settings › Phone
 - **Max duration**: Calls are automatically terminated after the configured max duration
 
 ## Audio Pipeline

@@ -16,10 +16,10 @@ hides it; closing it keeps it closed for that design until you reopen it).
 On a phone, where the pane covers the chat, it does not open by itself while
 you are writing a message.
 
-- **Live reload**: the preview reloads on every new version.
+- The preview reloads by itself on every new version.
 - **Versions**: the version menu shows any past version. The pane then says
   so, and *Revert to vN* restores it as a new version.
-- **Viewport**: phone (390 px), tablet (768 px) or full width. A screen wider
+- **Screen size**: phone (390 px), tablet (768 px) or full width. A screen wider
   than the pane is drawn smaller, with its scale next to the sizes. On a
   computer, *Full screen* fills the window; Esc leaves it.
 - **Select**: click an element to attach it to your next message as a chip.
@@ -55,7 +55,7 @@ the conversation:
   shows it right under the block.
 
 Both are staged in memory on the render origin (`canvas.stage`) behind a
-signed link, never served by the app. *Open in preview* on an MCP App's tool
+signed link, never served by the app. *Open in the preview* on an MCP App's tool
 card shows the view in the pane as well.
 
 ### Artifacts in the chat

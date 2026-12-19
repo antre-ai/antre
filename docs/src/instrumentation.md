@@ -85,8 +85,8 @@ public_key = "pk-lf-..."
 Keys come from your Langfuse project settings. For a self-hosted deployment,
 point `host` at your own instance — no data leaves your network.
 
-Once Antre has restarted, use **Settings → Instrumentation → Test connection**
-in the web UI to verify the host is reachable and the credentials are accepted
+Once Antre has restarted, use **Test connection** in **Settings › Instrumentation**
+to verify the host is reachable and the credentials are accepted
 before relying on it.
 
 ## Quick start: Grafana / OpenTelemetry Collector
@@ -126,10 +126,10 @@ OTLP intake URL and supply `api_key`.
 ## Where the settings live
 
 Instrumentation is configured in `antre.toml` under `[instrumentation]`, either
-by editing the file directly or through **Settings → Configuration** in the web
-UI, which edits the same TOML. Either way the change takes effect on restart.
+by editing the file directly or in **Settings › Configuration**,
+which edits the same TOML. Either way the change takes effect on restart.
 
-**Settings → Instrumentation is a read-only view.** It reports what is actually
+**Settings › Instrumentation is a read-only view.** It reports what is actually
 running — active backends, any that failed to start and why, delivery counters,
 the capture policy in force, and whether credentials are present — and it can
 test the Langfuse connection. It deliberately has no fields to edit: turning
@@ -152,7 +152,7 @@ cargo build --no-default-features --features "web-ui,tls"
 
 `langfuse` implies `otlp`, because Langfuse ingests traces over the OTLP wire
 format, and `otlp` also carries Datadog. A backend enabled in config that the
-running binary was not built with is reported in **Settings → Instrumentation**
+running binary was not built with is reported in **Settings › Instrumentation**
 as skipped with the reason `not compiled into this build`, rather than failing
 quietly.
 
@@ -392,5 +392,5 @@ large `input_cache_read`; that is correct, not a bug.
 than the agent is producing events. Raise `queue_capacity`, lower
 `sample_rate`, or check backend latency.
 
-**A backend shows as skipped.** The settings UI gives the reason: missing
+**A backend shows as skipped.** **Settings › Instrumentation** gives the reason: missing
 credentials, an empty endpoint, or a rejected plaintext URL.

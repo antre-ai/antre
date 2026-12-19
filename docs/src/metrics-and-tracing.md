@@ -152,21 +152,21 @@ with an index on the timestamp column for efficient range queries.
 
 ## Web UI Dashboard
 
-The gateway includes a built-in metrics dashboard in **Settings → Monitoring**
-(`/settings/monitoring`) of the web UI.
+Antre includes a built-in metrics dashboard in **Settings › Monitoring**
+(`/settings/monitoring`).
 This page displays:
 
-**Overview Tab:**
+**Overview** tab:
 - System metrics (uptime, connected clients, active sessions)
-- LLM usage (completions, tokens, cache statistics)
+- Model usage (calls, tokens, cache statistics)
 - Tool execution statistics
 - MCP server status
 - Provider breakdown table
 - Prometheus endpoint (with copy button)
 
-**Charts Tab:**
+**Charts** tab:
 - Token usage over time (input/output)
-- HTTP requests and LLM completions
+- HTTP requests and model calls
 - WebSocket connections and active sessions
 - Tool executions and MCP calls
 

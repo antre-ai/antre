@@ -40,7 +40,7 @@ account name and selected backend, not the config file, passwords, or tokens.
    python "$SKILL_DIR/scripts/setup.py" --auth-code "THE_REDIRECT_URL"
    python "$SKILL_DIR/scripts/setup.py" --check
    ```
-2. Open **Settings -> Connectors -> Connections**, select **Gmail** under
+2. Open **Settings › Connectors › Connections**, select **Gmail** under
    **Add a connection**, name it, and save it.
 3. Select **Test connection**. Antre reads the Gmail profile with the existing
    token and reports the authorized address.
@@ -70,7 +70,7 @@ off, headers, snippet, labels, and attachment metadata are still retained.
      message read --mailbox=INBOX --raw -- 42
    ```
 
-4. Open **Settings -> Connectors -> Connections**, select **Himalaya email**
+4. Open **Settings › Connectors › Connections**, select **Himalaya email**
    under **Add a connection**, enter that exact account name and backend, save,
    and select **Test connection**. The test discovers mailboxes through Himalaya.
 5. Open **Datasets**, select 1 to 32 discovered mailbox IDs, set a total message

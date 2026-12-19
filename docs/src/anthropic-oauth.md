@@ -65,7 +65,8 @@ Code's client ID from a different application:
 1. Go to [console.anthropic.com](https://console.anthropic.com) and create an
    account (or sign in).
 2. Navigate to **Settings → API Keys** and create a new key.
-3. In Antre, go to **Settings → Providers → Anthropic** and paste the key.
+3. In Antre, open **Settings › Models and providers**, click **Add a provider**,
+   choose Anthropic and paste the key.
 
 Alternatively, set the `ANTHROPIC_API_KEY` environment variable or add it to
 your `antre.toml`:

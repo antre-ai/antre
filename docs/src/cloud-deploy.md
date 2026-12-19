@@ -67,7 +67,7 @@ Notes:
 
 - The tunnel is feature-gated. Standard CLI builds include it by default, but
   custom minimal builds can opt out of the `ngrok` feature.
-- In the web UI, configure Tailscale, NetBird, ngrok, and Cloudflare Tunnel from Settings -> Remote Access.
+- In the web UI, configure Tailscale, NetBird, ngrok, and Cloudflare Tunnel from Settings › Remote access.
 - ngrok forwards into a loopback-only internal HTTP listener. Your normal
   local TLS and bind settings remain unchanged.
 - Keep authentication enabled. Exposing ngrok with `auth.disabled = true`
@@ -105,8 +105,8 @@ Notes:
 ## NetBird
 
 NetBird provides private mesh access similar to Tailscale Serve. Antre detects
-the local NetBird peer address and displays the private URL from Settings ->
-Remote Access.
+the local NetBird peer address and displays the private URL in Settings ›
+Remote access.
 
 Configuration:
 

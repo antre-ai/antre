@@ -189,7 +189,7 @@ When `host = "ssh"`, Antre can work in two modes:
 
 - **System OpenSSH**: reuse your existing host aliases, agent forwarding policy,
   and `~/.ssh/config`.
-- **Managed targets**: create or import a deploy key in **Settings → SSH**,
+- **Managed targets**: create or import a deploy key in **Settings › SSH**,
   then bind that key to a named target. Antre stores the private key in its
   credential store and encrypts it with the vault whenever the vault is
   unsealed. Imported keys may be passphrase-protected, Antre strips the
@@ -201,13 +201,13 @@ that for you, and saved targets can refresh or clear their stored pin later.
 When present, Antre uses that pin instead of your global OpenSSH known-host
 policy for that target.
 
-Managed targets appear in the Nodes page and chat node picker, so users can see
+Managed targets appear in **Settings › Nodes** and in the node picker of the chat, so users can see
 where `exec` will run without digging through config. If multiple managed
 targets exist, the default one is used when `tools.exec.host = "ssh"` and no
 session-specific route is selected. `antre doctor` also reports remote-exec
 inventory, active backend mode, and obvious SSH setup problems from the CLI.
 
-`Settings -> Tools` shows the effective tool inventory for the active session
+`Settings › Tools` shows the effective tool inventory for the active session
 and model, including tool-calling support, MCP server state, skills/plugins,
 and available execution routes. It is session-aware by design, switching the
 model or disabling MCP for a session changes what appears there.
@@ -448,7 +448,7 @@ url = "https://mcp.example.com/mcp"
 headers = { Authorization = "Bearer ${API_KEY}" }
 ```
 
-Remote MCP URLs and headers support `$NAME` or `${NAME}` placeholders. For live remote servers, values resolve from Antre-managed env overrides, either `[env]` in config or **Settings** → **Environment Variables**.
+Remote MCP URLs and headers support `$NAME` or `${NAME}` placeholders. For live remote servers, values resolve from Antre-managed env overrides, either `[env]` in config or **Settings › Environment variables**.
 
 ## Telegram Integration
 
@@ -602,8 +602,8 @@ If `BRAVE_API_KEY` is already set via `docker -e` or the host shell, the
 `[env]` value is skipped. This means `docker -e` always wins.
 
 ```admonish info title="Settings UI vs [env]"
-Environment variables configured through the Settings UI (Settings >
-Environment) are also injected into the Antre process at startup.
+Environment variables configured through the app (Settings ›
+Environment variables) are also injected into the Antre process at startup.
 Precedence: host/`docker -e` > config `[env]` > Settings UI.
 ```
 

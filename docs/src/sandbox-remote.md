@@ -165,13 +165,13 @@ allows different sessions to use different backends:
 { "key": "session:quick-test", "sandboxBackend": "docker" }
 ```
 
-Configure backends in the **Settings → Sandboxes → Remote sandbox backends**
-section of the web UI, or via environment variables and `antre.toml`.
+Configure backends in **Settings › Sandboxes**, in the **Vercel** and **Daytona**
+tabs, or via environment variables and `antre.toml`.
 
 ## Web UI Configuration
 
-Navigate to **Settings → Sandboxes** and scroll to the "Remote sandbox backends"
-section. Enter your API tokens and save — antre will use them after restart.
+Open **Settings › Sandboxes › Vercel** or **Settings › Sandboxes › Daytona**. Enter
+your API tokens and save: Antre uses them after a restart.
 
 ## Package Provisioning
 

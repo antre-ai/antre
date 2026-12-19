@@ -81,7 +81,7 @@ The left sidebar holds everything outside the conversation:
   pages of the settings, sessions by name, and words in their messages);
 - the session filters, the cron and archived buttons, then the session list;
 - at the bottom, your account: its menu has the settings, the light / system /
-  dark switch, links and, when a password or passkey is set, sign-out.
+  dark switch, links and, when a password or passkey is set, **Log out**.
 
 The chat header starts with the session's agent, then its title. Click the
 agent to give the session another one, and the title for the session menu. On
@@ -99,7 +99,7 @@ onto a project heading moves it to that project.
 
 Pinned sessions come first, in a **Pinned** section. **New group** (above the
 list) adds a section of your own; move a session into it from its menu
-(**Move to group…**, which can also create the group) or drag its row onto
+(**Move to a group…**, which can also create the group) or drag its row onto
 the section. Dragging a row onto **Pinned** pins it; dragging it onto another
 section unpins it. Pinned sessions and groups sit above the agent, project
 and date headings, which then go under a **Sessions** section. A group's **…** menu renames it, moves it up or down, or
@@ -191,11 +191,11 @@ and marked in the session list.
 
 - **Allow once** approves this request only.
 - **Always allow** also adds the command to `tools.exec.allowlist` in
-  `antre.toml`, so it runs without asking from then on. When the card shows
-  **Always allow covers**, pick the exact command or a wider pattern such as
+  `antre.toml`, so it runs without asking from then on. When the card says what
+  **Always allow** applies to, pick the exact command or a wider pattern such as
   `npm run *` first. Dangerous commands have no Always allow button.
-  Settings → Security → **Always-allowed commands** lists the entries and
-  revokes them.
+  **Settings › Authentication**, under **Always-allowed commands**, lists the
+  entries and revokes them.
 - **Deny** refuses it; the agent gets an error.
 
 You can write and send your next message while a request waits: nothing typed
@@ -241,11 +241,11 @@ them in place of a tool card.
   stays in the conversation as a one-line recap.
 - **Proposed sessions** (`propose_session` `{ title, brief }`): the agent
   suggests a separate session for a self-contained follow-up. The card shows
-  the title and the brief; **Start session** creates a session under the
+  the title and the brief; **Start the session** creates a session under the
   current one (same model, project and agent) and sends it the brief as its
   first message, without the current conversation. You stay where you are;
   the card then shows the new session's state (running, finished and unread,
-  idle) and **Open session**. Starting the same card again opens the session
+  idle) and **Open the session**. Starting the same card again opens the session
   it already started.
 
 RPC: `sessions.proposals` `{ key }` returns `{ started: { <toolCallId>:
@@ -258,13 +258,13 @@ get the agent's text reply as usual.
 Hover a message you sent and choose **Edit** (the pencil). The dialog asks
 what to go back to, like `/rewind` in Claude Code:
 
-- **Conversation and code** (the default when the agent changed files after
+- **Conversation and files** (the default when the agent changed files after
   that message): the message and everything after it are set aside as an
   earlier version (see below), the file changes made since are undone (from
   [checkpoints](checkpoints.md)), and its text returns to the composer so you
   can change it and send it.
 - **Conversation only**: the same, but the files stay as they are.
-- **Code only**: the file changes made since that message are undone and the
+- **Files only**: the file changes made since that message are undone and the
   conversation stays as it is.
 
 Sending the edited text continues the same session from there. Attachments of
@@ -313,7 +313,7 @@ A message sent while a reply runs waits in a tray above the composer. While
 there is text in the composer, a bar above it offers the three ways to send:
 
 - **Send after** (Enter): the message waits and is sent when the reply ends.
-- **Steer** (Alt+Enter): the running reply gets the message between two of
+- **Send now** (Alt+Enter): the running reply gets the message between two of
   its steps, as guidance, and keeps going. It shows in the conversation,
   marked *Sent during the reply*, once the model has read it. If the reply
   ends before that, the message goes back to the front of the queue and is
@@ -348,7 +348,7 @@ it. Channel and cron sessions do not raise a toast.
 ## Browser tab
 
 The tab title names the open session and its agent, for example
-`Trip plan · Writer — Antre`. Pages without a session (settings, sign-in,
+`Trip plan · Writer — Antre`. Pages without a session (settings, login,
 onboarding) are titled `Antre`.
 
 While the tab is in the background, the title starts with the number of

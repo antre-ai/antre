@@ -126,7 +126,7 @@ force the connection to be treated as remote.
   [device pairing](device-pairing.md))
 - 30-day expiry
 - Validated against `auth_sessions` table
-- Listed in Settings > Devices, named after the device when it came from
+- Listed in Settings › Devices, named after the device when it came from
   pairing, and revocable one by one (revoking also closes the session's
   open WebSockets); at most 20 are kept, unnamed ones evicted first
 - When the request arrives on a `.localhost` subdomain (e.g.
@@ -135,7 +135,7 @@ force the connection to be treated as remote.
 
 ### API key
 
-- Created in Settings > Security > API Keys
+- Created in Settings › Authentication
 - Prefixed with `mk_` for identification
 - Stored as SHA-256 hash (the raw key is shown once at creation)
 - Passed via `Authorization: Bearer <key>` header (HTTP) or in the
@@ -246,10 +246,10 @@ registered. If you lose it, restart the server to generate a new one.
 
 ## Removing Authentication
 
-The "Remove all authentication" action in Settings:
+The **Delete all login methods** action of Settings › Authentication:
 
-1. Deletes the password, the passkeys, the sign-in sessions, the API keys, and
-   the SSH keys and targets of Settings > SSH. A private key that exists only in
+1. Deletes the password, the passkeys, the login sessions, the API keys, and
+   the SSH keys and targets of Settings › SSH. A private key that exists only in
    Antre cannot be recovered.
 2. Sets `auth_disabled = true` in config
 3. Generates a new setup code for re-setup
@@ -325,7 +325,7 @@ header snippet and passkey migration guidance.
 | Register passkey | `POST /api/auth/passkey/register/*` | Session |
 | Remove passkey | `DELETE /api/auth/passkeys/{id}` | Session |
 | Remove all auth | `POST /api/auth/reset` | Session |
-| List signed-in devices | `GET /api/auth/devices` | Session |
+| List logged-in devices | `GET /api/auth/devices` | Session |
 | Sign a device out | `DELETE /api/auth/devices/{id}` | Session |
 | Device pairing | `/api/auth/pairing/*` | See [Device Pairing](device-pairing.md) |
 | Vault status | `GET /api/auth/vault/status` | No |

@@ -6,8 +6,7 @@ pub enum NodeAction {
     /// Generate a device token so a remote machine can connect as a node.
     ///
     /// Prints the token and the `antre node add` command to run on the
-    /// remote machine. This is the CLI equivalent of clicking "Generate Token"
-    /// on the web UI Nodes page.
+    /// remote machine.
     GenerateToken {
         /// Display name for the new device.
         #[arg(long)]

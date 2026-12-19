@@ -159,9 +159,9 @@ impl Finding {
             Self::VaultLocked => Some(
                 "Unlock the vault in Settings › Encryption before testing or using this target.",
             ),
-            Self::NoNodeConnected => Some(
-                "Generate a connection token in Settings › Nodes, or switch tools.exec.host back to local.",
-            ),
+            Self::NoNodeConnected => {
+                Some("Connect a node in Settings › Nodes, or switch tools.exec.host back to local.")
+            },
             Self::NoDefaultNode => {
                 Some("Select a node from chat or set tools.exec.node if you want a fixed default.")
             },

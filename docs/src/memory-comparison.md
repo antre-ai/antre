@@ -176,14 +176,14 @@ context. The implementation differs:
 | **Citations** | `memory.citations = "auto"` | `memory.citations = "auto"` |
 | **LLM reranking** | `memory.llm_reranking = false` | Via QMD config |
 | **Session export** | `memory.session_export = true` | `memorySearch.experimental.sessionMemory` |
-| **UI configuration** | Settings > Memory page | Config file only |
+| **UI configuration** | Settings › Memory page | Config file only |
 | **QMD settings** | `[memory.qmd]` section | `memory.backend = "qmd"` |
 
 ### CLI Commands
 
 | Command | Antre | OpenClaw |
 |---------|--------|----------|
-| **Status** | Settings > Memory (web UI) | `openclaw memory status [--deep]` |
+| **Status** | Settings › Memory (web UI) | `openclaw memory status [--deep]` |
 | **Index/reindex** | Automatic on startup | `openclaw memory index [--verbose]` |
 | **Search** | Via agent tool only | `openclaw memory search "query"` |
 | **Per-agent scoping** | Single agent | `--agent <id>` flag |
@@ -206,7 +206,7 @@ context. The implementation differs:
 - **Ollama embedding support** as a provider option
 - **Custom OpenAI-compatible embedding endpoints**
 - **Circuit breaker** with automatic fallback chain for embedding providers
-- **Web UI for memory configuration** (Settings > Memory page)
+- **Web UI for memory configuration** (Settings › Memory page)
 - **Pure Rust implementation** with zero external runtime dependencies
 
 ## What OpenClaw Has That Antre Does Not (Yet)

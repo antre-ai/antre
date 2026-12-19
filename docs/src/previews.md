@@ -25,7 +25,7 @@ reads or names such a file (a `Write`, a command that outputs
 after that step; click it to open the file in the Files pane.
 
 The viewer: drag to orbit, scroll or pinch to zoom, right-drag (or
-Shift+drag) to pan, **Reset view** to frame the model again, **Wireframe**
+Shift+drag) to pan, **Reset the view** to frame the model again, **Wireframe**
 to show its edges. The background follows the light or dark theme. Models up
 to 64 MiB load.
 

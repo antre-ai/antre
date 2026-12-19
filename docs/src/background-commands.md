@@ -20,7 +20,7 @@ work. The time spent waiting for an approval does not count. Once in the
 background the command may run for up to one hour, or its `timeout` if that is
 longer, and the session gets the usual message when it ends.
 
-In the web UI, the card of a running `exec` call has **Send to background**,
+In the web UI, the card of a running `exec` call has **Move to the background**,
 which does the same at once. If the reply is stopped while the agent still
 waits for a command, the command is stopped with it.
 
@@ -54,7 +54,7 @@ command runs; **Stop** ends it, and the agent is told it was stopped.
 In the conversation itself:
 
 - The `exec` call that started a command shows its live status, with
-  **Stop** while it runs and **Show in tasks** to open its output in the tray.
+  **Stop** while it runs and **Show in the tasks** to open its output in the tray.
 - The message that tells the agent a command ended shows as a card instead of
   raw text: the command, its exit status (green for exit 0, red for a failure,
   grey when stopped), how long it ran, and its last lines of output under

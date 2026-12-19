@@ -45,7 +45,7 @@ successive edits (e.g. an editor writing a temp file then renaming).
 
 ## Skills That Fail to Load
 
-A `SKILL.md` whose frontmatter is not valid YAML is skipped. Settings → Skills
+A `SKILL.md` whose frontmatter is not valid YAML is skipped. **Settings › Skills**
 lists these skills with the file path and the parse error, and the log warns
 once per file until it changes.
 

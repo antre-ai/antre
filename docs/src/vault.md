@@ -7,7 +7,7 @@ derived from your password via **Argon2id**.
 
 The vault is enabled by default (the `vault` cargo feature) and requires
 no configuration. It initializes automatically when you set your first
-password (during setup or later in **Settings > Authentication**).
+password (during setup or later in **Settings › Authentication**).
 
 Set `auth.vault_enabled = false` to keep password authentication without
 encrypting stored secrets at rest. Existing installs keep vault behavior on
@@ -255,7 +255,7 @@ password differs from the login password or when recovering with the key.
 
 ## Disabling The Vault
 
-Use **Settings > Encryption > Disable encryption at rest** to opt out of the
+Use **Disable the encryption** in **Settings › Encryption** to opt out of the
 vault while keeping password login. The page asks you to confirm first: your
 secrets go back to plaintext on disk. Antre decrypts all known vault-backed data
 before writing `auth.vault_enabled = false`; if any decrypt step fails, the flag
@@ -264,9 +264,9 @@ is not changed.
 After disabling, restart Antre so startup no longer wires the vault into auth,
 channel, webhook, env-var, and SSH secret storage. The running process also
 stops encrypting new secret writes immediately after a successful disable, and a
-sign-in or a password change no longer encrypts the stored ones, so every secret
+login or a password change no longer encrypts the stored ones, so every secret
 remains readable in no-vault mode. Until then
-**Settings > Encryption** and the banner of every page ask for the restart, with
+**Settings › Encryption** and the banner of every page ask for the restart, with
 a button that does it. Local secrets
 remain on disk as plaintext, so only use this mode on trusted machines with
 appropriate file and disk protections.
@@ -298,22 +298,20 @@ Live updates are available via `gon.onChange("vault_status", callback)`.
 When `vault_status` is `sealed`, the UI shows an info banner:
 
 - In the main app shell (`index.html`): a banner linking to
-  **Settings > Encryption** for manual unlock.
+  **Settings › Encryption** for manual unlock.
 - On the login page (`/login`): a banner that explains the vault is locked
-  and will unlock after successful sign-in.
+  and unlocks when you log in.
 
 When it is `disabled_until_restart`, the banner of the main app shell asks for the
-restart that finishes the disable, and links to **Settings > Encryption**.
+restart that finishes the disable, and links to **Settings › Encryption**.
 
 The chat/session UI remains visible while sealed because chat history is not
 yet encrypted by the vault.
 
 ### Onboarding and localhost
 
-The onboarding wizard's Security step explains that setting a password
-also enables the encryption vault for stored secrets. The password
-selection card explicitly says: "Set a password and enable the encryption
-vault for stored secrets."
+The **Security** step of the first setup says, on the password card, that a
+password also turns on the vault, which encrypts the stored secrets.
 
 On localhost, where authentication is optional, the subtitle mentions
 that setting a password enables the vault — giving users a reason to
@@ -323,20 +321,20 @@ When a password is set during first-time setup, the server returns a
 `recovery_key` field in the JSON response. The onboarding wizard shows an
 interstitial screen with:
 
-- A success message ("Password set and vault initialized")
+- A message that says the password is set and the vault is on
 - The recovery key in a monospace block, whole, whatever the width of the
   screen
 - A button that copies it, using the Clipboard API
 - A warning that the key will not be shown again
 - A **Continue** button to proceed to the next onboarding step
 
-In **Settings > Authentication**, setting a password for the first time
+In **Settings › Authentication**, setting a password for the first time
 also returns a `recovery_key`. The page keeps the user on Settings long
-enough to copy it, then shows a **Continue to sign in** action when the
+enough to copy it, then shows a **Log in** button when the
 new password makes authentication mandatory.
 
 If password authentication already exists but the vault is still
-uninitialized, **Settings > Encryption** shows an **Initialize vault** form
+uninitialized, **Settings › Encryption** shows a **Create the vault** form
 instead of sending the user back to Authentication. Submitting the current
 password initializes the vault, migrates plaintext secrets into encrypted
 storage, and returns the one-time recovery key.
@@ -344,10 +342,10 @@ storage, and returns the one-time recovery key.
 Passkey-only setup does not trigger vault initialization (no password to
 derive a KEK from), so the recovery key screen is never shown in that flow.
 
-### Vault status in Settings > Encryption
+### Vault status in Settings › Encryption
 
-When the vault feature is compiled in, an **Encryption** tab appears in
-Settings (under the Security group). It tells the user their API keys
+When the vault feature is compiled in, an **Encryption** page appears in
+the settings, in the Security group. It tells the user their API keys
 and secrets are encrypted before being stored, and that the vault locks
 on restart and unlocks on login.
 
@@ -358,27 +356,27 @@ on restart and unlocks on login.
 | **Uninitialized** | Gray ("Off") | Set a password, or initialize the vault if password authentication already exists. |
 
 When the vault is **sealed**, the page asks for the password. The form for the
-recovery key is folded under **Unlock with recovery key**. Submitting calls
+recovery key is folded under **Unlock with the recovery key**. Submitting calls
 `POST /api/auth/vault/unlock` or `POST /api/auth/vault/recovery`, then
 refreshes gon data to update the status badge.
 
 ### Encrypted badges on environment variables
 
-Each environment variable in **Settings > Environment variables** shows a badge
+Each environment variable in **Settings › Environment variables** shows a badge
 indicating its encryption status:
 
 | Badge | Style | Meaning |
 |-------|-------|---------|
 | **Encrypted** | Green | Value is encrypted at rest by the vault |
-| **Plaintext** | Gray | Value is stored in cleartext |
+| **Not encrypted** | Gray | Value is stored in cleartext |
 
 A status note at the top of the section explains the current vault state:
 
-- **Unlocked**: "Your keys are stored encrypted."
-- **Locked**: "Encrypted keys can't be read — sandbox commands won't
-  work." Links to Encryption settings to unlock.
-- **Not set up**: "Set a password to encrypt your stored keys." Links
-  to Authentication settings.
+- **Unlocked**: the values are stored encrypted.
+- **Locked**: the encrypted values cannot be read, so the commands that need
+  them do not work. A link leads to **Settings › Encryption**.
+- **Not set up**: a link leads to **Settings › Authentication**, to set the
+  password that encrypts the values.
 
 ## Disabling the Vault
 

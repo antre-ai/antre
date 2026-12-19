@@ -41,25 +41,26 @@ You need an LLM provider configured to chat. The fastest options:
    ```
 2. Models appear automatically in the model picker.
 
-Or configure via the web UI: **Settings** → **Providers** → enter your API key.
+Or do it in the app: open **Settings › Models and providers**, click **Add a provider**,
+choose it and enter your API key.
 
 ### Option B: OAuth (Codex / Copilot)
 
-1. In Antre, go to **Settings** → **Providers**
-2. Click **OpenAI Codex** or **GitHub Copilot** → **Connect**
+1. In Antre, open **Settings › Models and providers** and click **Add a provider**
+2. Choose **OpenAI Codex** or **GitHub Copilot**, then click **Connect**
 3. Complete the OAuth flow
 
-### Option C: Local LLM (Offline)
+### Option C: Local model (offline)
 
-1. In Antre, go to **Settings** → **Providers**
-2. Click **Local LLM**
+1. In Antre, open **Settings › Models and providers** and click **Add a provider**
+2. Choose **Local model (offline)**
 3. Choose a model and save
 
 See [Providers](providers.md) for the full list of supported providers.
 
 ## 4. Chat!
 
-Go to the **Chat** tab and start a conversation:
+Start a session and write your first message:
 
 ```
 You: Write a Python function to check if a number is prime
@@ -75,7 +76,7 @@ def is_prime(n):
     return True
 ```
 
-Use **Copy as Markdown** on an assistant response to preserve its formatting, or **Save as Markdown** in the session toolbar to download the full conversation.
+Use **Copy as Markdown** on an assistant response to preserve its formatting, or **Save as Markdown** in the menu of the session to download the full conversation.
 
 ## What's Next?
 
@@ -95,14 +96,14 @@ Chat with your agent from anywhere:
 
 1. Create a bot via [@BotFather](https://t.me/BotFather)
 2. Copy the bot token
-3. In Antre: **Settings** → **Telegram** → Enter token → **Save**
+3. In Antre, open **Settings › Channels**, click **Connect Telegram** and enter the token
 4. Message your bot!
 
 ### Connect Discord
 
 1. Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications)
 2. Enable **Message Content Intent** and copy the bot token
-3. In Antre: **Settings** → **Channels** → **Connect Discord** → Enter token → **Connect**
+3. In Antre, open **Settings › Channels**, click **Connect Discord** and enter the token
 4. Invite the bot to your server and @mention it!
 
 → [Full Discord setup guide](discord.md)

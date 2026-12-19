@@ -67,8 +67,8 @@ working directory, so you see what the agent sees. Sandboxes without an
 interactive shell (WASM, Firecracker, remote backends) get no terminal rather
 than a host shell.
 
-Right-click the terminal, or press its **…** button, to **Send output to chat**
-(the selection, or the last lines) into the composer. The agent can also read the terminal itself
+Right-click the terminal, or press its **…** button, to choose **Add the output to the message**
+(the selection, or the last lines). The agent can also read the terminal itself
 with the read-only `terminal_read` tool: it sees the recent output of the
 session's own tabs, escape sequences removed, and cannot type.
 
@@ -79,7 +79,7 @@ Who may use it:
 - API keys with only `operator.read` or `operator.write` watch the output;
 - channel sessions (Telegram, Slack…) have no terminal;
 - `server.terminal_enabled = false` (or `ANTRE_TERMINAL_DISABLED=1`) turns
-  session terminals off together with **Settings > Terminal**.
+  session terminals off together with **Settings › Terminal**.
 
 ## Files
 
@@ -93,11 +93,11 @@ Click a file to read it with syntax highlighting (up to 512 KiB; binary files
 are not shown). 3D models (`.glb`, `.gltf`, `.obj`, `.stl`, `.fbx`) open in a
 3D viewer instead: see [Previews](previews.md). Right-click a file, or press its **…** button, to mention it in the chat
 (`@path`) or copy its path. Files the agent changed in this session carry the
-letter of the change (`M` modified, `A` added, `D` deleted) and an **Open diff**
+letter of the change (`M` modified, `A` added, `D` deleted) and a **View the diff**
 button.
 
 From the chat, right-click a `Read`, `Write` or `Edit` tool card and choose
-**Show in Files** to reveal its file, or **Open diff** to see its changes.
+**Show in Files** to reveal its file, or **View the diff** to see its changes.
 
 ## Changes
 

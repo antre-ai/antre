@@ -204,8 +204,8 @@ Controls who can send direct messages to the bot.
 | `"disabled"` | DMs are silently ignored |
 
 When `dm_policy = "allowlist"` and `otp_self_approval = true`, unknown DM users
-receive a verification prompt. The PIN is visible to the bot owner in the web UI
-under **Channels → Senders**. After a correct PIN reply, Antre adds the sender's
+receive a verification prompt. The bot owner sees the PIN
+in **Settings › Channels › Senders**. After a correct PIN reply, Antre adds the sender's
 Teams user ID to the account allowlist.
 
 ```admonish note title="Privileged access fails closed"
@@ -244,8 +244,8 @@ this in:
 - **Microsoft 365 Admin Center** → Users → Active users → select user → Properties
 - **Teams Admin Center** → Users → select user
 
-Alternatively, set `dm_policy = "open"` initially and check the Antre web UI
-under **Channels → Senders** to see user IDs as messages arrive.
+Alternatively, set `dm_policy = "open"` initially and look in
+**Settings › Channels › Senders** to see user IDs as messages arrive.
 
 ## Streaming
 
@@ -341,7 +341,7 @@ permissions as thread context.
 
 You can configure Teams through the web interface:
 
-1. Open **Settings → Channels**
+1. Open **Settings › Channels**
 2. Click **Connect Microsoft Teams**
 3. Enter your **App ID** and **App Password** from the Azure bot registration
 4. Optionally enter a **Webhook Secret** (one is generated if left blank)

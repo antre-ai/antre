@@ -307,7 +307,7 @@ flowchart TD
   program name (`git`) matches every call of it, and an entry ending in `*`
   matches any command that starts with the text before the `*`. A prefix
   pattern therefore also matches that command followed by `&&` and more.
-- **Settings → Security → Always-allowed commands** lists the allowlist,
+- **Settings › Authentication**, under **Always-allowed commands**, lists the allowlist,
   whether you wrote the entries or "Always allow" did, and revokes them.
   Revoking removes the entry from `antre.toml` too.
 - **Dangerous commands cannot be always-allowed.** Their card offers allow

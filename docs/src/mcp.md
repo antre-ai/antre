@@ -21,8 +21,8 @@ MCP is an open protocol that lets AI assistants connect to external tools and da
 
 ### Via Web UI
 
-1. Go to **Settings** → **MCP**
-2. Add a popular server, or fill in **Add custom MCP server** with the command of your own
+1. Go to **Settings › MCP**
+2. Add a popular server, or fill in **Add a custom MCP server** with the command of your own
 3. For remote Streamable HTTP servers, enter the server URL and any optional request headers
 4. Click **Add the server**
 
@@ -63,7 +63,7 @@ url = "https://mcp.example.com/mcp"
 headers = { Authorization = "Bearer ${API_KEY}" }
 ```
 
-Remote URLs and headers support `$NAME` and `${NAME}` placeholders. For live remote servers, placeholder values resolve from Antre-managed env overrides, either `[env]` in config or **Settings** → **Environment Variables**.
+Remote URLs and headers support `$NAME` and `${NAME}` placeholders. For live remote servers, placeholder values resolve from Antre-managed env overrides, either `[env]` in config or **Settings › Environment variables**.
 
 ## Popular MCP Servers
 
@@ -140,7 +140,7 @@ headers = {
 ```
 
 - Use `$NAME` or `${NAME}` placeholders in remote `url` and `headers`
-- Placeholder values resolve from Antre-managed env overrides, either `[env]` in config or **Settings** → **Environment Variables**
+- Placeholder values resolve from Antre-managed env overrides, either `[env]` in config or **Settings › Environment variables**
 - UI and API status payloads only expose sanitized URLs plus header names/count, not raw header values
 - Query-string secrets are redacted when Antre displays a remote URL after save
 
@@ -275,7 +275,7 @@ Each completed request broadcasts `mcp.sampling.completed`.
 ### Tool approval and trust tiers
 
 Each server has a `trust` setting that decides when its tools ask for
-approval, and what else the server may do. Set it in **Settings → MCP**
+approval, and what else the server may do. Set it in **Settings › MCP**
 (open a server and choose under *Tool approval*) or in the config:
 
 | `trust` | Tool calls |
@@ -305,8 +305,8 @@ trust = "untrusted"
 `readOnlyHint` is a claim made by the server, not something Antre can check.
 For a server you do not control, use `remember`, `ask` or `untrusted`.
 
-Tools approved with **Always allow** are listed under the server in Settings →
-MCP, where **×** makes a tool ask again. They are stored in `always_allow` in
+Tools approved with **Always allow** are listed under the server in **Settings ›
+MCP**, where **×** makes a tool ask again. They are stored in `always_allow` in
 `~/.antre/mcp-servers.toml`. Servers defined in `antre.toml` are written to that file
 the next time it is saved (remembering a tool saves it), and from then on that
 copy wins over `antre.toml`.
@@ -394,7 +394,7 @@ args = ["server.js"]
 
 ### Check Server Status
 
-In the web UI, go to **Settings** → **MCP Servers** to see:
+In the web UI, go to **Settings › MCP** to see:
 
 - Connection status (connected/disconnected/error)
 - Available tools
@@ -528,7 +528,7 @@ MCP servers run with the same permissions as Antre. Only use servers from truste
 ### Server won't start
 
 A server that is on but did not start is marked **Did not start** in
-**Settings** → **MCP Servers**, with the last error and a **Retry** button. The
+**Settings › MCP**, with the last error and a **Retry** button. The
 status sent by the API has the same text in `last_error`. Values of the
 configuration (variables, headers, URL parameters, `--token`-like arguments) are
 replaced with `[hidden]`, and so are long random strings, such as the token a

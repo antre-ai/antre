@@ -214,19 +214,19 @@ an [account](provider-accounts.md) of `anthropic`.
 ### Via Web UI (Recommended)
 
 1. Open Antre in your browser.
-2. Go to **Settings** → **Models & providers** and click **Add a provider**.
+2. Go to **Settings › Models and providers** and click **Add a provider**.
 3. Choose a provider.
 4. Complete OAuth or enter your API key.
 
 Each configured provider then gets one row, with:
 
-- a status badge: **Ready**; **Error**, with the reason underneath (a failed
-  test, or no model the account can use); **Out of quota**, with the time the
+- a status badge: **Ready**; **Failed**, with the reason underneath (a failed
+  test, or no model the account can use); **Quota used up**, with the time the
   quota comes back (shown while a run waits for that reset, see
   [Rate limits and quotas](rate-limits.md)); or **No models**.
 - the account in use and, when it cannot answer, why.
 - icon buttons, each with a tooltip: refresh this provider's models, test it
-  (sends one short message), change its key or sign in again, and remove it.
+  (sends one short message), change its key or log in again, and delete it.
   The result of a test, and the reason of a refused change, show in the row.
 - its name, which opens its [accounts](provider-accounts.md) and its models.
 
@@ -366,7 +366,7 @@ setup_token = "${CLAUDE_SUBSCRIPTION_TOKEN}"
 ```
 
 The token can also be set through the `ANTHROPIC_OAUTH_TOKEN` environment
-variable, or pasted as a key in **Settings > Models & providers**; an `sk-ant-oat…` value is
+variable, or pasted as a key in **Settings › Models and providers**; an `sk-ant-oat…` value is
 recognised. Each subscription is one [account](provider-accounts.md). To keep two
 subscriptions from replacing each other at a limit, set `automatic = "first"` on
 `[providers.anthropic]`.
@@ -492,8 +492,9 @@ For example, `zai-org/GLM-5.1-FP8` remains a completion alias for
 
 OpenAI Codex uses OAuth-based access.
 
-1. Go to **Settings** → **Providers** → **OpenAI Codex**.
-2. Click **Connect** and complete the auth flow.
+1. Open **Settings › Models and providers**, click **Add a provider** and choose
+   **OpenAI Codex**.
+2. Click **Connect** and complete the login.
 3. Choose a Codex model.
 
 **Already logged in with the Codex CLI?** Antre detects `~/.codex/auth.json`
@@ -507,7 +508,7 @@ external_credentials = ["codex-cli"]
 ```
 
 If the browser cannot reach `localhost:1455`, Antre now supports a manual
-fallback in both **Settings** and **Onboarding**: paste the callback URL (or
+fallback in the settings and in the first setup: paste the callback URL (or
 `code#state`) into the OAuth panel and submit it.
 
 ```admonish note title="Docker and cloud deployments"
@@ -547,7 +548,8 @@ Gemini and xAI receive the prompt and model.
 
 GitHub Copilot uses OAuth authentication.
 
-1. Go to **Settings** → **Providers** → **GitHub Copilot**.
+1. Open **Settings › Models and providers**, click **Add a provider** and choose
+   **GitHub Copilot**.
 2. Click **Connect**.
 3. Complete the GitHub OAuth flow.
 
@@ -611,7 +613,8 @@ enabled = true
 
 Local LLM runs GGUF models directly on your machine.
 
-1. Go to **Settings** → **Providers** → **Local LLM**.
+1. Open **Settings › Models and providers**, click **Add a provider** and choose
+   **Local model (offline)**.
 2. Choose a model from the local registry or download one.
 3. Save and select it as your active model.
 

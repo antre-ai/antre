@@ -1048,7 +1048,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # providers = []                        # UI allowlist (empty = show all)
 
 # Voice personas — named voice identities injected into TTS calls.
-# Personas are managed via the web UI (Settings › Voice › Voice personas)
+# Personas are managed via the web UI (Settings › Voice › Personas)
 # and stored in the database. Example via TOML for reference:
 #
 # Configure personas in the web UI, or use the RPC API:

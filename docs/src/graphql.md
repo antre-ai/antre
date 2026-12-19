@@ -15,7 +15,7 @@ If Antre is built without this feature, `/graphql` is not registered.
 When built with the feature, GraphQL is runtime-toggleable:
 
 - Config: `[graphql] enabled = true|false`
-- UI: `Settings > GraphQL` toggle
+- UI: `Settings › GraphQL` toggle
 
 Changes apply immediately, without restart.
 
@@ -164,6 +164,6 @@ mutation {
 
 ## GraphiQL in the Web UI
 
-When the binary includes GraphQL, the Settings page includes a **GraphQL** tab.
-At the top of that page you can enable/disable GraphQL immediately; when
-enabled it embeds GraphiQL at `/graphql`.
+When the binary includes GraphQL, the settings include a **GraphQL** page.
+At its top you can turn GraphQL on or off immediately; when
+it is on, the page embeds GraphiQL at `/graphql`.

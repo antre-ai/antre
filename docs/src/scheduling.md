@@ -17,7 +17,7 @@ turn is skipped to save tokens.
 
 Heartbeat replies can also be delivered to a configured channel destination via
 `[heartbeat] deliver`, `channel`, and `to` in `antre.toml`, or from the web UI
-under **Settings -> Heartbeat**.
+under **Settings › Heartbeat**.
 
 ### Active Hours
 

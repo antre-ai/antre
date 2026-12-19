@@ -22,7 +22,7 @@ Everything runs in the session's repository: its worktree when it has one
 The Git view lists **Staged** and **Changes** (unstaged and untracked) files.
 The **+** and **−** buttons stage or unstage a file; *Stage all* and
 *Unstage all* do every file of a list. Click a file to see its diff: each
-hunk has its own **Stage hunk** or **Unstage hunk** button. When the file
+hunk has its own **Stage the block** or **Unstage the block** button. When the file
 changed since the diff was loaded, the action is refused and the diff
 reloads, so a hunk is never applied to the wrong lines. A new file shows its
 whole content as added lines; a binary file, an empty one and one above 512 KB
@@ -61,8 +61,8 @@ step that has to wait says why when you point at it, tap it or focus it.
   uncommitted changes.
 - **Pull request.** Once the branch is pushed, the Git view offers a form
   (title, description, base branch, draft). **Draft with the agent** fills the
-  title and description from the branch's commits and diff. **Create pull
-  request** opens it on GitHub; afterwards the view and the header chip show
+  title and description from the branch's commits and diff. **Create the
+  pull request** opens it on GitHub; afterwards the view and the header chip show
   its state (open, draft, merged, closed) and its checks. Checks that are
   still running are refreshed every minute while the page is visible.
 
@@ -71,7 +71,7 @@ step that has to wait says why when you point at it, tap it or focus it.
 Pull requests and checks use the GitHub REST API with your token, looked up
 the way the `gh` CLI does:
 
-1. `GH_TOKEN`, then `GITHUB_TOKEN`, in **Settings > Environment variables**;
+1. `GH_TOKEN`, then `GITHUB_TOKEN`, in **Settings › Environment variables**;
 2. the same variables in the server's environment;
 3. `gh auth token --hostname <host>`, if `gh` is installed and logged in.
 
@@ -117,12 +117,12 @@ refused in *plan* mode. `git_push` refuses shared branches (`main`,
 `master`, `develop`, `trunk`) and only pushes the session branch, with
 `--force-with-lease` after a rebase.
 
-## Removing the worktree
+## Deleting the worktree
 
 The **…** button next to the branch, in a session that has a worktree, offers:
 
-- **Remove the worktree, keep the branch**;
-- **Discard the worktree and its branch**: commits that were not pushed are
+- **Delete the worktree, keep the branch**;
+- **Delete the worktree and its branch**: commits that were not pushed are
   lost.
 
 Both ask for confirmation, and warn when uncommitted changes would be lost.

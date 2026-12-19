@@ -239,7 +239,7 @@ unknown users who DM the bot receive a verification challenge:
 
 1. User sends a DM to the bot
 2. Bot responds with a challenge prompt (the 6-digit code is **not** shown to the user)
-3. The code appears in the Antre web UI under **Channels > Senders**
+3. The code appears in **Settings › Channels › Senders**
 4. The bot owner shares the code with the user out-of-band
 5. User replies with the 6-digit code
 6. On success, the user is automatically added to the allowlist
@@ -314,15 +314,15 @@ Alternatively, use your Telegram username (without the `@`): `allowlist = ["your
 
 You can also configure Telegram through the web interface:
 
-1. Open **Settings > Channels**
+1. Open **Settings › Channels**
 2. Click **Connect Telegram**
 3. Enter an account ID (any alias) and your bot token
 4. Adjust DM policy, mention mode, and allowlist as needed
-5. Click **Connect**
+5. Click **Connect Telegram**
 
 The same form is available during onboarding when Telegram is in `channels.offered`.
 
-In **Settings > Channels**, use the account's **Advanced Config** JSON editor
+In **Settings › Channels**, use the **Advanced config JSON** of the account
 for settings without dedicated form fields. To opt into trusted-audience tools
 and policy-based access, set:
 

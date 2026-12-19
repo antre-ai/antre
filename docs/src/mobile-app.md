@@ -22,19 +22,19 @@ desktop shell is `ai.antre.desktop`).
    accepted for a daemon on the phone itself or the simulator's host.
 2. The app opens the daemon's pairing page, with the session named
    "Antre on iPhone" (or "Antre on Android"):
-   - type the code shown by **Settings → Devices → Connect a device** on a
-     device that is already signed in, or scan its QR code with the camera;
-   - or choose **Show a code** and approve the code from a signed-in device.
+   - type the code shown by **Connect a device** in **Settings › Devices** on a
+     device that is already logged in, or scan its QR code with the camera;
+   - or choose **Show a code** and approve the code from a logged-in device.
 3. The app shows the daemon's web UI. No password is typed on the phone.
 
-The session is listed in **Settings → Devices** on any signed-in device,
-where it can be signed out.
+The session is listed in **Settings › Devices** on any logged-in device,
+where it can be logged out.
 
 ```mermaid
 sequenceDiagram
     participant App as Antre app
     participant D as Daemon
-    participant Old as Signed-in device
+    participant Old as Logged-in device
     App->>D: GET /health (reachable?)
     App->>D: /login?pair&device_kind=mobile
     Old->>D: Connect a device (or approve the phone's code)
@@ -51,10 +51,10 @@ server does not answer, it says so and offers **Try again** and **Change
 server**. Once the page is open, the web UI reconnects on its own after a
 network change.
 
-The daemon's sign-in page shows a **Change server** link in the app. Changing
+The daemon's login page shows a **Change server** link in the app. Changing
 or forgetting the server deletes the saved session and the push keys on the
 phone. The session itself stays valid on the daemon until it expires or is
-signed out from **Settings → Devices**.
+logged out from **Settings › Devices**.
 
 ## Where things are stored
 
@@ -77,7 +77,7 @@ The app implements the native client side of
 1. On first use the app creates a P-256 key pair, a 16-byte auth secret and
    a random device id, and keeps them in the Keychain (iOS) or encrypted
    with a Keystore key (Android).
-2. Once signed in, it asks for notification permission, gets the APNS token
+2. Once logged in, it asks for notification permission, gets the APNS token
    (iOS) or FCM token (Android) and registers the device with the daemon
    (`PUT /api/push/devices/{id}`, transport `apns`, `sandbox` for debug
    builds, or `fcm`). The request is sent from
@@ -108,7 +108,7 @@ pairs, and reports "no APNS token" instead of registering.
 - Pages are marked with the `antre-app` class on `<html>` and expose
   `window.__ANTRE_APP__` (`platform`, `deviceName`), so the web UI can adapt:
   it hides the PWA install banner, names the session after the app when
-  pairing starts from the sign-in page, and says in **Settings →
+  pairing starts from the login page, and says in **Settings ›
   Notifications** that the app handles notifications.
 - Safe areas and the keyboard are handled by the web UI's mobile styles
   (`viewport-fit=cover`), as in the PWA.

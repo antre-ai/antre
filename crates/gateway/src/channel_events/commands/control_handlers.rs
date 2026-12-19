@@ -1143,8 +1143,7 @@ async fn handle_tts_persona(state: &Arc<GatewayState>, args: &str) -> ChannelRes
 
         if personas.is_empty() {
             return Ok(
-                "No voice personas yet.\nCreate one in Settings › Voice › Voice personas."
-                    .to_string(),
+                "No voice personas yet.\nCreate one in Settings › Voice › Personas.".to_string(),
             );
         }
 

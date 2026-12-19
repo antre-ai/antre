@@ -18,7 +18,7 @@ can be omitted from custom builds with `--no-default-features`.
 Although the live tool and local connector have separate execution paths,
 their authentication can be shared. On startup, every valid account under
 `[caldav.accounts]` is automatically created or reconciled as a connector
-connection and appears in **Settings -> Connectors**. Fastmail and iCloud URLs
+connection and appears in **Settings › Connectors**. Fastmail and iCloud URLs
 use the same provider defaults as the live tool. For a generic provider, the
 configured URL must be the actual CalDAV context endpoint: the connector does
 not yet follow the live tool's broader service-discovery path.
@@ -51,7 +51,7 @@ retried automatically after the vault is unsealed.
 Use the inbound connector when you want a durable local mirror that agents can
 search without waiting for the CalDAV server:
 
-1. Open **Settings -> Connectors -> Connections**.
+1. Open **Settings › Connectors › Connections**.
 2. Add a CalDAV connection with its HTTPS server URL, username, and an app
    password, or use an account imported automatically from `[caldav.accounts]`.
 3. Open **Datasets** and describe what Antre should keep locally, for example:

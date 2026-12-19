@@ -233,7 +233,7 @@ This lets encrypted environment variables and channel credentials load during
 startup. Treat the secret file as sensitive as the vault recovery key itself.
 If you create the secret file before the vault is initialized, Docker will
 accept the mount but Antre cannot auto-unseal from an empty file. After you
-initialize the vault in **Settings > Encryption**, copy the one-time recovery
+initialize the vault in **Settings › Encryption**, copy the one-time recovery
 key into this file before relying on unattended auto-unseal.
 
 ### Coolify (Hetzner/VPS)
@@ -415,7 +415,7 @@ If a variable is set both via `docker -e` and `[env]`, the Docker/host
 environment value wins — `[env]` never overwrites existing variables.
 
 ```admonish info title="Settings UI env vars"
-Environment variables set through the Settings UI (Settings > Environment variables)
+Environment variables set in the app (Settings › Environment variables)
 are stored in SQLite. At startup, Antre injects them into the process
 environment so they are available to all features (search, embeddings,
 provider API calls), not just sandbox commands.

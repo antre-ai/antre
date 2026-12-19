@@ -43,7 +43,7 @@ QMD is an optional external sidecar that provides enhanced search capabilities:
 To use QMD:
 1. Install the QMD CLI from [github.com/tobi/qmd](https://github.com/tobi/qmd): `npm install -g @tobilu/qmd` or `bun install -g @tobilu/qmd`
 2. Verify the binary is on your `PATH`: `qmd --version`
-3. Enable it in Settings > Memory > Backend
+3. Choose it in **Settings › Memory**, under **Backend**
 
 Antre invokes the `qmd` CLI directly for indexing and search, so the memory
 backend does not require a separate background daemon.
@@ -272,7 +272,7 @@ Interaction rules that matter in practice:
 - `session_export` exports transcripts into searchable memory files. It does
   not inject those transcripts into the prompt directly.
 
-Or via the web UI: **Settings > Memory**
+Or via the web UI: **Settings › Memory**
 
 ## Recipes
 
@@ -548,7 +548,7 @@ systems.
 
 ### Memory not working
 
-1. Check status in Settings > Memory
+1. Check the status in **Settings › Memory**
 2. Ensure at least one embedding provider is available:
    - Local: Requires `local-embeddings` feature enabled at build
    - Ollama: Must be running at `localhost:11434`

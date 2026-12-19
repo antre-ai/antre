@@ -67,7 +67,7 @@ integrations (e.g. email, SMS).
 Channels can be configured in two places:
 
 - In `antre.toml` under `[channels]`, for file-managed setups
-- In the web UI under **Settings -> Channels**, which stores channel accounts in the internal `channels` table inside `data_dir()/antre.db`
+- In the web UI under **Settings › Channels**, which stores channel accounts in the internal `channels` table inside `data_dir()/antre.db`
 
 The web UI does not write channel settings back into `antre.toml`. It includes an advanced JSON config editor so channel-specific settings remain reachable even when a dedicated form field has not been added yet.
 
@@ -336,7 +336,7 @@ simply answers as though it had no tools.
 
 ```admonish tip title="Getting a session back"
 If you attached a working session to a chat and now want it back, open it in the
-web UI and press **Release channel** in the session header (or call
+app and choose **Detach from the channel** in the menu of the session (or call
 `sessions.patch` with `channelBinding: null`). Messages from that chat return to
 the chat's own session, and the released session regains tools, memory, and
 project context.
@@ -355,7 +355,8 @@ Two places, and both state what it means:
   operators at all, Operator is pre-selected — on a fresh install the person
   holding the OTP code read it off this very UI, so they are almost certainly
   the owner. Once one operator exists, Guest is the default.
-- **Settings → Channels → Edit → Operators**, to add or remove IDs directly.
+- **In the settings of the channel**: edit it in **Settings › Channels**, and add or
+  remove IDs in **Operators**.
 
 Approving as operator records the sender's exact platform ID, not their
 username, because operator matching is exact.
@@ -407,7 +408,7 @@ the sender must still use a proven direct chat.
 
 Channels that support OTP (Telegram, Microsoft Teams, Slack, Discord, Matrix, WhatsApp) allow non-allowlisted
 users to self-approve by entering a 6-digit code. The code appears in the web UI
-under **Channels > Senders**. See each channel's page for details.
+under **Settings › Channels › Senders**. See each channel's page for details.
 
 | Field | Default | Description |
 |-------|---------|-------------|

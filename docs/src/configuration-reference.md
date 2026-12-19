@@ -515,7 +515,7 @@ Background sub-agents kept across restarts. Read at startup. See [Durable Delega
 | `max_output_bytes` | integer | `204800` | Maximum bytes of stdout/stderr captured per command. |
 | `approval_mode` | string | `"on-miss"` | When operator approval is required (`"always"`, `"on-miss"`, `"never"`). Commands approved with "Always allow" are added to `allowlist`. |
 | `security_level` | string | `"allowlist"` | Security enforcement level (`"allowlist"`, `"sandbox"`, etc.). |
-| `allowlist` | array | `[]` | Commands that run without asking: an exact command, a program name, `*`, or a prefix ending in `*` (`"npm run *"`). "Always allow" on an approval adds entries here; Settings → Security lists and revokes them. In `off` mode a non-empty list is enforced. |
+| `allowlist` | array | `[]` | Commands that run without asking: an exact command, a program name, `*`, or a prefix ending in `*` (`"npm run *"`). "Always allow" on an approval adds entries here; Settings › Authentication lists and revokes them. In `off` mode a non-empty list is enforced. |
 | `host` | string | `"local"` | Where to run commands: `"local"`, `"node"`, or `"ssh"`. |
 | `node` | optional string | `null` | Default node id or display name for remote execution (when `host = "node"`). |
 | `ssh_target` | optional string | `null` | Default SSH target for remote execution (when `host = "ssh"`). |

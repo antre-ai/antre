@@ -286,8 +286,8 @@ Slack uses the same gating system as Telegram, Discord, and other channels.
 | `"disabled"` | DMs are silently ignored |
 
 When `dm_policy = "allowlist"` and `otp_self_approval = true`, unknown DM users
-receive a verification prompt. The PIN is visible to the bot owner in the web UI
-under **Channels → Senders**. After a correct PIN reply, Antre adds the sender's
+receive a verification prompt. The bot owner sees the PIN
+in **Settings › Channels › Senders**. After a correct PIN reply, Antre adds the sender's
 Slack user ID, such as `U0123456789`, to the account allowlist.
 
 ### Group Policy

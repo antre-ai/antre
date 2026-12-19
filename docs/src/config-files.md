@@ -62,7 +62,7 @@ them and converts each one once:
 |----------|----------|------|
 | `antre.yaml`, `antre.yml`, `antre.json` | `antre.toml` | At startup |
 | `mcp-servers.json` | `mcp-servers.toml` | When the MCP registry loads |
-| `oauth_providers.json` | `oauth_providers.toml` | On the next OAuth sign-in |
+| `oauth_providers.json` | `oauth_providers.toml` | On the next OAuth login |
 | `~/.antre/agents/*.md` with YAML `---` frontmatter | Same file, TOML `+++` frontmatter | When agents load |
 
 The original is kept next to the new file as `<name>.bak` (for example

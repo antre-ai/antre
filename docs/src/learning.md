@@ -137,7 +137,7 @@ that follows `write_approval`.
 
 ## In the web UI
 
-**Settings → Learning** shows everything the loop does:
+**Settings › Learning** shows everything the loop does:
 
 - **To review** lists staged changes. Select one to see its reason, where it
   came from and its diff in a side pane, then approve, reject (with an optional
@@ -155,7 +155,7 @@ that follows `write_approval`.
   startup, so the page says when a restart is needed.
 
 Every row also opens its actions from a right-click, a long-press or its "…"
-button. When new changes are staged, a toast offers to review them, and a dot
+button. When new changes are staged, a message offers to review them, and a dot
 on the account button and on the Learning entry stays until the list is empty.
 
 ## RPC

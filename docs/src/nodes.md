@@ -52,7 +52,7 @@ connection spam. Open the pairing window only while adding a node.
    The node prints its fingerprint and waits for approval.
 
 3. Approve the pairing:
-   - **Web UI**: Open Settings → Nodes → Pending tab, verify the fingerprint,
+   - **In the app**: open **Settings › Nodes › Pending**, verify the fingerprint,
      click **Approve**.
    - **CLI** (headless gateways):
      ```bash
@@ -170,7 +170,7 @@ Once a node is connected, you can target it from a chat session:
   `exec` commands to it. Select "Local" to revert to local execution. When
   `tools.exec.host = "ssh"`, Antre also shows either the legacy configured SSH
   target from `tools.exec.ssh_target` or any managed SSH targets you created in
-  **Settings → SSH** as first-class execution options.
+  **Settings › SSH** as first-class execution options.
 - **Agent tools**: The agent can call `nodes_list`, `nodes_describe`, and
   `nodes_select` to programmatically pick a node based on capabilities or
   telemetry.
@@ -194,10 +194,10 @@ Connected nodes report system telemetry every 30 seconds:
 - Installed runtimes (Python, Node.js, Ruby, Go, Rust, Java)
 - Available LLM providers (Ollama models, API key presence)
 
-This data is visible on the Nodes page and available to the agent via the
+This data is visible in **Settings › Nodes** and available to the agent via the
 `nodes_describe` tool.
 
-If you configure `tools.exec.host = "ssh"`, the Nodes page also shows SSH
+If you configure `tools.exec.host = "ssh"`, the page also shows SSH
 targets even though they are not WebSocket-paired nodes. This makes the active
 remote execution route visible instead of hiding it in config. The UI renders
 these separately from paired nodes so it is clear that SSH targets do not
@@ -213,7 +213,7 @@ Managed SSH targets now support:
 - one-click scan, refresh, and clear actions for saved host pins in Settings
 - passphrase-protected private-key imports during setup
 
-The Nodes page also includes a **Remote Exec Status** panel that acts like a
+The page also includes a panel about remote execution that acts like a
 lightweight doctor:
 
 - shows whether Antre is currently configured for `local`, `node`, or `ssh`
@@ -271,7 +271,7 @@ Trust On First Use model as SSH:
   rejects any future connection from that device with a different key. This
   prevents impersonation.
 - **Re-keying**: If a node legitimately needs a new key (e.g., after a disk
-  wipe), revoke the old device from the Nodes page, then re-pair.
+  wipe), revoke the old device in **Settings › Nodes**, then re-pair.
 
 The private key (`~/.antre/node_key`) is stored with mode 0600. The gateway
 only stores the public key. No shared secret crosses the wire.
@@ -294,5 +294,5 @@ authenticated device ID and reject mismatches.
   gateway to the node and are never passed to `sh -c`.
 - **Directory confinement**: Remote working directories must remain beneath
   the node's configured `--working-dir` execution root.
-- **Key revocation**: Revoke from the Nodes page at any time. The node
+- **Key revocation**: Revoke it in **Settings › Nodes** at any time. The node
   will be disconnected on its next reconnect attempt.

@@ -173,7 +173,7 @@ pending queue. You must explicitly approve or deny each sender before they can
 interact with the agent.
 
 ```
-UI: Settings > Channels > Pending Senders
+Settings › Channels › Senders
 ```
 
 ### Operators vs. Allowed Senders
@@ -195,8 +195,8 @@ and with a deny-all request policy. Host-owned tool audience metadata provides
 an additional ceiling, and name-based configuration cannot widen the deny-all
 channel policy. Untrusted turns also omit private prompt and memory context.
 
-With no `operators` list, **no one** has privileged channel access. Configure it under
-**Settings → Channels → Edit → Operators**, or see
+With no `operators` list, **no one** has privileged channel access. To add some, edit the
+channel in **Settings › Channels** and fill in **Operators**, or see
 [Channels → Operators](./channels.md#operators-privileged-senders).
 
 ```admonish danger title="Public channels"
@@ -298,11 +298,11 @@ API keys authenticate external tools and scripts connecting to Antre. Keys
 
 #### Creating API Keys
 
-**Web UI**: Settings > Security > API Keys
+**In the app**: Settings › Authentication, under **API keys**
 
-1. Enter a label describing the key's purpose
+1. Enter a name that says what the key is for
 2. Select the required scopes
-3. Click "Generate key"
+3. Click **Create the key**
 4. **Copy the key immediately** — it's only shown once
 
 **CLI**:
@@ -358,7 +358,7 @@ API keys, tokens, etc.) is encrypted at rest using XChaCha20-Poly1305.
 The encryption key is derived from the user's password via Argon2id.
 
 The vault initializes when a first password is set (during setup or later
-in Settings > Authentication), unseals automatically on login, and
+in Settings › Authentication), unseals automatically on login, and
 re-seals on server restart. A recovery key is provided at initialization
 for emergency access.
 

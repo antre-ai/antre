@@ -45,17 +45,19 @@ External Service (GitHub, Stripe, …)
 Webhooks can be created from the **web UI**, the **CLI**, or by the **agent** itself
 using the `webhook` tool. They are not part of the onboarding flow.
 
-### Creating a Webhook (Web UI)
+### Creating a Webhook (in the app)
 
-1. Navigate to **Settings → Webhooks** and click **Create webhook**.
-2. Choose a **source profile** (GitHub, GitLab, Stripe, or Generic).
-3. Configure **authentication** — the profile pre-selects a recommended mode — and enter its secret.
-4. Optionally filter which **event types** to process.
-5. Select a **target agent** and optional model override. When the provider of
+1. Open **Settings › Webhooks** and click **Create webhook**.
+2. Choose a source profile (GitHub, GitLab, Stripe, or Generic).
+3. Choose how calls are authenticated (the profile selects the recommended mode) and enter the secret.
+4. Choose an agent and, if you want, another model. When the provider of
    that model has several [accounts](provider-accounts.md), choose one or leave
    Automatic.
-6. Click **Create the webhook** — the endpoint URL is displayed with a copy button.
-7. Register this URL in the external service's webhook settings.
+5. Click **Create the webhook**: its row shows the endpoint URL, with a copy button.
+6. Register this URL in the external service's webhook settings.
+
+The form has no event filter: the webhook handles every event the service sends.
+Choose the events there, or create the webhook with the CLI or the agent.
 
 ### Creating a Webhook (CLI)
 
@@ -449,12 +451,11 @@ realistic sample payload with the correct headers and signature.
 
 A complete example of setting up a webhook that reviews pull requests:
 
-1. **Create webhook** in Settings → Webhooks:
+1. **Create webhook** in Settings › Webhooks:
    - Source: **GitHub**
    - Auth: **GitHub HMAC-SHA256** (auto-selected)
-   - Events: check `pull_request.opened` and `pull_request.synchronize`
    - Agent: `code-reviewer` (or your default agent)
-   - Session mode: **Per entity** (groups all events for the same PR)
+   - Session mode: **Group by entity** (one session for all the events of a PR)
    - System prompt suffix:
 
      ```
@@ -475,11 +476,10 @@ A complete example of setting up a webhook that reviews pull requests:
 
 ## Example: Stripe Payment Handler
 
-1. **Create webhook** in Settings → Webhooks:
+1. **Create webhook** in Settings › Webhooks:
    - Source: **Stripe**
-   - Auth: **Stripe Signature** (auto-selected)
-   - Events: check `checkout.session.completed`, `payment_intent.payment_failed`
-   - Session mode: **Per delivery**
+   - Auth: **Stripe signature** (auto-selected)
+   - Session mode: **New session per delivery**
    - System prompt suffix:
 
      ```
@@ -533,8 +533,7 @@ configured channel.
 Set `deliver_only: true` and provide a `prompt_template` with `{dot.notation}`
 variables, plus a `deliver_to` channel target.
 
-**Web UI**: Toggle "Deliver only" in the webhook settings, fill in the template
-and target channel.
+The form of the app does not offer it yet: use the CLI or the agent.
 
 **CLI**:
 ```bash

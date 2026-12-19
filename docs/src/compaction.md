@@ -388,7 +388,7 @@ provider-reported size as a floor under its estimate.
 
 Shared channel sessions compact like any other; their compaction skips the
 silent memory turn so room content never reaches owner memory. `/context`
-shows the trigger as "Auto-compact at", and the chat shows "Compacting
+shows the trigger as "Automatic compaction at", and the chat shows "Compacting
 conversation…" while it runs.
 
 ### Choosing the compaction model and instructions
@@ -396,10 +396,10 @@ conversation…" while it runs.
 `structured` and `llm_replace` summarize with, in order of precedence:
 
 1. the model named in `/compact <model> …` for that run;
-2. the agent's `compaction_model`, set in **Settings → Agents** when editing
+2. the agent's `compaction_model`, set in **Settings › Agents** when editing
    an agent or a sub-agent, in its preset, or with the `compaction_model` /
    `compactionModel` frontmatter field of an agent file;
-3. `[auxiliary] compaction`, set in **Settings → Memory → Compaction**, or
+3. `[auxiliary] compaction`, set in **Settings › Memory**, under **Compaction**, or
    `chat.compaction.summary_model`;
 4. the session's model.
 

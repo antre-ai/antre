@@ -116,7 +116,7 @@ the file's contents enter context only after a permitted tool reads them.
 
 Managed Files are also separate from session attachments. Attachments belong
 to a chat message and session media; uploading one does not copy it into the
-managed tree. A Settings > Files upload is shared across all agent sessions
+managed tree. A Settings › Files upload is shared across all agent sessions
 whose tool and mount policy permits access, including channel-originated
 sessions.
 

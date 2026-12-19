@@ -170,7 +170,7 @@ unknown users who DM the bot receive a verification challenge. The flow:
 
 1. User sends a DM to the bot
 2. Bot responds with a challenge prompt (the 6-digit code is **not** shown to the user)
-3. The code appears in the Antre web UI under **Channels → Senders**
+3. The code appears in **Settings › Channels › Senders**
 4. The bot owner shares the code with the user out-of-band
 5. User replies with the 6-digit code
 6. On success, the user is automatically added to the allowlist
@@ -243,11 +243,11 @@ a better Discord-native experience.
 
 You can also configure Discord through the web interface:
 
-1. Open **Settings → Channels**
+1. Open **Settings › Channels**
 2. Click **Connect Discord**
 3. Enter an account ID (any alias) and your bot token
 4. Adjust DM policy, mention mode, and allowlist as needed
-5. Click **Connect**
+5. Click **Connect Discord**
 
 The same form is available during onboarding when Discord is in `channels.offered`.
 
@@ -325,7 +325,7 @@ mix several of them, and its text is kept alongside.
 
 | Type | Handling |
 |------|----------|
-| **Voice / audio** | Transcribed with the configured speech-to-text provider. Without one, the bot replies with a hint pointing to **Settings → Voice**; documents sent with the voice note are still saved and passed to the agent. |
+| **Voice / audio** | Transcribed with the configured speech-to-text provider. Without one, the bot replies with a hint pointing to **Settings › Voice**; documents sent with the voice note are still saved and passed to the agent. |
 | **Image** | Kept as received in the conversation, resized only for the model ([Images](images.md)). |
 | **Document** (PDF, text, Office files, archives, video, anything else) | Downloaded, saved in the session media directory and passed to the agent with its filename, MIME type and local path, so tools can open it. |
 

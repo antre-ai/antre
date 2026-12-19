@@ -70,17 +70,16 @@ Current OpenClaw releases keep each agent's sessions in a SQLite database, `agen
 
 ### During Onboarding
 
-If Antre detects an OpenClaw installation at first launch, an **Import** step appears in the onboarding wizard before the identity and provider steps. You can select which categories to import using checkboxes, then proceed with the rest of setup.
+If Antre detects an OpenClaw installation at first launch, an **Import** step appears in the onboarding wizard before the identity and model steps. You can select which categories to import using checkboxes, then proceed with the rest of setup.
 
 ### From Settings
 
-1. Go to **Settings** (gear icon)
-2. Select **OpenClaw Import** from the sidebar
-3. Click **Scan** to see what data is available
-4. Check the categories you want to import
-5. Click **Import Selected**
+1. Open **Settings › Import and export**
+2. Choose the **OpenClaw** tab: Antre shows what it can import
+3. Check the categories you want to import
+4. Click **Import selected**
 
-The import section only appears when an OpenClaw installation is detected.
+The tab only appears when an OpenClaw installation is detected.
 
 ## Importing via CLI
 
@@ -248,7 +247,7 @@ Currently only Telegram and Discord channels are imported. If your OpenClaw conf
 
 ### Provider keys not working after import
 
-OpenClaw stores API keys in agent auth-profiles. If the key was rotated or expired in OpenClaw, the imported key will also be invalid. Re-enter the key in **Settings** > **Providers**.
+OpenClaw stores API keys in agent auth-profiles. If the key was rotated or expired in OpenClaw, the imported key will also be invalid. Re-enter the key in **Settings › Models and providers**.
 
 ### Memory import appears incomplete
 

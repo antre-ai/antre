@@ -11,7 +11,7 @@ a conversation, an agent, a scheduled task or a channel.
 
 | Origin | How to add one | How to change it |
 |--------|----------------|------------------|
-| Antre | **Settings > Models & providers**, `antre auth login`, an import | **Settings > Models & providers** |
+| Antre | **Settings › Models and providers**, `antre auth login`, an import | **Settings › Models and providers** |
 | `antre.toml` | `[[providers.<name>.accounts]]` | In the file |
 | Environment | A variable such as `OPENAI_API_KEY`, in the process or in `[env]` | Where the variable is set |
 | Another tool | `external_credentials = ["codex-cli"]` | In that tool |
@@ -27,7 +27,7 @@ The keys you add in Antre, and every login, are stored in its database,
 
 ### In the web UI
 
-Open a provider's row in **Settings > Models & providers**. The list shows each account with
+Open a provider's row in **Settings › Models and providers**. The list shows each account with
 its name, its origin, the end of its key or who the login belongs to, and its
 status. From there you can add an account, rename it, replace its key, log it in
 again, turn it off, change the order and remove it.
@@ -130,7 +130,7 @@ Antre puts a key on standby instead of spending with it without asking:
 - a key that a file key was hiding before accounts existed;
 - an account imported from another tool, when the provider already has one.
 
-Turn standby off in **Settings > Models & providers** for your own accounts. For a variable,
+Turn standby off in **Settings › Models and providers** for your own accounts. For a variable,
 declare it as an account in `antre.toml`.
 
 ## Choosing an account
@@ -140,10 +140,10 @@ declare it as an account in `antre.toml`.
 | A conversation | The account button next to the model picker (on a phone, in the message settings), or `/model openai::gpt-5.6-sol work`; `/model auto-account` goes back to Automatic |
 | An agent | Its settings, or `account` and `compaction_account` in its preset |
 | A scheduled task, a webhook | Its form |
-| The heartbeat | **Settings > Heartbeat**, or `account` in `[heartbeat]` |
+| The heartbeat | **Settings › Heartbeat**, or `account` in `[heartbeat]` |
 | A channel | Its settings |
 | A fallback model | `{ model = "...", account = "..." }` in [`[failover]`](rate-limits.md#fallback-models) |
-| Compaction | **Settings > Memory**, or `compaction_account` in `[auxiliary]` |
+| Compaction | **Settings › Memory**, or `compaction_account` in `[auxiliary]` |
 
 The web UI offers the choice when the provider has several accounts.
 
@@ -207,11 +207,11 @@ The vault encrypts every variable saved in the settings, whatever
 concerns an account of `antre.toml` whose `${NAME}` is saved there. To avoid it, do
 one of these:
 
-- add the key as an account in **Settings > Models & providers**, and delete the variable;
+- add the key as an account in **Settings › Models and providers**, and delete the variable;
 - set the variable in the environment of the server, or in `[env]`;
 - let the server [unlock its vault by itself](vault.md#unattended-auto-unseal).
 
-A readable key says so in **Settings > Models & providers**. `antre.db` can be read by its
+A readable key says so in **Settings › Models and providers**. `antre.db` can be read by its
 owner only.
 
 ## Coming from an earlier version
@@ -223,12 +223,12 @@ logins of MCP servers in `oauth_tokens.json`.
 
 Before changing a file, Antre copies it next to the original, as
 `provider_keys.json.pre-accounts.bak`. **These copies hold your keys in clear.**
-Once your accounts work, delete them from **Settings > Models & providers** or by hand;
+Once your accounts work, delete them from **Settings › Models and providers** or by hand;
 `antre doctor` mentions them until then. To go back to an earlier version, put them
 back under their original name: accounts added since then are not in them.
 
 If the keys must be encrypted and the vault is locked, the files stay as they
-are and the move happens when you unlock it. **Settings > Models & providers** tells you when
+are and the move happens when you unlock it. **Settings › Models and providers** tells you when
 keys wait for the vault, and when they could not be moved, with the reason.
 
 ### Moving from `api_key`

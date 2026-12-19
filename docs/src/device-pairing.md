@@ -1,29 +1,29 @@
 # Device Pairing
 
-Sign a phone, the desktop shell or another browser in without typing your
-password on it. A device that is already signed in vouches for the new one
+Log in on a phone, the desktop shell or another browser without typing your
+password on it. A device that is already logged in vouches for the new one
 with a short code, in either direction:
 
-- **Connect a device**: the signed-in device shows a code and a QR code. The
-  new device scans the QR code, or opens the sign-in page, chooses
+- **Connect a device**: the logged-in device shows a code and a QR code. The
+  new device scans the QR code, or opens the login page, chooses
   **Connect this device without a password** and types the code.
 - **Approve a device**: the new device shows its own code and QR code. The
-  signed-in device scans it (the QR code opens Settings → Devices with the
+  logged-in device scans it (the QR code opens Settings › Devices with the
   code filled in) or types the code, checks the device's name and address,
   and approves.
 
 Either way the new device gets an ordinary browser session, named after the
-device. **Settings → Devices** lists every signed-in session and signs any of
+device. **Settings › Devices** lists every session and logs any of
 them out.
 
-Pairing needs a password or a passkey to be set: before that, sign-in is not
+Pairing needs a password or a passkey to be set: before that, login is not
 required and there is nothing to pair.
 
-## Connect a device (the signed-in device shows the code)
+## Connect a device (the logged-in device shows the code)
 
 ```mermaid
 sequenceDiagram
-    participant Old as Signed-in device
+    participant Old as Logged-in device
     participant D as Daemon
     participant New as New device
     Old->>D: POST /api/auth/pairing/offers {base_url}
@@ -42,7 +42,7 @@ sequenceDiagram
 sequenceDiagram
     participant New as New device
     participant D as Daemon
-    participant Old as Signed-in device
+    participant Old as Logged-in device
     New->>D: POST /api/auth/pairing/requests {device_name, device_kind, base_url}
     D-->>New: code, poll_token, QR code of /settings/devices?approve=code
     loop every 2 s
@@ -62,11 +62,11 @@ sequenceDiagram
 | Rule | Value |
 |------|-------|
 | Code format | 8 characters, Crockford base32 (no I, L, O, U), shown as `XXXX-XXXX`; case, dashes and spaces are ignored when typed |
-| Lifetime of a code shown by a signed-in device | 3 minutes |
+| Lifetime of a code shown by a logged-in device | 3 minutes |
 | Lifetime of a code shown by a new device | 5 minutes |
 | Uses | One. A used, cancelled or expired code is refused |
 | Wrong codes | Count against the login rate limit of the address (same lockout as wrong passwords) |
-| Wrong codes from all addresses together | After 20 while codes are pending, every pending code shown by signed-in devices is cancelled |
+| Wrong codes from all addresses together | After 20 while codes are pending, every pending code shown by logged-in devices is cancelled |
 | Codes waiting for approval | At most 3 per address and 32 in all |
 | Session ticket after a successful pairing | Single use, 60 seconds |
 
@@ -86,20 +86,20 @@ The QR code points at the address the page was loaded from
 (`window.location.origin`, sent as `base_url`), so it works through a
 reverse proxy, Tailscale Serve or a public domain as long as the new device
 can reach that address. Client addresses for rate limits come from the proxy
-headers when `behind_proxy` is set, as for password sign-in.
+headers when `behind_proxy` is set, as for a password login.
 
-## Signed-in devices
+## Logged-in devices
 
-**Settings → Devices** lists the active browser sessions with their name,
-kind (desktop, mobile, browser), when they signed in and when they last
-connected. Sessions from a password or passkey sign-in show as "Browser
-session". **Sign out** deletes the session and closes its open WebSocket
-connections at once; signing out the current device returns it to the
-sign-in page.
+**Settings › Devices** lists the active browser sessions with their name,
+kind (desktop, mobile, browser), when they logged in and when they last
+connected. Sessions from a password or passkey login show as "Browser
+session". **Log out** deletes the session and closes its open WebSocket
+connections at once; logging out the current device returns it to the
+login page.
 
 At most 20 sessions are kept. When a new one would exceed that, unnamed
 sessions go first, oldest first, so paired devices are not pushed out by
-repeated browser sign-ins. Sessions last 30 days, then the device pairs again.
+repeated browser logins. Sessions last 30 days, then the device pairs again.
 
 | Operation | Endpoint | Auth required |
 |-----------|----------|---------------|
@@ -116,7 +116,7 @@ repeated browser sign-ins. Sessions last 30 days, then the device pairs again.
 
 ## Desktop shell
 
-`antre-shell --remote https://host:port` opens the daemon's sign-in page
+`antre-shell --remote https://host:port` opens the daemon's login page
 with the pairing panel open and the session named "Antre desktop on
 macOS" (or Linux, Windows). An API key with `operator.admin` in
 `ANTRE_API_KEY` skips pairing; keep that for unattended clients (see
@@ -124,7 +124,7 @@ macOS" (or Linux, Windows). An API key with `operator.admin` in
 
 ## Accepted limits
 
-- Approving a device gives it full access, like a password sign-in. Approve
+- Approving a device gives it full access, like a password login. Approve
   only a device you are holding: someone could ask a user to approve a code
   shown on their own machine.
 - A paired session lasts 30 days and is not extended by use.

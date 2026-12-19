@@ -157,7 +157,7 @@ Rules:
 2. Granting requires the exact consent hash of the capability set being
    approved, so a client cannot approve something it did not show.
 3. Only a person in an interactive session can grant: a browser or app
-   session signed in with a password, a passkey or a paired device, or a
+   session logged in with a password, a passkey or a paired device, or a
    local (loopback) connection, holding `operator.admin`. API keys are
    refused even with `operator.admin` (`FORBIDDEN`, HTTP 403), and so are the
    agent, channels and schedules. A script can install a mod, but a person
@@ -263,7 +263,7 @@ Installs come from a folder on the gateway host. The folder is copied into a
 content-addressed store under `<data_dir>/mods/store/`; symlinks, special
 files and oversized packages are rejected, and validation runs on the copy.
 
-The **Settings → Mods** page lists installed mods with their status, trust
+The **Settings › Mods** page lists installed mods with their status, trust
 tier, signature, dependencies and errors, installs from a folder or from the
 registry, reviews capabilities with their risk (high and critical ones
 stand out; each can be unticked), toggles mods on and off, edits their
@@ -309,7 +309,7 @@ just mod-demo
 
 Then call `mods.install` with the printed path, read `consent.consent_hash`
 and the listed capabilities from the result, and call `mods.grant` with that
-hash and `enable: true` from a signed-in session (the web UI's RPC client,
+hash and `enable: true` from a logged-in session (the web UI's RPC client,
 or the CLI on the same machine), not with an API key.
 
 ## Claude Code plugins

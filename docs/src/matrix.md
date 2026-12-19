@@ -36,7 +36,7 @@ password auth.
 
 | Area | Status | Notes |
 |------|--------|-------|
-| Web UI setup and editing | Supported | Add, edit, remove, and retry Matrix channels from **Settings -> Channels** |
+| Web UI setup and editing | Supported | Add, edit, remove, and retry Matrix channels from **Settings › Channels** |
 | Direct messages and rooms | Supported | DM policy, room policy, allowlists, mention gating, and auto-join |
 | End-to-end encrypted chats | Supported with password auth | Antre creates and persists its own Matrix device and crypto state |
 | Device verification | Supported | Antre accepts Element verification and you confirm with `verify yes`, `verify no`, `verify show`, or `verify cancel` |
@@ -207,15 +207,15 @@ In this mode Antre will:
 - create or restore its own Matrix device
 - bootstrap or recover secret storage and cross-signing when possible
 - self-sign the Antre device after takeover succeeds
-- show encryption ownership status directly in **Settings -> Channels**
+- show encryption ownership status directly in **Settings › Channels**
 
 For fresh bot accounts, this is usually automatic.
 
 For older accounts with pre-existing Matrix crypto state, Matrix may require one
 browser approval before Antre is allowed to reset and take over cross-signing.
-When that happens, the Channels page shows:
+When that happens, the channel shows:
 
-- an **Open the approval page** button, with the account to be signed in to
+- an **Open the approval page** button, with the account to be logged in to
 - a **Check again** button for after you finish the reset in the browser
 
 ### `user_managed`
@@ -233,7 +233,7 @@ account in your own Matrix app.
 Matrix can be configured either:
 
 - manually in `antre.toml`
-- through the web UI in **Settings -> Channels**
+- through the web UI in **Settings › Channels**
 
 Web UI channel accounts are stored in the internal `channels` table in `data_dir()/antre.db`. They are not written back into `antre.toml`. If you need a Matrix setting that does not have a dedicated field yet, use the advanced JSON config editor in the channel form.
 
@@ -318,7 +318,7 @@ When you add Matrix through the web UI:
 - the saved account lives in `data_dir()/antre.db`, not in `antre.toml`
 - the web UI defaults to password auth because encrypted Matrix chats require it
 - password-based channels default to **Let Antre own this Matrix account**
-- Matrix channels can be added, edited, removed, and retried entirely from **Settings -> Channels**
+- Matrix channels can be added, edited, removed, and retried entirely from **Settings › Channels**
 - access-token auth is for plain Matrix traffic only, because Antre cannot import the existing device's private E2EE keys from an access token
 - if you switch a channel to user-managed mode, the Channels page shows the homeserver, user ID, device ID, and device name you need to open that bot account in Element
 - if an older Matrix account needs one external approval before takeover, the channel card shows an approval link plus a retry action so you do not need to rebuild the channel config manually
@@ -455,7 +455,7 @@ can self-approve:
 
 1. User sends a DM to the bot
 2. Antre generates a 6-digit OTP challenge
-3. The code appears in the web UI under **Channels > Senders**
+3. The code appears in **Settings › Channels › Senders**
 4. The bot owner shares the code out-of-band
 5. User replies with the code in Matrix
 6. On success, the sender is approved
@@ -502,7 +502,7 @@ seconds.
 
 - This means Antre connected, but Matrix wants one explicit browser approval before cross-signing can be reset for this older account
 - Use the **Open the approval page** button in the Matrix channel card
-- Make sure the browser page is signed into that exact Matrix account, not your personal one
+- Make sure the browser page is logged in to that exact Matrix account, not your personal one
 - After approving the reset, use the **Check again** button in the same channel card so Antre can finish ownership bootstrap
 - Until that finishes, the bot may still chat, but the device can remain `unverified`
 
@@ -524,4 +524,4 @@ seconds.
 
 - Check `dm_policy`
 - Check `user_allowlist`
-- If OTP is enabled, look in **Channels > Senders** for a pending challenge
+- If OTP is enabled, look in **Settings › Channels › Senders** for a pending challenge

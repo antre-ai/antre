@@ -157,7 +157,7 @@ sudo journalctl -u antre -f
 
 ## Connecting channels
 
-Once Antre is running, add messaging channels from Settings > Channels in
+Once Antre is running, add messaging channels from Settings › Channels in
 the web UI. Each channel has its own setup flow:
 
 | Channel | What you need |

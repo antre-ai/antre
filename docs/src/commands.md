@@ -131,8 +131,8 @@ quotas and rate limits providers reported (for example a 5-hour subscription
 window) and when each resets, on its own line for each
 [account](provider-accounts.md). Limits are learnt from provider errors and
 kept until they reset; those of an account survive a restart. A refused key or
-a billing problem is not a limit: it shows on the account in **Settings >
-Models & providers**.
+a billing problem is not a limit: it shows on the account in **Settings ›
+Models and providers**.
 
 ### /model
 
@@ -185,7 +185,7 @@ counts (input/output), errors, tool executions, and per-provider breakdowns.
 ```
 
 In the web UI, `/insights` renders a formatted markdown table inline. The same
-data is available as a dashboard in **Monitoring > Insights** tab, and via the
+data is available as a dashboard in **Settings › Monitoring › Insights**, and via the
 REST API at `GET /api/metrics/insights?days=N`.
 
 ### /steer

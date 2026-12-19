@@ -51,7 +51,7 @@ leaves the key's section. The session list returns the creating key as
 
 ## Enable it and create a key
 
-1. **Settings → OpenAI-compatible API**: tick *Serve the /v1 endpoints* and save. Or in
+1. **Settings › OpenAI-compatible API**: tick *Serve the /v1 endpoints* and save. Or in
    `antre.toml`:
 
    ```toml
@@ -67,7 +67,7 @@ leaves the key's section. The session list returns the creating key as
 
 Keys made here only work on `/v1`. They are refused by the rest of Antre
 (`/api/*`, the WebSocket, GraphQL), and operator API keys from
-*Settings → Security* are refused by `/v1`. Every `/v1` request needs a key,
+*Settings › Authentication* are refused by `/v1`. Every `/v1` request needs a key,
 including from localhost and when Antre's own authentication is off.
 
 ## Examples
@@ -127,7 +127,7 @@ const reply = await client.chat.completions.create({
 console.log(reply.choices[0].message.content);
 ```
 
-Use your gateway's URL and port; *Settings → OpenAI-compatible API* shows the base URL.
+Use your gateway's URL and port; *Settings › OpenAI-compatible API* shows the base URL.
 
 ## Configuration
 
@@ -153,8 +153,8 @@ All settings apply to the next request, without a restart.
 
 - Each key may make `requests_per_minute` requests per minute; beyond that the
   API answers `429` with a `Retry-After` header.
-- Requests, errors and tokens are counted per key, model and day. *Settings →
-  OpenAI API* shows the last 30 days for each key. Requests refused before a
+- Requests, errors and tokens are counted per key, model and day. *Settings ›
+  OpenAI-compatible API* shows the last 30 days for each key. Requests refused before a
   model ran (unknown model, malformed body) count as `(rejected)`.
 - Errors use the OpenAI shape, `{"error": {"message", "type", "param",
   "code"}}`: `401 invalid_api_key`, `404 model_not_found` (also for a model the

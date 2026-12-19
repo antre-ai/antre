@@ -132,8 +132,8 @@ Restrict group/channel access and DM access as well as tool policies before
 enabling them; without restrictive policies, every tool allowed by the remaining
 layers becomes available.
 
-For UI-managed accounts, set these fields through Advanced Config JSON in
-**Settings > Channels**. Channel settings are stored in `data_dir()/antre.db`,
+For UI-managed accounts, set these fields in the **Advanced config JSON** of the account, in
+**Settings › Channels**. Channel settings are stored in `data_dir()/antre.db`,
 not written back to `antre.toml`. Database-backed `tools.groups` policies are
 not currently part of runtime policy resolution, so use a restrictive global
 or provider policy before lifting the ceiling. See

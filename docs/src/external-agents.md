@@ -156,7 +156,7 @@ COPILOT_AGENT_MODE = "workspace"
 
 ## Add any ACP agent from the web UI
 
-**Settings → Agents → Coding agents** lists every built-in agent with its install state and any ACP agent you added. **Add ACP agent** takes a name, the launch command (an absolute path or a name on `$PATH`) and its arguments, one per line. Antre saves the entry in `antre.toml`:
+**Settings › Agents › Coding agents** lists every built-in agent with its install state and any ACP agent you added. **Add ACP agent** takes a name, the launch command (an absolute path or a name on `$PATH`) and its arguments, one per line. Antre saves the entry in `antre.toml`:
 
 ```toml
 [external_agents.custom.my-agent]
@@ -189,7 +189,7 @@ binary = "codex"
 
 ## Start, resume and filter agent sessions
 
-From **Settings → Agents → Coding agents**:
+From **Settings › Agents › Coding agents**:
 
 - **New session** opens a chat bound to that agent.
 - **Resume…**, in the menu of the row, asks the agent for its earlier sessions (ACP `session/list`). Picking one opens a new chat bound to it: Antre loads it with `session/load`, copies the turns the agent replays into the chat (only when the chat is empty), and the agent continues from there. Agents that do not advertise `loadSession` or a session list show an explanation instead.
