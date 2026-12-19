@@ -1,4 +1,5 @@
 import type { VNode } from "preact";
+import { tipAttributes } from "../../../components/ui/Tooltip";
 import { useTranslation } from "../../../i18n";
 import type { Change } from "./git/api";
 
@@ -20,7 +21,7 @@ export function ChangeMark({ change }: { change: MarkedChange }): VNode {
 	const { t } = useTranslation("git");
 	const word = t(change === "untracked" ? "untracked" : `change_${change}`);
 	return (
-		<span className={`change-mark change-mark--${change}`} title={word}>
+		<span className={`change-mark change-mark--${change}`} {...tipAttributes(word, word)}>
 			<span aria-hidden="true">{LETTERS[change]}</span>
 			<span className="sr-only">{word}</span>
 		</span>

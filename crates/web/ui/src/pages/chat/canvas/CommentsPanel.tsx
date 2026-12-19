@@ -8,6 +8,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { List, ListRow } from "../../../components/ui/List";
 import { Notice } from "../../../components/ui/Notice";
 import { TextAreaField } from "../../../components/ui/Textarea";
+import { tipAttributes } from "../../../components/ui/Tooltip";
 import { confirmAction } from "../../../confirm";
 import { t as translate, useTranslation } from "../../../i18n";
 import { activeSessionKey } from "../../../stores/session-store";
@@ -100,7 +101,9 @@ function PendingCommentForm({ element, onLeave }: { element: PickedElement; onLe
 				<TextAreaField
 					// Not when the form comes back with its tab, which has the focus.
 					focusOnMount={draft === undefined}
-					label={<span title={elementLabel(element)}>{t("commentOn", { element: elementPhrase(element) })}</span>}
+					label={
+						<span {...tipAttributes(elementLabel(element))}>{t("commentOn", { element: elementPhrase(element) })}</span>
+					}
 					placeholder={t("commentPlaceholder")}
 					value={body}
 					maxLength={2000}
@@ -174,7 +177,7 @@ function CommentPlace({ comment, number, onShow }: { comment: DesignComment; num
 	if (!name) return null;
 	const place = text ? t("quoted", { text: name }) : name;
 	return (
-		<span title={elementLabel({ mid, selector })}>
+		<span {...tipAttributes(elementLabel({ mid, selector }))}>
 			<Button
 				variant="link"
 				longLabel="wrap"

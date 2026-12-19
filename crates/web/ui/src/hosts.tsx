@@ -1,7 +1,8 @@
-// What draws over a page and is asked for from anywhere: questions, toasts, menus.
+// What draws over a page and is asked for from anywhere: questions, toasts, menus, tooltips.
 
 import { render } from "preact";
 import { mountContextMenuHost } from "./components/ui/Menu";
+import { TooltipHost } from "./components/ui/Tooltip";
 import { ConfirmHost } from "./confirm";
 import { ToastHost } from "./ui";
 
@@ -14,6 +15,7 @@ export function mountHosts(): void {
 		<>
 			<ConfirmHost />
 			<ToastHost />
+			<TooltipHost />
 		</>,
 		root,
 	);

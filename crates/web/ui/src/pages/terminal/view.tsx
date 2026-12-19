@@ -10,6 +10,7 @@ import { Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { Select } from "../../components/ui/Select";
 import { TabBar } from "../../components/ui/Tabs";
+import { tipAttributes } from "../../components/ui/Tooltip";
 import { t } from "../../i18n";
 
 export interface WindowInfo {
@@ -112,7 +113,7 @@ function ShellActions({ sendControl }: Pick<TerminalActions, "sendControl">): VN
 		<>
 			<span
 				id="terminalSize"
-				title={t("settings:terminal.sizeTitle")}
+				{...tipAttributes(t("settings:terminal.sizeTitle"))}
 				className="font-code text-xs text-ink-muted tabular-nums"
 			>
 				{known ? `${cols}\u00d7${rows}` : "\u2014\u00d7\u2014"}

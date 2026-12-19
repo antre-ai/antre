@@ -13,6 +13,7 @@ import { IconButton } from "../../../../components/ui/IconButton";
 import { Input } from "../../../../components/ui/Input";
 import { Notice } from "../../../../components/ui/Notice";
 import { EmptyState, Loading } from "../../../../components/ui/States";
+import { tipAttributes } from "../../../../components/ui/Tooltip";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
 import { wsUrl } from "../composer";
@@ -226,7 +227,7 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 							{isNarrow ? null : addressField}
 						</>
 					) : (
-						<span className="side-browser__address truncate" title={location.url || undefined}>
+						<span className="side-browser__address truncate" {...tipAttributes(location.url, location.url)}>
 							{location.url || t("browserView")}
 						</span>
 					)}

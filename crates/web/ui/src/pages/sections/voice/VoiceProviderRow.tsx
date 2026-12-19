@@ -6,7 +6,6 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { ListRow } from "../../../components/ui/List";
 import { FormMessage } from "../../../components/ui/Notice";
 import { Loading } from "../../../components/ui/States";
-import { tipAttributes } from "../../../components/ui/Tooltip";
 import { t } from "../../../i18n";
 import { voiceProviderDescription, voiceProviderStatus } from "../../../voice-provider-text";
 import type { VoiceDirection, VoiceProviderData, VoiceTesting, VoiceTestResult } from "./types";
@@ -101,7 +100,7 @@ function TestButton({ type, testing, onTest }: Pick<VoiceProviderRowProps, "type
 			icon={recording ? "stop" : undefined}
 			busy={!!testing && !recording}
 			onClick={onTest}
-			{...tipAttributes(t(type === "tts" ? "settings:voice.testVoiceOutput" : "settings:voice.testVoiceInput"))}
+			title={t(type === "tts" ? "settings:voice.testVoiceOutput" : "settings:voice.testVoiceInput")}
 		>
 			{t(label)}
 		</Button>

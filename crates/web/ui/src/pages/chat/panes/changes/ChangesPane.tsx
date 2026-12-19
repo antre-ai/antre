@@ -11,6 +11,7 @@ import { PathText } from "../../../../components/ui/PathText";
 import { Segmented } from "../../../../components/ui/Segmented";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import { Textarea } from "../../../../components/ui/Textarea";
+import { tipAttributes } from "../../../../components/ui/Tooltip";
 import { confirmAction } from "../../../../confirm";
 import type { PaneContext } from "../../../../contrib/panes";
 import { onEvent } from "../../../../events";
@@ -89,8 +90,6 @@ interface CommentFormProps {
 function CommentForm({ label, text, onText, onSave, onCancel }: CommentFormProps) {
 	const { t } = useTranslation("panes");
 	const form = useRef<HTMLFormElement>(null);
-	// Not `autofocus`: the browser follows it once per page.
-	useLayoutEffect(() => form.current?.querySelector("textarea")?.focus(), []);
 	const close = (act: () => void) => {
 		lineButton(form.current)?.focus();
 		act();
@@ -110,6 +109,7 @@ function CommentForm({ label, text, onText, onSave, onCancel }: CommentFormProps
 			<Textarea
 				aria-label={label}
 				placeholder={t("commentPlaceholder")}
+				focusOnMount
 				value={text}
 				rows={2}
 				onInput={onText}
@@ -189,7 +189,7 @@ function DiffView({ sessionKey, file, diff, onWriting }: DiffViewProps) {
 			className="side-diff__comment"
 			data-place={placeKey(placeOf(line))}
 			aria-label={commentLabel(line)}
-			title={commentLabel(line)}
+			{...tipAttributes(commentLabel(line), commentLabel(line))}
 			onClick={() => startDraft(line)}
 		>
 			{placeOf(line).line}
@@ -487,6 +487,7 @@ export function ChangesPane({ sessionKey, visible }: PaneContext) {
 		setBusy(false);
 	};
 	const count = mode === "session" ? (changes.files?.length ?? 0) : 0;
+	const changed = t("panes:changedFiles", { count });
 
 	return (
 		<div className="side-pane">
@@ -502,8 +503,8 @@ export function ChangesPane({ sessionKey, visible }: PaneContext) {
 					]}
 				/>
 				{count > 0 ? (
-					<span className="side-pane__title" title={t("panes:changedFiles", { count })}>
-						{t("panes:changedFiles", { count })}
+					<span className="side-pane__title" {...tipAttributes(changed, changed)}>
+						{changed}
 					</span>
 				) : null}
 				<IconButton

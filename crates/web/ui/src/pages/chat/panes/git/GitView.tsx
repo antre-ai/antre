@@ -14,6 +14,7 @@ import { Notice } from "../../../../components/ui/Notice";
 import { PathText } from "../../../../components/ui/PathText";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import { TextAreaField } from "../../../../components/ui/Textarea";
+import { tipAttributes } from "../../../../components/ui/Tooltip";
 import { confirmAction } from "../../../../confirm";
 import { useTranslation } from "../../../../i18n";
 import { showToast } from "../../../../ui";
@@ -324,16 +325,19 @@ function BranchBar({ sessionKey, repo, step }: StepProps) {
 	return (
 		<div className="git-branch">
 			<div className="git-branch__state">
-				<span className="git-branch__name" title={repo.root}>
+				<span
+					className="git-branch__name"
+					{...tipAttributes(repo.branch ? `${repo.branch} \u00b7 ${repo.root}` : repo.root)}
+				>
 					<Icon name="branch" size="sm" />
-					{repo.branch ? <PathText path={repo.branch} /> : t("detached")}
+					<span className="truncate">{repo.branch || t("detached")}</span>
 				</span>
 				{repo.worktree ? (
 					<Badge size="sm" outline>
 						{t("worktree")}
 					</Badge>
 				) : null}
-				<span className="git-branch__sync" title={repo.upstream ?? undefined}>
+				<span className="git-branch__sync" {...tipAttributes(repo.upstream ?? undefined)}>
 					{syncText(repo, t)}
 				</span>
 			</div>

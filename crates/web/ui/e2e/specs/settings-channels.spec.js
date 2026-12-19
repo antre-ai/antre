@@ -133,7 +133,7 @@ test.describe("Settings channels", () => {
 		await expect(storage).toBeHidden();
 		await page.getByText("Where channels are stored", { exact: true }).click();
 		await expect(storage).toBeVisible();
-		await expect(page.getByTitle(/^.+antre\.db$/)).toBeVisible();
+		await expect(page.getByText(/\/antre\.db$/)).toBeVisible();
 
 		const addButton = page.getByRole("button", { name: "Connect Matrix", exact: true });
 		await expect(addButton).toBeVisible();

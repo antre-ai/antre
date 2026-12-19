@@ -76,8 +76,9 @@ export function TooltipHost(): VNode | null {
 		// Only what moves the control: a chat that is being written scrolls all the time.
 		const onScroll = (event: Event): void => {
 			if (!(shown && (event.target as Node).contains(shown))) return;
-			// The Tab key scrolls to a control out of sight: its tip then follows it.
-			if (shown.matches(":focus-visible") && isOnScreen(shown)) show(shown);
+			// The Tab key scrolls to a control out of sight, and a tap may come while the page still moves: the tip
+			// follows its control.
+			if (shown.matches(":focus") && isOnScreen(shown)) show(shown);
 			else hide();
 		};
 		const onPointerOver = (event: PointerEvent): void => {

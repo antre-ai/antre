@@ -12,6 +12,7 @@ import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { TextAreaField } from "../../components/ui/Textarea";
+import { tipAttributes } from "../../components/ui/Tooltip";
 import { confirmAction } from "../../confirm";
 import { formatBytes, formatDateTime, formatNumber } from "../../format";
 import { t } from "../../i18n";
@@ -165,7 +166,7 @@ function ContainerRow({ container }: { container: ContainerInfo }): VNode {
 		<ListRow
 			leading="box"
 			title={
-				<span className="font-code" title={container.name}>
+				<span className="font-code" {...tipAttributes(container.name)}>
 					{truncateContainerName(container.name)}
 				</span>
 			}
@@ -177,7 +178,7 @@ function ContainerRow({ container }: { container: ContainerInfo }): VNode {
 			meta={
 				<div className="flex flex-wrap gap-x-3 gap-y-1">
 					<span>{ENGINE_NAMES[container.backend] ?? container.backend}</span>
-					<span className="font-code" title={container.image}>
+					<span className="font-code" {...tipAttributes(container.image)}>
 						{truncateHash(container.image)}
 					</span>
 					{container.cpus ? <span>{formatNumber(container.cpus)} CPU</span> : null}
@@ -334,7 +335,7 @@ function ImageRow({ image }: { image: CachedImage }): VNode {
 		<ListRow
 			leading="layers"
 			title={
-				<span className="font-code" title={image.tag}>
+				<span className="font-code" {...tipAttributes(image.tag)}>
 					{truncateHash(image.tag)}
 				</span>
 			}

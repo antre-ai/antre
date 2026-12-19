@@ -43,13 +43,13 @@ test.describe("Sandboxes page – Image tag truncation", () => {
 
 		// The displayed text should be truncated (first 6 + … + last 6 of hash)
 		const truncated = `antre-sandbox:${longHash.slice(0, 6)}\u2026${longHash.slice(-6)}`;
-		// Full tag should be in the title attribute for hover
-		const tagSpan = page.getByTitle(fullTag, { exact: true });
+		const tagSpan = page.getByText(truncated, { exact: true });
 		await expect(tagSpan).toBeVisible();
-		await expect(tagSpan).toHaveText(truncated);
 
-		// The full untruncated tag should NOT appear as visible text
-		await expect(page.getByText(fullTag, { exact: true })).not.toBeVisible();
+		// The full untruncated tag should NOT appear as visible text, but in the tooltip
+		await expect(page.getByText(fullTag, { exact: true })).toHaveCount(0);
+		await tagSpan.hover();
+		await expect(page.getByRole("tooltip")).toHaveText(fullTag);
 
 		expect(pageErrors).toEqual([]);
 	});

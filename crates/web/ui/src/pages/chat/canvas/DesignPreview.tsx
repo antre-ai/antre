@@ -14,6 +14,7 @@ import { Notice } from "../../../components/ui/Notice";
 import { Segmented } from "../../../components/ui/Segmented";
 import { Select } from "../../../components/ui/Select";
 import { Loading } from "../../../components/ui/States";
+import { tipAttributes } from "../../../components/ui/Tooltip";
 import { isTouch } from "../../../components/ui/viewport";
 import { formatPercent } from "../../../format";
 import { useTranslation } from "../../../i18n";
@@ -390,7 +391,11 @@ export function DesignPreview() {
 							}))}
 						/>
 						{fit.scale < 1 ? (
-							<span className="an-type-caption text-ink-muted" title={atScale} data-testid="canvas-scale">
+							<span
+								className="an-type-caption text-ink-muted"
+								{...tipAttributes(atScale, atScale)}
+								data-testid="canvas-scale"
+							>
 								<span className="sr-only">{atScale}</span>
 								<span aria-hidden="true">{formatPercent(fit.scale)}</span>
 							</span>
