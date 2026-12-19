@@ -355,9 +355,8 @@ export default {
 		unavailable: "indisponible",
 		error: "échec de la requête",
 		refused: "{{provider}} a refusé : {{reason}}.",
-		trying: "Essai avec {{provider}} ({{refused}} fournisseurs sur {{total}} ont refusé).",
+		trying: "Essai avec {{provider}} ({{refused}} refus sur {{total}} fournisseurs).",
 		noneLeft: "Aucun autre fournisseur à essayer.",
-		thinking: "Essai avec {{provider}}… ({{refused}} sur {{total}} ont refusé)",
 		laneRecovered:
 			"Cette conversation était bloquée sans réponse en cours. Elle est de nouveau libre ; les messages en attente partent maintenant.",
 	},
@@ -406,7 +405,7 @@ export default {
 		keepFilesMeta: "Seule la conversation change",
 		switch: "Changer",
 		confirmFiles:
-			"Changer de version peut remettre les fichiers modifiés par l'agent dans cette version. Vos autres modifications de ces fichiers seraient perdues.",
+			"Changer de version peut remettre les fichiers modifiés par l’agent dans cette version. Vos autres modifications de ces fichiers seraient perdues.",
 		restoreFiles: "Remettre les fichiers",
 		keepFiles: "Garder les fichiers tels quels",
 		label: "Versions de ce message",
@@ -708,8 +707,8 @@ export default {
 		card: {
 			title: "Sous-agent",
 			result: "Résultat",
-			toolCalls_one: "{{count}} appel d'outil",
-			toolCalls_other: "{{count}} appels d'outils",
+			toolCalls_one: "{{count}} appel d’outil",
+			toolCalls_other: "{{count}} appels d’outils",
 		},
 	},
 	goal: {
@@ -754,11 +753,11 @@ export default {
 		},
 		marker: {
 			started: "Objectif lancé",
-			continued: "L'objectif continue",
+			continued: "L’objectif continue",
 			next: "Ensuite : {{step}}",
 			failedCheck: "{{command}} a échoué",
 			why: "Dernière vérification : {{reason}}",
-			sent: "Message envoyé à l'agent",
+			sent: "Message envoyé à l’agent",
 		},
 	},
 	width: {
@@ -1103,7 +1102,7 @@ export default {
 		reconnecting: "Déconnecté, reconnexion…",
 	},
 	handlers: {
-		rateLimitedRetry: "Limite de débit atteinte chez le fournisseur, nouvel essai dans {{seconds}} s…",
-		tempIssueRetry: "Problème temporaire chez le fournisseur, nouvel essai dans {{seconds}} s…",
+		rateLimitedRetry: "Limite de débit atteinte chez le fournisseur, nouvel essai dans {{seconds}} s",
+		tempIssueRetry: "Problème temporaire chez le fournisseur, nouvel essai dans {{seconds}} s",
 	},
 };

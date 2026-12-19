@@ -208,14 +208,15 @@ function TurnFooterRow({ item }: { item: ToolItem | undefined }) {
 	);
 }
 
-/** "Ran 4 commands, Sent a message to the agent", in the order the calls ran. */
+/** "Ran 4 commands, sent a message to the agent", in the order the calls ran. */
 function groupSummary(items: ToolItem[]): string {
 	const counts = new Map<ToolActivity, number>();
 	for (const item of items) {
 		const activity = toolActivity(item);
 		counts.set(activity, (counts.get(activity) || 0) + 1);
 	}
-	return [...counts.entries()].map(([activity, count]) => t(`chat:tools.done_${activity}`, { count })).join(", ");
+	const parts = [...counts.entries()].map(([activity, count]) => t(`chat:tools.done_${activity}`, { count }));
+	return parts.map((part, index) => (index === 0 ? part : part.charAt(0).toLowerCase() + part.slice(1))).join(", ");
 }
 
 interface ToolGroupProps {
@@ -238,6 +239,7 @@ export function ToolGroup({ items, sessionKey }: ToolGroupProps) {
 			<Button
 				variant="ghost"
 				size="sm"
+				longLabel="wrap"
 				className="tool-group-header"
 				aria-expanded={expanded}
 				onClick={() => setOpen(!expanded)}

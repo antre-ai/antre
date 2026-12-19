@@ -312,8 +312,8 @@ show_settings_hint = true           # Show "Change chat.compaction.mode in antre
 
 ### Hiding the settings hint
 
-By default, every compaction notice (web UI compact card and channel
-messages) includes a short footer pointing at the config key:
+By default, every compaction notice (the opened divider in the web UI, and
+channel messages) includes a short footer pointing at the config key:
 
 > *Change `chat.compaction.mode` in `antre.toml` (or the web UI settings
 > panel) to pick a different compaction strategy.*
@@ -414,7 +414,7 @@ during a turn, and the summary prepared in the background all choose the same
 way. Changing the model or the instructions discards a summary already
 prepared: the next compaction writes a new one.
 
-The compact card in the web UI and the channel notice name the model that
+The opened divider in the web UI and the channel notice name the model that
 wrote the summary, which is a failover model when the chosen one refused.
 
 The chosen model may have a smaller window than the session's. A conversation
@@ -445,7 +445,7 @@ memory turn before it, go through the provider failover chain
 the next one. When every provider fails, or none is available, compaction
 still happens: `structured` keeps head and tail with a local summary
 (`recency_preserving`), `llm_replace` falls back to `deterministic`. The
-compact card in the web UI and the channel notice say which model call
+opened divider in the web UI and the channel notice say which model call
 failed and why, so a dead summary provider never leaves a session growing
 unnoticed. The next turn checks the trigger again.
 

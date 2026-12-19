@@ -118,7 +118,7 @@ export function StatusLine() {
 	return (
 		<div
 			ref={rootRef}
-			className="status-line font-code text-xs text-ink-muted whitespace-pre overflow-x-auto px-3 pb-1"
+			className="status-line mx-auto w-full max-w-(--thread-width) font-code text-xs text-ink-muted whitespace-pre overflow-x-auto px-3 pb-1"
 			data-testid="status-line"
 			aria-live="polite"
 		>

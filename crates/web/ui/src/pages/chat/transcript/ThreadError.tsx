@@ -49,16 +49,18 @@ function ContinueButton() {
 export function ThreadError({ item }: { item: ErrorItem }) {
 	const { t } = useTranslation("chat");
 	const { title, detail, provider, account, resetsAt, canContinue } = item;
+	const more = !!(detail || provider || resetsAt);
 	return (
 		<Notice
-			compact
+			// Continue stays beside the text, on a phone too.
+			compact={canContinue || !more}
 			tone="error"
 			title={title}
 			actions={canContinue ? <ContinueButton /> : undefined}
 			data-item-id={item.id}
 			data-testid="thread-error"
 		>
-			{detail || provider || resetsAt ? (
+			{more ? (
 				<>
 					{detail ? <div>{detail}</div> : null}
 					{provider ? (
@@ -84,7 +86,7 @@ interface ErrorLineProps {
 export function ErrorLine({ text, details, action, itemId }: ErrorLineProps) {
 	return (
 		<Notice
-			compact
+			compact={!details}
 			tone="error"
 			details={details}
 			actions={

@@ -294,7 +294,6 @@ export default {
 		refused: "{{provider}} 拒绝了请求：{{reason}}。",
 		trying: "正在尝试 {{provider}}（{{total}} 个提供商中已有 {{refused}} 个拒绝）。",
 		noneLeft: "没有其他可尝试的提供商。",
-		thinking: "正在尝试 {{provider}}…（{{total}} 个中 {{refused}} 个拒绝）",
 		laneRecovered: "此对话卡住了，但没有正在进行的回复。现已恢复，等待中的消息正在发送。",
 	},
 	edit: {
@@ -1090,7 +1089,7 @@ export default {
 		reconnecting: "已断开，正在重连…",
 	},
 	handlers: {
-		rateLimitedRetry: "被提供商限流，{{seconds}} 秒后重试…",
-		tempIssueRetry: "提供商暂时出现问题，{{seconds}} 秒后重试…",
+		rateLimitedRetry: "被提供商限流，{{seconds}} 秒后重试",
+		tempIssueRetry: "提供商暂时出现问题，{{seconds}} 秒后重试",
 	},
 };

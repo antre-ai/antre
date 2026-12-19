@@ -13,15 +13,11 @@ export type MessageRole = "user" | "assistant" | "system" | "busy" | "error";
 
 export function newMessagesButton(onClick: () => void): VNode {
 	return (
-		<Button
-			size="sm"
-			icon="chevron-down"
-			className="new-content-indicator"
-			onClick={onClick}
-			data-testid="new-messages"
-		>
-			{t("chat:ui.newMessages")}
-		</Button>
+		<div className="new-content-indicator">
+			<Button size="sm" icon="chevron-down" onClick={onClick} data-testid="new-messages">
+				{t("chat:ui.newMessages")}
+			</Button>
+		</div>
 	);
 }
 

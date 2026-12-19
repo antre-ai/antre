@@ -355,7 +355,6 @@ export default {
 		refused: "{{provider}} refused: {{reason}}.",
 		trying: "Trying {{provider}} ({{refused}} of {{total}} providers refused).",
 		noneLeft: "No other provider to try.",
-		thinking: "Trying {{provider}}… ({{refused}} of {{total}} refused)",
 		laneRecovered: "This chat was stuck with no reply running. It is free again; the waiting messages are sent now.",
 	},
 	edit: {
@@ -1038,9 +1037,9 @@ export default {
 		tokensUsed: "Tokens used",
 		tokensInOut: "{{total}} ({{input}} in + {{output}} out)",
 		noLlmCall: "0 (no LLM call)",
-		before: "Before compact",
+		before: "Before compaction",
 		contextUsage: "Context usage",
-		after: "After compact",
+		after: "After compaction",
 		oneSummary: "Summary + recent messages",
 		replaced: "Model continues from a summary; earlier messages stay visible",
 		headTail: "Start and end kept as is; the middle summarized",
@@ -1094,7 +1093,7 @@ export default {
 		reconnecting: "Disconnected, reconnecting…",
 	},
 	handlers: {
-		rateLimitedRetry: "Rate limited by the provider, retrying in {{seconds}} s…",
-		tempIssueRetry: "Temporary provider issue, retrying in {{seconds}} s…",
+		rateLimitedRetry: "Rate limited by the provider, retrying in {{seconds}} s",
+		tempIssueRetry: "Temporary provider issue, retrying in {{seconds}} s",
 	},
 };

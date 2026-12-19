@@ -3,8 +3,7 @@
 // When a provider refuses a request (quota used up, rate limit, no credit)
 // the failover chain moves to the next one. The server reports each refusal
 // as a `provider_failover` chat event; the chat shows it as a notice so a
-// reply that takes long is explained, and the thinking line says which
-// provider is tried next.
+// reply that takes long is explained.
 
 import { formatDate, formatTime } from "../../format";
 import { t } from "../../i18n";
@@ -81,15 +80,4 @@ export function failoverNoticeText(p: FailoverPayload): string {
 			})
 		: t("chat:providerStatus.noneLeft");
 	return `${refused} ${next}`;
-}
-
-/** The short line under the thinking indicator while the next provider answers. */
-export function failoverThinkingText(p: FailoverPayload): string {
-	return p.next
-		? t("chat:providerStatus.thinking", {
-				provider: providerWithAccount(p.next.provider, p.next.account),
-				refused: p.attempt ?? 1,
-				total: p.total ?? 1,
-			})
-		: t("chat:providerStatus.noneLeft");
 }

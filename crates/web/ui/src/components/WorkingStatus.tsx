@@ -46,7 +46,10 @@ export function WorkingStatus({ step }: WorkingStatusProps): VNode | null {
 	const awaited = awaitedFromUser(sessionKey);
 	if (awaited) {
 		return (
-			<span className="thread-working text-ink-muted" data-testid="working-status">
+			<span
+				className="thread-working inline-flex items-center gap-2 text-xs font-medium text-ink-muted"
+				data-testid="working-status"
+			>
 				<StatusDot />
 				<span role="status">{awaited}</span>
 			</span>

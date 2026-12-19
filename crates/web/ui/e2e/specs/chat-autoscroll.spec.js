@@ -1,23 +1,11 @@
 const { expect, test } = require("../base-test");
-const { createSession, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
-
-/**
- * Wait for the chat session to finish loading AND WS subscribed so injected
- * DOM elements aren't blown away by a late renderHistory() call or reconnect.
- */
-async function waitForSessionReady(page) {
-	await page.waitForFunction(
-		async () => {
-			var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-			if (!appScript) return false;
-			var appUrl = new URL(appScript.src, window.location.origin);
-			var prefix = appUrl.href.slice(0, appUrl.href.length - "js/app.js".length);
-			var state = await import(`${prefix}js/state.js`);
-			return state.subscribed && !(state.sessionSwitchInProgress || state.chatBatchLoading);
-		},
-		{ timeout: 10_000 },
-	);
-}
+const {
+	createSession,
+	navigateAndWait,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 
 /**
  * Resolve the Vite module prefix from the running page.
@@ -180,11 +168,11 @@ test.describe("Smart auto-scroll", () => {
 		testInfo.setTimeout(90_000);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
-		await waitForSessionReady(page);
+		await waitForChatSessionReady(page);
 		// Create a fresh session so no prior history can re-render and
 		// overwrite injected DOM elements during the test.
 		await createSession(page);
-		await waitForSessionReady(page);
+		await waitForChatSessionReady(page);
 		await setAutoScrollMode(page, "smart");
 		// Extra settle time for CI — the session switch may trigger
 		// deferred renders that overwrite injected DOM.
@@ -209,6 +197,8 @@ test.describe("Smart auto-scroll", () => {
 		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toBeVisible({ timeout: 5_000 });
 		await expect(indicator).toHaveText(/New messages/);
+		// It floats over the bottom of what is read, not at the end of the thread.
+		await expect(indicator).toBeInViewport({ ratio: 1 });
 
 		// Scroll position should NOT have jumped back to the bottom
 		const afterNewMsg = await getScrollState(page);
@@ -235,10 +225,10 @@ test.describe("Smart auto-scroll", () => {
 		await expect
 			.poll(async () => {
 				return await page.evaluate(() => {
-					var current = document.querySelector(".new-content-indicator");
+					var current = document.querySelector("[data-testid=new-messages]");
 					if (!current) return true;
 					current.click();
-					return !document.querySelector(".new-content-indicator");
+					return !document.querySelector("[data-testid=new-messages]");
 				});
 			})
 			.toBe(true);
@@ -592,7 +582,7 @@ test.describe("Smart auto-scroll", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
-		await waitForSessionReady(page);
+		await waitForChatSessionReady(page);
 		const distanceToEnd = () =>
 			page.evaluate(() => {
 				const box = document.getElementById("messages");

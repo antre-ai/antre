@@ -121,7 +121,7 @@ test.describe("Tool call cards", () => {
 		await toolCall(page, { runId, id: "g1", name: "Grep", args: { pattern: "TODO", path: "/repo" } });
 		const group = page.getByTestId("tool-group");
 		await expect(group).toHaveAttribute("data-tool-count", "2");
-		await expect(group.getByTestId("tool-group-toggle")).toHaveText(/^Read 1 file, Ran 1 search ?running/);
+		await expect(group.getByTestId("tool-group-toggle")).toHaveText(/^Read 1 file, ran 1 search ?running/);
 		// Still running: the group stays open.
 		await expect(page.locator("#tool-run-group-g1")).toBeVisible();
 		await chatEvent(page, {
@@ -184,6 +184,29 @@ test.describe("Tool call cards", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the summary of a group is never cut on a phone", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 360, height: 780 });
+		const runId = "run-phone";
+		const result = { ok: true };
+		await toolCall(page, { runId, id: "p1", name: "sessions_send", args: { key: "agent:helper" }, result });
+		await toolCall(page, { runId, id: "p2", name: "exec", args: { command: "ls" }, result });
+		await toolCall(page, { runId, id: "p3", name: "Read", args: { file_path: "/a.ts" }, result });
+		await toolCall(page, { runId, id: "p4", name: "web_fetch", args: { url: "https://example.com" }, result });
+		const summary = page
+			.getByTestId("tool-group-toggle")
+			.getByText("Sent a message to the agent, ran 1 command, read 1 file, fetched 1 page", { exact: true });
+		await expect(summary).toBeVisible();
+		expect(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+		const lines = await summary.evaluate((el) => {
+			const range = document.createRange();
+			range.selectNodeContents(el);
+			return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+		});
+		expect(lines).toBeGreaterThan(1);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a group of calls reads as one summary line over plain rows", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const runId = "run-light";
@@ -214,7 +237,7 @@ test.describe("Tool call cards", () => {
 		const group = page.getByTestId("tool-group");
 		const header = group.getByTestId("tool-group-toggle");
 		await expect(header).toHaveAttribute("aria-expanded", "false");
-		await expect(group.getByTestId("tool-group-toggle")).toHaveText("Ran 2 commands, Sent a message to the agent");
+		await expect(group.getByTestId("tool-group-toggle")).toHaveText("Ran 2 commands, sent a message to the agent");
 		await header.click();
 		await expect(header).toHaveAttribute("aria-expanded", "true");
 

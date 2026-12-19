@@ -51,7 +51,6 @@ const ESCAPE_CHAR = "\u001b";
 /** Output of a program, with the colours it asked for. */
 function TerminalText({ text }: { text: string }) {
 	if (!text.includes(ESCAPE_CHAR)) return <>{text}</>;
-	// biome-ignore lint/suspicious/noArrayIndexKey: segments are positional.
 	return parseAnsi(text).map((segment, index) => <Segment key={index} segment={segment} />);
 }
 

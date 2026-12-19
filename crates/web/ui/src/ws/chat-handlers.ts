@@ -12,7 +12,7 @@ import { localizeStructuredError } from "../helpers";
 import { t } from "../i18n";
 import { maybeRefreshFullContext, renderCompactCard } from "../pages/ChatPage";
 import { noteReplyFinished } from "../pages/chat/background-notify";
-import { type FailoverPayload, failoverNoticeText, failoverThinkingText } from "../pages/chat/provider-status";
+import { type FailoverPayload, failoverNoticeText } from "../pages/chat/provider-status";
 import {
 	clearQueuedMessages,
 	handleQueueItemRemoved,
@@ -743,9 +743,8 @@ function handleChatProviderFailover(
 ): void {
 	updateSessionRunId(eventSession, p.runId);
 	if (!(isActive && isChatPage)) return;
-	const payload = p as FailoverPayload;
-	addNotice("system", failoverNoticeText(payload), { testId: "provider-failover" });
-	showThinking(failoverThinkingText(payload), "retry");
+	addNotice("system", failoverNoticeText(p as FailoverPayload), { testId: "provider-failover" });
+	showThinking();
 	// The refusal put a limit on that account.
 	void fetchAccountChoices();
 }

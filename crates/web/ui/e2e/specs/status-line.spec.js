@@ -89,6 +89,10 @@ test.describe("Status line", () => {
 		const link = line.getByRole("link", { name: "PR #1" });
 		await expect(link).toHaveAttribute("href", "https://example.com/pr/1");
 		await expect(line).not.toContainText("\u001b");
+		// The line stands under the composer, not at the edge of the page.
+		const [lineBox, composerBox] = await Promise.all([line.boundingBox(), page.locator("#chatComposer").boundingBox()]);
+		expect(lineBox.x).toBeCloseTo(composerBox.x, 0);
+		expect(lineBox.width).toBeCloseTo(composerBox.width, 0);
 		expect(await page.evaluate(() => window.__statusLineCalls)).toBeGreaterThan(0);
 		expect(pageErrors).toEqual([]);
 	});

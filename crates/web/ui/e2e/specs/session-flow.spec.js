@@ -103,7 +103,11 @@ test.describe("Chapters, next step and session proposals", () => {
 			el.scrollTop = 0;
 		});
 		const toc = page.getByRole("navigation", { name: "Chapters", exact: true });
-		await toc.getByRole("button", { name: "2 chapters", exact: true }).click();
+		const tocButton = toc.getByRole("button", { name: "2 chapters", exact: true });
+		const buttonBox = await tocButton.boundingBox();
+		const firstMessage = await messages.locator(".msg.user").first().boundingBox();
+		expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(firstMessage.y);
+		await tocButton.click();
 		await page.getByRole("menuitem", { name: "Implementation", exact: true }).click();
 		await expect(implementation).toBeInViewport();
 		// Only the thread scrolls: the header and the composer keep their place.
