@@ -115,4 +115,8 @@ export const iconNames = [
 	"smile",
 ] as const;
 
+/** Types of channels that have a logo. */
+export const brandNames = ["telegram", "whatsapp", "msteams", "discord", "slack", "matrix", "nostr", "signal"] as const;
+
 export type IconName = (typeof iconNames)[number];
+export type BrandName = (typeof brandNames)[number];

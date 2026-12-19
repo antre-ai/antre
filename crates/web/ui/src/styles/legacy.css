@@ -38,15 +38,6 @@
     vertical-align: middle;
   }
   .icon-sm { width: 12px; height: 12px; }
-  .icon-xl { width: 24px; height: 24px; }
-  .icon-telegram { -webkit-mask-image: url("./icons/masks/mask-99ebaaebfb879d04.svg"); mask-image: url("./icons/masks/mask-99ebaaebfb879d04.svg"); }
-  .icon-whatsapp { -webkit-mask-image: url("./icons/masks/mask-ff8575a617bb799d.svg"); mask-image: url("./icons/masks/mask-ff8575a617bb799d.svg"); }
-  .icon-msteams { -webkit-mask-image: url("./icons/masks/mask-ec950173107b0700.svg"); mask-image: url("./icons/masks/mask-ec950173107b0700.svg"); }
-  .icon-discord { -webkit-mask-image: url("./icons/masks/mask-2d05c0912a0ef15e.svg"); mask-image: url("./icons/masks/mask-2d05c0912a0ef15e.svg"); }
-  .icon-slack { -webkit-mask-image: url("./icons/masks/mask-cdc2f9ff608bed4b.svg"); mask-image: url("./icons/masks/mask-cdc2f9ff608bed4b.svg"); }
-  .icon-matrix { -webkit-mask-image: url("./icons/masks/mask-7bc25523b909f60a.svg"); mask-image: url("./icons/masks/mask-7bc25523b909f60a.svg"); }
-  .icon-nostr { -webkit-mask-image: url("./icons/masks/nostr.svg"); mask-image: url("./icons/masks/nostr.svg"); }
-  .icon-signal { -webkit-mask-image: url("./icons/masks/signal.svg"); mask-image: url("./icons/masks/signal.svg"); }
   .icon-arrow-up { -webkit-mask-image: url("./icons/masks/mask-arrow-up.svg"); mask-image: url("./icons/masks/mask-arrow-up.svg"); }
   .icon-stop { -webkit-mask-image: url("./icons/masks/mask-stop.svg"); mask-image: url("./icons/masks/mask-stop.svg"); }
   .icon-menu-dots { -webkit-mask-image: url("./icons/masks/mask-44a6672387730395.svg"); mask-image: url("./icons/masks/mask-44a6672387730395.svg"); }

@@ -1,6 +1,7 @@
 import type { VNode } from "preact";
+import { BrandIcon } from "../../src/components/ui/BrandIcon";
 import { Icon } from "../../src/components/ui/Icon";
-import { iconNames } from "../../src/theme/icons";
+import { brandNames, iconNames } from "../../src/theme/icons";
 import { colorTokens, controlTokens, radiusTokens, spaceTokens } from "../../src/theme/tokens";
 import { Section, Show } from "../show";
 
@@ -52,6 +53,14 @@ export function TokensPage(): VNode {
 						</div>
 					))}
 				</div>
+				<Show title="BrandIcon: the services that have a logo, and one without">
+					{[...brandNames, "other"].map((name) => (
+						<span key={name} className="an-row" data-testid="brand">
+							<BrandIcon name={name} size="lg" />
+							<code className="an-mono">{name}</code>
+						</span>
+					))}
+				</Show>
 			</Section>
 		</>
 	);

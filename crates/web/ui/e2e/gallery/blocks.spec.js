@@ -66,6 +66,22 @@ test("a page that scrolls keeps its place, a short one fills it", async ({ page 
 	expect(short.page).toBeCloseTo(short.own, 0);
 });
 
+test("the services have their logos, another one the icon of a chat", async ({ page }) => {
+	await openGallery(page, "tokens");
+	const logos = page.getByTestId("brand");
+	await expect(logos).toHaveCount(9);
+	const masks = await logos.locator(".an-i").evaluateAll((icons) =>
+		Promise.all(
+			icons.map(async (icon) => {
+				const url = getComputedStyle(icon).maskImage.slice(5, -2);
+				if (url.startsWith("data:")) return "icon";
+				return (await fetch(url)).ok ? "logo" : `missing ${url}`;
+			}),
+		),
+	);
+	expect(masks).toEqual([...Array(8).fill("logo"), "icon"]);
+});
+
 test.describe("on a phone", () => {
 	test.use(SCREENS[390]);
 

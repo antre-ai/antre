@@ -71,7 +71,7 @@ function QrCodeDisplay({ data, svg }: QrCodeDisplayProps): VNode {
 	return (
 		<div className="flex flex-col items-center gap-3">
 			{svgUrl ? (
-				<img className="channel-qr" src={svgUrl} alt={t("channels:whatsapp.qrAlt")} />
+				<img className="size-50 rounded-corner-m bg-paper p-3" src={svgUrl} alt={t("channels:whatsapp.qrAlt")} />
 			) : (
 				<code className="block max-h-44 overflow-hidden break-all font-code text-xs text-ink-muted">
 					{data.substring(0, 200)}

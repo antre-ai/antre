@@ -38,8 +38,7 @@ export function PairingCodeCard({ code, qrSvg, secondsLeft, qrLabel, expiresLabe
 
 	return (
 		<div className="flex flex-col items-center gap-3" data-testid="pairing-code-card">
-			{/* The picture brings its own white ground and margin, which a camera needs in the dark theme too. */}
-			{url ? <img src={url} alt={qrLabel} className="size-[200px] rounded-corner-m" /> : null}
+			{url ? <img src={url} alt={qrLabel} className="size-50 rounded-corner-m bg-paper" /> : null}
 			<div
 				ref={codeRef}
 				className="select-all font-code text-2xl tracking-widest text-ink-strong"

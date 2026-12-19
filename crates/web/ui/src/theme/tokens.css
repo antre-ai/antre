@@ -7,6 +7,7 @@
   --raised: #141a1d;
   --raised-2: #1a2226;
   --overlay: #1e272b;
+  --paper: #ffffff;
   --scrim: rgba(4,8,10,0.55);
   --line: #253035;
   --line-strong: #61737b;
@@ -56,6 +57,7 @@
   --raised: #ffffff;
   --raised-2: #f0f3f4;
   --overlay: #ffffff;
+  --paper: #ffffff;
   --scrim: rgba(4,8,10,0.55);
   --line: #dce2e4;
   --line-strong: #7b8a8f;

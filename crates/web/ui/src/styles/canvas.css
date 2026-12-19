@@ -126,7 +126,7 @@
 
   /* A page that sets no background is drawn for white paper, in every theme. */
   .canvas-frame,
-  .inline-frame { background: #fff; }
+  .inline-frame { background: var(--paper); }
 
   .canvas-stage.is-scaled { justify-content: flex-start; overflow: hidden; }
 

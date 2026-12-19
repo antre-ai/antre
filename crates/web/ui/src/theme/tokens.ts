@@ -6,6 +6,7 @@ export const colorTokens = [
 	"raised",
 	"raised-2",
 	"overlay",
+	"paper",
 	"scrim",
 	"line",
 	"line-strong",

@@ -7,6 +7,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { useState } from "preact/hooks";
 import { addChannel, channelStorageNote, deriveSignalAccountId, parseChannelConfigPatch } from "../../channel-utils";
 import { RichText } from "../../components/RichText";
+import { BrandIcon } from "../../components/ui/BrandIcon";
 import { Button } from "../../components/ui/Button";
 import { ActionCards } from "../../components/ui/ChoiceCards";
 import { CodeBlock } from "../../components/ui/CodeBlock";
@@ -178,7 +179,7 @@ export function ChannelTypeSelector({ onSelect, offered }: ChannelTypeSelectorPr
 				.map((type) => ({
 					value: type,
 					title: channelDisplayLabel(type),
-					icon: <span className={`icon icon-xl icon-${type}`} aria-hidden="true" />,
+					icon: <BrandIcon name={type} size="lg" />,
 				}))}
 		/>
 	);

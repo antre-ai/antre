@@ -111,3 +111,15 @@
 .an-i-indent { --an-i: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><path d='M11 6h9M11 12h9M11 18h9M4 9l3 3-3 3'/></svg>"); }
 .an-i-outdent { --an-i: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><path d='M11 6h9M11 12h9M11 18h9M7 9l-3 3 3 3'/></svg>"); }
 .an-i-pull-request { --an-i: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><circle cx='6' cy='5' r='2'/><circle cx='6' cy='19' r='2'/><circle cx='18' cy='19' r='2'/><path d='M6 7v10M18 17V9a4 4 0 0 0-4-4h-3M13.5 2.5 11 5l2.5 2.5'/></svg>"); }
+.an-i-mail { --an-i: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='5' width='18' height='14' rx='2'/><path d='m4 7.5 8 5.5 8-5.5'/></svg>"); }
+.an-i-calendar { --an-i: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='5' width='16' height='15' rx='2'/><path d='M4 10h16M8.5 3v4M15.5 3v4'/></svg>"); }
+.an-i-smile { --an-i: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='8.5'/><path d='M8.5 14a4.2 4.2 0 0 0 7 0M9.2 9.5v.6M14.8 9.5v.6'/></svg>"); }
+/* Logos of the messaging services: shapes of their own, that keep their files. */
+.an-brand-telegram { --an-i: url("./icons/masks/mask-99ebaaebfb879d04.svg"); }
+.an-brand-whatsapp { --an-i: url("./icons/masks/mask-ff8575a617bb799d.svg"); }
+.an-brand-msteams { --an-i: url("./icons/masks/mask-ec950173107b0700.svg"); }
+.an-brand-discord { --an-i: url("./icons/masks/mask-2d05c0912a0ef15e.svg"); }
+.an-brand-slack { --an-i: url("./icons/masks/mask-cdc2f9ff608bed4b.svg"); }
+.an-brand-matrix { --an-i: url("./icons/masks/mask-7bc25523b909f60a.svg"); }
+.an-brand-nostr { --an-i: url("./icons/masks/nostr.svg"); }
+.an-brand-signal { --an-i: url("./icons/masks/signal.svg"); }

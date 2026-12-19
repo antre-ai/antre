@@ -13,6 +13,7 @@ import {
 } from "../channel-utils";
 import { RichText } from "../components/RichText";
 import { Badge, type Tone } from "../components/ui/Badge";
+import { BrandIcon } from "../components/ui/BrandIcon";
 import { Button, ButtonLink } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
 import { ActionCards } from "../components/ui/ChoiceCards";
@@ -39,7 +40,6 @@ import { connected } from "../signals";
 import * as S from "../state";
 import { ChannelType, type RpcResponse } from "../types";
 import { showToast } from "../ui";
-import { ChannelMark } from "./channels/ChannelMark";
 import { ChannelStorage } from "./channels/ChannelStorage";
 import { failureReason } from "./channels/form-errors";
 import { AddDiscordModal } from "./channels/modals/AddDiscordModal";
@@ -695,7 +695,7 @@ function ChannelCard({ channel: ch, index }: ChannelCardProps): VNode {
 			data-channel-row
 			leading={
 				<Avatar>
-					<ChannelMark type={channelType(ch.type)} />
+					<BrandIcon name={channelType(ch.type)} />
 				</Avatar>
 			}
 			title={ch.name || ch.account_id || channelLabel(ch.type)}
@@ -778,7 +778,7 @@ function ConnectCards({ label }: { label: string }): VNode {
 			options={CONNECT_CHOICES.filter(({ type }) => offered.has(type)).map(({ type, labelKey }) => ({
 				value: type,
 				title: t(labelKey),
-				icon: <ChannelMark type={type} />,
+				icon: <BrandIcon name={type} />,
 			}))}
 			onSelect={(type) => {
 				const choice = CONNECT_CHOICES.find((candidate) => candidate.type === type);

@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { formatDateTime } from "../format";
 import { agentDisplayName } from "../helpers";
 import { t, useTranslation } from "../i18n";
-import { ChannelMark } from "../pages/channels/ChannelMark";
 import { quotaWaitChipText, quotaWaitShortText } from "../pages/chat/quota-wait";
 import { currentPrefix, navigate, sessionPath } from "../router";
 import { switchSession } from "../sessions";
@@ -60,6 +59,7 @@ import {
 	SessionViewHeader,
 } from "./SessionViews";
 import { Badge } from "./ui/Badge";
+import { BrandIcon } from "./ui/BrandIcon";
 import { ChipButton } from "./ui/Chip";
 import { Icon } from "./ui/Icon";
 import { InlineEdit } from "./ui/InlineEdit";
@@ -118,7 +118,7 @@ function SessionOriginIcon({ session }: { session: Session }): VNode | null {
 			aria-label={label}
 			title={label}
 		>
-			<ChannelMark type={type} />
+			<BrandIcon name={type} size="sm" />
 		</span>
 	);
 }
