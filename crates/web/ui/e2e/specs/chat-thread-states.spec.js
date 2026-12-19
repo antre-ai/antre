@@ -223,6 +223,8 @@ test.describe("States of the thread", () => {
 			const rows = page.locator("#messages .msg");
 			await expect(rows).toHaveCount(PAGE);
 			await expect.poll(() => distanceToEnd(page)).toBeLessThan(2);
+			// The thread goes to its end once more in the frame that follows the load.
+			await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 			await page.evaluate(() => {
 				window.__newMessagesSeen = 0;
 				new MutationObserver(() => {

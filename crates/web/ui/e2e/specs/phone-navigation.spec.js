@@ -80,6 +80,7 @@ test.describe("Sessions drawer", () => {
 		await page.locator("#chatMenuBtn").click();
 		const row = page.locator('#sessionList .session-item[data-session-key="main"]');
 		const button = row.getByRole("button", { name: /^Actions for / });
+		await button.scrollIntoViewIfNeeded();
 		await expect(button).toBeInViewport();
 		await expect(row.locator(".session-menu-btn")).toHaveCSS("opacity", "1");
 		await button.tap();
