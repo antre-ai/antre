@@ -516,6 +516,12 @@ strip = false
 [profile.dev]
 debug = "line-tables-only"
 
+# Same value as above on purpose: without it, Cargo picks the debug info of
+# proc-macro2, quote and syn from the crates being built, so `cargo test -p`
+# on another crate recompiles almost everything.
+[profile.dev.build-override]
+debug = "line-tables-only"
+
 # Unoptimized Argon2 turns the password and vault key derivations into tens of
 # seconds per sign-in or setup on debug builds (E2E runs one).
 [profile.dev.package.argon2]
