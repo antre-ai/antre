@@ -327,7 +327,8 @@ queued message.
 The tray says why the first message waits: the current reply, a provider
 quota, or a stuck session being freed. Stop and send works even when the
 session is stuck with no reply running: it frees the session and sends the
-message (see [Stuck lanes heal](delivery.md#stuck-lanes-heal)). When a
+message (see [Stuck lanes heal](delivery.md#stuck-lanes-heal)). While a reply
+waits for a provider quota, it ends that wait and sends the message. When a
 provider refuses during a reply, the chat shows which one, why, and which
 provider is tried next (see [Rate limits and quotas](rate-limits.md)).
 

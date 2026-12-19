@@ -140,6 +140,64 @@ test.describe("Queued messages", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("stop and send leaves no copy when the message goes out before the answer", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await queueMessages(page, ["later", "urgent"]);
+		const seq = await seqOf(page, "urgent");
+		// As the server does: the events first, then the answer to the call.
+		await page.evaluate(() => {
+			const { state } = window.__antre_modules;
+			const answerNow = state.ws.send;
+			state.ws.send = (raw) => {
+				if (JSON.parse(raw).method !== "chat.steer") return answerNow(raw);
+				window.__answerSteer = () => answerNow(raw);
+			};
+		});
+		await queuedItem(page, "urgent").getByRole("button", { name: "Stop and send", exact: true }).click();
+		await chatEvent(page, { state: "aborted", runId: "run-steer" });
+		await chatEvent(page, { state: "user_message", text: "urgent", seq });
+		const sent = page.locator("#messages .msg.user");
+		await expect(sent).toHaveText(["urgent"]);
+		await page.evaluate(() => window.__answerSteer());
+		await expect(queuedItem(page, "later").getByRole("button", { name: "Stop and send", exact: true })).toBeEnabled();
+		await expect(page.locator("#queuedMessages [data-queued-seq]")).toHaveCount(1);
+		await expect(queuedItem(page, "urgent")).toHaveCount(0);
+		await expect(sent).toHaveText(["urgent"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a message behind a quota wait stays out of the conversation until it is sent", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const sent = page.locator("#messages .msg.user");
+		await queueMessages(page, ["after the quota"]);
+		const seq = await seqOf(page, "after the quota");
+		const label = queuedItem(page, "after the quota").locator(".queued-label");
+		const inTheCache = () =>
+			page.evaluate(async () => {
+				const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
+				const prefix = appScript.src.slice(0, appScript.src.indexOf("js/app.js"));
+				const cache = await import(`${prefix}js/stores/session-history-cache.js`);
+				return (cache.getSessionHistory("main") || []).filter((msg) => msg.role === "user").map((msg) => msg.content);
+			});
+		expect(await inTheCache()).toEqual([]);
+
+		// The running reply hits the quota: it is parked, and still goes first.
+		await chatEvent(page, { state: "error", runId: "run-parked", error: { type: "quota_wait", title: "Waiting" } });
+		const nextAttemptAt = Date.now() + 60 * 60 * 1000;
+		await chatEvent(page, { state: "quota_wait", provider: "kimi-code", resetsAt: nextAttemptAt, nextAttemptAt });
+		await expect(label).toHaveText("Waits for the provider quota");
+		await expect(sent).toHaveCount(0);
+
+		await chatEvent(page, { state: "thinking", runId: "run-resumed" });
+		await expect(label).toHaveText("Next");
+		await chatEvent(page, { state: "aborted", runId: "run-resumed" });
+		await chatEvent(page, { state: "user_message", text: "after the quota", seq });
+		await expect(sent).toHaveText(["after the quota"]);
+		await expect(queuedItem(page, "after the quota")).toHaveCount(0);
+		expect(await inTheCache()).toEqual(["after the quota"]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("steer hands the message to the running reply and shows it once read", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["use tabs, not spaces"]);

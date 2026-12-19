@@ -919,3 +919,43 @@ async fn stop_and_send_answers_the_chosen_message_next() {
     fixture.wait_answered(SESSION, 3).await;
     assert_eq!(fixture.user_texts(SESSION).await, ["HOLD", "now", "later"]);
 }
+
+/// While the run waits for a quota nothing runs, so there is nothing to stop:
+/// "Stop and send" ends the wait and sends the message.
+#[tokio::test]
+async fn stop_and_send_ends_a_quota_wait() {
+    let fixture = Fixture::new().await;
+    let session = format!("{SESSION}:stop-wait");
+    let message = |text: &str, model: &str, seq: u64| {
+        let mut params = Fixture::session_params(text, model);
+        params["sessionKey"] = json!(session);
+        params["_seq"] = json!(seq);
+        params
+    };
+    fixture
+        .service
+        .send(message("QUOTA", "test::no-reset", 1))
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while antre_chat::quota_wait::pending(&session).is_none() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let queued = fixture
+        .service
+        .send(message("now", "test::lane", 2))
+        .await
+        .unwrap();
+    assert_eq!(queued["reason"], "quota_wait");
+    fixture
+        .service
+        .steer(json!({ "sessionKey": session, "seq": 2 }))
+        .await
+        .unwrap();
+    fixture.wait_answered(&session, 1).await;
+    assert!(antre_chat::quota_wait::pending(&session).is_none());
+    assert_eq!(fixture.user_texts(&session).await, ["QUOTA", "now"]);
+}

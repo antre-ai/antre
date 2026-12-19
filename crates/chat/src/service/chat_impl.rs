@@ -322,8 +322,14 @@ impl ChatService for LiveChatService {
         if !promoted {
             return Err(format!("no queued message with seq {seq}").into());
         }
-        // Aborting ends the run; the queue drain then replays the promoted
-        // message first.
+        // Ending the run, or its wait for a quota, drains the queue: the
+        // promoted message goes first.
+        let parked = self
+            .cancel_quota_wait(serde_json::json!({ "sessionKey": session_key }))
+            .await?;
+        if parked["cancelled"] == true {
+            return Ok(serde_json::json!({ "steered": true, "seq": seq }));
+        }
         self.abort(serde_json::json!({ "sessionKey": session_key }))
             .await?;
         Ok(serde_json::json!({ "steered": true, "seq": seq }))

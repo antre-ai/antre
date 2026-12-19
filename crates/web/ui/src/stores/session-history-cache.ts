@@ -220,6 +220,16 @@ export function upsertSessionHistoryMessage(
 	return next;
 }
 
+/** Forget the user message sent as `seq`, if it is cached. */
+export function removeSentMessage(key: string, seq: number): void {
+	const list = historyByKey.get(key);
+	const position = list?.findIndex((msg) => msg.role === "user" && (msg as { seq?: unknown }).seq === seq) ?? -1;
+	if (!list || position < 0) return;
+	list.splice(position, 1);
+	bumpRevision(key);
+	enforceHistoryBudgets(key);
+}
+
 export function clearSessionHistory(key?: string): void {
 	if (key === undefined) {
 		historyByKey.clear();

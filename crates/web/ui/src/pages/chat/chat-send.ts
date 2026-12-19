@@ -30,7 +30,7 @@ import { withElementContext } from "./canvas/prompts";
 import { elementContexts, takeElementContexts } from "./canvas/store";
 import { clearActiveDraft } from "./composer-drafts";
 import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
-import { applyQueueMode, enqueueMessage, isQueueWaitReason, type QueuedEntry, type QueueMode } from "./queue";
+import { applyQueueMode, holdSentMessage, isQueueWaitReason, type QueuedEntry, type QueueMode } from "./queue";
 import { sessionAccount } from "./SessionAccount";
 import {
 	handleSlashCommand,
@@ -222,7 +222,7 @@ export function handleChatSendRpcResponse(
 	res: RpcResponse<ChatSendPayload>,
 	userItemId: string | null,
 	sessionKey: string,
-	queued: { seq: number; text: string },
+	queued: { seq: number; text: string; content?: unknown[] },
 	queueMode: QueueMode = "wait",
 ): void {
 	if (res.ok && res.payload?.runId) setSessionActiveRunId(sessionKey, res.payload.runId);
@@ -233,7 +233,7 @@ export function handleChatSendRpcResponse(
 		});
 	}
 	if (res.payload?.queued) {
-		const entry = markMessageQueued(userItemId, sessionKey, queued.seq, queued.text, res.payload.reason);
+		const entry = markMessageQueued(userItemId, sessionKey, queued, res.payload.reason);
 		if (queueMode !== "wait") {
 			void applyQueueMode(entry, queueMode).then((ok) => {
 				if (!ok) showToast(t(queueMode === "now" ? "chat:queue.sendNowFailed" : "chat:queue.steerFailed"), "error");
@@ -275,13 +275,12 @@ async function attachPendingFiles(
 function markMessageQueued(
 	userItemId: string | null,
 	sessionKey: string,
-	seq: number,
-	text: string,
+	sent: { seq: number; text: string; content?: unknown[] },
 	reason?: string,
 ): QueuedEntry {
 	if (userItemId) removeItem(userItemId);
-	const entry: QueuedEntry = { seq, sessionKey, text, reason: isQueueWaitReason(reason) ? reason : undefined };
-	enqueueMessage(entry);
+	const entry: QueuedEntry = { ...sent, sessionKey, reason: isQueueWaitReason(reason) ? reason : undefined };
+	holdSentMessage(entry);
 	return entry;
 }
 
@@ -335,15 +334,19 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 	bumpSessionCount(sessionKey, 1);
 	cacheOutgoingUserMessage(sessionKey, params);
 	seedSessionPreviewFromUserText(sessionKey, shown || msg.text);
-	setSessionReplying(sessionKey, true);
-	forActiveSession(sessionKey, () => setComposerStopButton(true, sessionKey));
+	// While a run waits for quota the message only joins the queue.
+	if (!sessionStore.getByKey(sessionKey)?.quotaWait.peek()) {
+		setSessionReplying(sessionKey, true);
+		forActiveSession(sessionKey, () => setComposerStopButton(true, sessionKey));
+	}
 	let res: RpcResponse<ChatSendPayload>;
 	try {
 		res = await sendRpc<ChatSendPayload>("chat.send", params, CHAT_SEND_TIMEOUT_MS);
 	} catch {
 		res = { ok: false, error: { code: "UNAVAILABLE", message: t("common:errors.requestFailed") } };
 	}
-	handleChatSendRpcResponse(res, userItemId, sessionKey, { seq: params._seq, text: shown || msg.text }, msg.queueMode);
+	const sent = { seq: params._seq, text: shown || msg.text, content: params.content };
+	handleChatSendRpcResponse(res, userItemId, sessionKey, sent, msg.queueMode);
 	forActiveSession(sessionKey, () => maybeRefreshFullContextFn?.());
 	return res;
 }

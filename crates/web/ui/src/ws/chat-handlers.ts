@@ -73,9 +73,14 @@ export type ChatHandler = (p: ChatPayload, isActive: boolean, isChatPage: boolea
 
 // ── Individual chat event handlers ────────────────────────────
 
+function markReplying(eventSession: string): void {
+	setSessionReplying(eventSession, true);
+	setQueueWaitReason(eventSession, "active_run");
+}
+
 function handleChatThinking(p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {
 	updateSessionRunId(eventSession, p.runId);
-	setSessionReplying(eventSession, true);
+	markReplying(eventSession);
 	if (!(isActive && isChatPage)) return;
 	setComposerStopButton(true, eventSession);
 	clearChatEmptyState();
@@ -84,7 +89,7 @@ function handleChatThinking(p: ChatPayload, isActive: boolean, isChatPage: boole
 
 function handleChatThinkingText(p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {
 	updateSessionRunId(eventSession, p.runId);
-	setSessionReplying(eventSession, true);
+	markReplying(eventSession);
 	if (!(isActive && isChatPage)) return;
 	setComposerStopButton(true, eventSession);
 	// Reasoning after visible text belongs to the next step: keep the text.
@@ -511,7 +516,7 @@ function retryStatusText(p: ChatPayload): string {
 
 function handleChatRetrying(p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {
 	updateSessionRunId(eventSession, p.runId);
-	setSessionReplying(eventSession, true);
+	markReplying(eventSession);
 	if (!(isActive && isChatPage)) return;
 	setComposerStopButton(true, eventSession);
 	clearChatEmptyState();
@@ -558,7 +563,8 @@ function handleChatError(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	S.setStreamEl(null);
 	S.setStreamText("");
 	S.setVoicePending(false);
-	moveFirstQueuedToChat();
+	// A parked run still goes first: the queue waits behind it.
+	if (p.error?.type !== "quota_wait") moveFirstQueuedToChat();
 }
 
 function getAbortedPartialState(p: ChatPayload): AbortedPartialState {
@@ -776,6 +782,7 @@ function handleChatQuotaWait(p: ChatPayload, _isActive: boolean, _isChatPage: bo
 	const resetsAt = p.resetsAt ?? null;
 	const nextAttemptAt = p.nextAttemptAt ?? resetsAt;
 	if (nextAttemptAt === null) return;
+	setQueueWaitReason(eventSession, "quota_wait");
 	setSessionQuotaWait(eventSession, {
 		provider: p.provider || "",
 		account: p.account,

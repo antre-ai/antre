@@ -12,7 +12,9 @@
 import { signal } from "@preact/signals";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { bumpSessionCount, cacheOutgoingUserMessage } from "../../sessions";
 import * as S from "../../state";
+import { removeSentMessage } from "../../stores/session-history-cache";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import { addUserMessage, closeStream } from "./transcript/actions";
@@ -24,6 +26,8 @@ export interface QueuedEntry {
 	seq: number;
 	sessionKey: string;
 	text: string;
+	/** The parts of a message with attachments, as sent. */
+	content?: unknown[];
 	/** Handed to the running reply, waiting for it to read it. */
 	steering?: boolean;
 	reason?: QueueWaitReason;
@@ -58,6 +62,19 @@ export function enqueueMessage(entry: QueuedEntry): void {
 	];
 }
 
+/** The server queued a message shown as sent: it is not in the conversation yet. */
+export function holdSentMessage(entry: QueuedEntry): void {
+	removeSentMessage(entry.sessionKey, entry.seq);
+	bumpSessionCount(entry.sessionKey, -1);
+	enqueueMessage(entry);
+}
+
+/** The server put a queued message in the conversation. */
+function recordSent(sessionKey: string, seq: number, text: string, content?: unknown[]): void {
+	bumpSessionCount(sessionKey, 1);
+	cacheOutgoingUserMessage(sessionKey, { text, content, _seq: seq });
+}
+
 function removeEntry(sessionKey: string, seq: number): QueuedEntry | undefined {
 	const entry = findEntry(sessionKey, seq);
 	if (entry) queuedMessages.value = queuedMessages.value.filter((e) => e !== entry);
@@ -72,6 +89,7 @@ function setSteering(sessionKey: string, seq: number, steering: boolean): void {
 
 /** The server said why this session's messages wait. */
 export function setQueueWaitReason(sessionKey: string, reason: QueueWaitReason): void {
+	if (!queuedMessages.value.some((e) => e.sessionKey === sessionKey && e.reason !== reason)) return;
 	queuedMessages.value = queuedMessages.value.map((e) => (e.sessionKey === sessionKey ? { ...e, reason } : e));
 }
 
@@ -118,6 +136,7 @@ export function moveFirstQueuedToTranscript(sessionKey: string): void {
 	const first = nextActionableQueued(sessionKey);
 	if (!first) return;
 	removeEntry(sessionKey, first.seq);
+	recordSent(sessionKey, first.seq, first.text, first.content);
 	addUserMessage({ text: first.text });
 }
 
@@ -129,6 +148,7 @@ export function moveFirstQueuedToTranscript(sessionKey: string): void {
 export function showReplayedQueued(sessionKey: string, seq: number): boolean {
 	const entry = removeEntry(sessionKey, seq);
 	if (!entry) return false;
+	recordSent(sessionKey, seq, entry.text, entry.content);
 	if (sessionKey === sessionStore.activeSessionKey.value) addUserMessage({ text: entry.text });
 	return true;
 }
@@ -143,6 +163,7 @@ export function handleSteerApplied(sessionKey: string, messages: { seq: number; 
 	const active = sessionKey === sessionStore.activeSessionKey.value;
 	for (const message of messages) {
 		const entry = removeEntry(sessionKey, message.seq);
+		recordSent(sessionKey, message.seq, entry?.text ?? message.text, entry?.content);
 		if (!active) continue;
 		closeStream();
 		addUserMessage({ text: entry?.text ?? message.text, footnote: t("chat:queue.steeredNote") });
@@ -187,11 +208,16 @@ export async function editQueued(entry: QueuedEntry): Promise<boolean> {
 
 /** Stop the running reply and answer this message next. */
 export async function sendQueuedNow(entry: QueuedEntry): Promise<boolean> {
+	// The server sends the message before it answers this call: reorder first,
+	// and never put the entry back afterwards.
+	const before = queuedMessages.value;
+	const held = findEntry(entry.sessionKey, entry.seq);
+	if (held) queuedMessages.value = [held, ...before.filter((e) => e !== held)];
+	const reordered = queuedMessages.value;
 	const res = await sendRpc("chat.steer", { sessionKey: entry.sessionKey, seq: entry.seq });
-	if (!res?.ok) return false;
-	const rest = queuedMessages.value.filter((e) => e !== entry);
-	queuedMessages.value = [entry, ...rest];
-	return true;
+	if (res?.ok) return true;
+	if (queuedMessages.value === reordered) queuedMessages.value = before;
+	return false;
 }
 
 export type SteerOutcome = "steering" | "idle" | "attachments" | "failed";
