@@ -247,6 +247,30 @@ showToast(t("keys.deleted"), "success", { action: { label: t("keys.undo"), onCli
 - A page that keeps something at the bottom of the window sets `--toast-inset` on
   the root element, as the chat does for its composer.
 
+### Loading, empty, failed
+
+- A list is `null` until it is known: `useState<Item[] | null>(null)`. Then "loading",
+  "none" and "not read" are three different things, and an empty list never shows
+  for a moment before its rows.
+- Show `Loading` while it is `null`, the failure with a way to try again when it
+  could not be read, and `EmptyState` only for a good answer without rows.
+- A status region (`role="status"`, `aria-live`) is in the page before its text:
+  one that comes with its text is often not read. `FormMessage`, `SaveButton` and
+  `StatusDot` with a text can stay there empty: they take no room, also as the only
+  content of a `ListRow`.
+
+### Tooltips
+
+The library draws its tooltips itself (`TooltipHost`): the `label` of an icon
+button, the `title` of a button, a chip or an entry, a `disabledReason`, a text that
+is cut. They show on hover, on keyboard focus, and after a tap on a blocked control.
+
+- Do not set the native `title` on an element of a page: put `tipAttributes(text,
+  name)` (`Tooltip.tsx`) on it, or the browser shows its own box, sometimes over ours.
+- In a test, a tooltip is the description of its control
+  (`toHaveAccessibleDescription`) when it says more than its name, and is read in
+  `getByRole("tooltip")` after a hover.
+
 ## Words
 
 The same thing has the same name everywhere: in the menu, the pages, the
