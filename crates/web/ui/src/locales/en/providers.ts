@@ -39,6 +39,9 @@ export default {
 	selectModel: {
 		noMatches: "No models match your search.",
 	},
+	names: {
+		localLlm: "Local LLM (offline)",
+	},
 	localModels: {
 		loadingSystemInfo: "Loading system info...",
 		failedToGetSystemInfo: "Failed to get system info",

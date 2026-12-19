@@ -171,13 +171,13 @@ test.describe("Sandboxes page – Backend recommendations", () => {
 
 		await navigateAndWait(page, "/settings/sandboxes");
 
-		const appleButton = page.getByRole("button", { name: /Apple Container \(VM\).*install/ });
+		const appleButton = page.getByRole("button", { name: /Apple Container \(virtual machine\).*install/ });
 		await expect(appleButton).toBeVisible();
 		await expect(appleButton).toBeDisabled();
 		await expect(
-			page.getByText(
-				"Recommended on macOS. Apple Container is VM-isolated and much faster than Docker for sandbox startup.",
-			),
+			page.getByText("each sandbox runs in a light virtual machine, which starts much faster than Docker", {
+				exact: false,
+			}),
 		).toBeVisible();
 		await expect(page.getByText("brew install container && container system start", { exact: true })).toBeVisible();
 

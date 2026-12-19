@@ -15,6 +15,7 @@ import {
 	savePhoneSettings,
 	togglePhoneProvider,
 } from "../../phone-utils";
+import { serverText } from "../../server-text";
 import { connected } from "../../signals";
 import { targetChecked, targetValue } from "../../typed-events";
 import { Modal } from "../../ui";
@@ -197,7 +198,11 @@ function PhoneProviderCard({ provider, saving, onToggle, onConfigure, onRemoveKe
 				</div>
 			</div>
 
-			{provider.description && <div className="text-xs text-[var(--muted)]">{provider.description}</div>}
+			{provider.description && (
+				<div className="text-xs text-[var(--muted)]">
+					{serverText(`settings:phoneProviders.${provider.id}.description`, provider.description)}
+				</div>
+			)}
 
 			{provider.settings?.from_number && (
 				<div className="text-xs text-[var(--muted)]">
@@ -302,7 +307,11 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 			}
 		>
 			<form className="flex flex-col gap-3" onSubmit={onSubmit}>
-				{provider?.hint && <div className="text-xs text-[var(--muted)]">{provider.hint}</div>}
+				{provider?.hint && (
+					<div className="text-xs text-[var(--muted)]">
+						{serverText(`settings:phoneProviders.${provider.id}.hint`, provider.hint)}
+					</div>
+				)}
 
 				{provider?.keyUrl && (
 					<div className="text-xs text-[var(--muted)]">

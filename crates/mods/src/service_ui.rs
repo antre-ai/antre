@@ -20,6 +20,7 @@ use {
         error::{Error, Result},
         id::ModId,
         manifest::ModManifest,
+        skipped::SkippedPart,
         state::write_atomic,
         ui::{CommandDecl, PanelDecl, SettingDecl, StatusDecl},
         view::{self, Effect, Node, Reaction},
@@ -90,38 +91,33 @@ fn has(effective: &CapabilitySet, surface: UiSurface) -> bool {
 }
 
 /// Contributions left out because their surface capability was refused.
-pub(super) fn skipped_surfaces(manifest: &ModManifest, effective: &CapabilitySet) -> Vec<String> {
+pub(super) fn skipped_surfaces(
+    manifest: &ModManifest,
+    effective: &CapabilitySet,
+) -> Vec<SkippedPart> {
     let ui = &manifest.ui;
     [
-        (
-            !ui.panels.is_empty(),
-            UiSurface::Pane,
-            "panels need `ui:pane`",
-        ),
+        (!ui.panels.is_empty(), UiSurface::Pane, SkippedPart::Panels),
         (
             !ui.status.is_empty(),
             UiSurface::Status,
-            "status items need `ui:status`",
+            SkippedPart::StatusItems,
         ),
         (
             !ui.commands.is_empty(),
             UiSurface::Palette,
-            "commands need `ui:palette`",
+            SkippedPart::Commands,
         ),
         (
             !ui.settings.is_empty(),
             UiSurface::Settings,
-            "settings need `ui:settings`",
+            SkippedPart::Settings,
         ),
-        (
-            manifest.notify,
-            UiSurface::Notify,
-            "toasts need `ui:notify`",
-        ),
+        (manifest.notify, UiSurface::Notify, SkippedPart::Toasts),
     ]
     .into_iter()
     .filter(|(present, surface, _)| *present && !has(effective, *surface))
-    .map(|(_, _, reason)| reason.to_string())
+    .map(|(_, _, part)| part)
     .collect()
 }
 

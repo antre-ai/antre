@@ -226,6 +226,10 @@ lightweight doctor:
   doctor panel
 - lets you test the active SSH route without leaving the page
 
+Each check of `GET /api/ssh/doctor` has an `id`, a `level`, a `code` for what it
+found and the `params` of its sentence; `title`, `message` and `hint` are the
+English texts for clients that do not write their own.
+
 The CLI now mirrors the basic setup view with `antre doctor`, including:
 
 - active remote-exec backend (`local`, `node`, or `ssh`)

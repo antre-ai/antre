@@ -164,6 +164,8 @@ export interface VoicePersona {
 export interface VoicePersonaResponse {
 	persona: VoicePersona;
 	isActive: boolean;
+	/** The label, the description and the profile are the ones Antre ships. */
+	isDefault?: boolean;
 	createdAt: number;
 	updatedAt: number;
 }

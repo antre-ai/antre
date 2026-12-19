@@ -18,6 +18,18 @@ export default {
 	enableLabel: "啟用 {{mod}}",
 	signedBy: "由 {{identity}} 使用 {{scheme}} 簽署",
 	skipped: "未載入：{{reason}}",
+	skippedParts: {
+		refused: "{{part}}。權限「{{permission}}」已被拒絕。",
+		hookEvents: "鉤子 {{hook}} 的部分事件。其權限已被拒絕。",
+		part: {
+			tools: "工具",
+			panels: "面板",
+			statusItems: "狀態項目",
+			commands: "指令",
+			settings: "設定頁面",
+			toasts: "通知",
+		},
+	},
 	status: {
 		enabled: "已啟用",
 		disabled: "已停用",
@@ -36,6 +48,24 @@ export default {
 		medium: "中",
 		high: "高",
 		critical: "嚴重",
+	},
+	capability: {
+		tool: "為代理提供工具",
+		storage: "儲存最多 {{size}} 的資料",
+		net: "向 {{host}} 傳送 HTTP 請求",
+		hook: {
+			observe: "監聽 {{event}} 事件",
+			intercept: "封鎖或修改 {{event}} 事件",
+		},
+		exec: "以你的權限在這台機器上執行程式",
+		instructions: "新增代理會遵循的代理、技能、指令或輸出風格",
+		ui: {
+			pane: "在聊天旁顯示面板",
+			status: "在狀態列顯示項目",
+			palette: "在指令面板新增指令",
+			settings: "新增設定頁面",
+			notify: "顯示通知",
+		},
 	},
 	summary: {
 		tools: "{{count}} 個工具",

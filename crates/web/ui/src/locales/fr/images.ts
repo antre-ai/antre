@@ -38,6 +38,35 @@ export default {
 		restartFailed: "Échec du redémarrage du démon : {{error}}",
 	},
 
+	backends: {
+		appleContainer: {
+			name: "Apple Container (machine virtuelle)",
+			installHint:
+				"Sur macOS, chaque sandbox tourne dans une machine virtuelle légère, qui démarre bien plus vite que Docker.",
+		},
+		daytona: {
+			name: "Daytona (cloud)",
+		},
+		seatbelt: {
+			name: "macOS Seatbelt (sandbox du système)",
+		},
+		bubblewrap: {
+			name: "Linux bubblewrap (sandbox du système)",
+			installHint: "Isolation légère, sans conteneur. Nécessite les espaces de noms utilisateur non privilégiés.",
+		},
+		wsl: {
+			name: "bubblewrap dans WSL 2 (sandbox du système)",
+			installHint:
+				"Isolation légère, sans conteneur. Installez WSL 2, lancez <code>sudo apt install bubblewrap</code> dans la distribution, puis redémarrez Antre.",
+		},
+		appcontainer: {
+			name: "Windows AppContainer (sandbox du système)",
+		},
+		restrictedHost: {
+			name: "Hôte restreint (sans isolation)",
+		},
+	},
+
 	// ── Recommendations ────────────────────────────────────
 	recommendation: {
 		noRuntimeMacos:

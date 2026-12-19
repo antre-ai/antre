@@ -19,6 +19,18 @@ export default {
 	enableLabel: "Enable {{mod}}",
 	signedBy: "Signed with {{scheme}} by {{identity}}",
 	skipped: "Not loaded: {{reason}}",
+	skippedParts: {
+		refused: "{{part}}. The permission “{{permission}}” was refused.",
+		hookEvents: "some events of the hook {{hook}}. Their permission was refused.",
+		part: {
+			tools: "tools",
+			panels: "panels",
+			statusItems: "status items",
+			commands: "commands",
+			settings: "settings page",
+			toasts: "notifications",
+		},
+	},
 	status: {
 		enabled: "Enabled",
 		disabled: "Disabled",
@@ -37,6 +49,24 @@ export default {
 		medium: "Medium",
 		high: "High",
 		critical: "Critical",
+	},
+	capability: {
+		tool: "Offer tools to the agent",
+		storage: "Store up to {{size}} of data",
+		net: "Make HTTP requests to {{host}}",
+		hook: {
+			observe: "Observe {{event}} events",
+			intercept: "Block or change {{event}} events",
+		},
+		exec: "Run programs on this machine with your permissions",
+		instructions: "Add agents, skills, commands or output styles that the agent follows",
+		ui: {
+			pane: "Show panels beside the chat",
+			status: "Show items in the status strip",
+			palette: "Add commands to the command palette",
+			settings: "Add a settings page",
+			notify: "Show notifications",
+		},
 	},
 	summary: {
 		tools: "{{count}} tool(s)",

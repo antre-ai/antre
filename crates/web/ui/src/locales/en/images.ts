@@ -38,6 +38,34 @@ export default {
 		restartFailed: "Failed to restart the daemon: {{error}}",
 	},
 
+	backends: {
+		appleContainer: {
+			name: "Apple Container (virtual machine)",
+			installHint: "On macOS, each sandbox runs in a light virtual machine, which starts much faster than Docker.",
+		},
+		daytona: {
+			name: "Daytona (cloud)",
+		},
+		seatbelt: {
+			name: "macOS Seatbelt (system sandbox)",
+		},
+		bubblewrap: {
+			name: "Linux bubblewrap (system sandbox)",
+			installHint: "Light isolation without containers. It needs unprivileged user namespaces.",
+		},
+		wsl: {
+			name: "bubblewrap in WSL 2 (system sandbox)",
+			installHint:
+				"Light isolation without containers. Install WSL 2, run <code>sudo apt install bubblewrap</code> in the distribution, then restart Antre.",
+		},
+		appcontainer: {
+			name: "Windows AppContainer (system sandbox)",
+		},
+		restrictedHost: {
+			name: "Restricted host (no isolation)",
+		},
+	},
+
 	// ── Recommendations ────────────────────────────────────
 	recommendation: {
 		noRuntimeMacos:

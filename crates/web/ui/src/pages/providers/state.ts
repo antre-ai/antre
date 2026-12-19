@@ -5,6 +5,7 @@ import { modelVersionScore, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { fetchModels } from "../../models";
 import { testModel } from "../../provider-validation";
+import { localizeProviderNames } from "../../providers/names";
 import { stripModelNamespace } from "../../providers/shared";
 import type { ProviderInfo } from "../../providers/types";
 import { connected } from "../../signals";
@@ -129,7 +130,8 @@ export async function fetchProviders(): Promise<void> {
 	});
 	// A later load may have answered first; its data is newer.
 	if (fetchId !== latestFetch) return;
-	if (providersRes?.ok) providerInfos.value = rows(providersRes.payload).filter((info) => info.configured);
+	if (providersRes?.ok)
+		providerInfos.value = localizeProviderNames(rows(providersRes.payload)).filter((info) => info.configured);
 	if (modelsRes?.ok) configuredModels.value = rows(modelsRes.payload);
 	if (statusRes?.ok) {
 		quotaResets.value = new Map(rows(statusRes.payload).map((row) => [row.provider, row.quotaResetsAt]));

@@ -38,6 +38,9 @@ export default {
 	selectModel: {
 		noMatches: "沒有符合搜尋條件的模型。",
 	},
+	names: {
+		localLlm: "本機 LLM（離線）",
+	},
 	localModels: {
 		loadingSystemInfo: "正在載入系統資訊\u2026",
 		failedToGetSystemInfo: "無法取得系統資訊",

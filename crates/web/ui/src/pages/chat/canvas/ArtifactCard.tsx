@@ -9,6 +9,7 @@ import { useTranslation } from "../../../i18n";
 import type { ToolItem, TranscriptItem } from "../transcript/model";
 import { activeDesign, frameSubject, openDesign, openFrame, paneOpen, paneView, shownVersion } from "./store";
 import type { DesignArtifacts } from "./types";
+import { versionReason } from "./version-reason";
 
 /** Tools whose successful call marks a design as made or reopened. */
 const DESIGN_TOOLS = new Set(["design_create", "design_open"]);
@@ -126,11 +127,11 @@ export function DesignCard({ cardRef, entries }: DesignCardProps) {
 	const current = entry?.design.currentVersion ?? version;
 	const isLatest = version === null || version === current;
 	const title = entry?.design.title ?? cardRef.title ?? t("untitledDesign");
-	const reason = entry?.versions.find((candidate) => candidate.version === version)?.reason;
+	const recorded = entry?.versions.find((candidate) => candidate.version === version);
 	const meta = [
 		t("designKind"),
 		version ? t(isLatest ? "versionLatest" : "versionShort", { version }) : "",
-		reason && reason !== "created" ? reason : "",
+		recorded && recorded.reason !== "created" ? versionReason(recorded) : "",
 	]
 		.filter(Boolean)
 		.join(" · ");

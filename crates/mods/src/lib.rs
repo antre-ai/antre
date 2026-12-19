@@ -27,6 +27,7 @@ pub mod package;
 pub mod registry;
 #[cfg(feature = "wasm")]
 pub mod service;
+pub mod skipped;
 pub mod state;
 #[cfg(all(test, feature = "wasm"))]
 mod test_fixtures;

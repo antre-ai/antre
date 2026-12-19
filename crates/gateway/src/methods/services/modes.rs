@@ -21,6 +21,32 @@ fn sorted_mode_presets(
     modes
 }
 
+/// One mode of `modes.list`.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ModeEntry {
+    id: String,
+    name: String,
+    description: String,
+    prompt: String,
+    /// The name and the description are the ones Antre ships.
+    built_in: bool,
+}
+
+fn mode_entries(config: &antre_config::AntreConfig) -> Vec<ModeEntry> {
+    let built_in = config.modes.ids_with_built_in_texts();
+    sorted_mode_presets(config)
+        .into_iter()
+        .map(|(id, preset)| ModeEntry {
+            built_in: built_in.contains(&id),
+            id,
+            name: preset.name.unwrap_or_default(),
+            description: preset.description.unwrap_or_default(),
+            prompt: preset.prompt,
+        })
+        .collect()
+}
+
 fn parse_mode_id_param(params: &serde_json::Value) -> Option<String> {
     params
         .get("mode_id")
@@ -58,18 +84,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         Box::new(|_ctx| {
             Box::pin(async move {
                 let config = antre_config::discover_and_load();
-                let modes = sorted_mode_presets(&config)
-                    .into_iter()
-                    .map(|(id, preset)| {
-                        serde_json::json!({
-                            "id": id,
-                            "name": preset.name.unwrap_or_default(),
-                            "description": preset.description.unwrap_or_default(),
-                            "prompt": preset.prompt,
-                        })
-                    })
-                    .collect::<Vec<_>>();
-                Ok(serde_json::json!({ "modes": modes }))
+                Ok(serde_json::json!({ "modes": mode_entries(&config) }))
             })
         }),
     );
@@ -121,4 +136,49 @@ pub(super) fn register(reg: &mut MethodRegistry) {
             })
         }),
     );
+}
+
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mode_is_built_in_until_its_texts_change() {
+        let mut config = antre_config::AntreConfig::default();
+        if let Some(plan) = config.modes.presets.get_mut("plan") {
+            plan.description = Some("my way of planning".into());
+        }
+        if let Some(review) = config.modes.presets.get_mut("review") {
+            review.prompt = "Look for races first.".into();
+        }
+        config
+            .modes
+            .presets
+            .insert("mine".into(), antre_config::ModePreset {
+                name: Some("Concise".into()),
+                description: Some("brief, direct answers".into()),
+                prompt: "Short.".into(),
+            });
+
+        let entries = mode_entries(&config);
+        let built_in = |id: &str| {
+            entries
+                .iter()
+                .find(|entry| entry.id == id)
+                .map(|entry| entry.built_in)
+        };
+        assert_eq!(built_in("concise"), Some(true));
+        assert_eq!(
+            built_in("review"),
+            Some(true),
+            "the prompt is not a text of the list"
+        );
+        assert_eq!(built_in("plan"), Some(false));
+        assert_eq!(built_in("mine"), Some(false));
+
+        let wire = serde_json::to_value(&entries[0]).unwrap();
+        assert!(wire.get("builtIn").is_some());
+        assert!(wire.get("prompt").is_some());
+    }
 }

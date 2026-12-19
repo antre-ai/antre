@@ -19,6 +19,18 @@ export default {
 	enableLabel: "Activer {{mod}}",
 	signedBy: "Signé avec {{scheme}} par {{identity}}",
 	skipped: "Non chargé : {{reason}}",
+	skippedParts: {
+		refused: "{{part}}. La permission « {{permission}} » a été refusée.",
+		hookEvents: "certains événements du hook {{hook}}. Leur permission a été refusée.",
+		part: {
+			tools: "outils",
+			panels: "panneaux",
+			statusItems: "éléments de statut",
+			commands: "commandes",
+			settings: "page de réglages",
+			toasts: "notifications",
+		},
+	},
 	status: {
 		enabled: "Activé",
 		disabled: "Désactivé",
@@ -37,6 +49,24 @@ export default {
 		medium: "Moyen",
 		high: "Élevé",
 		critical: "Critique",
+	},
+	capability: {
+		tool: "Proposer des outils à l’agent",
+		storage: "Stocker jusqu’à {{size}} de données",
+		net: "Envoyer des requêtes HTTP à {{host}}",
+		hook: {
+			observe: "Observer les événements {{event}}",
+			intercept: "Bloquer ou modifier les événements {{event}}",
+		},
+		exec: "Lancer des programmes sur cette machine avec vos droits",
+		instructions: "Ajouter des agents, des skills, des commandes ou des styles de réponse que l’agent suit",
+		ui: {
+			pane: "Afficher des panneaux à côté de la discussion",
+			status: "Afficher des éléments dans la barre de statut",
+			palette: "Ajouter des commandes à la palette de commandes",
+			settings: "Ajouter une page de réglages",
+			notify: "Afficher des notifications",
+		},
 	},
 	summary: {
 		tools: "{{count}} outil(s)",

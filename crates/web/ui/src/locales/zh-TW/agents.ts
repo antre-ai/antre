@@ -137,4 +137,84 @@ export default {
 			"在 <code>antre.toml</code> 的 <code>[modes]</code> 中定義。依工作階段生效的暫時提示詞疊加層。在聊天或任何已連接頻道中使用 /mode，可切換目前代理的運作方式，而不改變其身分、記憶或預設。",
 		noModes: "尚未設定任何模式。",
 	},
+	presets: {
+		research: {
+			name: "研究員",
+			theme: "嚴謹、審慎、注重證據",
+		},
+		coder: {
+			name: "程式設計師",
+			theme: "務實、道地、重視測試",
+		},
+		reviewer: {
+			name: "審查員",
+			theme: "精確、審慎、關注安全",
+		},
+		qa: {
+			name: "品質保證",
+			theme: "有條理、重事實、貼近使用者",
+		},
+		ux: {
+			name: "UX 設計師",
+			theme: "以使用者為中心、無障礙、視覺嚴謹",
+		},
+		docs: {
+			name: "文件撰寫者",
+			theme: "清晰、準確、範例豐富",
+		},
+		coordinator: {
+			name: "協調員",
+			theme: "有條理、簡潔、善於分派任務",
+		},
+	},
+	modes: {
+		concise: {
+			name: "簡潔",
+			description: "簡短直接的回答",
+		},
+		explanatory: {
+			name: "講解",
+			description: "完成工作並解釋所做的選擇",
+		},
+		learning: {
+			name: "學習",
+			description: "邊做邊學：留一小部分由你來寫",
+		},
+		proactive: {
+			name: "主動",
+			description: "立即開始，採用合理的預設選擇",
+		},
+		technical: {
+			name: "技術",
+			description: "詳細的技術分析",
+		},
+		creative: {
+			name: "創意",
+			description: "提供多種想法和替代方案",
+		},
+		teacher: {
+			name: "教學",
+			description: "耐心講解，並舉例說明",
+		},
+		plan: {
+			name: "規劃",
+			description: "先思考，釐清範圍",
+		},
+		build: {
+			name: "建構",
+			description: "專注於撰寫程式碼",
+		},
+		review: {
+			name: "審查",
+			description: "以尋找錯誤為主的程式碼審查",
+		},
+		research: {
+			name: "研究",
+			description: "先尋找證據，再下結論",
+		},
+		elevated: {
+			name: "謹慎",
+			description: "對高風險操作格外小心",
+		},
+	},
 };

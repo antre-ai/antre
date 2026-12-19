@@ -216,7 +216,12 @@ async fn revert_restores_files_as_a_new_version() {
 
     let reverted = service.revert(id, 1, Some("main".into())).await.unwrap();
     assert_eq!(reverted.version, 3);
-    assert_eq!(reverted.reason, "revert to v1");
+    assert_eq!(reverted.reason, VersionReason::Revert { version: 1 });
+    let sent = serde_json::to_value(&reverted).unwrap();
+    assert_eq!(sent["reason"], "revert to v1");
+    assert_eq!(sent["reasonCode"], "revert");
+    assert_eq!(sent["reasonVersion"], 1);
+    assert_eq!(sent["version"], 3);
     assert_eq!(std::fs::read_to_string(&index).unwrap(), original);
     assert!(!created.dir.join("extra.css").exists());
     let history: Vec<_> = service

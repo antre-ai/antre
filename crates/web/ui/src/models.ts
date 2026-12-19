@@ -5,6 +5,7 @@ import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 import { COLLAPSE_AT, groupModels, isGroupOpen, type ModelGroup } from "./model-groups";
 import { showModelNotice } from "./pages/ChatPage";
+import { localizeProviderNames } from "./providers/names";
 import * as S from "./state";
 import { keepAccount } from "./stores/account-store";
 import {
@@ -498,7 +499,7 @@ function loadProviderNames(): void {
 			providerNamesRequested = false;
 			return;
 		}
-		for (const entry of res.payload) {
+		for (const entry of localizeProviderNames(res.payload)) {
 			if (entry.name && entry.displayName) providerNames.set(entry.name, entry.displayName);
 		}
 		if (S.modelDropdown && !S.modelDropdown.classList.contains("hidden")) {

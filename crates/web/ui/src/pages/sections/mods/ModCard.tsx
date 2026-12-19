@@ -8,6 +8,7 @@ import type { ModInfo } from "../../../mods/types";
 import { revokeMod, setEnabled, uninstallMod } from "./api";
 import { ConsentReview } from "./ConsentReview";
 import { ModSettingsForm } from "./ModSettingsForm";
+import { skippedText } from "./mod-text";
 
 interface ModCardProps {
 	mod: ModInfo;
@@ -102,7 +103,7 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 								: t("mods:dependency.ok", { id: dependency.id, requirement: dependency.requirement })}
 						</span>
 					))}
-					{mod.skipped.map((reason) => (
+					{(mod.skippedParts?.map(skippedText) ?? mod.skipped).map((reason) => (
 						<span key={reason} className="text-xs text-[var(--muted)]">
 							{t("mods:skipped", { reason })}
 						</span>

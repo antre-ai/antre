@@ -5,6 +5,7 @@ use std::{fs, path::PathBuf, sync::Arc};
 use crate::{
     Capability, ConsentState, InstallMode, ModId,
     service::{InstallOutcome, ModService, ModsSettings, UiEvent},
+    skipped::SkippedPart,
     test_fixtures::test_limits,
     view::Effect,
 };
@@ -174,6 +175,16 @@ fn refused_capabilities_disable_their_contributions() {
     let info = env.service.get(&id).unwrap();
     assert_eq!(info.denied.len(), 2);
     assert!(info.skipped.iter().any(|reason| reason.contains("ui:pane")));
+    assert_eq!(info.skipped_parts, [
+        SkippedPart::Panels,
+        SkippedPart::Toasts
+    ]);
+    let sent = serde_json::to_value(&info).unwrap();
+    assert_eq!(sent["skipped"][1], "toasts need `ui:notify`");
+    assert_eq!(
+        sent["skippedParts"][1],
+        serde_json::json!({"part": "toasts"})
+    );
     assert!(info.consent.is_granted());
 }
 

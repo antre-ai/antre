@@ -862,6 +862,8 @@ export default {
 		title: "Contexte",
 	},
 	sandbox: {
+		enabled: "Sandbox activée. Les commandes s’exécutent maintenant dans la sandbox.",
+		disabled: "Sandbox désactivée. Les commandes s’exécutent maintenant directement sur l’hôte.",
 		preparing: "Préparation de l’environnement sandbox (le premier lancement peut prendre une minute)…",
 		setupFailed: "Échec de la préparation de la sandbox : {{error}}",
 		buildFailed: "Échec de la construction de l’image sandbox : {{error}}",

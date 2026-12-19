@@ -39,6 +39,9 @@ export default {
 	selectModel: {
 		noMatches: "Aucun modèle ne correspond à votre recherche.",
 	},
+	names: {
+		localLlm: "LLM local (hors ligne)",
+	},
 	localModels: {
 		loadingSystemInfo: "Chargement des informations système…",
 		failedToGetSystemInfo: "Impossible d’obtenir les informations système",

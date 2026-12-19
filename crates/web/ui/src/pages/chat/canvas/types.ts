@@ -15,7 +15,11 @@ export interface DesignVersion {
 	designId: string;
 	version: number;
 	contentHash: string;
+	/** Sentence of the server; show it through `versionReason`. */
 	reason: string;
+	reasonCode?: "created" | "agentTurn" | "revert" | "publish";
+	/** Version a revert went back to. */
+	reasonVersion?: number;
 	sessionKey?: string | null;
 	runId?: string | null;
 	createdAt: number;

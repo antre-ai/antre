@@ -162,7 +162,7 @@ mod tests {
         hook.handle(HookEvent::AgentEnd, &end).await.unwrap();
         let versions = service.versions(&created.design.id, 10).await.unwrap();
         assert_eq!(versions.len(), 2);
-        assert_eq!(versions[0].reason, "agent turn");
+        assert_eq!(versions[0].reason, crate::VersionReason::AgentTurn);
         assert_eq!(versions[0].run_id.as_deref(), Some("r1"));
 
         // A turn that touched nothing records nothing.

@@ -46,7 +46,7 @@ fn details_json(details: &DesignDetails) -> Value {
         "files": details.files,
         "versions": details.versions.iter().map(|version| json!({
             "version": version.version,
-            "reason": version.reason,
+            "reason": version.reason.to_string(),
             "created_at": version.created_at,
         })).collect::<Vec<_>>(),
     })

@@ -853,6 +853,8 @@ export default {
 		title: "上下文",
 	},
 	sandbox: {
+		enabled: "已啟用沙盒。指令現在會在沙盒中執行。",
+		disabled: "已停用沙盒。指令現在會直接在主機上執行。",
 		preparing: "正在準備沙箱環境（首次執行可能需要一分鐘）…",
 		setupFailed: "沙箱設定失敗：{{error}}",
 		buildFailed: "沙箱映像建置失敗：{{error}}",

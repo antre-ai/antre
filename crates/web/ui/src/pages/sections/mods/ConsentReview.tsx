@@ -12,6 +12,7 @@ import { t } from "../../../i18n";
 import type { CapabilityView, ModInfo, Risk } from "../../../mods/types";
 import { targetChecked } from "../../../typed-events";
 import { grantMod } from "./api";
+import { capabilityText } from "./mod-text";
 
 const RISK_BADGE: Record<Risk, string> = {
 	low: "an-badge an-badge--outline",
@@ -112,7 +113,7 @@ export function ConsentReview({ mod, onDone, onCancel }: ConsentReviewProps): VN
 										) : null}
 									</div>
 									<span className={`text-xs ${elevated ? "text-[var(--text)]" : "text-[var(--muted)]"}`}>
-										{item.description}
+										{capabilityText(item)}
 									</span>
 								</div>
 							</li>

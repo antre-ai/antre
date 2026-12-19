@@ -18,6 +18,18 @@ export default {
 	enableLabel: "启用 {{mod}}",
 	signedBy: "由 {{identity}} 使用 {{scheme}} 签名",
 	skipped: "未加载：{{reason}}",
+	skippedParts: {
+		refused: "{{part}}。权限“{{permission}}”已被拒绝。",
+		hookEvents: "钩子 {{hook}} 的部分事件。其权限已被拒绝。",
+		part: {
+			tools: "工具",
+			panels: "面板",
+			statusItems: "状态项",
+			commands: "命令",
+			settings: "设置页面",
+			toasts: "通知",
+		},
+	},
 	status: {
 		enabled: "已启用",
 		disabled: "已停用",
@@ -36,6 +48,24 @@ export default {
 		medium: "中",
 		high: "高",
 		critical: "严重",
+	},
+	capability: {
+		tool: "为代理提供工具",
+		storage: "存储最多 {{size}} 的数据",
+		net: "向 {{host}} 发送 HTTP 请求",
+		hook: {
+			observe: "监听 {{event}} 事件",
+			intercept: "阻止或修改 {{event}} 事件",
+		},
+		exec: "以你的权限在这台机器上运行程序",
+		instructions: "添加代理会遵循的代理、技能、命令或输出风格",
+		ui: {
+			pane: "在聊天旁显示面板",
+			status: "在状态栏显示项目",
+			palette: "向命令面板添加命令",
+			settings: "添加设置页面",
+			notify: "显示通知",
+		},
 	},
 	summary: {
 		tools: "{{count}} 个工具",

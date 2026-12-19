@@ -17,6 +17,7 @@ import {
 } from "./artifacts";
 import { activeDesign, frameSubject, openDesign, openFrame, shownVersion } from "./store";
 import type { DesignArtifacts } from "./types";
+import { versionReason } from "./version-reason";
 
 /** Versions listed under a design before "Show all". */
 const VERSIONS_SHOWN = 5;
@@ -96,7 +97,7 @@ function DesignEntry({ entry, otherSession }: { entry: DesignArtifacts; otherSes
 									}
 								>
 									<span className="an-mono">v{version.version}</span>
-									<span className="artifact-subrow__text">{version.reason}</span>
+									<span className="artifact-subrow__text">{versionReason(version)}</span>
 									<span className="artifact-subrow__meta">{when(version.createdAt)}</span>
 								</button>
 							</li>

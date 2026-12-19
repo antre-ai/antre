@@ -21,6 +21,7 @@ import { keepAccount } from "../stores/account-store";
 import { targetChecked, targetValue } from "../typed-events";
 import type { RpcResponse } from "../types";
 import { type AgentCompaction, AgentCompactionFields } from "./agents/AgentCompactionFields";
+import { modeText, presetText } from "./agents/built-in-text";
 import { CodingAgentsTab } from "./agents/CodingAgentsTab";
 
 // ── Types ───────────────────────────────────────────────────
@@ -69,6 +70,7 @@ interface ModePreset {
 	name: string;
 	description: string;
 	prompt: string;
+	builtIn: boolean;
 }
 
 interface AgentFormProps {
@@ -125,6 +127,7 @@ function parseModePayload(value: unknown): ModePreset | null {
 		name: typeof value.name === "string" && value.name.trim() ? value.name : id,
 		description: typeof value.description === "string" ? value.description : "",
 		prompt: typeof value.prompt === "string" ? value.prompt : "",
+		builtIn: value.builtIn === true,
 	};
 }
 
@@ -1014,13 +1017,14 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 	const [expanded, setExpanded] = useState(false);
 	const isOverridden = preset.provenance === "user_override";
 	const canDelete = !!preset.deletable;
+	const text = presetText(preset);
 	const canEdit = preset.provenance === "built_in" || (!!preset.deletable && !preset.toml_backed);
 	return (
 		<div className="backend-card" style={{ opacity: preset.provenance === "built_in" ? 0.7 : 1 }}>
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-2">
 					{preset.emoji && <span className="text-lg">{preset.emoji}</span>}
-					<span className="text-sm font-medium text-[var(--text-strong)]">{preset.name}</span>
+					<span className="text-sm font-medium text-[var(--text-strong)]">{text.name}</span>
 					{provenanceBadge(preset.provenance)}
 					{preset.model && <span className="text-xs text-[var(--muted)]">{preset.model}</span>}
 				</div>
@@ -1070,7 +1074,7 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 				</div>
 			</div>
 			{preset.description && <div className="text-xs text-[var(--text)] mt-1">{preset.description}</div>}
-			{preset.theme && <div className="text-xs text-[var(--muted)] mt-1">{preset.theme}</div>}
+			{text.theme && <div className="text-xs text-[var(--muted)] mt-1">{text.theme}</div>}
 			{expanded && preset.toml && (
 				<pre
 					className="text-xs mt-2 p-2 rounded"
@@ -1094,16 +1098,16 @@ function PresetCard({ preset, creating, onCreate, onEdit, onDelete, onRevert }: 
 
 function ModeCard({ mode }: ModeCardProps): VNode {
 	const [expanded, setExpanded] = useState(false);
-	const title = mode.name || mode.id;
+	const { name, description } = modeText(mode);
 	return (
 		<div className="backend-card">
 			<div className="flex items-center justify-between gap-3">
 				<div className="flex min-w-0 flex-col gap-1">
 					<div className="flex items-center gap-2">
-						<span className="text-sm font-medium text-[var(--text-strong)]">{title}</span>
+						<span className="text-sm font-medium text-[var(--text-strong)]">{name || mode.id}</span>
 						<span className="tier-badge">{mode.id}</span>
 					</div>
-					{mode.description && <div className="text-xs text-[var(--muted)]">{mode.description}</div>}
+					{description && <div className="text-xs text-[var(--muted)]">{description}</div>}
 				</div>
 				<button
 					type="button"
@@ -1245,6 +1249,7 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	function onCreateFromPreset(preset: ConfigPreset): void {
 		setError(null);
 		setCreatingPresetId(preset.id);
+		// The agent is told its name and theme: they stay the words of the preset, not those of the page.
 		sendRpc("agents.create", {
 			id: preset.id,
 			name: preset.name || preset.id,

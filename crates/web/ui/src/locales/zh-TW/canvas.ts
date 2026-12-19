@@ -94,6 +94,12 @@ export default {
 	versionLatest: "v{{version}}（最新）",
 	updatedAt: "更新於 {{when}}",
 	otherChat: "其他對話",
+	reason: {
+		created: "建立",
+		agentTurn: "代理的一輪工作",
+		revert: "還原到 v{{version}}",
+		publish: "發布",
+	},
 	versionCount_one: "{{count}} 個版本",
 	versionCount_other: "{{count}} 個版本",
 	exportCount_one: "{{count}} 次匯出",

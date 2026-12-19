@@ -510,7 +510,7 @@ test.describe("Settings navigation", () => {
 		await expect(page.getByText("Host key verification failed.", { exact: true })).toBeVisible();
 		await expect(
 			page.getByText(
-				"Hint: SSH host verification failed. Refresh or clear the host pin if the server was rebuilt, otherwise inspect the host before trusting it.",
+				"Hint: The remote machine could not be verified. If the server was rebuilt, refresh or clear its pin; otherwise check the host before you trust it.",
 				{ exact: true },
 			),
 		).toBeVisible();

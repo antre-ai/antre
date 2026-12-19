@@ -5,6 +5,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { RichText } from "../components/RichText";
+import { Badge } from "../components/ui/Badge";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { formatBytes, formatPercent } from "../format";
@@ -13,6 +14,15 @@ import { t } from "../i18n";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
 import { copyToClipboard, showToast } from "../ui";
+import {
+	checkHint,
+	checkLevel,
+	checkMessage,
+	checkTitle,
+	type DoctorCheck,
+	type SshFailure,
+	sshFailureHint,
+} from "./nodes/doctor-text";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -74,18 +84,10 @@ interface DoctorSnapshot {
 	encrypted_key_count?: number;
 }
 
-interface DoctorCheck {
-	title: string;
-	level: string;
-	message: string;
-	hint?: string;
-}
-
-interface DoctorTestResult {
+interface DoctorTestResult extends SshFailure {
 	route_label?: string;
 	reachable: boolean;
 	exit_code?: number;
-	failure_hint?: string;
 	stderr?: string;
 }
 
@@ -197,7 +199,9 @@ async function testActiveSshRoute(): Promise<void> {
 		if (!response.ok) throw new Error(data?.error || t("settings:nodes.testRouteFailed"));
 		doctorTest.value = data;
 		showToast(
-			data.reachable ? t("settings:nodes.routeReachable") : data.failure_hint || t("settings:nodes.routeCheckFailed"),
+			data.reachable
+				? t("settings:nodes.routeReachable")
+				: sshFailureHint(data) || t("settings:nodes.routeCheckFailed"),
 			data.reachable ? "success" : "error",
 		);
 	} catch (err) {
@@ -395,16 +399,6 @@ function NodeTelemetry({ telemetry }: { telemetry?: TelemetryData }): VNode | nu
 			{parts.length > 0 ? <div className="text-xs text-[var(--text-muted)] flex gap-2 flex-wrap">{parts}</div> : null}
 		</div>
 	);
-}
-
-function DoctorBadge({ level }: { level: string }): VNode {
-	const tone =
-		level === "error"
-			? "bg-red-500/15 text-red-500"
-			: level === "warn"
-				? "bg-yellow-500/15 text-yellow-500"
-				: "bg-green-500/15 text-green-500";
-	return <span className={`text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded ${tone}`}>{level}</span>;
 }
 
 function ConnectNodeForm(): VNode {
@@ -636,9 +630,9 @@ function RemoteExecStatusCard(): VNode {
 							? ""
 							: t("settings:nodes.exitCode", { code: doctorTest.value.exit_code })}
 					</div>
-					{doctorTest.value.failure_hint ? (
+					{sshFailureHint(doctorTest.value) ? (
 						<div className="mt-1 text-[11px] text-[var(--text-muted)]">
-							{t("settings:ssh.hint", { hint: doctorTest.value.failure_hint })}
+							{t("settings:ssh.hint", { hint: sshFailureHint(doctorTest.value) })}
 						</div>
 					) : null}
 					{doctorTest.value.stderr ? (
@@ -650,15 +644,17 @@ function RemoteExecStatusCard(): VNode {
 			) : null}
 			<div className="flex flex-col gap-2">
 				{checkList.map((check) => (
-					<div key={check.title} className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
+					<div key={check.id} className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
 						<div className="flex items-center gap-2 flex-wrap">
-							<div className="text-sm text-[var(--text-strong)]">{check.title}</div>
-							<DoctorBadge level={check.level} />
+							<div className="text-sm text-[var(--text-strong)]">{checkTitle(check)}</div>
+							<Badge tone={check.level} size="sm">
+								{checkLevel(check)}
+							</Badge>
 						</div>
-						<div className="text-xs text-[var(--text-muted)] mt-1">{check.message}</div>
-						{check.hint ? (
+						<div className="text-xs text-[var(--text-muted)] mt-1">{checkMessage(check)}</div>
+						{checkHint(check) ? (
 							<div className="text-xs text-[var(--text-muted)] mt-1">
-								{t("settings:ssh.hint", { hint: check.hint })}
+								{t("settings:ssh.hint", { hint: checkHint(check) })}
 							</div>
 						) : null}
 					</div>

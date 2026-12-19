@@ -38,6 +38,9 @@ export default {
 	selectModel: {
 		noMatches: "没有匹配的模型。",
 	},
+	names: {
+		localLlm: "本地 LLM（离线）",
+	},
 	localModels: {
 		loadingSystemInfo: "加载系统信息中...",
 		failedToGetSystemInfo: "获取系统信息失败",

@@ -10,6 +10,7 @@ import type { RpcResponse } from "../types";
 import { showApiKeyForm, showOAuthFlow } from "./auth-flow";
 import { showCustomProviderForm } from "./custom-provider";
 import { showLocalModelFlow } from "./local-models";
+import { localizeProviderNames } from "./names";
 import { els } from "./shared";
 import type { ProviderInfo } from "./types";
 
@@ -35,7 +36,7 @@ export function openProviderModalImpl(): void {
 			m.body.textContent = t("providers:failedToLoadProviders");
 			return;
 		}
-		const providers: ProviderInfo[] = (res.payload as ProviderInfo[]) || [];
+		const providers = localizeProviderNames((res.payload as ProviderInfo[]) || []);
 
 		providers.sort((a: ProviderInfo, b: ProviderInfo) => {
 			const aOrder = Number.isFinite(a.uiOrder) ? a.uiOrder! : Number.MAX_SAFE_INTEGER;

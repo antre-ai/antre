@@ -137,4 +137,84 @@ export default {
 			"在 <code>antre.toml</code> 的 <code>[modes]</code> 中定义。按会话生效的临时提示词叠加层。在聊天或任意已连接渠道中使用 /mode，可切换当前代理的工作方式，而不改变其身份、记忆或预设。",
 		noModes: "尚未配置任何模式。",
 	},
+	presets: {
+		research: {
+			name: "研究员",
+			theme: "严谨、审慎、注重证据",
+		},
+		coder: {
+			name: "程序员",
+			theme: "务实、地道、重视测试",
+		},
+		reviewer: {
+			name: "审查员",
+			theme: "精确、审慎、关注安全",
+		},
+		qa: {
+			name: "质量保证",
+			theme: "有条理、重事实、贴近用户",
+		},
+		ux: {
+			name: "UX 设计师",
+			theme: "以用户为中心、无障碍、视觉严谨",
+		},
+		docs: {
+			name: "文档撰写者",
+			theme: "清晰、准确、示例丰富",
+		},
+		coordinator: {
+			name: "协调员",
+			theme: "有条理、简洁、善于分派任务",
+		},
+	},
+	modes: {
+		concise: {
+			name: "简洁",
+			description: "简短直接的回答",
+		},
+		explanatory: {
+			name: "讲解",
+			description: "完成工作并解释所做的选择",
+		},
+		learning: {
+			name: "学习",
+			description: "边做边学：留一小部分由你来写",
+		},
+		proactive: {
+			name: "主动",
+			description: "立即开始，采用合理的默认选择",
+		},
+		technical: {
+			name: "技术",
+			description: "详细的技术分析",
+		},
+		creative: {
+			name: "创意",
+			description: "提供多种想法和备选方案",
+		},
+		teacher: {
+			name: "教学",
+			description: "耐心讲解，并举例说明",
+		},
+		plan: {
+			name: "规划",
+			description: "先思考，明确范围",
+		},
+		build: {
+			name: "构建",
+			description: "专注于编写代码",
+		},
+		review: {
+			name: "审查",
+			description: "以查找错误为主的代码审查",
+		},
+		research: {
+			name: "研究",
+			description: "先寻找证据，再下结论",
+		},
+		elevated: {
+			name: "谨慎",
+			description: "对高风险操作格外小心",
+		},
+	},
 };

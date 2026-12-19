@@ -6,6 +6,7 @@ import { COMPACT_TIMEOUT_MS, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
+import { modeText } from "../agents/built-in-text";
 import { type ContextData, renderContextCard } from "./context-card";
 import { customCommands, refreshCustomCommands } from "./custom-commands";
 import { runGoalCommand } from "./goal";
@@ -62,6 +63,8 @@ interface UnknownRecord {
 interface ModePayload {
 	id: string;
 	name: string;
+	/** The name in the configuration, which `/mode` accepts too. */
+	configuredName: string;
 	description: string;
 	prompt: string;
 }
@@ -481,10 +484,12 @@ function parseMode(value: unknown): ModePayload | null {
 	if (!isRecord(value)) return null;
 	const id = typeof value.id === "string" ? value.id : "";
 	if (!id) return null;
+	const configuredName = typeof value.name === "string" && value.name.trim() ? value.name : id;
+	const description = typeof value.description === "string" ? value.description : "";
 	return {
 		id,
-		name: typeof value.name === "string" && value.name.trim() ? value.name : id,
-		description: typeof value.description === "string" ? value.description : "",
+		configuredName,
+		...modeText({ id, name: configuredName, description, builtIn: value.builtIn === true }),
 		prompt: typeof value.prompt === "string" ? value.prompt : "",
 	};
 }
@@ -510,7 +515,10 @@ function findMode(modes: ModePayload[], args: string): ModePayload | null {
 	if (Number.isInteger(number) && number > 0 && String(number) === normalized) {
 		return modes[number - 1] || null;
 	}
-	return modes.find((mode) => mode.id.toLowerCase() === normalized || mode.name.toLowerCase() === normalized) || null;
+	return (
+		modes.find((mode) => [mode.id, mode.name, mode.configuredName].some((name) => name.toLowerCase() === normalized)) ||
+		null
+	);
 }
 
 function handleModeCommand(cmdArgs: string): void {
@@ -524,7 +532,7 @@ function handleModeCommand(cmdArgs: string): void {
 		}
 		const modes = parseModesListPayload(listRes.payload).modes;
 		if (!args) {
-			chatAddMsg("system", formatModeList(modes), true);
+			chatAddMsg("system", formatModeList(modes), true)?.classList.add("flex-col!", "items-start!");
 			return;
 		}
 		const normalized = args.toLowerCase();

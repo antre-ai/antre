@@ -33,6 +33,7 @@ use crate::{
     metrics_support,
     package::{PackageLimits, stage_from_dir},
     registry::{Contribution, ContributionInfo, ContributionRegistry, Registration},
+    skipped::SkippedPart,
     state::{InstalledMod, ModSource, ModsState, PendingUpdate, Provenance, StateFile},
 };
 
@@ -143,6 +144,8 @@ pub struct ModInfo {
     pub dependencies: Vec<DependencyView>,
     /// Contributions left out because a capability they need was refused.
     pub skipped: Vec<String>,
+    /// The same parts as codes.
+    pub skipped_parts: Vec<SkippedPart>,
     pub error: Option<String>,
     /// What a mod built from a Claude Code plugin contributes.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -170,7 +173,7 @@ struct LoadedMod {
     effective: CapabilitySet,
     component: Option<Arc<ModComponent>>,
     settings: Arc<ModSettings>,
-    skipped: Vec<String>,
+    skipped: Vec<SkippedPart>,
 }
 
 /// The mods runtime.
@@ -380,10 +383,11 @@ impl ModService {
             .as_ref()
             .map(|grant| view(&grant.denied))
             .unwrap_or_default();
-        let skipped = lock(&self.loaded)
+        let skipped_parts = lock(&self.loaded)
             .get(id)
             .map(|loaded| loaded.skipped.clone())
             .unwrap_or_default();
+        let skipped = skipped_parts.iter().map(ToString::to_string).collect();
         let trust = match &installed.provenance {
             Some(provenance) if provenance.tier == crate::distribution::index::Tier::Verified => {
                 TrustTier::Verified
@@ -441,6 +445,7 @@ impl ModService {
                     },
                     dependencies,
                     skipped,
+                    skipped_parts,
                     error,
                     claude_plugin: manifest.claude_plugin.clone(),
                 }
@@ -467,6 +472,7 @@ impl ModService {
                 ui: UiSummary::default(),
                 dependencies: Vec::new(),
                 skipped,
+                skipped_parts,
                 error: Some(manifest_error.to_string()),
                 claude_plugin: None,
             },
@@ -912,7 +918,7 @@ impl ModService {
                     )?);
                 }
             } else if !manifest.tools.is_empty() {
-                skipped.push("tools need `tool`".to_string());
+                skipped.push(SkippedPart::Tools);
             }
             for hook in &manifest.hooks {
                 let events: Vec<_> = hook
@@ -927,7 +933,9 @@ impl ModService {
                     })
                     .collect();
                 if events.len() < hook.events.len() {
-                    skipped.push(format!("hook {} lost refused events", hook.id));
+                    skipped.push(SkippedPart::HookEvents {
+                        hook: hook.id.to_string(),
+                    });
                 }
                 if events.is_empty() {
                     continue;

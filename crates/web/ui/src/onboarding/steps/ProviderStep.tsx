@@ -15,6 +15,7 @@ import {
 	testModel,
 	validateProviderKey,
 } from "../../provider-validation";
+import { localizeProviderNames } from "../../providers/names";
 import { targetValue } from "../../typed-events";
 import { ErrorPanel } from "../shared";
 import type {
@@ -656,7 +657,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 
 	function refreshProviders(): Promise<unknown> {
 		return sendRpc<ProviderInfo[]>("providers.available", {}).then((res) => {
-			if (res?.ok) setProviders(sortProviders(res.payload || []));
+			if (res?.ok) setProviders(sortProviders(localizeProviderNames(res.payload || [])));
 			return res;
 		});
 	}
@@ -677,7 +678,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 		sendRpc<ProviderInfo[]>("providers.available", {}, { waitForConnection: true }).then((res) => {
 			if (cancelled) return;
 			if (res.ok) {
-				setProviders(sortProviders(res.payload || []));
+				setProviders(sortProviders(localizeProviderNames(res.payload || [])));
 				refreshAcpAgents(() => cancelled);
 			}
 			setLoading(false);

@@ -13,7 +13,7 @@ use {
 };
 
 use crate::{
-    Design, DesignId, DesignStore, DesignVersion, Error, Result,
+    Design, DesignId, DesignStore, DesignVersion, Error, Result, VersionReason,
     csp::SANDBOX_FLAGS,
     design_systems::{DesignSystem, DesignSystemCatalog, DesignSystemInfo, TOKENS_FILE},
     events::{CanvasEvent, CanvasEventSink},
@@ -118,7 +118,7 @@ pub struct DesignDetails {
 /// Who and why a version is recorded.
 #[derive(Debug, Clone, Default)]
 pub struct CommitContext {
-    pub reason: String,
+    pub reason: VersionReason,
     pub session_key: Option<String>,
     pub run_id: Option<String>,
 }
@@ -550,7 +550,7 @@ impl CanvasService {
             })
             .await?;
         let context = CommitContext {
-            reason: "created".into(),
+            reason: VersionReason::Created,
             session_key: request.session_key.clone(),
             run_id: request.run_id.clone(),
         };
@@ -641,13 +641,16 @@ impl CanvasService {
                  contain regular files and folders (remove it to resume versioning)"
             )));
         }
-        let checkpoint_id = self.versions.snapshot(&dir, &context.reason).await?;
+        let checkpoint_id = self
+            .versions
+            .snapshot(&dir, &context.reason.to_string())
+            .await?;
         let version = self
             .store
             .append_version(id, NewVersion {
                 checkpoint_id,
                 content_hash: hash.clone(),
-                reason: context.reason.chars().take(200).collect(),
+                reason: context.reason.clone(),
                 session_key: context.session_key.clone(),
                 run_id: context.run_id.clone(),
             })
@@ -675,7 +678,7 @@ impl CanvasService {
             latest_hashes.remove(id);
         }
         let context = CommitContext {
-            reason: format!("revert to v{version}"),
+            reason: VersionReason::Revert { version },
             session_key,
             run_id: None,
         };
@@ -925,7 +928,7 @@ impl CanvasService {
     pub async fn commit_turn(&self, turn: TurnDesigns) {
         for id in turn.designs {
             let context = CommitContext {
-                reason: "agent turn".into(),
+                reason: VersionReason::AgentTurn,
                 session_key: Some(turn.session_key.clone()),
                 run_id: turn.run_id.clone(),
             };

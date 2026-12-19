@@ -10,6 +10,7 @@ import { IconButton } from "../components/ui/IconButton";
 import { formatBytes } from "../format";
 import { localizedApiErrorMessage } from "../helpers";
 import { t } from "../i18n";
+import { backendInstallHint, backendName } from "../sandbox-backends";
 import { sandboxInfo } from "../signals";
 import type { SandboxGonInfo } from "../types/gon";
 
@@ -744,8 +745,8 @@ function SandboxBanner(): VNode | null {
 						const title = b.available
 							? isDefault
 								? t("images:activeDefault")
-								: t("images:setDefault", { name: b.label })
-							: b.installHint || t("images:notInstalled", { name: b.label });
+								: t("images:setDefault", { name: backendName(b) })
+							: t("images:notInstalled", { name: backendName(b) });
 						return (
 							<button
 								type="button"
@@ -764,7 +765,7 @@ function SandboxBanner(): VNode | null {
 								disabled={backendSaving.value || !b.available}
 								title={title}
 							>
-								{b.label}
+								{backendName(b)}
 								{b.kind === "remote" && <span style={{ marginLeft: "4px", opacity: 0.6 }}>{"\u2601"}</span>}
 								{isDefault && (
 									<span style={{ marginLeft: "6px", fontSize: "0.6rem", opacity: 0.7 }}>{t("images:defaultTag")}</span>
@@ -795,7 +796,7 @@ function SandboxBanner(): VNode | null {
 				.map((b) => (
 					<div key={`${b.id}-install`} className="alert-info-text" style={{ marginTop: "8px" }}>
 						<span className="alert-label-info">{t("images:recommendedLabel")} </span>
-						{b.installHint}
+						<RichText text={backendInstallHint(b)} />
 						{b.installCommand && (
 							<code className="ml-1 rounded border border-[var(--border)] px-1 py-0.5 text-[10px]">
 								{b.installCommand}

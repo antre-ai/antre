@@ -857,6 +857,8 @@ export default {
 		title: "Context",
 	},
 	sandbox: {
+		enabled: "Sandbox on. Commands now run in the sandbox.",
+		disabled: "Sandbox off. Commands now run directly on the host.",
 		preparing: "Preparing the sandbox environment (the first run may take a minute)…",
 		setupFailed: "Sandbox setup failed: {{error}}",
 		buildFailed: "Sandbox image build failed: {{error}}",

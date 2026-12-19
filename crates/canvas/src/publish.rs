@@ -10,7 +10,7 @@ use {
 };
 
 use crate::{
-    CanvasService, DesignId, Error, Result,
+    CanvasService, DesignId, Error, Result, VersionReason,
     events::{CanvasEvent, Visibility},
     service::CommitContext,
 };
@@ -103,7 +103,7 @@ impl CanvasService {
             Some(number) => self.store().version(id, number).await?.version,
             None => {
                 let context = CommitContext {
-                    reason: "publish".into(),
+                    reason: VersionReason::Publish,
                     session_key,
                     run_id: None,
                 };

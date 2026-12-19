@@ -46,11 +46,14 @@ test.describe("App-drawn mod UI", () => {
 		for (const capability of ["ui:pane", "ui:status", "ui:palette", "ui:settings", "ui:notify"]) {
 			await expect(review.locator(`[data-capability="${capability}"]`)).toHaveAttribute("data-risk", "low");
 		}
+		await expect(review.getByText("Show items in the status strip", { exact: true })).toBeVisible();
 
 		await review.getByRole("checkbox", { name: "Allow ui:notify" }).uncheck();
 		await review.getByRole("button", { name: "Approve the ticked ones and enable", exact: true }).click();
 		await expect(demo.getByText("Enabled", { exact: true })).toBeVisible();
-		await expect(demo.getByText("Not loaded: toasts need `ui:notify`", { exact: true })).toBeVisible();
+		await expect(
+			demo.getByText("Not loaded: notifications. The permission “ui:notify” was refused.", { exact: true }),
+		).toBeVisible();
 		await expect(demo.getByRole("switch", { name: "Enable UI demo" })).toBeChecked();
 
 		await demo.getByRole("button", { name: "Settings", exact: true }).click();

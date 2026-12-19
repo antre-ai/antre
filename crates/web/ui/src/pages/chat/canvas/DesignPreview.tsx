@@ -27,6 +27,7 @@ import {
 } from "./store";
 import type { ExportFormat, PublishedLink, Viewport } from "./types";
 import { VIEWPORT_WIDTHS } from "./types";
+import { versionReason } from "./version-reason";
 
 const VIEWPORTS: { id: Viewport; icon: string }[] = [
 	{ id: "mobile", icon: "an-i-phone" },
@@ -106,7 +107,7 @@ function VersionPicker() {
 				<option value="live">{t("liveVersion", { version: design.currentVersion })}</option>
 				{versions.value.map((version) => (
 					<option key={version.version} value={String(version.version)}>
-						{t("versionOption", { version: version.version, reason: version.reason })}
+						{t("versionOption", { version: version.version, reason: versionReason(version) })}
 					</option>
 				))}
 			</select>

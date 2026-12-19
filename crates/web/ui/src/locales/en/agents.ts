@@ -139,4 +139,84 @@ export default {
 			"Defined in <code>[modes]</code> in <code>antre.toml</code>. Temporary per-session prompt overlays. Use /mode in chat or any connected channel to change how the current agent works without changing its identity, memory or presets.",
 		noModes: "No modes are configured.",
 	},
+	presets: {
+		research: {
+			name: "Researcher",
+			theme: "Thorough, skeptical and evidence-oriented",
+		},
+		coder: {
+			name: "Coder",
+			theme: "Pragmatic, idiomatic and test-focused",
+		},
+		reviewer: {
+			name: "Reviewer",
+			theme: "Precise, skeptical and security-minded",
+		},
+		qa: {
+			name: "QA",
+			theme: "Methodical, factual and close to the user",
+		},
+		ux: {
+			name: "UX designer",
+			theme: "User-centered, accessible and visually rigorous",
+		},
+		docs: {
+			name: "Docs writer",
+			theme: "Clear, accurate and full of examples",
+		},
+		coordinator: {
+			name: "Coordinator",
+			theme: "Structured, concise and keen to delegate",
+		},
+	},
+	modes: {
+		concise: {
+			name: "Concise",
+			description: "Brief, direct answers",
+		},
+		explanatory: {
+			name: "Explanatory",
+			description: "Does the work and explains its choices",
+		},
+		learning: {
+			name: "Learning",
+			description: "Hands-on: leaves small parts for you to write",
+		},
+		proactive: {
+			name: "Proactive",
+			description: "Starts right away, with reasonable defaults",
+		},
+		technical: {
+			name: "Technical",
+			description: "Detailed technical analysis",
+		},
+		creative: {
+			name: "Creative",
+			description: "Many ideas and alternatives",
+		},
+		teacher: {
+			name: "Teacher",
+			description: "Patient explanations, with examples",
+		},
+		plan: {
+			name: "Plan",
+			description: "Thinks first and clarifies the scope",
+		},
+		build: {
+			name: "Build",
+			description: "Focuses on writing the code",
+		},
+		review: {
+			name: "Review",
+			description: "Code review that looks for bugs",
+		},
+		research: {
+			name: "Research",
+			description: "Looks for evidence before it concludes",
+		},
+		elevated: {
+			name: "Elevated",
+			description: "Extra care for risky operations",
+		},
+	},
 };

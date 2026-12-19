@@ -139,4 +139,84 @@ export default {
 			"Définis dans <code>[modes]</code> de <code>antre.toml</code>. Surcouches de prompt temporaires, propres à chaque session. Utilisez /mode dans le chat ou un canal connecté pour changer la façon de travailler de l’agent sans toucher à son identité, sa mémoire ni ses préréglages.",
 		noModes: "Aucun mode configuré.",
 	},
+	presets: {
+		research: {
+			name: "Chercheur",
+			theme: "Rigoureux, sceptique et attaché aux preuves",
+		},
+		coder: {
+			name: "Développeur",
+			theme: "Pragmatique, idiomatique et attentif aux tests",
+		},
+		reviewer: {
+			name: "Relecteur",
+			theme: "Précis, sceptique et soucieux de la sécurité",
+		},
+		qa: {
+			name: "Assurance qualité",
+			theme: "Méthodique, factuel et proche de l’utilisateur",
+		},
+		ux: {
+			name: "Designer UX",
+			theme: "Centré sur l’utilisateur, accessible et exigeant sur le visuel",
+		},
+		docs: {
+			name: "Rédacteur de documentation",
+			theme: "Clair, exact et riche en exemples",
+		},
+		coordinator: {
+			name: "Coordinateur",
+			theme: "Structuré, concis et prompt à déléguer",
+		},
+	},
+	modes: {
+		concise: {
+			name: "Concis",
+			description: "Réponses brèves et directes",
+		},
+		explanatory: {
+			name: "Explicatif",
+			description: "Fait le travail et explique ses choix",
+		},
+		learning: {
+			name: "Apprentissage",
+			description: "Par la pratique : vous laisse écrire de petites parties",
+		},
+		proactive: {
+			name: "Proactif",
+			description: "Commence tout de suite, avec des choix raisonnables",
+		},
+		technical: {
+			name: "Technique",
+			description: "Analyse technique détaillée",
+		},
+		creative: {
+			name: "Créatif",
+			description: "Beaucoup d’idées et d’alternatives",
+		},
+		teacher: {
+			name: "Pédagogue",
+			description: "Explications patientes, avec des exemples",
+		},
+		plan: {
+			name: "Plan",
+			description: "Réfléchit d’abord et précise le périmètre",
+		},
+		build: {
+			name: "Réalisation",
+			description: "Se concentre sur l’écriture du code",
+		},
+		review: {
+			name: "Revue",
+			description: "Revue de code qui cherche les bugs",
+		},
+		research: {
+			name: "Recherche",
+			description: "Cherche des preuves avant de conclure",
+		},
+		elevated: {
+			name: "Prudence renforcée",
+			description: "Plus de précautions pour les opérations risquées",
+		},
+	},
 };

@@ -10,6 +10,7 @@ import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";
 import { targetChecked, targetValue } from "../../typed-events";
 import { copyToClipboard, showToast } from "../../ui";
+import { type SshFailure, sshFailureHint } from "../nodes/doctor-text";
 import { rerender } from "./_shared";
 
 interface SshKeyEntry {
@@ -32,9 +33,8 @@ interface SshTargetEntry {
 	is_default?: boolean;
 }
 
-interface TestResult {
+interface TestResult extends SshFailure {
 	reachable?: boolean;
-	failure_hint?: string;
 }
 
 export function SshSection(): VNode {
@@ -324,7 +324,7 @@ export function SshSection(): VNode {
 					[id]: data,
 				});
 				setMessage(
-					data.reachable ? t("settings:ssh.testPassed") : data.failure_hint || t("settings:ssh.testFailedDot"),
+					data.reachable ? t("settings:ssh.testPassed") : sshFailureHint(data) || t("settings:ssh.testFailedDot"),
 				);
 				rerender();
 			})
@@ -663,9 +663,9 @@ export function SshSection(): VNode {
 														? t("settings:ssh.reachable")
 														: t("settings:ssh.unreachable")}
 												</div>
-												{testResults[entry.id].failure_hint ? (
+												{sshFailureHint(testResults[entry.id]) ? (
 													<div className="text-xs text-[var(--text-muted)] mt-1">
-														{t("settings:ssh.hint", { hint: testResults[entry.id].failure_hint })}
+														{t("settings:ssh.hint", { hint: sshFailureHint(testResults[entry.id]) })}
 													</div>
 												) : null}
 											</div>

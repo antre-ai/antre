@@ -37,6 +37,34 @@ export default {
 		restartFailed: "重启守护进程失败：{{error}}",
 	},
 
+	backends: {
+		appleContainer: {
+			name: "Apple Container（虚拟机）",
+			installHint: "在 macOS 上，每个沙盒都在轻量虚拟机中运行，启动速度远快于 Docker。",
+		},
+		daytona: {
+			name: "Daytona（云端）",
+		},
+		seatbelt: {
+			name: "macOS Seatbelt（系统沙盒）",
+		},
+		bubblewrap: {
+			name: "Linux bubblewrap（系统沙盒）",
+			installHint: "无需容器的轻量隔离。需要启用非特权用户命名空间。",
+		},
+		wsl: {
+			name: "WSL 2 中的 bubblewrap（系统沙盒）",
+			installHint:
+				"无需容器的轻量隔离。请安装 WSL 2，在发行版中运行 <code>sudo apt install bubblewrap</code>，然后重启 Antre。",
+		},
+		appcontainer: {
+			name: "Windows AppContainer（系统沙盒）",
+		},
+		restrictedHost: {
+			name: "受限主机（无隔离）",
+		},
+	},
+
 	// ── Recommendations ────────────────────────────────────
 	recommendation: {
 		noRuntimeMacos: "未检测到容器运行时。安装 Apple Container（macOS 26+）以获得 VM 隔离沙盒，或安装 Docker 作为替代。",

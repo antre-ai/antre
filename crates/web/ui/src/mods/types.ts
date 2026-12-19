@@ -207,7 +207,14 @@ export interface ModInfo {
 	ui: { panels: number; status: number; commands: number; settings: number };
 	dependencies: DependencyView[];
 	skipped: string[];
+	/** The same parts as `skipped`, as codes. */
+	skippedParts?: SkippedPart[];
 	error: string | null;
+}
+
+export interface SkippedPart {
+	part: "tools" | "hookEvents" | "panels" | "statusItems" | "commands" | "settings" | "toasts";
+	hook?: string;
 }
 
 export type SettingField =

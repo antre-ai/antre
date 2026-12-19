@@ -14,7 +14,7 @@ import { fetchPhrase } from "../../tts-phrases";
 import { targetChecked, targetValue } from "../../typed-events";
 import { showToast } from "../../ui";
 import { getPttKey, getVadSensitivity, setPttKey, setVadSensitivity } from "../../voice-input";
-import { voiceProviderDescription, voiceProviderStatus } from "../../voice-provider-text";
+import { personaText, voiceProviderDescription, voiceProviderStatus } from "../../voice-provider-text";
 import {
 	decodeBase64Safe,
 	deleteVoicePersona,
@@ -459,7 +459,9 @@ export function VoiceSection(): VNode {
 									>
 										<div className="flex-1 min-w-0">
 											<div className="flex items-center gap-2 flex-wrap">
-												<span className="text-sm font-medium text-[var(--text-strong)]">{pr.persona.label}</span>
+												<span className="text-sm font-medium text-[var(--text-strong)]">
+													{personaText(pr, "label")}
+												</span>
 												{pr.isActive ? (
 													<span className="text-[10px] px-1.5 py-0.5 rounded bg-lake text-on-lake">
 														{t("settings:voice.activeBadge")}
@@ -477,12 +479,12 @@ export function VoiceSection(): VNode {
 											</div>
 											{pr.persona.description ? (
 												<p className="text-xs text-[var(--muted)] truncate" style={{ margin: "2px 0 0 0" }}>
-													{pr.persona.description}
+													{personaText(pr, "description")}
 												</p>
 											) : null}
 											{pr.persona.prompt.profile ? (
 												<p className="text-[10px] text-[var(--muted)] truncate italic" style={{ margin: "2px 0 0 0" }}>
-													{pr.persona.prompt.profile}
+													{personaText(pr, "profile")}
 												</p>
 											) : null}
 										</div>

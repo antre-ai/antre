@@ -113,6 +113,8 @@ pub struct UpdateVoicePersonaParams {
 pub struct VoicePersonaResponse {
     pub persona: VoicePersona,
     pub is_active: bool,
+    /// The label, the description and the profile are the ones Antre ships.
+    pub is_default: bool,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -141,16 +143,20 @@ impl PersonaRow {
             serde_json::from_value(serde_json::Value::String(self.fallback_policy.clone()))
                 .unwrap_or_default();
 
+        let persona = VoicePersona {
+            id: self.id,
+            label: self.label,
+            description: self.description,
+            provider,
+            fallback_policy,
+            prompt,
+            provider_bindings,
+        };
         Ok(VoicePersonaResponse {
-            persona: VoicePersona {
-                id: self.id,
-                label: self.label,
-                description: self.description,
-                provider,
-                fallback_policy,
-                prompt,
-                provider_bindings,
-            },
+            is_default: DEFAULT_PERSONAS
+                .iter()
+                .any(|default| default.has_texts_of(&persona)),
+            persona,
             is_active: self.is_active != 0,
             created_at: self.created_at,
             updated_at: self.updated_at,
@@ -402,6 +408,13 @@ struct DefaultPersona {
 }
 
 impl DefaultPersona {
+    fn has_texts_of(&self, persona: &VoicePersona) -> bool {
+        self.id == persona.id
+            && self.label == persona.label
+            && persona.description.as_deref() == Some(self.description)
+            && persona.prompt.profile.as_deref() == Some(self.profile)
+    }
+
     fn bindings(&self) -> Vec<VoicePersonaProviderBinding> {
         vec![
             VoicePersonaProviderBinding {
@@ -920,6 +933,7 @@ mod tests {
         assert_eq!(all.len(), DEFAULT_PERSONAS.len());
         assert!(all.iter().any(|p| p.persona.id == "assistant"));
         assert!(all.iter().any(|p| p.persona.id == "narrator"));
+        assert!(all.iter().all(|p| p.is_default));
         assert!(all.iter().any(|p| p.persona.id == "casual"));
         assert!(all.iter().any(|p| p.persona.id == "professional"));
 
@@ -955,5 +969,6 @@ mod tests {
         // Verify the custom one wasn't overwritten.
         let assistant = store.get("assistant").await.unwrap().unwrap();
         assert_eq!(assistant.persona.label, "My Custom Assistant");
+        assert!(!assistant.is_default, "the texts are the user's own");
     }
 }

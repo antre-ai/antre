@@ -136,7 +136,14 @@ test.describe("Artifacts in the chat", () => {
 		const created = await createDesign(page, "Turn design");
 		const { design } = created;
 		await page.getByRole("button", { name: "Close preview", exact: true }).click();
-		const version = { ...created.version, version: 2, reason: "agent turn", runId: "run-turn", sessionKey: "main" };
+		const version = {
+			...created.version,
+			version: 2,
+			reason: "agent turn",
+			reasonCode: "agentTurn",
+			runId: "run-turn",
+			sessionKey: "main",
+		};
 		await mockRpc(page, "canvas.artifacts", {
 			entries: [{ design: { ...design, currentVersion: 2 }, versions: [version, created.version], exports: [] }],
 		});

@@ -173,7 +173,7 @@ Rules:
    approval still names the consent hash of the whole set shown; refused
    capabilities stay refused across updates without a new prompt, and the
    parts of the mod that need them are not loaded (listed under `skipped`,
-   "panels need `ui:pane`"). A toast from a mod without `ui:notify` is
+   "panels need `ui:pane`", and as data under `skippedParts`). A toast from a mod without `ui:notify` is
    dropped.
 7. An update from **another signer** (or switching between a local folder
    and the registry) waits for consent like a widening, even with the same

@@ -130,6 +130,8 @@ export interface ChatPayload {
 	accountLabel?: string;
 	/** `notice`: the chosen account, deleted since. */
 	accountRemovedLabel?: string;
+	/** `notice`: the sandbox of the session was switched on or off. */
+	sandboxEnabled?: boolean;
 	/** `quota_wait`, `provider_failover`: the account that refused. */
 	account?: AccountRef | null;
 	inputTokens?: number;

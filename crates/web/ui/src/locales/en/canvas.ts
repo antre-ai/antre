@@ -94,6 +94,12 @@ export default {
 	versionLatest: "v{{version}} (latest)",
 	updatedAt: "updated {{when}}",
 	otherChat: "other chat",
+	reason: {
+		created: "created",
+		agentTurn: "agent turn",
+		revert: "revert to v{{version}}",
+		publish: "publish",
+	},
 	versionCount_one: "{{count}} version",
 	versionCount_other: "{{count}} versions",
 	exportCount_one: "{{count}} export",

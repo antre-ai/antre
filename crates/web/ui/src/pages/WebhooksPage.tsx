@@ -44,6 +44,11 @@ interface WebhookProfile {
 	defaultAuthMode?: string;
 }
 
+/** Services keep their brand name; "Generic" is a word. */
+function profileLabel(profile: WebhookProfile): string {
+	return profile.id === "generic" ? t("settings:webhooks.generic") : profile.displayName;
+}
+
 interface Delivery {
 	id: string;
 	status: string;
@@ -216,7 +221,7 @@ function CopyTestCommandButton({ webhook }: { webhook: Webhook }): VNode {
 function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 	const wh = webhook;
 	const profileInfo = profiles.value.find((p) => p.id === wh.sourceProfile);
-	const profileName = profileInfo?.displayName || wh.sourceProfile || t("settings:webhooks.generic");
+	const profileName = profileInfo ? profileLabel(profileInfo) : wh.sourceProfile || t("settings:webhooks.generic");
 
 	return (
 		<div className="channel-card">
@@ -483,7 +488,7 @@ function WebhookModal(): VNode | null {
 
 	const profileOptions: ComboOption[] = profiles.value.map((p) => ({
 		value: p.id,
-		label: p.displayName,
+		label: profileLabel(p),
 	}));
 
 	const authOptions: ComboOption[] = [

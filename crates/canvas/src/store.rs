@@ -6,7 +6,7 @@ use {
     time::OffsetDateTime,
 };
 
-use crate::{DesignId, Error, Result};
+use crate::{DesignId, Error, Result, VersionReason};
 
 /// Metadata of a design.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -31,7 +31,8 @@ pub struct DesignVersion {
     #[serde(skip)]
     pub checkpoint_id: String,
     pub content_hash: String,
-    pub reason: String,
+    #[serde(flatten)]
+    pub reason: VersionReason,
     pub session_key: Option<String>,
     pub run_id: Option<String>,
     pub created_at: i64,
@@ -51,7 +52,7 @@ pub struct NewDesign {
 pub struct NewVersion {
     pub checkpoint_id: String,
     pub content_hash: String,
-    pub reason: String,
+    pub reason: VersionReason,
     pub session_key: Option<String>,
     pub run_id: Option<String>,
 }
@@ -118,7 +119,7 @@ impl TryFrom<VersionRow> for DesignVersion {
             version: version_from_db(row.version)?,
             checkpoint_id: row.checkpoint_id,
             content_hash: row.content_hash,
-            reason: row.reason,
+            reason: VersionReason::from(row.reason.as_str()),
             session_key: row.session_key,
             run_id: row.run_id,
             created_at: row.created_at,
@@ -280,7 +281,7 @@ impl DesignStore {
         .bind(next)
         .bind(&version.checkpoint_id)
         .bind(&version.content_hash)
-        .bind(&version.reason)
+        .bind(version.reason.to_string())
         .bind(&version.session_key)
         .bind(&version.run_id)
         .bind(now)

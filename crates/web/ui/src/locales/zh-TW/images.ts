@@ -37,6 +37,34 @@ export default {
 		restartFailed: "重新啟動常駐程式失敗：{{error}}",
 	},
 
+	backends: {
+		appleContainer: {
+			name: "Apple Container（虛擬機器）",
+			installHint: "在 macOS 上，每個沙盒都在輕量虛擬機器中執行，啟動速度遠快於 Docker。",
+		},
+		daytona: {
+			name: "Daytona（雲端）",
+		},
+		seatbelt: {
+			name: "macOS Seatbelt（系統沙盒）",
+		},
+		bubblewrap: {
+			name: "Linux bubblewrap（系統沙盒）",
+			installHint: "無需容器的輕量隔離。需要啟用非特權使用者命名空間。",
+		},
+		wsl: {
+			name: "WSL 2 中的 bubblewrap（系統沙盒）",
+			installHint:
+				"無需容器的輕量隔離。請安裝 WSL 2，在發行版中執行 <code>sudo apt install bubblewrap</code>，然後重新啟動 Antre。",
+		},
+		appcontainer: {
+			name: "Windows AppContainer（系統沙盒）",
+		},
+		restrictedHost: {
+			name: "受限主機（無隔離）",
+		},
+	},
+
 	// ── Recommendations ────────────────────────────────────
 	recommendation: {
 		noRuntimeMacos:

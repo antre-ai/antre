@@ -19,6 +19,7 @@ pub mod hook;
 mod migration;
 pub mod paths;
 pub mod publish;
+pub mod reason;
 pub mod render;
 pub mod render_base;
 pub mod server;
@@ -38,6 +39,7 @@ pub use {
     migration::{repair_shared_version, run_migrations},
     paths::DesignId,
     publish::{CreatedShare, PublishedSnapshot, ShareBackend},
+    reason::VersionReason,
     render::{BrowserRenderer, DesignRenderer},
     service::{
         CanvasService, CanvasServiceParts, CanvasSettings, ExportFormat, LinkTarget, Viewport,

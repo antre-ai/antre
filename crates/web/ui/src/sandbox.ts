@@ -3,6 +3,7 @@
 import { updateCommandInputUI, updateTokenBar } from "./chat-ui";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
+import { backendName } from "./sandbox-backends";
 import * as S from "./state";
 import type { SandboxMode } from "./types/gon";
 
@@ -321,7 +322,7 @@ function appendBackendOptions(dropdown: HTMLElement, backends: AvailableBackend[
 			opt.style.fontWeight = "600";
 		}
 		const kindBadge = backend.kind === "remote" ? " \u2601" : "";
-		opt.textContent = `${backend.label || backend.id}${kindBadge}`;
+		opt.textContent = `${backendName(backend)}${kindBadge}`;
 		opt.addEventListener("click", (e: MouseEvent): void => {
 			e.stopPropagation();
 			selectBackend(backend.id);

@@ -675,22 +675,16 @@ function handleChatAborted(p: ChatPayload, isActive: boolean, isChatPage: boolea
 	moveFirstQueuedToChat();
 }
 
-function noticeClassName(p: ChatPayload): string {
-	if (!p.title) return "";
-	const classes = ["system-notice"];
-	if (String(p.title).toLowerCase() === "sandbox") {
-		classes.push("system-notice-sandbox");
-		const message = String(p.message || "").toLowerCase();
-		if (message.includes("enabled")) classes.push("is-enabled");
-		else if (message.includes("disabled")) classes.push("is-disabled");
-	}
-	return classes.join(" ");
-}
-
 function handleChatNotice(p: ChatPayload, isActive: boolean, isChatPage: boolean): void {
 	if (!(isActive && isChatPage)) return;
 	if (p.accountRemovedLabel) {
 		addNotice("system", t("chat:account.removed", { name: p.accountRemovedLabel }));
+		return;
+	}
+	if (typeof p.sandboxEnabled === "boolean") {
+		addNotice("system", t(p.sandboxEnabled ? "chat:sandbox.enabled" : "chat:sandbox.disabled"), {
+			className: `system-notice-sandbox ${p.sandboxEnabled ? "is-enabled" : "is-disabled"}`,
+		});
 		return;
 	}
 	if (!p.title) {
@@ -698,10 +692,7 @@ function handleChatNotice(p: ChatPayload, isActive: boolean, isChatPage: boolean
 		return;
 	}
 	// Titled notices are markdown so the title can be bold.
-	addNotice("system", `**${p.title}:** ${p.message}`, {
-		markdown: true,
-		className: noticeClassName(p),
-	});
+	addNotice("system", `**${p.title}:** ${p.message}`, { markdown: true });
 }
 
 function handleChatQueueCleared(_p: ChatPayload, _isActive: boolean, _isChatPage: boolean, eventSession: string): void {

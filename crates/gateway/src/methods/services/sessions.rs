@@ -10,6 +10,23 @@ pub(super) fn quota_wait_json(session_key: &str) -> serde_json::Value {
         )
 }
 
+/// The chat line after the sandbox of a session was switched. The channels show
+/// the sentence; the web UI writes its own from `sandboxEnabled`.
+fn sandbox_notice(session_key: &str, enabled: bool) -> serde_json::Value {
+    let message = if enabled {
+        "Sandbox enabled — commands now run in container."
+    } else {
+        "Sandbox disabled — commands now run on host."
+    };
+    serde_json::json!({
+        "sessionKey": session_key,
+        "state": "notice",
+        "title": "Sandbox",
+        "message": message,
+        "sandboxEnabled": enabled,
+    })
+}
+
 pub(super) fn register(reg: &mut MethodRegistry) {
     // Sessions
     reg.register(
@@ -150,20 +167,10 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                         .get("sandbox_enabled")
                         .and_then(|v| v.as_bool())
                         .unwrap_or(false);
-                    let message = if enabled {
-                        "Sandbox enabled — commands now run in container."
-                    } else {
-                        "Sandbox disabled — commands now run on host."
-                    };
                     broadcast(
                         &ctx.state,
                         "chat",
-                        serde_json::json!({
-                            "sessionKey": key,
-                            "state": "notice",
-                            "title": "Sandbox",
-                            "message": message,
-                        }),
+                        sandbox_notice(&key, enabled),
                         BroadcastOpts::default(),
                     )
                     .await;
@@ -515,4 +522,23 @@ pub(super) fn register(reg: &mut MethodRegistry) {
             })
         }),
     );
+}
+
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sandbox_notice_carries_the_state_beside_the_sentence() {
+        let on = sandbox_notice("main", true);
+        assert_eq!(on["sandboxEnabled"], true);
+        assert_eq!(on["sessionKey"], "main");
+        assert_eq!(on["title"], "Sandbox");
+        assert!(on["message"].as_str().unwrap().contains("enabled"));
+
+        let off = sandbox_notice("main", false);
+        assert_eq!(off["sandboxEnabled"], false);
+        assert!(off["message"].as_str().unwrap().contains("disabled"));
+    }
 }

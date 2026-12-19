@@ -1,6 +1,6 @@
 use {
     serde::{Deserialize, Deserializer, Serialize},
-    std::collections::HashMap,
+    std::collections::{HashMap, HashSet},
 };
 
 /// Session-scoped prompt overlays.
@@ -23,6 +23,21 @@ impl ModesConfig {
     /// Return a mode preset by id.
     pub fn get_preset(&self, name: &str) -> Option<&ModePreset> {
         self.presets.get(name)
+    }
+
+    /// Ids of the presets that still carry the name and the description Antre
+    /// ships, which a client may show in its own language.
+    #[must_use]
+    pub fn ids_with_built_in_texts(&self) -> HashSet<String> {
+        default_mode_presets()
+            .into_iter()
+            .filter(|(id, built_in)| {
+                self.presets.get(id).is_some_and(|preset| {
+                    preset.name == built_in.name && preset.description == built_in.description
+                })
+            })
+            .map(|(id, _)| id)
+            .collect()
     }
 }
 
