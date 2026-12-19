@@ -10,10 +10,13 @@ import { Icon } from "../../../../components/ui/Icon";
 import { TextField } from "../../../../components/ui/Input";
 import { List, ListRow } from "../../../../components/ui/List";
 import { Notice } from "../../../../components/ui/Notice";
+import { Loading } from "../../../../components/ui/States";
 import { TextAreaField } from "../../../../components/ui/Textarea";
 import { useTranslation } from "../../../../i18n";
 import { showToast } from "../../../../ui";
-import { createPull, draftText, type GitRepo, type GitStep, gitPulls, refreshPull } from "./api";
+import { LoadError } from "../LoadError";
+import { useAgentDraft } from "./agent-draft";
+import { createPull, type GitRepo, type GitStep, gitPullErrors, gitPulls, refreshPull } from "./api";
 import { AutofixToggle, CommentList, WrapUp } from "./PullRequestWatch";
 import { Section, SubSection } from "./Section";
 import { CHECK_ICONS, CHECK_TONES, PULL_TONES } from "./states";
@@ -31,49 +34,49 @@ export function PullRequestPanel({ sessionKey, repo, step }: PullRequestPanelPro
 	const [body, setBody] = useState("");
 	const [base, setBase] = useState(repo.base);
 	const [isDraft, setIsDraft] = useState(false);
-	const [busy, setBusy] = useState<"draft" | "create" | null>(null);
+	const [creating, setCreating] = useState(false);
+	const draft = useAgentDraft({
+		sessionKey,
+		kind: "pullRequest",
+		written: `${title}\n${body}`,
+		onUse: (text) => {
+			setTitle(text.title);
+			setBody(text.body);
+		},
+	});
 
-	useEffect(() => {
-		void refreshPull(sessionKey).catch(() => undefined);
-	}, [sessionKey, repo.head, repo.upstream]);
+	// A failure is in `gitPullErrors`.
+	const load = () => void refreshPull(sessionKey).catch(() => undefined);
+	useEffect(load, [sessionKey, repo.root, repo.branch, repo.head, repo.upstream]);
 
 	useEffect(() => setBase(repo.base), [repo.base]);
 
-	if (!info) return null;
+	const error = gitPullErrors.value[sessionKey];
+	const failure = error ? <LoadError message={t("pullFailed", { reason: error })} onRetry={load} /> : null;
+	if (!info) return <Section title={t("pullRequest")}>{failure ?? <Loading />}</Section>;
 	if (info.unavailable)
 		return (
 			<Section title={t("pullRequest")}>
+				{failure}
 				<Notice tone="neutral" compact>
 					<RichText text={t(`unavailable_${info.unavailable}`)} />
 				</Notice>
 			</Section>
 		);
 
-	const suggest = async () => {
-		setBusy("draft");
-		try {
-			const draft = await draftText(sessionKey, "pullRequest");
-			setTitle(draft.title);
-			setBody(draft.body);
-		} catch (reason) {
-			showToast((reason as Error).message, "error");
-		} finally {
-			setBusy(null);
-		}
-	};
-
 	const create = async () => {
-		setBusy("create");
+		setCreating(true);
 		try {
 			const pull = await createPull(sessionKey, { title, body, base, draft: isDraft });
 			showToast(t("pullCreated", { number: pull.number }), "success");
 			setTitle("");
 			setBody("");
+			draft.withdraw();
 			await refreshPull(sessionKey);
 		} catch (reason) {
 			showToast((reason as Error).message, "error");
 		} finally {
-			setBusy(null);
+			setCreating(false);
 		}
 	};
 
@@ -83,6 +86,7 @@ export function PullRequestPanel({ sessionKey, repo, step }: PullRequestPanelPro
 		const watch = info.watch?.status === "open" ? info.watch : null;
 		return (
 			<Section title={t("pullRequest")}>
+				{failure}
 				<div className="flex min-w-0 flex-wrap items-center gap-2">
 					<Badge tone={PULL_TONES[pull.state]}>{t(`pr_${pull.state}`)}</Badge>
 					<ExternalLink href={pull.url}>
@@ -125,6 +129,7 @@ export function PullRequestPanel({ sessionKey, repo, step }: PullRequestPanelPro
 	const notReady = title.trim() ? (base.trim() ? undefined : t("baseFirst")) : t("titleFirst");
 	return (
 		<Section title={t("pullRequest")}>
+			{failure}
 			{pushed ? (
 				<form
 					className="flex flex-col gap-3"
@@ -137,22 +142,23 @@ export function PullRequestPanel({ sessionKey, repo, step }: PullRequestPanelPro
 					<TextAreaField label={t("prBody")} rows={6} value={body} onInput={setBody} />
 					<TextField label={t("baseBranch")} mono value={base} onInput={setBase} />
 					<Checkbox label={t("draftPr")} checked={isDraft} onChange={setIsDraft} />
+					{draft.offer}
 					<div className="side-section__actions">
 						<Button
 							size="sm"
 							className="mr-auto"
-							busy={busy === "draft"}
-							disabled={busy === "create"}
-							onClick={() => void suggest()}
+							busy={draft.busy}
+							disabled={creating}
+							onClick={() => void draft.ask()}
 						>
-							{busy === "draft" ? t("drafting") : t("draftWithAgent")}
+							{draft.busy ? t("drafting") : t("draftWithAgent")}
 						</Button>
 						<Button
 							type="submit"
 							size="sm"
 							variant={step === "createPull" ? "primary" : "neutral"}
-							busy={busy === "create"}
-							disabled={busy === "draft"}
+							busy={creating}
+							disabled={draft.busy}
 							disabledReason={notReady}
 						>
 							{t("createPr")}

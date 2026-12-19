@@ -6,6 +6,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../../../components/RichText";
 import { Button } from "../../../../components/ui/Button";
+import { List, ListRow } from "../../../../components/ui/List";
 import { Select } from "../../../../components/ui/Select";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
@@ -66,11 +67,24 @@ export function EmulatorsPane({ visible }: PaneContext) {
 	}
 	const device = list.devices.find((candidate) => candidate.id === selected) ?? null;
 	if (!device) {
-		const stopped = list.devices.map((candidate) => candidate.name);
+		const devices =
+			list.devices.length > 0 ? (
+				<div className="mt-2 w-full text-left">
+					<List label={t("emulators.devices")}>
+						{list.devices.map((candidate) => (
+							<ListRow
+								key={candidate.id}
+								title={candidate.name}
+								meta={candidate.state === "unauthorized" ? t("emulators.authorizeHint") : undefined}
+								trailing={t(`emulators.state.${candidate.state}`)}
+							/>
+						))}
+					</List>
+				</div>
+			) : undefined;
 		return (
-			<EmptyState icon="smartphone" title={t("emulators.none")}>
-				<p>{t("emulators.bootHint")}</p>
-				{stopped.length > 0 ? <p>{t("emulators.stopped", { names: stopped.join(", ") })}</p> : null}
+			<EmptyState icon="smartphone" title={t("emulators.none")} action={devices}>
+				{t("emulators.bootHint")}
 			</EmptyState>
 		);
 	}

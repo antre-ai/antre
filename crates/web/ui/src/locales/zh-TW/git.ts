@@ -46,6 +46,9 @@ export default {
 	messageFirst: "請先填寫提交訊息",
 	draftWithAgent: "讓代理起草",
 	drafting: "起草中…",
+	draftReady: "代理的草稿已就緒：「{{title}}」。你寫的內容已保留。",
+	useDraft: "使用草稿",
+	keepMine: "保留我的內容",
 	committed: "已提交 {{sha}}",
 	detached: "分離的 HEAD",
 	worktree: "工作樹",
@@ -80,6 +83,7 @@ export default {
 	worktreeArchived: "工作樹已移除，分支已保留",
 	worktreeDiscarded: "工作樹和分支已捨棄",
 	pullRequest: "拉取請求",
+	pullFailed: "無法讀取拉取請求：{{reason}}",
 	unavailable_detached: "HEAD 處於分離狀態：請切換到分支後再建立拉取請求。",
 	unavailable_noRemote: "此儲存庫沒有 GitHub 的「origin」遠端。",
 	unavailable_noToken:

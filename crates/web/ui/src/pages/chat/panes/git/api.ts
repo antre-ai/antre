@@ -122,7 +122,9 @@ const GIT_TIMEOUT_MS = 2 * 60_000;
 
 async function rpc<T>(method: string, params: Record<string, unknown>): Promise<T> {
 	const response = await sendRpc<T>(method, params, GIT_TIMEOUT_MS);
-	if (!(response.ok && response.payload)) throw new Error(response.error?.message ?? method);
+	// What git or GitHub answered says why: the text of the error code only says that it failed.
+	if (!(response.ok && response.payload))
+		throw new Error(response.error?.serverMessage ?? response.error?.message ?? method);
 	return response.payload;
 }
 
@@ -132,6 +134,8 @@ export const gitRepos = signal<Record<string, GitRepo | null>>({});
 export const gitVersions = signal<Record<string, number>>({});
 /** Pull request and checks per session. */
 export const gitPulls = signal<Record<string, PrInfo>>({});
+/** Why the last read of the pull request failed, per session. */
+export const gitPullErrors = signal<Record<string, string | undefined>>({});
 /** Which view the Changes pane shows, per session. */
 export const changesMode = signal<Record<string, "session" | "git">>({});
 
@@ -142,21 +146,47 @@ export function showGit(sessionKey: string): void {
 let reads = 0;
 const shownReads = new Map<string, number>();
 
+function subjectOf(method: string, sessionKey: string): string {
+	return `${method} ${sessionKey}`;
+}
+
 /** Reads of a session overlap and their answers can cross: one asked before the one on screen is not shown. */
-async function read<T>(method: string, sessionKey: string, show: (answer: T) => void): Promise<T> {
+async function read<T>(
+	method: string,
+	sessionKey: string,
+	show: (answer: T) => void,
+	fail?: (reason: string) => void,
+): Promise<T> {
 	reads += 1;
 	const order = reads;
-	const answer = await rpc<T>(method, { sessionKey });
-	const subject = `${method} ${sessionKey}`;
-	if (order > (shownReads.get(subject) ?? 0)) {
+	const subject = subjectOf(method, sessionKey);
+	const isLast = () => {
+		if (order <= (shownReads.get(subject) ?? 0)) return false;
 		shownReads.set(subject, order);
-		show(answer);
+		return true;
+	};
+	try {
+		const answer = await rpc<T>(method, { sessionKey });
+		if (isLast()) show(answer);
+		return answer;
+	} catch (reason) {
+		if (fail && isLast()) fail((reason as Error).message);
+		throw reason;
 	}
-	return answer;
+}
+
+/** The session is on another branch: the pull request on screen, and the reads under way, are about the last one. */
+function forgetPull(sessionKey: string): void {
+	shownReads.set(subjectOf("git.pr", sessionKey), reads);
+	const { [sessionKey]: _pull, ...pulls } = gitPulls.value;
+	gitPulls.value = pulls;
+	gitPullErrors.value = { ...gitPullErrors.value, [sessionKey]: undefined };
 }
 
 export async function refreshStatus(sessionKey: string): Promise<GitRepo | null> {
 	const { repo } = await read<{ repo: GitRepo | null }>("git.status", sessionKey, (status) => {
+		const last = gitRepos.value[sessionKey];
+		if (last && (last.root !== status.repo?.root || last.branch !== status.repo?.branch)) forgetPull(sessionKey);
 		gitRepos.value = { ...gitRepos.value, [sessionKey]: status.repo };
 		gitVersions.value = { ...gitVersions.value, [sessionKey]: (gitVersions.value[sessionKey] ?? 0) + 1 };
 	});
@@ -164,9 +194,17 @@ export async function refreshStatus(sessionKey: string): Promise<GitRepo | null>
 }
 
 export function refreshPull(sessionKey: string): Promise<PrInfo> {
-	return read<PrInfo>("git.pr", sessionKey, (info) => {
-		gitPulls.value = { ...gitPulls.value, [sessionKey]: info };
-	});
+	return read<PrInfo>(
+		"git.pr",
+		sessionKey,
+		(info) => {
+			gitPulls.value = { ...gitPulls.value, [sessionKey]: info };
+			gitPullErrors.value = { ...gitPullErrors.value, [sessionKey]: undefined };
+		},
+		(reason) => {
+			gitPullErrors.value = { ...gitPullErrors.value, [sessionKey]: reason };
+		},
+	);
 }
 
 /** Run a change, then reload the repository state (and the pull request). */
@@ -261,10 +299,14 @@ export type GitStep = "commit" | "push" | "createPull" | "archive";
 /** What comes next on the branch: the only button of the Git view drawn as the main one. */
 export function nextStep(repo: GitRepo, info: PrInfo | undefined): GitStep | null {
 	if (hasStaged(repo)) return "commit";
+	const pull = info?.pr;
+	const isOver = pull?.state === "merged" || pull?.state === "closed";
+	// A merged branch is often deleted on the server: without new commits, pushing would only bring it back.
+	const hasMore = repo.upstream ? repo.ahead > 0 : repo.head !== pull?.headSha;
+	if (isOver && !hasMore) return "archive";
 	if (canPush(repo)) return "push";
-	if (!info || info.unavailable) return null;
-	if (!info.pr) return repo.upstream ? "createPull" : null;
-	return info.pr.state === "merged" || info.pr.state === "closed" ? "archive" : null;
+	if (!info || info.unavailable || pull) return null;
+	return repo.upstream ? "createPull" : null;
 }
 
 export function canPush(repo: GitRepo): boolean {

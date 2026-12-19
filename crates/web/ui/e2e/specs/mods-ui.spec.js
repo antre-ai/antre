@@ -1,6 +1,8 @@
 const path = require("node:path");
+const { mockRpcs } = require("../account-mocks");
 const { expect, test } = require("../base-test");
 const { navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { openChat, openPaneFromMenu } = require("../side-panes-helpers");
 
 const DEMO_DIR = path.resolve(__dirname, "../fixtures/mods/ui-demo");
 const ADDON_DIR = path.resolve(__dirname, "../fixtures/mods/ui-addon");
@@ -256,6 +258,59 @@ test.describe("App-drawn mod UI", () => {
 		await expect(install).toHaveAccessibleDescription("The registry index has expired");
 		expect(pageErrors).toEqual([]);
 	});
+
+	for (const { screen, width } of [
+		{ screen: "a desktop", width: 1280 },
+		{ screen: "a phone", width: 390 },
+	]) {
+		test(`lines the rest of a row up with the box of a field, on ${screen}`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 800 });
+			const options = [{ value: "a", label: "Open" }];
+			await mockRpcs(page, {
+				"mods.ui": {
+					mods: [
+						{
+							id: DEMO,
+							name: "Kit",
+							panels: [{ id: "main", title: "Rows", icon: "list" }],
+							status: [],
+							commands: [],
+							hasSettings: false,
+						},
+					],
+				},
+				"mods.render": {
+					view: {
+						type: "stack",
+						children: [
+							{
+								type: "row",
+								children: [
+									{ type: "select", name: "state", label: "State", options, value: "a", action: "pick" },
+									{ type: "toggle", name: "mine", label: "Only mine", value: true, action: "mine" },
+									{ type: "button", label: "Go", action: "go" },
+								],
+							},
+						],
+					},
+				},
+			});
+			await openChat(page);
+			await openPaneFromMenu(page, "Rows · Kit");
+			const panel = page.locator('.mod-surface[data-surface="panel.main"]');
+			const middle = async (control) => {
+				const box = await control.boundingBox();
+				return box.y + box.height / 2;
+			};
+			const field = await middle(panel.getByRole("combobox", { name: "State", exact: true }));
+			for (const control of [
+				panel.getByRole("button", { name: "Go", exact: true }),
+				panel.getByText("Only mine", { exact: true }),
+			]) {
+				expect(Math.abs((await middle(control)) - field)).toBeLessThanOrEqual(1);
+			}
+		});
+	}
 
 	test("events and renders for undeclared surfaces are refused", async ({ page }) => {
 		const demo = await rpcPayload(page, "mods.install", { path: DEMO_DIR });

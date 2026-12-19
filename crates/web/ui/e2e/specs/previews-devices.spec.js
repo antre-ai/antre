@@ -10,6 +10,9 @@ const { dock, openChat, openPaneFromMenu } = require("../side-panes-helpers");
 
 const ADB_LOG = path.resolve(__dirname, "../../../../../target/e2e-runtime-previews-adb.log");
 
+/** A 1×1 GIF, enough for the frame to render. */
+const PIXEL = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+
 function adbLog() {
 	return fs.existsSync(ADB_LOG) ? fs.readFileSync(ADB_LOG, "utf8").trim().split("\n").filter(Boolean) : [];
 }
@@ -64,6 +67,59 @@ test.describe("Emulators pane", () => {
 		await dock(page).getByRole("button", { name: "Home", exact: true }).click();
 		await expect.poll(adbLog).toEqual([...before, "input keyevent 3"]);
 		expect(pageErrors).toEqual([]);
+	});
+
+	test("shows the next device after a change, not the closed stream of the last one", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const device = (id, name) => ({ id, name, platform: "android", state: "booted", canInput: true });
+		await page.route("**/api/emulators/devices", (route) =>
+			route.fulfill({ json: { enabled: true, devices: [device("a", "Pixel One"), device("b", "Pixel Two")] } }),
+		);
+		const streams = [];
+		await page.routeWebSocket(/\/api\/emulators\/ws/, (socket) => {
+			const stream = { socket, closed: false };
+			streams.push(stream);
+			socket.onClose(() => {
+				stream.closed = true;
+			});
+			socket.send(JSON.stringify({ type: "ready", canControl: true }));
+		});
+		await openPaneFromMenu(page, "Emulators");
+		const frame = dock(page).getByTestId("device-frame");
+		await expect.poll(() => streams.length).toBe(1);
+		streams[0].socket.send(PIXEL);
+		await expect(frame).toBeVisible();
+
+		await dock(page).getByRole("combobox", { name: "Device", exact: true }).selectOption("b");
+		await expect.poll(() => streams[0].closed && streams.length).toBe(2);
+		await expect(frame).toHaveCount(0);
+		await expect(dock(page).getByText("Loading…", { exact: true })).toBeVisible();
+		await expect(dock(page).getByRole("button", { name: "Reconnect", exact: true })).toHaveCount(0);
+		streams[1].socket.send(PIXEL);
+		await expect(frame).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("says in French what each device that cannot be shown waits for", async ({ page }) => {
+		const device = (id, name, state) => ({ id, name, platform: "android", state, canInput: true });
+		await page.route("**/api/emulators/devices", (route) =>
+			route.fulfill({
+				json: {
+					enabled: true,
+					devices: [device("a", "Galaxy S24", "unauthorized"), device("b", "Pixel_9", "booting")],
+				},
+			}),
+		);
+		await openPaneFromMenu(page, "Emulators");
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+		const rows = page
+			.getByTestId("side-dock")
+			.getByRole("list", { name: "Appareils", exact: true })
+			.getByRole("listitem");
+		await expect(rows).toHaveCount(2);
+		await expect(rows.first()).toContainText("Galaxy S24");
+		await expect(rows.first()).toContainText("Autorisez cet ordinateur sur l’écran de l’appareil.");
+		await expect(rows.last()).toContainText("démarrage");
 	});
 
 	test("the stream refuses unknown input and odd device ids", async ({ page }) => {

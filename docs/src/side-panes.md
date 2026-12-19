@@ -57,8 +57,9 @@ databases) is never shown as a workspace.
 Each tab is a shell in the session's workspace. Closing the pane or
 reloading the page keeps the shell running; reopening the pane shows its
 recent output again. Tabs are called **Terminal 1**, **Terminal 2**…, or
-**Sandbox 1** for a shell in the session's sandbox. Close a tab with its **×**
-to end its shell.
+**Sandbox 1** for a shell in the session's sandbox. A shell stays where it was
+started: when the session gets another project, each tab also says its folder.
+Close a tab with its **×** to end its shell.
 
 When the session runs in a container sandbox (Docker, Podman, Apple
 Container), the terminal opens inside that container, in the sandbox's
@@ -109,7 +110,10 @@ button.
 Click a line number in a diff (or tap the line on a touch screen) to comment on
 that line. Comments collect at
 the bottom of the pane; **Send to agent** sends them as one message with the
-file, line and code of each, so the agent can address them in one turn.
+file, line and code of each, so the agent can address them in one turn. A
+comment follows its line when the agent edits the file again; when the line is
+gone, the comment stays above the diff with the code it was about. **Discard**
+asks before it drops them all.
 
 The pane only shows changes made through the agent's file tools (they are
 what checkpoints record). Edits you or a shell command make outside those

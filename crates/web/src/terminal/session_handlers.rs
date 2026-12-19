@@ -257,13 +257,13 @@ pub async fn api_session_ws_handler(
         .gateway
         .side_panes
         .terminal_logs
-        .raw(&query.session, &tab.id);
+        .raw(&query.session, &tab.info.id);
     ws.on_upgrade(move |socket| async move {
         let (mut sink, mut stream) = socket.split();
         let mut events = tab.subscribe();
         if !send_json(
             &mut sink,
-            serde_json::json!({ "type": "ready", "tab": tab.id, "canWrite": access == Access::Write }),
+            serde_json::json!({ "type": "ready", "tab": tab.info.id, "canWrite": access == Access::Write }),
         )
         .await
             || (!backlog.is_empty() && !send_output(&mut sink, &backlog).await)

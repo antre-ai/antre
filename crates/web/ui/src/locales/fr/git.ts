@@ -46,6 +46,9 @@ export default {
 	messageFirst: "Écrivez d’abord un message de commit",
 	draftWithAgent: "Rédiger avec l’agent",
 	drafting: "Rédaction…",
+	draftReady: "Le brouillon de l’agent est prêt : « {{title}} ». Votre texte a été gardé.",
+	useDraft: "Utiliser le brouillon",
+	keepMine: "Garder mon texte",
 	committed: "Commit {{sha}} créé",
 	detached: "HEAD détachée",
 	worktree: "Worktree",
@@ -81,6 +84,7 @@ export default {
 	worktreeArchived: "Worktree supprimé, branche conservée",
 	worktreeDiscarded: "Worktree et branche abandonnés",
 	pullRequest: "Pull request",
+	pullFailed: "Impossible de lire la pull request : {{reason}}",
 	unavailable_detached: "HEAD est détachée : passez sur une branche pour ouvrir une pull request.",
 	unavailable_noRemote: "Le dépôt n’a pas de remote GitHub « origin ».",
 	unavailable_noToken:

@@ -1,5 +1,6 @@
 const path = require("node:path");
 const fs = require("node:fs");
+const { mockRpcs } = require("../account-mocks");
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
 const { bindProject, dock, openChat, openPaneFromMenu, recordAgentEdit } = require("../side-panes-helpers");
@@ -25,6 +26,38 @@ async function captureChatSends(page) {
 			originalSend(raw);
 		};
 	});
+}
+
+/** The diff of a file whose function starts at `first`, with its last line deleted or changed. */
+function diffAt(first, { changed = true } = {}) {
+	const lines = [
+		{ kind: "context", oldLine: 40, newLine: first, text: "\tconst changed = files;" },
+		{ kind: "del", oldLine: 41, newLine: null, text: "\treturn changed.length;" },
+		...(changed ? [{ kind: "add", oldLine: null, newLine: first + 1, text: "\treturn changed.size;" }] : []),
+	];
+	return { kind: "text", path: "app.ts", status: "modified", hunks: [{ oldStart: 40, newStart: first, lines }] };
+}
+
+/** One changed file, `app.ts`, whose diff is what `state.diff` says. The agent ends a turn with `endTurn`. */
+async function openMockedChanges(page, state, locale = "en") {
+	const file = { path: "app.ts", absolutePath: "/work/app.ts", status: "modified", additions: 1, deletions: 1 };
+	const rpc = await mockRpcs(page, {
+		"changes.list": { files: [{ ...file, binary: false }] },
+		"changes.diff": () => state.diff,
+	});
+	await page.reload();
+	await openChat(page);
+	await openPaneFromMenu(page, "Changes");
+	await dock(page)
+		.getByRole("button", { name: /^Modified app\.ts/ })
+		.click();
+	await page.evaluate((name) => window.__antre_modules.i18n.setLocale(name), locale);
+	const endTurn = async () => {
+		const reads = rpc.params("changes.diff").length;
+		rpc.emit("chat", { sessionKey: "main", state: "final", runId: `run-${reads}`, text: "done" });
+		await expect.poll(() => rpc.params("changes.diff").length).toBe(reads + 1);
+	};
+	return { endTurn };
 }
 
 test.describe("Changes pane", () => {
@@ -105,6 +138,70 @@ test.describe("Changes pane", () => {
 		await dock(page).getByRole("button", { name: "Remove comment", exact: true }).click();
 		await expect(dock(page).getByText("Keep this line", { exact: true })).toHaveCount(0);
 		await expect(number).toBeFocused();
+	});
+
+	test("a comment being written outlives a turn of the agent, and follows its line", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const state = { diff: diffAt(40) };
+		const { endTurn } = await openMockedChanges(page, state);
+		await dock(page).getByRole("button", { name: "Comment on line 41", exact: true }).click();
+		const field = dock(page).getByRole("textbox", { name: "Comment on line 41", exact: true });
+		await expect(field).toBeFocused();
+		await page.keyboard.type("Keep the ");
+
+		state.diff = diffAt(70);
+		await endTurn();
+		await page.keyboard.type("length");
+		await expect(field).toHaveValue("Keep the length");
+		await expect(page.locator("#chatInput")).toHaveValue("");
+
+		await field.press("ControlOrMeta+Enter");
+		await expect(dock(page).getByRole("button", { name: "Comment on line 71", exact: true })).toBeFocused();
+		const note = page.getByTestId("changes-diff").locator("tr", { hasText: "Keep the length" });
+		await expect(note).toHaveCount(1);
+		expect(await note.evaluate((row) => row.previousElementSibling.textContent)).toContain("return changed.size;");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("keeps in French a comment whose line is gone, and asks before giving it up", async ({ page }) => {
+		const state = { diff: diffAt(40) };
+		const { endTurn } = await openMockedChanges(page, state, "fr");
+		const pane = page.getByTestId("side-dock");
+		await pane.getByRole("button", { name: "Commenter la ligne 41", exact: true }).click();
+		await pane.getByRole("textbox").fill("Garder la longueur");
+		await pane.getByRole("button", { name: "Ajouter le commentaire", exact: true }).click();
+
+		state.diff = diffAt(40, { changed: false });
+		await endTurn();
+		await expect(pane.getByText("Sur la ligne 41, qui n’est plus dans ce diff\u00a0:", { exact: true })).toBeVisible();
+		await expect(pane.getByText("Garder la longueur", { exact: true })).toBeVisible();
+
+		await pane.getByRole("button", { name: "Abandonner", exact: true }).click();
+		const question = page.getByRole("alertdialog");
+		await expect(question.getByRole("heading")).toHaveText("Abandonner 1 commentaire\u00a0?");
+		await question.getByRole("button", { name: "Annuler", exact: true }).click();
+		await expect(pane.getByText("Garder la longueur", { exact: true })).toBeVisible();
+		await pane.getByRole("button", { name: "Abandonner", exact: true }).click();
+		await question.getByRole("button", { name: "Abandonner", exact: true }).click();
+		await expect(pane.getByText("Garder la longueur", { exact: true })).toHaveCount(0);
+	});
+
+	test("gives back the text of a comment given up on its own line only", async ({ page }) => {
+		await openMockedChanges(page, { diff: diffAt(40) });
+		const number = (line) => dock(page).getByRole("button", { name: `Comment on line ${line}`, exact: true });
+		const field = dock(page).getByRole("textbox");
+		await number(41).click();
+		await field.fill("About the size");
+		await field.press("Escape");
+		await number(40).click();
+		await expect(field).toHaveValue("");
+		await field.press("Escape");
+
+		await number(41).click();
+		await field.fill("About the size");
+		await field.press("Escape");
+		await number(41).click();
+		await expect(field).toHaveValue("About the size");
 	});
 
 	test("a finger comments a line from anywhere on it", async ({ page }) => {

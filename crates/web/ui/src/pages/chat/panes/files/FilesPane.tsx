@@ -16,6 +16,7 @@ import { ChangeMark } from "../ChangeMark";
 import { type ChangedFile, diffRequest, listChanges } from "../changes/api";
 import { insertIntoComposer } from "../composer";
 import { FileRow } from "../FileRow";
+import { recoverFocus } from "../focus";
 import { LoadError } from "../LoadError";
 import { PickProject } from "../PickProject";
 import { openPane } from "../store";
@@ -77,10 +78,14 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 
 	const rootRef = useRef<string | null>(null);
 	rootRef.current = tree.root;
+	const lastFollow = useRef(0);
 	/** The session may have been given another project. */
 	const followProject = async () => {
+		lastFollow.current += 1;
+		const turn = lastFollow.current;
 		const { root, entries } = await listDirectory(sessionKey, "");
-		if (root === rootRef.current) return;
+		if (turn !== lastFollow.current || (root !== null && root === rootRef.current)) return;
+		setLoad({ kind: "ready" });
 		setTree({ root, children: { "": entries }, expanded: new Set() });
 		setSelected(null);
 	};
@@ -108,10 +113,16 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 		setSelected(path);
 	};
 
-	const treeRef = useRef<HTMLUListElement>(null);
+	const pane = useRef<HTMLDivElement>(null);
 	const closeFile = () => {
-		treeRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
-		setSelected(null);
+		const places = selected ? [selected, ...parents(selected).reverse()] : [];
+		select(null);
+		// The row of the file takes the focus, or the folder that hides it.
+		recoverFocus(
+			...places.map((path) => () => pane.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`)),
+			() => pane.current?.querySelector<HTMLElement>(".side-file"),
+			() => pane.current,
+		);
 	};
 
 	useEffect(() => {
@@ -185,6 +196,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 						aria-expanded={isDirectory ? isOpen : undefined}
 						aria-current={selected === entry.path ? "true" : undefined}
 						title={entry.name}
+						data-path={entry.path}
 						style={{ "--depth": depth }}
 						onClick={() => (isDirectory ? toggle(entry) : select(entry.path))}
 						{...contextMenuTrigger(menu)}
@@ -205,13 +217,13 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 			key={document.nonce}
 			source={{ kind: "url", url: document.url, name: document.name, mimeType: document.mimeType }}
 			language={languageFor(document.name)}
-			onClose={() => setDocument(null)}
+			onClose={closeFile}
 		/>
 	) : null;
 
 	if (load.kind === "ready" && tree.root === null) {
 		return (
-			<div className="side-pane">
+			<div ref={pane} tabIndex={-1} className="side-pane">
 				{documentViewer ? (
 					<div className="side-files has-file">{documentViewer}</div>
 				) : (
@@ -226,7 +238,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 	const selectedChange = selected ? changeFor(selected) : undefined;
 
 	return (
-		<div className="side-pane">
+		<div ref={pane} tabIndex={-1} className="side-pane">
 			{tree.root ? (
 				<div className="side-pane__path">
 					<PathText path={tree.root} />
@@ -235,7 +247,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 			{load.kind === "loading" ? <Loading block /> : null}
 			{load.kind === "error" ? <LoadError message={load.message} onRetry={open} /> : null}
 			<div className={classNames("side-files", (selected || document) && "has-file")}>
-				<ul ref={treeRef} className="side-tree" aria-label={t("filesTree")}>
+				<ul className="side-tree" aria-label={t("filesTree")}>
 					{renderEntries("", 0)}
 				</ul>
 				{selected ? (

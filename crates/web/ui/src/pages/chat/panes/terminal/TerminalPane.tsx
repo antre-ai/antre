@@ -9,7 +9,7 @@ import { TabBar, TabPanel } from "../../../../components/ui/Tabs";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
 import { LoadError } from "../LoadError";
-import { closeTab, listTabs, numberTabs, openTab, type TerminalTab } from "./api";
+import { closeTab, folderOf, listTabs, numberTabs, openTab, type TerminalTab } from "./api";
 import { TerminalView } from "./TerminalView";
 
 const TABS = "side-terminal";
@@ -93,9 +93,13 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 		</Button>
 	) : undefined;
 	const isEmpty = tabs.length === 0;
-	const numbers = numberTabs(tabs, cwd);
-	const nameOf = (tab: TerminalTab) =>
-		t(/^sandbox( \d+)?$/.test(tab.title) ? "sandboxNumber" : "terminalNumber", { number: numbers.get(tab.id) });
+	const numbers = numberTabs(tabs);
+	// The line of the path says it for the tab in front; the others need it once they differ.
+	const inOneFolder = tabs.every((tab) => tab.cwd === tabs[0]?.cwd);
+	const nameOf = (tab: TerminalTab) => {
+		const name = t(tab.sandbox ? "sandboxNumber" : "terminalNumber", { number: numbers.get(tab.id) });
+		return inOneFolder || !tab.cwd ? name : `${name} · ${folderOf(tab)}`;
+	};
 
 	return (
 		<div className="side-pane">
@@ -138,7 +142,7 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 						tabId={tab.id}
 						title={tab.title}
 						name={nameOf(tab)}
-						cwd={cwd}
+						cwd={tab.cwd}
 						canWrite={canWrite}
 						visible={visible && tab.id === active}
 						onExit={() => removeTab(tab.id, false)}

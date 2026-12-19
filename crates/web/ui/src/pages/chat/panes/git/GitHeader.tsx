@@ -31,13 +31,14 @@ export function GitHeader() {
 	const online = connected.value;
 
 	useEffect(() => {
-		if (!(sessionKey && online)) return;
-		quietly(
-			refreshStatus(sessionKey).then((loaded) => {
-				if (loaded?.branch && loaded.remote) quietly(refreshPull(sessionKey));
-			}),
-		);
+		if (sessionKey && online) quietly(refreshStatus(sessionKey));
 	}, [sessionKey, online]);
+
+	// Another project, or another branch, has its own pull request.
+	const mayHavePull = Boolean(repo?.branch && repo.remote);
+	useEffect(() => {
+		if (sessionKey && online && mayHavePull) quietly(refreshPull(sessionKey));
+	}, [sessionKey, online, mayHavePull, repo?.root, repo?.branch]);
 
 	useEffect(() => {
 		const offGit = onEvent(WsEventName.Git, (payload) => {

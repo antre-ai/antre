@@ -46,6 +46,9 @@ export default {
 	messageFirst: "Write a commit message first",
 	draftWithAgent: "Draft with the agent",
 	drafting: "Drafting…",
+	draftReady: "The agent's draft is ready: “{{title}}”. Your own text was kept.",
+	useDraft: "Use the draft",
+	keepMine: "Keep my text",
 	committed: "Committed {{sha}}",
 	detached: "Detached HEAD",
 	worktree: "Worktree",
@@ -80,6 +83,7 @@ export default {
 	worktreeArchived: "Worktree removed, branch kept",
 	worktreeDiscarded: "Worktree and branch discarded",
 	pullRequest: "Pull request",
+	pullFailed: "Could not read the pull request: {{reason}}",
 	unavailable_detached: "HEAD is detached: check out a branch to open a pull request.",
 	unavailable_noRemote: "The repository has no GitHub 'origin' remote.",
 	unavailable_noToken:

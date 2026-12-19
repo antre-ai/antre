@@ -37,7 +37,9 @@ When something changed, type a message and press **Commit** (or
 Cmd/Ctrl+Enter). **Draft with the
 agent** asks the session's model for a message from the staged diff, the
 repository's recent commit subjects and your recent requests in the chat; the
-text lands in the box for you to edit, nothing is committed until you click.
+text lands in the box for you to edit, nothing is committed until you click. If
+you typed something meanwhile, your text is kept and the draft is offered
+beside it.
 Commits run `git commit` with your git configuration, so hooks and commit
 signing apply as in a terminal.
 

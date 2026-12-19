@@ -1,5 +1,7 @@
+const fs = require("node:fs");
+const path = require("node:path");
 const { expect, test } = require("../base-test");
-const { watchPageErrors } = require("../helpers");
+const { expectRpcOk, watchPageErrors } = require("../helpers");
 const { bindProject, dock, openChat, openPaneFromMenu } = require("../side-panes-helpers");
 
 async function closeTerminals(page) {
@@ -121,5 +123,48 @@ test.describe("Terminal pane", () => {
 			fetch("/api/terminal/session/tabs?session=main").then((response) => response.json()),
 		);
 		expect(listed.tabs).toHaveLength(1);
+	});
+
+	test("says where each shell was started once the session has another project", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openPaneFromMenu(page, "Terminal");
+		const tabs = dock(page).getByRole("tablist", { name: "Terminals", exact: true }).getByRole("tab");
+		await expect(tabs).toHaveText(["Terminal 1"]);
+		const first = project;
+		project = await bindProject(page, { "marker.txt": "other\n" });
+		try {
+			await dock(page).getByRole("button", { name: "New terminal", exact: true }).click();
+			await expect(tabs).toHaveText([
+				`Terminal 1 · ${path.basename(first.directory)}`,
+				`Terminal 2 · ${path.basename(project.directory)}`,
+			]);
+			await expect(dock(page).getByText(project.directory, { exact: true })).toBeVisible();
+			await tabs.first().click();
+			await expect(dock(page).getByText(first.directory, { exact: true })).toBeVisible();
+		} finally {
+			await closeTerminals(page);
+			await expectRpcOk(page, "projects.delete", { id: first.id });
+			fs.rmSync(first.directory, { recursive: true, force: true });
+		}
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("does not take a project called sandbox for a container", async ({ page }) => {
+		await page.route("**/api/terminal/session/tabs**", (route) =>
+			route.fulfill({
+				json: {
+					tabs: [
+						{ id: "1", title: "sandbox", cwd: "/work/sandbox", sandbox: false },
+						{ id: "2", title: "sandbox 2", cwd: "/work", sandbox: true },
+					],
+					cwd: "/work/sandbox",
+					canWrite: true,
+				},
+			}),
+		);
+		await page.routeWebSocket(/\/api\/terminal/, (socket) => socket.send(JSON.stringify({ type: "ready" })));
+		await openPaneFromMenu(page, "Terminal");
+		const tabs = dock(page).getByRole("tablist", { name: "Terminals", exact: true }).getByRole("tab");
+		await expect(tabs).toHaveText([/^Terminal 1\b/, /^Sandbox 2\b/]);
 	});
 });

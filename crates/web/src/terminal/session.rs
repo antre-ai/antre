@@ -40,8 +40,7 @@ struct PtyHandles {
 }
 
 pub(crate) struct SessionTab {
-    pub id: String,
-    pub title: String,
+    pub info: TabInfo,
     pty: Mutex<PtyHandles>,
     events: broadcast::Sender<TabEvent>,
 }
@@ -77,6 +76,30 @@ impl SessionTab {
 pub(crate) struct TabInfo {
     pub id: String,
     pub title: String,
+    /// The folder the shell was started in, which stays when the session gets
+    /// another project.
+    pub cwd: Option<String>,
+    /// Whether the shell runs in the session's container.
+    pub sandbox: bool,
+}
+
+impl TabInfo {
+    fn new(target: &TerminalTarget, index: usize) -> Self {
+        let cwd = match target {
+            TerminalTarget::Host { cwd } => cwd
+                .clone()
+                .or_else(host_terminal_working_dir)
+                .map(|dir| dir.display().to_string()),
+            TerminalTarget::Container { workdir, .. } => Some(workdir.clone()),
+            TerminalTarget::Unavailable { .. } => None,
+        };
+        Self {
+            id: uuid::Uuid::new_v4().simple().to_string()[..12].to_string(),
+            title: default_title(target, index),
+            cwd,
+            sandbox: matches!(target, TerminalTarget::Container { .. }),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -167,14 +190,7 @@ impl SessionTerminals {
     pub fn list(&self, session: &str) -> Vec<TabInfo> {
         let tabs = self.tabs.lock().unwrap_or_else(|e| e.into_inner());
         tabs.get(session)
-            .map(|tabs| {
-                tabs.iter()
-                    .map(|tab| TabInfo {
-                        id: tab.id.clone(),
-                        title: tab.title.clone(),
-                    })
-                    .collect()
-            })
+            .map(|tabs| tabs.iter().map(|tab| tab.info.clone()).collect())
             .unwrap_or_default()
     }
 
@@ -182,7 +198,7 @@ impl SessionTerminals {
         let tabs = self.tabs.lock().unwrap_or_else(|e| e.into_inner());
         tabs.get(session)?
             .iter()
-            .find(|entry| entry.id == tab)
+            .find(|entry| entry.info.id == tab)
             .cloned()
     }
 
@@ -224,13 +240,11 @@ impl SessionTerminals {
             .try_clone_reader()
             .map_err(|error| format!("failed to open the terminal: {error}"))?;
 
-        let id = uuid::Uuid::new_v4().simple().to_string()[..12].to_string();
-        let title = default_title(target, open_count);
+        let info = TabInfo::new(target, open_count);
         let (events, _) = broadcast::channel(OUTPUT_CHANNEL_CAPACITY);
-        logs.open(session, &id, &title);
+        logs.open(session, &info.id, &info.title);
         let tab = Arc::new(SessionTab {
-            id: id.clone(),
-            title: title.clone(),
+            info: info.clone(),
             pty: Mutex::new(PtyHandles {
                 master: pair.master,
                 writer,
@@ -244,13 +258,17 @@ impl SessionTerminals {
             .entry(session.to_string())
             .or_default()
             .push(Arc::clone(&tab));
-        if let Err(error) =
-            spawn_reader(reader, session.into(), id.clone(), Arc::clone(logs), events)
-        {
-            self.close(session, &id, logs);
+        if let Err(error) = spawn_reader(
+            reader,
+            session.into(),
+            info.id.clone(),
+            Arc::clone(logs),
+            events,
+        ) {
+            self.close(session, &info.id, logs);
             return Err(format!("failed to read the terminal: {error}"));
         }
-        Ok(TabInfo { id, title })
+        Ok(info)
     }
 
     /// Kill a tab's shell and drop its output.
@@ -271,7 +289,7 @@ impl SessionTerminals {
     fn take(&self, session: &str, tab: &str) -> Option<Arc<SessionTab>> {
         let mut tabs = self.tabs.lock().unwrap_or_else(|e| e.into_inner());
         let list = tabs.get_mut(session)?;
-        let index = list.iter().position(|entry| entry.id == tab)?;
+        let index = list.iter().position(|entry| entry.info.id == tab)?;
         let removed = list.remove(index);
         if list.is_empty() {
             tabs.remove(session);
@@ -298,6 +316,36 @@ mod tests {
             workdir: "/w".into(),
         };
         assert_eq!(default_title(&container, 0), "sandbox");
+    }
+
+    #[test]
+    fn a_tab_says_where_its_shell_was_started() {
+        let host = TabInfo::new(
+            &TerminalTarget::Host {
+                cwd: Some("/work/sandbox".into()),
+            },
+            0,
+        );
+        assert_eq!(
+            (host.title.as_str(), host.cwd.as_deref(), host.sandbox),
+            ("sandbox", Some("/work/sandbox"), false)
+        );
+        let container = TabInfo::new(
+            &TerminalTarget::Container {
+                cli: "docker",
+                name: "c".into(),
+                workdir: "/w".into(),
+            },
+            1,
+        );
+        assert_eq!(
+            (
+                container.title.as_str(),
+                container.cwd.as_deref(),
+                container.sandbox
+            ),
+            ("sandbox 2", Some("/w"), true)
+        );
     }
 
     #[test]

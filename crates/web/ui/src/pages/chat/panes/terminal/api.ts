@@ -2,11 +2,17 @@
 
 export interface TerminalTab {
 	id: string;
+	/** The name the agent knows it by. */
 	title: string;
+	/** Where its shell was started: the session may have another project since. */
+	cwd: string | null;
+	/** Whether the shell runs in the session's container. */
+	sandbox: boolean;
 }
 
 export interface TabsResponse {
 	tabs: TerminalTab[];
+	/** Where the next shell starts. */
 	cwd: string | null;
 	canWrite: boolean;
 }
@@ -41,15 +47,19 @@ export async function openTab(sessionKey: string): Promise<TerminalTab> {
 	return body.tab;
 }
 
+export function folderOf(tab: TerminalTab): string {
+	return tab.cwd?.split("/").pop() ?? "";
+}
+
 /**
  * A number for each tab. The server names a tab after its folder, which the line of the path already says, and
  * counts them in that name ("app", "app 2"): its count is kept while it is free, so that a name outlives a reload.
  */
-export function numberTabs(tabs: TerminalTab[], cwd: string | null): Map<string, number> {
-	const folder = cwd?.split("/").pop() ?? "";
+export function numberTabs(tabs: TerminalTab[]): Map<string, number> {
 	const numbers = new Map<string, number>();
 	const taken = new Set<number>();
 	for (const tab of tabs) {
+		const folder = folderOf(tab);
 		const count = tab.title.startsWith(folder) ? tab.title.slice(folder.length) : tab.title;
 		let number = Number(/ (\d+)$/.exec(count)?.[1] ?? 1);
 		if (taken.has(number) || number < 1) {

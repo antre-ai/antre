@@ -1,3 +1,4 @@
+const { mockRpcs } = require("../account-mocks");
 const { expect, test } = require("../base-test");
 const { expectRpcOk, sendRpcFromPage, watchPageErrors } = require("../helpers");
 const { bindProject, dock, openChat, openPaneFromMenu } = require("../side-panes-helpers");
@@ -81,6 +82,44 @@ test.describe("Files pane", () => {
 		await expect(page.locator("#chatInput")).toHaveValue("@README.md");
 		await page.locator("#chatInput").fill("");
 		expect(pageErrors).toEqual([]);
+	});
+
+	test("gives the focus back to the tree when a file closes", async ({ page }) => {
+		project = await bindProject(page, { "src/main.rs": "fn main() {}\n", "README.md": "# Panes\n" });
+		await openPaneFromMenu(page, "Files");
+		const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
+		const folder = tree.getByRole("button", { name: "src", exact: true });
+		const file = tree.getByRole("button", { name: "main.rs", exact: true });
+		const close = page.getByTestId("file-viewer").getByRole("button", { name: "Close file", exact: true });
+		await folder.click();
+		await file.click();
+		await close.press("Enter");
+		await expect(file).toBeFocused();
+
+		// A folded folder no longer shows the row of the file.
+		await file.click();
+		await folder.click();
+		await expect(file).toHaveCount(0);
+		await close.press("Enter");
+		await expect(folder).toBeFocused();
+	});
+
+	test("shows the files once the project can be read again", async ({ page }) => {
+		let readable = false;
+		const entries = [{ name: "README.md", kind: "file", path: "README.md", sizeBytes: 1 }];
+		const rpc = await mockRpcs(page, {
+			"workspace.list": () => (readable ? { root: "/work/app", entries } : { __error: "The folder cannot be read." }),
+		});
+		await page.reload();
+		await openChat(page);
+		await openPaneFromMenu(page, "Files");
+		await expect(dock(page).getByRole("alert")).toBeVisible();
+
+		readable = true;
+		rpc.emit("session", { kind: "patched", sessionKey: "main", version: 9 });
+		const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
+		await expect(tree.getByRole("button", { name: "README.md", exact: true })).toBeVisible();
+		await expect(dock(page).getByRole("alert")).toHaveCount(0);
 	});
 
 	test("shows each file the way its type reads best", async ({ page }) => {

@@ -4,7 +4,7 @@
 // the commit box and the pull request. Push, pull request creation and
 // worktree removal only ever run from a click here.
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Badge } from "../../../../components/ui/Badge";
 import { Button } from "../../../../components/ui/Button";
 import { Icon } from "../../../../components/ui/Icon";
@@ -19,14 +19,15 @@ import { useTranslation } from "../../../../i18n";
 import { showToast } from "../../../../ui";
 import { ChangeMark } from "../ChangeMark";
 import { FileRow } from "../FileRow";
+import { recoverFocus } from "../focus";
 import { LoadError } from "../LoadError";
 import { PickProject } from "../PickProject";
+import { useAgentDraft } from "./agent-draft";
 import {
 	canPush,
 	commit,
 	commitMessage,
 	discardPaths,
-	draftText,
 	type GitFile,
 	type GitRepo,
 	type GitStep,
@@ -156,31 +157,32 @@ interface StepProps {
 function CommitBox({ sessionKey, repo, step }: StepProps) {
 	const { t } = useTranslation("git");
 	const [message, setMessage] = useState("");
-	const [busy, setBusy] = useState<"draft" | "commit" | null>(null);
+	const [committing, setCommitting] = useState(false);
+	const draft = useAgentDraft({
+		sessionKey,
+		kind: "commit",
+		written: message,
+		onUse: (text) => setMessage(commitMessage(text)),
+	});
+	const form = useRef<HTMLFormElement>(null);
+	const busy = committing || draft.busy;
 	const nothingStaged = hasStaged(repo) ? undefined : t("stageFirst");
 	const notReady = nothingStaged ?? (message.trim() ? undefined : t("messageFirst"));
 
-	const suggest = async () => {
-		setBusy("draft");
-		try {
-			setMessage(commitMessage(await draftText(sessionKey, "commit")));
-		} catch (reason) {
-			showToast((reason as Error).message, "error");
-		} finally {
-			setBusy(null);
-		}
-	};
-
 	const submit = async () => {
-		setBusy("commit");
+		const view = form.current?.closest<HTMLElement>(".git-view");
+		setCommitting(true);
 		try {
 			const done = await commit(sessionKey, message);
 			showToast(t("committed", { sha: done.sha.slice(0, 7) }), "success");
 			setMessage("");
+			draft.withdraw();
+			// The form goes away with the last file: the push comes next.
+			recoverFocus(() => view?.querySelector<HTMLElement>("[data-push]"));
 		} catch (reason) {
 			showToast((reason as Error).message, "error");
 		} finally {
-			setBusy(null);
+			setCommitting(false);
 		}
 	};
 
@@ -188,6 +190,7 @@ function CommitBox({ sessionKey, repo, step }: StepProps) {
 	if (repo.files.length === 0) return null;
 	return (
 		<form
+			ref={form}
 			className="side-section"
 			aria-label={t("commit")}
 			onSubmit={(event) => {
@@ -205,23 +208,24 @@ function CommitBox({ sessionKey, repo, step }: StepProps) {
 					if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !notReady && !busy) void submit();
 				}}
 			/>
+			{draft.offer}
 			<div className="side-section__actions">
 				<Button
 					size="sm"
 					className="mr-auto"
-					busy={busy === "draft"}
-					disabled={busy === "commit"}
+					busy={draft.busy}
+					disabled={committing}
 					disabledReason={nothingStaged}
-					onClick={() => void suggest()}
+					onClick={() => void draft.ask()}
 				>
-					{busy === "draft" ? t("drafting") : t("draftWithAgent")}
+					{draft.busy ? t("drafting") : t("draftWithAgent")}
 				</Button>
 				<Button
 					type="submit"
 					size="sm"
 					variant={step === "commit" ? "primary" : "neutral"}
-					busy={busy === "commit"}
-					disabled={busy === "draft"}
+					busy={committing}
+					disabled={draft.busy}
 					disabledReason={notReady}
 				>
 					{t("commit")}
@@ -344,6 +348,7 @@ function BranchBar({ sessionKey, repo, step }: StepProps) {
 					{t("rebaseOn", { base: repo.base })}
 				</Button>
 				<Button
+					data-push
 					variant={step === "push" ? "primary" : "neutral"}
 					size="sm"
 					busy={busy === "push"}
@@ -429,6 +434,7 @@ export function GitView({ sessionKey, repository }: GitViewProps) {
 			<FileList sessionKey={sessionKey} files={unstaged} staged={false} selected={selected} onSelect={setSelected} />
 			{selected && stillThere ? (
 				<GitDiffView
+					key={`${selected.staged}:${selected.path}`}
 					sessionKey={sessionKey}
 					path={selected.path}
 					staged={selected.staged}

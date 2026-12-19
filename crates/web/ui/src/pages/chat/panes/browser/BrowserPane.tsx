@@ -64,6 +64,8 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 	useEffect(() => {
 		if (!visible) return;
 		setState("connecting");
+		setFrameSrc(null);
+		setControlling(false);
 		setError(null);
 		const socket = new WebSocket(
 			wsUrl("/api/browser/view/ws", {
@@ -115,6 +117,9 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 			setState((current) => (current === "unavailable" ? current : "closed"));
 		};
 		return () => {
+			// Its end comes once another stream may be loading.
+			socket.onmessage = null;
+			socket.onclose = null;
 			socket.close();
 			socketRef.current = null;
 		};

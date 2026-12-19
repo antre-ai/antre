@@ -107,11 +107,15 @@ interface Ctx extends ViewActions {
 	setField: (name: string, value: unknown) => void;
 }
 
+function childKey(node: ViewNode, index: number): string {
+	return ("key" in node && node.key) || `${node.type}-${index}`;
+}
+
 function Children({ nodes, ctx }: { nodes: ViewNode[]; ctx: Ctx }): VNode {
 	return (
 		<>
 			{nodes.map((node, index) => (
-				<Node key={("key" in node && node.key) || `${node.type}-${index}`} node={node} ctx={ctx} />
+				<Node key={childKey(node, index)} node={node} ctx={ctx} />
 			))}
 		</>
 	);
@@ -196,6 +200,34 @@ interface TableRow {
 	cells: Record<string, string>;
 }
 
+function hasLabelAbove(node: ViewNode): boolean {
+	return isNode(node) && (node.type === "textField" || node.type === "select");
+}
+
+/** Beside a field, whose label is above its box, the rest is in the line of the box. */
+function Row({ nodes, ctx }: { nodes: ViewNode[]; ctx: Ctx }): VNode {
+	if (!nodes.some(hasLabelAbove))
+		return (
+			<div className="flex flex-row flex-wrap items-center gap-2 min-w-0">
+				<Children nodes={nodes} ctx={ctx} />
+			</div>
+		);
+	return (
+		<div className="flex flex-row flex-wrap items-end gap-2 min-w-0">
+			{nodes.map((child, index) => {
+				const key = childKey(child, index);
+				return hasLabelAbove(child) ? (
+					<Node key={key} node={child} ctx={ctx} />
+				) : (
+					<div key={key} className="flex min-h-(--control-m) min-w-0 items-center">
+						<Node node={child} ctx={ctx} />
+					</div>
+				);
+			})}
+		</div>
+	);
+}
+
 function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 	if (!isNode(node)) return <Unsupported original="?" modName={ctx.modName} />;
 	switch (node.type) {
@@ -206,11 +238,7 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 				</div>
 			);
 		case "row":
-			return (
-				<div className="flex flex-row flex-wrap items-center gap-2 min-w-0">
-					<Children nodes={node.children} ctx={ctx} />
-				</div>
-			);
+			return <Row nodes={node.children} ctx={ctx} />;
 		case "section":
 			return node.collapsible ? (
 				<Disclosure label={node.title} defaultOpen>
@@ -237,7 +265,11 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 		case "code":
 			return <CodeBlock label={node.language || t("mods:view.code")} text={node.code} />;
 		case "badge":
-			return <Badge tone={BADGE_TONES[node.tone ?? "neutral"]}>{node.text}</Badge>;
+			return (
+				<div className="flex min-w-0">
+					<Badge tone={BADGE_TONES[node.tone ?? "neutral"]}>{node.text}</Badge>
+				</div>
+			);
 		case "progress":
 			return <Progress label={node.label || ctx.modName} hideLabel={!node.label} value={node.value * 100} />;
 		case "keyValue":

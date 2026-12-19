@@ -77,6 +77,9 @@ export function LiveScreen({ url, label, icon, mode, picker, controls, controlDi
 			setState((previous) => (previous === "unavailable" ? previous : "closed"));
 		};
 		return () => {
+			// Its end comes once another stream may be loading.
+			socket.onmessage = null;
+			socket.onclose = null;
 			socket.close();
 			socketRef.current = null;
 			if (current) URL.revokeObjectURL(current);

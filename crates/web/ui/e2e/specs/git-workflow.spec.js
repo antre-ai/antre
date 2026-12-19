@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
+const { mockRpcs } = require("../account-mocks");
 const { expect, test } = require("../base-test");
 const { expectRpcOk, watchPageErrors } = require("../helpers");
 const { bindProject, dock, openChat, openPaneFromMenu } = require("../side-panes-helpers");
@@ -58,10 +59,65 @@ async function answerRpc(page, method, payload) {
 	);
 }
 
+/** Hold every call of one RPC method; `window.__held[index](payload)` answers them in the order the test wants. */
+async function holdRpc(page, method) {
+	await page.evaluate((wanted) => {
+		const state = window.__antre_modules.state;
+		const originalSend = state.ws.send.bind(state.ws);
+		window.__held = [];
+		state.ws.send = (raw) => {
+			const parsed = JSON.parse(raw);
+			if (parsed?.method !== wanted) return originalSend(raw);
+			window.__held.push((payload) => {
+				state.pending[parsed.id]({ ok: true, payload });
+				delete state.pending[parsed.id];
+			});
+		};
+	}, method);
+	return {
+		count: () => page.evaluate(() => window.__held.length),
+		answer: (payload, index = 0) =>
+			page.evaluate(([position, answer]) => window.__held[position](answer), [index, payload]),
+	};
+}
+
 async function openGit(page) {
 	await openPaneFromMenu(page, "Changes");
 	await dock(page).getByRole("radio", { name: "Git", exact: true }).click();
 	await expect(page.getByTestId("git-view")).toBeVisible();
+}
+
+const REPO = {
+	root: "/work/app",
+	worktree: true,
+	base: "main",
+	shared: false,
+	hasOrigin: true,
+	remote: { host: "github.com", owner: "o", repo: "r", https: true },
+	branch: "antre/e2e",
+	head: "abc",
+	upstream: "origin/antre/e2e",
+	ahead: 0,
+	behind: 0,
+	files: [],
+};
+const NO_PULL = { pr: null, checks: null, comments: [], watch: null, unavailable: null };
+
+function pullRequest(number, state) {
+	const url = `https://github.com/o/r/pull/${number}`;
+	return {
+		...NO_PULL,
+		pr: { number, url, title: "feat: e2e", state, base: "main", headSha: "abc", conflicted: false },
+	};
+}
+
+/** The Git view of a repository the test describes: `handlers` answer the RPCs. */
+async function openMockedGit(page, handlers) {
+	const rpc = await mockRpcs(page, { "git.status": { repo: REPO }, "git.pr": NO_PULL, ...handlers });
+	await page.reload();
+	await openChat(page);
+	await openGit(page);
+	return rpc;
 }
 
 const LONG = `${Array.from({ length: 30 }, (_, index) => `line ${index + 1}`).join("\n")}\n`;
@@ -252,6 +308,7 @@ test.describe("Session git workflow", () => {
 		await expect(git.getByText("No changes: the working tree is clean.", { exact: true })).toBeVisible();
 		await expect(git.getByRole("textbox", { name: "Commit message", exact: true })).toHaveCount(0);
 		await expect(main).toHaveText(["Push"]);
+		await expect(main).toBeFocused();
 		await git.getByRole("button", { name: "Push", exact: true }).click();
 		await expect(git.getByText("Up to date", { exact: true })).toBeVisible();
 		await expect(main).toHaveCount(0);
@@ -308,23 +365,107 @@ test.describe("Session git workflow", () => {
 		await page.reload();
 		await openChat(page);
 		await openGit(page);
-		await page.evaluate(() => {
-			const state = window.__antre_modules.state;
-			const originalSend = state.ws.send.bind(state.ws);
-			state.ws.send = (raw) => {
-				const parsed = JSON.parse(raw);
-				if (parsed?.method !== "git.draft") return originalSend(raw);
-				window.__answerDraft = (payload) => state.pending[parsed.id]?.({ ok: true, payload });
-			};
-		});
+		const drafts = await holdRpc(page, "git.draft");
 		await page.clock.install();
 		await dock(page).getByRole("button", { name: "Draft with the agent", exact: true }).click();
 		await page.clock.fastForward(60_000);
-		await page.evaluate(() => window.__answerDraft({ title: "docs: expand the notes", body: "" }));
+		await drafts.answer({ title: "docs: expand the notes", body: "" });
 		await expect(dock(page).getByRole("textbox", { name: "Commit message", exact: true })).toHaveValue(
 			"docs: expand the notes",
 		);
 		expect(pageErrors).toEqual([]);
+	});
+
+	test("keeps a commit message typed during the draft, and offers the draft", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const files = [{ path: "a.ts", staged: "modified", unstaged: null, untracked: false, conflicted: false }];
+		await openMockedGit(page, {
+			"git.status": { repo: { ...REPO, files } },
+			"git.commit": { sha: "abcdef1234", subject: "fix: my last words" },
+		});
+		const drafts = await holdRpc(page, "git.draft");
+		const form = page.getByTestId("git-view").getByRole("form", { name: "Commit", exact: true });
+		const message = form.getByRole("textbox", { name: "Commit message", exact: true });
+		const ask = form.getByRole("button", { name: "Draft with the agent", exact: true });
+		const offer = form.getByRole("alert");
+
+		await ask.click();
+		await message.fill("fix: my own words");
+		await drafts.answer({ title: "chore: the draft", body: "" });
+		await expect(offer).toContainText("chore: the draft");
+		await expect(message).toHaveValue("fix: my own words");
+		await offer.getByRole("button", { name: "Keep my text", exact: true }).click();
+		await expect(offer).toHaveCount(0);
+		await expect(message).toBeFocused();
+		await expect(message).toHaveValue("fix: my own words");
+
+		await ask.click();
+		await message.fill("fix: other words");
+		await drafts.answer({ title: "chore: another draft", body: "" }, 1);
+		await offer.getByRole("button", { name: "Use the draft", exact: true }).click();
+		await expect(message).toHaveValue("chore: another draft");
+		await expect(message).toBeFocused();
+
+		// The offer was about the text that is now committed.
+		await ask.click();
+		await message.fill("fix: my last words");
+		await drafts.answer({ title: "chore: one more draft", body: "" }, 2);
+		await expect(offer).toBeVisible();
+		await form.getByRole("button", { name: "Commit", exact: true }).click();
+		await expect(message).toHaveValue("");
+		await expect(offer).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("keeps a pull request typed during the draft, in French", async ({ page }) => {
+		await openMockedGit(page, {});
+		const drafts = await holdRpc(page, "git.draft");
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+		const panel = page.getByTestId("git-view").getByRole("region", { name: "Pull request", exact: true });
+		await panel.getByRole("button", { name: "Rédiger avec l’agent", exact: true }).click();
+		const title = panel.getByRole("textbox", { name: /^Titre/ });
+		await title.fill("feat: mon titre");
+		await drafts.answer({ title: "chore: le brouillon", body: "Le texte" });
+		await expect(panel.getByRole("alert")).toContainText(
+			"Le brouillon de l’agent est prêt\u00a0: «\u00a0chore: le brouillon\u00a0». Votre texte a été gardé.",
+		);
+		await expect(title).toHaveValue("feat: mon titre");
+		await panel.getByRole("button", { name: "Utiliser le brouillon", exact: true }).click();
+		await expect(title).toHaveValue("chore: le brouillon");
+	});
+
+	test("does not show the diff of the last file while the next one loads", async ({ page }) => {
+		const file = (name) => ({
+			path: name,
+			staged: null,
+			unstaged: "modified",
+			untracked: false,
+			conflicted: false,
+		});
+		const diffOf = (name) => ({
+			kind: "text",
+			hunks: [
+				{
+					header: "@@ -1 +1 @@",
+					oldStart: 1,
+					newStart: 1,
+					lines: [{ kind: "add", oldLine: null, newLine: 1, text: `text of ${name}` }],
+				},
+			],
+		});
+		await openMockedGit(page, {
+			"git.status": { repo: { ...REPO, files: [file("a.ts"), file("b.ts")] } },
+			"git.diff": ({ path: name }) => diffOf(name),
+		});
+		const diff = page.getByTestId("git-diff");
+		await dock(page).getByRole("button", { name: "Modified a.ts", exact: true }).click();
+		await expect(diff).toContainText("text of a.ts");
+		const reads = await holdRpc(page, "git.diff");
+		await dock(page).getByRole("button", { name: "Modified b.ts", exact: true }).click();
+		await expect.poll(reads.count).toBe(1);
+		await expect(dock(page).getByText("text of a.ts", { exact: true })).toHaveCount(0);
+		await reads.answer(diffOf("b.ts"));
+		await expect(diff).toContainText("text of b.ts");
 	});
 
 	test("pushes only a session branch, on click", async ({ page }) => {
@@ -431,49 +572,62 @@ test.describe("Session git workflow", () => {
 		await page.reload();
 		await openChat(page);
 		// Hold every `git.pr` request; the test answers them in the order it wants.
-		await page.evaluate(() => {
-			const state = window.__antre_modules.state;
-			const originalSend = state.ws.send.bind(state.ws);
-			window.__held = [];
-			state.ws.send = (raw) => {
-				const parsed = JSON.parse(raw);
-				if (parsed?.method !== "git.pr") return originalSend(raw);
-				window.__held.push((title) => {
-					state.pending[parsed.id]({
-						ok: true,
-						payload: {
-							pr: {
-								number: 42,
-								url: "https://github.com/o/r/pull/42",
-								title,
-								state: "open",
-								base: "main",
-								headSha: "abc",
-							},
-							checks: null,
-							unavailable: null,
-						},
-					});
-					delete state.pending[parsed.id];
-				});
-			};
-		});
-		const held = () => page.evaluate(() => window.__held.length);
+		const pulls = await holdRpc(page, "git.pr");
+		const titled = (title) => {
+			const answer = pullRequest(42, "open");
+			return { ...answer, pr: { ...answer.pr, title } };
+		};
 		await openGit(page);
-		await expect.poll(held).toBe(1);
+		await expect.poll(pulls.count).toBe(1);
 		await dock(page).getByRole("radio", { name: "Agent edits", exact: true }).click();
 		await dock(page).getByRole("radio", { name: "Git", exact: true }).click();
-		await expect.poll(held).toBe(2);
+		await expect.poll(pulls.count).toBe(2);
 
 		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
-		await page.evaluate(() => window.__held[1]("asked last"));
+		await pulls.answer(titled("asked last"), 1);
 		await expect(panel.getByRole("link", { name: "#42 asked last", exact: true })).toBeVisible();
-		await page.evaluate(async () => {
-			window.__held[0]("asked first");
-			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-		});
+		await pulls.answer(titled("asked first"));
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 		await expect(panel.getByRole("link")).toHaveText("#42 asked last");
 		expect(pageErrors).toEqual([]);
+	});
+
+	test("reads the pull request of the project the session was given", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let repo = REPO;
+		const rpc = await openMockedGit(page, {
+			"git.status": () => ({ repo }),
+			"git.pr": () => (repo === REPO ? pullRequest(42, "open") : pullRequest(7, "merged")),
+		});
+		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
+		await expect(page.getByRole("button", { name: /^Git: antre\/e2e · #42 Open/ })).toBeVisible();
+		await expect(panel.getByRole("link", { name: /^#42/ })).toBeVisible();
+
+		// Same branch name and commit: only the folder tells the two projects apart.
+		repo = { ...REPO, root: "/work/site" };
+		rpc.emit("session", { kind: "patched", sessionKey: "main", version: 9 });
+		await expect(page.getByRole("button", { name: /^Git: antre\/e2e · #7 Merged/ })).toBeVisible();
+		await expect(panel.getByRole("link", { name: /^#7/ })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("puts the archive forward once the pull request is merged and its branch deleted", async ({ page }) => {
+		await openMockedGit(page, {
+			"git.status": { repo: { ...REPO, upstream: null } },
+			"git.pr": pullRequest(42, "merged"),
+		});
+		await expect(page.getByTestId("git-view").locator(".an-btn--primary")).toHaveText(["Archive the session"]);
+	});
+
+	test("says why the pull request could not be read, and reads it again", async ({ page }) => {
+		await openMockedGit(page, { "git.pr": { __error: "GitHub answered 502: Bad gateway" } });
+		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
+		await expect(panel.getByRole("alert")).toContainText("GitHub answered 502: Bad gateway");
+		const reads = await holdRpc(page, "git.pr");
+		await panel.getByRole("button", { name: "Retry", exact: true }).click();
+		await reads.answer(pullRequest(42, "open"), (await reads.count()) - 1);
+		await expect(panel.getByRole("link", { name: /^#42/ })).toBeVisible();
+		await expect(panel.getByRole("alert")).toHaveCount(0);
 	});
 
 	test("follows the pull request: auto-fix switch, review comments and wrap-up", async ({ page }) => {
