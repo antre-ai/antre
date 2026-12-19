@@ -10,8 +10,8 @@ becomes a tab.
 Each pane is a tab. The **+** at the end of the tab strip lists every pane
 with its shortcut; a pane that is already open is marked **Open**, and picking
 it brings its tab to the front instead of opening a second one. Drag a tab to
-reorder it, close it with its **×** (or a middle click), or right-click it to
-close the others, close all, or move it. Closing the last tab leaves the dock
+reorder it, close it with its **×** (or a middle click), or right-click it (or press **…** at the end of the strip)
+to close the others, close all, or move it. Closing the last tab leaves the dock
 open on the list of panes.
 
 Hiding the dock keeps its tabs: showing it again brings back the tab that was
@@ -48,15 +48,17 @@ use the same space.
 Files, Changes and Terminal work in the session's workspace: its worktree
 when it has one, otherwise the directory of the project bound to the chat.
 A chat without a project uses `tools.fs.workspace_root` when it is set;
-otherwise Files asks you to pick a project and the terminal opens in your
-home directory. The data directory (`~/.antre`, which holds keys and
+otherwise Files offers to pick a project (or to add one) and the terminal opens
+in your home directory. The data directory (`~/.antre`, which holds keys and
 databases) is never shown as a workspace.
 
 ## Terminal
 
 Each tab is a shell in the session's workspace. Closing the pane or
 reloading the page keeps the shell running; reopening the pane shows its
-recent output again. Close a tab with its **×** to end its shell.
+recent output again. Tabs are called **Terminal 1**, **Terminal 2**…, or
+**Sandbox 1** for a shell in the session's sandbox. Close a tab with its **×**
+to end its shell.
 
 When the session runs in a container sandbox (Docker, Podman, Apple
 Container), the terminal opens inside that container, in the sandbox's
@@ -64,8 +66,8 @@ working directory, so you see what the agent sees. Sandboxes without an
 interactive shell (WASM, Firecracker, remote backends) get no terminal rather
 than a host shell.
 
-Right-click the terminal to **Send output to chat** (the selection, or the
-last lines) into the composer. The agent can also read the terminal itself
+Right-click the terminal, or press its **…** button, to **Send output to chat**
+(the selection, or the last lines) into the composer. The agent can also read the terminal itself
 with the read-only `terminal_read` tool: it sees the recent output of the
 session's own tabs, escape sequences removed, and cannot type.
 
@@ -88,9 +90,10 @@ following symbolic links, so a link pointing outside it cannot be opened.
 
 Click a file to read it with syntax highlighting (up to 512 KiB; binary files
 are not shown). 3D models (`.glb`, `.gltf`, `.obj`, `.stl`, `.fbx`) open in a
-3D viewer instead: see [Previews](previews.md). Right-click a file to mention it in the chat (`@path`) or copy
-its path. Files the agent changed in this session carry a colored dot and an
-**Open diff** button.
+3D viewer instead: see [Previews](previews.md). Right-click a file, or press its **…** button, to mention it in the chat
+(`@path`) or copy its path. Files the agent changed in this session carry the
+letter of the change (`M` modified, `A` added, `D` deleted) and an **Open diff**
+button.
 
 From the chat, right-click a `Read`, `Write` or `Edit` tool card and choose
 **Show in Files** to reveal its file, or **Open diff** to see its changes.
@@ -100,9 +103,11 @@ From the chat, right-click a `Read`, `Write` or `Edit` tool card and choose
 What the agent changed in this session: for each file its auto-checkpoints
 recorded, the state before the first change of the session compared to the
 file on disk now. Files that ended up unchanged are left out. The list
-refreshes when a reply ends and when you reopen the pane.
+refreshes when a reply ends, when you reopen the pane and with its **Refresh**
+button.
 
-Click a line number in a diff to comment on that line. Comments collect at
+Click a line number in a diff (or tap the line on a touch screen) to comment on
+that line. Comments collect at
 the bottom of the pane; **Send to agent** sends them as one message with the
 file, line and code of each, so the agent can address them in one turn.
 
@@ -117,8 +122,9 @@ status, with staging, commits, push and pull requests: see
 A live view of the browser the agent's `browser` tool uses in this chat,
 streamed from Chrome over the DevTools screencast. The view is passive:
 **Take control** forwards your clicks, scrolling and keys to the page and
-makes the address bar, back, forward and reload work. The address bar only
-opens `http`, `https` and `about:blank` addresses.
+shows the address bar, back, forward and reload. The address bar only
+opens `http`, `https` and `about:blank` addresses. When the connection is lost,
+**Reconnect** brings the view back.
 
 While you have control, the agent's browser actions in this chat are paused:
 each one waits up to two minutes for you to hand control back, then goes on

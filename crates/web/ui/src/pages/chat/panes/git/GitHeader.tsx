@@ -54,9 +54,15 @@ export function GitHeader() {
 			)
 				quietly(refreshStatus(payload.sessionKey));
 		});
+		// Its project may be another one.
+		const offSession = onEvent(WsEventName.Session, (payload) => {
+			if (payload.kind === "patched" && payload.sessionKey === activeSessionKey.value)
+				quietly(refreshStatus(activeSessionKey.value));
+		});
 		return () => {
 			offGit();
 			offChat();
+			offSession();
 		};
 	}, []);
 

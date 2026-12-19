@@ -2,6 +2,7 @@
 
 import { signal } from "@preact/signals";
 import { sendRpc } from "../../../../helpers";
+import { sessionStore } from "../../../../stores/session-store";
 import type { DiffLine } from "../changes/api";
 
 export type Change = "modified" | "added" | "deleted" | "renamed" | "copied" | "typeChanged" | "unmerged";
@@ -225,8 +226,12 @@ export function setAutofix(sessionKey: string, enabled: boolean): Promise<PrWatc
 	return changing(sessionKey, rpc<PrWatch>("git.pr.autofix", { sessionKey, enabled }), true);
 }
 
-export function archiveSession(sessionKey: string): Promise<unknown> {
-	return rpc("sessions.patch", { key: sessionKey, archived: true });
+export async function archiveSession(sessionKey: string): Promise<void> {
+	await rpc("sessions.patch", { key: sessionKey, archived: true });
+	const session = sessionStore.getByKey(sessionKey);
+	if (!session) return;
+	session.archived = true;
+	session.dataVersion.value += 1;
 }
 
 export function removeWorktree(
@@ -245,6 +250,21 @@ export function commitMessage(draft: Draft): string {
 /** Pushing replaces the remote branch only after a rebase rewrote it. */
 export function needsForce(repo: GitRepo): boolean {
 	return Boolean(repo.upstream) && repo.ahead > 0 && repo.behind > 0;
+}
+
+export function hasStaged(repo: GitRepo): boolean {
+	return repo.files.some((file) => file.staged !== null);
+}
+
+export type GitStep = "commit" | "push" | "createPull" | "archive";
+
+/** What comes next on the branch: the only button of the Git view drawn as the main one. */
+export function nextStep(repo: GitRepo, info: PrInfo | undefined): GitStep | null {
+	if (hasStaged(repo)) return "commit";
+	if (canPush(repo)) return "push";
+	if (!info || info.unavailable) return null;
+	if (!info.pr) return repo.upstream ? "createPull" : null;
+	return info.pr.state === "merged" || info.pr.state === "closed" ? "archive" : null;
 }
 
 export function canPush(repo: GitRepo): boolean {

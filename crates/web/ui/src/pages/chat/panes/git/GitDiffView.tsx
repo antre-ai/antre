@@ -2,11 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../../../components/ui/Button";
-import { Notice } from "../../../../components/ui/Notice";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import { useTranslation } from "../../../../i18n";
 import { showToast } from "../../../../ui";
 import { DiffHunk } from "../DiffHunk";
+import { LoadError } from "../LoadError";
 import { applyHunk, type GitDiff, gitDiff } from "./api";
 import { holdRowFocus } from "./row-focus";
 
@@ -22,6 +22,7 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 	const { t } = useTranslation("git");
 	const [diff, setDiff] = useState<GitDiff | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [attempt, setAttempt] = useState(0);
 	const [busy, setBusy] = useState<number | null>(null);
 	const view = useRef<HTMLDivElement>(null);
 	const left = useRef<number | null>(null);
@@ -39,7 +40,7 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 		return () => {
 			cancelled = true;
 		};
-	}, [sessionKey, path, staged, version]);
+	}, [sessionKey, path, staged, version, attempt]);
 
 	// A hunk goes away with the focus once it is staged: the next one takes it.
 	useLayoutEffect(() => {
@@ -50,12 +51,7 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 		buttons[Math.min(place, buttons.length - 1)]?.focus();
 	}, [diff]);
 
-	if (error)
-		return (
-			<Notice tone="error" compact className="m-2">
-				{error}
-			</Notice>
-		);
+	if (error) return <LoadError message={error} onRetry={() => setAttempt(attempt + 1)} />;
 	if (!diff) return <Loading className="p-3" />;
 	if (diff.kind === "binary") return <EmptyState compact title={t("binaryFile")} />;
 	if (diff.kind === "tooLarge") return <EmptyState compact title={t("largeFile")} />;

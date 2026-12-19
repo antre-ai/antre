@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { sendRpcFromPage, watchPageErrors } = require("../helpers");
+const { expectRpcOk, sendRpcFromPage, watchPageErrors } = require("../helpers");
 const { bindProject, dock, openChat, openPaneFromMenu } = require("../side-panes-helpers");
 
 test.describe("Files pane", () => {
@@ -14,10 +14,47 @@ test.describe("Files pane", () => {
 		project = null;
 	});
 
-	test("asks for a project when the chat has none", async ({ page }) => {
+	for (const { screen, width } of [
+		{ screen: "a desktop", width: 1280 },
+		{ screen: "a phone", width: 390 },
+	]) {
+		test(`leads to the projects when the session has none, on ${screen}`, async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			project = await bindProject(page, { "README.md": "# Panes\n" });
+			await expectRpcOk(page, "sessions.patch", { key: "main", projectId: "" });
+			await page.reload();
+			await openChat(page);
+			await page.setViewportSize({ width, height: 800 });
+			await openPaneFromMenu(page, "Files");
+			await expect(dock(page).getByText("This session has no project", { exact: true })).toBeVisible();
+			await dock(page).getByRole("button", { name: "Pick a project", exact: true }).click();
+
+			// The list of the toolbar; on a phone the dock leaves it the screen.
+			await page.getByText("E2E panes", { exact: true }).click();
+			if (width < 768) await page.getByRole("button", { name: "Panes", exact: true }).click();
+			const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
+			await expect(tree.getByRole("button", { name: "README.md", exact: true })).toBeVisible();
+			expect(pageErrors).toEqual([]);
+		});
+	}
+
+	test("names the session in French when it has no project", async ({ page }) => {
 		await openPaneFromMenu(page, "Files");
-		await expect(dock(page).getByText("This chat has no project", { exact: true })).toBeVisible();
-		await expect(dock(page).getByText("Pick a project to browse its files.", { exact: true })).toBeVisible();
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+		const panes = page.getByRole("complementary", { name: "Volets à côté de la session", exact: true });
+		await expect(panes.getByText("Cette session n’a pas de projet", { exact: true })).toBeVisible();
+	});
+
+	test("shows the actions of a file behind a button, and gives the phone its message back", async ({ page }) => {
+		project = await bindProject(page, { "README.md": "# Panes\n" });
+		await page.setViewportSize({ width: 390, height: 800 });
+		await openPaneFromMenu(page, "Files");
+		await dock(page).getByRole("button", { name: "Actions for README.md", exact: true }).click();
+		await expect(page.getByRole("menuitem")).toHaveText(["Mention in chat", "Copy path"]);
+		await page.getByRole("menuitem", { name: "Mention in chat", exact: true }).click();
+		await expect(dock(page)).toHaveCount(0);
+		await expect(page.locator("#chatInput")).toHaveValue("@README.md");
+		await page.locator("#chatInput").fill("");
 	});
 
 	test("browses the workspace and shows a file with colors", async ({ page }) => {
@@ -29,7 +66,7 @@ test.describe("Files pane", () => {
 		});
 		await openPaneFromMenu(page, "Files");
 		const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
-		await expect(tree.getByRole("button")).toHaveText(["src", "README.md"]);
+		await expect(tree.getByRole("button", { name: /^(?!Actions for)/ })).toHaveText(["src", "README.md"]);
 		await expect(dock(page).getByText(project.directory, { exact: true })).toBeVisible();
 
 		await tree.getByRole("button", { name: "src", exact: true }).click();

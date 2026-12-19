@@ -9,8 +9,9 @@ import { List, ListRow } from "../../../../components/ui/List";
 import { Notice } from "../../../../components/ui/Notice";
 import { PathText } from "../../../../components/ui/PathText";
 import { useTranslation } from "../../../../i18n";
+import { sessionStore } from "../../../../stores/session-store";
 import { showToast } from "../../../../ui";
-import { archiveSession, type PrComment, type PrWatch, type PullRequest, setAutofix } from "./api";
+import { archiveSession, type GitStep, type PrComment, type PrWatch, type PullRequest, setAutofix } from "./api";
 
 /** The marker the server appends to the agent's own replies. */
 const AGENT_MARKER = "<!-- antre:agent -->";
@@ -92,31 +93,52 @@ export function CommentList({ comments }: { comments: PrComment[] }) {
 	);
 }
 
-export function WrapUp({ sessionKey, pull }: { sessionKey: string; pull: PullRequest }) {
+interface WrapUpProps {
+	sessionKey: string;
+	pull: PullRequest;
+	step: GitStep | null;
+}
+
+export function WrapUp({ sessionKey, pull, step }: WrapUpProps) {
 	const { t } = useTranslation("git");
-	const [archived, setArchived] = useState(false);
+	const session = sessionStore.getByKey(sessionKey);
+	// The fields of a session are plain: this one says when they change.
+	void session?.dataVersion.value;
+	const [busy, setBusy] = useState(false);
 	const archive = async () => {
+		setBusy(true);
 		try {
 			await archiveSession(sessionKey);
-			setArchived(true);
-			showToast(t("sessionArchived"), "success");
 		} catch (reason) {
 			showToast((reason as Error).message, "error");
+		} finally {
+			setBusy(false);
 		}
 	};
 	return (
 		<div role="status">
-			<Notice
-				tone={pull.state === "merged" ? "ok" : "neutral"}
-				compact
-				actions={
-					<Button size="sm" variant="primary" disabled={archived} onClick={() => void archive()}>
-						{t("archiveSession")}
-					</Button>
-				}
-			>
-				{t(pull.state === "merged" ? "wrapUpMerged" : "wrapUpClosed", { number: pull.number })}
-			</Notice>
+			{session?.archived ? (
+				<Notice tone="ok" compact>
+					{t("sessionArchived")}
+				</Notice>
+			) : (
+				<Notice
+					tone={pull.state === "merged" ? "ok" : "neutral"}
+					compact
+					actions={
+						<Button
+							size="sm"
+							variant={step === "archive" ? "primary" : "neutral"}
+							busy={busy}
+							onClick={() => void archive()}
+						>
+							{t("archiveSession")}
+						</Button>
+					}
+				>
+					{t(pull.state === "merged" ? "wrapUpMerged" : "wrapUpClosed", { number: pull.number })}
+				</Notice>
+			)}
 		</div>
 	);
 }

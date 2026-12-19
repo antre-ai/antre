@@ -6,7 +6,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../../../components/ui/Button";
 import { IconButton } from "../../../../components/ui/IconButton";
-import { Notice } from "../../../../components/ui/Notice";
 import { PathText } from "../../../../components/ui/PathText";
 import { Segmented } from "../../../../components/ui/Segmented";
 import { EmptyState, Loading } from "../../../../components/ui/States";
@@ -17,10 +16,12 @@ import { useTranslation } from "../../../../i18n";
 import { WsEventName } from "../../../../types/ws-events";
 import { showToast } from "../../../../ui";
 import { dispatchChatMessage } from "../../chat-send";
+import { ChangeMark } from "../ChangeMark";
 import { DiffHunk } from "../DiffHunk";
 import { FileRow } from "../FileRow";
 import { changesMode } from "../git/api";
-import { GitView } from "../git/GitView";
+import { GitView, useRepository } from "../git/GitView";
+import { LoadError } from "../LoadError";
 import {
 	addComment,
 	type ChangedFile,
@@ -35,7 +36,6 @@ import {
 	listChanges,
 	removeComment,
 } from "./api";
-import { ChangeDot } from "./ChangeDot";
 
 interface Draft {
 	key: string;
@@ -131,6 +131,8 @@ function DiffView({ sessionKey, file, diff }: { sessionKey: string; file: Change
 		setText("");
 	};
 	const cancel = () => setDraft(null);
+	const startDraft = (line: DiffLine) =>
+		setDraft({ key: lineKey(line), line: numberOf(line), side: sideOf(line), code: line.text });
 	const commentLabel = (line: DiffLine) =>
 		t(sideOf(line) === "old" ? "commentDeletedLine" : "commentLine", { line: numberOf(line) });
 
@@ -140,7 +142,7 @@ function DiffView({ sessionKey, file, diff }: { sessionKey: string; file: Change
 			className="side-diff__comment"
 			aria-label={commentLabel(line)}
 			title={commentLabel(line)}
-			onClick={() => setDraft({ key: lineKey(line), line: numberOf(line), side: sideOf(line), code: line.text })}
+			onClick={() => startDraft(line)}
 		>
 			{numberOf(line)}
 		</button>
@@ -186,6 +188,7 @@ function DiffView({ sessionKey, file, diff }: { sessionKey: string; file: Change
 					title={`@@ -${hunk.oldStart} +${hunk.newStart} @@`}
 					lines={hunk.lines}
 					lineNumber={commentButton}
+					onTapLine={startDraft}
 					below={notesOf}
 				/>
 			))}
@@ -193,48 +196,56 @@ function DiffView({ sessionKey, file, diff }: { sessionKey: string; file: Change
 	);
 }
 
-function SessionChanges({ sessionKey, visible }: PaneContext) {
-	const { t } = useTranslation("panes");
+/** The files the agent changed, read again when it ends a turn. */
+function useSessionChanges(sessionKey: string, visible: boolean) {
 	const [files, setFiles] = useState<ChangedFile[] | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [selected, setSelected] = useState<string | null>(null);
-	const [diff, setDiff] = useState<FileDiff | null>(null);
-	const [sending, setSending] = useState(false);
-	const pending = (lineComments.value[sessionKey] ?? []).length;
+	/** Counts the reads, for an open diff to follow them. */
+	const [version, setVersion] = useState(0);
 
-	const refresh = () => {
+	const refresh = () =>
 		listChanges(sessionKey)
 			.then((list) => {
 				setFiles(list);
+				setVersion((count) => count + 1);
 				setError(null);
 			})
 			.catch((reason: Error) => setError(reason.message));
-	};
 
 	useEffect(() => {
-		if (visible) refresh();
+		if (visible) void refresh();
 	}, [sessionKey, visible]);
 
 	useEffect(
 		() =>
 			onEvent(WsEventName.Chat, (payload) => {
-				if (payload.sessionKey === sessionKey && payload.state === "final") refresh();
+				if (payload.sessionKey === sessionKey && payload.state === "final") void refresh();
 			}),
 		[sessionKey],
 	);
 
-	const request = diffRequest.value;
-	useEffect(() => {
-		if (request && request.sessionKey === sessionKey) setSelected(request.absolutePath);
-	}, [request, sessionKey]);
+	return { files, error, version, refresh };
+}
+
+interface FileChangesProps {
+	sessionKey: string;
+	file: ChangedFile;
+	/** Changes when the file may have changed, to read its diff again. */
+	version: number;
+}
+
+function FileChanges({ sessionKey, file, version }: FileChangesProps) {
+	const [diff, setDiff] = useState<FileDiff | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
-		setDiff(null);
-		if (!selected) return;
 		let cancelled = false;
-		fileDiff(sessionKey, selected)
+		fileDiff(sessionKey, file.absolutePath)
 			.then((result) => {
-				if (!cancelled) setDiff(result);
+				if (cancelled) return;
+				setDiff(result);
+				setError(null);
 			})
 			.catch((reason: Error) => {
 				if (!cancelled) setError(reason.message);
@@ -242,7 +253,34 @@ function SessionChanges({ sessionKey, visible }: PaneContext) {
 		return () => {
 			cancelled = true;
 		};
-	}, [sessionKey, selected]);
+	}, [sessionKey, file.absolutePath, version, attempt]);
+
+	// The last diff stays under an error, with the comment being written in it.
+	return (
+		<>
+			{error ? <LoadError message={error} onRetry={() => setAttempt(attempt + 1)} /> : null}
+			{diff ? <DiffView sessionKey={sessionKey} file={file} diff={diff} /> : null}
+			{diff || error ? null : <Loading className="p-3" />}
+		</>
+	);
+}
+
+interface SessionChangesProps {
+	sessionKey: string;
+	changes: ReturnType<typeof useSessionChanges>;
+}
+
+function SessionChanges({ sessionKey, changes }: SessionChangesProps) {
+	const { t } = useTranslation("panes");
+	const { files, error, version, refresh } = changes;
+	const [selected, setSelected] = useState<string | null>(null);
+	const [sending, setSending] = useState(false);
+	const pending = (lineComments.value[sessionKey] ?? []).length;
+
+	const request = diffRequest.value;
+	useEffect(() => {
+		if (request && request.sessionKey === sessionKey) setSelected(request.absolutePath);
+	}, [request, sessionKey]);
 
 	const send = async () => {
 		const comments = commentsFor(sessionKey);
@@ -261,45 +299,45 @@ function SessionChanges({ sessionKey, visible }: PaneContext) {
 
 	return (
 		<>
-			<div className="side-pane__bar">
-				{files ? (
-					<span className="side-pane__title">{t("changedFiles", { count: files.length })}</span>
-				) : error ? null : (
-					<Loading />
-				)}
-				<IconButton className="ml-auto" icon="refresh" label={t("refresh")} onClick={refresh} />
-			</div>
-			{error ? (
-				<Notice tone="error" compact className="m-2">
-					{error}
-				</Notice>
-			) : null}
-			{files && files.length === 0 ? <EmptyState icon="diff" title={t("noChanges")} /> : null}
+			{error ? <LoadError message={error} onRetry={() => void refresh()} /> : null}
+			{files || error ? null : <Loading block />}
+			{files?.length === 0 ? <EmptyState icon="diff" title={t("noChanges")} /> : null}
 			{files && files.length > 0 ? (
-				<ul className="side-changes side-changes--above" aria-label={t("changedFilesList")}>
-					{files.map((file) => (
-						<li key={file.absolutePath}>
-							<FileRow
-								selected={selected === file.absolutePath}
-								aria-pressed={selected === file.absolutePath}
-								onClick={() => setSelected(file.absolutePath)}
-							>
-								<ChangeDot status={file.status} />
-								<PathText path={file.path} />
-								{file.binary ? null : (
-									<span className="side-changes__counts">
-										<span className="text-state-ok">+{file.additions}</span>{" "}
-										<span className="text-state-error">−{file.deletions}</span>
-									</span>
-								)}
-							</FileRow>
-						</li>
-					))}
-				</ul>
+				<>
+					<ul className="side-changes side-changes--above" aria-label={t("changedFilesList")}>
+						{files.map((file) => (
+							<li key={file.absolutePath}>
+								<FileRow
+									selected={selected === file.absolutePath}
+									aria-pressed={selected === file.absolutePath}
+									onClick={() => setSelected(file.absolutePath)}
+								>
+									<ChangeMark change={file.status} />
+									<PathText path={file.path} />
+									{file.binary ? null : (
+										<span className="side-changes__counts">
+											<span className="text-state-ok">+{file.additions}</span>{" "}
+											<span className="text-state-error">−{file.deletions}</span>
+										</span>
+									)}
+								</FileRow>
+							</li>
+						))}
+					</ul>
+					<div className="side-pane__body">
+						{selectedFile ? (
+							<FileChanges
+								key={selectedFile.absolutePath}
+								sessionKey={sessionKey}
+								file={selectedFile}
+								version={version}
+							/>
+						) : (
+							<EmptyState title={t("pickChange")}>{t("pickChangeHint")}</EmptyState>
+						)}
+					</div>
+				</>
 			) : null}
-			<div className="side-pane__body">
-				{selectedFile && diff ? <DiffView sessionKey={sessionKey} file={selectedFile} diff={diff} /> : null}
-			</div>
 			{pending > 0 ? (
 				<div className="side-pane__footer">
 					<span className="mr-auto">{t("pendingComments", { count: pending })}</span>
@@ -327,6 +365,16 @@ export function ChangesPane({ sessionKey, visible }: PaneContext) {
 		if (request && request.sessionKey === sessionKey) setMode("session");
 	}, [request, sessionKey]);
 
+	const changes = useSessionChanges(sessionKey, visible && mode === "session");
+	const repository = useRepository(sessionKey, visible && mode === "git");
+	const [busy, setBusy] = useState(false);
+	const refresh = async () => {
+		setBusy(true);
+		await (mode === "git" ? repository.refresh(true) : changes.refresh());
+		setBusy(false);
+	};
+	const count = mode === "session" ? (changes.files?.length ?? 0) : 0;
+
 	return (
 		<div className="side-pane">
 			<div className="side-pane__bar">
@@ -340,11 +388,23 @@ export function ChangesPane({ sessionKey, visible }: PaneContext) {
 						{ value: "git", label: t("viewGit") },
 					]}
 				/>
+				{count > 0 ? (
+					<span className="side-pane__title" title={t("panes:changedFiles", { count })}>
+						{t("panes:changedFiles", { count })}
+					</span>
+				) : null}
+				<IconButton
+					className="ml-auto"
+					icon="refresh"
+					label={t("refresh")}
+					busy={busy}
+					onClick={() => void refresh()}
+				/>
 			</div>
 			{mode === "git" ? (
-				<GitView sessionKey={sessionKey} visible={visible} />
+				<GitView sessionKey={sessionKey} repository={repository} />
 			) : (
-				<SessionChanges sessionKey={sessionKey} visible={visible} />
+				<SessionChanges sessionKey={sessionKey} changes={changes} />
 			)}
 		</div>
 	);

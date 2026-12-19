@@ -41,6 +41,27 @@ export async function openTab(sessionKey: string): Promise<TerminalTab> {
 	return body.tab;
 }
 
+/**
+ * A number for each tab. The server names a tab after its folder, which the line of the path already says, and
+ * counts them in that name ("app", "app 2"): its count is kept while it is free, so that a name outlives a reload.
+ */
+export function numberTabs(tabs: TerminalTab[], cwd: string | null): Map<string, number> {
+	const folder = cwd?.split("/").pop() ?? "";
+	const numbers = new Map<string, number>();
+	const taken = new Set<number>();
+	for (const tab of tabs) {
+		const count = tab.title.startsWith(folder) ? tab.title.slice(folder.length) : tab.title;
+		let number = Number(/ (\d+)$/.exec(count)?.[1] ?? 1);
+		if (taken.has(number) || number < 1) {
+			number = 1;
+			while (taken.has(number)) number += 1;
+		}
+		taken.add(number);
+		numbers.set(tab.id, number);
+	}
+	return numbers;
+}
+
 export async function closeTab(sessionKey: string, tab: string): Promise<void> {
 	await call<{ closed: boolean }>("DELETE", sessionKey, tab);
 }

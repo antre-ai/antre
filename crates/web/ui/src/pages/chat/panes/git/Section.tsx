@@ -22,3 +22,13 @@ export function Section({ title, count, action, children }: SectionProps): VNode
 		</section>
 	);
 }
+
+/** A list inside a `Section`, under its own heading. */
+export function SubSection({ title, children }: Pick<SectionProps, "title" | "children">): VNode {
+	return (
+		<div className="side-subsection">
+			<h4 className="side-subsection__title">{title}</h4>
+			{children}
+		</div>
+	);
+}

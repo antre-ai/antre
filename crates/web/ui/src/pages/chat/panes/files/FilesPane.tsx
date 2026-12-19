@@ -3,18 +3,21 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { classNames } from "../../../../components/ui/class-names";
 import { Icon } from "../../../../components/ui/Icon";
-import { contextMenuTrigger, type MenuSpec } from "../../../../components/ui/Menu";
-import { Notice } from "../../../../components/ui/Notice";
+import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
 import { PathText } from "../../../../components/ui/PathText";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
+import { onEvent } from "../../../../events";
 import { useTranslation } from "../../../../i18n";
 import { isModelPath } from "../../../../model-viewer/formats";
+import { WsEventName } from "../../../../types/ws-events";
 import { copyToClipboard, showToast } from "../../../../ui";
+import { ChangeMark } from "../ChangeMark";
 import { type ChangedFile, diffRequest, listChanges } from "../changes/api";
-import { ChangeDot } from "../changes/ChangeDot";
 import { insertIntoComposer } from "../composer";
 import { FileRow } from "../FileRow";
+import { LoadError } from "../LoadError";
+import { PickProject } from "../PickProject";
 import { openPane } from "../store";
 import { languageFor, listDirectory, relativeTo, revealRequest, type WorkspaceEntry } from "./api";
 import { FileViewer } from "./FileViewer";
@@ -58,23 +61,39 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 		}
 	};
 
-	useEffect(() => {
+	const open = () => {
 		setTree({ root: null, children: {}, expanded: new Set() });
-		setSelected(null);
-		setDocument(null);
 		setLoad({ kind: "loading" });
 		void loadDirectory("").then((entries) => {
 			if (entries) setLoad({ kind: "ready" });
 		});
+	};
+
+	useEffect(() => {
+		setSelected(null);
+		setDocument(null);
+		open();
 	}, [sessionKey]);
+
+	const rootRef = useRef<string | null>(null);
+	rootRef.current = tree.root;
+	/** The session may have been given another project. */
+	const followProject = async () => {
+		const { root, entries } = await listDirectory(sessionKey, "");
+		if (root === rootRef.current) return;
+		setTree({ root, children: { "": entries }, expanded: new Set() });
+		setSelected(null);
+	};
 
 	useEffect(() => {
 		if (!visible) return;
-		// A project bound after the pane opened shows up when the pane comes back.
-		if (tree.root === null && load.kind === "ready") void loadDirectory("");
+		if (load.kind === "ready") void followProject().catch(() => undefined);
 		listChanges(sessionKey)
 			.then(setChanges)
 			.catch(() => setChanges([]));
+		return onEvent(WsEventName.Session, (payload) => {
+			if (payload.kind === "patched" && payload.sessionKey === sessionKey) void followProject().catch(() => undefined);
+		});
 	}, [sessionKey, visible]);
 
 	useEffect(() => {
@@ -158,19 +177,23 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 			const isDirectory = entry.kind === "directory";
 			const isOpen = tree.expanded.has(entry.path);
 			const change = isDirectory ? undefined : changeFor(entry.path);
+			const menu = () => entryMenu(entry);
 			return (
 				<li key={entry.path}>
 					<FileRow
 						selected={selected === entry.path}
 						aria-expanded={isDirectory ? isOpen : undefined}
 						aria-current={selected === entry.path ? "true" : undefined}
+						title={entry.name}
 						style={{ "--depth": depth }}
 						onClick={() => (isDirectory ? toggle(entry) : select(entry.path))}
-						{...contextMenuTrigger(() => entryMenu(entry))}
+						{...contextMenuTrigger(menu)}
+						quiet
+						actions={<MenuButton getMenu={menu} label={t("fileActions", { name: entry.name })} />}
 					>
 						<Icon name={isDirectory ? (isOpen ? "chevron-down" : "chevron-right") : "file"} size="sm" />
 						<span className="truncate">{entry.name}</span>
-						{change ? <ChangeDot status={change.status} /> : null}
+						{change ? <ChangeMark change={change.status} /> : null}
 					</FileRow>
 					{isDirectory && isOpen ? <ul>{renderEntries(entry.path, depth + 1)}</ul> : null}
 				</li>
@@ -192,7 +215,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 				{documentViewer ? (
 					<div className="side-files has-file">{documentViewer}</div>
 				) : (
-					<EmptyState icon="folder" title={t("noWorkspace")}>
+					<EmptyState icon="folder" title={t("noWorkspace")} action={<PickProject />}>
 						{t("noWorkspaceHint")}
 					</EmptyState>
 				)}
@@ -210,11 +233,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 				</div>
 			) : null}
 			{load.kind === "loading" ? <Loading block /> : null}
-			{load.kind === "error" ? (
-				<Notice tone="error" compact className="m-3">
-					{load.message}
-				</Notice>
-			) : null}
+			{load.kind === "error" ? <LoadError message={load.message} onRetry={open} /> : null}
 			<div className={classNames("side-files", (selected || document) && "has-file")}>
 				<ul ref={treeRef} className="side-tree" aria-label={t("filesTree")}>
 					{renderEntries("", 0)}

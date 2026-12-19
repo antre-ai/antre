@@ -13,6 +13,7 @@ import { contextMenuTrigger, MenuButton, type MenuItem, type MenuSpec } from "..
 import { ResizeHandle } from "../../../components/ui/ResizeHandle";
 import { EmptyState } from "../../../components/ui/States";
 import { TabBar, TabPanel } from "../../../components/ui/Tabs";
+import { isTouch } from "../../../components/ui/viewport";
 import { findPane, type PaneContribution } from "../../../contrib/panes";
 import { useTranslation } from "../../../i18n";
 import { activeSessionKey } from "../../../stores/session-store";
@@ -91,17 +92,18 @@ function PaneChooser() {
 				title={<h2 id="side-dock-chooser-title">{t("chooseTitle")}</h2>}
 				action={
 					<ActionCards
-						className="mt-2 w-full"
+						className="mt-2 w-full auto-rows-fr"
 						label={t("chooseTitle")}
 						options={choices.map((choice) => ({
 							value: choice.id,
 							title: choice.title,
 							icon: choice.icon,
-							badges: choice.shortcut ? (
-								<span aria-hidden="true">
-									<Kbd>{choice.shortcut}</Kbd>
-								</span>
-							) : undefined,
+							badges:
+								choice.shortcut && !isTouch() ? (
+									<span aria-hidden="true">
+										<Kbd>{choice.shortcut}</Kbd>
+									</span>
+								) : undefined,
 						}))}
 						onSelect={(id) => {
 							choices.find((choice) => choice.id === id)?.select();
@@ -124,6 +126,7 @@ export function SideDock() {
 	if (!(visible && sessionKey)) return null;
 	const openPanes = open.map(findPane).filter((pane): pane is PaneContribution => Boolean(pane));
 	const closeLabel = t("closeDock");
+	const front = openPanes.find((pane) => pane.id === active);
 
 	return (
 		<aside
@@ -168,8 +171,9 @@ export function SideDock() {
 					label={t("addPane")}
 					getMenu={() => ({ label: t("addPane"), items: paneMenuItems(t("openBadge")) })}
 				/>
+				{front ? <MenuButton className="ml-auto" label={t("paneActions")} getMenu={() => tabMenu(front, t)} /> : null}
 				<IconButton
-					className="ml-auto"
+					className={front ? undefined : "ml-auto"}
 					icon="x"
 					label={closeLabel}
 					title={`${closeLabel} (${shortcutText("pane-0")})`}

@@ -3,7 +3,8 @@
 import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
 import { useEffect, useRef } from "preact/hooks";
-import { contextMenuTrigger } from "../../../../components/ui/Menu";
+import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
+import { PathText } from "../../../../components/ui/PathText";
 import { useTranslation } from "../../../../i18n";
 import { followTheme, terminalColours } from "../../../../terminal-theme";
 import { copyToClipboard } from "../../../../ui";
@@ -12,7 +13,11 @@ import { fenced, insertIntoComposer, wsUrl } from "../composer";
 interface TerminalViewProps {
 	sessionKey: string;
 	tabId: string;
+	/** The name the agent knows it by. */
 	title: string;
+	/** The name on its tab. */
+	name: string;
+	cwd: string | null;
 	canWrite: boolean;
 	visible: boolean;
 	onExit: () => void;
@@ -38,7 +43,7 @@ function recentText(term: Terminal, lines: number): string {
 	return out.join("\n").replace(/\n+$/, "");
 }
 
-export function TerminalView({ sessionKey, tabId, title, canWrite, visible, onExit }: TerminalViewProps) {
+export function TerminalView({ sessionKey, tabId, title, name, cwd, canWrite, visible, onExit }: TerminalViewProps) {
 	const { t } = useTranslation("panes");
 	const hostRef = useRef<HTMLElement>(null);
 	const termRef = useRef<Terminal | null>(null);
@@ -116,12 +121,12 @@ export function TerminalView({ sessionKey, tabId, title, canWrite, visible, onEx
 		});
 	}, [visible]);
 
-	const menu = () => {
+	const menu = (): MenuSpec | null => {
 		const term = termRef.current;
 		if (!term) return null;
 		const selection = term.getSelection();
 		return {
-			label: title,
+			label: name,
 			items: [
 				{
 					id: "send",
@@ -145,12 +150,18 @@ export function TerminalView({ sessionKey, tabId, title, canWrite, visible, onEx
 	};
 
 	return (
-		<section
-			ref={hostRef}
-			className="side-terminal"
-			data-testid="session-terminal"
-			aria-label={t("terminalLabel", { title })}
-			{...contextMenuTrigger(menu)}
-		/>
+		<>
+			<div className="side-pane__path">
+				{cwd ? <PathText path={cwd} /> : null}
+				<MenuButton className="ml-auto" getMenu={menu} label={t("terminalActions")} />
+			</div>
+			<section
+				ref={hostRef}
+				className="side-terminal"
+				data-testid="session-terminal"
+				aria-label={name}
+				{...contextMenuTrigger(menu)}
+			/>
+		</>
 	);
 }

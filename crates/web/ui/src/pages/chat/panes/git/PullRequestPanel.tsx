@@ -1,6 +1,7 @@
 // ── The branch's pull request: open one, or follow its checks ─
 
 import { useEffect, useState } from "preact/hooks";
+import { RichText } from "../../../../components/RichText";
 import { Badge } from "../../../../components/ui/Badge";
 import { Button } from "../../../../components/ui/Button";
 import { Checkbox } from "../../../../components/ui/Checkbox";
@@ -12,17 +13,18 @@ import { Notice } from "../../../../components/ui/Notice";
 import { TextAreaField } from "../../../../components/ui/Textarea";
 import { useTranslation } from "../../../../i18n";
 import { showToast } from "../../../../ui";
-import { createPull, draftText, type GitRepo, gitPulls, refreshPull } from "./api";
+import { createPull, draftText, type GitRepo, type GitStep, gitPulls, refreshPull } from "./api";
 import { AutofixToggle, CommentList, WrapUp } from "./PullRequestWatch";
-import { Section } from "./Section";
+import { Section, SubSection } from "./Section";
 import { CHECK_ICONS, CHECK_TONES, PULL_TONES } from "./states";
 
 interface PullRequestPanelProps {
 	sessionKey: string;
 	repo: GitRepo;
+	step: GitStep | null;
 }
 
-export function PullRequestPanel({ sessionKey, repo }: PullRequestPanelProps) {
+export function PullRequestPanel({ sessionKey, repo, step }: PullRequestPanelProps) {
 	const { t } = useTranslation("git");
 	const info = gitPulls.value[sessionKey];
 	const [title, setTitle] = useState("");
@@ -42,7 +44,7 @@ export function PullRequestPanel({ sessionKey, repo }: PullRequestPanelProps) {
 		return (
 			<Section title={t("pullRequest")}>
 				<Notice tone="neutral" compact>
-					{t(`unavailable_${info.unavailable}`)}
+					<RichText text={t(`unavailable_${info.unavailable}`)} />
 				</Notice>
 			</Section>
 		);
@@ -77,7 +79,8 @@ export function PullRequestPanel({ sessionKey, repo }: PullRequestPanelProps) {
 
 	const pull = info.pr;
 	if (pull) {
-		const checks = info.checks;
+		const { checks } = info;
+		const watch = info.watch?.status === "open" ? info.watch : null;
 		return (
 			<Section title={t("pullRequest")}>
 				<div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -86,37 +89,40 @@ export function PullRequestPanel({ sessionKey, repo }: PullRequestPanelProps) {
 						#{pull.number} {pull.title}
 					</ExternalLink>
 				</div>
-				{pull.state === "merged" || pull.state === "closed" ? <WrapUp sessionKey={sessionKey} pull={pull} /> : null}
-				{info.watch && info.watch.status === "open" ? (
-					<AutofixToggle sessionKey={sessionKey} watch={info.watch} />
+				{pull.state === "merged" || pull.state === "closed" ? (
+					<WrapUp sessionKey={sessionKey} pull={pull} step={step} />
 				) : null}
 				{pull.conflicted ? (
 					<Notice tone="warn" live="alert" compact>
-						{t("prConflicted", { base: pull.base })}
+						{t("prConflicted", { base: pull.base })} {watch && !watch.autofix ? t("prConflictedHint") : null}
 					</Notice>
 				) : null}
-				<h4 className="font-display text-label text-ink">{t("checks")}</h4>
-				{checks?.state ? (
-					<List label={t("checks")}>
-						{checks.items.map((check) => (
-							<ListRow
-								key={check.name}
-								leading={<Icon name={CHECK_ICONS[check.state]} size="sm" className={CHECK_TONES[check.state]} />}
-								title={check.url ? <ExternalLink href={check.url}>{check.name}</ExternalLink> : check.name}
-								trailing={t(`check_${check.state}`)}
-							/>
-						))}
-					</List>
-				) : (
-					<p className="text-small text-ink-muted">{t("noChecks")}</p>
-				)}
-				<h4 className="font-display text-label text-ink">{t("comments")}</h4>
-				<CommentList comments={info.comments ?? []} />
+				{watch ? <AutofixToggle sessionKey={sessionKey} watch={watch} /> : null}
+				<SubSection title={t("checks")}>
+					{checks?.state ? (
+						<List label={t("checks")}>
+							{checks.items.map((check) => (
+								<ListRow
+									key={check.name}
+									leading={<Icon name={CHECK_ICONS[check.state]} size="sm" className={CHECK_TONES[check.state]} />}
+									title={check.url ? <ExternalLink href={check.url}>{check.name}</ExternalLink> : check.name}
+									trailing={t(`check_${check.state}`)}
+								/>
+							))}
+						</List>
+					) : (
+						<p className="text-small text-ink-muted">{t("noChecks")}</p>
+					)}
+				</SubSection>
+				<SubSection title={t("comments")}>
+					<CommentList comments={info.comments ?? []} />
+				</SubSection>
 			</Section>
 		);
 	}
 
 	const pushed = Boolean(repo.upstream) && repo.ahead === 0;
+	const notReady = title.trim() ? (base.trim() ? undefined : t("baseFirst")) : t("titleFirst");
 	return (
 		<Section title={t("pullRequest")}>
 			{pushed ? (
@@ -144,9 +150,10 @@ export function PullRequestPanel({ sessionKey, repo }: PullRequestPanelProps) {
 						<Button
 							type="submit"
 							size="sm"
-							variant="primary"
+							variant={step === "createPull" ? "primary" : "neutral"}
 							busy={busy === "create"}
-							disabled={busy === "draft" || !title.trim() || !base.trim()}
+							disabled={busy === "draft"}
+							disabledReason={notReady}
 						>
 							{t("createPr")}
 						</Button>

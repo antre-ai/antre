@@ -55,11 +55,26 @@
     border-bottom: 1px solid var(--line);
   }
 
-  .side-pane__title { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+  /* Cut when the pane is narrow, so that the button after it stays on the line. */
+  .side-pane__title {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   .side-pane__path {
+    display: flex;
     flex: none;
-    padding: var(--space-1) var(--space-3);
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    min-height: var(--control-s);
+    padding: 0 var(--space-2) 0 var(--space-3);
     border-bottom: 1px solid var(--line);
     font-family: var(--font-code);
     font-size: 11px;
@@ -102,11 +117,21 @@
     color: var(--ink-strong);
   }
 
+  .side-subsection { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin-top: var(--space-2); }
+
+  .side-subsection__title {
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    color: var(--ink);
+  }
+
   .side-section__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 
   /* Terminal */
 
-  .side-terminal-slot { display: flex; flex: 1; min-height: 0; }
+  .side-terminal-slot { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   .side-terminal-slot[hidden] { display: none; }
   .side-terminal { flex: 1; min-width: 0; min-height: 0; padding: var(--space-1); background: var(--code-bg); }
 
@@ -139,13 +164,15 @@
 
   /* Lists of files */
 
+  .side-row { position: relative; display: flex; align-items: center; min-width: 0; }
+  .side-row.is-selected { background: var(--raised); box-shadow: inset 2px 0 0 var(--lake); }
+
   .side-file {
     --depth: 0;
     display: flex;
     flex: 1;
     align-items: center;
     gap: 6px;
-    width: 100%;
     min-width: 0;
     min-height: var(--control-s);
     padding: 0 var(--space-3) 0 calc(var(--space-3) + var(--depth) * 14px);
@@ -161,10 +188,16 @@
 
   .side-file > .an-i { color: var(--ink-muted); }
   .side-file:focus-visible { outline: 2px solid var(--lake); outline-offset: -2px; }
-  .side-file.is-selected { background: var(--raised); box-shadow: inset 2px 0 0 var(--lake); color: var(--ink-strong); }
+  .side-row.is-selected > .side-file { color: var(--ink-strong); }
+  .side-row__actions { display: flex; flex: none; align-items: center; padding-right: var(--space-2); }
+  .side-file:has(+ .side-row__actions) { padding-right: var(--space-2); }
 
   @media (hover: hover) {
-    .side-file:hover { background: var(--raised); }
+    .side-row:hover { background: var(--raised); }
+
+    .side-row:not(:hover, :focus-within, .is-selected) > .side-row__actions.is-quiet:not(:has([aria-expanded="true"])) {
+      opacity: 0;
+    }
   }
 
   /* The rows touch each other: a finger needs the height itself, not a larger area around it. */
@@ -174,11 +207,17 @@
 
   .side-tree { flex: 1; min-height: 0; padding: var(--space-1) 0; overflow: auto; }
   .side-files { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-  .side-files.has-file > .side-tree { flex: 0 0 38%; border-bottom: 1px solid var(--line); }
+  .side-files.has-file > .side-tree { flex: 0 1 auto; max-height: 38%; border-bottom: 1px solid var(--line); }
 
   .side-changes { padding: var(--space-1) 0; }
   .side-changes--above { flex: none; max-height: 40%; border-bottom: 1px solid var(--line); overflow: auto; }
+  .side-tree .change-mark { margin-left: auto; }
   .side-changes__counts { flex: none; margin-left: auto; font-size: 11px; white-space: nowrap; }
+
+  /* The hidden word is placed from here: a long list would otherwise scroll for it. */
+  .change-mark { position: relative; flex: none; width: 1.2em; color: var(--lake); font-weight: 600; text-align: center; }
+  .change-mark:is(.change-mark--added, .change-mark--untracked) { color: var(--state-ok); }
+  .change-mark:is(.change-mark--deleted, .change-mark--unmerged) { color: var(--state-error); }
 
   /* File */
 
@@ -195,6 +234,7 @@
     border-bottom: 1px solid var(--line);
   }
 
+  .side-viewer__tools { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1); }
   .side-viewer__name { flex: 1 1 8rem; font-family: var(--font-code); font-size: 12px; line-height: 18px; }
   .side-preview { flex: 1; min-height: 0; overflow: auto; }
 
@@ -272,12 +312,14 @@
 
   .side-diff__comment {
     min-width: 2.5em;
+    min-height: 0;
     padding: 0;
     border: 0;
     background: none;
     color: inherit;
     font: inherit;
     text-align: right;
+    vertical-align: top;
     cursor: pointer;
   }
 
@@ -299,12 +341,14 @@
   }
 
   .side-note--draft { flex-direction: column; align-items: stretch; padding: var(--space-2); }
-  .side-note__text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .side-note__text { flex: 1; min-width: 0; padding-block: calc((var(--control-s) - 1lh) / 2); white-space: pre-wrap; overflow-wrap: anywhere; }
   .side-note__actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
   /* Screens */
 
   .side-browser__address { flex: 1 1 8rem; width: auto; min-width: 0; }
+  .side-browser__line { display: flex; flex: 1 1 100%; min-width: 0; }
+  .side-screen__picker { flex: 1; min-width: 0; }
   .side-screen { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 
   .side-browser__stage,
@@ -322,7 +366,7 @@
   }
 
   .side-screen__frame { max-height: 100%; border-radius: var(--corner-m); touch-action: none; }
-  :is(.side-browser__frame, .side-screen__frame).is-controlled { outline: 2px solid var(--lake); }
+  :is(.side-browser__frame, .side-screen__frame).is-controlled { outline: 2px solid var(--lake); outline-offset: -2px; }
   .side-screen__frame.is-controlled { cursor: pointer; }
 
   /* Git */
@@ -342,18 +386,16 @@
     line-height: 16px;
   }
 
-  .git-branch__state { display: flex; flex: 1 1 14rem; align-items: center; gap: 6px; min-width: 0; color: var(--ink-muted); }
-  .git-branch__name { min-width: 0; color: var(--ink-strong); font-family: var(--font-code); }
+  .git-branch__state { display: flex; flex: 1 1 14rem; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; color: var(--ink-muted); }
+  .git-branch__name { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink-strong); font-family: var(--font-code); }
+  .git-branch__name > .an-i { color: var(--ink-muted); }
   .git-branch__sync { flex: none; }
+
+  .git-view > .side-section:last-child { border-bottom: 0; }
+  .git-view > .side-diff { flex: none; border-bottom: 1px solid var(--line); }
 
   /* The rows go from edge to edge, as in the other lists. */
   .side-section > .side-changes { margin: calc(var(--space-1) * -1) calc(var(--space-3) * -1); padding: 0; }
-  .git-file { display: flex; align-items: center; padding-right: var(--space-2); }
-
-  .git-letter { flex: none; width: 1.2em; color: var(--lake); font-weight: 600; text-align: center; }
-  .git-letter:is(.git-letter--added, .git-letter--untracked) { color: var(--state-ok); }
-  .git-letter:is(.git-letter--deleted, .git-letter--unmerged) { color: var(--state-error); }
-
   /* The chip of the branch in the header. When the header is narrow the branch is cut first:
      its column counts for nothing in the least width, the pull request and the checks do. */
 

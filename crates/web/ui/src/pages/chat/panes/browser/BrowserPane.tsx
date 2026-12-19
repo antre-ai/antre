@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../../../components/ui/Button";
 import { classNames } from "../../../../components/ui/class-names";
+import { useNarrow } from "../../../../components/ui/hooks";
 import { IconButton } from "../../../../components/ui/IconButton";
 import { Input } from "../../../../components/ui/Input";
 import { Notice } from "../../../../components/ui/Notice";
@@ -15,6 +16,7 @@ import { EmptyState, Loading } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
 import { wsUrl } from "../composer";
+import { Disconnected } from "../devices/Disconnected";
 
 type ViewState = "connecting" | "idle" | "live" | "unavailable" | "closed";
 
@@ -38,6 +40,9 @@ function modifiers(event: MouseEvent | KeyboardEvent): number {
 	return (event.altKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.metaKey ? 4 : 0) | (event.shiftKey ? 8 : 0);
 }
 
+/** Under this width, the address takes a line of its own. */
+const ROOM_FOR_ONE_LINE = 460;
+
 const BUTTONS = ["left", "middle", "right"] as const;
 
 export function BrowserPane({ sessionKey, visible }: PaneContext) {
@@ -52,10 +57,14 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 	const [canControl, setCanControl] = useState(false);
 	const [controlling, setControlling] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [attempt, setAttempt] = useState(0);
+	const paneRef = useRef<HTMLDivElement>(null);
+	const isNarrow = useNarrow(paneRef, ROOM_FOR_ONE_LINE);
 
 	useEffect(() => {
 		if (!visible) return;
 		setState("connecting");
+		setError(null);
 		const socket = new WebSocket(
 			wsUrl("/api/browser/view/ws", {
 				session: sessionKey,
@@ -102,13 +111,14 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 		};
 		socket.onclose = () => {
 			setControlling(false);
+			setFrameSrc(null);
 			setState((current) => (current === "unavailable" ? current : "closed"));
 		};
 		return () => {
 			socket.close();
 			socketRef.current = null;
 		};
-	}, [sessionKey, visible]);
+	}, [sessionKey, visible, attempt]);
 
 	const send = (payload: unknown) => {
 		const socket = socketRef.current;
@@ -165,54 +175,69 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 		});
 	};
 
+	const isLive = state === "live";
+	const addressField = (
+		<Input
+			size="sm"
+			className="side-browser__address"
+			aria-label={t("address")}
+			value={address}
+			placeholder={t("addressPlaceholder")}
+			onInput={setAddress}
+		/>
+	);
+
 	return (
-		<div className="side-pane">
-			<form
-				className="side-pane__bar"
-				onSubmit={(event) => {
-					event.preventDefault();
-					if (address.trim()) navigate({ action: "goto", url: address });
-				}}
-			>
-				<IconButton
-					icon="chevron-left"
-					label={t("back")}
-					disabled={!(controlling && location.canGoBack)}
-					onClick={() => navigate({ action: "back" })}
-				/>
-				<IconButton
-					icon="chevron-right"
-					label={t("forward")}
-					disabled={!(controlling && location.canGoForward)}
-					onClick={() => navigate({ action: "forward" })}
-				/>
-				<IconButton
-					icon="refresh"
-					label={t("reload")}
-					disabled={!(controlling && state === "live")}
-					onClick={() => navigate({ action: "reload" })}
-				/>
-				<Input
-					size="sm"
-					mono
-					className="side-browser__address"
-					aria-label={t("address")}
-					value={address}
-					readOnly={!controlling}
-					placeholder={t("addressPlaceholder")}
-					onInput={setAddress}
-				/>
-				{canControl && (state === "live" || controlling) ? (
-					<Button
-						size="sm"
-						variant={controlling ? "primary" : "neutral"}
-						pressed={controlling}
-						onClick={() => send({ type: controlling ? "release_control" : "take_control" })}
-					>
-						{controlling ? t("releaseControl") : t("takeControl")}
-					</Button>
-				) : null}
-			</form>
+		<div ref={paneRef} className="side-pane">
+			{isLive || controlling ? (
+				<form
+					className="side-pane__bar"
+					onSubmit={(event) => {
+						event.preventDefault();
+						if (address.trim()) navigate({ action: "goto", url: address });
+					}}
+				>
+					{controlling ? (
+						<>
+							{isNarrow ? <div className="side-browser__line">{addressField}</div> : null}
+							<IconButton
+								icon="chevron-left"
+								label={t("back")}
+								disabled={!location.canGoBack}
+								onClick={() => navigate({ action: "back" })}
+							/>
+							<IconButton
+								icon="chevron-right"
+								label={t("forward")}
+								disabled={!location.canGoForward}
+								onClick={() => navigate({ action: "forward" })}
+							/>
+							<IconButton
+								icon="refresh"
+								label={t("reload")}
+								disabled={!isLive}
+								onClick={() => navigate({ action: "reload" })}
+							/>
+							{isNarrow ? null : addressField}
+						</>
+					) : (
+						<span className="side-browser__address truncate" title={location.url || undefined}>
+							{location.url || t("browserView")}
+						</span>
+					)}
+					{canControl ? (
+						<Button
+							size="sm"
+							className="ml-auto"
+							variant={controlling ? "primary" : "neutral"}
+							pressed={controlling}
+							onClick={() => send({ type: controlling ? "release_control" : "take_control" })}
+						>
+							{controlling ? t("releaseControl") : t("takeControl")}
+						</Button>
+					) : null}
+				</form>
+			) : null}
 			{controlling ? (
 				<div className="side-pane__notice" role="status">
 					<Notice tone="warn" compact>
@@ -229,13 +254,13 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 			) : null}
 			<div className="side-pane__body side-browser__stage">
 				{state === "connecting" ? <Loading block /> : null}
-				{state === "idle" ? <EmptyState icon="globe" title={t("browserIdle")} /> : null}
-				{state === "unavailable" ? <EmptyState icon="globe" title={t("browserUnavailable")} /> : null}
-				{state === "closed" ? (
-					<EmptyState icon="globe" title={t("devices.disconnected")}>
-						{t("reconnectHint")}
+				{state === "idle" ? (
+					<EmptyState icon="globe" title={t("browserIdle")}>
+						{t("browserIdleHint")}
 					</EmptyState>
 				) : null}
+				{state === "unavailable" ? <EmptyState icon="globe" title={t("browserUnavailable")} /> : null}
+				{state === "closed" ? <Disconnected icon="globe" onReconnect={() => setAttempt(attempt + 1)} /> : null}
 				{frameSrc ? (
 					<img
 						ref={imageRef}

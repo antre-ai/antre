@@ -119,6 +119,23 @@ test.describe("Side panes dock", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the pane in front shows its actions behind a button", async ({ page }) => {
+		await openPaneFromMenu(page, "Files");
+		await openPaneFromMenu(page, "Changes");
+		await dock(page).getByRole("button", { name: "Pane actions", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Close the others", exact: true }).click();
+		await expect(dock(page).getByRole("tab")).toHaveText(["Changes"]);
+	});
+
+	test("an empty list of side questions starts one in the message", async ({ page }) => {
+		await page.locator("#chatInput").fill("what is a hunk");
+		await openPaneFromMenu(page, "Side questions");
+		await dock(page).getByRole("button", { name: "Ask a side question", exact: true }).click();
+		await expect(page.locator("#chatInput")).toHaveValue("/btw what is a hunk");
+		await expect(page.locator("#chatInput")).toBeFocused();
+		await page.locator("#chatInput").fill("");
+	});
+
 	test("keyboard: Mod+Alt shortcuts and arrow keys on the tabs", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const tab = (name) => dock(page).getByRole("tab", { name, exact: true });

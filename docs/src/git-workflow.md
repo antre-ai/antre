@@ -28,12 +28,13 @@ reloads, so a hunk is never applied to the wrong lines. A new file shows its
 whole content as added lines; a binary file, an empty one and one above 512 KB
 say so instead.
 
-The bin button of a file under **Changes** discards its unstaged changes,
-after a confirmation: a tracked file goes back to its staged (or
-committed) content, a new file is deleted. Staged changes are kept, and
-discarded changes cannot be recovered.
+Under **Changes**, a tracked file has a button that discards its unstaged
+changes, so that it goes back to its staged (or committed) content, and a new
+file has a bin that deletes it. Both ask for confirmation. Staged changes are kept,
+and discarded changes cannot be recovered.
 
-Type a message and press **Commit** (or Cmd/Ctrl+Enter). **Draft with the
+When something changed, type a message and press **Commit** (or
+Cmd/Ctrl+Enter). **Draft with the
 agent** asks the session's model for a message from the staged diff, the
 repository's recent commit subjects and your recent requests in the chat; the
 text lands in the box for you to edit, nothing is committed until you click.
@@ -41,6 +42,10 @@ Commits run `git commit` with your git configuration, so hooks and commit
 signing apply as in a terminal.
 
 ## Push, rebase and pull requests
+
+The Git view puts one button forward at a time, the next step of the branch:
+commit, push, open the pull request, then archive the session. The button of a
+step that has to wait says why when you point at it, tap it or focus it.
 
 - **Push** pushes the session branch to `origin` and sets it as upstream.
   Shared branches (`main`, `master`, `develop`, `trunk`) are never pushed or
@@ -112,7 +117,7 @@ refused in *plan* mode. `git_push` refuses shared branches (`main`,
 
 ## Removing the worktree
 
-The branch menu (**…**) of a session that has a worktree offers:
+The **…** button next to the branch, in a session that has a worktree, offers:
 
 - **Remove the worktree, keep the branch**;
 - **Discard the worktree and its branch**: commits that were not pushed are

@@ -15,12 +15,12 @@ test.describe("Browser pane", () => {
 		await openPaneFromMenu(page, "Browser");
 		await expect(
 			dock(page).getByText(
-				/The agent has no browser open in this chat yet\.|Browser support is turned off on this server\./,
+				/The agent has no browser open in this session yet\.|Browser support is turned off on this server\./,
 			),
 		).toBeVisible();
-		await expect(dock(page).getByRole("button", { name: "Back", exact: true })).toBeDisabled();
-		await expect(dock(page).getByRole("button", { name: "Reload", exact: true })).toBeDisabled();
-		await expect(dock(page).getByRole("textbox", { name: "Address", exact: true })).toHaveAttribute("readonly", "");
+		await expect(dock(page).getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
+		await expect(dock(page).getByRole("button", { name: "Reload", exact: true })).toHaveCount(0);
+		await expect(dock(page).getByRole("textbox", { name: "Address", exact: true })).toHaveCount(0);
 		await expect(dock(page).getByRole("button", { name: "Take control", exact: true })).toHaveCount(0);
 		await expect(page.getByTestId("browser-frame")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -55,26 +55,55 @@ test.describe("Browser pane", () => {
 		});
 		await openPaneFromMenu(page, "Browser");
 		await expect(page.getByTestId("browser-frame")).toBeVisible();
+		// Watching shows where the agent is; the field and its buttons come with the control.
 		const address = dock(page).getByRole("textbox", { name: "Address", exact: true });
-		await expect(address).toHaveAttribute("readonly", "");
+		const shown = dock(page).getByText("https://example.com/", { exact: true });
+		await expect(shown).toBeVisible();
+		await expect(address).toHaveCount(0);
+		await expect(dock(page).getByRole("button", { name: "Reload", exact: true })).toHaveCount(0);
 
 		await dock(page).getByRole("button", { name: "Take control", exact: true }).click();
 		const handBack = dock(page).getByRole("button", { name: "Hand back", exact: true });
+		await expect(handBack).toBeFocused();
 		await expect(handBack).toHaveAttribute("aria-pressed", "true");
 		await expect(dock(page).getByRole("status")).toContainText("wait until you hand it back");
-		await expect(address).not.toHaveAttribute("readonly", "");
+		await expect(address).toHaveValue("https://example.com/");
+		await expect(address).toBeEditable();
+		await expect(dock(page).getByRole("button", { name: "Back", exact: true })).toBeDisabled();
+		await expect(dock(page).getByRole("button", { name: "Reload", exact: true })).toBeEnabled();
 		await page.getByTestId("browser-frame").click();
 		await expect.poll(() => received).toContain("input");
 
 		await handBack.click();
 		await expect(dock(page).getByRole("button", { name: "Take control", exact: true })).toBeVisible();
-		await expect(address).toHaveAttribute("readonly", "");
+		await expect(address).toHaveCount(0);
+		await expect(shown).toBeVisible();
 		expect(received.filter((type) => type.endsWith("_control"))).toEqual(["take_control", "release_control"]);
 
 		await dock(page).getByRole("button", { name: "Take control", exact: true }).click();
 		await expect(handBack).toBeVisible();
 		await dock(page).getByRole("button", { name: "Close Browser", exact: true }).click();
 		await expect.poll(() => closed).toBe(true);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("reconnects a view whose connection was lost", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let connections = 0;
+		await page.routeWebSocket(/\/api\/browser\/view\/ws/, (socket) => {
+			connections += 1;
+			if (connections === 1) {
+				socket.close();
+				return;
+			}
+			socket.send(JSON.stringify({ type: "ready", canControl: false }));
+			socket.send(JSON.stringify({ type: "frame", data: PIXEL, deviceWidth: 800, deviceHeight: 600 }));
+		});
+		await openPaneFromMenu(page, "Browser");
+		await expect(dock(page).getByText("The live view disconnected", { exact: true })).toBeVisible();
+		await dock(page).getByRole("button", { name: "Reconnect", exact: true }).click();
+		await expect(page.getByTestId("browser-frame")).toBeVisible();
+		await expect(dock(page).getByRole("button", { name: "Reconnect", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

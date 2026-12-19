@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { Button } from "../../../../components/ui/Button";
 import { IconButton } from "../../../../components/ui/IconButton";
-import { Notice } from "../../../../components/ui/Notice";
 import { PathText } from "../../../../components/ui/PathText";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import { TabBar, TabPanel } from "../../../../components/ui/Tabs";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
-import { closeTab, listTabs, openTab, type TerminalTab } from "./api";
+import { LoadError } from "../LoadError";
+import { closeTab, listTabs, numberTabs, openTab, type TerminalTab } from "./api";
 import { TerminalView } from "./TerminalView";
 
 const TABS = "side-terminal";
@@ -50,7 +50,7 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 		}
 	}, [sessionKey]);
 
-	useEffect(() => {
+	const load = useCallback(() => {
 		let cancelled = false;
 		setStatus({ kind: "loading" });
 		setTabs([]);
@@ -76,6 +76,8 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 		};
 	}, [sessionKey]);
 
+	useEffect(load, [load]);
+
 	const removeTab = (id: string, kill: boolean) => {
 		if (kill) void closeTab(sessionKey, id).catch(() => undefined);
 		setTabs((current) => {
@@ -91,6 +93,9 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 		</Button>
 	) : undefined;
 	const isEmpty = tabs.length === 0;
+	const numbers = numberTabs(tabs, cwd);
+	const nameOf = (tab: TerminalTab) =>
+		t(/^sandbox( \d+)?$/.test(tab.title) ? "sandboxNumber" : "terminalNumber", { number: numbers.get(tab.id) });
 
 	return (
 		<div className="side-pane">
@@ -102,9 +107,9 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 						idBase={TABS}
 						tabs={tabs.map((tab) => ({
 							id: tab.id,
-							label: tab.title,
+							label: nameOf(tab),
 							onClose: canWrite ? () => removeTab(tab.id, true) : undefined,
-							closeLabel: t("closeTerminal", { title: tab.title }),
+							closeLabel: t("closePane", { title: nameOf(tab) }),
 						}))}
 						active={active}
 						onChange={setActive}
@@ -112,16 +117,14 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 					{canWrite ? <IconButton icon="plus" label={t("newTerminal")} onClick={() => void addTab()} /> : null}
 				</div>
 			)}
-			{cwd ? (
+			{cwd && isEmpty ? (
 				<div className="side-pane__path">
 					<PathText path={cwd} />
 				</div>
 			) : null}
 			{status.kind === "loading" ? <Loading block /> : null}
 			{status.kind === "error" ? (
-				<Notice tone="error" compact className="m-3" actions={isEmpty ? newTerminal : undefined}>
-					{status.message}
-				</Notice>
+				<LoadError message={status.message} onRetry={isEmpty ? load : () => void addTab()} />
 			) : null}
 			{status.kind === "ready" && isEmpty ? (
 				<EmptyState icon="terminal" title={t("noTerminal")} action={newTerminal}>
@@ -134,6 +137,8 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 						sessionKey={sessionKey}
 						tabId={tab.id}
 						title={tab.title}
+						name={nameOf(tab)}
+						cwd={cwd}
 						canWrite={canWrite}
 						visible={visible && tab.id === active}
 						onExit={() => removeTab(tab.id, false)}

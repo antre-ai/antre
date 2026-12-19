@@ -107,11 +107,81 @@ test.describe("Changes pane", () => {
 		await expect(number).toBeFocused();
 	});
 
+	test("a finger comments a line from anywhere on it", async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 780 });
+		await openPaneFromMenu(page, "Changes");
+		await dock(page)
+			.getByRole("button", { name: /^Modified notes\/plan\.txt/ })
+			.click();
+		const diff = page.getByTestId("changes-diff");
+		const lines = diff.locator("[data-line]");
+		await expect(lines).toHaveCount(4);
+		const heights = await lines.evaluateAll((rows) =>
+			rows.map((row) => Math.round(row.getBoundingClientRect().height)),
+		);
+		expect(heights).toEqual([18, 18, 18, 18]);
+
+		await lines.filter({ hasText: "TWO" }).getByRole("cell").last().click();
+		await expect(dock(page).getByRole("textbox", { name: "Comment on line 2", exact: true })).toBeFocused();
+	});
+
+	test("reads the diff again when the file changed, from the button of the pane", async ({ page }) => {
+		await openPaneFromMenu(page, "Changes");
+		await expect(dock(page).getByText(/^\d+ changed files$/)).toBeVisible();
+		await dock(page)
+			.getByRole("button", { name: /^Modified notes\/plan\.txt/ })
+			.click();
+		const added = page.getByTestId("changes-diff").locator('[data-line="add"]');
+		await expect(added).toContainText("TWO");
+		fs.writeFileSync(path.join(project.directory, "notes/plan.txt"), "one\nSECOND\nthree\n");
+		await dock(page).getByRole("button", { name: "Refresh", exact: true }).click();
+		await expect(added).toContainText("SECOND");
+	});
+
+	test("keeps the button on the line of the views in a narrow pane, in French", async ({ page }) => {
+		await openPaneFromMenu(page, "Changes");
+		const handle = dock(page).getByRole("separator", { name: "Resize the panes", exact: true });
+		const narrowest = await handle.getAttribute("aria-valuemin");
+		await expect(async () => {
+			await handle.press("ArrowRight");
+			expect(await handle.getAttribute("aria-valuenow")).toBe(narrowest);
+		}).toPass();
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+
+		const pane = page.getByTestId("side-dock");
+		await expect(pane.getByText(/^\d+ fichiers modifiés$/)).toBeVisible();
+		const git = await pane.getByRole("radio", { name: "Git", exact: true }).boundingBox();
+		const refresh = await pane.getByRole("button", { name: "Actualiser", exact: true }).boundingBox();
+		expect(Math.abs(git.y + git.height / 2 - refresh.y - refresh.height / 2)).toBeLessThanOrEqual(1);
+	});
+
+	test("offers to try again when the list cannot be read", async ({ page }) => {
+		await page.evaluate(() => {
+			const state = window.__antre_modules.state;
+			const originalSend = state.ws.send.bind(state.ws);
+			state.ws.send = (raw) => {
+				const parsed = JSON.parse(raw);
+				if (parsed?.method !== "changes.list" || window.__listWorks) return originalSend(raw);
+				state.pending[parsed.id]({ ok: false, error: { code: "UNAVAILABLE", message: "No answer" } });
+				delete state.pending[parsed.id];
+			};
+		});
+		await openPaneFromMenu(page, "Changes");
+		await expect(dock(page).getByRole("alert")).toBeVisible();
+		await expect(dock(page).getByText("Loading…", { exact: true })).toHaveCount(0);
+		await page.evaluate(() => {
+			window.__listWorks = true;
+		});
+		await dock(page).getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(dock(page).getByRole("list", { name: "Changed files", exact: true })).toBeVisible();
+		await expect(dock(page).getByRole("alert")).toHaveCount(0);
+	});
+
 	test("opens a file's diff from the Files pane", async ({ page }) => {
 		await openPaneFromMenu(page, "Files");
 		const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
 		await tree.getByRole("button", { name: "notes", exact: true }).click();
-		await tree.getByRole("button", { name: /plan\.txt/ }).click();
+		await tree.getByRole("button", { name: "plan.txt Modified", exact: true }).click();
 		await page.getByTestId("file-viewer").getByRole("button", { name: "Open diff", exact: true }).click();
 		await expect(dock(page).getByRole("tab", { name: "Changes", exact: true })).toHaveAttribute(
 			"aria-selected",

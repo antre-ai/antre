@@ -1,12 +1,15 @@
 // ── Desktop pane: windows of the apps in tools.desktop.apps ──
 
 import { useEffect, useState } from "preact/hooks";
+import { RichText } from "../../../../components/RichText";
+import { Disclosure } from "../../../../components/ui/Disclosure";
 import { Notice } from "../../../../components/ui/Notice";
-import { SelectField } from "../../../../components/ui/Select";
+import { Select } from "../../../../components/ui/Select";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
 import { LiveScreen } from "../devices/LiveScreen";
+import { LoadError } from "../LoadError";
 import { type DesktopList, listWindows, streamUrl, windowLabel } from "./api";
 
 type Load = { kind: "loading" } | { kind: "ready"; list: DesktopList } | { kind: "error"; message: string };
@@ -17,6 +20,7 @@ export function DesktopPane({ visible }: PaneContext) {
 	const { t } = useTranslation("panes");
 	const [load, setLoad] = useState<Load>({ kind: "loading" });
 	const [selected, setSelected] = useState<number | null>(null);
+	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
 		if (!visible) return;
@@ -41,21 +45,15 @@ export function DesktopPane({ visible }: PaneContext) {
 			cancelled = true;
 			window.clearInterval(timer);
 		};
-	}, [visible]);
+	}, [visible, attempt]);
 
 	if (load.kind === "loading") return <Loading block />;
-	if (load.kind === "error") {
-		return (
-			<Notice tone="error" compact className="m-3">
-				{load.message}
-			</Notice>
-		);
-	}
+	if (load.kind === "error") return <LoadError message={load.message} onRetry={() => setAttempt(attempt + 1)} />;
 	const { list } = load;
 	if (!list.enabled) {
 		return (
 			<EmptyState icon="monitor" title={t("desktop.disabled")}>
-				{t("desktop.disabledHint")}
+				<RichText text={t("desktop.disabledHint")} />
 			</EmptyState>
 		);
 	}
@@ -63,19 +61,6 @@ export function DesktopPane({ visible }: PaneContext) {
 
 	return (
 		<div className="side-pane">
-			<div className="side-pane__bar">
-				<SelectField
-					id="desktop-window"
-					className="w-full"
-					layout="row"
-					size="sm"
-					label={t("desktop.window")}
-					value={current ? String(current.id) : ""}
-					onChange={(value) => setSelected(value ? Number(value) : null)}
-					placeholder={list.windows.length === 0 ? t("desktop.none") : undefined}
-					options={list.windows.map((window) => ({ value: String(window.id), label: windowLabel(window) }))}
-				/>
-			</div>
 			{list.error ? (
 				<div className="side-pane__notice">
 					<Notice tone="error" compact>
@@ -85,16 +70,30 @@ export function DesktopPane({ visible }: PaneContext) {
 			) : null}
 			{current ? (
 				<LiveScreen
-					key={current.id}
 					url={streamUrl(current.id)}
 					label={windowLabel(current)}
 					icon="monitor"
 					mode="pointer"
+					picker={
+						<Select
+							size="sm"
+							className="side-screen__picker"
+							aria-label={t("desktop.window")}
+							value={String(current.id)}
+							onChange={(value) => setSelected(Number(value))}
+							options={list.windows.map((window) => ({ value: String(window.id), label: windowLabel(window) }))}
+						/>
+					}
 					controlDisabledReason={list.input ? undefined : t("desktop.inputOff")}
 				/>
 			) : (
-				<EmptyState icon="monitor" title={t("desktop.emptyHint")}>
-					{t("desktop.permissions")}
+				<EmptyState icon="monitor" title={t("desktop.none")}>
+					<Disclosure label={t("desktop.setup")} className="text-left">
+						<p>
+							<RichText text={t("desktop.appsHint")} />
+						</p>
+						<p>{t("desktop.permissions")}</p>
+					</Disclosure>
 				</EmptyState>
 			)}
 		</div>

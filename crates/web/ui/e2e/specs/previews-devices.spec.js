@@ -105,8 +105,10 @@ test.describe("Desktop pane", () => {
 		}
 		expect(await response.json()).toMatchObject({ enabled: true, input: false, windows: [] });
 		await openPaneFromMenu(page, "Desktop");
-		await expect(
-			dock(page).getByText("No window of the apps in tools.desktop.apps is open.", { exact: true }),
-		).toBeVisible();
+		await expect(dock(page).getByText("No window of an allowed app is open", { exact: true })).toBeVisible();
+		const setup = dock(page).getByText("tools.desktop.apps", { exact: true });
+		await expect(setup).toBeHidden();
+		await dock(page).getByText("Allowed apps and permissions", { exact: true }).click();
+		await expect(setup).toBeVisible();
 	});
 });

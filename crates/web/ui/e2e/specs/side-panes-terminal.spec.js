@@ -100,6 +100,13 @@ test.describe("Terminal pane", () => {
 		await page.locator("#chatInput").fill("");
 	});
 
+	test("shows the actions of the terminal behind a button", async ({ page }) => {
+		await openPaneFromMenu(page, "Terminal");
+		await expect(page.getByTestId("session-terminal").locator(".xterm-rows")).toBeVisible();
+		await dock(page).getByRole("button", { name: "Terminal actions", exact: true }).click();
+		await expect(page.getByRole("menuitem")).toHaveText(["Send output to chat", "Copy", "Clear"]);
+	});
+
 	test("opens and closes extra terminals", async ({ page }) => {
 		await openPaneFromMenu(page, "Terminal");
 		const tabs = dock(page).getByRole("tablist", { name: "Terminals", exact: true }).getByRole("tab");
@@ -107,11 +114,9 @@ test.describe("Terminal pane", () => {
 		await dock(page).getByRole("button", { name: "New terminal", exact: true }).click();
 		await expect(tabs).toHaveCount(2);
 		await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-		const second = await tabs.nth(1).textContent();
-		await dock(page)
-			.getByRole("button", { name: `Close terminal ${second}`, exact: true })
-			.click();
-		await expect(tabs).toHaveCount(1);
+		await expect(tabs).toHaveText(["Terminal 1", "Terminal 2"]);
+		await dock(page).getByRole("button", { name: "Close Terminal 1", exact: true }).click();
+		await expect(tabs).toHaveText(["Terminal 2"]);
 		const listed = await page.evaluate(() =>
 			fetch("/api/terminal/session/tabs?session=main").then((response) => response.json()),
 		);

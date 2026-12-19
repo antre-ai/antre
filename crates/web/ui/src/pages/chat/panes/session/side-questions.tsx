@@ -5,12 +5,14 @@
 // interrupting the conversation.
 
 import { signal } from "@preact/signals";
+import { Button } from "../../../../components/ui/Button";
 import { Notice } from "../../../../components/ui/Notice";
 import { Prose } from "../../../../components/ui/Prose";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import { sendRpc } from "../../../../helpers";
 import { t, useTranslation } from "../../../../i18n";
 import { Markdown } from "../../transcript/Markdown";
+import { startCommand } from "../composer";
 
 export const SIDE_QUESTIONS_PANE = "core/pane.btw";
 
@@ -48,7 +50,15 @@ export function SideQuestionsPane() {
 	const entries = sideQuestions.value;
 	if (entries.length === 0) {
 		return (
-			<EmptyState icon="chat" title={panesT("btw.none")}>
+			<EmptyState
+				icon="chat"
+				title={panesT("btw.none")}
+				action={
+					<Button size="sm" variant="primary" onClick={() => startCommand("/btw")}>
+						{panesT("btw.ask")}
+					</Button>
+				}
+			>
 				{panesT("btw.hint")}
 			</EmptyState>
 		);

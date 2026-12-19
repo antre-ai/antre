@@ -1,11 +1,11 @@
 // ── Read-only file viewer: code, rendered documents and media ─
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { type CodeToken, highlightToTokens } from "../../../../code-highlight";
 import { Button } from "../../../../components/ui/Button";
 import { classNames } from "../../../../components/ui/class-names";
+import { useNarrow } from "../../../../components/ui/hooks";
 import { IconButton, IconLink } from "../../../../components/ui/IconButton";
-import { Notice } from "../../../../components/ui/Notice";
 import { PathText } from "../../../../components/ui/PathText";
 import { Prose } from "../../../../components/ui/Prose";
 import { Segmented } from "../../../../components/ui/Segmented";
@@ -14,6 +14,7 @@ import { useTranslation } from "../../../../i18n";
 import { Markdown } from "../../../../markdown/MarkdownView";
 import { rawDownloadUrl, rawUrl } from "../../../../model-viewer/formats";
 import { ModelViewer } from "../../../../model-viewer/ModelViewer";
+import { LoadError } from "../LoadError";
 import { type FileContent, readFile } from "./api";
 import { isMediaKind, type PreviewKind, previewKind } from "./preview";
 
@@ -35,6 +36,9 @@ interface FileViewerProps {
 const HIGHLIGHT_MAX_LINES = 5_000;
 /** Largest document fetched by URL and shown as text. */
 const URL_TEXT_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Under this width, the buttons of the file go under its name. */
+const ROOM_FOR_TOOLS = 460;
 
 type Media = { url: string } | null;
 
@@ -78,6 +82,9 @@ export function FileViewer({ source, language, onClose, onOpenDiff, model }: Fil
 	const [error, setError] = useState<string | null>(null);
 	const [tokens, setTokens] = useState<CodeToken[][] | null>(null);
 	const [showSource, setShowSource] = useState(false);
+	const view = useRef<HTMLElement>(null);
+	const isNarrow = useNarrow(view, ROOM_FOR_TOOLS);
+	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
 		if (model || !kind) return;
@@ -111,7 +118,12 @@ export function FileViewer({ source, language, onClose, onOpenDiff, model }: Fil
 			cancelled = true;
 			if (objectUrl) URL.revokeObjectURL(objectUrl);
 		};
-	}, []);
+	}, [attempt]);
+
+	const retry = () => {
+		setError(null);
+		setAttempt(attempt + 1);
+	};
 
 	const title = titleOf(source);
 	const name = title.split("/").pop() ?? title;
@@ -120,27 +132,34 @@ export function FileViewer({ source, language, onClose, onOpenDiff, model }: Fil
 	const showCode = text !== null && (!rendered || showSource);
 	const isLoading = !(model || error || content || media) && kind !== null;
 
+	const hasTools = rendered || Boolean(onOpenDiff);
+	const tools = (
+		<>
+			{rendered && text !== null ? (
+				<Segmented
+					size="sm"
+					label={t("showAs")}
+					value={showSource ? "source" : "preview"}
+					onChange={(next) => setShowSource(next === "source")}
+					options={[
+						{ value: "preview", label: t("showPreview") },
+						{ value: "source", label: t("showSource") },
+					]}
+				/>
+			) : null}
+			{onOpenDiff ? (
+				<Button size="sm" variant="ghost" icon="diff" onClick={onOpenDiff}>
+					{t("openDiff")}
+				</Button>
+			) : null}
+		</>
+	);
+
 	return (
-		<section className="side-viewer" aria-label={t("fileViewer", { name })} data-testid="file-viewer">
+		<section ref={view} className="side-viewer" aria-label={t("fileViewer", { name })} data-testid="file-viewer">
 			<header className="side-viewer__head">
 				<PathText path={title} className="side-viewer__name" />
-				{rendered && text !== null ? (
-					<Segmented
-						size="sm"
-						label={t("showAs")}
-						value={showSource ? "source" : "preview"}
-						onChange={(next) => setShowSource(next === "source")}
-						options={[
-							{ value: "preview", label: t("showPreview") },
-							{ value: "source", label: t("showSource") },
-						]}
-					/>
-				) : null}
-				{onOpenDiff ? (
-					<Button size="sm" variant="ghost" icon="diff" onClick={onOpenDiff}>
-						{t("openDiff")}
-					</Button>
-				) : null}
+				{isNarrow ? null : tools}
 				<IconLink
 					icon="download"
 					label={t("downloadFile")}
@@ -148,15 +167,12 @@ export function FileViewer({ source, language, onClose, onOpenDiff, model }: Fil
 					download={name}
 				/>
 				<IconButton icon="x" label={t("closeFile")} onClick={onClose} />
+				{isNarrow && hasTools ? <div className="side-viewer__tools">{tools}</div> : null}
 			</header>
 			{model && source.kind === "workspace" ? <ModelViewer sessionKey={source.sessionKey} path={source.path} /> : null}
 			{model || kind ? null : <EmptyState icon="file" title={t("cannotPreview")} />}
 			{isLoading ? <Loading block /> : null}
-			{error ? (
-				<Notice tone="error" compact className="m-3">
-					{error}
-				</Notice>
-			) : null}
+			{error ? <LoadError message={error} onRetry={retry} /> : null}
 			{media && kind === "image" ? (
 				<div className="side-preview side-preview--image">
 					<img src={media.url} alt={name} />

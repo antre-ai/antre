@@ -12,6 +12,7 @@ import type { IconName } from "../../../../components/ui/Icon";
 import { Notice } from "../../../../components/ui/Notice";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import { useTranslation } from "../../../../i18n";
+import { Disconnected } from "./Disconnected";
 import { clamp, gestureInput, keyInput, type ScreenInput, type ScreenMode, wheelInput } from "./input";
 
 export type { ScreenInput } from "./input";
@@ -25,13 +26,15 @@ interface LiveScreenProps {
 	icon: IconName;
 	/** `touch`: taps and swipes (emulators); `pointer`: clicks and scrolling (windows). */
 	mode: ScreenMode;
-	/** Shown in the bar while controlling, with the function that sends input. */
+	/** Chooses what to show, at the start of the bar. */
+	picker: ComponentChildren;
+	/** Shown under the bar while controlling, with the function that sends input. */
 	controls?: (send: (input: ScreenInput) => void) => ComponentChildren;
 	/** Server-side reason control is off (e.g. `allow_input = false`). */
 	controlDisabledReason?: string;
 }
 
-export function LiveScreen({ url, label, icon, mode, controls, controlDisabledReason }: LiveScreenProps) {
+export function LiveScreen({ url, label, icon, mode, picker, controls, controlDisabledReason }: LiveScreenProps) {
 	const { t } = useTranslation("panes");
 	const socketRef = useRef<WebSocket | null>(null);
 	const imageRef = useRef<HTMLImageElement>(null);
@@ -41,10 +44,12 @@ export function LiveScreen({ url, label, icon, mode, controls, controlDisabledRe
 	const [canControl, setCanControl] = useState(false);
 	const [controlling, setControlling] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
 		setState("connecting");
 		setFrameSrc(null);
+		setCanControl(false);
 		setControlling(false);
 		setError(null);
 		const socket = new WebSocket(url);
@@ -68,6 +73,7 @@ export function LiveScreen({ url, label, icon, mode, controls, controlDisabledRe
 		};
 		socket.onclose = () => {
 			setControlling(false);
+			setFrameSrc(null);
 			setState((previous) => (previous === "unavailable" ? previous : "closed"));
 		};
 		return () => {
@@ -75,7 +81,7 @@ export function LiveScreen({ url, label, icon, mode, controls, controlDisabledRe
 			socketRef.current = null;
 			if (current) URL.revokeObjectURL(current);
 		};
-	}, [url]);
+	}, [url, attempt]);
 
 	const send = (input: ScreenInput) => {
 		const socket = socketRef.current;
@@ -124,20 +130,20 @@ export function LiveScreen({ url, label, icon, mode, controls, controlDisabledRe
 
 	return (
 		<div className="side-screen">
-			{offersControl ? (
-				<div className="side-pane__bar">
-					{controlling && controls ? controls(send) : null}
+			<div className="side-pane__bar">
+				{picker}
+				{offersControl ? (
 					<Button
 						size="sm"
-						className="ml-auto"
 						variant={controlling ? "primary" : "neutral"}
 						pressed={controlling}
 						onClick={() => setControlling(!controlling)}
 					>
 						{controlling ? t("releaseControl") : t("takeControl")}
 					</Button>
-				</div>
-			) : null}
+				) : null}
+			</div>
+			{controlling && controls ? <div className="side-pane__bar">{controls(send)}</div> : null}
 			{controlDisabledReason && state === "live" ? (
 				<div className="side-pane__notice">
 					<Notice tone="neutral" compact>
@@ -162,11 +168,7 @@ export function LiveScreen({ url, label, icon, mode, controls, controlDisabledRe
 			<div className="side-pane__body side-screen__stage">
 				{state === "connecting" ? <Loading block /> : null}
 				{state === "unavailable" ? <EmptyState icon={icon} title={t("devices.unavailable")} /> : null}
-				{state === "closed" ? (
-					<EmptyState icon={icon} title={t("devices.disconnected")}>
-						{t("reconnectHint")}
-					</EmptyState>
-				) : null}
+				{state === "closed" ? <Disconnected icon={icon} onReconnect={() => setAttempt(attempt + 1)} /> : null}
 				{frameSrc ? (
 					<img
 						ref={imageRef}

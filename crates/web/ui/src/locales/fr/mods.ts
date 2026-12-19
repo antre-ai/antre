@@ -71,7 +71,7 @@ export default {
 		exec: "Lancer des programmes sur cette machine avec vos droits",
 		instructions: "Ajouter des agents, des compétences, des commandes ou des styles de réponse que l’agent suit",
 		ui: {
-			pane: "Afficher des panneaux à côté de la discussion",
+			pane: "Afficher des volets à côté de la session",
 			status: "Afficher des éléments dans la barre de statut",
 			palette: "Ajouter des commandes à la palette de commandes",
 			settings: "Ajouter une page de réglages",

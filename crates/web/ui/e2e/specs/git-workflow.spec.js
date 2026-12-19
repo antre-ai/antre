@@ -87,6 +87,7 @@ test.describe("Session git workflow", () => {
 		const pageErrors = watchPageErrors(page);
 		await openGit(page);
 		await expect(dock(page).getByText(/This session has no git repository/)).toBeVisible();
+		await expect(dock(page).getByRole("button", { name: /^(Pick|Add) a project$/ })).toBeVisible();
 		await expect(page.getByRole("button", { name: /^Git: / })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -104,16 +105,16 @@ test.describe("Session git workflow", () => {
 		await openGit(page);
 		const unstaged = dock(page).getByRole("region", { name: "Changes", exact: true });
 		const staged = dock(page).getByRole("region", { name: "Staged", exact: true });
-		await expect(unstaged.getByRole("button", { name: /^\w long\.txt$/ })).toBeVisible();
+		await expect(unstaged.getByRole("button", { name: "Modified long.txt", exact: true })).toBeVisible();
 
 		await unstaged.getByRole("button", { name: "Stage added.txt", exact: true }).click();
-		await expect(staged.getByRole("button", { name: /^\w added\.txt$/ })).toBeVisible();
+		await expect(staged.getByRole("button", { name: "Added added.txt", exact: true })).toBeVisible();
 
-		await unstaged.getByRole("button", { name: /^\w long\.txt$/ }).click();
+		await unstaged.getByRole("button", { name: "Modified long.txt", exact: true }).click();
 		const diff = page.getByTestId("git-diff");
 		await expect(diff.getByRole("button", { name: /^Stage the hunk at line/ })).toHaveCount(2);
 		await diff.getByRole("button", { name: /^Stage the hunk at line 2\d/ }).click();
-		await expect(staged.getByRole("button", { name: /^\w long\.txt$/ })).toBeVisible();
+		await expect(staged.getByRole("button", { name: "Modified long.txt", exact: true })).toBeVisible();
 		expect(git(project.directory, "diff", "--cached", "--", "long.txt")).toContain("+line 28 edited");
 		expect(git(project.directory, "diff", "--cached", "--", "long.txt")).not.toContain("+line 2 edited");
 
@@ -123,7 +124,7 @@ test.describe("Session git workflow", () => {
 		expect(git(project.directory, "log", "-1", "--format=%s").trim()).toBe("feat: stage one hunk");
 		expect(git(project.directory, "show", "--stat", "--format=", "HEAD")).toContain("added.txt");
 		await expect(staged).toHaveCount(0);
-		await expect(unstaged.getByRole("button", { name: /^\w long\.txt$/ })).toBeVisible();
+		await expect(unstaged.getByRole("button", { name: "Modified long.txt", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -142,7 +143,7 @@ test.describe("Session git workflow", () => {
 		await unstaged.getByRole("button", { name: "Stage a.txt", exact: true }).press("Enter");
 		await expect(unstaged.getByRole("button", { name: "Stage b.txt", exact: true })).toBeFocused();
 
-		await unstaged.getByRole("button", { name: /^\w long\.txt$/ }).click();
+		await unstaged.getByRole("button", { name: "Modified long.txt", exact: true }).click();
 		const hunks = page.getByTestId("git-diff").getByRole("button", { name: /^Stage the hunk at line/ });
 		await hunks.first().press("Enter");
 		await expect(hunks).toHaveCount(1);
@@ -150,7 +151,7 @@ test.describe("Session git workflow", () => {
 
 		await unstaged.getByRole("button", { name: "Stage all", exact: true }).press("Enter");
 		await expect(unstaged).toHaveCount(0);
-		await expect(staged.getByRole("button", { name: /^\w a\.txt$/ })).toBeFocused();
+		await expect(staged.getByRole("button", { name: "Added a.txt", exact: true })).toBeFocused();
 	});
 
 	test("cuts the long title of a hunk instead of widening the diff", async ({ page }) => {
@@ -162,9 +163,7 @@ test.describe("Session git workflow", () => {
 		await page.reload();
 		await openChat(page);
 		await openGit(page);
-		await dock(page)
-			.getByRole("button", { name: /^\w code\.js$/ })
-			.click();
+		await dock(page).getByRole("button", { name: "Modified code.js", exact: true }).click();
 		const title = page.getByTestId("git-diff").getByText(/^@@ .*long_name_/);
 		await expect(title).toBeVisible();
 		await expect(dock(page).getByRole("button", { name: /^Stage the hunk at line/ })).toBeInViewport({ ratio: 1 });
@@ -181,12 +180,12 @@ test.describe("Session git workflow", () => {
 		await openGit(page);
 		const unstaged = dock(page).getByRole("region", { name: "Changes", exact: true });
 
-		await unstaged.getByRole("button", { name: /^\w added\.txt$/ }).click();
+		await unstaged.getByRole("button", { name: "Untracked added.txt", exact: true }).click();
 		const diff = page.getByTestId("git-diff");
 		await expect(diff.locator('[data-line="add"]')).toHaveText([/first$/, /second$/]);
-		await unstaged.getByRole("button", { name: /^\w empty\.txt$/ }).click();
+		await unstaged.getByRole("button", { name: "Untracked empty.txt", exact: true }).click();
 		await expect(dock(page).getByText("This file is empty.", { exact: true })).toBeVisible();
-		await unstaged.getByRole("button", { name: /^\w image\.bin$/ }).click();
+		await unstaged.getByRole("button", { name: "Untracked image.bin", exact: true }).click();
 		await expect(dock(page).getByText("Binary file: stage it as a whole.", { exact: true })).toBeVisible();
 		await expect(dock(page).getByText(/No line changes/)).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -205,27 +204,83 @@ test.describe("Session git workflow", () => {
 		await openGit(page);
 		const unstaged = dock(page).getByRole("region", { name: "Changes", exact: true });
 		const staged = dock(page).getByRole("region", { name: "Staged", exact: true });
-		await expect(unstaged.getByRole("button", { name: /^\w notes\.md$/ })).toBeVisible();
+		await expect(unstaged.getByRole("button", { name: "Modified notes.md", exact: true })).toBeVisible();
 		await expect(staged.getByRole("button", { name: "Discard the changes to notes.md" })).toHaveCount(0);
 
-		await unstaged.getByRole("button", { name: "Discard the changes to scratch.txt", exact: true }).click();
+		await unstaged.getByRole("button", { name: "Delete scratch.txt", exact: true }).click();
 		await expect(page.getByText(/Delete the new file scratch\.txt\?/)).toBeVisible();
 		await page.getByRole("button", { name: "Cancel", exact: true }).click();
 		expect(fs.existsSync(path.join(project.directory, "scratch.txt"))).toBe(true);
 
-		await unstaged.getByRole("button", { name: "Discard the changes to scratch.txt", exact: true }).click();
-		await page.getByRole("button", { name: "Discard", exact: true }).click();
-		await expect(unstaged.getByRole("button", { name: /^\w scratch\.txt$/ })).toHaveCount(0);
+		await unstaged.getByRole("button", { name: "Delete scratch.txt", exact: true }).click();
+		await page.getByRole("button", { name: "Delete the file", exact: true }).click();
+		await expect(page.getByText("scratch.txt deleted", { exact: true })).toBeVisible();
+		await expect(unstaged.getByRole("button", { name: "Untracked scratch.txt", exact: true })).toHaveCount(0);
 		expect(fs.existsSync(path.join(project.directory, "scratch.txt"))).toBe(false);
 
 		await unstaged.getByRole("button", { name: "Discard the changes to notes.md", exact: true }).click();
 		await expect(page.getByText(/staged changes are kept/)).toBeVisible();
-		await page.getByRole("button", { name: "Discard", exact: true }).click();
+		await page.getByRole("button", { name: "Discard the changes", exact: true }).click();
 		await expect(page.getByText("Changes to notes.md discarded", { exact: true })).toBeVisible();
 		expect(fs.readFileSync(notes, "utf8")).toBe("notes\nstaged\n");
-		await expect(staged.getByRole("button", { name: /^\w notes\.md$/ })).toBeVisible();
+		await expect(staged.getByRole("button", { name: "Modified notes.md", exact: true })).toBeVisible();
 		await expect(unstaged).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
+	});
+
+	test("puts one button forward at a time and says what the others wait for", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "antre/e2e");
+		fs.writeFileSync(path.join(project.directory, "notes.md"), "changed\n");
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		const git = page.getByTestId("git-view");
+		const main = git.locator(".an-btn--primary");
+		const commitButton = git.getByRole("button", { name: "Commit", exact: true });
+		await expect(main).toHaveText(["Push"]);
+		await expect(commitButton).toBeDisabled();
+		await expect(commitButton).toHaveAccessibleDescription("Stage a file first");
+
+		await git.getByRole("button", { name: "Stage notes.md", exact: true }).click();
+		await expect(main).toHaveText(["Commit"]);
+		await expect(commitButton).toHaveAccessibleDescription("Write a commit message first");
+		await git.getByRole("textbox", { name: "Commit message", exact: true }).fill("docs: change the notes");
+		await commitButton.click();
+
+		// Nothing left to commit: the form goes, and the push comes next.
+		await expect(git.getByText("No changes: the working tree is clean.", { exact: true })).toBeVisible();
+		await expect(git.getByRole("textbox", { name: "Commit message", exact: true })).toHaveCount(0);
+		await expect(main).toHaveText(["Push"]);
+		await git.getByRole("button", { name: "Push", exact: true }).click();
+		await expect(git.getByText("Up to date", { exact: true })).toBeVisible();
+		await expect(main).toHaveCount(0);
+		await expect(git.getByRole("button", { name: "Push", exact: true })).toHaveAccessibleDescription(
+			"Everything is pushed",
+		);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("asks in French whether to delete a new file or to give up changes", async ({ page }) => {
+		origin = initRepository(project.directory, "antre/e2e");
+		fs.writeFileSync(path.join(project.directory, "notes.md"), "changed\n");
+		fs.writeFileSync(path.join(project.directory, "scratch.txt"), "scratch\n");
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+		const git = page.getByTestId("git-view");
+
+		await git.getByRole("button", { name: "Supprimer scratch.txt", exact: true }).click();
+		const question = page.getByRole("alertdialog");
+		await expect(question.getByRole("heading")).toHaveText("Supprimer le nouveau fichier scratch.txt\u00a0?");
+		await expect(question.getByRole("button", { name: "Supprimer le fichier", exact: true })).toBeVisible();
+		await question.getByRole("button", { name: "Annuler", exact: true }).click();
+
+		await git.getByRole("button", { name: "Abandonner les modifications de notes.md", exact: true }).click();
+		await expect(question.getByRole("button", { name: "Abandonner les modifications", exact: true })).toBeVisible();
+		await question.getByRole("button", { name: "Annuler", exact: true }).click();
+		expect(fs.existsSync(path.join(project.directory, "scratch.txt"))).toBe(true);
 	});
 
 	test("fills the commit message from the agent's draft", async ({ page }) => {
@@ -284,15 +339,14 @@ test.describe("Session git workflow", () => {
 		await expect(dock(page).getByRole("button", { name: "Push", exact: true })).toBeDisabled();
 
 		git(project.directory, "switch", "-q", "-c", "antre/e2e");
-		await dock(page).getByRole("button", { name: "Branch actions", exact: true }).click();
-		await page.getByRole("menuitem", { name: "Refresh", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Refresh", exact: true }).click();
 		await expect(dock(page).getByText("Not pushed", { exact: true })).toBeVisible();
 		expect(git(origin, "branch", "--list", "antre/e2e").trim()).toBe("");
 
 		await dock(page).getByRole("button", { name: "Push", exact: true }).click();
 		await expect(page.getByText("Pushed antre/e2e", { exact: true })).toBeVisible();
 		expect(git(origin, "rev-parse", "antre/e2e").trim()).toBe(git(project.directory, "rev-parse", "HEAD").trim());
-		await expect(dock(page).getByText("↑0 ↓0", { exact: true })).toBeVisible();
+		await expect(dock(page).getByText("Up to date", { exact: true })).toBeVisible();
 		expect(git(origin, "rev-parse", "main").trim()).not.toBe(git(project.directory, "rev-parse", "HEAD").trim());
 		expect(pageErrors).toEqual([]);
 	});
@@ -510,7 +564,9 @@ test.describe("Session git workflow", () => {
 		await dock(page).getByRole("radio", { name: "Git", exact: true }).click();
 		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
 
-		await expect(panel.getByRole("alert")).toHaveText("This pull request has conflicts with main.");
+		await expect(panel.getByRole("alert")).toHaveText(
+			"This pull request has conflicts with main. Turn on Auto-fix, or ask the agent to solve them.",
+		);
 		const comments = panel.getByRole("list", { name: "Review comments", exact: true });
 		await expect(comments.getByRole("listitem")).toHaveCount(2);
 		await expect(comments.getByText("src/lib.rs:12", { exact: true })).toBeVisible();
@@ -522,6 +578,7 @@ test.describe("Session git workflow", () => {
 		await autofix.click();
 		await expect(autofix).toBeChecked();
 		await expect(panel.getByText(/^On: the agent fixes CI failures/)).toBeVisible();
+		await expect(panel.getByRole("alert")).toHaveText("This pull request has conflicts with main.");
 		expect(await page.evaluate(() => window.__pr.toggles)).toEqual([true]);
 
 		await page.evaluate(() => {
@@ -534,7 +591,8 @@ test.describe("Session git workflow", () => {
 		).toBeVisible();
 		await expect(panel.getByRole("switch", { name: "Auto-fix", exact: true })).toHaveCount(0);
 		await panel.getByRole("button", { name: "Archive the session", exact: true }).click();
-		await expect(page.getByText("Session archived", { exact: true })).toBeVisible();
+		await expect(panel.getByRole("status")).toHaveText("Session archived");
+		await expect(panel.getByRole("button", { name: "Archive the session", exact: true })).toHaveCount(0);
 		expect(await page.evaluate(() => window.__pr.archived)).toEqual(["main"]);
 		expect(pageErrors).toEqual([]);
 	});
@@ -550,7 +608,7 @@ test.describe("Session git workflow", () => {
 		await openGit(page);
 		await expect(dock(page).getByText("Worktree", { exact: true })).toBeVisible();
 
-		await dock(page).getByRole("button", { name: "Branch actions", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Worktree actions", exact: true }).click();
 		await page.getByRole("menuitem", { name: "Discard the worktree and its branch", exact: true }).click();
 		await page.getByRole("button", { name: "Discard", exact: true }).click();
 		await expect(page.getByText("Worktree and branch discarded", { exact: true })).toBeVisible();
