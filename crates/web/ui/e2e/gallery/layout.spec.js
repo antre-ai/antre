@@ -79,23 +79,21 @@ function duplicateIds() {
 }
 
 for (const [screenName, screen] of Object.entries(SCREENS)) {
-	for (const legacy of [false, true]) {
-		test.describe(`${screenName} px${legacy ? ", with the older sheets" : ""}`, () => {
-			test.use(screen);
+	test.describe(`${screenName} px`, () => {
+		test.use(screen);
 
-			for (const family of FAMILIES) {
-				test(`${family}: same heights, square buttons, nothing cut`, async ({ page }) => {
-					const errors = [];
-					page.on("pageerror", (error) => errors.push(error.message));
-					await openGallery(page, family, "dark", { legacy });
-					expect(await page.evaluate(misshapen, CONTROLS)).toEqual([]);
-					expect(await page.evaluate(overflowing)).toEqual([]);
-					expect(await page.evaluate(duplicateIds)).toEqual([]);
-					expect(errors).toEqual([]);
-				});
-			}
-		});
-	}
+		for (const family of FAMILIES) {
+			test(`${family}: same heights, square buttons, nothing cut`, async ({ page }) => {
+				const errors = [];
+				page.on("pageerror", (error) => errors.push(error.message));
+				await openGallery(page, family);
+				expect(await page.evaluate(misshapen, CONTROLS)).toEqual([]);
+				expect(await page.evaluate(overflowing)).toEqual([]);
+				expect(await page.evaluate(duplicateIds)).toEqual([]);
+				expect(errors).toEqual([]);
+			});
+		}
+	});
 }
 
 test.describe("touch", () => {

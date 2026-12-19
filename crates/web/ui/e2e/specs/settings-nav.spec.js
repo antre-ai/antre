@@ -30,9 +30,11 @@ test.describe("Settings navigation", () => {
 		await expect(page.locator(".settings-sidebar-nav")).toBeVisible();
 
 		const masks = await page.evaluate(() => {
-			const readableRules = (sheet) => {
+			const readableRules = (group) => {
 				try {
-					return Array.from(sheet.cssRules || []);
+					return Array.from(group.cssRules || []).flatMap((rule) =>
+						rule instanceof CSSLayerBlockRule ? readableRules(rule) : rule,
+					);
 				} catch {
 					return [];
 				}

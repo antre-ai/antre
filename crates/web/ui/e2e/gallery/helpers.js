@@ -10,10 +10,9 @@ const SCREENS = {
 
 const FAMILIES = ["actions", "fields", "choices", "content", "feedback", "overlays", "tokens"];
 
-/** `legacy` also loads the app's older style sheets, which the pages still use. */
-async function openGallery(page, family, theme = "dark", { legacy = false } = {}) {
+async function openGallery(page, family, theme = "dark") {
 	await forceTheme(page, theme);
-	await page.goto(`/?page=${family}${legacy ? "&legacy=1" : ""}`);
+	await page.goto(`/?page=${family}`);
 	await page.locator("html[data-ready=true]").waitFor();
 	await page.evaluate(() => document.fonts.ready);
 }

@@ -1,0 +1,53 @@
+@layer components {
+  /* Channels */
+
+  .channel-form { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; }
+
+  .channel-card {
+    background: var(--raised-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .channel-help { display: flex; gap: 4px; }
+
+  .channel-input {
+    font-family: var(--font-text);
+    background: var(--raised-2);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+
+  .channel-select {
+    font-family: var(--font-text);
+    background: var(--raised-2);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .senders-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+  .senders-th {
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+    font-weight: 500;
+    color: var(--ink-muted);
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+
+  .senders-td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  .senders-empty { text-align: center; padding: 30px 0; }
+}

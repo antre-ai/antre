@@ -480,22 +480,20 @@ test("a path keeps its end in view", async ({ page }) => {
 });
 
 test("the blocks of a text keep their distance", async ({ page }) => {
-	for (const legacy of [false, true]) {
-		await openGallery(page, "content", "dark", { legacy });
-		const gaps = await page.getByTestId("prose").evaluate((prose) =>
-			[...prose.children].slice(1).map((block) => {
-				const before = block.previousElementSibling;
-				const gap = block.getBoundingClientRect().top - before.getBoundingClientRect().bottom;
-				return `${before.localName} ${block.localName} ${Math.round(gap)}`;
-			}),
-		);
-		expect(gaps.filter((gap) => !/ (8|12|20)$/.test(gap))).toEqual([]);
-		const code = page.getByTestId("prose").locator("> pre code");
-		expect(await code.evaluate((element) => [element.offsetLeft, getComputedStyle(element).padding])).toEqual([
-			await code.evaluate((element) => element.parentElement.offsetLeft + 13),
-			"0px",
-		]);
-	}
+	await openGallery(page, "content");
+	const gaps = await page.getByTestId("prose").evaluate((prose) =>
+		[...prose.children].slice(1).map((block) => {
+			const before = block.previousElementSibling;
+			const gap = block.getBoundingClientRect().top - before.getBoundingClientRect().bottom;
+			return `${before.localName} ${block.localName} ${Math.round(gap)}`;
+		}),
+	);
+	expect(gaps.filter((gap) => !/ (8|12|20)$/.test(gap))).toEqual([]);
+	const code = page.getByTestId("prose").locator("> pre code");
+	expect(await code.evaluate((element) => [element.offsetLeft, getComputedStyle(element).padding])).toEqual([
+		await code.evaluate((element) => element.parentElement.offsetLeft + 13),
+		"0px",
+	]);
 });
 
 for (const [platform, locale, shortcuts] of [

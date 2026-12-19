@@ -55,11 +55,7 @@ async function adoptLegacyCaches(): Promise<void> {
 const REQUIRED_ASSETS: string[] = [
 	OFFLINE_URL,
 	"/manifest.json",
-	"/assets/css/base.css",
-	"/assets/css/layout.css",
-	"/assets/css/chat.css",
-	"/assets/css/components.css",
-	"/assets/css/mobile.css",
+	"/assets/style.css",
 	"/assets/icons/icon-192.png",
 	"/assets/icons/icon-512.png",
 	"/assets/icons/icon-72.png",
@@ -67,12 +63,7 @@ const REQUIRED_ASSETS: string[] = [
 ];
 
 // Generated assets are absent in source-only builds and must not block install.
-const OPTIONAL_ASSETS: string[] = [
-	"/assets/style.css",
-	"/assets/dist/main.js",
-	"/assets/dist/login.js",
-	"/assets/dist/onboarding.js",
-];
+const OPTIONAL_ASSETS: string[] = ["/assets/dist/main.js", "/assets/dist/login.js", "/assets/dist/onboarding.js"];
 
 async function cacheAsset(cache: Cache, url: string): Promise<void> {
 	const response = await fetch(url, { cache: "reload" });

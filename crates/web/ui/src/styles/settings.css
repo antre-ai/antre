@@ -1,0 +1,305 @@
+@layer components {
+  /* Frame */
+
+  .settings-nav-dot {
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    border-radius: var(--corner-pill);
+    background: var(--lantern);
+    flex-shrink: 0;
+  }
+
+  .settings-layout { display: flex; width: 100%; height: 100%; overflow: hidden; }
+
+  @media (max-width: 767px) {
+    .settings-layout { flex-direction: column; min-height: 0; }
+    .settings-layout.settings-layout-mobile-collapsed .settings-sidebar { display: none; }
+  }
+
+  .settings-mobile-controls { display: none; }
+
+  @media (max-width: 767px) {
+    .settings-mobile-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding: var(--space-2);
+      border-bottom: 1px solid var(--line);
+      background: var(--ground);
+      flex-shrink: 0;
+    }
+  }
+
+  .settings-sidebar {
+    width: 248px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--line);
+    background: var(--ground-sunken);
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font-text);
+  }
+
+  @media (max-width: 767px) {
+    .settings-sidebar { width: 100%; border-right: none; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  }
+
+  .settings-sidebar-header { padding: var(--space-3) var(--space-3) var(--space-1); }
+
+  .settings-search {
+    width: 100%;
+    height: 32px;
+    margin-top: var(--space-2);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--corner-m);
+    background: var(--raised);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+  }
+
+  .settings-search::placeholder { color: var(--ink-faint); }
+  .settings-search:focus-visible { outline: 2px solid var(--lake); outline-offset: -1px; }
+  .settings-search-empty { padding: var(--space-2) var(--space-3); color: var(--ink-muted); font-size: 13px; }
+
+  .settings-back-slot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    height: 32px;
+    padding: 0 var(--space-2);
+    border: none;
+    border-radius: var(--corner-s);
+    background: none;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--dur-instant) var(--ease-out);
+  }
+
+  .settings-back-slot:hover { color: var(--ink-strong); background: var(--raised-2); }
+  .settings-back-slot .icon { width: 14px; height: 14px; color: var(--ink-muted); }
+
+  .settings-sidebar-nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 var(--space-3) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  @media (max-width: 767px) {
+    .settings-sidebar-nav {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: calc(var(--space-4) + var(--safe-bottom));
+    }
+  }
+
+  .settings-group-label {
+    padding: var(--space-4) var(--space-2) var(--space-1);
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .settings-group-label:first-child { padding-top: var(--space-2); }
+
+  .settings-nav-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 32px;
+    padding: 0 var(--space-2);
+    background: none;
+    border: none;
+    border-radius: var(--corner-s);
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  @media (max-width: 767px) {
+    .settings-nav-item { min-height: 44px; font-size: 15px; }
+  }
+
+  /* These are the icons of the navigation. The `icon` of a section in SettingsPage.tsx is only a
+     fallback. */
+  .settings-nav-item::before {
+    content: "";
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    background-color: currentColor;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    flex-shrink: 0;
+  }
+
+  .settings-nav-item:hover { background: var(--raised-2); color: var(--ink-strong); }
+  .settings-nav-item:focus-visible { outline-offset: -2px; }
+
+  .settings-nav-item.active {
+    color: var(--ink-strong);
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
+  .settings-nav-item.active::before { color: var(--lake); }
+  .settings-nav-item[data-section="profile"]::before { -webkit-mask-image: url("./icons/masks/an-user.svg"); mask-image: url("./icons/masks/an-user.svg"); }
+  .settings-nav-item[data-section="identity"]::before { -webkit-mask-image: url("./icons/masks/an-user.svg"); mask-image: url("./icons/masks/an-user.svg"); }
+  .settings-nav-item[data-section="appearance"]::before { -webkit-mask-image: url("./icons/masks/an-palette.svg"); mask-image: url("./icons/masks/an-palette.svg"); }
+  .settings-nav-item[data-section="agents"]::before { -webkit-mask-image: url("./icons/masks/an-users.svg"); mask-image: url("./icons/masks/an-users.svg"); }
+  .settings-nav-item[data-section="nodes"]::before { -webkit-mask-image: url("./icons/masks/an-cpu.svg"); mask-image: url("./icons/masks/an-cpu.svg"); }
+  .settings-nav-item[data-section="projects"]::before { -webkit-mask-image: url("./icons/masks/an-folder.svg"); mask-image: url("./icons/masks/an-folder.svg"); }
+  .settings-nav-item[data-section="files"]::before { -webkit-mask-image: url("./icons/masks/an-file.svg"); mask-image: url("./icons/masks/an-file.svg"); }
+  .settings-nav-item[data-section="config"]::before { -webkit-mask-image: url("./icons/masks/an-file.svg"); mask-image: url("./icons/masks/an-file.svg"); }
+  .settings-nav-item[data-section="environment"]::before { -webkit-mask-image: url("./icons/masks/an-sliders.svg"); mask-image: url("./icons/masks/an-sliders.svg"); }
+  .settings-nav-item[data-section="memory"]::before { -webkit-mask-image: url("./icons/masks/an-brain.svg"); mask-image: url("./icons/masks/an-brain.svg"); }
+  .settings-nav-item[data-section="learning"]::before { -webkit-mask-image: url("./icons/masks/an-layers.svg"); mask-image: url("./icons/masks/an-layers.svg"); }
+  .settings-nav-item[data-section="notifications"]::before { -webkit-mask-image: url("./icons/masks/an-bell.svg"); mask-image: url("./icons/masks/an-bell.svg"); }
+  .settings-nav-item[data-section="crons"]::before { -webkit-mask-image: url("./icons/masks/an-clock.svg"); mask-image: url("./icons/masks/an-clock.svg"); }
+  .settings-nav-item[data-section="webhooks"]::before { -webkit-mask-image: url("./icons/masks/an-webhook.svg"); mask-image: url("./icons/masks/an-webhook.svg"); }
+  .settings-nav-item[data-section="heartbeat"]::before { -webkit-mask-image: url("./icons/masks/an-heart.svg"); mask-image: url("./icons/masks/an-heart.svg"); }
+  .settings-nav-item[data-section="security"]::before { -webkit-mask-image: url("./icons/masks/an-key.svg"); mask-image: url("./icons/masks/an-key.svg"); }
+  .settings-nav-item[data-section="devices"]::before { -webkit-mask-image: url("./icons/masks/an-server.svg"); mask-image: url("./icons/masks/an-server.svg"); }
+  .settings-nav-item[data-section="vault"]::before { -webkit-mask-image: url("./icons/masks/an-lock.svg"); mask-image: url("./icons/masks/an-lock.svg"); }
+  .settings-nav-item[data-section="ssh"]::before { -webkit-mask-image: url("./icons/masks/an-terminal.svg"); mask-image: url("./icons/masks/an-terminal.svg"); }
+  .settings-nav-item[data-section="terminal"]::before { -webkit-mask-image: url("./icons/masks/an-terminal.svg"); mask-image: url("./icons/masks/an-terminal.svg"); }
+  .settings-nav-item[data-section="remote-access"]::before { -webkit-mask-image: url("./icons/masks/an-globe.svg"); mask-image: url("./icons/masks/an-globe.svg"); }
+  .settings-nav-item[data-section="network-audit"]::before { -webkit-mask-image: url("./icons/masks/an-radar.svg"); mask-image: url("./icons/masks/an-radar.svg"); }
+  .settings-nav-item[data-section="sandboxes"]::before { -webkit-mask-image: url("./icons/masks/an-box.svg"); mask-image: url("./icons/masks/an-box.svg"); }
+  .settings-nav-item[data-section="providers"]::before { -webkit-mask-image: url("./icons/masks/an-spark.svg"); mask-image: url("./icons/masks/an-spark.svg"); }
+  .settings-nav-item[data-section="channels"]::before { -webkit-mask-image: url("./icons/masks/an-send.svg"); mask-image: url("./icons/masks/an-send.svg"); }
+  .settings-nav-item[data-section="connectors"]::before { -webkit-mask-image: url("./icons/masks/an-link.svg"); mask-image: url("./icons/masks/an-link.svg"); }
+  .settings-nav-item[data-section="mcp"]::before { -webkit-mask-image: url("./icons/masks/an-plug.svg"); mask-image: url("./icons/masks/an-plug.svg"); }
+  .settings-nav-item[data-section="skills"]::before { -webkit-mask-image: url("./icons/masks/an-book.svg"); mask-image: url("./icons/masks/an-book.svg"); }
+  .settings-nav-item[data-section="hooks"]::before { -webkit-mask-image: url("./icons/masks/an-hook.svg"); mask-image: url("./icons/masks/an-hook.svg"); }
+  .settings-nav-item[data-section="tools"]::before { -webkit-mask-image: url("./icons/masks/an-settings.svg"); mask-image: url("./icons/masks/an-settings.svg"); }
+  .settings-nav-item[data-section="mods"]::before { -webkit-mask-image: url("./icons/masks/an-puzzle.svg"); mask-image: url("./icons/masks/an-puzzle.svg"); }
+  .settings-nav-item[data-section="import"]::before { -webkit-mask-image: url("./icons/masks/an-import.svg"); mask-image: url("./icons/masks/an-import.svg"); }
+  .settings-nav-item[data-section="voice"]::before { -webkit-mask-image: url("./icons/masks/an-mic.svg"); mask-image: url("./icons/masks/an-mic.svg"); }
+  .settings-nav-item[data-section="phone"]::before { -webkit-mask-image: url("./icons/masks/an-phone.svg"); mask-image: url("./icons/masks/an-phone.svg"); }
+  .settings-nav-item[data-section="monitoring"]::before { -webkit-mask-image: url("./icons/masks/an-activity.svg"); mask-image: url("./icons/masks/an-activity.svg"); }
+  .settings-nav-item[data-section="logs"]::before { -webkit-mask-image: url("./icons/masks/an-scroll.svg"); mask-image: url("./icons/masks/an-scroll.svg"); }
+  .settings-nav-item[data-section="instrumentation"]::before { -webkit-mask-image: url("./icons/masks/an-graph.svg"); mask-image: url("./icons/masks/an-graph.svg"); }
+  .settings-nav-item[data-section="graphql"]::before { -webkit-mask-image: url("./icons/masks/an-graph.svg"); mask-image: url("./icons/masks/an-graph.svg"); }
+
+  @media (max-width: 767px) {
+    .settings-mobile-chat-btn,
+    .settings-mobile-menu-btn {
+      border: 1px solid var(--line-strong);
+      background: var(--raised);
+      color: var(--ink);
+      border-radius: var(--corner-m);
+      min-height: 40px;
+      padding: 0 var(--space-3);
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      cursor: pointer;
+    }
+
+    .settings-mobile-chat-btn:hover,
+    .settings-mobile-menu-btn:hover {
+      color: var(--ink-strong);
+      background: var(--raised-2);
+    }
+  }
+
+  .settings-content-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--ground);
+  }
+
+  .settings-content-wrap h2 {
+    font-family: var(--font-display);
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink-strong);
+    text-wrap: balance;
+  }
+
+  .settings-content-wrap label, .settings-content-wrap button { font-family: var(--font-display); }
+
+  .settings-content-wrap code,
+  .settings-content-wrap pre,
+  .settings-content-wrap kbd {
+    font-family: var(--font-code);
+  }
+
+  @media (min-width: 768px) {
+    .settings-content-wrap > .overflow-y-auto.p-4,
+    .settings-content-wrap > div > .overflow-y-auto.p-4,
+    .settings-content-wrap > .overflow-y-auto > .p-4 {
+      padding: var(--space-8);
+    }
+
+    .settings-content-wrap .logs-toolbar { padding-inline: var(--space-8); }
+  }
+
+  /* Remote access */
+
+  .ts-mode-active {
+    border-color: var(--lake) !important;
+    color: var(--lake) !important;
+    background: color-mix(in srgb, var(--lake) 10%, transparent) !important;
+  }
+
+  .ts-mode-configuring {
+    border-color: var(--lake) !important;
+    color: var(--lake) !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .ts-spinner {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid color-mix(in srgb, var(--lake) 30%, transparent);
+    border-top-color: var(--lake);
+    border-radius: 50%;
+    animation: ts-spin 0.6s linear infinite;
+  }
+
+  @keyframes ts-spin {
+    to { transform: rotate(360deg); }
+  }
+}
+
+/* Outside the layer: what must win over a library part or a vendor sheet. */
+
+/* Frame */
+
+.settings-content-wrap h3 { font-family: var(--font-display); font-weight: 600; color: var(--ink-strong); }

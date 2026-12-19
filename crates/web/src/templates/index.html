@@ -38,11 +38,6 @@
 <link rel="icon" type="image/svg+xml" href="{{ asset_prefix }}icons/icon.svg">
 <meta name="build-ts" content="{{ build_ts }}">
 <script nonce="{{ nonce }}">window.__ANTRE__={{ gon_json|safe }};</script>
-<link rel="stylesheet" href="{{ asset_prefix }}css/base.css">
-<link rel="stylesheet" href="{{ asset_prefix }}css/layout.css">
-<link rel="stylesheet" href="{{ asset_prefix }}css/chat.css">
-<link rel="stylesheet" href="{{ asset_prefix }}css/components.css">
-<link rel="stylesheet" href="{{ asset_prefix }}css/mobile.css">
 <link rel="stylesheet" href="{{ asset_prefix }}css/vendor/xterm.css">
 <link rel="stylesheet" href="{{ asset_prefix }}css/uplot.css">
 <link rel="stylesheet" href="{{ asset_prefix }}style.css">
@@ -50,7 +45,7 @@
 <!-- E2E compat: tests derive asset prefix from this script tag -->
 <script nonce="{{ nonce }}" type="module" src="{{ asset_prefix }}js/app.js"></script>
 </head>
-<body>
+<body class="app-page">
 
 <!-- Git branch banner (shown when running on a non-main branch) -->
 <div id="branchBanner" class="branch-banner" style="display:none">

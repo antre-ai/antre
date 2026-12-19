@@ -1,0 +1,62 @@
+@layer components {
+  /* Crons */
+
+  .cron-status-bar { color: var(--ink-muted); padding: 4px 0; font-size: 0.8rem; }
+  .cron-table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
+
+  @media (max-width: 767px) {
+    .cron-table { display: block; overflow-x: auto; }
+  }
+
+  .cron-table th {
+    text-align: left;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--line);
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  .cron-table td {
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    vertical-align: middle;
+    padding: 8px 10px;
+  }
+
+  .cron-table tbody tr:hover { background: var(--raised-2); }
+  .cron-toggle { width: 34px; height: 18px; display: inline-block; position: relative; }
+  .cron-toggle input { opacity: 0; width: 0; height: 0; }
+  .cron-toggle input:checked + .cron-slider { background: var(--lake-wash); border-color: var(--lake-hover); }
+  .cron-toggle input:checked + .cron-slider::before { background: var(--lake); transform: translate(16px); }
+
+  .cron-slider {
+    cursor: pointer;
+    background: var(--raised-2);
+    border: 1px solid var(--line);
+    border-radius: 9999px;
+    transition: background 0.2s;
+    position: absolute;
+    inset: 0;
+  }
+
+  .cron-slider::before {
+    content: "";
+    background: var(--ink-muted);
+    border-radius: 50%;
+    width: 12px;
+    height: 12px;
+    transition: transform 0.2s, background 0.2s;
+    position: absolute;
+    bottom: 2px;
+    left: 2px;
+  }
+
+  .cron-badge { border-radius: 9999px; padding: 2px 6px; font-size: 0.7rem; font-weight: 500; }
+  .cron-badge.ok, .cron-badge.success { background: var(--lake-wash); color: var(--state-ok); }
+  .cron-badge.error, .cron-badge.failed { color: var(--state-error); background: var(--state-error-wash); }
+  .cron-badge.running { color: var(--state-warn); background: var(--state-warn-wash); }
+  .cron-actions { gap: 4px; display: flex; }
+}

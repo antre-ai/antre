@@ -3,7 +3,6 @@
 // it and Vite does not build it.
 //
 //   npm run gallery            http://127.0.0.1:4180
-//   ?legacy=1                  with the stylesheets the app still loads
 
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
@@ -26,13 +25,9 @@ const TYPES = {
 	".woff2": "font/woff2",
 };
 
-const LIBRARY_SHEETS = ["style.css"];
-const APP_SHEETS = ["css/base.css", "css/layout.css", "css/chat.css", "css/components.css", "css/mobile.css", "style.css"];
-
-async function page(legacy) {
+async function page() {
 	const html = await readFile(join(here, "index.html"), "utf8");
-	const links = (legacy ? APP_SHEETS : LIBRARY_SHEETS).map((sheet) => `<link rel="stylesheet" href="/assets/${sheet}">`);
-	return html.replace("<!-- stylesheets -->", links.join("\n"));
+	return html.replace("<!-- stylesheets -->", '<link rel="stylesheet" href="/assets/style.css">');
 }
 
 async function bundle() {
@@ -62,7 +57,7 @@ const server = createServer(async (request, response) => {
 	const url = new URL(request.url ?? "/", "http://localhost");
 	const send = (type, body) => response.writeHead(200, { "content-type": type, "cache-control": "no-store" }).end(body);
 	try {
-		if (url.pathname === "/") send(TYPES[".html"], await page(url.searchParams.has("legacy")));
+		if (url.pathname === "/") send(TYPES[".html"], await page());
 		else if (url.pathname === "/gallery.js") send(TYPES[".js"], await bundle());
 		else if (url.pathname === "/gallery.css") send(TYPES[".css"], await readFile(join(here, "gallery.css")));
 		else if (url.pathname.startsWith("/assets/")) await sendAsset(response, url.pathname.slice("/assets/".length));

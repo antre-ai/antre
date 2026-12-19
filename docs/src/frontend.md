@@ -34,8 +34,8 @@ crates/web/
 │   └── package.json             # Dependencies & scripts
 ├── src/
 │   ├── assets/                  # Served static assets
-│   │   ├── dist/                # Vite build output (committed)
-│   │   ├── css/                 # Stylesheets (Tailwind + custom)
+│   │   ├── dist/                # Vite build output (generated)
+│   │   ├── css/                 # style.css (generated), xterm and uPlot sheets
 │   │   ├── js/                  # E2E test shims + share page
 │   │   ├── icons/               # Favicons & PWA icons (generated from assets/brand/)
 │   │   └── sw.js                # Service worker
@@ -59,9 +59,8 @@ npm run build          # Production build → ../src/assets/dist/
 npm run dev            # Watch mode (rebuilds on file changes)
 ```
 
-The `dist/` output is **committed to git** (unminified, no source maps)
-so that `cargo build` works without Node.js installed. This mirrors the
-approach used for the committed Tailwind CSS output.
+The `dist/` output is generated and not committed, like the Tailwind output: run
+`just build-web-assets` before a release build.
 
 ### CSS (Tailwind)
 
@@ -73,8 +72,39 @@ npm run build:css      # input.css → ../src/assets/css/style.css
 npm run watch:css      # Watch mode
 ```
 
-The output `style.css` is committed unminified (one rule per line) so
-diffs merge cleanly.
+`style.css` is generated and not committed. It is the only sheet of the app:
+every page links it, next to the sheets of xterm and uPlot on the main page.
+
+`ui/input.css` holds no rule. Its first line sets the order of the layers, then
+it imports the theme and one file per area from `ui/src/styles/`:
+
+| File | What it styles |
+|------|----------------|
+| `base.css` | The page itself: reset, body, scrollbars, safe areas, shared animations, width of the thread |
+| `shell.css` | Sidebar, phone bar and drawer, sessions, banners, command palette |
+| `settings.css` | Frame and navigation of the settings |
+| `transcript.css` | Messages, tool cards, reasoning, code, files and images |
+| `composer.css` | Composer, its menus and trays, approvals, chat header |
+| `panes.css` | Side panes: dock, files, changes, notes, browser, terminal, git |
+| `canvas.css` | Canvas, artifacts, model viewer |
+| `agents.css`, `channels.css`, `connectors.css`, `skills.css`, `work.css`, `providers.css` | The pages of the settings |
+| `entry.css` | Login, onboarding, pairing |
+| `legacy.css` | What the component library replaces, and the old names of the tokens |
+
+A later line wins over an earlier one:
+
+| Layer | Content |
+|-------|---------|
+| `theme`, `base` | Tokens of Tailwind, reset, `base.css` |
+| `utilities` | Tailwind classes |
+| `components` | The files of `ui/src/styles/` |
+| none | `theme/components.css`, `theme/icons.css`, then the few area rules that change a library part, then `theme/ui.css` |
+
+So a Tailwind class does not override a class of an area, and an area class does
+not override a library part. The rules at the end of some files, after the
+`@layer` block, do: each one is an exception to remove when its page is migrated.
+Use the token names in these files: the old ones stay only for the pages that are
+not migrated yet.
 
 ### Antre design tokens
 
@@ -92,12 +122,12 @@ The Antre visual identity lives in `crates/web/ui/src/theme/`:
 
 After editing `tokens.json`, run `npm run build:theme` then `npm run build:css`.
 The legacy variables (`--bg`, `--surface`, `--text`, `--accent`, `--ok`…) are
-aliases of these tokens, defined at the top of `ui/input.css`; prefer the token
+aliases of these tokens, defined in `ui/src/styles/legacy.css`; use the token
 names and Tailwind utilities in new code.
 
 The app shell (left sidebar, phone top bar and drawer) is markup in
 `crates/web/src/templates/index.html`, wired by `ui/src/app-shell.ts` and styled
-in the "App shell" section of `ui/input.css`. The template is compiled into the
+in `ui/src/styles/shell.css`. The template is compiled into the
 binary, so changing it needs a Rust rebuild.
 The fonts (Geologica, Atkinson Hyperlegible Next and Mono) fall back to system
 faces until they are vendored.

@@ -7,7 +7,7 @@ one. To see every component in every state:
 ```bash
 cd crates/web/ui
 npm run build:css
-npm run gallery        # http://127.0.0.1:4180, add ?legacy=1 for the older sheets too
+npm run gallery        # http://127.0.0.1:4180
 ```
 
 | Where | What |
@@ -16,11 +16,13 @@ npm run gallery        # http://127.0.0.1:4180, add ?legacy=1 for the older shee
 | `ui/src/theme/ui.css` | The look of the library, one block per component. |
 | `ui/src/components/ui/` | The components. |
 | `ui/src/theme/icons.css` | The icons, as masks. `icons.ts`, their names as a type, is generated from it. |
+| `ui/src/styles/` | The look of the app around the components, one file per area. `legacy.css` holds what the library replaces. |
 | `ui/gallery/` | The gallery. Never part of the app. |
 
 Pages that are not migrated yet still use older classes (`provider-btn`,
 `provider-key-input`, `model-card`…) and `components/forms/`. Do not use them in
-new code.
+new code. Their rules are in `ui/src/styles/legacy.css`, which shrinks with each
+migrated page and goes with the last one.
 
 ## The rules
 
