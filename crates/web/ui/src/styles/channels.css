@@ -1,39 +1,4 @@
 @layer components {
-  /* Channels */
-
-  .channel-form { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; }
-
-  .channel-card {
-    background: var(--raised-2);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .channel-input {
-    font-family: var(--font-text);
-    background: var(--raised-2);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 8px 12px;
-    font-size: 0.85rem;
-  }
-
-  .channel-select {
-    font-family: var(--font-text);
-    background: var(--raised-2);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 8px 12px;
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-
   /* The logo of a service, drawn in the colour of the text around it */
   .channel-mark { flex: none; width: 16px; height: 16px; background: currentColor; mask: center / contain no-repeat; }
   .channel-mark[data-channel="telegram"] { mask-image: url("./icons/masks/mask-99ebaaebfb879d04.svg"); }

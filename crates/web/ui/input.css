@@ -14,11 +14,9 @@
 @import "./src/styles/panes.css";
 @import "./src/styles/canvas.css";
 @import "./src/styles/channels.css";
-@import "./src/styles/connectors.css";
 @import "./src/styles/skills.css";
 @import "./src/styles/work.css";
 @import "./src/styles/entry.css";
-@import "./src/styles/providers.css";
 @import "./src/theme/ui.css";
 
 @source "./src/";

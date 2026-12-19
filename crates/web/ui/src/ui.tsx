@@ -1,10 +1,9 @@
 // Toasts, and the frame of the form dialogs that are not migrated yet.
 
 import { signal } from "@preact/signals";
-import type { ComponentChildren, VNode } from "preact";
+import type { VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { writeClipboard } from "./clipboard";
-import { Dialog } from "./components/ui/Dialog";
 import type { NoticeTone } from "./components/ui/Notice";
 import { Toast, ToastRegion } from "./components/ui/Toast";
 import { t } from "./i18n";
@@ -172,27 +171,5 @@ export function ToastHost(): VNode {
 				))}
 			</ToastRegion>
 		</div>
-	);
-}
-
-// ── Form dialogs that are not migrated ───────────────────────
-
-interface ModalProps {
-	show: boolean;
-	onClose?: () => void;
-	title?: string;
-	children?: ComponentChildren;
-}
-
-/** For the pages that are not migrated. New code uses `Dialog`, with its buttons in `footer`. */
-export function Modal({ show, onClose, title, children }: ModalProps): VNode {
-	return (
-		<Dialog open={show} onClose={() => onClose?.()} dismissible={!!onClose} title={title}>
-			<div>
-				{/* Enter would press the first button without a type, often "Cancel". A disabled default button stops it. */}
-				<button type="submit" disabled hidden />
-				{children}
-			</div>
-		</Dialog>
 	);
 }
