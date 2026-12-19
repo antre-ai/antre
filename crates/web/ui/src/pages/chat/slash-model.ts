@@ -95,7 +95,7 @@ export function runEffortCommand(args: string): void {
 
 /** `/cost` and `/usage`: the session's tokens and cost, and provider limits. */
 export function runUsageCommand(): void {
-	const placeholder = chatAddMsg("system", t("chat:usage.loading"));
+	const placeholder = chatAddMsg("busy", t("chat:usage.loading"));
 	const sessionKey = sessionStore.activeSessionKey.value;
 	void sendRpc<UsageData>("usage.cost", { sessionKey }).then((res) => {
 		removeNode(placeholder);

@@ -47,7 +47,7 @@ function segmentClass(style: AnsiStyle): string {
 		.join(" ");
 }
 
-function Segment({ segment }: { segment: AnsiSegment }) {
+export function Segment({ segment }: { segment: AnsiSegment }) {
 	const className = segmentClass(segment.style) || undefined;
 	const style = segmentStyle(segment.style);
 	if (segment.href) {

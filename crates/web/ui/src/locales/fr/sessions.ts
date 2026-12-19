@@ -38,6 +38,7 @@ export default {
 		agent: "Agent : {{name}}",
 		running: "En cours",
 		awaitingApproval: "Attend votre accord",
+		awaitingAnswer: "Attend votre réponse",
 		quotaWait: "Attend la réinitialisation d'un quota",
 		failedSlot: "En erreur",
 		failed: "Échec : {{reason}}",

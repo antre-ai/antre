@@ -61,6 +61,7 @@ export function GoalTurnMarker({ notice, item }: GoalTurnMarkerProps) {
 			</Button>
 			{open ? (
 				<div className="goal-turn-body">
+					{summary ? <p className="text-ink">{summary}</p> : null}
 					{notice.reason ? <p>{t("goal.marker.why", { reason: notice.reason })}</p> : null}
 					<CodeBlock label={t("goal.marker.sent")} text={item.text} showLabel wrap data-testid="goal-turn-sent" />
 				</div>

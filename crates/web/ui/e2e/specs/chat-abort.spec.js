@@ -116,6 +116,7 @@ test.describe("Chat abort", () => {
 
 		await expect(page.locator("#thinkingIndicator")).toHaveCount(0, { timeout: 5_000 });
 		await expect(page.locator(".msg.assistant")).toContainText("Partial answer");
+		await expect(page.locator(".msg-model-footer").getByText("Interrupted", { exact: true })).toBeVisible();
 
 		const cachedHistory = await page.evaluate(async () => {
 			var appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
@@ -136,6 +137,19 @@ test.describe("Chat abort", () => {
 				}),
 			]),
 		);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a message stopped before any reply does not stay alone", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "chat.clear", {});
+		const chat = (payload) =>
+			expectRpcOk(page, "system-event", { event: "chat", payload: { sessionKey: "main", ...payload } });
+		await chat({ state: "user_message", text: "a long question" });
+		await chat({ state: "thinking", runId: "run-chat-abort-early" });
+		await expect(page.locator("#thinkingIndicator")).toBeVisible();
+		await chat({ state: "aborted", runId: "run-chat-abort-early" });
+		await expect(page.getByTestId("thread-notice")).toHaveText("Reply interrupted");
 		expect(pageErrors).toEqual([]);
 	});
 

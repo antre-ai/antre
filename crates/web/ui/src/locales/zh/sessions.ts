@@ -37,6 +37,7 @@ export default {
 		agent: "代理：{{name}}",
 		running: "回复中",
 		awaitingApproval: "等待你的批准",
+		awaitingAnswer: "等待你的回答",
 		quotaWait: "等待提供商配额重置",
 		failedSlot: "出错",
 		failed: "失败：{{reason}}",

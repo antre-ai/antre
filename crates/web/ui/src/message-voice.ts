@@ -11,9 +11,9 @@ const PROVIDER_NAMES: Record<string, string> = {
 	coqui: "Coqui TTS",
 };
 
-/** "TTS: OpenAI TTS (openai)": which provider read the reply out. */
+/** "Voice by OpenAI TTS": which provider read the reply out. */
 export function voiceProviderText(provider: string): string {
-	return t("chat:msgVoice.footer", { provider: PROVIDER_NAMES[provider] ?? provider, id: provider });
+	return t("chat:msgVoice.footer", { provider: PROVIDER_NAMES[provider] ?? provider });
 }
 
 interface VoiceRequest {

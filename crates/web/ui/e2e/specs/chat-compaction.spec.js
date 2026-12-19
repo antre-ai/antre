@@ -45,7 +45,12 @@ test.describe("Auto-compaction", () => {
 
 		await chatEvent(page, { state: "auto_compact", phase: "error", error: { message: "provider down" } });
 		await expect(notice).toBeHidden();
-		await expect(page.getByText("Auto-compact failed: provider down", { exact: true })).toBeVisible();
+		const failure = page.getByTestId("thread-error");
+		await expect(failure).toContainText("The conversation could not be compacted automatically.");
+		await expect(failure.getByText("provider down", { exact: true })).toBeHidden();
+		await failure.getByText("Details", { exact: true }).click();
+		await expect(failure.getByText("provider down", { exact: true })).toBeVisible();
+		await expect(failure.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

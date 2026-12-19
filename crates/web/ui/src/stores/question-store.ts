@@ -30,6 +30,11 @@ export function questionsForSession(sessionKey: string): PendingQuestion[] {
 	return pendingQuestions.value.filter((p) => !p.question.sessionKey || p.question.sessionKey === sessionKey);
 }
 
+/** Whether the run of `sessionKey` waits for an answer. */
+export function sessionHasPendingQuestion(sessionKey: string): boolean {
+	return pendingQuestions.value.some((p) => p.question.sessionKey === sessionKey);
+}
+
 function patch(id: string, fields: Partial<PendingQuestion>): void {
 	pendingQuestions.value = pendingQuestions.value.map((p) => (p.question.id === id ? { ...p, ...fields } : p));
 }

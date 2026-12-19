@@ -145,6 +145,7 @@ export interface FinalAssistantFields {
 	runId?: string;
 	historyIndex?: number;
 	createdAt?: number;
+	interrupted?: boolean;
 }
 
 /**
@@ -171,6 +172,7 @@ export function finalizeAssistant(fields: FinalAssistantFields): string {
 		runId: fields.runId,
 		historyIndex: fields.historyIndex,
 		createdAt: fields.createdAt,
+		interrupted: fields.interrupted,
 	};
 	if (id) {
 		updateItem(id, "assistant", () => patch);

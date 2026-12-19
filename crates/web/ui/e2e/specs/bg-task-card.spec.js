@@ -95,7 +95,7 @@ test.describe("Background command cards", () => {
 
 		const card = page.getByTestId("bg-task-card");
 		await expect(card).toBeVisible();
-		await expect(card.getByText("Background command ended", { exact: true })).toBeVisible();
+		await expect(card.getByText("Background command", { exact: true })).toBeVisible();
 		await expect(card.getByText("cargo test", { exact: true })).toBeVisible();
 		await expect(card.getByText("Exited 101", { exact: true })).toBeVisible();
 		await expect(card.getByText("12s", { exact: true })).toBeVisible();

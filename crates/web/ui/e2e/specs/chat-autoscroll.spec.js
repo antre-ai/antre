@@ -587,4 +587,32 @@ test.describe("Smart auto-scroll", () => {
 
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("the line of the working agent stays in view when the composer takes room", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForSessionReady(page);
+		const distanceToEnd = () =>
+			page.evaluate(() => {
+				const box = document.getElementById("messages");
+				return Math.round(box.scrollHeight - box.scrollTop - box.clientHeight);
+			});
+		await page.evaluate(async () => {
+			const prefix = document.querySelector('script[type="module"][src*="js/app.js"]').src.split("js/app.js")[0];
+			const { chatAddMsg } = await import(`${prefix}js/chat-ui.js`);
+			for (let row = 0; row < 40; row++) chatAddMsg("assistant", `row ${row}`);
+			window.__antre_modules["stores/session-store"].sessionStore.activeSession.value.replying.value = true;
+		});
+		const line = page.locator("#messages .thread-working");
+		await expect(line).toBeInViewport({ ratio: 1 });
+		await expect.poll(distanceToEnd).toBeLessThan(2);
+
+		// The composer grows over the thread: its end still shows.
+		await page.locator("#chatInput").fill("one\ntwo\nthree\nfour");
+		await expect.poll(distanceToEnd).toBeLessThan(2);
+		await expect(line).toBeInViewport({ ratio: 1 });
+		await expect(page.getByTestId("new-messages")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
 });

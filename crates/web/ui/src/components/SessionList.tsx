@@ -21,7 +21,7 @@ import {
 	statusFilter,
 	UNGROUPED,
 } from "../sessions/organization";
-import { type ChildCounts, rowSlot } from "../sessions/row-status";
+import { type ChildCounts, rowSlot, type SlotKind } from "../sessions/row-status";
 import { pendingDeleteKeys, renameSession, renamingSessionKey } from "../sessions/session-actions";
 import { sessionDisplayName } from "../sessions/session-label";
 import { sessionMenu } from "../sessions/session-menu";
@@ -36,6 +36,7 @@ import {
 	sessionAgentName,
 	setSessionAgentFilter,
 } from "../stores/external-agents-store";
+import { sessionHasPendingQuestion } from "../stores/question-store";
 import { rowOf } from "../stores/session-row-store";
 import { compareSessionOrder, type Session, sessionStore } from "../stores/session-store";
 import { ChannelType } from "../types";
@@ -196,8 +197,12 @@ function SessionItem({
 	const running = replying || refreshing || row.activity.running;
 	const quotaWait = replying ? null : session.quotaWait.value;
 	const quotaWaitText = quotaWait ? quotaWaitShortText(quotaWait) : undefined;
+	const slotLabels: Partial<Record<SlotKind, string>> = {
+		quotaWait: quotaWaitText,
+		approval: approval ? undefined : t("sessions:row.awaitingAnswer"),
+	};
 	const slot = rowSlot({
-		awaitingApproval: approval !== null,
+		awaitingApproval: approval !== null || sessionHasPendingQuestion(session.key),
 		quotaWait: quotaWait !== null,
 		running,
 		error: row.activity.error,
@@ -265,11 +270,7 @@ function SessionItem({
 		>
 			<div className="session-info">
 				<div className="session-label">
-					<SessionStateSlot
-						kind={slot}
-						sessionKey={session.key}
-						label={slot === "quotaWait" ? quotaWaitText : undefined}
-					/>
+					<SessionStateSlot kind={slot} sessionKey={session.key} label={slot ? slotLabels[slot] : undefined} />
 					<SessionOriginIcon session={session} />
 					{pinnedSessionKeys.value.has(session.key) ? (
 						<span className="session-icon" role="img" aria-label={chatT("a11y.pinned")} title={chatT("a11y.pinned")}>

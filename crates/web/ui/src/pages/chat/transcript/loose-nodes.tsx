@@ -3,11 +3,13 @@
 import type { VNode } from "preact";
 import { Button } from "../../../components/ui/Button";
 import { Prose } from "../../../components/ui/Prose";
+import { Loading } from "../../../components/ui/States";
 import { t } from "../../../i18n";
 import { Markdown } from "./Markdown";
 import { ErrorLine } from "./ThreadError";
 
-export type MessageRole = "user" | "assistant" | "system" | "error";
+/** `busy` is the line of a command that waits for its answer. */
+export type MessageRole = "user" | "assistant" | "system" | "busy" | "error";
 
 export function newMessagesButton(onClick: () => void): VNode {
 	return (
@@ -25,6 +27,7 @@ export function newMessagesButton(onClick: () => void): VNode {
 
 export function messageBody(role: MessageRole, text: string, markdown: boolean): VNode {
 	if (role === "error") return <ErrorLine text={text} />;
+	if (role === "busy") return <Loading label={text} />;
 	if (!markdown) return <>{text}</>;
 	const notice = role === "system";
 	return (

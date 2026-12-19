@@ -43,7 +43,7 @@ test.describe("Sub-agent result cards", () => {
 		const card = page.getByTestId("sub-agent-card");
 		await expect(card).toBeVisible();
 		await expect(card).toHaveAttribute("data-outcome", "completed");
-		await expect(card.getByText("Sub-agent finished", { exact: true })).toBeVisible();
+		await expect(card.getByText("Sub-agent", { exact: true })).toBeVisible();
 		await expect(card.getByText("audit the parser", { exact: true })).toBeVisible();
 		await expect(card.getByText("kimi::k3.1-pro", { exact: true })).toBeVisible();
 		await expect(card.getByText("3 tool calls", { exact: true })).toBeVisible();
@@ -69,7 +69,7 @@ test.describe("Sub-agent result cards", () => {
 
 		const card = page.getByTestId("sub-agent-card");
 		await expect(card).toHaveAttribute("data-outcome", "failed");
-		await expect(card.getByText("Sub-agent failed", { exact: true })).toBeVisible();
+		await expect(card.getByText("Failed", { exact: true })).toBeVisible();
 		await expect(card.getByText("HTTP 429 Too Many Requests", { exact: true })).toBeVisible();
 		await expect(card.getByText("Result", { exact: true })).toHaveCount(0);
 		// The thread was just cleared: its first card still takes the width of the column.

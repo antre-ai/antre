@@ -40,6 +40,12 @@ export function resultRecord(item: ToolItem): JsonRecord | null {
 	return null;
 }
 
+/** The code of a command that ended badly although the call itself went well. */
+export function failedExit(item: ToolItem): number | null {
+	if (item.status !== "ok" || !isRecord(item.result)) return null;
+	return num(item.result.exit_code) || null;
+}
+
 /** Last path segments, so long absolute paths stay readable in a header. */
 export function shortPath(path: string, segments = 3): string {
 	const parts = path.split("/").filter(Boolean);

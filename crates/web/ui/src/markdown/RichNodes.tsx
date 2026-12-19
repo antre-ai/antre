@@ -32,6 +32,17 @@ export function MathView({ tex, display, ready, inline = false }: MathProps) {
 	);
 }
 
+/** The theme on screen, followed when the user or the hour changes it. */
+function useDataTheme(): string | undefined {
+	const [theme, setTheme] = useState(document.documentElement.dataset.theme);
+	useEffect(() => {
+		const observer = new MutationObserver(() => setTheme(document.documentElement.dataset.theme));
+		observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+		return () => observer.disconnect();
+	}, []);
+	return theme;
+}
+
 /** A mermaid diagram above its source; the source hides once the diagram renders. */
 export function useMermaid(
 	source: string,
@@ -39,6 +50,8 @@ export function useMermaid(
 ): { figureRef: preact.RefObject<HTMLElement | null>; rendered: boolean } {
 	const figureRef = useRef<HTMLElement>(null);
 	const [rendered, setRendered] = useState(false);
+	const theme = useDataTheme();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the drawing takes its colours from the theme.
 	useEffect(() => {
 		if (!enabled) return;
 		let cancelled = false;
@@ -51,6 +64,6 @@ export function useMermaid(
 		return () => {
 			cancelled = true;
 		};
-	}, [source, enabled]);
+	}, [source, enabled, theme]);
 	return { figureRef, rendered };
 }

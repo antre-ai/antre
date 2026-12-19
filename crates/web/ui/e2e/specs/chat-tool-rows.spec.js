@@ -218,4 +218,42 @@ test.describe("Compact tool rows", () => {
 		await expect(row.getByRole("button", { name: "Copy command", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("a command that ends badly says so on its folded row and on its group", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const runId = "run-exit";
+		await toolCall(page, {
+			runId,
+			id: "ok",
+			name: "exec",
+			args: { command: "true" },
+			result: { stdout: "", stderr: "", exit_code: 0 },
+		});
+		await toolCall(page, {
+			runId,
+			id: "bad",
+			name: "exec",
+			args: { command: "npm test" },
+			result: { stdout: "\u001b[31mFAIL\u001b[0m math.test.ts", stderr: "", exit_code: 2 },
+		});
+		await chatEvent(page, { state: "final", runId, text: "Done.", messageIndex: 991401 });
+		const group = page.getByTestId("tool-group");
+		await expect(group.getByTestId("tool-group-toggle")).toHaveText("Ran 2 commands1 failed");
+		await expect(group.getByTestId("tool-group-toggle")).toHaveAttribute("aria-expanded", "false");
+		await group.getByTestId("tool-group-toggle").click();
+
+		const row = page.locator("#tool-run-exit-bad");
+		await expect(row.getByTestId("tool-body")).toBeHidden();
+		await expect(row.getByTestId("tool-toggle").getByText("exit 2", { exact: true })).toBeVisible();
+		await expect(page.locator("#tool-run-exit-ok").getByTestId("tool-toggle")).not.toContainText("exit");
+
+		await captureClipboard(page);
+		await row.getByTestId("tool-toggle").click();
+		const output = row.getByTestId("tool-output");
+		await expect(output.locator("pre")).toHaveText("FAIL math.test.ts");
+		await output.hover();
+		await output.getByRole("button", { name: "Copy output", exact: true }).click();
+		expect(await lastCopied(page)).toBe("FAIL math.test.ts");
+		expect(pageErrors).toEqual([]);
+	});
 });

@@ -72,7 +72,8 @@ test.describe("Chat transcript components", () => {
 		});
 		await expect(reply).toHaveCount(1);
 		await expect(reply).not.toHaveClass(/streaming/);
-		await expect(reply.locator(".msg-model-footer")).toContainText("test-provider / test-model");
+		await expect(reply.locator(".msg-model-footer").getByText("test-model", { exact: true })).toBeVisible();
+		await expect(reply.locator(".msg-model-footer").getByText("test-provider", { exact: true })).toBeVisible();
 		await expect(reply.getByTestId("reply-actions")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
@@ -153,6 +154,40 @@ test.describe("Chat transcript components", () => {
 		await expect(page.getByText("Provisioning sandbox packages…", { exact: true })).toHaveCount(0);
 		await expect(page.getByText("Sandbox packages provisioned", { exact: true })).toBeVisible();
 		await expect(page.locator("#messages .msg.assistant").filter({ hasText: "unrelated reply" })).toHaveCount(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the welcome leaves with the first message, and a refused message can be sent again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.reload();
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		const welcome = page.locator("#welcomeCard, #noProvidersCard");
+		await expect(welcome).toBeVisible();
+		await page.evaluate(() => {
+			const { state } = window.__antre_modules;
+			const originalSend = state.ws.send.bind(state.ws);
+			window.__sends = [];
+			state.ws.send = (raw) => {
+				const parsed = JSON.parse(raw);
+				if (parsed?.method !== "chat.send") return originalSend(raw);
+				window.__sends.push(parsed.params.text);
+				const resolve = state.pending[parsed.id];
+				delete state.pending[parsed.id];
+				const refused = window.__sends.length === 1;
+				resolve(refused ? { ok: false, error: { message: "the server said no" } } : { ok: true, payload: {} });
+			};
+		});
+		await page.locator("#chatInput").fill("hello there");
+		await page.locator("#chatInput").press("Enter");
+
+		const error = page.getByTestId("thread-error");
+		await expect(error).toContainText("the server said no");
+		await expect(welcome).toHaveCount(0);
+		await error.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(error).toHaveCount(0);
+		await expect(page.locator("#messages .msg.user")).toHaveCount(1);
+		expect(await page.evaluate(() => window.__sends)).toEqual(["hello there", "hello there"]);
 		expect(pageErrors).toEqual([]);
 	});
 });

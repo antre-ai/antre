@@ -9,12 +9,13 @@ import { formatDuration } from "../../../../format";
 import { t } from "../../../../i18n";
 import { navigate } from "../../../../router";
 import type { ToolResult } from "../../../../types/ws-events";
-import { ReasoningBlock, UsageFooter } from "../Messages";
+import { ReasoningBlock } from "../Messages";
 import { hasToolMedia, ToolMedia } from "../media";
 import { toolCardMenu } from "../message-menu";
 import type { ToolItem } from "../model";
+import { UsageFooter } from "../UsageFooter";
 import { type ToolActivity, type ToolView, toolActivity, toolView } from "./registry";
-import { isRecord, num, str } from "./shared";
+import { failedExit, isRecord, str } from "./shared";
 import { OutputBlock } from "./ToolText";
 
 const VALIDATION_ERROR_MARKERS = ["missing field", "missing required", "missing 'action'", "missing 'url'"];
@@ -31,7 +32,7 @@ function stateClass(item: ToolItem): string | undefined {
 		case "running":
 			return "running";
 		case "ok":
-			return undefined;
+			return failedExit(item) ? "exec-err" : undefined;
 		case "cancelled":
 			return "exec-cancelled";
 		case "retry":
@@ -58,15 +59,13 @@ function elapsedLabel(item: ToolItem, now: number): string {
 	return end === undefined ? "" : formatDuration(end - item.startedAt);
 }
 
-/** stdout and stderr, each with its own copy button, and a non-zero exit code the badge does not give. */
-function TextResult({ item, withExit }: { item: ToolItem; withExit: boolean }) {
+/** stdout and stderr, each with its own copy button. */
+function TextResult({ item }: { item: ToolItem }) {
 	if (item.status !== "ok" || !isRecord(item.result)) return null;
-	const exit = num(item.result.exit_code);
 	return (
 		<>
 			<OutputBlock text={str(item.result.stdout).replace(/\n+$/, "")} />
 			<OutputBlock text={str(item.result.stderr).replace(/\n+$/, "")} tone="warn" />
-			{withExit && exit ? <div className="text-state-error">{t("chat:tools.exit", { code: exit })}</div> : null}
 		</>
 	);
 }
@@ -112,7 +111,7 @@ function CallTitle({ view }: { view: ToolView }) {
 	}
 	return (
 		<>
-			<span className="tool-card-verb">{view.verb}</span>
+			<span className={classNames("tool-card-verb", view.verbIsCode && "tool-card-verb--code")}>{view.verb}</span>
 			{view.target ? (
 				<span className="tool-card-target" title={view.target}>
 					{view.target}
@@ -135,11 +134,14 @@ function RunningMark({ elapsed }: { elapsed: string }) {
 interface ToolCallCardProps {
 	item: ToolItem;
 	sessionKey: string;
+	/** A row of a group, which shows the footer of the turn under itself. */
+	grouped?: boolean;
 }
 
-export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
+export function ToolCallCard({ item, sessionKey, grouped = false }: ToolCallCardProps) {
 	const view = toolView(item);
 	const running = item.status === "running";
+	const exit = failedExit(item);
 	const [open, setOpen] = useState<boolean | null>(null);
 	const expanded = open ?? view.openByDefault === true;
 	const now = useTicker(running);
@@ -168,6 +170,7 @@ export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 						<CallTitle view={view} />
 						<Icon name={expanded ? "chevron-down" : "chevron-right"} size="sm" />
 						{running ? <RunningMark elapsed={elapsedLabel(item, now)} /> : null}
+						{exit ? <span className="tool-failed">{t("chat:tools.exit", { code: exit })}</span> : null}
 					</span>
 				</Button>
 				<div className="tool-card-body" id={bodyId} hidden={!expanded} data-testid="tool-body">
@@ -177,7 +180,7 @@ export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 						</div>
 					) : null}
 					{view.body}
-					<TextResult item={item} withExit={!view.badge} />
+					<TextResult item={item} />
 					{item.status === "error" && item.error ? (
 						<div className={isValidationError(item) ? "text-ink-muted" : "text-state-error"} data-testid="tool-error">
 							{item.error}
@@ -189,9 +192,19 @@ export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 				{item.status === "ok" && (item.name === "create_skill" || item.name === "update_skill") ? (
 					<SkillHint name={item.name} />
 				) : null}
-				{item.turnFooter ? <UsageFooter {...item.turnFooter} showTime={true} /> : null}
 			</div>
+			{grouped ? null : <TurnFooterRow item={item} />}
 		</>
+	);
+}
+
+/** What the turn was made with, when it ended on this call and not on a text. */
+function TurnFooterRow({ item }: { item: ToolItem | undefined }) {
+	if (!item?.turnFooter) return null;
+	return (
+		<div className="msg-footer">
+			<UsageFooter {...item.turnFooter} showTime={true} />
+		</div>
 	);
 }
 
@@ -213,9 +226,11 @@ interface ToolGroupProps {
 /** Consecutive tool calls with no text between them, folded into one line. */
 export function ToolGroup({ items, sessionKey }: ToolGroupProps) {
 	const running = items.some((item) => item.status === "running");
-	const failed = items.some((item) => item.status === "error" && !isValidationError(item));
+	const errors = items.filter((item) => item.status === "error" && !isValidationError(item)).length;
+	const failed = errors + items.filter((item) => failedExit(item) !== null).length;
 	const [open, setOpen] = useState<boolean | null>(null);
-	const expanded = open ?? (running || failed);
+	// A command that ends badly is often expected: only a call that could not run opens the group.
+	const expanded = open ?? (running || errors > 0);
 	const startedAt = items.find((item) => item.startedAt)?.startedAt;
 	const now = useTicker(running);
 	return (
@@ -230,15 +245,17 @@ export function ToolGroup({ items, sessionKey }: ToolGroupProps) {
 			>
 				<span className="tool-row">
 					<span className="tool-group-summary">{groupSummary(items)}</span>
+					{failed ? <span className="tool-group-failed">{t("chat:tools.failed", { count: failed })}</span> : null}
 					{running ? <RunningMark elapsed={startedAt ? formatDuration(now - startedAt) : ""} /> : null}
 					<Icon name={expanded ? "chevron-down" : "chevron-right"} size="sm" />
 				</span>
 			</Button>
 			<div className="tool-group-body" hidden={!expanded}>
 				{items.map((item) => (
-					<ToolCallCard key={item.id} item={item} sessionKey={sessionKey} />
+					<ToolCallCard key={item.id} item={item} sessionKey={sessionKey} grouped />
 				))}
 			</div>
+			<TurnFooterRow item={items.find((item) => item.turnFooter)} />
 		</div>
 	);
 }

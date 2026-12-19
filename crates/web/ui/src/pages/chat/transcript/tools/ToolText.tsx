@@ -1,9 +1,11 @@
 // ── Text a tool call was given or gave ──────────────────────
 
 import type { ComponentChildren } from "preact";
+import { parseAnsi } from "../../../../ansi";
 import { CopyButton } from "../../../../components/ui/CopyButton";
 import { classNames } from "../../../../components/ui/class-names";
 import { t } from "../../../../i18n";
+import { Segment } from "../../StatusLine";
 import { truncateText } from "./shared";
 
 interface ToolTextProps {
@@ -44,6 +46,22 @@ export function InputBox({ text, copyLabel, prompt }: InputBoxProps) {
 	);
 }
 
+const ESCAPE_CHAR = "\u001b";
+
+/** Output of a program, with the colours it asked for. */
+function TerminalText({ text }: { text: string }) {
+	if (!text.includes(ESCAPE_CHAR)) return <>{text}</>;
+	// biome-ignore lint/suspicious/noArrayIndexKey: segments are positional.
+	return parseAnsi(text).map((segment, index) => <Segment key={index} segment={segment} />);
+}
+
+function withoutEscapes(text: string): string {
+	if (!text.includes(ESCAPE_CHAR)) return text;
+	return parseAnsi(text)
+		.map((segment) => segment.text)
+		.join("");
+}
+
 interface OutputBlockProps {
 	text: string;
 	/** Error output keeps its own colour. */
@@ -57,9 +75,13 @@ export function OutputBlock({ text, tone, maxChars = 20_000, copyLabel }: Output
 	if (!text) return null;
 	const shown = truncateText(text, maxChars);
 	return (
-		<ToolText copyText={text} copyLabel={copyLabel ?? t("chat:menu.copyOutput")} data-testid="tool-output">
+		<ToolText
+			copyText={withoutEscapes(text)}
+			copyLabel={copyLabel ?? t("chat:menu.copyOutput")}
+			data-testid="tool-output"
+		>
 			<pre className={classNames("tool-text-content", tone === "warn" && "text-state-warn")}>
-				{shown.text}
+				<TerminalText text={shown.text} />
 				{shown.truncated ? (
 					<span className="text-ink-muted">{`\n${t("chat:tools.moreChars", { count: text.length - maxChars })}`}</span>
 				) : null}

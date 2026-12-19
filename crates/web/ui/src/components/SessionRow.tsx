@@ -166,6 +166,7 @@ function GitFacts({ git, fallbackBranch }: { git: RowGit; fallbackBranch: string
 export interface SecondLineProps {
 	slot: SlotKind | null;
 	row: SessionRowState;
+	/** Null when the run waits for an answer and not for an approval. */
 	approvalCommand: string | null;
 	worktreeBranch: string;
 	children: ChildCounts | null;
@@ -214,7 +215,7 @@ export function SessionSecondLine({
 	} else if (slot === "approval") {
 		parts.push(
 			<Chip key="approval" tone="approval">
-				{t("sessions:row.awaitingApproval")}
+				{approvalCommand ? t("sessions:row.awaitingApproval") : t("sessions:row.awaitingAnswer")}
 			</Chip>,
 		);
 		if (approvalCommand) parts.push(<Fact key="command">{`exec \u00b7 ${approvalCommand}`}</Fact>);

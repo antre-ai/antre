@@ -29,7 +29,7 @@ export function SubAgentCard({ notice, item }: SubAgentCardProps) {
 	return (
 		<Card
 			icon="users"
-			title={outcome === "failed" ? t("delegation.card.failed") : t("delegation.card.finished")}
+			title={t("delegation.card.title")}
 			actions={
 				<>
 					<Badge tone={OUTCOME_TONES[outcome]}>{t(`delegation.status.${outcome}`)}</Badge>

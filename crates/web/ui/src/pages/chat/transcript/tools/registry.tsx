@@ -17,9 +17,12 @@ import { collapseContext, type DiffLine, diffLines, diffStats } from "./diff";
 import { arg, countLabel, isRecord, type JsonRecord, num, resultRecord, shortPath, str, truncateText } from "./shared";
 import { InputBox, JsonBlock, OutputBlock, Section, ToolText } from "./ToolText";
 import { TaskChecklist, tasksFromToolItem } from "./tasks";
+import { knownTool } from "./tool-names";
 
 export interface ToolView {
 	verb: string;
+	/** The verb is the name of a tool, not words of ours. */
+	verbIsCode?: boolean;
 	/** The call's own one-line description, shown in place of verb and target when set. */
 	label?: string;
 	/** What the call acted on: a path, a command, a URL. Rendered monospace. */
@@ -164,7 +167,7 @@ const renderGlob: Renderer = (item) => {
 	const paths = stringList(res?.paths);
 	const where = arg(item, "path");
 	return {
-		verb: "Glob",
+		verb: t("chat:tools.verb.find"),
 		target: where
 			? t("chat:tools.inPath", { pattern: arg(item, "pattern"), path: shortPath(where) })
 			: arg(item, "pattern"),
@@ -192,7 +195,7 @@ const renderGrep: Renderer = (item) => {
 	const { lines, count, unit } = grepLines(res);
 	const where = arg(item, "path");
 	return {
-		verb: "Grep",
+		verb: t("chat:tools.verb.grep"),
 		target: where
 			? t("chat:tools.inPath", { pattern: arg(item, "pattern"), path: shortPath(where) })
 			: arg(item, "pattern"),
@@ -205,7 +208,6 @@ const renderGrep: Renderer = (item) => {
 
 const renderExec: Renderer = (item) => {
 	const res = resultRecord(item);
-	const exit = num(res?.exit_code);
 	// A background start returns at once with the task id; the command runs on.
 	const taskId = str(res?.task_id);
 	const command = arg(item, "command");
@@ -213,11 +215,6 @@ const renderExec: Renderer = (item) => {
 		verb: t("chat:tools.verb.run"),
 		label: arg(item, "description") || undefined,
 		target: command ? toolCallSummary("exec", item.args as Parameters<typeof toolCallSummary>[1]) : undefined,
-		badge: taskId
-			? t("chat:shellTasks.card.background")
-			: exit !== null && exit !== 0
-				? t("chat:tools.exit", { code: exit })
-				: undefined,
 		// Open while running too, for its send-to-background button.
 		openByDefault: taskId || item.status === "running" ? true : undefined,
 		body: (
@@ -386,6 +383,7 @@ const renderMcp: Renderer = (item) => {
 	const appUri = item.status === "ok" ? mcpAppUri(item) : null;
 	return {
 		verb: tool,
+		verbIsCode: true,
 		target: server ? t("chat:tools.via", { server }) : undefined,
 		openByDefault: appUri !== null,
 		body: (
@@ -424,13 +422,18 @@ const renderDefault: Renderer = (item) => {
 	const res = resultRecord(item);
 	const extraResult = res && Object.keys(res).some((key) => !GENERIC_RESULT_KEYS.has(key));
 	const hasArgs = Object.keys(item.args).some((key) => !key.startsWith("_"));
+	const known = knownTool(item);
 	return {
-		verb: item.name,
-		target: toolCallSummary(item.name, item.args as Parameters<typeof toolCallSummary>[1], item.executionMode)
-			.replace(item.name, "")
-			.trim(),
+		verb: known ? t(known.verbKey) : item.name,
+		verbIsCode: !known,
+		target: known
+			? known.target
+			: toolCallSummary(item.name, item.args as Parameters<typeof toolCallSummary>[1], item.executionMode)
+					.replace(item.name, "")
+					.trim(),
 		body: (
 			<>
+				{known ? <code className="tool-card-name">{item.name}</code> : null}
 				{hasArgs ? (
 					<Section label={t("chat:tools.arguments")}>
 						<JsonBlock value={item.args} copyLabel={t("chat:menu.copyArgs")} />

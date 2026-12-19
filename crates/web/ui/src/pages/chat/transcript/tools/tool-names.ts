@@ -1,0 +1,96 @@
+// ── What the tools of the app do, in words ──────────────────
+
+import type { ToolItem } from "../model";
+import { arg } from "./shared";
+
+/** The key under `chat:tools.verb`, then the arguments that name what the call acts on, the first given one wins. */
+type ToolWords = readonly [verb: string, ...target: string[]];
+
+const WORDS: Record<string, ToolWords> = {
+	ask_user: ["ask", "question"],
+	branch_session: ["sessionBranch", "label"],
+	calc: ["calc", "expression", "expr"],
+	caldav: ["calendar", "operation", "summary"],
+	cancel_spawn: ["agentStop"],
+	checkpoint_restore: ["checkpointRestore", "id"],
+	checkpoints_list: ["checkpoints", "path_contains"],
+	codebase_peek: ["peek", "project_dir"],
+	codebase_search: ["codeSearch", "query"],
+	codebase_status: ["codeStatus"],
+	connectors: ["connectors", "operation", "action"],
+	create_skill: ["skillCreate", "name"],
+	cron: ["schedule", "action"],
+	delete_skill: ["skillDelete", "name"],
+	desktop: ["desktop", "action"],
+	emulator: ["emulator", "action"],
+	exit_plan_mode: ["planSubmit"],
+	generate_image: ["image", "prompt"],
+	get_user_location: ["location"],
+	git_push: ["gitPush"],
+	gmail_connector: ["mail", "operation", "action"],
+	himalaya_connector: ["mail", "operation", "action"],
+	home_assistant: ["home", "entity_id", "operation"],
+	mark_chapter: ["chapter", "title"],
+	mcp_add: ["mcpManage", "name"],
+	mcp_list: ["mcpManage"],
+	mcp_remove: ["mcpManage", "name"],
+	mcp_resource_read: ["mcpRead", "uri"],
+	mcp_resources_list: ["mcpRead", "server"],
+	mcp_restart: ["mcpManage", "name"],
+	mcp_status: ["mcpManage", "name"],
+	memory_delete: ["memoryForget", "file", "text"],
+	memory_forget: ["memoryForget", "query", "text"],
+	memory_get: ["memoryRead"],
+	memory_save: ["memorySave", "file", "content"],
+	memory_search: ["memorySearch", "query"],
+	nodes_describe: ["nodes", "node"],
+	nodes_list: ["nodes"],
+	nodes_select: ["nodeSelect", "node"],
+	patch_skill: ["skillUpdate", "name"],
+	pr_reply: ["prReply", "body"],
+	process: ["process", "command", "session_name", "action"],
+	propose_session: ["sessionPropose", "title"],
+	read_skill: ["skillRead", "name"],
+	sandbox_packages: ["packages", "query"],
+	schedule_wakeup: ["wakeup", "reason"],
+	send_document: ["sendDocument", "path"],
+	send_image: ["sendImage", "path"],
+	send_message: ["sendMessage", "to", "text"],
+	session_state: ["sessionState", "key"],
+	sessions_create: ["sessionCreate", "label", "key"],
+	sessions_delete: ["sessionDelete", "key"],
+	sessions_history: ["sessionRead", "key"],
+	sessions_list: ["sessionList", "filter"],
+	sessions_search: ["sessionSearch", "query"],
+	sessions_send: ["sessionSend", "key"],
+	shell_output: ["taskOutput"],
+	shell_stop: ["taskStop"],
+	show_map: ["showMap", "label"],
+	spawn_list: ["agentStatus"],
+	spawn_result: ["agentResult"],
+	spawn_status: ["agentStatus"],
+	speak: ["speak", "text"],
+	teams_edit_message: ["teams", "text"],
+	teams_member_info: ["teams"],
+	teams_pin_message: ["teams"],
+	teams_read_message: ["teams"],
+	teams_search_messages: ["teams", "query"],
+	terminal_read: ["terminalRead"],
+	tool_search: ["toolSearch", "query", "name"],
+	transcribe: ["transcribe"],
+	update_channel_settings: ["channelSettings"],
+	update_plan: ["plan", "explanation"],
+	update_skill: ["skillUpdate", "name"],
+	voice_call: ["call", "to", "action"],
+	webhook: ["webhook", "name", "action"],
+	wrap_up: ["wrapUp"],
+	write_skill_files: ["skillUpdate", "name"],
+};
+
+/** Verb key and target of a tool that ships with the app; null for one that a plugin or a server brings. */
+export function knownTool(item: ToolItem): { verbKey: string; target: string } | null {
+	const words = WORDS[item.name];
+	if (!words) return null;
+	const [verb, ...targetArgs] = words;
+	return { verbKey: `chat:tools.verb.${verb}`, target: arg(item, ...targetArgs).split("\n")[0] ?? "" };
+}

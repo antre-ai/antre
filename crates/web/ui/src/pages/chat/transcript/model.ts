@@ -6,6 +6,7 @@
 
 import type { ChannelFooterInfo, DocumentAttachment } from "../../../chat-ui";
 import type { AccountRef } from "../../../types/account";
+import type { CompactPayload } from "../../../types/ws-events";
 import type { MessageOrigin } from "../shell-tasks";
 
 export type ToolStatus = "running" | "ok" | "error" | "retry" | "cancelled";
@@ -54,6 +55,8 @@ export interface AssistantItem {
 	streaming: boolean;
 	/** Set once the turn ended: shows the footer and the action bar. */
 	final: boolean;
+	/** The user stopped the reply before its end. */
+	interrupted?: boolean;
 	usage?: AssistantUsage;
 	audioSrc?: string;
 	audioAutoplay?: boolean;
@@ -92,11 +95,22 @@ export interface TurnFooter {
 	createdAt?: number;
 }
 
+/** The one thing to do about an error. */
+export interface ErrorAction {
+	label: string;
+	run: () => void;
+}
+
 export interface NoticeItem {
 	kind: "notice";
 	id: string;
 	level: "system" | "error";
 	text: string;
+	/** What it names is still under way. */
+	busy?: boolean;
+	/** Of an error: the text of the server or of the program, folded. */
+	details?: string;
+	action?: ErrorAction;
 	/** `text` is markdown. */
 	markdown?: boolean;
 	/** A dot before the text: what it names is now on or off. */
@@ -135,6 +149,8 @@ export interface CompactionItem {
 	legacy: boolean;
 	historyIndex?: number;
 	createdAt?: number;
+	/** How it went, known by a page that was open at the time. */
+	report?: CompactPayload;
 }
 
 export interface ThinkingItem {

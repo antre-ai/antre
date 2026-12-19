@@ -4,7 +4,6 @@ import {
 	type ChannelFooterInfo,
 	chatAddErrorCard,
 	chatAddErrorMsg,
-	chatAddMsg,
 	setComposerStopButton,
 	stripChannelPrefix,
 	updateTokenBar,
@@ -25,6 +24,7 @@ import {
 	showReplayedQueued,
 } from "../pages/chat/queue";
 import { isMessageOrigin } from "../pages/chat/shell-tasks";
+import { handleSlashCommand } from "../pages/chat/slash-commands";
 import {
 	addNotice,
 	addUserMessage,
@@ -43,7 +43,7 @@ import {
 	takeThinking,
 	usageFromPayload,
 } from "../pages/chat/transcript/actions";
-import { appendItem, clearTranscript, hasItem, removeItem } from "../pages/chat/transcript/store";
+import { appendItem, clearTranscript, hasItem, removeItem, transcriptItems } from "../pages/chat/transcript/store";
 import { currentPrefix } from "../router";
 import { sessionMediaUrl } from "../session-media";
 import {
@@ -62,7 +62,6 @@ import { fetchAccountChoices } from "../stores/account-store";
 import { markSessionRunStateChanged, sessionStore } from "../stores/session-store";
 import type { AbortedPartialState, ChatPayload, CompactPayload } from "../types/ws-events";
 import {
-	clearChatEmptyState,
 	hasNonWhitespaceContent,
 	isReasoningAlreadyShown,
 	moveFirstQueuedToChat,
@@ -85,7 +84,6 @@ function handleChatThinking(p: ChatPayload, isActive: boolean, isChatPage: boole
 	markReplying(eventSession);
 	if (!(isActive && isChatPage)) return;
 	setComposerStopButton(true, eventSession);
-	clearChatEmptyState();
 	showThinking("");
 }
 
@@ -128,7 +126,6 @@ function handleChatToolCallStart(p: ChatPayload, isActive: boolean, isChatPage: 
 	// The reasoning that led to this call shows just before its card.
 	const reasoning = takeThinking();
 	closeStream();
-	clearChatEmptyState();
 	startTool(p, reasoning);
 }
 
@@ -247,7 +244,6 @@ function handleChatDelta(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	// Some providers emit newlines between thinking and content; starting a
 	// reply on them would leave an empty bubble if a tool call follows.
 	if (!(streamingAssistantId() || p.text.trim())) return;
-	clearChatEmptyState();
 	appendAssistantDelta(p.text, p.runId);
 }
 
@@ -433,12 +429,12 @@ function resetTokensAfterCompaction(): void {
 	updateTokenBar();
 }
 
-/** Draw the divider of the boundary a compaction just appended. */
-function appendCompactionDivider(p: CompactPayload): void {
+/** Draw the divider of the boundary a compaction just appended; false without a boundary. */
+function appendCompactionDivider(p: CompactPayload): boolean {
 	const boundary = p.boundary;
-	if (!boundary || typeof boundary.historyIndex !== "number") return;
+	if (!boundary || typeof boundary.historyIndex !== "number") return false;
 	const id = `h-compaction-${boundary.historyIndex}`;
-	if (hasItem(id)) return;
+	if (hasItem(id)) return true;
 	appendItem({
 		kind: "compaction",
 		id,
@@ -447,28 +443,43 @@ function appendCompactionDivider(p: CompactPayload): void {
 		legacy: false,
 		historyIndex: boundary.historyIndex,
 		createdAt: Date.now(),
+		report: p,
 	});
+	return true;
+}
+
+/** The divider tells it all; the card is for a server that does not say where it compacted. */
+function showCompaction(p: CompactPayload): boolean {
+	const first = shouldRenderCompactCard(p);
+	if (!appendCompactionDivider(p) && first) renderCompactCard(p);
+	return first;
 }
 
 function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: boolean): void {
 	if (!(isActive && isChatPage)) return;
 	if (p.phase === "start") {
-		const statusId = addNotice("system", t("chat:context.compacting"));
+		const statusId = addNotice("system", t("chat:context.compacting"), { busy: true });
 		compactingStatusIds.set(p.sessionKey || "__active__", statusId);
 	} else if (p.phase === "done") {
 		// Always drop the status message -- even when the card was
 		// already rendered by an earlier `chat.compact done` event.
 		removeCompactingStatus(p as CompactPayload);
-		appendCompactionDivider(p as CompactPayload);
-		if (shouldRenderCompactCard(p as CompactPayload)) {
-			renderCompactCard(p);
-		}
+		showCompaction(p as CompactPayload);
 		resetTokensAfterCompaction();
 	} else if (p.phase === "error") {
 		removeCompactingStatus(p as CompactPayload);
 		const error =
 			typeof p.error === "string" ? p.error : p.error?.message || p.error?.detail || t("common:errors.unknown");
-		chatAddMsg("error", t("chat:context.compactFailed", { error }));
+		const noticeId = addNotice("error", t("chat:context.compactFailed"), {
+			details: error,
+			action: {
+				label: t("common:actions.retry"),
+				run: () => {
+					removeItem(noticeId);
+					handleSlashCommand("compact", "");
+				},
+			},
+		});
 	}
 }
 
@@ -486,10 +497,7 @@ function handleChatCompact(p: ChatPayload, isActive: boolean, isChatPage: boolea
 	// clear the status message here; the subsequent `auto_compact done`
 	// handler will find the slot already empty.
 	removeCompactingStatus(p as CompactPayload);
-	appendCompactionDivider(p as CompactPayload);
-	if (!shouldRenderCompactCard(p as CompactPayload)) return;
-	renderCompactCard(p);
-	resetTokensAfterCompaction();
+	if (showCompaction(p as CompactPayload)) resetTokensAfterCompaction();
 }
 
 // ── Retry handling ────────────────────────────────────────────
@@ -514,7 +522,6 @@ function handleChatRetrying(p: ChatPayload, isActive: boolean, isChatPage: boole
 	markReplying(eventSession);
 	if (!(isActive && isChatPage)) return;
 	setComposerStopButton(true, eventSession);
-	clearChatEmptyState();
 	showThinking(retryStatusText(p), "retry");
 }
 
@@ -596,6 +603,8 @@ function cacheAbortedPartial(
 function renderAbortedPartial(p: ChatPayload, eventSession: string, partialState: AbortedPartialState): void {
 	if (!partialState.hasVisiblePartial) {
 		closeStream();
+		// Without a word of reply, the message would stay alone as if it was never read.
+		if (transcriptItems.value.at(-1)?.kind === "user") addNotice("system", t("chat:interruptedEarly"));
 		return;
 	}
 	const partial = partialState.partial;
@@ -625,6 +634,7 @@ function renderAbortedPartial(p: ChatPayload, eventSession: string, partialState
 		historyIndex: p.messageIndex,
 		createdAt: Date.now(),
 		audioSrc: partial?.audio ? sessionMediaUrl(eventSession, partial.audio) : undefined,
+		interrupted: true,
 	});
 }
 

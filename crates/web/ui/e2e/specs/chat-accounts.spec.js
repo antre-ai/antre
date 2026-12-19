@@ -230,8 +230,9 @@ test.describe("the account in the chat", () => {
 		reply("two", GLM, "zai-code", "Solo");
 		const footers = page.locator(".msg-model-footer");
 		await expect(footers).toHaveCount(2);
-		await expect(footers.nth(0)).toContainText(`kimi-code / ${KIMI} · Work`);
-		await expect(footers.nth(1)).toContainText(GLM);
+		await expect(footers.nth(0).getByTitle(KIMI)).toBeVisible();
+		await expect(footers.nth(0)).toContainText("kimi-code · Work");
+		await expect(footers.nth(1).getByTitle(GLM)).toBeVisible();
 		await expect(footers.nth(1)).not.toContainText("Solo");
 		expect(pageErrors).toEqual([]);
 	});

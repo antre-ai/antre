@@ -9,6 +9,7 @@ import { chatPageOpen } from "./router";
 import { rowSlot } from "./sessions/row-status";
 import { sessionDisplayName } from "./sessions/session-label";
 import { sessionHasPendingApproval } from "./stores/approval-store";
+import { sessionHasPendingQuestion } from "./stores/question-store";
 import { rowOf } from "./stores/session-row-store";
 import { sessionStore } from "./stores/session-store";
 
@@ -43,7 +44,7 @@ const faviconStatus = computed<FaviconStatus | null>(() => {
 	const replying = session.replying.value;
 	const activity = rowOf(session.key).activity;
 	const slot = rowSlot({
-		awaitingApproval: sessionHasPendingApproval(session.key),
+		awaitingApproval: sessionHasPendingApproval(session.key) || sessionHasPendingQuestion(session.key),
 		quotaWait: !replying && session.quotaWait.value !== null,
 		running: replying || activity.running,
 		error: activity.error,

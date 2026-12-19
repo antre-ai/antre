@@ -104,6 +104,15 @@ test.describe("Chat strings follow the locale", () => {
 			page.locator("#tool-run-fr-fr1").getByRole("button", { name: "Copier la commande", exact: true }),
 		).toBeVisible();
 
+		await chatEvent(page, {
+			state: "tool_call_start",
+			runId: "run-fr-send",
+			toolCallId: "s1",
+			toolName: "sessions_send",
+			arguments: { key: "agent:helper", message: "bonjour" },
+		});
+		await expect(page.locator("#tool-run-fr-send-s1").getByTestId("tool-toggle")).toContainText("Écrire à un agent");
+
 		await expect(page.getByRole("button", { name: /^Actions de la session : / })).toBeVisible();
 		await expect(
 			page

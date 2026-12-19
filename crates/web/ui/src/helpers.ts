@@ -282,15 +282,12 @@ export function formatAssistantTokenUsage(
 	const input = Number(inputTokens || 0);
 	const output = Number(outputTokens || 0);
 	const cached = Number(cacheReadTokens || 0);
-	let inputText = `${formatCompact(input)} in`;
-	if (cached > 0) {
-		inputText += ` (${formatCompact(cached)} cached)`;
-	}
-	return `${inputText} / ${formatCompact(output)} out`;
+	return t(cached > 0 ? "chat:usage.turnTokensCached" : "chat:usage.turnTokens", {
+		input: formatCompact(input),
+		cached: formatCompact(cached),
+		output: formatCompact(output),
+	});
 }
-
-const TOKEN_SPEED_SLOW_TPS = 10;
-const TOKEN_SPEED_FAST_TPS = 25;
 
 export function tokenSpeedPerSecond(outputTokens: number | undefined, durationMs: number | undefined): number | null {
 	const out = Number(outputTokens || 0);
@@ -303,15 +300,7 @@ export function tokenSpeedPerSecond(outputTokens: number | undefined, durationMs
 export function formatTokenSpeed(outputTokens: number | undefined, durationMs: number | undefined): string | null {
 	const speed = tokenSpeedPerSecond(outputTokens, durationMs);
 	if (speed == null) return null;
-	return `${formatNumber(speed, speed >= 100 ? 0 : speed >= 10 ? 1 : 2)} tok/s`;
-}
-
-export function tokenSpeedTone(outputTokens: number | undefined, durationMs: number | undefined): string | null {
-	const speed = tokenSpeedPerSecond(outputTokens, durationMs);
-	if (speed == null) return null;
-	if (speed < TOKEN_SPEED_SLOW_TPS) return "slow";
-	if (speed >= TOKEN_SPEED_FAST_TPS) return "fast";
-	return "normal";
+	return t("chat:usage.speed", { speed: formatNumber(speed, speed >= 100 ? 0 : speed >= 10 ? 1 : 2) });
 }
 
 function getResetsAtMs(errObj: Record<string, unknown>): number | null {

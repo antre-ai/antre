@@ -96,14 +96,11 @@ export function hideNewContentIndicator(): void {
 /** Append a message; `markdown` renders `content` as markdown components. */
 export function chatAddMsg(cls: MessageRole, content: string, markdown?: boolean): HTMLDivElement | null {
 	if (!S.chatMsgBox) return null;
-	clearChatEmptyState();
 	const el = document.createElement("div");
-	el.className = `msg ${cls}`;
+	el.className = cls === "busy" ? "thread-loading" : `msg ${cls}`;
 	render(messageBody(cls, content, markdown === true), el);
-	if (cls === "system") {
-		el.classList.add("system-notice");
-		el.dataset.testid = "thread-notice";
-	}
+	if (cls === "system") el.classList.add("system-notice");
+	if (cls === "system" || cls === "busy") el.dataset.testid = "thread-notice";
 	appendNode(el);
 	if (!S.chatBatchLoading && cls === "user") scrollChatToBottom(true);
 	return el;
@@ -127,7 +124,6 @@ export function removeThinking(): void {
 /** An error with a title: what a failed run said. */
 export function chatAddErrorCard(error: ThreadErrorFields): void {
 	if (!S.chatMsgBox) return;
-	clearChatEmptyState();
 	addError(error);
 }
 

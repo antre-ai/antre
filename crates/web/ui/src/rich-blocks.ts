@@ -9,7 +9,6 @@ type MermaidModule = typeof import("mermaid");
 
 let katexPromise: Promise<KatexModule> | null = null;
 let mermaidPromise: Promise<MermaidModule["default"]> | null = null;
-let mermaidTheme: string | null = null;
 let diagramCounter = 0;
 
 function loadKatex(): Promise<KatexModule> {
@@ -19,18 +18,45 @@ function loadKatex(): Promise<KatexModule> {
 	return katexPromise;
 }
 
-function currentTheme(): "dark" | "default" {
-	return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "default";
+/** Colours and font of the diagrams, from the tokens of the theme in use. */
+function diagramTheme(): Record<string, string | boolean> {
+	const root = document.documentElement;
+	const style = getComputedStyle(root);
+	const token = (name: string): string => style.getPropertyValue(`--${name}`).trim();
+	return {
+		darkMode: root.dataset.theme !== "light",
+		fontFamily: token("font-text"),
+		fontSize: "14px",
+		background: token("ground"),
+		primaryColor: token("raised"),
+		primaryTextColor: token("ink"),
+		primaryBorderColor: token("line-strong"),
+		secondaryColor: token("raised-2"),
+		secondaryTextColor: token("ink"),
+		secondaryBorderColor: token("line-strong"),
+		tertiaryColor: token("raised-2"),
+		tertiaryTextColor: token("ink"),
+		tertiaryBorderColor: token("line"),
+		lineColor: token("ink-muted"),
+		textColor: token("ink"),
+		edgeLabelBackground: token("ground"),
+		clusterBkg: token("raised-2"),
+		clusterBorder: token("line"),
+		noteBkgColor: token("raised-2"),
+		noteTextColor: token("ink"),
+		noteBorderColor: token("line-strong"),
+	};
 }
 
 async function loadMermaid(): Promise<MermaidModule["default"]> {
 	if (!mermaidPromise) mermaidPromise = import("mermaid").then((mod) => mod.default);
 	const mermaid = await mermaidPromise;
-	const theme = currentTheme();
-	if (mermaidTheme !== theme) {
-		mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme });
-		mermaidTheme = theme;
-	}
+	mermaid.initialize({
+		startOnLoad: false,
+		securityLevel: "strict",
+		theme: "base",
+		themeVariables: diagramTheme(),
+	});
 	return mermaid;
 }
 

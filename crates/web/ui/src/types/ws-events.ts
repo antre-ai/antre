@@ -193,6 +193,16 @@ export interface CompactPayload {
 	error?: string;
 	mode?: string;
 	boundary?: CompactionBoundaryPayload;
+	messageCount?: number;
+	totalTokens?: number;
+	contextWindow?: number;
+	contextWindowKnown?: boolean;
+	compactionTotalTokens?: number;
+	compactionInputTokens?: number;
+	compactionOutputTokens?: number;
+	summaryModel?: string;
+	fallbackReason?: string;
+	settingsHint?: string;
 	[key: string]: unknown;
 }
 

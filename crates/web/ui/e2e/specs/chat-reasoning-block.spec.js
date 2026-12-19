@@ -75,7 +75,7 @@ test.describe("Reasoning block", () => {
 		});
 		await expect(page.locator(".msg.assistant").filter({ hasText: "Done." })).toBeVisible();
 		expect(await transcriptOrder(page)).toEqual(["reasoning", "reply"]);
-		await expect(page.getByTestId("reasoning").locator("summary")).toHaveText("Reasoning");
+		await expect(page.getByTestId("reasoning").locator("summary")).toHaveText("Thoughts");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -174,7 +174,8 @@ test.describe("Assistant message footer", () => {
 		const footer = reply.locator(".msg-footer");
 		await expect(footer.getByRole("button", { name: "Copy as Markdown", exact: true })).toBeVisible();
 		await expect(footer.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
-		await expect(footer.locator(".msg-model-footer")).toContainText("test-provider / test-model");
+		await expect(footer.locator(".msg-model-footer")).toContainText("test-model");
+		await expect(footer.locator(".msg-model-footer")).toContainText("test-provider");
 		await expect(reply.locator(".msg-model-footer")).toHaveCount(1);
 		const actions = reply.getByTestId("reply-actions");
 		await expect(actions).toHaveCount(1);

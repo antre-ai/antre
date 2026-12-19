@@ -77,7 +77,7 @@ export function BackgroundTaskCard({ notice, itemId, historyIndex }: BackgroundT
 	return (
 		<Card
 			icon="terminal"
-			title={t("shellTasks.card.ended")}
+			title={t("shellTasks.card.title")}
 			actions={
 				<>
 					<Badge tone={OUTCOME_TONES[outcome]}>{statusLabel(notice, t)}</Badge>
@@ -133,7 +133,7 @@ export function SendToBackgroundButton({ toolCallId }: { toolCallId: string }) {
 export function BackgroundTaskLive({ taskId }: { taskId: string }) {
 	const { t } = useTranslation("chat");
 	const live = shellTasks.value.find((task) => task.id === taskId);
-	if (!live) return null;
+	if (!live) return <div className="text-ink-muted">{t("shellTasks.card.background")}</div>;
 	const outcome = shellStatusTone(live.status, live.exitCode);
 	return (
 		<div className="bg-task-live" data-testid="bg-task-live" data-task-id={taskId} data-status={live.status}>

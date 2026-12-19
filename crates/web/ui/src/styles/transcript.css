@@ -1,14 +1,6 @@
 @layer components {
   /* Thread */
 
-  .chat-messages-empty { justify-content: safe center; }
-
-  .chat-messages-empty > #welcomeCard,
-  .chat-messages-empty > #noProvidersCard {
-    margin: 0;
-    align-self: center;
-  }
-
   #messages {
     /* Holds the hidden texts for screen readers, which would otherwise let the page around it scroll. */
     position: relative;
@@ -16,6 +8,10 @@
     padding-block: var(--space-6) var(--space-8);
     gap: var(--space-5);
   }
+
+  #transcriptRoot { display: flex; flex: none; flex-direction: column; gap: var(--space-5); min-width: 0; }
+  .chat-messages-empty { justify-content: safe center; }
+  .chat-messages-empty > #transcriptRoot { align-items: center; }
 
   .new-content-indicator {
     position: sticky;
@@ -104,11 +100,12 @@
     line-height: 16px;
   }
 
-  .msg-model-footer > .an-badge { margin-inline-start: var(--space-1); }
+  /* Each fact wraps whole. The dot before the first one of a line falls outside the box, which cuts it. */
+  .msg-model-footer { display: flex; flex-wrap: wrap; min-width: 0; overflow: clip; font-variant-numeric: tabular-nums; }
+  .msg-model-footer > * { position: relative; inset-inline-start: calc(-1 * var(--space-4)); padding-inline-start: var(--space-4); white-space: nowrap; }
+  .msg-model-footer > *::before { content: "\00b7"; position: absolute; inset-inline-start: calc(var(--space-2) - 2px); }
+  .msg-fact-icon { display: inline-flex; align-items: center; gap: var(--space-1); }
   .msg-note { display: flex; align-items: center; gap: var(--space-1); }
-  .msg-token-speed { font-variant-numeric: tabular-nums; }
-  .msg-token-speed-fast { color: var(--state-ok); }
-  .msg-token-speed-slow { color: var(--state-error); }
 
   .msg-version-switch {
     display: inline-flex;
@@ -200,7 +197,8 @@
   .tool-group-body > .msg-reasoning[open] { padding-bottom: var(--space-2); }
   .tool-group-body > .msg-reasoning + .tool-card { border-top-width: 0; }
   .tool-row { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
-  .tool-card-verb, .tool-running { flex: none; }
+  .tool-card-verb { flex: none; }
+  .tool-card-verb--code { font-family: var(--font-code); }
 
   .tool-card-label,
   .tool-card-target,
@@ -212,16 +210,18 @@
   }
 
   .tool-card-target { color: var(--ink-muted); font-family: var(--font-code); font-weight: 400; }
+  .tool-card-name { color: var(--ink-muted); font-family: var(--font-code); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
 
-  .tool-running {
-    display: inline-flex;
-    gap: 6px;
+  .tool-running, .tool-failed {
+    flex: none;
     margin-inline-start: auto;
-    color: var(--ink-muted);
     font-family: var(--font-text);
     font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
+
+  .tool-running { display: inline-flex; gap: 6px; color: var(--ink-muted); }
+  .tool-group-failed { flex: none; color: var(--state-error); }
 
   .exec-err .tool-row { color: var(--state-error); }
   .exec-err .tool-card-target { color: inherit; }
@@ -238,11 +238,7 @@
 
   .tool-card-badge { color: var(--ink-muted); }
 
-  .tool-card-note,
-  .tool-card > .msg-model-footer {
-    padding: 0 calc(1px + var(--space-2)) var(--space-2);
-    color: var(--ink-muted);
-  }
+  .tool-card-note { padding: 0 calc(1px + var(--space-2)) var(--space-2); color: var(--ink-muted); }
 
   .tool-section { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
   .tool-section-label { color: var(--ink-muted); font-family: var(--font-display); font-size: 12px; line-height: 16px; font-weight: 500; }

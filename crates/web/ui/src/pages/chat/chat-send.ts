@@ -72,12 +72,20 @@ function forActiveSession<T>(sessionKey: string, action: () => T): T | undefined
 	if (S.activeSessionKey === sessionKey) return action();
 }
 
-function handleChatSendFailure(sessionKey: string, message: string): void {
+function handleChatSendFailure(sessionKey: string, message: string, sendAgain?: () => void): void {
 	setSessionReplying(sessionKey, false);
 	addSessionSendError(sessionKey, message);
 	forActiveSession(sessionKey, () => {
 		setComposerStopButton(false, sessionKey);
-		addNotice("error", message, { className: "chat-send-error" });
+		const action = sendAgain && { label: t("common:actions.retry"), run: sendAgain };
+		addNotice("error", message, { className: "chat-send-error", action });
+	});
+}
+
+function forgetSendErrors(sessionKey: string): void {
+	clearSessionSendErrors(sessionKey);
+	forActiveSession(sessionKey, () => {
+		removeItems((item) => item.kind === "notice" && item.className === "chat-send-error");
 	});
 }
 
@@ -224,14 +232,10 @@ export function handleChatSendRpcResponse(
 	sessionKey: string,
 	queued: { seq: number; text: string; content?: unknown[] },
 	queueMode: QueueMode = "wait",
+	sendAgain?: () => void,
 ): void {
 	if (res.ok && res.payload?.runId) setSessionActiveRunId(sessionKey, res.payload.runId);
-	if (res.ok) {
-		clearSessionSendErrors(sessionKey);
-		forActiveSession(sessionKey, () => {
-			removeItems((item) => item.kind === "notice" && item.className === "chat-send-error");
-		});
-	}
+	if (res.ok) forgetSendErrors(sessionKey);
 	if (res.payload?.queued) {
 		const entry = markMessageQueued(userItemId, sessionKey, queued, res.payload.reason);
 		if (queueMode !== "wait") {
@@ -242,7 +246,7 @@ export function handleChatSendRpcResponse(
 		return;
 	}
 	if (!res.ok && res.error) {
-		handleChatSendFailure(sessionKey, res.error.message || t("common:errors.requestFailed"));
+		handleChatSendFailure(sessionKey, res.error.message || t("common:errors.requestFailed"), sendAgain);
 	}
 }
 
@@ -334,21 +338,28 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 	bumpSessionCount(sessionKey, 1);
 	cacheOutgoingUserMessage(sessionKey, params);
 	seedSessionPreviewFromUserText(sessionKey, shown || msg.text);
-	// While a run waits for quota the message only joins the queue.
-	if (!sessionStore.getByKey(sessionKey)?.quotaWait.peek()) {
-		setSessionReplying(sessionKey, true);
-		forActiveSession(sessionKey, () => setComposerStopButton(true, sessionKey));
-	}
-	let res: RpcResponse<ChatSendPayload>;
-	try {
-		res = await sendRpc<ChatSendPayload>("chat.send", params, CHAT_SEND_TIMEOUT_MS);
-	} catch {
-		res = { ok: false, error: { code: "UNAVAILABLE", message: t("common:errors.requestFailed") } };
-	}
-	const sent = { seq: params._seq, text: shown || msg.text, content: params.content };
-	handleChatSendRpcResponse(res, userItemId, sessionKey, sent, msg.queueMode);
-	forActiveSession(sessionKey, () => maybeRefreshFullContextFn?.());
-	return res;
+	const submit = async (): Promise<RpcResponse<ChatSendPayload>> => {
+		// While a run waits for quota the message only joins the queue.
+		if (!sessionStore.getByKey(sessionKey)?.quotaWait.peek()) {
+			setSessionReplying(sessionKey, true);
+			forActiveSession(sessionKey, () => setComposerStopButton(true, sessionKey));
+		}
+		let res: RpcResponse<ChatSendPayload>;
+		try {
+			res = await sendRpc<ChatSendPayload>("chat.send", params, CHAT_SEND_TIMEOUT_MS);
+		} catch {
+			res = { ok: false, error: { code: "UNAVAILABLE", message: t("common:errors.requestFailed") } };
+		}
+		const sent = { seq: params._seq, text: shown || msg.text, content: params.content };
+		const sendAgain = () => {
+			forgetSendErrors(sessionKey);
+			void submit();
+		};
+		handleChatSendRpcResponse(res, userItemId, sessionKey, sent, msg.queueMode, sendAgain);
+		forActiveSession(sessionKey, () => maybeRefreshFullContextFn?.());
+		return res;
+	};
+	return submit();
 }
 
 // ── Main sendChat function ──────────────────────────────────

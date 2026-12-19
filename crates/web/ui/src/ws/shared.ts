@@ -1,6 +1,5 @@
 // ── Shared helpers used across ws/ sub-modules ───────────────
 
-import { clearChatEmptyState } from "../chat-ui";
 import { moveFirstQueuedToTranscript } from "../pages/chat/queue";
 import { transcriptItems } from "../pages/chat/transcript/store";
 import { setSessionActiveRunId } from "../sessions";
@@ -33,7 +32,6 @@ export function updateSessionHistoryIndex(sessionKey: string, messageIndex: numb
 }
 
 export function moveFirstQueuedToChat(): void {
-	clearChatEmptyState();
 	moveFirstQueuedToTranscript(sessionStore.activeSessionKey.value || S.activeSessionKey);
 }
 

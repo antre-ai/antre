@@ -33,7 +33,7 @@ export function handleSandboxPrepare(payload: SandboxPhasePayload): void {
 			removeNode(sandboxPrepareIndicatorEl);
 			sandboxPrepareIndicatorEl = null;
 		}
-		sandboxPrepareIndicatorEl = chatAddMsg("system", t("chat:sandbox.preparing"));
+		sandboxPrepareIndicatorEl = chatAddMsg("busy", t("chat:sandbox.preparing"));
 		return;
 	}
 
@@ -127,7 +127,7 @@ export function handleSandboxImageProvision(payload: SandboxPhasePayload): void 
 	const isChatPage = currentPrefix === "/chats";
 	if (!isChatPage) return;
 	if (payload.phase === "start") {
-		statusNotices.set("provision", chatAddMsg("system", t("chat:sandbox.provisioning")));
+		statusNotices.set("provision", chatAddMsg("busy", t("chat:sandbox.provisioning")));
 	} else if (payload.phase === "done") {
 		removeNode(statusNotices.get("provision"));
 		chatAddMsg("system", t("chat:sandbox.provisioned"));
@@ -143,7 +143,7 @@ export function handleSandboxHostProvision(payload: SandboxPhasePayload): void {
 	if (!isChatPage) return;
 	if (payload.phase === "start") {
 		const msg = t("chat:sandbox.installingHost", { count: payload.count || 0 });
-		statusNotices.set("host", chatAddMsg("system", msg));
+		statusNotices.set("host", chatAddMsg("busy", msg));
 	} else if (payload.phase === "done") {
 		removeNode(statusNotices.get("host"));
 		const parts: string[] = [];
@@ -161,7 +161,7 @@ export function handleBrowserImagePull(payload: SandboxPhasePayload): void {
 	if (!isChatPage) return;
 	const image = payload.image || "browser container";
 	if (payload.phase === "start") {
-		statusNotices.set("browser", chatAddMsg("system", t("chat:sandbox.pullingBrowser", { image })));
+		statusNotices.set("browser", chatAddMsg("busy", t("chat:sandbox.pullingBrowser", { image })));
 	} else if (payload.phase === "done") {
 		removeNode(statusNotices.get("browser"));
 		chatAddMsg("system", t("chat:sandbox.browserReady", { image }));
@@ -271,7 +271,7 @@ export function handleLocalLlmLifecycle(raw: Record<string, unknown>): void {
 		if (lifecycleIndicatorEl) {
 			removeNode(lifecycleIndicatorEl);
 		}
-		lifecycleIndicatorEl = chatAddMsg("system", t("chat:sandbox.loadingModel", { model: modelName }));
+		lifecycleIndicatorEl = chatAddMsg("busy", t("chat:sandbox.loadingModel", { model: modelName }));
 	} else if (payload.state === "loaded") {
 		if (lifecycleIndicatorEl) {
 			removeNode(lifecycleIndicatorEl);

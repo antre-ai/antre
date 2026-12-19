@@ -7,7 +7,7 @@ import { formatDuration } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import * as S from "../../../state";
 import { providerWithAccount } from "../../../stores/account-store";
-import type { ErrorItem } from "./model";
+import type { ErrorAction, ErrorItem } from "./model";
 
 const MINUTE_MS = 60_000;
 const TICK_MS = 1000;
@@ -75,13 +75,28 @@ export function ThreadError({ item }: { item: ErrorItem }) {
 
 interface ErrorLineProps {
 	text: string;
+	details?: string;
+	action?: ErrorAction;
 	itemId?: string;
 }
 
 /** An error that is one sentence: a message refused, a command that failed. */
-export function ErrorLine({ text, itemId }: ErrorLineProps) {
+export function ErrorLine({ text, details, action, itemId }: ErrorLineProps) {
 	return (
-		<Notice compact tone="error" data-item-id={itemId} data-testid="thread-error">
+		<Notice
+			compact
+			tone="error"
+			details={details}
+			actions={
+				action ? (
+					<Button size="sm" onClick={action.run}>
+						{action.label}
+					</Button>
+				) : undefined
+			}
+			data-item-id={itemId}
+			data-testid="thread-error"
+		>
 			{text}
 		</Notice>
 	);

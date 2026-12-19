@@ -7,25 +7,25 @@
 import { effect } from "@preact/signals";
 import { Fragment, render } from "preact";
 import { useLayoutEffect } from "preact/hooks";
-import { isChatAtBottom, scrollChatToBottom, showNewContentIndicator } from "../../../chat-ui";
-import { WorkingStatus } from "../../../components/WorkingStatus";
 import { ModelCard, modelCardAnchors } from "../../../model-viewer/ModelCard";
 import * as S from "../../../state";
+import { approvalsForSession } from "../../../stores/approval-store";
+import { questionsForSession } from "../../../stores/question-store";
 import { sessionStore } from "../../../stores/session-store";
 import { DesignCard, type DesignCardRef, designCardAnchors } from "../canvas/ArtifactCard";
 import { sessionArtifacts } from "../canvas/artifacts";
-import { DelegationTray } from "../DelegationTray";
-import { QuotaWaitStatus } from "../QuotaWaitStatus";
-import { ShellTaskTray } from "../ShellTaskTray";
 import { BackgroundTaskCard } from "./BackgroundTaskCard";
 import { CompactionDivider } from "./CompactionDivider";
+import { isThreadEmpty, shownItems, THREAD_EMPTY_CLASS } from "./empty-state";
 import { GoalTurnMarker } from "./GoalTurnMarker";
-import { AssistantMessage, DomSlot, NoticeMessage, ThinkingIndicator, UserMessage } from "./Messages";
-import type { ToolItem, TranscriptItem } from "./model";
+import { AssistantMessage, DomSlot, NoticeMessage, SessionLoading, UserMessage } from "./Messages";
+import { THINKING_ITEM_ID, type ToolItem, type TranscriptItem } from "./model";
 import { isQuestionItem, QuestionAnswerEntry } from "./QuestionAnswerEntry";
+import { RunStatus } from "./RunStatus";
 import { SubAgentCard } from "./SubAgentCard";
-import { transcriptItems } from "./store";
+import { getItem, transcriptItems } from "./store";
 import { ThreadError } from "./ThreadError";
+import { followNewContent, followThreadSize, noteEndBeforeRender } from "./thread-scroll";
 import { ChapterToc, currentWrapUp, FlowItem, isFlowItem, NextStepBox } from "./tools/session-flow";
 import { ToolCallCard, ToolGroup } from "./tools/ToolCallCard";
 import { PinnedTaskChecklist } from "./tools/tasks";
@@ -67,7 +67,7 @@ function renderItem(item: TranscriptItem, sessionKey: string, isLast: boolean) {
 		case "compaction":
 			return <CompactionDivider key={item.id} item={item} />;
 		case "thinking":
-			return <ThinkingIndicator key={item.id} item={item} />;
+			return item.tone === "loading" ? <SessionLoading key={item.id} item={item} /> : null;
 		case "dom":
 			return <DomSlot key={item.id} item={item} />;
 		default:
@@ -96,43 +96,26 @@ function groupToolRuns(items: TranscriptItem[]): (TranscriptItem | ToolItem[])[]
 	return out;
 }
 
-// Whether the view sat at the bottom just before the latest store change.
-// Measured when the store changes, before the DOM grows, so a large insert
-// (a tool result) still keeps a bottom-anchored view anchored.
-let wasAtBottom = true;
-let stopBottomTracking: (() => void) | null = null;
-
-function trackBottomBeforeRender(): void {
-	stopBottomTracking?.();
-	stopBottomTracking = effect(() => {
-		void transcriptItems.value;
-		wasAtBottom = isChatAtBottom();
-	});
-}
-
-function followNewContent(): void {
-	if (S.chatBatchLoading) return;
-	if (S.autoScrollMode === "always" || wasAtBottom) {
-		scrollChatToBottom(true);
-		return;
-	}
-	showNewContentIndicator();
-}
-
 function cardsAfter(entry: TranscriptItem | ToolItem[], anchors: Map<string, DesignCardRef[]>): DesignCardRef[] {
 	const ids = Array.isArray(entry) ? entry.map((item) => item.id) : [entry.id];
 	return ids.flatMap((id) => anchors.get(id) ?? []);
 }
 
 export function Transcript() {
-	const items = transcriptItems.value;
 	const sessionKey = sessionStore.activeSessionKey.value || S.activeSessionKey;
+	const awaitsUser = questionsForSession(sessionKey).length > 0 || approvalsForSession(sessionKey).length > 0;
+	const items = shownItems(transcriptItems.value, awaitsUser);
+	const thinking = getItem(THINKING_ITEM_ID, "thinking");
 	const lastIndex = lastSettledIndex(items);
 	const entries = sessionArtifacts.value;
 	const anchors = designCardAnchors(items, entries, sessionKey);
 	const modelAnchors = modelCardAnchors(items);
 	const nextStep = currentWrapUp(items);
-	useLayoutEffect(followNewContent, [items]);
+	const isEmpty = isThreadEmpty(items);
+	useLayoutEffect(() => {
+		S.chatMsgBox?.classList.toggle(THREAD_EMPTY_CLASS, isEmpty);
+		followNewContent(transcriptItems.value);
+	}, [transcriptItems.value, isEmpty]);
 	return (
 		<>
 			<ChapterToc />
@@ -161,12 +144,7 @@ export function Transcript() {
 					</Fragment>
 				);
 			})}
-			<div className="thread-status">
-				<WorkingStatus withLabel className="thread-working" />
-				<QuotaWaitStatus />
-				<ShellTaskTray />
-				<DelegationTray />
-			</div>
+			<RunStatus thinking={thinking?.tone === "loading" ? undefined : thinking} />
 			{nextStep && <NextStepBox key={`next-${nextStep.id}`} item={nextStep} sessionKey={sessionKey} current />}
 			<PinnedTaskChecklist />
 		</>
@@ -174,22 +152,30 @@ export function Transcript() {
 }
 
 let mountedRoot: HTMLElement | null = null;
+let stopFollowing: (() => void) | null = null;
 
 /** Render the transcript into a dedicated root inside the scroll container. */
 export function mountTranscript(scrollContainer: HTMLElement): HTMLElement {
 	const root = document.createElement("div");
 	root.id = "transcriptRoot";
-	root.className = "contents";
 	scrollContainer.prepend(root);
-	trackBottomBeforeRender();
+	const stopItems = effect(() => {
+		void transcriptItems.value;
+		noteEndBeforeRender();
+	});
 	render(<Transcript />, root);
+	const stopSize = followThreadSize(scrollContainer, root);
+	stopFollowing = () => {
+		stopItems();
+		stopSize();
+	};
 	mountedRoot = root;
 	return root;
 }
 
 export function unmountTranscript(): void {
-	stopBottomTracking?.();
-	stopBottomTracking = null;
+	stopFollowing?.();
+	stopFollowing = null;
 	if (!mountedRoot) return;
 	render(null, mountedRoot);
 	mountedRoot.remove();

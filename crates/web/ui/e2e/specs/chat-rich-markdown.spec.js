@@ -35,6 +35,23 @@ test.describe("Rich markdown", () => {
 		const diagram = page.locator("#messages .msg.assistant .mermaid-diagram svg");
 		await expect(diagram).toBeVisible({ timeout: 15_000 });
 		await expect(page.locator("#messages .msg.assistant pre.mermaid-source")).toBeHidden();
+
+		// The drawing takes the colours of the app, and follows its theme.
+		const box = diagram.locator(".node rect").first();
+		const fillIn = async (theme) => {
+			await page.evaluate((name) => document.documentElement.setAttribute("data-theme", name), theme);
+			const raised = await page.evaluate(() => {
+				const probe = document.createElement("i");
+				probe.style.color = "var(--raised)";
+				document.body.append(probe);
+				const { color } = getComputedStyle(probe);
+				probe.remove();
+				return color;
+			});
+			await expect.poll(() => box.evaluate((el) => getComputedStyle(el).fill)).toBe(raised);
+			return raised;
+		};
+		expect(await fillIn("light")).not.toBe(await fillIn("dark"));
 		expect(pageErrors).toEqual([]);
 	});
 

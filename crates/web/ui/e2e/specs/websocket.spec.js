@@ -401,7 +401,7 @@ test.describe("WebSocket connection lifecycle", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("final footer shows token speed with slow/fast tones", async ({ page }) => {
+	test("final footer shows token speed in the colour of the line", async ({ page }) => {
 		await page.goto("/chats/main");
 		await waitForWsConnected(page);
 		await clearChatAndWait(page);
@@ -422,8 +422,8 @@ test.describe("WebSocket connection lifecycle", () => {
 			},
 		});
 
-		const slowAssistant = page.locator("#messages .msg.assistant").last();
-		await expect(slowAssistant.locator(".msg-token-speed.msg-token-speed-slow")).toContainText("tok/s");
+		const footer = page.locator("#messages .msg.assistant").last().locator(".msg-model-footer");
+		await expect(footer.getByText("2.00 tok/s", { exact: true })).toBeVisible();
 
 		await expectRpcOk(page, "system-event", {
 			event: "chat",
@@ -441,8 +441,10 @@ test.describe("WebSocket connection lifecycle", () => {
 			},
 		});
 
-		const fastAssistant = page.locator("#messages .msg.assistant").last();
-		await expect(fastAssistant.locator(".msg-token-speed.msg-token-speed-fast")).toContainText("tok/s");
+		const speed = footer.getByText("45.0 tok/s", { exact: true });
+		await expect(speed).toBeVisible();
+		const colours = await speed.evaluate((el) => [el, el.parentElement].map((node) => getComputedStyle(node).color));
+		expect(colours[0]).toBe(colours[1]);
 	});
 
 	test("voice fallback action and warning render for voice final without audio", async ({ page }) => {
@@ -531,7 +533,7 @@ test.describe("WebSocket connection lifecycle", () => {
 		var voiceBtn = assistant.getByRole("button", { name: "Voice it", exact: true });
 		await expect(voiceBtn).toBeVisible();
 		await voiceBtn.click();
-		await expect(assistant.getByTestId("voice-provider")).toContainText("TTS: OpenAI TTS (openai)");
+		await expect(assistant.getByTestId("voice-provider")).toHaveText("Voice by OpenAI TTS");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -908,7 +910,9 @@ test.describe("WebSocket connection lifecycle", () => {
 		});
 
 		await expect(page.locator("#messages .msg.assistant")).toHaveCount(0);
-		await expect(toolCard.locator(".msg-model-footer")).toBeVisible();
+		// The footer of the turn is under the card, with the same row as under a reply.
+		await expect(page.locator("#messages .msg-footer > .msg-model-footer")).toBeVisible();
+		await expect(toolCard.locator(".msg-model-footer")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

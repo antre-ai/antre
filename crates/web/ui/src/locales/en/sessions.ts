@@ -37,6 +37,7 @@ export default {
 		agent: "Agent: {{name}}",
 		running: "Replying",
 		awaitingApproval: "Waiting for your approval",
+		awaitingAnswer: "Waiting for your answer",
 		quotaWait: "Waiting for a provider quota",
 		failedSlot: "Failed",
 		failed: "Failed: {{reason}}",

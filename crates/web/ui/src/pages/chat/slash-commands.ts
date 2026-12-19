@@ -1,6 +1,7 @@
 // ── Slash command UI ─────────────────────────────────────────
 
 import { chatAddMsg, updateCommandInputUI } from "../../chat-ui";
+import { isTouch } from "../../components/ui/viewport";
 import { formatCompact, formatNumber } from "../../format";
 import { COMPACT_TIMEOUT_MS, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
@@ -465,10 +466,9 @@ export function shouldHandleSlashLocally(cmdName: string, args: string): boolean
 	return slashCommands.some((c) => c.name === cmdName);
 }
 
-function commandModeSummary(): string {
-	const execModeLabel = S.sessionExecMode === "sandbox" ? t("chat:slash.sandboxed") : t("chat:slash.host");
-	const promptSymbol = S.sessionExecPromptSymbol || "$";
-	return t("chat:slash.modeSummary", { mode: execModeLabel, prompt: promptSymbol });
+function commandModeText(): string {
+	const where = S.sessionExecMode === "sandbox" ? "chat:slash.commandModeSandbox" : "chat:slash.commandModeHost";
+	return isTouch() ? t(where) : `${t(where)} ${t("chat:slash.commandModeEsc")}`;
 }
 
 function setCommandMode(enabled: boolean): void {
@@ -523,7 +523,7 @@ function findMode(modes: ModePayload[], args: string): ModePayload | null {
 
 function handleModeCommand(cmdArgs: string): void {
 	const args = cmdArgs.trim();
-	const placeholder = chatAddMsg("system", t("chat:slash.loadingModes"));
+	const placeholder = chatAddMsg("busy", t("chat:slash.loadingModes"));
 	sendRpc("modes.list", {}).then((listRes) => {
 		removeNode(placeholder);
 		if (!listRes?.ok) {
@@ -602,7 +602,7 @@ export function formatRollbackTurns(turns: RollbackTurn[]): string {
 function handleRollbackCommand(cmdArgs: string): void {
 	const arg = cmdArgs.trim();
 	if (!arg) {
-		const placeholder = chatAddMsg("system", t("chat:slash.loadingCheckpoints"));
+		const placeholder = chatAddMsg("busy", t("chat:slash.loadingCheckpoints"));
 		sendRpc<{ turns?: RollbackTurn[] }>("checkpoints.turns", { sessionKey: S.activeSessionKey, limit: 10 }).then(
 			(res) => {
 				removeNode(placeholder);
@@ -620,7 +620,7 @@ function handleRollbackCommand(cmdArgs: string): void {
 		chatAddMsg("error", t("chat:slash.rollbackUsage"));
 		return;
 	}
-	const placeholder = chatAddMsg("system", t("chat:slash.restoring", { turn }));
+	const placeholder = chatAddMsg("busy", t("chat:slash.restoring", { turn }));
 	sendRpc<{ restored?: number; errors?: string[] }>("checkpoints.restore", {
 		sessionKey: S.activeSessionKey,
 		turn,
@@ -659,15 +659,16 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	usage: () => runUsageCommand(),
 
 	compact: (args) => {
-		chatAddMsg("system", t("chat:slash.compacting"));
+		const placeholder = chatAddMsg("busy", t("chat:slash.compacting"));
 		sendRpc("chat.compact", { args }, COMPACT_TIMEOUT_MS).then((res) => {
+			removeNode(placeholder);
 			if (res.ok) switchSession(S.activeSessionKey);
 			else chatAddMsg("error", res.error?.message || t("chat:slash.compactFailed"));
 		});
 	},
 
 	context: () => {
-		const placeholder = chatAddMsg("system", t("chat:slash.loadingContext"));
+		const placeholder = chatAddMsg("busy", t("chat:slash.loadingContext"));
 		sendRpc("chat.context", {}).then((res) => {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {
@@ -687,7 +688,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	new: () => switchSession(`session:${crypto.randomUUID()}`),
 
 	reset: () => {
-		chatAddMsg("system", t("chat:slash.resetting"));
+		chatAddMsg("busy", t("chat:slash.resetting"));
 		sendRpc("sessions.reset", { key: S.activeSessionKey }).then((res) => {
 			if (res.ok) switchSession(S.activeSessionKey);
 			else chatAddMsg("error", res.error?.message || t("chat:slash.resetFailed"));
@@ -698,16 +699,16 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 		const normalized = (args || "").toLowerCase();
 		if (normalized === "off" || normalized === "exit") {
 			setCommandMode(false);
-			chatAddMsg("system", t("chat:slash.commandModeOff"), true);
+			chatAddMsg("system", t("chat:slash.commandModeOff"));
 			return;
 		}
 		setCommandMode(true);
-		chatAddMsg("system", t("chat:slash.commandMode", { summary: commandModeSummary() }), true);
+		chatAddMsg("system", commandModeText());
 	},
 
 	insights: (args) => {
 		const days = args.trim() || "30";
-		const placeholder = chatAddMsg("system", t("chat:slash.loadingInsights", { count: days }));
+		const placeholder = chatAddMsg("busy", t("chat:slash.loadingInsights", { count: days }));
 		fetch(`/api/metrics/insights?days=${days}`)
 			.then((resp) => (resp.ok ? resp.json() : Promise.reject(new Error(`HTTP ${resp.status}`))))
 			.then((data: InsightsApiResponse) => {
@@ -757,7 +758,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 
 	fast: (args) => {
 		const arg = args.trim().toLowerCase();
-		const placeholder = chatAddMsg("system", t("chat:slash.fastMode", { arg: arg || t("chat:slash.toggle") }));
+		const placeholder = chatAddMsg("busy", t("chat:slash.fastMode", { arg: arg || t("chat:slash.toggle") }));
 		sendRpc("chat.send_sync", { text: `/fast ${arg}`.trim() }).then((res) => {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {
@@ -768,7 +769,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	},
 
 	fork: (args) => {
-		const placeholder = chatAddMsg("system", t("chat:slash.forking"));
+		const placeholder = chatAddMsg("busy", t("chat:slash.forking"));
 		sendRpc("sessions.fork", { key: S.activeSessionKey, label: args.trim() || undefined }).then((res) => {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {

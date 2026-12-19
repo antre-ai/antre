@@ -1,5 +1,11 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForChatSessionReady, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 
 async function setReplying(page, replying) {
 	await page.evaluate((value) => {
@@ -54,4 +60,47 @@ test.describe("Working status", () => {
 			expect(pageErrors).toEqual([]);
 		});
 	}
+
+	test("the line says what the agent does, and stands alone", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const chat = (payload) =>
+			expectRpcOk(page, "system-event", {
+				event: "chat",
+				payload: { sessionKey: "main", runId: "run-step", ...payload },
+			});
+		const status = page.getByTestId("working-status");
+		await chat({ state: "thinking" });
+		await expect(status).toHaveText(/^Thinking · \d+s$/);
+		await expect(status).toHaveCount(1);
+		await chat({ state: "retrying", error: { type: "rate_limit_exceeded" }, retryAfterMs: 4000 });
+		await expect(status).toContainText("4");
+		await expect(status).toHaveCount(1);
+		await chat({ state: "delta", text: "Here it is" });
+		await expect(status).toHaveText(/^Working · \d+s$/);
+		await chat({ state: "aborted" });
+		await expect(status).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the line and the session list say that the agent waits for an answer", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await setReplying(page, true);
+		const status = page.getByTestId("working-status");
+		await expect(status).toHaveText(/^Working/);
+		const id = "q-working-status";
+		await expectRpcOk(page, "system-event", {
+			event: "questions.requested",
+			payload: { id, sessionKey: "main", kind: "ask", questions: [{ question: "Which one?", options: [] }] },
+		});
+		await expect(status).toHaveText("Waiting for your answer");
+		await expect(status.getByRole("timer")).toHaveCount(0);
+		const row = page.locator('#sessionList .session-item[data-session-key="main"]');
+		await expect(row).toHaveAttribute("data-row-slot", "approval");
+		await expect(row.getByText("Waiting for your answer", { exact: true })).toBeVisible();
+
+		await expectRpcOk(page, "system-event", { event: "questions.resolved", payload: { id, sessionKey: "main" } });
+		await expect(status).toHaveText(/^Working/);
+		await setReplying(page, false);
+		expect(pageErrors).toEqual([]);
+	});
 });

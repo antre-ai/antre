@@ -126,6 +126,9 @@ test.describe("Compaction divider", () => {
 				phase: "done",
 				mode: "deterministic",
 				messageCount: 12,
+				totalTokens: 132_000,
+				contextWindow: 200_000,
+				settingsHint: "Change it in the settings.",
 				boundary: { historyIndex: 12, summary: "live summary", compactedMessages: 12 },
 			},
 		});
@@ -135,6 +138,12 @@ test.describe("Compaction divider", () => {
 		await expect(divider).toHaveAttribute("data-history-index", "12");
 		await divider.getByRole("button").click();
 		await expect(divider.getByText("live summary", { exact: true })).toBeVisible();
+
+		// What the card said is in the divider, and the card is gone.
+		await expect(divider.getByText("Deterministic", { exact: true })).toBeVisible();
+		await expect(divider.getByText("66% of 200K", { exact: true })).toBeVisible();
+		await expect(divider.getByText("Change it in the settings.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Conversation compacted", { exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 });
