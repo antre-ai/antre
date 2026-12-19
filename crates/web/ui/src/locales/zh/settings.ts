@@ -523,6 +523,7 @@ export default {
 		connectHelp: "显示一个代码。在新设备上扫描二维码，或打开登录页面，选择“无需密码连接此设备”并输入代码。",
 		connectButton: "连接设备",
 		cancel: "取消",
+		link: "连接设备的链接",
 		qrLabel: "用于连接新设备的二维码",
 		expiresIn: "过期时间",
 		codeExpired: "代码在被设备使用前已过期。",

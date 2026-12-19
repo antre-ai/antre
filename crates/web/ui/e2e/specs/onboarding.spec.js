@@ -4,12 +4,30 @@ const { mockRpcs } = require("../account-mocks");
 
 const LLM_STEP_HEADING = /^(Add LLMs|Add providers)$/;
 
+function onboardingCard(page) {
+	return page.getByTestId("onboarding-card");
+}
+
+/** The row of a provider, with the form it opens. */
+function providerRow(page, name) {
+	return onboardingCard(page)
+		.getByRole("listitem")
+		.filter({ has: page.getByText(name, { exact: true }) })
+		.first();
+}
+
+async function stepNames(page) {
+	const names = await page.getByRole("list", { name: "Setup steps" }).getByRole("listitem").allInnerTexts();
+	// A step reads "3\nLLM": its number or its check mark, then its name.
+	return names.map((text) => text.trim().split("\n").pop());
+}
+
 function isVisible(locator) {
 	return locator.isVisible().catch(() => false);
 }
 
 async function clickFirstVisibleButton(page, roleQuery) {
-	const buttons = page.locator(".onboarding-card").getByRole("button", roleQuery);
+	const buttons = onboardingCard(page).getByRole("button", roleQuery);
 	const count = await buttons.count();
 	for (let i = 0; i < count; i++) {
 		const button = buttons.nth(i);
@@ -21,7 +39,7 @@ async function clickFirstVisibleButton(page, roleQuery) {
 }
 
 async function waitForOnboardingStepLoaded(page) {
-	await expect(page.locator(".onboarding-card")).toBeVisible();
+	await expect(onboardingCard(page)).toBeVisible();
 	await expect(page.getByText("Loading…")).toHaveCount(0, { timeout: 10_000 });
 	await expect(page.getByText("Scanning OpenClaw installation…", { exact: true })).not.toBeVisible({
 		timeout: 10_000,
@@ -44,7 +62,7 @@ async function waitForOnboardingWsOpen(page) {
 }
 
 async function visibleOnboardingHeadingText(page) {
-	const headings = page.locator(".onboarding-card h2");
+	const headings = onboardingCard(page).getByRole("heading", { level: 2 });
 	const count = await headings.count();
 	for (let i = 0; i < count; i++) {
 		const heading = headings.nth(i);
@@ -120,7 +138,7 @@ async function maybeSkipOpenClawImport(page) {
 	if (!(await isVisible(importHeading))) return false;
 	const headingBefore = await visibleOnboardingHeadingText(page);
 
-	const card = page.locator(".onboarding-card");
+	const card = onboardingCard(page);
 	const skipForNow = card.getByText("Skip for now", { exact: true });
 	const skipButton = card.getByRole("button", { name: "Skip", exact: true });
 	const continueButton = card.getByRole("button", { name: "Continue", exact: true });
@@ -340,17 +358,13 @@ function horizontalOverflowPx(page) {
 	return page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
 }
 
-function firstVisibleOnboardingInputFontSizePx(page) {
-	return page.evaluate(() => {
-		const inputs = Array.from(document.querySelectorAll(".onboarding-card .provider-key-input"));
-		const input = inputs.find((el) => {
-			const rect = el.getBoundingClientRect();
-			const style = window.getComputedStyle(el);
-			return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
-		});
-		if (!input) return 0;
-		return Number.parseFloat(window.getComputedStyle(input).fontSize || "0");
-	});
+/** The font size of each text field on screen; iOS zooms into those under 16px. */
+function onboardingInputFontSizesPx(page) {
+	return onboardingCard(page).evaluate((card) =>
+		Array.from(card.querySelectorAll("input:not([type='checkbox'], [type='radio']), select, textarea"))
+			.filter((field) => field.checkVisibility())
+			.map((field) => Number.parseFloat(window.getComputedStyle(field).fontSize)),
+	);
 }
 
 /**
@@ -397,10 +411,10 @@ test.describe("Onboarding wizard", () => {
 			return;
 		}
 
-		const startedTime = page.locator(".onboarding-card time[data-epoch-ms]").first();
+		const startedTime = onboardingCard(page).locator("time[data-epoch-ms]").first();
 		await expect(startedTime).toBeVisible();
 		await expect.poll(async () => ((await startedTime.textContent()) || "").trim(), { timeout: 10_000 }).not.toBe("");
-		await expect(page.locator(".onboarding-card")).toContainText("Version v");
+		await expect(onboardingCard(page)).toContainText("Version v");
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -411,9 +425,10 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
-		await expect(page.locator(".onboarding-brand-mark")).toBeVisible();
-		await expect(page.locator(".onboarding-brand-tagline")).toHaveText(/Nothing leaves this machine/);
-		const card = page.locator(".onboarding-card");
+		const brand = page.getByTestId("onboarding-brand");
+		await expect(brand.locator("svg")).toBeVisible();
+		await expect(brand.getByText(/Nothing leaves this machine/)).toBeVisible();
+		const card = onboardingCard(page);
 		await expect(card).toBeVisible();
 		const box = await card.boundingBox();
 		expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
@@ -427,18 +442,18 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
-		await expect(page.locator(".onboarding-step-dot").first()).toHaveClass(/active/);
-		const activeStepLabel = (
-			await page.locator(".onboarding-step.active .onboarding-step-label").first().textContent()
-		)?.trim();
-		expect(["Security", "Import", "LLM"]).toContain(activeStepLabel);
+		const steps = page.getByRole("list", { name: "Setup steps" }).getByRole("listitem");
+		await expect(steps.first()).toHaveAttribute("aria-current", "step");
+		await expect(steps.and(page.locator("[aria-current]"))).toHaveCount(1);
+		const [firstStep] = await stepNames(page);
+		expect(["Security", "Import", "LLM"]).toContain(firstStep);
 	});
 
 	test("step indicator orders Import before LLM when import is available", async ({ page }) => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
-		const labels = (await page.locator(".onboarding-step-label").allTextContents()).map((v) => v.trim());
+		const labels = await stepNames(page);
 		const importIdx = labels.indexOf("Import");
 		const llmIdx = labels.indexOf("LLM");
 		if (importIdx === -1 || llmIdx === -1) {
@@ -452,7 +467,7 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
-		const labels = (await page.locator(".onboarding-step-label").allTextContents()).map((value) => value.trim());
+		const labels = await stepNames(page);
 		const remoteAccessIdx = labels.indexOf("Remote");
 		const channelIdx = labels.indexOf("Channel");
 
@@ -534,8 +549,8 @@ test.describe("Onboarding wizard", () => {
 			return;
 		}
 
-		const passkeyCard = page.locator(".backend-card").filter({ hasText: "Passkey" }).first();
-		const passwordCard = page.locator(".backend-card").filter({ hasText: "Password" }).first();
+		const passkeyCard = page.getByRole("radio", { name: /^Passkey/ });
+		const passwordCard = page.getByRole("radio", { name: /^Password/ });
 		await expect(passkeyCard).toBeVisible();
 		await expect(passwordCard).toBeVisible();
 
@@ -562,14 +577,14 @@ test.describe("Onboarding wizard", () => {
 				exact: true,
 			});
 			await expect(authHeading).toBeVisible();
-			await expect(page.locator(".backend-card").filter({ hasText: "Passkey" }).first()).toBeVisible();
-			await expect(page.locator(".backend-card").filter({ hasText: "Password" }).first()).toBeVisible();
+			await expect(page.getByRole("radio", { name: /^Passkey/ })).toBeVisible();
+			await expect(page.getByRole("radio", { name: /^Password/ })).toBeVisible();
 			await expect(page.getByText("Setup code", { exact: true })).toBeVisible();
 			return;
 		}
 
 		if (!identityStep.reached) {
-			const currentHeading = page.locator(".onboarding-card h2").first();
+			const currentHeading = onboardingCard(page).getByRole("heading", { level: 2 }).first();
 			await expect(currentHeading).toBeVisible();
 			const headingText = (await currentHeading.textContent())?.trim() || "";
 			expect(["Add LLMs", "Voice (optional)", "Remote access", "Connect a channel"]).toContain(headingText);
@@ -598,9 +613,9 @@ test.describe("Onboarding wizard", () => {
 		await waitForOnboardingWsOpen(page);
 		expect(await moveToSummaryStep(page)).toBeTruthy();
 
-		const acpRow = page.locator(".rounded-md.border", {
-			has: page.locator(".text-sm.font-medium").filter({ hasText: /^ACP agents$/ }),
-		});
+		const acpRow = onboardingCard(page)
+			.getByRole("listitem")
+			.filter({ has: page.getByText("ACP agents", { exact: true }) });
 		await expect(acpRow).toBeVisible();
 		await expect(acpRow.getByText("ACP: Copilot", { exact: true })).toBeVisible();
 		await expect(acpRow.getByText("ACP: Gemini", { exact: true })).toHaveCount(0);
@@ -636,6 +651,8 @@ test.describe("Onboarding wizard", () => {
 
 	test("voice step waits for a connection that was lost", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		// Answered here at once: the delay below would otherwise also measure how busy the machine is.
+		await mockRpcs(page, { "voice.providers.all": { stt: [], tts: [] } });
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 		await waitForOnboardingWsOpen(page);
@@ -665,7 +682,7 @@ test.describe("Onboarding wizard", () => {
 		await waitForOnboardingWsOpen(page);
 		expect(await moveToLlmStep(page)).toBeTruthy();
 
-		const acpPanel = page.locator(".rounded-md.border").filter({ hasText: "Detected ACP agents" });
+		const acpPanel = page.getByTestId("detected-acp-agents");
 		await expect(acpPanel).toBeVisible();
 		await expect(acpPanel.getByText("ACP: Copilot", { exact: true })).toBeVisible();
 		await expect(acpPanel.getByText("ACP: Gemini", { exact: true })).toHaveCount(0);
@@ -681,12 +698,9 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
-		await expect(page.locator(".onboarding-card")).toBeVisible();
+		await expect(onboardingCard(page)).toBeVisible();
 		await expect.poll(() => horizontalOverflowPx(page), { timeout: 10_000 }).toBeLessThan(2);
-		const initialInputFontSize = await firstVisibleOnboardingInputFontSizePx(page);
-		if (initialInputFontSize > 0) {
-			expect(initialInputFontSize).toBeGreaterThanOrEqual(16);
-		}
+		for (const fontSize of await onboardingInputFontSizesPx(page)) expect(fontSize).toBeGreaterThanOrEqual(16);
 
 		const authHeading = page.getByRole("heading", { name: "Secure your instance", exact: true });
 		if (await authHeading.isVisible().catch(() => false)) {
@@ -703,10 +717,16 @@ test.describe("Onboarding wizard", () => {
 		}
 
 		await expect.poll(() => horizontalOverflowPx(page), { timeout: 10_000 }).toBeLessThan(2);
-		const finalInputFontSize = await firstVisibleOnboardingInputFontSizePx(page);
-		if (finalInputFontSize > 0) {
-			expect(finalInputFontSize).toBeGreaterThanOrEqual(16);
-		}
+		for (const fontSize of await onboardingInputFontSizesPx(page)) expect(fontSize).toBeGreaterThanOrEqual(16);
+
+		// The step with the most fields.
+		expect(await moveToChannelStep(page)).toBeTruthy();
+		await page.getByRole("button", { name: "Matrix", exact: true }).click();
+		await expect(page.getByLabel("Homeserver URL", { exact: true })).toBeVisible();
+		await expect.poll(() => horizontalOverflowPx(page), { timeout: 10_000 }).toBeLessThan(2);
+		const fontSizes = await onboardingInputFontSizesPx(page);
+		expect(fontSizes.length).toBeGreaterThan(5);
+		for (const fontSize of fontSizes) expect(fontSize).toBeGreaterThanOrEqual(16);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -715,7 +735,7 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
-		await expect(page.locator(".onboarding-card")).toBeVisible();
+		await expect(onboardingCard(page)).toBeVisible();
 		await expect(page.getByText("Loading…")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -818,6 +838,7 @@ test.describe("Onboarding wizard", () => {
 
 	test("whatsapp pairing renders SVG QR from channel event", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		const rpc = await mockRpcs(page, { "channels.add": {}, "channels.status": { channels: [] } });
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
@@ -835,75 +856,23 @@ test.describe("Onboarding wizard", () => {
 			await whatsappSelectBtn.click();
 		}
 
-		const accountInput = page.getByPlaceholder("e.g. my-whatsapp");
-		if (!(await isVisible(accountInput))) {
-			test.skip(true, "WhatsApp onboarding option is not available in this run");
-			return;
-		}
-
 		const accountId = "e2e-whatsapp";
+		await page.getByLabel("Account ID (optional)", { exact: true }).fill(accountId);
+		await page.getByRole("button", { name: "Start pairing", exact: true }).click();
+		await expect(page.getByText("Waiting for QR code…", { exact: true })).toBeVisible();
 
-		await page.evaluate(async () => {
-			const onboardingScript = document.querySelector('script[type="module"][src*="js/onboarding-app.js"]');
-			if (!onboardingScript) throw new Error("onboarding-app.js script not found");
-			const appUrl = new URL(onboardingScript.src, window.location.origin).href;
-			const marker = "js/onboarding-app.js";
-			const markerIdx = appUrl.indexOf(marker);
-			if (markerIdx < 0) throw new Error("onboarding-app.js marker not found in script URL");
-			const prefix = appUrl.slice(0, markerIdx);
-			const state = await import(`${prefix}js/state.js`);
-			const wsOpen = typeof WebSocket === "undefined" ? 1 : WebSocket.OPEN;
-			state.setConnected(true);
-			state.setWs({
-				readyState: wsOpen,
-				send(raw) {
-					const req = JSON.parse(raw || "{}");
-					const resolver = state.pending[req.id];
-					if (!resolver) return;
-					if (req.method === "channels.add") {
-						resolver({ ok: true, payload: {} });
-					} else if (req.method === "channels.status") {
-						resolver({ ok: true, payload: { channels: [] } });
-					} else {
-						resolver({ ok: false, error: { message: `unexpected rpc in onboarding test: ${req.method}` } });
-					}
-					delete state.pending[req.id];
-				},
-			});
+		rpc.emit("channel", {
+			kind: "pairing_qr_code",
+			channel_type: "whatsapp",
+			account_id: accountId,
+			qr_data: "2@mock_payload",
+			qr_svg:
+				"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'><rect width='21' height='21' fill='#fff'/><rect x='2' y='2' width='5' height='5' fill='#000'/></svg>",
 		});
 
-		await accountInput.fill(accountId);
-		await page.getByRole("button", { name: "Start pairing", exact: true }).click();
-
-		await page.evaluate(
-			async ({ accountIdArg }) => {
-				const onboardingScript = document.querySelector('script[type="module"][src*="js/onboarding-app.js"]');
-				if (!onboardingScript) throw new Error("onboarding-app.js script not found");
-				const appUrl = new URL(onboardingScript.src, window.location.origin).href;
-				const marker = "js/onboarding-app.js";
-				const markerIdx = appUrl.indexOf(marker);
-				if (markerIdx < 0) throw new Error("onboarding-app.js marker not found in script URL");
-				const prefix = appUrl.slice(0, markerIdx);
-				const events = await import(`${prefix}js/events.js`);
-				const svg =
-					"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'><rect width='21' height='21' fill='#fff'/><rect x='2' y='2' width='5' height='5' fill='#000'/></svg>";
-				const listeners = events.eventListeners.channel || [];
-				listeners.forEach((handler) => {
-					handler({
-						kind: "pairing_qr_code",
-						channel_type: "whatsapp",
-						account_id: accountIdArg,
-						qr_data: "2@mock_payload",
-						qr_svg: svg,
-					});
-				});
-			},
-			{ accountIdArg: accountId },
-		);
-
-		const qrImage = page.locator('img[alt="WhatsApp pairing QR code"]');
+		const qrImage = page.getByRole("img", { name: "WhatsApp pairing QR code", exact: true });
 		await expect(qrImage).toBeVisible();
-		await expect(qrImage).toHaveAttribute("src", /data:image\/svg\+xml;utf8,/);
+		await expect.poll(() => qrImage.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
 		await expect(page.getByText("2@mock_payload")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -924,11 +893,8 @@ test.describe("Onboarding wizard", () => {
 			await whatsappSelectBtn.click();
 		}
 
-		const accountInput = page.getByPlaceholder("e.g. my-whatsapp");
-		if (!(await isVisible(accountInput))) {
-			test.skip(true, "WhatsApp onboarding option is not available in this run");
-			return;
-		}
+		const accountInput = page.getByLabel("Account ID (optional)", { exact: true });
+		await expect(accountInput).toBeVisible();
 
 		const accountId = "e2e-wa-poll";
 
@@ -1091,85 +1057,81 @@ test.describe("Onboarding wizard", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("matrix onboarding renders a real mask icon", async ({ page }) => {
+	test("the channel selector draws the logo of each channel, two on a line", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await page.goto("/onboarding");
-		await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).toMatch(/^\/(?:onboarding|chats\/.+)$/);
-		await page.waitForLoadState("networkidle");
-
-		await page.evaluate(() => {
-			const probe = document.createElement("span");
-			probe.className = "icon icon-xl icon-matrix";
-			probe.id = "matrix-icon-probe";
-			document.body.append(probe);
+		// Every channel, when the server offers some only.
+		await page.addInitScript(() => {
+			let gon;
+			Object.defineProperty(window, "__ANTRE__", {
+				get: () => gon,
+				set: (value) => {
+					gon = {
+						...value,
+						channels_offered: ["telegram", "whatsapp", "msteams", "discord", "slack", "matrix", "nostr", "signal"],
+					};
+				},
+			});
 		});
-
-		const matrixIcon = page.locator("#matrix-icon-probe");
-		await expect(matrixIcon).toBeVisible();
-		await expect
-			.poll(() => {
-				return matrixIcon.evaluate((node) => {
-					const style = window.getComputedStyle(node);
-					return style.maskImage || style.webkitMaskImage || "";
-				});
-			})
-			.not.toBe("none");
-
-		expect(pageErrors).toEqual([]);
-	});
-
-	test("onboarding channel selector styles render a 3-column grid and the nostr icon", async ({ page }) => {
-		const pageErrors = watchPageErrors(page);
-		await page.goto("/onboarding");
-		await page.waitForLoadState("networkidle");
-
 		await page.setViewportSize({ width: 1280, height: 900 });
-		await page.evaluate(() => {
-			const existing = document.getElementById("channel-selector-probe");
-			if (existing) existing.remove();
+		await page.goto("/onboarding");
+		await page.waitForLoadState("networkidle");
+		expect(await moveToChannelStep(page)).toBe(true);
 
-			const selector = document.createElement("div");
-			selector.id = "channel-selector-probe";
-			selector.className = "grid grid-cols-2 gap-3 md:grid-cols-3";
-			const button = document.createElement("button");
-			button.type = "button";
-			button.className = "backend-card w-full min-h-[120px] items-center justify-center gap-4 px-4 py-8 text-center";
-			const icon = document.createElement("span");
-			icon.className = "icon icon-xl icon-nostr";
-			const label = document.createElement("span");
-			label.textContent = "Nostr";
-			button.append(icon, label);
-			selector.append(button);
-			document.body.append(selector);
-		});
-
-		const selector = page.locator("#channel-selector-probe");
-		await expect(selector).toBeVisible();
-
-		await expect
-			.poll(() =>
-				selector.evaluate((node) => {
-					const columns = window.getComputedStyle(node).gridTemplateColumns;
-					return columns.split(" ").filter(Boolean).length;
-				}),
-			)
-			.toBe(3);
-
-		const icon = selector.locator(".icon.icon-nostr");
-		await expect(icon).toBeVisible();
-		await expect
-			.poll(() =>
-				icon.evaluate((node) => {
-					const style = window.getComputedStyle(node);
-					return style.maskImage || style.webkitMaskImage || "";
-				}),
-			)
-			.not.toBe("none");
-
+		const choices = page.getByTestId("channel-type-selector").getByRole("button");
+		await expect(choices).toHaveText([
+			"Telegram",
+			"WhatsApp",
+			"Microsoft Teams",
+			"Discord",
+			"Slack",
+			"Matrix",
+			"Nostr",
+			"Signal",
+		]);
+		const masks = await choices.evaluateAll((buttons) =>
+			buttons.map((button) => {
+				const logo = button.querySelector("[aria-hidden='true']");
+				const style = window.getComputedStyle(logo);
+				return { image: style.maskImage || style.webkitMaskImage, width: logo.getBoundingClientRect().width };
+			}),
+		);
+		for (const mask of masks) {
+			expect(mask.image).toContain("url(");
+			expect(mask.width).toBeGreaterThan(16);
+		}
+		expect(new Set(masks.map((mask) => mask.image)).size).toBe(8);
+		const tops = await choices.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+		expect(tops[0]).toBe(tops[1]);
+		expect(tops[2]).toBeGreaterThan(tops[1]);
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a toast shows in the wizard", async ({ page, context }) => {
+	test("a toast shows in the wizard", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockRpcs(page, { "skills.install": { __error: "This repository does not exist" } });
+		await page.goto("/onboarding");
+		await page.waitForLoadState("networkidle");
+		expect(await moveToLlmStep(page)).toBeTruthy();
+		const skillsHeading = page.getByRole("heading", { name: "Bundled skills", exact: true });
+		await expect
+			.poll(
+				async () => {
+					if (await isVisible(skillsHeading)) return true;
+					await advanceVisibleOnboardingStep(page);
+					return false;
+				},
+				{ timeout: 30_000 },
+			)
+			.toBe(true);
+
+		await page.getByRole("tab", { name: "Repositories", exact: true }).click();
+		await page.getByLabel("Skill repository", { exact: true }).fill("nobody/nothing");
+		await page.getByRole("button", { name: "Install", exact: true }).first().click();
+		await expect(page.getByTestId("toast")).toContainText(/^Failed: /);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the Teams endpoint is copied, and its button says so", async ({ page, context }) => {
 		await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 		const pageErrors = watchPageErrors(page);
 		await page.goto("/onboarding");
@@ -1177,10 +1139,13 @@ test.describe("Onboarding wizard", () => {
 		expect(await moveToChannelStep(page)).toBe(true);
 
 		await page.getByRole("button", { name: "Microsoft Teams", exact: true }).click();
-		await page.locator('input[name="teams_app_id"]').fill("app-1");
+		await page.getByLabel("App ID (Bot ID from Azure)", { exact: true }).fill("app-1");
 		await page.getByRole("button", { name: "Generate endpoint", exact: true }).click();
-		await page.getByRole("button", { name: "Copy", exact: true }).click();
-		await expect(page.getByTestId("toast")).toHaveText("Endpoint copied");
+		const endpoint = page.getByRole("textbox", { name: "Messaging endpoint", exact: true });
+		await expect(endpoint).toHaveValue(/\/api\/channels\/msteams\/app-1\/webhook\?secret=/);
+		await page.getByRole("button", { name: "Copy Messaging endpoint", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Copied!", exact: true })).toBeVisible();
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await endpoint.inputValue());
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -1256,7 +1221,7 @@ test.describe("Onboarding wizard", () => {
 			});
 		});
 
-		const authSelect = page.getByText("Authentication", { exact: true }).locator("xpath=following-sibling::select[1]");
+		const authSelect = page.getByLabel("Authentication", { exact: true });
 		await expect(authSelect).toHaveValue("password");
 		await homeserverInput.fill("https://matrix.example.com");
 		await expect(page.getByLabel("Let Antre own this Matrix account", { exact: true })).toBeChecked();
@@ -1325,10 +1290,7 @@ test.describe("Onboarding wizard", () => {
 		];
 		let matched = false;
 		for (const candidate of candidates) {
-			const row = page
-				.locator(".onboarding-card .rounded-md.border")
-				.filter({ has: page.getByText(candidate.providerName, { exact: true }) })
-				.first();
+			const row = providerRow(page, candidate.providerName);
 			if ((await row.count()) === 0) continue;
 
 			const configureBtn = row.getByRole("button", { name: "Configure", exact: true }).first();
@@ -1425,12 +1387,9 @@ test.describe("Onboarding wizard", () => {
 		await moveToLlmStep(page);
 		await page.getByRole("button", { name: /All providers/ }).click();
 
-		const moonshotRow = page
-			.locator(".onboarding-card .rounded-md.border")
-			.filter({ has: page.getByText("Moonshot", { exact: true }) })
-			.first();
+		const moonshotRow = providerRow(page, "Moonshot");
 		await moonshotRow.getByRole("button", { name: "Configure", exact: true }).click();
-		await moonshotRow.locator('input[type="password"]').fill("sk-test-moonshot");
+		await moonshotRow.getByLabel("API key", { exact: true }).fill("sk-test-moonshot");
 		await moonshotRow.getByRole("button", { name: "Save", exact: true }).click();
 
 		await expect(moonshotRow.getByText("Select preferred models", { exact: true })).toBeVisible();
@@ -1497,53 +1456,30 @@ test.describe("Onboarding wizard", () => {
 		await page.goto("/onboarding");
 		await moveToLlmStep(page);
 
-		const recommendedSection = page
-			.locator(".onboarding-card .flex.flex-col.gap-2")
-			.filter({ has: page.getByText("Recommended", { exact: true }) })
-			.first();
-		await expect(recommendedSection.getByText("Perplexity", { exact: true })).toBeVisible();
+		const recommendedList = page.getByRole("list", { name: "Recommended", exact: true });
+		await expect(recommendedList.getByText("Perplexity", { exact: true })).toBeVisible();
+		await expect(recommendedList.getByText("Together AI", { exact: true })).toHaveCount(0);
 		await expect(page.getByRole("button", { name: /All providers \(1 more\)/ })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("voice needs-key badge uses dedicated pill styling class", async ({ page }) => {
+	test("a voice provider without a key says so in a coloured badge", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		const provider = { id: "whisper", name: "OpenAI Whisper", type: "stt", category: "cloud", enabled: false };
+		await mockRpcs(page, { "voice.providers.all": { stt: [{ ...provider, available: false }], tts: [] } });
 		await page.goto("/onboarding");
 		await page.waitForLoadState("networkidle");
 
-		await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).toMatch(/^\/(?:onboarding|chats\/.+)$/);
-		if (/^\/chats\//.test(new URL(page.url()).pathname)) {
-			expect(pageErrors).toEqual([]);
-			return;
-		}
-
-		const reachedVoice = await moveToVoiceStep(page);
-		if (!reachedVoice) {
-			test.skip(true, "voice step not reachable in this onboarding run");
-			return;
-		}
-
-		const needsKeyBadges = page.locator(".provider-item-badge.needs-key", { hasText: "needs key" });
-		const badgeCount = await needsKeyBadges.count();
-		if (badgeCount === 0) {
-			test.skip(true, "all voice providers already configured");
-			return;
-		}
-
-		const firstBadge = needsKeyBadges.first();
-		await expect(firstBadge).toBeVisible();
-		const styles = await firstBadge.evaluate((el) => {
-			const computed = window.getComputedStyle(el);
-			return {
-				background: computed.backgroundColor,
-				radius: Number.parseFloat(computed.borderTopLeftRadius || "0"),
-			};
+		expect(await moveToVoiceStep(page)).toBe(true);
+		const badge = providerRow(page, "OpenAI Whisper").getByText("needs key", { exact: true }).locator("..");
+		await expect(badge).toBeVisible();
+		const style = await badge.evaluate((node) => {
+			const { backgroundColor, borderTopLeftRadius } = window.getComputedStyle(node);
+			return { background: backgroundColor, radius: Number.parseFloat(borderTopLeftRadius) };
 		});
-		expect(styles.background).not.toBe("transparent");
-		expect(styles.background).not.toBe("rgba(0, 0, 0, 0)");
-		expect(styles.radius).toBeGreaterThan(8);
-
+		expect(style.background).not.toBe("rgba(0, 0, 0, 0)");
+		expect(style.radius).toBeGreaterThan(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -1564,10 +1500,7 @@ test.describe("Onboarding wizard", () => {
 			return;
 		}
 
-		const whisperRow = page
-			.locator(".onboarding-card .rounded-md.border")
-			.filter({ has: page.getByText("OpenAI Whisper", { exact: true }) })
-			.first();
+		const whisperRow = providerRow(page, "OpenAI Whisper");
 		if (!(await isVisible(whisperRow))) {
 			test.skip(true, "OpenAI Whisper row not available in this onboarding run");
 			return;

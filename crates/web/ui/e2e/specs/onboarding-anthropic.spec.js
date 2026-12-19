@@ -55,14 +55,23 @@ async function moveToLlmStep(page) {
 	await expect(llmHeading).toBeVisible({ timeout: 15_000 });
 }
 
+function anthropicProviderRow(page) {
+	return page
+		.getByTestId("onboarding-card")
+		.getByRole("listitem")
+		.filter({ has: page.getByText("Anthropic", { exact: true }) })
+		.filter({ has: page.getByText("API key", { exact: true }) })
+		.first();
+}
+
 async function selectModelAndSave(anthropicRow) {
-	const modelCards = anthropicRow.locator(".model-card");
+	const modelCards = anthropicRow.getByRole("checkbox");
 	await expect(modelCards.first()).toBeVisible({ timeout: 45_000 });
 	await expect.poll(() => modelCards.count(), { timeout: 45_000 }).toBeGreaterThan(0);
 	await modelCards.first().click();
-	await expect(modelCards.first()).toHaveClass(/selected/, { timeout: 5_000 });
+	await expect(modelCards.first()).toBeChecked({ timeout: 5_000 });
 	await anthropicRow.getByRole("button", { name: "Save", exact: true }).click();
-	await expect(anthropicRow.locator(".provider-item-badge.configured")).toBeVisible({ timeout: 45_000 });
+	await expect(anthropicRow.getByText("configured", { exact: true })).toBeVisible({ timeout: 45_000 });
 }
 
 test.describe("Onboarding Anthropic provider", () => {
@@ -87,24 +96,20 @@ test.describe("Onboarding Anthropic provider", () => {
 		await moveToLlmStep(page);
 		await expect(page.getByRole("heading", { name: LLM_STEP_HEADING })).toBeVisible();
 
-		const anthropicRow = page
-			.locator(".onboarding-card .rounded-md.border")
-			.filter({ has: page.getByText("Anthropic", { exact: true }) })
-			.filter({ has: page.getByText("API Key", { exact: true }) })
-			.first();
+		const anthropicRow = anthropicProviderRow(page);
 		await expect(anthropicRow).toBeVisible();
 		await expect(anthropicRow.getByRole("button", { name: "Configure", exact: true })).toBeVisible();
-		await expect(anthropicRow.locator(".provider-item-badge.configured")).toHaveCount(0);
+		await expect(anthropicRow.getByText("configured", { exact: true })).toHaveCount(0);
 
 		await anthropicRow.getByRole("button", { name: "Configure", exact: true }).click();
-		await anthropicRow.locator("input[type='password']").first().fill(ANTHROPIC_API_KEY);
+		await anthropicRow.getByLabel("API key", { exact: true }).fill(ANTHROPIC_API_KEY);
 		await anthropicRow.getByRole("button", { name: "Save", exact: true }).click();
 
 		await expect(anthropicRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
 		await selectModelAndSave(anthropicRow);
 
 		// Successful save + model probe collapses the form and marks provider configured.
-		await expect(anthropicRow.locator(".provider-item-badge.configured")).toBeVisible({ timeout: 45_000 });
+		await expect(anthropicRow.getByText("configured", { exact: true })).toBeVisible({ timeout: 45_000 });
 		await expect(anthropicRow.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
 		await expect(page.getByText("Detected LLM providers", { exact: true })).toBeVisible();
 
@@ -126,11 +131,7 @@ test.describe("Onboarding Anthropic provider", () => {
 		await moveToLlmStep(page);
 		await expect(page.getByRole("heading", { name: LLM_STEP_HEADING })).toBeVisible();
 
-		const anthropicRow = page
-			.locator(".onboarding-card .rounded-md.border")
-			.filter({ has: page.getByText("Anthropic", { exact: true }) })
-			.filter({ has: page.getByText("API Key", { exact: true }) })
-			.first();
+		const anthropicRow = anthropicProviderRow(page);
 		await expect(anthropicRow).toBeVisible();
 
 		// In serial mode, the previous test may have already configured Anthropic.
@@ -138,10 +139,10 @@ test.describe("Onboarding Anthropic provider", () => {
 		const configureBtn = anthropicRow.getByRole("button", { name: "Configure", exact: true });
 		if (await isVisible(configureBtn)) {
 			await configureBtn.click();
-			await anthropicRow.locator("input[type='password']").first().fill(ANTHROPIC_API_KEY);
+			await anthropicRow.getByLabel("API key", { exact: true }).fill(ANTHROPIC_API_KEY);
 			await anthropicRow.getByRole("button", { name: "Save", exact: true }).click();
 			await expect(anthropicRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
-			await expect(anthropicRow.locator(".model-card").first()).toBeVisible({ timeout: 45_000 });
+			await expect(anthropicRow.getByRole("checkbox").first()).toBeVisible({ timeout: 45_000 });
 		}
 
 		await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -150,13 +151,9 @@ test.describe("Onboarding Anthropic provider", () => {
 		await page.getByRole("button", { name: "Back", exact: true }).first().click();
 		await expect(page.getByRole("heading", { name: LLM_STEP_HEADING })).toBeVisible();
 
-		const anthropicRowAfter = page
-			.locator(".onboarding-card .rounded-md.border")
-			.filter({ has: page.getByText("Anthropic", { exact: true }) })
-			.filter({ has: page.getByText("API Key", { exact: true }) })
-			.first();
+		const anthropicRowAfter = anthropicProviderRow(page);
 		await expect(anthropicRowAfter).toBeVisible();
-		await expect(anthropicRowAfter.locator(".provider-item-badge.configured")).toBeVisible({ timeout: 45_000 });
+		await expect(anthropicRowAfter.getByText("configured", { exact: true })).toBeVisible({ timeout: 45_000 });
 		await expect(anthropicRowAfter.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);

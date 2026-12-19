@@ -1,3 +1,5 @@
+import { render } from "preact";
+import { Notice } from "./components/ui/Notice";
 import { mountHosts } from "./hosts";
 import { init as initI18n, t } from "./i18n";
 import { captureLaunchSetupCode } from "./onboarding/launch-setup-code";
@@ -22,24 +24,13 @@ if (!root) {
 }
 
 function showFallbackError(container: HTMLElement): void {
-	// Static error content — no user input involved, safe to set directly.
-	const card = document.createElement("div");
-	card.className = "onboarding-card";
-	const alert = document.createElement("div");
-	alert.setAttribute("role", "alert");
-	alert.className = "alert-error-text whitespace-pre-line";
-	const errorSpan = document.createElement("span");
-	errorSpan.className = "text-state-error font-medium";
-	errorSpan.textContent = t("onboarding:errorPrefix");
-	alert.appendChild(errorSpan);
-	alert.appendChild(
-		document.createTextNode(
-			" Failed to load onboarding UI. Please refresh. If this persists, update your browser and disable conflicting extensions.",
-		),
+	container.className = "onboarding-page";
+	render(
+		<div className="onboarding-card an-type-body">
+			<Notice tone="error">{t("onboarding:loadFailed")}</Notice>
+		</div>,
+		container,
 	);
-	card.appendChild(alert);
-	container.textContent = "";
-	container.appendChild(card);
 }
 
 i18nReady.finally(() => {

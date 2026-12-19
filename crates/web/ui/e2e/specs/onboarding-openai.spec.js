@@ -4,12 +4,32 @@ const { watchPageErrors } = require("../helpers");
 const LLM_STEP_HEADING = /^(Add LLMs|Add providers)$/;
 const OPENAI_API_KEY = process.env.ANTRE_E2E_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "";
 
+function onboardingCard(page) {
+	return page.getByTestId("onboarding-card");
+}
+
+function openaiProviderRow(page) {
+	return onboardingCard(page)
+		.getByRole("listitem")
+		.filter({ has: page.getByText("OpenAI", { exact: true }) })
+		.filter({ has: page.getByText("API key", { exact: true }) })
+		.first();
+}
+
+/** Whether a box scrolls its own content: these lists must grow with the page. */
+function scrollsInside(locator) {
+	return locator.evaluate((box) => {
+		const { overflowY } = window.getComputedStyle(box);
+		return (overflowY === "auto" || overflowY === "scroll") && box.scrollHeight > box.clientHeight;
+	});
+}
+
 function isVisible(locator) {
 	return locator.isVisible().catch(() => false);
 }
 
 async function clickFirstVisibleButton(page, roleQuery) {
-	const buttons = page.locator(".onboarding-card").getByRole("button", roleQuery);
+	const buttons = onboardingCard(page).getByRole("button", roleQuery);
 	const count = await buttons.count();
 	for (let i = 0; i < count; i++) {
 		const button = buttons.nth(i);
@@ -21,7 +41,7 @@ async function clickFirstVisibleButton(page, roleQuery) {
 }
 
 async function waitForOnboardingStepLoaded(page) {
-	await expect(page.locator(".onboarding-card")).toBeVisible();
+	await expect(onboardingCard(page)).toBeVisible();
 	await expect(page.getByText("Loading…")).toHaveCount(0, { timeout: 10_000 });
 }
 
@@ -62,7 +82,7 @@ async function moveToLlmStep(page) {
 		if (await maybeSkipImport(page)) continue;
 		if (await maybeCompleteIdentity(page)) continue;
 
-		const backButton = page.locator(".onboarding-card").getByRole("button", { name: "Back", exact: true }).first();
+		const backButton = onboardingCard(page).getByRole("button", { name: "Back", exact: true }).first();
 		if (await isVisible(backButton)) {
 			await backButton.click();
 			continue;
@@ -95,30 +115,22 @@ test.describe("Onboarding OpenAI provider", () => {
 		await expect(page.getByRole("heading", { name: LLM_STEP_HEADING })).toBeVisible();
 		await expect(page.getByText("Detected LLM providers", { exact: true })).toBeVisible();
 
-		const openaiRow = page
-			.locator(".onboarding-card .rounded-md.border")
-			.filter({ has: page.getByText("OpenAI", { exact: true }) })
-			.filter({ has: page.getByText("API Key", { exact: true }) })
-			.first();
+		const openaiRow = openaiProviderRow(page);
 
 		await expect(openaiRow).toBeVisible();
-		await expect(openaiRow.locator(".provider-item-badge.configured")).toBeVisible();
+		await expect(openaiRow.getByText("configured", { exact: true })).toBeVisible();
 		await expect(openaiRow.getByRole("button", { name: "Choose model", exact: true })).toBeVisible();
-		const providerList = openaiRow.locator(
-			"xpath=ancestor::div[contains(@class,'flex') and contains(@class,'flex-col') and contains(@class,'gap-2')][1]",
-		);
-		await expect(providerList).not.toHaveClass(/overflow-y-auto/);
-		await expect(providerList).not.toHaveClass(/max-h-80/);
+		expect(await scrollsInside(page.getByRole("list", { name: "Recommended", exact: true }))).toBe(false);
 
 		await openaiRow.getByRole("button", { name: "Choose model", exact: true }).click();
 
 		await expect(openaiRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
-		const firstModelCard = openaiRow.locator(".model-card").first();
+		const firstModelCard = openaiRow.getByRole("checkbox").first();
 		await expect(firstModelCard).toBeVisible({ timeout: 45_000 });
 		// Regression guard: keep model list from becoming a nested scroll region.
-		const modelList = firstModelCard.locator("xpath=..");
-		await expect(modelList).not.toHaveClass(/overflow-y-auto/);
-		await expect(modelList).not.toHaveClass(/max-h-56/);
+		expect(await scrollsInside(openaiRow.getByRole("group", { name: "Select preferred models", exact: true }))).toBe(
+			false,
+		);
 		await expect(openaiRow.locator("input[type='password']")).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
@@ -140,25 +152,21 @@ test.describe("Onboarding OpenAI provider", () => {
 		await expect(page.getByRole("heading", { name: LLM_STEP_HEADING })).toBeVisible();
 		await expect(page.getByText("Detected LLM providers", { exact: true })).toBeVisible();
 
-		const openaiRow = page
-			.locator(".onboarding-card .rounded-md.border")
-			.filter({ has: page.getByText("OpenAI", { exact: true }) })
-			.filter({ has: page.getByText("API Key", { exact: true }) })
-			.first();
+		const openaiRow = openaiProviderRow(page);
 
 		await expect(openaiRow).toBeVisible();
 		await openaiRow.getByRole("button", { name: "Choose model", exact: true }).click();
 		await expect(openaiRow.getByText("Select preferred models", { exact: true })).toBeVisible({ timeout: 45_000 });
-		const firstModelCard = openaiRow.locator(".model-card").first();
+		const firstModelCard = openaiRow.getByRole("checkbox").first();
 		await expect(firstModelCard).toBeVisible({ timeout: 45_000 });
-		const selectedModelId = (await firstModelCard.locator(".font-code").first().textContent())?.trim() || "";
+		const selectedModelId = (await firstModelCard.getAttribute("data-value")) || "";
 		expect(selectedModelId).not.toBe("");
 
 		await firstModelCard.evaluate((element) => {
 			element.scrollIntoView({ block: "center", inline: "nearest" });
 		});
 		await firstModelCard.click();
-		await expect(firstModelCard).toHaveClass(/selected/);
+		await expect(firstModelCard).toBeChecked();
 
 		await page.getByRole("button", { name: "Continue", exact: true }).click();
 		await expect(page.getByRole("heading", { name: LLM_STEP_HEADING })).not.toBeVisible({ timeout: 45_000 });
@@ -166,17 +174,13 @@ test.describe("Onboarding OpenAI provider", () => {
 		await page.getByRole("button", { name: "Back", exact: true }).first().click();
 		await expect(page.getByRole("heading", { name: LLM_STEP_HEADING })).toBeVisible();
 
-		const openaiRowAfterContinue = page
-			.locator(".onboarding-card .rounded-md.border")
-			.filter({ has: page.getByText("OpenAI", { exact: true }) })
-			.filter({ has: page.getByText("API Key", { exact: true }) })
-			.first();
+		const openaiRowAfterContinue = openaiProviderRow(page);
 
 		await expect(openaiRowAfterContinue).toBeVisible();
 		await openaiRowAfterContinue.getByRole("button", { name: "Choose model", exact: true }).click();
-		const persistedCard = openaiRowAfterContinue.locator(".model-card").filter({ hasText: selectedModelId }).first();
+		const persistedCard = openaiRowAfterContinue.locator(`[role="checkbox"][data-value="${selectedModelId}"]`);
 		await expect(persistedCard).toBeVisible({ timeout: 45_000 });
-		await expect(persistedCard).toHaveClass(/selected/);
+		await expect(persistedCard).toBeChecked();
 
 		expect(pageErrors).toEqual([]);
 	});

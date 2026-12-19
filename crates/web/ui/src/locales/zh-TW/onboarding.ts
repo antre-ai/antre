@@ -5,6 +5,7 @@ export default {
 		tagline: "你的智慧體，就在家裡。未經你允許，任何資料都不會離開這台機器。",
 	},
 	steps: {
+		label: "設定步驟",
 		security: "安全性",
 		import: "匯入",
 		identity: "身分",
@@ -15,7 +16,7 @@ export default {
 		channel: "頻道",
 		summary: "摘要",
 	},
-	errorPrefix: "錯誤：",
+	loadFailed: "設定精靈未能載入。請重新整理頁面。如果問題持續發生，請更新瀏覽器並停用可能阻擋它的擴充功能。",
 
 	// ── Auth step ────────────────────────────────────────────
 	auth: {
@@ -46,7 +47,6 @@ export default {
 		passwordVaultDescription: "設定密碼並啟用加密保險庫，以保護儲存的機密資料",
 		passwordSetVaultInitialized: "密碼已設定，保險庫已啟用",
 		recoveryKey: "復原金鑰",
-		copyRecoveryFailed: "無法複製。請手動選取並複製金鑰。",
 		recoveryKeyWarning: "請妥善儲存這組復原金鑰。金鑰不會再次顯示；若忘記密碼，需使用此金鑰解鎖保險庫。",
 		skip: "跳過",
 		passwordLabel: "密碼",
@@ -72,9 +72,9 @@ export default {
 	identity: {
 		title: "設定您的身分",
 		description: "介紹一下您自己，並自訂您的 AI 助理。",
-		yourName: "您的名稱 *",
+		yourName: "您的名稱",
 		yourNamePlaceholder: "例如 Alice",
-		agentName: "AI 助理名稱 *",
+		agentName: "AI 助理名稱",
 		agentNamePlaceholder: "例如 Rex",
 		emoji: "表情符號",
 		theme: "主題",
@@ -125,6 +125,7 @@ export default {
 		savingAndValidating: "正在儲存憑證並驗證所選模型……",
 		oauthOpen: "開啟",
 		oauthEnterCode: "並輸入代碼：",
+		callbackUrl: "重新導向 URL",
 		oauthCallbackHint: "如果 localhost 回呼失敗，請在下方貼上重新導向 URL（或 code#state）。",
 		submitting: "正在提交……",
 		submitCallback: "提交回呼",
@@ -173,8 +174,10 @@ export default {
 	// ── Channel step ─────────────────────────────────────────
 	channel: {
 		connectTelegram: "連結 Telegram",
-		step2: "2. 傳送 /newbot 並依照提示操作",
-		step3: "3. 複製機器人權杖並貼到下方",
+		step2: "傳送 /newbot 並依照提示操作",
+		step3: "複製機器人權杖並貼到下方",
+		endpoint: "訊息端點",
+		endpointHint: "請將其貼到機器人設定中。",
 		telegramUsernames: "您的 Telegram 使用者名稱",
 		usernameHint: "每行一個使用者名稱，不需加 @ 符號。這些使用者可以私訊您的機器人。",
 		title: "連接頻道",
@@ -192,6 +195,7 @@ export default {
 		unknownError: "未知錯誤",
 		tabCategories: "類別",
 		tabRepositories: "儲存庫",
+		repository: "技能儲存庫",
 	},
 
 	// ── Summary step ─────────────────────────────────────────

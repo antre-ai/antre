@@ -5,6 +5,7 @@ export default {
 		tagline: "你的智能体，就在家里。未经你允许，任何数据都不会离开这台机器。",
 	},
 	steps: {
+		label: "设置步骤",
 		security: "安全",
 		import: "导入",
 		identity: "身份",
@@ -15,7 +16,7 @@ export default {
 		channel: "频道",
 		summary: "总结",
 	},
-	errorPrefix: "错误：",
+	loadFailed: "设置向导未能加载。请刷新页面。如果问题仍然存在，请更新浏览器并停用可能拦截它的扩展程序。",
 
 	// ── Auth step ────────────────────────────────────────────
 	auth: {
@@ -46,7 +47,6 @@ export default {
 		passwordVaultDescription: "设置密码并启用加密保险库，以保护存储的机密",
 		passwordSetVaultInitialized: "密码已设置，保险库已初始化",
 		recoveryKey: "恢复密钥",
-		copyRecoveryFailed: "无法复制，请手动选择并复制密钥。",
 		recoveryKeyWarning: "请妥善保存此恢复密钥。它不会再次显示。忘记密码时，需要使用它解锁保险库。",
 		skip: "跳过",
 		passwordLabel: "密码",
@@ -72,9 +72,9 @@ export default {
 	identity: {
 		title: "设置你的身份",
 		description: "告诉我们关于你的信息并自定义你的代理。",
-		yourName: "你的名字 *",
+		yourName: "你的名字",
 		yourNamePlaceholder: "例如 小明",
-		agentName: "代理名称 *",
+		agentName: "代理名称",
 		agentNamePlaceholder: "例如 Rex",
 		emoji: "表情",
 		theme: "主题",
@@ -125,6 +125,7 @@ export default {
 		savingAndValidating: "正在保存凭据并验证所选模型……",
 		oauthOpen: "打开",
 		oauthEnterCode: "并输入代码：",
+		callbackUrl: "重定向 URL",
 		oauthCallbackHint: "如果 localhost 回调失败，请在下方粘贴重定向 URL（或 code#state）。",
 		submitting: "正在提交……",
 		submitCallback: "提交回调",
@@ -173,8 +174,10 @@ export default {
 	// ── Channel step ─────────────────────────────────────────
 	channel: {
 		connectTelegram: "连接 Telegram",
-		step2: "2. 发送 /newbot 并按提示操作",
-		step3: "3. 复制机器人令牌并粘贴到下方",
+		step2: "发送 /newbot 并按提示操作",
+		step3: "复制机器人令牌并粘贴到下方",
+		endpoint: "消息端点",
+		endpointHint: "请将其粘贴到机器人配置中。",
 		telegramUsernames: "你的 Telegram 用户名",
 		usernameHint: "每行一个用户名，不带 @ 符号。这些用户可以私信你的机器人。",
 		title: "连接渠道",
@@ -192,6 +195,7 @@ export default {
 		unknownError: "未知错误",
 		tabCategories: "类别",
 		tabRepositories: "仓库",
+		repository: "技能仓库",
 	},
 
 	// ── Summary step ─────────────────────────────────────────

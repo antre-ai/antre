@@ -524,6 +524,7 @@ export default {
 		connectHelp: "顯示一個代碼。在新裝置上掃描 QR 碼，或開啟登入頁面，選擇「無需密碼連接此裝置」並輸入代碼。",
 		connectButton: "連接裝置",
 		cancel: "取消",
+		link: "連接裝置的連結",
 		qrLabel: "用於連接新裝置的 QR 碼",
 		expiresIn: "到期時間",
 		codeExpired: "代碼在被裝置使用前已過期。",

@@ -2,9 +2,14 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { TabBar } from "../components/forms";
+import { AuthCard } from "../auth-card";
+import { Button } from "../components/ui/Button";
+import { Field } from "../components/ui/Field";
+import { Input, TextField } from "../components/ui/Input";
+import { Notice } from "../components/ui/Notice";
+import { Loading } from "../components/ui/States";
+import { TabBar, TabPanel } from "../components/ui/Tabs";
 import { t } from "../i18n";
-import { targetValue } from "../typed-events";
 import { type DeviceView, PairingError, type PairingRequest, POLL_INTERVAL_MS, pairingApi, useCountdown } from "./api";
 import { PairingCodeCard } from "./PairingQr";
 
@@ -96,65 +101,57 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 			.finally(() => setBusy(false));
 	}
 
-	function onModeChange(next: string): void {
-		setMode(next === "show" ? "show" : "enter");
+	function onModeChange(next: Mode): void {
+		setMode(next);
 		setError(null);
 	}
 
 	const nameMissing = device.name.length === 0;
 
 	return (
-		<div className="auth-card" data-testid="pair-this-device">
-			<h1 className="auth-title">{t("login:pairing.title")}</h1>
-			<p className="auth-subtitle">{t("login:pairing.subtitle")}</p>
-			<div className="flex flex-col gap-3">
-				<div>
-					<label htmlFor="pair-device-name" className="text-xs text-ink-muted mb-1 block">
-						{t("login:pairing.deviceName")}
-					</label>
-					<input
-						id="pair-device-name"
-						type="text"
-						className="provider-key-input w-full"
-						value={deviceName}
-						maxLength={64}
-						disabled={request !== null}
-						onInput={(event) => setDeviceName(targetValue(event))}
-					/>
-				</div>
-				<TabBar
-					tabs={[
-						{ id: "enter", label: t("login:pairing.enterTab") },
-						{ id: "show", label: t("login:pairing.showTab") },
-					]}
-					active={mode}
-					onChange={onModeChange}
-				/>
+		<AuthCard title={t("login:pairing.title")} subtitle={t("login:pairing.subtitle")} data-testid="pair-this-device">
+			<TextField
+				id="pair-device-name"
+				label={t("login:pairing.deviceName")}
+				value={deviceName}
+				maxLength={64}
+				disabled={request !== null}
+				onInput={setDeviceName}
+			/>
+			<TabBar<Mode>
+				label={t("login:pairing.title")}
+				idBase="pair"
+				tabs={[
+					{ id: "enter", label: t("login:pairing.enterTab") },
+					{ id: "show", label: t("login:pairing.showTab") },
+				]}
+				active={mode}
+				onChange={onModeChange}
+			/>
+			<TabPanel idBase="pair" tab={mode} className="flex flex-col gap-4">
 				{mode === "enter" ? (
-					<form onSubmit={onRedeem} className="flex flex-col gap-3">
-						<p className="text-xs text-ink-muted">{t("login:pairing.enterHelp")}</p>
-						<label htmlFor="pair-code" className="sr-only">
-							{t("login:pairing.code")}
-						</label>
-						<input
-							id="pair-code"
-							type="text"
-							className="provider-key-input w-full font-code tracking-widest uppercase"
-							value={code}
-							placeholder="XXXX-XXXX"
-							autoComplete="one-time-code"
-							autoCapitalize="characters"
-							spellcheck={false}
-							onInput={(event) => setCode(targetValue(event))}
-							autofocus
-						/>
-						<button type="submit" className="provider-btn w-full" disabled={busy || nameMissing || !code.trim()}>
+					<form onSubmit={onRedeem} className="flex flex-col gap-4">
+						<p className="an-type-small text-ink-muted">{t("login:pairing.enterHelp")}</p>
+						<Field id="pair-code" label={t("login:pairing.code")}>
+							<Input
+								mono
+								className="uppercase"
+								value={code}
+								placeholder="XXXX-XXXX"
+								autoComplete="one-time-code"
+								autoCapitalize="characters"
+								spellcheck={false}
+								onInput={setCode}
+								autofocus
+							/>
+						</Field>
+						<Button type="submit" variant="primary" size="lg" block busy={busy} disabled={nameMissing || !code.trim()}>
 							{busy ? t("login:pairing.connecting") : t("login:pairing.connect")}
-						</button>
+						</Button>
 					</form>
 				) : request ? (
-					<div className="flex flex-col gap-2">
-						<p className="text-xs text-ink-muted">{t("login:pairing.showHelp")}</p>
+					<>
+						<p className="an-type-small text-ink-muted">{t("login:pairing.showHelp")}</p>
 						<PairingCodeCard
 							code={request.code}
 							qrSvg={request.qr_svg}
@@ -162,21 +159,21 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 							qrLabel={t("login:pairing.qrLabel")}
 							expiresLabel={t("login:pairing.expiresIn")}
 						/>
-						<p className="text-xs text-center text-ink-muted">{t("login:pairing.waiting")}</p>
-					</div>
+						<Loading className="justify-center" label={t("login:pairing.waiting")} />
+					</>
 				) : (
-					<div className="flex flex-col gap-3">
-						<p className="text-xs text-ink-muted">{t("login:pairing.showIntro")}</p>
-						<button type="button" className="provider-btn w-full" disabled={busy || nameMissing} onClick={onShowCode}>
+					<>
+						<p className="an-type-small text-ink-muted">{t("login:pairing.showIntro")}</p>
+						<Button variant="primary" size="lg" block busy={busy} disabled={nameMissing} onClick={onShowCode}>
 							{t("login:pairing.showCode")}
-						</button>
-					</div>
+						</Button>
+					</>
 				)}
-				{error ? <p className="auth-error">{error}</p> : null}
-				<button type="button" className="provider-btn provider-btn-secondary w-full" onClick={onBack}>
-					{t("login:pairing.back")}
-				</button>
-			</div>
-		</div>
+			</TabPanel>
+			{error ? <Notice tone="error">{error}</Notice> : null}
+			<Button size="lg" block onClick={onBack}>
+				{t("login:pairing.back")}
+			</Button>
+		</AuthCard>
 	);
 }

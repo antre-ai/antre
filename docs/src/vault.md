@@ -323,9 +323,9 @@ When a password is set during first-time setup, the server returns a
 interstitial screen with:
 
 - A success message ("Password set and vault initialized")
-- The recovery key in a monospace `<code>` block with `select-all` for
-  easy selection
-- A **Copy** button using the Clipboard API
+- The recovery key in a monospace block, whole, whatever the width of the
+  screen
+- A button that copies it, using the Clipboard API
 - A warning that the key will not be shown again
 - A **Continue** button to proceed to the next onboarding step
 

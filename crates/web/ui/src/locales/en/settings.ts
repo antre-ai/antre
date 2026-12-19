@@ -552,6 +552,7 @@ export default {
 			"Shows a code. On the new device, scan the QR code or open the sign-in page, choose \u201cConnect this device without a password\u201d and type the code.",
 		connectButton: "Connect a device",
 		cancel: "Cancel",
+		link: "Link to connect the device",
 		qrLabel: "QR code to connect a new device",
 		expiresIn: "Expires in",
 		codeExpired: "The code expired before a device used it.",

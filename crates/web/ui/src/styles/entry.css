@@ -1,5 +1,5 @@
 @layer components {
-  /* Login */
+  /* Login and pairing */
 
   .auth-page {
     display: flex;
@@ -7,166 +7,63 @@
     justify-content: center;
     width: 100%;
     min-height: 100vh;
-    padding: 1rem;
+    padding: var(--space-4);
     background: var(--ground);
   }
 
   .auth-card {
-    background: var(--raised);
-    border: 1px solid var(--line);
-    border-radius: var(--corner-l);
-    padding: 2rem 2.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
     width: 360px;
     max-width: 90vw;
+    padding: var(--space-8);
+    border: 1px solid var(--line);
+    border-radius: var(--corner-l);
+    background: var(--raised);
     box-shadow: var(--elev-3);
   }
 
-  .auth-title {
-    font-size: 1.5rem;
-    font-weight: 700;
-    text-align: center;
-    margin: 0 0 0.25rem;
-    color: var(--ink-strong);
-  }
-
-  .auth-subtitle { text-align: center; color: var(--ink-muted); font-size: 0.85rem; margin: 0 0 1.25rem; }
-
-  .auth-error {
-    color: var(--state-error);
-    font-size: 0.8rem;
-    margin: 0.5rem 0;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid color-mix(in srgb, var(--state-error) 30%, transparent);
-    border-radius: var(--corner-s);
-    background: color-mix(in srgb, var(--state-error) 8%, transparent);
+  @media (max-width: 480px) {
+    .auth-card { padding: var(--space-6) var(--space-5); }
   }
 
   .auth-divider {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin: 1rem 0;
+    gap: var(--space-3);
     color: var(--ink-muted);
-    font-size: 0.78rem;
+    font-size: 12px;
+    line-height: 16px;
   }
 
   .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
   /* Onboarding */
 
-  .onboarding-steps {
+  /* The page is locked to the height of the window: this box scrolls. */
+  .onboarding-page {
     display: flex;
-    align-items: center;
     justify-content: center;
-    gap: 0;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding: 0 8px;
-  }
-
-  @media (max-width: 640px) {
-    .onboarding-steps { margin-inline: -2px; }
-  }
-
-  .onboarding-steps::-webkit-scrollbar { display: none; }
-
-  .onboarding-step {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-    width: 64px;
-  }
-
-  .onboarding-step.active .onboarding-step-label { color: var(--ink-strong); font-weight: 500; }
-  .onboarding-step.completed .onboarding-step-label { color: var(--lake); }
-
-  .onboarding-step-dot {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.75rem;
-    font-weight: 600;
-    border: 2px solid var(--line);
-    color: var(--ink-muted);
-    background: var(--raised);
-    transition: all 0.2s;
-  }
-
-  .onboarding-step-dot.active { border-color: var(--lake); color: var(--lake); background: var(--lake-wash); }
-  .onboarding-step-dot.completed { border-color: var(--lake); background: var(--lake); color: var(--on-lake); }
-
-  .onboarding-step-line {
-    width: 32px;
-    height: 2px;
-    background: var(--line);
-    flex-shrink: 0;
-    margin: 0 4px;
-    margin-bottom: 20px;
-    transition: background 0.2s;
-  }
-
-  .onboarding-step-line.completed { background: var(--lake); }
-
-  .onboarding-card {
+    align-items: flex-start;
     width: 100%;
-    max-width: min(520px, calc(100vw - 2rem));
-    box-sizing: border-box;
-    border: 1px solid var(--line);
-    padding: 32px;
-    overflow-x: hidden;
-    overflow-y: visible;
-    animation: msg-in 0.2s ease-out;
-    background: var(--raised);
-    border-radius: var(--corner-xl);
-    box-shadow: var(--elev-2);
-    font-family: var(--font-text);
-  }
-
-  @media (max-width: 640px) {
-    .onboarding-card { max-width: calc(100vw - 1rem); padding: 18px 14px; }
-  }
-
-  @media (max-width: 480px) {
-    .onboarding-card { padding: 16px 12px; }
-  }
-
-  @media (max-width: 640px) {
-    /* Safari on iOS zooms into a field whose text is under 16px. */
-    .onboarding-card .provider-key-input { font-size: 16px; }
-  }
-
-  .onboarding-card h2,
-  .onboarding-card h3 {
-    font-family: var(--font-display);
-    color: var(--ink-strong);
-    letter-spacing: -0.01em;
-  }
-
-  .onboarding-card button, .onboarding-card label { font-family: var(--font-display); }
-
-  @media (max-width: 767px) {
-    /* The 44px floor of touch screens must not shrink what asks to be taller. */
-    .onboarding-card [class*="min-h-"] { min-height: revert-layer; }
+    min-height: 100vh;
+    padding:
+      max(0.75rem, env(safe-area-inset-top))
+      max(0.75rem, env(safe-area-inset-right))
+      max(0.75rem, env(safe-area-inset-bottom))
+      max(0.75rem, env(safe-area-inset-left));
+    overflow: hidden auto;
   }
 
   .onboarding-shell {
-    width: 100%;
-    max-width: 560px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--space-5);
+    width: 100%;
+    max-width: 560px;
     padding-block: var(--space-8) var(--space-6);
-  }
-
-  @media (max-width: 640px) {
-    .onboarding-shell { padding-block: var(--space-4); gap: var(--space-3); }
   }
 
   .onboarding-brand {
@@ -179,36 +76,36 @@
 
   .onboarding-brand-mark { width: 40px; height: 40px; color: var(--ink-strong); }
 
-  @media (max-width: 640px) {
-    .onboarding-brand-mark { width: 32px; height: 32px; }
-  }
-
   .onboarding-brand-dot { fill: var(--lantern); }
 
   .onboarding-brand-tagline {
     max-width: 420px;
     margin: 0;
-    font-family: var(--font-text);
     font-size: 14px;
     line-height: 21px;
     color: var(--ink-muted);
     text-wrap: balance;
   }
 
-  .onboarding-step-label {
-    font-size: 0.68rem;
-    color: var(--ink-muted);
-    line-height: 1.2;
-    text-align: center;
-    white-space: normal;
-    font-family: var(--font-display);
+  .onboarding-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    width: 100%;
+    max-width: 520px;
+    padding: var(--space-8);
+    border: 1px solid var(--line);
+    border-radius: var(--corner-xl);
+    background: var(--raised);
+    box-shadow: var(--elev-2);
+    /* A hidden overflow could still be scrolled sideways by the focus of a field. */
+    overflow-x: clip;
+    animation: msg-in 0.2s ease-out;
   }
-}
 
-/* Outside the layer: what must win over a library part or a vendor sheet. */
-
-/* Onboarding */
-
-@media (max-width: 640px) {
-  .onboarding-card .settings-emoji-field .provider-key-input { font-size: 20px; }
+  @media (max-width: 640px) {
+    .onboarding-shell { gap: var(--space-3); padding-block: var(--space-4); }
+    .onboarding-brand-mark { width: 32px; height: 32px; }
+    .onboarding-card { padding: var(--space-4) var(--space-3); }
+  }
 }

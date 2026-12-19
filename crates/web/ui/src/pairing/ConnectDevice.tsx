@@ -2,6 +2,10 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { Button } from "../components/ui/Button";
+import { CopyField } from "../components/ui/CopyButton";
+import { FormMessage } from "../components/ui/Notice";
+import { Section } from "../components/ui/Page";
 import { useTranslation } from "../i18n";
 import { type DeviceView, type PairingOffer, POLL_INTERVAL_MS, pairingApi, useCountdown } from "./api";
 import { PairingCodeCard } from "./PairingQr";
@@ -64,11 +68,9 @@ export function ConnectDevice({ onConnected }: ConnectDeviceProps): VNode {
 	}
 
 	return (
-		<div className="flex flex-col gap-2" data-testid="connect-device">
-			<h3 className="text-sm font-medium text-ink-strong">{t("devices.connectTitle")}</h3>
-			<p className="text-xs text-ink-muted max-w-[640px]">{t("devices.connectHelp")}</p>
+		<Section title={t("devices.connectTitle")} hint={t("devices.connectHelp")} data-testid="connect-device">
 			{offer ? (
-				<div className="flex flex-col items-start gap-2">
+				<div className="flex max-w-[480px] flex-col items-center gap-3">
 					<PairingCodeCard
 						code={offer.code}
 						qrSvg={offer.qr_svg}
@@ -76,24 +78,15 @@ export function ConnectDevice({ onConnected }: ConnectDeviceProps): VNode {
 						qrLabel={t("devices.qrLabel")}
 						expiresLabel={t("devices.expiresIn")}
 					/>
-					{offer.link ? <code className="text-xs break-all text-ink-muted">{offer.link}</code> : null}
-					<button type="button" className="provider-btn provider-btn-sm provider-btn-secondary" onClick={cancel}>
-						{t("devices.cancel")}
-					</button>
+					{offer.link ? <CopyField label={t("devices.link")} value={offer.link} /> : null}
+					<Button onClick={cancel}>{t("devices.cancel")}</Button>
 				</div>
 			) : (
-				<div>
-					<button type="button" className="provider-btn provider-btn-sm" disabled={busy} onClick={start}>
-						{t("devices.connectButton")}
-					</button>
-				</div>
+				<Button variant="primary" className="self-start" busy={busy} onClick={start}>
+					{t("devices.connectButton")}
+				</Button>
 			)}
-			{connected ? (
-				<p className="text-xs text-[var(--state-ok,var(--ink))]" role="status">
-					{t("devices.connected", { name: connected.name })}
-				</p>
-			) : null}
-			{error ? <p className="text-xs text-state-error">{error}</p> : null}
-		</div>
+			<FormMessage error={error} success={connected ? t("devices.connected", { name: connected.name }) : null} />
+		</Section>
 	);
 }

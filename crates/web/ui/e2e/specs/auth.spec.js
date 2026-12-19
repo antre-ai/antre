@@ -579,7 +579,7 @@ test.describe("Login page", () => {
 		await mockAuthStatus(page);
 
 		await page.goto("/login");
-		await expect(page.locator(".auth-card")).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Antre", exact: true })).toBeVisible();
 
 		// Login page is standalone — no header or sessions panel in the DOM
 		expect(await page.locator("header").count()).toBe(0);
@@ -620,7 +620,7 @@ test.describe("Login page", () => {
 		await mockAuthStatus(page);
 
 		await page.goto("/login");
-		await expect(page.locator(".auth-subtitle")).toContainText("Sign in to continue");
+		await expect(page.getByText("Sign in to continue", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -670,7 +670,7 @@ test.describe("Login page", () => {
 		await expect(page.getByPlaceholder("Enter password")).toBeVisible();
 		await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeVisible();
-		await expect(page.locator(".auth-divider")).toBeVisible();
+		await expect(page.locator("#loginRoot").getByText("or", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -682,7 +682,7 @@ test.describe("Login page", () => {
 
 		await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeVisible();
 		await expect(page.getByPlaceholder("Enter password")).not.toBeVisible();
-		await expect(page.locator(".auth-divider")).not.toBeVisible();
+		await expect(page.locator("#loginRoot").getByText("or", { exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -725,7 +725,7 @@ test.describe("Login page", () => {
 		await page.getByPlaceholder("Enter password").fill("wrong-password");
 		await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
-		await expect(page.locator(".auth-error")).toContainText("Invalid password");
+		await expect(page.getByRole("alert")).toContainText("Invalid password");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -778,7 +778,7 @@ test.describe("Login page", () => {
 		const signInBtn = page.locator('button[type="submit"]');
 		await signInBtn.click();
 
-		const error = page.locator(".auth-error");
+		const error = page.getByRole("alert");
 		await expect(error).toContainText("Wrong password");
 		await expect(error).not.toContainText("retry in");
 		await expect(signInBtn).toBeDisabled();

@@ -5,6 +5,7 @@ export default {
 		tagline: "Your agent, at home. Nothing leaves this machine unless you send it.",
 	},
 	steps: {
+		label: "Setup steps",
 		security: "Security",
 		import: "Import",
 		identity: "Identity",
@@ -15,7 +16,8 @@ export default {
 		channel: "Channel",
 		summary: "Summary",
 	},
-	errorPrefix: "Error:",
+	loadFailed:
+		"The setup assistant did not load. Refresh the page. If it happens again, update your browser and turn off the extensions that could block it.",
 
 	// ── Auth step ────────────────────────────────────────────
 	auth: {
@@ -46,7 +48,6 @@ export default {
 		passwordVaultDescription: "Set a password and enable the encryption vault for stored secrets",
 		passwordSetVaultInitialized: "Password set and vault initialized",
 		recoveryKey: "Recovery key",
-		copyRecoveryFailed: "Could not copy \u2014 please select and copy the key manually.",
 		recoveryKeyWarning:
 			"Save this recovery key in a safe place. It will not be shown again. You need it to unlock the vault if you forget your password.",
 		skip: "Skip",
@@ -73,9 +74,9 @@ export default {
 	identity: {
 		title: "Set up your identity",
 		description: "Tell us about yourself and customise your agent.",
-		yourName: "Your name *",
+		yourName: "Your name",
 		yourNamePlaceholder: "e.g. Alice",
-		agentName: "Agent name *",
+		agentName: "Agent name",
 		agentNamePlaceholder: "e.g. Rex",
 		emoji: "Emoji",
 		theme: "Theme",
@@ -126,6 +127,7 @@ export default {
 		savingAndValidating: "Saving credentials and validating selected models…",
 		oauthOpen: "Open",
 		oauthEnterCode: "and enter code:",
+		callbackUrl: "Redirect URL",
 		oauthCallbackHint: "If localhost callback fails, paste the redirect URL (or code#state) below.",
 		submitting: "Submitting…",
 		submitCallback: "Submit callback",
@@ -176,8 +178,10 @@ export default {
 	// ── Channel step ─────────────────────────────────────────
 	channel: {
 		connectTelegram: "Connect Telegram",
-		step2: "2. Send /newbot and follow the prompts",
-		step3: "3. Copy the bot token and paste it below",
+		step2: "Send /newbot and follow the prompts",
+		step3: "Copy the bot token and paste it below",
+		endpoint: "Messaging endpoint",
+		endpointHint: "Paste it into your bot’s configuration.",
 		telegramUsernames: "Your Telegram username(s)",
 		usernameHint: "One username per line, without the @ sign. These users can DM your bot.",
 		title: "Connect a channel",
@@ -197,6 +201,7 @@ export default {
 		unknownError: "unknown error",
 		tabCategories: "Categories",
 		tabRepositories: "Repositories",
+		repository: "Skill repository",
 	},
 
 	// ── Summary step ─────────────────────────────────────────

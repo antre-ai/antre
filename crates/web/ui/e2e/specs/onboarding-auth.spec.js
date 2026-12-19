@@ -6,7 +6,7 @@ function isVisible(locator) {
 }
 
 async function clickFirstVisibleButton(page, roleQuery) {
-	const buttons = page.locator(".onboarding-card").getByRole("button", roleQuery);
+	const buttons = page.getByTestId("onboarding-card").getByRole("button", roleQuery);
 	const count = await buttons.count();
 	for (let i = 0; i < count; i++) {
 		const button = buttons.nth(i);
@@ -21,7 +21,7 @@ async function detectOnboardingStep(page) {
 	const pathname = new URL(page.url()).pathname;
 	if (/^\/chats\//.test(pathname)) return "chats";
 
-	const currentHeading = page.locator(".onboarding-card h2").first();
+	const currentHeading = page.getByTestId("onboarding-card").getByRole("heading", { level: 2 }).first();
 	if (!(await isVisible(currentHeading))) return "pending";
 	const headingText = ((await currentHeading.textContent()) || "").trim();
 
@@ -79,43 +79,25 @@ async function dismissRecoveryKeyIfShown(page) {
 				{ exact: true },
 			),
 		).toBeVisible();
-		const codeBlock = page.locator(".onboarding-card code");
-		await codeBlock.waitFor({ state: "visible", timeout: 3_000 }).catch(() => {});
-
-		const keyText = ((await codeBlock.textContent()) || "").trim();
+		const keyText = (await page.getByRole("group", { name: "Recovery key", exact: true }).innerText()).trim();
+		expect(keyText).not.toBe("");
 
 		// Stub clipboard so we can assert what gets written without needing
 		// browser clipboard permissions, and verify the copy button feedback.
 		await page.evaluate(() => {
 			window.__recoveryKeyCopied = null;
-			try {
-				Object.defineProperty(navigator.clipboard, "writeText", {
-					configurable: true,
-					value: (text) => {
-						window.__recoveryKeyCopied = text;
-						return Promise.resolve();
-					},
-				});
-			} catch {
-				// clipboard not configurable in this context; skip capture
-			}
+			Object.defineProperty(navigator.clipboard, "writeText", {
+				configurable: true,
+				value: (text) => {
+					window.__recoveryKeyCopied = text;
+					return Promise.resolve();
+				},
+			});
 		});
 
-		const copyBtn = page.getByRole("button", { name: /^Copy/, exact: false });
-		if (await isVisible(copyBtn)) {
-			await copyBtn.click();
-			// Button should briefly show "Copied!" feedback
-			await expect(copyBtn)
-				.toHaveText("Copied!", { timeout: 2_000 })
-				.catch(() => {});
-			// The key text passed to clipboard must match what was displayed
-			if (keyText) {
-				const captured = await page.evaluate(() => window.__recoveryKeyCopied);
-				if (captured !== null) {
-					expect(captured).toBe(keyText);
-				}
-			}
-		}
+		await page.getByRole("button", { name: "Copy Recovery key", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Copied!", exact: true })).toBeVisible();
+		expect(await page.evaluate(() => window.__recoveryKeyCopied)).toBe(keyText);
 
 		if (await clickFirstVisibleButton(page, { name: /^Continue$/ })) return true;
 	}
@@ -136,12 +118,10 @@ async function completePasswordAuthStep(page) {
 		page.getByText("Set a password and enable the encryption vault for stored secrets", { exact: true }),
 	).toBeVisible();
 	await setupCodeInput.fill("123456");
-	await page.locator(".backend-card").filter({ hasText: "Password" }).first().click();
+	await page.getByRole("radio", { name: /^Password/ }).click();
 
-	const inputs = page.locator(".onboarding-card input[type='password']");
-	await expect(inputs).toHaveCount(2);
-	await inputs.first().fill("testpassword1");
-	await inputs.nth(1).fill("testpassword1");
+	await page.getByLabel("Password", { exact: true }).fill("testpassword1");
+	await page.getByLabel("Confirm password", { exact: true }).fill("testpassword1");
 	const setupResponsePromise = page.waitForResponse(
 		(response) => response.url().endsWith("/api/auth/setup") && response.request().method() === "POST",
 	);

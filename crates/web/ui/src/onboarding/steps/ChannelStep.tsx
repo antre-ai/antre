@@ -26,24 +26,40 @@ import {
 	validateChannelFields,
 } from "../../channel-utils";
 import { RichText } from "../../components/RichText";
+import { Button } from "../../components/ui/Button";
+import { Actions } from "../../components/ui/Card";
+import { Checkbox } from "../../components/ui/Checkbox";
+import { CopyField } from "../../components/ui/CopyButton";
+import { ExternalLink } from "../../components/ui/ExternalLink";
+import { Field } from "../../components/ui/Field";
+import { TextField } from "../../components/ui/Input";
+import { Notice } from "../../components/ui/Notice";
+import { SelectField } from "../../components/ui/Select";
+import { Loading } from "../../components/ui/States";
+import { Steps } from "../../components/ui/Steps";
+import { TextAreaField } from "../../components/ui/Textarea";
 import { onEvent } from "../../events";
 import { get as getGon } from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { targetChecked, targetValue } from "../../typed-events";
 import { WsEventName } from "../../types/ws-events";
-import { copyToClipboard } from "../../ui";
-import { ErrorPanel } from "../shared";
+import { ErrorPanel, Step, StepActions } from "../shared";
 import type { ChannelFormProps } from "./channel-forms";
 import {
 	AdvancedConfigPatchField,
 	ChannelStorageNotice,
 	ChannelSuccess,
 	ChannelTypeSelector,
+	ConnectButton,
 	DiscordForm,
+	DmPolicyField,
+	Guide,
+	GuideText,
 	NostrForm,
 	SignalForm,
 	TelegramForm,
+	VERBATIM,
+	VERBATIM_SECRET,
 } from "./channel-forms";
 import {
 	fetchRemoteAccessStatus,
@@ -54,7 +70,6 @@ import {
 
 // ── Matrix form ─────────────────────────────────────────────
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Matrix form has many fields for all auth/policy/encryption combinations
 function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	const [homeserver, setHomeserver] = useState(MATRIX_DEFAULT_HOMESERVER);
 	const [authMode, setAuthMode] = useState("password");
@@ -139,232 +154,167 @@ function MatrixForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		});
 	}
 
+	const usesPassword = authMode === "password";
+
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
-				<span className="font-medium text-ink-strong">{t("channels:matrix.connectTitle")}</span>
-				<span>
-					{t("channels:matrix.stepHomeserverBefore")} <span className="font-code">{MATRIX_DEFAULT_HOMESERVER}</span>{" "}
-					{t("channels:matrix.stepHomeserverAfter")}
-				</span>
-				<span>{t("channels:matrix.stepPassword")}</span>
-				<span>{t("channels:matrix.stepAccountId")}</span>
-			</div>
-			<div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-100 flex flex-col gap-1">
-				<span className="font-medium text-emerald-50">{t("channels:matrix.encryptedNeedsPassword")}</span>
-				<span>{matrixEncryptionGuidance()}</span>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.homeserverLabel")}</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={homeserver}
-					onInput={(e) => setHomeserver(targetValue(e))}
-					placeholder={MATRIX_DEFAULT_HOMESERVER}
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="matrix_homeserver"
-					autoFocus
+		<form onSubmit={onSubmit} className="flex flex-col gap-4">
+			<Guide
+				title={t("channels:matrix.connectTitle")}
+				steps={[
+					<>
+						<GuideText text={t("channels:matrix.stepHomeserverBefore")} />{" "}
+						<span className="font-code">{MATRIX_DEFAULT_HOMESERVER}</span> {t("channels:matrix.stepHomeserverAfter")}
+					</>,
+					<GuideText text={t("channels:matrix.stepPassword")} />,
+					<GuideText text={t("channels:matrix.stepAccountId")} />,
+				]}
+			/>
+			<Notice tone="info" title={t("channels:matrix.encryptedNeedsPassword")}>
+				{matrixEncryptionGuidance()}
+			</Notice>
+			<TextField
+				{...VERBATIM}
+				mono
+				name="matrix_homeserver"
+				label={t("channels:matrix.homeserverLabel")}
+				value={homeserver}
+				onInput={setHomeserver}
+				placeholder={MATRIX_DEFAULT_HOMESERVER}
+				autofocus
+			/>
+			<SelectField
+				label={t("channels:matrix.authLabel")}
+				hint={matrixAuthModeGuidance(authMode)}
+				value={authMode}
+				onChange={(mode) => setAuthMode(normalizeMatrixAuthMode(mode))}
+				options={[
+					{ value: "password", label: t("channels:matrix.authPassword") },
+					{ value: "access_token", label: t("channels:matrix.authAccessToken") },
+				]}
+			/>
+			{usesPassword ? (
+				<Checkbox
+					label={t("channels:matrix.ownAccount")}
+					hint={matrixOwnershipModeGuidance(authMode, ownershipMode)}
+					checked={normalizeMatrixOwnershipMode(ownershipMode) === "antre_owned"}
+					onChange={(owned) => setOwnershipMode(owned ? "antre_owned" : "user_managed")}
 				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.authLabel")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={authMode}
-					onChange={(e) => setAuthMode(normalizeMatrixAuthMode(targetValue(e)))}
-				>
-					<option value="password">{t("channels:matrix.authPassword")}</option>
-					<option value="access_token">{t("channels:matrix.authAccessToken")}</option>
-				</select>
-				<div className="text-xs text-ink-muted mt-1">{matrixAuthModeGuidance(authMode)}</div>
-			</div>
-			{authMode === "password" ? (
-				<label className="flex items-start gap-2 rounded-md border border-line bg-raised-2 p-3">
-					<input
-						type="checkbox"
-						aria-label={t("channels:matrix.ownAccount")}
-						checked={normalizeMatrixOwnershipMode(ownershipMode) === "antre_owned"}
-						onChange={(e) => setOwnershipMode(targetChecked(e) ? "antre_owned" : "user_managed")}
-					/>
-					<span className="flex flex-col gap-1">
-						<span className="text-xs font-medium text-ink-strong">{t("channels:matrix.ownAccount")}</span>
-						<span className="text-xs text-ink-muted">{matrixOwnershipModeGuidance(authMode, ownershipMode)}</span>
-					</span>
-				</label>
 			) : (
-				<div className="text-xs text-ink-muted">{matrixOwnershipModeGuidance(authMode, "user_managed")}</div>
+				<p className="text-small text-ink-muted">{matrixOwnershipModeGuidance(authMode, "user_managed")}</p>
 			)}
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">
-					{authMode === "password" ? t("channels:matrix.userIdRequired") : t("channels:matrix.userIdOptional")}
-				</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={userId}
-					onInput={(e) => setUserId(targetValue(e))}
-					placeholder="@bot:example.com"
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="matrix_user_id"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{matrixCredentialLabel(authMode)}</label>
-				<input
-					type="password"
-					className="provider-key-input w-full"
-					value={credential}
-					onInput={(e) => setCredential(targetValue(e))}
-					placeholder={matrixCredentialPlaceholder(authMode)}
-					autoComplete="new-password"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="matrix_credential"
-				/>
-				<div className="text-xs text-ink-muted mt-1">
-					{authMode === "password" ? (
-						t("channels:matrix.passwordHelp")
-					) : (
-						<>
-							{t("channels:matrix.tokenWhere")}{" "}
-							<span className="font-code">Settings -&gt; Help &amp; About -&gt; Advanced -&gt; Access Token</span>.
-							{t("channels:matrix.tokenNoEncryption")}
-						</>
-					)}{" "}
-					<a href={MATRIX_DOCS_URL} target="_blank" rel="noreferrer" className="text-lake underline">
-						{t("channels:matrix.setupDocs")}
-					</a>
-				</div>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.deviceName")}</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={deviceDisplayName}
-					onInput={(e) => setDeviceDisplayName(targetValue(e))}
-					placeholder="Antre Matrix Bot"
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="matrix_device_display_name"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={dmPolicy}
-					onChange={(e) => setDmPolicy(targetValue(e))}
-				>
-					<option value="allowlist">{t("channels:form.dmAllowlistRecommended")}</option>
-					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.roomPolicy")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={roomPolicy}
-					onChange={(e) => setRoomPolicy(targetValue(e))}
-				>
-					<option value="allowlist">{t("channels:matrix.roomAllowlistOnly")}</option>
-					<option value="open">{t("channels:matrix.roomOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.mentionMode")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={mentionMode}
-					onChange={(e) => setMentionMode(targetValue(e))}
-				>
-					<option value="mention">{t("channels:matrix.mustMention")}</option>
-					<option value="always">{t("channels:form.mentionModeAlways")}</option>
-					<option value="none">{t("channels:matrix.neverInRooms")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.autoJoin")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={autoJoin}
-					onChange={(e) => setAutoJoin(targetValue(e))}
-				>
-					<option value="always">{t("channels:matrix.autoJoinAlways")}</option>
-					<option value="allowlist">{t("channels:matrix.autoJoinAllowlist")}</option>
-					<option value="off">{t("channels:matrix.autoJoinOff")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.unknownDm")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={otpSelfApproval ? "on" : "off"}
-					onChange={(e) => setOtpSelfApproval(targetValue(e) !== "off")}
-				>
-					<option value="on">{t("channels:matrix.pinOn")}</option>
-					<option value="off">{t("channels:matrix.pinOff")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.pinCooldown")}</label>
-				<input
-					type="number"
-					min="1"
-					step="1"
-					className="provider-key-input w-full"
-					value={otpCooldown}
-					onInput={(e) => setOtpCooldown(targetValue(e))}
-					name="matrix_otp_cooldown_secs"
-				/>
-				<div className="text-xs text-ink-muted mt-1">{t("channels:matrix.pinHint")}</div>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.dmAllowlist")}</label>
-				<textarea
-					className="provider-key-input w-full"
-					rows={2}
-					value={userAllowlist}
-					onInput={(e) => setUserAllowlist(targetValue(e))}
-					placeholder="@alice:example.com"
-					style="resize:vertical;font-family:var(--font-text);"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:matrix.roomAllowlist")}</label>
-				<textarea
-					className="provider-key-input w-full"
-					rows={2}
-					value={roomAllowlist}
-					onInput={(e) => setRoomAllowlist(targetValue(e))}
-					placeholder="!room:example.com"
-					style="resize:vertical;font-family:var(--font-text);"
-				/>
-			</div>
+			<TextField
+				{...VERBATIM}
+				mono
+				name="matrix_user_id"
+				label={usesPassword ? t("channels:matrix.userIdRequired") : t("channels:matrix.userIdOptional")}
+				value={userId}
+				onInput={setUserId}
+				placeholder="@bot:example.com"
+			/>
+			<TextField
+				{...VERBATIM_SECRET}
+				type="password"
+				name="matrix_credential"
+				label={matrixCredentialLabel(authMode)}
+				value={credential}
+				onInput={setCredential}
+				placeholder={matrixCredentialPlaceholder(authMode)}
+				hint={
+					<>
+						{usesPassword ? (
+							t("channels:matrix.passwordHelp")
+						) : (
+							<>
+								{t("channels:matrix.tokenWhere")}{" "}
+								<span className="font-code">Settings -&gt; Help &amp; About -&gt; Advanced -&gt; Access Token</span>.{" "}
+								{t("channels:matrix.tokenNoEncryption")}
+							</>
+						)}{" "}
+						<ExternalLink href={MATRIX_DOCS_URL}>{t("channels:matrix.setupDocs")}</ExternalLink>
+					</>
+				}
+			/>
+			<TextField
+				{...VERBATIM}
+				name="matrix_device_display_name"
+				label={t("channels:matrix.deviceName")}
+				value={deviceDisplayName}
+				onInput={setDeviceDisplayName}
+				placeholder="Antre Matrix Bot"
+			/>
+			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} recommended />
+			<SelectField
+				label={t("channels:matrix.roomPolicy")}
+				value={roomPolicy}
+				onChange={setRoomPolicy}
+				options={[
+					{ value: "allowlist", label: t("channels:matrix.roomAllowlistOnly") },
+					{ value: "open", label: t("channels:matrix.roomOpen") },
+					{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
+				]}
+			/>
+			<SelectField
+				label={t("channels:matrix.mentionMode")}
+				value={mentionMode}
+				onChange={setMentionMode}
+				options={[
+					{ value: "mention", label: t("channels:matrix.mustMention") },
+					{ value: "always", label: t("channels:form.mentionModeAlways") },
+					{ value: "none", label: t("channels:matrix.neverInRooms") },
+				]}
+			/>
+			<SelectField
+				label={t("channels:matrix.autoJoin")}
+				value={autoJoin}
+				onChange={setAutoJoin}
+				options={[
+					{ value: "always", label: t("channels:matrix.autoJoinAlways") },
+					{ value: "allowlist", label: t("channels:matrix.autoJoinAllowlist") },
+					{ value: "off", label: t("channels:matrix.autoJoinOff") },
+				]}
+			/>
+			<SelectField
+				label={t("channels:matrix.unknownDm")}
+				value={otpSelfApproval ? "on" : "off"}
+				onChange={(choice) => setOtpSelfApproval(choice !== "off")}
+				options={[
+					{ value: "on", label: t("channels:matrix.pinOn") },
+					{ value: "off", label: t("channels:matrix.pinOff") },
+				]}
+			/>
+			<TextField
+				type="number"
+				min="1"
+				step="1"
+				name="matrix_otp_cooldown_secs"
+				label={t("channels:matrix.pinCooldown")}
+				hint={t("channels:matrix.pinHint")}
+				value={otpCooldown}
+				onInput={setOtpCooldown}
+			/>
+			<TextAreaField
+				label={t("channels:matrix.dmAllowlist")}
+				rows={2}
+				value={userAllowlist}
+				onInput={setUserAllowlist}
+				placeholder="@alice:example.com"
+			/>
+			<TextAreaField
+				label={t("channels:matrix.roomAllowlist")}
+				rows={2}
+				value={roomAllowlist}
+				onInput={setRoomAllowlist}
+				placeholder="!room:example.com"
+			/>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
-			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? t("common:status.connecting") : t("channels:matrix.connect")}
-			</button>
+			<ConnectButton saving={saving}>{t("channels:matrix.connect")}</ConnectButton>
 		</form>
 	);
 }
 
 // ── WhatsApp form ───────────────────────────────────────────
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: WhatsApp pairing handles QR lifecycle, event subscriptions, and polling
 function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	const [accountId, setAccountId] = useState("");
 	const [dmPolicy, setDmPolicy] = useState("allowlist");
@@ -489,86 +439,60 @@ function WhatsAppForm({ onConnected, error, setError }: ChannelFormProps): VNode
 
 	if (pairingStarted) {
 		return (
-			<div className="flex flex-col gap-4 items-center">
+			<div className="flex flex-col items-center gap-4 text-center">
 				{pairingError ? (
 					<ErrorPanel message={pairingError} />
 				) : qrData ? (
-					<div
-						className="rounded-corner-l bg-white p-3"
-						style="width:200px;height:200px;display:flex;align-items:center;justify-content:center;"
-					>
-						{qrSvgUrl ? (
-							<img src={qrSvgUrl} alt={t("channels:whatsapp.qrAlt")} style="width:100%;height:100%;display:block;" />
-						) : (
-							<div className="text-center text-xs text-gray-600">
-								<div style="font-family:monospace;font-size:9px;word-break:break-all;max-height:180px;overflow:hidden;">
-									{qrData.substring(0, 200)}
-								</div>
-							</div>
-						)}
-					</div>
+					qrSvgUrl ? (
+						<img src={qrSvgUrl} alt={t("channels:whatsapp.qrAlt")} className="size-[200px] rounded-corner-m" />
+					) : (
+						<div className="max-h-[180px] w-[200px] overflow-hidden break-all text-code-sm text-ink-muted">
+							{qrData.substring(0, 200)}
+						</div>
+					)
 				) : (
-					<div className="text-sm text-ink-muted">{t("channels:whatsapp.waitingQr")}</div>
+					<Loading label={t("channels:whatsapp.waitingQr")} />
 				)}
-				<div className="text-xs text-ink-muted text-center">{t("channels:whatsapp.scanHint")}</div>
-				<div className="text-xs text-ink-muted text-center italic">{t("channels:whatsapp.onlyNew")}</div>
+				<p className="text-small text-ink">{t("channels:whatsapp.scanHint")}</p>
+				<p className="text-caption text-ink-muted">{t("channels:whatsapp.onlyNew")}</p>
 			</div>
 		);
 	}
 
 	return (
-		<form onSubmit={onStartPairing} className="flex flex-col gap-3">
-			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
-				<span className="font-medium text-ink-strong">{t("channels:whatsapp.linkTitle")}</span>
-				<span>{t("channels:whatsapp.step1")}</span>
-				<span>{t("channels:whatsapp.step2")}</span>
-				<span>{t("channels:whatsapp.step3")}</span>
-				<span className="mt-1 italic">{t("channels:whatsapp.onlyNew")}</span>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:whatsapp.accountIdOptional")}</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={accountId}
-					onInput={(e) => setAccountId(targetValue(e))}
-					placeholder="main"
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="whatsapp_account_id"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={dmPolicy}
-					onChange={(e) => setDmPolicy(targetValue(e))}
-				>
-					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:whatsapp.allowlistOptional")}</label>
-				<textarea
-					className="provider-key-input w-full"
-					rows={2}
-					value={allowlist}
-					onInput={(e) => setAllowlist(targetValue(e))}
-					placeholder={t("channels:whatsapp.allowlistPlaceholder")}
-					style="resize:vertical;font-family:var(--font-text);"
-				/>
-				<div className="text-xs text-ink-muted mt-1">{t("channels:whatsapp.allowlistHint")}</div>
-			</div>
+		<form onSubmit={onStartPairing} className="flex flex-col gap-4">
+			<Guide
+				title={t("channels:whatsapp.linkTitle")}
+				steps={[
+					<GuideText text={t("channels:whatsapp.step1")} />,
+					<GuideText text={t("channels:whatsapp.step2")} />,
+					<GuideText text={t("channels:whatsapp.step3")} />,
+				]}
+			>
+				<p className="mt-2">{t("channels:whatsapp.onlyNew")}</p>
+			</Guide>
+			<TextField
+				{...VERBATIM}
+				name="whatsapp_account_id"
+				label={t("channels:whatsapp.accountIdOptional")}
+				value={accountId}
+				onInput={setAccountId}
+				placeholder="main"
+			/>
+			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} />
+			<TextAreaField
+				label={t("channels:whatsapp.allowlistOptional")}
+				hint={t("channels:whatsapp.allowlistHint")}
+				rows={2}
+				value={allowlist}
+				onInput={setAllowlist}
+				placeholder={t("channels:whatsapp.allowlistPlaceholder")}
+			/>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
-			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? t("channels:whatsapp.starting") : t("channels:whatsapp.startPairing")}
-			</button>
+			<ConnectButton saving={saving} savingLabel={t("channels:whatsapp.starting")}>
+				{t("channels:whatsapp.startPairing")}
+			</ConnectButton>
 		</form>
 	);
 }
@@ -650,230 +574,109 @@ function SlackForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div
-				className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1"
+		<form onSubmit={onSubmit} className="flex flex-col gap-4">
+			<Guide
 				data-testid="slack-setup-guide"
-			>
-				<span className="font-medium text-ink-strong">{t("channels:slack.guideTitle")}</span>
-				<span>
-					<RichText
-						text={t("channels:slack.guide1")}
-						tags={{
-							link: (children, key) => (
-								<a
-									key={key}
-									href="https://api.slack.com/apps"
-									target="_blank"
-									rel="noopener"
-									className="text-lake underline"
-								>
-									{children}
-								</a>
-							),
-						}}
-					/>
-				</span>
-				<span>
-					<RichText
-						text={t("channels:slack.guide2")}
-						tags={{
-							code: (children, key) => (
-								<code key={key} className="text-lake">
-									{children}
-								</code>
-							),
-						}}
-					/>
-				</span>
-				<span>
-					<RichText
-						text={t("channels:slack.guide3")}
-						tags={{
-							code: (children, key) => (
-								<code key={key} className="text-lake">
-									{children}
-								</code>
-							),
-						}}
-					/>
-				</span>
-				<span>
-					<RichText
-						text={t("channels:slack.guide4")}
-						tags={{
-							code: (children, key) => (
-								<code key={key} className="text-lake">
-									{children}
-								</code>
-							),
-						}}
-					/>
-				</span>
-				<span>{t("channels:slack.guide5")}</span>
-				<span>
-					<RichText
-						text={t("channels:slack.guide6")}
-						tags={{
-							code: (children, key) => (
-								<code key={key} className="text-lake">
-									{children}
-								</code>
-							),
-						}}
-					/>
-				</span>
-				<span>
-					<RichText
-						text={t("channels:slack.guide7")}
-						tags={{
-							code: (children, key) => (
-								<code key={key} className="text-lake">
-									{children}
-								</code>
-							),
-						}}
-					/>
-				</span>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.accountId")}</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={accountId}
-					onInput={(e) => setAccountId(targetValue(e))}
-					placeholder={t("channels:slack.accountIdPlaceholder")}
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="slack_account_id"
-					autoFocus
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.botToken")}</label>
-				<input
-					type="password"
-					className="provider-key-input w-full"
-					value={botToken}
-					onInput={(e) => setBotToken(targetValue(e))}
-					placeholder="xoxb-..."
-					autoComplete="new-password"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="slack_bot_token"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.connectionMode")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={connectionMode}
-					onChange={(e) => setConnectionMode(targetValue(e))}
-				>
-					<option value="socket_mode">{t("channels:slack.socketMode")}</option>
-					<option value="events_api">{t("channels:slack.eventsApi")}</option>
-				</select>
-			</div>
+				title={t("channels:slack.guideTitle")}
+				steps={[
+					<GuideText text={t("channels:slack.guide1")} href="https://api.slack.com/apps" />,
+					<GuideText text={t("channels:slack.guide2")} />,
+					<GuideText text={t("channels:slack.guide3")} />,
+					<GuideText text={t("channels:slack.guide4")} />,
+					<GuideText text={t("channels:slack.guide5")} />,
+					<GuideText text={t("channels:slack.guide6")} />,
+					<GuideText text={t("channels:slack.guide7")} />,
+				]}
+			/>
+			<TextField
+				{...VERBATIM}
+				name="slack_account_id"
+				label={t("channels:form.accountId")}
+				value={accountId}
+				onInput={setAccountId}
+				placeholder={t("channels:slack.accountIdPlaceholder")}
+				autofocus
+			/>
+			<TextField
+				{...VERBATIM_SECRET}
+				type="password"
+				mono
+				name="slack_bot_token"
+				label={t("channels:slack.botToken")}
+				value={botToken}
+				onInput={setBotToken}
+				placeholder="xoxb-..."
+			/>
+			<SelectField
+				label={t("channels:slack.connectionMode")}
+				value={connectionMode}
+				onChange={setConnectionMode}
+				options={[
+					{ value: "socket_mode", label: t("channels:slack.socketMode") },
+					{ value: "events_api", label: t("channels:slack.eventsApi") },
+				]}
+			/>
 			{connectionMode === "socket_mode" && (
-				<div>
-					<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.appToken")}</label>
-					<input
-						type="password"
-						className="provider-key-input w-full"
-						value={appToken}
-						onInput={(e) => setAppToken(targetValue(e))}
-						placeholder="xapp-..."
-						autoComplete="new-password"
-						autoCapitalize="none"
-						autoCorrect="off"
-						spellcheck={false}
-						name="slack_app_token"
-					/>
-				</div>
+				<TextField
+					{...VERBATIM_SECRET}
+					key="app-token"
+					type="password"
+					mono
+					name="slack_app_token"
+					label={t("channels:slack.appToken")}
+					value={appToken}
+					onInput={setAppToken}
+					placeholder="xapp-..."
+				/>
 			)}
 			{connectionMode === "events_api" && (
-				<div>
-					<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.signingSecret")}</label>
-					<input
-						type="password"
-						className="provider-key-input w-full"
-						value={signingSecret}
-						onInput={(e) => setSigningSecret(targetValue(e))}
-						placeholder={t("channels:slack.signingSecretPlaceholder")}
-						autoComplete="new-password"
-						autoCapitalize="none"
-						autoCorrect="off"
-						spellcheck={false}
-						name="slack_signing_secret"
-					/>
-				</div>
+				<TextField
+					{...VERBATIM_SECRET}
+					key="signing-secret"
+					type="password"
+					mono
+					name="slack_signing_secret"
+					label={t("channels:slack.signingSecret")}
+					value={signingSecret}
+					onInput={setSigningSecret}
+					placeholder={t("channels:slack.signingSecretPlaceholder")}
+				/>
 			)}
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.apiBaseUrl")}</label>
-				<input
-					type="url"
-					className="provider-key-input w-full"
-					value={apiBaseUrl}
-					onInput={(e) => setApiBaseUrl(targetValue(e))}
-					placeholder="https://slack.com/api"
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="slack_api_base_url"
-				/>
-				<div className="text-xs text-ink-muted mt-1">{t("channels:slack.apiBaseUrlHint")}</div>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block" htmlFor="onboarding-slack-stream-mode">
-					{t("channels:slack.streaming")}
-				</label>
-				<select
-					id="onboarding-slack-stream-mode"
-					className="provider-key-input w-full cursor-pointer"
-					value={streamMode}
-					onChange={(e) => setStreamMode(targetValue(e))}
-					aria-label={t("channels:slack.streaming")}
-				>
-					<option value="edit_in_place">{t("channels:slack.streamEdit")}</option>
-					<option value="native">{t("channels:slack.streamNative")}</option>
-					<option value="off">{t("channels:slack.streamOff")}</option>
-				</select>
-				<div className="text-xs text-ink-muted mt-1">{t("channels:slack.streamHint")}</div>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={dmPolicy}
-					onChange={(e) => setDmPolicy(targetValue(e))}
-				>
-					<option value="allowlist">{t("channels:form.dmAllowlistRecommended")}</option>
-					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:slack.allowedUsers")}</label>
-				<textarea
-					className="provider-key-input w-full"
-					rows={2}
-					value={allowlist}
-					onInput={(e) => setAllowlist(targetValue(e))}
-					placeholder="slack_username"
-					style="resize:vertical;font-family:var(--font-text);"
-				/>
-				<div className="text-xs text-ink-muted mt-1">{t("channels:slack.allowedUsersHint")}</div>
-			</div>
+			<TextField
+				{...VERBATIM}
+				type="url"
+				mono
+				name="slack_api_base_url"
+				label={t("channels:slack.apiBaseUrl")}
+				hint={t("channels:slack.apiBaseUrlHint")}
+				value={apiBaseUrl}
+				onInput={setApiBaseUrl}
+				placeholder="https://slack.com/api"
+			/>
+			<SelectField
+				id="onboarding-slack-stream-mode"
+				label={t("channels:slack.streaming")}
+				hint={t("channels:slack.streamHint")}
+				value={streamMode}
+				onChange={setStreamMode}
+				options={[
+					{ value: "edit_in_place", label: t("channels:slack.streamEdit") },
+					{ value: "native", label: t("channels:slack.streamNative") },
+					{ value: "off", label: t("channels:slack.streamOff") },
+				]}
+			/>
+			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} recommended />
+			<TextAreaField
+				label={t("channels:slack.allowedUsers")}
+				hint={t("channels:slack.allowedUsersHint")}
+				rows={2}
+				value={allowlist}
+				onInput={setAllowlist}
+				placeholder="slack_username"
+			/>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
-			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? t("common:status.connecting") : t("channels:slack.connect")}
-			</button>
+			<ConnectButton saving={saving}>{t("channels:slack.connect")}</ConnectButton>
 		</form>
 	);
 }
@@ -894,7 +697,7 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		const currentDefault = defaultTeamsBaseUrl();
 		if (baseUrl !== currentDefault) return undefined;
 		Promise.all([
-			fetchRemoteAccessStatus("/api/ngrok/status", "ngrok feature is not enabled in this build."),
+			fetchRemoteAccessStatus("/api/ngrok/status", t("onboarding:remote.ngrokNotBuilt")),
 			fetchRemoteAccessStatus("/api/tailscale/status", t("onboarding:remote.tailscaleNotBuilt")),
 		]).then(([nextNgrokStatus, nextTailscaleStatus]) => {
 			if (cancelled) return;
@@ -927,11 +730,6 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		}
 		setBootstrapEndpoint(endpoint);
 		setError(null);
-	}
-
-	function onCopyEndpoint(): void {
-		if (!bootstrapEndpoint) return;
-		copyToClipboard(bootstrapEndpoint, t("channels:validation.endpointCopiedShort"));
 	}
 
 	function onSubmit(e: Event): void {
@@ -978,157 +776,92 @@ function TeamsForm({ onConnected, error, setError }: ChannelFormProps): VNode {
 		baseUrl === defaultTeamsBaseUrl();
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-3">
+		<form onSubmit={onSubmit} className="flex flex-col gap-4">
 			{isLocalUrl && (
-				<div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs flex flex-col gap-1">
-					<span className="font-medium text-ink-strong">{t("channels:teams.publicUrlRequired")}</span>
-					<span className="text-ink-muted">
-						<RichText text={t("channels:teams.publicUrlHint")} />
-					</span>
-				</div>
+				<Notice tone="warn" title={t("channels:teams.publicUrlRequired")}>
+					<RichText text={t("channels:teams.publicUrlHint")} />
+				</Notice>
 			)}
-			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-2">
-				<span className="font-medium text-ink-strong">{t("channels:teams.guideTitle")}</span>
-				<span className="font-medium text-ink-strong text-[10px] opacity-70">{t("channels:teams.optionA")}</span>
-				<span>
-					<RichText
-						text={t("channels:teams.a1")}
-						tags={{
-							link: (children, key) => (
-								<a
-									key={key}
-									href="https://dev.teams.microsoft.com/bots"
-									target="_blank"
-									rel="noopener"
-									className="text-lake underline"
-								>
-									{children}
-								</a>
-							),
-						}}
+			<Notice tone="neutral" title={t("channels:teams.guideTitle")}>
+				<div className="flex flex-col gap-2">
+					<div className="text-label text-ink-strong">{t("channels:teams.optionA")}</div>
+					<Steps
+						steps={[
+							<GuideText text={t("channels:teams.a1")} href="https://dev.teams.microsoft.com/bots" />,
+							<GuideText text={t("channels:teams.a2")} />,
+							<GuideText text={t("channels:teams.a3")} />,
+							<GuideText text={t("channels:teams.a4")} />,
+						]}
 					/>
-				</span>
-				<span>
-					<RichText text={t("channels:teams.a2")} />
-				</span>
-				<span>
-					<RichText text={t("channels:teams.a3")} />
-				</span>
-				<span>
-					<RichText text={t("channels:teams.a4")} />
-				</span>
-				<span className="font-medium text-ink-strong text-[10px] opacity-70 mt-1">{t("channels:teams.optionB")}</span>
-				<span>
-					<RichText
-						text={t("channels:teams.b1")}
-						tags={{
-							link: (children, key) => (
-								<a
-									key={key}
-									href="https://portal.azure.com/#create/Microsoft.AzureBot"
-									target="_blank"
-									rel="noopener"
-									className="text-lake underline"
-								>
-									{children}
-								</a>
-							),
-						}}
+					<div className="text-label text-ink-strong">{t("channels:teams.optionB")}</div>
+					<Steps
+						steps={[
+							<GuideText text={t("channels:teams.b1")} href="https://portal.azure.com/#create/Microsoft.AzureBot" />,
+							<GuideText text={t("channels:teams.b2")} />,
+							<GuideText text={t("channels:teams.b3")} />,
+						]}
 					/>
-				</span>
-				<span>
-					<RichText text={t("channels:teams.b2")} />
-				</span>
-				<span>
-					<RichText text={t("channels:teams.b3")} />
-				</span>
-				<span className="mt-1">
-					<RichText text={t("channels:teams.afterCreate")} />
-				</span>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:teams.appId")}</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={appId}
-					onInput={(e) => setAppId(targetValue(e))}
-					placeholder={t("channels:teams.appIdPlaceholder")}
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="teams_app_id"
-					autoFocus
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:teams.appPassword")}</label>
-				<input
-					type="password"
-					className="provider-key-input w-full"
-					value={appPassword}
-					onInput={(e) => setAppPassword(targetValue(e))}
-					placeholder={t("channels:teams.clientSecretPlaceholder")}
-					autoComplete="new-password"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="teams_app_password"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">
-					{t("channels:teams.webhookSecret")}{" "}
-					<span className="opacity-60">{t("channels:teams.webhookSecretHint")}</span>
-				</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={webhookSecret}
-					onInput={(e) => setWebhookSecret(targetValue(e))}
-					placeholder={t("channels:teams.autoGenerate")}
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">
-					{t("channels:teams.publicBaseUrl")}{" "}
-					<span className="opacity-60">{t("channels:teams.publicBaseUrlHint")}</span>
-				</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={baseUrl}
-					onInput={(e) => setBaseUrl(targetValue(e))}
-					placeholder="https://bot.example.com"
-				/>
-				{isLocalUrl && <div className="text-[10px] text-amber-600 mt-1">{t("channels:teams.localAddress")}</div>}
-			</div>
-			<div className="flex gap-2">
-				<button type="button" className="provider-btn provider-btn-sm provider-btn-secondary" onClick={onBootstrap}>
-					{t("channels:teams.generateEndpoint")}
-				</button>
-				{bootstrapEndpoint && (
-					<button
-						type="button"
-						className="provider-btn provider-btn-sm provider-btn-secondary"
-						onClick={onCopyEndpoint}
-					>
-						{t("common:actions.copy")}
-					</button>
-				)}
-			</div>
-			{bootstrapEndpoint && (
-				<div className="rounded-md border border-line bg-raised-2 p-2">
-					<div className="text-xs text-ink-muted mb-1">{t("channels:teams.endpointHint")}</div>
-					<code className="text-xs block break-all select-all">{bootstrapEndpoint}</code>
+					<div>
+						<RichText text={t("channels:teams.afterCreate")} />
+					</div>
 				</div>
+			</Notice>
+			<TextField
+				{...VERBATIM}
+				mono
+				name="teams_app_id"
+				label={t("channels:teams.appId")}
+				value={appId}
+				onInput={setAppId}
+				placeholder={t("channels:teams.appIdPlaceholder")}
+				autofocus
+			/>
+			<TextField
+				{...VERBATIM_SECRET}
+				type="password"
+				mono
+				name="teams_app_password"
+				label={t("channels:teams.appPassword")}
+				value={appPassword}
+				onInput={setAppPassword}
+				placeholder={t("channels:teams.clientSecretPlaceholder")}
+			/>
+			<TextField
+				mono
+				label={
+					<>
+						{t("channels:teams.webhookSecret")}{" "}
+						<span className="text-ink-muted">{t("channels:teams.webhookSecretHint")}</span>
+					</>
+				}
+				value={webhookSecret}
+				onInput={setWebhookSecret}
+				placeholder={t("channels:teams.autoGenerate")}
+			/>
+			<TextField
+				mono
+				label={
+					<>
+						{t("channels:teams.publicBaseUrl")}{" "}
+						<span className="text-ink-muted">{t("channels:teams.publicBaseUrlHint")}</span>
+					</>
+				}
+				hint={isLocalUrl ? <span className="text-state-warn">{t("channels:teams.localAddress")}</span> : undefined}
+				value={baseUrl}
+				onInput={setBaseUrl}
+				placeholder="https://bot.example.com"
+			/>
+			<Actions>
+				<Button onClick={onBootstrap}>{t("channels:teams.generateEndpoint")}</Button>
+			</Actions>
+			{bootstrapEndpoint && (
+				<Field label={t("onboarding:channel.endpoint")} hint={t("onboarding:channel.endpointHint")}>
+					<CopyField label={t("onboarding:channel.endpoint")} value={bootstrapEndpoint} />
+				</Field>
 			)}
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
-			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? t("common:status.connecting") : t("channels:teams.connect")}
-			</button>
+			<ConnectButton saving={saving}>{t("channels:teams.connect")}</ConnectButton>
 		</form>
 	);
 }
@@ -1177,9 +910,7 @@ export function ChannelStep({ onNext, onBack }: { onNext: () => void; onBack: ()
 	const showBackSelector = phase === "form" && !singleType;
 
 	return (
-		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:channel.title")}</h2>
-			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:channel.description")}</p>
+		<Step title={t("onboarding:channel.title")} description={t("onboarding:channel.description")}>
 			<ChannelStorageNotice />
 			{phase === "select" && <ChannelTypeSelector onSelect={onSelectType} offered={offered} />}
 			{phase === "form" && selectedType === "telegram" && (
@@ -1209,27 +940,13 @@ export function ChannelStep({ onNext, onBack }: { onNext: () => void; onBack: ()
 			{phase === "success" && connectedType && (
 				<ChannelSuccess channelName={connectedName} channelType={connectedType} onAnother={onAnother} />
 			)}
-			<div className="flex flex-wrap items-center gap-3 mt-1">
-				<button
-					type="button"
-					className="provider-btn provider-btn-secondary"
-					onClick={showBackSelector ? () => setPhase("select") : onBack}
-				>
-					{t("common:actions.back")}
-				</button>
+			<StepActions onBack={showBackSelector ? () => setPhase("select") : onBack} onSkip={onNext}>
 				{phase === "success" && (
-					<button type="button" className="provider-btn" onClick={onNext}>
+					<Button variant="primary" size="lg" onClick={onNext}>
 						{t("common:actions.continue")}
-					</button>
+					</Button>
 				)}
-				<button
-					type="button"
-					className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
-					onClick={onNext}
-				>
-					{t("common:actions.skip")}
-				</button>
-			</div>
-		</div>
+			</StepActions>
+		</Step>
 	);
 }

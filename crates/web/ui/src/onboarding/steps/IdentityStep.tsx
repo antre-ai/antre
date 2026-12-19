@@ -2,19 +2,23 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { EmojiPicker } from "../../emoji-picker";
+import { Button } from "../../components/ui/Button";
+import { EmojiField } from "../../components/ui/EmojiField";
+import { TextField } from "../../components/ui/Input";
 import { get as getGon, refresh as refreshGon } from "../../gon";
 import { t } from "../../i18n";
 import { updateIdentity, validateIdentityFields } from "../../identity-utils";
-import { targetValue } from "../../typed-events";
-import { detectBrowserTimezone, ErrorPanel } from "../shared";
+import { detectBrowserTimezone, ErrorPanel, Step, StepActions } from "../shared";
 import type { IdentityInfo } from "../types";
+
+/** The agent's own emoji until the user picks one. */
+const DEFAULT_EMOJI = "\u{1f916}";
 
 export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: (() => void) | null }): VNode {
 	const identityData = (getGon("identity") as IdentityInfo) || {};
 	const [userName, setUserName] = useState(identityData.user_name || "");
 	const [name, setName] = useState(identityData.name || "Antre");
-	const [emoji, setEmoji] = useState(identityData.emoji || "\u{1f916}");
+	const [emoji, setEmoji] = useState(identityData.emoji || DEFAULT_EMOJI);
 	const [theme, setTheme] = useState(identityData.theme || "");
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -26,7 +30,7 @@ export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			const refreshed = (getGon("identity") as IdentityInfo) || {};
 			if (refreshed.user_name) setUserName((prev: string) => prev || refreshed.user_name || "");
 			if (refreshed.name) setName((prev: string) => (prev && prev !== "Antre" ? prev : refreshed.name || ""));
-			if (refreshed.emoji) setEmoji((prev: string) => (prev && prev !== "\u{1f916}" ? prev : refreshed.emoji || ""));
+			if (refreshed.emoji) setEmoji((prev: string) => (prev && prev !== DEFAULT_EMOJI ? prev : refreshed.emoji || ""));
 			if (refreshed.theme) setTheme((prev: string) => prev || refreshed.theme || "");
 		});
 		return () => {
@@ -36,6 +40,7 @@ export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 
 	function onSubmit(e: Event): void {
 		e.preventDefault();
+		if (saving) return;
 		const v = validateIdentityFields(name, userName);
 		if (!v.valid) {
 			setError(v.error);
@@ -62,61 +67,39 @@ export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:identity.title")}</h2>
-			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:identity.description")}</p>
-			<form onSubmit={onSubmit} className="flex flex-col gap-4">
-				<div>
-					<div className="text-xs text-ink-muted mb-1">{t("onboarding:identity.yourName")}</div>
-					<input
-						type="text"
-						className="provider-key-input w-full"
-						value={userName}
-						onInput={(e) => setUserName(targetValue(e))}
-						placeholder={t("onboarding:identity.yourNamePlaceholder")}
-						autofocus
+		<Step title={t("onboarding:identity.title")} description={t("onboarding:identity.description")}>
+			<form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+				<TextField
+					label={t("onboarding:identity.yourName")}
+					required
+					value={userName}
+					onInput={setUserName}
+					placeholder={t("onboarding:identity.yourNamePlaceholder")}
+					autofocus
+				/>
+				<div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_120px]">
+					<TextField
+						label={t("onboarding:identity.agentName")}
+						required
+						value={name}
+						onInput={setName}
+						placeholder={t("onboarding:identity.agentNamePlaceholder")}
 					/>
+					<EmojiField label={t("onboarding:identity.emoji")} value={emoji} onChange={setEmoji} />
 				</div>
-				<div className="flex flex-col gap-3">
-					<div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-4">
-						<div className="min-w-0">
-							<div className="text-xs text-ink-muted mb-1">{t("onboarding:identity.agentName")}</div>
-							<input
-								type="text"
-								className="provider-key-input w-full"
-								value={name}
-								onInput={(e) => setName(targetValue(e))}
-								placeholder={t("onboarding:identity.agentNamePlaceholder")}
-							/>
-						</div>
-						<div>
-							<div className="text-xs text-ink-muted mb-1">{t("onboarding:identity.emoji")}</div>
-							<EmojiPicker value={emoji} onChange={setEmoji} />
-						</div>
-					</div>
-					<div>
-						<div className="text-xs text-ink-muted mb-1">{t("onboarding:identity.theme")}</div>
-						<input
-							type="text"
-							className="provider-key-input w-full"
-							value={theme}
-							onInput={(e) => setTheme(targetValue(e))}
-							placeholder={t("onboarding:identity.themePlaceholder")}
-						/>
-					</div>
-				</div>
+				<TextField
+					label={t("onboarding:identity.theme")}
+					value={theme}
+					onInput={setTheme}
+					placeholder={t("onboarding:identity.themePlaceholder")}
+				/>
 				{error && <ErrorPanel message={error} />}
-				<div className="flex flex-wrap items-center gap-3 mt-1">
-					{onBack ? (
-						<button type="button" className="provider-btn provider-btn-secondary" onClick={onBack}>
-							{t("common:actions.back")}
-						</button>
-					) : null}
-					<button key={`id-${saving}`} type="submit" className="provider-btn" disabled={saving}>
+				<StepActions onBack={onBack}>
+					<Button type="submit" variant="primary" size="lg" busy={saving}>
 						{saving ? t("common:actions.saving") : t("common:actions.continue")}
-					</button>
-				</div>
+					</Button>
+				</StepActions>
 			</form>
-		</div>
+		</Step>
 	);
 }

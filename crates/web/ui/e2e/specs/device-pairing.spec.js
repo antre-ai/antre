@@ -111,7 +111,7 @@ test.describe("Device pairing", () => {
 
 		await expectSignedIn(device.page);
 		const list = ownerPage.getByTestId("device-list");
-		await expect(list.locator(".provider-item", { hasText: desktop })).toContainText("Desktop");
+		await expect(list.locator("> *", { hasText: desktop })).toContainText("Desktop");
 
 		expect(ownerErrors).toEqual([]);
 		expect(device.errors).toEqual([]);
@@ -155,7 +155,7 @@ test.describe("Device pairing", () => {
 
 		await owner.page.reload();
 		await expectPageContentMounted(owner.page);
-		const row = owner.page.locator(".provider-item", { hasText: phone });
+		const row = owner.page.getByTestId("device-list").locator("> *", { hasText: phone });
 		await row.getByRole("button", { name: "Sign out", exact: true }).click();
 		await owner.page.getByRole("alertdialog").getByRole("button", { name: "Sign out", exact: true }).click();
 		await expect(row).toHaveCount(0);

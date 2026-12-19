@@ -7,13 +7,23 @@
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { TabBar } from "../../components/forms/Tabs";
+import { useEffect, useState } from "preact/hooks";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { Actions } from "../../components/ui/Card";
+import { MultiChoiceCards } from "../../components/ui/ChoiceCards";
+import { ExternalLink } from "../../components/ui/ExternalLink";
+import { TextField } from "../../components/ui/Input";
+import { Avatar, List, ListRow } from "../../components/ui/List";
+import { Section } from "../../components/ui/Page";
+import { Loading } from "../../components/ui/States";
+import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { ClawHubSection } from "../../pages/skills/ClawHubSection";
 import { type BundledCategory, CATEGORY_ICONS, categoryDescription, categoryLabel } from "../../types/skill-source";
 import { showToast } from "../../ui";
+import { Step, StepActions } from "../shared";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -42,7 +52,10 @@ function CategoriesTab(): VNode {
 	const [categories, setCategories] = useState<BundledCategory[]>([]);
 	const [totalSkills, setTotalSkills] = useState(0);
 	const [loading, setLoading] = useState(true);
-	const [busy, setBusy] = useState(false);
+	/** Names of the categories whose change is being applied. */
+	const [pending, setPending] = useState<string[]>([]);
+	/** What "all" is being turned into, so that its button keeps the focus meanwhile. */
+	const [bulk, setBulk] = useState<boolean | null>(null);
 
 	useEffect(() => {
 		sendRpc("skills.bundled.categories", {}).then((res) => {
@@ -55,31 +68,15 @@ function CategoriesTab(): VNode {
 		});
 	}, []);
 
-	function toggle(cat: BundledCategory): void {
-		if (busy) return;
-		const newEnabled = !cat.enabled;
-		setBusy(true);
-		sendRpc("skills.bundled.toggle_category", { category: cat.name, enabled: newEnabled }).then((res) => {
-			setBusy(false);
-			if (res?.ok) {
-				setCategories((prev) => prev.map((c) => (c.name === cat.name ? { ...c, enabled: newEnabled } : c)));
-			}
-		});
-	}
-
-	function bulkToggle(enabled: boolean): void {
-		const targets = categories.filter((c) => c.enabled !== enabled);
-		if (!targets.length || busy) return;
-		setBusy(true);
-		Promise.all(
-			targets.map((c) =>
-				sendRpc("skills.bundled.toggle_category", { category: c.name, enabled }).then((res) => ({
-					name: c.name,
-					ok: !!res?.ok,
-				})),
+	function setEnabled(targets: BundledCategory[], enabled: boolean): Promise<void> {
+		const names = targets.map((category) => category.name);
+		setPending((prev) => [...prev, ...names]);
+		return Promise.all(
+			names.map((name) =>
+				sendRpc("skills.bundled.toggle_category", { category: name, enabled }).then((res) => ({ name, ok: !!res?.ok })),
 			),
 		).then((results) => {
-			setBusy(false);
+			setPending((prev) => prev.filter((name) => !names.includes(name)));
 			const succeeded = new Set(results.filter((r) => r.ok).map((r) => r.name));
 			if (succeeded.size > 0) {
 				setCategories((prev) => prev.map((c) => (succeeded.has(c.name) ? { ...c, enabled } : c)));
@@ -87,22 +84,22 @@ function CategoriesTab(): VNode {
 		});
 	}
 
+	function bulkToggle(enabled: boolean): void {
+		const targets = categories.filter((c) => c.enabled !== enabled);
+		if (!targets.length) return;
+		setBulk(enabled);
+		void setEnabled(targets, enabled).then(() => setBulk(null));
+	}
+
 	const enabledCount = categories.filter((c) => c.enabled).length;
 	const enabledSkillCount = categories.filter((c) => c.enabled).reduce((sum, c) => sum + c.count, 0);
 
-	if (loading) {
-		return (
-			<div className="flex items-center justify-center gap-2 py-8">
-				<div className="inline-block w-5 h-5 border-2 border-line border-t-lake rounded-full animate-spin" />
-				<span className="text-sm text-ink-muted">{t("common:status.loading")}</span>
-			</div>
-		);
-	}
+	if (loading) return <Loading block />;
 
 	return (
 		<>
-			<div className="flex items-center justify-between">
-				<span className="text-xs text-ink-muted">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<span className="text-caption text-ink-muted">
 					{t("onboarding:skills.enabledSummary", {
 						categories: enabledCount,
 						totalCategories: categories.length,
@@ -110,60 +107,44 @@ function CategoriesTab(): VNode {
 						totalSkills,
 					})}
 				</span>
-				<div className="flex gap-2">
-					<button
-						type="button"
-						className="text-xs text-lake hover:underline cursor-pointer bg-transparent border-none p-0"
-						disabled={busy}
+				<Actions>
+					<Button
+						size="sm"
+						busy={bulk === true}
+						disabled={pending.length > 0 && bulk !== true}
 						onClick={() => bulkToggle(true)}
 					>
 						{t("onboarding:skills.enableAll")}
-					</button>
-					<span className="text-xs text-ink-muted">/</span>
-					<button
-						type="button"
-						className="text-xs text-lake hover:underline cursor-pointer bg-transparent border-none p-0"
-						disabled={busy}
+					</Button>
+					<Button
+						size="sm"
+						busy={bulk === false}
+						disabled={pending.length > 0 && bulk !== false}
 						onClick={() => bulkToggle(false)}
 					>
 						{t("onboarding:skills.disableAll")}
-					</button>
-				</div>
+					</Button>
+				</Actions>
 			</div>
 
-			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-				{categories.map((cat) => {
-					const icon = CATEGORY_ICONS[cat.name] || "\uD83D\uDCE6";
-					const desc = categoryDescription(cat.name);
-					return (
-						<button
-							key={cat.name}
-							type="button"
-							onClick={() => toggle(cat)}
-							disabled={busy}
-							className={`flex items-start gap-3 p-3 rounded-md border text-left cursor-pointer transition-colors ${
-								cat.enabled ? "border-lake bg-lake-wash" : "border-line bg-raised opacity-60"
-							}`}
-						>
-							<span className="text-lg shrink-0 mt-0.5">{icon}</span>
-							<div className="flex-1 min-w-0">
-								<div className="flex items-center gap-2">
-									<span className="text-sm font-medium text-ink-strong">{categoryLabel(cat.name)}</span>
-									<span className="text-xs text-ink-muted">({cat.count})</span>
-								</div>
-								{desc && <div className="text-xs text-ink-muted mt-0.5">{desc}</div>}
-							</div>
-							<div className="shrink-0 mt-1">
-								{cat.enabled ? (
-									<span className="icon icon-check-circle text-lake" />
-								) : (
-									<span className="w-4 h-4 rounded-full border-2 border-line inline-block" />
-								)}
-							</div>
-						</button>
-					);
+			<MultiChoiceCards
+				label={t("onboarding:skills.tabCategories")}
+				values={categories.filter((category) => category.enabled).map((category) => category.name)}
+				onChange={(_values, toggled) => {
+					const category = categories.find((each) => each.name === toggled);
+					if (category) setEnabled([category], !category.enabled);
+				}}
+				options={categories.map((category) => {
+					const emoji = CATEGORY_ICONS[category.name];
+					return {
+						value: category.name,
+						title: `${categoryLabel(category.name)} (${category.count})`,
+						meta: categoryDescription(category.name),
+						icon: emoji ? <Avatar size="sm">{emoji}</Avatar> : "box",
+						busy: pending.includes(category.name),
+					};
 				})}
-			</div>
+			/>
 		</>
 	);
 }
@@ -173,7 +154,7 @@ function CategoriesTab(): VNode {
 function RepositoriesTab(): VNode {
 	const installedRepos = useSignal<RepoSummary[]>([]);
 	const installingRepo = useSignal<string | null>(null);
-	const inputRef = useRef<HTMLInputElement>(null);
+	const [source, setSource] = useState("");
 
 	useEffect(() => {
 		fetchRepos();
@@ -207,12 +188,11 @@ function RepositoriesTab(): VNode {
 		}
 	}
 
-	function installCustom(): void {
-		const v = inputRef.current?.value.trim();
-		if (!v) return;
-		installRepo(v).then(() => {
-			if (inputRef.current) inputRef.current.value = "";
-		});
+	function installCustom(event: Event): void {
+		event.preventDefault();
+		const typed = source.trim();
+		if (!typed || installingRepo.value !== null) return;
+		installRepo(typed).then(() => setSource(""));
 	}
 
 	function orgAvatarUrl(source: string): string {
@@ -221,116 +201,85 @@ function RepositoriesTab(): VNode {
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<div className="skills-install-box">
-				<input
-					ref={inputRef}
-					type="text"
+		<>
+			<form onSubmit={installCustom} className="flex flex-wrap items-end gap-2">
+				<TextField
+					label={t("onboarding:skills.repository")}
+					className="min-w-[200px] flex-1"
+					mono
+					autoCapitalize="off"
+					spellcheck={false}
 					placeholder={t("skills:installPlaceholder")}
-					className="skills-install-input"
-					onKeyDown={(e) => {
-						if ((e as KeyboardEvent).key === "Enter") installCustom();
-					}}
+					value={source}
+					onInput={setSource}
 				/>
-				<button type="button" className="provider-btn" onClick={installCustom} disabled={installingRepo.value !== null}>
+				<Button type="submit" busy={installingRepo.value !== null}>
 					{installingRepo.value === null ? t("skills:install") : t("skills:installing")}
-				</button>
-			</div>
+				</Button>
+			</form>
 
-			<div>
-				<h3 className="text-sm font-medium text-ink-strong mb-2">{t("skills:featuredTitle")}</h3>
-				<div className="skills-featured-grid">
+			<Section title={t("skills:featuredTitle")}>
+				<List label={t("skills:featuredTitle")}>
 					{FEATURED.map((f) => {
-						const installed = isInstalled(f.repo);
 						const busy = installingRepo.value === f.repo;
 						return (
-							<div key={f.repo} className="skills-featured-card">
-								<img
-									src={orgAvatarUrl(f.repo)}
-									alt=""
-									style={{ width: "24px", height: "24px", borderRadius: "var(--corner-s)", flexShrink: 0 }}
-								/>
-								<div style={{ flex: 1, minWidth: 0 }}>
-									<a
-										href={`https://github.com/${f.repo}`}
-										target="_blank"
-										rel="noopener noreferrer"
-										style={{
-											fontFamily: "var(--font-code)",
-											fontSize: ".82rem",
-											fontWeight: 500,
-											color: "var(--ink-strong)",
-											textDecoration: "none",
-										}}
-									>
-										{f.repo}
-									</a>
-									<div style={{ fontSize: ".75rem", color: "var(--ink-muted)" }}>{t(f.desc)}</div>
-								</div>
-								<button
-									type="button"
-									onClick={() => {
-										if (!(installed || busy)) installRepo(f.repo).catch(console.error);
-									}}
-									disabled={installed || busy}
-									style={{
-										background: "var(--raised-2)",
-										border: "1px solid var(--line)",
-										color: installed ? "var(--state-ok)" : "var(--ink)",
-										borderRadius: "var(--corner-s)",
-										fontSize: ".72rem",
-										padding: "4px 10px",
-										cursor: installed ? "default" : "pointer",
-										whiteSpace: "nowrap",
-										opacity: installed ? 0.8 : 1,
-									}}
-								>
-									{installed ? t("skills:installedBadge") : busy ? t("skills:installing") : t("skills:install")}
-								</button>
-							</div>
+							<ListRow
+								key={f.repo}
+								leading={<img src={orgAvatarUrl(f.repo)} alt="" className="size-6 rounded-corner-s" />}
+								title={
+									<ExternalLink href={`https://github.com/${f.repo}`}>
+										<span className="font-code">{f.repo}</span>
+									</ExternalLink>
+								}
+								meta={t(f.desc)}
+								actions={
+									isInstalled(f.repo) ? (
+										<Badge tone="ok">{t("skills:installedBadge")}</Badge>
+									) : (
+										<Button size="sm" busy={busy} onClick={() => installRepo(f.repo).catch(console.error)}>
+											{busy ? t("skills:installing") : t("skills:install")}
+										</Button>
+									)
+								}
+							/>
 						);
 					})}
-				</div>
-			</div>
-		</div>
+				</List>
+			</Section>
+		</>
 	);
 }
 
 // ── Main SkillsStep ──────────────────────────────────────────
 
-function skillTabs(): { id: string; label: string }[] {
-	return [
-		{ id: "categories", label: t("onboarding:skills.tabCategories") },
-		{ id: "repositories", label: t("onboarding:skills.tabRepositories") },
-		{ id: "clawhub", label: "ClawHub" },
-	];
-}
+type SkillTab = "categories" | "repositories" | "clawhub";
 
 export function SkillsStep({ onNext, onBack }: { onNext: () => void; onBack?: (() => void) | null }): VNode {
-	const [activeTab, setActiveTab] = useState("categories");
+	const [activeTab, setActiveTab] = useState<SkillTab>("categories");
 
 	return (
-		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:skills.title")}</h2>
-			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:skills.description")}</p>
-
-			<TabBar tabs={skillTabs()} active={activeTab} onChange={setActiveTab} />
-
-			{activeTab === "categories" && <CategoriesTab />}
-			{activeTab === "repositories" && <RepositoriesTab />}
-			{activeTab === "clawhub" && <ClawHubSection />}
-
-			<div className="flex flex-wrap items-center gap-3 mt-1">
-				{onBack && (
-					<button type="button" className="provider-btn provider-btn-secondary" onClick={onBack}>
-						{t("common:actions.back")}
-					</button>
-				)}
-				<div className="flex-1" />
-				<button type="button" className="provider-btn" onClick={onNext}>
+		<Step title={t("onboarding:skills.title")} description={t("onboarding:skills.description")}>
+			<TabBar<SkillTab>
+				label={t("onboarding:skills.title")}
+				idBase="skills-step"
+				tabs={[
+					{ id: "categories", label: t("onboarding:skills.tabCategories") },
+					{ id: "repositories", label: t("onboarding:skills.tabRepositories") },
+					{ id: "clawhub", label: "ClawHub" },
+				]}
+				active={activeTab}
+				onChange={setActiveTab}
+			/>
+			<TabPanel idBase="skills-step" tab={activeTab} className="flex flex-col gap-4">
+				{activeTab === "categories" && <CategoriesTab />}
+				{activeTab === "repositories" && <RepositoriesTab />}
+				{activeTab === "clawhub" && <ClawHubSection />}
+			</TabPanel>
+			<StepActions onBack={onBack}>
+				<Button variant="primary" size="lg" onClick={onNext}>
 					{t("common:actions.continue")}
-				</button>
-			</div>
-		</div>
+				</Button>
+			</StepActions>
+		</Step>
 	);
 }

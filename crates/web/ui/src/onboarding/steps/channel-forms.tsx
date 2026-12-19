@@ -3,7 +3,7 @@
 // Shared helpers and simple channel forms (Telegram, Discord, Nostr).
 // Complex forms (Matrix, WhatsApp, Slack, Teams) live in ChannelStep.tsx.
 
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { useState } from "preact/hooks";
 import {
 	addChannel,
@@ -13,8 +13,17 @@ import {
 	validateChannelFields,
 } from "../../channel-utils";
 import { RichText } from "../../components/RichText";
+import { Button } from "../../components/ui/Button";
+import { ActionCards } from "../../components/ui/ChoiceCards";
+import { CodeBlock } from "../../components/ui/CodeBlock";
+import { Disclosure } from "../../components/ui/Disclosure";
+import { ExternalLink } from "../../components/ui/ExternalLink";
+import { TextField } from "../../components/ui/Input";
+import { Notice } from "../../components/ui/Notice";
+import { SelectField } from "../../components/ui/Select";
+import { Steps } from "../../components/ui/Steps";
+import { TextAreaField } from "../../components/ui/Textarea";
 import { t } from "../../i18n";
-import { targetValue } from "../../typed-events";
 import { ErrorPanel } from "../shared";
 
 // ── Types ───────────────────────────────────────────────────
@@ -27,11 +36,90 @@ export interface ChannelFormProps {
 
 // ── Shared components ───────────────────────────────────────
 
+/** For an id or a token: the browser must not complete, capitalize or correct it. */
+export const VERBATIM = {
+	autoComplete: "off",
+	autoCapitalize: "none",
+	autoCorrect: "off",
+	spellcheck: false,
+} as const;
+
+export const VERBATIM_SECRET = { ...VERBATIM, autoComplete: "new-password" } as const;
+
 export function ChannelStorageNotice(): VNode {
 	return (
-		<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted">
-			<span className="font-medium text-ink-strong">{t("channels:form.storageNote")}</span> {channelStorageNote()}
-		</div>
+		<Notice tone="neutral" title={t("channels:form.storageNote")}>
+			{channelStorageNote()}
+		</Notice>
+	);
+}
+
+interface GuideTextProps {
+	text: string;
+	/** Where the `<link>` of the text leads. */
+	href?: string;
+}
+
+/** One instruction of a guide. Some of these texts have their number typed in them, and `Steps` draws its own. */
+export function GuideText({ text, href }: GuideTextProps): VNode {
+	return (
+		<RichText
+			text={text.replace(/^\d+\.\s*/, "")}
+			tags={
+				href
+					? {
+							link: (children, key) => (
+								<ExternalLink key={key} href={href}>
+									{children}
+								</ExternalLink>
+							),
+						}
+					: undefined
+			}
+		/>
+	);
+}
+
+interface GuideProps {
+	title: string;
+	steps: readonly ComponentChildren[];
+	/** After the steps. */
+	children?: ComponentChildren;
+	"data-testid"?: string;
+}
+
+/** How to get what the form asks for. */
+export function Guide({ title, steps, children, ...rest }: GuideProps): VNode {
+	return (
+		<Notice {...rest} tone="neutral" title={title}>
+			<Steps steps={steps} />
+			{children}
+		</Notice>
+	);
+}
+
+interface DmPolicyFieldProps {
+	value: string;
+	onChange: (policy: string) => void;
+	/** Says which policy is recommended. */
+	recommended?: boolean;
+}
+
+export function DmPolicyField({ value, onChange, recommended }: DmPolicyFieldProps): VNode {
+	return (
+		<SelectField
+			label={t("channels:form.dmPolicyLabel")}
+			value={value}
+			onChange={onChange}
+			options={[
+				{
+					value: "allowlist",
+					label: recommended ? t("channels:form.dmAllowlistRecommended") : t("channels:form.dmPolicyAllowlist"),
+				},
+				{ value: "open", label: t("channels:form.dmPolicyOpen") },
+				{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
+			]}
+		/>
 	);
 }
 
@@ -42,24 +130,34 @@ interface AdvancedConfigPatchFieldProps {
 
 export function AdvancedConfigPatchField({ value, onInput }: AdvancedConfigPatchFieldProps): VNode {
 	return (
-		<details className="rounded-md border border-line bg-raised-2 p-3">
-			<summary className="cursor-pointer text-xs font-medium text-ink-strong">
-				{t("channels:form.advancedTitle")}
-			</summary>
-			<div className="mt-3 flex flex-col gap-2">
-				<div className="text-xs text-ink-muted">{t("channels:form.advancedHint")}</div>
-				<div>
-					<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.advancedLabel")}</label>
-					<textarea
-						name="channel_advanced_config"
-						className="provider-key-input w-full min-h-[140px] font-code text-xs"
-						value={value}
-						onInput={(e) => onInput(targetValue(e))}
-						placeholder={'{"reply_to_message": true}'}
-					/>
-				</div>
-			</div>
-		</details>
+		<Disclosure label={t("channels:form.advancedTitle")}>
+			<TextAreaField
+				label={t("channels:form.advancedLabel")}
+				hint={t("channels:form.advancedHint")}
+				name="channel_advanced_config"
+				mono
+				rows={6}
+				value={value}
+				onInput={onInput}
+				placeholder={'{"reply_to_message": true}'}
+			/>
+		</Disclosure>
+	);
+}
+
+interface ConnectButtonProps {
+	saving: boolean;
+	/** While it runs; "Connecting…" by default. */
+	savingLabel?: string;
+	children: ComponentChildren;
+}
+
+/** Sends the form of a channel. */
+export function ConnectButton({ saving, savingLabel, children }: ConnectButtonProps): VNode {
+	return (
+		<Button type="submit" variant="primary" size="lg" block busy={saving}>
+			{saving ? (savingLabel ?? t("common:status.connecting")) : children}
+		</Button>
 	);
 }
 
@@ -71,33 +169,20 @@ interface ChannelTypeSelectorProps {
 }
 
 export function ChannelTypeSelector({ onSelect, offered }: ChannelTypeSelectorProps): VNode {
-	const channelOptions: [string, string, string][] = (
-		[
-			["telegram", "icon-telegram", "Telegram"],
-			["whatsapp", "icon-whatsapp", "WhatsApp"],
-			["msteams", "icon-msteams", "Microsoft Teams"],
-			["discord", "icon-discord", "Discord"],
-			["slack", "icon-slack", "Slack"],
-			["matrix", "icon-matrix", "Matrix"],
-			["nostr", "icon-nostr", "Nostr"],
-			["signal", "icon-signal", "Signal"],
-		] as [string, string, string][]
-	).filter(([type]) => offered.has(type));
-
+	const types = ["telegram", "whatsapp", "msteams", "discord", "slack", "matrix", "nostr", "signal"];
 	return (
-		<div className="grid grid-cols-2 gap-3 md:grid-cols-3" data-testid="channel-type-selector">
-			{channelOptions.map(([type, iconClass, label]) => (
-				<button
-					key={type}
-					type="button"
-					className="backend-card w-full min-h-[120px] items-center justify-center gap-4 px-4 py-8 text-center"
-					onClick={() => onSelect(type)}
-				>
-					<span className={`icon icon-xl ${iconClass}`} />
-					<span className="text-sm font-medium text-ink-strong">{label}</span>
-				</button>
-			))}
-		</div>
+		<ActionCards
+			data-testid="channel-type-selector"
+			label={t("onboarding:channel.title")}
+			onSelect={onSelect}
+			options={types
+				.filter((type) => offered.has(type))
+				.map((type) => ({
+					value: type,
+					title: channelDisplayLabel(type),
+					icon: <span className={`icon icon-xl icon-${type}`} aria-hidden="true" />,
+				}))}
+		/>
 	);
 }
 
@@ -125,54 +210,29 @@ export function ChannelSuccess({
 }): VNode {
 	const label = channelDisplayLabel(type);
 	return (
-		<div className="flex flex-col gap-3">
-			<div className="rounded-md border border-state-ok bg-raised p-4 flex gap-3 items-center">
-				<span className="icon icon-lg icon-check-circle shrink-0" style="color:var(--state-ok)" />
-				<div>
-					<div className="text-sm font-medium text-ink-strong">{t("channels:form.connected")}</div>
-					<div className="text-xs text-ink-muted mt-0.5">
-						{t("channels:form.connectedDetail", { name: channelName, label })}
-					</div>
-				</div>
-			</div>
+		<>
+			<Notice tone="ok" title={t("channels:form.connected")}>
+				{t("channels:form.connectedDetail", { name: channelName, label })}
+			</Notice>
 			{type === "discord" && (
-				<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1.5">
-					<span className="font-medium text-ink-strong">{t("channels:form.nextSteps")}</span>
-					<span>
-						&bull;{" "}
-						<RichText
-							text={t("channels:form.discordInvite")}
-							tags={{
-								link: (children, key) => (
-									<a
-										key={key}
-										href="https://discord.com/developers/applications"
-										target="_blank"
-										rel="noopener"
-										className="text-lake underline"
-									>
-										{children}
-									</a>
-								),
-							}}
-						/>
-					</span>
-					<span>
-						&bull; <RichText text={t("channels:form.discordDm")} />
-					</span>
-					<span>
-						&bull; <RichText text={t("channels:form.discordServer")} />
-					</span>
-				</div>
+				<Notice tone="neutral" title={t("channels:form.nextSteps")}>
+					<ul className="flex list-disc flex-col gap-1 pl-4">
+						<li>
+							<GuideText text={t("channels:form.discordInvite")} href="https://discord.com/developers/applications" />
+						</li>
+						<li>
+							<GuideText text={t("channels:form.discordDm")} />
+						</li>
+						<li>
+							<GuideText text={t("channels:form.discordServer")} />
+						</li>
+					</ul>
+				</Notice>
 			)}
-			<button
-				type="button"
-				className="text-xs text-lake cursor-pointer bg-transparent border-none underline self-start"
-				onClick={onAnother}
-			>
+			<Button variant="link" className="self-start" onClick={onAnother}>
 				{t("channels:form.connectAnother")}
-			</button>
-		</div>
+			</Button>
+		</>
 	);
 }
 
@@ -228,90 +288,46 @@ export function TelegramForm({ onConnected, error, setError }: ChannelFormProps)
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
-				<span className="font-medium text-ink-strong">{t("channels:add.helpHeading")}</span>
-				<span>
-					<RichText
-						text={t("channels:telegram.step1")}
-						tags={{
-							link: (children, key) => (
-								<a
-									key={key}
-									href="https://t.me/BotFather"
-									target="_blank"
-									rel="noopener"
-									className="text-lake underline"
-								>
-									{children}
-								</a>
-							),
-						}}
-					/>
-				</span>
-				<span>{t("onboarding:channel.step2")}</span>
-				<span>{t("onboarding:channel.step3")}</span>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:add.botUsernameLabel")}</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={accountId}
-					onInput={(e) => setAccountId(targetValue(e))}
-					placeholder={t("channels:add.botUsernamePlaceholder")}
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="telegram_bot_username"
-					autoFocus
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:add.botTokenLabel")}</label>
-				<input
-					type="password"
-					className="provider-key-input w-full"
-					value={token}
-					onInput={(e) => setToken(targetValue(e))}
-					placeholder="123456:ABC-DEF..."
-					autoComplete="new-password"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="telegram_bot_token"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={dmPolicy}
-					onChange={(e) => setDmPolicy(targetValue(e))}
-				>
-					<option value="allowlist">{t("channels:form.dmAllowlistRecommended")}</option>
-					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:channel.telegramUsernames")}</label>
-				<textarea
-					className="provider-key-input w-full"
-					rows={2}
-					value={allowlist}
-					onInput={(e) => setAllowlist(targetValue(e))}
-					placeholder="your_username"
-					style="resize:vertical;font-family:var(--font-text);"
-				/>
-				<div className="text-xs text-ink-muted mt-1">{t("onboarding:channel.usernameHint")}</div>
-			</div>
+		<form onSubmit={onSubmit} className="flex flex-col gap-4">
+			<Guide
+				title={t("channels:add.helpHeading")}
+				steps={[
+					<GuideText text={t("channels:telegram.step1")} href="https://t.me/BotFather" />,
+					t("onboarding:channel.step2"),
+					t("onboarding:channel.step3"),
+				]}
+			/>
+			<TextField
+				{...VERBATIM}
+				name="telegram_bot_username"
+				label={t("channels:add.botUsernameLabel")}
+				value={accountId}
+				onInput={setAccountId}
+				placeholder={t("channels:add.botUsernamePlaceholder")}
+				autofocus
+			/>
+			<TextField
+				{...VERBATIM_SECRET}
+				type="password"
+				mono
+				name="telegram_bot_token"
+				label={t("channels:add.botTokenLabel")}
+				value={token}
+				onInput={setToken}
+				placeholder="123456:ABC-DEF..."
+			/>
+			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} recommended />
+			<TextAreaField
+				label={t("onboarding:channel.telegramUsernames")}
+				hint={t("onboarding:channel.usernameHint")}
+				rows={2}
+				value={allowlist}
+				onInput={setAllowlist}
+				placeholder="your_username"
+			/>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
-			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? t("common:status.connecting") : t("channels:add.connectBtn")}
-			</button>
+			<ConnectButton saving={saving}>{t("channels:add.connectBtn")}</ConnectButton>
 		</form>
 	);
 }
@@ -390,115 +406,64 @@ export function DiscordForm({ onConnected, error, setError }: ChannelFormProps):
 	const inviteUrl = discordInviteUrl(token);
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
-				<span className="font-medium text-ink-strong">{t("channels:discord.guideTitle")}</span>
-				<span>
-					<RichText
-						text={t("channels:discord.step1")}
-						tags={{
-							link: (children, key) => (
-								<a
-									key={key}
-									href="https://discord.com/developers/applications"
-									target="_blank"
-									rel="noopener"
-									className="text-lake underline"
-								>
-									{children}
-								</a>
-							),
-						}}
-					/>
-				</span>
-				<span>{t("channels:discord.step2")}</span>
-				<span>
-					<RichText text={t("channels:discord.step3")} />
-				</span>
-				<span>{t("channels:discord.step4")}</span>
-				<span>{t("channels:discord.step5")}</span>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.accountId")}</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={accountId}
-					onInput={(e) => setAccountId(targetValue(e))}
-					placeholder={t("channels:discord.accountIdPlaceholder")}
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="discord_account_id"
-					autoFocus
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:discord.botToken")}</label>
-				<input
-					type="password"
-					className="provider-key-input w-full"
-					value={token}
-					onInput={(e) => setToken(targetValue(e))}
-					placeholder={t("channels:discord.botTokenPlaceholder")}
-					autoComplete="new-password"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="discord_bot_token"
-				/>
-			</div>
+		<form onSubmit={onSubmit} className="flex flex-col gap-4">
+			<Guide
+				title={t("channels:discord.guideTitle")}
+				steps={[
+					<GuideText text={t("channels:discord.step1")} href="https://discord.com/developers/applications" />,
+					<GuideText text={t("channels:discord.step2")} />,
+					<GuideText text={t("channels:discord.step3")} />,
+					<GuideText text={t("channels:discord.step4")} />,
+					<GuideText text={t("channels:discord.step5")} />,
+				]}
+			/>
+			<TextField
+				{...VERBATIM}
+				name="discord_account_id"
+				label={t("channels:form.accountId")}
+				value={accountId}
+				onInput={setAccountId}
+				placeholder={t("channels:discord.accountIdPlaceholder")}
+				autofocus
+			/>
+			<TextField
+				{...VERBATIM_SECRET}
+				type="password"
+				mono
+				name="discord_bot_token"
+				label={t("channels:discord.botToken")}
+				value={token}
+				onInput={setToken}
+				placeholder={t("channels:discord.botTokenPlaceholder")}
+			/>
 			{inviteUrl && (
-				<div className="rounded-md border border-line bg-raised-2 p-2.5 text-xs flex flex-col gap-1">
-					<span className="font-medium text-ink-strong">{t("channels:discord.inviteTitle")}</span>
-					<span className="text-ink-muted">{t("channels:discord.inviteHint")}</span>
-					<a href={inviteUrl} target="_blank" rel="noopener" className="text-lake underline break-all">
+				<Notice tone="neutral" title={t("channels:discord.inviteTitle")}>
+					<div>{t("channels:discord.inviteHint")}</div>
+					<ExternalLink href={inviteUrl} className="break-all">
 						{inviteUrl}
-					</a>
-				</div>
+					</ExternalLink>
+				</Notice>
 			)}
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
-				<select
-					className="provider-key-input w-full cursor-pointer"
-					value={dmPolicy}
-					onChange={(e) => setDmPolicy(targetValue(e))}
-				>
-					<option value="allowlist">{t("channels:form.dmAllowlistRecommended")}</option>
-					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:discord.allowedUsers")}</label>
-				<textarea
-					className="provider-key-input w-full"
-					rows={2}
-					value={allowlist}
-					onInput={(e) => setAllowlist(targetValue(e))}
-					placeholder="your_username"
-					style="resize:vertical;font-family:var(--font-text);"
-				/>
-				<div className="text-xs text-ink-muted mt-1">{t("channels:discord.allowedUsersHint")}</div>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:discord.channelPatterns")}</label>
-				<textarea
-					className="provider-key-input w-full"
-					rows={2}
-					value={channelPatterns}
-					onInput={(e) => setChannelPatterns(targetValue(e))}
-					placeholder="ticket-*"
-					style="resize:vertical;font-family:var(--font-text);"
-				/>
-				<div className="text-xs text-ink-muted mt-1">{t("channels:discord.channelPatternsHint")}</div>
-			</div>
+			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} recommended />
+			<TextAreaField
+				label={t("channels:discord.allowedUsers")}
+				hint={t("channels:discord.allowedUsersHint")}
+				rows={2}
+				value={allowlist}
+				onInput={setAllowlist}
+				placeholder="your_username"
+			/>
+			<TextAreaField
+				label={t("channels:discord.channelPatterns")}
+				hint={t("channels:discord.channelPatternsHint")}
+				rows={2}
+				value={channelPatterns}
+				onInput={setChannelPatterns}
+				placeholder="ticket-*"
+			/>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
 			{error && <ErrorPanel message={error} />}
-			<button type="submit" className="provider-btn" disabled={saving}>
-				{saving ? t("common:status.connecting") : t("channels:add.connectBtn")}
-			</button>
+			<ConnectButton saving={saving}>{t("channels:add.connectBtn")}</ConnectButton>
 		</form>
 	);
 }
@@ -563,80 +528,55 @@ export function NostrForm({ onConnected, error, setError }: ChannelFormProps): V
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
-				<span className="font-medium text-ink-strong">{t("channels:nostr.guideTitle")}</span>
-				<span>{t("channels:nostr.step1")}</span>
-				<span>{t("channels:nostr.step2")}</span>
-				<span>{t("channels:nostr.step3")}</span>
-				<span>{t("channels:nostr.step4")}</span>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.accountId")}</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={accountId}
-					onInput={(e) => setAccountId(targetValue(e))}
-					placeholder={t("channels:nostr.accountIdPlaceholder")}
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="nostr_account_id"
-					autoFocus
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:nostr.secretKey")}</label>
-				<input
-					type="password"
-					className="provider-key-input w-full"
-					value={secretKey}
-					onInput={(e) => setSecretKey(targetValue(e))}
-					placeholder={t("channels:nostr.secretKeyPlaceholder")}
-					autoComplete="new-password"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="nostr_secret_key"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:nostr.relays")}</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={relays}
-					onInput={(e) => setRelays(targetValue(e))}
-					placeholder="wss://relay.damus.io, wss://nos.lol"
-					name="nostr_relays"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
-				<select className="channel-select w-full" value={dmPolicy} onChange={(e) => setDmPolicy(targetValue(e))}>
-					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:nostr.allowedKeys")}</label>
-				<textarea
-					className="provider-key-input w-full"
-					rows={3}
-					value={allowlist}
-					onInput={(e) => setAllowlist(targetValue(e))}
-					placeholder={"npub1abc123...\nnpub1def456..."}
-					name="nostr_allowed_pubkeys"
-				/>
-			</div>
+		<form onSubmit={onSubmit} className="flex flex-col gap-4">
+			<Guide
+				title={t("channels:nostr.guideTitle")}
+				steps={[
+					<GuideText text={t("channels:nostr.step1")} />,
+					<GuideText text={t("channels:nostr.step2")} />,
+					<GuideText text={t("channels:nostr.step3")} />,
+					<GuideText text={t("channels:nostr.step4")} />,
+				]}
+			/>
+			<TextField
+				{...VERBATIM}
+				name="nostr_account_id"
+				label={t("channels:form.accountId")}
+				value={accountId}
+				onInput={setAccountId}
+				placeholder={t("channels:nostr.accountIdPlaceholder")}
+				autofocus
+			/>
+			<TextField
+				{...VERBATIM_SECRET}
+				type="password"
+				mono
+				name="nostr_secret_key"
+				label={t("channels:nostr.secretKey")}
+				value={secretKey}
+				onInput={setSecretKey}
+				placeholder={t("channels:nostr.secretKeyPlaceholder")}
+			/>
+			<TextField
+				mono
+				name="nostr_relays"
+				label={t("channels:nostr.relays")}
+				value={relays}
+				onInput={setRelays}
+				placeholder="wss://relay.damus.io, wss://nos.lol"
+			/>
+			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} />
+			<TextAreaField
+				mono
+				name="nostr_allowed_pubkeys"
+				label={t("channels:nostr.allowedKeys")}
+				value={allowlist}
+				onInput={setAllowlist}
+				placeholder={"npub1abc123...\nnpub1def456..."}
+			/>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
-			{error && <div className="text-xs text-state-error">{error}</div>}
-			<button type="submit" className="provider-btn self-start" disabled={saving}>
-				{saving ? t("common:status.connecting") : t("channels:nostr.connect")}
-			</button>
+			{error && <ErrorPanel message={error} />}
+			<ConnectButton saving={saving}>{t("channels:nostr.connect")}</ConnectButton>
 		</form>
 	);
 }
@@ -705,101 +645,63 @@ export function SignalForm({ onConnected, error, setError }: ChannelFormProps): 
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="flex flex-col gap-3">
-			<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
-				<span className="font-medium text-ink-strong">{t("channels:signal.requires")}</span>
-				{/* biome-ignore lint: single-line keeps whitespace intact */}
-				<span>
-					<RichText
-						text={t("channels:signal.intro")}
-						tags={{
-							link: (children, key) => (
-								<a
-									key={key}
-									href="https://github.com/AsamK/signal-cli"
-									target="_blank"
-									rel="noopener noreferrer"
-									className="underline text-ink-strong"
-								>
-									{children}
-								</a>
-							),
-						}}
-					/>
-				</span>
-				<code className="text-[10px] bg-raised px-1.5 py-0.5 rounded mt-0.5">
-					signal-cli daemon --http localhost:8080
-				</code>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:signal.account")}</label>
-				<input
-					type="text"
-					className="provider-key-input w-full"
-					value={account}
-					onInput={(e) => setAccount(targetValue(e))}
-					placeholder="+15551234567"
-					autoComplete="off"
-					autoCapitalize="none"
-					autoCorrect="off"
-					spellcheck={false}
-					name="signal_account"
+		<form onSubmit={onSubmit} className="flex flex-col gap-4">
+			<Notice tone="neutral" title={t("channels:signal.requires")}>
+				<GuideText text={t("channels:signal.intro")} href="https://github.com/AsamK/signal-cli" />
+				<CodeBlock
+					className="mt-2"
+					label={t("channels:signal.requires")}
+					text="signal-cli daemon --http localhost:8080"
+					wrap
 				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:signal.daemonUrl")}</label>
-				<input
-					type="url"
-					className="provider-key-input w-full"
-					value={httpUrl}
-					onInput={(e) => setHttpUrl(targetValue(e))}
-					placeholder="http://127.0.0.1:8080"
-					name="signal_http_url"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:form.dmPolicyLabel")}</label>
-				<select className="channel-select w-full" value={dmPolicy} onChange={(e) => setDmPolicy(targetValue(e))}>
-					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:signal.groupPolicy")}</label>
-				<select className="channel-select w-full" value={groupPolicy} onChange={(e) => setGroupPolicy(targetValue(e))}>
-					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
-					<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
-					<option value="open">{t("channels:signal.groupOpen")}</option>
-				</select>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:signal.dmAllowlist")}</label>
-				<textarea
-					className="provider-key-input w-full"
-					rows={2}
-					value={allowlist}
-					onInput={(e) => setAllowlist(targetValue(e))}
-					placeholder={"+15551234567\n550e8400-e29b-41d4-a716-446655440000"}
-					name="signal_allowlist"
-				/>
-			</div>
-			<div>
-				<label className="text-xs text-ink-muted mb-1 block">{t("channels:signal.groupAllowlist")}</label>
-				<textarea
-					className="provider-key-input w-full"
-					rows={2}
-					value={groupAllowlist}
-					onInput={(e) => setGroupAllowlist(targetValue(e))}
-					placeholder={t("channels:signal.groupIdPlaceholder")}
-					name="signal_group_allowlist"
-				/>
-			</div>
+			</Notice>
+			<TextField
+				{...VERBATIM}
+				name="signal_account"
+				label={t("channels:signal.account")}
+				value={account}
+				onInput={setAccount}
+				placeholder="+15551234567"
+			/>
+			<TextField
+				type="url"
+				mono
+				name="signal_http_url"
+				label={t("channels:signal.daemonUrl")}
+				value={httpUrl}
+				onInput={setHttpUrl}
+				placeholder="http://127.0.0.1:8080"
+			/>
+			<DmPolicyField value={dmPolicy} onChange={setDmPolicy} />
+			<SelectField
+				label={t("channels:signal.groupPolicy")}
+				value={groupPolicy}
+				onChange={setGroupPolicy}
+				options={[
+					{ value: "disabled", label: t("channels:form.dmPolicyDisabled") },
+					{ value: "allowlist", label: t("channels:form.dmPolicyAllowlist") },
+					{ value: "open", label: t("channels:signal.groupOpen") },
+				]}
+			/>
+			<TextAreaField
+				name="signal_allowlist"
+				label={t("channels:signal.dmAllowlist")}
+				rows={2}
+				value={allowlist}
+				onInput={setAllowlist}
+				placeholder={"+15551234567\n550e8400-e29b-41d4-a716-446655440000"}
+			/>
+			<TextAreaField
+				name="signal_group_allowlist"
+				label={t("channels:signal.groupAllowlist")}
+				rows={2}
+				value={groupAllowlist}
+				onInput={setGroupAllowlist}
+				placeholder={t("channels:signal.groupIdPlaceholder")}
+			/>
 			<AdvancedConfigPatchField value={advancedConfig} onInput={setAdvancedConfig} />
-			{error && <div className="text-xs text-state-error">{error}</div>}
-			<button type="submit" className="provider-btn self-start" disabled={saving}>
-				{saving ? t("common:status.connecting") : t("channels:signal.connect")}
-			</button>
+			{error && <ErrorPanel message={error} />}
+			<ConnectButton saving={saving}>{t("channels:signal.connect")}</ConnectButton>
 		</form>
 	);
 }

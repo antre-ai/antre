@@ -2,6 +2,18 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Badge } from "../../components/ui/Badge";
+import { Button, ButtonLink } from "../../components/ui/Button";
+import { Actions } from "../../components/ui/Card";
+import { ActionCards, type Choice, ChoiceCards, MultiChoiceCards } from "../../components/ui/ChoiceCards";
+import { ExternalLink } from "../../components/ui/ExternalLink";
+import { Field } from "../../components/ui/Field";
+import { Icon } from "../../components/ui/Icon";
+import { SearchInput, TextField } from "../../components/ui/Input";
+import { List, ListRow } from "../../components/ui/List";
+import { Notice } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { EmptyState, Loading } from "../../components/ui/States";
 import { formatCompact } from "../../format";
 import { modelVersionScore, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
@@ -16,8 +28,7 @@ import {
 	validateProviderKey,
 } from "../../provider-validation";
 import { localizeProviderNames } from "../../providers/names";
-import { targetValue } from "../../typed-events";
-import { ErrorPanel } from "../shared";
+import { ErrorPanel, Step, StepActions } from "../shared";
 import type {
 	ExternalAgentInfo,
 	KeyHelp,
@@ -139,43 +150,29 @@ function toModelSelectorRow(modelRow: RawModelRow): ModelSelectorRow {
 	};
 }
 
-// ── ModelSelectCard ─────────────────────────────────────────
-
-export function ModelSelectCard({
-	model,
-	selected,
-	probe,
-	onToggle,
-}: {
-	model: ModelSelectorRow;
-	selected: boolean;
-	probe: string | ProbeResult | undefined;
-	onToggle: () => void;
-}): VNode {
-	const probeError = probe && probe !== "ok" && probe !== "probing" ? (probe as ProbeResult).error || "" : "";
-	return (
-		<div className={`model-card ${selected ? "selected" : ""}`} onClick={onToggle}>
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<span className="text-sm font-medium text-ink">{model.displayName}</span>
-				<div className="flex flex-wrap gap-2 justify-end">
-					{model.supportsTools ? <span className="recommended-badge">{t("onboarding:provider.tools")}</span> : null}
-					{probe === "probing" ? <span className="tier-badge">{t("onboarding:provider.probing")}</span> : null}
-					{probeError ? (
-						<span className="provider-item-badge warning">{t("onboarding:provider.unsupported")}</span>
-					) : null}
-				</div>
-			</div>
-			<div className="text-xs text-ink-muted mt-1 font-code">{model.id}</div>
-			{probeError ? <div className="text-xs font-medium text-state-error mt-0.5">{probeError}</div> : null}
-			{model.createdAt ? (
-				<time
-					className="text-xs text-ink-muted mt-0.5 opacity-60 block"
-					data-epoch-ms={model.createdAt * 1000}
-					data-format="year-month"
-				/>
-			) : null}
-		</div>
-	);
+function modelChoice(model: ModelSelectorRow, probe: string | ProbeResult | undefined): Choice<string> {
+	const probeError = typeof probe === "object" ? probe.error || "" : "";
+	return {
+		value: model.id,
+		title: model.displayName,
+		meta: (
+			<>
+				<span className="font-code">{model.id}</span>
+				{probeError ? <span className="block text-state-error">{probeError}</span> : null}
+				{model.createdAt ? (
+					<time className="block" data-epoch-ms={model.createdAt * 1000} data-format="year-month" />
+				) : null}
+			</>
+		),
+		badges:
+			model.supportsTools || probe === "probing" || probeError ? (
+				<>
+					{model.supportsTools ? <Badge tone="info">{t("onboarding:provider.tools")}</Badge> : null}
+					{probe === "probing" ? <Badge>{t("onboarding:provider.probing")}</Badge> : null}
+					{probeError ? <Badge tone="warn">{t("onboarding:provider.unsupported")}</Badge> : null}
+				</>
+			) : null,
+	};
 }
 
 // ── OnboardingProviderRow ───────────────────────────────────
@@ -267,11 +264,11 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 	const isOAuth = oauthProvider === provider.name;
 	const isLocal = localProvider === provider.name;
 	const isExpanded = isApiKeyForm || isModelSelect || isOAuth || isLocal;
-	const keyInputRef = useRef<HTMLInputElement>(null);
-	const rowRef = useRef<HTMLDivElement>(null);
+	const formRef = useRef<HTMLFormElement>(null);
+	const rowRef = useRef<HTMLLIElement>(null);
 
 	useEffect(() => {
-		if (isApiKeyForm && keyInputRef.current) keyInputRef.current.focus();
+		if (isApiKeyForm) formRef.current?.querySelector("input")?.focus();
 	}, [isApiKeyForm]);
 
 	useEffect(() => {
@@ -309,301 +306,251 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 	const visibleModels = showAllModels || modelSearch ? filteredModels : filteredModels.slice(0, DEFAULT_VISIBLE);
 	const hiddenModelCount = filteredModels.length - DEFAULT_VISIBLE;
 
+	const backendModels = localModels.filter((m) => m.backend === selectedBackend);
+
 	return (
-		<div ref={rowRef} className="rounded-md border border-line bg-raised p-3">
-			<div className="flex items-center gap-3">
-				<div className="flex-1 min-w-0 flex flex-col gap-0.5">
-					<div className="flex items-center gap-2 flex-wrap">
-						<span className="text-sm font-medium text-ink-strong">{provider.displayName}</span>
-						{provider.configured ? (
-							<span className="provider-item-badge configured">{t("common:status.configured")}</span>
-						) : null}
-						{validationResult?.ok === true ? (
-							<span className="icon icon-md icon-check-circle inline-block" style={{ color: "var(--state-ok)" }} />
-						) : null}
-						<span className={`provider-item-badge ${provider.authType}`}>
-							{provider.authType === "oauth"
-								? t("onboarding:provider.oauth")
-								: provider.authType === "local"
-									? t("onboarding:provider.local")
-									: t("onboarding:provider.apiKey")}
-						</span>
-					</div>
-				</div>
-				<div className="shrink-0">
-					{isExpanded ? null : (
-						<button
-							className="provider-btn provider-btn-secondary provider-btn-sm"
-							onClick={() => onStartConfigure(provider.name)}
-						>
-							{provider.configured ? t("onboarding:provider.chooseModel") : t("common:actions.configure")}
-						</button>
-					)}
-				</div>
-			</div>
-			{validationResult?.ok === false && !isExpanded ? (
-				<div className="text-xs text-state-warn mt-1">{validationResult.message}</div>
-			) : null}
-			{isApiKeyForm ? (
-				<form onSubmit={onSaveKey} className="flex flex-col gap-2 mt-3 border-t border-line pt-3">
-					<div>
-						<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:provider.apiKey")}</label>
-						<input
-							type="password"
-							className="provider-key-input w-full"
-							ref={keyInputRef}
-							value={apiKey}
-							onInput={(e) => setApiKey(targetValue(e))}
-							placeholder={provider.keyOptional ? t("onboarding:provider.apiKeyOptional") : "sk-..."}
-						/>
-						{keyHelp ? (
-							<div className="text-xs text-ink-muted mt-1">
-								{keyHelp.url ? (
-									<>
-										{keyHelp.text}{" "}
-										<a href={keyHelp.url} target="_blank" rel="noopener noreferrer" className="text-lake underline">
-											{keyHelp.label || keyHelp.url}
-										</a>
-									</>
-								) : (
-									keyHelp.text
-								)}
-							</div>
-						) : null}
-					</div>
-					{supportsEndpoint ? (
-						<div>
-							<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:provider.endpointOptional")}</label>
-							<input
-								type="text"
-								className="provider-key-input w-full"
-								value={endpoint}
-								onInput={(e) => setEndpoint(targetValue(e))}
-								placeholder={provider.defaultBaseUrl || "https://api.example.com/v1"}
+		<ListRow
+			ref={rowRef}
+			title={<span>{provider.displayName}</span>}
+			badges={
+				<>
+					{provider.configured ? <Badge tone="ok">{t("common:status.configured")}</Badge> : null}
+					{validationResult?.ok === true ? <Icon name="check-circle" className="text-state-ok" /> : null}
+					<Badge>
+						{provider.authType === "oauth"
+							? t("onboarding:provider.oauth")
+							: provider.authType === "local"
+								? t("onboarding:provider.local")
+								: t("onboarding:provider.apiKey")}
+					</Badge>
+				</>
+			}
+			error={validationResult?.ok === false && !isExpanded ? validationResult.message : null}
+			actions={
+				isExpanded ? null : (
+					<Button size="sm" onClick={() => onStartConfigure(provider.name)}>
+						{provider.configured ? t("onboarding:provider.chooseModel") : t("common:actions.configure")}
+					</Button>
+				)
+			}
+		>
+			{isExpanded ? (
+				<>
+					{isApiKeyForm ? (
+						<form ref={formRef} onSubmit={onSaveKey} className="flex flex-col gap-4">
+							<TextField
+								type="password"
+								mono
+								label={t("onboarding:provider.apiKey")}
+								value={apiKey}
+								onInput={setApiKey}
+								placeholder={provider.keyOptional ? t("onboarding:provider.apiKeyOptional") : "sk-..."}
+								hint={
+									keyHelp?.url ? (
+										<>
+											{keyHelp.text} <ExternalLink href={keyHelp.url}>{keyHelp.label || keyHelp.url}</ExternalLink>
+										</>
+									) : (
+										keyHelp?.text
+									)
+								}
 							/>
-							<div className="text-xs text-ink-muted mt-1">{t("onboarding:provider.endpointHint")}</div>
-						</div>
-					) : null}
-					{needsModel ? (
-						<div>
-							<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:provider.modelId")}</label>
-							<input
-								type="text"
-								className="provider-key-input w-full"
-								value={model}
-								onInput={(e) => setModel(targetValue(e))}
-								placeholder={t("onboarding:provider.modelIdPlaceholder")}
-							/>
-						</div>
-					) : null}
-					{error ? <ErrorPanel message={error} /> : null}
-					<div className="flex items-center gap-2 mt-1">
-						<button
-							key={`prov-${phase}`}
-							type="submit"
-							className="provider-btn provider-btn-sm"
-							disabled={phase === "validating"}
-						>
-							{phase === "validating" ? t("common:actions.saving") : t("common:actions.save")}
-						</button>
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm"
-							onClick={onCancelConfigure}
-							disabled={phase === "validating"}
-						>
-							{t("common:actions.cancel")}
-						</button>
-					</div>
-					{phase === "validating" ? (
-						<div className="text-xs text-ink-muted mt-1">{t("onboarding:provider.discoveringModels")}</div>
-					) : null}
-				</form>
-			) : null}
-			{isModelSelect ? (
-				<div className="flex flex-col gap-2 mt-3 border-t border-line pt-3">
-					<div className="text-xs font-medium text-ink-strong">{t("onboarding:provider.selectModels")}</div>
-					<div className="text-xs text-ink-muted">{t("onboarding:provider.selectModelsDescription")}</div>
-					{(providerModels || []).length > 5 ? (
-						<input
-							type="text"
-							className="provider-key-input w-full text-xs"
-							placeholder={t("onboarding:provider.searchModels")}
-							value={modelSearch}
-							onInput={(e) => setModelSearch(targetValue(e))}
-						/>
-					) : null}
-					<div className="flex flex-col gap-1">
-						{visibleModels.length === 0 ? (
-							<div className="text-xs text-ink-muted py-4 text-center">{t("onboarding:provider.noModelsMatch")}</div>
-						) : (
-							visibleModels.map((m) => (
-								<ModelSelectCard
-									key={m.id}
-									model={m}
-									selected={selectedModels.has(m.id)}
-									probe={probeResults.get(m.id)}
-									onToggle={() => onToggleModel(m.id)}
+							{supportsEndpoint ? (
+								<TextField
+									mono
+									label={t("onboarding:provider.endpointOptional")}
+									hint={t("onboarding:provider.endpointHint")}
+									value={endpoint}
+									onInput={setEndpoint}
+									placeholder={provider.defaultBaseUrl || "https://api.example.com/v1"}
 								/>
-							))
-						)}
-						{hasMoreModels ? (
-							<button
-								className="text-xs text-lake cursor-pointer bg-transparent border-none py-1 text-left hover:underline"
-								onClick={() => setShowAllModels(!showAllModels)}
-							>
-								{showAllModels
-									? t("providers:showFewerModels")
-									: t("providers:showAllModels", { count: hiddenModelCount })}
-							</button>
-						) : null}
-					</div>
-					<div className="text-xs text-ink-muted">
-						{selectedModels.size === 0
-							? t("onboarding:provider.noModelsSelected")
-							: t("onboarding:provider.modelsSelected", { count: selectedModels.size })}
-					</div>
-					{error ? <ErrorPanel message={error} /> : null}
-					<div className="flex items-center gap-2 mt-1">
-						<button
-							type="button"
-							className="provider-btn provider-btn-sm"
-							disabled={selectedModels.size === 0 || savingModels}
-							onClick={onSaveModels}
-						>
-							{savingModels ? t("common:actions.saving") : t("common:actions.save")}
-						</button>
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm"
-							onClick={onCancelConfigure}
-							disabled={savingModels}
-						>
-							{t("common:actions.cancel")}
-						</button>
-					</div>
-					{savingModels ? (
-						<div className="text-xs text-ink-muted mt-1">{t("onboarding:provider.savingAndValidating")}</div>
-					) : null}
-				</div>
-			) : null}
-			{isOAuth ? (
-				<div className="flex flex-col gap-2 mt-3 border-t border-line pt-3">
-					{oauthInfo?.status === "device" ? (
-						<div className="text-sm text-ink">
-							{t("onboarding:provider.oauthOpen")}{" "}
-							<a href={oauthInfo.uri} target="_blank" className="text-lake underline" rel="noopener">
-								{oauthInfo.uri}
-							</a>{" "}
-							{t("onboarding:provider.oauthEnterCode")}
-							<strong className="font-code ml-1">{oauthInfo.code}</strong>
-						</div>
-					) : (
-						<div className="text-sm text-ink-muted">{t("onboarding:provider.oauthWaiting")}</div>
-					)}
-					{oauthInfo?.status === "device" ? null : (
-						<>
-							<div className="text-xs text-ink-muted">{t("onboarding:provider.oauthCallbackHint")}</div>
-							<input
-								type="text"
-								className="provider-key-input w-full"
-								placeholder="http://localhost:1455/auth/callback?code=...&state=..."
-								value={oauthCallbackInput}
-								onInput={(event) => setOauthCallbackInput((event.target as HTMLInputElement).value)}
-								disabled={oauthSubmitting}
-							/>
-							<button
-								className="provider-btn provider-btn-secondary provider-btn-sm self-start"
-								onClick={() => onSubmitOAuthCallback(provider.name)}
-								disabled={oauthSubmitting}
-							>
-								{oauthSubmitting ? t("onboarding:provider.submitting") : t("onboarding:provider.submitCallback")}
-							</button>
-						</>
-					)}
-					{error ? <ErrorPanel message={error} /> : null}
-					<button className="provider-btn provider-btn-secondary provider-btn-sm self-start" onClick={onCancelOAuth}>
-						{t("common:actions.cancel")}
-					</button>
-				</div>
-			) : null}
-			{isLocal ? (
-				<div className="flex flex-col gap-2 mt-3 border-t border-line pt-3">
-					{sysInfo ? (
-						<div className="flex flex-col gap-3">
-							<div className="flex gap-3 text-xs text-ink-muted">
-								<span>{t("onboarding:provider.ram", { totalRamGb: sysInfo.totalRamGb })}</span>
-								<span>{t("onboarding:provider.tier", { memoryTier: sysInfo.memoryTier })}</span>
-								{sysInfo.hasGpu ? <span className="text-state-ok">{t("onboarding:provider.gpuAvailable")}</span> : null}
-							</div>
-							{sysInfo.isAppleSilicon && (sysInfo.availableBackends || []).length > 0 ? (
-								<div className="flex flex-col gap-2">
-									<div className="text-xs font-medium text-ink-strong">{t("onboarding:provider.backend")}</div>
-									<div className="flex flex-col gap-2">
-										{(sysInfo.availableBackends || []).map((b) => (
-											<div
-												key={b.id}
-												className={`backend-card ${b.id === selectedBackend ? "selected" : ""} ${b.available ? "" : "disabled"}`}
-												onClick={() => {
-													if (b.available) setSelectedBackend(b.id);
-												}}
-											>
-												<div className="flex flex-wrap items-center justify-between gap-2">
-													<span className="text-sm font-medium text-ink">{b.name}</span>
-													<div className="flex flex-wrap gap-2 justify-end">
-														{b.id === sysInfo.recommendedBackend && b.available ? (
-															<span className="recommended-badge">{t("onboarding:provider.recommended")}</span>
-														) : null}
-														{b.available ? null : (
-															<span className="tier-badge">{t("onboarding:provider.notInstalled")}</span>
-														)}
-													</div>
-												</div>
-												<div className="text-xs text-ink-muted mt-1">{b.description}</div>
-											</div>
-										))}
-									</div>
-								</div>
 							) : null}
-							<div className="text-xs font-medium text-ink-strong">{t("onboarding:provider.selectAModel")}</div>
-							<div className="flex flex-col gap-2">
-								{localModels.filter((m) => m.backend === selectedBackend).length === 0 ? (
-									<div className="text-xs text-ink-muted py-4 text-center">
-										{t("onboarding:provider.noModelsForBackend", { backend: selectedBackend })}
-									</div>
-								) : (
-									localModels
-										.filter((m) => m.backend === selectedBackend)
-										.map((mdl) => (
-											<div key={mdl.id} className="model-card" onClick={() => onConfigureLocalModel(mdl)}>
-												<div className="flex flex-wrap items-center justify-between gap-2">
-													<span className="text-sm font-medium text-ink">{mdl.displayName}</span>
-													<div className="flex flex-wrap gap-2 justify-end">
-														<span className="tier-badge">{mdl.minRamGb}GB</span>
-														{mdl.suggested ? (
-															<span className="recommended-badge">{t("onboarding:provider.recommended")}</span>
-														) : null}
-													</div>
-												</div>
-												<div className="text-xs text-ink-muted mt-1">
-													{t("onboarding:provider.contextTokens", { tokens: formatCompact(mdl.contextWindow) })}
-												</div>
-											</div>
-										))
-								)}
+							{needsModel ? (
+								<TextField
+									mono
+									label={t("onboarding:provider.modelId")}
+									value={model}
+									onInput={setModel}
+									placeholder={t("onboarding:provider.modelIdPlaceholder")}
+								/>
+							) : null}
+							{error ? <ErrorPanel message={error} /> : null}
+							<Actions>
+								<Button size="sm" onClick={onCancelConfigure} disabled={phase === "validating"}>
+									{t("common:actions.cancel")}
+								</Button>
+								<Button type="submit" variant="primary" size="sm" busy={phase === "validating"}>
+									{phase === "validating" ? t("common:actions.saving") : t("common:actions.save")}
+								</Button>
+							</Actions>
+							{phase === "validating" ? <Loading label={t("onboarding:provider.discoveringModels")} /> : null}
+						</form>
+					) : null}
+					{isModelSelect ? (
+						<div className="flex flex-col gap-4">
+							<div>
+								<div className="text-label text-ink-strong">{t("onboarding:provider.selectModels")}</div>
+								<div className="text-small text-ink-muted">{t("onboarding:provider.selectModelsDescription")}</div>
 							</div>
-							{saving ? <div className="text-xs text-ink-muted">{t("onboarding:provider.configuring")}</div> : null}
+							{(providerModels || []).length > 5 ? (
+								<SearchInput
+									label={t("onboarding:provider.searchModels")}
+									value={modelSearch}
+									onInput={setModelSearch}
+								/>
+							) : null}
+							{visibleModels.length === 0 ? (
+								<EmptyState compact title={t("onboarding:provider.noModelsMatch")} />
+							) : (
+								<MultiChoiceCards
+									layout="list"
+									label={t("onboarding:provider.selectModels")}
+									values={[...selectedModels]}
+									onChange={(_values, toggled) => onToggleModel(toggled)}
+									options={visibleModels.map((m) => modelChoice(m, probeResults.get(m.id)))}
+								/>
+							)}
+							{hasMoreModels ? (
+								<Button variant="link" className="self-start" onClick={() => setShowAllModels(!showAllModels)}>
+									{showAllModels
+										? t("providers:showFewerModels")
+										: t("providers:showAllModels", { count: hiddenModelCount })}
+								</Button>
+							) : null}
+							<div className="text-small text-ink-muted">
+								{selectedModels.size === 0
+									? t("onboarding:provider.noModelsSelected")
+									: t("onboarding:provider.modelsSelected", { count: selectedModels.size })}
+							</div>
+							{error ? <ErrorPanel message={error} /> : null}
+							<Actions>
+								<Button size="sm" onClick={onCancelConfigure} disabled={savingModels}>
+									{t("common:actions.cancel")}
+								</Button>
+								<Button
+									variant="primary"
+									size="sm"
+									busy={savingModels}
+									disabled={selectedModels.size === 0}
+									onClick={onSaveModels}
+								>
+									{savingModels ? t("common:actions.saving") : t("common:actions.save")}
+								</Button>
+							</Actions>
+							{savingModels ? <Loading label={t("onboarding:provider.savingAndValidating")} /> : null}
 						</div>
-					) : (
-						<div className="text-xs text-ink-muted">{t("onboarding:provider.loadingSystemInfo")}</div>
-					)}
-					{error ? <ErrorPanel message={error} /> : null}
-					<button className="provider-btn provider-btn-secondary provider-btn-sm self-start" onClick={onCancelLocal}>
-						{t("common:actions.cancel")}
-					</button>
-				</div>
+					) : null}
+					{isOAuth ? (
+						<div className="flex flex-col gap-4">
+							{oauthInfo?.status === "device" ? (
+								<div className="text-body text-ink">
+									{t("onboarding:provider.oauthOpen")}{" "}
+									<ExternalLink href={oauthInfo.uri || ""}>{oauthInfo.uri}</ExternalLink>{" "}
+									{t("onboarding:provider.oauthEnterCode")} <strong className="font-code">{oauthInfo.code}</strong>
+								</div>
+							) : (
+								<>
+									<Loading label={t("onboarding:provider.oauthWaiting")} />
+									<TextField
+										mono
+										label={t("onboarding:provider.callbackUrl")}
+										hint={t("onboarding:provider.oauthCallbackHint")}
+										placeholder="http://localhost:1455/auth/callback?code=...&state=..."
+										value={oauthCallbackInput}
+										onInput={setOauthCallbackInput}
+										disabled={oauthSubmitting}
+									/>
+								</>
+							)}
+							{error ? <ErrorPanel message={error} /> : null}
+							<Actions>
+								<Button size="sm" onClick={onCancelOAuth}>
+									{t("common:actions.cancel")}
+								</Button>
+								{oauthInfo?.status === "device" ? null : (
+									<Button size="sm" busy={oauthSubmitting} onClick={() => onSubmitOAuthCallback(provider.name)}>
+										{oauthSubmitting ? t("onboarding:provider.submitting") : t("onboarding:provider.submitCallback")}
+									</Button>
+								)}
+							</Actions>
+						</div>
+					) : null}
+					{isLocal ? (
+						<div className="flex flex-col gap-4">
+							{sysInfo ? (
+								<>
+									<div className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-muted">
+										<span>{t("onboarding:provider.ram", { totalRamGb: sysInfo.totalRamGb })}</span>
+										<span>{t("onboarding:provider.tier", { memoryTier: sysInfo.memoryTier })}</span>
+										{sysInfo.hasGpu ? (
+											<span className="text-state-ok">{t("onboarding:provider.gpuAvailable")}</span>
+										) : null}
+									</div>
+									{sysInfo.isAppleSilicon && (sysInfo.availableBackends || []).length > 0 ? (
+										<Field label={t("onboarding:provider.backend")}>
+											<ChoiceCards
+												layout="list"
+												value={selectedBackend}
+												onChange={setSelectedBackend}
+												options={(sysInfo.availableBackends || []).map((b) => ({
+													value: b.id,
+													title: b.name,
+													meta: b.description,
+													disabled: !b.available,
+													badges: b.available ? (
+														b.id === sysInfo.recommendedBackend ? (
+															<Badge tone="info">{t("onboarding:provider.recommended")}</Badge>
+														) : null
+													) : (
+														<Badge>{t("onboarding:provider.notInstalled")}</Badge>
+													),
+												}))}
+											/>
+										</Field>
+									) : null}
+									<Field label={t("onboarding:provider.selectAModel")}>
+										{backendModels.length === 0 ? (
+											<EmptyState
+												compact
+												title={t("onboarding:provider.noModelsForBackend", { backend: selectedBackend })}
+											/>
+										) : (
+											<ActionCards
+												layout="list"
+												onSelect={(id) => {
+													const chosen = backendModels.find((m) => m.id === id);
+													if (chosen) onConfigureLocalModel(chosen);
+												}}
+												options={backendModels.map((mdl) => ({
+													value: mdl.id,
+													title: mdl.displayName,
+													meta: t("onboarding:provider.contextTokens", { tokens: formatCompact(mdl.contextWindow) }),
+													badges: (
+														<>
+															<Badge>{mdl.minRamGb}GB</Badge>
+															{mdl.suggested ? <Badge tone="info">{t("onboarding:provider.recommended")}</Badge> : null}
+														</>
+													),
+												}))}
+											/>
+										)}
+									</Field>
+									{saving ? <Loading label={t("onboarding:provider.configuring")} /> : null}
+								</>
+							) : (
+								<Loading label={t("onboarding:provider.loadingSystemInfo")} />
+							)}
+							{error ? <ErrorPanel message={error} /> : null}
+							<Actions>
+								<Button size="sm" onClick={onCancelLocal}>
+									{t("common:actions.cancel")}
+								</Button>
+							</Actions>
+						</div>
+					) : null}
+				</>
 			) : null}
-		</div>
+		</ListRow>
 	);
 }
 
@@ -1061,7 +1008,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 		setError(null);
 	}
 
-	if (loading) return <div className="text-sm text-ink-muted">{t("onboarding:provider.loadingLlms")}</div>;
+	if (loading) return <Loading block label={t("onboarding:provider.loadingLlms")} />;
 
 	const configuredProviders = providers.filter((p) => p.configured);
 	const recommendedProviders = providers.filter((p) => p.configured || RECOMMENDED_PROVIDERS.has(p.name));
@@ -1117,75 +1064,67 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<div className="flex items-baseline justify-between gap-2">
-				<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:provider.addLlms")}</h2>
-				<a
-					href="https://antre-ai.github.io/docs/choosing-a-provider"
-					target="_blank"
-					rel="noopener noreferrer"
-					className="text-xs text-lake hover:underline shrink-0"
-				>
+		<Step
+			title={t("onboarding:provider.addLlms")}
+			description={t("onboarding:provider.addLlmsDescription")}
+			headerActions={
+				<ButtonLink href="https://antre-ai.github.io/docs/choosing-a-provider" external variant="link">
 					{t("onboarding:provider.helpMeChoose")}
-				</a>
-			</div>
-			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:provider.addLlmsDescription")}</p>
+				</ButtonLink>
+			}
+		>
 			{acpAgents.length > 0 ? (
-				<div className="rounded-md border border-line bg-raised-2 p-3 flex flex-col gap-2">
-					<div className="text-xs text-ink-muted">{t("onboarding:provider.detectedAcpAgents")}</div>
-					<div className="flex flex-wrap gap-2">
+				<Notice tone="neutral" title={t("onboarding:provider.detectedAcpAgents")} data-testid="detected-acp-agents">
+					<div className="flex flex-wrap gap-2 py-1">
 						{acpAgents.map((agent) => (
-							<span key={agent.kind} className="provider-item-badge configured">
+							<Badge key={agent.kind} tone="ok">
 								{agent.name}
-							</span>
+							</Badge>
 						))}
 					</div>
-					<div className="text-xs text-ink-muted">{t("onboarding:provider.acpAgentsHint")}</div>
-				</div>
+					{t("onboarding:provider.acpAgentsHint")}
+				</Notice>
 			) : null}
 			{configuredProviders.length > 0 ? (
-				<div className="rounded-md border border-line bg-raised-2 p-3 flex flex-col gap-2">
-					<div className="text-xs text-ink-muted">{t("onboarding:provider.detectedProviders")}</div>
-					<div className="flex flex-wrap gap-2">
+				<Notice tone="neutral" title={t("onboarding:provider.detectedProviders")}>
+					<div className="flex flex-wrap gap-2 py-1">
 						{configuredProviders.map((p) => (
-							<span key={p.name} className="provider-item-badge configured">
+							<Badge key={p.name} tone="ok">
 								{p.displayName}
-							</span>
+							</Badge>
 						))}
 					</div>
-				</div>
+				</Notice>
 			) : null}
-			<div className="flex flex-col gap-2">
-				<div className="text-xs font-medium text-ink uppercase tracking-wide">
-					{t("onboarding:provider.recommended")}
-				</div>
-				{recommendedProviders.map(renderProviderRow)}
-			</div>
+			{recommendedProviders.length > 0 ? (
+				<Section title={t("onboarding:provider.recommended")}>
+					<List label={t("onboarding:provider.recommended")}>{recommendedProviders.map(renderProviderRow)}</List>
+				</Section>
+			) : null}
 			{otherProviders.length > 0 ? (
-				<div className="flex flex-col gap-2">
-					<button
-						type="button"
-						className="text-xs text-ink-muted hover:text-ink cursor-pointer bg-transparent border-none text-left flex items-center gap-1"
+				<>
+					<Button
+						variant="ghost"
+						className="self-start"
+						icon={showOther ? "chevron-down" : "chevron-right"}
+						aria-expanded={showOther}
 						onClick={() => setShowAllProviders((v) => !v)}
 					>
-						<span className={`inline-block transition-transform ${showOther ? "rotate-90" : ""}`}>{"\u25B6"}</span>
 						{t("onboarding:provider.allProviders", { count: otherProviders.length })}
-					</button>
-					{showOther ? otherProviders.map(renderProviderRow) : null}
-				</div>
+					</Button>
+					{showOther ? (
+						<List label={t("onboarding:provider.allProviders", { count: otherProviders.length })}>
+							{otherProviders.map(renderProviderRow)}
+						</List>
+					) : null}
+				</>
 			) : null}
 			{error && !configuring && !oauthProvider && !localProvider ? <ErrorPanel message={error} /> : null}
-			<div className="flex flex-wrap items-center gap-3 mt-1">
-				<button className="provider-btn provider-btn-secondary" onClick={onBack || undefined}>
-					{t("common:actions.back")}
-				</button>
-				<button className="provider-btn" onClick={onContinue} disabled={phase === "validating" || savingModels}>
+			<StepActions onBack={onBack} onSkip={onNext}>
+				<Button variant="primary" size="lg" onClick={onContinue} disabled={phase === "validating" || savingModels}>
 					{t("common:actions.continue")}
-				</button>
-				<button className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline" onClick={onNext}>
-					{t("common:actions.skip")}
-				</button>
-			</div>
-		</div>
+				</Button>
+			</StepActions>
+		</Step>
 	);
 }

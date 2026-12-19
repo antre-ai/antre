@@ -557,6 +557,7 @@ export default {
 			"Affiche un code. Sur le nouvel appareil, scannez le QR code ou ouvrez la page de connexion, choisissez « Connecter cet appareil sans mot de passe » et tapez le code.",
 		connectButton: "Connecter un appareil",
 		cancel: "Annuler",
+		link: "Lien pour connecter l’appareil",
 		qrLabel: "QR code pour connecter un nouvel appareil",
 		expiresIn: "Expire dans",
 		codeExpired: "Le code a expiré avant d'être utilisé.",

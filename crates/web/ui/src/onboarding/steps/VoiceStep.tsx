@@ -2,11 +2,19 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Badge, StatusDot } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { Actions } from "../../components/ui/Card";
+import { ExternalLink } from "../../components/ui/ExternalLink";
+import { TextField } from "../../components/ui/Input";
+import { List, ListRow } from "../../components/ui/List";
+import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { Loading } from "../../components/ui/States";
 import { get as getGon } from "../../gon";
 import { t } from "../../i18n";
 import { activeSessionKey } from "../../state";
 import { fetchPhrase } from "../../tts-phrases";
-import { targetValue } from "../../typed-events";
 import { voiceProviderDescription, voiceProviderHint } from "../../voice-provider-text";
 import {
 	decodeBase64Safe,
@@ -18,7 +26,7 @@ import {
 	transcribeAudio,
 	VOICE_COUNTERPART_IDS,
 } from "../../voice-utils";
-import { ErrorPanel, ensureWsConnected } from "../shared";
+import { ErrorPanel, ensureWsConnected, Step, StepActions } from "../shared";
 import type { IdentityInfo } from "../types";
 
 // ── Types ───────────────────────────────────────────────────
@@ -93,12 +101,10 @@ function OnboardingVoiceRow({
 	voiceTestResult,
 }: OnboardingVoiceRowProps): VNode {
 	const isConfiguring = configuring === provider.id;
-	const keyInputRef = useRef<HTMLInputElement>(null);
+	const formRef = useRef<HTMLFormElement>(null);
 
 	useEffect(() => {
-		if (isConfiguring && keyInputRef.current) {
-			keyInputRef.current.focus();
-		}
+		if (isConfiguring) formRef.current?.querySelector("input")?.focus();
 	}, [isConfiguring]);
 
 	const supportsBaseUrl = provider.capabilities?.baseUrl === true;
@@ -123,147 +129,138 @@ function OnboardingVoiceRow({
 		}
 	}
 
+	const description = voiceProviderDescription(provider.id);
+	const keyLink = provider.keyUrl ? (
+		<ExternalLink href={provider.keyUrl}>{provider.keyUrlLabel || provider.keyUrl}</ExternalLink>
+	) : null;
+	const hasBody =
+		testState?.phase === "recording" ||
+		testState?.phase === "transcribing" ||
+		(testState?.phase === "testing" && type === "tts") ||
+		!!voiceTestResult ||
+		isConfiguring;
+
 	return (
-		<div className="rounded-md border border-line bg-raised p-3">
-			<div className="flex items-center gap-3">
-				<div className="flex-1 min-w-0 flex flex-col gap-0.5">
-					<div className="flex items-center gap-2 flex-wrap">
-						<span className="text-sm font-medium text-ink-strong">{provider.name}</span>
-						{provider.available ? (
-							<span className="provider-item-badge configured">{t("common:status.configured")}</span>
-						) : (
-							<span className="provider-item-badge needs-key">{t("onboarding:voice.needsKey")}</span>
-						)}
-						{keySourceLabel ? <span className="text-xs text-ink-muted">{keySourceLabel}</span> : null}
-					</div>
-					{voiceProviderDescription(provider.id) ? (
-						<span className="text-xs text-ink-muted">
-							{voiceProviderDescription(provider.id)}
-							{!isConfiguring && provider.keyUrl ? (
-								<>
-									{" \u2014 "}
-									{t("onboarding:voice.getKeyAtPrefix")}{" "}
-									<a href={provider.keyUrl} target="_blank" rel="noopener" className="text-lake underline">
-										{provider.keyUrlLabel || provider.keyUrl}
-									</a>
-								</>
-							) : null}
-						</span>
-					) : null}
-				</div>
-				<div className="shrink-0 flex items-center gap-2">
+		<ListRow
+			title={<span>{provider.name}</span>}
+			badges={
+				<>
+					{provider.available ? (
+						<Badge tone="ok">{t("common:status.configured")}</Badge>
+					) : (
+						<Badge tone="warn">{t("onboarding:voice.needsKey")}</Badge>
+					)}
+					{keySourceLabel ? <span className="text-caption text-ink-muted">{keySourceLabel}</span> : null}
+				</>
+			}
+			meta={
+				description ? (
+					<>
+						{description}
+						{!isConfiguring && keyLink ? (
+							<>
+								{" \u2014 "}
+								{t("onboarding:voice.getKeyAtPrefix")} {keyLink}
+							</>
+						) : null}
+					</>
+				) : null
+			}
+			actions={
+				<>
 					{isConfiguring ? null : (
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm"
-							onClick={() => onStartConfigure(provider.id)}
-						>
+						<Button size="sm" onClick={() => onStartConfigure(provider.id)}>
 							{t("common:actions.configure")}
-						</button>
+						</Button>
 					)}
 					{showTestBtn ? (
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm"
+						<Button
+							size="sm"
 							onClick={onTest}
-							disabled={testBtnDisabled}
+							busy={testBtnDisabled}
 							title={type === "tts" ? t("onboarding:voice.testVoiceOutput") : t("onboarding:voice.testVoiceInput")}
 						>
 							{testBtnText}
-						</button>
+						</Button>
 					) : null}
-				</div>
-			</div>
-			{testState?.phase === "recording" ? (
-				<div className="voice-recording-hint mt-2">
-					<span className="voice-recording-dot" />
-					<span>{t("onboarding:voice.speakNow")}</span>
-				</div>
-			) : null}
-			{testState?.phase === "transcribing" ? (
-				<span className="text-xs text-ink-muted mt-1 block">{t("onboarding:voice.transcribing")}</span>
-			) : null}
-			{testState?.phase === "testing" && type === "tts" ? (
-				<span className="text-xs text-ink-muted mt-1 block">{t("onboarding:voice.playingAudio")}</span>
-			) : null}
-			{voiceTestResult?.text ? (
-				<div className="voice-transcription-result mt-2">
-					<span className="voice-transcription-label">{t("onboarding:voice.transcribed")}</span>
-					<span className="voice-transcription-text">"{voiceTestResult.text}"</span>
-				</div>
-			) : null}
-			{voiceTestResult?.success === true ? (
-				<div className="voice-success-result mt-2">
-					<span className="icon icon-md icon-check-circle" />
-					<span>{t("onboarding:voice.audioPlayedSuccessfully")}</span>
-				</div>
-			) : null}
-			{voiceTestResult?.error ? (
-				<div className="voice-error-result">
-					<span className="icon icon-md icon-x-circle" />
-					<span>{voiceTestResult.error}</span>
-				</div>
-			) : null}
-			{isConfiguring ? (
-				<form onSubmit={onSaveKey} className="flex flex-col gap-2 mt-3 border-t border-line pt-3">
-					<div>
-						<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:voice.apiKeyLabel")}</label>
-						<input
-							type="password"
-							className="provider-key-input w-full"
-							ref={keyInputRef}
-							value={apiKey}
-							onInput={(e) => setApiKey(targetValue(e))}
-							placeholder={provider.keyPlaceholder || t("onboarding:voice.apiKeyPlaceholder")}
+				</>
+			}
+		>
+			{hasBody ? (
+				<div className="flex flex-col gap-4">
+					{testState?.phase === "recording" ? (
+						<div className="flex items-center gap-2 text-small text-state-error">
+							<span className="inline-flex motion-safe:animate-pulse">
+								<StatusDot tone="error" />
+							</span>
+							{t("onboarding:voice.speakNow")}
+						</div>
+					) : null}
+					{testState?.phase === "transcribing" ? <Loading label={t("onboarding:voice.transcribing")} /> : null}
+					{testState?.phase === "testing" && type === "tts" ? (
+						<Loading label={t("onboarding:voice.playingAudio")} />
+					) : null}
+					{voiceTestResult?.text ? (
+						<div className="text-small text-ink">
+							<span className="text-ink-muted">{t("onboarding:voice.transcribed")}</span> "{voiceTestResult.text}"
+						</div>
+					) : null}
+					{voiceTestResult ? (
+						<FormMessage
+							error={voiceTestResult.error}
+							success={voiceTestResult.success === true ? t("onboarding:voice.audioPlayedSuccessfully") : null}
 						/>
-					</div>
-					{supportsBaseUrl ? (
-						<div>
-							<label className="text-xs text-ink-muted mb-1 block">{t("onboarding:voice.baseUrl")}</label>
-							<input
-								type="text"
-								className="provider-key-input w-full"
-								data-field="baseUrl"
-								value={baseUrl}
-								onInput={(e) => setBaseUrl(targetValue(e))}
-								placeholder="http://localhost:8000/v1"
+					) : null}
+					{isConfiguring ? (
+						<form ref={formRef} onSubmit={onSaveKey} className="flex flex-col gap-4">
+							<TextField
+								type="password"
+								mono
+								label={t("onboarding:voice.apiKeyLabel")}
+								value={apiKey}
+								onInput={setApiKey}
+								placeholder={provider.keyPlaceholder || t("onboarding:voice.apiKeyPlaceholder")}
+								hint={
+									keyLink ? (
+										<>
+											{t("onboarding:voice.getKeyAtLabel")} {keyLink}
+										</>
+									) : null
+								}
 							/>
-							<div className="text-xs text-ink-muted mt-1">{t("onboarding:voice.baseUrlHint")}</div>
-						</div>
+							{supportsBaseUrl ? (
+								<TextField
+									mono
+									label={t("onboarding:voice.baseUrl")}
+									hint={t("onboarding:voice.baseUrlHint")}
+									data-field="baseUrl"
+									value={baseUrl}
+									onInput={setBaseUrl}
+									placeholder="http://localhost:8000/v1"
+								/>
+							) : null}
+							{voiceProviderHint(provider.id) ? (
+								<p className="text-small text-ink-muted">{voiceProviderHint(provider.id)}</p>
+							) : null}
+							{error ? <ErrorPanel message={error} /> : null}
+							<Actions>
+								<Button size="sm" onClick={onCancelConfigure}>
+									{t("common:actions.cancel")}
+								</Button>
+								<Button type="submit" variant="primary" size="sm" busy={saving}>
+									{saving ? t("common:actions.saving") : t("common:actions.save")}
+								</Button>
+							</Actions>
+						</form>
 					) : null}
-					{provider.keyUrl ? (
-						<div className="text-xs text-ink-muted">
-							{t("onboarding:voice.getKeyAtLabel")}{" "}
-							<a href={provider.keyUrl} target="_blank" rel="noopener" className="text-lake underline">
-								{provider.keyUrlLabel || provider.keyUrl}
-							</a>
-						</div>
-					) : null}
-					{voiceProviderHint(provider.id) ? (
-						<div className="text-xs text-lake">{voiceProviderHint(provider.id)}</div>
-					) : null}
-					{error ? <ErrorPanel message={error} /> : null}
-					<div className="flex items-center gap-2 mt-1">
-						<button type="submit" className="provider-btn provider-btn-sm" disabled={saving}>
-							{saving ? t("common:actions.saving") : t("common:actions.save")}
-						</button>
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm"
-							onClick={onCancelConfigure}
-						>
-							{t("common:actions.cancel")}
-						</button>
-					</div>
-				</form>
+				</div>
 			) : null}
-		</div>
+		</ListRow>
 	);
 }
 
 // ── VoiceStep ───────────────────────────────────────────────
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: voice step manages provider list, key config forms, TTS playback, and STT mic recording
 export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }): VNode {
 	const [loading, setLoading] = useState(true);
 	const [allProviders, setAllProviders] = useState<VoiceProviders>({ tts: [], stt: [] });
@@ -348,6 +345,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 
 	function onSaveKey(e: Event): void {
 		e.preventDefault();
+		if (saving) return;
 		const provider = [...allProviders.stt, ...allProviders.tts].find((candidate) => candidate.id === configuring);
 		const trimmedApiKey = apiKey.trim();
 		const trimmedBaseUrl = baseUrl.trim();
@@ -475,7 +473,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 						...prev,
 						[providerId]: {
 							success: false,
-							error: res?.error?.message || "TTS test failed",
+							error: res?.error?.message || t("onboarding:voice.ttsTestFailed"),
 						},
 					}));
 				}
@@ -484,7 +482,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 					...prev,
 					[providerId]: {
 						success: false,
-						error: (err as Error).message || "TTS test failed",
+						error: (err as Error).message || t("onboarding:voice.ttsTestFailed"),
 					},
 				}));
 			}
@@ -540,14 +538,14 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 									...prev,
 									[providerId]: {
 										text: null,
-										error: sttRes.transcriptionError || sttRes.error || "STT test failed",
+										error: sttRes.transcriptionError || sttRes.error || t("onboarding:voice.sttTestFailed"),
 									},
 								}));
 							}
 						} else {
 							const errBody = await resp.text();
 							console.error("[STT] upload failed: status=%d body=%s", resp.status, errBody);
-							let errMsg = "STT test failed";
+							let errMsg = t("onboarding:voice.sttTestFailed");
 							try {
 								errMsg = (JSON.parse(errBody) as { error?: string })?.error || errMsg;
 							} catch (_e) {
@@ -566,7 +564,7 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 							...prev,
 							[providerId]: {
 								text: null,
-								error: (fetchErr as Error).message || "STT test failed",
+								error: (fetchErr as Error).message || t("onboarding:voice.sttTestFailed"),
 							},
 						}));
 					}
@@ -588,108 +586,69 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 
 	// ── Render ────────────────────────────────────────────────
 
-	if (loading) {
-		return <div className="text-sm text-ink-muted">{t("onboarding:voice.checkingProviders")}</div>;
+	if (loading) return <Loading block label={t("onboarding:voice.checkingProviders")} />;
+
+	function rows(title: string, type: "stt" | "tts", providers: VoiceProvider[]): VNode | null {
+		if (providers.length === 0) return null;
+		return (
+			<Section title={title}>
+				<List label={title}>
+					{providers.map((prov) => (
+						<OnboardingVoiceRow
+							key={prov.id}
+							provider={prov}
+							type={type}
+							configuring={configuring}
+							apiKey={apiKey}
+							setApiKey={setApiKey}
+							baseUrl={baseUrl}
+							setBaseUrl={setBaseUrl}
+							saving={saving}
+							error={configuring === prov.id ? error : null}
+							onSaveKey={onSaveKey}
+							onStartConfigure={onStartConfigure}
+							onCancelConfigure={onCancelConfigure}
+							onTest={() => testVoiceProvider(prov.id, type)}
+							voiceTesting={voiceTesting}
+							voiceTestResult={voiceTestResults[prov.id] || null}
+						/>
+					))}
+				</List>
+			</Section>
+		);
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:voice.title")}</h2>
-			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:voice.description")}</p>
-
+		<Step title={t("onboarding:voice.title")} description={t("onboarding:voice.description")}>
 			{hasAutoDetected ? (
-				<div className="rounded-md border border-line bg-raised-2 p-3 flex flex-col gap-2">
-					<div className="text-xs text-ink-muted">{t("onboarding:voice.autoDetected")}</div>
-					<div className="flex flex-wrap gap-2">
+				<Notice
+					tone="neutral"
+					title={t("onboarding:voice.autoDetected")}
+					actions={
+						<Button size="sm" busy={enableSaving} onClick={enableAutoDetected}>
+							{enableSaving ? t("onboarding:voice.enabling") : t("onboarding:voice.enableVoice")}
+						</Button>
+					}
+				>
+					<span className="flex flex-wrap gap-2">
 						{autoDetected.map((p) => (
-							<span key={p.id} className="provider-item-badge configured">
+							<Badge key={p.id} tone="ok">
 								{p.name}
-							</span>
+							</Badge>
 						))}
-					</div>
-					<button
-						type="button"
-						className="provider-btn self-start"
-						disabled={enableSaving}
-						onClick={enableAutoDetected}
-					>
-						{enableSaving ? t("onboarding:voice.enabling") : t("onboarding:voice.enableVoice")}
-					</button>
-				</div>
+					</span>
+				</Notice>
 			) : null}
 
-			{cloudStt.length > 0 ? (
-				<div>
-					<h3 className="text-sm font-medium text-ink-strong mb-2">{t("onboarding:voice.speechToText")}</h3>
-					<div className="flex flex-col gap-2">
-						{cloudStt.map((prov) => (
-							<OnboardingVoiceRow
-								key={prov.id}
-								provider={prov}
-								type="stt"
-								configuring={configuring}
-								apiKey={apiKey}
-								setApiKey={setApiKey}
-								baseUrl={baseUrl}
-								setBaseUrl={setBaseUrl}
-								saving={saving}
-								error={configuring === prov.id ? error : null}
-								onSaveKey={onSaveKey}
-								onStartConfigure={onStartConfigure}
-								onCancelConfigure={onCancelConfigure}
-								onTest={() => testVoiceProvider(prov.id, "stt")}
-								voiceTesting={voiceTesting}
-								voiceTestResult={voiceTestResults[prov.id] || null}
-							/>
-						))}
-					</div>
-				</div>
-			) : null}
-
-			{cloudTts.length > 0 ? (
-				<div>
-					<h3 className="text-sm font-medium text-ink-strong mb-2">{t("onboarding:voice.textToSpeech")}</h3>
-					<div className="flex flex-col gap-2">
-						{cloudTts.map((prov) => (
-							<OnboardingVoiceRow
-								key={prov.id}
-								provider={prov}
-								type="tts"
-								configuring={configuring}
-								apiKey={apiKey}
-								setApiKey={setApiKey}
-								baseUrl={baseUrl}
-								setBaseUrl={setBaseUrl}
-								saving={saving}
-								error={configuring === prov.id ? error : null}
-								onSaveKey={onSaveKey}
-								onStartConfigure={onStartConfigure}
-								onCancelConfigure={onCancelConfigure}
-								onTest={() => testVoiceProvider(prov.id, "tts")}
-								voiceTesting={voiceTesting}
-								voiceTestResult={voiceTestResults[prov.id] || null}
-							/>
-						))}
-					</div>
-				</div>
-			) : null}
+			{rows(t("onboarding:voice.speechToText"), "stt", cloudStt)}
+			{rows(t("onboarding:voice.textToSpeech"), "tts", cloudTts)}
 
 			{error && !configuring ? <ErrorPanel message={error} /> : null}
-			<div className="flex flex-wrap items-center gap-3 mt-1">
-				<button type="button" className="provider-btn provider-btn-secondary" onClick={onBack}>
-					{t("common:actions.back")}
-				</button>
-				<button type="button" className="provider-btn" onClick={onNext}>
+			<StepActions onBack={onBack} onSkip={onNext}>
+				<Button variant="primary" size="lg" onClick={onNext}>
 					{t("common:actions.continue")}
-				</button>
-				<button
-					type="button"
-					className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
-					onClick={onNext}
-				>
-					{t("common:actions.skip")}
-				</button>
-			</div>
-		</div>
+				</Button>
+			</StepActions>
+		</Step>
 	);
 }

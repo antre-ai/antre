@@ -5,6 +5,7 @@ export default {
 		tagline: "Votre agent, chez vous. Rien ne quitte cette machine sans votre accord.",
 	},
 	steps: {
+		label: "Étapes de la configuration",
 		security: "Sécurité",
 		import: "Import",
 		identity: "Identité",
@@ -15,7 +16,8 @@ export default {
 		channel: "Canal",
 		summary: "Récapitulatif",
 	},
-	errorPrefix: "Erreur :",
+	loadFailed:
+		"L’assistant de configuration ne s’est pas chargé. Actualisez la page. Si cela se reproduit, mettez votre navigateur à jour et désactivez les extensions qui pourraient le bloquer.",
 
 	// ── Auth step ────────────────────────────────────────────
 	auth: {
@@ -47,7 +49,6 @@ export default {
 		passwordVaultDescription: "Définir un mot de passe et activer le coffre-fort chiffré pour les secrets stockés",
 		passwordSetVaultInitialized: "Mot de passe défini et coffre-fort initialisé",
 		recoveryKey: "Clé de récupération",
-		copyRecoveryFailed: "Échec de la copie : veuillez sélectionner et copier la clé manuellement.",
 		recoveryKeyWarning:
 			"Conservez cette clé de récupération en lieu sûr. Elle ne sera plus affichée. Vous en aurez besoin pour déverrouiller le coffre-fort si vous oubliez votre mot de passe.",
 		skip: "Ignorer",
@@ -74,9 +75,9 @@ export default {
 	identity: {
 		title: "Configurez votre identité",
 		description: "Présentez-vous et personnalisez votre agent.",
-		yourName: "Votre nom *",
+		yourName: "Votre nom",
 		yourNamePlaceholder: "ex. Alice",
-		agentName: "Nom de l’agent *",
+		agentName: "Nom de l’agent",
 		agentNamePlaceholder: "ex. Rex",
 		emoji: "Emoji",
 		theme: "Thème",
@@ -128,6 +129,7 @@ export default {
 		savingAndValidating: "Enregistrement des identifiants et vérification des modèles choisis…",
 		oauthOpen: "Ouvrez",
 		oauthEnterCode: "et saisissez le code :",
+		callbackUrl: "URL de redirection",
 		oauthCallbackHint: "Si le retour vers localhost échoue, collez l’URL de redirection (ou code#state) ci-dessous.",
 		submitting: "Envoi…",
 		submitCallback: "Envoyer le retour",
@@ -179,8 +181,10 @@ export default {
 	// ── Channel step ─────────────────────────────────────────
 	channel: {
 		connectTelegram: "Connecter Telegram",
-		step2: "2. Envoyez /newbot et suivez les instructions",
-		step3: "3. Copiez le jeton du bot et collez-le ci-dessous",
+		step2: "Envoyez /newbot et suivez les instructions",
+		step3: "Copiez le jeton du bot et collez-le ci-dessous",
+		endpoint: "Point de terminaison de messagerie",
+		endpointHint: "Collez-le dans la configuration du bot.",
 		telegramUsernames: "Vos noms d’utilisateur Telegram",
 		usernameHint: "Un nom par ligne, sans le @. Ces personnes pourront écrire à votre bot.",
 		title: "Connectez un canal",
@@ -200,6 +204,7 @@ export default {
 		unknownError: "erreur inconnue",
 		tabCategories: "Catégories",
 		tabRepositories: "Dépôts",
+		repository: "Dépôt de compétences",
 	},
 
 	// ── Summary step ─────────────────────────────────────────

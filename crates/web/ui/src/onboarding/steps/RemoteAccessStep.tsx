@@ -1,11 +1,17 @@
 // ── Remote access step ────────────────────────────────────────
 
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { TabBar } from "../../components/forms/Tabs";
+import { StatusDot } from "../../components/ui/Badge";
+import { Button, ButtonLink } from "../../components/ui/Button";
+import { Actions } from "../../components/ui/Card";
+import { ExternalLink } from "../../components/ui/ExternalLink";
+import { TextField } from "../../components/ui/Input";
+import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Loading } from "../../components/ui/States";
+import { type Tab, TabBar, TabPanel } from "../../components/ui/Tabs";
 import { t } from "../../i18n";
-import { targetValue } from "../../typed-events";
-import { ErrorPanel } from "../shared";
+import { ErrorPanel, Step, StepActions } from "../shared";
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -107,11 +113,53 @@ export function preferredPublicBaseUrl({
 	return "";
 }
 
+// ── Panel of one connector ──────────────────────────────────
+
+type Connector = "tailscale" | "ngrok" | "netbird" | "cloudflare";
+
+interface ConnectorPanelProps {
+	intro: string;
+	/** What is being loaded, while it is. */
+	loading: string | null;
+	enabled: boolean;
+	/** "Tailscale Funnel is enabled." */
+	state: string;
+	url?: string | null;
+	error: string | null;
+	warning?: string | null;
+	/** Its fields, its other warnings, its button. */
+	children: ComponentChildren;
+}
+
+function ConnectorPanel({ intro, loading, enabled, state, url, error, warning, children }: ConnectorPanelProps): VNode {
+	return (
+		<>
+			<p className="text-small text-ink-muted">{intro}</p>
+			{loading ? (
+				<Loading label={loading} />
+			) : (
+				<div className="flex items-center gap-2 text-body text-ink-strong">
+					<StatusDot tone={enabled ? "ok" : "neutral"} />
+					{state}
+				</div>
+			)}
+			{url ? (
+				<ExternalLink href={url} className="self-start break-all">
+					{url}
+				</ExternalLink>
+			) : null}
+			{error ? <ErrorPanel message={error} /> : null}
+			{warning ? <Notice tone="warn">{warning}</Notice> : null}
+			{children}
+		</>
+	);
+}
+
 // ── RemoteAccessStep ────────────────────────────────────────
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: onboarding remote access manages multiple endpoint integrations
 export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }): VNode {
-	const [remoteTab, setRemoteTab] = useState("tailscale");
+	const [remoteTab, setRemoteTab] = useState<Connector>("tailscale");
 	const [authReady, setAuthReady] = useState(false);
 	const [tsStatus, setTsStatus] = useState<TailscaleStatus | null>(null);
 	const [tsError, setTsError] = useState<string | null>(null);
@@ -311,7 +359,10 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 			enabled: !ngForm.enabled,
 		};
 		setNgForm(nextForm);
-		applyNgrokConfig(nextForm, `ngrok ${nextForm.enabled ? "enabled" : "disabled"}.`);
+		applyNgrokConfig(
+			nextForm,
+			nextForm.enabled ? t("onboarding:remote.ngrokEnabled") : t("onboarding:remote.ngrokDisabled"),
+		);
 	}
 
 	function setNetbirdMode(mode: string): void {
@@ -415,316 +466,218 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 		tailscaleStatus: tsStatus,
 	});
 
+	const tab = (id: Connector, label: string, enabled: boolean): Tab<Connector> => ({
+		id,
+		label,
+		dot: enabled ? { label: t("common:status.enabled"), tone: "ok" } : undefined,
+	});
+
 	return (
-		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:remote.title")}</h2>
-			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:remote.description")}</p>
+		<Step title={t("onboarding:remote.title")} description={t("onboarding:remote.description")}>
 			{activePublicUrl ? (
-				<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted flex flex-col gap-1">
-					<span className="font-medium text-ink-strong">{t("onboarding:remote.activeUrl")}</span>
-					<a href={activePublicUrl} target="_blank" rel="noopener" className="text-lake underline break-all">
+				<Notice tone="neutral" title={t("onboarding:remote.activeUrl")}>
+					<ExternalLink href={activePublicUrl} className="break-all">
 						{activePublicUrl}
-					</a>
-					<span>{t("onboarding:remote.teamsPrefill")}</span>
-				</div>
+					</ExternalLink>
+					<div>{t("onboarding:remote.teamsPrefill")}</div>
+				</Notice>
 			) : (
-				<div className="rounded-md border border-line bg-raised-2 p-3 text-xs text-ink-muted">
-					{t("onboarding:remote.teamsNeedsUrl")}
-				</div>
+				<Notice tone="neutral">{t("onboarding:remote.teamsNeedsUrl")}</Notice>
 			)}
 
-			<TabBar
+			<TabBar<Connector>
+				label={t("onboarding:remote.title")}
+				idBase="remote-access"
 				tabs={[
-					{
-						id: "tailscale",
-						label: "Tailscale",
-						badge: tsLoading ? undefined : tailscaleFunnelEnabled ? "funnel" : undefined,
-					},
-					{ id: "ngrok", label: "ngrok", badge: ngLoading ? undefined : ngForm.enabled ? "on" : undefined },
-					{ id: "netbird", label: "NetBird", badge: nbLoading ? undefined : netbirdServeEnabled ? "serve" : undefined },
-					{
-						id: "cloudflare",
-						label: "Cloudflare",
-						badge: cfLoading ? undefined : cfForm.enabled ? "on" : undefined,
-					},
+					tab("tailscale", "Tailscale", !tsLoading && tailscaleFunnelEnabled),
+					tab("ngrok", "ngrok", !ngLoading && ngForm.enabled),
+					tab("netbird", "NetBird", !nbLoading && netbirdServeEnabled),
+					tab("cloudflare", "Cloudflare", !cfLoading && cfForm.enabled),
 				]}
 				active={remoteTab}
 				onChange={setRemoteTab}
 			/>
 
-			{remoteTab === "tailscale" && (
-				<div className="flex flex-col gap-4">
-					<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:remote.tailscaleIntro")}</p>
-					{tsLoading ? (
-						<div className="text-xs text-ink-muted">{t("onboarding:remote.loadingTailscale")}</div>
-					) : (
-						<div className="text-sm text-ink-strong">
-							{tailscaleFunnelEnabled ? t("onboarding:remote.funnelEnabled") : t("onboarding:remote.funnelDisabled")}
-						</div>
-					)}
-					{tsStatus?.url && tailscaleFunnelEnabled ? (
-						<a href={tsStatus.url} target="_blank" rel="noopener" className="text-sm text-lake underline break-all">
-							{tsStatus.url}
-						</a>
-					) : null}
-					{tsError ? <ErrorPanel message={tsError} /> : null}
-					{tsWarning ? <div className="alert-warning-text max-w-form">{tsWarning}</div> : null}
-					{tsStatus?.installed === false ? (
-						<a
-							href="https://tailscale.com/download"
-							target="_blank"
-							rel="noopener"
-							className="provider-btn self-start no-underline"
-						>
-							{t("onboarding:remote.installTailscale")}
-						</a>
-					) : null}
-					{tsStatus?.tailscale_up === false ? (
-						<div className="alert-warning-text max-w-form">
-							<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
-							{t("onboarding:remote.startTailscale")}
-						</div>
-					) : null}
-					{authReady ? null : (
-						<div className="alert-warning-text max-w-form">
-							<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
-							{t("onboarding:remote.funnelAuthWarning")}
-						</div>
-					)}
-					<button
-						type="button"
-						className="provider-btn self-start"
-						disabled={tsLoading || configuringTailscale || tailscaleBlocked}
-						onClick={toggleTailscaleFunnel}
+			<TabPanel idBase="remote-access" tab={remoteTab} className="flex flex-col gap-4">
+				{remoteTab === "tailscale" && (
+					<ConnectorPanel
+						intro={t("onboarding:remote.tailscaleIntro")}
+						loading={tsLoading ? t("onboarding:remote.loadingTailscale") : null}
+						enabled={tailscaleFunnelEnabled}
+						state={
+							tailscaleFunnelEnabled ? t("onboarding:remote.funnelEnabled") : t("onboarding:remote.funnelDisabled")
+						}
+						url={tailscaleFunnelEnabled ? tsStatus?.url : null}
+						error={tsError}
+						warning={tsWarning}
 					>
-						{configuringTailscale
-							? t("onboarding:remote.applying")
-							: tailscaleFunnelEnabled
-								? t("onboarding:remote.disableFunnel")
-								: t("onboarding:remote.enableFunnel")}
-					</button>
-				</div>
-			)}
-
-			{remoteTab === "ngrok" && (
-				<div className="flex flex-col gap-4">
-					<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:remote.ngrokIntro")}</p>
-					{ngLoading ? (
-						<div className="text-xs text-ink-muted">{t("onboarding:remote.loadingNgrok")}</div>
-					) : (
-						<div className="text-sm text-ink-strong">
-							{ngForm.enabled ? t("onboarding:remote.ngrokEnabled") : t("onboarding:remote.ngrokDisabled")}
-						</div>
-					)}
-					{ngStatus?.public_url ? (
-						<a
-							href={ngStatus.public_url}
-							target="_blank"
-							rel="noopener"
-							className="text-sm text-lake underline break-all"
+						{tsStatus?.installed === false ? (
+							<ButtonLink href="https://tailscale.com/download" external className="self-start">
+								{t("onboarding:remote.installTailscale")}
+							</ButtonLink>
+						) : null}
+						{tsStatus?.tailscale_up === false ? (
+							<Notice tone="warn">{t("onboarding:remote.startTailscale")}</Notice>
+						) : null}
+						{authReady ? null : <Notice tone="warn">{t("onboarding:remote.funnelAuthWarning")}</Notice>}
+						<Button
+							className="self-start"
+							busy={configuringTailscale}
+							disabled={tsLoading || tailscaleBlocked}
+							onClick={toggleTailscaleFunnel}
 						>
-							{ngStatus.public_url}
-						</a>
-					) : null}
-					{ngError ? <ErrorPanel message={ngError} /> : null}
-					{ngStatus?.passkey_warning ? (
-						<div className="alert-warning-text max-w-form">{ngStatus.passkey_warning}</div>
-					) : null}
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted" htmlFor="onboarding-ngrok-authtoken">
-							{t("onboarding:remote.authtoken")}
-						</label>
-						<input
+							{configuringTailscale
+								? t("onboarding:remote.applying")
+								: tailscaleFunnelEnabled
+									? t("onboarding:remote.disableFunnel")
+									: t("onboarding:remote.enableFunnel")}
+						</Button>
+					</ConnectorPanel>
+				)}
+
+				{remoteTab === "ngrok" && (
+					<ConnectorPanel
+						intro={t("onboarding:remote.ngrokIntro")}
+						loading={ngLoading ? t("onboarding:remote.loadingNgrok") : null}
+						enabled={ngForm.enabled}
+						state={ngForm.enabled ? t("onboarding:remote.ngrokEnabled") : t("onboarding:remote.ngrokDisabled")}
+						url={ngStatus?.public_url}
+						error={ngError}
+						warning={ngStatus?.passkey_warning}
+					>
+						<TextField
 							id="onboarding-ngrok-authtoken"
 							type="password"
-							className="provider-key-input w-full"
+							mono
+							label={t("onboarding:remote.authtoken")}
 							placeholder={
 								ngStatus?.authtoken_source ? t("onboarding:remote.keepToken") : t("onboarding:remote.pasteNgrokToken")
 							}
 							value={ngForm.authtoken}
-							onInput={(e) => setNgForm({ ...ngForm, authtoken: targetValue(e) })}
+							onInput={(authtoken) => setNgForm({ ...ngForm, authtoken })}
+							hint={
+								<>
+									{t("onboarding:remote.authtokenFrom")}{" "}
+									<ExternalLink href="https://dashboard.ngrok.com/get-started/your-authtoken">
+										{t("onboarding:remote.ngrokDashboard")}
+									</ExternalLink>
+									.
+								</>
+							}
 						/>
-						<div className="text-xs text-ink-muted">
-							{t("onboarding:remote.authtokenFrom")}{" "}
-							<a
-								href="https://dashboard.ngrok.com/get-started/your-authtoken"
-								target="_blank"
-								rel="noopener"
-								className="text-lake underline"
-							>
-								{t("onboarding:remote.ngrokDashboard")}
-							</a>
-							.
-						</div>
-					</div>
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted" htmlFor="onboarding-ngrok-domain">
-							{t("onboarding:remote.reservedDomain")}
-						</label>
-						<input
+						<TextField
 							id="onboarding-ngrok-domain"
-							type="text"
-							className="provider-key-input w-full"
+							mono
+							label={t("onboarding:remote.reservedDomain")}
+							hint={t("onboarding:remote.reservedDomainHint")}
 							placeholder="team-gateway.ngrok.app"
 							value={ngForm.domain}
-							onInput={(e) => setNgForm({ ...ngForm, domain: targetValue(e) })}
+							onInput={(domain) => setNgForm({ ...ngForm, domain })}
 						/>
-						<div className="text-xs text-ink-muted">{t("onboarding:remote.reservedDomainHint")}</div>
-					</div>
-					{ngMsg ? <div className="text-xs text-state-ok">{ngMsg}</div> : null}
-					<button
-						type="button"
-						className="provider-btn self-start"
-						disabled={!ngrokAvailable || ngLoading || ngSaving}
-						onClick={toggleNgrokEnabled}
-					>
-						{ngSaving
-							? t("onboarding:remote.applying")
-							: ngForm.enabled
-								? t("onboarding:remote.disableNgrok")
-								: t("onboarding:remote.enableNgrok")}
-					</button>
-				</div>
-			)}
+						<Actions>
+							<Button busy={ngSaving} disabled={!ngrokAvailable || ngLoading} onClick={toggleNgrokEnabled}>
+								{ngSaving
+									? t("onboarding:remote.applying")
+									: ngForm.enabled
+										? t("onboarding:remote.disableNgrok")
+										: t("onboarding:remote.enableNgrok")}
+							</Button>
+							<FormMessage success={ngMsg} />
+						</Actions>
+					</ConnectorPanel>
+				)}
 
-			{remoteTab === "netbird" && (
-				<div className="flex flex-col gap-4">
-					<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:remote.netbirdIntro")}</p>
-					{nbLoading ? (
-						<div className="text-xs text-ink-muted">{t("onboarding:remote.loadingNetbird")}</div>
-					) : (
-						<div className="text-sm text-ink-strong">
-							{netbirdServeEnabled ? t("onboarding:remote.netbirdEnabled") : t("onboarding:remote.netbirdDisabled")}
-						</div>
-					)}
-					{nbStatus?.url ? (
-						<a href={nbStatus.url} target="_blank" rel="noopener" className="text-sm text-lake underline break-all">
-							{nbStatus.url}
-						</a>
-					) : null}
-					{nbError ? <ErrorPanel message={nbError} /> : null}
-					{nbStatus?.installed === false ? (
-						<a
-							href="https://docs.netbird.io/how-to/installation"
-							target="_blank"
-							rel="noopener"
-							className="provider-btn self-start no-underline"
-						>
-							{t("onboarding:remote.installNetbird")}
-						</a>
-					) : null}
-					{nbStatus?.netbird_up === false ? (
-						<div className="alert-warning-text max-w-form">
-							<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
-							{t("onboarding:remote.netbirdConnectBefore")} <code className="font-code">netbird up</code>{" "}
-							{t("onboarding:remote.netbirdConnectAfter")}
-						</div>
-					) : null}
-					<button
-						type="button"
-						className="provider-btn self-start"
-						disabled={nbLoading || nbConfiguring || netbirdBlocked}
-						onClick={toggleNetbirdServe}
+				{remoteTab === "netbird" && (
+					<ConnectorPanel
+						intro={t("onboarding:remote.netbirdIntro")}
+						loading={nbLoading ? t("onboarding:remote.loadingNetbird") : null}
+						enabled={netbirdServeEnabled}
+						state={netbirdServeEnabled ? t("onboarding:remote.netbirdEnabled") : t("onboarding:remote.netbirdDisabled")}
+						url={nbStatus?.url}
+						error={nbError}
 					>
-						{nbConfiguring
-							? t("onboarding:remote.applying")
-							: netbirdServeEnabled
-								? t("onboarding:remote.disableNetbird")
-								: t("onboarding:remote.enableNetbird")}
-					</button>
-				</div>
-			)}
-
-			{remoteTab === "cloudflare" && (
-				<div className="flex flex-col gap-4">
-					<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:remote.cloudflareIntro")}</p>
-					{cfLoading ? (
-						<div className="text-xs text-ink-muted">{t("onboarding:remote.loadingCloudflare")}</div>
-					) : (
-						<div className="text-sm text-ink-strong">
-							{cfForm.enabled ? t("onboarding:remote.cloudflareEnabled") : t("onboarding:remote.cloudflareDisabled")}
-						</div>
-					)}
-					{cfStatus?.public_url ? (
-						<a
-							href={cfStatus.public_url}
-							target="_blank"
-							rel="noopener"
-							className="text-sm text-lake underline break-all"
+						{nbStatus?.installed === false ? (
+							<ButtonLink href="https://docs.netbird.io/how-to/installation" external className="self-start">
+								{t("onboarding:remote.installNetbird")}
+							</ButtonLink>
+						) : null}
+						{nbStatus?.netbird_up === false ? (
+							<Notice tone="warn">
+								{t("onboarding:remote.netbirdConnectBefore")} <code className="font-code">netbird up</code>{" "}
+								{t("onboarding:remote.netbirdConnectAfter")}
+							</Notice>
+						) : null}
+						<Button
+							className="self-start"
+							busy={nbConfiguring}
+							disabled={nbLoading || netbirdBlocked}
+							onClick={toggleNetbirdServe}
 						>
-							{cfStatus.public_url}
-						</a>
-					) : null}
-					{cfError ? <ErrorPanel message={cfError} /> : null}
-					{cfStatus?.passkey_warning ? (
-						<div className="alert-warning-text max-w-form">{cfStatus.passkey_warning}</div>
-					) : null}
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted" htmlFor="onboarding-cloudflare-token">
-							{t("onboarding:remote.tunnelToken")}
-						</label>
-						<input
+							{nbConfiguring
+								? t("onboarding:remote.applying")
+								: netbirdServeEnabled
+									? t("onboarding:remote.disableNetbird")
+									: t("onboarding:remote.enableNetbird")}
+						</Button>
+					</ConnectorPanel>
+				)}
+
+				{remoteTab === "cloudflare" && (
+					<ConnectorPanel
+						intro={t("onboarding:remote.cloudflareIntro")}
+						loading={cfLoading ? t("onboarding:remote.loadingCloudflare") : null}
+						enabled={cfForm.enabled}
+						state={
+							cfForm.enabled ? t("onboarding:remote.cloudflareEnabled") : t("onboarding:remote.cloudflareDisabled")
+						}
+						url={cfStatus?.public_url}
+						error={cfError}
+						warning={cfStatus?.passkey_warning}
+					>
+						<TextField
 							id="onboarding-cloudflare-token"
 							type="password"
-							className="provider-key-input w-full"
+							mono
+							label={t("onboarding:remote.tunnelToken")}
 							placeholder={
 								cfStatus?.token_source ? t("onboarding:remote.keepToken") : t("onboarding:remote.pasteCloudflareToken")
 							}
 							value={cfForm.token}
-							onInput={(e) => setCfForm({ ...cfForm, token: targetValue(e) })}
+							onInput={(token) => setCfForm({ ...cfForm, token })}
 						/>
-					</div>
-					<div className="flex flex-col gap-1">
-						<label className="text-xs text-ink-muted" htmlFor="onboarding-cloudflare-hostname">
-							{t("onboarding:remote.publicHostname")}
-						</label>
-						<input
+						<TextField
 							id="onboarding-cloudflare-hostname"
-							type="text"
-							className="provider-key-input w-full"
+							mono
+							label={t("onboarding:remote.publicHostname")}
+							hint={t("onboarding:remote.publicHostnameHint")}
 							placeholder="antre.example.com"
 							value={cfForm.hostname}
-							onInput={(e) => setCfForm({ ...cfForm, hostname: targetValue(e) })}
+							onInput={(hostname) => setCfForm({ ...cfForm, hostname })}
 						/>
-						<div className="text-xs text-ink-muted">{t("onboarding:remote.publicHostnameHint")}</div>
-					</div>
-					{authReady ? null : (
-						<div className="alert-warning-text max-w-form">
-							<span className="alert-label-warn">{t("onboarding:remote.warning")}</span>{" "}
-							{t("onboarding:remote.visitorsSetupWarning")}
-						</div>
-					)}
-					{cfMsg ? <div className="text-xs text-state-ok">{cfMsg}</div> : null}
-					<button
-						type="button"
-						className="provider-btn self-start"
-						disabled={!cloudflareAvailable || cfLoading || cfSaving}
-						onClick={toggleCloudflareTunnelEnabled}
-					>
-						{cfSaving
-							? t("onboarding:remote.applying")
-							: cfForm.enabled
-								? t("onboarding:remote.disableCloudflare")
-								: t("onboarding:remote.enableCloudflare")}
-					</button>
-				</div>
-			)}
+						{authReady ? null : <Notice tone="warn">{t("onboarding:remote.visitorsSetupWarning")}</Notice>}
+						<Actions>
+							<Button
+								busy={cfSaving}
+								disabled={!cloudflareAvailable || cfLoading}
+								onClick={toggleCloudflareTunnelEnabled}
+							>
+								{cfSaving
+									? t("onboarding:remote.applying")
+									: cfForm.enabled
+										? t("onboarding:remote.disableCloudflare")
+										: t("onboarding:remote.enableCloudflare")}
+							</Button>
+							<FormMessage success={cfMsg} />
+						</Actions>
+					</ConnectorPanel>
+				)}
+			</TabPanel>
 
-			<div className="flex flex-wrap items-center gap-3 mt-1">
-				<button type="button" className="provider-btn provider-btn-secondary" onClick={onBack}>
-					{t("common:actions.back")}
-				</button>
-				<button type="button" className="provider-btn" onClick={onNext}>
+			<StepActions onBack={onBack} onSkip={onNext}>
+				<Button variant="primary" size="lg" onClick={onNext}>
 					{t("common:actions.continue")}
-				</button>
-				<button
-					type="button"
-					className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
-					onClick={onNext}
-				>
-					{t("common:actions.skip")}
-				</button>
-			</div>
-		</div>
+				</Button>
+			</StepActions>
+		</Step>
 	);
 }

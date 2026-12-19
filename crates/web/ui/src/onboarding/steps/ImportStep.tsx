@@ -5,7 +5,10 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { TabBar } from "../../components/forms";
+import { Button } from "../../components/ui/Button";
+import type { IconName } from "../../components/ui/Icon";
+import { Loading } from "../../components/ui/States";
+import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import { get as getGon } from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
@@ -13,12 +16,12 @@ import { ClaudeImportSection } from "../../pages/sections/ClaudeImportSection";
 import { CodexImportSection } from "../../pages/sections/CodexImportSection";
 import { HermesImportSection } from "../../pages/sections/HermesImportSection";
 import { OpenClawImportSection } from "../../pages/sections/OpenClawImportSection";
-import { ensureWsConnected } from "../shared";
+import { ensureWsConnected, Step, StepActions } from "../shared";
 
 interface ImportTabDef {
 	id: string;
 	label: string;
-	icon: VNode;
+	icon: IconName;
 	detected: boolean;
 	detectRpc: string;
 	countFn: (payload: Record<string, unknown>) => number;
@@ -64,7 +67,7 @@ function getAllTabs(): ImportTabDef[] {
 		{
 			id: "openclaw",
 			label: "OpenClaw",
-			icon: <span className="icon icon-openclaw" />,
+			icon: "import",
 			detected: getGon("openclaw_detected") === true,
 			detectRpc: "openclaw.scan",
 			countFn: countOpenClaw,
@@ -72,7 +75,7 @@ function getAllTabs(): ImportTabDef[] {
 		{
 			id: "claude",
 			label: "Claude Code",
-			icon: <span className="icon icon-terminal-cmd" />,
+			icon: "terminal",
 			detected: getGon("claude_detected") === true,
 			detectRpc: "claude.detect",
 			countFn: countClaude,
@@ -80,7 +83,7 @@ function getAllTabs(): ImportTabDef[] {
 		{
 			id: "codex",
 			label: "Codex CLI",
-			icon: <span className="icon icon-code" />,
+			icon: "code",
 			detected: getGon("codex_detected") === true,
 			detectRpc: "codex.detect",
 			countFn: countCodex,
@@ -88,7 +91,7 @@ function getAllTabs(): ImportTabDef[] {
 		{
 			id: "hermes",
 			label: "Hermes",
-			icon: <span className="icon icon-globe" />,
+			icon: "globe",
 			detected: getGon("hermes_detected") === true,
 			detectRpc: "hermes.detect",
 			countFn: countHermes,
@@ -129,46 +132,32 @@ export function ImportStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 		}
 	}, [wsReady]);
 
-	if (!wsReady) {
-		return (
-			<div className="flex flex-col items-center justify-center gap-3 min-h-[200px]">
-				<div className="inline-block w-8 h-8 border-2 border-line border-t-lake rounded-full animate-spin" />
-				<div className="text-sm text-ink-muted">{t("common:status.connecting")}</div>
-			</div>
-		);
-	}
-
-	const tabs = detectedTabs.map((tab) => ({
-		id: tab.id,
-		label: tab.label,
-		icon: tab.icon,
-		badge: badges[tab.id] as number | undefined,
-	}));
+	if (!wsReady) return <Loading block label={t("common:status.connecting")} />;
 
 	return (
-		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:import.title")}</h2>
-			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:import.description")}</p>
-			{tabs.length > 1 ? <TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} /> : null}
-			<div>{renderTab(activeTab)}</div>
-			<div className="flex flex-wrap items-center gap-3 mt-1">
-				{onBack ? (
-					<button type="button" className="provider-btn provider-btn-secondary" onClick={onBack}>
-						{t("common:actions.back")}
-					</button>
-				) : null}
-				<button type="button" className="provider-btn" onClick={onNext}>
+		<Step title={t("onboarding:import.title")} description={t("onboarding:import.description")}>
+			{detectedTabs.length > 1 ? (
+				<TabBar
+					label={t("onboarding:import.title")}
+					idBase="import-source"
+					tabs={detectedTabs.map((tab) => ({ id: tab.id, label: tab.label, icon: tab.icon, count: badges[tab.id] }))}
+					active={activeTab}
+					onChange={setActiveTab}
+				/>
+			) : null}
+			{detectedTabs.length > 1 ? (
+				<TabPanel idBase="import-source" tab={activeTab}>
+					{renderTab(activeTab)}
+				</TabPanel>
+			) : (
+				renderTab(activeTab)
+			)}
+			<StepActions onBack={onBack} onSkip={onNext}>
+				<Button variant="primary" size="lg" onClick={onNext}>
 					{t("common:actions.continue")}
-				</button>
-				<button
-					type="button"
-					className="text-xs text-ink-muted cursor-pointer bg-transparent border-none underline"
-					onClick={onNext}
-				>
-					{t("common:actions.skip")}
-				</button>
-			</div>
-		</div>
+				</Button>
+			</StepActions>
+		</Step>
 	);
 }
 

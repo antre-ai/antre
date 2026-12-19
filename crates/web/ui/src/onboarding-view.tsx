@@ -5,16 +5,23 @@
 // Voice (conditional) → Skills → Remote Access → Channel → Identity → Summary
 // No new Rust code — all existing RPC methods and REST endpoints.
 
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { render } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { fetchChannelStatus } from "./channel-utils";
+import { Badge, StatusDot, type Tone } from "./components/ui/Badge";
+import { Button, ButtonLink } from "./components/ui/Button";
+import { ExternalLink } from "./components/ui/ExternalLink";
+import { Icon, type IconName } from "./components/ui/Icon";
+import { List, ListRow } from "./components/ui/List";
+import { Loading } from "./components/ui/States";
+import { Stepper } from "./components/ui/Steps";
 import { formatBytes } from "./format";
 import { get as getGon, refresh as refreshGon } from "./gon";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 // ── Sub-module imports ──────────────────────────────────────
-import { ensureWsConnected, preferredChatPath } from "./onboarding/shared";
+import { ensureWsConnected, preferredChatPath, Step, StepActions } from "./onboarding/shared";
 import { AuthStep } from "./onboarding/steps/AuthStep";
 import { ChannelStep } from "./onboarding/steps/ChannelStep";
 import { IdentityStep } from "./onboarding/steps/IdentityStep";
@@ -25,47 +32,6 @@ import { SkillsStep } from "./onboarding/steps/SkillsStep";
 import { VoiceStep } from "./onboarding/steps/VoiceStep";
 import type { ExternalAgentInfo, IdentityInfo } from "./onboarding/types";
 import { fetchVoiceProviders } from "./voice-utils";
-
-// ── Step indicator ──────────────────────────────────────────
-
-interface StepIndicatorProps {
-	steps: string[];
-	current: number;
-}
-
-function StepIndicator({ steps, current }: StepIndicatorProps): VNode {
-	const ref = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		if (!ref.current) return;
-		const active = ref.current.querySelector(".onboarding-step.active");
-		if (active) active.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-	}, [current]);
-	return (
-		<div className="onboarding-steps" ref={ref}>
-			{steps.map((label, i) => {
-				const state = i < current ? "completed" : i === current ? "active" : "";
-				const isLast = i === steps.length - 1;
-				return (
-					<>
-						<StepDot key={i} index={i} label={label} state={state} />
-						{!isLast && <div className={`onboarding-step-line ${i < current ? "completed" : ""}`} />}
-					</>
-				);
-			})}
-		</div>
-	);
-}
-
-function StepDot({ index, label, state }: { index: number; label: string; state: string }): VNode {
-	return (
-		<div className={`onboarding-step ${state}`}>
-			<div className={`onboarding-step-dot ${state}`}>
-				{state === "completed" ? <span className="icon icon-md icon-checkmark" /> : index + 1}
-			</div>
-			<div className="onboarding-step-label">{label}</div>
-		</div>
-	);
-}
 
 // ── Summary step helpers ─────────────────────────────────────
 
@@ -92,38 +58,45 @@ function Emphasized({ k, values }: { k: string; values: Record<string, string | 
 	);
 }
 
-function CheckIcon(): VNode {
-	return <span className="icon icon-check-circle shrink-0" style="color:var(--state-ok)" />;
-}
+type SummaryState = "ok" | "warn" | "error" | "info";
 
-function WarnIcon(): VNode {
-	return <span className="icon icon-warn-triangle shrink-0" style="color:var(--state-warn)" />;
-}
+const STATE_ICONS: Record<SummaryState, { name: IconName; className: string }> = {
+	ok: { name: "check-circle", className: "text-state-ok" },
+	warn: { name: "warn", className: "text-state-warn" },
+	error: { name: "x-circle", className: "text-state-error" },
+	info: { name: "info", className: "text-ink-muted" },
+};
 
-function ErrorIcon(): VNode {
-	return <span className="icon icon-x-circle shrink-0" style="color:var(--state-error)" />;
-}
-
-function InfoIcon(): VNode {
-	return <span className="icon icon-info-circle shrink-0" style="color:var(--ink-muted)" />;
-}
+const CHANNEL_TONES: Record<string, Tone> = { connected: "ok", error: "error" };
 
 function SummaryRow({
-	icon,
+	state,
 	label,
 	children,
 }: {
-	icon: VNode;
+	state: SummaryState;
 	label: string;
-	children: preact.ComponentChildren;
+	children: ComponentChildren;
 }): VNode {
+	const { name, className } = STATE_ICONS[state];
 	return (
-		<div className="rounded-md border border-line bg-raised p-3 flex gap-3 items-start">
-			<div className="mt-0.5">{icon}</div>
-			<div className="flex-1 min-w-0">
-				<div className="text-sm font-medium text-ink-strong">{label}</div>
-				<div className="text-xs text-ink-muted mt-1">{children}</div>
-			</div>
+		<ListRow
+			title={label}
+			leading={<Icon name={name} className={`mt-0.5 self-start ${className}`} />}
+			meta={<div className="mt-1">{children}</div>}
+		/>
+	);
+}
+
+/** The names of what is there, in one line. */
+function FoundBadges({ items }: { items: { id: string; name: string }[] }): VNode {
+	return (
+		<div className="flex flex-wrap gap-1">
+			{items.map((item) => (
+				<Badge key={item.id} tone="ok" size="sm">
+					{item.name}
+				</Badge>
+			))}
 		</div>
 	);
 }
@@ -291,12 +264,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 	}, []);
 
 	if (loading || !data) {
-		return (
-			<div className="flex flex-col items-center justify-center gap-3 min-h-[200px]">
-				<div className="inline-block w-8 h-8 border-2 border-line border-t-lake rounded-full animate-spin" />
-				<div className="text-sm text-ink-muted">{t("onboarding:summary.loadingSummary")}</div>
-			</div>
-		);
+		return <Loading block label={t("onboarding:summary.loadingSummary")} />;
 	}
 
 	const activeModel = localStorage.getItem("antre-model");
@@ -306,14 +274,11 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 	const hasAcpOnlyAgent = !hasConfiguredLlm && installedAcpAgents.length > 0;
 
 	return (
-		<div className="flex flex-col gap-4">
-			<h2 className="text-lg font-medium text-ink-strong">{t("onboarding:summary.title")}</h2>
-			<p className="text-xs text-ink-muted leading-relaxed">{t("onboarding:summary.description")}</p>
-
-			<div className="flex flex-col gap-2">
+		<Step title={t("onboarding:summary.title")} description={t("onboarding:summary.description")}>
+			<List label={t("onboarding:summary.title")}>
 				{/* Identity */}
 				<SummaryRow
-					icon={data.identity?.user_name && data.identity?.name ? <CheckIcon /> : <WarnIcon />}
+					state={data.identity?.user_name && data.identity?.name ? "ok" : "warn"}
 					label={t("onboarding:summary.identityLabel")}
 				>
 					{data.identity?.user_name && data.identity?.name ? (
@@ -331,18 +296,14 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 
 				{/* LLMs */}
 				<SummaryRow
-					icon={hasConfiguredLlm ? <CheckIcon /> : hasAcpOnlyAgent ? <InfoIcon /> : <ErrorIcon />}
+					state={hasConfiguredLlm ? "ok" : hasAcpOnlyAgent ? "info" : "error"}
 					label={t("onboarding:summary.llmsLabel")}
 				>
 					{hasConfiguredLlm ? (
 						<div className="flex flex-col gap-1">
-							<div className="flex flex-wrap gap-1">
-								{configuredProviders.map((p) => (
-									<span key={p.name} className="provider-item-badge configured">
-										{p.displayName}
-									</span>
-								))}
-							</div>
+							<FoundBadges
+								items={configuredProviders.map(({ name, displayName }) => ({ id: name, name: displayName }))}
+							/>
 							{activeModel ? (
 								<div>
 									<Emphasized k="onboarding:summary.activeModel" values={{ model: activeModel }} />
@@ -358,18 +319,12 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 
 				{/* ACP Agents */}
 				<SummaryRow
-					icon={installedAcpAgents.length > 0 ? <CheckIcon /> : <InfoIcon />}
+					state={installedAcpAgents.length > 0 ? "ok" : "info"}
 					label={t("onboarding:summary.acpAgentsLabel")}
 				>
 					{installedAcpAgents.length > 0 ? (
 						<div className="flex flex-col gap-1">
-							<div className="flex flex-wrap gap-1">
-								{installedAcpAgents.map((agent) => (
-									<span key={agent.kind} className="provider-item-badge configured">
-										{agent.name}
-									</span>
-								))}
-							</div>
+							<FoundBadges items={installedAcpAgents.map(({ kind, name }) => ({ id: kind, name }))} />
 							<div>{t("onboarding:summary.acpAvailable")}</div>
 						</div>
 					) : (
@@ -379,38 +334,26 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 
 				{/* Channels */}
 				<SummaryRow
-					icon={
-						data.channels.length > 0 ? (
-							data.channels.some((c) => c.status === "error") ? (
-								<ErrorIcon />
-							) : data.channels.some((c) => c.status === "disconnected") ? (
-								<WarnIcon />
-							) : (
-								<CheckIcon />
-							)
-						) : (
-							<InfoIcon />
-						)
+					state={
+						data.channels.length > 0
+							? data.channels.some((c) => c.status === "error")
+								? "error"
+								: data.channels.some((c) => c.status === "disconnected")
+									? "warn"
+									: "ok"
+							: "info"
 					}
 					label={t("onboarding:summary.channelsLabel")}
 				>
 					{data.channels.length > 0 ? (
 						<div className="flex flex-col gap-1">
-							{data.channels.map((ch) => {
-								const statusColor =
-									ch.status === "connected"
-										? "var(--state-ok)"
-										: ch.status === "error"
-											? "var(--state-error)"
-											: "var(--state-warn)";
-								return (
-									<div key={ch.account_id} className="flex items-center gap-1">
-										<span style={`color:${statusColor}`}>{"\u25CF"}</span>
-										<span className="font-medium text-ink">{ch.type}</span>: {ch.name || ch.account_id}
-										<span>({ch.status})</span>
-									</div>
-								);
-							})}
+							{data.channels.map((ch) => (
+								<div key={ch.account_id} className="flex flex-wrap items-center gap-1">
+									<StatusDot tone={CHANNEL_TONES[ch.status] ?? "warn"} />
+									<span className="font-medium text-ink">{ch.type}</span>: {ch.name || ch.account_id}
+									<span>({ch.status})</span>
+								</div>
+							))}
 						</div>
 					) : (
 						t("onboarding:summary.noChannelsConfigured")
@@ -420,7 +363,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 				{/* Skills */}
 				{data.skills && (
 					<SummaryRow
-						icon={data.skills.enabledCategories > 0 ? <CheckIcon /> : <InfoIcon />}
+						state={data.skills.enabledCategories > 0 ? "ok" : "info"}
 						label={t("onboarding:summary.skillsLabel")}
 					>
 						<Emphasized
@@ -435,7 +378,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 
 				{/* System Memory */}
 				<SummaryRow
-					icon={data.mem?.total && data.mem.total < LOW_MEMORY_THRESHOLD ? <WarnIcon /> : <CheckIcon />}
+					state={data.mem?.total && data.mem.total < LOW_MEMORY_THRESHOLD ? "warn" : "ok"}
 					label={t("onboarding:summary.systemMemory")}
 				>
 					{data.mem ? (
@@ -453,7 +396,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 
 				{/* Sandbox */}
 				<SummaryRow
-					icon={data.sandbox?.backend && data.sandbox.backend !== "none" ? <CheckIcon /> : <InfoIcon />}
+					state={data.sandbox?.backend && data.sandbox.backend !== "none" ? "ok" : "info"}
 					label={t("onboarding:summary.sandboxLabel")}
 				>
 					{data.sandbox?.backend && data.sandbox.backend !== "none" ? (
@@ -464,21 +407,11 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 				</SummaryRow>
 
 				{/* Version */}
-				<SummaryRow
-					icon={data.update?.available ? <WarnIcon /> : <CheckIcon />}
-					label={t("onboarding:summary.versionLabel")}
-				>
+				<SummaryRow state={data.update?.available ? "warn" : "ok"} label={t("onboarding:summary.versionLabel")}>
 					{data.update?.available ? (
 						<>
 							{t("onboarding:summary.updateAvailableLabel")}{" "}
-							<a
-								href={data.update.release_url || "#"}
-								target="_blank"
-								rel="noopener"
-								className="text-lake underline font-medium"
-							>
-								{data.update.latest_version}
-							</a>
+							<ExternalLink href={data.update.release_url || "#"}>{data.update.latest_version}</ExternalLink>
 						</>
 					) : (
 						t("onboarding:summary.latestVersion")
@@ -488,9 +421,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 				{/* Tailscale (hidden if feature not compiled) */}
 				{data.tailscale === null ? null : (
 					<SummaryRow
-						icon={
-							data.tailscale?.tailscale_up ? <CheckIcon /> : data.tailscale?.installed ? <WarnIcon /> : <InfoIcon />
-						}
+						state={data.tailscale?.tailscale_up ? "ok" : data.tailscale?.installed ? "warn" : "info"}
 						label={t("onboarding:summary.tailscaleLabel")}
 					>
 						{data.tailscale?.tailscale_up ? (
@@ -498,9 +429,9 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 						) : data.tailscale?.installed ? (
 							<>
 								{t("onboarding:summary.tailscaleInstalledNotConnected")} &mdash;{" "}
-								<a href="/settings/remote-access" className="text-lake underline">
+								<ButtonLink variant="link" href="/settings/remote-access">
 									{t("onboarding:summary.configureInSettings")}
-								</a>
+								</ButtonLink>
 							</>
 						) : (
 							t("onboarding:summary.tailscaleNotInstalled")
@@ -511,9 +442,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 				{/* Voice (hidden if not enabled) */}
 				{data.voiceEnabled ? (
 					<SummaryRow
-						icon={
-							data.voice && [...data.voice.tts, ...data.voice.stt].some((p) => p.enabled) ? <CheckIcon /> : <InfoIcon />
-						}
+						state={data.voice && [...data.voice.tts, ...data.voice.stt].some((p) => p.enabled) ? "ok" : "info"}
 						label={t("onboarding:summary.voiceLabel")}
 					>
 						{(() => {
@@ -539,21 +468,17 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 						})()}
 					</SummaryRow>
 				) : null}
-			</div>
+			</List>
 
-			<div className="flex flex-wrap items-center gap-3 mt-1">
-				<button type="button" className="provider-btn provider-btn-secondary" onClick={onBack}>
-					{t("common:actions.back")}
-				</button>
-				<div className="flex-1" />
-				<button type="button" className="provider-btn" onClick={onFinish}>
+			<StepActions onBack={onBack}>
+				<Button variant="primary" size="lg" className="ml-auto" onClick={onFinish}>
 					{t("onboarding:summary.reportingForDuty", {
 						emoji: data.identity?.emoji || "",
 						name: data.identity?.name || t("onboarding:summary.yourAgent"),
 					}).trim()}
-				</button>
-			</div>
-		</div>
+				</Button>
+			</StepActions>
+		</Step>
 	);
 }
 
@@ -589,8 +514,8 @@ function OnboardingPage(): VNode {
 
 	if (step === -1) {
 		return (
-			<div className="onboarding-card">
-				<div className="text-sm text-ink-muted">{t("common:status.loading")}</div>
+			<div className="onboarding-card an-type-body" data-testid="onboarding-card">
+				<Loading />
 			</div>
 		);
 	}
@@ -645,21 +570,19 @@ function OnboardingPage(): VNode {
 	const version = String(getGon("version") || "").trim();
 
 	return (
-		<div className="onboarding-card">
-			<StepIndicator steps={steps} current={stepIndex} />
-			<div className="mt-6">
-				{step === 0 && <AuthStep onNext={goNext} skippable={authSkippable} />}
-				{step === importStep && <ImportStep onNext={goNext} onBack={authNeeded ? goBack : null} />}
-				{step === llmStep && <ProviderStep onNext={goNext} onBack={authNeeded || anyImportDetected ? goBack : null} />}
-				{step === voiceStep && <VoiceStep onNext={goNext} onBack={goBack} />}
-				{step === skillsStep && <SkillsStep onNext={goNext} onBack={goBack} />}
-				{step === remoteAccessStep && <RemoteAccessStep onNext={goNext} onBack={goBack} />}
-				{step === channelStep && <ChannelStep onNext={goNext} onBack={goBack} />}
-				{step === identityStep && <IdentityStep onNext={goNext} onBack={goBack} />}
-				{step === summaryStep && <SummaryStep onBack={goBack} onFinish={goFinish} />}
-			</div>
+		<div className="onboarding-card an-type-body" data-testid="onboarding-card">
+			<Stepper label={t("onboarding:steps.label")} steps={steps} current={stepIndex} />
+			{step === 0 && <AuthStep onNext={goNext} skippable={authSkippable} />}
+			{step === importStep && <ImportStep onNext={goNext} onBack={authNeeded ? goBack : null} />}
+			{step === llmStep && <ProviderStep onNext={goNext} onBack={authNeeded || anyImportDetected ? goBack : null} />}
+			{step === voiceStep && <VoiceStep onNext={goNext} onBack={goBack} />}
+			{step === skillsStep && <SkillsStep onNext={goNext} onBack={goBack} />}
+			{step === remoteAccessStep && <RemoteAccessStep onNext={goNext} onBack={goBack} />}
+			{step === channelStep && <ChannelStep onNext={goNext} onBack={goBack} />}
+			{step === identityStep && <IdentityStep onNext={goNext} onBack={goBack} />}
+			{step === summaryStep && <SummaryStep onBack={goBack} onFinish={goFinish} />}
 			{startedAt || version ? (
-				<div className="text-xs text-ink-muted text-center mt-4 pt-3 border-t border-line">
+				<div className="border-t border-line pt-4 text-center text-caption text-ink-muted">
 					{startedAt ? (
 						<span>
 							{t("onboarding:summary.serverStarted")} <time data-epoch-ms={startedAt} />
@@ -681,7 +604,7 @@ function OnboardingPage(): VNode {
 
 function OnboardingBrand(): VNode {
 	return (
-		<div className="onboarding-brand">
+		<div className="onboarding-brand" data-testid="onboarding-brand">
 			<svg className="onboarding-brand-mark" viewBox="0 0 32 32" aria-hidden="true">
 				<path
 					d="M7 25.5V16a9 9 0 0 1 18 0v9.5"
@@ -710,7 +633,6 @@ function OnboardingShell(): VNode {
 // ── Page registration ───────────────────────────────────────
 
 export function mountOnboarding(container: HTMLElement): void {
-	container.style.cssText =
-		"display:flex;align-items:flex-start;justify-content:center;min-height:100vh;padding:max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));box-sizing:border-box;width:100%;max-width:100vw;overflow-x:hidden;overflow-y:auto;";
+	container.className = "onboarding-page";
 	render(<OnboardingShell />, container);
 }

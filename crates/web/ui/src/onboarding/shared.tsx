@@ -1,6 +1,9 @@
 // ── Shared helpers for onboarding sub-modules ────────────────
 
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
+import { Button } from "../components/ui/Button";
+import { Actions, PageHeader } from "../components/ui/Card";
+import { Notice } from "../components/ui/Notice";
 import { eventListeners } from "../events";
 import { t } from "../i18n";
 import { connectWs, subscribeEvents } from "../ws-connect";
@@ -28,11 +31,54 @@ export function ensureWsConnected(): void {
 
 // ── Shared components ───────────────────────────────────────
 
+interface StepProps {
+	title: string;
+	description?: ComponentChildren;
+	/** At the end of the title line. */
+	headerActions?: ComponentChildren;
+	children?: ComponentChildren;
+}
+
+/** One screen of the wizard: its title, what it is for, its content. Ends with `StepActions`. */
+export function Step({ title, description, headerActions, children }: StepProps): VNode {
+	return (
+		<div className="flex flex-col gap-4">
+			<PageHeader title={title} subtitle={description} actions={headerActions} />
+			{children}
+		</div>
+	);
+}
+
+interface StepActionsProps {
+	onBack?: (() => void) | null;
+	onSkip?: (() => void) | null;
+	/** What goes on with the setup. */
+	children?: ComponentChildren;
+}
+
+export function StepActions({ onBack, onSkip, children }: StepActionsProps): VNode {
+	return (
+		<Actions>
+			{onBack ? (
+				<Button size="lg" onClick={onBack}>
+					{t("common:actions.back")}
+				</Button>
+			) : null}
+			{onSkip ? (
+				<Button size="lg" variant="ghost" onClick={onSkip}>
+					{t("common:actions.skip")}
+				</Button>
+			) : null}
+			{children}
+		</Actions>
+	);
+}
+
 export function ErrorPanel({ message }: { message: string }): VNode {
 	return (
-		<div role="alert" className="alert-error-text whitespace-pre-line">
-			<span className="text-state-error font-medium">{t("onboarding:errorPrefix")}</span> {message}
-		</div>
+		<Notice tone="error" className="whitespace-pre-line">
+			{message}
+		</Notice>
 	);
 }
 
