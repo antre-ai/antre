@@ -50,7 +50,15 @@ export function hideThinking(): void {
 /** The reasoning text shown live, if any. */
 export function currentThinkingText(): string {
 	const item = getItem(THINKING_ITEM_ID, "thinking");
-	return item && item.tone !== "retry" ? item.text.trim() : "";
+	return item?.tone === "reasoning" ? item.text.trim() : "";
+}
+
+/** Say that the run thinks, unless its thread shows something newer than `text`. */
+export function resumeThinking(text: string): void {
+	const shown = getItem(THINKING_ITEM_ID, "thinking");
+	const busy = transcriptItems.value.some((item) => item.kind === "tool" && item.status === "running");
+	if (shown ? shown.text : streamingAssistantId() || busy) return;
+	showThinking(text);
 }
 
 export interface LiveReasoning {
@@ -61,8 +69,10 @@ export interface LiveReasoning {
 /** Ends the live reasoning so the next step can keep it; hides the indicator. */
 export function takeThinking(): LiveReasoning {
 	const item = getItem(THINKING_ITEM_ID, "thinking");
+	// The history of the thread is still on its way.
+	if (item?.tone === "loading") return { text: "" };
+	const text = currentThinkingText();
 	hideThinking();
-	const text = item && item.tone !== "retry" ? item.text.trim() : "";
 	if (!(text && item?.startedAt)) return { text };
 	return { text, ms: Date.now() - item.startedAt };
 }
@@ -101,9 +111,16 @@ export function appendAssistantDelta(delta: string, runId?: string): void {
  * deltas continue the same bubble.
  */
 export function resumeStreamedText(text: string): void {
-	if (streamingAssistantId() || !text.trim()) return;
-	appendAssistantDelta(text);
+	if (!text.trim()) return;
 	flushPendingDeltas();
+	const id = streamingAssistantId();
+	if (!id) {
+		appendAssistantDelta(text);
+		flushPendingDeltas();
+		return;
+	}
+	// The deltas that came before this answer are the end of its text.
+	updateItem(id, "assistant", (item) => (text.endsWith(item.text) ? { text } : {}));
 }
 
 /** Text streamed so far for the current reply. */
@@ -127,10 +144,6 @@ export function closeStream(): void {
 		return;
 	}
 	updateItem(id, "assistant", () => ({ streaming: false }));
-}
-
-export function resetStream(): void {
-	streamingId = null;
 }
 
 export interface FinalAssistantFields {
@@ -339,6 +352,7 @@ export function settleRunningTools(outcome: "finished" | "cancelled"): void {
 
 export interface UserMessageFields {
 	text: string;
+	seq?: number;
 	images?: ImageRef[];
 	documents?: DocumentAttachment[];
 	audioSrc?: string;
@@ -355,6 +369,7 @@ export function addUserMessage(fields: UserMessageFields): string {
 		kind: "user",
 		id,
 		text: fields.text,
+		seq: fields.seq,
 		images: fields.images || [],
 		documents: fields.documents || [],
 		audioSrc: fields.audioSrc,

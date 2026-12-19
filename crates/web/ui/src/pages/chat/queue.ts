@@ -137,7 +137,7 @@ export function moveFirstQueuedToTranscript(sessionKey: string): void {
 	if (!first) return;
 	removeEntry(sessionKey, first.seq);
 	recordSent(sessionKey, first.seq, first.text, first.content);
-	addUserMessage({ text: first.text });
+	addUserMessage({ text: first.text, seq: first.seq });
 }
 
 /**
@@ -149,7 +149,7 @@ export function showReplayedQueued(sessionKey: string, seq: number): boolean {
 	const entry = removeEntry(sessionKey, seq);
 	if (!entry) return false;
 	recordSent(sessionKey, seq, entry.text, entry.content);
-	if (sessionKey === sessionStore.activeSessionKey.value) addUserMessage({ text: entry.text });
+	if (sessionKey === sessionStore.activeSessionKey.value) addUserMessage({ text: entry.text, seq });
 	return true;
 }
 
@@ -166,7 +166,11 @@ export function handleSteerApplied(sessionKey: string, messages: { seq: number; 
 		recordSent(sessionKey, message.seq, entry?.text ?? message.text, entry?.content);
 		if (!active) continue;
 		closeStream();
-		addUserMessage({ text: entry?.text ?? message.text, footnote: t("chat:queue.steeredNote") });
+		addUserMessage({
+			text: entry?.text ?? message.text,
+			seq: message.seq,
+			footnote: t("chat:queue.steeredNote"),
+		});
 	}
 }
 

@@ -325,6 +325,7 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 			forActiveSession(sessionKey, () => {
 				const id = addUserMessage({
 					text: shown,
+					seq: params._seq,
 					images: files?.images.map((img) => ({ dataUrl: img.dataUrl, name: img.name || "image" })),
 					documents: files?.documents,
 					...(msg.display || {}),

@@ -223,6 +223,12 @@ export function mergeHistoryPages(existingHistory: HistoryMessage[], olderHistor
 	});
 }
 
+/** The server's history, then the messages that were cached from live events after it was read. */
+export function withNewerMessages(serverHistory: HistoryMessage[], cached: HistoryMessage[]): HistoryMessage[] {
+	const tail = computeHistoryTailIndex(serverHistory);
+	return [...serverHistory, ...cached.filter((msg) => (historyIndexFromMessage(msg) ?? -1) > tail)];
+}
+
 function canLoadOlderHistory(key: string): boolean {
 	const paging = getHistoryPaginationState(key);
 	if (!(paging?.hasMore && Number.isInteger(paging.nextCursor))) return false;

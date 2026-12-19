@@ -21,7 +21,13 @@ import {
 	getSessionHistory,
 	replaceSessionHistory,
 } from "../stores/session-history-cache";
-import { getSessionRunStateRevision, insertSessionInOrder, Session, sessionStore } from "../stores/session-store";
+import {
+	getSessionRunStateRevision,
+	insertSessionInOrder,
+	Session,
+	sessionClearCount,
+	sessionStore,
+} from "../stores/session-store";
 import type { HistoryMessage, RpcResponse, SessionMeta } from "../types";
 import type { WebQuestion } from "../types/questions";
 import type { QuotaWaitInfo } from "../types/session";
@@ -34,6 +40,7 @@ import {
 	SESSION_HISTORY_PAGE_LIMIT,
 	setHistoryPaginationState,
 	shouldApplyServerHistory,
+	withNewerMessages,
 } from "./session-history";
 import {
 	hideSessionLoadIndicator,
@@ -149,6 +156,7 @@ function isLatestSwitchRequest(key: string, requestId: number): boolean {
 export function startSessionRefresh(key: string, blockRealtimeEvents: boolean): void {
 	sessionStore.refreshInProgressKey.value = key;
 	sessionStore.switchInProgress.value = !!blockRealtimeEvents;
+	sessionStore.switchAnswered.value = false;
 	S.setSessionSwitchInProgress(!!blockRealtimeEvents);
 	updateModelComboAvailability();
 }
@@ -157,6 +165,7 @@ function finishSessionRefresh(key: string): void {
 	if (sessionStore.refreshInProgressKey.value !== key) return;
 	sessionStore.refreshInProgressKey.value = "";
 	sessionStore.switchInProgress.value = false;
+	sessionStore.switchAnswered.value = true;
 	S.setSessionSwitchInProgress(false);
 	updateModelComboAvailability();
 }
@@ -290,6 +299,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 		: null;
 	startSessionRefresh(key, !hasCache);
 	const runStateRevisionAtRequest = getSessionRunStateRevision(key);
+	const clearCountAtRequest = sessionClearCount(key);
 	if (hasCache) {
 		renderHistory(key, cachedHistory!, searchContext || null, null, cachedHistoryCount, false);
 	} else {
@@ -313,6 +323,11 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 			const switchPayload = res.payload as SwitchPayload;
 			const entry = switchPayload.entry || ({} as SessionMeta);
 			ensureSessionInClientStore(key, entry, projectId);
+			const runStateChanged = (): boolean => getSessionRunStateRevision(key) !== runStateRevisionAtRequest;
+			if (stillActive && !runStateChanged() && switchPayload.replying) {
+				resumeStreamedText(switchPayload.streamText || "");
+			}
+			if (stillActive) sessionStore.switchAnswered.value = true;
 			const pagingBefore = getHistoryPaginationState(key);
 			const pagingBeforeHasMore = pagingBefore?.hasMore === true;
 			const pagingBeforeCursor = Number.isInteger(pagingBefore?.nextCursor) ? pagingBefore?.nextCursor : null;
@@ -342,6 +357,8 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 				if (!isLatestSwitchRequest(key, switchReqId)) return;
 				stillActive = sessionStore.activeSessionKey.value === key;
 			}
+			const clearedSince = sessionClearCount(key) !== clearCountAtRequest;
+			if (clearedSince) historyPayload = { history: [] };
 			setHistoryPaginationState(key, historyPayload);
 			const pagingAfter = getHistoryPaginationState(key);
 			const pagingAfterHasMore = pagingAfter?.hasMore === true;
@@ -354,31 +371,32 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 			if (!cacheHit && shouldApplyServerHistory(key, serverHistory, cacheRevisionAtRequest)) {
 				replaceSessionHistory(key, serverHistory);
 				appliedServerHistory = true;
+			} else if (!(cacheHit || hasCache)) {
+				replaceSessionHistory(key, withNewerMessages(serverHistory, getSessionHistory(key) || []));
+				appliedServerHistory = true;
 			}
 			const resolvedHistory = getSessionHistory(key) || serverHistory;
 			setSessionQuestions(key, switchPayload.pendingQuestions);
 			if (stillActive) {
 				restoreSessionState(entry, projectId);
-				const runStateChanged = getSessionRunStateRevision(key) !== runStateRevisionAtRequest;
-				if (!runStateChanged) {
+				const keepsRunState = runStateChanged();
+				if (!keepsRunState) {
 					applyReplyingStateFromSwitchPayload(key, switchPayload);
 				}
-				const thinkingText = runStateChanged
+				const thinkingText = keepsRunState
 					? currentThinkingText()
 					: switchPayload.replying
 						? switchPayload.thinkingText || null
 						: null;
-				const totalCountHint = Number.isInteger(entry.messageCount)
-					? entry.messageCount!
-					: Number(historyPayload.totalMessages) || resolvedHistory.length;
+				const totalCountHint =
+					Number.isInteger(entry.messageCount) && !clearedSince
+						? entry.messageCount!
+						: Number(historyPayload.totalMessages) || resolvedHistory.length;
 				const shouldRerender = !hasCache || Boolean(searchContext?.query) || appliedServerHistory || paginationChanged;
 				if (shouldRerender) {
 					renderHistory(key, resolvedHistory, searchContext || null, thinkingText, totalCountHint, false);
 				} else {
 					postHistoryLoadActions(key, searchContext || null, [], thinkingText, false);
-				}
-				if (!runStateChanged && switchPayload.replying && switchPayload.streamText) {
-					resumeStreamedText(switchPayload.streamText);
 				}
 				if (appliedServerHistory && historyPayload.historyTruncated === true) {
 					const dropped = Number(historyPayload.historyDroppedCount) || 0;

@@ -20,6 +20,8 @@ export interface UserItem {
 	kind: "user";
 	id: string;
 	text: string;
+	/** Number given by the client that sent it. */
+	seq?: number;
 	images: ImageRef[];
 	documents: DocumentAttachment[];
 	audioSrc?: string;
@@ -183,6 +185,9 @@ export type TranscriptItem =
 	| DomItem;
 
 export const THINKING_ITEM_ID = "thinkingIndicator";
+
+/** Starts the id of every item made from the saved history. */
+export const HISTORY_ID_PREFIX = "h-";
 
 let nextLocalId = 0;
 

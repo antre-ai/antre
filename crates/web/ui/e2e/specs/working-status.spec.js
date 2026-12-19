@@ -9,8 +9,8 @@ const {
 
 async function setReplying(page, replying) {
 	await page.evaluate((value) => {
-		var store = window.__antre_modules["stores/session-store"].sessionStore;
-		store.activeSession.value.replying.value = value;
+		// Through the same door as the server's events, so that a session list asked for before does not undo it.
+		window.__antre_modules.sessions.setSessionReplying("main", value);
 	}, replying);
 }
 
@@ -90,7 +90,15 @@ test.describe("Working status", () => {
 		const id = "q-working-status";
 		await expectRpcOk(page, "system-event", {
 			event: "questions.requested",
-			payload: { id, sessionKey: "main", kind: "ask", questions: [{ question: "Which one?", options: [] }] },
+			payload: {
+				id,
+				sessionKey: "main",
+				kind: "ask",
+				expiresAtMs: Date.now() + 60_000,
+				question: "Which one?",
+				options: ["This", "That"],
+				allowFreeText: false,
+			},
 		});
 		await expect(status).toHaveText("Waiting for your answer");
 		await expect(status.getByRole("timer")).toHaveCount(0);

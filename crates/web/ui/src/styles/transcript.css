@@ -148,6 +148,7 @@
   .thread-loading { align-self: center; }
 
   .thinking-text {
+    flex: 0 0 100%;
     max-height: 80px;
     overflow: hidden;
     color: var(--ink-muted);

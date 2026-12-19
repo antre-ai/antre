@@ -423,7 +423,7 @@ test.describe("WebSocket connection lifecycle", () => {
 		});
 
 		const footer = page.locator("#messages .msg.assistant").last().locator(".msg-model-footer");
-		await expect(footer.getByText("2.00 tok/s", { exact: true })).toBeVisible();
+		await expect(footer.getByText("2 tok/s", { exact: true })).toBeVisible();
 
 		await expectRpcOk(page, "system-event", {
 			event: "chat",
@@ -441,7 +441,7 @@ test.describe("WebSocket connection lifecycle", () => {
 			},
 		});
 
-		const speed = footer.getByText("45.0 tok/s", { exact: true });
+		const speed = footer.getByText("45 tok/s", { exact: true });
 		await expect(speed).toBeVisible();
 		const colours = await speed.evaluate((el) => [el, el.parentElement].map((node) => getComputedStyle(node).color));
 		expect(colours[0]).toBe(colours[1]);

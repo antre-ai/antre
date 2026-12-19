@@ -17,21 +17,24 @@ import {
 	type ActiveToolCall,
 	appendNode,
 	hideThinking,
-	resetStream,
 	restoreRunningTools,
+	resumeThinking,
 	showThinking,
 	usageFromPayload,
 } from "../pages/chat/transcript/actions";
+import { compactionReport } from "../pages/chat/transcript/compaction-reports";
+import { withLiveRows } from "../pages/chat/transcript/live-rows";
 import {
 	type AssistantItem,
 	type CompactionItem,
+	HISTORY_ID_PREFIX,
 	type ImageRef,
 	THINKING_ITEM_ID,
 	type ToolItem,
 	type TranscriptItem,
 	type UserItem,
 } from "../pages/chat/transcript/model";
-import { getItem, hasItem, removeItem, replaceItems } from "../pages/chat/transcript/store";
+import { getItem, hasItem, removeItem, replaceItems, transcriptItems } from "../pages/chat/transcript/store";
 import * as S from "../state";
 import { modelStore } from "../stores/model-store";
 import { sessionStore } from "../stores/session-store";
@@ -186,7 +189,7 @@ function historyMediaSrc(sessionKey: string, path: string): string {
 /** Item ids derived from the history index stay stable across re-renders. */
 function historyItemId(kind: string, msg: HistoryMessage, position: number): string {
 	const idx = historyIndexFromMessage(msg);
-	return idx === null ? `h-${kind}-p${position}` : `h-${kind}-${idx}`;
+	return `${HISTORY_ID_PREFIX}${kind}-${idx === null ? `p${position}` : idx}`;
 }
 
 function userItemFromHistory(msg: UserMsg, sessionKey: string, position: number): UserItem {
@@ -220,6 +223,7 @@ function userItemFromHistory(msg: UserMsg, sessionKey: string, position: number)
 		audioSrc: msg.audio ? historyMediaSrc(sessionKey, msg.audio) : undefined,
 		channel: msg.channel,
 		historyIndex: historyIndexFromMessage(msg) ?? undefined,
+		seq: (msg as SeqHistoryMessage).seq,
 		createdAt: (msg as SeqHistoryMessage).created_at,
 		footnote: msg.steered ? t("chat:queue.steeredNote") : undefined,
 		origin: isMessageOrigin(msg.origin) ? msg.origin : undefined,
@@ -260,14 +264,16 @@ function toolItemFromHistory(msg: ToolResultMsg, position: number): ToolItem {
 	};
 }
 
-function compactionItemFromHistory(msg: HistoryMessage, position: number): CompactionItem {
+function compactionItemFromHistory(msg: HistoryMessage, sessionKey: string, position: number): CompactionItem {
+	const historyIndex = historyIndexFromMessage(msg) ?? undefined;
 	return {
 		kind: "compaction",
 		id: historyItemId("compaction", msg, position),
 		summary: typeof msg.summary === "string" ? msg.summary : "",
 		compactedMessages: typeof msg.compacted_messages === "number" ? msg.compacted_messages : 0,
 		legacy: msg.legacy === true,
-		historyIndex: historyIndexFromMessage(msg) ?? undefined,
+		historyIndex,
+		report: historyIndex === undefined ? undefined : compactionReport(sessionKey, historyIndex),
 		createdAt: typeof msg.created_at === "number" ? msg.created_at : undefined,
 	};
 }
@@ -278,7 +284,7 @@ export function historyToItems(history: HistoryMessage[], sessionKey: string): T
 		if (msg.role === "user") items.push(userItemFromHistory(msg as UserMsg, sessionKey, position));
 		else if (msg.role === "assistant") items.push(assistantItemFromHistory(msg as AssistantMsg, sessionKey, position));
 		else if (msg.role === "tool_result") items.push(toolItemFromHistory(msg as ToolResultMsg, position));
-		else if (msg.role === "compaction") items.push(compactionItemFromHistory(msg, position));
+		else if (msg.role === "compaction") items.push(compactionItemFromHistory(msg, sessionKey, position));
 		else if (msg.role === "notice") {
 			items.push({
 				kind: "notice",
@@ -334,6 +340,7 @@ export function postHistoryLoadActions(
 	thinkingText: string | null,
 	skipAutoScroll: boolean,
 ): void {
+	if (key !== sessionStore.activeSessionKey.value) return;
 	sendRpc("chat.context", {}).then((ctxRes) => {
 		if (ctxRes?.ok && ctxRes.payload) {
 			const p = ctxRes.payload as ChatContextPayload;
@@ -373,7 +380,7 @@ export function postHistoryLoadActions(
 
 	const session = sessionStore.getByKey(key);
 	if (session?.replying.value && S.chatMsgBox) {
-		showThinking(thinkingText || "");
+		resumeThinking(thinkingText || "");
 		if (!skipAutoScroll) scrollChatToBottom(true);
 		void sendRpc<{ toolCalls?: ActiveToolCall[] }>("chat.peek", { sessionKey: key }).then((res) => {
 			const calls = res?.ok ? res.payload?.toolCalls : undefined;
@@ -456,6 +463,11 @@ export function hideSessionLoadIndicator(): void {
 	if (item?.tone === "loading") hideThinking();
 }
 
+function shownSendErrors(): number {
+	return transcriptItems.value.filter((item) => item.kind === "notice" && item.className === "chat-send-error").length;
+}
+
+/** Draw the history of the session on screen, with the live rows it does not hold yet. */
 export function renderHistory(
 	key: string,
 	history: HistoryMessage[],
@@ -466,11 +478,11 @@ export function renderHistory(
 ): void {
 	ensureHistoryScrollBinding();
 	S.chatMsgBox?.classList.remove("chat-messages-empty");
-	resetStream();
 	applyHistoryTokenUsage(history);
 	S.setChatBatchLoading(true);
 	const items = historyToItems(history, key);
-	for (const error of sessionStore.getByKey(key)?.sendErrors.value || []) {
+	const sendErrors = sessionStore.getByKey(key)?.sendErrors.value || [];
+	for (const error of sendErrors.slice(0, Math.max(0, sendErrors.length - shownSendErrors()))) {
 		items.push({
 			kind: "notice",
 			id: `send-error-${items.length}`,
@@ -479,7 +491,7 @@ export function renderHistory(
 			className: "chat-send-error",
 		});
 	}
-	replaceItems(items);
+	replaceItems(withLiveRows(items, transcriptItems.value));
 	S.setChatBatchLoading(false);
 	const historyTailIndex = computeHistoryTailIndex(history);
 	syncHistoryState(key, history, historyTailIndex, totalCountHint);
@@ -489,6 +501,9 @@ export function renderHistory(
 		if (hm.role === "user" && ((hm as SeqHistoryMessage).seq as number) > maxSeq) {
 			maxSeq = (hm as SeqHistoryMessage).seq as number;
 		}
+	}
+	for (const item of transcriptItems.value) {
+		if (item.kind === "user") maxSeq = Math.max(maxSeq, item.seq ?? 0);
 	}
 	S.setChatSeq(maxSeq);
 	void restoreQueuedFromServer(key).then((queuedMax) => {

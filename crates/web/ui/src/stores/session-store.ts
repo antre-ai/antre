@@ -247,6 +247,8 @@ export class Session {
 export const sessions = signal<Session[]>([]);
 export const activeSessionKey = signal<string>(localStorage.getItem("antre-session") || "main");
 export const switchInProgress = signal<boolean>(false);
+/** The server told where the session is at: its events go on from there, even while the history is fetched. */
+export const switchAnswered = signal<boolean>(false);
 export const refreshInProgressKey = signal<string>("");
 const runStateRevisions = new Map<string, number>();
 /** What the sidebar list shows: everyday sessions, cron runs, or archived sessions. */
@@ -366,6 +368,17 @@ export function remove(key: string): boolean {
 	return true;
 }
 
+/** How many times each session was emptied: a history asked for before the last time is out of date. */
+const clearCounts = new Map<string, number>();
+
+export function noteSessionCleared(key: string): void {
+	clearCounts.set(key, sessionClearCount(key) + 1);
+}
+
+export function sessionClearCount(key: string): number {
+	return clearCounts.get(key) || 0;
+}
+
 export function getSessionRunStateRevision(key: string): number {
 	return runStateRevisions.get(key) || 0;
 }
@@ -409,6 +422,7 @@ export const sessionStore = {
 	activeSessionKey,
 	activeSession,
 	switchInProgress,
+	switchAnswered,
 	refreshInProgressKey,
 	sessionListView,
 	expandedSessionKeys,

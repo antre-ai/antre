@@ -43,6 +43,7 @@ import {
 	takeThinking,
 	usageFromPayload,
 } from "../pages/chat/transcript/actions";
+import { keepCompactionReport } from "../pages/chat/transcript/compaction-reports";
 import { appendItem, clearTranscript, hasItem, removeItem, transcriptItems } from "../pages/chat/transcript/store";
 import { currentPrefix } from "../router";
 import { sessionMediaUrl } from "../session-media";
@@ -51,6 +52,7 @@ import {
 	cacheSessionHistoryMessage,
 	clearSessionHistoryCache,
 	fetchSessions,
+	hideSessionLoadIndicator,
 	markSessionLocallyCleared,
 	setSessionActiveRunId,
 	setSessionQuotaWait,
@@ -227,7 +229,7 @@ function handleChatUserMessage(p: ChatPayload, isActive: boolean, isChatPage: bo
 		setSessionUnread(eventSession, true);
 	}
 	if (!(isChatPage && isActive)) return;
-	addUserMessage({ text: p.text || "", historyIndex: p.messageIndex, origin });
+	addUserMessage({ text: p.text || "", seq: p.seq ?? undefined, historyIndex: p.messageIndex, origin });
 }
 
 function handleChatDelta(p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {
@@ -352,7 +354,11 @@ function handleChatFinal(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	if (p.messageIndex !== undefined && p.messageIndex <= lastIdx) {
 		setSessionReplying(eventSession, false);
 		setSessionActiveRunId(eventSession, null);
-		if (isActive && isChatPage) setComposerStopButton(false);
+		if (isActive && isChatPage) {
+			setComposerStopButton(false);
+			hideThinking();
+			settleRunningTools("finished");
+		}
 		return;
 	}
 	updateSessionHistoryIndex(eventSession, p.messageIndex);
@@ -433,6 +439,7 @@ function resetTokensAfterCompaction(): void {
 function appendCompactionDivider(p: CompactPayload): boolean {
 	const boundary = p.boundary;
 	if (!boundary || typeof boundary.historyIndex !== "number") return false;
+	keepCompactionReport(p.sessionKey || sessionStore.activeSessionKey.value, boundary.historyIndex, p);
 	const id = `h-compaction-${boundary.historyIndex}`;
 	if (hasItem(id)) return true;
 	appendItem({
@@ -824,6 +831,7 @@ export function handleChatEvent(p: ChatPayload): void {
 		// terminal frames. Unstick and process final/error so replies still show
 		// without requiring a full page reload.
 		const allowDuringSwitch =
+			sessionStore.switchAnswered.value ||
 			p.state === "final" ||
 			p.state === "error" ||
 			p.state === "aborted" ||
@@ -839,6 +847,7 @@ export function handleChatEvent(p: ChatPayload): void {
 		if (p.state === "final" || p.state === "error" || p.state === "aborted") {
 			sessionStore.switchInProgress.value = false;
 			S.setSessionSwitchInProgress(false);
+			hideSessionLoadIndicator();
 		}
 	}
 

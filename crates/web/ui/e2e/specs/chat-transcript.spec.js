@@ -190,4 +190,133 @@ test.describe("Chat transcript components", () => {
 		expect(await page.evaluate(() => window.__sends)).toEqual(["hello there", "hello there"]);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test.describe("history that answers late", () => {
+		const SAVED = [
+			{ role: "user", content: "an old question", historyIndex: 0, seq: 1 },
+			{ role: "assistant", content: "an old answer", historyIndex: 1, run_id: "run-old" },
+		];
+
+		/** Hold the history of the main session until `answer(history)`. */
+		async function holdHistory(page) {
+			let release;
+			let asked;
+			const released = new Promise((resolve) => {
+				release = resolve;
+			});
+			const wasAsked = new Promise((resolve) => {
+				asked = resolve;
+			});
+			await page.route("**/api/sessions/main/history**", async (route) => {
+				asked();
+				const history = await released;
+				await route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: JSON.stringify({ history, hasMore: false, nextCursor: null, totalMessages: history.length }),
+				});
+			});
+			return { wasAsked, answer: (history) => release(history) };
+		}
+
+		const rows = (page) =>
+			page
+				.locator("#messages :is(.msg.user, .msg.assistant, [data-testid='thread-notice'], [data-tool-state])")
+				.evaluateAll((els) =>
+					els.map((el) =>
+						el.dataset.toolState ? "tool" : el.querySelector("p, .msg-text, span")?.textContent || el.textContent,
+					),
+				);
+
+		const refreshed = (page) =>
+			expect.poll(() => page.evaluate(() => window.__antre_stores.sessionStore.refreshInProgressKey.value)).toBe("");
+
+		test("keeps the live rows, each in its place and once", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			const held = await holdHistory(page);
+			// A session seen before is drawn from the cache, then refreshed.
+			await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
+			await held.wasAsked;
+			const runId = "run-live";
+			await chatEvent(page, { state: "user_message", text: "a new question", seq: 900, messageIndex: 2 });
+			await chatEvent(page, { state: "tool_call_start", runId, toolCallId: "t1", toolName: "exec", arguments: {} });
+			await chatEvent(page, {
+				state: "tool_call_end",
+				runId,
+				toolCallId: "t1",
+				toolName: "exec",
+				success: true,
+				messageIndex: 3,
+				result: { stdout: "ok", stderr: "", exit_code: 0 },
+			});
+			await expectRpcOk(page, "system-event", { event: "sandbox.image.provision", payload: { phase: "start" } });
+			await chatEvent(page, { state: "thinking", runId });
+			await chatEvent(page, { state: "thinking_text", runId, text: "Nearly there" });
+
+			// The answer was read after the question was saved, before the call was.
+			held.answer([...SAVED, { role: "user", content: "a new question", historyIndex: 2, seq: 900 }]);
+			await refreshed(page);
+			const order = await rows(page);
+			expect(order.map((row) => row.trim())).toEqual([
+				expect.stringContaining("an old question"),
+				expect.stringContaining("an old answer"),
+				expect.stringContaining("a new question"),
+				"tool",
+				expect.stringContaining("Provisioning sandbox packages"),
+			]);
+			await expect(page.locator("#thinkingIndicator")).toContainText("Nearly there");
+			await chatEvent(page, { state: "aborted", runId });
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("keeps the reply that grows meanwhile, without a hole", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			const held = await holdHistory(page);
+			await page.addInitScript(() => {
+				// The server says that a reply is being written.
+				const send = WebSocket.prototype.send;
+				WebSocket.prototype.send = function (raw) {
+					const message = JSON.parse(raw);
+					if (message.method !== "sessions.switch") return send.call(this, raw);
+					const payload = {
+						entry: { key: "main", label: "Main", messageCount: 2 },
+						historyOmitted: true,
+						replying: true,
+						streamText: "The first half",
+					};
+					const frame = JSON.stringify({ type: "res", id: message.id, ok: true, payload });
+					setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data: frame })), 0);
+				};
+			});
+			await page.reload();
+			await held.wasAsked;
+			const reply = page.locator("#messages .msg.assistant.streaming");
+			await expect(reply).toContainText("The first half");
+			await chatEvent(page, { state: "delta", runId: "run-grows", text: " and the second." });
+			held.answer(SAVED);
+			await refreshed(page);
+			await expect(reply).toContainText("The first half and the second.");
+			await expect(page.locator("#messages .msg.assistant")).toHaveCount(2);
+			await expect(page.locator("#messages .msg.assistant").first()).toContainText("an old answer");
+			await chatEvent(page, { state: "delta", runId: "run-grows", text: " The end." });
+			await expect(reply).toContainText("and the second. The end.");
+			await chatEvent(page, { state: "aborted", runId: "run-grows" });
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("does not bring back a thread that was cleared", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			const held = await holdHistory(page);
+			await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
+			await held.wasAsked;
+			await expectRpcOk(page, "chat.clear", {});
+			await chatEvent(page, { state: "user_message", text: "a fresh start", seq: 901, messageIndex: 0 });
+			held.answer(SAVED);
+			await refreshed(page);
+			await expect(page.locator("#messages .msg.user")).toHaveCount(1);
+			await expect(page.locator("#messages .msg.user")).toContainText("a fresh start");
+			await expect(page.getByText("an old answer", { exact: true })).toHaveCount(0);
+			expect(pageErrors).toEqual([]);
+		});
+	});
 });

@@ -236,6 +236,8 @@ async function waitForChatSessionReady(page) {
 			var activeKey = store?.activeSessionKey?.value || "";
 			if (!(activeKey && store?.getByKey?.(activeKey))) return false;
 			if (store?.switchInProgress?.value) return false;
+			// Not started yet, or a thread drawn from the cache that is still being refreshed.
+			if (store?.switchAnswered?.value === false) return false;
 			if (document.getElementById("sessionLoadIndicator")) return false;
 			if (document.querySelector(`.session-item.active.loading[data-session-key="${CSS.escape(activeKey)}"]`))
 				return false;

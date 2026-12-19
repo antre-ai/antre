@@ -8,7 +8,7 @@ import { clearSessionHistoryCache } from "./sessions/session-history";
 import { switchSession } from "./sessions/session-switch";
 import * as S from "./state";
 import { clearSessionHistory } from "./stores/session-history-cache";
-import { markSessionRunStateChanged, sessionStore } from "./stores/session-store";
+import { markSessionRunStateChanged, noteSessionCleared, sessionStore } from "./stores/session-store";
 import type { SessionMeta } from "./types";
 import type { QuotaWaitInfo } from "./types/session";
 
@@ -21,7 +21,7 @@ export {
 	clearSessionHistoryCache,
 } from "./sessions/session-history";
 export type { SearchContext } from "./sessions/session-render";
-export { refreshWelcomeCardIfNeeded } from "./sessions/session-render";
+export { hideSessionLoadIndicator, refreshWelcomeCardIfNeeded } from "./sessions/session-render";
 
 export { clearActiveSession, switchSession } from "./sessions/session-switch";
 
@@ -335,6 +335,7 @@ function ensureSessionListScrollBinding(): void {
 export function markSessionLocallyCleared(key: string): void {
 	if (!key) return;
 	markSessionRunStateChanged(key);
+	noteSessionCleared(key);
 	const now = Date.now();
 
 	const session = sessionStore.getByKey(key);
