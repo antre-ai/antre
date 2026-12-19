@@ -9,10 +9,10 @@ import {
 	isChatAtBottom,
 	scrollChatToBottom,
 	showNewContentIndicator,
+	showsWelcome,
 } from "../../../chat-ui";
 import * as S from "../../../state";
 import { sessionStore } from "../../../stores/session-store";
-import { THREAD_EMPTY_CLASS } from "./empty-state";
 import type { TranscriptItem } from "./model";
 
 /** For this long after a fold is clicked, the thread grows because of the reader. */
@@ -21,11 +21,6 @@ const FOLD_MS = 400;
 let wasAtBottom = true;
 /** The rows drawn last, to tell new content from rows drawn again or added above. */
 let drawn: { sessionKey: string; ids: Set<string>; last?: TranscriptItem } = { sessionKey: "", ids: new Set() };
-
-/** The welcome is read from its top, whatever its height. */
-function showsWelcome(): boolean {
-	return S.chatMsgBox?.classList.contains(THREAD_EMPTY_CLASS) === true;
-}
 
 /** Measured when the store changes, before the DOM grows: a tall insert still keeps the view at the end. */
 export function noteEndBeforeRender(): void {

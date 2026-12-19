@@ -25,6 +25,11 @@ export function clearChatEmptyState(): void {
 	S.chatMsgBox?.classList.remove("chat-messages-empty");
 }
 
+/** The welcome card reads from its top, also where it is taller than the screen. */
+export function showsWelcome(): boolean {
+	return S.chatMsgBox?.classList.contains("chat-messages-empty") === true;
+}
+
 // Scroll state for rAF-based auto-scroll — prevents re-entrancy during streaming
 let isAutoScrolling = false;
 /** Goes up to drop the scrolls to the bottom that wait for their frame. */
@@ -35,8 +40,7 @@ let droppedScrolls = 0;
 // user scroll intent. Pass force=true for imperative scrolls (indicator click,
 // autoScrollMode "always", user-sent messages).
 export function scrollChatToBottom(force = false): void {
-	// The welcome card reads from its top, also where it is taller than the screen.
-	if (!S.chatMsgBox || S.chatMsgBox.classList.contains("chat-messages-empty")) return;
+	if (!S.chatMsgBox || showsWelcome()) return;
 	if (!force && (isAutoScrolling || !isChatAtBottom())) return;
 
 	isAutoScrolling = true;
@@ -44,7 +48,8 @@ export function scrollChatToBottom(force = false): void {
 
 	requestAnimationFrame(() => {
 		if (droppedBefore !== droppedScrolls) return;
-		if (S.chatMsgBox) {
+		// The thread may have been emptied since.
+		if (S.chatMsgBox && !showsWelcome()) {
 			S.chatMsgBox.scrollTop = S.chatMsgBox.scrollHeight;
 			hideNewContentIndicator();
 		}

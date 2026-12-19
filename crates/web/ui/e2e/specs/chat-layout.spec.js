@@ -8,6 +8,7 @@ const {
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
+const { mockRpcs } = require("../account-mocks");
 
 /**
  * Inject messages with long text content to stress the layout.
@@ -67,7 +68,7 @@ async function expectHeaderInOrder(page) {
 			return {
 				bar: edges(toolbar),
 				parts: controls.map(edges).filter((part) => part.width > 0),
-				name: edges(document.querySelector("#sessionNameMount")),
+				name: edges([...document.querySelectorAll("#sessionNameMount button")].at(-1)),
 			};
 		});
 		for (const [index, part] of parts.entries()) {
@@ -350,6 +351,109 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			await expect
 				.poll(() => page.evaluate(() => window.__antre_stores.sessionStore.getByKey("main")?.projectId || ""))
 				.toBe("");
+			expect(pageErrors).toEqual([]);
+		});
+	});
+
+	test.describe("with long names, changes and a pull request", () => {
+		const KEY = "session:e2e-header-room";
+		const NAME = "Préparer la réunion du comité de pilotage de janvier";
+		const PROJECT_ID = "e2e-header-room";
+		const REPO = {
+			root: "/repo",
+			worktree: true,
+			base: "main",
+			shared: false,
+			hasOrigin: true,
+			remote: { host: "github.com", owner: "acme", repo: "shop", https: true },
+			branch: "feat/pagination-of-the-invoices",
+			head: "abc",
+			upstream: "origin/feat/pagination-of-the-invoices",
+			ahead: 1,
+			behind: 0,
+			files: [{ path: "src/list.ts", staged: "modified", unstaged: null }],
+		};
+		const PULL = {
+			pr: {
+				number: 1482,
+				url: "https://example.invalid/1482",
+				title: "Pages of invoices",
+				state: "open",
+				base: "main",
+				headSha: "abc",
+				conflicted: false,
+			},
+			checks: { state: "failure", items: [{ name: "ci / test", state: "failure", url: null }] },
+			comments: [],
+			unavailable: null,
+		};
+
+		test.beforeEach(async ({ page }) => {
+			await navigateAndWait(page, "/chats/main");
+			await waitForWsConnected(page);
+			const now = Date.now();
+			await expectRpcOk(page, "projects.upsert", {
+				id: PROJECT_ID,
+				label: "Shop of the museum and its catalogue",
+				directory: path.resolve(__dirname, "../../../../.."),
+				created_at: now,
+				updated_at: now,
+			});
+			await expectRpcOk(page, "sessions.resolve", { key: KEY });
+			await expectRpcOk(page, "sessions.patch", { key: KEY, label: NAME, projectId: PROJECT_ID });
+		});
+
+		test.afterEach(async ({ page }) => {
+			await expectRpcOk(page, "sessions.delete", { key: KEY, force: true });
+			await expectRpcOk(page, "projects.delete", { id: PROJECT_ID });
+		});
+
+		async function openSession(page, width) {
+			await mockRpcs(page, {
+				"git.status": { repo: REPO },
+				"git.pr": PULL,
+				"node.list": [{ nodeId: "studio", displayName: "Studio", platform: "macos" }],
+			});
+			await page.setViewportSize({ width, height: 844 });
+			await navigateAndWait(page, `/chats/${KEY.replaceAll(":", "/")}`);
+			await waitForWsConnected(page);
+			await waitForChatSessionReady(page);
+			await expect(page.locator("#gitStatusMount button")).toHaveAccessibleName(/#1482/);
+		}
+
+		const title = (page) => page.getByRole("button", { name: /^(Session actions|Actions de la session)/ });
+
+		test("the name of the session can be read on every screen", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await openSession(page, 1440);
+			await expect(title(page)).toContainText(NAME);
+			for (const width of [1440, 1280, 1100, 900, 390, 360]) {
+				await page.setViewportSize({ width, height: 844 });
+				await expectHeaderInOrder(page);
+				await expect
+					.poll(async () => (await title(page).boundingBox()).width, { message: `at ${width}px` })
+					.toBeGreaterThan(width < 768 ? 90 : 140);
+			}
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("what a phone has no room for is in the menu of the session", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+			await openSession(page, 360);
+			const permissions = page.locator("#permissionModeMount").getByRole("button");
+			await expect(permissions).toBeHidden();
+			await title(page).click();
+			await expect(page.getByRole("menuitem", { name: /^Projet/ })).toBeVisible();
+			await expect(page.getByRole("menuitemradio", { name: /^Studio/ })).toBeVisible();
+			await page.getByRole("menuitem", { name: /^Permissions/ }).click();
+			const modes = page.getByRole("menu", { name: "Permissions", exact: true });
+			await expect(modes.getByRole("menuitemradio", { name: /^Accepter les modifications/ })).toBeChecked();
+
+			// A mode that lowers a protection says so in the header itself.
+			await modes.getByRole("menuitemradio").last().click();
+			await expect(permissions).toBeVisible();
+			await expectHeaderInOrder(page);
 			expect(pageErrors).toEqual([]);
 		});
 	});

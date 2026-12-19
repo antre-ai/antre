@@ -1,7 +1,7 @@
 @layer components {
   /* Chat header */
 
-  /* Nothing in it wraps or covers its neighbour: `useHeaderStep` takes texts away until each name has its `--room`,
+  /* Nothing in it wraps or covers its neighbour: `useHeaderStep` takes parts away until each name has its `--room`,
      then the names grow to their text with what is left. */
   .chat-toolbar {
     flex: none;
@@ -14,28 +14,38 @@
     background: var(--ground);
   }
 
-  .chat-toolbar > * { flex: none; display: flex; align-items: center; min-width: 0; }
-  .chat-toolbar > :is(#sessionNameMount, #modStatusMount, #gitStatusMount, .chat-toolbar__project) {
-    --room: 180px;
+  .chat-toolbar > *,
+  .chat-toolbar > #sessionNameMount > * { flex: none; display: flex; align-items: center; min-width: 0; }
+
+  .chat-toolbar > #sessionNameMount { display: contents; }
+
+  .chat-toolbar :is(.chat-toolbar__agent, .chat-toolbar__title, .chat-toolbar__project, #gitStatusMount, #modStatusMount) {
+    --room: 150px;
     flex: 100 1 var(--room);
     max-width: max-content;
   }
 
-  .chat-toolbar > #sessionNameMount { --room: 260px; }
-  .chat-toolbar > :is(#sessionNameMount, #modStatusMount) { overflow: hidden; }
-  .chat-toolbar > .chat-toolbar__project:has(> .an-chip--icon) { flex: none; }
-  .chat-toolbar > #sessionHeaderToolbarMount { gap: 6px; }
+  .chat-toolbar .chat-toolbar__agent { --room: 120px; }
+  .chat-toolbar .chat-toolbar__title { --room: 200px; }
+  .chat-toolbar .chat-toolbar__title.is-renaming { max-width: 320px; }
+  .chat-toolbar > #gitStatusMount { --room: 220px; }
+  .chat-toolbar > #modStatusMount { overflow: hidden; }
+  .chat-toolbar .chat-toolbar__slash { margin-inline: calc(-1 * var(--space-1)); color: var(--ink-faint); }
   .chat-toolbar > :empty { display: none; }
   .chat-toolbar > .chat-toolbar__space { flex: 1; display: block; }
 
   /* While it is measured, it is as wide as what keeps every part readable. */
   .chat-toolbar.is-measured { width: max-content; }
-  .chat-toolbar.is-measured > :is(#sessionNameMount, #modStatusMount, #gitStatusMount, .chat-toolbar__project) { max-width: var(--room); }
+  .chat-toolbar.is-measured :is(.chat-toolbar__agent, .chat-toolbar__title, .chat-toolbar__project, #gitStatusMount, #modStatusMount) { max-width: var(--room); }
 
-  .chat-toolbar--tight { gap: var(--space-1); }
-  .chat-toolbar--tight > #gitStatusMount { flex: none; }
-  .chat-toolbar--tight :is(.git-chip__branch, .git-head__branch) { display: none; }
-  .chat-toolbar--crowded > :is(.chat-toolbar__project, .chat-toolbar__image, #sessionHeaderToolbarMount) { display: none; }
+  .chat-toolbar[data-without~="project"] .chat-toolbar__project,
+  .chat-toolbar[data-without~="agent"] .chat-toolbar__agent { flex: none; }
+  .chat-toolbar[data-without~="branch"] .chat-toolbar__branch,
+  .chat-toolbar[data-without~="places"] > :is(.chat-toolbar__project, .chat-toolbar__image, #sessionHeaderToolbarMount),
+  .chat-toolbar[data-without~="pull"] .chat-toolbar__pull,
+  .chat-toolbar[data-without~="permissions"] > #permissionModeMount { display: none; }
+  .chat-toolbar[data-without~="mode"] { gap: var(--space-1); }
+  .chat-toolbar[data-without~="mode"] .chat-toolbar__slash { margin-inline: 0; }
 
   /* A session in a side pane has no sidebar of its own. */
   body.is-embedded .chat-toolbar > .chat-toolbar__menu { display: none; }
@@ -46,7 +56,8 @@
 
   @media (max-width: 767px) {
     .chat-toolbar { padding: var(--safe-top, 0px) calc(6px + var(--safe-right)) 0 calc(6px + var(--safe-left)); }
-    .chat-toolbar > :is(.chat-toolbar__project, .chat-toolbar__image) { display: none; }
+    .chat-toolbar .chat-toolbar__title { --room: 130px; }
+    .chat-toolbar > :is(.chat-toolbar__project, .chat-toolbar__image, #sessionHeaderToolbarMount) { display: none; }
   }
 
   .session-title-btn.menu-trigger-btn:not(.an-btn) {

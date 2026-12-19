@@ -23,8 +23,8 @@ interface SessionAgentProps {
 	/** False when there is no other agent to pick, or the session keeps its own. */
 	canSwitch: boolean;
 	switching: boolean;
-	/** No room for both names: the avatar stands for the agent. */
-	narrow: boolean;
+	/** No room for its name: the avatar stands for it. */
+	iconOnly: boolean;
 	onSelect: (agentId: string) => void;
 }
 
@@ -35,7 +35,7 @@ export function SessionAgent({
 	defaultAgentId,
 	canSwitch,
 	switching,
-	narrow,
+	iconOnly,
 	onSelect,
 }: SessionAgentProps): VNode {
 	const { t } = useTranslation("sessions");
@@ -43,7 +43,7 @@ export function SessionAgent({
 	const avatar = <Avatar size="sm">{emoji || [...name.trim()][0]?.toUpperCase() || "?"}</Avatar>;
 
 	if (!canSwitch) {
-		if (!narrow) return <Chip icon={avatar}>{name}</Chip>;
+		if (!iconOnly) return <Chip icon={avatar}>{name}</Chip>;
 		return (
 			<span className="inline-flex" title={name}>
 				{avatar}
@@ -68,7 +68,7 @@ export function SessionAgent({
 		<MenuButton
 			chip="default"
 			icon={avatar}
-			iconOnly={narrow}
+			iconOnly={iconOnly}
 			label={t("header.changeAgent", { agent: name })}
 			getMenu={menu}
 		>

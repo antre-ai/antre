@@ -6,7 +6,6 @@
 import type { VNode } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { SessionHeader } from "../../components/SessionHeader";
-import { classNames } from "../../components/ui/class-names";
 import { DropArea } from "../../components/ui/Files";
 import { useNarrow } from "../../components/ui/hooks";
 import { IconButton } from "../../components/ui/IconButton";
@@ -22,7 +21,7 @@ import { ContextDialogs } from "./ContextDialogs";
 import { ChatWidthToggle } from "./chat-width";
 import { EditDialog } from "./EditDialog";
 import { useHeaderStep } from "./header-room";
-import { PermissionModePicker } from "./PermissionModePicker";
+import { PermissionModePicker, permissionMenuItem, warnsOfMode } from "./PermissionModePicker";
 import { ProjectPicker, projectMenuItem } from "./pickers/ProjectPicker";
 import { SandboxImagePicker, SandboxToggle, sandboxImageMenuItem } from "./pickers/SandboxControls";
 import { QueueTray } from "./QueueTray";
@@ -30,13 +29,24 @@ import { QuestionDock } from "./questions/QuestionDock";
 import { SessionWork } from "./SessionWork";
 
 /**
- * What the header gives up without room, the less useful first. `places` moves the choices of the place to the menu
- * of the session, as on a phone.
+ * What the header gives up without room, the less useful first: names go to the tooltip of their icon, `places` (where
+ * the session runs) and `permissions` to the menu of the session, and `pull` keeps the state of the branch without the
+ * number of its pull request.
  */
-type HeaderText = "image" | "project" | "runPlace" | "mode" | "places";
-const GIVEN_UP: HeaderText[] = ["image", "project", "runPlace", "mode", "places"];
+type HeaderPart = "image" | "project" | "runPlace" | "branch" | "mode" | "places" | "agent" | "pull" | "permissions";
+const GIVEN_UP: HeaderPart[] = [
+	"image",
+	"project",
+	"runPlace",
+	"branch",
+	"mode",
+	"places",
+	"agent",
+	"pull",
+	"permissions",
+];
 /** The name of a project says more than that there is none. */
-const GIVEN_UP_IN_A_PROJECT: HeaderText[] = ["image", "runPlace", "project", "mode", "places"];
+const GIVEN_UP_IN_A_PROJECT: HeaderPart[] = ["image", "runPlace", "project", ...GIVEN_UP.slice(3)];
 /** The reading width and the margins of the thread: a narrower column has no other width to offer. */
 const ROOM_FOR_WIDTH_TOGGLE = 800;
 
@@ -47,31 +57,24 @@ interface ToolbarProps {
 function Toolbar({ menuItems }: ToolbarProps): VNode {
 	const { t } = useTranslation("chat");
 	const bar = useRef<HTMLDivElement>(null);
-	const order = sessionProjectId.value ? GIVEN_UP_IN_A_PROJECT : GIVEN_UP;
+	const givenUp = sessionProjectId.value ? GIVEN_UP_IN_A_PROJECT : GIVEN_UP;
+	const order = warnsOfMode() ? givenUp.filter((part) => part !== "permissions") : givenUp;
 	const step = useHeaderStep(bar, order.length);
-	const cuts = (text: HeaderText): boolean => order.indexOf(text) < step;
-	const isCrowded = cuts("places");
+	const cuts = (part: HeaderPart): boolean => order.indexOf(part) < step;
 	const hasOneWidth = useNarrow(bar, ROOM_FOR_WIDTH_TOGGLE);
 	const [nameMount, setNameMount] = useState<HTMLElement | null>(null);
 	const [selectorsMount, setSelectorsMount] = useState<HTMLElement | null>(null);
 	const allMenuItems = (): MenuItem[] => {
-		if (!(isCrowded || isPhone())) return menuItems();
-		return [projectMenuItem(), sandboxImageMenuItem(), ...menuItems()].filter((item) => item !== null);
+		const moved = cuts("places") || isPhone() ? [projectMenuItem(), sandboxImageMenuItem()] : [];
+		if (cuts("permissions")) moved.unshift(permissionMenuItem());
+		return [...moved, ...menuItems()].filter((item) => item !== null);
 	};
 	return (
-		<div
-			ref={bar}
-			className={classNames(
-				"chat-toolbar",
-				cuts("mode") && "chat-toolbar--tight",
-				isCrowded && "chat-toolbar--crowded",
-			)}
-		>
+		<div ref={bar} className="chat-toolbar" data-without={order.slice(0, step).join(" ")}>
 			<div className="chat-toolbar__menu">
 				<IconButton
 					id="chatMenuBtn"
 					icon="sidebar"
-					size="md"
 					label={t("common:labels.openSidebar")}
 					aria-controls="sessionsPanel"
 					onClick={(event) => {
@@ -96,13 +99,14 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			<div className="chat-toolbar__image">
 				<SandboxImagePicker iconOnly={cuts("image")} />
 			</div>
+			<div id="sessionHeaderToolbarMount" ref={setSelectorsMount} />
+			<ApprovalsBadge />
 			{hasOneWidth ? null : <ChatWidthToggle />}
 			<div id="panesToggleMount" />
-			<ApprovalsBadge />
-			<div id="sessionHeaderToolbarMount" ref={setSelectorsMount} />
 			<SessionHeader
 				nameMount={nameMount}
 				selectorsMount={selectorsMount}
+				agentIconOnly={cuts("agent")}
 				nodeIconOnly={cuts("runPlace")}
 				extraMenuItems={allMenuItems}
 			/>

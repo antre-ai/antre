@@ -36,8 +36,8 @@ import { sessionStore } from "../stores/session-store";
 import { showToast } from "../ui";
 import { type AgentOption, SessionAgent } from "./SessionAgent";
 import { Combobox } from "./ui/Combobox";
+import { classNames } from "./ui/class-names";
 import type { ComboboxOption } from "./ui/combobox-options";
-import { useNarrow } from "./ui/hooks";
 import { InlineEdit } from "./ui/InlineEdit";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
 
@@ -62,6 +62,8 @@ interface SharePayload {
 export interface SessionHeaderProps {
 	nameMount: HTMLElement | null;
 	selectorsMount: HTMLElement | null;
+	/** Where there is no room for the name of the agent. */
+	agentIconOnly?: boolean;
 	/** Where there is no room for the name of the node. */
 	nodeIconOnly?: boolean;
 	/** Items of the page, after those of the session in its menu. */
@@ -117,7 +119,13 @@ async function copyShareUrl(url: string, visibility: string): Promise<void> {
 
 // ── Component ────────────────────────────────────────────────
 
-export function SessionHeader({ nameMount, selectorsMount, nodeIconOnly, extraMenuItems }: SessionHeaderProps): VNode {
+export function SessionHeader({
+	nameMount,
+	selectorsMount,
+	agentIconOnly = false,
+	nodeIconOnly,
+	extraMenuItems,
+}: SessionHeaderProps): VNode {
 	const { t: sessionT } = useTranslation("sessions");
 	const session = sessionStore.activeSession.value;
 	const sessionDataVersion = session?.dataVersion.value || 0;
@@ -139,9 +147,6 @@ export function SessionHeader({ nameMount, selectorsMount, nodeIconOnly, extraMe
 	const [nodeOptions, setNodeOptions] = useState<NodeInfo[]>([]);
 	const [switchingNode, setSwitchingNode] = useState(false);
 	const title = useRef<HTMLDivElement>(null);
-	const toolbar = useRef<HTMLElement | null>(null);
-	toolbar.current = nameMount?.parentElement ?? null;
-	const narrow = useNarrow(toolbar, 640);
 
 	// Until the list has come, a generated key tells nothing about the session.
 	const named = !!session || !hasGeneratedKey(currentKey);
@@ -522,25 +527,27 @@ export function SessionHeader({ nameMount, selectorsMount, nodeIconOnly, extraMe
 		<>
 			{nameMount
 				? createPortal(
-						<div className="flex items-center gap-1 min-w-0">
-							<div className={renaming && narrow ? "hidden" : "flex max-w-56 shrink-0"}>
-								<SessionAgent
-									agentId={currentAgentId}
-									name={agentDisplayName(currentAgentId)}
-									agents={agentOptions}
-									defaultAgentId={defaultAgentId}
-									canSwitch={canSwitchAgent}
-									switching={switchingAgent}
-									narrow={narrow}
-									onSelect={onAgentChange}
-								/>
-							</div>
-							{renaming && narrow ? null : (
-								<span className="shrink-0 text-ink-faint" aria-hidden="true">
-									/
-								</span>
+						<>
+							{renaming && agentIconOnly ? null : (
+								<>
+									<div className="chat-toolbar__agent">
+										<SessionAgent
+											agentId={currentAgentId}
+											name={agentDisplayName(currentAgentId)}
+											agents={agentOptions}
+											defaultAgentId={defaultAgentId}
+											canSwitch={canSwitchAgent}
+											switching={switchingAgent}
+											iconOnly={agentIconOnly}
+											onSelect={onAgentChange}
+										/>
+									</div>
+									<span className="chat-toolbar__slash" aria-hidden="true">
+										/
+									</span>
+								</>
 							)}
-							<div className={`flex items-center min-w-0 md:max-w-80 ${renaming ? "flex-1" : ""}`} ref={title}>
+							<div className={classNames("chat-toolbar__title", renaming && "is-renaming")} ref={title}>
 								{renaming ? (
 									<InlineEdit
 										value={fullName}
@@ -552,7 +559,7 @@ export function SessionHeader({ nameMount, selectorsMount, nodeIconOnly, extraMe
 								) : (
 									<MenuButton
 										variant="ghost"
-										className="min-w-0 -outline-offset-2"
+										className="min-w-0"
 										label={t("chat:a11y.sessionActions", { name: fullName })}
 										getMenu={sessionMenu}
 									>
@@ -560,26 +567,22 @@ export function SessionHeader({ nameMount, selectorsMount, nodeIconOnly, extraMe
 									</MenuButton>
 								)}
 							</div>
-						</div>,
+						</>,
 						nameMount,
 					)
 				: null}
-			{selectorsMount
+			{selectorsMount && shouldShowNodePicker
 				? createPortal(
-						<div className="hidden md:flex items-center gap-2">
-							{shouldShowNodePicker && (
-								<Combobox
-									chip="default"
-									icon="server"
-									iconOnly={nodeIconOnly}
-									aria-label={sessionT("header.sessionNode")}
-									options={nodeSelectOptions}
-									value={currentNodeId}
-									onChange={onNodeChange}
-									disabled={switchingNode}
-								/>
-							)}
-						</div>,
+						<Combobox
+							chip="default"
+							icon="server"
+							iconOnly={nodeIconOnly}
+							aria-label={sessionT("header.sessionNode")}
+							options={nodeSelectOptions}
+							value={currentNodeId}
+							onChange={onNodeChange}
+							disabled={switchingNode}
+						/>,
 						selectorsMount,
 					)
 				: null}
