@@ -200,7 +200,7 @@ function PhoneProviderRow({ provider, saving, onToggle, onConfigure, onRemoveKey
 							<IconButton
 								icon="trash"
 								tone="danger"
-								label={t("common:actions.remove")}
+								label={t("common:actions.delete")}
 								disabled={saving}
 								onClick={(event) => onRemoveKey((event.currentTarget as HTMLElement).closest("li"))}
 							/>

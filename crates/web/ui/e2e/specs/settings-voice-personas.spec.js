@@ -30,7 +30,7 @@ async function mockSound(page, refusal = null) {
 const refused = (message) => ({ ok: false, error: { code: "INTERNAL", message } });
 const SOUND = { ok: true, payload: { audio: "AAAA", mimeType: "audio/mpeg" } };
 
-async function openPersonas(page, tab = "Voice personas") {
+async function openPersonas(page, tab = "Personas") {
 	await navigateAndWait(page, "/settings/voice");
 	await waitForWsConnected(page);
 	await page.getByRole("tab", { name: tab, exact: true }).click();
@@ -57,7 +57,7 @@ test.describe("Settings > Voice > Personas", () => {
 		const row = personaRow(page);
 		await expect(row).toContainText("Voices: OpenAI cedar, Google en-GB-Neural2-B");
 		const remove = row.getByRole("button", { name: "Delete", exact: true });
-		const question = page.getByRole("alertdialog", { name: "Delete “Alfred”?" });
+		const question = page.getByRole("alertdialog", { name: "Delete the persona “Alfred”?" });
 
 		await remove.click();
 		await expect(question).toContainText("they will go back to the default voice");
@@ -65,13 +65,13 @@ test.describe("Settings > Voice > Personas", () => {
 		expect(paramsOf(requests, "voice.personas.delete")).toEqual([]);
 
 		await remove.click();
-		await question.getByRole("button", { name: "Delete persona", exact: true }).click();
+		await question.getByRole("button", { name: "Delete the persona", exact: true }).click();
 		await expect(page.getByText("database is locked", { exact: true })).toBeVisible();
 		await expect(row).toBeVisible();
 
 		broken = false;
 		await remove.click();
-		await question.getByRole("button", { name: "Delete persona", exact: true }).click();
+		await question.getByRole("button", { name: "Delete the persona", exact: true }).click();
 		await expect(row).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -85,7 +85,7 @@ test.describe("Settings > Voice > Personas", () => {
 			"voice.personas.list": () => ({ ok: true, payload: { personas: [ALFRED], active: "alfred" } }),
 			"tts.convert": () => answer,
 		});
-		await openPersonas(page, "Personas vocaux");
+		await openPersonas(page, "Personas");
 		const row = personaRow(page);
 		const listen = row.getByRole("button", { name: "Tester", exact: true });
 		await listen.click();
@@ -108,14 +108,14 @@ test.describe("Settings > Voice > Personas", () => {
 		await openPersonas(page);
 		await personaRow(page).getByRole("button", { name: "Edit", exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Edit Alfred" });
-		await dialog.getByLabel("Pacing", { exact: true }).fill("Slow");
-		await dialog.getByRole("button", { name: "Test voice", exact: true }).click();
+		await dialog.getByLabel("Pace", { exact: true }).fill("Slow");
+		await dialog.getByRole("button", { name: "Test the voice", exact: true }).click();
 		await expect.poll(() => paramsOf(requests, "tts.convert").length).toBe(1);
 		expect(paramsOf(requests, "tts.convert")[0].persona).toMatchObject({
 			id: "alfred",
 			prompt: { profile: "A wise British butler", pacing: "Slow" },
 		});
-		await expect(dialog.getByRole("button", { name: "Test voice", exact: true })).toBeVisible();
+		await expect(dialog.getByRole("button", { name: "Test the voice", exact: true })).toBeVisible();
 		expect(paramsOf(requests, "voice.personas.update")).toEqual([]);
 
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -141,9 +141,9 @@ test.describe("Settings > Voice > Personas", () => {
 			"voice.personas.create": () => refused("persona 'alfred' already exists"),
 		});
 		await openPersonas(page);
-		await page.getByRole("button", { name: "Add persona", exact: true }).click();
-		const dialog = page.getByRole("dialog", { name: "New voice persona" });
-		const create = dialog.getByRole("button", { name: "Create persona", exact: true });
+		await page.getByRole("button", { name: "Create a persona", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "New persona" });
+		const create = dialog.getByRole("button", { name: "Create the persona", exact: true });
 		await create.click();
 		await expect(dialog.getByText("Enter an ID.", { exact: true })).toBeVisible();
 		await expect(dialog.getByText("Enter a display name.", { exact: true })).toBeVisible();
@@ -164,15 +164,15 @@ test.describe("Settings > Voice > Personas", () => {
 				broken ? refused("database is locked") : { ok: true, payload: { personas: [ALFRED], active: "alfred" } },
 		});
 		await openPersonas(page);
-		await page.getByRole("button", { name: "Add persona", exact: true }).click();
-		const name = page.getByRole("dialog", { name: "New voice persona" }).getByLabel("Display name", { exact: true });
+		await page.getByRole("button", { name: "Create a persona", exact: true }).click();
+		const name = page.getByRole("dialog", { name: "New persona" }).getByLabel("Display name", { exact: true });
 		await name.fill("Sally");
 
 		broken = true;
 		const reads = paramsOf(requests, "voice.personas.list").length;
 		await page.evaluate(() => window.__antre_modules.state.ws.close());
 		await expect.poll(() => paramsOf(requests, "voice.personas.list").length).toBeGreaterThan(reads);
-		const alert = page.getByRole("alert").filter({ hasText: "Failed to load the voice personas" });
+		const alert = page.getByRole("alert").filter({ hasText: "Could not load the personas" });
 		await expect(alert).toHaveCount(1);
 		await expect(name).toHaveValue("Sally");
 
@@ -189,18 +189,20 @@ test.describe("Settings > Voice > Personas", () => {
 test.describe("Settings > Voice > Input", () => {
 	test("changes the push-to-talk key, and Escape keeps the current one", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await openPersonas(page, "Input settings");
+		await openPersonas(page, "Voice input");
 		const key = page.getByRole("tabpanel").getByRole("definition");
 		const change = page.getByRole("button", { name: "Change the key", exact: true });
 		await expect(key).toHaveText("F13");
 
 		await change.click();
-		await page.getByRole("button", { name: "Press a key, or Escape to give up", exact: true }).press("Escape");
+		await page
+			.getByRole("button", { name: "Press a key, or Esc to keep the current one", exact: true })
+			.press("Escape");
 		await expect(change).toBeVisible();
 		await expect(key).toHaveText("F13");
 
 		await change.click();
-		await page.getByRole("button", { name: "Press a key, or Escape to give up", exact: true }).press("F9");
+		await page.getByRole("button", { name: "Press a key, or Esc to keep the current one", exact: true }).press("F9");
 		await expect(key).toHaveText("F9");
 		expect(await page.evaluate(() => localStorage.getItem("antre_ptt_key"))).toBe("F9");
 		expect(pageErrors).toEqual([]);

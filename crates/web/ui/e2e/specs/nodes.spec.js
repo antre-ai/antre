@@ -40,11 +40,11 @@ test.describe("Nodes page", () => {
 		await page.getByRole("tab", { name: "Pending", exact: true }).click();
 
 		const requests = page.getByRole("list", { name: "Pending", exact: true }).getByRole("listitem");
-		await requests.first().getByRole("button", { name: "Reject", exact: true }).click();
+		await requests.first().getByRole("button", { name: "Deny", exact: true }).click();
 		await expect(requests).toHaveCount(1);
-		await expect(requests.getByRole("button", { name: "Reject", exact: true })).toBeFocused();
+		await expect(requests.getByRole("button", { name: "Deny", exact: true })).toBeFocused();
 		await requests.getByRole("button", { name: "Approve", exact: true }).click();
-		await expect(page.getByText("No pending pairing requests", { exact: true })).toBeVisible();
+		await expect(page.getByText("No requests to approve", { exact: true })).toBeVisible();
 		expect(params("node.pair.reject")).toEqual([{ id: "a" }]);
 		expect(params("node.pair.approve")).toEqual([{ id: "b" }]);
 		expect(pageErrors).toEqual([]);
@@ -67,12 +67,12 @@ test.describe("Nodes page", () => {
 		await page.route("**/api/ssh/targets/42/pin", (request) => request.fulfill({ json: { ok: true } }));
 		await navigateAndWait(page, "/settings/nodes");
 
-		await page.getByRole("button", { name: "Refresh active pin", exact: true }).click();
-		await expect(page.getByRole("button", { name: "Scanning…", exact: true })).toBeFocused();
-		await expect(page.getByRole("button", { name: "Clear active pin", exact: true })).toBeDisabled();
+		await page.getByRole("button", { name: "Pin the host again", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Reading the host key…", exact: true })).toBeFocused();
+		await expect(page.getByRole("button", { name: "Unpin the host", exact: true })).toBeDisabled();
 		answerScan();
-		await expect(page.getByRole("button", { name: "Refresh active pin", exact: true })).toBeFocused();
-		await expect(page.getByRole("button", { name: "Clear active pin", exact: true })).toBeEnabled();
+		await expect(page.getByRole("button", { name: "Pin the host again", exact: true })).toBeFocused();
+		await expect(page.getByRole("button", { name: "Unpin the host", exact: true })).toBeEnabled();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -80,7 +80,7 @@ test.describe("Nodes page", () => {
 		const pageErrors = watchPageErrors(page);
 		await mockRpcs(page, { "node.list": [{ nodeId: "ssh:target:42", displayName: "SSH: workshop", platform: "ssh" }] });
 		await navigateAndWait(page, "/settings/nodes");
-		await expect(page.getByRole("region", { name: "Configured SSH targets", exact: true })).toContainText("workshop");
+		await expect(page.getByRole("region", { name: "SSH targets", exact: true })).toContainText("workshop");
 		await expect(page.getByText("target:42", { exact: false })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -97,10 +97,10 @@ test.describe("Nodes page", () => {
 				: route.fulfill({ status: 500, json: {} }),
 		);
 		await navigateAndWait(page, "/settings/nodes");
-		await expect(page.getByText("Could not load this list", { exact: true })).toBeVisible();
+		await expect(page.getByText("Could not load this list.", { exact: true })).toBeVisible();
 		await expect(page.getByText("No nodes connected", { exact: true })).toHaveCount(0);
-		await expect(page.getByText("Failed to load remote exec status", { exact: true })).toBeVisible();
-		await expect(page.getByText("Managed keys", { exact: true })).toHaveCount(0);
+		await expect(page.getByText("Could not find out where the commands run.", { exact: true })).toBeVisible();
+		await expect(page.getByText("SSH keys", { exact: true })).toHaveCount(0);
 
 		// One button asks for everything again.
 		up = true;
@@ -120,9 +120,12 @@ test.describe("Nodes page", () => {
 		});
 		await navigateAndWait(page, "/settings/nodes");
 		await page.getByRole("tab", { name: /^Appareils appairés/ }).click();
-		await page.getByRole("button", { name: "Révoquer", exact: true }).click();
-		const question = page.getByRole("alertdialog", { name: "Révoquer «\u00a0Tablette\u00a0»\u00a0?", exact: true });
-		await question.getByRole("button", { name: "Révoquer", exact: true }).click();
+		await page.getByRole("button", { name: "Dissocier", exact: true }).click();
+		const question = page.getByRole("alertdialog", {
+			name: "Dissocier l’appareil «\u00a0Tablette\u00a0»\u00a0?",
+			exact: true,
+		});
+		await question.getByRole("button", { name: "Dissocier l’appareil", exact: true }).click();
 		await expect.poll(() => params("device.token.revoke")).toEqual([{ deviceId: "device-a" }]);
 		expect(pageErrors).toEqual([]);
 	});

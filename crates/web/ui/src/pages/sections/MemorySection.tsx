@@ -389,7 +389,7 @@ function SearchSettings({ settings, change }: SettingsGroupProps): VNode {
 				disabled={settings.backend === "qmd"}
 				onChange={(provider) => change({ provider })}
 				options={[
-					{ value: "auto", label: t("projects:autoDetect") },
+					{ value: "auto", label: t("settings:memory.embeddingAuto") },
 					{ value: "local", label: t("settings:memory.localGguf") },
 					{ value: "ollama", label: "Ollama" },
 					{ value: "openai", label: "OpenAI" },
@@ -413,7 +413,7 @@ function SearchSettings({ settings, change }: SettingsGroupProps): VNode {
 				value={settings.search_merge_strategy}
 				onChange={(search_merge_strategy) => change({ search_merge_strategy })}
 				options={[
-					{ value: "rrf", label: "RRF" },
+					{ value: "rrf", label: t("settings:memory.mergeRrf") },
 					{ value: "linear", label: t("settings:memory.mergeLinear") },
 				]}
 			/>
@@ -423,6 +423,11 @@ function SearchSettings({ settings, change }: SettingsGroupProps): VNode {
 				checked={settings.llm_reranking}
 				onChange={(llm_reranking) => change({ llm_reranking })}
 			/>
+			<Disclosure label={t("settings:technicalDetails")}>
+				<p className="text-body">
+					<RichText text={t("settings:memory.searchDetails")} />
+				</p>
+			</Disclosure>
 		</Section>
 	);
 }

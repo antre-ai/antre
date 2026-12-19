@@ -39,7 +39,7 @@ test.describe("Remote access", () => {
 		});
 
 		await navigateAndWait(page, "/settings/remote-access");
-		const modes = page.getByRole("radiogroup", { name: "Mode", exact: true });
+		const modes = page.getByRole("radiogroup", { name: "Who can open Antre", exact: true });
 		await expect(modes.getByRole("radio", { name: /^Off/ })).toBeChecked();
 		await modes.getByRole("radio", { name: /^Off/ }).focus();
 		await page.keyboard.press("ArrowRight");
@@ -72,7 +72,7 @@ test.describe("Remote access", () => {
 
 		await navigateAndWait(page, "/settings/remote-access");
 		const funnel = page.getByRole("radio", { name: /^Funnel/ });
-		await expect(funnel).toContainText("HTTPS for anyone on the internet.");
+		await expect(funnel).toContainText("Anyone on the internet, over HTTPS.");
 		await funnel.click();
 		const question = page.getByRole("alertdialog", { name: "Open Antre to the internet with Funnel?", exact: true });
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -98,7 +98,7 @@ test.describe("Remote access", () => {
 		statuses.auth = { auth_disabled: false, setup_complete: false, has_password: false };
 
 		await navigateAndWait(page, "/settings/remote-access");
-		const notice = page.getByText("Nobody can sign in from outside yet", { exact: true });
+		const notice = page.getByText("Nobody can log in from outside yet", { exact: true });
 		await expect(notice).toHaveCount(1);
 		await page.getByRole("tab", { name: /ngrok/ }).click();
 		await expect(notice).toHaveCount(1);
@@ -120,12 +120,12 @@ test.describe("Remote access", () => {
 			host: "Reserved domain",
 			code: "NGROK_CONFIG_INVALID",
 			refusal: "ngrok requires an authtoken in config",
-			shown: "Paste your ngrok authtoken first.",
+			shown: "Paste your ngrok token first.",
 		},
 		{
 			tab: /Cloudflare/,
 			path: "cloudflare-tunnel",
-			host: "Hostname",
+			host: "Host name",
 			code: "CLOUDFLARE_TUNNEL_APPLY_FAILED",
 			refusal: "cloudflared exited early",
 			shown: "cloudflared exited early",
@@ -164,17 +164,15 @@ test.describe("Remote access", () => {
 
 		await navigateAndWait(page, "/settings/remote-access");
 		await page.getByRole("tab", { name: /ngrok/ }).click();
-		await page.getByRole("button", { name: "Delete current token", exact: true }).click();
+		await page.getByRole("button", { name: "Delete the current token", exact: true }).click();
 		const question = page.getByRole("alertdialog");
-		await question.getByRole("button", { name: "Delete current token", exact: true }).click();
-		await expect(
-			page.getByText("The saved config token will be deleted when you save.", { exact: true }),
-		).toBeVisible();
+		await question.getByRole("button", { name: "Delete the current token", exact: true }).click();
+		await expect(page.getByText("The token will be deleted when you save.", { exact: true })).toBeVisible();
 		expect(saved).toEqual([]);
 
-		await page.getByRole("button", { name: "Save ngrok settings", exact: true }).click();
-		await expect(page.getByText("ngrok settings applied.", { exact: true })).toBeVisible();
-		await expect(page.getByText("No authtoken yet", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Save the ngrok settings", exact: true }).click();
+		await expect(page.getByText("ngrok settings saved and applied", { exact: true })).toBeVisible();
+		await expect(page.getByText("No token yet", { exact: true })).toBeVisible();
 		expect(saved).toEqual([{ enabled: false, authtoken: "", clear_authtoken: true, domain: "" }]);
 		expect(pageErrors).toEqual([]);
 	});

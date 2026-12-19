@@ -482,7 +482,7 @@ export function ConfigSection(): VNode {
 			<form className="flex flex-col gap-4" onSubmit={onSave}>
 				{hasText ? (
 					<TextAreaField
-						label={t("settings:config.fileLabel")}
+						label={<span className="whitespace-nowrap">{t("settings:config.fileLabel")}</span>}
 						labelEnd={configPath ? <PathText path={configPath} className="font-code text-ink-muted" /> : undefined}
 						mono
 						wrap="off"

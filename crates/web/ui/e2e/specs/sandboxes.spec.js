@@ -3,7 +3,7 @@ const { navigateAndWait, watchPageErrors } = require("../helpers");
 
 async function openSandboxContainersTab(page) {
 	await navigateAndWait(page, "/settings/sandboxes");
-	const tab = page.getByRole("tab", { name: "Containers & images", exact: true });
+	const tab = page.getByRole("tab", { name: "Containers and images", exact: true });
 	await tab.click();
 	await expect(tab).toHaveAttribute("aria-selected", "true");
 }
@@ -13,7 +13,7 @@ async function deleteContainer(page, name) {
 	await page.getByRole("button", { name: "Delete", exact: true }).click();
 	await page
 		.getByRole("alertdialog", { name: `Delete the container “${name}”?`, exact: true })
-		.getByRole("button", { name: "Delete container", exact: true })
+		.getByRole("button", { name: "Delete the container", exact: true })
 		.click();
 }
 
@@ -97,11 +97,11 @@ test.describe("Sandboxes page – Shared home settings", () => {
 		const sharedHomeSection = page.getByRole("region", { name: "Shared home folder", exact: true });
 
 		await expect(sharedHomeSection.getByRole("heading", { name: "Shared home folder", exact: true })).toBeVisible();
-		await expect(sharedHomeSection.getByLabel("Enable shared home folder")).toBeChecked();
-		await expect(sharedHomeSection.getByLabel("Shared folder location")).toHaveValue("/tmp/antre-shared");
+		await expect(sharedHomeSection.getByLabel("Enable the shared home folder")).toBeChecked();
+		await expect(sharedHomeSection.getByLabel("Location of the folder")).toHaveValue("/tmp/antre-shared");
 
-		await sharedHomeSection.getByLabel("Enable shared home folder").uncheck();
-		await sharedHomeSection.getByLabel("Shared folder location").fill("/tmp/antre-new-shared");
+		await sharedHomeSection.getByLabel("Enable the shared home folder").uncheck();
+		await sharedHomeSection.getByLabel("Location of the folder").fill("/tmp/antre-new-shared");
 		const saveResponse = page.waitForResponse(
 			(r) => r.url().includes("/api/sandbox/shared-home") && r.request().method() === "PUT" && r.status() === 200,
 		);
@@ -113,9 +113,9 @@ test.describe("Sandboxes page – Shared home settings", () => {
 			path: "/tmp/antre-new-shared",
 		});
 		await expect(
-			sharedHomeSection.getByText("Saved. Restart Antre to apply shared folder changes.", { exact: true }),
+			sharedHomeSection.getByText("Saved. Restart Antre to use this folder.", { exact: true }),
 		).toBeVisible();
-		await expect(sharedHomeSection.getByText("disabled (off)")).toBeVisible();
+		await expect(sharedHomeSection.getByText("Disabled", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -506,8 +506,8 @@ test.describe("Sandboxes page – Container error handling", () => {
 		await openSandboxContainersTab(page);
 
 		for (const [failed, empty] of [
-			["Could not list the containers", "No containers yet"],
-			["Could not list the images", "No images yet"],
+			["Could not load the containers", "No containers yet"],
+			["Could not load the images", "No images yet"],
 		]) {
 			const failure = page.getByRole("alert").filter({ hasText: `${failed}: the engine is stopped` });
 			await expect(failure).toBeVisible();
@@ -534,12 +534,12 @@ test.describe("Sandboxes page – Container error handling", () => {
 		await page.route("**/api/sandbox/containers", (route) => route.fulfill({ json: { containers: [] } }));
 		await openSandboxContainersTab(page);
 
-		const menu = page.getByRole("button", { name: "More actions on containers", exact: true });
+		const menu = page.getByRole("button", { name: "More actions on the containers", exact: true });
 		await menu.click();
 		const restart = page.getByRole("menuitem", { name: /^Restart the container engine/ });
 		await expect(restart).toBeDisabled();
 		await expect(restart).toContainText("Could not load the backends");
-		await expect(page.getByRole("menuitem", { name: "Delete stopped containers", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("menuitem", { name: "Delete the stopped containers", exact: true })).toHaveCount(0);
 		await page.keyboard.press("Escape");
 
 		known = true;
@@ -641,7 +641,7 @@ test.describe("Sandboxes page – Default backend", () => {
 		await navigateAndWait(page, "/settings/sandboxes");
 		return {
 			docker: page.getByRole("radio", { name: /^Docker/ }),
-			host: page.getByRole("radio", { name: /^Restricted host/ }),
+			host: page.getByRole("radio", { name: /^This machine, with limits/ }),
 		};
 	}
 
@@ -667,7 +667,9 @@ test.describe("Sandboxes page – Default backend", () => {
 		});
 		await host.click();
 		await expect(
-			page.getByText("Saved. Restart Antre to use Restricted host (no isolation) by default.", { exact: true }),
+			page.getByText("Saved. Restart Antre to use This machine, with limits (no isolation) by default.", {
+				exact: true,
+			}),
 		).toBeVisible();
 		await expect(host).toBeChecked();
 		expect(saved).toEqual({ backend: "_global", config: { backend: "restricted-host" } });
@@ -712,19 +714,19 @@ test.describe("Sandboxes page – Deletions are asked first", () => {
 		const question = page.getByRole("alertdialog");
 
 		// Docker has nothing to restart: the server only deletes what is stopped.
-		await choose(page, "More actions on containers", "Delete stopped containers");
+		await choose(page, "More actions on the containers", "Delete the stopped containers");
 		await expect(question).toContainText("the stopped containers of other programs are deleted too");
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(question).toHaveCount(0);
 		expect(asked).toEqual([]);
 
-		await choose(page, "More actions on containers", "Delete all containers");
-		await question.getByRole("button", { name: "Delete all containers", exact: true }).click();
+		await choose(page, "More actions on the containers", "Delete all the containers");
+		await question.getByRole("button", { name: "Delete all the containers", exact: true }).click();
 		await expect.poll(() => asked).toEqual(["POST /api/sandbox/containers/clean"]);
 
-		await choose(page, "More actions on images", "Delete all images");
-		await expect(question).toContainText("The custom images you built are lost.");
-		await question.getByRole("button", { name: "Delete all images", exact: true }).click();
+		await choose(page, "More actions on the images", "Delete all the images");
+		await expect(question).toContainText("The images that you built are lost.");
+		await question.getByRole("button", { name: "Delete all the images", exact: true }).click();
 		await expect.poll(() => asked.at(-1)).toBe("DELETE /api/images/cached");
 		expect(pageErrors).toEqual([]);
 	});
@@ -747,7 +749,7 @@ test.describe("Sandboxes page – Deletions are asked first", () => {
 		await page.getByRole("tab", { name: "Conteneurs et images", exact: true }).click();
 
 		const containers = page.getByRole("region", { name: "Conteneurs", exact: true });
-		await expect(containers).toContainText(/Sur cette machine\s: 1 conteneur, 1 en cours · 3\sMo \(0\so à récupérer\)/);
+		await expect(containers).toContainText(/Sur cette machine\s: 1 conteneur, 1 en marche · 3\sMo \(0\so à libérer\)/);
 		const images = page.getByRole("region", { name: "Images", exact: true });
 		await expect(images).toContainText(/Sur cette machine\s: 1 image, 0 en cours d’utilisation · 361\sMo/);
 		// The engine wrote "1.2 GB": the figure stays, the unit is translated.

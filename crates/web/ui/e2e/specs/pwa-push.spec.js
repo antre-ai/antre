@@ -957,7 +957,7 @@ test.describe("push settings", () => {
 		await navigateAndWait(page, "/settings/notifications");
 
 		await page.getByRole("switch", { name: "Push notifications", exact: true }).click();
-		await expect(page.getByText("The server refused the subscription (error 500).", { exact: true })).toBeVisible();
+		await expect(page.getByText("Antre refused to add this device (error 500).", { exact: true })).toBeVisible();
 		await expect.poll(() => readPushMarker(page)).toEqual({ revive: true });
 		await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 		await expect

@@ -4,7 +4,7 @@ export default {
 	toolbar: {
 		level: "Niveau",
 		allLevels: "Tous les niveaux",
-		filterTarget: "Filtrer par cible…",
+		filterTarget: "Filtrer par source…",
 		pause: "Pause",
 		resume: "Reprendre",
 		clear: "Effacer",
@@ -17,7 +17,7 @@ export default {
 	},
 	empty: {
 		title: "Aucune entrée à afficher",
-		about: "Ce qu’Antre écrit dans son journal apparaît ici au fur et à mesure.",
+		about: "Ce qu’Antre écrit dans ses journaux apparaît ici au fur et à mesure.",
 		noMatch: "Aucune entrée ne correspond à ces filtres",
 		clearFilters: "Effacer les filtres",
 	},

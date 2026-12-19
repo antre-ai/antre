@@ -13,6 +13,7 @@ import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Actions, Card } from "../../components/ui/Card";
+import { Disclosure } from "../../components/ui/Disclosure";
 import { KeyValue, type KeyValueItem } from "../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
@@ -122,7 +123,7 @@ function formatDeliveryTime(value?: string | null): string {
 
 function deliveryItems(delivery: DeliveryStats[]): KeyValueItem[] {
 	if (delivery.length === 0) {
-		return [{ label: t("crons:jobs.delivery"), value: t("settings:instrumentation.noExporters") }];
+		return [{ label: t("settings:instrumentation.delivery"), value: t("settings:instrumentation.noExporters") }];
 	}
 	return delivery.map((stats) => {
 		const failures = t("settings:instrumentation.failures", {
@@ -151,7 +152,7 @@ function deliveryItems(delivery: DeliveryStats[]): KeyValueItem[] {
 }
 
 function StateBadge({ enabled, running }: { enabled: boolean; running: boolean }): VNode {
-	if (running) return <Badge tone="ok">{t("crons:jobs.statusRunning")}</Badge>;
+	if (running) return <Badge tone="ok">{t("settings:instrumentation.running")}</Badge>;
 	if (enabled) return <Badge tone="error">{t("settings:instrumentation.notRunning")}</Badge>;
 	return <Badge>{t("settings:memory.off")}</Badge>;
 }
@@ -218,10 +219,10 @@ function Backends({ config, status, testing, outcome, onTestLangfuse }: Backends
 				running={isRunning("langfuse")}
 				skippedReason={skippedFor("langfuse")}
 				facts={[
-					{ label: t("crons:jobs.host"), value: config.langfuse.host || notSet },
+					{ label: t("settings:instrumentation.address"), value: config.langfuse.host || notSet },
 					{ label: t("settings:instrumentation.publicKey"), value: config.langfuse.public_key || notSet },
 					{
-						label: t("channels:nostr.secretKey"),
+						label: t("settings:instrumentation.secretKey"),
 						value: config.langfuse.secret_key_set ? t("settings:instrumentation.set") : notSet,
 					},
 					{ label: t("settings:instrumentation.captures"), value: captures },
@@ -347,7 +348,7 @@ export function InstrumentationSection(): VNode {
 			>
 				<KeyValue
 					items={[
-						{ label: t("settings:nav.items.environment"), value: config.environment },
+						{ label: t("settings:instrumentation.environment"), value: config.environment },
 						{
 							label: t("settings:instrumentation.sampleRate"),
 							value: t("settings:instrumentation.sampleRateValue", { pct: Math.round(config.sample_rate * 100) }),
@@ -360,6 +361,9 @@ export function InstrumentationSection(): VNode {
 
 			<Card title={t("settings:instrumentation.whatReceives")}>
 				<p className="text-body">{t("settings:instrumentation.whatReceivesText")}</p>
+				<Disclosure label={t("settings:technicalDetails")}>
+					<p className="text-body">{t("settings:instrumentation.whatReceivesDetails")}</p>
+				</Disclosure>
 			</Card>
 
 			<Backends config={config} status={status} testing={testing} outcome={outcome} onTestLangfuse={onTestLangfuse} />

@@ -46,11 +46,11 @@ test.describe("Import from another tool", () => {
 		await expect(page.getByRole("checkbox", { name: /^Memory/ })).not.toBeChecked();
 
 		await page.getByRole("checkbox", { name: /^Skills/ }).click();
-		await page.getByRole("button", { name: "Import selected", exact: true }).click();
-		await expect(page.getByText("Import complete: 2 items imported.", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Import the selection", exact: true }).click();
+		await expect(page.getByText("2 items imported", { exact: true })).toBeVisible();
 		const row = page.getByRole("listitem").filter({ hasText: "MCP servers" });
 		await expect(row.getByText("Partly imported", { exact: true })).toBeVisible();
-		await expect(row).toContainText("2 imported, 1 skipped");
+		await expect(row).toContainText("Imported: 2, skipped: 1");
 		expect(rpc.params("claude.import")).toEqual([{ mcp_servers: true, skills: false, memory: true }]);
 		expect(pageErrors).toEqual([]);
 	});
@@ -66,7 +66,7 @@ test.describe("Import from another tool", () => {
 		await navigateAndWait(page, "/settings/import");
 		await page.getByRole("tab", { name: /Claude Code/ }).click();
 		await page.getByRole("checkbox", { name: /^Skills/ }).click();
-		await page.getByRole("button", { name: "Import selected", exact: true }).click();
+		await page.getByRole("button", { name: "Import the selection", exact: true }).click();
 		await expect(page.getByRole("alert")).toHaveText("could not read the settings of Claude Code");
 		await expect(page.getByRole("alert")).toBeInViewport();
 		await expect(page.getByRole("checkbox", { name: /^Skills/ })).not.toBeChecked();

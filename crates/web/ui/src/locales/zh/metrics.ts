@@ -12,15 +12,15 @@ export default {
 	live: "实时",
 
 	// ── Loading & error states ─────────────────────────────
-	loadingMetrics: "加载指标中\u2026",
+	loadingMetrics: "正在加载指标…",
 	metricsDisabled: "指标未启用",
 	metricsDisabledHint: "要启用指标，请在 antre.toml 中加入以下内容，然后重启 Antre。",
 
 	// ── Empty states ───────────────────────────────────────
 	noActivityTitle: "暂无活动",
-	noActivityDescription: "开始使用 Antre 后，指标将显示在这里。试试发送消息或运行工具来查看数据。",
-	collectingTitle: "数据收集中\u2026",
-	collectingDescription: "收集到一些数据点后，历史图表将显示在这里。这通常需要大约 20\u201330 秒。",
+	noActivityDescription: "开始使用 Antre 后，指标会显示在这里。在会话中发送一条消息即可看到最初的指标。",
+	collectingTitle: "正在收集数据…",
+	collectingDescription: "完成最初的几次测量后，图表会显示出来，大约需要 20 到 30 秒。",
 
 	// ── Time range selector ────────────────────────────────
 	timeRange: {
@@ -36,25 +36,25 @@ export default {
 	// ── Section headings ───────────────────────────────────
 	sections: {
 		system: "系统",
-		llmUsage: "LLM 用量",
+		llmUsage: "模型",
 		toolsMcp: "工具与 MCP",
-		byProvider: "按供应商",
+		byProvider: "按提供商",
 		prometheus: "Prometheus 端点",
 	},
 
 	// ── Metric card titles ─────────────────────────────────
 	cards: {
-		uptime: "运行时间",
-		connectedClients: "已连接客户端",
-		activeSessions: "活跃会话",
+		uptime: "已运行",
+		connectedClients: "打开的连接",
+		activeSessions: "使用中的会话",
 		httpRequests: "HTTP 请求",
-		processMemory: "进程内存",
-		completions: "补全次数",
-		inputTokens: "输入 Token",
-		outputTokens: "输出 Token",
-		cacheTokens: "缓存 Token",
-		toolExecutions: "工具执行",
-		toolsActive: "活跃工具",
+		processMemory: "Antre 使用的内存",
+		completions: "模型调用",
+		inputTokens: "输入 token",
+		outputTokens: "输出 token",
+		cacheTokens: "缓存 token",
+		toolExecutions: "工具调用",
+		toolsActive: "运行中的工具",
 		mcpToolCalls: "MCP 工具调用",
 		mcpServers: "MCP 服务器",
 	},
@@ -66,53 +66,53 @@ export default {
 
 	// ── Chart titles ───────────────────────────────────────
 	charts: {
-		tokenUsageTotal: "Token 用量（总计）",
-		inputTokensByProvider: "按供应商的输入 Token",
-		outputTokensByProvider: "按供应商的输出 Token",
+		tokenUsageTotal: "token 用量（总计）",
+		inputTokensByProvider: "各提供商的输入 token",
+		outputTokensByProvider: "各提供商的输出 token",
 		requests: "请求",
 		connections: "连接",
-		memoryUsage: "内存使用量（MiB）",
+		memoryUsage: "内存用量（MB）",
 		toolActivity: "工具活动",
 	},
 
 	// ── Chart series labels ────────────────────────────────
 	series: {
 		time: "时间",
-		inputTokens: "输入 Token",
-		outputTokens: "输出 Token",
+		inputTokens: "输入 token",
+		outputTokens: "输出 token",
 		httpRequests: "HTTP 请求",
-		llmCompletions: "LLM 补全",
-		wsActive: "活跃 WebSocket",
-		activeSessions: "活跃会话",
-		processMemory: "进程内存",
-		localLlamaCpp: "本地 llama.cpp",
-		toolExecutions: "工具执行",
-		mcpCalls: "MCP 调用",
+		llmCompletions: "模型调用",
+		wsActive: "打开的连接",
+		activeSessions: "使用中的会话",
+		processMemory: "Antre 使用的内存",
+		localLlamaCpp: "llama.cpp 使用的内存",
+		toolExecutions: "工具调用",
+		mcpCalls: "MCP 工具调用",
 	},
 
 	// ── Provider table headers ─────────────────────────────
 	table: {
-		provider: "供应商",
-		completions: "补全次数",
-		inputTokens: "输入 Token",
-		outputTokens: "输出 Token",
+		provider: "提供商",
+		completions: "模型调用",
+		inputTokens: "输入 token",
+		outputTokens: "输出 token",
 		errors: "错误",
 	},
 
 	// ── Prometheus section ─────────────────────────────────
-	prometheusDescription: "使用 Prometheus 抓取此端点或导入到 Grafana 进行高级可视化。",
+	prometheusDescription: "Prometheus 从此地址读取指标，然后可以在 Grafana 中显示。",
 	insights: {
-		loading: "正在加载洞察……",
-		empty: "暂无使用数据",
-		emptyHint: "网关运行期间会收集指标。",
-		loadFailed: "无法加载使用数据",
-		totalTokens: "令牌总数",
-		completionsPerHour: "每小时补全数",
-		llmErrors: "LLM 错误",
+		loading: "正在加载统计…",
+		empty: "暂无用量",
+		emptyHint: "Antre 运行期间会生成统计。",
+		loadFailed: "无法加载统计",
+		totalTokens: "token 总数",
+		completionsPerHour: "每小时模型调用",
+		llmErrors: "模型错误",
 		toolErrors: "工具错误",
-		byProvider: "按提供商统计用量",
+		byProvider: "各提供商的用量",
 		total: "总计",
-		basedOn: "基于 {{hours}} 小时内的 {{points}} 个数据点。",
-		tab: "洞察",
+		basedOn: "测量次数：{{points}}，时长 {{hours}} 小时。",
+		tab: "统计",
 	},
 };

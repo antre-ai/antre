@@ -262,7 +262,7 @@ function TargetRow({ entry, result, busyAction, failure, ...actions }: TargetRow
 			actions={
 				<>
 					<Button size="sm" busy={testing} onClick={() => actions.onTest(entry.id)}>
-						{testing ? t("settings:ssh.testing") : t("settings:config.testBtn")}
+						{testing ? t("settings:ssh.testing") : t("settings:ssh.test")}
 					</Button>
 					<MenuButton
 						label={t("chat:a11y.actionsFor", { name: entry.label })}

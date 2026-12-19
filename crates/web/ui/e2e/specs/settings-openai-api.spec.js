@@ -45,20 +45,20 @@ test.describe("OpenAI API settings", () => {
 		await navigateAndWait(page, "/settings/openai-api");
 
 		await expect(page.getByRole("heading", { name: "OpenAI-compatible API", exact: true })).toBeVisible();
-		await expect(page.getByLabel("Serve the /v1 endpoints")).not.toBeChecked();
-		await expect(page.getByText("No OpenAI API key yet.", { exact: true })).toBeVisible();
+		await expect(page.getByLabel("Accept the requests sent to /v1")).not.toBeChecked();
+		await expect(page.getByText("No API keys yet", { exact: true })).toBeVisible();
 		await expect(page.getByRole("textbox", { name: "Base URL", exact: true })).toHaveValue(/\/v1$/);
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("create button needs a name and a scope", async ({ page }) => {
 		await navigateAndWait(page, "/settings/openai-api");
-		const create = page.getByRole("button", { name: "Create key", exact: true });
+		const create = page.getByRole("button", { name: "Create the key", exact: true });
 
 		await expect(create).toBeDisabled();
 		await page.getByLabel("Name", { exact: true }).fill("Script");
 		await expect(create).toBeEnabled();
-		await page.getByLabel(/^Provider models/).uncheck();
+		await page.getByLabel(/^Models of the providers/).uncheck();
 		await expect(create).toBeDisabled();
 		await page.getByLabel("All agents", { exact: true }).check();
 		await expect(create).toBeEnabled();
@@ -69,19 +69,19 @@ test.describe("OpenAI API settings", () => {
 		await navigateAndWait(page, "/settings/openai-api");
 
 		await page.getByLabel("Name", { exact: true }).fill("Cursor");
-		await page.getByRole("button", { name: "Create key", exact: true }).click();
+		await page.getByRole("button", { name: "Create the key", exact: true }).click();
 
 		const newKey = page.getByTestId("openai-new-key");
 		await expect(newKey).toBeVisible();
 		const key = (await newKey.getByRole("group", { name: "New key", exact: true }).textContent()).trim();
 		expect(key).toMatch(/^mk_/);
 		await expect(page.getByRole("listitem").filter({ hasText: "Cursor" })).toBeVisible();
-		await expect(page.getByRole("listitem").getByText("Provider models", { exact: true })).toBeVisible();
+		await expect(page.getByRole("listitem").getByText("Models of the providers", { exact: true })).toBeVisible();
 
 		// Off by default: the key exists but /v1 answers like an unknown route.
 		expect((await callV1(page, "/v1/models", key)).status).toBe(404);
 
-		await page.getByLabel("Serve the /v1 endpoints").check();
+		await page.getByLabel("Accept the requests sent to /v1").check();
 		await page.getByRole("button", { name: "Save", exact: true }).click();
 		await expect(page.getByRole("button", { name: /Saved/ })).toBeVisible();
 
@@ -98,7 +98,7 @@ test.describe("OpenAI API settings", () => {
 		expect((await callV1(page, "/v1/models", key)).status).toBe(200);
 		await page.getByRole("button", { name: "Revoke", exact: true }).click();
 		await question.getByRole("button", { name: "Revoke the key", exact: true }).click();
-		await expect(page.getByText("No OpenAI API key yet.", { exact: true })).toBeVisible();
+		await expect(page.getByText("No API keys yet", { exact: true })).toBeVisible();
 		// The notice that asks to copy the key goes away with it.
 		await expect(newKey).toHaveCount(0);
 		expect((await callV1(page, "/v1/models", key)).status).toBe(401);
@@ -109,13 +109,13 @@ test.describe("OpenAI API settings", () => {
 		await navigateAndWait(page, "/settings/openai-api");
 
 		await page.getByLabel("Name", { exact: true }).fill("Bot");
-		await page.getByLabel(/^Provider models/).uncheck();
+		await page.getByLabel(/^Models of the providers/).uncheck();
 		await page.getByRole("checkbox", { name: /^Agent .*agent:main/ }).check();
-		await page.getByRole("button", { name: "Create key", exact: true }).click();
+		await page.getByRole("button", { name: "Create the key", exact: true }).click();
 
 		await expect(page.getByTestId("openai-new-key")).toBeVisible();
 		await expect(page.getByRole("listitem").filter({ hasText: "Bot" })).toBeVisible();
-		await expect(page.getByTestId("openai-key-usage")).toHaveText("30 days: 0 requests, 0 tokens, 0 errors");
+		await expect(page.getByTestId("openai-key-usage")).toHaveText("In 30 days: requests 0, tokens 0, errors 0");
 	});
 
 	test("below a long list, a new key and a refused revocation are in view", async ({ page }) => {
@@ -152,12 +152,12 @@ test.describe("OpenAI API settings", () => {
 
 		server.broken = true;
 		await page.getByLabel("Name", { exact: true }).fill("CI");
-		await page.getByRole("button", { name: "Create key", exact: true }).click();
+		await page.getByRole("button", { name: "Create the key", exact: true }).click();
 		const shown = page.getByRole("group", { name: "New key", exact: true });
 		await expect(shown).toHaveText("mk_test_shown_once");
 		await expect(shown).toBeInViewport();
 		// The key was created: only the list could not be read again.
-		const failure = page.getByRole("alert").filter({ hasText: "The API keys could not be loaded" });
+		const failure = page.getByRole("alert").filter({ hasText: "Could not load the API keys" });
 		server.broken = false;
 		await failure.getByRole("button", { name: "Retry", exact: true }).click();
 		await expect(failure).toHaveCount(0);
@@ -168,10 +168,10 @@ test.describe("OpenAI API settings", () => {
 	test("an invalid origin is refused on its own field", async ({ page }) => {
 		await navigateAndWait(page, "/settings/openai-api");
 
-		const origins = page.getByRole("textbox", { name: "Allowed browser origins", exact: true });
+		const origins = page.getByRole("textbox", { name: "Websites that can call Antre", exact: true });
 		await origins.fill("*");
 		await page.getByRole("button", { name: "Save", exact: true }).click();
-		await expect(origins).toHaveAccessibleDescription(/A wildcard \(\*\) is not accepted\./);
+		await expect(origins).toHaveAccessibleDescription(/The character \* is not accepted\./);
 		await expect(origins).toHaveAttribute("aria-invalid", "true");
 	});
 });

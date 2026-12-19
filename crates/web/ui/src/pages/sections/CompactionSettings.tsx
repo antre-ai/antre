@@ -4,8 +4,10 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { AccountSelect } from "../../components/AccountSelect";
 import { compactionModelOptions } from "../../components/compaction-model-options";
+import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
+import { Disclosure } from "../../components/ui/Disclosure";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
@@ -135,6 +137,11 @@ export function CompactionSettings(): VNode {
 						error={ceilingError}
 						disabled={!loaded}
 					/>
+					<Disclosure label={t("settings:technicalDetails")}>
+						<p className="text-body">
+							<RichText text={t("settings:compaction.details")} />
+						</p>
+					</Disclosure>
 					<Actions>
 						<SaveButton
 							saving={save.saving}

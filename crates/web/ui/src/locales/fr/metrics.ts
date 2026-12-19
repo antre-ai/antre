@@ -19,10 +19,9 @@ export default {
 	// ── Empty states ───────────────────────────────────────
 	noActivityTitle: "Aucune activité pour l’instant",
 	noActivityDescription:
-		"Les métriques apparaîtront ici dès que vous utiliserez Antre. Envoyez un message ou lancez un outil pour voir des données.",
+		"Les métriques apparaissent ici dès que vous utilisez Antre. Envoyez un message dans une session pour voir les premières.",
 	collectingTitle: "Collecte des données…",
-	collectingDescription:
-		"Les graphiques historiques apparaîtront après quelques points de mesure, en général au bout de 20 à 30 secondes.",
+	collectingDescription: "Les graphiques apparaissent après les premières mesures, dans 20 à 30 secondes.",
 
 	// ── Time range selector ────────────────────────────────
 	timeRange: {
@@ -38,7 +37,7 @@ export default {
 	// ── Section headings ───────────────────────────────────
 	sections: {
 		system: "Système",
-		llmUsage: "Utilisation des LLM",
+		llmUsage: "Modèles",
 		toolsMcp: "Outils et MCP",
 		byProvider: "Par fournisseur",
 		prometheus: "Point de terminaison Prometheus",
@@ -47,16 +46,16 @@ export default {
 	// ── Metric card titles ─────────────────────────────────
 	cards: {
 		uptime: "En marche depuis",
-		connectedClients: "Clients connectés",
+		connectedClients: "Connexions ouvertes",
 		activeSessions: "Sessions actives",
 		httpRequests: "Requêtes HTTP",
-		processMemory: "Mémoire du processus",
-		completions: "Complétions",
-		inputTokens: "Jetons en entrée",
-		outputTokens: "Jetons en sortie",
-		cacheTokens: "Jetons en cache",
-		toolExecutions: "Exécutions d’outils",
-		toolsActive: "Outils actifs",
+		processMemory: "Mémoire utilisée par Antre",
+		completions: "Appels aux modèles",
+		inputTokens: "Tokens en entrée",
+		outputTokens: "Tokens en sortie",
+		cacheTokens: "Tokens en cache",
+		toolExecutions: "Appels d’outils",
+		toolsActive: "Outils en cours d’exécution",
 		mcpToolCalls: "Appels d’outils MCP",
 		mcpServers: "Serveurs MCP",
 	},
@@ -68,54 +67,53 @@ export default {
 
 	// ── Chart titles ───────────────────────────────────────
 	charts: {
-		tokenUsageTotal: "Utilisation des jetons (total)",
-		inputTokensByProvider: "Jetons en entrée par fournisseur",
-		outputTokensByProvider: "Jetons en sortie par fournisseur",
+		tokenUsageTotal: "Utilisation des tokens (total)",
+		inputTokensByProvider: "Tokens en entrée par fournisseur",
+		outputTokensByProvider: "Tokens en sortie par fournisseur",
 		requests: "Requêtes",
 		connections: "Connexions",
-		memoryUsage: "Utilisation mémoire (Mio)",
+		memoryUsage: "Mémoire utilisée (Mo)",
 		toolActivity: "Activité des outils",
 	},
 
 	// ── Chart series labels ────────────────────────────────
 	series: {
 		time: "Temps",
-		inputTokens: "Jetons en entrée",
-		outputTokens: "Jetons en sortie",
+		inputTokens: "Tokens en entrée",
+		outputTokens: "Tokens en sortie",
 		httpRequests: "Requêtes HTTP",
-		llmCompletions: "Complétions LLM",
-		wsActive: "WebSocket actifs",
+		llmCompletions: "Appels aux modèles",
+		wsActive: "Connexions ouvertes",
 		activeSessions: "Sessions actives",
-		processMemory: "Mémoire du processus",
-		localLlamaCpp: "llama.cpp local",
-		toolExecutions: "Exécutions d’outils",
-		mcpCalls: "Appels MCP",
+		processMemory: "Mémoire utilisée par Antre",
+		localLlamaCpp: "Mémoire utilisée par llama.cpp",
+		toolExecutions: "Appels d’outils",
+		mcpCalls: "Appels d’outils MCP",
 	},
 
 	// ── Provider table headers ─────────────────────────────
 	table: {
 		provider: "Fournisseur",
-		completions: "Complétions",
-		inputTokens: "Jetons en entrée",
-		outputTokens: "Jetons en sortie",
+		completions: "Appels aux modèles",
+		inputTokens: "Tokens en entrée",
+		outputTokens: "Tokens en sortie",
 		errors: "Erreurs",
 	},
 
 	// ── Prometheus section ─────────────────────────────────
-	prometheusDescription:
-		"Interrogez ce point de terminaison avec Prometheus ou importez-le dans Grafana pour des visualisations avancées.",
+	prometheusDescription: "Prometheus lit les métriques à cette adresse. Grafana peut ensuite les afficher.",
 	insights: {
 		loading: "Chargement des statistiques…",
-		empty: "Aucune donnée d’utilisation pour l’instant",
-		emptyHint: "Les métriques sont collectées pendant que la passerelle tourne.",
-		loadFailed: "Impossible de charger les chiffres d’utilisation",
-		totalTokens: "Total des jetons",
-		completionsPerHour: "Complétions/heure",
-		llmErrors: "Erreurs LLM",
-		toolErrors: "Erreurs d’outils",
+		empty: "Aucune utilisation pour l’instant",
+		emptyHint: "Les statistiques se font pendant qu’Antre tourne.",
+		loadFailed: "Impossible de charger les statistiques",
+		totalTokens: "Total des tokens",
+		completionsPerHour: "Appels aux modèles par heure",
+		llmErrors: "Erreurs des modèles",
+		toolErrors: "Erreurs des outils",
 		byProvider: "Utilisation par fournisseur",
 		total: "Total",
-		basedOn: "Sur la base de {{points}} points de mesure sur {{hours}} heures.",
+		basedOn: "Mesures : {{points}}, sur {{hours}} h.",
 		tab: "Statistiques",
 	},
 };

@@ -1,6 +1,7 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
+import { Disclosure } from "../../../components/ui/Disclosure";
 import { Kbd } from "../../../components/ui/Kbd";
 import { KeyValue } from "../../../components/ui/KeyValue";
 import { Section } from "../../../components/ui/Page";
@@ -55,6 +56,7 @@ export function VoiceInputPanel(): VNode {
 				<SliderField
 					className="max-w-xs"
 					label={t("settings:voice.sensitivity")}
+					hint={t("settings:voice.sensitivityHint")}
 					min={0}
 					max={100}
 					step={5}
@@ -65,6 +67,9 @@ export function VoiceInputPanel(): VNode {
 						setVadSensitivity(value);
 					}}
 				/>
+				<Disclosure label={t("settings:technicalDetails")}>
+					<p className="text-body">{t("settings:voice.vadDetails")}</p>
+				</Disclosure>
 			</Section>
 		</>
 	);

@@ -232,9 +232,9 @@ function UnlockForm({ by, onUnlocked }: UnlockFormProps): VNode {
 	);
 }
 
-function HowItWorks(): VNode {
+function TechnicalDetails(): VNode {
 	return (
-		<Disclosure label={t("settings:vault.howItWorks")}>
+		<Disclosure label={t("settings:technicalDetails")}>
 			<div className="flex flex-col gap-2 text-body">
 				<p>
 					<RichText text={t("settings:vault.intro1")} />
@@ -380,7 +380,7 @@ export function VaultSection(): VNode {
 					</ButtonLink>
 				</div>
 			) : null}
-			<HowItWorks />
+			<TechnicalDetails />
 			{sealed || vaultStatus === "unsealed" ? <DisableVaultForm sealed={sealed} onDisabled={onDisabled} /> : null}
 		</SectionPage>
 	);

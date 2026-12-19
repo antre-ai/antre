@@ -3,8 +3,8 @@
 export default {
 	toolbar: {
 		level: "等級",
-		allLevels: "所有層級",
-		filterTarget: "篩選目標\u2026",
+		allLevels: "所有等級",
+		filterTarget: "依來源篩選…",
 		pause: "暫停",
 		resume: "繼續",
 		clear: "清除",

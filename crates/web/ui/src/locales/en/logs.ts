@@ -4,7 +4,7 @@ export default {
 	toolbar: {
 		level: "Level",
 		allLevels: "All levels",
-		filterTarget: "Filter target\u2026",
+		filterTarget: "Filter by source…",
 		pause: "Pause",
 		resume: "Resume",
 		clear: "Clear",
@@ -17,7 +17,7 @@ export default {
 	},
 	empty: {
 		title: "No entries to show",
-		about: "What Antre writes in its log appears here as it happens.",
+		about: "What Antre writes in its logs appears here as it happens.",
 		noMatch: "No entries match these filters",
 		clearFilters: "Clear the filters",
 	},

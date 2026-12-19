@@ -38,9 +38,9 @@ test.describe("questions", () => {
 		const rpc = await openWebhooks(page);
 		await chooseRowAction(page, "Deploys", "Delete");
 
-		const question = page.getByRole("alertdialog", { name: 'Delete webhook "Deploys"?', exact: true });
+		const question = page.getByRole("alertdialog", { name: "Delete the webhook “Deploys”?", exact: true });
 		await expect(question.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
-		await expect(question).toContainText("This removes all delivery records.");
+		await expect(question).toContainText("The sessions that it started are kept.");
 
 		await page.keyboard.press("Escape");
 		await expect(question).toHaveCount(0);
@@ -87,9 +87,9 @@ test.describe("questions", () => {
 		const pageErrors = watchPageErrors(page);
 		await openWebhooks(page);
 		await page.evaluate((models) => window.__antre_stores.modelStore.setAll(models), MODELS);
-		await page.getByRole("button", { name: "Create webhook", exact: true }).click();
+		await page.getByRole("button", { name: "Create a webhook", exact: true }).click();
 
-		const form = page.getByRole("dialog", { name: "Create webhook", exact: true });
+		const form = page.getByRole("dialog", { name: "New webhook", exact: true });
 		const model = form.getByRole("combobox", { name: "Model", exact: true });
 		await expect(model).toContainText("Default: Kimi K3");
 		await model.click();
@@ -109,8 +109,8 @@ test.describe("questions", () => {
 	test("Enter in a text field of a form that has no default button does nothing", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openWebhooks(page);
-		await page.getByRole("button", { name: "Create webhook", exact: true }).click();
-		const form = page.getByRole("dialog", { name: "Create webhook", exact: true });
+		await page.getByRole("button", { name: "Create a webhook", exact: true }).click();
+		const form = page.getByRole("dialog", { name: "New webhook", exact: true });
 		await form.getByRole("textbox").first().press("Enter");
 		await expect(form).toBeVisible();
 		expect(rpc.params("webhooks.create")).toEqual([]);

@@ -16,10 +16,10 @@ test.describe("Settings > Imports > Antre data", () => {
 		});
 		await navigateAndWait(page, "/settings/import");
 
-		const includeFiles = page.getByRole("checkbox", { name: "Include files", exact: true });
+		const includeFiles = page.getByRole("checkbox", { name: "Include the files of the Files page", exact: true });
 		await expect(includeFiles).not.toBeChecked();
 		await includeFiles.check();
-		await page.getByRole("button", { name: "Download backup (.tar.gz)", exact: true }).click();
+		await page.getByRole("button", { name: "Download the backup (.tar.gz)", exact: true }).click();
 
 		await expect.poll(() => exportUrl).toContain("include_files=true");
 		expect(pageErrors).toEqual([]);
@@ -94,14 +94,14 @@ test.describe("Settings > Imports > Antre data", () => {
 			buffer: Buffer.from("archive"),
 		});
 		await expect(page.getByText("Antre preview-skip", { exact: false })).toBeVisible();
-		await page.getByRole("radio", { name: "Overwrite", exact: true }).check();
+		await page.getByRole("radio", { name: "Replace it", exact: true }).check();
 		await expect(page.getByText("Antre preview-overwrite", { exact: false })).toBeVisible();
-		await expect(page.getByText("1 will be overwritten", { exact: true })).toBeVisible();
-		await page.getByRole("button", { name: "Apply import", exact: true }).click();
+		await expect(page.getByText("1 will be replaced", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Import the backup", exact: true }).click();
 		const question = page.getByRole("alertdialog");
 		await expect(question).toContainText("1 file");
 		expect(appliedPolicy).toBe("");
-		await question.getByRole("button", { name: "Overwrite and import", exact: true }).click();
+		await question.getByRole("button", { name: "Replace and import", exact: true }).click();
 		await expect.poll(() => appliedPolicy).toBe("overwrite");
 		expect(previewPolicies).toEqual(["skip", "overwrite"]);
 		expect(pageErrors).toEqual([]);
@@ -151,15 +151,15 @@ test.describe("Settings > Imports > Antre data", () => {
 			buffer: Buffer.from("archive"),
 		});
 		await expect(page.getByText("3 will be skipped", { exact: true })).toBeVisible();
-		await page.getByRole("radio", { name: "Overwrite", exact: true }).check();
-		await expect(page.getByText("3 will be overwritten", { exact: true })).toBeVisible();
+		await page.getByRole("radio", { name: "Replace it", exact: true }).check();
+		await expect(page.getByText("3 will be replaced", { exact: true })).toBeVisible();
 		await page.getByText("Already here (3)", { exact: true }).click();
 		for (const [, path] of here) {
 			await expect(page.getByRole("listitem").filter({ hasText: path })).toBeVisible();
 		}
 		await expect(page.getByRole("listitem").filter({ hasText: "antre.db" })).toHaveCount(0);
 
-		await page.getByRole("button", { name: "Apply import", exact: true }).click();
+		await page.getByRole("button", { name: "Import the backup", exact: true }).click();
 		await expect(page.getByRole("alertdialog")).toContainText("3 files that are already here will be replaced.");
 		expect(pageErrors).toEqual([]);
 	});
@@ -207,7 +207,7 @@ test.describe("Settings > Imports > Antre data", () => {
 			buffer: Buffer.from("archive"),
 		});
 		// Nothing is lost when what is here is kept: no question.
-		await page.getByRole("button", { name: "Appliquer l’import", exact: true }).click();
+		await page.getByRole("button", { name: "Importer la sauvegarde", exact: true }).click();
 		const content = page.locator("#pageContent");
 		await expect(content).toContainText("antre.toml");
 		await expect(content).not.toContainText(/created|skipped/);

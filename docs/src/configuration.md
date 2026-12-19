@@ -196,8 +196,8 @@ When `host = "ssh"`, Antre can work in two modes:
   passphrase during import so runtime execution can stay non-interactive.
 
 For stricter SSH verification, managed targets also accept a pasted
-`known_hosts` line from `ssh-keyscan -H host`. The SSH settings page can scan
-that for you, and saved targets can refresh or clear their stored pin later.
+`known_hosts` line from `ssh-keyscan -H host`. **Read the host key** on the SSH page fills
+it in for you, and the menu of a saved target can pin the host again or unpin it.
 When present, Antre uses that pin instead of your global OpenSSH known-host
 policy for that target.
 

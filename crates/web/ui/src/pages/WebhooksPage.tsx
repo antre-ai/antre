@@ -120,7 +120,7 @@ function WebhookRow({ webhook, onOpenDeliveries, onDelete }: WebhookRowProps): V
 			actions={
 				<>
 					<Switch
-						label={t("settings:webhooks.enabledNamed", { name: webhook.name })}
+						label={webhook.name}
 						hideLabel
 						checked={webhook.enabled}
 						onChange={(enabled) => void switchWebhook(webhook, enabled)}

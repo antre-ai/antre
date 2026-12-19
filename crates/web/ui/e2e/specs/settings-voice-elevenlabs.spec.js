@@ -77,7 +77,7 @@ test.describe("Settings > Voice > ElevenLabs", () => {
 		const voice = dialog.getByRole("combobox", { name: "Voix", exact: true });
 		await expect(voice).toHaveText("voice-rachel");
 		await voice.click();
-		const search = page.getByRole("combobox", { name: "Chercher une voix ou saisir son ID", exact: true });
+		const search = page.getByRole("combobox", { name: "Rechercher une voix ou saisir son ID", exact: true });
 		await search.fill("voice-shared");
 		await page.getByRole("option", { name: "Utiliser « voice-shared »", exact: true }).click();
 		await expect(voice).toHaveText("voice-shared");

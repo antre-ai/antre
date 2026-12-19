@@ -542,7 +542,7 @@ function scheduleReconnect(): void {
 function connectionText({ persistenceEnabled, user }: ReadyPayload): string {
 	const { value: container } = view.target;
 	if (container) return t("settings:terminal.metaContainer", { name: container });
-	const who = { user: user || t("settings:nodes.unknown") };
+	const who = { user: user || t("settings:terminal.unknownUser") };
 	return persistenceEnabled ? t("settings:terminal.metaPersistent", who) : t("settings:terminal.metaEphemeral", who);
 }
 

@@ -74,7 +74,7 @@ test.describe("Terminal disabled state", () => {
 		await waitForWsConnected(page);
 
 		// The disabled message should be visible.
-		await expect(page.getByText(/host terminal has been disabled/i)).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText(/The terminal is turned off\./)).toBeVisible({ timeout: 10_000 });
 
 		// The xterm container should NOT be present.
 		await expect(page.locator("#terminalOutput")).toHaveCount(0);
@@ -89,7 +89,7 @@ test.describe("Terminal disabled state", () => {
 		await waitForWsConnected(page);
 
 		// The disabled message should NOT be visible (terminal_enabled defaults to true).
-		await expect(page.getByText(/host terminal has been disabled/i)).not.toBeVisible();
+		await expect(page.getByText(/The terminal is turned off\./)).not.toBeVisible();
 
 		await expect(page.getByTestId("terminal-page")).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByRole("heading", { name: "Terminal", exact: true })).toBeVisible();
@@ -108,15 +108,15 @@ test.describe("Terminal controls", () => {
 		]);
 		await navigateAndWait(page, "/settings/terminal");
 
-		await expect(page.getByText("Persistent tmux session, user ada", { exact: true })).toBeVisible();
+		await expect(page.getByText("Shell of ada, kept when you leave this page (tmux)", { exact: true })).toBeVisible();
 		await expect(page.locator("#terminalHintActions")).toBeHidden();
-		const tabs = page.getByRole("tablist", { name: "tmux windows", exact: true });
+		const tabs = page.getByRole("tablist", { name: "Tabs of the terminal", exact: true });
 		await expect(tabs.getByRole("tab", { name: "0: zsh", exact: true })).toHaveAttribute("aria-selected", "true");
 		const logs = tabs.getByRole("tab", { name: "1: logs", exact: true });
 		await logs.click();
 		await expect(logs).toHaveAttribute("aria-selected", "true");
 		await expect(page.getByRole("tabpanel", { name: "1: logs", exact: true })).toBeVisible();
-		await expect(page.getByText("Switched tmux window.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Tab changed", { exact: true })).toBeVisible();
 		expect(shell.sent).toContainEqual({ type: "switch_window", window: "@2" });
 
 		await page.getByRole("button", { name: "Ctrl+C", exact: true }).click();
@@ -140,9 +140,9 @@ test.describe("Terminal controls", () => {
 		const shell = await mockShell(page, PERSISTENT, [{ id: "@1", index: 0, name: "zsh", active: true }]);
 		await navigateAndWait(page, "/settings/terminal");
 
-		const target = page.getByRole("combobox", { name: "Run on", exact: true });
-		await expect(target.getByRole("option")).toHaveText(["Host", "antre-sandbox-main"]);
-		await expect(page.getByText("Persistent tmux session, user ada", { exact: true })).toBeVisible();
+		const target = page.getByRole("combobox", { name: "Runs on", exact: true });
+		await expect(target.getByRole("option")).toHaveText(["This machine", "antre-sandbox-main"]);
+		await expect(page.getByText("Shell of ada, kept when you leave this page (tmux)", { exact: true })).toBeVisible();
 		await expect(page.getByRole("tab", { name: "0: zsh", exact: true })).toBeVisible();
 		await target.selectOption("antre-sandbox-main");
 		await expect.poll(() => shell.addresses.at(-1)).toContain("container=antre-sandbox-main");
@@ -151,8 +151,8 @@ test.describe("Terminal controls", () => {
 		await expect(
 			page.getByText("Shell in the container antre-sandbox-main, which ends when you leave this page", { exact: true }),
 		).toBeVisible();
-		await expect(page.getByRole("tablist", { name: "tmux windows", exact: true })).toHaveCount(0);
-		await expect(page.getByRole("button", { name: "New tab", exact: true })).toBeDisabled();
+		await expect(page.getByRole("tablist", { name: "Tabs of the terminal", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Open a tab", exact: true })).toBeDisabled();
 		await expect(page.getByText("Install tmux to keep your shells", { exact: true })).toBeHidden();
 
 		await page.getByRole("link", { name: "Logs", exact: true }).click();
@@ -178,10 +178,10 @@ test.describe("Terminal controls", () => {
 		await navigateAndWait(page, "/settings/terminal");
 
 		await expect(page.getByText("Install tmux to keep your shells", { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "New tab", exact: true })).toBeDisabled();
+		await expect(page.getByRole("button", { name: "Open a tab", exact: true })).toBeDisabled();
 		await expect(page.getByText(command, { exact: true })).toBeVisible();
 		await page.getByRole("button", { name: "Run the install command", exact: true }).click();
-		await expect(page.getByText(`Sent to the shell: ${command}`, { exact: true })).toBeVisible();
+		await expect(page.getByText(`Sent to the terminal: ${command}`, { exact: true })).toBeVisible();
 		expect(shell.sent).toContainEqual({ type: "input", data: `${command}\n` });
 		expect(errors).toHaveLength(0);
 	});
@@ -222,12 +222,12 @@ test.describe("Terminal controls", () => {
 
 		shell.refuses = true;
 		shell.socket.close();
-		await expect(page.getByText("Disconnected. Reconnecting…", { exact: true })).toBeVisible();
+		await expect(page.getByText("Connection lost. Connecting again…", { exact: true })).toBeVisible();
 		await logs.click();
-		const switching = page.getByText("Switching tmux window…", { exact: true });
+		const switching = page.getByText("Changing tab…", { exact: true });
 		await expect(switching).toBeVisible();
 		shell.refuses = false;
-		await expect(page.getByText("Persistent tmux session, user ada", { exact: true })).toBeVisible();
+		await expect(page.getByText("Shell of ada, kept when you leave this page (tmux)", { exact: true })).toBeVisible();
 		await expect(switching).toHaveCount(0);
 		expect(shell.addresses.at(-1)).toContain("window=%402");
 		expect(errors).toHaveLength(0);
@@ -239,11 +239,11 @@ test.describe("Terminal controls", () => {
 		await navigateAndWait(page, "/settings/terminal");
 		await expect(page.getByRole("tab", { name: "0: zsh", exact: true })).toBeVisible();
 
-		await page.getByRole("button", { name: "New tab", exact: true }).click();
+		await page.getByRole("button", { name: "Open a tab", exact: true }).click();
 		await expect(page.getByRole("tab", { name: "9: new", exact: true })).toHaveAttribute("aria-selected", "true");
 		await expect.poll(() => shell.addresses.at(-1)).toContain("window=%409");
-		await expect(page.getByText("Persistent tmux session, user ada", { exact: true })).toBeVisible();
-		await expect(page.getByText("New tab created.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Shell of ada, kept when you leave this page (tmux)", { exact: true })).toBeVisible();
+		await expect(page.getByText("Tab opened", { exact: true })).toBeVisible();
 		expect(errors).toHaveLength(0);
 	});
 
@@ -260,14 +260,14 @@ test.describe("Terminal controls", () => {
 		});
 		// The page asks again every two seconds.
 		await page.waitForRequest("**/api/terminal/windows");
-		await page.getByRole("combobox", { name: "Run on", exact: true }).selectOption("antre-sandbox-main");
+		await page.getByRole("combobox", { name: "Runs on", exact: true }).selectOption("antre-sandbox-main");
 		await expect(page.getByText(/^Shell in the container antre-sandbox-main/)).toBeVisible();
 		const late = page.waitForEvent("requestfinished", (request) => request.url().endsWith("/api/terminal/windows"));
 		answer();
 		await late;
 		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 		await expect(tab).toHaveCount(0);
-		await expect(page.getByRole("button", { name: "New tab", exact: true })).toBeDisabled();
+		await expect(page.getByRole("button", { name: "Open a tab", exact: true })).toBeDisabled();
 		expect(errors).toHaveLength(0);
 	});
 
@@ -276,7 +276,7 @@ test.describe("Terminal controls", () => {
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 		await mockShell(page, { type: "ready", available: false, persistenceEnabled: false, persistenceAvailable: false });
 		await navigateAndWait(page, "/settings/terminal");
-		await expect(page.getByText("Shell hôte indisponible", { exact: true })).toBeVisible();
+		await expect(page.getByText("Aucun shell sur cette machine", { exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Redémarrer", exact: true })).toBeDisabled();
 		await expect(page.locator("#terminalStatus")).toBeEmpty();
 		expect(errors).toHaveLength(0);

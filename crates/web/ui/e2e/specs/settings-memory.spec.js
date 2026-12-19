@@ -14,44 +14,44 @@ test.describe("Settings > Memory page", () => {
 	test("agent self-improvement section is visible", async ({ page }) => {
 		await navigateAndWait(page, "/settings/memory");
 
-		await expect(page.getByText("Agent Self-Improvement")).toBeVisible();
+		await expect(page.getByText("What the agent learns by itself")).toBeVisible();
 	});
 
 	test("skill self-improvement toggle is present and checked by default", async ({ page }) => {
 		await navigateAndWait(page, "/settings/memory");
 
-		await expect(page.getByRole("checkbox", { name: "Skill self-improvement prompting", exact: true })).toBeChecked();
+		await expect(page.getByRole("checkbox", { name: "Create skills from experience", exact: true })).toBeChecked();
 	});
 
 	test("memory recall toggle is present", async ({ page }) => {
 		await navigateAndWait(page, "/settings/memory");
 
-		await expect(page.getByText("Memory recall (prefetch)")).toBeVisible();
+		await expect(page.getByText("Recall useful memories")).toBeVisible();
 	});
 
 	test("periodic extraction toggle is present", async ({ page }) => {
 		await navigateAndWait(page, "/settings/memory");
 
-		await expect(page.getByText("Periodic memory extraction")).toBeVisible();
+		await expect(page.getByText("Save what matters along the way")).toBeVisible();
 	});
 
 	test("session-end summary toggle is present", async ({ page }) => {
 		await navigateAndWait(page, "/settings/memory");
 
-		await expect(page.getByText("Session-end summary")).toBeVisible();
+		await expect(page.getByText("Summary at the end of a session")).toBeVisible();
 	});
 
 	test("save button is visible", async ({ page }) => {
 		await navigateAndWait(page, "/settings/memory");
 
-		await expect(page.getByRole("button", { name: "Save memory settings", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Save the memory settings", exact: true })).toBeVisible();
 	});
 
 	test("unchanged built-in backend can be saved", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/memory");
 
-		await page.getByRole("button", { name: "Save memory settings", exact: true }).click();
+		await page.getByRole("button", { name: "Save the memory settings", exact: true }).click();
 
 		await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -67,14 +67,14 @@ test.describe("Settings > Memory page", () => {
 		});
 		await navigateAndWait(page, "/settings/memory");
 
-		await expect(page.getByText("Failed to load the memory settings.", { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Save memory settings", exact: true })).toHaveCount(0);
+		await expect(page.getByText("Could not load the memory settings.", { exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Save the memory settings", exact: true })).toHaveCount(0);
 
 		refused = false;
 		await page.getByRole("button", { name: "Retry", exact: true }).click();
 
-		await expect(page.getByRole("combobox", { name: "Memory style", exact: true })).toHaveValue("search-only");
-		await expect(page.getByRole("button", { name: "Save memory settings", exact: true })).toBeVisible();
+		await expect(page.getByRole("combobox", { name: "Memories in use", exact: true })).toHaveValue("search-only");
+		await expect(page.getByRole("button", { name: "Save the memory settings", exact: true })).toBeVisible();
 		expect(paramsOf(calls, "memory.config.get").length).toBeGreaterThan(1);
 	});
 
@@ -124,7 +124,7 @@ test.describe("Settings > Memory page", () => {
 
 		const status = page.getByRole("definition");
 		await expect(status.filter({ hasText: "Built-in (SQLite)" })).toBeVisible();
-		await expect(status.filter({ hasText: "none (keyword search only)" })).toBeVisible();
+		await expect(status.filter({ hasText: "None (search by words only)" })).toBeVisible();
 		await expect(page.getByRole("radio", { name: /^Built-in/ })).toBeChecked();
 	});
 

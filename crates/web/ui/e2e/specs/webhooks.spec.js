@@ -40,21 +40,21 @@ test.describe("Webhooks page", () => {
 		// The name of the agent, not its id.
 		const name = await page.evaluate(() => window.__antre_modules.helpers.agentDisplayName("main"));
 		expect(name).not.toBe("main");
-		await expect(row).toContainText(`Generic · Agent: ${name} · 2 deliveries`);
+		await expect(row).toContainText(`Other service · Agent: ${name} · 2 deliveries`);
 		await expect(row).toContainText(/\/api\/webhooks\/ingest\/wh_7/);
 		await expectNoPageHorizontalOverflow(page, "webhooks");
-		await row.getByRole("switch", { name: "Deploys enabled", exact: true }).click();
+		await row.getByRole("switch", { name: "Deploys", exact: true }).click();
 		await expect.poll(() => rpc.params("webhooks.update")).toEqual([{ id: 7, patch: { enabled: false } }]);
 
 		await row.getByRole("button", { name: "Deliveries", exact: true }).click();
-		await expect(page.getByRole("heading", { name: "Deploys — deliveries", exact: true })).toBeVisible();
-		const deliveries = page.getByRole("list", { name: "Deploys — deliveries", exact: true }).getByRole("listitem");
+		await expect(page.getByRole("heading", { name: "Deliveries of Deploys", exact: true })).toBeVisible();
+		const deliveries = page.getByRole("list", { name: "Deliveries of Deploys", exact: true }).getByRole("listitem");
 		await expect(deliveries).toHaveCount(2);
 		await expect(deliveries.first()).toContainText("push");
-		await expect(deliveries.first()).toContainText("Completed");
+		await expect(deliveries.first()).toContainText("Done");
 		await expect(deliveries.first()).toContainText("1.5s");
 		await expect(deliveries.last()).toContainText("webhook:7:2");
-		await expect(deliveries.last()).toContainText("Unnamed event");
+		await expect(deliveries.last()).toContainText("Event without a name");
 		await page.getByRole("button", { name: "Back", exact: true }).click();
 		await expect(row.getByRole("button", { name: "Deliveries", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
@@ -63,13 +63,13 @@ test.describe("Webhooks page", () => {
 	test("a webhook needs a name; its secret goes out as its auth mode reads it", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await open(page, { "webhooks.list": [], "webhooks.create": { ok: true } });
-		await page.getByRole("button", { name: "Create webhook", exact: true }).click();
-		const form = page.getByRole("dialog", { name: "Create webhook", exact: true });
+		await page.getByRole("button", { name: "Create a webhook", exact: true }).click();
+		const form = page.getByRole("dialog", { name: "New webhook", exact: true });
 		await form.getByRole("button", { name: "Create the webhook", exact: true }).click();
 		const name = form.getByRole("textbox", { name: "Name", exact: true });
 		await expect(name).toHaveAttribute("aria-invalid", "true");
 		await expect(name).toBeFocused();
-		await expect(form.getByText("Give the webhook a name.", { exact: true })).toBeVisible();
+		await expect(form.getByText("Enter a name.", { exact: true })).toBeVisible();
 		expect(rpc.params("webhooks.create")).toEqual([]);
 
 		await name.fill("Deploys");
@@ -123,21 +123,21 @@ test.describe("Webhooks page", () => {
 		});
 		await expect(page.getByText("Could not load the webhooks: database is locked", { exact: true })).toBeVisible();
 		// Nobody knows yet whether there are webhooks.
-		await expect(page.getByText("No webhooks configured.", { exact: true })).toHaveCount(0);
-		await expect(page.getByRole("button", { name: "Create webhook", exact: true })).toHaveCount(1);
+		await expect(page.getByText("No webhooks yet", { exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Create a webhook", exact: true })).toHaveCount(1);
 		locked = false;
 		await page.getByRole("button", { name: "Retry", exact: true }).click();
-		await page.getByRole("switch", { name: "Deploys enabled", exact: true }).click();
+		await page.getByRole("switch", { name: "Deploys", exact: true }).click();
 		await expect(page.getByText("Could not change “Deploys”: webhook is gone", { exact: true })).toBeVisible();
-		await expect(page.getByRole("switch", { name: "Deploys enabled", exact: true })).toBeChecked();
+		await expect(page.getByRole("switch", { name: "Deploys", exact: true })).toBeChecked();
 
 		locked = true;
 		await page.getByRole("button", { name: "Deliveries", exact: true }).click();
 		await expect(page.getByText("Could not load the deliveries: database is locked", { exact: true })).toBeVisible();
-		await expect(page.getByText("No deliveries yet.", { exact: true })).toHaveCount(0);
+		await expect(page.getByText("No deliveries yet", { exact: true })).toHaveCount(0);
 		locked = false;
 		await page.getByRole("button", { name: "Retry", exact: true }).click();
-		await expect(page.getByText("No deliveries yet.", { exact: true })).toBeVisible();
+		await expect(page.getByText("No deliveries yet", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -152,13 +152,13 @@ test.describe("Webhooks page", () => {
 		await expect(row.getByText("Astreinte de nuit", { exact: true })).toBeVisible();
 
 		await page.getByRole("button", { name: "Créer un webhook", exact: true }).click();
-		const form = page.getByRole("dialog", { name: "Créer un webhook", exact: true });
+		const form = page.getByRole("dialog", { name: "Nouveau webhook", exact: true });
 		await form.getByRole("textbox", { name: "Nom", exact: true }).fill("Revue");
 		await form.getByLabel("Secret ou jeton", { exact: true }).fill("e2e-secret");
-		await form.getByRole("combobox", { name: "Profil source", exact: true }).selectOption("github");
+		await form.getByRole("combobox", { name: "Source", exact: true }).selectOption("github");
 		await expect(form.getByRole("textbox", { name: "Nom", exact: true })).toHaveValue("Revue");
 		await expect(form.getByLabel("Secret ou jeton", { exact: true })).toHaveValue("e2e-secret");
-		await expect(form.getByRole("combobox", { name: "Mode d’authentification", exact: true })).toHaveValue(
+		await expect(form.getByRole("combobox", { name: "Authentification", exact: true })).toHaveValue(
 			"github_hmac_sha256",
 		);
 		await expect(form.getByRole("button", { name: "Créer le webhook", exact: true })).toBeVisible();

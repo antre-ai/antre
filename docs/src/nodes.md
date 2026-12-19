@@ -210,7 +210,8 @@ Managed SSH targets now support:
 - connectivity tests from the web UI
 - either **OpenSSH of this machine** or a **key managed by Antre**
 - optional host-key pinning via a pasted `known_hosts` line
-- one-click scan, refresh, and clear actions for saved host pins in Settings
+- **Pin the host**, **Pin the host again** and **Unpin the host** in the menu of
+  each target in Settings
 - passphrase-protected private-key imports during setup
 
 The page also includes a **Commands on other machines** panel that acts like a
@@ -222,9 +223,8 @@ lightweight doctor:
   active target or a managed key that cannot be decrypted because the vault is
   locked
 - warns when the active managed SSH route is not host-pinned
-- lets you pin, refresh, or clear the active managed route directly from the
-  doctor panel
-- lets you test the active SSH route without leaving the page
+- lets you pin or unpin the host of the target in use directly from the panel
+- lets you test the SSH target in use without leaving the page
 
 Each check of `GET /api/ssh/doctor` has an `id`, a `level`, a `code` for what it
 found and the `params` of its sentence; `title`, `message` and `hint` are the

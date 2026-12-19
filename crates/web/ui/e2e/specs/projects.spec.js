@@ -29,17 +29,17 @@ test.describe("Projects page", () => {
 		const { params } = await mockRpcs(page, { "projects.list": [], "projects.detect": () => found });
 		await navigateAndWait(page, "/settings/projects");
 
-		const detect = page.getByRole("button", { name: "Auto-detect", exact: true });
+		const detect = page.getByRole("button", { name: "Find my projects", exact: true });
 		await detect.click();
 		await expect(page.getByText("2 projects added", { exact: true })).toBeVisible();
 		found = [];
 		await detect.click();
-		await expect(page.getByText("No new project found", { exact: true })).toBeVisible();
+		await expect(page.getByText("No new projects found", { exact: true })).toBeVisible();
 		expect(params("projects.detect")).toEqual([{ directories: [] }, { directories: [] }]);
 
-		await expect(page.getByText(/scans common directories/i)).toBeHidden();
+		await expect(page.getByText(/looks for git repositories in the usual folders/i)).toBeHidden();
 		await page.getByText("How projects work", { exact: true }).click();
-		await expect(page.getByText(/scans common directories/i)).toBeVisible();
+		await expect(page.getByText(/looks for git repositories in the usual folders/i)).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -57,15 +57,15 @@ test.describe("Projects page", () => {
 
 		const more = page.getByRole("button", { name: "More actions", exact: true });
 		await more.click();
-		await page.getByRole("menuitem", { name: "Remove all projects", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Remove all the projects", exact: true }).click();
 		const question = page.getByRole("alertdialog", { name: "Remove the 2 projects from Antre?", exact: true });
-		await expect(question).toContainText("does not delete files on disk");
+		await expect(question).toContainText("Their folders and their files do not change.");
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		expect(params("projects.delete")).toEqual([]);
 
 		await more.click();
-		await page.getByRole("menuitem", { name: "Remove all projects", exact: true }).click();
-		await question.getByRole("button", { name: "Remove all projects", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Remove all the projects", exact: true }).click();
+		await question.getByRole("button", { name: "Remove all the projects", exact: true }).click();
 		await expect(page.getByText("No projects yet", { exact: true })).toBeVisible();
 		await expect(more).toHaveCount(0);
 		expect(params("projects.delete")).toEqual([{ id: "atlas" }, { id: "site" }]);
@@ -87,7 +87,7 @@ test.describe("Projects page", () => {
 			name: "Retirer le projet «\u00a0Atlas\u00a0»\u00a0?",
 			exact: true,
 		});
-		await expect(question).toContainText("Le dossier sur le disque n’est pas touché.");
+		await expect(question).toContainText("Le dossier et ses fichiers ne changent pas.");
 		await question.getByRole("button", { name: "Annuler", exact: true }).click();
 		expect(params("projects.delete")).toEqual([]);
 
@@ -124,15 +124,15 @@ test.describe("Projects page", () => {
 		await expect(page.getByText("/tmp/test-project")).toBeVisible({ timeout: 10_000 });
 
 		// Open the edit form for the first project card
-		const editButton = page.getByRole("button", { name: "Edit project", exact: true }).first();
+		const editButton = page.getByRole("button", { name: "Edit the project", exact: true }).first();
 		await expect(editButton).toBeVisible({ timeout: 5_000 });
 		await editButton.click();
 
 		// Verify the code index checkbox label is visible
-		await expect(page.getByText(/enable code indexing/i)).toBeVisible();
+		await expect(page.getByText(/index the code/i)).toBeVisible();
 
 		// Verify the checkbox is present and checked by default
-		const checkbox = page.getByRole("checkbox", { name: /enable code indexing/i });
+		const checkbox = page.getByRole("checkbox", { name: /index the code/i });
 		await expect(checkbox).toBeChecked();
 
 		expect(pageErrors).toEqual([]);
@@ -143,7 +143,7 @@ test.describe("Projects page", () => {
 		const { params } = await mockRpcs(page, { "projects.list": [ATLAS], "projects.upsert": {} });
 		await navigateAndWait(page, "/settings/projects");
 
-		const edit = page.getByRole("button", { name: "Edit project", exact: true });
+		const edit = page.getByRole("button", { name: "Edit the project", exact: true });
 		await edit.click();
 		await expect(edit).toHaveAttribute("aria-expanded", "true");
 		// As in every dialog: what cancels first, the main action last.
@@ -169,7 +169,7 @@ test.describe("Projects page", () => {
 		await mockRpcs(page, { "projects.list": [ATLAS], "projects.upsert": { __error: "closed" } });
 		await navigateAndWait(page, "/settings/projects");
 
-		await page.getByRole("button", { name: "Edit project", exact: true }).click();
+		await page.getByRole("button", { name: "Edit the project", exact: true }).click();
 		const prefix = page.getByLabel("Branch prefix", { exact: true });
 		await prefix.fill("ada");
 		await page.getByRole("button", { name: "Save", exact: true }).click();

@@ -76,7 +76,7 @@ test.describe("Device pairing", () => {
 		await device.page.getByRole("button", { name: "Connect", exact: true }).click();
 		await expectSignedIn(device.page);
 
-		await expect(owner.page.getByText(`${laptop} is connected.`, { exact: true })).toBeVisible();
+		await expect(owner.page.getByText(`${laptop} is connected`, { exact: true })).toBeVisible();
 		// The code had the focus, and it is gone: the keyboard goes on from the button that showed it.
 		await expect(owner.page.getByRole("button", { name: "Connect a device", exact: true })).toBeFocused();
 		await expect(owner.page.getByTestId("device-list")).toContainText(laptop);
@@ -117,7 +117,7 @@ test.describe("Device pairing", () => {
 		const approval = ownerPage.getByTestId("approve-device");
 		await expect(approval.getByText(desktop, { exact: true })).toBeVisible();
 		await approval.getByRole("button", { name: "Approve", exact: true }).click();
-		await expect(ownerPage.getByText(`${desktop} is approved and signing in.`, { exact: true })).toBeVisible();
+		await expect(ownerPage.getByText(`${desktop} is approved: it is logging in`, { exact: true })).toBeVisible();
 
 		await expectSignedIn(device.page);
 		const list = ownerPage.getByTestId("device-list");
@@ -227,7 +227,7 @@ test.describe("Device pairing", () => {
 		await owner.page.getByRole("button", { name: "Check", exact: true }).click();
 		await expect(owner.page.getByRole("region", { name: tablet, exact: true })).toBeFocused();
 		await owner.page.getByRole("button", { name: "Deny", exact: true }).click();
-		await expect(owner.page.getByText(`${tablet} was denied.`, { exact: true })).toBeVisible();
+		await expect(owner.page.getByText(`${tablet} was denied`, { exact: true })).toBeVisible();
 		await expect(owner.page.getByLabel("Code shown on the new device")).toBeFocused();
 
 		await expect(device.page.getByText("The request was denied.", { exact: true })).toBeVisible();
@@ -255,8 +255,8 @@ test.describe("Device pairing", () => {
 		await owner.page.reload();
 		await expectPageContentMounted(owner.page);
 		const row = owner.page.getByTestId("device-list").locator("> *", { hasText: phone });
-		await row.getByRole("button", { name: "Sign out", exact: true }).click();
-		await owner.page.getByRole("alertdialog").getByRole("button", { name: "Sign out", exact: true }).click();
+		await row.getByRole("button", { name: "Log out", exact: true }).click();
+		await owner.page.getByRole("alertdialog").getByRole("button", { name: "Log out", exact: true }).click();
 		await expect(row).toHaveCount(0);
 
 		await expect.poll(() => new URL(device.page.url()).pathname, { timeout: 15_000 }).toBe("/login");
@@ -290,9 +290,9 @@ test.describe("Device pairing", () => {
 		await expectPageContentMounted(owner.page);
 
 		const row = owner.page.getByRole("listitem").filter({ hasText: "Tablet 10" });
-		await row.getByRole("button", { name: "Sign out", exact: true }).click();
-		await owner.page.getByRole("alertdialog").getByRole("button", { name: "Sign out", exact: true }).click();
-		await expect(row.getByRole("alert")).toContainText("“Tablet 10” could not be signed out");
+		await row.getByRole("button", { name: "Log out", exact: true }).click();
+		await owner.page.getByRole("alertdialog").getByRole("button", { name: "Log out", exact: true }).click();
+		await expect(row.getByRole("alert")).toContainText("“Tablet 10” could not be logged out");
 		await expect(row.getByRole("alert")).toBeInViewport();
 		const before = readings;
 		await expect.poll(() => readings, { timeout: 15_000 }).toBeGreaterThan(before + 1);

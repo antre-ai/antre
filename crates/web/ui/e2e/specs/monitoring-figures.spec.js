@@ -59,9 +59,9 @@ test.describe("Monitoring tabs", () => {
 
 		await expect(page.getByRole("region", { name: "System", exact: true })).toContainText("3d 4h");
 		await expect(page.getByText("Live", { exact: true })).toBeVisible();
-		const usage = page.getByRole("region", { name: "LLM usage", exact: true });
+		const usage = page.getByRole("region", { name: "Models", exact: true });
 		await expect(usage.getByText("1 error", { exact: true })).toBeVisible();
-		await expect(page.getByRole("region", { name: "Tools & MCP", exact: true })).toContainText("2 errors");
+		await expect(page.getByRole("region", { name: "Tools and MCP", exact: true })).toContainText("2 errors");
 		await expect(page.getByRole("table").getByRole("cell", { name: "mock", exact: true })).toBeVisible();
 		await expect(page.getByRole("textbox", { name: /Prometheus/ })).toHaveValue(
 			`${new URL(page.url()).origin}/metrics`,
@@ -74,13 +74,13 @@ test.describe("Monitoring tabs", () => {
 		const insightsAsked = await openMonitoring(page);
 
 		await page.getByRole("tab", { name: "Charts", exact: true }).click();
-		const range = page.getByRole("radiogroup", { name: "Time range", exact: true });
+		const range = page.getByRole("radiogroup", { name: "Period", exact: true });
 		await expect(range.getByRole("radio", { checked: true })).toHaveText("1 hour");
 		await expect(page.locator(".uplot").first()).toBeVisible();
 		await range.getByText("5 min", { exact: true }).click();
 		await expect(page.locator(".uplot")).toHaveCount(0);
 
-		await page.getByRole("tab", { name: "Insights", exact: true }).click();
+		await page.getByRole("tab", { name: "Statistics", exact: true }).click();
 		await expect(page.getByText("Total tokens", { exact: true })).toBeVisible();
 		await range.getByText("7 days", { exact: true }).click();
 		await expect.poll(() => insightsAsked).toEqual(["30", "7"]);
@@ -99,8 +99,8 @@ test.describe("Monitoring tabs", () => {
 			if (days === "90") await held;
 			await route.fulfill({ json: { ...INSIGHTS, completions: days === "90" ? 9000 : 700 } });
 		});
-		await page.getByRole("tab", { name: "Insights", exact: true }).click();
-		const range = page.getByRole("radiogroup", { name: "Time range", exact: true });
+		await page.getByRole("tab", { name: "Statistics", exact: true }).click();
+		const range = page.getByRole("radiogroup", { name: "Period", exact: true });
 		await range.getByText("90 days", { exact: true }).click();
 		await range.getByText("7 days", { exact: true }).click();
 		const completions = page.getByText("700", { exact: true });
@@ -153,7 +153,7 @@ test.describe("Monitoring tabs", () => {
 				.evaluate((canvas) => [...(window.drawnTexts.get(canvas) ?? [])].filter((text) => /^\d[\d.]*M?$/.test(text)));
 		await expect.poll(() => figures("Token usage (total)")).toEqual(["1M", "1.002M", "1.004M"]);
 		await expect.poll(() => figures("Connections")).toEqual(["1", "2"]);
-		const memory = await figures("Memory usage (MiB)");
+		const memory = await figures("Memory used (MB)");
 		expect(memory.length).toBeGreaterThan(2);
 		expect(memory.every((figure) => /^52\d(\.\d+)?$/.test(figure))).toBe(true);
 		expect(pageErrors).toEqual([]);
@@ -162,7 +162,7 @@ test.describe("Monitoring tabs", () => {
 	test("the tabs and the tables fit on a phone", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openMonitoring(page);
-		for (const name of ["Overview", "Charts", "Insights"]) {
+		for (const name of ["Overview", "Charts", "Statistics"]) {
 			const tab = page.getByRole("tab", { name, exact: true });
 			await expect(tab).toBeInViewport({ ratio: 1 });
 			await tab.click();
@@ -179,10 +179,10 @@ test.describe("Monitoring tabs", () => {
 		const charts = page.getByRole("tab", { name: "Charts", exact: true });
 		await expect(charts).toHaveAttribute("aria-selected", "true");
 
-		await page.getByRole("tab", { name: "Insights", exact: true }).click();
+		await page.getByRole("tab", { name: "Statistics", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/monitoring\/insights$/);
 		await page.reload();
-		await expect(page.getByRole("tab", { name: "Insights", exact: true })).toHaveAttribute("aria-selected", "true");
+		await expect(page.getByRole("tab", { name: "Statistics", exact: true })).toHaveAttribute("aria-selected", "true");
 		await page.getByRole("tab", { name: "Overview", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/monitoring$/);
 		expect(pageErrors).toEqual([]);
@@ -212,7 +212,7 @@ test.describe("Monitoring tabs", () => {
 		await expect(failure).toBeVisible();
 		up = true;
 		await failure.getByRole("button", { name: "Réessayer", exact: true }).click();
-		await expect(page.getByText("Total des jetons", { exact: true })).toBeVisible();
+		await expect(page.getByText("Total des tokens", { exact: true })).toBeVisible();
 		await expect(failure).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});

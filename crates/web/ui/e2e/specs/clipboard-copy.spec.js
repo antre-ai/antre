@@ -5,7 +5,7 @@
 //   2. Clipboard API undefined   → execCommand("copy") fallback runs, button shows "Copied!"
 //   3. Both APIs fail            → the button says that the copy failed
 //
-// We exercise these via the SSH "Copy public key" button because it is
+// We exercise these via the SSH "Copy the public key" button because it is
 // reachable without extra setup on the default (pre-configured) server.
 
 const { test, expect } = require("../base-test");
@@ -15,7 +15,7 @@ async function generateSshKey(page) {
 	const suffix = Date.now().toString().slice(-6);
 	const keyName = `e2e-clipboard-${suffix}`;
 	await page.getByPlaceholder("production-box").fill(keyName);
-	await page.getByRole("button", { name: "Generate key", exact: true }).click();
+	await page.getByRole("button", { name: "Generate the key", exact: true }).click();
 	await expect(page.getByRole("listitem").filter({ hasText: keyName })).toBeVisible({
 		timeout: 15_000,
 	});
@@ -24,7 +24,7 @@ async function generateSshKey(page) {
 
 /** Locate the copy button scoped to a specific key's container.
  *  This prevents the locator from jumping to a different key's button
- *  when the clicked button's text changes from "Copy public key" to "Copied!". */
+ *  when the clicked button's text changes from "Copy the public key" to "Copied!". */
 function copyBtnForKey(page, keyName) {
 	return page.getByRole("listitem").filter({ hasText: keyName }).getByRole("button").first();
 }
@@ -98,6 +98,6 @@ test.describe("Copy button", () => {
 		// It must not claim "Copied!", and the key stays on screen to be copied by hand.
 		await expect(copyBtn).toHaveText("Could not copy. Copy it manually.", { timeout: 2_000 });
 		await expect(page.getByRole("group", { name: `Public key of ${keyName}`, exact: true })).toContainText("ssh-");
-		await expect(copyBtn).toHaveText("Copy public key");
+		await expect(copyBtn).toHaveText("Copy the public key");
 	});
 });

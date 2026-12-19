@@ -111,16 +111,19 @@ test.describe("Settings > Phone", () => {
 		await mockPhoneProviders(page, providers);
 
 		const telnyxRow = page.getByRole("listitem").filter({ has: page.getByText("Telnyx", { exact: true }) });
-		await telnyxRow.getByRole("button", { name: "Set up credentials", exact: true }).click();
+		await telnyxRow.getByRole("button", { name: "Add the credentials", exact: true }).click();
 		const modal = page.getByRole("dialog").filter({ has: page.getByText("Configure Telnyx", { exact: true }) });
 		await expect(modal).toBeVisible();
 		await expect(modal.getByText("API key", { exact: true })).toBeVisible();
 		await expect(modal.getByText("Connection ID", { exact: true })).toBeVisible();
 		await expect(modal.locator('input[placeholder="KEY_..."]')).toHaveAttribute("type", "password");
-		await expect(modal.locator('input[placeholder="Call Control connection ID"]')).toHaveAttribute("type", "text");
+		await expect(modal.locator('input[placeholder="ID of the Call Control connection"]')).toHaveAttribute(
+			"type",
+			"text",
+		);
 
 		await modal.locator('input[placeholder="KEY_..."]').fill("KEY_test");
-		await modal.locator('input[placeholder="Call Control connection ID"]').fill("conn_test");
+		await modal.locator('input[placeholder="ID of the Call Control connection"]').fill("conn_test");
 		await modal.locator('input[placeholder="+15551234567"]').fill("+15551234567");
 		await modal.locator('input[placeholder="https://your-domain.com"]').fill("https://phone.example.com");
 		await modal.getByRole("button", { name: "Save", exact: true }).click();
@@ -161,7 +164,7 @@ test.describe("Settings > Phone", () => {
 		await navigateAndWait(page, "/settings/phone");
 
 		const telnyxRow = page.getByRole("listitem").filter({ has: page.getByText("Telnyx", { exact: true }) });
-		await telnyxRow.getByRole("button", { name: "Set up credentials", exact: true }).click();
+		await telnyxRow.getByRole("button", { name: "Add the credentials", exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Configure Telnyx" });
 		await dialog.getByLabel("API key", { exact: true }).fill("KEY_test");
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -169,18 +172,18 @@ test.describe("Settings > Phone", () => {
 		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 
 		const twilioRow = page.getByRole("listitem").filter({ has: page.getByText("Twilio", { exact: true }) });
-		const remove = twilioRow.getByRole("button", { name: "Remove", exact: true });
+		const remove = twilioRow.getByRole("button", { name: "Delete", exact: true });
 		const question = page.getByRole("alertdialog");
 		await remove.click();
 		await expect(question).toContainText("Twilio");
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		expect(paramsOf(calls, "phone.config.remove_key")).toEqual([]);
 		await remove.click();
-		await question.getByRole("button", { name: "Remove credentials", exact: true }).click();
+		await question.getByRole("button", { name: "Delete the credentials", exact: true }).click();
 		await expect.poll(() => paramsOf(calls, "phone.config.remove_key")).toEqual([{ provider: "twilio" }]);
 		// The button that was pressed is gone: the keyboard goes on from the same row.
 		await expect(remove).toHaveCount(0);
-		await expect(twilioRow.getByRole("button", { name: "Set up credentials", exact: true })).toBeFocused();
+		await expect(twilioRow.getByRole("button", { name: "Add the credentials", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 });

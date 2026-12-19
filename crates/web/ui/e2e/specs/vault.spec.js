@@ -44,7 +44,7 @@ test.describe("Encryption page", () => {
 		await waitForWsConnected(page);
 		const banner = page.locator("#vaultBanner");
 		await expect(banner).toBeHidden();
-		const disable = page.getByRole("button", { name: "Decrypt secrets and disable vault", exact: true });
+		const disable = page.getByRole("button", { name: "Decrypt the secrets and disable the vault", exact: true });
 		const question = page.getByRole("alertdialog", {
 			name: "Decrypt your secrets and disable the vault?",
 			exact: true,
@@ -56,10 +56,12 @@ test.describe("Encryption page", () => {
 		expect(requests).toBe(0);
 
 		await disable.click();
-		await question.getByRole("button", { name: "Decrypt secrets and disable vault", exact: true }).click();
+		await question.getByRole("button", { name: "Decrypt the secrets and disable the vault", exact: true }).click();
 
 		await expect(page.getByText("The vault is off. Restart Antre to finish.", { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Decrypt secrets and disable vault", exact: true })).toHaveCount(0);
+		await expect(
+			page.getByRole("button", { name: "Decrypt the secrets and disable the vault", exact: true }),
+		).toHaveCount(0);
 		// The page says it: the banner over it would only repeat it.
 		await expect(banner).toBeHidden();
 		await page.getByRole("link", { name: "Memory", exact: true }).click();
@@ -133,7 +135,7 @@ test.describe("Encryption page", () => {
 		await waitForWsConnected(page);
 		const byPassword = page.locator("form").filter({ has: page.getByLabel("Your password", { exact: true }) });
 		const byKey = page.locator("form").filter({ has: page.getByLabel("Recovery key", { exact: true }) });
-		await page.getByText("Unlock with recovery key", { exact: true }).click();
+		await page.getByText("Unlock with the recovery key", { exact: true }).click();
 
 		await expect(byPassword.getByRole("button", { name: "Unlock", exact: true })).toBeDisabled();
 		await byPassword.getByLabel("Your password", { exact: true }).fill("not-the-password");
@@ -164,11 +166,11 @@ test.describe("Encryption page", () => {
 		await navigateAndWait(page, "/settings/vault");
 		await waitForWsConnected(page);
 		await page.getByLabel("Current password", { exact: true }).fill("testpass1234");
-		await page.getByRole("button", { name: "Initialize vault", exact: true }).click();
+		await page.getByRole("button", { name: "Create the vault", exact: true }).click();
 
 		await expect(page.getByRole("group", { name: "Recovery key", exact: true })).toHaveText("test-recovery-key-5678");
 		await expect(page.getByRole("button", { name: "Copy Recovery key", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Initialize vault", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Create the vault", exact: true })).toHaveCount(0);
 
 		// The HTML of the next load says it too.
 		await mockVaultStatus(page, state);

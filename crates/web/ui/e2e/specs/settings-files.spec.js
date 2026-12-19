@@ -50,7 +50,7 @@ function refusal(status, code, error) {
 }
 
 async function firstCellNames(page) {
-	return page.getByRole("region", { name: "Files table" }).locator("tbody tr td:first-child").allTextContents();
+	return page.getByRole("region", { name: "Files", exact: true }).locator("tbody tr td:first-child").allTextContents();
 }
 
 test.describe("Settings > Files", () => {
@@ -78,10 +78,10 @@ test.describe("Settings > Files", () => {
 		await expect
 			.poll(() => firstCellNames(page))
 			.toEqual(["alpha-folder", "zeta-folder", "alpha.txt", "beta.txt", "zeta.txt"]);
-		await expect(page.getByRole("columnheader", { name: /Filename/ })).toHaveAttribute("aria-sort", "ascending");
+		await expect(page.getByRole("columnheader", { name: /^Name/ })).toHaveAttribute("aria-sort", "ascending");
 
-		await page.getByRole("button", { name: /Date modified/ }).click();
-		await expect(page.getByRole("columnheader", { name: /Date modified/ })).toHaveAttribute("aria-sort", "descending");
+		await page.getByRole("button", { name: /Changed on/ }).click();
+		await expect(page.getByRole("columnheader", { name: /Changed on/ })).toHaveAttribute("aria-sort", "descending");
 		await expect
 			.poll(() => firstCellNames(page))
 			.toEqual(["zeta-folder", "alpha-folder", "zeta.txt", "beta.txt", "alpha.txt"]);
@@ -94,11 +94,11 @@ test.describe("Settings > Files", () => {
 
 		await page.getByRole("button", { name: "alpha-folder", exact: true }).click();
 		await expect(
-			page.getByRole("navigation", { name: "File path" }).getByText("alpha-folder", { exact: true }),
+			page.getByRole("navigation", { name: "Path of the folder" }).getByText("alpha-folder", { exact: true }),
 		).toBeVisible();
 		await expect(page.getByText("inside.txt", { exact: true })).toBeVisible();
 		await page
-			.getByRole("navigation", { name: "File path" })
+			.getByRole("navigation", { name: "Path of the folder" })
 			.getByRole("button", { name: "Files", exact: true })
 			.click();
 		await expect(page.getByText("beta.txt", { exact: true })).toBeVisible();
@@ -129,13 +129,13 @@ test.describe("Settings > Files", () => {
 		});
 
 		await openFiles(page);
-		await page.getByLabel("Choose files to upload").setInputFiles({
+		await page.getByLabel("Choose the files to upload").setInputFiles({
 			name: "plain.txt",
 			mimeType: "text/plain",
 			buffer: Buffer.from("plain"),
 		});
 		await expect.poll(() => uploadedPaths).toContain("plain.txt");
-		await page.getByLabel("Choose files to upload").setInputFiles({
+		await page.getByLabel("Choose the files to upload").setInputFiles({
 			name: "健康-résumé.pdf",
 			mimeType: "application/pdf",
 			buffer: Buffer.from("pdf"),
@@ -143,7 +143,7 @@ test.describe("Settings > Files", () => {
 		await expect.poll(() => uploadedPaths).toContain("健康-résumé.pdf");
 
 		await page.evaluate(() => {
-			const input = document.querySelector('input[aria-label="Choose folder to upload"]');
+			const input = document.querySelector('input[aria-label="Choose the folder to upload"]');
 			if (!(input instanceof HTMLInputElement)) throw new Error("Folder input not found");
 			const file = new File(["nested"], "nested.txt", { type: "text/plain" });
 			Object.defineProperty(file, "webkitRelativePath", { value: "selected/deep/nested.txt" });
@@ -214,7 +214,7 @@ test.describe("Settings > Files", () => {
 		});
 
 		await openFiles(page);
-		await page.getByLabel("Choose files to upload").setInputFiles({
+		await page.getByLabel("Choose the files to upload").setInputFiles({
 			name: "conflict.txt",
 			mimeType: "text/plain",
 			buffer: Buffer.from("new"),
@@ -279,7 +279,7 @@ test.describe("Settings > Files", () => {
 
 		await openFilesFromMenu();
 		await page
-			.getByLabel("Choose files to upload")
+			.getByLabel("Choose the files to upload")
 			.setInputFiles(
 				["a.txt", "b.txt", "c.txt"].map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("new") })),
 			);
@@ -357,7 +357,7 @@ test.describe("Settings > Files", () => {
 		await openFiles(page);
 		await page.getByRole("button", { name: "New folder", exact: true }).click();
 		let dialog = page.getByRole("dialog", { name: "New folder" });
-		await dialog.getByLabel("Folder name").fill("archive");
+		await dialog.getByLabel("Name of the folder").fill("archive");
 		await dialog.getByRole("button", { name: "Create", exact: true }).click();
 		await expect.poll(() => directoryRequests).toContainEqual({ path: "archive" });
 
@@ -387,13 +387,13 @@ test.describe("Settings > Files", () => {
 		await chooseAction(page, "docs", "Delete");
 		const deleteFolder = page.getByRole("alertdialog", { name: "Delete docs?" });
 		await expect(deleteFolder).toContainText("The folder and everything in it will be deleted.");
-		await deleteFolder.getByRole("button", { name: "Delete folder", exact: true }).click();
+		await deleteFolder.getByRole("button", { name: "Delete the folder", exact: true }).click();
 		await expect.poll(() => deleteRequests).toEqual([{ path: "docs", recursive: true }]);
 
 		await chooseAction(page, "report.txt", "Delete");
 		await page
 			.getByRole("alertdialog", { name: "Delete report.txt?" })
-			.getByRole("button", { name: "Delete file", exact: true })
+			.getByRole("button", { name: "Delete the file", exact: true })
 			.click();
 		await expect.poll(() => deleteRequests).toContainEqual({ path: "report.txt", recursive: false });
 
@@ -429,7 +429,7 @@ test.describe("Settings > Files", () => {
 		});
 		const row = page.getByRole("row").filter({ has: page.getByText("growing.bin", { exact: true }) });
 		await row.getByRole("button", { name: "Download growing.bin", exact: true }).click();
-		await expect(page.getByRole("alert")).toContainText("cannot safely buffer this file");
+		await expect(page.getByRole("alert")).toContainText("too big for this browser");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -461,7 +461,7 @@ test.describe("Settings > Files", () => {
 			return true;
 		});
 		await openFiles(page);
-		const region = page.getByRole("region", { name: "Files table" });
+		const region = page.getByRole("region", { name: "Files", exact: true });
 		await expect(region).toBeVisible();
 		const row = region.getByRole("row").filter({ hasText: "a-very-long-filename-for-mobile-layout.txt" });
 		await expect(row).toContainText("8.8 kB");
@@ -496,7 +496,7 @@ test.describe("Settings > Files", () => {
 			return true;
 		});
 		await openFiles(page);
-		const alert = page.getByRole("alert").filter({ hasText: "Could not load files" });
+		const alert = page.getByRole("alert").filter({ hasText: "Could not load the files" });
 		await expect(alert).toBeVisible();
 		await expect(page.getByText("This folder is empty", { exact: true })).toHaveCount(0);
 
@@ -588,7 +588,7 @@ test.describe("Settings > Files", () => {
 		});
 		await openFiles(page);
 		await page
-			.getByLabel("Choose files to upload")
+			.getByLabel("Choose the files to upload")
 			.setInputFiles(
 				["small.txt", "big.bin"].map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("x") })),
 			);
@@ -651,7 +651,7 @@ test.describe("Settings > Files", () => {
 		const names = ["a.txt", "b.txt", "c.txt", "d.txt"];
 		const uploaded = page.waitForResponse((response) => response.request().method() === "PUT");
 		await page
-			.getByLabel("Choose files to upload")
+			.getByLabel("Choose the files to upload")
 			.setInputFiles(names.map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("new") })));
 		await uploaded;
 		await expect.poll(() => uploads.length).toBeGreaterThan(1);
@@ -660,7 +660,7 @@ test.describe("Settings > Files", () => {
 
 		const toasts = page.getByTestId("toast");
 		await expect(toasts.filter({ hasText: "Files uploaded: 1 of 4." })).toBeVisible();
-		await expect(toasts.filter({ hasText: "Upload complete" })).toHaveCount(0);
+		await expect(toasts.filter({ hasText: /\d files? uploaded/ })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -677,7 +677,7 @@ test.describe("Settings > Files", () => {
 		await openFiles(page);
 		const heights = () =>
 			page
-				.getByRole("region", { name: "Files table" })
+				.getByRole("region", { name: "Files", exact: true })
 				.locator("tbody tr")
 				.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
 		for (const width of [820, 1024, 1100, 1280]) {

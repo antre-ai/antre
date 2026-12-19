@@ -4,7 +4,7 @@ export default {
 	toolbar: {
 		level: "级别",
 		allLevels: "所有级别",
-		filterTarget: "筛选目标\u2026",
+		filterTarget: "按来源筛选…",
 		pause: "暂停",
 		resume: "恢复",
 		clear: "清除",

@@ -78,7 +78,7 @@ test.describe("Logs page", () => {
 		await navigateAndWait(page, "/settings/logs");
 		await expect(line(page, "Ready to serve")).toBeVisible();
 
-		await page.getByRole("searchbox", { name: "Filter target", exact: false }).fill("channels");
+		await page.getByRole("searchbox", { name: "Filter by source", exact: false }).fill("channels");
 		await expect.poll(() => params("logs.list").at(-1)).toMatchObject({ target: "channels" });
 		await page.getByRole("combobox", { name: "Level", exact: false }).click();
 		await page.getByRole("option", { name: "WARN", exact: true }).click();

@@ -35,9 +35,9 @@ test.describe("Settings > Notifications", () => {
 		await mockPush(page, { permission: "denied" });
 		await navigateAndWait(page, "/settings/notifications");
 		const content = page.locator("#pageContent");
-		await expect(content.getByText(/blocked/i)).toHaveCount(2);
-		await expect(content.getByText("Notifications are blocked", { exact: true })).toHaveCount(1);
-		await expect(content).toContainText("allow them in your browser’s settings for this site");
+		await expect(content.getByText(/block/i)).toHaveCount(1);
+		await expect(content.getByText("Your browser blocks the notifications of Antre", { exact: true })).toBeVisible();
+		await expect(content).toContainText("Allow them for this site in the settings of your browser");
 		await expect(page.getByRole("switch", { name: "Push notifications", exact: true })).toBeDisabled();
 		expect(pageErrors).toEqual([]);
 	});
@@ -49,7 +49,7 @@ test.describe("Settings > Notifications", () => {
 		await navigateAndWait(page, "/settings/notifications");
 		const row = page.getByRole("listitem").filter({ hasText: "Firefox on Linux" });
 		const remove = row.getByRole("button", { name: "Retirer", exact: true });
-		const question = page.getByRole("alertdialog", { name: /^Retirer Firefox on Linux/ });
+		const question = page.getByRole("alertdialog", { name: /^Retirer «\sFirefox on Linux\s»/ });
 
 		await remove.click();
 		await question.getByRole("button", { name: "Annuler", exact: true }).click();
@@ -70,8 +70,8 @@ test.describe("Settings > Notifications", () => {
 			test: { sent: 0, targeted: 0, failed: 0, timed_out: 0, expired: 0 },
 		});
 		await navigateAndWait(page, "/settings/notifications");
-		await page.getByRole("button", { name: "Send test notification", exact: true }).click();
-		await expect(page.getByRole("alert")).toContainText("No device accepted the notification.");
+		await page.getByRole("button", { name: "Send a test notification", exact: true }).click();
+		await expect(page.getByRole("alert")).toContainText("No device received the notification.");
 		expect(pageErrors).toEqual([]);
 	});
 });

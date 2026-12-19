@@ -44,14 +44,14 @@ test.describe("Configuration editor", () => {
 
 		await editor.fill("typed = true");
 		await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
-		await openMenuItem(page, "Reload the file");
-		const question = page.getByRole("alertdialog", { name: "Reload the file?", exact: true });
+		await openMenuItem(page, "Reload antre.toml");
+		const question = page.getByRole("alertdialog", { name: "Reload antre.toml?", exact: true });
 		await expect(question).toContainText("Your unsaved changes will be lost.");
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(editor).toHaveValue("typed = true");
 
-		await openMenuItem(page, "Reload the file");
-		await question.getByRole("button", { name: "Reload the file", exact: true }).click();
+		await openMenuItem(page, "Reload antre.toml");
+		await question.getByRole("button", { name: "Reload antre.toml", exact: true }).click();
 		await expect(editor).toHaveValue(FILE);
 		await expect(page.getByText("Not saved", { exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -98,7 +98,7 @@ test.describe("Configuration editor", () => {
 			server.broken = broken;
 			await openSection(page, "Configuration");
 			const failure = page.getByRole("alert");
-			await expect(failure).toContainText("The file could not be read");
+			await expect(failure).toContainText("Could not read the file");
 			await expect(editor).toHaveValue("typed = true");
 			await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
 
@@ -146,10 +146,10 @@ test.describe("Configuration editor", () => {
 		await expect(editor).toHaveValue(FILE);
 
 		await page.getByRole("button", { name: "Autres actions", exact: true }).click();
-		await page.getByRole("menuitem", { name: /^Charger le modèle documenté/ }).click();
-		const question = page.getByRole("alertdialog", { name: "Charger le modèle documenté\u00a0?", exact: true });
-		await expect(question).toContainText("enregistrer le modèle efface vos propres valeurs");
-		await question.getByRole("button", { name: "Charger le modèle", exact: true }).click();
+		await page.getByRole("menuitem", { name: /^Charger l’exemple documenté/ }).click();
+		const question = page.getByRole("alertdialog", { name: "Charger l’exemple documenté\u00a0?", exact: true });
+		await expect(question).toContainText("enregistrer l’exemple efface vos propres valeurs");
+		await question.getByRole("button", { name: "Charger l’exemple", exact: true }).click();
 		await expect(editor).toHaveValue("# every option\n");
 		await expect(page.getByText("Non enregistré", { exact: true })).toBeVisible();
 		expect(server.saved).toEqual([]);

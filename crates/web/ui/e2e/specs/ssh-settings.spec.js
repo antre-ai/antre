@@ -45,11 +45,11 @@ test.describe("SSH settings", () => {
 		const targetLabel = `e2e-target-${suffix}`;
 
 		await page.getByPlaceholder("production-box").fill(keyName);
-		await page.getByRole("button", { name: "Generate key", exact: true }).click();
+		await page.getByRole("button", { name: "Generate the key", exact: true }).click();
 
 		const keyRow = page.getByRole("listitem").filter({ hasText: keyName });
 		await expect(keyRow).toBeVisible({ timeout: 15_000 });
-		await expect(keyRow.getByRole("button", { name: "Copy public key", exact: true })).toBeVisible();
+		await expect(keyRow.getByRole("button", { name: "Copy the public key", exact: true })).toBeVisible();
 		const publicKey = await keyRow.getByRole("group", { name: `Public key of ${keyName}`, exact: true }).textContent();
 		expect(publicKey).toContain("ssh-ed25519 ");
 
@@ -58,17 +58,17 @@ test.describe("SSH settings", () => {
 		await page.getByPlaceholder("prod-box").fill(targetLabel);
 		await page.getByPlaceholder("deploy@example.com").fill("deploy@example.com");
 		await page.getByLabel("Authentication", { exact: true }).selectOption("managed");
-		await page.getByLabel("Host key", { exact: true }).fill(`prod.example.com ${publicKey.trim()}`);
+		await page.getByLabel("Host key (optional)", { exact: true }).fill(`prod.example.com ${publicKey.trim()}`);
 		await page.getByLabel("Key", { exact: true }).selectOption({ label: keyName });
-		await page.getByRole("button", { name: "Add target", exact: true }).click();
+		await page.getByRole("button", { name: "Add the target", exact: true }).click();
 
 		const targetCard = page.getByRole("listitem").filter({ hasText: targetLabel });
 		await expect(targetCard).toBeVisible({ timeout: 15_000 });
-		await expect(targetCard.getByText("Managed key", { exact: true })).toBeVisible();
+		await expect(targetCard.getByText("Key managed by Antre", { exact: true })).toBeVisible();
 		await expect(targetCard.getByText("Host pinned", { exact: true })).toBeVisible();
 
 		await targetCard.getByRole("button", { name: `Actions for ${targetLabel}`, exact: true }).click();
-		await page.getByRole("menuitem", { name: "Clear pin", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Unpin the host", exact: true }).click();
 		await expect(targetCard.getByText("Host not pinned", { exact: true })).toBeVisible({
 			timeout: 15_000,
 		});
@@ -83,7 +83,7 @@ test.describe("SSH settings", () => {
 		await targetQuestion.getByRole("button", { name: "Delete the target", exact: true }).click();
 		await expect(targetCard).toHaveCount(0);
 
-		await page.getByRole("tab", { name: /Deploy keys/ }).click();
+		await page.getByRole("tab", { name: /^Keys/ }).click();
 		await keyRow.getByRole("button", { name: "Delete", exact: true }).click();
 		const keyQuestion = page.getByRole("alertdialog", { name: `Delete the key “${keyName}”?`, exact: true });
 		await expect(keyQuestion).toContainText("cannot be recovered");
@@ -154,7 +154,7 @@ test.describe("SSH settings", () => {
 		await page.getByRole("tab", { name: /Cibles/ }).click();
 		await page.getByRole("button", { name: "Tester", exact: true }).click();
 		const target = page.getByRole("listitem").filter({ hasText: "Paris" });
-		await expect(target.getByText("Injoignable", { exact: true })).toBeVisible();
+		await expect(target.getByText("Ne répond pas", { exact: true })).toBeVisible();
 		await expect(target.getByText("connect: no route to host", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -164,12 +164,12 @@ test.describe("SSH settings", () => {
 		const server = await mockSsh(page);
 		await navigateAndWait(page, "/settings/ssh");
 		const importForm = page.locator("form").filter({ has: page.getByLabel("Private key", { exact: true }) });
-		const submit = importForm.getByRole("button", { name: "Import key", exact: true });
+		const submit = importForm.getByRole("button", { name: "Import the key", exact: true });
 
 		await submit.click();
-		const name = importForm.getByLabel("Key name", { exact: true });
+		const name = importForm.getByLabel("Name of the key", { exact: true });
 		await expect(name).toBeFocused();
-		await expect(name).toHaveAccessibleDescription("Give the key a name.");
+		await expect(name).toHaveAccessibleDescription("Enter a name.");
 		await name.fill("paris");
 		await expect(name).not.toHaveAttribute("aria-invalid", "true");
 		await submit.click();
@@ -183,7 +183,7 @@ test.describe("SSH settings", () => {
 
 		server.refusal = null;
 		await submit.click();
-		await expect(importForm.getByText("Private key imported.", { exact: true })).toBeInViewport();
+		await expect(importForm.getByText("Key imported", { exact: true })).toBeInViewport();
 		await expect(name).toHaveValue("");
 		expect(pageErrors).toEqual([]);
 	});
@@ -196,26 +196,26 @@ test.describe("SSH settings", () => {
 		const form = page.locator("form").filter({ has: page.getByLabel("Host", { exact: true }) });
 		const host = form.getByLabel("Host", { exact: true });
 
-		await form.getByRole("button", { name: "Scan host key", exact: true }).click();
+		await form.getByRole("button", { name: "Read the host key", exact: true }).click();
 		await expect(host).toBeFocused();
-		await expect(host).toHaveAccessibleDescription("Enter the host before you scan it.");
+		await expect(host).toHaveAccessibleDescription("Enter the host first.");
 		await host.fill("deploy@box");
-		await form.getByRole("button", { name: "Scan host key", exact: true }).click();
+		await form.getByRole("button", { name: "Read the host key", exact: true }).click();
 		await expect(form.getByRole("alert")).toHaveText("the server refused");
 		await expect(form.getByRole("alert")).toBeInViewport();
 
-		await form.getByRole("button", { name: "Add target", exact: true }).click();
+		await form.getByRole("button", { name: "Add the target", exact: true }).click();
 		await expect(form.getByLabel("Name", { exact: true })).toBeFocused();
 		await form.getByLabel("Name", { exact: true }).fill("box");
-		await form.getByRole("button", { name: "Add target", exact: true }).click();
+		await form.getByRole("button", { name: "Add the target", exact: true }).click();
 		await expect(form.getByRole("alert")).toHaveText("the server refused");
 		await expect(form.getByRole("alert")).toBeInViewport();
 
 		server.refusal = null;
-		await form.getByRole("button", { name: "Scan host key", exact: true }).click();
-		await expect(form.getByText("Scanned host key for box:22.", { exact: true })).toBeInViewport();
-		await form.getByRole("button", { name: "Add target", exact: true }).click();
-		await expect(form.getByText("SSH target saved.", { exact: true })).toBeInViewport();
+		await form.getByRole("button", { name: "Read the host key", exact: true }).click();
+		await expect(form.getByText("box:22: host key read", { exact: true })).toBeInViewport();
+		await form.getByRole("button", { name: "Add the target", exact: true }).click();
+		await expect(form.getByText("Target added", { exact: true })).toBeInViewport();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -236,13 +236,13 @@ test.describe("SSH settings", () => {
 		await remove();
 		await expect(row).toHaveCount(0);
 		const next = page.getByRole("listitem").filter({ hasText: "host-5" });
-		await expect(next.getByRole("button", { name: "Copy public key", exact: true })).toBeFocused();
+		await expect(next.getByRole("button", { name: "Copy the public key", exact: true })).toBeFocused();
 
 		await page.getByRole("tab", { name: /Targets/ }).click();
 		server.refusal = "no route to host";
 		const target = page.getByRole("listitem").filter({ hasText: "box-8" });
 		await target.getByRole("button", { name: "Actions for box-8", exact: true }).click();
-		await page.getByRole("menuitem", { name: "Refresh pin", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Pin the host again", exact: true }).click();
 		await expect(target.getByRole("alert")).toContainText("no route to host");
 		await expect(target.getByRole("alert")).toBeInViewport();
 		expect(pageErrors).toEqual([]);
@@ -270,7 +270,7 @@ test.describe("SSH settings", () => {
 		await navigateAndWait(page, "/settings/ssh");
 		await page.getByLabel("Private key", { exact: true }).fill("half a key");
 		await page.getByRole("tab", { name: /Targets/ }).click();
-		await page.getByRole("tab", { name: /Deploy keys/ }).click();
+		await page.getByRole("tab", { name: /^Keys/ }).click();
 		await expect(page.getByLabel("Private key", { exact: true })).toHaveValue("half a key");
 	});
 });

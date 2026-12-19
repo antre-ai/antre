@@ -6,6 +6,7 @@ import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { Checkbox } from "../../../components/ui/Checkbox";
+import { Disclosure } from "../../../components/ui/Disclosure";
 import { Fieldset } from "../../../components/ui/Field";
 import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
@@ -169,7 +170,7 @@ export function ApiKeys(): VNode {
 		: t("security.apiKeyNeedsLabel");
 
 	return (
-		<Section title={t("security.apiKeys")} hint={<ProtocolText text={t("security.apiKeysProtocolDescription")} />}>
+		<Section title={t("security.apiKeys")} hint={t("security.apiKeysHint")}>
 			{keys === null ? (
 				loadFailure ? (
 					<NotLoaded failure={loadFailure} onRetry={() => void load()} />
@@ -275,6 +276,11 @@ export function ApiKeys(): VNode {
 					</form>
 				</>
 			)}
+			<Disclosure label={t("technicalDetails")}>
+				<p className="text-body">
+					<ProtocolText text={t("security.apiKeysProtocolDescription")} />
+				</p>
+			</Disclosure>
 		</Section>
 	);
 }

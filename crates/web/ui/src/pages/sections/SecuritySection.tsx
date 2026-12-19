@@ -428,7 +428,7 @@ export function SecuritySection(): VNode {
 		<SectionPage title={title} width="narrow">
 			{authDisabled && localhostOnly ? (
 				<Notice tone="error" title={t("security.authDisabled")}>
-					{t("security.localhostBypassWarning")}
+					{t("security.localhostBypassNote")}
 				</Notice>
 			) : null}
 

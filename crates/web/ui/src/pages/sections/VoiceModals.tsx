@@ -299,7 +299,7 @@ interface VoiceFieldProps {
 }
 
 function VoiceField({ catalog, value, onInput }: VoiceFieldProps): VNode {
-	const label = t("settings:voice.title");
+	const label = t("settings:voice.voiceLabel");
 	if (!catalog) {
 		return <TextField label={label} hint={t("settings:voice.voiceHint")} value={value} onInput={onInput} />;
 	}

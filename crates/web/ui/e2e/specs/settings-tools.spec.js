@@ -15,7 +15,7 @@ test.describe("Settings > Tools", () => {
 		await mockRpcs(page, { "chat.context": { tools: TOOLS }, "node.list": [] });
 		await navigateAndWait(page, "/settings/tools");
 
-		await expect(page.getByText("33 registered tools", { exact: true })).toBeVisible();
+		await expect(page.getByText("33 tools", { exact: true })).toBeVisible();
 		const memory = page.getByRole("list", { name: "Memory", exact: true });
 		await expect(page.getByText("memory_save", { exact: true })).toBeHidden();
 		await page.getByText("Memory 2", { exact: true }).click();
@@ -68,10 +68,10 @@ test.describe("Settings > Tools", () => {
 
 		const problem = page.locator("#pageContent").getByRole("alert");
 		await expect(problem).toContainText("Impossible de lire les outils");
-		await expect(page.getByText("Aucun outil n’est actuellement exposé à cette session.")).toHaveCount(0);
+		await expect(page.getByText("Aucun outil dans cette session")).toHaveCount(0);
 		answer = { tools: TOOLS.slice(0, 3) };
 		await problem.getByRole("button", { name: "Réessayer", exact: true }).click();
-		await expect(page.getByText("3 outils enregistrés", { exact: true })).toBeVisible();
+		await expect(page.getByText("3 outils", { exact: true })).toBeVisible();
 		await expect(page.getByRole("list", { name: "Mémoire", exact: true }).getByRole("listitem")).toHaveCount(2);
 		await expect(problem).toHaveCount(0);
 		expect(pageErrors).toEqual([]);

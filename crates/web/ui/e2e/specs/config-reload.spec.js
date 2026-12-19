@@ -23,7 +23,7 @@ test.describe("Config hot reload", () => {
 			restart_paths: [],
 			applied_paths: ["chat.message_queue_mode"],
 		});
-		await expect(page.getByText("Configuration saved and applied. No restart needed.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Saved and applied. No restart needed.", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -35,7 +35,7 @@ test.describe("Config hot reload", () => {
 			applied_paths: ["chat.message_queue_mode"],
 		});
 		await expect(
-			page.getByText("Configuration saved. Restart required for: server.port. Everything else is already applied.", {
+			page.getByText("Saved. Restart Antre to apply: server.port. The rest is already applied.", {
 				exact: true,
 			}),
 		).toBeVisible();

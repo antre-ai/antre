@@ -59,8 +59,8 @@ test.describe("Authentication settings", () => {
 		const server = await mockSecurity(page);
 		await navigateAndWait(page, "/settings/security");
 
-		await page.getByLabel("Key label", { exact: true }).fill("CI");
-		await page.getByRole("button", { name: "Generate key", exact: true }).click();
+		await page.getByLabel("Name of the key", { exact: true }).fill("CI");
+		await page.getByRole("button", { name: "Create the key", exact: true }).click();
 		const shown = page.getByRole("group", { name: "New API key", exact: true });
 		await expect(shown).toHaveText("mk_test_shown_once");
 		await expect(shown).toBeInViewport();
@@ -115,16 +115,16 @@ test.describe("Authentication settings", () => {
 		const pageErrors = watchPageErrors(page);
 		const server = await mockSecurity(page, { keys: many(12, apiKey), refuse: { error: "database is locked" } });
 		await navigateAndWait(page, "/settings/security");
-		const form = page.locator("form").filter({ has: page.getByLabel("Key label", { exact: true }) });
+		const form = page.locator("form").filter({ has: page.getByLabel("Name of the key", { exact: true }) });
 
-		await form.getByLabel("Key label", { exact: true }).fill("CI");
-		await form.getByRole("button", { name: "Generate key", exact: true }).click();
+		await form.getByLabel("Name of the key", { exact: true }).fill("CI");
+		await form.getByRole("button", { name: "Create the key", exact: true }).click();
 		await expect(form.getByRole("alert")).toContainText("database is locked");
 		await expect(form.getByRole("alert")).toBeInViewport();
-		await expect(form.getByLabel("Key label", { exact: true })).toHaveValue("CI");
+		await expect(form.getByLabel("Name of the key", { exact: true })).toHaveValue("CI");
 
 		server.refuse = null;
-		await form.getByRole("button", { name: "Generate key", exact: true }).click();
+		await form.getByRole("button", { name: "Create the key", exact: true }).click();
 		const shown = page.getByRole("group", { name: "New API key", exact: true });
 		await expect(shown).toHaveText("mk_test_shown_once");
 		await expect(shown).toBeInViewport();
@@ -138,12 +138,12 @@ test.describe("Authentication settings", () => {
 		await expect(page.getByRole("listitem").filter({ hasText: "Script 1" })).toBeVisible();
 
 		server.broken = { error: "database is locked" };
-		await page.getByLabel("Key label", { exact: true }).fill("CI");
-		await page.getByRole("button", { name: "Generate key", exact: true }).click();
+		await page.getByLabel("Name of the key", { exact: true }).fill("CI");
+		await page.getByRole("button", { name: "Create the key", exact: true }).click();
 		await expect(page.getByRole("group", { name: "New API key", exact: true })).toHaveText("mk_test_shown_once");
 		const failure = page.getByRole("alert");
-		await expect(failure).toContainText("The API keys could not be loaded");
-		await expect(page.getByText("The key could not be created")).toHaveCount(0);
+		await expect(failure).toContainText("Could not load the API keys");
+		await expect(page.getByText("Could not create the key")).toHaveCount(0);
 
 		server.broken = null;
 		await failure.getByRole("button", { name: "Retry", exact: true }).click();
@@ -203,7 +203,7 @@ test.describe("Authentication settings", () => {
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 		await mockSecurity(page);
 		await navigateAndWait(page, "/settings/security");
-		await page.getByRole("button", { name: "Supprimer toute l’authentification", exact: true }).click();
+		await page.getByRole("button", { name: "Supprimer tous les moyens de connexion", exact: true }).click();
 		const question = page.getByRole("alertdialog");
 		await expect(question).toContainText("toutes les clés et cibles SSH sont supprimés");
 		await expect(question).toContainText("Les clés privées SSH ne peuvent pas être récupérées.");
@@ -223,7 +223,7 @@ test.describe("Authentication settings", () => {
 		const row = page.getByRole("listitem").filter({ hasText: "Touch ID" });
 		await row.getByRole("button", { name: "Remove", exact: true }).click();
 		const question = page.getByRole("alertdialog", { name: "Remove the passkey “Touch ID”?", exact: true });
-		await expect(question).toContainText("It is your only way to sign in.");
+		await expect(question).toContainText("It is your only way to log in.");
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		expect(server.deleted).toEqual([]);
 

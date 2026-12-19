@@ -81,7 +81,7 @@ test.describe("Settings navigation", () => {
 		{ id: "remote-access", heading: "Remote access" },
 		{ id: "network-audit", heading: "Network audit" },
 		{ id: "notifications", heading: "Notifications" },
-		{ id: "providers", heading: "Models & providers" },
+		{ id: "providers", heading: "Models and providers" },
 		{ id: "tools", heading: "Tools" },
 		{ id: "channels", heading: "Channels" },
 		{ id: "connectors", heading: "Connectors" },
@@ -288,9 +288,9 @@ test.describe("Settings navigation", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/nodes");
 
-		await expect(page.getByRole("heading", { name: "Remote exec status", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Commands on other machines", exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "SSH settings", exact: true })).toBeVisible();
-		await expect(page.getByText("Backend", { exact: true })).toBeVisible();
+		await expect(page.getByRole("term").filter({ hasText: /^Where the commands run$/ })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -301,11 +301,13 @@ test.describe("Settings navigation", () => {
 
 		await expect(page.getByRole("heading", { name: "Tools", exact: true })).toBeVisible();
 		await expect(
-			page.getByText("The tools that the active session and model can really use.", { exact: false }),
+			page.getByText("The tools that the agent can really use in the session that is open, with its model.", {
+				exact: false,
+			}),
 		).toBeVisible();
-		await expect(page.getByText("Tool calling", { exact: true })).toBeVisible();
-		await expect(page.getByText("Execution routes", { exact: true })).toBeVisible();
-		await expect(page.getByText("Registered tools", { exact: true })).toBeVisible();
+		await expect(page.getByText("Use of tools", { exact: true })).toBeVisible();
+		await expect(page.getByText("Where the commands run", { exact: true })).toBeVisible();
+		await expect(page.getByText("All the tools", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -410,15 +412,15 @@ test.describe("Settings navigation", () => {
 
 		await navigateAndWait(page, "/settings/nodes");
 
-		await expect(page.getByRole("button", { name: "Pin active route", exact: true })).toBeVisible();
-		await page.getByRole("button", { name: "Pin active route", exact: true }).click();
-		await expect(page.getByRole("button", { name: "Refresh active pin", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Clear active pin", exact: true })).toBeVisible();
-		await expect(page.getByText("stored host key", { exact: false })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Pin the host", exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Pin the host", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Pin the host again", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Unpin the host", exact: true })).toBeVisible();
+		await expect(page.getByText("The host is pinned:", { exact: false })).toBeVisible();
 
-		await page.getByRole("button", { name: "Clear active pin", exact: true }).click();
-		await expect(page.getByRole("button", { name: "Pin active route", exact: true })).toBeVisible();
-		await expect(page.getByText("inherits the global known_hosts policy", { exact: false })).toBeVisible();
+		await page.getByRole("button", { name: "Unpin the host", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Pin the host", exact: true })).toBeVisible();
+		await expect(page.getByText("The host is not pinned:", { exact: false })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -473,11 +475,11 @@ test.describe("Settings navigation", () => {
 		});
 
 		await navigateAndWait(page, "/settings/nodes");
-		await page.getByRole("button", { name: "Test active SSH route", exact: true }).click();
+		await page.getByRole("button", { name: "Test the SSH target", exact: true }).click();
 		await expect(page.getByText("Host key verification failed.", { exact: true })).toBeVisible();
 		await expect(
 			page.getByText(
-				"Hint: The remote machine could not be verified. If the server was rebuilt, refresh or clear its pin; otherwise check the host before you trust it.",
+				"Hint: Antre could not check that this is the right machine. If it was installed again, pin the host again or unpin it. If not, find out why before you trust it.",
 				{ exact: true },
 			),
 		).toBeVisible();
@@ -544,14 +546,14 @@ test.describe("Settings navigation", () => {
 		await expect(page.getByRole("heading", { name: "Environment" })).toBeVisible();
 		await page.getByLabel("Name", { exact: true }).fill("E2E_BADGE");
 		await page.getByLabel("Value", { exact: true }).fill("shown nowhere");
-		await page.getByRole("button", { name: "Add variable", exact: true }).click();
+		await page.getByRole("button", { name: "Add a variable", exact: true }).click();
 		const row = page.getByRole("listitem").filter({ has: page.getByText("E2E_BADGE", { exact: true }) });
-		await expect(row.getByText(/^(Encrypted|Plaintext)$/)).toBeVisible();
+		await expect(row.getByText(/^(Encrypted|Not encrypted)$/)).toBeVisible();
 		await expect(row).not.toContainText("shown nowhere");
 		await row.getByRole("button", { name: "Delete", exact: true }).click();
 		await page
-			.getByRole("alertdialog", { name: "Delete E2E_BADGE?" })
-			.getByRole("button", { name: "Delete variable", exact: true })
+			.getByRole("alertdialog", { name: "Delete the variable E2E_BADGE?" })
+			.getByRole("button", { name: "Delete the variable", exact: true })
 			.click();
 		await expect(row).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -600,11 +602,11 @@ test.describe("Settings navigation", () => {
 
 		await expect.poll(async () => graphqlHttpStatus(page)).toBe(initial ? 503 : 200);
 		if (initial) {
-			await expect(page.locator('iframe[title="GraphiQL Playground"]')).toHaveCount(0);
+			await expect(page.locator('iframe[title="GraphiQL editor"]')).toHaveCount(0);
 		} else {
 			await expect(page.getByText(httpEndpoint, { exact: true })).toBeVisible();
 			await expect(page.getByText(wsEndpoint, { exact: true })).toBeVisible();
-			await expect(page.locator('iframe[title="GraphiQL Playground"]')).toBeVisible();
+			await expect(page.locator('iframe[title="GraphiQL editor"]')).toBeVisible();
 		}
 
 		await toggleSwitch.click();
@@ -613,7 +615,7 @@ test.describe("Settings navigation", () => {
 		if (initial) {
 			await expect(page.getByText(httpEndpoint, { exact: true })).toBeVisible();
 			await expect(page.getByText(wsEndpoint, { exact: true })).toBeVisible();
-			await expect(page.locator('iframe[title="GraphiQL Playground"]')).toBeVisible();
+			await expect(page.locator('iframe[title="GraphiQL editor"]')).toBeVisible();
 		}
 
 		expect(pageErrors).toEqual([]);
@@ -649,7 +651,7 @@ test.describe("Settings navigation", () => {
 			"Remote access",
 			"Network audit",
 			"Sandboxes",
-			"Models & providers",
+			"Models and providers",
 			"Channels",
 			"Connectors",
 			"MCP",
@@ -669,7 +671,7 @@ test.describe("Settings navigation", () => {
 		];
 		expect(navItems).toEqual(expected);
 
-		await expect(page.locator('a[data-section="providers"]')).toHaveText("Models & providers");
+		await expect(page.locator('a[data-section="providers"]')).toHaveText("Models and providers");
 		await expect(page.locator('a[data-section="logs"]')).toHaveText("Logs");
 		await expect(page.locator('a[data-section="terminal"]')).toHaveText("Terminal");
 		await expect(page.locator('a[data-section="config"]')).toHaveText("Configuration");

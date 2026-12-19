@@ -210,8 +210,10 @@ test.describe("Authentication", () => {
 		await page.goto("/settings/security");
 		await expectPageContentMounted(page);
 		await expect(page.getByRole("heading", { name: "Authentication" })).toBeVisible();
-		await expect(page.getByText("Localhost bypass is active.", { exact: false })).toBeVisible();
-		await expect(page.getByText("Sign out has no effect.", { exact: false })).toBeVisible();
+		await expect(
+			page.getByText("Only this machine can open Antre, and it does so without a login.", { exact: false }),
+		).toBeVisible();
+		await expect(page.getByText("logging out does nothing", { exact: false })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -260,6 +262,7 @@ test.describe("Authentication", () => {
 		await expect(page.getByRole("heading", { name: "Authentication" })).toBeVisible();
 		await expect(page.getByRole("heading", { name: "Passkeys", exact: true })).toBeVisible();
 		await expect(page.getByRole("heading", { name: "API keys", exact: true })).toBeVisible();
+		await page.getByText("Technical details", { exact: true }).click();
 		for (const token of ["api_key", "auth", "connect"]) {
 			await expect(page.locator("p code").getByText(token, { exact: true })).toBeVisible();
 		}
@@ -286,7 +289,7 @@ test.describe("Authentication", () => {
 		await expect(page.getByRole("heading", { name: "Danger zone", exact: true })).toBeVisible();
 		await expect(
 			page.getByText(
-				"If you know what you're doing, you can fully disable authentication. Anyone with network access will be able to access Antre and your computer. This deletes your password, all passkeys, all API keys, all sign-in sessions, and all SSH keys and targets.",
+				"This turns authentication off. Your password, all passkeys, all API keys, all login sessions, and all SSH keys and targets are deleted. Antre is then open to anyone who can reach it over the network, with the machine that runs it.",
 				{ exact: true },
 			),
 		).toBeVisible();
@@ -295,15 +298,15 @@ test.describe("Authentication", () => {
 			resets += 1;
 			return route.fulfill({ status: 500, body: "not in this test" });
 		});
-		await page.getByRole("button", { name: "Remove all authentication", exact: true }).click();
-		const question = page.getByRole("alertdialog", { name: "Remove all authentication?", exact: true });
+		await page.getByRole("button", { name: "Delete all login methods", exact: true }).click();
+		const question = page.getByRole("alertdialog", { name: "Delete all login methods?", exact: true });
 		await expect(question).toContainText("all SSH keys and targets are deleted");
 		await expect(question).toContainText("The SSH private keys cannot be recovered.");
 		await expect(question).toContainText("This cannot be undone.");
-		await expect(question.getByRole("button", { name: "Remove all authentication", exact: true })).toBeVisible();
+		await expect(question.getByRole("button", { name: "Delete all login methods", exact: true })).toBeVisible();
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(question).toHaveCount(0);
-		await expect(page.getByRole("button", { name: "Remove all authentication", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Delete all login methods", exact: true })).toBeVisible();
 		expect(resets).toBe(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -357,12 +360,13 @@ test.describe("Authentication", () => {
 		await expectPageContentMounted(page);
 		await expect(page).toHaveURL(/\/settings\/security$/);
 		await expect(page.getByRole("heading", { name: "Authentication" })).toBeVisible();
-		await expect(
-			page.getByText("Localhost-only access is safe, but localhost bypass is active.", { exact: false }),
-		).toBeVisible();
-		await expect(page.getByText("Sign out has no effect.", { exact: false })).toBeVisible();
-		await expect(page.getByText(/^Localhost bypass is active\./)).toHaveCount(0);
-		await expect(page.getByRole("heading", { name: "Set password" })).toBeVisible();
+		const localNote = page.getByText("Only this machine can open Antre, and it does so without a login.", {
+			exact: false,
+		});
+		await expect(localNote).toBeVisible();
+		await expect(localNote).toHaveCount(1);
+		await expect(localNote).toContainText("logging out does nothing");
+		await expect(page.getByRole("heading", { name: "Set a password" })).toBeVisible();
 		await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Set up authentication" })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -451,13 +455,13 @@ test.describe("Authentication", () => {
 		var passwordInputs = passwordForm.locator("input[type='password']");
 		await passwordInputs.first().fill("testpass1234");
 		await passwordInputs.nth(1).fill("testpass1234");
-		await passwordForm.getByRole("button", { name: "Set password" }).click();
-		await expect(page.getByText("Vault initialized — save this recovery key", { exact: true })).toBeVisible();
+		await passwordForm.getByRole("button", { name: "Set the password" }).click();
+		await expect(page.getByText("The vault is ready. Save this recovery key", { exact: true })).toBeVisible();
 		await expect(page.getByRole("group", { name: "Recovery key", exact: true })).toContainText(
 			"test-recovery-key-1234",
 		);
 		await expect.poll(() => new URL(page.url()).pathname).toBe("/settings/security");
-		await expect(page.getByRole("button", { name: "Continue to sign in", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
 		await page.evaluate(async () => {
 			const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
 			const appUrl = new URL(appScript.src, window.location.origin);
@@ -467,7 +471,7 @@ test.describe("Authentication", () => {
 		});
 		await expect(page.getByRole("heading", { name: "Authentification", exact: true })).toBeVisible();
 		await expect(
-			page.getByText("Coffre initialisé\u00a0: conservez cette clé de récupération", { exact: true }),
+			page.getByText("Le coffre est prêt. Conservez cette clé de récupération", { exact: true }),
 		).toBeVisible();
 		await expect(
 			page.getByText(
@@ -478,7 +482,7 @@ test.describe("Authentication", () => {
 		await expect(page.getByRole("group", { name: "Clé de récupération", exact: true })).toContainText(
 			"test-recovery-key-1234",
 		);
-		await page.getByRole("button", { name: "Continuer vers la connexion", exact: true }).click();
+		await page.getByRole("button", { name: "Se connecter", exact: true }).click();
 		await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
 		expect(pageErrors).toEqual([]);
 	});

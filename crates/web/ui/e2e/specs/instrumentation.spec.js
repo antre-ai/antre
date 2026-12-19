@@ -26,7 +26,7 @@ test.describe("Instrumentation settings", () => {
 		// The Langfuse/APM content asymmetry is the single most important thing
 		// for an operator to understand before enabling anything, so it must be
 		// on the page itself rather than only in the docs.
-		await expect(page.getByText("What each backend receives", { exact: true })).toBeVisible();
+		await expect(page.getByText("What each service receives", { exact: true })).toBeVisible();
 	});
 
 	test("reports instrumentation as off by default", async ({ page }) => {
@@ -40,7 +40,7 @@ test.describe("Instrumentation settings", () => {
 	test("test-connection button is disabled while Langfuse is off", async ({ page }) => {
 		await navigateAndWait(page, "/settings/instrumentation");
 
-		const button = page.getByRole("button", { name: "Test connection" });
+		const button = page.getByRole("button", { name: "Test the connection" });
 		await expect(button).toBeVisible();
 		await expect(button).toBeDisabled();
 	});
@@ -55,7 +55,7 @@ test.describe("Instrumentation settings", () => {
 		await navigateAndWait(page, "/settings/instrumentation");
 
 		await expect(page.getByText("Delivery", { exact: true })).toBeVisible();
-		await expect(page.getByText("No exporter running", { exact: true })).toBeVisible();
+		await expect(page.getByText("Nothing is sent", { exact: true })).toBeVisible();
 	});
 
 	test("status RPC never returns the secret key", async ({ page }) => {

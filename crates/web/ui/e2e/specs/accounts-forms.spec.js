@@ -92,7 +92,7 @@ test.describe("the account next to a model in forms", () => {
 			"webhooks.update": OK,
 		});
 		await offerModels(page);
-		await page.getByRole("button", { name: "Create webhook", exact: true }).click();
+		await page.getByRole("button", { name: "Create a webhook", exact: true }).click();
 		const modal = page.getByRole("dialog");
 		await pickModel(modal, "Kimi K3");
 		await accountField(modal).selectOption({ label: "Work" });
@@ -142,7 +142,7 @@ test.describe("the account next to a model in forms", () => {
 		const form = page.getByTestId("compaction-settings");
 		await expect(accountField(form)).toHaveValue("work");
 		await accountField(form).selectOption("home");
-		await form.getByRole("button", { name: "Save compaction settings", exact: true }).click();
+		await form.getByRole("button", { name: "Save the compaction settings", exact: true }).click();
 		await expect.poll(() => rpc.params("memory.compaction.update").length).toBe(1);
 		expect(rpc.params("memory.compaction.update")[0]).toMatchObject({ model: KIMI, account: "home" });
 		expect(pageErrors).toEqual([]);

@@ -44,7 +44,7 @@ test.describe("Settings > Environment", () => {
 		await navigateAndWait(page, "/settings/environment");
 		await page.getByLabel("Name", { exact: true }).fill("REGION");
 		await page.getByLabel("Value", { exact: true }).fill("north");
-		const add = page.getByRole("button", { name: "Add variable", exact: true });
+		const add = page.getByRole("button", { name: "Add a variable", exact: true });
 		await add.click();
 		await expect(page.getByRole("alert")).toBeVisible();
 		await expect(page.getByLabel("Name", { exact: true })).toHaveValue("REGION");
@@ -64,7 +64,7 @@ test.describe("Settings > Environment", () => {
 		await navigateAndWait(page, "/settings/environment");
 		const row = variableRow(page, "FIRST");
 		const remove = row.getByRole("button", { name: "Delete", exact: true });
-		const question = page.getByRole("alertdialog", { name: "Delete FIRST?" });
+		const question = page.getByRole("alertdialog", { name: "Delete the variable FIRST?" });
 
 		await remove.click();
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -72,7 +72,7 @@ test.describe("Settings > Environment", () => {
 		await expect(remove).toBeFocused();
 
 		await remove.click();
-		await question.getByRole("button", { name: "Delete variable", exact: true }).click();
+		await question.getByRole("button", { name: "Delete the variable", exact: true }).click();
 		await expect(row).toContainText("Failed to delete");
 
 		// The refusal is not about the value that is typed next.
@@ -85,13 +85,13 @@ test.describe("Settings > Environment", () => {
 
 		delete answers.DELETE;
 		await remove.click();
-		await question.getByRole("button", { name: "Delete variable", exact: true }).click();
+		await question.getByRole("button", { name: "Delete the variable", exact: true }).click();
 		await expect(row).toHaveCount(0);
 		await expect(variableRow(page, "SECOND").getByRole("button").first()).toBeFocused();
 
 		// The last one takes the list with it.
 		await variableRow(page, "SECOND").getByRole("button", { name: "Delete", exact: true }).click();
-		await page.getByRole("alertdialog").getByRole("button", { name: "Delete variable", exact: true }).click();
+		await page.getByRole("alertdialog").getByRole("button", { name: "Delete the variable", exact: true }).click();
 		await expect(variableRow(page, "SECOND")).toHaveCount(0);
 		await expect(page.locator("#pageContent").getByRole("heading").and(page.locator(":focus"))).toHaveCount(1);
 		expect(pageErrors).toEqual([]);

@@ -124,7 +124,7 @@ test.describe("Command palette", () => {
 		await searchField(page).fill("prov");
 
 		// Should show Provider-related items
-		await expect(palette(page).getByRole("option", { name: "Models & providers", exact: true })).toBeVisible();
+		await expect(palette(page).getByRole("option", { name: "Models and providers", exact: true })).toBeVisible();
 
 		// Navigation items that don't match should be gone
 		await expect(palette(page).getByRole("option", { name: "Cron jobs", exact: true })).toHaveCount(0);

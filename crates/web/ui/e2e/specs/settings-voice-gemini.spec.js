@@ -89,7 +89,7 @@ test.describe("Settings > Voice > Gemini", () => {
 
 		const modal = page.getByRole("dialog").filter({ has: page.getByText("Configure Google Gemini", { exact: true }) });
 		await expect(modal).toBeVisible();
-		await expect(modal).toContainText("Uses a Google AI Studio key, the same one as the Gemini LLM provider.");
+		await expect(modal).toContainText("It takes a Google AI Studio key, the same as the Gemini models.");
 		const realtimeModel = modal.getByLabel("Realtime model (live transcription)", { exact: true });
 		await expect(realtimeModel).toHaveAttribute("placeholder", "gemini-3.5-transcribe-live (default)");
 		await realtimeModel.fill("gemini-3.5-transcribe-live");
@@ -120,7 +120,7 @@ test.describe("Settings > Voice > Gemini", () => {
 		await mockVoiceProviders(page, "Voix");
 
 		const geminiRow = page.getByRole("listitem").filter({ has: page.getByText("Google Gemini", { exact: true }) });
-		await expect(geminiRow).toContainText("Modèle de transcription dédié de Gemini");
+		await expect(geminiRow).toContainText("Le modèle de transcription de Gemini");
 		expect(pageErrors).toEqual([]);
 	});
 });

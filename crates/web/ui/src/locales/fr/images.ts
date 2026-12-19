@@ -2,12 +2,12 @@
 
 export default {
 	// ── Page-level ──────────────────────────────────────────
-	title: "Sandboxes",
+	title: "Bacs à sable",
 	cachedImages: "Images",
 	noCachedImages: "Aucune image pour l’instant",
 	noCachedImagesHint:
-		"Antre en construit une au premier démarrage d’une sandbox. Vous pouvez aussi construire la vôtre ci-dessous.",
-	imagesFailed: "Impossible de lister les images : {{error}}",
+		"Antre en construit une au premier démarrage d’un bac à sable. Vous pouvez aussi construire la vôtre ci-dessous.",
+	imagesFailed: "Impossible de charger les images : {{error}}",
 
 	// ── Prune ──────────────────────────────────────────────
 	pruneAll: "Supprimer toutes les images",
@@ -16,40 +16,41 @@ export default {
 	imagesMenu: "Plus d’actions sur les images",
 	confirmPruneAll: "Supprimer toutes les images ?",
 	confirmPruneAllText:
-		"Celles des sandboxes sont reconstruites au prochain démarrage, ce qui peut prendre quelques minutes. Les images personnalisées que vous avez construites sont perdues. Celles du navigateur restent.",
+		"Les images des bacs à sable sont reconstruites quand l’un d’eux démarre, ce qui peut prendre quelques minutes. Les images que vous avez construites sont perdues. Celles du navigateur restent.",
 
 	// ── Default image selector ─────────────────────────────
 	defaultImage: {
 		title: "Image par défaut",
 		description:
-			"Image de base utilisée pour les nouvelles sessions et les nouveaux projets, sauf réglage contraire. Laissez vide pour utiliser l’image intégrée (ubuntu:25.10).",
+			"L’image des sessions et des projets qui n’en choisissent pas d’autre. Laissez vide pour utiliser celle d’Antre (ubuntu:25.10).",
 	},
 
 	// ── Image row ──────────────────────────────────────────
 	deleteImage: "Supprimer l’image",
 	confirmDeleteImage: "Supprimer l’image « {{name}} » ?",
-	confirmDeleteImageText: "Il faudra la construire ou la télécharger à nouveau avant qu’une sandbox puisse l’utiliser.",
+	confirmDeleteImageText:
+		"Il faudra la construire ou la télécharger de nouveau avant qu’un bac à sable puisse l’utiliser.",
 	imageKind: {
-		sandbox: "sandbox",
-		browser: "navigateur",
-		tool: "outil",
+		sandbox: "Bac à sable",
+		browser: "Navigateur",
+		tool: "Outil",
 	},
 
 	// ── Build section ──────────────────────────────────────
 	build: {
-		title: "Construire une image personnalisée",
+		title: "Construire une image",
 		imageNameLabel: "Nom de l’image",
 		baseImageLabel: "Image de base",
-		packagesLabel: "Paquets (séparés par des espaces ou des retours à la ligne)",
-		buildButton: "Construire",
+		packagesLabel: "Paquets (un par ligne, ou séparés par des espaces)",
+		buildButton: "Construire l’image",
 		building: "Construction…",
 		buildingImage: "Construction de l’image…",
-		checkingPackages: "Vérification des paquets dans l’image de base…",
-		noPackages: "Indiquez au moins un paquet.",
-		builtTag: "Construite : {{tag}}",
+		checkingPackages: "Vérification des paquets de l’image de base…",
+		noPackages: "Saisissez au moins un paquet.",
+		builtTag: "{{tag}} : image construite",
 		output: "Sortie de la construction",
-		allPresent: "Tous les paquets demandés sont déjà dans {{base}} : {{packages}}. Inutile de construire une image.",
-		partial: "Déjà dans {{base}} : {{present}}. Installation uniquement de : {{missing}}.",
+		allPresent: "{{base}} a déjà tous ces paquets : {{packages}}. Il n’y a pas d’image à construire.",
+		partial: "{{base}} a déjà : {{present}}. Antre ajoute seulement : {{missing}}.",
 		deleteFailed: "Impossible de supprimer {{name}} : {{error}}",
 		cleanFailed: "Impossible de supprimer les conteneurs : {{error}}",
 		restartFailed: "Impossible de redémarrer le moteur de conteneurs : {{error}}",
@@ -59,132 +60,133 @@ export default {
 		appleContainer: {
 			name: "Apple Container (machine virtuelle)",
 			installHint:
-				"Sur macOS, chaque sandbox tourne dans une machine virtuelle légère, qui démarre bien plus vite que Docker.",
+				"Sur macOS, chaque bac à sable tourne dans une machine virtuelle légère, qui démarre bien plus vite que Docker.",
 		},
 		daytona: {
 			name: "Daytona (cloud)",
 		},
 		seatbelt: {
-			name: "macOS Seatbelt (sandbox du système)",
+			name: "macOS Seatbelt (bac à sable du système)",
 		},
 		bubblewrap: {
-			name: "Linux bubblewrap (sandbox du système)",
-			installHint: "Isolation légère, sans conteneur. Nécessite les espaces de noms utilisateur non privilégiés.",
+			name: "Linux bubblewrap (bac à sable du système)",
+			installHint:
+				"Isolation légère, sans conteneur. Le système doit autoriser les espaces de noms utilisateur sans privilège.",
 		},
 		wsl: {
-			name: "bubblewrap dans WSL 2 (sandbox du système)",
+			name: "bubblewrap dans WSL 2 (bac à sable du système)",
 			installHint:
 				"Isolation légère, sans conteneur. Installez WSL 2, lancez <code>sudo apt install bubblewrap</code> dans la distribution, puis redémarrez Antre.",
 		},
 		appcontainer: {
-			name: "Windows AppContainer (sandbox du système)",
+			name: "Windows AppContainer (bac à sable du système)",
 		},
 		restrictedHost: {
-			name: "Hôte restreint (sans isolation)",
+			name: "Cette machine, avec des limites (sans isolation)",
 		},
 	},
 
 	// ── Recommendations ────────────────────────────────────
 	recommendation: {
 		noRuntimeMacos:
-			"Aucun moteur de conteneurs détecté. Installez Apple Container (macOS 26+) pour une isolation par machine virtuelle, ou Docker à défaut.",
+			"Il n’y a pas de moteur de conteneurs sur cette machine. Installez Apple Container (macOS 26 ou plus récent), qui isole mieux, ou Docker.",
 		noRuntimeLinux:
-			"Aucun moteur de conteneurs détecté. Installez Docker pour l’exécution en sandbox, ou vérifiez que systemd est disponible pour l’isolation par cgroup.",
-		noRuntimeGeneric: "Aucun moteur de conteneurs détecté. Installez Docker pour l’exécution en sandbox.",
+			"Il n’y a pas de moteur de conteneurs sur cette machine. Installez Docker, ou vérifiez que systemd est disponible pour une isolation plus légère.",
+		noRuntimeGeneric:
+			"Il n’y a pas de moteur de conteneurs sur cette machine. Installez Docker pour utiliser les bacs à sable.",
 		macosDockerTip:
-			"Son isolation est plus forte que celle de Docker (macOS 26 ou plus récent), et Antre le préfère à Docker une fois installé.",
+			"Il isole mieux que Docker (macOS 26 ou plus récent), et Antre le préfère à Docker une fois installé.",
 		linuxDockerTip:
-			"Docker est un bon choix sous Linux. Pour une isolation plus légère, sans le coût de Docker, les sandboxes systemd par cgroup sont aussi prises en charge.",
+			"Docker est un bon choix sous Linux. Antre peut aussi isoler les commandes avec systemd, plus léger.",
 		restrictedHostTip:
-			"Exécution en hôte restreint (variables d’environnement effacées, rlimits). Pour une isolation plus forte, installez Docker ou Apple Container.",
+			"Les commandes s’exécutent sur cette machine sans isolation : Antre efface seulement leurs variables d’environnement et limite les ressources qu’elles utilisent. Pour les isoler, installez Docker ou Apple Container.",
 		wasmTip:
-			"Sandbox WASM avec isolation du système de fichiers. Pour une isolation par conteneur, installez Docker ou Apple Container.",
+			"Les commandes s’exécutent dans WebAssembly et ne voient que leurs propres fichiers. Pour une isolation plus forte, installez Docker ou Apple Container.",
 	},
 
 	tabContainers: "Conteneurs et images",
 	noRuntimeHint:
-		"Aucun moteur de conteneurs local détecté. Installez Docker, configurez un moteur distant (Vercel ou Daytona) ou déployez sur une VM avec Docker pour activer les sandboxes.",
+		"Il n’y a pas de moteur de conteneurs sur cette machine : les bacs à sable ne peuvent pas démarrer. Installez Docker, ou configurez Vercel ou Daytona dans leur onglet.",
 	stopContainer: "Arrêter le conteneur",
 	stopFailed: "Impossible d’arrêter {{name}} : {{error}}",
 	deleteContainer: "Supprimer le conteneur",
 	confirmDeleteContainer: "Supprimer le conteneur « {{name}} » ?",
 	confirmDeleteRunning:
-		"Il est en cours : ce qu’il fait s’arrête tout de suite. Les fichiers écrits hors de ses dossiers montés sont perdus.",
-	confirmDeleteStopped: "Les fichiers écrits hors de ses dossiers montés sont perdus.",
+		"Il tourne : ce qu’il fait s’arrête tout de suite. Les fichiers écrits hors des dossiers qu’il partage avec cette machine sont perdus.",
+	confirmDeleteStopped: "Les fichiers écrits hors des dossiers qu’il partage avec cette machine sont perdus.",
 	diskContainers_one:
-		"Sur cette machine : {{count}} conteneur, {{active}} en cours · {{size}} ({{reclaimable}} à récupérer)",
+		"Sur cette machine : {{count}} conteneur, {{active}} en marche · {{size}} ({{reclaimable}} à libérer)",
 	diskContainers_other:
-		"Sur cette machine : {{count}} conteneurs, {{active}} en cours · {{size}} ({{reclaimable}} à récupérer)",
+		"Sur cette machine : {{count}} conteneurs, {{active}} en marche · {{size}} ({{reclaimable}} à libérer)",
 	diskImages_one: "Sur cette machine : {{count}} image, {{active}} en cours d’utilisation · {{size}}",
 	diskImages_other: "Sur cette machine : {{count}} images, {{active}} en cours d’utilisation · {{size}}",
 	runningContainers: "Conteneurs",
 	containerState: {
-		running: "en cours",
-		stopped: "arrêté",
-		exited: "terminé",
-		unknown: "état inconnu",
+		running: "En marche",
+		stopped: "Arrêté",
+		exited: "Terminé",
+		unknown: "Inconnu",
 	},
 	restartDaemon: "Redémarrer le moteur de conteneurs",
 	restarting: "Redémarrage du moteur de conteneurs…",
 	confirmRestart: "Redémarrer le moteur de conteneurs ?",
 	confirmRestartText:
-		"Tous ses conteneurs s’arrêtent, y compris les sandboxes en cours d’utilisation et ceux d’autres programmes.",
+		"Tous ses conteneurs s’arrêtent, y compris les bacs à sable utilisés et les conteneurs d’autres programmes.",
 	cleanStopped: "Supprimer les conteneurs arrêtés",
 	confirmCleanStopped: "Supprimer tous les conteneurs arrêtés ?",
 	confirmCleanStoppedText:
-		"Cela vaut pour toute la machine : les conteneurs arrêtés d’autres programmes sont supprimés aussi, avec les fichiers écrits dedans.",
+		"Cela vaut pour toute la machine : les conteneurs arrêtés des autres programmes sont supprimés aussi, avec les fichiers écrits dedans.",
 	containersMenu: "Plus d’actions sur les conteneurs",
 	refresh: "Actualiser",
 	cleaning: "Suppression des conteneurs…",
 	cleanAll: "Supprimer tous les conteneurs",
 	confirmCleanAll: "Supprimer tous les conteneurs d’Antre ?",
 	confirmCleanAllText:
-		"Ceux qui tournent sont d’abord arrêtés. Les fichiers écrits hors de leurs dossiers montés sont perdus. Un nouveau conteneur démarre quand une session en a besoin.",
+		"Ceux qui tournent sont d’abord arrêtés. Les fichiers écrits hors des dossiers qu’ils partagent avec cette machine sont perdus. Un nouveau conteneur démarre quand une session en a besoin.",
 	noContainers: "Aucun conteneur pour l’instant",
-	noContainersHint: "Il en apparaît un ici quand une session lance une commande dans une sandbox.",
-	containersFailed: "Impossible de lister les conteneurs : {{error}}",
+	noContainersHint: "Il en apparaît un ici quand une session exécute une commande dans un bac à sable.",
+	containersFailed: "Impossible de charger les conteneurs : {{error}}",
 	availableBackends: "Moteur par défaut",
-	availableBackendsHint:
-		"Ce qui exécute les commandes d’une sandbox, sauf si une session en choisit un autre dans la discussion.",
-	activeDefault: "par défaut",
-	notInstalled: "Non installé, voir ci-dessous",
-	runsHere: "Sur la machine qui héberge Antre",
+	availableBackendsHint: "Il exécute les commandes des bacs à sable, sauf si une session choisit un autre moteur.",
+	activeDefault: "Par défaut",
+	notInstalled: "Non installé : voir ci-dessous",
+	runsHere: "Sur cette machine",
 	runsInCloud: "Dans le cloud",
 	backendSaved: "Enregistré. Redémarrez Antre pour utiliser {{name}} par défaut.",
-	backendsFailed: "Impossible de charger les moteurs",
+	backendsFailed: "Impossible de charger les moteurs.",
 	installBackend: "Installer {{name}}",
-	installCommand: "Commande d’installation",
+	installCommand: "Commande pour l’installer",
 	loadingBackends: "Chargement des moteurs…",
 	sharedHome: "Dossier personnel partagé",
 	sharedHomeHint:
-		"Emplacement où <code>/home/sandbox</code> est conservé quand le dossier personnel partagé est activé.",
+		"Quand il est activé, tous les bacs à sable utilisent le même dossier <code>/home/sandbox</code>, et ses fichiers sont gardés.",
 	statusLabel: "État",
-	sharedEnabled: "activé",
-	sharedDisabled: "désactivé ({{mode}})",
+	sharedEnabled: "Activé",
+	sharedDisabled: "Désactivé",
 	enableSharedHome: "Activer le dossier personnel partagé",
-	sharedLocation: "Emplacement du dossier partagé",
-	configuredPath: "Chemin configuré",
-	defaultPath: "par défaut",
-	sharedSaved: "Enregistré. Redémarrez Antre pour appliquer les changements du dossier partagé.",
+	sharedLocation: "Emplacement du dossier",
+	configuredPath: "Dossier",
+	defaultPath: "Celui par défaut",
+	sharedSaved: "Enregistré. Redémarrez Antre pour utiliser ce dossier.",
 	vercelTitle: "Vercel Sandbox",
-	notConfigured: "non configuré",
-	remoteSaved: "Configuration de {{name}} enregistrée. Redémarrez Antre pour l’appliquer.",
+	notConfigured: "Non configuré",
+	remoteSaved: "{{name}} : réglages enregistrés. Redémarrez Antre pour l’utiliser.",
 	vercelHint:
-		"MicroVM Firecracker via l’API Vercel. Chaque session obtient une VM isolée éphémère qui démarre en quelques millisecondes.",
-	vercelFromEnv: "•••••••• (défini par la variable VERCEL_TOKEN)",
-	setInConfig: "•••••••• (défini dans la configuration)",
-	vercelToken: "Jeton Vercel (VERCEL_TOKEN)",
+		"Chaque session a sa propre machine virtuelle chez Vercel. Elle démarre en quelques millisecondes et est supprimée ensuite.",
+	vercelFromEnv: "•••••••• (de la variable VERCEL_TOKEN)",
+	setInConfig: "•••••••• (déjà enregistré)",
+	vercelToken: "Jeton Vercel",
 	vercelEnvManaged:
-		"Jeton géré par une variable d’environnement. Retirez VERCEL_TOKEN de l’environnement pour le configurer ici.",
-	projectId: "ID du projet (obligatoire)",
+		"Ce jeton vient de la variable d’environnement VERCEL_TOKEN. Retirez la variable pour saisir un jeton ici.",
+	projectId: "ID du projet",
 	teamId: "ID de l’équipe (facultatif)",
 	daytonaHint:
-		"Sandboxes cloud open source. Hébergeables sur votre propre infrastructure (Proxmox, serveur nu) ou via le service géré Daytona.",
-	daytonaFromEnv: "•••••••• (défini par la variable DAYTONA_API_KEY)",
-	daytonaKey: "Clé API Daytona (DAYTONA_API_KEY)",
+		"Des bacs à sable open source dans le cloud. Utilisez le service de Daytona, ou hébergez-le sur vos propres machines.",
+	daytonaFromEnv: "•••••••• (de la variable DAYTONA_API_KEY)",
+	daytonaKey: "Clé API Daytona",
 	daytonaEnvManaged:
-		"Jeton géré par une variable d’environnement. Retirez DAYTONA_API_KEY de l’environnement pour le configurer ici.",
-	daytonaUrl: "URL de l’API (par défaut : https://app.daytona.io/api)",
+		"Cette clé vient de la variable d’environnement DAYTONA_API_KEY. Retirez la variable pour saisir une clé ici.",
+	daytonaUrl: "Adresse de l’API (par défaut : https://app.daytona.io/api)",
 	appleContainerShort:
-		"Apple Container isole l’exécution dans une VM mais ne sait pas construire d’images. Docker (ou OrbStack) est nécessaire en plus pour construire et mettre en cache des images personnalisées.",
+		"Apple Container ne sait pas construire d’images. Pour construire les vôtres, installez aussi Docker (ou OrbStack).",
 };

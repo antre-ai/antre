@@ -321,7 +321,7 @@ test.describe("Exec allowlist", () => {
 
 		await page.getByRole("button", { name: "Revoke cargo build" }).click();
 		await question.getByRole("button", { name: "Revoke", exact: true }).click();
-		await expect(page.getByText("No always-allowed commands.", { exact: true })).toBeVisible();
+		await expect(page.getByText("No command is always allowed yet", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -337,7 +337,7 @@ test.describe("Exec allowlist", () => {
 		await navigateAndWait(page, "/settings/security");
 		const failure = page.getByRole("alert");
 		await expect(failure).toContainText("the configuration is locked");
-		await expect(page.getByText("No always-allowed commands.", { exact: true })).toHaveCount(0);
+		await expect(page.getByText("No command is always allowed yet", { exact: true })).toHaveCount(0);
 
 		delete list.__error;
 		list.entries = commands;

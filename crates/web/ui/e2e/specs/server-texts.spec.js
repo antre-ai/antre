@@ -142,11 +142,12 @@ test.describe("Texts of the server in the language of the app", () => {
 		]);
 		await navigateAndWait(page, "/settings/nodes");
 
-		await expect(page.getByText("Lieu d’exécution des commandes", { exact: true })).toBeVisible();
+		const checks = page.getByRole("list", { name: "Commandes sur d’autres machines", exact: true });
+		await expect(checks.getByText("Où s’exécutent les commandes", { exact: true })).toBeVisible();
 		await expect(
-			page.getByText("Les commandes s’exécutent sur une machine distante, par SSH.", { exact: true }),
+			page.getByText("Les commandes s’exécutent sur une autre machine, par SSH.", { exact: true }),
 		).toBeVisible();
-		await expect(page.getByText(/choisissez une autre cible d’exécution dans son en-tête/)).toBeVisible();
+		await expect(page.getByText(/choisissez une autre machine dans son en-tête/)).toBeVisible();
 		await expect(page.getByText("La cible utilisée est prod (deploy@example.com).", { exact: true })).toBeVisible();
 		await expect(page.getByText("2 clés, 1 cible, 0 cible épinglée, 1 clé chiffrée.", { exact: true })).toBeVisible();
 		await expect(page.getByText("A newer check", { exact: true })).toBeVisible();
@@ -162,7 +163,7 @@ test.describe("Texts of the server in the language of the app", () => {
 		await waitForWsConnected(page);
 		const { providers } = (await expectRpcOk(page, "phone.providers.all", {})).payload;
 		expect(providers.length).toBeGreaterThan(0);
-		await expect(page.getByText(/la plus grande plateforme/)).toBeVisible();
+		await expect(page.getByText(/Le plus grand service d’appels/)).toBeVisible();
 		const phoneText = await page.locator("#pageContent").innerText();
 		for (const provider of providers) expect(phoneText, provider.id).not.toContain(provider.description);
 
@@ -171,7 +172,7 @@ test.describe("Texts of the server in the language of the app", () => {
 		expect(shipped.length).toBeGreaterThan(0);
 		await navigateAndWait(page, "/settings/voice");
 		await waitForWsConnected(page);
-		await page.getByRole("tab", { name: /Personas vocaux/ }).click();
+		await page.getByRole("tab", { name: /Personas/ }).click();
 		await expect(page.getByText("Narrateur", { exact: true })).toBeVisible();
 		const voiceText = await page.locator("#pageContent").innerText();
 		for (const { persona } of shipped) {
@@ -203,7 +204,7 @@ test.describe("Texts of the server in the language of the app", () => {
 			}),
 		);
 		await navigateAndWait(page, "/settings/sandboxes");
-		await expect(page.getByRole("radio", { name: /Hôte restreint \(sans isolation\)/ })).toBeVisible();
+		await expect(page.getByRole("radio", { name: /Cette machine, avec des limites \(sans isolation\)/ })).toBeVisible();
 		await expect(page.getByRole("radio", { name: /bubblewrap dans WSL 2/ })).toBeDisabled();
 		await expect(page.locator("code", { hasText: "sudo apt install bubblewrap" })).toBeVisible();
 

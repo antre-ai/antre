@@ -39,7 +39,7 @@ function rowDetails(provider: VoiceProviderData, type: VoiceDirection): string[]
 	const { id, settingsSummary, binaryPath, available, status, keySource } = provider;
 	const sourceKey = keySource ? KEY_SOURCES[keySource] : undefined;
 	const advice = available || !status ? "" : voiceProviderStatus(status, id);
-	const summaryLabel = type === "tts" ? t("settings:voice.title") : t("common:header.settings");
+	const summaryLabel = type === "tts" ? t("settings:voice.voiceLabel") : t("common:header.settings");
 	return [
 		voiceProviderDescription(id),
 		settingsSummary ? t("settings:voice.settingsSummary", { label: summaryLabel, summary: settingsSummary }) : "",

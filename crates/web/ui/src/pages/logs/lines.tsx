@@ -149,7 +149,7 @@ export function useLines<Entry>(draw: (entry: Entry) => HTMLElement): Lines<Entr
 /** On a phone: a line of its own, room for a short text, or the whole of the text that a list shows. */
 const PHONE_WIDTHS = {
 	wide: "max-md:basis-full",
-	short: "max-md:w-auto max-md:min-w-36",
+	short: "max-md:w-auto max-md:min-w-42",
 	list: "max-md:w-auto max-md:min-w-max",
 };
 

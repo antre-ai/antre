@@ -40,7 +40,7 @@ test.describe("mobile app", () => {
 		await navigateAndWait(page, "/settings/notifications");
 
 		await expect(
-			page.getByText("This device gets notifications through the Antre app.", { exact: true }),
+			page.getByText("This device gets its notifications from the Antre app", { exact: true }),
 		).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});

@@ -319,7 +319,7 @@ async function revokeDevice({ deviceId, displayName }: PairedDevice): Promise<vo
 	const ok = await confirmAction({
 		title: t("settings:nodes.revokeConfirm", { name: displayName || deviceId }),
 		text: t("settings:nodes.revokeConfirmText"),
-		confirmLabel: t("settings:security.revoke"),
+		confirmLabel: t("settings:nodes.unpairAction"),
 		tone: "danger",
 	});
 	if (!ok) return;
@@ -457,7 +457,7 @@ function DoctorActions(): VNode {
 		<>
 			{route ? (
 				<Button size="sm" busy={doctorTestLoading.value} onClick={testActiveSshRoute}>
-					{doctorTestLoading.value ? t("settings:config.testingBtn") : t("settings:nodes.testRoute")}
+					{doctorTestLoading.value ? t("settings:ssh.testing") : t("settings:nodes.testRoute")}
 				</Button>
 			) : null}
 			{route?.target_id ? <HostPinActions pinned={!!route.host_pinned} /> : null}
@@ -506,7 +506,7 @@ function doctorFacts(snapshot: DoctorSnapshot): KeyValueItem[] {
 		return partKey && part ? `${total} · ${t(partKey, { count: part })}` : total;
 	};
 	return [
-		{ label: t("settings:memory.backendHeading"), value: execHostName(snapshot.exec_host || "local") },
+		{ label: t("settings:nodes.checks.title.execHost"), value: execHostName(snapshot.exec_host || "local") },
 		{ label: t("settings:nodes.pairedNodes"), value: count(snapshot.paired_node_count) },
 		{
 			label: t("settings:nodes.managedTargets"),
@@ -703,7 +703,7 @@ function PairedDevicesList(): VNode {
 						}
 						actions={
 							<Button size="sm" variant="danger" onClick={() => revokeDevice(device)}>
-								{t("settings:security.revoke")}
+								{t("settings:nodes.unpair")}
 							</Button>
 						}
 					/>
