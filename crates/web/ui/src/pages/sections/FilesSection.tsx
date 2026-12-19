@@ -17,6 +17,7 @@ import {
 	type FileEntry,
 	failureReason,
 	isConflict,
+	kindAt,
 	listEntries,
 	uploadFile,
 } from "./files/api";
@@ -89,7 +90,10 @@ export function FilesSection(): VNode {
 		return confirmAction({ ...question, signal: closing.current.signal });
 	}
 
-	async function askReplace(name: string): Promise<boolean> {
+	/** Whether to lose the file that has this path. Only a file can be replaced: the refusal stands for anything else. */
+	async function askReplace(path: string, refusal: unknown, name = path): Promise<boolean> {
+		const kind = await kindAt(path).catch(() => null);
+		if (kind === "directory" || kind === "other") throw refusal;
 		const answer = await ask({
 			title: t("settings:files.replaceTitle", { name }),
 			text: t("settings:files.replaceMessage"),
@@ -101,6 +105,7 @@ export function FilesSection(): VNode {
 
 	/** Reads the folder on screen again. What is there stays until the answer, and if it fails. */
 	async function refresh(): Promise<void> {
+		if (closing.current.signal.aborted) return;
 		listController.current?.abort();
 		const controller = new AbortController();
 		listController.current = controller;
@@ -146,9 +151,10 @@ export function FilesSection(): VNode {
 				failures.push({ name, reason: failureReason(error) });
 				continue;
 			}
-			if (!(await askReplace(name))) continue;
+			const path = joinPath(destination, name);
 			try {
-				await uploadFile(joinPath(destination, name), item.file, true, signal);
+				if (!(await askReplace(path, error, name))) continue;
+				await uploadFile(path, item.file, true, signal);
 				replaced += 1;
 			} catch (refusal) {
 				failures.push({ name, reason: failureReason(refusal) });
@@ -168,15 +174,19 @@ export function FilesSection(): VNode {
 		setFailure(null);
 		setUploadingCount(files.length);
 		try {
-			const folderFailures = await createFolders(directories, destination);
+			const folderFailures = await createFolders(directories, destination, controller.signal);
 			const refused = await uploadFiles(files, destination, controller.signal);
 			const { replaced, failures } = await replaceRefused(refused, destination, controller.signal);
 			const uploaded = files.length - refused.length + replaced;
+			if (controller.signal.aborted && uploaded < files.length) {
+				showToast(t("settings:files.uploadStopped", { sent: uploaded, total: files.length }), "warning");
+				return;
+			}
 			const allFailures = [...folderFailures, ...failures];
 			if (allFailures.length > 0) setFailure(uploadFailure(allFailures));
 			if (uploaded > 0) {
 				showToast(t("settings:files.uploadComplete", { count: uploaded }), "success");
-			} else if (files.length === 0 && folderFailures.length === 0) {
+			} else if (files.length === 0 && folderFailures.length === 0 && !controller.signal.aborted) {
 				showToast(t("settings:files.folderCreated", { name: directories[0].relativePath.split("/")[0] }), "success");
 			}
 			void refresh();

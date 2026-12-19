@@ -58,7 +58,8 @@ interface FileEditorDialogProps {
 	task: EditorTask;
 	/** The folder on screen. */
 	folder: string;
-	askReplace: (name: string) => Promise<boolean>;
+	/** Fails with the refusal when what has this path cannot be replaced. */
+	askReplace: (path: string, refusal: unknown) => Promise<boolean>;
 	onClose: () => void;
 	onDone: (message: string) => void;
 }
@@ -82,7 +83,7 @@ export function FileEditorDialog({ task, folder, askReplace, onClose, onDone }: 
 			await moveEntry(entry.path, destination);
 		} catch (refusal) {
 			if (!(isConflict(refusal) && entry.kind === "file")) throw refusal;
-			if (!(await askReplace(destination))) return false;
+			if (!(await askReplace(destination, refusal))) return false;
 			await moveEntry(entry.path, destination, true);
 		}
 		return true;

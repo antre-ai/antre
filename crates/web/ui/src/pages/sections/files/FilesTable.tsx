@@ -54,7 +54,8 @@ function FileActions({ entry, onDownload, onRename, onMove, onDelete }: { entry:
 					{ id: "move", label: t("settings:files.move"), icon: "folder", onSelect: () => onMove(entry) },
 				];
 	return (
-		<div ref={cell}>
+		// As wide as its buttons: the column would shrink until they stand on two lines.
+		<div ref={cell} className="ml-auto w-max">
 			<Actions align="end">
 				{kind === "file" ? (
 					<IconButton

@@ -6,7 +6,7 @@ import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
 import { ExternalLink } from "../../components/ui/ExternalLink";
-import { type Suggestion, TextField } from "../../components/ui/Input";
+import { TextField } from "../../components/ui/Input";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
@@ -14,8 +14,9 @@ import { showToast } from "../../ui";
 import { voiceProviderDescription, voiceProviderHint } from "../../voice-provider-text";
 import { saveVoiceKey, saveVoiceSettings } from "../../voice-utils";
 import { type RpcResponse, refusalText } from "./_shared";
+import { CatalogField } from "./voice/CatalogField";
 import { LocalProviderSetup } from "./voice/LocalProviderSetup";
-import type { VoiceProviderData, VoxtralRequirements } from "./voice/types";
+import type { CatalogEntry, VoiceProviderData, VoxtralRequirements } from "./voice/types";
 
 // ── What is typed ────────────────────────────────────────────
 
@@ -87,41 +88,39 @@ function changedSettings(provider: VoiceProviderData, fields: VoiceProviderField
 // ── Voices and models of an ElevenLabs account ───────────────
 
 interface ElevenlabsCatalog {
-	voices: { id: string; name: string }[];
-	models: { id: string; name: string }[];
-	warning: string | null;
+	voices: CatalogEntry[];
+	models: CatalogEntry[];
 	loading: boolean;
+	/** Why there are no voices. */
+	warning: string | null;
 }
 
-const EMPTY_CATALOG: ElevenlabsCatalog = { voices: [], models: [], warning: null, loading: false };
+const LOADING_CATALOG: ElevenlabsCatalog = { voices: [], models: [], loading: true, warning: null };
 
-function useElevenlabsCatalog(providerId: string): ElevenlabsCatalog {
-	const [catalog, setCatalog] = useState(EMPTY_CATALOG);
-	const wanted = providerId === "elevenlabs" || providerId === "elevenlabs-stt";
+/** Null for the other providers, which have no list of their own. */
+function useElevenlabsCatalog(providerId: string): ElevenlabsCatalog | null {
+	const wanted = providerId === "elevenlabs";
+	const [catalog, setCatalog] = useState(LOADING_CATALOG);
 
 	useEffect(() => {
-		setCatalog({ ...EMPTY_CATALOG, loading: wanted });
 		if (!wanted) return;
-		sendRpc("voice.elevenlabs.catalog", {})
-			.then((res: RpcResponse) => {
-				const payload = res?.ok
-					? (res.payload as Partial<Pick<ElevenlabsCatalog, "voices" | "models">> & { warning?: string })
-					: undefined;
-				setCatalog({
-					voices: payload?.voices || [],
-					models: payload?.models || [],
-					warning: payload?.warning === "no_api_key" ? t("settings:voiceProviders.elevenlabsNoKey") : null,
-					loading: false,
-				});
-			})
-			.catch(() => setCatalog({ ...EMPTY_CATALOG, warning: t("settings:voice.failedToFetchVoices") }));
-	}, [providerId, wanted]);
+		void sendRpc("voice.elevenlabs.catalog", {}).then((res: RpcResponse) => {
+			const answer = (res?.payload ?? {}) as Partial<Pick<ElevenlabsCatalog, "voices" | "models">> & {
+				warning?: string;
+			};
+			const voices = answer.voices ?? [];
+			const noKey = answer.warning === "no_api_key";
+			const missing = t(noKey ? "settings:voiceProviders.elevenlabsNoKey" : "settings:voice.failedToFetchVoices");
+			setCatalog({
+				voices,
+				models: answer.models ?? [],
+				loading: false,
+				warning: voices.length > 0 ? null : missing,
+			});
+		});
+	}, [wanted]);
 
-	return catalog;
-}
-
-function named(entries: { id: string; name: string }[]): Suggestion[] {
-	return entries.map(({ id, name }) => ({ value: id, label: name }));
+	return wanted ? catalog : null;
 }
 
 // ── Dialog ───────────────────────────────────────────────────
@@ -227,7 +226,7 @@ function CloudProviderDialog({ provider, title, onClose, onSaved }: CloudProvide
 interface CloudProviderFieldsProps {
 	provider: VoiceProviderData;
 	fields: VoiceProviderFields;
-	catalog: ElevenlabsCatalog;
+	catalog: ElevenlabsCatalog | null;
 	error: string | null;
 	onInput: (changes: Partial<VoiceProviderFields>) => void;
 }
@@ -261,11 +260,9 @@ function CloudProviderFields({ provider, fields, catalog, error, onInput }: Clou
 				<VoiceField catalog={catalog} value={fields.voice} onInput={(voice) => onInput({ voice })} />
 			) : null}
 			{support.model ? (
-				<TextField
-					label={t("settings:voice.modelFieldLabel")}
-					hint={t("settings:voice.optional")}
-					placeholder={catalog.models.length > 0 ? t("settings:voice.pickModel") : support.modelChoices[0]}
-					suggestions={catalog.models.length > 0 ? named(catalog.models) : support.modelChoices}
+				<ModelField
+					catalog={catalog}
+					choices={support.modelChoices}
 					value={fields.model}
 					onInput={(model) => onInput({ model })}
 				/>
@@ -296,20 +293,61 @@ function CloudProviderFields({ provider, fields, catalog, error, onInput }: Clou
 }
 
 interface VoiceFieldProps {
-	catalog: ElevenlabsCatalog;
+	catalog: ElevenlabsCatalog | null;
 	value: string;
-	onInput: (voice: string) => void;
+	onInput: (value: string) => void;
 }
 
 function VoiceField({ catalog, value, onInput }: VoiceFieldProps): VNode {
+	const label = t("settings:voice.title");
+	if (!catalog) {
+		return <TextField label={label} hint={t("settings:voice.voiceHint")} value={value} onInput={onInput} />;
+	}
+	const status = catalog.loading ? t("settings:voice.loadingVoices") : catalog.warning;
 	return (
-		<TextField
-			label={t("settings:voice.title")}
-			hint={catalog.loading ? t("settings:voice.loadingVoices") : catalog.warning || t("settings:voice.voiceHint")}
-			placeholder={catalog.voices.length > 0 ? t("settings:voice.pickVoice") : undefined}
-			suggestions={named(catalog.voices)}
+		<CatalogField
+			label={label}
+			hint={status || t("settings:voice.accountVoiceHint")}
+			placeholder={t("settings:voice.pickVoice")}
+			searchLabel={t("settings:voice.searchVoice")}
+			entries={catalog.voices}
+			status={status}
 			value={value}
-			onInput={onInput}
+			onChange={onInput}
+		/>
+	);
+}
+
+interface ModelFieldProps extends VoiceFieldProps {
+	/** The models the server knows, for a provider without a catalog. */
+	choices: string[];
+}
+
+function ModelField({ catalog, choices, value, onInput }: ModelFieldProps): VNode {
+	const label = t("settings:voice.modelFieldLabel");
+	const hint = t("settings:voice.optional");
+	if (!catalog) {
+		return (
+			<TextField
+				label={label}
+				hint={hint}
+				placeholder={choices[0]}
+				suggestions={choices}
+				value={value}
+				onInput={onInput}
+			/>
+		);
+	}
+	return (
+		<CatalogField
+			label={label}
+			hint={hint}
+			placeholder={t("settings:voice.pickModel")}
+			searchLabel={t("settings:voice.searchModel")}
+			entries={catalog.models}
+			status={catalog.loading ? t("common:status.loading") : null}
+			value={value}
+			onChange={onInput}
 		/>
 	);
 }

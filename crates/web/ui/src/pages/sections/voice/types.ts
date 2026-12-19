@@ -31,6 +31,12 @@ export interface VoiceProviderData {
 	};
 }
 
+/** A voice or a model that the account of the user can use. */
+export interface CatalogEntry {
+	id: string;
+	name: string;
+}
+
 export type VoiceDirection = "stt" | "tts";
 
 export interface VoiceTesting {

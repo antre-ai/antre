@@ -254,8 +254,6 @@ export default {
 	// ── Voice section ────────────────────────────────────────
 	voice: {
 		title: "Voix",
-		fromEnv: "(depuis l’environnement)",
-		fromLlmProvider: "(depuis le fournisseur de LLM)",
 		keyFromEnv: "Clé API lue dans une variable d’environnement",
 		keyFromLlmProvider: "Clé API partagée avec le fournisseur de LLM",
 		localBadge: "Local",
@@ -279,8 +277,12 @@ export default {
 		loadingVoices: "Chargement des voix ElevenLabs…",
 		pickVoice: "Choisissez une voix de votre compte…",
 		voiceHint: "Facultatif. L’identifiant ou le nom d’une voix.",
+		accountVoiceHint: "Facultatif. Une voix de votre compte, ou n’importe quelle voix par son ID.",
+		searchVoice: "Chercher une voix ou saisir son ID",
 		modelFieldLabel: "Modèle",
 		pickModel: "Choisissez un modèle…",
+		searchModel: "Chercher un modèle ou saisir son ID",
+		useTyped: "Utiliser « {{value}} »",
 		optional: "Facultatif.",
 		languageCode: "Code de langue",
 		languageCodePlaceholder: "fr-FR",
@@ -372,6 +374,7 @@ export default {
 		title: "Compactage",
 		description:
 			"Comment les longues conversations sont résumées à leur limite, ou avec /compact [modèle] [instructions]. Par défaut, un modèle écrit le résumé à l’avance, en arrière-plan, et les messages récents restent mot pour mot.",
+		loadFailed: "Impossible de charger les réglages de compactage",
 		model: "Modèle de compactage",
 		modelHelp:
 			"Un modèle rapide et peu cher suffit. Les agents peuvent définir le leur dans Paramètres → Agents ; les fournisseurs de secours suivent.",
@@ -834,6 +837,7 @@ export default {
 		collisions: "Conflits de fichiers",
 		willSkip: "{{count}} à ignorer",
 		willOverwrite: "{{count}} à écraser",
+		alreadyHere: "Déjà présents ({{count}})",
 		overwriteTitle: "Écraser les données de ce serveur ?",
 		overwriteFiles_one: "{{count}} fichier déjà présent sera remplacé.",
 		overwriteFiles_other: "{{count}} fichiers déjà présents seront remplacés.",
@@ -1113,6 +1117,7 @@ export default {
 		uploading_other: "Envoi de {{count}} fichiers…",
 		uploadComplete_one: "Envoi terminé : {{count}} fichier envoyé.",
 		uploadComplete_other: "Envoi terminé : {{count}} fichiers envoyés.",
+		uploadStopped: "Envoi interrompu car vous avez quitté la page. Fichiers envoyés : {{sent}} sur {{total}}.",
 		invalidName: "Saisissez un nom sans / ni \\.",
 		folderCreated: "Dossier {{name}} créé.",
 		replaceTitle: "Remplacer {{name}} ?",
@@ -1158,6 +1163,7 @@ export default {
 		emptyTitle: "Ce dossier est vide",
 		emptyHint: "Envoyez des fichiers ou déposez-les ici.",
 		downloadNamed: "Télécharger {{name}}",
+		download: "Télécharger",
 	},
 	voiceModals: {
 		newPersona: "Nouveau persona vocal",

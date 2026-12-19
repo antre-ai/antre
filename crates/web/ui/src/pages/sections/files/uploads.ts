@@ -41,12 +41,17 @@ export async function uploadFiles(
 }
 
 /** Creates the folders, parents first. One that is already there is not a failure. */
-export async function createFolders(directories: UploadDirectory[], destination: string): Promise<UploadFailure[]> {
+export async function createFolders(
+	directories: UploadDirectory[],
+	destination: string,
+	signal: AbortSignal,
+): Promise<UploadFailure[]> {
 	const failures: UploadFailure[] = [];
 	const ordered = directories
 		.slice()
 		.sort((left, right) => left.relativePath.split("/").length - right.relativePath.split("/").length);
 	for (const { relativePath } of ordered) {
+		if (signal.aborted) break;
 		try {
 			await createDirectory(joinPath(destination, relativePath));
 		} catch (error) {

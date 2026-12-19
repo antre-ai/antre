@@ -238,8 +238,6 @@ export default {
 	// ── Voice section ────────────────────────────────────────
 	voice: {
 		title: "語音",
-		fromEnv: "（來自環境變數）",
-		fromLlmProvider: "（來自 LLM 供應商）",
 		keyFromEnv: "API 金鑰來自環境變數",
 		keyFromLlmProvider: "與 LLM 供應商共用 API 金鑰",
 		localBadge: "本機",
@@ -263,8 +261,12 @@ export default {
 		loadingVoices: "正在載入 ElevenLabs 語音…",
 		pickVoice: "從您的帳號中挑選語音…",
 		voiceHint: "選填。語音的 ID 或名稱。",
+		accountVoiceHint: "選填。您帳號中的語音，或輸入任意語音的 ID。",
+		searchVoice: "搜尋語音或輸入其 ID",
 		modelFieldLabel: "模型",
 		pickModel: "挑選模型…",
+		searchModel: "搜尋模型或輸入其 ID",
+		useTyped: "使用「{{value}}」",
 		optional: "選填。",
 		languageCode: "語言碼",
 		languageCodePlaceholder: "zh-TW",
@@ -352,6 +354,7 @@ export default {
 		title: "壓縮",
 		description:
 			"長對話達到上限時如何摘要，或使用 /compact [模型] [說明]。預設由模型在背景提前寫好摘要，近期訊息逐字保留。",
+		loadFailed: "無法載入壓縮設定",
 		model: "壓縮模型",
 		modelHelp: "便宜快速的模型即可。代理可在「設定 → 代理」中設定自己的模型；之後使用備援供應商。",
 		sessionModel: "工作階段模型",
@@ -797,6 +800,7 @@ export default {
 		collisions: "檔案衝突",
 		willSkip: "將略過 {{count}} 個",
 		willOverwrite: "將覆寫 {{count}} 個",
+		alreadyHere: "已存在（{{count}}）",
 		overwriteTitle: "覆寫此伺服器上的資料？",
 		overwriteFiles_one: "{{count}} 個現有檔案將被取代。",
 		overwriteFiles_other: "{{count}} 個現有檔案將被取代。",
@@ -1058,6 +1062,7 @@ export default {
 		uploading_other: "正在上傳 {{count}} 個檔案…",
 		uploadComplete_one: "上傳完成：已上傳 {{count}} 個檔案。",
 		uploadComplete_other: "上傳完成：已上傳 {{count}} 個檔案。",
+		uploadStopped: "你離開了此頁面，上傳已中斷。共 {{total}} 個檔案，已上傳 {{sent}} 個。",
 		invalidName: "請輸入不含 / 和 \\ 的名稱。",
 		folderCreated: "已建立資料夾 {{name}}。",
 		replaceTitle: "取代 {{name}}？",
@@ -1103,6 +1108,7 @@ export default {
 		emptyTitle: "此資料夾是空的",
 		emptyHint: "請上傳檔案或將檔案拖放到此處。",
 		downloadNamed: "下載 {{name}}",
+		download: "下載",
 	},
 	voiceModals: {
 		newPersona: "新增語音角色",

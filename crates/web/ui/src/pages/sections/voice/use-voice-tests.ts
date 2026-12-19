@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import * as gon from "../../../gon";
 import { t } from "../../../i18n";
 import * as S from "../../../state";
@@ -34,6 +34,10 @@ function micErrorText(err: { name?: string; message?: string }): string {
 export function testPhrase(assistantName?: string): Promise<string> {
 	const identity = gon.get("identity") as { user_name?: string; name?: string } | undefined;
 	return fetchPhrase("settings", identity?.user_name || "friend", assistantName || identity?.name || "Antre");
+}
+
+function closeMicrophone(stream: MediaStream): void {
+	for (const track of stream.getTracks()) track.stop();
 }
 
 /** Plays the answer of a speech call. Resolves once the sound has started, and fails with the reason otherwise. */
@@ -107,14 +111,38 @@ export function useVoiceTests(): VoiceTests {
 	const [testing, setTesting] = useState<VoiceTesting | null>(null);
 	const [results, setResults] = useState<Record<string, VoiceTestResult>>({});
 	const recorder = useRef<MediaRecorder | null>(null);
+	/** The test on screen: an older one that ends later must not touch it. */
+	const lastRun = useRef(0);
 
-	function finish(providerId: string, result: VoiceTestResult): void {
-		setResults((previous) => ({ ...previous, [providerId]: result }));
-		setTesting(null);
+	/** Gives up the recording under way: without this the microphone stays open. */
+	function dropRecording(): void {
+		const running = recorder.current;
+		if (!running) return;
+		recorder.current = null;
+		running.onstop = null;
+		if (running.state !== "inactive") running.stop();
+		closeMicrophone(running.stream);
 	}
 
-	async function record(providerId: string): Promise<void> {
+	useEffect(
+		() => () => {
+			lastRun.current += 1;
+			dropRecording();
+		},
+		[],
+	);
+
+	function finish(thisRun: number, providerId: string, result: VoiceTestResult): void {
+		setResults((previous) => ({ ...previous, [providerId]: result }));
+		if (thisRun === lastRun.current) setTesting(null);
+	}
+
+	async function record(thisRun: number, providerId: string): Promise<void> {
 		const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+		if (thisRun !== lastRun.current) {
+			closeMicrophone(stream);
+			return;
+		}
 		const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
 		const started = new MediaRecorder(stream, { mimeType });
 		const chunks: Blob[] = [];
@@ -123,9 +151,13 @@ export function useVoiceTests(): VoiceTests {
 		};
 		started.onstop = async () => {
 			recorder.current = null;
-			for (const track of stream.getTracks()) track.stop();
+			closeMicrophone(stream);
 			setTesting({ id: providerId, type: "stt", phase: "transcribing" });
-			finish(providerId, await transcribe(providerId, new Blob(chunks, { type: started.mimeType || mimeType })));
+			finish(
+				thisRun,
+				providerId,
+				await transcribe(providerId, new Blob(chunks, { type: started.mimeType || mimeType })),
+			);
 		};
 		started.start();
 		recorder.current = started;
@@ -137,17 +169,20 @@ export function useVoiceTests(): VoiceTests {
 			recorder.current?.stop();
 			return;
 		}
+		lastRun.current += 1;
+		const thisRun = lastRun.current;
+		dropRecording();
 		setTesting({ id: providerId, type, phase: "testing" });
 		setResults(({ [providerId]: _previous, ...others }) => others);
 		if (type === "tts") {
-			finish(providerId, await speak(providerId));
+			finish(thisRun, providerId, await speak(providerId));
 			return;
 		}
 		try {
-			await record(providerId);
+			await record(thisRun, providerId);
 		} catch (err) {
 			showToast(micErrorText(err as { name?: string; message?: string }), "error");
-			setTesting(null);
+			if (thisRun === lastRun.current) setTesting(null);
 		}
 	}
 

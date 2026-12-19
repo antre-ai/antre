@@ -147,12 +147,16 @@ test.describe("Settings > Phone", () => {
 
 	test("asks for both credentials, and for a yes before it removes them", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		let available = true;
 		const calls = await mockRpc(page, {
 			"phone.providers.all": () => ({
 				ok: true,
-				payload: { providers: [{ ...providers[0], available: true }, providers[1]] },
+				payload: { providers: [{ ...providers[0], available }, providers[1]] },
 			}),
-			"phone.config.remove_key": () => ({ ok: true, payload: { ok: true } }),
+			"phone.config.remove_key": () => {
+				available = false;
+				return { ok: true, payload: { ok: true } };
+			},
 		});
 		await navigateAndWait(page, "/settings/phone");
 
@@ -174,6 +178,9 @@ test.describe("Settings > Phone", () => {
 		await remove.click();
 		await question.getByRole("button", { name: "Remove credentials", exact: true }).click();
 		await expect.poll(() => paramsOf(calls, "phone.config.remove_key")).toEqual([{ provider: "twilio" }]);
+		// The button that was pressed is gone: the keyboard goes on from the same row.
+		await expect(remove).toHaveCount(0);
+		await expect(twilioRow.getByRole("button", { name: "Set up credentials", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 });

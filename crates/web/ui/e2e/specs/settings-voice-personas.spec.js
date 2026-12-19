@@ -155,6 +155,35 @@ test.describe("Settings > Voice > Personas", () => {
 		await expect(dialog.getByRole("alert")).toBeInViewport();
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("keeps what is typed when the connection comes back and the list is refused", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let broken = false;
+		const requests = await mockRpc(page, {
+			"voice.personas.list": () =>
+				broken ? refused("database is locked") : { ok: true, payload: { personas: [ALFRED], active: "alfred" } },
+		});
+		await openPersonas(page);
+		await page.getByRole("button", { name: "Add persona", exact: true }).click();
+		const name = page.getByRole("dialog", { name: "New voice persona" }).getByLabel("Display name", { exact: true });
+		await name.fill("Sally");
+
+		broken = true;
+		const reads = paramsOf(requests, "voice.personas.list").length;
+		await page.evaluate(() => window.__antre_modules.state.ws.close());
+		await expect.poll(() => paramsOf(requests, "voice.personas.list").length).toBeGreaterThan(reads);
+		const alert = page.getByRole("alert").filter({ hasText: "Failed to load the voice personas" });
+		await expect(alert).toHaveCount(1);
+		await expect(name).toHaveValue("Sally");
+
+		await page.keyboard.press("Escape");
+		await expect(personaRow(page)).toBeVisible();
+		broken = false;
+		await alert.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(alert).toHaveCount(0);
+		await expect(personaRow(page)).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
 });
 
 test.describe("Settings > Voice > Input", () => {

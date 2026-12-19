@@ -128,8 +128,9 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 		wasEditing.current = editing;
 	}, [editing]);
 
-	function stopEditing(): void {
-		setEditing(false);
+	/** The refusal of a deletion is not about the new value, nor the other way round. */
+	function edit(open: boolean): void {
+		setEditing(open);
 		setValue("");
 		setError(null);
 	}
@@ -142,7 +143,7 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 		setBusy(false);
 		setError(refused);
 		if (refused) return;
-		stopEditing();
+		edit(false);
 		showToast(t("settings:environment.variableUpdated", { name: envVar.key }), "success");
 		await onChanged();
 	}
@@ -188,7 +189,7 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 				editing ? null : (
 					<>
 						<span ref={updateRef} className="contents">
-							<Button size="sm" onClick={() => setEditing(true)}>
+							<Button size="sm" onClick={() => edit(true)}>
 								{t("common:actions.update")}
 							</Button>
 						</span>
@@ -211,7 +212,7 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 						error={error}
 					/>
 					<Actions className="md:mt-6">
-						<Button onClick={stopEditing}>{t("common:actions.cancel")}</Button>
+						<Button onClick={() => edit(false)}>{t("common:actions.cancel")}</Button>
 						<Button type="submit" variant="primary" busy={busy}>
 							{busy ? t("common:actions.saving") : t("common:actions.save")}
 						</Button>

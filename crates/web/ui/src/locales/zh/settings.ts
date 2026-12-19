@@ -237,8 +237,6 @@ export default {
 	// ── Voice section ────────────────────────────────────────
 	voice: {
 		title: "语音",
-		fromEnv: "（来自环境变量）",
-		fromLlmProvider: "（来自 LLM 供应商）",
 		keyFromEnv: "API 密钥来自环境变量",
 		keyFromLlmProvider: "与 LLM 提供商共用 API 密钥",
 		localBadge: "本地",
@@ -262,8 +260,12 @@ export default {
 		loadingVoices: "正在加载 ElevenLabs 语音…",
 		pickVoice: "从你的账户中选择一个语音…",
 		voiceHint: "可选。语音的 ID 或名称。",
+		accountVoiceHint: "可选。你账户中的语音，或输入任意语音的 ID。",
+		searchVoice: "搜索语音或输入其 ID",
 		modelFieldLabel: "模型",
 		pickModel: "选择一个模型…",
+		searchModel: "搜索模型或输入其 ID",
+		useTyped: "使用“{{value}}”",
 		optional: "可选。",
 		languageCode: "语言代码",
 		languageCodePlaceholder: "zh-CN",
@@ -351,6 +353,7 @@ export default {
 		title: "压缩",
 		description:
 			"长对话达到上限时如何总结，或使用 /compact [模型] [说明]。默认由模型在后台提前写好摘要，近期消息逐字保留。",
+		loadFailed: "无法加载压缩设置",
 		model: "压缩模型",
 		modelHelp: "便宜快速的模型即可。智能体可在“设置 → 智能体”中设置自己的模型；之后使用故障转移提供方。",
 		sessionModel: "会话模型",
@@ -794,6 +797,7 @@ export default {
 		collisions: "文件冲突",
 		willSkip: "将跳过 {{count}} 个",
 		willOverwrite: "将覆盖 {{count}} 个",
+		alreadyHere: "已存在（{{count}}）",
 		overwriteTitle: "覆盖此服务器上的数据？",
 		overwriteFiles_one: "{{count}} 个现有文件将被替换。",
 		overwriteFiles_other: "{{count}} 个现有文件将被替换。",
@@ -1055,6 +1059,7 @@ export default {
 		uploading_other: "正在上传 {{count}} 个文件…",
 		uploadComplete_one: "上传完成：已上传 {{count}} 个文件。",
 		uploadComplete_other: "上传完成：已上传 {{count}} 个文件。",
+		uploadStopped: "你离开了此页面，上传已中断。共 {{total}} 个文件，已上传 {{sent}} 个。",
 		invalidName: "请输入不含 / 和 \\ 的名称。",
 		folderCreated: "已创建文件夹 {{name}}。",
 		replaceTitle: "替换 {{name}}？",
@@ -1100,6 +1105,7 @@ export default {
 		emptyTitle: "此文件夹为空",
 		emptyHint: "请上传文件或将文件拖放到此处。",
 		downloadNamed: "下载 {{name}}",
+		download: "下载",
 	},
 	voiceModals: {
 		newPersona: "新建语音角色",

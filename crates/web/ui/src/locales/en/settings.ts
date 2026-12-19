@@ -252,8 +252,6 @@ export default {
 	// ── Voice section ────────────────────────────────────────
 	voice: {
 		title: "Voice",
-		fromEnv: "(from env)",
-		fromLlmProvider: "(from LLM provider)",
 		keyFromEnv: "API key read from an environment variable",
 		keyFromLlmProvider: "API key shared with the LLM provider",
 		localBadge: "Local",
@@ -277,8 +275,12 @@ export default {
 		loadingVoices: "Loading ElevenLabs voices…",
 		pickVoice: "Pick a voice from your account…",
 		voiceHint: "Optional. The id or the name of a voice.",
+		accountVoiceHint: "Optional. A voice of your account, or any voice by its ID.",
+		searchVoice: "Search a voice or enter its ID",
 		modelFieldLabel: "Model",
 		pickModel: "Pick a model…",
+		searchModel: "Search a model or enter its ID",
+		useTyped: "Use “{{value}}”",
 		optional: "Optional.",
 		languageCode: "Language code",
 		languageCodePlaceholder: "en-US",
@@ -370,6 +372,7 @@ export default {
 		title: "Compaction",
 		description:
 			"How long conversations are summarized when they reach their limit, or with /compact [model] [instructions]. By default a model writes the summary ahead of time, in the background, and recent messages stay word for word.",
+		loadFailed: "Could not load the compaction settings",
 		model: "Compaction model",
 		modelHelp:
 			"A cheap, fast model is enough. Agents can set their own in Settings → Agents; failover providers follow.",
@@ -821,6 +824,7 @@ export default {
 		collisions: "File collisions",
 		willSkip: "{{count}} will be skipped",
 		willOverwrite: "{{count}} will be overwritten",
+		alreadyHere: "Already here ({{count}})",
 		overwriteTitle: "Overwrite the data of this server?",
 		overwriteFiles_one: "{{count}} file that is already here will be replaced.",
 		overwriteFiles_other: "{{count}} files that are already here will be replaced.",
@@ -1092,6 +1096,7 @@ export default {
 		uploading_other: "Uploading {{count}} files…",
 		uploadComplete_one: "Upload complete: {{count}} file uploaded.",
 		uploadComplete_other: "Upload complete: {{count}} files uploaded.",
+		uploadStopped: "Upload stopped because you left the page. Files uploaded: {{sent}} of {{total}}.",
 		invalidName: "Enter a name without / or \\.",
 		folderCreated: "Created folder {{name}}.",
 		replaceTitle: "Replace {{name}}?",
@@ -1137,6 +1142,7 @@ export default {
 		emptyTitle: "This folder is empty",
 		emptyHint: "Upload files or drop them here.",
 		downloadNamed: "Download {{name}}",
+		download: "Download",
 	},
 	voiceModals: {
 		newPersona: "New voice persona",

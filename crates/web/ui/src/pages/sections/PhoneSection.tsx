@@ -28,6 +28,7 @@ import { serverText } from "../../server-text";
 import { connected } from "../../signals";
 import { showToast } from "../../ui";
 import { type RpcResponse, refusalText } from "./_shared";
+import { focusRow } from "./focus-row";
 import { SettingsSectionPage } from "./SettingsSectionPage";
 
 export function PhoneSection(): VNode {
@@ -38,9 +39,9 @@ export function PhoneSection(): VNode {
 	const [error, setError] = useState<string | null>(null);
 	const [configuring, setConfiguring] = useState<PhoneProviderData | null>(null);
 
-	function fetchStatus(silent?: boolean): void {
+	function fetchStatus(silent?: boolean): Promise<void> {
 		if (!silent) setLoading(true);
-		fetchPhoneProviders()
+		return fetchPhoneProviders()
 			.then((r: unknown) => {
 				const res = r as RpcResponse;
 				if (res?.ok) {
@@ -58,29 +59,30 @@ export function PhoneSection(): VNode {
 	}
 
 	useEffect(() => {
-		if (connected.value) fetchStatus();
+		if (connected.value) void fetchStatus();
 	}, [connected.value]);
 
 	/** Runs one action on a provider: a toast when it worked, a message on the page when it did not. */
-	function runOnProvider(provider: PhoneProviderData, request: Promise<unknown>, done: string, failed: string): void {
+	async function runOnProvider(
+		provider: PhoneProviderData,
+		request: Promise<unknown>,
+		done: string,
+		failed: string,
+	): Promise<void> {
 		setError(null);
 		setSaving(provider.id);
-		request
-			.then((r: unknown) => {
-				const res = r as RpcResponse;
-				if (res?.ok) {
-					showToast(done, "success");
-					fetchStatus(true);
-				} else {
-					setError(refusalText(res, failed));
-				}
-			})
-			.catch((e: Error) => setError(e.message))
-			.finally(() => setSaving(null));
+		const res = (await request.catch(() => null)) as RpcResponse | null;
+		setSaving(null);
+		if (!res?.ok) {
+			setError(refusalText(res, failed));
+			return;
+		}
+		showToast(done, "success");
+		await fetchStatus(true);
 	}
 
 	function onToggle(provider: PhoneProviderData, enabled: boolean): void {
-		runOnProvider(
+		void runOnProvider(
 			provider,
 			togglePhoneProvider(provider.id, enabled),
 			t(enabled ? "settings:voice.providerEnabled" : "settings:voice.providerDisabled", { name: provider.name }),
@@ -88,7 +90,7 @@ export function PhoneSection(): VNode {
 		);
 	}
 
-	async function onRemoveKey(provider: PhoneProviderData): Promise<void> {
+	async function onRemoveKey(provider: PhoneProviderData, row: Element | null): Promise<void> {
 		const answer = await confirmAction({
 			title: t("settings:phone.removeTitle", { name: provider.name }),
 			text: t("settings:phone.removeText", { name: provider.name }),
@@ -96,11 +98,13 @@ export function PhoneSection(): VNode {
 			tone: "danger",
 		});
 		if (!answer) return;
-		runOnProvider(
-			provider,
-			removePhoneKey(provider.id),
-			t("settings:phone.credentialsRemoved", { name: provider.name }),
-			t("common:errors.removeKeyFailed"),
+		await focusRow(row, () =>
+			runOnProvider(
+				provider,
+				removePhoneKey(provider.id),
+				t("settings:phone.credentialsRemoved", { name: provider.name }),
+				t("common:errors.removeKeyFailed"),
+			),
 		);
 	}
 
@@ -114,7 +118,7 @@ export function PhoneSection(): VNode {
 				<Notice
 					tone="error"
 					actions={
-						<Button size="sm" onClick={() => fetchStatus()}>
+						<Button size="sm" onClick={() => void fetchStatus()}>
 							{t("common:actions.retry")}
 						</Button>
 					}
@@ -133,7 +137,7 @@ export function PhoneSection(): VNode {
 							saving={saving === provider.id}
 							onToggle={(enabled) => onToggle(provider, enabled)}
 							onConfigure={() => setConfiguring(provider)}
-							onRemoveKey={() => onRemoveKey(provider)}
+							onRemoveKey={(row) => void onRemoveKey(provider, row)}
 						/>
 					))}
 				</List>
@@ -147,7 +151,7 @@ export function PhoneSection(): VNode {
 					onSaved={() => {
 						setConfiguring(null);
 						showToast(t("settings:phone.saved", { name: configuring.name }), "success");
-						fetchStatus(true);
+						void fetchStatus(true);
 					}}
 				/>
 			) : null}
@@ -162,7 +166,7 @@ interface PhoneProviderRowProps {
 	saving: boolean;
 	onToggle: (enabled: boolean) => void;
 	onConfigure: () => void;
-	onRemoveKey: () => void;
+	onRemoveKey: (row: Element | null) => void;
 }
 
 function PhoneProviderRow({ provider, saving, onToggle, onConfigure, onRemoveKey }: PhoneProviderRowProps): VNode {
@@ -198,7 +202,7 @@ function PhoneProviderRow({ provider, saving, onToggle, onConfigure, onRemoveKey
 								tone="danger"
 								label={t("common:actions.remove")}
 								disabled={saving}
-								onClick={onRemoveKey}
+								onClick={(event) => onRemoveKey((event.currentTarget as HTMLElement).closest("li"))}
 							/>
 							<Switch label={provider.name} hideLabel checked={!!provider.enabled} busy={saving} onChange={onToggle} />
 						</>

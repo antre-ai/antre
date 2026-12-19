@@ -78,6 +78,33 @@ test.describe("Settings > Memory page", () => {
 		expect(paramsOf(calls, "memory.config.get").length).toBeGreaterThan(1);
 	});
 
+	test("says in French that the compaction settings could not be read, and tries again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		let refused = true;
+		await mockRpc(page, {
+			"memory.compaction.get": () =>
+				refused
+					? { ok: false, error: { code: "INTERNAL", message: "config is locked" } }
+					: { ok: true, payload: { model: "", account: "", instructions: "Garde les dates", maxContextTokens: 1000 } },
+		});
+		await navigateAndWait(page, "/settings/memory");
+
+		const section = page.getByTestId("compaction-settings");
+		const alert = section.getByRole("alert");
+		await expect(alert).toContainText("Impossible de charger les réglages de compactage");
+		await expect(alert).toContainText("config is locked");
+		await expect(section.getByRole("textbox")).toHaveCount(0);
+
+		refused = false;
+		await alert.getByRole("button", { name: "Réessayer", exact: true }).click();
+		await expect(alert).toHaveCount(0);
+		await expect(section.getByRole("textbox", { name: "Instructions par défaut", exact: true })).toHaveValue(
+			"Garde les dates",
+		);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("names the engine in use as its choice does, and says when search is by keywords only", async ({ page }) => {
 		await mockRpc(page, {
 			"memory.status": () => ({

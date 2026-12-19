@@ -4,9 +4,10 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { AccountSelect } from "../../components/AccountSelect";
 import { compactionModelOptions } from "../../components/compaction-model-options";
+import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { TextField } from "../../components/ui/Input";
-import { FormMessage } from "../../components/ui/Notice";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
 import { SelectField } from "../../components/ui/Select";
@@ -32,19 +33,28 @@ export function CompactionSettings(): VNode {
 	const [ceiling, setCeiling] = useState("");
 	const [ceilingError, setCeilingError] = useState<string | null>(null);
 	const [loaded, setLoaded] = useState(false);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const save = useSaveState();
 
 	const isConnected = connected.value;
+
+	async function load(): Promise<void> {
+		setLoadError(null);
+		const res = await sendRpc<CompactionSettingsPayload>("memory.compaction.get", {});
+		if (!(res?.ok && res.payload)) {
+			// A read that ends with the connection is made again by the next one.
+			if (connected.value) setLoadError(refusalText(res, t("settings:compaction.loadFailed")));
+			return;
+		}
+		setModel(res.payload.model || "");
+		setAccount(res.payload.account || "");
+		setInstructions(res.payload.instructions || "");
+		setCeiling(String(res.payload.maxContextTokens));
+		setLoaded(true);
+	}
+
 	useEffect(() => {
-		if (!isConnected || loaded) return;
-		sendRpc<CompactionSettingsPayload>("memory.compaction.get", {}).then((res) => {
-			if (!(res?.ok && res.payload)) return;
-			setModel(res.payload.model || "");
-			setAccount(res.payload.account || "");
-			setInstructions(res.payload.instructions || "");
-			setCeiling(String(res.payload.maxContextTokens));
-			setLoaded(true);
-		});
+		if (isConnected && !loaded) void load();
 	}, [isConnected, loaded]);
 
 	const options = compactionModelOptions(t("settings:compaction.sessionModel"), model);
@@ -72,58 +82,71 @@ export function CompactionSettings(): VNode {
 			hint={t("settings:compaction.description")}
 			data-testid="compaction-settings"
 		>
-			<form className="flex min-w-0 flex-col gap-4" onSubmit={onSubmit}>
-				<SelectField
-					id="compactionModel"
-					label={t("settings:compaction.model")}
-					value={model}
-					onChange={(next) => {
-						setModel(next);
-						setAccount(keepAccount(model, next, account));
-					}}
-					options={options}
-					hint={t("settings:compaction.modelHelp")}
-					disabled={!loaded}
-				/>
-				<AccountSelect
-					id="compactionAccount"
-					model={model}
-					value={account}
-					onChange={setAccount}
-					valueKind="slug"
-					disabled={!loaded}
-				/>
-				<TextAreaField
-					id="compactionInstructions"
-					label={t("settings:compaction.instructions")}
-					value={instructions}
-					onInput={setInstructions}
-					rows={3}
-					placeholder={t("settings:compaction.instructionsPlaceholder")}
-					hint={t("settings:compaction.instructionsHelp")}
-					disabled={!loaded}
-				/>
-				<TextField
-					id="compactionCeiling"
-					label={t("settings:compaction.ceiling")}
-					type="number"
-					value={ceiling}
-					onInput={setCeiling}
-					hint={t("settings:compaction.ceilingHelp")}
-					error={ceilingError}
-					disabled={!loaded}
-				/>
-				<Actions>
-					<SaveButton
-						saving={save.saving}
-						saved={save.saved}
-						type="submit"
+			{loadError ? (
+				<Notice
+					tone="error"
+					actions={
+						<Button size="sm" onClick={() => void load()}>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{loadError}
+				</Notice>
+			) : (
+				<form className="flex min-w-0 flex-col gap-4" onSubmit={onSubmit}>
+					<SelectField
+						id="compactionModel"
+						label={t("settings:compaction.model")}
+						value={model}
+						onChange={(next) => {
+							setModel(next);
+							setAccount(keepAccount(model, next, account));
+						}}
+						options={options}
+						hint={t("settings:compaction.modelHelp")}
 						disabled={!loaded}
-						label={t("settings:compaction.save")}
 					/>
-					<FormMessage error={save.error} />
-				</Actions>
-			</form>
+					<AccountSelect
+						id="compactionAccount"
+						model={model}
+						value={account}
+						onChange={setAccount}
+						valueKind="slug"
+						disabled={!loaded}
+					/>
+					<TextAreaField
+						id="compactionInstructions"
+						label={t("settings:compaction.instructions")}
+						value={instructions}
+						onInput={setInstructions}
+						rows={3}
+						placeholder={t("settings:compaction.instructionsPlaceholder")}
+						hint={t("settings:compaction.instructionsHelp")}
+						disabled={!loaded}
+					/>
+					<TextField
+						id="compactionCeiling"
+						label={t("settings:compaction.ceiling")}
+						type="number"
+						value={ceiling}
+						onInput={setCeiling}
+						hint={t("settings:compaction.ceilingHelp")}
+						error={ceilingError}
+						disabled={!loaded}
+					/>
+					<Actions>
+						<SaveButton
+							saving={save.saving}
+							saved={save.saved}
+							type="submit"
+							disabled={!loaded}
+							label={t("settings:compaction.save")}
+						/>
+						<FormMessage error={save.error} />
+					</Actions>
+				</form>
+			)}
 		</Section>
 	);
 }

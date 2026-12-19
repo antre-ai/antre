@@ -53,8 +53,10 @@ interface ImportFailure {
 	reason: string;
 }
 
-function countActions(items: ImportedItem[], action: string): number {
-	return items.filter((item) => item.action === action).length;
+/** What is already on this server among the files of the archive, and what would happen to it. */
+function collisionsOf(preview: ImportPreview): { skipped: ImportedItem[]; overwritten: ImportedItem[] } {
+	const having = (action: string): ImportedItem[] => preview.skipped.filter((item) => item.action === action);
+	return { skipped: having("would skip (exists)"), overwritten: having("would overwrite") };
 }
 
 export function AntreDataSection(): VNode {
@@ -202,7 +204,7 @@ function ImportDataSection(): VNode {
 	async function confirmOverwrite(previewed: ImportPreview): Promise<boolean> {
 		const { inventory } = previewed.manifest;
 		const databases = inventory.has_antre_db || inventory.has_memory_db;
-		const count = countActions(previewed.skipped, "would overwrite");
+		const count = collisionsOf(previewed).overwritten.length;
 		if (conflict !== "overwrite" || !(databases || count)) return true;
 		const answer = await confirmAction({
 			title: t("settings:data.overwriteTitle"),
@@ -295,14 +297,13 @@ interface PreviewCardProps {
 }
 
 function PreviewCard({ preview, onApply, applying }: PreviewCardProps): VNode {
-	const { manifest, skipped, warnings } = preview;
+	const { manifest, warnings } = preview;
 	const { inventory } = manifest;
-	const files = skipped.filter((item) => item.category === "files");
-	const filesSkipped = countActions(files, "would skip (exists)");
-	const filesOverwritten = countActions(files, "would overwrite");
+	const { skipped, overwritten } = collisionsOf(preview);
+	const already = [...skipped, ...overwritten];
 	const collisions = [
-		filesSkipped > 0 ? t("settings:data.willSkip", { count: filesSkipped }) : null,
-		filesOverwritten > 0 ? t("settings:data.willOverwrite", { count: filesOverwritten }) : null,
+		skipped.length > 0 ? t("settings:data.willSkip", { count: skipped.length }) : null,
+		overwritten.length > 0 ? t("settings:data.willOverwrite", { count: overwritten.length }) : null,
 	].filter((value): value is string => value !== null);
 	const yesNo = (value: boolean): string => t(value ? "common:status.yes" : "common:status.no");
 	return (
@@ -337,6 +338,7 @@ function PreviewCard({ preview, onApply, applying }: PreviewCardProps): VNode {
 						...(collisions.length > 0 ? [{ label: t("settings:data.collisions"), value: collisions.join(", ") }] : []),
 					]}
 				/>
+				<ItemList label={t("settings:data.alreadyHere", { count: already.length })} items={already} />
 				<Warnings warnings={warnings} />
 			</div>
 		</Card>
@@ -354,18 +356,24 @@ function actionText(action: string): string {
 	return serverText(`settings:data.actions.${action.split(" (")[0]}`, action);
 }
 
-function ImportedItems({ label, items }: { label: string; items: ImportedItem[] }): VNode | null {
+interface ItemListProps {
+	label: string;
+	items: ImportedItem[];
+	/** Says what was done with each item, when the label does not. */
+	showAction?: boolean;
+}
+
+function ItemList({ label, items, showAction }: ItemListProps): VNode | null {
 	if (items.length === 0) return null;
 	return (
 		<Disclosure label={label}>
-			<ul className="m-0 list-disc pl-4 text-xs">
+			<ul className="m-0 max-h-60 list-disc overflow-y-auto pl-4 text-xs">
 				{items.map((item) => (
 					<li key={`${item.category}-${item.path}`}>
 						<span className="font-code">{item.path}</span>{" "}
 						<span className="text-ink-muted">
 							{serverText(`settings:data.categories.${item.category}`, item.category)}
-							{" · "}
-							{actionText(item.action)}
+							{showAction ? ` · ${actionText(item.action)}` : null}
 						</span>
 					</li>
 				))}
@@ -380,8 +388,8 @@ function ImportResult({ result }: { result: ImportPreview }): VNode {
 		<>
 			<Notice tone="ok" title={t("settings:data.complete")}>
 				{t("settings:data.summary", { imported: imported.length, skipped: skipped.length })}
-				<ImportedItems label={t("settings:data.importedCount", { count: imported.length })} items={imported} />
-				<ImportedItems label={t("settings:data.skippedCount", { count: skipped.length })} items={skipped} />
+				<ItemList label={t("settings:data.importedCount", { count: imported.length })} items={imported} showAction />
+				<ItemList label={t("settings:data.skippedCount", { count: skipped.length })} items={skipped} showAction />
 			</Notice>
 			<Warnings warnings={warnings} />
 		</>

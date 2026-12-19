@@ -1,5 +1,6 @@
 import { localizedApiErrorMessage } from "../../../helpers";
 import { t } from "../../../i18n";
+import { parentPath } from "./paths";
 
 export type FileEntryKind = "file" | "directory" | "other";
 
@@ -68,6 +69,16 @@ export async function listEntries(path: string, signal?: AbortSignal): Promise<F
 	});
 	await requireOk(response, t("settings:files.loadFailed"));
 	return (await response.json()) as FileEntriesResponse;
+}
+
+/** What has this path, or null when nothing has. Some servers do not tell "Docs" from "docs". */
+export async function kindAt(path: string): Promise<FileEntryKind | null> {
+	const { entries } = await listEntries(parentPath(path));
+	const name = path.split("/").pop() ?? "";
+	const found =
+		entries.find((entry) => entry.name === name) ??
+		entries.find((entry) => entry.name.localeCompare(name, undefined, { sensitivity: "accent" }) === 0);
+	return found?.kind ?? null;
 }
 
 export async function uploadFile(path: string, file: File, overwrite = false, signal?: AbortSignal): Promise<void> {

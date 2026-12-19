@@ -597,4 +597,98 @@ test.describe("Settings > Files", () => {
 		await expect(page.getByTestId("toast").filter({ hasText: "1 file uploaded" })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("says in French that a folder has the name, when only a file could be replaced", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		const overwrites = [];
+		await mockFileRoutes(page, async (route, request) => {
+			if (request.method() === "GET") {
+				await fulfillEntries(route, "", [entry("Docs", "directory"), entry("a.txt", "file"), entry("b.txt", "file")]);
+				return true;
+			}
+			const { overwrite } = request.postDataJSON();
+			overwrites.push(overwrite);
+			if (overwrite) await route.fulfill({ status: 204, body: "" });
+			else await route.fulfill(refusal(409, "FILES_CONFLICT", "destination already exists"));
+			return true;
+		});
+		await navigateAndWait(page, "/settings/files");
+		await page.getByRole("button", { name: "Actions sur a.txt", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Renommer", exact: true }).click();
+		const dialog = page.getByRole("dialog");
+		const name = dialog.getByRole("textbox");
+		const rename = dialog.getByRole("button", { name: "Renommer", exact: true });
+		// The disk of a Mac takes "docs" and "Docs" for the same name.
+		await name.fill("docs");
+		await rename.click();
+		await expect(dialog.getByText("Un élément porte déjà ce nom à cet endroit.", { exact: true })).toBeVisible();
+		await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+		await name.fill("b.txt");
+		await rename.click();
+		await page.getByRole("alertdialog").getByRole("button", { name: "Remplacer", exact: true }).click();
+		await expect(dialog).toHaveCount(0);
+		expect(overwrites).toEqual([false, false, true]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("says that leaving the page stopped the upload", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const uploads = [];
+		await mockFileRoutes(page, async (route, request) => {
+			if (request.method() === "GET") {
+				await fulfillEntries(route, "", []);
+				return true;
+			}
+			const path = filePathHeader(request);
+			uploads.push(path);
+			// The others are still on their way when the page is left.
+			if (path === "a.txt") await route.fulfill({ status: 204, body: "" });
+			return true;
+		});
+		await openFiles(page);
+		const names = ["a.txt", "b.txt", "c.txt", "d.txt"];
+		const uploaded = page.waitForResponse((response) => response.request().method() === "PUT");
+		await page
+			.getByLabel("Choose files to upload")
+			.setInputFiles(names.map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("new") })));
+		await uploaded;
+		await expect.poll(() => uploads.length).toBeGreaterThan(1);
+		await page.getByRole("button", { name: "User profile", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/profile$/);
+
+		const toasts = page.getByTestId("toast");
+		await expect(toasts.filter({ hasText: "Files uploaded: 1 of 4." })).toBeVisible();
+		await expect(toasts.filter({ hasText: "Upload complete" })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("keeps the actions of a file on one line while the table is narrow", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockFileRoutes(page, async (route, request) => {
+			if (request.method() !== "GET") return false;
+			await fulfillEntries(route, "", [
+				entry("pictures", "directory", { modifiedAt: "2025-02-01T10:00:00Z" }),
+				entry("notes.txt", "file", { sizeBytes: 12_000, modifiedAt: "2025-02-01T10:00:00Z" }),
+			]);
+			return true;
+		});
+		await openFiles(page);
+		const heights = () =>
+			page
+				.getByRole("region", { name: "Files table" })
+				.locator("tbody tr")
+				.evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
+		for (const width of [820, 1024, 1100, 1280]) {
+			await page.setViewportSize({ width, height: 800 });
+			await expect
+				.poll(async () => {
+					const [folder, file] = await heights();
+					return file - folder;
+				})
+				.toBe(0);
+		}
+		expect(pageErrors).toEqual([]);
+	});
 });
