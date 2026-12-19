@@ -3,6 +3,7 @@
 // Every registered pane, plus the design canvas, which keeps its own pane
 // beside the chat (opening it hides the dock).
 
+import type { IconName } from "../../../components/ui/Icon";
 import { t } from "../../../i18n";
 import { paneOpen as canvasOpen, togglePane as toggleCanvasPane } from "../canvas/store";
 import { shortcutText } from "../shortcut-keys";
@@ -11,10 +12,7 @@ import { dockState, openPane, paneList } from "./store";
 export interface PaneChoice {
 	id: string;
 	title: string;
-	/** Icon class from the `an-i-*` set. */
-	icon: string;
-	/** Icon class from the `icon-*` mask set, for menus. */
-	menuIcon?: string;
+	icon: IconName;
 	shortcut?: string;
 	/** Already a tab of this dock (or, for the canvas, already shown). */
 	isOpen: boolean;
@@ -30,7 +28,6 @@ export function paneChoices(): PaneChoice[] {
 		id: pane.id,
 		title: pane.title(),
 		icon: pane.icon,
-		menuIcon: pane.menuIcon,
 		shortcut: pane.shortcutDigit ? shortcutText(`pane-${pane.shortcutDigit}`) : undefined,
 		isOpen: open.includes(pane.id),
 		select: () => openPane(pane.id),
@@ -38,8 +35,7 @@ export function paneChoices(): PaneChoice[] {
 	const canvas: PaneChoice = {
 		id: CANVAS_CHOICE,
 		title: t("panes:canvas"),
-		icon: "an-i-palette",
-		menuIcon: "icon-palette",
+		icon: "palette",
 		isOpen: canvasOpen.value,
 		select: () => {
 			if (!canvasOpen.peek()) toggleCanvasPane();

@@ -60,7 +60,7 @@ async function answerRpc(page, method, payload) {
 
 async function openGit(page) {
 	await openPaneFromMenu(page, "Changes");
-	await dock(page).getByRole("button", { name: "Git", exact: true }).click();
+	await dock(page).getByRole("radio", { name: "Git", exact: true }).click();
 	await expect(page.getByTestId("git-view")).toBeVisible();
 }
 
@@ -127,6 +127,49 @@ test.describe("Session git workflow", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("keeps the keyboard in place when a file or a hunk leaves its list", async ({ page }) => {
+		origin = initRepository(project.directory, "antre/e2e");
+		const edited = LONG.replace("line 2\n", "line 2 edited\n").replace("line 28\n", "line 28 edited\n");
+		fs.writeFileSync(path.join(project.directory, "long.txt"), edited);
+		fs.writeFileSync(path.join(project.directory, "a.txt"), "a\n");
+		fs.writeFileSync(path.join(project.directory, "b.txt"), "b\n");
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		const unstaged = dock(page).getByRole("region", { name: "Changes", exact: true });
+		const staged = dock(page).getByRole("region", { name: "Staged", exact: true });
+
+		await unstaged.getByRole("button", { name: "Stage a.txt", exact: true }).press("Enter");
+		await expect(unstaged.getByRole("button", { name: "Stage b.txt", exact: true })).toBeFocused();
+
+		await unstaged.getByRole("button", { name: /^\w long\.txt$/ }).click();
+		const hunks = page.getByTestId("git-diff").getByRole("button", { name: /^Stage the hunk at line/ });
+		await hunks.first().press("Enter");
+		await expect(hunks).toHaveCount(1);
+		await expect(hunks).toBeFocused();
+
+		await unstaged.getByRole("button", { name: "Stage all", exact: true }).press("Enter");
+		await expect(unstaged).toHaveCount(0);
+		await expect(staged.getByRole("button", { name: /^\w a\.txt$/ })).toBeFocused();
+	});
+
+	test("cuts the long title of a hunk instead of widening the diff", async ({ page }) => {
+		const code = (body) => `function ${"long_name_".repeat(20)}() {\n${"\tstep();\n".repeat(8)}\t${body}\n}\n`;
+		const file = path.join(project.directory, "code.js");
+		fs.writeFileSync(file, code("before();"));
+		origin = initRepository(project.directory, "antre/e2e");
+		fs.writeFileSync(file, code("after();"));
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		await dock(page)
+			.getByRole("button", { name: /^\w code\.js$/ })
+			.click();
+		const title = page.getByTestId("git-diff").getByText(/^@@ .*long_name_/);
+		await expect(title).toBeVisible();
+		await expect(dock(page).getByRole("button", { name: /^Stage the hunk at line/ })).toBeInViewport({ ratio: 1 });
+	});
+
 	test("shows the content of a new file as added lines", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		origin = initRepository(project.directory, "antre/e2e");
@@ -140,7 +183,7 @@ test.describe("Session git workflow", () => {
 
 		await unstaged.getByRole("button", { name: /^\w added\.txt$/ }).click();
 		const diff = page.getByTestId("git-diff");
-		await expect(diff.locator(".side-diff__line--add")).toHaveText([/first$/, /second$/]);
+		await expect(diff.locator('[data-line="add"]')).toHaveText([/first$/, /second$/]);
 		await unstaged.getByRole("button", { name: /^\w empty\.txt$/ }).click();
 		await expect(dock(page).getByText("This file is empty.", { exact: true })).toBeVisible();
 		await unstaged.getByRole("button", { name: /^\w image\.bin$/ }).click();
@@ -199,6 +242,33 @@ test.describe("Session git workflow", () => {
 			"docs: expand the notes\n\nThey were too short.",
 		);
 		expect(git(project.directory, "log", "-1", "--format=%s").trim()).toBe("init");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("waits for a draft the agent takes a minute to write", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		origin = initRepository(project.directory, "antre/e2e");
+		fs.writeFileSync(path.join(project.directory, "notes.md"), "notes, longer\n");
+		git(project.directory, "add", "notes.md");
+		await page.reload();
+		await openChat(page);
+		await openGit(page);
+		await page.evaluate(() => {
+			const state = window.__antre_modules.state;
+			const originalSend = state.ws.send.bind(state.ws);
+			state.ws.send = (raw) => {
+				const parsed = JSON.parse(raw);
+				if (parsed?.method !== "git.draft") return originalSend(raw);
+				window.__answerDraft = (payload) => state.pending[parsed.id]?.({ ok: true, payload });
+			};
+		});
+		await page.clock.install();
+		await dock(page).getByRole("button", { name: "Draft with the agent", exact: true }).click();
+		await page.clock.fastForward(60_000);
+		await page.evaluate(() => window.__answerDraft({ title: "docs: expand the notes", body: "" }));
+		await expect(dock(page).getByRole("textbox", { name: "Commit message", exact: true })).toHaveValue(
+			"docs: expand the notes",
+		);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -281,8 +351,8 @@ test.describe("Session git workflow", () => {
 			unavailable: null,
 		});
 		// Switching views remounts the panel, which reloads the pull request.
-		await dock(page).getByRole("button", { name: "Agent edits", exact: true }).click();
-		await dock(page).getByRole("button", { name: "Git", exact: true }).click();
+		await dock(page).getByRole("radio", { name: "Agent edits", exact: true }).click();
+		await dock(page).getByRole("radio", { name: "Git", exact: true }).click();
 
 		await expect(panel.getByRole("link", { name: "#42 feat: e2e", exact: true })).toHaveAttribute(
 			"href",
@@ -332,8 +402,8 @@ test.describe("Session git workflow", () => {
 		const held = () => page.evaluate(() => window.__held.length);
 		await openGit(page);
 		await expect.poll(held).toBe(1);
-		await dock(page).getByRole("button", { name: "Agent edits", exact: true }).click();
-		await dock(page).getByRole("button", { name: "Git", exact: true }).click();
+		await dock(page).getByRole("radio", { name: "Agent edits", exact: true }).click();
+		await dock(page).getByRole("radio", { name: "Git", exact: true }).click();
 		await expect.poll(held).toBe(2);
 
 		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
@@ -431,8 +501,8 @@ test.describe("Session git workflow", () => {
 				originalSend(raw);
 			};
 		});
-		await dock(page).getByRole("button", { name: "Agent edits", exact: true }).click();
-		await dock(page).getByRole("button", { name: "Git", exact: true }).click();
+		await dock(page).getByRole("radio", { name: "Agent edits", exact: true }).click();
+		await dock(page).getByRole("radio", { name: "Git", exact: true }).click();
 		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
 
 		await expect(panel.getByRole("alert")).toHaveText("This pull request has conflicts with main.");
@@ -452,8 +522,8 @@ test.describe("Session git workflow", () => {
 		await page.evaluate(() => {
 			window.__pr.state = "merged";
 		});
-		await dock(page).getByRole("button", { name: "Agent edits", exact: true }).click();
-		await dock(page).getByRole("button", { name: "Git", exact: true }).click();
+		await dock(page).getByRole("radio", { name: "Agent edits", exact: true }).click();
+		await dock(page).getByRole("radio", { name: "Git", exact: true }).click();
 		await expect(
 			panel.getByText("Pull request #42 was merged. The session's work is done.", { exact: true }),
 		).toBeVisible();

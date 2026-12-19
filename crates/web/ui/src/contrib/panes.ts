@@ -6,6 +6,7 @@
 
 import { signal } from "@preact/signals";
 import type { ComponentChild } from "preact";
+import type { IconName } from "../components/ui/Icon";
 
 export interface PaneContext {
 	sessionKey: string;
@@ -18,10 +19,8 @@ export interface PaneContribution {
 	id: string;
 	/** Translated title. */
 	title: () => string;
-	/** Icon class from the `an-i-*` set (tabs). */
-	icon: string;
-	/** Icon class from the `icon-*` mask set (menus). */
-	menuIcon?: string;
+	/** On its tab, in the menus and in the list of panes. */
+	icon: IconName;
 	/** Position in menus and the dock, lower first; ties break on id. */
 	order: number;
 	/** Digit used with Mod+Alt to open the pane. */

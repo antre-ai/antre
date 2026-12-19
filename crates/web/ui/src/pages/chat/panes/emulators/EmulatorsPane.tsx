@@ -4,6 +4,10 @@
 // and installing are left to the agent's `emulator` tool or the SDK.
 
 import { useEffect, useState } from "preact/hooks";
+import { Button } from "../../../../components/ui/Button";
+import { Notice } from "../../../../components/ui/Notice";
+import { SelectField } from "../../../../components/ui/Select";
+import { EmptyState, Loading } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
 import { LiveScreen, type ScreenInput } from "../devices/LiveScreen";
@@ -48,95 +52,72 @@ export function EmulatorsPane({ visible }: PaneContext) {
 		};
 	}, [visible]);
 
-	if (load.kind === "loading") {
-		return (
-			<div className="side-pane">
-				<p className="side-pane__notice">{t("loading")}</p>
-			</div>
-		);
-	}
+	if (load.kind === "loading") return <Loading block />;
 	if (load.kind === "error") {
 		return (
-			<div className="side-pane">
-				<p className="side-pane__notice" role="alert">
-					{load.message}
-				</p>
-			</div>
+			<Notice tone="error" compact className="m-3">
+				{load.message}
+			</Notice>
 		);
 	}
 	const { list } = load;
 	if (!list.enabled) {
 		return (
-			<div className="side-pane">
-				<p className="side-pane__notice">{t("emulators.disabled")}</p>
-			</div>
+			<EmptyState icon="smartphone" title={t("emulators.disabled")}>
+				{t("emulators.disabledHint")}
+			</EmptyState>
 		);
 	}
 	const device = list.devices.find((candidate) => candidate.id === selected) ?? null;
 	const booted = list.devices.filter((candidate) => candidate.state === "booted");
 	const iosWatchOnly = device?.platform === "ios" && !device.canInput;
 
+	const keyButton = (send: (input: ScreenInput) => void, key: string, label: string) => (
+		<Button size="sm" variant="ghost" onClick={() => send({ type: "key", key })}>
+			{label}
+		</Button>
+	);
 	const keys = (send: (input: ScreenInput) => void) => (
 		<>
-			{device?.platform === "android" ? (
-				<button
-					type="button"
-					className="an-btn an-btn--ghost an-btn--sm"
-					onClick={() => send({ type: "key", key: "back" })}
-				>
-					{t("emulators.back")}
-				</button>
-			) : null}
-			<button
-				type="button"
-				className="an-btn an-btn--ghost an-btn--sm"
-				onClick={() => send({ type: "key", key: "home" })}
-			>
-				{t("emulators.home")}
-			</button>
-			{device?.platform === "android" ? (
-				<button
-					type="button"
-					className="an-btn an-btn--ghost an-btn--sm"
-					onClick={() => send({ type: "key", key: "app_switch" })}
-				>
-					{t("emulators.apps")}
-				</button>
-			) : null}
+			{device?.platform === "android" ? keyButton(send, "back", t("emulators.back")) : null}
+			{keyButton(send, "home", t("emulators.home"))}
+			{device?.platform === "android" ? keyButton(send, "app_switch", t("emulators.apps")) : null}
 		</>
 	);
 
 	return (
-		<div className="side-pane side-pane--emulators">
+		<div className="side-pane">
 			<div className="side-pane__bar">
-				<label className="side-pane__title" htmlFor="emulator-device">
-					{t("emulators.device")}
-				</label>
-				<select
+				<SelectField
 					id="emulator-device"
-					className="side-screen__select"
+					className="w-full"
+					layout="row"
+					size="sm"
+					label={t("emulators.device")}
 					value={selected ?? ""}
-					onChange={(event) => setSelected((event.target as HTMLSelectElement).value || null)}
-				>
-					{booted.length === 0 ? <option value="">{t("emulators.none")}</option> : null}
-					{list.devices.map((candidate) => (
-						<option key={candidate.id} value={candidate.id} disabled={candidate.state !== "booted"}>
-							{deviceLabel(candidate, t)}
-						</option>
-					))}
-				</select>
+					onChange={(value) => setSelected(value || null)}
+					placeholder={booted.length === 0 ? t("emulators.none") : undefined}
+					options={list.devices.map((candidate) => ({
+						value: candidate.id,
+						label: deviceLabel(candidate, t),
+						disabled: candidate.state !== "booted",
+					}))}
+				/>
 			</div>
 			{device ? (
 				<LiveScreen
 					key={device.id}
 					url={streamUrl(device.id)}
 					label={device.name}
+					icon="smartphone"
 					mode="touch"
 					controls={keys}
 					controlDisabledReason={iosWatchOnly ? t("emulators.needIdb") : undefined}
 				/>
 			) : (
-				<p className="side-pane__notice">{t("emulators.bootHint")}</p>
+				<EmptyState icon="smartphone" title={t("emulators.none")}>
+					{t("emulators.bootHint")}
+				</EmptyState>
 			)}
 		</div>
 	);

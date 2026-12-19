@@ -1,6 +1,9 @@
 // ── Desktop pane: windows of the apps in tools.desktop.apps ──
 
 import { useEffect, useState } from "preact/hooks";
+import { Notice } from "../../../../components/ui/Notice";
+import { SelectField } from "../../../../components/ui/Select";
+import { EmptyState, Loading } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
 import { LiveScreen } from "../devices/LiveScreen";
@@ -40,66 +43,59 @@ export function DesktopPane({ visible }: PaneContext) {
 		};
 	}, [visible]);
 
-	if (load.kind !== "ready") {
+	if (load.kind === "loading") return <Loading block />;
+	if (load.kind === "error") {
 		return (
-			<div className="side-pane">
-				<p className="side-pane__notice" role={load.kind === "error" ? "alert" : undefined}>
-					{load.kind === "error" ? load.message : t("loading")}
-				</p>
-			</div>
+			<Notice tone="error" compact className="m-3">
+				{load.message}
+			</Notice>
 		);
 	}
 	const { list } = load;
 	if (!list.enabled) {
 		return (
-			<div className="side-pane">
-				<p className="side-pane__notice">{t("desktop.disabled")}</p>
-			</div>
+			<EmptyState icon="monitor" title={t("desktop.disabled")}>
+				{t("desktop.disabledHint")}
+			</EmptyState>
 		);
 	}
 	const current = list.windows.find((window) => window.id === selected) ?? null;
 
 	return (
-		<div className="side-pane side-pane--desktop">
+		<div className="side-pane">
 			<div className="side-pane__bar">
-				<label className="side-pane__title" htmlFor="desktop-window">
-					{t("desktop.window")}
-				</label>
-				<select
+				<SelectField
 					id="desktop-window"
-					className="side-screen__select"
-					value={selected ?? ""}
-					onChange={(event) => {
-						const value = (event.target as HTMLSelectElement).value;
-						setSelected(value ? Number(value) : null);
-					}}
-				>
-					{list.windows.length === 0 ? <option value="">{t("desktop.none")}</option> : null}
-					{list.windows.map((window) => (
-						<option key={window.id} value={window.id}>
-							{windowLabel(window)}
-						</option>
-					))}
-				</select>
+					className="w-full"
+					layout="row"
+					size="sm"
+					label={t("desktop.window")}
+					value={current ? String(current.id) : ""}
+					onChange={(value) => setSelected(value ? Number(value) : null)}
+					placeholder={list.windows.length === 0 ? t("desktop.none") : undefined}
+					options={list.windows.map((window) => ({ value: String(window.id), label: windowLabel(window) }))}
+				/>
 			</div>
 			{list.error ? (
-				<p className="side-pane__notice" role="alert">
-					{list.error}
-				</p>
+				<div className="side-pane__notice">
+					<Notice tone="error" compact>
+						{list.error}
+					</Notice>
+				</div>
 			) : null}
 			{current ? (
 				<LiveScreen
 					key={current.id}
 					url={streamUrl(current.id)}
 					label={windowLabel(current)}
+					icon="monitor"
 					mode="pointer"
 					controlDisabledReason={list.input ? undefined : t("desktop.inputOff")}
 				/>
 			) : (
-				<>
-					<p className="side-pane__notice">{t("desktop.emptyHint")}</p>
-					<p className="side-pane__notice">{t("desktop.permissions")}</p>
-				</>
+				<EmptyState icon="monitor" title={t("desktop.emptyHint")}>
+					{t("desktop.permissions")}
+				</EmptyState>
 			)}
 		</div>
 	);

@@ -110,7 +110,7 @@ function Lists(): VNode {
 	const [senders, setSenders] = useState(["@sam", "@noor", "+33 6 00 00 00 00"]);
 	return (
 		<>
-			<Show title="SelectField: picked, nothing picked, in error, disabled" as="grid">
+			<Show title="SelectField: picked, nothing picked, in error, disabled, nothing to pick" as="grid">
 				<SelectField label="Region" value={region} onChange={setRegion} options={REGIONS} />
 				<SelectField
 					label="Region"
@@ -122,6 +122,7 @@ function Lists(): VNode {
 				/>
 				<SelectField label="Region" value="" onChange={setRegion} options={REGIONS} error="Pick a region." />
 				<SelectField label="Region" value="eu" onChange={setRegion} options={REGIONS} disabled />
+				<SelectField label="Device" value="" onChange={() => undefined} options={[]} placeholder="No running device" />
 			</Show>
 			<Show title="ComboboxField: a long list with a search and groups" as="grid">
 				<ComboboxField label="Model" value={model} onChange={setModel} options={MODELS} search="Search models" />

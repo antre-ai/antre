@@ -55,8 +55,8 @@ test.describe("Changes pane", () => {
 
 		await plan.click();
 		const diff = page.getByTestId("changes-diff");
-		await expect(diff.locator(".side-diff__line--del")).toContainText("two");
-		await expect(diff.locator(".side-diff__line--add")).toContainText("TWO");
+		await expect(diff.locator('[data-line="del"]')).toContainText("two");
+		await expect(diff.locator('[data-line="add"]')).toContainText("TWO");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -82,6 +82,31 @@ test.describe("Changes pane", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("comments a deleted line, from its old number", async ({ page }) => {
+		await openPaneFromMenu(page, "Changes");
+		await dock(page)
+			.getByRole("button", { name: /^Modified notes\/plan\.txt/ })
+			.click();
+		const deleted = page.getByTestId("changes-diff").locator('[data-line="del"]');
+		await deleted.getByRole("button", { name: "Comment on deleted line 2", exact: true }).click();
+		const field = dock(page).getByRole("textbox", { name: "Comment on deleted line 2", exact: true });
+		await expect(field).toBeFocused();
+
+		// The form and the comment go away: the keyboard stays on the line.
+		await field.press("Escape");
+		await expect(field).toHaveCount(0);
+		const number = deleted.getByRole("button", { name: "Comment on deleted line 2", exact: true });
+		await expect(number).toBeFocused();
+		await number.press("Enter");
+		await field.fill("Keep this line");
+		await field.press("ControlOrMeta+Enter");
+		await expect(dock(page).getByText("Keep this line", { exact: true })).toBeVisible();
+		await expect(number).toBeFocused();
+		await dock(page).getByRole("button", { name: "Remove comment", exact: true }).click();
+		await expect(dock(page).getByText("Keep this line", { exact: true })).toHaveCount(0);
+		await expect(number).toBeFocused();
+	});
+
 	test("opens a file's diff from the Files pane", async ({ page }) => {
 		await openPaneFromMenu(page, "Files");
 		const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
@@ -92,6 +117,6 @@ test.describe("Changes pane", () => {
 			"aria-selected",
 			"true",
 		);
-		await expect(page.getByTestId("changes-diff").locator(".side-diff__line--add")).toContainText("TWO");
+		await expect(page.getByTestId("changes-diff").locator('[data-line="add"]')).toContainText("TWO");
 	});
 });

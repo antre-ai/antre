@@ -16,20 +16,21 @@ test.describe("Session beside the chat", () => {
 		await row.locator(".session-menu-btn").click();
 		await page.getByRole("menuitem", { name: "Open beside this chat", exact: true }).click();
 
-		const frame = page.locator(".session-pane-frame");
+		const dock = page.getByTestId("side-dock");
+		const frame = dock.locator("iframe");
 		await expect(frame).toBeVisible();
 		await expect(frame).toHaveAttribute("src", `/chats/${otherKey.replace(/:/g, "/")}?embed=1`);
-		const embedded = page.frameLocator(".session-pane-frame");
+		const embedded = frame.contentFrame();
 		await expect(embedded.locator("body")).toHaveClass(/is-embedded/);
 		await expect(embedded.locator("#chatInput")).toBeVisible();
 		await expect(embedded.locator("#sessionsPanel")).toBeHidden();
 		await expect(embedded.locator("#sideDockMount")).toBeHidden();
 
-		const dockBox = await page.locator(".side-dock").boundingBox();
+		const dockBox = await dock.boundingBox();
 		const mainBox = await page.locator("#pageContent").boundingBox();
 		expect(dockBox && mainBox && dockBox.width >= mainBox.width / 2 - 2).toBe(true);
 
-		await page
+		await dock
 			.getByRole("button", { name: /^Close / })
 			.first()
 			.click();

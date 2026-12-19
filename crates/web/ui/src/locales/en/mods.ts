@@ -111,7 +111,7 @@ export default {
 		approvePartial: "Approve the ticked ones and enable",
 	},
 	view: {
-		loading: "Loading…",
+		code: "Code",
 		failed: "{{mod}}: {{error}}",
 		unsupported: "{{mod}} uses a “{{type}}” view this version of Antre cannot show.",
 		openLink: "Open this link from a mod in a new tab?",

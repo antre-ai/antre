@@ -238,6 +238,11 @@ test.describe("options of a field", () => {
 	});
 });
 
+test("a native list with nothing to pick shows its placeholder", async ({ page }) => {
+	const device = page.getByRole("combobox", { name: "Device" });
+	await expect(device.locator("option:checked")).toHaveText("No running device");
+});
+
 test("suggestions come with any other text", async ({ page }) => {
 	const language = page.getByRole("combobox", { name: "Language" });
 	await language.fill("pt-BR");

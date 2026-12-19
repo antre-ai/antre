@@ -2,6 +2,14 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { type CodeToken, highlightToTokens } from "../../../../code-highlight";
+import { Button } from "../../../../components/ui/Button";
+import { classNames } from "../../../../components/ui/class-names";
+import { IconButton, IconLink } from "../../../../components/ui/IconButton";
+import { Notice } from "../../../../components/ui/Notice";
+import { PathText } from "../../../../components/ui/PathText";
+import { Prose } from "../../../../components/ui/Prose";
+import { Segmented } from "../../../../components/ui/Segmented";
+import { EmptyState, Loading } from "../../../../components/ui/States";
 import { useTranslation } from "../../../../i18n";
 import { Markdown } from "../../../../markdown/MarkdownView";
 import { rawDownloadUrl, rawUrl } from "../../../../model-viewer/formats";
@@ -110,57 +118,44 @@ export function FileViewer({ source, language, onClose, onOpenDiff, model }: Fil
 	const text = content?.kind === "text" ? content.text : null;
 	const lines = text === null ? [] : text.replace(/\n$/, "").split("\n");
 	const showCode = text !== null && (!rendered || showSource);
+	const isLoading = !(model || error || content || media) && kind !== null;
 
 	return (
 		<section className="side-viewer" aria-label={t("fileViewer", { name })} data-testid="file-viewer">
 			<header className="side-viewer__head">
-				<span className="truncate" title={title}>
-					{title}
-				</span>
-				<span className="an-grow" />
+				<PathText path={title} className="side-viewer__name" />
 				{rendered && text !== null ? (
-					<button
-						type="button"
-						className="an-btn an-btn--ghost an-btn--sm"
-						aria-pressed={showSource}
-						onClick={() => setShowSource(!showSource)}
-					>
-						{showSource ? t("showPreview") : t("showSource")}
-					</button>
+					<Segmented
+						size="sm"
+						label={t("showAs")}
+						value={showSource ? "source" : "preview"}
+						onChange={(next) => setShowSource(next === "source")}
+						options={[
+							{ value: "preview", label: t("showPreview") },
+							{ value: "source", label: t("showSource") },
+						]}
+					/>
 				) : null}
 				{onOpenDiff ? (
-					<button type="button" className="an-btn an-btn--ghost an-btn--sm" onClick={onOpenDiff}>
-						<span className="an-i an-i-diff an-i--sm" aria-hidden="true" />
+					<Button size="sm" variant="ghost" icon="diff" onClick={onOpenDiff}>
 						{t("openDiff")}
-					</button>
+					</Button>
 				) : null}
-				{
-					<a
-						className="an-btn an-btn--ghost an-btn--sm an-btn--icon"
-						href={source.kind === "url" ? source.url : rawDownloadUrl(source.sessionKey, source.path)}
-						download={name}
-						title={t("downloadFile")}
-					>
-						<span className="an-i an-i-download an-i--sm" aria-hidden="true" />
-						<span className="sr-only">{t("downloadFile")}</span>
-					</a>
-				}
-				<button
-					type="button"
-					className="an-btn an-btn--ghost an-btn--sm an-btn--icon"
-					aria-label={t("closeFile")}
-					title={t("closeFile")}
-					onClick={onClose}
-				>
-					<span className="an-i an-i-x an-i--sm" aria-hidden="true" />
-				</button>
+				<IconLink
+					icon="download"
+					label={t("downloadFile")}
+					href={source.kind === "url" ? source.url : rawDownloadUrl(source.sessionKey, source.path)}
+					download={name}
+				/>
+				<IconButton icon="x" label={t("closeFile")} onClick={onClose} />
 			</header>
 			{model && source.kind === "workspace" ? <ModelViewer sessionKey={source.sessionKey} path={source.path} /> : null}
-			{model || kind ? null : <p className="side-pane__notice">{t("cannotPreview")}</p>}
+			{model || kind ? null : <EmptyState icon="file" title={t("cannotPreview")} />}
+			{isLoading ? <Loading block /> : null}
 			{error ? (
-				<p className="side-pane__notice" role="alert">
+				<Notice tone="error" compact className="m-3">
 					{error}
-				</p>
+				</Notice>
 			) : null}
 			{media && kind === "image" ? (
 				<div className="side-preview side-preview--image">
@@ -182,11 +177,13 @@ export function FileViewer({ source, language, onClose, onOpenDiff, model }: Fil
 					<audio src={media.url} controls />
 				</div>
 			) : null}
-			{content?.kind === "binary" ? <p className="side-pane__notice">{t("binaryFile")}</p> : null}
-			{content?.kind === "tooLarge" ? <p className="side-pane__notice">{t("largeFile")}</p> : null}
+			{content?.kind === "binary" ? <EmptyState icon="file" title={t("binaryFile")} /> : null}
+			{content?.kind === "tooLarge" ? <EmptyState icon="file" title={t("largeFile")} /> : null}
 			{text !== null && kind === "markdown" && !showSource ? (
-				<div className="side-preview side-preview--document msg assistant">
-					<Markdown text={text} />
+				<div className="side-preview side-preview--document">
+					<Prose size="sm">
+						<Markdown text={text} />
+					</Prose>
 				</div>
 			) : null}
 			{text !== null && kind === "html" && !showSource ? (
@@ -195,14 +192,14 @@ export function FileViewer({ source, language, onClose, onOpenDiff, model }: Fil
 				<iframe className="side-preview side-preview--frame" sandbox="" srcDoc={text} title={name} />
 			) : null}
 			{showCode ? (
-				<pre className="side-code">
+				<pre className="side-code" data-testid="file-source">
 					<code>
 						{lines.map((line, index) => (
 							<span key={index} className="side-code__line">
 								<span className="side-code__number" aria-hidden="true">
 									{index + 1}
 								</span>
-								<span className="side-code__text">
+								<span className={classNames("side-code__text", tokens && "shiki")}>
 									{tokens?.[index]
 										? tokens[index].map((token, tokenIndex) => (
 												<span key={tokenIndex} style={token.style}>

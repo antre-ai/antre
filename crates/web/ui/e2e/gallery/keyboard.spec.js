@@ -477,6 +477,8 @@ test("a path keeps its end in view", async ({ page }) => {
 	await path.click({ clickCount: 3 });
 	const copied = await page.evaluate(() => getSelection().toString().trim());
 	expect(copied).toBe(await path.textContent());
+	// Nor do the marks get into the name of the control that shows a path.
+	await expect(page.getByRole("button", { name: /^src\/settings\.tsx$/ })).toBeVisible();
 });
 
 test("the blocks of a text keep their distance", async ({ page }) => {

@@ -1,9 +1,14 @@
 // ── One file's staged or unstaged diff, staged hunk by hunk ─
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Button } from "../../../../components/ui/Button";
+import { Notice } from "../../../../components/ui/Notice";
+import { EmptyState, Loading } from "../../../../components/ui/States";
 import { useTranslation } from "../../../../i18n";
 import { showToast } from "../../../../ui";
+import { DiffHunk } from "../DiffHunk";
 import { applyHunk, type GitDiff, gitDiff } from "./api";
+import { holdRowFocus } from "./row-focus";
 
 interface GitDiffViewProps {
 	sessionKey: string;
@@ -17,7 +22,9 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 	const { t } = useTranslation("git");
 	const [diff, setDiff] = useState<GitDiff | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
+	const [busy, setBusy] = useState<number | null>(null);
+	const view = useRef<HTMLDivElement>(null);
+	const left = useRef<number | null>(null);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -34,65 +41,61 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 		};
 	}, [sessionKey, path, staged, version]);
 
+	// A hunk goes away with the focus once it is staged: the next one takes it.
+	useLayoutEffect(() => {
+		const place = left.current;
+		left.current = null;
+		if (place === null || document.activeElement !== document.body) return;
+		const buttons = view.current?.querySelectorAll("button") ?? [];
+		buttons[Math.min(place, buttons.length - 1)]?.focus();
+	}, [diff]);
+
 	if (error)
 		return (
-			<p className="side-pane__notice" role="alert">
+			<Notice tone="error" compact className="m-2">
 				{error}
-			</p>
+			</Notice>
 		);
-	if (!diff) return null;
-	if (diff.kind === "binary") return <p className="side-pane__notice">{t("binaryFile")}</p>;
-	if (diff.kind === "tooLarge") return <p className="side-pane__notice">{t("largeFile")}</p>;
-	if (diff.hunks.length === 0)
-		return <p className="side-pane__notice">{t(diff.emptyFile ? "emptyFile" : "noHunks")}</p>;
+	if (!diff) return <Loading className="p-3" />;
+	if (diff.kind === "binary") return <EmptyState compact title={t("binaryFile")} />;
+	if (diff.kind === "tooLarge") return <EmptyState compact title={t("largeFile")} />;
+	if (diff.hunks.length === 0) return <EmptyState compact title={t(diff.emptyFile ? "emptyFile" : "noHunks")} />;
 
-	const act = async (index: number, header: string) => {
-		setBusy(true);
+	const act = async (button: HTMLElement, index: number, header: string) => {
+		const giveFocusBack = holdRowFocus(button);
+		left.current = index;
+		setBusy(index);
 		try {
 			await applyHunk(sessionKey, path, index, header, staged ? "unstage" : "stage");
+			giveFocusBack();
 		} catch (reason) {
+			left.current = null;
 			showToast((reason as Error).message, "error");
 		} finally {
-			setBusy(false);
+			setBusy(null);
 		}
 	};
 
 	return (
-		<div className="side-diff" data-testid="git-diff">
+		<div ref={view} className="side-diff" data-testid="git-diff">
 			{diff.hunks.map((hunk, index) => (
-				<table key={hunk.header} className="side-diff__hunk">
-					<tbody>
-						<tr className="side-diff__header">
-							<td colSpan={3}>
-								<div className="side-diff__hunk-bar">
-									<span className="truncate">{hunk.header}</span>
-									<button
-										type="button"
-										className="an-btn an-btn--ghost an-btn--sm"
-										disabled={busy}
-										aria-label={t(staged ? "unstageHunkAt" : "stageHunkAt", { line: hunk.newStart })}
-										onClick={() => void act(index, hunk.header)}
-									>
-										{t(staged ? "unstageHunk" : "stageHunk")}
-									</button>
-								</div>
-							</td>
-						</tr>
-						{hunk.lines.map((line) => (
-							<tr
-								key={`${line.oldLine ?? ""}-${line.newLine ?? ""}`}
-								className={`side-diff__line side-diff__line--${line.kind}`}
-							>
-								<td className="side-diff__number">{line.oldLine ?? ""}</td>
-								<td className="side-diff__number">{line.newLine ?? ""}</td>
-								<td className="side-diff__text">
-									<span aria-hidden="true">{line.kind === "add" ? "+" : line.kind === "del" ? "-" : " "}</span>
-									{line.text}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
+				<DiffHunk
+					key={hunk.header}
+					title={hunk.header}
+					lines={hunk.lines}
+					action={
+						<Button
+							variant="ghost"
+							size="sm"
+							busy={busy === index}
+							disabled={busy !== null && busy !== index}
+							aria-label={t(staged ? "unstageHunkAt" : "stageHunkAt", { line: hunk.newStart })}
+							onClick={(event) => void act(event.currentTarget, index, hunk.header)}
+						>
+							{t(staged ? "unstageHunk" : "stageHunk")}
+						</Button>
+					}
+				/>
 			))}
 		</div>
 	);

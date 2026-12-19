@@ -80,7 +80,15 @@ test.describe("App-drawn mod UI", () => {
 		await expect(panel.getByText("<b>literal</b>", { exact: true })).toBeVisible();
 		await expect(panel.locator("b")).toHaveCount(0);
 
-		await panel.getByRole("button", { name: "Say hello", exact: true }).click();
+		const hello = panel.getByRole("button", { name: "Say hello", exact: true });
+		// A view longer than the dock scrolls inside it.
+		await page.setViewportSize({ width: 1280, height: 120 });
+		await expect.poll(() => panel.evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true);
+		await hello.scrollIntoViewIfNeeded();
+		await expect(hello).toBeInViewport({ ratio: 1 });
+		await page.setViewportSize({ width: 1280, height: 720 });
+
+		await hello.click();
 		await expect(panel.getByText("Hello, Ada", { exact: true })).toBeVisible();
 
 		await page.keyboard.press("Control+k");

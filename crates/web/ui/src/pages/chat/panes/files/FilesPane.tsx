@@ -1,13 +1,20 @@
 // ── Files pane: the session workspace tree and a file viewer ─
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { classNames } from "../../../../components/ui/class-names";
+import { Icon } from "../../../../components/ui/Icon";
 import { contextMenuTrigger, type MenuSpec } from "../../../../components/ui/Menu";
+import { Notice } from "../../../../components/ui/Notice";
+import { PathText } from "../../../../components/ui/PathText";
+import { EmptyState, Loading } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
 import { isModelPath } from "../../../../model-viewer/formats";
 import { copyToClipboard, showToast } from "../../../../ui";
 import { type ChangedFile, diffRequest, listChanges } from "../changes/api";
+import { ChangeDot } from "../changes/ChangeDot";
 import { insertIntoComposer } from "../composer";
+import { FileRow } from "../FileRow";
 import { openPane } from "../store";
 import { languageFor, listDirectory, relativeTo, revealRequest, type WorkspaceEntry } from "./api";
 import { FileViewer } from "./FileViewer";
@@ -82,6 +89,12 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 		setSelected(path);
 	};
 
+	const treeRef = useRef<HTMLUListElement>(null);
+	const closeFile = () => {
+		treeRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+		setSelected(null);
+	};
+
 	useEffect(() => {
 		const request = revealRequest.value;
 		if (!request || request.sessionKey !== sessionKey || !tree.root) return;
@@ -124,16 +137,18 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 				{
 					id: "mention",
 					label: t("mentionInChat"),
-					icon: "icon-chat",
+					icon: "chat",
 					onSelect: () => insertIntoComposer(`@${entry.path}`),
 				},
 				{
 					id: "copy-path",
 					label: t("copyPath"),
-					icon: "icon-copy",
+					icon: "copy",
 					onSelect: () => void copyToClipboard(absolute, t("copied"), t("copyFailed")),
 				},
-				...(change ? [{ id: "diff", label: t("openDiff"), icon: "icon-code", onSelect: () => openDiff(change) }] : []),
+				...(change
+					? [{ id: "diff", label: t("openDiff"), icon: "diff" as const, onSelect: () => openDiff(change) }]
+					: []),
 			],
 		};
 	};
@@ -145,28 +160,19 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 			const change = isDirectory ? undefined : changeFor(entry.path);
 			return (
 				<li key={entry.path}>
-					<button
-						type="button"
-						className={`side-tree__row ${selected === entry.path ? "is-selected" : ""}`}
+					<FileRow
+						selected={selected === entry.path}
 						aria-expanded={isDirectory ? isOpen : undefined}
 						aria-current={selected === entry.path ? "true" : undefined}
-						style={{ paddingLeft: `${8 + depth * 14}px` }}
+						style={{ "--depth": depth }}
 						onClick={() => (isDirectory ? toggle(entry) : select(entry.path))}
 						{...contextMenuTrigger(() => entryMenu(entry))}
 					>
-						<span
-							className={`an-i an-i--sm ${isDirectory ? (isOpen ? "an-i-chevron-down" : "an-i-chevron-right") : "an-i-file"}`}
-							aria-hidden="true"
-						/>
+						<Icon name={isDirectory ? (isOpen ? "chevron-down" : "chevron-right") : "file"} size="sm" />
 						<span className="truncate">{entry.name}</span>
-						{change ? (
-							<span
-								className={`side-change-dot side-change-dot--${change.status}`}
-								title={t(`status_${change.status}`)}
-							/>
-						) : null}
-					</button>
-					{isDirectory && isOpen ? <ul className="side-tree__group">{renderEntries(entry.path, depth + 1)}</ul> : null}
+						{change ? <ChangeDot status={change.status} /> : null}
+					</FileRow>
+					{isDirectory && isOpen ? <ul>{renderEntries(entry.path, depth + 1)}</ul> : null}
 				</li>
 			);
 		});
@@ -182,9 +188,14 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 
 	if (load.kind === "ready" && tree.root === null) {
 		return (
-			<div className="side-pane side-pane--files">
-				<p className="side-pane__notice">{t("noWorkspace")}</p>
-				{documentViewer ? <div className="side-files has-file">{documentViewer}</div> : null}
+			<div className="side-pane">
+				{documentViewer ? (
+					<div className="side-files has-file">{documentViewer}</div>
+				) : (
+					<EmptyState icon="folder" title={t("noWorkspace")}>
+						{t("noWorkspaceHint")}
+					</EmptyState>
+				)}
 			</div>
 		);
 	}
@@ -192,19 +203,20 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 	const selectedChange = selected ? changeFor(selected) : undefined;
 
 	return (
-		<div className="side-pane side-pane--files">
+		<div className="side-pane">
 			{tree.root ? (
-				<div className="side-pane__path" title={tree.root}>
-					{tree.root}
+				<div className="side-pane__path">
+					<PathText path={tree.root} />
 				</div>
 			) : null}
+			{load.kind === "loading" ? <Loading block /> : null}
 			{load.kind === "error" ? (
-				<p className="side-pane__notice" role="alert">
+				<Notice tone="error" compact className="m-3">
 					{load.message}
-				</p>
+				</Notice>
 			) : null}
-			<div className={`side-files ${selected || document ? "has-file" : ""}`}>
-				<ul className="side-tree" aria-label={t("filesTree")}>
+			<div className={classNames("side-files", (selected || document) && "has-file")}>
+				<ul ref={treeRef} className="side-tree" aria-label={t("filesTree")}>
 					{renderEntries("", 0)}
 				</ul>
 				{selected ? (
@@ -212,7 +224,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 						key={selected}
 						source={{ kind: "workspace", sessionKey, path: selected }}
 						language={languageFor(selected)}
-						onClose={() => setSelected(null)}
+						onClose={closeFile}
 						onOpenDiff={selectedChange ? () => openDiff(selectedChange) : undefined}
 						model={isModelPath(selected)}
 					/>

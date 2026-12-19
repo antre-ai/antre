@@ -6,6 +6,11 @@
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Button } from "../../../../components/ui/Button";
+import { classNames } from "../../../../components/ui/class-names";
+import type { IconName } from "../../../../components/ui/Icon";
+import { Notice } from "../../../../components/ui/Notice";
+import { EmptyState, Loading } from "../../../../components/ui/States";
 import { useTranslation } from "../../../../i18n";
 import { clamp, gestureInput, keyInput, type ScreenInput, type ScreenMode, wheelInput } from "./input";
 
@@ -17,6 +22,7 @@ interface LiveScreenProps {
 	/** WebSocket URL of the stream. */
 	url: string;
 	label: string;
+	icon: IconName;
 	/** `touch`: taps and swipes (emulators); `pointer`: clicks and scrolling (windows). */
 	mode: ScreenMode;
 	/** Shown in the bar while controlling, with the function that sends input. */
@@ -25,7 +31,7 @@ interface LiveScreenProps {
 	controlDisabledReason?: string;
 }
 
-export function LiveScreen({ url, label, mode, controls, controlDisabledReason }: LiveScreenProps) {
+export function LiveScreen({ url, label, icon, mode, controls, controlDisabledReason }: LiveScreenProps) {
 	const { t } = useTranslation("panes");
 	const socketRef = useRef<WebSocket | null>(null);
 	const imageRef = useRef<HTMLImageElement>(null);
@@ -114,50 +120,59 @@ export function LiveScreen({ url, label, mode, controls, controlDisabledReason }
 		send(input);
 	};
 
-	const notice =
-		state === "unavailable"
-			? t("devices.unavailable")
-			: state === "closed"
-				? t("devices.disconnected")
-				: state === "connecting"
-					? t("loading")
-					: null;
+	const offersControl = canControl && state === "live" && !controlDisabledReason;
 
 	return (
 		<div className="side-screen">
-			<div className="side-pane__bar side-screen__bar">
-				{controlling && controls ? controls(send) : null}
-				<span className="an-grow" />
-				{canControl && state === "live" && !controlDisabledReason ? (
-					<button
-						type="button"
-						className={`an-btn an-btn--sm ${controlling ? "an-btn--primary" : "an-btn--ghost"}`}
-						aria-pressed={controlling}
+			{offersControl ? (
+				<div className="side-pane__bar">
+					{controlling && controls ? controls(send) : null}
+					<Button
+						size="sm"
+						className="ml-auto"
+						variant={controlling ? "primary" : "neutral"}
+						pressed={controlling}
 						onClick={() => setControlling(!controlling)}
 					>
 						{controlling ? t("releaseControl") : t("takeControl")}
-					</button>
-				) : null}
-			</div>
-			{controlDisabledReason && state === "live" ? <p className="side-pane__banner">{controlDisabledReason}</p> : null}
+					</Button>
+				</div>
+			) : null}
+			{controlDisabledReason && state === "live" ? (
+				<div className="side-pane__notice">
+					<Notice tone="neutral" compact>
+						{controlDisabledReason}
+					</Notice>
+				</div>
+			) : null}
 			{controlling ? (
-				<p className="side-pane__banner" role="status">
-					{t("devices.controlBanner")}
-				</p>
+				<div className="side-pane__notice" role="status">
+					<Notice tone="warn" compact>
+						{t("devices.controlBanner")}
+					</Notice>
+				</div>
 			) : null}
 			{error ? (
-				<p className="side-pane__notice" role="alert">
-					{error}
-				</p>
+				<div className="side-pane__notice">
+					<Notice tone="error" compact>
+						{error}
+					</Notice>
+				</div>
 			) : null}
 			<div className="side-pane__body side-screen__stage">
-				{notice ? <p className="side-pane__notice">{notice}</p> : null}
+				{state === "connecting" ? <Loading block /> : null}
+				{state === "unavailable" ? <EmptyState icon={icon} title={t("devices.unavailable")} /> : null}
+				{state === "closed" ? (
+					<EmptyState icon={icon} title={t("devices.disconnected")}>
+						{t("reconnectHint")}
+					</EmptyState>
+				) : null}
 				{frameSrc ? (
 					<img
 						ref={imageRef}
 						src={frameSrc}
 						alt={label}
-						className={`side-screen__frame ${controlling ? "is-controlled" : ""}`}
+						className={classNames("side-screen__frame", controlling && "is-controlled")}
 						data-testid="device-frame"
 						draggable={false}
 						tabIndex={controlling ? 0 : -1}

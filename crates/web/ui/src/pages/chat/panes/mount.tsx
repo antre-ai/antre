@@ -58,8 +58,7 @@ function registerDevicePanes(): void {
 		registerPane({
 			id: EMULATORS_PANE,
 			title: () => t("panes:emulatorsPane"),
-			icon: "an-i-phone",
-			menuIcon: "icon-phone",
+			icon: "smartphone",
 			order: 60,
 			shortcutDigit: "6",
 			render: (context) => <EmulatorsPane {...context} />,
@@ -70,8 +69,7 @@ function registerDevicePanes(): void {
 		registerPane({
 			id: DESKTOP_PANE,
 			title: () => t("panes:desktopPane"),
-			icon: "an-i-frame",
-			menuIcon: "icon-monitor",
+			icon: "monitor",
 			order: 70,
 			shortcutDigit: "7",
 			render: (context) => <DesktopPane {...context} />,
@@ -86,8 +84,7 @@ function registerCorePanes(): void {
 		registerPane({
 			id: TERMINAL_PANE,
 			title: () => t("panes:terminal"),
-			icon: "an-i-terminal",
-			menuIcon: "icon-terminal",
+			icon: "terminal",
 			order: 10,
 			shortcutDigit: "1",
 			render: (context) => <TerminalPane {...context} />,
@@ -95,8 +92,7 @@ function registerCorePanes(): void {
 		registerPane({
 			id: FILES_PANE,
 			title: () => t("panes:files"),
-			icon: "an-i-folder",
-			menuIcon: "icon-folder",
+			icon: "folder",
 			order: 20,
 			shortcutDigit: "2",
 			render: (context) => <FilesPane {...context} />,
@@ -104,8 +100,7 @@ function registerCorePanes(): void {
 		registerPane({
 			id: CHANGES_PANE,
 			title: () => t("panes:changes"),
-			icon: "an-i-diff",
-			menuIcon: "icon-code",
+			icon: "diff",
 			order: 30,
 			shortcutDigit: "3",
 			render: (context) => <ChangesPane {...context} />,
@@ -113,8 +108,7 @@ function registerCorePanes(): void {
 		registerPane({
 			id: SIDE_QUESTIONS_PANE,
 			title: () => t("panes:sideQuestions"),
-			icon: "an-i-chat",
-			menuIcon: "icon-chat-bubble",
+			icon: "chat",
 			order: 50,
 			shortcutDigit: "5",
 			render: () => <SideQuestionsPane />,
@@ -122,8 +116,7 @@ function registerCorePanes(): void {
 		registerPane({
 			id: BROWSER_PANE,
 			title: () => t("panes:browser"),
-			icon: "an-i-globe",
-			menuIcon: "icon-globe",
+			icon: "globe",
 			order: 40,
 			shortcutDigit: "4",
 			render: (context) => <BrowserPane {...context} />,
@@ -145,7 +138,7 @@ function fileToolActions(item: ToolItem) {
 		{
 			id: "reveal-in-files",
 			label: t("panes:revealInFiles"),
-			icon: "icon-folder",
+			icon: "folder",
 			separatorBefore: true,
 			onSelect: () => {
 				revealRequest.value = { sessionKey, path, nonce: Date.now() };
@@ -158,7 +151,7 @@ function fileToolActions(item: ToolItem) {
 					{
 						id: "open-diff",
 						label: t("panes:openDiff"),
-						icon: "icon-code",
+						icon: "diff",
 						onSelect: () => {
 							diffRequest.value = { sessionKey, absolutePath: path, nonce: Date.now() };
 							openPane(CHANGES_PANE);

@@ -91,7 +91,8 @@ export function Select<Value extends string = string>({
 				className={classNames("an-input", size === "sm" && "an-input--sm", !known && "is-placeholder")}
 			>
 				{known || placeholder === undefined ? null : (
-					<option value={value} disabled>
+					// The browser selects no disabled option by itself, and shows nothing when every option is.
+					<option value={value} disabled selected>
 						{placeholder}
 					</option>
 				)}

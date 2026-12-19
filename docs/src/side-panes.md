@@ -108,7 +108,7 @@ file, line and code of each, so the agent can address them in one turn.
 
 The pane only shows changes made through the agent's file tools (they are
 what checkpoints record). Edits you or a shell command make outside those
-tools are not listed. The pane's **Git** tab shows the repository's own
+tools are not listed. The pane's **Git** view shows the repository's own
 status, with staging, commits, push and pull requests: see
 [Git Workflow](git-workflow.md).
 

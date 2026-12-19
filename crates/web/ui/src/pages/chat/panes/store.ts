@@ -147,9 +147,13 @@ export function movePane(id: string, delta: -1 | 1): void {
 	reorderPane(id, index + delta);
 }
 
+/** Leaves 320 px to the chat. */
+export function maxDockWidth(): number {
+	return Math.max(MIN_DOCK_WIDTH, window.innerWidth - 320);
+}
+
 export function setDockWidth(width: number): void {
-	const max = Math.max(MIN_DOCK_WIDTH, window.innerWidth - 320);
-	dockWidth.value = Math.round(Math.min(max, Math.max(MIN_DOCK_WIDTH, width)));
+	dockWidth.value = Math.round(Math.min(maxDockWidth(), Math.max(MIN_DOCK_WIDTH, width)));
 	writeStorage(WIDTH_KEY, String(dockWidth.value));
 }
 

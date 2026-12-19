@@ -13,14 +13,14 @@ Everything runs in the session's repository: its worktree when it has one
 - **Header chip.** The chat toolbar shows the branch, a dot when the working
   tree has uncommitted changes, and, when the branch has a pull request, its
   number, state and the result of its checks. Click it to open the Git view.
-- **Changes pane, Git tab.** The [Changes pane](side-panes.md#changes) has
+- **Changes pane, Git view.** The [Changes pane](side-panes.md#changes) has
   two views: *Agent edits* (what the agent's file tools changed) and *Git*
   (the repository's index and working tree).
 
 ## Staging and committing
 
 The Git view lists **Staged** and **Changes** (unstaged and untracked) files.
-The **+** and **×** buttons stage or unstage a file; *Stage all* and
+The **+** and **−** buttons stage or unstage a file; *Stage all* and
 *Unstage all* do every file of a list. Click a file to see its diff: each
 hunk has its own **Stage hunk** or **Unstage hunk** button. When the file
 changed since the diff was loaded, the action is refused and the diff

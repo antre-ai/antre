@@ -116,8 +116,11 @@ export interface Draft {
 
 export type RebaseOutcome = { kind: "rebased"; onto: string } | { kind: "conflicts"; onto: string; files: string[] };
 
+/** Git answers once a push, a rebase or the agent's draft is done: far more than the 5 s a call has by default. */
+const GIT_TIMEOUT_MS = 2 * 60_000;
+
 async function rpc<T>(method: string, params: Record<string, unknown>): Promise<T> {
-	const response = await sendRpc<T>(method, params);
+	const response = await sendRpc<T>(method, params, GIT_TIMEOUT_MS);
 	if (!(response.ok && response.payload)) throw new Error(response.error?.message ?? method);
 	return response.payload;
 }

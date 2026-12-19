@@ -6,6 +6,12 @@
 // and enables the address bar until "Hand back" or the pane closes.
 
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Button } from "../../../../components/ui/Button";
+import { classNames } from "../../../../components/ui/class-names";
+import { IconButton } from "../../../../components/ui/IconButton";
+import { Input } from "../../../../components/ui/Input";
+import { Notice } from "../../../../components/ui/Notice";
+import { EmptyState, Loading } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
 import { wsUrl } from "../composer";
@@ -159,94 +165,83 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 		});
 	};
 
-	const notice =
-		state === "unavailable"
-			? t("browserUnavailable")
-			: state === "idle"
-				? t("browserIdle")
-				: state === "closed"
-					? t("browserDisconnected")
-					: state === "connecting"
-						? t("loading")
-						: null;
-
 	return (
-		<div className="side-pane side-pane--browser">
+		<div className="side-pane">
 			<form
-				className="side-pane__bar side-browser__bar"
+				className="side-pane__bar"
 				onSubmit={(event) => {
 					event.preventDefault();
 					if (address.trim()) navigate({ action: "goto", url: address });
 				}}
 			>
-				<button
-					type="button"
-					className="an-btn an-btn--ghost an-btn--sm an-btn--icon"
-					aria-label={t("back")}
-					title={t("back")}
+				<IconButton
+					icon="chevron-left"
+					label={t("back")}
 					disabled={!(controlling && location.canGoBack)}
 					onClick={() => navigate({ action: "back" })}
-				>
-					<span className="an-i an-i-chevron-right an-i--sm side-browser__back" aria-hidden="true" />
-				</button>
-				<button
-					type="button"
-					className="an-btn an-btn--ghost an-btn--sm an-btn--icon"
-					aria-label={t("forward")}
-					title={t("forward")}
+				/>
+				<IconButton
+					icon="chevron-right"
+					label={t("forward")}
 					disabled={!(controlling && location.canGoForward)}
 					onClick={() => navigate({ action: "forward" })}
-				>
-					<span className="an-i an-i-chevron-right an-i--sm" aria-hidden="true" />
-				</button>
-				<button
-					type="button"
-					className="an-btn an-btn--ghost an-btn--sm an-btn--icon"
-					aria-label={t("reload")}
-					title={t("reload")}
+				/>
+				<IconButton
+					icon="refresh"
+					label={t("reload")}
 					disabled={!(controlling && state === "live")}
 					onClick={() => navigate({ action: "reload" })}
-				>
-					<span className="an-i an-i-refresh an-i--sm" aria-hidden="true" />
-				</button>
-				<input
-					type="text"
+				/>
+				<Input
+					size="sm"
+					mono
 					className="side-browser__address"
 					aria-label={t("address")}
 					value={address}
 					readOnly={!controlling}
 					placeholder={t("addressPlaceholder")}
-					onInput={(event) => setAddress((event.target as HTMLInputElement).value)}
+					onInput={setAddress}
 				/>
 				{canControl && (state === "live" || controlling) ? (
-					<button
-						type="button"
-						className={`an-btn an-btn--sm ${controlling ? "an-btn--primary" : "an-btn--ghost"}`}
-						aria-pressed={controlling}
+					<Button
+						size="sm"
+						variant={controlling ? "primary" : "neutral"}
+						pressed={controlling}
 						onClick={() => send({ type: controlling ? "release_control" : "take_control" })}
 					>
 						{controlling ? t("releaseControl") : t("takeControl")}
-					</button>
+					</Button>
 				) : null}
 			</form>
 			{controlling ? (
-				<p className="side-pane__banner" role="status">
-					{t("controlBanner")}
-				</p>
+				<div className="side-pane__notice" role="status">
+					<Notice tone="warn" compact>
+						{t("controlBanner")}
+					</Notice>
+				</div>
 			) : null}
 			{error ? (
-				<p className="side-pane__notice" role="alert">
-					{error}
-				</p>
+				<div className="side-pane__notice">
+					<Notice tone="error" compact>
+						{error}
+					</Notice>
+				</div>
 			) : null}
 			<div className="side-pane__body side-browser__stage">
-				{notice ? <p className="side-pane__notice">{notice}</p> : null}
+				{state === "connecting" ? <Loading block /> : null}
+				{state === "idle" ? <EmptyState icon="globe" title={t("browserIdle")} /> : null}
+				{state === "unavailable" ? <EmptyState icon="globe" title={t("browserUnavailable")} /> : null}
+				{state === "closed" ? (
+					<EmptyState icon="globe" title={t("devices.disconnected")}>
+						{t("reconnectHint")}
+					</EmptyState>
+				) : null}
 				{frameSrc ? (
 					<img
 						ref={imageRef}
 						src={frameSrc}
 						alt={location.title || t("browserView")}
-						className={`side-browser__frame ${controlling ? "is-controlled" : ""}`}
+						className={classNames("side-browser__frame", controlling && "is-controlled")}
 						data-testid="browser-frame"
 						draggable={false}
 						tabIndex={controlling ? 0 : -1}

@@ -554,6 +554,9 @@ export function ContentPage(): VNode {
 					<PathText path="http://127.0.0.1:4391/api/webhooks/ingest/wh_a4c4cbce4691cc9be636e09dda3b75a53482" />
 					<PathText path="C:\Users\sam\projects\antre\a-really-long-file-name-that-is-longer-than-the-column.test.tsx" />
 					<PathText path="settings.tsx" />
+					<List label="Files">
+						<ListRow title={<PathText path="src/settings.tsx" />} onSelect={() => undefined} />
+					</List>
 				</Show>
 			</Section>
 			<Section name="CodeBlock">

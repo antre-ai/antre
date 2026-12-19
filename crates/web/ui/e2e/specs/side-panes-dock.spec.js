@@ -37,10 +37,13 @@ test.describe("Side panes dock", () => {
 
 		await chooser(page).getByRole("button", { name: "Files", exact: true }).click();
 		await expect(chooser(page)).toHaveCount(0);
-		await expect(dock(page).getByRole("tab", { name: "Files", exact: true })).toHaveAttribute("aria-selected", "true");
+		const files = dock(page).getByRole("tab", { name: "Files", exact: true });
+		await expect(files).toHaveAttribute("aria-selected", "true");
+		await expect(files).toBeFocused();
 
-		await toggle(page).click();
+		await dock(page).getByRole("button", { name: "Hide the panes", exact: true }).click();
 		await expect(dock(page)).toHaveCount(0);
+		await expect(toggle(page)).toBeFocused();
 		await toggle(page).click();
 		await expect(dock(page).getByRole("tab", { name: "Files", exact: true })).toHaveAttribute("aria-selected", "true");
 		expect(pageErrors).toEqual([]);

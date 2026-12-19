@@ -110,7 +110,7 @@ export default {
 		approvePartial: "批准勾选项并启用",
 	},
 	view: {
-		loading: "加载中…",
+		code: "代码",
 		failed: "{{mod}}：{{error}}",
 		unsupported: "{{mod}} 使用了此版本 Antre 无法显示的“{{type}}”视图。",
 		openLink: "在新标签页中打开来自模组的此链接？",

@@ -110,7 +110,7 @@ export default {
 		approvePartial: "核准勾選項目並啟用",
 	},
 	view: {
-		loading: "載入中…",
+		code: "程式碼",
 		failed: "{{mod}}：{{error}}",
 		unsupported: "{{mod}} 使用了此版本 Antre 無法顯示的「{{type}}」檢視。",
 		openLink: "在新分頁中開啟來自模組的此連結？",

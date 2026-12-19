@@ -43,8 +43,7 @@ export function openSessionInPane(sessionKey: string, title: string): void {
 		const dispose = registerPane({
 			id,
 			title: () => title,
-			icon: "an-i-chat",
-			menuIcon: "icon-chat",
+			icon: "chat",
 			order: 100,
 			render: () => <SessionFrame sessionKey={sessionKey} title={title} />,
 		});

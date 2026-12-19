@@ -8,6 +8,7 @@ export default {
 	browser: "Navigateur",
 	sideQuestions: "Questions annexes",
 	btw: {
+		none: "Aucune question annexe",
 		hint: "Posez une question rapide avec /btw : elle tourne sans outils et reste hors de la conversation.",
 		thinking: "Réflexion…",
 		empty: "(pas de réponse)",
@@ -38,7 +39,7 @@ export default {
 	terminalTabs: "Terminaux",
 	newTerminal: "Nouveau terminal",
 	closeTerminal: "Fermer le terminal {{title}}",
-	noTerminal: "Aucun terminal ouvert.",
+	noTerminal: "Aucun terminal ouvert",
 	terminalReadOnly: "Votre accès permet de voir les terminaux, pas d'en ouvrir ni d'y taper.",
 	terminalExited: "[processus terminé]",
 	terminalLabel: "Terminal {{title}}",
@@ -46,7 +47,8 @@ export default {
 	terminalOutputIntro: "Sortie de mon terminal « {{title}} » :",
 	clearTerminal: "Effacer",
 	filesTree: "Fichiers de l'espace de travail",
-	noWorkspace: "Ce chat n'a pas de projet. Choisissez un projet pour parcourir ses fichiers.",
+	noWorkspace: "Ce chat n’a pas de projet",
+	noWorkspaceHint: "Choisissez un projet pour parcourir ses fichiers.",
 	mentionInChat: "Mentionner dans le chat",
 	copyPath: "Copier le chemin",
 	openDiff: "Voir le diff",
@@ -59,6 +61,7 @@ export default {
 	closeFile: "Fermer le fichier",
 	binaryFile: "Fichier binaire, non affiché.",
 	largeFile: "Fichier trop gros pour être affiché ici.",
+	showAs: "Afficher",
 	showPreview: "Aperçu",
 	showSource: "Source",
 	downloadFile: "Télécharger",
@@ -79,13 +82,14 @@ export default {
 	desktopPane: "Bureau",
 	devices: {
 		unavailable: "Cet aperçu est désactivé sur le serveur.",
-		disconnected: "La vue en direct s'est déconnectée. Rouvrez le panneau pour la relancer.",
+		disconnected: "La vue en direct s’est déconnectée",
 		controlBanner: "Vous contrôlez cet écran : clics, défilement et touches lui sont envoyés.",
 	},
 	emulators: {
 		device: "Appareil",
 		none: "Aucun appareil lancé",
-		disabled: "Les émulateurs sont désactivés. Ajoutez [tools.emulators] enabled = true dans antre.toml.",
+		disabled: "Les émulateurs sont désactivés",
+		disabledHint: "Ajoutez [tools.emulators] enabled = true dans antre.toml.",
 		bootHint:
 			"Lancez un émulateur Android ou un simulateur iOS, ou demandez à l'agent d'en démarrer un avec l'outil emulator.",
 		needIdb: "Installez idb pour contrôler les simulateurs iOS d'ici ; en attendant, vous pouvez regarder.",
@@ -103,8 +107,8 @@ export default {
 	desktop: {
 		window: "Fenêtre",
 		none: "Aucune fenêtre d'une app autorisée",
-		disabled:
-			"Les aperçus du bureau sont désactivés. Ajoutez [tools.desktop] enabled = true et la liste des apps dans antre.toml.",
+		disabled: "Les aperçus du bureau sont désactivés",
+		disabledHint: "Ajoutez [tools.desktop] enabled = true et la liste des apps dans antre.toml.",
 		emptyHint: "Aucune fenêtre des apps de tools.desktop.apps n'est ouverte.",
 		inputOff: "Le contrôle est désactivé (tools.desktop.allow_input = false) : vous pouvez regarder.",
 		permissions:
@@ -139,6 +143,6 @@ export default {
 		"Vous avez la main sur le navigateur de l'agent. Ses actions dans le navigateur attendent que vous rendiez la main.",
 	browserUnavailable: "Le navigateur est désactivé sur ce serveur.",
 	browserIdle: "L'agent n'a pas encore ouvert de navigateur dans ce chat.",
-	browserDisconnected: "Vue en direct déconnectée. Rouvrez le volet pour vous reconnecter.",
+	reconnectHint: "Rouvrez le volet pour vous reconnecter.",
 	browserView: "Le navigateur de l'agent",
 };

@@ -1,26 +1,25 @@
 // ── The branch's pull request: open one, or follow its checks ─
 
 import { useEffect, useState } from "preact/hooks";
+import { Badge } from "../../../../components/ui/Badge";
+import { Button } from "../../../../components/ui/Button";
+import { Checkbox } from "../../../../components/ui/Checkbox";
+import { ExternalLink } from "../../../../components/ui/ExternalLink";
+import { Icon } from "../../../../components/ui/Icon";
+import { TextField } from "../../../../components/ui/Input";
+import { List, ListRow } from "../../../../components/ui/List";
+import { Notice } from "../../../../components/ui/Notice";
+import { TextAreaField } from "../../../../components/ui/Textarea";
 import { useTranslation } from "../../../../i18n";
-import { targetChecked, targetValue } from "../../../../typed-events";
 import { showToast } from "../../../../ui";
-import { type CheckState, createPull, draftText, type GitRepo, gitPulls, refreshPull } from "./api";
+import { createPull, draftText, type GitRepo, gitPulls, refreshPull } from "./api";
 import { AutofixToggle, CommentList, WrapUp } from "./PullRequestWatch";
+import { Section } from "./Section";
+import { CHECK_ICONS, CHECK_TONES, PULL_TONES } from "./states";
 
 interface PullRequestPanelProps {
 	sessionKey: string;
 	repo: GitRepo;
-}
-
-const CHECK_ICONS: Record<CheckState, string> = {
-	success: "an-i-check",
-	failure: "an-i-x",
-	pending: "an-i-clock",
-	neutral: "an-i-info",
-};
-
-export function CheckIcon({ state }: { state: CheckState }) {
-	return <span className={`an-i an-i--sm ${CHECK_ICONS[state]} git-check git-check--${state}`} aria-hidden="true" />;
 }
 
 export function PullRequestPanel({ sessionKey, repo }: PullRequestPanelProps) {
@@ -41,10 +40,11 @@ export function PullRequestPanel({ sessionKey, repo }: PullRequestPanelProps) {
 	if (!info) return null;
 	if (info.unavailable)
 		return (
-			<section className="git-section" aria-label={t("pullRequest")}>
-				<h3 className="git-section__title">{t("pullRequest")}</h3>
-				<p className="side-pane__notice">{t(`unavailable_${info.unavailable}`)}</p>
-			</section>
+			<Section title={t("pullRequest")}>
+				<Notice tone="neutral" compact>
+					{t(`unavailable_${info.unavailable}`)}
+				</Notice>
+			</Section>
 		);
 
 	const suggest = async () => {
@@ -79,113 +79,82 @@ export function PullRequestPanel({ sessionKey, repo }: PullRequestPanelProps) {
 	if (pull) {
 		const checks = info.checks;
 		return (
-			<section className="git-section" aria-label={t("pullRequest")}>
-				<h3 className="git-section__title">{t("pullRequest")}</h3>
-				<div className="git-pr">
-					<span className={`git-pr__state git-pr__state--${pull.state}`}>{t(`pr_${pull.state}`)}</span>
-					<a className="git-pr__link" href={pull.url} target="_blank" rel="noopener noreferrer">
+			<Section title={t("pullRequest")}>
+				<div className="flex min-w-0 flex-wrap items-center gap-2">
+					<Badge tone={PULL_TONES[pull.state]}>{t(`pr_${pull.state}`)}</Badge>
+					<ExternalLink href={pull.url}>
 						#{pull.number} {pull.title}
-					</a>
+					</ExternalLink>
 				</div>
 				{pull.state === "merged" || pull.state === "closed" ? <WrapUp sessionKey={sessionKey} pull={pull} /> : null}
 				{info.watch && info.watch.status === "open" ? (
 					<AutofixToggle sessionKey={sessionKey} watch={info.watch} />
 				) : null}
 				{pull.conflicted ? (
-					<p className="side-pane__notice" role="alert">
+					<Notice tone="warn" live="alert" compact>
 						{t("prConflicted", { base: pull.base })}
-					</p>
+					</Notice>
 				) : null}
+				<h4 className="font-display text-label text-ink">{t("checks")}</h4>
 				{checks?.state ? (
-					<ul className="git-checks" aria-label={t("checks")}>
+					<List label={t("checks")}>
 						{checks.items.map((check) => (
-							<li key={check.name} className="git-checks__row">
-								<CheckIcon state={check.state} />
-								{check.url ? (
-									<a href={check.url} target="_blank" rel="noopener noreferrer" className="truncate">
-										{check.name}
-									</a>
-								) : (
-									<span className="truncate">{check.name}</span>
-								)}
-								<span className="an-grow" />
-								<span className="git-checks__state">{t(`check_${check.state}`)}</span>
-							</li>
+							<ListRow
+								key={check.name}
+								leading={<Icon name={CHECK_ICONS[check.state]} size="sm" className={CHECK_TONES[check.state]} />}
+								title={check.url ? <ExternalLink href={check.url}>{check.name}</ExternalLink> : check.name}
+								trailing={t(`check_${check.state}`)}
+							/>
 						))}
-					</ul>
+					</List>
 				) : (
-					<p className="side-pane__notice">{t("noChecks")}</p>
+					<p className="text-small text-ink-muted">{t("noChecks")}</p>
 				)}
-				<h4 className="git-section__title">{t("comments")}</h4>
+				<h4 className="font-display text-label text-ink">{t("comments")}</h4>
 				<CommentList comments={info.comments ?? []} />
-			</section>
+			</Section>
 		);
 	}
 
 	const pushed = Boolean(repo.upstream) && repo.ahead === 0;
 	return (
-		<section className="git-section" aria-label={t("pullRequest")}>
-			<h3 className="git-section__title">{t("pullRequest")}</h3>
+		<Section title={t("pullRequest")}>
 			{pushed ? (
 				<form
-					className="git-form"
+					className="flex flex-col gap-3"
 					onSubmit={(event) => {
 						event.preventDefault();
 						void create();
 					}}
 				>
-					<input
-						className="git-input"
-						aria-label={t("prTitle")}
-						placeholder={t("prTitle")}
-						value={title}
-						onInput={(event) => setTitle(targetValue(event))}
-					/>
-					<textarea
-						className="git-input git-input--area"
-						aria-label={t("prBody")}
-						placeholder={t("prBody")}
-						rows={6}
-						value={body}
-						onInput={(event) => setBody(targetValue(event))}
-					/>
-					<div className="git-form__row">
-						<label className="git-form__inline">
-							{t("baseBranch")}
-							<input
-								className="git-input git-input--short"
-								aria-label={t("baseBranch")}
-								value={base}
-								onInput={(event) => setBase(targetValue(event))}
-							/>
-						</label>
-						<label className="git-form__inline">
-							<input type="checkbox" checked={isDraft} onChange={(event) => setIsDraft(targetChecked(event))} />
-							{t("draftPr")}
-						</label>
-					</div>
-					<div className="git-form__row">
-						<button
-							type="button"
-							className="an-btn an-btn--ghost an-btn--sm"
-							disabled={busy !== null}
+					<TextField label={t("prTitle")} value={title} onInput={setTitle} />
+					<TextAreaField label={t("prBody")} rows={6} value={body} onInput={setBody} />
+					<TextField label={t("baseBranch")} mono value={base} onInput={setBase} />
+					<Checkbox label={t("draftPr")} checked={isDraft} onChange={setIsDraft} />
+					<div className="side-section__actions">
+						<Button
+							size="sm"
+							className="mr-auto"
+							busy={busy === "draft"}
+							disabled={busy === "create"}
 							onClick={() => void suggest()}
 						>
 							{busy === "draft" ? t("drafting") : t("draftWithAgent")}
-						</button>
-						<span className="an-grow" />
-						<button
+						</Button>
+						<Button
 							type="submit"
-							className="an-btn an-btn--primary an-btn--sm"
-							disabled={busy !== null || !title.trim() || !base.trim()}
+							size="sm"
+							variant="primary"
+							busy={busy === "create"}
+							disabled={busy === "draft" || !title.trim() || !base.trim()}
 						>
 							{t("createPr")}
-						</button>
+						</Button>
 					</div>
 				</form>
 			) : (
-				<p className="side-pane__notice">{t("pushFirst")}</p>
+				<p className="text-small text-ink-muted">{t("pushFirst")}</p>
 			)}
-		</section>
+		</Section>
 	);
 }

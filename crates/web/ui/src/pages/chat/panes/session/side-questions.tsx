@@ -5,6 +5,9 @@
 // interrupting the conversation.
 
 import { signal } from "@preact/signals";
+import { Notice } from "../../../../components/ui/Notice";
+import { Prose } from "../../../../components/ui/Prose";
+import { EmptyState, Loading } from "../../../../components/ui/States";
 import { sendRpc } from "../../../../helpers";
 import { t, useTranslation } from "../../../../i18n";
 import { Markdown } from "../../transcript/Markdown";
@@ -44,23 +47,27 @@ export function SideQuestionsPane() {
 	const { t: panesT } = useTranslation("panes");
 	const entries = sideQuestions.value;
 	if (entries.length === 0) {
-		return <div className="side-questions-empty">{panesT("btw.hint")}</div>;
+		return (
+			<EmptyState icon="chat" title={panesT("btw.none")}>
+				{panesT("btw.hint")}
+			</EmptyState>
+		);
 	}
 	return (
 		<div className="side-questions">
 			{entries.map((entry) => (
 				<div key={entry.id} className="side-question">
-					<div className="msg user side-question-ask">{entry.question}</div>
+					<p className="side-question-ask">{entry.question}</p>
 					{entry.error ? (
-						<div className="msg error" role="alert">
+						<Notice tone="error" compact>
 							{entry.error}
-						</div>
+						</Notice>
 					) : entry.answer === null ? (
-						<div className="side-question-pending">{panesT("btw.thinking")}</div>
+						<Loading label={panesT("btw.thinking")} />
 					) : (
-						<div className="side-question-answer">
+						<Prose size="sm">
 							<Markdown text={entry.answer} />
-						</div>
+						</Prose>
 					)}
 				</div>
 			))}

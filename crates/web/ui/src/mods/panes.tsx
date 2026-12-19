@@ -5,29 +5,31 @@
 // that is disabled or revoked loses its panes at once.
 
 import { effect, untracked } from "@preact/signals";
+import type { IconName } from "../components/ui/Icon";
 import { registerPane } from "../contrib/panes";
 import { ModSurface } from "./ModSurface";
 import { modUi, panelPaneId, startModUi } from "./store";
 
-const ICONS: Record<string, string> = {
-	puzzle: "an-i-puzzle",
-	activity: "an-i-activity",
-	book: "an-i-book",
-	box: "an-i-box",
-	branch: "an-i-branch",
-	chat: "an-i-chat",
-	clock: "an-i-clock",
-	file: "an-i-file",
-	folder: "an-i-folder",
-	globe: "an-i-globe",
-	graph: "an-i-graph",
-	layers: "an-i-layers",
-	list: "an-i-list-check",
-	server: "an-i-server",
-	shield: "an-i-shield",
-	spark: "an-i-spark",
-	star: "an-i-star",
-	terminal: "an-i-terminal",
+/** The names a manifest may use. */
+const ICONS: Record<string, IconName> = {
+	puzzle: "puzzle",
+	activity: "activity",
+	book: "book",
+	box: "box",
+	branch: "branch",
+	chat: "chat",
+	clock: "clock",
+	file: "file",
+	folder: "folder",
+	globe: "globe",
+	graph: "graph",
+	layers: "layers",
+	list: "list-check",
+	server: "server",
+	shield: "shield",
+	spark: "spark",
+	star: "star",
+	terminal: "terminal",
 };
 
 let stop: (() => void) | null = null;
@@ -54,8 +56,7 @@ export function mountModPanes(): void {
 						id: panelPaneId(mod.id, panel.id),
 						// Attributed: a mod panel always names its mod.
 						title: () => `${panel.title} · ${mod.name}`,
-						icon: ICONS[panel.icon] ?? "an-i-puzzle",
-						menuIcon: "icon-puzzle",
+						icon: ICONS[panel.icon] ?? "puzzle",
 						order: 100 + index,
 						render: () => <ModSurface modId={mod.id} modName={mod.name} surface={`panel.${panel.id}`} />,
 					}),

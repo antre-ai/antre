@@ -6,6 +6,10 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { classNames } from "../components/ui/class-names";
+import { Notice } from "../components/ui/Notice";
+import { Spinner } from "../components/ui/Spinner";
+import { Loading } from "../components/ui/States";
 import { t } from "../i18n";
 import { ModView } from "./ModView";
 import {
@@ -67,22 +71,21 @@ export function ModSurface({ modId, modName, surface, inline }: ModSurfaceProps)
 	const onCommand = (command: string) => void runCommandWithEffects(modId, command);
 
 	if (error !== null) {
-		return (
-			<div className="mod-surface-error text-xs text-state-error" role="alert" data-mod-id={modId}>
-				{t("mods:view.failed", { mod: modName, error })}
-			</div>
-		);
-	}
-	if (!view) {
+		const message = t("mods:view.failed", { mod: modName, error });
 		return inline ? (
-			<span className="an-spin" aria-hidden="true" />
+			<span className="mod-surface-error text-state-error" role="alert" data-mod-id={modId}>
+				{message}
+			</span>
 		) : (
-			<div className="text-xs text-ink-muted">{t("mods:view.loading")}</div>
+			<Notice tone="error" compact className="mod-surface-error m-3" data-mod-id={modId}>
+				{message}
+			</Notice>
 		);
 	}
+	if (!view) return inline ? <Spinner /> : <Loading block />;
 	return (
 		<div
-			className={inline ? "mod-surface mod-surface--inline" : "mod-surface p-3"}
+			className={classNames("mod-surface", inline ? "mod-surface--inline" : "min-h-0 flex-1 overflow-y-auto p-3")}
 			data-mod-id={modId}
 			data-surface={surface}
 		>

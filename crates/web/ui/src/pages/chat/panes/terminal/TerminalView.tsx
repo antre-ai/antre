@@ -126,7 +126,7 @@ export function TerminalView({ sessionKey, tabId, title, canWrite, visible, onEx
 				{
 					id: "send",
 					label: t("sendOutputToChat"),
-					icon: "icon-chat",
+					icon: "chat",
 					onSelect: () =>
 						insertIntoComposer(
 							`${t("terminalOutputIntro", { title })}\n${fenced(selection || recentText(term, SEND_LINES))}`,
@@ -135,7 +135,7 @@ export function TerminalView({ sessionKey, tabId, title, canWrite, visible, onEx
 				{
 					id: "copy",
 					label: t("copy"),
-					icon: "icon-copy",
+					icon: "copy",
 					disabled: !selection,
 					onSelect: () => void copyToClipboard(selection, t("copied"), t("copyFailed")),
 				},

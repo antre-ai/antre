@@ -1,8 +1,14 @@
 // ── Following an open pull request: auto-fix, comments, wrap-up ─
 
 import { useState } from "preact/hooks";
+import { Badge } from "../../../../components/ui/Badge";
+import { Button, newTabAttributes } from "../../../../components/ui/Button";
+import { Switch } from "../../../../components/ui/Checkbox";
+import { IconLink } from "../../../../components/ui/IconButton";
+import { List, ListRow } from "../../../../components/ui/List";
+import { Notice } from "../../../../components/ui/Notice";
+import { PathText } from "../../../../components/ui/PathText";
 import { useTranslation } from "../../../../i18n";
-import { targetChecked } from "../../../../typed-events";
 import { showToast } from "../../../../ui";
 import { archiveSession, type PrComment, type PrWatch, type PullRequest, setAutofix } from "./api";
 
@@ -30,20 +36,13 @@ export function AutofixToggle({ sessionKey, watch }: WatchProps) {
 	};
 
 	return (
-		<div className="git-watch">
-			<label className="git-form__inline">
-				<input
-					type="checkbox"
-					role="switch"
-					aria-checked={watch.autofix}
-					checked={watch.autofix}
-					disabled={busy}
-					onChange={(event) => void toggle(targetChecked(event))}
-				/>
-				{t("autofix")}
-			</label>
-			<p className="git-watch__hint">{watch.autofix ? t("autofixOn", { count: watch.wakes }) : t("autofixOff")}</p>
-		</div>
+		<Switch
+			label={t("autofix")}
+			hint={watch.autofix ? t("autofixOn", { count: watch.wakes }) : t("autofixOff")}
+			checked={watch.autofix}
+			busy={busy}
+			onChange={(enabled) => void toggle(enabled)}
+		/>
 	);
 }
 
@@ -54,28 +53,42 @@ function place(comment: PrComment): string | null {
 
 export function CommentList({ comments }: { comments: PrComment[] }) {
 	const { t } = useTranslation("git");
-	if (comments.length === 0) return <p className="side-pane__notice">{t("noComments")}</p>;
+	if (comments.length === 0) return <p className="text-small text-ink-muted">{t("noComments")}</p>;
 	return (
-		<ul className="git-comments" aria-label={t("comments")}>
+		<List label={t("comments")}>
 			{comments.map((comment) => {
-				const fromAgent = comment.body.includes(AGENT_MARKER);
 				const where = place(comment);
 				return (
-					<li key={`${comment.kind}-${comment.id}`} className="git-comments__item">
-						<div className="git-comments__head">
-							<span className="git-comments__author">{fromAgent ? t("agentReply") : comment.author}</span>
-							{comment.changesRequested ? <span className="git-badge">{t("changesRequested")}</span> : null}
-							{where ? <span className="git-comments__place truncate">{where}</span> : null}
-							<span className="an-grow" />
-							<a href={comment.url} target="_blank" rel="noopener noreferrer">
-								{t("openComment")}
-							</a>
-						</div>
-						<p className="git-comments__body">{comment.body.replace(AGENT_MARKER, "").trim()}</p>
-					</li>
+					<ListRow
+						key={`${comment.kind}-${comment.id}`}
+						title={comment.body.includes(AGENT_MARKER) ? t("agentReply") : comment.author}
+						badges={
+							comment.changesRequested ? (
+								<Badge size="sm" tone="warn">
+									{t("changesRequested")}
+								</Badge>
+							) : null
+						}
+						meta={
+							<>
+								{where ? <PathText path={where} className="font-code" /> : null}
+								<p className="whitespace-pre-wrap text-small text-ink">
+									{comment.body.replace(AGENT_MARKER, "").trim()}
+								</p>
+							</>
+						}
+						actions={
+							<IconLink
+								icon="external"
+								label={t("openComment", { author: comment.author })}
+								href={comment.url}
+								{...newTabAttributes()}
+							/>
+						}
+					/>
 				);
 			})}
-		</ul>
+		</List>
 	);
 }
 
@@ -92,16 +105,18 @@ export function WrapUp({ sessionKey, pull }: { sessionKey: string; pull: PullReq
 		}
 	};
 	return (
-		<div className="git-wrapup" role="status">
-			<p>{t(pull.state === "merged" ? "wrapUpMerged" : "wrapUpClosed", { number: pull.number })}</p>
-			<button
-				type="button"
-				className="an-btn an-btn--primary an-btn--sm"
-				disabled={archived}
-				onClick={() => void archive()}
+		<div role="status">
+			<Notice
+				tone={pull.state === "merged" ? "ok" : "neutral"}
+				compact
+				actions={
+					<Button size="sm" variant="primary" disabled={archived} onClick={() => void archive()}>
+						{t("archiveSession")}
+					</Button>
+				}
 			>
-				{t("archiveSession")}
-			</button>
+				{t(pull.state === "merged" ? "wrapUpMerged" : "wrapUpClosed", { number: pull.number })}
+			</Notice>
 		</div>
 	);
 }

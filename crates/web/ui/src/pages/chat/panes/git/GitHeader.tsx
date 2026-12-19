@@ -1,6 +1,9 @@
 // ── Session header chip: branch, pull request and checks ────
 
 import { useEffect } from "preact/hooks";
+import { Badge, StatusDot } from "../../../../components/ui/Badge";
+import { ChipButton } from "../../../../components/ui/Chip";
+import { Icon } from "../../../../components/ui/Icon";
 import { onEvent } from "../../../../events";
 import { useTranslation } from "../../../../i18n";
 import { connected } from "../../../../signals";
@@ -8,7 +11,7 @@ import { activeSessionKey } from "../../../../stores/session-store";
 import { WsEventName } from "../../../../types/ws-events";
 import { openPane } from "../store";
 import { gitPulls, gitRepos, refreshPull, refreshStatus, showGit } from "./api";
-import { CheckIcon } from "./PullRequestPanel";
+import { CHECK_ICONS, CHECK_TONES, PULL_TONES } from "./states";
 
 const CHANGES_PANE = "core/pane.changes";
 /** Checks still running are polled this often while the page is visible. */
@@ -76,21 +79,25 @@ export function GitHeader() {
 		.join(" · ");
 
 	return (
-		<button
-			type="button"
-			className="git-chip"
-			aria-label={t("openGit", { label })}
+		<ChipButton
+			icon="branch"
+			label={t("openGit", { label })}
 			title={label}
 			onClick={() => {
 				showGit(sessionKey);
 				openPane(CHANGES_PANE);
 			}}
 		>
-			<span className="an-i an-i-branch an-i--sm" aria-hidden="true" />
-			<span className="git-chip__branch truncate">{repo.branch ?? t("detached")}</span>
-			{repo.files.length > 0 ? <span className="git-chip__dirty" title={t("uncommitted")} /> : null}
-			{pull ? <span className={`git-pr__state git-pr__state--${pull.state}`}>#{pull.number}</span> : null}
-			{checksState ? <CheckIcon state={checksState} /> : null}
-		</button>
+			<span className="git-head">
+				<span className="git-head__branch">{repo.branch ?? t("detached")}</span>
+				{repo.files.length > 0 ? <StatusDot tone="warn" label={t("uncommitted")} /> : null}
+				{pull ? (
+					<Badge size="sm" tone={PULL_TONES[pull.state]}>
+						#{pull.number}
+					</Badge>
+				) : null}
+				{checksState ? <Icon name={CHECK_ICONS[checksState]} size="sm" className={CHECK_TONES[checksState]} /> : null}
+			</span>
+		</ChipButton>
 	);
 }

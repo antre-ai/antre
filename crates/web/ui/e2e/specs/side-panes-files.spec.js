@@ -16,7 +16,8 @@ test.describe("Files pane", () => {
 
 	test("asks for a project when the chat has none", async ({ page }) => {
 		await openPaneFromMenu(page, "Files");
-		await expect(dock(page).getByText("This chat has no project. Pick a project to browse its files.")).toBeVisible();
+		await expect(dock(page).getByText("This chat has no project", { exact: true })).toBeVisible();
+		await expect(dock(page).getByText("Pick a project to browse its files.", { exact: true })).toBeVisible();
 	});
 
 	test("browses the workspace and shows a file with colors", async ({ page }) => {
@@ -36,7 +37,7 @@ test.describe("Files pane", () => {
 		await tree.getByRole("button", { name: "main.rs", exact: true }).click();
 		const viewer = page.getByTestId("file-viewer");
 		await expect(viewer).toContainText('println!("hi");');
-		await expect(viewer.locator(".side-code__text span[style]").first()).toBeVisible();
+		await expect(viewer.getByTestId("file-source").locator("span[style]").first()).toBeVisible();
 
 		await tree.getByRole("button", { name: "README.md", exact: true }).click({ button: "right" });
 		await page.getByRole("menuitem", { name: "Mention in chat", exact: true }).click();
@@ -63,9 +64,9 @@ test.describe("Files pane", () => {
 
 		await tree.getByRole("button", { name: "notes.md", exact: true }).click();
 		await expect(viewer.getByRole("heading", { name: "Release notes", exact: true })).toBeVisible();
-		await viewer.getByRole("button", { name: "Source", exact: true }).click();
-		await expect(viewer.locator(".side-code")).toContainText("# Release notes");
-		await viewer.getByRole("button", { name: "Preview", exact: true }).click();
+		await viewer.getByRole("radio", { name: "Source", exact: true }).click();
+		await expect(viewer.getByTestId("file-source")).toContainText("# Release notes");
+		await viewer.getByRole("radio", { name: "Preview", exact: true }).click();
 		await expect(viewer.getByRole("heading", { name: "Release notes", exact: true })).toBeVisible();
 
 		await tree.getByRole("button", { name: "page.html", exact: true }).click();
@@ -81,7 +82,7 @@ test.describe("Files pane", () => {
 
 		await tree.getByRole("button", { name: "report.pdf", exact: true }).click();
 		await expect(viewer.locator("iframe")).toHaveAttribute("src", /^blob:/);
-		await expect(viewer.locator(".side-code")).toHaveCount(0);
+		await expect(viewer.getByTestId("file-source")).toHaveCount(0);
 
 		// Any file downloads, a page included, as opaque bytes.
 		await tree.getByRole("button", { name: "page.html", exact: true }).click();

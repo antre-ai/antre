@@ -1,10 +1,18 @@
 // ── Terminal pane: shells in the session's workspace ────────
 
 import { useCallback, useEffect, useState } from "preact/hooks";
+import { Button } from "../../../../components/ui/Button";
+import { IconButton } from "../../../../components/ui/IconButton";
+import { Notice } from "../../../../components/ui/Notice";
+import { PathText } from "../../../../components/ui/PathText";
+import { EmptyState, Loading } from "../../../../components/ui/States";
+import { TabBar, TabPanel } from "../../../../components/ui/Tabs";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
 import { closeTab, listTabs, openTab, type TerminalTab } from "./api";
 import { TerminalView } from "./TerminalView";
+
+const TABS = "side-terminal";
 
 /** Auto-opened first tabs in flight, so a pane mounted twice opens one shell. */
 const autoOpening = new Map<string, Promise<TerminalTab[]>>();
@@ -77,73 +85,61 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 		});
 	};
 
+	const newTerminal = canWrite ? (
+		<Button size="sm" icon="plus" onClick={() => void addTab()}>
+			{t("newTerminal")}
+		</Button>
+	) : undefined;
+	const isEmpty = tabs.length === 0;
+
 	return (
-		<div className="side-pane side-pane--terminal">
-			<div className="side-pane__bar">
-				<div className="side-pane__subtabs" role="tablist" aria-label={t("terminalTabs")}>
-					{tabs.map((tab) => (
-						<span key={tab.id} className={`side-subtab ${tab.id === active ? "is-active" : ""}`}>
-							<button
-								type="button"
-								role="tab"
-								aria-selected={tab.id === active}
-								className="side-subtab__label"
-								onClick={() => setActive(tab.id)}
-							>
-								{tab.title}
-							</button>
-							{canWrite ? (
-								<button
-									type="button"
-									className="side-subtab__close"
-									aria-label={t("closeTerminal", { title: tab.title })}
-									onClick={() => removeTab(tab.id, true)}
-								>
-									<span className="an-i an-i-x an-i--sm" aria-hidden="true" />
-								</button>
-							) : null}
-						</span>
-					))}
+		<div className="side-pane">
+			{isEmpty ? null : (
+				<div className="side-tabs">
+					<TabBar
+						size="sm"
+						label={t("terminalTabs")}
+						idBase={TABS}
+						tabs={tabs.map((tab) => ({
+							id: tab.id,
+							label: tab.title,
+							onClose: canWrite ? () => removeTab(tab.id, true) : undefined,
+							closeLabel: t("closeTerminal", { title: tab.title }),
+						}))}
+						active={active}
+						onChange={setActive}
+					/>
+					{canWrite ? <IconButton icon="plus" label={t("newTerminal")} onClick={() => void addTab()} /> : null}
 				</div>
-				{canWrite ? (
-					<button
-						type="button"
-						className="an-btn an-btn--ghost an-btn--sm an-btn--icon"
-						aria-label={t("newTerminal")}
-						title={t("newTerminal")}
-						onClick={() => void addTab()}
-					>
-						<span className="an-i an-i-plus an-i--sm" aria-hidden="true" />
-					</button>
-				) : null}
-			</div>
+			)}
 			{cwd ? (
-				<div className="side-pane__path" title={cwd}>
-					{cwd}
+				<div className="side-pane__path">
+					<PathText path={cwd} />
 				</div>
 			) : null}
+			{status.kind === "loading" ? <Loading block /> : null}
 			{status.kind === "error" ? (
-				<p className="side-pane__notice" role="alert">
+				<Notice tone="error" compact className="m-3" actions={isEmpty ? newTerminal : undefined}>
 					{status.message}
-				</p>
+				</Notice>
 			) : null}
-			{status.kind === "ready" && tabs.length === 0 ? (
-				<p className="side-pane__notice">{canWrite ? t("noTerminal") : t("terminalReadOnly")}</p>
+			{status.kind === "ready" && isEmpty ? (
+				<EmptyState icon="terminal" title={t("noTerminal")} action={newTerminal}>
+					{canWrite ? undefined : t("terminalReadOnly")}
+				</EmptyState>
 			) : null}
-			<div className="side-pane__body side-pane__body--flush">
-				{tabs.map((tab) => (
-					<div key={tab.id} className="side-terminal-slot" hidden={tab.id !== active}>
-						<TerminalView
-							sessionKey={sessionKey}
-							tabId={tab.id}
-							title={tab.title}
-							canWrite={canWrite}
-							visible={visible && tab.id === active}
-							onExit={() => removeTab(tab.id, false)}
-						/>
-					</div>
-				))}
-			</div>
+			{tabs.map((tab) => (
+				<TabPanel key={tab.id} idBase={TABS} tab={tab.id} className="side-terminal-slot" hidden={tab.id !== active}>
+					<TerminalView
+						sessionKey={sessionKey}
+						tabId={tab.id}
+						title={tab.title}
+						canWrite={canWrite}
+						visible={visible && tab.id === active}
+						onExit={() => removeTab(tab.id, false)}
+					/>
+				</TabPanel>
+			))}
 		</div>
 	);
 }
