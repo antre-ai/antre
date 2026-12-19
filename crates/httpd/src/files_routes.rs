@@ -26,6 +26,7 @@ pub const MAX_FILE_UPLOAD_SIZE: u64 = 1024 * 1024 * 1024;
 const FILE_PATH_HEADER: &str = "x-antre-file-path";
 const FILE_PATH_HEADER_PREFIX: &str = "base64url:";
 const OVERWRITE_HEADER: &str = "x-antre-overwrite";
+const FILES_TOO_LARGE: &str = "FILES_TOO_LARGE";
 
 #[derive(Clone, Copy)]
 enum FilesAccess {
@@ -366,8 +367,9 @@ fn checked_upload_size(current: u64, chunk: u64, limit: u64) -> Option<u64> {
 }
 
 fn payload_too_large() -> Response {
-    api_error(
+    coded_error(
         StatusCode::PAYLOAD_TOO_LARGE,
+        FILES_TOO_LARGE,
         "file exceeds maximum upload size",
     )
 }
@@ -436,7 +438,29 @@ fn files_error_response(error: FilesError) -> Response {
             StatusCode::INTERNAL_SERVER_ERROR
         },
     };
-    api_error(status, error.to_string())
+    coded_error(status, files_error_code(&error), error.to_string())
+}
+
+/// What the web UI translates (`errors:codes`); the message stays for other clients.
+const fn files_error_code(error: &FilesError) -> &'static str {
+    match error {
+        FilesError::InvalidPath => "FILES_INVALID_PATH",
+        FilesError::RootMutation => "FILES_ROOT_PROTECTED",
+        FilesError::NotFound => "FILES_NOT_FOUND",
+        FilesError::Conflict => "FILES_CONFLICT",
+        FilesError::NotDirectory => "FILES_NOT_DIRECTORY",
+        FilesError::NotFile => "FILES_NOT_FILE",
+        FilesError::UnsupportedEntry => "FILES_UNSUPPORTED_ENTRY",
+        FilesError::Io(_) => "FILES_STORAGE_FAILED",
+    }
+}
+
+fn coded_error(status: StatusCode, code: &'static str, message: impl Into<String>) -> Response {
+    (
+        status,
+        Json(serde_json::json!({ "code": code, "error": message.into() })),
+    )
+        .into_response()
 }
 
 fn api_error(status: StatusCode, message: impl Into<String>) -> Response {
@@ -584,6 +608,42 @@ mod tests {
                 .starts_with("attachment;")
         );
         assert_eq!(to_bytes(download.into_body(), 5).await.unwrap(), "hello");
+    }
+
+    #[tokio::test]
+    async fn refusals_carry_a_code_and_a_message() {
+        for (error, status, code) in [
+            (FilesError::Conflict, StatusCode::CONFLICT, "FILES_CONFLICT"),
+            (
+                FilesError::NotFound,
+                StatusCode::NOT_FOUND,
+                "FILES_NOT_FOUND",
+            ),
+            (
+                FilesError::InvalidPath,
+                StatusCode::BAD_REQUEST,
+                "FILES_INVALID_PATH",
+            ),
+            (
+                FilesError::Io(std::io::Error::other("disk full")),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "FILES_STORAGE_FAILED",
+            ),
+        ] {
+            let message = error.to_string();
+            let response = files_error_response(error);
+            assert_eq!(response.status(), status);
+            let body = to_bytes(response.into_body(), 4096).await.unwrap();
+            let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(payload["code"], code);
+            assert_eq!(payload["error"], message);
+        }
+
+        let too_large = payload_too_large();
+        assert_eq!(too_large.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        let body = to_bytes(too_large.into_body(), 4096).await.unwrap();
+        let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(payload["code"], FILES_TOO_LARGE);
     }
 
     #[test]

@@ -4,30 +4,38 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
 import { Actions, Card } from "../../components/ui/Card";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { ChoiceCards } from "../../components/ui/ChoiceCards";
-import { TextField } from "../../components/ui/Input";
+import { Disclosure } from "../../components/ui/Disclosure";
+import { Field } from "../../components/ui/Field";
+import { Input } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
-import { FormMessage } from "../../components/ui/Notice";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
 import { SelectField } from "../../components/ui/Select";
 import { Loading } from "../../components/ui/States";
-import { formatNumber, formatPercent } from "../../format";
+import { formatBytes, formatNumber, formatPercent } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import type { RpcResponse } from "./_shared";
+import { connected } from "../../signals";
+import { type RpcResponse, refusalText } from "./_shared";
 import { CompactionSettings } from "./CompactionSettings";
 import { MemoryEngineTable } from "./memory-settings/MemoryEngineTable";
 import { QmdStatusNotice } from "./memory-settings/QmdStatusNotice";
 import { SettingsSectionPage } from "./SettingsSectionPage";
 
 interface MemoryStatus {
+	/** False when the memory does not run; `error` then says why. */
+	available?: boolean;
+	error?: string;
 	total_files?: number;
 	total_chunks?: number;
 	embedding_model?: string;
-	db_size_display?: string;
+	has_embeddings?: boolean;
+	db_size?: number;
 	backend_type?: string;
 	hnsw_percent?: number | null;
 }
@@ -112,7 +120,8 @@ export function MemorySection(): VNode {
 	const save = useSaveState();
 	const change: ChangeSettings = (changes) => setSettings((current) => ({ ...current, ...changes }));
 
-	useEffect(() => {
+	function load(): void {
+		setLoading(true);
 		Promise.all([sendRpc("memory.status", {}), sendRpc("memory.config.get", {}), sendRpc("memory.qmd.status", {})])
 			.then(([statusRes, configRes, qmdRes]: [RpcResponse, RpcResponse, RpcResponse]) => {
 				if (statusRes?.ok) setStatus(statusRes.payload as MemoryStatus);
@@ -125,7 +134,12 @@ export function MemorySection(): VNode {
 			})
 			.catch(() => undefined)
 			.finally(() => setLoading(false));
-	}, []);
+	}
+
+	// Once loaded, a new connection must not undo what is being edited.
+	useEffect(() => {
+		if (connected.value && !config) load();
+	}, [connected.value]);
 
 	function onSave(e: Event): void {
 		e.preventDefault();
@@ -137,77 +151,98 @@ export function MemorySection(): VNode {
 				setConfig(res.payload as MemoryConfig);
 				save.flashSaved();
 			} else {
-				save.setError((res?.error as { message?: string })?.message || t("common:errors.saveFailed"));
+				save.setError(refusalText(res, t("common:errors.saveFailed")));
 			}
 		});
 	}
 
-	if (loading) {
+	function renderBody(): VNode {
+		if (loading) return <Loading block />;
+		// Saving the defaults in place of settings that were not read would erase them.
+		if (!config) {
+			return (
+				<Notice
+					tone="error"
+					actions={
+						<Button size="sm" onClick={load}>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{t("settings:memory.loadFailed")}
+				</Notice>
+			);
+		}
 		return (
-			<SettingsSectionPage title={t("settings:memory.title")}>
-				<Loading block />
-			</SettingsSectionPage>
+			<>
+				{status ? <MemoryStatusCard status={status} /> : null}
+				<form className="flex flex-col gap-6" onSubmit={onSave}>
+					<SelectField
+						label={t("settings:memory.styleTitle")}
+						hint={<RichText text={t("settings:memory.styleHint")} />}
+						value={settings.style}
+						onChange={(style) => change({ style })}
+						options={[
+							{ value: "hybrid", label: t("settings:memory.styleHybrid") },
+							{ value: "prompt-only", label: t("settings:memory.stylePromptOnly") },
+							{ value: "search-only", label: t("settings:memory.styleSearchOnly") },
+							{ value: "off", label: t("settings:memory.off") },
+						]}
+					/>
+					<EngineSettings settings={settings} change={change} config={config} qmdStatus={qmdStatus} />
+					<PromptAndWriteSettings settings={settings} change={change} />
+					<SearchSettings settings={settings} change={change} />
+					<SelfImprovementSettings settings={settings} change={change} />
+					<Actions>
+						<SaveButton type="submit" saving={save.saving} saved={save.saved} label={t("settings:memory.save")} />
+						<FormMessage error={save.error} />
+					</Actions>
+				</form>
+				<CompactionSettings />
+			</>
 		);
 	}
 
 	return (
 		<SettingsSectionPage title={t("settings:memory.title")} subtitle={t("settings:memory.description")}>
-			{status ? <MemoryStatusCard status={status} /> : null}
-
-			<form className="flex flex-col gap-6" onSubmit={onSave}>
-				<SelectField
-					label={t("settings:memory.styleTitle")}
-					hint={<RichText text={t("settings:memory.styleHint")} />}
-					value={settings.style}
-					onChange={(style) => change({ style })}
-					options={[
-						{ value: "hybrid", label: t("settings:memory.styleHybrid") },
-						{ value: "prompt-only", label: t("settings:memory.stylePromptOnly") },
-						{ value: "search-only", label: t("settings:memory.styleSearchOnly") },
-						{ value: "off", label: t("settings:memory.off") },
-					]}
-				/>
-				<EngineSettings settings={settings} change={change} config={config} qmdStatus={qmdStatus} />
-				<WriteAndSearchSettings settings={settings} change={change} />
-				<SelfImprovementSettings settings={settings} change={change} />
-				<SelectField
-					label={t("settings:memory.sessionExport")}
-					hint={t("settings:memory.sessionExportHint")}
-					value={settings.session_export}
-					onChange={(session_export) => change({ session_export })}
-					options={[
-						{ value: "on-new-or-reset", label: t("settings:memory.onSessionChange") },
-						{ value: "off", label: t("settings:memory.off") },
-					]}
-				/>
-				<Actions>
-					<SaveButton type="submit" saving={save.saving} saved={save.saved} label={t("settings:memory.save")} />
-					<FormMessage error={save.error} />
-				</Actions>
-			</form>
-			<CompactionSettings />
+			{renderBody()}
 		</SettingsSectionPage>
 	);
 }
 
 // ── Status ───────────────────────────────────────────────────
 
+/** The engine with the name of its choice below. The built-in one calls itself after its database. */
+function engineName(type: string | undefined): string {
+	if (type === "zvec") return t("settings:memory.zvec");
+	if (type === "qmd") return t("settings:memory.qmd");
+	return !type || type === "sqlite" || type === "builtin" ? t("settings:memory.builtInSqlite") : type;
+}
+
 function MemoryStatusCard({ status }: { status: MemoryStatus }): VNode {
 	const { hnsw_percent: hnswPercent } = status;
+	const searchesByMeaning = status.has_embeddings !== false && !!status.embedding_model;
+	if (status.available === false) {
+		return (
+			<Notice tone="warn" title={t("settings:memory.notRunning")} details={status.error}>
+				{t("settings:memory.notRunningHint")}
+			</Notice>
+		);
+	}
 	return (
 		<Card title={t("settings:memory.statusHeading")}>
 			<KeyValue
 				items={[
-					{ label: t("settings:memory.backendHeading"), value: <Badge>{status.backend_type || "builtin"}</Badge> },
+					{ label: t("settings:memory.backendHeading"), value: <Badge>{engineName(status.backend_type)}</Badge> },
 					...(hnswPercent == null ? [] : [{ label: "HNSW", value: formatPercent(hnswPercent / 100, 1) }]),
 					{ label: t("settings:memory.files"), value: formatNumber(status.total_files || 0) },
 					{ label: t("settings:memory.chunks"), value: formatNumber(status.total_chunks || 0) },
 					{
 						label: t("settings:memory.model"),
-						value: status.embedding_model || t("settings:memory.modelNone"),
-						mono: !!status.embedding_model,
+						value: searchesByMeaning ? status.embedding_model : t("settings:memory.noEmbeddings"),
+						mono: searchesByMeaning,
 					},
-					{ label: t("settings:memory.dbSize"), value: status.db_size_display || "0 B" },
+					{ label: t("settings:memory.dbSize"), value: formatBytes(status.db_size ?? 0) },
 				]}
 			/>
 		</Card>
@@ -221,45 +256,69 @@ interface EngineSettingsProps extends SettingsGroupProps {
 	qmdStatus: QmdStatus | null;
 }
 
+/** Who an engine is for, then why it cannot be picked. */
+function engineMeta(audienceKey: string, missingKey: string | null): ComponentChildren {
+	return (
+		<>
+			{t(audienceKey)}
+			{missingKey ? (
+				<>
+					{" "}
+					<RichText text={t(missingKey)} tags={UNBROKEN_CODE} />
+				</>
+			) : null}
+		</>
+	);
+}
+
 function EngineSettings({ settings, change, config, qmdStatus }: EngineSettingsProps): VNode {
 	const hasQmd = config?.qmd_feature_enabled !== false;
 	const hasZvec = config?.zvec_feature_enabled !== false;
 	return (
 		<Section title={t("settings:memory.backendHeading")}>
-			<MemoryEngineTable />
 			<ChoiceCards
 				label={t("settings:memory.backendHeading")}
+				layout="list"
 				value={settings.backend}
 				onChange={(backend) => change({ backend })}
 				options={[
-					{ value: "builtin", title: t("settings:memory.builtInRecommended") },
+					{
+						value: "builtin",
+						title: t("settings:memory.builtIn"),
+						meta: t("settings:memory.builtInMeta"),
+						badges: <Badge tone="ok">{t("settings:memory.recommendedBadge")}</Badge>,
+					},
 					{
 						value: "zvec",
-						title: t("settings:memory.zvecLabel"),
+						title: t("settings:memory.zvec"),
 						disabled: !hasZvec,
-						meta: hasZvec ? null : <RichText text={t("settings:memory.zvecRebuild")} tags={UNBROKEN_CODE} />,
+						meta: engineMeta("settings:memory.zvecMeta", hasZvec ? null : "settings:memory.zvecRebuild"),
+						badges: <Badge>{t("settings:memory.experimentalBadge")}</Badge>,
 					},
 					{
 						value: "qmd",
 						title: t("settings:memory.qmd"),
 						disabled: !hasQmd,
-						meta: hasQmd ? null : <RichText text={t("settings:memory.qmdRebuild")} tags={UNBROKEN_CODE} />,
+						meta: engineMeta("settings:memory.qmdMeta", hasQmd ? null : "settings:memory.qmdRebuild"),
 					},
 				]}
 			/>
 			{settings.backend === "qmd" ? (
 				<QmdStatusNotice available={qmdStatus?.available === true} version={qmdStatus?.version} />
 			) : null}
+			<Disclosure label={t("settings:memory.compareEngines")}>
+				<MemoryEngineTable />
+			</Disclosure>
 		</Section>
 	);
 }
 
-// ── Writes and search ────────────────────────────────────────
+// ── Prompt and writes ────────────────────────────────────────
 
-function WriteAndSearchSettings({ settings, change }: SettingsGroupProps): VNode {
+function PromptAndWriteSettings({ settings, change }: SettingsGroupProps): VNode {
 	const promptMemoryOff = settings.style === "search-only" || settings.style === "off";
 	return (
-		<div className="flex flex-col gap-6">
+		<Section title={t("settings:memory.promptAndWrites")}>
 			<SelectField
 				label={t("settings:memory.promptModeTitle")}
 				hint={
@@ -299,6 +358,25 @@ function WriteAndSearchSettings({ settings, change }: SettingsGroupProps): VNode
 					{ value: "off", label: t("settings:memory.userWritesOff") },
 				]}
 			/>
+			<SelectField
+				label={t("settings:memory.sessionExport")}
+				hint={t("settings:memory.sessionExportHint")}
+				value={settings.session_export}
+				onChange={(session_export) => change({ session_export })}
+				options={[
+					{ value: "on-new-or-reset", label: t("settings:memory.onSessionChange") },
+					{ value: "off", label: t("settings:memory.off") },
+				]}
+			/>
+		</Section>
+	);
+}
+
+// ── Search ───────────────────────────────────────────────────
+
+function SearchSettings({ settings, change }: SettingsGroupProps): VNode {
+	return (
+		<Section title={t("settings:memory.searchHeading")}>
 			<SelectField
 				label={t("settings:memory.embeddingTitle")}
 				hint={
@@ -345,7 +423,7 @@ function WriteAndSearchSettings({ settings, change }: SettingsGroupProps): VNode
 				checked={settings.llm_reranking}
 				onChange={(llm_reranking) => change({ llm_reranking })}
 			/>
-		</div>
+		</Section>
 	);
 }
 
@@ -362,20 +440,21 @@ interface CountFieldProps {
 
 function CountField({ label, value, max, fallback, onChange }: CountFieldProps): VNode {
 	return (
-		<TextField
-			type="number"
-			label={label}
-			className="ml-7 w-40"
-			min={1}
-			max={max}
-			value={value}
-			onChange={({ currentTarget: input }) => {
-				const next = Number.parseInt(input.value, 10) || fallback;
-				// The same number as before draws nothing again: what was typed would stay.
-				input.value = String(next);
-				onChange(next);
-			}}
-		/>
+		<Field label={label} className="ml-7">
+			<Input
+				type="number"
+				className="max-w-40"
+				min={1}
+				max={max}
+				value={value}
+				onChange={({ currentTarget: input }) => {
+					const next = Number.parseInt(input.value, 10) || fallback;
+					// The same number as before draws nothing again: what was typed would stay.
+					input.value = String(next);
+					onChange(next);
+				}}
+			/>
+		</Field>
 	);
 }
 

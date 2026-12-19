@@ -1,5 +1,5 @@
 import type { VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Dialog } from "../../../components/ui/Dialog";
 import { TextField } from "../../../components/ui/Input";
@@ -7,9 +7,9 @@ import { FormMessage } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
+import { personaText } from "../../../voice-provider-text";
 import {
 	createVoicePersona,
-	testTtsWithPersona,
 	updateVoicePersona,
 	type VoicePersonaPrompt,
 	type VoicePersonaProviderBinding,
@@ -26,6 +26,11 @@ interface PersonaEditDialogProps {
 	existingPersona: VoicePersonaResponse | null;
 	onClose: () => void;
 	onSaved: () => void;
+}
+
+interface PersonaDetails {
+	prompt: VoicePersonaPrompt;
+	bindings: VoicePersonaProviderBinding[];
 }
 
 interface PersonaDraft {
@@ -59,87 +64,85 @@ function draftOf(existing: VoicePersonaResponse | null): PersonaDraft {
 	};
 }
 
-function promptOf({ profile, style, accent, pacing }: PersonaDraft): VoicePersonaPrompt {
-	const filled = Object.entries({ profile, style, accent, pacing }).filter(([, text]) => text);
-	return Object.fromEntries(filled) as VoicePersonaPrompt;
-}
-
-function bindingsOf({ openaiVoice, openaiModel, elevenVoice }: PersonaDraft): VoicePersonaProviderBinding[] {
-	const bindings: VoicePersonaProviderBinding[] = [];
-	if (openaiVoice || openaiModel) {
-		bindings.push({ provider: "openai", voice_id: openaiVoice || undefined, model: openaiModel || undefined });
-	}
-	if (elevenVoice) bindings.push({ provider: "elevenlabs", voice_id: elevenVoice });
-	return bindings;
-}
-
-/** Speaks with what is typed, for a persona the server does not know yet. */
-function speakDraft(text: string, draft: PersonaDraft): Promise<unknown> {
-	const { profile, style, accent, pacing } = draft;
-	// Instructions for the model: they stay in English.
-	const instructions = [
-		t("settings:voiceModals.personaPrefix", { name: draft.label || t("settings:voiceModals.testName") }),
-		profile ? `Profile: ${profile}` : "",
-		style ? `Style: ${style}` : "",
-		accent ? `Accent: ${accent}` : "",
-		pacing ? `Pacing: ${pacing}` : "",
-	]
-		.filter(Boolean)
-		.join("\n");
-	return sendRpc("tts.convert", {
-		text,
-		instructions,
-		...(draft.openaiVoice ? { voiceId: draft.openaiVoice } : {}),
-		...(draft.openaiModel ? { model: draft.openaiModel } : {}),
+/** What is typed, over what this dialog does not show. */
+function detailsOf(draft: PersonaDraft, existing: VoicePersonaResponse | null): PersonaDetails {
+	const { profile, style, accent, pacing, openaiVoice, openaiModel, elevenVoice } = draft;
+	const stored = existing?.persona.provider_bindings ?? [];
+	const bind = (provider: string, changes: Partial<VoicePersonaProviderBinding>): VoicePersonaProviderBinding => ({
+		...stored.find((binding) => binding.provider === provider),
+		provider,
+		...changes,
 	});
+	const bindings = stored.filter(({ provider }) => provider !== "openai" && provider !== "elevenlabs");
+	if (openaiVoice || openaiModel) {
+		bindings.push(bind("openai", { voice_id: openaiVoice || undefined, model: openaiModel || undefined }));
+	}
+	if (elevenVoice) bindings.push(bind("elevenlabs", { voice_id: elevenVoice }));
+	return {
+		prompt: {
+			...existing?.persona.prompt,
+			profile: profile || undefined,
+			style: style || undefined,
+			accent: accent || undefined,
+			pacing: pacing || undefined,
+		},
+		bindings,
+	};
 }
 
 export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved }: PersonaEditDialogProps): VNode {
 	const isNew = editingId === NEW_PERSONA;
 	const [draft, setDraft] = useState(() => draftOf(existingPersona));
+	const [missing, setMissing] = useState<{ id?: boolean; label?: boolean }>({});
 	const [saving, setSaving] = useState(false);
 	const [testing, setTesting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const errorRef = useRef<HTMLDivElement>(null);
 
-	async function savePersona(): Promise<boolean> {
-		const { id, label, description } = draft;
+	// The form is longer than the dialog: the reason would wait under what is on screen.
+	useEffect(() => {
+		if (error) errorRef.current?.scrollIntoView({ block: "nearest" });
+	}, [error]);
+
+	async function save(): Promise<void> {
+		const id = draft.id.trim();
+		const label = draft.label.trim();
 		setError(null);
-		if (isNew && !(id && label)) {
-			setError(t("settings:voiceModals.idLabelRequired"));
-			return false;
-		}
+		setMissing({ id: isNew && !id, label: !label });
+		if ((isNew && !id) || !label) return;
+		const { prompt, bindings } = detailsOf(draft, existingPersona);
 		setSaving(true);
 		try {
-			const details = {
-				description: description || undefined,
-				prompt: promptOf(draft),
-				providerBindings: bindingsOf(draft),
-			};
-			if (isNew) await createVoicePersona({ id, label, ...details });
-			else await updateVoicePersona(editingId, { label: label || undefined, ...details });
-			return true;
+			const details = { label, description: draft.description, prompt, providerBindings: bindings };
+			if (isNew) await createVoicePersona({ id, ...details, description: draft.description || undefined });
+			else await updateVoicePersona(editingId, details);
+			onSaved();
 		} catch (err: unknown) {
-			setError(err instanceof Error ? err.message : String(err));
-			return false;
+			setError((err as Error).message);
 		} finally {
 			setSaving(false);
 		}
 	}
 
-	async function save(): Promise<void> {
-		if (await savePersona()) onSaved();
-	}
-
+	/** With what is typed, without saving it. */
 	async function test(): Promise<void> {
+		const { prompt, bindings } = detailsOf(draft, existingPersona);
+		setError(null);
 		setTesting(true);
 		try {
-			const text = await testPhrase(draft.label);
-			// A saved persona is tested by its id: the server must have the latest changes first.
-			if (!isNew) await savePersona();
-			const res = (await (isNew ? speakDraft(text, draft) : testTtsWithPersona(text, editingId))) as RpcResponse;
-			if (res?.ok) playSpeech(res.payload as { audio?: string; mimeType?: string });
-		} catch (_e) {
-			/* ignore */
+			const res = await sendRpc("tts.convert", {
+				text: await testPhrase(draft.label),
+				persona: {
+					...existingPersona?.persona,
+					id: draft.id || "draft",
+					label: draft.label || "Draft",
+					prompt,
+					provider_bindings: bindings,
+				},
+			});
+			await playSpeech(res as RpcResponse);
+		} catch (err: unknown) {
+			setError((err as Error).message);
 		} finally {
 			setTesting(false);
 		}
@@ -156,7 +159,9 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 			onClose={onClose}
 			onSubmit={() => void save()}
 			title={
-				isNew ? t("settings:voiceModals.newPersona") : t("settings:voiceModals.editPersona", { name: draft.label })
+				existingPersona
+					? t("settings:voiceModals.editPersona", { name: personaText(existingPersona, "label") })
+					: t("settings:voiceModals.newPersona")
 			}
 			footerStart={
 				<Button busy={testing} onClick={() => void test()}>
@@ -178,6 +183,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 						<TextField
 							label={t("settings:voiceModals.idLabel")}
 							hint={t("settings:voiceModals.idHint")}
+							error={missing.id ? t("settings:voiceModals.idRequired") : null}
 							mono
 							placeholder="alfred"
 							{...field("id")}
@@ -185,6 +191,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 					) : null}
 					<TextField
 						label={t("settings:voiceModals.displayName")}
+						error={missing.label ? t("settings:voiceModals.nameRequired") : null}
 						placeholder={t("settings:voiceModals.displayNamePlaceholder")}
 						{...field("label")}
 					/>
@@ -242,7 +249,11 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 					</div>
 				</Section>
 
-				{error ? <FormMessage error={error} /> : null}
+				{error ? (
+					<div ref={errorRef}>
+						<FormMessage error={error} />
+					</div>
+				) : null}
 			</div>
 		</Dialog>
 	);

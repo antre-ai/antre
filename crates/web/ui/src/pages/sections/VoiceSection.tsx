@@ -3,6 +3,7 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
+import { Button } from "../../components/ui/Button";
 import { List } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
@@ -18,14 +19,9 @@ import {
 	toggleVoiceProvider,
 	type VoicePersonaResponse,
 } from "../../voice-utils";
-import type { RpcResponse } from "./_shared";
+import { type RpcResponse, refusalText } from "./_shared";
 import { SettingsSectionPage } from "./SettingsSectionPage";
-import {
-	AddVoiceProviderModal,
-	voiceSelectedProvider,
-	voiceSelectedProviderData,
-	voiceShowAddModal,
-} from "./VoiceModals";
+import { VoiceProviderDialog } from "./VoiceModals";
 import type { VoiceDirection, VoiceProviderData, VoxtralRequirements } from "./voice/types";
 import { useVoiceTests, type VoiceTests } from "./voice/use-voice-tests";
 import { VoiceInputPanel } from "./voice/VoiceInputPanel";
@@ -46,17 +42,14 @@ const DIRECTION_TEXTS: Record<VoiceDirection, { name: string; intro: string; dis
 	tts: { name: "settings:voice.tabTts", intro: "settings:voice.ttsIntro", disabled: "settings:voice.ttsDisabled" },
 };
 
-function openProviderDialog(provider: VoiceProviderData): void {
-	voiceSelectedProvider.value = provider.id;
-	voiceSelectedProviderData.value = provider;
-	voiceShowAddModal.value = true;
-}
-
 export function VoiceSection(): VNode {
-	const [allProviders, setAllProviders] = useState<VoiceProviders>({ tts: [], stt: [] });
+	/** Null when the server did not give them. */
+	const [allProviders, setAllProviders] = useState<VoiceProviders | null>(null);
 	const [loaded, setLoaded] = useState(false);
+	const [configuring, setConfiguring] = useState<VoiceProviderData | null>(null);
 	const [voxtralReqs, setVoxtralReqs] = useState<VoxtralRequirements | null>(null);
-	const [personas, setPersonas] = useState<VoicePersonaResponse[]>([]);
+	const [personas, setPersonas] = useState<VoicePersonaResponse[] | null>(null);
+	const [personasFailed, setPersonasFailed] = useState(false);
 	const [activeTab, setActiveTab] = useState<VoiceTab>("stt");
 	const tests = useVoiceTests();
 	const lastFetch = useRef(0);
@@ -77,10 +70,11 @@ export function VoiceSection(): VNode {
 
 	async function fetchPersonas(): Promise<void> {
 		try {
-			const result = await listVoicePersonas();
-			setPersonas(result.personas || []);
-		} catch (_err) {
-			/* ignore */
+			const { personas: found } = await listVoicePersonas();
+			setPersonas(found || []);
+			setPersonasFailed(false);
+		} catch {
+			setPersonasFailed(true);
 		}
 	}
 
@@ -120,26 +114,52 @@ export function VoiceSection(): VNode {
 					<VoiceProvidersPanel
 						key={activeTab}
 						type={activeTab}
-						providers={allProviders[activeTab]}
+						providers={allProviders?.[activeTab] ?? null}
 						tests={tests}
-						onChanged={() => void fetchVoiceStatus()}
+						onConfigure={setConfiguring}
+						onChanged={fetchVoiceStatus}
 					/>
 				) : null}
 				{activeTab === "personas" ? (
 					<>
 						<p className="m-0 text-small text-ink-muted">{t("settings:voice.personasIntro")}</p>
-						<VoicePersonasPanel personas={personas} onChanged={() => void fetchPersonas()} />
+						{personasFailed ? (
+							<LoadFailure text={t("settings:voice.personasFailed")} onRetry={fetchPersonas} />
+						) : personas ? (
+							<VoicePersonasPanel personas={personas} onChanged={fetchPersonas} />
+						) : (
+							<Loading block />
+						)}
 					</>
 				) : null}
 				{activeTab === "input" ? <VoiceInputPanel /> : null}
 			</TabPanel>
 
-			<AddVoiceProviderModal
-				unconfiguredProviders={[...allProviders.stt, ...allProviders.tts].filter((provider) => !provider.available)}
-				voxtralReqs={voxtralReqs}
-				onSaved={fetchVoiceStatus}
-			/>
+			{configuring ? (
+				<VoiceProviderDialog
+					key={configuring.id}
+					provider={configuring}
+					voxtralReqs={voxtralReqs}
+					onClose={() => setConfiguring(null)}
+					onSaved={fetchVoiceStatus}
+				/>
+			) : null}
 		</SettingsSectionPage>
+	);
+}
+
+function LoadFailure({ text, onRetry }: { text: string; onRetry: () => Promise<void> }): VNode {
+	return (
+		<Notice
+			tone="error"
+			actions={
+				<Button size="sm" onClick={() => void onRetry()}>
+					{t("common:actions.retry")}
+				</Button>
+			}
+		>
+			{text}
+		</Notice>
 	);
 }
 
@@ -147,13 +167,14 @@ export function VoiceSection(): VNode {
 
 interface VoiceProvidersPanelProps {
 	type: VoiceDirection;
-	providers: VoiceProviderData[];
+	providers: VoiceProviderData[] | null;
 	tests: VoiceTests;
+	onConfigure: (provider: VoiceProviderData) => void;
 	/** Reads the providers again, without hiding them meanwhile. */
-	onChanged: () => void;
+	onChanged: () => Promise<void>;
 }
 
-function VoiceProvidersPanel({ type, providers, tests, onChanged }: VoiceProvidersPanelProps): VNode {
+function VoiceProvidersPanel({ type, providers, tests, onConfigure, onChanged }: VoiceProvidersPanelProps): VNode {
 	const [saving, setSaving] = useState<string | null>(null);
 	const { testing, results, run } = tests;
 	const texts = DIRECTION_TEXTS[type];
@@ -164,17 +185,26 @@ function VoiceProvidersPanel({ type, providers, tests, onChanged }: VoiceProvide
 			.then((r: unknown) => {
 				const res = r as RpcResponse;
 				if (!res?.ok) {
-					showToast((res?.error as { message?: string })?.message || t("settings:voice.toggleFailed"), "error");
+					showToast(refusalText(res, t("settings:voice.toggleFailed")), "error");
 					return;
 				}
 				showToast(
 					t(enabled ? "settings:voice.providerEnabled" : "settings:voice.providerDisabled", { name: provider.name }),
 					"success",
 				);
-				onChanged();
+				void onChanged();
 			})
 			.catch((err: Error) => showToast(err.message, "error"))
 			.finally(() => setSaving(null));
+	}
+
+	async function prefer(provider: VoiceProviderData): Promise<void> {
+		const res = (await sendRpc("tts.setProvider", { provider: provider.id })) as RpcResponse;
+		if (!res?.ok) {
+			showToast(refusalText(res, t("settings:voice.toggleFailed")), "error");
+			return;
+		}
+		await onChanged();
 	}
 
 	return (
@@ -185,7 +215,8 @@ function VoiceProvidersPanel({ type, providers, tests, onChanged }: VoiceProvide
 					<RichText text={t(texts.disabled)} />
 				</Notice>
 			) : null}
-			{providers.length > 0 ? (
+			{providers ? null : <LoadFailure text={t("settings:voice.providersFailed")} onRetry={onChanged} />}
+			{providers?.length ? (
 				<List label={t(texts.name)}>
 					{providers.map((provider) => (
 						<VoiceProviderRow
@@ -196,13 +227,9 @@ function VoiceProvidersPanel({ type, providers, tests, onChanged }: VoiceProvide
 							testing={testing?.id === provider.id && testing.type === type ? testing : null}
 							result={results[provider.id]}
 							onToggle={(enabled) => toggle(provider, enabled)}
-							onConfigure={() => openProviderDialog(provider)}
+							onConfigure={() => onConfigure(provider)}
 							onTest={() => run(provider.id, type)}
-							onSetPreferred={
-								type === "tts"
-									? () => void sendRpc("tts.setProvider", { provider: provider.id }).then(onChanged)
-									: undefined
-							}
+							onSetPreferred={type === "tts" ? () => void prefer(provider) : undefined}
 						/>
 					))}
 				</List>

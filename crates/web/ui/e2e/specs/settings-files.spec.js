@@ -39,6 +39,16 @@ async function openFiles(page) {
 	await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible();
 }
 
+/** Rename, move and delete are in the menu of the row. */
+async function chooseAction(page, name, action) {
+	await page.getByRole("button", { name: `Actions for ${name}`, exact: true }).click();
+	await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
+function refusal(status, code, error) {
+	return { status, contentType: "application/json", body: JSON.stringify({ code, error }) };
+}
+
 async function firstCellNames(page) {
 	return page.getByRole("region", { name: "Files table" }).locator("tbody tr td:first-child").allTextContents();
 }
@@ -209,13 +219,13 @@ test.describe("Settings > Files", () => {
 			mimeType: "text/plain",
 			buffer: Buffer.from("new"),
 		});
-		const dialog = page.getByRole("alertdialog", { name: "Replace file?" });
+		const dialog = page.getByRole("alertdialog", { name: "Replace conflict.txt?" });
 		await expect(dialog).toBeVisible();
 		expect(uploadHeaders).toHaveLength(1);
-		await dialog.getByRole("button", { name: "Overwrite", exact: true }).click();
+		await dialog.getByRole("button", { name: "Replace", exact: true }).click();
 		await expect.poll(() => uploadHeaders.length).toBe(2);
 		expect(uploadHeaders[1]["x-antre-overwrite"]).toBe("true");
-		await expect(page.getByRole("status").filter({ hasText: "1 file uploaded" })).toBeVisible();
+		await expect(page.getByTestId("toast").filter({ hasText: "1 file uploaded" })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -223,7 +233,7 @@ test.describe("Settings > Files", () => {
 		const pageErrors = watchPageErrors(page);
 		const uploads = [];
 		const deletions = [];
-		let refuseDeletion = null;
+		let refuseRename = null;
 		const conflict = { status: 409, contentType: "application/json", body: JSON.stringify({ message: "Conflict" }) };
 		await mockFileRoutes(page, async (route, request) => {
 			const pathname = new URL(request.url()).pathname;
@@ -236,12 +246,16 @@ test.describe("Settings > Files", () => {
 				await route.fulfill(conflict);
 				return true;
 			}
-			if (request.method() === "DELETE" && pathname === "/api/files/entries") {
-				deletions.push(request.postDataJSON());
+			if (request.method() === "POST" && pathname === "/api/files/move") {
 				await new Promise((resolve) => {
-					refuseDeletion = resolve;
+					refuseRename = resolve;
 				});
 				await route.fulfill(conflict);
+				return true;
+			}
+			if (request.method() === "DELETE" && pathname === "/api/files/entries") {
+				deletions.push(request.postDataJSON());
+				await route.fulfill({ status: 204, body: "" });
 				return true;
 			}
 			return false;
@@ -254,7 +268,7 @@ test.describe("Settings > Files", () => {
 		await navigateAndWait(page, "/settings/profile");
 
 		await openFilesFromMenu();
-		await page.getByRole("button", { name: "Delete a.txt", exact: true }).click();
+		await chooseAction(page, "a.txt", "Delete");
 		await expect(question).toBeVisible();
 		await page.keyboard.press("Control+k");
 		await page.locator(".cmd-palette-input").fill("crons");
@@ -269,25 +283,27 @@ test.describe("Settings > Files", () => {
 			.setInputFiles(
 				["a.txt", "b.txt", "c.txt"].map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("new") })),
 			);
-		await expect(question).toContainText("already exists");
+		await expect(question).toContainText("already there");
 		await page.goBack();
 		await expect(page).toHaveURL(/\/settings\/crons$/);
 		await expect(question).toHaveCount(0);
 		expect(uploads.sort()).toEqual(["a.txt", "b.txt", "c.txt"]);
 
-		// The folder turns out not to be empty once the page is gone.
+		// The new name turns out to be taken once the page is gone.
 		await openFilesFromMenu();
-		await page.getByRole("button", { name: "Delete docs", exact: true }).click();
-		await question.getByRole("button", { name: "Delete", exact: true }).click();
-		await expect.poll(() => deletions.length).toBe(1);
+		await chooseAction(page, "a.txt", "Rename");
+		const dialog = page.getByRole("dialog");
+		await dialog.getByRole("textbox").fill("b.txt");
+		await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+		await expect.poll(() => refuseRename).not.toBeNull();
 		await page.goBack();
 		await expect(page).toHaveURL(/\/settings\/crons$/);
-		const refused = page.waitForResponse((response) => response.request().method() === "DELETE");
-		refuseDeletion();
+		const refused = page.waitForResponse("**/api/files/move");
+		refuseRename();
 		await (await refused).finished();
 		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
 		await expect(question).toHaveCount(0);
-		expect(deletions).toEqual([{ path: "docs", recursive: false }]);
+		expect(deletions).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -332,15 +348,7 @@ test.describe("Settings > Files", () => {
 			if (request.method() === "DELETE" && pathname === "/api/files/entries") {
 				const body = request.postDataJSON();
 				deleteRequests.push(body);
-				if (body.recursive) {
-					await route.fulfill({ status: 204, body: "" });
-				} else {
-					await route.fulfill({
-						status: 409,
-						contentType: "application/json",
-						body: JSON.stringify({ message: "Folder is not empty" }),
-					});
-				}
+				await route.fulfill({ status: 204, body: "" });
 				return true;
 			}
 			return false;
@@ -353,8 +361,7 @@ test.describe("Settings > Files", () => {
 		await dialog.getByRole("button", { name: "Create", exact: true }).click();
 		await expect.poll(() => directoryRequests).toContainEqual({ path: "archive" });
 
-		let row = page.getByRole("row").filter({ has: page.getByText("report.txt", { exact: true }) });
-		await row.getByRole("button", { name: "Rename report.txt", exact: true }).click();
+		await chooseAction(page, "report.txt", "Rename");
 		dialog = page.getByRole("dialog", { name: "Rename report.txt" });
 		await dialog.getByLabel("New name").fill("summary.txt");
 		await dialog.getByRole("button", { name: "Rename", exact: true }).click();
@@ -362,12 +369,11 @@ test.describe("Settings > Files", () => {
 			.poll(() => moveRequests)
 			.toContainEqual({ source: "report.txt", destination: "summary.txt", overwrite: false });
 
-		row = page.getByRole("row").filter({ has: page.getByText("report.txt", { exact: true }) });
-		await row.getByRole("button", { name: "Move report.txt", exact: true }).click();
+		await chooseAction(page, "report.txt", "Move");
 		dialog = page.getByRole("dialog", { name: "Move report.txt" });
 		await dialog.getByLabel("Destination folder", { exact: true }).fill("archive");
 		await dialog.getByRole("button", { name: "Move", exact: true }).click();
-		const replaceDialog = page.getByRole("alertdialog", { name: "Replace existing item?" });
+		const replaceDialog = page.getByRole("alertdialog", { name: "Replace archive/report.txt?" });
 		await expect(replaceDialog).toBeVisible();
 		await replaceDialog.getByRole("button", { name: "Replace", exact: true }).click();
 		await expect
@@ -378,25 +384,21 @@ test.describe("Settings > Files", () => {
 				overwrite: true,
 			});
 
-		const docsRow = page.getByRole("row").filter({ has: page.getByText("docs", { exact: true }) });
-		await docsRow.getByRole("button", { name: "Delete docs", exact: true }).click();
+		await chooseAction(page, "docs", "Delete");
+		const deleteFolder = page.getByRole("alertdialog", { name: "Delete docs?" });
+		await expect(deleteFolder).toContainText("The folder and everything in it will be deleted.");
+		await deleteFolder.getByRole("button", { name: "Delete folder", exact: true }).click();
+		await expect.poll(() => deleteRequests).toEqual([{ path: "docs", recursive: true }]);
+
+		await chooseAction(page, "report.txt", "Delete");
 		await page
-			.getByRole("alertdialog", { name: "Delete docs?" })
-			.getByRole("button", { name: "Delete", exact: true })
+			.getByRole("alertdialog", { name: "Delete report.txt?" })
+			.getByRole("button", { name: "Delete file", exact: true })
 			.click();
-		const recursiveDialog = page.getByRole("alertdialog", { name: "Delete non-empty folder?" });
-		await expect(recursiveDialog).toBeVisible();
-		await recursiveDialog.getByRole("button", { name: "Delete all", exact: true }).click();
-		await expect
-			.poll(() => deleteRequests)
-			.toEqual([
-				{ path: "docs", recursive: false },
-				{ path: "docs", recursive: true },
-			]);
+		await expect.poll(() => deleteRequests).toContainEqual({ path: "report.txt", recursive: false });
 
 		await page.evaluate(() => Object.defineProperty(window, "showSaveFilePicker", { value: undefined }));
-		row = page.getByRole("row").filter({ has: page.getByText("report.txt", { exact: true }) });
-		await row.getByRole("button", { name: "Download report.txt", exact: true }).click();
+		await page.getByRole("button", { name: "Download report.txt", exact: true }).click();
 		await expect(page.getByRole("alert")).toContainText("Download unavailable");
 		expect(pageErrors).toEqual([]);
 	});
@@ -441,6 +443,7 @@ test.describe("Settings > Files", () => {
 		await openFiles(page);
 		await expect(page.getByText("This folder is empty", { exact: true })).toBeVisible();
 		await expect(page.getByText("Upload files or drop them here.", { exact: true })).toBeVisible();
+		await page.getByText("Where are these files?", { exact: true }).click();
 		await expect(page.getByText("ANTRE_FILES_DIR", { exact: true })).toBeVisible();
 		await expect(page.getByText("/home/sandbox/files", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -462,9 +465,14 @@ test.describe("Settings > Files", () => {
 		await expect(region).toBeVisible();
 		const row = region.getByRole("row").filter({ hasText: "a-very-long-filename-for-mobile-layout.txt" });
 		await expect(row).toContainText("8.8 kB");
-		for (const action of ["Download", "Rename", "Move", "Delete"]) {
+		for (const action of ["Download", "Actions for"]) {
 			await expect(row.getByRole("button", { name: new RegExp(`^${action} `) })).toBeInViewport({ ratio: 1 });
 		}
+		await row.getByRole("button", { name: /^Actions for / }).click();
+		for (const action of ["Rename", "Move", "Delete"]) {
+			await expect(page.getByRole("menuitem", { name: action, exact: true })).toBeInViewport({ ratio: 1 });
+		}
+		await page.keyboard.press("Escape");
 		expect(await region.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 
 		const firstNames = () =>
@@ -475,6 +483,118 @@ test.describe("Settings > Files", () => {
 		await expect.poll(firstNames).toEqual(["a-very-long-filename-for-mobile-layout.txt", "notes.txt"]);
 		await page.getByLabel("Sort by", { exact: true }).selectOption({ label: "Largest first" });
 		await expect.poll(firstNames).toEqual(["notes.txt", "a-very-long-filename-for-mobile-layout.txt"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("says that the files could not be loaded, and tries again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let broken = true;
+		await mockFileRoutes(page, async (route, request) => {
+			if (request.method() !== "GET") return false;
+			if (broken) await route.fulfill(refusal(500, "FILES_STORAGE_FAILED", "file storage failed"));
+			else await fulfillEntries(route, "", [entry("notes.txt", "file")]);
+			return true;
+		});
+		await openFiles(page);
+		const alert = page.getByRole("alert").filter({ hasText: "Could not load files" });
+		await expect(alert).toBeVisible();
+		await expect(page.getByText("This folder is empty", { exact: true })).toHaveCount(0);
+
+		broken = false;
+		await alert.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(page.getByText("notes.txt", { exact: true })).toBeVisible();
+		await expect(alert).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("keeps the dialog open with the reason in French when a folder exists already", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		const created = [];
+		await mockFileRoutes(page, async (route, request) => {
+			if (request.method() === "GET") {
+				await fulfillEntries(route, "", [entry("docs", "directory")]);
+				return true;
+			}
+			const { path } = request.postDataJSON();
+			created.push(path);
+			if (path === "docs") await route.fulfill(refusal(409, "FILES_CONFLICT", "destination already exists: docs"));
+			else await route.fulfill({ status: 204, body: "" });
+			return true;
+		});
+		await navigateAndWait(page, "/settings/files");
+		await page.getByRole("button", { name: "Nouveau dossier", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Nouveau dossier" });
+		const name = dialog.getByLabel("Nom du dossier", { exact: true });
+		await name.fill("docs");
+		await dialog.getByRole("button", { name: "Créer", exact: true }).click();
+		await expect(dialog.getByText("Un élément porte déjà ce nom à cet endroit.", { exact: true })).toBeVisible();
+		await expect(name).toHaveValue("docs");
+
+		await name.fill("archives");
+		await dialog.getByRole("button", { name: "Créer", exact: true }).click();
+		await expect(dialog).toHaveCount(0);
+		expect(created).toEqual(["docs", "archives"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("moves a file to the folder that is opened in the dialog", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const moves = [];
+		await mockFileRoutes(page, async (route, request) => {
+			if (request.method() === "GET") {
+				const path = filePathHeader(request);
+				await fulfillEntries(
+					route,
+					path,
+					path ? [] : [entry("archive", "directory"), entry("docs", "directory"), entry("notes.txt", "file")],
+				);
+				return true;
+			}
+			moves.push(request.postDataJSON());
+			await route.fulfill({ status: 204, body: "" });
+			return true;
+		});
+		await openFiles(page);
+		await chooseAction(page, "notes.txt", "Move");
+		const dialog = page.getByRole("dialog", { name: "Move notes.txt" });
+		const submit = dialog.getByRole("button", { name: "Move", exact: true });
+		await expect(submit).toBeDisabled();
+
+		await dialog.getByRole("button", { name: "archive", exact: true }).click();
+		await expect(dialog.getByLabel("Destination folder", { exact: true })).toHaveValue("archive");
+		await submit.click();
+		await expect(dialog).toHaveCount(0);
+		expect(moves).toEqual([{ source: "notes.txt", destination: "archive/notes.txt", overwrite: false }]);
+
+		await chooseAction(page, "docs", "Move");
+		await expect(page.getByRole("dialog", { name: "Move docs" }).getByRole("listitem")).toHaveText(["archive"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("names each file that could not be uploaded, with the reason", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockFileRoutes(page, async (route, request) => {
+			if (request.method() === "GET") {
+				await fulfillEntries(route, "", []);
+				return true;
+			}
+			if (filePathHeader(request) === "big.bin") {
+				await route.fulfill(refusal(413, "FILES_TOO_LARGE", "upload exceeds the 1 GiB limit"));
+			} else {
+				await route.fulfill({ status: 204, body: "" });
+			}
+			return true;
+		});
+		await openFiles(page);
+		await page
+			.getByLabel("Choose files to upload")
+			.setInputFiles(
+				["small.txt", "big.bin"].map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("x") })),
+			);
+		const alert = page.getByRole("alert").filter({ hasText: "1 item could not be uploaded" });
+		await expect(alert).toContainText("big.bin");
+		await expect(page.getByTestId("toast").filter({ hasText: "1 file uploaded" })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

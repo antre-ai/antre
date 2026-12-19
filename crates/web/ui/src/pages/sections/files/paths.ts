@@ -1,6 +1,6 @@
 // Paths of the Files page: relative to its root, with "/" and no leading slash.
 
-export function normalizePath(path: string): string {
+function normalizePath(path: string): string {
 	const parts: string[] = [];
 	for (const part of path.replaceAll("\\", "/").split("/")) {
 		if (!part || part === ".") continue;

@@ -1,4 +1,6 @@
+import { localizedApiErrorMessage } from "../../../helpers";
 import { t } from "../../../i18n";
+
 export type FileEntryKind = "file" | "directory" | "other";
 
 export interface FileEntry {
@@ -31,25 +33,15 @@ function pathHeader(path: string): string {
 	return `base64url:${btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")}`;
 }
 
-function apiErrorMessage(value: unknown): string | null {
-	if (typeof value !== "object" || value === null) return null;
-	if ("message" in value && typeof value.message === "string") return value.message;
-	if ("error" in value && typeof value.error === "string") return value.error;
-	return null;
-}
-
 async function responseError(response: Response, fallback: string): Promise<FilesApiError> {
-	const text = await response.text().catch(() => "");
-	let message = text.trim();
-	if (message) {
-		try {
-			const parsed: unknown = JSON.parse(message);
-			message = apiErrorMessage(parsed) ?? message;
-		} catch {
-			// Plain-text API errors are already suitable for display.
-		}
+	const text = (await response.text().catch(() => "")).trim();
+	let message = text || fallback;
+	try {
+		message = localizedApiErrorMessage(JSON.parse(text), fallback);
+	} catch {
+		// A plain text answer is already suitable for display.
 	}
-	return new FilesApiError(response.status, message || fallback);
+	return new FilesApiError(response.status, message);
 }
 
 async function requireOk(response: Response, fallback: string): Promise<Response> {
@@ -59,6 +51,14 @@ async function requireOk(response: Response, fallback: string): Promise<Response
 
 export function isConflict(error: unknown): error is FilesApiError {
 	return error instanceof FilesApiError && error.status === 409;
+}
+
+/** Why a request failed, for the page. `fetch` itself only fails with the words of the browser, in English. */
+export function failureReason(error: unknown): string {
+	if (error instanceof TypeError || !(error instanceof Error) || !error.message) {
+		return t("common:errors.serverUnreachableHint");
+	}
+	return error.message;
 }
 
 export async function listEntries(path: string, signal?: AbortSignal): Promise<FileEntriesResponse> {

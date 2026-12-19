@@ -1,34 +1,32 @@
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
+import { Disclosure } from "../../components/ui/Disclosure";
 import { DropArea, FileButton } from "../../components/ui/Files";
-import { FormMessage, Notice } from "../../components/ui/Notice";
+import { IconButton } from "../../components/ui/IconButton";
+import { Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
 import { type Answer, confirmAction, type Question } from "../../confirm";
 import { t } from "../../i18n";
+import { showToast } from "../../ui";
 import {
 	bufferDownload,
-	createDirectory,
 	deleteEntry,
 	downloadFile,
 	type FileEntry,
+	failureReason,
 	isConflict,
 	listEntries,
-	moveEntry,
 	uploadFile,
 } from "./files/api";
-import {
-	collectDroppedContents,
-	contentsFromFileList,
-	type DroppedContents,
-	type UploadDirectory,
-	type UploadFile,
-} from "./files/drop-files";
-import { type EditorState, FileEditorDialog } from "./files/FileEditorDialog";
+import { collectDroppedContents, contentsFromFileList, type DroppedContents } from "./files/drop-files";
+import { type EditorTask, FileEditorDialog } from "./files/FileEditorDialog";
 import { FilePathNav } from "./files/FilePathNav";
 import { FilesTable } from "./files/FilesTable";
-import { joinPath, parentPath, validName } from "./files/paths";
+import { joinPath } from "./files/paths";
+import { createFolders, type UploadFailure, uploadFiles } from "./files/uploads";
+import { focusRow } from "./focus-row";
 import { SettingsSectionPage } from "./SettingsSectionPage";
 
 interface SaveFileHandle {
@@ -41,56 +39,47 @@ interface SaveFilePickerWindow {
 
 const MAX_BUFFERED_BROWSER_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 
-interface UploadResult {
-	item: UploadFile;
-	error: unknown;
+interface Failure {
+	/** What failed. */
+	title: string;
+	/** Why, or each of the things that failed. */
+	reason?: ComponentChildren;
 }
 
-function errorMessage(error: unknown, fallback: string): string {
-	return error instanceof Error && error.message ? error.message : fallback;
-}
-
-async function uploadWithConcurrency(
-	items: UploadFile[],
-	destination: string,
-	signal: AbortSignal,
-): Promise<UploadResult[]> {
-	let nextIndex = 0;
-	const results: UploadResult[] = [];
-	const worker = async (): Promise<void> => {
-		for (;;) {
-			const index = nextIndex;
-			nextIndex += 1;
-			if (index >= items.length) return;
-			const item = items[index];
-			try {
-				await uploadFile(joinPath(destination, item.relativePath), item.file, false, signal);
-			} catch (error) {
-				results.push({ item, error });
-			}
-		}
+function uploadFailure(failures: UploadFailure[]): Failure {
+	return {
+		title: t("settings:files.uploadFailures", { count: failures.length }),
+		reason: (
+			<ul className="m-0 max-h-40 list-none overflow-y-auto p-0">
+				{failures.map(({ name, reason }) => (
+					<li key={name}>{t("settings:files.failureLine", { name, reason })}</li>
+				))}
+			</ul>
+		),
 	};
-	await Promise.all(Array.from({ length: Math.min(4, items.length) }, worker));
-	return results;
 }
 
 export function FilesSection(): VNode {
 	const [currentPath, setCurrentPath] = useState("");
-	const [entries, setEntries] = useState<FileEntry[]>([]);
+	/** Null until the folder on screen is loaded. */
+	const [entries, setEntries] = useState<FileEntry[] | null>(null);
 	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
-	const [status, setStatus] = useState<string | null>(null);
-	const [uploading, setUploading] = useState(false);
-	const [refreshVersion, setRefreshVersion] = useState(0);
-	const [editor, setEditor] = useState<EditorState | null>(null);
-	const uploadActive = useRef(false);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [failure, setFailure] = useState<Failure | null>(null);
+	const [uploadingCount, setUploadingCount] = useState<number | null>(null);
+	const [editor, setEditor] = useState<EditorTask | null>(null);
 	const uploadController = useRef<AbortController | null>(null);
+	const listController = useRef<AbortController | null>(null);
+	/** For what ends once one has opened another folder. */
+	const shownPath = useRef(currentPath);
 	const closing = useRef(new AbortController());
+	const uploading = uploadingCount !== null;
 
 	useEffect(
 		() => () => {
 			closing.current.abort();
 			uploadController.current?.abort();
+			listController.current?.abort();
 		},
 		[],
 	);
@@ -100,182 +89,126 @@ export function FilesSection(): VNode {
 		return confirmAction({ ...question, signal: closing.current.signal });
 	}
 
-	useEffect(() => {
+	async function askReplace(name: string): Promise<boolean> {
+		const answer = await ask({
+			title: t("settings:files.replaceTitle", { name }),
+			text: t("settings:files.replaceMessage"),
+			confirmLabel: t("settings:files.replace"),
+			tone: "danger",
+		});
+		return answer !== null;
+	}
+
+	/** Reads the folder on screen again. What is there stays until the answer, and if it fails. */
+	async function refresh(): Promise<void> {
+		listController.current?.abort();
 		const controller = new AbortController();
+		listController.current = controller;
 		setLoading(true);
-		setError(null);
-		listEntries(currentPath, controller.signal)
-			.then((response) => {
-				setEntries(response.entries);
-				setLoading(false);
-			})
-			.catch((requestError: unknown) => {
-				if (requestError instanceof Error && requestError.name === "AbortError") return;
-				setEntries([]);
-				setLoading(false);
-				setError(errorMessage(requestError, t("settings:files.loadFailed")));
-			});
-		return () => controller.abort();
-	}, [currentPath, refreshVersion]);
-
-	function refresh(): void {
-		setRefreshVersion((version) => version + 1);
-	}
-
-	async function createUploadDirectories(directories: UploadDirectory[], destination: string): Promise<string[]> {
-		const failures: string[] = [];
-		const ordered = directories
-			.slice()
-			.sort((left, right) => left.relativePath.split("/").length - right.relativePath.split("/").length);
-		for (const directory of ordered) {
-			try {
-				await createDirectory(joinPath(destination, directory.relativePath));
-			} catch (requestError) {
-				if (!isConflict(requestError))
-					failures.push(errorMessage(requestError, t("settings:files.createFailed", { name: directory.relativePath })));
-			}
+		try {
+			const response = await listEntries(shownPath.current, controller.signal);
+			setEntries(response.entries);
+			setLoadError(null);
+		} catch (refusal) {
+			if (controller.signal.aborted) return;
+			setLoadError(failureReason(refusal));
 		}
-		return failures;
+		setLoading(false);
 	}
 
-	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Uploads aggregate directory, file, conflict, and retry outcomes in one transaction.
-	async function uploadContents(contents: DroppedContents, destination: string): Promise<void> {
-		if (contents.files.length === 0 && contents.directories.length === 0) return;
-		if (uploadActive.current) {
-			setError(t("settings:files.uploadBusy"));
+	useEffect(() => {
+		void refresh();
+	}, [currentPath]);
+
+	function openFolder(path: string): void {
+		setFailure(null);
+		if (path === currentPath) {
+			void refresh();
 			return;
 		}
-		uploadActive.current = true;
-		setUploading(true);
+		shownPath.current = path;
+		setLoadError(null);
+		setEntries(null);
+		setCurrentPath(path);
+	}
+
+	/** Asks about each file that is already there, then sends again the ones to replace. */
+	async function replaceRefused(
+		refused: Awaited<ReturnType<typeof uploadFiles>>,
+		destination: string,
+		signal: AbortSignal,
+	): Promise<{ replaced: number; failures: UploadFailure[] }> {
+		const failures: UploadFailure[] = [];
+		let replaced = 0;
+		for (const { item, error } of refused) {
+			const name = item.relativePath;
+			if (!isConflict(error)) {
+				failures.push({ name, reason: failureReason(error) });
+				continue;
+			}
+			if (!(await askReplace(name))) continue;
+			try {
+				await uploadFile(joinPath(destination, name), item.file, true, signal);
+				replaced += 1;
+			} catch (refusal) {
+				failures.push({ name, reason: failureReason(refusal) });
+			}
+		}
+		return { replaced, failures };
+	}
+
+	async function uploadContents({ files, directories }: DroppedContents, destination: string): Promise<void> {
+		if (files.length === 0 && directories.length === 0) return;
+		if (uploadController.current) {
+			showToast(t("settings:files.uploadBusy"), "warning");
+			return;
+		}
 		const controller = new AbortController();
 		uploadController.current = controller;
-		setError(null);
-		setStatus(t("settings:files.uploading", { count: contents.files.length }));
+		setFailure(null);
+		setUploadingCount(files.length);
 		try {
-			const failures = await createUploadDirectories(contents.directories, destination);
-			const uploadResults = await uploadWithConcurrency(contents.files, destination, controller.signal);
-			let uploaded = contents.files.length - uploadResults.length;
-
-			for (const result of uploadResults) {
-				if (!isConflict(result.error)) {
-					failures.push(
-						errorMessage(result.error, t("settings:files.uploadFailed", { name: result.item.relativePath })),
-					);
-					continue;
-				}
-				const overwrite = await ask({
-					title: t("settings:files.replaceFileTitle"),
-					text: t("settings:files.replaceFileMessage", { name: result.item.relativePath }),
-					confirmLabel: t("settings:files.overwrite"),
-				});
-				if (!overwrite) continue;
-				try {
-					await uploadFile(joinPath(destination, result.item.relativePath), result.item.file, true, controller.signal);
-					uploaded += 1;
-				} catch (requestError) {
-					failures.push(
-						errorMessage(requestError, t("settings:files.overwriteFailed", { name: result.item.relativePath })),
-					);
-				}
+			const folderFailures = await createFolders(directories, destination);
+			const refused = await uploadFiles(files, destination, controller.signal);
+			const { replaced, failures } = await replaceRefused(refused, destination, controller.signal);
+			const uploaded = files.length - refused.length + replaced;
+			const allFailures = [...folderFailures, ...failures];
+			if (allFailures.length > 0) setFailure(uploadFailure(allFailures));
+			if (uploaded > 0) {
+				showToast(t("settings:files.uploadComplete", { count: uploaded }), "success");
+			} else if (files.length === 0 && folderFailures.length === 0) {
+				showToast(t("settings:files.folderCreated", { name: directories[0].relativePath.split("/")[0] }), "success");
 			}
-
-			if (failures.length > 0) setError(failures.join(" "));
-			setStatus(t("settings:files.uploadComplete", { count: uploaded }));
-			refresh();
+			void refresh();
 		} finally {
-			uploadActive.current = false;
 			uploadController.current = null;
-			setUploading(false);
+			setUploadingCount(null);
 		}
 	}
 
-	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Editor modes share conflict handling and refresh behavior.
-	async function submitEditor(): Promise<void> {
-		if (!editor) return;
-		setError(null);
-		try {
-			if (editor.kind === "new-folder") {
-				if (!validName(editor.value)) {
-					setError(t("settings:files.noSlashes"));
-					return;
-				}
-				await createDirectory(joinPath(currentPath, editor.value.trim()));
-				setStatus(t("settings:files.folderCreated", { name: editor.value.trim() }));
-			} else {
-				const destination =
-					editor.kind === "rename"
-						? validName(editor.value)
-							? joinPath(parentPath(editor.entry.path), editor.value.trim())
-							: ""
-						: joinPath(editor.destination, editor.entry.name);
-				if (!destination) {
-					setError(t("settings:files.invalidTarget"));
-					return;
-				}
-				try {
-					await moveEntry(editor.entry.path, destination);
-				} catch (requestError) {
-					if (!isConflict(requestError)) throw requestError;
-					if (editor.entry.kind !== "file") {
-						throw new Error(t("settings:files.folderExists"));
-					}
-					const overwrite = await ask({
-						title: t("settings:files.replaceItemTitle"),
-						text: t("settings:files.replaceItemMessage", { name: destination }),
-						confirmLabel: t("settings:files.replace"),
-					});
-					if (!overwrite) return;
-					await moveEntry(editor.entry.path, destination, true);
-				}
-				setStatus(
-					editor.kind === "rename"
-						? t("settings:files.renamed", { name: editor.entry.name })
-						: t("settings:files.moved", { name: editor.entry.name }),
-				);
-			}
-			setEditor(null);
-			refresh();
-		} catch (requestError) {
-			setError(errorMessage(requestError, t("settings:files.operationFailed")));
-		}
-	}
-
-	async function removeEntry(entry: FileEntry): Promise<void> {
+	async function removeEntry(entry: FileEntry, row: Element | null): Promise<void> {
+		const { name } = entry;
+		const folder = entry.kind === "directory";
 		const confirmed = await ask({
-			title: t("settings:files.deleteTitle", { name: entry.name }),
-			text: t("settings:files.deleteMessage", { name: entry.name }),
-			confirmLabel: t("settings:files.delete"),
+			title: t("settings:files.deleteTitle", { name }),
+			text: t(folder ? "settings:files.deleteFolderMessage" : "settings:files.deleteMessage"),
+			confirmLabel: t(folder ? "settings:files.deleteFolder" : "settings:files.deleteFile"),
 			tone: "danger",
 		});
 		if (!confirmed) return;
-		setError(null);
+		setFailure(null);
 		try {
-			await deleteEntry(entry.path, false);
-		} catch (requestError) {
-			if (!(entry.kind === "directory" && isConflict(requestError))) {
-				setError(errorMessage(requestError, t("settings:files.deleteNamedFailed", { name: entry.name })));
-				return;
-			}
-			const recursive = await ask({
-				title: t("settings:files.deleteFolderTitle"),
-				text: t("settings:files.deleteFolderMessage", { name: entry.name }),
-				confirmLabel: t("settings:files.deleteAll"),
-				tone: "danger",
-			});
-			if (!recursive) return;
-			try {
-				await deleteEntry(entry.path, true);
-			} catch (retryError) {
-				setError(errorMessage(retryError, t("settings:files.deleteNamedFailed", { name: entry.name })));
-				return;
-			}
+			await deleteEntry(entry.path, folder);
+		} catch (refusal) {
+			setFailure({ title: t("settings:files.deleteNamedFailed", { name }), reason: failureReason(refusal) });
+			return;
 		}
-		setStatus(t("settings:files.deleted", { name: entry.name }));
-		refresh();
+		showToast(t("settings:files.deleted", { name }), "success");
+		await focusRow(row, refresh);
 	}
 
 	async function startDownload(entry: FileEntry): Promise<void> {
-		setError(null);
+		setFailure(null);
 		try {
 			const picker = (window as unknown as SaveFilePickerWindow).showSaveFilePicker;
 			if (picker) {
@@ -297,9 +230,12 @@ export function FilesSection(): VNode {
 			link.click();
 			link.remove();
 			setTimeout(() => URL.revokeObjectURL(url), 0);
-		} catch (requestError) {
-			if (requestError instanceof Error && requestError.name === "AbortError") return;
-			setError(errorMessage(requestError, t("settings:files.downloadNamedFailed", { name: entry.name })));
+		} catch (refusal) {
+			if (refusal instanceof Error && refusal.name === "AbortError") return;
+			setFailure({
+				title: t("settings:files.downloadNamedFailed", { name: entry.name }),
+				reason: failureReason(refusal),
+			});
 		}
 	}
 
@@ -307,8 +243,8 @@ export function FilesSection(): VNode {
 		const destination = currentPath;
 		try {
 			await uploadContents(await collectDroppedContents(data), destination);
-		} catch (requestError) {
-			setError(errorMessage(requestError, t("settings:files.dropFailed")));
+		} catch (refusal) {
+			setFailure({ title: t("settings:files.dropFailed"), reason: failureReason(refusal) });
 		}
 	}
 
@@ -323,60 +259,95 @@ export function FilesSection(): VNode {
 			disabled={uploading}
 			onDrop={(data) => void uploadDropped(data)}
 		>
-			<SettingsSectionPage width="normal" title={t("settings:nav.items.files")} subtitle={t("settings:files.subtitle")}>
-				<p className="m-0 max-w-prose text-small text-ink-muted">
-					<RichText text={t("settings:files.intro")} />
-				</p>
-
-				<div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t("settings:files.fileActions")}>
-					<FileButton
-						variant="primary"
-						multiple
-						disabled={uploading}
-						inputLabel={t("settings:files.chooseFiles")}
-						onPick={uploadPicked}
-					>
-						{t("settings:files.uploadFiles")}
-					</FileButton>
-					<FileButton
-						folder
-						icon="folder"
-						disabled={uploading}
-						inputLabel={t("settings:files.chooseFolder")}
-						onPick={uploadPicked}
-					>
-						{t("settings:files.uploadFolder")}
-					</FileButton>
-					<Button icon="plus" onClick={() => setEditor({ kind: "new-folder", value: "" })}>
-						{t("settings:files.newFolder")}
-					</Button>
-					<Button icon="refresh" onClick={refresh}>
-						{t("settings:files.refresh")}
-					</Button>
+			<SettingsSectionPage
+				width="normal"
+				title={t("settings:nav.items.files")}
+				subtitle={t("settings:files.subtitle")}
+				actions={
+					<>
+						<Button icon="plus" onClick={() => setEditor({ kind: "new-folder" })}>
+							{t("settings:files.newFolder")}
+						</Button>
+						<FileButton
+							folder
+							icon="folder"
+							disabled={uploading}
+							inputLabel={t("settings:files.chooseFolder")}
+							onPick={uploadPicked}
+						>
+							{t("settings:files.uploadFolder")}
+						</FileButton>
+						<FileButton
+							variant="primary"
+							multiple
+							disabled={uploading}
+							inputLabel={t("settings:files.chooseFiles")}
+							onPick={uploadPicked}
+						>
+							{t("settings:files.uploadFiles")}
+						</FileButton>
+					</>
+				}
+			>
+				<div className="flex min-w-0 items-center justify-between gap-2">
+					<FilePathNav label={t("settings:files.filePath")} path={currentPath} onOpen={openFolder} />
+					<IconButton
+						icon="refresh"
+						label={t("settings:files.refresh")}
+						busy={loading && entries !== null}
+						onClick={() => void refresh()}
+					/>
 				</div>
 
-				<FilePathNav label={t("settings:files.filePath")} path={currentPath} onOpen={setCurrentPath} />
+				{uploading ? <Loading label={t("settings:files.uploading", { count: uploadingCount })} /> : null}
+				{failure ? (
+					<Notice tone="error" title={failure.title}>
+						{failure.reason}
+					</Notice>
+				) : null}
+				{loadError ? (
+					<Notice
+						tone="error"
+						title={t("settings:files.loadFailed")}
+						actions={
+							<Button size="sm" busy={loading} onClick={() => void refresh()}>
+								{t("common:actions.retry")}
+							</Button>
+						}
+					>
+						{loadError}
+					</Notice>
+				) : null}
 
-				{error ? <Notice tone="error">{error}</Notice> : null}
-				{uploading ? <Loading label={status} /> : null}
-				<FormMessage success={uploading ? null : status} />
+				{loadError && !entries ? null : (
+					<FilesTable
+						entries={entries}
+						onOpenFolder={(entry) => openFolder(joinPath(currentPath, entry.name))}
+						onDownload={(entry) => void startDownload(entry)}
+						onRename={(entry) => setEditor({ kind: "rename", entry })}
+						onMove={(entry) => setEditor({ kind: "move", entry })}
+						onDelete={(entry, row) => void removeEntry(entry, row)}
+					/>
+				)}
 
-				<FilesTable
-					entries={entries}
-					loading={loading}
-					onOpenFolder={(entry) => setCurrentPath(joinPath(currentPath, entry.name))}
-					onDownload={(entry) => void startDownload(entry)}
-					onRename={(entry) => setEditor({ kind: "rename", entry, value: entry.name })}
-					onMove={(entry) => setEditor({ kind: "move", entry, destination: currentPath, browsePath: currentPath })}
-					onDelete={(entry) => void removeEntry(entry)}
-				/>
+				<Disclosure label={t("settings:files.whereTitle")}>
+					<p className="m-0 max-w-prose text-small text-ink-muted">
+						<RichText text={t("settings:files.intro")} />
+					</p>
+				</Disclosure>
 
 				{editor ? (
 					<FileEditorDialog
-						state={editor}
-						onChange={setEditor}
+						task={editor}
+						folder={currentPath}
+						askReplace={askReplace}
 						onClose={() => setEditor(null)}
-						onSubmit={() => void submitEditor()}
+						onDone={(message) => {
+							setEditor(null);
+							setFailure(null);
+							showToast(message, "success");
+							void refresh();
+						}}
 					/>
 				) : null}
 			</SettingsSectionPage>

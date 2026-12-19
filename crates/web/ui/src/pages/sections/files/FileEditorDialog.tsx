@@ -7,71 +7,127 @@ import { List, ListRow } from "../../../components/ui/List";
 import { FormMessage } from "../../../components/ui/Notice";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { t } from "../../../i18n";
-import { type FileEntry, listEntries } from "./api";
+import { createDirectory, type FileEntry, failureReason, isConflict, listEntries, moveEntry } from "./api";
 import { FilePathNav } from "./FilePathNav";
-import { joinPath } from "./paths";
+import { joinPath, parentPath, validName } from "./paths";
 
-interface MoveState {
-	kind: "move";
-	entry: FileEntry;
-	destination: string;
-	browsePath: string;
-}
-
-export type EditorState =
-	| { kind: "new-folder"; value: string }
-	| { kind: "rename"; entry: FileEntry; value: string }
-	| MoveState;
-
-interface FileEditorDialogProps {
-	state: EditorState;
-	onChange: (state: EditorState) => void;
-	onClose: () => void;
-	onSubmit: () => void;
-}
+/** What the dialog is open for. */
+export type EditorTask = { kind: "new-folder" } | { kind: "rename" | "move"; entry: FileEntry };
 
 interface EditorTexts {
 	title: string;
 	label: string;
 	submit: string;
+	done: string;
 }
 
-function editorTexts(state: EditorState): EditorTexts {
-	switch (state.kind) {
-		case "new-folder":
-			return {
-				title: t("settings:files.newFolder"),
-				label: t("settings:files.folderName"),
-				submit: t("settings:files.create"),
-			};
-		case "rename":
-			return {
-				title: t("settings:files.renameTitle", { name: state.entry.name }),
-				label: t("settings:files.newName"),
-				submit: t("common:actions.rename"),
-			};
-		case "move":
-			return {
-				title: t("settings:files.moveTitle", { name: state.entry.name }),
-				label: t("settings:files.destination"),
-				submit: t("settings:files.move"),
-			};
+function editorTexts(task: EditorTask, value: string): EditorTexts {
+	if (task.kind === "new-folder") {
+		return {
+			title: t("settings:files.newFolder"),
+			label: t("settings:files.folderName"),
+			submit: t("settings:files.create"),
+			done: t("settings:files.folderCreated", { name: value.trim() }),
+		};
 	}
+	const { name } = task.entry;
+	if (task.kind === "rename") {
+		return {
+			title: t("settings:files.renameTitle", { name }),
+			label: t("settings:files.newName"),
+			submit: t("common:actions.rename"),
+			done: t("settings:files.renamed", { name }),
+		};
+	}
+	return {
+		title: t("settings:files.moveTitle", { name }),
+		label: t("settings:files.destination"),
+		submit: t("settings:files.move"),
+		done: t("settings:files.moved", { name }),
+	};
 }
 
-/** Names a new folder, renames an entry or moves it. */
-export function FileEditorDialog({ state, onChange, onClose, onSubmit }: FileEditorDialogProps): VNode {
-	const { title, label, submit } = editorTexts(state);
+/** Why an entry cannot go to a folder, before one asks the server. */
+function moveBlocked(entry: FileEntry, folder: string): string | undefined {
+	if (folder === parentPath(entry.path)) return t("settings:files.alreadyThere");
+	if (entry.kind === "directory" && `${folder}/`.startsWith(`${entry.path}/`)) return t("settings:files.insideItself");
+	return undefined;
+}
+
+interface FileEditorDialogProps {
+	task: EditorTask;
+	/** The folder on screen. */
+	folder: string;
+	askReplace: (name: string) => Promise<boolean>;
+	onClose: () => void;
+	onDone: (message: string) => void;
+}
+
+/** Names a new folder, renames an entry or moves it. A refusal is written in the dialog, which stays open. */
+export function FileEditorDialog({ task, folder, askReplace, onClose, onDone }: FileEditorDialogProps): VNode {
+	const [value, setValue] = useState(task.kind === "rename" ? task.entry.name : task.kind === "move" ? folder : "");
+	const [error, setError] = useState<string | null>(null);
+	const [busy, setBusy] = useState(false);
+	const { title, label, submit, done } = editorTexts(task, value);
+	const blocked = task.kind === "move" ? moveBlocked(task.entry, joinPath("", value)) : undefined;
+
+	function change(next: string): void {
+		setValue(next);
+		setError(null);
+	}
+
+	/** False when the entry stays where it is, because one would not replace what is there. */
+	async function move(entry: FileEntry, destination: string): Promise<boolean> {
+		try {
+			await moveEntry(entry.path, destination);
+		} catch (refusal) {
+			if (!(isConflict(refusal) && entry.kind === "file")) throw refusal;
+			if (!(await askReplace(destination))) return false;
+			await moveEntry(entry.path, destination, true);
+		}
+		return true;
+	}
+
+	async function send(): Promise<boolean> {
+		if (task.kind === "new-folder") {
+			await createDirectory(joinPath(folder, value.trim()));
+			return true;
+		}
+		const { entry } = task;
+		if (task.kind === "move") return move(entry, joinPath(value, entry.name));
+		return move(entry, joinPath(parentPath(entry.path), value.trim()));
+	}
+
+	async function onSubmit(): Promise<void> {
+		if (busy || blocked) return;
+		if (task.kind !== "move" && !validName(value)) {
+			setError(t("settings:files.invalidName"));
+			return;
+		}
+		if (task.kind === "rename" && value.trim() === task.entry.name) {
+			onClose();
+			return;
+		}
+		setError(null);
+		setBusy(true);
+		try {
+			if (await send()) onDone(done);
+		} catch (refusal) {
+			setError(failureReason(refusal));
+		}
+		setBusy(false);
+	}
+
 	return (
 		<Dialog
 			open
 			title={title}
 			onClose={onClose}
-			onSubmit={onSubmit}
+			onSubmit={() => void onSubmit()}
 			footer={
 				<>
 					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
-					<Button type="submit" variant="primary">
+					<Button type="submit" variant="primary" busy={busy} disabledReason={blocked}>
 						{submit}
 					</Button>
 				</>
@@ -83,19 +139,28 @@ export function FileEditorDialog({ state, onChange, onClose, onSubmit }: FileEdi
 					data-autofocus
 					label={label}
 					autoComplete="off"
-					value={state.kind === "move" ? state.destination : state.value}
-					onInput={(text) =>
-						onChange(state.kind === "move" ? { ...state, destination: text } : { ...state, value: text })
-					}
+					value={value}
+					onInput={change}
+					error={error}
+					hint={blocked}
+					placeholder={task.kind === "move" ? t("settings:files.topLevel") : undefined}
 				/>
-				{state.kind === "move" ? <FolderBrowser state={state} onChange={onChange} /> : null}
+				{task.kind === "move" ? <FolderBrowser entry={task.entry} start={folder} onOpen={change} /> : null}
 			</div>
 		</Dialog>
 	);
 }
 
-function FolderBrowser({ state, onChange }: { state: MoveState; onChange: (state: MoveState) => void }): VNode {
-	const { browsePath } = state;
+interface FolderBrowserProps {
+	/** Not shown: a folder cannot go into itself. */
+	entry: FileEntry;
+	start: string;
+	/** The opened folder is the destination. */
+	onOpen: (path: string) => void;
+}
+
+function FolderBrowser({ entry: moved, start, onOpen }: FolderBrowserProps): VNode {
+	const [path, setPath] = useState(start);
 	const [folders, setFolders] = useState<FileEntry[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -104,34 +169,28 @@ function FolderBrowser({ state, onChange }: { state: MoveState; onChange: (state
 		const controller = new AbortController();
 		setLoading(true);
 		setError(null);
-		listEntries(browsePath, controller.signal)
+		listEntries(path, controller.signal)
 			.then((response) => {
-				setFolders(response.entries.filter((entry) => entry.kind === "directory"));
+				setFolders(response.entries.filter((entry) => entry.kind === "directory" && entry.path !== moved.path));
 				setLoading(false);
 			})
-			.catch((requestError: unknown) => {
-				if (requestError instanceof Error && requestError.name === "AbortError") return;
+			.catch((refusal: unknown) => {
+				if (refusal instanceof Error && refusal.name === "AbortError") return;
 				setFolders([]);
 				setLoading(false);
-				setError(
-					requestError instanceof Error && requestError.message
-						? requestError.message
-						: t("settings:files.browseFailed"),
-				);
+				setError(failureReason(refusal));
 			});
 		return () => controller.abort();
-	}, [browsePath]);
+	}, [path]);
+
+	function open(next: string): void {
+		setPath(next);
+		onOpen(next);
+	}
 
 	return (
-		<div className="flex flex-col items-start gap-3">
-			<FilePathNav
-				label={t("settings:files.browseDestinations")}
-				path={browsePath}
-				onOpen={(path) => onChange({ ...state, browsePath: path })}
-			/>
-			<Button size="sm" onClick={() => onChange({ ...state, destination: browsePath })}>
-				{t("settings:files.useFolder")}
-			</Button>
+		<div className="flex flex-col gap-3">
+			<FilePathNav label={t("settings:files.browseDestinations")} path={path} onOpen={open} />
 			{loading ? <Loading label={t("settings:files.loadingFolders")} /> : null}
 			{error ? <FormMessage error={error} /> : null}
 			{loading || error ? null : folders.length > 0 ? (
@@ -142,7 +201,7 @@ function FolderBrowser({ state, onChange }: { state: MoveState; onChange: (state
 								key={folder.path}
 								leading="folder"
 								title={folder.name}
-								onSelect={() => onChange({ ...state, browsePath: joinPath(browsePath, folder.name) })}
+								onSelect={() => open(joinPath(path, folder.name))}
 							/>
 						))}
 					</List>

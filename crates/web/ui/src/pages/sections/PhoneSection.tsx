@@ -11,8 +11,9 @@ import { ExternalLink } from "../../components/ui/ExternalLink";
 import { IconButton } from "../../components/ui/IconButton";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
-import { FormMessage } from "../../components/ui/Notice";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { EmptyState, Loading } from "../../components/ui/States";
+import { confirmAction } from "../../confirm";
 import { t } from "../../i18n";
 import {
 	fetchPhoneProviders,
@@ -26,12 +27,13 @@ import {
 import { serverText } from "../../server-text";
 import { connected } from "../../signals";
 import { showToast } from "../../ui";
-import type { RpcResponse } from "./_shared";
+import { type RpcResponse, refusalText } from "./_shared";
 import { SettingsSectionPage } from "./SettingsSectionPage";
 
 export function PhoneSection(): VNode {
 	const [providers, setProviders] = useState<PhoneProviderData[]>([]);
 	const [loading, setLoading] = useState(true);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [saving, setSaving] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [configuring, setConfiguring] = useState<PhoneProviderData | null>(null);
@@ -44,9 +46,12 @@ export function PhoneSection(): VNode {
 				if (res?.ok) {
 					const data = res.payload as PhoneProviders;
 					setProviders(data?.providers || []);
+					setLoadError(null);
+				} else {
+					setLoadError(refusalText(res, t("settings:phone.loadFailed")));
 				}
 			})
-			.catch(() => undefined)
+			.catch(() => setLoadError(t("settings:phone.loadFailed")))
 			.finally(() => {
 				if (!silent) setLoading(false);
 			});
@@ -67,7 +72,7 @@ export function PhoneSection(): VNode {
 					showToast(done, "success");
 					fetchStatus(true);
 				} else {
-					setError((res?.error as { message?: string })?.message || failed);
+					setError(refusalText(res, failed));
 				}
 			})
 			.catch((e: Error) => setError(e.message))
@@ -83,7 +88,14 @@ export function PhoneSection(): VNode {
 		);
 	}
 
-	function onRemoveKey(provider: PhoneProviderData): void {
+	async function onRemoveKey(provider: PhoneProviderData): Promise<void> {
+		const answer = await confirmAction({
+			title: t("settings:phone.removeTitle", { name: provider.name }),
+			text: t("settings:phone.removeText", { name: provider.name }),
+			confirmLabel: t("settings:phone.removeCredentials"),
+			tone: "danger",
+		});
+		if (!answer) return;
 		runOnProvider(
 			provider,
 			removePhoneKey(provider.id),
@@ -97,7 +109,19 @@ export function PhoneSection(): VNode {
 			title={t("settings:nav.items.phone")}
 			subtitle={<RichText text={t("settings:phone.description")} />}
 		>
-			{error ? <FormMessage error={error} /> : null}
+			{error ? <Notice tone="error">{error}</Notice> : null}
+			{loadError && !loading ? (
+				<Notice
+					tone="error"
+					actions={
+						<Button size="sm" onClick={() => fetchStatus()}>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{loadError}
+				</Notice>
+			) : null}
 			{loading ? (
 				<Loading block label={t("settings:phone.loadingProviders")} />
 			) : providers.length > 0 ? (
@@ -113,7 +137,7 @@ export function PhoneSection(): VNode {
 						/>
 					))}
 				</List>
-			) : (
+			) : loadError ? null : (
 				<EmptyState compact title={t("settings:phone.noProviders")} />
 			)}
 			{configuring ? (
@@ -122,6 +146,7 @@ export function PhoneSection(): VNode {
 					onClose={() => setConfiguring(null)}
 					onSaved={() => {
 						setConfiguring(null);
+						showToast(t("settings:phone.saved", { name: configuring.name }), "success");
 						fetchStatus(true);
 					}}
 				/>
@@ -200,19 +225,22 @@ function PhoneConfigDialog({ provider, onClose, onSaved }: PhoneConfigDialogProp
 	const [webhookUrl, setWebhookUrl] = useState(provider.settings?.webhook_url || "");
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [numberError, setNumberError] = useState<string | null>(null);
+	const [checked, setChecked] = useState(false);
+	const primary = primaryCredential.trim();
+	const secondary = secondaryCredential.trim();
+	const credentialsNeeded = !provider.available || !!primary || !!secondary;
+	const numberInvalid = !!fromNumber.trim() && !fromNumber.trim().startsWith("+");
+	const keepHint = provider.available ? t("settings:phone.keepCredential") : undefined;
+
+	function missing(credential: string): string | undefined {
+		if (!(checked && credentialsNeeded) || credential) return undefined;
+		return t("settings:phone.bothCredentials");
+	}
 
 	function onSubmit(): void {
-		// If credentials are provided, save them. Otherwise just save settings.
-		const hasCredentials = primaryCredential.trim() && secondaryCredential.trim();
-
 		setError(null);
-		if (fromNumber.trim() && !fromNumber.trim().startsWith("+")) {
-			setNumberError(t("settings:phone.e164"));
-			return;
-		}
-
-		setNumberError(null);
+		setChecked(true);
+		if (numberInvalid || (credentialsNeeded && !(primary && secondary))) return;
 		setSaving(true);
 
 		const opts = {
@@ -220,8 +248,8 @@ function PhoneConfigDialog({ provider, onClose, onSaved }: PhoneConfigDialogProp
 			webhook_url: webhookUrl.trim(),
 		};
 
-		const promise = hasCredentials
-			? savePhoneKey(provider.id, primaryCredential.trim(), secondaryCredential.trim(), opts)
+		const promise = credentialsNeeded
+			? savePhoneKey(provider.id, primary, secondary, opts)
 			: savePhoneSettings(provider.id, opts);
 
 		promise
@@ -231,7 +259,7 @@ function PhoneConfigDialog({ provider, onClose, onSaved }: PhoneConfigDialogProp
 				if (res?.ok) {
 					onSaved();
 				} else {
-					setError((res?.error as { message?: string })?.message || t("common:errors.saveFailedDot"));
+					setError(refusalText(res, t("common:errors.saveFailed")));
 				}
 			})
 			.catch((e: Error) => {
@@ -280,6 +308,8 @@ function PhoneConfigDialog({ provider, onClose, onSaved }: PhoneConfigDialogProp
 					placeholder={credentialFields.primaryPlaceholder}
 					value={primaryCredential}
 					onInput={setPrimaryCredential}
+					hint={keepHint}
+					error={missing(primary)}
 				/>
 				<TextField
 					id="phone-secondary-credential"
@@ -290,6 +320,8 @@ function PhoneConfigDialog({ provider, onClose, onSaved }: PhoneConfigDialogProp
 					placeholder={credentialFields.secondaryPlaceholder}
 					value={secondaryCredential}
 					onInput={setSecondaryCredential}
+					hint={keepHint}
+					error={missing(secondary)}
 				/>
 				<TextField
 					id="phone-from-number"
@@ -297,7 +329,7 @@ function PhoneConfigDialog({ provider, onClose, onSaved }: PhoneConfigDialogProp
 					placeholder="+15551234567"
 					value={fromNumber}
 					onInput={setFromNumber}
-					error={numberError}
+					error={checked && numberInvalid ? t("settings:phone.e164") : undefined}
 				/>
 				<TextField
 					id="phone-webhook-url"

@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { mockRpc, paramsOf } = require("../mock-rpc");
 
 test.describe("Settings > Memory page", () => {
 	test("memory settings page loads without errors", async ({ page }) => {
@@ -54,5 +55,60 @@ test.describe("Settings > Memory page", () => {
 
 		await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
+	});
+
+	test("shows no form to save over settings it could not read, and tries again", async ({ page }) => {
+		let refused = true;
+		const calls = await mockRpc(page, {
+			"memory.config.get": () =>
+				refused
+					? { ok: false, error: { code: "INTERNAL", message: "config is locked" } }
+					: { ok: true, payload: { style: "search-only", backend: "builtin" } },
+		});
+		await navigateAndWait(page, "/settings/memory");
+
+		await expect(page.getByText("Failed to load the memory settings.", { exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Save memory settings", exact: true })).toHaveCount(0);
+
+		refused = false;
+		await page.getByRole("button", { name: "Retry", exact: true }).click();
+
+		await expect(page.getByRole("combobox", { name: "Memory style", exact: true })).toHaveValue("search-only");
+		await expect(page.getByRole("button", { name: "Save memory settings", exact: true })).toBeVisible();
+		expect(paramsOf(calls, "memory.config.get").length).toBeGreaterThan(1);
+	});
+
+	test("names the engine in use as its choice does, and says when search is by keywords only", async ({ page }) => {
+		await mockRpc(page, {
+			"memory.status": () => ({
+				ok: true,
+				payload: {
+					available: true,
+					backend_type: "sqlite",
+					has_embeddings: false,
+					embedding_model: "none (keyword search only)",
+					total_files: 3,
+					total_chunks: 12,
+					db_size: 4096,
+				},
+			}),
+		});
+		await navigateAndWait(page, "/settings/memory");
+
+		const status = page.getByRole("definition");
+		await expect(status.filter({ hasText: "Built-in (SQLite)" })).toBeVisible();
+		await expect(status.filter({ hasText: "none (keyword search only)" })).toBeVisible();
+		await expect(page.getByRole("radio", { name: /^Built-in/ })).toBeChecked();
+	});
+
+	test("says in French that the memory is not running, with the reason of the server", async ({ page }) => {
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await mockRpc(page, {
+			"memory.status": () => ({ ok: true, payload: { available: false, error: "database is locked" } }),
+		});
+		await navigateAndWait(page, "/settings/memory");
+
+		await expect(page.getByText("La mémoire ne fonctionne pas", { exact: true })).toBeVisible();
+		await expect(page.getByText("database is locked", { exact: true })).toBeAttached();
 	});
 });

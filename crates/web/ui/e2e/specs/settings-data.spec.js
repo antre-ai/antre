@@ -98,8 +98,62 @@ test.describe("Settings > Imports > Antre data", () => {
 		await expect(page.getByText("Antre preview-overwrite", { exact: false })).toBeVisible();
 		await expect(page.getByText("1 will be overwritten", { exact: true })).toBeVisible();
 		await page.getByRole("button", { name: "Apply import", exact: true }).click();
+		const question = page.getByRole("alertdialog");
+		await expect(question).toContainText("1 file");
+		expect(appliedPolicy).toBe("");
+		await question.getByRole("button", { name: "Overwrite and import", exact: true }).click();
 		await expect.poll(() => appliedPolicy).toBe("overwrite");
 		expect(previewPolicies).toEqual(["skip", "overwrite"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("writes what the import did in the language of the app", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await page.route("**/api/data/import/preview?*", (route) =>
+			route.fulfill({
+				json: {
+					manifest: {
+						format_version: 1,
+						antre_version: "preview",
+						created_at: "2026-08-16T00:00:00Z",
+						inventory: {
+							config_files: [],
+							workspace_files: [],
+							has_antre_db: false,
+							has_memory_db: false,
+							session_files: [],
+							media_files: [],
+							managed_files: { files: ["report.pdf"], directories: [], total_bytes: 3 },
+						},
+					},
+					imported: [],
+					skipped: [{ category: "files", path: "files/report.pdf", action: "would skip (exists)" }],
+					warnings: [],
+				},
+			}),
+		);
+		await page.route("**/api/data/import?*", (route) =>
+			route.fulfill({
+				json: {
+					manifest: {},
+					imported: [{ category: "config", path: "antre.toml", action: "created" }],
+					skipped: [{ category: "files", path: "files/report.pdf", action: "skipped (exists)" }],
+					warnings: [],
+				},
+			}),
+		);
+		await navigateAndWait(page, "/settings/import");
+		await page.locator('input[type="file"][accept*=".tar.gz"]').setInputFiles({
+			name: "backup.tar.gz",
+			mimeType: "application/gzip",
+			buffer: Buffer.from("archive"),
+		});
+		// Nothing is lost when what is here is kept: no question.
+		await page.getByRole("button", { name: "Appliquer l’import", exact: true }).click();
+		const content = page.locator("#pageContent");
+		await expect(content).toContainText("antre.toml");
+		await expect(content).not.toContainText(/created|skipped/);
 		expect(pageErrors).toEqual([]);
 	});
 });

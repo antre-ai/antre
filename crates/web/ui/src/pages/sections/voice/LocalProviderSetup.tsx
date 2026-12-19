@@ -134,7 +134,7 @@ function WhisperLocalSetup(): VNode {
 			<Section
 				title={
 					<span className="inline-flex flex-wrap items-center gap-2">
-						faster-whisper-server <Badge tone="accent">{t("settings:voiceSetup.recommended")}</Badge>
+						faster-whisper-server <Badge tone="ok">{t("settings:voiceSetup.recommended")}</Badge>
 					</span>
 				}
 			>

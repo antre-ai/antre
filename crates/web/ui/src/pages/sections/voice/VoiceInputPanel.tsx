@@ -1,16 +1,15 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
+import { Kbd } from "../../../components/ui/Kbd";
+import { KeyValue } from "../../../components/ui/KeyValue";
 import { Section } from "../../../components/ui/Page";
 import { SliderField } from "../../../components/ui/Slider";
 import { formatPercent } from "../../../format";
 import { t } from "../../../i18n";
 import { getPttKey, getVadSensitivity, setPttKey, setVadSensitivity } from "../../../voice-input";
 
-const PTT_LABEL_ID = "voice-ptt-key-label";
-const PTT_BUTTON_ID = "voice-ptt-key";
-
-/** Takes the next key pressed anywhere on the page. */
+/** Takes the next key pressed anywhere on the page; Escape, or leaving the button, keeps the current one. */
 function PttKeyPicker(): VNode {
 	const [key, setKey] = useState(getPttKey());
 	const [listening, setListening] = useState(false);
@@ -18,27 +17,30 @@ function PttKeyPicker(): VNode {
 	useEffect(() => () => stopListening.current?.(), []);
 
 	function listen(): void {
-		if (stopListening.current) return;
 		const onKeyDown = (event: KeyboardEvent): void => {
 			event.preventDefault();
 			event.stopPropagation();
+			stopListening.current?.();
+			if (event.key === "Escape") return;
 			setKey(event.key);
 			setPttKey(event.key);
-			setListening(false);
-			stopListening.current?.();
 		};
 		document.addEventListener("keydown", onKeyDown, true);
 		stopListening.current = () => {
 			document.removeEventListener("keydown", onKeyDown, true);
 			stopListening.current = null;
+			setListening(false);
 		};
 		setListening(true);
 	}
 
 	return (
-		<Button id={PTT_BUTTON_ID} aria-labelledby={`${PTT_LABEL_ID} ${PTT_BUTTON_ID}`} onClick={listen}>
-			{listening ? t("settings:voice.pressKey") : key}
-		</Button>
+		<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+			<KeyValue items={[{ label: t("settings:voice.pttKey"), value: <Kbd keys={[key]} /> }]} />
+			<Button onClick={() => (stopListening.current ?? listen)()} onBlur={() => stopListening.current?.()}>
+				{listening ? t("settings:voice.pressKey") : t("settings:voice.changeKey")}
+			</Button>
+		</div>
 	);
 }
 
@@ -47,12 +49,7 @@ export function VoiceInputPanel(): VNode {
 	return (
 		<>
 			<Section title={t("settings:voice.ptt")} hint={t("settings:voice.pttIntro")}>
-				<div className="flex flex-wrap items-center gap-3">
-					<span id={PTT_LABEL_ID} className="text-small font-medium text-ink">
-						{t("settings:voice.pttKey")}
-					</span>
-					<PttKeyPicker />
-				</div>
+				<PttKeyPicker />
 			</Section>
 			<Section title={t("settings:voice.vad")} hint={t("settings:voice.vadIntro")}>
 				<SliderField

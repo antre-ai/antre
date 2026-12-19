@@ -1,9 +1,10 @@
 import type { VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Actions } from "../../../components/ui/Card";
 import { Icon } from "../../../components/ui/Icon";
 import { IconButton } from "../../../components/ui/IconButton";
+import { MenuButton, type MenuSpec } from "../../../components/ui/Menu";
 import { SelectField } from "../../../components/ui/Select";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { type Column, type Sort, Table } from "../../../components/ui/Table";
@@ -17,12 +18,12 @@ interface FileRowHandlers {
 	onDownload: (entry: FileEntry) => void;
 	onRename: (entry: FileEntry) => void;
 	onMove: (entry: FileEntry) => void;
-	onDelete: (entry: FileEntry) => void;
+	onDelete: (entry: FileEntry, row: Element | null) => void;
 }
 
 interface FilesTableProps extends FileRowHandlers {
-	entries: FileEntry[];
-	loading: boolean;
+	/** Null until the folder is loaded. */
+	entries: FileEntry[] | null;
 }
 
 function FileName({ entry, onOpenFolder, onDownload }: { entry: FileEntry } & FileRowHandlers): VNode {
@@ -31,11 +32,11 @@ function FileName({ entry, onOpenFolder, onDownload }: { entry: FileEntry } & Fi
 		<span className="inline-flex min-w-0 items-center gap-2">
 			<Icon name={entry.kind === "directory" ? "folder" : "file"} />
 			{open ? (
-				<Button variant="link" longLabel="wrap" className="text-left max-md:text-right" onClick={() => open(entry)}>
+				<Button variant="link" longLabel="wrap" className="text-left" onClick={() => open(entry)}>
 					{entry.name}
 				</Button>
 			) : (
-				<span>{entry.name}</span>
+				<span className="text-left">{entry.name}</span>
 			)}
 		</span>
 	);
@@ -43,28 +44,44 @@ function FileName({ entry, onOpenFolder, onDownload }: { entry: FileEntry } & Fi
 
 function FileActions({ entry, onDownload, onRename, onMove, onDelete }: { entry: FileEntry } & FileRowHandlers): VNode {
 	const { name, kind } = entry;
+	const cell = useRef<HTMLDivElement>(null);
+	const label = t("settings:files.actionsNamed", { name });
+	const changes: MenuSpec["items"] =
+		kind === "other"
+			? []
+			: [
+					{ id: "rename", label: t("common:actions.rename"), icon: "edit", onSelect: () => onRename(entry) },
+					{ id: "move", label: t("settings:files.move"), icon: "folder", onSelect: () => onMove(entry) },
+				];
 	return (
-		<Actions align="end">
-			{kind === "file" ? (
-				<Button size="sm" onClick={() => onDownload(entry)} aria-label={t("settings:files.downloadNamed", { name })}>
-					{t("settings:files.download")}
-				</Button>
-			) : null}
-			{kind === "other" ? null : (
-				<>
-					<IconButton icon="edit" label={t("settings:files.renameTitle", { name })} onClick={() => onRename(entry)} />
-					<Button size="sm" onClick={() => onMove(entry)} aria-label={t("settings:files.moveTitle", { name })}>
-						{t("settings:files.move")}
-					</Button>
-				</>
-			)}
-			<IconButton
-				icon="trash"
-				tone="danger"
-				label={t("settings:files.deleteNamed", { name })}
-				onClick={() => onDelete(entry)}
-			/>
-		</Actions>
+		<div ref={cell}>
+			<Actions align="end">
+				{kind === "file" ? (
+					<IconButton
+						icon="download"
+						label={t("settings:files.downloadNamed", { name })}
+						onClick={() => onDownload(entry)}
+					/>
+				) : null}
+				<MenuButton
+					label={label}
+					getMenu={() => ({
+						label,
+						items: [
+							...changes,
+							{
+								id: "delete",
+								label: t("settings:files.delete"),
+								icon: "trash",
+								danger: true,
+								separatorBefore: changes.length > 0,
+								onSelect: () => onDelete(entry, cell.current?.closest("tr") ?? null),
+							},
+						],
+					})}
+				/>
+			</Actions>
+		</div>
 	);
 }
 
@@ -77,7 +94,7 @@ const ORDERS: ReadonlyArray<FileSort & { label: string }> = [
 	{ column: "sizeBytes", direction: "ascending", label: "settings:files.orderSmallest" },
 ];
 
-export function FilesTable({ entries, loading, ...handlers }: FilesTableProps): VNode {
+export function FilesTable({ entries, ...handlers }: FilesTableProps): VNode {
 	const [sort, setSort] = useState<FileSort>({ column: "name", direction: "ascending" });
 
 	/** The newest and the largest come first when one starts to sort by date or size. */
@@ -119,7 +136,7 @@ export function FilesTable({ entries, loading, ...handlers }: FilesTableProps): 
 	return (
 		<div className="flex flex-col gap-3">
 			{/* On a phone the rows are cards, without the headers that sort them. */}
-			{entries.length > 1 ? (
+			{entries && entries.length > 1 ? (
 				<div className="md:hidden">
 					<SelectField
 						label={t("settings:files.sortBy")}
@@ -138,18 +155,18 @@ export function FilesTable({ entries, loading, ...handlers }: FilesTableProps): 
 			<Table
 				label={t("settings:files.filesTable")}
 				columns={columns}
-				rows={loading ? [] : sortedEntries(entries, sort)}
+				rows={sortedEntries(entries ?? [], sort)}
 				rowKey={(entry) => entry.path}
 				sort={sort}
 				onSort={onSort}
 				stackOnPhone
 				empty={
-					loading ? (
-						<Loading block label={t("settings:files.loadingFiles")} />
-					) : (
+					entries ? (
 						<EmptyState icon="folder" title={t("settings:files.emptyTitle")}>
 							{t("settings:files.emptyHint")}
 						</EmptyState>
+					) : (
+						<Loading block label={t("settings:files.loadingFiles")} />
 					)
 				}
 			/>

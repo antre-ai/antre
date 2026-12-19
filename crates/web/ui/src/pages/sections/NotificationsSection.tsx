@@ -10,16 +10,19 @@ import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
+import { confirmAction } from "../../confirm";
 import { onEvent } from "../../events";
 import { formatDate } from "../../format";
 import { t } from "../../i18n";
 import * as push from "../../push";
 import { isNativeApp, isStandalone } from "../../pwa";
+import { showToast } from "../../ui";
+import { focusRow } from "./focus-row";
 import { SettingsSectionPage } from "./SettingsSectionPage";
 
 interface PushSubscription {
 	endpoint: string;
-	device?: string;
+	device: string;
 	ip?: string;
 	created_at?: string;
 }
@@ -29,229 +32,262 @@ interface PushServerStatus {
 	subscriptions?: PushSubscription[];
 }
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Notifications section handles multiple states and conditions
+interface Failure {
+	text: string;
+	detail?: string;
+}
+
+function needsInstall(): boolean {
+	return !isStandalone() && /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
+}
+
+function FailureNotice({ failure }: { failure: Failure | null }): VNode | null {
+	if (!failure) return null;
+	return (
+		<Notice tone="error" details={failure.detail}>
+			{failure.text}
+		</Notice>
+	);
+}
+
+interface PushRowsProps {
+	permission: NotificationPermission;
+	subscribed: boolean;
+	onSubscribed: (subscribed: boolean) => void;
+	deviceCount: number;
+	onTested: () => Promise<void>;
+}
+
+/** The switch of this device, and the test of all of them. */
+function PushRows({ permission, subscribed, onSubscribed, deviceCount, onTested }: PushRowsProps): VNode {
+	const [toggling, setToggling] = useState(false);
+	const [testing, setTesting] = useState(false);
+	const [failure, setFailure] = useState<Failure | null>(null);
+	const [sent, setSent] = useState<string | null>(null);
+	const unavailable = !subscribed && (permission === "denied" || needsInstall());
+
+	function hint(): string {
+		if (toggling) return t(subscribed ? "settings:notifications.disabling" : "settings:notifications.enabling");
+		if (subscribed) return t("settings:notifications.willReceive");
+		return t(unavailable ? "settings:notifications.offHere" : "settings:notifications.enableHint");
+	}
+
+	async function onToggle(): Promise<void> {
+		setFailure(null);
+		setSent(null);
+		setToggling(true);
+		const result = subscribed ? await push.unsubscribeFromPush() : await push.subscribeToPush();
+		setToggling(false);
+		onSubscribed(result.success ? !subscribed : subscribed);
+		// When the browser was just told to block, the notice above says it and how to undo it.
+		if (!result.success && push.getPermissionState() !== "denied") {
+			setFailure({ text: result.error ?? "", detail: result.detail });
+		}
+	}
+
+	async function onSendTest(): Promise<void> {
+		setFailure(null);
+		setSent(null);
+		setTesting(true);
+		const result = await push.sendTestNotification();
+		const reached = result.sent ? t("settings:notifications.sentTo", { count: result.sent }) : "";
+		if (!result.success) setFailure({ text: [result.error, reached].filter(Boolean).join(" "), detail: result.detail });
+		else if (reached) setSent(reached);
+		else setFailure({ text: t("settings:notifications.noneAccepted") });
+		// Sending prunes endpoints rejected as expired by the push service.
+		await onTested();
+		setTesting(false);
+	}
+
+	return (
+		<div className="flex flex-col gap-3">
+			<List>
+				<ListRow
+					title={t("settings:notifications.pushNotifications")}
+					meta={hint()}
+					actions={
+						<Switch
+							label={t("settings:notifications.pushNotifications")}
+							hideLabel
+							checked={subscribed}
+							onChange={onToggle}
+							busy={toggling}
+							disabled={unavailable}
+						/>
+					}
+				/>
+				{deviceCount > 0 ? (
+					<ListRow
+						title={t("settings:notifications.testTitle")}
+						meta={t("settings:notifications.testHint")}
+						actions={
+							<Button size="sm" busy={testing} onClick={onSendTest}>
+								{testing ? t("settings:notifications.sending") : t("settings:notifications.sendTest")}
+							</Button>
+						}
+					/>
+				) : null}
+			</List>
+			<FailureNotice failure={failure} />
+			<FormMessage success={sent} />
+			<p className="m-0 text-xs text-ink-muted">{t("settings:notifications.grouping")}</p>
+		</div>
+	);
+}
+
+interface DeviceListProps {
+	subscriptions: PushSubscription[];
+	onRemoved: () => Promise<void>;
+}
+
+function DeviceList({ subscriptions, onRemoved }: DeviceListProps): VNode {
+	const [failure, setFailure] = useState<Failure | null>(null);
+	const [removing, setRemoving] = useState<string | null>(null);
+
+	async function onRemove(subscription: PushSubscription, button: HTMLElement): Promise<void> {
+		const row = button.closest("li");
+		const answer = await confirmAction({
+			title: t("settings:notifications.removeTitle", { device: subscription.device }),
+			text: t("settings:notifications.removeText"),
+			confirmLabel: t("settings:notifications.removeDevice"),
+			tone: "danger",
+		});
+		if (!answer) return;
+		setFailure(null);
+		setRemoving(subscription.endpoint);
+		const result = await push.removeSubscription(subscription.endpoint);
+		setRemoving(null);
+		if (!result.success) {
+			setFailure({ text: result.error ?? "", detail: result.detail });
+			return;
+		}
+		showToast(t("settings:notifications.removed", { device: subscription.device }), "success");
+		await focusRow(row, onRemoved);
+	}
+
+	if (subscriptions.length === 0) return <EmptyState compact title={t("settings:notifications.noDevicesYet")} />;
+	return (
+		<>
+			<List>
+				{subscriptions.map((subscription) => (
+					<ListRow
+						key={subscription.endpoint}
+						title={subscription.device}
+						meta={
+							<span className="flex flex-wrap gap-x-3">
+								{subscription.ip ? <span className="font-code">{subscription.ip}</span> : null}
+								<time dateTime={subscription.created_at}>{formatDate(subscription.created_at)}</time>
+							</span>
+						}
+						actions={
+							<IconButton
+								icon="trash"
+								tone="danger"
+								label={t("common:actions.remove")}
+								busy={removing === subscription.endpoint}
+								onClick={(event: MouseEvent) => onRemove(subscription, event.currentTarget as HTMLElement)}
+							/>
+						}
+					/>
+				))}
+			</List>
+			<FailureNotice failure={failure} />
+		</>
+	);
+}
+
 export function NotificationsSection(): VNode {
 	const [supported, setSupported] = useState(false);
-	const [permission, setPermission] = useState("default");
+	const [permission, setPermission] = useState<NotificationPermission>("default");
 	const [subscribed, setSubscribed] = useState(false);
 	const [isLoading, setIsLoading] = useState(true);
-	const [toggling, setToggling] = useState(false);
-	const [error, setError] = useState<string | null>(null);
 	const [serverStatus, setServerStatus] = useState<PushServerStatus | null>(null);
-	const [testing, setTesting] = useState(false);
-	const [testResult, setTestResult] = useState<string | null>(null);
-
-	async function checkStatus(): Promise<void> {
-		setIsLoading(true);
-
-		const pushSupported = push.isPushSupported();
-		setSupported(pushSupported);
-
-		if (pushSupported) {
-			setPermission(push.getPermissionState());
-			await push.initPushState();
-			setSubscribed(push.isSubscribed());
-
-			const status = await push.getPushStatus();
-			setServerStatus(status as PushServerStatus);
-		}
-
-		setIsLoading(false);
-	}
 
 	async function refreshStatus(): Promise<void> {
 		const status = await push.getPushStatus();
 		setServerStatus(status as PushServerStatus);
 	}
 
-	async function onRemoveSubscription(endpoint: string): Promise<void> {
-		const result = await push.removeSubscription(endpoint);
-		if (!result.success) {
-			setError(result.error || t("common:errors.removeSubscriptionFailed"));
+	async function checkStatus(): Promise<void> {
+		const pushSupported = push.isPushSupported();
+		setSupported(pushSupported);
+		if (pushSupported) {
+			setPermission(push.getPermissionState());
+			await push.initPushState();
+			setSubscribed(push.isSubscribed());
+			await refreshStatus();
 		}
+		setIsLoading(false);
 	}
 
 	useEffect(() => {
 		checkStatus();
-		const off = onEvent("push.subscriptions", () => {
-			refreshStatus();
-		});
-		return off;
+		return onEvent("push.subscriptions", refreshStatus);
 	}, []);
 
-	async function onToggle(): Promise<void> {
-		setError(null);
-		setToggling(true);
-
-		const result = subscribed ? await push.unsubscribeFromPush() : await push.subscribeToPush();
-
-		if (result.success) {
-			setSubscribed(!subscribed);
-			if (!subscribed) setPermission("granted");
-		} else {
-			setError(
-				result.error || (subscribed ? t("common:errors.unsubscribeFailed") : t("common:errors.subscribeFailed")),
-			);
-		}
-
-		setToggling(false);
+	function onSubscribed(next: boolean): void {
+		setSubscribed(next);
+		setPermission(push.getPermissionState());
 	}
 
-	async function onSendTest(): Promise<void> {
-		setTesting(true);
-		setTestResult(null);
-
-		const result = await push.sendTestNotification();
-		if (result.success) {
-			setTestResult(
-				result.sent === 0
-					? t("settings:notifications.noneAccepted")
-					: t("settings:notifications.sentTo", { count: result.sent }),
-			);
-		} else {
-			const accepted = result.sent ? ` ${t("settings:notifications.accepted", { count: result.sent })}` : "";
-			setTestResult(`${result.error || t("common:errors.testNotificationFailed")}.${accepted}`);
-		}
-
-		// Sending prunes endpoints rejected as expired by the push service.
+	async function onRemoved(): Promise<void> {
+		setSubscribed(push.isSubscribed());
 		await refreshStatus();
-		setTesting(false);
 	}
 
-	const title = t("settings:notifications.title");
-
-	if (isLoading) {
-		return (
-			<SettingsSectionPage title={title}>
-				<Loading block />
-			</SettingsSectionPage>
-		);
-	}
-
-	if (isNativeApp()) {
-		return (
-			<SettingsSectionPage title={title}>
+	function renderBody(): VNode {
+		if (isLoading) return <Loading block />;
+		if (isNativeApp()) {
+			return (
 				<Notice tone="neutral" title={t("settings:notifications.nativeApp")}>
 					{t("settings:notifications.nativeAppHint")}
 				</Notice>
-			</SettingsSectionPage>
-		);
-	}
-
-	if (!supported) {
-		return (
-			<SettingsSectionPage title={title}>
+			);
+		}
+		if (!supported) {
+			return (
 				<Notice tone="neutral" title={t("settings:notifications.notSupported")}>
 					{t("settings:notifications.trySupportedBrowser")}
 				</Notice>
-			</SettingsSectionPage>
-		);
-	}
-
-	if (serverStatus === null) {
-		return (
-			<SettingsSectionPage title={title}>
+			);
+		}
+		if (serverStatus === null) {
+			return (
 				<Notice tone="neutral" title={t("settings:notifications.notConfigured")}>
 					<RichText text={t("settings:notifications.featureNotBuiltRich")} />
 				</Notice>
-			</SettingsSectionPage>
+			);
+		}
+
+		const deviceCount = serverStatus.subscription_count || 0;
+		return (
+			<>
+				{needsInstall() ? (
+					<Notice title={t("settings:notifications.installRequired")}>
+						<RichText text={t("settings:notifications.safariInstall")} />
+					</Notice>
+				) : permission === "denied" ? (
+					<Notice tone="warn" title={t("settings:notifications.notificationsBlocked")}>
+						{t("settings:notifications.blockedExplanation")}
+					</Notice>
+				) : null}
+				<PushRows
+					permission={permission}
+					subscribed={subscribed}
+					onSubscribed={onSubscribed}
+					deviceCount={deviceCount}
+					onTested={refreshStatus}
+				/>
+				<Section title={t("settings:notifications.subscribed", { count: deviceCount })}>
+					<DeviceList subscriptions={serverStatus.subscriptions ?? []} onRemoved={onRemoved} />
+				</Section>
+			</>
 		);
 	}
 
-	const standalone = isStandalone();
-	const needsInstall = !standalone && /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
-	const subscriptions = serverStatus.subscriptions ?? [];
-	const pushHint = toggling
-		? subscribed
-			? "disabling"
-			: "enabling"
-		: needsInstall
-			? "addToDock"
-			: subscribed
-				? "willReceive"
-				: permission === "denied"
-					? "blocked"
-					: "enableHint";
-
 	return (
-		<SettingsSectionPage title={title} subtitle={t("settings:notifications.description")}>
-			<div className="flex flex-col gap-3">
-				<List>
-					<ListRow
-						title={t("settings:notifications.pushNotifications")}
-						meta={t(`settings:notifications.${pushHint}`)}
-						actions={
-							<Switch
-								label={t("settings:notifications.pushNotifications")}
-								hideLabel
-								checked={subscribed}
-								onChange={onToggle}
-								busy={toggling}
-								disabled={permission === "denied" || needsInstall}
-							/>
-						}
-					/>
-					{(serverStatus.subscription_count || 0) > 0 ? (
-						<ListRow
-							title={t("settings:notifications.testTitle")}
-							meta={t("settings:notifications.testHint")}
-							actions={
-								<Button size="sm" busy={testing} onClick={onSendTest}>
-									{testing ? t("settings:notifications.sending") : t("settings:notifications.sendTest")}
-								</Button>
-							}
-						/>
-					) : null}
-				</List>
-				{error ? <FormMessage error={error} /> : null}
-				<div className="text-xs text-ink-muted">
-					<div role="status" aria-atomic="true">
-						{testResult ? <p className="m-0 mb-3">{testResult}</p> : null}
-					</div>
-					<p className="m-0">{t("settings:notifications.grouping")}</p>
-				</div>
-			</div>
-
-			{needsInstall ? (
-				<Notice title={t("settings:notifications.installRequired")}>
-					<RichText text={t("settings:notifications.safariInstall")} />
-				</Notice>
-			) : null}
-
-			{permission === "denied" && !needsInstall ? (
-				<Notice tone="error" live="off" title={t("settings:notifications.notificationsBlocked")}>
-					{t("settings:notifications.blockedExplanation")}
-				</Notice>
-			) : null}
-
-			<Section title={t("settings:notifications.subscribed", { count: serverStatus.subscription_count || 0 })}>
-				{subscriptions.length > 0 ? (
-					<List>
-						{subscriptions.map((sub) => (
-							<ListRow
-								key={sub.endpoint}
-								title={sub.device}
-								meta={
-									<span className="flex flex-wrap gap-x-3">
-										{sub.ip ? <span className="font-code">{sub.ip}</span> : null}
-										<time dateTime={sub.created_at}>{formatDate(sub.created_at)}</time>
-									</span>
-								}
-								actions={
-									<IconButton
-										icon="trash"
-										tone="danger"
-										label={t("common:actions.remove")}
-										onClick={() => onRemoveSubscription(sub.endpoint)}
-									/>
-								}
-							/>
-						))}
-					</List>
-				) : (
-					<EmptyState compact title={t("settings:notifications.noDevicesYet")} />
-				)}
-			</Section>
+		<SettingsSectionPage title={t("settings:notifications.title")} subtitle={t("settings:notifications.description")}>
+			{renderBody()}
 		</SettingsSectionPage>
 	);
 }

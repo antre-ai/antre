@@ -19,7 +19,7 @@ import { refresh as refreshGon } from "../../gon";
 import { setLocale, t } from "../../i18n";
 import { updateIdentity } from "../../identity-utils";
 import type { IdentityData, RpcResponse } from "./_shared";
-import { identity, loading, rerender } from "./_shared";
+import { identity, loading, refusalText, rerender } from "./_shared";
 import { SettingsSectionPage } from "./SettingsSectionPage";
 
 function UserNameSection(): VNode {
@@ -37,6 +37,7 @@ function UserNameSection(): VNode {
 	function saveName(): void {
 		const trimmed = userName.trim();
 		const currentValue = (identity.value?.user_name || "").trim();
+		save.reset();
 		if (trimmed === currentValue) {
 			editingRef.current = false;
 			return;
@@ -46,7 +47,6 @@ function UserNameSection(): VNode {
 			save.setError(t("settings:identity.yourNameRequired"));
 			return;
 		}
-		save.reset();
 		save.setSaving(true);
 		updateIdentity({ user_name: trimmed }, { agentId: "main" }).then((res: RpcResponse) => {
 			save.setSaving(false);
@@ -59,7 +59,7 @@ function UserNameSection(): VNode {
 				setUserName(payload?.user_name || "");
 				save.flashSaved();
 			} else {
-				save.setError(res?.error?.message || t("common:errors.saveFailed"));
+				save.setError(refusalText(res, t("common:errors.saveFailed")));
 			}
 		});
 	}
@@ -124,10 +124,11 @@ function LanguageSection(): VNode {
 					}}
 					options={[
 						{ value: "auto", label: t("settings:identity.languageAuto") },
-						{ value: "en", label: t("settings:identity.languageEnglish") },
-						{ value: "fr", label: t("settings:identity.languageFrench") },
-						{ value: "zh", label: "\u7B80\u4F53\u4E2D\u6587" },
-						{ value: "zh-TW", label: "\u6B63\u9AD4\u4E2D\u6587\uFF08\u81FA\u7063\uFF09" },
+						// Each language in its own words, so that someone lost in the wrong one finds theirs.
+						{ value: "en", label: "English" },
+						{ value: "fr", label: "Français" },
+						{ value: "zh", label: "简体中文" },
+						{ value: "zh-TW", label: "正體中文（臺灣）" },
 					]}
 				/>
 				<Button id="identityLanguageApplyBtn" busy={save.saving} onClick={applyLanguage}>

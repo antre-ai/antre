@@ -572,6 +572,10 @@ test.describe("Settings navigation", () => {
 		await expect(row.getByText(/^(Encrypted|Plaintext)$/)).toBeVisible();
 		await expect(row).not.toContainText("shown nowhere");
 		await row.getByRole("button", { name: "Delete", exact: true }).click();
+		await page
+			.getByRole("alertdialog", { name: "Delete E2E_BADGE?" })
+			.getByRole("button", { name: "Delete variable", exact: true })
+			.click();
 		await expect(row).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});

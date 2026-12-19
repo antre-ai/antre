@@ -31,8 +31,7 @@ Open **Settings > Files** to manage the tree. The file browser supports:
 - downloading files
 - renaming files and folders
 - moving files and folders to another folder
-- deleting files and empty folders, with a separate confirmation before
-  recursively deleting a non-empty folder
+- deleting files, and folders with everything in them, after a confirmation
 
 Writes do not overwrite existing files implicitly. An upload, rename, or move
 that conflicts with an existing file requires an explicit overwrite

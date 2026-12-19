@@ -25,18 +25,27 @@ interface VoiceProviderRowProps {
 }
 
 const KEY_SOURCES: Record<string, string> = {
-	env: "settings:voice.fromEnv",
-	llm_provider: "settings:voice.fromLlmProvider",
+	env: "settings:voice.keyFromEnv",
+	llm_provider: "settings:voice.keyFromLlmProvider",
 };
 
+/** What is missing on a provider that runs on this machine, for its badge. */
+function missingPart(status: string | undefined): string {
+	if (!status || status === "binary_missing") return t("settings:voice.notInstalled");
+	return voiceProviderStatus(status);
+}
+
 function rowDetails(provider: VoiceProviderData, type: VoiceDirection): string[] {
-	const { id, settingsSummary, binaryPath, available, status } = provider;
+	const { id, settingsSummary, binaryPath, available, status, keySource } = provider;
+	const sourceKey = keySource ? KEY_SOURCES[keySource] : undefined;
+	const advice = available || !status ? "" : voiceProviderStatus(status, id);
 	const summaryLabel = type === "tts" ? t("settings:voice.title") : t("common:header.settings");
 	return [
 		voiceProviderDescription(id),
 		settingsSummary ? t("settings:voice.settingsSummary", { label: summaryLabel, summary: settingsSummary }) : "",
+		sourceKey ? t(sourceKey) : "",
 		binaryPath ? t("settings:voice.foundAt", { path: binaryPath }) : "",
-		available || !status ? "" : voiceProviderStatus(status, id),
+		advice === voiceProviderStatus(status) ? "" : advice,
 	].filter(Boolean);
 }
 
@@ -52,9 +61,8 @@ export function VoiceProviderRow({
 	onTest,
 	onSetPreferred,
 }: VoiceProviderRowProps): VNode {
-	const { name, available, enabled, preferred, category, keySource } = provider;
+	const { name, available, enabled, preferred, category, status } = provider;
 	const isLocal = category === "local";
-	const sourceKey = keySource ? KEY_SOURCES[keySource] : undefined;
 	return (
 		<ListRow
 			title={<span>{name}</span>}
@@ -62,8 +70,7 @@ export function VoiceProviderRow({
 				<>
 					{type === "tts" && preferred ? <Badge tone="accent">{t("settings:voice.preferredBadge")}</Badge> : null}
 					{isLocal ? <Badge outline>{t("settings:voice.localBadge")}</Badge> : null}
-					{isLocal && !available ? <Badge tone="warn">{t("settings:voice.installRequired")}</Badge> : null}
-					{sourceKey ? <span className="text-xs font-normal text-ink-muted">{t(sourceKey)}</span> : null}
+					{isLocal && !available ? <Badge tone="warn">{missingPart(status)}</Badge> : null}
 				</>
 			}
 			meta={rowDetails(provider, type).map((line) => <div key={line}>{line}</div>)}

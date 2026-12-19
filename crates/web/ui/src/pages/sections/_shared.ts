@@ -8,6 +8,7 @@
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -76,6 +77,12 @@ export function rerender(): void {
 
 export function isMobileViewport(): boolean {
 	return window.innerWidth < 768;
+}
+
+/** What failed and why. The server's own sentence: the one of its error code is the same for nearly every refusal. */
+export function refusalText(res: RpcResponse | null | undefined, failed: string): string {
+	const reason = res?.error?.serverMessage || res?.error?.message;
+	return reason ? t("common:errors.withReason", { failed, reason }) : failed;
 }
 
 export function isMissingMethodError(res: RpcResponse | null): boolean {

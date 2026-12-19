@@ -3,6 +3,7 @@
 // Used by page-settings.js and onboarding-view.js.
 
 import { sendRpc } from "./helpers";
+import { t } from "./i18n";
 import type { RpcResponse } from "./types/rpc";
 
 /**
@@ -180,8 +181,15 @@ interface SetActivePayload {
 	active: string | null;
 }
 
+/** The payload of a call, or its refusal as an error. */
+async function payloadOf<T>(call: Promise<RpcResponse>): Promise<T> {
+	const { ok, payload, error } = await call;
+	if (!ok) throw new Error(error?.serverMessage || error?.message || t("errors:generic.title"));
+	return payload as T;
+}
+
 export function listVoicePersonas(): Promise<PersonaListPayload> {
-	return sendRpc("voice.personas.list", {}).then((r) => r.payload as PersonaListPayload);
+	return payloadOf(sendRpc("voice.personas.list", {}));
 }
 
 export function createVoicePersona(params: {
@@ -193,7 +201,7 @@ export function createVoicePersona(params: {
 	prompt?: VoicePersonaPrompt;
 	providerBindings?: VoicePersonaProviderBinding[];
 }): Promise<VoicePersonaResponse> {
-	return sendRpc("voice.personas.create", params).then((r) => r.payload as VoicePersonaResponse);
+	return payloadOf(sendRpc("voice.personas.create", params));
 }
 
 export function updateVoicePersona(
@@ -207,15 +215,15 @@ export function updateVoicePersona(
 		providerBindings?: VoicePersonaProviderBinding[];
 	},
 ): Promise<VoicePersonaResponse> {
-	return sendRpc("voice.personas.update", { id, ...params }).then((r) => r.payload as VoicePersonaResponse);
+	return payloadOf(sendRpc("voice.personas.update", { id, ...params }));
 }
 
 export function deleteVoicePersona(id: string): Promise<{ ok: boolean }> {
-	return sendRpc("voice.personas.delete", { id }).then((r) => r.payload as { ok: boolean });
+	return payloadOf(sendRpc("voice.personas.delete", { id }));
 }
 
 export function setActiveVoicePersona(id: string | null): Promise<SetActivePayload> {
-	return sendRpc("voice.personas.set_active", { id: id ?? "none" }).then((r) => r.payload as SetActivePayload);
+	return payloadOf(sendRpc("voice.personas.set_active", { id: id ?? "none" }));
 }
 
 /**

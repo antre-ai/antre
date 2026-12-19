@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { mockRpc, paramsOf } = require("../mock-rpc");
 
 async function mockPhoneProviders(page, providers) {
 	await expect.poll(() => new URL(page.url()).pathname).toBe("/settings/phone");
@@ -141,6 +142,38 @@ test.describe("Settings > Phone", () => {
 			from_number: "+15551234567",
 			webhook_url: "https://phone.example.com",
 		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("asks for both credentials, and for a yes before it removes them", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const calls = await mockRpc(page, {
+			"phone.providers.all": () => ({
+				ok: true,
+				payload: { providers: [{ ...providers[0], available: true }, providers[1]] },
+			}),
+			"phone.config.remove_key": () => ({ ok: true, payload: { ok: true } }),
+		});
+		await navigateAndWait(page, "/settings/phone");
+
+		const telnyxRow = page.getByRole("listitem").filter({ has: page.getByText("Telnyx", { exact: true }) });
+		await telnyxRow.getByRole("button", { name: "Set up credentials", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Configure Telnyx" });
+		await dialog.getByLabel("API key", { exact: true }).fill("KEY_test");
+		await dialog.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(dialog.getByLabel("Connection ID", { exact: true })).toHaveAttribute("aria-invalid", "true");
+		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+
+		const twilioRow = page.getByRole("listitem").filter({ has: page.getByText("Twilio", { exact: true }) });
+		const remove = twilioRow.getByRole("button", { name: "Remove", exact: true });
+		const question = page.getByRole("alertdialog");
+		await remove.click();
+		await expect(question).toContainText("Twilio");
+		await question.getByRole("button", { name: "Cancel", exact: true }).click();
+		expect(paramsOf(calls, "phone.config.remove_key")).toEqual([]);
+		await remove.click();
+		await question.getByRole("button", { name: "Remove credentials", exact: true }).click();
+		await expect.poll(() => paramsOf(calls, "phone.config.remove_key")).toEqual([{ provider: "twilio" }]);
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -11,8 +11,10 @@ import { KeyValue } from "../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
+import { confirmAction } from "../../confirm";
 import { formatBytes, formatDateTime } from "../../format";
 import { t } from "../../i18n";
+import { serverText } from "../../server-text";
 
 interface ImportedItem {
 	category: string;
@@ -45,6 +47,15 @@ interface ImportPreview {
 }
 
 type ConflictPolicy = "skip" | "overwrite";
+
+interface ImportFailure {
+	title: string;
+	reason: string;
+}
+
+function countActions(items: ImportedItem[], action: string): number {
+	return items.filter((item) => item.action === action).length;
+}
 
 export function AntreDataSection(): VNode {
 	return (
@@ -116,7 +127,7 @@ function ImportDataSection(): VNode {
 	const [applying, setApplying] = useState(false);
 	const [preview, setPreview] = useState<ImportPreview | null>(null);
 	const [result, setResult] = useState<ImportPreview | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const [failure, setFailure] = useState<ImportFailure | null>(null);
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
 	const previewController = useRef<AbortController | null>(null);
 	const previewGeneration = useRef(0);
@@ -133,7 +144,7 @@ function ImportDataSection(): VNode {
 		setSelectedFile(file);
 		setPreview(null);
 		setResult(null);
-		setError(null);
+		setFailure(null);
 		doPreview(file, conflict);
 	}
 
@@ -141,6 +152,10 @@ function ImportDataSection(): VNode {
 		setConflict(next);
 		setPreview(null);
 		if (selectedFile) doPreview(selectedFile, next);
+	}
+
+	function failPreview(reason = t("common:errors.serverUnreachableHint")): void {
+		setFailure({ title: t("common:errors.previewFailed"), reason });
 	}
 
 	function doPreview(file: File, strategy: ConflictPolicy): void {
@@ -153,7 +168,7 @@ function ImportDataSection(): VNode {
 		previewedConflict.current = null;
 		setPreview(null);
 		setUploading(true);
-		setError(null);
+		setFailure(null);
 		fetch(`/api/data/import/preview?conflict=${strategy}`, {
 			method: "POST",
 			headers: { "Content-Type": "application/gzip" },
@@ -164,7 +179,7 @@ function ImportDataSection(): VNode {
 			.then((data: ImportPreview & { ok?: boolean; error?: string }) => {
 				if (controller.signal.aborted || previewGeneration.current !== generation) return;
 				if (data.ok === false) {
-					setError(data.error || t("common:errors.previewFailed"));
+					failPreview(data.error);
 				} else {
 					setPreview(data);
 					previewedFile.current = file;
@@ -172,21 +187,47 @@ function ImportDataSection(): VNode {
 				}
 			})
 			.catch((e: Error) => {
-				if (e.name !== "AbortError" && previewGeneration.current === generation) setError(e.message);
+				if (e.name !== "AbortError" && previewGeneration.current === generation) failPreview();
 			})
 			.finally(() => {
 				if (previewGeneration.current === generation) setUploading(false);
 			});
 	}
 
-	function doApply(): void {
-		if (!selectedFile) return;
+	function failImport(reason = t("common:errors.serverUnreachableHint")): void {
+		setFailure({ title: t("common:errors.importFailed"), reason });
+	}
+
+	/** Yes at once when nothing that is here would be lost. */
+	async function confirmOverwrite(previewed: ImportPreview): Promise<boolean> {
+		const { inventory } = previewed.manifest;
+		const databases = inventory.has_antre_db || inventory.has_memory_db;
+		const count = countActions(previewed.skipped, "would overwrite");
+		if (conflict !== "overwrite" || !(databases || count)) return true;
+		const answer = await confirmAction({
+			title: t("settings:data.overwriteTitle"),
+			text: (
+				<>
+					{count > 0 ? <p className="m-0">{t("settings:data.overwriteFiles", { count })}</p> : null}
+					{databases ? <p className="m-0">{t("settings:data.overwriteDatabases")}</p> : null}
+					<p className="m-0">{t("settings:data.overwriteLoss")}</p>
+				</>
+			),
+			confirmLabel: t("settings:data.overwriteAndImport"),
+			tone: "danger",
+		});
+		return answer !== null;
+	}
+
+	async function doApply(): Promise<void> {
+		if (!(selectedFile && preview)) return;
 		if (previewedFile.current !== selectedFile || previewedConflict.current !== conflict) {
-			setError(t("settings:data.previewFirst"));
+			failImport(t("settings:data.previewFirst"));
 			return;
 		}
+		if (!(await confirmOverwrite(preview))) return;
 		setApplying(true);
-		setError(null);
+		setFailure(null);
 		fetch(`/api/data/import?conflict=${conflict}`, {
 			method: "POST",
 			headers: { "Content-Type": "application/gzip" },
@@ -195,13 +236,13 @@ function ImportDataSection(): VNode {
 			.then((res) => res.json())
 			.then((data: ImportPreview & { ok?: boolean; error?: string }) => {
 				if (data.ok === false) {
-					setError(data.error || t("common:errors.importFailed"));
+					failImport(data.error);
 				} else {
 					setResult(data);
 					setPreview(null);
 				}
 			})
-			.catch((e: Error) => setError(e.message))
+			.catch(() => failImport())
 			.finally(() => setApplying(false));
 	}
 
@@ -209,12 +250,11 @@ function ImportDataSection(): VNode {
 		<Section title={t("settings:data.importTitle")} hint={t("settings:data.importHint")}>
 			<RadioGroup
 				label={t("settings:data.onConflict")}
-				inline
 				value={conflict}
 				onChange={onConflictChange}
 				options={[
-					{ value: "skip", label: t("settings:data.skipExisting") },
-					{ value: "overwrite", label: t("settings:data.overwrite") },
+					{ value: "skip", label: t("settings:data.skipExisting"), hint: t("settings:data.skipHint") },
+					{ value: "overwrite", label: t("settings:data.overwrite"), hint: t("settings:data.overwriteHint") },
 				]}
 			/>
 			<DropZone
@@ -224,7 +264,11 @@ function ImportDataSection(): VNode {
 				onPick={([file]) => onFileSelect(file)}
 			/>
 			{uploading ? <Loading /> : null}
-			{error ? <FormMessage error={error} /> : null}
+			{failure ? (
+				<Notice tone="error" title={failure.title}>
+					{failure.reason}
+				</Notice>
+			) : null}
 			{preview ? <PreviewCard preview={preview} onApply={doApply} applying={applying} /> : null}
 			{result ? <ImportResult result={result} /> : null}
 		</Section>
@@ -236,7 +280,7 @@ function ImportDataSection(): VNode {
 function Warnings({ warnings }: { warnings: string[] }): VNode | null {
 	if (warnings.length === 0) return null;
 	return (
-		<Notice tone="warn">
+		<Notice tone="warn" title={t("settings:data.warnings")}>
 			{warnings.map((warning) => (
 				<div key={warning}>{warning}</div>
 			))}
@@ -253,10 +297,9 @@ interface PreviewCardProps {
 function PreviewCard({ preview, onApply, applying }: PreviewCardProps): VNode {
 	const { manifest, skipped, warnings } = preview;
 	const { inventory } = manifest;
-	const countFiles = (action: string): number =>
-		skipped.filter((item) => item.category === "files" && item.action === action).length;
-	const filesSkipped = countFiles("would skip (exists)");
-	const filesOverwritten = countFiles("would overwrite");
+	const files = skipped.filter((item) => item.category === "files");
+	const filesSkipped = countActions(files, "would skip (exists)");
+	const filesOverwritten = countActions(files, "would overwrite");
 	const collisions = [
 		filesSkipped > 0 ? t("settings:data.willSkip", { count: filesSkipped }) : null,
 		filesOverwritten > 0 ? t("settings:data.willOverwrite", { count: filesOverwritten }) : null,
@@ -302,6 +345,15 @@ function PreviewCard({ preview, onApply, applying }: PreviewCardProps): VNode {
 
 // ── Result ───────────────────────────────────────────────────
 
+const MERGED_ROWS = /^merged (\d+) rows$/;
+
+/** What the server did with an item. It adds a reason in brackets: "skipped (exists)". */
+function actionText(action: string): string {
+	const merged = MERGED_ROWS.exec(action);
+	if (merged) return t("settings:data.actions.merged", { count: Number(merged[1]) });
+	return serverText(`settings:data.actions.${action.split(" (")[0]}`, action);
+}
+
 function ImportedItems({ label, items }: { label: string; items: ImportedItem[] }): VNode | null {
 	if (items.length === 0) return null;
 	return (
@@ -309,7 +361,12 @@ function ImportedItems({ label, items }: { label: string; items: ImportedItem[] 
 			<ul className="m-0 list-disc pl-4 text-xs">
 				{items.map((item) => (
 					<li key={`${item.category}-${item.path}`}>
-						[{item.category}] {item.path} — {item.action}
+						<span className="font-code">{item.path}</span>{" "}
+						<span className="text-ink-muted">
+							{serverText(`settings:data.categories.${item.category}`, item.category)}
+							{" · "}
+							{actionText(item.action)}
+						</span>
 					</li>
 				))}
 			</ul>

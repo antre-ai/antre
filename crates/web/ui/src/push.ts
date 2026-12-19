@@ -233,7 +233,10 @@ async function getCurrentSubscription(): Promise<PushSubscription | null> {
 /** Result of a push subscribe/unsubscribe operation. */
 interface PushResult {
 	success: boolean;
+	/** For the page, in the language of the app. */
 	error?: string;
+	/** What the browser said, in its own words. */
+	detail?: string;
 }
 
 /** Encode an ArrayBuffer as unpadded base64url, the wire format for push keys. */
@@ -252,6 +255,13 @@ class PushRegistrationError extends Error {
 		super(`Server rejected subscription (${status})`);
 		this.name = "PushRegistrationError";
 	}
+}
+
+function failure(reason: unknown, error: string): PushResult {
+	if (reason instanceof PushRegistrationError) {
+		return { success: false, error: t("settings:push.serverRefused", { status: reason.status }) };
+	}
+	return { success: false, error, detail: reason instanceof Error ? reason.message : String(reason) };
 }
 
 /** Post a subscription to the server, optionally replacing a rotated endpoint. */
@@ -344,7 +354,7 @@ async function subscribeToPushInner(): Promise<PushResult> {
 		return { success: true };
 	} catch (e) {
 		console.error("Failed to subscribe to push:", e);
-		return { success: false, error: (e as Error).message };
+		return failure(e, t("common:errors.subscribeFailed"));
 	}
 }
 
@@ -389,7 +399,7 @@ async function unsubscribeFromPushInner(): Promise<PushResult> {
 		return { success: true };
 	} catch (e) {
 		console.error("Failed to unsubscribe from push:", e);
-		return { success: false, error: (e as Error).message };
+		return failure(e, t("common:errors.unsubscribeFailed"));
 	}
 }
 
@@ -555,7 +565,7 @@ async function removeSubscriptionInner(endpoint: string): Promise<PushResult> {
 		return { success: true };
 	} catch (e) {
 		console.error("Failed to remove subscription:", e);
-		return { success: false, error: (e as Error).message };
+		return failure(e, t("common:errors.removeSubscriptionFailed"));
 	}
 }
 
@@ -601,11 +611,11 @@ export async function sendTestNotification(): Promise<TestNotificationResult> {
 			expired: data.expired,
 			error:
 				data.failed > 0 || data.timed_out > 0
-					? `${data.failed + data.timed_out} device${data.failed + data.timed_out === 1 ? "" : "s"} failed delivery`
+					? t("settings:push.notDelivered", { count: data.failed + data.timed_out })
 					: undefined,
 		};
 	} catch (e) {
-		return { success: false, error: (e as Error).message };
+		return failure(e, t("common:errors.testNotificationFailed"));
 	}
 }
 

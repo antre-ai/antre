@@ -19,7 +19,7 @@ export function QmdStatusNotice({ available, version }: QmdStatusNoticeProps): V
 		);
 	}
 	return (
-		<Notice tone="error" live="off" title={t("settings:memory.qmdNotInstalled")}>
+		<Notice tone="warn" title={t("settings:memory.qmdNotInstalled")}>
 			<div className="flex flex-col gap-3 pt-1">
 				<CodeBlock
 					showLabel

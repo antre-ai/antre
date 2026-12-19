@@ -5,7 +5,7 @@ import * as S from "../../../state";
 import { fetchPhrase } from "../../../tts-phrases";
 import { showToast } from "../../../ui";
 import { decodeBase64Safe, testTts, transcribeAudio } from "../../../voice-utils";
-import type { RpcResponse } from "../_shared";
+import { type RpcResponse, refusalText } from "../_shared";
 import type { VoiceDirection, VoiceTesting, VoiceTestResult } from "./types";
 
 interface TranscriptionResponse {
@@ -36,33 +36,34 @@ export function testPhrase(assistantName?: string): Promise<string> {
 	return fetchPhrase("settings", identity?.user_name || "friend", assistantName || identity?.name || "Antre");
 }
 
-/** Plays the answer of a speech call. False when it holds no sound. */
-export function playSpeech(payload: SpeechPayload | undefined, onEnded?: () => void): boolean {
-	if (!payload?.audio) return false;
+/** Plays the answer of a speech call. Resolves once the sound has started, and fails with the reason otherwise. */
+export async function playSpeech(res: RpcResponse, onEnded?: () => void): Promise<void> {
+	if (!res?.ok) throw new Error(refusalText(res, t("settings:voice.ttsTestFailed")));
+	const payload = res.payload as SpeechPayload | undefined;
+	if (!payload?.audio) throw new Error(t("settings:voice.noSound"));
 	const bytes = decodeBase64Safe(payload.audio);
 	const type = payload.mimeType || payload.content_type || "audio/mpeg";
 	const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
 	const audio = new Audio(url);
-	audio.onerror = (e) => {
-		console.error("[TTS] audio element error:", audio.error?.message || e);
-		URL.revokeObjectURL(url);
-	};
-	audio.onended = () => {
+	const end = (): void => {
 		URL.revokeObjectURL(url);
 		onEnded?.();
 	};
-	audio.play().catch((e: Error) => console.error("[TTS] play() failed:", e));
-	return true;
+	audio.onended = end;
+	try {
+		await audio.play();
+	} catch (err) {
+		URL.revokeObjectURL(url);
+		const blocked = (err as Error).name === "NotAllowedError";
+		throw new Error(t(blocked ? "settings:voice.playBlocked" : "settings:voice.playFailed"));
+	}
+	audio.onerror = end;
 }
 
 async function speak(providerId: string): Promise<VoiceTestResult> {
 	try {
-		const res = (await testTts(await testPhrase(), providerId)) as RpcResponse;
-		if (res?.ok && playSpeech(res.payload as SpeechPayload)) return { success: true, error: null };
-		return {
-			success: false,
-			error: (res?.error as { message?: string })?.message || t("settings:voice.ttsTestFailed"),
-		};
+		await playSpeech((await testTts(await testPhrase(), providerId)) as RpcResponse);
+		return { success: true, error: null };
 	} catch (err) {
 		return { success: false, error: (err as Error).message || t("settings:voice.ttsTestFailed") };
 	}
@@ -137,6 +138,7 @@ export function useVoiceTests(): VoiceTests {
 			return;
 		}
 		setTesting({ id: providerId, type, phase: "testing" });
+		setResults(({ [providerId]: _previous, ...others }) => others);
 		if (type === "tts") {
 			finish(providerId, await speak(providerId));
 			return;

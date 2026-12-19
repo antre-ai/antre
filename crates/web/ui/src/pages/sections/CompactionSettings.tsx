@@ -15,6 +15,7 @@ import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
 import { keepAccount } from "../../stores/account-store";
+import { refusalText } from "./_shared";
 
 interface CompactionSettingsPayload {
 	model: string | null;
@@ -61,7 +62,7 @@ export function CompactionSettings(): VNode {
 		sendRpc("memory.compaction.update", { model, account, instructions, maxContextTokens: tokens }).then((res) => {
 			save.setSaving(false);
 			if (res?.ok) save.flashSaved();
-			else save.setError(res?.error?.message || t("settings:compaction.saveFailed"));
+			else save.setError(refusalText(res, t("settings:compaction.saveFailed")));
 		});
 	};
 
