@@ -32,8 +32,8 @@ pub mod version;
 
 pub use version::VERSION;
 
-#[cfg(target_os = "macos")]
 pub use account_slug::{ACCOUNT_ID_PREFIX, account_slug, is_account_slug};
+#[cfg(target_os = "macos")]
 pub use apple_container::{
     apple_container_marked_unhealthy, apple_container_operation_lock,
     mark_apple_container_unhealthy,
