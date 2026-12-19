@@ -5,7 +5,7 @@
 
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { useTranslation } from "../i18n";
 import { type Session, type SessionListView, setSessionListView } from "../stores/session-store";
 import { isUnread } from "./SessionSections";
@@ -82,7 +82,7 @@ interface SessionViewHeaderProps {
 export function SessionViewHeader({ view, count }: SessionViewHeaderProps): VNode {
 	const { t } = useTranslation("sessions");
 	const searchRef = useRef<HTMLInputElement>(null);
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (view === "archived") searchRef.current?.focus();
 	}, [view]);
 	return (

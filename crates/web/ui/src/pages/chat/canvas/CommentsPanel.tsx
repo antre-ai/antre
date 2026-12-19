@@ -1,6 +1,6 @@
 // ── Comments and frame errors under the preview ─────────────
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Actions, Card } from "../../../components/ui/Card";
 import { CodeBlock } from "../../../components/ui/CodeBlock";
@@ -59,7 +59,7 @@ function PendingCommentForm({ element, onLeave }: { element: PickedElement; onLe
 	const [saving, setSaving] = useState(false);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const formRef = useRef<HTMLFormElement>(null);
-	useEffect(() => {
+	useLayoutEffect(() => {
 		// Not when the form comes back with its tab, which has the focus.
 		if (draft === undefined) inputRef.current?.focus();
 		keepCommentDraft(element, body);

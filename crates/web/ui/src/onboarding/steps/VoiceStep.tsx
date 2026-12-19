@@ -1,7 +1,7 @@
 // ── Voice step (TTS/STT configuration) ───────────────────────
 
 import type { ComponentChildren, VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Badge, StatusDot } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
@@ -107,7 +107,7 @@ function OnboardingVoiceRow({
 	const configureRef = useRef<HTMLButtonElement>(null);
 	const wasConfiguring = useRef(false);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (isConfiguring) formRef.current?.querySelector("input")?.focus();
 		else if (wasConfiguring.current) takeLostFocus(configureRef.current);
 		wasConfiguring.current = isConfiguring;

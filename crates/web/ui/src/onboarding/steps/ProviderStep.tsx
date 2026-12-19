@@ -1,7 +1,7 @@
 // ── Provider step (provider config, model selection) ─────────
 
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Badge } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
@@ -278,7 +278,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 	const formRef = useRef<HTMLFormElement>(null);
 	const rowRef = useRef<HTMLLIElement>(null);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (isApiKeyForm) formRef.current?.querySelector("input")?.focus();
 	}, [isApiKeyForm]);
 
