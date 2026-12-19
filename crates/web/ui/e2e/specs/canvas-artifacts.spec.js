@@ -101,7 +101,7 @@ test.describe("Artifacts in the chat", () => {
 		const pageErrors = watchPageErrors(page);
 		const { design } = await createDesign(page, "Card landing");
 		await expect(pane(page)).toBeVisible();
-		await page.getByRole("button", { name: "Close preview", exact: true }).click();
+		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
 		await expect(pane(page)).toBeHidden();
 
 		await toolCall(
@@ -135,7 +135,7 @@ test.describe("Artifacts in the chat", () => {
 		const pageErrors = watchPageErrors(page);
 		const created = await createDesign(page, "Turn design");
 		const { design } = created;
-		await page.getByRole("button", { name: "Close preview", exact: true }).click();
+		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
 		const version = {
 			...created.version,
 			version: 2,
@@ -149,7 +149,7 @@ test.describe("Artifacts in the chat", () => {
 		});
 		// Any canvas event reloads the list, now answered by the mock.
 		await createDesign(page, "Trigger reload");
-		await page.getByRole("button", { name: "Close preview", exact: true }).click();
+		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
 
 		await agentReply(page, "run-turn", "I tightened the hero.", 994001);
 		await expect(page.getByText("I tightened the hero.", { exact: true })).toBeVisible();
@@ -194,7 +194,7 @@ test.describe("Artifacts in the chat", () => {
 		await expect(
 			page.frameLocator('[data-testid="mcp-app-frame"]').getByText("Result: 42", { exact: true }),
 		).toBeVisible();
-		await page.getByRole("button", { name: "Open in preview", exact: true }).click();
+		await page.getByRole("button", { name: "Open in the preview", exact: true }).click();
 		await expect(pane(page)).toBeVisible();
 		await expect(page.getByTestId("canvas-title")).toHaveText("chart");
 		await expect(
@@ -266,7 +266,7 @@ test.describe("Artifact list", () => {
 		).toBeVisible();
 
 		await page.getByRole("tab", { name: /Artifacts/ }).click();
-		await expect(list.getByRole("radio", { name: "Project", exact: true })).toBeDisabled();
+		await expect(list.getByRole("radio", { name: "This project", exact: true })).toBeDisabled();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -315,7 +315,7 @@ test.describe("Artifact list", () => {
 			["chart", page.locator('[data-tool-name="mcp__demo__chart"]')],
 		]) {
 			await page.getByTestId("canvas-toggle").click();
-			await list.getByRole("button", { name: `Show ${name} in the chat`, exact: true }).click();
+			await list.getByRole("button", { name: `Show ${name} in the conversation`, exact: true }).click();
 			await expect(pane(page)).toBeHidden();
 			await expect(target).toBeInViewport();
 			await expect(target).toBeFocused();
@@ -332,7 +332,7 @@ test.describe("Artifact list", () => {
 		await toolCall(page, "run-folded", "read-4", "Read", { file_path: "notes.txt" }, { content: "notes" });
 		const card = page.locator('[data-tool-name="mcp__demo__chart"]');
 		await expect(card).toBeHidden();
-		const show = page.getByRole("button", { name: "Show chart in the chat", exact: true });
+		const show = page.getByRole("button", { name: "Show chart in the conversation", exact: true });
 		await page.getByTestId("canvas-toggle").click();
 		await show.click();
 		await expect(card).toBeInViewport();
@@ -340,7 +340,7 @@ test.describe("Artifact list", () => {
 		// Inside, or the box of the group cuts it.
 		await expect(card).toHaveCSS("outline-offset", "-2px");
 
-		await page.getByRole("button", { name: "Close preview", exact: true }).click();
+		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.locator("[data-tool-count='2']").getByRole("button").first().click();
 		await expect(card).toBeHidden();
@@ -375,7 +375,7 @@ test.describe("Artifact list", () => {
 		await expect(list.getByRole("alert")).toContainText("the list could not be read");
 		await list.getByRole("button", { name: "Retry", exact: true }).press("Enter");
 		await expect(list.getByRole("alert")).toBeHidden();
-		await expect(list.getByRole("radio", { name: "This chat", exact: true })).toBeFocused();
+		await expect(list.getByRole("radio", { name: "This session", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 

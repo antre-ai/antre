@@ -94,7 +94,7 @@ test.describe("3D model previews", () => {
 		const wireframe = viewer.getByRole("button", { name: "Wireframe", exact: true });
 		await wireframe.click();
 		await expect(wireframe).toHaveAttribute("aria-pressed", "true");
-		await viewer.getByRole("button", { name: "Reset view", exact: true }).click();
+		await viewer.getByRole("button", { name: "Reset the view", exact: true }).click();
 		await expect(page.getByTestId("file-source")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});

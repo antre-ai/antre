@@ -37,17 +37,17 @@ test.describe("Session goals", () => {
 		await expect(banner.getByText("Turn 0 of 3", { exact: true })).toBeVisible();
 		await expect(banner.getByText("Done when: every spec passes", { exact: true })).toBeVisible();
 
-		const pause = banner.getByRole("button", { name: "Pause", exact: true });
+		const pause = banner.getByRole("button", { name: "Pause the goal", exact: true });
 		await expect(pause).toHaveText("");
-		await expect(pause).toHaveAttribute("title", "Pause");
-		await expect(banner.getByRole("button", { name: "Stop", exact: true })).toHaveText("");
+		await expect(pause).toHaveAttribute("title", "Pause the goal");
+		await expect(banner.getByRole("button", { name: "Stop the goal", exact: true })).toHaveText("");
 		await pause.click();
 		await expect(banner.getByText("Paused", { exact: true })).toBeVisible();
-		await expect(banner.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+		await expect(banner.getByRole("button", { name: "Resume the goal", exact: true })).toBeVisible();
 		const stored = await expectRpcOk(page, "goal.get", { sessionKey: "main" });
 		expect(stored.payload.goal.status).toBe("paused");
 
-		await banner.getByRole("button", { name: "Stop", exact: true }).click();
+		await banner.getByRole("button", { name: "Stop the goal", exact: true }).click();
 		await expect(page.getByTestId("goal-banner")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -84,7 +84,7 @@ test.describe("Session goals", () => {
 		const banner = page.getByTestId("goal-banner");
 		await expect(banner.getByText("Turn 0", { exact: true })).toBeVisible();
 		await expect(banner.getByText("cargo test -p antre-sessions", { exact: true })).toBeVisible();
-		await expect(banner.getByText("Validated by:")).toBeVisible();
+		await expect(banner.getByText("Checked with:")).toBeVisible();
 
 		const viaCommand = await expectRpcOk(page, "goal.set", {
 			sessionKey: "main",
@@ -148,7 +148,7 @@ test.describe("Session goals", () => {
 		await expect(page.getByText(/^Impossible tant que l’objectif est marqué «\u00a0En pause\u00a0»\.$/)).toBeVisible();
 
 		await run("/goal clear");
-		await expect(page.getByText("Objectif supprimé.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Objectif effacé.", { exact: true })).toBeVisible();
 		await run("/goal stop");
 		await expect(page.getByText("Cette session n’a pas d’objectif.", { exact: true })).toBeVisible();
 		await run("/goal --turns beaucoup avancer");

@@ -173,7 +173,7 @@ test.describe("Chat Markdown export", () => {
 		page.on("download", (download) => downloads.push(download));
 		await (await sessionMenuItem(page, "Save as Markdown")).click();
 
-		await expect(page.getByText("Failed to load complete session history", { exact: true })).toBeVisible();
+		await expect(page.getByText("Could not load all the messages of the session", { exact: true })).toBeVisible();
 		await expect(await sessionMenuItem(page, "Save as Markdown")).toBeEnabled();
 		expect(downloads).toHaveLength(0);
 		expect(pageErrors).toEqual([]);

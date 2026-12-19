@@ -69,7 +69,7 @@ Back/Home keys.
 
 The device list refreshes every few seconds; stopped AVDs and Simulators are
 listed with their state, and cannot be picked until something boots them. A
-phone marked "not authorized" waits for you to accept the computer on its
+phone marked "Not authorized" waits for you to accept the computer on its
 screen. Frames are still images
 polled a few times a second (about 1–5 per second,
 depending on the device), not a video stream: enough to follow an app, not to

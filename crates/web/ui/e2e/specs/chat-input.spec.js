@@ -225,8 +225,8 @@ async function openFullContextWithRetry(page) {
 	const copyBtn = panel.getByRole("button", { name: "Copy", exact: true });
 	const copiedBtn = panel.getByRole("button", { name: "Copied", exact: true });
 	const downloadBtn = panel.getByRole("button", { name: "Download", exact: true });
-	const llmOutputBtn = panel.getByRole("button", { name: "LLM output", exact: true });
-	const failedMsg = panel.getByText("Failed to build the context");
+	const llmOutputBtn = panel.getByRole("button", { name: "Show the model output", exact: true });
+	const failedMsg = panel.getByText("Could not load the full context");
 
 	for (let attempt = 0; attempt < 5; attempt++) {
 		await waitForWsConnectedIfPossible(page);
@@ -234,7 +234,7 @@ async function openFullContextWithRetry(page) {
 
 		await expect(sessionMenuButton).toBeVisible({ timeout: 8_000 });
 		await sessionMenuButton.click();
-		await page.getByRole("menuitem", { name: "Full LLM context", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Full context", exact: true }).click();
 		await expect(fullContextModal).toBeVisible({ timeout: 8_000 });
 		await expect(panel).toBeVisible();
 
@@ -329,7 +329,7 @@ test.describe("Chat input and slash commands", () => {
 			if (triggerBtn) {
 				const panel = page.locator("#fullContextPanel");
 				await expect(panel).toContainText("AGENTS.md", { timeout: 10_000 });
-				await expect(panel).toContainText("truncated by", { timeout: 10_000 });
+				await expect(panel).toContainText("cut off", { timeout: 10_000 });
 			}
 		} finally {
 			await sendRpcFromPage(page, "agents.files.set", {
@@ -350,10 +350,10 @@ test.describe("Chat input and slash commands", () => {
 		}
 
 		const panel = page.locator("#fullContextPanel");
-		await expect(panel).toContainText("Prompt memory: Frozen at session start", { timeout: 10_000 });
+		await expect(panel).toContainText("Prompt memory: Frozen when the session starts", { timeout: 10_000 });
 		await expect(panel).toContainText("/tmp/MEMORY-v1.md", { timeout: 10_000 });
 
-		const refreshBtn = panel.getByRole("button", { name: "Refresh memory", exact: true });
+		const refreshBtn = panel.getByRole("button", { name: "Refresh the memory", exact: true });
 		await expect(refreshBtn).toBeVisible();
 		await refreshBtn.click();
 
@@ -428,7 +428,7 @@ test.describe("Chat input and slash commands", () => {
 		if (await modelBtn.isVisible()) {
 			await modelBtn.click();
 
-			const search = page.getByRole("combobox", { name: "Search models or ACP agents…", exact: true });
+			const search = page.getByRole("combobox", { name: "Search models or coding agents…", exact: true });
 			await expect(search).toBeVisible();
 
 			// A click beside it, here on the button again, closes it.
@@ -464,7 +464,7 @@ test.describe("Chat input and slash commands", () => {
 		await setMockModels(page, [{ id: modelId, displayName, provider: "requesty", supportsReasoning: false }], modelId);
 
 		await page.locator("#modelComboBtn").click();
-		const dropdown = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
+		const dropdown = page.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true });
 		await expect(dropdown).toBeVisible();
 		expect((await dropdown.boundingBox()).width).toBeGreaterThan(360);
 
@@ -540,7 +540,7 @@ test.describe("Chat input and slash commands", () => {
 			};
 		});
 
-		const chatInput = page.getByRole("textbox", { name: "Chat input" });
+		const chatInput = page.getByRole("textbox", { name: "Message box" });
 		await chatInput.fill("delayed session response");
 		await chatInput.press("Enter");
 		await expect.poll(() => page.evaluate(() => window.__delayedChatSendId)).not.toBeNull();
@@ -600,7 +600,7 @@ test.describe("Chat input and slash commands", () => {
 		});
 
 		const failure = "Delayed send failed";
-		const chatInput = page.getByRole("textbox", { name: "Chat input" });
+		const chatInput = page.getByRole("textbox", { name: "Message box" });
 		await chatInput.fill("message that will fail");
 		await chatInput.press("Enter");
 		await expect.poll(() => page.evaluate(() => window.__delayedChatSendId)).not.toBeNull();
@@ -631,7 +631,7 @@ test.describe("Chat input and slash commands", () => {
 				),
 			)
 			.toBe(true);
-		const chatMessages = page.getByRole("log", { name: "Chat messages" });
+		const chatMessages = page.getByRole("log", { name: "Messages of the session" });
 		await expect(chatMessages.getByText(failure, { exact: true })).toHaveCount(0);
 		await page.getByRole("link").and(page.locator('a[href="/chats/main"]')).click();
 		await expect(page).toHaveURL(/\/chats\/main$/);
@@ -754,7 +754,7 @@ test.describe("Chat input and slash commands", () => {
 		await chatInput.fill("/sh");
 		await chatInput.press("Enter");
 		await expect(prompt).toBeVisible();
-		await expect(chatInput).toHaveAttribute("placeholder", "Run shell command…");
+		await expect(chatInput).toHaveAttribute("placeholder", "Run a shell command…");
 		await expect(tokenBar).toContainText("/sh mode");
 
 		await chatInput.fill("/sh off");
@@ -967,7 +967,7 @@ test.describe("Chat input and slash commands", () => {
 			buffer: Buffer.from("delayed content"),
 		});
 		const message = "attachment belongs to main";
-		const chatInput = page.getByRole("textbox", { name: "Chat input" });
+		const chatInput = page.getByRole("textbox", { name: "Message box" });
 		await chatInput.fill(message);
 		await chatInput.press("Enter");
 		await uploadStarted;
@@ -995,7 +995,7 @@ test.describe("Chat input and slash commands", () => {
 				content: [{ type: "text", text: message }],
 				_document_files: [{ display_name: "delayed.txt" }],
 			});
-		const chatMessages = page.getByRole("log", { name: "Chat messages" });
+		const chatMessages = page.getByRole("log", { name: "Messages of the session" });
 		await expect(chatMessages.getByText(message, { exact: true })).toHaveCount(0);
 		await expect(chatMessages.getByText("delayed.txt", { exact: true })).toHaveCount(0);
 		await expect(newSessionAttachment).toBeVisible();
@@ -1020,7 +1020,7 @@ test.describe("Chat input and slash commands", () => {
 		await page.locator("#chatInput").fill("do not lose this");
 		await page.locator("#chatInput").press("Enter");
 
-		await expect(page.getByTestId("thread-error")).toContainText("File upload failed");
+		await expect(page.getByTestId("thread-error")).toContainText("Could not upload the file");
 		await expect(page.locator("#chatInput")).toHaveValue("do not lose this");
 		await expect(page.getByRole("list", { name: "Attached files", exact: true }).getByRole("listitem")).toContainText(
 			"broken.ics",
@@ -1173,7 +1173,7 @@ test.describe("Chat input and slash commands", () => {
 		await mockFullContextRpc(page);
 		const copyBtn = await openFullContextWithRetry(page);
 		if (copyBtn === null) {
-			await expect(page.locator("#fullContextPanel").getByText("Failed to build the context")).toBeVisible();
+			await expect(page.locator("#fullContextPanel").getByText("Could not load the full context")).toBeVisible();
 			expect(pageErrors).toEqual([]);
 			return;
 		}
@@ -1182,7 +1182,7 @@ test.describe("Chat input and slash commands", () => {
 		await expect(copyBtn).toBeVisible();
 
 		const panel = page.locator("#fullContextPanel");
-		const llmOutputBtn = panel.getByRole("button", { name: "LLM output", exact: true });
+		const llmOutputBtn = panel.getByRole("button", { name: "Show the model output", exact: true });
 		await expect(llmOutputBtn).toBeVisible();
 
 		// Stub clipboard before toggling the LLM output panel so that a
@@ -1209,7 +1209,7 @@ test.describe("Chat input and slash commands", () => {
 		// Toggle the LLM output panel visible and immediately click copy to
 		// minimize the window for a maybeRefreshFullContext() race.
 		await llmOutputBtn.click();
-		await expect(panel.getByRole("button", { name: "Hide LLM output", exact: true })).toBeVisible();
+		await expect(panel.getByRole("button", { name: "Hide the model output", exact: true })).toBeVisible();
 		const llmOutput = panel.locator("#fullContextLlmOutput pre");
 		await expect(llmOutput).toBeVisible();
 		const llmOutputText = (await llmOutput.textContent()) || "";
@@ -1234,7 +1234,7 @@ test.describe("Chat input and slash commands", () => {
 		await mockFullContextRpc(page);
 		const copyBtn = await openFullContextWithRetry(page);
 		if (copyBtn === null) {
-			await expect(page.locator("#fullContextPanel").getByText("Failed to build the context")).toBeVisible();
+			await expect(page.locator("#fullContextPanel").getByText("Could not load the full context")).toBeVisible();
 			expect(pageErrors).toEqual([]);
 			return;
 		}

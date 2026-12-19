@@ -102,10 +102,10 @@ test.describe("Changes pane", () => {
 			.click();
 		await dock(page).getByRole("button", { name: "Comment on line 2", exact: true }).click();
 		await dock(page).getByRole("textbox", { name: "Comment on line 2", exact: true }).fill("Keep it lowercase");
-		await dock(page).getByRole("button", { name: "Add comment", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Add the comment", exact: true }).click();
 		await expect(dock(page).getByText("1 comment not sent", { exact: true })).toBeVisible();
 
-		await dock(page).getByRole("button", { name: "Send comment to agent", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Send the comment to the agent", exact: true }).click();
 		await expect.poll(() => page.evaluate(() => window.__panesSent)).toHaveLength(1);
 		const [text] = await page.evaluate(() => window.__panesSent);
 		expect(text).toContain("**notes/plan.txt** line 2");
@@ -135,7 +135,7 @@ test.describe("Changes pane", () => {
 		await field.press("ControlOrMeta+Enter");
 		await expect(dock(page).getByText("Keep this line", { exact: true })).toBeVisible();
 		await expect(number).toBeFocused();
-		await dock(page).getByRole("button", { name: "Remove comment", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Delete the comment", exact: true }).click();
 		await expect(dock(page).getByText("Keep this line", { exact: true })).toHaveCount(0);
 		await expect(number).toBeFocused();
 	});
@@ -279,7 +279,7 @@ test.describe("Changes pane", () => {
 		const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
 		await tree.getByRole("button", { name: "notes", exact: true }).click();
 		await tree.getByRole("button", { name: "plan.txt Modified", exact: true }).click();
-		await page.getByTestId("file-viewer").getByRole("button", { name: "Open diff", exact: true }).click();
+		await page.getByTestId("file-viewer").getByRole("button", { name: "View the diff", exact: true }).click();
 		await expect(dock(page).getByRole("tab", { name: "Changes", exact: true })).toHaveAttribute(
 			"aria-selected",
 			"true",

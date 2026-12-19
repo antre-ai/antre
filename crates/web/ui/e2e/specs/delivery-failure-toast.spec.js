@@ -34,9 +34,12 @@ test.describe("channel delivery failures", () => {
 		expect(shown).toBe(true);
 
 		await expect(
-			page.getByText("Could not deliver a reply to Telegram: telegram 502. It will be resent when they write again.", {
-				exact: true,
-			}),
+			page.getByText(
+				"Could not send a reply to Telegram: telegram 502. It will be sent again with the next message from there.",
+				{
+					exact: true,
+				},
+			),
 		).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -51,7 +54,7 @@ test.describe("channel delivery failures", () => {
 			[deliveryEvent("queued", "telegram 502"), deliveryEvent("delivered", null)],
 		);
 		expect(shown).toEqual([false, false]);
-		await expect(page.getByText(/Could not deliver a reply/)).toHaveCount(0);
+		await expect(page.getByText(/Could not send a reply/)).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 });

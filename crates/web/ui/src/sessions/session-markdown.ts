@@ -60,11 +60,10 @@ function inlineTitle(title: string): string {
 
 export function sessionHistoryToMarkdown(title: string, history: HistoryMessage[]): string {
 	const sections = history.flatMap((message) => {
-		const role = message.role === "user" ? "User" : message.role === "assistant" ? "Assistant" : null;
-		if (!role) return [];
+		if (message.role !== "user" && message.role !== "assistant") return [];
 		const content = messageContentToMarkdown(message.content);
 		if (!content) return [];
-		return [`## ${role}\n\n${content}`];
+		return [`## ${t(`chat:fullContext.role.${message.role}`)}\n\n${content}`];
 	});
 	return `${[`# ${inlineTitle(title)}`, ...sections].join("\n\n")}\n`;
 }

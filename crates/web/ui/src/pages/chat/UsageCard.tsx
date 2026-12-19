@@ -60,7 +60,8 @@ function tokenSummary(tokens: TokenCountsData): string {
 
 function limitKind({ kind, window }: PlanLimitData): string {
 	if (kind !== "quota") return t("chat:usage.rateLimit");
-	return t("chat:usage.quota", { window: window ? t(`chat:usage.window.${window}`) : "" }).trim();
+	if (!window) return t("chat:usage.quotaUsedUp");
+	return t("chat:usage.quota", { window: t(`chat:usage.window.${window}`) });
 }
 
 function limitReset(resetsAtMs: number | null, nowMs: number): string {

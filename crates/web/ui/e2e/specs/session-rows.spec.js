@@ -148,14 +148,15 @@ test.describe("Sidebar session rows", () => {
 			payload: { requestId, command: "rm -rf build", sessionKey: key },
 		});
 		await expect(row.getByRole("img", { name: "Waiting for your approval", exact: true })).toBeVisible();
-		await expect(row.getByText("exec · rm -rf build", { exact: true })).toBeVisible();
+		await expect(row.getByText("Needs approval", { exact: true })).toBeVisible();
+		await expect(row.getByText("rm -rf build", { exact: true })).toBeVisible();
 
 		await expectRpcOk(page, "system-event", {
 			event: "exec.approval.resolved",
 			payload: { requestId, sessionKey: key },
 		});
 		await expect(row.getByRole("img", { name: "Waiting for your approval", exact: true })).toHaveCount(0);
-		await expect(row.getByText("exec · rm -rf build", { exact: true })).toHaveCount(0);
+		await expect(row.getByText("rm -rf build", { exact: true })).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});

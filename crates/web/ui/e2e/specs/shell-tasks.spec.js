@@ -111,7 +111,7 @@ test.describe("Background commands", () => {
 		const output = dialog.getByTestId("shell-task-output");
 		await expect(output).toContainText("Compiling antre v0.1");
 		await expect(output).toContainText("Finished release");
-		await expect(dialog.getByText("Finished", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("Done", { exact: true })).toBeVisible();
 		expect((await rpcCalls(page, "shell_tasks.output")).map((params) => params.since)).toEqual([0, 20]);
 		await dialog.getByRole("button", { name: "Close", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
@@ -119,7 +119,7 @@ test.describe("Background commands", () => {
 		await row.getByRole("button", { name: "Stop", exact: true }).click();
 		expect(await rpcCalls(page, "shell_tasks.stop")).toEqual([{ id: "sh-e2e0001" }]);
 		await emitTaskUpdate(page, task({ status: "stopped", finishedAt: 1_780_000_010_000 }));
-		await expect(page.getByRole("button", { name: "1 finished background command", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "1 background command done", exact: true })).toBeVisible();
 		await expect(row.getByText("Stopped", { exact: true })).toBeVisible();
 		await expect(row.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -138,14 +138,14 @@ test.describe("Background commands", () => {
 		const finishedRow = page.locator('[data-task-id="sh-e2e0002"]');
 		await expect(finishedRow).toHaveCount(0);
 
-		const fold = page.getByRole("button", { name: "Finished (1)", exact: true });
+		const fold = page.getByRole("button", { name: "Done (1)", exact: true });
 		await expect(fold).toHaveAttribute("aria-expanded", "false");
 		await fold.click();
 		await expect(finishedRow.getByText("npm test", { exact: true })).toBeVisible();
 
 		await emitTaskUpdate(page, task({ status: "exited", exitCode: 0, finishedAt: 1_780_000_030_000 }));
-		await expect(page.getByRole("button", { name: "2 finished background commands", exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Finished (2)", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "2 background commands done", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Done (2)", exact: true })).toHaveCount(0);
 		await expect(page.locator('[data-task-id="sh-e2e0001"]')).toBeVisible();
 		await expect(finishedRow).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -171,7 +171,7 @@ test.describe("Background commands", () => {
 
 		await emitTaskUpdate(page, task({ id: "sh-e2e0004", status: "exited", exitCode: 0, command: "npm test" }));
 		await expect(
-			page.getByRole("button", { name: "2 finished background commands · 1 failed", exact: true }),
+			page.getByRole("button", { name: "2 background commands done · 1 failed", exact: true }),
 		).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -183,7 +183,7 @@ test.describe("Background commands", () => {
 		const ended = task({ status: "exited", exitCode: 0, finishedAt: 1_780_000_060_000, command });
 		await mockRpcs(page, { "shell_tasks.output": { task: ended, output: "", next: 0, skipped: 0 } });
 		await emitTaskUpdate(page, ended);
-		await page.getByRole("button", { name: "1 finished background command", exact: true }).click();
+		await page.getByRole("button", { name: "1 background command done", exact: true }).click();
 		await page.getByRole("button", { name: "Output", exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
 		await expect(dialog.getByTestId("shell-task-output").getByText("No output.", { exact: true })).toBeVisible();
@@ -220,11 +220,11 @@ test.describe("Background commands", () => {
 			await page.evaluate((value) => window.__answerOutput(value), response);
 		};
 		await emitTaskUpdate(page, ended);
-		await page.getByRole("button", { name: "1 finished background command", exact: true }).click();
+		await page.getByRole("button", { name: "1 background command done", exact: true }).click();
 		await page.getByRole("button", { name: "Output", exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
 		const output = dialog.getByTestId("shell-task-output");
-		await expect(dialog.getByText("Loading…", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("Loading the output…", { exact: true })).toBeVisible();
 		await expect(output).toHaveCount(0);
 
 		await answer({ ok: false, error: { code: "INTERNAL", message: "down" } });
@@ -244,7 +244,7 @@ test.describe("Background commands", () => {
 		const widthBefore = (await messages.boundingBox()).width;
 		const command = `ANTRE_DUMP_DECODER_LL=${"out/decompiled/retdec/_intermediates/".repeat(20)} python3 run.py`;
 		await emitTaskUpdate(page, task({ id: "sh-e2e0003", status: "exited", exitCode: 0, command }));
-		await page.getByRole("button", { name: "1 finished background command", exact: true }).click();
+		await page.getByRole("button", { name: "1 background command done", exact: true }).click();
 		await expect(page.locator('[data-task-id="sh-e2e0003"]')).toBeVisible();
 
 		expect((await messages.boundingBox()).width).toBe(widthBefore);

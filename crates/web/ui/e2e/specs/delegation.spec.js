@@ -55,12 +55,12 @@ test.describe("Background tasks", () => {
 		const row = page.locator('[data-task-id="e2e-task-1"]');
 		await expect(row.getByText("Summarize the build logs", { exact: true })).toBeVisible();
 		await expect(row.getByText("attempt 2", { exact: true })).toBeVisible();
-		await expect(row.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+		await expect(row.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
 
 		await emitTaskUpdate(page, task({ status: "failed", error: "interrupted by a restart" }));
 		await expect(page.getByRole("button", { name: "1 background task failed", exact: true })).toBeVisible();
 		await expect(row.getByText("Failed", { exact: true })).toBeVisible();
-		await expect(row.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
+		await expect(row.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
 		await expect(row.getByRole("button", { name: "Run again", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -103,10 +103,10 @@ test.describe("Background tasks", () => {
 		);
 		await emitTaskUpdate(page, failed);
 		await page.getByTestId("delegation-tray").getByRole("button").first().click();
-		await page.locator('[data-task-id="e2e-task-1"]').getByRole("button", { name: "Déroulé", exact: true }).click();
+		await page.locator('[data-task-id="e2e-task-1"]').getByRole("button", { name: "Étapes", exact: true }).click();
 
-		const dialog = page.getByRole("dialog", { name: "Déroulé", exact: true });
-		await expect(dialog.getByRole("alert")).toHaveText("Impossible de charger le déroulé. Nouvel essai en cours…");
+		const dialog = page.getByRole("dialog", { name: "Étapes", exact: true });
+		await expect(dialog.getByRole("alert")).toHaveText("Impossible de charger les étapes. Nouvel essai en cours…");
 		// A server in trouble is asked again after a pause.
 		expect(await page.evaluate(() => window.__transcriptQuestions)).toBe(1);
 		await page.evaluate(() => {

@@ -84,18 +84,18 @@ test.describe("Session loops", () => {
 		await expect(banner.getByText("every 10m", { exact: true })).toBeVisible();
 		await expect(banner.getByText("check the deploy", { exact: true })).toBeVisible();
 		await expect(banner.getByText("2 runs", { exact: true })).toBeVisible();
-		await expect(banner.getByTestId("loop-next")).toHaveText(/^next in 2m \d+s$/);
+		await expect(banner.getByTestId("loop-next")).toHaveText(/^next run in 2m \d+s$/);
 
 		await emitLoopUpdate(page, {
 			sessionKey: "main",
 			loop: sessionLoop({ intervalSecs: null, nextAt: null, iterations: 3, reason: "CI is still queued" }),
 		});
-		await expect(banner.getByText("self-paced", { exact: true })).toBeVisible();
+		await expect(banner.getByText("at the agent's pace", { exact: true })).toBeVisible();
 		await expect(banner.getByTestId("loop-next")).toHaveText("running now");
 		await expect(banner.getByText("Waiting: CI is still queued", { exact: true })).toBeVisible();
 
 		await mockRpcs(page, { "loop.stop": { stopped: true } });
-		await banner.getByRole("button", { name: "Stop", exact: true }).click();
+		await banner.getByRole("button", { name: "Stop the loop", exact: true }).click();
 		await expect(page.getByTestId("loop-banner")).toHaveCount(0);
 		expect(await rpcCalls(page, "loop.stop")).toEqual([{ sessionKey: "main" }]);
 		expect(pageErrors).toEqual([]);
@@ -116,7 +116,7 @@ test.describe("Session loops", () => {
 		await input.press("Enter");
 		const answer = page.getByText(/^Loop started: check the build/);
 		await expect(answer).toBeVisible();
-		await expect(answer).toContainText("every 5m · next run due · 0 runs");
+		await expect(answer).toContainText("every 5m · next run now · 0 runs");
 		expect(await rpcCalls(page, "loop.command")).toEqual([{ sessionKey: "main", command: "5m check the build" }]);
 		await expect(page.getByTestId("loop-banner").getByText("every 5m", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -143,7 +143,7 @@ test.describe("Session loops", () => {
 			message: "Loop started.",
 		});
 		const started = page.getByText(/^Boucle lancée\u00a0: vérifie le build/);
-		await expect(started).toContainText(/toutes les 5\s?min · en cours · 1 passage$/);
+		await expect(started).toContainText(/toutes les 5\s?min · en cours · 1 exécution$/);
 
 		await run("/loop status", {
 			outcome: "shown",
@@ -151,7 +151,7 @@ test.describe("Session loops", () => {
 			message: "Looping self-paced.",
 		});
 		const shown = page.getByText(/^Boucle\u00a0: vérifie le build/);
-		await expect(shown).toContainText("rythme choisi par l’agent · en cours · 2 passages");
+		await expect(shown).toContainText("au rythme de l’agent · en cours · 2 exécutions");
 
 		await run("/loop 10s trop vite", {
 			error: {

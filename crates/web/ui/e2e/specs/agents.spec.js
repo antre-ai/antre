@@ -36,8 +36,8 @@ async function waitForWelcomeOrNoProvidersCard(page) {
 
 	const noProvidersCard = page.locator("#noProvidersCard");
 	await expect(noProvidersCard).toBeVisible();
-	await expect(noProvidersCard.getByRole("heading", { name: "No LLMs connected", exact: true })).toBeVisible();
-	await expect(noProvidersCard.getByRole("link", { name: "Go to LLMs", exact: true })).toBeVisible();
+	await expect(noProvidersCard.getByRole("heading", { name: "No model connected", exact: true })).toBeVisible();
+	await expect(noProvidersCard.getByRole("link", { name: "Add a provider", exact: true })).toBeVisible();
 	return null;
 }
 
@@ -500,7 +500,7 @@ test.describe("Agents settings page", () => {
 
 			await page
 				.locator(".chat-toolbar")
-				.getByRole("button", { name: /Change agent$/ })
+				.getByRole("button", { name: /Change the agent$/ })
 				.click();
 			const selectorOption = page.getByRole("menuitemradio", { name: "Selector Test Agent", exact: true });
 			await expect(selectorOption).toHaveAttribute("aria-checked", "false");
@@ -600,11 +600,11 @@ test.describe("Agents settings page", () => {
 		await page.getByRole("option", { name: "High", exact: true }).click();
 		await expect(page.locator("#reasoningComboBtn")).toHaveText("High");
 		await picker.click();
-		const dropdown = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
+		const dropdown = page.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true });
 		await expect(dropdown.getByText("E2E Model", { exact: true })).toBeVisible();
 		await expect(page.getByText("ACP: Copilot", { exact: true })).toBeVisible();
 		await expect(
-			dropdown.getByRole("option", { name: "ACP: Copilot" }).getByText("ACP agent", { exact: true }),
+			dropdown.getByRole("option", { name: "ACP: Copilot" }).getByText("Coding agent", { exact: true }),
 		).toBeVisible();
 		await expect(page.getByText("ACP: Codex", { exact: true })).toBeVisible();
 		await expect(page.getByText("ACP: Claude", { exact: true })).toBeVisible();
@@ -714,7 +714,7 @@ test.describe("Agents settings page", () => {
 			.toBe(true);
 		await expect(page.getByTestId("external-agent-picker")).toHaveCount(0);
 		await page.locator("#modelComboBtn").click();
-		const dropdown = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
+		const dropdown = page.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true });
 		for (const name of [
 			"ACP: Copilot",
 			"ACP: Codex",
@@ -755,7 +755,7 @@ test.describe("Agents settings page", () => {
 		await expect(picker).toBeEnabled({ timeout: 10_000 });
 		await picker.click();
 		await page
-			.getByRole("listbox", { name: "Select model or ACP agent", exact: true })
+			.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true })
 			.getByText("ACP: Copilot", { exact: true })
 			.click();
 		await expect(picker).toBeDisabled();
@@ -933,7 +933,7 @@ test.describe("Welcome card agent picker", () => {
 			return;
 		}
 
-		const agentsContainer = page.getByRole("group", { name: "Session agent", exact: true });
+		const agentsContainer = page.getByRole("group", { name: "Agent of the session", exact: true });
 		await expect(agentsContainer).toBeVisible();
 
 		await expect(agentsContainer.getByRole("button", { name: "Create an agent", exact: true })).toBeVisible();

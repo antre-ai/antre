@@ -146,7 +146,7 @@ size of the recent messages a compaction keeps anyway, so a prepared switch
 leaves no more behind than one made on the spot.
 
 If the summary is not finished at the trigger, the session shows "Compacting
-conversation…" and waits for the one being written. The wait is part of the
+the conversation…" and waits for the one being written. The wait is part of the
 turn's background work: `chat.send` has already answered and the message is
 already stored.
 

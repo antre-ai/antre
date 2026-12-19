@@ -79,7 +79,7 @@ test.describe("Header brand, session agent and tab title", () => {
 		await expect(brand).not.toContainText(defaultAgent);
 
 		const toolbar = page.locator(".chat-toolbar");
-		const agent = toolbar.getByRole("button", { name: /Change agent$/ });
+		const agent = toolbar.getByRole("button", { name: /Change the agent$/ });
 		await expect(agent).toHaveCount(1);
 		await expect(agent).toContainText(defaultAgent);
 		await expectTitle(page, `${SESSION_TITLE} · ${defaultAgent} — Antre`);
@@ -95,7 +95,7 @@ test.describe("Header brand, session agent and tab title", () => {
 		await page.getByRole("menuitemradio", { name: AGENT_NAME, exact: true }).click();
 
 		await expect(
-			toolbar.getByRole("button", { name: `Agent: ${AGENT_NAME}. Change agent`, exact: true }),
+			toolbar.getByRole("button", { name: `Agent: ${AGENT_NAME}. Change the agent`, exact: true }),
 		).toBeVisible();
 		await expectTitle(page, `${SESSION_TITLE} · ${AGENT_NAME} — Antre`);
 		await expect(brand.getByText("Antre", { exact: true })).toBeVisible();
@@ -154,7 +154,7 @@ test.describe("Header brand, session agent and tab title", () => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		const toolbar = page.locator(".chat-toolbar");
-		const agent = toolbar.getByRole("button", { name: /Change agent$/ });
+		const agent = toolbar.getByRole("button", { name: /Change the agent$/ });
 		await expect(agent).toBeVisible();
 		expect((await agent.boundingBox()).width).toBeLessThan(60);
 		await expect(toolbar.getByText(SESSION_TITLE, { exact: true })).toBeVisible();

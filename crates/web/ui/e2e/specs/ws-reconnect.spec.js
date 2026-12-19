@@ -57,8 +57,8 @@ test.describe("WebSocket reconnect", () => {
 	});
 
 	for (const [locale, text] of [
-		["en", "Disconnected, reconnecting…"],
-		["fr", "Déconnecté, reconnexion…"],
+		["en", "Connection lost, reconnecting…"],
+		["fr", "Connexion perdue, reconnexion…"],
 	]) {
 		test(`a lost connection is said beside the name of the app, not over it (${locale})`, async ({ page }) => {
 			const pageErrors = watchPageErrors(page);

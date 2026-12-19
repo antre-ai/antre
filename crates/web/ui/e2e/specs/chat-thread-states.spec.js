@@ -38,7 +38,7 @@ async function answerRpc(page, method, answers) {
 const refused = (message) => ({ ok: false, error: { message } });
 
 async function sendMessage(page, text) {
-	const input = page.getByRole("textbox", { name: "Chat input" });
+	const input = page.getByRole("textbox", { name: "Message box" });
 	await input.fill(text);
 	await input.press("Enter");
 }
@@ -66,7 +66,7 @@ test.describe("States of the thread", () => {
 		await sendMessage(page, "/reset");
 		const messages = page.locator("#messages");
 		await expect(messages.getByText("the session is in use", { exact: true })).toBeVisible();
-		await expect(messages.getByText("Resetting session", { exact: false })).toHaveCount(0);
+		await expect(messages.getByText("Clearing the conversation", { exact: false })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -126,7 +126,7 @@ test.describe("States of the thread", () => {
 			error: { type: "rate_limit_exceeded" },
 			retryAfterMs: 3000,
 		});
-		await expect(status).toHaveText(/^Rate limited by the provider · retrying in [23]s$/);
+		await expect(status).toHaveText(/^Too many requests for the provider · retrying in [23]s$/);
 		await expect(status).toHaveText(/ · retrying in 1s$/);
 		await expect(status).toHaveText(/^Thinking · \d+s$/);
 		await chatEvent(page, { state: "aborted", runId: "run-retry" });
@@ -153,7 +153,7 @@ test.describe("States of the thread", () => {
 		const run = { runId: "run-shot", toolCallId: "shot-1", toolName: "browser", arguments: { action: "screenshot" } };
 		await chatEvent(page, { state: "tool_call_start", ...run });
 		await chatEvent(page, { state: "tool_call_end", ...run, success: true, result: { screenshot: PNG } });
-		const link = page.locator("#messages").getByRole("link", { name: "Download screenshot", exact: true });
+		const link = page.locator("#messages").getByRole("link", { name: "Download the screenshot", exact: true });
 		if (!(await link.isVisible())) await page.locator("#messages [data-tool-state] button").first().click();
 		const saved = [];
 		for (let round = 0; round < 2; round++) {

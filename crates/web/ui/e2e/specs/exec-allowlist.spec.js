@@ -86,7 +86,7 @@ test.describe("Exec allowlist", () => {
 			alwaysOptions: ["npm run build", "npm run *", "npm *"],
 		});
 		const card = page.locator('.approval-dock [data-request-id="req-scope"]');
-		const scope = card.getByRole("group", { name: "Always allow covers" });
+		const scope = card.getByRole("group", { name: "“Always allow” applies to" });
 		await expect(scope.getByRole("radio", { name: "this exact command" })).toBeChecked();
 		await scope.getByRole("radio", { name: "npm *" }).check();
 		await card.getByRole("button", { name: "Always allow", exact: true }).click();
@@ -114,7 +114,7 @@ test.describe("Exec allowlist", () => {
 		const card = page.locator('.approval-dock [data-request-id="req-danger"]');
 		await expect(card.getByRole("button", { name: "Allow once", exact: true })).toBeVisible();
 		await expect(card.getByRole("button", { name: "Always allow", exact: true })).toHaveCount(0);
-		await expect(card.getByRole("group", { name: "Always allow covers" })).toHaveCount(0);
+		await expect(card.getByRole("group", { name: "“Always allow” applies to" })).toHaveCount(0);
 
 		await page.locator("#chatInput").blur();
 		await page.keyboard.press("a");
@@ -263,7 +263,7 @@ test.describe("Exec allowlist", () => {
 
 		await offerMockModels(page);
 		await page.locator("#modelComboBtn").click();
-		const search = page.getByRole("combobox", { name: "Search models or ACP agents…", exact: true });
+		const search = page.getByRole("combobox", { name: "Search models or coding agents…", exact: true });
 		await expect(search).toBeFocused();
 		await page.keyboard.press("a");
 		await expect(search).toHaveValue("a");

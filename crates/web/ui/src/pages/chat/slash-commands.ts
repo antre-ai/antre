@@ -400,7 +400,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 				try {
 					addContextCard(res.payload as ContextData);
 				} catch (err: unknown) {
-					const message = err instanceof Error ? err.message : t("chat:slash.renderUnknown");
+					const message = err instanceof Error ? err.message : t("chat:unknownError");
 					chatAddMsg("error", t("chat:slash.renderError", { error: message }));
 				}
 			} else chatAddMsg("error", res.error?.message || t("chat:slash.contextFailed"));
@@ -433,7 +433,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	},
 
 	insights: (args) => {
-		const days = args.trim() || "30";
+		const days = Number(args.trim()) || 30;
 		const placeholder = chatAddMsg("busy", t("chat:slash.loadingInsights", { count: days }));
 		fetch(`/api/metrics/insights?days=${days}`)
 			.then((resp) => (resp.ok ? resp.json() : Promise.reject(new Error(`HTTP ${resp.status}`))))
@@ -455,7 +455,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 
 	fast: (args) => {
 		const arg = args.trim().toLowerCase();
-		const placeholder = chatAddMsg("busy", t("chat:slash.fastMode", { arg: arg || t("chat:slash.toggle") }));
+		const placeholder = chatAddMsg("busy", t("chat:slash.fastMode"));
 		sendRpc("chat.send_sync", { text: `/fast ${arg}`.trim() }).then((res) => {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {

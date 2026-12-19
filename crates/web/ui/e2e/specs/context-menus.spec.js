@@ -83,7 +83,7 @@ test.describe("Context menus", () => {
 		// "Rename" is disabled for the main session, so focus starts on "Pin".
 		await expect(menu.getByRole("menuitem", { name: "Pin", exact: true })).toBeFocused();
 		await page.keyboard.press("ArrowDown");
-		await expect(menu.getByRole("menuitem", { name: "Move to project\u2026", exact: true })).toBeFocused();
+		await expect(menu.getByRole("menuitem", { name: "Move to a project\u2026", exact: true })).toBeFocused();
 		await page.keyboard.press("Escape");
 		await expect(menu).toHaveCount(0);
 		await expect(button).toBeFocused();
@@ -202,7 +202,7 @@ test.describe("Context menus", () => {
 		await page.getByRole("button", { name: /^Session actions: / }).click();
 		const menu = page.getByRole("menu");
 		await expect(menu.getByRole("menuitem", { name: "Save as Markdown", exact: true })).toBeVisible();
-		await menu.getByRole("menuitem", { name: "Debug context", exact: true }).click();
+		await menu.getByRole("menuitem", { name: "Context details", exact: true }).click();
 		const debug = page.locator("#debugModal");
 		await expect(debug).toBeVisible();
 		await debug.getByRole("button", { name: "Close", exact: true }).click();

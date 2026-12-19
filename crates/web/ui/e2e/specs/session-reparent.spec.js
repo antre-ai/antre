@@ -62,7 +62,7 @@ test.describe("Nesting sessions from the session menu", () => {
 		await expect(page.getByRole("menuitem", { name: "Nest under…", exact: true })).toBeVisible();
 		await expect(page.getByRole("menuitem", { name: "Move to top level", exact: true })).toHaveCount(0);
 		await page.getByRole("menuitem", { name: "Nest under…", exact: true }).click();
-		await page.getByRole("dialog").getByRole("combobox", { name: "Find a session" }).fill(parent.label);
+		await page.getByRole("dialog").getByRole("combobox", { name: "Search for a session" }).fill(parent.label);
 		await page.getByRole("option", { name: parent.label }).click();
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 

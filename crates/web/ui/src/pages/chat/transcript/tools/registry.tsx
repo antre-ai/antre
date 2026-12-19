@@ -292,14 +292,14 @@ const renderWebSearch: Renderer = (item) => {
 	if (!answer) {
 		return {
 			verb: t("chat:tools.verb.search"),
-			target: `“${arg(item, "query")}”`,
+			target: arg(item, "query"),
 			badge: res ? countLabel(sources.length, "result") : undefined,
 			body: sources.length > 0 ? <SourceList sources={sources} /> : null,
 		};
 	}
 	return {
 		verb: t("chat:tools.verb.search"),
-		target: `“${arg(item, "query")}”`,
+		target: arg(item, "query"),
 		badge: countLabel(sources.length, "source"),
 		body: (
 			<>
@@ -316,11 +316,14 @@ const renderWebSearch: Renderer = (item) => {
 	};
 };
 
-const renderBrowser: Renderer = (item) => ({
-	verb: t("chat:tools.browser", { action: arg(item, "action") }).trim(),
-	target: arg(item, "url", "selector", "text"),
-	body: null,
-});
+const renderBrowser: Renderer = (item) => {
+	const known = knownTool(item);
+	return {
+		verb: known ? t(known.verbKey) : t("chat:tools.browser", { action: arg(item, "action") }).trim(),
+		target: known ? known.target : arg(item, "url", "selector", "text"),
+		body: null,
+	};
+};
 
 // ── Agents and tasks ─────────────────────────────────────────
 

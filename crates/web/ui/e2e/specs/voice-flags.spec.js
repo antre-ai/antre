@@ -113,7 +113,7 @@ test.describe("voice config flags", () => {
 		await expect(assistant).toContainText("tts flag test message", { timeout: 5_000 });
 
 		await expect(assistant.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-		await expect(assistant.getByRole("button", { name: "Voice it", exact: true })).toHaveCount(0);
+		await expect(assistant.getByRole("button", { name: "Read aloud", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -136,7 +136,7 @@ test.describe("voice config flags", () => {
 
 		const assistant = page.locator("#messages .msg.assistant").last();
 		await expect(assistant).toContainText("tts flag enabled test message", { timeout: 5_000 });
-		await expect(assistant.getByRole("button", { name: "Voice it", exact: true })).toBeVisible();
+		await expect(assistant.getByRole("button", { name: "Read aloud", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -164,7 +164,7 @@ test.describe("voice config flags", () => {
 		const assistant = page.locator("#messages .msg.assistant").last();
 		await expect(assistant).toContainText("both flags disabled test message", { timeout: 5_000 });
 		await expect(assistant.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-		await expect(assistant.getByRole("button", { name: "Voice it", exact: true })).toHaveCount(0);
+		await expect(assistant.getByRole("button", { name: "Read aloud", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 });

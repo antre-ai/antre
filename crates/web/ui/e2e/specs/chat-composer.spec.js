@@ -29,7 +29,7 @@ async function captureChatSends(page) {
 }
 
 function composer(page) {
-	return page.getByRole("textbox", { name: "Chat input" });
+	return page.getByRole("textbox", { name: "Message box" });
 }
 
 test.describe("Chat composer", () => {
@@ -53,7 +53,7 @@ test.describe("Chat composer", () => {
 		await page.goto("/chats/main");
 		await expect(composer(page)).toBeFocused();
 		const account = page.getByRole("button", { name: "Settings and account", exact: true });
-		const loading = page.getByText("Loading session…");
+		const loading = page.getByText("Loading the session…");
 		await expect(loading).toBeVisible();
 		await account.focus();
 
@@ -173,10 +173,10 @@ test.describe("Chat composer", () => {
 
 		await composer(page).fill("");
 		await composer(page).press("Control+r");
-		const search = page.getByRole("combobox", { name: "Search prompt history", exact: true });
+		const search = page.getByRole("combobox", { name: "Search the messages you sent", exact: true });
 		await expect(search).toBeFocused();
 		await search.fill("the s");
-		const results = page.getByRole("listbox", { name: "Matching prompts", exact: true });
+		const results = page.getByRole("listbox", { name: "Messages that match", exact: true });
 		await expect(results.getByRole("option")).toHaveText(["deploy the staging server"]);
 		await search.fill("the");
 		await expect(results.getByRole("option")).toHaveCount(3);
@@ -187,7 +187,7 @@ test.describe("Chat composer", () => {
 		await expect(search).toHaveCount(0);
 
 		await composer(page).press("Control+r");
-		await page.getByRole("combobox", { name: "Search prompt history", exact: true }).press("Escape");
+		await page.getByRole("combobox", { name: "Search the messages you sent", exact: true }).press("Escape");
 		await expect(composer(page)).toBeFocused();
 		await expect(composer(page)).toHaveValue("write the release notes");
 		expect(pageErrors).toEqual([]);
@@ -203,9 +203,9 @@ test.describe("Chat composer", () => {
 		await openChat(page);
 		await composer(page).focus();
 		await composer(page).press("Control+r");
-		const options = page.getByRole("listbox", { name: "Matching prompts", exact: true }).getByRole("option");
+		const options = page.getByRole("listbox", { name: "Messages that match", exact: true }).getByRole("option");
 		await expect(options.first()).toHaveText(`${start} the Sidebar and its width`);
-		await page.getByRole("combobox", { name: "Search prompt history", exact: true }).fill("sidebar");
+		await page.getByRole("combobox", { name: "Search the messages you sent", exact: true }).fill("sidebar");
 		await expect(options).toHaveText(["…tell me about the Sidebar and its width", "…the colours of the sidebar"]);
 		await options.last().click();
 		await expect(composer(page)).toHaveValue(`${start} the colours of the sidebar`);
@@ -235,10 +235,10 @@ test.describe("Chat composer", () => {
 			const before = await composer(page).boundingBox();
 
 			await composer(page).press("Control+r");
-			const search = page.getByRole("combobox", { name: "Search prompt history", exact: true });
+			const search = page.getByRole("combobox", { name: "Search the messages you sent", exact: true });
 			await expect(search).toBeFocused();
 			await expect.poll(() => composer(page).boundingBox()).toEqual(before);
-			const list = page.getByRole("listbox", { name: "Matching prompts", exact: true });
+			const list = page.getByRole("listbox", { name: "Messages that match", exact: true });
 			const menu = page.locator(".an-menu, .an-sheet").filter({ has: list });
 			const row = await page.locator("#chatComposer").boundingBox();
 			// A phone shows it as a sheet, as it does any list to pick from: at the bottom and as wide as the window.

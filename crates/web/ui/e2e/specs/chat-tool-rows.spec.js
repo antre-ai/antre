@@ -196,10 +196,10 @@ test.describe("Compact tool rows", () => {
 		const row = page.locator("#tool-run-rows-r1");
 		await row.getByTestId("tool-toggle").click();
 
-		await row.getByRole("button", { name: "Copy path", exact: true }).click();
+		await row.getByRole("button", { name: "Copy the path", exact: true }).click();
 		expect(await lastCopied(page)).toBe("/repo/src/lib.rs");
 		await row.getByTestId("tool-output").hover();
-		await row.getByRole("button", { name: "Copy content", exact: true }).click();
+		await row.getByRole("button", { name: "Copy the content", exact: true }).click();
 		expect(await lastCopied(page)).toBe("pub fn answer() -> u32 {\n    42\n}");
 		expect(pageErrors).toEqual([]);
 	});

@@ -149,8 +149,8 @@ test.describe("Chat layout — sandbox availability", () => {
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
 
-		await expect(page.locator("#sandboxToggle")).toHaveText("direct");
-		await expect(page.locator("#sandboxImageBtn")).toHaveText("unavailable");
+		await expect(page.locator("#sandboxToggle")).toHaveText("Direct");
+		await expect(page.locator("#sandboxImageBtn")).toHaveText("Unavailable");
 		await expect(page.locator("#sandboxToggle")).toBeDisabled();
 		await expect(page.locator("#sandboxImageBtn")).toBeDisabled();
 
@@ -181,7 +181,7 @@ test.describe("Chat layout — sandbox availability", () => {
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
 		const button = page.locator("#sandboxImageBtn");
-		await expect(button).toHaveAccessibleName(/^Image de la sandbox\u00a0: \S/);
+		await expect(button).toHaveAccessibleName(/^Image du bac à sable\u00a0: \S/);
 		const menu = page.getByRole("menu");
 		await button.click();
 		await expect(menu).toHaveText("Chargement…");
@@ -245,7 +245,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		await waitForWsConnected(page);
 		await page.getByRole("button", { name: "Panes", exact: true }).click();
 		const sandbox = page.locator("#sandboxToggle");
-		await expect(sandbox).toHaveAccessibleName("Sandbox: direct");
+		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
 		await expect.poll(async () => (await sandbox.boundingBox()).width).toBe(26);
 		await expectHeaderInOrder(page);
 		expect(pageErrors).toEqual([]);

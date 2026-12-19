@@ -81,7 +81,7 @@ test.describe("Stuck session", () => {
 		// No reply was running: the server frees the session and replays the
 		// message without an `aborted` or `final` first.
 		await chatEvent(page, { state: "lane_recovered", queued: 1 });
-		await expect(page.getByTestId("lane-recovered")).toContainText("This chat was stuck");
+		await expect(page.getByTestId("lane-recovered")).toContainText("This session was stuck");
 		await chatEvent(page, { state: "user_message", text: "still waiting", seq, runId: "run-replayed" });
 		await expect(page.locator("#messages .msg.user")).toHaveText(["still waiting"]);
 		await expect(page.locator("#queuedMessages [data-queued-seq]")).toHaveCount(0);
@@ -140,7 +140,7 @@ test.describe("Provider refusals", () => {
 		});
 		const notices = page.getByTestId("provider-failover");
 		await expect(notices).toHaveCount(1);
-		await expect(notices.first()).toContainText("zai-code refused: out of credit.");
+		await expect(notices.first()).toContainText("zai-code refused the request: out of credit.");
 		await expect(notices.first()).toContainText("Trying kimi-code (1 of 3 providers refused).");
 
 		const resetsAt = Date.now() + 2 * 60 * 60 * 1000;
@@ -160,7 +160,7 @@ test.describe("Provider refusals", () => {
 			(ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
 			resetsAt,
 		);
-		await expect(notices.nth(1)).toContainText("kimi-code refused: quota used up");
+		await expect(notices.nth(1)).toContainText("kimi-code refused the request: quota used up");
 		await expect(notices.nth(1)).toContainText(expectedTime);
 		await expect(notices.nth(1)).toContainText("Trying custom-supernova (2 of 3 providers refused).");
 		expect(pageErrors).toEqual([]);
@@ -180,7 +180,9 @@ test.describe("Provider refusals", () => {
 			total: 3,
 		});
 		const notice = page.getByTestId("provider-failover");
-		await expect(notice).toContainText("custom-supernova refused: rate limited, retry in 30 s.");
+		await expect(notice).toContainText(
+			"custom-supernova refused the request: too many requests, next attempt in 30 s.",
+		);
 		await expect(notice).toContainText("No other provider to try.");
 		expect(pageErrors).toEqual([]);
 	});

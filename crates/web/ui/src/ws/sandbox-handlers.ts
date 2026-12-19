@@ -127,7 +127,7 @@ export function handleSandboxHostProvision(payload: SandboxPhasePayload): void {
 export function handleBrowserImagePull(payload: SandboxPhasePayload): void {
 	const isChatPage = currentPrefix === "/chats";
 	if (!isChatPage) return;
-	const image = payload.image || "browser container";
+	const image = payload.image || t("chat:sandbox.unnamedBrowser");
 	if (payload.phase === "start") {
 		statusNotices.set("browser", chatAddMsg("busy", t("chat:sandbox.pullingBrowser", { image })));
 	} else if (payload.phase === "done") {
@@ -150,7 +150,7 @@ export function handleLocalLlmDownload(payload: LocalLlmDownloadPayload): void {
 	const isChatPage = currentPrefix === "/chats";
 	if (!isChatPage) return;
 
-	const modelName = payload.displayName || payload.modelId || "model";
+	const modelName = payload.displayName || payload.modelId || t("chat:sandbox.unnamedModel");
 
 	if (payload.error) {
 		clearDownloadStatus();
@@ -190,7 +190,7 @@ export function handleLocalLlmLifecycle(raw: Record<string, unknown>): void {
 	if (!isChatPage) return;
 
 	const payload = raw as unknown as LocalLlmLifecyclePayload;
-	const modelName = payload.modelId || "model";
+	const modelName = payload.modelId || t("chat:sandbox.unnamedModel");
 
 	if (payload.state === "loading") {
 		hideModelLoading();

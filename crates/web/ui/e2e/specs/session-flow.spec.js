@@ -173,7 +173,7 @@ test.describe("Chapters, next step and session proposals", () => {
 			.getByRole("region", { name: "Next step", exact: true })
 			.getByRole("button", { name: "Commit", exact: true })
 			.click();
-		const dock = page.getByRole("complementary", { name: "Panes next to the chat", exact: true });
+		const dock = page.getByRole("complementary", { name: "Panes beside the session", exact: true });
 		await expect(dock.getByRole("tab", { name: "Changes", exact: true })).toBeVisible();
 		await dock.getByRole("button", { name: "Hide the panes", exact: true }).click();
 		await expect(dock).toHaveCount(0);
@@ -201,12 +201,12 @@ test.describe("Chapters, next step and session proposals", () => {
 		);
 
 		const card = page.getByRole("region", { name: "Proposed session: Update the auth docs", exact: true });
-		await card.getByText("Brief", { exact: true }).click();
+		await card.getByText("Instructions", { exact: true }).click();
 		await expect(card.getByText("Document the new login flow in docs/src/auth.md.", { exact: true })).toBeVisible();
-		await card.getByRole("button", { name: "Start session", exact: true }).click();
+		await card.getByRole("button", { name: "Start the session", exact: true }).click();
 		expect(await rpcCalls(page, "sessions.start_proposal")).toEqual([{ key: "main", toolCallId: "call-p" }]);
-		await expect(card.getByRole("button", { name: "Open session", exact: true })).toBeVisible();
-		await expect(card.getByRole("button", { name: "Start session", exact: true })).toHaveCount(0);
+		await expect(card.getByRole("button", { name: "Open the session", exact: true })).toBeVisible();
+		await expect(card.getByRole("button", { name: "Start the session", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -233,7 +233,7 @@ test.describe("Chapters, next step and session proposals", () => {
 		);
 		const card = page.getByRole("region", { name: "Proposed session: Docs", exact: true });
 		await expect(card.getByText("Running", { exact: true })).toBeVisible();
-		await expect(card.getByRole("button", { name: "Open session", exact: true })).toBeVisible();
+		await expect(card.getByRole("button", { name: "Open the session", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

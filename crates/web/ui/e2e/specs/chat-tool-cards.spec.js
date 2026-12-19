@@ -195,7 +195,7 @@ test.describe("Tool call cards", () => {
 		await toolCall(page, { runId, id: "p4", name: "web_fetch", args: { url: "https://example.com" }, result });
 		const summary = page
 			.getByTestId("tool-group-toggle")
-			.getByText("Sent a message to the agent, ran 1 command, read 1 file, fetched 1 page", { exact: true });
+			.getByText("Sent 1 message to an agent, ran 1 command, read 1 file, read 1 web page", { exact: true });
 		await expect(summary).toBeVisible();
 		expect(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 		const lines = await summary.evaluate((el) => {
@@ -237,7 +237,7 @@ test.describe("Tool call cards", () => {
 		const group = page.getByTestId("tool-group");
 		const header = group.getByTestId("tool-group-toggle");
 		await expect(header).toHaveAttribute("aria-expanded", "false");
-		await expect(group.getByTestId("tool-group-toggle")).toHaveText("Ran 2 commands, sent a message to the agent");
+		await expect(group.getByTestId("tool-group-toggle")).toHaveText("Ran 2 commands, sent 1 message to an agent");
 		await header.click();
 		await expect(header).toHaveAttribute("aria-expanded", "true");
 
@@ -345,7 +345,7 @@ test.describe("Tool call cards", () => {
 			},
 		});
 		const card = page.locator("#tool-run-search-s1");
-		await expect(toggle(card)).toContainText("Web search");
+		await expect(toggle(card)).toContainText("Search the web");
 		await expect(card.getByTestId("tool-badge")).toHaveText("2 sources");
 		await toggle(card).click();
 		const body = card.getByTestId("tool-body");

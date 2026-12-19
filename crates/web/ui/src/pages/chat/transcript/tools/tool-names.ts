@@ -81,6 +81,22 @@ const MAIL: Record<string, ToolWords> = {
 
 /** Tools that do several things: the words of each `action` or `operation`. */
 const WORDS_BY_ACTION: Record<string, Record<string, ToolWords>> = {
+	browser: {
+		navigate: ["pageOpen", "url"],
+		screenshot: ["pageShot"],
+		snapshot: ["pageRead"],
+		click: ["pageClick"],
+		type: ["pageType", "text"],
+		scroll: ["pageScroll"],
+		evaluate: ["pageScript"],
+		wait: ["pageWait", "selector"],
+		get_url: ["pageRead"],
+		get_title: ["pageRead"],
+		back: ["pageBack"],
+		forward: ["pageForward"],
+		refresh: ["pageReload"],
+		close: ["browserClose"],
+	},
 	caldav: {
 		list_calendars: ["calendarRead"],
 		list_events: ["calendarRead", "calendar"],

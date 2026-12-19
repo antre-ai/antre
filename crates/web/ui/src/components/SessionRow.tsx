@@ -215,10 +215,10 @@ export function SessionSecondLine({
 	} else if (slot === "approval") {
 		parts.push(
 			<Chip key="approval" tone="approval">
-				{approvalCommand ? t("sessions:row.awaitingApproval") : t("sessions:row.awaitingAnswer")}
+				{approvalCommand ? t("sessions:row.needsApproval") : t("sessions:row.awaitingAnswer")}
 			</Chip>,
 		);
-		if (approvalCommand) parts.push(<Fact key="command">{`exec \u00b7 ${approvalCommand}`}</Fact>);
+		if (approvalCommand) parts.push(<Fact key="command">{approvalCommand}</Fact>);
 	} else if (slot === "error" && row.activity.error) {
 		parts.push(
 			<Chip key="error" tone="error" icon="x" title={row.activity.error}>

@@ -34,7 +34,7 @@ test.describe("Emulators pane", () => {
 		const select = dock(page).getByRole("combobox", { name: "Device", exact: true });
 		await expect(select).toHaveValue("android:emulator-5554");
 		await expect(select.getByRole("option", { name: "Pixel E2E", exact: true })).toBeEnabled();
-		await expect(select.getByRole("option", { name: "Small E2E · stopped", exact: true })).toBeDisabled();
+		await expect(select.getByRole("option", { name: "Small E2E · Stopped", exact: true })).toBeDisabled();
 	});
 
 	test("streams the screen and forwards taps, keys and text once in control", async ({ page }) => {
@@ -119,7 +119,7 @@ test.describe("Emulators pane", () => {
 		await expect(rows).toHaveCount(2);
 		await expect(rows.first()).toContainText("Galaxy S24");
 		await expect(rows.first()).toContainText("Autorisez cet ordinateur sur l’écran de l’appareil.");
-		await expect(rows.last()).toContainText("démarrage");
+		await expect(rows.last()).toContainText("Démarrage");
 	});
 
 	test("the stream refuses unknown input and odd device ids", async ({ page }) => {
@@ -161,7 +161,7 @@ test.describe("Desktop pane", () => {
 		}
 		expect(await response.json()).toMatchObject({ enabled: true, input: false, windows: [] });
 		await openPaneFromMenu(page, "Desktop");
-		await expect(dock(page).getByText("No window of an allowed app is open", { exact: true })).toBeVisible();
+		await expect(dock(page).getByText("No allowed app has an open window", { exact: true })).toBeVisible();
 		const setup = dock(page).getByText("tools.desktop.apps", { exact: true });
 		await expect(setup).toBeHidden();
 		await dock(page).getByText("Allowed apps and permissions", { exact: true }).click();

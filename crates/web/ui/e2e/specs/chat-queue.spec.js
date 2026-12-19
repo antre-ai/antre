@@ -203,10 +203,10 @@ test.describe("Queued messages", () => {
 		await queueMessages(page, ["use tabs, not spaces"]);
 		const seq = await seqOf(page, "use tabs, not spaces");
 		const item = queuedItem(page, "use tabs, not spaces");
-		await item.getByRole("button", { name: "Steer", exact: true }).click();
+		await item.getByRole("button", { name: "Send now", exact: true }).click();
 		expect(await rpcCalls(page, "chat.inject_queued")).toEqual([{ sessionKey: "main", seq }]);
-		await expect(item.locator(".queued-label")).toHaveText("Read at the agent's next step…");
-		await expect(item.getByRole("button", { name: "Steer", exact: true })).toBeDisabled();
+		await expect(item.locator(".queued-label")).toHaveText("The agent will read it at its next step…");
+		await expect(item.getByRole("button", { name: "Send now", exact: true })).toBeDisabled();
 		await expect(item.getByRole("button", { name: "Edit", exact: true })).toBeEnabled();
 		await expect(item.getByRole("button", { name: "Remove from the queue", exact: true })).toBeEnabled();
 		await chatEvent(page, {
@@ -226,14 +226,14 @@ test.describe("Queued messages", () => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["actually, never mind", "too late"]);
 		const seq = await seqOf(page, "actually, never mind");
-		await queuedItem(page, "actually, never mind").getByRole("button", { name: "Steer", exact: true }).click();
+		await queuedItem(page, "actually, never mind").getByRole("button", { name: "Send now", exact: true }).click();
 		await queuedItem(page, "actually, never mind")
 			.getByRole("button", { name: "Remove from the queue", exact: true })
 			.click();
 		await expect(queuedItem(page, "actually, never mind")).toHaveCount(0);
 		expect(await rpcCalls(page, "chat.cancel_queued")).toEqual([{ sessionKey: "main", seq }]);
 
-		await queuedItem(page, "too late").getByRole("button", { name: "Steer", exact: true }).click();
+		await queuedItem(page, "too late").getByRole("button", { name: "Send now", exact: true }).click();
 		// The agent picked it up meanwhile: the server no longer has it.
 		await page.evaluate(() => {
 			const state = window.__antre_modules.state;
@@ -256,8 +256,10 @@ test.describe("Queued messages", () => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["queued first", "steer me"]);
 		const seq = await seqOf(page, "steer me");
-		await queuedItem(page, "steer me").getByRole("button", { name: "Steer", exact: true }).click();
-		await expect(queuedItem(page, "steer me").locator(".queued-label")).toHaveText("Read at the agent's next step…");
+		await queuedItem(page, "steer me").getByRole("button", { name: "Send now", exact: true }).click();
+		await expect(queuedItem(page, "steer me").locator(".queued-label")).toHaveText(
+			"The agent will read it at its next step…",
+		);
 		await chatEvent(page, { state: "steer_returned", seqs: [seq] });
 		const items = page.locator("#queuedMessages [data-queued-seq]");
 		await expect(items.first()).toContainText("steer me");
@@ -273,7 +275,7 @@ test.describe("Queued messages", () => {
 		await input.fill("steer with keys");
 		await input.press("Alt+Enter");
 		await expect(queuedItem(page, "steer with keys").locator(".queued-label")).toHaveText(
-			"Read at the agent's next step…",
+			"The agent will read it at its next step…",
 		);
 		const steerSeq = await seqOf(page, "steer with keys");
 		expect(await rpcCalls(page, "chat.inject_queued")).toEqual([{ sessionKey: "main", seq: steerSeq }]);
@@ -296,7 +298,7 @@ test.describe("Queued messages", () => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["first"]);
 		await page.locator("#chatInput").fill("typed during the reply");
-		await expect(page.locator("#chatComposer").getByRole("button", { name: "Steer", exact: true })).toHaveCount(0);
+		await expect(page.locator("#chatComposer").getByRole("button", { name: "Send now", exact: true })).toHaveCount(0);
 		await expect(page.locator("#chatComposer").getByRole("button", { name: "Stop and send", exact: true })).toHaveCount(
 			0,
 		);
@@ -312,8 +314,10 @@ test.describe("Queued messages", () => {
 			"chat.inject_queued": { injected: false, reason: "attachments" },
 		});
 		await queueMessages(page, ["with a picture"]);
-		await queuedItem(page, "with a picture").getByRole("button", { name: "Steer", exact: true }).click();
-		await expect(page.getByText("Messages with attachments wait for the reply to end", { exact: true })).toBeVisible();
+		await queuedItem(page, "with a picture").getByRole("button", { name: "Send now", exact: true }).click();
+		await expect(
+			page.getByText("Messages with attachments wait for the end of the reply", { exact: true }),
+		).toBeVisible();
 		await expect(queuedItem(page, "with a picture").locator(".queued-label")).toHaveText("Next");
 		expect(pageErrors).toEqual([]);
 	});
@@ -325,7 +329,7 @@ test.describe("Queued messages", () => {
 		const removedSeq = await seqOf(page, "removed elsewhere");
 		await chatEvent(page, { state: "steer_pending", seq: steerSeq });
 		await expect(queuedItem(page, "from another tab").locator(".queued-label")).toHaveText(
-			"Read at the agent's next step…",
+			"The agent will read it at its next step…",
 		);
 		await chatEvent(page, { state: "queue_item_removed", seq: removedSeq });
 		await expect(page.locator("#queuedMessages [data-queued-seq]")).toHaveCount(1);
@@ -356,7 +360,7 @@ test.describe("Queued messages", () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await queueMessages(page, ["on a phone"]);
 		const item = queuedItem(page, "on a phone");
-		for (const name of ["Steer", "Stop and send", "Edit", "Remove from the queue"]) {
+		for (const name of ["Send now", "Stop and send", "Edit", "Remove from the queue"]) {
 			await expect(item.getByRole("button", { name, exact: true })).toBeInViewport();
 		}
 		// Two lines: the message with its pencil and its cross, then its state with the two other actions.
@@ -371,7 +375,7 @@ test.describe("Queued messages", () => {
 				button("Edit"),
 				button("Remove from the queue"),
 				item.getByText("Next", { exact: true }),
-				button("Steer"),
+				button("Send now"),
 				button("Stop and send"),
 			].map(middle),
 		);

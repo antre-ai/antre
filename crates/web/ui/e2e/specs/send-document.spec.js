@@ -109,10 +109,13 @@ test.describe("send_document rendering", () => {
 		await card.getByRole("button", { name: "Open", exact: true }).click();
 		const viewer = page.getByTestId("file-viewer");
 		await expect(viewer.getByRole("heading", { name: "Sent notes", exact: true })).toBeVisible();
-		await expect(viewer.getByRole("link", { name: "Download", exact: true })).toHaveAttribute("download", "notes.md");
+		await expect(viewer.getByRole("link", { name: "Download the file", exact: true })).toHaveAttribute(
+			"download",
+			"notes.md",
+		);
 		expect(context.pages()).toHaveLength(pagesBefore);
 
-		await viewer.getByRole("button", { name: "Close file", exact: true }).click();
+		await viewer.getByRole("button", { name: "Close the file", exact: true }).click();
 		await expect(viewer).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -155,7 +158,7 @@ test.describe("send_document rendering", () => {
 		await docContainer.getByRole("button", { name: "Open", exact: true }).click();
 		const viewer = page.getByTestId("file-viewer");
 		await expect(viewer.getByText("This file cannot be previewed.", { exact: true })).toBeVisible();
-		await expect(viewer.getByRole("link", { name: "Download", exact: true })).toHaveAttribute(
+		await expect(viewer.getByRole("link", { name: "Download the file", exact: true })).toHaveAttribute(
 			"download",
 			"archive.zip",
 		);

@@ -114,7 +114,7 @@ async function startAgent(page, runId) {
 		event: "chat",
 		payload: { sessionKey, state: "thinking", runId },
 	});
-	await expect(page.getByRole("button", { name: "Stop generation", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Stop the reply", exact: true })).toBeVisible();
 }
 
 /** Tells the page that the agent has recorded another version of `design`. */
@@ -181,7 +181,7 @@ test.describe("Design canvas pane", () => {
 		expect(new URL(src).origin).not.toBe(pageOrigin);
 		expect(src).toContain(`#host=${encodeURIComponent(pageOrigin)}`);
 
-		await page.getByRole("button", { name: "Close preview", exact: true }).click();
+		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
 		await expect(pane(page)).toBeHidden();
 		await page.getByTestId("canvas-toggle").click();
 		await expect(pane(page)).toBeVisible();
@@ -197,7 +197,7 @@ test.describe("Design canvas pane", () => {
 		fs.writeFileSync(path.join(details.payload.dir, "index.html"), DESIGN_HTML.replace("Hello canvas", "Version two"));
 		// Publishing records the live files as a new version first.
 		await page.getByRole("button", { name: "Publish", exact: true }).click();
-		await page.getByRole("menuitem", { name: "Private link (with access key)", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Private link (with a key)", exact: true }).click();
 		await expect(page.getByTestId("canvas-published")).toContainText("Version 2 published as a private link");
 		await expect(page.getByRole("textbox", { name: "Published link", exact: true })).toHaveValue(/\/p\/[^/]+\?k=/);
 
@@ -225,7 +225,7 @@ test.describe("Design canvas pane", () => {
 		await createDesign(page, "Second design");
 		const title = page.getByTestId("canvas-title");
 		await expect(title).toHaveText("Second design");
-		const menu = pane(page).getByRole("button", { name: "Designs in this chat", exact: true });
+		const menu = pane(page).getByRole("button", { name: "Designs of this session", exact: true });
 		await menu.click();
 		await expect(page.getByRole("menuitemradio", { name: "Second design", exact: true }).first()).toBeChecked();
 		await page.getByRole("menuitemradio", { name: first, exact: true }).click();
@@ -240,7 +240,7 @@ test.describe("Design canvas pane", () => {
 		await expect.poll(async () => (await pane(page).boundingBox())?.width).toBe(390);
 		await expect(page.getByRole("button", { name: "Full screen", exact: true })).toBeHidden();
 		const tab = page.getByRole("tab", { name: "Artifacts", exact: true });
-		const close = page.getByRole("button", { name: "Close preview", exact: true });
+		const close = page.getByRole("button", { name: "Close the preview", exact: true });
 		const tabBox = await tab.boundingBox();
 		const closeBox = await close.boundingBox();
 		expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(closeBox.x);
@@ -259,7 +259,7 @@ test.describe("Design canvas pane", () => {
 		const middles = [];
 		for (const tool of [
 			pane(page).getByRole("combobox", { name: "Version", exact: true }),
-			pane(page).getByRole("radiogroup", { name: "Viewport", exact: true }),
+			pane(page).getByRole("radiogroup", { name: "Screen size", exact: true }),
 			...["Select", "Comment", "Export", "Publish"].map((name) =>
 				pane(page).getByRole("button", { name, exact: true }),
 			),
@@ -311,7 +311,7 @@ test.describe("Design canvas pane", () => {
 		});
 		await expect(body).toBeFocused();
 		await body.fill("Warmer tone here");
-		await page.getByRole("button", { name: "Add comment", exact: true }).click();
+		await page.getByRole("button", { name: "Add the comment", exact: true }).click();
 
 		const comments = page.getByTestId("canvas-comments");
 		await expect(comments.getByText("Warmer tone here", { exact: true })).toBeVisible();
@@ -374,7 +374,7 @@ test.describe("Design canvas pane", () => {
 		const stopFailing = await failRpc(page, "canvas.get", "the design could not be read");
 		await createDesign(page, "Unreadable");
 		const alert = pane(page).getByRole("alert");
-		await expect(alert).toContainText("This design could not be opened");
+		await expect(alert).toContainText("Could not open this design");
 		await expect(alert).toContainText("the design could not be read");
 		await expect(pane(page).getByText("Loading…", { exact: true })).toBeHidden();
 		const retry = alert.getByRole("button", { name: "Retry", exact: true });
@@ -394,7 +394,7 @@ test.describe("Design canvas pane", () => {
 		await expect(page.getByTestId("canvas-title")).toHaveText("Shown first");
 		await failRpc(page, "canvas.get", "the design could not be read");
 		await createDesign(page, "Unreadable elsewhere");
-		await expect(pane(page).getByRole("alert")).toContainText("This design could not be opened");
+		await expect(pane(page).getByRole("alert")).toContainText("Could not open this design");
 		await createSession(page);
 		await expect(pane(page)).toBeHidden();
 		expect(pageErrors).toEqual([]);
@@ -450,7 +450,7 @@ test.describe("Design canvas pane", () => {
 		await select.click();
 		const message = page.locator("#chatInput");
 		await message.fill("/");
-		const command = page.getByText("/mode", { exact: true });
+		const command = page.getByRole("option", { name: /^\/mode / });
 		await expect(command).toBeVisible();
 		await message.press("Escape");
 		await expect(command).toBeHidden();
@@ -520,7 +520,7 @@ test.describe("Design canvas pane", () => {
 
 		const other = `Made meanwhile ${Date.now()}`;
 		await createDesign(page, other);
-		await pane(page).getByRole("button", { name: "Designs in this chat", exact: true }).click();
+		await pane(page).getByRole("button", { name: "Designs of this session", exact: true }).click();
 		await expect(page.getByRole("menuitemradio", { name: other, exact: true })).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(body).toHaveValue("half a comment");
@@ -664,7 +664,7 @@ test.describe("Design canvas pane", () => {
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 
 		await page
-			.getByRole("radiogroup", { name: "Viewport", exact: true })
+			.getByRole("radiogroup", { name: "Screen size", exact: true })
 			.getByRole("radio", { name: "Phone (390 px)", exact: true })
 			.click();
 		await expect

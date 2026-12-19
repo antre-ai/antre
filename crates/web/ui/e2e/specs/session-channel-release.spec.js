@@ -45,7 +45,7 @@ async function captureRpc(page, method) {
 
 // The release action lives in the chat header's session menu.
 async function releaseControl(page) {
-	return sessionMenuItem(page, "Release channel");
+	return sessionMenuItem(page, "Detach from the channel");
 }
 
 // Mark the active session as attached to a Telegram chat whose own default

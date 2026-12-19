@@ -111,14 +111,14 @@ test.describe("Versions of an edited message", () => {
 			"sessions.versions": versions(1),
 		});
 		await switcher.getByRole("button", { name: "Previous version", exact: true }).click();
-		const dialog = page.getByRole("dialog", { name: "Switch version", exact: true });
+		const dialog = page.getByRole("dialog", { name: "Change version", exact: true });
 		await expect(dialog.getByRole("radio", { name: /^Put the files back/ })).toBeChecked();
-		await dialog.getByRole("button", { name: "Switch", exact: true }).click();
+		await dialog.getByRole("button", { name: "Change version", exact: true }).click();
 
 		await expect
 			.poll(() => rpcCalls(page, "sessions.switch_version"))
 			.toEqual([{ key: "main", anchor: 2, position: 1, files: "restore" }]);
-		await expect(page.getByText("Switched version and put back 2 files", { exact: true })).toBeVisible();
+		await expect(page.getByText("Version changed, 2 files put back", { exact: true })).toBeVisible();
 		await expect(page.getByText("original answer", { exact: true })).toBeVisible();
 		await expect(page.getByText("follow-up answer", { exact: true })).toBeVisible();
 		await expect(page.getByText("answer to the edit", { exact: true })).toHaveCount(0);
@@ -149,9 +149,9 @@ test.describe("Versions of an edited message", () => {
 		await expect(page.getByText("answer to the edit", { exact: true })).toBeVisible();
 
 		await previous.click();
-		const dialog = page.getByRole("dialog", { name: "Switch version", exact: true });
+		const dialog = page.getByRole("dialog", { name: "Change version", exact: true });
 		await dialog.getByRole("radio", { name: /^Keep the files as they are/ }).click();
-		await dialog.getByRole("button", { name: "Switch", exact: true }).click();
+		await dialog.getByRole("button", { name: "Change version", exact: true }).click();
 		await expect
 			.poll(() => rpcCalls(page, "sessions.switch_version"))
 			.toEqual([{ key: "main", anchor: 2, position: 1, files: "keep" }]);

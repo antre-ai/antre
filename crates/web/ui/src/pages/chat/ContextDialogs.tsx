@@ -19,6 +19,7 @@ import { t, useTranslation } from "../../i18n";
 import {
 	type ContextData,
 	ContextParts,
+	charsText,
 	type PromptMemoryData,
 	promptMemoryOrigin,
 	promptMemorySummary,
@@ -123,9 +124,9 @@ function contentText(content: unknown): string {
 function messageDetail(message: ContextMessage, text: string): string {
 	const calls = message.tool_calls?.length ?? 0;
 	return [
-		text ? t("chat:context.charsCount", { count: formatNumber(text.length) }) : "",
+		text ? charsText(text.length) : "",
 		calls > 0 ? t("chat:fullContext.toolCalls", { count: calls }) : "",
-		message.role === "tool" && message.tool_call_id ? `id: ${message.tool_call_id}` : "",
+		message.role === "tool" && message.tool_call_id ? `ID ${message.tool_call_id}` : "",
 	]
 		.filter(Boolean)
 		.join(" · ");

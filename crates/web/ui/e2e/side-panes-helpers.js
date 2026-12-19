@@ -12,7 +12,7 @@ const REPO_ROOT = path.resolve(__dirname, "../../../..");
 const DATA_DIR = path.join(process.env.ANTRE_E2E_RUNTIME_DIR || path.join(REPO_ROOT, "target/e2e-runtime"), "data");
 
 function dock(page) {
-	return page.getByRole("complementary", { name: "Panes next to the chat", exact: true });
+	return page.getByRole("complementary", { name: "Panes beside the session", exact: true });
 }
 
 async function openChat(page) {

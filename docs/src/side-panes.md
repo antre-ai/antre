@@ -109,8 +109,8 @@ button.
 
 Click a line number in a diff (or tap the line on a touch screen) to comment on
 that line. Comments collect at
-the bottom of the pane; **Send to agent** sends them as one message with the
-file, line and code of each, so the agent can address them in one turn. A
+the bottom of the pane; the button under them (**Send 2 comments to the agent**, for example)
+sends them as one message with the file, line and code of each, so the agent can address them in one turn. A
 comment follows its line when the agent edits the file again; when the line is
 gone, the comment stays above the diff with the code it was about. **Discard**
 asks before it drops them all.

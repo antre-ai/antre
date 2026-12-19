@@ -105,7 +105,7 @@ export function McpAppView({ item, uri, fill = false }: McpAppViewProps) {
 			const res = await sendRpc<UiResource>("mcp.apps.resource", { server: parts.server, uri });
 			if (cancelled) return;
 			if (!(res.ok && res.payload?.html)) {
-				setError(res.error?.message || "no document");
+				setError(res.error?.message || t("common:errors.unknown"));
 				return;
 			}
 			try {

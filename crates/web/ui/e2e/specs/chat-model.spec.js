@@ -27,13 +27,13 @@ test.describe("/model", () => {
 		expect(resolved.payload).toEqual({ model: null, others: [] });
 
 		await runSlash(page, "/model");
-		const search = page.getByRole("combobox", { name: "Search models or ACP agents…", exact: true });
+		const search = page.getByRole("combobox", { name: "Search models or coding agents…", exact: true });
 		await expect(search).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(search).toHaveCount(0);
 
 		await runSlash(page, "/model no-such-model-xyz");
-		await expect(page.getByText('No model matches "no-such-model-xyz".', { exact: true })).toBeVisible();
+		await expect(page.getByText("No model matches “no-such-model-xyz”.", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

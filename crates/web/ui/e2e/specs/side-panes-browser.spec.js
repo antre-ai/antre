@@ -15,7 +15,7 @@ test.describe("Browser pane", () => {
 		await openPaneFromMenu(page, "Browser");
 		await expect(
 			dock(page).getByText(
-				/The agent has no browser open in this session yet\.|Browser support is turned off on this server\./,
+				/The agent has no browser open in this session yet\.|The agent's browser is turned off in Antre\./,
 			),
 		).toBeVisible();
 		await expect(dock(page).getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
@@ -100,7 +100,7 @@ test.describe("Browser pane", () => {
 			socket.send(JSON.stringify({ type: "frame", data: PIXEL, deviceWidth: 800, deviceHeight: 600 }));
 		});
 		await openPaneFromMenu(page, "Browser");
-		await expect(dock(page).getByText("The live view disconnected", { exact: true })).toBeVisible();
+		await expect(dock(page).getByText("The live view is disconnected", { exact: true })).toBeVisible();
 		await dock(page).getByRole("button", { name: "Reconnect", exact: true }).click();
 		await expect(page.getByTestId("browser-frame")).toBeVisible();
 		await expect(dock(page).getByRole("button", { name: "Reconnect", exact: true })).toHaveCount(0);

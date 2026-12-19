@@ -75,7 +75,7 @@ test.describe("Reasoning block", () => {
 		});
 		await expect(page.locator(".msg.assistant").filter({ hasText: "Done." })).toBeVisible();
 		expect(await transcriptOrder(page)).toEqual(["reasoning", "reply"]);
-		await expect(page.getByTestId("reasoning").locator("summary")).toHaveText("Thoughts");
+		await expect(page.getByTestId("reasoning").locator("summary")).toHaveText("Thinking");
 		expect(pageErrors).toEqual([]);
 	});
 

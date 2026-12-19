@@ -97,7 +97,7 @@ test.describe("Cards that answer a command", () => {
 		await typeCommand(page, "/rollback");
 		const turns = page
 			.locator("#messages")
-			.getByRole("list", { name: "Tours récents avec des fichiers modifiés", exact: true });
+			.getByRole("list", { name: "Derniers tours qui ont modifié des fichiers", exact: true });
 		await expect(turns.getByRole("listitem")).toHaveCount(2);
 		await expect(turns.getByRole("listitem").first()).toContainText("Tour 1 · il y a 2 minutes");
 		await expect(turns.getByRole("listitem").first()).toContainText("main.rs");
@@ -134,7 +134,7 @@ test.describe("Cards that answer a command", () => {
 		await typeCommand(page, "/insights");
 		const card = page
 			.locator("#messages section")
-			.filter({ has: page.getByRole("heading", { name: "Insights — last 30 days", exact: true }) });
+			.filter({ has: page.getByRole("heading", { name: "Statistics — last 30 days", exact: true }) });
 		await expect(card.getByRole("term").filter({ hasText: "Total tokens" })).toBeVisible();
 		await expectStacked(card.getByRole("term"));
 		const row = card.getByRole("row").filter({ hasText: "anthropic" });

@@ -30,12 +30,12 @@ you are writing a message.
   message.
 - **Comment**: click an element and type a note. Comments are pinned on that
   version (numbered badges in the preview) and kept in `antre.db`.
-  *Send to the agent* turns all open comments into one message and marks them
+  *Send to the agent* turns all the comments not sent into one message and marks them
   resolved; *Discard* deletes them.
 - **Errors**: uncaught errors in the preview are listed under it; *Send the
   errors to the agent* forwards them.
 - **Export**: HTML (single file), ZIP, PNG or PDF of the shown version.
-- **Publish**: a private (access key) or public link to the shown version.
+- **Publish**: a private link (with a key) or a public one to the shown version.
   Publishing the latest version first records the live files as a version.
 
 The pane is resizable (drag or arrow keys on its left edge) and takes the
@@ -472,7 +472,7 @@ Three requests act for the user, each behind a guard:
 | Request | What happens |
 |---------|--------------|
 | `tools/call` | Only tools of the server that served the view, and only tools whose `_meta.ui.visibility` includes `app` (or that set none). The call shows the usual approval card, as if the server's tier were `ask`, whatever it is: the auto-mode reviewer is skipped and *Always allow* is not offered. The `CallToolResult` (or the refusal) goes back to the view. |
-| `ui/open-link` | `http`/`https` URLs only, without credentials. A dialog shows the full URL; *Open link* opens it in a new tab (`noopener`), *Cancel* answers the view with an error. |
+| `ui/open-link` | `http`/`https` URLs only, without credentials. A dialog shows the full URL; *Open the link* opens it in a new tab (`noopener`), *Cancel* answers the view with an error. |
 | `ui/message` | Text content only. The text is added to the composer, which gets the focus; nothing is sent, the user sends it themselves. |
 
 Anything else (`resources/read`, `ui/request-display-mode`, ...) is answered

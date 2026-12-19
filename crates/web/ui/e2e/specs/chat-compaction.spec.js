@@ -32,20 +32,20 @@ test.describe("Auto-compaction", () => {
 		expect(live.payload.tokenUsage.compactCeiling).toBe(400_000);
 
 		await runSlash(page, "/context");
-		await expect(page.getByTestId("context-card").getByText("Auto-compact at", { exact: true })).toBeVisible();
+		await expect(page.getByTestId("context-card").getByText("Automatic compaction at", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("the chat says it is compacting and reports failures", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await chatEvent(page, { state: "auto_compact", phase: "start", compactThreshold: 400_000 });
-		const notice = page.getByText("Compacting conversation (context limit reached)…", { exact: true });
+		const notice = page.getByText("Compacting the conversation: the context window is full…", { exact: true });
 		await expect(notice).toBeVisible();
 
 		await chatEvent(page, { state: "auto_compact", phase: "error", error: { message: "provider down" } });
 		await expect(notice).toBeHidden();
 		const failure = page.getByTestId("thread-error");
-		await expect(failure).toContainText("The conversation could not be compacted automatically.");
+		await expect(failure).toContainText("Could not compact the conversation automatically.");
 		await expect(failure.getByText("provider down", { exact: true })).toBeHidden();
 		await failure.getByText("Details", { exact: true }).click();
 		await expect(failure.getByText("provider down", { exact: true })).toBeVisible();
@@ -66,14 +66,14 @@ test.describe("Auto-compaction", () => {
 		const card = page.getByTestId("compact-card");
 		await expect(card.getByText("Summary written by", { exact: true })).toBeVisible();
 		await expect(card.getByText("anthropic::claude-haiku-5-5", { exact: true })).toBeVisible();
-		await expect(page.getByText("0 (no LLM call)", { exact: true })).toHaveCount(0);
+		await expect(page.getByText("0 (no model call)", { exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("stopping a turn while it compacts removes the notice", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await chatEvent(page, { state: "auto_compact", phase: "start", runId: "run-compacting" });
-		const notice = page.getByText("Compacting conversation (context limit reached)…", { exact: true });
+		const notice = page.getByText("Compacting the conversation: the context window is full…", { exact: true });
 		await expect(notice).toBeVisible();
 
 		await chatEvent(page, { state: "aborted", runId: "run-compacting" });

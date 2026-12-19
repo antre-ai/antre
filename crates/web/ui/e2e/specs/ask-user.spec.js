@@ -205,7 +205,7 @@ test.describe("Agent questions in the web chat", () => {
 		await page.keyboard.press("Escape");
 		await expect(questionCard(page)).toHaveCount(0);
 		await expect.poll(() => provider.toolResults.at(-1) || "").toContain('"status":"cancelled"');
-		await expect(page.getByTestId("question-entry").last().getByText("Cancelled", { exact: true })).toBeVisible();
+		await expect(page.getByTestId("question-entry").last().getByText("Canceled", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -307,15 +307,15 @@ test.describe("MCP elicitation forms in the web chat", () => {
 			},
 		});
 		const card = page.locator('[data-question-id="elicit-form"]');
-		await expect(card.getByText("MCP server tickets asks", { exact: true })).toBeVisible();
+		await expect(card.getByText("The MCP server tickets asks", { exact: true })).toBeVisible();
 		await card.getByRole("button", { name: "Send", exact: true }).click();
 		const title = card.getByRole("textbox", { name: "Title" });
-		await expect(title).toHaveAccessibleDescription("Fill in Title");
+		await expect(title).toHaveAccessibleDescription("Complete “Title”");
 		await expect(title).toHaveAttribute("aria-invalid", "true");
 		await expect(title).toBeFocused();
 
 		await title.fill("Broken login");
-		await expect(card.getByText("Fill in Title", { exact: true })).toHaveCount(0);
+		await expect(card.getByText("Complete “Title”", { exact: true })).toHaveCount(0);
 		await card.getByRole("spinbutton", { name: "Points" }).fill("3");
 		await card.getByRole("radio", { name: "High" }).check();
 		await card.getByRole("checkbox", { name: "Urgent" }).check();

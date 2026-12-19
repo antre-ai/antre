@@ -114,7 +114,7 @@ test.describe("Chat quick wins", () => {
 		await expect(sendBtn).toHaveAttribute("data-mode", "stop");
 		const closeWithEscape = async () => {
 			await page.locator("#modelComboBtn").click();
-			const search = page.getByRole("combobox", { name: "Search models or ACP agents…", exact: true });
+			const search = page.getByRole("combobox", { name: "Search models or coding agents…", exact: true });
 			await expect(search).toBeFocused();
 			await page.keyboard.press("Escape");
 			await expect(search).toHaveCount(0);
@@ -210,7 +210,7 @@ test.describe("Chat quick wins", () => {
 		await expect(card.getByTestId("tool-toggle")).toContainText("/repo/src/main.rs");
 		await chatEvent(page, { state: "aborted", runId: "run-cancel" });
 		await expect(card).toHaveAttribute("data-tool-state", "cancelled");
-		await expect(card).toContainText("Cancelled");
+		await expect(card).toContainText("Canceled");
 		expect(pageErrors).toEqual([]);
 	});
 

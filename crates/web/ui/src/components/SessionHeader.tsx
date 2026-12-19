@@ -106,7 +106,7 @@ async function copyShareUrl(url: string, visibility: string): Promise<void> {
 	try {
 		if (navigator.clipboard?.writeText) {
 			await navigator.clipboard.writeText(url);
-			showToast(t("sessions:share.linkCopied"), "success");
+			showToast(t("sessions:menu.shareCopied"), "success");
 			return;
 		}
 	} catch (_err) {
@@ -280,7 +280,7 @@ export function SessionHeader({ nameMount, selectorsMount, nodeIconOnly, extraMe
 		async (visibility: string) => {
 			const res = await sendRpc<SharePayload>("sessions.share.create", { key: currentKey, visibility });
 			if (!(res?.ok && res.payload?.path)) {
-				showToast(failureReason(res, sessionT("share.createFailed")), "error");
+				showToast(failureReason(res, sessionT("menu.shareFailed")), "error");
 				return;
 			}
 
@@ -322,7 +322,7 @@ export function SessionHeader({ nameMount, selectorsMount, nodeIconOnly, extraMe
 		const nextArchived = !session.archived;
 		sendRpc("sessions.patch", { key: currentKey, archived: nextArchived }).then((res) => {
 			if (!res?.ok) {
-				showToast(failureReason(res, sessionT("header.archiveFailed")), "error");
+				showToast(failureReason(res, sessionT(nextArchived ? "menu.archiveFailed" : "menu.unarchiveFailed")), "error");
 				return;
 			}
 			if (session) {
@@ -417,7 +417,7 @@ export function SessionHeader({ nameMount, selectorsMount, nodeIconOnly, extraMe
 		})),
 	];
 	if (!hasCurrentNodeOption && currentNodeId) {
-		const fallbackLabel = currentNodeId.startsWith("ssh:") ? `SSH: ${currentNodeId.slice(4)}` : `node:${currentNodeId}`;
+		const fallbackLabel = nodeOptionLabel({ nodeId: currentNodeId });
 		nodeSelectOptions = [
 			{
 				value: currentNodeId,

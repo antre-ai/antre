@@ -77,13 +77,13 @@ test.describe("the account in the chat", () => {
 
 		await page.locator("#modelComboBtn").click();
 		await page
-			.getByRole("listbox", { name: "Select model or ACP agent", exact: true })
+			.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true })
 			.getByText("GLM 5.3", { exact: true })
 			.click();
 		await expect(chip(page)).toHaveCount(0);
 		await page.locator("#modelComboBtn").click();
 		await page
-			.getByRole("listbox", { name: "Select model or ACP agent", exact: true })
+			.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true })
 			.getByText("Kimi K3", { exact: true })
 			.click();
 		await expect(chip(page)).toHaveAccessibleName("Account: Automatic");
@@ -131,7 +131,7 @@ test.describe("the account in the chat", () => {
 		await patchSession(page, { accountId: "acc_old", accountRemovedLabel: "Old" });
 		const notice = page.getByTestId("account-removed");
 		await expect(
-			notice.getByText("Account Old was deleted, this session uses Automatic.", { exact: true }),
+			notice.getByText("The account Old was deleted. This session now uses Automatic.", { exact: true }),
 		).toBeVisible();
 		await page.locator("#chatInput").fill("still typing");
 		await expect(page.locator("#sendBtn")).toBeEnabled();
@@ -142,7 +142,7 @@ test.describe("the account in the chat", () => {
 		expect(rpc.params("sessions.patch").at(-1)).toMatchObject({ key: "main", accountId: "acc_work" });
 
 		await patchSession(page, { accountId: "acc_old", accountRemovedLabel: "Old" });
-		await notice.getByRole("button", { name: "Use Automatic", exact: true }).click();
+		await notice.getByRole("button", { name: "Keep Automatic", exact: true }).click();
 		await expect(notice).toHaveCount(0);
 		expect(rpc.params("sessions.patch").at(-1)).toMatchObject({ key: "main", accountId: null });
 		expect(pageErrors).toEqual([]);
@@ -159,7 +159,7 @@ test.describe("the account in the chat", () => {
 			accountRemovedLabel: "Old",
 		});
 		await expect(page.locator("#messages .msg.system").last()).toHaveText(
-			"Account Old was deleted, this session uses Automatic.",
+			"The account Old was deleted. This session now uses Automatic.",
 		);
 		expect(pageErrors).toEqual([]);
 	});
@@ -190,7 +190,7 @@ test.describe("the account in the chat", () => {
 		await expect(rows).toHaveCount(1);
 		await input.press("ArrowDown");
 		await input.press("Enter");
-		await expect(page.getByText(`Model set to ${KIMI}, account Work.`, { exact: true })).toBeVisible();
+		await expect(page.getByText(`Model: ${KIMI}, account: Work.`, { exact: true })).toBeVisible();
 		await expect(chip(page)).toHaveAccessibleName("Account: Work");
 		expect(rpc.params("models.resolve").at(-1)).toEqual({ query: KIMI });
 		expect(rpc.params("sessions.patch").at(-1)).toEqual({ key: "main", model: KIMI, accountId: "acc_work" });
@@ -202,7 +202,7 @@ test.describe("the account in the chat", () => {
 
 		await input.fill(`/model ${KIMI} nobody`);
 		await input.press("Enter");
-		await expect(page.getByText('No account "nobody" for kimi-code.', { exact: true })).toBeVisible();
+		await expect(page.getByText("kimi-code has no account “nobody”.", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -262,7 +262,9 @@ test.describe("the account in the chat", () => {
 			total: 2,
 			next: { provider: "zai-code", model: GLM, account: null },
 		});
-		await expect(page.getByTestId("provider-failover")).toContainText("kimi-code · Work refused: rate limited");
+		await expect(page.getByTestId("provider-failover")).toContainText(
+			"kimi-code · Work refused the request: too many requests",
+		);
 		rpc.emit("chat", {
 			sessionKey: "main",
 			state: "quota_wait",

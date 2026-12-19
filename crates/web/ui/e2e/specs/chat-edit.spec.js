@@ -86,12 +86,12 @@ test.describe("Edit an earlier message, regenerate", () => {
 	}
 
 	function editButton(page, text) {
-		return messageGroup(page, text).getByRole("button", { name: "Edit message", exact: true });
+		return messageGroup(page, text).getByRole("button", { name: "Edit the message", exact: true });
 	}
 
 	async function openEdit(page, text) {
 		await editButton(page, text).click();
-		const dialog = page.getByRole("dialog", { name: "Edit message", exact: true });
+		const dialog = page.getByRole("dialog", { name: "Edit the message", exact: true });
 		await expect(dialog).toBeVisible();
 		return dialog;
 	}
@@ -106,9 +106,9 @@ test.describe("Edit an earlier message, regenerate", () => {
 		});
 		const dialog = await openEdit(page, "second question");
 		await expect(dialog.locator(".rewind-quote")).toHaveText("“second question”");
-		await expect(dialog.getByRole("radio", { name: /^Conversation and code/ })).toBeChecked();
+		await expect(dialog.getByRole("radio", { name: /^Conversation and files/ })).toBeChecked();
 		await dialog.getByRole("radio", { name: /^Conversation only/ }).check();
-		await dialog.getByRole("button", { name: "Edit message", exact: true }).click();
+		await dialog.getByRole("button", { name: "Edit the message", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2, files: "keep" }]);
 		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([]);
@@ -132,7 +132,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 			"sessions.switch": switchPayload("main", []),
 		});
 		const dialog = await openEdit(page, "first question");
-		await dialog.getByRole("button", { name: "Edit message", exact: true }).click();
+		await dialog.getByRole("button", { name: "Edit the message", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([]);
 		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 0, files: "restore" }]);
@@ -151,7 +151,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 			"checkpoints.restore": { restored: 2, paths: ["/repo/a.rs"], errors: [] },
 		});
 		const dialog = await openEdit(page, "first question");
-		await dialog.getByRole("radio", { name: /^Code only/ }).check();
+		await dialog.getByRole("radio", { name: /^Files only/ }).check();
 		await dialog.getByRole("button", { name: "Undo the file changes", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([{ sessionKey: "main", runIds: ["r1", "r2"] }]);
@@ -173,7 +173,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 		});
 		const dialog = await openEdit(page, "second question");
 		await dialog.getByRole("radio", { name: /^Conversation only/ }).check();
-		await dialog.getByRole("button", { name: "Edit message", exact: true }).click();
+		await dialog.getByRole("button", { name: "Edit the message", exact: true }).click();
 		await expect(page.locator("#chatInput")).toHaveValue("second question");
 		await page.locator("#chatInput").fill("second question, rephrased");
 		await page.locator("#chatInput").press("Enter");
@@ -198,7 +198,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await expect(page.locator("#chatInput")).toHaveValue("second question");
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2, files: "keep" }]);
-		await expect(page.getByText("The message's attachments were not put back", { exact: true })).toBeVisible();
+		await expect(page.getByText("The attachments of the message were not put back", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -214,12 +214,14 @@ test.describe("Edit an earlier message, regenerate", () => {
 		const picker = page.getByRole("dialog", { name: "Edit an earlier message", exact: true });
 		await expect(picker.getByText("No file changed since", { exact: true })).toHaveCount(2);
 		await picker.locator(".rewind-turn").first().click();
-		const dialog = page.getByRole("dialog", { name: "Edit message", exact: true });
+		const dialog = page.getByRole("dialog", { name: "Edit the message", exact: true });
 		await expect(dialog.getByRole("radio", { name: /^Conversation only/ })).toBeChecked();
-		await expect(dialog.getByRole("radio", { name: /^Conversation and code/ })).toBeDisabled();
-		await expect(dialog.getByRole("radio", { name: /^Code only/ })).toBeDisabled();
+		await expect(dialog.getByRole("radio", { name: /^Conversation and files/ })).toBeDisabled();
+		await expect(dialog.getByRole("radio", { name: /^Files only/ })).toBeDisabled();
 		await expect(dialog.getByText("No file changes after this message", { exact: true })).toBeVisible();
-		await expect(dialog.getByText("Its attachments are not put back.", { exact: true })).toBeVisible();
+		await expect(
+			dialog.getByText("Its attachments are not put back in the message box.", { exact: true }),
+		).toBeVisible();
 		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -233,7 +235,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 		const group = messageGroup(page, "first question");
 		const actions = group.getByTestId("message-actions").getByRole("button");
 		await expect(actions).toHaveCount(3);
-		for (const [index, name] of ["Copy", "Edit message", "Fork from here"].entries()) {
+		for (const [index, name] of ["Copy", "Edit the message", "Fork from here"].entries()) {
 			await expect(actions.nth(index)).toHaveAttribute("aria-label", name);
 			await expect(actions.nth(index)).toHaveAttribute("title", name);
 			await expect(actions.nth(index)).toBeVisible();
@@ -247,7 +249,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await expect(reply.getByRole("button", { name: "Copy as Markdown", exact: true })).toBeVisible();
 		await expect(reply.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
 		await actions.nth(1).click();
-		await expect(page.getByRole("dialog", { name: "Edit message", exact: true })).toBeVisible();
+		await expect(page.getByRole("dialog", { name: "Edit the message", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -289,8 +291,8 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await expect(picker.locator(".rewind-turn")).toHaveCount(2);
 		await expect(picker.locator(".rewind-turn").first()).toContainText("second question");
 		await picker.locator(".rewind-turn").first().click();
-		const dialog = page.getByRole("dialog", { name: "Edit message", exact: true });
-		await expect(dialog.getByRole("button", { name: "Edit message", exact: true })).toBeVisible();
+		const dialog = page.getByRole("dialog", { name: "Edit the message", exact: true });
+		await expect(dialog.getByRole("button", { name: "Edit the message", exact: true })).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -302,8 +304,8 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await loadHistory(page);
 		await mockRpcs(page, { "sessions.rewind_points": { points: POINTS } });
 		const dialog = await openEdit(page, "second question");
-		await expect(dialog.getByRole("button", { name: "Edit message", exact: true })).toBeInViewport();
-		await expect(dialog.getByRole("radio", { name: /^Code only/ })).toBeInViewport();
+		await expect(dialog.getByRole("button", { name: "Edit the message", exact: true })).toBeInViewport();
+		await expect(dialog.getByRole("radio", { name: /^Files only/ })).toBeInViewport();
 		expect(pageErrors).toEqual([]);
 	});
 });

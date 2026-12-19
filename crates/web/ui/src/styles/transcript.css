@@ -412,7 +412,7 @@
     line-height: 16px;
   }
 
-  .voice-note-phase { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+  .voice-note-phase { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; }
 
   .msg.voice-transcribing {
     align-self: flex-end;

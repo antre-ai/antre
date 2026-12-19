@@ -38,7 +38,7 @@ test.describe("Title of the session", () => {
 		const title = page.getByRole("button", { name: `Session actions: ${LONG_NAME}`, exact: true });
 		await expect(title).toHaveText(LONG_NAME);
 		await title.click();
-		await expect(page.getByRole("menuitem").last()).toHaveText("Delete session");
+		await expect(page.getByRole("menuitem").last()).toHaveText("Delete the session");
 		await page.keyboard.press("Escape");
 		await sendRpcFromPage(page, "sessions.delete", { key, force: true });
 		expect(pageErrors).toEqual([]);
@@ -59,7 +59,7 @@ test.describe("Title of the session", () => {
 		await page.getByRole("button", { name: /^Actions de la session/ }).click();
 		await page.getByRole("menuitem", { name: "Supprimer la session", exact: true }).click();
 		const question = page.getByRole("alertdialog", {
-			name: `Supprimer «\u00a0${LONG_NAME}\u00a0»\u00a0?`,
+			name: `Supprimer la session «\u00a0${LONG_NAME}\u00a0»\u00a0?`,
 			exact: true,
 		});
 		await expect(question).toContainText("12 messages");
@@ -80,7 +80,7 @@ test.describe("Title of the session", () => {
 		const key = await page.evaluate(() => window.__antre_stores.sessionStore.activeSessionKey.value);
 
 		await page.getByRole("button", { name: /^Session actions: / }).click();
-		await page.getByRole("menuitem", { name: "Rename session", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Rename the session", exact: true }).click();
 		const field = page.locator("#sessionNameMount").getByRole("textbox", { name: "Session name", exact: true });
 		await field.fill("Budget of January");
 		await field.press("Enter");
@@ -104,8 +104,8 @@ test.describe("Title of the session", () => {
 
 		const openQuestion = async () => {
 			await page.getByRole("button", { name: /^Actions de la session/ }).click();
-			await page.getByRole("menuitem", { name: "Effacer les messages", exact: true }).click();
-			return page.getByRole("alertdialog", { name: /^Effacer les messages de «/ });
+			await page.getByRole("menuitem", { name: "Effacer la conversation", exact: true }).click();
+			return page.getByRole("alertdialog", { name: /^Effacer la conversation de «/ });
 		};
 		const question = await openQuestion();
 		await expect(question).toContainText("12 messages");
@@ -113,7 +113,7 @@ test.describe("Title of the session", () => {
 		await expect(question).toHaveCount(0);
 		expect(params("chat.clear")).toEqual([]);
 
-		await (await openQuestion()).getByRole("button", { name: "Effacer les messages", exact: true }).click();
+		await (await openQuestion()).getByRole("button", { name: "Effacer la conversation", exact: true }).click();
 		await expect.poll(() => params("chat.clear")).toHaveLength(1);
 		expect(pageErrors).toEqual([]);
 	});
@@ -131,7 +131,7 @@ test.describe("Title of the session", () => {
 		const question = page.getByRole("alertdialog", { name: /and its uncommitted changes\?$/ });
 
 		await page.getByRole("button", { name: /^Session actions: / }).click();
-		await page.getByRole("menuitem", { name: "Delete session", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Delete the session", exact: true }).click();
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		expect(params("sessions.delete")).toEqual([{ key }]);
 
@@ -143,8 +143,8 @@ test.describe("Title of the session", () => {
 		await toast("Deleted")
 			.getByRole("button", { name: /^Dismiss/ })
 			.click();
-		await toast("was not deleted").getByRole("button", { name: "Delete session", exact: true }).click();
-		await question.getByRole("button", { name: "Delete session", exact: true }).click();
+		await toast("was not deleted").getByRole("button", { name: "Delete the session", exact: true }).click();
+		await question.getByRole("button", { name: "Delete the session", exact: true }).click();
 		await expect.poll(() => params("sessions.delete")).toEqual([{ key }, { key }, { key, force: true }]);
 		expect(pageErrors).toEqual([]);
 	});
@@ -154,7 +154,7 @@ test.describe("Title of the session", () => {
 		const key = await openNamedSession(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.getByRole("button", { name: /^Session actions: / }).click();
-		await page.getByRole("menuitem", { name: "Rename session", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Rename the session", exact: true }).click();
 		const field = page.locator("#sessionNameMount").getByRole("textbox", { name: "Session name", exact: true });
 		await expect(field).toBeFocused();
 		await expect(page.locator("#sessionNameMount").getByRole("button")).toHaveCount(0);

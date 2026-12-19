@@ -76,7 +76,7 @@ test.describe("Compaction divider", () => {
 		const divider = page.getByTestId("compaction-divider");
 		await expect(divider).toHaveCount(1);
 		await expect(divider.getByText("Context compacted here", { exact: true })).toBeVisible();
-		await expect(divider.getByText("2 messages summarised", { exact: true })).toBeVisible();
+		await expect(divider.getByText("2 messages summarized", { exact: true })).toBeVisible();
 		await expect(divider).toHaveAttribute("data-history-index", "2");
 
 		await expect(page.getByText("the first question", { exact: true })).toBeVisible();

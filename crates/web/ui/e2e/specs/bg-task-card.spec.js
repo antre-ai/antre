@@ -122,9 +122,9 @@ test.describe("Background command cards", () => {
 		});
 		const card = page.getByTestId("bg-task-card");
 		await expect(card).toHaveAttribute("data-outcome", "completed");
-		await expect(card.getByText("Finished", { exact: true })).toBeVisible();
+		await expect(card.getByText("Done", { exact: true })).toBeVisible();
 		await expect(card.getByText("1m 5s", { exact: true })).toBeVisible();
-		await expect(card.getByText("It printed nothing.", { exact: true })).toBeVisible();
+		await expect(card.getByText("No output.", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -141,7 +141,7 @@ test.describe("Background command cards", () => {
 			},
 		});
 		const card = page.getByTestId("bg-task-card");
-		await card.getByRole("button", { name: "Show in tasks", exact: true }).click();
+		await card.getByRole("button", { name: "Show in the tasks", exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
 		await expect(dialog.getByTestId("shell-task-output")).toContainText("running 4 tests");
 		expect(await rpcCalls(page, "shell_tasks.output")).toEqual([{ id: "sh-e2ecard", since: 0 }]);
@@ -190,7 +190,7 @@ test.describe("Background command cards", () => {
 			arguments: { command: "cargo build" },
 		});
 		const card = page.locator("#tool-run-fg-fg1");
-		const send = card.getByRole("button", { name: "Send to background", exact: true });
+		const send = card.getByRole("button", { name: "Move to the background", exact: true });
 		await expect(send).toBeVisible();
 		await mockRpcs(page, { "shell_tasks.background": { ok: true } });
 		await send.click();

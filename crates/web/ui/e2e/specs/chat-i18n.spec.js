@@ -95,7 +95,7 @@ test.describe("Chat strings follow the locale", () => {
 				result: { stdout: id, stderr: "", exit_code: 0 },
 			});
 		}
-		await expect(page.getByTestId("tool-group-toggle")).toHaveText("Exécuté 2 commandes");
+		await expect(page.getByTestId("tool-group-toggle")).toHaveText("2 commandes exécutées");
 		await page.getByTestId("tool-group-toggle").click();
 		const frenchCall = page.locator("#tool-run-fr-fr1").getByTestId("tool-toggle");
 		await expect(frenchCall).toHaveText(/^Exécuter/);
@@ -128,16 +128,25 @@ test.describe("Chat strings follow the locale", () => {
 		const unlock = { operation: "call_service", service_domain: "lock", service: "unlock", entity_id: "lock.door" };
 		const add = { action: "add", job: { name: "backup" } };
 		const calls = [
-			["en", "mcp_remove", server, "Remove an MCP server", "github"],
+			["en", "mcp_remove", server, "Delete an MCP server", "github"],
 			["en", "home_assistant", unlock, "Call a Home Assistant service", "lock.unlock lock.door"],
-			["en", "session_state", { operation: "delete", key: "draft" }, "Delete a session note", "draft"],
-			["en", "cron", add, "Schedule a job", "backup"],
+			["en", "session_state", { operation: "delete", key: "draft" }, "Delete a note of the session", "draft"],
+			["en", "cron", add, "Create a cron job", "backup"],
 			// An action without words shows the name of the tool, and the action.
 			["en", "cron", { action: "pause", id: "j1" }, "cron", "pause"],
 			["fr", "mcp_remove", server, "Supprimer un serveur MCP", "github"],
 			["fr", "home_assistant", unlock, "Appeler un service Home Assistant", "lock.unlock lock.door"],
-			["fr", "cron", add, "Planifier une tâche", "backup"],
+			["fr", "cron", add, "Créer une tâche planifiée", "backup"],
 			["fr", "voice_call", { action: "end_call" }, "Raccrocher"],
+			["en", "browser", { action: "back" }, "Go back one page"],
+			[
+				"fr",
+				"browser",
+				{ action: "navigate", url: "https://example.com" },
+				"Ouvrir une page web",
+				"https://example.com",
+			],
+			["fr", "web_search", { query: "météo" }, "Rechercher sur le web", "météo"],
 		];
 		for (const [index, [locale, toolName, args, verb, target]] of calls.entries()) {
 			await setLocale(page, locale);
@@ -176,7 +185,7 @@ test.describe("Chat strings follow the locale", () => {
 			retryAfterMs: 30_000,
 		});
 		await expect(page.getByTestId("working-status")).toHaveText(
-			/^Limite de débit atteinte chez le fournisseur · nouvel essai dans \d+\s?s$/,
+			/^Trop de requêtes pour le fournisseur · nouvel essai dans \d+\s?s$/,
 		);
 		await chatEvent(page, { state: "aborted", runId: "run-fr-retry" });
 		expect(pageErrors).toEqual([]);
@@ -205,9 +214,9 @@ test.describe("Chat strings follow the locale", () => {
 		await page.locator("#chatInput").press("Enter");
 		const queued = page.locator("#queuedMessages [data-queued-seq]");
 		await expect(queued.locator(".queued-label")).toHaveText("Suivant");
-		await expect(queued.getByRole("button", { name: "Transmettre", exact: true })).toBeVisible();
+		await expect(queued.getByRole("button", { name: "Envoyer maintenant", exact: true })).toBeVisible();
 		await expect(queued.getByRole("button", { name: "Arrêter et envoyer", exact: true })).toBeVisible();
-		await expect(queued.getByRole("button", { name: "Retirer de la file", exact: true })).toBeVisible();
+		await expect(queued.getByRole("button", { name: "Retirer de la file d’attente", exact: true })).toBeVisible();
 		await page.locator("#chatInput").fill("encore un");
 		await expect(page.getByRole("group", { name: "Envoyer pendant la réponse", exact: true })).toHaveCount(0);
 
@@ -228,13 +237,13 @@ test.describe("Chat strings follow the locale", () => {
 				totalChars: 38,
 			},
 		});
-		await page.getByRole("button", { name: "Actions de la session", exact: true }).click();
-		await page.getByRole("menuitem", { name: "Contexte LLM complet", exact: true }).click();
-		const dialog = page.getByRole("dialog", { name: "Contexte LLM complet", exact: true });
-		for (const role of ["système", "utilisateur", "assistant"]) {
+		await page.getByRole("button", { name: /^Actions de la session\s: / }).click();
+		await page.getByRole("menuitem", { name: "Contexte complet", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Contexte complet", exact: true });
+		for (const role of ["Système", "Utilisateur", "Assistant"]) {
 			await expect(dialog.getByText(role, { exact: true }).first()).toBeVisible();
 		}
-		await expect(dialog.getByText("system", { exact: true })).toHaveCount(0);
+		await expect(dialog.getByText("System", { exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

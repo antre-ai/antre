@@ -63,17 +63,17 @@ test("the welcome card and chat menus follow the interface language", async ({ p
 		await expect(card).toBeVisible();
 		await expect(card.getByRole("heading")).toContainText("Bonjour");
 		await expect(card).toContainText("Comment puis-je vous aider ?");
-		await expect(card.getByText("Naviguez sur le web et récupérez du contenu", { exact: true })).toBeVisible();
+		await expect(card.getByText("Naviguez sur le web et lisez ses pages", { exact: true })).toBeVisible();
 		await expect(card.getByRole("button", { name: "Créer un agent", exact: true })).toBeVisible();
-		await page.getByRole("combobox", { name: "Sélectionner un modèle ou un agent ACP", exact: true }).click();
-		const search = page.getByPlaceholder("Rechercher un modèle ou un agent ACP…", { exact: true });
+		await page.getByRole("combobox", { name: "Choisir un modèle ou un agent de code", exact: true }).click();
+		const search = page.getByPlaceholder("Rechercher un modèle, un agent de code…", { exact: true });
 		await expect(search).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(search).toHaveCount(0);
 
 		await page.getByRole("button", { name: /^Actions de la session : / }).click();
-		await page.getByRole("menuitem", { name: "Contexte de débogage", exact: true }).click();
-		await expect(page.getByRole("dialog", { name: "Contexte de débogage", exact: true })).toBeVisible();
+		await page.getByRole("menuitem", { name: "Détail du contexte", exact: true }).click();
+		await expect(page.getByRole("dialog", { name: "Détail du contexte", exact: true })).toBeVisible();
 	} finally {
 		await setLocale(page, "en");
 	}

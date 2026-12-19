@@ -40,7 +40,7 @@ test.describe("Node selector", () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		const rpc = await openChat(page);
 		await expect.poll(() => rpc.params("node.list").length).toBeGreaterThan(0);
-		await expect(page.getByRole("combobox", { name: "Session node", exact: true })).toBeHidden();
+		await expect(page.getByRole("combobox", { name: "Node of the session", exact: true })).toBeHidden();
 
 		await page.getByRole("button", { name: /^Session actions: / }).click();
 		await expect(page.getByRole("menuitemradio", { name: /^Local/ })).toHaveAttribute("aria-checked", "true");
@@ -53,7 +53,7 @@ test.describe("Node selector", () => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openChat(page);
 
-		const picker = page.getByRole("combobox", { name: "Session node", exact: true });
+		const picker = page.getByRole("combobox", { name: "Node of the session", exact: true });
 		await expect(picker).toBeVisible();
 
 		await picker.click();
@@ -68,15 +68,15 @@ test.describe("Node selector", () => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openChat(page, []);
 		await expect.poll(() => rpc.params("node.list").length).toBeGreaterThan(0);
-		await expect(page.getByRole("button", { name: "Session actions", exact: true })).toBeVisible();
-		await expect(page.getByRole("combobox", { name: "Session node", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: /^Session actions: / })).toBeVisible();
+		await expect(page.getByRole("combobox", { name: "Node of the session", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
 	test("the picker shows Local until a node is chosen", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openChat(page);
-		const picker = page.getByRole("combobox", { name: "Session node", exact: true });
+		const picker = page.getByRole("combobox", { name: "Node of the session", exact: true });
 		await expect(picker).toHaveText("Local");
 		await picker.click();
 		await expect(page.getByRole("option", { name: /^Local/ })).toHaveAttribute("aria-selected", "true");
@@ -91,7 +91,7 @@ test.describe("Node selector", () => {
 			session.node_id = "ssh:deploy@box";
 			session.dataVersion.value++;
 		});
-		const picker = page.getByRole("combobox", { name: "Session node", exact: true });
+		const picker = page.getByRole("combobox", { name: "Node of the session", exact: true });
 		await expect(picker).toHaveText("SSH: deploy@box");
 		await picker.click();
 		await expect(page.getByRole("option", { name: "Local", exact: true })).toBeVisible();

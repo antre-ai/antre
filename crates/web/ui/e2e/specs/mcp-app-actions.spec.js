@@ -169,7 +169,7 @@ test.describe("MCP App view actions", () => {
 		const pageErrors = watchPageErrors(page);
 		const view = await showView(page, server);
 		const out = view.locator("#out");
-		const cards = page.getByRole("region", { name: "Command approval", exact: true });
+		const cards = page.getByRole("region", { name: "Command to approve", exact: true });
 
 		await view.getByRole("button", { name: "Call tool" }).click();
 		const card = cards.first();
@@ -198,14 +198,14 @@ test.describe("MCP App view actions", () => {
 		const out = view.locator("#out");
 
 		await view.getByRole("button", { name: "Open link", exact: true }).click();
-		const dialog = page.getByRole("dialog", { name: "Open link" });
+		const dialog = page.getByRole("dialog", { name: "Open the link?" });
 		await expect(dialog.getByTestId("app-link-url")).toHaveText("https://example.com/docs?q=1");
 		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(out).toContainText("ui/open-link error -32000 the user cancelled");
 		expect(await page.evaluate(() => window.__opened)).toEqual([]);
 
 		await view.getByRole("button", { name: "Open link", exact: true }).click();
-		await page.getByRole("dialog", { name: "Open link" }).getByRole("button", { name: "Open link" }).click();
+		await page.getByRole("dialog", { name: "Open the link?" }).getByRole("button", { name: "Open the link" }).click();
 		await expect(out).toContainText("ui/open-link ok {}");
 		expect(await page.evaluate(() => window.__opened)).toEqual([
 			{ url: "https://example.com/docs?q=1", target: "_blank", features: "noopener,noreferrer" },
@@ -213,7 +213,7 @@ test.describe("MCP App view actions", () => {
 
 		await view.getByRole("button", { name: "Open bad link" }).click();
 		await expect(out).toContainText("ui/open-link error -32602");
-		await expect(page.getByRole("dialog", { name: "Open link" })).toHaveCount(0);
+		await expect(page.getByRole("dialog", { name: "Open the link?" })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

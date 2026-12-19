@@ -76,7 +76,9 @@ test.describe("model picker catalog details", () => {
 		);
 
 		await page.locator("#modelComboBtn").click();
-		const items = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true }).getByRole("option");
+		const items = page
+			.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true })
+			.getByRole("option");
 		await expect(items).toHaveCount(4);
 
 		const glm = items.filter({ hasText: "GLM 4.6 Air" });

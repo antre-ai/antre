@@ -140,7 +140,7 @@ test.describe("Chat transcript components", () => {
 	test("status notices are removed by id, not by position", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await expectRpcOk(page, "system-event", { event: "sandbox.image.provision", payload: { phase: "start" } });
-		await expect(page.getByText("Provisioning sandbox packages…", { exact: true })).toBeVisible();
+		await expect(page.getByText("Installing the packages of the sandbox…", { exact: true })).toBeVisible();
 		// Something else lands after the status notice before its phase ends.
 		await chatEvent(page, {
 			state: "final",
@@ -151,8 +151,8 @@ test.describe("Chat transcript components", () => {
 			provider: "test-provider",
 		});
 		await expectRpcOk(page, "system-event", { event: "sandbox.image.provision", payload: { phase: "done" } });
-		await expect(page.getByText("Provisioning sandbox packages…", { exact: true })).toHaveCount(0);
-		await expect(page.getByText("Sandbox packages provisioned", { exact: true })).toBeVisible();
+		await expect(page.getByText("Installing the packages of the sandbox…", { exact: true })).toHaveCount(0);
+		await expect(page.getByText("Packages of the sandbox installed", { exact: true })).toBeVisible();
 		await expect(page.locator("#messages .msg.assistant").filter({ hasText: "unrelated reply" })).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
@@ -262,7 +262,7 @@ test.describe("Chat transcript components", () => {
 				expect.stringContaining("an old answer"),
 				expect.stringContaining("a new question"),
 				"tool",
-				expect.stringContaining("Provisioning sandbox packages"),
+				expect.stringContaining("Installing the packages of the sandbox"),
 			]);
 			await expect(page.locator("#thinkingIndicator")).toContainText("Nearly there");
 			await chatEvent(page, { state: "aborted", runId });
@@ -356,7 +356,7 @@ test.describe("Chat transcript components", () => {
 			await refreshed(page);
 			await chatEvent(page, { state: "delta", runId, text: " of a lighthouse." });
 			await expect.poll(() => thread(page)).toEqual(["Once upon a time there was a keeper of a lighthouse."]);
-			await expect(page.getByRole("button", { name: "Stop generation", exact: true })).toBeVisible();
+			await expect(page.getByRole("button", { name: "Stop the reply", exact: true })).toBeVisible();
 			await chatEvent(page, { state: "aborted", runId });
 			await expect(page.getByTestId("working-status")).toHaveCount(0);
 			expect(pageErrors).toEqual([]);

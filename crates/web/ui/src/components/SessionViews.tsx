@@ -114,6 +114,6 @@ export function SessionViewEmpty({ view }: { view: Exclude<SessionListView, "ses
 	const { t } = useTranslation("sessions");
 	const query = archivedQuery.value.trim();
 	let text = t("views.noCron");
-	if (view === "archived") text = query ? t("views.noArchivedMatch") : t("views.noArchived");
+	if (view === "archived") text = query ? t("views.noArchivedMatch", { query }) : t("views.noArchived");
 	return <EmptyState compact title={text} />;
 }

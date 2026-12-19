@@ -34,9 +34,9 @@ test.describe("Chat keyboard shortcuts", () => {
 		await expect(dialog.getByText("New session", { exact: true })).toBeVisible();
 		await expect(dialog.getByText("Copy the last reply", { exact: true })).toBeVisible();
 		await expect(
-			dialog.getByText("Steer the running reply (or with the next queued message)", { exact: true }),
+			dialog.getByText("Send now, without stopping the reply (or send the next queued message)", { exact: true }),
 		).toBeVisible();
-		await expect(dialog.getByText("Stop the reply and send now", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("Stop the reply and send", { exact: true })).toBeVisible();
 		await expect(dialog.getByText("Edit an earlier message (empty message box)", { exact: true })).toBeVisible();
 		// A Mac writes keys pressed together as symbols, the others join them with "+"; a sequence says "then".
 		const onMac = process.platform === "darwin";

@@ -35,7 +35,7 @@ test.describe("Chat abort", () => {
 		await expect(stopBtn).toBeVisible();
 		await expect(stopBtn).toHaveAttribute("data-mode", "stop");
 		await expect(stopBtn).toHaveAttribute("data-stop-session-key", "main");
-		await expect(stopBtn).toHaveAttribute("title", "Stop generation");
+		await expect(stopBtn).toHaveAttribute("title", "Stop the reply");
 		await expect(stopBtn.locator(".icon-stop")).toHaveCount(1);
 		await expect(thinkingIndicator.getByRole("button")).toHaveCount(0);
 

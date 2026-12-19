@@ -115,14 +115,17 @@ function memorySource(source: string | undefined): string {
 	return source || t("common:labels.unknown");
 }
 
+/** "1,234 characters" */
+export function charsText(count: number): string {
+	return t("chat:ctx.chars", { count, shown: formatNumber(count) });
+}
+
 export function promptMemorySummary(memory: PromptMemoryData | null | undefined): string {
 	if (!memory) return t("chat:ctx.memoryUnavailable");
 	return [
 		memoryMode(memory.mode),
 		memory.snapshotActive ? t("chat:ctx.snapshotActive") : "",
-		memory.present
-			? t("chat:context.charsCount", { count: formatNumber(Number(memory.chars || 0)) })
-			: t("chat:ctx.memoryEmpty"),
+		memory.present ? charsText(Number(memory.chars || 0)) : t("chat:ctx.memoryEmpty"),
 	]
 		.filter(Boolean)
 		.join(" · ");
@@ -174,10 +177,10 @@ function SessionPart({ data }: PartProps): VNode {
 					{ label: t("chat:ctx.row.messages"), value: formatNumber(messageCount || 0) },
 					{ label: t("chat:ctx.row.model"), value: model || t("chat:ctx.default"), mono: true },
 					provider && { label: t("chat:ctx.row.provider"), value: provider, mono: true },
-					label && { label: t("chat:ctx.row.label"), value: label },
+					label && { label: t("chat:ctx.row.name"), value: label },
 					{
 						label: t("chat:ctx.toolSupport"),
-						value: data.supportsTools === false ? t("common:status.disabled") : t("chat:ctx.enabled"),
+						value: yesNo(data.supportsTools !== false),
 					},
 				])}
 			/>
@@ -204,7 +207,7 @@ function ProjectPart({ data }: PartProps): VNode {
 						directory && { label: t("chat:ctx.row.directory"), value: directory, mono: true },
 						systemPrompt && {
 							label: t("chat:ctx.systemPrompt"),
-							value: t("chat:ctx.chars", { count: systemPrompt.length }),
+							value: charsText(systemPrompt.length),
 						},
 					])}
 				/>

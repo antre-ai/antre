@@ -28,7 +28,7 @@ test.describe("Files pane", () => {
 			await page.setViewportSize({ width, height: 800 });
 			await openPaneFromMenu(page, "Files");
 			await expect(dock(page).getByText("This session has no project", { exact: true })).toBeVisible();
-			await dock(page).getByRole("button", { name: "Pick a project", exact: true }).click();
+			await dock(page).getByRole("button", { name: "Choose a project", exact: true }).click();
 
 			// The list of the toolbar; on a phone the dock leaves it the screen.
 			await page.getByText("E2E panes", { exact: true }).click();
@@ -51,8 +51,8 @@ test.describe("Files pane", () => {
 		await page.setViewportSize({ width: 390, height: 800 });
 		await openPaneFromMenu(page, "Files");
 		await dock(page).getByRole("button", { name: "Actions for README.md", exact: true }).click();
-		await expect(page.getByRole("menuitem")).toHaveText(["Mention in chat", "Copy path"]);
-		await page.getByRole("menuitem", { name: "Mention in chat", exact: true }).click();
+		await expect(page.getByRole("menuitem")).toHaveText(["Mention in the message", "Copy the path"]);
+		await page.getByRole("menuitem", { name: "Mention in the message", exact: true }).click();
 		await expect(dock(page)).toHaveCount(0);
 		await expect(page.locator("#chatInput")).toHaveValue("@README.md");
 		await page.locator("#chatInput").fill("");
@@ -78,7 +78,7 @@ test.describe("Files pane", () => {
 		await expect(viewer.getByTestId("file-source").locator("span[style]").first()).toBeVisible();
 
 		await tree.getByRole("button", { name: "README.md", exact: true }).click({ button: "right" });
-		await page.getByRole("menuitem", { name: "Mention in chat", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Mention in the message", exact: true }).click();
 		await expect(page.locator("#chatInput")).toHaveValue("@README.md");
 		await page.locator("#chatInput").fill("");
 		expect(pageErrors).toEqual([]);
@@ -90,7 +90,7 @@ test.describe("Files pane", () => {
 		const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
 		const folder = tree.getByRole("button", { name: "src", exact: true });
 		const file = tree.getByRole("button", { name: "main.rs", exact: true });
-		const close = page.getByTestId("file-viewer").getByRole("button", { name: "Close file", exact: true });
+		const close = page.getByTestId("file-viewer").getByRole("button", { name: "Close the file", exact: true });
 		await folder.click();
 		await file.click();
 		await close.press("Enter");
@@ -162,7 +162,7 @@ test.describe("Files pane", () => {
 
 		// Any file downloads, a page included, as opaque bytes.
 		await tree.getByRole("button", { name: "page.html", exact: true }).click();
-		const download = viewer.getByRole("link", { name: "Download", exact: true });
+		const download = viewer.getByRole("link", { name: "Download the file", exact: true });
 		await expect(download).toHaveAttribute("download", "page.html");
 		const href = await download.getAttribute("href");
 		const served = await page.evaluate(async (url) => {

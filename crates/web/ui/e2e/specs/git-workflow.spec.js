@@ -168,8 +168,8 @@ test.describe("Session git workflow", () => {
 
 		await unstaged.getByRole("button", { name: "Modified long.txt", exact: true }).click();
 		const diff = page.getByTestId("git-diff");
-		await expect(diff.getByRole("button", { name: /^Stage the hunk at line/ })).toHaveCount(2);
-		await diff.getByRole("button", { name: /^Stage the hunk at line 2\d/ }).click();
+		await expect(diff.getByRole("button", { name: /^Stage the block at line/ })).toHaveCount(2);
+		await diff.getByRole("button", { name: /^Stage the block at line 2\d/ }).click();
 		await expect(staged.getByRole("button", { name: "Modified long.txt", exact: true })).toBeVisible();
 		expect(git(project.directory, "diff", "--cached", "--", "long.txt")).toContain("+line 28 edited");
 		expect(git(project.directory, "diff", "--cached", "--", "long.txt")).not.toContain("+line 2 edited");
@@ -200,7 +200,7 @@ test.describe("Session git workflow", () => {
 		await expect(unstaged.getByRole("button", { name: "Stage b.txt", exact: true })).toBeFocused();
 
 		await unstaged.getByRole("button", { name: "Modified long.txt", exact: true }).click();
-		const hunks = page.getByTestId("git-diff").getByRole("button", { name: /^Stage the hunk at line/ });
+		const hunks = page.getByTestId("git-diff").getByRole("button", { name: /^Stage the block at line/ });
 		await hunks.first().press("Enter");
 		await expect(hunks).toHaveCount(1);
 		await expect(hunks).toBeFocused();
@@ -222,7 +222,7 @@ test.describe("Session git workflow", () => {
 		await dock(page).getByRole("button", { name: "Modified code.js", exact: true }).click();
 		const title = page.getByTestId("git-diff").getByText(/^@@ .*long_name_/);
 		await expect(title).toBeVisible();
-		await expect(dock(page).getByRole("button", { name: /^Stage the hunk at line/ })).toBeInViewport({ ratio: 1 });
+		await expect(dock(page).getByRole("button", { name: /^Stage the block at line/ })).toBeInViewport({ ratio: 1 });
 	});
 
 	test("shows the content of a new file as added lines", async ({ page }) => {
@@ -300,7 +300,7 @@ test.describe("Session git workflow", () => {
 
 		await git.getByRole("button", { name: "Stage notes.md", exact: true }).click();
 		await expect(main).toHaveText(["Commit"]);
-		await expect(commitButton).toHaveAccessibleDescription("Write a commit message first");
+		await expect(commitButton).toHaveAccessibleDescription("Enter a commit message first");
 		await git.getByRole("textbox", { name: "Commit message", exact: true }).fill("docs: change the notes");
 		await commitButton.click();
 
@@ -485,7 +485,7 @@ test.describe("Session git workflow", () => {
 		expect(git(origin, "branch", "--list", "antre/e2e").trim()).toBe("");
 
 		await dock(page).getByRole("button", { name: "Push", exact: true }).click();
-		await expect(page.getByText("Pushed antre/e2e", { exact: true })).toBeVisible();
+		await expect(page.getByText("antre/e2e pushed", { exact: true })).toBeVisible();
 		expect(git(origin, "rev-parse", "antre/e2e").trim()).toBe(git(project.directory, "rev-parse", "HEAD").trim());
 		await expect(dock(page).getByText("Up to date", { exact: true })).toBeVisible();
 		expect(git(origin, "rev-parse", "main").trim()).not.toBe(git(project.directory, "rev-parse", "HEAD").trim());
@@ -525,7 +525,7 @@ test.describe("Session git workflow", () => {
 		await openChat(page);
 		await openGit(page);
 		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
-		await expect(panel.getByText(/no GitHub 'origin' remote/)).toBeVisible();
+		await expect(panel.getByText(/no GitHub remote named “origin”/)).toBeVisible();
 
 		await answerRpc(page, "git.pr", {
 			pr: {
@@ -554,7 +554,7 @@ test.describe("Session git workflow", () => {
 			"https://github.com/o/r/pull/42",
 		);
 		await expect(panel.getByRole("list", { name: "Checks", exact: true }).getByRole("listitem")).toHaveCount(2);
-		const chip = page.getByRole("button", { name: "Git: antre/e2e · #42 Open · checks failed", exact: true });
+		const chip = page.getByRole("button", { name: "Git: antre/e2e · #42 Open · Checks failed", exact: true });
 		await expect(chip).toBeVisible();
 		// The pane leaves little room in the header: the branch is cut, the pull request is not.
 		const cut = await chip.getByText("#42", { exact: true }).evaluate((badge) => {
@@ -719,7 +719,7 @@ test.describe("Session git workflow", () => {
 		const panel = dock(page).getByRole("region", { name: "Pull request", exact: true });
 
 		await expect(panel.getByRole("alert")).toHaveText(
-			"This pull request has conflicts with main. Turn on Auto-fix, or ask the agent to solve them.",
+			"This pull request has conflicts with main. Turn on Auto-fix, or ask the agent to resolve them.",
 		);
 		const comments = panel.getByRole("list", { name: "Review comments", exact: true });
 		await expect(comments.getByRole("listitem")).toHaveCount(2);
@@ -763,9 +763,9 @@ test.describe("Session git workflow", () => {
 		await expect(dock(page).getByText("Worktree", { exact: true })).toBeVisible();
 
 		await dock(page).getByRole("button", { name: "Worktree actions", exact: true }).click();
-		await page.getByRole("menuitem", { name: "Discard the worktree and its branch", exact: true }).click();
-		await page.getByRole("button", { name: "Discard", exact: true }).click();
-		await expect(page.getByText("Worktree and branch discarded", { exact: true })).toBeVisible();
+		await page.getByRole("menuitem", { name: "Delete the worktree and its branch", exact: true }).click();
+		await page.getByRole("button", { name: "Delete both", exact: true }).click();
+		await expect(page.getByText("Worktree and branch deleted", { exact: true })).toBeVisible();
 		expect(fs.existsSync(worktree)).toBe(false);
 		expect(git(project.directory, "branch", "--list", "antre/main").trim()).toBe("");
 		await expect(dock(page).getByText(/This is a shared branch/)).toBeVisible();

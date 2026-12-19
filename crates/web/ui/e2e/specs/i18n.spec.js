@@ -49,8 +49,8 @@ test.describe("i18n", () => {
 		expect(translated.greeting).toBe("Hello, Sam!");
 		// Default locale should be English (or start with "en").
 		expect(translated.locale).toMatch(/^en/);
-		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Select model or ACP agent");
-		await expectTitleMenuItem(page, "Share snapshot");
+		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Choose a model or a coding agent");
+		await expectTitleMenuItem(page, "Share a snapshot");
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -229,7 +229,7 @@ test.describe("i18n", () => {
 
 	test("French model and session controls update when switching locales", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
-		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Select model or ACP agent");
+		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Choose a model or a coding agent");
 		await expectTitleMenuItem(page, "Save as Markdown");
 
 		await page.evaluate(async () => {
@@ -240,11 +240,8 @@ test.describe("i18n", () => {
 			await i18n.setLocale("fr");
 		});
 		await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-		await expect(page.locator("#modelComboBtn")).toHaveAttribute(
-			"aria-label",
-			"Sélectionner un modèle ou un agent ACP",
-		);
-		await expectTitleMenuItem(page, "Enregistrer au format Markdown", /^Actions de la session : /);
+		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Choisir un modèle ou un agent de code");
+		await expectTitleMenuItem(page, "Enregistrer en Markdown", /^Actions de la session : /);
 
 		await page.evaluate(async () => {
 			const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
@@ -253,7 +250,7 @@ test.describe("i18n", () => {
 			const i18n = await import(`${prefix}js/i18n.js`);
 			await i18n.setLocale("en");
 		});
-		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Select model or ACP agent");
+		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Choose a model or a coding agent");
 		await expectTitleMenuItem(page, "Save as Markdown");
 		expect(pageErrors).toEqual([]);
 	});
@@ -286,7 +283,7 @@ test.describe("i18n", () => {
 		expect(translated.cancel).toBe("取消");
 		expect(translated.locale).toBe("zh-TW");
 
-		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "選擇模型或 ACP 助理");
+		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "選擇模型或程式代理");
 		await expectTitleMenuItem(page, "分享快照", /^工作階段操作：/);
 
 		await page.evaluate(async () => {
@@ -296,8 +293,8 @@ test.describe("i18n", () => {
 			const i18n = await import(`${prefix}js/i18n.js`);
 			await i18n.setLocale("en");
 		});
-		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Select model or ACP agent");
-		await expectTitleMenuItem(page, "Share snapshot");
+		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Choose a model or a coding agent");
+		await expectTitleMenuItem(page, "Share a snapshot");
 		expect(pageErrors).toEqual([]);
 	});
 

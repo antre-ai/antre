@@ -222,7 +222,7 @@ test.describe("Texts of the server in the language of the app", () => {
 			},
 		});
 		await expect(page.locator("#messages .msg.system-notice").last()).toHaveText(
-			"Sandbox désactivée. Les commandes s’exécutent maintenant directement sur l’hôte.",
+			"Bac à sable désactivé. Les commandes s’exécutent maintenant directement sur la machine qui héberge Antre.",
 		);
 
 		expect(pageErrors).toEqual([]);

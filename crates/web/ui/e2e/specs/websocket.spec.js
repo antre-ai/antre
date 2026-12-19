@@ -417,7 +417,7 @@ test.describe("WebSocket connection lifecycle", () => {
 		});
 
 		const footer = page.locator("#messages .msg.assistant").last().locator(".msg-model-footer");
-		await expect(footer.getByText("2 tok/s", { exact: true })).toBeVisible();
+		await expect(footer.getByText("2 tokens/s", { exact: true })).toBeVisible();
 
 		await expectRpcOk(page, "system-event", {
 			event: "chat",
@@ -435,7 +435,7 @@ test.describe("WebSocket connection lifecycle", () => {
 			},
 		});
 
-		const speed = footer.getByText("45 tok/s", { exact: true });
+		const speed = footer.getByText("45 tokens/s", { exact: true });
 		await expect(speed).toBeVisible();
 		const colours = await speed.evaluate((el) => [el, el.parentElement].map((node) => getComputedStyle(node).color));
 		expect(colours[0]).toBe(colours[1]);
@@ -464,7 +464,7 @@ test.describe("WebSocket connection lifecycle", () => {
 		var assistant = page.locator("#messages .msg.assistant").last();
 		await expect(assistant).toContainText("voice fallback should be available");
 		await expect(assistant.getByTestId("voice-warning")).toContainText("timeout");
-		await expect(assistant.getByRole("button", { name: "Voice it", exact: true })).toBeVisible();
+		await expect(assistant.getByRole("button", { name: "Read aloud", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -491,7 +491,7 @@ test.describe("WebSocket connection lifecycle", () => {
 
 		var assistant = page.locator("#messages .msg.assistant").last();
 		await expect(assistant).toContainText("try generating voice now");
-		var voiceBtn = assistant.getByRole("button", { name: "Voice it", exact: true });
+		var voiceBtn = assistant.getByRole("button", { name: "Read aloud", exact: true });
 		await expect(voiceBtn).toBeVisible();
 		await voiceBtn.click();
 		await expect(page.getByTestId("toast").getByText(/Voice generation failed for test/)).toBeVisible();
@@ -524,7 +524,7 @@ test.describe("WebSocket connection lifecycle", () => {
 		});
 
 		var assistant = page.locator("#messages .msg.assistant").last();
-		var voiceBtn = assistant.getByRole("button", { name: "Voice it", exact: true });
+		var voiceBtn = assistant.getByRole("button", { name: "Read aloud", exact: true });
 		await expect(voiceBtn).toBeVisible();
 		await voiceBtn.click();
 		await expect(assistant.getByTestId("voice-provider")).toHaveText("Voice by OpenAI TTS");
@@ -704,7 +704,7 @@ test.describe("WebSocket connection lifecycle", () => {
 		await expect(mapLink).toHaveCount(1);
 		await expect(mapLink).toHaveText("Tartine Bakery");
 		await expect(card.getByText("⭐4.7 - Open till 4PM", { exact: true })).toBeVisible();
-		await expect(mapLink).toHaveAttribute("title", 'Open "Tartine Bakery ⭐4.7 - Open till 4PM" in maps');
+		await expect(mapLink).toHaveAttribute("title", "Open “Tartine Bakery ⭐4.7 - Open till 4PM” in maps");
 		await expect(card.locator('a:has-text("Tartine Bakery")')).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
@@ -775,8 +775,8 @@ test.describe("WebSocket connection lifecycle", () => {
 		await expect(card.locator("img.map-service-icon")).toHaveCount(0);
 		await expect(card.locator('a:has-text("Sears Fine Food")')).toHaveCount(1);
 		await expect(card.locator('a:has-text("Surisan")')).toHaveCount(1);
-		await expect(card.locator('a[title="Open \\"Sears Fine Food\\" in maps"]')).toHaveCount(1);
-		await expect(card.locator('a[title="Open \\"Surisan\\" in maps"]')).toHaveCount(1);
+		await expect(card.locator('a[title="Open “Sears Fine Food” in maps"]')).toHaveCount(1);
+		await expect(card.locator('a[title="Open “Surisan” in maps"]')).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
 

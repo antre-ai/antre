@@ -60,11 +60,11 @@ test.describe("model picker sections", () => {
 		);
 
 		await page.locator("#modelComboBtn").click();
-		const list = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
+		const list = page.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true });
 		const headers = list.getByRole("group");
 		const items = list.locator("[data-value]");
 
-		await expect(headers.first()).toHaveAccessibleName(/^Starred/);
+		await expect(headers.first()).toHaveAccessibleName(/^Favorites/);
 		await expect(list.getByRole("group", { name: "anthropic, 2 models · 1 unavailable" })).toBeVisible();
 		// Starred models appear once, at the top; the 10-model section starts collapsed.
 		const openai = list.getByRole("group", { name: "openai, 10 models" }).getByRole("option").first();
@@ -77,7 +77,7 @@ test.describe("model picker sections", () => {
 		await expect(openai).toHaveText(/10 modelsunfolded$/);
 		await expect(items).toHaveCount(14);
 
-		const search = page.getByRole("combobox", { name: "Search models or ACP agents…", exact: true });
+		const search = page.getByRole("combobox", { name: "Search models or coding agents…", exact: true });
 		await search.fill("test 3");
 		await expect(items).toHaveCount(1);
 		await expect(items.first()).toHaveAttribute("data-value", "openai::gpt-test-3");

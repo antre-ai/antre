@@ -74,7 +74,7 @@ test.describe("Session list groups, pins and filters", () => {
 		await createGroup(page, "Work");
 
 		await sessionRow(page, key).click({ button: "right" });
-		await page.getByRole("menuitem", { name: "Move to group…", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Move to a group…", exact: true }).click();
 		await expect(page.getByRole("menuitemradio", { name: "No group", exact: true })).toBeChecked();
 		await page.getByRole("menuitemradio", { name: "Work", exact: true }).click();
 		await expect(rowIn(section(page, "Work"), key)).toBeVisible();
@@ -84,7 +84,7 @@ test.describe("Session list groups, pins and filters", () => {
 		await expect(rowIn(section(page, "Work"), key)).toBeVisible();
 
 		await section(page, "Work").getByRole("button", { name: "Actions for Work", exact: true }).click();
-		await page.getByRole("menuitem", { name: "Delete group", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Delete the group", exact: true }).click();
 		await expect(section(page, "Work")).toHaveCount(0);
 		await expect(sessionRow(page, key)).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -95,7 +95,7 @@ test.describe("Session list groups, pins and filters", () => {
 		await createSession(page);
 		const key = await activeSessionKey(page);
 		await sessionRow(page, key).click({ button: "right" });
-		await page.getByRole("menuitem", { name: "Move to group…", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Move to a group…", exact: true }).click();
 		await page.getByRole("menuitem", { name: "New group", exact: true }).click();
 		const input = page.getByRole("textbox", { name: "Group name", exact: true });
 		await input.fill("Later");

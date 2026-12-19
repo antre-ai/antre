@@ -97,7 +97,7 @@ test.describe("Terminal pane", () => {
 		await page.keyboard.type("echo for-the-agent\n");
 		await expect(terminal.locator(".xterm-rows")).toContainText("for-the-agent", { useInnerText: true });
 		await terminal.click({ button: "right" });
-		await page.getByRole("menuitem", { name: "Send output to chat", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Add the output to the message", exact: true }).click();
 		await expect(page.locator("#chatInput")).toHaveValue(/Output from my terminal[\s\S]*for-the-agent/);
 		await page.locator("#chatInput").fill("");
 	});
@@ -106,7 +106,11 @@ test.describe("Terminal pane", () => {
 		await openPaneFromMenu(page, "Terminal");
 		await expect(page.getByTestId("session-terminal").locator(".xterm-rows")).toBeVisible();
 		await dock(page).getByRole("button", { name: "Terminal actions", exact: true }).click();
-		await expect(page.getByRole("menuitem")).toHaveText(["Send output to chat", "Copy", "Clear"]);
+		await expect(page.getByRole("menuitem")).toHaveText([
+			"Add the output to the message",
+			"Copy",
+			"Clear the terminal",
+		]);
 	});
 
 	test("opens and closes extra terminals", async ({ page }) => {

@@ -9,7 +9,7 @@ messages while a reply runs.
 | Key | Where | Effect |
 |-----|-------|--------|
 | Enter | Composer | Send (Shift+Enter for a new line); while a reply runs, queue it until the reply ends |
-| Alt+Enter | While a reply runs | Steer the running reply with the message (empty composer: the next queued one) |
+| Alt+Enter | While a reply runs | Send the message now, without stopping the reply (empty composer: the next queued one) |
 | Cmd/Ctrl+Enter | While a reply runs | Stop the reply and send the message now (empty composer: the next queued one) |
 | Esc | Recording or transcribing a voice note | Discard the note and restore the message box ([Voice](voice.md#voice-notes-in-the-web-chat)) |
 | Esc | While a reply runs | Stop the reply |
@@ -219,7 +219,7 @@ MCP tools their arguments and result. Failed calls open themselves.
 Documents, screenshots and maps a tool returns stay visible.
 
 Consecutive calls are folded into one group line, open while they run.
-`task_list` calls are summarised as a checklist pinned under the
+`task_list` calls are summarized as a checklist pinned under the
 conversation while a task is still open.
 
 ## Chapters, next step and proposed sessions
@@ -317,11 +317,11 @@ there is text in the composer, a bar above it offers the three ways to send:
   its steps, as guidance, and keeps going. It shows in the conversation,
   marked *Sent during the reply*, once the model has read it. If the reply
   ends before that, the message goes back to the front of the queue and is
-  sent next. Only text can steer; a message with attachments waits.
+  sent next. Only text can be sent this way; a message with attachments waits.
 - **Stop and send** (Cmd/Ctrl+Enter): the reply stops and the message is
   answered now.
 
-Each queued message has the same Steer and Stop and send buttons, and can be
+Each queued message has the same **Send now** and **Stop and send** buttons, and can be
 edited (it goes back to the composer, ahead of any draft) or removed until it
 is sent. With an empty composer, Alt+Enter and Cmd/Ctrl+Enter act on the next
 queued message.

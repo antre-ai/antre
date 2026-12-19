@@ -93,8 +93,8 @@ test.describe("reasoning effort toggle", () => {
 		await expect(items.nth(2)).toHaveText("Low");
 		await expect(items.nth(3)).toHaveText("Medium");
 		await expect(items.nth(4)).toHaveText("High");
-		await expect(items.nth(5)).toHaveText("Extra High");
-		await expect(items.nth(6)).toHaveText("Max");
+		await expect(items.nth(5)).toHaveText("Extra high");
+		await expect(items.nth(6)).toHaveText("Maximum");
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -214,7 +214,9 @@ test.describe("reasoning effort toggle", () => {
 		const modelBtn = page.locator("#modelComboBtn");
 		await modelBtn.click();
 
-		const items = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true }).getByRole("option");
+		const items = page
+			.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true })
+			.getByRole("option");
 		// Only the base model should appear among the model entries, not the 3 reasoning variants.
 		await expect(items).toHaveCount(1);
 		await expect(items.first()).toContainText("Claude Opus 4.5");
@@ -317,7 +319,7 @@ test.describe("configured reasoning default", () => {
 
 	for (const [label, suffix] of [
 		["Off", ""],
-		["Extra High", "@reasoning-xhigh"],
+		["Extra high", "@reasoning-xhigh"],
 	]) {
 		test(`${label} is saved before sending and restored independently of new sessions`, async ({ page }) => {
 			const errors = watchPageErrors(page);
@@ -355,7 +357,7 @@ test.describe("configured reasoning default", () => {
 		await page.keyboard.press("Escape");
 		const modelButton = page.locator("#modelComboBtn");
 		await modelButton.click();
-		const choices = page.getByRole("listbox", { name: "Select model or ACP agent", exact: true });
+		const choices = page.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true });
 		await expect(choices).toBeVisible();
 		const plainModel = await choices.getByText("Plain Model", { exact: true }).elementHandle();
 
@@ -447,7 +449,7 @@ test.describe("configured reasoning default", () => {
 				await button.click();
 				await page
 					.getByRole("listbox", { name: "Reasoning effort", exact: true })
-					.getByText("Max", { exact: true })
+					.getByText("Maximum", { exact: true })
 					.click();
 			} else if (change === "authoritative refresh") {
 				// Even a refresh with the same model value must supersede the optimistic write.

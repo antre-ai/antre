@@ -117,7 +117,7 @@ function FileList({ sessionKey, files, staged, selected, onSelect }: FileListPro
 							<FileRow
 								selected={isSelected}
 								aria-pressed={isSelected}
-								title={file.origPath ? `${file.origPath} → ${file.path}` : undefined}
+								title={file.origPath ? t("renamedFrom", { path: file.origPath }) : undefined}
 								onClick={() => onSelect({ path: file.path, staged })}
 								actions={
 									<>

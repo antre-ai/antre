@@ -32,7 +32,7 @@ it. A loop ends on its own seven days after it started.
 
 In the web UI a **Loop** banner above the composer shows the prompt, the pace,
 the time to the next run (or "running now"), the number of runs, the agent's
-reason for its last delay, and a **Stop** button. `/loop stop` works too, in
+reason for its last delay, and a **Stop the loop** button. `/loop stop` works too, in
 the web UI and on channels (operator direct chats only). Deleting the session
 stops its loop.
 

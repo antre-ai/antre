@@ -14,6 +14,7 @@ import { sessionStore } from "../stores/session-store";
 import type { RpcResponse } from "../types";
 import { showToast } from "../ui";
 import { clearSessionHistoryCache } from "./session-history";
+import { sessionDisplayName } from "./session-label";
 
 const DELETE_UNDO_MS = 5000;
 
@@ -198,7 +199,7 @@ async function deletePending(key: string, nextKey: string, name: string, force =
 				},
 			},
 		});
-	} else showToast(failureReason(res, t("sessions:menu.deleteFailed")), "error");
+	} else showToast(failureReason(res, t("sessions:header.deleteFailed")), "error");
 	fetchSessions();
 }
 
@@ -215,7 +216,7 @@ export function deleteSessionWithUndo(key: string): void {
 	const next = neighbourKey(key);
 	setPendingDelete(key, true);
 	if (wasActive) switchSession(next);
-	const label = sessionStore.getByKey(key)?.label || t("sessions:menu.untitled");
+	const label = sessionDisplayName(sessionStore.getByKey(key) ?? { key });
 	showToast(t("sessions:menu.deleted", { name: label }), "info", {
 		durationMs: DELETE_UNDO_MS,
 		action: {

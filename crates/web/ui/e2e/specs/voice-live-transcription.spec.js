@@ -123,7 +123,7 @@ function chatSends(page) {
 }
 
 function composer(page) {
-	return page.getByRole("textbox", { name: "Chat input" });
+	return page.getByRole("textbox", { name: "Message box" });
 }
 
 /** The dictation button keeps one accessible name; its title tells the state. */
@@ -229,18 +229,22 @@ test.describe("Voice notes in the composer", () => {
 		const note = page.getByRole("group", { name: "Note vocale", exact: true });
 		const parts = [
 			note.getByRole("status"),
-			note.getByText("Joindre l’enregistrement", { exact: true }),
-			note.getByRole("button", { name: "Retirer l’enregistrement", exact: true }),
+			note.getByText("Joindre l’audio", { exact: true }),
+			note.getByRole("button", { name: "Abandonner l’audio", exact: true }),
 		];
 		await expect(parts[0]).toHaveText("Transcrit\u00a0: modifiez, puis envoyez", { useInnerText: true });
 		for (const part of parts) {
 			await expect(part).toBeInViewport({ ratio: 1 });
 			const lines = await part.evaluate((element) => {
+				// The text alone: the box of a label is taller than its line.
 				const range = document.createRange();
-				range.selectNodeContents(element);
-				return new Set(
-					[...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.bottom)),
-				).size;
+				const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+				const bottoms = new Set();
+				while (texts.nextNode()) {
+					range.selectNodeContents(texts.currentNode);
+					for (const rect of range.getClientRects()) if (rect.width > 0) bottoms.add(Math.round(rect.bottom));
+				}
+				return bottoms.size;
 			});
 			expect(lines).toBe(1);
 		}
