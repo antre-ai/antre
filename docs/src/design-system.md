@@ -209,7 +209,7 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 | `Toast` | The outcome of something the user just did, when the page does not show it. Never the only trace of an error. A page calls `showToast` (`ui.tsx`) and draws nothing, see below |
 | `EmptyState` | Nothing yet: what would be here, and the button or the `ActionCards` that add the first one. `compact` is one quiet line, as large as the text around it: in a section, a card, a list. It needs a good answer: after a failure, nobody knows that there is nothing |
 | `Loading`, `Spinner`, `Progress` | Waiting. `Progress` as soon as the end is known |
-| `Dialog` | A task that leaves the page in place. Names the task, ends with its verb. `message` is the place of its `FormMessage`, in sight whatever part of the form is |
+| `Dialog` | A task that leaves the page in place. Names the task, ends with its verb. `message` is the place of its `FormMessage`, in sight whatever part of the form is; a long one scrolls by itself |
 | `ConfirmDialog` | Before what cannot be undone. Asks with the name of the thing, says what is lost, repeats the verb: "Delete the key". Prefer an "Undo" toast when it can be undone. A page calls `confirmAction` (`confirm.tsx`) and draws nothing, see below |
 | Menu: `MenuButton`, `contextMenuTrigger` | Actions on one thing. The right click always has a button that does the same. An entry with a `disabledReason` keeps its place and says why |
 | `Popover` | A small panel that hangs from a control, when it is neither a menu nor a list of options. A sheet on phones |

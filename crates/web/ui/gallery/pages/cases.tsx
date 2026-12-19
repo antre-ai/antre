@@ -14,6 +14,7 @@ import { InlineEdit } from "../../src/components/ui/InlineEdit";
 import { TextField } from "../../src/components/ui/Input";
 import { List, ListRow } from "../../src/components/ui/List";
 import { contextMenuTrigger, mountContextMenuHost } from "../../src/components/ui/Menu";
+import { FormMessage } from "../../src/components/ui/Notice";
 import { Segmented } from "../../src/components/ui/Segmented";
 import { SliderField } from "../../src/components/ui/Slider";
 import { Table } from "../../src/components/ui/Table";
@@ -149,6 +150,38 @@ function Nested(): VNode {
 					<p id="submits-hint">Enter here must not save the outer one.</p>
 					<TextField label="Inner name" />
 				</Dialog>
+			</Dialog>
+		</>
+	);
+}
+
+const REFUSAL =
+	"The server matrix.example.org refused the account: 403 M_FORBIDDEN, wrong name or password. The device was not created and the recovery key was not kept. Check the password, check that the server takes passwords, then try again. ";
+
+/** What the server says is longer than the window is high. */
+function RefusedAtLength(): VNode {
+	const [open, setOpen] = useState(false);
+	const [refused, setRefused] = useState(false);
+	return (
+		<>
+			<Button onClick={() => setOpen(true)}>Connect Matrix</Button>
+			<Dialog
+				open={open}
+				onClose={() => setOpen(false)}
+				onSubmit={() => setRefused(true)}
+				title="Connect Matrix"
+				message={<FormMessage error={refused ? `${REFUSAL.repeat(3)}The end.` : null} />}
+				footer={
+					<>
+						<Button onClick={() => setOpen(false)}>Cancel</Button>
+						<Button type="submit" variant="primary">
+							Connect
+						</Button>
+					</>
+				}
+			>
+				<TextField label="Account" defaultValue="@family-bot:example.org" />
+				<TextField label="Password" type="password" defaultValue="wrong" />
 			</Dialog>
 		</>
 	);
@@ -322,6 +355,7 @@ export function CasesPage(): VNode {
 			<Show title="Dialogs">
 				<Nested />
 				<EmojiForm />
+				<RefusedAtLength />
 			</Show>
 			<Show title="Redrawn all the time">
 				<Redrawn />

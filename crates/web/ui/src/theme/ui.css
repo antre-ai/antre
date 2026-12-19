@@ -599,6 +599,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-modal--bare .an-modal__body { gap: 0; padding: var(--space-1); overflow: hidden; }
 .an-modal__foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--line); background: var(--ground-sunken); }
 .an-modal__foot > .an-grow { flex: 1 1 0; }
+/* The words of a server can be long: in a low window they would push the form out of the dialog. */
+.an-modal__foot > .an-form-message { max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; }
 .an-modal__foot-start { display: flex; gap: var(--space-2); margin-right: auto; }
 @keyframes an-fade { from { opacity: 0; } }
 @media (max-width: 767px) {

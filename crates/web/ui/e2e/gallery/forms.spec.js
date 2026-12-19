@@ -89,6 +89,41 @@ for (const width of [1280, 390]) {
 	});
 }
 
+for (const [name, viewport] of [
+	["held sideways", { width: 844, height: 390 }],
+	["upright", { width: 390, height: 844 }],
+]) {
+	test(`a long refusal leaves the form in sight on a phone ${name}`, async ({ browser }) => {
+		const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+		const page = await context.newPage();
+		await openGallery(page, "cases");
+		await page.getByRole("button", { name: "Connect Matrix", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Connect Matrix" });
+		const connect = dialog.getByRole("button", { name: "Connect", exact: true });
+		await connect.click();
+		const message = dialog.getByRole("alert");
+		await expect(message).toContainText("M_FORBIDDEN");
+
+		const [frame, foot] = [await box(dialog), await box(connect)];
+		expect(foot.y + foot.height, "the buttons are whole").toBeLessThan(frame.y + frame.height);
+		const account = dialog.getByRole("textbox", { name: "Account" });
+		await account.scrollIntoViewIfNeeded();
+		await expect(account).toBeInViewport({ ratio: 1 });
+		expect((await box(account)).y + (await box(account)).height).toBeLessThanOrEqual((await box(message)).y);
+
+		const end = () =>
+			message.evaluate((element) => {
+				const range = document.createRange();
+				range.selectNodeContents(element.lastElementChild);
+				return [...range.getClientRects()].at(-1).bottom <= element.getBoundingClientRect().bottom + 1;
+			});
+		expect(await end()).toBe(false);
+		await message.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+		expect(await end()).toBe(true);
+		await context.close();
+	});
+}
+
 test("a save that fails says so in its form, or in a toast once the form has left the page", async ({ page }) => {
 	await openGallery(page, "actions");
 	const save = page.getByRole("button", { name: "Save the memory", exact: true });
