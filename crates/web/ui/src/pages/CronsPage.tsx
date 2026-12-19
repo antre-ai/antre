@@ -24,7 +24,6 @@ function JobDialog(): VNode | null {
 
 export function initCrons(container: HTMLElement, param?: string | null): void {
 	containerRef = container;
-	container.style.cssText = "padding:0;overflow:hidden;";
 	resetCrons();
 	loadHeartbeatRuns();
 	loadHeartbeatStatus();

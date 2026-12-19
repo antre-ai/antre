@@ -201,7 +201,6 @@ let containerRef: HTMLElement | null = null;
 
 export function initWebhooks(container: HTMLElement): void {
 	containerRef = container;
-	container.style.cssText = "padding:0;overflow:hidden;";
 	resetWebhooks();
 	void fetchPublicBaseUrl();
 	render(<WebhooksPage />, container);

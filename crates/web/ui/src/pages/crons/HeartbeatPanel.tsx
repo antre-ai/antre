@@ -197,7 +197,8 @@ function HeartbeatSettings(): VNode {
 		const done = await update(next);
 		setSaving(false);
 		if (!done) return;
-		setDraft(draftOf(next));
+		// What was typed while it was saving stays.
+		setDraft((current) => (current === draft ? draftOf(next) : current));
 		flashSaved();
 	}
 

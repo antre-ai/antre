@@ -515,6 +515,25 @@ test.describe("Cron jobs page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("what is typed while the heartbeat is saving stays", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await mockRpcs(page, { "heartbeat.update": { ok: true } });
+		await navigateAndWait(page, "/settings/heartbeat");
+		await waitForWsConnected(page);
+		const interval = page.getByRole("textbox", { name: "Interval", exact: true });
+		await interval.fill("2h");
+		// In one go, so that the answer cannot come before the typing.
+		await interval.evaluate((input) => {
+			input.form.requestSubmit();
+			input.value = "3h";
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+		expect(rpc.params("heartbeat.update")).toEqual([expect.objectContaining({ every: "2h" })]);
+		await expect(interval).toHaveValue("3h");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the heartbeat saves every field, and an emptied one is cleared", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await mockRpcs(page, { "heartbeat.update": { ok: true } });
