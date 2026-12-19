@@ -7,6 +7,7 @@ const {
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
+const { mockRpcs } = require("../account-mocks");
 
 test.describe("Chat abort", () => {
 	test.beforeEach(async ({ page }) => {
@@ -35,10 +36,42 @@ test.describe("Chat abort", () => {
 		await expect(stopBtn).toBeVisible();
 		await expect(stopBtn).toHaveAttribute("data-mode", "stop");
 		await expect(stopBtn).toHaveAttribute("data-stop-session-key", "main");
-		await expect(stopBtn).toHaveAttribute("title", "Stop the reply");
-		await expect(stopBtn.locator(".icon-stop")).toHaveCount(1);
+		await expect(stopBtn).toHaveAccessibleName("Stop the reply");
 		await expect(thinkingIndicator.getByRole("button")).toHaveCount(0);
 
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the button says it stops, and can be pressed again when the server refuses", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		let refuse;
+		const refused = new Promise((resolve) => {
+			refuse = () => resolve({ __error: "no such run" });
+		});
+		const rpc = await mockRpcs(page, { "chat.abort": () => refused });
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		const button = page.locator("#sendBtn");
+		await expect(button).toHaveAccessibleName("Envoyer");
+
+		rpc.emit("chat", { sessionKey: "main", state: "thinking", runId: "run-refused-stop" });
+		await expect(button).toHaveAccessibleName("Arrêter la génération");
+		await button.focus();
+		await button.press("Enter");
+		await expect(button).toHaveAccessibleName("Arrêt de la génération");
+		await expect(button).toHaveAttribute("aria-busy", "true");
+		// The focus stays where it was, and a second press asks nothing more.
+		await expect(button).toBeFocused();
+		await button.press("Enter");
+		expect(rpc.params("chat.abort")).toEqual([{ sessionKey: "main" }]);
+
+		refuse();
+		await expect(button).toHaveAccessibleName("Arrêter la génération");
+		await expect(button).toBeEnabled();
+		rpc.emit("chat", { sessionKey: "main", state: "aborted", runId: "run-refused-stop" });
+		await expect(button).toHaveAccessibleName("Envoyer");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -68,7 +101,7 @@ test.describe("Chat abort", () => {
 
 		await expect(thinkingIndicator).toHaveCount(0, { timeout: 5_000 });
 		await expect(page.locator("#sendBtn")).toHaveAttribute("data-mode", "send");
-		await expect(page.locator("#sendBtn")).toHaveAttribute("title", "Send");
+		await expect(page.locator("#sendBtn")).toHaveAccessibleName("Send");
 
 		expect(pageErrors).toEqual([]);
 	});

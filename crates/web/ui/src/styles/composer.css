@@ -299,32 +299,6 @@
   .composer-settings-chip__text > span { flex: none; }
   .composer-settings-chip__text > :first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-  .composer-send {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: var(--control-m);
-    height: var(--control-m);
-    border: 0;
-    border-radius: var(--corner-pill);
-    background: var(--lake);
-    color: var(--on-lake);
-    cursor: pointer;
-    transition: background var(--dur-fast), opacity var(--dur-fast);
-  }
-
-  .composer-send:hover { background: var(--lake-hover); }
-  .composer-send.is-stop { background: var(--ink-strong); color: var(--ground); }
-  .composer-send.is-stop:hover { background: var(--ink); }
-  .composer-send:disabled { background: var(--lake); cursor: default; opacity: 0.4; }
-  .composer-send.is-stop:disabled { background: var(--ink-strong); }
-  .composer-send > span { display: grid; }
-
-  .composer-send.is-stop > .composer-send__arrow,
-  .composer-send:not(.is-stop) > .composer-send__stop {
-    display: none;
-  }
-
   /* The microphone hears the user. */
   .voice-button { display: flex; border-radius: var(--corner-s); }
   .voice-button[data-hears] { box-shadow: 0 0 0 2px var(--state-error); animation: voice-hears var(--dur-pulse) var(--ease-in-out) infinite; }
@@ -614,6 +588,12 @@
 }
 
 /* Outside the layer: what must win over a library part or a vendor sheet. */
+
+/* Send button: the only round one, and the main action of the page. Every selector weighs as much as the hover of the
+   library, which comes after. */
+
+.an-btn.composer-send { --btn-hover: var(--lake-hover); border-radius: var(--corner-pill); background: var(--lake); color: var(--on-lake); }
+.composer-send[data-mode="stop"] { --btn-hover: var(--ink); background: var(--ink-strong); color: var(--ground); }
 
 /* Goal */
 

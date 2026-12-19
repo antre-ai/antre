@@ -11,8 +11,15 @@ async function dropSocket(page, { offline = false } = {}) {
 		const prefix = new URL(appScript.src, location.origin).href.replace(/js\/app\.js$/, "");
 		window.__antreState = (await import(`${prefix}js/state.js`)).default;
 	});
+	await page.evaluate(
+		() =>
+			new Promise((resolve) => {
+				window.__antreState.ws.addEventListener("close", resolve);
+				window.__antreState.ws.close(4000, "test drop");
+			}),
+	);
+	// Once closed: without a network the closing handshake may never end.
 	if (offline) await page.context().setOffline(true);
-	await page.evaluate(() => window.__antreState.ws.close(4000, "test drop"));
 }
 
 /**

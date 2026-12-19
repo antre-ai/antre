@@ -219,8 +219,6 @@ function setStatus(state: "" | "connecting" | "connected", key: string): void {
 		if (live) delete sText.dataset.i18n;
 		else sText.dataset.i18n = key;
 	}
-	const sendBtn = S.$<HTMLButtonElement>("sendBtn");
-	if (sendBtn) sendBtn.disabled = state !== "connected";
 }
 
 document.addEventListener("visibilitychange", () => {

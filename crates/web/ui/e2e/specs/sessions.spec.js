@@ -739,7 +739,7 @@ test.describe("Session management", () => {
 
 		// Click stop — the composer shows its stopping state while abort is sent.
 		await stopBtn.click();
-		await expect(stopBtn).toHaveAttribute("title", "Stopping the reply…");
+		await expect(stopBtn).toHaveAccessibleName("Stopping the reply…");
 		await expect(stopBtn).toBeDisabled();
 
 		expect(pageErrors).toEqual([]);

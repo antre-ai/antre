@@ -116,10 +116,9 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 
 interface ChatLayoutProps extends ToolbarProps {
 	onSend: () => void;
-	onSendClick: (event: MouseEvent) => void;
 }
 
-export function ChatLayout({ menuItems, onSend, onSendClick }: ChatLayoutProps): VNode {
+export function ChatLayout({ menuItems, onSend }: ChatLayoutProps): VNode {
 	const { t } = useTranslation("chat");
 	return (
 		<div className="relative flex min-h-0 min-w-0 flex-1">
@@ -138,7 +137,7 @@ export function ChatLayout({ menuItems, onSend, onSendClick }: ChatLayoutProps):
 					<QuestionDock />
 				</div>
 				<QueueTray />
-				<Composer onSend={onSend} onSendClick={onSendClick} />
+				<Composer onSend={onSend} />
 			</DropArea>
 			<div id="canvasPaneMount" className="contents" />
 			<div id="sideDockMount" className="contents" />

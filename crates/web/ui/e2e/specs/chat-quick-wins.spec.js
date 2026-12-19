@@ -88,7 +88,7 @@ test.describe("Chat quick wins", () => {
 		await page.keyboard.press("Escape");
 		await expect(page.locator('[data-request-id="req-esc"]')).toHaveCount(0);
 		await expect(page.locator("#sendBtn")).toHaveAttribute("data-mode", "stop");
-		await expect(page.locator("#sendBtn")).not.toHaveClass(/is-stopping/);
+		await expect(page.locator("#sendBtn")).not.toHaveAttribute("aria-busy");
 		await chatEvent(page, { state: "aborted", runId: "run-esc-approval" });
 		expect(pageErrors).toEqual([]);
 	});
@@ -100,7 +100,7 @@ test.describe("Chat quick wins", () => {
 		await expect(sendBtn).toHaveAttribute("data-mode", "stop");
 		await page.locator("#chatInput").focus();
 		await page.keyboard.press("Escape");
-		await expect(sendBtn).toHaveClass(/is-stopping/);
+		await expect(sendBtn).toHaveAttribute("aria-busy", "true");
 		await chatEvent(page, { state: "aborted", runId: "run-esc-stop" });
 		await expect(sendBtn).toHaveAttribute("data-mode", "send");
 		expect(pageErrors).toEqual([]);
@@ -121,7 +121,7 @@ test.describe("Chat quick wins", () => {
 		};
 
 		await closeWithEscape();
-		await expect(sendBtn).not.toHaveClass(/is-stopping/);
+		await expect(sendBtn).not.toHaveAttribute("aria-busy");
 
 		await broadcast(page, "questions.requested", {
 			id: "q-esc-picker",
@@ -140,7 +140,7 @@ test.describe("Chat quick wins", () => {
 
 		await broadcast(page, "questions.resolved", { id: "q-esc-picker" });
 		await page.keyboard.press("Escape");
-		await expect(sendBtn).toHaveClass(/is-stopping/);
+		await expect(sendBtn).toHaveAttribute("aria-busy", "true");
 		await chatEvent(page, { state: "aborted", runId: "run-esc-picker" });
 		expect(pageErrors).toEqual([]);
 	});
@@ -191,7 +191,7 @@ test.describe("Chat quick wins", () => {
 		await expect(item).toHaveCount(0);
 		await expect(retry).toBeFocused();
 
-		await expect(sendBtn).not.toHaveClass(/is-stopping/);
+		await expect(sendBtn).not.toHaveAttribute("aria-busy");
 		await chatEvent(page, { state: "aborted", runId: "run-esc-menus" });
 		expect(pageErrors).toEqual([]);
 	});

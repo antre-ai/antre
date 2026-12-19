@@ -1,10 +1,11 @@
 // ── Session switching: switch, restore, refresh ─────────────────
 
-import { chatAddMsg, removeThinking, setComposerStopButton, updateCommandInputUI, updateTokenBar } from "../chat-ui";
+import { chatAddMsg, removeThinking, updateCommandInputUI, updateTokenBar } from "../chat-ui";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { updateModelComboAvailability } from "../models";
 import { mcpToolsEnabled } from "../pages/chat/chat-toggles";
+import { setComposerStopButton } from "../pages/chat/send-button";
 import { currentThinkingText as liveThinkingText, resumeStreamedText } from "../pages/chat/transcript/actions";
 import { clearTranscript } from "../pages/chat/transcript/store";
 import { updateSessionProjectSelect } from "../project-combo";

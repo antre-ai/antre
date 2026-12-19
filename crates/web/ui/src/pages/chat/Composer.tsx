@@ -3,7 +3,6 @@
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { useFilePicker } from "../../components/ui/Files";
-import { Icon } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import { attachFiles, attachPastedFiles } from "../../media-drop";
@@ -18,6 +17,7 @@ import { ModelPicker } from "./pickers/ModelPicker";
 import { RemovedAccountNotice, SessionAccountSelect } from "./SessionAccount";
 import { SlashMenu } from "./SlashMenu";
 import { StatusLine } from "./StatusLine";
+import { SendButton } from "./send-button";
 import { ConversationModeButton, Dictation, MicButton } from "./VoiceButtons";
 
 function AttachButton(): VNode {
@@ -58,15 +58,10 @@ function Tools(): VNode {
 
 interface ComposerProps {
 	onSend: () => void;
-	/** The button, which is also the one that stops the reply. */
-	onSendClick: (event: MouseEvent) => void;
 }
 
-/**
- * The text, the prompt sign, the meter and the state of the button belong to
- * `chat-ui.ts`, which writes them in the elements drawn here.
- */
-export function Composer({ onSend, onSendClick }: ComposerProps): VNode {
+/** The text, the prompt sign and the meter belong to `chat-ui.ts`, which writes them in the elements drawn here. */
+export function Composer({ onSend }: ComposerProps): VNode {
 	const { t } = useTranslation("chat");
 	const [box, setBox] = useState<HTMLElement | null>(null);
 	const [field, setField] = useState<HTMLTextAreaElement | null>(null);
@@ -100,14 +95,7 @@ export function Composer({ onSend, onSendClick }: ComposerProps): VNode {
 					<Tools />
 					<div className="chat-composer-actions">
 						<span id="tokenBar" className="token-bar an-meter" />
-						<button id="sendBtn" type="button" className="composer-send" disabled onClick={onSendClick}>
-							<span className="composer-send__arrow">
-								<Icon name="arrow-up" />
-							</span>
-							<span className="composer-send__stop">
-								<Icon name="stop" />
-							</span>
-						</button>
+						<SendButton onSend={onSend} />
 					</div>
 				</div>
 				{box && field ? (

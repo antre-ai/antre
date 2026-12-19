@@ -233,24 +233,6 @@ export function updateCommandInputUI(): void {
 	updateTokenBar();
 }
 
-export function setComposerStopButton(active: boolean, sessionKey: string = S.activeSessionKey): void {
-	const btn = S.$<HTMLButtonElement>("sendBtn");
-	if (!btn) return;
-	const icon = btn.querySelector(".icon");
-	btn.classList.toggle("is-stop", active);
-	btn.classList.remove("is-stopping");
-	btn.dataset.mode = active ? "stop" : "send";
-	btn.dataset.stopSessionKey = active ? sessionKey : "";
-	const label = active ? t("chat:ui.stop") : t("common:actions.send");
-	btn.title = label;
-	btn.setAttribute("aria-label", label);
-	btn.disabled = active ? false : !S.connected;
-	if (icon) {
-		icon.classList.toggle("icon-arrow-up", !active);
-		icon.classList.toggle("icon-stop", active);
-	}
-}
-
 const METER_WARN_PCT = 80;
 const METER_FULL_PCT = 95;
 

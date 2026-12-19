@@ -275,7 +275,7 @@ test.describe("Exec allowlist", () => {
 		await expect(search).toHaveCount(0);
 
 		await expect(card).toBeVisible();
-		await expect(sendBtn).not.toHaveClass(/is-stopping/);
+		await expect(sendBtn).not.toHaveAttribute("aria-busy");
 		expect(await decisions(page)).toEqual([]);
 		await broadcast(page, "chat", { sessionKey: "main", state: "aborted", runId: "run-menu-keys" });
 		expect(pageErrors).toEqual([]);

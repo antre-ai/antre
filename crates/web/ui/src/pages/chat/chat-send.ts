@@ -1,6 +1,6 @@
 // ── Chat send logic ──────────────────────────────────────────
 
-import { chatAddMsg, scrollChatToBottom, setComposerStopButton } from "../../chat-ui";
+import { chatAddMsg, scrollChatToBottom } from "../../chat-ui";
 import { CHAT_SEND_TIMEOUT_MS, sendRpc, warmAudioPlayback } from "../../helpers";
 import { t } from "../../i18n";
 import {
@@ -35,6 +35,7 @@ import { closeMentions } from "./FileMentions";
 import { applyQueueMode, holdSentMessage, isQueueWaitReason, type QueuedEntry, type QueueMode } from "./queue";
 import { sessionAccount } from "./SessionAccount";
 import { slashHideMenu } from "./SlashMenu";
+import { setComposerStopButton } from "./send-button";
 import {
 	handleSlashCommand,
 	isBuiltinSlashCommand,

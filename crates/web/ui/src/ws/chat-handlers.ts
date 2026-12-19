@@ -4,7 +4,6 @@ import {
 	type ChannelFooterInfo,
 	chatAddErrorCard,
 	chatAddErrorMsg,
-	setComposerStopButton,
 	stripChannelPrefix,
 	updateTokenBar,
 } from "../chat-ui";
@@ -23,6 +22,7 @@ import {
 	setQueueWaitReason,
 	showReplayedQueued,
 } from "../pages/chat/queue";
+import { setComposerStopButton } from "../pages/chat/send-button";
 import { isMessageOrigin } from "../pages/chat/shell-tasks";
 import { handleSlashCommand } from "../pages/chat/slash-commands";
 import {

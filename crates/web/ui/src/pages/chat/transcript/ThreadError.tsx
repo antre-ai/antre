@@ -7,6 +7,7 @@ import { formatDuration } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import * as S from "../../../state";
 import { providerWithAccount } from "../../../stores/account-store";
+import { sendChat } from "../chat-send";
 import type { ErrorAction, ErrorItem } from "./model";
 
 const MINUTE_MS = 60_000;
@@ -36,7 +37,7 @@ function ContinueButton() {
 		if (!S.chatInput) return;
 		setSent(true);
 		(S.chatInput as HTMLTextAreaElement).value = t("chat.continueMessage");
-		S.chatSendBtn?.click();
+		sendChat();
 	};
 	return (
 		<Button size="sm" disabled={sent} onClick={resume}>

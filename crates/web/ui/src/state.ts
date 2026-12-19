@@ -48,7 +48,6 @@ export let sessionSandboxBackend: string | null = null;
 // Chat page DOM refs
 export let chatMsgBox: HTMLElement | null = null;
 export let chatInput: HTMLElement | null = null;
-export let chatSendBtn: HTMLElement | null = null;
 export let chatBatchLoading = false;
 export let autoScrollMode: string = localStorage.getItem("antre-auto-scroll") || "smart";
 export let sessionSwitchInProgress = false;
@@ -178,9 +177,6 @@ export function setChatMsgBox(v: HTMLElement | null): void {
 }
 export function setChatInput(v: HTMLElement | null): void {
 	chatInput = v;
-}
-export function setChatSendBtn(v: HTMLElement | null): void {
-	chatSendBtn = v;
 }
 export function setChatBatchLoading(v: boolean): void {
 	chatBatchLoading = v;

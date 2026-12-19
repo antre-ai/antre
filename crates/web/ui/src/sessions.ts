@@ -3,6 +3,7 @@
 import { confirmAction } from "./confirm";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
+import { sendChat } from "./pages/chat/chat-send";
 import { currentPrefix, navigate, sessionPath } from "./router";
 import { clearSessionHistoryCache } from "./sessions/session-history";
 import { switchSession } from "./sessions/session-switch";
@@ -510,7 +511,7 @@ export function startNewSession(initialMessage?: string, projectId?: string): vo
 	if (!input) return;
 	input.value = message;
 	input.dispatchEvent(new Event("input", { bubbles: true }));
-	(S.chatSendBtn as HTMLButtonElement | null)?.click();
+	sendChat();
 }
 
 const newSessionBtn = S.$("newSessionBtn") as HTMLElement;

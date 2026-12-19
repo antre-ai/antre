@@ -5,7 +5,7 @@
 
 import { effect, untracked } from "@preact/signals";
 import { render } from "preact";
-import { hideNewContentIndicator, isChatAtBottom, setComposerStopButton, updateCommandInputUI } from "../chat-ui";
+import { hideNewContentIndicator, isChatAtBottom, updateCommandInputUI } from "../chat-ui";
 import { hasOpenLayer } from "../components/ui/layers";
 import type { MenuItem } from "../components/ui/Menu";
 import { sendRpc } from "../helpers";
@@ -34,6 +34,7 @@ import { mountPanes, unmountPanes } from "./chat/panes/mount";
 import { handleQuestionShortcut } from "./chat/questions/QuestionDock";
 import { editPickerOpen, fetchRewindPoints } from "./chat/rewind";
 import { slashHandleInput, slashHideMenu } from "./chat/SlashMenu";
+import { setComposerStopButton, stopReply } from "./chat/send-button";
 import { keepToastsAbove } from "./chat/toast-inset";
 import { mountTranscript, unmountTranscript } from "./chat/transcript/Transcript";
 import { resetVoiceNote } from "./chat/VoiceNote";
@@ -128,26 +129,6 @@ function bindChatComposer(): () => void {
 	return bindComposerDrafts(chatInput);
 }
 
-function stopGeneration(btn: HTMLButtonElement | null): void {
-	const sessionKey = btn?.dataset.stopSessionKey || S.activeSessionKey;
-	if (btn) {
-		btn.disabled = true;
-		btn.classList.add("is-stopping");
-		btn.title = t("chat:page.stopping");
-		btn.setAttribute("aria-label", t("chat:page.stopping"));
-	}
-	sendRpc("chat.abort", { sessionKey }).catch(() => setComposerStopButton(true, sessionKey));
-}
-
-function handleComposerSendClick(e: MouseEvent): void {
-	const btn = e.currentTarget as HTMLButtonElement;
-	if (btn.dataset.mode !== "stop") {
-		sendChat();
-		return;
-	}
-	stopGeneration(btn);
-}
-
 const DOUBLE_ESCAPE_MS = 600;
 let lastIdleEscapeAt = 0;
 
@@ -180,13 +161,8 @@ function bindChatShortcuts(): void {
 	escapeStopHandler = (e: KeyboardEvent) => {
 		if (e.key !== "Escape" || e.shiftKey || e.defaultPrevented || e.isComposing) return;
 		if (hasOpenLayer()) return;
-		const btn = S.chatSendBtn as HTMLButtonElement | null;
-		if (btn?.dataset.mode === "stop" && !btn.disabled) {
-			e.preventDefault();
-			stopGeneration(btn);
-			return;
-		}
-		handleDoubleEscape(e);
+		if (stopReply()) e.preventDefault();
+		else handleDoubleEscape(e);
 	};
 	document.addEventListener("keydown", approvalShortcutHandler, true);
 	document.addEventListener("keydown", escapeStopHandler);
@@ -216,7 +192,6 @@ function startInitialChatSession(sessionKey: string): void {
 	pageSessionKey = sessionKey;
 	if (!S.connected) return;
 	pageSessionStarted = true;
-	(S.chatSendBtn as HTMLButtonElement).disabled = false;
 	switchSession(sessionKey);
 }
 
@@ -244,11 +219,7 @@ let cleanups: (() => void)[] = [];
 function keepComposerTexts(): () => void {
 	return effect(() => {
 		void locale.value;
-		untracked(() => {
-			updateCommandInputUI();
-			const { mode, stopSessionKey } = S.chatSendBtn?.dataset ?? {};
-			setComposerStopButton(mode === "stop", stopSessionKey || S.activeSessionKey);
-		});
+		untracked(updateCommandInputUI);
 	});
 }
 
@@ -256,11 +227,11 @@ function openChatPage(container: HTMLElement, sessionKeyFromUrl?: string | null)
 	// Back and forward between two chats open the page again without closing it.
 	if (page) closeChatPage();
 	page = container;
-	render(<ChatLayout menuItems={chatMenuItems} onSend={sendChat} onSendClick={handleComposerSendClick} />, container);
+	setComposerStopButton(false);
+	render(<ChatLayout menuItems={chatMenuItems} onSend={sendChat} />, container);
 	const messages = S.$("messages")!;
 	S.setChatMsgBox(messages);
 	S.setChatInput(S.$("chatInput"));
-	S.setChatSendBtn(S.$("sendBtn"));
 	mountTranscript(messages);
 
 	updateSandboxUI(defaultSessionSandbox(S.activeSessionKey));
@@ -302,7 +273,6 @@ function closeChatPage(): void {
 	page = null;
 	S.setChatMsgBox(null);
 	S.setChatInput(null);
-	S.setChatSendBtn(null);
 	S.setStreamEl(null);
 	S.setStreamText("");
 }

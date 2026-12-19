@@ -200,6 +200,16 @@ test.describe("quota wait", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("Continue sends the message that asks the agent to go on", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "chat.clear", {});
+		await failMain(page, { type: "max_iterations_reached", title: "Limit reached", canContinue: true });
+		await page.getByTestId("thread-error").getByRole("button", { name: "Continue", exact: true }).click();
+		await expect(page.locator("#messages")).toContainText("Please continue where you left off.");
+		await expect(page.locator("#chatInput")).toHaveValue("");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the buttons of the chat's notices look the same", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await expectRpcOk(page, "chat.clear", {});
