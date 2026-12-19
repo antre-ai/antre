@@ -6,10 +6,11 @@ import { Checkbox } from "../../components/ui/Checkbox";
 import { ChoiceCards } from "../../components/ui/ChoiceCards";
 import { Dialog } from "../../components/ui/Dialog";
 import { Disclosure } from "../../components/ui/Disclosure";
-import { Field } from "../../components/ui/Field";
+import { Field, Fieldset } from "../../components/ui/Field";
 import { TextField } from "../../components/ui/Input";
+import { KeyValue } from "../../components/ui/KeyValue";
 import { Notice } from "../../components/ui/Notice";
-import { SelectField, type SelectOption } from "../../components/ui/Select";
+import { SelectField } from "../../components/ui/Select";
 import { EmptyState } from "../../components/ui/States";
 import { useTranslation } from "../../i18n";
 import type {
@@ -20,9 +21,9 @@ import type {
 	HimalayaBackend,
 	HimalayaConnectorAccount,
 } from "../../types/connector";
-import { showToast } from "../../ui";
+import { accountSummary, channelSummary, HIMALAYA_BACKENDS } from "./account-summary";
 import { FormFooter } from "./FormFooter";
-import { connectorRpc } from "./rpc";
+import { changeThenReload, connectorRpc } from "./rpc";
 
 interface EmailConnectionDialogProps {
 	kind: "gmail" | "himalaya";
@@ -30,15 +31,6 @@ interface EmailConnectionDialogProps {
 	onClose: () => void;
 	onSaved: () => Promise<void>;
 }
-
-const HIMALAYA_BACKENDS: Array<SelectOption<HimalayaBackend>> = [
-	{ value: "imap", label: "IMAP" },
-	{ value: "jmap", label: "JMAP" },
-	{ value: "gmail", label: "Gmail API" },
-	{ value: "msgraph", label: "Microsoft Graph" },
-	{ value: "maildir", label: "Maildir" },
-	{ value: "m2dir", label: "M2dir" },
-];
 
 export function EmailConnectionDialog({ kind, account, onClose, onSaved }: EmailConnectionDialogProps): VNode {
 	const { t } = useTranslation("connectors");
@@ -52,45 +44,42 @@ export function EmailConnectionDialog({ kind, account, onClose, onSaved }: Email
 
 	async function submit(): Promise<void> {
 		if (!name.trim() || (kind === "himalaya" && !accountName.trim())) {
-			setError(t("connections.emailRequired"));
+			setError(t(kind === "himalaya" ? "connections.emailRequired" : "connections.nameRequired"));
 			return;
 		}
 		setSaving(true);
 		setError(null);
-		try {
-			if (account) {
-				await connectorRpc("connectors.accounts.update", {
-					id: account.id,
-					name: name.trim(),
-					enabled,
-				});
-			} else if (kind === "gmail") {
-				await connectorRpc("connectors.accounts.add", { kind, name: name.trim(), enabled });
-			} else {
-				await connectorRpc("connectors.accounts.add", {
+		const values = { name: name.trim(), enabled };
+		const refused = await changeThenReload(
+			() => {
+				if (account) return connectorRpc("connectors.accounts.update", { id: account.id, ...values });
+				if (kind === "gmail") return connectorRpc("connectors.accounts.add", { kind, ...values });
+				return connectorRpc("connectors.accounts.add", {
 					kind,
-					name: name.trim(),
+					...values,
 					himalayaAccountName: accountName.trim(),
 					himalayaBackend: backend,
-					enabled,
 				});
-			}
-			await onSaved();
-			showToast(t("connections.saved"), "success");
-			onClose();
-		} catch (caught: unknown) {
-			setError(caught instanceof Error ? caught.message : String(caught));
-		} finally {
-			setSaving(false);
-		}
+			},
+			onSaved,
+			t("connections.saved"),
+		);
+		setSaving(false);
+		if (refused) setError(refused);
+		else onClose();
 	}
+
+	const titles =
+		kind === "gmail"
+			? { add: "connections.addGmailTitle", edit: "connections.editGmailTitle" }
+			: { add: "connections.addHimalayaTitle", edit: "connections.editHimalayaTitle" };
 
 	return (
 		<Dialog
 			open
 			onClose={onClose}
 			onSubmit={() => void submit()}
-			title={t(kind === "gmail" ? "connections.addGmailTitle" : "connections.addHimalayaTitle")}
+			title={t(titles[account ? "edit" : "add"])}
 			footer={
 				<FormFooter
 					error={error}
@@ -109,15 +98,25 @@ export function EmailConnectionDialog({ kind, account, onClose, onSaved }: Email
 				placeholder={t("connections.emailNamePlaceholder")}
 				required
 			/>
-			{kind === "himalaya" ? (
+			{kind === "himalaya" && account ? (
+				<KeyValue
+					items={[
+						{ label: t("connections.himalayaAccount"), value: accountName },
+						{
+							label: t("connections.himalayaBackend"),
+							value: HIMALAYA_BACKENDS.find(({ value }) => value === backend)?.label ?? backend,
+						},
+					]}
+				/>
+			) : kind === "himalaya" ? (
 				<>
 					<TextField
 						id="connector-himalaya-account"
 						label={t("connections.himalayaAccount")}
 						value={accountName}
 						onInput={setAccountName}
+						mono
 						required
-						disabled={Boolean(account)}
 					/>
 					<SelectField
 						id="connector-himalaya-backend"
@@ -125,7 +124,6 @@ export function EmailConnectionDialog({ kind, account, onClose, onSaved }: Email
 						value={backend}
 						onChange={setBackend}
 						options={HIMALAYA_BACKENDS}
-						disabled={Boolean(account)}
 					/>
 				</>
 			) : null}
@@ -168,7 +166,7 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 	const [enabled, setEnabled] = useState(account?.enabled ?? true);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const managed = account?.managed === true;
+	const managed = account?.managed ? account : null;
 
 	function validate(): number | null {
 		if (!(name.trim() && serverUrl.trim() && username.trim() && (account || password))) {
@@ -208,48 +206,38 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 		if (timeoutSeconds === null) return;
 		setSaving(true);
 		setError(null);
-		let saved = false;
-		try {
-			if (account) {
-				await connectorRpc("connectors.accounts.update", {
-					id: account.id,
-					name: name.trim(),
-					serverUrl: serverUrl.trim(),
-					username: username.trim(),
-					...(password ? { password } : {}),
-					timeoutSeconds,
-					allowInsecureHttp,
-					allowPrivateNetwork,
-					enabled,
-				});
-			} else {
-				await connectorRpc("connectors.accounts.add", {
-					kind: "caldav",
-					name: name.trim(),
-					serverUrl: serverUrl.trim(),
-					username: username.trim(),
-					password,
-					timeoutSeconds,
-					allowInsecureHttp,
-					allowPrivateNetwork,
-					enabled,
-				});
-			}
-			saved = true;
-			await onSaved();
-			showToast(t("connections.saved"), "success");
-			onClose();
-		} catch (caught: unknown) {
-			if (saved) {
-				showToast(t("refreshFailed"), "error");
-				onClose();
-			} else {
-				setError(caught instanceof Error ? caught.message : String(caught));
-			}
-		} finally {
-			setSaving(false);
-		}
+		const values = {
+			name: name.trim(),
+			serverUrl: serverUrl.trim(),
+			username: username.trim(),
+			timeoutSeconds,
+			allowInsecureHttp,
+			allowPrivateNetwork,
+			enabled,
+		};
+		const refused = await changeThenReload(
+			() =>
+				account
+					? connectorRpc("connectors.accounts.update", {
+							id: account.id,
+							...values,
+							...(password ? { password } : {}),
+						})
+					: connectorRpc("connectors.accounts.add", { kind: "caldav", ...values, password }),
+			onSaved,
+			t("connections.saved"),
+		);
+		setSaving(false);
+		if (refused) setError(refused);
+		else onClose();
 	}
+
+	const networkFields = (
+		<>
+			<Checkbox label={t("connections.allowHttp")} checked={allowInsecureHttp} onChange={setAllowInsecureHttp} />
+			<Checkbox label={t("connections.allowPrivate")} checked={allowPrivateNetwork} onChange={setAllowPrivateNetwork} />
+		</>
+	);
 
 	return (
 		<Dialog
@@ -266,67 +254,77 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 				/>
 			}
 		>
-			{managed ? <Notice tone="neutral">{t("connections.managedHelp")}</Notice> : null}
-			<TextField
-				id="connector-connection-name"
-				label={t("connections.name")}
-				value={name}
-				onInput={setName}
-				placeholder={t("connections.namePlaceholder")}
-				required
-				disabled={managed}
-			/>
-			<TextField
-				id="connector-server-url"
-				label={t("connections.serverUrl")}
-				value={serverUrl}
-				onInput={setServerUrl}
-				placeholder="https://caldav.example.com"
-				hint={t("connections.serverHelp")}
-				autoComplete="url"
-				mono
-				required
-				disabled={managed}
-			/>
-			<TextField
-				id="connector-username"
-				label={t("connections.username")}
-				value={username}
-				onInput={setUsername}
-				autoComplete="username"
-				required
-				disabled={managed}
-			/>
-			<TextField
-				id="connector-password"
-				label={t("connections.password")}
-				type="password"
-				value={password}
-				onInput={setPassword}
-				autoComplete="new-password"
-				hint={account ? t("connections.passwordEditHelp") : undefined}
-				required={!account}
-				disabled={managed}
-			/>
-			<Checkbox label={t("connections.enabled")} checked={enabled} onChange={setEnabled} disabled={managed} />
-			<Disclosure label={t("connections.advanced")}>
-				<div className="flex flex-col gap-4">
+			{managed ? (
+				<>
+					<Notice tone="neutral">{t("connections.managedHelp")}</Notice>
+					<KeyValue
+						items={[
+							{ label: t("connections.name"), value: name },
+							{ label: t("connections.serverUrl"), value: serverUrl, mono: true },
+							{ label: t("connections.username"), value: username },
+							{ label: t("connections.timeout"), value: timeout },
+							{
+								label: t("datasets.previewEnabled"),
+								value: t(enabled ? "status.connectionEnabled" : "status.connectionDisabled"),
+							},
+						]}
+					/>
+					<Fieldset legend={t("connections.advanced")}>{networkFields}</Fieldset>
+				</>
+			) : (
+				<>
 					<TextField
-						id="connector-timeout"
-						label={t("connections.timeout")}
-						type="number"
-						value={timeout}
-						onInput={setTimeoutValue}
-						disabled={managed}
+						id="connector-connection-name"
+						label={t("connections.name")}
+						value={name}
+						onInput={setName}
+						placeholder={t("connections.namePlaceholder")}
+						required
 					/>
-					<Checkbox label={t("connections.allowHttp")} checked={allowInsecureHttp} onChange={setAllowInsecureHttp} />
-					<Checkbox
-						label={t("connections.allowPrivate")}
-						checked={allowPrivateNetwork}
-						onChange={setAllowPrivateNetwork}
+					<TextField
+						id="connector-server-url"
+						label={t("connections.serverUrl")}
+						value={serverUrl}
+						onInput={setServerUrl}
+						placeholder="https://caldav.example.com"
+						hint={t("connections.serverHelp")}
+						autoComplete="url"
+						mono
+						required
 					/>
-				</div>
-			</Disclosure>
+					<TextField
+						id="connector-username"
+						label={t("connections.username")}
+						value={username}
+						onInput={setUsername}
+						autoComplete="username"
+						required
+					/>
+					<TextField
+						id="connector-password"
+						label={t("connections.password")}
+						type="password"
+						value={password}
+						onInput={setPassword}
+						autoComplete="new-password"
+						hint={account ? t("connections.passwordEditHelp") : undefined}
+						required={!account}
+					/>
+					<Checkbox label={t("connections.enabled")} checked={enabled} onChange={setEnabled} />
+					<Disclosure label={t("connections.advanced")}>
+						<div className="flex flex-col gap-4">
+							<TextField
+								id="connector-timeout"
+								label={t("connections.timeout")}
+								type="number"
+								value={timeout}
+								onInput={setTimeoutValue}
+							/>
+							{networkFields}
+						</div>
+					</Disclosure>
+				</>
+			)}
 		</Dialog>
 	);
 }
@@ -361,33 +359,24 @@ export function ChannelConnectionDialog({ account, sources, onClose, onSaved }: 
 		}
 		setSaving(true);
 		setError(null);
-		let saved = false;
-		try {
-			if (account) {
-				await connectorRpc("connectors.accounts.update", { id: account.id, name: name.trim(), enabled });
-			} else if (source) {
-				await connectorRpc("connectors.accounts.add", {
+		const values = { name: name.trim(), enabled };
+		const refused = await changeThenReload(
+			async () => {
+				if (account) return connectorRpc("connectors.accounts.update", { id: account.id, ...values });
+				if (!source) return;
+				return connectorRpc("connectors.accounts.add", {
 					kind: "channel_history",
-					name: name.trim(),
+					...values,
 					channelType: source.channelType,
 					channelAccountId: source.accountId,
-					enabled,
 				});
-			}
-			saved = true;
-			await onSaved();
-			showToast(t("connections.saved"), "success");
-			onClose();
-		} catch (caught: unknown) {
-			if (saved) {
-				showToast(t("refreshFailed"), "error");
-				onClose();
-			} else {
-				setError(caught instanceof Error ? caught.message : String(caught));
-			}
-		} finally {
-			setSaving(false);
-		}
+			},
+			onSaved,
+			t("connections.saved"),
+		);
+		setSaving(false);
+		if (refused) setError(refused);
+		else onClose();
 	}
 
 	return (
@@ -400,7 +389,7 @@ export function ChannelConnectionDialog({ account, sources, onClose, onSaved }: 
 				<FormFooter
 					error={error}
 					saving={saving}
-					disabled={!account && sources.length === 0}
+					disabledReason={!account && sources.length === 0 ? t("connections.noChannelSources") : undefined}
 					saveLabel={account ? t("connections.save") : t("connections.create")}
 					onCancel={onClose}
 				/>
@@ -414,22 +403,25 @@ export function ChannelConnectionDialog({ account, sources, onClose, onSaved }: 
 				placeholder={t("connections.channelNamePlaceholder")}
 				required
 			/>
-			<Field label={t("connections.channelSource")} hint={t("connections.channelSourceHelp")}>
-				{sources.length === 0 ? (
-					<EmptyState compact title={t("connections.noChannelSources")} />
-				) : (
-					<ChoiceCards
-						value={sourceKey}
-						onChange={setSourceKey}
-						disabled={Boolean(account)}
-						options={sources.map((source) => ({
-							value: `${source.channelType}:${source.accountId}`,
-							title: source.displayName,
-							meta: `${source.channelType} · ${source.accountId}`,
-						}))}
-					/>
-				)}
-			</Field>
+			{account ? (
+				<KeyValue items={[{ label: t("connections.channelSource"), value: accountSummary(account, sources) }]} />
+			) : (
+				<Field label={t("connections.channelSource")} hint={t("connections.channelSourceHelp")}>
+					{sources.length === 0 ? (
+						<EmptyState compact title={t("connections.noChannelSources")} />
+					) : (
+						<ChoiceCards
+							value={sourceKey}
+							onChange={setSourceKey}
+							options={sources.map((source) => ({
+								value: `${source.channelType}:${source.accountId}`,
+								title: source.displayName,
+								meta: channelSummary(source.channelType, source.accountId),
+							}))}
+						/>
+					)}
+				</Field>
+			)}
 			<Checkbox label={t("connections.enabled")} checked={enabled} onChange={setEnabled} />
 		</Dialog>
 	);

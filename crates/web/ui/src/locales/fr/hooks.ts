@@ -4,29 +4,40 @@ export default {
 	// ── Page header & intro ─────────────────────────────────
 	title: "Hooks",
 	reloading: "Rechargement…",
-	introDescriptionBody:
-		"exécutent des commandes shell en réponse aux événements du cycle de vie (appels d’outils, messages, sessions, etc.). Ils se trouvent dans les dossiers",
-	introDescriptionSuffix: ".",
-	introHookMdPrefix: "Chaque hook est un dossier contenant un fichier",
-	introHookMdMiddle:
-		"avec un en-tête TOML (événements, commande, prérequis) et une documentation facultative. Modifiez le contenu ci-dessous et cliquez sur",
-	introHookMdSuffix: "pour l’enregistrer.",
+	intro:
+		"Les <strong>hooks</strong> exécutent des commandes shell quand quelque chose se passe : un appel d’outil, un message, le début d’une session. Ils se trouvent dans les dossiers <code>.antre/hooks/</code>.",
+	howItWorks: "Comment ça marche",
+	howItWorksText:
+		"Chaque hook est un dossier avec un fichier <code>HOOK.md</code> : un en-tête TOML (événements, commande, prérequis) et, si vous le souhaitez, sa documentation. Pour modifier ce fichier ici, ouvrez le hook puis son onglet <strong>Source</strong>.",
 	flowEvent: "Événement",
 	flowHookScript: "Script du hook",
 	flowResult: "Continuer / modifier / bloquer",
 
 	// ── Empty & loading states ──────────────────────────────
 	loadingHooks: "Chargement des hooks…",
+	listFailed: "Impossible de lire la liste des hooks",
 
 	// ── Status badges ───────────────────────────────────────
-	statusIneligible: "Inéligible",
+	statusIneligible: "Prérequis manquants",
 	statusBroken: "Cassé",
 	statusActive: "Actif",
+	statusNeedsApproval: "À approuver",
+	needsApprovalNew:
+		"Ce hook est nouveau. Il reste désactivé tant que vous ne l’approuvez pas : lisez d’abord sa commande et ses fichiers.",
+	needsApprovalChanged:
+		"Les fichiers de ce hook ont changé depuis votre approbation. Il reste désactivé tant que vous ne l’approuvez pas à nouveau : lisez d’abord sa commande et ses fichiers.",
+	needsApprovalUnreadable:
+		"Antre ne peut pas lire tous les fichiers de ce hook et ne l’exécute donc pas. Vérifiez leurs droits, puis approuvez-le.",
+	approve: "Approuver et activer",
 
 	// ── Source badges ───────────────────────────────────────
 	sourceProject: "Projet",
 	sourceUser: "Utilisateur",
 	sourceBuiltin: "Intégré",
+	sourceBundled: "Fourni avec Antre",
+	sourceConfig: "Dans antre.toml",
+	sourceMod: "Vient d’un mod",
+	sourcePlugin: "Vient d’un plugin",
 
 	// ── Card detail labels ──────────────────────────────────
 	eventsLabel: "Événements",
@@ -38,20 +49,26 @@ export default {
 	// ── Card stats ──────────────────────────────────────────
 	callCount_one: "{{count}} appel",
 	callCount_other: "{{count}} appels",
-	failedCount: "{{count}} échecs",
+	failedCount_one: "{{count}} échec",
+	failedCount_other: "{{count}} échecs",
 	avgLatency: "{{value}} en moyenne",
 
 	// ── Missing requirements ────────────────────────────────
-	missingOs: "Système non pris en charge",
-	missingBins: "Manquant : {{bins}}",
-	missingEnv: "Environnement : {{vars}}",
+	missingOs: "Ne fonctionne pas sur ce système",
+	missingBins: "Programme introuvable : {{bins}}",
+	missingEnv: "Variable d’environnement non définie : {{vars}}",
 	missingFiles: "Script introuvable : {{files}}",
 	brokenReason: "Arrêté : {{reason}}",
 
 	// ── Tabs ────────────────────────────────────────────────
 	tabPreview: "Aperçu",
 	tabSource: "Source",
+	notSaved: "Modification non enregistrée",
 	noDocumentation: "Ce hook n’a pas de documentation.",
+	configHook:
+		"Ce hook est déclaré dans <code>antre.toml</code> : modifiez-le dans ce fichier, puis rechargez les hooks.",
+	modHook: "Ce hook vient d’un mod : voir Paramètres → Mods.",
+	pluginHook: "Ce hook vient d’un plugin Claude Code : voir Paramètres → Mods.",
 
 	// ── Built-in card ───────────────────────────────────────
 	viewSourceOnGitHub: "Voir la source sur GitHub",

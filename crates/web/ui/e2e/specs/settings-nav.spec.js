@@ -332,9 +332,7 @@ test.describe("Settings navigation", () => {
 
 		await expect(page.getByRole("heading", { name: "Tools", exact: true })).toBeVisible();
 		await expect(
-			page.getByText("This page shows the effective tool inventory for the active session and model.", {
-				exact: false,
-			}),
+			page.getByText("The tools that the active session and model can really use.", { exact: false }),
 		).toBeVisible();
 		await expect(page.getByText("Tool calling", { exact: true })).toBeVisible();
 		await expect(page.getByText("Execution routes", { exact: true })).toBeVisible();

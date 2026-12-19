@@ -3,26 +3,25 @@ import { useRef, useState } from "preact/hooks";
 import { focusListAfterRemoval } from "../../components/list-focus";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
-import { Actions } from "../../components/ui/Card";
+import { ActionCards, type Choice } from "../../components/ui/ChoiceCards";
 import { IconButton } from "../../components/ui/IconButton";
 import { List, ListRow } from "../../components/ui/List";
-import { Notice } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
 import { EmptyState } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { formatDuration } from "../../format";
-import { useTranslation } from "../../i18n";
-import type { ConnectorAccount, ConnectorChannelSource, ConnectorKind } from "../../types/connector";
+import { t, useTranslation } from "../../i18n";
+import type { ConnectorAccount, ConnectorChannelSource, ConnectorDataset, ConnectorKind } from "../../types/connector";
 import { showToast } from "../../ui";
+import { accountSummary } from "./account-summary";
 import { CalDavConnectionDialog, ChannelConnectionDialog, EmailConnectionDialog } from "./ConnectionDialogs";
-import { connectorRpc } from "./rpc";
+import { changeThenReload, connectorRpc } from "./rpc";
 import { TestConnectionDialog } from "./TestConnectionDialog";
 
 interface ConnectionsTabProps {
 	accounts: ConnectorAccount[];
-	caldavAvailable: boolean;
-	channelHistoryAvailable: boolean;
-	gmailAvailable: boolean;
-	himalayaAvailable: boolean;
+	datasets: ConnectorDataset[];
+	available: ConnectorKind[];
 	channelSources: ConnectorChannelSource[];
 	onChanged: () => Promise<void>;
 }
@@ -41,85 +40,84 @@ function safeServerUrl(value: string): string | null {
 	}
 }
 
+function kindLabel(kind: ConnectorKind): string {
+	if (kind === "channel_history") return t("connectors:connections.channelHistory");
+	return { caldav: "CalDAV", gmail: "Gmail", himalaya: "Himalaya" }[kind];
+}
+
 function AccountBadges({ account }: { account: ConnectorAccount }): VNode {
 	const { t } = useTranslation("connectors");
 	return (
 		<>
 			<Badge size="sm" dot tone={account.enabled ? "ok" : "neutral"}>
-				{account.enabled ? t("status.enabled") : t("status.disabled")}
+				{account.enabled ? t("status.connectionEnabled") : t("status.connectionDisabled")}
 			</Badge>
+			<Badge size="sm">{kindLabel(account.kind)}</Badge>
 			{account.managed ? <Badge size="sm">{t("connections.managed")}</Badge> : null}
-			{account.kind === "caldav" ? (
-				<Badge size="sm" tone={account.hasPassword ? "neutral" : "warn"}>
-					{account.hasPassword ? t("connections.passwordConfigured") : t("connections.passwordMissing")}
+			{account.kind === "caldav" && !account.hasPassword ? (
+				<Badge size="sm" tone="warn">
+					{t("connections.passwordMissing")}
 				</Badge>
-			) : account.kind === "channel_history" ? (
-				<Badge size="sm">{t("connections.channelHistory")}</Badge>
-			) : (
-				<Badge size="sm">{account.kind === "gmail" ? "Gmail" : "Himalaya"}</Badge>
-			)}
+			) : null}
 			{account.kind === "caldav" && account.allowInsecureHttp ? (
 				<Badge size="sm" tone="warn">
-					{t("connections.allowHttp")}
+					{t("connections.httpAllowed")}
 				</Badge>
 			) : null}
 			{account.kind === "caldav" && account.allowPrivateNetwork ? (
 				<Badge size="sm" tone="warn">
-					{t("connections.allowPrivate")}
+					{t("connections.privateAllowed")}
 				</Badge>
 			) : null}
 		</>
 	);
 }
 
-function AccountDetail({ account }: { account: ConnectorAccount }): VNode {
+interface AccountDetailProps {
+	account: ConnectorAccount;
+	channelSources: ConnectorChannelSource[];
+}
+
+function AccountDetail({ account, channelSources }: AccountDetailProps): VNode {
 	const { t } = useTranslation("connectors");
-	if (account.kind === "caldav") {
-		return (
-			<>
-				<div>{safeServerUrl(account.serverUrl) ?? t("common:errors.invalidServerUrl")}</div>
-				<div>
-					{account.username} · {formatDuration(account.timeoutSeconds * 1000)}
-				</div>
-			</>
-		);
-	}
-	if (account.kind === "channel_history") {
-		return (
-			<>
-				{account.channelType} · {account.channelAccountId}
-			</>
-		);
-	}
-	if (account.kind === "gmail") return <>{t("connections.googleWorkspaceCredentials")}</>;
+	if (account.kind !== "caldav") return <>{accountSummary(account, channelSources)}</>;
+	const facts = [
+		account.username,
+		account.hasPassword ? t("connections.passwordConfigured") : "",
+		t("connections.timeoutAfter", { duration: formatDuration(account.timeoutSeconds * 1000) }),
+	];
 	return (
 		<>
-			{account.himalayaBackend} · {account.himalayaAccountName}
+			<div>{safeServerUrl(account.serverUrl) ?? t("common:errors.invalidServerUrl")}</div>
+			<div>{facts.filter(Boolean).join(" · ")}</div>
 		</>
 	);
 }
 
+/** Why the connection cannot be tested for now. */
+function testBlocker(account: ConnectorAccount): string | undefined {
+	if (!account.enabled) return t("connectors:connections.testDisabled");
+	return account.kind === "caldav" && !account.hasPassword ? t("connectors:connections.testNoPassword") : undefined;
+}
+
 interface ConnectionRowProps {
 	account: ConnectorAccount;
+	channelSources: ConnectorChannelSource[];
 	onTest: () => void;
 	onEdit: () => void;
 	onRemove: () => void;
 }
 
-function ConnectionRow({ account, onTest, onEdit, onRemove }: ConnectionRowProps): VNode {
+function ConnectionRow({ account, channelSources, onTest, onEdit, onRemove }: ConnectionRowProps): VNode {
 	const { t } = useTranslation("connectors");
 	return (
 		<ListRow
 			title={<h3>{account.name}</h3>}
 			badges={<AccountBadges account={account} />}
-			meta={<AccountDetail account={account} />}
+			meta={<AccountDetail account={account} channelSources={channelSources} />}
 			actions={
 				<>
-					<Button
-						size="sm"
-						disabled={!(account.enabled && (account.kind !== "caldav" || account.hasPassword))}
-						onClick={onTest}
-					>
+					<Button size="sm" disabledReason={testBlocker(account)} onClick={onTest}>
 						{t("connections.test")}
 					</Button>
 					<IconButton icon="edit" label={t("connections.edit")} onClick={onEdit} />
@@ -171,10 +169,8 @@ function ConnectionDialog({ editing, channelSources, ...dialog }: ConnectionDial
 
 export function ConnectionsTab({
 	accounts,
-	caldavAvailable,
-	channelHistoryAvailable,
-	gmailAvailable,
-	himalayaAvailable,
+	datasets,
+	available,
 	channelSources,
 	onChanged,
 }: ConnectionsTabProps): VNode {
@@ -183,59 +179,48 @@ export function ConnectionsTab({
 	const [testing, setTesting] = useState<ConnectorAccount | null>(null);
 	const listBox = useRef<HTMLDivElement>(null);
 
+	/** A kind of source; one that cannot be added for now says why in place of its description. */
+	function source(kind: ConnectorKind, title: string, hint: string): Choice<ConnectorKind> {
+		const blocker = available.includes(kind)
+			? kind === "channel_history" && channelSources.length === 0
+				? t("connections.noChannelSources")
+				: null
+			: t("connections.unavailable");
+		return { value: kind, title, meta: blocker ?? hint, disabled: !!blocker };
+	}
+
 	async function remove(account: ConnectorAccount): Promise<void> {
+		const count = datasets.filter((dataset) => dataset.accountId === account.id).length;
 		const confirmed = await confirmAction({
 			title: t("connections.removeConfirm", { name: account.name }),
-			text: t("connections.removeConfirmText"),
-			confirmLabel: t("connections.remove"),
+			text: count > 0 ? t("connections.removeDatasetsText", { count }) : t("connections.removeConfirmText"),
+			confirmLabel: t("connections.removeConnection"),
 			tone: "danger",
 		});
 		if (!confirmed) return;
-		let removed = false;
-		try {
-			await connectorRpc("connectors.accounts.remove", { id: account.id });
-			removed = true;
-			await onChanged();
-			focusListAfterRemoval(listBox.current);
-			showToast(t("connections.removed"), "success");
-		} catch (caught: unknown) {
-			showToast(removed ? t("refreshFailed") : caught instanceof Error ? caught.message : String(caught), "error");
-		}
+		const refused = await changeThenReload(
+			() => connectorRpc("connectors.accounts.remove", { id: account.id }),
+			onChanged,
+			t("connections.removed"),
+		);
+		if (refused) showToast(refused, "error");
+		else focusListAfterRemoval(listBox.current);
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<Actions>
-				<Button icon="plus" disabled={!caldavAvailable} onClick={() => setEditing("caldav")}>
-					{t("connections.add")}
-				</Button>
-				<Button
-					icon="plus"
-					disabled={!channelHistoryAvailable || channelSources.length === 0}
-					onClick={() => setEditing("channel_history")}
-				>
-					{t("connections.addChannel")}
-				</Button>
-				<Button icon="plus" disabled={!gmailAvailable} onClick={() => setEditing("gmail")}>
-					{t("connections.addGmail")}
-				</Button>
-				<Button icon="plus" disabled={!himalayaAvailable} onClick={() => setEditing("himalaya")}>
-					{t("connections.addHimalaya")}
-				</Button>
-			</Actions>
-			{caldavAvailable ? null : <Notice tone="error">{t("connections.unavailable")}</Notice>}
-			{channelHistoryAvailable && channelSources.length === 0 ? (
-				<Notice tone="warn">{t("connections.noChannelSources")}</Notice>
-			) : null}
+		<div className="flex flex-col gap-6">
 			<div ref={listBox} tabIndex={-1}>
 				{accounts.length === 0 ? (
-					<EmptyState icon="plug" title={t("connections.empty")} />
+					<EmptyState icon="plug" title={t("connections.empty")}>
+						{t("connections.emptyHint")}
+					</EmptyState>
 				) : (
 					<List label={t("tabs.connections")}>
 						{accounts.map((account) => (
 							<ConnectionRow
 								key={account.id}
 								account={account}
+								channelSources={channelSources}
 								onTest={() => setTesting(account)}
 								onEdit={() => setEditing(account)}
 								onRemove={() => void remove(account)}
@@ -244,6 +229,18 @@ export function ConnectionsTab({
 					</List>
 				)}
 			</div>
+			<Section title={t("connections.addHeading")}>
+				<ActionCards
+					label={t("connections.addHeading")}
+					onSelect={setEditing}
+					options={[
+						source("caldav", t("connections.calendar"), t("connections.calendarHint")),
+						source("channel_history", t("connections.channelHistory"), t("connections.channelHistoryHint")),
+						source("gmail", "Gmail", t("connections.gmailHint")),
+						source("himalaya", t("connections.himalaya"), t("connections.himalayaHint")),
+					]}
+				/>
+			</Section>
 			{editing ? (
 				<ConnectionDialog
 					editing={editing}

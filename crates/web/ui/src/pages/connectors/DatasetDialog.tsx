@@ -14,21 +14,24 @@ import { TextField } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { Notice } from "../../components/ui/Notice";
 import { TextAreaField } from "../../components/ui/Textarea";
+import { formatDate } from "../../format";
 import { useTranslation } from "../../i18n";
 import type {
 	CalDavConnectorDataset,
 	ConnectorAccount,
+	ConnectorChannelSource,
 	ConnectorDataset,
 	ConnectorDatasetCompileResponse,
 	ConnectorDatasetDraft,
 	JsonValue,
 } from "../../types/connector";
-import { showToast } from "../../ui";
+import { accountSummary } from "./account-summary";
 import { FormFooter } from "./FormFooter";
-import { connectorRpc } from "./rpc";
+import { type ConnectorRpcParams, changeThenReload, connectorRpc, errorText } from "./rpc";
 
 interface DatasetDialogProps {
 	accounts: ConnectorAccount[];
+	channelSources: ConnectorChannelSource[];
 	dataset: ConnectorDataset | null;
 	onClose: () => void;
 	onSaved: () => Promise<void>;
@@ -44,13 +47,6 @@ function currentDraft(dataset: CalDavConnectorDataset): ConnectorDatasetDraft {
 	};
 }
 
-function accountDetail(account: ConnectorAccount): string {
-	if (account.kind === "caldav") return account.username;
-	if (account.kind === "channel_history") return `${account.channelType} · ${account.channelAccountId}`;
-	if (account.kind === "gmail") return "Google Workspace";
-	return `${account.himalayaBackend} · ${account.himalayaAccountName}`;
-}
-
 function parseOverrides(value: string): JsonValue | undefined {
 	if (!value.trim()) return undefined;
 	const parsed: unknown = JSON.parse(value);
@@ -60,25 +56,37 @@ function parseOverrides(value: string): JsonValue | undefined {
 	return parsed as JsonValue;
 }
 
+type DatasetValues = Omit<ConnectorRpcParams["connectors.datasets.update"], "id">;
+
 interface DraftPreviewProps {
 	preview: ConnectorDatasetCompileResponse;
 	compiled: boolean;
+	/** The preview shows a request that was checked, then changed. */
+	outdated: boolean;
 }
 
-function DraftPreview({ preview, compiled }: DraftPreviewProps): VNode {
+/** "2026-08-01" as a date of the reader's language. It has no time, so no time zone may move it to the day before. */
+function formatDay(day: string): string {
+	return formatDate(day, { dateStyle: "medium", timeZone: "UTC" }) || day;
+}
+
+function DraftPreview({ preview, compiled, outdated }: DraftPreviewProps): VNode {
 	const { t } = useTranslation("connectors");
 	const { draft } = preview;
 	const selection = draft.config.selection;
 	const filters = draft.config.filters;
 	const calendars =
 		selection.mode === "all" ? t("datasets.all") : selection.calendarHrefs.join(", ") || t("datasets.none");
-	const dates = filters.startDate
-		? filters.endDate
-			? t("datasets.dateRange", { start: filters.startDate, end: filters.endDate })
-			: t("datasets.startingDate", { date: filters.startDate })
-		: filters.endDate
-			? t("datasets.endingDate", { date: filters.endDate })
-			: t("datasets.anyDate");
+	const start = filters.startDate ? formatDay(filters.startDate) : "";
+	const end = filters.endDate ? formatDay(filters.endDate) : "";
+	const dates =
+		start && end
+			? t("datasets.dateRange", { start, end })
+			: start
+				? t("datasets.startingDate", { date: start })
+				: end
+					? t("datasets.endingDate", { date: end })
+					: t("datasets.anyDate");
 	const projections = [
 		draft.projections.jsonl ? t("datasets.jsonl") : null,
 		draft.projections.markdown ? t("datasets.markdown") : null,
@@ -121,7 +129,11 @@ function DraftPreview({ preview, compiled }: DraftPreviewProps): VNode {
 					</Notice>
 				) : null}
 			</div>
-			{compiled ? null : <Notice tone="warn">{t("datasets.compileRequired")}</Notice>}
+			{compiled ? null : (
+				<Notice tone={outdated ? "warn" : "neutral"}>
+					{outdated ? t("datasets.compileAgain") : t("datasets.compileRequired")}
+				</Notice>
+			)}
 		</Card>
 	);
 }
@@ -132,7 +144,7 @@ const TITLES = {
 	email: { add: "datasets.addEmailTitle", edit: "datasets.editEmailTitle" },
 };
 
-export function DatasetDialog({ accounts, dataset, onClose, onSaved }: DatasetDialogProps): VNode {
+export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSaved }: DatasetDialogProps): VNode {
 	const { t } = useTranslation("connectors");
 	const [accountId, setAccountId] = useState(dataset?.accountId ?? accounts[0]?.id ?? "");
 	const [instruction, setInstruction] = useState(dataset?.instruction ?? "");
@@ -173,6 +185,7 @@ export function DatasetDialog({ accounts, dataset, onClose, onSaved }: DatasetDi
 			: null,
 	);
 	const [compiled, setCompiled] = useState(false);
+	const [checkedOnce, setCheckedOnce] = useState(false);
 	const [compiling, setCompiling] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -220,169 +233,122 @@ export function DatasetDialog({ accounts, dataset, onClose, onSaved }: DatasetDi
 			if (revision.current !== compileRevision) return;
 			setPreview(result);
 			setCompiled(true);
+			setCheckedOnce(true);
 		} catch (caught: unknown) {
 			if (revision.current === compileRevision) {
-				setError(caught instanceof Error ? caught.message : String(caught));
+				setError(errorText(caught));
 			}
 		} finally {
 			if (revision.current === compileRevision) setCompiling(false);
 		}
 	}
 
-	async function submit(): Promise<void> {
-		if (channelHistory) {
-			if (!(name.trim() && channelId.trim() && threadId.trim())) {
-				setError(t("datasets.channelRequired"));
-				return;
-			}
-			const parsedLimit = Number(limit);
-			if (!(Number.isSafeInteger(parsedLimit) && parsedLimit >= 1 && parsedLimit <= 200)) {
-				setError(t("datasets.limitInvalid"));
-				return;
-			}
-			const scheduleMinutes = schedule.trim() ? Number(schedule) : null;
-			if (scheduleMinutes !== null && !(Number.isSafeInteger(scheduleMinutes) && scheduleMinutes > 0)) {
-				setError(t("datasets.scheduleInvalid"));
-				return;
-			}
-			setSaving(true);
-			setError(null);
-			let saved = false;
-			try {
-				const values = {
-					instruction: `Keep up to ${parsedLimit} messages from channel ${channelId.trim()} in thread ${threadId.trim()}.`,
-					name: name.trim(),
-					config: {
-						schemaVersion: dataset?.kind === "channel_history" ? dataset.config.schemaVersion : 1,
-						channelId: channelId.trim(),
-						threadId: threadId.trim(),
-						limit: parsedLimit,
-					},
-					scheduleMinutes,
-					projections: { jsonl, markdown },
-					enabled,
-				};
-				if (dataset) await connectorRpc("connectors.datasets.update", { id: dataset.id, ...values });
-				else await connectorRpc("connectors.datasets.add", { accountId, ...values });
-				saved = true;
-				await onSaved();
-				showToast(t("datasets.saved"), "success");
-				onClose();
-			} catch (caught: unknown) {
-				if (saved) {
-					showToast(t("refreshFailed"), "error");
-					onClose();
-				} else {
-					setError(caught instanceof Error ? caught.message : String(caught));
-				}
-			} finally {
-				setSaving(false);
-			}
-			return;
-		}
-		if (emailDataset) {
-			if (
-				!(name.trim() && selectedAccount && (selectedAccount.kind === "gmail" || selectedAccount.kind === "himalaya"))
-			) {
-				setError(t("datasets.emailRequired"));
-				return;
-			}
-			const parsedMax = Number(maxMessages);
-			if (!(Number.isSafeInteger(parsedMax) && parsedMax >= 1 && parsedMax <= 1000)) {
-				setError(t("datasets.emailLimitInvalid"));
-				return;
-			}
-			const scheduleMinutes = schedule.trim() ? Number(schedule) : null;
-			if (scheduleMinutes !== null && !(Number.isSafeInteger(scheduleMinutes) && scheduleMinutes > 0)) {
-				setError(t("datasets.scheduleInvalid"));
-				return;
-			}
-			const mailboxIds = mailboxes
-				.split(/\r?\n/)
-				.map((value) => value.trim())
-				.filter(Boolean);
-			if (selectedAccount.kind === "himalaya" && (mailboxIds.length === 0 || mailboxIds.length > 32)) {
-				setError(t("datasets.mailboxesInvalid"));
-				return;
-			}
-			const supportsQuery =
-				selectedAccount.kind !== "himalaya" ||
-				(selectedAccount.himalayaBackend !== "gmail" && selectedAccount.himalayaBackend !== "msgraph");
-			const config =
-				selectedAccount.kind === "gmail"
-					? { schemaVersion: 1, query: emailQuery.trim(), maxMessages: parsedMax, includeBody: includeBodies }
-					: {
-							schemaVersion: 1,
-							mailboxIds,
-							...(supportsQuery && emailQuery.trim() ? { query: emailQuery.trim() } : {}),
-							maxMessages: parsedMax,
-							includeBodies,
-						};
-			setSaving(true);
-			setError(null);
-			try {
-				const values = {
-					instruction:
-						selectedAccount.kind === "gmail"
-							? `Keep up to ${parsedMax} Gmail messages matching ${emailQuery.trim() || "all mail"}.`
-							: `Keep up to ${parsedMax} messages from ${mailboxIds.join(", ")}.`,
-					name: name.trim(),
-					config,
-					scheduleMinutes,
-					projections: { jsonl, markdown },
-					enabled,
-				};
-				if (dataset) await connectorRpc("connectors.datasets.update", { id: dataset.id, ...values });
-				else await connectorRpc("connectors.datasets.add", { accountId, ...values });
-				await onSaved();
-				showToast(t("datasets.saved"), "success");
-				onClose();
-			} catch (caught: unknown) {
-				setError(caught instanceof Error ? caught.message : String(caught));
-			} finally {
-				setSaving(false);
-			}
-			return;
-		}
-		if (!(compiled && preview)) return;
-		const values = { instruction: instruction.trim(), ...preview.draft };
+	/** Minutes between two syncs, `null` for none; undefined when what was typed is not a number of minutes. */
+	function scheduleMinutes(): number | null | undefined {
+		if (!schedule.trim()) return null;
+		const minutes = Number(schedule);
+		return Number.isSafeInteger(minutes) && minutes > 0 ? minutes : undefined;
+	}
+
+	async function save(values: DatasetValues): Promise<void> {
 		setSaving(true);
 		setError(null);
-		let saved = false;
-		try {
-			if (dataset) {
-				await connectorRpc("connectors.datasets.update", { id: dataset.id, ...values });
-			} else {
-				await connectorRpc("connectors.datasets.add", { accountId, ...values });
-			}
-			saved = true;
-			await onSaved();
-			showToast(t("datasets.saved"), "success");
-			onClose();
-		} catch (caught: unknown) {
-			if (saved) {
-				showToast(t("refreshFailed"), "error");
-				onClose();
-			} else {
-				setError(caught instanceof Error ? caught.message : String(caught));
-			}
-		} finally {
-			setSaving(false);
+		const refused = await changeThenReload(
+			() =>
+				dataset
+					? connectorRpc("connectors.datasets.update", { id: dataset.id, ...values })
+					: connectorRpc("connectors.datasets.add", { accountId, ...values }),
+			onSaved,
+			t("datasets.saved"),
+		);
+		setSaving(false);
+		if (refused) setError(refused);
+		else onClose();
+	}
+
+	function channelValues(): DatasetValues | string {
+		if (!(name.trim() && channelId.trim() && threadId.trim())) return t("datasets.channelRequired");
+		const parsedLimit = Number(limit);
+		if (!(Number.isSafeInteger(parsedLimit) && parsedLimit >= 1 && parsedLimit <= 200)) {
+			return t("datasets.limitInvalid");
 		}
+		const minutes = scheduleMinutes();
+		if (minutes === undefined) return t("datasets.scheduleInvalid");
+		return {
+			instruction: `Keep up to ${parsedLimit} messages from channel ${channelId.trim()} in thread ${threadId.trim()}.`,
+			name: name.trim(),
+			config: {
+				schemaVersion: dataset?.kind === "channel_history" ? dataset.config.schemaVersion : 1,
+				channelId: channelId.trim(),
+				threadId: threadId.trim(),
+				limit: parsedLimit,
+			},
+			scheduleMinutes: minutes,
+			projections: { jsonl, markdown },
+			enabled,
+		};
 	}
 
 	const supportsQuery =
 		selectedAccount?.kind !== "himalaya" ||
-		selectedAccount.himalayaBackend === "imap" ||
-		selectedAccount.himalayaBackend === "jmap" ||
-		selectedAccount.himalayaBackend === "maildir" ||
-		selectedAccount.himalayaBackend === "m2dir";
+		(selectedAccount.himalayaBackend !== "gmail" && selectedAccount.himalayaBackend !== "msgraph");
+
+	function emailValues(): DatasetValues | string {
+		if (!(name.trim() && (selectedAccount?.kind === "gmail" || selectedAccount?.kind === "himalaya"))) {
+			return t("datasets.emailRequired");
+		}
+		const parsedMax = Number(maxMessages);
+		if (!(Number.isSafeInteger(parsedMax) && parsedMax >= 1 && parsedMax <= 1000)) {
+			return t("datasets.emailLimitInvalid");
+		}
+		const minutes = scheduleMinutes();
+		if (minutes === undefined) return t("datasets.scheduleInvalid");
+		const common = {
+			name: name.trim(),
+			scheduleMinutes: minutes,
+			projections: { jsonl, markdown },
+			enabled,
+		};
+		const query = emailQuery.trim();
+		if (selectedAccount.kind === "gmail") {
+			return {
+				...common,
+				instruction: `Keep up to ${parsedMax} Gmail messages matching ${query || "all mail"}.`,
+				config: { schemaVersion: 1, query, maxMessages: parsedMax, includeBody: includeBodies },
+			};
+		}
+		const mailboxIds = mailboxes
+			.split(/\r?\n/)
+			.map((value) => value.trim())
+			.filter(Boolean);
+		if (mailboxIds.length === 0 || mailboxIds.length > 32) return t("datasets.mailboxesInvalid");
+		return {
+			...common,
+			instruction: `Keep up to ${parsedMax} messages from ${mailboxIds.join(", ")}.`,
+			config: {
+				schemaVersion: 1,
+				mailboxIds,
+				...(supportsQuery && query ? { query } : {}),
+				maxMessages: parsedMax,
+				includeBodies,
+			},
+		};
+	}
+
+	async function submit(): Promise<void> {
+		if (saving) return;
+		if (channelHistory || emailDataset) {
+			const values = channelHistory ? channelValues() : emailValues();
+			if (typeof values === "string") setError(values);
+			else await save(values);
+		} else if (compiled && preview) await save({ instruction: instruction.trim(), ...preview.draft });
+	}
 
 	const titles = TITLES[channelHistory ? "channel" : emailDataset ? "email" : "calendar"];
 
 	const exportFields = (
 		<>
-			<Fieldset legend={t("datasets.projections")} layout="row">
+			<Fieldset legend={t("datasets.projections")} hint={t("datasets.projectionsHelp")} layout="row">
 				<Checkbox label={t("datasets.jsonl")} checked={jsonl} onChange={setJsonl} />
 				<Checkbox label={t("datasets.markdown")} checked={markdown} onChange={setMarkdown} />
 			</Fieldset>
@@ -400,28 +366,33 @@ export function DatasetDialog({ accounts, dataset, onClose, onSaved }: DatasetDi
 				<FormFooter
 					error={error}
 					saving={saving}
-					disabled={channelHistory || emailDataset ? !accountId : !(compiled && preview)}
+					disabledReason={
+						channelHistory || emailDataset || (compiled && preview) ? undefined : t("datasets.compileFirst")
+					}
 					saveLabel={dataset ? t("datasets.save") : t("datasets.create")}
 					onCancel={onClose}
 				/>
 			}
 		>
-			<Field label={t("datasets.account")}>
-				<ChoiceCards
-					value={accountId}
-					disabled={Boolean(dataset)}
-					onChange={(nextAccountId) => {
-						if (nextAccountId === accountId) return;
-						setAccountId(nextAccountId);
-						invalidate();
-					}}
-					options={accounts.map((account) => ({
-						value: account.id,
-						title: account.name,
-						meta: accountDetail(account),
-					}))}
-				/>
-			</Field>
+			{dataset ? (
+				<KeyValue items={[{ label: t("datasets.account"), value: selectedAccount?.name ?? accountId }]} />
+			) : (
+				<Field label={t("datasets.account")}>
+					<ChoiceCards
+						value={accountId}
+						onChange={(nextAccountId) => {
+							if (nextAccountId === accountId) return;
+							setAccountId(nextAccountId);
+							invalidate();
+						}}
+						options={accounts.map((account) => ({
+							value: account.id,
+							title: account.name,
+							meta: accountSummary(account, channelSources),
+						}))}
+					/>
+				</Field>
+			)}
 			{channelHistory ? (
 				<>
 					<Notice tone="neutral">{t("datasets.channelHelp")}</Notice>
@@ -439,7 +410,6 @@ export function DatasetDialog({ accounts, dataset, onClose, onSaved }: DatasetDi
 						value={channelId}
 						onInput={setChannelId}
 						placeholder={t("datasets.channelIdPlaceholder")}
-						hint={t("datasets.channelIdHelp")}
 						mono
 						required
 					/>
@@ -449,7 +419,6 @@ export function DatasetDialog({ accounts, dataset, onClose, onSaved }: DatasetDi
 						value={threadId}
 						onInput={setThreadId}
 						placeholder={t("datasets.threadIdPlaceholder")}
-						hint={t("datasets.threadIdHelp")}
 						mono
 						required
 					/>
@@ -563,11 +532,15 @@ export function DatasetDialog({ accounts, dataset, onClose, onSaved }: DatasetDi
 						/>
 					</Disclosure>
 					<Actions>
-						<Button busy={compiling} disabled={!(accountId && instruction.trim())} onClick={() => void compile()}>
+						<Button
+							busy={compiling}
+							disabledReason={instruction.trim() ? undefined : t("datasets.instructionRequired")}
+							onClick={() => void compile()}
+						>
 							{compiling ? t("datasets.compiling") : t("datasets.compile")}
 						</Button>
 					</Actions>
-					{preview ? <DraftPreview preview={preview} compiled={compiled} /> : null}
+					{preview ? <DraftPreview preview={preview} compiled={compiled} outdated={checkedOnce} /> : null}
 				</>
 			)}
 		</Dialog>

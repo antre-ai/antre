@@ -61,17 +61,16 @@ search without waiting for the CalDAV server:
    Refresh every 30 minutes and generate Markdown projections.
    ```
 
-4. Select **Compile plan**. The configured model translates the instruction
+4. Select **Check the request**. The configured model translates the instruction
    into a typed plan containing calendar scope, absolute date bounds,
    participation filtering, schedule, and projection settings.
-5. Review the compiled summary and save the dataset.
+5. Review what Antre will keep and save the dataset.
 
-Changing the instruction invalidates the previous plan until it is compiled
-again. An advanced JSON override is available for inspecting or precisely
-adjusting the generated plan, but free-form model output is never executed
-directly.
+Changing the instruction invalidates the previous plan until the request is
+checked again. **Settings in JSON** is available for precisely adjusting the
+generated plan, but free-form model output is never executed directly.
 
-Plan compilation sends the instruction and discovered calendar display names
+Checking the request sends the instruction and discovered calendar display names
 to the first configured tool-capable model, falling back to the first configured
 model. Private CalDAV hrefs are replaced by opaque identifiers before this
 request. Antre does not send the password, username, server URL, dataset/account

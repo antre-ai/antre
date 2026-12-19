@@ -1,32 +1,32 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, type Tone } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
 import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { SelectField } from "../../components/ui/Select";
 import { EmptyState, Loading } from "../../components/ui/States";
-import { formatDateTime } from "../../format";
+import { formatDateTime, formatNumber } from "../../format";
 import { useTranslation } from "../../i18n";
 import type { ConnectorDataset, ConnectorRun, ConnectorRunStatus } from "../../types/connector";
-import { connectorRpc } from "./rpc";
+import { connectorRpc, errorText } from "./rpc";
 
 const ACTIVITY_LIMIT = 30;
 const POLL_INTERVAL_MS = 20_000;
 
 interface ActivityTabProps {
 	datasets: ConnectorDataset[];
+	/** Grows when the page is refreshed: the list is then read again. */
+	refreshes: number;
 }
 
 const STATUS_TONES: Record<ConnectorRunStatus, Tone> = { running: "info", succeeded: "ok", failed: "error" };
 
-export function ActivityTab({ datasets }: ActivityTabProps): VNode {
+export function ActivityTab({ datasets, refreshes }: ActivityTabProps): VNode {
 	const { t } = useTranslation("connectors");
 	const [selectedId, setSelectedId] = useState(datasets[0]?.id ?? "");
 	const [runs, setRuns] = useState<ConnectorRun[]>([]);
 	const [loading, setLoading] = useState(Boolean(selectedId));
 	const [error, setError] = useState<string | null>(null);
-	const [refreshVersion, setRefreshVersion] = useState(0);
 
 	useEffect(() => {
 		if (selectedId && datasets.some((dataset) => dataset.id === selectedId)) return;
@@ -49,7 +49,7 @@ export function ActivityTab({ datasets }: ActivityTabProps): VNode {
 				setRuns(payload.runs);
 				setError(null);
 			} catch (caught: unknown) {
-				if (active) setError(caught instanceof Error ? caught.message : String(caught));
+				if (active) setError(errorText(caught));
 			} finally {
 				if (active) setLoading(false);
 			}
@@ -60,28 +60,36 @@ export function ActivityTab({ datasets }: ActivityTabProps): VNode {
 			active = false;
 			window.clearInterval(interval);
 		};
-	}, [selectedId, refreshVersion]);
+	}, [selectedId, refreshes]);
 
-	if (datasets.length === 0) return <EmptyState title={t("activity.emptyDatasets")} />;
+	if (datasets.length === 0) {
+		return (
+			<EmptyState icon="activity" title={t("activity.emptyDatasets")}>
+				{t("activity.emptyDatasetsHint")}
+			</EmptyState>
+		);
+	}
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-end gap-3">
-				<SelectField
-					id="connector-activity-dataset"
-					label={t("activity.dataset")}
-					value={selectedId}
-					onChange={setSelectedId}
-					className="min-w-0 flex-1 sm:max-w-sm"
-					options={datasets.map((dataset) => ({ value: dataset.id, label: dataset.name }))}
-				/>
-				<Button busy={loading} onClick={() => setRefreshVersion((value) => value + 1)}>
-					{t("activity.refresh")}
-				</Button>
-			</div>
-			{loading ? <Loading label={t("activity.loading")} /> : null}
-			{error ? <Notice tone="error">{error}</Notice> : null}
-			{!(loading || error) && runs.length === 0 ? <EmptyState title={t("activity.emptyRuns")} /> : null}
+			<SelectField
+				id="connector-activity-dataset"
+				label={t("activity.dataset")}
+				value={selectedId}
+				onChange={(id) => {
+					setSelectedId(id);
+					setRuns([]);
+				}}
+				className="sm:max-w-sm"
+				options={datasets.map((dataset) => ({ value: dataset.id, label: dataset.name }))}
+			/>
+			{loading && runs.length === 0 ? <Loading block label={t("activity.loading")} /> : null}
+			{error ? (
+				<Notice tone="error" title={t("activity.loadFailed")}>
+					{error}
+				</Notice>
+			) : null}
+			{!(loading || error) && runs.length === 0 ? <EmptyState icon="activity" title={t("activity.emptyRuns")} /> : null}
 			{runs.length > 0 ? (
 				<List label={t("tabs.activity")}>
 					{runs.map((run) => (
@@ -99,9 +107,15 @@ export function ActivityTab({ datasets }: ActivityTabProps): VNode {
 										<div>{t("activity.finished", { time: formatDateTime(run.finishedAt) })}</div>
 									) : null}
 									<div>
-										{t("activity.counts", { upserted: run.upserted, deleted: run.deleted, active: run.active })}
+										{t("activity.counts", {
+											upserted: formatNumber(run.upserted),
+											deleted: formatNumber(run.deleted),
+											active: formatNumber(run.active),
+										})}
 									</div>
-									<div className="font-code">{run.id}</div>
+									<div>
+										{t("activity.run")} <span className="font-code">{run.id}</span>
+									</div>
 								</>
 							}
 							error={run.error}

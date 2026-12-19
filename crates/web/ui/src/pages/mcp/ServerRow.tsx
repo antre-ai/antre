@@ -2,7 +2,7 @@
 
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { useRef } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { Badge, type Tone } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
@@ -13,24 +13,30 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import type { RpcResponse } from "../../types";
 import { showToast } from "../../ui";
 import { ApprovalPolicy, policyLabel } from "./ApprovalPolicy";
-import { ServerEditForm } from "./ServerEditForm";
+import { ServerEditForm, type ServerProblem } from "./ServerEditForm";
 import {
 	failureReason,
 	isRemote,
+	listedServer,
 	type McpServer,
 	type McpTool,
+	needsSignIn,
 	oauthCallbackUrl,
 	refreshServers,
 	remoteHeaderSummary,
-	showStartFailure,
+	START_TIMEOUT_MS,
+	serverLabel,
+	serverToEdit,
 	stdioEnvSummary,
+	tellsWhyStopped,
 	transportLabel,
 } from "./servers";
 
 /** The states of `McpManager::status_all` in `crates/mcp/src/manager.rs`. */
-function StateBadge({ state }: { state: string | undefined }): VNode {
+function StateBadge({ state }: { state: string }): VNode {
 	const states: Record<string, { label: string; tone: Tone }> = {
 		running: { label: t("mcp:state.running"), tone: "ok" },
 		connecting: { label: t("mcp:state.connecting"), tone: "warn" },
@@ -38,7 +44,7 @@ function StateBadge({ state }: { state: string | undefined }): VNode {
 		dead: { label: t("mcp:state.dead"), tone: "error" },
 		stopped: { label: t("mcp:state.stopped"), tone: "neutral" },
 	};
-	const { label, tone } = states[state || "stopped"] ?? { label: state, tone: "neutral" as const };
+	const { label, tone } = states[state] ?? { label: state, tone: "neutral" as const };
 	return (
 		<Badge size="sm" dot tone={tone} data-testid="mcp-server-state">
 			{label}
@@ -46,8 +52,41 @@ function StateBadge({ state }: { state: string | undefined }): VNode {
 	);
 }
 
-function ToolList({ tools }: { tools: McpTool[] | null }): VNode {
-	if (!tools) return <Loading label={t("mcp:loadingTools")} />;
+type ToolsAnswer = { tools: McpTool[] } | { error: string };
+
+/** Read again each time the server starts: a stopped one has no tools to show. */
+function ToolList({ server }: { server: McpServer }): VNode {
+	const answer = useSignal<ToolsAnswer | null>(null);
+	const running = server.state === "running";
+
+	async function load(): Promise<void> {
+		answer.value = null;
+		const res = await sendRpc<McpTool[]>("mcp.tools", { name: server.name });
+		answer.value = res.ok ? { tools: res.payload || [] } : { error: failureReason(res.error) };
+	}
+
+	useEffect(() => {
+		if (running) void load();
+	}, [running, server.tool_count]);
+
+	if (!running) return <EmptyState compact title={t("mcp:toolsStopped")} />;
+	if (!answer.value) return <Loading label={t("mcp:loadingTools")} />;
+	if ("error" in answer.value) {
+		return (
+			<Notice
+				tone="error"
+				title={t("mcp:toolsFailed")}
+				actions={
+					<Button size="sm" onClick={load}>
+						{t("common:actions.retry")}
+					</Button>
+				}
+			>
+				{answer.value.error}
+			</Notice>
+		);
+	}
+	const { tools } = answer.value;
 	if (tools.length === 0) return <EmptyState compact title={t("mcp:noTools")} />;
 	return (
 		<div className="max-h-90 overflow-y-auto">
@@ -65,7 +104,7 @@ function ToolList({ tools }: { tools: McpTool[] | null }): VNode {
 	);
 }
 
-function ServerDetail({ server, tools }: { server: McpServer; tools: McpTool[] | null }): VNode {
+function ServerDetail({ server }: { server: McpServer }): VNode {
 	const facts = isRemote(server.transport)
 		? [
 				{ label: t("mcp:serverUrlLabel"), value: server.url?.trim() || t("mcp:hidden"), mono: true },
@@ -77,17 +116,21 @@ function ServerDetail({ server, tools }: { server: McpServer; tools: McpTool[] |
 			];
 	return (
 		<>
-			<ApprovalPolicy
-				serverName={server.name}
-				trust={server.trust}
-				alwaysAllow={server.always_allow || []}
-				onSaved={(message, ok) => {
-					showToast(message, ok ? "success" : "error");
-					void refreshServers();
-				}}
-			/>
+			{server.managed ? (
+				<Notice tone="neutral">{t("mcp:fromModHint")}</Notice>
+			) : (
+				<ApprovalPolicy
+					serverName={server.name}
+					trust={server.trust}
+					alwaysAllow={server.always_allow || []}
+					onSaved={(message, ok) => {
+						showToast(message, ok ? "success" : "error");
+						void refreshServers();
+					}}
+				/>
+			)}
 			<KeyValue items={facts} />
-			<ToolList tools={tools} />
+			<ToolList server={server} />
 		</>
 	);
 }
@@ -99,58 +142,84 @@ interface ServerRowProps {
 
 export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 	const expanded = useSignal(false);
-	const tools = useSignal<McpTool[] | null>(null);
 	const toggling = useSignal(false);
 	const restarting = useSignal(false);
 	const authing = useSignal(false);
+	const removing = useSignal(false);
 	const editing = useSignal(false);
+	/** Why the last action on this server failed. */
+	const problem = useSignal<ServerProblem | null>(null);
 	const editButton = useRef<HTMLButtonElement>(null);
 	const editForm = useRef<HTMLDivElement>(null);
+	const name = serverLabel(server);
+	const asked = serverToEdit.value === server.name;
 
-	async function toggleTools(): Promise<void> {
-		expanded.value = !expanded.value;
-		if (expanded.value && !tools.value) {
-			const res = await sendRpc("mcp.tools", { name: server.name });
-			if (res.ok) tools.value = (res.payload as McpTool[]) || [];
-		}
+	useEffect(() => {
+		if (!asked) return;
+		serverToEdit.value = null;
+		editing.value = true;
+		requestAnimationFrame(() => editForm.current?.querySelector("input")?.focus());
+	}, [asked]);
+
+	/** Reads the servers again, then keeps on the row why the action failed, unless the row `tells` it by itself. */
+	async function settle(
+		res: RpcResponse,
+		title: string,
+		tells?: (now: McpServer | undefined) => boolean,
+	): Promise<void> {
+		await refreshServers();
+		if (res.ok) return;
+		if (tells?.(listedServer(server.name))) showToast(t("mcp:notStarted", { name }), "error");
+		else problem.value = { title, reason: failureReason(res.error) };
+	}
+
+	function openSignIn(url: unknown): void {
+		if (typeof url === "string" && url) window.open(url, "_blank", "noopener,noreferrer");
 	}
 
 	async function toggleEnabled(): Promise<void> {
 		toggling.value = true;
-		const method = server.enabled ? "mcp.disable" : "mcp.enable";
-		const payload = server.enabled ? { name: server.name } : { name: server.name, redirectUri: oauthCallbackUrl() };
-		const res = await sendRpc(method, payload);
-		if (res?.ok) {
-			const answer = res.payload as Record<string, unknown>;
-			if (answer?.oauthPending) {
-				showToast(t("mcp:oauthRequiredFor", { name: server.name }), "success");
-				if (answer?.authUrl) window.open(answer.authUrl as string, "_blank", "noopener,noreferrer");
-			} else
-				showToast(t(server.enabled ? "mcp:serverDisabled" : "mcp:serverEnabled", { name: server.name }), "success");
-		}
-		await refreshServers();
-		if (!res?.ok) showStartFailure(server.name, t("mcp:failedGeneric", { error: failureReason(res?.error) }));
+		problem.value = null;
+		await (server.enabled ? disable() : enable());
 		toggling.value = false;
+	}
+
+	async function disable(): Promise<void> {
+		const res = await sendRpc("mcp.disable", { name: server.name });
+		if (res.ok) showToast(t("mcp:serverDisabled", { name }), "success");
+		await settle(res, t("mcp:notDisabled"));
+	}
+
+	async function enable(): Promise<void> {
+		const params = { name: server.name, redirectUri: oauthCallbackUrl() };
+		const res = await sendRpc<Record<string, unknown>>("mcp.enable", params, START_TIMEOUT_MS);
+		if (res.ok && res.payload?.oauthPending) {
+			showToast(t("mcp:oauthRequiredFor", { name }), "success");
+			openSignIn(res.payload.authUrl);
+		} else if (res.ok) showToast(t("mcp:serverEnabled", { name }), "success");
+		// The answer already covers the sign-in: what is left is a sign-in that could not begin.
+		await settle(res, t("mcp:notStarted", { name }), (now) => Boolean(now?.last_error));
 	}
 
 	async function restart(): Promise<void> {
 		restarting.value = true;
-		const res = await sendRpc("mcp.restart", { name: server.name });
-		await refreshServers();
-		if (res?.ok) showToast(t("mcp:restarted", { name: server.name }), "success");
-		else showStartFailure(server.name, t("mcp:failedGeneric", { error: failureReason(res?.error) }));
+		problem.value = null;
+		const res = await sendRpc("mcp.restart", { name: server.name }, START_TIMEOUT_MS);
+		if (res.ok) showToast(t("mcp:restarted", { name }), "success");
+		await settle(res, t("mcp:notRestarted"), tellsWhyStopped);
 		restarting.value = false;
 	}
 
-	async function reauth(): Promise<void> {
+	async function signIn(): Promise<void> {
 		authing.value = true;
-		const res = await sendRpc("mcp.reauth", { name: server.name, redirectUri: oauthCallbackUrl() });
-		if (res?.ok) {
-			const answer = res.payload as Record<string, unknown>;
-			showToast(t("mcp:oauthStarted", { name: server.name }), "success");
-			if (answer?.authUrl) window.open(answer.authUrl as string, "_blank", "noopener,noreferrer");
-		} else showToast(t("mcp:reauthFailed", { error: res?.error?.message || t("common:errors.unknown") }), "error");
-		await refreshServers();
+		problem.value = null;
+		const params = { name: server.name, redirectUri: oauthCallbackUrl() };
+		const res = await sendRpc<Record<string, unknown>>("mcp.reauth", params);
+		if (res.ok) {
+			showToast(t("mcp:oauthStarted", { name }), "success");
+			openSignIn(res.payload?.authUrl);
+		}
+		await settle(res, t("mcp:reauthFailed"));
 		authing.value = false;
 	}
 
@@ -161,32 +230,35 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 
 	async function remove(): Promise<void> {
 		const yes = await confirmAction({
-			title: t("mcp:removeConfirm", { name: server.name }),
-			text: t("mcp:removeConfirmText", { name: server.name }),
-			confirmLabel: t("common:actions.remove"),
+			title: t("mcp:removeConfirm", { name }),
+			text: t(isRemote(server.transport) ? "mcp:removeRemoteConfirmText" : "mcp:removeConfirmText"),
+			confirmLabel: t("mcp:removeServer"),
 			tone: "danger",
 		});
 		if (!yes) return;
-		await sendRpc("mcp.remove", { name: server.name });
-		showToast(t("mcp:removed", { name: server.name }), "success");
-		await refreshServers();
-		onRemoved();
+		removing.value = true;
+		problem.value = null;
+		const res = await sendRpc("mcp.remove", { name: server.name });
+		removing.value = false;
+		if (res.ok) showToast(t("mcp:removed", { name }), "success");
+		await settle(res, t("mcp:notRemoved"));
+		if (res.ok) onRemoved();
 	}
 
-	const needsReauth = server.auth_state === "awaiting_browser" || server.auth_state === "failed";
-	const notStarted =
-		server.enabled && !needsReauth && (server.state || "stopped") === "stopped" ? server.last_error : undefined;
-	const displayName = server.display_name || server.name;
+	const state = server.state || "stopped";
+	const asksSignIn = needsSignIn(server);
+	const notStarted = server.enabled && !asksSignIn && state === "stopped" ? server.last_error : undefined;
+	const modOnly = server.managed ? t("mcp:fromModHint") : undefined;
 	const facts = [
-		displayName === server.name ? "" : server.name,
+		name === server.name ? "" : server.name,
 		transportLabel(server.transport),
-		t("mcp:toolCountLabel", { count: server.tool_count ?? 0 }),
-		policyLabel(server.trust),
+		state === "stopped" ? "" : t("mcp:toolCountLabel", { count: server.tool_count ?? 0 }),
+		server.managed ? "" : policyLabel(server.trust),
 	];
 
 	return (
 		<ListRow
-			title={displayName}
+			title={name}
 			badges={
 				<>
 					{notStarted ? (
@@ -194,47 +266,53 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 							{t("mcp:didNotStart")}
 						</Badge>
 					) : (
-						<StateBadge state={server.state} />
+						<StateBadge state={state} />
 					)}
-					{needsReauth ? (
-						<Badge size="sm" tone="error">
+					{asksSignIn ? (
+						<Badge size="sm" tone={server.auth_state === "failed" ? "error" : "warn"}>
 							{server.auth_state === "failed" ? t("mcp:authFailed") : t("mcp:oauthRequired")}
 						</Badge>
 					) : null}
+					{server.managed ? <Badge size="sm">{t("mcp:fromMod")}</Badge> : null}
 				</>
 			}
 			meta={facts.filter(Boolean).join(" · ")}
-			onSelect={toggleTools}
+			onSelect={() => {
+				expanded.value = !expanded.value;
+			}}
 			expanded={expanded.value}
 			actions={
 				<>
 					<Button size="sm" busy={toggling.value} onClick={toggleEnabled}>
 						{server.enabled ? t("common:actions.disable") : t("common:actions.enable")}
 					</Button>
-					{needsReauth ? (
-						<Button size="sm" variant="primary" busy={authing.value} onClick={reauth}>
-							{t("mcp:reauth")}
-						</Button>
-					) : null}
 					<IconButton
 						ref={editButton}
 						icon="edit"
 						label={t("mcp:edit")}
+						disabledReason={modOnly}
 						expanded={editing.value}
 						onClick={() => (editing.value ? closeEdit() : (editing.value = true))}
 					/>
 					<IconButton
 						icon="refresh"
 						label={t("mcp:restart")}
-						disabled={!server.enabled}
+						disabledReason={server.enabled ? undefined : t("mcp:enableFirst")}
 						busy={restarting.value}
 						onClick={restart}
 					/>
-					<IconButton icon="trash" tone="danger" label={t("common:actions.remove")} onClick={remove} />
+					<IconButton
+						icon="trash"
+						tone="danger"
+						label={t("mcp:removeServer")}
+						disabledReason={modOnly}
+						busy={removing.value}
+						onClick={remove}
+					/>
 				</>
 			}
 		>
-			{notStarted || editing.value || expanded.value ? (
+			{notStarted || asksSignIn || problem.value || editing.value || expanded.value ? (
 				<div className="flex flex-col gap-4 py-1">
 					{notStarted ? (
 						<Notice
@@ -250,12 +328,43 @@ export function ServerRow({ server, onRemoved }: ServerRowProps): VNode {
 							<span className="font-code break-words">{notStarted}</span>
 						</Notice>
 					) : null}
+					{asksSignIn ? (
+						<Notice
+							tone={server.auth_state === "failed" ? "error" : "warn"}
+							live="off"
+							details={server.last_error}
+							actions={
+								<Button size="sm" busy={authing.value} onClick={signIn}>
+									{t("mcp:reauth")}
+								</Button>
+							}
+						>
+							{server.auth_state === "failed" ? t("mcp:signInAgain") : t("mcp:signInNeeded")}
+						</Notice>
+					) : null}
+					{problem.value ? (
+						<Notice
+							tone="error"
+							title={problem.value.title}
+							onDismiss={() => {
+								problem.value = null;
+							}}
+						>
+							{problem.value.reason}
+						</Notice>
+					) : null}
 					{editing.value ? (
 						<div ref={editForm}>
-							<ServerEditForm server={server} onClose={closeEdit} />
+							<ServerEditForm
+								server={server}
+								onClose={closeEdit}
+								onProblem={(found) => {
+									problem.value = found;
+								}}
+							/>
 						</div>
 					) : null}
-					{expanded.value ? <ServerDetail server={server} tools={tools.value} /> : null}
+					{expanded.value ? <ServerDetail server={server} /> : null}
 				</div>
 			) : null}
 		</ListRow>

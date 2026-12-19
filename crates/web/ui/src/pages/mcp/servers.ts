@@ -6,6 +6,9 @@ import { t } from "../../i18n";
 import type { RpcError } from "../../types";
 import { showToast } from "../../ui";
 
+/** A first start may download the server (`npx`), which takes more than the usual wait. */
+export const START_TIMEOUT_MS = 60_000;
+
 export interface McpServer {
 	name: string;
 	display_name?: string;
@@ -30,6 +33,8 @@ export interface McpServer {
 	always_allow?: string[];
 	/** Why the last start failed; absent once the server runs or is turned off. */
 	last_error?: string;
+	/** Started by a mod: it is not in the list of the user, and only the mod can change it. */
+	managed?: boolean;
 }
 
 export interface McpTool {
@@ -46,79 +51,95 @@ export interface FeaturedServer {
 	args?: string[];
 	transport?: string;
 	url?: string;
-	requiresConfig?: boolean;
 	envKeys?: string[];
-	hint?: string;
+	/** Help with the arguments, the variables or the whole server. */
+	argsHint?: string;
+	envHint?: string;
+	note?: string;
 }
 
+/** What came of an add of `name`. A server can be saved and still not start: `saved` is then its entry in the list. */
+export type AddOutcome = { ok: true } | { ok: false; name: string; saved?: McpServer; reason: string };
+
 export const servers = signal<McpServer[]>([]);
-export const serversLoading = signal(false);
+export const serversLoading = signal(true);
+export const serversError = signal<string | null>(null);
+/** Asks the row of this server to open its settings. */
+export const serverToEdit = signal<string | null>(null);
 export const configLoading = signal(false);
 export const configSaving = signal(false);
-export const requestTimeoutSecs = signal("30");
+export const configError = signal<string | null>(null);
+export const requestTimeoutSecs = signal("");
+export const timeoutError = signal<string | null>(null);
 export const configDirty = signal(false);
+
+export function showServers(list: McpServer[]): void {
+	servers.value = list;
+	serversError.value = null;
+}
+
+async function listOverHttp(): Promise<McpServer[] | null> {
+	try {
+		const res = await fetch("/api/mcp");
+		return res.ok ? ((await res.json()) as McpServer[] | null) || [] : null;
+	} catch {
+		return null;
+	}
+}
 
 export async function refreshServers(): Promise<void> {
 	serversLoading.value = true;
-	try {
-		const res = await fetch("/api/mcp");
-		if (res.ok) servers.value = (await res.json()) || [];
-	} catch {
-		const rpc = await sendRpc("mcp.list", {});
-		if (rpc.ok) servers.value = (rpc.payload as McpServer[]) || [];
+	const list = await listOverHttp();
+	if (list) showServers(list);
+	else {
+		const res = await sendRpc<McpServer[]>("mcp.list", {});
+		if (res.ok) showServers(res.payload || []);
+		else serversError.value = failureReason(res.error);
 	}
 	serversLoading.value = false;
+}
+
+interface McpConfig {
+	request_timeout_secs?: number;
 }
 
 export async function refreshConfig(): Promise<void> {
 	configLoading.value = true;
 	try {
-		const res = await sendRpc("mcp.config.get", {});
-		if (res?.ok && res.payload) {
-			requestTimeoutSecs.value = String((res.payload as Record<string, number>).request_timeout_secs || 30);
+		const res = await sendRpc<McpConfig>("mcp.config.get", {});
+		if (res.ok) {
+			requestTimeoutSecs.value = String(res.payload?.request_timeout_secs || 30);
 			configDirty.value = false;
-		}
+			timeoutError.value = null;
+			configError.value = null;
+		} else configError.value = failureReason(res.error);
 	} finally {
 		configLoading.value = false;
 	}
 }
 
-function normalizeOptionalTimeout(rawValue: string): { ok: boolean; value: number | null; message?: string } {
-	const trimmed = String(rawValue || "").trim();
-	if (!trimmed) return { ok: true, value: null };
-	if (!/^\d+$/.test(trimmed)) return { ok: false, value: null, message: t("mcp:timeoutPositive") };
-	const parsed = Number.parseInt(trimmed, 10);
-	if (!Number.isFinite(parsed) || parsed <= 0) return { ok: false, value: null, message: t("mcp:timeoutPositive") };
-	return { ok: true, value: parsed };
-}
-
-export function resolveTimeoutOrAbort(
-	rawValue: string,
-	setBusy: (v: boolean) => void,
-): { ok: boolean; value?: number | null } {
-	const parsed = normalizeOptionalTimeout(rawValue);
-	if (!parsed.ok) {
-		showToast(parsed.message || t("mcp:timeoutPositive"), "error");
-		setBusy(false);
-		return { ok: false };
-	}
-	return { ok: true, value: parsed.value };
+/** An empty field follows the general setting: `null`. */
+export function parseTimeout(text: string): { value: number | null } | { error: string } {
+	const trimmed = text.trim();
+	if (!trimmed) return { value: null };
+	const value = /^\d+$/.test(trimmed) ? Number.parseInt(trimmed, 10) : 0;
+	return value > 0 ? { value } : { error: t("mcp:timeoutPositive") };
 }
 
 export async function saveConfig(): Promise<void> {
-	const parsed = normalizeOptionalTimeout(requestTimeoutSecs.value);
-	if (!parsed.ok || parsed.value === null) {
-		showToast(t("mcp:requestTimeoutPositive"), "error");
+	const parsed = parseTimeout(requestTimeoutSecs.value || "0");
+	if ("error" in parsed) {
+		timeoutError.value = parsed.error;
 		return;
 	}
 	configSaving.value = true;
 	try {
-		const res = await sendRpc("mcp.config.update", { request_timeout_secs: parsed.value });
-		if (res?.ok) {
-			requestTimeoutSecs.value = String((res.payload as Record<string, number>)?.request_timeout_secs || parsed.value);
+		const res = await sendRpc<McpConfig>("mcp.config.update", { request_timeout_secs: parsed.value });
+		if (res.ok) {
+			requestTimeoutSecs.value = String(res.payload?.request_timeout_secs || parsed.value);
 			configDirty.value = false;
 			showToast(t("mcp:settingsSaved"), "success");
-		} else showToast(t("mcp:failedGeneric", { error: res?.error?.message || t("common:errors.unknown") }), "error");
+		} else timeoutError.value = t("common:errors.failed", { error: failureReason(res.error) });
 	} finally {
 		configSaving.value = false;
 	}
@@ -128,22 +149,51 @@ export function oauthCallbackUrl(): string {
 	return `${window.location.origin}/auth/callback`;
 }
 
-export async function addServer(payload: Record<string, unknown>): Promise<void> {
+export async function addServer(payload: Record<string, unknown>): Promise<AddOutcome> {
 	const req = { ...payload };
 	if (isRemote(payload.transport as string | undefined)) req.redirectUri = oauthCallbackUrl();
 	const namesBefore = new Set(servers.value.map((server) => server.name));
-	const res = await sendRpc("mcp.add", req);
+	const label = String(payload.display_name || payload.name);
+	const res = await sendRpc("mcp.add", req, START_TIMEOUT_MS);
+	await refreshServers();
 	if (res?.ok) {
 		const added = res.payload as Record<string, unknown>;
-		showToast(t("mcp:addedServer", { name: added?.name || payload.name }), "success");
+		showToast(t("mcp:addedServer", { name: payload.display_name || added?.name || payload.name }), "success");
 		if (added?.oauthPending && added?.authUrl) window.open(added.authUrl as string, "_blank", "noopener,noreferrer");
-		await refreshServers();
-		return;
+		return { ok: true };
 	}
-	await refreshServers();
 	// A taken name gets a number, and a refused server is not listed at all.
-	const added = servers.value.find((server) => !namesBefore.has(server.name));
-	showStartFailure(added?.name, t("mcp:failedToAdd", { name: payload.name, error: failureReason(res?.error) }));
+	const saved = servers.value.find((server) => !namesBefore.has(server.name));
+	return { ok: false, name: label, saved, reason: saved?.last_error || failureReason(res?.error) };
+}
+
+export function listedServer(name: string): McpServer | undefined {
+	return servers.value.find((server) => server.name === name);
+}
+
+/** What the list shows of the settings of a server and of its last start. */
+function shownState(server: McpServer): string {
+	const { display_name, transport, command, args, url, env_names, header_names } = server;
+	const settings = [display_name, transport, command, args, url, env_names, header_names, server.request_timeout_secs];
+	return JSON.stringify([...settings, server.last_error, server.auth_state]);
+}
+
+/**
+ * `mcp.update` writes the change, then starts the server again: its error may come from that start alone.
+ * Compares the list with the server as it was `before` the change.
+ */
+export function wasChangeSaved(before: McpServer, reason: string): boolean {
+	const now = listedServer(before.name);
+	return Boolean(now && (shownState(now) !== shownState(before) || now.last_error?.startsWith(reason)));
+}
+
+export function needsSignIn(server: McpServer): boolean {
+	return server.auth_state === "awaiting_browser" || server.auth_state === "failed";
+}
+
+/** The row of this server says by itself why it does not run. */
+export function tellsWhyStopped(server: McpServer | undefined): boolean {
+	return Boolean(server && (server.last_error || needsSignIn(server)));
 }
 
 /** What the server said went wrong: the text of its error code alone is "internal error". */
@@ -151,10 +201,18 @@ export function failureReason(error: RpcError | undefined): string {
 	return error?.serverMessage || error?.message || t("common:errors.unknown");
 }
 
-/** The card keeps the reason of a failed start, so the toast only names the server. */
-export function showStartFailure(name: string | undefined, otherwise: string): void {
-	const server = servers.value.find((entry) => entry.name === name);
-	showToast(server?.last_error ? t("mcp:notStarted", { name: server.display_name || name }) : otherwise, "error");
+/** The technical name of a server, which starts the names of its tools. */
+export function serverId(name: string): string {
+	return name
+		.normalize("NFD")
+		.replace(/\p{Diacritic}/gu, "")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "");
+}
+
+export function serverLabel(server: McpServer): string {
+	return server.display_name || server.name;
 }
 
 export function parseEnvLines(text: string): Record<string, string> {
@@ -259,8 +317,7 @@ export function featuredServers(): FeaturedServer[] {
 			desc: t("mcp:featured.filesystemDesc"),
 			command: "npx",
 			args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
-			requiresConfig: true,
-			hint: t("mcp:featured.filesystemHint"),
+			argsHint: t("mcp:featured.filesystemHint"),
 		},
 		{
 			name: "memory",
@@ -275,9 +332,8 @@ export function featuredServers(): FeaturedServer[] {
 			desc: t("mcp:featured.githubDesc"),
 			command: "npx",
 			args: ["-y", "@modelcontextprotocol/server-github"],
-			requiresConfig: true,
 			envKeys: ["GITHUB_PERSONAL_ACCESS_TOKEN"],
-			hint: t("mcp:featured.githubHint"),
+			envHint: t("mcp:featured.githubHint"),
 		},
 		{
 			name: "linear",
@@ -285,7 +341,7 @@ export function featuredServers(): FeaturedServer[] {
 			desc: t("mcp:featured.linearDesc"),
 			transport: "sse",
 			url: "https://mcp.linear.app/mcp",
-			hint: t("mcp:oauthHint"),
+			note: t("mcp:featured.linearHint"),
 		},
 	];
 }

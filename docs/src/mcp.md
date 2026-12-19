@@ -21,10 +21,10 @@ MCP is an open protocol that lets AI assistants connect to external tools and da
 
 ### Via Web UI
 
-1. Go to **Settings** → **MCP Servers**
-2. Click **Add Server**
+1. Go to **Settings** → **MCP**
+2. Add a popular server, or fill in **Add custom MCP server** with the command of your own
 3. For remote Streamable HTTP servers, enter the server URL and any optional request headers
-4. Click **Save**
+4. Click **Add the server**
 
 After saving a remote server, Antre only shows a sanitized URL plus header names/count in the UI and status views. Stored header values stay hidden.
 

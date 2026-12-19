@@ -6,9 +6,9 @@ import { Dialog } from "../../components/ui/Dialog";
 import { Notice } from "../../components/ui/Notice";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { formatDateTime } from "../../format";
-import { useTranslation } from "../../i18n";
+import { t, useTranslation } from "../../i18n";
 import type { ConnectorDataset, ConnectorItem } from "../../types/connector";
-import { connectorRpc } from "./rpc";
+import { connectorRpc, errorText } from "./rpc";
 
 const PREVIEW_LIMIT = 25;
 const PREVIEW_TEXT_LIMIT = 12_000;
@@ -16,6 +16,10 @@ const PREVIEW_TEXT_LIMIT = 12_000;
 interface PreviewDialogProps {
 	dataset: ConnectorDataset;
 	onClose: () => void;
+}
+
+function kindLabel(kind: string): string {
+	return t(`connectors:datasets.itemKinds.${kind}`, { defaultValue: kind });
 }
 
 function previewJson(item: ConnectorItem): string {
@@ -41,7 +45,7 @@ export function PreviewDialog({ dataset, onClose }: PreviewDialogProps): VNode {
 				if (active) setItems(payload.items);
 			})
 			.catch((caught: unknown) => {
-				if (active) setError(caught instanceof Error ? caught.message : String(caught));
+				if (active) setError(errorText(caught));
 			});
 		return () => {
 			active = false;
@@ -58,14 +62,21 @@ export function PreviewDialog({ dataset, onClose }: PreviewDialogProps): VNode {
 			footer={<Button onClick={onClose}>{t("close")}</Button>}
 		>
 			{items || error ? null : <Loading />}
-			{error ? <Notice tone="error">{error}</Notice> : null}
-			{items?.length === 0 ? <EmptyState title={t("datasets.previewEmpty")} /> : null}
+			{error ? (
+				<Notice tone="error" title={t("datasets.previewFailed")}>
+					{error}
+				</Notice>
+			) : null}
+			{items?.length === 0 ? <EmptyState icon="archive" title={t("datasets.previewEmpty")} /> : null}
+			{items && items.length >= PREVIEW_LIMIT ? (
+				<p className="an-type-small text-ink-muted">{t("datasets.previewNewest", { limit: PREVIEW_LIMIT })}</p>
+			) : null}
 			{items?.map((item) => (
 				<CodeBlock
 					key={item.id}
 					showLabel
 					wrap
-					label={`${item.kind} · ${formatDateTime(item.occurredAt || item.updatedAt || item.storedAt)}`}
+					label={`${kindLabel(item.kind)} · ${formatDateTime(item.occurredAt || item.updatedAt || item.storedAt)}`}
 					text={previewJson(item)}
 				/>
 			))}

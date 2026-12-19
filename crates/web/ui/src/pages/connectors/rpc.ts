@@ -19,6 +19,7 @@ import type {
 	HimalayaBackend,
 	JsonValue,
 } from "../../types/connector";
+import { showToast } from "../../ui";
 
 export interface ConnectorRpcParams {
 	"connectors.available": Record<string, never>;
@@ -141,4 +142,31 @@ export async function connectorRpc<M extends ConnectorRpcMethod>(
 	throw new Error(
 		response.error?.serverMessage || response.error?.message || t("connectors:requestFailed", { method }),
 	);
+}
+
+export function errorText(caught: unknown): string {
+	return caught instanceof Error ? caught.message : String(caught);
+}
+
+/**
+ * Makes a change, then reads the lists again. Gives why the change was refused. One that went through
+ * stays so when the lists cannot be read again: making it twice would add a copy.
+ */
+export async function changeThenReload(
+	change: () => Promise<unknown>,
+	reload: () => Promise<void>,
+	done: string,
+): Promise<string | null> {
+	try {
+		await change();
+	} catch (caught: unknown) {
+		return errorText(caught);
+	}
+	try {
+		await reload();
+		showToast(done, "success");
+	} catch {
+		showToast(t("connectors:refreshFailed"), "error");
+	}
+	return null;
 }

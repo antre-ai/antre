@@ -18,7 +18,7 @@ import type {
 import { ActivityTab } from "./connectors/ActivityTab";
 import { ConnectionsTab } from "./connectors/ConnectionsTab";
 import { DatasetsTab } from "./connectors/DatasetsTab";
-import { connectorRpc } from "./connectors/rpc";
+import { connectorRpc, errorText } from "./connectors/rpc";
 
 type ConnectorsTab = "connections" | "datasets" | "activity";
 
@@ -43,6 +43,8 @@ function ConnectorsPage({ initialTab }: ConnectorsPageProps): VNode {
 	const [channelSources, setChannelSources] = useState<ConnectorChannelSource[]>([]);
 	const [datasets, setDatasets] = useState<ConnectorDataset[]>([]);
 	const [loading, setLoading] = useState(true);
+	const [loaded, setLoaded] = useState(false);
+	const [refreshes, setRefreshes] = useState(0);
 	const [error, setError] = useState<string | null>(null);
 	const loadRevision = useRef(0);
 
@@ -62,10 +64,11 @@ function ConnectorsPage({ initialTab }: ConnectorsPageProps): VNode {
 				setAccounts(accountsPayload.accounts);
 				setDatasets(datasetsPayload.datasets);
 				setChannelSources(channelSourcesPayload.sources);
+				setLoaded(true);
 				setError(null);
 			}
 		} catch (caught: unknown) {
-			if (loadRevision.current === revision) setError(caught instanceof Error ? caught.message : String(caught));
+			if (loadRevision.current === revision) setError(errorText(caught));
 			if (propagate) throw caught;
 		} finally {
 			if (loadRevision.current === revision) setLoading(false);
@@ -74,6 +77,11 @@ function ConnectorsPage({ initialTab }: ConnectorsPageProps): VNode {
 
 	async function refreshAfterMutation(): Promise<void> {
 		await load(true);
+	}
+
+	function refresh(): void {
+		setRefreshes((count) => count + 1);
+		void load();
 	}
 
 	useEffect(() => {
@@ -92,7 +100,7 @@ function ConnectorsPage({ initialTab }: ConnectorsPageProps): VNode {
 					title={t("title")}
 					subtitle={t("subtitle")}
 					actions={
-						<Button icon="refresh" busy={loading} onClick={() => void load()}>
+						<Button icon="refresh" busy={loading} onClick={refresh}>
 							{t("refresh")}
 						</Button>
 					}
@@ -101,31 +109,50 @@ function ConnectorsPage({ initialTab }: ConnectorsPageProps): VNode {
 					idBase={TABS_ID}
 					label={t("title")}
 					tabs={[
-						{ id: "connections", label: t("tabs.connections"), count: accounts.length },
-						{ id: "datasets", label: t("tabs.datasets"), count: datasets.length },
+						{ id: "connections", label: t("tabs.connections"), count: loaded ? accounts.length : undefined },
+						{ id: "datasets", label: t("tabs.datasets"), count: loaded ? datasets.length : undefined },
 						{ id: "activity", label: t("tabs.activity") },
 					]}
 					active={activeTab}
 					onChange={selectTab}
 				/>
-				{loading && accounts.length === 0 && datasets.length === 0 ? <Loading label={t("loading")} /> : null}
-				{error ? <Notice tone="error">{error}</Notice> : null}
+				{error ? (
+					<Notice
+						tone="error"
+						title={t("loadFailed")}
+						actions={
+							<Button size="sm" busy={loading} onClick={refresh}>
+								{t("common:actions.retry")}
+							</Button>
+						}
+					>
+						{error}
+					</Notice>
+				) : null}
 				<TabPanel idBase={TABS_ID} tab={activeTab}>
-					{activeTab === "connections" ? (
-						<ConnectionsTab
-							accounts={accounts}
-							caldavAvailable={available.some((connector) => connector.kind === "caldav")}
-							channelHistoryAvailable={available.some((connector) => connector.kind === "channel_history")}
-							gmailAvailable={available.some((connector) => connector.kind === "gmail")}
-							himalayaAvailable={available.some((connector) => connector.kind === "himalaya")}
-							channelSources={channelSources}
-							onChanged={refreshAfterMutation}
-						/>
-					) : null}
-					{activeTab === "datasets" ? (
-						<DatasetsTab accounts={accounts} datasets={datasets} onChanged={refreshAfterMutation} />
-					) : null}
-					{activeTab === "activity" ? <ActivityTab datasets={datasets} /> : null}
+					{loaded ? (
+						activeTab === "connections" ? (
+							<ConnectionsTab
+								accounts={accounts}
+								datasets={datasets}
+								available={available.map((connector) => connector.kind)}
+								channelSources={channelSources}
+								onChanged={refreshAfterMutation}
+							/>
+						) : activeTab === "datasets" ? (
+							<DatasetsTab
+								accounts={accounts}
+								datasets={datasets}
+								channelSources={channelSources}
+								onChanged={refreshAfterMutation}
+								onOpenConnections={() => selectTab("connections")}
+							/>
+						) : (
+							<ActivityTab datasets={datasets} refreshes={refreshes} />
+						)
+					) : error ? null : (
+						<Loading block label={t("loading")} />
+					)}
 				</TabPanel>
 			</Page>
 		</div>

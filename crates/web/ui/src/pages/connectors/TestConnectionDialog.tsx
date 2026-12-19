@@ -5,10 +5,10 @@ import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
 import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
-import { EmptyState, Loading } from "../../components/ui/States";
+import { Loading } from "../../components/ui/States";
 import { useTranslation } from "../../i18n";
 import type { ConnectorAccount, ConnectorCalendar } from "../../types/connector";
-import { connectorRpc } from "./rpc";
+import { connectorRpc, errorText } from "./rpc";
 
 interface TestConnectionDialogProps {
 	account: ConnectorAccount;
@@ -39,38 +39,43 @@ export function TestConnectionDialog({ account, onClose }: TestConnectionDialogP
 				}
 			})
 			.catch((caught: unknown) => {
-				if (active) setError(caught instanceof Error ? caught.message : String(caught));
+				if (active) setError(errorText(caught));
 			});
 		return () => {
 			active = false;
 		};
 	}, [account.id]);
 
-	const title =
-		account.kind === "caldav"
-			? t("connections.testTitle")
-			: account.kind === "channel_history"
-				? t("connections.testChannelTitle")
-				: t("connections.testEmailTitle");
+	const works =
+		calendars && calendars.length > 0
+			? t("connections.calendarsFound", { count: calendars.length })
+			: calendars
+				? t("connections.noCalendars")
+				: channelReady
+					? t("connections.channelReady")
+					: emailReady && emailAddress
+						? t("connections.emailReadyAddress", { email: emailAddress })
+						: emailReady
+							? t("connections.emailReady")
+							: null;
 
 	return (
 		<Dialog
 			open
 			onClose={onClose}
-			title={title}
+			title={t("connections.testTitle")}
 			subtitle={account.name}
 			footer={<Button onClick={onClose}>{t("close")}</Button>}
 		>
 			<div aria-live="polite" className="empty:hidden">
-				{calendars || channelReady || emailReady || error ? null : <Loading label={t("connections.testing")} />}
-				{channelReady ? <Notice tone="ok">{t("connections.channelReady")}</Notice> : null}
-				{emailReady ? (
-					<Notice tone="ok">
-						{emailAddress ? t("connections.emailReadyAddress", { email: emailAddress }) : t("connections.emailReady")}
-					</Notice>
-				) : null}
+				{works || error ? null : <Loading label={t("connections.testing")} />}
+				{works ? <Notice tone="ok">{works}</Notice> : null}
 			</div>
-			{error ? <Notice tone="error">{error}</Notice> : null}
+			{error ? (
+				<Notice tone="error" title={t("connections.testFailed")}>
+					{error}
+				</Notice>
+			) : null}
 			{mailboxes.length > 0 ? (
 				<List label={t("datasets.mailboxes")}>
 					{mailboxes.map((mailbox) => (
@@ -78,9 +83,8 @@ export function TestConnectionDialog({ account, onClose }: TestConnectionDialogP
 					))}
 				</List>
 			) : null}
-			{calendars?.length === 0 ? <EmptyState compact title={t("connections.noCalendars")} /> : null}
 			{calendars && calendars.length > 0 ? (
-				<List label={title}>
+				<List label={t("connections.calendars")}>
 					{calendars.map((calendar) => (
 						<ListRow
 							key={calendar.href}

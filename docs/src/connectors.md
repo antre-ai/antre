@@ -32,8 +32,8 @@ To create one:
 
 1. Configure and start the Slack, Discord, Matrix, or Teams account in
    **Settings -> Channels**.
-2. Open **Settings -> Connectors -> Connections** and select **Add channel
-   history connection**.
+2. Open **Settings -> Connectors -> Connections** and select **Channel
+   history** under **Add a connection**.
 3. Choose the existing channel account. The connection test verifies that the
    account is active and exposes reusable history.
 4. Create a dataset with the provider's conversation/channel ID and thread/root

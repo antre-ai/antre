@@ -4,24 +4,44 @@ import { RichText } from "../../components/RichText";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card, PageHeader } from "../../components/ui/Card";
+import { Disclosure } from "../../components/ui/Disclosure";
+import { SearchInput } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Page, Section } from "../../components/ui/Page";
-import { EmptyState } from "../../components/ui/States";
+import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import type { RpcResponse } from "./_shared";
 
 interface ToolEntry {
 	name?: string;
 	description?: string;
 }
 
+/** In the order of the page. */
+const GROUPS = ["execution", "files", "sessions", "memory", "messages", "web", "skills", "mcp", "core"] as const;
+type GroupId = (typeof GROUPS)[number];
+
+/** The catalog carries no category, so the names decide. The first rule that matches wins. */
+const GROUP_RULES: [GroupId, RegExp][] = [
+	["mcp", /^mcp_/],
+	["execution", /^(exec|process|node|sandbox|shell_|terminal_)|checkpoint/],
+	["files", /^(Read|Write|Edit|MultiEdit|Glob|Grep)$|^(codebase|git|pr)_/],
+	["sessions", /session|^(mark_chapter|wrap_up)$/],
+	["memory", /memory/],
+	["messages", /^(send|teams)_|channel|connector/],
+	["web", /^(browser|web_)|fetch/],
+	["skills", /skill/],
+];
+
 interface ToolGroup {
-	label: string;
+	id: GroupId;
 	tools: ToolEntry[];
 }
+
+/** With more tools than this, the groups start folded. */
+const FOLD_FROM = 25;
 
 interface ToolsContextData {
 	session?: { model?: string; provider?: string; label?: string };
@@ -42,39 +62,23 @@ interface RemoteExecSummary {
 	sshTargets: number;
 }
 
-export function toolsOverviewCategory(name: string | undefined): string {
-	if (typeof name !== "string" || !name) return "Core";
-	if (name.startsWith("mcp__")) return "MCP";
-	if (name === "exec" || name.startsWith("node") || name.startsWith("sandbox") || name.includes("checkpoint")) {
-		return "Execution";
-	}
-	if (name.startsWith("session") || name.startsWith("sessions_")) return "Sessions";
-	if (name.startsWith("memory") || name.includes("memory")) return "Memory";
-	if (name.startsWith("browser") || name.startsWith("web_") || name.includes("screenshot") || name.includes("fetch")) {
-		return "Web & Browser";
-	}
-	if (name.startsWith("skill") || name.includes("skill")) return "Skills";
-	return "Core";
+function groupOf(name: string): GroupId {
+	return GROUP_RULES.find(([, rule]) => rule.test(name))?.[0] ?? "core";
 }
 
-export function groupToolsForOverview(tools: ToolEntry[]): ToolGroup[] {
-	const grouped = new Map<string, ToolEntry[]>();
-	(tools || []).forEach((tool) => {
-		const category = toolsOverviewCategory(tool?.name);
-		if (!grouped.has(category)) grouped.set(category, []);
-		grouped.get(category)?.push(tool);
-	});
-	const order = ["Execution", "Sessions", "Memory", "Web & Browser", "Skills", "MCP", "Core"];
-	return order
-		.filter((label) => grouped.has(label))
-		.map((label) => ({
-			label,
-			tools:
-				grouped
-					.get(label)
-					?.slice()
-					.sort((left, right) => String(left?.name || "").localeCompare(String(right?.name || ""))) ?? [],
-		}));
+function groupTools(tools: ToolEntry[]): ToolGroup[] {
+	const sorted = [...tools].sort((left, right) => (left.name || "").localeCompare(right.name || ""));
+	return GROUPS.map((id) => ({ id, tools: sorted.filter((tool) => groupOf(tool.name || "") === id) })).filter(
+		(group) => group.tools.length > 0,
+	);
+}
+
+function matches(tool: ToolEntry, query: string): boolean {
+	const text = `${tool.name || ""} ${tool.description || ""}`.toLowerCase();
+	return query
+		.toLowerCase()
+		.split(/\s+/)
+		.every((word) => text.includes(word));
 }
 
 function summarizeRemoteExecInventory(entries: NodeInventoryEntry[]): RemoteExecSummary {
@@ -99,64 +103,143 @@ function Fact({ children, detail }: { children: ComponentChildren; detail: Compo
 	);
 }
 
-export function ToolsSection(): VNode {
-	const [loadingTools, setLoadingTools] = useState(true);
-	const [toolData, setToolData] = useState<ToolsContextData | null>(null);
-	const [nodeInventory, setNodeInventory] = useState<NodeInventoryEntry[]>([]);
-	const [toolsErr, setToolsErr] = useState<string | null>(null);
+function ToolList({ tools }: { tools: ToolEntry[] }): VNode {
+	const [query, setQuery] = useState("");
+	if (tools.length === 0) return <EmptyState icon="wrench" title={t("settings:tools.noneExposed")} />;
+	const searched = query.trim();
+	const groups = groupTools(searched ? tools.filter((tool) => matches(tool, searched)) : tools);
+	return (
+		<>
+			<SearchInput label={t("settings:tools.search")} value={query} onInput={setQuery} />
+			{groups.length === 0 ? (
+				<EmptyState compact title={t("settings:tools.noMatch", { query: searched })} />
+			) : (
+				groups.map((group) => {
+					const label = t(`settings:tools.group.${group.id}`);
+					return (
+						<Disclosure
+							// A search opens the groups that have a match.
+							key={`${group.id}-${!!searched}`}
+							defaultOpen={!!searched || tools.length <= FOLD_FROM}
+							label={
+								<>
+									{label} <Badge size="sm">{group.tools.length}</Badge>
+								</>
+							}
+						>
+							<List label={label}>
+								{group.tools.map((tool) => (
+									<ListRow
+										key={tool.name}
+										title={<span className="font-code">{tool.name}</span>}
+										meta={tool.description || t("settings:tools.noDescription")}
+									/>
+								))}
+							</List>
+						</Disclosure>
+					);
+				})
+			)}
+		</>
+	);
+}
 
-	function loadToolsOverview(): void {
-		setLoadingTools(true);
-		setToolsErr(null);
-		Promise.allSettled([sendRpc("chat.context", {}), sendRpc("node.list", {})])
-			.then((results) => {
-				const contextResult = results[0];
-				if (contextResult.status !== "fulfilled" || !(contextResult.value as RpcResponse)?.ok) {
-					const errValue = contextResult.status === "fulfilled" ? (contextResult.value as RpcResponse) : null;
-					throw new Error(errValue?.error?.message || t("settings:tools.loadFailed"));
-				}
-				const nextToolData = ((contextResult.value as RpcResponse).payload || {}) as ToolsContextData;
-				const nodesResult = results[1];
-				const nextNodeInventory =
-					nodesResult.status === "fulfilled" &&
-					(nodesResult.value as RpcResponse)?.ok &&
-					Array.isArray((nodesResult.value as RpcResponse).payload)
-						? ((nodesResult.value as RpcResponse).payload as NodeInventoryEntry[])
-						: [];
-				setToolData(nextToolData);
-				setNodeInventory(nextNodeInventory);
-				setLoadingTools(false);
-			})
-			.catch((error: Error) => {
-				setLoadingTools(false);
-				setToolsErr(error.message);
-			});
+interface ToolsOverview {
+	context: ToolsContextData;
+	nodes: NodeInventoryEntry[];
+}
+
+function Overview({ context, nodes }: ToolsOverview): VNode {
+	const session = context.session || {};
+	const execution = context.execution || {};
+	const sandbox = context.sandbox || {};
+	const canCall = context.supportsTools !== false;
+	const { pairedNodes, sshTargets } = summarizeRemoteExecInventory(nodes);
+	const routes = [
+		execution.mode === "sandbox" ? t("settings:tools.sandboxedCommands") : t("settings:tools.hostCommands"),
+	];
+	if (pairedNodes > 0) routes.push(t("settings:tools.pairedNodes", { count: pairedNodes }));
+	if (sshTargets > 0) routes.push(t("settings:tools.sshTargets", { count: sshTargets }));
+	if (pairedNodes === 0 && sshTargets === 0) routes.push(t("settings:tools.localOnly"));
+	const model = [
+		session.provider ? t("chat:provider", { name: session.provider }) : t("settings:tools.autoProvider"),
+		session.label ? t("settings:tools.sessionLabel", { label: session.label }) : "",
+	];
+	const route = [
+		sandbox.enabled
+			? t("settings:tools.sandboxBackend", { backend: sandbox.backend || t("common:status.configured") })
+			: "",
+		execution.promptSymbol ? t("settings:tools.promptSymbol", { symbol: execution.promptSymbol }) : "",
+		t("settings:tools.execRoutes"),
+	];
+	const tools = context.tools || [];
+	return (
+		<>
+			<Card>
+				<KeyValue
+					items={[
+						{
+							label: t("settings:tools.toolCalling"),
+							value: (
+								<Fact detail={canCall ? t("settings:tools.available") : t("settings:tools.chatOnly")}>
+									<Badge size="sm" tone={canCall ? "ok" : "warn"}>
+										{canCall ? t("common:status.enabled") : t("common:status.disabled")}
+									</Badge>
+									<span>{t("settings:tools.registeredCount", { count: tools.length })}</span>
+								</Fact>
+							),
+						},
+						{
+							label: t("settings:tools.activeModel"),
+							value: (
+								<Fact detail={model.filter(Boolean).join(" ")}>
+									{session.model || t("settings:tools.defaultModel")}
+								</Fact>
+							),
+						},
+						{
+							label: t("settings:tools.executionRoutes"),
+							value: (
+								<Fact detail={<RichText text={route.filter(Boolean).join(" ")} />}>{routes.join(" \u00b7 ")}</Fact>
+							),
+						},
+					]}
+				/>
+			</Card>
+			{canCall ? null : (
+				<Notice tone="warn">
+					<RichText text={t("settings:tools.unavailable")} />
+				</Notice>
+			)}
+			<Section title={t("settings:tools.registered")}>
+				<ToolList tools={tools} />
+			</Section>
+		</>
+	);
+}
+
+export function ToolsSection(): VNode {
+	const [loading, setLoading] = useState(true);
+	const [overview, setOverview] = useState<ToolsOverview | null>(null);
+	const [failure, setFailure] = useState<string | null>(null);
+
+	async function load(): Promise<void> {
+		setLoading(true);
+		const [context, nodes] = await Promise.all([
+			sendRpc<ToolsContextData>("chat.context", {}),
+			sendRpc<NodeInventoryEntry[]>("node.list", {}),
+		]);
+		if (context.ok) {
+			const list = nodes.ok && Array.isArray(nodes.payload) ? nodes.payload : [];
+			setOverview({ context: context.payload || {}, nodes: list });
+		}
+		setFailure(context.ok ? null : context.error?.message || t("common:errors.unknown"));
+		setLoading(false);
 	}
 
 	useEffect(() => {
-		loadToolsOverview();
+		void load();
 	}, []);
-
-	const data = toolData || ({} as ToolsContextData);
-	const session = data.session || {};
-	const execution = data.execution || {};
-	const sandbox = data.sandbox || {};
-	const tools: ToolEntry[] = Array.isArray(data.tools) ? data.tools : [];
-	const toolGroups = groupToolsForOverview(tools);
-	const remoteExecInventory = summarizeRemoteExecInventory(nodeInventory);
-	const routeDetails: string[] = [];
-	routeDetails.push(
-		execution.mode === "sandbox" ? t("settings:tools.sandboxedCommands") : t("settings:tools.hostCommands"),
-	);
-	if (remoteExecInventory.pairedNodes > 0) {
-		routeDetails.push(t("settings:tools.pairedNodes", { count: remoteExecInventory.pairedNodes }));
-	}
-	if (remoteExecInventory.sshTargets > 0) {
-		routeDetails.push(t("settings:tools.sshTargets", { count: remoteExecInventory.sshTargets }));
-	}
-	if (remoteExecInventory.pairedNodes === 0 && remoteExecInventory.sshTargets === 0) {
-		routeDetails.push(t("settings:tools.localOnly"));
-	}
 
 	return (
 		<div className="flex-1 min-h-0 min-w-0 overflow-y-auto">
@@ -165,104 +248,25 @@ export function ToolsSection(): VNode {
 					title={t("settings:nav.items.tools")}
 					subtitle={t("settings:tools.intro")}
 					actions={
-						<Button icon="refresh" busy={loadingTools} onClick={loadToolsOverview}>
-							{loadingTools ? t("settings:tools.refreshing") : t("skills:refresh")}
+						<Button icon="refresh" busy={loading} onClick={load}>
+							{loading ? t("settings:tools.refreshing") : t("skills:refresh")}
 						</Button>
 					}
 				/>
-
-				{toolsErr ? <Notice tone="error">{toolsErr}</Notice> : null}
-
-				<Card>
-					<KeyValue
-						items={[
-							{
-								label: t("settings:tools.toolCalling"),
-								value: (
-									<Fact
-										detail={data.supportsTools === false ? t("settings:tools.chatOnly") : t("settings:tools.available")}
-									>
-										<Badge size="sm" tone={data.supportsTools === false ? "warn" : "ok"}>
-											{data.supportsTools === false ? t("common:status.disabled") : t("common:status.enabled")}
-										</Badge>
-										<span>{t("settings:tools.registeredCount", { count: tools.length })}</span>
-									</Fact>
-								),
-							},
-							{
-								label: t("settings:tools.activeModel"),
-								value: (
-									<Fact
-										detail={
-											<>
-												{session.provider
-													? t("chat:provider", { name: session.provider })
-													: t("settings:tools.autoProvider")}
-												{session.label ? ` ${t("settings:tools.sessionLabel", { label: session.label })}` : ""}
-											</>
-										}
-									>
-										{session.model || t("settings:tools.defaultModel")}
-									</Fact>
-								),
-							},
-							{
-								label: t("settings:tools.executionRoutes"),
-								value: (
-									<Fact
-										detail={
-											<>
-												{sandbox.enabled
-													? `${t("settings:tools.sandboxBackend", { backend: sandbox.backend || t("common:status.configured") })} `
-													: ""}
-												{execution.promptSymbol
-													? `${t("settings:tools.promptSymbol", { symbol: execution.promptSymbol })} `
-													: ""}
-												<RichText text={t("settings:tools.execRoutes")} />
-											</>
-										}
-									>
-										{routeDetails.join(" \u00b7 ")}
-									</Fact>
-								),
-							},
-						]}
-					/>
-				</Card>
-
-				{data.supportsTools === false ? (
-					<Notice tone="warn">
-						<RichText text={t("settings:tools.unavailable")} />
+				{failure ? (
+					<Notice
+						tone="error"
+						title={t("settings:tools.loadFailed")}
+						actions={
+							<Button size="sm" busy={loading} onClick={load}>
+								{t("common:actions.retry")}
+							</Button>
+						}
+					>
+						{failure}
 					</Notice>
 				) : null}
-
-				<Section title={t("settings:tools.registered")} actions={<Badge>{tools.length}</Badge>}>
-					{toolGroups.length === 0 ? (
-						<EmptyState compact title={t("settings:tools.noneExposed")} />
-					) : (
-						<div className="flex flex-col gap-6">
-							{toolGroups.map((group) => (
-								<div key={group.label} className="flex flex-col gap-2">
-									<h4 className="an-type-label text-ink-muted">
-										{group.label} {"\u00b7"} {group.tools.length}
-									</h4>
-									<List label={group.label}>
-										{group.tools.map((tool) => (
-											<ListRow
-												key={tool.name}
-												title={<span className="font-code">{tool.name}</span>}
-												badges={
-													tool.name?.startsWith("mcp__") ? <Badge size="sm">{t("settings:nav.items.mcp")}</Badge> : null
-												}
-												meta={tool.description || t("settings:tools.noDescription")}
-											/>
-										))}
-									</List>
-								</div>
-							))}
-						</div>
-					)}
-				</Section>
+				{overview ? <Overview {...overview} /> : failure ? null : <Loading block label={t("settings:tools.loading")} />}
 			</Page>
 		</div>
 	);

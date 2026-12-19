@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, watchPageErrors, waitForWsConnected } = require("../helpers");
+const { mockRpcs } = require("../account-mocks");
 const { fork } = require("node:child_process");
 const path = require("node:path");
 
@@ -92,10 +93,11 @@ test.describe("MCP page", () => {
 		const timeoutInput = requestTimeoutSection.getByRole("spinbutton", { name: "Timeout (seconds)", exact: true });
 		await expect(requestTimeoutSection.getByRole("heading", { name: "Request timeout", exact: true })).toBeVisible();
 		await expect(
-			requestTimeoutSection.getByText("Controls how long Antre waits for an MCP server response", { exact: false }),
+			requestTimeoutSection.getByText("How long Antre waits for the answer of an MCP server.", { exact: false }),
 		).toBeVisible();
 		await expect(timeoutInput).toBeVisible();
-		expect(Number.parseInt(await timeoutInput.inputValue(), 10)).toBeGreaterThan(0);
+		// Empty until the server has told its value.
+		await expect(timeoutInput).toHaveValue(/^[1-9]\d*$/);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -105,8 +107,8 @@ test.describe("MCP page", () => {
 
 		await customServer(page).getByRole("radio", { name: "SSE (remote)", exact: true }).click();
 		await expect(page.getByPlaceholder("https://mcp.linear.app/mcp")).toBeVisible();
-		await expect(page.getByPlaceholder("Authorization=Bearer ...")).toBeVisible();
-		await expect(page.getByText("Request headers (optional, KEY=VALUE per line)", { exact: true })).toBeVisible();
+		await expect(page.getByPlaceholder("Authorization=Bearer …")).toBeVisible();
+		await expect(page.getByText("Request headers (optional, one KEY=VALUE per line)", { exact: true })).toBeVisible();
 		await expect(page.getByText("Stored header values stay hidden", { exact: false })).toBeVisible();
 		await expect(page.getByPlaceholder("Use global default")).toBeVisible();
 		await expect(page.getByText("If the server requires OAuth", { exact: false })).toBeVisible();
@@ -119,8 +121,8 @@ test.describe("MCP page", () => {
 
 		await customServer(page).getByRole("radio", { name: "Streamable HTTP", exact: true }).click();
 		await expect(page.getByPlaceholder("https://mcp.linear.app/mcp")).toBeVisible();
-		await expect(page.getByPlaceholder("Authorization=Bearer ...")).toBeVisible();
-		await expect(page.getByText("Request headers (optional, KEY=VALUE per line)", { exact: true })).toBeVisible();
+		await expect(page.getByPlaceholder("Authorization=Bearer …")).toBeVisible();
+		await expect(page.getByText("Request headers (optional, one KEY=VALUE per line)", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -170,11 +172,11 @@ test.describe("MCP page", () => {
 
 		await page.getByRole("button", { name: "Edit", exact: true }).click();
 
-		await expect(page.getByText("Current URL", { exact: true })).toBeVisible();
+		await expect(page.getByText("Current address", { exact: true })).toBeVisible();
 		await expect(page.getByText("https://mcp.example.com/mcp?token=[REDACTED]", { exact: true })).toBeVisible();
 		await expect(page.getByText("Authorization, X-Workspace (2 total)", { exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: "Clear stored headers", exact: true })).toBeVisible();
-		await expect(page.getByText("Leave blank to preserve stored headers.", { exact: false })).toBeVisible();
+		await expect(page.getByText("Leave it empty to keep the stored headers", { exact: false })).toBeVisible();
 		await expect(page.getByText("secret-value", { exact: false })).toHaveCount(0);
 		await expect(page.getByText("team-secret", { exact: false })).toHaveCount(0);
 		await expect(page.getByText("top-secret", { exact: false })).toHaveCount(0);
@@ -183,7 +185,7 @@ test.describe("MCP page", () => {
 
 	// Issue #851: MCP OAuth re-auth button missing from UI
 	// When a server has auth_state "awaiting_browser" or "failed", the UI
-	// should display a "Re-auth" button so users can trigger OAuth again.
+	// should display a "Sign in" button so users can trigger OAuth again.
 	test("re-auth button shown when server auth_state is awaiting_browser", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.route("**/api/mcp", async (route) => {
@@ -206,8 +208,13 @@ test.describe("MCP page", () => {
 
 		await navigateAndWait(page, "/settings/mcp");
 		await expect(page.getByText("hubspot", { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Re-auth", exact: true })).toBeVisible();
-		await expect(page.getByText("OAuth required", { exact: false })).toBeVisible();
+		await expect(
+			configuredServer(page, "hubspot").getByText("Sign in to this server so that agents can use its tools.", {
+				exact: true,
+			}),
+		).toBeVisible();
+		await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+		await expect(page.getByText("Sign-in needed", { exact: false })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -233,8 +240,11 @@ test.describe("MCP page", () => {
 
 		await navigateAndWait(page, "/settings/mcp");
 		await expect(page.getByText("hubspot-fail", { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Re-auth", exact: true })).toBeVisible();
-		await expect(page.getByText("Auth failed", { exact: false })).toBeVisible();
+		await expect(
+			configuredServer(page, "hubspot-fail").getByText(/^The last sign-in did not go through\./),
+		).toBeVisible();
+		await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+		await expect(page.getByText("Sign-in failed", { exact: false })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -260,7 +270,7 @@ test.describe("MCP page", () => {
 
 		await navigateAndWait(page, "/settings/mcp");
 		await expect(page.getByText("hubspot-ok", { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Re-auth", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -284,6 +294,7 @@ test.describe("MCP page", () => {
 				],
 			}),
 		);
+		await mockRpcs(page, { "mcp.restart": () => (failed ? { __error: "failed to spawn MCP server: notes-mcp" } : {}) });
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 
 		await navigateAndWait(page, "/settings/mcp");
@@ -332,20 +343,120 @@ test.describe("MCP page", () => {
 			};
 		});
 		const add = async () => {
-			const card = popularServer(page, "filesystem");
-			await card.getByRole("button", { name: "Configure", exact: true }).click();
-			await card.getByRole("button", { name: "Confirm", exact: true }).click();
+			if (!(await folder.isVisible())) await card.getByRole("button", { name: "Configure", exact: true }).click();
+			await folder.fill("-y @modelcontextprotocol/server-filesystem /notes");
+			await card.getByRole("button", { name: "Add the server", exact: true }).click();
 		};
+		const card = popularServer(page, "filesystem");
+		const folder = card.getByLabel("Arguments", { exact: true });
 
 		await add();
-		await expect(page.getByText(`Failed to add "filesystem": ${answer}`, { exact: true })).toBeVisible();
-		await expect(page.getByText("“filesystem” did not start", { exact: true })).toHaveCount(0);
+		await expect(card.getByRole("alert")).toContainText(`“filesystem” was not added${answer}`);
+		await expect(folder).toHaveValue("-y @modelcontextprotocol/server-filesystem /notes");
+		await expect(configuredServer(page, "filesystem")).toHaveCount(1);
 
 		answer = reason;
 		onAdd = () => listed.push({ ...notStarted, name: "filesystem-2", command: "notes-mcp" });
 		await add();
-		await expect(page.getByText("“filesystem-2” did not start", { exact: true })).toBeVisible();
+		await expect(card.getByRole("alert")).toContainText(`“filesystem-2” was added but did not start${reason}`);
+		await expect(folder).toHaveCount(0);
 		await expect(page.getByText("Did not start", { exact: true })).toHaveCount(2);
+		await card.getByRole("button", { name: "Edit the server", exact: true }).click();
+		const saved = configuredServer(page, "filesystem-2");
+		await expect(saved.getByRole("textbox", { name: "Name", exact: true })).toBeFocused();
+		await expect(saved.getByLabel("Command", { exact: true })).toHaveValue("notes-mcp");
+
+		// The row of the server says what comes next: the notice of the add would contradict it.
+		listed[1] = { ...listed[1], command: "other-mcp", last_error: "failed to spawn MCP server: other-mcp" };
+		await page.getByRole("button", { name: "Refresh", exact: true }).click();
+		await expect(saved).toContainText("failed to spawn MCP server: other-mcp");
+		await expect(card.getByRole("alert")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the form of a custom server names what was sent, and waits for something to name", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/api/mcp", (route) => route.fulfill({ json: [] }));
+		await mockRpcs(page, { "mcp.add": { __error: "the registry is locked" } });
+		await navigateAndWait(page, "/settings/mcp");
+
+		const form = customServer(page);
+		const url = form.getByRole("textbox", { name: "Server URL", exact: true });
+		await form.getByRole("radio", { name: "Streamable HTTP", exact: true }).click();
+		await expect(url).toHaveValue("");
+		await expect(form.getByText(/^Technical name:/)).toHaveCount(0);
+		await url.fill("https://mcp.linear.app/mcp");
+		await expect(form.getByText("Technical name: linear", { exact: true })).toBeVisible();
+
+		await form.getByRole("button", { name: "Add the server", exact: true }).click();
+		const refusal = form.getByRole("alert");
+		await expect(refusal).toContainText("“linear” was not addedthe registry is locked");
+		await form.getByRole("textbox", { name: "Name (optional)", exact: true }).fill("Something else");
+		await expect(form.getByText("Technical name: something-else", { exact: true })).toBeVisible();
+		await expect(refusal).toContainText("“linear” was not added");
+		await refusal.getByRole("button", { name: "Dismiss", exact: true }).click();
+		await expect(refusal).toHaveCount(0);
+		await expect(url).toHaveValue("https://mcp.linear.app/mcp");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a change that is saved is not called refused when the server then does not start", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const reason = "failed to spawn MCP server: no-such-program";
+		const notes = {
+			name: "notes",
+			state: "running",
+			enabled: true,
+			tool_count: 2,
+			transport: "stdio",
+			command: "notes",
+		};
+		let server = { ...notes };
+		let after = server;
+		let answer = "the registry is locked";
+		await page.route("**/api/mcp", (route) => route.fulfill({ json: [server] }));
+		const { params } = await mockRpcs(page, {
+			"mcp.update": () => {
+				server = after;
+				return { __error: answer };
+			},
+		});
+		await navigateAndWait(page, "/settings/mcp");
+
+		const row = configuredServer(page, "notes");
+		const edit = row.getByRole("button", { name: "Edit", exact: true });
+		const save = row.getByRole("button", { name: "Save", exact: true });
+		const command = row.getByRole("textbox", { name: "Command", exact: true });
+		await edit.click();
+		await command.fill("no-such-program");
+		await save.click();
+		await expect(row.getByRole("alert")).toContainText("Saving ended with an errorthe registry is locked");
+		await expect(command).toHaveValue("no-such-program");
+
+		answer = reason;
+		after = { ...notes, state: "stopped", command: "no-such-program", last_error: `${reason}: not found` };
+		await save.click();
+		await expect(page.getByTestId("toast")).toContainText("“notes” is saved but did not start");
+		await expect(command).toHaveCount(0);
+		await expect(edit).toBeFocused();
+		await expect(row).toContainText(`The server is on but did not start${reason}: not found`);
+
+		// The new address is saved too when its server only waits for a sign-in.
+		answer = "MCP server 'notes' requires OAuth authentication";
+		after = { ...notes, state: "stopped", transport: "sse", url: "https://mcp.example.com/mcp", auth_state: "failed" };
+		await edit.click();
+		await row.getByRole("radio", { name: "SSE (remote)", exact: true }).click();
+		await save.click();
+		const address = row.getByRole("textbox", { name: "Server URL", exact: true });
+		await expect(address).toBeFocused();
+		await expect(address).toHaveAccessibleDescription("Enter the address of the server");
+		await expect(row.getByText("Current address", { exact: true })).toHaveCount(0);
+		expect(params("mcp.update")).toHaveLength(2);
+		await address.fill("https://mcp.example.com/mcp");
+		await save.click();
+		await expect(row.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+		await expect(address).toHaveCount(0);
+		await expect(row.getByText("Saving ended with an error", { exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -399,6 +510,120 @@ test.describe("MCP page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a server can be given a name of its own when it is added", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const { params } = await mockRpcs(page, { "mcp.add": (server) => ({ name: server.name }) });
+		await page.route("**/api/mcp", (route) => route.fulfill({ json: [] }));
+		await navigateAndWait(page, "/settings/mcp");
+		await expect(page.getByText("No MCP servers yet", { exact: true })).toBeVisible();
+
+		const form = customServer(page);
+		const add = form.getByRole("button", { name: "Add the server", exact: true });
+		await expect(add).toBeDisabled();
+		await expect(add).toHaveAccessibleDescription("Enter the command that starts the server");
+		await form.getByRole("textbox", { name: "Command", exact: true }).fill("npx -y mcp-server-notes");
+		const name = form.getByRole("textbox", { name: "Name (optional)", exact: true });
+		await expect(name).toHaveAttribute("placeholder", "notes");
+		await name.fill("Mes notes d’équipe");
+		await expect(form.getByText("Technical name: mes-notes-d-equipe", { exact: true })).toBeVisible();
+		await add.click();
+		await expect(page.getByText("Server “Mes notes d’équipe” added", { exact: true })).toBeVisible();
+		await expect(name).toHaveValue("");
+		expect(params("mcp.add")).toEqual([
+			expect.objectContaining({
+				name: "mes-notes-d-equipe",
+				display_name: "Mes notes d’équipe",
+				command: "npx",
+				args: ["-y", "mcp-server-notes"],
+			}),
+		]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a list of servers that cannot be read says so and is read again on request", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let answer = { __error: "the registry is locked" };
+		await page.route("**/api/mcp", (route) => route.abort());
+		await mockRpcs(page, { "mcp.list": () => answer });
+		await navigateAndWait(page, "/settings/mcp");
+
+		const section = page.getByRole("region", { name: "Configured MCP servers", exact: true });
+		await expect(section.getByRole("alert")).toContainText(
+			"The list of servers could not be readthe registry is locked",
+		);
+		await expect(section.getByText("No MCP servers yet", { exact: true })).toHaveCount(0);
+		answer = [{ name: "notes", state: "running", enabled: true, tool_count: 1, transport: "stdio", command: "notes" }];
+		await section.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(configuredServer(page, "notes")).toBeVisible();
+		await expect(section.getByRole("alert")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a refused action stays on the row, and a server of a mod is changed in the mod", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const stdio = { enabled: true, transport: "stdio", command: "notes-mcp" };
+		await page.route("**/api/mcp", (route) =>
+			route.fulfill({
+				json: [
+					{
+						...stdio,
+						name: "notes",
+						display_name: "Team notes",
+						state: "stopped",
+						tool_count: 0,
+						last_error: "failed to spawn MCP server: notes-mcp",
+					},
+					{ ...stdio, name: "sketch", state: "running", tool_count: 2, managed: true },
+					{
+						name: "hubspot",
+						enabled: true,
+						state: "stopped",
+						tool_count: 0,
+						transport: "sse",
+						url: "https://mcp.hubspot.com",
+						auth_state: "failed",
+						last_error: "connection refused",
+					},
+				],
+			}),
+		);
+		const { params } = await mockRpcs(page, {
+			"mcp.remove": { __error: "the registry is locked" },
+			"mcp.reauth": { __error: "OAuth discovery failed" },
+			"mcp.tools": [],
+		});
+		await navigateAndWait(page, "/settings/mcp");
+
+		const notes = configuredServer(page, "Team notes");
+		await notes.getByRole("button", { name: "Team notes", exact: true }).click();
+		await expect(notes.getByText("Its tools show here once the server runs.", { exact: true })).toBeVisible();
+		expect(params("mcp.tools")).toEqual([]);
+		await notes.getByRole("button", { name: "Remove the server", exact: true }).click();
+		const question = page.getByRole("alertdialog", { name: "Remove the server “Team notes”?", exact: true });
+		await expect(question).toContainText("agents lose its tools, and its settings and secrets are deleted");
+		await question.getByRole("button", { name: "Remove the server", exact: true }).click();
+		await expect(notes.getByRole("alert")).toContainText("The server was not removedthe registry is locked");
+		await expect(notes).toContainText("failed to spawn MCP server: notes-mcp");
+
+		const hubspot = configuredServer(page, "hubspot");
+		await hubspot.getByText("Details", { exact: true }).click();
+		await expect(hubspot.getByText("connection refused", { exact: true })).toBeVisible();
+		await hubspot.getByRole("button", { name: "Sign in", exact: true }).click();
+		await expect(hubspot.getByRole("alert")).toContainText("The sign-in did not startOAuth discovery failed");
+		await hubspot.getByRole("button", { name: "Remove the server", exact: true }).click();
+		await expect(page.getByRole("alertdialog")).toContainText("that sign-in stays stored on the machine of Antre");
+		await page.getByRole("alertdialog").getByRole("button", { name: "Cancel", exact: true }).click();
+
+		const sketch = configuredServer(page, "sketch");
+		await expect(sketch.getByText("From a mod", { exact: true })).toBeVisible();
+		for (const action of ["Edit", "Remove the server"]) {
+			const button = sketch.getByRole("button", { name: action, exact: true });
+			await expect(button).toBeDisabled();
+			await expect(button).toHaveAccessibleDescription("A mod brings this server: change it in Settings → Mods.");
+		}
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("page has no JS errors", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/mcp");
@@ -432,16 +657,14 @@ test.describe("MCP page", () => {
 			// Fill out the Streamable HTTP custom server form
 			await customServerSection.getByRole("radio", { name: "Streamable HTTP", exact: true }).click();
 			await customServerSection.getByPlaceholder("https://mcp.linear.app/mcp").fill(`http://127.0.0.1:${mockMcp.port}`);
-			await customServerSection
-				.getByPlaceholder("Authorization=Bearer ...")
-				.fill(`Authorization=Bearer e2e-test-token`);
+			await customServerSection.getByPlaceholder("Authorization=Bearer …").fill(`Authorization=Bearer e2e-test-token`);
 
 			// Submit the form (press Enter or click Add)
-			var addBtn = customServerSection.getByRole("button", { name: "Add", exact: true });
+			var addBtn = customServerSection.getByRole("button", { name: "Add the server", exact: true });
 			await addBtn.click();
 
 			// Wait for success toast
-			await expect(page.getByText("Added MCP tool", { exact: false })).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByText("Server “127” added", { exact: true })).toBeVisible({ timeout: 15_000 });
 
 			// The server should now appear in the list. Wait for it.
 			// The name is derived from the URL hostname via deriveSseName().

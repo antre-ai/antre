@@ -100,7 +100,7 @@ const PAGES = [
 				],
 			},
 		},
-		data: (page) => page.getByText("tidy-notes", { exact: true }),
+		data: (page) => page.getByRole("button", { name: "tidy-notes", exact: true }),
 	},
 	{
 		path: "/settings/connectors",

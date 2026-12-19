@@ -3,25 +3,34 @@ import { useRef, useState } from "preact/hooks";
 import { focusListAfterRemoval } from "../../components/list-focus";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
+import { Actions } from "../../components/ui/Card";
 import { IconButton } from "../../components/ui/IconButton";
 import { List, ListRow } from "../../components/ui/List";
+import { PathText } from "../../components/ui/PathText";
 import { EmptyState } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
-import { formatDateTime } from "../../format";
-import { useTranslation } from "../../i18n";
-import type { ConnectorAccount, ConnectorDataset } from "../../types/connector";
+import { formatDateTime, formatNumber } from "../../format";
+import { t, useTranslation } from "../../i18n";
+import type { ConnectorAccount, ConnectorChannelSource, ConnectorDataset } from "../../types/connector";
 import { showToast } from "../../ui";
 import { DatasetDialog } from "./DatasetDialog";
 import { PreviewDialog } from "./PreviewDialog";
-import { connectorRpc } from "./rpc";
+import { changeThenReload, connectorRpc } from "./rpc";
 
 interface DatasetsTabProps {
 	accounts: ConnectorAccount[];
 	datasets: ConnectorDataset[];
+	channelSources: ConnectorChannelSource[];
 	onChanged: () => Promise<void>;
+	onOpenConnections: () => void;
 }
 
 type Translate = ReturnType<typeof useTranslation>["t"];
+
+/** The count picks the singular or the plural, the total is what is read. */
+function itemCount(dataset: ConnectorDataset): { count: number; total: string } {
+	return { count: dataset.itemCount, total: formatNumber(dataset.itemCount) };
+}
 
 /** What the dataset keeps of its connection. */
 function scopeText(dataset: ConnectorDataset, t: Translate): string {
@@ -34,17 +43,16 @@ function scopeText(dataset: ConnectorDataset, t: Translate): string {
 			return t("datasets.channelScope", {
 				channelId: dataset.config.channelId,
 				threadId: dataset.config.threadId,
-				limit: dataset.config.limit,
+				limit: formatNumber(dataset.config.limit),
 			});
 		case "gmail":
-			return t("datasets.gmailScope", {
-				query: dataset.config.query || t("datasets.allMail"),
-				limit: dataset.config.maxMessages,
-			});
+			return dataset.config.query
+				? t("datasets.gmailScope", { query: dataset.config.query, limit: formatNumber(dataset.config.maxMessages) })
+				: t("datasets.allMailScope", { limit: formatNumber(dataset.config.maxMessages) });
 		case "himalaya":
 			return t("datasets.himalayaScope", {
 				mailboxes: dataset.config.mailboxIds.join(", "),
-				limit: dataset.config.maxMessages,
+				limit: formatNumber(dataset.config.maxMessages),
 			});
 	}
 }
@@ -61,17 +69,6 @@ function DatasetBadges({ dataset }: { dataset: ConnectorDataset }): VNode {
 					{t("datasets.needsSync")}
 				</Badge>
 			) : null}
-			<Badge size="sm">{t("datasets.items", { count: dataset.itemCount })}</Badge>
-			{dataset.projections.jsonl ? (
-				<Badge size="sm" outline>
-					{t("datasets.jsonl")}
-				</Badge>
-			) : null}
-			{dataset.projections.markdown ? (
-				<Badge size="sm" outline>
-					{t("datasets.markdown")}
-				</Badge>
-			) : null}
 		</>
 	);
 }
@@ -85,18 +82,49 @@ function DatasetDetail({ dataset, accountName }: { dataset: ConnectorDataset; ac
 		t("datasets.lastSync", { time: dataset.lastSyncAt ? formatDateTime(dataset.lastSyncAt) : t("datasets.never") }),
 		dataset.nextSyncAt ? t("datasets.nextSync", { time: formatDateTime(dataset.nextSyncAt) }) : null,
 	].filter(Boolean);
+	const files = [
+		dataset.projections.jsonl ? t("datasets.jsonl") : null,
+		dataset.projections.markdown ? t("datasets.markdown") : null,
+	].filter(Boolean);
 	return (
 		<>
-			<div>{[accountName, schedule, scopeText(dataset, t)].join(" · ")}</div>
+			<div>{[accountName, scopeText(dataset, t)].join(" · ")}</div>
+			<div>{[t("datasets.items", itemCount(dataset)), schedule].join(" · ")}</div>
 			<div>{syncs.join(" · ")}</div>
-			{dataset.projectionPath ? (
-				<div className="font-code">{t("datasets.outputPath", { path: dataset.projectionPath })}</div>
+			{files.length > 0 ? (
+				<div>
+					{t("datasets.outputPath")} {files.join(", ")}
+					{dataset.projectionPath ? (
+						<>
+							{" · "}
+							<PathText path={dataset.projectionPath} />
+						</>
+					) : null}
+				</div>
 			) : null}
 		</>
 	);
 }
 
-export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps): VNode {
+/** Why the dataset cannot be synced for now. */
+function syncBlocker(
+	dataset: ConnectorDataset,
+	account: ConnectorAccount | undefined,
+	syncingId: string | null,
+): string | undefined {
+	if (!dataset.enabled) return t("connectors:datasets.runDisabled");
+	if (!account?.enabled) return t("connectors:datasets.runConnectionDisabled");
+	if (account.kind === "caldav" && !account.hasPassword) return t("connectors:datasets.runNoPassword");
+	return syncingId !== null && syncingId !== dataset.id ? t("connectors:datasets.runBusy") : undefined;
+}
+
+export function DatasetsTab({
+	accounts,
+	datasets,
+	channelSources,
+	onChanged,
+	onOpenConnections,
+}: DatasetsTabProps): VNode {
 	const { t } = useTranslation("connectors");
 	const [editing, setEditing] = useState<ConnectorDataset | "new" | null>(null);
 	const [previewing, setPreviewing] = useState<ConnectorDataset | null>(null);
@@ -105,41 +133,34 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 
 	async function sync(dataset: ConnectorDataset): Promise<void> {
 		setSyncingId(dataset.id);
-		let synchronized = false;
-		try {
-			await connectorRpc("connectors.datasets.sync", { id: dataset.id });
-			synchronized = true;
-			await onChanged();
-			showToast(t("datasets.syncComplete"), "success");
-		} catch (caught: unknown) {
-			showToast(synchronized ? t("refreshFailed") : caught instanceof Error ? caught.message : String(caught), "error");
-		} finally {
-			setSyncingId(null);
-		}
+		const refused = await changeThenReload(
+			() => connectorRpc("connectors.datasets.sync", { id: dataset.id }),
+			onChanged,
+			t("datasets.syncComplete"),
+		);
+		if (refused) showToast(refused, "error");
+		setSyncingId(null);
 	}
 
 	async function remove(dataset: ConnectorDataset): Promise<void> {
 		const confirmed = await confirmAction({
 			title: t("datasets.removeConfirm", { name: dataset.name }),
-			confirmLabel: t("datasets.remove"),
+			text: t("datasets.removeConfirmText", itemCount(dataset)),
+			confirmLabel: t("datasets.removeDataset"),
 			tone: "danger",
 		});
 		if (!confirmed) return;
-		let removed = false;
-		try {
-			await connectorRpc("connectors.datasets.remove", { id: dataset.id });
-			removed = true;
-			await onChanged();
-			focusListAfterRemoval(listBox.current);
-			showToast(t("datasets.removed"), "success");
-		} catch (caught: unknown) {
-			showToast(removed ? t("refreshFailed") : caught instanceof Error ? caught.message : String(caught), "error");
-		}
+		const refused = await changeThenReload(
+			() => connectorRpc("connectors.datasets.remove", { id: dataset.id }),
+			onChanged,
+			t("datasets.removed"),
+		);
+		if (refused) showToast(refused, "error");
+		else focusListAfterRemoval(listBox.current);
 	}
 
 	function row(dataset: ConnectorDataset): VNode {
 		const account = accounts.find((candidate) => candidate.id === dataset.accountId);
-		const canRun = account?.enabled === true && (account.kind !== "caldav" || account.hasPassword);
 		const syncing = syncingId === dataset.id;
 		return (
 			<ListRow
@@ -153,7 +174,7 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 						<Button
 							size="sm"
 							busy={syncing}
-							disabled={(syncingId !== null && !syncing) || !dataset.enabled || !canRun}
+							disabledReason={syncBlocker(dataset, account, syncingId)}
 							onClick={() => void sync(dataset)}
 						>
 							{syncing ? t("datasets.running") : t("datasets.runNow")}
@@ -169,19 +190,30 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 		);
 	}
 
+	const addButton = (
+		<Button variant="primary" icon="plus" onClick={() => setEditing("new")}>
+			{t("datasets.add")}
+		</Button>
+	);
+
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-center gap-3">
-				<Button variant="primary" icon="plus" disabled={accounts.length === 0} onClick={() => setEditing("new")}>
-					{t("datasets.add")}
-				</Button>
-				{accounts.length === 0 ? (
-					<span className="an-type-small text-ink-muted">{t("datasets.needsAccount")}</span>
-				) : null}
-			</div>
+			{datasets.length > 0 && accounts.length > 0 ? <Actions>{addButton}</Actions> : null}
 			<div ref={listBox} tabIndex={-1}>
 				{datasets.length === 0 ? (
-					<EmptyState icon="archive" title={t("datasets.empty")} />
+					<EmptyState
+						icon="archive"
+						title={t("datasets.empty")}
+						action={
+							accounts.length > 0 ? (
+								addButton
+							) : (
+								<Button onClick={onOpenConnections}>{t("datasets.goToConnections")}</Button>
+							)
+						}
+					>
+						{t("datasets.emptyHint")} {accounts.length > 0 ? null : t("datasets.needsAccount")}
+					</EmptyState>
 				) : (
 					<List label={t("tabs.datasets")}>{datasets.map(row)}</List>
 				)}
@@ -190,6 +222,7 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 				<DatasetDialog
 					key={editing === "new" ? "new" : editing.id}
 					accounts={accounts}
+					channelSources={channelSources}
 					dataset={editing === "new" ? null : editing}
 					onClose={() => setEditing(null)}
 					onSaved={onChanged}

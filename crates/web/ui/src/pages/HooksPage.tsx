@@ -1,4 +1,4 @@
-import { signal, useSignal } from "@preact/signals";
+import { type Signal, signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
@@ -6,11 +6,15 @@ import { FlowSteps } from "../components/FlowSteps";
 import { RichText } from "../components/RichText";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
-import { Actions, Card, PageHeader } from "../components/ui/Card";
+import { Actions, PageHeader } from "../components/ui/Card";
+import { Switch } from "../components/ui/Checkbox";
+import { CopyButton } from "../components/ui/CopyButton";
+import { Disclosure } from "../components/ui/Disclosure";
 import { ExternalLink } from "../components/ui/ExternalLink";
 import { useUniqueId } from "../components/ui/hooks";
-import { KeyValue } from "../components/ui/KeyValue";
+import { KeyValue, type KeyValueItem } from "../components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../components/ui/List";
+import { Notice } from "../components/ui/Notice";
 import { Page } from "../components/ui/Page";
 import { PathText } from "../components/ui/PathText";
 import { Prose } from "../components/ui/Prose";
@@ -46,27 +50,55 @@ interface Hook {
 	missing_env: string[];
 	missing_files?: string[];
 	broken?: string;
+	/** Why the gateway holds the hook back until someone approves its files: `new`, `changed` or `unreadable`. */
+	needs_approval?: string | null;
 }
 
 const hooks = signal<Hook[]>([]);
-const loading = signal(false);
+const loading = signal(true);
+const listError = signal<string | null>(null);
+
+function showHooks(list: Hook[]): void {
+	hooks.value = list;
+	listError.value = null;
+}
+
+async function listOverHttp(): Promise<Hook[] | null> {
+	try {
+		const res = await fetch("/api/hooks");
+		return res.ok ? ((await res.json()) as { hooks?: Hook[] } | null)?.hooks || [] : null;
+	} catch {
+		return null;
+	}
+}
 
 async function refreshHooks(): Promise<void> {
 	loading.value = true;
-	try {
-		const res = await fetch("/api/hooks");
-		if (res.ok) {
-			const data = await res.json();
-			hooks.value = data?.hooks || [];
-		}
-	} catch {
-		const rpc = await sendRpc("hooks.list", {});
-		if (rpc.ok) hooks.value = (rpc.payload as { hooks?: Hook[] })?.hooks || [];
+	const list = await listOverHttp();
+	if (list) showHooks(list);
+	else {
+		const res = await sendRpc<{ hooks?: Hook[] }>("hooks.list", {});
+		if (res.ok) showHooks(res.payload?.hooks || []);
+		else listError.value = res.error?.message || t("hooks:unknownError");
 	}
 	loading.value = false;
 }
 
+/** Enabling a hook that was held back also approves what is in its folder now. */
+async function setEnabled(hook: Hook, enabled: boolean): Promise<void> {
+	const res = await sendRpc(enabled ? "hooks.enable" : "hooks.disable", { name: hook.name });
+	if (res.ok) showToast(t(enabled ? "hooks:hookEnabled" : "hooks:hookDisabled", { name: hook.name }), "success");
+	else showToast(t("hooks:failedAction", { error: res.error?.message || t("hooks:unknownError") }), "error");
+}
+
 function StatusBadge({ hook }: { hook: Hook }): VNode {
+	if (hook.needs_approval) {
+		return (
+			<Badge size="sm" tone="warn">
+				{t("hooks:statusNeedsApproval")}
+			</Badge>
+		);
+	}
 	if (hook.broken || hook.missing_files?.length) {
 		return (
 			<Badge size="sm" tone="error">
@@ -89,10 +121,23 @@ function StatusBadge({ hook }: { hook: Hook }): VNode {
 	);
 }
 
+/** The sources of `DiscoveredHookInfo`, set in `crates/gateway/src/server/{hooks,plugin_hooks}.rs`. */
 function sourceLabel(source: string): string {
-	if (source === "project") return t("hooks:sourceProject");
-	if (source === "user") return t("hooks:sourceUser");
-	return source === "builtin" ? t("hooks:sourceBuiltin") : source;
+	const labels: Record<string, string> = {
+		project: t("hooks:sourceProject"),
+		user: t("hooks:sourceUser"),
+		builtin: t("hooks:sourceBuiltin"),
+		bundled: t("hooks:sourceBundled"),
+		config: t("hooks:sourceConfig"),
+		mod: t("hooks:sourceMod"),
+		plugin: t("hooks:sourcePlugin"),
+	};
+	return labels[source] ?? source;
+}
+
+function approvalReason(reason: string): string {
+	if (reason === "changed") return t("hooks:needsApprovalChanged");
+	return reason === "unreadable" ? t("hooks:needsApprovalUnreadable") : t("hooks:needsApprovalNew");
 }
 
 /** Why the hook does not run. */
@@ -106,7 +151,52 @@ function problems(hook: Hook): string[] {
 	return found;
 }
 
+function commandFact(hook: Hook): KeyValueItem[] {
+	return hook.command ? [{ label: t("hooks:commandLabel"), value: hook.command, mono: true }] : [];
+}
+
+function pathFact(hook: Hook): KeyValueItem {
+	const label = t("hooks:pathLabel");
+	return {
+		label,
+		// One line: the path gives up its beginning before the button goes below it.
+		value: (
+			<span className="flex min-w-0 max-w-full items-center gap-2">
+				<PathText path={hook.source_path} />
+				<CopyButton iconOnly text={hook.source_path} label={`${t("common:actions.copy")} ${label}`} />
+			</span>
+		),
+		mono: true,
+	};
+}
+
+/** Off until someone approves it. What would run is shown with the button, not only in the opened row. */
+function ApprovalNotice({ hook, reason, busy, onApprove }: ApprovalNoticeProps): VNode {
+	return (
+		<Notice
+			tone="warn"
+			actions={
+				<Button size="sm" busy={busy} onClick={onApprove}>
+					{t("hooks:approve")}
+				</Button>
+			}
+		>
+			<p>{approvalReason(reason)}</p>
+			<KeyValue items={[...commandFact(hook), pathFact(hook)]} className="mt-2" />
+		</Notice>
+	);
+}
+
+interface ApprovalNoticeProps {
+	hook: Hook;
+	reason: string;
+	busy: boolean;
+	onApprove: () => void;
+}
+
+/** A hook held back has its command and its path in the notice above. */
 function HookFacts({ hook }: { hook: Hook }): VNode {
+	const held = Boolean(hook.needs_approval);
 	const events = hook.events.map((event) => (
 		<Badge key={event} size="sm" outline>
 			{event}
@@ -116,27 +206,35 @@ function HookFacts({ hook }: { hook: Hook }): VNode {
 		<KeyValue
 			items={[
 				{ label: t("hooks:eventsLabel"), value: events },
-				...(hook.command ? [{ label: t("hooks:commandLabel"), value: hook.command, mono: true }] : []),
+				...(held ? [] : commandFact(hook)),
 				{ label: t("hooks:priorityLabel"), value: hook.priority },
-				{ label: t("hooks:timeoutLabel"), value: formatDuration(hook.timeout * 1000) },
-				{
-					label: t("hooks:pathLabel"),
-					value: <PathText path={hook.source_path} />,
-					mono: true,
-					copy: hook.source_path,
-				},
+				...(hook.timeout > 0 ? [{ label: t("hooks:timeoutLabel"), value: formatDuration(hook.timeout * 1000) }] : []),
+				...(held ? [] : [pathFact(hook)]),
 			]}
 		/>
 	);
 }
 
+/** Safe: HTML the gateway makes from Markdown (pulldown-cmark), not browser input. */
+function HookProse({ html }: { html: string }): VNode {
+	return (
+		<Prose size="sm" dangerouslySetInnerHTML={{ __html: html }}>
+			{null}
+		</Prose>
+	);
+}
+
 type HookTab = "preview" | "source";
 
-/** The documentation of a hook, and the file it comes from. */
-function HookEditor({ hook }: { hook: Hook }): VNode {
-	const tabs = useUniqueId();
+interface HookDraft {
+	editContent: Signal<string>;
+	dirty: Signal<boolean>;
+	tab: Signal<HookTab>;
+}
+
+/** What is being written in the file of a hook. Its row holds it, so that closing the row loses nothing. */
+function useHookDraft(hook: Hook): HookDraft {
 	const editContent = useSignal(hook.body);
-	const saving = useSignal(false);
 	const dirty = useSignal(false);
 	const tab = useSignal<HookTab>("preview");
 
@@ -146,15 +244,19 @@ function HookEditor({ hook }: { hook: Hook }): VNode {
 		dirty.value = false;
 	}, [hook.body]);
 
-	async function handleEnableDisable(): Promise<void> {
-		const method = hook.enabled ? "hooks.disable" : "hooks.enable";
-		const res = await sendRpc(method, { name: hook.name });
-		if (res?.ok) {
-			showToast(t(hook.enabled ? "hooks:hookDisabled" : "hooks:hookEnabled", { name: hook.name }), "success");
-		} else {
-			showToast(t("hooks:failedAction", { error: res?.error?.message || t("hooks:unknownError") }), "error");
-		}
-	}
+	return { editContent, dirty, tab };
+}
+
+interface HookBodyProps {
+	hook: Hook;
+	draft: HookDraft;
+}
+
+/** The documentation of a hook, and the file it comes from. */
+function HookEditor({ hook, draft }: HookBodyProps): VNode {
+	const { editContent, dirty, tab } = draft;
+	const tabs = useUniqueId();
+	const saving = useSignal(false);
 
 	async function handleSave(): Promise<void> {
 		saving.value = true;
@@ -201,28 +303,74 @@ function HookEditor({ hook }: { hook: Hook }): VNode {
 						/>
 					) : hook.body_html ? (
 						<div className="max-h-100 overflow-y-auto">
-							{/* Safe: HTML the gateway makes from HOOK.md (pulldown-cmark), not browser input. */}
-							<Prose size="sm" dangerouslySetInnerHTML={{ __html: hook.body_html }}>
-								{null}
-							</Prose>
+							<HookProse html={hook.body_html} />
 						</div>
 					) : (
 						<EmptyState compact title={t("hooks:noDocumentation")} />
 					)}
 				</TabPanel>
 			</div>
-			<Actions>
-				<Button size="sm" onClick={handleEnableDisable}>
-					{hook.enabled ? t("common:actions.disable") : t("common:actions.enable")}
-				</Button>
-				{dirty.value ? <SaveButton size="sm" saving={saving.value} onClick={handleSave} /> : null}
-			</Actions>
+			{dirty.value ? (
+				<Actions>
+					<SaveButton size="sm" saving={saving.value} onClick={handleSave} />
+				</Actions>
+			) : null}
 		</>
 	);
 }
 
+/** What is known of a hook besides its facts: its file, or where it comes from when it has none. */
+function HookBody({ hook, draft }: HookBodyProps): VNode {
+	if (hook.source === "builtin") {
+		return (
+			<div className="an-type-small">
+				<ExternalLink href={`https://github.com/antre-ai/antre/blob/main/${hook.source_path}`}>
+					{t("hooks:viewSourceOnGitHub")}
+				</ExternalLink>
+			</div>
+		);
+	}
+	if (hook.source === "config" || hook.source === "mod") {
+		return (
+			<p className="an-type-small text-ink-muted">
+				<RichText text={t(hook.source === "config" ? "hooks:configHook" : "hooks:modHook")} />
+			</p>
+		);
+	}
+	if (hook.source === "plugin") {
+		return (
+			<>
+				<p className="an-type-small text-ink-muted">{t("hooks:pluginHook")}</p>
+				{hook.body_html ? <HookProse html={hook.body_html} /> : null}
+			</>
+		);
+	}
+	return <HookEditor hook={hook} draft={draft} />;
+}
+
+/** Turns a hook on or off. One that cannot run keeps a button: it tries again once its cause is fixed. */
+function HookSwitch({ hook, busy, onChange }: HookSwitchProps): VNode | null {
+	if (hook.source === "builtin" || hook.needs_approval) return null;
+	if (hook.eligible && !hook.broken) {
+		return <Switch hideLabel label={hook.name} checked={hook.enabled} busy={busy} onChange={onChange} />;
+	}
+	return (
+		<Button size="sm" busy={busy} onClick={() => onChange(!hook.enabled)}>
+			{hook.enabled ? t("common:actions.disable") : t("common:actions.enable")}
+		</Button>
+	);
+}
+
+interface HookSwitchProps {
+	hook: Hook;
+	busy: boolean;
+	onChange: (enabled: boolean) => void;
+}
+
 function HookRow({ hook }: { hook: Hook }): VNode {
 	const expanded = useSignal(false);
+	const changing = useSignal(false);
+	const draft = useHookDraft(hook);
 	const called = hook.enabled && hook.call_count > 0;
 	const found = problems(hook);
 	const stats = called
@@ -231,9 +379,16 @@ function HookRow({ hook }: { hook: Hook }): VNode {
 				hook.avg_latency_ms > 0 ? t("hooks:avgLatency", { value: formatDuration(hook.avg_latency_ms) }) : "",
 			]
 		: [];
+
+	async function change(enabled: boolean): Promise<void> {
+		changing.value = true;
+		await setEnabled(hook, enabled);
+		changing.value = false;
+	}
+
 	return (
 		<ListRow
-			leading={hook.emoji ? <Avatar>{hook.emoji}</Avatar> : "hook"}
+			leading={hook.emoji && hook.source !== "builtin" ? <Avatar>{hook.emoji}</Avatar> : "hook"}
 			title={hook.name}
 			badges={
 				<>
@@ -244,6 +399,11 @@ function HookRow({ hook }: { hook: Hook }): VNode {
 							{t("hooks:failedCount", { count: hook.failure_count })}
 						</Badge>
 					) : null}
+					{draft.dirty.value && !expanded.value ? (
+						<Badge size="sm" tone="warn">
+							{t("hooks:notSaved")}
+						</Badge>
+					) : null}
 				</>
 			}
 			meta={
@@ -252,24 +412,29 @@ function HookRow({ hook }: { hook: Hook }): VNode {
 					{called ? <div>{stats.filter(Boolean).join(" · ")}</div> : null}
 				</>
 			}
-			error={found.join(" \u2022 ")}
+			error={found.join(" · ")}
+			actions={<HookSwitch hook={hook} busy={changing.value} onChange={change} />}
 			expanded={expanded.value}
 			onSelect={() => {
 				expanded.value = !expanded.value;
 			}}
 		>
-			{expanded.value ? (
+			{hook.needs_approval || expanded.value ? (
 				<div className="flex flex-col gap-4 py-1">
-					<HookFacts hook={hook} />
-					{hook.source === "builtin" ? (
-						<div className="an-type-small">
-							<ExternalLink href={`https://github.com/antre-ai/antre/blob/main/${hook.source_path}`}>
-								{t("hooks:viewSourceOnGitHub")}
-							</ExternalLink>
-						</div>
-					) : (
-						<HookEditor hook={hook} />
-					)}
+					{hook.needs_approval ? (
+						<ApprovalNotice
+							hook={hook}
+							reason={hook.needs_approval}
+							busy={changing.value}
+							onApprove={() => change(true)}
+						/>
+					) : null}
+					{expanded.value ? (
+						<>
+							<HookFacts hook={hook} />
+							<HookBody hook={hook} draft={draft} />
+						</>
+					) : null}
 				</div>
 			) : null}
 		</ListRow>
@@ -281,11 +446,8 @@ function HooksPageComponent(): VNode {
 		refreshHooks();
 		const off = onEvent("hooks.status", (payload: unknown) => {
 			const data = payload as { hooks?: Hook[] };
-			if (data?.hooks) {
-				hooks.value = data.hooks;
-			} else {
-				refreshHooks();
-			}
+			if (data?.hooks) showHooks(data.hooks);
+			else refreshHooks();
 		});
 		return off;
 	}, []);
@@ -293,12 +455,9 @@ function HooksPageComponent(): VNode {
 	async function handleReload(): Promise<void> {
 		loading.value = true;
 		const res = await sendRpc("hooks.reload", {});
-		if (res?.ok) {
-			showToast(t("hooks:hooksReloaded"), "success");
-		} else {
-			showToast(t("hooks:reloadFailed", { error: res?.error?.message || t("hooks:unknownError") }), "error");
-		}
-		loading.value = false;
+		if (res?.ok) showToast(t("hooks:hooksReloaded"), "success");
+		else showToast(t("hooks:reloadFailed", { error: res?.error?.message || t("hooks:unknownError") }), "error");
+		await refreshHooks();
 	}
 
 	return (
@@ -306,30 +465,41 @@ function HooksPageComponent(): VNode {
 			<Page>
 				<PageHeader
 					title={t("hooks:title")}
+					subtitle={<RichText text={t("hooks:intro")} />}
 					actions={
 						<Button icon="refresh" busy={loading.value} onClick={handleReload}>
 							{loading.value ? t("hooks:reloading") : t("common:actions.reload")}
 						</Button>
 					}
 				/>
-				<Card>
-					<p className="an-type-body">
-						<strong>{t("hooks:title")}</strong> {t("hooks:introDescriptionBody")}{" "}
-						<code className="font-code">.antre/hooks/</code> {t("hooks:introDescriptionSuffix")}
-					</p>
-					<FlowSteps steps={[t("hooks:flowEvent"), t("hooks:flowHookScript"), t("hooks:flowResult")]} />
-					<p className="an-type-small text-ink-muted">
-						{t("hooks:introHookMdPrefix")} <code className="font-code">HOOK.md</code> {t("hooks:introHookMdMiddle")}{" "}
-						<strong>{t("common:actions.save")}</strong> {t("hooks:introHookMdSuffix")}
-					</p>
-				</Card>
+				<Disclosure label={t("hooks:howItWorks")}>
+					<div className="flex flex-col gap-2">
+						<FlowSteps steps={[t("hooks:flowEvent"), t("hooks:flowHookScript"), t("hooks:flowResult")]} />
+						<p className="an-type-small text-ink-muted">
+							<RichText text={t("hooks:howItWorksText")} />
+						</p>
+					</div>
+				</Disclosure>
+				{listError.value ? (
+					<Notice
+						tone="error"
+						title={t("hooks:listFailed")}
+						actions={
+							<Button size="sm" busy={loading.value} onClick={refreshHooks}>
+								{t("common:actions.retry")}
+							</Button>
+						}
+					>
+						{listError.value}
+					</Notice>
+				) : null}
 				{hooks.value.length > 0 ? (
 					<List label={t("hooks:title")}>
 						{hooks.value.map((hook) => (
 							<HookRow key={hook.name} hook={hook} />
 						))}
 					</List>
-				) : loading.value ? (
+				) : listError.value ? null : loading.value ? (
 					<Loading block label={t("hooks:loadingHooks")} />
 				) : (
 					<EmptyState icon="hook" title={t("hooks:emptyTitle")}>

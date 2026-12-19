@@ -1,6 +1,6 @@
 // The two ways to add a server: one of the popular ones, or any other by its command or address.
 
-import { useSignal } from "@preact/signals";
+import { type Signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useRef } from "preact/hooks";
 import { RichText } from "../../components/RichText";
@@ -12,79 +12,125 @@ import { ExternalLink } from "../../components/ui/ExternalLink";
 import { Field } from "../../components/ui/Field";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
+import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { Segmented } from "../../components/ui/Segmented";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { t } from "../../i18n";
-import { showToast } from "../../ui";
 import {
+	type AddOutcome,
 	addServer,
 	deriveNameFromCommand,
 	deriveSseName,
 	type FeaturedServer,
 	featuredServers,
 	isRemote,
+	listedServer,
 	parseEnvLines,
-	resolveTimeoutOrAbort,
+	parseTimeout,
+	serverId,
+	serverLabel,
+	servers,
+	serverToEdit,
 	type Transport,
 	transportLabel,
 	transportOptions,
 } from "./servers";
 
+/** Why the last add failed. A server that was saved all the same has its own row, which takes over once it changes. */
+function addProblem(outcome: Signal<AddOutcome | null>): VNode | null {
+	if (!outcome.value || outcome.value.ok) return null;
+	const { name, saved, reason } = outcome.value;
+	const onDismiss = (): void => {
+		outcome.value = null;
+	};
+	if (!saved) {
+		return (
+			<Notice tone="error" title={t("mcp:notAdded", { name })} onDismiss={onDismiss}>
+				{reason}
+			</Notice>
+		);
+	}
+	const listed = listedServer(saved.name);
+	if (!listed?.enabled || listed.state === "running" || listed.last_error !== saved.last_error) return null;
+	return (
+		<Notice
+			tone="error"
+			title={t("mcp:addedNotStarted", { name: serverLabel(listed) })}
+			onDismiss={onDismiss}
+			actions={
+				<Button
+					size="sm"
+					onClick={() => {
+						serverToEdit.value = saved.name;
+					}}
+				>
+					{t("mcp:editServer")}
+				</Button>
+			}
+		>
+			{reason}
+		</Notice>
+	);
+}
+
 function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
-	const installing = useSignal(false);
+	const adding = useSignal(false);
 	const configuring = useSignal(false);
 	const args = useSignal((server.args || []).join(" "));
 	const env = useSignal((server.envKeys || []).map((key) => `${key}=`).join("\n"));
 	const url = useSignal(server.url || "");
+	const urlError = useSignal<string | null>(null);
 	const headers = useSignal("");
+	const outcome = useSignal<AddOutcome | null>(null);
 	const opener = useRef<HTMLButtonElement>(null);
-	const form = useRef<HTMLDivElement>(null);
+	const form = useRef<HTMLFormElement>(null);
 	const remote = isRemote(server.transport);
-	const needsConfig = Boolean(server.requiresConfig || server.envKeys?.length || remote);
+	const needsConfig = remote || Boolean(server.argsHint || server.envKeys);
 
 	function closeForm(): void {
 		if (form.current?.contains(document.activeElement)) opener.current?.focus();
 		configuring.value = false;
 	}
 
-	function onAdd(): void {
-		installing.value = true;
-		const done = (): void => {
-			installing.value = false;
-			closeForm();
-		};
-		if (remote) {
-			const address = url.value.trim();
-			if (!address) {
-				showToast(t("mcp:urlRequired"), "error");
-				installing.value = false;
-				return;
-			}
-			addServer({
-				headers: parseEnvLines(headers.value),
-				name: server.name,
-				command: "",
-				args: [],
-				transport: "sse",
-				url: address,
-				request_timeout_secs: null,
-			}).finally(done);
+	async function add(): Promise<void> {
+		const address = url.value.trim();
+		if (remote && !address) {
+			urlError.value = t("mcp:urlRequired");
 			return;
 		}
-		addServer({
+		adding.value = true;
+		outcome.value = null;
+		const result = await addServer({
 			name: server.name,
-			command: server.command,
-			args: args.value.split(/\s+/).filter(Boolean),
-			env: parseEnvLines(env.value),
 			request_timeout_secs: null,
-		}).finally(done);
+			...(remote
+				? { command: "", args: [], headers: parseEnvLines(headers.value), transport: "sse", url: address }
+				: {
+						command: server.command,
+						args: args.value.split(/\s+/).filter(Boolean),
+						env: parseEnvLines(env.value),
+					}),
+		});
+		adding.value = false;
+		outcome.value = result;
+		if (result.ok || result.saved) closeForm();
 	}
 
+	const problem = addProblem(outcome);
 	return (
 		<ListRow
 			title={<span className="font-code">{server.name}</span>}
-			badges={<Badge size="sm">{transportLabel(server.transport)}</Badge>}
+			badges={
+				<>
+					<Badge size="sm">{transportLabel(server.transport)}</Badge>
+					{servers.value.some((entry) => entry.name === server.name) ? (
+						<Badge size="sm" tone="ok">
+							{t("mcp:featured.added")}
+						</Badge>
+					) : null}
+				</>
+			}
 			meta={server.desc}
 			actions={
 				needsConfig ? (
@@ -99,27 +145,38 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 						{t("common:actions.configure")}
 					</Button>
 				) : (
-					<Button size="sm" busy={installing.value} onClick={onAdd}>
-						{installing.value ? t("mcp:adding") : t("common:actions.add")}
+					<Button size="sm" busy={adding.value} onClick={add}>
+						{adding.value ? t("mcp:adding") : t("common:actions.add")}
 					</Button>
 				)
 			}
 		>
 			{configuring.value ? (
-				<div ref={form} className="flex flex-col gap-4 py-2">
+				<form
+					ref={form}
+					noValidate
+					className="flex flex-col gap-4 py-2"
+					onSubmit={(event) => {
+						event.preventDefault();
+						if (!adding.value) void add();
+					}}
+				>
+					{server.note ? <p className="an-type-small text-ink-muted">{server.note}</p> : null}
 					{remote ? (
 						<>
 							<TextField
 								mono
 								label={t("mcp:serverUrlLabel")}
+								error={urlError.value}
 								value={url.value}
 								onInput={(value) => {
 									url.value = value;
+									urlError.value = null;
 								}}
 							/>
 							<TextAreaField
 								mono
-								label={t("mcp:headersLabel")}
+								label={t("mcp:requestHeaders")}
 								value={headers.value}
 								onInput={(value) => {
 									headers.value = value;
@@ -128,9 +185,11 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 						</>
 					) : (
 						<>
-							<TextField
+							<TextAreaField
 								mono
+								rows={2}
 								label={t("mcp:argumentsLabel")}
+								hint={server.argsHint}
 								value={args.value}
 								onInput={(value) => {
 									args.value = value;
@@ -140,6 +199,7 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 								<TextAreaField
 									mono
 									label={t("mcp:envLabel")}
+									hint={server.envHint}
 									rows={server.envKeys.length}
 									value={env.value}
 									onInput={(value) => {
@@ -149,14 +209,17 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 							) : null}
 						</>
 					)}
+					{problem}
 					<Actions align="end">
 						<Button onClick={closeForm}>{t("common:actions.cancel")}</Button>
-						<Button variant="primary" busy={installing.value} onClick={onAdd}>
-							{installing.value ? t("mcp:adding") : t("mcp:confirm")}
+						<Button type="submit" variant="primary" busy={adding.value}>
+							{adding.value ? t("mcp:adding") : t("mcp:add")}
 						</Button>
 					</Actions>
-				</div>
-			) : null}
+				</form>
+			) : (
+				problem
+			)}
 		</ListRow>
 	);
 }
@@ -182,61 +245,48 @@ export function FeaturedSection(): VNode {
 
 export function CustomServerSection(): VNode {
 	const transport = useSignal<Transport>("stdio");
+	const name = useSignal("");
 	const command = useSignal("");
 	const env = useSignal("");
 	const url = useSignal("");
 	const headers = useSignal("");
 	const timeout = useSignal("");
+	const timeoutError = useSignal<string | null>(null);
 	const adding = useSignal(false);
+	const outcome = useSignal<AddOutcome | null>(null);
 	const remote = isRemote(transport.value);
-	const canAdd = (remote ? url.value : command.value).trim().length > 0;
-	const detectedName = remote ? deriveSseName(url.value) : deriveNameFromCommand(command.value);
+	const parts = command.value.trim().split(/\s+/).filter(Boolean);
+	const address = url.value.trim();
+	const guessedName = remote ? deriveSseName(address) : deriveNameFromCommand(command.value);
+	const displayName = name.value.trim();
+	const technicalName = serverId(displayName) || guessedName || (remote ? "remote" : parts[0]) || "";
+	const missing = remote ? !address : parts.length === 0;
 
-	function onAdd(): void {
-		if (!canAdd) return;
-		adding.value = true;
-		const parsed = resolveTimeoutOrAbort(timeout.value, (busy) => {
-			adding.value = busy;
-		});
-		if (!parsed.ok) return;
-		if (remote) {
-			addServer({
-				name: detectedName || "remote",
-				display_name: null,
-				command: "",
-				args: [],
-				headers: parseEnvLines(headers.value),
-				transport: transport.value,
-				url: url.value.trim(),
-				request_timeout_secs: parsed.value,
-			})
-				.then(() => {
-					url.value = "";
-					headers.value = "";
-					timeout.value = "";
-				})
-				.finally(() => {
-					adding.value = false;
-				});
+	function clear(): void {
+		for (const field of [name, command, env, url, headers, timeout]) field.value = "";
+	}
+
+	async function add(): Promise<void> {
+		if (missing || adding.value) return;
+		const parsed = parseTimeout(timeout.value);
+		if ("error" in parsed) {
+			timeoutError.value = parsed.error;
 			return;
 		}
-		const parts = command.value.trim().split(/\s+/).filter(Boolean);
-		addServer({
-			name: detectedName || parts[0],
-			display_name: null,
-			command: parts[0],
-			args: parts.slice(1),
-			env: parseEnvLines(env.value),
+		adding.value = true;
+		outcome.value = null;
+		const result = await addServer({
+			name: technicalName,
+			display_name: displayName && displayName !== technicalName ? displayName : null,
 			request_timeout_secs: parsed.value,
-		})
-			.then(() => {
-				command.value = "";
-				env.value = "";
-				timeout.value = "";
-			})
-			.finally(() => {
-				adding.value = false;
-			});
+			...(remote
+				? { command: "", args: [], headers: parseEnvLines(headers.value), transport: transport.value, url: address }
+				: { command: parts[0], args: parts.slice(1), env: parseEnvLines(env.value) }),
+		});
+		adding.value = false;
+		outcome.value = result;
+		// A server that was saved is changed from its row: sending the form again would add a copy.
+		if (result.ok || result.saved) clear();
 	}
 
 	return (
@@ -246,7 +296,7 @@ export function CustomServerSection(): VNode {
 				className="flex flex-col gap-4"
 				onSubmit={(event) => {
 					event.preventDefault();
-					onAdd();
+					void add();
 				}}
 			>
 				<Field label={t("mcp:transport")}>
@@ -275,7 +325,7 @@ export function CustomServerSection(): VNode {
 							mono
 							label={t("mcp:requestHeaders")}
 							hint={<RichText text={t("mcp:headersHint")} />}
-							placeholder="Authorization=Bearer ..."
+							placeholder="Authorization=Bearer …"
 							value={headers.value}
 							onInput={(value) => {
 								headers.value = value;
@@ -288,7 +338,7 @@ export function CustomServerSection(): VNode {
 							key="command"
 							mono
 							label={t("mcp:commandLabel")}
-							placeholder="npx -y mcp-remote https://..."
+							placeholder="npx -y mcp-remote https://…"
 							value={command.value}
 							onInput={(value) => {
 								command.value = value;
@@ -307,19 +357,36 @@ export function CustomServerSection(): VNode {
 					</>
 				)}
 				<TextField
+					label={t("mcp:nameOptional")}
+					hint={displayName || !missing ? <RichText text={t("mcp:nameHint", { name: technicalName })} /> : undefined}
+					placeholder={guessedName}
+					value={name.value}
+					onInput={(value) => {
+						name.value = value;
+					}}
+				/>
+				<TextField
 					type="number"
 					min="1"
 					step="1"
 					label={t("mcp:timeoutOverrideOptional")}
+					error={timeoutError.value}
 					placeholder={t("mcp:useGlobalDefault")}
 					value={timeout.value}
 					onInput={(value) => {
 						timeout.value = value;
+						timeoutError.value = null;
 					}}
 				/>
+				{addProblem(outcome)}
 				<Actions>
-					<Button type="submit" variant="primary" busy={adding.value} disabled={!canAdd}>
-						{adding.value ? t("mcp:adding") : t("common:actions.add")}
+					<Button
+						type="submit"
+						variant="primary"
+						busy={adding.value}
+						disabledReason={missing ? t(remote ? "mcp:urlRequired" : "mcp:commandRequired") : undefined}
+					>
+						{adding.value ? t("mcp:adding") : t("mcp:add")}
 					</Button>
 				</Actions>
 			</form>
