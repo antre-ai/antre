@@ -4,15 +4,13 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { AccountSelect } from "../../components/AccountSelect";
 import { compactionModelOptions } from "../../components/compaction-model-options";
-import {
-	SaveButton,
-	SelectField,
-	StatusMessage,
-	SubHeading,
-	TextAreaField,
-	TextField,
-	useSaveState,
-} from "../../components/forms";
+import { Actions } from "../../components/ui/Card";
+import { TextField } from "../../components/ui/Input";
+import { FormMessage } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
+import { SelectField } from "../../components/ui/Select";
+import { TextAreaField } from "../../components/ui/Textarea";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
@@ -31,6 +29,7 @@ export function CompactionSettings(): VNode {
 	const [account, setAccount] = useState("");
 	const [instructions, setInstructions] = useState("");
 	const [ceiling, setCeiling] = useState("");
+	const [ceilingError, setCeilingError] = useState<string | null>(null);
 	const [loaded, setLoaded] = useState(false);
 	const save = useSaveState();
 
@@ -52,11 +51,12 @@ export function CompactionSettings(): VNode {
 	const onSubmit = (e: Event): void => {
 		e.preventDefault();
 		const tokens = Number(ceiling);
+		save.setError(null);
 		if (!Number.isInteger(tokens) || tokens < 0) {
-			save.setError(t("settings:compaction.invalidCeiling"));
+			setCeilingError(t("settings:compaction.invalidCeiling"));
 			return;
 		}
-		save.setError(null);
+		setCeilingError(null);
 		save.setSaving(true);
 		sendRpc("memory.compaction.update", { model, account, instructions, maxContextTokens: tokens }).then((res) => {
 			save.setSaving(false);
@@ -66,58 +66,63 @@ export function CompactionSettings(): VNode {
 	};
 
 	return (
-		<form className="flex flex-col gap-3 max-w-[600px]" onSubmit={onSubmit} data-testid="compaction-settings">
-			<SubHeading title={t("settings:compaction.title")} />
-			<p className="text-xs text-ink-muted m-0">{t("settings:compaction.description")}</p>
-			<SelectField
-				id="compactionModel"
-				label={t("settings:compaction.model")}
-				value={model}
-				onChange={(next) => {
-					setModel(next);
-					setAccount(keepAccount(model, next, account));
-				}}
-				options={options}
-				help={t("settings:compaction.modelHelp")}
-				disabled={!loaded}
-			/>
-			<AccountSelect
-				id="compactionAccount"
-				model={model}
-				value={account}
-				onChange={setAccount}
-				valueKind="slug"
-				disabled={!loaded}
-			/>
-			<TextAreaField
-				id="compactionInstructions"
-				label={t("settings:compaction.instructions")}
-				value={instructions}
-				onInput={setInstructions}
-				rows={3}
-				placeholder={t("settings:compaction.instructionsPlaceholder")}
-				help={t("settings:compaction.instructionsHelp")}
-				disabled={!loaded}
-			/>
-			<TextField
-				id="compactionCeiling"
-				label={t("settings:compaction.ceiling")}
-				type="number"
-				value={ceiling}
-				onInput={setCeiling}
-				help={t("settings:compaction.ceilingHelp")}
-				disabled={!loaded}
-			/>
-			<div className="flex items-center gap-2">
-				<SaveButton
-					saving={save.saving}
-					saved={save.saved}
-					type="submit"
+		<Section
+			title={t("settings:compaction.title")}
+			hint={t("settings:compaction.description")}
+			data-testid="compaction-settings"
+		>
+			<form className="flex min-w-0 flex-col gap-4" onSubmit={onSubmit}>
+				<SelectField
+					id="compactionModel"
+					label={t("settings:compaction.model")}
+					value={model}
+					onChange={(next) => {
+						setModel(next);
+						setAccount(keepAccount(model, next, account));
+					}}
+					options={options}
+					hint={t("settings:compaction.modelHelp")}
 					disabled={!loaded}
-					label={t("settings:compaction.save")}
 				/>
-				<StatusMessage error={save.error} success={save.saved ? t("common:actions.saved") : null} />
-			</div>
-		</form>
+				<AccountSelect
+					id="compactionAccount"
+					model={model}
+					value={account}
+					onChange={setAccount}
+					valueKind="slug"
+					disabled={!loaded}
+				/>
+				<TextAreaField
+					id="compactionInstructions"
+					label={t("settings:compaction.instructions")}
+					value={instructions}
+					onInput={setInstructions}
+					rows={3}
+					placeholder={t("settings:compaction.instructionsPlaceholder")}
+					hint={t("settings:compaction.instructionsHelp")}
+					disabled={!loaded}
+				/>
+				<TextField
+					id="compactionCeiling"
+					label={t("settings:compaction.ceiling")}
+					type="number"
+					value={ceiling}
+					onInput={setCeiling}
+					hint={t("settings:compaction.ceilingHelp")}
+					error={ceilingError}
+					disabled={!loaded}
+				/>
+				<Actions>
+					<SaveButton
+						saving={save.saving}
+						saved={save.saved}
+						type="submit"
+						disabled={!loaded}
+						label={t("settings:compaction.save")}
+					/>
+					<FormMessage error={save.error} />
+				</Actions>
+			</form>
+		</Section>
 	);
 }

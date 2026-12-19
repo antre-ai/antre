@@ -83,7 +83,7 @@ test.describe("Settings > Voice > Gemini", () => {
 		await waitForWsConnected(page);
 		await mockVoiceProviders(page);
 
-		const geminiRow = page.locator(".provider-card").filter({ has: page.getByText("Google Gemini", { exact: true }) });
+		const geminiRow = page.getByRole("listitem").filter({ has: page.getByText("Google Gemini", { exact: true }) });
 		await expect(geminiRow).toContainText("live through the Live API");
 		await geminiRow.getByRole("button", { name: "Configure", exact: true }).click();
 
@@ -119,7 +119,7 @@ test.describe("Settings > Voice > Gemini", () => {
 		await waitForWsConnected(page);
 		await mockVoiceProviders(page, "Voix");
 
-		const geminiRow = page.locator(".provider-card").filter({ has: page.getByText("Google Gemini", { exact: true }) });
+		const geminiRow = page.getByRole("listitem").filter({ has: page.getByText("Google Gemini", { exact: true }) });
 		await expect(geminiRow).toContainText("Modèle de transcription dédié de Gemini");
 		expect(pageErrors).toEqual([]);
 	});

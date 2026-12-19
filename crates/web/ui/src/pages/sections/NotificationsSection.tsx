@@ -2,15 +2,20 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
 import { RichText } from "../../components/RichText";
+import { Button } from "../../components/ui/Button";
+import { Switch } from "../../components/ui/Checkbox";
 import { IconButton } from "../../components/ui/IconButton";
+import { List, ListRow } from "../../components/ui/List";
+import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { EmptyState, Loading } from "../../components/ui/States";
 import { onEvent } from "../../events";
 import { formatDate } from "../../format";
 import { t } from "../../i18n";
 import * as push from "../../push";
 import { isNativeApp, isStandalone } from "../../pwa";
-import { rerender } from "./_shared";
+import { SettingsSectionPage } from "./SettingsSectionPage";
 
 interface PushSubscription {
 	endpoint: string;
@@ -38,7 +43,6 @@ export function NotificationsSection(): VNode {
 
 	async function checkStatus(): Promise<void> {
 		setIsLoading(true);
-		rerender();
 
 		const pushSupported = push.isPushSupported();
 		setSupported(pushSupported);
@@ -53,20 +57,17 @@ export function NotificationsSection(): VNode {
 		}
 
 		setIsLoading(false);
-		rerender();
 	}
 
 	async function refreshStatus(): Promise<void> {
 		const status = await push.getPushStatus();
 		setServerStatus(status as PushServerStatus);
-		rerender();
 	}
 
 	async function onRemoveSubscription(endpoint: string): Promise<void> {
 		const result = await push.removeSubscription(endpoint);
 		if (!result.success) {
 			setError(result.error || t("common:errors.removeSubscriptionFailed"));
-			rerender();
 		}
 	}
 
@@ -81,7 +82,6 @@ export function NotificationsSection(): VNode {
 	async function onToggle(): Promise<void> {
 		setError(null);
 		setToggling(true);
-		rerender();
 
 		const result = subscribed ? await push.unsubscribeFromPush() : await push.subscribeToPush();
 
@@ -95,13 +95,11 @@ export function NotificationsSection(): VNode {
 		}
 
 		setToggling(false);
-		rerender();
 	}
 
 	async function onSendTest(): Promise<void> {
 		setTesting(true);
 		setTestResult(null);
-		rerender();
 
 		const result = await push.sendTestNotification();
 		if (result.success) {
@@ -118,168 +116,142 @@ export function NotificationsSection(): VNode {
 		// Sending prunes endpoints rejected as expired by the push service.
 		await refreshStatus();
 		setTesting(false);
-		rerender();
 	}
+
+	const title = t("settings:notifications.title");
 
 	if (isLoading) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title={t("settings:notifications.title")} />
-				<div className="text-xs text-ink-muted">{t("common:status.loading")}</div>
-			</div>
+			<SettingsSectionPage title={title}>
+				<Loading block />
+			</SettingsSectionPage>
 		);
 	}
 
 	if (isNativeApp()) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title={t("settings:notifications.title")} />
-				<div className="max-w-[600px] rounded-md border border-line bg-raised px-4 py-3">
-					<p className="m-0 text-sm text-ink">{t("settings:notifications.nativeApp")}</p>
-					<p className="mt-2 mb-0 text-xs text-ink-muted">{t("settings:notifications.nativeAppHint")}</p>
-				</div>
-			</div>
+			<SettingsSectionPage title={title}>
+				<Notice tone="neutral" title={t("settings:notifications.nativeApp")}>
+					{t("settings:notifications.nativeAppHint")}
+				</Notice>
+			</SettingsSectionPage>
 		);
 	}
 
 	if (!supported) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title={t("settings:notifications.title")} />
-				<div className="max-w-[600px] rounded-md border border-line bg-raised px-4 py-3">
-					<p className="m-0 text-sm text-ink">{t("settings:notifications.notSupported")}</p>
-					<p className="mt-2 mb-0 text-xs text-ink-muted">{t("settings:notifications.trySupportedBrowser")}</p>
-				</div>
-			</div>
+			<SettingsSectionPage title={title}>
+				<Notice tone="neutral" title={t("settings:notifications.notSupported")}>
+					{t("settings:notifications.trySupportedBrowser")}
+				</Notice>
+			</SettingsSectionPage>
 		);
 	}
 
 	if (serverStatus === null) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title={t("settings:notifications.title")} />
-				<div className="max-w-[600px] rounded-md border border-line bg-raised px-4 py-3">
-					<p className="m-0 text-sm text-ink">{t("settings:notifications.notConfigured")}</p>
-					<p className="mt-2 mb-0 text-xs text-ink-muted">
-						<RichText text={t("settings:notifications.featureNotBuiltRich")} />
-					</p>
-				</div>
-			</div>
+			<SettingsSectionPage title={title}>
+				<Notice tone="neutral" title={t("settings:notifications.notConfigured")}>
+					<RichText text={t("settings:notifications.featureNotBuiltRich")} />
+				</Notice>
+			</SettingsSectionPage>
 		);
 	}
 
 	const standalone = isStandalone();
 	const needsInstall = !standalone && /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
+	const subscriptions = serverStatus.subscriptions ?? [];
+	const pushHint = toggling
+		? subscribed
+			? "disabling"
+			: "enabling"
+		: needsInstall
+			? "addToDock"
+			: subscribed
+				? "willReceive"
+				: permission === "denied"
+					? "blocked"
+					: "enableHint";
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title={t("settings:notifications.title")} />
-			<p className="m-0 max-w-[600px] text-xs leading-relaxed text-ink-muted">
-				{t("settings:notifications.description")}
-			</p>
-
-			<div className="max-w-[600px]">
-				<div className="provider-item mb-0">
-					<div className="min-w-0 flex-1">
-						<div className="provider-item-name text-sm">{t("settings:notifications.pushNotifications")}</div>
-						<div className="mt-0.5 text-xs text-ink-muted">
-							{needsInstall
-								? t("settings:notifications.addToDock")
-								: subscribed
-									? t("settings:notifications.willReceive")
-									: permission === "denied"
-										? t("settings:notifications.blocked")
-										: t("settings:notifications.enableHint")}
-						</div>
+		<SettingsSectionPage title={title} subtitle={t("settings:notifications.description")}>
+			<div className="flex flex-col gap-3">
+				<List>
+					<ListRow
+						title={t("settings:notifications.pushNotifications")}
+						meta={t(`settings:notifications.${pushHint}`)}
+						actions={
+							<Switch
+								label={t("settings:notifications.pushNotifications")}
+								hideLabel
+								checked={subscribed}
+								onChange={onToggle}
+								busy={toggling}
+								disabled={permission === "denied" || needsInstall}
+							/>
+						}
+					/>
+					{(serverStatus.subscription_count || 0) > 0 ? (
+						<ListRow
+							title={t("settings:notifications.testTitle")}
+							meta={t("settings:notifications.testHint")}
+							actions={
+								<Button size="sm" busy={testing} onClick={onSendTest}>
+									{testing ? t("settings:notifications.sending") : t("settings:notifications.sendTest")}
+								</Button>
+							}
+						/>
+					) : null}
+				</List>
+				{error ? <FormMessage error={error} /> : null}
+				<div className="text-xs text-ink-muted">
+					<div role="status" aria-atomic="true">
+						{testResult ? <p className="m-0 mb-3">{testResult}</p> : null}
 					</div>
-					<button
-						type="button"
-						className={`provider-btn ${subscribed ? "provider-btn-danger" : ""}`}
-						onClick={onToggle}
-						disabled={toggling || permission === "denied" || needsInstall}
-						aria-busy={toggling}
-						aria-label={subscribed ? t("settings:notifications.disablePush") : t("settings:notifications.enablePush")}
-					>
-						{toggling
-							? subscribed
-								? t("settings:notifications.disabling")
-								: t("settings:notifications.enabling")
-							: subscribed
-								? t("common:actions.disable")
-								: t("common:actions.enable")}
-					</button>
-				</div>
-				<div role="alert" aria-live="assertive">
-					<StatusMessage error={error} className="text-xs mt-2" />
-				</div>
-
-				{(serverStatus?.subscription_count || 0) > 0 ? (
-					<div className="provider-item mt-1.5 mb-0">
-						<div className="min-w-0 flex-1">
-							<div className="provider-item-name text-sm">{t("settings:notifications.testTitle")}</div>
-							<div className="mt-0.5 text-xs text-ink-muted">{t("settings:notifications.testHint")}</div>
-						</div>
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary"
-							onClick={onSendTest}
-							disabled={testing}
-							aria-busy={testing}
-							aria-label={t("settings:notifications.sendTest")}
-						>
-							{testing ? t("settings:notifications.sending") : t("common:actions.send")}
-						</button>
-					</div>
-				) : null}
-				<div className="mt-2 text-xs text-ink-muted" role="status" aria-live="polite" aria-atomic="true">
-					{testResult}
+					<p className="m-0">{t("settings:notifications.grouping")}</p>
 				</div>
 			</div>
 
-			<p className="m-0 max-w-[600px] text-xs leading-relaxed text-ink-muted">{t("settings:notifications.grouping")}</p>
-
 			{needsInstall ? (
-				<div className="max-w-[600px] rounded-md border border-line bg-raised px-4 py-3">
-					<p className="m-0 text-sm font-medium text-ink">{t("settings:notifications.installRequired")}</p>
-					<p className="mt-2 mb-0 text-xs text-ink-muted">
-						<RichText text={t("settings:notifications.safariInstall")} />
-					</p>
-				</div>
+				<Notice title={t("settings:notifications.installRequired")}>
+					<RichText text={t("settings:notifications.safariInstall")} />
+				</Notice>
 			) : null}
 
 			{permission === "denied" && !needsInstall ? (
-				<div className="max-w-[600px] rounded-md border border-state-error bg-raised px-4 py-3">
-					<p className="m-0 text-sm font-medium text-state-error">{t("settings:notifications.notificationsBlocked")}</p>
-					<p className="mt-2 mb-0 text-xs text-ink-muted">{t("settings:notifications.blockedExplanation")}</p>
-				</div>
+				<Notice tone="error" live="off" title={t("settings:notifications.notificationsBlocked")}>
+					{t("settings:notifications.blockedExplanation")}
+				</Notice>
 			) : null}
 
-			<div className="mt-2 max-w-[600px] border-t border-line pt-4">
-				<SubHeading title={t("settings:notifications.subscribed", { count: serverStatus?.subscription_count || 0 })} />
-				{(serverStatus?.subscriptions?.length || 0) > 0 ? (
-					<div className="flex flex-col gap-1.5">
-						{serverStatus?.subscriptions?.map((sub) => (
-							<div className="provider-item mb-0" key={sub.endpoint}>
-								<div className="min-w-0 flex-1">
-									<div className="provider-item-name text-[.85rem]">{sub.device}</div>
-									<div className="mt-0.5 flex flex-wrap gap-3 text-[.7rem] text-ink-muted">
+			<Section title={t("settings:notifications.subscribed", { count: serverStatus.subscription_count || 0 })}>
+				{subscriptions.length > 0 ? (
+					<List>
+						{subscriptions.map((sub) => (
+							<ListRow
+								key={sub.endpoint}
+								title={sub.device}
+								meta={
+									<span className="flex flex-wrap gap-x-3">
 										{sub.ip ? <span className="font-code">{sub.ip}</span> : null}
 										<time dateTime={sub.created_at}>{formatDate(sub.created_at)}</time>
-									</div>
-								</div>
-								<IconButton
-									icon="trash"
-									tone="danger"
-									label={t("common:actions.remove")}
-									onClick={() => onRemoveSubscription(sub.endpoint)}
-								/>
-							</div>
+									</span>
+								}
+								actions={
+									<IconButton
+										icon="trash"
+										tone="danger"
+										label={t("common:actions.remove")}
+										onClick={() => onRemoveSubscription(sub.endpoint)}
+									/>
+								}
+							/>
 						))}
-					</div>
+					</List>
 				) : (
-					<div className="py-1 text-xs text-ink-muted">{t("settings:notifications.noDevicesYet")}</div>
+					<EmptyState compact title={t("settings:notifications.noDevicesYet")} />
 				)}
-			</div>
-		</div>
+			</Section>
+		</SettingsSectionPage>
 	);
 }

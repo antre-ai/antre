@@ -145,7 +145,7 @@ test.describe("Settings > Files", () => {
 		await expect.poll(() => uploadedPaths).toContain("selected/deep/nested.txt");
 		await expect.poll(() => createdPaths).toEqual(expect.arrayContaining(["selected", "selected/deep"]));
 
-		await page.getByRole("region", { name: "Files table" }).evaluate((element) => {
+		await page.getByText("This folder is empty", { exact: true }).evaluate((element) => {
 			function fileEntry(name, body) {
 				return { isFile: true, isDirectory: false, name, file: (done) => done(new File([body], name)) };
 			}
@@ -165,7 +165,7 @@ test.describe("Settings > Files", () => {
 			const root = directoryEntry("dropped", [[fileEntry("root.txt", "root")], [nested], []]);
 			const event = new Event("drop", { bubbles: true, cancelable: true });
 			Object.defineProperty(event, "dataTransfer", {
-				value: { items: [{ webkitGetAsEntry: () => root }], files: [] },
+				value: { types: ["Files"], items: [{ webkitGetAsEntry: () => root }], files: [] },
 			});
 			element.dispatchEvent(event);
 		});
@@ -215,7 +215,7 @@ test.describe("Settings > Files", () => {
 		await dialog.getByRole("button", { name: "Overwrite", exact: true }).click();
 		await expect.poll(() => uploadHeaders.length).toBe(2);
 		expect(uploadHeaders[1]["x-antre-overwrite"]).toBe("true");
-		await expect(page.getByRole("status")).toContainText("1 file uploaded");
+		await expect(page.getByRole("status").filter({ hasText: "1 file uploaded" })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -439,28 +439,42 @@ test.describe("Settings > Files", () => {
 			return true;
 		});
 		await openFiles(page);
-		await expect(
-			page.getByText("This folder is empty. Upload files or drop them here.", { exact: true }),
-		).toBeVisible();
+		await expect(page.getByText("This folder is empty", { exact: true })).toBeVisible();
+		await expect(page.getByText("Upload files or drop them here.", { exact: true })).toBeVisible();
 		await expect(page.getByText("ANTRE_FILES_DIR", { exact: true })).toBeVisible();
 		await expect(page.getByText("/home/sandbox/files", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("keeps the files table horizontally scrollable on mobile", async ({ page }) => {
+	test("shows each file as a card that fits a phone", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 800 });
 		await mockFileRoutes(page, async (route, request) => {
 			if (request.method() !== "GET") return false;
 			await fulfillEntries(route, "", [
 				entry("a-very-long-filename-for-mobile-layout.txt", "file", { sizeBytes: 9000 }),
+				entry("notes.txt", "file", { sizeBytes: 12_000 }),
 			]);
 			return true;
 		});
 		await openFiles(page);
 		const region = page.getByRole("region", { name: "Files table" });
 		await expect(region).toBeVisible();
-		await expect.poll(() => region.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+		const row = region.getByRole("row").filter({ hasText: "a-very-long-filename-for-mobile-layout.txt" });
+		await expect(row).toContainText("8.8 kB");
+		for (const action of ["Download", "Rename", "Move", "Delete"]) {
+			await expect(row.getByRole("button", { name: new RegExp(`^${action} `) })).toBeInViewport({ ratio: 1 });
+		}
+		expect(await region.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+
+		const firstNames = () =>
+			region
+				.getByRole("row")
+				.getByText(/\.txt$/)
+				.allTextContents();
+		await expect.poll(firstNames).toEqual(["a-very-long-filename-for-mobile-layout.txt", "notes.txt"]);
+		await page.getByLabel("Sort by", { exact: true }).selectOption({ label: "Largest first" });
+		await expect.poll(firstNames).toEqual(["notes.txt", "a-very-long-filename-for-mobile-layout.txt"]);
 		expect(pageErrors).toEqual([]);
 	});
 });

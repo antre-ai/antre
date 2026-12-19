@@ -1,15 +1,27 @@
 // ── Memory section ────────────────────────────────────────────
 
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { SaveButton, SectionHeading, StatusMessage, SubHeading, useSaveState } from "../../components/forms";
 import { RichText } from "../../components/RichText";
+import { Badge } from "../../components/ui/Badge";
+import { Actions, Card } from "../../components/ui/Card";
+import { Checkbox } from "../../components/ui/Checkbox";
+import { ChoiceCards } from "../../components/ui/ChoiceCards";
+import { TextField } from "../../components/ui/Input";
+import { KeyValue } from "../../components/ui/KeyValue";
+import { FormMessage } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
+import { SelectField } from "../../components/ui/Select";
+import { Loading } from "../../components/ui/States";
+import { formatNumber, formatPercent } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { targetChecked, targetValue } from "../../typed-events";
 import type { RpcResponse } from "./_shared";
-import { rerender } from "./_shared";
 import { CompactionSettings } from "./CompactionSettings";
+import { MemoryEngineTable } from "./memory-settings/MemoryEngineTable";
+import { QmdStatusNotice } from "./memory-settings/QmdStatusNotice";
+import { SettingsSectionPage } from "./SettingsSectionPage";
 
 interface MemoryStatus {
 	total_files?: number;
@@ -20,24 +32,37 @@ interface MemoryStatus {
 	hnsw_percent?: number | null;
 }
 
-interface MemoryConfig {
-	style?: string;
-	agent_write_mode?: string;
-	user_profile_write_mode?: string;
-	backend?: string;
-	provider?: string;
-	citations?: string;
-	llm_reranking?: boolean;
-	search_merge_strategy?: string;
-	session_export?: string;
-	prompt_memory_mode?: string;
+/** A command option cut after its dashes reads as another one. */
+const UNBROKEN_CODE = {
+	code: (children: ComponentChildren, key: number): VNode => (
+		<code key={key} className="whitespace-nowrap">
+			{children}
+		</code>
+	),
+};
+
+/** What the page edits, with the names the server uses. */
+interface MemorySettings {
+	style: string;
+	agent_write_mode: string;
+	user_profile_write_mode: string;
+	backend: string;
+	provider: string;
+	citations: string;
+	llm_reranking: boolean;
+	search_merge_strategy: string;
+	session_export: string;
+	prompt_memory_mode: string;
+	enable_prefetch: boolean;
+	prefetch_limit: number;
+	auto_extract_interval: number;
+	enable_session_summary: boolean;
+	enable_self_improvement: boolean;
+}
+
+interface MemoryConfig extends Partial<MemorySettings> {
 	qmd_feature_enabled?: boolean;
 	zvec_feature_enabled?: boolean;
-	enable_prefetch?: boolean;
-	prefetch_limit?: number;
-	auto_extract_interval?: number;
-	enable_session_summary?: boolean;
-	enable_self_improvement?: boolean;
 }
 
 interface QmdStatus {
@@ -45,757 +70,360 @@ interface QmdStatus {
 	version?: string;
 }
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Large component managing memory settings with QMD integration
-export function MemorySection(): VNode {
-	const [memStatus, setMemStatus] = useState<MemoryStatus | null>(null);
-	const [memConfig, setMemConfig] = useState<MemoryConfig | null>(null);
-	const [qmdStatus, setQmdStatus] = useState<QmdStatus | null>(null);
-	const [memLoading, setMemLoading] = useState(true);
-	const save = useSaveState();
+const DEFAULT_SETTINGS: MemorySettings = {
+	style: "hybrid",
+	agent_write_mode: "hybrid",
+	user_profile_write_mode: "explicit-and-auto",
+	backend: "builtin",
+	provider: "auto",
+	citations: "auto",
+	llm_reranking: false,
+	search_merge_strategy: "rrf",
+	session_export: "on-new-or-reset",
+	prompt_memory_mode: "live-reload",
+	enable_prefetch: true,
+	prefetch_limit: 3,
+	auto_extract_interval: 5,
+	enable_session_summary: true,
+	enable_self_improvement: true,
+};
 
-	const [style, setStyle] = useState("hybrid");
-	const [agentWriteMode, setAgentWriteMode] = useState("hybrid");
-	const [userProfileWriteMode, setUserProfileWriteMode] = useState("explicit-and-auto");
-	const [backend, setBackend] = useState("builtin");
-	const [provider, setProvider] = useState("auto");
-	const [citations, setCitations] = useState("auto");
-	const [llmReranking, setLlmReranking] = useState(false);
-	const [searchMergeStrategy, setSearchMergeStrategy] = useState("rrf");
-	const [sessionExport, setSessionExport] = useState("on-new-or-reset");
-	const [promptMemoryMode, setPromptMemoryMode] = useState("live-reload");
-	const [enablePrefetch, setEnablePrefetch] = useState(true);
-	const [prefetchLimit, setPrefetchLimit] = useState(3);
-	const [autoExtractInterval, setAutoExtractInterval] = useState(5);
-	const [enableSessionSummary, setEnableSessionSummary] = useState(true);
-	const [enableSelfImprovement, setEnableSelfImprovement] = useState(true);
+function settingsOf(config: MemoryConfig): MemorySettings {
+	const saved = Object.keys(DEFAULT_SETTINGS).flatMap((key) => {
+		const value = config[key as keyof MemorySettings];
+		return value === undefined || value === null || value === "" ? [] : [[key, value]];
+	});
+	return { ...DEFAULT_SETTINGS, ...Object.fromEntries(saved) };
+}
+
+type ChangeSettings = (changes: Partial<MemorySettings>) => void;
+
+interface SettingsGroupProps {
+	settings: MemorySettings;
+	change: ChangeSettings;
+}
+
+export function MemorySection(): VNode {
+	const [status, setStatus] = useState<MemoryStatus | null>(null);
+	const [config, setConfig] = useState<MemoryConfig | null>(null);
+	const [qmdStatus, setQmdStatus] = useState<QmdStatus | null>(null);
+	const [loading, setLoading] = useState(true);
+	const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+	const save = useSaveState();
+	const change: ChangeSettings = (changes) => setSettings((current) => ({ ...current, ...changes }));
 
 	useEffect(() => {
 		Promise.all([sendRpc("memory.status", {}), sendRpc("memory.config.get", {}), sendRpc("memory.qmd.status", {})])
 			.then(([statusRes, configRes, qmdRes]: [RpcResponse, RpcResponse, RpcResponse]) => {
-				if (statusRes?.ok) {
-					setMemStatus(statusRes.payload as MemoryStatus);
-				}
+				if (statusRes?.ok) setStatus(statusRes.payload as MemoryStatus);
 				if (configRes?.ok) {
-					const cfg = configRes.payload as MemoryConfig;
-					setMemConfig(cfg);
-					setStyle(cfg.style || "hybrid");
-					setAgentWriteMode(cfg.agent_write_mode || "hybrid");
-					setUserProfileWriteMode(cfg.user_profile_write_mode || "explicit-and-auto");
-					setBackend(cfg.backend || "builtin");
-					setProvider(cfg.provider || "auto");
-					setCitations(cfg.citations || "auto");
-					setLlmReranking(cfg.llm_reranking ?? false);
-					setSearchMergeStrategy(cfg.search_merge_strategy || "rrf");
-					setSessionExport(cfg.session_export || "on-new-or-reset");
-					setPromptMemoryMode(cfg.prompt_memory_mode || "live-reload");
-					setEnablePrefetch(cfg.enable_prefetch ?? true);
-					setPrefetchLimit(cfg.prefetch_limit ?? 3);
-					setAutoExtractInterval(cfg.auto_extract_interval ?? 5);
-					setEnableSessionSummary(cfg.enable_session_summary ?? true);
-					setEnableSelfImprovement(cfg.enable_self_improvement ?? true);
+					const loaded = configRes.payload as MemoryConfig;
+					setConfig(loaded);
+					setSettings(settingsOf(loaded));
 				}
-				if (qmdRes?.ok) {
-					setQmdStatus(qmdRes.payload as QmdStatus);
-				}
-				setMemLoading(false);
-				rerender();
+				if (qmdRes?.ok) setQmdStatus(qmdRes.payload as QmdStatus);
 			})
-			.catch(() => {
-				setMemLoading(false);
-				rerender();
-			});
+			.catch(() => undefined)
+			.finally(() => setLoading(false));
 	}, []);
 
 	function onSave(e: Event): void {
 		e.preventDefault();
 		save.setError(null);
 		save.setSaving(true);
-
-		sendRpc("memory.config.update", {
-			style,
-			agent_write_mode: agentWriteMode,
-			user_profile_write_mode: userProfileWriteMode,
-			backend,
-			provider,
-			citations,
-			llm_reranking: llmReranking,
-			search_merge_strategy: searchMergeStrategy,
-			session_export: sessionExport,
-			prompt_memory_mode: promptMemoryMode,
-			enable_prefetch: enablePrefetch,
-			prefetch_limit: prefetchLimit,
-			auto_extract_interval: autoExtractInterval,
-			enable_session_summary: enableSessionSummary,
-			enable_self_improvement: enableSelfImprovement,
-		}).then((res: RpcResponse) => {
+		sendRpc("memory.config.update", { ...settings }).then((res: RpcResponse) => {
 			save.setSaving(false);
 			if (res?.ok) {
-				setMemConfig(res.payload as MemoryConfig);
+				setConfig(res.payload as MemoryConfig);
 				save.flashSaved();
 			} else {
 				save.setError((res?.error as { message?: string })?.message || t("common:errors.saveFailed"));
 			}
-			rerender();
 		});
 	}
 
-	if (memLoading) {
+	if (loading) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<SectionHeading title={t("settings:memory.title")} />
-				<div className="text-xs text-ink-muted">{t("common:status.loading")}</div>
-			</div>
+			<SettingsSectionPage title={t("settings:memory.title")}>
+				<Loading block />
+			</SettingsSectionPage>
 		);
 	}
 
-	const qmdFeatureEnabled = memConfig?.qmd_feature_enabled !== false;
-	const zvecFeatureEnabled = memConfig?.zvec_feature_enabled !== false;
-	const qmdAvailable = qmdStatus?.available === true;
-
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title={t("settings:memory.title")} />
-			<p className="text-xs text-ink-muted leading-relaxed max-w-form" style={{ margin: 0 }}>
-				{t("settings:memory.description")}
-			</p>
+		<SettingsSectionPage title={t("settings:memory.title")} subtitle={t("settings:memory.description")}>
+			{status ? <MemoryStatusCard status={status} /> : null}
 
-			{memStatus ? (
-				<div
-					style={{
-						maxWidth: "600px",
-						padding: "12px 16px",
-						borderRadius: "6px",
-						border: "1px solid var(--line)",
-						background: "var(--ground)",
-					}}
-				>
-					<SubHeading title={t("settings:memory.statusHeading")} />
-					<div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-						<span className="text-xs text-ink-muted">{t("settings:memory.backendLabel")}</span>
-						<span
-							style={{
-								fontSize: ".7rem",
-								fontWeight: 600,
-								padding: "2px 8px",
-								borderRadius: "4px",
-								background:
-									memStatus.backend_type === "zvec"
-										? "var(--lake)"
-										: memStatus.backend_type === "qmd"
-											? "var(--state-warn)"
-											: "var(--raised)",
-								color:
-									memStatus.backend_type === "zvec" || memStatus.backend_type === "qmd"
-										? "var(--ground)"
-										: "var(--ink)",
-								textTransform: "uppercase",
-							}}
-						>
-							{memStatus.backend_type || "builtin"}
-						</span>
-						{memStatus.hnsw_percent == null ? null : (
-							<span className="text-xs text-ink-muted">
-								{t("settings:memory.hnsw", { percent: memStatus.hnsw_percent })}
-							</span>
-						)}
-					</div>
-					<div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: "8px 16px", fontSize: ".8rem" }}>
-						<div>
-							<span className="text-ink-muted">{t("settings:memory.files")}</span>
-							<span className="text-ink" style={{ marginLeft: "6px" }}>
-								{memStatus.total_files || 0}
-							</span>
-						</div>
-						<div>
-							<span className="text-ink-muted">{t("settings:memory.chunks")}</span>
-							<span className="text-ink" style={{ marginLeft: "6px" }}>
-								{memStatus.total_chunks || 0}
-							</span>
-						</div>
-						<div>
-							<span className="text-ink-muted">{t("settings:memory.model")}</span>
-							<span
-								className="text-ink"
-								style={{ marginLeft: "6px", fontFamily: "var(--font-code)", fontSize: ".75rem" }}
-							>
-								{memStatus.embedding_model || "none"}
-							</span>
-						</div>
-						<div>
-							<span className="text-ink-muted">{t("settings:memory.dbSize")}</span>
-							<span className="text-ink" style={{ marginLeft: "6px" }}>
-								{memStatus.db_size_display || "0 B"}
-							</span>
-						</div>
-					</div>
-				</div>
-			) : null}
-
-			<form onSubmit={onSave} style={{ maxWidth: "600px", display: "flex", flexDirection: "column", gap: "16px" }}>
-				<div>
-					<SubHeading title={t("settings:memory.styleTitle")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						<RichText text={t("settings:memory.styleHint")} />
-					</p>
-					<select
-						className="provider-key-input"
-						style={{ width: "auto", minWidth: "240px" }}
-						value={style}
-						onChange={(e: Event) => {
-							setStyle(targetValue(e));
-							rerender();
-						}}
-					>
-						<option value="hybrid">{t("settings:memory.styleHybrid")}</option>
-						<option value="prompt-only">{t("settings:memory.stylePromptOnly")}</option>
-						<option value="search-only">{t("settings:memory.styleSearchOnly")}</option>
-						<option value="off">{t("settings:memory.off")}</option>
-					</select>
-				</div>
-
-				<div>
-					<SubHeading title={t("settings:memory.backendHeading")} />
-					<div
-						style={{
-							marginBottom: "12px",
-							padding: "12px",
-							borderRadius: "6px",
-							border: "1px solid var(--line)",
-							background: "var(--ground)",
-							fontSize: ".75rem",
-						}}
-					>
-						<table style={{ width: "100%", borderCollapse: "collapse" }}>
-							<thead>
-								<tr style={{ borderBottom: "1px solid var(--line)" }}>
-									<th
-										style={{ textAlign: "left", padding: "4px 8px 8px 0", color: "var(--ink-muted)", fontWeight: 500 }}
-									>
-										{t("settings:memory.feature")}
-									</th>
-									<th
-										style={{ textAlign: "center", padding: "4px 8px 8px", color: "var(--ink-muted)", fontWeight: 500 }}
-									>
-										{t("settings:memory.builtIn")}
-									</th>
-									<th
-										style={{ textAlign: "center", padding: "4px 8px 8px", color: "var(--ink-muted)", fontWeight: 500 }}
-									>
-										{t("settings:memory.zvec")}
-									</th>
-									<th
-										style={{ textAlign: "center", padding: "4px 8px 8px", color: "var(--ink-muted)", fontWeight: 500 }}
-									>
-										{t("settings:memory.qmd")}
-									</th>
-								</tr>
-							</thead>
-							<tbody>
-								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--ink)" }}>{t("settings:memory.searchType")}</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>
-										{t("settings:memory.builtInSearchType")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>
-										{t("settings:memory.zvecSearchType")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>
-										{t("settings:memory.qmdSearchType")}
-									</td>
-								</tr>
-								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--ink)" }}>
-										{t("settings:memory.externalDependency")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--lake)" }}>
-										{t("settings:memory.noDependency")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>
-										{t("settings:memory.cppZvecLibrary")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>
-										{t("settings:memory.nodejsBun")}
-									</td>
-								</tr>
-								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--ink)" }}>
-										{t("settings:memory.embeddingCache")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>
-										{t("settings:memory.sqlite")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>
-										{t("settings:memory.redbLsmTree")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>{"\u2717"}</td>
-								</tr>
-								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--ink)" }}>
-										{t("settings:memory.batchOperations")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--lake)" }}>{"\u2713"}</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--lake)" }}>{"\u2713"}</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>{"\u2717"}</td>
-								</tr>
-								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--ink)" }}>
-										{t("settings:memory.gracefulFallback")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>N/A</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--lake)" }}>
-										{t("settings:memory.fallbackToSqlite")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--lake)" }}>
-										{t("settings:memory.fallbackToSqlite")}
-									</td>
-								</tr>
-								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--ink)" }}>{t("settings:memory.reranking")}</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--lake)" }}>{"\u2713"}</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--lake)" }}>
-										{t("settings:memory.rerankingZvec")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--lake)" }}>
-										{t("settings:memory.rerankingQmd")}
-									</td>
-								</tr>
-								<tr>
-									<td style={{ padding: "6px 8px 6px 0", color: "var(--ink)" }}>{t("settings:memory.bestFor")}</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>
-										{t("settings:memory.mostUsers")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>
-										{t("settings:memory.zvecBestFor")}
-									</td>
-									<td style={{ padding: "6px 8px", textAlign: "center", color: "var(--ink-muted)" }}>
-										{t("settings:memory.powerUsers")}
-									</td>
-								</tr>
-							</tbody>
-						</table>
-					</div>
-
-					<div style={{ display: "flex", gap: "8px" }}>
-						<button
-							type="button"
-							className={`provider-btn ${backend === "builtin" ? "" : "provider-btn-secondary"}`}
-							onClick={() => {
-								setBackend("builtin");
-								rerender();
-							}}
-						>
-							{t("settings:memory.builtInRecommended")}
-						</button>
-						<button
-							type="button"
-							className={`provider-btn ${backend === "zvec" ? "" : "provider-btn-secondary"}`}
-							disabled={!zvecFeatureEnabled}
-							onClick={() => {
-								setBackend("zvec");
-								rerender();
-							}}
-						>
-							{t("settings:memory.zvecLabel")}
-						</button>
-						<button
-							type="button"
-							className={`provider-btn ${backend === "qmd" ? "" : "provider-btn-secondary"}`}
-							disabled={!qmdFeatureEnabled}
-							onClick={() => {
-								setBackend("qmd");
-								rerender();
-							}}
-						>
-							{t("settings:memory.qmd")}
-						</button>
-					</div>
-
-					{qmdFeatureEnabled ? null : (
-						<div className="text-xs text-state-error" style={{ marginTop: "8px" }}>
-							{t("settings:memory.qmdRebuild")}{" "}
-							<code style={{ fontFamily: "var(--font-code)", fontSize: ".7rem" }}>--features qmd</code>
-						</div>
-					)}
-					{zvecFeatureEnabled ? null : (
-						<div className="text-xs text-state-error" style={{ marginTop: "8px" }}>
-							{t("settings:memory.zvecRebuild")}{" "}
-							<code style={{ fontFamily: "var(--font-code)", fontSize: ".7rem" }}>--features zvec</code>
-						</div>
-					)}
-
-					{backend === "qmd" ? (
-						<div
-							style={{
-								marginTop: "12px",
-								padding: "12px",
-								borderRadius: "6px",
-								border: "1px solid var(--line)",
-								background: "var(--ground)",
-							}}
-						>
-							<h4 className="text-xs font-medium text-ink-strong" style={{ margin: "0 0 8px" }}>
-								{t("settings:memory.qmdStatus")}
-							</h4>
-							{qmdAvailable ? (
-								<div
-									className="text-xs"
-									style={{ color: "var(--lake)", display: "flex", alignItems: "center", gap: "6px" }}
-								>
-									{t("settings:memory.qmdInstalled")}{" "}
-									{qmdStatus?.version ? <span className="text-ink-muted">({qmdStatus.version})</span> : null}
-								</div>
-							) : (
-								<div>
-									<div className="text-xs" style={{ color: "var(--state-error)", marginBottom: "8px" }}>
-										{t("settings:memory.qmdNotInstalled")}
-									</div>
-									<div className="text-xs text-ink-muted" style={{ lineHeight: 1.6 }}>
-										<strong style={{ color: "var(--ink)" }}>{t("settings:memory.installation")}</strong>
-										<br />
-										<code
-											style={{
-												fontFamily: "var(--font-code)",
-												fontSize: ".7rem",
-												background: "var(--raised)",
-												padding: "2px 4px",
-												borderRadius: "3px",
-											}}
-										>
-											npm install -g @tobilu/qmd
-										</code>
-										<span style={{ margin: "0 4px" }}>{t("settings:memory.or")}</span>
-										<code
-											style={{
-												fontFamily: "var(--font-code)",
-												fontSize: ".7rem",
-												background: "var(--raised)",
-												padding: "2px 4px",
-												borderRadius: "3px",
-											}}
-										>
-											bun install -g @tobilu/qmd
-										</code>
-										<br />
-										<br />
-										{t("settings:memory.verifyCli")}
-										<code
-											style={{
-												display: "block",
-												marginTop: "4px",
-												fontFamily: "var(--font-code)",
-												fontSize: ".7rem",
-												background: "var(--raised)",
-												padding: "2px 4px",
-												borderRadius: "3px",
-											}}
-										>
-											qmd --version
-										</code>
-										<br />
-										<a
-											href="https://github.com/tobi/qmd"
-											target="_blank"
-											rel="noopener"
-											style={{ color: "var(--lake)" }}
-										>
-											{t("settings:memory.viewDocumentation")}
-										</a>
-									</div>
-								</div>
-							)}
-						</div>
-					) : null}
-				</div>
-
-				<div>
-					<SubHeading title={t("settings:memory.promptModeTitle")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						<RichText text={t("settings:memory.promptModeHint")} />
-					</p>
-					<select
-						className="provider-key-input"
-						style={{ width: "auto", minWidth: "260px" }}
-						value={promptMemoryMode}
-						disabled={style === "search-only" || style === "off"}
-						onChange={(e: Event) => {
-							setPromptMemoryMode(targetValue(e));
-							rerender();
-						}}
-					>
-						<option value="live-reload">{t("settings:memory.liveReload")}</option>
-						<option value="frozen-at-session-start">{t("settings:memory.frozen")}</option>
-					</select>
-					{style === "search-only" || style === "off" ? (
-						<div className="text-xs text-ink-muted" style={{ marginTop: "8px" }}>
-							{t("settings:memory.promptModeDisabled")}
-						</div>
-					) : null}
-				</div>
-
-				<div>
-					<SubHeading title={t("settings:memory.writesTitle")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						<RichText text={t("settings:memory.writesHint")} />
-					</p>
-					<select
-						className="provider-key-input"
-						style={{ width: "auto", minWidth: "220px" }}
-						value={agentWriteMode}
-						onChange={(e: Event) => {
-							setAgentWriteMode(targetValue(e));
-							rerender();
-						}}
-					>
-						<option value="hybrid">{t("settings:memory.writesHybrid")}</option>
-						<option value="prompt-only">{t("settings:memory.writesPromptOnly")}</option>
-						<option value="search-only">{t("settings:memory.writesSearchOnly")}</option>
-						<option value="off">{t("settings:memory.off")}</option>
-					</select>
-				</div>
-
-				<div>
-					<SubHeading title={t("settings:memory.userWritesTitle")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						<RichText text={t("settings:memory.userWritesHint")} />
-					</p>
-					<select
-						className="provider-key-input"
-						style={{ width: "auto", minWidth: "250px" }}
-						value={userProfileWriteMode}
-						onChange={(e: Event) => {
-							setUserProfileWriteMode(targetValue(e));
-							rerender();
-						}}
-					>
-						<option value="explicit-and-auto">{t("settings:memory.userWritesAuto")}</option>
-						<option value="explicit-only">{t("settings:memory.userWritesExplicit")}</option>
-						<option value="off">{t("settings:memory.userWritesOff")}</option>
-					</select>
-				</div>
-
-				<div>
-					<SubHeading title={t("settings:memory.embeddingTitle")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						{t("settings:memory.embeddingHint")}
-					</p>
-					<select
-						className="provider-key-input"
-						style={{ width: "auto", minWidth: "220px" }}
-						value={provider}
-						disabled={backend === "qmd"}
-						onChange={(e: Event) => {
-							setProvider(targetValue(e));
-							rerender();
-						}}
-					>
-						<option value="auto">{t("projects:autoDetect")}</option>
-						<option value="local">{t("settings:memory.localGguf")}</option>
-						<option value="ollama">Ollama</option>
-						<option value="openai">OpenAI</option>
-						<option value="custom">{t("settings:memory.customOpenai")}</option>
-					</select>
-					{backend === "qmd" ? (
-						<div className="text-xs text-ink-muted" style={{ marginTop: "8px" }}>
-							{t("settings:memory.embeddingKept")}
-						</div>
-					) : null}
-				</div>
-
-				<div>
-					<SubHeading title={t("settings:memory.citations")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						{t("settings:memory.citationsDescription")}
-					</p>
-					<select
-						className="provider-key-input"
-						style={{ width: "auto", minWidth: "150px" }}
-						value={citations}
-						onChange={(e: Event) => {
-							setCitations(targetValue(e));
-							rerender();
-						}}
-					>
-						<option value="auto">{t("settings:memory.citationsAuto")}</option>
-						<option value="on">{t("settings:memory.citationsAlways")}</option>
-						<option value="off">{t("settings:memory.citationsNever")}</option>
-					</select>
-				</div>
-
-				<div>
-					<SubHeading title={t("settings:memory.mergeTitle")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						{t("settings:memory.mergeHint")}
-					</p>
-					<select
-						className="provider-key-input"
-						style={{ width: "auto", minWidth: "180px" }}
-						value={searchMergeStrategy}
-						onChange={(e: Event) => {
-							setSearchMergeStrategy(targetValue(e));
-							rerender();
-						}}
-					>
-						<option value="rrf">RRF</option>
-						<option value="linear">{t("settings:memory.mergeLinear")}</option>
-					</select>
-				</div>
-
-				<div>
-					<label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
-						<input
-							type="checkbox"
-							checked={llmReranking}
-							onChange={(e: Event) => {
-								setLlmReranking(targetChecked(e));
-								rerender();
-							}}
-						/>
-						<div>
-							<span className="text-sm font-medium text-ink-strong">{t("settings:memory.llmReranking")}</span>
-							<p className="text-xs text-ink-muted" style={{ margin: "2px 0 0" }}>
-								{t("settings:memory.llmRerankingDescription")}
-							</p>
-						</div>
-					</label>
-				</div>
-
-				<div>
-					<SubHeading title={t("settings:memory.selfImproveTitle")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						{t("settings:memory.selfImproveHint")}
-					</p>
-					<div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-						<label className="text-xs flex items-center gap-2 cursor-pointer">
-							<input
-								type="checkbox"
-								checked={enableSelfImprovement}
-								onChange={(e: Event) => {
-									setEnableSelfImprovement(targetChecked(e));
-									rerender();
-								}}
-							/>
-							<div>
-								<span className="text-ink">{t("settings:memory.skillPrompting")}</span>
-								<span className="text-ink-muted block text-[.7rem]">{t("settings:memory.skillPromptingHint")}</span>
-							</div>
-						</label>
-						<label className="text-xs flex items-center gap-2 cursor-pointer">
-							<input
-								type="checkbox"
-								checked={enablePrefetch}
-								onChange={(e: Event) => {
-									setEnablePrefetch(targetChecked(e));
-									rerender();
-								}}
-							/>
-							<div>
-								<span className="text-ink">{t("settings:memory.recall")}</span>
-								<span className="text-ink-muted block text-[.7rem]">{t("settings:memory.recallHint")}</span>
-							</div>
-						</label>
-						{enablePrefetch ? (
-							<div style={{ marginLeft: "24px" }}>
-								<label className="text-xs text-ink-muted">
-									{t("settings:memory.recallMax")}{" "}
-									<input
-										type="number"
-										min={1}
-										max={10}
-										className="provider-key-input"
-										style={{ width: "60px", marginLeft: "4px" }}
-										value={prefetchLimit}
-										onChange={(e: Event) => {
-											setPrefetchLimit(Number.parseInt(targetValue(e), 10) || 3);
-											rerender();
-										}}
-									/>
-								</label>
-							</div>
-						) : null}
-						<label className="text-xs flex items-center gap-2 cursor-pointer">
-							<input
-								type="checkbox"
-								checked={autoExtractInterval > 0}
-								onChange={(e: Event) => {
-									setAutoExtractInterval(targetChecked(e) ? 5 : 0);
-									rerender();
-								}}
-							/>
-							<div>
-								<span className="text-ink">{t("settings:memory.extraction")}</span>
-								<span className="text-ink-muted block text-[.7rem]">{t("settings:memory.extractionHint")}</span>
-							</div>
-						</label>
-						{autoExtractInterval > 0 ? (
-							<div style={{ marginLeft: "24px" }}>
-								<label className="text-xs text-ink-muted">
-									{t("settings:memory.every")}{" "}
-									<input
-										type="number"
-										min={1}
-										max={50}
-										className="provider-key-input"
-										style={{ width: "60px", margin: "0 4px" }}
-										value={autoExtractInterval}
-										onChange={(e: Event) => {
-											setAutoExtractInterval(Number.parseInt(targetValue(e), 10) || 5);
-											rerender();
-										}}
-									/>
-									{t("settings:memory.turns")}
-								</label>
-							</div>
-						) : null}
-						<label className="text-xs flex items-center gap-2 cursor-pointer">
-							<input
-								type="checkbox"
-								checked={enableSessionSummary}
-								onChange={(e: Event) => {
-									setEnableSessionSummary(targetChecked(e));
-									rerender();
-								}}
-							/>
-							<div>
-								<span className="text-ink">{t("settings:memory.sessionSummary")}</span>
-								<span className="text-ink-muted block text-[.7rem]">{t("settings:memory.sessionSummaryHint")}</span>
-							</div>
-						</label>
-					</div>
-				</div>
-
-				<div>
-					<SubHeading title={t("settings:memory.sessionExport")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						{t("settings:memory.sessionExportHint")}
-					</p>
-					<select
-						className="provider-key-input"
-						style={{ width: "auto", minWidth: "220px" }}
-						value={sessionExport}
-						onChange={(e: Event) => {
-							setSessionExport(targetValue(e));
-							rerender();
-						}}
-					>
-						<option value="on-new-or-reset">{t("settings:memory.onSessionChange")}</option>
-						<option value="off">{t("settings:memory.off")}</option>
-					</select>
-				</div>
-
-				<div
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: "8px",
-						paddingTop: "8px",
-						borderTop: "1px solid var(--line)",
-					}}
-				>
-					<SaveButton saving={save.saving} saved={save.saved} type="submit" />
-					<StatusMessage error={save.error} success={save.saved ? t("common:actions.saved") : null} />
-				</div>
+			<form className="flex flex-col gap-6" onSubmit={onSave}>
+				<SelectField
+					label={t("settings:memory.styleTitle")}
+					hint={<RichText text={t("settings:memory.styleHint")} />}
+					value={settings.style}
+					onChange={(style) => change({ style })}
+					options={[
+						{ value: "hybrid", label: t("settings:memory.styleHybrid") },
+						{ value: "prompt-only", label: t("settings:memory.stylePromptOnly") },
+						{ value: "search-only", label: t("settings:memory.styleSearchOnly") },
+						{ value: "off", label: t("settings:memory.off") },
+					]}
+				/>
+				<EngineSettings settings={settings} change={change} config={config} qmdStatus={qmdStatus} />
+				<WriteAndSearchSettings settings={settings} change={change} />
+				<SelfImprovementSettings settings={settings} change={change} />
+				<SelectField
+					label={t("settings:memory.sessionExport")}
+					hint={t("settings:memory.sessionExportHint")}
+					value={settings.session_export}
+					onChange={(session_export) => change({ session_export })}
+					options={[
+						{ value: "on-new-or-reset", label: t("settings:memory.onSessionChange") },
+						{ value: "off", label: t("settings:memory.off") },
+					]}
+				/>
+				<Actions>
+					<SaveButton type="submit" saving={save.saving} saved={save.saved} label={t("settings:memory.save")} />
+					<FormMessage error={save.error} />
+				</Actions>
 			</form>
 			<CompactionSettings />
+		</SettingsSectionPage>
+	);
+}
+
+// ── Status ───────────────────────────────────────────────────
+
+function MemoryStatusCard({ status }: { status: MemoryStatus }): VNode {
+	const { hnsw_percent: hnswPercent } = status;
+	return (
+		<Card title={t("settings:memory.statusHeading")}>
+			<KeyValue
+				items={[
+					{ label: t("settings:memory.backendHeading"), value: <Badge>{status.backend_type || "builtin"}</Badge> },
+					...(hnswPercent == null ? [] : [{ label: "HNSW", value: formatPercent(hnswPercent / 100, 1) }]),
+					{ label: t("settings:memory.files"), value: formatNumber(status.total_files || 0) },
+					{ label: t("settings:memory.chunks"), value: formatNumber(status.total_chunks || 0) },
+					{
+						label: t("settings:memory.model"),
+						value: status.embedding_model || t("settings:memory.modelNone"),
+						mono: !!status.embedding_model,
+					},
+					{ label: t("settings:memory.dbSize"), value: status.db_size_display || "0 B" },
+				]}
+			/>
+		</Card>
+	);
+}
+
+// ── Engine ───────────────────────────────────────────────────
+
+interface EngineSettingsProps extends SettingsGroupProps {
+	config: MemoryConfig | null;
+	qmdStatus: QmdStatus | null;
+}
+
+function EngineSettings({ settings, change, config, qmdStatus }: EngineSettingsProps): VNode {
+	const hasQmd = config?.qmd_feature_enabled !== false;
+	const hasZvec = config?.zvec_feature_enabled !== false;
+	return (
+		<Section title={t("settings:memory.backendHeading")}>
+			<MemoryEngineTable />
+			<ChoiceCards
+				label={t("settings:memory.backendHeading")}
+				value={settings.backend}
+				onChange={(backend) => change({ backend })}
+				options={[
+					{ value: "builtin", title: t("settings:memory.builtInRecommended") },
+					{
+						value: "zvec",
+						title: t("settings:memory.zvecLabel"),
+						disabled: !hasZvec,
+						meta: hasZvec ? null : <RichText text={t("settings:memory.zvecRebuild")} tags={UNBROKEN_CODE} />,
+					},
+					{
+						value: "qmd",
+						title: t("settings:memory.qmd"),
+						disabled: !hasQmd,
+						meta: hasQmd ? null : <RichText text={t("settings:memory.qmdRebuild")} tags={UNBROKEN_CODE} />,
+					},
+				]}
+			/>
+			{settings.backend === "qmd" ? (
+				<QmdStatusNotice available={qmdStatus?.available === true} version={qmdStatus?.version} />
+			) : null}
+		</Section>
+	);
+}
+
+// ── Writes and search ────────────────────────────────────────
+
+function WriteAndSearchSettings({ settings, change }: SettingsGroupProps): VNode {
+	const promptMemoryOff = settings.style === "search-only" || settings.style === "off";
+	return (
+		<div className="flex flex-col gap-6">
+			<SelectField
+				label={t("settings:memory.promptModeTitle")}
+				hint={
+					<>
+						<RichText text={t("settings:memory.promptModeHint")} />
+						{promptMemoryOff ? <div>{t("settings:memory.promptModeDisabled")}</div> : null}
+					</>
+				}
+				value={settings.prompt_memory_mode}
+				disabled={promptMemoryOff}
+				onChange={(prompt_memory_mode) => change({ prompt_memory_mode })}
+				options={[
+					{ value: "live-reload", label: t("settings:memory.liveReload") },
+					{ value: "frozen-at-session-start", label: t("settings:memory.frozen") },
+				]}
+			/>
+			<SelectField
+				label={t("settings:memory.writesTitle")}
+				hint={<RichText text={t("settings:memory.writesHint")} />}
+				value={settings.agent_write_mode}
+				onChange={(agent_write_mode) => change({ agent_write_mode })}
+				options={[
+					{ value: "hybrid", label: t("settings:memory.writesHybrid") },
+					{ value: "prompt-only", label: t("settings:memory.writesPromptOnly") },
+					{ value: "search-only", label: t("settings:memory.writesSearchOnly") },
+					{ value: "off", label: t("settings:memory.off") },
+				]}
+			/>
+			<SelectField
+				label={t("settings:memory.userWritesTitle")}
+				hint={<RichText text={t("settings:memory.userWritesHint")} />}
+				value={settings.user_profile_write_mode}
+				onChange={(user_profile_write_mode) => change({ user_profile_write_mode })}
+				options={[
+					{ value: "explicit-and-auto", label: t("settings:memory.userWritesAuto") },
+					{ value: "explicit-only", label: t("settings:memory.userWritesExplicit") },
+					{ value: "off", label: t("settings:memory.userWritesOff") },
+				]}
+			/>
+			<SelectField
+				label={t("settings:memory.embeddingTitle")}
+				hint={
+					<>
+						{t("settings:memory.embeddingHint")}
+						{settings.backend === "qmd" ? <div>{t("settings:memory.embeddingKept")}</div> : null}
+					</>
+				}
+				value={settings.provider}
+				disabled={settings.backend === "qmd"}
+				onChange={(provider) => change({ provider })}
+				options={[
+					{ value: "auto", label: t("projects:autoDetect") },
+					{ value: "local", label: t("settings:memory.localGguf") },
+					{ value: "ollama", label: "Ollama" },
+					{ value: "openai", label: "OpenAI" },
+					{ value: "custom", label: t("settings:memory.customOpenai") },
+				]}
+			/>
+			<SelectField
+				label={t("settings:memory.citations")}
+				hint={t("settings:memory.citationsDescription")}
+				value={settings.citations}
+				onChange={(citations) => change({ citations })}
+				options={[
+					{ value: "auto", label: t("settings:memory.citationsAuto") },
+					{ value: "on", label: t("settings:memory.citationsAlways") },
+					{ value: "off", label: t("settings:memory.citationsNever") },
+				]}
+			/>
+			<SelectField
+				label={t("settings:memory.mergeTitle")}
+				hint={t("settings:memory.mergeHint")}
+				value={settings.search_merge_strategy}
+				onChange={(search_merge_strategy) => change({ search_merge_strategy })}
+				options={[
+					{ value: "rrf", label: "RRF" },
+					{ value: "linear", label: t("settings:memory.mergeLinear") },
+				]}
+			/>
+			<Checkbox
+				label={t("settings:memory.llmReranking")}
+				hint={t("settings:memory.llmRerankingDescription")}
+				checked={settings.llm_reranking}
+				onChange={(llm_reranking) => change({ llm_reranking })}
+			/>
 		</div>
+	);
+}
+
+// ── Self-improvement ─────────────────────────────────────────
+
+interface CountFieldProps {
+	label: string;
+	value: number;
+	max: number;
+	/** Taken when what was typed is not a number. */
+	fallback: number;
+	onChange: (value: number) => void;
+}
+
+function CountField({ label, value, max, fallback, onChange }: CountFieldProps): VNode {
+	return (
+		<TextField
+			type="number"
+			label={label}
+			className="ml-7 w-40"
+			min={1}
+			max={max}
+			value={value}
+			onChange={({ currentTarget: input }) => {
+				const next = Number.parseInt(input.value, 10) || fallback;
+				// The same number as before draws nothing again: what was typed would stay.
+				input.value = String(next);
+				onChange(next);
+			}}
+		/>
+	);
+}
+
+function SelfImprovementSettings({ settings, change }: SettingsGroupProps): VNode {
+	return (
+		<Section title={t("settings:memory.selfImproveTitle")} hint={t("settings:memory.selfImproveHint")}>
+			<Checkbox
+				label={t("settings:memory.skillPrompting")}
+				hint={t("settings:memory.skillPromptingHint")}
+				checked={settings.enable_self_improvement}
+				onChange={(enable_self_improvement) => change({ enable_self_improvement })}
+			/>
+			<Checkbox
+				label={t("settings:memory.recall")}
+				hint={t("settings:memory.recallHint")}
+				checked={settings.enable_prefetch}
+				onChange={(enable_prefetch) => change({ enable_prefetch })}
+			/>
+			{settings.enable_prefetch ? (
+				<CountField
+					label={t("settings:memory.recallMax")}
+					max={10}
+					fallback={3}
+					value={settings.prefetch_limit}
+					onChange={(prefetch_limit) => change({ prefetch_limit })}
+				/>
+			) : null}
+			<Checkbox
+				label={t("settings:memory.extraction")}
+				hint={t("settings:memory.extractionHint")}
+				checked={settings.auto_extract_interval > 0}
+				onChange={(checked) => change({ auto_extract_interval: checked ? 5 : 0 })}
+			/>
+			{settings.auto_extract_interval > 0 ? (
+				<CountField
+					label={t("settings:memory.extractionInterval")}
+					max={50}
+					fallback={5}
+					value={settings.auto_extract_interval}
+					onChange={(auto_extract_interval) => change({ auto_extract_interval })}
+				/>
+			) : null}
+			<Checkbox
+				label={t("settings:memory.sessionSummary")}
+				hint={t("settings:memory.sessionSummaryHint")}
+				checked={settings.enable_session_summary}
+				onChange={(enable_session_summary) => change({ enable_session_summary })}
+			/>
+		</Section>
 	);
 }

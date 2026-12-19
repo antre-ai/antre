@@ -368,8 +368,8 @@ indicating its encryption status:
 
 | Badge | Style | Meaning |
 |-------|-------|---------|
-| **Encrypted** | Green (`.provider-item-badge.configured`) | Value is encrypted at rest by the vault |
-| **Plaintext** | Gray (`.provider-item-badge.muted`) | Value is stored in cleartext |
+| **Encrypted** | Green | Value is encrypted at rest by the vault |
+| **Plaintext** | Gray | Value is stored in cleartext |
 
 A status note at the top of the section explains the current vault state:
 

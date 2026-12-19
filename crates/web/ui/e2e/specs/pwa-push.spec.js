@@ -908,8 +908,8 @@ test.describe("push settings", () => {
 		await mockPushApi(page, { requests });
 		await navigateAndWait(page, "/settings/notifications");
 
-		await page.getByRole("button", { name: "Enable push notifications" }).click();
-		await expect(page.getByRole("button", { name: "Disable push notifications" })).toBeVisible();
+		await page.getByRole("switch", { name: "Push notifications", exact: true }).click();
+		await expect(page.getByRole("switch", { name: "Push notifications", exact: true })).toBeChecked();
 		expect(requests[0]).toMatchObject({ endpoint: "https://push.example.com/fresh", revive: true });
 		await expect.poll(() => readPushMarker(page)).toBeNull();
 	});
@@ -927,7 +927,7 @@ test.describe("push settings", () => {
 		});
 		await navigateAndWait(page, "/settings/notifications");
 
-		await page.getByRole("button", { name: "Enable push notifications" }).click();
+		await page.getByRole("switch", { name: "Push notifications", exact: true }).click();
 		await expect(page.getByText("Server rejected subscription (500)", { exact: true })).toBeVisible();
 		await expect.poll(() => readPushMarker(page)).toEqual({ revive: true });
 		await page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -991,8 +991,8 @@ test.describe("push settings", () => {
 		await expect.poll(() => Boolean(stalePresenceRoute)).toBe(true);
 		const staleGeneration = stalePresenceRoute.request().postDataJSON().intent_generation;
 
-		await page.getByRole("button", { name: "Disable push notifications" }).click();
-		await expect(page.getByRole("button", { name: "Enable push notifications" })).toBeVisible();
+		await page.getByRole("switch", { name: "Push notifications", exact: true }).click();
+		await expect(page.getByRole("switch", { name: "Push notifications", exact: true })).not.toBeChecked();
 
 		const revivalPage = await context.newPage();
 		await installPushManagerHarness(revivalPage, {
@@ -1001,8 +1001,8 @@ test.describe("push settings", () => {
 		});
 		await mockPushApi(revivalPage);
 		await navigateAndWait(revivalPage, "/settings/notifications");
-		await revivalPage.getByRole("button", { name: "Enable push notifications" }).click();
-		await expect(revivalPage.getByRole("button", { name: "Disable push notifications" })).toBeVisible();
+		await revivalPage.getByRole("switch", { name: "Push notifications", exact: true }).click();
+		await expect(revivalPage.getByRole("switch", { name: "Push notifications", exact: true })).toBeChecked();
 		await expect.poll(() => readPushMarker(revivalPage)).toBeNull();
 
 		const readsBeforeRevocation = await page.evaluate(() => window.__antrePushHarness.getSubscriptionCount);

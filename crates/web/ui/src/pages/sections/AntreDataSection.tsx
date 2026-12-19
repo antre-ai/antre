@@ -2,10 +2,17 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { CheckboxField, Loading, SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
-import { formatBytes } from "../../format";
+import { Button } from "../../components/ui/Button";
+import { Actions, Card } from "../../components/ui/Card";
+import { Checkbox, RadioGroup } from "../../components/ui/Checkbox";
+import { Disclosure } from "../../components/ui/Disclosure";
+import { DropZone } from "../../components/ui/Files";
+import { KeyValue } from "../../components/ui/KeyValue";
+import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { Loading } from "../../components/ui/States";
+import { formatBytes, formatDateTime } from "../../format";
 import { t } from "../../i18n";
-import { rerender } from "./_shared";
 
 interface ImportedItem {
 	category: string;
@@ -37,11 +44,12 @@ interface ImportPreview {
 	warnings: string[];
 }
 
+type ConflictPolicy = "skip" | "overwrite";
+
 export function AntreDataSection(): VNode {
 	return (
 		<div className="flex flex-col gap-6">
 			<ExportSection />
-			<hr className="border-gray-700" />
 			<ImportDataSection />
 		</div>
 	);
@@ -79,65 +87,45 @@ function ExportSection(): VNode {
 	}
 
 	return (
-		<div className="flex flex-col gap-3">
-			<SectionHeading title={t("skills:export")} />
-			<p className="text-sm text-gray-400">{t("settings:data.exportHint")}</p>
+		<Section title={t("skills:export")} hint={t("settings:data.exportHint")}>
 			<div className="flex flex-col gap-2">
-				<CheckboxField
-					label={t("settings:data.includeKeys")}
-					checked={includeKeys}
-					onChange={(checked) => {
-						setIncludeKeys(checked);
-						rerender();
-					}}
-				/>
-				<CheckboxField
-					label={t("settings:data.includeMedia")}
-					checked={includeMedia}
-					onChange={(checked) => {
-						setIncludeMedia(checked);
-						rerender();
-					}}
-				/>
-				<CheckboxField
+				<Checkbox label={t("settings:data.includeKeys")} checked={includeKeys} onChange={setIncludeKeys} />
+				<Checkbox label={t("settings:data.includeMedia")} checked={includeMedia} onChange={setIncludeMedia} />
+				<Checkbox
 					label={t("settings:data.includeFiles")}
+					hint={t("settings:data.filesHint")}
 					checked={includeFiles}
-					onChange={(checked) => {
-						setIncludeFiles(checked);
-						rerender();
-					}}
+					onChange={setIncludeFiles}
 				/>
-				<p className="text-xs text-gray-500">{t("settings:data.filesHint")}</p>
 			</div>
-			<div>
-				<button type="button" className="provider-btn" disabled={exporting} onClick={doExport}>
+			<Actions>
+				<Button variant="primary" busy={exporting} onClick={doExport}>
 					{exporting ? t("skills:exporting") : t("settings:data.download")}
-				</button>
-			</div>
-			<StatusMessage error={error} />
-		</div>
+				</Button>
+				<FormMessage error={error} />
+			</Actions>
+		</Section>
 	);
 }
 
 // ── Import ───────────────────────────────────────────────────
 
 function ImportDataSection(): VNode {
-	const [conflict, setConflict] = useState<"skip" | "overwrite">("skip");
+	const [conflict, setConflict] = useState<ConflictPolicy>("skip");
 	const [uploading, setUploading] = useState(false);
 	const [applying, setApplying] = useState(false);
 	const [preview, setPreview] = useState<ImportPreview | null>(null);
 	const [result, setResult] = useState<ImportPreview | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
-	const fileRef = useRef<HTMLInputElement>(null);
 	const previewController = useRef<AbortController | null>(null);
 	const previewGeneration = useRef(0);
 	const previewedFile = useRef<File | null>(null);
-	const previewedConflict = useRef<"skip" | "overwrite" | null>(null);
+	const previewedConflict = useRef<ConflictPolicy | null>(null);
 
 	useEffect(() => () => previewController.current?.abort(), []);
 
-	function onFileSelect(file: File | null): void {
+	function onFileSelect(file: File): void {
 		previewController.current?.abort();
 		previewGeneration.current += 1;
 		previewedFile.current = null;
@@ -146,13 +134,16 @@ function ImportDataSection(): VNode {
 		setPreview(null);
 		setResult(null);
 		setError(null);
-		if (file) {
-			doPreview(file, conflict);
-		}
-		rerender();
+		doPreview(file, conflict);
 	}
 
-	function doPreview(file: File, strategy: "skip" | "overwrite"): void {
+	function onConflictChange(next: ConflictPolicy): void {
+		setConflict(next);
+		setPreview(null);
+		if (selectedFile) doPreview(selectedFile, next);
+	}
+
+	function doPreview(file: File, strategy: ConflictPolicy): void {
 		previewController.current?.abort();
 		const controller = new AbortController();
 		previewController.current = controller;
@@ -184,10 +175,7 @@ function ImportDataSection(): VNode {
 				if (e.name !== "AbortError" && previewGeneration.current === generation) setError(e.message);
 			})
 			.finally(() => {
-				if (previewGeneration.current === generation) {
-					setUploading(false);
-					rerender();
-				}
+				if (previewGeneration.current === generation) setUploading(false);
 			});
 	}
 
@@ -214,209 +202,131 @@ function ImportDataSection(): VNode {
 				}
 			})
 			.catch((e: Error) => setError(e.message))
-			.finally(() => {
-				setApplying(false);
-				rerender();
-			});
+			.finally(() => setApplying(false));
 	}
 
 	return (
-		<div className="flex flex-col gap-3">
-			<SectionHeading title={t("settings:data.importTitle")} />
-			<p className="text-sm text-gray-400">{t("settings:data.importHint")}</p>
-
-			{/* Conflict strategy */}
-			<div className="flex flex-col gap-1">
-				<SubHeading title={t("settings:data.onConflict")} />
-				<div className="flex gap-4 text-sm">
-					<label className="flex items-center gap-1.5 cursor-pointer">
-						<input
-							type="radio"
-							name="conflict"
-							checked={conflict === "skip"}
-							onChange={() => {
-								setConflict("skip");
-								setPreview(null);
-								if (selectedFile) doPreview(selectedFile, "skip");
-								rerender();
-							}}
-						/>
-						{t("settings:data.skipExisting")}
-					</label>
-					<label className="flex items-center gap-1.5 cursor-pointer">
-						<input
-							type="radio"
-							name="conflict"
-							checked={conflict === "overwrite"}
-							onChange={() => {
-								setConflict("overwrite");
-								setPreview(null);
-								if (selectedFile) doPreview(selectedFile, "overwrite");
-								rerender();
-							}}
-						/>
-						{t("settings:data.overwrite")}
-					</label>
-				</div>
-			</div>
-
-			{/* File picker */}
-			<button
-				type="button"
-				className="border-2 border-dashed border-gray-600 rounded-corner-l p-6 text-center cursor-pointer hover:border-gray-400 transition-colors w-full bg-transparent"
-				onClick={() => fileRef.current?.click()}
-				onDragOver={(e) => e.preventDefault()}
-				onDrop={(e) => {
-					e.preventDefault();
-					const file = e.dataTransfer?.files[0];
-					if (file) onFileSelect(file);
-				}}
-			>
-				<input
-					ref={fileRef}
-					type="file"
-					accept=".tar.gz,.tgz"
-					className="hidden"
-					onChange={(e) => {
-						const file = (e.target as HTMLInputElement).files?.[0] || null;
-						onFileSelect(file);
-					}}
-				/>
-				{selectedFile ? (
-					<span className="text-sm">
-						{t("settings:data.selected")} <strong>{selectedFile.name}</strong>{" "}
-						{t("settings:data.sizeMb", { size: formatBytes(selectedFile.size) })}
-					</span>
-				) : (
-					<span className="text-sm text-gray-400">{t("settings:data.dropHint")}</span>
-				)}
-			</button>
-
+		<Section title={t("settings:data.importTitle")} hint={t("settings:data.importHint")}>
+			<RadioGroup
+				label={t("settings:data.onConflict")}
+				inline
+				value={conflict}
+				onChange={onConflictChange}
+				options={[
+					{ value: "skip", label: t("settings:data.skipExisting") },
+					{ value: "overwrite", label: t("settings:data.overwrite") },
+				]}
+			/>
+			<DropZone
+				label={selectedFile ? selectedFile.name : t("settings:data.dropHint")}
+				hint={selectedFile ? formatBytes(selectedFile.size) : undefined}
+				accept=".tar.gz,.tgz"
+				onPick={([file]) => onFileSelect(file)}
+			/>
 			{uploading ? <Loading /> : null}
-			<StatusMessage error={error} />
-
-			{/* Preview */}
-			{preview ? <PreviewTable preview={preview} onApply={doApply} applying={applying} /> : null}
-
-			{/* Result */}
-			{result ? <ResultTable result={result} /> : null}
-		</div>
+			{error ? <FormMessage error={error} /> : null}
+			{preview ? <PreviewCard preview={preview} onApply={doApply} applying={applying} /> : null}
+			{result ? <ImportResult result={result} /> : null}
+		</Section>
 	);
 }
 
-// ── Preview table ────────────────────────────────────────────
+// ── Preview ──────────────────────────────────────────────────
 
-interface PreviewTableProps {
+function Warnings({ warnings }: { warnings: string[] }): VNode | null {
+	if (warnings.length === 0) return null;
+	return (
+		<Notice tone="warn">
+			{warnings.map((warning) => (
+				<div key={warning}>{warning}</div>
+			))}
+		</Notice>
+	);
+}
+
+interface PreviewCardProps {
 	preview: ImportPreview;
 	onApply: () => void;
 	applying: boolean;
 }
 
-function PreviewTable({ preview, onApply, applying }: PreviewTableProps): VNode {
-	const inv = preview.manifest.inventory;
-	const filesSkipped = preview.skipped.filter(
-		(item) => item.category === "files" && item.action === "would skip (exists)",
-	).length;
-	const filesOverwritten = preview.skipped.filter(
-		(item) => item.category === "files" && item.action === "would overwrite",
-	).length;
-	const collisionSummary = [
-		filesSkipped > 0 ? `${filesSkipped} will be skipped` : null,
-		filesOverwritten > 0 ? `${filesOverwritten} will be overwritten` : null,
-	]
-		.filter((value): value is string => value !== null)
-		.join(", ");
+function PreviewCard({ preview, onApply, applying }: PreviewCardProps): VNode {
+	const { manifest, skipped, warnings } = preview;
+	const { inventory } = manifest;
+	const countFiles = (action: string): number =>
+		skipped.filter((item) => item.category === "files" && item.action === action).length;
+	const filesSkipped = countFiles("would skip (exists)");
+	const filesOverwritten = countFiles("would overwrite");
+	const collisions = [
+		filesSkipped > 0 ? t("settings:data.willSkip", { count: filesSkipped }) : null,
+		filesOverwritten > 0 ? t("settings:data.willOverwrite", { count: filesOverwritten }) : null,
+	].filter((value): value is string => value !== null);
+	const yesNo = (value: boolean): string => t(value ? "common:status.yes" : "common:status.no");
 	return (
-		<div className="flex flex-col gap-3 p-3 bg-gray-800 rounded-corner-l">
-			<SubHeading title={t("settings:data.preview")} />
-			<p className="text-xs text-gray-400">
-				Antre {preview.manifest.antre_version} — {preview.manifest.created_at}
-			</p>
-			<table className="text-sm w-full">
-				<tbody>
-					<Row label={t("settings:data.configFiles")} value={inv.config_files.length} />
-					<Row label={t("settings:data.workspaceFiles")} value={inv.workspace_files.length} />
-					<Row label="antre.db" value={inv.has_antre_db ? t("common:status.yes") : "No"} />
-					<Row label="memory.db" value={inv.has_memory_db ? t("common:status.yes") : "No"} />
-					<Row
-						label={t("settings:data.sessions")}
-						value={inv.session_files.filter((f) => f.endsWith(".jsonl")).length}
-					/>
-					<Row label={t("settings:data.mediaFiles")} value={inv.media_files.length} />
-					<Row
-						label={t("settings:data.managedFiles")}
-						value={`${inv.managed_files.files.length} files, ${formatBytes(inv.managed_files.total_bytes)}`}
-					/>
-					{collisionSummary ? <Row label={t("settings:data.collisions")} value={collisionSummary} /> : null}
-				</tbody>
-			</table>
-			{preview.warnings.length > 0 ? (
-				<div className="text-xs text-yellow-400">
-					{preview.warnings.map((w) => (
-						<p key={w}>{w}</p>
-					))}
-				</div>
-			) : null}
-			<button type="button" className="provider-btn" disabled={applying} onClick={onApply}>
-				{applying ? t("settings:data.importing") : t("settings:data.applyImport")}
-			</button>
-		</div>
+		<Card
+			title={t("settings:data.preview")}
+			meta={`Antre ${manifest.antre_version} — ${formatDateTime(manifest.created_at)}`}
+			footer={
+				<Button variant="primary" busy={applying} onClick={onApply}>
+					{applying ? t("settings:data.importing") : t("settings:data.applyImport")}
+				</Button>
+			}
+		>
+			<div className="flex flex-col gap-3">
+				<KeyValue
+					items={[
+						{ label: t("settings:data.configFiles"), value: inventory.config_files.length },
+						{ label: t("settings:data.workspaceFiles"), value: inventory.workspace_files.length },
+						{ label: "antre.db", value: yesNo(inventory.has_antre_db) },
+						{ label: "memory.db", value: yesNo(inventory.has_memory_db) },
+						{
+							label: t("settings:data.sessions"),
+							value: inventory.session_files.filter((file) => file.endsWith(".jsonl")).length,
+						},
+						{ label: t("settings:data.mediaFiles"), value: inventory.media_files.length },
+						{
+							label: t("settings:data.managedFiles"),
+							value: t("settings:data.filesAndSize", {
+								count: inventory.managed_files.files.length,
+								size: formatBytes(inventory.managed_files.total_bytes),
+							}),
+						},
+						...(collisions.length > 0 ? [{ label: t("settings:data.collisions"), value: collisions.join(", ") }] : []),
+					]}
+				/>
+				<Warnings warnings={warnings} />
+			</div>
+		</Card>
 	);
 }
 
-// ── Result table ─────────────────────────────────────────────
+// ── Result ───────────────────────────────────────────────────
 
-function ResultTable({ result }: { result: ImportPreview }): VNode {
+function ImportedItems({ label, items }: { label: string; items: ImportedItem[] }): VNode | null {
+	if (items.length === 0) return null;
 	return (
-		<div className="flex flex-col gap-2 p-3 bg-gray-800 rounded-corner-l">
-			<SubHeading title={t("settings:data.complete")} />
-			<StatusMessage
-				success={t("settings:data.summary", { imported: result.imported.length, skipped: result.skipped.length })}
-			/>
-			{result.imported.length > 0 ? (
-				<details className="text-xs">
-					<summary className="cursor-pointer text-gray-400">
-						{t("settings:data.importedCount", { count: result.imported.length })}
-					</summary>
-					<ul className="mt-1 ml-4 list-disc">
-						{result.imported.map((item) => (
-							<li key={`${item.category}-${item.path}`}>
-								[{item.category}] {item.path} — {item.action}
-							</li>
-						))}
-					</ul>
-				</details>
-			) : null}
-			{result.skipped.length > 0 ? (
-				<details className="text-xs">
-					<summary className="cursor-pointer text-gray-400">
-						{t("settings:data.skippedCount", { count: result.skipped.length })}
-					</summary>
-					<ul className="mt-1 ml-4 list-disc">
-						{result.skipped.map((item) => (
-							<li key={`${item.category}-${item.path}`}>
-								[{item.category}] {item.path} — {item.action}
-							</li>
-						))}
-					</ul>
-				</details>
-			) : null}
-			{result.warnings.length > 0 ? (
-				<div className="text-xs text-yellow-400 mt-1">
-					{result.warnings.map((w) => (
-						<p key={w}>{w}</p>
-					))}
-				</div>
-			) : null}
-		</div>
+		<Disclosure label={label}>
+			<ul className="m-0 list-disc pl-4 text-xs">
+				{items.map((item) => (
+					<li key={`${item.category}-${item.path}`}>
+						[{item.category}] {item.path} — {item.action}
+					</li>
+				))}
+			</ul>
+		</Disclosure>
 	);
 }
 
-function Row({ label, value }: { label: string; value: string | number }): VNode {
+function ImportResult({ result }: { result: ImportPreview }): VNode {
+	const { imported, skipped, warnings } = result;
 	return (
-		<tr>
-			<td className="pr-4 text-gray-400 py-0.5">{label}</td>
-			<td className="py-0.5">{value}</td>
-		</tr>
+		<>
+			<Notice tone="ok" title={t("settings:data.complete")}>
+				{t("settings:data.summary", { imported: imported.length, skipped: skipped.length })}
+				<ImportedItems label={t("settings:data.importedCount", { count: imported.length })} items={imported} />
+				<ImportedItems label={t("settings:data.skippedCount", { count: skipped.length })} items={skipped} />
+			</Notice>
+			<Warnings warnings={warnings} />
+		</>
 	);
 }

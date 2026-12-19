@@ -1,12 +1,12 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { SectionHeading } from "../../components/forms";
 import { RichText } from "../../components/RichText";
-import { IconButton } from "../../components/ui/IconButton";
+import { Button } from "../../components/ui/Button";
+import { DropArea, FileButton } from "../../components/ui/Files";
+import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Loading } from "../../components/ui/States";
 import { type Answer, confirmAction, type Question } from "../../confirm";
-import { formatBytes, formatDateTime } from "../../format";
 import { t } from "../../i18n";
-import { targetValue } from "../../typed-events";
 import {
 	bufferDownload,
 	createDirectory,
@@ -25,19 +25,11 @@ import {
 	type UploadDirectory,
 	type UploadFile,
 } from "./files/drop-files";
-
-type SortKey = "name" | "modifiedAt" | "sizeBytes";
-type SortDirection = "ascending" | "descending";
-
-interface SortState {
-	key: SortKey;
-	direction: SortDirection;
-}
-
-type EditorState =
-	| { kind: "new-folder"; value: string }
-	| { kind: "rename"; entry: FileEntry; value: string }
-	| { kind: "move"; entry: FileEntry; destination: string; browsePath: string };
+import { type EditorState, FileEditorDialog } from "./files/FileEditorDialog";
+import { FilePathNav } from "./files/FilePathNav";
+import { FilesTable } from "./files/FilesTable";
+import { joinPath, parentPath, validName } from "./files/paths";
+import { SettingsSectionPage } from "./SettingsSectionPage";
 
 interface SaveFileHandle {
 	createWritable(): Promise<WritableStream<Uint8Array>>;
@@ -49,16 +41,6 @@ interface SaveFilePickerWindow {
 
 const MAX_BUFFERED_BROWSER_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 
-interface EditorDialogProps {
-	state: EditorState;
-	browseFolders: FileEntry[];
-	browseLoading: boolean;
-	browseError: string | null;
-	onChange: (state: EditorState) => void;
-	onClose: () => void;
-	onSubmit: () => void;
-}
-
 interface UploadResult {
 	item: UploadFile;
 	error: unknown;
@@ -66,68 +48,6 @@ interface UploadResult {
 
 function errorMessage(error: unknown, fallback: string): string {
 	return error instanceof Error && error.message ? error.message : fallback;
-}
-
-function normalizePath(path: string): string {
-	const parts: string[] = [];
-	for (const part of path.replaceAll("\\", "/").split("/")) {
-		if (!part || part === ".") continue;
-		if (part === "..") {
-			parts.pop();
-			continue;
-		}
-		parts.push(part);
-	}
-	return parts.join("/");
-}
-
-function joinPath(parent: string, child: string): string {
-	return normalizePath(parent ? `${parent}/${child}` : child);
-}
-
-function parentPath(path: string): string {
-	const parts = normalizePath(path).split("/").filter(Boolean);
-	parts.pop();
-	return parts.join("/");
-}
-
-function validName(name: string): boolean {
-	const trimmed = name.trim();
-	return Boolean(trimmed && trimmed !== "." && trimmed !== ".." && !trimmed.includes("/") && !trimmed.includes("\\"));
-}
-
-function compareNullableNumbers(left: number | null, right: number | null, direction: SortDirection): number {
-	if (left === null && right === null) return 0;
-	if (left === null) return 1;
-	if (right === null) return -1;
-	return direction === "ascending" ? left - right : right - left;
-}
-
-function sortedEntries(entries: FileEntry[], sort: SortState): FileEntry[] {
-	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Each sort key has distinct null and direction semantics.
-	return entries.slice().sort((left, right) => {
-		const leftFolder = left.kind === "directory";
-		const rightFolder = right.kind === "directory";
-		if (leftFolder !== rightFolder) return leftFolder ? -1 : 1;
-
-		let comparison = 0;
-		if (sort.key === "name") {
-			comparison = left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: "base" });
-			if (sort.direction === "descending") comparison *= -1;
-		} else if (sort.key === "modifiedAt") {
-			const leftTime = left.modifiedAt ? Date.parse(left.modifiedAt) : null;
-			const rightTime = right.modifiedAt ? Date.parse(right.modifiedAt) : null;
-			comparison = compareNullableNumbers(
-				leftTime !== null && Number.isNaN(leftTime) ? null : leftTime,
-				rightTime !== null && Number.isNaN(rightTime) ? null : rightTime,
-				sort.direction,
-			);
-		} else {
-			comparison = compareNullableNumbers(left.sizeBytes, right.sizeBytes, sort.direction);
-		}
-
-		return comparison || left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: "base" });
-	});
 }
 
 async function uploadWithConcurrency(
@@ -154,161 +74,6 @@ async function uploadWithConcurrency(
 	return results;
 }
 
-function breadcrumbParts(path: string): Array<{ label: string; path: string }> {
-	const parts = normalizePath(path).split("/").filter(Boolean);
-	return parts.map((label, index) => ({ label, path: parts.slice(0, index + 1).join("/") }));
-}
-
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: The three small editor modes intentionally share one accessible dialog shell.
-function EditorDialog({
-	state,
-	browseFolders,
-	browseLoading,
-	browseError,
-	onChange,
-	onClose,
-	onSubmit,
-}: EditorDialogProps): VNode {
-	const title =
-		state.kind === "new-folder"
-			? t("settings:files.newFolder")
-			: state.kind === "rename"
-				? t("settings:files.renameTitle", { name: state.entry.name })
-				: t("settings:files.moveTitle", { name: state.entry.name });
-	const label =
-		state.kind === "move"
-			? t("settings:files.destination")
-			: state.kind === "rename"
-				? t("settings:files.newName")
-				: t("settings:files.folderName");
-	const value = state.kind === "move" ? state.destination : state.value;
-	const inputRef = useRef<HTMLInputElement>(null);
-	useEffect(() => inputRef.current?.focus(), []);
-
-	function updateValue(nextValue: string): void {
-		if (state.kind === "move") onChange({ ...state, destination: nextValue });
-		else onChange({ ...state, value: nextValue });
-	}
-
-	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation">
-			<div
-				className="w-full max-w-lg rounded-corner-l border border-line bg-raised p-5 shadow-xl"
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="files-editor-title"
-			>
-				<form
-					onSubmit={(event) => {
-						event.preventDefault();
-						onSubmit();
-					}}
-				>
-					<div className="flex items-center justify-between gap-3">
-						<h3 id="files-editor-title" className="text-base font-semibold text-ink-strong">
-							{title}
-						</h3>
-						<button
-							type="button"
-							className="text-lg text-ink-muted"
-							aria-label={t("settings:files.closeDialog")}
-							onClick={onClose}
-						>
-							x
-						</button>
-					</div>
-					<label className="mt-4 block text-xs text-ink-muted" htmlFor="files-editor-input">
-						{label}
-					</label>
-					<input
-						ref={inputRef}
-						id="files-editor-input"
-						className="provider-key-input mt-1"
-						value={value}
-						onInput={(event) => updateValue(targetValue(event))}
-						autoComplete="off"
-					/>
-
-					{state.kind === "move" ? (
-						<div className="mt-4 rounded-md border border-line bg-ground p-3">
-							<nav
-								className="flex flex-wrap items-center gap-1 text-xs"
-								aria-label={t("settings:files.browseDestinations")}
-							>
-								<button
-									type="button"
-									className="text-lake hover:underline"
-									onClick={() => onChange({ ...state, browsePath: "" })}
-								>
-									{t("settings:nav.items.files")}
-								</button>
-								{breadcrumbParts(state.browsePath).map((part) => (
-									<span key={part.path} className="flex items-center gap-1">
-										<span aria-hidden="true">/</span>
-										<button
-											type="button"
-											className="text-lake hover:underline"
-											onClick={() => onChange({ ...state, browsePath: part.path })}
-										>
-											{part.label}
-										</button>
-									</span>
-								))}
-							</nav>
-							<button
-								type="button"
-								className="provider-btn provider-btn-secondary provider-btn-sm mt-3"
-								onClick={() => onChange({ ...state, destination: state.browsePath })}
-							>
-								{t("settings:files.useFolder")}
-							</button>
-							{browseLoading ? (
-								<p className="mt-3 text-xs text-ink-muted">{t("settings:files.loadingFolders")}</p>
-							) : null}
-							{browseError ? (
-								<p className="mt-3 text-xs text-state-error" role="alert">
-									{browseError}
-								</p>
-							) : null}
-							{browseLoading || browseError ? null : (
-								<ul className="mt-3 max-h-36 space-y-1 overflow-y-auto" aria-label={t("settings:files.folders")}>
-									{browseFolders.length === 0 ? (
-										<li className="text-xs text-ink-muted">{t("settings:files.noSubfolders")}</li>
-									) : null}
-									{browseFolders.map((folder) => (
-										<li key={folder.path}>
-											<button
-												type="button"
-												className="w-full rounded px-2 py-1 text-left text-xs text-ink hover:bg-raised-2"
-												onClick={() => onChange({ ...state, browsePath: joinPath(state.browsePath, folder.name) })}
-											>
-												{folder.name}
-											</button>
-										</li>
-									))}
-								</ul>
-							)}
-						</div>
-					) : null}
-
-					<div className="mt-5 flex justify-end gap-2">
-						<button type="button" className="provider-btn provider-btn-secondary" onClick={onClose}>
-							{t("settings:devices.cancel")}
-						</button>
-						<button type="submit" className="provider-btn">
-							{state.kind === "new-folder"
-								? t("settings:files.create")
-								: state.kind === "rename"
-									? t("common:actions.rename")
-									: t("settings:files.move")}
-						</button>
-					</div>
-				</form>
-			</div>
-		</div>
-	);
-}
-
 export function FilesSection(): VNode {
 	const [currentPath, setCurrentPath] = useState("");
 	const [entries, setEntries] = useState<FileEntry[]>([]);
@@ -316,28 +81,19 @@ export function FilesSection(): VNode {
 	const [error, setError] = useState<string | null>(null);
 	const [status, setStatus] = useState<string | null>(null);
 	const [uploading, setUploading] = useState(false);
-	const [sort, setSort] = useState<SortState>({ key: "name", direction: "ascending" });
 	const [refreshVersion, setRefreshVersion] = useState(0);
-	const [dragging, setDragging] = useState(false);
 	const [editor, setEditor] = useState<EditorState | null>(null);
-	const [browseFolders, setBrowseFolders] = useState<FileEntry[]>([]);
-	const [browseLoading, setBrowseLoading] = useState(false);
-	const [browseError, setBrowseError] = useState<string | null>(null);
-	const fileInputRef = useRef<HTMLInputElement>(null);
-	const folderInputRef = useRef<HTMLInputElement>(null);
-	const dragDepth = useRef(0);
 	const uploadActive = useRef(false);
 	const uploadController = useRef<AbortController | null>(null);
 	const closing = useRef(new AbortController());
 
-	useEffect(() => {
-		folderInputRef.current?.setAttribute("webkitdirectory", "");
-		folderInputRef.current?.setAttribute("directory", "");
-		return () => {
+	useEffect(
+		() => () => {
 			closing.current.abort();
 			uploadController.current?.abort();
-		};
-	}, []);
+		},
+		[],
+	);
 
 	/** A request can meet a conflict once the page is gone. */
 	function ask(question: Question): Promise<Answer> {
@@ -362,41 +118,8 @@ export function FilesSection(): VNode {
 		return () => controller.abort();
 	}, [currentPath, refreshVersion]);
 
-	const moveBrowsePath = editor?.kind === "move" ? editor.browsePath : null;
-	useEffect(() => {
-		if (moveBrowsePath === null) {
-			setBrowseFolders([]);
-			setBrowseError(null);
-			return;
-		}
-		const controller = new AbortController();
-		setBrowseLoading(true);
-		setBrowseError(null);
-		listEntries(moveBrowsePath, controller.signal)
-			.then((response) => {
-				setBrowseFolders(response.entries.filter((entry) => entry.kind === "directory"));
-				setBrowseLoading(false);
-			})
-			.catch((requestError: unknown) => {
-				if (requestError instanceof Error && requestError.name === "AbortError") return;
-				setBrowseFolders([]);
-				setBrowseLoading(false);
-				setBrowseError(errorMessage(requestError, t("settings:files.browseFailed")));
-			});
-		return () => controller.abort();
-	}, [moveBrowsePath]);
-
 	function refresh(): void {
 		setRefreshVersion((version) => version + 1);
-	}
-
-	function setSortKey(key: SortKey): void {
-		setSort((previous) => {
-			if (previous.key === key) {
-				return { key, direction: previous.direction === "ascending" ? "descending" : "ascending" };
-			}
-			return { key, direction: key === "name" ? "ascending" : "descending" };
-		});
 	}
 
 	async function createUploadDirectories(directories: UploadDirectory[], destination: string): Promise<string[]> {
@@ -580,281 +303,83 @@ export function FilesSection(): VNode {
 		}
 	}
 
-	function onDragEnter(event: DragEvent): void {
-		event.preventDefault();
-		dragDepth.current += 1;
-		setDragging(true);
-	}
-
-	function onDragLeave(event: DragEvent): void {
-		event.preventDefault();
-		dragDepth.current = Math.max(0, dragDepth.current - 1);
-		if (dragDepth.current === 0) setDragging(false);
-	}
-
-	async function onDrop(event: DragEvent): Promise<void> {
-		event.preventDefault();
-		dragDepth.current = 0;
-		setDragging(false);
+	async function uploadDropped(data: DataTransfer): Promise<void> {
 		const destination = currentPath;
-		if (!event.dataTransfer || uploadActive.current) return;
 		try {
-			await uploadContents(await collectDroppedContents(event.dataTransfer), destination);
+			await uploadContents(await collectDroppedContents(data), destination);
 		} catch (requestError) {
 			setError(errorMessage(requestError, t("settings:files.dropFailed")));
 		}
 	}
 
-	const displayedEntries = sortedEntries(entries, sort);
-	const sortIndicator = (key: SortKey): string => {
-		if (sort.key !== key) return "";
-		return sort.direction === "ascending" ? " ^" : " v";
+	const uploadPicked = (files: File[]): void => {
+		void uploadContents(contentsFromFileList(files), currentPath);
 	};
-	const ariaSort = (key: SortKey): SortDirection | undefined => (sort.key === key ? sort.direction : undefined);
 
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: The full file browser is intentionally a drag-and-drop target.
-		<div
-			className={`relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 ${dragging ? "bg-lake-wash" : ""}`}
-			onDragEnter={onDragEnter}
-			onDragOver={(event) => event.preventDefault()}
-			onDragLeave={onDragLeave}
-			onDrop={onDrop}
+		<DropArea
+			className="flex min-h-0 min-w-0 flex-1 flex-col"
+			label={t("settings:files.dropHere")}
+			disabled={uploading}
+			onDrop={(data) => void uploadDropped(data)}
 		>
-			<SectionHeading title={t("settings:nav.items.files")} subtitle={t("settings:files.subtitle")} />
-			<p className="max-w-3xl text-xs leading-relaxed text-ink-muted">
-				<RichText text={t("settings:files.intro")} />
-			</p>
+			<SettingsSectionPage width="normal" title={t("settings:nav.items.files")} subtitle={t("settings:files.subtitle")}>
+				<p className="m-0 max-w-prose text-small text-ink-muted">
+					<RichText text={t("settings:files.intro")} />
+				</p>
 
-			<div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t("settings:files.fileActions")}>
-				<button
-					type="button"
-					className="provider-btn"
-					disabled={uploading}
-					onClick={() => fileInputRef.current?.click()}
-				>
-					{t("settings:files.uploadFiles")}
-				</button>
-				<button
-					type="button"
-					className="provider-btn provider-btn-secondary"
-					disabled={uploading}
-					onClick={() => folderInputRef.current?.click()}
-				>
-					{t("settings:files.uploadFolder")}
-				</button>
-				<button
-					type="button"
-					className="provider-btn provider-btn-secondary"
-					onClick={() => setEditor({ kind: "new-folder", value: "" })}
-				>
-					{t("settings:files.newFolder")}
-				</button>
-				<button type="button" className="provider-btn provider-btn-secondary" onClick={refresh}>
-					{t("settings:files.refresh")}
-				</button>
-			</div>
-			<input
-				ref={fileInputRef}
-				type="file"
-				multiple
-				className="hidden"
-				aria-label={t("settings:files.chooseFiles")}
-				onChange={(event) => {
-					const input = event.currentTarget;
-					const destination = currentPath;
-					if (input.files) void uploadContents(contentsFromFileList(input.files), destination);
-					input.value = "";
-				}}
-			/>
-			<input
-				ref={folderInputRef}
-				type="file"
-				multiple
-				className="hidden"
-				aria-label={t("settings:files.chooseFolder")}
-				onChange={(event) => {
-					const input = event.currentTarget;
-					const destination = currentPath;
-					if (input.files) void uploadContents(contentsFromFileList(input.files), destination);
-					input.value = "";
-				}}
-			/>
-
-			<nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={t("settings:files.filePath")}>
-				<button type="button" className="text-lake hover:underline" onClick={() => setCurrentPath("")}>
-					{t("settings:nav.items.files")}
-				</button>
-				{breadcrumbParts(currentPath).map((part) => (
-					<span key={part.path} className="flex items-center gap-1">
-						<span className="text-ink-muted" aria-hidden="true">
-							/
-						</span>
-						<button type="button" className="text-lake hover:underline" onClick={() => setCurrentPath(part.path)}>
-							{part.label}
-						</button>
-					</span>
-				))}
-			</nav>
-
-			{error ? (
-				<div className="alert-error-text" role="alert" aria-live="assertive">
-					{error}
+				<div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t("settings:files.fileActions")}>
+					<FileButton
+						variant="primary"
+						multiple
+						disabled={uploading}
+						inputLabel={t("settings:files.chooseFiles")}
+						onPick={uploadPicked}
+					>
+						{t("settings:files.uploadFiles")}
+					</FileButton>
+					<FileButton
+						folder
+						icon="folder"
+						disabled={uploading}
+						inputLabel={t("settings:files.chooseFolder")}
+						onPick={uploadPicked}
+					>
+						{t("settings:files.uploadFolder")}
+					</FileButton>
+					<Button icon="plus" onClick={() => setEditor({ kind: "new-folder", value: "" })}>
+						{t("settings:files.newFolder")}
+					</Button>
+					<Button icon="refresh" onClick={refresh}>
+						{t("settings:files.refresh")}
+					</Button>
 				</div>
-			) : null}
-			{status ? (
-				<div className="text-xs text-lake" role="status" aria-live="polite">
-					{status}
-				</div>
-			) : null}
 
-			<section
-				className={`min-h-48 overflow-x-auto rounded-corner-l border border-line bg-raised ${dragging ? "border-lake" : ""}`}
-				aria-label={t("settings:files.filesTable")}
-			>
-				{dragging ? (
-					<div className="pointer-events-none absolute inset-4 z-10 flex items-center justify-center rounded-corner-l border-2 border-dashed border-lake bg-raised/90 text-sm font-medium text-lake">
-						{t("settings:files.dropHere")}
-					</div>
-				) : null}
-				<table className="w-full min-w-[720px] border-collapse text-sm">
-					<thead>
-						<tr className="border-b border-line bg-ground text-left text-xs text-ink-muted">
-							<th className="px-4 py-3 font-medium" aria-sort={ariaSort("name")}>
-								<button type="button" className="font-medium hover:text-ink" onClick={() => setSortKey("name")}>
-									{t("settings:files.filename")}
-									<span aria-hidden="true">{sortIndicator("name")}</span>
-									<span className="sr-only">{t("settings:files.sortFilename")}</span>
-								</button>
-							</th>
-							<th className="px-4 py-3 font-medium" aria-sort={ariaSort("modifiedAt")}>
-								<button type="button" className="font-medium hover:text-ink" onClick={() => setSortKey("modifiedAt")}>
-									{t("settings:files.modified")}
-									<span aria-hidden="true">{sortIndicator("modifiedAt")}</span>
-									<span className="sr-only">{t("settings:files.sortModified")}</span>
-								</button>
-							</th>
-							<th className="px-4 py-3 font-medium" aria-sort={ariaSort("sizeBytes")}>
-								<button type="button" className="font-medium hover:text-ink" onClick={() => setSortKey("sizeBytes")}>
-									{t("settings:files.size")}
-									<span aria-hidden="true">{sortIndicator("sizeBytes")}</span>
-									<span className="sr-only">{t("settings:files.sortSize")}</span>
-								</button>
-							</th>
-							<th className="px-4 py-3 text-right font-medium">{t("settings:files.actions")}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{loading ? (
-							<tr>
-								<td colSpan={4} className="px-4 py-10 text-center text-sm text-ink-muted">
-									{t("settings:files.loadingFiles")}
-								</td>
-							</tr>
-						) : null}
-						{!loading && displayedEntries.length === 0 ? (
-							<tr>
-								<td colSpan={4} className="px-4 py-10 text-center text-sm text-ink-muted">
-									{t("settings:files.empty")}
-								</td>
-							</tr>
-						) : null}
-						{loading
-							? null
-							: displayedEntries.map(
-									// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Row controls vary intentionally by entry kind.
-									(entry) => (
-										<tr key={entry.path} className="border-b border-line last:border-0 hover:bg-raised-2">
-											<td className="px-4 py-3 font-medium text-ink-strong">
-												<div className="flex items-center gap-2">
-													<span
-														className={`icon ${entry.kind === "directory" ? "icon-folder" : "icon-document"}`}
-														aria-hidden="true"
-													/>
-													{entry.kind === "directory" ? (
-														<button
-															type="button"
-															className="text-left hover:text-lake hover:underline"
-															onClick={() => setCurrentPath(joinPath(currentPath, entry.name))}
-														>
-															{entry.name}
-														</button>
-													) : entry.kind === "file" ? (
-														<button
-															type="button"
-															className="text-left hover:text-lake hover:underline"
-															onClick={() => void startDownload(entry)}
-														>
-															{entry.name}
-														</button>
-													) : (
-														<span>{entry.name}</span>
-													)}
-												</div>
-											</td>
-											<td className="whitespace-nowrap px-4 py-3 text-xs text-ink-muted">
-												{formatDateTime(entry.modifiedAt)}
-											</td>
-											<td className="whitespace-nowrap px-4 py-3 text-xs text-ink-muted">
-												{entry.kind === "directory" ? "-" : formatBytes(entry.sizeBytes)}
-											</td>
-											<td className="px-4 py-3">
-												<div className="flex justify-end gap-1">
-													{entry.kind === "file" ? (
-														<button
-															type="button"
-															className="provider-btn provider-btn-secondary provider-btn-sm"
-															onClick={() => void startDownload(entry)}
-															aria-label={t("settings:files.downloadNamed", { name: entry.name })}
-														>
-															{t("settings:files.download")}
-														</button>
-													) : null}
-													{entry.kind === "other" ? null : (
-														<>
-															<IconButton
-																icon="edit"
-																label={t("settings:files.renameTitle", { name: entry.name })}
-																onClick={() => setEditor({ kind: "rename", entry, value: entry.name })}
-															/>
-															<button
-																type="button"
-																className="provider-btn provider-btn-secondary provider-btn-sm"
-																onClick={() =>
-																	setEditor({ kind: "move", entry, destination: currentPath, browsePath: currentPath })
-																}
-																aria-label={t("settings:files.moveTitle", { name: entry.name })}
-															>
-																{t("settings:files.move")}
-															</button>
-														</>
-													)}
-													<IconButton
-														icon="trash"
-														tone="danger"
-														label={t("settings:files.deleteNamed", { name: entry.name })}
-														onClick={() => void removeEntry(entry)}
-													/>
-												</div>
-											</td>
-										</tr>
-									),
-								)}
-					</tbody>
-				</table>
-			</section>
+				<FilePathNav label={t("settings:files.filePath")} path={currentPath} onOpen={setCurrentPath} />
 
-			{editor ? (
-				<EditorDialog
-					state={editor}
-					browseFolders={browseFolders}
-					browseLoading={browseLoading}
-					browseError={browseError}
-					onChange={setEditor}
-					onClose={() => setEditor(null)}
-					onSubmit={() => void submitEditor()}
+				{error ? <Notice tone="error">{error}</Notice> : null}
+				{uploading ? <Loading label={status} /> : null}
+				<FormMessage success={uploading ? null : status} />
+
+				<FilesTable
+					entries={entries}
+					loading={loading}
+					onOpenFolder={(entry) => setCurrentPath(joinPath(currentPath, entry.name))}
+					onDownload={(entry) => void startDownload(entry)}
+					onRename={(entry) => setEditor({ kind: "rename", entry, value: entry.name })}
+					onMove={(entry) => setEditor({ kind: "move", entry, destination: currentPath, browsePath: currentPath })}
+					onDelete={(entry) => void removeEntry(entry)}
 				/>
-			) : null}
-		</div>
+
+				{editor ? (
+					<FileEditorDialog
+						state={editor}
+						onChange={setEditor}
+						onClose={() => setEditor(null)}
+						onSubmit={() => void submitEditor()}
+					/>
+				) : null}
+			</SettingsSectionPage>
+		</DropArea>
 	);
 }

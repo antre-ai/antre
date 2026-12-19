@@ -8,7 +8,7 @@ async function openVoicePage(page) {
 
 async function waitForProviderCards(page) {
 	await waitForWsConnected(page);
-	await expect(page.locator(".provider-card").first()).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByRole("tabpanel").getByRole("listitem").first()).toBeVisible({ timeout: 15_000 });
 }
 
 async function openVoiceTab(page, name) {
@@ -21,7 +21,8 @@ async function openVoiceTab(page, name) {
  */
 function providerCard(page, name) {
 	return page
-		.locator(".provider-card")
+		.getByRole("tabpanel")
+		.getByRole("listitem")
 		.filter({ has: page.getByText(name, { exact: true }) })
 		.first();
 }

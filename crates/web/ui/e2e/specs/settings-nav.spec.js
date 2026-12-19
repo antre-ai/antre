@@ -147,10 +147,7 @@ test.describe("Settings navigation", () => {
 		await navigateAndWait(page, "/settings/voice");
 		await waitForWsConnected(page);
 
-		const whisperRow = page
-			.locator(".provider-card")
-			.filter({ has: page.getByText("OpenAI Whisper", { exact: true }) })
-			.first();
+		const whisperRow = page.getByRole("listitem").filter({ has: page.getByText("OpenAI Whisper", { exact: true }) });
 		await expect(whisperRow).toBeVisible();
 
 		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
@@ -179,10 +176,7 @@ test.describe("Settings navigation", () => {
 		await navigateAndWait(page, "/settings/voice");
 		await waitForWsConnected(page);
 
-		const whisperRow = page
-			.locator(".provider-card")
-			.filter({ has: page.getByText("OpenAI Whisper", { exact: true }) })
-			.first();
+		const whisperRow = page.getByRole("listitem").filter({ has: page.getByText("OpenAI Whisper", { exact: true }) });
 		await expect(whisperRow).toBeVisible();
 
 		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
@@ -547,7 +541,7 @@ test.describe("Settings navigation", () => {
 		await navigateAndWait(page, "/settings/environment");
 		await expect(page.getByRole("heading", { name: "Environment" })).toBeVisible();
 		await expect(page.getByPlaceholder("KEY_NAME")).toHaveAttribute("autocomplete", "off");
-		await expect(page.getByPlaceholder("Value")).toHaveAttribute("autocomplete", "new-password");
+		await expect(page.getByLabel("Value", { exact: true })).toHaveAttribute("autocomplete", "new-password");
 	});
 
 	test("security page renders", async ({ page }) => {
@@ -571,16 +565,14 @@ test.describe("Settings navigation", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/environment");
 		await expect(page.getByRole("heading", { name: "Environment" })).toBeVisible();
-		// If env vars exist, they should have either Encrypted or Plaintext badge
-		const items = page.locator(".provider-item");
-		const count = await items.count();
-		if (count > 0) {
-			const firstItem = items.first();
-			const hasBadge = await firstItem.locator(".provider-item-badge").count();
-			expect(hasBadge).toBeGreaterThan(0);
-			const badgeText = await firstItem.locator(".provider-item-badge").first().textContent();
-			expect(["Encrypted", "Plaintext"]).toContain(badgeText.trim());
-		}
+		await page.getByLabel("Name", { exact: true }).fill("E2E_BADGE");
+		await page.getByLabel("Value", { exact: true }).fill("shown nowhere");
+		await page.getByRole("button", { name: "Add variable", exact: true }).click();
+		const row = page.getByRole("listitem").filter({ has: page.getByText("E2E_BADGE", { exact: true }) });
+		await expect(row.getByText(/^(Encrypted|Plaintext)$/)).toBeVisible();
+		await expect(row).not.toContainText("shown nowhere");
+		await row.getByRole("button", { name: "Delete", exact: true }).click();
+		await expect(row).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

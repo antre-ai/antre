@@ -128,7 +128,7 @@ test.describe("Settings > Memory > Compaction", () => {
 		await instructions.fill("Keep decisions and file paths");
 		await card.getByLabel("Compact at most at (tokens)").fill("300000");
 		await card.getByRole("button", { name: "Save compaction settings" }).click();
-		await expect(card.getByText("Saved", { exact: true })).toBeVisible();
+		await expect(card.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 
 		const saved = await expectRpcOk(page, "memory.compaction.get", {});
 		expect(saved.payload.instructions).toBe("Keep decisions and file paths");

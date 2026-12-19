@@ -109,11 +109,8 @@ test.describe("Settings > Phone", () => {
 		await waitForWsConnected(page);
 		await mockPhoneProviders(page, providers);
 
-		const telnyxCard = page
-			.locator("div.rounded-corner-l")
-			.filter({ has: page.getByText("Telnyx", { exact: true }) })
-			.first();
-		await telnyxCard.getByRole("button", { name: "Set up credentials", exact: true }).click();
+		const telnyxRow = page.getByRole("listitem").filter({ has: page.getByText("Telnyx", { exact: true }) });
+		await telnyxRow.getByRole("button", { name: "Set up credentials", exact: true }).click();
 		const modal = page.getByRole("dialog").filter({ has: page.getByText("Configure Telnyx", { exact: true }) });
 		await expect(modal).toBeVisible();
 		await expect(modal.getByText("API key", { exact: true })).toBeVisible();

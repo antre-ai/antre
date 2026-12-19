@@ -1,141 +1,77 @@
 // ── Voice section ────────────────────────────────────────────
 
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { TabBar } from "../../components/forms/Tabs";
+import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
-import { IconButton } from "../../components/ui/IconButton";
+import { List } from "../../components/ui/List";
+import { Notice } from "../../components/ui/Notice";
+import { Loading } from "../../components/ui/States";
+import { TabBar, TabPanel } from "../../components/ui/Tabs";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { connected } from "../../signals";
-import * as S from "../../state";
-import { fetchPhrase } from "../../tts-phrases";
-import { targetChecked, targetValue } from "../../typed-events";
 import { showToast } from "../../ui";
-import { getPttKey, getVadSensitivity, setPttKey, setVadSensitivity } from "../../voice-input";
-import { personaText, voiceProviderDescription, voiceProviderStatus } from "../../voice-provider-text";
 import {
-	decodeBase64Safe,
-	deleteVoicePersona,
 	fetchVoiceProviders,
 	listVoicePersonas,
-	setActiveVoicePersona,
-	testTts,
-	testTtsWithPersona,
 	toggleVoiceProvider,
-	transcribeAudio,
 	type VoicePersonaResponse,
 } from "../../voice-utils";
 import type { RpcResponse } from "./_shared";
-import { rerender } from "./_shared";
+import { SettingsSectionPage } from "./SettingsSectionPage";
 import {
 	AddVoiceProviderModal,
-	PersonaEditModal,
-	type VoiceProviderData,
-	type VoiceTesting,
-	type VoiceTestResult,
-	type VoxtralRequirements,
 	voiceSelectedProvider,
 	voiceSelectedProviderData,
 	voiceShowAddModal,
 } from "./VoiceModals";
+import type { VoiceDirection, VoiceProviderData, VoxtralRequirements } from "./voice/types";
+import { useVoiceTests, type VoiceTests } from "./voice/use-voice-tests";
+import { VoiceInputPanel } from "./voice/VoiceInputPanel";
+import { VoicePersonasPanel } from "./voice/VoicePersonasPanel";
+import { VoiceProviderRow } from "./voice/VoiceProviderRow";
 
 interface VoiceProviders {
 	tts: VoiceProviderData[];
 	stt: VoiceProviderData[];
 }
 
-interface PttKeyPickerProps {
-	pttListening: boolean;
-	setPttListening: (v: boolean) => void;
-	pttKeyValue: string;
-	setPttKeyValue: (v: string) => void;
-}
+type VoiceTab = VoiceDirection | "personas" | "input";
 
-function PttKeyPicker({ pttListening, setPttListening, pttKeyValue, setPttKeyValue }: PttKeyPickerProps): VNode {
-	const handlerRef = useRef<((ev: KeyboardEvent) => void) | null>(null);
+const TABS_ID = "voice";
 
-	useEffect(() => {
-		return () => {
-			if (handlerRef.current) {
-				document.removeEventListener("keydown", handlerRef.current, true);
-				handlerRef.current = null;
-			}
-		};
-	}, []);
+const DIRECTION_TEXTS: Record<VoiceDirection, { name: string; intro: string; disabled: string }> = {
+	stt: { name: "settings:voice.tabStt", intro: "settings:voice.sttIntro", disabled: "settings:voice.sttDisabled" },
+	tts: { name: "settings:voice.tabTts", intro: "settings:voice.ttsIntro", disabled: "settings:voice.ttsDisabled" },
+};
 
-	return (
-		<button
-			type="button"
-			className="provider-key-input"
-			style={{ minWidth: "120px", textAlign: "center", cursor: "pointer" }}
-			onClick={() => {
-				if (pttListening) return;
-				setPttListening(true);
-				const handler = (ev: KeyboardEvent): void => {
-					ev.preventDefault();
-					ev.stopPropagation();
-					setPttKeyValue(ev.key);
-					setPttKey(ev.key);
-					setPttListening(false);
-					document.removeEventListener("keydown", handler, true);
-					handlerRef.current = null;
-					rerender();
-				};
-				handlerRef.current = handler;
-				document.addEventListener("keydown", handler, true);
-				rerender();
-			}}
-		>
-			{pttListening ? t("settings:voice.pressKey") : pttKeyValue}
-		</button>
-	);
+function openProviderDialog(provider: VoiceProviderData): void {
+	voiceSelectedProvider.value = provider.id;
+	voiceSelectedProviderData.value = provider;
+	voiceShowAddModal.value = true;
 }
 
 export function VoiceSection(): VNode {
 	const [allProviders, setAllProviders] = useState<VoiceProviders>({ tts: [], stt: [] });
 	const [voiceLoading, setVoiceLoading] = useState(true);
 	const [voxtralReqs, setVoxtralReqs] = useState<VoxtralRequirements | null>(null);
-	const [savingProvider, setSavingProvider] = useState<string | null>(null);
-	const [voiceTesting, setVoiceTesting] = useState<VoiceTesting | null>(null);
-	const [activeRecorder, setActiveRecorder] = useState<MediaRecorder | null>(null);
-	const [voiceTestResults, setVoiceTestResults] = useState<Record<string, VoiceTestResult>>({});
-
-	// Tab state
-	const [activeTab, setActiveTab] = useState("stt");
-
-	// Per-persona test state: persona id → "testing" | "playing" | null
-	const [personaTesting, setPersonaTesting] = useState<Record<string, string>>({});
-
-	// Voice personas
 	const [personas, setPersonas] = useState<VoicePersonaResponse[]>([]);
-	const [personaEditing, setPersonaEditing] = useState<string | null>(null);
-
-	// PTT key configuration
-	const [pttKeyValue, setPttKeyValue] = useState(getPttKey());
-	const [pttListening, setPttListening] = useState(false);
-
-	// VAD sensitivity
-	const [vadSens, setVadSens] = useState(getVadSensitivity());
+	const [activeTab, setActiveTab] = useState<VoiceTab>("stt");
+	const tests = useVoiceTests();
 
 	function fetchVoiceStatus(options?: { silent?: boolean }): void {
-		if (!options?.silent) {
-			setVoiceLoading(true);
-			rerender();
-		}
+		if (!options?.silent) setVoiceLoading(true);
 		Promise.all([fetchVoiceProviders(), sendRpc("voice.config.voxtral_requirements", {})])
 			.then(([providers, voxtral]) => {
 				const provRes = providers as RpcResponse;
 				const voxtralRes = voxtral as RpcResponse;
 				if (provRes?.ok) setAllProviders((provRes.payload as VoiceProviders) || { tts: [], stt: [] });
 				if (voxtralRes?.ok) setVoxtralReqs(voxtralRes.payload as VoxtralRequirements);
-				if (!options?.silent) setVoiceLoading(false);
-				rerender();
 			})
-			.catch(() => {
+			.catch(() => undefined)
+			.finally(() => {
 				if (!options?.silent) setVoiceLoading(false);
-				rerender();
 			});
 	}
 
@@ -155,501 +91,52 @@ export function VoiceSection(): VNode {
 		}
 	}, [connected.value]);
 
-	function onToggleProvider(provider: VoiceProviderData, enabled: boolean, providerType: string): void {
-		setSavingProvider(provider.id);
-		rerender();
-
-		toggleVoiceProvider(provider.id, enabled, providerType)
-			.then((r: unknown) => {
-				const res = r as RpcResponse;
-				setSavingProvider(null);
-				if (res?.ok) {
-					showToast(
-						t(enabled ? "settings:voice.providerEnabled" : "settings:voice.providerDisabled", { name: provider.name }),
-						"success",
-					);
-					fetchVoiceStatus({ silent: true });
-				} else {
-					showToast((res?.error as { message?: string })?.message || t("settings:voice.toggleFailed"), "error");
-				}
-				rerender();
-			})
-			.catch((err: Error) => {
-				setSavingProvider(null);
-				showToast(err.message, "error");
-				rerender();
-			});
-	}
-
-	function onConfigureProvider(providerId: string, providerData: VoiceProviderData): void {
-		voiceSelectedProvider.value = providerId;
-		voiceSelectedProviderData.value = providerData || null;
-		voiceShowAddModal.value = true;
-	}
-
-	function getUnconfiguredProviders(): VoiceProviderData[] {
-		return [...allProviders.stt, ...allProviders.tts].filter((p) => !p.available);
-	}
-
-	function stopSttRecording(): void {
-		if (activeRecorder) {
-			activeRecorder.stop();
-		}
-	}
-
-	function humanizeMicError(err: { name?: string; message?: string }): string {
-		if (err.name === "OverconstrainedError" || (err.message && /constraint/i.test(err.message))) {
-			return t("settings:voice.noCompatibleMic");
-		}
-		if (err.name === "NotFoundError" || err.name === "NotAllowedError") {
-			return t("settings:voice.micAccess");
-		}
-		if (err.name === "NotReadableError") {
-			return t("settings:voice.micBusy");
-		}
-		return err.message || t("settings:voice.sttTestFailed");
-	}
-
-	async function testVoiceProvider(providerId: string, type: string): Promise<void> {
-		if (voiceTesting?.id === providerId && voiceTesting?.type === "stt" && voiceTesting?.phase === "recording") {
-			stopSttRecording();
-			return;
-		}
-
-		setVoiceTesting({ id: providerId, type, phase: "testing" });
-		rerender();
-
-		if (type === "tts") {
-			try {
-				const id = gon.get("identity") as { user_name?: string; name?: string } | undefined;
-				const user = id?.user_name || "friend";
-				const bot = id?.name || "Antre";
-				const ttsText = await fetchPhrase("settings", user, bot);
-				const res = (await testTts(ttsText, providerId)) as RpcResponse;
-				if (res?.ok && (res.payload as { audio?: string })?.audio) {
-					const payload = res.payload as { audio: string; mimeType?: string; content_type?: string; format?: string };
-					const bytes = decodeBase64Safe(payload.audio);
-					const audioMime = payload.mimeType || payload.content_type || "audio/mpeg";
-					const blob = new Blob([bytes as BlobPart], { type: audioMime });
-					const url = URL.createObjectURL(blob);
-					const audio = new Audio(url);
-					audio.onerror = (e) => {
-						console.error("[TTS] audio element error:", audio.error?.message || e);
-						URL.revokeObjectURL(url);
-					};
-					audio.onended = () => URL.revokeObjectURL(url);
-					audio.play().catch((e: Error) => console.error("[TTS] play() failed:", e));
-					setVoiceTestResults((prev) => ({
-						...prev,
-						[providerId]: { success: true, error: null },
-					}));
-				} else {
-					setVoiceTestResults((prev) => ({
-						...prev,
-						[providerId]: {
-							success: false,
-							error: (res?.error as { message?: string })?.message || t("settings:voice.ttsTestFailed"),
-						},
-					}));
-				}
-			} catch (err) {
-				setVoiceTestResults((prev) => ({
-					...prev,
-					[providerId]: { success: false, error: (err as Error).message || t("settings:voice.ttsTestFailed") },
-				}));
-			}
-			setVoiceTesting(null);
-		} else {
-			try {
-				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-				const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-					? "audio/webm;codecs=opus"
-					: "audio/webm";
-				const mediaRecorder = new MediaRecorder(stream, { mimeType });
-				const audioChunks: Blob[] = [];
-
-				mediaRecorder.ondataavailable = (e: BlobEvent) => {
-					if (e.data.size > 0) audioChunks.push(e.data);
-				};
-
-				mediaRecorder.start();
-				setActiveRecorder(mediaRecorder);
-				setVoiceTesting({ id: providerId, type, phase: "recording" });
-				rerender();
-
-				mediaRecorder.onstop = async () => {
-					setActiveRecorder(null);
-					for (const track of stream.getTracks()) track.stop();
-					setVoiceTesting({ id: providerId, type, phase: "transcribing" });
-					rerender();
-
-					const audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || mimeType });
-
-					try {
-						const resp = await transcribeAudio(S.activeSessionKey, providerId, audioBlob);
-						if (resp.ok) {
-							const sttRes = (await resp.json()) as {
-								ok?: boolean;
-								transcription?: { text?: string };
-								transcriptionError?: string;
-								error?: string;
-							};
-
-							if (sttRes.ok && typeof sttRes.transcription?.text === "string") {
-								const transcriptText = sttRes.transcription.text.trim();
-								setVoiceTestResults((prev) => ({
-									...prev,
-									[providerId]: {
-										text: transcriptText || null,
-										error: transcriptText ? null : t("settings:voice.noSpeech"),
-									},
-								}));
-							} else {
-								setVoiceTestResults((prev) => ({
-									...prev,
-									[providerId]: {
-										text: null,
-										error: sttRes.transcriptionError || sttRes.error || t("settings:voice.sttTestFailed"),
-									},
-								}));
-							}
-						} else {
-							const errBody = await resp.text();
-							console.error("[STT] upload failed: status=%d body=%s", resp.status, errBody);
-							let errMsg = t("settings:voice.sttTestFailed");
-							try {
-								errMsg = (JSON.parse(errBody) as { error?: string })?.error || errMsg;
-							} catch (_e) {
-								// not JSON
-							}
-							setVoiceTestResults((prev) => ({
-								...prev,
-								[providerId]: { text: null, error: `${errMsg} (HTTP ${resp.status})` },
-							}));
-						}
-					} catch (fetchErr) {
-						setVoiceTestResults((prev) => ({
-							...prev,
-							[providerId]: { text: null, error: (fetchErr as Error).message || t("settings:voice.sttTestFailed") },
-						}));
-					}
-					setVoiceTesting(null);
-					rerender();
-				};
-			} catch (err) {
-				showToast(humanizeMicError(err as { name?: string; message?: string }), "error");
-				setVoiceTesting(null);
-			}
-		}
-		rerender();
-	}
-
 	if (voiceLoading || !connected.value) {
 		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<h2 className="text-lg font-medium text-ink-strong">{t("settings:voice.title")}</h2>
-				<div className="text-xs text-ink-muted">
-					{connected.value ? t("common:status.loading") : t("common:status.connecting")}
-				</div>
-			</div>
+			<SettingsSectionPage title={t("settings:voice.title")}>
+				<Loading block label={connected.value ? undefined : t("common:status.connecting")} />
+			</SettingsSectionPage>
 		);
 	}
 
-	const voiceTabs = [
-		{ id: "stt", label: t("settings:voice.tabStt") },
-		{ id: "tts", label: t("settings:voice.tabTts") },
-		{ id: "personas", label: t("settings:voice.tabPersonas") },
-		{ id: "input", label: t("settings:voice.tabInput") },
-	];
+	const refresh = (): void => fetchVoiceStatus({ silent: true });
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<h2 className="text-lg font-medium text-ink-strong">{t("settings:voice.title")}</h2>
+		<SettingsSectionPage title={t("settings:voice.title")}>
+			<TabBar<VoiceTab>
+				label={t("settings:voice.title")}
+				idBase={TABS_ID}
+				active={activeTab}
+				onChange={setActiveTab}
+				tabs={[
+					{ id: "stt", label: t("settings:voice.tabStt") },
+					{ id: "tts", label: t("settings:voice.tabTts") },
+					{ id: "personas", label: t("settings:voice.tabPersonas") },
+					{ id: "input", label: t("settings:voice.tabInput") },
+				]}
+			/>
 
-			<TabBar tabs={voiceTabs} active={activeTab} onChange={setActiveTab} />
-
-			<div style={{ maxWidth: "700px", display: "flex", flexDirection: "column", gap: "16px" }}>
-				{activeTab === "stt" && (
-					<div className="flex flex-col gap-3">
-						<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
-							{t("settings:voice.sttIntro")}
-						</p>
-						{gon.get("stt_enabled") === false && (
-							<div className="rounded border border-line-strong bg-raised-2 px-3 py-2 text-xs text-ink-muted">
-								<RichText text={t("settings:voice.sttDisabled")} />
-							</div>
-						)}
-						<div className="flex flex-col gap-2">
-							{allProviders.stt.map((prov) => {
-								const testState = voiceTesting?.id === prov.id && voiceTesting?.type === "stt" ? voiceTesting : null;
-								const testResult = voiceTestResults[prov.id] || null;
-								return (
-									<VoiceProviderRow
-										key={prov.id}
-										provider={prov}
-										meta={prov}
-										type="stt"
-										saving={savingProvider === prov.id}
-										testState={testState}
-										testResult={testResult}
-										onToggle={(enabled: boolean) => onToggleProvider(prov, enabled, "stt")}
-										onConfigure={() => onConfigureProvider(prov.id, prov)}
-										onTest={() => testVoiceProvider(prov.id, "stt")}
-									/>
-								);
-							})}
-						</div>
-					</div>
-				)}
-
-				{activeTab === "tts" && (
-					<div className="flex flex-col gap-3">
-						<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
-							{t("settings:voice.ttsIntro")}
-						</p>
-						{gon.get("tts_enabled") === false && (
-							<div className="rounded border border-line-strong bg-raised-2 px-3 py-2 text-xs text-ink-muted">
-								<RichText text={t("settings:voice.ttsDisabled")} />
-							</div>
-						)}
-						<div className="flex flex-col gap-2">
-							{allProviders.tts.map((prov) => {
-								const testState = voiceTesting?.id === prov.id && voiceTesting?.type === "tts" ? voiceTesting : null;
-								const testResult = voiceTestResults[prov.id] || null;
-								return (
-									<VoiceProviderRow
-										key={prov.id}
-										provider={prov}
-										meta={prov}
-										type="tts"
-										saving={savingProvider === prov.id}
-										testState={testState}
-										testResult={testResult}
-										onToggle={(enabled: boolean) => onToggleProvider(prov, enabled, "tts")}
-										onConfigure={() => onConfigureProvider(prov.id, prov)}
-										onTest={() => testVoiceProvider(prov.id, "tts")}
-										preferred={prov.preferred}
-										onSetPreferred={() => {
-											sendRpc("tts.setProvider", { provider: prov.id }).then(() => {
-												fetchVoiceStatus({ silent: true });
-												rerender();
-											});
-										}}
-									/>
-								);
-							})}
-						</div>
-					</div>
-				)}
-
-				{activeTab === "personas" && (
-					<div className="flex flex-col gap-3">
-						<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
-							{t("settings:voice.personasIntro")}
-						</p>
-						{personas.length === 0 ? (
-							<p className="text-xs text-ink-muted italic">{t("settings:voice.noPersonas")}</p>
-						) : (
-							<div className="flex flex-col gap-2">
-								{personas.map((pr) => (
-									<div
-										key={pr.persona.id}
-										className={`flex items-center gap-3 p-3 rounded border ${pr.isActive ? "border-lake" : "border-line"}`}
-										style={{ background: "var(--raised)" }}
-									>
-										<div className="flex-1 min-w-0">
-											<div className="flex items-center gap-2 flex-wrap">
-												<span className="text-sm font-medium text-ink-strong">{personaText(pr, "label")}</span>
-												{pr.isActive ? (
-													<span className="text-[10px] px-1.5 py-0.5 rounded bg-lake text-on-lake">
-														{t("settings:voice.activeBadge")}
-													</span>
-												) : null}
-												{(pr.persona.provider_bindings || []).map((b) => (
-													<span
-														key={b.provider}
-														className="text-[10px] px-1.5 py-0.5 rounded bg-raised-2 text-ink-muted"
-													>
-														{b.provider}
-														{b.voice_id ? `: ${b.voice_id}` : ""}
-													</span>
-												))}
-											</div>
-											{pr.persona.description ? (
-												<p className="text-xs text-ink-muted truncate" style={{ margin: "2px 0 0 0" }}>
-													{personaText(pr, "description")}
-												</p>
-											) : null}
-											{pr.persona.prompt.profile ? (
-												<p className="text-[10px] text-ink-muted truncate italic" style={{ margin: "2px 0 0 0" }}>
-													{personaText(pr, "profile")}
-												</p>
-											) : null}
-										</div>
-										<div className="flex items-center gap-1.5">
-											<button
-												type="button"
-												className="provider-btn provider-btn-secondary text-xs !py-1 !px-2.5"
-												disabled={!!personaTesting[pr.persona.id]}
-												onClick={async () => {
-													setPersonaTesting((prev) => ({ ...prev, [pr.persona.id]: "testing" }));
-													rerender();
-													try {
-														const identity = gon.get("identity") as { user_name?: string; name?: string } | undefined;
-														const user = identity?.user_name || "friend";
-														const bot = identity?.name || "Antre";
-														const text = await fetchPhrase("settings", user, bot);
-														const res = (await testTtsWithPersona(text, pr.persona.id)) as RpcResponse;
-														if (res?.ok) {
-															const payload = res.payload as {
-																audio?: string;
-																mimeType?: string;
-															};
-															if (payload?.audio) {
-																setPersonaTesting((prev) => ({ ...prev, [pr.persona.id]: "playing" }));
-																rerender();
-																const bytes = decodeBase64Safe(payload.audio);
-																const blob = new Blob([bytes as BlobPart], {
-																	type: payload.mimeType || "audio/mpeg",
-																});
-																const url = URL.createObjectURL(blob);
-																const audio = new Audio(url);
-																audio.onended = () => {
-																	URL.revokeObjectURL(url);
-																	setPersonaTesting((prev) => ({ ...prev, [pr.persona.id]: "" }));
-																	rerender();
-																};
-																audio.play().catch((e: Error) => console.error("[TTS]", e));
-																return;
-															}
-														}
-													} catch (_e) {
-														/* ignore */
-													}
-													setPersonaTesting((prev) => ({ ...prev, [pr.persona.id]: "" }));
-													rerender();
-												}}
-											>
-												{personaTesting[pr.persona.id] === "testing"
-													? t("settings:voice.testing")
-													: personaTesting[pr.persona.id] === "playing"
-														? t("settings:voice.playing")
-														: t("common:actions.test")}
-											</button>
-											<IconButton
-												icon="edit"
-												label={t("settings:voice.edit")}
-												onClick={() => setPersonaEditing(pr.persona.id)}
-											/>
-											{pr.isActive ? (
-												<button
-													type="button"
-													className="provider-btn provider-btn-secondary text-xs !py-1 !px-2.5"
-													onClick={async () => {
-														await setActiveVoicePersona(null);
-														fetchPersonas();
-													}}
-												>
-													{t("settings:voice.deactivate")}
-												</button>
-											) : (
-												<button
-													type="button"
-													className="provider-btn provider-btn-secondary text-xs !py-1 !px-2.5"
-													onClick={async () => {
-														await setActiveVoicePersona(pr.persona.id);
-														fetchPersonas();
-													}}
-												>
-													{t("settings:voice.activate")}
-												</button>
-											)}
-											<IconButton
-												icon="trash"
-												tone="danger"
-												label={t("common:actions.remove")}
-												onClick={async () => {
-													await deleteVoicePersona(pr.persona.id);
-													fetchPersonas();
-												}}
-											/>
-										</div>
-									</div>
-								))}
-							</div>
-						)}
-						<button type="button" className="provider-btn" onClick={() => setPersonaEditing("__new__")}>
-							{t("settings:voice.addPersona")}
-						</button>
-
-						{personaEditing === null ? null : (
-							<PersonaEditModal
-								editingId={personaEditing}
-								existingPersona={
-									personaEditing === "__new__" ? null : (personas.find((p) => p.persona.id === personaEditing) ?? null)
-								}
-								onClose={() => setPersonaEditing(null)}
-								onSaved={() => {
-									setPersonaEditing(null);
-									fetchPersonas();
-								}}
-							/>
-						)}
-					</div>
-				)}
-
-				{activeTab === "input" && (
-					<div className="flex flex-col gap-6">
-						<div className="flex flex-col gap-3">
-							<h3 className="text-sm font-medium text-ink-strong">{t("settings:voice.ptt")}</h3>
-							<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
-								{t("settings:voice.pttIntro")}
-							</p>
-							<div className="flex items-center gap-3">
-								<span className="text-xs text-ink-muted">{t("settings:voice.pttKey")}</span>
-								<PttKeyPicker
-									pttListening={pttListening}
-									setPttListening={setPttListening}
-									pttKeyValue={pttKeyValue}
-									setPttKeyValue={setPttKeyValue}
-								/>
-							</div>
-						</div>
-
-						<div className="flex flex-col gap-3">
-							<h3 className="text-sm font-medium text-ink-strong">{t("settings:voice.vad")}</h3>
-							<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
-								{t("settings:voice.vadIntro")}
-							</p>
-							<div className="flex items-center gap-3">
-								<span className="text-xs text-ink-muted" style={{ minWidth: "80px" }}>
-									{t("settings:voice.sensitivity")}
-								</span>
-								<input
-									type="range"
-									min="0"
-									max="100"
-									step="5"
-									value={vadSens}
-									style={{ flex: 1, maxWidth: "200px", accentColor: "var(--lake)" }}
-									onInput={(e) => {
-										const val = parseInt(targetValue(e), 10);
-										setVadSens(val);
-										setVadSensitivity(val);
-										rerender();
-									}}
-								/>
-								<span className="text-xs text-ink-muted" style={{ minWidth: "35px", textAlign: "right" }}>
-									{vadSens}%
-								</span>
-							</div>
-						</div>
-					</div>
-				)}
-			</div>
+			<TabPanel idBase={TABS_ID} tab={activeTab} className="flex flex-col gap-4">
+				{activeTab === "stt" || activeTab === "tts" ? (
+					<VoiceProvidersPanel
+						key={activeTab}
+						type={activeTab}
+						providers={allProviders[activeTab]}
+						tests={tests}
+						onChanged={refresh}
+					/>
+				) : null}
+				{activeTab === "personas" ? (
+					<>
+						<p className="m-0 text-small text-ink-muted">{t("settings:voice.personasIntro")}</p>
+						<VoicePersonasPanel personas={personas} onChanged={() => void fetchPersonas()} />
+					</>
+				) : null}
+				{activeTab === "input" ? <VoiceInputPanel /> : null}
+			</TabPanel>
 
 			<AddVoiceProviderModal
-				unconfiguredProviders={getUnconfiguredProviders()}
+				unconfiguredProviders={[...allProviders.stt, ...allProviders.tts].filter((provider) => !provider.available)}
 				voxtralReqs={voxtralReqs}
 				onSaved={() => {
 					fetchVoiceStatus();
@@ -658,160 +145,74 @@ export function VoiceSection(): VNode {
 					voiceSelectedProviderData.value = null;
 				}}
 			/>
-		</div>
+		</SettingsSectionPage>
 	);
 }
 
-// Individual provider row with enable toggle
+// ── Providers of one direction ───────────────────────────────
 
-interface VoiceProviderRowProps {
-	provider: VoiceProviderData;
-	meta: VoiceProviderData;
-	type: string;
-	saving: boolean;
-	testState: VoiceTesting | null;
-	testResult: VoiceTestResult | null;
-	onToggle: (enabled: boolean) => void;
-	onConfigure: () => void;
-	onTest: () => void;
-	preferred?: boolean;
-	onSetPreferred?: () => void;
+interface VoiceProvidersPanelProps {
+	type: VoiceDirection;
+	providers: VoiceProviderData[];
+	tests: VoiceTests;
+	/** Reads the providers again, without hiding them meanwhile. */
+	onChanged: () => void;
 }
 
-function VoiceProviderRow({
-	provider,
-	meta,
-	type,
-	saving,
-	testState,
-	testResult,
-	onToggle,
-	onConfigure,
-	onTest,
-	preferred,
-	onSetPreferred,
-}: VoiceProviderRowProps): VNode {
-	const canEnable = provider.available;
-	const keySourceLabel =
-		provider.keySource === "env"
-			? t("settings:voice.fromEnv")
-			: provider.keySource === "llm_provider"
-				? t("settings:voice.fromLlmProvider")
-				: "";
-	const showTestBtn = canEnable && provider.enabled;
+function VoiceProvidersPanel({ type, providers, tests, onChanged }: VoiceProvidersPanelProps): VNode {
+	const [saving, setSaving] = useState<string | null>(null);
+	const { testing, results, run } = tests;
+	const texts = DIRECTION_TEXTS[type];
 
-	let buttonText = t("common:actions.test");
-	let buttonDisabled = false;
-	if (testState) {
-		if (testState.phase === "recording") {
-			buttonText = t("settings:voice.stop");
-		} else if (testState.phase === "transcribing") {
-			buttonText = t("settings:voice.testing");
-			buttonDisabled = true;
-		} else {
-			buttonText = t("settings:voice.testing");
-			buttonDisabled = true;
-		}
+	function toggle(provider: VoiceProviderData, enabled: boolean): void {
+		setSaving(provider.id);
+		toggleVoiceProvider(provider.id, enabled, type)
+			.then((r: unknown) => {
+				const res = r as RpcResponse;
+				if (!res?.ok) {
+					showToast((res?.error as { message?: string })?.message || t("settings:voice.toggleFailed"), "error");
+					return;
+				}
+				showToast(
+					t(enabled ? "settings:voice.providerEnabled" : "settings:voice.providerDisabled", { name: provider.name }),
+					"success",
+				);
+				onChanged();
+			})
+			.catch((err: Error) => showToast(err.message, "error"))
+			.finally(() => setSaving(null));
 	}
 
 	return (
-		<div
-			className="provider-card"
-			style={{ padding: "10px 14px", borderRadius: "8px", display: "flex", alignItems: "center", gap: "12px" }}
-		>
-			<div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "2px" }}>
-				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<span className="text-sm text-ink-strong">{meta.name}</span>
-					{preferred ? (
-						<span className="text-[10px] px-1.5 py-0.5 rounded bg-lake text-on-lake">
-							{t("settings:voice.preferredBadge")}
-						</span>
-					) : null}
-					{provider.category === "local" ? (
-						<span className="provider-item-badge">{t("settings:voice.localBadge")}</span>
-					) : null}
-					{keySourceLabel ? <span className="text-xs text-ink-muted">{keySourceLabel}</span> : null}
-				</div>
-				<span className="text-xs text-ink-muted">{voiceProviderDescription(meta.id)}</span>
-				{provider.settingsSummary ? (
-					<span className="text-xs text-ink-muted">
-						{type === "tts" ? t("settings:voice.title") : t("common:header.settings")}: {provider.settingsSummary}
-					</span>
-				) : null}
-				{provider.binaryPath ? (
-					<span className="text-xs text-ink-muted">{t("settings:voice.foundAt", { path: provider.binaryPath })}</span>
-				) : null}
-				{!canEnable && provider.status ? (
-					<span className="text-xs text-ink-muted">{voiceProviderStatus(provider.status, provider.id)}</span>
-				) : null}
-				{testState?.phase === "recording" ? (
-					<div className="voice-recording-hint">
-						<span className="voice-recording-dot" />
-						<span>{t("settings:voice.speakNow")}</span>
-					</div>
-				) : null}
-				{testState?.phase === "transcribing" ? (
-					<span className="text-xs text-ink-muted">{t("settings:voice.transcribing")}</span>
-				) : null}
-				{testState?.phase === "testing" && type === "tts" ? (
-					<span className="text-xs text-ink-muted">{t("settings:voice.playingAudio")}</span>
-				) : null}
-				{testResult?.text ? (
-					<div className="voice-transcription-result">
-						<span className="voice-transcription-label">{t("settings:voice.transcribed")}</span>
-						<span className="voice-transcription-text">"{testResult.text}"</span>
-					</div>
-				) : null}
-				{testResult?.success === true ? (
-					<div className="voice-success-result">
-						<span className="icon icon-md icon-check-circle" />
-						<span>{t("settings:voice.audioSuccess")}</span>
-					</div>
-				) : null}
-				{testResult?.error ? (
-					<div className="voice-error-result">
-						<span className="icon icon-md icon-x-circle" />
-						<span>{testResult.error}</span>
-					</div>
-				) : null}
-			</div>
-			<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-				{onSetPreferred && provider.enabled && !preferred ? (
-					<button
-						className="provider-btn provider-btn-secondary text-xs !py-1 !px-2"
-						onClick={onSetPreferred}
-						title={t("settings:voice.setPreferred")}
-					>
-						📌
-					</button>
-				) : null}
-				<button className="provider-btn provider-btn-secondary provider-btn-sm" onClick={onConfigure}>
-					{t("common:actions.configure")}
-				</button>
-				{showTestBtn ? (
-					<button
-						className="provider-btn provider-btn-secondary provider-btn-sm"
-						onClick={onTest}
-						disabled={buttonDisabled}
-						title={type === "tts" ? t("settings:voice.testVoiceOutput") : t("settings:voice.testVoiceInput")}
-					>
-						{buttonText}
-					</button>
-				) : null}
-				{canEnable ? (
-					<label className="toggle-switch">
-						<input
-							type="checkbox"
-							checked={provider.enabled}
-							disabled={saving}
-							onChange={(e: Event) => onToggle(targetChecked(e))}
+		<>
+			<p className="m-0 text-small text-ink-muted">{t(texts.intro)}</p>
+			{gon.get(`${type}_enabled`) === false ? (
+				<Notice>
+					<RichText text={t(texts.disabled)} />
+				</Notice>
+			) : null}
+			{providers.length > 0 ? (
+				<List label={t(texts.name)}>
+					{providers.map((provider) => (
+						<VoiceProviderRow
+							key={provider.id}
+							provider={provider}
+							type={type}
+							saving={saving === provider.id}
+							testing={testing?.id === provider.id && testing.type === type ? testing : null}
+							result={results[provider.id]}
+							onToggle={(enabled) => toggle(provider, enabled)}
+							onConfigure={() => openProviderDialog(provider)}
+							onTest={() => run(provider.id, type)}
+							onSetPreferred={
+								type === "tts"
+									? () => void sendRpc("tts.setProvider", { provider: provider.id }).then(onChanged)
+									: undefined
+							}
 						/>
-						<span className="toggle-slider" />
-					</label>
-				) : provider.category === "local" ? (
-					<span className="text-xs text-ink-muted">{t("settings:voice.installRequired")}</span>
-				) : null}
-			</div>
-		</div>
+					))}
+				</List>
+			) : null}
+		</>
 	);
 }

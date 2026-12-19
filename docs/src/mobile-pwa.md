@@ -64,7 +64,7 @@ UnifiedPush), the push relay and end-to-end encryption are described in
 
 1. Open the antre app (must be installed as PWA on Safari/iOS)
 2. Go to **Settings > Notifications**
-3. Click **Enable** to subscribe to push notifications
+3. Turn on **Push notifications**
 4. When prompted, allow notification permissions
 
 **Safari/iOS Note**: Push notifications only work when the app is installed as a PWA. If you see "Installation required", add antre to your Dock first:
@@ -291,8 +291,8 @@ Note: iOS push notifications require iOS 16.4 or later and the app must be insta
 
 ### Notifications Not Working
 
-1. **Send a test notification**: Settings > Notifications has a **Send** button that
-   pushes to every subscribed device and reports how many accepted it. This is the
+1. **Send a test notification**: Settings > Notifications has a **Send test notification**
+   button that pushes to every subscribed device and reports how many accepted it. This is the
    fastest way to tell a broken subscription apart from a chat that never fired one.
 2. **Check permissions**: Ensure notifications are allowed in browser/OS settings
 3. **Check subscription**: Go to Settings > Notifications to see if your device is listed

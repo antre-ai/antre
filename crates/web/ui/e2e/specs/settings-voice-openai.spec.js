@@ -90,9 +90,7 @@ test.describe("Settings > Voice > OpenAI", () => {
 		await waitForWsConnected(page);
 		await mockVoiceProviders(page);
 
-		const whisperRow = page
-			.locator(".provider-card")
-			.filter({ has: page.getByText("OpenAI Whisper", { exact: true }) });
+		const whisperRow = page.getByRole("listitem").filter({ has: page.getByText("OpenAI Whisper", { exact: true }) });
 		await expect(whisperRow).toContainText("live through the Realtime API");
 		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
 
@@ -101,7 +99,7 @@ test.describe("Settings > Voice > OpenAI", () => {
 		const realtimeModel = modal.getByLabel("Realtime model (live transcription)", { exact: true });
 		await expect(realtimeModel).toHaveAttribute("placeholder", "gpt-live-transcribe (default)");
 
-		await modal.locator('input[placeholder="model (optional)"]').fill("gpt-4o-mini-transcribe");
+		await modal.getByLabel("Model", { exact: true }).fill("gpt-4o-mini-transcribe");
 		await realtimeModel.fill("gpt-realtime-whisper");
 		await modal.getByRole("button", { name: "Save", exact: true }).click();
 

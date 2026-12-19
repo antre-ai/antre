@@ -14,7 +14,7 @@ test.describe("Theme", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/appearance");
 		await expect(page.getByRole("heading", { name: "Appearance", exact: true })).toBeVisible();
-		const themes = page.getByRole("group", { name: "Theme" });
+		const themes = page.getByRole("radiogroup", { name: "Theme" });
 		await expect(themes.getByRole("radio", { name: "System", exact: true })).toBeChecked();
 
 		await themes.getByText("Dark", { exact: true }).click();

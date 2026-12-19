@@ -1,10 +1,18 @@
 // ── Phone section (Settings > Phone) ─────────────────────────
 
-import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { PlainInput } from "../../components/forms/PlainInput";
 import { RichText } from "../../components/RichText";
+import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { Switch } from "../../components/ui/Checkbox";
+import { Dialog } from "../../components/ui/Dialog";
+import { ExternalLink } from "../../components/ui/ExternalLink";
+import { IconButton } from "../../components/ui/IconButton";
+import { TextField } from "../../components/ui/Input";
+import { List, ListRow } from "../../components/ui/List";
+import { FormMessage } from "../../components/ui/Notice";
+import { EmptyState, Loading } from "../../components/ui/States";
 import { t } from "../../i18n";
 import {
 	fetchPhoneProviders,
@@ -17,26 +25,19 @@ import {
 } from "../../phone-utils";
 import { serverText } from "../../server-text";
 import { connected } from "../../signals";
-import { targetChecked, targetValue } from "../../typed-events";
-import { Modal } from "../../ui";
+import { showToast } from "../../ui";
 import type { RpcResponse } from "./_shared";
-import { rerender } from "./_shared";
-
-const showConfigModal = signal(false);
-const selectedProvider = signal<PhoneProviderData | null>(null);
+import { SettingsSectionPage } from "./SettingsSectionPage";
 
 export function PhoneSection(): VNode {
 	const [providers, setProviders] = useState<PhoneProviderData[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState<string | null>(null);
-	const [msg, setMsg] = useState<string | null>(null);
-	const [err, setErr] = useState<string | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	const [configuring, setConfiguring] = useState<PhoneProviderData | null>(null);
 
 	function fetchStatus(silent?: boolean): void {
-		if (!silent) {
-			setLoading(true);
-			rerender();
-		}
+		if (!silent) setLoading(true);
 		fetchPhoneProviders()
 			.then((r: unknown) => {
 				const res = r as RpcResponse;
@@ -44,12 +45,10 @@ export function PhoneSection(): VNode {
 					const data = res.payload as PhoneProviders;
 					setProviders(data?.providers || []);
 				}
-				if (!silent) setLoading(false);
-				rerender();
 			})
-			.catch(() => {
+			.catch(() => undefined)
+			.finally(() => {
 				if (!silent) setLoading(false);
-				rerender();
 			});
 	}
 
@@ -57,110 +56,83 @@ export function PhoneSection(): VNode {
 		if (connected.value) fetchStatus();
 	}, [connected.value]);
 
-	function onToggle(provider: PhoneProviderData, enabled: boolean): void {
-		setErr(null);
-		setMsg(null);
+	/** Runs one action on a provider: a toast when it worked, a message on the page when it did not. */
+	function runOnProvider(provider: PhoneProviderData, request: Promise<unknown>, done: string, failed: string): void {
+		setError(null);
 		setSaving(provider.id);
-		rerender();
-		togglePhoneProvider(provider.id, enabled)
+		request
 			.then((r: unknown) => {
 				const res = r as RpcResponse;
-				setSaving(null);
 				if (res?.ok) {
-					setMsg(`${provider.name} ${enabled ? "enabled" : "disabled"}.`);
-					setTimeout(() => {
-						setMsg(null);
-						rerender();
-					}, 2000);
+					showToast(done, "success");
 					fetchStatus(true);
 				} else {
-					setErr((res?.error as { message?: string })?.message || t("common:errors.toggleProviderFailed"));
+					setError((res?.error as { message?: string })?.message || failed);
 				}
-				rerender();
 			})
-			.catch((e: Error) => {
-				setSaving(null);
-				setErr(e.message);
-				rerender();
-			});
+			.catch((e: Error) => setError(e.message))
+			.finally(() => setSaving(null));
 	}
 
-	function onConfigure(provider: PhoneProviderData): void {
-		selectedProvider.value = provider;
-		showConfigModal.value = true;
+	function onToggle(provider: PhoneProviderData, enabled: boolean): void {
+		runOnProvider(
+			provider,
+			togglePhoneProvider(provider.id, enabled),
+			t(enabled ? "settings:voice.providerEnabled" : "settings:voice.providerDisabled", { name: provider.name }),
+			t("common:errors.toggleProviderFailed"),
+		);
 	}
 
 	function onRemoveKey(provider: PhoneProviderData): void {
-		setSaving(provider.id);
-		removePhoneKey(provider.id)
-			.then((r: unknown) => {
-				const res = r as RpcResponse;
-				setSaving(null);
-				if (res?.ok) {
-					setMsg(`${provider.name} credentials removed.`);
-					setTimeout(() => {
-						setMsg(null);
-						rerender();
-					}, 2000);
-					fetchStatus(true);
-				} else {
-					setErr((res?.error as { message?: string })?.message || t("common:errors.removeKeyFailed"));
-				}
-				rerender();
-			})
-			.catch((e: Error) => {
-				setSaving(null);
-				setErr(e.message);
-				rerender();
-			});
-	}
-
-	if (loading) {
-		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-				<h2 className="text-base font-medium text-ink-strong">{t("settings:nav.items.phone")}</h2>
-				<div className="text-xs text-ink-muted">{t("settings:phone.loadingProviders")}</div>
-			</div>
+		runOnProvider(
+			provider,
+			removePhoneKey(provider.id),
+			t("settings:phone.credentialsRemoved", { name: provider.name }),
+			t("common:errors.removeKeyFailed"),
 		);
 	}
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-3 overflow-y-auto">
-			<h2 className="text-base font-medium text-ink-strong">{t("settings:nav.items.phone")}</h2>
-			<p className="text-xs text-ink-muted max-w-form leading-relaxed">
-				<RichText text={t("settings:phone.description")} />
-			</p>
-
-			{msg && <div className="text-xs text-green-600">{msg}</div>}
-			{err && <div className="text-xs text-red-500">{err}</div>}
-
-			<div className="flex flex-col gap-2 max-w-form">
-				{providers.map((p) => (
-					<PhoneProviderCard
-						key={p.id}
-						provider={p}
-						saving={saving === p.id}
-						onToggle={(enabled) => onToggle(p, enabled)}
-						onConfigure={() => onConfigure(p)}
-						onRemoveKey={() => onRemoveKey(p)}
-					/>
-				))}
-				{providers.length === 0 && <div className="text-xs text-ink-muted">{t("settings:phone.noProviders")}</div>}
-			</div>
-
-			<PhoneConfigModal
-				onSaved={() => {
-					showConfigModal.value = false;
-					fetchStatus(true);
-				}}
-			/>
-		</div>
+		<SettingsSectionPage
+			title={t("settings:nav.items.phone")}
+			subtitle={<RichText text={t("settings:phone.description")} />}
+		>
+			{error ? <FormMessage error={error} /> : null}
+			{loading ? (
+				<Loading block label={t("settings:phone.loadingProviders")} />
+			) : providers.length > 0 ? (
+				<List>
+					{providers.map((provider) => (
+						<PhoneProviderRow
+							key={provider.id}
+							provider={provider}
+							saving={saving === provider.id}
+							onToggle={(enabled) => onToggle(provider, enabled)}
+							onConfigure={() => setConfiguring(provider)}
+							onRemoveKey={() => onRemoveKey(provider)}
+						/>
+					))}
+				</List>
+			) : (
+				<EmptyState compact title={t("settings:phone.noProviders")} />
+			)}
+			{configuring ? (
+				<PhoneConfigDialog
+					provider={configuring}
+					onClose={() => setConfiguring(null)}
+					onSaved={() => {
+						setConfiguring(null);
+						fetchStatus(true);
+					}}
+				/>
+			) : null}
+		</SettingsSectionPage>
 	);
 }
 
-// ── Provider card ──────────────────────────────────────────
+// ── Provider row ───────────────────────────────────────────
 
-interface PhoneProviderCardProps {
+interface PhoneProviderRowProps {
 	provider: PhoneProviderData;
 	saving: boolean;
 	onToggle: (enabled: boolean) => void;
@@ -168,103 +140,79 @@ interface PhoneProviderCardProps {
 	onRemoveKey: () => void;
 }
 
-function PhoneProviderCard({ provider, saving, onToggle, onConfigure, onRemoveKey }: PhoneProviderCardProps): VNode {
+function PhoneProviderRow({ provider, saving, onToggle, onConfigure, onRemoveKey }: PhoneProviderRowProps): VNode {
 	const configured = provider.available;
-	const enabled = provider.enabled;
+	const fromNumber = provider.settings?.from_number;
 
 	return (
-		<div className={`rounded-corner-l border p-3 flex flex-col gap-2 ${enabled ? "border-lake" : "border-line"}`}>
-			<div className="flex items-center justify-between">
-				<div className="flex items-center gap-2">
-					<span className="icon icon-phone" />
-					<span className="text-sm font-medium text-ink-strong">{provider.name}</span>
-					{provider.category && (
-						<span className="text-[10px] px-1.5 py-0.5 rounded bg-raised-2 text-ink-muted">{provider.category}</span>
-					)}
-				</div>
-				<div className="flex items-center gap-2">
-					{configured && (
-						<label className="flex items-center gap-1.5 cursor-pointer">
-							<input type="checkbox" checked={enabled} disabled={saving} onChange={(e) => onToggle(targetChecked(e))} />
-							<span className="text-xs text-ink-muted">
-								{enabled ? t("common:status.enabled") : t("common:status.disabled")}
-							</span>
-						</label>
-					)}
-				</div>
-			</div>
-
-			{provider.description && (
-				<div className="text-xs text-ink-muted">
-					{serverText(`settings:phoneProviders.${provider.id}.description`, provider.description)}
-				</div>
-			)}
-
-			{provider.settings?.from_number && (
-				<div className="text-xs text-ink-muted">
-					{t("settings:phone.numberLabel")}{" "}
-					<span className="font-code text-ink-strong">{provider.settings.from_number}</span>
-				</div>
-			)}
-
-			<div className="flex items-center gap-2 mt-1">
-				<button type="button" className="provider-btn provider-btn-secondary text-xs px-2 py-1" onClick={onConfigure}>
-					{configured ? t("common:actions.configure") : t("settings:phone.setupCredentials")}
-				</button>
-				{configured && (
-					<button
-						type="button"
-						className="provider-btn provider-btn-danger text-xs px-2 py-1"
-						disabled={saving}
-						onClick={onRemoveKey}
-					>
-						{t("common:actions.remove")}
-					</button>
-				)}
-			</div>
-		</div>
+		<ListRow
+			leading="phone"
+			title={<span>{provider.name}</span>}
+			badges={provider.category ? <Badge outline>{provider.category}</Badge> : null}
+			meta={
+				<>
+					{provider.description ? (
+						<div>{serverText(`settings:phoneProviders.${provider.id}.description`, provider.description)}</div>
+					) : null}
+					{fromNumber ? (
+						<div>
+							{t("settings:phone.numberLabel")} <span className="font-code text-ink">{fromNumber}</span>
+						</div>
+					) : null}
+				</>
+			}
+			actions={
+				<>
+					<Button size="sm" onClick={onConfigure}>
+						{configured ? t("common:actions.configure") : t("settings:phone.setupCredentials")}
+					</Button>
+					{configured ? (
+						<>
+							<IconButton
+								icon="trash"
+								tone="danger"
+								label={t("common:actions.remove")}
+								disabled={saving}
+								onClick={onRemoveKey}
+							/>
+							<Switch label={provider.name} hideLabel checked={!!provider.enabled} busy={saving} onChange={onToggle} />
+						</>
+					) : null}
+				</>
+			}
+		/>
 	);
 }
 
-// ── Config modal ──────────────────────────────────────────
+// ── Config dialog ─────────────────────────────────────────
 
-interface PhoneConfigModalProps {
+interface PhoneConfigDialogProps {
+	provider: PhoneProviderData;
+	onClose: () => void;
 	onSaved: () => void;
 }
 
-function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
-	const provider = selectedProvider.value;
+function PhoneConfigDialog({ provider, onClose, onSaved }: PhoneConfigDialogProps): VNode {
 	const credentialFields = phoneCredentialFields(provider);
 	const [primaryCredential, setPrimaryCredential] = useState("");
 	const [secondaryCredential, setSecondaryCredential] = useState("");
-	const [fromNumber, setFromNumber] = useState("");
-	const [webhookUrl, setWebhookUrl] = useState("");
+	const [fromNumber, setFromNumber] = useState(provider.settings?.from_number || "");
+	const [webhookUrl, setWebhookUrl] = useState(provider.settings?.webhook_url || "");
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [numberError, setNumberError] = useState<string | null>(null);
 
-	useEffect(() => {
-		if (provider) {
-			setPrimaryCredential("");
-			setSecondaryCredential("");
-			setFromNumber(provider.settings?.from_number || "");
-			setWebhookUrl(provider.settings?.webhook_url || "");
-			setError(null);
-		}
-	}, [provider?.id, showConfigModal.value]);
-
-	function onSubmit(event: Event): void {
-		event.preventDefault();
-		if (!provider) return;
-
+	function onSubmit(): void {
 		// If credentials are provided, save them. Otherwise just save settings.
 		const hasCredentials = primaryCredential.trim() && secondaryCredential.trim();
 
+		setError(null);
 		if (fromNumber.trim() && !fromNumber.trim().startsWith("+")) {
-			setError(t("settings:phone.e164"));
+			setNumberError(t("settings:phone.e164"));
 			return;
 		}
 
-		setError(null);
+		setNumberError(null);
 		setSaving(true);
 
 		const opts = {
@@ -293,98 +241,75 @@ function PhoneConfigModal({ onSaved }: PhoneConfigModalProps): VNode {
 	}
 
 	return (
-		<Modal
-			show={showConfigModal.value}
-			onClose={() => {
-				showConfigModal.value = false;
-			}}
-			title={
-				provider ? t("settings:phone.configureNamed", { name: provider.name }) : t("settings:phone.configureProvider")
+		<Dialog
+			open
+			onClose={onClose}
+			onSubmit={onSubmit}
+			title={t("settings:phone.configureNamed", { name: provider.name })}
+			subtitle={provider.hint ? serverText(`settings:phoneProviders.${provider.id}.hint`, provider.hint) : undefined}
+			footer={
+				<>
+					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
+					<Button type="submit" variant="primary" busy={saving}>
+						{saving ? t("common:actions.saving") : t("common:actions.save")}
+					</Button>
+				</>
 			}
 		>
-			<form className="flex flex-col gap-3" onSubmit={onSubmit}>
-				{provider?.hint && (
-					<div className="text-xs text-ink-muted">
-						{serverText(`settings:phoneProviders.${provider.id}.hint`, provider.hint)}
-					</div>
-				)}
-
-				{provider?.keyUrl && (
-					<div className="text-xs text-ink-muted">
-						{t("settings:phone.credentialsFrom")}{" "}
-						<a href={provider.keyUrl} target="_blank" rel="noopener noreferrer" className="underline text-lake">
-							{provider.keyUrlLabel || provider.keyUrl}
-						</a>
-					</div>
-				)}
-
-				<label className="text-xs text-ink-muted" htmlFor="phone-primary-credential">
-					{credentialFields.primaryLabel}
-				</label>
-				<PlainInput
+			<div className="flex min-w-0 flex-col gap-4">
+				{provider.keyUrl ? (
+					<p className="m-0 text-xs text-ink-muted">
+						<RichText
+							text={t("settings:phone.credentialsFrom", { label: provider.keyUrlLabel || provider.keyUrl })}
+							tags={{
+								link: (children, key) => (
+									<ExternalLink key={key} href={provider.keyUrl as string}>
+										{children}
+									</ExternalLink>
+								),
+							}}
+						/>
+					</p>
+				) : null}
+				<TextField
 					id="phone-primary-credential"
+					label={credentialFields.primaryLabel}
 					type={credentialFields.primaryIsSecret ? "password" : "text"}
-					className="channel-input"
+					mono
+					autoComplete="off"
 					placeholder={credentialFields.primaryPlaceholder}
 					value={primaryCredential}
-					onInput={(e) => setPrimaryCredential(targetValue(e))}
+					onInput={setPrimaryCredential}
 				/>
-
-				<label className="text-xs text-ink-muted" htmlFor="phone-secondary-credential">
-					{credentialFields.secondaryLabel}
-				</label>
-				<PlainInput
+				<TextField
 					id="phone-secondary-credential"
+					label={credentialFields.secondaryLabel}
 					type={credentialFields.secondaryIsSecret ? "password" : "text"}
-					className="channel-input"
+					mono
+					autoComplete="off"
 					placeholder={credentialFields.secondaryPlaceholder}
 					value={secondaryCredential}
-					onInput={(e) => setSecondaryCredential(targetValue(e))}
+					onInput={setSecondaryCredential}
 				/>
-
-				<label className="text-xs text-ink-muted" htmlFor="phone-from-number">
-					{t("settings:phone.phoneNumber")}
-				</label>
-				<input
+				<TextField
 					id="phone-from-number"
-					type="text"
-					className="channel-input"
+					label={t("settings:phone.phoneNumber")}
 					placeholder="+15551234567"
 					value={fromNumber}
-					onInput={(e) => setFromNumber(targetValue(e))}
+					onInput={setFromNumber}
+					error={numberError}
 				/>
-
-				<label className="text-xs text-ink-muted" htmlFor="phone-webhook-url">
-					{t("settings:phone.webhookUrl")}
-				</label>
-				<input
+				<TextField
 					id="phone-webhook-url"
-					type="text"
-					className="channel-input"
+					label={t("settings:phone.webhookUrl")}
+					hint={t("settings:phone.webhookUrlHint")}
 					placeholder="https://your-domain.com"
 					value={webhookUrl}
-					onInput={(e) => setWebhookUrl(targetValue(e))}
+					onInput={setWebhookUrl}
 				/>
-				<span className="text-[10px] text-ink-muted">{t("settings:phone.webhookUrlHint")}</span>
-
-				{error && <div className="text-xs text-red-500">{error}</div>}
-
-				<div className="flex gap-2 mt-1">
-					<button type="submit" className="provider-btn text-xs" disabled={saving}>
-						{saving ? t("settings:config.savingBtn") : t("settings:config.saveBtn")}
-					</button>
-					<button
-						type="button"
-						className="provider-btn provider-btn-secondary text-xs"
-						onClick={() => {
-							showConfigModal.value = false;
-						}}
-					>
-						{t("settings:devices.cancel")}
-					</button>
-				</div>
-			</form>
-		</Modal>
+				{error ? <FormMessage error={error} /> : null}
+			</div>
+		</Dialog>
 	);
 }
 
@@ -397,8 +322,8 @@ interface PhoneCredentialFields {
 	secondaryIsSecret: boolean;
 }
 
-function phoneCredentialFields(provider: PhoneProviderData | null): PhoneCredentialFields {
-	switch (provider?.id) {
+function phoneCredentialFields(provider: PhoneProviderData): PhoneCredentialFields {
+	switch (provider.id) {
 		case "telnyx":
 			return {
 				primaryLabel: t("settings:phone.apiKey"),
@@ -420,7 +345,7 @@ function phoneCredentialFields(provider: PhoneProviderData | null): PhoneCredent
 		default:
 			return {
 				primaryLabel: "Account SID",
-				primaryPlaceholder: provider?.keyPlaceholder || "AC...",
+				primaryPlaceholder: provider.keyPlaceholder || "AC...",
 				primaryIsSecret: false,
 				secondaryLabel: t("settings:phone.authToken"),
 				secondaryPlaceholder: t("settings:phone.authToken"),

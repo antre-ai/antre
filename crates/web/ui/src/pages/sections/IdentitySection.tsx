@@ -6,190 +6,152 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { SectionHeading, StatusMessage, SubHeading } from "../../components/forms";
 import { RichText } from "../../components/RichText";
+import { Button } from "../../components/ui/Button";
+import { TextField } from "../../components/ui/Input";
+import { FormMessage } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { useSaveState } from "../../components/ui/SaveButton";
+import { SelectField } from "../../components/ui/Select";
+import { Loading } from "../../components/ui/States";
 import * as gon from "../../gon";
 import { refresh as refreshGon } from "../../gon";
 import { setLocale, t } from "../../i18n";
 import { updateIdentity } from "../../identity-utils";
-import { targetValue } from "../../typed-events";
 import type { IdentityData, RpcResponse } from "./_shared";
 import { identity, loading, rerender } from "./_shared";
+import { SettingsSectionPage } from "./SettingsSectionPage";
 
-export function IdentitySection(): VNode {
+function UserNameSection(): VNode {
 	const id = identity.value;
-	const storedLocale = localStorage.getItem("antre-locale");
-
 	const [userName, setUserName] = useState(id?.user_name || "");
-	const [uiLanguage, setUiLanguage] = useState(storedLocale || "auto");
-	const [userNameSaving, setUserNameSaving] = useState(false);
-	const [languageSaving, setLanguageSaving] = useState(false);
-	const [saved, setSaved] = useState(false);
-	const [languageSaved, setLanguageSaved] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const [languageError, setLanguageError] = useState<string | null>(null);
-	const userNameEditingRef = useRef(false);
+	const save = useSaveState();
+	const editingRef = useRef(false);
 
 	useEffect(() => {
 		if (!id) return;
-		if (userNameEditingRef.current) return;
+		if (editingRef.current) return;
 		setUserName(id.user_name || "");
 	}, [id]);
 
-	const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-	function flashSaved(): void {
-		if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-		setSaved(true);
-		savedTimerRef.current = setTimeout(() => {
-			savedTimerRef.current = null;
-			setSaved(false);
-			rerender();
-		}, 2000);
-	}
-
-	if (loading.value) {
-		return (
-			<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-				<div className="text-xs text-ink-muted">{t("common:status.loading")}</div>
-			</div>
-		);
-	}
-
-	function onUserNameBlur(e: Event): void {
-		const trimmed = targetValue(e).trim();
+	function saveName(): void {
+		const trimmed = userName.trim();
 		const currentValue = (identity.value?.user_name || "").trim();
 		if (trimmed === currentValue) {
-			userNameEditingRef.current = false;
+			editingRef.current = false;
 			return;
 		}
 		if (!trimmed) {
-			userNameEditingRef.current = false;
-			setError(t("settings:identity.yourNameRequired"));
+			editingRef.current = false;
+			save.setError(t("settings:identity.yourNameRequired"));
 			return;
 		}
-		setError(null);
-		setSaved(false);
-		setUserNameSaving(true);
+		save.reset();
+		save.setSaving(true);
 		updateIdentity({ user_name: trimmed }, { agentId: "main" }).then((res: RpcResponse) => {
-			setUserNameSaving(false);
-			userNameEditingRef.current = false;
+			save.setSaving(false);
+			editingRef.current = false;
 			if (res?.ok) {
 				const payload = res.payload as IdentityData;
 				identity.value = payload;
 				gon.set("identity", payload as import("../../types/gon").ResolvedIdentity);
 				refreshGon();
 				setUserName(payload?.user_name || "");
-				flashSaved();
+				save.flashSaved();
 			} else {
-				setError(res?.error?.message || t("common:errors.saveFailed"));
+				save.setError(res?.error?.message || t("common:errors.saveFailed"));
 			}
-			rerender();
 		});
 	}
 
-	function onApplyLanguage(): void {
-		setLanguageSaving(true);
-		setLanguageSaved(false);
-		setLanguageError(null);
+	return (
+		<Section
+			title={t("settings:identity.yourNameTitle")}
+			hint={<RichText text={t("settings:identity.userNameSavedTo")} />}
+		>
+			<div className="flex flex-wrap items-center gap-2">
+				<TextField
+					label={t("settings:identity.yourNameTitle")}
+					hideLabel
+					className="w-72 max-w-full"
+					value={userName}
+					error={save.error}
+					onFocus={() => {
+						editingRef.current = true;
+					}}
+					onInput={setUserName}
+					onBlur={saveName}
+					placeholder={t("settings:identity.yourNamePlaceholder")}
+				/>
+				{save.saving ? <Loading label={t("common:actions.saving")} /> : null}
+				<FormMessage success={save.saved ? t("common:actions.saved") : null} />
+			</div>
+		</Section>
+	);
+}
 
-		const nextLanguage = uiLanguage === "auto" ? navigator.language || "en" : uiLanguage;
-		setLocale(nextLanguage)
+function LanguageSection(): VNode {
+	const [language, setLanguage] = useState(localStorage.getItem("antre-locale") || "auto");
+	const save = useSaveState();
+
+	function applyLanguage(): void {
+		save.reset();
+		save.setSaving(true);
+		setLocale(language === "auto" ? navigator.language || "en" : language)
 			.then(() => {
-				if (uiLanguage === "auto") {
-					localStorage.removeItem("antre-locale");
-				}
-				setLanguageSaving(false);
-				setLanguageSaved(true);
-				setTimeout(() => {
-					setLanguageSaved(false);
-					rerender();
-				}, 2000);
-				rerender();
+				if (language === "auto") localStorage.removeItem("antre-locale");
+				save.flashSaved();
 			})
-			.catch((err: Error) => {
-				setLanguageSaving(false);
-				setLanguageError(err?.message || t("common:errors.languageFailed"));
+			.catch((err: Error) => save.setError(err?.message || t("common:errors.languageFailed")))
+			.finally(() => {
+				save.setSaving(false);
+				// The texts outside this section follow the new language too.
 				rerender();
 			});
 	}
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<SectionHeading title={t("settings:nav.items.profile")} />
-			<div style={{ maxWidth: "600px", display: "flex", flexDirection: "column", gap: "16px" }}>
-				{/* User name */}
-				<div>
-					<SubHeading title={t("settings:identity.yourNameTitle")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						<RichText text={t("settings:identity.userNameSavedTo")} />
-					</p>
-					<div className="flex items-center gap-2">
-						<input
-							type="text"
-							className="provider-key-input"
-							style={{ width: "100%", maxWidth: "280px" }}
-							value={userName}
-							onFocus={() => {
-								userNameEditingRef.current = true;
-							}}
-							onInput={(e: Event) => setUserName(targetValue(e))}
-							onBlur={onUserNameBlur}
-							placeholder={t("settings:identity.yourNamePlaceholder")}
-						/>
-						{userNameSaving && <span className="text-xs text-ink-muted">{t("common:actions.saving")}</span>}
-						<StatusMessage error={error} success={saved ? t("common:actions.saved") : null} />
-					</div>
-				</div>
-
-				{/* Language */}
-				<div>
-					<SubHeading title={t("settings:identity.languageSection")} />
-					<p className="text-xs text-ink-muted" style={{ margin: "0 0 8px" }}>
-						{t("settings:identity.uiLanguageHint")}
-					</p>
-					<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-						<label htmlFor="identityLanguageSelect" className="text-xs text-ink-muted">
-							{t("settings:identity.uiLanguage")}
-						</label>
-						<select
-							id="identityLanguageSelect"
-							className="provider-key-input"
-							style={{ maxWidth: "220px" }}
-							value={uiLanguage}
-							onChange={(e: Event) => {
-								setUiLanguage(targetValue(e));
-								setLanguageSaved(false);
-								setLanguageError(null);
-								rerender();
-							}}
-						>
-							<option value="auto">{t("settings:identity.languageAuto")}</option>
-							<option value="en">{t("settings:identity.languageEnglish")}</option>
-							<option value="fr">{t("settings:identity.languageFrench")}</option>
-							<option value="zh">{"\u7B80\u4F53\u4E2D\u6587"}</option>
-							<option value="zh-TW">{"\u6B63\u9AD4\u4E2D\u6587\uFF08\u81FA\u7063\uFF09"}</option>
-						</select>
-						<button
-							type="button"
-							id="identityLanguageApplyBtn"
-							className="provider-btn provider-btn-secondary"
-							disabled={languageSaving}
-							onClick={onApplyLanguage}
-						>
-							{languageSaving ? t("onboarding:remote.applying") : t("settings:identity.applyLanguage")}
-						</button>
-						<StatusMessage
-							error={languageError}
-							success={languageSaved ? t("settings:identity.languageUpdated") : null}
-						/>
-					</div>
-				</div>
+		<Section title={t("settings:identity.languageSection")} hint={t("settings:identity.uiLanguageHint")}>
+			<div className="flex flex-wrap items-end gap-2">
+				<SelectField
+					id="identityLanguageSelect"
+					label={t("settings:identity.uiLanguage")}
+					className="w-56 max-w-full"
+					value={language}
+					onChange={(next) => {
+						setLanguage(next);
+						save.reset();
+					}}
+					options={[
+						{ value: "auto", label: t("settings:identity.languageAuto") },
+						{ value: "en", label: t("settings:identity.languageEnglish") },
+						{ value: "fr", label: t("settings:identity.languageFrench") },
+						{ value: "zh", label: "\u7B80\u4F53\u4E2D\u6587" },
+						{ value: "zh-TW", label: "\u6B63\u9AD4\u4E2D\u6587\uFF08\u81FA\u7063\uFF09" },
+					]}
+				/>
+				<Button id="identityLanguageApplyBtn" busy={save.saving} onClick={applyLanguage}>
+					{save.saving ? t("onboarding:remote.applying") : t("settings:identity.applyLanguage")}
+				</Button>
+				<FormMessage error={save.error} success={save.saved ? t("settings:identity.languageUpdated") : null} />
 			</div>
-			{gon.get("version") ? (
-				<p className="text-xs text-ink-muted" style={{ marginTop: "auto", paddingTop: "16px" }}>
-					v{gon.get("version")}
-				</p>
-			) : null}
-		</div>
+		</Section>
+	);
+}
+
+export function IdentitySection(): VNode {
+	const version = gon.get("version");
+	return (
+		<SettingsSectionPage title={t("settings:nav.items.profile")}>
+			{loading.value ? (
+				<Loading block />
+			) : (
+				<>
+					<UserNameSection />
+					<LanguageSection />
+					{version ? <p className="m-0 mt-auto text-xs text-ink-muted">v{version}</p> : null}
+				</>
+			)}
+		</SettingsSectionPage>
 	);
 }
