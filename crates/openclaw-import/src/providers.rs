@@ -214,7 +214,7 @@ pub async fn store_providers(imported: &ImportedProviders, accounts: &AccountSto
             Err(antre_accounts::Error::VaultLocked) => {
                 errors.push(
                     "the vault is locked, so keys cannot be stored: unlock it in \
-                     Settings > Security, then import again"
+                     Settings › Encryption, then import again"
                         .to_string(),
                 );
                 break;

@@ -14,8 +14,7 @@ pub(crate) const VOICE_REPLY_TRANSCRIPTION_FAILED: &str =
 pub(crate) const VOICE_REPLY_DOWNLOAD_FAILED: &str =
     "I couldn't download your voice message. Please try again.";
 pub(crate) const VOICE_REPLY_TOO_LARGE: &str = "Your voice message is too long for me to transcribe. Could you send a shorter one or type it out?";
-pub(crate) const VOICE_REPLY_STT_SETUP_HINT: &str =
-    "I can't understand voice, you did not configure it, please visit Settings -> Voice";
+pub(crate) const VOICE_REPLY_STT_SETUP_HINT: &str = "I can't listen to voice messages yet: speech to text is not set up. Choose a provider in Settings › Voice.";
 
 impl SignalAttachment {
     /// Short STT format name for audio attachments, `None` for anything else.

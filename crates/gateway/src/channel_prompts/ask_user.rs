@@ -105,8 +105,8 @@ impl UserAsker for GatewayUserAsker {
         let (answer, channel_notice) = match answered {
             Ok((AnsweredIn::Web, answer)) => {
                 let notice = match answer {
-                    UserAnswer::Cancelled => "The question was closed from the web UI.",
-                    _ => "Answered in the web UI.",
+                    UserAnswer::Cancelled => "The question was closed in Antre.",
+                    _ => "Answered in Antre.",
                 };
                 web.close(outcome_of(&answer)).await;
                 (answer, Some(notice))

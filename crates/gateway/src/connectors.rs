@@ -1299,7 +1299,7 @@ impl ConnectorManager {
             .map_err(|error| internal(error, "inspect connector password"))?
         {
             return Err(ConnectorManagerError::Unavailable(
-                "vault is sealed; connector passwords cannot be persisted".to_owned(),
+                "the vault is locked, so the password of the connection cannot be saved: unlock it in Settings › Encryption".to_owned(),
             ));
         }
         Ok(())
@@ -1324,7 +1324,7 @@ impl ConnectorManager {
                 .map_err(|error| internal(error, "check connector vault status"))?;
             if matches!(status, VaultStatus::Sealed) {
                 return Err(ConnectorManagerError::Unavailable(
-                    "vault is sealed; connector passwords are unavailable".to_owned(),
+                    "the vault is locked, so the password of the connection cannot be read: unlock it in Settings › Encryption".to_owned(),
                 ));
             }
         }
@@ -1340,7 +1340,7 @@ impl ConnectorManager {
         };
         if !vault.is_unsealed().await {
             return Err(ConnectorManagerError::Unavailable(
-                "vault is sealed; connector passwords are unavailable".to_owned(),
+                "the vault is locked, so the password of the connection cannot be read: unlock it in Settings › Encryption".to_owned(),
             ));
         }
         decrypt_secret_fields(
@@ -1421,7 +1421,7 @@ fn safe_sync_error(error: &ConnectorManagerError) -> &'static str {
         ConnectorManagerError::GmailProvider(_) => "Gmail synchronization failed",
         ConnectorManagerError::HimalayaProvider(_) => "Himalaya email synchronization failed",
         ConnectorManagerError::Unavailable(_) => {
-            "Connector credentials are unavailable while the vault is sealed"
+            "The vault is locked, so the credentials of the connection cannot be read: unlock it in Settings › Encryption"
         },
         _ => "Connector synchronization failed",
     }

@@ -42,7 +42,7 @@ fn unix_now() -> i64 {
         .as_secs() as i64
 }
 
-const OTP_CHALLENGE_MSG: &str = "To use this bot, please enter the verification code.\n\nAsk the bot owner for the code; it is visible in the web UI under Channels > Senders.\n\nThe code expires in 5 minutes.";
+const OTP_CHALLENGE_MSG: &str = "To use this bot, enter the verification code.\n\nAsk the bot owner for it: Antre shows it in Settings › Channels › Senders.\n\nThe code expires in 5 minutes.";
 
 #[cfg(feature = "metrics")]
 fn record_otp_verification(result: &OtpVerifyResult) {

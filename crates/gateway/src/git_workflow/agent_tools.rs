@@ -224,7 +224,7 @@ impl AgentTool for PrReplyTool {
             .await
             .context("the repository has no GitHub 'origin' remote")?;
         let token = token::resolve(&self.0.state, &remote.host).await.context(
-            "no GitHub token: set GH_TOKEN in Settings > Environment or run `gh auth login`",
+            "no GitHub token: set GH_TOKEN in Settings › Environment variables, or run `gh auth login`",
         )?;
         let client = GithubClient::new(&remote.host, token)?;
         let number = match watcher::store() {

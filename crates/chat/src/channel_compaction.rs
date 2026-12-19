@@ -26,10 +26,7 @@ fn format_channel_compaction_notice(
         // recency_preserving before the LLM call landed. Report the
         // actual effective mode so users don't see "deterministic
         // strategy" when they picked recency_preserving.
-        format!(
-            "No LLM tokens used ({} strategy)",
-            mode_label.to_lowercase()
-        )
+        format!("No tokens used ({} strategy)", mode_label.to_lowercase())
     } else {
         format!(
             "Used {total} tokens ({input} in + {output} out)",
@@ -144,10 +141,10 @@ mod tests {
         let notice = format_channel_compaction_notice(&outcome(10, Some("a::b"), None), false);
         assert!(notice.ends_with("\nSummary written by a::b"), "{notice}");
         let notice = format_channel_compaction_notice(&outcome(0, Some("a::b"), None), false);
-        assert!(!notice.contains("No LLM tokens"), "{notice}");
+        assert!(!notice.contains("No tokens used"), "{notice}");
         let notice = format_channel_compaction_notice(&outcome(0, None, Some("down")), false);
         assert!(!notice.contains("written by"), "{notice}");
-        assert!(notice.contains("No LLM tokens"), "{notice}");
+        assert!(notice.contains("No tokens used"), "{notice}");
         assert!(notice.contains("down"), "{notice}");
     }
 }

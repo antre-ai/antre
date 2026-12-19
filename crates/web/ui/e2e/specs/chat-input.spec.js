@@ -16,7 +16,7 @@ function isNoProvidersConfiguredResponse(response) {
 	const message = err?.serverMessage || err?.message || "";
 	return (
 		err?.code === "UNAVAILABLE" ||
-		message.includes("no LLM providers configured") ||
+		message.includes("no provider is configured") ||
 		message.includes("chat not configured")
 	);
 }

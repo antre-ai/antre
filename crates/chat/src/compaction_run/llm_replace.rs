@@ -175,7 +175,7 @@ mod tests {
             .unwrap();
         assert_eq!(outcome.effective_mode, CompactionMode::Deterministic);
         let reason = outcome.fallback_reason.unwrap();
-        assert!(reason.contains("requires an LLM provider"), "{reason}");
+        assert!(reason.contains("requires a provider"), "{reason}");
     }
 
     #[tokio::test]

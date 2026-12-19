@@ -147,7 +147,11 @@ impl GatewayMcpHost {
         registry
             .first_with_tools()
             .or_else(|| registry.first())
-            .ok_or_else(|| antre_mcp::Error::message("no LLM provider is configured"))
+            .ok_or_else(|| {
+                antre_mcp::Error::message(
+                    "no provider is configured: add one in Settings › Models and providers",
+                )
+            })
     }
 }
 

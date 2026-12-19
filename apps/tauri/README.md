@@ -31,7 +31,7 @@ or `--antre PATH`.
   itself, with its own `operator.read` + `operator.approvals` key minted by
   `antre auth create-api-key`; see `docs/src/desktop-app.md`.
 - **Remote**: the window opens the daemon's pairing page
-  (`/login?pair`). The user types the code shown by Settings → Devices on a
+  (`/login?pair`). The user types the code shown by Settings › Devices on a
   signed-in device, or shows a code that a signed-in device approves; no
   password is typed in the shell, and the session is listed (and revocable)
   as "Antre desktop on …". For unattended setups, an API key with

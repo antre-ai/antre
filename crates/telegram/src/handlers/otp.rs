@@ -13,7 +13,7 @@ use crate::{
     state::AccountStateMap,
 };
 
-pub(super) const OTP_CHALLENGE_MSG: &str = "To use this bot, please enter the verification code.\n\nAsk the bot owner for the code \u{2014} it is visible in the web UI under <b>Channels \u{2192} Senders</b>.\n\nThe code expires in 5 minutes.";
+pub(super) const OTP_CHALLENGE_MSG: &str = "To use this bot, enter the verification code.\n\nAsk the bot owner for it: Antre shows it in <b>Settings › Channels › Senders</b>.\n\nThe code expires in 5 minutes.";
 
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn handle_otp_flow(

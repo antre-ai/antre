@@ -31,9 +31,9 @@ pub(crate) enum CompactionRunError {
     /// The strategy produced no summary text.
     #[error("compact produced empty summary")]
     EmptySummary,
-    /// A mode that requires an LLM provider was selected but none was passed.
+    /// A mode that requires a provider was selected but none was passed.
     #[cfg(feature = "llm-compaction")]
-    #[error("compaction mode '{mode}' requires an LLM provider to be available for the session")]
+    #[error("compaction mode '{mode}' requires a provider to be available for the session")]
     ProviderRequired { mode: &'static str },
     /// The user selected a mode that requires a cargo feature that isn't enabled.
     #[cfg(not(feature = "llm-compaction"))]
@@ -156,9 +156,9 @@ pub(crate) fn compaction_mode_key(mode: CompactionMode) -> &'static str {
 /// doc links share the same wording. The reference to
 /// `chat.compaction.mode` matches the TOML key so users can paste it
 /// straight into `antre.toml`.
-pub(crate) const SETTINGS_HINT: &str = "Change chat.compaction.mode in antre.toml (or the web UI settings panel) \
-     to pick a different compaction strategy. See \
-     https://antre-ai.github.io/docs/compaction for a comparison of the four modes.";
+pub(crate) const SETTINGS_HINT: &str = "For another strategy, go to Settings › Memory, \
+     or change chat.compaction.mode in antre.toml. The four modes are compared at \
+     https://antre-ai.github.io/docs/compaction";
 
 /// The provider window capped at `chat.compaction.max_context_tokens`, so the
 /// kept tail fits under the ceiling that triggered compaction.
@@ -480,7 +480,7 @@ mod tests {
                 .unwrap();
             assert_eq!(outcome.effective_mode, effective);
             let reason = outcome.fallback_reason.unwrap();
-            assert!(reason.contains("requires an LLM provider"), "{reason}");
+            assert!(reason.contains("requires a provider"), "{reason}");
         }
     }
 

@@ -51,7 +51,9 @@ impl ConnectorPlanner {
             registry.first_with_tools().or_else(|| registry.first())
         }
         .ok_or_else(|| {
-            ConnectorManagerError::Unavailable("no LLM provider is configured".to_owned())
+            ConnectorManagerError::Unavailable(
+                "no provider is configured: add one in Settings › Models and providers".to_owned(),
+            )
         })?;
 
         let supports_tools = provider.supports_tools();

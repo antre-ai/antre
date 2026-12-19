@@ -259,7 +259,7 @@ pub async fn sync_runtime_webauthn_host_and_notice(
     if has_passkeys {
         gateway.add_passkey_host_update_pending(&normalized).await;
         Some(format!(
-            "New host detected ({normalized}). Existing passkeys may not work on this host. Sign in with password, then add a new passkey in Settings > Authentication."
+            "New host detected ({normalized}). Existing passkeys may not work on this host. Log in with the password, then add a new passkey in Settings › Authentication."
         ))
     } else {
         None

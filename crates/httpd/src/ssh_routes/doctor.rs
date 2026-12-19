@@ -136,7 +136,7 @@ impl Finding {
                 pinned_targets,
                 encrypted_keys,
             } => format!(
-                "{keys} key(s), {targets} target(s), {pinned_targets} pinned target(s), {encrypted_keys} encrypted key(s)."
+                "Keys: {keys}. Targets: {targets}. Pinned targets: {pinned_targets}. Encrypted keys: {encrypted_keys}."
             ),
         }
     }
@@ -150,17 +150,17 @@ impl Finding {
                 Some("Install OpenSSH or fix PATH before using SSH execution targets.")
             },
             Self::LegacyTarget { .. } => Some(
-                "Move this into Settings → SSH if you want named targets, testing, and managed deploy keys.",
+                "Move this into Settings › SSH if you want named targets, testing, and managed deploy keys.",
             ),
-            Self::NoTarget => Some("Add a target in Settings → SSH or set tools.exec.ssh_target."),
+            Self::NoTarget => Some("Add a target in Settings › SSH, or set tools.exec.ssh_target."),
             Self::HostNotPinned => Some(
-                "Paste a known_hosts line into Settings → SSH to force strict host-key verification for this target.",
+                "Paste a known_hosts line into Settings › SSH to force strict host-key verification for this target.",
             ),
             Self::VaultLocked => Some(
-                "Unlock the vault in Settings → Encryption before testing or using this target.",
+                "Unlock the vault in Settings › Encryption before testing or using this target.",
             ),
             Self::NoNodeConnected => Some(
-                "Generate a connection token from the Nodes page or switch tools.exec.host back to local.",
+                "Generate a connection token in Settings › Nodes, or switch tools.exec.host back to local.",
             ),
             Self::NoDefaultNode => {
                 Some("Select a node from chat or set tools.exec.node if you want a fixed default.")
@@ -169,7 +169,7 @@ impl Finding {
                 Some("Switch tools.exec.host if you want remote execution by default.")
             },
             Self::NothingConfigured => Some(
-                "Generate a deploy key in Settings → SSH, copy the public key to the remote host, then add a named target.",
+                "Generate a deploy key in Settings › SSH, copy the public key to the remote host, then add a named target.",
             ),
             Self::SshClientFound
             | Self::ManagedTarget { .. }

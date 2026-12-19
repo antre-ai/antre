@@ -777,7 +777,7 @@ impl EventHandler for Handler {
                     if let Err(e) = send_discord_text_simple(
                         &ctx,
                         msg.channel_id,
-                        "I can't understand voice, you did not configure it, please visit Settings -> Voice",
+                        "I can't listen to voice messages yet: speech to text is not set up. Choose a provider in Settings › Voice.",
                     )
                     .await
                     {
@@ -992,8 +992,8 @@ impl EventHandler for Handler {
 /// OTP challenge message sent to non-allowlisted DM users.
 ///
 /// SECURITY: This message must NEVER contain the OTP code. The code is only
-/// visible to the admin in the web UI under Channels → Senders.
-const OTP_CHALLENGE_MSG: &str = "To use this bot, please enter the verification code.\n\nAsk the bot owner for the code \u{2014} it is visible in the web UI under **Channels \u{2192} Senders**.\n\nThe code expires in 5 minutes.";
+/// visible to the admin in Settings › Channels › Senders.
+const OTP_CHALLENGE_MSG: &str = "To use this bot, enter the verification code.\n\nAsk the bot owner for it: Antre shows it in **Settings › Channels › Senders**.\n\nThe code expires in 5 minutes.";
 
 /// Check if a message body looks like a 6-digit OTP code.
 fn looks_like_otp_code(text: &str) -> bool {

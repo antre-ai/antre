@@ -37,7 +37,7 @@ This is different from the `discord` channel skill — discrawl is for archiving
 2. Create a bot user and copy the bot token
 3. Set the token:
    - Via env var: `export DISCORD_BOT_TOKEN=<token>`
-   - Via Antre credential store (web UI → Settings → Environment Variables)
+   - Via Antre (Settings › Environment variables)
    - Via discrawl config: `~/.discrawl/config.toml`
 4. Invite the bot to target guilds with message read permissions
 5. Verify: `discrawl doctor`

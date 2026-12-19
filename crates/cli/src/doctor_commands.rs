@@ -303,7 +303,7 @@ fn check_security(config_dir: Option<&Path>, data_dir: &Path) -> Section {
         section.push(
             Status::Warn,
             format!(
-                "API keys found in config for: {}. Add these accounts in Settings > Models & providers, or write \"${{VARIABLE}}\" in the file",
+                "API keys found in config for: {}. Add these accounts in Settings › Models and providers, or write \"${{VARIABLE}}\" in the file",
                 keys_in_file.join(", ")
             ),
         );
@@ -555,7 +555,7 @@ async fn check_providers(
             section.push(
                 Status::Info,
                 format!(
-                    "{}: its LLM keys move to the database when the server starts with its vault unlocked",
+                    "{}: its provider keys move to the database when the server starts with its vault unlocked",
                     path.display()
                 ),
             );
@@ -621,7 +621,7 @@ async fn check_providers(
                 .unwrap_or_default();
             section.push(
                 Status::Warn,
-                format!("{name}: no account. Add one in Settings > Models & providers{variable}"),
+                format!("{name}: no account. Add one in Settings › Models and providers{variable}"),
             );
         }
     }
@@ -1009,7 +1009,7 @@ async fn check_remote_exec(config: &AntreConfig, data_dir: &Path) -> Section {
         section.push(
             Status::Info,
             format!(
-                "Managed SSH inventory: {} key(s), {} target(s), {} pinned target(s), {} encrypted key(s)",
+                "Managed SSH inventory: keys {}, targets {}, pinned targets {}, encrypted keys {}",
                 inventory.managed_key_count,
                 inventory.managed_target_count,
                 inventory.pinned_target_count,
@@ -1046,7 +1046,7 @@ async fn check_remote_exec(config: &AntreConfig, data_dir: &Path) -> Section {
         {
             section.push(
                 Status::Warn,
-                "Active managed SSH route is not host-pinned, paste a known_hosts line in Settings → SSH".to_string(),
+                "Active managed SSH route is not host-pinned, paste a known_hosts line in Settings › SSH".to_string(),
             );
         }
     } else {
@@ -1065,7 +1065,7 @@ async fn check_remote_exec(config: &AntreConfig, data_dir: &Path) -> Section {
         section.push(
             status,
             format!(
-                "Legacy ssh_target is configured as '{target}', move it into Settings → SSH if you want named targets, host pinning, and managed keys"
+                "Legacy ssh_target is configured as '{target}', move it into Settings › SSH if you want named targets, host pinning, and managed keys"
             ),
         );
     }
@@ -1085,7 +1085,7 @@ async fn check_remote_exec(config: &AntreConfig, data_dir: &Path) -> Section {
             }
             section.push(
                 Status::Info,
-                "Live paired-node presence and active-route tests are available from the Nodes page when the gateway is running".to_string(),
+                "Live paired-node presence and active-route tests are available in Settings › Nodes when the gateway is running".to_string(),
             );
         },
         "ssh" => {

@@ -91,7 +91,7 @@ impl ApiError {
         Self::new(
             StatusCode::UNAUTHORIZED,
             ErrorKind::InvalidApiKey,
-            "Missing or invalid API key. Create a key in Antre under Settings > OpenAI API.",
+            "Missing or invalid API key. Create one in Antre, in Settings › OpenAI-compatible API.",
         )
     }
 

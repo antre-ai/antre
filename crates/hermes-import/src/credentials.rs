@@ -128,7 +128,7 @@ pub async fn import_credentials(
             Err(antre_accounts::Error::VaultLocked) => {
                 report.errors.push(
                     "the vault is locked, so keys cannot be stored: unlock it in \
-                     Settings > Security, then import again"
+                     Settings › Encryption, then import again"
                         .to_string(),
                 );
                 break;

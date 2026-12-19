@@ -112,7 +112,7 @@ async fn encrypt_secret_config(
         .map_err(|error| secret_store_error("inspect plaintext webhook secrets", error))?;
     if has_plaintext {
         return Err(antre_webhooks::Error::message(
-            "vault is sealed; webhook secrets cannot be persisted",
+            "the vault is locked, so the secrets of the webhook cannot be saved: unlock it in Settings › Encryption",
         ));
     }
 
@@ -163,7 +163,9 @@ async fn decrypt_secret_config(
     };
 
     if !vault.is_unsealed().await {
-        anyhow::bail!("vault is sealed; encrypted webhook secrets are unavailable");
+        anyhow::bail!(
+            "the vault is locked, so the secrets of the webhook cannot be read: unlock it in Settings › Encryption"
+        );
     }
 
     decrypt_secret_fields(config, fields, WEBHOOK_SECRET_AAD_SCOPE, vault.as_ref()).await?;
@@ -753,7 +755,7 @@ mod tests {
         assert!(
             error
                 .to_string()
-                .contains("vault is sealed; webhook secrets cannot be persisted")
+                .contains("the secrets of the webhook cannot be saved")
         );
     }
 }

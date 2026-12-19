@@ -41,7 +41,11 @@ pub(in crate::channel_events) async fn handle_btw(
             .or_else(|| reg.first());
         match resolved {
             Some(p) => p,
-            None => return Err(ChannelError::unavailable("no LLM provider configured")),
+            None => {
+                return Err(ChannelError::unavailable(
+                    "no provider is configured: add one in Settings › Models and providers",
+                ));
+            },
         }
     };
 
@@ -352,7 +356,7 @@ pub(in crate::channel_events) async fn handle_insights(
         lines.push(format!("Insights \u{2014} last {days} days"));
         lines.push(String::new());
         lines.push(format!(
-            "LLM completions: {total_completions}  (errors: {total_errors})"
+            "Model calls: {total_completions}  (errors: {total_errors})"
         ));
         lines.push(format!(
             "Tokens: {total_tokens} total ({total_input_tokens} in / {total_output_tokens} out)"
@@ -362,7 +366,7 @@ pub(in crate::channel_events) async fn handle_insights(
         ));
         if span_hours > 0.0 {
             let completions_per_hour = total_completions as f64 / span_hours;
-            lines.push(format!("Rate: {completions_per_hour:.1} completions/hour"));
+            lines.push(format!("Rate: {completions_per_hour:.1} model calls/hour"));
         }
 
         if !provider_totals.is_empty() {

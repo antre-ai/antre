@@ -36,7 +36,7 @@ use crate::{
 
 use callbacks::{command_events_callback, interaction_events_callback, push_events_callback};
 
-const OTP_CHALLENGE_MSG: &str = "To use this bot, please enter the verification code.\n\nAsk the bot owner for the code; it is visible in the web UI under Channels > Senders.\n\nThe code expires in 5 minutes.";
+const OTP_CHALLENGE_MSG: &str = "To use this bot, enter the verification code.\n\nAsk the bot owner for it: Antre shows it in Settings › Channels › Senders.\n\nThe code expires in 5 minutes.";
 
 /// State stored in the Socket Mode listener for callback access.
 #[derive(Clone)]

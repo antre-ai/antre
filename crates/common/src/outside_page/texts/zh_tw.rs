@@ -13,22 +13,22 @@ pub(super) const TEXTS: Texts = Texts {
     },
     server_error: Message {
         title: "發生錯誤",
-        paragraphs: &["Antre 無法顯示此頁面。請重試。如果問題持續發生，請查看伺服器日誌。"],
+        paragraphs: &["Antre 無法顯示此頁面。請重試。如果問題持續發生，請查看日誌。"],
     },
     setup_required: Message {
         title: "首次設定",
         paragraphs: &[
-            "此 Antre 尚未設定。要在這裡完成設定，你需要伺服器啟動時顯示的一次性設定碼。",
+            "Antre 尚未設定。要在這裡完成設定，你需要它啟動時顯示的一次性設定碼。",
             "使用 Docker Compose 時，可用此指令查看：",
             "`docker compose logs antre`",
         ],
     },
-    setup_required_note: "無法進入已設定好的 Antre？在其所在機器上執行 `antre auth reset-password` 即可恢復存取。請勿在新的 Antre 上使用。",
+    setup_required_note: "Antre 已設定好，但你無法進入？在其所在機器上執行 `antre auth reset-password` 即可恢復存取。請勿在全新安裝上使用。",
     offline: OfflineTexts {
         message: Message {
             title: "你已離線",
             paragraphs: &[
-                "Antre 需要網路連線才能聯絡你的代理。你的對話安全地保存在伺服器上，重新連線後即可繼續。",
+                "Antre 需要網路連線才能聯絡你的代理。你的對話安全地保存在 Antre 中，重新連線後即可繼續。",
             ],
         },
         still_offline: "仍處於離線狀態。",
@@ -70,7 +70,7 @@ pub(super) const TEXTS: Texts = Texts {
         tool: "工具",
         done: "已完成",
         failed: "失敗",
-        reasoning: "推理",
+        reasoning: "思考",
         empty: "此對話沒有可顯示的訊息。",
         image: "分享的圖片",
         open_image: "開啟圖片",

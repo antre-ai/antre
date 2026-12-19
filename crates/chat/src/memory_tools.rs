@@ -1110,7 +1110,7 @@ impl MemoryForgetTool {
         registry
             .first_with_tools()
             .or_else(|| registry.first())
-            .ok_or_else(|| anyhow::anyhow!("no LLM provider is configured for memory_forget"))
+            .ok_or_else(|| anyhow::anyhow!("no provider is configured for memory_forget"))
     }
 }
 

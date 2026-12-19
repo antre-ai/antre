@@ -817,9 +817,7 @@ async fn channel_questions_also_show_on_the_web_and_close_the_chat_when_answered
         answer: "main".into()
     });
     assert_eq!(harness.pending_count().await, 0);
-    assert_eq!(harness.outbound.texts().await, vec![
-        "Answered in the web UI."
-    ]);
+    assert_eq!(harness.outbound.texts().await, vec!["Answered in Antre."]);
 }
 
 #[tokio::test]

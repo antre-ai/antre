@@ -165,7 +165,7 @@ pub(super) fn websocket_origin_host(
         .or(host)
 }
 
-/// Dedicated host terminal WebSocket stream (`Settings > Terminal`).
+/// Dedicated host terminal WebSocket stream (Settings › Terminal).
 /// Extract the client IP from proxy headers, falling back to the direct connection address.
 pub(super) fn extract_ws_client_ip(
     headers: &axum::http::HeaderMap,

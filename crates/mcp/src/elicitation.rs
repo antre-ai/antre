@@ -311,7 +311,7 @@ impl ElicitationView {
             format!("\n{fields}")
         };
         format!(
-            "MCP server '{}' is asking: {}{fields}\nAnswer it in the web UI within {} min; otherwise it is cancelled.",
+            "MCP server '{}' is asking: {}{fields}\nAnswer it in Antre within {} min; otherwise it is cancelled.",
             self.server,
             self.message,
             self.timeout_secs.div_ceil(60),

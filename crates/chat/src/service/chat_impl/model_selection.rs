@@ -180,7 +180,9 @@ pub(super) fn resolve_primary(
     } else {
         registry.first_with_tools()
     }
-    .ok_or_else(|| "no LLM providers configured".to_string())?;
+    .ok_or_else(|| {
+        "no provider is configured: add one in Settings › Models and providers".to_string()
+    })?;
     let provider = match account {
         Some(_) => registry
             .get_with_account(provider.id(), account)

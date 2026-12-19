@@ -1184,7 +1184,7 @@ impl ProviderRegistry {
 
     pub fn provider_summary(&self) -> String {
         if self.providers.is_empty() {
-            return "no LLM providers configured".into();
+            return "no provider configured".into();
         }
         let provider_count = self
             .models

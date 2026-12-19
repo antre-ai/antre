@@ -306,7 +306,7 @@ pub fn known_providers() -> Vec<KnownProvider> {
         let mut p = providers;
         p.push(KnownProvider {
             name: "local-llm",
-            display_name: "Local LLM (Offline)",
+            display_name: "Local model (offline)",
             auth_type: AuthType::Local,
             env_key: None,
             default_base_url: None,

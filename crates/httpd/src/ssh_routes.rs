@@ -717,7 +717,7 @@ fn classify_ssh_failure(stderr: &str) -> Option<(&'static str, String)> {
     if lower.contains("vault is locked") {
         return Some((
             "vault_locked",
-            "The vault is locked, so Antre cannot decrypt the managed SSH key. Unlock the vault in Settings → Encryption and retry.".to_string(),
+            "The vault is locked, so Antre cannot decrypt the managed SSH key. Unlock it in Settings › Encryption, then try again.".to_string(),
         ));
     }
 

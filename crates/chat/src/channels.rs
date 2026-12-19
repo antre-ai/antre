@@ -359,10 +359,7 @@ fn format_channel_compaction_notice(
         // recency_preserving before the LLM call landed. Report the
         // actual effective mode so users don't see "deterministic
         // strategy" when they picked recency_preserving.
-        format!(
-            "No LLM tokens used ({} strategy)",
-            mode_label.to_lowercase()
-        )
+        format!("No tokens used ({} strategy)", mode_label.to_lowercase())
     } else {
         format!(
             "Used {total} tokens ({input} in + {output} out)",

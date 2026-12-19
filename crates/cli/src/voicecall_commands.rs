@@ -139,7 +139,7 @@ pub async fn handle_voicecall(action: VoiceCallAction) -> Result<()> {
         },
         VoiceCallAction::Setup => {
             println!("Telephony setup check:");
-            println!("  1. Open Settings > Phone and choose a provider");
+            println!("  1. Open Settings › Phone and choose a provider");
             println!("  2. Save provider credentials and a caller phone number");
             println!("  3. Set webhook_url or server.external_url to a public HTTPS URL");
             println!("  4. Start the gateway: antre gateway");

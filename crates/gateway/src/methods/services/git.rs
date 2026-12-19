@@ -290,7 +290,7 @@ impl Unavailable {
             Self::Detached => "HEAD is detached",
             Self::NoRemote => "the repository has no GitHub 'origin' remote",
             Self::NoToken => {
-                "no GitHub token: set GH_TOKEN in Settings > Environment or run `gh auth login`"
+                "no GitHub token: set GH_TOKEN in Settings › Environment variables, or run `gh auth login`"
             },
             Self::NoClient => "GitHub is unreachable",
         }

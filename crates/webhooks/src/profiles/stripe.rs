@@ -157,7 +157,7 @@ impl SourceProfile for StripeProfile {
 
     fn setup_guide(&self) -> &str {
         "## Stripe Webhook Setup\n\n\
-         1. Go to Stripe Dashboard -> Developers -> Webhooks -> Add endpoint\n\
+         1. In the Stripe Dashboard, open Developers › Webhooks › Add endpoint\n\
          2. Endpoint URL: paste the webhook URL\n\
          3. Select events to listen to\n\
          4. Copy the signing secret (`whsec_...`) into Antre\n\n\

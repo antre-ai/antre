@@ -141,7 +141,7 @@ mod tests {
             assert_eq!(code.unwrap_err().to_string(), error, "{query}");
             assert_eq!(page.status(), 400, "{query}");
             let html = page.text().await.unwrap();
-            assert!(html.contains("<h1>Échec de la connexion</h1>"), "{query}");
+            assert!(html.contains("<h1>La connexion a échoué</h1>"), "{query}");
             assert!(html.contains(sentence), "{query}");
             assert!(html.contains("recommencez la connexion"), "{query}");
         }

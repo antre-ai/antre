@@ -253,7 +253,7 @@ impl SourceProfile for GitHubProfile {
 
     fn setup_guide(&self) -> &str {
         "## GitHub Webhook Setup\n\n\
-         1. Go to your repository -> Settings -> Webhooks -> Add webhook\n\
+         1. In your repository, open Settings › Webhooks › Add webhook\n\
          2. Payload URL: paste the webhook endpoint URL\n\
          3. Content type: `application/json`\n\
          4. Secret: paste the generated secret\n\

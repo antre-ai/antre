@@ -151,7 +151,7 @@ impl VaultChannelStore {
             })?;
         if has_plaintext {
             return Err(ChannelError::unavailable(
-                "vault is sealed; channel secrets cannot be persisted",
+                "the vault is locked, so the secrets of the channel cannot be saved: unlock it in Settings › Encryption",
             ));
         }
 
@@ -181,7 +181,7 @@ impl VaultChannelStore {
 
         if !vault.is_unsealed().await {
             return Err(ChannelError::unavailable(
-                "vault is sealed; encrypted channel secrets are unavailable",
+                "the vault is locked, so the secrets of the channel cannot be read: unlock it in Settings › Encryption",
             ));
         }
 
@@ -552,6 +552,6 @@ mod tests {
             .await
             .unwrap_err();
 
-        assert!(error.to_string().contains("vault is sealed"));
+        assert!(error.to_string().contains("the vault is locked"));
     }
 }

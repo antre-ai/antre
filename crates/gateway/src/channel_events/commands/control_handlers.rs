@@ -1143,12 +1143,12 @@ async fn handle_tts_persona(state: &Arc<GatewayState>, args: &str) -> ChannelRes
 
         if personas.is_empty() {
             return Ok(
-                "No voice personas configured.\nCreate them in Settings > Voice > Voice Personas."
+                "No voice personas yet.\nCreate one in Settings › Voice › Voice personas."
                     .to_string(),
             );
         }
 
-        let mut lines = vec!["Voice Personas:".to_string()];
+        let mut lines = vec!["Voice personas:".to_string()];
         for p in &personas {
             let marker = if p.is_active {
                 " (active)"

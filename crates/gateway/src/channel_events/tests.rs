@@ -750,8 +750,8 @@ fn operator_denial_tells_the_owner_how_to_unlock_the_command() {
     assert!(message.starts_with("/sh is restricted to this bot's operators in direct chats."));
     assert!(message.contains("Shared chats"));
     assert!(
-        message.contains("Settings → Channels"),
-        "must point at the web UI: {message}"
+        message.contains("Settings › Channels"),
+        "must say where to add an operator: {message}"
     );
     assert!(
         message.contains("operators"),

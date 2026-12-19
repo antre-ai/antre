@@ -185,7 +185,7 @@ pub async fn api_terminal_windows_create_handler(
     }
 }
 
-/// Dedicated host terminal WebSocket stream (`Settings > Terminal`).
+/// Dedicated host terminal WebSocket stream (Settings › Terminal).
 pub async fn api_terminal_ws_upgrade_handler(
     ws: WebSocketUpgrade,
     Query(query): Query<HostTerminalWsQuery>,

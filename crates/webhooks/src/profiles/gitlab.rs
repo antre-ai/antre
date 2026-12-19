@@ -179,7 +179,7 @@ impl SourceProfile for GitLabProfile {
 
     fn setup_guide(&self) -> &str {
         "## GitLab Webhook Setup\n\n\
-         1. Go to your project -> Settings -> Webhooks\n\
+         1. In your project, open Settings › Webhooks\n\
          2. URL: paste the webhook endpoint URL\n\
          3. Secret token: paste the generated token\n\
          4. Select trigger events\n\n\

@@ -59,7 +59,11 @@ pub(crate) async fn resolve_session_provider(
         .or_else(|| reg.first().map(|provider| provider.id().to_string()))
         .and_then(|model| reg.get_with_account(&model, choice.account.as_deref()))
         .or_else(|| reg.first())
-        .ok_or_else(|| error::Error::message("no LLM providers configured"))
+        .ok_or_else(|| {
+            error::Error::message(
+                "no provider is configured: add one in Settings › Models and providers",
+            )
+        })
 }
 
 // ── Probe infrastructure ────────────────────────────────────────────────────

@@ -35,7 +35,7 @@ pub fn pick(host: &str, sources: &[(String, String)]) -> Option<SecretString> {
     })
 }
 
-/// Settings > Environment first, then the gateway's own environment, then
+/// Settings › Environment variables first, then the gateway's own environment, then
 /// the `gh` CLI's login for this host.
 pub async fn resolve(state: &GatewayState, host: &str) -> Option<SecretString> {
     if let Some(store) = state.credential_store.as_ref()

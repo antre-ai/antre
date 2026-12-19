@@ -111,7 +111,7 @@ async fn open_for_login(provider: &str, target: &LoginTarget) -> Result<AccountS
         .store;
     if !store.can_write_secrets().await {
         anyhow::bail!(
-            "the vault is locked, so a login cannot be saved; log in from Settings > Models & providers once it is unlocked"
+            "the vault is locked, so a login cannot be saved; log in from Settings › Models and providers once it is unlocked"
         );
     }
     if let Some(account) = &target.account
@@ -391,7 +391,7 @@ async fn reset_password() -> Result<()> {
 fn reset_password_success_lines() -> [&'static str; 2] {
     [
         "Authentication reset. Password, sessions, passkeys, and API keys removed.",
-        "Authentication is now disabled. Open Settings > Security to set a password or passkey to re-enable it.",
+        "Authentication is now off. To turn it on again, set a password or a passkey in Settings › Authentication.",
     ]
 }
 
@@ -541,7 +541,7 @@ mod tests {
         );
         assert_eq!(
             lines[1],
-            "Authentication is now disabled. Open Settings > Security to set a password or passkey to re-enable it."
+            "Authentication is now off. To turn it on again, set a password or a passkey in Settings › Authentication."
         );
     }
 

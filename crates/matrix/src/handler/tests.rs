@@ -569,8 +569,8 @@ fn utd_notice_message_guides_verification_for_unverified_devices() {
 fn otp_request_message_does_not_leak_codes() {
     let message = otp_request_message();
 
-    assert!(message.contains("please enter the verification code"));
-    assert!(message.contains("Channels -> Senders"));
+    assert!(message.contains("enter the verification code"));
+    assert!(message.contains("Settings › Channels › Senders"));
     assert!(!message.contains("approve code"));
     assert!(!message.contains("enter it here"));
 }

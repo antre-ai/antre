@@ -171,10 +171,10 @@ impl Login {
         let provider = self.provider;
         match &self.source {
             Source::Account { .. } => self.refused(format!(
-                "not logged in to {provider}: log in again from the LLMs settings"
+                "not logged in to {provider}: log in again in Settings › Models and providers"
             )),
             Source::File { key, .. } => anyhow::anyhow!(
-                "not logged in to {provider} (account {}) — log in again from the LLMs settings or run `antre auth login --provider {provider}`",
+                "not logged in to {provider} (account {}) — log in again in Settings › Models and providers, or run `antre auth login --provider {provider}`",
                 key.account_id()
             ),
         }

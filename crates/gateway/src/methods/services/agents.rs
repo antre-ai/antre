@@ -1068,7 +1068,7 @@ fn reject_toml_backed_preset_update(id: &str) -> Result<(), ErrorShape> {
         return Err(ErrorShape::new(
             error_codes::INVALID_REQUEST,
             format!(
-                "preset '{id}' is defined in antre.toml; edit antre.toml or remove that preset before using Web UI markdown overrides"
+                "the sub-agent '{id}' is defined in antre.toml: change it there, or remove it from the file to change it in Antre"
             ),
         ));
     }

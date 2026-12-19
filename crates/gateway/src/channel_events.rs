@@ -121,8 +121,8 @@ pub(in crate::channel_events) fn operator_denied_message(
     let mut message = format!(
         "{action} is restricted to this bot's operators in direct chats. \
          Shared chats and chats that cannot be verified as direct are denied.\n\n\
-         Open a direct chat first. If you own this antre instance and are still denied, add yourself under \
-         Settings → Channels → (your account) → Edit → Operators in the web UI, \
+         Open a direct chat first. If Antre is yours and you are still denied, add yourself in \
+         Settings › Channels › (your account) › Edit › Operators, \
          or set `operators` for the account in antre.toml. Entries must be exact \
          platform sender IDs."
     );

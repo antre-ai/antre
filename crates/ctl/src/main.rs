@@ -65,7 +65,7 @@ enum Command {
     /// Manage configuration.
     #[command(subcommand)]
     Config(commands::config::ConfigCommand),
-    /// Manage LLM providers.
+    /// Manage providers.
     #[command(subcommand)]
     Providers(commands::providers::ProvidersCommand),
     /// Send a raw RPC call.

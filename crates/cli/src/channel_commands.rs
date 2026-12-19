@@ -191,7 +191,7 @@ fn run_teams_bootstrap(args: TeamsBootstrapArgs) -> Result<()> {
     println!("Set your Azure Bot messaging endpoint to:");
     println!("  {endpoint}");
     println!();
-    println!("Then verify in Settings -> Channels (Microsoft Teams).");
+    println!("Then check Microsoft Teams in Settings › Channels.");
 
     if args.open {
         open_setup_links();

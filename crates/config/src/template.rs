@@ -45,7 +45,7 @@ port = {port}                           # Port number (auto-generated for this i
 # http_request_logs = false              # Enable verbose Axum HTTP request/response logs (debugging)
 # ws_request_logs = false                # Enable WebSocket RPC request/response logs (debugging)
 # rpc_timeout_ms = 5000                  # Web UI WebSocket RPC reply timeout (milliseconds)
-# terminal_enabled = true                # Enable interactive host terminal in Settings > Terminal
+# terminal_enabled = true                # Enable the terminal of the machine in Settings › Terminal
                                          # Set to false to disable the unsandboxed shell in the web UI.
                                          # NOTE: this can be re-enabled via the web UI config editor.
                                          # For hard lockdown, set ANTRE_TERMINAL_DISABLED=1 (env var
@@ -86,14 +86,14 @@ port = {port}                           # Port number (auto-generated for this i
 
 # [graphql]
 # enabled = false                   # Enable GraphQL endpoint (/graphql for HTTP + WebSocket)
-                                    # Can be toggled at runtime in Settings > GraphQL
+                                    # Can be turned on and off in Settings › GraphQL
 
 # ══════════════════════════════════════════════════════════════════════════════
 # OPENAI-COMPATIBLE API
 # ══════════════════════════════════════════════════════════════════════════════
 # Serves /v1/chat/completions, /v1/responses and /v1/models so OpenAI SDKs,
 # IDEs and scripts can use Antre. Each request needs an API key created in
-# Settings > OpenAI API, scoped to direct model calls and/or given agents.
+# Settings › OpenAI-compatible API, scoped to direct model calls and/or given agents.
 
 # [openai_api]
 # enabled = false                   # Serve /v1/* (keys are still required)
@@ -143,7 +143,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # LLM PROVIDERS
 # ══════════════════════════════════════════════════════════════════════════════
 # Settings of each LLM provider, and its accounts. An account is an API key, a
-# setup token or a login. Accounts come from Settings > Models & providers, from
+# setup token or a login. Accounts come from Settings › Models and providers, from
 # environment variables such as ANTHROPIC_API_KEY, or from this file. Those
 # written here are read-only in the UI.
 #
@@ -1048,7 +1048,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # providers = []                        # UI allowlist (empty = show all)
 
 # Voice personas — named voice identities injected into TTS calls.
-# Personas are managed via the web UI (Settings > Voice > Voice Personas)
+# Personas are managed via the web UI (Settings › Voice › Voice personas)
 # and stored in the database. Example via TOML for reference:
 #
 # Configure personas in the web UI, or use the RPC API:
@@ -1129,7 +1129,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # PHONE (Telephony Providers)
 # ══════════════════════════════════════════════════════════════════════════════
 # Configure telephony providers for making and receiving phone calls.
-# Provider credentials are stored securely via the web UI (Settings > Phone).
+# Provider credentials are stored securely via the web UI (Settings › Phone).
 
 # [phone]
 # enabled = false                           # Enable phone calls globally

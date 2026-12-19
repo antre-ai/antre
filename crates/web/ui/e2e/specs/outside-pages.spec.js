@@ -17,7 +17,7 @@ const PAGES = [
 		href: "/onboarding",
 	},
 	{ path: "/offline.html", status: 200, title: "You’re offline", action: "Try again", href: "" },
-	{ path: "/auth/callback?state=x", status: 400, title: "Sign-in failed", action: "Back to Antre", href: "/" },
+	{ path: "/auth/callback?state=x", status: 400, title: "Login failed", action: "Back to Antre", href: "/" },
 	{ path: UNKNOWN_SHARE, status: 404, title: "Conversation not found", action: "Open Antre", href: "/" },
 ];
 
@@ -115,7 +115,7 @@ test("the language picked in the application wins over the one of the browser", 
 		["/definitely-not-a-route", "Page introuvable"],
 		["/setup-required", "Première configuration"],
 		["/offline.html", "Vous êtes hors ligne"],
-		["/auth/callback?error=access_denied", "Échec de la connexion"],
+		["/auth/callback?error=access_denied", "La connexion a échoué"],
 		[UNKNOWN_SHARE, "Conversation introuvable"],
 	];
 	for (const [path, title] of titles) {

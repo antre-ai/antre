@@ -21,7 +21,7 @@ use {
 
 use crate::sidecar::IsolatedDirs;
 
-/// Shown in Settings → API keys, so the user knows what it is for.
+/// Shown in Settings › Authentication, so the user knows what it is for.
 pub const LABEL: &str = "Antre desktop notifications";
 /// Events (`operator.read`) and exec approvals (`operator.approvals`).
 pub const SCOPES: &str = "operator.read,operator.approvals";

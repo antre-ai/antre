@@ -705,7 +705,7 @@ async fn handle_audio_message(
     if !sink.voice_stt_available().await {
         if let Err(error) = send_text(
             room,
-            "I received your audio message but voice transcription is not available. Please visit Settings -> Voice.",
+            "I can't listen to voice messages yet: speech to text is not set up. Choose a provider in Settings › Voice.",
         )
         .await
         {
@@ -961,8 +961,8 @@ fn utd_notice_message(verification_state: VerificationState) -> &'static str {
 }
 
 fn otp_request_message() -> &'static str {
-    "To use this bot, please enter the verification code.\n\n\
-     Ask the bot owner for the code, it is visible in the Antre web UI under Channels -> Senders.\n\n\
+    "To use this bot, enter the verification code.\n\n\
+     Ask the bot owner for it: Antre shows it in Settings › Channels › Senders.\n\n\
      The code expires in 5 minutes."
 }
 

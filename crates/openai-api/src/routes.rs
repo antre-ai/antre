@@ -60,7 +60,7 @@ pub(crate) fn ensure_enabled(state: &ApiState) -> Result<(), ApiError> {
         Ok(())
     } else {
         Err(ApiError::not_found(
-            "The OpenAI-compatible API is turned off. Enable it in Antre under Settings > OpenAI API.",
+            "The OpenAI-compatible API is turned off. Turn it on in Antre, in Settings › OpenAI-compatible API.",
         ))
     }
 }

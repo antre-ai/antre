@@ -4,7 +4,7 @@
 
 use url::Url;
 
-/// How the daemon labels the session in Settings → Devices.
+/// How the daemon labels the session in Settings › Devices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeviceKind {
     #[cfg_attr(not(desktop), allow(dead_code))]

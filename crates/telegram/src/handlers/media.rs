@@ -314,8 +314,7 @@ pub(super) const VOICE_REPLY_DOWNLOAD_FAILED: &str =
     "I couldn't download your voice message. Please try again.";
 pub(super) const VOICE_REPLY_UNAVAILABLE: &str =
     "I received your voice message but voice processing is not available right now.";
-pub(super) const VOICE_REPLY_STT_SETUP_HINT: &str =
-    "I can't understand voice, you did not configure it, please visit Settings -> Voice";
+pub(super) const VOICE_REPLY_STT_SETUP_HINT: &str = "I can't listen to voice messages yet: speech to text is not set up. Choose a provider in Settings › Voice.";
 
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn handle_voice_message(

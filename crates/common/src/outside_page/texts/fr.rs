@@ -16,23 +16,23 @@ pub(super) const TEXTS: Texts = Texts {
     server_error: Message {
         title: "Une erreur est survenue",
         paragraphs: &[
-            "Antre n’a pas pu afficher cette page. Réessayez. Si cela se répète, consultez les journaux du serveur.",
+            "Antre n’a pas pu afficher cette page. Réessayez. Si cela se répète, consultez les journaux.",
         ],
     },
     setup_required: Message {
         title: "Première configuration",
         paragraphs: &[
-            "Cet Antre n’est pas encore configuré. Pour continuer ici, il vous faut le code de configuration à usage unique que le serveur a affiché à son démarrage.",
+            "Antre n’est pas encore configuré. Pour continuer ici, il vous faut le code de configuration à usage unique affiché à son démarrage.",
             "Avec Docker Compose, cette commande l’affiche\u{a0}:",
             "`docker compose logs antre`",
         ],
     },
-    setup_required_note: "Vous n’avez plus accès à un Antre déjà configuré\u{a0}? Sur sa machine, `antre auth reset-password` vous redonne l’accès. Ne l’utilisez pas sur un nouveau.",
+    setup_required_note: "Antre était déjà configuré et vous n’y avez plus accès\u{a0}? Sur sa machine, `antre auth reset-password` vous redonne l’accès. Ne l’utilisez pas sur une nouvelle installation.",
     offline: OfflineTexts {
         message: Message {
             title: "Vous êtes hors ligne",
             paragraphs: &[
-                "Antre a besoin d’une connexion pour joindre vos agents. Vos conversations sont en sécurité sur le serveur et vous attendent à votre retour en ligne.",
+                "Antre a besoin d’une connexion pour joindre vos agents. Vos conversations sont en sécurité dans Antre et vous attendent à votre retour en ligne.",
             ],
         },
         still_offline: "Toujours hors ligne.",
@@ -42,10 +42,10 @@ pub(super) const TEXTS: Texts = Texts {
         done: Message {
             title: "Connexion réussie",
             paragraphs: &[
-                "Antre est maintenant relié à ce service. Vous pouvez fermer cette fenêtre.",
+                "Antre est maintenant connecté à ce service. Vous pouvez fermer cette fenêtre.",
             ],
         },
-        failed_title: "Échec de la connexion",
+        failed_title: "La connexion a échoué",
         refused: "L’autre service n’a pas donné l’accès.",
         incomplete: "La réponse de l’autre service est incomplète.",
         expired: "Cette connexion a expiré, ou a déjà servi.",
@@ -78,7 +78,7 @@ pub(super) const TEXTS: Texts = Texts {
         tool: "Outil",
         done: "Terminé",
         failed: "Échec",
-        reasoning: "Raisonnement",
+        reasoning: "Réflexion",
         empty: "Cette conversation n’a aucun message à afficher.",
         image: "Image partagée",
         open_image: "Ouvrir l’image",

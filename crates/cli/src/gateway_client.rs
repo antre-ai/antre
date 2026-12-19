@@ -49,7 +49,7 @@ pub async fn rpc(host: &str, api_key: Option<&str>, method: &str, params: Value)
         .map_err(|e| anyhow::anyhow!("cannot reach gateway at {host}: {e}"))?;
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
         anyhow::bail!(
-            "gateway requires authentication: pass --api-key or set ANTRE_API_KEY (create a key in Settings → API Keys)"
+            "gateway requires authentication: pass --api-key or set ANTRE_API_KEY (create a key in Settings › Authentication)"
         );
     }
     if !response.status().is_success() {

@@ -40,7 +40,7 @@ origin:
    - `SLACK_USER_TOKEN` — optional, for fuller thread/DM coverage
 5. Verify: `slacrawl doctor`
 
-Tokens can be set via environment variables or Antre credential store (web UI → Settings → Environment Variables).
+Tokens can be set via environment variables or Antre (Settings › Environment variables).
 
 ## Health Check
 

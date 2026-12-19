@@ -86,7 +86,7 @@ pub(super) async fn merge_accounts(
                 merged.changed += 1;
                 if account.origin == "ui" && account.credential != "none" && !account.has_secret {
                     merged.warnings.push(format!(
-                        "the archive has no credential for {}/{}: enter it again in Settings > Models & providers",
+                        "the archive has no credential for {}/{}: enter it again in Settings › Models and providers",
                         account.provider_id, account.slug
                     ));
                 }
