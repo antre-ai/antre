@@ -122,7 +122,7 @@ test.describe("Chat composer", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("pasted and dropped files show above the composer and can be removed", async ({ page }) => {
+	test("pasted and dropped files show in the composer and can be removed", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openChat(page);
 
@@ -143,7 +143,7 @@ test.describe("Chat composer", () => {
 			}
 		});
 
-		const strip = page.getByRole("list", { name: "Attached files", exact: true });
+		const strip = page.locator("#chatComposer").getByRole("list", { name: "Attached files", exact: true });
 		await expect(strip.getByRole("img", { name: "pasted.png", exact: true })).toBeVisible();
 		await expect(strip.getByRole("listitem").filter({ hasText: "notes.txt" })).toBeVisible();
 

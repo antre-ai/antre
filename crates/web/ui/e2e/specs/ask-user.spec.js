@@ -332,6 +332,36 @@ test.describe("MCP elicitation forms in the web chat", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a form taller than a phone scrolls, and the composer stays on the screen", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 700 });
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await recordAnswers(page);
+		const names = Array.from({ length: 12 }, (_, index) => `Field ${index + 1}`);
+		await broadcastQuestion(page, {
+			id: "elicit-tall",
+			sessionKey: "main",
+			expiresAtMs: Date.now() + 90_000,
+			kind: "elicitation",
+			server: "tickets",
+			message: "Details for the new ticket",
+			schema: {
+				type: "object",
+				properties: Object.fromEntries(names.map((title) => [title, { type: "string", title }])),
+			},
+		});
+		const card = page.locator('[data-question-id="elicit-tall"]');
+		await expect(card.getByRole("timer")).toHaveText(/^1m \d+s left$/);
+		await expect(page.locator("#sendBtn")).toBeInViewport({ ratio: 1 });
+		await card.getByRole("textbox", { name: "Field 12" }).fill("last");
+		await card.getByRole("button", { name: "Send", exact: true }).click();
+		await expect(card).toHaveCount(0);
+		expect(await page.evaluate(() => window.__answers[0].reply.content)).toEqual({ "Field 12": "last" });
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("other schemas fall back to a JSON field, and decline is offered", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats/main");

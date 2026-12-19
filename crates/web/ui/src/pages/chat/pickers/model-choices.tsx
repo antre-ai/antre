@@ -3,6 +3,7 @@
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { Badge } from "../../../components/ui/Badge";
+import { Button } from "../../../components/ui/Button";
 import type { ComboboxOption, OptionGroup } from "../../../components/ui/Combobox";
 import { Icon } from "../../../components/ui/Icon";
 import { formatDate } from "../../../format";
@@ -13,11 +14,14 @@ import {
 	bindAcpAgent,
 	modelContextLabel,
 	modelDisplayLabel,
+	modelPickerOpen,
 	modelSecondaryLine,
 	selectableAcpAgents,
 	selectModel,
 } from "../../../models";
 import { localizeProviderNames } from "../../../providers/names";
+import { navigate } from "../../../router";
+import { settingsPath } from "../../../routes";
 import { modelStore, REASONING_SEP } from "../../../stores/model-store";
 import type { ExternalAgentInfo, ModelInfo } from "../../../types";
 
@@ -143,6 +147,26 @@ export function modelChoices(): ModelChoices {
 			};
 		}),
 	};
+}
+
+/** What the list says when it has nothing to choose from. */
+export function noModelStatus(): VNode | string | undefined {
+	if (modelStore.models.value.length > 0 || selectableAcpAgents().length > 0) return;
+	if (!modelStore.loaded.value) return t("chat:modelSelector.loading");
+	return (
+		<span className="flex flex-col items-center gap-2">
+			{t("chat:modelSelector.noModel")}
+			<Button
+				size="sm"
+				onClick={() => {
+					modelPickerOpen.value = false;
+					navigate(settingsPath("providers"));
+				}}
+			>
+				{t("chat:modelSelector.addProvider")}
+			</Button>
+		</span>
+	);
 }
 
 export function pickModelOrAgent(value: string): void {

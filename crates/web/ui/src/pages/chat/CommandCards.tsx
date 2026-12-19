@@ -4,7 +4,7 @@ import type { VNode } from "preact";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { List, ListRow } from "../../components/ui/List";
 import { Table } from "../../components/ui/Table";
-import { formatCompact, formatNumber } from "../../format";
+import { formatCompact, formatNumber, formatRelative } from "../../format";
 import { useTranslation } from "../../i18n";
 import { activeSession } from "../../stores/session-store";
 import { addThreadCard, Facts, Note, ThreadCard } from "./thread-card";
@@ -60,15 +60,8 @@ function basename(path: string): string {
 	return path.split("/").pop() || path;
 }
 
-function RollbackCard({ turns, nowSeconds }: { turns: RollbackTurn[]; nowSeconds: number }): VNode {
+function RollbackCard({ turns, now }: { turns: RollbackTurn[]; now: number }): VNode {
 	const { t } = useTranslation("chat");
-	const age = (epochSeconds: number): string => {
-		const seconds = Math.max(0, Math.round(nowSeconds - epochSeconds));
-		if (seconds < 60) return t("slash.agoS", { count: seconds });
-		if (seconds < 3600) return t("slash.agoM", { count: Math.floor(seconds / 60) });
-		if (seconds < 86400) return t("slash.agoH", { count: Math.floor(seconds / 3600) });
-		return t("slash.agoD", { count: Math.floor(seconds / 86400) });
-	};
 	const files = (paths: string[]): string => {
 		const names = paths.map(basename);
 		if (names.length <= SHOWN_FILES) return names.join(", ");
@@ -81,7 +74,7 @@ function RollbackCard({ turns, nowSeconds }: { turns: RollbackTurn[]; nowSeconds
 				{turns.map((turn, index) => (
 					<ListRow
 						key={turn.runId}
-						title={`${index + 1}. ${age(turn.createdAt)}`}
+						title={`${t("slash.turn", { number: index + 1 })} · ${formatRelative(turn.createdAt * 1000, now)}`}
 						meta={files(turn.paths)}
 						trailing={t("slash.fileCount", { count: turn.paths.length })}
 					/>
@@ -92,7 +85,7 @@ function RollbackCard({ turns, nowSeconds }: { turns: RollbackTurn[]; nowSeconds
 }
 
 export function addRollbackCard(turns: RollbackTurn[]): void {
-	addThreadCard(<RollbackCard turns={turns} nowSeconds={Date.now() / 1000} />);
+	addThreadCard(<RollbackCard turns={turns} now={Date.now()} />);
 }
 
 interface ProviderInsights {

@@ -17,7 +17,13 @@ import { modelChoiceBlocked, modelPickerOpen } from "../../models";
 import { canChooseEffort, EFFORT_VALUES, effortChoiceBlocked, effortLabel, selectEffort } from "../../reasoning-toggle";
 import { modelStore } from "../../stores/model-store";
 import { currentChoice } from "./pickers/ModelPicker";
-import { loadProviderNames, modelChoices, pickModelOrAgent, rememberFolding } from "./pickers/model-choices";
+import {
+	loadProviderNames,
+	modelChoices,
+	noModelStatus,
+	pickModelOrAgent,
+	rememberFolding,
+} from "./pickers/model-choices";
 import { SessionAccountSelect, sessionAccountName } from "./SessionAccount";
 
 function close(): void {
@@ -35,7 +41,7 @@ function SettingsSheet(): VNode {
 					className="composer-settings__models"
 					label={t("composerSettings.model")}
 					options={blocked ? [] : options}
-					status={blocked || undefined}
+					status={blocked || noModelStatus()}
 					groups={groups}
 					onFold={rememberFolding}
 					value={currentChoice(t).value}

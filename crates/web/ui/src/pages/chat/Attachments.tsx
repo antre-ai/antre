@@ -1,4 +1,4 @@
-// ── Files waiting above the composer ─────────────────────────
+// ── Files waiting in the composer ─────────────────────────
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";

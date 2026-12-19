@@ -15,7 +15,8 @@
 
   .chat-toolbar > * { flex: none; display: flex; align-items: center; min-width: 0; }
   .chat-toolbar > #sessionNameMount { flex: 0 0.05 auto; overflow: hidden; }
-  .chat-toolbar > #permissionModeMount { flex: 0 0.6 auto; }
+  .chat-toolbar > #permissionModeMount { flex: none; }
+  .chat-toolbar--filled > #permissionModeMount { max-width: 170px; }
   .chat-toolbar > #modStatusMount { flex: 0 3 auto; overflow: hidden; }
   .chat-toolbar > #gitStatusMount { flex: 0 3 auto; max-width: 240px; }
   .chat-toolbar > .chat-toolbar__project { flex: 0 3 auto; max-width: 200px; }
@@ -25,7 +26,7 @@
   .chat-toolbar > .chat-toolbar__space { flex: 1; display: block; }
 
   .chat-toolbar--tight { gap: var(--space-1); }
-  .chat-toolbar--tight > :is(#permissionModeMount, #gitStatusMount) { flex: none; }
+  .chat-toolbar--tight > #gitStatusMount { flex: none; }
   .chat-toolbar--tight :is(.git-chip__branch, .git-head__branch) { display: none; }
   .chat-toolbar--crowded > :is(.chat-toolbar__project, .chat-toolbar__image, #sessionHeaderToolbarMount) { display: none; }
 
@@ -152,6 +153,9 @@
   }
 
   .composer-dock:empty { display: none; }
+  /* A long form scrolls: the composer below stays on the screen. */
+  .chat-column > .composer-dock { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .composer-dock > * { flex: none; }
 
   /* Composer */
 
@@ -316,10 +320,11 @@
   /* Attached files */
 
   .composer-attachments {
-    width: min(calc(100% - 32px), var(--thread-width));
-    box-sizing: border-box;
-    margin: 0 auto;
-    padding: 0;
+    max-height: 30dvh;
+    margin: -2px -2px 6px;
+    /* Room for the focus ring of its buttons. */
+    padding: 2px;
+    overflow-y: auto;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -564,6 +569,7 @@
 
   /* Approvals and questions */
 
+  @media (max-width: 767px) { .approval-once { flex: 1 0 100%; } }
   .approval-countdown { margin-right: auto; color: var(--ink-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 }
 

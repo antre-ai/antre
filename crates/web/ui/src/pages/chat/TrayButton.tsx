@@ -30,17 +30,17 @@ export function TrayButton({ icon, texts, running, finished, failed, expanded, o
 		>
 			{onlyFailures ? (
 				<span className="text-state-error">{t(`${texts}.summaryFailed`, { count: failed })}</span>
-			) : running > 0 ? (
-				t(`${texts}.summaryRunning`, { count: running })
 			) : (
-				t(`${texts}.summary`, { count: finished })
+				<span>
+					{running > 0 ? t(`${texts}.summaryRunning`, { count: running }) : t(`${texts}.summary`, { count: finished })}
+					{failed > 0 ? (
+						<>
+							{" · "}
+							<span className="text-state-error">{t(`${texts}.failedAmongThem`, { count: failed })}</span>
+						</>
+					) : null}
+				</span>
 			)}
-			{failed > 0 && !onlyFailures ? (
-				<>
-					{" · "}
-					<span className="text-state-error">{t(`${texts}.failedAmongThem`, { count: failed })}</span>
-				</>
-			) : null}
 		</Button>
 	);
 }

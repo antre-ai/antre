@@ -14,26 +14,21 @@ import { useTranslation } from "../../../i18n";
 import { answerQuestion, type PendingQuestion, questionsForSession } from "../../../stores/question-store";
 import { sessionStore } from "../../../stores/session-store";
 import type { AskQuestion } from "../../../types/questions";
+import { TimeLeft } from "../TimeLeft";
 import { useNow } from "../use-now";
 import { ElicitationCard } from "./ElicitationCard";
 
 const MAX_OPTION_KEYS = 9;
 
-function formatLeft(ms: number): string {
-	const seconds = Math.max(0, Math.ceil(ms / 1000));
-	const minutes = Math.floor(seconds / 60);
-	return minutes > 0 ? `${minutes}:${String(seconds % 60).padStart(2, "0")}` : `${seconds}s`;
-}
-
 interface AskCardProps {
 	pending: PendingQuestion;
 	question: AskQuestion;
 	expired: boolean;
-	countdown: string;
+	now: number;
 	primary: boolean;
 }
 
-function AskCard({ pending, question, expired, countdown, primary }: AskCardProps) {
+function AskCard({ pending, question, expired, now, primary }: AskCardProps) {
 	const { t } = useTranslation("chat");
 	const [text, setText] = useState("");
 	const disabled = pending.submitting || expired;
@@ -61,7 +56,7 @@ function AskCard({ pending, question, expired, countdown, primary }: AskCardProp
 			aria-label={t("questions.region")}
 			footer={
 				<>
-					<span className="approval-countdown">{countdown}</span>
+					<TimeLeft expiresAtMs={question.expiresAtMs} now={now} />
 					<Button
 						disabled={disabled}
 						title={primary ? t("questions.cancelKey") : t("questions.cancel")}
@@ -125,13 +120,9 @@ interface QuestionCardProps {
 }
 
 function QuestionCard({ pending, now, primary }: QuestionCardProps) {
-	const { t } = useTranslation("chat");
 	const { question } = pending;
-	const left = question.expiresAtMs ? question.expiresAtMs - now : null;
-	const expired = left !== null && left <= 0;
-	const countdown =
-		left === null ? "" : expired ? t("questions.expired") : t("questions.timeLeft", { time: formatLeft(left) });
-	const card = { pending, expired, countdown };
+	const expired = !!question.expiresAtMs && question.expiresAtMs <= now;
+	const card = { pending, expired, now };
 	return question.kind === "ask" ? (
 		<AskCard {...card} question={question} primary={primary} />
 	) : (

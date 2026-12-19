@@ -23,12 +23,8 @@ import {
 	resolvePendingApproval,
 } from "../../stores/approval-store";
 import { sessionStore } from "../../stores/session-store";
+import { TimeLeft } from "./TimeLeft";
 import { useNow } from "./use-now";
-
-function secondsLeft(expiresAtMs: number, now: number): number | null {
-	if (!expiresAtMs) return null;
-	return Math.max(0, Math.ceil((expiresAtMs - now) / 1000));
-}
 
 interface ApprovalCardProps {
 	approval: PendingApproval;
@@ -38,8 +34,7 @@ interface ApprovalCardProps {
 
 function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 	const { t } = useTranslation("chat");
-	const left = secondsLeft(approval.expiresAtMs, now);
-	const expired = left === 0;
+	const expired = !!approval.expiresAtMs && approval.expiresAtMs <= now;
 	const disabled = approval.resolving || expired;
 	const choose = (choice: ApprovalChoice) => void resolvePendingApproval(approval.requestId, choice);
 	const entry = approval.alwaysEntry;
@@ -54,9 +49,7 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 			aria-label={t("approvals.region")}
 			footer={
 				<>
-					<span className="approval-countdown">
-						{expired ? t("approvals.expired") : left === null ? "" : t("approvals.secondsLeft", { count: left })}
-					</span>
+					<TimeLeft expiresAtMs={approval.expiresAtMs} now={now} />
 					<Button
 						disabled={disabled}
 						onClick={() => choose("deny")}
@@ -75,6 +68,7 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 					) : null}
 					<Button
 						variant="primary"
+						className="approval-once"
 						disabled={disabled}
 						onClick={() => choose("once")}
 						title={primary ? t("approvals.allowOnceKey") : t("approvals.allowOnce")}

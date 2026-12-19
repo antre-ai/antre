@@ -88,4 +88,20 @@ test.describe("model picker sections", () => {
 		await expect(page.locator("#modelComboBtn")).toContainText("gpt-test-3");
 		expect(pageErrors).toEqual([]);
 	});
+
+	for (const { place, width, opener } of [
+		{ place: "the list of the composer", width: 1280, opener: "#modelComboBtn" },
+		{ place: "the sheet of a phone", width: 390, opener: ".composer-settings-chip" },
+	]) {
+		test(`without any model ${place} leads to the providers`, async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await page.setViewportSize({ width, height: 844 });
+			await setMockModels(page, [], "");
+			await page.locator(opener).click();
+			await expect(page.getByText("No matches", { exact: true })).toHaveCount(0);
+			await page.getByRole("button", { name: "Add a provider", exact: true }).click();
+			await expect(page).toHaveURL(/\/settings\/providers$/);
+			expect(pageErrors).toEqual([]);
+		});
+	}
 });

@@ -17,7 +17,6 @@ import { attachFiles } from "../../media-drop";
 import { toggleSessions } from "../../mobile";
 import { sessionProjectId } from "../../project-combo";
 import { ApprovalDock, ApprovalsBadge } from "./ApprovalDock";
-import { Attachments } from "./Attachments";
 import { Composer } from "./Composer";
 import { ContextDialogs } from "./ContextDialogs";
 import { ChatWidthToggle } from "./chat-width";
@@ -33,6 +32,7 @@ import { SessionWork } from "./SessionWork";
 const ROOM_FOR_PLACES = 900;
 /** A project brings its own name and the one of its branch. */
 const ROOM_FOR_IMAGE_WITH_PROJECT = 1400;
+const ROOM_FOR_RUN_PLACE_WITH_PROJECT = 1100;
 const ROOM_FOR_STATES = 760;
 /** Under this one, as on a phone, the choices of the place are in the menu of the session. */
 const ROOM_FOR_PLACE_CHIPS = 480;
@@ -49,7 +49,7 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 	const hasProject = sessionProjectId.value !== "";
 	const cutsPlaces = useNarrow(bar, ROOM_FOR_PLACES);
 	const cutsImage = useNarrow(bar, hasProject ? ROOM_FOR_IMAGE_WITH_PROJECT : ROOM_FOR_PLACES);
-	const cutsSandbox = useNarrow(bar, hasProject ? ROOM_FOR_PLACES : ROOM_FOR_STATES);
+	const cutsRunPlace = useNarrow(bar, hasProject ? ROOM_FOR_RUN_PLACE_WITH_PROJECT : ROOM_FOR_STATES);
 	const cutsStates = useNarrow(bar, ROOM_FOR_STATES);
 	const isCrowded = useNarrow(bar, ROOM_FOR_PLACE_CHIPS);
 	const hasOneWidth = useNarrow(bar, ROOM_FOR_WIDTH_TOGGLE);
@@ -62,7 +62,12 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 	return (
 		<div
 			ref={bar}
-			className={classNames("chat-toolbar", cutsStates && "chat-toolbar--tight", isCrowded && "chat-toolbar--crowded")}
+			className={classNames(
+				"chat-toolbar",
+				hasProject && cutsImage && "chat-toolbar--filled",
+				cutsStates && "chat-toolbar--tight",
+				isCrowded && "chat-toolbar--crowded",
+			)}
 		>
 			<div className="chat-toolbar__menu">
 				<IconButton
@@ -89,7 +94,7 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			<div id="canvasToggleMount" />
 			<div id="gitStatusMount" />
 			<div id="modStatusMount" />
-			<SandboxToggle iconOnly={cutsSandbox} />
+			<SandboxToggle iconOnly={cutsRunPlace} />
 			<div className="chat-toolbar__image">
 				<SandboxImagePicker iconOnly={cutsImage} />
 			</div>
@@ -100,7 +105,7 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			<SessionHeader
 				nameMount={nameMount}
 				selectorsMount={selectorsMount}
-				nodeIconOnly={cutsStates}
+				nodeIconOnly={cutsRunPlace}
 				extraMenuItems={allMenuItems}
 			/>
 		</div>
@@ -129,7 +134,6 @@ export function ChatLayout({ menuItems, onSend, onSendClick }: ChatLayoutProps):
 				<ApprovalDock />
 				<QuestionDock />
 				<QueueTray />
-				<Attachments />
 				<Composer onSend={onSend} onSendClick={onSendClick} />
 			</DropArea>
 			<div id="canvasPaneMount" className="contents" />

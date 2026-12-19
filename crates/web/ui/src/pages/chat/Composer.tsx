@@ -7,6 +7,7 @@ import { Icon } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import { attachFiles, attachPastedFiles } from "../../media-drop";
+import { Attachments } from "./Attachments";
 import { ComposerSettings } from "./ComposerSettings";
 import { FileMentionMenu } from "./FileMentions";
 import { GoalBanner } from "./GoalBanner";
@@ -76,6 +77,7 @@ export function Composer({ onSend, onSendClick }: ComposerProps): VNode {
 				<RemovedAccountNotice />
 				<Dictation />
 				<div id="canvasChipsMount" />
+				<Attachments />
 				<div className="chat-composer-input-line">
 					<span
 						id="chatCommandPrompt"

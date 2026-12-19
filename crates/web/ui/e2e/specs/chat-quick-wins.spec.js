@@ -38,7 +38,7 @@ test.describe("Chat quick wins", () => {
 		await expect(card).toBeVisible();
 		await expect(card.locator(".approval-cmd")).toHaveText("rm -rf build");
 		await expect(card.getByRole("button", { name: "Always allow", exact: true })).toBeVisible();
-		await expect(card.locator(".approval-countdown")).toHaveText(/^(4[0-5])s$/);
+		await expect(card.locator(".approval-countdown")).toHaveText(/^(4[0-5])s left$/);
 
 		await page.locator("#chatInput").blur();
 		await page.keyboard.press("Enter");

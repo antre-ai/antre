@@ -18,7 +18,7 @@ messages while a reply runs.
 | Enter / A | A command approval is pending, focus outside text fields | Allow once / always allow. Enter on a focused button or link, and both in an open menu or dialog, keep their usual effect |
 | Esc | A command approval is pending, composer empty | Deny |
 | `/` | Composer | Slash command menu, with your [custom commands](commands.md#custom-commands): Enter runs a command without arguments, Tab inserts it |
-| `@` | Composer, session bound to a project | File and folder picker; inserts `@relative/path` (see [Mentions](#mentions)) |
+| `@` | Composer | File and folder picker of the session's project; inserts `@relative/path` (see [Mentions](#mentions)) |
 | ↑ / ↓ | Composer, caret at the start / end | Previous / next message you sent (per browser, last 200) |
 | Ctrl+R | Composer | Search the messages you sent: type to filter, ↑ ↓ or Ctrl+R to move, Enter to use, Esc to close |
 | Cmd/Ctrl+Shift+O | Anywhere | New session |
@@ -30,7 +30,7 @@ messages while a reply runs.
 | Cmd/Ctrl+K | Anywhere | Command palette |
 | Cmd/Ctrl+/ | Anywhere | List these shortcuts |
 | Cmd/Ctrl+Alt+0 | Chat page | Show or hide the side panes ([Side Panes](side-panes.md)) |
-| Cmd/Ctrl+Alt+1…5 | Chat page | Show or hide the Terminal, Files, Changes, Browser or Side questions pane |
+| Cmd/Ctrl+Alt+1…7 | Chat page | Show or hide the Terminal, Files, Changes, Browser, Side questions, Emulators or Desktop pane (the last two where they are available) |
 | Cmd/Ctrl+Alt+[ / ], W | Chat page | Previous or next pane tab; close the tab in front |
 
 ## Mentions
@@ -38,7 +38,8 @@ messages while a reply runs.
 In a session bound to a project, `@` lists the project's files and folders
 (the session's worktree when it has one), matched fuzzily on the path:
 `@smr` finds `src/main.rs`. Ignored (`.gitignore`) and hidden entries are not
-listed; folders end with `/`.
+listed; folders end with `/`. In a session without a project, `@` alone first
+asks which project to use, and binds the session to the one you pick.
 
 When you send the message, every `@path` that names an existing file or
 folder inside the project is resolved, and the model gets a note after your
@@ -49,9 +50,9 @@ the project, through `..` or a symlink, are ignored.
 ## Attachments
 
 Paste images or files from the clipboard into the composer, drop them on the
-composer or on the messages, or use the attach button. Each one shows above
-the composer, images with a thumbnail, and can be removed with its ✕ before
-sending. Images up to 5 MB go to the model inline; larger images and other
+composer or on the messages, or use the attach button. Each one shows in
+the composer, above your text, images with a thumbnail, and can be removed with
+its ✕ before sending. Images up to 5 MB go to the model inline; larger images and other
 files are uploaded to the session as documents. Files over 20 MB are
 skipped.
 

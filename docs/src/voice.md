@@ -889,7 +889,7 @@ the send button, so you can correct the transcript first.
 - With a streaming provider the text appears as you speak; otherwise it
   appears once the clip is transcribed.
 - The message box is read-only while the note is recorded and transcribed.
-  **Cancel** in the bar above it, or Esc, discards the audio and puts the
+  **Cancel** in the bar at the top of the composer, or Esc, discards the audio and puts the
   message box back exactly as it was. Esc then does not stop a running reply.
 - Once transcribed, the bar offers **Attach the recording**. Only when it is
   ticked is the audio uploaded to the session and sent with the message (as a

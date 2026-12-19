@@ -12,6 +12,7 @@ import { TextAreaField } from "../../../components/ui/Textarea";
 import { useTranslation } from "../../../i18n";
 import { answerQuestion, type PendingQuestion } from "../../../stores/question-store";
 import type { ElicitationQuestion } from "../../../types/questions";
+import { TimeLeft } from "../TimeLeft";
 import {
 	buildContent,
 	type FormControl,
@@ -108,10 +109,10 @@ interface ElicitationCardProps {
 	pending: PendingQuestion;
 	question: ElicitationQuestion;
 	expired: boolean;
-	countdown: string;
+	now: number;
 }
 
-export function ElicitationCard({ pending, question, expired, countdown }: ElicitationCardProps) {
+export function ElicitationCard({ pending, question, expired, now }: ElicitationCardProps) {
 	const { t } = useTranslation("chat");
 	const controls = useMemo(() => formControls(question.schema), [question.schema]);
 	const [values, setValues] = useState<FormValues>(() => (controls ? initialValues(question.schema, controls) : {}));
@@ -169,7 +170,7 @@ export function ElicitationCard({ pending, question, expired, countdown }: Elici
 				aria-label={t("questions.region")}
 				footer={
 					<>
-						<span className="approval-countdown">{countdown}</span>
+						<TimeLeft expiresAtMs={question.expiresAtMs} now={now} />
 						<Button
 							disabled={disabled}
 							title={t("questions.cancelKey")}

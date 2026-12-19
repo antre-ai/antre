@@ -74,7 +74,7 @@ test.describe("Chat strings follow the locale", () => {
 		const card = page.locator('.approval-dock [data-request-id="req-fr"]');
 		await expect(card.getByRole("button", { name: "Autoriser une fois", exact: true })).toBeVisible();
 		await expect(card.getByRole("button", { name: "Toujours autoriser", exact: true })).toBeVisible();
-		await expect(card.locator(".approval-countdown")).toHaveText(/^\d+\s?s$/);
+		await expect(card.locator(".approval-countdown")).toHaveText(/^encore \d+\s?s$/);
 		await broadcast(page, "exec.approval.resolved", { requestId: "req-fr" });
 		await expect(card).toHaveCount(0);
 

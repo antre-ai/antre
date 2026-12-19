@@ -99,6 +99,7 @@ test.describe("Cards that answer a command", () => {
 			.locator("#messages")
 			.getByRole("list", { name: "Tours récents avec des fichiers modifiés", exact: true });
 		await expect(turns.getByRole("listitem")).toHaveCount(2);
+		await expect(turns.getByRole("listitem").first()).toContainText("Tour 1 · il y a 2 minutes");
 		await expect(turns.getByRole("listitem").first()).toContainText("main.rs");
 		await expect(turns.getByRole("listitem").nth(1)).toContainText("4 fichiers");
 		await expectStacked(turns.getByRole("listitem"));

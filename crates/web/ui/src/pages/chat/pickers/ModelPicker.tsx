@@ -15,7 +15,14 @@ import {
 import { findAgent, sessionAgentIdentity } from "../../../stores/external-agents-store";
 import { modelStore } from "../../../stores/model-store";
 import { sessionStore } from "../../../stores/session-store";
-import { agentValue, loadProviderNames, modelChoices, pickModelOrAgent, rememberFolding } from "./model-choices";
+import {
+	agentValue,
+	loadProviderNames,
+	modelChoices,
+	noModelStatus,
+	pickModelOrAgent,
+	rememberFolding,
+} from "./model-choices";
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
 
@@ -81,6 +88,7 @@ export function ModelPicker(): VNode {
 			options={options}
 			groups={groups}
 			onFold={rememberFolding}
+			status={noModelStatus()}
 			search={t("modelSelector.search")}
 			disabledReason={modelChoiceBlocked() || undefined}
 			open={open}

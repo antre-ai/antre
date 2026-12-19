@@ -7,7 +7,7 @@
 import type { VNode } from "preact";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { List, ListRow } from "../../components/ui/List";
-import { formatCompact, formatCurrency, formatDateTime, formatNumber } from "../../format";
+import { formatCompact, formatCurrency, formatDateTime, formatDuration, formatNumber } from "../../format";
 import { t, useTranslation } from "../../i18n";
 import { providerWithAccount } from "../../stores/account-store";
 import { addThreadCard, Facts, Note, ThreadCard } from "./thread-card";
@@ -48,20 +48,6 @@ export interface UsageData {
 	limits?: PlanLimitData[];
 }
 
-/** "in 2h 5m" until `atMs`, or "now" once it passed. */
-function formatResetIn(atMs: number, nowMs: number): string {
-	const minutes = Math.max(0, Math.round((atMs - nowMs) / 60_000));
-	if (minutes === 0) return t("chat:usage.resetNow");
-	const days = Math.floor(minutes / 1440);
-	const hours = Math.floor((minutes % 1440) / 60);
-	const mins = minutes % 60;
-	const parts: string[] = [];
-	if (days) parts.push(`${days}d`);
-	if (hours) parts.push(`${hours}h`);
-	if (mins && !days) parts.push(`${mins}m`);
-	return t("chat:usage.resetIn", { duration: parts.join(" ") });
-}
-
 function tokenSummary(tokens: TokenCountsData): string {
 	const parts = [
 		t("chat:usage.inputTokens", { count: formatCompact(tokens.input) }),
@@ -79,7 +65,10 @@ function limitKind({ kind, window }: PlanLimitData): string {
 
 function limitReset(resetsAtMs: number | null, nowMs: number): string {
 	if (resetsAtMs === null) return t("chat:usage.resetUnknown");
-	return `${formatResetIn(resetsAtMs, nowMs)} (${formatDateTime(resetsAtMs)})`;
+	const minutes = Math.round((resetsAtMs - nowMs) / 60_000);
+	const wait =
+		minutes > 0 ? t("chat:usage.resetIn", { duration: formatDuration(minutes * 60_000) }) : t("chat:usage.resetNow");
+	return `${wait} (${formatDateTime(resetsAtMs)})`;
 }
 
 interface UsageCardProps {
