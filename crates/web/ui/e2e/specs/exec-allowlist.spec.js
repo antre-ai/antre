@@ -1,4 +1,5 @@
 const { expect, test } = require("../base-test");
+const { mockRpcs: mockSocketRpcs } = require("../account-mocks");
 const {
 	expectRpcOk,
 	navigateAndWait,
@@ -319,6 +320,32 @@ test.describe("Exec allowlist", () => {
 		await page.getByRole("button", { name: "Revoke cargo build" }).click();
 		await question.getByRole("button", { name: "Revoke", exact: true }).click();
 		await expect(page.getByText("No always-allowed commands.", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Security says why commands cannot be read or revoked, where they are", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const commands = Array.from({ length: 12 }, (_, index) => `make step-${index + 1}`);
+		const list = { __error: "the configuration is locked" };
+		const answers = {
+			"exec.allowlist.list": () => list,
+			"exec.allowlist.remove": { __error: "the file is read only" },
+		};
+		await mockSocketRpcs(page, answers);
+		await navigateAndWait(page, "/settings/security");
+		const failure = page.getByRole("alert");
+		await expect(failure).toContainText("the configuration is locked");
+		await expect(page.getByText("No always-allowed commands.", { exact: true })).toHaveCount(0);
+
+		delete list.__error;
+		list.entries = commands;
+		await failure.getByRole("button", { name: "Retry", exact: true }).click();
+		const row = page.getByRole("listitem").filter({ hasText: "make step-12" });
+		await row.getByRole("button", { name: "Revoke make step-12", exact: true }).click();
+		await page.getByRole("alertdialog").getByRole("button", { name: "Revoke", exact: true }).click();
+		await expect(row.getByRole("alert")).toContainText("the file is read only");
+		await expect(row.getByRole("alert")).toBeInViewport();
+		await expect(page.getByRole("alert")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
 });

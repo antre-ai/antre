@@ -180,7 +180,6 @@ export function ImportSource<Scan extends { detected?: boolean }, Key extends st
 
 	return (
 		<Section title={product} hint={intro(scan)}>
-			{failure}
 			<MultiChoiceCards
 				label={t("settings:importer.choose")}
 				options={offered.map((choice) => ({
@@ -197,6 +196,7 @@ export function ImportSource<Scan extends { detected?: boolean }, Key extends st
 				}
 			/>
 			{note ? <p className="text-caption text-ink-muted">{note}</p> : null}
+			{failure}
 			<Actions>
 				<Button
 					variant="primary"

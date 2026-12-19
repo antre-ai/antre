@@ -26,6 +26,9 @@ import { formatNumber } from "../../format";
 import { localizedApiErrorMessage } from "../../helpers";
 import { t } from "../../i18n";
 import { rerender } from "./_shared";
+import { NotLoaded, Refused } from "./FailureNotice";
+import { focusRow } from "./focus-row";
+import { type Failure, toFailure } from "./refusal";
 import { SecretShownOnce } from "./SecretShownOnce";
 import { SectionPage } from "./SectionPage";
 import { UtcTime } from "./UtcTime";
@@ -357,13 +360,15 @@ interface KeyRowProps {
 	agents: AgentOption[];
 	usageDays: number;
 	busy: boolean;
+	failure: Failure | null;
 	onRevoke: () => void;
 }
 
-function KeyRow({ apiKey, agents, usageDays, busy, onRevoke }: KeyRowProps): VNode {
+function KeyRow({ apiKey, agents, usageDays, busy, failure, onRevoke }: KeyRowProps): VNode {
 	const sum = totals(apiKey.usage);
 	return (
 		<ListRow
+			id={`openai-key-${apiKey.id}`}
 			title={apiKey.label}
 			badges={apiKey.scopes.map((scope) => (
 				<Badge key={scope} size="sm">
@@ -392,39 +397,44 @@ function KeyRow({ apiKey, agents, usageDays, busy, onRevoke }: KeyRowProps): VNo
 				</Button>
 			}
 		>
-			{apiKey.usage.length > 0 ? (
-				<Table
-					label={t("settings:openaiApi.usageTable", { name: apiKey.label })}
-					stackOnPhone
-					rows={apiKey.usage}
-					rowKey={(row) => row.model}
-					columns={[
-						{
-							id: "model",
-							header: t("settings:openaiApi.usageModel"),
-							cell: (row) => <span className="font-code">{row.model}</span>,
-							wrap: true,
-						},
-						{
-							id: "requests",
-							header: t("settings:openaiApi.usageRequests"),
-							cell: (row) => formatNumber(row.requests),
-							align: "end",
-						},
-						{
-							id: "tokens",
-							header: t("settings:openaiApi.usageTokens"),
-							cell: (row) => formatNumber(row.input_tokens + row.output_tokens),
-							align: "end",
-						},
-						{
-							id: "errors",
-							header: t("settings:openaiApi.usageErrors"),
-							cell: (row) => formatNumber(row.errors),
-							align: "end",
-						},
-					]}
-				/>
+			{apiKey.usage.length > 0 || failure ? (
+				<div className="flex flex-col gap-2">
+					{failure ? <Refused failure={failure} /> : null}
+					{apiKey.usage.length > 0 ? (
+						<Table
+							label={t("settings:openaiApi.usageTable", { name: apiKey.label })}
+							stackOnPhone
+							rows={apiKey.usage}
+							rowKey={(row) => row.model}
+							columns={[
+								{
+									id: "model",
+									header: t("settings:openaiApi.usageModel"),
+									cell: (row) => <span className="font-code">{row.model}</span>,
+									wrap: true,
+								},
+								{
+									id: "requests",
+									header: t("settings:openaiApi.usageRequests"),
+									cell: (row) => formatNumber(row.requests),
+									align: "end",
+								},
+								{
+									id: "tokens",
+									header: t("settings:openaiApi.usageTokens"),
+									cell: (row) => formatNumber(row.input_tokens + row.output_tokens),
+									align: "end",
+								},
+								{
+									id: "errors",
+									header: t("settings:openaiApi.usageErrors"),
+									cell: (row) => formatNumber(row.errors),
+									align: "end",
+								},
+							]}
+						/>
+					) : null}
+				</div>
 			) : null}
 		</ListRow>
 	);
@@ -449,21 +459,31 @@ export function OpenAiApiSection(): VNode {
 	const [keys, setKeys] = useState<KeysPayload | null>(null);
 	const [created, setCreated] = useState<CreatedKey | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [loadFailure, setLoadFailure] = useState<Failure | null>(null);
+	const [refused, setRefused] = useState<{ id: number; failure: Failure } | null>(null);
 	const [revoking, setRevoking] = useState<number | null>(null);
 
-	function loadKeys(): Promise<void> {
-		return requestJson<KeysPayload>("/api/openai-api/keys").then((payload) => {
-			setKeys(payload);
-			rerender();
-		});
-	}
-
 	useEffect(() => {
-		Promise.all([requestJson<OpenAiApiSettings>("/api/openai-api/settings"), loadKeys()])
-			.then(([loaded]) => setSettings(loaded))
+		Promise.all([
+			requestJson<OpenAiApiSettings>("/api/openai-api/settings"),
+			requestJson<KeysPayload>("/api/openai-api/keys"),
+		])
+			.then(([loadedSettings, loadedKeys]) => {
+				setSettings(loadedSettings);
+				setKeys(loadedKeys);
+			})
 			.catch((e: Error) => setError(e.message))
 			.finally(rerender);
 	}, []);
+
+	async function reloadKeys(): Promise<void> {
+		try {
+			setKeys(await requestJson<KeysPayload>("/api/openai-api/keys"));
+			setLoadFailure(null);
+		} catch (failure) {
+			setLoadFailure(toFailure(t("settings:security.apiKeysLoadFailed"), failure));
+		}
+	}
 
 	async function onRevoke(apiKey: OpenAiKey): Promise<void> {
 		const answer = await confirmAction({
@@ -473,16 +493,22 @@ export function OpenAiApiSection(): VNode {
 			tone: "danger",
 		});
 		if (!answer) return;
-		setError(null);
+		setRefused(null);
 		setRevoking(apiKey.id);
 		try {
 			await requestJson<{ ok: boolean }>(`/api/openai-api/keys/${apiKey.id}`, { method: "DELETE" });
-			setCreated((shown) => (shown?.id === apiKey.id ? null : shown));
-			await loadKeys();
 		} catch (failure) {
-			setError(failure instanceof Error ? failure.message : String(failure));
+			const title = t("settings:security.apiKeyRevokeFailed", { name: apiKey.label });
+			setRefused({ id: apiKey.id, failure: toFailure(title, failure) });
+			return;
+		} finally {
+			setRevoking(null);
 		}
-		setRevoking(null);
+		setCreated((shown) => (shown?.id === apiKey.id ? null : shown));
+		await focusRow(document.getElementById(`openai-key-${apiKey.id}`), () => {
+			setKeys((current) => current && { ...current, keys: current.keys.filter((other) => other.id !== apiKey.id) });
+			return reloadKeys();
+		});
 	}
 
 	const title = t("settings:openaiApi.title");
@@ -496,18 +522,8 @@ export function OpenAiApiSection(): VNode {
 
 	return (
 		<SectionPage title={title} subtitle={t("settings:openaiApi.intro")} width="narrow">
-			{error ? <Notice tone="error">{error}</Notice> : null}
 			<SettingsForm settings={settings} onSaved={setSettings} />
 			<Section title={t("settings:openaiApi.keysHeading")} hint={t("settings:openaiApi.keysIntro")}>
-				{created ? (
-					<SecretShownOnce
-						title={t("settings:openaiApi.copyWarning")}
-						label={t("settings:openaiApi.newKey")}
-						secret={created.key}
-						onClose={() => setCreated(null)}
-						data-testid="openai-new-key"
-					/>
-				) : null}
 				{keys.keys.length > 0 ? (
 					<List label={t("settings:openaiApi.keysHeading")}>
 						{keys.keys.map((apiKey) => (
@@ -517,18 +533,29 @@ export function OpenAiApiSection(): VNode {
 								agents={keys.agents}
 								usageDays={keys.usage_days}
 								busy={revoking === apiKey.id}
+								failure={refused?.id === apiKey.id ? refused.failure : null}
 								onRevoke={() => void onRevoke(apiKey)}
 							/>
 						))}
 					</List>
-				) : (
+				) : loadFailure ? null : (
 					<EmptyState compact title={t("settings:openaiApi.noKeys")} />
 				)}
+				<NotLoaded failure={loadFailure} onRetry={() => void reloadKeys()} />
+				{created ? (
+					<SecretShownOnce
+						title={t("settings:openaiApi.copyWarning")}
+						label={t("settings:openaiApi.newKey")}
+						secret={created.key}
+						onClose={() => setCreated(null)}
+						data-testid="openai-new-key"
+					/>
+				) : null}
 				<CreateKeyForm
 					agents={keys.agents}
 					onCreated={(key) => {
 						setCreated(key);
-						loadKeys().catch((e: Error) => setError(e.message));
+						void reloadKeys();
 					}}
 				/>
 			</Section>

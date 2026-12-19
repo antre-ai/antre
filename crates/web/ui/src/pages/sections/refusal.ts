@@ -16,3 +16,13 @@ export async function fetchOrThrow(url: string, init?: RequestInit): Promise<Res
 	if (!response.ok) throw new Error((await refusalText(response)) || `HTTP ${response.status}`);
 	return response;
 }
+
+/** What could not be done, and why when the server says it. */
+export interface Failure {
+	title: string;
+	reason?: string;
+}
+
+export function toFailure(title: string, error: unknown): Failure {
+	return { title, reason: error instanceof Error ? error.message : String(error) };
+}

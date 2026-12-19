@@ -5,9 +5,10 @@ const FILE = 'editor = "the saved file"\n';
 
 /** The file as the server has it: saving writes it. Nothing reaches the configuration of the test server. */
 async function mockConfig(page, answer = {}) {
-	const server = { toml: FILE, saved: [], restarts: 0 };
+	const server = { toml: FILE, saved: [], restarts: 0, broken: null };
 	await page.route("**/api/config", (route, request) => {
 		if (request.method() !== "POST") {
+			if (server.broken) return server.broken(route);
 			return route.fulfill({ json: { toml: server.toml, valid: true, path: "/home/user/.antre/antre.toml" } });
 		}
 		server.toml = request.postDataJSON().toml;
@@ -77,6 +78,62 @@ test.describe("Configuration editor", () => {
 		await expect(page.getByText("The file changed while you were editing", { exact: true })).toHaveCount(0);
 		await expect(page.getByText("Not saved", { exact: true })).toHaveCount(0);
 		expect(server.saved).toEqual(["typed = true"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	for (const [how, broken] of [
+		["cannot be read", (route) => route.fulfill({ status: 500, json: { error: "permission denied" } })],
+		["does not come", (route) => route.abort()],
+	]) {
+		test(`what is typed is kept when the file ${how}`, async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			const server = await mockConfig(page);
+			await navigateAndWait(page, "/settings/config");
+			const editor = page.getByRole("textbox", { name: "Configuration file", exact: true });
+			await expect(editor).toHaveValue(FILE);
+			await editor.fill("typed = true");
+
+			await openSection(page, "SSH");
+			await expect(page.getByRole("heading", { name: "SSH", exact: true })).toBeVisible();
+			server.broken = broken;
+			await openSection(page, "Configuration");
+			const failure = page.getByRole("alert");
+			await expect(failure).toContainText("The file could not be read");
+			await expect(editor).toHaveValue("typed = true");
+			await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+
+			await editor.press("End");
+			await editor.pressSequentially("!");
+			await openSection(page, "SSH");
+			await openSection(page, "Configuration");
+			await expect(editor).toHaveValue("typed = true!");
+
+			server.broken = null;
+			await failure.getByRole("button", { name: "Retry", exact: true }).click();
+			await expect(failure).toHaveCount(0);
+			await expect(editor).toHaveValue("typed = true!");
+			await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+			expect(server.saved).toEqual([]);
+			expect(pageErrors).toEqual([]);
+		});
+	}
+
+	test("a file that was not read cannot be replaced by an empty one, in French", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		const server = await mockConfig(page);
+		server.broken = (route) => route.fulfill({ status: 500, json: { error: "permission denied" } });
+		await navigateAndWait(page, "/settings/config");
+		const failure = page.getByRole("alert");
+		await expect(failure).toContainText("Impossible de lire le fichier");
+		await expect(page.getByRole("textbox", { name: "Fichier de configuration", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Enregistrer", exact: true })).toHaveCount(0);
+
+		server.broken = null;
+		await failure.getByRole("button", { name: "Réessayer", exact: true }).click();
+		await expect(page.getByRole("textbox", { name: "Fichier de configuration", exact: true })).toHaveValue(FILE);
+		await expect(page.getByRole("button", { name: "Enregistrer", exact: true })).toBeVisible();
+		expect(server.saved).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
 

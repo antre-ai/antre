@@ -180,7 +180,10 @@ let draft: Draft | null = null;
 export function ConfigSection(): VNode {
 	const [toml, setToml] = useState("");
 	const [saved, setSaved] = useState("");
+	/** False until there is a text to edit: saving an empty editor would erase a file that was not read. */
+	const [hasText, setHasText] = useState(false);
 	const [changedSince, setChangedSince] = useState(false);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [configPath, setConfigPath] = useState("");
 	const [configLoading, setConfigLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
@@ -193,7 +196,16 @@ export function ConfigSection(): VNode {
 	const [restartNeeded, setRestartNeeded] = useState(false);
 	const unsaved = toml !== saved;
 
-	function fetchConfig(): void {
+	/** The draft stays there when the file cannot be read, so that nothing typed is lost with the server. */
+	function showUnread(reason: string): void {
+		setLoadError(reason);
+		if (!draft) return;
+		setToml(draft.toml);
+		setSaved(draft.base);
+		setHasText(true);
+	}
+
+	function fetchConfig({ dropDraft = false } = {}): void {
 		setConfigLoading(true);
 		rerender();
 		fetch("/api/config")
@@ -211,14 +223,16 @@ export function ConfigSection(): VNode {
 			})
 			.then((d: { error?: string; toml?: string; path?: string }) => {
 				if (d.error) {
-					setErr(d.error);
+					showUnread(d.error);
 				} else {
+					if (dropDraft) draft = null;
 					const file = d.toml || "";
 					setSaved(file);
 					setToml(draft?.toml ?? file);
+					setHasText(true);
 					setChangedSince(draft !== null && draft.base !== file);
 					setConfigPath(d.path || "");
-					setErr(null);
+					setLoadError(null);
 				}
 				setConfigLoading(false);
 				rerender();
@@ -228,7 +242,7 @@ export function ConfigSection(): VNode {
 				if (errMsg.includes("pattern")) {
 					errMsg = t("common:errors.serverUnreachableHint");
 				}
-				setErr(errMsg);
+				showUnread(errMsg);
 				setConfigLoading(false);
 				rerender();
 			});
@@ -248,6 +262,7 @@ export function ConfigSection(): VNode {
 	function edit(value: string): void {
 		draft = value === saved ? null : { toml: value, base: draft?.base ?? saved };
 		setToml(value);
+		setHasText(true);
 		setMsg(null);
 		setErr(null);
 		setWarnings([]);
@@ -308,6 +323,7 @@ export function ConfigSection(): VNode {
 					draft = null;
 					setSaved(toml);
 					setChangedSince(false);
+					setLoadError(null);
 					setRestartNeeded(d.restart_required === true);
 					setMsg(configSavedMessage(d));
 				} else {
@@ -365,11 +381,10 @@ export function ConfigSection(): VNode {
 			});
 			if (!answer) return;
 		}
-		draft = null;
 		setMsg(null);
 		setErr(null);
 		setWarnings([]);
-		fetchConfig();
+		fetchConfig({ dropDraft: true });
 	}
 
 	async function onLoadTemplate(): Promise<void> {
@@ -465,16 +480,32 @@ export function ConfigSection(): VNode {
 			}
 		>
 			<form className="flex flex-col gap-4" onSubmit={onSave}>
-				<TextAreaField
-					label={t("settings:config.fileLabel")}
-					labelEnd={configPath ? <PathText path={configPath} className="font-code text-ink-muted" /> : undefined}
-					mono
-					wrap="off"
-					rows={20}
-					value={toml}
-					readOnly={saving || restarting}
-					onInput={edit}
-				/>
+				{hasText ? (
+					<TextAreaField
+						label={t("settings:config.fileLabel")}
+						labelEnd={configPath ? <PathText path={configPath} className="font-code text-ink-muted" /> : undefined}
+						mono
+						wrap="off"
+						rows={20}
+						value={toml}
+						readOnly={saving || restarting}
+						onInput={edit}
+					/>
+				) : null}
+
+				{loadError ? (
+					<Notice
+						tone="error"
+						title={t("settings:config.notRead")}
+						actions={
+							<Button size="sm" disabled={running} onClick={() => fetchConfig()}>
+								{t("common:actions.retry")}
+							</Button>
+						}
+					>
+						{loadError}
+					</Notice>
+				) : null}
 
 				{changedSince ? (
 					<Notice
@@ -505,12 +536,16 @@ export function ConfigSection(): VNode {
 					<span className="flex-1 min-w-0 text-right text-caption text-ink-muted" aria-live="polite">
 						{unsaved ? t("settings:config.unsaved") : null}
 					</span>
-					<Button onClick={onTest} busy={testing} disabled={running && !testing}>
-						{testing ? t("settings:config.testingBtn") : t("settings:config.testBtn")}
-					</Button>
-					<Button type="submit" variant="primary" busy={saving} disabled={running && !saving}>
-						{saving ? t("settings:config.savingBtn") : t("settings:config.saveBtn")}
-					</Button>
+					{hasText ? (
+						<>
+							<Button onClick={onTest} busy={testing} disabled={running && !testing}>
+								{testing ? t("settings:config.testingBtn") : t("settings:config.testBtn")}
+							</Button>
+							<Button type="submit" variant="primary" busy={saving} disabled={running && !saving}>
+								{saving ? t("settings:config.savingBtn") : t("settings:config.saveBtn")}
+							</Button>
+						</>
+					) : null}
 				</div>
 
 				{/* Always there, for screen readers to announce what comes into it. */}

@@ -267,6 +267,40 @@ test.describe("Device pairing", () => {
 		expect(device.errors).toEqual([]);
 		await Promise.all([owner.context.close(), device.context.close()]);
 	});
+	test("a refused sign-out stays said in the row while the list is read again", async ({ browser, baseURL }) => {
+		const owner = await signedInPage(browser, baseURL);
+		const devices = Array.from({ length: 10 }, (_, index) => ({
+			id: `device-${index + 1}`,
+			device_name: `Tablet ${index + 1}`,
+			device_kind: "mobile",
+			created_at: "2026-12-01 10:00:00",
+			last_seen_at: null,
+			expires_at: "2027-01-01 10:00:00",
+			current: false,
+		}));
+		let readings = 0;
+		await owner.page.route("**/api/auth/devices", (route) => {
+			readings += 1;
+			return route.fulfill({ json: { devices } });
+		});
+		await owner.page.route("**/api/auth/devices/*", (route) =>
+			route.fulfill({ status: 500, json: { error: "database is locked" } }),
+		);
+		await owner.page.reload();
+		await expectPageContentMounted(owner.page);
+
+		const row = owner.page.getByRole("listitem").filter({ hasText: "Tablet 10" });
+		await row.getByRole("button", { name: "Sign out", exact: true }).click();
+		await owner.page.getByRole("alertdialog").getByRole("button", { name: "Sign out", exact: true }).click();
+		await expect(row.getByRole("alert")).toContainText("“Tablet 10” could not be signed out");
+		await expect(row.getByRole("alert")).toBeInViewport();
+		const before = readings;
+		await expect.poll(() => readings, { timeout: 15_000 }).toBeGreaterThan(before + 1);
+		await expect(row.getByRole("alert")).toContainText("database is locked");
+		expect(owner.errors).toEqual([]);
+		await owner.context.close();
+	});
+
 	test("the mobile app's name is the default when it reaches pairing from the sign-in page", async ({
 		browser,
 		baseURL,

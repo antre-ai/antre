@@ -2,7 +2,7 @@ import type { VNode } from "preact";
 import { RichText } from "../../../components/RichText";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
-import { Card } from "../../../components/ui/Card";
+import { Actions, Card } from "../../../components/ui/Card";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
@@ -12,6 +12,9 @@ import { EmptyState, Loading } from "../../../components/ui/States";
 import { TextAreaField } from "../../../components/ui/Textarea";
 import { t } from "../../../i18n";
 import { type SshFailure, sshFailureHint } from "../../nodes/doctor-text";
+import { NotLoaded, Refused } from "../FailureNotice";
+import type { Failure } from "../refusal";
+import { type Outcome, OutcomeMessage, useWrongField, wrongReason } from "./outcome";
 import type { SshKeyEntry } from "./SshKeys";
 
 export interface SshTargetEntry {
@@ -50,12 +53,14 @@ interface TargetFormProps {
 	draft: TargetDraft;
 	keys: SshKeyEntry[];
 	busyAction: string;
+	outcome: Outcome | null;
 	onChange: (part: Partial<TargetDraft>) => void;
 	onScan: () => void;
 	onSubmit: () => void;
 }
 
-function TargetForm({ draft, keys, busyAction, onChange, onScan, onSubmit }: TargetFormProps): VNode {
+function TargetForm({ draft, keys, busyAction, outcome, onChange, onScan, onSubmit }: TargetFormProps): VNode {
+	const form = useWrongField(outcome);
 	const managed = draft.authMode === "managed";
 	const needsKey = managed && keys.length === 0;
 
@@ -65,28 +70,33 @@ function TargetForm({ draft, keys, busyAction, onChange, onScan, onSubmit }: Tar
 	}
 
 	return (
-		<form onSubmit={submit}>
+		<form ref={form} onSubmit={submit}>
 			<Card
 				title={t("settings:ssh.newTarget")}
 				footer={
-					<Button
-						type="submit"
-						variant="primary"
-						busy={busyAction === "create-target"}
-						disabledReason={needsKey ? t("settings:ssh.needKey") : undefined}
-					>
-						{busyAction === "create-target" ? t("common:actions.saving") : t("settings:ssh.addTarget")}
-					</Button>
+					<>
+						<OutcomeMessage outcome={outcome} place="target" />
+						<Button
+							type="submit"
+							variant="primary"
+							busy={busyAction === "create-target"}
+							disabledReason={needsKey ? t("settings:ssh.needKey") : undefined}
+						>
+							{busyAction === "create-target" ? t("common:actions.saving") : t("settings:ssh.addTarget")}
+						</Button>
+					</>
 				}
 			>
 				<TextField
 					label={t("settings:ssh.labelLabel")}
+					error={wrongReason(outcome, "label")}
 					placeholder="prod-box"
 					value={draft.label}
 					onInput={(label) => onChange({ label })}
 				/>
 				<TextField
 					label={t("settings:ssh.hostLabel")}
+					error={wrongReason(outcome, "host")}
 					placeholder="deploy@example.com"
 					value={draft.target}
 					onInput={(target) => onChange({ target })}
@@ -95,6 +105,7 @@ function TargetForm({ draft, keys, busyAction, onChange, onScan, onSubmit }: Tar
 					<TextField
 						type="number"
 						label={t("settings:ssh.portLabel")}
+						error={wrongReason(outcome, "port")}
 						min={1}
 						max={65535}
 						placeholder="22"
@@ -119,14 +130,16 @@ function TargetForm({ draft, keys, busyAction, onChange, onScan, onSubmit }: Tar
 					value={draft.knownHost}
 					onInput={(knownHost) => onChange({ knownHost })}
 				/>
-				<div>
+				<Actions>
 					<Button size="sm" busy={busyAction === "scan-create-target"} onClick={onScan}>
 						{busyAction === "scan-create-target" ? t("settings:ssh.scanning") : t("settings:ssh.scanHostKey")}
 					</Button>
-				</div>
+					<OutcomeMessage outcome={outcome} place="scan" />
+				</Actions>
 				{managed ? (
 					<SelectField
 						label={t("settings:ssh.keySelectLabel")}
+						error={wrongReason(outcome, "key")}
 						hint={needsKey ? t("settings:ssh.needKey") : undefined}
 						value={draft.keyId}
 						onChange={(keyId) => onChange({ keyId })}
@@ -158,6 +171,7 @@ interface TargetRowProps extends TargetActions {
 	entry: SshTargetEntry;
 	result: TestResult | undefined;
 	busyAction: string;
+	failure: Failure | undefined;
 }
 
 function TestOutcome({ result }: { result: TestResult }): VNode {
@@ -208,7 +222,7 @@ function targetMenu(entry: SshTargetEntry, actions: TargetActions): MenuSpec {
 	return { label: t("chat:a11y.actionsFor", { name: entry.label }), items };
 }
 
-function TargetRow({ entry, result, busyAction, ...actions }: TargetRowProps): VNode {
+function TargetRow({ entry, result, busyAction, failure, ...actions }: TargetRowProps): VNode {
 	const testing = busyAction === `test-target:${entry.id}`;
 	// What the menu started; the test shows its progress on its own button.
 	const progress: Record<string, string> = {
@@ -220,6 +234,7 @@ function TargetRow({ entry, result, busyAction, ...actions }: TargetRowProps): V
 	const running = progress[busyAction];
 	return (
 		<ListRow
+			id={`ssh-target-${entry.id}`}
 			title={entry.label}
 			badges={
 				<>
@@ -256,34 +271,50 @@ function TargetRow({ entry, result, busyAction, ...actions }: TargetRowProps): V
 				</>
 			}
 		>
-			{result ? <TestOutcome result={result} /> : null}
+			{result || failure ? (
+				<div className="flex flex-col gap-2">
+					{result ? <TestOutcome result={result} /> : null}
+					{failure ? <Refused failure={failure} /> : null}
+				</div>
+			) : null}
 		</ListRow>
 	);
 }
 
-interface SshTargetsProps extends TargetFormProps, TargetActions {
-	targets: SshTargetEntry[];
-	loading: boolean;
+interface SshTargetsProps extends Omit<TargetFormProps, "keys">, TargetActions {
+	/** Null until they are read, like the targets. */
+	keys: SshKeyEntry[] | null;
+	targets: SshTargetEntry[] | null;
+	loadFailure: Failure | null;
+	onReload: () => void;
 	results: Record<number, TestResult>;
 }
 
 export function SshTargets(props: SshTargetsProps): VNode {
-	const { draft, keys, busyAction, onChange, onScan, onSubmit, targets, loading, results, ...actions } = props;
+	const { draft, keys, busyAction, outcome, onChange, onScan, onSubmit, targets, loadFailure, onReload, ...row } =
+		props;
+	const { results, ...actions } = row;
 	return (
 		<>
 			<p className="text-caption text-ink-muted">{t("settings:ssh.targetsIntro")}</p>
-			{loading ? (
-				<Loading label={t("settings:ssh.loadingTargets")} />
-			) : targets.length === 0 ? (
-				<EmptyState compact title={t("settings:ssh.noTargets")} />
-			) : (
+			{targets === null && !loadFailure ? <Loading label={t("settings:ssh.loadingTargets")} /> : null}
+			{targets?.length === 0 && !loadFailure ? <EmptyState compact title={t("settings:ssh.noTargets")} /> : null}
+			{targets?.length ? (
 				<List label={t("settings:ssh.targets")}>
 					{targets.map((entry) => (
-						<TargetRow key={entry.id} entry={entry} result={results[entry.id]} busyAction={busyAction} {...actions} />
+						<TargetRow
+							key={entry.id}
+							entry={entry}
+							result={results[entry.id]}
+							busyAction={busyAction}
+							failure={outcome?.place === `target:${entry.id}` ? outcome.failure : undefined}
+							{...actions}
+						/>
 					))}
 				</List>
-			)}
-			<TargetForm {...{ draft, keys, busyAction, onChange, onScan, onSubmit }} />
+			) : null}
+			<NotLoaded failure={loadFailure} onRetry={onReload} />
+			<TargetForm {...{ draft, keys: keys ?? [], busyAction, outcome, onChange, onScan, onSubmit }} />
 		</>
 	);
 }

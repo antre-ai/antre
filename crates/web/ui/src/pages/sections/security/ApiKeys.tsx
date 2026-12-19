@@ -1,7 +1,7 @@
 // API keys (Settings → Authentication): the keys of scripts and tools that connect over the WebSocket protocol.
 
 import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
@@ -9,13 +9,15 @@ import { Checkbox } from "../../../components/ui/Checkbox";
 import { Fieldset } from "../../../components/ui/Field";
 import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
-import { Notice } from "../../../components/ui/Notice";
+import { FormMessage } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { tipAttributes } from "../../../components/ui/Tooltip";
 import { confirmAction } from "../../../confirm";
 import { useTranslation } from "../../../i18n";
-import { fetchOrThrow } from "../refusal";
+import { NotLoaded, Refused } from "../FailureNotice";
+import { focusRow } from "../focus-row";
+import { type Failure, fetchOrThrow, toFailure } from "../refusal";
 import { SecretShownOnce } from "../SecretShownOnce";
 import { UtcTime } from "../UtcTime";
 
@@ -30,11 +32,6 @@ interface ApiKeyEntry {
 interface CreatedKey {
 	id: number;
 	key: string;
-}
-
-interface Failure {
-	title: string;
-	reason: string;
 }
 
 const SCOPES = [
@@ -85,46 +82,65 @@ export function ApiKeys(): VNode {
 	const { t } = useTranslation("settings");
 	const [keys, setKeys] = useState<ApiKeyEntry[] | null>(null);
 	const [created, setCreated] = useState<CreatedKey | null>(null);
-	const [failure, setFailure] = useState<Failure | null>(null);
+	const [loadFailure, setLoadFailure] = useState<Failure | null>(null);
 	/** The key being revoked, or the form. */
 	const [busy, setBusy] = useState<number | "form" | null>(null);
+	/** What was refused, and which of them says so. */
+	const [refused, setRefused] = useState<{ at: number | "form"; failure: Failure } | null>(null);
+	const readings = useRef(0);
 	const [label, setLabel] = useState("");
 	const [fullAccess, setFullAccess] = useState(true);
 	const [scopes, setScopes] = useState<Scope[]>([]);
 
-	/** Runs one request, then reads the list again. Says what failed, with the reason of the server. */
-	async function run(subject: number | "form" | null, failed: string, request?: () => Promise<void>): Promise<void> {
-		setFailure(null);
-		setBusy(subject);
+	async function load(): Promise<void> {
+		const reading = ++readings.current;
 		try {
-			await request?.();
-			setKeys(await fetchKeys());
+			const read = await fetchKeys();
+			if (reading !== readings.current) return;
+			setKeys(read);
+			setLoadFailure(null);
 		} catch (error) {
-			setFailure({ title: failed, reason: error instanceof Error ? error.message : String(error) });
+			if (reading === readings.current) setLoadFailure(toFailure(t("security.apiKeysLoadFailed"), error));
 		}
-		setBusy(null);
 	}
 
 	useEffect(() => {
-		void run(null, t("security.apiKeysLoadFailed"));
+		void load();
 	}, []);
 
-	function create(event: Event): void {
+	/** Runs one change. What fails after it, such as the reading of the list, is not its refusal. */
+	async function change(at: number | "form", failed: string, request: () => Promise<void>): Promise<boolean> {
+		setRefused(null);
+		setBusy(at);
+		try {
+			await request();
+			return true;
+		} catch (error) {
+			setRefused({ at, failure: toFailure(failed, error) });
+			return false;
+		} finally {
+			setBusy((current) => (current === at ? null : current));
+		}
+	}
+
+	async function create(event: Event): Promise<void> {
 		event.preventDefault();
 		if (missing || busy !== null) return;
 		setCreated(null);
 		const chosen = SCOPES.map((scope) => scope.id).filter((scope) => scopes.includes(scope));
-		void run("form", t("security.apiKeyCreateFailed"), async () => {
+		const done = await change("form", t("security.apiKeyCreateFailed"), async () => {
 			const response = await fetchOrThrow("/api/auth/api-keys", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ label: label.trim(), scopes: fullAccess ? null : chosen }),
 			});
 			setCreated(await response.json());
-			setLabel("");
-			setFullAccess(true);
-			setScopes([]);
 		});
+		if (!done) return;
+		setLabel("");
+		setFullAccess(true);
+		setScopes([]);
+		await load();
 	}
 
 	async function revoke(key: ApiKeyEntry): Promise<void> {
@@ -135,9 +151,14 @@ export function ApiKeys(): VNode {
 			tone: "danger",
 		});
 		if (!answer) return;
-		await run(key.id, t("security.apiKeyRevokeFailed", { name: key.label }), async () => {
+		const done = await change(key.id, t("security.apiKeyRevokeFailed", { name: key.label }), async () => {
 			await fetchOrThrow(`/api/auth/api-keys/${key.id}`, { method: "DELETE" });
-			setCreated((shown) => (shown?.id === key.id ? null : shown));
+		});
+		if (!done) return;
+		setCreated((shown) => (shown?.id === key.id ? null : shown));
+		await focusRow(document.getElementById(`api-key-${key.id}`), () => {
+			setKeys((current) => current?.filter((other) => other.id !== key.id) ?? null);
+			return load();
 		});
 	}
 
@@ -149,31 +170,20 @@ export function ApiKeys(): VNode {
 
 	return (
 		<Section title={t("security.apiKeys")} hint={<ProtocolText text={t("security.apiKeysProtocolDescription")} />}>
-			{failure ? (
-				<Notice tone="error" title={failure.title}>
-					{failure.reason}
-				</Notice>
-			) : null}
 			{keys === null ? (
-				failure ? null : (
+				loadFailure ? (
+					<NotLoaded failure={loadFailure} onRetry={() => void load()} />
+				) : (
 					<Loading />
 				)
 			) : (
 				<>
-					{created ? (
-						<SecretShownOnce
-							title={t("security.apiKeyCopyWarning")}
-							label={t("security.newApiKey")}
-							secret={created.key}
-							onClose={() => setCreated(null)}
-							data-testid="new-api-key"
-						/>
-					) : null}
 					{keys.length > 0 ? (
 						<List label={t("security.apiKeys")}>
 							{keys.map((key) => (
 								<ListRow
 									key={key.id}
+									id={`api-key-${key.id}`}
 									title={key.label}
 									meta={
 										<>
@@ -194,19 +204,43 @@ export function ApiKeys(): VNode {
 											{t("security.revoke")}
 										</Button>
 									}
-								/>
+								>
+									{refused?.at === key.id ? <Refused failure={refused.failure} /> : null}
+								</ListRow>
 							))}
 						</List>
-					) : (
+					) : loadFailure ? null : (
 						<EmptyState compact title={t("security.noApiKeys")} />
 					)}
-					<form onSubmit={create}>
+					<NotLoaded failure={loadFailure} onRetry={() => void load()} />
+					{created ? (
+						<SecretShownOnce
+							title={t("security.apiKeyCopyWarning")}
+							label={t("security.newApiKey")}
+							secret={created.key}
+							onClose={() => setCreated(null)}
+							data-testid="new-api-key"
+						/>
+					) : null}
+					<form onSubmit={(event) => void create(event)}>
 						<Card
 							title={t("security.newApiKey")}
 							footer={
-								<Button type="submit" variant="primary" busy={busy === "form"} disabledReason={missing}>
-									{t("security.generateKey")}
-								</Button>
+								<>
+									<FormMessage
+										error={
+											refused?.at === "form" ? (
+												<>
+													{refused.failure.title}
+													<span className="block">{refused.failure.reason}</span>
+												</>
+											) : null
+										}
+									/>
+									<Button type="submit" variant="primary" busy={busy === "form"} disabledReason={missing}>
+										{t("security.generateKey")}
+									</Button>
+								</>
 							}
 						>
 							<TextField

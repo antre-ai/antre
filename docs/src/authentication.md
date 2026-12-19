@@ -246,9 +246,11 @@ registered. If you lose it, restart the server to generate a new one.
 
 ## Removing Authentication
 
-The "Remove all auth" action in Settings:
+The "Remove all authentication" action in Settings:
 
-1. Deletes all passwords, passkeys, sessions, and API keys
+1. Deletes the password, the passkeys, the sign-in sessions, the API keys, and
+   the SSH keys and targets of Settings > SSH. A private key that exists only in
+   Antre cannot be recovered.
 2. Sets `auth_disabled = true` in config
 3. Generates a new setup code for re-setup
 4. All subsequent requests are allowed through (Tier 1 check: `auth_disabled`)

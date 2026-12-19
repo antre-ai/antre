@@ -13,6 +13,9 @@ import { useTranslation } from "../../i18n";
 import { ApproveDevice } from "../../pairing/ApproveDevice";
 import { type DeviceSession, pairingApi } from "../../pairing/api";
 import { ConnectDevice } from "../../pairing/ConnectDevice";
+import { Refused } from "./FailureNotice";
+import { focusRow } from "./focus-row";
+import { type Failure, toFailure } from "./refusal";
 import { SectionPage } from "./SectionPage";
 import { UtcTime } from "./UtcTime";
 
@@ -27,9 +30,11 @@ export function DevicesSection(): VNode {
 	const { t } = useTranslation("settings");
 	const [devices, setDevices] = useState<DeviceSession[] | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	/** Kept apart from `error`, which the next reading of the list clears. */
+	const [refused, setRefused] = useState<{ id: string; failure: Failure } | null>(null);
 
-	function load(): void {
-		pairingApi
+	function load(): Promise<void> {
+		return pairingApi
 			.listDevices()
 			.then((list) => {
 				setDevices(list);
@@ -41,30 +46,34 @@ export function DevicesSection(): VNode {
 	// An approved device signs in a moment after the approval, when it next
 	// polls, so the list keeps itself current while the section is open.
 	useEffect(() => {
-		load();
+		void load();
 		const timer = setInterval(load, LIST_REFRESH_MS);
 		return () => clearInterval(timer);
 	}, []);
 
-	function revoke(device: DeviceSession): void {
+	async function revoke(device: DeviceSession, row: Element | null): Promise<void> {
 		const name = device.device_name || t("devices.unnamed");
-		confirmAction({
+		const answer = await confirmAction({
 			title: device.current ? t("devices.revokeCurrentConfirm") : t("devices.revokeConfirm", { name }),
 			text: device.current ? undefined : t("devices.revokeConfirmText"),
 			confirmLabel: t("devices.revoke"),
 			tone: "danger",
-		}).then((yes) => {
-			if (!yes) return;
-			pairingApi
-				.revokeDevice(device.id)
-				.then(() => {
-					if (device.current) {
-						window.location.href = "/login";
-						return;
-					}
-					load();
-				})
-				.catch((failure: unknown) => setError(failure instanceof Error ? failure.message : String(failure)));
+		});
+		if (!answer) return;
+		setRefused(null);
+		try {
+			await pairingApi.revokeDevice(device.id);
+		} catch (failure) {
+			setRefused({ id: device.id, failure: toFailure(t("devices.revokeFailed", { name }), failure) });
+			return;
+		}
+		if (device.current) {
+			window.location.href = "/login";
+			return;
+		}
+		await focusRow(row, () => {
+			setDevices((current) => current?.filter((other) => other.id !== device.id) ?? null);
+			return load();
 		});
 	}
 
@@ -103,11 +112,17 @@ export function DevicesSection(): VNode {
 									</>
 								}
 								actions={
-									<Button variant="danger" size="sm" onClick={() => revoke(device)}>
+									<Button
+										variant="danger"
+										size="sm"
+										onClick={(event) => void revoke(device, event.currentTarget.closest("li"))}
+									>
 										{t("devices.revoke")}
 									</Button>
 								}
-							/>
+							>
+								{refused?.id === device.id ? <Refused failure={refused.failure} /> : null}
+							</ListRow>
 						))}
 					</List>
 				) : null}

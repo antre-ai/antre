@@ -286,7 +286,7 @@ test.describe("Authentication", () => {
 		await expect(page.getByRole("heading", { name: "Danger zone", exact: true })).toBeVisible();
 		await expect(
 			page.getByText(
-				"If you know what you're doing, you can fully disable authentication. Anyone with network access will be able to access Antre and your computer. This removes your password, all passkeys, all API keys, and all sessions.",
+				"If you know what you're doing, you can fully disable authentication. Anyone with network access will be able to access Antre and your computer. This deletes your password, all passkeys, all API keys, all sign-in sessions, and all SSH keys and targets.",
 				{ exact: true },
 			),
 		).toBeVisible();
@@ -297,6 +297,8 @@ test.describe("Authentication", () => {
 		});
 		await page.getByRole("button", { name: "Remove all authentication", exact: true }).click();
 		const question = page.getByRole("alertdialog", { name: "Remove all authentication?", exact: true });
+		await expect(question).toContainText("all SSH keys and targets are deleted");
+		await expect(question).toContainText("The SSH private keys cannot be recovered.");
 		await expect(question).toContainText("This cannot be undone.");
 		await expect(question.getByRole("button", { name: "Remove all authentication", exact: true })).toBeVisible();
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();

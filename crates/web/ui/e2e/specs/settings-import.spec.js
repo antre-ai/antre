@@ -68,6 +68,7 @@ test.describe("Import from another tool", () => {
 		await page.getByRole("checkbox", { name: /^Skills/ }).click();
 		await page.getByRole("button", { name: "Import selected", exact: true }).click();
 		await expect(page.getByRole("alert")).toHaveText("could not read the settings of Claude Code");
+		await expect(page.getByRole("alert")).toBeInViewport();
 		await expect(page.getByRole("checkbox", { name: /^Skills/ })).not.toBeChecked();
 		await expect(page.getByRole("checkbox", { name: /^MCP servers/ })).toBeChecked();
 		expect(pageErrors).toEqual([]);

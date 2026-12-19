@@ -11,18 +11,28 @@ const STATUS = {
 	setup_complete: true,
 };
 
-/** A server with a password, API keys and passkeys. `refuse` answers the deletions with a refusal. */
+/** Enough of them to fill the window. */
+const many = (count, entry) => Array.from({ length: count }, (_, index) => entry(index + 1));
+const apiKey = (id) => ({ id, label: `Script ${id}`, key_prefix: `mk_${id}x`, created_at: "2026-12-01 10:00:00" });
+const passkey = (id) => ({ id, name: `Key ${id}`, created_at: "2026-12-01 10:00:00" });
+
+/**
+ * A server with a password, API keys and passkeys. `refuse` answers the changes with a refusal, and
+ * `broken` the reading of the lists.
+ */
 async function mockSecurity(page, { status = {}, keys = [], passkeys = [], refuse = null } = {}) {
-	const server = { keys, passkeys, deleted: [] };
+	const server = { keys, passkeys, deleted: [], refuse, broken: null };
+	const read = (route, json) => route.fulfill(server.broken ? { status: 500, json: server.broken } : { json });
 	const remove = (route, list, id) => {
-		if (refuse) return route.fulfill({ status: 500, json: refuse });
+		if (server.refuse) return route.fulfill({ status: 500, json: server.refuse });
 		server.deleted.push(`${list} ${id}`);
 		server[list] = server[list].filter((entry) => entry.id !== id);
 		return route.fulfill({ json: { ok: true } });
 	};
 	await page.route("**/api/auth/status", (route) => route.fulfill({ json: { ...STATUS, ...status } }));
 	await page.route("**/api/auth/api-keys", (route, request) => {
-		if (request.method() !== "POST") return route.fulfill({ json: { api_keys: server.keys } });
+		if (request.method() !== "POST") return read(route, { api_keys: server.keys });
+		if (server.refuse) return route.fulfill({ status: 500, json: server.refuse });
 		const { label, scopes } = request.postDataJSON();
 		server.keys = [...server.keys, { id: 42, label, key_prefix: "mk_test", created_at: "2026-12-19 10:00:00", scopes }];
 		return route.fulfill({ json: { id: 42, key: "mk_test_shown_once" } });
@@ -30,10 +40,16 @@ async function mockSecurity(page, { status = {}, keys = [], passkeys = [], refus
 	await page.route("**/api/auth/api-keys/*", (route, request) =>
 		remove(route, "keys", Number(request.url().split("/").pop())),
 	);
-	await page.route("**/api/auth/passkeys", (route) => route.fulfill({ json: { passkeys: server.passkeys } }));
-	await page.route("**/api/auth/passkeys/*", (route, request) =>
-		remove(route, "passkeys", Number(request.url().split("/").pop())),
-	);
+	await page.route("**/api/auth/passkeys", (route) => read(route, { passkeys: server.passkeys }));
+	await page.route("**/api/auth/passkeys/*", async (route, request) => {
+		const id = Number(request.url().split("/").pop());
+		if (request.method() !== "PATCH") return remove(route, "passkeys", id);
+		await server.holdRename;
+		if (server.refuse) return route.fulfill({ status: 500, json: server.refuse });
+		const { name } = request.postDataJSON();
+		server.passkeys = server.passkeys.map((entry) => (entry.id === id ? { ...entry, name } : entry));
+		return route.fulfill({ json: { ok: true } });
+	});
 	return server;
 }
 
@@ -47,6 +63,7 @@ test.describe("Authentication settings", () => {
 		await page.getByRole("button", { name: "Generate key", exact: true }).click();
 		const shown = page.getByRole("group", { name: "New API key", exact: true });
 		await expect(shown).toHaveText("mk_test_shown_once");
+		await expect(shown).toBeInViewport();
 		const row = page.getByRole("listitem").filter({ hasText: "mk_test…" });
 
 		await row.getByRole("button", { name: "Revoke", exact: true }).click();
@@ -88,8 +105,110 @@ test.describe("Authentication settings", () => {
 		const question = page.getByRole("alertdialog");
 		await expect(question).toHaveAccessibleName("Révoquer la clé API «\u00a0Sauvegarde\u00a0»\u00a0?");
 		await question.getByRole("button", { name: "Révoquer la clé", exact: true }).click();
-		await expect(page.getByRole("alert")).toContainText("database is locked");
-		await expect(row).toBeVisible();
+		await expect(row.getByRole("alert")).toContainText("Impossible de révoquer « Sauvegarde »");
+		await expect(row.getByRole("alert")).toContainText("database is locked");
+		await expect(row.getByRole("alert")).toBeInViewport();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("below a long list, a refused key and a new key are both in view", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const server = await mockSecurity(page, { keys: many(12, apiKey), refuse: { error: "database is locked" } });
+		await navigateAndWait(page, "/settings/security");
+		const form = page.locator("form").filter({ has: page.getByLabel("Key label", { exact: true }) });
+
+		await form.getByLabel("Key label", { exact: true }).fill("CI");
+		await form.getByRole("button", { name: "Generate key", exact: true }).click();
+		await expect(form.getByRole("alert")).toContainText("database is locked");
+		await expect(form.getByRole("alert")).toBeInViewport();
+		await expect(form.getByLabel("Key label", { exact: true })).toHaveValue("CI");
+
+		server.refuse = null;
+		await form.getByRole("button", { name: "Generate key", exact: true }).click();
+		const shown = page.getByRole("group", { name: "New API key", exact: true });
+		await expect(shown).toHaveText("mk_test_shown_once");
+		await expect(shown).toBeInViewport();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a key that was created is not said to have failed when the list cannot be read again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const server = await mockSecurity(page, { keys: [apiKey(1)] });
+		await navigateAndWait(page, "/settings/security");
+		await expect(page.getByRole("listitem").filter({ hasText: "Script 1" })).toBeVisible();
+
+		server.broken = { error: "database is locked" };
+		await page.getByLabel("Key label", { exact: true }).fill("CI");
+		await page.getByRole("button", { name: "Generate key", exact: true }).click();
+		await expect(page.getByRole("group", { name: "New API key", exact: true })).toHaveText("mk_test_shown_once");
+		const failure = page.getByRole("alert");
+		await expect(failure).toContainText("The API keys could not be loaded");
+		await expect(page.getByText("The key could not be created")).toHaveCount(0);
+
+		server.broken = null;
+		await failure.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(page.getByRole("listitem").filter({ hasText: "mk_test…" })).toBeVisible();
+		await expect(failure).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("saving the name of a passkey leaves the one edited since alone", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const server = await mockSecurity(page, { passkeys: many(2, passkey) });
+		await navigateAndWait(page, "/settings/security");
+		let release;
+		server.holdRename = new Promise((resolve) => {
+			release = resolve;
+		});
+		const rows = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Rename", exact: true }) });
+		const field = page.getByRole("list", { name: "Passkeys", exact: true }).getByRole("textbox");
+
+		await rows.nth(0).getByRole("button", { name: "Rename", exact: true }).click();
+		await field.fill("Laptop");
+		await rows.nth(1).getByRole("button", { name: "Rename", exact: true }).click();
+		await field.fill("Pho");
+		release();
+		await expect(page.getByRole("listitem").filter({ hasText: "Laptop" })).toBeVisible();
+		await expect(field).toHaveValue("Pho");
+		await expect(field).toBeFocused();
+		await field.press("Enter");
+		await expect(page.getByRole("listitem").filter({ hasText: "Pho" })).toBeVisible();
+		await expect(field).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a refused name stays in its field, with the reason in the row", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const server = await mockSecurity(page, { passkeys: many(2, passkey), refuse: { error: "database is locked" } });
+		await navigateAndWait(page, "/settings/security");
+		const field = page.getByRole("list", { name: "Passkeys", exact: true }).getByRole("textbox");
+		const row = page.getByRole("list", { name: "Passkeys", exact: true }).getByRole("listitem").first();
+
+		await page.getByRole("button", { name: "Rename", exact: true }).first().click();
+		await field.fill("Laptop");
+		await field.press("Enter");
+		await expect(row.getByRole("alert")).toContainText("database is locked");
+		await expect(field).toHaveValue("Laptop");
+
+		server.refuse = null;
+		await field.press("Enter");
+		await expect(page.getByRole("listitem").filter({ hasText: "Laptop" })).toBeVisible();
+		await expect(field).toHaveCount(0);
+		await expect(page.getByRole("alert")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("removing everything names the SSH keys too, in French", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await mockSecurity(page);
+		await navigateAndWait(page, "/settings/security");
+		await page.getByRole("button", { name: "Supprimer toute l’authentification", exact: true }).click();
+		const question = page.getByRole("alertdialog");
+		await expect(question).toContainText("toutes les clés et cibles SSH sont supprimés");
+		await expect(question).toContainText("Les clés privées SSH ne peuvent pas être récupérées.");
+		await question.getByRole("button", { name: "Annuler", exact: true }).click();
+		await expect(question).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -112,6 +231,7 @@ test.describe("Authentication settings", () => {
 		await question.getByRole("button", { name: "Remove the passkey", exact: true }).click();
 		await expect(row).toHaveCount(0);
 		expect(server.deleted).toEqual(["passkeys 3"]);
+		await expect(page.getByRole("heading", { name: "Passkeys", exact: true })).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 });

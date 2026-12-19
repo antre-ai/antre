@@ -171,6 +171,7 @@ export default {
 		noPasskeys: "Aucune clé d’accès enregistrée.",
 		passkeyAdded: "Clé d’accès ajoutée.",
 		failedToAddPasskey: "Impossible d’ajouter la clé d’accès",
+		passkeysLoadFailed: "Impossible de charger les clés d’accès",
 		passkeyRenameFailed: "Impossible de renommer « {{name}} »",
 		passkeyRemoveConfirm: "Retirer la clé d’accès « {{name}} » ?",
 		passkeyRemoveText:
@@ -219,10 +220,10 @@ export default {
 		dangerZone: "Zone de danger",
 		removeAllAuth: "Supprimer toute l’authentification",
 		removeAllAuthWarning:
-			"Si vous savez ce que vous faites, vous pouvez désactiver complètement l’authentification. Toute personne ayant accès au réseau pourra accéder à Antre et à votre ordinateur. Cela supprime votre mot de passe, toutes les clés d’accès, toutes les clés API et toutes les sessions.",
+			"Si vous savez ce que vous faites, vous pouvez désactiver complètement l’authentification. Toute personne ayant accès au réseau pourra accéder à Antre et à votre ordinateur. Cela supprime votre mot de passe, toutes les clés d’accès, toutes les clés API, toutes les sessions de connexion, et toutes les clés et cibles SSH.",
 		removeAllAuthTitle: "Supprimer toute l’authentification\u00a0?",
 		removeAllAuthText:
-			"Votre mot de passe, toutes les clés d’accès, toutes les clés API et toutes les sessions sont supprimés. Toute personne ayant accès au réseau pourra accéder à Antre et à votre ordinateur. Cette action est irréversible.",
+			"Votre mot de passe, toutes les clés d’accès, toutes les clés API, toutes les sessions de connexion, et toutes les clés et cibles SSH sont supprimés. Les clés privées SSH ne peuvent pas être récupérées. Toute personne ayant accès au réseau pourra accéder à Antre et à votre ordinateur. Cette action est irréversible.",
 		authNotRemoved: "L’authentification n’a pas pu être supprimée.",
 		removing: "Suppression…",
 	},
@@ -239,7 +240,8 @@ export default {
 		reloadConfirm: "Recharger le fichier ?",
 		unsaved: "Non enregistré",
 		unsavedLost: "Vos modifications non enregistrées seront perdues.",
-		changedSince: "Le fichier a changé pendant que vous l’écriviez",
+		notRead: "Impossible de lire le fichier",
+		changedSince: "Le fichier a changé entre-temps",
 		changedSinceText: "Si vous enregistrez, votre version remplacera ces changements.",
 		moreActions: "Autres actions",
 		loadTemplate: "Charger le modèle documenté",
@@ -439,7 +441,6 @@ export default {
 		files: "Fichiers",
 		chunks: "Fragments",
 		model: "Modèle",
-		modelNone: "aucun",
 		noEmbeddings: "aucun (recherche par mots-clés seulement)",
 		dbSize: "Taille de la base",
 		backendHeading: "Moteur",
@@ -620,6 +621,7 @@ export default {
 		revoke: "Déconnecter",
 		revokeConfirm: "Déconnecter {{name}} ?",
 		revokeConfirmText: "Il lui faudra un nouveau code ou le mot de passe pour revenir.",
+		revokeFailed: "Impossible de déconnecter « {{name}} »",
 		revokeCurrentConfirm: "Déconnecter cet appareil ?",
 		kind: {
 			desktop: "Bureau",

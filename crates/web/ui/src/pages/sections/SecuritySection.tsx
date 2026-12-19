@@ -16,7 +16,9 @@ import { t as translate, useTranslation } from "../../i18n";
 import { detectPasskeyName } from "../../passkey-detect";
 import { prepareCreationOptions } from "../../webauthn-helpers";
 import { rerender } from "./_shared";
-import { fetchOrThrow, refusalText } from "./refusal";
+import { NotLoaded, Refused } from "./FailureNotice";
+import { focusRow } from "./focus-row";
+import { type Failure, fetchOrThrow, refusalText, toFailure } from "./refusal";
 import { SecretShownOnce } from "./SecretShownOnce";
 import { SectionPage } from "./SectionPage";
 import { ApiKeys } from "./security/ApiKeys";
@@ -63,7 +65,10 @@ export function SecuritySection(): VNode {
 	const [pkErr, setPkErr] = useState<string | null>(null);
 	const [pkLoading, setPkLoading] = useState(true);
 	const [editingPk, setEditingPk] = useState<number | null>(null);
-	const [pkFailure, setPkFailure] = useState<{ title: string; reason: string } | null>(null);
+	const [pkFailure, setPkFailure] = useState<{ id: number; failure: Failure } | null>(null);
+	const [pkLoadFailure, setPkLoadFailure] = useState<Failure | null>(null);
+	/** Counts the readings of the list: only the last one asked is right about the last change. */
+	const pkReadings = useRef(0);
 	const [passkeyOrigins, setPasskeyOrigins] = useState<string[]>([]);
 	const [passkeyHostUpdateHosts, setPasskeyHostUpdateHosts] = useState<string[]>([]);
 
@@ -133,16 +138,24 @@ export function SecuritySection(): VNode {
 				setAuthLoading(false);
 				rerender();
 			});
-		fetch("/api/auth/passkeys")
-			.then((r) => (r.ok ? r.json() : { passkeys: [] }))
-			.then((d: { passkeys?: PasskeyEntry[] }) => {
-				setPasskeys(d.passkeys || []);
-				setHasPasskeys((d.passkeys || []).length > 0);
-				setPkLoading(false);
-				rerender();
-			})
-			.catch(() => setPkLoading(false));
+		void loadPasskeys();
 	}, []);
+
+	async function loadPasskeys(): Promise<void> {
+		const reading = ++pkReadings.current;
+		try {
+			const response = await fetchOrThrow("/api/auth/passkeys");
+			const { passkeys: read = [] }: { passkeys?: PasskeyEntry[] } = await response.json();
+			if (reading !== pkReadings.current) return;
+			setPasskeys(read);
+			setHasPasskeys(read.length > 0);
+			setPkLoadFailure(null);
+		} catch (error) {
+			if (reading === pkReadings.current) setPkLoadFailure(toFailure(t("security.passkeysLoadFailed"), error));
+		}
+		setPkLoading(false);
+		rerender();
+	}
 
 	async function passwordRefusal(response: Response): Promise<string> {
 		if (response.status === 403) return t("security.currentPasswordWrong");
@@ -268,19 +281,15 @@ export function SecuritySection(): VNode {
 					setPkName("");
 					return reloadIfAuthNowRequiresLogin().then((reloaded) => {
 						if (reloaded) return;
-						return fetch("/api/auth/passkeys")
-							.then((r2) => r2.json())
-							.then((d: { passkeys?: PasskeyEntry[] }) => {
-								setPasskeys(d.passkeys || []);
-								setHasPasskeys((d.passkeys || []).length > 0);
-								setSetupComplete(true);
-								setAuthDisabled(false);
-								return refreshPasskeyHostStatus().then(() => {
-									setPkMsg(t("security.passkeyAdded"));
-									notifyAuthStatusChanged();
-									rerender();
-								});
+						return loadPasskeys().then(() => {
+							setSetupComplete(true);
+							setAuthDisabled(false);
+							return refreshPasskeyHostStatus().then(() => {
+								setPkMsg(t("security.passkeyAdded"));
+								notifyAuthStatusChanged();
+								rerender();
 							});
+						});
 					});
 				}
 				return refusalText(r).then((reason) => {
@@ -303,23 +312,21 @@ export function SecuritySection(): VNode {
 		rerender();
 	}
 
-	function onCancelRename(): void {
-		setEditingPk(null);
+	function onCancelRename(id: number): void {
+		setEditingPk((current) => (current === id ? null : current));
+		setPkFailure((current) => (current?.id === id ? null : current));
 		rerender();
 	}
 
-	/** Changes one passkey, then reads the list again. Says what failed, with the reason of the server. */
-	async function changePasskey(id: number, init: RequestInit, failed: string): Promise<PasskeyEntry[] | null> {
+	/** Resolves to whether one passkey was changed. Its row says why it was refused. */
+	async function changePasskey(id: number, init: RequestInit, failed: string): Promise<boolean> {
 		setPkFailure(null);
 		try {
 			await fetchOrThrow(`/api/auth/passkeys/${id}`, init);
-			const response = await fetchOrThrow("/api/auth/passkeys");
-			const { passkeys: left = [] }: { passkeys?: PasskeyEntry[] } = await response.json();
-			setPasskeys(left);
-			return left;
+			return true;
 		} catch (error) {
-			setPkFailure({ title: failed, reason: error instanceof Error ? error.message : String(error) });
-			return null;
+			setPkFailure({ id, failure: toFailure(failed, error) });
+			return false;
 		}
 	}
 
@@ -329,9 +336,11 @@ export function SecuritySection(): VNode {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ name }),
 		};
-		await changePasskey(passkey.id, init, t("security.passkeyRenameFailed", { name: passkey.name }));
-		setEditingPk(null);
-		rerender();
+		if (!(await changePasskey(passkey.id, init, t("security.passkeyRenameFailed", { name: passkey.name })))) return;
+		setPasskeys((current) => current.map((other) => (other.id === passkey.id ? { ...other, name } : other)));
+		// Leaving a field saves it, so another one may be open by now.
+		setEditingPk((current) => (current === passkey.id ? null : current));
+		await loadPasskeys();
 	}
 
 	async function onRemovePasskey(passkey: PasskeyEntry): Promise<void> {
@@ -344,9 +353,12 @@ export function SecuritySection(): VNode {
 		});
 		if (!answer) return;
 		const failed = t("security.passkeyRemoveFailed", { name: passkey.name });
-		const left = await changePasskey(passkey.id, { method: "DELETE" }, failed);
-		if (!left) return;
-		setHasPasskeys(left.length > 0);
+		if (!(await changePasskey(passkey.id, { method: "DELETE" }, failed))) return;
+		await focusRow(document.getElementById(`passkey-${passkey.id}`), () => {
+			setPasskeys((current) => current.filter((other) => other.id !== passkey.id));
+			setHasPasskeys(passkeys.length > 1);
+			return loadPasskeys();
+		});
 		await refreshPasskeyHostStatus();
 		notifyAuthStatusChanged();
 		rerender();
@@ -503,11 +515,6 @@ export function SecuritySection(): VNode {
 						{t("security.passkeyHostUpdateWarning", { hosts: passkeyHostUpdateHosts.join(", ") })}
 					</Notice>
 				) : null}
-				{pkFailure ? (
-					<Notice tone="error" title={pkFailure.title}>
-						{pkFailure.reason}
-					</Notice>
-				) : null}
 				{pkLoading ? (
 					<Loading />
 				) : (
@@ -519,16 +526,18 @@ export function SecuritySection(): VNode {
 										key={pk.id}
 										passkey={pk}
 										editing={editingPk === pk.id}
+										failure={pkFailure?.id === pk.id ? pkFailure.failure : null}
 										onStartRename={() => onStartRename(pk.id)}
 										onRename={(name) => void onConfirmRename(pk, name)}
-										onCancelRename={onCancelRename}
+										onCancelRename={() => onCancelRename(pk.id)}
 										onRemove={() => void onRemovePasskey(pk)}
 									/>
 								))}
 							</List>
-						) : (
+						) : pkLoadFailure ? null : (
 							<EmptyState compact title={t("security.noPasskeys")} />
 						)}
+						<NotLoaded failure={pkLoadFailure} onRetry={() => void loadPasskeys()} />
 						<form className="flex flex-col gap-4" onSubmit={onAddPasskey}>
 							<div className="flex flex-wrap items-end gap-x-2 gap-y-3">
 								<TextField
@@ -576,16 +585,19 @@ export function SecuritySection(): VNode {
 interface PasskeyRowProps {
 	passkey: PasskeyEntry;
 	editing: boolean;
+	failure: Failure | null;
 	onStartRename: () => void;
 	onRename: (name: string) => void;
 	onCancelRename: () => void;
 	onRemove: () => void;
 }
 
-function PasskeyRow({ passkey, editing, onStartRename, onRename, onCancelRename, onRemove }: PasskeyRowProps): VNode {
+function PasskeyRow(props: PasskeyRowProps): VNode {
+	const { passkey, editing, failure, onStartRename, onRename, onCancelRename, onRemove } = props;
 	const rename = useRef<HTMLSpanElement>(null);
 	return (
 		<ListRow
+			id={`passkey-${passkey.id}`}
 			title={
 				editing ? (
 					<InlineEdit
@@ -612,6 +624,8 @@ function PasskeyRow({ passkey, editing, onStartRename, onRename, onCancelRename,
 					</Button>
 				</>
 			}
-		/>
+		>
+			{failure ? <Refused failure={failure} /> : null}
+		</ListRow>
 	);
 }

@@ -118,6 +118,53 @@ test.describe("OpenAI API settings", () => {
 		await expect(page.getByTestId("openai-key-usage")).toHaveText("30 days: 0 requests, 0 tokens, 0 errors");
 	});
 
+	test("below a long list, a new key and a refused revocation are in view", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const server = {
+			broken: false,
+			keys: Array.from({ length: 12 }, (_, index) => ({
+				id: index + 1,
+				label: `Client ${index + 1}`,
+				key_prefix: `mk_${index + 1}x`,
+				created_at: "2026-12-01 10:00:00",
+				scopes: ["models"],
+				usage: [],
+			})),
+		};
+		await page.route("**/api/openai-api/keys", (route, request) => {
+			if (request.method() === "POST") return route.fulfill({ json: { id: 42, key: "mk_test_shown_once" } });
+			return route.fulfill(
+				server.broken
+					? { status: 500, json: { error: "database is locked" } }
+					: { json: { keys: server.keys, agents: [], usage_days: 30 } },
+			);
+		});
+		await page.route("**/api/openai-api/keys/*", (route) =>
+			route.fulfill({ status: 500, json: { error: "database is locked" } }),
+		);
+		await navigateAndWait(page, "/settings/openai-api");
+
+		const row = page.getByRole("listitem").filter({ hasText: "Client 12" });
+		await row.getByRole("button", { name: "Revoke", exact: true }).click();
+		await page.getByRole("alertdialog").getByRole("button", { name: "Revoke the key", exact: true }).click();
+		await expect(row.getByRole("alert")).toContainText("“Client 12” could not be revoked");
+		await expect(row.getByRole("alert")).toBeInViewport();
+
+		server.broken = true;
+		await page.getByLabel("Name", { exact: true }).fill("CI");
+		await page.getByRole("button", { name: "Create key", exact: true }).click();
+		const shown = page.getByRole("group", { name: "New key", exact: true });
+		await expect(shown).toHaveText("mk_test_shown_once");
+		await expect(shown).toBeInViewport();
+		// The key was created: only the list could not be read again.
+		const failure = page.getByRole("alert").filter({ hasText: "The API keys could not be loaded" });
+		server.broken = false;
+		await failure.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(failure).toHaveCount(0);
+		await page.unrouteAll();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("an invalid origin is refused on its own field", async ({ page }) => {
 		await navigateAndWait(page, "/settings/openai-api");
 

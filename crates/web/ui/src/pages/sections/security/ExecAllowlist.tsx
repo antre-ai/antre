@@ -8,12 +8,14 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { List, ListRow } from "../../../components/ui/List";
-import { Notice } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { confirmAction } from "../../../confirm";
 import { sendRpc } from "../../../helpers";
 import { useTranslation } from "../../../i18n";
+import { NotLoaded, Refused } from "../FailureNotice";
+import { focusRow } from "../focus-row";
+import type { Failure } from "../refusal";
 
 interface AllowlistPayload {
 	entries?: string[];
@@ -22,17 +24,20 @@ interface AllowlistPayload {
 export function ExecAllowlist(): VNode {
 	const { t } = useTranslation("settings");
 	const [entries, setEntries] = useState<string[] | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const [loadFailure, setLoadFailure] = useState<Failure | null>(null);
+	const [refused, setRefused] = useState<{ entry: string; failure: Failure } | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
 
 	async function load(): Promise<void> {
 		const res = await sendRpc<AllowlistPayload>("exec.allowlist.list", {});
 		if (!res?.ok) {
-			setError(res?.error?.message || t("security.execAllowlistLoadFailed"));
-			setEntries([]);
+			setLoadFailure({
+				title: t("security.execAllowlistLoadFailed"),
+				reason: res?.error?.serverMessage || res?.error?.message,
+			});
 			return;
 		}
-		setError(null);
+		setLoadFailure(null);
 		setEntries(res.payload?.entries ?? []);
 	}
 
@@ -40,7 +45,7 @@ export function ExecAllowlist(): VNode {
 		void load();
 	}, []);
 
-	async function revoke(entry: string): Promise<void> {
+	async function revoke(entry: string, row: Element | null): Promise<void> {
 		const answer = await confirmAction({
 			title: t("security.execAllowlistRevokeConfirm", { entry }),
 			text: t("security.execAllowlistRevokeConfirmText"),
@@ -48,14 +53,22 @@ export function ExecAllowlist(): VNode {
 			tone: "danger",
 		});
 		if (!answer) return;
+		setRefused(null);
 		setBusy(entry);
 		const res = await sendRpc("exec.allowlist.remove", { entry });
 		setBusy(null);
 		if (!res?.ok) {
-			setError(res?.error?.message || t("security.execAllowlistRevokeFailed"));
+			const failure = {
+				title: t("security.execAllowlistRevokeFailed"),
+				reason: res?.error?.serverMessage || res?.error?.message,
+			};
+			setRefused({ entry, failure });
 			return;
 		}
-		await load();
+		await focusRow(row, () => {
+			setEntries((current) => current?.filter((other) => other !== entry) ?? null);
+			return load();
+		});
 	}
 
 	return (
@@ -64,12 +77,9 @@ export function ExecAllowlist(): VNode {
 			hint={t("security.execAllowlistDescription")}
 			data-testid="exec-allowlist"
 		>
-			{error ? <Notice tone="error">{error}</Notice> : null}
-			{entries === null ? (
-				<Loading />
-			) : entries.length === 0 ? (
-				<EmptyState compact title={t("security.execAllowlistEmpty")} />
-			) : (
+			{entries === null && !loadFailure ? <Loading /> : null}
+			{entries?.length === 0 && !loadFailure ? <EmptyState compact title={t("security.execAllowlistEmpty")} /> : null}
+			{entries?.length ? (
 				<List label={t("security.execAllowlist")}>
 					{entries.map((entry) => (
 						<ListRow
@@ -82,15 +92,18 @@ export function ExecAllowlist(): VNode {
 									size="sm"
 									busy={busy === entry}
 									aria-label={t("security.execAllowlistRevokeEntry", { entry })}
-									onClick={() => void revoke(entry)}
+									onClick={(event) => void revoke(entry, event.currentTarget.closest("li"))}
 								>
 									{t("security.revoke")}
 								</Button>
 							}
-						/>
+						>
+							{refused?.entry === entry ? <Refused failure={refused.failure} /> : null}
+						</ListRow>
 					))}
 				</List>
-			)}
+			) : null}
+			<NotLoaded failure={loadFailure} onRetry={() => void load()} />
 		</Section>
 	);
 }
