@@ -92,7 +92,7 @@
             fileset = ./Cargo.lock;
           };
           name = "antre-cargo-deps";
-          hash = "sha256-WFtFc2QgzUlNqTzgWje84uuhoTzSJ1OxZuWOlV9BlMQ=";
+          hash = "sha256-ciC9ZeQNY5iG/0Ru7mIB9l/ygsQqxrB7ECIz4NpmE9I=";
         };
 
         # Self-hosted builds favour build time over the last few percent of
