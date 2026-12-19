@@ -91,8 +91,10 @@ test.describe("Settings > Voice > ElevenLabs", () => {
 });
 
 test.describe("Settings > Voice > Speech test", () => {
-	test("closes the microphone when another test starts and when the page is left", async ({ page }) => {
-		const pageErrors = watchPageErrors(page);
+	const row = (page, name) => page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+
+	/** Two recognisers, and a silent microphone whose tracks are kept in `window.__microphones`. */
+	async function openRecognisers(page) {
 		await page.addInitScript(() => {
 			window.__microphones = [];
 			navigator.mediaDevices.getUserMedia = async () => {
@@ -101,17 +103,44 @@ test.describe("Settings > Voice > Speech test", () => {
 				return stream;
 			};
 		});
-		const microphones = () => page.evaluate(() => window.__microphones.map((track) => track.readyState));
 		await openVoice(page, {
 			providers: { stt: [speechToText("whisper", "OpenAI Whisper"), speechToText("groq", "Groq")] },
 			tab: "Speech to text",
 		});
-		const row = (name) => page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
-		const stop = (name) => row(name).getByRole("button", { name: /^Stop/ });
+	}
 
-		await row("OpenAI Whisper").getByRole("button", { name: "Test", exact: true }).click();
+	test("says when to speak and what was heard in parts of the row that were there before", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/upload?transcribe=true**", (route) =>
+			route.fulfill({ json: { ok: true, transcription: { text: "Hello Antre" } } }),
+		);
+		await openRecognisers(page);
+		const whisper = row(page, "OpenAI Whisper");
+		// A status that comes with its text is not read out.
+		const regions = whisper.getByRole("status");
+		await expect(regions).toHaveText(["", ""]);
+		await regions.evaluateAll((elements) => {
+			for (const element of elements) element.dataset.before = "true";
+		});
+		const before = whisper.locator("[data-before]");
+
+		await whisper.getByRole("button", { name: "Test", exact: true }).click();
+		await expect(before.first()).toHaveText("Speak now, then click Stop when finished");
+		await whisper.getByRole("button", { name: /^Stop/ }).click();
+		await expect(before.last()).toHaveText("Transcribed: “Hello Antre”");
+		await expect(before.first()).toHaveText("");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("closes the microphone when another test starts and when the page is left", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openRecognisers(page);
+		const microphones = () => page.evaluate(() => window.__microphones.map((track) => track.readyState));
+		const stop = (name) => row(page, name).getByRole("button", { name: /^Stop/ });
+
+		await row(page, "OpenAI Whisper").getByRole("button", { name: "Test", exact: true }).click();
 		await expect(stop("OpenAI Whisper")).toBeVisible();
-		await row("Groq").getByRole("button", { name: "Test", exact: true }).click();
+		await row(page, "Groq").getByRole("button", { name: "Test", exact: true }).click();
 		await expect(stop("Groq")).toBeVisible();
 		await expect(stop("OpenAI Whisper")).toHaveCount(0);
 		await expect.poll(microphones).toEqual(["ended", "live"]);

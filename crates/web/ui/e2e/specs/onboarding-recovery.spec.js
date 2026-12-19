@@ -287,8 +287,14 @@ test.describe("Onboarding, when something goes wrong", () => {
 		await page.goto("/onboarding");
 		expect(await moveToVoiceStep(page)).toBe(true);
 
-		await providerRow(page, "OpenAI Whisper").getByRole("button", { name: "Test", exact: true }).click();
-		await expect(page.getByText("Speak now, then click “Stop”.", { exact: true })).toBeVisible();
+		const whisper = providerRow(page, "OpenAI Whisper");
+		// The regions are there before their text, or no screen reader reads it.
+		await expect(whisper.getByRole("status")).toHaveText(["", ""]);
+		await whisper.getByRole("status").evaluateAll((regions) => {
+			for (const region of regions) region.dataset.before = "true";
+		});
+		await whisper.getByRole("button", { name: "Test", exact: true }).click();
+		await expect(whisper.locator("[data-before]").last()).toHaveText("Speak now, then click “Stop”.");
 		expect(await page.evaluate(() => window.__tracks.map((track) => track.readyState))).toEqual(["live"]);
 		await page.getByRole("button", { name: "Continue", exact: true }).click();
 		await expect(page.getByRole("heading", { name: "Voice (optional)", exact: true })).toHaveCount(0);

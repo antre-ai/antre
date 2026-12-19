@@ -140,11 +140,7 @@ function OnboardingVoiceRow({
 			href={provider.keyUrl}
 		/>
 	) : null;
-	const hasBody =
-		testState?.phase === "recording" ||
-		testState?.phase === "transcribing" ||
-		(testState?.phase === "testing" && type === "tts") ||
-		isConfiguring;
+	const phase = testState?.phase;
 
 	let testSuccess: ComponentChildren = null;
 	if (voiceTestResult?.text) {
@@ -195,57 +191,49 @@ function OnboardingVoiceRow({
 				</>
 			}
 		>
-			{hasBody ? (
-				<div className="flex flex-col gap-4">
-					{testState?.phase === "recording" ? (
-						<div className="text-small text-ink">
-							<StatusDot tone="error" live>
-								{t("onboarding:voice.speakNow")}
-							</StatusDot>
-						</div>
+			{type === "stt" ? (
+				<StatusDot tone="error" live>
+					{phase === "recording" ? t("onboarding:voice.speakNow") : ""}
+				</StatusDot>
+			) : null}
+			{phase === "transcribing" ? <Loading label={t("onboarding:voice.transcribing")} /> : null}
+			{phase === "testing" && type === "tts" ? <Loading label={t("onboarding:voice.playingAudio")} /> : null}
+			{isConfiguring ? (
+				<form onSubmit={onSaveKey} className={`flex flex-col gap-4 ${phase ? "mt-4" : ""}`}>
+					<TextField
+						focusOnMount
+						type="password"
+						mono
+						label={t("onboarding:voice.apiKeyLabel")}
+						value={apiKey}
+						onInput={setApiKey}
+						placeholder={provider.keyPlaceholder || t("onboarding:voice.apiKeyPlaceholder")}
+						hint={keyHelp}
+					/>
+					{supportsBaseUrl ? (
+						<TextField
+							mono
+							label={t("onboarding:voice.baseUrl")}
+							hint={t("onboarding:voice.baseUrlHint")}
+							data-field="baseUrl"
+							value={baseUrl}
+							onInput={setBaseUrl}
+							placeholder="http://localhost:8000/v1"
+						/>
 					) : null}
-					{testState?.phase === "transcribing" ? <Loading label={t("onboarding:voice.transcribing")} /> : null}
-					{testState?.phase === "testing" && type === "tts" ? (
-						<Loading label={t("onboarding:voice.playingAudio")} />
+					{voiceProviderHint(provider.id) ? (
+						<p className="text-small text-ink-muted">{voiceProviderHint(provider.id)}</p>
 					) : null}
-					{isConfiguring ? (
-						<form onSubmit={onSaveKey} className="flex flex-col gap-4">
-							<TextField
-								focusOnMount
-								type="password"
-								mono
-								label={t("onboarding:voice.apiKeyLabel")}
-								value={apiKey}
-								onInput={setApiKey}
-								placeholder={provider.keyPlaceholder || t("onboarding:voice.apiKeyPlaceholder")}
-								hint={keyHelp}
-							/>
-							{supportsBaseUrl ? (
-								<TextField
-									mono
-									label={t("onboarding:voice.baseUrl")}
-									hint={t("onboarding:voice.baseUrlHint")}
-									data-field="baseUrl"
-									value={baseUrl}
-									onInput={setBaseUrl}
-									placeholder="http://localhost:8000/v1"
-								/>
-							) : null}
-							{voiceProviderHint(provider.id) ? (
-								<p className="text-small text-ink-muted">{voiceProviderHint(provider.id)}</p>
-							) : null}
-							{error ? <ErrorPanel message={error} /> : null}
-							<Actions>
-								<Button size="sm" onClick={onCancelConfigure}>
-									{t("common:actions.cancel")}
-								</Button>
-								<Button type="submit" variant="primary" size="sm" busy={saving}>
-									{saving ? t("common:actions.saving") : t("common:actions.save")}
-								</Button>
-							</Actions>
-						</form>
-					) : null}
-				</div>
+					{error ? <ErrorPanel message={error} /> : null}
+					<Actions>
+						<Button size="sm" onClick={onCancelConfigure}>
+							{t("common:actions.cancel")}
+						</Button>
+						<Button type="submit" variant="primary" size="sm" busy={saving}>
+							{saving ? t("common:actions.saving") : t("common:actions.save")}
+						</Button>
+					</Actions>
+				</form>
 			) : null}
 		</ListRow>
 	);

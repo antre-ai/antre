@@ -85,7 +85,8 @@
 .an-path::after { content: "\2069"; content: "\2069" / ""; }
 .an-hint { font-size: 12px; line-height: 16px; color: var(--ink-muted); overflow-wrap: anywhere; }
 /* Live regions wait empty in the page; out of the flow they take no gap. */
-:is(.an-hint, .an-form-message, .an-combo__none):empty { position: absolute; padding: 0; }
+:is(.an-hint, .an-form-message, .an-combo__none, .an-status):empty,
+.an-item__body:is(:empty, :has(> :is(.an-status, .an-form-message):empty):not(:has(> :not(:empty)))) { position: absolute; padding: 0; }
 .an-hint.is-error { color: var(--state-error); }
 .an-form-message { display: flex; align-items: flex-start; gap: 6px; min-width: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
 .an-form-message > .an-i { margin-top: 2px; }
@@ -428,6 +429,7 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-item__chevron { flex: none; color: var(--ink-muted); }
 .an-item__chevron.is-flipped { rotate: 180deg; }
 .an-item__body { position: relative; flex: 1 0 100%; min-width: 0; }
+.an-item__body > .an-status { font-size: 13px; line-height: 18px; }
 /* The whole row is the target of its title; what is positioned sits above it. */
 .an-item__hit { min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--corner-xs); background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
 .an-item__hit::after { content: ""; position: absolute; inset: 0; }

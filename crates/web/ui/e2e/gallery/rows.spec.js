@@ -52,6 +52,20 @@ test.describe("a table whose rows open", () => {
 	});
 });
 
+test("the messages of a row wait in it without taking room, and are read when they come", async ({ page }) => {
+	await openGallery(page, "cases");
+	const rows = page.getByRole("list", { name: "Microphones" }).getByRole("listitem");
+	const height = (index) => rows.nth(index).evaluate((row) => row.clientHeight);
+	expect(await height(1)).toBe(await height(0));
+	const waiting = await rows.nth(1).getByRole("status").first().elementHandle();
+	await rows.nth(1).getByRole("button", { name: "Test" }).click();
+	await expect(rows.nth(1).getByText("Speak now, then click Stop.")).toBeVisible();
+	expect(await waiting.evaluate((region) => region.isConnected && region.textContent)).toBe(
+		"Speak now, then click Stop.",
+	);
+	expect(await height(1)).toBeGreaterThan((await height(0)) + 15);
+});
+
 test.describe("a table in cards, on a phone", () => {
 	test.use(SCREENS[390]);
 

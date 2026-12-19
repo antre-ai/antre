@@ -1,4 +1,3 @@
-import type { VNode } from "preact";
 import { Badge, StatusDot } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Switch } from "../../../components/ui/Checkbox";
@@ -8,7 +7,8 @@ import { FormMessage } from "../../../components/ui/Notice";
 import { Loading } from "../../../components/ui/States";
 import { t } from "../../../i18n";
 import { voiceProviderDescription, voiceProviderStatus } from "../../../voice-provider-text";
-import type { VoiceDirection, VoiceProviderData, VoiceTesting, VoiceTestResult } from "./types";
+import type { VoiceDirection, VoiceProviderData, VoiceTestResult, VoiceTesting } from "./types";
+import type { VNode } from "preact";
 
 interface VoiceProviderRowProps {
 	provider: VoiceProviderData;
@@ -86,7 +86,7 @@ export function VoiceProviderRow({
 				</>
 			}
 		>
-			{testOutcome({ type, testing, result })}
+			<TestOutcome {...{ type, testing, result }} />
 		</ListRow>
 	);
 }
@@ -107,25 +107,24 @@ function TestButton({ type, testing, onTest }: Pick<VoiceProviderRowProps, "type
 	);
 }
 
-type TestState = Pick<VoiceProviderRowProps, "type" | "testing" | "result">;
+function spokenResult({ text, success }: VoiceTestResult): string | null {
+	if (text) return t("settings:voice.transcribed", { text });
+	return success ? t("settings:voice.audioSuccess") : null;
+}
 
-function testOutcome({ type, testing, result }: TestState): VNode | null {
-	const opensMicrophone = type === "stt" && testing?.phase === "testing";
-	if (!result && (!testing || opensMicrophone)) return null;
+/** Its messages wait empty in the row: a status that comes with its text is not read out. */
+function TestOutcome({ type, testing, result }: Pick<VoiceProviderRowProps, "type" | "testing" | "result">): VNode {
+	const phase = testing?.phase;
 	return (
-		<div className="flex flex-col gap-1">
-			{testing?.phase === "recording" ? (
-				<div className="text-small text-ink">
-					<StatusDot tone="error" live>
-						{t("settings:voice.speakNow")}
-					</StatusDot>
-				</div>
+		<>
+			{type === "stt" ? (
+				<StatusDot tone="error" live>
+					{phase === "recording" ? t("settings:voice.speakNow") : ""}
+				</StatusDot>
 			) : null}
-			{testing?.phase === "transcribing" ? <Loading label={t("settings:voice.transcribing")} /> : null}
-			{testing?.phase === "testing" && type === "tts" ? <Loading label={t("settings:voice.playingAudio")} /> : null}
-			{result?.text ? <FormMessage success={t("settings:voice.transcribed", { text: result.text })} /> : null}
-			{result?.success ? <FormMessage success={t("settings:voice.audioSuccess")} /> : null}
-			{result?.error ? <FormMessage error={result.error} /> : null}
-		</div>
+			{phase === "transcribing" ? <Loading label={t("settings:voice.transcribing")} /> : null}
+			{phase === "testing" && type === "tts" ? <Loading label={t("settings:voice.playingAudio")} /> : null}
+			<FormMessage error={result?.error} success={result ? spokenResult(result) : null} />
+		</>
 	);
 }
