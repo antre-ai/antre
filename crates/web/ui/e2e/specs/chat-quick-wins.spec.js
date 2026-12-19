@@ -196,6 +196,41 @@ test.describe("Chat quick wins", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("Escape goes to the sidebar, then to the command mode, then to the reply", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		const input = page.locator("#chatInput");
+		await input.fill("/sh");
+		await input.press("Enter");
+		await expect(input).toHaveAttribute("placeholder", "Run shell command…");
+		await chatEvent(page, { state: "thinking", runId: "run-esc-order" });
+		const sendBtn = page.locator("#sendBtn");
+		await expect(sendBtn).toHaveAttribute("data-mode", "stop");
+
+		await page.getByRole("button", { name: "Open sidebar", exact: true }).click();
+		const sidebar = page.locator("#sessionsPanel");
+		await expect(sidebar).toHaveClass(/open/);
+		await page.keyboard.press("Escape");
+		await expect(sidebar).not.toHaveClass(/open/);
+		await expect(sendBtn).not.toHaveAttribute("aria-busy");
+
+		await input.focus();
+		await page.keyboard.press("Escape");
+		await expect(input).not.toHaveAttribute("placeholder", "Run shell command…");
+		await expect(sendBtn).not.toHaveAttribute("aria-busy");
+
+		await page.keyboard.press("Escape");
+		await expect(sendBtn).toHaveAttribute("aria-busy", "true");
+		await chatEvent(page, { state: "aborted", runId: "run-esc-order" });
+		await expect(sendBtn).toHaveAttribute("data-mode", "send");
+
+		// With nothing left to close, twice goes back to a message.
+		await page.keyboard.press("Escape");
+		await page.keyboard.press("Escape");
+		await expect(page.getByRole("dialog")).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("tools still running when the run is aborted are shown as cancelled", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await chatEvent(page, {

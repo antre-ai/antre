@@ -29,12 +29,14 @@ import { bindComposerDrafts } from "./chat/composer-drafts";
 import { queueModeForKey, submitComposer } from "./chat/composer-modes";
 import { reportEditError } from "./chat/EditDialog";
 import { closeMentions, mentionHandleInput } from "./chat/FileMentions";
+import { keepsEscape } from "./chat/key-target";
 import { closePromptSearch, promptSearchHandleKeydown } from "./chat/PromptSearch";
 import { mountPanes, unmountPanes } from "./chat/panes/mount";
 import { handleQuestionShortcut } from "./chat/questions/QuestionDock";
 import { editPickerOpen, fetchRewindPoints } from "./chat/rewind";
 import { slashHandleInput, slashHideMenu } from "./chat/SlashMenu";
 import { setComposerStopButton, stopReply } from "./chat/send-button";
+import { setCommandMode } from "./chat/slash-commands";
 import { keepToastsAbove } from "./chat/toast-inset";
 import { mountTranscript, unmountTranscript } from "./chat/transcript/Transcript";
 import { resetVoiceNote } from "./chat/VoiceNote";
@@ -108,7 +110,7 @@ function bindChatComposer(): () => void {
 		if (promptSearchHandleKeydown(e)) return;
 		if (e.key === "Escape" && S.commandModeEnabled && !chatInput.value.trim()) {
 			e.preventDefault();
-			S.setCommandModeEnabled(false);
+			setCommandMode(false);
 			return;
 		}
 		if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
@@ -160,7 +162,7 @@ function bindChatShortcuts(): void {
 	};
 	escapeStopHandler = (e: KeyboardEvent) => {
 		if (e.key !== "Escape" || e.shiftKey || e.defaultPrevented || e.isComposing) return;
-		if (hasOpenLayer()) return;
+		if (hasOpenLayer() || keepsEscape(e.target)) return;
 		if (stopReply()) e.preventDefault();
 		else handleDoubleEscape(e);
 	};
@@ -241,6 +243,8 @@ function openChatPage(container: HTMLElement, sessionKeyFromUrl?: string | null)
 	fetchProjects();
 	mountCanvas();
 	mountPanes();
+	// First: Escape drops the voice note before it answers the agent.
+	initVoiceInput();
 	bindChatShortcuts();
 	cleanups = [keepToastsAbove(messages), keepComposerTexts(), trackVersions()];
 
@@ -249,7 +253,6 @@ function openChatPage(container: HTMLElement, sessionKeyFromUrl?: string | null)
 
 	messages.addEventListener("copy", handleChatCopy);
 	messages.addEventListener("scroll", () => isChatAtBottom() && hideNewContentIndicator(), { passive: true });
-	initVoiceInput();
 	S.chatInput?.focus();
 }
 

@@ -235,8 +235,8 @@ function commandModeText(): string {
 	return isTouch() ? t(where) : `${t(where)} ${t("chat:slash.commandModeEsc")}`;
 }
 
-function setCommandMode(enabled: boolean): void {
-	S.setCommandModeEnabled(!!enabled);
+export function setCommandMode(enabled: boolean): void {
+	S.setCommandModeEnabled(enabled);
 	updateCommandInputUI();
 }
 

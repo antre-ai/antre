@@ -14,6 +14,7 @@ import { useTranslation } from "../../../i18n";
 import { answerQuestion, type PendingQuestion, questionsForSession } from "../../../stores/question-store";
 import { sessionStore } from "../../../stores/session-store";
 import type { AskQuestion } from "../../../types/questions";
+import { isTypingTarget, keepsEscape } from "../key-target";
 import { TimeLeft } from "../TimeLeft";
 import { useNow } from "../use-now";
 import { ElicitationCard } from "./ElicitationCard";
@@ -130,14 +131,6 @@ function QuestionCard({ pending, now, primary }: QuestionCardProps) {
 	);
 }
 
-function isTypingTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) return false;
-	if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-		return target.value.trim().length > 0;
-	}
-	return target.isContentEditable;
-}
-
 function isEditable(target: EventTarget | null): boolean {
 	return (
 		target instanceof HTMLInputElement ||
@@ -152,7 +145,7 @@ export function handleQuestionShortcut(e: KeyboardEvent): boolean {
 	const first = questionsForSession(sessionStore.activeSessionKey.value)[0];
 	if (!first || first.submitting) return false;
 	if (e.key === "Escape") {
-		if (isTypingTarget(e.target)) return false;
+		if (isTypingTarget(e.target) || keepsEscape(e.target)) return false;
 		e.preventDefault();
 		e.stopPropagation();
 		void answerQuestion(first.question.id, { type: "cancel" });

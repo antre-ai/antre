@@ -100,6 +100,8 @@ export function initMobile(): void {
 	// Escape key closes the drawer
 	document.addEventListener("keydown", (e: KeyboardEvent) => {
 		if (e.key === "Escape" && sessionsPanel?.classList.contains("open") && isMobile()) {
+			// The chat under it stops the reply with the same key.
+			e.preventDefault();
 			closeSessions();
 		}
 	});

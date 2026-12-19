@@ -340,6 +340,44 @@ test.describe("Session git workflow", () => {
 		expect(fs.existsSync(path.join(project.directory, "scratch.txt"))).toBe(true);
 	});
 
+	test("Escape in a field of the dock neither denies a request nor stops the reply", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const files = [{ path: "notes.md", staged: "modified", unstaged: null, untracked: false, conflicted: false }];
+		const rpc = await openMockedGit(page, {
+			"git.status": { repo: { ...REPO, files } },
+			"git.diff": { files: [] },
+			"chat.abort": {},
+			"exec.approval.resolve": {},
+		});
+		const stop = page.getByRole("button", { name: "Stop generation", exact: true });
+		rpc.emit("chat", { sessionKey: "main", state: "thinking", runId: "run-escape-dock" });
+		await expect(stop).toBeVisible();
+		const message = dock(page).getByRole("textbox", { name: "Commit message", exact: true });
+		await message.press("Escape");
+		await message.fill("feat: pages");
+		await message.press("Escape");
+		await expect(message).toHaveValue("feat: pages");
+
+		// Empty, the field keeps the key as well: a request is denied from the chat only.
+		await message.fill("");
+		rpc.emit("exec.approval.requested", { requestId: "req-escape-dock", command: "make", sessionKey: "main" });
+		await expect(page.locator("#approval-req-escape-dock")).toBeVisible();
+		await message.press("Escape");
+		await message.press("Escape");
+		expect(rpc.params("exec.approval.resolve")).toEqual([]);
+		expect(rpc.params("chat.abort")).toEqual([]);
+
+		// From the message box: the request first, then the reply.
+		await page.locator("#chatInput").press("Escape");
+		await expect.poll(() => rpc.params("exec.approval.resolve")).toMatchObject([{ requestId: "req-escape-dock" }]);
+		expect(rpc.params("chat.abort")).toEqual([]);
+		rpc.emit("exec.approval.resolved", { requestId: "req-escape-dock", decision: "denied", sessionKey: "main" });
+		await expect(page.locator("#approval-req-escape-dock")).toHaveCount(0);
+		await page.locator("#chatInput").press("Escape");
+		await expect.poll(() => rpc.params("chat.abort")).toEqual([{ sessionKey: "main" }]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("fills the commit message from the agent's draft", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		origin = initRepository(project.directory, "antre/e2e");

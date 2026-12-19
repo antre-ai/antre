@@ -23,6 +23,7 @@ import {
 	resolvePendingApproval,
 } from "../../stores/approval-store";
 import { sessionStore } from "../../stores/session-store";
+import { isTypingTarget, keepsEscape } from "./key-target";
 import { TimeLeft } from "./TimeLeft";
 import { useNow } from "./use-now";
 
@@ -121,25 +122,15 @@ function AlwaysScope({ approval, disabled }: AlwaysScopeProps) {
 	);
 }
 
-function isTypingTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) return false;
-	if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-		return target.value.trim().length > 0;
-	}
-	return target.isContentEditable;
-}
-
 /** What can hold the focus and read keys. A region focused only to be scrolled is not listed. */
 const CONTROLS = "a, button, input, select, textarea, summary, audio, video, [contenteditable], [tabindex]";
 /** Controls that a letter does nothing to. */
 const CLICK_CONTROLS = "a, button, summary";
-/** Panes that send every key to a shell, a browser or a device. */
-const KEY_FORWARDERS = ".xterm, .side-browser__frame.is-controlled, .side-screen__frame.is-controlled";
 
 function choiceForKey(e: KeyboardEvent, approval: PendingApproval): ApprovalChoice | null {
 	if (e.shiftKey) return null;
 	const focused = e.target instanceof Element ? e.target : null;
-	if (e.key === "Escape") return isTypingTarget(focused) || focused?.closest(KEY_FORWARDERS) ? null : "deny";
+	if (e.key === "Escape") return isTypingTarget(focused) || keepsEscape(focused) ? null : "deny";
 	// A held key outlives the request it answered and would allow the next one.
 	if (e.repeat) return null;
 	const control = focused?.closest(CONTROLS);
