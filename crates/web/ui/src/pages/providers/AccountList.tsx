@@ -13,8 +13,10 @@ import { AccountRow } from "./AccountRow";
 import {
 	type AccountDraft,
 	type AccountsInfo,
-	accountErrors,
+	AUTOMATIC_ROW,
+	accountLoadErrors,
 	accountLogins,
+	accountRefusals,
 	fetchAccounts,
 	providerAccounts,
 	setAutomatic,
@@ -27,6 +29,7 @@ const AUTOMATIC_MODES: AutomaticMode[] = ["rotate", "first"];
 
 /** What Automatic does when this provider has several accounts. */
 function AutomaticModeRow({ info }: { info: AccountsInfo }): VNode {
+	const refusal = accountRefusals.value.get(info.provider);
 	return (
 		<ListRow
 			data-testid="provider-automatic"
@@ -34,6 +37,7 @@ function AutomaticModeRow({ info }: { info: AccountsInfo }): VNode {
 			meta={[automaticHint(info.automatic), info.automaticReadOnly ? t("providers:accounts.automaticReadOnly") : ""]
 				.filter(Boolean)
 				.join(" ")}
+			error={refusal?.row === AUTOMATIC_ROW ? <span role="alert">{refusal.message}</span> : null}
 			actions={
 				<Segmented
 					size="sm"
@@ -58,6 +62,10 @@ const KEY_FORM = ":key";
 
 const EMPTY_DRAFT: AccountDraft = { label: "", apiKey: "", baseUrl: "", standby: false };
 
+function loginText(info: AccountsInfo | undefined): string {
+	return t(info?.accounts.length ? "providers:accounts.login" : "providers:accounts.loginStart");
+}
+
 interface EditingProps {
 	group: ProviderGroup;
 	info: AccountsInfo | undefined;
@@ -71,7 +79,7 @@ function AddAccountButtons({ group, info, editing, onEdit }: EditingProps): VNod
 		<>
 			{info?.logins && !signingIn ? (
 				<Button size="sm" icon="user" data-testid="provider-account-login" onClick={() => onEdit(LOGIN_FORM)}>
-					{t("providers:accounts.login")}
+					{loginText(info)}
 				</Button>
 			) : null}
 			{info?.apiKeys && editing !== KEY_FORM ? (
@@ -94,7 +102,7 @@ function AccountRows({ group, info, editing, onEdit }: EditingProps): VNode {
 			{accounts.length > 0 || editing ? (
 				<List label={t("providers:accounts.title")}>
 					{editing === LOGIN_FORM ? (
-						<ListRow title={t("providers:accounts.login")}>
+						<ListRow title={loginText(info)}>
 							<LoginForm provider={provider} onDone={close} />
 						</ListRow>
 					) : null}
@@ -134,7 +142,7 @@ export function AccountList({ group }: AccountListProps): VNode {
 		void fetchAccounts(provider);
 	}, [provider]);
 	const info = providerAccounts.value.get(provider);
-	const error = accountErrors.value.get(provider);
+	const loadError = accountLoadErrors.value.get(provider);
 	const login = accountLogins.value.get(provider);
 	const form: EditingProps = { group, info, editing, onEdit: setEditing };
 
@@ -147,8 +155,20 @@ export function AccountList({ group }: AccountListProps): VNode {
 			<div aria-live="polite" className="empty:hidden">
 				{login ? <LoginProgress provider={provider} login={login} /> : null}
 			</div>
-			{info || error ? <AccountRows {...form} /> : <Loading />}
-			{error ? <Notice tone="error">{error}</Notice> : null}
+			{loadError ? (
+				<Notice
+					tone="error"
+					title={t("providers:accounts.loadFailed")}
+					actions={
+						<Button size="sm" icon="refresh" onClick={() => void fetchAccounts(provider)}>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{loadError}
+				</Notice>
+			) : null}
+			{info ? <AccountRows {...form} info={info} /> : loadError ? null : <Loading />}
 		</DetailSection>
 	);
 }

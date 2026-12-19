@@ -9,8 +9,10 @@ import { Notice } from "../components/ui/Notice";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { completeProviderOAuth, startProviderOAuth } from "../provider-oauth";
+import { LoginCode } from "./LoginCode";
 import { showModelChoice } from "./ModelChoice";
 import { showOutcome } from "./outcome";
+import { refusalText } from "./refusal";
 import { isShown, type SetupStep, showStep } from "./setup";
 import { errorText, refreshProviderViews } from "./shared";
 import type { ModelEntry, ProviderInfo } from "./types";
@@ -22,7 +24,7 @@ type SignInPhase =
 	| { kind: "idle" }
 	| { kind: "starting" }
 	/** The page of the provider is open in another tab. */
-	| { kind: "browser" }
+	| { kind: "browser"; url: string }
 	| { kind: "device"; url: string; code: string }
 	/** `already`: with credentials that were imported. */
 	| { kind: "connected"; already: boolean };
@@ -39,12 +41,22 @@ function SignInText({ signIn }: { signIn: SignIn }): VNode {
 	const provider = signIn.provider.displayName;
 	const phase = signIn.phase.value;
 	switch (phase.kind) {
-		case "device":
+		case "browser":
 			return (
 				<p className="text-body text-ink">
-					{t("providers:validation.goTo")} <ExternalLink href={phase.url}>{phase.url}</ExternalLink>{" "}
-					{t("providers:validation.enterCode")} <strong className="font-code">{phase.code}</strong>
+					{t("providers:oauthFinishInBrowser", { provider })}{" "}
+					<ExternalLink href={phase.url}>{t("providers:accounts.loginOpen")}</ExternalLink>
 				</p>
+			);
+		case "device":
+			return (
+				<div className="flex flex-col gap-2">
+					<p className="text-body text-ink">
+						{t("providers:validation.goTo")} <ExternalLink href={phase.url}>{phase.url}</ExternalLink>{" "}
+						{t("providers:validation.enterCode")}
+					</p>
+					<LoginCode code={phase.code} />
+				</div>
 			);
 		case "connected":
 			return (
@@ -64,11 +76,11 @@ function SignInFields({ signIn }: { signIn: SignIn }): VNode {
 			<SignInText signIn={signIn} />
 			{phase.value.kind === "browser" ? (
 				<div className="flex flex-col items-start gap-3">
-					<p className="text-small text-ink-muted">{t("onboarding:provider.oauthCallbackHint")}</p>
 					<TextField
 						className="w-full"
 						mono
 						label={t("providers:accounts.loginCallback")}
+						hint={t("providers:accounts.loginCallbackHint")}
 						placeholder="http://localhost:1455/auth/callback?code=...&state=..."
 						value={callback.value}
 						onInput={(value) => {
@@ -76,7 +88,7 @@ function SignInFields({ signIn }: { signIn: SignIn }): VNode {
 						}}
 					/>
 					<Button type="submit" busy={submitting.value}>
-						{submitting.value ? t("onboarding:provider.submitting") : t("onboarding:provider.submitCallback")}
+						{submitting.value ? t("onboarding:provider.submitting") : t("providers:accounts.loginCallbackSubmit")}
 					</Button>
 				</div>
 			) : null}
@@ -169,7 +181,7 @@ export function showOAuthSignIn(provider: ProviderInfo, onBack: () => void): voi
 				return;
 			case "browser":
 				window.open(result.authUrl, "_blank");
-				signIn.phase.value = { kind: "browser" };
+				signIn.phase.value = { kind: "browser", url: result.authUrl || "" };
 				poll();
 				return;
 			case "device":
@@ -193,7 +205,7 @@ export function showOAuthSignIn(provider: ProviderInfo, onBack: () => void): voi
 		try {
 			const res = await completeProviderOAuth(provider.name, callback);
 			if (res?.ok) void finish();
-			else signIn.error.value = res?.error?.message || t("providers:modal.oauthCallbackFailed");
+			else signIn.error.value = refusalText(res, "providers:modal.oauthCallbackFailed");
 		} catch (error) {
 			signIn.error.value = errorText(error, "providers:modal.oauthCallbackFailed");
 		} finally {

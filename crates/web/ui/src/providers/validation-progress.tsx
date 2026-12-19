@@ -32,21 +32,22 @@ function attemptNumber(value: number | undefined): number {
 	return Number.isFinite(value) ? Math.max(1, Math.floor(value as number)) : 1;
 }
 
-function probeStage({ totalAttempts, attempt, modelId, message }: ValidationEventPayload): ValidationStage {
+function probeStage({ totalAttempts, attempt, modelId }: ValidationEventPayload): ValidationStage {
 	const total = attemptNumber(totalAttempts);
 	const current = Math.min(attemptNumber(attempt), total);
 	const model = stripModelNamespace(modelId);
-	const text = model
+	const message = model
 		? t("providers:progress.probingNamed", { model, attempt: current, total })
 		: t("providers:progress.probing", { attempt: current, total });
-	return { value: 24 + (current / total) * 62, message: message || text };
+	return { value: 24 + (current / total) * 62, message };
 }
 
+/** The events carry an English sentence: the phase says the same in the language of the app. */
 function stageOf(payload: ValidationEventPayload): ValidationStage | null {
-	const { phase, message, modelCount } = payload;
+	const { phase, modelCount } = payload;
 	switch (phase) {
 		case "start":
-			return { value: 8, message: message || t("common:errors.validationStarting") };
+			return { value: 8, message: t("common:errors.validationStarting") };
 		case "candidates_discovered":
 			return {
 				value: 24,
@@ -59,11 +60,11 @@ function stageOf(payload: ValidationEventPayload): ValidationStage | null {
 		case "probe_timeout":
 			return probeStage(payload);
 		case "probe_succeeded":
-			return { value: 94, message: message || t("common:errors.modelProbeOk") };
+			return { value: 94, message: t("common:errors.modelProbeOk") };
 		case "complete":
-			return { value: 100, message: message || t("common:errors.validationComplete") };
+			return { value: 100, message: t("common:errors.validationComplete") };
 		case "error":
-			return { value: 98, message: message || t("common:errors.validationFailed") };
+			return { value: 98, message: t("common:errors.validationFailed") };
 		default:
 			return null;
 	}

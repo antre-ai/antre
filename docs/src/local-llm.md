@@ -58,7 +58,7 @@ in the UI.
 ### Via Web UI (Recommended)
 
 1. Open **Settings > Models & providers**
-2. Click **Add LLM**
+2. Click **Add a provider**
 3. Select **Local LLM (offline)**
 4. Choose a recommended model, or search HuggingFace — the model downloads
    automatically
@@ -99,11 +99,11 @@ directory can grow large (several GB per model).
 
 You can search and download models directly from HuggingFace:
 
-1. Click **Add LLM**, then **Local LLM (offline)**
+1. Click **Add a provider**, then **Local LLM (offline)**
 2. On Apple Silicon, select the GGUF or MLX backend
 3. Enter a search term (e.g., "qwen coder") under **Search Hugging Face**
 4. Choose a model from the results. An MLX model downloads at once. For a GGUF
-   one, enter the name of the file to use, then click **Use**
+   one, enter the name of the file to use, then click **Use this model**
 
 ### Finding GGUF Models
 

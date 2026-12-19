@@ -9,7 +9,14 @@ import { confirmAction } from "../../confirm";
 import { t } from "../../i18n";
 import type { AccountStatus, ProviderAccount } from "../../types/account";
 import { AccountForm } from "./AccountForms";
-import { movedAccounts, removeAccount, reorderAccounts, setAccountEnabled, startAccountLogin } from "./accounts";
+import {
+	accountRefusals,
+	movedAccounts,
+	removeAccount,
+	reorderAccounts,
+	setAccountEnabled,
+	startAccountLogin,
+} from "./accounts";
 import { UnlockVaultLink } from "./UnlockVaultLink";
 
 const STATUS_TONE: Record<AccountStatus, Tone> = {
@@ -92,7 +99,7 @@ function AccountActions({ provider, account, accounts, editing, onEdit, onRemove
 	const canLogin = account.credential === "oauth" && (account.origin === "ui" || account.origin === "config");
 	const relogin = canLogin ? (
 		<IconButton
-			icon="refresh"
+			icon="user"
 			label={t("providers:accounts.relogin", { name })}
 			onClick={() => void startAccountLogin(provider, { account: account.id })}
 			testId="provider-account-relogin"
@@ -105,6 +112,7 @@ function AccountActions({ provider, account, accounts, editing, onEdit, onRemove
 	async function onRemove(): Promise<void> {
 		const yes = await confirmAction({
 			title: t("providers:accounts.removeConfirm", { name }),
+			text: t("providers:accounts.removeConfirmText"),
 			confirmLabel: t("providers:accounts.removeConfirmLabel"),
 			tone: "danger",
 		});
@@ -119,14 +127,14 @@ function AccountActions({ provider, account, accounts, editing, onEdit, onRemove
 						icon="chevron-up"
 						label={t("providers:accounts.moveUp", { name })}
 						disabled={!up}
-						onClick={() => up && void reorderAccounts(provider, up)}
+						onClick={() => up && void reorderAccounts(provider, account.id, up)}
 						testId="provider-account-up"
 					/>
 					<IconButton
 						icon="chevron-down"
 						label={t("providers:accounts.moveDown", { name })}
 						disabled={!down}
-						onClick={() => down && void reorderAccounts(provider, down)}
+						onClick={() => down && void reorderAccounts(provider, account.id, down)}
 						testId="provider-account-down"
 					/>
 				</>
@@ -161,6 +169,7 @@ export function AccountRow(props: AccountRowProps): VNode {
 	const origin = account.origin === "ui" ? "" : originText(account);
 	const login = account.login === account.label ? null : account.login;
 	const details = [origin, login, keyHintText(account.keyHint), account.endpoint].filter(Boolean);
+	const refusal = accountRefusals.value.get(provider);
 	return (
 		<ListRow
 			data-testid="provider-account"
@@ -184,6 +193,7 @@ export function AccountRow(props: AccountRowProps): VNode {
 					<AccountNotes account={account} />
 				</>
 			}
+			error={refusal?.row === account.id ? <span role="alert">{refusal.message}</span> : null}
 			actions={<AccountActions {...props} />}
 		>
 			{editing ? (

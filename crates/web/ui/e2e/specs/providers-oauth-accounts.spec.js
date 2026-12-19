@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { mockRpcs } = require("../account-mocks");
 
 // Several OAuth logins of one provider, with the gateway RPCs answered in the
 // page: the full login against a mock OAuth server is in oauth.spec.js.
@@ -219,6 +220,47 @@ test.describe("Provider OAuth accounts", () => {
 		await expect.poll(() => calls(page, "providers.oauth.complete")).toEqual([{ provider: "openai-codex", callback }]);
 		await expect(progress).toHaveCount(0);
 		await expect(section.locator('[data-account-id="work"]')).toHaveCount(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("in French, a refused callback is explained in its field while the login is still awaited", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => {
+			localStorage.setItem("antre-locale", "fr");
+			window.open = () => null;
+		});
+		await mockRpcs(page, {
+			"models.list_all": [],
+			"providers.status": [],
+			"providers.available": [
+				{ name: "openai-codex", displayName: "OpenAI Codex", authType: "oauth", configured: true, uiOrder: 1 },
+			],
+			"providers.accounts.list": ({ provider }) => ({
+				provider,
+				automatic: "rotate",
+				automaticReadOnly: false,
+				accounts: [],
+				apiKeys: false,
+				logins: true,
+			}),
+			"providers.oauth.start": { authUrl: "https://auth.example.test/authorize?state=new", account: null, flow: "new" },
+			"providers.oauth.status": { done: false },
+			"providers.oauth.complete": { __error: "unknown or expired OAuth state" },
+		});
+		await navigateAndWait(page, "/settings/providers");
+		await page.getByRole("button", { name: "OpenAI Codex", exact: true }).click();
+		const section = page.getByTestId("provider-accounts");
+		await section.getByTestId("provider-account-login").click();
+		await section.getByTestId("provider-login-form").getByRole("button", { name: "Se connecter", exact: true }).click();
+
+		const progress = section.getByTestId("provider-login-progress");
+		const callback = progress.getByRole("textbox", { name: "URL de retour", exact: true });
+		await expect(callback).toHaveAccessibleDescription(/Si la page de connexion finit sur une erreur/);
+		await callback.fill("code#state");
+		await progress.getByRole("button", { name: "Envoyer l’URL", exact: true }).click();
+		await expect(callback).toHaveAccessibleDescription(/unknown or expired OAuth state/);
+		await expect(callback).toHaveValue("code#state");
+		await expect(progress.getByText("En attente de la fin de la connexion…", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -7,8 +7,9 @@ import { Actions } from "../../components/ui/Card";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { TextField } from "../../components/ui/Input";
-import { Notice } from "../../components/ui/Notice";
+import { FormMessage, Notice } from "../../components/ui/Notice";
 import { t } from "../../i18n";
+import { LoginCode } from "../../providers/LoginCode";
 import {
 	type AccountDraft,
 	type AccountLogin,
@@ -43,6 +44,7 @@ interface AccountFormProps {
 export function AccountForm({ provider, initial, onDone }: AccountFormProps): VNode {
 	const [draft, setDraft] = useState<AccountDraft>(initial);
 	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
 	const form = useFormFocus();
 	const isNew = !initial.id;
 
@@ -50,9 +52,11 @@ export function AccountForm({ provider, initial, onDone }: AccountFormProps): VN
 		event.preventDefault();
 		if (busy) return;
 		setBusy(true);
-		const ok = await saveAccount(provider, draft);
+		setError("");
+		const refused = await saveAccount(provider, draft);
 		setBusy(false);
-		if (ok) onDone();
+		setError(refused);
+		if (!refused) onDone();
 	}
 
 	return (
@@ -96,6 +100,7 @@ export function AccountForm({ provider, initial, onDone }: AccountFormProps): VN
 				<Button type="submit" variant="primary" busy={busy} disabled={isNew && !draft.apiKey.trim()}>
 					{t("providers:accounts.save")}
 				</Button>
+				<FormMessage error={error} />
 			</Actions>
 		</form>
 	);
@@ -130,22 +135,29 @@ export function LoginForm({ provider, onDone }: LoginFormProps): VNode {
 
 function CallbackForm({ provider }: { provider: string }): VNode {
 	const [callback, setCallback] = useState("");
-	function submit(event: Event): void {
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	async function submit(event: Event): Promise<void> {
 		event.preventDefault();
-		if (callback.trim()) void completeAccountLogin(provider, callback.trim());
+		if (busy || !callback.trim()) return;
+		setBusy(true);
+		setError(await completeAccountLogin(provider, callback.trim()));
+		setBusy(false);
 	}
 	return (
-		<form className="flex flex-col items-start gap-2" onSubmit={submit}>
+		<form className="flex flex-col items-start gap-2" onSubmit={(event) => void submit(event)}>
 			<TextField
 				className="w-full"
 				mono
 				label={t("providers:accounts.loginCallback")}
+				hint={t("providers:accounts.loginCallbackHint")}
+				error={error}
 				placeholder="http://localhost:1455/auth/callback?code=...&state=..."
 				value={callback}
 				onInput={setCallback}
 			/>
-			<Button type="submit" size="sm" disabled={!callback.trim()}>
-				{t("onboarding:provider.submitCallback")}
+			<Button type="submit" size="sm" busy={busy} disabled={!callback.trim()}>
+				{t("providers:accounts.loginCallbackSubmit")}
 			</Button>
 		</form>
 	);
@@ -186,12 +198,10 @@ export function LoginProgress({ provider, login }: LoginProgressProps): VNode {
 		>
 			<div className="flex flex-col gap-3">
 				{login.code ? (
-					<p>
-						{t("providers:accounts.loginCode")}{" "}
-						<strong className="font-code" data-testid="provider-login-code">
-							{login.code}
-						</strong>
-					</p>
+					<div className="flex flex-col gap-1">
+						<p>{t("providers:accounts.loginCode")}</p>
+						<LoginCode code={login.code} />
+					</div>
 				) : null}
 				{login.url ? (
 					<p>

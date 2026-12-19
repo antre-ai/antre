@@ -151,7 +151,7 @@ export function showApiKeyForm(provider: ProviderInfo, onBack: () => void): void
 		// The only model of these providers was just tested: there is nothing to choose.
 		if (BYOM_PROVIDERS.includes(provider.name)) {
 			const saved = await saveProvider({ provider, credentials, modelIds: [] });
-			if (isShown(step)) showConfigured(provider.displayName, saved.displayName, 0);
+			if (isShown(step)) showConfigured(saved.displayName, 0);
 			return;
 		}
 		if (!isShown(step)) return;

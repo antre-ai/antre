@@ -214,7 +214,7 @@ an [account](provider-accounts.md) of `anthropic`.
 ### Via Web UI (Recommended)
 
 1. Open Antre in your browser.
-2. Go to **Settings** → **Models & providers** and click **Add LLM**.
+2. Go to **Settings** → **Models & providers** and click **Add a provider**.
 3. Choose a provider.
 4. Complete OAuth or enter your API key.
 

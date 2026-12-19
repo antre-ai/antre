@@ -9,6 +9,7 @@ import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import type { RpcResponse } from "../types";
 import { showFailure, showOutcome } from "./outcome";
+import { refusalText } from "./refusal";
 import { isShown, type SetupStep, showStep } from "./setup";
 import { refreshProviderViews } from "./shared";
 import type { LocalLlmDownloadPayload, ProviderInfo } from "./types";
@@ -38,11 +39,14 @@ function DownloadProgress({ download }: { download: Download }): VNode {
 	const { model, percent, amount } = download;
 	const text = percent.value === undefined ? "configuringModel" : "downloading";
 	return (
-		<Progress
-			label={t(`providers:localModels.${text}`, { model: model.displayName })}
-			value={percent.value}
-			detail={amount.value}
-		/>
+		<>
+			<Progress
+				label={t(`providers:localModels.${text}`, { model: model.displayName })}
+				value={percent.value}
+				detail={amount.value}
+			/>
+			<p className="text-small text-ink-muted">{t("providers:localModels.goesOn")}</p>
+		</>
 	);
 }
 
@@ -145,6 +149,6 @@ export function showModelDownloadProgress(
 	}
 	void request.then((res) => {
 		if (res?.ok) poll();
-		else fail(res?.error?.message || t("providers:localModels.configureFailed"));
+		else fail(refusalText(res, "providers:localModels.configureFailed"));
 	});
 }

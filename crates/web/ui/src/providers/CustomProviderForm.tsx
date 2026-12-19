@@ -9,6 +9,7 @@ import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { providerBaseUrlError, validateProviderKey } from "../provider-validation";
 import { showConfigured, showModelChoice } from "./ModelChoice";
+import { refusalText } from "./refusal";
 import { focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
 import { errorText, refreshProviderViews } from "./shared";
 import type { AddCustomPayload, ModelEntry, ProviderInfo } from "./types";
@@ -96,7 +97,6 @@ export function showCustomProviderForm(onBack: () => void): void {
 		refusal: signal(""),
 		progress: createValidationProgress(),
 	};
-	const title = t("providers:modal.openaiCompatible");
 
 	function refuse(reason: string): void {
 		form.progress.value = null;
@@ -120,15 +120,19 @@ export function showCustomProviderForm(onBack: () => void): void {
 			if (isShown(step)) showModelChoice({ provider, models, credentials: null, onBack });
 			return;
 		}
-		await sendRpc("providers.save_model", { provider: providerName, model });
+		const saved = await sendRpc("providers.save_model", { provider: providerName, model });
+		if (!saved?.ok) {
+			refuse(refusalText(saved, "providers:modal.saveModelsFailed"));
+			return;
+		}
 		refreshProviderViews();
-		if (isShown(step)) showConfigured(title, displayName, 1);
+		if (isShown(step)) showConfigured(displayName, 1);
 	}
 
 	async function add(request: CustomRequest): Promise<void> {
 		const res = await sendRpc<AddCustomPayload>("providers.add_custom", { ...request });
 		if (res?.ok && res.payload) await addModels(res.payload, request);
-		else refuse(res?.error?.message || t("providers:custom.addFailed"));
+		else refuse(refusalText(res, "providers:custom.addFailed"));
 	}
 
 	async function save(): Promise<void> {
@@ -157,11 +161,11 @@ export function showCustomProviderForm(onBack: () => void): void {
 	}
 
 	const step: SetupStep = {
-		title: () => title,
+		title: () => t("providers:modal.openaiCompatible"),
 		content: () => <CustomFields form={form} />,
 		action: () => (
 			<Button type="submit" variant="primary" busy={form.busy.value}>
-				{form.busy.value ? t("providers:custom.adding") : t("providers:custom.addProvider")}
+				{form.busy.value ? t("providers:custom.adding") : t("providers:addProvider")}
 			</Button>
 		),
 		onSubmit: () => void save(),

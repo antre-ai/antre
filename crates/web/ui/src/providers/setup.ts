@@ -37,9 +37,16 @@ export function isShown(step: SetupStep): boolean {
 	return setupStep.peek() === step;
 }
 
-/** Puts the cursor in the first field that says what is wrong with it, once it is drawn. */
-export function focusFieldAtFault(): void {
+/** Puts the cursor in a field of the window, once it is drawn, with the button that goes with it in view. */
+export function focusField(selector: string): void {
 	requestAnimationFrame(() => {
-		document.querySelector<HTMLElement>('[role="dialog"] [aria-invalid="true"]')?.focus();
+		const field = document.querySelector<HTMLElement>(`[role="dialog"] ${selector}`);
+		field?.focus();
+		field?.closest("fieldset")?.scrollIntoView({ block: "nearest" });
 	});
+}
+
+/** Puts the cursor in the first field that says what is wrong with it. */
+export function focusFieldAtFault(): void {
+	focusField('[aria-invalid="true"]');
 }

@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { mockRpcs } = require("../account-mocks");
 
 async function openProvidersPage(page) {
 	await navigateAndWait(page, "/settings/providers");
@@ -8,12 +9,12 @@ async function openProvidersPage(page) {
 }
 
 function setupDialog(page) {
-	return page.getByRole("dialog", { name: "Add LLM", exact: true });
+	return page.getByRole("dialog", { name: "Add a provider", exact: true });
 }
 
 async function openProviderPicker(page) {
 	await waitForWsConnected(page);
-	await page.getByTestId("providers-add-llm").click();
+	await page.getByTestId("providers-add").click();
 	const providers = setupDialog(page).getByTestId("provider-choice");
 	await expect(providers.first()).toBeVisible();
 	return providers;
@@ -39,7 +40,7 @@ test.describe("Provider setup page", () => {
 
 	test("add provider button exists", async ({ page }) => {
 		await openProvidersPage(page);
-		await expect(page.getByTestId("providers-add-llm")).toBeVisible();
+		await expect(page.getByTestId("providers-add")).toBeVisible();
 	});
 
 	test("refresh all models button exists", async ({ page }) => {
@@ -158,11 +159,45 @@ test.describe("Provider setup page", () => {
 			}
 		});
 
-		await expect(page.getByText("Downloading Custom.gguf...", { exact: true })).toBeVisible();
+		await expect(page.getByText("Downloading Custom.gguf…", { exact: true })).toBeVisible();
 		await expect(page.getByText("50 MB / 100 MB", { exact: true })).toBeVisible();
 		const dialog = page.getByRole("dialog", { name: "Local LLM (offline)", exact: true });
 		await expect(dialog.getByText("Custom.gguf configured successfully!", { exact: true })).toBeVisible();
+		await dialog.getByRole("button", { name: "Done", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("in French, removing a provider says what is lost, and a refusal comes into view", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 700 });
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		const names = ["OpenAI", "Anthropic", "Mistral", "Groq", "Venice", "Ollama", "xAI", "Cohere"];
+		await mockRpcs(page, {
+			"models.list_all": [],
+			"providers.status": [],
+			"providers.available": names.map((displayName, index) => ({
+				name: displayName.toLowerCase(),
+				displayName,
+				authType: "api-key",
+				configured: true,
+				uiOrder: index,
+			})),
+			"providers.remove_key": { __error: "cohere is set in antre.toml" },
+		});
+		await navigateAndWait(page, "/settings/providers");
+		const last = page.getByTestId("provider-row").last();
+		await last.getByTestId("provider-remove").click();
+
+		const question = page.getByRole("alertdialog", { name: /^Supprimer Cohere et tous ses identifiants/ });
+		await expect(question).toContainText("Ses comptes et ses modèles préférés sont supprimés d’Antre");
+		await question.getByRole("button", { name: "Supprimer le fournisseur", exact: true }).click();
+
+		const failure = page.getByTestId("providers-action-error");
+		await expect(failure).toContainText("Impossible de supprimer le fournisseur.");
+		await expect(failure).toContainText("cohere is set in antre.toml");
+		await expect(failure).toBeInViewport();
+		await expect(page.getByTestId("provider-row")).toHaveCount(names.length);
 		expect(pageErrors).toEqual([]);
 	});
 

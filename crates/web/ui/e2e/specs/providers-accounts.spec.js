@@ -55,14 +55,15 @@ async function openAccounts(page, options = {}) {
 			},
 		],
 		"providers.status": [],
-		"providers.accounts.list": ({ provider }) => ({
-			provider,
-			automatic,
-			automaticReadOnly: options.automaticReadOnly ?? false,
-			apiKeys: true,
-			logins: false,
-			accounts,
-		}),
+		"providers.accounts.list": ({ provider }) =>
+			options.listError?.() ?? {
+				provider,
+				automatic,
+				automaticReadOnly: options.automaticReadOnly ?? false,
+				apiKeys: true,
+				logins: false,
+				accounts,
+			},
 		"providers.accounts.save": ({ id, label, baseUrl, enabled }) => {
 			if (options.saveError) return { __error: options.saveError };
 			if (!id) {
@@ -137,6 +138,16 @@ test.describe("Provider accounts", () => {
 		await expect(page.getByTestId("provider-account-in-use")).toHaveText(
 			"Claude · Environment variable · ends in toml · Ignored",
 		);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a login named after its account is written once on the collapsed row", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const login = "ada@example.com";
+		await openAccounts(page, {
+			inUse: { label: login, login, origin: "ui", keyHint: null, status: "ready", protection: null },
+		});
+		await expect(page.getByTestId("provider-account-in-use")).toHaveText("ada@example.com · Added here · Ready");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -228,10 +239,9 @@ test.describe("Provider accounts", () => {
 		});
 
 		await page.getByRole("button", { name: "Remove Work", exact: true }).click();
-		await page
-			.getByRole("alertdialog", { name: "Remove the account Work?", exact: true })
-			.getByRole("button", { name: "Remove the account", exact: true })
-			.click();
+		const question = page.getByRole("alertdialog", { name: "Remove the account Work?", exact: true });
+		await expect(question).toContainText("What used this account goes on with Automatic.");
+		await question.getByRole("button", { name: "Remove the account", exact: true }).click();
 		await expect
 			.poll(() => rpc.params("providers.accounts.remove"))
 			.toEqual([{ provider: "kimi-code", id: "acc_work" }]);
@@ -266,7 +276,34 @@ test.describe("Provider accounts", () => {
 		const form = page.getByTestId("provider-account-form");
 		await form.getByRole("button", { name: "Save account", exact: true }).click();
 		await expect(page.getByTestId("provider-accounts").getByRole("alert")).toHaveText("this name is taken");
+		await expect(form.getByRole("alert")).toBeInViewport();
 		await expect(form).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a change refused in a row is explained in this row", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openAccounts(page, { saveError: "antre.toml cannot be written" });
+		const section = await expand(page);
+		await page.getByRole("switch", { name: "Disable Home", exact: true }).click();
+		const home = section.getByTestId("provider-account").nth(2);
+		await expect(home.getByRole("alert")).toHaveText("antre.toml cannot be written");
+		await expect(section.getByRole("alert")).toHaveCount(1);
+		await expect(page.getByRole("switch", { name: "Disable Home", exact: true })).toBeChecked();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("accounts that could not be read are not said to be missing, and can be asked for again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let locked = true;
+		await openAccounts(page, { listError: () => (locked ? { __error: "the vault is locked" } : null) });
+		const section = await expand(page);
+		await expect(section.getByRole("alert")).toContainText("the vault is locked");
+		await expect(section.getByText("No account yet.", { exact: true })).toHaveCount(0);
+		locked = false;
+		await section.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(section.getByTestId("provider-account")).toHaveCount(4);
+		await expect(section.getByRole("alert")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -300,7 +337,7 @@ test.describe("Provider accounts", () => {
 		expect(rpc.params("providers.accounts.delete_backups")).toEqual([]);
 		await page
 			.getByRole("alertdialog", { name: "Delete the backup files?", exact: true })
-			.getByRole("button", { name: "Delete", exact: true })
+			.getByRole("button", { name: "Delete backup", exact: true })
 			.click();
 		await expect(row).toHaveCount(0);
 		expect(rpc.params("providers.accounts.delete_backups")).toHaveLength(1);

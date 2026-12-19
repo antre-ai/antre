@@ -13,8 +13,10 @@ import { EmptyState, Loading } from "../components/ui/States";
 import { formatCompact } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { serverText } from "../server-text";
 import { showModelDownloadProgress } from "./LocalDownload";
-import { focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
+import { refusalText } from "./refusal";
+import { focusField, focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
 import { refreshProviderViews } from "./shared";
 import type { BackendInfo, HfSearchResult, LocalModelInfo, ModelsData, ProviderInfo, SystemInfo } from "./types";
 
@@ -24,6 +26,7 @@ const SEARCH_LIMIT = 15;
 /** Its models are single files: the repository alone does not say which one. */
 const GGUF = "GGUF";
 const MLX = "MLX";
+const FILENAME_FIELD = "gguf-filename";
 
 interface LocalSetup {
 	/** Null while it is being read. */
@@ -36,9 +39,11 @@ interface LocalSetup {
 	searching: Signal<boolean>;
 	/** Null before the first search. */
 	results: Signal<HfSearchResult[] | null>;
+	searchError: Signal<string>;
 	repo: Signal<string>;
 	filename: Signal<string>;
 	filenameError: Signal<string>;
+	repoError: Signal<string>;
 	/** The repository being configured; empty while none is. */
 	configuring: Signal<string>;
 	refusal: Signal<string>;
@@ -49,33 +54,51 @@ interface LocalSetup {
 	chooseModel: (model: LocalModelInfo) => void;
 }
 
+/** The server calls a tier "medium (16GB)"; the memory is said beside it. */
+function tierText(memoryTier: string): string {
+	return serverText(`providers:localModels.tiers.${memoryTier.split(" ")[0]}`, memoryTier);
+}
+
+/** What a backend is good for on this machine. */
+function backendText(backend: BackendInfo, system: SystemInfo): string {
+	if (backend.id === MLX) return t(`providers:localModels.backends.${backend.available ? "mlx" : "mlxMissing"}`);
+	if (backend.id !== GGUF) return backend.description;
+	const acceleration = [system.hasMetal && "Metal", system.hasCuda && "CUDA", system.hasVulkan && "Vulkan"]
+		.filter(Boolean)
+		.join("/");
+	if (acceleration) return t("providers:localModels.backends.ggufAccelerated", { acceleration });
+	return t(`providers:localModels.backends.${system.hasGpu ? "ggufGpu" : "ggufCpu"}`);
+}
+
 function SystemFacts({ system }: { system: SystemInfo }): VNode {
 	const facts = [
 		t("providers:localModels.ram", { gb: system.totalRamGb }),
-		t("providers:localModels.tier", { tier: system.memoryTier }),
+		tierText(system.memoryTier),
 		system.hasGpu ? t("providers:localModels.gpuAvailable") : "",
 	].filter(Boolean);
 	const choosesBackend = system.isAppleSilicon && system.availableBackends?.length > 0;
+	const used = system.availableBackends?.find(({ id }) => id === system.recommendedBackend);
 	return (
 		<Notice tone="neutral" title={t("providers:localModels.systemInfo")}>
 			{facts.join(" · ")}
-			{!choosesBackend && system.backendNote ? (
+			{!choosesBackend && used ? (
 				<div>
-					{t("providers:localModels.backend")} {system.backendNote}
+					{t("providers:localModels.backend")} {used.name} · {backendText(used, system)}
 				</div>
 			) : null}
 		</Notice>
 	);
 }
 
-function backendOption(backend: BackendInfo, recommended: string): Choice<string> {
+function backendOption(backend: BackendInfo, system: SystemInfo): Choice<string> {
 	let badge: VNode | null = null;
 	if (!backend.available) badge = <Badge>{t("providers:localModels.notInstalled")}</Badge>;
-	else if (backend.id === recommended) badge = <Badge tone="info">{t("providers:localModels.recommended")}</Badge>;
+	else if (backend.id === system.recommendedBackend)
+		badge = <Badge tone="info">{t("providers:localModels.recommended")}</Badge>;
 	return {
 		value: backend.id,
 		title: backend.name,
-		meta: backend.description,
+		meta: backendText(backend, system),
 		disabled: !backend.available,
 		badges: badge,
 	};
@@ -109,7 +132,7 @@ function BackendChoice({ setup, system }: { setup: LocalSetup; system: SystemInf
 					onChange={(id) => {
 						setup.backend.value = id;
 					}}
-					options={backends.map((backend) => backendOption(backend, system.recommendedBackend))}
+					options={backends.map((backend) => backendOption(backend, system))}
 				/>
 			</Field>
 			{missing ? <InstallHint backend={missing} /> : null}
@@ -182,6 +205,13 @@ function resultOption(result: HfSearchResult, configuring: string): Choice<strin
 
 function SearchResults({ setup }: { setup: LocalSetup }): VNode | null {
 	const results = setup.results.value;
+	if (setup.searchError.value) {
+		return (
+			<Notice tone="error" title={t("providers:localModels.searchFailed")}>
+				{setup.searchError.value}
+			</Notice>
+		);
+	}
 	if (!results) return null;
 	if (results.length === 0) return <EmptyState compact title={t("providers:localModels.noResultsFound")} />;
 	return (
@@ -226,26 +256,34 @@ function HuggingFaceSearch({ setup }: { setup: LocalSetup }): VNode {
 	);
 }
 
+function repoExample(backend: string): string {
+	return backend === MLX ? "mlx-community/Model-Name" : "TheBloke/Model-GGUF";
+}
+
 function RepositoryFields({ setup }: { setup: LocalSetup }): VNode {
-	const { backend, repo, filename, filenameError, configuring, refusal } = setup;
+	const { backend, repo, repoError, filename, filenameError, configuring, refusal } = setup;
 	const busy = configuring.value !== "";
 	return (
-		<Fieldset legend={t("providers:localModels.orEnterRepoUrl")}>
+		<Fieldset legend={t("providers:localModels.orEnterRepoUrl")} className="scroll-mb-4">
 			<TextField
 				hideLabel
 				mono
 				label={t("providers:localModels.orEnterRepoUrl")}
-				placeholder={backend.value === MLX ? "mlx-community/Model-Name" : "TheBloke/Model-GGUF"}
+				error={repoError.value}
+				placeholder={repoExample(backend.value)}
 				value={repo.value}
 				onInput={(value) => {
 					repo.value = value;
+					repoError.value = "";
 				}}
 			/>
 			{backend.value === GGUF ? (
 				<TextField
 					mono
 					required
+					name={FILENAME_FIELD}
 					label={t("providers:localModels.ggufFilename")}
+					hint={t("providers:localModels.ggufFilenameRequired")}
 					error={filenameError.value}
 					placeholder="model-q4_k_m.gguf"
 					value={filename.value}
@@ -290,9 +328,11 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 		query: signal(""),
 		searching: signal(false),
 		results: signal(null),
+		searchError: signal(""),
 		repo: signal(""),
 		filename: signal(""),
 		filenameError: signal(""),
+		repoError: signal(""),
 		configuring: signal(""),
 		refusal: signal(""),
 		search: () => void search(),
@@ -301,18 +341,19 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 		chooseRepo,
 		chooseModel,
 	};
-	const { backend, query, searching, results, repo, filename, filenameError, configuring, refusal } = setup;
+	const { backend, query, searching, results, searchError, configuring, refusal } = setup;
+	const { repo, repoError, filename, filenameError } = setup;
 	const back = (): void => showLocalModels(provider, onBack);
 
 	async function load(): Promise<void> {
 		const system = await sendRpc<SystemInfo>("providers.local.system_info", {});
 		if (!(system?.ok && system.payload)) {
-			setup.failure.value = system?.error?.message || t("providers:localModels.failedToGetSystemInfo");
+			setup.failure.value = refusalText(system, "providers:localModels.failedToGetSystemInfo");
 			return;
 		}
 		const models = await sendRpc<ModelsData>("providers.local.models", {});
 		if (!models?.ok) {
-			setup.failure.value = models?.error?.message || t("providers:localModels.failedToGetModels");
+			setup.failure.value = refusalText(models, "providers:localModels.failedToGetModels");
 			return;
 		}
 		backend.value = system.payload.recommendedBackend || GGUF;
@@ -334,7 +375,8 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 		// The text changed since: a later search has the answer to show.
 		if (searchId !== lastSearch) return;
 		searching.value = false;
-		results.value = (res?.ok && res.payload?.results) || [];
+		searchError.value = res?.ok ? "" : refusalText(res, "providers:localModels.searchFailed");
+		results.value = res?.payload?.results || [];
 	}
 
 	function typeQuery(text: string): void {
@@ -352,7 +394,7 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 		const res = await sendRpc<{ modelId: string }>("providers.local.configure_custom", params);
 		configuring.value = "";
 		if (!(res?.ok && res.payload)) {
-			refusal.value = res?.error?.message || t("providers:localModels.configureFailed");
+			refusal.value = refusalText(res, "providers:localModels.configureFailed");
 			return;
 		}
 		refreshProviderViews();
@@ -366,24 +408,25 @@ export function showLocalModels(provider: ProviderInfo, onBack: () => void): voi
 		}
 		backend.value = GGUF;
 		repo.value = result.id;
-		askFilename();
-	}
-
-	function askFilename(): void {
-		filenameError.value = t("providers:localModels.ggufFilenameRequired");
-		focusFieldAtFault();
+		repoError.value = "";
+		focusField(`[name="${FILENAME_FIELD}"]`);
 	}
 
 	function chooseRepo(): void {
 		const repository = repo.value.trim();
 		const file = filename.value.trim();
-		if (!repository) return;
+		if (!repository) {
+			repoError.value = t("providers:localModels.repoRequired", { example: repoExample(backend.value) });
+			focusFieldAtFault();
+			return;
+		}
 		if (backend.value !== GGUF) {
 			void configure({ repo: repository, backend: backend.value, name: repository });
 		} else if (file) {
 			void configure({ repo: repository, backend: GGUF, file, name: repository });
 		} else {
-			askFilename();
+			filenameError.value = t("providers:localModels.ggufFilenameRequired");
+			focusFieldAtFault();
 		}
 	}
 

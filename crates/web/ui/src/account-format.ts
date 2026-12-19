@@ -45,12 +45,14 @@ export function keyHintText(hint: string | null | undefined): string {
 /** Where an account is set: the file field, the variable or the other tool's file. */
 export function originText(account: { origin: AccountOrigin; reference?: string | null }): string {
 	const name = t(`providers:accounts.origin.${account.origin}`);
-	return account.reference ? `${name}: ${account.reference}` : name;
+	if (!account.reference) return name;
+	return t("providers:accounts.originAt", { origin: name, reference: account.reference });
 }
 
 /** One line for the account in use: name, origin, key or login, status. */
 export function accountSummary(account: ProviderAccountSummary): string {
-	return [account.label, originText(account), account.login || keyHintText(account.keyHint), accountStatusText(account)]
+	const login = account.login === account.label ? "" : account.login;
+	return [account.label, originText(account), login || keyHintText(account.keyHint), accountStatusText(account)]
 		.filter(Boolean)
 		.join(" · ");
 }

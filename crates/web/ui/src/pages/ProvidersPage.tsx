@@ -13,7 +13,7 @@ import { onEvent } from "../events";
 import { t } from "../i18n";
 import { openProviderModal } from "../providers";
 import { ProviderSetupDialog } from "../providers/SetupDialog";
-import { closeProviderSetup } from "../providers/setup";
+import { closeProviderSetup, setupStep } from "../providers/setup";
 import { connected } from "../signals";
 import * as S from "../state";
 import { fetchKeyFiles, refreshLoadedAccounts } from "./providers/accounts";
@@ -24,11 +24,14 @@ import {
 	cancelRefresh,
 	detecting,
 	detectProgress,
+	detectStopped,
 	detectSummary,
 	fetchProviders,
 	groupProviders,
 	handleModelsUpdated,
-	loading,
+	loadError,
+	loaded,
+	type ProviderGroup,
 	pageError,
 	refreshAll,
 } from "./providers/state";
@@ -50,63 +53,113 @@ function RefreshProgress(): VNode | null {
 	);
 }
 
-/** What the last refresh found. */
+/** What the last refresh found, and whether it was stopped. */
 function RefreshSummary(): VNode {
 	const summary = detecting.value ? null : detectSummary.value;
+	const lines = [
+		detectStopped.value ? t("providers:detectionCancelled") : "",
+		summary
+			? t("providers:detectSummary", {
+					supported: summary.supported,
+					unsupported: summary.unsupported,
+					total: summary.total,
+				})
+			: "",
+	].filter(Boolean);
 	return (
 		<div role="status" className="text-small text-ink-muted empty:hidden">
-			{summary
-				? t("providers:detectSummary", {
-						supported: summary.supported,
-						unsupported: summary.unsupported,
-						total: summary.total,
-					})
-				: null}
+			{lines.length > 0 ? lines.join(" ") : null}
 		</div>
 	);
 }
 
-function AddProviderButton({ testId }: { testId: string }): VNode {
+/** At the top of the page, or in the middle of an empty one: never both. */
+function AddProviderButton(): VNode {
 	return (
 		<Button
 			variant="primary"
 			icon="plus"
-			data-testid={testId}
+			data-testid="providers-add"
 			onClick={() => {
 				if (connected.value) openProviderModal();
 			}}
 		>
-			{t("providers:addLlm")}
+			{t("providers:addProvider")}
 		</Button>
 	);
 }
 
-function ProviderList(): VNode {
+/** The row it is about may be far below: on a phone the page comes back up to show the reason. */
+function ActionFailure(): VNode | null {
+	const place = useRef<HTMLDivElement>(null);
+	const failure = pageError.value;
+	useEffect(() => place.current?.scrollIntoView({ block: "nearest" }), [failure]);
+	if (!failure) return null;
+	return (
+		<div ref={place} className="scroll-m-4">
+			<Notice tone="error" title={failure.title} data-testid="providers-action-error">
+				{failure.reason || undefined}
+			</Notice>
+		</div>
+	);
+}
+
+function LoadFailure(): VNode | null {
+	if (!loadError.value) return null;
+	return (
+		<Notice
+			tone="error"
+			title={t("providers:failedToLoadProviders")}
+			actions={
+				<Button size="sm" icon="refresh" onClick={() => void fetchProviders()}>
+					{t("common:actions.retry")}
+				</Button>
+			}
+			data-testid="providers-load-error"
+		>
+			{loadError.value}
+		</Notice>
+	);
+}
+
+function ProviderList({ groups }: { groups: ProviderGroup[] }): VNode {
 	const box = useRef<HTMLDivElement>(null);
-	const groups = groupProviders();
+	const settingUp = setupStep.value !== null;
+	// The first provider takes the place of the button that opened the window.
+	useEffect(() => (settingUp ? () => focusAfterRemoval(box.current) : undefined), [settingUp]);
+
+	let content: VNode | null = null;
+	if (groups.length > 0) {
+		content = (
+			<List label={t("providers:title")} data-testid="providers-configured-list">
+				{groups.map((group) => (
+					<ProviderRow key={group.provider} group={group} onRemoved={() => focusAfterRemoval(box.current)} />
+				))}
+			</List>
+		);
+	} else if (loaded.value) {
+		content = (
+			<EmptyState
+				icon="cpu"
+				title={t("providers:noProvidersConfigured")}
+				action={<AddProviderButton />}
+				data-testid="providers-empty-state"
+			>
+				{t("providers:noProvidersHint")}
+			</EmptyState>
+		);
+	} else if (!loadError.value) {
+		content = <Loading block />;
+	}
 	return (
 		<div ref={box} tabIndex={-1}>
-			{groups.length > 0 ? (
-				<List label={t("providers:title")} data-testid="providers-configured-list">
-					{groups.map((group) => (
-						<ProviderRow key={group.provider} group={group} onRemoved={() => focusAfterRemoval(box.current)} />
-					))}
-				</List>
-			) : loading.value ? (
-				<Loading block />
-			) : (
-				<EmptyState
-					icon="cpu"
-					title={t("providers:noProvidersConfigured")}
-					action={<AddProviderButton testId="providers-add-first" />}
-					data-testid="providers-empty-state"
-				/>
-			)}
+			{content}
 		</div>
 	);
 }
 
 function ProvidersPageComponent(): VNode {
+	const groups = groupProviders();
 	useEffect(() => {
 		if (connected.value) {
 			void fetchProviders();
@@ -139,22 +192,19 @@ function ProvidersPageComponent(): VNode {
 								onClick={() => void refreshAll()}
 								testId="providers-detect-models"
 							/>
-							<AddProviderButton testId="providers-add-llm" />
+							{groups.length > 0 || !loaded.value ? <AddProviderButton /> : null}
 						</>
 					}
 				/>
-				{pageError.value ? (
-					<Notice tone="warn" live="alert">
-						{pageError.value}
-					</Notice>
-				) : null}
+				<LoadFailure />
+				<ActionFailure />
 				<RefreshProgress />
 				<RefreshSummary />
 				<div aria-live="polite" className="empty:hidden">
 					<PendingKeyImport />
 				</div>
 				<KeyBackups />
-				<ProviderList />
+				<ProviderList groups={groups} />
 			</Page>
 			<ProviderSetupDialog />
 		</div>

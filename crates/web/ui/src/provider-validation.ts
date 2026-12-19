@@ -1,5 +1,6 @@
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
+import { refusalText } from "./providers/refusal";
 import type { RpcResponse } from "./types";
 
 const MODEL_SERVICE_NOT_CONFIGURED = "model service not configured";
@@ -29,6 +30,10 @@ export interface ValidateKeyResult {
 export interface TestModelResult {
 	ok: boolean;
 	error?: string;
+	/** No answer in time: a local server may still be loading the model. */
+	timedOut?: boolean;
+	/** The server cannot test models yet. */
+	untestable?: boolean;
 }
 
 export function providerBaseUrlError(baseUrl: string | null | undefined): string | null {
@@ -82,8 +87,14 @@ export function humanizeProbeError(error: string | null | undefined): string | n
 	if (lower.includes("dns") || lower.includes("getaddrinfo") || lower.includes("name or service not known")) {
 		return t("common:errors.endpointUnresolved");
 	}
+	if (lower.includes("no ollama models found")) {
+		return t("providers:validation.noOllamaModels");
+	}
 	if (lower.includes("ollama pull")) {
 		return error;
+	}
+	if (lower.includes("no models available for this provider")) {
+		return t("providers:validation.noModels");
 	}
 	if (lower.includes("404") || lower.includes("not found")) {
 		return t("providers:validation.modelNotFound");
@@ -123,7 +134,7 @@ export async function validateProviderKey(
 	if (!res?.ok) {
 		return {
 			valid: false,
-			error: humanizeProbeError(res?.error?.message || t("common:errors.validateFailed")) as string,
+			error: humanizeProbeError(refusalText(res, "common:errors.validateFailed")) as string,
 		};
 	}
 
@@ -148,14 +159,15 @@ export async function testModel(modelId: string): Promise<TestModelResult> {
 			return { ok: true };
 		}
 
-		const message = res?.error?.message || t("common:errors.modelTestFailed");
-		const lower = String(message).toLowerCase();
-		const shouldRetry = lower.includes(MODEL_SERVICE_NOT_CONFIGURED) && attempt < MODEL_TEST_RETRY_ATTEMPTS - 1;
+		const reason = refusalText(res, "common:errors.modelTestFailed");
+		const untestable = isModelServiceNotConfigured(reason);
 
-		if (!shouldRetry) {
+		if (!untestable || attempt === MODEL_TEST_RETRY_ATTEMPTS - 1) {
 			return {
 				ok: false,
-				error: humanizeProbeError(message) as string,
+				error: humanizeProbeError(reason) as string,
+				timedOut: res?.error?.code === "TIMEOUT" || isTimeoutError(reason),
+				untestable,
 			};
 		}
 

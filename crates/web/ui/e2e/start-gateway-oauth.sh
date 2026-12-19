@@ -94,7 +94,7 @@ export ANTRE_OAUTH_OPENAI_CODEX_AUTH_URL="http://127.0.0.1:${MOCK_PORT}/authoriz
 export ANTRE_OAUTH_OPENAI_CODEX_TOKEN_URL="http://127.0.0.1:${MOCK_PORT}/token"
 export ANTRE_OAUTH_OPENAI_CODEX_CLIENT_ID="test-client-id"
 export ANTRE_OAUTH_OPENAI_CODEX_REDIRECT_URI=""
-# Ensure the Add LLM picker shows the OpenAI Codex provider in this e2e project.
+# Ensure the list of providers to add shows the OpenAI Codex provider in this e2e project.
 export ANTRE_PROVIDERS__OFFERED='["openai-codex","openai","github-copilot"]'
 
 # Prefer a pre-built binary to avoid recompiling every test run.

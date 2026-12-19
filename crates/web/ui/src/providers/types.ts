@@ -25,7 +25,6 @@ export interface ModelEntry {
 export interface ValidationEventPayload {
 	requestId?: string;
 	phase?: string;
-	message?: string;
 	modelCount?: number;
 	totalAttempts?: number;
 	attempt?: number;
@@ -41,10 +40,12 @@ export interface SystemInfo {
 	totalRamGb: number;
 	memoryTier: string;
 	hasGpu: boolean;
+	hasMetal?: boolean;
+	hasCuda?: boolean;
+	hasVulkan?: boolean;
 	isAppleSilicon: boolean;
 	recommendedBackend: string;
 	availableBackends: BackendInfo[];
-	backendNote?: string;
 }
 
 export interface BackendInfo {

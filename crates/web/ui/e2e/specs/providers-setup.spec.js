@@ -20,16 +20,17 @@ const FOUND = ["a", "b", "c", "d", "e", "f"].map((suffix) => ({
 
 const APPLE_SILICON = {
 	totalRamGb: 16,
-	memoryTier: "medium",
+	memoryTier: "medium (16GB)",
 	hasGpu: true,
+	hasMetal: true,
 	isAppleSilicon: true,
 	recommendedBackend: "GGUF",
 	availableBackends: [
-		{ id: "GGUF", name: "llama.cpp", description: "Runs GGUF files", available: true },
+		{ id: "GGUF", name: "llama.cpp", description: "Cross-platform, Metal GPU acceleration", available: true },
 		{
 			id: "MLX",
 			name: "MLX",
-			description: "Made for Apple Silicon",
+			description: "Requires: pip install mlx-lm",
 			available: false,
 			installCommands: ["pip install mlx-lm", "brew install mlx-lm"],
 		},
@@ -54,7 +55,7 @@ async function openPicker(page, answers = {}) {
 	});
 	await navigateAndWait(page, "/settings/providers");
 	await waitForWsConnected(page);
-	await page.getByTestId("providers-add-llm").click();
+	await page.getByTestId("providers-add").click();
 	const dialog = page.getByTestId("provider-setup");
 	await expect(dialog.getByTestId("provider-choice")).toHaveCount(PROVIDERS.length);
 	const choose = (name) => dialog.locator(`[data-value="${name}"]`).click();
@@ -72,12 +73,114 @@ async function expectSecretHidden(page) {
 	expect(places).toEqual({ attributes: [], inText: false });
 }
 
+/** From the list of providers to the last step, which tests the first model that was chosen. */
+async function saveOpenAi({ dialog, choose }, words = { key: "API key", save: "Save", next: "Continue" }) {
+	await choose("openai");
+	await dialog.getByLabel(words.key, { exact: true }).fill(SECRET);
+	await dialog.getByRole("button", { name: words.save, exact: true }).click();
+	await dialog.locator('[data-value="openai::gpt-a"]').click();
+	await dialog.getByRole("button", { name: words.next, exact: true }).click();
+}
+
 test.describe("Provider setup window", () => {
+	test("an empty page has one button to add a provider, which makes room for the list", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let saved = false;
+		const rpc = await openPicker(page, {
+			"providers.available": () => PROVIDERS.map((info) => ({ ...info, configured: saved && info.name === "openai" })),
+			"providers.validate_key": { valid: true, models: FOUND },
+			"providers.save_key": () => {
+				saved = true;
+				return { ok: true };
+			},
+		});
+		const empty = page.getByTestId("providers-empty-state");
+		await expect(empty).toContainText("Antre needs at least one to answer");
+		await expect(empty.getByTestId("providers-add")).toHaveText("Add a provider");
+		await expect(page.getByTestId("providers-add")).toHaveCount(1);
+
+		await saveOpenAi(rpc);
+		await expect(rpc.dialog.getByText("OpenAI configured!", { exact: true })).toBeVisible();
+		await expect(page.getByTestId("provider-row")).toHaveCount(1);
+		await rpc.dialog.getByRole("button", { name: "Done", exact: true }).click();
+		await expect(rpc.dialog).toHaveCount(0);
+		await expect(empty).toHaveCount(0);
+		await expect(page.getByTestId("providers-add")).toHaveCount(1);
+		await expect(page.locator("*:focus").getByTestId("provider-row")).toHaveCount(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("providers that could not be read are not said to be missing, and can be asked for again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let locked = true;
+		await mockRpcs(page, {
+			"models.list_all": [],
+			"providers.status": [],
+			"providers.available": () => (locked ? { __error: "the database is locked" } : PROVIDERS),
+		});
+		await navigateAndWait(page, "/settings/providers");
+		const failure = page.getByTestId("providers-load-error");
+		await expect(failure).toContainText("the database is locked");
+		await expect(page.getByTestId("providers-empty-state")).toHaveCount(0);
+
+		await page.getByTestId("providers-add").click();
+		const dialog = page.getByTestId("provider-setup");
+		await expect(dialog.getByRole("alert")).toContainText("the database is locked");
+		locked = false;
+		await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(dialog.getByTestId("provider-choice")).toHaveCount(PROVIDERS.length);
+		await page.keyboard.press("Escape");
+
+		await failure.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(page.getByTestId("provider-row")).toHaveCount(1);
+		await expect(failure).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a model that fails its test says why, in the words of the provider", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openPicker(page, {
+			"providers.validate_key": { valid: true, models: FOUND },
+			"models.test": { __error: "Insufficient credit on this account" },
+		});
+		await saveOpenAi(rpc);
+		await expect(rpc.dialog.getByRole("alert")).toHaveText("Insufficient credit on this account");
+		expect(rpc.params("providers.save_models")).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("in French, a slow model is saved with a word about it, and the machine is described", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		const rpc = await openPicker(page, {
+			"providers.validate_key": { valid: true, models: FOUND },
+			"models.test": { __error: "request timed out" },
+			"providers.local.system_info": APPLE_SILICON,
+			"providers.local.models": { recommended: LOCAL_MODELS },
+		});
+		const { dialog } = rpc;
+		await expect(page.getByRole("dialog", { name: "Ajouter un fournisseur", exact: true })).toBeVisible();
+		await rpc.choose("local-llm");
+		await expect(dialog.getByText("RAM : 16 Go · Adapté aux modèles moyens · GPU disponible")).toBeVisible();
+		await expect(dialog.locator('[data-value="GGUF"]')).toContainText(
+			"Fonctionne sur tous les systèmes, accéléré par la carte graphique (Metal)",
+		);
+		await dialog.getByRole("button", { name: "Retour", exact: true }).click();
+
+		await saveOpenAi(rpc, { key: "Clé API", save: "Enregistrer", next: "Continuer" });
+		await expect(dialog.getByRole("alert")).toContainText("OpenAI configuré !");
+		await expect(dialog.getByRole("alert")).toContainText("le modèle a mis du temps à répondre");
+		expect(rpc.params("providers.save_models")).toHaveLength(1);
+		await dialog.getByRole("button", { name: "Terminé", exact: true }).click();
+		await expect(dialog).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a key is checked, then saved with the models that were chosen", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openPicker(page, { "providers.validate_key": { valid: true, models: FOUND } });
 		const { dialog } = rpc;
-		await expect(dialog.locator('[data-value="openai-codex"]')).toContainText("configured");
+		await expect(dialog.locator('[data-value="openai-codex"]')).toContainText("Configured");
 
 		await rpc.choose("openai");
 		await expect(page.getByRole("dialog", { name: "OpenAI", exact: true })).toBeVisible();
@@ -103,13 +206,15 @@ test.describe("Provider setup window", () => {
 		await expectSecretHidden(page);
 		await save.click();
 
+		await expect(page.getByRole("dialog", { name: "OpenAI", exact: true })).toBeVisible();
 		await expect(dialog.getByText("OpenAI configured with 2 models!", { exact: true })).toBeVisible();
+		await dialog.getByRole("button", { name: "Done", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		expect(rpc.params("providers.save_key")).toEqual([expect.objectContaining({ provider: "openai", apiKey: SECRET })]);
 		expect(rpc.params("providers.save_models")).toEqual([
 			{ provider: "openai", models: ["openai::gpt-b", "openai::gpt-a"] },
 		]);
-		await expect(page.getByTestId("providers-add-llm")).toBeFocused();
+		await expect(page.getByTestId("providers-add")).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -167,14 +272,14 @@ test.describe("Provider setup window", () => {
 		});
 		const { dialog } = rpc;
 		await dialog.getByTestId("provider-choice-custom").click();
-		await dialog.getByRole("button", { name: "Add provider", exact: true }).click();
+		await dialog.getByRole("button", { name: "Add a provider", exact: true }).click();
 		const endpoint = dialog.getByRole("textbox", { name: "Endpoint URL", exact: true });
 		await expect(endpoint).toBeFocused();
 		await expect(endpoint).toHaveAccessibleDescription("Endpoint URL is required.");
 		await endpoint.fill("https://api.example.com/v1");
 		await dialog.getByLabel("API key", { exact: true }).fill(SECRET);
 		await dialog.getByRole("textbox", { name: "Model ID (optional)", exact: true }).fill("my-model");
-		await dialog.getByRole("button", { name: "Add provider", exact: true }).click();
+		await dialog.getByRole("button", { name: "Add a provider", exact: true }).click();
 		await expect(dialog.getByText("Example configured!", { exact: true })).toBeVisible();
 		expect(rpc.params("providers.add_custom")).toEqual([
 			{ baseUrl: "https://api.example.com/v1", apiKey: SECRET, model: "my-model" },
@@ -198,12 +303,14 @@ test.describe("Provider setup window", () => {
 		await rpc.choose("openai-codex");
 		await dialog.getByRole("button", { name: "Connect", exact: true }).click();
 		await expect(dialog.getByText("ABCD-1234", { exact: true })).toBeVisible();
+		await expect(dialog.getByRole("button", { name: "Copy the code", exact: true })).toBeVisible();
 		await expect(dialog.getByRole("link", { name: /auth\.example\.test/ })).toHaveAttribute(
 			"href",
 			"https://auth.example.test/device",
 		);
 		authenticated = true;
 		await expect(dialog.getByText("OpenAI Codex connected successfully!", { exact: true })).toBeVisible();
+		await page.keyboard.press("Enter");
 		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
@@ -213,9 +320,14 @@ test.describe("Provider setup window", () => {
 		const rpc = await openPicker(page, {
 			"providers.local.system_info": APPLE_SILICON,
 			"providers.local.models": { recommended: LOCAL_MODELS },
-			"providers.local.search_hf": {
-				results: [{ id: "bart/Qwen-GGUF", displayName: "Qwen-GGUF", downloads: 12_400, likes: 31, backend: "GGUF" }],
-			},
+			"providers.local.search_hf": ({ query }) =>
+				query === "qwen"
+					? {
+							results: [
+								{ id: "bart/Qwen-GGUF", displayName: "Qwen-GGUF", downloads: 12_400, likes: 31, backend: "GGUF" },
+							],
+						}
+					: { __error: "huggingface.co did not answer" },
 			"providers.local.configure_custom": { modelId: "bart/Qwen-GGUF" },
 			"providers.local.status": { status: "loading" },
 		});
@@ -224,15 +336,32 @@ test.describe("Provider setup window", () => {
 		await expect(dialog.locator('[data-value="MLX"]')).toBeDisabled();
 		await expect(dialog.getByText("pip install mlx-lm", { exact: true })).toBeVisible();
 		await expect(dialog.locator('[data-value="large"]')).toBeDisabled();
-		await expect(dialog.locator('[data-value="large"]')).toContainText("16GB detected, 64GB required");
+		await expect(dialog.locator('[data-value="large"]')).toContainText("16 GB detected, 64 GB required");
 
-		await dialog.getByRole("searchbox", { name: "Search Hugging Face", exact: true }).fill("qwen");
-		await dialog.locator('[data-value="bart/Qwen-GGUF"]').click();
+		const search = dialog.getByRole("searchbox", { name: "Search Hugging Face", exact: true });
+		await search.fill("llama");
+		await expect(dialog.getByRole("alert")).toContainText("huggingface.co did not answer");
+		await expect(dialog.getByText("No results found", { exact: true })).toHaveCount(0);
 		const file = dialog.getByRole("textbox", { name: "GGUF file name", exact: true });
+		const repository = dialog.getByRole("textbox", { name: "Or enter a Hugging Face repository", exact: true });
+		const use = dialog.getByRole("button", { name: "Use this model", exact: true });
+		await use.click();
+		await expect(repository).toBeFocused();
+		await expect(repository).toHaveAccessibleDescription(/Enter a Hugging Face repository, such as/);
+
+		await search.fill("qwen");
+		await dialog.locator('[data-value="bart/Qwen-GGUF"]').click();
+		await expect(repository).toHaveValue("bart/Qwen-GGUF");
+		await expect(repository).not.toHaveAttribute("aria-invalid", "true");
 		await expect(file).toBeFocused();
 		await expect(file).toHaveAccessibleDescription(/Enter the name of the GGUF file/);
+		await expect(file).not.toHaveAttribute("aria-invalid", "true");
+		await expect(use).toBeInViewport({ ratio: 1 });
+		await use.click();
+		await expect(file).toBeFocused();
+		await expect(file).toHaveAttribute("aria-invalid", "true");
 		await file.fill("qwen-q4.gguf");
-		await dialog.getByRole("button", { name: "Use", exact: true }).click();
+		await use.click();
 		expect(rpc.params("providers.local.configure_custom")).toEqual([
 			{ hfRepo: "bart/Qwen-GGUF", backend: "GGUF", hfFilename: "qwen-q4.gguf" },
 		]);

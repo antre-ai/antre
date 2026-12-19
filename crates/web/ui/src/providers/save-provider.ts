@@ -2,7 +2,8 @@
 
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { isModelServiceNotConfigured, isTimeoutError, saveProviderKey, testModel } from "../provider-validation";
+import { saveProviderKey, testModel } from "../provider-validation";
+import { refusalText } from "./refusal";
 import { refreshProviderViews, shouldUseCustomProviderForOpenAi, stripModelNamespace } from "./shared";
 import type { AddCustomPayload, ProviderInfo } from "./types";
 
@@ -41,7 +42,7 @@ async function storeCredentials({ provider, credentials, modelIds }: SaveRequest
 		const payload: Record<string, string | null> = { baseUrl: endpoint, apiKey };
 		if (firstModel) payload.model = stripModelNamespace(firstModel);
 		const res = await sendRpc<AddCustomPayload>("providers.add_custom", payload);
-		if (!res?.ok) throw new Error(res?.error?.message || t("providers:failedToSave"));
+		if (!res?.ok) throw new Error(refusalText(res, "providers:failedToSave"));
 		return {
 			name: res.payload?.providerName || provider.name,
 			displayName: res.payload?.displayName || provider.displayName,
@@ -49,7 +50,7 @@ async function storeCredentials({ provider, credentials, modelIds }: SaveRequest
 		};
 	}
 	const res = await saveProviderKey(provider.name, apiKey, endpoint, (provider.keyOptional && firstModel) || model);
-	if (!res?.ok) throw new Error(res?.error?.message || t("providers:failedToSave"));
+	if (!res?.ok) throw new Error(refusalText(res, "providers:failedToSave"));
 	return known;
 }
 
@@ -64,16 +65,13 @@ export async function saveProvider(request: SaveRequest): Promise<SavedProvider>
 	}
 	const models = stored.custom ? modelIds.map(stripModelNamespace) : modelIds;
 	const tested = stored.custom ? `${stored.name}::${models[0]}` : models[0];
-	const test = await testModel(tested);
-	const reason = test.ok ? "" : test.error || "";
-	const timedOut = isTimeoutError(reason);
-	const untestable = isModelServiceNotConfigured(reason);
-	if (!(test.ok || timedOut || untestable)) throw new Error(reason || t("providers:modelTestFailed"));
+	const { ok, error, timedOut = false, untestable } = await testModel(tested);
+	if (!(ok || timedOut || untestable)) throw new Error(error || t("providers:modelTestFailed"));
 	if (timedOut) console.warn("models.test timed out for", tested, "— saving models anyway");
 	if (untestable) console.warn("models.test unavailable in provider settings, saving the models without a test");
 
 	const saved = await sendRpc("providers.save_models", { provider: stored.name, models });
-	if (!saved?.ok) throw new Error(saved?.error?.message || t("providers:modal.saveModelsFailed"));
+	if (!saved?.ok) throw new Error(refusalText(saved, "providers:modal.saveModelsFailed"));
 	localStorage.setItem("antre-model", tested);
 	refreshProviderViews();
 	return { displayName, timedOut };

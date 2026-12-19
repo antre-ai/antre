@@ -6,6 +6,7 @@ import { t } from "../../i18n";
 import { fetchModels } from "../../models";
 import { testModel } from "../../provider-validation";
 import { localizeProviderNames } from "../../providers/names";
+import { refusalReason, refusalText } from "../../providers/refusal";
 import { stripModelNamespace } from "../../providers/shared";
 import type { ProviderInfo } from "../../providers/types";
 import { connected } from "../../signals";
@@ -57,11 +58,22 @@ interface ProviderStatusRow {
 export const configuredModels = signal<ConfiguredModel[]>([]);
 export const providerInfos = signal<ProviderInfo[]>([]);
 export const quotaResets = signal<Map<string, number>>(new Map());
-export const loading = signal(false);
+/** Whether the providers were read once: before that, nothing says that there is none. */
+export const loaded = signal(false);
+/** Why the last reading of the providers failed. */
+export const loadError = signal("");
 export const detecting = signal(false);
 export const detectProgress = signal<DetectProgress | null>(null);
 export const detectSummary = signal<DetectProgress | null>(null);
-export const pageError = signal("");
+/** The last refresh was stopped before its end. */
+export const detectStopped = signal(false);
+export interface PageError {
+	/** What could not be done. */
+	title: string;
+	reason: string;
+}
+
+export const pageError = signal<PageError | null>(null);
 export const busyProviders = signal<Map<string, "refresh" | "test" | "delete">>(new Map());
 export const testResults = signal<Map<string, { ok: boolean; error?: string }>>(new Map());
 
@@ -94,19 +106,20 @@ export function handleModelsUpdated(payload: unknown): void {
 		case "start":
 		case "progress":
 			detecting.value = true;
-			pageError.value = "";
+			pageError.value = null;
+			detectStopped.value = false;
 			detectProgress.value = progressOf(data);
 			return;
 		case "complete":
 		case "cancelled":
 			detecting.value = false;
 			if (data.summary) detectSummary.value = progressOf(data.summary);
-			if (data.phase === "cancelled") pageError.value = t("providers:detectionCancelled");
+			detectStopped.value = data.phase === "cancelled";
 			void fetchProviders();
 			return;
 		case "error":
 			detecting.value = false;
-			pageError.value = data.error || t("providers:modelDetectionFailed");
+			pageError.value = { title: t("providers:modelDetectionFailed"), reason: data.error || "" };
 			return;
 		default:
 	}
@@ -120,18 +133,19 @@ let latestFetch = 0;
 
 export async function fetchProviders(): Promise<void> {
 	const fetchId = ++latestFetch;
-	loading.value = true;
 	const [modelsRes, providersRes, statusRes] = await Promise.all([
 		sendRpc<ConfiguredModel[]>("models.list_all", {}),
 		sendRpc<ProviderInfo[]>("providers.available", {}),
 		sendRpc<ProviderStatusRow[]>("providers.status", {}),
-	]).finally(() => {
-		if (fetchId === latestFetch) loading.value = false;
-	});
+	]);
 	// A later load may have answered first; its data is newer.
 	if (fetchId !== latestFetch) return;
-	if (providersRes?.ok)
+	const failed = [providersRes, modelsRes].find((res) => !res?.ok);
+	loadError.value = failed ? refusalText(failed, "providers:failedToLoadProviders") : "";
+	if (providersRes?.ok) {
 		providerInfos.value = localizeProviderNames(rows(providersRes.payload)).filter((info) => info.configured);
+		loaded.value = true;
+	}
 	if (modelsRes?.ok) configuredModels.value = rows(modelsRes.payload);
 	if (statusRes?.ok) {
 		quotaResets.value = new Map(rows(statusRes.payload).map((row) => [row.provider, row.quotaResetsAt]));
@@ -215,10 +229,11 @@ export function providerHealth(group: ProviderGroup): ProviderHealth {
 export async function refreshAll(): Promise<void> {
 	if (!connected.value || detecting.value) return;
 	detecting.value = true;
-	pageError.value = "";
+	pageError.value = null;
 	detectSummary.value = null;
+	detectStopped.value = false;
 	const res = await sendRpc<Partial<DetectProgress> & { skipped?: boolean }>("models.detect_supported", {});
-	if (!res?.ok) pageError.value = res?.error?.message || t("providers:failedToDetectModels");
+	if (!res?.ok) pageError.value = { title: t("providers:failedToDetectModels"), reason: refusalReason(res) };
 	else if (!res.payload?.skipped) detectSummary.value = progressOf(res.payload);
 	detecting.value = false;
 	await Promise.all([fetchModels(), fetchProviders()]);
@@ -226,16 +241,16 @@ export async function refreshAll(): Promise<void> {
 
 export async function cancelRefresh(): Promise<void> {
 	const res = await sendRpc("models.cancel_detect", {});
-	if (!res?.ok) pageError.value = res?.error?.message || t("providers:modelDetectionFailed");
+	if (!res?.ok) pageError.value = { title: t("providers:modelDetectionFailed"), reason: refusalReason(res) };
 }
 
 /** Look for new models of one provider, then check which ones answer. */
 export async function refreshProvider(group: ProviderGroup): Promise<void> {
 	if (busyProviders.value.has(group.provider)) return;
 	setBusy(group.provider, "refresh");
-	pageError.value = "";
+	pageError.value = null;
 	const res = await sendRpc("models.detect_supported", { provider: group.provider });
-	if (!res?.ok) pageError.value = res?.error?.message || t("providers:failedToDetectModels");
+	if (!res?.ok) pageError.value = { title: t("providers:failedToDetectModels"), reason: refusalReason(res) };
 	setBusy(group.provider, null);
 	await Promise.all([fetchModels(), fetchProviders()]);
 }
@@ -253,11 +268,11 @@ export async function testProvider(group: ProviderGroup): Promise<void> {
 
 export async function removeProvider(group: ProviderGroup): Promise<void> {
 	setBusy(group.provider, "delete");
-	pageError.value = "";
+	pageError.value = null;
 	const res = await sendRpc("providers.remove_key", { provider: group.provider });
 	setBusy(group.provider, null);
 	if (!res?.ok) {
-		pageError.value = res?.error?.message || t("providers:failedToDeleteProvider");
+		pageError.value = { title: t("providers:failedToDeleteProvider"), reason: refusalReason(res) };
 		return;
 	}
 	const tests = new Map(testResults.value);
@@ -269,10 +284,10 @@ export async function removeProvider(group: ProviderGroup): Promise<void> {
 export async function setModelEnabled(model: ConfiguredModel, enabled: boolean): Promise<void> {
 	const res = await sendRpc(enabled ? "models.enable" : "models.disable", { modelId: model.id });
 	if (!res?.ok) {
-		pageError.value = res?.error?.message || t("providers:failedToUpdateModel");
+		pageError.value = { title: t("providers:failedToUpdateModel"), reason: refusalReason(res) };
 		return;
 	}
-	pageError.value = "";
+	pageError.value = null;
 	configuredModels.value = configuredModels.value.map((entry) =>
 		entry.id === model.id ? { ...entry, disabled: !enabled } : entry,
 	);
@@ -294,10 +309,10 @@ export async function toggleStar(group: ProviderGroup, model: ConfiguredModel): 
 	const res = await sendRpc("providers.save_models", { provider: group.provider, models: next });
 	if (!res?.ok) {
 		setStarred(group.provider, previous);
-		pageError.value = res?.error?.message || t("providers:failedToSaveModelPreferences");
+		pageError.value = { title: t("providers:failedToSaveModelPreferences"), reason: refusalReason(res) };
 		return;
 	}
-	pageError.value = "";
+	pageError.value = null;
 	void fetchModels();
 }
 

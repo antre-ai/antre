@@ -5,6 +5,7 @@ import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { fetchModels } from "../../models";
 import { completeProviderOAuth, type OAuthAccountTarget, startProviderOAuth } from "../../provider-oauth";
+import { refusalText } from "../../providers/refusal";
 import type { RpcResponse } from "../../types";
 import type { AutomaticMode, KeyFiles, ProviderAccount } from "../../types/account";
 import { fetchProviders } from "./state";
@@ -40,8 +41,20 @@ export interface AccountDraft {
 	oauth?: boolean;
 }
 
+/** A change the server refused, shown in the row it was made in. */
+export interface AccountRefusal {
+	/** An account id, or `AUTOMATIC_ROW`. */
+	row: string;
+	message: string;
+}
+
+/** The row of what Automatic does (account ids never start with `:`). */
+export const AUTOMATIC_ROW = ":automatic";
+
 export const providerAccounts = signal<Map<string, AccountsInfo>>(new Map());
-export const accountErrors = signal<Map<string, string>>(new Map());
+/** Why the accounts of a provider could not be read. */
+export const accountLoadErrors = signal<Map<string, string>>(new Map());
+export const accountRefusals = signal<Map<string, AccountRefusal>>(new Map());
 export const keyFiles = signal<KeyFiles>({ paths: [], pendingImport: null });
 export const accountLogins = signal<Map<string, AccountLogin>>(new Map());
 
@@ -49,27 +62,22 @@ const LOGIN_POLL_MS = 2000;
 const LOGIN_POLL_ATTEMPTS = 90;
 const loginTimers = new Map<string, ReturnType<typeof setInterval>>();
 
-/** The server's own reason: a generic translation would not say which account or field is wrong. */
-function refusal(res: RpcResponse | null | undefined): string {
-	return res?.error?.serverMessage || res?.error?.message || "";
-}
-
-function setError(provider: string, message: string): void {
-	const next = new Map(accountErrors.value);
-	if (message) next.set(provider, message);
-	else next.delete(provider);
-	accountErrors.value = next;
+function changed<Value>(map: Map<string, Value>, key: string, value: Value | null): Map<string, Value> {
+	const next = new Map(map);
+	if (value) next.set(key, value);
+	else next.delete(key);
+	return next;
 }
 
 export async function fetchAccounts(provider: string): Promise<void> {
 	const res = await sendRpc<AccountsInfo>("providers.accounts.list", { provider });
-	if (!(res?.ok && res.payload)) {
-		setError(provider, refusal(res) || t("providers:accounts.loadFailed"));
-		return;
-	}
-	const next = new Map(providerAccounts.value);
-	next.set(provider, res.payload);
-	providerAccounts.value = next;
+	const info = (res?.ok && res.payload) || null;
+	accountLoadErrors.value = changed(
+		accountLoadErrors.value,
+		provider,
+		info ? null : refusalText(res, "providers:accounts.loadFailed"),
+	);
+	if (info) providerAccounts.value = changed(providerAccounts.value, provider, info);
 }
 
 /** Reload the providers whose accounts were shown; a change can come from anywhere. */
@@ -77,38 +85,47 @@ export function refreshLoadedAccounts(): void {
 	for (const provider of providerAccounts.value.keys()) void fetchAccounts(provider);
 }
 
-async function afterChange(provider: string, ok: boolean, message: string | undefined): Promise<boolean> {
-	if (!ok) {
-		setError(provider, message || t("providers:accounts.saveFailed"));
+async function showChange(provider: string): Promise<void> {
+	accountRefusals.value = changed(accountRefusals.value, provider, null);
+	await Promise.all([fetchAccounts(provider), fetchModels(), fetchProviders()]);
+}
+
+/** A change made in a row, which says there when it was refused. */
+async function afterChange(provider: string, row: string, res: RpcResponse | null | undefined): Promise<boolean> {
+	if (!res?.ok) {
+		const message = refusalText(res, "providers:accounts.saveFailed");
+		accountRefusals.value = changed(accountRefusals.value, provider, { row, message });
 		return false;
 	}
-	setError(provider, "");
-	await Promise.all([fetchAccounts(provider), fetchModels(), fetchProviders()]);
+	await showChange(provider);
 	return true;
 }
 
-export async function saveAccount(provider: string, draft: AccountDraft): Promise<boolean> {
+/** Returns the error to show in the form, empty when done. */
+export async function saveAccount(provider: string, draft: AccountDraft): Promise<string> {
 	const params: Record<string, string | boolean> = { provider, label: draft.label.trim(), standby: draft.standby };
 	if (!draft.oauth) params.baseUrl = draft.baseUrl.trim();
 	if (draft.id) params.id = draft.id;
 	if (draft.apiKey.trim()) params.apiKey = draft.apiKey.trim();
 	const res = await sendRpc("providers.accounts.save", params);
-	return afterChange(provider, Boolean(res?.ok), refusal(res));
+	if (!res?.ok) return refusalText(res, "providers:accounts.saveFailed");
+	await showChange(provider);
+	return "";
 }
 
 export async function setAccountEnabled(provider: string, id: string, enabled: boolean): Promise<boolean> {
 	const res = await sendRpc("providers.accounts.save", { provider, id, enabled });
-	return afterChange(provider, Boolean(res?.ok), refusal(res));
+	return afterChange(provider, id, res);
 }
 
 export async function setAutomatic(provider: string, automatic: AutomaticMode): Promise<boolean> {
 	const res = await sendRpc("providers.accounts.automatic", { provider, automatic });
-	return afterChange(provider, Boolean(res?.ok), refusal(res));
+	return afterChange(provider, AUTOMATIC_ROW, res);
 }
 
 export async function removeAccount(provider: string, id: string): Promise<boolean> {
 	const res = await sendRpc("providers.accounts.remove", { provider, id });
-	return afterChange(provider, Boolean(res?.ok), refusal(res));
+	return afterChange(provider, id, res);
 }
 
 /**
@@ -125,9 +142,10 @@ export function movedAccounts(accounts: ProviderAccount[], id: string, step: -1 
 	return ids;
 }
 
-export async function reorderAccounts(provider: string, ids: string[]): Promise<boolean> {
+/** `id` is the account that was moved in `ids`. */
+export async function reorderAccounts(provider: string, id: string, ids: string[]): Promise<boolean> {
 	const res = await sendRpc("providers.accounts.reorder", { provider, ids });
-	return afterChange(provider, Boolean(res?.ok), refusal(res));
+	return afterChange(provider, id, res);
 }
 
 export async function fetchKeyFiles(): Promise<void> {
@@ -140,14 +158,11 @@ export async function fetchKeyFiles(): Promise<void> {
 export async function deleteKeyBackups(): Promise<string> {
 	const res = await sendRpc("providers.accounts.delete_backups", {});
 	await fetchKeyFiles();
-	return res?.ok ? "" : refusal(res) || t("providers:backups.deleteFailed");
+	return res?.ok ? "" : refusalText(res, "providers:backups.deleteFailed");
 }
 
 function setLogin(provider: string, login: AccountLogin | null): void {
-	const next = new Map(accountLogins.value);
-	if (login) next.set(provider, login);
-	else next.delete(provider);
-	accountLogins.value = next;
+	accountLogins.value = changed(accountLogins.value, provider, login);
 }
 
 function stopLoginPolling(provider: string): void {
@@ -185,7 +200,7 @@ function pollLogin(provider: string, flow: string): void {
 			stopLoginPolling(provider);
 			if (status.authenticated) {
 				setLogin(provider, null);
-				void afterChange(provider, true, undefined);
+				void showChange(provider);
 				return;
 			}
 			const current = accountLogins.value.get(provider);
@@ -217,17 +232,11 @@ export async function startAccountLogin(provider: string, target: OAuthAccountTa
 	pollLogin(provider, result.flow);
 }
 
-/** Finish a browser login by pasting the callback URL it landed on. */
-export async function completeAccountLogin(provider: string, callback: string): Promise<boolean> {
+/** Finish a browser login by pasting the callback URL it landed on. Returns the error to show, empty when done. */
+export async function completeAccountLogin(provider: string, callback: string): Promise<string> {
 	const res = await completeProviderOAuth(provider, callback);
-	if (!res?.ok) {
-		const current = accountLogins.value.get(provider);
-		setLogin(provider, {
-			...(current || { account: "" }),
-			error: res?.error?.message || t("providers:accounts.loginFailed"),
-		});
-		return false;
-	}
+	if (!res?.ok) return refusalText(res, "providers:accounts.loginFailed");
 	cancelAccountLogin(provider);
-	return afterChange(provider, true, undefined);
+	await showChange(provider);
+	return "";
 }

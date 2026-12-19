@@ -72,13 +72,13 @@ async function openProvidersSettingsPage(page) {
 
 async function openProviderPicker(page) {
 	await waitForWsConnected(page);
-	await page.getByTestId("providers-add-llm").click();
+	await page.getByTestId("providers-add").click();
 	var codexCard = page.getByTestId("provider-choice").and(page.locator('[data-value="openai-codex"]'));
 	await expect(codexCard).toBeVisible();
 	return codexCard;
 }
 
-/** The window says so, then closes, or offers the models of the account. */
+/** The window says so, or offers the models of the account. */
 async function waitForOAuthConnectionComplete(page) {
 	var connected = page.getByText(/connected successfully/i);
 	var modelChoice = page.getByRole("dialog", { name: /Select models/ });
@@ -111,7 +111,7 @@ test.describe("OAuth provider connection", () => {
 		var pageErrors = watchPageErrors(page);
 		await openProvidersSettingsPage(page);
 
-		// Click "Add LLM" to see available providers.
+		// Click "Add a provider" to see available providers.
 		var codexCard = await openProviderPicker(page);
 		await expect(codexCard.getByText("OAuth", { exact: true })).toBeVisible();
 
@@ -122,7 +122,7 @@ test.describe("OAuth provider connection", () => {
 		var pageErrors = watchPageErrors(page);
 		await openProvidersSettingsPage(page);
 
-		// Click "Add LLM" to open provider modal.
+		// Click "Add a provider" to open provider modal.
 		var codexCard = await openProviderPicker(page);
 
 		// Click on OpenAI Codex to start the OAuth flow.

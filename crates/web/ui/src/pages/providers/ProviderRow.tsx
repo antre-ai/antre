@@ -57,7 +57,9 @@ function HealthBadge({ health }: { health: ProviderHealth }): VNode {
 }
 
 function metaLine(group: ProviderGroup, health: ProviderHealth): string {
-	const parts = [authLabel(group.authType), t("providers:page.modelCount", { count: group.models.length })];
+	const parts = [authLabel(group.authType)];
+	// Without any, the badge says so.
+	if (group.models.length > 0) parts.push(t("providers:page.modelCount", { count: group.models.length }));
 	const starred = group.models.filter((model) => isStarred(group, model.id)).length;
 	if (starred > 0) parts.push(t("providers:page.preferredCount", { count: starred }));
 	if (health.kind === "quota") parts.push(t("providers:page.quotaResets", { time: resetTime(health.resetsAt) }));
@@ -96,6 +98,7 @@ function ProviderActions({ group, onRemoved }: ProviderRowProps): VNode {
 	async function onRemove(): Promise<void> {
 		const yes = await confirmAction({
 			title: t("providers:removeProviderConfirm", { name }),
+			text: t("providers:removeProviderConfirmText"),
 			confirmLabel: t("providers:removeProviderConfirmLabel"),
 			tone: "danger",
 		});

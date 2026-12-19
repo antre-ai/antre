@@ -43,7 +43,7 @@ export function KeyBackups(): VNode | null {
 		const yes = await confirmAction({
 			title: t("providers:backups.confirm"),
 			text: t("providers:backups.confirmText"),
-			confirmLabel: t("common:actions.delete"),
+			confirmLabel: t("providers:backups.delete"),
 			tone: "danger",
 		});
 		if (!yes) return;

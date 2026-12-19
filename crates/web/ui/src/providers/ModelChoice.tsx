@@ -137,7 +137,7 @@ export function showModelChoice({ provider, models, credentials, onBack }: Model
 		choice.saving.value = true;
 		try {
 			const saved = await saveProvider({ provider, credentials, modelIds });
-			if (isShown(step)) showConfigured(title, saved.displayName, modelIds.length, saved.timedOut);
+			if (isShown(step)) showConfigured(saved.displayName, modelIds.length, saved.timedOut);
 		} catch (error) {
 			choice.error.value = errorText(error, "providers:failedToSave");
 		} finally {
@@ -159,9 +159,9 @@ export function showModelChoice({ provider, models, credentials, onBack }: Model
 	showStep(step);
 }
 
-export function showConfigured(title: string, provider: string, modelCount: number, timedOut = false): void {
+export function showConfigured(provider: string, modelCount: number, timedOut = false): void {
 	showOutcome({
-		title,
+		title: provider,
 		message:
 			modelCount > 1
 				? t("providers:modal.configuredWithModels", { provider, count: modelCount })
