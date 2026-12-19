@@ -51,11 +51,12 @@ export function initAppShell(): void {
 	});
 
 	// These live in the drawer on phones; leave it once used.
-	for (const id of ["newSessionBtn", "commandPaletteBtn"]) {
-		document.getElementById(id)?.addEventListener("click", () => {
-			if (isMobile()) closeSessions();
-		});
-	}
+	document.getElementById("newSessionBtn")?.addEventListener("click", () => {
+		if (isMobile()) closeSessions({ restoreFocus: false });
+	});
+	document.getElementById("commandPaletteBtn")?.addEventListener("click", () => {
+		if (isMobile()) closeSessions();
+	});
 
 	const newChatKbd = document.getElementById("newChatKbd");
 	if (newChatKbd) newChatKbd.textContent = shortcutText("new-chat");

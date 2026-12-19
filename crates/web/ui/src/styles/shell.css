@@ -20,7 +20,7 @@
 
   @media (max-width: 767px) {
     .sessions-overlay.visible { opacity: 1; visibility: visible; pointer-events: auto; }
-    #memoryInfo, #statusText { display: none; }
+    #memoryInfo { display: none; }
   }
 
   .app-topbar { display: none; }
@@ -90,6 +90,7 @@
   }
 
   .app-sidebar-brand {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -126,7 +127,21 @@
 
   .app-brand-mark { width: 22px; height: 22px; flex-shrink: 0; color: var(--ink-strong); }
   .app-brand-dot { fill: var(--lantern); }
-  .app-status-text { font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+
+  /* Under the name and out of the flow: on its line there is no room, and nothing moves when the connection comes back. */
+  .app-status-text {
+    position: absolute;
+    top: calc(50% + 8px);
+    left: calc(var(--space-4) + 22px + var(--space-2));
+    right: var(--space-3);
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 15px;
+    color: var(--ink-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .app-status-text:empty { display: none; }
 
   .app-icon-btn {

@@ -149,7 +149,7 @@ interface SessionRenameInputProps {
 
 function SessionRenameInput({ session, row }: SessionRenameInputProps): VNode {
 	const close = (): void => {
-		renamingSessionKey.value = null;
+		if (renamingSessionKey.value === session.key) renamingSessionKey.value = null;
 	};
 	return (
 		<InlineEdit
@@ -157,9 +157,9 @@ function SessionRenameInput({ session, row }: SessionRenameInputProps): VNode {
 			label={t("sessions:list.sessionName")}
 			returnFocus={row}
 			onCancel={close}
-			onCommit={(name) => {
-				close();
-				void renameSession(session.key, name);
+			onCommit={async (name) => {
+				// A refused name stays in the field, to be tried again.
+				if (await renameSession(session.key, name)) close();
 			}}
 		/>
 	);

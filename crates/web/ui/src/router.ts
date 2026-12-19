@@ -76,10 +76,28 @@ export function registerMovedPage(prefix: string, section: string): void {
 	});
 }
 
-/** `replace` takes the place of the current history entry instead of adding one after it. */
-export function navigate(path: string, { replace = false } = {}): void {
+interface EntryState {
+	/** Whether the entry is for something opened over the page. */
+	overPage?: boolean;
+}
+
+/**
+ * Gives a history entry to something opened over the page, so that the back gesture closes it. The next
+ * navigation takes the place of that entry.
+ */
+export function pushOverPageEntry(): void {
+	if (onOverPageEntry()) return;
+	const state: EntryState = { overPage: true };
+	history.pushState(state, "", location.pathname);
+}
+
+export function onOverPageEntry(): boolean {
+	return (history.state as EntryState | null)?.overPage === true;
+}
+
+export function navigate(path: string): void {
 	if (path === currentPage) return;
-	if (replace) history.replaceState(null, "", path);
+	if (onOverPageEntry()) history.replaceState(null, "", path);
 	else history.pushState(null, "", path);
 	mount(path);
 	cancelQuestions();

@@ -36,8 +36,8 @@ function openSessions(): void {
 	document.getElementById("sidebarCloseBtn")?.focus({ preventScroll: true });
 }
 
-// Close sessions panel
-function closeSessions(): void {
+/** `restoreFocus` is for a drawer that is only put away: a session chosen in it takes the focus once loaded. */
+function closeSessions({ restoreFocus = true } = {}): void {
 	if (!(sessionsPanel && sessionsOverlay)) return;
 	const hadFocus = sessionsPanel.contains(document.activeElement) || document.activeElement === document.body;
 	const wasOpen = sessionsPanel.classList.contains("open");
@@ -45,7 +45,7 @@ function closeSessions(): void {
 	sessionsOverlay.classList.remove("visible");
 	document.body.style.overflow = "";
 	reflectDrawer(false);
-	if (wasOpen && hadFocus) focusMenuButton();
+	if (restoreFocus && wasOpen && hadFocus) focusMenuButton();
 	// On mobile, also add hidden after transition
 	if (isMobile()) {
 		setTimeout(() => {
@@ -65,11 +65,9 @@ function toggleSessions(): void {
 	}
 }
 
-// Handle session item clicks - close sessions on mobile after selection
+// Leaves no delay: once loaded the session gives the focus to its message box, which an inert page refuses.
 function handleSessionClick(e: Event): void {
-	if (isMobile() && (e.target as HTMLElement).closest(".session-item")) {
-		setTimeout(closeSessions, 100);
-	}
+	if (isMobile() && (e.target as HTMLElement).closest(".session-item")) closeSessions({ restoreFocus: false });
 }
 
 // Handle resize - reset states when switching between mobile/desktop
@@ -88,7 +86,7 @@ export function initMobile(): void {
 	sessionsOverlay = document.getElementById("sessionsOverlay");
 
 	if (sessionsOverlay) {
-		sessionsOverlay.addEventListener("click", closeSessions);
+		sessionsOverlay.addEventListener("click", () => closeSessions());
 	}
 
 	// Close sessions when clicking session items on mobile

@@ -1022,7 +1022,7 @@ export default {
 		connected: "Connected to the Antre gateway v{{version}} at {{time}}",
 		handshakeFailedStatus: "handshake failed",
 		handshakeFailed: "Handshake failed: {{reason}}",
-		reconnecting: "disconnected, reconnecting…",
+		reconnecting: "Disconnected, reconnecting…",
 	},
 	handlers: {
 		rateLimitedRetry: "Rate limited by the provider, retrying in {{seconds}} s…",

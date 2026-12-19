@@ -6,7 +6,7 @@ import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import * as gon from "../gon";
 import { t, useTranslation } from "../i18n";
-import { navigate, registerPrefix } from "../router";
+import { navigate, onOverPageEntry, pushOverPageEntry, registerPrefix } from "../router";
 import { routes, settingsPath } from "../routes";
 import { learningPendingCount } from "../stores/learning-store";
 import { initAgents, teardownAgents } from "./AgentsPage";
@@ -91,18 +91,20 @@ function rerender(): void {
 
 const settingsQuery = signal("");
 
-/** On a phone the opened list has a history entry of its own, so that the back gesture closes it. */
-let listInHistory = false;
+/** Address of the page on screen. */
+let shownPath = "";
 
+/** On a phone the list takes the place of the page, which keeps what was typed in it until the list closes. */
 function openSectionList(): void {
-	history.pushState(null, "", location.pathname);
-	listInHistory = true;
+	pushOverPageEntry();
+	// The tabs of a page change its address.
+	shownPath = location.pathname;
 	mobileSidebarVisible.value = true;
 	rerender();
 }
 
 function closeSectionList(): void {
-	if (listInHistory) {
+	if (onOverPageEntry()) {
 		history.back();
 		return;
 	}
@@ -113,7 +115,7 @@ function closeSectionList(): void {
 function goToSection(id: string): void {
 	const isShown = id === activeSection.value && !activeSubPath.value;
 	if (isShown && isMobileViewport()) closeSectionList();
-	else navigate(settingsPath(id), { replace: listInHistory });
+	else navigate(settingsPath(id));
 }
 
 /** Keeps a plain click on a link in the app; with a modifier key the browser opens a tab. */
@@ -264,7 +266,6 @@ function SettingsPage(): VNode {
 	const ps = pageSectionHandlers[section];
 	const mobile = isMobileViewport();
 	const showSidebar = !mobile || mobileSidebarVisible.value;
-	const showContent = !(mobile && showSidebar);
 
 	return (
 		<div className="settings-layout">
@@ -283,52 +284,50 @@ function SettingsPage(): VNode {
 				</div>
 			) : null}
 			{showSidebar ? <SettingsSidebar /> : null}
-			{showContent ? (
-				<div className="settings-content-wrap">
-					{ps ? (
-						section === "terminal" && gon.get("terminal_enabled") !== true ? (
-							<Page>
-								<PageHeader title={settingsT("nav.items.terminal")} />
-								<Notice tone="neutral">
-									<RichText text={settingsT("terminalPage.disabled")} />
-								</Notice>
-							</Page>
-						) : (
-							<PageSection key={`${section}:${subPath}`} initFn={ps.init} teardownFn={ps.teardown} subPath={subPath} />
-						)
-					) : null}
-					{section === "profile" ? <IdentitySection /> : null}
-					{section === "appearance" ? <AppearanceSection /> : null}
-					{section === "files" ? <FilesSection /> : null}
-					{section === "memory" ? <MemorySection /> : null}
-					{section === "learning" ? <LearningSection subPath={subPath} /> : null}
-					{section === "environment" ? <EnvironmentSection /> : null}
-					{section === "tools" ? <ToolsSection /> : null}
-					{section === "security" ? <SecuritySection /> : null}
-					{section === "devices" ? <DevicesSection /> : null}
-					{section === "vault" ? <VaultSection /> : null}
-					{section === "ssh" ? <SshSection /> : null}
-					{section === "remote-access" ? <RemoteAccessSection /> : null}
-					{section === "voice" ? (
-						gon.get("voice_enabled") === true ? (
-							<VoiceSection />
-						) : (
-							<Page>
-								<PageHeader title={settingsT("nav.items.voice")} />
-								<Notice tone="neutral">{settingsT("voice.unavailableBuild")}</Notice>
-							</Page>
-						)
-					) : null}
-					{section === "mods" ? <ModsSection /> : null}
-					{section === "phone" ? <PhoneSection /> : null}
-					{section === "notifications" ? <NotificationsSection /> : null}
-					{section === "import" ? <ImportSection /> : null}
-					{section === "instrumentation" ? <InstrumentationSection /> : null}
-					{section === "graphql" ? <GraphqlSection /> : null}
-					{section === "openai-api" ? <OpenAiApiSection /> : null}
-					{section === "config" ? <ConfigSection /> : null}
-				</div>
-			) : null}
+			<div className="settings-content-wrap" hidden={mobile && showSidebar}>
+				{ps ? (
+					section === "terminal" && gon.get("terminal_enabled") !== true ? (
+						<Page>
+							<PageHeader title={settingsT("nav.items.terminal")} />
+							<Notice tone="neutral">
+								<RichText text={settingsT("terminalPage.disabled")} />
+							</Notice>
+						</Page>
+					) : (
+						<PageSection key={`${section}:${subPath}`} initFn={ps.init} teardownFn={ps.teardown} subPath={subPath} />
+					)
+				) : null}
+				{section === "profile" ? <IdentitySection /> : null}
+				{section === "appearance" ? <AppearanceSection /> : null}
+				{section === "files" ? <FilesSection /> : null}
+				{section === "memory" ? <MemorySection /> : null}
+				{section === "learning" ? <LearningSection subPath={subPath} /> : null}
+				{section === "environment" ? <EnvironmentSection /> : null}
+				{section === "tools" ? <ToolsSection /> : null}
+				{section === "security" ? <SecuritySection /> : null}
+				{section === "devices" ? <DevicesSection /> : null}
+				{section === "vault" ? <VaultSection /> : null}
+				{section === "ssh" ? <SshSection /> : null}
+				{section === "remote-access" ? <RemoteAccessSection /> : null}
+				{section === "voice" ? (
+					gon.get("voice_enabled") === true ? (
+						<VoiceSection />
+					) : (
+						<Page>
+							<PageHeader title={settingsT("nav.items.voice")} />
+							<Notice tone="neutral">{settingsT("voice.unavailableBuild")}</Notice>
+						</Page>
+					)
+				) : null}
+				{section === "mods" ? <ModsSection /> : null}
+				{section === "phone" ? <PhoneSection /> : null}
+				{section === "notifications" ? <NotificationsSection /> : null}
+				{section === "import" ? <ImportSection /> : null}
+				{section === "instrumentation" ? <InstrumentationSection /> : null}
+				{section === "graphql" ? <GraphqlSection /> : null}
+				{section === "openai-api" ? <OpenAiApiSection /> : null}
+				{section === "config" ? <ConfigSection /> : null}
+			</div>
 		</div>
 	);
 }
@@ -338,8 +337,14 @@ const DEFAULT_SECTION = "profile";
 registerPrefix(
 	routes.settings!,
 	(container: HTMLElement, param?: string | null) => {
+		// Only the list of a phone was opened or closed over the page.
+		if (getContainerRef() === container && location.pathname === shownPath) {
+			mobileSidebarVisible.value = !isMobileViewport() || onOverPageEntry();
+			rerender();
+			return;
+		}
+		shownPath = location.pathname;
 		setMounted(true);
-		listInHistory = false;
 		setContainerRef(container);
 		setRerenderFn(rerender);
 		container.style.cssText = "flex-direction:row;padding:0;overflow:hidden;";
@@ -359,6 +364,7 @@ registerPrefix(
 		mobileSidebarVisible.value = !isMobileViewport();
 		if (!isValidSection || requestedSectionAlias !== requestedSection) {
 			history.replaceState(null, "", settingsPath(section));
+			shownPath = location.pathname;
 		}
 		render(<SettingsPage />, container);
 		fetchIdentity();

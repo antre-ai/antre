@@ -21,7 +21,14 @@ import {
 	removeSessionFromClientState,
 	switchSession,
 } from "../sessions";
-import { setSessionAgent } from "../sessions/session-actions";
+import {
+	confirmWorktreeLoss,
+	failureReason,
+	forkSession,
+	refusedForWorktree,
+	renameSession,
+	setSessionAgent,
+} from "../sessions/session-actions";
 import { hasGeneratedKey, sessionDisplayName } from "../sessions/session-label";
 import { saveSessionAsMarkdown } from "../sessions/session-markdown";
 import { shareLinkDialog, shareVisibilityDialog } from "../share-dialogs";
@@ -187,11 +194,9 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		};
 	}, [currentKey]);
 
-	const commitRename = (name: string): void => {
-		setRenamingKey(null);
-		sendRpc("sessions.patch", { key: currentKey, label: name }).then((res) => {
-			if (res?.ok) fetchSessions();
-		});
+	/** A refused name stays in the field, to be tried again. */
+	const commitRename = async (name: string): Promise<void> => {
+		if (await renameSession(currentKey, name)) setRenamingKey((key) => (key === currentKey ? null : key));
 	};
 
 	const [generatingTitle, setGeneratingTitle] = useState(false);
@@ -200,21 +205,12 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		sendRpc<{ label?: string }>("sessions.generate_title", { key: currentKey })
 			.then((res) => {
 				if (!res?.ok) {
-					showToast(res?.error?.message || sessionT("header.generateTitleFailed"), "error");
+					showToast(failureReason(res, sessionT("header.generateTitleFailed")), "error");
 					return;
 				}
 				fetchSessions();
 			})
 			.finally(() => setGeneratingTitle(false));
-	}, [currentKey]);
-
-	const onFork = useCallback(() => {
-		sendRpc<{ sessionKey?: string }>("sessions.fork", { key: currentKey }).then((res) => {
-			if (res?.ok && res.payload?.sessionKey) {
-				fetchSessions();
-				switchSession(res.payload.sessionKey);
-			}
-		});
 	}, [currentKey]);
 
 	const onDelete = useCallback(() => {
@@ -229,22 +225,15 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 			const request: Record<string, unknown> = { key: currentKey };
 			if (force) request.force = true;
 			sendRpc("sessions.delete", request).then((res) => {
-				const err = res?.error?.message || (typeof res?.error === "string" ? String(res.error) : "") || "";
-				if (res && !res.ok && typeof err === "string" && err.indexOf("uncommitted changes") !== -1) {
+				if (refusedForWorktree(res)) {
 					fetchSessions();
-					confirmAction({
-						title: sessionT("header.deleteWorktreeConfirm", { name: fullName }),
-						text: sessionT("header.deleteWorktreeText"),
-						confirmLabel: sessionT("header.deleteTooltip"),
-						tone: "danger",
-					}).then((yes) => {
-						if (!yes) return;
-						runDelete(true);
+					confirmWorktreeLoss(fullName).then((yes) => {
+						if (yes) runDelete(true);
 					});
 					return;
 				}
-				if (res && !res.ok) {
-					showToast(err || sessionT("header.deleteFailed"), "error");
+				if (!res?.ok) {
+					showToast(failureReason(res, sessionT("header.deleteFailed")), "error");
 					fetchSessions();
 					return;
 				}
@@ -270,19 +259,27 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		}
 	}, [currentKey, fullName, sessionDataVersion]);
 
-	const onClear = useCallback(() => {
+	const onClear = useCallback(async () => {
 		if (clearing) return;
+		const count = sessionStore.getByKey(currentKey)?.messageCount || 0;
+		if (count > 0) {
+			const yes = await confirmAction({
+				title: sessionT("header.clearConfirm", { name: fullName }),
+				text: sessionT("header.deletedMessages", { count }),
+				confirmLabel: sessionT("header.clearTooltip"),
+				tone: "danger",
+			});
+			if (!yes) return;
+		}
 		setClearing(true);
-		clearActiveSession().finally(() => {
-			setClearing(false);
-		});
-	}, [clearing]);
+		await clearActiveSession().finally(() => setClearing(false));
+	}, [clearing, currentKey, fullName]);
 
 	const shareSnapshot = useCallback(
 		async (visibility: string) => {
 			const res = await sendRpc<SharePayload>("sessions.share.create", { key: currentKey, visibility });
 			if (!(res?.ok && res.payload?.path)) {
-				showToast((res?.error as { message?: string })?.message || sessionT("share.createFailed"), "error");
+				showToast(failureReason(res, sessionT("share.createFailed")), "error");
 				return;
 			}
 
@@ -324,7 +321,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		const nextArchived = !session.archived;
 		sendRpc("sessions.patch", { key: currentKey, archived: nextArchived }).then((res) => {
 			if (!res?.ok) {
-				showToast((res?.error as { message?: string })?.message || sessionT("header.archiveFailed"), "error");
+				showToast(failureReason(res, sessionT("header.archiveFailed")), "error");
 				return;
 			}
 			if (session) {
@@ -353,7 +350,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		sendRpc("sessions.patch", { key: currentKey, channelBinding: null })
 			.then((res) => {
 				if (!res?.ok) {
-					showToast((res?.error as { message?: string })?.message || sessionT("header.releaseFailed"), "error");
+					showToast(failureReason(res, sessionT("header.releaseFailed")), "error");
 					return;
 				}
 				showToast(
@@ -388,7 +385,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 			})
 				.then((res) => {
 					if (!res?.ok) {
-						showToast((res?.error as { message?: string })?.message || sessionT("header.nodeSwitchFailed"), "error");
+						showToast(failureReason(res, sessionT("header.nodeSwitchFailed")), "error");
 						return;
 					}
 					if (session) {
@@ -447,7 +444,13 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 				onSelect: onGenerateTitle,
 			});
 		}
-		if (!isCron) items.push({ id: "fork", label: sessionT("header.forkTooltip"), icon: "fork", onSelect: onFork });
+		if (!isCron)
+			items.push({
+				id: "fork",
+				label: sessionT("header.forkTooltip"),
+				icon: "fork",
+				onSelect: () => void forkSession(currentKey),
+			});
 		if (!isCron) items.push({ id: "share", label: sessionT("header.shareTooltip"), icon: "share", onSelect: onShare });
 		items.push({
 			id: "markdown",
@@ -476,14 +479,6 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 				onSelect: onUnbindChannel,
 			});
 		}
-		if (isMain)
-			items.push({
-				id: "clear",
-				label: sessionT("header.clearTooltip"),
-				icon: "eraser",
-				disabled: clearing,
-				onSelect: onClear,
-			});
 		const extra = extraMenuItems();
 		if (extra.length) items.push({ ...extra[0], separatorBefore: true }, ...extra.slice(1));
 		// The toolbar of a phone has no room for the picker.
@@ -500,12 +495,23 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 				});
 			}
 		}
+		if (isMain) {
+			items.push({
+				id: "clear",
+				label: sessionT("header.clearTooltip"),
+				icon: "eraser",
+				danger: true,
+				disabled: clearing,
+				separatorBefore: true,
+				onSelect: () => void onClear(),
+			});
+		}
 		items.push({
 			id: "delete",
 			label: sessionT("header.deleteTooltip"),
 			icon: "trash",
 			danger: true,
-			separatorBefore: true,
+			separatorBefore: !isMain,
 			onSelect: onDelete,
 		});
 		return { label: fullName || t("chat:ctx.sec.session"), items };
@@ -539,7 +545,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 										value={fullName}
 										label={sessionT("list.sessionName")}
 										returnFocus={title}
-										onCommit={commitRename}
+										onCommit={(name) => void commitRename(name)}
 										onCancel={() => setRenamingKey(null)}
 									/>
 								) : (

@@ -16,6 +16,35 @@ test.describe("Search of the settings", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("keeps only the groups that have an entry, says so when there is none, and comes back when cleared", async ({
+		page,
+	}) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/profile");
+		const menu = page.getByRole("navigation", { name: "Settings", exact: true });
+		const field = page.getByRole("searchbox", { name: "Find a setting", exact: true });
+		await expect(menu.getByText("General", { exact: true })).toBeVisible();
+		const all = await entries(page).count();
+
+		await field.fill("tmux");
+		await expect(menu.getByText("No setting matches", { exact: true })).toBeVisible();
+		await expect(entries(page)).toHaveCount(0);
+		await expect(menu.getByText("General", { exact: true })).toHaveCount(0);
+
+		await field.fill("stats");
+		await expect(entries(page)).toHaveText(["Monitoring"]);
+		await expect(menu.getByText("System", { exact: true })).toBeVisible();
+		for (const heading of ["General", "Security", "Integrations"]) {
+			await expect(menu.getByText(heading, { exact: true })).toHaveCount(0);
+		}
+		await expect(menu.getByText("No setting matches", { exact: true })).toHaveCount(0);
+
+		await field.fill("");
+		await expect(entries(page)).toHaveCount(all);
+		await expect(menu.getByText("General", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("an entry is found by another word for it, with or without accents, in French", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));

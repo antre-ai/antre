@@ -1,4 +1,5 @@
 const { expect, test } = require("../base-test");
+const { mockRpcs } = require("../account-mocks");
 const {
 	createSession,
 	expectRpcOk,
@@ -66,6 +67,85 @@ test.describe("Title of the session", () => {
 		await question.getByRole("button", { name: "Supprimer la session", exact: true }).click();
 		await expect(page.locator(`.session-item[data-session-key="${key}"]`)).toHaveCount(0);
 		await sendRpcFromPage(page, "sessions.delete", { key: child, force: true });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a name that the server refuses stays in the field, with the reason", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const patches = { __error: "Refused by the test" };
+		const { params } = await mockRpcs(page, { "sessions.patch": patches });
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await createSession(page);
+		const key = await page.evaluate(() => window.__antre_stores.sessionStore.activeSessionKey.value);
+
+		await page.getByRole("button", { name: /^Session actions: / }).click();
+		await page.getByRole("menuitem", { name: "Rename session", exact: true }).click();
+		const field = page.locator("#sessionNameMount").getByRole("textbox", { name: "Session name", exact: true });
+		await field.fill("Budget of January");
+		await field.press("Enter");
+		await expect(page.getByTestId("toast").filter({ hasText: "Refused by the test" })).toBeVisible();
+		await expect(field).toHaveValue("Budget of January");
+		expect(params("sessions.patch")).toEqual([{ key, label: "Budget of January" }]);
+
+		await field.press("Escape");
+		await expect(field).toHaveCount(0);
+		await sendRpcFromPage(page, "sessions.delete", { key, force: true });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("clearing the messages asks first and says how many are lost, in French", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		const { params } = await mockRpcs(page, { "chat.clear": {} });
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await setMessageCount(page, "main");
+
+		const openQuestion = async () => {
+			await page.getByRole("button", { name: /^Actions de la session/ }).click();
+			await page.getByRole("menuitem", { name: "Effacer les messages", exact: true }).click();
+			return page.getByRole("alertdialog", { name: /^Effacer les messages de «/ });
+		};
+		const question = await openQuestion();
+		await expect(question).toContainText("12 messages");
+		await question.getByRole("button", { name: "Annuler", exact: true }).click();
+		await expect(question).toHaveCount(0);
+		expect(params("chat.clear")).toEqual([]);
+
+		await (await openQuestion()).getByRole("button", { name: "Effacer les messages", exact: true }).click();
+		await expect.poll(() => params("chat.clear")).toHaveLength(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a deletion that would lose uncommitted changes asks again before it is forced", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const refusal = { __error: "worktree has uncommitted changes; use force: true to delete anyway" };
+		const { params } = await mockRpcs(page, {
+			"sessions.delete": ({ force }) => (force ? {} : refusal),
+		});
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await createSession(page);
+		const key = await page.evaluate(() => window.__antre_stores.sessionStore.activeSessionKey.value);
+		const question = page.getByRole("alertdialog", { name: /and its uncommitted changes\?$/ });
+
+		await page.getByRole("button", { name: /^Session actions: / }).click();
+		await page.getByRole("menuitem", { name: "Delete session", exact: true }).click();
+		await question.getByRole("button", { name: "Cancel", exact: true }).click();
+		expect(params("sessions.delete")).toEqual([{ key }]);
+
+		// From its row, where the server is asked once the time to undo is over.
+		const row = page.locator(`#sessionList .session-item[data-session-key="${key}"]`);
+		await row.click({ button: "right" });
+		await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+		const toast = (text) => page.getByTestId("toast").filter({ hasText: text });
+		await toast("Deleted")
+			.getByRole("button", { name: /^Dismiss/ })
+			.click();
+		await toast("was not deleted").getByRole("button", { name: "Delete session", exact: true }).click();
+		await question.getByRole("button", { name: "Delete session", exact: true }).click();
+		await expect.poll(() => params("sessions.delete")).toEqual([{ key }, { key }, { key, force: true }]);
 		expect(pageErrors).toEqual([]);
 	});
 

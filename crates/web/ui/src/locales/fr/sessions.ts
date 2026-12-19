@@ -72,6 +72,7 @@ export default {
 		forkTooltip: "Dupliquer la session",
 		shareTooltip: "Partager un instantané",
 		clearTooltip: "Effacer les messages",
+		clearConfirm: "Effacer les messages de « {{name}} » ?",
 		delete: "Supprimer",
 		deleteTooltip: "Supprimer la session",
 		deleteConfirm: "Supprimer « {{name}} » ?",
@@ -138,6 +139,8 @@ export default {
 		deleted: "« {{name}} » supprimée",
 		undo: "Annuler",
 		deleteFailed: "Échec de la suppression de la session",
+		keptForWorktree:
+			"« {{name}} » n’a pas été supprimée : son worktree contient des modifications qui ne sont dans aucun commit",
 		untitled: "Session",
 		rename: "Renommer",
 		pin: "Épingler",

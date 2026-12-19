@@ -1030,7 +1030,7 @@ export default {
 		connected: "Connecté à la passerelle Antre v{{version}} à {{time}}",
 		handshakeFailedStatus: "échec de la connexion",
 		handshakeFailed: "Échec de la connexion : {{reason}}",
-		reconnecting: "déconnecté, reconnexion…",
+		reconnecting: "Déconnecté, reconnexion…",
 	},
 	handlers: {
 		rateLimitedRetry: "Limite de débit atteinte chez le fournisseur, nouvel essai dans {{seconds}} s…",

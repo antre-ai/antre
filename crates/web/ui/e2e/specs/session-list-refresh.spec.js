@@ -97,6 +97,24 @@ test.describe("Session list while it is refreshed", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a session that one answer leaves out comes back with the next one", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const left = { key: "session:left-out", label: "Left out", updatedAt: Date.now() };
+		await add(page, left.key);
+		// Older than the first page when it is asked, and at its top when it is asked again.
+		const first = await holdNextList(page, (body) => ({ ...body, hasMore: true, nextCursor: 1 }));
+		await refresh(page);
+		await first.asked;
+		await refresh(page);
+		const second = await holdNextList(page, (body) => ({ ...body, sessions: [left, ...body.sessions] }));
+		first.give();
+		await second.asked;
+		await expect(row(page, left.key)).toHaveCount(0);
+		second.give();
+		await expect(row(page, left.key)).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the open session stays listed when it is older than the first page", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await add(page, "session:newest", { label: "Newest" });

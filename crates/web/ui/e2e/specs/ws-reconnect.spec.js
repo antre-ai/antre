@@ -5,6 +5,16 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForChatSessionReady, waitForWsConnected, watchPageErrors } = require("../helpers");
 
+async function dropSocket(page, { offline = false } = {}) {
+	await page.evaluate(async () => {
+		const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
+		const prefix = new URL(appScript.src, location.origin).href.replace(/js\/app\.js$/, "");
+		window.__antreState = (await import(`${prefix}js/state.js`)).default;
+	});
+	if (offline) await page.context().setOffline(true);
+	await page.evaluate(() => window.__antreState.ws.close(4000, "test drop"));
+}
+
 /**
  * Close the page's socket the way a proxy would, then wait for the client to
  * finish its reconnect handler: `sessions.switch` is the last RPC it sends on a
@@ -12,12 +22,7 @@ const { navigateAndWait, waitForChatSessionReady, waitForWsConnected, watchPageE
  */
 async function dropAndReconnect(page) {
 	const nextSocket = page.waitForEvent("websocket", (candidate) => candidate.url().endsWith("/ws/chat"));
-	await page.evaluate(async () => {
-		const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
-		const prefix = new URL(appScript.src, location.origin).href.replace(/js\/app\.js$/, "");
-		const state = (await import(`${prefix}js/state.js`)).default;
-		state.ws.close(4000, "test drop");
-	});
+	await dropSocket(page);
 	const socket = await nextSocket;
 	await socket.waitForEvent("framesent", {
 		predicate: (frame) => String(frame.payload).includes('"method":"sessions.switch"'),
@@ -50,6 +55,39 @@ test.describe("WebSocket reconnect", () => {
 		await expect(page).toHaveURL(/\/chats\/main$/);
 		expect(pageErrors).toEqual([]);
 	});
+
+	for (const [locale, text] of [
+		["en", "Disconnected, reconnecting…"],
+		["fr", "Déconnecté, reconnexion…"],
+	]) {
+		test(`a lost connection is said beside the name of the app, not over it (${locale})`, async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await page.addInitScript((language) => localStorage.setItem("antre-locale", language), locale);
+			await navigateAndWait(page, "/chats/main");
+			await waitForWsConnected(page);
+			const sessions = page.locator("#newSessionBtn");
+			const before = await sessions.boundingBox();
+
+			await dropSocket(page, { offline: true });
+			const status = page.locator("#statusText");
+			await expect(status).toHaveText(text);
+			const boxes = await Promise.all(
+				["#statusText", "#titleLink", "#statusDot", "#newSessionBtn"].map((id) => page.locator(id).boundingBox()),
+			);
+			const [said, ...others] = boxes;
+			// Letters do not fill the height of their line: the lines may touch, the words may not.
+			const overlaps = others.map(
+				(other) =>
+					Math.min(said.x + said.width, other.x + other.width) > Math.max(said.x, other.x) &&
+					Math.min(said.y + said.height, other.y + other.height) - Math.max(said.y, other.y) > 7,
+			);
+			expect(overlaps).toEqual([false, false, false]);
+			expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+			expect(await sessions.boundingBox()).toEqual(before);
+			await page.context().setOffline(false);
+			expect(pageErrors).toEqual([]);
+		});
+	}
 
 	test("a socket dropped twice keeps reconnecting in place", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);

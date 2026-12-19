@@ -37,6 +37,30 @@ test.describe("Sessions drawer", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("gives the focus to the message box of the session that is started or chosen in it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const box = page.locator("#chatInput");
+		await page.locator("#chatMenuBtn").tap();
+		await page.locator("#newSessionBtn").tap();
+		await expect(page).toHaveURL(/\/chats\/session\//);
+		await expect(drawer(page)).not.toHaveClass(/open/);
+		await expect(box).toBeFocused();
+
+		await page.locator("#chatMenuBtn").tap();
+		await expect(box).not.toBeFocused();
+		await page.locator('#sessionList .session-item[data-session-key="main"] [data-label-text]').tap();
+		await expect(page).toHaveURL(/\/chats\/main$/);
+		await expect(box).toBeFocused();
+
+		// From another page, which the chat replaces.
+		await navigateAndWait(page, "/settings/profile");
+		await page.locator("#mobileMenuBtn").tap();
+		await page.locator("#newSessionBtn").tap();
+		await expect(page).toHaveURL(/\/chats\/session\//);
+		await expect(box).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("leaves the page usable when the window grows while it is open", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.locator("#chatMenuBtn").click();
@@ -83,7 +107,7 @@ test.describe("List of the settings", () => {
 
 		await open.tap();
 		await expect(sectionLink(page, "Voice")).toBeAttached();
-		await expect(heading).toHaveCount(0);
+		await expect(heading).toBeHidden();
 		await close.tap();
 		await expect(heading).toBeVisible();
 
@@ -92,6 +116,54 @@ test.describe("List of the settings", () => {
 		await page.goBack();
 		await expect(heading).toBeVisible();
 		await expect(page).toHaveURL(/\/settings\/memory$/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("keeps what was typed in the page under it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/environment");
+		const open = page.getByRole("button", { name: "Sections", exact: true });
+		const name = page.getByPlaceholder("KEY_NAME");
+		await name.fill("MY_TOKEN");
+
+		await open.tap();
+		await expect(name).toBeHidden();
+		await page.getByRole("button", { name: "Close", exact: true }).tap();
+		await expect(name).toBeVisible();
+		await expect(name).toHaveValue("MY_TOKEN");
+
+		await open.tap();
+		await page.goBack();
+		await expect(name).toBeVisible();
+		await expect(name).toHaveValue("MY_TOKEN");
+
+		// Forward opens the list again, over the same page.
+		await page.goForward();
+		await expect(sectionLink(page, "Logs")).toBeAttached();
+		await expect(name).toBeHidden();
+		await page.goBack();
+		await expect(name).toHaveValue("MY_TOKEN");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("is not in the history after leaving the settings from it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await page.evaluate(() => {
+			history.pushState(null, "", "/settings/logs");
+			dispatchEvent(new PopStateEvent("popstate"));
+		});
+		await expect(page.getByRole("heading", { name: "Logs", exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Sections", exact: true }).tap();
+		await page.getByRole("link", { name: "Back to sessions", exact: true }).tap();
+		await expect(page.locator("#chatInput")).toBeVisible();
+
+		await page.goBack();
+		await expect(page).toHaveURL(/\/settings\/logs$/);
+		await expect(page.locator(".settings-sidebar")).toHaveCount(0);
+		await page.goBack();
+		await expect(page).toHaveURL(/\/chats\//);
 		expect(pageErrors).toEqual([]);
 	});
 

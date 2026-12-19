@@ -126,8 +126,12 @@ function refreshSessionList(keysWhenAsked: Set<string>): void {
 	void fetchSessionListPage({ limit: refreshLimit })
 		.then((page) => {
 			const sessions = reconcileWithAnswer(page, keysWhenAsked);
+			const before = listedKeys();
 			applySessionList(mergeSessionListPage(S.sessions as SessionMeta[], sessions, false));
 			applySessionListPaging(page);
+			// What this answer leaves out was not removed here: the refresh that waits can bring it back.
+			const after = listedKeys();
+			for (const key of before) if (!after.has(key)) pendingRefreshKeys?.delete(key);
 			askAgainIfOutdated(page);
 		})
 		.catch(() => {})
