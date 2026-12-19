@@ -2,7 +2,7 @@
 
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
@@ -576,7 +576,8 @@ export function AddVoiceProviderModal({
 		setError("");
 	}
 
-	useEffect(() => {
+	// Before the fields can take input: a later run would erase what was typed.
+	useLayoutEffect(() => {
 		const settings = voiceSelectedProviderData.value?.settings;
 		if (!settings) return;
 		setBaseUrlValue(settings.baseUrl || "");
