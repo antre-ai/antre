@@ -159,8 +159,8 @@ export function AddNostrModal(): VNode {
 					<option value="open">{t("channels:form.dmPolicyOpen")}</option>
 					<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 				<ModelAccountSelect
+					label={t("channels:form.defaultModelLabel")}
 					models={modelsSig.value}
 					model={addModel.value}
 					account={addAccount.value}

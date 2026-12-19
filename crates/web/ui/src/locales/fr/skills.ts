@@ -124,6 +124,8 @@ export default {
 		noResults: "Aucune compétence trouvée. Essayez un autre terme.",
 	},
 	extra: {
+		deleteConfirm: "Supprimer la compétence « {{name}} » ?",
+		deleteConfirmText: "Tout son dossier sera effacé.",
 		disableAllConfirm: "Désactiver toutes les compétences tierces maintenant ?",
 		disableAll: "Tout désactiver",
 		enableAllConfirm_one: "Vous allez activer {{count}} compétence. Continuer ?",

@@ -27,10 +27,9 @@ export default {
 		subSessions_other: "{{count}} sous-sessions",
 		channelActive: "Session {{channel}} active",
 		channelInactive: "Session {{channel}} (inactive)",
-		bulkDeleteConfirm_one:
-			"Supprimer {{count}} session ? Les sessions principales, liées à un canal ou aux crons sont conservées.",
-		bulkDeleteConfirm_other:
-			"Supprimer {{count}} sessions ? Les sessions principales, liées à un canal ou aux crons sont conservées.",
+		bulkDeleteConfirm_one: "Supprimer {{count}} session ?",
+		bulkDeleteConfirm_other: "Supprimer {{count}} sessions ?",
+		bulkDeleteConfirmText: "Les sessions principales, liées à un canal ou aux crons sont conservées.",
 	},
 
 	// Session list row: state slot and second line

@@ -251,7 +251,10 @@ test.describe("OAuth provider connection", () => {
 		}
 
 		await page.getByRole("button", { name: "Remove Work", exact: true }).click();
-		await page.getByRole("button", { name: "Confirm", exact: true }).click();
+		await page
+			.getByRole("alertdialog", { name: "Remove the account Work?", exact: true })
+			.getByRole("button", { name: "Remove", exact: true })
+			.click();
 		await expect(rows).toHaveCount(1);
 		expect((await codexAccounts(page)).map((account) => account.id)).toEqual([firstId]);
 
@@ -305,7 +308,10 @@ test.describe("OAuth provider connection", () => {
 			.getByRole("region", { name: "OpenAI Codex" })
 			.getByRole("button", { name: "Remove OpenAI Codex", exact: true })
 			.click();
-		await page.getByRole("button", { name: "Confirm" }).click();
+		await page
+			.getByRole("alertdialog", { name: "Remove OpenAI Codex and all its credentials?", exact: true })
+			.getByRole("button", { name: "Remove", exact: true })
+			.click();
 		await expect(configuredList.getByRole("heading", { name: "OpenAI Codex" })).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);

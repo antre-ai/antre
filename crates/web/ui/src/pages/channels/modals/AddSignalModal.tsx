@@ -185,8 +185,8 @@ export function AddSignalModal(): VNode {
 					<option value="always">{t("channels:form.mentionModeAlways")}</option>
 					<option value="none">{t("channels:signal.noGroups")}</option>
 				</select>
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 				<ModelAccountSelect
+					label={t("channels:form.defaultModelLabel")}
 					models={modelsSig.value}
 					model={addModel.value}
 					account={addAccount.value}

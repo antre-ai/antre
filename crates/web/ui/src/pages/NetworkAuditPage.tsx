@@ -4,11 +4,11 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { Combobox } from "../components/ui/Combobox";
 import { formatBytes, formatLogTime } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import * as S from "../state";
-import { ComboSelect } from "../ui";
 
 interface AuditEntry {
 	timestamp: string;
@@ -136,26 +136,28 @@ function Toolbar(): VNode {
 				style={{ width: "180px" }}
 				onInput={debouncedDomain}
 			/>
-			<div className="logs-level-filter">
-				<ComboSelect
+			<div className="w-36">
+				<Combobox
+					size="sm"
+					aria-label={t("settings:networkAudit.protocol")}
 					options={protocolOptions}
 					value={protocolFilter.value}
-					onChange={(v: string) => {
-						protocolFilter.value = v;
+					onChange={(protocol: string) => {
+						protocolFilter.value = protocol;
 					}}
-					placeholder={t("settings:networkAudit.allProtocols")}
-					searchable={false}
+					emptyLabel={t("settings:networkAudit.allProtocols")}
 				/>
 			</div>
-			<div className="logs-level-filter">
-				<ComboSelect
+			<div className="w-36">
+				<Combobox
+					size="sm"
+					aria-label={t("settings:networkAudit.action")}
 					options={actionOptions}
 					value={actionFilter.value}
-					onChange={(v: string) => {
-						actionFilter.value = v;
+					onChange={(action: string) => {
+						actionFilter.value = action;
 					}}
-					placeholder={t("settings:networkAudit.allActions")}
-					searchable={false}
+					emptyLabel={t("settings:networkAudit.allActions")}
 				/>
 			</div>
 			<button

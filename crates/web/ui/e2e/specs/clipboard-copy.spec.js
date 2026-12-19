@@ -103,7 +103,7 @@ test.describe("copyToClipboard utility", () => {
 		await expect(copyBtn).toBeVisible();
 		await copyBtn.click();
 
-		await expect(page.locator(".skills-toast-container")).toContainText("Could not copy the public key", {
+		await expect(page.getByTestId("toast")).toContainText("Could not copy the public key", {
 			timeout: 3_000,
 		});
 

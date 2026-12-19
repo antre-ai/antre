@@ -80,7 +80,8 @@ export default {
 	},
 	testSuccess: "连接成功。",
 	testFailed: "连接测试失败。",
-	testProviderConfirm: "这将向 {{name}} 的一个模型发送测试消息，可能会消耗 token 或触发本地服务器加载模型。是否继续？",
+	testProviderConfirm: "测试 {{name}}？",
+	testProviderConfirmText: "这将向 {{name}} 的一个模型发送测试消息，可能会消耗 token 或触发本地服务器加载模型。",
 	showAllModels: "显示其余 {{count}} 个模型\u2026",
 	showFewerModels: "收起模型列表",
 	accounts: {
@@ -176,7 +177,8 @@ export default {
 		title: "明文旧密钥",
 		hint: "您的密钥现已存入数据库。这些备份文件仍以未加密方式保存着它们。",
 		delete: "删除备份",
-		confirm: "删除备份文件？此操作无法撤销。",
+		confirm: "删除备份文件？",
+		confirmText: "此操作无法撤销。",
 		deleteFailed: "无法删除备份。",
 	},
 	page: {

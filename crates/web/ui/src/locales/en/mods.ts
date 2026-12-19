@@ -65,7 +65,7 @@ export default {
 		loading: "Loading…",
 		failed: "{{mod}}: {{error}}",
 		unsupported: "{{mod}} uses a “{{type}}” view this version of Antre cannot show.",
-		openLink: "Open this link from a mod in a new tab? {{url}}",
+		openLink: "Open this link from a mod in a new tab?",
 	},
 	registry: {
 		title: "Registry",

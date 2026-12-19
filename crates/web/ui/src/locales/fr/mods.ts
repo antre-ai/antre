@@ -65,7 +65,7 @@ export default {
 		loading: "Chargement…",
 		failed: "{{mod}} : {{error}}",
 		unsupported: "{{mod}} utilise une vue « {{type}} » que cette version d'Antre ne sait pas afficher.",
-		openLink: "Ouvrir ce lien venant d'un mod dans un nouvel onglet ? {{url}}",
+		openLink: "Ouvrir ce lien venant d'un mod dans un nouvel onglet ?",
 	},
 	registry: {
 		title: "Registre",

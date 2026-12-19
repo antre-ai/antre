@@ -3,14 +3,14 @@
 // Shown wherever a model is chosen, and only when that model's provider has
 // several accounts. "Automatic" is the empty value.
 
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { type AccountValueKind, accountLabel, currentStatus, findAccount } from "../account-choices";
 import { accountStatusText, automaticHint } from "../account-format";
 import { useTranslation } from "../i18n";
 import { choicesFor, fetchAccountChoices, keepAccount, providerOfModel } from "../stores/account-store";
 import type { AccountChoice, ProviderAccountChoices } from "../types/account";
-import { ModelSelect } from "../ui";
 import { SelectField } from "./forms";
+import { ModelSelect } from "./ModelSelect";
 import { MenuButton, type MenuSpec } from "./ui/Menu";
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
@@ -175,6 +175,9 @@ export function DeletedAccountNotice({ name }: DeletedAccountNoticeProps): VNode
 }
 
 interface ModelAccountSelectProps {
+	/** Names the model field. */
+	label: string;
+	hint?: ComponentChildren;
 	models: Parameters<typeof ModelSelect>[0]["models"];
 	model: string;
 	account: string;
@@ -182,29 +185,30 @@ interface ModelAccountSelectProps {
 	deletedAccount?: string | null;
 	/** Gives both: another provider's model puts the account back on Automatic. */
 	onChange: (model: string, account: string) => void;
-	placeholder?: string;
 	accountFieldId: string;
 	valueKind?: AccountValueKind;
 }
 
 /** A model picker followed by the account that answers. */
 export function ModelAccountSelect({
+	label,
+	hint,
 	models,
 	model,
 	account,
 	deletedAccount,
 	onChange,
-	placeholder,
 	accountFieldId,
 	valueKind,
 }: ModelAccountSelectProps): VNode {
 	return (
 		<>
 			<ModelSelect
+				label={label}
+				hint={hint}
 				models={models}
 				value={model}
 				onChange={(next) => onChange(next, keepAccount(model, next, account))}
-				placeholder={placeholder}
 			/>
 			<AccountSelect
 				id={accountFieldId}

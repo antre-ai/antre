@@ -134,7 +134,7 @@ test.describe("Settings channels", () => {
 		await expect(addButton).toBeVisible();
 		await addButton.click();
 
-		const modal = page.locator(".modal-box");
+		const modal = page.getByRole("dialog");
 		await expect(modal.getByRole("heading", { name: "Connect Matrix", exact: true })).toBeVisible();
 		await expect(modal.locator('input[data-field="accountId"]')).toHaveCount(0);
 		await expect(modal.locator('input[data-field="homeserver"]')).toHaveValue("https://matrix.org");
@@ -200,7 +200,7 @@ test.describe("Settings channels", () => {
 			.locator('textarea[data-field="advancedConfigPatch"]')
 			.fill('{"reply_to_message":true,"stream_mode":"off"}');
 		await page.evaluate(() => {
-			const submitButton = Array.from(document.querySelectorAll(".modal-box button.provider-btn")).find(
+			const submitButton = Array.from(document.querySelectorAll("[role='dialog'] button.provider-btn")).find(
 				(button) => button.textContent?.trim() === "Connect Matrix",
 			);
 			if (!(submitButton instanceof HTMLButtonElement)) {
@@ -237,7 +237,7 @@ test.describe("Settings channels", () => {
 		await expect(addButton).toBeVisible();
 		await addButton.click();
 
-		const modal = page.locator(".modal-box");
+		const modal = page.getByRole("dialog");
 		await expect(modal.getByRole("heading", { name: "Connect Matrix", exact: true })).toBeVisible();
 		await expect(modal.locator('select[data-field="authMode"]')).toHaveValue("oidc");
 
@@ -290,7 +290,7 @@ test.describe("Settings channels", () => {
 		await matrixRoomAllowlistInput.fill("@ops:example.com");
 		await matrixRoomAllowlistInput.press("Enter");
 		await page.evaluate(() => {
-			const submitButton = Array.from(document.querySelectorAll(".modal-box button.provider-btn")).find(
+			const submitButton = Array.from(document.querySelectorAll("[role='dialog'] button.provider-btn")).find(
 				(button) => button.textContent?.trim() === "Connect Matrix",
 			);
 			if (!(submitButton instanceof HTMLButtonElement)) {

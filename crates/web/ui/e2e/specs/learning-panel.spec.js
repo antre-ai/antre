@@ -93,8 +93,7 @@ test.describe("Learned changes panel", () => {
 		const menu = page.getByRole("menu", { name: `Actions for ${file}`, exact: true });
 		await expect(menu).toBeVisible();
 		await menu.getByRole("menuitem", { name: "Roll back", exact: true }).click();
-		const dialog = page.getByRole("dialog");
-		await expect(dialog).toContainText(`Roll back this change to ${file}?`);
+		const dialog = page.getByRole("alertdialog", { name: `Roll back this change to ${file}?`, exact: true });
 		await dialog.getByRole("button", { name: "Roll back", exact: true }).click();
 
 		await expect(page.getByText("Change rolled back.", { exact: true })).toBeVisible();
@@ -153,7 +152,7 @@ test.describe("Learned changes panel", () => {
 			.getByRole("textbox", { name: "Text the change adds", exact: true })
 			.fill("-----BEGIN RSA PRIVATE KEY----- abc");
 		await detail.getByRole("button", { name: "Save changes", exact: true }).click();
-		await expect(page.getByRole("status").filter({ hasText: "private key" })).toBeVisible();
+		await expect(page.getByTestId("toast").filter({ hasText: "private key" })).toBeVisible();
 		await detail.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(detail.getByTestId("learning-diff")).toContainText("+- Deploys run on Fridays.");
 		expect(pageErrors).toEqual([]);
@@ -171,7 +170,7 @@ test.describe("Learned changes panel", () => {
 		// Any learning write broadcasts the `learning` event that refreshes the count.
 		await expectRpcOk(page, "learning.pending.update", { id: first, text: "- First fact, revised." });
 
-		const toast = page.getByRole("status").filter({ hasText: "2 learned changes await your review" });
+		const toast = page.getByTestId("toast").filter({ hasText: "2 learned changes await your review" });
 		await expect(toast).toBeVisible();
 		await toast.getByRole("button", { name: "Review", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/learning$/);

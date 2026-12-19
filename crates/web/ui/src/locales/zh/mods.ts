@@ -64,7 +64,7 @@ export default {
 		loading: "加载中…",
 		failed: "{{mod}}：{{error}}",
 		unsupported: "{{mod}} 使用了此版本 Antre 无法显示的“{{type}}”视图。",
-		openLink: "在新标签页中打开来自模组的此链接？{{url}}",
+		openLink: "在新标签页中打开来自模组的此链接？",
 	},
 	registry: {
 		title: "注册表",

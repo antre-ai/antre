@@ -18,12 +18,11 @@ async function offerModels(page) {
 }
 
 async function pickModel(scope, name) {
-	const combo = scope
-		.locator(".model-combo")
-		.filter({ hasText: /Kimi K3|GLM 5\.3|server default/i })
-		.first();
-	await combo.getByRole("button").click();
-	await combo.locator(".model-dropdown-list").getByText(name, { exact: true }).click();
+	await scope.getByRole("combobox", { name: /model/i }).click();
+	await scope
+		.page()
+		.getByRole("option", { name: new RegExp(`^${name}`) })
+		.click();
 }
 
 function accountField(scope) {
@@ -36,7 +35,7 @@ test.describe("the account next to a model in forms", () => {
 		const rpc = await open(page, "/settings/crons", { "cron.add": OK });
 		await offerModels(page);
 		await page.getByRole("button", { name: "+ Add job", exact: true }).click();
-		const modal = page.locator(".modal-box");
+		const modal = page.getByRole("dialog");
 		await modal.locator('[data-field="name"]').fill("Digest");
 		await modal.locator('[data-field="payloadKind"]').selectOption("agentTurn");
 		await modal.locator('[data-field="message"]').fill("Summarize");
@@ -93,7 +92,7 @@ test.describe("the account next to a model in forms", () => {
 		});
 		await offerModels(page);
 		await page.getByRole("button", { name: "+ Create webhook", exact: true }).click();
-		const modal = page.locator(".modal-box");
+		const modal = page.getByRole("dialog");
 		await pickModel(modal, "Kimi K3");
 		await accountField(modal).selectOption({ label: "Work" });
 		await modal.getByRole("textbox").first().fill("Deploys");
@@ -116,7 +115,7 @@ test.describe("the account next to a model in forms", () => {
 		const rpc = await open(page, "/settings/channels", { "channels.add": OK });
 		await offerModels(page);
 		await page.getByRole("button", { name: "Connect Telegram", exact: true }).click();
-		const modal = page.locator(".modal-box");
+		const modal = page.getByRole("dialog");
 		await modal.locator('[data-field="accountId"]').fill("my_bot");
 		await modal.locator('[data-field="credential"]').fill("123:test");
 		await pickModel(modal, "Kimi K3");
@@ -228,7 +227,7 @@ test.describe("the account next to a model in forms", () => {
 		await expectNoPageHorizontalOverflow(page, "deleted account of a job");
 
 		await page.getByRole("button", { name: "Edit", exact: true }).click();
-		const modal = page.locator(".modal-box");
+		const modal = page.getByRole("dialog");
 		await expect(accountField(modal)).toHaveCount(0);
 		await expect(deletedNotice(modal)).toHaveText(DELETED);
 		await modal.getByRole("button", { name: "Update", exact: true }).click();
@@ -270,7 +269,7 @@ test.describe("the account next to a model in forms", () => {
 		await expect(deletedNotice(page)).toBeInViewport({ ratio: 1 });
 
 		await page.getByRole("button", { name: "Edit", exact: true }).click();
-		const modal = page.locator(".modal-box");
+		const modal = page.getByRole("dialog");
 		await expect(accountField(modal)).toHaveCount(0);
 		await expect(deletedNotice(modal)).toHaveText(DELETED);
 		await modal.getByRole("button", { name: "Save", exact: true }).click();

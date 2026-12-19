@@ -6,7 +6,9 @@ import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { DeletedAccountNotice, ModelAccountSelect } from "../components/AccountSelect";
 import { RichText } from "../components/RichText";
+import { ComboboxField } from "../components/ui/Combobox";
 import { IconButton } from "../components/ui/IconButton";
+import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { formatDateTime } from "../format";
 import * as gon from "../gon";
@@ -14,7 +16,7 @@ import { parseAgentsListPayload, sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { connected } from "../signals";
 import { models as modelsSig } from "../stores/model-store";
-import { ComboSelect, ConfirmDialog, copyToClipboard, Modal, requestConfirm } from "../ui";
+import { copyToClipboard, Modal } from "../ui";
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -132,7 +134,6 @@ function WebhooksPageComponent(): VNode {
 				{viewingDeliveries.value ? <DeliveriesPanel /> : <WebhooksListPanel />}
 			</div>
 			<WebhookModal />
-			<ConfirmDialog />
 		</>
 	);
 }
@@ -286,7 +287,12 @@ function WebhookCard({ webhook }: { webhook: Webhook }): VNode {
 						tone="danger"
 						label={t("common:actions.delete")}
 						onClick={async () => {
-							const ok = await requestConfirm(t("settings:webhooks.deleteConfirm", { name: wh.name }));
+							const ok = await confirmAction({
+								title: t("settings:webhooks.deleteConfirm", { name: wh.name }),
+								text: t("settings:webhooks.deleteConfirmText"),
+								confirmLabel: t("common:actions.delete"),
+								tone: "danger",
+							});
 							if (ok) {
 								sendRpc("webhooks.delete", { id: wh.id }).then(() => loadWebhooks());
 							}
@@ -575,19 +581,19 @@ function WebhookModal(): VNode | null {
 					</div>
 				)}
 
-				<label className="text-xs text-[var(--muted)]">{t("settings:identity.agent")}</label>
-				<ComboSelect
+				<ComboboxField
+					label={t("settings:identity.agent")}
 					options={agentOptions}
 					value={selectedAgent.value}
-					onChange={(v: string) => {
-						selectedAgent.value = v;
+					onChange={(agent: string) => {
+						selectedAgent.value = agent;
 					}}
-					placeholder={t("settings:webhooks.defaultAgent")}
-					searchPlaceholder={t("settings:webhooks.searchAgents")}
+					emptyLabel={t("settings:webhooks.defaultAgent")}
+					search={t("settings:webhooks.searchAgents")}
 				/>
 
-				<label className="text-xs text-[var(--muted)]">{t("settings:voice.modelFieldLabel")}</label>
 				<ModelAccountSelect
+					label={t("settings:voice.modelFieldLabel")}
 					models={modelsSig.value}
 					model={selectedModel.value}
 					account={selectedAccount.value}
@@ -596,11 +602,6 @@ function WebhookModal(): VNode | null {
 						selectedModel.value = model;
 						selectedAccount.value = account;
 					}}
-					placeholder={
-						modelsSig.value.length > 0
-							? t("settings:webhooks.defaultModel", { model: modelsSig.value[0].displayName || modelsSig.value[0].id })
-							: t("settings:webhooks.serverDefault")
-					}
 					accountFieldId="webhookAccount"
 				/>
 

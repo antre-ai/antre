@@ -9,7 +9,6 @@ import { t } from "../i18n";
 import { openProviderModal } from "../providers";
 import { connected } from "../signals";
 import * as S from "../state";
-import { ConfirmDialog } from "../ui";
 import { fetchKeyFiles, refreshLoadedAccounts } from "./providers/accounts";
 import { KeyBackups, PendingKeyImport } from "./providers/KeyBackups";
 import { ProviderRow } from "./providers/ProviderRow";
@@ -154,7 +153,6 @@ function ProvidersPageComponent(): VNode {
 					<ProviderList />
 				</div>
 			</div>
-			<ConfirmDialog />
 		</>
 	);
 }

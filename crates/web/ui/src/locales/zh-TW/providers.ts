@@ -80,8 +80,8 @@ export default {
 	},
 	testSuccess: "連線成功。",
 	testFailed: "連線測試失敗。",
-	testProviderConfirm:
-		"此操作將向 {{name}} 中的一個模型傳送測試訊息，可能會消耗 token 或觸發本機伺服器載入模型。要繼續嗎？",
+	testProviderConfirm: "測試 {{name}}？",
+	testProviderConfirmText: "此操作將向 {{name}} 中的一個模型傳送測試訊息，可能會消耗 token 或觸發本機伺服器載入模型。",
 	showAllModels: "顯示其他 {{count}} 個模型\u2026",
 	showFewerModels: "顯示較少模型",
 	accounts: {
@@ -177,7 +177,8 @@ export default {
 		title: "明文舊金鑰",
 		hint: "您的金鑰現已存入資料庫。這些備份檔案仍以未加密方式保存著它們。",
 		delete: "刪除備份",
-		confirm: "刪除備份檔案？此操作無法復原。",
+		confirm: "刪除備份檔案？",
+		confirmText: "此操作無法復原。",
 		deleteFailed: "無法刪除備份。",
 	},
 	page: {

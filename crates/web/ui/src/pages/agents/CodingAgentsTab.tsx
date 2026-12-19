@@ -8,6 +8,7 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, TextAreaField, TextField } from "../../components/forms";
 import { IconButton } from "../../components/ui/IconButton";
+import { confirmAction } from "../../confirm";
 import { formatDateTime } from "../../format";
 import { useTranslation } from "../../i18n";
 import { navigate, sessionPath } from "../../router";
@@ -22,7 +23,7 @@ import {
 	startAgentSession,
 } from "../../stores/external-agents-store";
 import type { ExternalAgentInfo, ExternalSessionSummary } from "../../types";
-import { confirmDialog, Modal, showToast } from "../../ui";
+import { Modal, showToast } from "../../ui";
 
 function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
@@ -205,7 +206,13 @@ function CodingAgentCard({ agent, onResume }: CodingAgentCardProps): VNode {
 
 	async function remove(): Promise<void> {
 		if (!agent.agentId) return;
-		if (!(await confirmDialog(t("coding.removeConfirm", { name: agent.name })))) return;
+		const yes = await confirmAction({
+			title: t("coding.removeConfirm", { name: agent.name }),
+			text: t("coding.removeConfirmText"),
+			confirmLabel: t("coding.remove"),
+			tone: "danger",
+		});
+		if (!yes) return;
 		try {
 			await removeCustomAgent(agent.agentId);
 		} catch (err) {

@@ -123,6 +123,8 @@ export default {
 		noResults: "未找到技能，请尝试其他搜索词。",
 	},
 	extra: {
+		deleteConfirm: '删除技能 "{{name}}"？',
+		deleteConfirmText: "这将删除整个技能目录。",
 		disableAllConfirm: "立即禁用所有第三方技能？",
 		disableAll: "全部禁用",
 		enableAllConfirm_one: "即将启用 {{count}} 个技能，确定吗？",

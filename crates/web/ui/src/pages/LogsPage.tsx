@@ -4,11 +4,11 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { Combobox } from "../components/ui/Combobox";
 import { formatLogTime } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import * as S from "../state";
-import { ComboSelect } from "../ui";
 
 interface LogEntry {
 	ts: string;
@@ -109,15 +109,16 @@ function Toolbar(): VNode {
 
 	return (
 		<div className="logs-toolbar">
-			<div className="logs-level-filter">
-				<ComboSelect
+			<div className="w-36">
+				<Combobox
+					size="sm"
+					aria-label={t("logs:toolbar.level")}
 					options={levelFilterOptions()}
 					value={levelFilter.value}
-					onChange={(value: string) => {
-						levelFilter.value = value;
+					onChange={(level: string) => {
+						levelFilter.value = level;
 					}}
-					placeholder={t("logs:toolbar.allLevels")}
-					searchable={false}
+					emptyLabel={t("logs:toolbar.allLevels")}
 				/>
 			</div>
 			<input

@@ -82,8 +82,9 @@ export default {
 	},
 	testSuccess: "Connection successful.",
 	testFailed: "Connection test failed.",
-	testProviderConfirm:
-		"This will send a test message to one model from {{name}}, which may use tokens or trigger model loading on local servers. Continue?",
+	testProviderConfirm: "Test {{name}}?",
+	testProviderConfirmText:
+		"This will send a test message to one model from {{name}}, which may use tokens or trigger model loading on local servers.",
 	showAllModels: "Show {{count}} more models\u2026",
 	showFewerModels: "Show fewer models",
 	accounts: {
@@ -180,7 +181,8 @@ export default {
 		title: "Old keys in plain text",
 		hint: "Your keys are now in the database. These backup files still hold them unencrypted.",
 		delete: "Delete backup",
-		confirm: "Delete the backup files? This cannot be undone.",
+		confirm: "Delete the backup files?",
+		confirmText: "This cannot be undone.",
 		deleteFailed: "Could not delete the backup.",
 	},
 	page: {

@@ -3,7 +3,7 @@ const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../hel
 
 test.describe("Matrix channel", () => {
 	function matrixModal(page) {
-		return page.locator(".modal-box");
+		return page.getByRole("dialog");
 	}
 
 	test("connect button visible when matrix is offered", async ({ page }) => {

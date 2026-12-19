@@ -200,11 +200,6 @@ export function AddMatrixModal(): VNode {
 		});
 	}
 
-	const defaultPlaceholder =
-		modelsSig.value.length > 0
-			? `(default: ${modelsSig.value[0].displayName || modelsSig.value[0].id})`
-			: "(server default)";
-
 	return (
 		<Modal
 			show={showAddMatrix.value}
@@ -388,8 +383,8 @@ export function AddMatrixModal(): VNode {
 					}}
 				/>
 				<div className="text-xs text-[var(--muted)]">{t("channels:matrix.pinHint")}</div>
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 				<ModelAccountSelect
+					label={t("channels:form.defaultModelLabel")}
 					models={modelsSig.value}
 					model={addModel.value}
 					account={addAccount.value}
@@ -397,7 +392,6 @@ export function AddMatrixModal(): VNode {
 						addModel.value = model;
 						addAccount.value = account;
 					}}
-					placeholder={defaultPlaceholder}
 					accountFieldId="channelAccount"
 				/>
 				<label className="text-xs text-[var(--muted)]">{t("channels:matrix.dmAllowlist")}</label>

@@ -87,7 +87,7 @@ test.describe("Settings > Voice > Gemini", () => {
 		await expect(geminiRow).toContainText("live through the Live API");
 		await geminiRow.getByRole("button", { name: "Configure", exact: true }).click();
 
-		const modal = page.locator(".modal-box").filter({ has: page.getByText("Add Google Gemini", { exact: true }) });
+		const modal = page.getByRole("dialog").filter({ has: page.getByText("Add Google Gemini", { exact: true }) });
 		await expect(modal).toBeVisible();
 		await expect(modal).toContainText("Uses a Google AI Studio key, the same one as the Gemini LLM provider.");
 		const realtimeModel = modal.getByLabel("Realtime model (live transcription)", { exact: true });

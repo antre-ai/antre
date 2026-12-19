@@ -1,13 +1,15 @@
 // ── Crons page (Preact + Signals) ──────────────────────────
 
-import { signal, useSignal } from "@preact/signals";
+import { type Signal, signal, useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { Fragment, render } from "preact";
 import { useEffect } from "preact/hooks";
 import { fetchChannelStatus } from "../channel-utils";
 import { DeletedAccountNotice, ModelAccountSelect } from "../components/AccountSelect";
 import { RichText } from "../components/RichText";
+import { ComboboxField } from "../components/ui/Combobox";
 import { IconButton } from "../components/ui/IconButton";
+import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { formatCompact, formatDateTime, formatNumber } from "../format";
 import * as gon from "../gon";
@@ -16,7 +18,7 @@ import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { connected } from "../signals";
 import { models as modelsSig } from "../stores/model-store";
-import { ComboSelect, ConfirmDialog, Modal, requestConfirm } from "../ui";
+import { Modal } from "../ui";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -264,10 +266,25 @@ function HeartbeatJobStatus({ job }: { job: CronJob | null }): VNode | null {
 	);
 }
 
-function defaultModelPlaceholder(): string {
-	if (!modelsSig.value.length) return "(server default)";
-	const m = modelsSig.value[0] as unknown as { displayName?: string; id: string };
-	return `(default: ${m.displayName || m.id})`;
+interface SandboxImageFieldProps {
+	chosen: Signal<string>;
+	hint?: string;
+}
+
+function SandboxImageField({ chosen, hint }: SandboxImageFieldProps): VNode {
+	return (
+		<ComboboxField
+			label={t("crons:heartbeat.sandboxImageLabel")}
+			hint={hint}
+			options={sandboxImages.value.map((image) => ({ value: image.tag, label: image.tag }))}
+			value={chosen.value}
+			onChange={(tag: string) => {
+				chosen.value = tag;
+			}}
+			emptyLabel={t("crons:heartbeat.sandboxImagePlaceholder")}
+			search={t("crons:heartbeat.sandboxSearchPlaceholder")}
+		/>
+	);
 }
 
 const systemTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -392,14 +409,14 @@ function HeartbeatSection(): VNode {
 			{/* Schedule */}
 			<div style={{ marginTop: "24px", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
 				<h3 className="text-sm font-medium text-[var(--text-strong)] mb-3">{t("crons:heartbeat.scheduleTitle")}</h3>
-				<div className="grid gap-4" style={{ gridTemplateColumns: "1fr 1fr" }}>
+				<div className="grid gap-4 sm:grid-cols-2">
 					<div>
 						<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.intervalLabel")}</label>
 						<input data-hb="every" className="provider-key-input" placeholder="30m" value={cfg.every || "30m"} />
 					</div>
 					<div className="flex flex-col gap-1">
-						<label className="block text-xs text-[var(--muted)]">{t("crons:heartbeat.modelLabel")}</label>
 						<ModelAccountSelect
+							label={t("crons:heartbeat.modelLabel")}
 							models={modelsSig.value}
 							model={heartbeatModel.value}
 							account={chosenHeartbeatAccount()}
@@ -408,7 +425,6 @@ function HeartbeatSection(): VNode {
 								heartbeatModel.value = model;
 								heartbeatAccount.value = account;
 							}}
-							placeholder={defaultModelPlaceholder()}
 							accountFieldId="heartbeatAccount"
 							valueKind="slug"
 						/>
@@ -554,18 +570,7 @@ function HeartbeatSection(): VNode {
 					</label>
 					<span className="text-sm text-[var(--text)]">{t("crons:heartbeat.enableSandbox")}</span>
 				</div>
-				<div>
-					<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:heartbeat.sandboxImageLabel")}</label>
-					<ComboSelect
-						options={sandboxImages.value.map((img) => ({ value: img.tag, label: img.tag }))}
-						value={heartbeatSandboxImage.value}
-						onChange={(v: string) => {
-							heartbeatSandboxImage.value = v;
-						}}
-						placeholder={t("crons:heartbeat.sandboxImagePlaceholder")}
-						searchPlaceholder={t("crons:heartbeat.sandboxSearchPlaceholder")}
-					/>
-				</div>
+				<SandboxImageField chosen={heartbeatSandboxImage} />
 			</div>
 
 			{/* Recent Runs */}
@@ -620,7 +625,11 @@ function CronJobRow({ job }: { job: CronJob }): VNode {
 		});
 	}
 	function onDelete(): void {
-		requestConfirm(t("crons:status.deleteConfirm", { name: job.name })).then((yes) => {
+		confirmAction({
+			title: t("crons:status.deleteConfirm", { name: job.name }),
+			confirmLabel: t("common:actions.delete"),
+			tone: "danger",
+		}).then((yes) => {
 			if (yes)
 				sendRpc("cron.remove", { id: job.id }).then(() => {
 					loadJobs();
@@ -1024,8 +1033,9 @@ function CronModal(): VNode {
 						messageText.value = (e.target as HTMLTextAreaElement).value;
 					}}
 				/>
-				<label className="text-xs text-[var(--muted)]">{t("crons:jobs.modelAgentTurn")}</label>
 				<ModelAccountSelect
+					label={t("crons:jobs.modelAgentTurn")}
+					hint={t("crons:jobs.modelAgentTurnHint")}
 					models={modelsSig.value}
 					model={jobModel.value}
 					account={jobAccount.value}
@@ -1034,10 +1044,8 @@ function CronModal(): VNode {
 						jobModel.value = model;
 						jobAccount.value = account;
 					}}
-					placeholder={defaultModelPlaceholder()}
 					accountFieldId="cronAccount"
 				/>
-				<p className="text-xs text-[var(--muted)] mt-1">{t("crons:jobs.modelAgentTurnHint")}</p>
 
 				{payloadKind.value === "agentTurn" && (
 					<div style={{ marginTop: "12px", borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
@@ -1054,15 +1062,15 @@ function CronModal(): VNode {
 						{deliverToChannel.value && (
 							<>
 								<div className="mt-3">
-									<label className="block text-xs text-[var(--muted)] mb-1">{t("crons:jobs.channelAccount")}</label>
-									<ComboSelect
+									<ComboboxField
+										label={t("crons:jobs.channelAccount")}
 										options={channelAccounts.value.map((c) => ({ value: c.account_id, label: c.name || c.account_id }))}
 										value={deliverChannel.value}
-										onChange={(v: string) => {
-											deliverChannel.value = v;
+										onChange={(account: string) => {
+											deliverChannel.value = account;
 										}}
-										placeholder={t("crons:jobs.selectAccount")}
-										searchPlaceholder={t("crons:search.channels")}
+										emptyLabel={t("crons:jobs.selectAccount")}
+										search={t("crons:search.channels")}
 									/>
 								</div>
 								<div className="mt-3">
@@ -1106,19 +1114,7 @@ function CronModal(): VNode {
 					<option value="sandbox">{t("crons:heartbeat.sandboxTitle")}</option>
 					<option value="host">{t("crons:jobs.host")}</option>
 				</select>
-				<div>
-					<label className="text-xs text-[var(--muted)]">{t("crons:heartbeat.sandboxImageLabel")}</label>
-					<ComboSelect
-						options={sandboxImages.value.map((img) => ({ value: img.tag, label: img.tag }))}
-						value={jobSandboxImage.value}
-						onChange={(v: string) => {
-							jobSandboxImage.value = v;
-						}}
-						placeholder={t("crons:heartbeat.sandboxImagePlaceholder")}
-						searchPlaceholder={t("crons:heartbeat.sandboxSearchPlaceholder")}
-					/>
-					<p className="text-xs text-[var(--muted)] mt-1">{t("crons:jobs.sandboxOnly")}</p>
-				</div>
+				<SandboxImageField chosen={jobSandboxImage} hint={t("crons:jobs.sandboxOnly")} />
 				<label className="text-xs text-[var(--muted)] flex items-center gap-2">
 					<input
 						data-field="deleteAfter"
@@ -1220,7 +1216,6 @@ function CronsPage(): VNode {
 			{activeSection.value === "jobs" && <CronJobsPanel />}
 			{activeSection.value === "heartbeat" && <HeartbeatPanel />}
 			<CronModal />
-			<ConfirmDialog />
 		</div>
 	);
 }

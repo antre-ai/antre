@@ -2,6 +2,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { APP_NAME } from "./branding";
+import { mountHosts } from "./hosts";
 import { init as initI18n, t } from "./i18n";
 import { type DeviceView, guessDevice, parseDeviceKind } from "./pairing/api";
 import { PairThisDevice } from "./pairing/PairThisDevice";
@@ -45,6 +46,7 @@ interface LoginCardProps {
 // ── Init ─────────────────────────────────────────────────────
 
 initTheme();
+mountHosts();
 const i18nReady = initI18n().catch((err: unknown) => {
 	console.warn("[i18n] login init failed", err);
 });

@@ -2,6 +2,7 @@
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
+import { confirmAction } from "../../../confirm";
 import { t } from "../../../i18n";
 import type { ModInfo } from "../../../mods/types";
 import { revokeMod, setEnabled, uninstallMod } from "./api";
@@ -52,6 +53,14 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 		const result = await work();
 		setBusy(false);
 		onChanged(result.error);
+	};
+	const uninstall = async () => {
+		const yes = await confirmAction({
+			title: t("mods:uninstallConfirm", { mod: mod.name }),
+			confirmLabel: t("mods:uninstall"),
+			tone: "danger",
+		});
+		if (yes) await run(() => uninstallMod(mod.id));
 	};
 
 	return (
@@ -163,9 +172,7 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 					type="button"
 					className="an-btn an-btn--sm an-btn--danger"
 					disabled={busy}
-					onClick={() => {
-						if (window.confirm(t("mods:uninstallConfirm", { mod: mod.name }))) void run(() => uninstallMod(mod.id));
-					}}
+					onClick={() => void uninstall()}
 				>
 					{t("mods:uninstall")}
 				</button>

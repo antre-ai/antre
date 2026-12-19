@@ -97,11 +97,11 @@ for (const theme of ["light", "dark"]) {
 			await page.evaluate(() => {
 				const { showToast } = window.__antre_modules.ui;
 				const action = { label: "Undo", onClick: () => undefined };
-				for (const type of ["info", "success", "error"]) {
+				for (const type of ["info", "success", "warning", "error"]) {
 					showToast(`A ${type} notification`, type, { action, durationMs: 60_000 });
 				}
 			});
-			await expect(page.getByRole("status").filter({ hasText: "A error notification" })).toBeVisible();
+			await expect(page.getByRole("alert").filter({ hasText: "A error notification" })).toBeVisible();
 			await expectReadableControls(page, `notifications (${theme})`);
 			expect(pageErrors).toEqual([]);
 		});

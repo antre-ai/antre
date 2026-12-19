@@ -2,8 +2,8 @@
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
+import { confirmAction } from "../../confirm";
 import { t } from "../../i18n";
-import { requestConfirm } from "../../ui";
 import { deleteKeyBackups, keyFiles } from "./accounts";
 import { UnlockVaultLink } from "./UnlockVaultLink";
 
@@ -43,7 +43,13 @@ export function KeyBackups(): VNode | null {
 	if (paths.length === 0) return null;
 
 	async function onDelete(): Promise<void> {
-		if (!(await requestConfirm(t("providers:backups.confirm")))) return;
+		const yes = await confirmAction({
+			title: t("providers:backups.confirm"),
+			text: t("providers:backups.confirmText"),
+			confirmLabel: t("common:actions.delete"),
+			tone: "danger",
+		});
+		if (!yes) return;
 		setBusy(true);
 		setError(await deleteKeyBackups());
 		setBusy(false);

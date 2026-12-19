@@ -41,7 +41,7 @@ async function configureCloudProvider(page, providerName, apiKey) {
 	await configureBtn.click();
 
 	const modal = page
-		.locator(".modal-box")
+		.getByRole("dialog")
 		.filter({ has: page.getByText(providerName, { exact: false }) })
 		.last();
 	await expect(modal).toBeVisible();
@@ -115,7 +115,7 @@ test.describe("Local provider setup instructions", () => {
 		await expect(card).toBeVisible();
 
 		await card.getByRole("button", { name: /configure/i }).click();
-		const modal = page.locator(".modal-box:visible").last();
+		const modal = page.getByRole("dialog");
 		await expect(modal).toContainText("faster-whisper-server", { timeout: 5_000 });
 	});
 
@@ -127,7 +127,7 @@ test.describe("Local provider setup instructions", () => {
 		await expect(card).toBeVisible();
 
 		await card.getByRole("button", { name: /configure/i }).click();
-		const modal = page.locator(".modal-box:visible").last();
+		const modal = page.getByRole("dialog");
 		await expect(modal).toContainText(/vllm serve mistralai\/Voxtral/, {
 			timeout: 5_000,
 		});

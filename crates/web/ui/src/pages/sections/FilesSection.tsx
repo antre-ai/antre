@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { SectionHeading } from "../../components/forms";
 import { RichText } from "../../components/RichText";
 import { IconButton } from "../../components/ui/IconButton";
+import { confirmAction } from "../../confirm";
 import { formatBytes, formatDateTime } from "../../format";
 import { t } from "../../i18n";
 import { targetValue } from "../../typed-events";
@@ -33,23 +34,10 @@ interface SortState {
 	direction: SortDirection;
 }
 
-interface ConfirmationState {
-	title: string;
-	message: string;
-	confirmLabel: string;
-	danger: boolean;
-	resolve: (confirmed: boolean) => void;
-}
-
 type EditorState =
 	| { kind: "new-folder"; value: string }
 	| { kind: "rename"; entry: FileEntry; value: string }
 	| { kind: "move"; entry: FileEntry; destination: string; browsePath: string };
-
-interface ConfirmationDialogProps {
-	state: ConfirmationState;
-	onClose: (confirmed: boolean) => void;
-}
 
 interface SaveFileHandle {
 	createWritable(): Promise<WritableStream<Uint8Array>>;
@@ -171,42 +159,6 @@ function breadcrumbParts(path: string): Array<{ label: string; path: string }> {
 	return parts.map((label, index) => ({ label, path: parts.slice(0, index + 1).join("/") }));
 }
 
-function ConfirmationDialog({ state, onClose }: ConfirmationDialogProps): VNode {
-	const confirmRef = useRef<HTMLButtonElement>(null);
-	useEffect(() => confirmRef.current?.focus(), []);
-	return (
-		<div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4" role="presentation">
-			<div
-				className="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl"
-				role="alertdialog"
-				aria-modal="true"
-				aria-labelledby="files-confirm-title"
-				aria-describedby="files-confirm-message"
-			>
-				<h3 id="files-confirm-title" className="text-base font-semibold text-[var(--text-strong)]">
-					{state.title}
-				</h3>
-				<p id="files-confirm-message" className="mt-2 text-sm text-[var(--text)]">
-					{state.message}
-				</p>
-				<div className="mt-5 flex justify-end gap-2">
-					<button type="button" className="provider-btn provider-btn-secondary" onClick={() => onClose(false)}>
-						{t("settings:devices.cancel")}
-					</button>
-					<button
-						ref={confirmRef}
-						type="button"
-						className={`provider-btn ${state.danger ? "provider-btn-danger" : ""}`}
-						onClick={() => onClose(true)}
-					>
-						{state.confirmLabel}
-					</button>
-				</div>
-			</div>
-		</div>
-	);
-}
-
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: The three small editor modes intentionally share one accessible dialog shell.
 function EditorDialog({
 	state,
@@ -239,7 +191,7 @@ function EditorDialog({
 	}
 
 	return (
-		<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="presentation">
+		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation">
 			<div
 				className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl"
 				role="dialog"
@@ -367,7 +319,6 @@ export function FilesSection(): VNode {
 	const [sort, setSort] = useState<SortState>({ key: "name", direction: "ascending" });
 	const [refreshVersion, setRefreshVersion] = useState(0);
 	const [dragging, setDragging] = useState(false);
-	const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
 	const [editor, setEditor] = useState<EditorState | null>(null);
 	const [browseFolders, setBrowseFolders] = useState<FileEntry[]>([]);
 	const [browseLoading, setBrowseLoading] = useState(false);
@@ -377,15 +328,12 @@ export function FilesSection(): VNode {
 	const dragDepth = useRef(0);
 	const uploadActive = useRef(false);
 	const uploadController = useRef<AbortController | null>(null);
-	const confirmationQueue = useRef<ConfirmationState[]>([]);
 
 	useEffect(() => {
 		folderInputRef.current?.setAttribute("webkitdirectory", "");
 		folderInputRef.current?.setAttribute("directory", "");
 		return () => {
 			uploadController.current?.abort();
-			for (const pending of confirmationQueue.current) pending.resolve(false);
-			confirmationQueue.current = [];
 		};
 	}, []);
 
@@ -433,25 +381,6 @@ export function FilesSection(): VNode {
 
 	function refresh(): void {
 		setRefreshVersion((version) => version + 1);
-	}
-
-	function requestConfirmation(title: string, message: string, confirmLabel: string, danger = false): Promise<boolean> {
-		return new Promise((resolve) => {
-			const pending = { title, message, confirmLabel, danger, resolve };
-			setConfirmation((current) => {
-				if (!current) return pending;
-				confirmationQueue.current.push(pending);
-				return current;
-			});
-		});
-	}
-
-	function closeConfirmation(confirmed: boolean): void {
-		setConfirmation((current) => {
-			if (!current) return null;
-			current.resolve(confirmed);
-			return confirmationQueue.current.shift() ?? null;
-		});
 	}
 
 	function setSortKey(key: SortKey): void {
@@ -504,11 +433,11 @@ export function FilesSection(): VNode {
 					);
 					continue;
 				}
-				const overwrite = await requestConfirmation(
-					t("settings:files.replaceFileTitle"),
-					t("settings:files.replaceFileMessage", { name: result.item.relativePath }),
-					t("settings:files.overwrite"),
-				);
+				const overwrite = await confirmAction({
+					title: t("settings:files.replaceFileTitle"),
+					text: t("settings:files.replaceFileMessage", { name: result.item.relativePath }),
+					confirmLabel: t("settings:files.overwrite"),
+				});
 				if (!overwrite) continue;
 				try {
 					await uploadFile(joinPath(destination, result.item.relativePath), result.item.file, true, controller.signal);
@@ -560,12 +489,11 @@ export function FilesSection(): VNode {
 					if (editor.entry.kind !== "file") {
 						throw new Error(t("settings:files.folderExists"));
 					}
-					const overwrite = await requestConfirmation(
-						t("settings:files.replaceItemTitle"),
-						t("settings:files.replaceItemMessage", { name: destination }),
-						t("settings:files.replace"),
-						false,
-					);
+					const overwrite = await confirmAction({
+						title: t("settings:files.replaceItemTitle"),
+						text: t("settings:files.replaceItemMessage", { name: destination }),
+						confirmLabel: t("settings:files.replace"),
+					});
 					if (!overwrite) return;
 					await moveEntry(editor.entry.path, destination, true);
 				}
@@ -583,12 +511,12 @@ export function FilesSection(): VNode {
 	}
 
 	async function removeEntry(entry: FileEntry): Promise<void> {
-		const confirmed = await requestConfirmation(
-			t("settings:files.deleteTitle", { name: entry.name }),
-			t("settings:files.deleteMessage", { name: entry.name }),
-			t("settings:files.delete"),
-			true,
-		);
+		const confirmed = await confirmAction({
+			title: t("settings:files.deleteTitle", { name: entry.name }),
+			text: t("settings:files.deleteMessage", { name: entry.name }),
+			confirmLabel: t("settings:files.delete"),
+			tone: "danger",
+		});
 		if (!confirmed) return;
 		setError(null);
 		try {
@@ -598,12 +526,12 @@ export function FilesSection(): VNode {
 				setError(errorMessage(requestError, t("settings:files.deleteNamedFailed", { name: entry.name })));
 				return;
 			}
-			const recursive = await requestConfirmation(
-				t("settings:files.deleteFolderTitle"),
-				t("settings:files.deleteFolderMessage", { name: entry.name }),
-				t("settings:files.deleteAll"),
-				true,
-			);
+			const recursive = await confirmAction({
+				title: t("settings:files.deleteFolderTitle"),
+				text: t("settings:files.deleteFolderMessage", { name: entry.name }),
+				confirmLabel: t("settings:files.deleteAll"),
+				tone: "danger",
+			});
 			if (!recursive) return;
 			try {
 				await deleteEntry(entry.path, true);
@@ -939,7 +867,6 @@ export function FilesSection(): VNode {
 					onSubmit={() => void submitEditor()}
 				/>
 			) : null}
-			{confirmation ? <ConfirmationDialog state={confirmation} onClose={closeConfirmation} /> : null}
 		</div>
 	);
 }

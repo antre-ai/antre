@@ -4,10 +4,11 @@ import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { Badge, EmptyState, Loading } from "../../../components/forms";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
+import { confirmAction } from "../../../confirm";
 import { formatDateTime } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import { type LedgerView, learningApi, learningRevision, targetLabel } from "../../../stores/learning-store";
-import { requestConfirm, showToast } from "../../../ui";
+import { showToast } from "../../../ui";
 import { DiffView, LearningPane } from "./LearningPane";
 
 interface HistoryTabProps {
@@ -53,9 +54,11 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 	const selected = items?.find((view) => view.entry.id === selectedId) ?? null;
 
 	const rollback = async (view: LedgerView) => {
-		const yes = await requestConfirm(t("history.confirmRollback", { target: targetLabel(view.entry.target) }), {
+		const yes = await confirmAction({
+			title: t("history.confirmRollback", { target: targetLabel(view.entry.target) }),
+			text: t("history.confirmRollbackText"),
 			confirmLabel: t("history.rollback"),
-			danger: true,
+			tone: "danger",
 		});
 		if (!yes) return;
 		setBusy(true);

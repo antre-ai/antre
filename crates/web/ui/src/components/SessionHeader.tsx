@@ -6,6 +6,7 @@
 import type { VNode } from "preact";
 import { createPortal } from "preact/compat";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import * as gon from "../gon";
 import { agentDisplayName, parseAgentsListPayload, sendRpc } from "../helpers";
@@ -22,9 +23,11 @@ import {
 } from "../sessions";
 import { sessionDisplayName } from "../sessions/session-label";
 import { saveSessionAsMarkdown } from "../sessions/session-markdown";
+import { shareLinkDialog, shareVisibilityDialog } from "../share-dialogs";
 import { sessionStore } from "../stores/session-store";
-import { ComboSelect, confirmDialog, shareLinkDialog, shareVisibilityDialog, showToast } from "../ui";
+import { showToast } from "../ui";
 import { type AgentOption, SessionAgent } from "./SessionAgent";
+import { Combobox } from "./ui/Combobox";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
 
 // ── Types ────────────────────────────────────────────────────
@@ -257,7 +260,11 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 				const err = res?.error?.message || (typeof res?.error === "string" ? String(res.error) : "") || "";
 				if (res && !res.ok && typeof err === "string" && err.indexOf("uncommitted changes") !== -1) {
 					fetchSessions();
-					confirmDialog(sessionT("header.deleteWorktreeConfirm")).then((yes) => {
+					confirmAction({
+						title: sessionT("header.deleteWorktreeConfirm"),
+						confirmLabel: t("common:actions.delete"),
+						tone: "danger",
+					}).then((yes) => {
 						if (!yes) return;
 						runDelete(true);
 					});
@@ -274,7 +281,11 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		};
 		const isUnmodifiedFork = currentSession && currentSession.forkPoint != null && msgCount <= currentSession.forkPoint;
 		if (msgCount > 0 && !isUnmodifiedFork) {
-			confirmDialog(sessionT("header.deleteConfirm")).then((yes) => {
+			confirmAction({
+				title: sessionT("header.deleteConfirm"),
+				confirmLabel: t("common:actions.delete"),
+				tone: "danger",
+			}).then((yes) => {
 				if (yes) runDelete(false);
 			});
 		} else {
@@ -578,14 +589,13 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 				? createPortal(
 						<div className="flex items-center gap-2">
 							{shouldShowNodePicker && (
-								<ComboSelect
+								<Combobox
+									chip="default"
+									icon="server"
+									aria-label={sessionT("header.sessionNode")}
 									options={nodeSelectOptions}
 									value={currentNodeId}
 									onChange={onNodeChange}
-									placeholder={sessionT("header.sessionNode")}
-									searchable={false}
-									allowEmpty={false}
-									fullWidth={false}
 									disabled={switchingNode}
 								/>
 							)}

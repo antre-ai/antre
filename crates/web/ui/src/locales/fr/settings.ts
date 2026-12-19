@@ -523,7 +523,8 @@ export default {
 		signedIn: "Connecté le",
 		lastSeen: "vu le",
 		revoke: "Déconnecter",
-		revokeConfirm: "Déconnecter {{name}} ? Il lui faudra un nouveau code ou le mot de passe pour revenir.",
+		revokeConfirm: "Déconnecter {{name}} ?",
+		revokeConfirmText: "Il lui faudra un nouveau code ou le mot de passe pour revenir.",
 		revokeCurrentConfirm: "Déconnecter cet appareil ?",
 		kind: {
 			desktop: "Bureau",
@@ -588,6 +589,8 @@ export default {
 	networkAudit: {
 		approved: "Approuvé",
 		timeout: "Délai dépassé",
+		protocol: "Protocole",
+		action: "Action",
 		allProtocols: "Tous les protocoles",
 		allActions: "Toutes les actions",
 		filterDomain: "Filtrer par domaine…",
@@ -957,7 +960,8 @@ export default {
 		approveFailed: "Échec de l’approbation",
 		rejected: "Appairage refusé",
 		rejectFailed: "Échec du refus",
-		revokeConfirm: "Révoquer l’appareil « {{id}} » ? Il sera déconnecté et son jeton invalidé.",
+		revokeConfirm: "Révoquer l’appareil « {{id}} » ?",
+		revokeConfirmText: "Il sera déconnecté et son jeton invalidé.",
 		revoked: "Jeton d’appareil révoqué",
 		revokeFailed: "Échec de la révocation",
 		pairedDevices: "Appareils appairés",
@@ -1038,8 +1042,9 @@ export default {
 		enable: "Activer le webhook",
 		deliveries: "Livraisons",
 		edit: "Modifier",
-		deleteConfirm:
-			"Supprimer le webhook « {{name}} » ? Tous les enregistrements de livraison seront supprimés. Les sessions de chat créées par les livraisons sont conservées.",
+		deleteConfirm: "Supprimer le webhook « {{name}} » ?",
+		deleteConfirmText:
+			"Tous les enregistrements de livraison seront supprimés. Les sessions de chat créées par les livraisons sont conservées.",
 		webhook: "Webhook",
 		deliveriesTitle: "{{name}} — livraisons",
 		noDeliveries: "Aucune livraison pour l’instant.",
@@ -1085,8 +1090,6 @@ export default {
 		promptSuffixPlaceholder: "Instructions supplémentaires pour l’agent lors du traitement de ce webhook…",
 		createBtn: "Créer",
 		namePlaceholder: "ex. Revue de PR GitHub",
-		serverDefault: "(défaut du serveur)",
-		defaultModel: "(par défaut : {{model}})",
 	},
 	importer: {
 		openclawTitle: "Import OpenClaw",

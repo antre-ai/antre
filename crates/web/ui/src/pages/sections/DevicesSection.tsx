@@ -3,11 +3,11 @@
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge, EmptyState, ListItem, Loading } from "../../components/forms";
+import { confirmAction } from "../../confirm";
 import { useTranslation } from "../../i18n";
 import { ApproveDevice } from "../../pairing/ApproveDevice";
 import { type DeviceSession, pairingApi } from "../../pairing/api";
 import { ConnectDevice } from "../../pairing/ConnectDevice";
-import { ConfirmDialog, requestConfirm } from "../../ui";
 
 const LIST_REFRESH_MS = 5000;
 
@@ -41,8 +41,12 @@ export function DevicesSection(): VNode {
 
 	function revoke(device: DeviceSession): void {
 		const name = device.device_name || t("devices.unnamed");
-		const message = device.current ? t("devices.revokeCurrentConfirm") : t("devices.revokeConfirm", { name });
-		requestConfirm(message, { confirmLabel: t("devices.revoke"), danger: true }).then((yes) => {
+		confirmAction({
+			title: device.current ? t("devices.revokeCurrentConfirm") : t("devices.revokeConfirm", { name }),
+			text: device.current ? undefined : t("devices.revokeConfirmText"),
+			confirmLabel: t("devices.revoke"),
+			tone: "danger",
+		}).then((yes) => {
 			if (!yes) return;
 			pairingApi
 				.revokeDevice(device.id)
@@ -109,7 +113,6 @@ export function DevicesSection(): VNode {
 				) : null}
 				{error ? <p className="text-xs text-[var(--error)]">{error}</p> : null}
 			</div>
-			<ConfirmDialog />
 		</div>
 	);
 }

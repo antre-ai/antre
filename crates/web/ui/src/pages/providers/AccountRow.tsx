@@ -4,9 +4,9 @@ import type { VNode } from "preact";
 import { accountLabel, currentStatus, runningLimits } from "../../account-choices";
 import { keyHintText, limitText, originText } from "../../account-format";
 import { IconButton } from "../../components/ui/IconButton";
+import { confirmAction } from "../../confirm";
 import { t } from "../../i18n";
 import type { AccountStatus, ProviderAccount } from "../../types/account";
-import { requestConfirm } from "../../ui";
 import { movedAccounts, removeAccount, reorderAccounts, setAccountEnabled, startAccountLogin } from "./accounts";
 import { UnlockVaultLink } from "./UnlockVaultLink";
 
@@ -96,7 +96,11 @@ function AccountActions({ provider, account, accounts, onEdit }: AccountRowProps
 	const toggle = t(account.enabled ? "providers:accounts.disable" : "providers:accounts.enable", { name });
 
 	function onRemove(): void {
-		void requestConfirm(t("providers:accounts.removeConfirm", { name })).then((yes) => {
+		void confirmAction({
+			title: t("providers:accounts.removeConfirm", { name }),
+			confirmLabel: t("common:actions.remove"),
+			tone: "danger",
+		}).then((yes) => {
 			if (yes) void removeAccount(provider, account.id);
 		});
 	}

@@ -255,11 +255,6 @@ export function EditChannelModal(): VNode | null {
 		});
 	}
 
-	const defaultPlaceholder =
-		modelsSig.value.length > 0
-			? `(default: ${modelsSig.value[0].displayName || modelsSig.value[0].id})`
-			: "(server default)";
-
 	return (
 		<Modal
 			show={true}
@@ -727,8 +722,8 @@ export function EditChannelModal(): VNode | null {
 						</select>
 					</>
 				)}
-				<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 				<ModelAccountSelect
+					label={t("channels:form.defaultModelLabel")}
 					models={modelsSig.value}
 					model={editModel.value}
 					account={editAccount.value}
@@ -736,7 +731,6 @@ export function EditChannelModal(): VNode | null {
 						editModel.value = model;
 						editAccount.value = account;
 					}}
-					placeholder={defaultPlaceholder}
 					accountFieldId="channelAccount"
 				/>
 				<label className="text-xs text-[var(--muted)]">{t("channels:edit.agent")}</label>

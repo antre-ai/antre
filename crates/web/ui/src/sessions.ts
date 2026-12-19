@@ -1,5 +1,6 @@
 // ── Sessions: list, switch, status helpers ──────────────────
 
+import { confirmAction } from "./confirm";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 import { currentPrefix, navigate, sessionPath } from "./router";
@@ -10,7 +11,6 @@ import { clearSessionHistory } from "./stores/session-history-cache";
 import { markSessionRunStateChanged, type Session, sessionStore } from "./stores/session-store";
 import type { SessionMeta } from "./types";
 import type { QuotaWaitInfo } from "./types/session";
-import { confirmDialog } from "./ui";
 
 // ── Re-exports from sub-modules ──────────────────────────────
 
@@ -541,7 +541,12 @@ export function clearAllSessions(): Promise<{ ok: boolean; skipped?: boolean; ca
 	if (count === 0) {
 		return Promise.resolve({ ok: true, skipped: true });
 	}
-	return confirmDialog(t("sessions:list.bulkDeleteConfirm", { count })).then((yes) => {
+	return confirmAction({
+		title: t("sessions:list.bulkDeleteConfirm", { count }),
+		text: t("sessions:list.bulkDeleteConfirmText"),
+		confirmLabel: t("common:actions.delete"),
+		tone: "danger",
+	}).then((yes) => {
 		if (!yes) return { ok: false, cancelled: true };
 		return sendRpc("sessions.clear_all", {}).then((res) => {
 			if (!res?.ok) return res;

@@ -6,10 +6,11 @@ import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { RichText } from "../components/RichText";
 import { IconButton } from "../components/ui/IconButton";
+import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { ConfirmDialog, requestConfirm } from "../ui";
+import { showToast } from "../ui";
 import { ApprovalPolicy, policyLabel } from "./mcp/ApprovalPolicy";
 
 // ── Types ────────────────────────────────────────────────────
@@ -43,11 +44,6 @@ interface McpTool {
 	description?: string;
 	annotations?: { readOnlyHint?: boolean };
 }
-interface ToastItem {
-	id: number;
-	message: string;
-	type: string;
-}
 interface FeaturedServer {
 	name: string;
 	repo?: string;
@@ -69,16 +65,6 @@ const configLoading = signal(false);
 const configSaving = signal(false);
 const requestTimeoutSecs = signal("30");
 const configDirty = signal(false);
-const toasts = signal<ToastItem[]>([]);
-let toastId = 0;
-
-function showToast(message: string, type: string): void {
-	const id = ++toastId;
-	toasts.value = [...toasts.value, { id, message, type }];
-	setTimeout(() => {
-		toasts.value = toasts.value.filter((toast) => toast.id !== id);
-	}, 4000);
-}
 
 async function refreshServers(): Promise<void> {
 	loading.value = true;
@@ -282,24 +268,6 @@ function featuredServers(): FeaturedServer[] {
 }
 
 // ── Components ──────────────────────────────────────────────
-
-function Toasts(): VNode {
-	return (
-		<div className="skills-toast-container">
-			{toasts.value.map((toast) => {
-				const cls = toast.type === "error" ? "bg-state-error text-ground" : "bg-lake text-on-lake";
-				return (
-					<div
-						key={toast.id}
-						className={`pointer-events-auto max-w-[420px] px-4 py-2.5 rounded-md text-xs font-medium shadow-lg ${cls}`}
-					>
-						{toast.message}
-					</div>
-				);
-			})}
-		</div>
-	);
-}
 
 function StatusBadge({ state }: { state?: string }): VNode {
 	const colors: Record<string, string> = {
@@ -808,7 +776,12 @@ function ServerCard({ server }: { server: McpServer }): VNode {
 	}
 	function remove(e: Event): void {
 		e.stopPropagation();
-		requestConfirm(t("mcp:removeConfirm", { name: server.name })).then((yes) => {
+		confirmAction({
+			title: t("mcp:removeConfirm", { name: server.name }),
+			text: t("mcp:removeConfirmText", { name: server.name }),
+			confirmLabel: t("common:actions.remove"),
+			tone: "danger",
+		}).then((yes) => {
 			if (!yes) return;
 			sendRpc("mcp.remove", { name: server.name }).then(() => {
 				showToast(t("mcp:removed", { name: server.name }), "success");
@@ -1246,14 +1219,7 @@ let _mcpContainer: HTMLElement | null = null;
 export function initMcp(container: HTMLElement): void {
 	_mcpContainer = container;
 	container.style.cssText = "flex-direction:column;padding:0;overflow:hidden;";
-	render(
-		<>
-			<McpPageComponent />
-			<Toasts />
-			<ConfirmDialog />
-		</>,
-		container,
-	);
+	render(<McpPageComponent />, container);
 }
 
 export function teardownMcp(): void {

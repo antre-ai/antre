@@ -6,9 +6,10 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
+import { confirmAction } from "../../../../confirm";
 import { useTranslation } from "../../../../i18n";
 import { targetValue } from "../../../../typed-events";
-import { confirmDialog, showToast } from "../../../../ui";
+import { showToast } from "../../../../ui";
 import {
 	type Change,
 	canPush,
@@ -59,8 +60,13 @@ function FileList({ sessionKey, files, staged, selected, onSelect }: FileListPro
 	const move = (paths: string[]) =>
 		void stagePaths(sessionKey, paths, staged).catch((reason: Error) => showToast(reason.message, "error"));
 	const discard = async (file: GitFile) => {
-		const message = t(file.untracked ? "discardNewConfirm" : "discardConfirm", { path: file.path });
-		if (!(await confirmDialog(message, t("discard")))) return;
+		const yes = await confirmAction({
+			title: t(file.untracked ? "discardNewConfirm" : "discardConfirm", { path: file.path }),
+			text: t(file.untracked ? "discardNewConfirmText" : "discardConfirmText"),
+			confirmLabel: t("discard"),
+			tone: "danger",
+		});
+		if (!yes) return;
 		try {
 			await discardPaths(sessionKey, [file.path]);
 			showToast(t("discarded", { path: file.path }), "success");
@@ -225,7 +231,15 @@ function BranchBar({ sessionKey, repo }: { sessionKey: string; repo: GitRepo }) 
 
 	const doPush = () =>
 		run(async () => {
-			if (force && !(await confirmDialog(t("confirmForcePush", { branch: repo.branch }), t("forcePush")))) return;
+			if (force) {
+				const yes = await confirmAction({
+					title: t("confirmForcePush", { branch: repo.branch }),
+					text: t("confirmForcePushText", { branch: repo.branch }),
+					confirmLabel: t("forcePush"),
+					tone: "danger",
+				});
+				if (!yes) return;
+			}
 			const done = await push(sessionKey, force);
 			showToast(t("pushed", { branch: done.branch }), "success");
 		});
@@ -240,11 +254,19 @@ function BranchBar({ sessionKey, repo }: { sessionKey: string; repo: GitRepo }) 
 	const doRemove = (deleteBranch: boolean) =>
 		run(async () => {
 			const dirty = repo.files.some((file) => !file.untracked);
-			const message = deleteBranch
-				? t("confirmDiscardWorktree", { branch: repo.branch })
-				: t("confirmArchiveWorktree", { branch: repo.branch });
-			const label = deleteBranch ? t("discardLabel") : t("removeLabel");
-			if (!(await confirmDialog(dirty ? `${message}\n\n${t("dirtyWarning")}` : message, label))) return;
+			const action = deleteBranch ? "confirmDiscardWorktree" : "confirmArchiveWorktree";
+			const yes = await confirmAction({
+				title: t(action, { branch: repo.branch }),
+				text: (
+					<>
+						<p>{t(`${action}Text`, { branch: repo.branch })}</p>
+						{dirty ? <p>{t("dirtyWarning")}</p> : null}
+					</>
+				),
+				confirmLabel: t(deleteBranch ? "discardLabel" : "removeLabel"),
+				tone: "danger",
+			});
+			if (!yes) return;
 			await removeWorktree(sessionKey, deleteBranch, dirty);
 			showToast(deleteBranch ? t("worktreeDiscarded") : t("worktreeArchived"), "success");
 		});

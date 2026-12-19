@@ -184,14 +184,40 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 | Component | When |
 |-----------|------|
 | `Notice` | Stays in the page until its cause is gone: an error to fix, a warning. `actions` fix it, `details` folds the raw error. `compact` is one line. `live="alert"` interrupts the screen reader; for news that can wait, put the notice in a wrapper with `aria-live="polite"` that is always in the page |
-| `Toast` in `ToastRegion` | The outcome of something the user just did, when the page does not show it. Never the only trace of an error. The region is mounted with the page, even empty, or the first toast is not read out |
+| `Toast` | The outcome of something the user just did, when the page does not show it. Never the only trace of an error. A page calls `showToast` (`ui.tsx`) and draws nothing, see below |
 | `EmptyState` | Nothing yet: what would be here, and the button that adds the first one |
 | `Loading`, `Spinner`, `Progress` | Waiting. `Progress` as soon as the end is known |
 | `Dialog` | A task that leaves the page in place. Names the task, ends with its verb |
-| `ConfirmDialog` | Before what cannot be undone. Asks with the name of the thing, says what is lost, repeats the verb: "Delete the key". Prefer an "Undo" toast when it can be undone |
+| `ConfirmDialog` | Before what cannot be undone. Asks with the name of the thing, says what is lost, repeats the verb: "Delete the key". Prefer an "Undo" toast when it can be undone. A page calls `confirmAction` (`confirm.tsx`) and draws nothing, see below |
 | Menu: `MenuButton`, `contextMenuTrigger` | Actions on one thing. The right click always has a button that does the same |
 | `Popover` | A small panel that hangs from a control, when it is neither a menu nor a list of options. A sheet on phones |
 | Tooltip: the `label` or `title` of a button | The name of an icon button. Never the only place for an information |
+
+### Questions and toasts
+
+Each entry (app, login, onboarding) calls `mountHosts()` (`hosts.tsx`) once: it
+draws the questions, the toasts and the right-click menus of every page. A page
+only asks:
+
+```tsx
+const yes = await confirmAction({
+	title: t("keys.deleteTitle", { name }), // Delete the key "ci-runner"?
+	text: t("keys.deleteText"), // The scripts that use it stop working.
+	confirmLabel: t("keys.delete"), // Delete the key
+	tone: "danger",
+});
+if (!yes) return;
+
+showToast(t("keys.deleted"), "success", { action: { label: t("keys.undo"), onClick: restore } });
+```
+
+- `confirmAction` gives `null` when the answer is no: Cancel, Escape, a click
+  outside, or going back to another page. With a second way (`alternative`), it
+  gives `"confirm"` or `"alternative"`.
+- `showToast` takes `info`, `success`, `warning` or `error`. A toast waits while it
+  is pointed at or focused. An error stays longer and interrupts a screen reader.
+- A page that keeps something at the bottom of the window sets `--toast-inset` on
+  the root element, as the chat does for its composer.
 
 ## Phone and touch
 

@@ -82,8 +82,9 @@ export default {
 	},
 	testSuccess: "Connexion r\u00e9ussie.",
 	testFailed: "Le test de connexion a \u00e9chou\u00e9.",
-	testProviderConfirm:
-		"Ceci enverra un message de test \u00e0 un mod\u00e8le de {{name}}, ce qui peut consommer des tokens ou d\u00e9clencher le chargement d\u2019un mod\u00e8le sur les serveurs locaux. Continuer\u00a0?",
+	testProviderConfirm: "Tester {{name}} ?",
+	testProviderConfirmText:
+		"Ceci enverra un message de test à un modèle de {{name}}, ce qui peut consommer des tokens ou déclencher le chargement d’un modèle sur les serveurs locaux.",
 	showAllModels: "Afficher {{count}} mod\u00e8les suppl\u00e9mentaires\u2026",
 	showFewerModels: "Afficher moins de mod\u00e8les",
 	accounts: {
@@ -181,7 +182,8 @@ export default {
 		title: "Anciennes clés en clair",
 		hint: "Vos clés sont maintenant dans la base de données. Ces fichiers de sauvegarde les contiennent encore sans chiffrement.",
 		delete: "Supprimer la sauvegarde",
-		confirm: "Supprimer les fichiers de sauvegarde ? Cette action est définitive.",
+		confirm: "Supprimer les fichiers de sauvegarde ?",
+		confirmText: "Cette action est définitive.",
 		deleteFailed: "Impossible de supprimer la sauvegarde.",
 	},
 	page: {

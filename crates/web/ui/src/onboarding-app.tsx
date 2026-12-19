@@ -1,3 +1,4 @@
+import { mountHosts } from "./hosts";
 import { init as initI18n, t } from "./i18n";
 import { captureLaunchSetupCode } from "./onboarding/launch-setup-code";
 import * as S from "./state";
@@ -10,6 +11,7 @@ window.__antre_state = S;
 captureLaunchSetupCode();
 initTheme();
 injectMarkdownStyles();
+mountHosts();
 const i18nReady = initI18n().catch((err: unknown) => {
 	console.warn("[i18n] onboarding init failed", err);
 });

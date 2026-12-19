@@ -1,8 +1,7 @@
 // ── Command Palette ──────────────────────────────────────────
 //
 // Cmd+K / Ctrl+K overlay for quick navigation, actions, and
-// session search. Rendered as a signal-driven Preact component
-// inside GlobalDialogs.
+// session search. Mounted once by app.tsx.
 
 import type { VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";

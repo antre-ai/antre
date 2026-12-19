@@ -182,11 +182,6 @@ export function AddWhatsAppModal(): VNode {
 		loadChannels();
 	}
 
-	const defaultPlaceholder =
-		modelsSig.value.length > 0
-			? `(default: ${modelsSig.value[0].displayName || modelsSig.value[0].id})`
-			: "(server default)";
-
 	return (
 		<Modal show={showAddWhatsApp.value} onClose={onClose} title={t("channels:page.connectWhatsApp")}>
 			<div className="channel-form">
@@ -234,8 +229,8 @@ export function AddWhatsAppModal(): VNode {
 							<option value="allowlist">{t("channels:form.dmPolicyAllowlist")}</option>
 							<option value="disabled">{t("channels:form.dmPolicyDisabled")}</option>
 						</select>
-						<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 						<ModelAccountSelect
+							label={t("channels:form.defaultModelLabel")}
 							models={modelsSig.value}
 							model={addModel.value}
 							account={addAccount.value}
@@ -243,7 +238,6 @@ export function AddWhatsAppModal(): VNode {
 								addModel.value = model;
 								addAccount.value = account;
 							}}
-							placeholder={defaultPlaceholder}
 							accountFieldId="channelAccount"
 						/>
 						<label className="text-xs text-[var(--muted)]">{t("channels:form.dmAllowlistLabel")}</label>

@@ -2,6 +2,7 @@
 
 export default {
 	toolbar: {
+		level: "Niveau",
 		allLevels: "Tous les niveaux",
 		filterTarget: "Filtrer par cible…",
 		pause: "Pause",

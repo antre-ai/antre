@@ -160,11 +160,6 @@ interface SharedChannelFieldsProps {
 }
 
 export function SharedChannelFields({ addModel, addAccount, allowlistItems }: SharedChannelFieldsProps): VNode {
-	const defaultPlaceholder =
-		modelsSig.value.length > 0
-			? `(default: ${modelsSig.value[0].displayName || modelsSig.value[0].id})`
-			: "(server default)";
-
 	return (
 		<>
 			<label className="text-xs text-[var(--muted)]">{t("channels:form.dmPolicyLabel")}</label>
@@ -179,8 +174,8 @@ export function SharedChannelFields({ addModel, addAccount, allowlistItems }: Sh
 				<option value="always">{t("channels:form.mentionModeAlways")}</option>
 				<option value="none">{t("channels:form.mentionModeNone")}</option>
 			</select>
-			<label className="text-xs text-[var(--muted)]">{t("channels:form.defaultModelLabel")}</label>
 			<ModelAccountSelect
+				label={t("channels:form.defaultModelLabel")}
 				models={modelsSig.value}
 				model={addModel.value}
 				account={addAccount.value}
@@ -188,7 +183,6 @@ export function SharedChannelFields({ addModel, addAccount, allowlistItems }: Sh
 					addModel.value = model;
 					addAccount.value = account;
 				}}
-				placeholder={defaultPlaceholder}
 				accountFieldId="channelAccount"
 			/>
 			<label className="text-xs text-[var(--muted)]">{t("channels:form.dmAllowlistLabel")}</label>

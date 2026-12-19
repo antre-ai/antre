@@ -157,7 +157,7 @@ test.describe("Device pairing", () => {
 		await expectPageContentMounted(owner.page);
 		const row = owner.page.locator(".provider-item", { hasText: phone });
 		await row.getByRole("button", { name: "Sign out", exact: true }).click();
-		await owner.page.locator(".modal-box").getByRole("button", { name: "Sign out", exact: true }).click();
+		await owner.page.getByRole("alertdialog").getByRole("button", { name: "Sign out", exact: true }).click();
 		await expect(row).toHaveCount(0);
 
 		await expect.poll(() => new URL(device.page.url()).pathname, { timeout: 15_000 }).toBe("/login");

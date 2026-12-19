@@ -5,13 +5,14 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
 import { RichText } from "../components/RichText";
+import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { formatBytes, formatPercent } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
-import { ConfirmDialog, copyToClipboard, requestConfirm } from "../ui";
+import { copyToClipboard, showToast } from "../ui";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -88,12 +89,6 @@ interface DoctorTestResult {
 	stderr?: string;
 }
 
-interface ToastItem {
-	id: number;
-	message: string;
-	type: string;
-}
-
 // ── Signals ─────────────────────────────────────────────────
 const nodes = signal<NodeInfo[]>([]);
 const pendingPairs = signal<PendingPair[]>([]);
@@ -102,8 +97,6 @@ const pairingEnabled = signal(false);
 const pairingStatusLoading = signal(false);
 const loading = signal(false);
 const activeTab = signal<"connected" | "paired" | "pending">("connected");
-const toasts = signal<ToastItem[]>([]);
-let toastId = 0;
 const doctor = signal<DoctorSnapshot | null>(null);
 const doctorLoading = signal(false);
 const doctorError = signal("");
@@ -138,14 +131,6 @@ function gatewayWsUrl(): string {
 	const host = location.hostname;
 	const port = location.port;
 	return `${proto}//${host}${port ? `:${port}` : ""}/ws`;
-}
-
-function showToast(message: string, type: string): void {
-	const id = ++toastId;
-	toasts.value = toasts.value.concat([{ id, message, type }]);
-	setTimeout(() => {
-		toasts.value = toasts.value.filter((toast) => toast.id !== id);
-	}, 4000);
 }
 
 async function refreshNodes(): Promise<void> {
@@ -325,7 +310,12 @@ async function rejectPair(id: string): Promise<void> {
 }
 
 async function revokeDevice(deviceId: string): Promise<void> {
-	const ok = await requestConfirm(t("settings:nodes.revokeConfirm", { id: deviceId }));
+	const ok = await confirmAction({
+		title: t("settings:nodes.revokeConfirm", { id: deviceId }),
+		text: t("settings:nodes.revokeConfirmText"),
+		confirmLabel: t("settings:security.revoke"),
+		tone: "danger",
+	});
 	if (!ok) return;
 	const res = await sendRpc("device.token.revoke", { deviceId });
 	if (res?.ok) {
@@ -835,22 +825,6 @@ function PendingPairsList(): VNode {
 	);
 }
 
-function Toasts(): VNode | null {
-	if (toasts.value.length === 0) return null;
-	return (
-		<div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
-			{toasts.value.map((toast) => (
-				<div
-					key={toast.id}
-					className={`px-4 py-2 rounded-lg text-sm shadow-lg ${toast.type === "error" ? "bg-state-error text-ground" : "bg-state-ok text-ground"}`}
-				>
-					{toast.message}
-				</div>
-			))}
-		</div>
-	);
-}
-
 // ── Main component ──────────────────────────────────────────
 
 function NodesPage(): VNode {
@@ -927,8 +901,6 @@ function NodesPage(): VNode {
 				{activeTab.value === "paired" ? <PairedDevicesList /> : null}
 				{activeTab.value === "pending" ? <PendingPairsList /> : null}
 			</div>
-			<Toasts />
-			<ConfirmDialog />
 		</div>
 	);
 }

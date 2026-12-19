@@ -96,7 +96,7 @@ test.describe("Settings > Voice > OpenAI", () => {
 		await expect(whisperRow).toContainText("live through the Realtime API");
 		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
 
-		const modal = page.locator(".modal-box").filter({ has: page.getByText("Add OpenAI Whisper", { exact: true }) });
+		const modal = page.getByRole("dialog").filter({ has: page.getByText("Add OpenAI Whisper", { exact: true }) });
 		await expect(modal).toBeVisible();
 		const realtimeModel = modal.getByLabel("Realtime model (live transcription)", { exact: true });
 		await expect(realtimeModel).toHaveAttribute("placeholder", "gpt-live-transcribe (default)");

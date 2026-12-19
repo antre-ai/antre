@@ -64,7 +64,7 @@ async function openEditModal(page, channel) {
 	await installChannelMock(page, channel);
 	await expect(page.getByText("Test Discord", { exact: true })).toBeVisible({ timeout: 10_000 });
 	await page.locator('button[title="Edit test-bot"]').click();
-	const modal = page.locator(".modal-box");
+	const modal = page.getByRole("dialog");
 	await expect(modal.getByText("Operators", { exact: true })).toBeVisible();
 	return modal;
 }
@@ -148,7 +148,7 @@ test.describe("Sender approval role", () => {
 		// accessible name, so match on the label rather than the exact string.
 		await page.getByRole("tab", { name: /Senders/ }).click();
 		await page.getByRole("button", { name: "Approve", exact: true }).click();
-		return page.locator(".modal-box");
+		return page.getByRole("dialog");
 	}
 
 	test("operator is preselected while the channel has no operators", async ({ page }) => {

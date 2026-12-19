@@ -443,7 +443,10 @@ test.describe("Cron jobs page", () => {
 
 		// Clean up
 		await row.getByRole("button", { name: "Delete", exact: true }).click();
-		await page.getByRole("button", { name: "Confirm", exact: true }).click();
+		await page
+			.getByRole("alertdialog", { name: "Delete job 'e2e-create-every'?", exact: true })
+			.getByRole("button", { name: "Delete", exact: true })
+			.click();
 		await expect(page.locator("tr", { hasText: "e2e-create-every" })).not.toBeVisible();
 
 		expect(pageErrors).toEqual([]);

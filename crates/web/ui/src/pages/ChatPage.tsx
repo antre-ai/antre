@@ -89,6 +89,7 @@ import {
 	slashHideMenu,
 	slashInjectStyles,
 } from "./chat/slash-commands";
+import { keepToastsAbove } from "./chat/toast-inset";
 import { appendNode } from "./chat/transcript/actions";
 import { mountTranscript, unmountTranscript } from "./chat/transcript/Transcript";
 import { resetVoiceNote, VoiceNoteBar } from "./chat/VoiceNote";
@@ -763,12 +764,11 @@ function handleComposerSendClick(e: MouseEvent): void {
 }
 
 function anyChatModalOpen(): boolean {
-	if (hasOpenLayer()) return true;
-	for (const id of ["debugModal", "fullContextModal"]) {
-		const modal = S.$(id);
-		if (modal && !modal.classList.contains("hidden")) return true;
-	}
-	return !!document.querySelector(".provider-modal-backdrop:not(.hidden), [role='dialog'][aria-modal='true']");
+	// The second half is for the dialogs that are not drawn by `Dialog` yet.
+	return (
+		hasOpenLayer() ||
+		!!document.querySelector(".provider-modal-backdrop:not(.hidden), [role='dialog'][aria-modal='true']")
+	);
 }
 
 const OPEN_MENU =
@@ -1022,6 +1022,7 @@ const chatPageHTML =
 import { updateCommandInputUI } from "../chat-ui";
 
 let chatScrollHandler: (() => void) | null = null;
+let releaseToasts: (() => void) | null = null;
 
 registerPrefix(
 	routes.chats!,
@@ -1032,7 +1033,10 @@ registerPrefix(
 		container.innerHTML = chatPageHTML;
 
 		S.setChatMsgBox(S.$("messages"));
-		if (S.chatMsgBox) mountTranscript(S.chatMsgBox);
+		if (S.chatMsgBox) {
+			mountTranscript(S.chatMsgBox);
+			releaseToasts = keepToastsAbove(S.chatMsgBox);
+		}
 		S.setChatInput(S.$("chatInput"));
 		S.setChatSendBtn(S.$("sendBtn"));
 		S.$("attachInput")?.removeAttribute("accept");
@@ -1105,6 +1109,8 @@ registerPrefix(
 		}
 		unmountSessionHeaderControls();
 		unmountTranscript();
+		releaseToasts?.();
+		releaseToasts = null;
 		S.setChatMsgBox(null);
 		S.setChatInput(null);
 		S.setChatSendBtn(null);

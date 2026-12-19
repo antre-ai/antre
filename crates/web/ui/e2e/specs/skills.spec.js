@@ -165,8 +165,10 @@ test.describe("Skills page", () => {
 		await page.getByRole("tab", { name: "ClawHub", exact: true }).click();
 		await page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)…").fill("csv");
 
-		await expect(page.getByRole("alert")).toContainText("The request timed out. Please try again.");
-		await expect(page.getByText("The request timed out. Please try again.", { exact: true })).toBeVisible();
+		await expect(
+			page.getByText("ClawHub search failed: The request timed out. Please try again.", { exact: true }),
+		).toBeVisible();
+		await expect(page.getByTestId("toast")).toContainText("The request timed out. Please try again.");
 		expect(consoleErrors.some((message) => message.includes("ClawHub search failed"))).toBeTruthy();
 		expect(pageErrors).toEqual([]);
 	});

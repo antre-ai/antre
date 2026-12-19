@@ -10,6 +10,7 @@ import { AccountSelect } from "../components/AccountSelect";
 import { Loading, TabBar } from "../components/forms";
 import { RichText } from "../components/RichText";
 import { IconButton } from "../components/ui/IconButton";
+import { confirmAction } from "../confirm";
 import { EmojiPicker } from "../emoji-picker";
 import { formatNumber } from "../format";
 import { refresh as refreshGon } from "../gon";
@@ -19,7 +20,6 @@ import { fetchSessions } from "../sessions";
 import { keepAccount } from "../stores/account-store";
 import { targetChecked, targetValue } from "../typed-events";
 import type { RpcResponse } from "../types";
-import { confirmDialog } from "../ui";
 import { type AgentCompaction, AgentCompactionFields } from "./agents/AgentCompactionFields";
 import { CodingAgentsTab } from "./agents/CodingAgentsTab";
 
@@ -1217,7 +1217,12 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	}, []);
 
 	function onDelete(agent: AgentPersona): void {
-		confirmDialog(t("agents:page.deleteConfirm", { name: agent.name })).then((yes) => {
+		confirmAction({
+			title: t("agents:page.deleteConfirm", { name: agent.name }),
+			text: t("agents:page.deleteConfirmText"),
+			confirmLabel: t("common:actions.delete"),
+			tone: "danger",
+		}).then((yes) => {
 			if (!yes) return;
 			sendRpc("agents.delete", { id: agent.id }).then((res) => {
 				if (res?.ok) {
@@ -1233,7 +1238,12 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	}
 
 	function onRevertPreset(id: string): void {
-		confirmDialog(t("agents:page.revertConfirm", { id })).then((yes) => {
+		confirmAction({
+			title: t("agents:page.revertConfirm", { id }),
+			text: t("agents:page.revertConfirmText"),
+			confirmLabel: t("agents:page.revert"),
+			tone: "danger",
+		}).then((yes) => {
 			if (!yes) return;
 			// Remove the user override by saving an empty TOML (removes from antre.toml)
 			sendRpc("agents.preset.save", { id, toml: "" }).then((res) => {
@@ -1247,7 +1257,11 @@ function AgentsPageComponent({ subPath }: { subPath?: string }): VNode {
 	}
 
 	function onDeletePreset(preset: ConfigPreset): void {
-		confirmDialog(t("agents:page.deletePresetConfirm", { name: preset.name || preset.id })).then((yes) => {
+		confirmAction({
+			title: t("agents:page.deletePresetConfirm", { name: preset.name || preset.id }),
+			confirmLabel: t("common:actions.delete"),
+			tone: "danger",
+		}).then((yes) => {
 			if (!yes) return;
 			sendRpc("agents.preset.delete", { id: preset.id }).then((res) => {
 				if (res?.ok) {

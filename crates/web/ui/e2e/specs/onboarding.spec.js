@@ -1124,6 +1124,21 @@ test.describe("Onboarding wizard", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a toast shows in the wizard", async ({ page, context }) => {
+		await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+		const pageErrors = watchPageErrors(page);
+		await page.goto("/onboarding");
+		await page.waitForLoadState("networkidle");
+		expect(await moveToChannelStep(page)).toBe(true);
+
+		await page.getByRole("button", { name: "Microsoft Teams", exact: true }).click();
+		await page.locator('input[name="teams_app_id"]').fill("app-1");
+		await page.getByRole("button", { name: "Generate endpoint", exact: true }).click();
+		await page.getByRole("button", { name: "Copy", exact: true }).click();
+		await expect(page.getByTestId("toast")).toHaveText("Endpoint copied");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("matrix onboarding exposes advanced config patch and storage note", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.goto("/onboarding");

@@ -7,9 +7,10 @@ import { signal } from "@preact/signals";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { fetchSessions, removeSessionFromClientState, switchSession } from "../sessions";
+import { shareLinkDialog, shareVisibilityDialog } from "../share-dialogs";
 import { projectStore } from "../stores/project-store";
 import { sessionStore } from "../stores/session-store";
-import { shareLinkDialog, shareVisibilityDialog, showToast } from "../ui";
+import { showToast } from "../ui";
 import { clearSessionHistoryCache } from "./session-history";
 
 const DELETE_UNDO_MS = 5000;

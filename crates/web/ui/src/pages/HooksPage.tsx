@@ -9,7 +9,7 @@ import { RichText } from "../components/RichText";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { copyToClipboard } from "../ui";
+import { copyToClipboard, showToast } from "../ui";
 
 // ── Types ───────────────────────────────────────────────────
 
@@ -37,27 +37,11 @@ interface Hook {
 	broken?: string;
 }
 
-interface ToastEntry {
-	id: number;
-	message: string;
-	type: string;
-}
-
 // ── Signals ─────────────────────────────────────────────────
 const hooks = signal<Hook[]>([]);
 const loading = signal(false);
-const toasts = signal<ToastEntry[]>([]);
-let toastId = 0;
 
 // ── Helpers ─────────────────────────────────────────────────
-function showToast(message: string, type: string): void {
-	const id = ++toastId;
-	toasts.value = toasts.value.concat([{ id, message, type }]);
-	setTimeout(() => {
-		toasts.value = toasts.value.filter((entry) => entry.id !== id);
-	}, 4000);
-}
-
 async function refreshHooks(): Promise<void> {
 	loading.value = true;
 	try {
@@ -74,27 +58,6 @@ async function refreshHooks(): Promise<void> {
 }
 
 // ── Components ──────────────────────────────────────────────
-
-function Toasts(): VNode | null {
-	if (toasts.value.length === 0) return null;
-	return (
-		<div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
-			{toasts.value.map((entry) => (
-				<div
-					key={entry.id}
-					className={
-						"px-4 py-2.5 rounded-[var(--radius)] text-sm shadow-lg border " +
-						(entry.type === "error"
-							? "bg-[var(--danger-bg)] border-[var(--danger)] text-[var(--danger)]"
-							: "bg-[var(--surface2)] border-[var(--border)] text-[var(--text)]")
-					}
-				>
-					{entry.message}
-				</div>
-			))}
-		</div>
-	);
-}
 
 function StatusBadge({ hook }: { hook: Hook }): VNode {
 	if (hook.broken || hook.missing_files?.length) {
@@ -417,7 +380,6 @@ function HooksPageComponent(): VNode {
 					<Loading message={t("hooks:loadingHooks")} className="p-6 text-center text-[var(--muted)] text-sm" />
 				) : null}
 			</div>
-			<Toasts />
 		</>
 	);
 }

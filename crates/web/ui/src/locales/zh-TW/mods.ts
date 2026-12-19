@@ -64,7 +64,7 @@ export default {
 		loading: "載入中…",
 		failed: "{{mod}}：{{error}}",
 		unsupported: "{{mod}} 使用了此版本 Antre 無法顯示的「{{type}}」檢視。",
-		openLink: "在新分頁中開啟來自模組的此連結？{{url}}",
+		openLink: "在新分頁中開啟來自模組的此連結？",
 	},
 	registry: {
 		title: "登錄檔",

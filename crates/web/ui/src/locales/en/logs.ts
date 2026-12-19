@@ -2,6 +2,7 @@
 
 export default {
 	toolbar: {
+		level: "Level",
 		allLevels: "All levels",
 		filterTarget: "Filter target\u2026",
 		pause: "Pause",

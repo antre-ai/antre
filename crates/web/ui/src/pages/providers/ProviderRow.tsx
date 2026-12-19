@@ -4,10 +4,10 @@ import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { accountSummary } from "../../account-format";
 import { IconButton } from "../../components/ui/IconButton";
+import { confirmAction } from "../../confirm";
 import { formatDate, formatTime } from "../../format";
 import { t } from "../../i18n";
 import { openProviderSetup } from "../../providers";
-import { requestConfirm } from "../../ui";
 import { AccountList } from "./AccountList";
 import { ModelList } from "./ModelList";
 import {
@@ -115,13 +115,21 @@ export function ProviderRow({ group }: ProviderRowProps): VNode {
 	const name = group.displayName;
 
 	function onRemove(): void {
-		void requestConfirm(t("providers:removeProviderConfirm", { name })).then((yes) => {
+		void confirmAction({
+			title: t("providers:removeProviderConfirm", { name }),
+			confirmLabel: t("common:actions.remove"),
+			tone: "danger",
+		}).then((yes) => {
 			if (yes) void removeProvider(group);
 		});
 	}
 
 	function onTest(): void {
-		void requestConfirm(t("providers:testProviderConfirm", { name })).then((yes) => {
+		void confirmAction({
+			title: t("providers:testProviderConfirm", { name }),
+			text: t("providers:testProviderConfirmText", { name }),
+			confirmLabel: t("providers:page.test", { name }),
+		}).then((yes) => {
 			if (yes) void testProvider(group);
 		});
 	}

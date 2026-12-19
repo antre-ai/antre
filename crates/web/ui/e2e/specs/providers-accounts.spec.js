@@ -231,7 +231,10 @@ test.describe("Provider accounts", () => {
 		});
 
 		await page.getByRole("button", { name: "Remove Work", exact: true }).click();
-		await page.getByRole("button", { name: "Confirm", exact: true }).click();
+		await page
+			.getByRole("alertdialog", { name: "Remove the account Work?", exact: true })
+			.getByRole("button", { name: "Remove", exact: true })
+			.click();
 		await expect
 			.poll(() => rpc.params("providers.accounts.remove"))
 			.toEqual([{ provider: "kimi-code", id: "acc_work" }]);
@@ -296,7 +299,10 @@ test.describe("Provider accounts", () => {
 		await expect(row.getByText("/home/ada/.antre/provider_keys.json.pre-accounts.bak", { exact: true })).toBeVisible();
 		await row.getByRole("button", { name: "Delete backup", exact: true }).click();
 		expect(rpc.params("providers.accounts.delete_backups")).toEqual([]);
-		await page.getByRole("button", { name: "Confirm", exact: true }).click();
+		await page
+			.getByRole("alertdialog", { name: "Delete the backup files?", exact: true })
+			.getByRole("button", { name: "Delete", exact: true })
+			.click();
 		await expect(row).toHaveCount(0);
 		expect(rpc.params("providers.accounts.delete_backups")).toHaveLength(1);
 		expect(pageErrors).toEqual([]);

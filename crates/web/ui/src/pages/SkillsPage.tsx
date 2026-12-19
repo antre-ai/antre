@@ -7,6 +7,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { TabBar } from "../components/forms/Tabs";
+import { type Answer, confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
@@ -22,7 +23,7 @@ import {
 	isRepoSource,
 	SkillSource,
 } from "../types/skill-source";
-import { ConfirmDialog, requestConfirm } from "../ui";
+import { showToast } from "../ui";
 import { ClawHubSection } from "./skills/ClawHubSection";
 import { type InvalidSkill, InvalidSkills } from "./skills/InvalidSkills";
 
@@ -74,11 +75,6 @@ interface RepoSummary {
 	provenance?: { original_source?: string; original_commit_sha?: string; imported_from?: string };
 	quarantine_reason?: string;
 }
-interface ToastItem {
-	id: number;
-	message: string;
-	type: string;
-}
 interface InstallProgress {
 	id: string;
 	source: string;
@@ -89,8 +85,6 @@ const repos = signal<RepoSummary[]>([]);
 const enabledSkills = signal<SkillSummary[]>([]);
 const invalidSkills = signal<InvalidSkill[]>([]);
 const loading = signal(false);
-const toasts = signal<ToastItem[]>([]);
-let toastId = 0;
 const installProgresses = signal<InstallProgress[]>([]);
 let installProgressId = 0;
 
@@ -117,13 +111,6 @@ const skillRepoMap = computed<Record<string, string>>(() => {
 	return map;
 });
 
-function showToast(message: string, type: string): void {
-	const id = ++toastId;
-	toasts.value = toasts.value.concat([{ id, message, type }]);
-	setTimeout(() => {
-		toasts.value = toasts.value.filter((toast) => toast.id !== id);
-	}, 4000);
-}
 function shortSha(sha: string | null | undefined): string {
 	return sha?.slice(0, 12) || "";
 }
@@ -137,10 +124,20 @@ function stopInstallProgress(id: string, _ok: boolean): void {
 	installProgresses.value = installProgresses.value.filter((p) => p.id !== id);
 }
 
+function confirmDeleteSkill(name: string): Promise<Answer> {
+	return confirmAction({
+		title: t("skills:extra.deleteConfirm", { name }),
+		text: t("skills:extra.deleteConfirmText"),
+		confirmLabel: t("common:actions.delete"),
+		tone: "danger",
+	});
+}
+
 function emergencyDisableAllSkills(): void {
-	requestConfirm(t("skills:extra.disableAllConfirm"), {
+	confirmAction({
+		title: t("skills:extra.disableAllConfirm"),
 		confirmLabel: t("skills:extra.disableAll"),
-		danger: true,
+		tone: "danger",
 	}).then((yes) => {
 		if (!yes) return;
 		sendRpc("skills.emergency_disable", {}).then((res) => {
@@ -497,8 +494,8 @@ function SkillDetailPanel({
 			return;
 		}
 		if (isDisc && d.enabled) {
-			requestConfirm(`Delete "${d.name}"?`, { confirmLabel: t("common:actions.delete"), danger: true }).then((y) => {
-				if (y) doToggle();
+			confirmDeleteSkill(d.name).then((yes) => {
+				if (yes) doToggle();
 			});
 			return;
 		}
@@ -672,7 +669,8 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 		}
 		const unenabled = skills.filter((sk) => !sk.enabled);
 		if (!unenabled.length) return;
-		const yes = await requestConfirm(t("skills:extra.enableAllConfirm", { count: unenabled.length }), {
+		const yes = await confirmAction({
+			title: t("skills:extra.enableAllConfirm", { count: unenabled.length }),
 			confirmLabel: t("skills:installAll"),
 		});
 		if (!yes) return;
@@ -800,7 +798,8 @@ function RepoCard({ repo }: { repo: RepoSummary }): VNode {
 							onClick={(e) => {
 								e.stopPropagation();
 								if (!S.connected || unquarantiningRepo.value) return;
-								requestConfirm(t("skills:extra.clearQuarantineConfirm", { source: repo.source }), {
+								confirmAction({
+									title: t("skills:extra.clearQuarantineConfirm", { source: repo.source }),
 									confirmLabel: t("skills:clearQuarantine"),
 								}).then((confirmed) => {
 									if (!confirmed) return;
@@ -1122,8 +1121,8 @@ function EnabledSkillsTable(): VNode | null {
 			return;
 		}
 		if (isDisc(sk)) {
-			requestConfirm(`Delete "${sk.name}"?`, { confirmLabel: t("common:actions.delete"), danger: true }).then((y) => {
-				if (y) doDisable(sk);
+			confirmDeleteSkill(sk.name).then((yes) => {
+				if (yes) doDisable(sk);
 			});
 			return;
 		}
@@ -1399,13 +1398,7 @@ let _skillsContainer: HTMLElement | null = null;
 export function initSkills(container: HTMLElement): void {
 	_skillsContainer = container;
 	container.style.cssText = "flex-direction:column;padding:0;overflow:hidden;";
-	render(
-		<>
-			<SkillsPageComponent />
-			<ConfirmDialog />
-		</>,
-		container,
-	);
+	render(<SkillsPageComponent />, container);
 }
 export function teardownSkills(): void {
 	if (_skillsContainer) render(null, _skillsContainer);

@@ -42,7 +42,7 @@ async function deleteAgentByName(page, agentName) {
 		.filter({ has: page.getByRole("button", { name: "Delete", exact: true }) });
 	await expect(testCard).toBeVisible({ timeout: 10_000 });
 	await testCard.getByRole("button", { name: "Delete", exact: true }).click();
-	await page.locator(".provider-modal").getByRole("button", { name: "Delete", exact: true }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
 	await expect(testCard).toHaveCount(0, { timeout: 10_000 });
 }
 
@@ -345,7 +345,7 @@ test.describe("Agents settings page", () => {
 		await expect(editedCard).toBeVisible({ timeout: 10_000 });
 
 		await editedCard.getByRole("button", { name: "Delete", exact: true }).click();
-		await page.locator(".provider-modal").getByRole("button", { name: "Delete", exact: true }).click();
+		await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
 		await expect(editedCard).toHaveCount(0, { timeout: 10_000 });
 
 		expect(pageErrors).toEqual([]);
@@ -403,8 +403,7 @@ test.describe("Agents settings page", () => {
 
 		// Delete the agent
 		await renamedCard.getByRole("button", { name: "Delete", exact: true }).click();
-		// confirmDialog shows a custom modal — click the modal's Delete button
-		await page.locator(".provider-modal").getByRole("button", { name: "Delete", exact: true }).click();
+		await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
 
 		// Agent should be removed from the list
 		await expect(renamedCard).toHaveCount(0, { timeout: 10_000 });

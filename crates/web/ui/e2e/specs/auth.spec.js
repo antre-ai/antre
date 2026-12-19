@@ -583,6 +583,8 @@ test.describe("Login page", () => {
 		// Login page is standalone — no header or sessions panel in the DOM
 		expect(await page.locator("header").count()).toBe(0);
 		expect(await page.locator("#sessionsPanel").count()).toBe(0);
+		// A toast is only drawn, and read out, where this region is.
+		await expect(page.locator("#hostsRoot [aria-live='polite']")).toHaveCount(1);
 
 		expect(pageErrors).toEqual([]);
 	});

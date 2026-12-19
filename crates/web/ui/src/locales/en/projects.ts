@@ -6,8 +6,8 @@ export default {
 		"Projects bind sessions to a codebase directory. When a session is linked to a project, context files (CLAUDE.md, AGENTS.md, .cursorrules, and rule directories) are loaded automatically, scanned for risky prompt-injection patterns, and injected into the system prompt. Enable auto-worktree to give each session its own git branch for isolated work.",
 	clearAllHint: "Clear all only removes repository entries from Antre, it does not delete anything from disk.",
 	noProjectsConfigured: "No projects configured. Add a directory above or use auto-detect.",
-	confirmClearAll:
-		"Clear all repositories from Antre? This only removes them from the list and does not delete files on disk.",
+	confirmClearAll: "Clear all repositories from Antre?",
+	confirmClearAllText: "This only removes them from the list and does not delete files on disk.",
 	confirmClearAllButton: "Clear all",
 	autoDetect: "Auto-detect",
 	detecting: "Detecting\u2026",

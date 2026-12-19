@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { TabBar } from "../../components/forms/Tabs";
 import { RichText } from "../../components/RichText";
+import { confirmAction } from "../../confirm";
 import { t } from "../../i18n";
 import { navigate } from "../../router";
 import { settingsPath } from "../../routes";
@@ -351,7 +352,7 @@ export function RemoteAccessSection(): VNode {
 		persistNgrokConfig(nextForm, `ngrok ${nextForm.enabled ? "enabled" : "disabled"}.`);
 	}
 
-	function toggleNgrokTokenDeletion(): void {
+	async function toggleNgrokTokenDeletion(): Promise<void> {
 		if (ngForm.clearAuthtoken) {
 			setNgForm({
 				...ngForm,
@@ -360,15 +361,14 @@ export function RemoteAccessSection(): VNode {
 			return;
 		}
 
-		if (!window.confirm(t("settings:remote.deleteNgrokConfirm"))) {
-			return;
-		}
-
-		setNgForm({
-			...ngForm,
-			authtoken: "",
-			clearAuthtoken: true,
+		const yes = await confirmAction({
+			title: t("settings:remote.deleteNgrokConfirm"),
+			confirmLabel: t("settings:remote.deleteCurrentToken"),
+			tone: "danger",
 		});
+		if (!yes) return;
+
+		setNgForm((form) => ({ ...form, authtoken: "", clearAuthtoken: true }));
 	}
 
 	function setNetbirdMode(mode: string): void {
@@ -741,7 +741,7 @@ export function RemoteAccessSection(): VNode {
 									<button
 										type="button"
 										className="text-xs text-[var(--accent)] self-start bg-transparent border-0 p-0 cursor-pointer hover:underline"
-										onClick={toggleNgrokTokenDeletion}
+										onClick={() => void toggleNgrokTokenDeletion()}
 									>
 										{ngForm.clearAuthtoken
 											? t("settings:remote.keepCurrentToken")

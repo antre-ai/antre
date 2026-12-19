@@ -114,7 +114,7 @@ test.describe("Settings > Phone", () => {
 			.filter({ has: page.getByText("Telnyx", { exact: true }) })
 			.first();
 		await telnyxCard.getByRole("button", { name: "Set up credentials", exact: true }).click();
-		const modal = page.locator(".modal-box").filter({ has: page.getByText("Configure Telnyx", { exact: true }) });
+		const modal = page.getByRole("dialog").filter({ has: page.getByText("Configure Telnyx", { exact: true }) });
 		await expect(modal).toBeVisible();
 		await expect(modal.getByText("API key", { exact: true })).toBeVisible();
 		await expect(modal.getByText("Connection ID", { exact: true })).toBeVisible();

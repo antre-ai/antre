@@ -123,6 +123,8 @@ export default {
 		noResults: "找不到技能，請嘗試其他搜尋詞。",
 	},
 	extra: {
+		deleteConfirm: "確定要刪除 Skill「{{name}}」嗎？",
+		deleteConfirmText: "這會刪除整個 Skill 目錄。",
 		disableAllConfirm: "立即停用所有第三方技能？",
 		disableAll: "全部停用",
 		enableAllConfirm_one: "即將啟用 {{count}} 個技能，確定嗎？",

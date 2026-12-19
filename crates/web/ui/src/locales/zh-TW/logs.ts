@@ -2,6 +2,7 @@
 
 export default {
 	toolbar: {
+		level: "等級",
 		allLevels: "所有層級",
 		filterTarget: "篩選目標\u2026",
 		pause: "暫停",

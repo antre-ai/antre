@@ -12,6 +12,7 @@ import {
 	TextField,
 } from "../../components/forms";
 import { IconButton } from "../../components/ui/IconButton";
+import { confirmAction } from "../../confirm";
 import { t, useTranslation } from "../../i18n";
 import type {
 	CalDavConnectorAccount,
@@ -23,7 +24,7 @@ import type {
 	HimalayaBackend,
 	HimalayaConnectorAccount,
 } from "../../types/connector";
-import { ConfirmDialog, Modal, requestConfirm, showToast } from "../../ui";
+import { Modal, showToast } from "../../ui";
 import { connectorRpc } from "./rpc";
 
 interface ConnectionsTabProps {
@@ -591,9 +592,11 @@ export function ConnectionsTab({
 	const [testing, setTesting] = useState<ConnectorAccount | null>(null);
 
 	async function remove(account: ConnectorAccount): Promise<void> {
-		const confirmed = await requestConfirm(t("connections.removeConfirm", { name: account.name }), {
+		const confirmed = await confirmAction({
+			title: t("connections.removeConfirm", { name: account.name }),
+			text: t("connections.removeConfirmText"),
 			confirmLabel: t("connections.remove"),
-			danger: true,
+			tone: "danger",
 		});
 		if (!confirmed) return;
 		let removed = false;
@@ -740,7 +743,6 @@ export function ConnectionsTab({
 				/>
 			) : null}
 			{testing ? <TestConnectionModal account={testing} onClose={() => setTesting(null)} /> : null}
-			<ConfirmDialog />
 		</div>
 	);
 }

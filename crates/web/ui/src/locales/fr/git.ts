@@ -16,9 +16,10 @@ export default {
 	unstageFile: "Désindexer {{path}}",
 	discardFile: "Annuler les modifications de {{path}}",
 	discard: "Annuler les modifications",
-	discardConfirm:
-		"Annuler les modifications non indexées de {{path}} ? Elles seront perdues ; les modifications indexées sont conservées.",
-	discardNewConfirm: "Supprimer le nouveau fichier {{path}} ? Il sera perdu.",
+	discardConfirm: "Annuler les modifications non indexées de {{path}} ?",
+	discardConfirmText: "Elles seront perdues ; les modifications indexées sont conservées.",
+	discardNewConfirm: "Supprimer le nouveau fichier {{path}} ?",
+	discardNewConfirmText: "Il sera perdu.",
 	discarded: "Modifications de {{path}} annulées",
 	untracked: "Non suivi",
 	change_modified: "Modifié",
@@ -47,8 +48,8 @@ export default {
 	rebaseOn: "Rebaser sur {{base}}",
 	push: "Pousser",
 	forcePush: "Forcer le push",
-	confirmForcePush:
-		"Le rebase a réécrit {{branch}}. Remplacer la branche distante ? Le push est refusé si quelqu'un d'autre y a poussé depuis.",
+	confirmForcePush: "Remplacer la branche distante par {{branch}} ?",
+	confirmForcePushText: "Le rebase a réécrit {{branch}}. Le push est refusé si quelqu'un d'autre y a poussé depuis.",
 	pushed: "{{branch}} poussée",
 	rebased: "Rebasée sur {{onto}}",
 	rebaseConflicts:
@@ -57,9 +58,10 @@ export default {
 	refresh: "Actualiser",
 	archiveWorktree: "Supprimer le worktree, garder la branche",
 	discardWorktree: "Abandonner le worktree et sa branche",
-	confirmArchiveWorktree: "Supprimer le worktree de cette session ? La branche {{branch}} est conservée.",
-	confirmDiscardWorktree:
-		"Abandonner le worktree de cette session et supprimer la branche {{branch}} ? Les commits non poussés sont perdus.",
+	confirmArchiveWorktree: "Supprimer le worktree de cette session ?",
+	confirmArchiveWorktreeText: "La branche {{branch}} est conservée.",
+	confirmDiscardWorktree: "Abandonner le worktree de cette session et supprimer la branche {{branch}} ?",
+	confirmDiscardWorktreeText: "Les commits non poussés sont perdus.",
 	removeLabel: "Supprimer",
 	discardLabel: "Abandonner",
 	dirtyWarning: "Les modifications non commitées du worktree seront perdues.",

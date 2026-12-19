@@ -6,8 +6,8 @@ export default {
 		"Les projets lient des sessions à un dossier de code. Quand une session est liée à un projet, ses fichiers de contexte (CLAUDE.md, AGENTS.md, .cursorrules et dossiers de règles) sont chargés automatiquement, analysés pour repérer les injections de prompt risquées, puis ajoutés au prompt système. Activez le worktree automatique pour donner à chaque session sa propre branche git.",
 	clearAllHint: "Tout effacer ne retire que les dépôts de la liste d’Antre ; rien n’est supprimé du disque.",
 	noProjectsConfigured: "Aucun projet configuré. Ajoutez un dossier ci-dessus ou utilisez la détection automatique.",
-	confirmClearAll:
-		"Retirer tous les dépôts d’Antre ? Ils sont seulement retirés de la liste, aucun fichier n’est supprimé du disque.",
+	confirmClearAll: "Retirer tous les dépôts d’Antre ?",
+	confirmClearAllText: "Ils sont seulement retirés de la liste, aucun fichier n’est supprimé du disque.",
 	confirmClearAllButton: "Tout effacer",
 	autoDetect: "Détection automatique",
 	detecting: "Détection…",

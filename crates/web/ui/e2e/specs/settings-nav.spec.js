@@ -155,7 +155,7 @@ test.describe("Settings navigation", () => {
 
 		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
 		let modal = page
-			.locator(".modal-box")
+			.getByRole("dialog")
 			.filter({ has: page.getByText("OpenAI Whisper", { exact: false }) })
 			.last();
 		await expect(modal).toBeVisible();
@@ -166,7 +166,7 @@ test.describe("Settings navigation", () => {
 
 		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
 		modal = page
-			.locator(".modal-box")
+			.getByRole("dialog")
 			.filter({ has: page.getByText("OpenAI Whisper", { exact: false }) })
 			.last();
 		await expect(modal).toBeVisible();
@@ -187,7 +187,7 @@ test.describe("Settings navigation", () => {
 
 		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
 		let modal = page
-			.locator(".modal-box")
+			.getByRole("dialog")
 			.filter({ has: page.getByText("OpenAI Whisper", { exact: false }) })
 			.last();
 		await expect(modal).toBeVisible();
@@ -198,7 +198,7 @@ test.describe("Settings navigation", () => {
 
 		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
 		modal = page
-			.locator(".modal-box")
+			.getByRole("dialog")
 			.filter({ has: page.getByText("OpenAI Whisper", { exact: false }) })
 			.last();
 		await expect(modal).toBeVisible();
@@ -210,7 +210,7 @@ test.describe("Settings navigation", () => {
 
 		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
 		modal = page
-			.locator(".modal-box")
+			.getByRole("dialog")
 			.filter({ has: page.getByText("OpenAI Whisper", { exact: false }) })
 			.last();
 		await expect(modal).toBeVisible();

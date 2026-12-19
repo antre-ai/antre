@@ -520,7 +520,8 @@ export default {
 		signedIn: "Signed in",
 		lastSeen: "last seen",
 		revoke: "Sign out",
-		revokeConfirm: "Sign {{name}} out? It will need a new code or the password to come back.",
+		revokeConfirm: "Sign {{name}} out?",
+		revokeConfirmText: "It will need a new code or the password to come back.",
 		revokeCurrentConfirm: "Sign this device out?",
 		kind: {
 			desktop: "Desktop",
@@ -585,6 +586,8 @@ export default {
 	networkAudit: {
 		approved: "Approved",
 		timeout: "Timeout",
+		protocol: "Protocol",
+		action: "Action",
 		allProtocols: "All protocols",
 		allActions: "All actions",
 		filterDomain: "Filter domain…",
@@ -938,7 +941,8 @@ export default {
 		approveFailed: "Failed to approve",
 		rejected: "Pairing rejected",
 		rejectFailed: "Failed to reject",
-		revokeConfirm: 'Revoke device "{{id}}"? This disconnects the device and invalidates its token.',
+		revokeConfirm: 'Revoke device "{{id}}"?',
+		revokeConfirmText: "This disconnects the device and invalidates its token.",
 		revoked: "Device token revoked",
 		revokeFailed: "Failed to revoke",
 		pairedDevices: "Paired devices",
@@ -1019,8 +1023,8 @@ export default {
 		enable: "Enable webhook",
 		deliveries: "Deliveries",
 		edit: "Edit",
-		deleteConfirm:
-			'Delete webhook "{{name}}"? This removes all delivery records. Chat sessions created by deliveries are kept.',
+		deleteConfirm: 'Delete webhook "{{name}}"?',
+		deleteConfirmText: "This removes all delivery records. Chat sessions created by deliveries are kept.",
 		webhook: "Webhook",
 		deliveriesTitle: "{{name}} — deliveries",
 		noDeliveries: "No deliveries yet.",
@@ -1066,8 +1070,6 @@ export default {
 		promptSuffixPlaceholder: "Additional instructions for the agent when processing this webhook…",
 		createBtn: "Create",
 		namePlaceholder: "e.g. GitHub PR review",
-		serverDefault: "(server default)",
-		defaultModel: "(default: {{model}})",
 	},
 	importer: {
 		openclawTitle: "OpenClaw import",

@@ -6,6 +6,7 @@ import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { RichText } from "../components/RichText";
 import { IconButton } from "../components/ui/IconButton";
+import { confirmAction } from "../confirm";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { fetchProjects } from "../projects";
@@ -14,7 +15,6 @@ import { routes } from "../routes";
 import * as S from "../state";
 import { projects as projectsSig } from "../stores/project-store";
 import type { ProjectInfo } from "../types";
-import { ConfirmDialog, requestConfirm } from "../ui";
 
 interface Project extends ProjectInfo {
 	label: string;
@@ -369,9 +369,11 @@ function ProjectsPageComponent(): VNode {
 
 	function onClearAll(): void {
 		if (clearing.value) return;
-		requestConfirm(t("projects:confirmClearAll"), {
+		confirmAction({
+			title: t("projects:confirmClearAll"),
+			text: t("projects:confirmClearAllText"),
 			confirmLabel: t("projects:confirmClearAllButton"),
-			danger: true,
+			tone: "danger",
 		}).then((yes) => {
 			if (!yes) return;
 			const ids = projectsSig.value.map((p) => p.id);
@@ -448,7 +450,6 @@ function ProjectsPageComponent(): VNode {
 					),
 				)}
 			</div>
-			<ConfirmDialog />
 		</div>
 	);
 }

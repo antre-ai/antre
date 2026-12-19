@@ -12,6 +12,7 @@ import {
 	TextField,
 } from "../../components/forms";
 import { IconButton } from "../../components/ui/IconButton";
+import { confirmAction } from "../../confirm";
 import { formatDateTime } from "../../format";
 import { useTranslation } from "../../i18n";
 import type {
@@ -23,7 +24,7 @@ import type {
 	ConnectorItem,
 	JsonValue,
 } from "../../types/connector";
-import { ConfirmDialog, Modal, requestConfirm, showToast } from "../../ui";
+import { Modal, showToast } from "../../ui";
 import { connectorRpc } from "./rpc";
 
 const PREVIEW_LIMIT = 25;
@@ -716,9 +717,10 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 	}
 
 	async function remove(dataset: ConnectorDataset): Promise<void> {
-		const confirmed = await requestConfirm(t("datasets.removeConfirm", { name: dataset.name }), {
+		const confirmed = await confirmAction({
+			title: t("datasets.removeConfirm", { name: dataset.name }),
 			confirmLabel: t("datasets.remove"),
-			danger: true,
+			tone: "danger",
 		});
 		if (!confirmed) return;
 		let removed = false;
@@ -850,7 +852,6 @@ export function DatasetsTab({ accounts, datasets, onChanged }: DatasetsTabProps)
 				/>
 			) : null}
 			{previewing ? <PreviewModal dataset={previewing} onClose={() => setPreviewing(null)} /> : null}
-			<ConfirmDialog />
 		</div>
 	);
 }

@@ -6,7 +6,6 @@ import { SectionHeading, TabBar } from "../../../components/forms";
 import { useTranslation } from "../../../i18n";
 import { settingsPath } from "../../../routes";
 import { learningPendingCount } from "../../../stores/learning-store";
-import { ConfirmDialog } from "../../../ui";
 import { HistoryTab } from "./HistoryTab";
 import { LearningSettingsTab } from "./LearningSettingsTab";
 import { ReviewTab } from "./ReviewTab";
@@ -69,7 +68,6 @@ export function LearningSection({ subPath }: LearningSectionProps): VNode {
 				/>
 			) : null}
 			{tab === "settings" ? <LearningSettingsTab /> : null}
-			<ConfirmDialog />
 		</div>
 	);
 }

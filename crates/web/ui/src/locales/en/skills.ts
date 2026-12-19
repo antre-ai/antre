@@ -123,6 +123,8 @@ export default {
 		noResults: "No skills found. Try a different search term.",
 	},
 	extra: {
+		deleteConfirm: 'Delete skill "{{name}}"?',
+		deleteConfirmText: "This removes the entire skill directory.",
 		disableAllConfirm: "Disable all third-party skills now?",
 		disableAll: "Disable all",
 		enableAllConfirm_one: "You are about to enable {{count}} skill. Continue?",

@@ -5,15 +5,16 @@ import { initAppShell } from "./app-shell";
 import * as _chatUi from "./chat-ui";
 import { installCodeCopyHandler } from "./code-copy";
 import { initHighlighter } from "./code-highlight";
+import { CommandPalette } from "./components/CommandPalette";
 import { SessionList } from "./components/SessionList";
 import { mountSidebarAccount } from "./components/SidebarAccount";
-import { mountContextMenuHost } from "./components/ui/Menu";
 import * as _deliveryEvents from "./delivery-events";
 import * as _events from "./events";
 import { onEvent } from "./events";
 import { formatBytes } from "./format";
 import * as gon from "./gon";
 import * as _helpers from "./helpers";
+import { mountHosts } from "./hosts";
 import * as _i18n from "./i18n";
 import { init as initI18n, t, translateStaticElements } from "./i18n";
 import { initMobile } from "./mobile";
@@ -40,8 +41,8 @@ import {
 	startNewSession,
 } from "./sessions";
 import { loadOrganization } from "./sessions/organization";
+import { ShareDialogs } from "./share-dialogs";
 import { initSidebarResize } from "./sidebar-resize";
-
 import * as S from "./state";
 import { canSignOut } from "./stores/auth-ui-store";
 import { setAgentPromptHandler, togglePalette } from "./stores/command-store";
@@ -57,7 +58,6 @@ import { initTheme, injectMarkdownStyles } from "./theme";
 import type { VaultStatus } from "./types/gon";
 import type { DeliveryPayload } from "./types/ws-events";
 import * as _ui from "./ui";
-import { GlobalDialogs, Toasts } from "./ui";
 import { connect } from "./websocket";
 import * as _wsConnect from "./ws-connect";
 
@@ -284,7 +284,7 @@ if (commandPaletteBtn) {
 if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("is-embedded");
 initAppShell();
 installCodeCopyHandler();
-mountContextMenuHost();
+mountHosts();
 // These render translated labels, so wait for the locale bundles.
 void i18nReady.then(() => {
 	applyMemory(gon.get("mem") as MemInfo | null);
@@ -567,17 +567,16 @@ function startApp(): void {
 	const sessionListEl = S.$("sessionList");
 	if (sessionListEl) render(<SessionList />, sessionListEl);
 
-	// Mount global signal-driven dialogs (confirm, share visibility, share link).
 	const dialogRoot = document.createElement("div");
 	dialogRoot.id = "preactDialogRoot";
 	document.body.appendChild(dialogRoot);
-	render(<GlobalDialogs />, dialogRoot);
-
-	// Mount global toast notifications (used by showToast() from any page).
-	const toastRoot = document.createElement("div");
-	toastRoot.id = "preactToastRoot";
-	document.body.appendChild(toastRoot);
-	render(<Toasts />, toastRoot);
+	render(
+		<>
+			<ShareDialogs />
+			<CommandPalette />
+		</>,
+		dialogRoot,
+	);
 
 	let path = location.pathname;
 	if (path === "/") {

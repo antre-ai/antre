@@ -960,9 +960,7 @@ test.describe("Session management", () => {
 		await expect(page.getByText("Danger zone")).toBeVisible({ timeout: 10_000 });
 		await page.getByRole("button", { name: "Delete all sessions" }).click();
 
-		const confirmModal = page.locator(".provider-modal-backdrop:not(.hidden)").filter({
-			hasText: /Delete \d+ sessions\?/,
-		});
+		const confirmModal = page.getByRole("alertdialog", { name: /Delete \d+ sessions\?/ });
 		await expect(confirmModal).toBeVisible({ timeout: 10_000 });
 		await confirmModal.getByRole("button", { name: "Delete", exact: true }).click();
 		await expect(confirmModal).toHaveCount(0, { timeout: 10_000 });
@@ -1050,9 +1048,7 @@ test.describe("Session management", () => {
 		await deleteBtn.click();
 
 		// The confirmation dialog should NOT be visible.
-		const confirmModal = page.locator(".provider-modal-backdrop:not(.hidden)").filter({
-			hasText: "Delete this session?",
-		});
+		const confirmModal = page.getByRole("alertdialog", { name: "Delete this session?" });
 		await expect(confirmModal).toHaveCount(0);
 
 		// The session should be deleted immediately (no dialog appeared)
@@ -1092,9 +1088,7 @@ test.describe("Session management", () => {
 		await deleteBtn.click();
 
 		// The confirmation dialog SHOULD appear
-		const confirmModal = page.locator(".provider-modal-backdrop:not(.hidden)").filter({
-			hasText: "Delete this session?",
-		});
+		const confirmModal = page.getByRole("alertdialog", { name: "Delete this session?" });
 		await expect(confirmModal).toBeVisible({ timeout: 10_000 });
 
 		// Dismiss the dialog by clicking Cancel
@@ -1326,9 +1320,7 @@ test.describe("Session management", () => {
 		// Click delete — should show confirmation since it has messages
 		await deleteBtn.click();
 
-		const confirmModal = page.locator(".provider-modal-backdrop:not(.hidden)").filter({
-			hasText: "Delete this session?",
-		});
+		const confirmModal = page.getByRole("alertdialog", { name: "Delete this session?" });
 		await expect(confirmModal).toBeVisible({ timeout: 10_000 });
 		await confirmModal.getByRole("button", { name: "Delete", exact: true }).click();
 		await expect(confirmModal).toHaveCount(0, { timeout: 10_000 });

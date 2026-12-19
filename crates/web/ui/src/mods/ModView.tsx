@@ -8,6 +8,7 @@
 
 import { type ComponentChildren, Fragment, type VNode } from "preact";
 import { useState } from "preact/hooks";
+import { confirmAction } from "../confirm";
 import { renderMarkdown } from "../helpers";
 import { t } from "../i18n";
 import { targetChecked, targetValue } from "../typed-events";
@@ -56,9 +57,16 @@ function modMarkdown(text: string): string {
 	return renderMarkdown(text.replace(/!\[/g, "["));
 }
 
-function openLink(href: string): void {
+async function openLink(href: string): Promise<void> {
 	if (!/^https?:\/\//i.test(href.trim())) return;
-	if (!window.confirm(t("mods:view.openLink", { url: href }))) return;
+	if (
+		!(await confirmAction({
+			title: t("mods:view.openLink"),
+			text: <span className="wrap-anywhere">{href}</span>,
+			confirmLabel: t("common:actions.openLink"),
+		}))
+	)
+		return;
 	window.open(href, "_blank", "noopener,noreferrer");
 }
 
@@ -330,7 +338,7 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 					rel="noopener noreferrer"
 					onClick={(event) => {
 						event.preventDefault();
-						openLink(node.href);
+						void openLink(node.href);
 					}}
 				>
 					{node.text}

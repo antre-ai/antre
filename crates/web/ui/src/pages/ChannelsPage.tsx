@@ -15,13 +15,14 @@ import {
 import { TabBar } from "../components/forms/Tabs";
 import { RichText } from "../components/RichText";
 import { IconButton } from "../components/ui/IconButton";
+import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { get as getGon } from "../gon";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { connected } from "../signals";
 import * as S from "../state";
-import { ConfirmDialog, copyToClipboard, requestConfirm, showToast } from "../ui";
+import { copyToClipboard, showToast } from "../ui";
 import { AddDiscordModal } from "./channels/modals/AddDiscordModal";
 import { AddMatrixModal } from "./channels/modals/AddMatrixModal";
 import { AddNostrModal } from "./channels/modals/AddNostrModal";
@@ -561,7 +562,11 @@ interface ChannelCardProps {
 
 function ChannelCard({ channel: ch }: ChannelCardProps): VNode {
 	function onRemove(): void {
-		requestConfirm(t("channels:card.removeConfirm", { name: ch.name || ch.account_id })).then((yes) => {
+		confirmAction({
+			title: t("channels:card.removeConfirm", { name: ch.name || ch.account_id }),
+			confirmLabel: t("common:actions.remove"),
+			tone: "danger",
+		}).then((yes) => {
 			if (!yes) return;
 			sendRpc("channels.remove", { type: channelType(ch.type), account_id: ch.account_id }).then((r) => {
 				if (r?.ok) loadChannels();
@@ -992,7 +997,6 @@ function ChannelsPageComponent(): VNode {
 			<AddWhatsAppModal />
 			<EditChannelModal />
 			<ApproveSenderModal />
-			<ConfirmDialog />
 		</div>
 	);
 }

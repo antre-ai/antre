@@ -59,7 +59,7 @@ test.describe("Slack channel settings", () => {
 		await installSlackChannelMock(page, null);
 
 		await page.getByRole("button", { name: "Connect Slack", exact: true }).click();
-		const modal = page.locator(".modal-box");
+		const modal = page.getByRole("dialog");
 		const guide = page.getByTestId("slack-setup-guide");
 		await expect(guide).toBeVisible();
 
@@ -147,7 +147,7 @@ test.describe("Slack channel settings", () => {
 
 		// Open the edit modal for the mocked Slack channel.
 		await page.locator('button[title="Edit test-bot"]').click();
-		const modal = page.locator(".modal-box");
+		const modal = page.getByRole("dialog");
 		await expect(modal.getByText("Acknowledge with reactions", { exact: true })).toBeVisible();
 
 		const ackCheckbox = modal
