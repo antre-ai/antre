@@ -17,4 +17,11 @@ export default {
 		step1: "点击菜单按钮",
 		step2: '选择"添加到主屏幕"或"安装应用"',
 	},
+	notification: {
+		show: "查看",
+		dismiss: "忽略",
+		newReply: "有新回复",
+		earlier_one: "… 以及更早的 {{count}} 条消息",
+		earlier_other: "… 以及更早的 {{count}} 条消息",
+	},
 };

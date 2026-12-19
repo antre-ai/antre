@@ -1,5 +1,7 @@
 // PWA utilities - service worker registration and install prompt handling
 
+import { effect } from "@preact/signals";
+import { locale } from "./i18n";
 import { initPresenceReporting } from "./push";
 import { navigate } from "./router";
 
@@ -165,12 +167,25 @@ function syncAppBadge(): void {
 		});
 }
 
+/** The worker writes its notifications in the language of the app, also while no page is open. */
+function shareLocaleWithWorker(): void {
+	if (!("caches" in window)) return;
+	effect(() => {
+		const response = new Response(locale.value);
+		void caches
+			.open("antre-state")
+			.then((cache) => cache.put("/__antre__/locale", response))
+			.catch((error) => console.warn("Failed to share the language with the service worker:", error));
+	});
+}
+
 // Initialize PWA features
 export function initPWA(): void {
 	syncStandaloneClass();
 
 	// Register service worker
 	registerServiceWorker();
+	shareLocaleWithWorker();
 
 	// Report foreground presence so the server can skip push for the device
 	// that is already watching the session.

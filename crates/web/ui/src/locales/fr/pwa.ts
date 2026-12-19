@@ -17,4 +17,11 @@ export default {
 		step1: "Touchez le bouton de menu ",
 		step2: "Choisissez « Ajouter à l’écran d’accueil » ou « Installer l’application »",
 	},
+	notification: {
+		show: "Afficher",
+		dismiss: "Ignorer",
+		newReply: "Nouvelle réponse",
+		earlier_one: "… et {{count}} message plus ancien",
+		earlier_other: "… et {{count}} messages plus anciens",
+	},
 };

@@ -24,7 +24,8 @@ async function hashTree(url, root = url) {
 	}
 }
 
-for (const path of ["./src/sw.ts", "./build-sw.mjs", "./package.json", "./package-lock.json"]) {
+const locales = ["en", "fr", "zh", "zh-TW"].map((lng) => `./src/locales/${lng}/pwa.ts`);
+for (const path of ["./src/sw.ts", ...locales, "./build-sw.mjs", "./package.json", "./package-lock.json"]) {
 	hash.update(path);
 	hash.update(await readFile(new URL(path, import.meta.url)));
 }

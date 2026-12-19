@@ -3,6 +3,11 @@
 
 /// <reference lib="webworker" />
 
+import en from "./locales/en/pwa";
+import fr from "./locales/fr/pwa";
+import zh from "./locales/zh/pwa";
+import zhTW from "./locales/zh-TW/pwa";
+
 // Service Worker global: `self` is Window in DOM lib but ServiceWorkerGlobalScope at runtime.
 // The double cast is unavoidable when both DOM and WebWorker types coexist in tsconfig.
 const sw = self as unknown as ServiceWorkerGlobalScope;
@@ -26,6 +31,7 @@ const STATE_KEYS = {
 	pushDisabled: "/__antre__/push-disabled",
 	pushRotationPending: "/__antre__/push-rotation-pending",
 	notificationOrder: "/__antre__/push-notification-order",
+	locale: "/__antre__/locale",
 } as const;
 const PUSH_STATE_LOCK = "antre-push-state";
 
@@ -258,6 +264,21 @@ interface OrderedPushState {
 	stale: boolean;
 }
 
+type NotificationTexts = typeof en.notification;
+
+const TEXTS: Record<string, NotificationTexts> = {
+	en: en.notification,
+	fr: fr.notification,
+	zh: zh.notification,
+	"zh-TW": zhTW.notification,
+};
+
+/** In the language of the app, which its pages leave in the state cache. */
+async function notificationTexts(): Promise<NotificationTexts> {
+	const stored = await (await caches.open(STATE_CACHE)).match(STATE_KEYS.locale);
+	return TEXTS[stored ? await stored.text() : ""] ?? en.notification;
+}
+
 /** Group notifications per session so one chat never floods the shade. */
 function notificationTag(data: PushData): string {
 	return data.sessionKey ? `antre:session:${data.sessionKey}` : "antre:general";
@@ -286,14 +307,19 @@ function notificationMatchesSession(notification: Notification, sessionKey: stri
 	);
 }
 
-function buildBody(data: PushData, existing: Notification[]): { body: string; count: number } {
-	const body = data.body || "New response available";
+function buildBody(
+	data: PushData,
+	existing: Notification[],
+	texts: NotificationTexts,
+): { body: string; count: number } {
+	const body = data.body || texts.newReply;
 	const previousCount = existing.reduce((sum, notification) => sum + storedNotificationCount(notification), 0);
 	const count = previousCount + 1;
 	if (count <= 1) {
 		return { body, count };
 	}
-	return { body: `${body}\n… and ${count - 1} earlier message${count - 1 === 1 ? "" : "s"}`, count };
+	const earlier = count - 1 === 1 ? texts.earlier_one : texts.earlier_other;
+	return { body: `${body}\n${earlier.replace("{{count}}", String(count - 1))}`, count };
 }
 
 function newNotificationId(): string {
@@ -527,7 +553,8 @@ async function handlePush(data: PushData): Promise<void> {
 	const existing = sessionKey
 		? outstanding.filter((notification) => notificationMatchesSession(notification, sessionKey))
 		: outstanding.filter((notification) => notification.tag === tag);
-	const { body, count } = buildBody(data, existing);
+	const texts = await notificationTexts();
+	const { body, count } = buildBody(data, existing, texts);
 	const silent = alreadyVisible || data.silent === true;
 	const notificationId = data.notificationId ?? newNotificationId();
 	const url = data.url || "/chats";
@@ -548,15 +575,15 @@ async function handlePush(data: PushData): Promise<void> {
 			order: data.order,
 		},
 		actions: [
-			{ action: "open", title: "View" },
-			{ action: "dismiss", title: "Dismiss" },
+			{ action: "open", title: texts.show },
+			{ action: "dismiss", title: texts.dismiss },
 		],
 	};
 	if (!silent) {
 		options.vibrate = [100, 50, 100];
 	}
 
-	await sw.registration.showNotification(data.title || "antre", options);
+	await sw.registration.showNotification(data.title || "Antre", options);
 	if (ordered) {
 		ordered.orders[ordered.sessionKey] = ordered.order;
 		await writeNotificationOrders(ordered.cache, ordered.orders);
@@ -580,7 +607,7 @@ sw.addEventListener("push", (event: PushEvent) => {
 	try {
 		data = event.data ? (event.data.json() as PushData) : {};
 	} catch {
-		data = { body: event.data ? event.data.text() : "New message from antre" };
+		data = { body: event.data?.text() };
 	}
 
 	const queued = pushQueue.then(() => handlePush(data));

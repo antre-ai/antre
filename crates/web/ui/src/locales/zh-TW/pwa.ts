@@ -17,4 +17,11 @@ export default {
 		step1: "點選選單按鈕 ",
 		step2: "選取「加入主畫面」或「安裝應用程式」",
 	},
+	notification: {
+		show: "檢視",
+		dismiss: "忽略",
+		newReply: "有新回覆",
+		earlier_one: "… 以及更早的 {{count}} 則訊息",
+		earlier_other: "… 以及更早的 {{count}} 則訊息",
+	},
 };

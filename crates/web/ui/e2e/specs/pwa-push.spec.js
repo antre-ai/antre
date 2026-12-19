@@ -664,6 +664,35 @@ test.describe("service worker", () => {
 		await expect.poll(() => worker.evaluate(() => self.__antreBadgeCount)).toBe(3);
 	});
 
+	test("writes its notifications in the language of the app", async ({ page, context }) => {
+		await context.grantPermissions(["notifications"]);
+		const worker = await getActiveWorker(page, context);
+		await clearNotifications(worker);
+		await installNotificationHarness(worker);
+		const stored = () =>
+			page.evaluate(async () => {
+				const response = await (await caches.open("antre-state")).match("/__antre__/locale");
+				return response ? await response.text() : null;
+			});
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+		await expect.poll(stored).toBe("fr");
+
+		const shown = () =>
+			worker.evaluate(() =>
+				self.__antreNotifications.map(({ title, body, actions }) => ({
+					title,
+					body,
+					actions: actions.map((action) => action.title),
+				})),
+			);
+		await deliverPush(page, context, { title: "Antre", sessionKey: "locale-test" });
+		await expect.poll(shown).toEqual([{ title: "Antre", body: "Nouvelle réponse", actions: ["Afficher", "Ignorer"] }]);
+		await deliverPush(page, context, { title: "Antre", body: "Terminé", sessionKey: "locale-test" });
+		await expect
+			.poll(shown)
+			.toEqual([{ title: "Antre", body: "Terminé\n… et 1 message plus ancien", actions: ["Afficher", "Ignorer"] }]);
+	});
+
 	test("clears legacy-tagged notifications by their stored session", async ({ page, context }) => {
 		const worker = await getActiveWorker(page, context);
 		await clearNotifications(worker);
