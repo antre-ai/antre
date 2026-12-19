@@ -1,59 +1,27 @@
 //! `/loop` for the web UI and channels, and the `loop.*` RPCs.
 
-use std::time::Duration;
-
 use serde_json::{Value, json};
 
 use super::{
-    command::{LoopCommand, describe_duration, parse},
+    answer::{LoopAnswer, LoopError, LoopOutcome},
+    command::{LoopCommand, parse},
     runner,
-    store::SessionLoop,
 };
 
-/// One line saying what a loop does and when it runs next.
-pub(crate) fn describe(entry: &SessionLoop) -> String {
-    let pace = match entry.interval_secs {
-        Some(seconds) => format!("every {}", describe_duration(Duration::from_secs(seconds))),
-        None => "self-paced".to_string(),
-    };
-    let next = match entry.next_at {
-        Some(next_at) => {
-            let wait = (next_at - runner::now_ms()).max(0);
-            let wait = Duration::from_millis(u64::try_from(wait).unwrap_or(0));
-            if wait.as_secs() == 0 {
-                "next run now".to_string()
-            } else {
-                format!(
-                    "next run in {}",
-                    describe_duration(Duration::from_secs(wait.as_secs()))
-                )
-            }
-        },
-        None => "running now".to_string(),
-    };
-    format!(
-        "Looping {pace} ({next}, {runs} run(s) so far): {prompt}",
-        runs = entry.iterations,
-        prompt = entry.prompt
-    )
-}
-
 /// Run a `/loop` command for a session and say what happened.
-pub(crate) fn run_command(session_key: &str, args: &str) -> Result<String, String> {
+pub(crate) fn run_command(session_key: &str, args: &str) -> Result<LoopAnswer, LoopError> {
     Ok(match parse(args)? {
         LoopCommand::Show => match runner::get(session_key)? {
-            Some(entry) => describe(&entry),
-            None => "No loop. Start one with /loop [interval] <prompt>, e.g. /loop 10m check \
-                     the build, or /loop <prompt> to let the agent pick each delay."
-                .to_string(),
+            Some(entry) => LoopAnswer::with_loop(LoopOutcome::Shown, entry),
+            None => LoopAnswer::without_loop(LoopOutcome::None),
         },
-        LoopCommand::Stop => match runner::stop(session_key)? {
-            Some(_) => "Loop stopped.".to_string(),
-            None => "No loop is running.".to_string(),
-        },
+        LoopCommand::Stop => LoopAnswer::without_loop(match runner::stop(session_key)? {
+            Some(_) => LoopOutcome::Stopped,
+            None => LoopOutcome::NotRunning,
+        }),
         LoopCommand::Start { prompt, interval } => {
             let entry = runner::start(session_key, &prompt, interval)?;
-            format!("Loop started. {}", describe(&entry))
+            LoopAnswer::with_loop(LoopOutcome::Started, entry)
         },
     })
 }
@@ -67,24 +35,23 @@ fn session_key(params: &Value) -> Result<&str, String> {
 }
 
 /// `loop.get`: `{ sessionKey }` → `{ loop }`.
-pub(crate) fn rpc_get(params: &Value) -> Result<Value, String> {
+pub(crate) fn rpc_get(params: &Value) -> Result<Value, LoopError> {
     Ok(json!({ "loop": runner::get(session_key(params)?)? }))
 }
 
-/// `loop.command`: `{ sessionKey, command }` → `{ loop, message }`, with
+/// `loop.command`: `{ sessionKey, command }` → a [`LoopAnswer`], with
 /// `command` the text after `/loop`.
-pub(crate) fn rpc_command(params: &Value) -> Result<Value, String> {
+pub(crate) fn rpc_command(params: &Value) -> Result<Value, LoopError> {
     let key = session_key(params)?;
     let command = params
         .get("command")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    let message = run_command(key, command)?;
-    Ok(json!({ "loop": runner::get(key)?, "message": message }))
+    Ok(json!(run_command(key, command)?))
 }
 
 /// `loop.stop`: `{ sessionKey }` → `{ stopped }`.
-pub(crate) fn rpc_stop(params: &Value) -> Result<Value, String> {
+pub(crate) fn rpc_stop(params: &Value) -> Result<Value, LoopError> {
     Ok(json!({ "stopped": runner::stop(session_key(params)?)?.is_some() }))
 }
 
@@ -101,10 +68,13 @@ mod tests {
         assert_eq!(rpc_get(&params).unwrap()["loop"], Value::Null);
         let shown = rpc_command(&json!({"sessionKey": "rpc-loop", "command": ""})).unwrap();
         assert!(shown["message"].as_str().unwrap().starts_with("No loop."));
+        assert_eq!(shown["outcome"], "none");
+        assert_eq!(shown["loop"], Value::Null);
 
         let started =
             rpc_command(&json!({"sessionKey": "rpc-loop", "command": "15m check the deploy"}))
                 .unwrap();
+        assert_eq!(started["outcome"], "started");
         assert_eq!(started["loop"]["intervalSecs"], 900);
         assert_eq!(started["loop"]["prompt"], "check the deploy");
         let message = started["message"].as_str().unwrap();
@@ -114,29 +84,16 @@ mod tests {
         );
 
         let bad = rpc_command(&json!({"sessionKey": "rpc-loop", "command": "10s too fast"}));
-        assert!(bad.is_err());
+        assert_eq!(bad, Err(LoopError::interval_out_of_range()));
         assert_eq!(rpc_get(&params).unwrap()["loop"]["intervalSecs"], 900);
+
+        let shown = rpc_command(&json!({"sessionKey": "rpc-loop", "command": "status"})).unwrap();
+        assert_eq!(shown["outcome"], "shown");
 
         assert_eq!(rpc_stop(&params).unwrap()["stopped"], true);
         assert_eq!(rpc_stop(&params).unwrap()["stopped"], false);
+        let stopped = rpc_command(&json!({"sessionKey": "rpc-loop", "command": "stop"})).unwrap();
+        assert_eq!(stopped["outcome"], "not_running");
         assert!(rpc_get(&json!({})).is_err());
-    }
-
-    #[test]
-    fn descriptions_say_the_pace_and_the_next_run() {
-        let entry = SessionLoop {
-            session_key: "s".into(),
-            prompt: "watch CI".into(),
-            interval_secs: None,
-            next_at: None,
-            iterations: 2,
-            created_at: 0,
-            expires_at: 0,
-            reason: None,
-        };
-        assert_eq!(
-            describe(&entry),
-            "Looping self-paced (running now, 2 run(s) so far): watch CI"
-        );
     }
 }

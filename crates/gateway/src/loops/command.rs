@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+use super::answer::LoopError;
+
 /// Shortest interval of a fixed loop.
 pub(crate) const MIN_INTERVAL: Duration = Duration::from_secs(60);
 /// Longest interval of a fixed loop, and longest self-paced delay.
@@ -33,7 +35,7 @@ pub(crate) fn parse_interval(word: &str) -> Option<Duration> {
     Some(Duration::from_secs(amount.checked_mul(seconds)?))
 }
 
-pub(crate) fn parse(args: &str) -> Result<LoopCommand, String> {
+pub(crate) fn parse(args: &str) -> Result<LoopCommand, LoopError> {
     let args = args.trim();
     match args {
         "" | "status" => return Ok(LoopCommand::Show),
@@ -54,16 +56,10 @@ pub(crate) fn parse(args: &str) -> Result<LoopCommand, String> {
         });
     };
     if rest.is_empty() {
-        return Err(
-            "/loop needs a prompt after the interval, e.g. /loop 10m check the build".into(),
-        );
+        return Err(LoopError::PromptMissing);
     }
     if interval < MIN_INTERVAL || interval > MAX_INTERVAL {
-        return Err(format!(
-            "the interval must be between {} and {}",
-            describe_duration(MIN_INTERVAL),
-            describe_duration(MAX_INTERVAL)
-        ));
+        return Err(LoopError::interval_out_of_range());
     }
     Ok(LoopCommand::Start {
         prompt: rest.to_string(),
@@ -133,9 +129,10 @@ mod tests {
 
     #[test]
     fn bad_intervals_are_refused() {
-        assert!(parse("10m").is_err(), "needs a prompt");
-        assert!(parse("30s too fast").is_err());
-        assert!(parse("2d too slow").is_err());
+        let out_of_range = LoopError::interval_out_of_range();
+        assert_eq!(parse("10m"), Err(LoopError::PromptMissing));
+        assert_eq!(parse("30s too fast"), Err(out_of_range.clone()));
+        assert_eq!(parse("2d too slow"), Err(out_of_range));
     }
 
     #[test]

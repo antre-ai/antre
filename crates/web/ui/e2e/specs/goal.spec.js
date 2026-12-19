@@ -120,6 +120,43 @@ test.describe("Session goals", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("/goal answers and refuses in the language of the page", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await expectRpcOk(page, "goal.set", {
+			sessionKey: "main",
+			objective: "Livrer la version",
+			criteria: "le tag est publié",
+			maxTurns: 3,
+			start: false,
+		});
+		const input = page.locator("#chatInput");
+		const run = async (command) => {
+			await input.fill(command);
+			await input.press("Enter");
+		};
+
+		await run("/goal");
+		const shown = page.getByText(/^Objectif\u00a0: Livrer la version/);
+		await expect(shown).toContainText("En cours · Tour 0 sur 3");
+		await expect(shown).toContainText("Terminé quand\u00a0: le tag est publié");
+
+		await run("/goal pause");
+		await expect(page.getByText(/^Objectif mis en pause\u00a0: Livrer la version/)).toBeVisible();
+		await run("/goal pause");
+		await expect(page.getByText(/^Impossible tant que l’objectif est marqué «\u00a0En pause\u00a0»\.$/)).toBeVisible();
+
+		await run("/goal clear");
+		await expect(page.getByText("Objectif supprimé.", { exact: true })).toBeVisible();
+		await run("/goal stop");
+		await expect(page.getByText("Cette session n’a pas d’objectif.", { exact: true })).toBeVisible();
+		await run("/goal --turns beaucoup avancer");
+		await expect(page.getByText(/^«\u00a0beaucoup\u00a0» n’est pas un nombre de tours\.$/)).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("goal turns show as a thin marker that opens on the message", async ({ page }) => {
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);

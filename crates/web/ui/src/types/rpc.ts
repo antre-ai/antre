@@ -8,6 +8,8 @@ export interface RpcError {
 	code: string;
 	message: string;
 	serverMessage?: string;
+	/** What the error is about, when the method documents it. */
+	details?: unknown;
 }
 
 /**

@@ -162,7 +162,11 @@ active goals stop being pursued.
 | `goal.set` | write | `sessionKey`, `objective`, `criteria?`, `check?` (validation command), `maxTurns?`, `start?` (default true); or `sessionKey`, `command` (the text after `/goal`) |
 | `goal.pause`, `goal.resume`, `goal.stop` | write | `sessionKey` |
 
-Each returns `{ goal }` (`goal.set` with `command` also returns `message`).
+Each returns `{ goal }`. `goal.set` with `command` also returns `outcome` (`none`,
+`shown`, `set`, `paused`, `resumed`, `stopped` or `cleared`) and `message`, the
+English sentence the channels send; the web chat writes its own from `outcome`
+and `goal`. A refused command carries a `reason` and its values in the `details`
+of the error.
 Clients subscribed to `goal.updated` get `{ sessionKey, goal }` on every change;
 `goal` is `null` after `/goal clear`.
 

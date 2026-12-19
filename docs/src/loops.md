@@ -44,8 +44,13 @@ self-paced loop that was running then runs again a minute after the start.
 | Method | Params | Returns |
 |--------|--------|---------|
 | `loop.get` | `{ sessionKey }` | `{ loop }` |
-| `loop.command` | `{ sessionKey, command }` (the text after `/loop`) | `{ loop, message }` |
+| `loop.command` | `{ sessionKey, command }` (the text after `/loop`) | `{ loop, outcome, message }` |
 | `loop.stop` | `{ sessionKey }` | `{ stopped }` |
+
+`outcome` is `none`, `shown`, `started`, `stopped` or `not_running`. `message` is the
+English sentence the channels send; the web chat writes its own from `outcome`
+and `loop`. A refused command carries a `reason` and its values in the `details`
+of the error.
 
 The `loop.updated` event carries `{ sessionKey, loop }` (`loop` is `null`
 once it ends). A loop is `{ sessionKey, prompt, intervalSecs, nextAt,

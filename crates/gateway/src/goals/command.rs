@@ -1,5 +1,7 @@
 //! Parsing `/goal` arguments, shared by channels and the web UI.
 
+use super::answer::GoalError;
+
 /// What a `/goal` command asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum GoalCommand {
@@ -20,8 +22,6 @@ pub(crate) enum GoalCommand {
 
 const CRITERIA_MARKERS: &[&str] = &["done when:", "done when", "until:"];
 const CHECK_FLAG: &str = "--check";
-const USAGE: &str =
-    "usage: /goal [--check \"<command>\"] <objective> [done when: <criteria>] [--turns N]";
 
 /// Where `--check` starts as a word of its own.
 fn find_check_flag(args: &str) -> Option<usize> {
@@ -37,7 +37,7 @@ fn find_check_flag(args: &str) -> Option<usize> {
 
 /// Split off `--check "<command>"`, `--check '<command>'`, `--check=<word>`
 /// or `--check <word>`. Quotes keep the command's spaces.
-fn take_check(args: &str) -> Result<(String, Option<String>), String> {
+fn take_check(args: &str) -> Result<(String, Option<String>), GoalError> {
     let Some(at) = find_check_flag(args) else {
         return Ok((args.to_string(), None));
     };
@@ -48,9 +48,7 @@ fn take_check(args: &str) -> Result<(String, Option<String>), String> {
     let (command, rest) = match value_start.chars().next() {
         Some(quote @ ('"' | '\'')) => {
             let body = &value_start[1..];
-            let end = body
-                .find(quote)
-                .ok_or_else(|| format!("{CHECK_FLAG} has an unclosed {quote}"))?;
+            let end = body.find(quote).ok_or(GoalError::CheckUnclosed { quote })?;
             (&body[..end], &body[end + 1..])
         },
         _ => {
@@ -62,17 +60,17 @@ fn take_check(args: &str) -> Result<(String, Option<String>), String> {
     };
     let command = command.trim();
     if command.is_empty() {
-        return Err(format!("{CHECK_FLAG} needs a command"));
+        return Err(GoalError::CheckEmpty);
     }
     let remaining = format!("{} {}", &args[..at], rest);
     if find_check_flag(&remaining).is_some() {
-        return Err(format!("only one {CHECK_FLAG} per goal"));
+        return Err(GoalError::CheckRepeated);
     }
     Ok((remaining, Some(command.to_string())))
 }
 
 /// Split off `--turns N` (or `-n N`) wherever it appears.
-fn take_turns(args: &str) -> Result<(String, Option<u32>), String> {
+fn take_turns(args: &str) -> Result<(String, Option<u32>), GoalError> {
     let words: Vec<&str> = args.split_whitespace().collect();
     let mut kept = Vec::with_capacity(words.len());
     let mut turns = None;
@@ -88,12 +86,14 @@ fn take_turns(args: &str) -> Result<(String, Option<u32>), String> {
                     words
                         .get(index)
                         .copied()
-                        .ok_or_else(|| format!("{word} needs a number of turns"))?
+                        .ok_or_else(|| GoalError::TurnsMissing {
+                            flag: word.to_string(),
+                        })?
                 },
             };
-            let parsed = value
-                .parse::<u32>()
-                .map_err(|_| format!("invalid number of turns: {value}"))?;
+            let parsed = value.parse::<u32>().map_err(|_| GoalError::TurnsInvalid {
+                value: value.to_string(),
+            })?;
             turns = Some(parsed);
         } else {
             kept.push(word);
@@ -108,7 +108,7 @@ fn take_turns(args: &str) -> Result<(String, Option<u32>), String> {
 /// `/goal [--check "<command>"] <objective> [done when: <criteria>] [--turns N]`
 /// sets a goal;
 /// `/goal`, `status`, `pause`, `resume`, `stop` and `clear` manage it.
-pub(crate) fn parse(args: &str) -> Result<GoalCommand, String> {
+pub(crate) fn parse(args: &str) -> Result<GoalCommand, GoalError> {
     let trimmed = args.trim();
     match trimmed.to_ascii_lowercase().as_str() {
         "" | "status" | "show" => return Ok(GoalCommand::Show),
@@ -136,7 +136,7 @@ pub(crate) fn parse(args: &str) -> Result<GoalCommand, String> {
         None => (text.trim(), None),
     };
     if objective.is_empty() {
-        return Err(USAGE.into());
+        return Err(GoalError::Usage);
     }
     Ok(GoalCommand::Set {
         objective: objective.to_string(),
@@ -233,32 +233,32 @@ mod tests {
 
     #[test]
     fn bad_validation_commands_are_explained() {
-        assert!(parse("go --check").unwrap_err().contains("needs a command"));
-        assert!(
-            parse("go --check \"cargo test")
-                .unwrap_err()
-                .contains("unclosed")
+        assert_eq!(parse("go --check"), Err(GoalError::CheckEmpty));
+        assert_eq!(
+            parse("go --check \"cargo test"),
+            Err(GoalError::CheckUnclosed { quote: '"' })
         );
-        assert!(
-            parse("go --check a --check b")
-                .unwrap_err()
-                .contains("only one")
+        assert_eq!(
+            parse("go --check a --check b"),
+            Err(GoalError::CheckRepeated)
         );
-        assert!(parse("--check make").unwrap_err().starts_with("usage"));
+        assert_eq!(parse("--check make"), Err(GoalError::Usage));
     }
 
     #[test]
     fn bad_input_is_explained() {
-        assert!(parse("--turns").unwrap_err().contains("needs a number"));
-        assert!(
-            parse("go --turns many")
-                .unwrap_err()
-                .contains("invalid number")
+        assert_eq!(
+            parse("--turns"),
+            Err(GoalError::TurnsMissing {
+                flag: "--turns".into()
+            })
         );
-        assert!(
-            parse("done when: it works")
-                .unwrap_err()
-                .starts_with("usage")
+        assert_eq!(
+            parse("go --turns many"),
+            Err(GoalError::TurnsInvalid {
+                value: "many".into()
+            })
         );
+        assert_eq!(parse("done when: it works"), Err(GoalError::Usage));
     }
 }

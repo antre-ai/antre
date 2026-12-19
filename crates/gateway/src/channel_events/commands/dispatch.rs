@@ -181,10 +181,11 @@ pub(in crate::channel_events) async fn dispatch_command(
         "steer" => quick_actions::handle_steer(state, &session_key, args).await,
         "goal" => crate::goals::run_command(state, &session_key, args)
             .await
-            .map_err(ChannelError::invalid_input),
-        "loop" => {
-            crate::loops::run_command(&session_key, args).map_err(ChannelError::invalid_input)
-        },
+            .map(|answer| answer.message)
+            .map_err(|error| ChannelError::invalid_input(error.to_string())),
+        "loop" => crate::loops::run_command(&session_key, args)
+            .map(|answer| answer.message)
+            .map_err(|error| ChannelError::invalid_input(error.to_string())),
         "queue" => {
             quick_actions::handle_queue(state, &session_key, &reply_to, sender_id, args).await
         },

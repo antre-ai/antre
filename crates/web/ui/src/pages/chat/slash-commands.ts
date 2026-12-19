@@ -637,6 +637,12 @@ function handleRollbackCommand(cmdArgs: string): void {
 	});
 }
 
+/** The answer of `/goal` and `/loop`, one line per fact. */
+function addCommandAnswer(result: { ok: boolean; text: string }, failure: string): void {
+	const answer = chatAddMsg(result.ok ? "system" : "error", result.text || failure);
+	answer?.classList.add("whitespace-pre-line!");
+}
+
 /**
  * Handler map — every `SlashCommandName` must have an entry here.
  * TypeScript will error at `satisfies` if a command is missing.
@@ -778,15 +784,15 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	rollback: (args) => handleRollbackCommand(args),
 
 	goal: (args) => {
-		void runGoalCommand(S.activeSessionKey, args.trim()).then((result) => {
-			chatAddMsg(result.ok ? "system" : "error", result.text || t("chat:slash.goalFailed"));
-		});
+		void runGoalCommand(S.activeSessionKey, args.trim()).then((result) =>
+			addCommandAnswer(result, t("chat:slash.goalFailed")),
+		);
 	},
 
 	loop: (args) => {
-		void runLoopCommand(S.activeSessionKey, args.trim()).then((result) => {
-			chatAddMsg(result.ok ? "system" : "error", result.text || t("chat:slash.loopFailed"));
-		});
+		void runLoopCommand(S.activeSessionKey, args.trim()).then((result) =>
+			addCommandAnswer(result, t("chat:slash.loopFailed")),
+		);
 	},
 };
 

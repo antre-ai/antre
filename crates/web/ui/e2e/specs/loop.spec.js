@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected } = require("../helpers");
+const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
 
 function sessionLoop(overrides) {
 	const now = Date.now();
@@ -38,7 +38,7 @@ async function mockRpcs(page, responses) {
 			const resolve = state.pending?.[parsed.id];
 			if (typeof resolve === "function") {
 				delete state.pending[parsed.id];
-				resolve({ ok: true, payload });
+				resolve(payload?.error ? { ok: false, error: payload.error } : { ok: true, payload });
 			}
 		};
 	}, responses);
@@ -106,16 +106,61 @@ test.describe("Session loops", () => {
 		await waitForWsConnected(page);
 		await mockRpcs(page, {
 			"loop.command": {
-				loop: sessionLoop({ prompt: "check the build", intervalSecs: 300 }),
+				outcome: "started",
+				loop: sessionLoop({ prompt: "check the build", intervalSecs: 300, nextAt: Date.now(), iterations: 0 }),
 				message: "Loop started. Looping every 5m (next run now, 0 run(s) so far): check the build",
 			},
 		});
 		const input = page.locator("#chatInput");
 		await input.fill("/loop 5m check the build");
 		await input.press("Enter");
-		await expect(page.getByText(/^Loop started\. Looping every 5m/)).toBeVisible();
+		const answer = page.getByText(/^Loop started: check the build/);
+		await expect(answer).toBeVisible();
+		await expect(answer).toContainText("every 5m · next run due · 0 runs");
 		expect(await rpcCalls(page, "loop.command")).toEqual([{ sessionKey: "main", command: "5m check the build" }]);
 		await expect(page.getByTestId("loop-banner").getByText("every 5m", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("/loop answers and refuses in French, with real plurals", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const input = page.locator("#chatInput");
+		const run = async (command, response) => {
+			await mockRpcs(page, { "loop.command": response });
+			await input.fill(command);
+			await input.press("Enter");
+		};
+
+		await run("/loop", { outcome: "none", loop: null, message: "No loop." });
+		await expect(page.getByText(/^Aucune boucle\. Lancez-en une avec \/loop/)).toBeVisible();
+
+		await run("/loop 5m vérifie le build", {
+			outcome: "started",
+			loop: sessionLoop({ prompt: "vérifie le build", intervalSecs: 300, nextAt: null, iterations: 1 }),
+			message: "Loop started.",
+		});
+		const started = page.getByText(/^Boucle lancée\u00a0: vérifie le build/);
+		await expect(started).toContainText(/toutes les 5\s?min · en cours · 1 passage$/);
+
+		await run("/loop status", {
+			outcome: "shown",
+			loop: sessionLoop({ prompt: "vérifie le build", intervalSecs: null, nextAt: null, iterations: 2 }),
+			message: "Looping self-paced.",
+		});
+		const shown = page.getByText(/^Boucle\u00a0: vérifie le build/);
+		await expect(shown).toContainText("rythme choisi par l’agent · en cours · 2 passages");
+
+		await run("/loop 10s trop vite", {
+			error: {
+				code: "INVALID_REQUEST",
+				message: "the interval must be between 1m and 1d",
+				details: { reason: "interval_out_of_range", minSecs: 60, maxSecs: 86_400 },
+			},
+		});
+		await expect(page.getByText(/^L’intervalle doit être compris entre 1\s?min et 24\s?h\.$/)).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -5,7 +5,7 @@ export type { ChannelBinding } from "./channel";
 export { ChannelType } from "./channel";
 export type { ExternalAgentInfo, ExternalSessionSummary } from "./external-agent";
 export type { ModelInfo, ReasoningSuffix } from "./model";
-export type { RpcResponse } from "./rpc";
+export type { RpcError, RpcResponse } from "./rpc";
 export type { SessionMeta } from "./session";
 
 // ── Additional UI types not backed by a specific Rust struct ──

@@ -6,6 +6,7 @@
 //! provider error is retried with a growing wait, then the goal pauses. The
 //! user can pause, resume or stop at any time; stopping a reply pauses the goal.
 
+mod answer;
 mod check;
 mod command;
 mod retry;
@@ -30,6 +31,7 @@ use crate::{
 };
 
 pub(crate) use {
+    answer::{GoalAnswer, GoalError, GoalOutcome, describe},
     command::{GoalCommand, parse as parse_command},
     validation::attach_tool_registry,
 };
@@ -120,14 +122,14 @@ pub(crate) async fn set(
     check: Option<String>,
     max_turns: Option<u32>,
     start: bool,
-) -> Result<SessionGoal, String> {
+) -> Result<SessionGoal, GoalError> {
     let config = state.config();
     if !config.goals.enabled {
-        return Err("goals are turned off ([goals] enabled = false)".into());
+        return Err(GoalError::Off);
     }
     let objective = objective.trim().to_string();
     if objective.is_empty() {
-        return Err("a goal needs an objective".into());
+        return Err(GoalError::ObjectiveMissing);
     }
     let now = now_ms();
     let goal = SessionGoal {
@@ -163,12 +165,12 @@ async fn change_status(
     allowed: &[GoalStatus],
     status: GoalStatus,
     reason: Option<String>,
-) -> Result<SessionGoal, String> {
-    let mut goal = get(session_key)
-        .await?
-        .ok_or_else(|| "this session has no goal".to_string())?;
+) -> Result<SessionGoal, GoalError> {
+    let mut goal = get(session_key).await?.ok_or(GoalError::NoGoal)?;
     if !allowed.contains(&goal.status) {
-        return Err(format!("the goal is {}", goal.status.as_str()));
+        return Err(GoalError::WrongStatus {
+            status: goal.status,
+        });
     }
     retry::reset(session_key);
     goal.status = status;
@@ -183,7 +185,7 @@ async fn change_status(
 pub(crate) async fn pause(
     state: &Arc<GatewayState>,
     session_key: &str,
-) -> Result<SessionGoal, String> {
+) -> Result<SessionGoal, GoalError> {
     change_status(
         state,
         session_key,
@@ -199,13 +201,11 @@ pub(crate) async fn pause(
 pub(crate) async fn resume(
     state: &Arc<GatewayState>,
     session_key: &str,
-) -> Result<SessionGoal, String> {
+) -> Result<SessionGoal, GoalError> {
     if !state.config().goals.enabled {
-        return Err("goals are turned off ([goals] enabled = false)".into());
+        return Err(GoalError::Off);
     }
-    let mut goal = get(session_key)
-        .await?
-        .ok_or_else(|| "this session has no goal".to_string())?;
+    let mut goal = get(session_key).await?.ok_or(GoalError::NoGoal)?;
     match goal.status {
         GoalStatus::Paused => {},
         GoalStatus::Blocked | GoalStatus::BudgetExhausted => {
@@ -215,7 +215,7 @@ pub(crate) async fn resume(
                 .turn_budget(None)
                 .map(|budget| goal.turns_used.saturating_add(budget));
         },
-        other => return Err(format!("the goal is {}", other.as_str())),
+        status => return Err(GoalError::WrongStatus { status }),
     }
     retry::reset(session_key);
     mark_resumed(&mut goal, now_ms());
@@ -235,7 +235,7 @@ fn mark_resumed(goal: &mut SessionGoal, now: i64) {
 pub(crate) async fn stop(
     state: &Arc<GatewayState>,
     session_key: &str,
-) -> Result<SessionGoal, String> {
+) -> Result<SessionGoal, GoalError> {
     let goal = change_status(
         state,
         session_key,
@@ -734,69 +734,49 @@ pub(crate) async fn resume_after_restart(state: &Arc<GatewayState>) {
     }
 }
 
-/// A human-readable summary of a goal, for channels and `/goal`.
-pub(crate) fn describe(goal: &SessionGoal) -> String {
-    let mut text = format!(
-        "Goal ({}): {}\nTurn {}{}.",
-        goal.status.as_str().replace('_', " "),
-        goal.objective,
-        goal.turns_used,
-        goal.budget_suffix()
-    );
-    if let Some(criteria) = &goal.criteria {
-        text.push_str(&format!("\nDone when: {criteria}"));
-    }
-    if let Some(command) = &goal.check_command {
-        text.push_str(&format!("\nValidated by: {command}"));
-    }
-    if let Some(reason) = &goal.last_reason {
-        text.push_str(&format!("\nLast check: {reason}"));
-    }
-    text
-}
-
 /// Run a `/goal` command for a session and say what happened.
 pub(crate) async fn run_command(
     state: &Arc<GatewayState>,
     session_key: &str,
     args: &str,
-) -> Result<String, String> {
-    match parse_command(args)? {
-        GoalCommand::Show => Ok(match get(session_key).await? {
-            Some(goal) => describe(&goal),
-            None => "No goal. Set one with /goal [--check \"<command>\"] <objective> \
-                     [done when: <criteria>] [--turns N]."
-                .to_string(),
-        }),
-        GoalCommand::Pause => pause(state, session_key)
-            .await
-            .map(|goal| format!("Paused. {}", describe(&goal))),
-        GoalCommand::Resume => resume(state, session_key)
-            .await
-            .map(|goal| format!("Resumed. {}", describe(&goal))),
-        GoalCommand::Stop => stop(state, session_key)
-            .await
-            .map(|_| "Goal stopped.".to_string()),
-        GoalCommand::Clear => clear(state, session_key)
-            .await
-            .map(|()| "Goal cleared.".to_string()),
+) -> Result<GoalAnswer, GoalError> {
+    Ok(match parse_command(args)? {
+        GoalCommand::Show => match get(session_key).await? {
+            Some(goal) => GoalAnswer::with_goal(GoalOutcome::Shown, goal),
+            None => GoalAnswer::without_goal(GoalOutcome::None),
+        },
+        GoalCommand::Pause => {
+            GoalAnswer::with_goal(GoalOutcome::Paused, pause(state, session_key).await?)
+        },
+        GoalCommand::Resume => {
+            GoalAnswer::with_goal(GoalOutcome::Resumed, resume(state, session_key).await?)
+        },
+        GoalCommand::Stop => {
+            GoalAnswer::with_goal(GoalOutcome::Stopped, stop(state, session_key).await?)
+        },
+        GoalCommand::Clear => {
+            clear(state, session_key).await?;
+            GoalAnswer::without_goal(GoalOutcome::Cleared)
+        },
         GoalCommand::Set {
             objective,
             criteria,
             max_turns,
             check,
-        } => set(
-            state,
-            session_key,
-            objective,
-            criteria,
-            check,
-            max_turns,
-            true,
-        )
-        .await
-        .map(|goal| format!("Goal set. {}", describe(&goal))),
-    }
+        } => {
+            let goal = set(
+                state,
+                session_key,
+                objective,
+                criteria,
+                check,
+                max_turns,
+                true,
+            )
+            .await?;
+            GoalAnswer::with_goal(GoalOutcome::Set, goal)
+        },
+    })
 }
 
 fn session_key(params: &Value) -> Result<&str, String> {
@@ -814,18 +794,18 @@ pub(crate) async fn rpc_get(params: &Value) -> Result<Value, String> {
 }
 
 /// `goal.set`: `{ sessionKey, objective, criteria?, check?, maxTurns?, start? }`, or
-/// `{ sessionKey, command }` with the text after `/goal`.
-pub(crate) async fn rpc_set(state: &Arc<GatewayState>, params: &Value) -> Result<Value, String> {
+/// `{ sessionKey, command }` with the text after `/goal`, answered with a
+/// [`GoalAnswer`].
+pub(crate) async fn rpc_set(state: &Arc<GatewayState>, params: &Value) -> Result<Value, GoalError> {
     let key = session_key(params)?;
     if let Some(command) = params.get("command").and_then(Value::as_str) {
-        let message = run_command(state, key, command).await?;
-        let goal = get(key).await?;
-        return Ok(json!({ "message": message, "goal": goal }));
+        let answer = run_command(state, key, command).await?;
+        return Ok(json!(answer));
     }
     let objective = params
         .get("objective")
         .and_then(Value::as_str)
-        .ok_or("missing 'objective'")?
+        .ok_or_else(|| "missing 'objective'".to_string())?
         .to_string();
     let criteria = params
         .get("criteria")
@@ -849,7 +829,7 @@ pub(crate) async fn rpc_change(
     state: &Arc<GatewayState>,
     params: &Value,
     command: GoalCommand,
-) -> Result<Value, String> {
+) -> Result<Value, GoalError> {
     let key = session_key(params)?;
     let goal = match command {
         GoalCommand::Pause => pause(state, key).await?,
@@ -924,16 +904,9 @@ mod tests {
     }
 
     #[test]
-    fn descriptions_list_the_essentials() {
-        let text = describe(&goal(GoalStatus::BudgetExhausted));
-        assert!(text.starts_with("Goal (budget exhausted): ship the release\nTurn 4 of 4."));
-        assert!(text.contains("Done when: the tag is pushed"));
-        assert!(text.contains("Validated by: cargo test"));
-        assert!(text.contains("Last check: tests still fail"));
-
+    fn a_goal_without_a_budget_only_counts_its_turns() {
         let mut open = goal(GoalStatus::Active);
         open.max_turns = None;
-        assert!(describe(&open).contains("\nTurn 4."));
         assert!(notice_text(&open).1.contains("_4 turns used._"));
     }
 

@@ -8,6 +8,9 @@
 import { signal } from "@preact/signals";
 import { onEvent } from "../../events";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
+import { idKey, serverText } from "../../server-text";
+import type { RpcError } from "../../types";
 
 export type GoalStatus = "active" | "paused" | "done" | "blocked" | "stopped" | "budget_exhausted";
 
@@ -42,6 +45,22 @@ interface GoalPayload {
 	message?: string;
 }
 
+/** What `/goal` did; mirrors `GoalOutcome`. */
+type GoalOutcome = "none" | "shown" | "set" | "paused" | "resumed" | "stopped" | "cleared";
+
+interface GoalAnswer extends GoalPayload {
+	outcome?: GoalOutcome;
+}
+
+/** Why `/goal` was refused; mirrors `GoalError`. */
+interface GoalRefusal {
+	reason: string;
+	status?: GoalStatus;
+	quote?: string;
+	flag?: string;
+	value?: string;
+}
+
 export const sessionGoal = signal<SessionGoal | null>(null);
 let trackedSession = "";
 
@@ -70,12 +89,35 @@ export async function changeGoal(action: "pause" | "resume" | "stop", sessionKey
 	return res.ok;
 }
 
-/** Run `/goal <args>` and return the server's summary, or an error message. */
+/** The answer of `/goal` in the language of the page. */
+function answerText({ outcome, goal, message }: GoalAnswer): string {
+	const title = serverText(`chat:goal.result.${outcome}`, message ?? "", { objective: goal?.objective });
+	if (!(goal && outcome) || outcome === "stopped") return title;
+	const turns =
+		goal.maxTurns === null
+			? t("chat:goal.turnsUnlimited", { used: goal.turnsUsed })
+			: t("chat:goal.turns", { used: goal.turnsUsed, max: goal.maxTurns });
+	const lines = [title, outcome === "shown" ? `${t(`chat:goal.status.${goal.status}`)} · ${turns}` : turns];
+	if (goal.criteria) lines.push(t("chat:goal.criteria", { criteria: goal.criteria }));
+	if (goal.checkCommand) lines.push(`${t("chat:goal.check")} ${goal.checkCommand}`);
+	if (goal.lastReason) lines.push(t("chat:goal.lastCheck", { reason: goal.lastReason }));
+	return lines.join("\n");
+}
+
+function refusalText(error: RpcError | undefined): string {
+	const sentence = error?.serverMessage ?? error?.message ?? "";
+	const refusal = error?.details as GoalRefusal | undefined;
+	if (!refusal?.reason) return sentence;
+	const status = refusal.status && t(`chat:goal.status.${refusal.status}`);
+	return serverText(`chat:goal.refused.${idKey(refusal.reason)}`, sentence, { ...refusal, status });
+}
+
+/** Run `/goal <args>` and say what happened. An empty text means the server said nothing. */
 export async function runGoalCommand(sessionKey: string, command: string): Promise<{ ok: boolean; text: string }> {
-	const res = await sendRpc<GoalPayload>("goal.set", { sessionKey, command });
+	const res = await sendRpc<GoalAnswer>("goal.set", { sessionKey, command });
 	if (res.ok && res.payload) {
 		if (trackedSession === sessionKey) sessionGoal.value = res.payload.goal;
-		return { ok: true, text: res.payload.message ?? "" };
+		return { ok: true, text: answerText(res.payload) };
 	}
-	return { ok: false, text: res.error?.serverMessage ?? res.error?.message ?? "/goal failed" };
+	return { ok: false, text: refusalText(res.error) };
 }

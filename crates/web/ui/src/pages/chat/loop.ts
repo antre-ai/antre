@@ -6,7 +6,11 @@
 
 import { signal } from "@preact/signals";
 import { onEvent } from "../../events";
+import { formatDuration } from "../../format";
 import { sendRpc } from "../../helpers";
+import { t } from "../../i18n";
+import { idKey, serverText } from "../../server-text";
+import type { RpcError } from "../../types";
 
 export interface SessionLoop {
 	sessionKey: string;
@@ -24,6 +28,18 @@ export interface SessionLoop {
 interface LoopPayload {
 	loop: SessionLoop | null;
 	message?: string;
+}
+
+/** What `/loop` did; mirrors `LoopOutcome`. */
+interface LoopAnswer extends LoopPayload {
+	outcome?: "none" | "shown" | "started" | "stopped" | "not_running";
+}
+
+/** Why `/loop` was refused; mirrors `LoopError`. */
+interface LoopRefusal {
+	reason: string;
+	minSecs?: number;
+	maxSecs?: number;
 }
 
 export const sessionLoop = signal<SessionLoop | null>(null);
@@ -55,25 +71,43 @@ export async function stopLoop(sessionKey: string): Promise<boolean> {
 	return res.ok;
 }
 
-/** Run `/loop <args>` and return the server's summary, or an error message. */
-export async function runLoopCommand(sessionKey: string, command: string): Promise<{ ok: boolean; text: string }> {
-	const res = await sendRpc<LoopPayload>("loop.command", { sessionKey, command });
-	if (res.ok && res.payload) {
-		if (trackedSession === sessionKey) sessionLoop.value = res.payload.loop;
-		return { ok: true, text: res.payload.message ?? "" };
-	}
-	return { ok: false, text: res.error?.serverMessage ?? res.error?.message ?? "/loop failed" };
+/** How often the loop runs. */
+export function loopPace(entry: SessionLoop): string {
+	if (entry.intervalSecs === null) return t("chat:loop.selfPaced");
+	return t("chat:loop.every", { interval: formatDuration(entry.intervalSecs * 1000) });
 }
 
-/** `90` → `1m 30s`. */
-export function formatSeconds(total: number): string {
-	const seconds = Math.max(0, Math.round(total));
-	const parts: [number, string][] = [
-		[Math.floor(seconds / 86_400), "d"],
-		[Math.floor((seconds % 86_400) / 3_600), "h"],
-		[Math.floor((seconds % 3_600) / 60), "m"],
-		[seconds % 60, "s"],
-	];
-	const text = parts.filter(([amount]) => amount > 0).map(([amount, unit]) => `${amount}${unit}`);
-	return text.length ? text.join(" ") : "0s";
+/** When the loop runs next. */
+export function loopNextRun(entry: SessionLoop, now: number): string {
+	if (entry.nextAt === null) return t("chat:loop.runningNow");
+	if (entry.nextAt <= now) return t("chat:loop.dueNow");
+	return t("chat:loop.nextIn", { wait: formatDuration(Math.ceil((entry.nextAt - now) / 1000) * 1000) });
+}
+
+/** The answer of `/loop` in the language of the page. */
+function answerText({ outcome, loop, message }: LoopAnswer): string {
+	const title = serverText(`chat:loop.result.${idKey(outcome ?? "")}`, message ?? "", { prompt: loop?.prompt });
+	if (!(loop && outcome)) return title;
+	const details = [loopPace(loop), loopNextRun(loop, Date.now()), t("chat:loop.runs", { count: loop.iterations })];
+	return `${title}\n${details.join(" · ")}`;
+}
+
+function refusalText(error: RpcError | undefined): string {
+	const sentence = error?.serverMessage ?? error?.message ?? "";
+	const refusal = error?.details as LoopRefusal | undefined;
+	if (!refusal?.reason) return sentence;
+	return serverText(`chat:loop.refused.${idKey(refusal.reason)}`, sentence, {
+		min: formatDuration((refusal.minSecs ?? 0) * 1000),
+		max: formatDuration((refusal.maxSecs ?? 0) * 1000),
+	});
+}
+
+/** Run `/loop <args>` and say what happened. An empty text means the server said nothing. */
+export async function runLoopCommand(sessionKey: string, command: string): Promise<{ ok: boolean; text: string }> {
+	const res = await sendRpc<LoopAnswer>("loop.command", { sessionKey, command });
+	if (res.ok && res.payload) {
+		if (trackedSession === sessionKey) sessionLoop.value = res.payload.loop;
+		return { ok: true, text: answerText(res.payload) };
+	}
+	return { ok: false, text: refusalText(res.error) };
 }
