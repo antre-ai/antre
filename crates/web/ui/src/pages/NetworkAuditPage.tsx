@@ -3,12 +3,13 @@
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect } from "preact/hooks";
 import { Combobox } from "../components/ui/Combobox";
-import { formatBytes, formatLogTime } from "../format";
+import { formatBytes, formatDuration, formatLogTime } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import * as S from "../state";
+import { drawLine, FilterBox, FilterInput, LinesPage, type LineTone, useLines } from "./logs/lines";
 
 interface AuditEntry {
 	timestamp: string;
@@ -24,9 +25,22 @@ interface AuditEntry {
 	error?: string;
 }
 
-interface ComboOption {
-	value: string;
-	label: string;
+const PROTOCOLS: Record<string, string> = { http_connect: "CONNECT", http_forward: "HTTP" };
+
+const ACTION_TONES: Record<string, LineTone> = {
+	allowed: "ok",
+	approved_by_user: "ok",
+	denied: "error",
+	timeout: "warn",
+};
+
+function actionNames(): Record<string, string> {
+	return {
+		allowed: t("chat:allowed"),
+		denied: t("chat:denied"),
+		approved_by_user: t("settings:networkAudit.approved"),
+		timeout: t("settings:networkAudit.timeout"),
+	};
 }
 
 const paused = signal(false);
@@ -34,233 +48,104 @@ const domainFilter = signal("");
 const protocolFilter = signal("");
 const actionFilter = signal("");
 const entryCount = signal(0);
-const maxEntries = 2000;
 
-function actionColor(action: string): string {
-	if (action === "allowed" || action === "approved_by_user") return "var(--state-ok)";
-	if (action === "denied") return "var(--state-error)";
-	if (action === "timeout") return "var(--state-warn)";
-	return "var(--ink)";
-}
-
-function actionBg(action: string): string {
-	if (action === "denied") return "color-mix(in srgb, var(--state-error) 9%, transparent)";
-	if (action === "timeout") return "color-mix(in srgb, var(--state-warn) 7%, transparent)";
-	return "transparent";
-}
-
-function renderEntry(entry: AuditEntry): HTMLDivElement {
-	const row = document.createElement("div");
-	row.className = "logs-row";
-	row.style.background = actionBg(entry.action);
-
-	// Timestamp
-	const ts = document.createElement("span");
-	ts.className = "logs-ts";
-	ts.textContent = formatLogTime(entry.timestamp);
-
-	// Protocol badge
-	const proto = document.createElement("span");
-	proto.className = "logs-level";
-	proto.style.color = "var(--lake)";
-	proto.textContent = entry.protocol === "http_connect" ? "CONNECT" : "HTTP";
-
-	// Action badge
-	const act = document.createElement("span");
-	act.className = "logs-level";
-	act.style.color = actionColor(entry.action);
-	act.textContent =
-		entry.action === "approved_by_user"
-			? "\u2713"
-			: entry.action === "allowed"
-				? "\u2713"
-				: entry.action === "denied"
-					? "\u2717"
-					: "\u29D6";
-
-	// Domain
-	const dom = document.createElement("span");
-	dom.className = "logs-target";
-	dom.textContent = `${entry.domain}:${entry.port}`;
-
-	// Details
-	const details = document.createElement("span");
-	details.className = "logs-msg";
-	const parts: string[] = [];
-	if (entry.method) parts.push(entry.method);
-	if (entry.url) parts.push(entry.url);
-	parts.push(`${formatBytes(entry.bytes_sent)}\u2191`);
-	parts.push(`${formatBytes(entry.bytes_received)}\u2193`);
-	parts.push(`${entry.duration_ms}ms`);
-	if (entry.error) parts.push(`ERR: ${entry.error}`);
-	details.textContent = parts.join("  ");
-
-	row.appendChild(ts);
-	row.appendChild(proto);
-	row.appendChild(act);
-	row.appendChild(dom);
-	row.appendChild(details);
-	return row;
-}
-
-function Toolbar(): VNode {
-	const domainRef = useRef<HTMLInputElement>(null);
-	const filterTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-	function debouncedDomain(): void {
-		if (filterTimer.current != null) clearTimeout(filterTimer.current);
-		filterTimer.current = setTimeout(() => {
-			domainFilter.value = domainRef.current?.value || "";
-		}, 300);
-	}
-
-	const protocolOptions: ComboOption[] = [
-		{ value: "http_connect", label: "CONNECT" },
-		{ value: "http_forward", label: "HTTP" },
+function drawEntry(entry: AuditEntry): HTMLElement {
+	const details = [
+		entry.method,
+		entry.url,
+		`${formatBytes(entry.bytes_sent)}\u2191`,
+		`${formatBytes(entry.bytes_received)}\u2193`,
+		formatDuration(entry.duration_ms),
+		entry.error && t("settings:networkAudit.failed", { error: entry.error }),
 	];
+	const tone = ACTION_TONES[entry.action];
+	return drawLine(
+		[
+			{ part: "ts", text: formatLogTime(entry.timestamp) },
+			{ part: "level", text: PROTOCOLS[entry.protocol] ?? "HTTP", tone: "accent" },
+			{ part: "action", text: actionNames()[entry.action] ?? entry.action, tone },
+			{ part: "target", text: `${entry.domain}:${entry.port}` },
+			{ part: "msg", text: details.filter(Boolean).join("  ") },
+		],
+		tone === "error" || tone === "warn" ? tone : undefined,
+	);
+}
 
-	const actionOptions: ComboOption[] = [
-		{ value: "allowed", label: t("chat:allowed") },
-		{ value: "denied", label: t("chat:denied") },
-		{ value: "approved_by_user", label: t("settings:networkAudit.approved") },
-		{ value: "timeout", label: t("settings:networkAudit.timeout") },
-	];
+function matchesFilter(entry: AuditEntry): boolean {
+	const domain = domainFilter.value.trim().toLowerCase();
+	if (domain && !entry.domain.toLowerCase().includes(domain)) return false;
+	if (protocolFilter.value && entry.protocol !== protocolFilter.value) return false;
+	return !actionFilter.value || entry.action === actionFilter.value;
+}
 
+async function listEntries(): Promise<AuditEntry[] | null> {
+	const res = await sendRpc<{ entries?: AuditEntry[] }>("network.audit.list", {
+		domain: domainFilter.value.trim() || undefined,
+		protocol: protocolFilter.value || undefined,
+		action: actionFilter.value || undefined,
+		limit: 500,
+	});
+	return res?.ok ? (res.payload?.entries ?? []) : null;
+}
+
+function asOptions(names: Record<string, string>): { value: string; label: string }[] {
+	return Object.entries(names).map(([value, label]) => ({ value, label }));
+}
+
+function Filters(): VNode {
 	return (
-		<div className="logs-toolbar">
-			<input
-				ref={domainRef}
-				type="text"
-				placeholder={t("settings:networkAudit.filterDomain")}
-				className="logs-input"
-				style={{ width: "180px" }}
-				onInput={debouncedDomain}
-			/>
-			<div className="w-36">
+		<>
+			<FilterInput label={t("settings:networkAudit.filterDomain")} filter={domainFilter} />
+			<FilterBox>
 				<Combobox
-					size="sm"
 					aria-label={t("settings:networkAudit.protocol")}
-					options={protocolOptions}
+					options={asOptions(PROTOCOLS)}
 					value={protocolFilter.value}
 					onChange={(protocol: string) => {
 						protocolFilter.value = protocol;
 					}}
 					emptyLabel={t("settings:networkAudit.allProtocols")}
 				/>
-			</div>
-			<div className="w-36">
+			</FilterBox>
+			<FilterBox>
 				<Combobox
-					size="sm"
 					aria-label={t("settings:networkAudit.action")}
-					options={actionOptions}
+					options={asOptions(actionNames())}
 					value={actionFilter.value}
 					onChange={(action: string) => {
 						actionFilter.value = action;
 					}}
 					emptyLabel={t("settings:networkAudit.allActions")}
 				/>
-			</div>
-			<button
-				className="logs-btn"
-				onClick={() => {
-					paused.value = !paused.value;
-				}}
-				style={paused.value ? { borderColor: "var(--state-warn)" } : undefined}
-			>
-				{paused.value ? t("logs:toolbar.resume") : t("logs:toolbar.pause")}
-			</button>
-			<button
-				className="logs-btn"
-				onClick={() => {
-					const area = document.getElementById("networkAuditArea");
-					if (area) area.textContent = "";
-					entryCount.value = 0;
-				}}
-			>
-				{t("common:sessions.clear")}
-			</button>
-			<span className="logs-count">
-				{entryCount.value} {t("logs:toolbar.entries")}
-			</span>
-		</div>
+			</FilterBox>
+		</>
 	);
 }
 
 function NetworkAuditPage(): VNode {
-	const areaRef = useRef<HTMLDivElement>(null);
-	const lastFetch = useRef(0);
-
-	function appendEntry(entry: AuditEntry): void {
-		const area = areaRef.current;
-		if (!area) return;
-		const row = renderEntry(entry);
-		area.appendChild(row);
-		entryCount.value++;
-		while (area.childNodes.length > maxEntries) {
-			area.removeChild(area.firstChild!);
-			entryCount.value--;
-		}
-		if (!paused.value) {
-			const atBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 60;
-			if (atBottom) area.scrollTop = area.scrollHeight;
-		}
-	}
-
-	function matchesFilter(entry: AuditEntry): boolean {
-		const dVal = domainFilter.value.trim().toLowerCase();
-		if (dVal && entry.domain.toLowerCase().indexOf(dVal) === -1) return false;
-		if (protocolFilter.value && entry.protocol !== protocolFilter.value) return false;
-		if (actionFilter.value && entry.action !== actionFilter.value) return false;
-		return true;
-	}
-
-	function refetch(): void {
-		const fetchId = ++lastFetch.current;
-		const area = areaRef.current;
-		if (area) area.textContent = "";
-		entryCount.value = 0;
-		sendRpc("network.audit.list", {
-			domain: domainFilter.value.trim() || undefined,
-			protocol: protocolFilter.value || undefined,
-			action: actionFilter.value || undefined,
-			limit: 500,
-		}).then((res) => {
-			if (!res?.ok || fetchId !== lastFetch.current) return;
-			const entries: AuditEntry[] = (res.payload as { entries?: AuditEntry[] })?.entries || [];
-			let i = 0;
-			const batchSize = 100;
-			function renderBatch(): void {
-				const end = Math.min(i + batchSize, entries.length);
-				while (i < end) appendEntry(entries[i++]);
-				if (i < entries.length) requestAnimationFrame(renderBatch);
-				else if (areaRef.current) areaRef.current.scrollTop = areaRef.current.scrollHeight;
-			}
-			renderBatch();
-		});
-	}
+	const lines = useLines({ draw: drawEntry, count: entryCount, paused });
 
 	useEffect(() => {
-		S.setNetworkAuditEventHandler((entry: unknown) => {
-			if (paused.value) return;
-			const e = entry as AuditEntry;
-			if (!matchesFilter(e)) return;
-			appendEntry(e);
+		S.setNetworkAuditEventHandler((event: unknown) => {
+			const entry = event as AuditEntry;
+			if (!paused.value && matchesFilter(entry)) lines.append(entry);
 		});
 		return () => S.setNetworkAuditEventHandler(null);
 	}, []);
 
 	useEffect(() => {
-		refetch();
+		lines.reload(listEntries);
 	}, [domainFilter.value, protocolFilter.value, actionFilter.value]);
 
 	return (
-		<>
-			<div className="logs-page-head">
-				<h2>{t("settings:nav.items.network-audit")}</h2>
-			</div>
-			<Toolbar />
-			<div ref={areaRef} id="networkAuditArea" className="logs-area" />
-		</>
+		<LinesPage
+			title={t("settings:nav.items.network-audit")}
+			lines={lines}
+			areaId="networkAuditArea"
+			count={entryCount}
+			paused={paused}
+			filters={<Filters />}
+		/>
 	);
 }
 
@@ -268,7 +153,6 @@ let _container: HTMLElement | null = null;
 
 export function initNetworkAudit(container: HTMLElement): void {
 	_container = container;
-	container.style.cssText = "flex-direction:column;padding:0;overflow:hidden;";
 	paused.value = false;
 	domainFilter.value = "";
 	protocolFilter.value = "";

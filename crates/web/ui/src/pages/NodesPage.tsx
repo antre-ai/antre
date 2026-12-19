@@ -4,16 +4,27 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect } from "preact/hooks";
+import { KeepFocus } from "../components/KeepFocus";
 import { RichText } from "../components/RichText";
-import { Badge } from "../components/ui/Badge";
+import { Badge, StatusDot } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { Card, PageHeader } from "../components/ui/Card";
+import { CodeBlock } from "../components/ui/CodeBlock";
+import { Stat } from "../components/ui/KeyValue";
+import { List, ListRow } from "../components/ui/List";
+import { Notice } from "../components/ui/Notice";
+import { Page, Section } from "../components/ui/Page";
+import { Progress } from "../components/ui/Progress";
+import { EmptyState } from "../components/ui/States";
+import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
-import { formatBytes, formatPercent } from "../format";
+import { formatBytes, formatDate, formatDuration, formatNumber, formatPercent } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
-import { copyToClipboard, showToast } from "../ui";
+import { showToast } from "../ui";
 import {
 	checkHint,
 	checkLevel,
@@ -67,15 +78,17 @@ interface PairingStatus {
 	enabled: boolean;
 }
 
+interface ActiveRoute {
+	label?: string;
+	target?: string;
+	target_id?: string;
+	port?: number;
+	host_pinned?: boolean;
+}
+
 interface DoctorSnapshot {
 	exec_host?: string;
-	active_route?: {
-		label?: string;
-		target?: string;
-		target_id?: string;
-		port?: number;
-		host_pinned?: boolean;
-	};
+	active_route?: ActiveRoute;
 	checks?: DoctorCheck[];
 	paired_node_count?: number;
 	managed_target_count?: number;
@@ -83,6 +96,8 @@ interface DoctorSnapshot {
 	managed_key_count?: number;
 	encrypted_key_count?: number;
 }
+
+type NodesTab = "connected" | "paired" | "pending";
 
 interface DoctorTestResult extends SshFailure {
 	route_label?: string;
@@ -98,13 +113,14 @@ const pairedDevices = signal<PairedDevice[]>([]);
 const pairingEnabled = signal(false);
 const pairingStatusLoading = signal(false);
 const loading = signal(false);
-const activeTab = signal<"connected" | "paired" | "pending">("connected");
+const activeTab = signal<NodesTab>("connected");
 const doctor = signal<DoctorSnapshot | null>(null);
 const doctorLoading = signal(false);
 const doctorError = signal("");
 const doctorTest = signal<DoctorTestResult | null>(null);
 const doctorTestLoading = signal(false);
-const doctorPinLoading = signal(false);
+/** What is under way with the host pin of the active route. */
+const doctorPinTask = signal<"scan" | "clear" | null>(null);
 
 // ── Helpers ─────────────────────────────────────────────────
 
@@ -219,7 +235,7 @@ async function repairActiveRouteHostPin(): Promise<void> {
 		showToast(t("settings:nodes.routeUnmanageable"), "error");
 		return;
 	}
-	doctorPinLoading.value = true;
+	doctorPinTask.value = "scan";
 	doctorError.value = "";
 	try {
 		const scanResponse = await fetch("/api/ssh/host-key/scan", {
@@ -242,7 +258,7 @@ async function repairActiveRouteHostPin(): Promise<void> {
 		doctorError.value = (err as Error).message || t("settings:nodes.repairFailed");
 		showToast(doctorError.value, "error");
 	} finally {
-		doctorPinLoading.value = false;
+		doctorPinTask.value = null;
 	}
 }
 
@@ -253,7 +269,7 @@ async function clearActiveRouteHostPin(): Promise<void> {
 		showToast(t("settings:nodes.routeUnmanageable"), "error");
 		return;
 	}
-	doctorPinLoading.value = true;
+	doctorPinTask.value = "clear";
 	doctorError.value = "";
 	try {
 		const response = await fetch(`/api/ssh/targets/${activeRoute.target_id}/pin`, { method: "DELETE" });
@@ -265,7 +281,7 @@ async function clearActiveRouteHostPin(): Promise<void> {
 		doctorError.value = (err as Error).message || t("settings:nodes.clearFailed");
 		showToast(doctorError.value, "error");
 	} finally {
-		doctorPinLoading.value = false;
+		doctorPinTask.value = null;
 	}
 }
 
@@ -330,471 +346,390 @@ async function revokeDevice(deviceId: string): Promise<void> {
 
 // ── Components ──────────────────────────────────────────────
 
-function TabBar(): VNode {
-	const tabs = [
-		{ id: "connected" as const, label: t("common:status.connected"), count: nodes.value.length },
-		{ id: "paired" as const, label: t("settings:nodes.pairedDevices"), count: pairedDevices.value.length },
-		{ id: "pending" as const, label: t("settings:nodes.pending"), count: pendingPairs.value.length },
-	];
+/** Share of a resource in use: the colour warns before it runs out. */
+function UsageBar({ label, value, max }: { label: string; value: number; max: number }): VNode | null {
+	if (max === 0) return null;
+	const share = Math.min(1, Math.max(0, value / max));
 	return (
-		<div className="flex gap-1 mb-4">
-			{tabs.map((tab) => (
-				<button
-					type="button"
-					key={tab.id}
-					className={`px-3 py-1.5 text-sm rounded-md transition-colors ${activeTab.value === tab.id ? "bg-lake text-on-lake" : "bg-raised-2 text-ink-muted hover:bg-raised-2"}`}
-					onClick={() => {
-						activeTab.value = tab.id;
-					}}
-				>
-					{tab.label}
-					{tab.count > 0 ? <span className="ml-1 opacity-70">({tab.count})</span> : null}
-				</button>
-			))}
-		</div>
+		<Progress
+			label={label}
+			value={share * 100}
+			detail={formatPercent(share)}
+			tone={share > 0.8 ? "error" : share > 0.6 ? "warn" : "default"}
+		/>
 	);
 }
 
-function TelemetryBar({
-	label,
-	value,
-	max,
-}: {
-	label: string;
-	value: number | null | undefined;
-	max: number | null | undefined;
-}): VNode | null {
-	if (value == null || max == null || max === 0) return null;
-	const pct = Math.min(100, Math.max(0, (value / max) * 100));
-	const color = pct > 80 ? "bg-red-500" : pct > 60 ? "bg-yellow-500" : "bg-green-500";
+function NodeTelemetry({ telemetry }: { telemetry: TelemetryData }): VNode {
+	const { cpuCount, cpuUsage, memTotal, memAvailable, uptimeSecs, stale } = telemetry;
+	const facts = [
+		cpuCount != null && t("settings:nodes.cores", { count: cpuCount }),
+		memTotal != null && t("settings:nodes.ram", { size: formatBytes(memTotal) }),
+		uptimeSecs != null && t("settings:nodes.uptime", { value: formatDuration(uptimeSecs * 1000) }),
+	].filter((fact): fact is string => !!fact);
 	return (
-		<div className="flex items-center gap-2 text-xs text-ink-muted">
-			<span className="w-8 shrink-0">{label}</span>
-			<div className="flex-1 h-1.5 rounded bg-line overflow-hidden">
-				<div className={`${color} h-full rounded`} style={{ width: `${pct.toFixed(1)}%` }} />
-			</div>
-			<span className="w-16 text-right shrink-0">{formatPercent(pct / 100)}</span>
-		</div>
-	);
-}
-
-function NodeTelemetry({ telemetry }: { telemetry?: TelemetryData }): VNode | null {
-	if (!telemetry) return null;
-	const parts: VNode[] = [];
-	if (telemetry.cpuCount != null) parts.push(<span>{t("settings:nodes.cores", { count: telemetry.cpuCount })}</span>);
-	if (telemetry.memTotal != null)
-		parts.push(<span>{t("settings:nodes.ram", { size: formatBytes(telemetry.memTotal) })}</span>);
-	if (telemetry.uptimeSecs != null) {
-		const h = Math.floor(telemetry.uptimeSecs / 3600);
-		const d = Math.floor(h / 24);
-		parts.push(<span>{t("settings:nodes.uptime", { value: d > 0 ? `${d}d ${h % 24}h` : `${h}h` })}</span>);
-	}
-	if (telemetry.stale) parts.push(<span className="text-yellow-500">{t("settings:nodes.stale")}</span>);
-	return (
-		<div className="mt-1.5 flex flex-col gap-1">
-			{telemetry.cpuUsage == null ? null : <TelemetryBar label="CPU" value={telemetry.cpuUsage} max={100} />}
-			{telemetry.memTotal != null && telemetry.memAvailable != null ? (
-				<TelemetryBar label="MEM" value={telemetry.memTotal - telemetry.memAvailable} max={telemetry.memTotal} />
+		<div className="flex flex-col gap-2">
+			{cpuUsage == null ? null : <UsageBar label="CPU" value={cpuUsage} max={100} />}
+			{memTotal != null && memAvailable != null ? (
+				<UsageBar label={t("settings:nodes.memory")} value={memTotal - memAvailable} max={memTotal} />
 			) : null}
-			{parts.length > 0 ? <div className="text-xs text-ink-muted flex gap-2 flex-wrap">{parts}</div> : null}
+			{facts.length > 0 || stale ? (
+				<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+					{facts.map((fact) => (
+						<span key={fact}>{fact}</span>
+					))}
+					{stale ? (
+						<Badge tone="warn" size="sm">
+							{t("settings:nodes.stale")}
+						</Badge>
+					) : null}
+				</div>
+			) : null}
 		</div>
 	);
 }
 
-function ConnectNodeForm(): VNode {
-	const wsUrl = gatewayWsUrl();
-	const addCmd = `antre node add --host ${wsUrl}`;
-	const enableCmd = `antre node pairing enable --host ${location.origin}`;
-	const isPairingEnabled = pairingEnabled.value;
+function ConnectNodeCard(): VNode {
+	const addCommand = `antre node add --host ${gatewayWsUrl()}`;
+	const enableCommand = `antre node pairing enable --host ${location.origin}`;
+	const enabled = pairingEnabled.value;
 	return (
-		<div className="rounded-corner-l border border-line bg-raised-2 p-4">
-			<div className="flex items-start justify-between gap-3 mb-3">
-				<div>
-					<h3 className="text-sm font-medium text-ink-strong mb-1">{t("settings:nodes.connectTitle")}</h3>
-					<div className="text-xs text-ink-muted">
-						<span className={isPairingEnabled ? "text-green-500" : "text-yellow-500"}>
-							{isPairingEnabled ? t("settings:nodes.pairingIsOn") : t("settings:nodes.pairingIsOff")}
-						</span>
-					</div>
-				</div>
-				<button
-					type="button"
-					className={
-						isPairingEnabled ? "provider-btn provider-btn-secondary provider-btn-sm" : "provider-btn provider-btn-sm"
-					}
-					onClick={() => setPairingEnabled(!isPairingEnabled)}
-					disabled={pairingStatusLoading.value}
+		<Card
+			title={t("settings:nodes.connectTitle")}
+			meta={
+				<span className="inline-flex items-center gap-2">
+					<StatusDot tone={enabled ? "ok" : "warn"} />
+					{enabled ? t("settings:nodes.pairingIsOn") : t("settings:nodes.pairingIsOff")}
+				</span>
+			}
+			actions={
+				<Button
+					size="sm"
+					variant={enabled ? "neutral" : "primary"}
+					busy={pairingStatusLoading.value}
+					onClick={() => setPairingEnabled(!enabled)}
 				>
 					{pairingStatusLoading.value
 						? t("settings:nodes.updating")
-						: isPairingEnabled
+						: enabled
 							? t("settings:nodes.disablePairing")
 							: t("settings:nodes.enablePairing")}
-				</button>
-			</div>
-			<p className="text-xs text-ink-muted mb-3">
-				{isPairingEnabled ? t("settings:nodes.runCommand") : t("settings:nodes.enableFirst")}
-			</p>
-			{isPairingEnabled ? null : (
-				<div className="flex items-center gap-2 mb-3">
-					<code className="flex-1 text-xs bg-ground px-2 py-1.5 rounded border border-line break-all select-all">
-						{enableCmd}
-					</code>
-					<button
-						type="button"
-						className="provider-btn provider-btn-secondary provider-btn-sm shrink-0"
-						onClick={() =>
-							copyToClipboard(enableCmd, "", "").then((ok) =>
-								showToast(ok ? t("settings:nodes.copied") : t("settings:nodes.copyFailed"), ok ? "success" : "error"),
-							)
-						}
-					>
-						{t("common:actions.copy")}
-					</button>
-				</div>
-			)}
-			<div className="flex items-center gap-2 mb-3">
-				<code className="flex-1 text-xs bg-ground px-2 py-1.5 rounded border border-line break-all select-all">
-					{addCmd}
-				</code>
-				<button
-					type="button"
-					className="provider-btn provider-btn-secondary provider-btn-sm shrink-0"
-					onClick={() =>
-						copyToClipboard(addCmd, "", "").then((ok) =>
-							showToast(ok ? t("settings:nodes.copied") : t("settings:nodes.copyFailed"), ok ? "success" : "error"),
-						)
-					}
-				>
-					{t("common:actions.copy")}
-				</button>
-			</div>
+				</Button>
+			}
+		>
 			<p className="text-xs text-ink-muted">
-				{t("settings:nodes.replaceHost")}{" "}
-				<button
-					type="button"
-					className="underline hover:text-ink-strong"
-					onClick={() => {
-						activeTab.value = "pending";
-					}}
-				>
-					{t("settings:nodes.pending")}
-				</button>
-				{t("settings:nodes.replaceHostEnd")}
+				{enabled ? t("settings:nodes.runCommand") : t("settings:nodes.enableFirst")}
 			</p>
-		</div>
+			{enabled ? null : <CodeBlock wrap label={t("settings:nodes.enableCommand")} text={enableCommand} />}
+			<CodeBlock wrap label={t("settings:nodes.addCommand")} text={addCommand} />
+			<p className="text-xs text-ink-muted">
+				<RichText
+					text={t("settings:nodes.replaceHost")}
+					tags={{
+						tab: (children, key) => (
+							<Button
+								key={key}
+								variant="link"
+								onClick={() => {
+									activeTab.value = "pending";
+								}}
+							>
+								{children}
+							</Button>
+						),
+					}}
+				/>
+			</p>
+		</Card>
 	);
 }
 
-function RemoteExecStatusCard(): VNode {
-	const snapshot = doctor.value;
-	const execHost = snapshot?.exec_host || "local";
-	const activeRoute = snapshot?.active_route || null;
-	const checkList = snapshot?.checks || [];
-	const canManageActivePin = Boolean(activeRoute?.target_id);
-
+function HostPinActions({ pinned }: { pinned: boolean }): VNode {
+	const task = doctorPinTask.value;
 	return (
-		<div className="rounded-corner-l border border-line bg-raised-2 p-4 flex flex-col gap-3">
-			<div className="flex items-start justify-between gap-3 flex-wrap">
-				<div>
-					<h3 className="text-sm font-medium text-ink-strong mb-1">{t("settings:nodes.statusTitle")}</h3>
-					<p className="text-xs text-ink-muted m-0">
-						<RichText
-							text={
-								activeRoute
-									? t("settings:nodes.execViaRoute", { host: execHost, route: activeRoute.label })
-									: t("settings:nodes.execVia", { host: execHost })
-							}
-							tags={{
-								strong: (children, key) => (
-									<strong key={key} className="text-ink-strong">
-										{children}
-									</strong>
-								),
-							}}
-						/>
-					</p>
-					{activeRoute ? (
-						<div className="text-xs text-ink-muted mt-1">
-							{activeRoute.host_pinned
-								? t("settings:nodes.routePinned")
-								: canManageActivePin
-									? t("settings:nodes.routeInherits")
-									: t("settings:nodes.routeLegacy")}
-						</div>
-					) : null}
-				</div>
-				<div className="flex gap-2 flex-wrap">
-					<button
-						type="button"
-						className="provider-btn provider-btn-secondary provider-btn-sm"
-						onClick={refreshDoctor}
-						disabled={doctorLoading.value}
-					>
-						{doctorLoading.value ? t("settings:nodes.refreshing") : t("settings:nodes.refreshDoctor")}
-					</button>
-					{execHost === "ssh" && activeRoute ? (
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm"
-							onClick={testActiveSshRoute}
-							disabled={doctorTestLoading.value}
-						>
-							{doctorTestLoading.value ? t("settings:config.testingBtn") : t("settings:nodes.testRoute")}
-						</button>
-					) : null}
-					{execHost === "ssh" && activeRoute && canManageActivePin ? (
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm"
-							onClick={repairActiveRouteHostPin}
-							disabled={doctorPinLoading.value}
-						>
-							{doctorPinLoading.value
-								? t("settings:nodes.scanning")
-								: activeRoute.host_pinned
-									? t("settings:nodes.refreshPin")
-									: t("settings:nodes.pinRoute")}
-						</button>
-					) : null}
-					{execHost === "ssh" && activeRoute?.host_pinned && canManageActivePin ? (
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm"
-							onClick={clearActiveRouteHostPin}
-							disabled={doctorPinLoading.value}
-						>
-							{doctorPinLoading.value ? t("settings:nodes.clearing") : t("settings:nodes.clearPin")}
-						</button>
-					) : null}
-					<button
-						type="button"
-						className="provider-btn provider-btn-secondary provider-btn-sm"
-						onClick={() => navigate(settingsPath("ssh"))}
-					>
-						{t("settings:nodes.sshSettings")}
-					</button>
-				</div>
-			</div>
-			<div className="grid gap-2 md:grid-cols-5">
-				<div className="rounded border border-line bg-ground px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-ink-muted">
-						{t("settings:memory.backendHeading")}
-					</div>
-					<div className="text-sm text-ink-strong mt-1">{execHost}</div>
-				</div>
-				<div className="rounded border border-line bg-ground px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-ink-muted">{t("settings:nodes.pairedNodes")}</div>
-					<div className="text-sm text-ink-strong mt-1">{snapshot?.paired_node_count ?? 0}</div>
-				</div>
-				<div className="rounded border border-line bg-ground px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-ink-muted">{t("settings:nodes.managedTargets")}</div>
-					<div className="text-sm text-ink-strong mt-1">
-						{snapshot?.managed_target_count ?? 0}
-						{snapshot?.pinned_target_count ? (
-							<span className="text-xs text-ink-muted">
-								{" "}
-								{t("settings:nodes.pinnedCount", { count: snapshot.pinned_target_count })}
-							</span>
-						) : null}
-					</div>
-				</div>
-				<div className="rounded border border-line bg-ground px-3 py-2">
-					<div className="text-[10px] uppercase tracking-wide text-ink-muted">{t("settings:nodes.managedKeys")}</div>
-					<div className="text-sm text-ink-strong mt-1">
-						{snapshot?.managed_key_count ?? 0}
-						{snapshot?.encrypted_key_count ? (
-							<span className="text-xs text-ink-muted">
-								{" "}
-								{t("settings:nodes.encryptedCount", { count: snapshot.encrypted_key_count })}
-							</span>
-						) : null}
-					</div>
-				</div>
-			</div>
-			{doctorError.value ? <div className="text-xs text-red-500">{doctorError.value}</div> : null}
-			{doctorTest.value ? (
-				<div className="rounded border border-line bg-ground px-3 py-2 text-xs">
-					<div className="font-medium text-ink-strong">
-						{doctorTest.value.route_label || t("settings:nodes.activeRoute")}
-					</div>
-					<div className={`${doctorTest.value.reachable ? "text-green-500" : "text-red-500"} mt-1`}>
-						{doctorTest.value.reachable ? t("settings:ssh.reachable") : t("settings:ssh.unreachable")}
-						{doctorTest.value.exit_code == null
-							? ""
-							: t("settings:nodes.exitCode", { code: doctorTest.value.exit_code })}
-					</div>
-					{sshFailureHint(doctorTest.value) ? (
-						<div className="mt-1 text-[11px] text-ink-muted">
-							{t("settings:ssh.hint", { hint: sshFailureHint(doctorTest.value) })}
-						</div>
-					) : null}
-					{doctorTest.value.stderr ? (
-						<pre className="mt-2 whitespace-pre-wrap break-all text-[11px] text-ink-muted">
-							{doctorTest.value.stderr}
-						</pre>
-					) : null}
-				</div>
+		<>
+			<Button size="sm" busy={task === "scan"} disabled={task === "clear"} onClick={repairActiveRouteHostPin}>
+				{task === "scan"
+					? t("settings:nodes.scanning")
+					: pinned
+						? t("settings:nodes.refreshPin")
+						: t("settings:nodes.pinRoute")}
+			</Button>
+			{pinned ? (
+				<Button size="sm" busy={task === "clear"} disabled={task === "scan"} onClick={clearActiveRouteHostPin}>
+					{task === "clear" ? t("settings:nodes.clearing") : t("settings:nodes.clearPin")}
+				</Button>
 			) : null}
+		</>
+	);
+}
+
+function DoctorActions(): VNode {
+	const route = doctor.value?.exec_host === "ssh" ? doctor.value.active_route : undefined;
+	return (
+		<>
+			<Button size="sm" busy={doctorLoading.value} onClick={refreshDoctor}>
+				{doctorLoading.value ? t("settings:nodes.refreshing") : t("settings:nodes.refreshDoctor")}
+			</Button>
+			{route ? (
+				<Button size="sm" busy={doctorTestLoading.value} onClick={testActiveSshRoute}>
+					{doctorTestLoading.value ? t("settings:config.testingBtn") : t("settings:nodes.testRoute")}
+				</Button>
+			) : null}
+			{route?.target_id ? <HostPinActions pinned={!!route.host_pinned} /> : null}
+			<Button size="sm" onClick={() => navigate(settingsPath("ssh"))}>
+				{t("settings:nodes.sshSettings")}
+			</Button>
+		</>
+	);
+}
+
+function DoctorTestNotice({ result }: { result: DoctorTestResult }): VNode {
+	const hint = sshFailureHint(result);
+	// A toast has just said it aloud.
+	return (
+		<Notice
+			tone={result.reachable ? "ok" : "error"}
+			live="off"
+			title={result.route_label || t("settings:nodes.activeRoute")}
+		>
 			<div className="flex flex-col gap-2">
-				{checkList.map((check) => (
-					<div key={check.id} className="rounded border border-line bg-ground px-3 py-2">
-						<div className="flex items-center gap-2 flex-wrap">
-							<div className="text-sm text-ink-strong">{checkTitle(check)}</div>
-							<Badge tone={check.level} size="sm">
-								{checkLevel(check)}
-							</Badge>
-						</div>
-						<div className="text-xs text-ink-muted mt-1">{checkMessage(check)}</div>
-						{checkHint(check) ? (
-							<div className="text-xs text-ink-muted mt-1">{t("settings:ssh.hint", { hint: checkHint(check) })}</div>
-						) : null}
-					</div>
-				))}
+				<div>
+					{result.reachable ? t("settings:ssh.reachable") : t("settings:ssh.unreachable")}
+					{result.exit_code == null ? "" : t("settings:nodes.exitCode", { code: result.exit_code })}
+				</div>
+				{hint ? <div>{t("settings:ssh.hint", { hint })}</div> : null}
+				{result.stderr ? <CodeBlock wrap label={t("settings:nodes.testOutput")} text={result.stderr} /> : null}
 			</div>
+		</Notice>
+	);
+}
+
+/** Who vouches for the machine at the end of the active route. */
+function routeTrust(route: ActiveRoute): string {
+	if (route.host_pinned) return t("settings:nodes.routePinned");
+	return route.target_id ? t("settings:nodes.routeInherits") : t("settings:nodes.routeLegacy");
+}
+
+function DoctorStats({ snapshot }: { snapshot: DoctorSnapshot | null }): VNode {
+	const count = (value: number | undefined): string => formatNumber(value ?? 0);
+	const pinned = snapshot?.pinned_target_count;
+	const encrypted = snapshot?.encrypted_key_count;
+	return (
+		<div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+			<Stat label={t("settings:memory.backendHeading")} value={snapshot?.exec_host || "local"} />
+			<Stat label={t("settings:nodes.pairedNodes")} value={count(snapshot?.paired_node_count)} />
+			<Stat
+				label={t("settings:nodes.managedTargets")}
+				value={count(snapshot?.managed_target_count)}
+				detail={pinned ? t("settings:nodes.pinnedCount", { count: pinned }) : undefined}
+			/>
+			<Stat
+				label={t("settings:nodes.managedKeys")}
+				value={count(snapshot?.managed_key_count)}
+				detail={encrypted ? t("settings:nodes.encryptedCount", { count: encrypted }) : undefined}
+			/>
 		</div>
 	);
 }
 
-function SshTargetCard({ node }: { node: NodeInfo }): VNode {
-	const target = sshTargetValue(node) || "configured target";
+function DoctorCheckRow({ check }: { check: DoctorCheck }): VNode {
+	const hint = checkHint(check);
 	return (
-		<div className="flex items-start gap-3 p-3 rounded-corner-l bg-raised-2 border border-line">
-			<div className="w-2 h-2 rounded-full bg-sky-500 shrink-0 mt-1" title={t("settings:nodes.configuredTarget")} />
-			<div className="flex-1 min-w-0">
-				<div className="flex items-center gap-2 flex-wrap">
-					<div className="text-sm font-medium text-ink-strong truncate">{nodeDisplayLabel(node)}</div>
-					<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500">
+		<ListRow
+			title={<span>{checkTitle(check)}</span>}
+			badges={
+				<Badge tone={check.level} size="sm">
+					{checkLevel(check)}
+				</Badge>
+			}
+			meta={
+				<>
+					<div>{checkMessage(check)}</div>
+					{hint ? <div>{t("settings:ssh.hint", { hint })}</div> : null}
+				</>
+			}
+		/>
+	);
+}
+
+function RemoteExecStatus(): VNode {
+	const snapshot = doctor.value;
+	const host = snapshot?.exec_host || "local";
+	const route = snapshot?.active_route;
+	const checks = snapshot?.checks || [];
+	return (
+		<Section
+			title={t("settings:nodes.statusTitle")}
+			hint={
+				<>
+					<RichText
+						text={
+							route
+								? t("settings:nodes.execViaRoute", { host, route: route.label })
+								: t("settings:nodes.execVia", { host })
+						}
+					/>{" "}
+					{route ? routeTrust(route) : null}
+				</>
+			}
+			actions={<DoctorActions />}
+		>
+			<DoctorStats snapshot={snapshot} />
+			{doctorError.value ? <Notice tone="error">{doctorError.value}</Notice> : null}
+			{doctorTest.value ? <DoctorTestNotice result={doctorTest.value} /> : null}
+			{checks.length > 0 ? (
+				<List label={t("settings:nodes.statusTitle")}>
+					{checks.map((check) => (
+						<DoctorCheckRow key={check.id} check={check} />
+					))}
+				</List>
+			) : null}
+		</Section>
+	);
+}
+
+function SshTargetRow({ node }: { node: NodeInfo }): VNode {
+	return (
+		<ListRow
+			leading="terminal"
+			title={nodeDisplayLabel(node)}
+			badges={
+				<>
+					<Badge tone="info" size="sm">
 						{t("settings:nav.items.ssh")}
-					</span>
-					<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-ground text-ink-muted border border-line">
+					</Badge>
+					<Badge outline size="sm">
 						{t("common:status.configured")}
-					</span>
-				</div>
-				<div className="text-xs text-ink-muted mt-1">
-					<code>{target}</code>
-				</div>
-				<p className="text-xs text-ink-muted mt-2 mb-0">{t("settings:nodes.sshTargetHint")}</p>
-			</div>
-		</div>
+					</Badge>
+				</>
+			}
+			meta={
+				<>
+					<code className="font-code">{sshTargetValue(node) || t("settings:nodes.configuredTarget")}</code>
+					<div>{t("settings:nodes.sshTargetHint")}</div>
+				</>
+			}
+		/>
+	);
+}
+
+function ConnectedNodeRow({ node }: { node: NodeInfo }): VNode {
+	return (
+		<ListRow
+			leading={<StatusDot tone="ok" label={t("common:status.connected")} />}
+			title={nodeDisplayLabel(node)}
+			meta={
+				<>
+					<div>
+						{[node.platform || t("settings:nodes.unknown"), `v${node.version || "?"}`, node.remoteIp]
+							.filter(Boolean)
+							.join(" · ")}
+					</div>
+					{node.capabilities?.length ? (
+						<div>{t("settings:nodes.caps", { list: node.capabilities.join(", ") })}</div>
+					) : null}
+				</>
+			}
+		>
+			{node.telemetry ? <NodeTelemetry telemetry={node.telemetry} /> : null}
+		</ListRow>
 	);
 }
 
 function ConnectedNodesList(): VNode {
 	const sshTargets = nodes.value.filter(isSshTargetNode);
 	const connectedNodes = nodes.value.filter((node) => !isSshTargetNode(node));
-	if (connectedNodes.length === 0 && sshTargets.length === 0) {
-		return (
-			<div className="flex flex-col gap-4">
-				<div className="text-sm text-ink-muted py-4 text-center">
-					<p>{t("settings:nodes.noNodes")}</p>
-				</div>
-			</div>
-		);
-	}
+	if (nodes.value.length === 0) return <EmptyState icon="server" title={t("settings:nodes.noNodes")} />;
 	return (
-		<div className="flex flex-col gap-2">
-			{sshTargets.length > 0 && (
-				<div className="flex flex-col gap-2">
-					<div className="text-xs uppercase tracking-wide text-ink-muted">{t("settings:nodes.sshTargets")}</div>
-					{sshTargets.map((node) => (
-						<SshTargetCard key={node.nodeId} node={node} />
-					))}
-				</div>
-			)}
-			{connectedNodes.length > 0 && (
-				<div className="flex flex-col gap-2">
-					<div className="text-xs uppercase tracking-wide text-ink-muted">{t("settings:nodes.connectedNodes")}</div>
-					{connectedNodes.map((n) => (
-						<div key={n.nodeId} className="flex items-center gap-3 p-3 rounded-corner-l bg-raised-2 border border-line">
-							<div className="w-2 h-2 rounded-full bg-green-500 shrink-0" title={t("common:status.connected")} />
-							<div className="flex-1 min-w-0">
-								<div className="text-sm font-medium text-ink-strong truncate">{nodeDisplayLabel(n)}</div>
-								<div className="text-xs text-ink-muted">
-									{n.platform || t("settings:nodes.unknown")} &middot; v{n.version || "?"}
-									{n.remoteIp ? <> &middot; {n.remoteIp}</> : null}
-								</div>
-								{n.capabilities?.length ? (
-									<div className="text-xs text-ink-muted mt-1">
-										{t("settings:nodes.caps", { list: n.capabilities.join(", ") })}
-									</div>
-								) : null}
-								<NodeTelemetry telemetry={n.telemetry} />
-							</div>
-						</div>
-					))}
-				</div>
-			)}
-		</div>
+		<>
+			{sshTargets.length > 0 ? (
+				<Section title={t("settings:nodes.sshTargets")}>
+					<List>
+						{sshTargets.map((node) => (
+							<SshTargetRow key={node.nodeId} node={node} />
+						))}
+					</List>
+				</Section>
+			) : null}
+			{connectedNodes.length > 0 ? (
+				<Section title={t("settings:nodes.connectedNodes")}>
+					<List>
+						{connectedNodes.map((node) => (
+							<ConnectedNodeRow key={node.nodeId} node={node} />
+						))}
+					</List>
+				</Section>
+			) : null}
+		</>
 	);
 }
 
 function PairedDevicesList(): VNode {
-	if (pairedDevices.value.length === 0)
-		return <div className="text-sm text-ink-muted py-8 text-center">{t("settings:nodes.noPaired")}</div>;
+	if (pairedDevices.value.length === 0) return <EmptyState icon="server" title={t("settings:nodes.noPaired")} />;
 	return (
-		<div className="flex flex-col gap-2">
-			{pairedDevices.value.map((d) => (
-				<div key={d.deviceId} className="flex items-center gap-3 p-3 rounded-corner-l bg-raised-2 border border-line">
-					<div className="flex-1 min-w-0">
-						<div className="flex items-center gap-2 flex-wrap">
-							<div className="text-sm font-medium text-ink-strong truncate">{d.displayName || d.deviceId}</div>
-							{d.publicKey ? (
-								<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-green-500/15 text-green-500">
-									{t("settings:nodes.keyVerified")}
-								</span>
-							) : (
-								<span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-500">
-									{t("settings:nodes.token")}
-								</span>
-							)}
-						</div>
-						<div className="text-xs text-ink-muted">
-							{d.platform || t("settings:nodes.unknown")}
-							{d.createdAt ? <> &middot; {t("settings:nodes.pairedAt", { date: d.createdAt })}</> : null}
-						</div>
-						{d.fingerprint ? (
-							<div className="text-xs font-code text-ink-muted mt-1 break-all">{d.fingerprint}</div>
-						) : null}
-					</div>
-					<button
-						type="button"
-						className="provider-btn-danger text-xs px-2 py-1"
-						onClick={() => revokeDevice(d.deviceId)}
-					>
-						{t("settings:security.revoke")}
-					</button>
-				</div>
+		<List label={t("settings:nodes.pairedDevices")}>
+			{pairedDevices.value.map((device) => (
+				<ListRow
+					key={device.deviceId}
+					title={device.displayName || device.deviceId}
+					badges={
+						<Badge tone={device.publicKey ? "ok" : "warn"} size="sm">
+							{device.publicKey ? t("settings:nodes.keyVerified") : t("settings:nodes.token")}
+						</Badge>
+					}
+					meta={
+						<>
+							<div>
+								{[
+									device.platform || t("settings:nodes.unknown"),
+									device.createdAt &&
+										t("settings:nodes.pairedAt", { date: formatDate(device.createdAt) || device.createdAt }),
+								]
+									.filter(Boolean)
+									.join(" · ")}
+							</div>
+							{device.fingerprint ? <div className="font-code">{device.fingerprint}</div> : null}
+						</>
+					}
+					actions={
+						<Button size="sm" variant="danger" onClick={() => revokeDevice(device.deviceId)}>
+							{t("settings:security.revoke")}
+						</Button>
+					}
+				/>
 			))}
-		</div>
+		</List>
 	);
 }
 
 function PendingPairsList(): VNode {
-	if (pendingPairs.value.length === 0)
-		return <div className="text-sm text-ink-muted py-8 text-center">{t("settings:nodes.noPending")}</div>;
+	if (pendingPairs.value.length === 0) return <EmptyState icon="server" title={t("settings:nodes.noPending")} />;
 	return (
-		<div className="flex flex-col gap-2">
-			{pendingPairs.value.map((r) => (
-				<div key={r.id} className="flex items-center gap-3 p-3 rounded-corner-l bg-raised-2 border border-line">
-					<div className="flex-1 min-w-0">
-						<div className="text-sm font-medium text-ink-strong truncate">{r.displayName || r.deviceId}</div>
-						<div className="text-xs text-ink-muted">{r.platform || t("settings:nodes.unknown")}</div>
-						{r.fingerprint ? (
-							<div className="text-xs font-code text-ink-muted mt-1 break-all">{r.fingerprint}</div>
-						) : null}
-					</div>
-					<div className="flex gap-1.5">
-						<button type="button" className="provider-btn text-xs px-2 py-1" onClick={() => approvePair(r.id)}>
-							{t("settings:devices.approve")}
-						</button>
-						<button type="button" className="provider-btn-secondary text-xs px-2 py-1" onClick={() => rejectPair(r.id)}>
-							{t("settings:nodes.reject")}
-						</button>
-					</div>
-				</div>
+		<List label={t("settings:nodes.pending")}>
+			{pendingPairs.value.map((request) => (
+				<ListRow
+					key={request.id}
+					title={request.displayName || request.deviceId}
+					meta={
+						<>
+							<div>{request.platform || t("settings:nodes.unknown")}</div>
+							{request.fingerprint ? <div className="font-code">{request.fingerprint}</div> : null}
+						</>
+					}
+					actions={
+						<>
+							<Button size="sm" onClick={() => rejectPair(request.id)}>
+								{t("settings:nodes.reject")}
+							</Button>
+							<Button size="sm" variant="primary" onClick={() => approvePair(request.id)}>
+								{t("settings:devices.approve")}
+							</Button>
+						</>
+					}
+				/>
 			))}
-		</div>
+		</List>
 	);
 }
 
@@ -844,36 +779,53 @@ function NodesPage(): VNode {
 		};
 	}, []);
 
+	const tabs: Tab<NodesTab>[] = [
+		{ id: "connected", label: t("common:status.connected"), count: nodes.value.length || undefined },
+		{ id: "paired", label: t("settings:nodes.pairedDevices"), count: pairedDevices.value.length || undefined },
+		{ id: "pending", label: t("settings:nodes.pending"), count: pendingPairs.value.length || undefined },
+	];
+	const tab = activeTab.value;
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<div className="max-w-form flex flex-col gap-4">
-				<div>
-					<div className="flex items-center gap-3 mb-1">
-						<h2 className="text-lg font-medium text-ink-strong">{t("settings:nav.items.nodes")}</h2>
-						<button
-							type="button"
-							className="provider-btn provider-btn-secondary provider-btn-sm"
-							onClick={refreshAll}
-							disabled={loading.value}
-						>
+		<div className="flex-1 min-h-0 overflow-y-auto">
+			<Page>
+				<PageHeader
+					title={t("settings:nav.items.nodes")}
+					subtitle={t("settings:nodes.intro")}
+					actions={
+						<Button size="sm" icon="refresh" busy={loading.value} onClick={refreshAll}>
 							{loading.value ? t("settings:nodes.refreshing") : t("settings:nodes.refresh")}
-						</button>
-					</div>
-					<p className="text-xs text-ink-muted leading-relaxed" style={{ margin: 0 }}>
-						{t("settings:nodes.intro")}
-					</p>
-				</div>
-				<RemoteExecStatusCard />
-				<TabBar />
-				{activeTab.value === "connected" ? (
-					<>
-						<ConnectNodeForm />
-						<ConnectedNodesList />
-					</>
-				) : null}
-				{activeTab.value === "paired" ? <PairedDevicesList /> : null}
-				{activeTab.value === "pending" ? <PendingPairsList /> : null}
-			</div>
+						</Button>
+					}
+				/>
+				<RemoteExecStatus />
+				<TabBar
+					label={t("settings:nav.items.nodes")}
+					idBase="nodes"
+					tabs={tabs}
+					active={tab}
+					onChange={(id) => {
+						activeTab.value = id;
+					}}
+				/>
+				<TabPanel idBase="nodes" tab={tab} className="flex flex-col gap-6">
+					{tab === "connected" ? (
+						<>
+							<ConnectNodeCard />
+							<ConnectedNodesList />
+						</>
+					) : null}
+					{tab === "paired" ? (
+						<KeepFocus>
+							<PairedDevicesList />
+						</KeepFocus>
+					) : null}
+					{tab === "pending" ? (
+						<KeepFocus>
+							<PendingPairsList />
+						</KeepFocus>
+					) : null}
+				</TabPanel>
+			</Page>
 		</div>
 	);
 }

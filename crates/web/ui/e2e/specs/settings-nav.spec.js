@@ -355,7 +355,7 @@ test.describe("Settings navigation", () => {
 		// Re-navigate so ConnectNodeForm re-renders with the spoofed gon port.
 		await navigateAndWait(page, "/settings/nodes");
 
-		const endpointCode = page.locator("code").filter({ hasText: /^antre node add --host wss?:\/\// });
+		const endpointCode = page.locator("pre").filter({ hasText: /^antre node add --host wss?:\/\// });
 		await expect(endpointCode).toBeVisible();
 		const endpointText = (await endpointCode.textContent()).trim();
 		const wsUrl = endpointText.replace(/^antre node add --host\s+/, "");

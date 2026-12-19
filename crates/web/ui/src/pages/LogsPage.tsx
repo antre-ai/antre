@@ -3,12 +3,14 @@
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect } from "preact/hooks";
+import { ButtonLink } from "../components/ui/Button";
 import { Combobox } from "../components/ui/Combobox";
 import { formatLogTime } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import * as S from "../state";
+import { drawLine, FilterBox, FilterInput, LinesPage, type LineTone, useLines } from "./logs/lines";
 
 interface LogEntry {
 	ts: string;
@@ -22,10 +24,9 @@ interface LogsStatusPayload {
 	enabled_levels?: Record<string, boolean>;
 }
 
-interface ComboOption {
-	value: string;
-	label: string;
-}
+const LEVELS = ["trace", "debug", "info", "warn", "error"];
+
+const LEVEL_TONES: Record<string, LineTone> = { error: "error", warn: "warn", debug: "muted", trace: "muted" };
 
 const paused = signal(false);
 const levelFilter = signal("");
@@ -34,245 +35,107 @@ const searchFilter = signal("");
 const entryCount = signal(0);
 const debugEnabled = signal(false);
 const traceEnabled = signal(false);
-const maxEntries = 2000;
 
-function levelColor(level: string): string {
-	const l = level.toUpperCase();
-	if (l === "ERROR") return "var(--state-error)";
-	if (l === "WARN") return "var(--state-warn)";
-	if (l === "DEBUG") return "var(--ink-muted)";
-	if (l === "TRACE") return "color-mix(in oklab, var(--ink-muted) 60%, transparent)";
-	return "var(--ink)";
+function drawEntry(entry: LogEntry): HTMLElement {
+	const level = entry.level.toLowerCase();
+	const fields = Object.entries(entry.fields ?? {}).map(([name, value]) => `${name}=${value}`);
+	return drawLine(
+		[
+			{ part: "ts", text: formatLogTime(entry.ts) },
+			{ part: "level", text: entry.level.toUpperCase().substring(0, 5), tone: LEVEL_TONES[level] },
+			{ part: "target", text: entry.target },
+			{ part: "msg", text: [entry.message, ...fields].join(" ") },
+		],
+		level === "error" || level === "warn" ? level : undefined,
+	);
 }
 
-function levelBg(level: string): string {
-	const l = level.toUpperCase();
-	if (l === "ERROR") return "color-mix(in srgb, var(--state-error) 9%, transparent)";
-	if (l === "WARN") return "color-mix(in srgb, var(--state-warn) 7%, transparent)";
-	return "transparent";
+function updateEnabledLevels(status: LogsStatusPayload): void {
+	const enabled = status.enabled_levels || {};
+	traceEnabled.value = !!enabled.trace;
+	debugEnabled.value = !!enabled.debug || traceEnabled.value;
+	if (levelFilter.value === "trace" && !traceEnabled.value) levelFilter.value = "";
+	if (levelFilter.value === "debug" && !debugEnabled.value) levelFilter.value = "";
 }
 
-function renderEntry(entry: LogEntry): HTMLDivElement {
-	const row = document.createElement("div");
-	row.className = "logs-row";
-	row.style.background = levelBg(entry.level);
-	const ts = document.createElement("span");
-	ts.className = "logs-ts";
-	ts.textContent = formatLogTime(entry.ts);
-	const lvl = document.createElement("span");
-	lvl.className = "logs-level";
-	lvl.style.color = levelColor(entry.level);
-	lvl.textContent = entry.level.toUpperCase().substring(0, 5);
-	const tgt = document.createElement("span");
-	tgt.className = "logs-target";
-	tgt.textContent = entry.target;
-	const msg = document.createElement("span");
-	msg.className = "logs-msg";
-	msg.textContent = entry.message;
-	if (entry.fields && Object.keys(entry.fields).length > 0) {
-		msg.textContent +=
-			" " +
-			Object.keys(entry.fields)
-				.map((k) => `${k}=${entry.fields?.[k]}`)
-				.join(" ");
-	}
-	row.appendChild(ts);
-	row.appendChild(lvl);
-	row.appendChild(tgt);
-	row.appendChild(msg);
-	return row;
+function matchesFilter(entry: LogEntry): boolean {
+	if (levelFilter.value && LEVELS.indexOf(entry.level.toLowerCase()) < LEVELS.indexOf(levelFilter.value)) return false;
+	const target = targetFilter.value.trim();
+	if (target && !entry.target.includes(target)) return false;
+	const search = searchFilter.value.trim().toLowerCase();
+	return !search || entry.message.toLowerCase().includes(search) || entry.target.toLowerCase().includes(search);
 }
 
-function levelFilterOptions(): ComboOption[] {
-	const options: ComboOption[] = [];
-	if (traceEnabled.value) options.push({ value: "trace", label: t("logs:levels.trace") });
-	if (debugEnabled.value) options.push({ value: "debug", label: t("logs:levels.debug") });
-	options.push({ value: "info", label: t("logs:levels.info") });
-	options.push({ value: "warn", label: t("logs:levels.warn") });
-	options.push({ value: "error", label: t("logs:levels.error") });
-	return options;
+async function listEntries(): Promise<LogEntry[] | null> {
+	const res = await sendRpc<{ entries?: LogEntry[] }>("logs.list", {
+		level: levelFilter.value || undefined,
+		target: targetFilter.value.trim() || undefined,
+		search: searchFilter.value.trim() || undefined,
+		limit: 500,
+	});
+	return res?.ok ? (res.payload?.entries ?? []) : null;
 }
 
-function Toolbar(): VNode {
-	const targetRef = useRef<HTMLInputElement>(null);
-	const searchRef = useRef<HTMLInputElement>(null);
-	const filterTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-	function debouncedUpdate(setter: (v: string) => void, ref: { current: HTMLInputElement | null }): () => void {
-		return () => {
-			if (filterTimer.current != null) clearTimeout(filterTimer.current);
-			filterTimer.current = setTimeout(() => {
-				setter(ref.current?.value || "");
-			}, 300);
-		};
-	}
-
+function LevelFilter(): VNode {
+	const hidden = [!traceEnabled.value && "trace", !debugEnabled.value && "debug"];
 	return (
-		<div className="logs-toolbar">
-			<div className="w-36">
-				<Combobox
-					size="sm"
-					aria-label={t("logs:toolbar.level")}
-					options={levelFilterOptions()}
-					value={levelFilter.value}
-					onChange={(level: string) => {
-						levelFilter.value = level;
-					}}
-					emptyLabel={t("logs:toolbar.allLevels")}
-				/>
-			</div>
-			<input
-				ref={targetRef}
-				type="text"
-				placeholder={t("logs:toolbar.filterTarget")}
-				className="logs-input"
-				style={{ width: "140px" }}
-				onInput={debouncedUpdate((v) => {
-					targetFilter.value = v;
-				}, targetRef)}
-			/>
-			<input
-				ref={searchRef}
-				type="text"
-				placeholder={t("common:actions.search")}
-				className="logs-input"
-				style={{ width: "160px" }}
-				onInput={debouncedUpdate((v) => {
-					searchFilter.value = v;
-				}, searchRef)}
-			/>
-			<button
-				className="logs-btn"
-				onClick={() => {
-					paused.value = !paused.value;
+		<FilterBox>
+			<Combobox
+				aria-label={t("logs:toolbar.level")}
+				options={LEVELS.filter((level) => !hidden.includes(level)).map((level) => ({
+					value: level,
+					label: t(`logs:levels.${level}`),
+				}))}
+				value={levelFilter.value}
+				onChange={(level: string) => {
+					levelFilter.value = level;
 				}}
-				style={paused.value ? { borderColor: "var(--state-warn)" } : undefined}
-			>
-				{paused.value ? t("logs:toolbar.resume") : t("logs:toolbar.pause")}
-			</button>
-			<button
-				className="logs-btn"
-				onClick={() => {
-					const area = document.getElementById("logsArea");
-					if (area) area.textContent = "";
-					entryCount.value = 0;
-				}}
-			>
-				{t("logs:toolbar.clear")}
-			</button>
-			<a
-				href="/api/logs/download"
-				className="logs-btn"
-				download="antre-logs.jsonl"
-				style={{ textDecoration: "none", textAlign: "center" }}
-			>
-				{t("logs:toolbar.download")}
-			</a>
-			<span className="logs-count">
-				{entryCount.value} {t("logs:toolbar.entries")}
-			</span>
-		</div>
+				emptyLabel={t("logs:toolbar.allLevels")}
+			/>
+		</FilterBox>
 	);
 }
 
 function LogsPage(): VNode {
-	const logAreaRef = useRef<HTMLDivElement>(null);
-	const lastFetch = useRef(0);
-
-	function updateEnabledLevels(statusPayload: LogsStatusPayload): void {
-		const enabled = statusPayload?.enabled_levels || {};
-		traceEnabled.value = !!enabled.trace;
-		debugEnabled.value = !!enabled.debug || traceEnabled.value;
-		if (levelFilter.value === "trace" && !traceEnabled.value) levelFilter.value = "";
-		if (levelFilter.value === "debug" && !debugEnabled.value) levelFilter.value = "";
-	}
-
-	function appendEntry(entry: LogEntry): void {
-		const area = logAreaRef.current;
-		if (!area) return;
-		const row = renderEntry(entry);
-		area.appendChild(row);
-		entryCount.value++;
-		while (area.childNodes.length > maxEntries) {
-			area.removeChild(area.firstChild!);
-			entryCount.value--;
-		}
-		if (!paused.value) {
-			const atBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 60;
-			if (atBottom) area.scrollTop = area.scrollHeight;
-		}
-	}
-
-	function matchesFilter(entry: LogEntry): boolean {
-		if (levelFilter.value) {
-			const levels = ["trace", "debug", "info", "warn", "error"];
-			if (levels.indexOf(entry.level.toLowerCase()) < levels.indexOf(levelFilter.value)) return false;
-		}
-		const tgtVal = targetFilter.value.trim();
-		if (tgtVal && entry.target.indexOf(tgtVal) === -1) return false;
-		const searchVal = searchFilter.value.trim().toLowerCase();
-		if (
-			searchVal &&
-			entry.message.toLowerCase().indexOf(searchVal) === -1 &&
-			entry.target.toLowerCase().indexOf(searchVal) === -1
-		)
-			return false;
-		return true;
-	}
-
-	function refetch(): void {
-		const fetchId = ++lastFetch.current;
-		const area = logAreaRef.current;
-		if (area) area.textContent = "";
-		entryCount.value = 0;
-		sendRpc("logs.list", {
-			level: levelFilter.value || undefined,
-			target: targetFilter.value.trim() || undefined,
-			search: searchFilter.value.trim() || undefined,
-			limit: 500,
-		}).then((res) => {
-			if (!res?.ok || fetchId !== lastFetch.current) return;
-			const entries: LogEntry[] = (res.payload as { entries?: LogEntry[] })?.entries || [];
-			let i = 0;
-			const batchSize = 100;
-			function renderBatch(): void {
-				const end = Math.min(i + batchSize, entries.length);
-				while (i < end) appendEntry(entries[i++]);
-				if (i < entries.length) requestAnimationFrame(renderBatch);
-				else if (logAreaRef.current) logAreaRef.current.scrollTop = logAreaRef.current.scrollHeight;
-			}
-			renderBatch();
-		});
-	}
+	const lines = useLines({ draw: drawEntry, count: entryCount, paused });
 
 	useEffect(() => {
-		sendRpc("logs.status", {})
+		sendRpc<LogsStatusPayload>("logs.status", {})
 			.then((res) => {
-				if (!res?.ok) return;
-				updateEnabledLevels((res.payload as LogsStatusPayload) || {});
+				if (res?.ok) updateEnabledLevels(res.payload || {});
 			})
 			.catch(() => undefined);
-		S.setLogsEventHandler((entry: unknown) => {
-			if (paused.value) return;
-			const e = entry as LogEntry;
-			if (!matchesFilter(e)) return;
-			appendEntry(e);
+		S.setLogsEventHandler((event: unknown) => {
+			const entry = event as LogEntry;
+			if (!paused.value && matchesFilter(entry)) lines.append(entry);
 		});
 		return () => S.setLogsEventHandler(null);
 	}, []);
 
 	useEffect(() => {
-		refetch();
+		lines.reload(listEntries);
 	}, [levelFilter.value, targetFilter.value, searchFilter.value]);
 
 	return (
-		<>
-			<div className="logs-page-head">
-				<h2>{t("settings:nav.items.logs")}</h2>
-			</div>
-			<Toolbar />
-			<div ref={logAreaRef} id="logsArea" className="logs-area" />
-		</>
+		<LinesPage
+			title={t("settings:nav.items.logs")}
+			lines={lines}
+			areaId="logsArea"
+			count={entryCount}
+			paused={paused}
+			filters={
+				<>
+					<LevelFilter />
+					<FilterInput label={t("logs:toolbar.filterTarget")} filter={targetFilter} />
+					<FilterInput label={t("common:actions.search")} filter={searchFilter} />
+				</>
+			}
+			actions={
+				<ButtonLink icon="download" href="/api/logs/download" download="antre-logs.jsonl">
+					{t("logs:toolbar.download")}
+				</ButtonLink>
+			}
+		/>
 	);
 }
 
@@ -280,7 +143,6 @@ let _logsContainer: HTMLElement | null = null;
 
 export function initLogs(container: HTMLElement): void {
 	_logsContainer = container;
-	container.style.cssText = "flex-direction:column;padding:0;overflow:hidden;";
 	paused.value = false;
 	levelFilter.value = "";
 	targetFilter.value = "";

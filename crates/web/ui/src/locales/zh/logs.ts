@@ -9,7 +9,8 @@ export default {
 		resume: "恢复",
 		clear: "清除",
 		download: "下载",
-		entries: "条记录",
+		entries_one: "{{shown}} 条记录",
+		entries_other: "{{shown}} 条记录",
 	},
 	levels: {
 		trace: "TRACE",

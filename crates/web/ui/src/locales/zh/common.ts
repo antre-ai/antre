@@ -81,7 +81,6 @@ export default {
 	sessions: {
 		noProject: "无项目",
 		newSessionTitle: "新建会话",
-		clear: "清除",
 	},
 	nav: {
 		general: "通用",

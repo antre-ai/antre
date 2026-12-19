@@ -3,17 +3,25 @@
 // showing historical usage patterns. Uses WebSocket for live updates.
 
 import { signal } from "@preact/signals";
-import type { VNode } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import uPlot from "uplot";
-import { TabBar } from "../components/forms";
+import { Badge } from "../components/ui/Badge";
+import { Card, PageHeader } from "../components/ui/Card";
+import { CopyField } from "../components/ui/CopyButton";
+import { Stat } from "../components/ui/KeyValue";
+import { Notice } from "../components/ui/Notice";
+import { Page, Section } from "../components/ui/Page";
+import { Segmented } from "../components/ui/Segmented";
+import { EmptyState, Loading } from "../components/ui/States";
+import { type Column, Table } from "../components/ui/Table";
+import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
 import { onEvent } from "../events";
-import { formatBytes, formatCompact, formatNumber } from "../format";
+import { formatBytes, formatCompact, formatDuration, formatNumber } from "../format";
 import { t } from "../i18n";
 import { registerPrefix } from "../router";
 import { routes } from "../routes";
-import { copyToClipboard } from "../ui";
 
 // ── Types ────────────────────────────────────────────────────────
 
@@ -66,6 +74,10 @@ interface ChartSeries {
 	fill?: boolean;
 }
 
+type MonitoringTab = "overview" | "charts" | "insights";
+type ChartRange = "5m" | "1h" | "24h" | "7d";
+type InsightsRange = "7" | "30" | "90";
+
 interface TimeRange {
 	label: () => string;
 	seconds: number;
@@ -88,7 +100,7 @@ let _monitoringContainer: HTMLElement | null = null;
 let monitoringSyncPath = true;
 
 // Time range options (in seconds)
-const TIME_RANGES: Record<string, TimeRange> = {
+const TIME_RANGES: Record<ChartRange, TimeRange> = {
 	"5m": { label: () => t("metrics:timeRange.fiveMin"), seconds: 5 * 60, maxPoints: 30 },
 	"1h": { label: () => t("metrics:timeRange.oneHour"), seconds: 60 * 60, maxPoints: 360 },
 	"24h": { label: () => t("metrics:timeRange.twentyFourHours"), seconds: 24 * 60 * 60, maxPoints: 1440 },
@@ -163,79 +175,24 @@ function formatMemoryBytes(bytes: number | undefined | null): string {
 }
 
 function formatUptime(seconds: number | undefined | null): string {
-	if (!seconds) return "\u2014";
-	const days = Math.floor(seconds / 86400);
-	const hours = Math.floor((seconds % 86400) / 3600);
-	const mins = Math.floor((seconds % 3600) / 60);
-	if (days > 0) return `${days}d ${hours}h`;
-	if (hours > 0) return `${hours}h ${mins}m`;
-	return `${mins}m`;
+	return seconds ? formatDuration(seconds * 1000) : "\u2014";
 }
 
-// Empty state component with icon
-function EmptyState({ icon, title, description }: { icon: VNode; title: string; description: string }): VNode {
+function errorsDetail(count: number | undefined): string | undefined {
+	return count ? t("metrics:errorsCount", { count }) : undefined;
+}
+
+function LiveBadge({ live }: { live: boolean }): VNode {
 	return (
-		<div className="flex flex-col items-center justify-center py-20 px-8 bg-raised border border-line rounded-corner-l">
-			<div className="w-20 h-20 mb-6 text-ink-muted opacity-40">{icon}</div>
-			<h3 className="text-lg font-medium text-ink mb-3">{title}</h3>
-			<p className="text-sm text-ink-muted text-center max-w-md">{description}</p>
-		</div>
+		<Badge dot tone={live ? "ok" : "neutral"}>
+			{live ? t("metrics:live") : t("common:status.connecting")}
+		</Badge>
 	);
 }
 
-// Chart icon for empty state
-const chartIcon = <span className="icon icon-chart-bar w-full h-full" />;
-
-// Activity icon for empty metrics
-const activityIcon = <span className="icon icon-activity w-full h-full" />;
-
-// Live indicator with green dot
-function LiveIndicator({ live }: { live: boolean }): VNode {
-	if (!live) {
-		return (
-			<div className="flex items-center gap-2 text-xs text-ink-muted">
-				<span className="inline-flex rounded-full h-2.5 w-2.5 bg-gray-500" />
-				{t("common:status.connecting")}
-			</div>
-		);
-	}
-	return (
-		<div className="flex items-center gap-2 text-xs text-green-500">
-			<span className="relative flex h-2.5 w-2.5">
-				<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-				<span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
-			</span>
-			{t("metrics:live")}
-		</div>
-	);
-}
-
-function MetricCard({
-	title,
-	value,
-	subtitle,
-	trend,
-}: {
-	title: string;
-	value: string;
-	subtitle?: string;
-	trend?: number;
-}): VNode {
-	return (
-		<div className="bg-raised border border-line rounded-corner-l p-6">
-			<div className="text-xs text-ink-muted uppercase tracking-wide mb-2">{title}</div>
-			<div className="flex items-baseline gap-2">
-				<div className="text-2xl font-semibold">{value}</div>
-				{trend !== undefined && (
-					<span className={`text-xs ${trend >= 0 ? "text-green-500" : "text-red-500"}`}>
-						{trend >= 0 ? "+" : ""}
-						{trend}%
-					</span>
-				)}
-			</div>
-			{subtitle && <div className="text-xs text-ink-muted mt-2">{subtitle}</div>}
-		</div>
-	);
+/** Figures side by side: two on a phone, four on a wide screen. */
+function Figures({ children }: { children: ComponentChildren }): VNode {
+	return <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{children}</div>;
 }
 
 // Chart colors come from the theme tokens so they follow light and dark.
@@ -354,14 +311,13 @@ function TimeSeriesChart({
 	}, [data]);
 
 	return (
-		<div className="bg-raised border border-line rounded-corner-l p-6">
-			<h3 className="text-sm font-medium mb-4">{title}</h3>
+		<Card title={title}>
 			<div ref={containerRef} className="w-full" />
-		</div>
+		</Card>
 	);
 }
 
-function filterPointsByTimeRange(points: HistoryPoint[], rangeKey: string): HistoryPoint[] {
+function filterPointsByTimeRange(points: HistoryPoint[], rangeKey: ChartRange): HistoryPoint[] {
 	if (!points || points.length === 0) return [];
 
 	const range = TIME_RANGES[rangeKey];
@@ -476,74 +432,58 @@ function MetricsGrid({
 
 	if (!hasData) {
 		return (
-			<EmptyState
-				icon={activityIcon}
-				title={t("metrics:noActivityTitle")}
-				description={t("metrics:noActivityDescription")}
-			/>
+			<EmptyState icon="activity" title={t("metrics:noActivityTitle")}>
+				{t("metrics:noActivityDescription")}
+			</EmptyState>
 		);
 	}
 
 	return (
-		<div className="space-y-10">
-			{/* System Overview */}
-			<section>
-				<h3 className="text-sm font-medium text-ink-muted uppercase tracking-wide mb-5">
-					{t("metrics:sections.system")}
-				</h3>
-				<div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-					<MetricCard title={t("metrics:cards.uptime")} value={formatUptime(system?.uptime_seconds)} />
-					<MetricCard title={t("metrics:cards.connectedClients")} value={formatCount(system?.connected_clients)} />
-					<MetricCard title={t("metrics:cards.activeSessions")} value={formatCount(system?.active_sessions)} />
-					<MetricCard title={t("metrics:cards.httpRequests")} value={formatCount(http?.total)} />
-					<MetricCard title={t("metrics:cards.processMemory")} value={formatMemoryBytes(processMemory)} />
-				</div>
-			</section>
-
-			{/* LLM Metrics */}
-			<section>
-				<h3 className="text-sm font-medium text-ink-muted uppercase tracking-wide mb-5">
-					{t("metrics:sections.llmUsage")}
-				</h3>
-				<div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-					<MetricCard
-						title={t("metrics:cards.completions")}
+		<>
+			<Section title={t("metrics:sections.system")}>
+				<Figures>
+					<Stat label={t("metrics:cards.uptime")} value={formatUptime(system?.uptime_seconds)} />
+					<Stat label={t("metrics:cards.connectedClients")} value={formatCount(system?.connected_clients)} />
+					<Stat label={t("metrics:cards.activeSessions")} value={formatCount(system?.active_sessions)} />
+					<Stat label={t("metrics:cards.httpRequests")} value={formatCount(http?.total)} />
+					<Stat label={t("metrics:cards.processMemory")} value={formatMemoryBytes(processMemory)} />
+				</Figures>
+			</Section>
+			<Section title={t("metrics:sections.llmUsage")}>
+				<Figures>
+					<Stat
+						label={t("metrics:cards.completions")}
 						value={formatCount(llm?.completions_total)}
-						subtitle={(llm?.errors ?? 0) > 0 ? t("metrics:errorsCount", { count: llm?.errors }) : undefined}
+						detail={errorsDetail(llm?.errors)}
 					/>
-					<MetricCard title={t("metrics:cards.inputTokens")} value={formatCount(llm?.input_tokens)} />
-					<MetricCard title={t("metrics:cards.outputTokens")} value={formatCount(llm?.output_tokens)} />
-					<MetricCard
-						title={t("metrics:cards.cacheTokens")}
+					<Stat label={t("metrics:cards.inputTokens")} value={formatCount(llm?.input_tokens)} />
+					<Stat label={t("metrics:cards.outputTokens")} value={formatCount(llm?.output_tokens)} />
+					<Stat
+						label={t("metrics:cards.cacheTokens")}
 						value={formatCount((llm?.cache_read_tokens || 0) + (llm?.cache_write_tokens || 0))}
-						subtitle={
+						detail={
 							llm?.cache_read_tokens ? t("metrics:cacheRead", { value: formatCount(llm.cache_read_tokens) }) : undefined
 						}
 					/>
-				</div>
-			</section>
-
-			{/* Tools & MCP */}
-			<section>
-				<h3 className="text-sm font-medium text-ink-muted uppercase tracking-wide mb-5">
-					{t("metrics:sections.toolsMcp")}
-				</h3>
-				<div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-					<MetricCard
-						title={t("metrics:cards.toolExecutions")}
+				</Figures>
+			</Section>
+			<Section title={t("metrics:sections.toolsMcp")}>
+				<Figures>
+					<Stat
+						label={t("metrics:cards.toolExecutions")}
 						value={formatCount(tools?.total)}
-						subtitle={(tools?.errors ?? 0) > 0 ? t("metrics:errorsCount", { count: tools?.errors }) : undefined}
+						detail={errorsDetail(tools?.errors)}
 					/>
-					<MetricCard title={t("metrics:cards.toolsActive")} value={formatCount(tools?.active)} />
-					<MetricCard
-						title={t("metrics:cards.mcpToolCalls")}
+					<Stat label={t("metrics:cards.toolsActive")} value={formatCount(tools?.active)} />
+					<Stat
+						label={t("metrics:cards.mcpToolCalls")}
 						value={formatCount(mcp?.total)}
-						subtitle={(mcp?.errors ?? 0) > 0 ? t("metrics:errorsCount", { count: mcp?.errors }) : undefined}
+						detail={errorsDetail(mcp?.errors)}
 					/>
-					<MetricCard title={t("metrics:cards.mcpServers")} value={formatCount(mcp?.active)} />
-				</div>
-			</section>
-		</div>
+					<Stat label={t("metrics:cards.mcpServers")} value={formatCount(mcp?.active)} />
+				</Figures>
+			</Section>
+		</>
 	);
 }
 
@@ -553,191 +493,158 @@ function ChartsSection({
 	onTimeRangeChange,
 }: {
 	points: HistoryPoint[];
-	timeRange: string;
-	onTimeRangeChange: (key: string) => void;
+	timeRange: ChartRange;
+	onTimeRangeChange: (range: ChartRange) => void;
 }): VNode {
 	const filteredPoints = filterPointsByTimeRange(points, timeRange);
+	return (
+		<>
+			<Segmented
+				label={t("metrics:timeRange.label")}
+				size="sm"
+				className="self-start"
+				value={timeRange}
+				onChange={onTimeRangeChange}
+				options={Object.entries(TIME_RANGES).map(([key, range]) => ({
+					value: key as ChartRange,
+					label: range.label(),
+				}))}
+			/>
+			{filteredPoints.length < 2 ? (
+				<EmptyState icon="graph" title={t("metrics:collectingTitle")}>
+					{t("metrics:collectingDescription")}
+				</EmptyState>
+			) : (
+				<Charts points={filteredPoints} />
+			)}
+		</>
+	);
+}
 
-	if (!filteredPoints || filteredPoints.length < 2) {
-		return (
-			<div className="space-y-8">
-				<TimeRangeSelector value={timeRange} onChange={onTimeRangeChange} />
-				<EmptyState
-					icon={chartIcon}
-					title={t("metrics:collectingTitle")}
-					description={t("metrics:collectingDescription")}
-				/>
-			</div>
-		);
-	}
-
+function Charts({ points }: { points: HistoryPoint[] }): VNode {
 	// Prepare chart data
-	const tokenData = prepareChartData(filteredPoints, ["llm_input_tokens", "llm_output_tokens"]);
-	const requestData = prepareChartData(filteredPoints, ["http_requests", "llm_completions"]);
-	const connectionsData = prepareChartData(filteredPoints, ["ws_active", "active_sessions"]);
-	const toolsData = prepareChartData(filteredPoints, ["tool_executions", "mcp_calls"]);
-	const memoryChart = prepareMemoryChart(filteredPoints);
+	const tokenData = prepareChartData(points, ["llm_input_tokens", "llm_output_tokens"]);
+	const requestData = prepareChartData(points, ["http_requests", "llm_completions"]);
+	const connectionsData = prepareChartData(points, ["ws_active", "active_sessions"]);
+	const toolsData = prepareChartData(points, ["tool_executions", "mcp_calls"]);
+	const memoryChart = prepareMemoryChart(points);
 
 	// Prepare per-provider charts
-	const providers = getProviders(filteredPoints);
-	const providerInputData = prepareProviderChartData(filteredPoints, providers, "input_tokens");
-	const providerOutputData = prepareProviderChartData(filteredPoints, providers, "output_tokens");
+	const providers = getProviders(points);
+	const providerInputData = prepareProviderChartData(points, providers, "input_tokens");
+	const providerOutputData = prepareProviderChartData(points, providers, "output_tokens");
 	const providerSeries = providers.map((name, i) => ({
 		label: name,
 		color: providerColor(i),
 	}));
 
 	return (
-		<div className="space-y-8">
-			<TimeRangeSelector value={timeRange} onChange={onTimeRangeChange} />
-			<div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-				{tokenData && (
-					<TimeSeriesChart
-						title={t("metrics:charts.tokenUsageTotal")}
-						data={tokenData}
-						series={[
-							{ label: t("metrics:series.inputTokens"), color: chartColor("primary") },
-							{ label: t("metrics:series.outputTokens"), color: chartColor("secondary") },
-						]}
-					/>
-				)}
-				{providerInputData && providers.length > 0 && (
-					<TimeSeriesChart
-						title={t("metrics:charts.inputTokensByProvider")}
-						data={providerInputData}
-						series={providerSeries}
-					/>
-				)}
-				{providerOutputData && providers.length > 0 && (
-					<TimeSeriesChart
-						title={t("metrics:charts.outputTokensByProvider")}
-						data={providerOutputData}
-						series={providerSeries}
-					/>
-				)}
-				{requestData && (
-					<TimeSeriesChart
-						title={t("metrics:charts.requests")}
-						data={requestData}
-						series={[
-							{ label: t("metrics:series.httpRequests"), color: chartColor("tertiary") },
-							{ label: t("metrics:series.llmCompletions"), color: chartColor("primary") },
-						]}
-					/>
-				)}
-				{connectionsData && (
-					<TimeSeriesChart
-						title={t("metrics:charts.connections")}
-						data={connectionsData}
-						series={[
-							{ label: t("metrics:series.wsActive"), color: chartColor("secondary") },
-							{ label: t("metrics:series.activeSessions"), color: chartColor("tertiary") },
-						]}
-					/>
-				)}
-				{memoryChart && (
-					<TimeSeriesChart
-						title={t("metrics:charts.memoryUsage")}
-						data={memoryChart.data}
-						series={memoryChart.series}
-					/>
-				)}
-				{toolsData && (
-					<TimeSeriesChart
-						title={t("metrics:charts.toolActivity")}
-						data={toolsData}
-						series={[
-							{ label: t("metrics:series.toolExecutions"), color: chartColor("primary") },
-							{ label: t("metrics:series.mcpCalls"), color: chartColor("secondary") },
-						]}
-					/>
-				)}
-			</div>
+		<div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+			{tokenData && (
+				<TimeSeriesChart
+					title={t("metrics:charts.tokenUsageTotal")}
+					data={tokenData}
+					series={[
+						{ label: t("metrics:series.inputTokens"), color: chartColor("primary") },
+						{ label: t("metrics:series.outputTokens"), color: chartColor("secondary") },
+					]}
+				/>
+			)}
+			{providerInputData && providers.length > 0 && (
+				<TimeSeriesChart
+					title={t("metrics:charts.inputTokensByProvider")}
+					data={providerInputData}
+					series={providerSeries}
+				/>
+			)}
+			{providerOutputData && providers.length > 0 && (
+				<TimeSeriesChart
+					title={t("metrics:charts.outputTokensByProvider")}
+					data={providerOutputData}
+					series={providerSeries}
+				/>
+			)}
+			{requestData && (
+				<TimeSeriesChart
+					title={t("metrics:charts.requests")}
+					data={requestData}
+					series={[
+						{ label: t("metrics:series.httpRequests"), color: chartColor("tertiary") },
+						{ label: t("metrics:series.llmCompletions"), color: chartColor("primary") },
+					]}
+				/>
+			)}
+			{connectionsData && (
+				<TimeSeriesChart
+					title={t("metrics:charts.connections")}
+					data={connectionsData}
+					series={[
+						{ label: t("metrics:series.wsActive"), color: chartColor("secondary") },
+						{ label: t("metrics:series.activeSessions"), color: chartColor("tertiary") },
+					]}
+				/>
+			)}
+			{memoryChart && (
+				<TimeSeriesChart title={t("metrics:charts.memoryUsage")} data={memoryChart.data} series={memoryChart.series} />
+			)}
+			{toolsData && (
+				<TimeSeriesChart
+					title={t("metrics:charts.toolActivity")}
+					data={toolsData}
+					series={[
+						{ label: t("metrics:series.toolExecutions"), color: chartColor("primary") },
+						{ label: t("metrics:series.mcpCalls"), color: chartColor("secondary") },
+					]}
+				/>
+			)}
 		</div>
 	);
 }
 
-function TimeRangeSelector({ value, onChange }: { value: string; onChange: (key: string) => void }): VNode {
-	return (
-		<div className="flex items-center gap-1 bg-raised border border-line rounded-md p-1">
-			{Object.entries(TIME_RANGES).map(([key, range]) => (
-				<button
-					key={key}
-					className={`px-3 py-1.5 text-xs rounded transition-colors ${value === key ? "bg-raised-2 text-ink font-medium" : "text-ink-muted hover:text-ink hover:bg-raised-2"}`}
-					onClick={() => onChange(key)}
-				>
-					{range.label()}
-				</button>
-			))}
-		</div>
-	);
+/** A column of figures of `ProviderTable`. */
+function countColumn<Row>(id: string, header: string, read: (row: Row) => number | undefined): Column<Row> {
+	return { id, header, align: "end", cell: (row) => formatCount(read(row)) };
 }
+
+type NamedStats = ProviderStats & { name: string };
 
 function ProviderTable({ byProvider }: { byProvider?: Record<string, ProviderStats> }): VNode | null {
-	if (!byProvider || Object.keys(byProvider).length === 0) return null;
-
+	const rows = Object.entries(byProvider ?? {}).map(([name, stats]) => ({ ...stats, name }));
+	if (rows.length === 0) return null;
+	const columns: Column<NamedStats>[] = [
+		{ id: "provider", header: t("metrics:table.provider"), cell: (row) => row.name },
+		countColumn("completions", t("metrics:table.completions"), (row) => row.completions),
+		countColumn("input", t("metrics:table.inputTokens"), (row) => row.input_tokens),
+		countColumn("output", t("metrics:table.outputTokens"), (row) => row.output_tokens),
+		{
+			id: "errors",
+			header: t("metrics:table.errors"),
+			align: "end",
+			cell: (row) => <span className={row.errors ? "text-state-error" : undefined}>{formatCount(row.errors)}</span>,
+		},
+	];
 	return (
-		<section>
-			<h3 className="text-sm font-medium text-ink-muted uppercase tracking-wide mb-5">
-				{t("metrics:sections.byProvider")}
-			</h3>
-			<div className="bg-raised border border-line rounded-corner-l overflow-hidden">
-				<table className="w-full text-sm">
-					<thead>
-						<tr className="border-b border-line bg-raised-2">
-							<th className="text-left px-6 py-4 font-medium">{t("metrics:table.provider")}</th>
-							<th className="text-right px-6 py-4 font-medium">{t("metrics:table.completions")}</th>
-							<th className="text-right px-6 py-4 font-medium">{t("metrics:table.inputTokens")}</th>
-							<th className="text-right px-6 py-4 font-medium">{t("metrics:table.outputTokens")}</th>
-							<th className="text-right px-6 py-4 font-medium">{t("metrics:table.errors")}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{Object.entries(byProvider).map(([name, stats]) => (
-							<tr key={name} className="border-b border-line last:border-0">
-								<td className="px-6 py-4">{name}</td>
-								<td className="text-right px-6 py-4">{formatCount(stats.completions)}</td>
-								<td className="text-right px-6 py-4">{formatCount(stats.input_tokens)}</td>
-								<td className="text-right px-6 py-4">{formatCount(stats.output_tokens)}</td>
-								<td className={`text-right px-6 py-4 ${(stats.errors ?? 0) > 0 ? "text-state-error" : ""}`}>
-									{formatCount(stats.errors)}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
-		</section>
+		<Section title={t("metrics:sections.byProvider")}>
+			<Table
+				label={t("metrics:sections.byProvider")}
+				columns={columns}
+				rows={rows}
+				rowKey={(row) => row.name}
+				stackOnPhone
+			/>
+		</Section>
 	);
 }
 
 function PrometheusEndpoint(): VNode {
-	const [copied, setCopied] = useState(false);
-	const endpoint = `${window.location.origin}/metrics`;
-
-	function copyEndpoint(): void {
-		copyToClipboard(endpoint, "", "").then((ok) => {
-			if (!ok) return;
-			setCopied(true);
-			setTimeout(() => setCopied(false), 2000);
-		});
-	}
-
 	return (
-		<section>
-			<h3 className="text-sm font-medium text-ink-muted uppercase tracking-wide mb-5">
-				{t("metrics:sections.prometheus")}
-			</h3>
-			<div className="p-6 bg-raised border border-line rounded-corner-l">
-				<p className="text-sm text-ink-muted mb-5">{t("metrics:prometheusDescription")}</p>
-				<div className="flex items-center gap-4">
-					<code className="flex-1 px-4 py-3 bg-raised-2 rounded-md text-sm font-code overflow-x-auto">{endpoint}</code>
-					<button className="provider-btn provider-btn-secondary text-sm shrink-0" onClick={copyEndpoint}>
-						{copied ? t("common:actions.copied") : t("common:actions.copy")}
-					</button>
-				</div>
-			</div>
-		</section>
+		<Section title={t("metrics:sections.prometheus")} hint={t("metrics:prometheusDescription")}>
+			<CopyField
+				className="max-w-160"
+				label={t("metrics:sections.prometheus")}
+				value={`${window.location.origin}/metrics`}
+			/>
+		</Section>
 	);
 }
 
@@ -757,17 +664,17 @@ interface InsightsData {
 	span_hours: number;
 }
 
-function insightsRanges(): { label: string; days: number }[] {
+function insightsRanges(): { label: string; value: InsightsRange }[] {
 	return [
-		{ label: t("metrics:timeRange.sevenDays"), days: 7 },
-		{ label: t("metrics:timeRange.thirtyDays"), days: 30 },
-		{ label: t("metrics:timeRange.ninetyDays"), days: 90 },
+		{ label: t("metrics:timeRange.sevenDays"), value: "7" },
+		{ label: t("metrics:timeRange.thirtyDays"), value: "30" },
+		{ label: t("metrics:timeRange.ninetyDays"), value: "90" },
 	];
 }
 
 function InsightsTab(): VNode {
 	const [data, setData] = useState<InsightsData | null>(null);
-	const [insightsDays, setInsightsDays] = useState(30);
+	const [insightsDays, setInsightsDays] = useState<InsightsRange>("30");
 	const [insightsLoading, setInsightsLoading] = useState(true);
 
 	useEffect(() => {
@@ -787,121 +694,88 @@ function InsightsTab(): VNode {
 			});
 	}, [insightsDays]);
 
-	if (insightsLoading) {
-		return <div className="flex items-center justify-center h-32 text-ink-muted">{t("metrics:insights.loading")}</div>;
-	}
-
-	if (!data || data.data_points === 0) {
-		return (
-			<div className="text-center text-ink-muted py-16">
-				<p className="text-lg mb-2">{t("metrics:insights.empty")}</p>
-				<p className="text-sm">{t("metrics:insights.emptyHint")}</p>
-			</div>
-		);
-	}
-
-	const providers = Object.entries(data.by_provider).sort(
-		(a, b) => b[1].input_tokens + b[1].output_tokens - (a[1].input_tokens + a[1].output_tokens),
-	);
-
-	const completionsPerHour = data.span_hours > 0 ? formatNumber(data.completions / data.span_hours) : "—";
-
 	return (
-		<div className="space-y-8">
-			{/* Time range selector */}
-			<div className="flex gap-2">
-				{insightsRanges().map((r) => (
-					<button
-						key={r.days}
-						type="button"
-						className={`px-3 py-1.5 rounded text-sm transition-colors ${
-							insightsDays === r.days ? "bg-lake text-on-lake" : "bg-raised-2 text-ink hover:bg-raised-2"
-						}`}
-						onClick={() => setInsightsDays(r.days)}
-					>
-						{r.label}
-					</button>
-				))}
-			</div>
+		<>
+			<Segmented
+				label={t("metrics:timeRange.label")}
+				size="sm"
+				className="self-start"
+				value={insightsDays}
+				onChange={setInsightsDays}
+				options={insightsRanges()}
+			/>
+			{insightsLoading ? (
+				<Loading block label={t("metrics:insights.loading")} />
+			) : data && data.data_points > 0 ? (
+				<Insights data={data} />
+			) : (
+				<EmptyState icon="graph" title={t("metrics:insights.empty")}>
+					{t("metrics:insights.emptyHint")}
+				</EmptyState>
+			)}
+		</>
+	);
+}
 
-			{/* Summary cards */}
-			<div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-				<InsightCard label={t("metrics:series.llmCompletions")} value={formatCount(data.completions)} />
-				<InsightCard label={t("metrics:insights.totalTokens")} value={formatCount(data.total_tokens)} />
-				<InsightCard label={t("metrics:cards.inputTokens")} value={formatCount(data.input_tokens)} />
-				<InsightCard label={t("metrics:cards.outputTokens")} value={formatCount(data.output_tokens)} />
-				<InsightCard label={t("metrics:insights.completionsPerHour")} value={completionsPerHour} />
-				<InsightCard label={t("metrics:insights.llmErrors")} value={formatCount(data.errors)} alert={data.errors > 0} />
-				<InsightCard label={t("metrics:cards.toolExecutions")} value={formatCount(data.tool_executions)} />
-				<InsightCard
+type InsightsRow = InsightsData["by_provider"][string] & { name: string };
+
+function Insights({ data }: { data: InsightsData }): VNode {
+	const total = (row: InsightsRow): number => row.input_tokens + row.output_tokens;
+	const providers = Object.entries(data.by_provider)
+		.map(([name, stats]) => ({ ...stats, name }))
+		.sort((one, other) => total(other) - total(one));
+	const completionsPerHour = data.span_hours > 0 ? formatNumber(data.completions / data.span_hours) : "\u2014";
+	const columns: Column<InsightsRow>[] = [
+		{ id: "provider", header: t("metrics:table.provider"), cell: (row) => row.name },
+		countColumn("completions", t("metrics:cards.completions"), (row) => row.completions),
+		countColumn("input", t("metrics:cards.inputTokens"), (row) => row.input_tokens),
+		countColumn("output", t("metrics:cards.outputTokens"), (row) => row.output_tokens),
+		countColumn("total", t("metrics:insights.total"), total),
+	];
+	return (
+		<>
+			<Figures>
+				<Stat label={t("metrics:series.llmCompletions")} value={formatCount(data.completions)} />
+				<Stat label={t("metrics:insights.totalTokens")} value={formatCount(data.total_tokens)} />
+				<Stat label={t("metrics:cards.inputTokens")} value={formatCount(data.input_tokens)} />
+				<Stat label={t("metrics:cards.outputTokens")} value={formatCount(data.output_tokens)} />
+				<Stat label={t("metrics:insights.completionsPerHour")} value={completionsPerHour} />
+				<Stat
+					label={t("metrics:insights.llmErrors")}
+					value={formatCount(data.errors)}
+					tone={data.errors > 0 ? "error" : undefined}
+				/>
+				<Stat label={t("metrics:cards.toolExecutions")} value={formatCount(data.tool_executions)} />
+				<Stat
 					label={t("metrics:insights.toolErrors")}
 					value={formatCount(data.tool_errors)}
-					alert={data.tool_errors > 0}
+					tone={data.tool_errors > 0 ? "error" : undefined}
 				/>
-			</div>
-
-			{/* Provider breakdown */}
-			{providers.length > 0 && (
-				<div>
-					<h3 className="text-sm font-semibold text-ink-muted uppercase tracking-wider mb-4">
-						{t("metrics:insights.byProvider")}
-					</h3>
-					<div className="border border-line rounded-corner-l overflow-hidden">
-						<table className="w-full text-sm">
-							<thead>
-								<tr className="bg-raised-2 text-ink-muted">
-									<th className="text-left px-4 py-2 font-medium">{t("metrics:table.provider")}</th>
-									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.completions")}</th>
-									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.inputTokens")}</th>
-									<th className="text-right px-4 py-2 font-medium">{t("metrics:cards.outputTokens")}</th>
-									<th className="text-right px-4 py-2 font-medium">{t("metrics:insights.total")}</th>
-								</tr>
-							</thead>
-							<tbody>
-								{providers.map(([name, stats]) => (
-									<tr key={name} className="border-t border-line">
-										<td className="px-4 py-2 font-medium">{name}</td>
-										<td className="text-right px-4 py-2 tabular-nums">{formatCount(stats.completions)}</td>
-										<td className="text-right px-4 py-2 tabular-nums">{formatCount(stats.input_tokens)}</td>
-										<td className="text-right px-4 py-2 tabular-nums">{formatCount(stats.output_tokens)}</td>
-										<td className="text-right px-4 py-2 tabular-nums font-medium">
-											{formatCount(stats.input_tokens + stats.output_tokens)}
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-				</div>
-			)}
-
-			{/* Footer */}
+			</Figures>
+			{providers.length > 0 ? (
+				<Section title={t("metrics:insights.byProvider")}>
+					<Table
+						label={t("metrics:insights.byProvider")}
+						columns={columns}
+						rows={providers}
+						rowKey={(row) => row.name}
+						stackOnPhone
+					/>
+				</Section>
+			) : null}
 			<p className="text-xs text-ink-muted">
 				{t("metrics:insights.basedOn", { points: formatCount(data.data_points), hours: formatNumber(data.span_hours) })}
 			</p>
-		</div>
+		</>
 	);
 }
 
-function InsightCard({ label, value, alert }: { label: string; value: string; alert?: boolean }): VNode {
-	return (
-		<div
-			className={`p-4 rounded-corner-l border ${
-				alert ? "border-state-error bg-state-error-wash" : "border-line bg-raised-2"
-			}`}
-		>
-			<div className="text-xs text-ink-muted mb-1">{label}</div>
-			<div className={`text-xl font-semibold tabular-nums ${alert ? "text-state-error" : ""}`}>{value}</div>
-		</div>
-	);
-}
-
-function MonitoringPage({ initialTab }: { initialTab: string }): VNode {
-	const [activeTab, setActiveTab] = useState(initialTab || "overview");
-	const [timeRange, setTimeRange] = useState("1h");
+function MonitoringPage({ initialTab }: { initialTab: MonitoringTab }): VNode {
+	const [activeTab, setActiveTab] = useState(initialTab);
+	const [timeRange, setTimeRange] = useState<ChartRange>("1h");
 
 	// Update URL when tab changes
-	function handleTabChange(tab: string): void {
+	function handleTabChange(tab: MonitoringTab): void {
 		setActiveTab(tab);
 		if (monitoringSyncPath) {
 			const newPath = tab === "overview" ? routes.monitoring : `${routes.monitoring}/${tab}`;
@@ -927,66 +801,51 @@ function MonitoringPage({ initialTab }: { initialTab: string }): VNode {
 		};
 	}, []);
 
-	if (loading.value) {
-		return (
-			<div className="flex items-center justify-center h-64 text-ink-muted">
-				<div className="text-center">
-					<div className="inline-block w-8 h-8 border-2 border-line border-t-lake rounded-full animate-spin mb-4" />
-					<p>{t("metrics:loadingMetrics")}</p>
-				</div>
-			</div>
-		);
-	}
-
-	if (error.value) {
-		return (
-			<div className="p-10">
-				<div className="max-w-3xl mx-auto space-y-10">
-					<div className="p-6 bg-state-error-wash border border-state-error rounded-corner-l text-state-error">
-						{error.value}
-					</div>
-					<PrometheusEndpoint />
-				</div>
-			</div>
-		);
-	}
-
+	const tabs: Tab<MonitoringTab>[] = [
+		{ id: "overview", label: t("metrics:tabs.overview") },
+		{ id: "charts", label: t("metrics:tabs.charts") },
+		{ id: "insights", label: t("metrics:insights.tab") },
+	];
+	const ready = !(loading.value || error.value);
 	return (
-		<div className="p-10 overflow-y-auto">
-			<div className="max-w-7xl mx-auto">
-				<div className="flex items-center justify-between mb-10">
-					<div className="flex items-center gap-4">
-						<h2 className="text-xl font-semibold">{t("metrics:title")}</h2>
-						<LiveIndicator live={isLive.value} />
-					</div>
-					<TabBar
-						tabs={[
-							{ id: "overview", label: t("metrics:tabs.overview") },
-							{ id: "charts", label: t("metrics:tabs.charts") },
-							{ id: "insights", label: t("metrics:insights.tab") },
-						]}
-						active={activeTab}
-						onChange={handleTabChange}
-					/>
-				</div>
-
-				{activeTab === "overview" && (
-					<div className="space-y-10">
-						<MetricsGrid
-							categories={metricsData.value?.categories}
-							latestPoint={historyPoints.value[historyPoints.value.length - 1]}
-						/>
-						<ProviderTable byProvider={metricsData.value?.categories?.llm?.by_provider} />
+		<div className="min-h-0 flex-1 overflow-y-auto">
+			<Page>
+				<PageHeader title={t("metrics:title")} actions={ready ? <LiveBadge live={isLive.value} /> : undefined} />
+				{loading.value ? <Loading block label={t("metrics:loadingMetrics")} /> : null}
+				{error.value && !loading.value ? (
+					<>
+						<Notice tone="error">{error.value}</Notice>
 						<PrometheusEndpoint />
-					</div>
-				)}
-
-				{activeTab === "charts" && (
-					<ChartsSection points={historyPoints.value} timeRange={timeRange} onTimeRangeChange={setTimeRange} />
-				)}
-
-				{activeTab === "insights" && <InsightsTab />}
-			</div>
+					</>
+				) : null}
+				{ready ? (
+					<>
+						<TabBar
+							label={t("metrics:title")}
+							idBase="monitoring"
+							tabs={tabs}
+							active={activeTab}
+							onChange={handleTabChange}
+						/>
+						<TabPanel idBase="monitoring" tab={activeTab} className="flex flex-col gap-8">
+							{activeTab === "overview" ? (
+								<>
+									<MetricsGrid
+										categories={metricsData.value?.categories}
+										latestPoint={historyPoints.value[historyPoints.value.length - 1]}
+									/>
+									<ProviderTable byProvider={metricsData.value?.categories?.llm?.by_provider} />
+									<PrometheusEndpoint />
+								</>
+							) : null}
+							{activeTab === "charts" ? (
+								<ChartsSection points={historyPoints.value} timeRange={timeRange} onTimeRangeChange={setTimeRange} />
+							) : null}
+							{activeTab === "insights" ? <InsightsTab /> : null}
+						</TabPanel>
+					</>
+				) : null}
+			</Page>
 		</div>
 	);
 }
@@ -995,7 +854,7 @@ export function initMonitoring(container: HTMLElement, param?: string | null, op
 	// param is "charts" for /monitoring/charts, null for /monitoring
 	_monitoringContainer = container;
 	monitoringSyncPath = options?.syncPath !== false;
-	const initialTab = param === "charts" ? "charts" : param === "insights" ? "insights" : "overview";
+	const initialTab = param === "charts" || param === "insights" ? param : "overview";
 	render(<MonitoringPage initialTab={initialTab} />, container);
 }
 

@@ -1,25 +1,18 @@
 // Settings > Terminal (host shell via PTY + xterm.js over WebSocket)
 //
-// This page is entirely imperative DOM -- no Preact rendering.
-// It manages an xterm.js terminal instance and a WebSocket to the server.
-//
-// Note: container.innerHTML is set with a static template string containing
-// only hard-coded markup -- no user input is interpolated.
+// This file runs the xterm.js instance and the WebSocket to the server, and
+// tells `terminal/view.tsx` what to show around them.
 
 import type { ITerminalOptions } from "@xterm/xterm";
+import { createRef, render } from "preact";
 import { localizedApiErrorMessage } from "../helpers";
 import { t } from "../i18n";
 import { followTheme, terminalColours } from "../terminal-theme";
 import { copyToClipboard } from "../ui";
+import type { StatusLevel, WindowInfo } from "./terminal/view";
+import * as view from "./terminal/view";
 
 // ── Types ────────────────────────────────────────────────────
-
-interface WindowInfo {
-	id: string;
-	index: number;
-	name: string;
-	active: boolean;
-}
 
 interface ReadyPayload {
 	available: boolean;
@@ -102,20 +95,7 @@ let inputFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingInput = "";
 let windowsRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
-let terminalEl: HTMLElement | null = null;
-let metaEl: HTMLElement | null = null;
-let statusEl: HTMLElement | null = null;
-let hintEl: HTMLElement | null = null;
-let hintActionsEl: HTMLElement | null = null;
-let installCommandEl: HTMLElement | null = null;
-let sizeEl: HTMLElement | null = null;
-let tabsEl: HTMLElement | null = null;
-let newTabBtn: HTMLButtonElement | null = null;
-let ctrlCBtn: HTMLButtonElement | null = null;
-let clearBtn: HTMLButtonElement | null = null;
-let restartBtn: HTMLButtonElement | null = null;
-let installTmuxBtn: HTMLButtonElement | null = null;
-let copyInstallBtn: HTMLButtonElement | null = null;
+const screen = createRef<HTMLElement>();
 
 let xterm: XtermInstance | null = null;
 let fitAddon: FitAddonInstance | null = null;
@@ -125,18 +105,10 @@ let TerminalCtorRef: TerminalCtorType | null = null;
 let FitAddonCtorRef: FitAddonCtorType | null = null;
 let oscHandlerDisposables: { dispose: () => void }[] = [];
 
-let terminalAvailable = false;
-let selectedContainer: string | null = null; // null = host, "container-name" = exec into container
-let targetSelectorEl: HTMLSelectElement | null = null;
 let lastSentCols = 0;
 let lastSentRows = 0;
-let tmuxInstallCommand = "";
 let tmuxInstallPromptSeen = false;
-let tmuxPersistenceEnabled = false;
-let terminalWindows: WindowInfo[] = [];
-let activeWindowId: string | null = null;
 let pendingWindowId: string | null = null;
-let creatingWindow = false;
 
 const RECONNECT_DELAY_MS = 800;
 const INPUT_FLUSH_MS = 16;
@@ -209,27 +181,8 @@ function clearWindowsRefreshTimer(): void {
 	}
 }
 
-function setStatus(text: string, level?: string): void {
-	if (!statusEl) return;
-	statusEl.textContent = text || "";
-	statusEl.className = "terminal-status";
-	if (level === "error") statusEl.classList.add("terminal-status-error");
-	if (level === "ok") statusEl.classList.add("terminal-status-ok");
-}
-
-function setControlsEnabled(enabled: boolean): void {
-	const allow = !!enabled;
-	if (ctrlCBtn) ctrlCBtn.disabled = !allow;
-	if (clearBtn) clearBtn.disabled = !allow;
-	if (restartBtn) restartBtn.disabled = !allow;
-	setWindowControlsEnabled();
-}
-
-function setInstallActionsVisible(visible: boolean): void {
-	if (hintActionsEl) hintActionsEl.hidden = !visible;
-}
-function setWindowControlsEnabled(): void {
-	if (newTabBtn) newTabBtn.disabled = !(tmuxPersistenceEnabled && terminalAvailable) || creatingWindow;
+function setStatus(text: string, level: StatusLevel = "neutral"): void {
+	view.status.value = { text, level };
 }
 
 interface RawWindowPayload {
@@ -250,47 +203,13 @@ function normalizeWindowPayload(payloadWindow: unknown): WindowInfo | null {
 	return { id, index: Math.floor(index), name, active: pw.active === true };
 }
 
-function windowLabel(w: WindowInfo): string {
-	const title = w.name?.trim() || "shell";
-	return `${w.index}: ${title}`;
-}
-
-function renderWindowTabs(): void {
-	if (!tabsEl) return;
-	while (tabsEl.firstChild) tabsEl.removeChild(tabsEl.firstChild);
-	if (!tmuxPersistenceEnabled) {
-		const s = document.createElement("span");
-		s.className = "terminal-tab-empty";
-		s.textContent = t("settings:terminal.tmuxUnavailable");
-		tabsEl.appendChild(s);
-		return;
-	}
-	if (!terminalWindows.length) {
-		const s = document.createElement("span");
-		s.className = "terminal-tab-empty";
-		s.textContent = t("settings:terminal.noWindows");
-		tabsEl.appendChild(s);
-		return;
-	}
-	for (const w of terminalWindows) {
-		const tab = document.createElement("button");
-		tab.type = "button";
-		tab.className = "terminal-tab";
-		if (w.id === activeWindowId) tab.classList.add("active");
-		tab.title = t("settings:terminal.attach", { name: windowLabel(w) });
-		tab.textContent = windowLabel(w);
-		tab.addEventListener("click", () => onWindowTabClick(w.id));
-		tabsEl.appendChild(tab);
-	}
-}
-
 function chooseActiveWindow(
 	windows: WindowInfo[],
 	preferred: string | null,
 	payloadActive: string | null,
 ): string | null {
 	if (!windows.length) return null;
-	for (const c of [preferred, payloadActive, activeWindowId]) {
+	for (const c of [preferred, payloadActive, view.activeWindowId.value]) {
 		if (c && windows.some((w) => w.id === c)) return c;
 	}
 	const active = windows.find((w) => w.active);
@@ -304,11 +223,10 @@ function applyWindowsState(payload: WindowsPayload, preferred: string | null): v
 		if (p) next.push(p);
 	}
 	next.sort((a, b) => a.index - b.index);
-	terminalWindows = next;
+	view.windows.value = next;
 	const pa =
 		typeof payload?.activeWindowId === "string" && payload.activeWindowId.trim() ? payload.activeWindowId.trim() : null;
-	activeWindowId = chooseActiveWindow(next, preferred, pa);
-	renderWindowTabs();
+	view.activeWindowId.value = chooseActiveWindow(next, preferred, pa);
 }
 
 async function fetchTerminalWindows(): Promise<WindowsPayload> {
@@ -327,11 +245,10 @@ async function refreshTerminalWindows(opts?: { preferredWindowId?: string | null
 	const preferred = opts?.preferredWindowId || pendingWindowId || null;
 	try {
 		const p = await fetchTerminalWindows();
-		tmuxPersistenceEnabled = p?.available === true;
+		view.persistent.value = p?.available === true;
 		applyWindowsState(p, preferred);
-		if (pendingWindowId && activeWindowId === pendingWindowId) pendingWindowId = null;
-		setWindowControlsEnabled();
-		if (!tmuxPersistenceEnabled) clearWindowsRefreshTimer();
+		if (pendingWindowId && view.activeWindowId.value === pendingWindowId) pendingWindowId = null;
+		if (!view.persistent.value) clearWindowsRefreshTimer();
 	} catch (e) {
 		if (!opts?.silent) setStatus((e as Error)?.message || t("common:errors.terminalRefreshFailed"), "error");
 	}
@@ -339,7 +256,7 @@ async function refreshTerminalWindows(opts?: { preferredWindowId?: string | null
 
 function startWindowsRefreshLoop(): void {
 	clearWindowsRefreshTimer();
-	if (!tmuxPersistenceEnabled) return;
+	if (!view.persistent.value) return;
 	windowsRefreshTimer = setInterval(() => {
 		void refreshTerminalWindows({ silent: true });
 	}, WINDOW_REFRESH_MS);
@@ -356,7 +273,7 @@ function sendSocketMessage(payload: SocketMessage): boolean {
 }
 
 function sendResizeIfChanged(force?: boolean): void {
-	if (!(xterm && terminalAvailable)) return;
+	if (!(xterm && view.available.value)) return;
 	const cols = xterm.cols || 0,
 		rows = xterm.rows || 0;
 	if (!(cols > 0 && rows > 0)) return;
@@ -399,10 +316,9 @@ function kickResizeSettleLoop(): void {
 }
 
 function requestWindowSwitch(windowId: string): boolean {
-	if (!(tmuxPersistenceEnabled && windowId)) return false;
+	if (!(view.persistent.value && windowId)) return false;
 	pendingWindowId = windowId;
-	activeWindowId = windowId;
-	renderWindowTabs();
+	view.activeWindowId.value = windowId;
 	setStatus(t("settings:terminal.switching"), "ok");
 	return socket?.readyState === WebSocket.OPEN && sendSocketMessage({ type: "switch_window", window: windowId });
 }
@@ -410,9 +326,8 @@ function requestWindowSwitch(windowId: string): boolean {
 function handleActiveWindowEvent(payload: TerminalMessage): void {
 	const wid = typeof payload?.windowId === "string" ? payload.windowId.trim() : "";
 	if (!wid) return;
-	activeWindowId = wid;
+	view.activeWindowId.value = wid;
 	pendingWindowId = null;
-	renderWindowTabs();
 	setStatus(t("settings:terminal.switched"), "ok");
 	startWindowsRefreshLoop();
 	kickResizeSettleLoop();
@@ -421,18 +336,16 @@ function handleActiveWindowEvent(payload: TerminalMessage): void {
 }
 
 function onWindowTabClick(windowId: string): void {
-	if (!(tmuxPersistenceEnabled && windowId) || windowId === activeWindowId) return;
+	if (!(view.persistent.value && windowId) || windowId === view.activeWindowId.value) return;
 	if (requestWindowSwitch(windowId)) return;
-	terminalAvailable = false;
-	setControlsEnabled(false);
+	view.available.value = false;
 	if (xterm) xterm.reset();
 	connectTerminalSocket();
 }
 
 async function createTerminalWindow(): Promise<void> {
-	if (!(tmuxPersistenceEnabled && terminalAvailable) || creatingWindow) return;
-	creatingWindow = true;
-	setWindowControlsEnabled();
+	if (!(view.persistent.value && view.available.value) || view.creatingWindow.value) return;
+	view.creatingWindow.value = true;
 	setStatus(t("settings:terminal.creatingTab"), "ok");
 	try {
 		const r = await fetch("/api/terminal/windows", {
@@ -449,17 +362,16 @@ async function createTerminalWindow(): Promise<void> {
 		if (!r.ok) throw new Error(localizedApiErrorMessage(p as never, t("common:errors.createNewTabFailed")));
 		const cid = p?.window?.id || p?.windowId || null;
 		if (Array.isArray(p?.windows)) {
-			tmuxPersistenceEnabled = true;
+			view.persistent.value = true;
 			applyWindowsState(p, cid);
 		} else await refreshTerminalWindows({ preferredWindowId: cid, silent: true });
 		// Always reconnect for new tab creation rather than using requestWindowSwitch.
 		// The existing PTY is attached to the previous window; a fresh connection picks
 		// up the correct window. requestWindowSwitch would fail if the new window exited
 		// before the switch message arrives (race condition), showing a spurious error.
-		if (cid && cid !== activeWindowId) {
-			activeWindowId = cid;
+		if (cid && cid !== view.activeWindowId.value) {
+			view.activeWindowId.value = cid;
 			pendingWindowId = null;
-			renderWindowTabs();
 		}
 		setStatus(t("settings:terminal.tabCreated"), "ok");
 		if (xterm) xterm.reset();
@@ -467,14 +379,12 @@ async function createTerminalWindow(): Promise<void> {
 	} catch (e) {
 		setStatus((e as Error)?.message || t("common:errors.createTabFailed"), "error");
 	} finally {
-		creatingWindow = false;
-		setWindowControlsEnabled();
+		view.creatingWindow.value = false;
 	}
 }
 
 function updateSizeIndicator(cols: number, rows: number): void {
-	if (!sizeEl) return;
-	sizeEl.textContent = cols > 0 && rows > 0 ? `${cols}\u00d7${rows}` : "\u2014\u00d7\u2014";
+	view.size.value = { cols, rows };
 }
 
 function registerOscStabilityGuards(): void {
@@ -505,7 +415,7 @@ async function ensureXtermModules(): Promise<void> {
 }
 
 function queueInput(data: string): void {
-	if (!terminalAvailable || typeof data !== "string" || !data.length) return;
+	if (!view.available.value || typeof data !== "string" || !data.length) return;
 	pendingInput += data;
 	if (!inputFlushTimer)
 		inputFlushTimer = setTimeout(() => {
@@ -515,7 +425,7 @@ function queueInput(data: string): void {
 }
 
 function flushInputQueue(): void {
-	if (!(terminalAvailable && pendingInput)) return;
+	if (!(view.available.value && pendingInput)) return;
 	while (pendingInput.length > 0) {
 		const chunk = pendingInput.slice(0, MAX_INPUT_CHUNK);
 		if (!sendSocketMessage({ type: "input", data: chunk })) break;
@@ -529,8 +439,9 @@ function flushInputQueue(): void {
 }
 
 async function initXterm(): Promise<void> {
-	if (!terminalEl) return;
 	await ensureXtermModules();
+	const { current: terminalEl } = screen;
+	if (!terminalEl) return;
 	if (!(TerminalCtorRef && FitAddonCtorRef)) throw new Error("xterm failed to load");
 	xterm = new TerminalCtorRef({
 		convertEol: false,
@@ -648,61 +559,56 @@ function scheduleReconnect(): void {
 	}, RECONNECT_DELAY_MS);
 }
 
+function metaText({ available, persistenceEnabled, user }: ReadyPayload): string {
+	if (!available) return t("settings:terminal.metaUnavailable");
+	const who = { user: user || t("settings:nodes.unknown") };
+	return persistenceEnabled ? t("settings:terminal.metaPersistent", who) : t("settings:terminal.metaEphemeral", who);
+}
+
+function hintText(payload: ReadyPayload, firstTime: boolean): string {
+	const { tmuxInstallCommand: command } = payload;
+	if (!payload.available) return t("settings:terminal.openFailed");
+	if (payload.persistenceEnabled) return t("settings:terminal.persistentHint");
+	if (payload.persistenceAvailable) return t("settings:terminal.ephemeralEnable");
+	if (!command) return t("settings:terminal.ephemeralInstall");
+	return firstTime ? t("settings:terminal.firstTip") : t("settings:terminal.installForPersistence", { command });
+}
+
 function applyReadyPayload(payload: ReadyPayload): void {
-	terminalAvailable = !!payload.available;
-	setControlsEnabled(terminalAvailable);
-	const pe = !!payload.persistenceEnabled;
-	tmuxPersistenceEnabled = pe;
-	const pa = !!payload.persistenceAvailable;
-	const paid =
-		typeof payload.activeWindowId === "string" && payload.activeWindowId.trim() ? payload.activeWindowId.trim() : null;
-	if (paid) activeWindowId = paid;
+	const { available, persistenceEnabled, persistenceAvailable, tmuxInstallCommand = "" } = payload;
+	view.available.value = !!available;
+	view.persistent.value = !!persistenceEnabled;
+	const windowId = payload.activeWindowId?.trim();
+	if (windowId) view.activeWindowId.value = windowId;
 	pendingWindowId = null;
-	const ic = payload.tmuxInstallCommand || "";
-	const shouldOffer = terminalAvailable && !pe && !pa && ic.length > 0;
-	const first = shouldOffer && !tmuxInstallPromptSeen;
-	tmuxInstallCommand = shouldOffer ? ic : "";
-	if (installCommandEl) installCommandEl.textContent = tmuxInstallCommand;
-	if (installTmuxBtn)
-		installTmuxBtn.textContent = first ? t("settings:terminal.runInstallFirst") : t("settings:terminal.runInstall");
-	setInstallActionsVisible(shouldOffer);
-	if (metaEl)
-		metaEl.textContent = terminalAvailable
-			? pe
-				? t("settings:terminal.metaPersistent", { user: payload.user || t("settings:nodes.unknown") })
-				: t("settings:terminal.metaEphemeral", { user: payload.user || t("settings:nodes.unknown") })
-			: t("settings:terminal.metaUnavailable");
-	if (hintEl) {
-		if (!terminalAvailable) hintEl.textContent = t("settings:terminal.openFailed");
-		else if (pe) hintEl.textContent = t("settings:terminal.persistentHint");
-		else if (pa) hintEl.textContent = t("settings:terminal.ephemeralEnable");
-		else if (ic)
-			hintEl.textContent = first
-				? t("settings:terminal.firstTip")
-				: t("settings:terminal.installForPersistence", { command: ic });
-		else hintEl.textContent = t("settings:terminal.ephemeralInstall");
-	}
-	if (first) markTmuxInstallPromptSeen();
-	renderWindowTabs();
-	setWindowControlsEnabled();
-	if (terminalAvailable) {
-		kickResizeSettleLoop();
-		updateSizeIndicator(xterm?.cols || 0, xterm?.rows || 0);
-		if (pe) {
-			setStatus(t("settings:terminal.connectedPersistent"), "ok");
-			startWindowsRefreshLoop();
-			void refreshTerminalWindows({ preferredWindowId: activeWindowId, silent: true });
-		} else {
-			setStatus(t("settings:terminal.connectedEphemeral"), "ok");
-			clearWindowsRefreshTimer();
-		}
-		flushInputQueue();
-		if (xterm) xterm.focus();
-	} else {
+	const offered = available && !persistenceEnabled && !persistenceAvailable ? tmuxInstallCommand : "";
+	const firstTime = !!offered && !tmuxInstallPromptSeen;
+	view.install.value = { command: offered, firstTime };
+	view.meta.value = metaText(payload);
+	view.hint.value = hintText(payload, firstTime);
+	if (firstTime) markTmuxInstallPromptSeen();
+	if (!available) {
 		clearWindowsRefreshTimer();
 		updateSizeIndicator(0, 0);
 		setStatus(t("settings:terminal.openFailed2"), "error");
+		return;
 	}
+	kickResizeSettleLoop();
+	updateSizeIndicator(xterm?.cols || 0, xterm?.rows || 0);
+	if (persistenceEnabled) {
+		setStatus(t("settings:terminal.connectedPersistent"), "ok");
+		startWindowsRefreshLoop();
+		void refreshTerminalWindows({ preferredWindowId: view.activeWindowId.value, silent: true });
+	} else {
+		setStatus(t("settings:terminal.connectedEphemeral"), "ok");
+		clearWindowsRefreshTimer();
+	}
+	flushInputQueue();
+	xterm?.focus();
+}
+
+function statusLevel(level: string | undefined): StatusLevel {
+	return level === "error" || level === "ok" ? level : "neutral";
 }
 
 function handleTerminalMessage(payload: TerminalMessage): void {
@@ -721,7 +627,7 @@ function handleTerminalMessage(payload: TerminalMessage): void {
 			} else appendOutputChunk(payload.data || "", false);
 			break;
 		case "status":
-			setStatus(payload.text || "", payload.level || "");
+			setStatus(payload.text || "", statusLevel(payload.level));
 			break;
 		case "error":
 			setStatus(payload.error || t("common:errors.terminalError"), "error");
@@ -746,9 +652,9 @@ function connectTerminalSocket(): void {
 	const proto = location.protocol === "https:" ? "wss:" : "ws:";
 	let wsUrl = `${proto}//${location.host}/api/terminal/ws`;
 	const params: string[] = [];
-	const tw = pendingWindowId || activeWindowId;
-	if (tmuxPersistenceEnabled && tw) params.push(`window=${encodeURIComponent(tw)}`);
-	if (selectedContainer) params.push(`container=${encodeURIComponent(selectedContainer)}`);
+	const tw = pendingWindowId || view.activeWindowId.value;
+	if (view.persistent.value && tw) params.push(`window=${encodeURIComponent(tw)}`);
+	if (view.target.value) params.push(`container=${encodeURIComponent(view.target.value)}`);
 	if (params.length > 0) wsUrl += `?${params.join("&")}`;
 	socket = new WebSocket(wsUrl);
 	setStatus(t("settings:terminal.connecting"));
@@ -767,10 +673,8 @@ function connectTerminalSocket(): void {
 	};
 	socket.onclose = () => {
 		socket = null;
-		setControlsEnabled(false);
-		terminalAvailable = false;
+		view.available.value = false;
 		clearWindowsRefreshTimer();
-		setWindowControlsEnabled();
 		if (shuttingDown) return;
 		setStatus(t("settings:terminal.reconnecting"), "error");
 		scheduleReconnect();
@@ -778,148 +682,64 @@ function connectTerminalSocket(): void {
 }
 
 function sendControl(action: string): void {
-	if (terminalAvailable) sendSocketMessage({ type: "control", action });
+	if (view.available.value) sendSocketMessage({ type: "control", action });
 }
 
-function bindEvents(): void {
-	if (newTabBtn)
-		newTabBtn.addEventListener("click", () => {
-			void createTerminalWindow();
-		});
-	if (ctrlCBtn) ctrlCBtn.addEventListener("click", () => sendControl("ctrl_c"));
-	if (clearBtn) clearBtn.addEventListener("click", () => sendControl("clear"));
-	if (restartBtn) restartBtn.addEventListener("click", () => sendControl("restart"));
-	if (installTmuxBtn)
-		installTmuxBtn.addEventListener("click", () => {
-			if (!(terminalAvailable && tmuxInstallCommand)) return;
-			if (!sendSocketMessage({ type: "input", data: `${tmuxInstallCommand}\n` })) {
-				setStatus(t("settings:terminal.queueFailed"), "error");
-				return;
-			}
-			setStatus(t("settings:terminal.queued", { command: tmuxInstallCommand }), "ok");
-			if (xterm) xterm.focus();
-		});
-	if (copyInstallBtn)
-		copyInstallBtn.addEventListener("click", () => {
-			if (!tmuxInstallCommand) return;
-			copyToClipboard(tmuxInstallCommand, "", "").then((ok) => {
-				setStatus(
-					ok ? t("settings:terminal.installCopied") : t("settings:terminal.clipboardUnavailable"),
-					ok ? "ok" : "error",
-				);
-			});
-		});
+function runInstall(): void {
+	const { command } = view.install.value;
+	if (!(view.available.value && command)) return;
+	if (!sendSocketMessage({ type: "input", data: `${command}\n` })) {
+		setStatus(t("settings:terminal.queueFailed"), "error");
+		return;
+	}
+	setStatus(t("settings:terminal.queued", { command }), "ok");
+	xterm?.focus();
 }
 
-// ── Target selector (host vs container) ──────────────────────
-
-function populateTargetSelector(): void {
-	if (!targetSelectorEl) return;
-	// Keep existing "Host" option, add running containers.
-	fetch("/api/sandbox/containers")
-		.then((r) => r.json())
-		.then((data) => {
-			const containers: { name: string; state: string; backend: string }[] = data.containers || [];
-			const running = containers.filter((c) => c.state === "running");
-			// Remove old container options (keep first "Host" option).
-			while (targetSelectorEl!.options.length > 1) {
-				targetSelectorEl!.remove(1);
-			}
-			for (const c of running) {
-				const opt = document.createElement("option");
-				opt.value = c.name;
-				opt.textContent = `\u{1F4E6} ${c.name}`;
-				targetSelectorEl!.appendChild(opt);
-			}
-		})
-		.catch(() => {});
+function copyInstall(): void {
+	copyToClipboard(view.install.value.command, "", "").then((ok) => {
+		if (ok) setStatus(t("settings:terminal.installCopied"), "ok");
+		else setStatus(t("settings:terminal.clipboardUnavailable"), "error");
+	});
 }
 
-function htmlText(value: string): string {
-	return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function changeTarget(container: string): void {
+	view.target.value = container;
+	connectTerminalSocket();
 }
 
-// Static HTML template for terminal page layout. Only escaped translations are interpolated.
-function buildTerminalHtml(): string {
-	return [
-		'<div class="terminal-page">',
-		'<div class="terminal-toolbar">',
-		'<div class="terminal-heading">',
-		`<h2 class="text-lg font-medium text-ink-strong">${htmlText(t("settings:nav.items.terminal"))}</h2>`,
-		'<div id="terminalMeta" class="terminal-meta"></div>',
-		"</div>",
-		'<div class="terminal-actions">',
-		`<div id="terminalSize" class="terminal-size" title="${htmlText(t("settings:terminal.sizeTitle"))}">\u2014\u00d7\u2014</div>`,
-		`<button id="terminalCtrlC" class="logs-btn" type="button" title="${htmlText(t("settings:terminal.sendKey", { key: "Ctrl+C" }))}">Ctrl+C</button>`,
-		`<button id="terminalClear" class="logs-btn" type="button" title="${htmlText(t("settings:terminal.sendKey", { key: "Ctrl+L" }))}">${htmlText(t("settings:terminal.clear"))}</button>`,
-		`<button id="terminalRestart" class="logs-btn" type="button">${htmlText(t("settings:terminal.restart"))}</button>`,
-		"</div></div>",
-		'<div class="terminal-tabs-bar">',
-		`<select id="terminalTarget" class="logs-btn" style="font-size:0.75rem;padding:2px 8px;margin-right:8px;" title="${htmlText(t("settings:terminal.target"))}">`,
-		`<option value="">${htmlText(t("settings:terminal.host"))}</option>`,
-		"</select>",
-		`<div id="terminalTabs" class="terminal-tabs" aria-label="${htmlText(t("settings:terminal.tmuxWindows"))}"></div>`,
-		`<button id="terminalNewTab" class="logs-btn terminal-new-tab" type="button" title="${htmlText(t("settings:terminal.newTabTitle"))}">${htmlText(t("settings:terminal.newTab"))}</button>`,
-		"</div>",
-		'<div class="terminal-output-wrap">',
-		`<div id="terminalOutput" class="terminal-output" aria-label="${htmlText(t("settings:terminal.output"))}"></div>`,
-		"</div>",
-		'<div id="terminalStatus" class="terminal-status"></div>',
-		`<div id="terminalHint" class="terminal-hint">${htmlText(t("settings:terminal.hint"))}</div>`,
-		'<div id="terminalHintActions" class="terminal-hint-actions" hidden>',
-		'<code id="terminalInstallCommand" class="terminal-hint-code"></code>',
-		`<button id="terminalInstallTmux" class="logs-btn terminal-hint-btn terminal-hint-btn-primary" type="button">${htmlText(t("settings:terminal.runInstall"))}</button>`,
-		`<button id="terminalCopyInstall" class="logs-btn terminal-hint-btn" type="button">${htmlText(t("common:actions.copy"))}</button>`,
-		"</div></div>",
-	].join("");
+async function listContainers(): Promise<void> {
+	try {
+		const response = await fetch("/api/sandbox/containers");
+		const { containers = [] }: { containers?: { name: string; state: string }[] } = await response.json();
+		view.containers.value = containers.filter(({ state }) => state === "running").map(({ name }) => name);
+	} catch {
+		/* The host is always there. */
+	}
 }
 
 export async function initTerminal(container: HTMLElement): Promise<void> {
 	_container = container;
 	shuttingDown = false;
+	pendingWindowId = null;
 	tmuxInstallPromptSeen = readTmuxInstallPromptSeen();
-	tmuxInstallCommand = "";
-	container.style.cssText = "display:flex;flex-direction:column;padding:0;overflow:hidden;min-height:0;";
-
-	// Safe: static HTML with no user-supplied values
-	const tpl = document.createElement("template");
-	tpl.innerHTML = buildTerminalHtml();
-	container.appendChild(tpl.content);
-
-	terminalEl = container.querySelector("#terminalOutput");
-	metaEl = container.querySelector("#terminalMeta");
-	statusEl = container.querySelector("#terminalStatus");
-	hintEl = container.querySelector("#terminalHint");
-	hintActionsEl = container.querySelector("#terminalHintActions");
-	installCommandEl = container.querySelector("#terminalInstallCommand");
-	sizeEl = container.querySelector("#terminalSize");
-	tabsEl = container.querySelector("#terminalTabs");
-	newTabBtn = container.querySelector("#terminalNewTab");
-	ctrlCBtn = container.querySelector("#terminalCtrlC");
-	clearBtn = container.querySelector("#terminalClear");
-	restartBtn = container.querySelector("#terminalRestart");
-	installTmuxBtn = container.querySelector("#terminalInstallTmux");
-	copyInstallBtn = container.querySelector("#terminalCopyInstall");
-	targetSelectorEl = container.querySelector("#terminalTarget");
-
-	// Populate container selector and bind change event.
-	if (targetSelectorEl) {
-		targetSelectorEl.addEventListener("change", () => {
-			selectedContainer = targetSelectorEl!.value || null;
-			connectTerminalSocket();
-		});
-		populateTargetSelector();
-	}
-
+	view.resetView();
 	setStatus(t("settings:terminal.initializing"));
-	setControlsEnabled(false);
-	renderWindowTabs();
-	bindEvents();
+	const actions: view.TerminalActions = {
+		sendControl,
+		changeTarget,
+		openWindow: onWindowTabClick,
+		createWindow: () => void createTerminalWindow(),
+		runInstall,
+		copyInstall,
+	};
+	render(<view.TerminalView actions={actions} screen={screen} />, container);
+	void listContainers();
 
 	try {
 		await initXterm();
 		await refreshTerminalWindows({ silent: true });
-		connectTerminalSocket();
+		if (_container === container) connectTerminalSocket();
 	} catch (err) {
 		setStatus((err as Error).message || t("common:errors.terminalInitFailed"), "error");
 	}
@@ -933,27 +753,8 @@ export function teardownTerminal(): void {
 	clearInputQueue();
 	clearWindowsRefreshTimer();
 	disposeXterm();
-	if (_container) while (_container.firstChild) _container.removeChild(_container.firstChild);
+	if (_container) render(null, _container);
 	_container = null;
-	terminalEl = null;
-	metaEl = null;
-	statusEl = null;
-	hintEl = null;
-	hintActionsEl = null;
-	installCommandEl = null;
-	sizeEl = null;
-	tabsEl = null;
-	newTabBtn = null;
-	ctrlCBtn = null;
-	clearBtn = null;
-	restartBtn = null;
-	installTmuxBtn = null;
-	copyInstallBtn = null;
-	terminalAvailable = false;
-	tmuxPersistenceEnabled = false;
-	terminalWindows = [];
-	activeWindowId = null;
 	pendingWindowId = null;
-	creatingWindow = false;
-	tmuxInstallCommand = "";
+	view.resetView();
 }

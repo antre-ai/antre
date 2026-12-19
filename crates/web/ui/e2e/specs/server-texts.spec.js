@@ -202,8 +202,8 @@ test.describe("Texts of the server in the language of the app", () => {
 			}),
 		);
 		await navigateAndWait(page, "/settings/sandboxes");
-		await expect(page.getByRole("button", { name: /Hôte restreint \(sans isolation\)/ })).toBeVisible();
-		await expect(page.getByRole("button", { name: /bubblewrap dans WSL 2/ })).toBeDisabled();
+		await expect(page.getByRole("radio", { name: /Hôte restreint \(sans isolation\)/ })).toBeVisible();
+		await expect(page.getByRole("radio", { name: /bubblewrap dans WSL 2/ })).toBeDisabled();
 		await expect(page.locator("code", { hasText: "sudo apt install bubblewrap" })).toBeVisible();
 
 		await navigateAndWait(page, "/chats/main");

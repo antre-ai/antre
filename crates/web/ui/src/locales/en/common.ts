@@ -86,7 +86,6 @@ export default {
 	sessions: {
 		noProject: "No project",
 		newSessionTitle: "New session",
-		clear: "Clear",
 	},
 	nav: {
 		general: "General",

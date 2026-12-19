@@ -34,11 +34,10 @@ test.describe("Sandboxes page – Image tag truncation", () => {
 
 		// The displayed text should be truncated (first 6 + … + last 6 of hash)
 		const truncated = `antre-sandbox:${longHash.slice(0, 6)}\u2026${longHash.slice(-6)}`;
-		const tagSpan = page.locator(".provider-item-name", { hasText: truncated });
-		await expect(tagSpan).toBeVisible();
-
 		// Full tag should be in the title attribute for hover
-		await expect(tagSpan).toHaveAttribute("title", fullTag);
+		const tagSpan = page.getByTitle(fullTag, { exact: true });
+		await expect(tagSpan).toBeVisible();
+		await expect(tagSpan).toHaveText(truncated);
 
 		// The full untruncated tag should NOT appear as visible text
 		await expect(page.getByText(fullTag, { exact: true })).not.toBeVisible();
@@ -86,11 +85,9 @@ test.describe("Sandboxes page – Shared home settings", () => {
 		});
 
 		await navigateAndWait(page, "/settings/sandboxes");
-		const sharedHomeSection = page.locator("div.max-w-form", {
-			has: page.getByText("Shared home folder", { exact: true }),
-		});
+		const sharedHomeSection = page.getByRole("region", { name: "Shared home folder", exact: true });
 
-		await expect(sharedHomeSection.getByText("Shared home folder", { exact: true })).toBeVisible();
+		await expect(sharedHomeSection.getByRole("heading", { name: "Shared home folder", exact: true })).toBeVisible();
 		await expect(sharedHomeSection.getByLabel("Enable shared home folder")).toBeChecked();
 		await expect(sharedHomeSection.getByLabel("Shared folder location")).toHaveValue("/tmp/antre-shared");
 
@@ -171,9 +168,9 @@ test.describe("Sandboxes page – Backend recommendations", () => {
 
 		await navigateAndWait(page, "/settings/sandboxes");
 
-		const appleButton = page.getByRole("button", { name: /Apple Container \(virtual machine\).*install/ });
-		await expect(appleButton).toBeVisible();
-		await expect(appleButton).toBeDisabled();
+		const appleChoice = page.getByRole("radio", { name: /Apple Container \(virtual machine\).*install/ });
+		await expect(appleChoice).toBeVisible();
+		await expect(appleChoice).toBeDisabled();
 		await expect(
 			page.getByText("each sandbox runs in a light virtual machine, which starts much faster than Docker", {
 				exact: false,
@@ -483,7 +480,7 @@ test.describe("Sandboxes page – Container error handling", () => {
 		await page.getByRole("button", { name: "Delete", exact: true }).click();
 
 		// Error message should appear
-		const errorDiv = page.locator(".alert-error-text");
+		const errorDiv = page.getByRole("alert");
 		await expect(errorDiv).toBeVisible();
 		await expect(errorDiv).toContainText("Failed to delete antre-sandbox-ghost");
 
@@ -544,13 +541,13 @@ test.describe("Sandboxes page – Container error handling", () => {
 
 		// Click delete to trigger error (delete no longer auto-refreshes on failure)
 		await page.getByRole("button", { name: "Delete", exact: true }).click();
-		await expect(page.locator(".alert-error-text")).toBeVisible();
+		await expect(page.getByRole("alert")).toBeVisible();
 
 		// Click Refresh to trigger a successful container fetch that clears the error.
 		// Second mock returns empty list, so fetchContainers succeeds and clears containerError.
 		await page.getByRole("button", { name: "Refresh", exact: true }).click();
 		await expect.poll(() => callCount, { timeout: 10_000 }).toBeGreaterThan(1);
-		await expect(page.locator(".alert-error-text")).not.toBeVisible();
+		await expect(page.getByRole("alert")).not.toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});

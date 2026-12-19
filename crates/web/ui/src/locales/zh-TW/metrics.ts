@@ -29,6 +29,7 @@ export default {
 		sevenDays: "7 天",
 		thirtyDays: "30 天",
 		ninetyDays: "90 天",
+		label: "時間範圍",
 	},
 
 	// ── Section headings ───────────────────────────────────
@@ -58,7 +59,8 @@ export default {
 	},
 
 	// ── Metric card subtitles (interpolated) ───────────────
-	errorsCount: "{{count}} 個錯誤",
+	errorsCount_one: "{{count}} 個錯誤",
+	errorsCount_other: "{{count}} 個錯誤",
 	cacheRead: "讀取：{{value}}",
 
 	// ── Chart titles ───────────────────────────────────────

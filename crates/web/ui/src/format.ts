@@ -143,7 +143,15 @@ export function formatBytes(bytes: number | null | undefined): string {
 	return text.replace(/(\d)(\D+)$/, "$1\u00a0$2");
 }
 
-/** "420ms", "1.4s", "12s", "3m 5s", "2h 10m" */
+/** The units of a duration, and the number of seconds from which each one is used. */
+const DURATION_STEPS = [
+	{ unit: "day", seconds: 86_400, from: 2 * 86_400 },
+	{ unit: "hour", seconds: 3600, from: 3600 },
+	{ unit: "minute", seconds: 60, from: 60 },
+	{ unit: "second", seconds: 1, from: 0 },
+];
+
+/** "420ms", "1.4s", "12s", "3m 5s", "2h 10m", and from two days "3d 4h" */
 export function formatDuration(milliseconds: number | null | undefined): string {
 	if (!Number.isFinite(milliseconds)) return "";
 	const part = (value: number, unit: string, maximumFractionDigits = 0): string =>
@@ -152,10 +160,9 @@ export function formatDuration(milliseconds: number | null | undefined): string 
 	if (seconds < 1) return part(Math.round(seconds * 1000), "millisecond");
 	if (seconds < 9.95) return part(seconds, "second", 1);
 	const whole = Math.round(seconds);
-	if (whole < 60) return part(whole, "second");
-	const [hours, minutes] = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60)];
-	const [first, second] = hours
-		? [part(hours, "hour"), minutes ? part(minutes, "minute") : ""]
-		: [part(minutes, "minute"), whole % 60 ? part(whole % 60, "second") : ""];
-	return second ? `${first} ${second}` : first;
+	const index = DURATION_STEPS.findIndex(({ from }) => whole >= from);
+	const [step, next] = DURATION_STEPS.slice(index, index + 2);
+	const first = part(Math.floor(whole / step.seconds), step.unit);
+	const left = next ? Math.floor((whole % step.seconds) / next.seconds) : 0;
+	return left ? `${first} ${part(left, next.unit)}` : first;
 }

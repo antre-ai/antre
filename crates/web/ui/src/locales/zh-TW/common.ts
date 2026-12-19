@@ -81,7 +81,6 @@ export default {
 	sessions: {
 		noProject: "無專案",
 		newSessionTitle: "新工作階段",
-		clear: "清除",
 	},
 	nav: {
 		general: "一般",

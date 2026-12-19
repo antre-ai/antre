@@ -1,6 +1,41 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
 
+const PERSISTENT = {
+	type: "ready",
+	available: true,
+	persistenceEnabled: true,
+	persistenceAvailable: true,
+	user: "ada",
+};
+
+/** A shell without a machine behind it: the page talks to the returned socket, and nothing runs. */
+async function mockShell(page, ready, windows = []) {
+	const shell = { sent: [], addresses: [] };
+	const list = { available: ready.persistenceEnabled, windows, activeWindowId: windows[0]?.id };
+	await page.route("**/api/terminal/windows", (route) => route.fulfill({ json: list }));
+	await page.route("**/api/sandbox/containers", (route) =>
+		route.fulfill({
+			json: {
+				containers: [
+					{ name: "antre-sandbox-main", state: "running", backend: "docker" },
+					{ name: "antre-sandbox-old", state: "stopped", backend: "docker" },
+				],
+			},
+		}),
+	);
+	await page.routeWebSocket(/\/api\/terminal\/ws/, (socket) => {
+		shell.addresses.push(socket.url());
+		socket.onMessage((message) => {
+			const sent = JSON.parse(message);
+			shell.sent.push(sent);
+			if (sent.type === "switch_window") socket.send(JSON.stringify({ type: "active_window", windowId: sent.window }));
+		});
+		socket.send(JSON.stringify({ ...ready, activeWindowId: windows[0]?.id }));
+	});
+	return shell;
+}
+
 test.describe("Terminal disabled state", () => {
 	test("shows disabled message when terminal_enabled is false in gon", async ({ page }) => {
 		var errors = watchPageErrors(page);
@@ -27,7 +62,7 @@ test.describe("Terminal disabled state", () => {
 		await expect(page.getByText(/host terminal has been disabled/i)).toBeVisible({ timeout: 10_000 });
 
 		// The xterm container should NOT be present.
-		await expect(page.locator("#terminalOutput")).not.toBeVisible();
+		await expect(page.locator("#terminalOutput")).toHaveCount(0);
 
 		expect(errors).toHaveLength(0);
 	});
@@ -41,9 +76,84 @@ test.describe("Terminal disabled state", () => {
 		// The disabled message should NOT be visible (terminal_enabled defaults to true).
 		await expect(page.getByText(/host terminal has been disabled/i)).not.toBeVisible();
 
-		// The terminal container or status should be present.
-		await expect(page.locator(".terminal-page")).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId("terminal-page")).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByRole("heading", { name: "Terminal", exact: true })).toBeVisible();
+		await expect(page.locator("#terminalOutput .xterm")).toBeVisible();
 
+		expect(errors).toHaveLength(0);
+	});
+});
+
+test.describe("Terminal controls", () => {
+	test("the tmux windows are tabs, and the keys of the header reach the shell", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		const shell = await mockShell(page, PERSISTENT, [
+			{ id: "@1", index: 0, name: "zsh", active: true },
+			{ id: "@2", index: 1, name: "logs", active: false },
+		]);
+		await navigateAndWait(page, "/settings/terminal");
+
+		await expect(page.getByText("Persistent tmux session, user ada", { exact: true })).toBeVisible();
+		await expect(page.locator("#terminalHintActions")).toBeHidden();
+		const tabs = page.getByRole("tablist", { name: "tmux windows", exact: true });
+		await expect(tabs.getByRole("tab", { name: "0: zsh", exact: true })).toHaveAttribute("aria-selected", "true");
+		const logs = tabs.getByRole("tab", { name: "1: logs", exact: true });
+		await logs.click();
+		await expect(logs).toHaveAttribute("aria-selected", "true");
+		await expect(page.getByRole("tabpanel", { name: "1: logs", exact: true })).toBeVisible();
+		await expect(page.getByText("Switched tmux window.", { exact: true })).toBeVisible();
+		expect(shell.sent).toContainEqual({ type: "switch_window", window: "@2" });
+
+		await page.getByRole("button", { name: "Ctrl+C", exact: true }).click();
+		await page.getByRole("button", { name: "Clear", exact: true }).click();
+		await page.getByRole("button", { name: "Restart", exact: true }).click();
+		await expect
+			.poll(() => shell.sent.filter(({ type }) => type === "control").map(({ action }) => action))
+			.toEqual(["ctrl_c", "clear", "restart"]);
+		expect(errors).toHaveLength(0);
+	});
+
+	test("a running container can be the target, and the page forgets it when it is left", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		const shell = await mockShell(page, PERSISTENT);
+		await navigateAndWait(page, "/settings/terminal");
+
+		const target = page.getByRole("combobox", { name: "Terminal target", exact: true });
+		await expect(target.getByRole("option")).toHaveText(["Host", "antre-sandbox-main"]);
+		await expect(
+			page.getByText("Connected to host shell with persistent tmux session.", { exact: true }),
+		).toBeVisible();
+		await target.selectOption("antre-sandbox-main");
+		await expect.poll(() => shell.addresses.at(-1)).toContain("container=antre-sandbox-main");
+
+		await page.getByRole("button", { name: "Logs", exact: true }).click();
+		await expect(page.getByRole("heading", { name: "Logs", exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Terminal", exact: true }).click();
+		await expect(target).toHaveValue("");
+		await expect.poll(() => shell.addresses.length).toBeGreaterThan(2);
+		expect(shell.addresses.at(-1)).not.toContain("container=");
+		expect(errors).toHaveLength(0);
+	});
+
+	test("without tmux, the page offers the command that installs it", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		const command = "brew install tmux";
+		const shell = await mockShell(page, {
+			type: "ready",
+			available: true,
+			persistenceEnabled: false,
+			persistenceAvailable: false,
+			tmuxInstallCommand: command,
+			user: "ada",
+		});
+		await navigateAndWait(page, "/settings/terminal");
+
+		await expect(page.getByText("tmux unavailable", { exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "New tab", exact: true })).toBeDisabled();
+		await expect(page.locator("#terminalInstallCommand")).toHaveText(command);
+		await page.getByRole("button", { name: "Run install command (first time)", exact: true }).click();
+		await expect(page.getByText(`Queued install command: ${command}`, { exact: true })).toBeVisible();
+		expect(shell.sent).toContainEqual({ type: "input", data: `${command}\n` });
 		expect(errors).toHaveLength(0);
 	});
 });

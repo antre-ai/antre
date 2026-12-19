@@ -9,9 +9,7 @@ async function openSandboxTab(page, tabName) {
 }
 
 function backendSection(page, heading) {
-	return page.locator("div.max-w-form", {
-		has: page.getByRole("heading", { name: heading, exact: true }),
-	});
+	return page.getByRole("region", { name: heading, exact: true });
 }
 
 test.describe("Remote sandbox backend configuration", () => {
@@ -97,9 +95,9 @@ test.describe("Remote sandbox backend configuration", () => {
 		const section = backendSection(page, "Vercel Sandbox");
 
 		// Fill Vercel token
-		const tokenInput = section.locator('input[placeholder*="Vercel token"]');
+		const tokenInput = section.getByLabel("Vercel token (VERCEL_TOKEN)", { exact: true });
 		await tokenInput.fill("ver_test_token_12345");
-		await section.locator('input[placeholder*="Project ID"]').fill("prj_test_12345");
+		await section.getByLabel("Project ID (required)", { exact: true }).fill("prj_test_12345");
 
 		// Click save
 		const saveBtn = section.getByRole("button", { name: "Save", exact: true });
@@ -159,7 +157,7 @@ test.describe("Remote sandbox backend configuration", () => {
 		const section = backendSection(page, "Daytona");
 
 		// Fill Daytona API key
-		const keyInput = section.locator('input[placeholder*="Daytona API key"]');
+		const keyInput = section.getByLabel("Daytona API key (DAYTONA_API_KEY)", { exact: true });
 		await keyInput.fill("dyt_test_key_67890");
 
 		// Click save
@@ -217,15 +215,15 @@ test.describe("Remote sandbox backend configuration", () => {
 		await openSandboxTab(page, "Vercel");
 		const section = backendSection(page, "Vercel Sandbox");
 
-		const tokenInput = section.locator('input[placeholder*="Vercel token"]');
+		const tokenInput = section.getByLabel("Vercel token (VERCEL_TOKEN)", { exact: true });
 		await tokenInput.fill("ver_will_fail");
-		await section.locator('input[placeholder*="Project ID"]').fill("prj_will_fail");
+		await section.getByLabel("Project ID (required)", { exact: true }).fill("prj_will_fail");
 
 		const saveBtn = section.getByRole("button", { name: "Save", exact: true });
 		await saveBtn.click();
 
 		// Verify error message is shown
-		await expect(page.locator(".alert-error-text")).toBeVisible({ timeout: 5000 });
+		await expect(section.getByRole("alert")).toBeVisible({ timeout: 5000 });
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -275,9 +273,9 @@ test.describe("Remote sandbox backend configuration", () => {
 		const section = backendSection(page, "Vercel Sandbox");
 
 		// Fill all Vercel fields
-		await section.locator('input[placeholder*="Vercel token"]').fill("ver_abc");
-		await section.locator('input[placeholder*="Project ID"]').fill("prj_123");
-		await section.locator('input[placeholder*="Team ID"]').fill("team_456");
+		await section.getByLabel("Vercel token (VERCEL_TOKEN)", { exact: true }).fill("ver_abc");
+		await section.getByLabel("Project ID (required)", { exact: true }).fill("prj_123");
+		await section.getByLabel("Team ID (optional)", { exact: true }).fill("team_456");
 
 		await section.getByRole("button", { name: "Save", exact: true }).click();
 		await expect(page.getByText("vercel configuration saved")).toBeVisible({ timeout: 5000 });

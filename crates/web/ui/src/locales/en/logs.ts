@@ -9,7 +9,8 @@ export default {
 		resume: "Resume",
 		clear: "Clear",
 		download: "Download",
-		entries: "entries",
+		entries_one: "{{shown}} entry",
+		entries_other: "{{shown}} entries",
 	},
 	levels: {
 		trace: "TRACE",

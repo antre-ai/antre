@@ -1,0 +1,223 @@
+import type { VNode } from "preact";
+import { RichText } from "../../components/RichText";
+import { Badge } from "../../components/ui/Badge";
+import { Actions } from "../../components/ui/Card";
+import { Checkbox } from "../../components/ui/Checkbox";
+import { type Choice, ChoiceCards } from "../../components/ui/ChoiceCards";
+import { CodeBlock } from "../../components/ui/CodeBlock";
+import { TextField } from "../../components/ui/Input";
+import { KeyValue } from "../../components/ui/KeyValue";
+import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Section } from "../../components/ui/Page";
+import { SaveButton } from "../../components/ui/SaveButton";
+import { Loading } from "../../components/ui/States";
+import { t } from "../../i18n";
+import { backendInstallHint, backendName } from "../../sandbox-backends";
+import {
+	availableBackendsList,
+	backendSaving,
+	blockedWithoutRuntime,
+	changeDefaultBackend,
+	currentSandbox,
+	defaultBackendId,
+	defaultImage,
+	images,
+	saveDefaultImage,
+	saveSharedHomeConfig,
+	savingDefault,
+	sharedHomeConfiguredPath,
+	sharedHomeEnabled,
+	sharedHomeErr,
+	sharedHomeLoading,
+	sharedHomeMode,
+	sharedHomeMsg,
+	sharedHomePath,
+	sharedHomeSaving,
+} from "./state";
+
+/** What to install, or what is worth knowing, for the engine in use. */
+function recommendation(os: string, backend: string): { tone: "warn" | "info"; text: string } | null {
+	if (backend === "none") {
+		const texts: Record<string, string> = {
+			macos: t("images:recommendation.noRuntimeMacos"),
+			linux: t("images:recommendation.noRuntimeLinux"),
+		};
+		return { tone: "warn", text: texts[os] ?? t("images:recommendation.noRuntimeGeneric") };
+	}
+	const tips: Record<string, string> = {
+		"macos docker": t("images:recommendation.macosDockerTip"),
+		"linux docker": t("images:recommendation.linuxDockerTip"),
+	};
+	const byBackend: Record<string, string> = {
+		"restricted-host": t("images:recommendation.restrictedHostTip"),
+		wasm: t("images:recommendation.wasmTip"),
+	};
+	const text = tips[`${os} ${backend}`] ?? byBackend[backend];
+	return text ? { tone: "info", text } : null;
+}
+
+function BackendsSection(): VNode | null {
+	const info = currentSandbox();
+	if (!info) return null;
+	const backends = availableBackendsList.value;
+	const wanted = defaultBackendId.value === "auto" ? info.backend : defaultBackendId.value;
+	const active = backends.find((backend) => backend.available && backend.id === wanted)?.id ?? null;
+	const advice = recommendation(info.os, info.backend);
+	const options: Choice<string>[] = backends.map((backend) => {
+		const name = backendName(backend);
+		return {
+			value: backend.id,
+			title: name,
+			icon: backend.kind === "remote" ? "globe" : "box",
+			meta: backend.available ? undefined : t("images:notInstalled", { name }),
+			badges:
+				backend.id === active ? (
+					<Badge tone="accent" size="sm">
+						{t("images:activeDefault")}
+					</Badge>
+				) : undefined,
+			disabled: !backend.available,
+			busy: backendSaving.value && backend.id === active,
+		};
+	});
+	return (
+		<Section title={t("images:availableBackends")} hint={t("images:availableBackendsHint")}>
+			{backends.length > 0 ? (
+				<ChoiceCards
+					label={t("images:availableBackends")}
+					options={options}
+					value={active}
+					activation="manual"
+					onChange={changeDefaultBackend}
+				/>
+			) : (
+				<Loading label={t("images:loadingBackends")} />
+			)}
+			{advice ? <Notice tone={advice.tone}>{advice.text}</Notice> : null}
+			{backends
+				.filter((backend) => !backend.available && (backend.installHint || backend.installCommand))
+				.map((backend) => (
+					<Notice key={backend.id} tone="neutral" title={t("images:installBackend", { name: backendName(backend) })}>
+						<div className="flex flex-col gap-2">
+							<p>
+								<RichText text={backendInstallHint(backend)} />
+							</p>
+							{backend.installCommand ? (
+								<CodeBlock wrap label={t("images:installCommand")} text={backend.installCommand} />
+							) : null}
+						</div>
+					</Notice>
+				))}
+		</Section>
+	);
+}
+
+function DefaultImageSection(): VNode {
+	const current = defaultImage.value ?? currentSandbox()?.default_image ?? "";
+	return (
+		<Section title={t("images:defaultImage.title")} hint={t("images:defaultImage.description")}>
+			<form
+				className="flex max-w-160 items-end gap-2"
+				onSubmit={(event) => {
+					event.preventDefault();
+					saveDefaultImage(current);
+				}}
+			>
+				<TextField
+					className="flex-1"
+					label={t("images:defaultImage.title")}
+					hideLabel
+					mono
+					placeholder="ubuntu:25.10"
+					suggestions={images.value.map((image) => image.tag)}
+					value={current}
+					onInput={(value) => {
+						defaultImage.value = value;
+					}}
+				/>
+				<SaveButton type="submit" saving={savingDefault.value} disabledReason={blockedWithoutRuntime()} />
+			</form>
+		</Section>
+	);
+}
+
+function SharedHomeFacts(): VNode {
+	const shared = sharedHomeMode.value === "shared";
+	const path = sharedHomeConfiguredPath.value;
+	return (
+		<KeyValue
+			className="max-w-160"
+			items={[
+				{
+					label: t("images:statusLabel"),
+					value: (
+						<Badge tone={shared ? "ok" : "neutral"}>
+							{shared ? t("images:sharedEnabled") : t("images:sharedDisabled", { mode: sharedHomeMode.value })}
+						</Badge>
+					),
+				},
+				{ label: t("images:configuredPath"), value: path || t("images:defaultPath"), mono: !!path },
+			]}
+		/>
+	);
+}
+
+function SharedHomeForm(): VNode {
+	return (
+		<form
+			className="flex max-w-160 flex-col gap-4"
+			onSubmit={(event) => {
+				event.preventDefault();
+				saveSharedHomeConfig();
+			}}
+		>
+			<Checkbox
+				id="sandboxSharedHomeEnabled"
+				label={t("images:enableSharedHome")}
+				checked={sharedHomeEnabled.value}
+				onChange={(checked) => {
+					sharedHomeEnabled.value = checked;
+				}}
+			/>
+			<TextField
+				id="sandboxSharedHomePath"
+				label={t("images:sharedLocation")}
+				mono
+				placeholder="data_dir()/sandbox/home/shared"
+				value={sharedHomePath.value}
+				onInput={(value) => {
+					sharedHomePath.value = value;
+				}}
+			/>
+			<Actions>
+				<SaveButton type="submit" saving={sharedHomeSaving.value} />
+				<FormMessage error={sharedHomeErr.value} success={sharedHomeMsg.value} />
+			</Actions>
+		</form>
+	);
+}
+
+function SharedHomeSection(): VNode {
+	return (
+		<Section title={t("images:sharedHome")} hint={<RichText text={t("images:sharedHomeHint")} />}>
+			{sharedHomeLoading.value ? (
+				<Loading />
+			) : (
+				<>
+					<SharedHomeFacts />
+					<SharedHomeForm />
+				</>
+			)}
+		</Section>
+	);
+}
+
+export function GeneralTab(): VNode {
+	return (
+		<>
+			<BackendsSection />
+			<DefaultImageSection />
+			<SharedHomeSection />
+		</>
+	);
+}

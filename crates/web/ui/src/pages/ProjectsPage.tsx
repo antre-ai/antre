@@ -3,9 +3,20 @@
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { render } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { KeepFocus } from "../components/KeepFocus";
 import { RichText } from "../components/RichText";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { Actions, PageHeader } from "../components/ui/Card";
+import { Checkbox } from "../components/ui/Checkbox";
 import { IconButton } from "../components/ui/IconButton";
+import { TextField } from "../components/ui/Input";
+import { List, ListRow } from "../components/ui/List";
+import { Page } from "../components/ui/Page";
+import { PathText } from "../components/ui/PathText";
+import { EmptyState } from "../components/ui/States";
+import { TextAreaField } from "../components/ui/Textarea";
 import { confirmAction } from "../confirm";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
@@ -34,15 +45,16 @@ interface CachedImage {
 	tag: string;
 }
 
-interface PathInputProps {
+interface AddProjectFormProps {
 	onAdd: (dir: string) => Promise<void>;
 }
 
 interface ProjectEditFormProps {
 	project: Project;
+	onClose: () => void;
 }
 
-interface ProjectCardProps {
+interface ProjectRowProps {
 	project: Project;
 }
 
@@ -52,72 +64,50 @@ const detecting = signal(false);
 const clearing = signal(false);
 let _projectsContainer: HTMLElement | null = null;
 
-function PathInput(props: PathInputProps): VNode {
-	const inputRef = useRef<HTMLInputElement>(null);
-	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+const COMPLETE_AFTER_MS = 200;
 
-	function onInput(): void {
-		if (timerRef.current != null) clearTimeout(timerRef.current);
-		timerRef.current = setTimeout(() => {
-			const val = inputRef.current?.value || "";
-			if (val.length < 2) {
-				completions.value = [];
-				return;
-			}
-			sendRpc("projects.complete_path", { partial: val }).then((res) => {
-				if (!res?.ok) {
-					completions.value = [];
-					return;
-				}
-				completions.value = (res.payload as string[]) || [];
-			});
-		}, 200);
-	}
+function AddProjectForm({ onAdd }: AddProjectFormProps): VNode {
+	const [path, setPath] = useState("");
 
-	function selectPath(p: string): void {
-		if (inputRef.current) {
-			inputRef.current.value = `${p}/`;
-			inputRef.current.focus();
+	useEffect(() => {
+		if (path.length < 2) {
+			completions.value = [];
+			return;
 		}
-		completions.value = [];
-		onInput();
+		let stale = false;
+		const timer = setTimeout(() => {
+			sendRpc<string[]>("projects.complete_path", { partial: path }).then((res) => {
+				if (!stale) completions.value = (res?.ok && res.payload) || [];
+			});
+		}, COMPLETE_AFTER_MS);
+		return () => {
+			stale = true;
+			clearTimeout(timer);
+		};
+	}, [path]);
+
+	function onSubmit(event: Event): void {
+		event.preventDefault();
+		const directory = path.trim();
+		if (directory) onAdd(directory).then(() => setPath(""));
 	}
 
 	return (
-		<div className="project-dir-group">
-			<div className="text-xs text-ink-muted mb-1">{t("projects:pathInput.directory")}</div>
-			<div className="flex gap-2 items-center">
-				<input
-					ref={inputRef}
-					type="text"
-					className="provider-key-input flex-1"
-					placeholder={t("projects:pathInput.placeholder")}
-					style={{ fontFamily: "var(--font-code)" }}
-					onInput={onInput}
-				/>
-				<button
-					className="provider-btn"
-					onClick={() => {
-						const dir = inputRef.current?.value.trim();
-						if (!dir) return;
-						props.onAdd(dir).then(() => {
-							if (inputRef.current) inputRef.current.value = "";
-						});
-					}}
-				>
-					{t("common:actions.add")}
-				</button>
-			</div>
-			{completions.value.length > 0 && (
-				<div className="project-completion" style={{ display: "block" }}>
-					{completions.value.map((p) => (
-						<div key={p} className="project-completion-item" onClick={() => selectPath(p)}>
-							{p}
-						</div>
-					))}
-				</div>
-			)}
-		</div>
+		<form className="flex max-w-160 items-end gap-2" onSubmit={onSubmit}>
+			<TextField
+				className="flex-1"
+				label={t("projects:pathInput.directory")}
+				mono
+				placeholder={t("projects:pathInput.placeholder")}
+				value={path}
+				suggestions={completions.value}
+				// A picked folder gets its slash, so that the list goes on with what is inside.
+				onInput={(value, event) => setPath(event.inputType === "insertReplacementText" ? `${value}/` : value)}
+			/>
+			<Button type="submit" variant="primary">
+				{t("common:actions.add")}
+			</Button>
+		</form>
 	);
 }
 
@@ -134,198 +124,179 @@ function fetchCachedImages(): void {
 		});
 }
 
-function ProjectEditForm(props: ProjectEditFormProps): VNode {
-	const p = props.project;
-	const labelRef = useRef<HTMLInputElement>(null);
-	const dirRef = useRef<HTMLInputElement>(null);
-	const promptRef = useRef<HTMLTextAreaElement>(null);
-	const setupRef = useRef<HTMLInputElement>(null);
-	const teardownRef = useRef<HTMLInputElement>(null);
-	const prefixRef = useRef<HTMLInputElement>(null);
-	const wtRef = useRef<HTMLInputElement>(null);
-	const imageRef = useRef<HTMLInputElement>(null);
-	const indexRef = useRef<HTMLInputElement>(null);
+function ProjectEditForm({ project, onClose }: ProjectEditFormProps): VNode {
+	const [draft, setDraft] = useState(project);
+	const change = (changed: Partial<Project>): void => setDraft({ ...draft, ...changed });
 
 	useEffect(() => {
 		fetchCachedImages();
 	}, []);
 
-	function onSave(): void {
-		const updated: Project = JSON.parse(JSON.stringify(p));
-		updated.label = labelRef.current?.value.trim() || p.label;
-		updated.directory = dirRef.current?.value.trim() || p.directory;
-		updated.system_prompt = promptRef.current?.value.trim() || null;
-		updated.setup_command = setupRef.current?.value.trim() || null;
-		updated.teardown_command = teardownRef.current?.value.trim() || null;
-		updated.branch_prefix = prefixRef.current?.value.trim() || null;
-		updated.auto_worktree = wtRef.current?.checked;
-		updated.code_index_enabled = indexRef.current?.checked;
-		updated.sandbox_image = imageRef.current?.value.trim() || null;
-		updated.updated_at = Date.now();
+	function onSave(event: Event): void {
+		event.preventDefault();
+		const updated: Project = {
+			...project,
+			label: draft.label.trim() || project.label,
+			directory: draft.directory.trim() || project.directory,
+			system_prompt: draft.system_prompt?.trim() || null,
+			setup_command: draft.setup_command?.trim() || null,
+			teardown_command: draft.teardown_command?.trim() || null,
+			branch_prefix: draft.branch_prefix?.trim() || null,
+			auto_worktree: !!draft.auto_worktree,
+			code_index_enabled: draft.code_index_enabled !== false,
+			sandbox_image: draft.sandbox_image?.trim() || null,
+			updated_at: Date.now(),
+		};
 		sendRpc("projects.upsert", updated).then(() => {
-			editingProject.value = null;
+			onClose();
 			fetchProjects();
 		});
 	}
 
-	function field(
-		label: string,
-		ref: { current: HTMLInputElement | null },
-		value: string | null | undefined,
-		placeholder: string,
-		mono?: boolean,
-	): VNode {
-		return (
-			<div className="project-edit-group">
-				<div className="text-xs text-ink-muted project-edit-label">{label}</div>
-				<input
-					ref={ref}
-					type="text"
-					className="provider-key-input"
-					value={value || ""}
-					placeholder={placeholder || ""}
-					style={mono ? { fontFamily: "var(--font-code)", width: "100%" } : { width: "100%" }}
-				/>
-			</div>
-		);
-	}
-
 	return (
-		<div className="project-edit-form">
-			{field(t("projects:editForm.label"), labelRef, p.label, t("projects:editForm.labelPlaceholder"))}
-			{field(t("projects:editForm.directory"), dirRef, p.directory, t("projects:editForm.directoryPlaceholder"), true)}
-			<div className="project-edit-group">
-				<div className="text-xs text-ink-muted project-edit-label">{t("projects:editForm.systemPrompt")}</div>
-				<textarea
-					ref={promptRef}
-					className="provider-key-input"
-					placeholder={t("projects:editForm.systemPromptPlaceholder")}
-					style={{ width: "100%", minHeight: "60px", resize: "vertical", fontSize: ".8rem" }}
-				>
-					{p.system_prompt || ""}
-				</textarea>
-			</div>
-			{field(
-				t("projects:editForm.setupCommand"),
-				setupRef,
-				p.setup_command,
-				t("projects:editForm.setupCommandPlaceholder"),
-				true,
-			)}
-			{field(
-				t("projects:editForm.teardownCommand"),
-				teardownRef,
-				p.teardown_command,
-				t("projects:editForm.teardownCommandPlaceholder"),
-				true,
-			)}
-			{field(
-				t("projects:editForm.branchPrefix"),
-				prefixRef,
-				p.branch_prefix,
-				t("projects:editForm.branchPrefixPlaceholder"),
-				true,
-			)}
-			<div className="project-edit-group">
-				<div className="text-xs text-ink-muted project-edit-label">{t("projects:editForm.sandboxImage")}</div>
-				<input
-					ref={imageRef}
-					type="text"
-					className="provider-key-input"
-					list="project-image-list"
-					value={p.sandbox_image || ""}
-					placeholder={t("projects:editForm.sandboxImagePlaceholder")}
-					style={{ width: "100%", fontFamily: "var(--font-code)", fontSize: ".8rem" }}
-				/>
-				<datalist id="project-image-list">
-					{cachedImages.value.map((img) => (
-						<option key={img.tag} value={img.tag} />
-					))}
-				</datalist>
-			</div>
-			<label style={{ marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
-				<input ref={wtRef} type="checkbox" defaultChecked={p.auto_worktree} />
-				<span className="text-xs text-ink">{t("projects:editForm.autoWorktree")}</span>
-			</label>
-			<label style={{ marginBottom: "10px", display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
-				<input ref={indexRef} type="checkbox" defaultChecked={p.code_index_enabled !== false} />
-				<span className="text-xs text-ink">{t("projects:editForm.codeIndex")}</span>
-			</label>
-			<div style={{ display: "flex", gap: "8px" }}>
-				<button className="provider-btn" onClick={onSave}>
+		<form className="flex flex-col gap-4 pt-2" onSubmit={onSave}>
+			<TextField
+				label={t("projects:editForm.label")}
+				placeholder={t("projects:editForm.labelPlaceholder")}
+				value={draft.label}
+				onInput={(label) => change({ label })}
+			/>
+			<TextField
+				label={t("projects:editForm.directory")}
+				mono
+				placeholder={t("projects:editForm.directoryPlaceholder")}
+				value={draft.directory}
+				onInput={(directory) => change({ directory })}
+			/>
+			<TextAreaField
+				label={t("projects:editForm.systemPrompt")}
+				placeholder={t("projects:editForm.systemPromptPlaceholder")}
+				value={draft.system_prompt ?? ""}
+				onInput={(system_prompt) => change({ system_prompt })}
+			/>
+			<TextField
+				label={t("projects:editForm.setupCommand")}
+				mono
+				placeholder={t("projects:editForm.setupCommandPlaceholder")}
+				value={draft.setup_command ?? ""}
+				onInput={(setup_command) => change({ setup_command })}
+			/>
+			<TextField
+				label={t("projects:editForm.teardownCommand")}
+				mono
+				placeholder={t("projects:editForm.teardownCommandPlaceholder")}
+				value={draft.teardown_command ?? ""}
+				onInput={(teardown_command) => change({ teardown_command })}
+			/>
+			<TextField
+				label={t("projects:editForm.branchPrefix")}
+				mono
+				placeholder={t("projects:editForm.branchPrefixPlaceholder")}
+				value={draft.branch_prefix ?? ""}
+				onInput={(branch_prefix) => change({ branch_prefix })}
+			/>
+			<TextField
+				label={t("projects:editForm.sandboxImage")}
+				mono
+				placeholder={t("projects:editForm.sandboxImagePlaceholder")}
+				value={draft.sandbox_image ?? ""}
+				suggestions={cachedImages.value.map((image) => image.tag)}
+				onInput={(sandbox_image) => change({ sandbox_image })}
+			/>
+			<Checkbox
+				label={t("projects:editForm.autoWorktree")}
+				checked={!!draft.auto_worktree}
+				onChange={(auto_worktree) => change({ auto_worktree })}
+			/>
+			<Checkbox
+				label={t("projects:editForm.codeIndex")}
+				checked={draft.code_index_enabled !== false}
+				onChange={(code_index_enabled) => change({ code_index_enabled })}
+			/>
+			<Actions>
+				<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
+				<Button type="submit" variant="primary">
 					{t("common:actions.save")}
-				</button>
-				<button
-					className="provider-btn provider-btn-secondary"
-					onClick={() => {
-						editingProject.value = null;
-					}}
-				>
-					{t("common:actions.cancel")}
-				</button>
-			</div>
-		</div>
+				</Button>
+			</Actions>
+		</form>
 	);
 }
 
-function ProjectCard(props: ProjectCardProps): VNode {
-	const p = props.project;
+function ProjectBadges({ project }: ProjectRowProps): VNode {
+	const marks = [
+		project.detected && t("projects:badges.auto"),
+		project.auto_worktree && t("projects:badges.worktree"),
+		project.setup_command && t("projects:badges.setup"),
+		project.teardown_command && t("projects:badges.teardown"),
+		project.branch_prefix && `${project.branch_prefix}/*`,
+	].filter((mark): mark is string => !!mark);
+	return (
+		<>
+			{marks.map((mark) => (
+				<Badge key={mark} size="sm">
+					{mark}
+				</Badge>
+			))}
+			{project.sandbox_image ? (
+				<Badge size="sm" title={project.sandbox_image}>
+					{t("projects:badges.image")}
+				</Badge>
+			) : null}
+			{project.code_index_enabled === false ? null : (
+				<Badge size="sm" tone="info">
+					{t("projects:badges.indexed")}
+				</Badge>
+			)}
+		</>
+	);
+}
+
+function ProjectRow({ project }: ProjectRowProps): VNode {
+	const editButton = useRef<HTMLButtonElement>(null);
+	const editing = editingProject.value === project.id;
+
+	function closeForm(): void {
+		editButton.current?.focus();
+		editingProject.value = null;
+	}
 
 	function onDelete(): void {
-		sendRpc("projects.delete", { id: p.id }).then(() => fetchProjects());
+		sendRpc("projects.delete", { id: project.id }).then(() => fetchProjects());
 	}
 
 	return (
-		<div className="provider-item" style={{ marginBottom: "6px" }}>
-			<div style={{ flex: 1, minWidth: 0 }}>
-				<div className="flex items-center gap-2">
-					<div className="provider-item-name">{p.label || p.id}</div>
-					{p.detected && <span className="provider-item-badge api-key">{t("projects:badges.auto")}</span>}
-					{p.auto_worktree && <span className="provider-item-badge oauth">{t("projects:badges.worktree")}</span>}
-					{p.setup_command && <span className="provider-item-badge api-key">{t("projects:badges.setup")}</span>}
-					{p.teardown_command && <span className="provider-item-badge api-key">{t("projects:badges.teardown")}</span>}
-					{p.branch_prefix && <span className="provider-item-badge oauth">{p.branch_prefix}/*</span>}
-					{p.sandbox_image && (
-						<span className="provider-item-badge api-key" title={p.sandbox_image}>
-							{t("projects:badges.image")}
-						</span>
-					)}
-					{p.code_index_enabled !== false && (
-						<span className="provider-item-badge oauth">{t("projects:badges.indexed")}</span>
-					)}
-				</div>
-				<div
-					style={{
-						fontSize: ".72rem",
-						color: "var(--ink-muted)",
-						fontFamily: "var(--font-code)",
-						whiteSpace: "nowrap",
-						overflow: "hidden",
-						textOverflow: "ellipsis",
-						marginTop: "2px",
-					}}
-				>
-					{p.directory}
-				</div>
-				{p.system_prompt && (
-					<div style={{ fontSize: ".7rem", color: "var(--ink-muted)", marginTop: "2px", fontStyle: "italic" }}>
-						{t("projects:card.systemPromptPrefix")}
-						{p.system_prompt.substring(0, 80)}
-						{p.system_prompt.length > 80 ? "..." : ""}
-					</div>
-				)}
-			</div>
-			<div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
-				<IconButton
-					icon="edit"
-					label={t("projects:card.editProject")}
-					onClick={() => {
-						editingProject.value = p.id;
-					}}
-				/>
-				<IconButton icon="trash" tone="danger" label={t("projects:card.removeProject")} onClick={onDelete} />
-			</div>
-		</div>
+		<ListRow
+			title={project.label || project.id}
+			badges={<ProjectBadges project={project} />}
+			meta={
+				<>
+					<PathText className="font-code" path={project.directory} />
+					{project.system_prompt ? (
+						<div className="truncate">
+							{t("projects:card.systemPromptPrefix")}
+							{project.system_prompt}
+						</div>
+					) : null}
+				</>
+			}
+			actions={
+				<>
+					<IconButton
+						ref={editButton}
+						icon="edit"
+						label={t("projects:card.editProject")}
+						expanded={editing}
+						onClick={() => {
+							editingProject.value = editing ? null : project.id;
+						}}
+					/>
+					<IconButton icon="trash" tone="danger" label={t("projects:card.removeProject")} onClick={onDelete} />
+				</>
+			}
+		>
+			{editing ? <ProjectEditForm project={project} onClose={closeForm} /> : null}
+		</ListRow>
 	);
 }
 
@@ -391,69 +362,56 @@ function ProjectsPageComponent(): VNode {
 	}
 
 	const list = projectsSig.value as Project[];
-	const clearDisabled = clearing.value || detecting.value || list.length === 0;
+	const clearDisabled = detecting.value || list.length === 0;
 
 	return (
-		<div className="flex-1 flex flex-col min-w-0 p-4 gap-4 overflow-y-auto">
-			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-medium text-ink-strong">{t("projects:title")}</h2>
-				<button
-					className="provider-btn provider-btn-secondary"
-					onClick={onDetect}
-					disabled={detecting.value}
-					title={t("projects:autoDetectTooltip")}
-				>
-					{detecting.value ? t("projects:detecting") : t("projects:autoDetect")}
-				</button>
-				<button
-					className="provider-btn provider-btn-danger"
-					onClick={onClearAll}
-					disabled={clearDisabled}
-					title={t("projects:clearAllTooltip")}
-				>
-					{clearing.value ? t("projects:clearing") : t("projects:clearAll")}
-				</button>
-			</div>
-			<p className="text-xs text-ink-muted max-w-form">{t("projects:clearAllHint")}</p>
-			<p className="text-sm text-ink-muted" style={{ maxWidth: "600px", margin: 0 }}>
-				{t("projects:description")}
-			</p>
-			<p className="text-sm text-ink-muted" style={{ maxWidth: "600px", margin: 0 }}>
-				<RichText
-					text={t("projects:autoDetectHint")}
-					tags={{
-						code: (children, key) => (
-							<code key={key} className="font-code text-xs">
-								{children}
-							</code>
-						),
-					}}
+		<div className="min-h-0 flex-1 overflow-y-auto">
+			<Page>
+				<PageHeader
+					title={t("projects:title")}
+					subtitle={t("projects:description")}
+					actions={
+						<>
+							<Button
+								variant="danger"
+								busy={clearing.value}
+								disabled={clearDisabled}
+								title={t("projects:clearAllTooltip")}
+								onClick={onClearAll}
+							>
+								{clearing.value ? t("projects:clearing") : t("projects:clearAll")}
+							</Button>
+							<Button busy={detecting.value} title={t("projects:autoDetectTooltip")} onClick={onDetect}>
+								{detecting.value ? t("projects:detecting") : t("projects:autoDetect")}
+							</Button>
+						</>
+					}
 				/>
-			</p>
-			<div className="project-form-row">
-				<PathInput onAdd={onAdd} />
-			</div>
-			<div style={{ maxWidth: "600px", marginTop: "8px" }}>
-				{list.length === 0 && (
-					<div className="text-sm text-ink-muted" style={{ padding: "12px 0" }}>
-						{t("projects:noProjectsConfigured")}
-					</div>
-				)}
-				{list.map((p) =>
-					editingProject.value === p.id ? (
-						<ProjectEditForm key={p.id} project={p} />
+				<div className="flex max-w-160 flex-col gap-2 text-xs text-ink-muted">
+					<p>
+						<RichText text={t("projects:autoDetectHint")} />
+					</p>
+					<p>{t("projects:clearAllHint")}</p>
+				</div>
+				<AddProjectForm onAdd={onAdd} />
+				<KeepFocus>
+					{list.length === 0 ? (
+						<EmptyState icon="folder" title={t("projects:noProjectsConfigured")} />
 					) : (
-						<ProjectCard key={p.id} project={p} />
-					),
-				)}
-			</div>
+						<List label={t("projects:title")}>
+							{list.map((project) => (
+								<ProjectRow key={project.id} project={project} />
+							))}
+						</List>
+					)}
+				</KeepFocus>
+			</Page>
 		</div>
 	);
 }
 
 export function initProjects(container: HTMLElement): void {
 	_projectsContainer = container;
-	container.style.cssText = "flex-direction:column;padding:0;overflow:hidden;";
 	editingProject.value = null;
 	completions.value = [];
 	detecting.value = false;

@@ -31,6 +31,7 @@ export default {
 		sevenDays: "7 jours",
 		thirtyDays: "30 jours",
 		ninetyDays: "90 jours",
+		label: "Période",
 	},
 
 	// ── Section headings ───────────────────────────────────
@@ -60,7 +61,8 @@ export default {
 	},
 
 	// ── Metric card subtitles (interpolated) ───────────────
-	errorsCount: "{{count}} erreurs",
+	errorsCount_one: "{{count}} erreur",
+	errorsCount_other: "{{count}} erreurs",
 	cacheRead: "lus : {{value}}",
 
 	// ── Chart titles ───────────────────────────────────────

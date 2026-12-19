@@ -3,6 +3,7 @@
 export default {
 	// ── Page-level ──────────────────────────────────────────
 	title: "Sandboxes",
+	cachedImages: "Images en cache",
 	noCachedImages: "Aucune image en cache.",
 
 	// ── Prune ──────────────────────────────────────────────
@@ -18,6 +19,11 @@ export default {
 
 	// ── Image row ──────────────────────────────────────────
 	deleteImage: "Supprimer l’image",
+	imageKind: {
+		sandbox: "sandbox",
+		browser: "navigateur",
+		tool: "outil",
+	},
 
 	// ── Build section ──────────────────────────────────────
 	build: {
@@ -31,6 +37,7 @@ export default {
 		checkingPackages: "Vérification des paquets dans l’image de base…",
 		noPackages: "Indiquez au moins un paquet.",
 		builtTag: "Construite : {{tag}}",
+		output: "Sortie de la construction",
 		allPresent: "Tous les paquets demandés sont déjà dans {{base}} : {{packages}}. Inutile de construire une image.",
 		partial: "Déjà dans {{base}} : {{present}}. Installation uniquement de : {{missing}}.",
 		deleteFailed: "Échec de la suppression de {{name}} : {{error}}",
@@ -84,9 +91,6 @@ export default {
 			"Utilisation de la sandbox WASM avec isolation du système de fichiers. Pour une isolation conteneur, installez Docker ou Apple Container.",
 	},
 
-	// ── Alert labels ───────────────────────────────────────
-	alertWarning: "Attention : ",
-	alertTip: "Astuce : ",
 	tabContainers: "Conteneurs et images",
 	noRuntimeHint:
 		"Aucun moteur de conteneurs local détecté. Installez Docker, configurez un moteur distant (Vercel ou Daytona) ou déployez sur une VM avec Docker pour activer les sandboxes.",
@@ -95,6 +99,12 @@ export default {
 	diskContainers: "Conteneurs : {{total}} au total, {{active}} actifs · {{size}} ({{reclaimable}} récupérables)",
 	diskImages: "Images : {{total}} au total, {{active}} actives · {{size}}",
 	runningContainers: "Conteneurs en cours",
+	containerState: {
+		running: "en cours",
+		stopped: "arrêté",
+		exited: "terminé",
+		unknown: "état inconnu",
+	},
 	restartDaemon: "Redémarrer le démon de conteneurs",
 	cleanAllTitle: "Arrêter et supprimer tous les conteneurs",
 	cleaning: "Nettoyage…",
@@ -103,25 +113,25 @@ export default {
 	availableBackends: "Moteurs disponibles",
 	availableBackendsHint:
 		"Moteurs disponibles pour l’exécution en sandbox. Choisissez-en un par session dans la discussion, ou définissez une valeur par défaut ci-dessous.",
-	activeDefault: "Moteur par défaut actif",
-	setDefault: "Définir {{name}} par défaut",
+	activeDefault: "par défaut",
 	notInstalled: "{{name}} n’est pas installé",
-	defaultTag: "(par défaut)",
-	installTag: "(à installer)",
+	installBackend: "Installer {{name}}",
+	installCommand: "Commande d’installation",
 	loadingBackends: "Chargement des moteurs…",
-	recommendedLabel: "Recommandé :",
 	sharedHome: "Dossier personnel partagé",
 	sharedHomeHint:
 		"Emplacement où <code>/home/sandbox</code> est conservé quand le dossier personnel partagé est activé.",
-	statusLabel: "État :",
+	statusLabel: "État",
 	sharedEnabled: "activé",
 	sharedDisabled: "désactivé ({{mode}})",
 	enableSharedHome: "Activer le dossier personnel partagé",
 	sharedLocation: "Emplacement du dossier partagé",
-	configuredPath: "Chemin configuré :",
+	configuredPath: "Chemin configuré",
 	defaultPath: "par défaut",
+	sharedSaved: "Enregistré. Redémarrez Antre pour appliquer les changements du dossier partagé.",
 	vercelTitle: "Vercel Sandbox",
 	notConfigured: "non configuré",
+	remoteSaved: "Configuration de {{name}} enregistrée. Redémarrez Antre pour l’appliquer.",
 	vercelHint:
 		"MicroVM Firecracker via l’API Vercel. Chaque session obtient une VM isolée éphémère qui démarre en quelques millisecondes.",
 	vercelFromEnv: "•••••••• (défini par la variable VERCEL_TOKEN)",

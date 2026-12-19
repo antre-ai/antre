@@ -3,6 +3,7 @@
 export default {
 	// ── Page-level ──────────────────────────────────────────
 	title: "沙盒",
+	cachedImages: "快取的映像檔",
 	noCachedImages: "沒有快取的映像檔。",
 
 	// ── Prune ──────────────────────────────────────────────
@@ -17,6 +18,11 @@ export default {
 
 	// ── Image row ──────────────────────────────────────────
 	deleteImage: "刪除映像檔",
+	imageKind: {
+		sandbox: "沙盒",
+		browser: "瀏覽器",
+		tool: "工具",
+	},
 
 	// ── Build section ──────────────────────────────────────
 	build: {
@@ -30,6 +36,7 @@ export default {
 		checkingPackages: "檢查基底映像檔中的套件\u2026",
 		noPackages: "請至少指定一個套件。",
 		builtTag: "已建置：{{tag}}",
+		output: "建置輸出",
 		allPresent: "所有請求的套件已存在於 {{base}} 中：{{packages}}。無須建置映像檔。",
 		partial: "{{base}} 中已有：{{present}}。僅安裝：{{missing}}。",
 		deleteFailed: "刪除 {{name}} 失敗：{{error}}",
@@ -79,9 +86,6 @@ export default {
 		wasmTip: "目前使用 WASM 沙盒搭配檔案系統隔離。如需容器等級的隔離，請安裝 Docker 或 Apple Container。",
 	},
 
-	// ── Alert labels ───────────────────────────────────────
-	alertWarning: "警告：",
-	alertTip: "提示：",
 	tabContainers: "容器和映像",
 	noRuntimeHint:
 		"未偵測到本機容器執行環境。請安裝 Docker、設定遠端後端（Vercel 或 Daytona），或部署到裝有 Docker 的虛擬機器上以啟用沙箱。",
@@ -90,6 +94,12 @@ export default {
 	diskContainers: "容器：共 {{total}} 個，{{active}} 個活動 · {{size}}（可回收 {{reclaimable}}）",
 	diskImages: "映像：共 {{total}} 個，{{active}} 個活動 · {{size}}",
 	runningContainers: "執行中的容器",
+	containerState: {
+		running: "執行中",
+		stopped: "已停止",
+		exited: "已結束",
+		unknown: "未知",
+	},
 	restartDaemon: "重新啟動容器常駐程式",
 	cleanAllTitle: "停止並移除所有容器",
 	cleaning: "正在清理……",
@@ -97,24 +107,24 @@ export default {
 	noContainers: "未找到容器。",
 	availableBackends: "可用後端",
 	availableBackendsHint: "可用於沙箱執行的後端。可在聊天面板中為每個工作階段選擇，或在下方設定預設值。",
-	activeDefault: "目前預設後端",
-	setDefault: "設為預設：{{name}}",
+	activeDefault: "預設",
 	notInstalled: "{{name}} 未安裝",
-	defaultTag: "（預設）",
-	installTag: "（需安裝）",
+	installBackend: "安裝 {{name}}",
+	installCommand: "安裝指令",
 	loadingBackends: "正在載入後端……",
-	recommendedLabel: "推薦：",
 	sharedHome: "共用主目錄",
 	sharedHomeHint: "控制啟用共用主目錄模式時 <code>/home/sandbox</code> 的保存位置。",
-	statusLabel: "狀態：",
+	statusLabel: "狀態",
 	sharedEnabled: "已啟用",
 	sharedDisabled: "已停用（{{mode}}）",
 	enableSharedHome: "啟用共用主目錄",
 	sharedLocation: "共用資料夾位置",
-	configuredPath: "已設定路徑：",
+	configuredPath: "已設定路徑",
 	defaultPath: "預設",
+	sharedSaved: "已儲存。重新啟動 Antre 以套用共用資料夾的變更。",
 	vercelTitle: "Vercel Sandbox",
 	notConfigured: "未設定",
+	remoteSaved: "{{name}} 設定已儲存。重新啟動 Antre 以套用。",
 	vercelHint: "透過 Vercel API 提供 Firecracker 微虛擬機器。每個工作階段都會獲得一個毫秒級啟動的臨時隔離虛擬機器。",
 	vercelFromEnv: "••••••••（透過 VERCEL_TOKEN 環境變數設定）",
 	setInConfig: "••••••••（已在設定中設定）",
