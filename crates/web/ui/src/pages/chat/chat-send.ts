@@ -31,6 +31,7 @@ import { withElementContext } from "./canvas/prompts";
 import { elementContexts, takeElementContexts } from "./canvas/store";
 import { clearActiveDraft } from "./composer-drafts";
 import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
+import { closeMentions } from "./FileMentions";
 import { applyQueueMode, holdSentMessage, isQueueWaitReason, type QueuedEntry, type QueueMode } from "./queue";
 import { sessionAccount } from "./SessionAccount";
 import { slashHideMenu } from "./SlashMenu";
@@ -217,6 +218,7 @@ export function resetComposerAfterSend(): void {
 	S.setChatHistoryDraft("");
 	(S.chatInput as HTMLTextAreaElement).value = "";
 	clearActiveDraft();
+	closeMentions();
 	chatAutoResize();
 	if (window.innerWidth < 768) S.chatInput?.blur();
 }

@@ -40,7 +40,6 @@ import type { ComboboxOption } from "./ui/combobox-options";
 import { useNarrow } from "./ui/hooks";
 import { InlineEdit } from "./ui/InlineEdit";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
-import { isPhone } from "./ui/viewport";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -63,6 +62,8 @@ interface SharePayload {
 export interface SessionHeaderProps {
 	nameMount: HTMLElement | null;
 	selectorsMount: HTMLElement | null;
+	/** Where there is no room for the name of the node. */
+	nodeIconOnly?: boolean;
 	/** Items of the page, after those of the session in its menu. */
 	extraMenuItems: () => MenuItem[];
 }
@@ -116,7 +117,7 @@ async function copyShareUrl(url: string, visibility: string): Promise<void> {
 
 // ── Component ────────────────────────────────────────────────
 
-export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: SessionHeaderProps): VNode {
+export function SessionHeader({ nameMount, selectorsMount, nodeIconOnly, extraMenuItems }: SessionHeaderProps): VNode {
 	const { t: sessionT } = useTranslation("sessions");
 	const session = sessionStore.activeSession.value;
 	const sessionDataVersion = session?.dataVersion.value || 0;
@@ -481,8 +482,8 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 		}
 		const extra = extraMenuItems();
 		if (extra.length) items.push({ ...extra[0], separatorBefore: true }, ...extra.slice(1));
-		// The toolbar of a phone has no room for the picker.
-		if (shouldShowNodePicker && isPhone()) {
+		// A narrow toolbar has no room for the picker.
+		if (shouldShowNodePicker && !selectorsMount?.offsetWidth) {
 			for (const option of nodeSelectOptions) {
 				items.push({
 					id: `node:${option.value}`,
@@ -570,6 +571,7 @@ export function SessionHeader({ nameMount, selectorsMount, extraMenuItems }: Ses
 								<Combobox
 									chip="default"
 									icon="server"
+									iconOnly={nodeIconOnly}
 									aria-label={sessionT("header.sessionNode")}
 									options={nodeSelectOptions}
 									value={currentNodeId}

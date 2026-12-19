@@ -309,9 +309,13 @@ test.describe("MCP elicitation forms in the web chat", () => {
 		const card = page.locator('[data-question-id="elicit-form"]');
 		await expect(card.getByText("MCP server tickets asks", { exact: true })).toBeVisible();
 		await card.getByRole("button", { name: "Send", exact: true }).click();
-		await expect(card.getByRole("alert")).toHaveText("Fill in Title");
+		const title = card.getByRole("textbox", { name: "Title" });
+		await expect(title).toHaveAccessibleDescription("Fill in Title");
+		await expect(title).toHaveAttribute("aria-invalid", "true");
+		await expect(title).toBeFocused();
 
-		await card.getByRole("textbox", { name: "Title" }).fill("Broken login");
+		await title.fill("Broken login");
+		await expect(card.getByText("Fill in Title", { exact: true })).toHaveCount(0);
 		await card.getByRole("spinbutton", { name: "Points" }).fill("3");
 		await card.getByRole("radio", { name: "High" }).check();
 		await card.getByRole("checkbox", { name: "Urgent" }).check();
@@ -346,7 +350,8 @@ test.describe("MCP elicitation forms in the web chat", () => {
 		const json = card.getByRole("textbox", { name: "Answer (JSON object)" });
 		await json.fill("[1, 2]");
 		await card.getByRole("button", { name: "Send", exact: true }).click();
-		await expect(card.getByRole("alert")).toContainText("Enter a JSON object");
+		await expect(json).toHaveAccessibleDescription(/Enter a JSON object/);
+		await expect(json).toBeFocused();
 		await json.fill('{"hosts": ["a", "b"]}');
 		await card.getByRole("button", { name: "Send", exact: true }).click();
 		await expect(card).toHaveCount(0);

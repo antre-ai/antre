@@ -252,6 +252,12 @@ test.describe("Voice notes in the composer", () => {
 		await composer(page).fill("my draft");
 		await mic.click();
 		await expect(composer(page)).toHaveValue("my draft hello from");
+		const note = page.locator("#chatComposer").getByRole("group", { name: "Voice note", exact: true });
+		await expect(note.getByRole("status")).toHaveText("Recording");
+		// How long it has been recording, above the text it goes to.
+		const time = page.locator("#chatComposer").getByText(/^\d+s$/);
+		await expect(time).toBeVisible();
+		expect((await time.boundingBox()).y).toBeLessThan((await composer(page).boundingBox()).y);
 		await page.keyboard.press("Escape");
 
 		await expect(composer(page)).toHaveValue("my draft");

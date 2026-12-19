@@ -1,7 +1,7 @@
 @layer components {
   /* Chat header */
 
-  /* Nothing in it wraps: the session's name gives way first, then the permission mode. */
+  /* Nothing in it wraps or covers its neighbour: the branch and the project give way first, the session's name last. */
   .chat-toolbar {
     flex: none;
     display: flex;
@@ -14,25 +14,31 @@
   }
 
   .chat-toolbar > * { flex: none; display: flex; align-items: center; min-width: 0; }
-  .chat-toolbar > :is(#sessionNameMount, #permissionModeMount, #gitStatusMount, #modStatusMount) { flex: 0 1 auto; }
-  .chat-toolbar > #sessionNameMount { overflow: hidden; }
+  .chat-toolbar > #sessionNameMount { flex: 0 0.05 auto; overflow: hidden; }
+  .chat-toolbar > #permissionModeMount { flex: 0 0.6 auto; }
+  .chat-toolbar > #modStatusMount { flex: 0 3 auto; overflow: hidden; }
+  .chat-toolbar > #gitStatusMount { flex: 0 3 auto; max-width: 240px; }
+  .chat-toolbar > .chat-toolbar__project { flex: 0 3 auto; max-width: 200px; }
+  .chat-toolbar > .chat-toolbar__project:has(> .an-chip--icon) { flex: none; }
   .chat-toolbar > #sessionHeaderToolbarMount { gap: 6px; }
   .chat-toolbar > :empty { display: none; }
   .chat-toolbar > .chat-toolbar__space { flex: 1; display: block; }
 
-  @media (max-width: 1100px) {
-    .chat-toolbar > .chat-toolbar__wide { display: none; }
-  }
+  .chat-toolbar--tight { gap: var(--space-1); }
+  .chat-toolbar--tight > :is(#permissionModeMount, #gitStatusMount) { flex: none; }
+  .chat-toolbar--tight :is(.git-chip__branch, .git-head__branch) { display: none; }
+  .chat-toolbar--crowded > :is(.chat-toolbar__project, .chat-toolbar__image, #sessionHeaderToolbarMount) { display: none; }
+
+  /* A session in a side pane has no sidebar of its own. */
+  body.is-embedded .chat-toolbar > .chat-toolbar__menu { display: none; }
 
   @media (min-width: 768px) {
     .chat-toolbar > .chat-toolbar__menu { display: none; }
   }
 
   @media (max-width: 767px) {
-    .chat-toolbar {
-      gap: var(--space-1);
-      padding: var(--safe-top, 0px) calc(6px + var(--safe-right)) 0 calc(6px + var(--safe-left));
-    }
+    .chat-toolbar { padding: var(--safe-top, 0px) calc(6px + var(--safe-right)) 0 calc(6px + var(--safe-left)); }
+    .chat-toolbar > :is(.chat-toolbar__project, .chat-toolbar__image) { display: none; }
   }
 
   .session-title-btn.menu-trigger-btn:not(.an-btn) {
@@ -98,7 +104,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    max-width: 220px;
+    max-width: 100%;
     height: 26px;
     padding: 0 8px;
     font-size: 12px;
@@ -150,19 +156,11 @@
   /* Composer */
 
   .chat-command-prompt {
-    min-width: 20px;
-    height: 40px;
-    border: 1px solid var(--line);
-    border-radius: var(--corner-s);
-    background: var(--raised-2);
+    flex: none;
     color: var(--ink-muted);
     font-family: var(--font-code);
-    font-size: 0.85rem;
-    font-weight: 600;
-    line-height: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    font-size: 15px;
+    line-height: 23px;
     user-select: none;
   }
 
@@ -189,6 +187,8 @@
     background: var(--raised);
     box-shadow: var(--elev-1);
     padding: var(--space-3);
+    /* The banner of a goal fills its corners. */
+    overflow: clip;
   }
 
   @media (max-width: 767px) {
@@ -250,6 +250,11 @@
 
   .composer-settings__models { max-height: 40dvh; }
 
+  /* The name gives way before the effort. */
+  .composer-settings-chip__text { display: flex; white-space: nowrap; }
+  .composer-settings-chip__text > span { flex: none; }
+  .composer-settings-chip__text > :first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
   .composer-send {
     flex: none;
     display: grid;
@@ -286,6 +291,26 @@
 
   @media (prefers-reduced-motion: reduce) {
     .voice-button[data-hears] { animation: none; }
+  }
+
+  .dictation {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
+    padding-left: var(--space-1);
+  }
+
+  .dictation > fieldset { flex: 1; }
+
+  .dictation__time {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--ink);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
 
   /* Attached files */
@@ -387,13 +412,17 @@
   }
 
   .queued-tray .queued-icon { color: var(--ink-muted); }
-  .queued-tray .queued-label { flex: none; font-size: 12px; color: var(--ink-faint); }
+  .queued-tray .queued-label { flex: 0 1 auto; min-width: 0; }
+  .queued-tray .queued-actions { display: flex; flex: none; }
 
+  /* Phones: the message with its pencil and its cross, then its state with the two other actions. */
   @media (max-width: 767px) {
-    .queued-tray .an-queue__item { flex-wrap: wrap; }
+    .queued-tray { gap: var(--space-2); }
+    .queued-tray .an-queue__item { flex-wrap: wrap; gap: 0 var(--space-1); }
+    .queued-tray .queued-label { order: 1; margin-right: auto; }
+    .queued-tray .queued-actions { order: 1; }
+    .queued-tray [data-steering="true"] .queued-actions { display: none; }
   }
-
-  .queued-tray [data-steering="true"] .queued-label { color: var(--lantern-ink); }
 
   /* Everything above the composer */
 
@@ -495,7 +524,7 @@
   /* Status */
 
   .token-bar { flex: none; white-space: nowrap; }
-  .token-bar-note { color: var(--ink-faint); }
+  .token-bar-note { color: var(--ink-muted); }
 
   .thread-status {
     align-self: stretch;
@@ -529,7 +558,7 @@
 
   /* Cards of the app in the thread */
 
-  .thread-card { align-self: center; flex: none; width: min(100%, 520px); }
+  .thread-card { flex: none; width: 100%; max-width: 760px; }
   .thread-card__part { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
   .thread-card__title { margin: 0; color: var(--ink-muted); font-family: var(--font-display); font-size: 12px; font-weight: 600; }
 
@@ -549,7 +578,7 @@
 .queued-tray .queued-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 767px) {
-  .queued-tray .queued-text { flex-basis: calc(100% - 24px); }
+  .queued-tray .queued-text { flex-basis: calc(100% - 120px); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; }
 }
 
 /* Status */

@@ -48,6 +48,14 @@ test.describe("Chat keyboard shortcuts", () => {
 		await expect(keysOf("Copy the last reply")).toHaveText(onMac ? "⌥⇧C" : "Alt+Shift+C");
 		await expect(keysOf("Edit an earlier message (empty message box)")).toHaveText(onMac ? "escthenesc" : "EscthenEsc");
 		await expect(keysOf("Previous or next sent message (caret at the start or end)")).toHaveText("↑or↓");
+		// These two panes exist only where the host offers them.
+		await expect(dialog.getByText("Show or hide the emulators", { exact: true })).toHaveCount(0);
+		await page.keyboard.press("Escape");
+		await expect(dialog).toHaveCount(0);
+		await page.evaluate(() => window.__antre_modules.gon.set("previews", { emulators: true, desktop: true }));
+		await page.keyboard.press(`${MOD}+Slash`);
+		await expect(keysOf("Show or hide the emulators")).toHaveText(onMac ? "⌘⌥6" : "Ctrl+Alt+6");
+		await expect(keysOf("Show or hide the desktop")).toHaveText(onMac ? "⌘⌥7" : "Ctrl+Alt+7");
 		await page.keyboard.press("Escape");
 		await expect(dialog).toHaveCount(0);
 		expect(pageErrors).toEqual([]);

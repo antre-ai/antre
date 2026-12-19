@@ -3,21 +3,24 @@
 // Typing `@` followed by part of a path lists matching files and folders
 // (ending in `/`) of the session's project or worktree; picking one inserts
 // `@relative/path `. The server resolves those mentions and tells the agent
-// where each path is.
+// where each path is. In a chat without a project, `@` offers to choose one.
 
 import { signal } from "@preact/signals";
 import type { VNode } from "preact";
+import type { ComboboxOption } from "../../components/ui/Combobox";
 import { FieldOptions } from "../../components/ui/FieldOptions";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { projectLabel, selectProject, sessionProjectId } from "../../project-combo";
 import * as S from "../../state";
+import { projectStore } from "../../stores/project-store";
 import { sessionStore } from "../../stores/session-store";
 
 interface MentionState {
 	/** Index of the `@` in the composer text. */
 	start: number;
-	query: string;
-	files: string[];
+	/** Missing in a chat that has no project to take files from. */
+	files?: string[];
 }
 
 const mentionState = signal<MentionState | null>(null);
@@ -43,9 +46,11 @@ export function closeMentions(): void {
 
 function searchFiles(start: number, query: string): void {
 	const session = sessionStore.activeSession.value;
-	const projectId = session?.projectId;
+	const projectId = session?.projectId || sessionProjectId.value;
 	if (!projectId) {
 		closeMentions();
+		// What follows the `@` is then rather the name of somebody.
+		if (!query) mentionState.value = { start };
 		return;
 	}
 	if (searchTimer) clearTimeout(searchTimer);
@@ -58,8 +63,7 @@ function searchFiles(start: number, query: string): void {
 			limit: 12,
 		}).then((res) => {
 			if (generation !== searchGeneration) return;
-			const files = res?.ok ? res.payload?.files || [] : [];
-			mentionState.value = files.length ? { start, query, files } : null;
+			mentionState.value = res?.ok ? { start, files: res.payload?.files ?? [] } : null;
 		});
 	}, SEARCH_DEBOUNCE_MS);
 }
@@ -90,6 +94,24 @@ function insertMention(path: string): void {
 	input.dispatchEvent(new Event("input"));
 }
 
+/** The text keeps its `@`, which then lists the files of the project. */
+function chooseProject(id: string): void {
+	const start = mentionState.value?.start ?? 0;
+	selectProject(id);
+	searchFiles(start, "");
+}
+
+function fileOption(path: string): ComboboxOption {
+	const isFolder = path.endsWith("/");
+	const slash = path.lastIndexOf("/", isFolder ? path.length - 2 : path.length);
+	return {
+		value: path,
+		label: path.slice(slash + 1),
+		suffix: slash >= 0 ? path.slice(0, slash) : undefined,
+		icon: isFolder ? "folder" : "file",
+	};
+}
+
 interface FileMentionMenuProps {
 	field: HTMLElement;
 	/** The whole composer. */
@@ -99,24 +121,34 @@ interface FileMentionMenuProps {
 export function FileMentionMenu({ field, anchor }: FileMentionMenuProps): VNode | null {
 	const state = mentionState.value;
 	if (!state) return null;
+	const place = { "data-testid": "file-mentions", field, anchor, onClose: closeMentions };
+	if (state.files) {
+		return (
+			<FieldOptions
+				{...place}
+				label={t("chat:a11y.files")}
+				onPick={insertMention}
+				status={state.files.length > 0 ? undefined : t("chat:mentions.noFile")}
+				options={state.files.map(fileOption)}
+			/>
+		);
+	}
+	const projects = projectStore.projects.value;
+	const label = t("chat:mentions.chooseProject");
 	return (
 		<FieldOptions
-			data-testid="file-mentions"
-			field={field}
-			anchor={anchor}
-			label={t("chat:a11y.files")}
-			onPick={insertMention}
-			onClose={closeMentions}
-			options={state.files.map((path) => {
-				const isFolder = path.endsWith("/");
-				const slash = path.lastIndexOf("/", isFolder ? path.length - 2 : path.length);
-				return {
-					value: path,
-					label: path.slice(slash + 1),
-					suffix: slash >= 0 ? path.slice(0, slash) : undefined,
-					icon: isFolder ? "folder" : "file",
-				};
-			})}
+			{...place}
+			label={label}
+			// Enter sends the text, until an arrow has chosen a project.
+			preselect={false}
+			onPick={chooseProject}
+			status={projects.length > 0 ? undefined : t("chat:mentions.needsProject")}
+			options={projects.map((project) => ({
+				value: project.id,
+				label: projectLabel(project),
+				icon: "folder",
+				group: label,
+			}))}
 		/>
 	);
 }

@@ -1,7 +1,7 @@
 // ── Sandbox of the session, in the chat header ───────────────
 
 import type { VNode } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect } from "preact/hooks";
 import { ChipButton } from "../../../components/ui/Chip";
 import { MenuButton, type MenuItem, type MenuSpec, openContextMenu, openMenuState } from "../../../components/ui/Menu";
 import { t, useTranslation } from "../../../i18n";
@@ -32,21 +32,29 @@ function shortImage(tag: string): string {
 	return tag.length > 2 * HASH_LENGTH ? shorten(tag) : tag;
 }
 
-export function SandboxToggle(): VNode {
+interface SandboxChipProps {
+	/** Where there is no room for the text of the chip. */
+	iconOnly?: boolean;
+}
+
+export function SandboxToggle({ iconOnly }: SandboxChipProps): VNode {
 	const { t: chatT } = useTranslation("chat");
 	useEffect(refreshAvailableBackends, []);
 	const available = sandboxRuntimeAvailable();
 	const enabled = available && sandboxEnabled.value;
+	const state = enabled ? chatT("sandboxed") : chatT("sandboxDirect");
 	return (
 		<ChipButton
 			id="sandboxToggle"
-			icon="lock"
+			icon={enabled ? "lock" : "lock-open"}
+			iconOnly={iconOnly}
 			pressed={enabled}
-			title={chatT("sandboxToggleTooltip")}
+			label={chatT("sandboxState", { state })}
+			title={iconOnly ? undefined : chatT("sandboxToggleTooltip")}
 			disabledReason={available ? undefined : chatT("sandboxDisabledHint")}
 			onClick={() => void toggleSandbox()}
 		>
-			{enabled ? chatT("sandboxed") : chatT("sandboxDirect")}
+			{state}
 		</ChipButton>
 	);
 }
@@ -82,14 +90,39 @@ function sandboxMenu({ backends, images }: SandboxChoices): MenuSpec {
 	};
 }
 
-interface SandboxImagePickerProps {
-	/** Where there is no room for the name of the image. */
-	iconOnly?: boolean;
+let known: SandboxChoices = { backends: [], images: [] };
+
+/** Opens with what was known, then shows what there is now. */
+function sandboxMenuOf(button: HTMLElement): MenuSpec {
+	void fetchSandboxChoices().then((choices) => {
+		known = choices;
+		const open = openMenuState.value;
+		const menu = sandboxMenu(choices);
+		if (open?.returnFocus === button && open.label === menu.label) {
+			openContextMenu(menu, button, { returnFocus: button });
+		}
+	});
+	return sandboxMenu(known);
 }
 
-export function SandboxImagePicker({ iconOnly }: SandboxImagePickerProps): VNode {
+/** The same choice in the menu of the session, where the header has no room. */
+export function sandboxImageMenuItem(): MenuItem {
+	const available = sandboxRuntimeAvailable();
+	return {
+		id: "sandbox-image",
+		label: t("chat:sandboxImageTooltip"),
+		description: available ? shortImage(sandboxImage.value ?? DEFAULT_IMAGE) : t("chat:sandboxUnavailable"),
+		icon: "box",
+		disabled: !available,
+		onSelect: () => {
+			const button = document.activeElement as HTMLElement;
+			openContextMenu(sandboxMenuOf(button), button, { returnFocus: button });
+		},
+	};
+}
+
+export function SandboxImagePicker({ iconOnly }: SandboxChipProps): VNode {
 	const { t: chatT } = useTranslation("chat");
-	const known = useRef<SandboxChoices>({ backends: [], images: [] });
 	const name = chatT("sandboxImageTooltip");
 	if (!sandboxRuntimeAvailable()) {
 		return (
@@ -105,18 +138,6 @@ export function SandboxImagePicker({ iconOnly }: SandboxImagePickerProps): VNode
 		);
 	}
 
-	const openMenu = (): MenuSpec => {
-		const button = document.getElementById("sandboxImageBtn");
-		void fetchSandboxChoices().then((choices) => {
-			known.current = choices;
-			// The menu opens with what was known, then shows what there is now.
-			const open = openMenuState.value;
-			if (button && open && open.returnFocus === button) {
-				openContextMenu(sandboxMenu(choices), button, { returnFocus: button });
-			}
-		});
-		return sandboxMenu(known.current);
-	};
 	const image = sandboxImage.value ?? DEFAULT_IMAGE;
 	return (
 		<MenuButton
@@ -126,7 +147,7 @@ export function SandboxImagePicker({ iconOnly }: SandboxImagePickerProps): VNode
 			iconOnly={iconOnly}
 			label={`${name}: ${image}`}
 			title={`${name}: ${image}`}
-			getMenu={openMenu}
+			getMenu={() => sandboxMenuOf(document.getElementById("sandboxImageBtn") as HTMLElement)}
 		>
 			{shortImage(image)}
 		</MenuButton>

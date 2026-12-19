@@ -39,7 +39,7 @@ export function ShortcutsDialog(): VNode {
 			title={t("shortcuts.title")}
 		>
 			<KeyValue
-				items={SHORTCUTS.map((spec) => ({
+				items={SHORTCUTS.filter(({ offered }) => offered?.() ?? true).map((spec) => ({
 					label: t(`shortcuts.${spec.labelKey}`),
 					value: <ShortcutKeys spec={spec} />,
 				}))}

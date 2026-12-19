@@ -124,21 +124,19 @@ function controlAnswer(control: FormControl, value: FormValue | undefined): Cont
 	return { value: Number.isFinite(number) ? number : text };
 }
 
-/**
- * Answer content from filled controls. Empty optional fields are left out;
- * a required one that is empty is reported by name.
- */
+/** Answer content from filled controls. Empty optional fields are left out; `missing` has the required ones. */
 export function buildContent(
 	controls: FormControl[],
 	values: FormValues,
-): { content: Record<string, unknown> } | { missing: string } {
+): { content: Record<string, unknown>; missing: FormControl[] } {
 	const content: Record<string, unknown> = {};
+	const missing: FormControl[] = [];
 	for (const control of controls) {
 		const answer = controlAnswer(control, values[control.name]);
-		if ("missing" in answer) return { missing: control.label };
-		if ("value" in answer) content[control.name] = answer.value;
+		if ("missing" in answer) missing.push(control);
+		else if ("value" in answer) content[control.name] = answer.value;
 	}
-	return { content };
+	return { content, missing };
 }
 
 /** Parse the JSON fallback; null unless it is a JSON object. */

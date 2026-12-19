@@ -51,6 +51,46 @@ test.describe("@file mentions", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a mention that matches nothing says so, and Enter still sends", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const input = page.locator("#chatInput");
+		await input.fill("");
+		await input.pressSequentially("@no-such-file");
+		const menu = page.getByTestId("file-mentions");
+		await expect(menu.getByText("No file matches", { exact: true })).toBeVisible();
+		await page.keyboard.press("Enter");
+		await expect(input).toHaveValue("");
+		await expect(menu).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("without a project, @ offers to choose one and then lists its files", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "sessions.patch", { key: "main", projectId: "" });
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await expect(page.locator("#projectComboBtn")).toContainText("No project");
+		const input = page.locator("#chatInput");
+		await input.pressSequentially("look at @");
+		const projects = page.getByRole("listbox", { name: "Choose a project to mention its files", exact: true });
+		await expect(projects).toBeVisible();
+		// Nothing is highlighted: Enter would send the text.
+		await expect(input).not.toHaveAttribute("aria-activedescendant", /./);
+
+		await input.pressSequentially("bob");
+		await expect(projects).toHaveCount(0);
+		for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
+		await projects.getByRole("option", { name: "E2E mentions", exact: true }).click();
+		await expect(page.locator("#projectComboBtn")).toContainText("E2E mentions");
+		await input.pressSequentially("helpe");
+		const files = page.getByRole("listbox", { name: "Files", exact: true });
+		await expect(files.getByRole("option").first()).toContainText("helpers.js");
+		await page.keyboard.press("Enter");
+		await expect(input).toHaveValue("look at @helpers.js ");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("Escape closes the menu without changing the text", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const input = page.locator("#chatInput");

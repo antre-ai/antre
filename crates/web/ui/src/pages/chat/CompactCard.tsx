@@ -16,6 +16,7 @@ interface CompactCardData {
 	compactionTotalTokens?: number;
 	compactionInputTokens?: number;
 	compactionOutputTokens?: number;
+	/** Present, in English, unless the configuration asks not to repeat where this is set. */
 	settingsHint?: string;
 	fallbackReason?: string;
 	summaryModel?: string;
@@ -94,7 +95,7 @@ function CompactCard({ data }: { data: CompactCardData }): VNode {
 			</Facts>
 			{data.settingsHint ? (
 				<Facts title={t("common:actions.configure")}>
-					<Note>{data.settingsHint}</Note>
+					<Note>{chatT("page.compaction.settingsHint")}</Note>
 				</Facts>
 			) : null}
 		</ThreadCard>

@@ -3,6 +3,7 @@
 
 import { signal } from "@preact/signals";
 import { keyCombination } from "../../components/ui/keys";
+import * as gon from "../../gon";
 
 export { isMac } from "../../components/ui/keys";
 
@@ -14,6 +15,8 @@ export interface ShortcutSpec {
 	keys: string[];
 	/** How the keys go together; default: pressed at once. */
 	join?: "then" | "or";
+	/** For a thing that some machines do not offer. */
+	offered?: () => boolean;
 }
 
 /** Every shortcut, in the order the help dialog lists them. */
@@ -37,6 +40,18 @@ export const SHORTCUTS: ShortcutSpec[] = [
 	{ id: "pane-3", labelKey: "changesPane", keys: ["Mod", "Alt", "3"] },
 	{ id: "pane-4", labelKey: "browserPane", keys: ["Mod", "Alt", "4"] },
 	{ id: "pane-5", labelKey: "sideQuestionsPane", keys: ["Mod", "Alt", "5"] },
+	{
+		id: "pane-6",
+		labelKey: "emulatorsPane",
+		keys: ["Mod", "Alt", "6"],
+		offered: () => !!gon.get("previews")?.emulators,
+	},
+	{
+		id: "pane-7",
+		labelKey: "desktopPane",
+		keys: ["Mod", "Alt", "7"],
+		offered: () => !!gon.get("previews")?.desktop,
+	},
 	{ id: "pane-0", labelKey: "togglePanes", keys: ["Mod", "Alt", "0"] },
 	{ id: "pane-prev", labelKey: "prevPane", keys: ["Mod", "Alt", "["] },
 	{ id: "pane-next", labelKey: "nextPane", keys: ["Mod", "Alt", "]"] },

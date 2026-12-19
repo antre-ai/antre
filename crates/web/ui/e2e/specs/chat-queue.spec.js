@@ -358,6 +358,25 @@ test.describe("Queued messages", () => {
 		for (const name of ["Steer", "Stop and send", "Edit", "Remove from the queue"]) {
 			await expect(item.getByRole("button", { name, exact: true })).toBeInViewport();
 		}
+		// Two lines: the message with its pencil and its cross, then its state with the two other actions.
+		const middle = async (locator) => {
+			const { y, height } = await locator.boundingBox();
+			return y + height / 2;
+		};
+		const button = (name) => item.getByRole("button", { name, exact: true });
+		const [text, edit, remove, state, steer, send] = await Promise.all(
+			[
+				item.getByText("on a phone", { exact: true }),
+				button("Edit"),
+				button("Remove from the queue"),
+				item.getByText("Next", { exact: true }),
+				button("Steer"),
+				button("Stop and send"),
+			].map(middle),
+		);
+		for (const other of [edit, remove]) expect(Math.abs(other - text)).toBeLessThan(4);
+		for (const other of [steer, send]) expect(Math.abs(other - state)).toBeLessThan(4);
+		expect(state).toBeGreaterThan(text + 20);
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -74,7 +74,9 @@ test.describe("Claude Code plugin mods", () => {
 		await input.fill("/output-style");
 		await page.keyboard.press("Escape");
 		await page.keyboard.press("Enter");
-		await expect(page.getByText("e2e-plugin:E2E Terse [e2e-plugin:e2e-terse]", { exact: false })).toBeVisible();
+		const modes = page.locator("#messages").getByRole("list", { name: "Modes", exact: true });
+		await expect(modes.getByRole("button", { name: /^\d+\. e2e-plugin:E2E Terse$/ })).toBeVisible();
+		await expect(modes.getByText("e2e-plugin:e2e-terse", { exact: true })).toBeVisible();
 
 		await rpcPayload(page, "mods.uninstall", { id: MOD_ID });
 		expect(await modeIds(page)).not.toContain("e2e-plugin:e2e-terse");

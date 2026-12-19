@@ -1,5 +1,11 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	navigateAndWait,
+	offerMockModels,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 
 async function openChat(page) {
 	await navigateAndWait(page, "/chats/main");
@@ -33,6 +39,32 @@ test.describe("Composer settings on phones", () => {
 		await expect(sheet).toBeVisible();
 		await page.mouse.click(10, 10);
 		await expect(sheet).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a long model name is cut before the effort", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await openChat(page);
+		await waitForChatSessionReady(page);
+		await offerMockModels(page);
+		await page.evaluate(() => {
+			const { modelStore } = window.__antre_stores;
+			const [first, ...others] = modelStore.models.value;
+			modelStore.setAll([{ ...first, displayName: "A model whose name is far too long for a phone" }, ...others]);
+			modelStore.setReasoningEffort("high");
+		});
+		const chip = page.locator("#chatComposer").getByTitle("Message settings", { exact: true });
+		const effort = chip.getByText("· High", { exact: true });
+		await expect(effort).toBeVisible();
+		const [name, effortBox, chipBox] = await Promise.all(
+			[chip.getByText("A model whose name is far too long for a phone", { exact: true }), effort, chip].map((part) =>
+				part.boundingBox(),
+			),
+		);
+		expect(name.width).toBeGreaterThan(60);
+		expect(effortBox.x).toBeGreaterThanOrEqual(name.x + name.width - 1);
+		expect(effortBox.x + effortBox.width).toBeLessThanOrEqual(chipBox.x + chipBox.width);
 		expect(pageErrors).toEqual([]);
 	});
 

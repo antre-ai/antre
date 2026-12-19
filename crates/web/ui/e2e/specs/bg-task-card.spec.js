@@ -97,7 +97,7 @@ test.describe("Background command cards", () => {
 		await expect(card).toBeVisible();
 		await expect(card.getByText("Background command", { exact: true })).toBeVisible();
 		await expect(card.getByText("cargo test", { exact: true })).toBeVisible();
-		await expect(card.getByText("Exited 101", { exact: true })).toBeVisible();
+		await expect(card.getByText("Failed (code 101)", { exact: true })).toBeVisible();
 		await expect(card.getByText("12s", { exact: true })).toBeVisible();
 		await expect(card).toHaveAttribute("data-outcome", "failed");
 		await expect(page.locator("#messages .msg.user")).toHaveCount(0);
@@ -122,7 +122,7 @@ test.describe("Background command cards", () => {
 		});
 		const card = page.getByTestId("bg-task-card");
 		await expect(card).toHaveAttribute("data-outcome", "completed");
-		await expect(card.getByText("Exited 0", { exact: true })).toBeVisible();
+		await expect(card.getByText("Finished", { exact: true })).toBeVisible();
 		await expect(card.getByText("1m 5s", { exact: true })).toBeVisible();
 		await expect(card.getByText("It printed nothing.", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);

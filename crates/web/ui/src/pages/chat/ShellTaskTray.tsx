@@ -40,8 +40,11 @@ export function statusLabel(
 	task: Pick<ShellTask, "status"> & { exitCode?: number | null },
 	t: (key: string, options?: Record<string, unknown>) => string,
 ): string {
-	if (task.status === "exited") return t("shellTasks.status.exited", { code: task.exitCode ?? -1 });
-	return t(`shellTasks.status.${task.status}`);
+	if (task.status !== "exited") return t(`shellTasks.status.${task.status}`);
+	if (task.exitCode === 0) return t("shellTasks.status.exited");
+	return task.exitCode == null
+		? t("shellTasks.status.failed")
+		: t("shellTasks.status.exitedError", { code: task.exitCode });
 }
 
 interface OutputDialogProps {
@@ -84,6 +87,8 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 		const output = outputRef.current?.querySelector("pre");
 		if (output) output.scrollTop = output.scrollHeight;
 	}, [text]);
+	const ended = !!task && task.status !== "running";
+	const nothing = ended ? "shellTasks.emptyOutput" : task ? "shellTasks.noOutput" : "shellTasks.loading";
 	return (
 		<Dialog
 			open
@@ -93,13 +98,20 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 			size="lg"
 		>
 			{task ? (
-				<CodeBlock label={t("shellTasks.command")} text={task.command} showLabel wrap className="max-h-[30dvh]" />
+				// Three lines: the output is what one comes to read.
+				<CodeBlock
+					label={t("shellTasks.command")}
+					text={task.command}
+					showLabel
+					wrap
+					className="shrink-0 max-h-[106px] max-md:max-h-32"
+				/>
 			) : null}
 			{skipped > 0 ? <div className="text-xs text-ink-muted">{t("shellTasks.skipped")}</div> : null}
 			<div ref={outputRef}>
 				<CodeBlock
 					label={t("shellTasks.output")}
-					text={text || t(task ? "shellTasks.noOutput" : "shellTasks.loading")}
+					text={text || t(nothing)}
 					showLabel
 					wrap
 					copy={text !== ""}
@@ -168,14 +180,19 @@ export function ShellTaskTray() {
 	const active = tasks.filter((task) => task.status === "running");
 	const finished = tasks.filter((task) => task.status !== "running");
 	const running = active.length;
+	const failed = finished.filter((task) => shellStatusTone(task.status, task.exitCode) === "failed").length;
 	const row = (task: (typeof tasks)[number]) => <TaskRow key={task.id} task={task} onOpen={setOpenTask} />;
 	return (
 		<div className="task-tray" data-testid="shell-task-tray" data-running={running > 0}>
-			<TrayButton icon="terminal" running={running > 0} expanded={expanded} onToggle={() => setExpanded(!expanded)}>
-				{running > 0
-					? t("shellTasks.summaryRunning", { count: running })
-					: t("shellTasks.summary", { count: tasks.length })}
-			</TrayButton>
+			<TrayButton
+				icon="terminal"
+				texts="shellTasks"
+				running={running}
+				finished={finished.length}
+				failed={failed}
+				expanded={expanded}
+				onToggle={() => setExpanded(!expanded)}
+			/>
 			{expanded ? (
 				<div className="task-tray__list" data-testid="shell-task-list">
 					<List>{(running > 0 ? active : tasks).map(row)}</List>

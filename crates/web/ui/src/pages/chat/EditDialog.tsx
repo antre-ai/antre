@@ -37,7 +37,7 @@ function TurnList({ points, onPick }: TurnListProps) {
 				<ListRow
 					key={entry.index}
 					className="rewind-turn"
-					title={`“${preview(entry.text)}”`}
+					title={chatT("edit.quote", { text: preview(entry.text) })}
 					meta={filesChangedFrom(entry, points) ? chatT("edit.filesChangedSince") : chatT("edit.noFilesSince")}
 					onSelect={() => onPick(entry)}
 				/>
@@ -59,7 +59,7 @@ function RewindChoice({ point, hasFileChanges, mode, onMode, disabled, error }: 
 	const { t: chatT } = useTranslation("chat");
 	return (
 		<>
-			<blockquote className="rewind-quote">“{preview(point.text)}”</blockquote>
+			<blockquote className="rewind-quote">{chatT("edit.quote", { text: preview(point.text) })}</blockquote>
 			<Field label={chatT("edit.modeLabel")} hint={hasFileChanges ? undefined : chatT("edit.noFiles")}>
 				<ChoiceCards
 					layout="list"

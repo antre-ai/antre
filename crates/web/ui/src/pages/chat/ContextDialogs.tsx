@@ -111,6 +111,10 @@ const ROLE_TONES: Record<string, BadgeProps["tone"]> = {
 	assistant: "info",
 };
 
+function roleName(role: string): string {
+	return role in ROLE_TONES || role === "tool" ? t(`chat:fullContext.role.${role}`) : role;
+}
+
 function contentText(content: unknown): string {
 	if (content === undefined || content === null) return "";
 	return typeof content === "string" ? content : JSON.stringify(content, null, 2);
@@ -162,14 +166,14 @@ function Message({ message, index }: MessageProps): VNode {
 			label={
 				<>
 					<Badge size="sm" tone={ROLE_TONES[role] ?? "neutral"}>
-						{role}
+						{roleName(role)}
 					</Badge>
 					<span className="text-xs text-ink-muted">{`#${index}`}</span>
 					<span className="min-w-0 text-xs text-ink-muted">{messageDetail(message, text)}</span>
 				</>
 			}
 		>
-			{text ? <CodeBlock wrap label={`${role} #${index}`} text={text} /> : null}
+			{text ? <CodeBlock wrap label={`${roleName(role)} #${index}`} text={text} /> : null}
 			{(message.tool_calls ?? []).map((call, position) => (
 				<ToolCall key={call.id ?? position} call={call} />
 			))}

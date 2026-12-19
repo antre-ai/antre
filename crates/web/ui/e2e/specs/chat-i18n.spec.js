@@ -185,7 +185,10 @@ test.describe("Chat strings follow the locale", () => {
 	test("queue tray and edit dialog in French", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await setLocale(page, "fr");
-		await mockRpcs(page, { "sessions.rewind_points": { points: [] }, "chat.send": { queued: true } });
+		const points = [
+			{ index: 0, text: "première question", hasAttachments: false, runIds: ["r1"], filesChanged: false },
+		];
+		await mockRpcs(page, { "sessions.rewind_points": { points }, "chat.send": { queued: true } });
 		// Both presses in one task so they stay inside the double-press window.
 		await page.locator("#chatInput").evaluate((input) => {
 			for (let i = 0; i < 2; i++) {
@@ -194,6 +197,7 @@ test.describe("Chat strings follow the locale", () => {
 		});
 		const dialog = page.getByRole("dialog", { name: "Modifier un message précédent", exact: true });
 		await expect(dialog).toBeVisible();
+		await expect(dialog.getByRole("button", { name: "«\u00a0première question\u00a0»", exact: true })).toBeVisible();
 		await expect(dialog.getByRole("button", { name: "Annuler", exact: true })).toBeVisible();
 		await dialog.getByRole("button", { name: "Annuler", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
@@ -201,12 +205,36 @@ test.describe("Chat strings follow the locale", () => {
 		await page.locator("#chatInput").press("Enter");
 		const queued = page.locator("#queuedMessages [data-queued-seq]");
 		await expect(queued.locator(".queued-label")).toHaveText("Suivant");
-		await expect(queued.getByRole("button", { name: "Orienter", exact: true })).toBeVisible();
+		await expect(queued.getByRole("button", { name: "Transmettre", exact: true })).toBeVisible();
 		await expect(queued.getByRole("button", { name: "Arrêter et envoyer", exact: true })).toBeVisible();
 		await expect(queued.getByRole("button", { name: "Retirer de la file", exact: true })).toBeVisible();
 		await page.locator("#chatInput").fill("encore un");
 		await expect(page.getByRole("group", { name: "Envoyer pendant la réponse", exact: true })).toHaveCount(0);
 
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the full context names who speaks in French", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await setLocale(page, "fr");
+		await mockRpcs(page, {
+			"chat.full_context": {
+				messages: [
+					{ role: "system", content: "Réponds en une phrase." },
+					{ role: "user", content: "Bonjour" },
+					{ role: "assistant", content: "Bonjour !" },
+				],
+				messageCount: 3,
+				totalChars: 38,
+			},
+		});
+		await page.getByRole("button", { name: "Actions de la session", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Contexte LLM complet", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Contexte LLM complet", exact: true });
+		for (const role of ["système", "utilisateur", "assistant"]) {
+			await expect(dialog.getByText(role, { exact: true }).first()).toBeVisible();
+		}
+		await expect(dialog.getByText("system", { exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

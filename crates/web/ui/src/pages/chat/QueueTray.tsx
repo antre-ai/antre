@@ -1,6 +1,7 @@
 // ── Queued messages tray ────────────────────────────────────
 
 import { useState } from "preact/hooks";
+import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
@@ -29,6 +30,7 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 				: first
 					? t("queue.next")
 					: t("queue.queued");
+	const isStuck = !entry.steering && (entry.reason === "recovering" || entry.reason === "quota_wait");
 	const locked = busy || !!entry.steering;
 	return (
 		<div
@@ -40,25 +42,29 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 		>
 			<Icon name="clock" className="queued-icon" />
 			<div className="queued-text an-grow">{entry.text}</div>
-			<span className="queued-label">{label}</span>
-			<Button
-				variant="ghost"
-				size="sm"
-				disabled={locked}
-				title={first ? `${t("queue.steerTitle")} (${shortcutText("steerQueued")})` : t("queue.steerTitle")}
-				onClick={() => void act(() => applyQueueMode(entry, "steer"), t("queue.steerFailed"))}
-			>
-				{t("queue.steer")}
-			</Button>
-			<Button
-				variant="ghost"
-				size="sm"
-				disabled={locked}
-				title={first ? `${t("queue.sendNowTitle")} (${shortcutText("sendQueuedNow")})` : t("queue.sendNowTitle")}
-				onClick={() => void act(() => applyQueueMode(entry, "now"), t("queue.sendNowFailed"))}
-			>
-				{t("queue.sendNow")}
-			</Button>
+			<Badge size="sm" tone={entry.steering ? "agent" : isStuck ? "warn" : "neutral"} className="queued-label">
+				{label}
+			</Badge>
+			<div className="queued-actions">
+				<Button
+					variant="ghost"
+					size="sm"
+					disabled={locked}
+					title={first ? `${t("queue.steerTitle")} (${shortcutText("steerQueued")})` : t("queue.steerTitle")}
+					onClick={() => void act(() => applyQueueMode(entry, "steer"), t("queue.steerFailed"))}
+				>
+					{t("queue.steer")}
+				</Button>
+				<Button
+					variant="ghost"
+					size="sm"
+					disabled={locked}
+					title={first ? `${t("queue.sendNowTitle")} (${shortcutText("sendQueuedNow")})` : t("queue.sendNowTitle")}
+					onClick={() => void act(() => applyQueueMode(entry, "now"), t("queue.sendNowFailed"))}
+				>
+					{t("queue.sendNow")}
+				</Button>
+			</div>
 			<IconButton
 				icon="edit"
 				label={t("queue.edit")}

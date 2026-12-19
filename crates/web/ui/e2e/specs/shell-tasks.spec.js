@@ -111,7 +111,7 @@ test.describe("Background commands", () => {
 		const output = dialog.getByTestId("shell-task-output");
 		await expect(output).toContainText("Compiling antre v0.1");
 		await expect(output).toContainText("Finished release");
-		await expect(dialog.getByText("Exited 0", { exact: true })).toBeVisible();
+		await expect(dialog.getByText("Finished", { exact: true })).toBeVisible();
 		expect((await rpcCalls(page, "shell_tasks.output")).map((params) => params.since)).toEqual([0, 20]);
 		await dialog.getByRole("button", { name: "Close", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
@@ -155,10 +155,11 @@ test.describe("Background commands", () => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await emitTaskUpdate(page, task({ id: "sh-e2e0002", status: "exited", exitCode: 101, command: "cargo test" }));
-		await page.getByRole("button", { name: "1 finished background command", exact: true }).click();
+		await page.getByRole("button", { name: "1 background command failed", exact: true }).click();
 		const row = page.locator('[data-task-id="sh-e2e0002"]');
-		await expect(row.getByText("Exited 101", { exact: true })).toBeVisible();
-		const colors = await row.getByText("Exited 101", { exact: true }).evaluate((label) => {
+		const state = row.getByText("Failed (code 101)", { exact: true });
+		await expect(state).toBeVisible();
+		const colors = await state.evaluate((label) => {
 			const probe = document.createElement("span");
 			probe.style.color = "var(--state-error)";
 			label.append(probe);
@@ -167,6 +168,31 @@ test.describe("Background commands", () => {
 			return found;
 		});
 		expect(colors.label).toBe(colors.error);
+
+		await emitTaskUpdate(page, task({ id: "sh-e2e0004", status: "exited", exitCode: 0, command: "npm test" }));
+		await expect(
+			page.getByRole("button", { name: "2 finished background commands · 1 failed", exact: true }),
+		).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a command that ended without a word says so, and a long one leaves room for its output", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const command = `python3 run.py ${"--include src/generated/module ".repeat(60)}`.trim();
+		const ended = task({ status: "exited", exitCode: 0, finishedAt: 1_780_000_060_000, command });
+		await mockRpcs(page, { "shell_tasks.output": { task: ended, output: "", next: 0, skipped: 0 } });
+		await emitTaskUpdate(page, ended);
+		await page.getByRole("button", { name: "1 finished background command", exact: true }).click();
+		await page.getByRole("button", { name: "Output", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
+		await expect(dialog.getByTestId("shell-task-output").getByText("No output.", { exact: true })).toBeVisible();
+		const [commandBox, outputBox] = await Promise.all([
+			dialog.getByRole("group", { name: "Command", exact: true }).boundingBox(),
+			dialog.getByTestId("shell-task-output").boundingBox(),
+		]);
+		expect(commandBox.height).toBeLessThan(130);
+		expect(outputBox.y).toBeGreaterThanOrEqual(commandBox.y + commandBox.height);
 		expect(pageErrors).toEqual([]);
 	});
 

@@ -69,7 +69,7 @@ export function ComposerSettings(): VNode {
 	const open = modelPickerOpen.value && isPhone();
 	const model = modelStore.selectedModel.value;
 	const effort = canChooseEffort() ? modelStore.reasoningEffort.value : "";
-	const parts = [currentChoice(t).text, sessionAccountName(), effort ? effortLabel(effort) : ""];
+	const name = [currentChoice(t).text, sessionAccountName()].filter(Boolean).join(" · ");
 	const fast = !!model?.supportsFastMode && fastModeEnabled.value;
 	return (
 		<>
@@ -84,7 +84,10 @@ export function ComposerSettings(): VNode {
 					modelPickerOpen.value = true;
 				}}
 			>
-				{parts.filter(Boolean).join(" · ")}
+				<span className="composer-settings-chip__text">
+					<span>{name}</span>
+					{effort ? <span>{`\u00a0· ${effortLabel(effort)}`}</span> : null}
+				</span>
 				{fast ? <span className="sr-only"> · {t("fastMode.label")}</span> : null}
 			</ChipButton>
 			{open ? <SettingsSheet /> : null}

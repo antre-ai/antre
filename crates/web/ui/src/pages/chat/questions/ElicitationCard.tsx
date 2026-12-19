@@ -1,6 +1,6 @@
 // ── MCP elicitation form card ───────────────────────────────
 
-import { useMemo, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { Checkbox, RadioGroup } from "../../../components/ui/Checkbox";
@@ -26,6 +26,7 @@ import {
 interface FieldProps {
 	control: FormControl;
 	value: FormValue;
+	error?: string;
 	disabled: boolean;
 	onChange: (value: FormValue) => void;
 }
@@ -44,13 +45,14 @@ function inputType(control: FormControl): InputType {
 	}
 }
 
-function FieldControl({ control, value, disabled, onChange }: FieldProps) {
+function FieldControl({ control, value, error, disabled, onChange }: FieldProps) {
 	const { label, description: hint } = control;
 	const hintId = useUniqueId();
 	if (control.kind === "boolean") {
 		return <Checkbox {...{ label, hint, disabled, onChange }} checked={value === true} />;
 	}
 	if (control.kind === "choice") {
+		const note = error ?? hint;
 		return (
 			<div className="flex flex-col gap-1">
 				<RadioGroup
@@ -58,11 +60,12 @@ function FieldControl({ control, value, disabled, onChange }: FieldProps) {
 					inline
 					value={typeof value === "string" ? value : ""}
 					options={control.choices}
-					aria-describedby={hint ? hintId : undefined}
+					aria-invalid={error ? true : undefined}
+					aria-describedby={note ? hintId : undefined}
 				/>
-				{hint ? (
-					<p id={hintId} className="m-0 text-xs text-ink-muted">
-						{hint}
+				{note ? (
+					<p id={hintId} className={`m-0 text-xs ${error ? "text-state-error" : "text-ink-muted"}`}>
+						{note}
 					</p>
 				) : null}
 			</div>
@@ -88,7 +91,7 @@ function FieldControl({ control, value, disabled, onChange }: FieldProps) {
 	}
 	return (
 		<TextField
-			{...{ label, hint, disabled }}
+			{...{ label, hint, error, disabled }}
 			type={inputType(control)}
 			step={control.kind === "integer" ? 1 : "any"}
 			value={typeof value === "string" ? value : ""}
@@ -97,6 +100,9 @@ function FieldControl({ control, value, disabled, onChange }: FieldProps) {
 		/>
 	);
 }
+
+const JSON_ANSWER = "";
+const FIRST_WRONG = ':is(input, textarea)[aria-invalid="true"], fieldset[aria-invalid="true"] input';
 
 interface ElicitationCardProps {
 	pending: PendingQuestion;
@@ -110,8 +116,19 @@ export function ElicitationCard({ pending, question, expired, countdown }: Elici
 	const controls = useMemo(() => formControls(question.schema), [question.schema]);
 	const [values, setValues] = useState<FormValues>(() => (controls ? initialValues(question.schema, controls) : {}));
 	const [json, setJson] = useState(() => initialJson(question.schema));
-	const [localError, setLocalError] = useState<string | null>(null);
+	/** By name of control, or under `JSON_ANSWER`. */
+	const [errors, setErrors] = useState<Record<string, string>>({});
+	const [refusals, setRefusals] = useState(0);
+	const form = useRef<HTMLFormElement>(null);
 	const disabled = pending.submitting || expired;
+
+	const refuse = (found: Record<string, string>): void => {
+		setErrors(found);
+		setRefusals((count) => count + 1);
+	};
+	useLayoutEffect(() => {
+		if (refusals > 0) form.current?.querySelector<HTMLElement>(FIRST_WRONG)?.focus();
+	}, [refusals]);
 
 	const submit = (e: Event) => {
 		e.preventDefault();
@@ -119,20 +136,22 @@ export function ElicitationCard({ pending, question, expired, countdown }: Elici
 		if (!controls) {
 			const content = parseJsonContent(json);
 			if (!content) {
-				setLocalError(t("questions.jsonInvalid"));
+				refuse({ [JSON_ANSWER]: t("questions.jsonInvalid") });
 				return;
 			}
-			setLocalError(null);
+			setErrors({});
 			void answerQuestion(question.id, { type: "form", content });
 			return;
 		}
-		const built = buildContent(controls, values);
-		if ("missing" in built) {
-			setLocalError(t("questions.missingField", { field: built.missing }));
+		const { content, missing } = buildContent(controls, values);
+		if (missing.length > 0) {
+			refuse(
+				Object.fromEntries(missing.map(({ name, label }) => [name, t("questions.missingField", { field: label })])),
+			);
 			return;
 		}
-		setLocalError(null);
-		void answerQuestion(question.id, { type: "form", content: built.content });
+		setErrors({});
+		void answerQuestion(question.id, { type: "form", content });
 	};
 	const onKeyDown = (e: KeyboardEvent) => {
 		if (e.key !== "Escape" || disabled) return;
@@ -142,7 +161,7 @@ export function ElicitationCard({ pending, question, expired, countdown }: Elici
 	};
 
 	return (
-		<form onSubmit={submit} onKeyDown={onKeyDown} noValidate={true}>
+		<form ref={form} onSubmit={submit} onKeyDown={onKeyDown} noValidate={true}>
 			<Card
 				active
 				title={t("questions.fromServer", { server: question.server })}
@@ -174,8 +193,12 @@ export function ElicitationCard({ pending, question, expired, countdown }: Elici
 							key={control.name}
 							control={control}
 							value={values[control.name]}
+							error={errors[control.name]}
 							disabled={disabled}
-							onChange={(value) => setValues({ ...values, [control.name]: value })}
+							onChange={(value) => {
+								setValues({ ...values, [control.name]: value });
+								setErrors(({ [control.name]: _fixed, ...others }) => others);
+							}}
 						/>
 					))
 				) : (
@@ -184,11 +207,15 @@ export function ElicitationCard({ pending, question, expired, countdown }: Elici
 						mono
 						rows={4}
 						value={json}
+						error={errors[JSON_ANSWER]}
 						disabled={disabled}
-						onInput={setJson}
+						onInput={(text) => {
+							setJson(text);
+							setErrors({});
+						}}
 					/>
 				)}
-				{localError || pending.error ? <FormMessage error={localError || pending.error} /> : null}
+				{pending.error ? <FormMessage error={pending.error} /> : null}
 			</Card>
 		</form>
 	);

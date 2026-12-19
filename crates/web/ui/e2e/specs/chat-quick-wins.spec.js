@@ -246,8 +246,11 @@ test.describe("Chat quick wins", () => {
 		await input.fill("/output-style");
 		await page.keyboard.press("Escape");
 		await page.keyboard.press("Enter");
-		await expect(page.getByText("Explanatory [explanatory]", { exact: false })).toBeVisible();
-		await expect(page.getByText("Learning [learning]", { exact: false })).toBeVisible();
+		const modes = page.locator("#messages").getByRole("list", { name: "Modes", exact: true });
+		await expect(modes.getByRole("button", { name: /^\d+\. Explanatory$/ })).toBeVisible();
+		await expect(modes.getByText("explanatory", { exact: true })).toBeVisible();
+		await expect(modes.getByRole("button", { name: /^\d+\. Learning$/ })).toBeVisible();
+		await expect(modes.getByText("learning", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

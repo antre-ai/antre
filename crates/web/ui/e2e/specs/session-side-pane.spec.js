@@ -25,6 +25,10 @@ test.describe("Session beside the chat", () => {
 		await expect(embedded.locator("#chatInput")).toBeVisible();
 		await expect(embedded.locator("#sessionsPanel")).toBeHidden();
 		await expect(embedded.locator("#sideDockMount")).toBeHidden();
+		// Even where the pane is as narrow as a phone, there is no sidebar to open.
+		await page.setViewportSize({ width: 1000, height: 800 });
+		await expect(embedded.locator("#chatMenuBtn")).toHaveCount(1);
+		await expect(embedded.locator("#chatMenuBtn")).toBeHidden();
 
 		const dockBox = await dock.boundingBox();
 		const mainBox = await page.locator("#pageContent").boundingBox();

@@ -178,14 +178,19 @@ export function DelegationTray() {
 	const active = tasks.filter((task) => task.status === "running");
 	const finished = tasks.filter((task) => task.status !== "running");
 	const running = active.length;
+	const failed = finished.filter((task) => task.status === "failed").length;
 	const row = (task: (typeof tasks)[number]) => <TaskRow key={task.task_id} task={task} onOpen={setOpenTask} />;
 	return (
 		<div className="task-tray" data-testid="delegation-tray" data-running={running > 0}>
-			<TrayButton icon="agent" running={running > 0} expanded={expanded} onToggle={() => setExpanded(!expanded)}>
-				{running > 0
-					? t("delegation.summaryRunning", { count: running })
-					: t("delegation.summary", { count: tasks.length })}
-			</TrayButton>
+			<TrayButton
+				icon="agent"
+				texts="delegation"
+				running={running}
+				finished={finished.length}
+				failed={failed}
+				expanded={expanded}
+				onToggle={() => setExpanded(!expanded)}
+			/>
 			{expanded ? (
 				<div className="task-tray__list" data-testid="delegation-list">
 					<List>{(running > 0 ? active : tasks).map(row)}</List>

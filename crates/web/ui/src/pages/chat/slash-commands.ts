@@ -2,12 +2,12 @@
 
 import { chatAddMsg, updateCommandInputUI } from "../../chat-ui";
 import { isTouch } from "../../components/ui/viewport";
-import { formatCompact, formatNumber } from "../../format";
 import { COMPACT_TIMEOUT_MS, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
 import { modeText } from "../agents/built-in-text";
+import { addInsightsCard, addModesCard, addRollbackCard, type Insights, type RollbackTurn } from "./CommandCards";
 import { addContextCard, type ContextData } from "./ContextCard";
 import { runGoalCommand } from "./goal";
 import { runLoopCommand } from "./loop";
@@ -66,20 +66,6 @@ interface ModePayload {
 	configuredName: string;
 	description: string;
 	prompt: string;
-}
-
-interface InsightsApiResponse {
-	days: number;
-	completions: number;
-	input_tokens: number;
-	output_tokens: number;
-	total_tokens: number;
-	errors: number;
-	tool_executions: number;
-	tool_errors: number;
-	by_provider: Record<string, { input_tokens: number; output_tokens: number; completions: number }>;
-	data_points: number;
-	span_hours: number;
 }
 
 interface ModesListPayload {
@@ -277,16 +263,6 @@ function parseModesListPayload(value: unknown): ModesListPayload {
 	return { modes: value.modes.map(parseMode).filter((mode): mode is ModePayload => mode !== null) };
 }
 
-function formatModeList(modes: ModePayload[]): string {
-	if (modes.length === 0) return t("agents:page.noModes");
-	const lines = modes.map((mode, index) => {
-		const description = mode.description ? ` - ${mode.description}` : "";
-		return `${index + 1}. ${mode.name} [${mode.id}]${description}`;
-	});
-	lines.push("", t("chat:slash.modeHelp"));
-	return lines.join("\n");
-}
-
 function findMode(modes: ModePayload[], args: string): ModePayload | null {
 	const normalized = args.trim().toLowerCase();
 	const number = Number.parseInt(normalized, 10);
@@ -297,6 +273,17 @@ function findMode(modes: ModePayload[], args: string): ModePayload | null {
 		modes.find((mode) => [mode.id, mode.name, mode.configuredName].some((name) => name.toLowerCase() === normalized)) ||
 		null
 	);
+}
+
+function setMode({ id, name }: ModePayload): void {
+	sendRpc("modes.set_session", { session_key: S.activeSessionKey, mode_id: id }).then((res) => {
+		if (!res?.ok) {
+			chatAddMsg("error", res?.error?.message || t("chat:slash.setModeFailed"));
+			return;
+		}
+		fetchSessions();
+		chatAddMsg("system", t("chat:slash.modeSet", { name }), true);
+	});
 }
 
 function handleModeCommand(cmdArgs: string): void {
@@ -310,7 +297,8 @@ function handleModeCommand(cmdArgs: string): void {
 		}
 		const modes = parseModesListPayload(listRes.payload).modes;
 		if (!args) {
-			chatAddMsg("system", formatModeList(modes), true)?.classList.add("flex-col!", "items-start!");
+			if (modes.length > 0) addModesCard(modes, setMode);
+			else chatAddMsg("system", t("agents:page.noModes"));
 			return;
 		}
 		const normalized = args.toLowerCase();
@@ -330,51 +318,8 @@ function handleModeCommand(cmdArgs: string): void {
 			chatAddMsg("error", t("chat:slash.unknownMode", { mode: args }));
 			return;
 		}
-		sendRpc("modes.set_session", { session_key: S.activeSessionKey, mode_id: selected.id }).then((setRes) => {
-			if (!setRes?.ok) {
-				chatAddMsg("error", setRes?.error?.message || t("chat:slash.setModeFailed"));
-				return;
-			}
-			fetchSessions();
-			chatAddMsg("system", t("chat:slash.modeSet", { name: selected.name }), true);
-		});
+		setMode(selected);
 	});
-}
-
-interface RollbackTurn {
-	runId: string;
-	createdAt: number;
-	paths: string[];
-	checkpointCount: number;
-}
-
-function formatAge(epochSecs: number): string {
-	const secs = Math.max(0, Math.round(Date.now() / 1000 - epochSecs));
-	if (secs < 60) return t("chat:slash.agoS", { count: secs });
-	if (secs < 3600) return t("chat:slash.agoM", { count: Math.floor(secs / 60) });
-	if (secs < 86400) return t("chat:slash.agoH", { count: Math.floor(secs / 3600) });
-	return t("chat:slash.agoD", { count: Math.floor(secs / 86400) });
-}
-
-function basename(path: string): string {
-	return path.split("/").pop() || path;
-}
-
-export function formatRollbackTurns(turns: RollbackTurn[]): string {
-	if (turns.length === 0) return t("chat:slash.noCheckpoints");
-	const lines = [t("chat:slash.recentTurns"), ""];
-	turns.forEach((turn, index) => {
-		const names = turn.paths.map(basename);
-		const preview =
-			names.length <= 3
-				? names.join(", ")
-				: t("chat:slash.moreFiles", { names: names.slice(0, 2).join(", "), count: names.length - 2 });
-		lines.push(
-			`${index + 1}. ${formatAge(turn.createdAt)} \u2014 ${t("chat:slash.fileCount", { count: turn.paths.length })} (${preview})`,
-		);
-	});
-	lines.push("", t("chat:slash.rollbackHelp"));
-	return lines.join("\n");
 }
 
 function handleRollbackCommand(cmdArgs: string): void {
@@ -388,7 +333,9 @@ function handleRollbackCommand(cmdArgs: string): void {
 					chatAddMsg("error", res?.error?.message || t("chat:slash.checkpointsFailed"));
 					return;
 				}
-				chatAddMsg("system", formatRollbackTurns(res.payload?.turns || []), true);
+				const turns = res.payload?.turns ?? [];
+				if (turns.length > 0) addRollbackCard(turns);
+				else chatAddMsg("system", t("chat:slash.noCheckpoints"));
 			},
 		);
 		return;
@@ -490,38 +437,9 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 		const placeholder = chatAddMsg("busy", t("chat:slash.loadingInsights", { count: days }));
 		fetch(`/api/metrics/insights?days=${days}`)
 			.then((resp) => (resp.ok ? resp.json() : Promise.reject(new Error(`HTTP ${resp.status}`))))
-			.then((data: InsightsApiResponse) => {
+			.then((data: Insights) => {
 				removeNode(placeholder);
-				const lines: string[] = [];
-				lines.push(`${t("chat:slash.insightsTitle", { count: data.days })}\n`);
-				lines.push(`| ${t("chat:slash.metric")} | ${t("chat:slash.value")} |`);
-				lines.push("|--------|-------|");
-				lines.push(`| ${t("chat:slash.completions")} | ${formatCompact(data.completions)} |`);
-				lines.push(`| ${t("chat:slash.totalTokens")} | ${formatCompact(data.total_tokens)} |`);
-				lines.push(`| ${t("chat:slash.inputTokens")} | ${formatCompact(data.input_tokens)} |`);
-				lines.push(`| ${t("chat:slash.outputTokens")} | ${formatCompact(data.output_tokens)} |`);
-				lines.push(`| ${t("chat:slash.llmErrors")} | ${formatCompact(data.errors)} |`);
-				lines.push(`| ${t("chat:slash.toolExecutions")} | ${formatCompact(data.tool_executions)} |`);
-				if (data.span_hours > 0) {
-					lines.push(`| ${t("chat:slash.perHour")} | ${formatNumber(data.completions / data.span_hours)} |`);
-				}
-				if (data.by_provider && Object.keys(data.by_provider).length > 0) {
-					lines.push(`\n${t("chat:slash.byProvider")}\n`);
-					lines.push(`| ${t("chat:slash.provider")} | ${t("chat:slash.completionsCol")} | ${t("chat:slash.tokens")} |`);
-					lines.push("|----------|-------------|--------|");
-					const sorted = Object.entries(data.by_provider).sort(
-						(a, b) => b[1].input_tokens + b[1].output_tokens - (a[1].input_tokens + a[1].output_tokens),
-					);
-					for (const [name, stats] of sorted) {
-						lines.push(
-							`| ${name} | ${formatCompact(stats.completions)} | ${formatCompact(stats.input_tokens + stats.output_tokens)} |`,
-						);
-					}
-				}
-				lines.push(
-					`\n*${t("chat:slash.dataPoints", { points: formatCompact(data.data_points), hours: formatNumber(data.span_hours) })}*`,
-				);
-				chatAddMsg("system", lines.join("\n"), true);
+				addInsightsCard(data);
 			})
 			.catch((err: Error) => chatAddMsg("error", t("chat:slash.insightsFailed", { error: err.message })));
 	},
@@ -543,7 +461,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 			if (res.ok && res.payload) {
 				const text = typeof res.payload === "string" ? res.payload : (res.payload as UnknownRecord).text;
 				chatAddMsg("system", String(text || t("chat:slash.done")));
-			} else chatAddMsg("error", res.error?.message || "/fast failed");
+			} else chatAddMsg("error", res.error?.message || t("chat:slash.fastFailed"));
 		});
 	},
 

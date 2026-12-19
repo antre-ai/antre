@@ -58,7 +58,7 @@ test.describe("Background tasks", () => {
 		await expect(row.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
 
 		await emitTaskUpdate(page, task({ status: "failed", error: "interrupted by a restart" }));
-		await expect(page.getByRole("button", { name: "1 finished background task", exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "1 background task failed", exact: true })).toBeVisible();
 		await expect(row.getByText("Failed", { exact: true })).toBeVisible();
 		await expect(row.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
 		await expect(row.getByRole("button", { name: "Run again", exact: true })).toBeVisible();

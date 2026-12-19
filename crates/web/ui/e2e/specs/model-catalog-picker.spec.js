@@ -81,14 +81,15 @@ test.describe("model picker catalog details", () => {
 
 		const glm = items.filter({ hasText: "GLM 4.6 Air" });
 		await expect(glm.getByText("glm-4.6-air-0925", { exact: true })).toBeVisible();
-		await expect(glm.getByTitle("context window unknown", { exact: true })).toHaveText("?");
+		// Its context size is not known: nothing stands in its place.
+		await expect(glm).toHaveText("GLM 4.6 Airglm-4.6-air-0925");
 
 		const opus = items.filter({ hasText: "Claude Opus 5.5" });
 		await expect(opus.getByText("1M", { exact: true })).toBeVisible();
 
 		const mini = items.filter({ hasText: "GPT-5 Mini" });
 		await expect(mini.getByText("400K", { exact: true })).toBeVisible();
-		await expect(mini.getByTitle("retires 2026-12-11", { exact: true })).toHaveText("deprecated");
+		await expect(mini.getByTitle("retires Dec 11, 2026", { exact: true })).toHaveText("deprecated");
 
 		// A name equal to the wire id is not repeated on a second line.
 		const plain = items.filter({ hasText: "plain" });

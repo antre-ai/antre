@@ -97,9 +97,10 @@ test.describe("Texts of the server in the language of the app", () => {
 		};
 
 		await send("/mode");
-		await expect(
-			page.locator("#messages .msg.system").filter({ hasText: "Concis [concise] - Réponses brèves et directes" }),
-		).toBeVisible();
+		const modes = page.locator("#messages").getByRole("list", { name: "Modes", exact: true });
+		const concise = modes.getByRole("listitem").filter({ has: page.getByText("concise", { exact: true }) });
+		await expect(concise.getByRole("button", { name: /^\d+\. Concis$/ })).toBeVisible();
+		await expect(concise).toContainText("Réponses brèves et directes");
 		await send("/mode concis");
 		await expect(page.locator("#messages .msg.system").last()).toContainText("Concis");
 		await send("/mode Technical");

@@ -1,5 +1,12 @@
+const path = require("node:path");
 const { expect, test } = require("../base-test");
-const { expectNoPageHorizontalOverflow, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	expectNoPageHorizontalOverflow,
+	expectRpcOk,
+	navigateAndWait,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 
 /**
  * Wait for the chat session to finish loading so injected DOM elements
@@ -62,6 +69,31 @@ async function getHorizontalOverflow(page) {
 			viewportWidth: window.innerWidth,
 		};
 	});
+}
+
+/** The parts of the chat header follow each other inside it, and the name of the session can be read. */
+async function expectHeaderInOrder(page) {
+	await expect(async () => {
+		const { bar, parts, name } = await page.evaluate(() => {
+			const toolbar = document.querySelector(".chat-toolbar");
+			const edges = (element) => {
+				const { left, right, width } = element.getBoundingClientRect();
+				return { id: element.id || element.className, left, right, width };
+			};
+			const controls = [...toolbar.querySelectorAll("button")].filter((button) => button.checkVisibility());
+			return {
+				bar: edges(toolbar),
+				parts: controls.map(edges).filter((part) => part.width > 0),
+				name: edges(document.querySelector("#sessionNameMount")),
+			};
+		});
+		for (const [index, part] of parts.entries()) {
+			const before = parts[index - 1]?.right ?? bar.left;
+			expect(part.left, `${part.id} at ${bar.width}px`).toBeGreaterThanOrEqual(before - 0.5);
+		}
+		expect(parts.at(-1).right).toBeLessThanOrEqual(bar.right + 0.5);
+		expect(name.width).toBeGreaterThan(40);
+	}).toPass({ timeout: 5000 });
 }
 
 async function getChatPaneBounds(page) {
@@ -168,25 +200,80 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a narrow chat column shortens the mode label instead of overlapping the header chips", async ({ page }) => {
+	test("a narrow chat column cuts the chips of the header to their icons instead of overlapping them", async ({
+		page,
+	}) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 900, height: 700 });
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await page.getByRole("button", { name: "Panes", exact: true }).click();
-		const boxes = await page.evaluate(() => {
-			const box = (selector) => document.querySelector(selector)?.getBoundingClientRect().toJSON();
-			return {
-				mode: box("#permissionModeMount"),
-				sandbox: box("#sandboxToggle"),
-				panes: box("#panesToggleMount"),
-			};
-		});
-		expect(boxes.sandbox.width).toBeGreaterThan(40);
-		expect(boxes.panes.width).toBeGreaterThan(20);
-		expect(boxes.mode.right).toBeLessThanOrEqual(boxes.sandbox.left);
-		expect(boxes.sandbox.right).toBeLessThanOrEqual(boxes.panes.left);
+		const sandbox = page.locator("#sandboxToggle");
+		await expect(sandbox).toHaveAccessibleName("Sandbox: direct");
+		await expect.poll(async () => (await sandbox.boundingBox()).width).toBe(26);
+		await expectHeaderInOrder(page);
 		expect(pageErrors).toEqual([]);
+	});
+
+	test.describe("in a project", () => {
+		const PROJECT_ID = "e2e-chat-header";
+
+		test.beforeEach(async ({ page }) => {
+			await navigateAndWait(page, "/chats/main");
+			await waitForWsConnected(page);
+			const now = Date.now();
+			await expectRpcOk(page, "projects.upsert", {
+				id: PROJECT_ID,
+				label: "Header of the conversations",
+				directory: path.resolve(__dirname, "../../../../.."),
+				created_at: now,
+				updated_at: now,
+			});
+			await expectRpcOk(page, "sessions.patch", { key: "main", projectId: PROJECT_ID });
+		});
+
+		test.afterEach(async ({ page }) => {
+			await expectRpcOk(page, "sessions.patch", { key: "main", projectId: "" });
+			await expectRpcOk(page, "projects.delete", { id: PROJECT_ID });
+		});
+
+		test("the header keeps the name of the session and never overlaps its chips", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await navigateAndWait(page, "/chats/main");
+			await waitForWsConnected(page);
+			const project = page.locator("#projectComboBtn");
+			await expect(project).toContainText("Header of the conversations");
+			await expect(page.locator("#gitStatusMount button")).toBeVisible();
+			for (const width of [1440, 1280, 1100, 1000, 900, 800]) {
+				await page.setViewportSize({ width, height: 800 });
+				await expectHeaderInOrder(page);
+				await expect(project).toBeVisible();
+			}
+			await page.getByRole("button", { name: "Panes", exact: true }).click();
+			for (const width of [1440, 1280, 1000]) {
+				await page.setViewportSize({ width, height: 800 });
+				await expectHeaderInOrder(page);
+			}
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("on a phone the project and the image are in the menu of the session", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await page.setViewportSize({ width: 390, height: 844 });
+			await navigateAndWait(page, "/chats/main");
+			await waitForWsConnected(page);
+			await expect(page.locator("#projectComboBtn")).toBeHidden();
+			await expectHeaderInOrder(page);
+			await page.locator("#sessionNameMount").getByRole("button").first().click();
+			await page.getByRole("menuitem", { name: /^Project/ }).click();
+			const projects = page.getByRole("menu", { name: "Project", exact: true });
+			await expect(projects.getByRole("menuitemradio", { name: "Header of the conversations" })).toBeChecked();
+			await projects.getByRole("menuitemradio", { name: "No project", exact: true }).click();
+			await expect
+				.poll(() => page.evaluate(() => window.__antre_stores.sessionStore.getByKey("main")?.projectId || ""))
+				.toBe("");
+			expect(pageErrors).toEqual([]);
+		});
 	});
 
 	test("header, thread and composer use the design system sizes", async ({ page }) => {

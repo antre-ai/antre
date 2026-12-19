@@ -5,6 +5,7 @@ import type { VNode } from "preact";
 import { Badge } from "../../../components/ui/Badge";
 import type { ComboboxOption, OptionGroup } from "../../../components/ui/Combobox";
 import { Icon } from "../../../components/ui/Icon";
+import { formatDate } from "../../../format";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
 import { COLLAPSE_AT, groupModels, type ModelGroup } from "../../../model-groups";
@@ -57,7 +58,8 @@ export function rememberFolding(group: string, folded: boolean): void {
 
 function ModelBadges({ model }: { model: ModelInfo }): VNode {
 	const context = modelContextLabel(model);
-	const retires = model.catalog?.retiresAt;
+	// A day, without a time: the zone of the reader must not move it.
+	const retires = formatDate(model.catalog?.retiresAt, { dateStyle: "medium", timeZone: "UTC" });
 	return (
 		<>
 			{model.preferred ? <Mark icon="star-filled" label={t("providers:page.preferredMark")} /> : null}

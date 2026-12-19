@@ -234,9 +234,8 @@ export function modelSecondaryLine(model: ModelInfo): string | null {
 }
 
 export function modelContextLabel(model: ModelInfo): { text: string; title: string } | null {
-	if (!model.catalog) return null;
-	const window = model.catalog.contextWindow;
-	if (window == null) return { text: "?", title: t("common:labels.contextUnknown") };
+	const window = model.catalog?.contextWindow;
+	if (window == null) return null;
 	const size = formatCompact(window);
 	return { text: size, title: t("common:labels.contextSize", { size }) };
 }

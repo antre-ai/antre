@@ -17,7 +17,7 @@ import { ModelPicker } from "./pickers/ModelPicker";
 import { RemovedAccountNotice, SessionAccountSelect } from "./SessionAccount";
 import { SlashMenu } from "./SlashMenu";
 import { StatusLine } from "./StatusLine";
-import { ConversationModeButton, MicButton } from "./VoiceButtons";
+import { ConversationModeButton, Dictation, MicButton } from "./VoiceButtons";
 
 function AttachButton(): VNode {
 	const { t } = useTranslation("chat");
@@ -74,6 +74,7 @@ export function Composer({ onSend, onSendClick }: ComposerProps): VNode {
 			<div id="chatComposer" ref={setBox} className="chat-composer">
 				<GoalBanner />
 				<RemovedAccountNotice />
+				<Dictation />
 				<div id="canvasChipsMount" />
 				<div className="chat-composer-input-line">
 					<span
