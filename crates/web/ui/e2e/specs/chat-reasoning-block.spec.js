@@ -11,14 +11,14 @@ async function chatEvent(page, payload) {
 	await expectRpcOk(page, "system-event", { event: "chat", payload: { sessionKey: "main", ...payload } });
 }
 
-/** Class of each reasoning block, reply and tool card, in transcript order. */
+/** Kind of each reasoning block, reply and tool card, in transcript order. */
 function transcriptOrder(page) {
 	return page
-		.locator("#transcriptRoot > .msg-reasoning, #transcriptRoot > .msg.assistant, #transcriptRoot > .tool-card")
+		.locator("#transcriptRoot > :is([data-testid=reasoning], .msg.assistant, [data-tool-state])")
 		.evaluateAll((elements) =>
 			elements.map((element) => {
-				if (element.classList.contains("msg-reasoning")) return "reasoning";
-				return element.classList.contains("tool-card") ? "tool" : "reply";
+				if (element.dataset.testid === "reasoning") return "reasoning";
+				return element.dataset.toolState ? "tool" : "reply";
 			}),
 		);
 }
@@ -36,14 +36,14 @@ test.describe("Reasoning block", () => {
 		await chatEvent(page, { state: "thinking", runId: "run-live" });
 		await chatEvent(page, { state: "thinking_text", runId: "run-live", text: "Weighing the options" });
 		await expect(page.locator("#thinkingIndicator .thinking-text")).toHaveText("Weighing the options");
-		await expect(page.locator(".msg-reasoning")).toHaveCount(0);
+		await expect(page.getByTestId("reasoning")).toHaveCount(0);
 
 		await chatEvent(page, { state: "delta", runId: "run-live", text: "Option B is safer." });
 		await expect(page.locator("#thinkingIndicator")).toHaveCount(0);
-		const block = page.locator(".msg-reasoning");
+		const block = page.getByTestId("reasoning");
 		await expect(block).toHaveCount(1);
 		await expect(block).not.toHaveAttribute("open");
-		await expect(block.locator(".msg-reasoning-summary")).toHaveText(/Thought for \d+s/);
+		await expect(block.locator("summary")).toHaveText(/Thought for \d+s/);
 
 		await chatEvent(page, {
 			state: "final",
@@ -54,12 +54,13 @@ test.describe("Reasoning block", () => {
 			model: "test-model",
 			provider: "test-provider",
 		});
-		await expect(page.locator(".msg.assistant .msg-reasoning")).toHaveCount(0);
-		await expect(page.locator(".msg-reasoning")).toHaveCount(1);
+		await expect(page.locator(".msg.assistant").getByTestId("reasoning")).toHaveCount(0);
+		await expect(page.getByTestId("reasoning")).toHaveCount(1);
 		expect(await transcriptOrder(page)).toEqual(["reasoning", "reply"]);
 
-		await block.locator(".msg-reasoning-summary").click();
-		await expect(block.locator(".msg-reasoning-body")).toHaveText("Weighing the options");
+		await expect(block.getByText("Weighing the options", { exact: true })).toBeHidden();
+		await block.locator("summary").click();
+		await expect(block.getByText("Weighing the options", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -74,7 +75,7 @@ test.describe("Reasoning block", () => {
 		});
 		await expect(page.locator(".msg.assistant").filter({ hasText: "Done." })).toBeVisible();
 		expect(await transcriptOrder(page)).toEqual(["reasoning", "reply"]);
-		await expect(page.locator(".msg-reasoning-summary")).toHaveText("Reasoning");
+		await expect(page.getByTestId("reasoning").locator("summary")).toHaveText("Reasoning");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -109,7 +110,7 @@ test.describe("Reasoning block", () => {
 		});
 		await expect(page.locator(".msg.assistant").filter({ hasText: "It is a package." })).toBeVisible();
 		expect(await transcriptOrder(page)).toEqual(["reasoning", "tool", "reasoning", "reply"]);
-		await expect(page.locator(".tool-card .msg-reasoning")).toHaveCount(0);
+		await expect(page.locator("[data-tool-state]").getByTestId("reasoning")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -175,11 +176,10 @@ test.describe("Assistant message footer", () => {
 		await expect(footer.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
 		await expect(footer.locator(".msg-model-footer")).toContainText("test-provider / test-model");
 		await expect(reply.locator(".msg-model-footer")).toHaveCount(1);
-		await expect(reply.locator(".msg-action-bar")).toHaveCount(1);
-		const order = await footer
-			.locator(".msg-action-bar, .msg-model-footer")
-			.evaluateAll((elements) => elements.map((element) => element.className.split(" ")[0]));
-		expect(order).toEqual(["msg-action-bar", "msg-model-footer"]);
+		const actions = reply.getByTestId("reply-actions");
+		await expect(actions).toHaveCount(1);
+		const modelFollowsActions = await actions.evaluate((bar) => bar.nextElementSibling?.className ?? "");
+		expect(modelFollowsActions).toBe("msg-model-footer");
 		expect(pageErrors).toEqual([]);
 	});
 });

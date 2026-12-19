@@ -229,7 +229,7 @@ test.describe("Background commands", () => {
 			},
 		});
 		await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
-		const card = page.locator(".tool-card, .exec-card").filter({ hasText: "sleep 600" });
+		const card = page.locator("[data-tool-state]").filter({ hasText: "sleep 600" });
 		await expect(card).toBeVisible();
 		await expect(page.locator("#thinkingIndicator")).toHaveCount(0);
 		expect((await rpcCalls(page, "chat.peek")).length).toBeGreaterThan(0);

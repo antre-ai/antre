@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { type CodeToken, highlightToTokens } from "../code-highlight";
+import { Button } from "../components/ui/Button";
 import type { CodeProps } from "./MarkdownBlocks";
 import { useMermaid } from "./RichNodes";
 
@@ -36,19 +37,21 @@ function CopyButton({ text, copyTexts, onCopy }: CopyProps & { text: string }) {
 		return () => clearTimeout(timer);
 	}, [copied]);
 	return (
-		<button
-			type="button"
-			className={`code-copy-btn ${copied ? "copied" : ""}`}
+		<Button
+			variant="ghost"
+			size="sm"
+			icon={copied ? "check" : "copy"}
+			className="code-copy-btn"
 			aria-label={copyTexts.label}
 			title={copyTexts.label}
-			onClick={(e) => {
+			onClick={(event) => {
 				// The document-level handler serves HTML-string markdown elsewhere.
-				e.stopPropagation();
+				event.stopPropagation();
 				void onCopy(text).then((ok) => setCopied(ok));
 			}}
 		>
 			{copied ? copyTexts.copied : copyTexts.copy}
-		</button>
+		</Button>
 	);
 }
 
@@ -92,8 +95,8 @@ export function CodeFence({ text, lang, open, copyTexts, onCopy }: CodeProps & C
 
 	return (
 		<>
-			{isMermaid ? <figure ref={figureRef} className={`mermaid-diagram ${rendered ? "" : "hidden"}`} /> : null}
-			<pre className={`code-block ${isMermaid && rendered ? "mermaid-source" : ""}`}>
+			{isMermaid ? <figure ref={figureRef} className="mermaid-diagram" hidden={!rendered} /> : null}
+			<pre className={isMermaid ? "code-block mermaid-source" : "code-block"} hidden={isMermaid && rendered}>
 				<div className="code-block-tools">
 					{language ? <span className="code-lang-badge">{language}</span> : null}
 					<CopyButton text={text} copyTexts={copyTexts} onCopy={onCopy} />

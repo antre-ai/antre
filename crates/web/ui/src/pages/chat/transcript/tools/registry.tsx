@@ -1,10 +1,12 @@
 // ── Per-tool renderer registry ──────────────────────────────
 //
-// Each renderer turns a tool call into a one-line header (icon, verb,
-// target, badge) and an expandable body. Live events and reloaded history
+// Each renderer turns a tool call into a one-line header (verb, target)
+// and an expandable body with a badge. Live events and reloaded history
 // produce the same `ToolItem`, so both go through the same renderer.
 
 import type { ComponentChildren } from "preact";
+import { ExternalLink } from "../../../../components/ui/ExternalLink";
+import { Prose } from "../../../../components/ui/Prose";
 import { toolCallSummary } from "../../../../helpers";
 import { t } from "../../../../i18n";
 import { BackgroundTaskLive, SendToBackgroundButton } from "../BackgroundTaskCard";
@@ -12,27 +14,11 @@ import { Markdown } from "../Markdown";
 import type { ToolItem } from "../model";
 import { McpAppView, mcpAppUri, mcpToolParts, OpenDesignButton } from "./apps";
 import { collapseContext, type DiffLine, diffLines, diffStats } from "./diff";
-import {
-	arg,
-	CopyButton,
-	countLabel,
-	InputBox,
-	isRecord,
-	JsonBlock,
-	type JsonRecord,
-	num,
-	OutputBlock,
-	resultRecord,
-	Section,
-	shortPath,
-	str,
-	truncateText,
-} from "./shared";
+import { arg, countLabel, isRecord, type JsonRecord, num, resultRecord, shortPath, str, truncateText } from "./shared";
+import { InputBox, JsonBlock, OutputBlock, Section, ToolText } from "./ToolText";
 import { TaskChecklist, tasksFromToolItem } from "./tasks";
 
 export interface ToolView {
-	/** Icon class from the mask icon set (`icon-terminal`, ...). */
-	icon: string;
 	verb: string;
 	/** The call's own one-line description, shown in place of verb and target when set. */
 	label?: string;
@@ -48,6 +34,14 @@ export interface ToolView {
 
 type Renderer = (item: ToolItem) => ToolView;
 
+function ToolProse({ text }: { text: string }) {
+	return (
+		<Prose size="sm">
+			<Markdown text={text} />
+		</Prose>
+	);
+}
+
 // ── Edits and diffs ──────────────────────────────────────────
 
 function diffLineText(line: DiffLine): string {
@@ -57,7 +51,11 @@ function diffLineText(line: DiffLine): string {
 function DiffView({ lines }: { lines: DiffLine[] }) {
 	const shown = collapseContext(lines);
 	return (
-		<div className="tool-output">
+		<ToolText
+			copyText={lines.map(diffLineText).join("\n")}
+			copyLabel={t("chat:tools.copyDiff")}
+			data-testid="tool-output"
+		>
 			<pre className="tool-diff">
 				{shown.map((line, index) =>
 					line === null ? (
@@ -73,12 +71,7 @@ function DiffView({ lines }: { lines: DiffLine[] }) {
 					),
 				)}
 			</pre>
-			<CopyButton
-				text={lines.map(diffLineText).join("\n")}
-				label={t("chat:tools.copyDiff")}
-				className="tool-output-copy"
-			/>
-		</div>
+		</ToolText>
 	);
 }
 
@@ -118,14 +111,13 @@ const renderEdit: Renderer = (item) => {
 	const verb = item.name === "Write" ? t("chat:tools.verb.write") : t("chat:tools.verb.edit");
 	const replaceAll = item.args.replace_all === true;
 	return {
-		icon: "icon-code",
 		verb,
 		target: shortPath(path),
 		badge: <DiffBadge added={stats.added} removed={stats.removed} />,
 		body: (
 			<>
 				<InputBox text={path} copyLabel={t("chat:tools.copyPath")} />
-				{replaceAll ? <div className="tool-path">{t("chat:tools.allOccurrences")}</div> : null}
+				{replaceAll ? <div className="text-ink-muted">{t("chat:tools.allOccurrences")}</div> : null}
 				{diffs.map((lines, index) => (
 					// biome-ignore lint/suspicious/noArrayIndexKey: edits are positional.
 					<DiffView key={index} lines={lines} />
@@ -149,7 +141,6 @@ const renderRead: Renderer = (item) => {
 			: "";
 	const content = str(res?.content);
 	return {
-		icon: "icon-file",
 		verb: t("chat:tools.verb.read"),
 		target: shortPath(path) + range,
 		badge: total === null ? undefined : countLabel(total, "line"),
@@ -173,7 +164,6 @@ const renderGlob: Renderer = (item) => {
 	const paths = stringList(res?.paths);
 	const where = arg(item, "path");
 	return {
-		icon: "icon-search",
 		verb: "Glob",
 		target: where
 			? t("chat:tools.inPath", { pattern: arg(item, "pattern"), path: shortPath(where) })
@@ -202,7 +192,6 @@ const renderGrep: Renderer = (item) => {
 	const { lines, count, unit } = grepLines(res);
 	const where = arg(item, "path");
 	return {
-		icon: "icon-search",
 		verb: "Grep",
 		target: where
 			? t("chat:tools.inPath", { pattern: arg(item, "pattern"), path: shortPath(where) })
@@ -221,7 +210,6 @@ const renderExec: Renderer = (item) => {
 	const taskId = str(res?.task_id);
 	const command = arg(item, "command");
 	return {
-		icon: "icon-terminal",
 		verb: t("chat:tools.verb.run"),
 		label: arg(item, "description") || undefined,
 		target: command ? toolCallSummary("exec", item.args as Parameters<typeof toolCallSummary>[1]) : undefined,
@@ -248,7 +236,6 @@ const renderWebFetch: Renderer = (item) => {
 	const res = resultRecord(item);
 	const content = str(res?.content);
 	return {
-		icon: "icon-globe",
 		verb: t("chat:tools.verb.fetch"),
 		target: arg(item, "url") || str(res?.url),
 		badge: res?.truncated ? t("chat:tools.truncated") : undefined,
@@ -287,14 +274,12 @@ function SourceList({ sources }: { sources: SearchSource[] }) {
 				// biome-ignore lint/suspicious/noArrayIndexKey: results are positional.
 				<li key={index} className={source.cited ? undefined : "text-ink-muted"}>
 					{/^https?:/i.test(source.url) ? (
-						<a href={source.url} target="_blank" rel="noopener noreferrer">
-							{source.title || source.url}
-						</a>
+						<ExternalLink href={source.url}>{source.title || source.url}</ExternalLink>
 					) : (
 						<span>{source.title || source.url}</span>
 					)}
 					{source.description ? (
-						<div className="text-ink-muted text-xs">{truncateText(source.description, 240).text}</div>
+						<div className="text-ink-muted">{truncateText(source.description, 240).text}</div>
 					) : null}
 				</li>
 			))}
@@ -309,7 +294,6 @@ const renderWebSearch: Renderer = (item) => {
 	const model = str(res?.model);
 	if (!answer) {
 		return {
-			icon: "icon-search",
 			verb: t("chat:tools.verb.search"),
 			target: `“${arg(item, "query")}”`,
 			badge: res ? countLabel(sources.length, "result") : undefined,
@@ -317,14 +301,13 @@ const renderWebSearch: Renderer = (item) => {
 		};
 	}
 	return {
-		icon: "icon-search",
 		verb: t("chat:tools.verb.search"),
 		target: `“${arg(item, "query")}”`,
 		badge: countLabel(sources.length, "source"),
 		body: (
 			<>
 				<Section label={model ? `${t("chat:tools.answer")} · ${model}` : t("chat:tools.answer")}>
-					<Markdown text={answer} />
+					<ToolProse text={answer} />
 				</Section>
 				{sources.length > 0 ? (
 					<Section label={t("chat:tools.sources")}>
@@ -337,7 +320,6 @@ const renderWebSearch: Renderer = (item) => {
 };
 
 const renderBrowser: Renderer = (item) => ({
-	icon: "icon-monitor",
 	verb: t("chat:tools.browser", { action: arg(item, "action") }).trim(),
 	target: arg(item, "url", "selector", "text"),
 	body: null,
@@ -351,7 +333,6 @@ const renderSpawnAgent: Renderer = (item) => {
 	const status = str(res?.status);
 	const output = str(res?.result) || str(res?.output) || str(res?.text);
 	return {
-		icon: "icon-users",
 		verb: t("chat:tools.verb.subAgent"),
 		target: truncateText(task.split("\n")[0] || "", 90).text,
 		badge: status || (str(res?.model) ? str(res?.model) : undefined),
@@ -359,17 +340,17 @@ const renderSpawnAgent: Renderer = (item) => {
 			<>
 				{task ? (
 					<Section label={t("chat:tools.task")}>
-						<Markdown text={task} />
+						<ToolProse text={task} />
 					</Section>
 				) : null}
 				{arg(item, "context") ? (
 					<Section label={t("chat:tools.context")}>
-						<Markdown text={arg(item, "context")} />
+						<ToolProse text={arg(item, "context")} />
 					</Section>
 				) : null}
 				{output ? (
 					<Section label={t("chat:tools.result")}>
-						<Markdown text={output} />
+						<ToolProse text={output} />
 					</Section>
 				) : res ? (
 					<JsonBlock value={res} />
@@ -384,7 +365,6 @@ const renderTaskList: Renderer = (item) => {
 	const action = arg(item, "action");
 	const subject = arg(item, "subject");
 	return {
-		icon: "icon-check-circle",
 		verb:
 			action === "create"
 				? t("chat:tools.addedTask")
@@ -405,7 +385,6 @@ const renderMcp: Renderer = (item) => {
 	const tool = parts?.tool ?? item.name;
 	const appUri = item.status === "ok" ? mcpAppUri(item) : null;
 	return {
-		icon: "icon-connectors",
 		verb: tool,
 		target: server ? t("chat:tools.via", { server }) : undefined,
 		openByDefault: appUri !== null,
@@ -446,7 +425,6 @@ const renderDefault: Renderer = (item) => {
 	const extraResult = res && Object.keys(res).some((key) => !GENERIC_RESULT_KEYS.has(key));
 	const hasArgs = Object.keys(item.args).some((key) => !key.startsWith("_"));
 	return {
-		icon: "icon-wrench",
 		verb: item.name,
 		target: toolCallSummary(item.name, item.args as Parameters<typeof toolCallSummary>[1], item.executionMode)
 			.replace(item.name, "")
@@ -481,7 +459,6 @@ function renderDesign(verbKey: string): Renderer {
 		const designId = designIdOf(item);
 		const version = num(res?.version);
 		return {
-			icon: "icon-layers",
 			verb: t(verbKey),
 			target: str(res?.title) || arg(item, "title") || (designId ? designId.slice(0, 8) : undefined),
 			badge: version ? `v${version}` : undefined,
@@ -518,7 +495,6 @@ export function toolView(item: ToolItem): ToolView {
 	return renderer(item);
 }
 
-/** Tools whose header names a file; used to summarise a group of calls. */
 /** What a call did, for the past-tense summary line of a group of calls. */
 export type ToolActivity = "command" | "read" | "edit" | "search" | "fetch" | "message" | "mcp" | "tool";
 

@@ -73,7 +73,7 @@ test.describe("Chat transcript components", () => {
 		await expect(reply).toHaveCount(1);
 		await expect(reply).not.toHaveClass(/streaming/);
 		await expect(reply.locator(".msg-model-footer")).toContainText("test-provider / test-model");
-		await expect(reply.locator(".msg-action-bar")).toHaveCount(1);
+		await expect(reply.getByTestId("reply-actions")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -106,10 +106,8 @@ test.describe("Chat transcript components", () => {
 			provider: "test-provider",
 		});
 		const order = await page
-			.locator("#messages .msg")
-			.evaluateAll((els) =>
-				els.map((el) => (el.classList.contains("exec-card") ? "tool" : el.textContent.trim().slice(0, 12))),
-			);
+			.locator("#messages :is(.msg, [data-tool-state])")
+			.evaluateAll((els) => els.map((el) => (el.dataset.toolState ? "tool" : el.textContent.trim().slice(0, 12))));
 		expect(order).toEqual(["Let me look.", "tool", "Found a.txt."]);
 		expect(pageErrors).toEqual([]);
 	});
@@ -127,7 +125,7 @@ test.describe("Chat transcript components", () => {
 		await expect(reply).toContainText("Partial answer so far");
 		await chatEvent(page, { state: "delta", runId: "run-resume", text: " and more." });
 		await expect(reply).toContainText("Partial answer so far and more.");
-		await expect(page.locator("#messages .msg.assistant:not(.thinking)")).toHaveCount(1);
+		await expect(page.locator("#messages .msg.assistant")).toHaveCount(1);
 		await chatEvent(page, { state: "aborted", runId: "run-resume" });
 		expect(pageErrors).toEqual([]);
 	});

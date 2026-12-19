@@ -6,6 +6,7 @@
 // history messages are loaded.
 
 import type { BundledLanguage, BundledTheme, HighlighterGeneric } from "shiki";
+import { CODE_THEME } from "./code-theme";
 
 let highlighter: HighlighterGeneric<BundledLanguage, BundledTheme> | null = null;
 let highlighterInitPromise: Promise<void> | null = null;
@@ -30,9 +31,9 @@ export async function initHighlighter(): Promise<HighlighterGeneric<BundledLangu
 	highlighterInitPromise = (async (): Promise<void> => {
 		try {
 			const shiki = await import("shiki");
-			// Load only themes at startup; grammars are loaded on demand per language.
+			// Load only the theme at startup; grammars are loaded on demand per language.
 			highlighter = await shiki.createHighlighter({
-				themes: ["github-dark", "github-light"],
+				themes: [CODE_THEME],
 				langs: [],
 				// Shiki takes an undefined engine for a choice, not for the default one.
 				...(withoutWasm && { engine: shiki.createJavaScriptRegexEngine({ forgiving: true }) }),
@@ -51,8 +52,10 @@ async function ensureLanguageLoaded(lang: string): Promise<boolean> {
 	if (loadedLangs.includes(lang)) return true;
 	let inFlight = languageLoadPromises.get(lang);
 	if (!inFlight) {
-		inFlight = highlighter
-			.loadLanguage(lang as Parameters<typeof highlighter.loadLanguage>[0])
+		const { loadLanguage } = highlighter;
+		// It throws for a name it does not know, instead of rejecting.
+		inFlight = Promise.resolve()
+			.then(() => loadLanguage(lang as BundledLanguage))
 			.catch(() => {
 				// Unknown/unsupported language -- leave code block unhighlighted.
 			})
@@ -65,7 +68,7 @@ async function ensureLanguageLoaded(lang: string): Promise<boolean> {
 	return highlighter.getLoadedLanguages().includes(lang);
 }
 
-/** A highlighted token: its text and the inline colors for both themes. */
+/** A highlighted token: its text and its color, which follows the theme by itself. */
 export interface CodeToken {
 	content: string;
 	style: Record<string, string>;
@@ -78,10 +81,10 @@ export async function highlightToTokens(code: string, lang: string): Promise<Cod
 	try {
 		const result = highlighter.codeToTokens(code, {
 			lang: lang as BundledLanguage,
-			themes: { light: "github-light", dark: "github-dark" },
+			theme: CODE_THEME,
 		});
 		return result.tokens.map((line) =>
-			line.map((token) => ({ content: token.content, style: token.htmlStyle ?? { color: token.color ?? "" } })),
+			line.map((token) => ({ content: token.content, style: { color: token.color ?? "" } })),
 		);
 	} catch {
 		return null;

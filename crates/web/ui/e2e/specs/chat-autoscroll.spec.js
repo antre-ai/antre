@@ -206,7 +206,7 @@ test.describe("Smart auto-scroll", () => {
 		await addAssistantMessageWhileScrolledUp(page, "New message while scrolled up");
 
 		// The indicator should be visible
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toBeVisible({ timeout: 5_000 });
 		await expect(indicator).toHaveText(/New messages/);
 
@@ -226,7 +226,7 @@ test.describe("Smart auto-scroll", () => {
 		await scrollMessagesAwayFromBottom(page);
 		await addAssistantMessageWhileScrolledUp(page, "Trigger indicator");
 
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toBeVisible({ timeout: 10_000 });
 
 		// Click the current indicator node directly. Playwright's actionability
@@ -262,7 +262,7 @@ test.describe("Smart auto-scroll", () => {
 		await scrollMessagesAwayFromBottom(page);
 		await addAssistantMessageWhileScrolledUp(page, "Trigger indicator again");
 
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toBeVisible({ timeout: 5_000 });
 
 		// Manually scroll to the bottom (simulates user scroll gesture)
@@ -301,7 +301,7 @@ test.describe("Smart auto-scroll", () => {
 		expect(distanceFromBottom).toBeLessThan(60);
 
 		// No indicator should have appeared for user messages
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
@@ -337,7 +337,7 @@ test.describe("Smart auto-scroll", () => {
 			.toBeLessThan(60);
 
 		// No "new messages" indicator should appear
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
@@ -376,7 +376,7 @@ test.describe("Smart auto-scroll", () => {
 			.toBeLessThan(60);
 
 		// No indicator
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
@@ -417,7 +417,7 @@ test.describe("Smart auto-scroll", () => {
 			})
 			.toBeLessThan(60);
 
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
@@ -458,7 +458,7 @@ test.describe("Smart auto-scroll", () => {
 		expect(after.scrollHeight - after.scrollTop - after.clientHeight).toBeLessThan(60);
 
 		// No indicator
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
@@ -500,7 +500,7 @@ test.describe("Smart auto-scroll", () => {
 			.toBeLessThan(60);
 
 		// No indicator
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
@@ -542,7 +542,7 @@ test.describe("Smart auto-scroll", () => {
 			.toBeLessThan(60);
 
 		// No indicator
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
@@ -579,7 +579,7 @@ test.describe("Smart auto-scroll", () => {
 			.toBeLessThan(60);
 
 		// No indicator should appear in "always" mode
-		const indicator = page.locator(".new-content-indicator");
+		const indicator = page.getByTestId("new-messages");
 		await expect(indicator).toHaveCount(0);
 
 		// Reset to default so other tests aren't affected

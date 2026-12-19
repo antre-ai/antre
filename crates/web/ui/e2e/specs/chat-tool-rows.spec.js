@@ -73,20 +73,20 @@ async function seedGroup(page) {
 		model: "test-model",
 		provider: "test-provider",
 	});
-	const group = page.locator(".tool-group");
-	await group.locator(".tool-group-header").click();
+	const group = page.getByTestId("tool-group");
+	await group.getByTestId("tool-group-toggle").click();
 	return group;
 }
 
 /** Height of each row header, and the gap between each label and its chevron. */
 function rowGeometry(group) {
 	return group.evaluate((el) =>
-		[...el.querySelectorAll(".tool-group-body > .tool-card > .tool-card-header")].map((header) => {
+		[...el.querySelectorAll(".tool-group-body > .tool-card > [data-testid=tool-toggle]")].map((header) => {
 			const text =
 				header.querySelector(".tool-card-label") ||
 				header.querySelector(".tool-card-target") ||
 				header.querySelector(".tool-card-verb");
-			const chevron = header.querySelector(".tool-card-chevron");
+			const chevron = header.querySelector("[aria-hidden=true]");
 			if (!(text && chevron)) throw new Error("row parts missing");
 			return {
 				// Fractional font metrics make a 36px row measure 36.00001.
@@ -113,11 +113,12 @@ test.describe("Compact tool rows", () => {
 			const group = await seedGroup(page);
 
 			const described = page.locator("#tool-run-rows-e1");
-			await expect(described.locator(".tool-card-label")).toHaveText("List changed files");
-			await expect(described.locator(".tool-card-verb")).toHaveCount(0);
-			await expect(page.locator("#tool-run-rows-e2 .tool-card-target")).toHaveText("cargo fmt --all -- --check");
-			await expect(page.locator("#tool-run-rows-r1 .tool-card-target")).toHaveText("/repo/src/lib.rs");
-			await expect(group.locator(".tool-card-menu-btn")).toHaveCount(0);
+			const rowTitle = (id) => page.locator(`#tool-run-rows-${id}`).getByTestId("tool-toggle");
+			await expect(rowTitle("e1")).toHaveText("List changed files");
+			await expect(rowTitle("e2")).toHaveText(/cargo fmt --all -- --check$/);
+			await expect(rowTitle("r1")).toHaveText(/\/repo\/src\/lib\.rs$/);
+			// The row is its only button: its menu opens with a right click or a long press.
+			await expect(group.locator(".tool-card").getByRole("button")).toHaveCount(3);
 
 			const rows = await rowGeometry(group);
 			expect(rows).toHaveLength(3);
@@ -147,16 +148,16 @@ test.describe("Compact tool rows", () => {
 			});
 		}
 		await chatEvent(page, { state: "final", runId, text: "Done.", messageIndex: 991301 });
-		const group = page.locator(".tool-group");
-		await group.locator(".tool-group-header").click();
-		await expect(group.locator(".msg-reasoning").first()).toBeVisible();
+		const group = page.getByTestId("tool-group");
+		await group.getByTestId("tool-group-toggle").click();
+		await expect(group.getByTestId("reasoning").first()).toBeVisible();
 
 		const rows = await group.locator(".tool-group-body").evaluate((body) => {
 			const start = (element) => Math.round(element.getBoundingClientRect().left);
 			return {
 				width: body.clientWidth,
 				widths: [...body.children].map((row) => Math.round(row.getBoundingClientRect().width)),
-				starts: [...body.querySelectorAll(".msg-reasoning-summary, .tool-card-label")].map(start),
+				starts: [...body.querySelectorAll(".msg-reasoning-label, .tool-card-label")].map(start),
 			};
 		});
 		expect(new Set(rows.widths)).toEqual(new Set([rows.width]));
@@ -169,16 +170,16 @@ test.describe("Compact tool rows", () => {
 		await seedGroup(page);
 		await captureClipboard(page);
 		const row = page.locator("#tool-run-rows-e1");
-		await row.locator(".tool-card-header").click();
+		await row.getByTestId("tool-toggle").click();
 
-		const input = row.locator(".tool-input");
+		const input = row.getByTestId("tool-input");
 		await expect(input).toContainText("$ git status --short");
 		const copyCommand = input.getByRole("button", { name: "Copy command", exact: true });
 		await copyCommand.click();
 		expect(await lastCopied(page)).toBe("git status --short");
-		await expect(input.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+		await expect(input.getByRole("button", { name: "Copied!", exact: true })).toBeVisible();
 
-		const output = row.locator(".tool-output");
+		const output = row.getByTestId("tool-output");
 		await output.hover();
 		const copyOutput = output.getByRole("button", { name: "Copy output", exact: true });
 		await expect(copyOutput).toBeVisible();
@@ -193,11 +194,11 @@ test.describe("Compact tool rows", () => {
 		await seedGroup(page);
 		await captureClipboard(page);
 		const row = page.locator("#tool-run-rows-r1");
-		await row.locator(".tool-card-header").click();
+		await row.getByTestId("tool-toggle").click();
 
 		await row.getByRole("button", { name: "Copy path", exact: true }).click();
 		expect(await lastCopied(page)).toBe("/repo/src/lib.rs");
-		await row.locator(".tool-output").hover();
+		await row.getByTestId("tool-output").hover();
 		await row.getByRole("button", { name: "Copy content", exact: true }).click();
 		expect(await lastCopied(page)).toBe("pub fn answer() -> u32 {\n    42\n}");
 		expect(pageErrors).toEqual([]);
@@ -211,7 +212,7 @@ test.describe("Compact tool rows", () => {
 		for (const row of await rowGeometry(group)) expect(row.height).toBeLessThanOrEqual(36);
 
 		const row = page.locator("#tool-run-rows-e1");
-		await row.locator(".tool-card-header").click();
+		await row.getByTestId("tool-toggle").click();
 		const overflow = await group.evaluate((el) => el.scrollWidth - el.clientWidth);
 		expect(overflow).toBeLessThanOrEqual(0);
 		await expect(row.getByRole("button", { name: "Copy command", exact: true })).toBeVisible();

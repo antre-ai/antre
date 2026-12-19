@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
+import { Button } from "../../components/ui/Button";
 
 interface FinishedFoldProps {
 	count: number;
@@ -12,11 +13,17 @@ export function FinishedFold({ count, label, children }: FinishedFoldProps) {
 	const [open, setOpen] = useState(false);
 	if (count === 0) return null;
 	return (
-		<div className="shell-task-finished">
-			<button type="button" className="shell-task-finished-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-				<span className={`an-i an-i--sm ${open ? "an-i-chevron-down" : "an-i-chevron-right"}`} aria-hidden="true" />
+		<div className="finished-fold">
+			<Button
+				variant="ghost"
+				size="sm"
+				icon={open ? "chevron-down" : "chevron-right"}
+				className="self-start"
+				aria-expanded={open}
+				onClick={() => setOpen(!open)}
+			>
 				{label}
-			</button>
+			</Button>
 			{open ? children : null}
 		</div>
 	);

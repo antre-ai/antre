@@ -1,5 +1,7 @@
 // ── Actions on a user message ───────────────────────────────
 
+import { CopyButton } from "../../../components/ui/CopyButton";
+import { IconButton } from "../../../components/ui/IconButton";
 import { t, useTranslation } from "../../../i18n";
 import { sessionStore } from "../../../stores/session-store";
 import { reportEditError } from "../EditDialog";
@@ -40,23 +42,20 @@ export function UserActions({ item, sessionKey }: UserActionsProps) {
 	const replying = sessionStore.getByKey(sessionKey)?.replying.value === true;
 	const { items } = userMessageMenu(item, sessionKey);
 	return (
-		<div className="msg-user-actions">
-			{items.map((entry) => {
-				const title = entry.id === "edit" && replying ? t("chat:edit.stopFirst") : entry.label;
-				return (
-					<button
+		<div className="msg-action-bar" data-testid="message-actions">
+			{items.map((entry) =>
+				entry.id === "copy" ? (
+					<CopyButton key={entry.id} iconOnly text={item.text} label={entry.label} />
+				) : (
+					<IconButton
 						key={entry.id}
-						type="button"
-						className="msg-action-btn"
-						title={title}
-						aria-label={entry.label}
-						disabled={entry.disabled}
+						icon={entry.icon}
+						label={entry.label}
+						disabledReason={entry.id === "edit" && replying ? t("chat:edit.stopFirst") : undefined}
 						onClick={() => entry.onSelect?.()}
-					>
-						<span className={`icon icon-sm ${entry.icon}`} aria-hidden="true" />
-					</button>
-				);
-			})}
+					/>
+				),
+			)}
 		</div>
 	);
 }

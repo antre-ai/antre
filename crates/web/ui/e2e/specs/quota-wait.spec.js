@@ -145,7 +145,7 @@ test.describe("quota wait", () => {
 		// One notice and one button, also when the run is refused again.
 		await refuseMain(page, "12:30 CET");
 		await expect(status).toBeVisible();
-		await expect(page.locator(".error-card")).toHaveCount(0);
+		await expect(page.getByTestId("thread-error")).toHaveCount(0);
 		await expect(status.getByRole("button")).toHaveCount(1);
 
 		expect(pageErrors).toEqual([]);
@@ -172,7 +172,7 @@ test.describe("quota wait", () => {
 		const status = page.getByTestId("quota-wait-status");
 		await expect(status).toContainText("another provider may answer sooner — next attempt at");
 		await expect(status).toContainText(/\(in [3-5] min\)\. To fix: openai: key refused\./);
-		await expect(page.locator(".error-card")).toHaveCount(0);
+		await expect(page.getByTestId("thread-error")).toHaveCount(0);
 		await expect(page.locator('.session-item[data-session-key="main"] .session-chip')).toHaveAttribute(
 			"title",
 			/^kimi-code quota used up — next attempt at /,
@@ -193,7 +193,7 @@ test.describe("quota wait", () => {
 				{ provider: "zai-code", reason: "unavailable" },
 			],
 		});
-		const card = page.locator(".error-card").last();
+		const card = page.getByTestId("thread-error").last();
 		await expect(card).toContainText("No provider could answer");
 		await expect(card).toContainText("Every provider failed. openai: key refused; zai-code: unavailable.");
 		await expect(card.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
@@ -206,7 +206,7 @@ test.describe("quota wait", () => {
 		await failMain(page, { type: "max_iterations_reached", title: "Limit reached", canContinue: true });
 		await parkMain(page, Date.now() + 55 * 60 * 1000);
 
-		const resume = page.locator(".error-card").getByRole("button", { name: "Continue", exact: true });
+		const resume = page.getByTestId("thread-error").getByRole("button", { name: "Continue", exact: true });
 		const stop = page.getByTestId("quota-wait-status").getByRole("button", { name: "Stop waiting", exact: true });
 		await expect(stop).toBeVisible();
 		const look = (button) =>
@@ -218,10 +218,10 @@ test.describe("quota wait", () => {
 
 		// On a phone the button stays beside the text, inside the card.
 		await page.setViewportSize({ width: 390, height: 800 });
-		const card = page.locator(".error-card");
+		const card = page.getByTestId("thread-error");
 		const [cardBox, textBox, buttonBox] = await Promise.all([
 			card.boundingBox(),
-			card.locator(".error-body").boundingBox(),
+			card.getByText("Limit reached", { exact: true }).boundingBox(),
 			resume.boundingBox(),
 		]);
 		expect(buttonBox.x).toBeGreaterThanOrEqual(textBox.x + textBox.width);

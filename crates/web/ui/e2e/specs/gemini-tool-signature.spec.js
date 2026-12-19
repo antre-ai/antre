@@ -235,7 +235,7 @@ test.describe("Gemini tool-call thought signatures", () => {
 							return `history-rpc-error:${historyResponse?.error?.message || "unknown error"}`;
 						}
 
-						const errorCards = page.locator(".error-card, .msg.error");
+						const errorCards = page.getByTestId("thread-error");
 						const errorCount = await errorCards.count();
 						if (errorCount > 0) {
 							const text = await errorCards
@@ -261,7 +261,7 @@ test.describe("Gemini tool-call thought signatures", () => {
 				.find((toolCall) => toolCall?.id === "gemini_call_1");
 			expect(persistedToolCall?.metadata?.thought_signature).toBe(SIGNATURE);
 
-			await expect(page.locator(".error-card, .msg.error")).toHaveCount(0);
+			await expect(page.getByTestId("thread-error")).toHaveCount(0);
 			expect(pageErrors).toEqual([]);
 		} finally {
 			if (providerName) {

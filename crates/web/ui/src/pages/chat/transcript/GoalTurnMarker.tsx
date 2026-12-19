@@ -5,6 +5,8 @@
 // marker instead, with the full message one click away.
 
 import { useState } from "preact/hooks";
+import { Button } from "../../../components/ui/Button";
+import { CodeBlock } from "../../../components/ui/CodeBlock";
 import { useTranslation } from "../../../i18n";
 import type { GoalTurnNotice } from "../goal";
 import type { UserItem } from "./model";
@@ -30,30 +32,37 @@ export function GoalTurnMarker({ notice, item }: GoalTurnMarkerProps) {
 				: "";
 	return (
 		<div
-			className="msg goal-turn"
+			className="goal-turn"
 			data-item-id={item.id}
 			data-history-index={item.historyIndex}
 			data-phase={notice.phase}
 			data-testid="goal-turn"
 		>
-			<button type="button" className="goal-turn-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-				<span className="an-i an-i--sm an-i-target" aria-hidden="true" />
-				<span className="goal-turn-label">
-					{notice.phase === "start" ? t("goal.marker.started") : t("goal.marker.continued")}
-				</span>
-				<span className="goal-turn-count">{turn}</span>
-				{summary ? (
-					<span className="goal-turn-summary" title={summary}>
-						{summary}
+			<Button
+				variant="ghost"
+				size="sm"
+				block
+				icon="target"
+				iconEnd={open ? "chevron-down" : "chevron-right"}
+				aria-expanded={open}
+				onClick={() => setOpen(!open)}
+			>
+				<span className="goal-turn-head">
+					<span className="goal-turn-label">
+						{notice.phase === "start" ? t("goal.marker.started") : t("goal.marker.continued")}
 					</span>
-				) : null}
-				<span className={`an-i an-i--sm ${open ? "an-i-chevron-down" : "an-i-chevron-right"}`} aria-hidden="true" />
-			</button>
+					<span className="goal-turn-count">{turn}</span>
+					{summary ? (
+						<span className="goal-turn-summary" title={summary}>
+							{summary}
+						</span>
+					) : null}
+				</span>
+			</Button>
 			{open ? (
 				<div className="goal-turn-body">
 					{notice.reason ? <p>{t("goal.marker.why", { reason: notice.reason })}</p> : null}
-					<p className="goal-turn-sent-label">{t("goal.marker.sent")}</p>
-					<pre className="goal-turn-sent">{item.text}</pre>
+					<CodeBlock label={t("goal.marker.sent")} text={item.text} showLabel wrap data-testid="goal-turn-sent" />
 				</div>
 			) : null}
 		</div>

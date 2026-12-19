@@ -6,6 +6,12 @@
 // shows the live part (status, stop) through `BackgroundTaskLive`.
 
 import { useState } from "preact/hooks";
+import { Badge, type Tone } from "../../../components/ui/Badge";
+import { Button } from "../../../components/ui/Button";
+import { Actions, Card } from "../../../components/ui/Card";
+import { CodeBlock } from "../../../components/ui/CodeBlock";
+import { Disclosure } from "../../../components/ui/Disclosure";
+import { Notice } from "../../../components/ui/Notice";
 import { formatDuration } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import { showToast } from "../../../ui";
@@ -19,6 +25,13 @@ import {
 	showShellTask,
 	stopShellTask,
 } from "../shell-tasks";
+
+export const OUTCOME_TONES: Record<ReturnType<typeof shellStatusTone>, Tone> = {
+	running: "accent",
+	completed: "ok",
+	failed: "error",
+	cancelled: "neutral",
+};
 
 interface TaskActionsProps {
 	taskId: string;
@@ -36,16 +49,16 @@ function TaskActions({ taskId, live }: TaskActionsProps) {
 		if (!ok) showToast(t("shellTasks.stopFailed"), "error");
 	};
 	return (
-		<span className="bg-task-actions">
-			<button type="button" className="queued-action" onClick={() => showShellTask(taskId)}>
+		<Actions>
+			<Button size="sm" onClick={() => showShellTask(taskId)}>
 				{t("shellTasks.card.openPanel")}
-			</button>
+			</Button>
 			{live.status === "running" ? (
-				<button type="button" className="queued-action" disabled={busy} onClick={() => void stop()}>
+				<Button size="sm" variant="danger" busy={busy} onClick={() => void stop()}>
 					{t("shellTasks.stop")}
-				</button>
+				</Button>
 			) : null}
-		</span>
+		</Actions>
 	);
 }
 
@@ -59,36 +72,41 @@ interface BackgroundTaskCardProps {
 export function BackgroundTaskCard({ notice, itemId, historyIndex }: BackgroundTaskCardProps) {
 	const { t } = useTranslation("chat");
 	const live = shellTasks.value.find((task) => task.id === notice.taskId);
-	const tone = shellStatusTone(notice.status, notice.exitCode);
+	const outcome = shellStatusTone(notice.status, notice.exitCode);
 	const tail = notice.tail.trim();
 	return (
-		<div
-			className={`msg bg-task-card bg-task-${tone}`}
+		<Card
+			icon="terminal"
+			title={t("shellTasks.card.ended")}
+			actions={
+				<>
+					<Badge tone={OUTCOME_TONES[outcome]}>{statusLabel(notice, t)}</Badge>
+					<span className="an-type-small text-ink-muted">{formatDuration(notice.durationMs)}</span>
+				</>
+			}
 			data-item-id={itemId}
 			data-history-index={historyIndex}
 			data-task-id={notice.taskId}
+			data-outcome={outcome}
 			data-testid="bg-task-card"
 		>
-			<div className="bg-task-head">
-				<span className="icon icon-sm icon-terminal" aria-hidden="true" />
-				<span className="bg-task-label">{t("shellTasks.card.ended")}</span>
-				<code className="bg-task-command" title={notice.command}>
-					{notice.command}
-				</code>
-				<span className={`delegation-status delegation-status-${tone}`}>{statusLabel(notice, t)}</span>
-				<span className="bg-task-duration">{formatDuration(notice.durationMs)}</span>
-			</div>
-			{notice.error ? <div className="delegation-error">{notice.error}</div> : null}
+			<code className="task-command" title={notice.command}>
+				{notice.command}
+			</code>
+			{notice.error ? (
+				<Notice compact tone="error" live="off">
+					{notice.error}
+				</Notice>
+			) : null}
 			{tail ? (
-				<details className="bg-task-output">
-					<summary>{t("shellTasks.card.lastOutput")}</summary>
-					<pre className="m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs font-code">{tail}</pre>
-				</details>
+				<Disclosure label={t("shellTasks.card.lastOutput")}>
+					<CodeBlock label={t("shellTasks.card.lastOutput")} text={tail} wrap className="max-h-64" />
+				</Disclosure>
 			) : (
-				<div className="bg-task-empty">{t("shellTasks.card.noOutput")}</div>
+				<div className="an-type-small text-ink-muted">{t("shellTasks.card.noOutput")}</div>
 			)}
 			<TaskActions taskId={notice.taskId} live={live} />
-		</div>
+		</Card>
 	);
 }
 
@@ -103,13 +121,11 @@ export function SendToBackgroundButton({ toolCallId }: { toolCallId: string }) {
 		if (!ok) showToast(t("shellTasks.sendToBackgroundFailed"), "error");
 	};
 	return (
-		<div className="bg-task-live">
-			<span className="bg-task-actions">
-				<button type="button" className="queued-action" disabled={busy} onClick={() => void send()}>
-					{t("shellTasks.sendToBackground")}
-				</button>
-			</span>
-		</div>
+		<Actions>
+			<Button size="sm" busy={busy} onClick={() => void send()}>
+				{t("shellTasks.sendToBackground")}
+			</Button>
+		</Actions>
 	);
 }
 
@@ -118,11 +134,11 @@ export function BackgroundTaskLive({ taskId }: { taskId: string }) {
 	const { t } = useTranslation("chat");
 	const live = shellTasks.value.find((task) => task.id === taskId);
 	if (!live) return null;
-	const tone = shellStatusTone(live.status, live.exitCode);
+	const outcome = shellStatusTone(live.status, live.exitCode);
 	return (
 		<div className="bg-task-live" data-testid="bg-task-live" data-task-id={taskId} data-status={live.status}>
-			<span className="bg-task-label">{t("shellTasks.card.background")}</span>
-			<span className={`delegation-status delegation-status-${tone}`}>{statusLabel(live, t)}</span>
+			<span className="text-ink-muted">{t("shellTasks.card.background")}</span>
+			<Badge tone={OUTCOME_TONES[outcome]}>{statusLabel(live, t)}</Badge>
 			<TaskActions taskId={taskId} live={live} />
 		</div>
 	);

@@ -7,6 +7,7 @@ export default {
 	commandPlaceholder: "Run shell command…",
 	micTooltip: "Click to start recording",
 	working: "Working · {{elapsed}}",
+	thinking: "Thinking…",
 	quotaWait: {
 		chip: "Quota · {{time}}",
 		status: "{{provider}} quota used up — resuming automatically at {{time}} (in {{remaining}})",
@@ -58,6 +59,7 @@ export default {
 		dismiss: "Drop the recording",
 		cancel: "Cancel",
 		attachFailed: "The recording could not be attached",
+		transcribedBy: "Transcribed by {{provider}}",
 	},
 	voiceTranscribing: "Transcribing...",
 	voiceTranscribingMessage: "Transcribing voice...",
@@ -437,7 +439,6 @@ export default {
 		sources: "Sources",
 		arguments: "Arguments",
 		moreChars: "[{{count}} more characters]",
-		copied: "Copied",
 		copyPath: "Copy path",
 		copyContent: "Copy content",
 		copyDiff: "Copy diff",
@@ -696,8 +697,6 @@ export default {
 			in_progress: "In progress",
 			completed: "Done",
 		},
-		collapse: "Collapse the plan",
-		expand: "Expand the plan",
 	},
 	chapters: {
 		label: "Chapters",
@@ -922,8 +921,6 @@ export default {
 	},
 	msgActions: {
 		copyMd: "Copy as Markdown",
-		copyFailed: "Failed to copy to the clipboard",
-		copiedMd: "Copied as Markdown",
 		noVoice: "Cannot generate voice for this message",
 		generatingVoice: "Generating voice…",
 		voiceGenerated: "Voice generated",
@@ -940,6 +937,8 @@ export default {
 		retryFailed: "Retry failed",
 	},
 	msgVoice: {
+		spoken: "Voice",
+		written: "Text",
 		footer: "TTS: {{provider}} ({{id}})",
 	},
 	feedback: {
@@ -992,7 +991,6 @@ export default {
 		copyCode: "Copy code",
 		screenshot: "Browser screenshot",
 		fullSize: "Click to view full size",
-		closeEsc: "Close (Esc)",
 		downloadScreenshot: "Download screenshot",
 		open: "Open",
 		location: "Location {{index}}",

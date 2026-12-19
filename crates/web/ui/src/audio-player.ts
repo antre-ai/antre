@@ -1,6 +1,9 @@
 // ── Waveform audio player ───────────────────────────────────
 //
-// Also on the page of a shared conversation: nothing of the app is imported here.
+// Also on the page of a shared conversation: only library parts are imported here.
+
+import { renderInto } from "./components/ui/render";
+import { playButton } from "./play-button";
 
 // Extend Window for webkitAudioContext (Safari)
 declare global {
@@ -63,48 +66,6 @@ export function formatAudioDuration(seconds: number): string {
 	return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-function createPlaySvg(): SVGSVGElement {
-	const NS = "http://www.w3.org/2000/svg";
-	const el = document.createElementNS(NS, "svg");
-	el.setAttribute("viewBox", "0 0 24 24");
-	el.setAttribute("aria-hidden", "true");
-	el.setAttribute("focusable", "false");
-	el.setAttribute("fill", "currentColor");
-	el.setAttribute("preserveAspectRatio", "xMidYMid meet");
-
-	const path = document.createElementNS(NS, "path");
-	path.setAttribute("d", "M8 5v14l11-7z");
-	el.appendChild(path);
-	return el;
-}
-
-function createPauseSvg(): SVGSVGElement {
-	const NS = "http://www.w3.org/2000/svg";
-	const el = document.createElementNS(NS, "svg");
-	el.setAttribute("viewBox", "0 0 24 24");
-	el.setAttribute("aria-hidden", "true");
-	el.setAttribute("focusable", "false");
-	el.setAttribute("fill", "currentColor");
-	el.setAttribute("preserveAspectRatio", "xMidYMid meet");
-
-	const left = document.createElementNS(NS, "rect");
-	left.setAttribute("x", "6");
-	left.setAttribute("y", "4");
-	left.setAttribute("width", "4");
-	left.setAttribute("height", "16");
-	left.setAttribute("rx", "1");
-	el.appendChild(left);
-
-	const right = document.createElementNS(NS, "rect");
-	right.setAttribute("x", "14");
-	right.setAttribute("y", "4");
-	right.setAttribute("width", "4");
-	right.setAttribute("height", "16");
-	right.setAttribute("rx", "1");
-	el.appendChild(right);
-	return el;
-}
-
 // ── Audio autoplay unlock ────────────────────────────────────
 // Browsers block audio.play() without a recent user gesture. We "unlock"
 // playback by creating a shared AudioContext on the first user action
@@ -165,20 +126,18 @@ export function renderAudioPlayer(
 	{ labels, autoplay = false, onEnded }: AudioPlayerOptions,
 ): void {
 	const wrap = document.createElement("div");
-	wrap.className = "waveform-player mt-2";
+	wrap.className = "waveform-player";
 
 	const audio = document.createElement("audio");
 	audio.preload = "auto";
 	audio.src = audioSrc;
 
-	const playBtn = document.createElement("button");
-	playBtn.className = "waveform-play-btn";
-	playBtn.type = "button";
-	const showPlaying = (playing: boolean): void => {
-		playBtn.replaceChildren(playing ? createPauseSvg() : createPlaySvg());
-		playBtn.setAttribute("aria-label", playing ? labels.pause : labels.play);
+	const toggle = (): void => {
+		if (audio.paused) audio.play().catch(() => undefined);
+		else audio.pause();
 	};
-	showPlaying(false);
+	const control = renderInto(wrap, playButton({ playing: false, labels, onClick: toggle }));
+	const showPlaying = (playing: boolean): void => control.update(playButton({ playing, labels, onClick: toggle }));
 
 	const barsWrap = document.createElement("div");
 	barsWrap.className = "waveform-bars";
@@ -187,7 +146,6 @@ export function renderAudioPlayer(
 	durEl.className = "waveform-duration";
 	durEl.textContent = "00:00";
 
-	wrap.appendChild(playBtn);
 	wrap.appendChild(barsWrap);
 	wrap.appendChild(durEl);
 	container.appendChild(wrap);
@@ -221,14 +179,6 @@ export function renderAudioPlayer(
 	audio.addEventListener("loadedmetadata", syncDurationLabel);
 	audio.addEventListener("durationchange", syncDurationLabel);
 	audio.addEventListener("canplay", syncDurationLabel);
-
-	playBtn.onclick = (): void => {
-		if (audio.paused) {
-			audio.play().catch(() => undefined);
-		} else {
-			audio.pause();
-		}
-	};
 
 	let rafId = 0;
 	let prevPlayed = -1;

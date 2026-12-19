@@ -1,5 +1,6 @@
-// ── ◀ n/m ▶ under a message that has earlier versions ───────
+// ── "< 2/3 >" under a message that has earlier versions ─────
 
+import { IconButton } from "../../../components/ui/IconButton";
 import { useTranslation } from "../../../i18n";
 import { sessionStore } from "../../../stores/session-store";
 import { showToast } from "../../../ui";
@@ -36,29 +37,24 @@ export function VersionSwitch({ item, sessionKey }: VersionSwitchProps) {
 				showToast(err instanceof Error ? err.message : String(err), "error");
 			});
 	};
+	const blocked = replying ? t("versions.stopFirst") : undefined;
 	return (
 		<fieldset className="msg-version-switch" aria-label={t("versions.label")}>
-			<button
-				type="button"
-				className="msg-action-btn"
-				aria-label={t("versions.previous")}
-				title={replying ? t("versions.stopFirst") : t("versions.previous")}
-				disabled={replying || index <= 0}
+			<IconButton
+				icon="chevron-left"
+				label={t("versions.previous")}
+				disabledReason={blocked}
+				disabled={index <= 0}
 				onClick={() => go(-1)}
-			>
-				<span className="icon icon-sm icon-chevron-right rotate-180" aria-hidden="true" />
-			</button>
+			/>
 			<span className="msg-version-count">{t("versions.count", { current: index + 1, total: count })}</span>
-			<button
-				type="button"
-				className="msg-action-btn"
-				aria-label={t("versions.next")}
-				title={replying ? t("versions.stopFirst") : t("versions.next")}
-				disabled={replying || index >= count - 1}
+			<IconButton
+				icon="chevron-right"
+				label={t("versions.next")}
+				disabledReason={blocked}
+				disabled={index >= count - 1}
 				onClick={() => go(1)}
-			>
-				<span className="icon icon-sm icon-chevron-right" aria-hidden="true" />
-			</button>
+			/>
 		</fieldset>
 	);
 }

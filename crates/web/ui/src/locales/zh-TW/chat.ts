@@ -381,7 +381,6 @@ export default {
 		sources: "來源",
 		arguments: "參數",
 		moreChars: "[還有 {{count}} 個字元]",
-		copied: "已複製",
 		copyPath: "複製路徑",
 		copyContent: "複製內容",
 		copyDiff: "複製差異",
@@ -640,8 +639,6 @@ export default {
 			in_progress: "進行中",
 			completed: "已完成",
 		},
-		collapse: "收合計畫",
-		expand: "展開計畫",
 	},
 	chapters: {
 		label: "章節",
@@ -665,6 +662,7 @@ export default {
 	placeholderShort: "訊息、/ 指令、@ 檔案",
 	commandPlaceholder: "執行 shell 指令…",
 	working: "處理中 · {{elapsed}}",
+	thinking: "思考中…",
 	quotaWait: {
 		chip: "配額 · {{time}}",
 		status: "{{provider}} 配額已用盡 — 將於 {{time}} 自動繼續（還剩 {{remaining}}）",
@@ -713,6 +711,7 @@ export default {
 		dismiss: "捨棄錄音",
 		cancel: "取消",
 		attachFailed: "無法附加錄音",
+		transcribedBy: "由 {{provider}} 轉錄",
 	},
 	modelNotice: {
 		title: "僅聊天模式",
@@ -918,8 +917,6 @@ export default {
 	},
 	msgActions: {
 		copyMd: "複製為 Markdown",
-		copyFailed: "複製到剪貼簿失敗",
-		copiedMd: "已複製為 Markdown",
 		noVoice: "無法為此訊息產生語音",
 		generatingVoice: "正在產生語音…",
 		voiceGenerated: "語音已產生",
@@ -936,6 +933,8 @@ export default {
 		retryFailed: "重試失敗",
 	},
 	msgVoice: {
+		spoken: "語音",
+		written: "文字",
 		footer: "語音：{{provider}}（{{id}}）",
 	},
 	feedback: {
@@ -988,7 +987,6 @@ export default {
 		copyCode: "複製程式碼",
 		screenshot: "瀏覽器截圖",
 		fullSize: "點擊檢視原尺寸",
-		closeEsc: "關閉（Esc）",
 		downloadScreenshot: "下載截圖",
 		open: "開啟",
 		location: "位置 {{index}}",

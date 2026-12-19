@@ -1,12 +1,11 @@
 // ── Helpers ──────────────────────────────────────────────────
 
 import { renderAudioPlayer as renderPlayer } from "./audio-player";
-import { formatBytes, formatCompact, formatNumber } from "./format";
+import { formatCompact, formatNumber } from "./format";
 import * as gon from "./gon";
 import { hasTranslation, t } from "./i18n";
 import { type HtmlOptions, markdownHtml } from "./markdown/html";
 import { parseMarkdown } from "./markdown/streaming";
-import { openDocumentInDock } from "./pages/chat/panes/files/preview";
 import { type ReasonsKind, reasonsText } from "./pages/chat/provider-status";
 import { connected } from "./signals";
 import * as S from "./state";
@@ -21,7 +20,6 @@ declare global {
 }
 
 interface ParsedError {
-	icon: string;
 	title: string;
 	detail: string;
 	resetsAt: number | null;
@@ -32,7 +30,6 @@ interface ParsedError {
 interface StructuredError {
 	type?: string;
 	reasons?: ProviderReason[];
-	icon?: string;
 	title?: string;
 	detail?: string;
 	message?: string;
@@ -68,21 +65,6 @@ interface ToolCallArgs {
 	query?: string;
 	action?: string;
 	[key: string]: unknown;
-}
-
-interface MapLinks {
-	url?: string;
-	google_maps?: string;
-	apple_maps?: string;
-	openstreetmap?: string;
-	[key: string]: unknown;
-}
-
-interface MapPoint {
-	label?: string;
-	latitude?: number;
-	longitude?: number;
-	map_links?: MapLinks;
 }
 
 interface AgentEntry {
@@ -341,7 +323,6 @@ function classifyStructuredError(errObj: Record<string, unknown>, resetsAt: numb
 	const result = localizeStructuredError({
 		type: errObj.type as string | undefined,
 		reasons: errObj.reasons as ProviderReason[] | undefined,
-		icon: (errObj.icon as string) || "\u26A0\uFE0F",
 		title: (errObj.title as string) || t("errors:generic.title"),
 		detail: (errObj.detail as string) || (errObj.message as string) || "",
 		provider: errObj.provider as string | undefined,
@@ -354,7 +335,6 @@ function classifyStructuredError(errObj: Record<string, unknown>, resetsAt: numb
 	});
 	if (!result) return null;
 	return {
-		icon: result.icon || "\u26A0\uFE0F",
 		title: result.title || t("errors:generic.title"),
 		detail: result.detail || "",
 		provider: result.provider,
@@ -370,7 +350,6 @@ function classifyUsageLimitError(errObj: Record<string, unknown>, resetsAt: numb
 		return null;
 	}
 	return {
-		icon: "",
 		title: t("errors:usageLimitReached.title"),
 		detail: t("errors:usageLimitReached.detail", { planType: (errObj.plan_type as string) || "current" }),
 		resetsAt: resetsAt,
@@ -384,7 +363,6 @@ function classifyRateLimitError(errObj: Record<string, unknown>, resetsAt: numbe
 		return null;
 	}
 	return {
-		icon: "\u26A0\uFE0F",
 		title: t("errors:rateLimited.title"),
 		detail: (errObj.message as string) || t("errors:rateLimited.detail"),
 		resetsAt: resetsAt,
@@ -397,9 +375,7 @@ function classifyJsonErrorObj(errObj: Record<string, unknown>): ParsedError | nu
 		classifyStructuredError(errObj, resetsAt) ||
 		classifyUsageLimitError(errObj, resetsAt) ||
 		classifyRateLimitError(errObj, resetsAt) ||
-		(errObj.message
-			? { icon: "\u26A0\uFE0F", title: t("errors:generic.title"), detail: errObj.message as string, resetsAt: null }
-			: null)
+		(errObj.message ? { title: t("errors:generic.title"), detail: errObj.message as string, resetsAt: null } : null)
 	);
 }
 
@@ -420,21 +396,18 @@ function parseHttpStatusError(message: string): ParsedError | null {
 	const code = statusMatch ? parseInt(statusMatch[1], 10) : 0;
 	if (code === 401 || code === 403)
 		return {
-			icon: "\uD83D\uDD12",
 			title: t("errors:authError.title"),
 			detail: t("errors:authError.detail"),
 			resetsAt: null,
 		};
 	if (code === 429)
 		return {
-			icon: "",
 			title: t("errors:rateLimited.title"),
 			detail: t("errors:rateLimited.detailShort"),
 			resetsAt: null,
 		};
 	if (code >= 500)
 		return {
-			icon: "\uD83D\uDEA8",
 			title: t("errors:serverError.title"),
 			detail: t("errors:serverError.detail"),
 			resetsAt: null,
@@ -446,29 +419,11 @@ export function parseErrorMessage(message: string): ParsedError {
 	return (
 		parseJsonError(message) ||
 		parseHttpStatusError(message) || {
-			icon: "\u26A0\uFE0F",
 			title: t("errors:generic.title"),
 			detail: message,
 			resetsAt: null,
 		}
 	);
-}
-
-export function updateCountdown(el: HTMLElement, resetsAtMs: number): boolean {
-	const now = Date.now();
-	const diff = resetsAtMs - now;
-	if (diff <= 0) {
-		el.textContent = t("errors:countdown.resetReady");
-		el.className = "error-countdown reset-ready";
-		return true;
-	}
-	const hours = Math.floor(diff / 3600000);
-	const mins = Math.floor((diff % 3600000) / 60000);
-	const parts: string[] = [];
-	if (hours > 0) parts.push(`${hours}h`);
-	parts.push(`${mins}m`);
-	el.textContent = t("errors:countdown.resetsIn", { time: parts.join(" ") });
-	return false;
 }
 
 function summarizeExecTool(args: ToolCallArgs): string {
@@ -552,111 +507,6 @@ function summarizeGenericTool(name: string, args: ToolCallArgs): string {
 }
 
 /**
- * Render a screenshot thumbnail with lightbox and download into `container`.
- * @param container - parent element to append into
- * @param imgSrc - image URL (data URI or HTTP URL)
- * @param scale - HiDPI scale factor
- */
-export function renderScreenshot(container: HTMLElement, imgSrc: string, scale?: number): void {
-	if (!scale) scale = 1;
-	const imgContainer = document.createElement("div");
-	imgContainer.className = "screenshot-container";
-	const img = document.createElement("img");
-	img.src = imgSrc;
-	img.className = "screenshot-thumbnail";
-	img.alt = t("chat:media.screenshot");
-	img.title = t("chat:media.fullSize");
-
-	const effectiveScale = scale;
-	img.onload = (): void => {
-		if (effectiveScale > 1) {
-			const logicalWidth = img.naturalWidth / effectiveScale;
-			const logicalHeight = img.naturalHeight / effectiveScale;
-			img.style.aspectRatio = `${logicalWidth} / ${logicalHeight}`;
-		}
-	};
-
-	const downloadScreenshot = (e: Event): void => {
-		e.stopPropagation();
-		const link = document.createElement("a");
-		link.href = imgSrc;
-		link.download = `screenshot-${Date.now()}.png`;
-		link.click();
-	};
-
-	img.onclick = (): void => {
-		const overlay = document.createElement("div");
-		overlay.className = "screenshot-lightbox";
-
-		const lightboxContent = document.createElement("div");
-		lightboxContent.className = "screenshot-lightbox-content";
-
-		const header = document.createElement("div");
-		header.className = "screenshot-lightbox-header";
-		header.onclick = (e: Event): void => e.stopPropagation();
-
-		const closeBtn = document.createElement("button");
-		closeBtn.className = "screenshot-lightbox-close";
-		closeBtn.textContent = "\u2715";
-		closeBtn.title = t("chat:media.closeEsc");
-		closeBtn.onclick = (): void => overlay.remove();
-
-		const downloadBtn = document.createElement("button");
-		downloadBtn.className = "screenshot-download-btn";
-		downloadBtn.textContent = `\u2B07 ${t("settings:files.download")}`;
-		downloadBtn.onclick = downloadScreenshot;
-
-		header.appendChild(closeBtn);
-		header.appendChild(downloadBtn);
-
-		const scrollContainer = document.createElement("div");
-		scrollContainer.className = "screenshot-lightbox-scroll";
-		scrollContainer.onclick = (e: Event): void => e.stopPropagation();
-
-		const fullImg = document.createElement("img");
-		fullImg.src = img.src;
-		fullImg.className = "screenshot-lightbox-img";
-
-		fullImg.onload = (): void => {
-			const logicalWidth = fullImg.naturalWidth / effectiveScale;
-			const logicalHeight = fullImg.naturalHeight / effectiveScale;
-			const viewportWidth = window.innerWidth - 80;
-			const displayWidth = Math.min(logicalWidth, viewportWidth);
-			fullImg.style.width = `${displayWidth}px`;
-			const displayHeight = (displayWidth / logicalWidth) * logicalHeight;
-			fullImg.style.height = `${displayHeight}px`;
-		};
-
-		scrollContainer.appendChild(fullImg);
-		lightboxContent.appendChild(header);
-		lightboxContent.appendChild(scrollContainer);
-		overlay.appendChild(lightboxContent);
-
-		overlay.onclick = (): void => overlay.remove();
-		const closeOnEscape = (e: KeyboardEvent): void => {
-			if (e.key === "Escape") {
-				overlay.remove();
-				document.removeEventListener("keydown", closeOnEscape);
-			}
-		};
-		document.addEventListener("keydown", closeOnEscape);
-		document.body.appendChild(overlay);
-	};
-
-	const thumbDownloadBtn = document.createElement("button");
-	thumbDownloadBtn.className = "screenshot-download-btn-small";
-	thumbDownloadBtn.textContent = "\u2B07";
-	thumbDownloadBtn.title = t("chat:media.downloadScreenshot");
-	thumbDownloadBtn.onclick = downloadScreenshot;
-
-	imgContainer.appendChild(img);
-	imgContainer.appendChild(thumbDownloadBtn);
-	container.appendChild(imgContainer);
-}
-
-// ── Document card ───────────────────────────────────────────
-
-/**
  * Return an icon string for a given MIME type / filename extension.
  */
 export function documentIcon(mimeType?: string, filename?: string): string {
@@ -674,68 +524,6 @@ export function documentIcon(mimeType?: string, filename?: string): string {
 	return "\uD83D\uDCC1"; // 📁
 }
 
-/**
- * Render a document card with filename, icon, and download link.
- * @param container - parent element to append into
- * @param mediaSrc - URL to the document (media API endpoint)
- * @param filename - display filename
- * @param mimeType - MIME type for icon selection
- * @param sizeBytes - file size for display
- */
-export function renderDocument(
-	container: HTMLElement,
-	mediaSrc: string,
-	filename: string,
-	mimeType?: string,
-	sizeBytes?: number,
-): void {
-	const wrap = document.createElement("div");
-	wrap.className = "document-container";
-
-	const icon = document.createElement("span");
-	icon.className = "document-icon";
-	icon.textContent = documentIcon(mimeType, filename);
-
-	const info = document.createElement("div");
-	info.className = "document-info";
-
-	const nameEl = document.createElement("span");
-	nameEl.className = "document-filename";
-	nameEl.textContent = filename || "document";
-
-	info.appendChild(nameEl);
-
-	if (sizeBytes != null && sizeBytes > 0) {
-		const sizeEl = document.createElement("span");
-		sizeEl.className = "document-size";
-		sizeEl.textContent = formatBytes(sizeBytes);
-		info.appendChild(sizeEl);
-	}
-
-	const name = filename || "document";
-	const dlBtn = document.createElement("a");
-	dlBtn.className = "document-download-btn";
-	dlBtn.href = mediaSrc;
-	dlBtn.download = name;
-	dlBtn.textContent = `\u2B07 ${t("settings:files.download")}`;
-
-	wrap.appendChild(icon);
-	wrap.appendChild(info);
-	const sessionKey = S.activeSessionKey;
-	if (sessionKey) {
-		const openBtn = document.createElement("button");
-		openBtn.type = "button";
-		openBtn.className = "document-download-btn";
-		openBtn.textContent = t("chat:media.open");
-		openBtn.addEventListener("click", () => {
-			if (!openDocumentInDock({ sessionKey, url: mediaSrc, name, mimeType: mimeType || undefined })) dlBtn.click();
-		});
-		wrap.appendChild(openBtn);
-	}
-	wrap.appendChild(dlBtn);
-	container.appendChild(wrap);
-}
-
 export { formatAudioDuration, warmAudioPlayback } from "./audio-player";
 
 /** The waveform player of the chat. `autoplay` starts it at once. */
@@ -744,98 +532,6 @@ export function renderAudioPlayer(container: HTMLElement, audioSrc: string, auto
 		autoplay,
 		labels: { play: t("chat:media.play"), pause: t("chat:media.pause") },
 	});
-}
-
-/**
- * Render a single clickable map link into `container`.
- * @param container - parent element to append into
- * @param links - map link payload
- * @param label - optional location label
- * @param heading - optional heading text
- */
-function resolveMapUrl(links: MapLinks | null | undefined): string {
-	if (!(links && typeof links === "object")) return "";
-	if (typeof links.url === "string" && links.url.trim()) return links.url.trim();
-
-	const providers: (keyof MapLinks)[] = ["google_maps", "apple_maps", "openstreetmap"];
-	for (const provider of providers) {
-		const providerUrl = links[provider];
-		if (typeof providerUrl === "string" && providerUrl.trim()) return providerUrl.trim();
-	}
-	return "";
-}
-
-function mapPointHeading(point: MapPoint, index: number): string {
-	const label = typeof point?.label === "string" ? point.label.trim() : "";
-	if (label) return label;
-	const latOk = typeof point?.latitude === "number" && Number.isFinite(point.latitude);
-	const lonOk = typeof point?.longitude === "number" && Number.isFinite(point.longitude);
-	if (latOk && lonOk) return `${point.latitude?.toFixed(5)}, ${point.longitude?.toFixed(5)}`;
-	return t("chat:media.location", { index: index + 1 });
-}
-
-function splitMapLinkText(text: string | undefined): { primary: string; secondary: string } {
-	const normalized = typeof text === "string" ? text.trim() : "";
-	if (!normalized) return { primary: "", secondary: "" };
-	const starIndex = normalized.indexOf("\u2B50");
-	if (starIndex <= 0) return { primary: normalized, secondary: "" };
-	const primary = normalized.slice(0, starIndex).trim();
-	const secondary = normalized.slice(starIndex).trim();
-	if (!(primary && secondary)) return { primary: normalized, secondary: "" };
-	return { primary, secondary };
-}
-
-export function renderMapLinks(
-	container: HTMLElement,
-	links: MapLinks | null | undefined,
-	label?: string,
-	heading?: string,
-): boolean {
-	const mapUrl = resolveMapUrl(links);
-	if (!mapUrl) return false;
-
-	const block = document.createElement("div");
-	block.className = "mt-2";
-	const text = heading || (typeof label === "string" && label.trim() ? label.trim() : t("chat:media.openMap"));
-	const textParts = splitMapLinkText(text);
-	const link = document.createElement("a");
-	link.href = mapUrl;
-	link.target = "_blank";
-	link.rel = "noopener noreferrer";
-	link.className = "text-xs map-link-row";
-	const primary = document.createElement("span");
-	primary.className = "map-link-name";
-	primary.textContent = textParts.primary || text;
-	link.appendChild(primary);
-	if (textParts.secondary) {
-		const secondary = document.createElement("span");
-		secondary.className = "map-link-meta";
-		secondary.textContent = textParts.secondary;
-		link.appendChild(secondary);
-	}
-	link.title = t("chat:media.openInMaps", { place: text });
-	block.appendChild(link);
-	container.appendChild(block);
-	return true;
-}
-
-export function renderMapPointGroups(
-	container: HTMLElement,
-	points: MapPoint[] | null | undefined,
-	fallbackLabel?: string,
-): boolean {
-	if (!Array.isArray(points) || points.length === 0) return false;
-
-	let rendered = false;
-	const showHeadings = points.length > 1;
-	for (let i = 0; i < points.length; i++) {
-		const point = points[i];
-		if (!(point && typeof point === "object")) continue;
-		const label = typeof point.label === "string" && point.label.trim() ? point.label.trim() : fallbackLabel;
-		const heading = showHeadings ? mapPointHeading(point, i) : "";
-		if (renderMapLinks(container, point.map_links, label, heading)) rendered = true;
-	}
-	return rendered;
 }
 
 /**

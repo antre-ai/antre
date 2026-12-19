@@ -48,17 +48,16 @@ test.describe("Plan card", () => {
 		});
 		await expect(card.getByText("3/3 done", { exact: true })).toBeVisible();
 
-		const header = card.getByRole("button", { name: /^Plan/ });
-		await header.click();
-		await expect(header).toHaveAttribute("aria-expanded", "false");
-		await expect(card.getByText("Run the suite", { exact: true })).toHaveCount(0);
+		await card.locator("summary").click();
+		await expect(card.getByText("Run the suite", { exact: true })).toBeHidden();
+		await expect(card.getByText("3/3 done", { exact: true })).toBeVisible();
 
 		await emitPlan(page, "main", null);
 		await expect(page.getByTestId("plan-card")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("the card sits in the chat column and folds with its chevron", async ({ page }) => {
+	test("the card sits in the chat column and stays folded when the plan moves", async ({ page }) => {
 		await page.setViewportSize({ width: 1400, height: 900 });
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
@@ -73,19 +72,19 @@ test.describe("Plan card", () => {
 			return { plan: plan.getBoundingClientRect().width, composer: composer.getBoundingClientRect().width };
 		});
 		expect(Math.abs(widths.plan - widths.composer)).toBeLessThanOrEqual(2);
-		await expect(card.getByRole("button", { name: /widen/i })).toHaveCount(0);
 
-		const collapse = card.getByRole("button", { name: "Collapse the plan", exact: true });
-		await expect(collapse).toHaveAttribute("aria-expanded", "true");
-		await collapse.click();
-		const expand = card.getByRole("button", { name: "Expand the plan", exact: true });
-		await expect(expand).toHaveAttribute("aria-expanded", "false");
-		await expect(card.getByText("Run the suite", { exact: true })).toHaveCount(0);
-		await expect(card.getByRole("button", { name: /^Plan/ })).toHaveAttribute("aria-expanded", "false");
+		const lastStep = card.getByText("Run the suite", { exact: true });
+		await expect(lastStep).toBeVisible();
+		await card.locator("summary").click();
+		await expect(lastStep).toBeHidden();
 
-		await expand.click();
-		await expect(card.getByText("Run the suite", { exact: true })).toBeVisible();
-		await expect(card.getByRole("button", { name: "Collapse the plan", exact: true })).toBeVisible();
+		const [first, ...others] = PLAN.steps;
+		await emitPlan(page, "main", { ...PLAN, steps: [first, { ...others[0], status: "completed" }, others[1]] });
+		await expect(card.getByText("2/3 done", { exact: true })).toBeVisible();
+		await expect(lastStep).toBeHidden();
+
+		await card.locator("summary").click();
+		await expect(lastStep).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

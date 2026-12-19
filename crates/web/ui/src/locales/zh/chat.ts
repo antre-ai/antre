@@ -381,7 +381,6 @@ export default {
 		sources: "来源",
 		arguments: "参数",
 		moreChars: "[还有 {{count}} 个字符]",
-		copied: "已复制",
 		copyPath: "复制路径",
 		copyContent: "复制内容",
 		copyDiff: "复制差异",
@@ -640,8 +639,6 @@ export default {
 			in_progress: "进行中",
 			completed: "已完成",
 		},
-		collapse: "折叠计划",
-		expand: "展开计划",
 	},
 	chapters: {
 		label: "章节",
@@ -665,6 +662,7 @@ export default {
 	placeholderShort: "消息、/ 命令、@ 文件",
 	commandPlaceholder: "运行 shell 命令…",
 	working: "处理中 · {{elapsed}}",
+	thinking: "思考中…",
 	quotaWait: {
 		chip: "配额 · {{time}}",
 		status: "{{provider}} 配额已用尽 — 将于 {{time}} 自动继续（还剩 {{remaining}}）",
@@ -713,6 +711,7 @@ export default {
 		dismiss: "丢弃录音",
 		cancel: "取消",
 		attachFailed: "无法附加录音",
+		transcribedBy: "由 {{provider}} 转录",
 	},
 	modelNotice: {
 		title: "仅聊天模式",
@@ -918,8 +917,6 @@ export default {
 	},
 	msgActions: {
 		copyMd: "复制为 Markdown",
-		copyFailed: "复制到剪贴板失败",
-		copiedMd: "已复制为 Markdown",
 		noVoice: "无法为此消息生成语音",
 		generatingVoice: "正在生成语音…",
 		voiceGenerated: "语音已生成",
@@ -936,6 +933,8 @@ export default {
 		retryFailed: "重试失败",
 	},
 	msgVoice: {
+		spoken: "语音",
+		written: "文字",
 		footer: "语音：{{provider}}（{{id}}）",
 	},
 	feedback: {
@@ -988,7 +987,6 @@ export default {
 		copyCode: "复制代码",
 		screenshot: "浏览器截图",
 		fullSize: "点击查看原图",
-		closeEsc: "关闭（Esc）",
 		downloadScreenshot: "下载截图",
 		open: "打开",
 		location: "位置 {{index}}",

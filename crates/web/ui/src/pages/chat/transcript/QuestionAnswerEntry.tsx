@@ -39,7 +39,7 @@ export function QuestionAnswerEntry({ item }: { item: ToolItem }) {
 	const answer = answerView(item, t);
 	return (
 		<div
-			className="msg question-entry"
+			className="question-entry"
 			data-item-id={item.id}
 			data-history-index={item.historyIndex}
 			data-status={item.status}

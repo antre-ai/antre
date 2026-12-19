@@ -38,10 +38,9 @@ test.describe("Session goals", () => {
 		await expect(banner.getByText("Done when: every spec passes", { exact: true })).toBeVisible();
 
 		const pause = banner.getByRole("button", { name: "Pause", exact: true });
-		await expect(pause).toHaveClass(/an-btn--icon/);
 		await expect(pause).toHaveText("");
 		await expect(pause).toHaveAttribute("title", "Pause");
-		await expect(banner.getByRole("button", { name: "Stop", exact: true })).toHaveClass(/an-btn--icon/);
+		await expect(banner.getByRole("button", { name: "Stop", exact: true })).toHaveText("");
 		await pause.click();
 		await expect(banner.getByText("Paused", { exact: true })).toBeVisible();
 		await expect(banner.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
@@ -188,12 +187,12 @@ test.describe("Session goals", () => {
 		await expect(page.locator(".msg.user")).toHaveCount(0);
 		await expect(marker.getByText(/Keep working toward the goal/)).toHaveCount(0);
 
-		const head = marker.getByRole("button");
+		const head = marker.getByRole("button", { name: /^Goal continues/ });
 		await expect(head).toHaveAttribute("aria-expanded", "false");
 		await head.click();
 		await expect(head).toHaveAttribute("aria-expanded", "true");
 		await expect(marker.getByText("Last check: the anti-cheat still refuses the VM", { exact: true })).toBeVisible();
-		await expect(marker.locator(".goal-turn-sent")).toHaveText(TURN_TEXT);
+		await expect(marker.getByTestId("goal-turn-sent")).toContainText(TURN_TEXT);
 		const height = await head.evaluate((el) => el.getBoundingClientRect().height);
 		expect(height).toBeLessThan(36);
 		expect(pageErrors).toEqual([]);

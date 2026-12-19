@@ -22,7 +22,7 @@ async function startDocumentToolCall(page, sessionKey, toolCallId, filename) {
 						arguments: JSON.stringify({ path: `/tmp/${filename}` }),
 					},
 				});
-				return page.locator(`#tool-${toolCallId} .exec-status`).count();
+				return page.locator(`#tool-${toolCallId}`).getByTestId("tool-running").count();
 			},
 			{ timeout: 10_000 },
 		)
@@ -57,6 +57,7 @@ test.describe("send_document rendering", () => {
 		// Verify the document card renders
 		const docContainer = page.locator(".document-container").filter({ hasText: "report.pdf" });
 		await expect(docContainer).toBeVisible({ timeout: 10_000 });
+		await expect(docContainer.locator(".document-icon")).toHaveAttribute("data-icon", "file");
 
 		// Verify filename is displayed
 		const filenameEl = docContainer.locator(".document-filename");
@@ -66,7 +67,7 @@ test.describe("send_document rendering", () => {
 		const sizeEl = docContainer.locator(".document-size");
 		await expect(sizeEl).toHaveText("12.1 kB");
 
-		const downloadLink = docContainer.getByRole("link", { name: "\u2B07 Download", exact: true });
+		const downloadLink = docContainer.getByRole("link", { name: "Download", exact: true });
 		await expect(downloadLink).toHaveAttribute(
 			"href",
 			new RegExp(`/api/sessions/${encodeURIComponent(sessionKey)}/media/abc123_report\\.pdf$`),
@@ -144,8 +145,9 @@ test.describe("send_document rendering", () => {
 
 		const filenameEl = docContainer.locator(".document-filename");
 		await expect(filenameEl).toHaveText("archive.zip");
+		await expect(docContainer.locator(".document-icon")).toHaveAttribute("data-icon", "archive");
 
-		await expect(docContainer.getByRole("link", { name: "\u2B07 Download", exact: true })).toHaveAttribute(
+		await expect(docContainer.getByRole("link", { name: "Download", exact: true })).toHaveAttribute(
 			"download",
 			"archive.zip",
 		);
@@ -190,8 +192,7 @@ test.describe("send_document rendering", () => {
 		// Document icon should be present
 		const iconEl = csvDoc.locator(".document-icon");
 		await expect(iconEl).toBeVisible();
-		const iconText = await iconEl.textContent();
-		expect(iconText.length).toBeGreaterThan(0);
+		await expect(iconEl).toHaveAttribute("data-icon", "file");
 
 		expect(pageErrors).toEqual([]);
 	});

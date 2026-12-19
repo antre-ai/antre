@@ -64,13 +64,13 @@ test.describe("ACP coding agents", () => {
 		await sendChat(page, "update the notes");
 		await expect(page.getByText("Mock agent updated the notes.", { exact: true })).toBeVisible();
 		// The plan and the edit are consecutive calls, shown as one collapsed group.
-		const group = page.locator(".tool-group").last();
-		await group.locator(".tool-group-header").click();
+		const group = page.getByTestId("tool-group").last();
+		await group.getByTestId("tool-group-toggle").click();
 		const edit = group.locator('.tool-card[data-tool-name="Edit"]');
 		await expect(edit).toContainText("notes.md");
 		await expect(edit.locator(".tool-diff-badge")).toHaveText("+1 −1");
 		const plan = group.locator('.tool-card[data-tool-name="task_list"]');
-		await plan.locator(".tool-card-header").click();
+		await plan.getByTestId("tool-toggle").click();
 		await expect(plan.getByText("Update the notes", { exact: true })).toBeVisible();
 
 		const activeItem = page.locator(".session-item.active");

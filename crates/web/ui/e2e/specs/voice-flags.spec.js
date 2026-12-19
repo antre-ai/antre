@@ -112,8 +112,8 @@ test.describe("voice config flags", () => {
 		const assistant = page.locator("#messages .msg.assistant").last();
 		await expect(assistant).toContainText("tts flag test message", { timeout: 5_000 });
 
-		// Action bar should exist but must not contain a "Voice it" button.
-		await expect(assistant.locator('.msg-action-btn[title="Voice it"]')).toHaveCount(0);
+		await expect(assistant.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+		await expect(assistant.getByRole("button", { name: "Voice it", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -136,7 +136,7 @@ test.describe("voice config flags", () => {
 
 		const assistant = page.locator("#messages .msg.assistant").last();
 		await expect(assistant).toContainText("tts flag enabled test message", { timeout: 5_000 });
-		await expect(assistant.locator('.msg-action-btn[title="Voice it"]')).toHaveCount(1);
+		await expect(assistant.getByRole("button", { name: "Voice it", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -163,7 +163,8 @@ test.describe("voice config flags", () => {
 
 		const assistant = page.locator("#messages .msg.assistant").last();
 		await expect(assistant).toContainText("both flags disabled test message", { timeout: 5_000 });
-		await expect(assistant.locator('.msg-action-btn[title="Voice it"]')).toHaveCount(0);
+		await expect(assistant.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+		await expect(assistant.getByRole("button", { name: "Voice it", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 });

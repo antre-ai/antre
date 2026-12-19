@@ -8,7 +8,11 @@
 // mode (VAD) still sends on its own and does not come through here.
 
 import { signal } from "@preact/signals";
+import { Button } from "../../components/ui/Button";
+import { Checkbox } from "../../components/ui/Checkbox";
+import { Icon } from "../../components/ui/Icon";
 import { t } from "../../i18n";
+import { sessionMediaUrl } from "../../session-media";
 import * as S from "../../state";
 
 export type VoiceNotePhase = "recording" | "transcribing" | "ready";
@@ -193,8 +197,10 @@ export async function takeVoiceNoteForSend(sessionKey: string): Promise<VoiceNot
 	if (recording.provider?.id) extraParams._stt_provider = recording.provider.id;
 	return {
 		extraParams,
-		audioSrc: `/api/sessions/${encodeURIComponent(sessionKey)}/media/${encodeURIComponent(filename)}`,
-		footnote: recording.provider ? `STT: ${recording.provider.label}` : undefined,
+		audioSrc: sessionMediaUrl(sessionKey, filename),
+		footnote: recording.provider
+			? t("chat:voiceNote.transcribedBy", { provider: recording.provider.label })
+			: undefined,
 	};
 }
 
@@ -210,45 +216,36 @@ export function resetVoiceNote(): void {
 	voiceNoteState.value = null;
 }
 
+const PHASE_TEXT: Record<VoiceNotePhase, string> = {
+	recording: "chat:voiceNote.recording",
+	transcribing: "chat:voiceNote.transcribing",
+	ready: "chat:voiceNote.ready",
+};
+
 export function VoiceNoteBar() {
 	const state = voiceNoteState.value;
 	if (!state) return null;
-	const label =
-		state.phase === "recording"
-			? t("chat:voiceNote.recording")
-			: state.phase === "transcribing"
-				? t("chat:voiceNote.transcribing")
-				: t("chat:voiceNote.ready");
+	const ready = state.phase === "ready";
 	return (
-		<fieldset
-			className="m-0 flex min-w-0 items-center gap-2 border-0 px-2 py-1 text-xs text-ink-muted"
-			aria-label={t("chat:voiceNote.label")}
-		>
-			<span className="icon icon-sm icon-microphone" aria-hidden="true" />
-			<span role="status" aria-live="polite">
-				{label}
+		<fieldset className="voice-note" aria-label={t("chat:voiceNote.label")}>
+			<span className="voice-note-phase">
+				<Icon name="mic" size="sm" />
+				<span role="status" aria-live="polite">
+					{t(PHASE_TEXT[state.phase])}
+				</span>
 			</span>
-			{state.phase === "ready" ? (
-				<>
-					<label className="flex items-center gap-1">
-						<input
-							type="checkbox"
-							checked={state.attach}
-							onChange={(e) => {
-								voiceNoteState.value = { ...state, attach: (e.currentTarget as HTMLInputElement).checked };
-							}}
-						/>
-						{t("chat:voiceNote.attach")}
-					</label>
-					<button type="button" className="an-btn an-btn--sm ml-auto" onClick={dropVoiceNoteRecording}>
-						{t("chat:voiceNote.dismiss")}
-					</button>
-				</>
-			) : (
-				<button type="button" className="an-btn an-btn--sm ml-auto" onClick={() => cancelVoiceNote()}>
-					{t("chat:voiceNote.cancel")}
-				</button>
-			)}
+			{ready ? (
+				<Checkbox
+					label={t("chat:voiceNote.attach")}
+					checked={state.attach}
+					onChange={(attach) => {
+						voiceNoteState.value = { ...state, attach };
+					}}
+				/>
+			) : null}
+			<Button size="sm" onClick={ready ? dropVoiceNoteRecording : () => cancelVoiceNote()}>
+				{ready ? t("chat:voiceNote.dismiss") : t("chat:voiceNote.cancel")}
+			</Button>
 		</fieldset>
 	);
 }

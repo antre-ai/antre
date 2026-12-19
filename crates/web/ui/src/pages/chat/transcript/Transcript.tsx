@@ -25,14 +25,16 @@ import type { ToolItem, TranscriptItem } from "./model";
 import { isQuestionItem, QuestionAnswerEntry } from "./QuestionAnswerEntry";
 import { SubAgentCard } from "./SubAgentCard";
 import { transcriptItems } from "./store";
+import { ThreadError } from "./ThreadError";
 import { ChapterToc, currentWrapUp, FlowItem, isFlowItem, NextStepBox } from "./tools/session-flow";
 import { ToolCallCard, ToolGroup } from "./tools/ToolCallCard";
 import { PinnedTaskChecklist } from "./tools/tasks";
 
+const PASSING_KINDS = new Set<TranscriptItem["kind"]>(["thinking", "dom", "notice", "error"]);
+
 function lastSettledIndex(items: TranscriptItem[]): number {
 	for (let index = items.length - 1; index >= 0; index--) {
-		const kind = items[index].kind;
-		if (kind !== "thinking" && kind !== "dom" && kind !== "notice") return index;
+		if (!PASSING_KINDS.has(items[index].kind)) return index;
 	}
 	return -1;
 }
@@ -60,6 +62,8 @@ function renderItem(item: TranscriptItem, sessionKey: string, isLast: boolean) {
 			return <ToolCallCard key={item.id} item={item} sessionKey={sessionKey} />;
 		case "notice":
 			return <NoticeMessage key={item.id} item={item} />;
+		case "error":
+			return <ThreadError key={item.id} item={item} />;
 		case "compaction":
 			return <CompactionDivider key={item.id} item={item} />;
 		case "thinking":

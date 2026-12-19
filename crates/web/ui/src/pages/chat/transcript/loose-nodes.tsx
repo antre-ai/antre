@@ -1,0 +1,35 @@
+// ── What `chat-ui.ts` adds to the thread without the store ──
+
+import type { VNode } from "preact";
+import { Button } from "../../../components/ui/Button";
+import { Prose } from "../../../components/ui/Prose";
+import { t } from "../../../i18n";
+import { Markdown } from "./Markdown";
+import { ErrorLine } from "./ThreadError";
+
+export type MessageRole = "user" | "assistant" | "system" | "error";
+
+export function newMessagesButton(onClick: () => void): VNode {
+	return (
+		<Button
+			size="sm"
+			icon="chevron-down"
+			className="new-content-indicator"
+			onClick={onClick}
+			data-testid="new-messages"
+		>
+			{t("chat:ui.newMessages")}
+		</Button>
+	);
+}
+
+export function messageBody(role: MessageRole, text: string, markdown: boolean): VNode {
+	if (role === "error") return <ErrorLine text={text} />;
+	if (!markdown) return <>{text}</>;
+	const notice = role === "system";
+	return (
+		<Prose size={notice ? "sm" : undefined} className={notice ? "notice-prose" : "msg-prose"}>
+			<Markdown text={text} />
+		</Prose>
+	);
+}

@@ -76,7 +76,16 @@ test.describe("Status line", () => {
 		await expect(line).toContainText("opus in repo");
 		const colored = line.getByText("opus", { exact: true });
 		await expect(colored).toHaveClass(/font-semibold/);
-		await expect(colored).toHaveCSS("color", "rgb(13, 188, 121)");
+		// The green of a terminal is the green of the theme.
+		const green = await page.evaluate(() => {
+			const probe = document.createElement("span");
+			probe.style.color = "var(--state-ok)";
+			document.body.append(probe);
+			const { color } = getComputedStyle(probe);
+			probe.remove();
+			return color;
+		});
+		await expect(colored).toHaveCSS("color", green);
 		const link = line.getByRole("link", { name: "PR #1" });
 		await expect(link).toHaveAttribute("href", "https://example.com/pr/1");
 		await expect(line).not.toContainText("\u001b");

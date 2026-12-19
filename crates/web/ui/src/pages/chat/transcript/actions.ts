@@ -15,6 +15,7 @@ import {
 	type NoticeItem,
 	THINKING_ITEM_ID,
 	type ThinkingItem,
+	type ThreadErrorFields,
 	type ToolItem,
 	type ToolStatus,
 	type TurnFooter,
@@ -253,7 +254,6 @@ function toolErrorText(p: ChatPayload): string | undefined {
 	return err.detail || err.message || undefined;
 }
 
-/** Record a tool result. An end that beats its start creates the card. */
 /** A call the run is waiting on, as `chat.peek` reports it. */
 export interface ActiveToolCall {
 	id: string;
@@ -292,6 +292,7 @@ function toolCardId(p: ChatPayload): string {
 	return getItem(restored, "tool") ? restored : id;
 }
 
+/** Record a tool result. An end that beats its start creates the card. */
 export function endTool(p: ChatPayload): string {
 	const id = toolCardId(p);
 	const status: ToolStatus = p.success ? "ok" : "error";
@@ -367,6 +368,12 @@ export function addUserMessage(fields: UserMessageFields): string {
 export function addNotice(level: NoticeItem["level"], text: string, options: Partial<NoticeItem> = {}): string {
 	const id = options.id || localItemId("notice");
 	appendItem({ kind: "notice", id, level, text, ...options });
+	return id;
+}
+
+export function addError(fields: ThreadErrorFields): string {
+	const id = localItemId("error");
+	appendItem({ ...fields, kind: "error", id });
 	return id;
 }
 

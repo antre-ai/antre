@@ -7,6 +7,7 @@ export default {
 	commandPlaceholder: "Commande shell…",
 	micTooltip: "Cliquez pour enregistrer",
 	working: "En cours · {{elapsed}}",
+	thinking: "Réflexion…",
 	quotaWait: {
 		chip: "Quota · {{time}}",
 		status: "Quota {{provider}} épuisé — reprise automatique à {{time}} (dans {{remaining}})",
@@ -59,6 +60,7 @@ export default {
 		dismiss: "Retirer l’enregistrement",
 		cancel: "Annuler",
 		attachFailed: "L’enregistrement n’a pas pu être joint",
+		transcribedBy: "Transcrit par {{provider}}",
 	},
 	voiceTranscribing: "Transcription...",
 	voiceTranscribingMessage: "Transcription de la voix...",
@@ -440,7 +442,6 @@ export default {
 		sources: "Sources",
 		arguments: "Arguments",
 		moreChars: "[{{count}} caractères de plus]",
-		copied: "Copié",
 		copyPath: "Copier le chemin",
 		copyContent: "Copier le contenu",
 		copyDiff: "Copier le diff",
@@ -699,8 +700,6 @@ export default {
 			in_progress: "En cours",
 			completed: "Fait",
 		},
-		collapse: "Replier le plan",
-		expand: "Déplier le plan",
 	},
 	chapters: {
 		label: "Chapitres",
@@ -928,8 +927,6 @@ export default {
 	},
 	msgActions: {
 		copyMd: "Copier en Markdown",
-		copyFailed: "Échec de la copie dans le presse-papiers",
-		copiedMd: "Copié en Markdown",
 		noVoice: "Impossible de générer la voix de ce message",
 		generatingVoice: "Génération de la voix…",
 		voiceGenerated: "Voix générée",
@@ -946,6 +943,8 @@ export default {
 		retryFailed: "Échec de la nouvelle tentative",
 	},
 	msgVoice: {
+		spoken: "Voix",
+		written: "Texte",
 		footer: "Voix : {{provider}} ({{id}})",
 	},
 	feedback: {
@@ -998,7 +997,6 @@ export default {
 		copyCode: "Copier le code",
 		screenshot: "Capture du navigateur",
 		fullSize: "Cliquez pour voir en taille réelle",
-		closeEsc: "Fermer (Échap)",
 		downloadScreenshot: "Télécharger la capture",
 		open: "Ouvrir",
 		location: "Lieu {{index}}",

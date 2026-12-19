@@ -1,24 +1,15 @@
 // ── Chat UI ─────────────────────────────────────────────────
 
-import { h, render } from "preact";
+import { render } from "preact";
+import { type Rendered, renderInto } from "./components/ui/render";
 import { formatCompact } from "./format";
-import { parseErrorMessage, updateCountdown } from "./helpers";
+import { parseErrorMessage } from "./helpers";
 import { t } from "./i18n";
-import { Markdown } from "./markdown/MarkdownView";
-import { appendNode, hideThinking } from "./pages/chat/transcript/actions";
+import { addError, appendNode, hideThinking } from "./pages/chat/transcript/actions";
+import { type MessageRole, messageBody, newMessagesButton } from "./pages/chat/transcript/loose-nodes";
+import type { ThreadErrorFields } from "./pages/chat/transcript/model";
 import { removeItem } from "./pages/chat/transcript/store";
 import * as S from "./state";
-import { providerWithAccount } from "./stores/account-store";
-import type { AccountRef } from "./types/account";
-
-interface ErrorCardData {
-	icon?: string;
-	title: string;
-	detail?: string;
-	provider?: string;
-	account?: AccountRef | null;
-	resetsAt?: number | null;
-}
 
 export interface DocumentAttachment {
 	display_name: string;
@@ -84,30 +75,23 @@ export function smartScrollToBottom(): void {
 	}
 }
 
+let newContent: Rendered | null = null;
+
 /** Show the "new content" floating indicator on the chat area. */
 export function showNewContentIndicator(): void {
-	if (!S.chatMsgBox) return;
-	let indicator = S.chatMsgBox.querySelector(".new-content-indicator") as HTMLButtonElement | null;
-	if (!indicator) {
-		indicator = document.createElement("button") as HTMLButtonElement;
-		indicator.className = "new-content-indicator";
-		indicator.type = "button";
-		indicator.textContent = `\u2193 ${t("chat:ui.newMessages")}`;
-		indicator.addEventListener("click", () => {
-			scrollChatToBottom(true);
-		});
-		S.chatMsgBox.appendChild(indicator);
-	}
+	if (!S.chatMsgBox || S.chatMsgBox.contains(newContent?.element ?? null)) return;
+	hideNewContentIndicator();
+	newContent = renderInto(
+		S.chatMsgBox,
+		newMessagesButton(() => scrollChatToBottom(true)),
+	);
 }
 
 /** Hide the "new content" floating indicator. */
 export function hideNewContentIndicator(): void {
-	if (!S.chatMsgBox) return;
-	const indicator = S.chatMsgBox.querySelector(".new-content-indicator");
-	if (indicator) indicator.remove();
+	newContent?.remove();
+	newContent = null;
 }
-
-export type MessageRole = "user" | "assistant" | "system" | "error";
 
 /** Append a message; `markdown` renders `content` as markdown components. */
 export function chatAddMsg(cls: MessageRole, content: string, markdown?: boolean): HTMLDivElement | null {
@@ -115,15 +99,10 @@ export function chatAddMsg(cls: MessageRole, content: string, markdown?: boolean
 	clearChatEmptyState();
 	const el = document.createElement("div");
 	el.className = `msg ${cls}`;
+	render(messageBody(cls, content, markdown === true), el);
 	if (cls === "system") {
 		el.classList.add("system-notice");
-	} else if (cls === "error") {
-		el.setAttribute("role", "alert");
-	}
-	if (markdown) {
-		render(h(Markdown, { text: content }), el);
-	} else {
-		el.textContent = content;
+		el.dataset.testid = "thread-notice";
 	}
 	appendNode(el);
 	if (!S.chatBatchLoading && cls === "user") scrollChatToBottom(true);
@@ -141,81 +120,19 @@ export interface ChannelFooterInfo {
 	message_kind?: string;
 }
 
-export function appendChannelFooter(el: HTMLElement, channel: ChannelFooterInfo): void {
-	const ft = document.createElement("div");
-	ft.className = "msg-channel-footer";
-	let label = channel.channel_type || "channel";
-	const who = channel.username ? `@${channel.username}` : channel.sender_name;
-	if (who) label += ` \u00b7 ${who}`;
-	if (channel.message_kind === "voice") {
-		const icon = document.createElement("span");
-		icon.className = "voice-icon";
-		icon.setAttribute("aria-hidden", "true");
-		ft.appendChild(icon);
-	}
-
-	const text = document.createElement("span");
-	text.textContent = t("chat:viaChannel", { label });
-	ft.appendChild(text);
-	el.appendChild(ft);
-}
-
 export function removeThinking(): void {
 	hideThinking();
 }
 
-export function chatAddErrorCard(err: ErrorCardData): HTMLElement | null {
-	if (!S.chatMsgBox) return null;
+/** An error with a title: what a failed run said. */
+export function chatAddErrorCard(error: ThreadErrorFields): void {
+	if (!S.chatMsgBox) return;
 	clearChatEmptyState();
-	const el = document.createElement("div");
-	el.className = "msg error-card";
-
-	const icon = document.createElement("div");
-	icon.className = "error-icon";
-	icon.textContent = err.icon || "\u26A0\uFE0F";
-	el.appendChild(icon);
-
-	const body = document.createElement("div");
-	body.className = "error-body";
-
-	const title = document.createElement("div");
-	title.className = "error-title";
-	title.textContent = err.title;
-	body.appendChild(title);
-
-	if (err.detail) {
-		const detail = document.createElement("div");
-		detail.className = "error-detail";
-		detail.textContent = err.detail;
-		body.appendChild(detail);
-	}
-
-	if (err.provider) {
-		const prov = document.createElement("div");
-		prov.className = "error-detail error-provider";
-		prov.textContent = t("chat:ui.provider", { provider: providerWithAccount(err.provider, err.account) });
-		body.appendChild(prov);
-	}
-
-	if (err.resetsAt) {
-		const countdown = document.createElement("div");
-		countdown.className = "error-countdown";
-		el.appendChild(body);
-		el.appendChild(countdown);
-		updateCountdown(countdown, err.resetsAt);
-		const timer = setInterval(() => {
-			if (updateCountdown(countdown, err.resetsAt!)) clearInterval(timer);
-		}, 1000);
-	} else {
-		el.appendChild(body);
-	}
-
-	appendNode(el);
-	return el;
+	addError(error);
 }
 
-export function chatAddErrorMsg(message: string): HTMLElement | null {
-	return chatAddErrorCard(parseErrorMessage(message));
+export function chatAddErrorMsg(message: string): void {
+	chatAddErrorCard(parseErrorMessage(message));
 }
 
 export function highlightAndScroll(msgEls: (HTMLElement | null)[], messageIndex: number, query: string): void {

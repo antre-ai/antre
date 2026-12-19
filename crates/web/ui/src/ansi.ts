@@ -20,28 +20,30 @@ export interface AnsiSegment {
 	href?: string;
 }
 
-const BASIC_COLORS = [
-	"#000000",
-	"#cd3131",
-	"#0dbc79",
-	"#e5e510",
-	"#2472c8",
-	"#bc3fbc",
-	"#11a8cd",
-	"#e5e5e5",
-	"#666666",
-	"#f14c4c",
-	"#23d18b",
-	"#f5f543",
-	"#3b8eea",
-	"#d670d6",
-	"#29b8db",
-	"#ffffff",
-];
+/** The eight colours of a terminal, then their bright forms, as the tokens of the app. */
+const HUES = ["state-error", "state-ok", "code-number", "state-info", "code-type", "lake"];
+const BRIGHT_HUES = [...HUES.slice(0, 5), "lake-hover"];
 
-function color256(index: number): string | undefined {
+const palette = (black: string, hues: string[], white: string): string[] =>
+	[black, ...hues, white].map((token) => `var(--${token})`);
+
+const TEXT_COLORS = [...palette("ink-muted", HUES, "ink"), ...palette("ink-muted", BRIGHT_HUES, "ink-strong")];
+const GROUND_COLORS = [...palette("raised-2", HUES, "line"), ...palette("line-strong", BRIGHT_HUES, "line-strong")];
+
+const isBlackOrWhite = (index: number): boolean => index % 8 === 0 || index % 8 === 7;
+const NEUTRAL_TEXT = new Set(TEXT_COLORS.filter((_, index) => isBlackOrWhite(index)));
+const HUE_GROUNDS = new Set(GROUND_COLORS.filter((_, index) => !isBlackOrWhite(index)));
+
+/** Black or white on a hue: only the ground of the page reads on all of them in both themes. */
+function readable(style: AnsiStyle): AnsiStyle {
+	const { color, background } = style;
+	if (!(color && background && NEUTRAL_TEXT.has(color) && HUE_GROUNDS.has(background))) return style;
+	return { ...style, color: "var(--ground)" };
+}
+
+function color256(index: number, colors: string[]): string | undefined {
 	if (index < 0 || index > 255) return undefined;
-	if (index < 16) return BASIC_COLORS[index];
+	if (index < 16) return colors[index];
 	if (index < 232) {
 		const value = index - 16;
 		const levels = [0, 95, 135, 175, 215, 255];
@@ -56,7 +58,8 @@ function color256(index: number): string | undefined {
 
 /** Read an extended colour (`38;5;n` or `38;2;r;g;b`) starting at `codes[i]`. */
 function extendedColor(codes: number[], i: number): { color?: string; consumed: number } {
-	if (codes[i + 1] === 5) return { color: color256(codes[i + 2] ?? -1), consumed: 2 };
+	const colors = codes[i] === 48 ? GROUND_COLORS : TEXT_COLORS;
+	if (codes[i + 1] === 5) return { color: color256(codes[i + 2] ?? -1, colors), consumed: 2 };
 	if (codes[i + 1] === 2) {
 		const [r, g, b] = [codes[i + 2], codes[i + 3], codes[i + 4]];
 		const valid = [r, g, b].every((v) => v !== undefined && v >= 0 && v <= 255);
@@ -110,10 +113,10 @@ const SIMPLE_CODES: Record<number, (style: AnsiStyle) => void> = {
 
 /** The basic 16-colour foreground or background a code selects, if any. */
 function basicColor(code: number): { key: "color" | "background"; value: string } | null {
-	if (code >= 30 && code <= 37) return { key: "color", value: BASIC_COLORS[code - 30] };
-	if (code >= 90 && code <= 97) return { key: "color", value: BASIC_COLORS[code - 90 + 8] };
-	if (code >= 40 && code <= 47) return { key: "background", value: BASIC_COLORS[code - 40] };
-	if (code >= 100 && code <= 107) return { key: "background", value: BASIC_COLORS[code - 100 + 8] };
+	if (code >= 30 && code <= 37) return { key: "color", value: TEXT_COLORS[code - 30] };
+	if (code >= 90 && code <= 97) return { key: "color", value: TEXT_COLORS[code - 90 + 8] };
+	if (code >= 40 && code <= 47) return { key: "background", value: GROUND_COLORS[code - 40] };
+	if (code >= 100 && code <= 107) return { key: "background", value: GROUND_COLORS[code - 100 + 8] };
 	return null;
 }
 
@@ -155,7 +158,8 @@ export function parseAnsi(line: string): AnsiSegment[] {
 	let last = 0;
 	const push = (text: string) => {
 		if (!text) return;
-		segments.push(href ? { text, style, href } : { text, style });
+		const shown = readable(style);
+		segments.push(href ? { text, style: shown, href } : { text, style: shown });
 	};
 	for (const match of line.matchAll(ESCAPE)) {
 		push(line.slice(last, match.index));

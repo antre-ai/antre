@@ -39,7 +39,7 @@ test.describe("Ollama Qwen Live", () => {
 						return `history-rpc-error:${historyResponse?.error?.message || "unknown error"}`;
 					}
 
-					const pageErrorMessages = page.locator(".error-card, .msg.error");
+					const pageErrorMessages = page.getByTestId("thread-error");
 					const pageErrorCount = await pageErrorMessages.count();
 					if (pageErrorCount > 0) {
 						const pageErrorText = await pageErrorMessages
@@ -66,7 +66,7 @@ test.describe("Ollama Qwen Live", () => {
 		expect(finalAssistantContent).not.toContain(SYSTEM_MESSAGE_ERROR);
 		expect(assistantMessages.at(-1)?.provider).toBe("custom-ollama-qwen");
 		expect(String(assistantMessages.at(-1)?.model || "")).toContain(qwenModel.id.replace(PROVIDER_PREFIX, ""));
-		await expect(page.locator(".error-card, .msg.error")).toHaveCount(0);
+		await expect(page.getByTestId("thread-error")).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});

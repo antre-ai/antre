@@ -253,7 +253,7 @@ test.describe("the account in the chat", () => {
 			total: 2,
 			next: { provider: "zai-code", model: GLM, account: null },
 		});
-		await expect(page.locator(".provider-failover-notice")).toContainText("kimi-code · Work refused: rate limited");
+		await expect(page.getByTestId("provider-failover")).toContainText("kimi-code · Work refused: rate limited");
 		rpc.emit("chat", {
 			sessionKey: "main",
 			state: "quota_wait",

@@ -467,9 +467,8 @@ test.describe("WebSocket connection lifecycle", () => {
 
 		var assistant = page.locator("#messages .msg.assistant").last();
 		await expect(assistant).toContainText("voice fallback should be available");
-		await expect(assistant.locator(".msg-voice-warning")).toContainText("timeout");
-		// Voice action is now an icon button in the action bar
-		await expect(assistant.locator('.msg-action-btn[title="Voice it"]')).toBeVisible();
+		await expect(assistant.getByTestId("voice-warning")).toContainText("timeout");
+		await expect(assistant.getByRole("button", { name: "Voice it", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -496,11 +495,11 @@ test.describe("WebSocket connection lifecycle", () => {
 
 		var assistant = page.locator("#messages .msg.assistant").last();
 		await expect(assistant).toContainText("try generating voice now");
-		var voiceBtn = assistant.locator('.msg-action-btn[title="Voice it"]');
+		var voiceBtn = assistant.getByRole("button", { name: "Voice it", exact: true });
 		await expect(voiceBtn).toBeVisible();
 		await voiceBtn.click();
-		// After failed RPC the button title reverts and a toast is shown
-		await expect(voiceBtn).toHaveAttribute("title", "Voice it");
+		await expect(page.getByTestId("toast").getByText(/Voice generation failed for test/)).toBeVisible();
+		await expect(voiceBtn).toBeEnabled();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -529,10 +528,10 @@ test.describe("WebSocket connection lifecycle", () => {
 		});
 
 		var assistant = page.locator("#messages .msg.assistant").last();
-		var voiceBtn = assistant.locator('.msg-action-btn[title="Voice it"]');
+		var voiceBtn = assistant.getByRole("button", { name: "Voice it", exact: true });
 		await expect(voiceBtn).toBeVisible();
 		await voiceBtn.click();
-		await expect(assistant.locator(".msg-tts-provider-footer")).toContainText("TTS: OpenAI TTS (openai)");
+		await expect(assistant.getByTestId("voice-provider")).toContainText("TTS: OpenAI TTS (openai)");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -619,9 +618,9 @@ test.describe("WebSocket connection lifecycle", () => {
 
 		const card = page.locator(`#tool-${toolCallId}`);
 		await expect(card).toBeVisible();
-		await expect(card).toHaveClass(/exec-ok/);
-		await expect(page.locator(`#tool-${toolCallId} .exec-status`)).toHaveCount(0);
-		await expect(page.locator(`#tool-${toolCallId} .exec-output`)).toContainText("ok");
+		await expect(card).toHaveAttribute("data-tool-state", "ok");
+		await expect(card.getByTestId("tool-running")).toHaveCount(0);
+		await expect(card.getByTestId("tool-body")).toContainText("ok");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -644,7 +643,7 @@ test.describe("WebSocket connection lifecycle", () => {
 			},
 		});
 
-		await expect(page.locator(`#tool-${toolCallId} .exec-status`)).toBeVisible();
+		await expect(page.locator(`#tool-${toolCallId}`).getByTestId("tool-running")).toBeVisible();
 
 		await expectRpcOk(page, "system-event", {
 			event: "chat",
@@ -659,8 +658,8 @@ test.describe("WebSocket connection lifecycle", () => {
 			},
 		});
 
-		await expect(page.locator(`#tool-${toolCallId} .exec-status`)).toHaveCount(0);
-		await expect(page.locator(`#tool-${toolCallId}`)).toHaveClass(/exec-ok/);
+		await expect(page.locator(`#tool-${toolCallId}`)).toHaveAttribute("data-tool-state", "ok");
+		await expect(page.locator(`#tool-${toolCallId}`).getByTestId("tool-running")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -705,10 +704,10 @@ test.describe("WebSocket connection lifecycle", () => {
 		const card = page.locator(`#tool-${toolCallId}`);
 		await expect(card).toBeVisible();
 		await expect(card.locator("img.map-service-icon")).toHaveCount(0);
-		const mapLink = card.locator("a.map-link-row");
+		const mapLink = card.getByRole("link");
 		await expect(mapLink).toHaveCount(1);
-		await expect(mapLink.locator(".map-link-name")).toHaveText("Tartine Bakery");
-		await expect(mapLink.locator(".map-link-meta")).toHaveText("⭐4.7 - Open till 4PM");
+		await expect(mapLink).toHaveText("Tartine Bakery");
+		await expect(card.getByText("⭐4.7 - Open till 4PM", { exact: true })).toBeVisible();
 		await expect(mapLink).toHaveAttribute("title", 'Open "Tartine Bakery ⭐4.7 - Open till 4PM" in maps');
 		await expect(card.locator('a:has-text("Tartine Bakery")')).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
@@ -835,10 +834,10 @@ test.describe("WebSocket connection lifecycle", () => {
 		// The reasoning shows just before the tool card, outside it
 		const toolCard = page.locator("#tool-run-think-tool-tc-web-search-1");
 		await expect(toolCard).toBeVisible();
-		await expect(toolCard.locator(".msg-reasoning")).toHaveCount(0);
-		const reasoning = page.locator(".msg-reasoning:has(+ #tool-run-think-tool-tc-web-search-1)");
+		await expect(toolCard.getByTestId("reasoning")).toHaveCount(0);
+		const reasoning = page.locator("[data-testid=reasoning]:has(+ #tool-run-think-tool-tc-web-search-1)");
 		await expect(reasoning).toBeVisible();
-		await expect(reasoning.locator(".msg-reasoning-body")).toHaveText("I need to search the web for recent news");
+		await expect(reasoning).toContainText("I need to search the web for recent news");
 
 		// 5. final with same reasoning should NOT duplicate the disclosure
 		await expectRpcOk(page, "system-event", {
@@ -855,7 +854,7 @@ test.describe("WebSocket connection lifecycle", () => {
 			},
 		});
 		// Only one reasoning disclosure should exist (the preserved one, not a duplicate)
-		await expect(page.locator(".msg-reasoning")).toHaveCount(1);
+		await expect(page.getByTestId("reasoning")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
 

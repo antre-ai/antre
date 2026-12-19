@@ -99,7 +99,7 @@ test.describe("Background command cards", () => {
 		await expect(card.getByText("cargo test", { exact: true })).toBeVisible();
 		await expect(card.getByText("Exited 101", { exact: true })).toBeVisible();
 		await expect(card.getByText("12s", { exact: true })).toBeVisible();
-		await expect(card).toHaveClass(/bg-task-failed/);
+		await expect(card).toHaveAttribute("data-outcome", "failed");
 		await expect(page.locator("#messages .msg.user")).toHaveCount(0);
 		await expect(page.getByText("[Background command sh-e2ecard ended]")).toHaveCount(0);
 
@@ -108,7 +108,8 @@ test.describe("Background command cards", () => {
 		await card.getByText("Last output", { exact: true }).click();
 		await expect(tail).toBeVisible();
 		// The task is not known to this page, so there is nothing to open or stop.
-		await expect(card.getByRole("button")).toHaveCount(0);
+		await expect(card.getByRole("button")).toHaveCount(1);
+		await expect(card.getByRole("button", { name: /^Copy/ })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -120,7 +121,7 @@ test.describe("Background command cards", () => {
 			origin: notice({ exitCode: 0, tail: "", durationMs: 65_000 }),
 		});
 		const card = page.getByTestId("bg-task-card");
-		await expect(card).toHaveClass(/bg-task-completed/);
+		await expect(card).toHaveAttribute("data-outcome", "completed");
 		await expect(card.getByText("Exited 0", { exact: true })).toBeVisible();
 		await expect(card.getByText("1m 5s", { exact: true })).toBeVisible();
 		await expect(card.getByText("It printed nothing.", { exact: true })).toBeVisible();

@@ -5,6 +5,8 @@
 // with the summary the model got one click away.
 
 import { useState } from "preact/hooks";
+import { Button } from "../../../components/ui/Button";
+import { Prose } from "../../../components/ui/Prose";
 import { useTranslation } from "../../../i18n";
 import { Markdown } from "./Markdown";
 import type { CompactionItem } from "./model";
@@ -17,40 +19,43 @@ export function CompactionDivider({ item }: CompactionDividerProps) {
 	const { t } = useTranslation("chat");
 	const [open, setOpen] = useState(false);
 	const hasSummary = item.summary.trim().length > 0;
+	const label = (
+		<span className="compaction-divider-label">
+			<span>{t("compactionDivider.label")}</span>
+			{item.compactedMessages > 0 ? (
+				<span className="text-ink-muted">{t("compactionDivider.messages", { count: item.compactedMessages })}</span>
+			) : null}
+		</span>
+	);
 	return (
 		<div
-			className="msg compaction-divider"
+			className="compaction-divider"
 			data-item-id={item.id}
 			data-history-index={item.historyIndex}
 			data-testid="compaction-divider"
 		>
-			<button
-				type="button"
-				className="compaction-divider-head"
-				aria-expanded={open}
-				disabled={!hasSummary}
-				onClick={() => setOpen(!open)}
-			>
-				<span className="compaction-divider-line" aria-hidden="true" />
-				<span className="compaction-divider-label">{t("compactionDivider.label")}</span>
-				{item.compactedMessages > 0 ? (
-					<span className="compaction-divider-count">
-						{t("compactionDivider.messages", { count: item.compactedMessages })}
-					</span>
-				) : null}
+			<div className="compaction-divider-head">
 				{hasSummary ? (
-					<span className={`an-i an-i--sm ${open ? "an-i-chevron-down" : "an-i-chevron-right"}`} aria-hidden="true" />
-				) : null}
-				<span className="compaction-divider-line" aria-hidden="true" />
-			</button>
+					<Button
+						variant="ghost"
+						size="sm"
+						longLabel="wrap"
+						iconEnd={open ? "chevron-down" : "chevron-right"}
+						aria-expanded={open}
+						onClick={() => setOpen(!open)}
+					>
+						{label}
+					</Button>
+				) : (
+					<span className="an-type-caption">{label}</span>
+				)}
+			</div>
 			{open ? (
 				<div className="compaction-divider-body">
-					<p className="compaction-divider-note">
-						{item.legacy ? t("compactionDivider.legacyNote") : t("compactionDivider.note")}
-					</p>
-					<div className="compaction-divider-summary">
+					<p>{item.legacy ? t("compactionDivider.legacyNote") : t("compactionDivider.note")}</p>
+					<Prose size="sm" data-testid="compaction-summary">
 						<Markdown text={item.summary} />
-					</div>
+					</Prose>
 				</div>
 			) : null}
 		</div>

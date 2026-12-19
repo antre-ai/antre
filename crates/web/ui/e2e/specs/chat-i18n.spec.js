@@ -95,10 +95,11 @@ test.describe("Chat strings follow the locale", () => {
 				result: { stdout: id, stderr: "", exit_code: 0 },
 			});
 		}
-		await expect(page.locator(".tool-group-summary")).toHaveText("Exécuté 2 commandes");
-		await page.locator(".tool-group-header").click();
-		await expect(page.locator("#tool-run-fr-fr1 .tool-card-verb")).toHaveText("Exécuter");
-		await page.locator("#tool-run-fr-fr1 .tool-card-header").click();
+		await expect(page.getByTestId("tool-group-toggle")).toHaveText("Exécuté 2 commandes");
+		await page.getByTestId("tool-group-toggle").click();
+		const frenchCall = page.locator("#tool-run-fr-fr1").getByTestId("tool-toggle");
+		await expect(frenchCall).toHaveText(/^Exécuter/);
+		await frenchCall.click();
 		await expect(
 			page.locator("#tool-run-fr-fr1").getByRole("button", { name: "Copier la commande", exact: true }),
 		).toBeVisible();
@@ -159,8 +160,8 @@ test.describe("Chat strings follow the locale", () => {
 			result: { content: "a\nb", total_lines: 2 },
 		});
 		const card = page.locator("#tool-run-tw-tw1");
-		await expect(card.locator(".tool-card-verb")).toHaveText("讀取");
-		await expect(card.locator(".tool-card-badge")).toHaveText("2 行");
+		await expect(card.getByTestId("tool-toggle")).toContainText("讀取");
+		await expect(card.getByTestId("tool-badge")).toHaveText("2 行");
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -1,11 +1,14 @@
 // ── Session loop banner ─────────────────────────────────────
 
 import { useEffect, useState } from "preact/hooks";
+import { Badge } from "../../components/ui/Badge";
+import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import { loopNextRun, loopPace, refreshLoop, sessionLoop, stopLoop, watchLoop } from "./loop";
+import { RunBanner } from "./RunBanner";
 
 const CLOCK_TICK_MS = 1000;
 
@@ -34,22 +37,25 @@ export function LoopBanner() {
 		if (!ok) showToast(t("loop.stopFailed"), "error");
 	};
 	return (
-		<div className="goal-banner" data-testid="loop-banner">
-			<div className="goal-row">
-				<span className="goal-meta">{t("loop.label")}</span>
-				<span className="goal-status goal-status-active">{loopPace(entry)}</span>
-				<span className="goal-objective" title={entry.prompt}>
-					{entry.prompt}
-				</span>
-				<span className="goal-meta" data-testid="loop-next">
-					{loopNextRun(entry, now)}
-				</span>
-				<span className="goal-meta">{t("loop.runs", { count: entry.iterations })}</span>
-				<button type="button" className="queued-action" disabled={busy} onClick={() => void stop()}>
-					{t("loop.stop")}
-				</button>
-			</div>
-			{entry.reason ? <div className="goal-meta">{t("loop.reason", { reason: entry.reason })}</div> : null}
-		</div>
+		<RunBanner
+			icon="refresh"
+			name={t("loop.label")}
+			text={entry.prompt}
+			badge={
+				<Badge tone="accent" size="sm">
+					{loopPace(entry)}
+				</Badge>
+			}
+			meta={
+				<>
+					<span data-testid="loop-next">{loopNextRun(entry, now)}</span>
+					<span>{t("loop.runs", { count: entry.iterations })}</span>
+				</>
+			}
+			actions={<IconButton icon="stop" label={t("loop.stop")} busy={busy} onClick={() => void stop()} />}
+			data-testid="loop-banner"
+		>
+			{entry.reason ? <p>{t("loop.reason", { reason: entry.reason })}</p> : null}
+		</RunBanner>
 	);
 }

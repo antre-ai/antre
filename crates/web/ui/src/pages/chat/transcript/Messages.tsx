@@ -1,49 +1,39 @@
 // ── Transcript message components ───────────────────────────
-//
-// Class names match the markup the imperative renderer produced (`.msg`,
-// `.msg-model-footer`, `.msg-action-bar`, ...) so existing CSS applies.
-// Leaf widgets that still build their own DOM (audio player, document card,
-// action bar) are mounted into dedicated slots so Preact never diffs them.
 
-import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { appendChannelFooter } from "../../../chat-ui";
+import { useLayoutEffect, useRef } from "preact/hooks";
+import type { ChannelFooterInfo } from "../../../chat-ui";
+import { Badge, StatusDot } from "../../../components/ui/Badge";
+import { Disclosure } from "../../../components/ui/Disclosure";
+import { Icon } from "../../../components/ui/Icon";
 import { contextMenuTrigger } from "../../../components/ui/Menu";
-import {
-	formatAssistantTokenUsage,
-	formatTokenSpeed,
-	renderAudioPlayer,
-	renderDocument,
-	tokenSpeedTone,
-} from "../../../helpers";
+import { Notice } from "../../../components/ui/Notice";
+import { Prose } from "../../../components/ui/Prose";
+import { Loading } from "../../../components/ui/States";
+import { formatAssistantTokenUsage, formatTokenSpeed, tokenSpeedTone } from "../../../helpers";
 import { t } from "../../../i18n";
-import { appendMessageActions } from "../../../message-actions";
-import { upsertTtsProviderFooter } from "../../../message-voice";
+import { voiceProviderText } from "../../../message-voice";
+import { sessionMediaUrl } from "../../../session-media";
 import { shownAccount } from "../../../stores/account-store";
 import { showThinkingTail } from "../../../ws/shared";
 import { Markdown } from "./Markdown";
+import { FileCard, VoicePlayer } from "./media";
 import { assistantMessageMenu, userMessageMenu } from "./message-menu";
 import type { AssistantItem, AssistantUsage, DomItem, NoticeItem, ThinkingItem, UserItem } from "./model";
+import { ReplyActions } from "./ReplyActions";
+import { ErrorLine } from "./ThreadError";
 import { UserActions } from "./UserActions";
 import { VersionSwitch } from "./VersionSwitch";
 
-/** Runs `mount` once on a slot element; the slot content is owned by `mount`. */
-function ImperativeSlot({ mount, deps }: { mount: (el: HTMLElement) => void; deps: unknown[] }) {
-	const ref = useRef<HTMLDivElement>(null);
-	useLayoutEffect(() => {
-		const el = ref.current;
-		if (!el) return;
-		el.textContent = "";
-		mount(el);
-		// biome-ignore lint/correctness/useExhaustiveDependencies: callers pass the inputs `mount` reads.
-	}, deps);
-	return <div ref={ref} className="contents" />;
-}
-
-function documentMediaSrc(sessionKey: string, storedName: string, url?: string): string {
-	if (url) return url;
-	if (!storedName) return "#";
-	return `/api/sessions/${encodeURIComponent(sessionKey)}/media/${encodeURIComponent(storedName)}`;
+/** Where a message typed in another app came from: "via telegram · @ada". */
+function ChannelNote({ channel }: { channel: ChannelFooterInfo }) {
+	const who = channel.username ? `@${channel.username}` : channel.sender_name;
+	const label = [channel.channel_type || t("chat:delivery.unknownChannel"), who].filter(Boolean).join(" \u00b7 ");
+	return (
+		<div className="msg-note" data-testid="channel-note">
+			{channel.message_kind === "voice" ? <Icon name="mic" size="sm" /> : null}
+			<span>{t("chat:viaChannel", { label })}</span>
+		</div>
+	);
 }
 
 interface UserMessageProps {
@@ -61,39 +51,31 @@ export function UserMessage({ item, sessionKey }: UserMessageProps) {
 				data-history-index={item.historyIndex}
 				{...contextMenuTrigger(() => userMessageMenu(item, sessionKey))}
 			>
-				{item.audioSrc ? (
-					<ImperativeSlot mount={(el) => renderAudioPlayer(el, item.audioSrc as string)} deps={[item.audioSrc]} />
-				) : null}
+				{item.audioSrc ? <VoicePlayer src={item.audioSrc} /> : null}
 				{hasText ? (
-					<div className={item.audioSrc ? "mt-2" : "contents"}>
+					<Prose className="msg-prose">
 						<Markdown text={item.text} />
-					</div>
+					</Prose>
 				) : null}
 				{item.images.length > 0 ? (
-					<div className="msg-image-row">
+					<div className="msg-images">
 						{item.images.map((img) => (
 							<img key={img.dataUrl} className="msg-image-thumb" src={img.dataUrl} alt={img.name} />
 						))}
 					</div>
 				) : null}
-				{item.documents.length > 0 ? (
-					<ImperativeSlot
-						mount={(el) => {
-							for (const doc of item.documents) {
-								const src = documentMediaSrc(sessionKey, doc.stored_filename, doc.url);
-								renderDocument(el, src, doc.display_name || doc.stored_filename, doc.mime_type, doc.size_bytes);
-							}
-						}}
-						deps={[item.documents, sessionKey]}
+				{item.documents.map((doc) => (
+					<FileCard
+						key={doc.stored_filename || doc.url}
+						sessionKey={sessionKey}
+						src={doc.url || sessionMediaUrl(sessionKey, doc.stored_filename)}
+						name={doc.display_name || doc.stored_filename}
+						mimeType={doc.mime_type}
+						sizeBytes={doc.size_bytes}
 					/>
-				) : null}
-				{item.channel ? (
-					<ImperativeSlot
-						mount={(el) => appendChannelFooter(el, item.channel as NonNullable<UserItem["channel"]>)}
-						deps={[item.channel]}
-					/>
-				) : null}
-				{item.footnote ? <div className="msg-model-footer">{item.footnote}</div> : null}
+				))}
+				{item.channel ? <ChannelNote channel={item.channel} /> : null}
+				{item.footnote ? <div className="msg-note">{item.footnote}</div> : null}
 			</div>
 			<div className="msg-user-footer">
 				<VersionSwitch item={item} sessionKey={sessionKey} />
@@ -113,15 +95,20 @@ export function ReasoningBlock({ text, durationMs }: ReasoningBlockProps) {
 	const normalized = (text || "").trim();
 	if (!normalized) return null;
 	const seconds = durationMs ? Math.max(1, Math.round(durationMs / 1000)) : 0;
+	const label = seconds ? t("chat:a11y.thoughtFor", { seconds }) : t("chat:a11y.reasoning");
 	return (
-		<details className="msg-reasoning">
-			<summary className="msg-reasoning-summary an-thinking">
-				<span className="an-i an-i-brain an-i--sm" aria-hidden="true" />
-				{seconds ? t("chat:a11y.thoughtFor", { seconds }) : t("chat:a11y.reasoning")}
-				<span className="an-i an-i-chevron-right an-i--sm msg-reasoning-chevron" aria-hidden="true" />
-			</summary>
-			<div className="msg-reasoning-body an-thinking__tail">{normalized}</div>
-		</details>
+		<Disclosure
+			className="msg-reasoning"
+			data-testid="reasoning"
+			label={
+				<span className="msg-reasoning-label">
+					<Icon name="brain" size="sm" />
+					{label}
+				</span>
+			}
+		>
+			<div className="msg-reasoning-body">{normalized}</div>
+		</Disclosure>
 	);
 }
 
@@ -152,7 +139,9 @@ export function UsageFooter({ usage, replyMedium, createdAt, showTime }: UsageFo
 				<span className={`msg-token-speed${tone ? ` msg-token-speed-${tone}` : ""}`}>{` \u00b7 ${speed}`}</span>
 			) : null}
 			{replyMedium === "voice" || replyMedium === "text" ? (
-				<span className="reply-medium-badge">{replyMedium}</span>
+				<Badge size="sm" outline>
+					{t(replyMedium === "voice" ? "chat:msgVoice.spoken" : "chat:msgVoice.written")}
+				</Badge>
 			) : null}
 			{showTime && createdAt ? (
 				<span className="msg-footer-time">
@@ -170,114 +159,92 @@ interface AssistantMessageProps {
 	item: AssistantItem;
 	sessionKey: string;
 	isLast: boolean;
-	/** Extra controls rendered after the action bar (rewind, regenerate). */
-	children?: ComponentChildren;
 }
 
-export function AssistantMessage({ item, sessionKey, isLast, children }: AssistantMessageProps) {
+export function AssistantMessage({ item, sessionKey, isLast }: AssistantMessageProps) {
 	const hasText = item.text.trim().length > 0;
-	const ref = useRef<HTMLDivElement>(null);
-	const actionsRef = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		if (ref.current && item.ttsProvider) upsertTtsProviderFooter(ref.current, item.ttsProvider);
-	}, [item.ttsProvider]);
-	// The action buttons are still built imperatively, into their slot.
-	useLayoutEffect(() => {
-		const host = ref.current;
-		const slot = actionsRef.current;
-		if (!(host && slot && item.final)) return;
-		slot.textContent = "";
-		appendMessageActions({
-			messageEl: slot,
-			hostEl: host,
-			sessionKey,
-			messageIndex: item.historyIndex,
-			text: item.text,
-			runId: item.runId,
-			hasAudio: !!item.audioSrc,
-		});
-	}, [item.final, item.historyIndex, item.runId, item.text, sessionKey, item.audioSrc]);
 	return (
 		<>
 			<ReasoningBlock text={item.reasoning} durationMs={item.reasoningMs} />
 			<div
-				ref={ref}
 				className={`msg assistant${item.streaming ? " streaming" : ""}`}
 				data-item-id={item.id}
 				data-history-index={item.historyIndex}
 				data-run-id={item.runId}
 				{...(item.final ? contextMenuTrigger(() => assistantMessageMenu(item, sessionKey)) : {})}
 			>
-				{item.audioSrc ? (
-					<ImperativeSlot
-						mount={(el) => renderAudioPlayer(el, item.audioSrc as string, item.audioAutoplay === true)}
-						deps={[item.audioSrc]}
-					/>
-				) : null}
+				{item.audioSrc ? <VoicePlayer src={item.audioSrc} autoplay={item.audioAutoplay === true} /> : null}
 				{hasText ? (
-					<div className={item.audioSrc ? "mt-2" : "contents"}>
+					<Prose className="msg-prose">
 						<Markdown text={item.text} streaming={item.streaming} />
-					</div>
+					</Prose>
 				) : null}
 				{item.final && item.audioWarning ? (
-					<div className="voice-error-result msg-voice-warning">{item.audioWarning}</div>
+					<Notice compact tone="warn" data-testid="voice-warning">
+						{item.audioWarning}
+					</Notice>
 				) : null}
 				{item.final ? (
 					<div className="msg-footer">
-						<div ref={actionsRef} className="contents" />
+						<ReplyActions item={item} sessionKey={sessionKey} />
 						<UsageFooter
 							usage={item.usage}
 							replyMedium={item.replyMedium}
 							createdAt={item.createdAt}
 							showTime={isLast}
 						/>
+						{item.ttsProvider ? (
+							<div className="msg-note" data-testid="voice-provider">
+								{voiceProviderText(item.ttsProvider)}
+							</div>
+						) : null}
 					</div>
 				) : null}
-				{children}
 			</div>
 		</>
 	);
 }
 
 export function NoticeMessage({ item }: { item: NoticeItem }) {
-	const className = `msg ${item.level}${item.level === "system" ? " system-notice" : ""}${item.className ? ` ${item.className}` : ""}`;
-	if (item.markdown) {
-		return (
-			<div className={className} data-item-id={item.id} role={item.level === "error" ? "alert" : undefined}>
-				<Markdown text={item.text} />
-			</div>
-		);
-	}
+	if (item.level === "error") return <ErrorLine text={item.text} itemId={item.id} />;
 	return (
-		<div className={className} data-item-id={item.id} role={item.level === "error" ? "alert" : undefined}>
-			{item.text}
+		<div className="msg system system-notice" data-item-id={item.id} data-testid={item.testId ?? "thread-notice"}>
+			{item.tone ? <StatusDot tone={item.tone} /> : null}
+			{item.markdown ? (
+				<Prose size="sm" className="notice-prose">
+					<Markdown text={item.text} />
+				</Prose>
+			) : (
+				item.text
+			)}
 		</div>
 	);
 }
 
+/** The last thing of the thread while a run has nothing else to show, or while a session loads. */
 export function ThinkingIndicator({ item }: { item: ThinkingItem }) {
-	const textRef = useRef<HTMLSpanElement>(null);
+	const textRef = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
 		if (textRef.current) showThinkingTail(textRef.current);
 	}, [item.text]);
-	const loading = item.tone === "loading";
+	if (item.tone === "loading") {
+		return (
+			<Loading
+				id="sessionLoadIndicator"
+				className="thread-loading"
+				label={item.text || t("chat:a11y.loadingSession")}
+			/>
+		);
+	}
 	return (
-		<div
-			className={`msg assistant thinking${loading ? " session-loading" : ""}`}
-			id={loading ? "sessionLoadIndicator" : "thinkingIndicator"}
-		>
-			{item.text && !loading ? (
-				<span ref={textRef} className="thinking-text">
+		<div className="thread-thinking" id="thinkingIndicator">
+			{item.text ? (
+				<div ref={textRef} className="thinking-text">
 					{item.text}
-				</span>
+				</div>
 			) : (
-				<span className="thinking-dots">
-					<span />
-					<span />
-					<span />
-				</span>
+				<Loading label={t("chat:thinking")} />
 			)}
-			{loading ? <span className="session-loading-label">{item.text || t("chat:a11y.loadingSession")}</span> : null}
 		</div>
 	);
 }
@@ -286,8 +253,7 @@ export function DomSlot({ item }: { item: DomItem }) {
 	const ref = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
 		const host = ref.current;
-		if (!host) return;
-		if (item.node.parentNode !== host) host.appendChild(item.node);
+		if (host && item.node.parentNode !== host) host.replaceChildren(item.node);
 	}, [item.node]);
 	return <div ref={ref} className="contents" data-item-id={item.id} />;
 }

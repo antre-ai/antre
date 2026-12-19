@@ -1,17 +1,21 @@
 // ── Collapsible tool call card and groups ───────────────────
 
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
+import { Button, ButtonLink } from "../../../../components/ui/Button";
+import { classNames } from "../../../../components/ui/class-names";
+import { Icon } from "../../../../components/ui/Icon";
 import { contextMenuTrigger } from "../../../../components/ui/Menu";
 import { formatDuration } from "../../../../format";
 import { t } from "../../../../i18n";
 import { navigate } from "../../../../router";
 import type { ToolResult } from "../../../../types/ws-events";
-import { appendToolResult } from "../../../../ws/tool-helpers";
 import { ReasoningBlock, UsageFooter } from "../Messages";
+import { hasToolMedia, ToolMedia } from "../media";
 import { toolCardMenu } from "../message-menu";
 import type { ToolItem } from "../model";
-import { type ToolActivity, toolActivity, toolView } from "./registry";
-import { isRecord, num, OutputBlock, str } from "./shared";
+import { type ToolActivity, type ToolView, toolActivity, toolView } from "./registry";
+import { isRecord, num, str } from "./shared";
+import { OutputBlock } from "./ToolText";
 
 const VALIDATION_ERROR_MARKERS = ["missing field", "missing required", "missing 'action'", "missing 'url'"];
 
@@ -22,12 +26,12 @@ export function isValidationError(item: ToolItem): boolean {
 	return VALIDATION_ERROR_MARKERS.some((marker) => detail.includes(marker));
 }
 
-function stateClass(item: ToolItem): string {
+function stateClass(item: ToolItem): string | undefined {
 	switch (item.status) {
 		case "running":
 			return "running";
 		case "ok":
-			return "exec-ok";
+			return undefined;
 		case "cancelled":
 			return "exec-cancelled";
 		case "retry":
@@ -54,48 +58,77 @@ function elapsedLabel(item: ToolItem, now: number): string {
 	return end === undefined ? "" : formatDuration(end - item.startedAt);
 }
 
-/** stdout and stderr, each with its own copy button, and a non-zero exit code. */
-function TextResult({ item }: { item: ToolItem }) {
+/** stdout and stderr, each with its own copy button, and a non-zero exit code the badge does not give. */
+function TextResult({ item, withExit }: { item: ToolItem; withExit: boolean }) {
 	if (item.status !== "ok" || !isRecord(item.result)) return null;
-	const stdout = str(item.result.stdout).replace(/\n+$/, "");
-	const stderr = str(item.result.stderr).replace(/\n+$/, "");
 	const exit = num(item.result.exit_code);
 	return (
 		<>
-			<OutputBlock text={stdout} />
-			<OutputBlock text={stderr} className="exec-stderr" />
-			{exit !== null && exit !== 0 ? <div className="exec-exit">{`exit ${exit}`}</div> : null}
+			<OutputBlock text={str(item.result.stdout).replace(/\n+$/, "")} />
+			<OutputBlock text={str(item.result.stderr).replace(/\n+$/, "")} tone="warn" />
+			{withExit && exit ? <div className="text-state-error">{t("chat:tools.exit", { code: exit })}</div> : null}
 		</>
 	);
 }
 
 /** Deliverables (screenshots, documents, maps), shown under the row even when it is folded. */
 function MediaResult({ item, sessionKey }: { item: ToolItem; sessionKey: string }) {
-	const ref = useRef<HTMLDivElement>(null);
-	useLayoutEffect(() => {
-		const el = ref.current;
-		if (!el) return;
-		el.textContent = "";
-		if (item.status === "ok" && isRecord(item.result))
-			appendToolResult(el, item.result as ToolResult, sessionKey, "media");
-	}, [item.result, item.status, sessionKey]);
-	return <div ref={ref} className="contents" />;
+	if (item.status !== "ok" || !isRecord(item.result)) return null;
+	const result = item.result as ToolResult;
+	if (!hasToolMedia(result)) return null;
+	return (
+		<div className="tool-card-media">
+			<ToolMedia result={result} sessionKey={sessionKey} />
+		</div>
+	);
 }
 
 function SkillHint({ name }: { name: string }) {
 	return (
-		<div className="skill-hint">
+		<div className="tool-card-note">
 			{name === "create_skill" ? t("chat:tools.skillCreated") : t("chat:tools.skillUpdated")}
-			<a
+			<ButtonLink
+				variant="link"
 				href="/skills"
-				onClick={(e) => {
-					e.preventDefault();
+				onClick={(event) => {
+					event.preventDefault();
 					navigate("/skills");
 				}}
 			>
 				{t("chat:tools.personalSkills")}
-			</a>
+			</ButtonLink>
 		</div>
+	);
+}
+
+/** Verb and target of a call, or the sentence it gave about itself. */
+function CallTitle({ view }: { view: ToolView }) {
+	if (view.label) {
+		return (
+			<span className="tool-card-label" title={view.target || view.label}>
+				{view.label}
+			</span>
+		);
+	}
+	return (
+		<>
+			<span className="tool-card-verb">{view.verb}</span>
+			{view.target ? (
+				<span className="tool-card-target" title={view.target}>
+					{view.target}
+				</span>
+			) : null}
+		</>
+	);
+}
+
+/** "running… 12s" at the end of a row. */
+function RunningMark({ elapsed }: { elapsed: string }) {
+	return (
+		<span className="tool-running" data-testid="tool-running">
+			<span>{t("chat:tools.running")}</span>
+			{elapsed ? <span data-testid="tool-elapsed">{elapsed}</span> : null}
+		</span>
 	);
 }
 
@@ -106,65 +139,53 @@ interface ToolCallCardProps {
 
 export function ToolCallCard({ item, sessionKey }: ToolCallCardProps) {
 	const view = toolView(item);
-	const state = stateClass(item);
 	const running = item.status === "running";
 	const [open, setOpen] = useState<boolean | null>(null);
 	const expanded = open ?? view.openByDefault === true;
 	const now = useTicker(running);
-	const elapsed = running ? elapsedLabel(item, now) : "";
 	const bodyId = `${item.id}-body`;
 	return (
 		<>
 			<ReasoningBlock text={item.reasoning} durationMs={item.reasoningMs} />
 			<div
-				className={`msg exec-card tool-card ${state}${expanded ? " expanded" : ""}`}
+				className={classNames("tool-card", stateClass(item))}
 				id={item.id}
 				{...contextMenuTrigger(() => toolCardMenu(item))}
 				data-tool-name={item.name}
 				data-tool-state={item.status}
 				data-history-index={item.historyIndex}
 			>
-				<button
-					type="button"
-					className="tool-card-header"
+				<Button
+					variant="ghost"
+					size="sm"
+					block
 					aria-expanded={expanded}
 					aria-controls={bodyId}
 					onClick={() => setOpen(!expanded)}
+					data-testid="tool-toggle"
 				>
-					{view.label ? (
-						<span className="tool-card-label" title={view.target || view.label}>
-							{view.label}
-						</span>
-					) : (
-						<>
-							<span className="tool-card-verb">{view.verb}</span>
-							{view.target ? (
-								<span className="tool-card-target" title={view.target}>
-									{view.target}
-								</span>
-							) : null}
-						</>
-					)}
-					<span className="an-i an-i-chevron-right an-i--sm tool-card-chevron" aria-hidden="true" />
-					{running || elapsed ? (
-						<span className="tool-card-meta">
-							{running ? <span className="exec-status">{t("chat:tools.running")}</span> : null}
-							{elapsed ? <span className="tool-card-elapsed">{elapsed}</span> : null}
-						</span>
+					<span className="tool-row">
+						<CallTitle view={view} />
+						<Icon name={expanded ? "chevron-down" : "chevron-right"} size="sm" />
+						{running ? <RunningMark elapsed={elapsedLabel(item, now)} /> : null}
+					</span>
+				</Button>
+				<div className="tool-card-body" id={bodyId} hidden={!expanded} data-testid="tool-body">
+					{view.badge ? (
+						<div className="tool-card-badge" data-testid="tool-badge">
+							{view.badge}
+						</div>
 					) : null}
-				</button>
-				<div className="tool-card-body" id={bodyId} hidden={!expanded}>
-					{view.badge ? <div className="tool-card-badge">{view.badge}</div> : null}
 					{view.body}
-					<TextResult item={item} />
+					<TextResult item={item} withExit={!view.badge} />
 					{item.status === "error" && item.error ? (
-						<div className={isValidationError(item) ? "exec-retry-detail" : "exec-error-detail"}>{item.error}</div>
+						<div className={isValidationError(item) ? "text-ink-muted" : "text-state-error"} data-testid="tool-error">
+							{item.error}
+						</div>
 					) : null}
 				</div>
-				<div className="tool-card-media">
-					<MediaResult item={item} sessionKey={sessionKey} />
-				</div>
-				{item.status === "cancelled" ? <div className="exec-cancelled-detail">{t("chat:tools.cancelled")}</div> : null}
+				<MediaResult item={item} sessionKey={sessionKey} />
+				{item.status === "cancelled" ? <div className="tool-card-note">{t("chat:tools.cancelled")}</div> : null}
 				{item.status === "ok" && (item.name === "create_skill" || item.name === "update_skill") ? (
 					<SkillHint name={item.name} />
 				) : null}
@@ -197,18 +218,22 @@ export function ToolGroup({ items, sessionKey }: ToolGroupProps) {
 	const expanded = open ?? (running || failed);
 	const startedAt = items.find((item) => item.startedAt)?.startedAt;
 	const now = useTicker(running);
-	const elapsed = running && startedAt ? formatDuration(now - startedAt) : "";
 	return (
-		<div
-			className={`tool-group${expanded ? " expanded" : ""}${running ? " running" : ""}`}
-			data-tool-count={items.length}
-		>
-			<button type="button" className="tool-group-header" aria-expanded={expanded} onClick={() => setOpen(!expanded)}>
-				<span className="tool-group-summary">{groupSummary(items)}</span>
-				{running ? <span className="exec-status">{t("chat:tools.running")}</span> : null}
-				{elapsed ? <span className="tool-card-elapsed">{elapsed}</span> : null}
-				<span className="an-i an-i-chevron-down an-i--sm tool-group-chevron" aria-hidden="true" />
-			</button>
+		<div className="tool-group" data-tool-count={items.length} data-testid="tool-group">
+			<Button
+				variant="ghost"
+				size="sm"
+				className="tool-group-header"
+				aria-expanded={expanded}
+				onClick={() => setOpen(!expanded)}
+				data-testid="tool-group-toggle"
+			>
+				<span className="tool-row">
+					<span className="tool-group-summary">{groupSummary(items)}</span>
+					{running ? <RunningMark elapsed={startedAt ? formatDuration(now - startedAt) : ""} /> : null}
+					<Icon name={expanded ? "chevron-down" : "chevron-right"} size="sm" />
+				</span>
+			</Button>
 			<div className="tool-group-body" hidden={!expanded}>
 				{items.map((item) => (
 					<ToolCallCard key={item.id} item={item} sessionKey={sessionKey} />

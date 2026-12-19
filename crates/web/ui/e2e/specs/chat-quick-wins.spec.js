@@ -182,7 +182,7 @@ test.describe("Chat quick wins", () => {
 		}
 
 		await retry.click();
-		const item = page.locator(".msg-action-popover").getByRole("button", { name: "Regenerate", exact: true });
+		const item = page.getByRole("menuitem", { name: "Regenerate", exact: true });
 		await item.focus();
 		await page.keyboard.press("Escape");
 		await expect(item).toHaveCount(0);
@@ -204,9 +204,9 @@ test.describe("Chat quick wins", () => {
 		});
 		const card = page.locator("#tool-run-cancel-tc-1");
 		await expect(card).toBeVisible();
-		await expect(card.locator(".tool-card-target")).toHaveText("/repo/src/main.rs");
+		await expect(card.getByTestId("tool-toggle")).toContainText("/repo/src/main.rs");
 		await chatEvent(page, { state: "aborted", runId: "run-cancel" });
-		await expect(card).toHaveClass(/exec-cancelled/);
+		await expect(card).toHaveAttribute("data-tool-state", "cancelled");
 		await expect(card).toContainText("Cancelled");
 		expect(pageErrors).toEqual([]);
 	});

@@ -51,6 +51,9 @@ async function toolCall(page, { runId, id, name, args, result, success = true, e
 	});
 }
 
+/** The row of a call: what it did, and the button that opens its body. */
+const toggle = (card) => card.getByTestId("tool-toggle");
+
 test.describe("Tool call cards", () => {
 	test.beforeEach(async ({ page }) => {
 		await navigateAndWait(page, "/chats/main");
@@ -64,7 +67,8 @@ test.describe("Tool call cards", () => {
 		const args = { command: "npx playwright test chat-abort" };
 		await toolCall(page, { runId: "run-verb", id: "exec-1", name: "exec", args });
 		const card = page.locator("#tool-run-verb-exec-1");
-		await expect(card.locator(".tool-card-verb")).toHaveText("Run");
+		await expect(card).toHaveAttribute("data-tool-state", "running");
+		await expect(toggle(card)).toHaveText(/^Run ?npx playwright test chat-abort/);
 		await chatEvent(page, {
 			state: "tool_call_end",
 			runId: "run-verb",
@@ -74,8 +78,8 @@ test.describe("Tool call cards", () => {
 			success: true,
 			result: { exit_code: 0, stdout: "ok" },
 		});
-		await expect(card.locator(".tool-card-verb")).toHaveText("Run");
-		await expect(card.locator(".tool-card-target")).toContainText("npx playwright test chat-abort");
+		await expect(card).toHaveAttribute("data-tool-state", "ok");
+		await expect(toggle(card)).toHaveText(/^Run ?npx playwright test chat-abort$/);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -93,12 +97,11 @@ test.describe("Tool call cards", () => {
 			result: { file_path: "/repo/src/lib.rs", replacements: 1 },
 		});
 		const card = page.locator("#tool-run-edit-edit-1");
-		await expect(card.locator(".tool-card-verb")).toHaveText("Edit");
-		await expect(card.locator(".tool-card-target")).toContainText("src/lib.rs");
+		await expect(toggle(card)).toHaveText(/^Edit.*src\/lib\.rs$/);
 		await expect(card.locator(".tool-diff-badge")).toHaveText("+2 −1");
-		const body = card.locator(".tool-card-body");
+		const body = card.getByTestId("tool-body");
 		await expect(body).toBeHidden();
-		await card.locator(".tool-card-header").click();
+		await toggle(card).click();
 		await expect(body).toBeVisible();
 		await expect(body.locator(".tool-diff-del")).toHaveText("- fn b() {}");
 		await expect(body.locator(".tool-diff-add")).toHaveCount(2);
@@ -116,9 +119,9 @@ test.describe("Tool call cards", () => {
 			result: { content: "1→a", total_lines: 1, start_line: 1 },
 		});
 		await toolCall(page, { runId, id: "g1", name: "Grep", args: { pattern: "TODO", path: "/repo" } });
-		const group = page.locator(".tool-group");
+		const group = page.getByTestId("tool-group");
 		await expect(group).toHaveAttribute("data-tool-count", "2");
-		await expect(group.locator(".tool-group-summary")).toHaveText("Read 1 file, Ran 1 search");
+		await expect(group.getByTestId("tool-group-toggle")).toHaveText(/^Read 1 file, Ran 1 search ?running/);
 		// Still running: the group stays open.
 		await expect(page.locator("#tool-run-group-g1")).toBeVisible();
 		await chatEvent(page, {
@@ -138,8 +141,8 @@ test.describe("Tool call cards", () => {
 			provider: "test-provider",
 		});
 		await expect(page.locator("#tool-run-group-g1")).toBeHidden();
-		await group.locator(".tool-group-header").click();
-		await expect(page.locator("#tool-run-group-g1 .tool-card-badge")).toHaveText("2 files");
+		await group.getByTestId("tool-group-toggle").click();
+		await expect(page.locator("#tool-run-group-g1").getByTestId("tool-badge")).toHaveText("2 files");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -147,8 +150,8 @@ test.describe("Tool call cards", () => {
 		const pageErrors = watchPageErrors(page);
 		await toolCall(page, { runId: "run-time", id: "x1", name: "exec", args: { command: "sleep 2" } });
 		const card = page.locator("#tool-run-time-x1");
-		await expect(card.locator(".exec-status")).toBeVisible();
-		await expect(card.locator(".tool-card-elapsed")).toHaveText(/\d/);
+		await expect(card.getByTestId("tool-running")).toBeVisible();
+		await expect(card.getByTestId("tool-elapsed")).toHaveText(/\d/);
 		await chatEvent(page, {
 			state: "tool_call_end",
 			runId: "run-time",
@@ -157,14 +160,14 @@ test.describe("Tool call cards", () => {
 			success: false,
 			error: { detail: "permission denied" },
 		});
-		await expect(card).toHaveClass(/exec-err/);
-		await expect(card.locator(".tool-card-elapsed")).toHaveCount(0);
-		const header = card.locator(".tool-card-header");
+		await expect(card).toHaveAttribute("data-tool-state", "error");
+		await expect(card.getByTestId("tool-running")).toHaveCount(0);
+		const title = toggle(card).getByText("sleep 2", { exact: true });
 		const errorColor = await page.evaluate(() =>
 			getComputedStyle(document.documentElement).getPropertyValue("--state-error").trim(),
 		);
 		expect(errorColor).not.toBe("");
-		const headerColor = await header.evaluate((el) => getComputedStyle(el).color);
+		const titleColor = await title.evaluate((el) => getComputedStyle(el).color);
 		const expected = await page.evaluate((value) => {
 			const probe = document.createElement("span");
 			probe.style.color = value;
@@ -173,11 +176,11 @@ test.describe("Tool call cards", () => {
 			probe.remove();
 			return color;
 		}, errorColor);
-		expect(headerColor).toBe(expected);
-		await expect(card.locator(".exec-error-detail")).toBeHidden();
-		await header.click();
-		await expect(card.locator(".exec-error-detail")).toBeVisible();
-		await expect(card.locator(".exec-error-detail")).toHaveText("permission denied");
+		expect(titleColor).toBe(expected);
+		await expect(card.getByTestId("tool-error")).toBeHidden();
+		await toggle(card).click();
+		await expect(card.getByTestId("tool-error")).toBeVisible();
+		await expect(card.getByTestId("tool-error")).toHaveText("permission denied");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -208,10 +211,10 @@ test.describe("Tool call cards", () => {
 			model: "test-model",
 			provider: "test-provider",
 		});
-		const group = page.locator(".tool-group");
-		const header = group.locator(".tool-group-header");
+		const group = page.getByTestId("tool-group");
+		const header = group.getByTestId("tool-group-toggle");
 		await expect(header).toHaveAttribute("aria-expanded", "false");
-		await expect(group.locator(".tool-group-summary")).toHaveText("Ran 2 commands, Sent a message to the agent");
+		await expect(group.getByTestId("tool-group-toggle")).toHaveText("Ran 2 commands, Sent a message to the agent");
 		await header.click();
 		await expect(header).toHaveAttribute("aria-expanded", "true");
 
@@ -226,7 +229,8 @@ test.describe("Tool call cards", () => {
 				rowCount: rows.length,
 				rowSideBorders: rows.map((row) => getComputedStyle(row).borderLeftWidth),
 				dividers: rows.slice(1).map((row) => getComputedStyle(row).borderTopWidth),
-				statusIcons: el.querySelectorAll(".tool-card-status, .tool-card-icon").length,
+				// The chevron is the only icon of a row: no status mark, no tool mark.
+				icons: rows.map((row) => row.querySelectorAll("[data-testid=tool-toggle] [aria-hidden=true]").length),
 			};
 		});
 		expect(look.bodyBorder).toBe("1px");
@@ -234,12 +238,12 @@ test.describe("Tool call cards", () => {
 		expect(look.rowCount).toBe(3);
 		expect(look.rowSideBorders).toEqual(["0px", "0px", "0px"]);
 		expect(look.dividers).toEqual(["1px", "1px"]);
-		expect(look.statusIcons).toBe(0);
+		expect(look.icons).toEqual([1, 1, 1]);
 
 		const row = page.locator("#tool-run-light-c1");
-		await expect(row.locator(".tool-card-body")).toBeHidden();
-		await row.locator(".tool-card-header").click();
-		await expect(row.locator(".tool-card-body")).toBeVisible();
+		await expect(row.getByTestId("tool-body")).toBeHidden();
+		await toggle(row).click();
+		await expect(row.getByTestId("tool-body")).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -267,11 +271,11 @@ test.describe("Tool call cards", () => {
 			args: { action: "update", id: "1", status: "completed" },
 			result: { ok: true, task: { id: "1", subject: "Write tests", status: "completed", updated_at: 3 } },
 		});
-		const pinned = page.locator(".pinned-task-checklist");
+		const pinned = page.getByRole("region", { name: "Task progress", exact: true });
 		await expect(pinned).toBeVisible();
-		await expect(pinned.locator(".tool-section-label")).toHaveText("Tasks · 1/2 done");
-		await expect(pinned.locator('[data-task-status="completed"]')).toHaveText(/Write tests/);
-		await expect(pinned.locator('[data-task-status="pending"]')).toHaveText(/Ship it/);
+		await expect(pinned.getByText("Tasks · 1/2 done", { exact: true })).toBeVisible();
+		await expect(pinned.locator('[data-status="completed"]')).toHaveText(/Write tests/);
+		await expect(pinned.locator('[data-status="pending"]')).toHaveText(/Ship it/);
 		await toolCall(page, {
 			runId,
 			id: "t4",
@@ -293,10 +297,9 @@ test.describe("Tool call cards", () => {
 			result: { number: 7 },
 		});
 		const card = page.locator("#tool-run-mcp-m1");
-		await expect(card.locator(".tool-card-verb")).toHaveText("create_issue");
-		await expect(card.locator(".tool-card-target")).toHaveText("via github");
-		await card.locator(".tool-card-header").click();
-		await expect(card.locator(".tool-json").first()).toContainText('"title": "Bug"');
+		await expect(toggle(card)).toHaveText(/^create_issue ?via github$/);
+		await toggle(card).click();
+		await expect(card.getByTestId("tool-body")).toContainText('"title": "Bug"');
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -319,12 +322,12 @@ test.describe("Tool call cards", () => {
 			},
 		});
 		const card = page.locator("#tool-run-search-s1");
-		await expect(card.locator(".tool-card-verb")).toHaveText("Web search");
-		await expect(card.locator(".tool-card-badge")).toHaveText("2 sources");
-		await card.locator(".tool-card-header").click();
-		const body = card.locator(".tool-card-body");
-		await expect(body.locator(".tool-section-label").first()).toHaveText("Answer · gemini-test");
-		await expect(body.locator("strong").filter({ hasText: "Spain" })).toBeVisible();
+		await expect(toggle(card)).toContainText("Web search");
+		await expect(card.getByTestId("tool-badge")).toHaveText("2 sources");
+		await toggle(card).click();
+		const body = card.getByTestId("tool-body");
+		await expect(body.getByText("Answer · gemini-test", { exact: true })).toBeVisible();
+		await expect(body.getByRole("strong").filter({ hasText: "Spain" })).toBeVisible();
 		await expect(body.getByText("Sources", { exact: true })).toBeVisible();
 		const cited = body.getByRole("link", { name: "UEFA", exact: true });
 		await expect(cited).toHaveAttribute("href", "https://uefa.example/final");
@@ -343,10 +346,10 @@ test.describe("Tool call cards", () => {
 			result: { provider: "perplexity", answer: "Rust 1.99 is out.", citations: ["https://blog.example/rust"] },
 		});
 		const card = page.locator("#tool-run-pplx-p1");
-		await expect(card.locator(".tool-card-badge")).toHaveText("1 source");
-		await card.locator(".tool-card-header").click();
+		await expect(card.getByTestId("tool-badge")).toHaveText("1 source");
+		await toggle(card).click();
 		await expect(
-			card.locator(".tool-card-body").getByRole("link", { name: "https://blog.example/rust", exact: true }),
+			card.getByTestId("tool-body").getByRole("link", { name: "https://blog.example/rust", exact: true }),
 		).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -361,11 +364,12 @@ test.describe("Tool call cards", () => {
 			result: { provider: "brave", results: [{ title: "Signals", url: "https://preactjs.example/signals" }] },
 		});
 		const card = page.locator("#tool-run-brave-b1");
-		await expect(card.locator(".tool-card-badge")).toHaveText("1 result");
-		await card.locator(".tool-card-header").click();
-		const body = card.locator(".tool-card-body");
+		await expect(card.getByTestId("tool-badge")).toHaveText("1 result");
+		await toggle(card).click();
+		const body = card.getByTestId("tool-body");
 		await expect(body.getByRole("link", { name: "Signals", exact: true })).toBeVisible();
-		await expect(body.locator(".tool-section-label")).toHaveCount(0);
+		await expect(body.getByText("Sources", { exact: true })).toHaveCount(0);
+		await expect(body.getByText(/^Answer/)).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -392,7 +396,7 @@ test.describe("Tool call cards", () => {
 		});
 		await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
 		const card = page.locator('#messages .tool-card[data-tool-name="Edit"]');
-		await expect(card.locator(".tool-card-verb")).toHaveText("Edit");
+		await expect(toggle(card)).toContainText("Edit");
 		await expect(card.locator(".tool-diff-badge")).toHaveText("+1 \u22121");
 		await expect(page.locator("#messages .msg.assistant").filter({ hasText: "Renamed." })).toHaveCount(1);
 		expect(pageErrors).toEqual([]);

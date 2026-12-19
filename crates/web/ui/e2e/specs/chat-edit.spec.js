@@ -231,7 +231,7 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await mockRpcs(page, { "sessions.rewind_points": { points: POINTS } });
 		await page.mouse.move(0, 0);
 		const group = messageGroup(page, "first question");
-		const actions = group.locator(".msg-user-actions").getByRole("button");
+		const actions = group.getByTestId("message-actions").getByRole("button");
 		await expect(actions).toHaveCount(3);
 		for (const [index, name] of ["Copy", "Edit message", "Fork from here"].entries()) {
 			await expect(actions.nth(index)).toHaveAttribute("aria-label", name);
@@ -240,11 +240,11 @@ test.describe("Edit an earlier message, regenerate", () => {
 			expect(await actions.nth(index).evaluate((el) => getComputedStyle(el.parentElement).opacity)).toBe("1");
 		}
 		const bubble = await group.locator(".msg.user").boundingBox();
-		const bar = await group.locator(".msg-user-actions").boundingBox();
+		const bar = await group.getByTestId("message-actions").boundingBox();
 		expect(bar.y).toBeGreaterThanOrEqual(bubble.y + bubble.height - 1);
 		await expect(group.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
 		const reply = page.locator("#messages .msg.assistant").filter({ hasText: "second answer" });
-		await expect(reply.locator(".msg-action-btn").first()).toBeVisible();
+		await expect(reply.getByRole("button", { name: "Copy as Markdown", exact: true })).toBeVisible();
 		await expect(reply.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
 		await actions.nth(1).click();
 		await expect(page.getByRole("dialog", { name: "Edit message", exact: true })).toBeVisible();
@@ -262,8 +262,8 @@ test.describe("Edit an earlier message, regenerate", () => {
 		});
 		const last = page.locator("#messages .msg.assistant").filter({ hasText: "second answer" });
 		await last.hover();
-		await last.locator('.msg-action-btn[title="Retry"]').click();
-		await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+		await last.getByRole("button", { name: "Retry", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Regenerate", exact: true }).click();
 		await expect.poll(() => rpcCalls(page, "chat.send")).toHaveLength(1);
 		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2, files: "keep" }]);
 		const [send] = await rpcCalls(page, "chat.send");

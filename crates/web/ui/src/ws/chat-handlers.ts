@@ -6,6 +6,7 @@ import {
 	chatAddErrorMsg,
 	chatAddMsg,
 	setComposerStopButton,
+	stripChannelPrefix,
 	updateTokenBar,
 } from "../chat-ui";
 import { localizeStructuredError } from "../helpers";
@@ -44,6 +45,7 @@ import {
 } from "../pages/chat/transcript/actions";
 import { appendItem, clearTranscript, hasItem, removeItem } from "../pages/chat/transcript/store";
 import { currentPrefix } from "../router";
+import { sessionMediaUrl } from "../session-media";
 import {
 	bumpSessionCount,
 	cacheSessionHistoryMessage,
@@ -67,7 +69,7 @@ import {
 	updateSessionHistoryIndex,
 	updateSessionRunId,
 } from "./shared";
-import { isPureToolOutputEcho, stripChannelPrefix } from "./tool-helpers";
+import { isPureToolOutputEcho } from "./tool-helpers";
 
 export type ChatHandler = (p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string) => void;
 
@@ -194,9 +196,7 @@ function handleChatChannelUser(p: ChatPayload, isActive: boolean, isChatPage: bo
 		const audioFilename = p.channel?.audio_filename;
 		addUserMessage({
 			text: stripChannelPrefix(p.text || ""),
-			audioSrc: audioFilename
-				? `/api/sessions/${encodeURIComponent(eventSession)}/media/${encodeURIComponent(audioFilename)}`
-				: undefined,
+			audioSrc: audioFilename ? sessionMediaUrl(eventSession, audioFilename) : undefined,
 			channel: (p.channel as ChannelFooterInfo | undefined) || undefined,
 			historyIndex: p.messageIndex,
 		});
@@ -249,11 +249,6 @@ function handleChatDelta(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	if (!(streamingAssistantId() || p.text.trim())) return;
 	clearChatEmptyState();
 	appendAssistantDelta(p.text, p.runId);
-}
-
-function mediaSrc(sessionKey: string, path: string): string {
-	const filename = path.split("/").pop() || "";
-	return `/api/sessions/${encodeURIComponent(sessionKey)}/media/${encodeURIComponent(filename)}`;
 }
 
 function cacheFinalMessage(eventSession: string, p: ChatPayload, finalText: string): void {
@@ -325,7 +320,7 @@ function renderFinalReply(p: ChatPayload, eventSession: string, reasoningMs?: nu
 			// The audio player replaces streamed text; the text stays below it
 			// only when voice was pending (nothing was shown yet).
 			text: S.voicePending || !p.audio ? finalText : "",
-			audioSrc: p.audio ? mediaSrc(sessionKey, p.audio) : undefined,
+			audioSrc: p.audio ? sessionMediaUrl(sessionKey, p.audio) : undefined,
 			audioAutoplay: true,
 		});
 		return;
@@ -525,20 +520,6 @@ function handleChatRetrying(p: ChatPayload, isActive: boolean, isChatPage: boole
 
 // ── Error / abort / notice / clear ────────────────────────────
 
-function appendContinueButton(card: HTMLElement | null): void {
-	if (!card) return;
-	const btn = document.createElement("button");
-	btn.className = "an-btn an-btn--sm error-continue-btn";
-	btn.textContent = t("errors:chat.continue");
-	btn.onclick = () => {
-		btn.disabled = true;
-		btn.textContent = t("errors:chat.continuing");
-		(S.chatInput as HTMLInputElement).value = t("errors:chat.continueMessage");
-		S.chatSendBtn?.click();
-	};
-	card.appendChild(btn);
-}
-
 function handleChatError(p: ChatPayload, isActive: boolean, isChatPage: boolean, eventSession: string): void {
 	setSessionReplying(eventSession, false);
 	setSessionActiveRunId(eventSession, null);
@@ -554,11 +535,8 @@ function handleChatError(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	settleRunningTools("cancelled");
 	// A parked run has its own status line, sent as `quota_wait`.
 	if (p.error?.type !== "quota_wait") {
-		const card = p.error?.title
-			? chatAddErrorCard(localizeStructuredError(p.error) as Parameters<typeof chatAddErrorCard>[0])
-			: chatAddErrorMsg(p.message || "unknown");
-		// max_iterations_reached can be resumed.
-		if (p.error?.canContinue) appendContinueButton(card);
+		if (p.error?.title) chatAddErrorCard({ ...p.error, title: p.error.title, ...localizeStructuredError(p.error) });
+		else chatAddErrorMsg(p.message || t("common:errors.unknown"));
 	}
 	S.setStreamEl(null);
 	S.setStreamText("");
@@ -646,7 +624,7 @@ function renderAbortedPartial(p: ChatPayload, eventSession: string, partialState
 		runId: p.runId,
 		historyIndex: p.messageIndex,
 		createdAt: Date.now(),
-		audioSrc: partial?.audio ? mediaSrc(eventSession, partial.audio) : undefined,
+		audioSrc: partial?.audio ? sessionMediaUrl(eventSession, partial.audio) : undefined,
 	});
 }
 
@@ -683,7 +661,7 @@ function handleChatNotice(p: ChatPayload, isActive: boolean, isChatPage: boolean
 	}
 	if (typeof p.sandboxEnabled === "boolean") {
 		addNotice("system", t(p.sandboxEnabled ? "chat:sandbox.enabled" : "chat:sandbox.disabled"), {
-			className: `system-notice-sandbox ${p.sandboxEnabled ? "is-enabled" : "is-disabled"}`,
+			tone: p.sandboxEnabled ? "ok" : "warn",
 		});
 		return;
 	}
@@ -749,7 +727,7 @@ function handleChatProviderFailover(
 	updateSessionRunId(eventSession, p.runId);
 	if (!(isActive && isChatPage)) return;
 	const payload = p as FailoverPayload;
-	addNotice("system", failoverNoticeText(payload), { className: "provider-failover-notice" });
+	addNotice("system", failoverNoticeText(payload), { testId: "provider-failover" });
 	showThinking(failoverThinkingText(payload), "retry");
 	// The refusal put a limit on that account.
 	void fetchAccountChoices();
@@ -764,7 +742,7 @@ function handleChatLaneRecovered(_p: ChatPayload, isActive: boolean, isChatPage:
 	setQueueWaitReason(eventSession, "active_run");
 	if (!(isActive && isChatPage)) return;
 	setComposerStopButton(false);
-	addNotice("system", t("chat:providerStatus.laneRecovered"), { className: "lane-recovered-notice" });
+	addNotice("system", t("chat:providerStatus.laneRecovered"), { testId: "lane-recovered" });
 }
 
 // ── Quota waits ───────────────────────────────────────────────

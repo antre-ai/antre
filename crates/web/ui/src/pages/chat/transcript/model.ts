@@ -5,6 +5,7 @@
 // items, so a message looks the same whether it streamed in or was reloaded.
 
 import type { ChannelFooterInfo, DocumentAttachment } from "../../../chat-ui";
+import type { AccountRef } from "../../../types/account";
 import type { MessageOrigin } from "../shell-tasks";
 
 export type ToolStatus = "running" | "ok" | "error" | "retry" | "cancelled";
@@ -98,8 +99,29 @@ export interface NoticeItem {
 	text: string;
 	/** `text` is markdown. */
 	markdown?: boolean;
+	/** A dot before the text: what it names is now on or off. */
+	tone?: "ok" | "warn";
+	testId?: string;
+	/** Marks the notices that a later event takes back. */
 	className?: string;
 	historyIndex?: number;
+}
+
+/** What a failed run says: one line that stays in the thread. */
+export interface ThreadErrorFields {
+	title: string;
+	detail?: string;
+	provider?: string;
+	account?: AccountRef | null;
+	/** When the limit that stopped the run is lifted. */
+	resetsAt?: number | null;
+	/** The agent can go on from where it stopped. */
+	canContinue?: boolean;
+}
+
+export interface ErrorItem extends ThreadErrorFields {
+	kind: "error";
+	id: string;
 }
 
 /** Where the model's context was compacted; everything above stays visible. */
@@ -126,7 +148,7 @@ export interface ThinkingItem {
 
 /**
  * A node built imperatively by code not yet ported to components (context
- * card, sandbox progress, error cards). The component only mounts it.
+ * card, sandbox progress). The component only mounts it.
  */
 export interface DomItem {
 	kind: "dom";
@@ -134,7 +156,15 @@ export interface DomItem {
 	node: HTMLElement;
 }
 
-export type TranscriptItem = UserItem | AssistantItem | ToolItem | NoticeItem | CompactionItem | ThinkingItem | DomItem;
+export type TranscriptItem =
+	| UserItem
+	| AssistantItem
+	| ToolItem
+	| NoticeItem
+	| ErrorItem
+	| CompactionItem
+	| ThinkingItem
+	| DomItem;
 
 export const THINKING_ITEM_ID = "thinkingIndicator";
 

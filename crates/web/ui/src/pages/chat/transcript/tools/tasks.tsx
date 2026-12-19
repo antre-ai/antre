@@ -6,16 +6,15 @@
 
 import { computed } from "@preact/signals";
 import { t } from "../../../../i18n";
+import { type Step, StepList } from "../../StepList";
 import type { ToolItem } from "../model";
 import { transcriptItems } from "../store";
 import { isRecord, num, resultRecord, str } from "./shared";
 
-export type TaskStatus = "pending" | "in_progress" | "completed";
-
 export interface TaskEntry {
 	id: string;
 	subject: string;
-	status: TaskStatus;
+	status: Step["status"];
 	updatedAt: number;
 }
 
@@ -53,24 +52,12 @@ export const sessionTasks = computed<TaskEntry[]>(() => {
 	return [...byId.values()];
 });
 
-const STATUS_MARK: Record<TaskStatus, string> = {
-	pending: "○",
-	in_progress: "◐",
-	completed: "✓",
-};
-
 export function TaskChecklist({ tasks }: { tasks: TaskEntry[] }) {
 	return (
-		<ul className="task-checklist" aria-label={t("chat:tools.tasks")}>
-			{tasks.map((task) => (
-				<li key={task.id} className={`task-checklist-item task-${task.status}`} data-task-status={task.status}>
-					<span className="task-checklist-mark" aria-hidden="true">
-						{STATUS_MARK[task.status]}
-					</span>
-					<span className="task-checklist-subject">{task.subject}</span>
-				</li>
-			))}
-		</ul>
+		<StepList
+			label={t("chat:tools.tasks")}
+			steps={tasks.map((task) => ({ id: task.id, text: task.subject, status: task.status }))}
+		/>
 	);
 }
 
@@ -80,7 +67,7 @@ export function PinnedTaskChecklist() {
 	if (tasks.length === 0 || tasks.every((task) => task.status === "completed")) return null;
 	const done = tasks.filter((task) => task.status === "completed").length;
 	return (
-		<section className="msg pinned-task-checklist" aria-label={t("chat:tools.taskProgress")}>
+		<section className="pinned-tasks" aria-label={t("chat:tools.taskProgress")}>
 			<div className="tool-section-label">{t("chat:tools.tasksDone", { done, total: tasks.length })}</div>
 			<TaskChecklist tasks={tasks} />
 		</section>

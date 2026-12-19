@@ -51,7 +51,7 @@ test.describe("Live OpenAI provider", () => {
 						return `history-rpc-error:${historyResponse?.error?.message || "unknown error"}`;
 					}
 
-					const pageErrorMessages = page.locator(".error-card, .msg.error");
+					const pageErrorMessages = page.getByTestId("thread-error");
 					const pageErrorCount = await pageErrorMessages.count();
 					if (pageErrorCount > 0) {
 						const pageErrorText = await pageErrorMessages
@@ -76,7 +76,7 @@ test.describe("Live OpenAI provider", () => {
 		expect(String(assistantMessages.at(-1)?.content || "")).toContain(SENTINEL);
 		expect(assistantMessages.at(-1)?.provider).toBe("openai");
 		expect(String(assistantMessages.at(-1)?.model || "")).toContain(openAiModel.id.replace(/^openai::/, ""));
-		await expect(page.locator(".error-card, .msg.error")).toHaveCount(0);
+		await expect(page.getByTestId("thread-error")).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});

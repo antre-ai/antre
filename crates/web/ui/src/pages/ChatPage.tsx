@@ -18,7 +18,6 @@ import { formatCompact, formatNumber, formatPercent } from "../format";
 import { sendRpc } from "../helpers";
 import { t, translateStaticElements } from "../i18n";
 import { initMediaDrop, teardownMediaDrop } from "../media-drop";
-import { closeRetryMenu } from "../message-actions";
 import { toggleSessions } from "../mobile";
 import { bindModelComboEvents, closeModelDropdown, fetchModels, modelDisplayLabel, modelTitle } from "../models";
 import { bindNodeComboEvents, closeNodeDropdown, fetchNodes, unbindNodeEvents } from "../nodes-selector";
@@ -779,7 +778,6 @@ function closeChatMenus(): void {
 	closeNodeDropdown();
 	closeProjectDropdown();
 	closeSandboxImageDropdown();
-	closeRetryMenu();
 }
 
 const DOUBLE_ESCAPE_MS = 600;

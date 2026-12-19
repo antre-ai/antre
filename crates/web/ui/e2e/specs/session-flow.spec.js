@@ -97,15 +97,22 @@ test.describe("Chapters, next step and session proposals", () => {
 		await expect(messages.getByRole("heading", { name: "Exploration", exact: true, level: 3 })).toBeVisible();
 		const implementation = messages.getByRole("heading", { name: "Implementation", exact: true, level: 3 });
 		await expect(implementation).toHaveCount(1);
-		await expect(messages.locator(".tool-card, .an-tool").filter({ hasText: "mark_chapter" })).toHaveCount(0);
+		await expect(messages.getByText("mark_chapter")).toHaveCount(0);
 
 		await messages.evaluate((el) => {
 			el.scrollTop = 0;
 		});
 		const toc = page.getByRole("navigation", { name: "Chapters", exact: true });
 		await toc.getByRole("button", { name: "2 chapters", exact: true }).click();
-		await toc.getByRole("button", { name: "Implementation", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Implementation", exact: true }).click();
 		await expect(implementation).toBeInViewport();
+		// Only the thread scrolls: the header and the composer keep their place.
+		const moved = await messages.evaluate((el) => {
+			const tops = [];
+			for (let box = el.parentElement; box; box = box.parentElement) tops.push(box.scrollTop);
+			return tops.filter(Boolean);
+		});
+		expect(moved).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -132,13 +139,11 @@ test.describe("Chapters, next step and session proposals", () => {
 		await expect(box.getByText("Tests pass. Nothing committed.", { exact: true })).toBeVisible();
 		await expect(box.getByText("Commit now?", { exact: true })).toBeVisible();
 		const order = await page.evaluate(() => {
-			const nodes = [
-				...document.querySelectorAll("#messages .msg.assistant, #messages .next-step:not(.next-step-past)"),
-			];
-			return nodes.map((node) => (node.classList.contains("next-step") ? "box" : node.textContent?.trim()));
+			const nodes = [...document.querySelectorAll("#messages .msg.assistant, #messages [data-testid=next-step]")];
+			return nodes.map((node) => (node.dataset.testid === "next-step" ? "box" : node.textContent?.trim()));
 		});
 		expect(order.at(-1)).toBe("box");
-		await expect(page.locator(".next-step-past")).toContainText("First task done.");
+		await expect(page.getByTestId("past-recap")).toContainText("First task done.");
 
 		await box.getByRole("button", { name: "Not yet", exact: true }).click();
 		await expect.poll(() => rpcCalls(page, "chat.send")).toEqual([expect.objectContaining({ text: "Not yet" })]);

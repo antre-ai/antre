@@ -539,10 +539,11 @@ Any Chromium-based browser works:
 When the browser tool takes a screenshot, it's displayed in the chat UI:
 
 - **Thumbnail view**: Screenshots appear as clickable thumbnails (200×150px max)
-- **Fullscreen lightbox**: Click to view full-size with dark overlay
-- **Scrollable view**: Long screenshots can be scrolled within the lightbox
-- **Download button**: Save screenshot to disk (top of lightbox)
-- **Close button**: Click ✕ button, click outside, or press Escape to close
+- **Full-size view**: Click to open the screenshot at its real size in a dialog
+- **Scrollable view**: Long screenshots can be scrolled within the dialog
+- **Download button**: Save screenshot to disk (next to the thumbnail, and at
+  the bottom of the dialog)
+- **Close button**: Click **Close**, click outside, or press Escape to close
 - **HiDPI scaling**: Screenshots display at correct size on Retina displays
 
 Screenshots are base64-encoded PNGs returned in the tool result. The
@@ -565,8 +566,8 @@ tool calls with missing required fields. Antre handles this gracefully:
 - **Default action**: If `url` is provided but `action` is missing, defaults to
   `navigate`
 - **Automatic retry**: The agent loop retries with corrected arguments
-- **Muted error display**: Validation errors show as muted/informational cards
-  in the UI (60% opacity, gray text) to indicate they're expected, not alarming
+- **Muted error display**: Validation errors show as muted lines in the UI (gray
+  text, not red) to indicate they're expected, not alarming
 
 ## Troubleshooting
 

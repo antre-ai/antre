@@ -28,8 +28,7 @@ test.describe("Chat Markdown export", () => {
 
 		const assistant = page.locator("#messages .msg.assistant").filter({ hasText: "Bold with a link" });
 		await expect(assistant).toBeVisible();
-		await expect(assistant.locator(".msg-footer")).toHaveCount(1);
-		await expect(assistant.locator(".msg-footer .msg-action-bar")).toHaveCount(1);
+		await expect(assistant.getByTestId("reply-actions")).toHaveCount(1);
 		await assistant.getByRole("button", { name: "Copy as Markdown", exact: true }).click();
 
 		await expect.poll(() => readClipboardMarkdown(page)).toBe(markdown);
@@ -66,8 +65,7 @@ test.describe("Chat Markdown export", () => {
 
 		const assistant = page.locator("#messages .msg.assistant").filter({ hasText: "Persisted Markdown" });
 		await expect(assistant).toBeVisible();
-		await expect(assistant.locator(".msg-footer")).toHaveCount(1);
-		await expect(assistant.locator(".msg-footer .msg-action-bar")).toHaveCount(1);
+		await expect(assistant.getByTestId("reply-actions")).toHaveCount(1);
 		await assistant.getByRole("button", { name: "Copy as Markdown", exact: true }).click();
 
 		await expect.poll(() => readClipboardMarkdown(page)).toBe(markdown);

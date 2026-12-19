@@ -1,12 +1,24 @@
 // ── Session goal, in the composer's header ──────────────────
 
 import { useEffect, useState } from "preact/hooks";
+import { Badge, type Tone } from "../../components/ui/Badge";
+import type { IconName } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
 import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
-import { changeGoal, refreshGoal, sessionGoal, watchGoal } from "./goal";
+import { changeGoal, type GoalStatus, refreshGoal, sessionGoal, watchGoal } from "./goal";
+import { RunBanner } from "./RunBanner";
+
+/** A stopped goal has no banner. */
+const STATE_LOOK: Record<Exclude<GoalStatus, "stopped">, { tone: Tone; icon?: IconName }> = {
+	active: { tone: "accent" },
+	paused: { tone: "warn", icon: "pause" },
+	blocked: { tone: "error", icon: "warn" },
+	budget_exhausted: { tone: "error", icon: "warn" },
+	done: { tone: "ok", icon: "check" },
+};
 
 export function GoalBanner() {
 	const { t } = useTranslation("chat");
@@ -27,39 +39,48 @@ export function GoalBanner() {
 		setBusy(false);
 		if (!ok) showToast(t("goal.actionFailed"), "error");
 	};
-	const finished = goal.status === "done" || goal.status === "blocked" || goal.status === "budget_exhausted";
-	const statusIcon = goal.status === "paused" ? "pause" : goal.status === "done" ? "check" : finished ? "warn" : null;
+	const { status } = goal;
+	const finished = status === "done" || status === "blocked" || status === "budget_exhausted";
+	const { tone, icon } = STATE_LOOK[status];
 	return (
-		<section className="composer-goal" data-testid="goal-banner" data-status={goal.status} aria-label={t("goal.label")}>
-			<div className="composer-goal-row">
-				<span className="an-i an-i-target composer-goal-icon" aria-hidden="true" />
-				<span className="composer-goal-objective" title={goal.objective}>
-					{goal.objective}
-				</span>
-				<span className={`composer-goal-status composer-goal-status-${goal.status}`}>
-					{statusIcon ? <span className={`an-i an-i--sm an-i-${statusIcon}`} aria-hidden="true" /> : null}
-					{t(`goal.status.${goal.status}`)}
-				</span>
-				<span className="composer-goal-meta">
+		<RunBanner
+			attached
+			icon="target"
+			name={t("goal.label")}
+			text={goal.objective}
+			badge={
+				<Badge tone={tone} icon={icon} size="sm">
+					{t(`goal.status.${status}`)}
+				</Badge>
+			}
+			meta={
+				<span>
 					{goal.maxTurns === null
 						? t("goal.turnsUnlimited", { used: goal.turnsUsed })
 						: t("goal.turns", { used: goal.turnsUsed, max: goal.maxTurns })}
 				</span>
-				{goal.status === "active" ? (
-					<IconButton icon="pause" label={t("goal.pause")} disabled={busy} onClick={() => void act("pause")} />
-				) : null}
-				{goal.status === "paused" || goal.status === "blocked" || goal.status === "budget_exhausted" ? (
-					<IconButton icon="play" label={t("goal.resume")} disabled={busy} onClick={() => void act("resume")} />
-				) : null}
-				{goal.status === "active" || goal.status === "paused" ? (
-					<IconButton icon="stop" label={t("goal.stop")} disabled={busy} onClick={() => void act("stop")} />
-				) : null}
-				{finished ? (
-					<IconButton icon="x" label={t("goal.dismiss")} onClick={() => setDismissed(goal.updatedAtMs)} />
-				) : null}
-			</div>
+			}
+			actions={
+				<>
+					{status === "active" ? (
+						<IconButton icon="pause" label={t("goal.pause")} disabled={busy} onClick={() => void act("pause")} />
+					) : null}
+					{status === "paused" || status === "blocked" || status === "budget_exhausted" ? (
+						<IconButton icon="play" label={t("goal.resume")} disabled={busy} onClick={() => void act("resume")} />
+					) : null}
+					{status === "active" || status === "paused" ? (
+						<IconButton icon="stop" label={t("goal.stop")} disabled={busy} onClick={() => void act("stop")} />
+					) : null}
+					{finished ? (
+						<IconButton icon="x" label={t("goal.dismiss")} onClick={() => setDismissed(goal.updatedAtMs)} />
+					) : null}
+				</>
+			}
+			data-testid="goal-banner"
+			data-status={status}
+		>
 			{goal.lastReason || goal.criteria || goal.checkCommand ? (
-				<div className="composer-goal-details">
+				<>
 					{goal.lastReason ? <p>{t("goal.lastCheck", { reason: goal.lastReason })}</p> : null}
 					{goal.criteria ? <p>{t("goal.criteria", { criteria: goal.criteria })}</p> : null}
 					{goal.checkCommand ? (
@@ -67,8 +88,8 @@ export function GoalBanner() {
 							{t("goal.check")} <code>{goal.checkCommand}</code>
 						</p>
 					) : null}
-				</div>
+				</>
 			) : null}
-		</section>
+		</RunBanner>
 	);
 }

@@ -5,6 +5,9 @@
 
 import { signal } from "@preact/signals";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { Button } from "../../../../components/ui/Button";
+import { Notice } from "../../../../components/ui/Notice";
+import { Loading } from "../../../../components/ui/States";
 import { sendRpc } from "../../../../helpers";
 import { locale, useTranslation } from "../../../../i18n";
 import { activeSessionKey } from "../../../../stores/session-store";
@@ -122,8 +125,14 @@ export function McpAppView({ item, uri, fill = false }: McpAppViewProps) {
 	}, []);
 
 	if (!parts) return null;
-	if (error) return <div className="an-hint is-error">{t("appUnavailable", { error })}</div>;
-	if (!url) return <div className="an-hint">{t("appLoading")}</div>;
+	if (error) {
+		return (
+			<Notice compact tone="error">
+				{t("appUnavailable", { error })}
+			</Notice>
+		);
+	}
+	if (!url) return <Loading label={t("appLoading")} />;
 
 	const context: HostContext = {
 		theme: currentTheme(),
@@ -173,17 +182,17 @@ export function McpAppView({ item, uri, fill = false }: McpAppViewProps) {
 	const shown = paneOpen.value && paneView.value === "preview" && frameSubject.value?.key === item.id;
 	return (
 		<div className="flex flex-col gap-2">
-			<button
-				type="button"
-				className="an-btn an-btn--sm self-start"
-				aria-pressed={shown}
+			<Button
+				size="sm"
+				icon="pane"
+				pressed={shown}
+				className="self-start"
 				onClick={() =>
 					openFrame({ kind: "app", key: item.id, sessionKey: activeSessionKey.value, item, uri, title: parts.tool })
 				}
 			>
-				<span className="an-i an-i-pane an-i--sm" aria-hidden="true" />
 				{t("openAppInPane")}
-			</button>
+			</Button>
 			{frame}
 			{dialog}
 		</div>
@@ -194,9 +203,8 @@ export function McpAppView({ item, uri, fill = false }: McpAppViewProps) {
 export function OpenDesignButton({ designId }: { designId: string }) {
 	const { t } = useTranslation("canvas");
 	return (
-		<button type="button" className="an-btn an-btn--sm self-start" onClick={() => void openDesign(designId)}>
-			<span className="an-i an-i-pane an-i--sm" aria-hidden="true" />
+		<Button size="sm" icon="pane" className="self-start" onClick={() => void openDesign(designId)}>
 			{t("openDesign")}
-		</button>
+		</Button>
 	);
 }

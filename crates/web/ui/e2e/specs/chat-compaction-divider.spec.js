@@ -98,7 +98,7 @@ test.describe("Compaction divider", () => {
 		await expect(divider.getByText("Answer", { exact: false })).toHaveCount(0);
 		await head.click();
 		await expect(head).toHaveAttribute("aria-expanded", "true");
-		await expect(divider.locator(".compaction-divider-summary strong")).toHaveText("both");
+		await expect(divider.getByTestId("compaction-summary").getByRole("strong")).toHaveText("both");
 		await expect(divider.getByText(/The model continues from this summary/)).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});

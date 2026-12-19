@@ -6,6 +6,11 @@
 import { computed, signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { Badge } from "../../../../components/ui/Badge";
+import { Button } from "../../../../components/ui/Button";
+import { Actions, Card } from "../../../../components/ui/Card";
+import { Disclosure } from "../../../../components/ui/Disclosure";
+import { MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
 import { sendRpc } from "../../../../helpers";
 import { useTranslation } from "../../../../i18n";
 import { switchSession } from "../../../../sessions";
@@ -58,39 +63,25 @@ const chapters = computed(() =>
 /** Floating list of the session's chapters; picking one scrolls to it. */
 export function ChapterToc(): VNode | null {
 	const { t } = useTranslation("chat");
-	const [open, setOpen] = useState(false);
 	const list = chapters.value;
 	if (list.length === 0) return null;
-	const jump = (item: ToolItem): void => {
-		setOpen(false);
-		document.getElementById(chapterAnchorId(item))?.scrollIntoView({ behavior: "smooth", block: "start" });
-	};
+	const label = t("chapters.label");
+	const count = t("chapters.count", { count: list.length });
+	const menu = (): MenuSpec => ({
+		label,
+		items: list.map((item) => ({
+			id: item.id,
+			label: field(item, "title"),
+			onSelect: () =>
+				document.getElementById(chapterAnchorId(item))?.scrollIntoView({ behavior: "smooth", block: "start" }),
+		})),
+	});
 	return (
-		<div className="chapter-toc">
-			<nav className="chapter-toc-panel" aria-label={t("chapters.label")}>
-				<button
-					type="button"
-					className="chapter-toc-toggle"
-					aria-expanded={open}
-					onClick={() => setOpen(!open)}
-					title={t("chapters.label")}
-				>
-					<span className="icon icon-sm icon-list-plus" aria-hidden="true" />
-					<span>{t("chapters.count", { count: list.length })}</span>
-				</button>
-				{open && (
-					<ol className="chapter-toc-list">
-						{list.map((item) => (
-							<li key={item.id}>
-								<button type="button" onClick={() => jump(item)}>
-									{field(item, "title")}
-								</button>
-							</li>
-						))}
-					</ol>
-				)}
-			</nav>
-		</div>
+		<nav className="chapter-toc" aria-label={label}>
+			<MenuButton getMenu={menu} label={count} icon="list-plus">
+				{count}
+			</MenuButton>
+		</nav>
 	);
 }
 
@@ -135,8 +126,10 @@ export function NextStepBox({ item, sessionKey, current = false }: NextStepBoxPr
 	if (current && replying) return null;
 	if (!current) {
 		return (
-			<div className="next-step next-step-past">
-				<span className="next-step-heading">{t("nextStep.recap")}</span> {recap}
+			<div className="next-step next-step--past" data-testid="past-recap">
+				<p>
+					<strong>{t("nextStep.recap")}</strong> {recap}
+				</p>
 			</div>
 		);
 	}
@@ -149,22 +142,22 @@ export function NextStepBox({ item, sessionKey, current = false }: NextStepBoxPr
 	};
 	const actions = ask ? buttons(item) : [];
 	return (
-		<section className="next-step" aria-label={t("nextStep.label")}>
-			<p className="next-step-recap">{recap}</p>
+		<section className="next-step" data-testid="next-step" aria-label={t("nextStep.label")}>
+			<p>{recap}</p>
 			{ask && <p className="next-step-ask">{ask}</p>}
 			{actions.length > 0 && (
-				<div className="next-step-actions">
+				<Actions>
 					{actions.map((button, index) => (
-						<button
+						<Button
 							key={button.label}
-							type="button"
-							className={index === 0 ? "an-btn an-btn--sm an-btn--primary" : "an-btn an-btn--sm"}
+							size="sm"
+							variant={index === 0 ? "primary" : undefined}
 							onClick={() => press(button)}
 						>
 							{button.label}
-						</button>
+						</Button>
 					))}
-				</div>
+				</Actions>
 			)}
 		</section>
 	);
@@ -190,16 +183,15 @@ function ChildStatus({ childKey }: { childKey: string }): VNode | null {
 	const { t } = useTranslation("chat");
 	const child = sessionStore.getByKey(childKey);
 	if (!child) return null;
-	const running = child.replying.value;
+	if (child.replying.value) {
+		return (
+			<Badge tone="agent" dot="live">
+				{t("proposal.running")}
+			</Badge>
+		);
+	}
 	const unread = child.localUnread.value || child.badgeCount.value > (child.lastSeenMessageCount || 0);
-	let state = t("proposal.idle");
-	if (running) state = t("proposal.running");
-	else if (unread) state = t("proposal.unread");
-	return (
-		<span className={`proposal-status${running ? " running" : ""}`} data-state={running ? "running" : "idle"}>
-			{state}
-		</span>
-	);
+	return <Badge tone={unread ? "accent" : "neutral"}>{unread ? t("proposal.unread") : t("proposal.idle")}</Badge>;
 }
 
 interface ProposalCardProps {
@@ -236,33 +228,27 @@ export function ProposalCard({ item, sessionKey }: ProposalCardProps): VNode {
 	};
 
 	return (
-		<section className="proposal-card" aria-label={t("proposal.label", { title })}>
-			<div className="proposal-head">
-				<span className="icon icon-sm icon-git-fork" aria-hidden="true" />
-				<span className="proposal-title">{title}</span>
-				{childKey && <ChildStatus childKey={childKey} />}
-			</div>
-			<details className="proposal-brief">
-				<summary>{t("proposal.brief")}</summary>
-				<p>{brief}</p>
-			</details>
-			<div className="proposal-actions">
+		<Card
+			icon="fork"
+			title={title}
+			actions={childKey ? <ChildStatus childKey={childKey} /> : undefined}
+			aria-label={t("proposal.label", { title })}
+		>
+			<Disclosure label={t("proposal.brief")}>
+				<p className="proposal-brief">{brief}</p>
+			</Disclosure>
+			<Actions>
 				{childKey ? (
-					<button type="button" className="an-btn an-btn--sm" onClick={() => switchSession(childKey)}>
+					<Button size="sm" onClick={() => switchSession(childKey)}>
 						{t("proposal.open")}
-					</button>
+					</Button>
 				) : (
-					<button
-						type="button"
-						className="an-btn an-btn--sm an-btn--primary"
-						disabled={starting}
-						onClick={() => void start()}
-					>
+					<Button size="sm" variant="primary" busy={starting} onClick={() => void start()}>
 						{t("proposal.start")}
-					</button>
+					</Button>
 				)}
-			</div>
-		</section>
+			</Actions>
+		</Card>
 	);
 }
 
