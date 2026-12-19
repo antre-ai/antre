@@ -296,10 +296,6 @@
   @keyframes ts-spin {
     to { transform: rotate(360deg); }
   }
+
+  .settings-content-wrap h3 { font-family: var(--font-display); font-weight: 600; color: var(--ink-strong); }
 }
-
-/* Outside the layer: what must win over a library part or a vendor sheet. */
-
-/* Frame */
-
-.settings-content-wrap h3 { font-family: var(--font-display); font-weight: 600; color: var(--ink-strong); }
