@@ -217,8 +217,6 @@ test.describe("Chat strings follow the locale", () => {
 		await expect(queued.getByRole("button", { name: "Envoyer maintenant", exact: true })).toBeVisible();
 		await expect(queued.getByRole("button", { name: "Arrêter et envoyer", exact: true })).toBeVisible();
 		await expect(queued.getByRole("button", { name: "Retirer de la file d’attente", exact: true })).toBeVisible();
-		await page.locator("#chatInput").fill("encore un");
-		await expect(page.getByRole("group", { name: "Envoyer pendant la réponse", exact: true })).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});

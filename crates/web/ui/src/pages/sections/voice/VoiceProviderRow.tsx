@@ -1,3 +1,4 @@
+import type { VNode } from "preact";
 import { Badge, StatusDot } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Switch } from "../../../components/ui/Checkbox";
@@ -7,8 +8,7 @@ import { FormMessage } from "../../../components/ui/Notice";
 import { Loading } from "../../../components/ui/States";
 import { t } from "../../../i18n";
 import { voiceProviderDescription, voiceProviderStatus } from "../../../voice-provider-text";
-import type { VoiceDirection, VoiceProviderData, VoiceTestResult, VoiceTesting } from "./types";
-import type { VNode } from "preact";
+import type { VoiceDirection, VoiceProviderData, VoiceTesting, VoiceTestResult } from "./types";
 
 interface VoiceProviderRowProps {
 	provider: VoiceProviderData;

@@ -1,12 +1,15 @@
 // What broke once: owners that redraw, refuse, answer late or open things on
 // top of each other. No screenshots; e2e/gallery/cases.spec.js drives them.
 
+import type { VNode } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { StatusDot } from "../../src/components/ui/Badge";
 import { Button } from "../../src/components/ui/Button";
 import { Combobox, ComboboxField, type ComboboxOption } from "../../src/components/ui/Combobox";
 import { Dialog } from "../../src/components/ui/Dialog";
 import { EmojiField } from "../../src/components/ui/EmojiField";
 import { DropArea, DropZone } from "../../src/components/ui/Files";
+import { useNarrow } from "../../src/components/ui/hooks";
 import { IconButton } from "../../src/components/ui/IconButton";
 import { InlineEdit } from "../../src/components/ui/InlineEdit";
 import { TextField } from "../../src/components/ui/Input";
@@ -18,10 +21,7 @@ import { SliderField } from "../../src/components/ui/Slider";
 import { Table } from "../../src/components/ui/Table";
 import { TabBar } from "../../src/components/ui/Tabs";
 import { TagField } from "../../src/components/ui/TagInput";
-import { useNarrow } from "../../src/components/ui/hooks";
 import { Section, Show } from "../show";
-import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
 
 const MODELS: ComboboxOption[] = Array.from({ length: 24 }, (_, index) => ({
 	value: `m${index + 1}`,
