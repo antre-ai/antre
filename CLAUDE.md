@@ -72,6 +72,17 @@ cargo build --release        # Release build
 cargo run / cargo run --release
 ```
 
+### Keep Local Builds Cheap
+
+- Run one cargo build at a time on a machine, and at most three Playwright runs.
+- `.claude/settings.json` sets Cargo's unstable `feature-unification` to
+  `workspace`, so `cargo test -p <crate>` reuses the same dependency builds for
+  every crate. Outside Claude Code, export `CARGO_UNSTABLE_FEATURE_UNIFICATION=true`
+  and `CARGO_RESOLVER_FEATURE_UNIFICATION=workspace` to get the same cache.
+- This builds `llama-cpp-sys-2` for most crates, which needs `cmake` on `PATH`.
+- Keep incremental compilation on: do not set `CARGO_INCREMENTAL=0` locally.
+- Test several crates in one command (`cargo test -p a -p b`), not in a loop.
+
 ## Web UI (TypeScript + Preact + Vite)
 
 TypeScript/TSX source in `crates/web/ui/src/`, built with Vite to `crates/web/src/assets/dist/`.

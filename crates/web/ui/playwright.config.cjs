@@ -521,7 +521,8 @@ module.exports = defineConfig({
 		locale: "en-US",
 		trace: "retain-on-failure",
 		screenshot: "only-on-failure",
-		video: "retain-on-failure",
+		// Playwright encodes every test and drops the file when it passes, which is costly on a laptop.
+		video: isCi ? "retain-on-failure" : "off",
 	},
 	projects,
 	webServer,

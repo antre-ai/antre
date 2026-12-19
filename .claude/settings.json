@@ -1,4 +1,8 @@
 {
+  "env": {
+    "CARGO_UNSTABLE_FEATURE_UNIFICATION": "true",
+    "CARGO_RESOLVER_FEATURE_UNIFICATION": "workspace"
+  },
   "hooks": {
     "PostToolUse": [
       {
