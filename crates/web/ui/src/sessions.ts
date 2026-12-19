@@ -8,7 +8,7 @@ import { clearSessionHistoryCache } from "./sessions/session-history";
 import { switchSession } from "./sessions/session-switch";
 import * as S from "./state";
 import { clearSessionHistory } from "./stores/session-history-cache";
-import { markSessionRunStateChanged, type Session, sessionStore } from "./stores/session-store";
+import { markSessionRunStateChanged, sessionStore } from "./stores/session-store";
 import type { SessionMeta } from "./types";
 import type { QuotaWaitInfo } from "./types/session";
 
@@ -53,16 +53,43 @@ const sessionListPaging: SessionListPaging = {
 	total: null,
 	loading: false,
 };
-let sessionListPendingRefresh = false;
+/** What the list held when a refresh was asked for while another request was under way. */
+let pendingRefreshKeys: Set<string> | null = null;
+let isAskingAgain = false;
 let sessionListScrollEl: HTMLElement | null = null;
 let sessionListScrollRaf = 0;
 
-function sessionListChangedWhileLoading(requestSessions: Session[]): boolean {
-	if (sessionStore.sessions.value === requestSessions) return false;
-	// Store mutations replace the array, so its identity is the request's
-	// optimistic-concurrency token for session membership.
-	sessionListPendingRefresh = true;
-	return true;
+function listedKeys(): Set<string> {
+	return new Set(sessionStore.sessions.value.map((session) => session.key));
+}
+
+/**
+ * An answer tells what the server had when it was asked: what was removed here since stays out, what
+ * was added since stays in. So does the open session when it is older than the page.
+ */
+function reconcileWithAnswer(page: SessionListPage, keysWhenAsked: Set<string>): SessionMeta[] {
+	const answered = new Set(page.sessions.map((session) => session.key));
+	const now = listedKeys();
+	const missing = sessionStore.sessions.value.filter(
+		({ key }) =>
+			!answered.has(key) && (!keysWhenAsked.has(key) || (page.hasMore && key === sessionStore.activeSessionKey.value)),
+	);
+	return [
+		...page.sessions.filter(({ key }) => now.has(key) || !keysWhenAsked.has(key)),
+		...missing.map((session) => session.toMeta()),
+	];
+}
+
+/**
+ * A session that changed while the page was read keeps what it has here, which an event may have brought
+ * without every field: read it again. Once, for a session made anew has lower versions than the old one.
+ */
+function askAgainIfOutdated(page: SessionListPage): void {
+	const isOutdated = page.sessions.some(
+		({ key, version }) => !!version && version < (sessionStore.getByKey(key)?.version ?? 0),
+	);
+	isAskingAgain = isOutdated && !isAskingAgain;
+	if (isAskingAgain) pendingRefreshKeys ??= listedKeys();
 }
 
 function truncateSessionPreview(text: string | null | undefined): string {
@@ -76,9 +103,13 @@ function truncateSessionPreview(text: string | null | undefined): string {
 // ── Fetch & render ──────────────────────────────────────────
 
 export function fetchSessions(): void {
+	refreshSessionList(listedKeys());
+}
+
+function refreshSessionList(keysWhenAsked: Set<string>): void {
 	ensureSessionListScrollBinding();
 	if (sessionListPaging.loading) {
-		sessionListPendingRefresh = true;
+		pendingRefreshKeys = keysWhenAsked;
 		return;
 	}
 
@@ -91,25 +122,24 @@ export function fetchSessions(): void {
 			SESSION_LIST_REFRESH_LIMIT_MAX,
 		),
 	);
-	const requestSessions = sessionStore.sessions.value;
 
 	void fetchSessionListPage({ limit: refreshLimit })
 		.then((page) => {
-			if (sessionListChangedWhileLoading(requestSessions)) return;
-			const merged = mergeSessionListPage(S.sessions as SessionMeta[], page.sessions, false);
-			applySessionList(merged);
+			const sessions = reconcileWithAnswer(page, keysWhenAsked);
+			applySessionList(mergeSessionListPage(S.sessions as SessionMeta[], sessions, false));
 			applySessionListPaging(page);
+			askAgainIfOutdated(page);
 		})
 		.catch(() => {})
-		.finally(() => {
-			sessionListPaging.loading = false;
-			if (sessionListPendingRefresh) {
-				sessionListPendingRefresh = false;
-				fetchSessions();
-				return;
-			}
-			maybeLoadMoreSessionsFromScroll();
-		});
+		.finally(finishSessionListRequest);
+}
+
+function finishSessionListRequest(): void {
+	sessionListPaging.loading = false;
+	const keysWhenAsked = pendingRefreshKeys;
+	pendingRefreshKeys = null;
+	if (keysWhenAsked) refreshSessionList(keysWhenAsked);
+	else maybeLoadMoreSessionsFromScroll();
 }
 
 function toValidCursor(value: unknown): number | null {
@@ -193,8 +223,7 @@ function mergeSessionListPage(
 }
 
 function applySessionList(sessions: SessionMeta[]): void {
-	// The request-level membership guard rejects stale lists, while the version
-	// guard inside Session.update() rejects stale fields for matching keys.
+	// Session.update() refuses fields older than what it holds.
 	sessionStore.setAll(sessions);
 	// Dual-write to state.js for backward compat
 	S.setSessions(sessions);
@@ -249,15 +278,14 @@ function shouldLoadMoreSessions(): boolean {
 async function loadMoreSessionsPage(): Promise<void> {
 	if (!shouldLoadMoreSessions()) return;
 	sessionListPaging.loading = true;
-	const requestSessions = sessionStore.sessions.value;
+	const keysWhenAsked = listedKeys();
 	try {
 		const page = await fetchSessionListPage({
 			cursor: sessionListPaging.nextCursor as number,
 			limit: SESSION_LIST_PAGE_LIMIT,
 		});
-		if (sessionListChangedWhileLoading(requestSessions)) return;
-		const merged = mergeSessionListPage(S.sessions as SessionMeta[], page.sessions, true);
-		applySessionList(merged);
+		const sessions = reconcileWithAnswer(page, keysWhenAsked);
+		applySessionList(mergeSessionListPage(S.sessions as SessionMeta[], sessions, true));
 		if (page.sessions.length === 0) {
 			applySessionListPaging({
 				hasMore: false,
@@ -268,16 +296,11 @@ async function loadMoreSessionsPage(): Promise<void> {
 		} else {
 			applySessionListPaging(page);
 		}
+		askAgainIfOutdated(page);
 	} catch {
 		// Keep existing list on transient paging errors.
 	} finally {
-		sessionListPaging.loading = false;
-		if (sessionListPendingRefresh) {
-			sessionListPendingRefresh = false;
-			fetchSessions();
-		} else {
-			maybeLoadMoreSessionsFromScroll();
-		}
+		finishSessionListRequest();
 	}
 }
 

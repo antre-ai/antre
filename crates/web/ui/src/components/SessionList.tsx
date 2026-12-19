@@ -1,6 +1,6 @@
 // ── Session list of the sidebar ─────────────────────────────
 
-import type { RefObject, VNode } from "preact";
+import { Fragment, type RefObject, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { formatDate, formatDateTime, formatDay, formatTime } from "../format";
 import { agentDisplayName } from "../helpers";
@@ -34,7 +34,7 @@ import {
 	setSessionAgentFilter,
 } from "../stores/external-agents-store";
 import { rowOf } from "../stores/session-row-store";
-import { type Session, sessionStore } from "../stores/session-store";
+import { compareSessionOrder, type Session, sessionStore } from "../stores/session-store";
 import { ChannelType } from "../types";
 import { ApiKeySections, groupByApiKey } from "./ApiKeySections";
 import { SessionSecondLine, SessionStateSlot, SessionUnreadCount } from "./SessionRow";
@@ -502,7 +502,9 @@ export function SessionList(): VNode {
 
 	const pendingDelete = pendingDeleteKeys.value;
 	const pinned = pinnedSessionKeys.value;
-	let filtered = allSessions.filter((s) => !pendingDelete.has(s.key));
+	// An answer of the server puts a tree where its last activity is, an event puts a session at its own
+	// date: one order for both, or the rows jump from one to the other.
+	let filtered = allSessions.filter((s) => !pendingDelete.has(s.key)).sort(compareSessionOrder);
 	const agentFilter = sessionAgentFilter.value;
 	const knownFilter =
 		agentFilter === ALL_AGENTS ||
@@ -568,9 +570,8 @@ export function SessionList(): VNode {
 		const descendants = countDescendants(session.key, new Set([session.key]));
 		const expanded = expandedKeys.has(session.key) || activeAncestors.has(session.key) || contextKeys.has(session.key);
 		return (
-			<>
+			<Fragment key={session.key}>
 				<SessionItem
-					key={session.key}
 					session={session}
 					activeKey={activeKey}
 					depth={depth}
@@ -583,7 +584,7 @@ export function SessionList(): VNode {
 					inAgentSection={inAgentSection}
 				/>
 				{expanded && children.map((child) => renderTree(child, depth + 1, inAgentSection))}
-			</>
+			</Fragment>
 		);
 	}
 

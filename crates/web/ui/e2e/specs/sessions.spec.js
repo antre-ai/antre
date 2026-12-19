@@ -211,10 +211,13 @@ test.describe("Session management", () => {
 	});
 
 	test("new session button creates a session", async ({ page }) => {
+		const listed = page.waitForResponse("**/api/sessions?**");
 		const pageErrors = await navigateAndWait(page, "/");
 		await waitForWsConnected(page);
 		const sessionItems = page.locator("#sessionList .session-item");
-		// Wait for the session list to populate via RPC before capturing count
+		// The page comes with the recent sessions only: count once the whole list is there.
+		await (await listed).finished();
+		await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
 		await expect(sessionItems.first()).toBeVisible();
 		const initialCount = await sessionItems.count();
 
@@ -581,11 +584,9 @@ test.describe("Session management", () => {
 			releaseStaleResponse = resolve;
 		});
 		let staleResponseHeld = false;
-		let sessionListRequestCount = 0;
 		await page.route("**/api/sessions?**", async (route) => {
 			const response = await route.fetch();
 			const json = await response.json();
-			sessionListRequestCount += 1;
 			if (!staleResponseHeld) {
 				staleResponseHeld = true;
 				await staleResponseReleased;
@@ -609,14 +610,15 @@ test.describe("Session management", () => {
 			window.__staleListRemovedSession = false;
 			store.setAll = (sessions) => {
 				originalSetAll(sessions);
+				window.__staleListApplied = true;
 				if (!store.getByKey(key)) window.__staleListRemovedSession = true;
 			};
 			store.upsert({ key, label: "Concurrent session" });
 		}, sessionKey);
 
 		releaseStaleResponse();
-		await expect.poll(() => sessionListRequestCount).toBeGreaterThan(1);
-		await expect.poll(() => page.evaluate(() => window.__staleListRemovedSession)).toBe(false);
+		await expect.poll(() => page.evaluate(() => window.__staleListApplied)).toBe(true);
+		expect(await page.evaluate(() => window.__staleListRemovedSession)).toBe(false);
 		await expect(page.locator(`#sessionList .session-item[data-session-key="${sessionKey}"]`)).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
