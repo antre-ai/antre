@@ -42,7 +42,7 @@
 
   #sessionsPanel.app-sidebar {
     position: relative;
-    width: var(--sidebar-width, 264px);
+    width: var(--sidebar-width);
     flex-shrink: 0;
     display: flex;
     flex-direction: column;

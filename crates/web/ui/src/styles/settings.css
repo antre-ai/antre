@@ -23,7 +23,7 @@
   }
 
   .settings-sidebar {
-    width: var(--sidebar-width, 264px);
+    width: var(--sidebar-width);
     flex-shrink: 0;
     border-right: 1px solid var(--line);
     background: var(--ground-sunken);
@@ -112,34 +112,4 @@
     overflow: hidden;
     background: var(--ground);
   }
-
-  .settings-content-wrap h2 {
-    font-family: var(--font-display);
-    font-size: 22px;
-    line-height: 28px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--ink-strong);
-    text-wrap: balance;
-  }
-
-  .settings-content-wrap label, .settings-content-wrap button { font-family: var(--font-display); }
-
-  .settings-content-wrap code,
-  .settings-content-wrap pre,
-  .settings-content-wrap kbd {
-    font-family: var(--font-code);
-  }
-
-  @media (min-width: 768px) {
-    .settings-content-wrap > .overflow-y-auto.p-4,
-    .settings-content-wrap > div > .overflow-y-auto.p-4,
-    .settings-content-wrap > .overflow-y-auto > .p-4 {
-      padding: var(--space-8);
-    }
-
-    .settings-content-wrap .logs-toolbar { padding-inline: var(--space-8); }
-  }
-
-  .settings-content-wrap h3 { font-family: var(--font-display); font-weight: 600; color: var(--ink-strong); }
 }

@@ -13,6 +13,7 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  code, kbd, samp, pre { font-family: var(--font-code); }
   body { display: flex; flex-direction: column; }
   ::selection { background: var(--lake-wash); color: var(--ink-strong); }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -27,6 +28,7 @@
 
   :root {
     --thread-width: 760px;
+    --sidebar-width: 264px;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
