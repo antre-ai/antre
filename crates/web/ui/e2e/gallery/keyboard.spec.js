@@ -239,6 +239,21 @@ test.describe("fields", () => {
 		await expect(code).toHaveValue("1234");
 	});
 
+	test("a blocked list says why after its hint, and does not open", async ({ page }) => {
+		const model = page.getByRole("combobox", { name: "Model for images", exact: true });
+		await expect(model).toHaveAccessibleDescription(
+			"Used for what an agent draws. Connect a provider that draws first.",
+		);
+		await expect(model).toHaveAttribute("aria-disabled", "true");
+		await expect(model).toHaveCSS("opacity", "0.45");
+		await model.focus();
+		for (const key of ["Enter", "ArrowDown"]) await page.keyboard.press(key);
+		await model.click({ force: true });
+		await expect(page.getByRole("tooltip")).toHaveText("Connect a provider that draws first.");
+		await expect(page.getByRole("listbox")).toHaveCount(0);
+		await expect(model).toHaveAttribute("aria-expanded", "false");
+	});
+
 	test("the password shows and hides", async ({ page }) => {
 		const key = page.getByLabel("API key", { exact: true });
 		await expect(key).toHaveAttribute("type", "password");
@@ -388,6 +403,13 @@ test.describe("choices", () => {
 		await page.getByText("Notify this device", { exact: true }).click({ force: true });
 		await expect(page.getByRole("tooltip")).toHaveText("Notifications are blocked in the browser");
 		await expect(blocked).not.toBeChecked();
+	});
+
+	test("a hint does not hide the reason of a blocked box", async ({ page }) => {
+		const share = page.getByRole("checkbox", { name: "Share the chat", exact: true });
+		await expect(share).toHaveAccessibleDescription("Anyone with the link can read it. Unlock the vault first.");
+		await share.focus();
+		await expect(page.getByRole("tooltip")).toHaveText("Unlock the vault first.");
 	});
 
 	test("a choice that cannot be picked says why: the arrows stop on it and leave the choice as it is", async ({

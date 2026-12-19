@@ -91,7 +91,8 @@ option of the choice cards.
 list, or of the choice cards. The control stays in the Tab order, and the arrows
 stop on it, so that a screen reader says the reason. A menu, a list and the cards
 write it under the name; the others show it in their tooltip, which a tap opens on
-touch. Prefer it to `disabled` when the reason is not obvious.
+touch. It is read after the hint. Prefer it to `disabled` when the reason is not
+obvious.
 
 ### Actions
 

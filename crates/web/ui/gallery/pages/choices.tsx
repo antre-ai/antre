@@ -42,6 +42,13 @@ function Toggles(): VNode {
 				<Checkbox label="All the files" checked={false} indeterminate onChange={noop} />
 				<Checkbox label="Allowed by the server" checked disabled onChange={noop} />
 				<Checkbox label="Not allowed" checked={false} disabled onChange={noop} />
+				<Checkbox
+					label="Share the chat"
+					hint="Anyone with the link can read it."
+					checked={false}
+					disabledReason="Unlock the vault first."
+					onChange={noop}
+				/>
 			</Show>
 			<Show title="Switch: at the end of a settings row, at the start, disabled" as="stack">
 				<Switch label="Start with the computer" hint="Antre opens in the background." checked={on} onChange={setOn} />

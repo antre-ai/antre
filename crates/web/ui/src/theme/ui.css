@@ -107,7 +107,7 @@ textarea.an-input { display: block; min-height: 84px; padding: 7px var(--space-3
 :is(.an-input:focus, .an-input.is-focus, .an-input:has(> .an-input__native:focus), .an-select > .an-input[aria-expanded="true"]) { outline: 2px solid transparent; border-color: var(--lake); box-shadow: 0 0 0 3px var(--lake-wash); }
 :is(.an-input.is-error, .an-input[aria-invalid="true"], .an-input:has(> [aria-invalid="true"])) { border-color: var(--state-error); }
 :is(.an-input[aria-invalid="true"]:focus, .an-input:has(> [aria-invalid="true"]:focus), .an-select > .an-input[aria-invalid="true"][aria-expanded="true"]) { border-color: var(--state-error); box-shadow: 0 0 0 3px var(--state-error-wash); }
-:is(.an-input:disabled, .an-input:has(> .an-input__native:disabled)) { opacity: 0.45; cursor: not-allowed; }
+:is(.an-input:disabled, .an-input:has(> .an-input__native:disabled), .an-select > .an-input[aria-disabled="true"]) { opacity: 0.45; cursor: not-allowed; }
 :is(.an-input[readonly], .an-input:has(> .an-input__native[readonly])) { background: var(--ground-sunken); }
 .an-input--box { padding-inline: var(--space-3) 4px; }
 .an-input--box > .an-i { color: var(--ink-muted); }
@@ -119,7 +119,7 @@ textarea.an-input { display: block; min-height: 84px; padding: 7px var(--space-3
 .an-select { position: relative; display: block; width: 100%; min-width: 0; }
 .an-select > .an-input { appearance: none; padding-right: 32px; text-align: left; text-overflow: ellipsis; cursor: pointer; }
 .an-select > .an-i { position: absolute; top: 50%; right: 10px; translate: 0 -50%; color: var(--ink-muted); pointer-events: none; }
-.an-select:has(> :disabled) > .an-i { opacity: 0.45; }
+.an-select:has(> :is(:disabled, [aria-disabled="true"])) > .an-i { opacity: 0.45; }
 .an-emoji { width: 72px; }
 .an-emoji__value { min-width: 0; overflow: hidden; font-size: 18px; line-height: 24px; white-space: nowrap; }
 .an-emoji__value.is-placeholder { opacity: 0.5; }

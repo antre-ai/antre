@@ -1,6 +1,7 @@
 import type { Ref, VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
+import { blockedAttributes } from "./blocked";
 import type { ButtonSize } from "./button-class";
 import { ChipButton, type ChipLook } from "./Chip";
 import { classNames } from "./class-names";
@@ -11,6 +12,7 @@ import { Icon, type IconName } from "./Icon";
 import { OptionList, type OptionListProps } from "./OptionList";
 import { Popover } from "./Popover";
 import type { RootProps } from "./root-props";
+import { tipAttributes } from "./Tooltip";
 
 export type { ComboboxOption, OptionGroup };
 
@@ -40,7 +42,7 @@ interface ComboboxBase<Value extends string>
 	/** The chip shows its icon alone; what is picked stays in its name and its tooltip. */
 	iconOnly?: boolean;
 	disabled?: boolean;
-	/** Why it cannot be used for now. On a chip only: a field says it in its hint. */
+	/** Why it cannot be used for now: its tooltip, read after the hint of the field. */
 	disabledReason?: string;
 	/** For a list that something else can open too, such as a shortcut. */
 	open?: boolean;
@@ -250,10 +252,14 @@ export function Combobox<Value extends string = string>({
 			</>
 		);
 	}
+	const reasonId = `${listId}-reason`;
 	return (
 		<div className={classNames("an-select", className)}>
 			<button
 				{...trigger}
+				{...tipAttributes(disabledReason)}
+				{...blockedAttributes({ disabledReason })}
+				aria-describedby={classNames(control["aria-describedby"], !!disabledReason && reasonId) || undefined}
 				type="button"
 				className={classNames(
 					"an-input",
@@ -265,6 +271,11 @@ export function Combobox<Value extends string = string>({
 				{selected?.meta ? <span className="an-menu__meta">{selected.meta}</span> : null}
 			</button>
 			<Icon name="chevron-down" size="sm" />
+			{disabledReason ? (
+				<span className="sr-only" id={reasonId}>
+					{disabledReason}
+				</span>
+			) : null}
 			{popup}
 		</div>
 	);

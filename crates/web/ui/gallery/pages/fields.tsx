@@ -158,6 +158,14 @@ function Lists(): VNode {
 					hint="allowOther takes any other text too."
 					allowOther
 				/>
+				<ComboboxField
+					label="Model for images"
+					value={model}
+					onChange={setModel}
+					options={MODELS}
+					hint="Used for what an agent draws."
+					disabledReason="Connect a provider that draws first."
+				/>
 				<Field label="Small">
 					<Combobox size="sm" value={model} onChange={setModel} options={MODELS} />
 				</Field>

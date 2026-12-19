@@ -31,7 +31,7 @@ type NativeProps = Omit<
 	"type" | "checked" | "onChange" | "label" | "class" | "className" | "role" | "size" | "id"
 >;
 
-interface OptionRowProps extends Omit<OptionTextProps, keyof BlockedProps> {
+interface OptionRowProps extends Omit<OptionTextProps, "busy"> {
 	id: string;
 	disabled?: boolean;
 	/** The control goes after the text: settings rows with a switch. */
@@ -39,7 +39,22 @@ interface OptionRowProps extends Omit<OptionTextProps, keyof BlockedProps> {
 	children: VNode;
 }
 
-function OptionRow({ id, label, hint, hideLabel, className, disabled, controlLast, children }: OptionRowProps): VNode {
+function OptionRow({
+	id,
+	label,
+	hint,
+	disabledReason,
+	hideLabel,
+	className,
+	disabled,
+	controlLast,
+	children,
+}: OptionRowProps): VNode {
+	const reason = disabledReason ? (
+		<span className="sr-only" id={`${id}-reason`}>
+			{disabledReason}
+		</span>
+	) : null;
 	if (hideLabel) {
 		return (
 			<span className={classNames("an-option", className)}>
@@ -48,6 +63,7 @@ function OptionRow({ id, label, hint, hideLabel, className, disabled, controlLas
 					<span id={`${id}-label`}>{label}</span>
 					{hint ? <span id={`${id}-hint`}>{hint}</span> : null}
 				</span>
+				{reason}
 			</span>
 		);
 	}
@@ -61,12 +77,18 @@ function OptionRow({ id, label, hint, hideLabel, className, disabled, controlLas
 					{hint}
 				</span>
 			) : null}
+			{reason}
 		</span>
 	);
 	return (
 		<label
 			htmlFor={id}
-			className={classNames("an-option", controlLast && "an-option--end", disabled && "is-disabled", className)}
+			className={classNames(
+				"an-option",
+				controlLast && "an-option--end",
+				(disabled || disabledReason) && "is-disabled",
+				className,
+			)}
 		>
 			{controlLast ? text : children}
 			{controlLast ? children : text}
@@ -74,9 +96,17 @@ function OptionRow({ id, label, hint, hideLabel, className, disabled, controlLas
 	);
 }
 
-/** The hint sits in the `<label>` to be clickable, but is a description: not part of the name. */
-function textIds(id: string, hint: ComponentChildren): { "aria-labelledby": string; "aria-describedby"?: string } {
-	return { "aria-labelledby": `${id}-label`, "aria-describedby": hint ? `${id}-hint` : undefined };
+/**
+ * The hint sits in the `<label>` to be clickable, but is a description: not part of the name. The reason too, in an
+ * element of its own, as the `aria-description` of its tooltip is not read beside `aria-describedby`.
+ */
+function textIds(
+	id: string,
+	hint: ComponentChildren,
+	disabledReason?: string,
+): { "aria-labelledby": string; "aria-describedby"?: string } {
+	const described = classNames(!!hint && `${id}-hint`, !!disabledReason && `${id}-reason`);
+	return { "aria-labelledby": `${id}-label`, "aria-describedby": described || undefined };
 }
 
 export interface CheckboxProps extends NativeProps, OptionTextProps {
@@ -114,9 +144,9 @@ export function Checkbox({
 		if (ref.current) ref.current.indeterminate = indeterminate;
 	});
 	return (
-		<OptionRow {...{ id: controlId, label, hint, hideLabel, className, disabled: !!(rest.disabled || disabledReason) }}>
+		<OptionRow {...{ id: controlId, label, hint, disabledReason, hideLabel, className, disabled: !!rest.disabled }}>
 			<input
-				{...textIds(controlId, hint)}
+				{...textIds(controlId, hint, disabledReason)}
 				{...rest}
 				{...optionAttributes({ busy, disabledReason })}
 				ref={controlRef}
@@ -164,14 +194,16 @@ export function Switch({
 	const controlId = id ?? generatedId;
 	const redraw = useRedraw();
 	const native = {
-		...textIds(controlId, hint),
+		...textIds(controlId, hint, disabledReason),
 		...rest,
 		...optionAttributes({ busy, disabledReason }),
 		role: "switch",
 	} as const;
-	const disabled = !!(rest.disabled || disabledReason);
+	const disabled = !!rest.disabled;
 	return (
-		<OptionRow {...{ id: controlId, label, hint, hideLabel, className, disabled, controlLast: side === "end" }}>
+		<OptionRow
+			{...{ id: controlId, label, hint, disabledReason, hideLabel, className, disabled, controlLast: side === "end" }}
+		>
 			<input
 				{...native}
 				ref={controlRef}
