@@ -26,6 +26,7 @@ use crate::{
     macros::{log_debug, log_info, log_warn},
     model::{ReviewModel, ReviewRequest},
     paths::{LearningPaths, read_optional, write_atomic},
+    refusal::{Conflict, Refusal},
     review::{self, ReviewState, personal_skills},
     review_digest::Turn,
     review_parse::parse_answer,
@@ -90,6 +91,8 @@ pub struct PendingView {
     pub diff: String,
     /// Why the change cannot apply as is, if it cannot.
     pub problem: Option<String>,
+    /// The same, for a client that says it in its own words.
+    pub conflict: Option<Conflict>,
 }
 
 /// A ledger entry and the rollback that undid it, if any.
@@ -245,9 +248,12 @@ impl LearningService {
                     outcomes.push(Outcome::Duplicate { target });
                     continue;
                 },
-                Verdict::Refuse(reason) => {
-                    log_debug!(%target, %reason, "learning guard refused a proposal");
-                    outcomes.push(Outcome::Refused { target, reason });
+                Verdict::Refuse(refusal) => {
+                    log_debug!(%target, %refusal, "learning guard refused a proposal");
+                    outcomes.push(Outcome::Refused {
+                        target,
+                        reason: refusal.to_string(),
+                    });
                     continue;
                 },
             }
@@ -435,7 +441,7 @@ impl LearningService {
         let current_sha = Self::base_sha(ledger, &proposal).ok().flatten();
         let stale = current_sha != proposal.base_sha256;
         let path = proposal.target.to_string();
-        let (diff, problem) = match &proposal.change {
+        let (diff, conflict) = match &proposal.change {
             Change::Archive => (format!("archive {path}\n"), None),
             change => {
                 let current = ledger.current_text(&proposal.target).ok().flatten();
@@ -444,7 +450,7 @@ impl LearningService {
                         diff::unified(&path, current.as_deref().unwrap_or_default(), &next),
                         None,
                     ),
-                    Err(error) => (String::new(), Some(error.to_string())),
+                    Err(conflict) => (String::new(), Some(conflict)),
                 }
             },
         };
@@ -452,7 +458,8 @@ impl LearningService {
             proposal,
             stale,
             diff,
-            problem,
+            problem: conflict.as_ref().map(ToString::to_string),
+            conflict,
         }
     }
 
@@ -470,7 +477,7 @@ impl LearningService {
         proposal.change = proposal
             .change
             .with_added_text(text)
-            .ok_or_else(|| Error::Refused("an archive has no text to edit".into()))?;
+            .ok_or(Error::Refused(Refusal::ArchiveWithoutText))?;
         if let Some(reason) = reason.filter(|reason| !reason.trim().is_empty()) {
             proposal.reason = reason;
         }
@@ -479,9 +486,9 @@ impl LearningService {
         match guard::check(&proposal, current.as_deref(), &ctx) {
             Verdict::Accept => {},
             Verdict::Duplicate => {
-                return Err(Error::Refused("the file already says this".into()));
+                return Err(Error::Refused(Refusal::AlreadySaid));
             },
-            Verdict::Refuse(reason) => return Err(Error::Refused(reason)),
+            Verdict::Refuse(refusal) => return Err(Error::Refused(refusal)),
         }
         inner.staging.replace(&proposal)?;
         log_info!(id, target = %proposal.target, "learning change revised");
@@ -495,7 +502,9 @@ impl LearningService {
         if let Some(name) = proposal.target.skill_name()
             && inner.curator.locked().contains(name)
         {
-            return Err(Error::Refused(format!("skill '{name}' is locked")));
+            return Err(Error::Refused(Refusal::SkillLocked {
+                skill: name.to_string(),
+            }));
         }
         let entry = self.apply_locked(&mut inner, &proposal, true)?;
         inner.staging.remove(id)?;

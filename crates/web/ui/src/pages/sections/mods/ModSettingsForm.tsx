@@ -23,15 +23,16 @@ interface ModSettingsFormProps {
 }
 
 function FieldInput({
+	id,
 	field,
 	value,
 	onChange,
 }: {
+	id: string;
 	field: SettingField;
 	value: unknown;
 	onChange: (value: unknown) => void;
 }): VNode {
-	const id = `mod-setting-${field.key}`;
 	const hint = field.description || undefined;
 	switch (field.type) {
 		case "boolean":
@@ -124,6 +125,7 @@ export function ModSettingsForm({ modId, modName }: ModSettingsFormProps): VNode
 			{fields?.map((field) => (
 				<FieldInput
 					key={field.key}
+					id={`mod-setting-${modId}-${field.key}`}
 					field={field}
 					value={values[field.key]}
 					onChange={(value) => setValues({ ...values, [field.key]: value })}

@@ -13,6 +13,7 @@ import { Button } from "../../../components/ui/Button";
 import { Actions } from "../../../components/ui/Card";
 import { Checkbox } from "../../../components/ui/Checkbox";
 import { Fieldset } from "../../../components/ui/Field";
+import { FormMessage } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
 import type { CapabilityView, ModInfo, Risk } from "../../../mods/types";
 import { grantMod } from "./api";
@@ -27,7 +28,7 @@ const RISK_LOOK: Record<Risk, Pick<BadgeProps, "tone" | "outline">> = {
 
 interface ConsentReviewProps {
 	mod: ModInfo;
-	onDone: (error?: string) => void;
+	onApproved: () => void;
 	onCancel: () => void;
 }
 
@@ -54,11 +55,12 @@ function reviewSet(mod: ModInfo): {
 	};
 }
 
-export function ConsentReview({ mod, onDone, onCancel }: ConsentReviewProps): VNode {
+export function ConsentReview({ mod, onApproved, onCancel }: ConsentReviewProps): VNode {
 	const { hash, capabilities, fresh, update } = reviewSet(mod);
 	const alreadyDenied = new Set(mod.denied.map((item) => item.capability));
 	const [denied, setDenied] = useState<Set<string>>(alreadyDenied);
 	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 
 	const toggle = (capability: string, allowed: boolean) => {
 		const next = new Set(denied);
@@ -69,10 +71,12 @@ export function ConsentReview({ mod, onDone, onCancel }: ConsentReviewProps): VN
 
 	const approve = async () => {
 		setBusy(true);
+		setError(null);
 		const deny = capabilities.map((item) => item.capability).filter((capability) => denied.has(capability));
 		const result = await grantMod(mod.id, hash, deny);
 		setBusy(false);
-		onDone(result.error);
+		if (result.error) setError(result.error);
+		else onApproved();
 	};
 
 	return (
@@ -112,6 +116,7 @@ export function ConsentReview({ mod, onDone, onCancel }: ConsentReviewProps): VN
 					})}
 				</ul>
 			)}
+			<FormMessage error={error} />
 			<Actions>
 				<Button disabled={busy} onClick={onCancel}>
 					{t("common:actions.cancel")}

@@ -16,6 +16,7 @@ mod emulator_view;
 pub mod error;
 pub mod gon;
 mod image_input;
+mod installed_skills;
 #[cfg(feature = "mods")]
 mod mods_api;
 pub mod oauth;

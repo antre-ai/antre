@@ -55,6 +55,9 @@ test.describe("App-drawn mod UI", () => {
 			demo.getByText("Not loaded: notifications. The permission “ui:notify” was refused.", { exact: true }),
 		).toBeVisible();
 		await expect(demo.getByRole("switch", { name: "Enable UI demo" })).toBeChecked();
+		// The review does not open again once it is answered, and the keyboard goes on from its button.
+		await expect(review).toHaveCount(0);
+		await expect(demo.getByRole("button", { name: "Permissions", exact: true })).toBeFocused();
 
 		await demo.getByRole("button", { name: "Settings", exact: true }).click();
 		const settings = demo.getByRole("form", { name: "UI demo settings" });
@@ -118,6 +121,85 @@ test.describe("App-drawn mod UI", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("revoking and uninstalling ask first and say what is lost", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const installed = await rpcPayload(page, "mods.install", { path: DEMO_DIR });
+		await rpcPayload(page, "mods.grant", { id: DEMO, consentHash: installed.consent.consent_hash, enable: true });
+		const demo = card(page, DEMO);
+		await expect(demo.getByText("Enabled", { exact: true })).toBeVisible();
+		const choose = async (name) => {
+			await demo.getByRole("button", { name: "Actions for UI demo", exact: true }).click();
+			await page.getByRole("menuitem", { name, exact: true }).click();
+		};
+
+		await choose("Revoke the permissions");
+		const revoke = page.getByRole("alertdialog", { name: "Revoke the permissions of UI demo?", exact: true });
+		await expect(revoke).toContainText("Its settings and data are kept.");
+		await revoke.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(demo.getByText("Enabled", { exact: true })).toBeVisible();
+		await choose("Revoke the permissions");
+		await revoke.getByRole("button", { name: "Revoke the permissions", exact: true }).click();
+		await expect(demo.getByText("Needs approval", { exact: true })).toBeVisible();
+
+		await choose("Uninstall");
+		const uninstall = page.getByRole("alertdialog", { name: "Uninstall UI demo?", exact: true });
+		await expect(uninstall).toContainText("Its files, its settings and the data it stored are deleted.");
+		await uninstall.getByRole("button", { name: "Uninstall", exact: true }).click();
+		await expect(page.getByText("No mods installed", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("what could not be done says why where it was asked", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const field = page.getByLabel("Install from a folder", { exact: true });
+		await field.fill("/no/such/mod");
+		await field.press("Enter");
+		await expect(field).toHaveAttribute("aria-invalid", "true");
+		await expect(field).toHaveValue("/no/such/mod");
+
+		const addon = await rpcPayload(page, "mods.install", { path: ADDON_DIR });
+		await rpcPayload(page, "mods.grant", { id: ADDON, consentHash: addon.consent.consent_hash });
+		const row = card(page, ADDON);
+		await row.getByRole("switch", { name: "Enable UI demo add-on" }).click();
+		await expect(row.getByRole("alert")).toContainText("needs acme.ui-demo ^0.2");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a registry that cannot be read says so, keeps the raw text aside and can be tried again", async ({ page }) => {
+		await page.addInitScript(() => {
+			const originalSend = WebSocket.prototype.send;
+			WebSocket.prototype.send = function (payload) {
+				const frame = typeof payload === "string" && payload.startsWith("{") ? JSON.parse(payload) : null;
+				if (frame?.method !== "mods.registry.list") return originalSend.call(this, payload);
+				window.__registryReads = (window.__registryReads ?? 0) + 1;
+				const answer =
+					window.__registryReads === 1
+						? { ok: false, error: { code: "INTERNAL", message: "dns error: failed to lookup address" } }
+						: {
+								ok: true,
+								payload: { index: { url: "", serial: 1, expires: "2099-01-01T00:00:00Z", stale: false }, mods: [] },
+							};
+				setTimeout(() => {
+					const data = JSON.stringify({ type: "res", id: frame.id, ...answer });
+					this.onmessage?.(new MessageEvent("message", { data }));
+				}, 0);
+			};
+		});
+		const pageErrors = await navigateAndWait(page, "/settings/mods");
+		await waitForWsConnected(page);
+		await page.getByRole("button", { name: "Browse", exact: true }).click();
+		const failure = page.getByRole("alert").filter({ hasText: "The registry could not be read" });
+		await expect(failure).toBeVisible();
+		const raw = failure.getByText("dns error: failed to lookup address", { exact: true });
+		await expect(raw).toBeHidden();
+		await failure.getByText("Details", { exact: true }).click();
+		await expect(raw).toBeVisible();
+		await failure.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(page.getByText("The registry lists no mods yet.", { exact: true })).toBeVisible();
+		await expect(failure).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("events and renders for undeclared surfaces are refused", async ({ page }) => {
 		const demo = await rpcPayload(page, "mods.install", { path: DEMO_DIR });
 		await rpcPayload(page, "mods.grant", { id: DEMO, consentHash: demo.consent.consent_hash, enable: true });
@@ -136,5 +218,26 @@ test.describe("App-drawn mod UI", () => {
 			event: { action: "hello", html: "<script>" },
 		});
 		expect(bad.ok).toBe(false);
+	});
+});
+
+test.describe("App-drawn mod UI in French", () => {
+	test.use({ locale: "fr-FR" });
+
+	test("a mod counts what it adds and asks before it goes", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/settings/mods");
+		await waitForWsConnected(page);
+		await cleanUp(page);
+		await rpcPayload(page, "mods.install", { path: DEMO_DIR });
+		const demo = card(page, DEMO);
+		await expect(demo.getByText(/\d+ panneaux? · /)).toBeVisible();
+		await expect(demo.getByText(/\((s|x)\)/)).toHaveCount(0);
+
+		await demo.getByRole("button", { name: "Actions pour UI demo", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Désinstaller", exact: true }).click();
+		const dialog = page.getByRole("alertdialog", { name: "Désinstaller UI demo\u00a0?", exact: true });
+		await dialog.getByRole("button", { name: "Désinstaller", exact: true }).click();
+		await expect(demo).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
 	});
 });

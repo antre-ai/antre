@@ -3,8 +3,10 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { RowFailure } from "../../components/RowFailure";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
+import { CopyField } from "../../components/ui/CopyButton";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { SearchInput } from "../../components/ui/Input";
 import { KeyValue, type KeyValueItem } from "../../components/ui/KeyValue";
@@ -16,22 +18,24 @@ import { confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { showToast } from "../../ui";
-import { repoAvatarUrl, repoHref } from "./repo-links";
+import { Picture } from "./Picture";
+import { repoHref, repoOwner, repoPicture } from "./repo-links";
 import { SkillDetailPanel } from "./SkillDetailPanel";
 import {
-	clearQuarantine,
-	exportRepo,
+	failureText,
 	fetchAll,
 	fetchAllAsync,
 	type RepoSummary,
+	reasonOf,
 	type SkillDetail,
 	type SkillSummary,
 	searchSkills,
 	shortSha,
-	showFailure,
 } from "./store";
 
 const SEARCH_DELAY_MS = 200;
+/** A bundle holds every file of the repository. */
+const EXPORT_TIMEOUT_MS = 60_000;
 
 function Provenance({ repo }: { repo: RepoSummary }): VNode | null {
 	const { provenance } = repo;
@@ -63,14 +67,18 @@ interface SkillsOfRepoProps {
 	repo: RepoSummary;
 	/** Null until they are read. */
 	skills: SkillSummary[] | null;
+	/** Reads them again; set when they could not be read. */
+	onRetry?: () => void;
 	onEnabled: (name: string, enabled: boolean) => void;
 }
 
-function SkillsOfRepo({ repo, skills, onEnabled }: SkillsOfRepoProps): VNode {
+function SkillsOfRepo({ repo, skills, onRetry, onEnabled }: SkillsOfRepoProps): VNode {
 	const { source } = repo;
 	const query = useSignal("");
 	const found = useSignal<SkillSummary[] | null>(null);
+	const searchFailed = useSignal(false);
 	const enabling = useSignal<string | null>(null);
+	const failure = useSignal<{ name: string; text: string } | null>(null);
 	const detail = useSignal<SkillDetail | null>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const panel = useRef<HTMLDivElement>(null);
@@ -96,12 +104,19 @@ function SkillsOfRepo({ repo, skills, onEnabled }: SkillsOfRepoProps): VNode {
 		detail.value = null;
 		opener.current = null;
 		found.value = null;
+		searchFailed.value = false;
 		if (timer.current) clearTimeout(timer.current);
 		if (!words) return;
 		timer.current = setTimeout(() => {
-			searchSkills(source, words).then((result) => {
-				if (query.value.trim() === words) found.value = result;
-			}, console.error);
+			searchSkills(source, words).then(
+				(result) => {
+					if (query.value.trim() === words) found.value = result;
+				},
+				(cause: unknown) => {
+					console.error("The skills could not be searched", cause);
+					if (query.value.trim() === words) searchFailed.value = true;
+				},
+			);
 		}, SEARCH_DELAY_MS);
 	}
 
@@ -111,10 +126,11 @@ function SkillsOfRepo({ repo, skills, onEnabled }: SkillsOfRepoProps): VNode {
 	}
 
 	async function showDetail(name: string): Promise<void> {
-		if (!detail.value) opener.current = document.activeElement as HTMLElement | null;
+		opener.current = document.activeElement as HTMLElement | null;
+		failure.value = null;
 		const res = await sendRpc<SkillDetail>("skills.skill.detail", { source, skill: name });
 		if (!(res?.ok && res.payload)) {
-			showFailure(res);
+			failure.value = { name, text: failureText(res) };
 			return;
 		}
 		detail.value = res.payload;
@@ -122,52 +138,67 @@ function SkillsOfRepo({ repo, skills, onEnabled }: SkillsOfRepoProps): VNode {
 	}
 
 	async function enable(name: string): Promise<void> {
-		if (enabling.value) {
-			showToast(t("skills:installInProgress"), "error");
-			return;
-		}
 		enabling.value = name;
+		failure.value = null;
 		const res = await sendRpc("skills.skill.enable", { source, skill: name });
 		enabling.value = null;
 		if (!res?.ok) {
-			showFailure(res);
+			failure.value = { name, text: failureText(res) };
 			return;
 		}
 		markEnabled(name, true);
 		fetchAll();
 	}
 
-	const shown = query.value.trim() ? found.value : skills;
+	const searched = !!query.value.trim();
+	const shown = searched ? found.value : skills;
+	const blocked = repo.quarantined ? t("skills:quarantinedCannotEnable") : undefined;
+	const unreadable = searched ? searchFailed.value : !!onRetry;
 	return (
 		<>
-			<SearchInput
-				label={t("skills:extra.searchIn", { source })}
-				disabled={repo.orphaned}
-				value={query.value}
-				onInput={search}
-			/>
+			<SearchInput label={t("skills:extra.searchIn", { source })} value={query.value} onInput={search} />
 			{detail.value ? (
 				<SkillDetailPanel
 					panelRef={panel}
 					detail={detail.value}
 					source={source}
+					blocked={blocked}
 					onClose={() => {
 						detail.value = null;
 					}}
-					onChanged={() => void (detail.value && showDetail(detail.value.name))}
+					onEnabled={(enabled) => {
+						if (!detail.value) return;
+						markEnabled(detail.value.name, enabled);
+						detail.value = { ...detail.value, enabled };
+					}}
 				/>
 			) : null}
 			<div hidden={!!detail.value}>
-				{shown === null && !repo.orphaned ? <Loading /> : null}
-				{shown?.length === 0 ? <EmptyState compact title={t("skills:noMatch")} /> : null}
+				{unreadable ? (
+					<Notice
+						tone="error"
+						title={t("skills:repoUnreadable")}
+						actions={
+							<Button size="sm" onClick={searched ? () => search(query.value) : onRetry}>
+								{t("common:actions.retry")}
+							</Button>
+						}
+					/>
+				) : shown === null ? (
+					<Loading />
+				) : null}
+				{shown?.length === 0 ? (
+					<EmptyState compact title={searched ? t("skills:noMatch") : t("skills:noSkillsInRepo")} />
+				) : null}
 				{shown?.length ? (
 					<List label={t("skills:skillsOf", { source })} className="max-h-96 overflow-y-auto">
 						{shown.map((skill) => (
 							<ListRow
 								key={skill.name}
 								title={<span className="font-code">{skill.display_name || skill.name}</span>}
-								badges={skill.enabled ? <Badge tone="ok">{t("skills:installedBadge")}</Badge> : null}
+								badges={skill.enabled ? <Badge tone="ok">{t("skills:on")}</Badge> : null}
 								meta={skill.description}
+								error={failure.value?.name === skill.name ? <RowFailure lines={[failure.value.text]} /> : null}
 								onSelect={() => void showDetail(skill.name)}
 								actions={
 									<>
@@ -179,9 +210,11 @@ function SkillsOfRepo({ repo, skills, onEnabled }: SkillsOfRepoProps): VNode {
 												size="sm"
 												variant="primary"
 												busy={enabling.value === skill.name}
+												disabled={!!enabling.value && enabling.value !== skill.name}
+												disabledReason={blocked}
 												onClick={() => void enable(skill.name)}
 											>
-												{t("skills:install")}
+												{t("common:actions.enable")}
 											</Button>
 										)}
 									</>
@@ -199,9 +232,9 @@ function Trust({ repo }: { repo: RepoSummary }): VNode | null {
 	const { trusted_count: trusted, skill_count: total } = repo;
 	if (typeof trusted !== "number" || total === 0) return null;
 	return trusted === total ? (
-		<Badge tone="ok">trusted</Badge>
+		<Badge tone="ok">{t("skills:trusted")}</Badge>
 	) : (
-		<Badge tone="warn">{`${trusted}/${total} trusted`}</Badge>
+		<Badge tone="warn">{t("skills:trustedOf", { count: trusted, total })}</Badge>
 	);
 }
 
@@ -213,71 +246,104 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 	const name = (orphan && repo.repo_name) || source;
 	const expanded = useSignal(false);
 	const skills = useSignal<SkillSummary[] | null>(null);
+	const unreadable = useSignal(false);
 	const working = useSignal<Work | null>(null);
+	const failures = useSignal<string[]>([]);
+	const bundlePath = useSignal<string | null>(null);
 	const toEnable = skills.value?.filter((skill) => !skill.enabled).length ?? total - enabledCount;
 
 	async function run(work: Work, job: () => Promise<void>): Promise<void> {
 		if (working.value) return;
 		working.value = work;
+		failures.value = [];
 		try {
 			await job();
-		} catch (cause) {
-			console.error(cause);
 		} finally {
 			working.value = null;
 		}
 	}
 
-	async function readSkills(): Promise<SkillSummary[]> {
-		const read = await searchSkills(source, "");
-		skills.value = read;
-		return read;
+	async function readSkills(): Promise<SkillSummary[] | null> {
+		unreadable.value = false;
+		try {
+			skills.value = await searchSkills(source, "");
+		} catch (cause) {
+			console.error("The skills of a repository could not be read", cause);
+			unreadable.value = true;
+			return null;
+		}
+		return skills.value;
 	}
 
 	function toggle(): void {
 		expanded.value = !expanded.value;
-		if (expanded.value && !orphan && !skills.value?.length) readSkills().catch(console.error);
+		if (expanded.value && !skills.value?.length) void readSkills();
 	}
 
 	async function enableAll(): Promise<void> {
-		const waiting = (skills.value ?? (await readSkills())).filter((skill) => !skill.enabled);
+		const all = skills.value ?? (await readSkills());
+		if (!all) {
+			failures.value = [t("skills:repoUnreadable")];
+			return;
+		}
+		const waiting = all.filter((skill) => !skill.enabled);
 		if (!waiting.length) return;
 		const yes = await confirmAction({
-			title: t("skills:extra.enableAllConfirm", { count: waiting.length }),
-			confirmLabel: t("skills:installAll"),
+			title: t("skills:extra.enableAllConfirm", { count: waiting.length, source }),
+			text: t("skills:extra.enableAllText"),
+			confirmLabel: t("skills:enableAll"),
 		});
 		if (!yes) return;
 		let done = 0;
 		for (const { name: skill } of waiting) {
 			const res = await sendRpc("skills.skill.enable", { source, skill });
-			if (res?.ok) {
-				done += 1;
-				continue;
-			}
-			const error = res?.error?.message || t("common:errors.unknown");
-			showToast(t("skills:installSkillFailed", { name: skill, error }), "error");
+			if (res?.ok) done += 1;
+			else failures.value = [...failures.value, t("skills:enableSkillFailed", { name: skill, error: reasonOf(res) })];
 		}
-		if (done) showToast(t("skills:installedCount", { count: done }), "success");
+		if (done) showToast(t("skills:enabledCount", { count: done }), "success");
 		// The counts come from the server, not from what was asked.
 		await Promise.all([readSkills(), fetchAllAsync()]);
+	}
+
+	async function exportBundle(): Promise<void> {
+		bundlePath.value = null;
+		const res = await sendRpc<{ path?: string }>("skills.repos.export", { source }, EXPORT_TIMEOUT_MS);
+		if (!res?.ok) failures.value = [failureText(res)];
+		else if (res.payload?.path) bundlePath.value = res.payload.path;
+		else showToast(t("skills:exported", { source }), "success");
 	}
 
 	async function leaveQuarantine(): Promise<void> {
 		const yes = await confirmAction({
 			title: t("skills:extra.clearQuarantineConfirm", { source }),
+			text: t("skills:extra.clearQuarantineText"),
 			confirmLabel: t("skills:clearQuarantine"),
 		});
-		if (yes) await clearQuarantine(source);
+		if (!yes) return;
+		const res = await sendRpc("skills.repos.unquarantine", { source });
+		if (!res?.ok) {
+			failures.value = [failureText(res)];
+			return;
+		}
+		showToast(t("skills:quarantineCleared", { source }), "success");
+		fetchAll();
 	}
 
 	async function remove(): Promise<void> {
+		const yes = await confirmAction({
+			title: t("skills:extra.removeRepoConfirm", { source: name }),
+			text: total ? t("skills:extra.removeRepoText", { count: total }) : t("skills:extra.removeFolderText"),
+			confirmLabel: t("skills:extra.removeRepo"),
+			tone: "danger",
+		});
+		if (!yes) return;
 		const res = await sendRpc("skills.repos.remove", { source });
 		if (res?.ok) fetchAll();
-		else showFailure(res);
+		else failures.value = [failureText(res)];
 	}
 
 	const menu = (): MenuSpec => ({
-		label: t("skills:repoMenu", { source: name }),
+		label: t("skills:actionsFor", { name }),
 		items: [
 			...(orphan
 				? []
@@ -286,7 +352,7 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 							id: "export",
 							label: t("skills:export"),
 							icon: "download" as const,
-							onSelect: () => void run("export", () => exportRepo(source)),
+							onSelect: () => void run("export", exportBundle),
 						},
 					]),
 			{
@@ -301,31 +367,37 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 	const href = orphan ? null : repoHref(source);
 	return (
 		<ListRow
-			leading={orphan ? "folder" : <img src={repoAvatarUrl(source)} alt="" className="size-8 rounded-corner-m" />}
+			leading={orphan ? "folder" : <Picture src={repoPicture(source)} name={repoOwner(source)} />}
 			title={<span className="font-code">{name}</span>}
 			badges={<Trust repo={repo} />}
 			meta={
-				<>
-					<div>
-						{enabledCount}/{total} {t("skills:enabled")}
-					</div>
-					{href ? (
+				href ? (
+					<>
+						<div>{t("skills:enabledOf", { count: enabledCount, total })}</div>
 						<ExternalLink href={href} className="relative">
 							{href.replace(/^https?:\/\//, "")}
 						</ExternalLink>
-					) : null}
-				</>
+					</>
+				) : (
+					t("skills:orphaned")
+				)
 			}
-			expanded={expanded.value}
-			onSelect={toggle}
-			{...contextMenuTrigger(menu)}
+			error={failures.value.length ? <RowFailure lines={failures.value} /> : null}
+			expanded={orphan ? undefined : expanded.value}
+			onSelect={orphan ? undefined : toggle}
+			{...contextMenuTrigger(() => (expanded.value ? null : menu()))}
 			actions={
 				<>
 					{working.value === "export" ? <Loading label={t("skills:exporting")} /> : null}
 					{working.value === "remove" ? <Loading label={t("skills:removing")} /> : null}
 					{!orphan && toEnable > 0 ? (
-						<Button size="sm" busy={working.value === "enable"} onClick={() => void run("enable", enableAll)}>
-							{t("skills:installAll")}
+						<Button
+							size="sm"
+							busy={working.value === "enable"}
+							disabledReason={repo.quarantined ? t("skills:quarantinedCannotEnable") : undefined}
+							onClick={() => void run("enable", enableAll)}
+						>
+							{t("skills:enableAll")}
 						</Button>
 					) : null}
 					{repo.quarantined ? (
@@ -337,16 +409,29 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 							{t("skills:clearQuarantine")}
 						</Button>
 					) : null}
-					<MenuButton size="sm" label={t("skills:repoMenu", { source: name })} getMenu={menu} />
+					<MenuButton size="sm" label={t("skills:actionsFor", { name })} getMenu={menu} />
 				</>
 			}
 		>
+			{bundlePath.value ? (
+				<Notice
+					tone="ok"
+					className="mt-2"
+					title={t("skills:exported", { source })}
+					onDismiss={() => {
+						bundlePath.value = null;
+					}}
+				>
+					<CopyField label={t("skills:bundlePath")} value={bundlePath.value} />
+				</Notice>
+			) : null}
 			{expanded.value ? (
 				<div className="flex flex-col gap-3 pt-2">
 					<Provenance repo={repo} />
 					<SkillsOfRepo
 						repo={repo}
 						skills={skills.value}
+						onRetry={unreadable.value ? () => void readSkills() : undefined}
 						onEnabled={(changed, enabled) => {
 							skills.value =
 								skills.value?.map((skill) => (skill.name === changed ? { ...skill, enabled } : skill)) ?? null;

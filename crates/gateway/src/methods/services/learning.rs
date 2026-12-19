@@ -59,7 +59,10 @@ fn rpc_error(error: antre_learning::Error) -> ErrorShape {
         Error::Model(_) | Error::Response(_) => error_codes::UNAVAILABLE,
         Error::Io(_) | Error::Json(_) => error_codes::INTERNAL,
     };
-    ErrorShape::new(code, error.to_string())
+    ErrorShape {
+        details: error.details().map(Box::new),
+        ..ErrorShape::new(code, error.to_string())
+    }
 }
 
 /// Deep-merge `patch` into `base`: objects merge key by key, anything else
@@ -340,6 +343,7 @@ mod tests {
     fn errors_map_to_request_or_server_codes() {
         let caller = rpc_error(antre_learning::Error::StaleTarget("MEMORY.md".into()));
         assert_eq!(caller.code, error_codes::INVALID_REQUEST);
+        assert_eq!(caller.details.unwrap()["reason"], "stale");
         let server = rpc_error(antre_learning::Error::Model("timeout".into()));
         assert_eq!(server.code, error_codes::UNAVAILABLE);
     }

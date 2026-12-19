@@ -4,7 +4,6 @@ import { signal } from "@preact/signals";
 import { type Answer, confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import * as S from "../../state";
 import type { RpcResponse } from "../../types";
 import type { BundledCategory } from "../../types/skill-source";
 import { showToast } from "../../ui";
@@ -52,13 +51,21 @@ interface SkillsPayload {
 }
 
 export const repos = signal<RepoSummary[]>([]);
-export const enabledSkills = signal<SkillSummary[]>([]);
+/** Every skill on this machine, also the built-in ones that are off. */
+export const skills = signal<SkillSummary[]>([]);
 export const invalidSkills = signal<InvalidSkill[]>([]);
 /** True from the start: the page asks as soon as it is drawn, and is not empty before the answer. */
 export const loading = signal(true);
+/** The last list could not be read: what is shown may be old, or nothing. */
+export const loadFailed = signal(false);
 export const installProgresses = signal<InstallProgress[]>([]);
 /** Null until the server has answered. */
 export const bundledCategories = signal<BundledCategory[] | null>(null);
+/** Why the categories could not be read. */
+export const categoriesFailure = signal<string | null>(null);
+
+/** An install downloads a whole repository, which the server takes the time for. */
+export const INSTALL_TIMEOUT_MS = 5 * 60_000;
 
 export function shortSha(sha: string | null | undefined): string {
 	return sha?.slice(0, 12) || "";
@@ -73,23 +80,39 @@ export function stopInstallProgress(id: string): void {
 	installProgresses.value = installProgresses.value.filter((progress) => progress.id !== id);
 }
 
-export function showFailure(res: RpcResponse | undefined): void {
-	showToast(t("skills:failedGeneric", { error: res?.error?.message || t("common:errors.unknown") }), "error");
+/** One code stands for most refusals of the server: only its own sentence then says why. */
+export function reasonOf(res: RpcResponse | undefined): string {
+	const error = res?.error;
+	if (error?.code === "INTERNAL" && error.serverMessage) return error.serverMessage;
+	return error?.message || t("common:errors.unknown");
 }
 
-export function fetchAllAsync(): Promise<void> {
+/** What a row or a panel says when its action failed. */
+export function failureText(res: RpcResponse | undefined): string {
+	return t("skills:failedGeneric", { error: reasonOf(res) });
+}
+
+/** On this machine, but not offered to the agents. */
+export function isOff(skill: SkillSummary): boolean {
+	return skill.enabled === false;
+}
+
+export async function fetchAllAsync(): Promise<void> {
 	loading.value = true;
-	return fetch("/api/skills")
-		.then((response) => response.json())
-		.then((data: SkillsPayload) => {
-			if (data.skills) enabledSkills.value = data.skills;
-			if (data.repos) repos.value = data.repos;
-			invalidSkills.value = Array.isArray(data.invalid) ? data.invalid : [];
-		})
-		.catch(() => undefined)
-		.finally(() => {
-			loading.value = false;
-		});
+	try {
+		const response = await fetch("/api/skills");
+		if (!response.ok) throw new Error(`/api/skills answered ${response.status}`);
+		const data: SkillsPayload = await response.json();
+		if (data.skills) skills.value = data.skills;
+		if (data.repos) repos.value = data.repos;
+		invalidSkills.value = Array.isArray(data.invalid) ? data.invalid : [];
+		loadFailed.value = false;
+	} catch (cause) {
+		console.error("The skills could not be read", cause);
+		loadFailed.value = true;
+	} finally {
+		loading.value = false;
+	}
 }
 
 export function fetchAll(): void {
@@ -99,7 +122,7 @@ export function fetchAll(): void {
 export function fetchBundledCategories(): void {
 	sendRpc<{ categories?: BundledCategory[] }>("skills.bundled.categories", {}).then((res) => {
 		if (res?.ok) bundledCategories.value = res.payload?.categories || [];
-		else bundledCategories.value ??= [];
+		categoriesFailure.value = res?.ok ? null : reasonOf(res);
 	});
 }
 
@@ -112,65 +135,39 @@ export function confirmDeleteSkill(name: string): Promise<Answer> {
 	});
 }
 
-export async function emergencyDisableAllSkills(): Promise<void> {
+/** Resolves to what went wrong, if anything did. */
+export async function emergencyDisableAllSkills(): Promise<string | null> {
 	const yes = await confirmAction({
 		title: t("skills:extra.disableAllConfirm"),
+		text: t("skills:extra.disableAllText"),
 		confirmLabel: t("skills:extra.disableAll"),
 		tone: "danger",
 	});
-	if (!yes) return;
-	const res = await sendRpc<{ skills_disabled?: number }>("skills.emergency_disable", {});
-	if (!res?.ok) {
-		showToast(
-			t("skills:emergencyDisableFailed", { error: res?.error?.message || t("common:errors.unknown") }),
-			"error",
-		);
-		return;
-	}
-	showToast(t("skills:disabledCount", { count: res.payload?.skills_disabled || 0 }), "success");
+	if (!yes) return null;
+	const res = await sendRpc<{ disabled?: number }>("skills.emergency_disable", {});
+	if (!res?.ok) return t("skills:emergencyDisableFailed", { error: reasonOf(res) });
+	showToast(t("skills:disabledCount", { count: res.payload?.disabled ?? 0 }), "success");
 	fetchAll();
+	return null;
 }
 
-export async function installRepo(source: string): Promise<void> {
-	if (!source) return;
-	if (!S.connected) {
-		showToast(t("skills:notConnected"), "error");
-		return;
-	}
+/** Resolves to what went wrong, if anything did. */
+export async function installRepo(source: string): Promise<string | null> {
 	const id = `skills-install-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 	startInstallProgress(id, source);
-	const res = await sendRpc<{ installed?: unknown[] }>("skills.install", { source, op_id: id });
-	if (res?.ok) {
-		showToast(t("skills:installedReview", { source, count: res.payload?.installed?.length ?? 0 }), "success");
-		fetchAll();
-	} else {
-		showFailure(res);
-	}
+	const res = await sendRpc<{ installed?: unknown[] }>("skills.install", { source, op_id: id }, INSTALL_TIMEOUT_MS);
 	stopInstallProgress(id);
-}
-
-export async function exportRepo(source: string): Promise<void> {
-	if (!S.connected) return;
-	const res = await sendRpc("skills.repos.export", { source });
-	if (res?.ok) showToast(t("skills:exported", { source }), "success");
-	else showFailure(res);
-}
-
-export async function clearQuarantine(source: string): Promise<void> {
-	if (!S.connected) return;
-	const res = await sendRpc("skills.repos.unquarantine", { source });
-	if (res?.ok) {
-		showToast(t("skills:quarantineCleared", { source }), "success");
-		fetchAll();
-	} else {
-		showFailure(res);
-	}
+	if (!res?.ok) return failureText(res);
+	showToast(t("skills:installedReview", { source, count: res.payload?.installed?.length ?? 0 }), "success");
+	fetchAll();
+	return null;
 }
 
 export async function searchSkills(source: string, query: string): Promise<SkillSummary[]> {
 	const response = await fetch(
 		`/api/skills/search?source=${encodeURIComponent(source)}&q=${encodeURIComponent(query)}`,
 	);
+	if (!response.ok) throw new Error(`/api/skills/search answered ${response.status}`);
 	const data: SkillsPayload = await response.json();
 	return data.skills || [];
 }

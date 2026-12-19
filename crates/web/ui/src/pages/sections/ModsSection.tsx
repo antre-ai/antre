@@ -25,15 +25,16 @@ import { RegistryPanel } from "./mods/RegistryPanel";
 
 export function ModsSection(): VNode {
 	const [mods, setMods] = useState<ModInfo[] | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [path, setPath] = useState("");
 	const [installing, setInstalling] = useState(false);
+	const [installError, setInstallError] = useState<string | null>(null);
 	const [reviewId, setReviewId] = useState<string | null>(null);
 
-	const refresh = async (failure?: string) => {
+	const refresh = async () => {
 		const result = await listMods();
 		if (result.value) setMods(result.value.mods);
-		setError(failure ?? result.error ?? null);
+		setLoadError(result.error ?? null);
 	};
 
 	// The page can mount before the socket connects; list again once it does.
@@ -43,15 +44,16 @@ export function ModsSection(): VNode {
 	}, [online]);
 	useEffect(() => onEvent("mods.changed", () => void refresh()), []);
 
-	const install = async (source: () => Promise<{ value?: { id: string }; error?: string }>) => {
+	const install = async () => {
 		setInstalling(true);
-		const result = await source();
+		setInstallError(null);
+		const result = await installMod(path.trim());
 		setInstalling(false);
-		if (result.value) {
-			setReviewId(result.value.id);
-			setPath("");
-		}
-		await refresh(result.error);
+		setInstallError(result.error ?? null);
+		if (!result.value) return;
+		setPath("");
+		setReviewId(result.value.id);
+		await refresh();
 	};
 
 	const list = useFocusAfterRemoval(mods?.length ?? 0);
@@ -59,13 +61,12 @@ export function ModsSection(): VNode {
 		<div className="flex-1 min-h-0 overflow-y-auto">
 			<Page>
 				<PageHeader title={t("settings:nav.items.mods")} subtitle={t("mods:subtitle")} />
-				{error ? <Notice tone="error">{error}</Notice> : null}
 				<Card>
 					<form
 						className="flex flex-col gap-4"
 						onSubmit={(event) => {
 							event.preventDefault();
-							if (path.trim()) void install(() => installMod(path.trim()));
+							if (path.trim()) void install();
 						}}
 					>
 						<TextField
@@ -75,7 +76,11 @@ export function ModsSection(): VNode {
 							value={path}
 							placeholder="/path/to/mod"
 							mono
-							onInput={setPath}
+							error={installError}
+							onInput={(next) => {
+								setPath(next);
+								setInstallError(null);
+							}}
 						/>
 						<Actions>
 							<Button type="submit" variant="primary" busy={installing} disabled={!path.trim()}>
@@ -86,23 +91,41 @@ export function ModsSection(): VNode {
 				</Card>
 				<RegistryPanel
 					installed={mods ?? []}
-					onInstalled={(id, failure) => {
-						if (id) setReviewId(id);
-						void refresh(failure);
+					onInstalled={(id) => {
+						setReviewId(id);
+						void refresh();
 					}}
 				/>
 				<Section title={t("mods:installed")}>
 					<div ref={list} tabIndex={-1} className="outline-none">
-						{mods === null && !error ? <Loading /> : null}
-						{mods?.length === 0 ? <EmptyState icon="puzzle" title={t("mods:none")} /> : null}
+						{loadError ? (
+							<Notice
+								tone="error"
+								title={t("mods:loadFailed")}
+								actions={
+									<Button size="sm" onClick={() => void refresh()}>
+										{t("common:actions.retry")}
+									</Button>
+								}
+							>
+								{loadError}
+							</Notice>
+						) : null}
+						{mods === null && !loadError ? <Loading /> : null}
+						{mods?.length === 0 ? (
+							<EmptyState icon="puzzle" title={t("mods:none")}>
+								{t("mods:noneText")}
+							</EmptyState>
+						) : null}
 						{mods?.length ? (
 							<List label={t("mods:installed")}>
 								{mods.map((mod) => (
 									<ModCard
-										key={`${mod.id}:${mod.contentHash}:${mod.consent.state}`}
+										key={mod.id}
 										mod={mod}
 										reviewing={mod.id === reviewId}
-										onChanged={(failure) => void refresh(failure)}
+										onReviewed={() => setReviewId(null)}
+										onChanged={() => void refresh()}
 									/>
 								))}
 							</List>

@@ -6,6 +6,7 @@
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
+import { RowFailure } from "../../../components/RowFailure";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { List, ListRow } from "../../../components/ui/List";
@@ -39,7 +40,7 @@ interface UpdateEntry {
 
 interface RegistryPanelProps {
 	installed: ModInfo[];
-	onInstalled: (id: string | null, error?: string) => void;
+	onInstalled: (id: string) => void;
 }
 
 export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): VNode {
@@ -49,10 +50,12 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 	const [loading, setLoading] = useState(false);
 	/** The mod being installed or updated. */
 	const [working, setWorking] = useState<string | null>(null);
+	const [failure, setFailure] = useState<{ id: string; text: string } | null>(null);
 	const busy = loading || working !== null;
 
 	const load = async () => {
 		setLoading(true);
+		setFailure(null);
 		const [list, check] = await Promise.all([
 			sendRpc<RegistryListing>("mods.registry.list", {}, 60_000),
 			sendRpc<{ updates: UpdateEntry[] }>("mods.updates.check", {}, 60_000),
@@ -69,16 +72,18 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 
 	const install = async (method: "mods.registry.install" | "mods.update", id: string) => {
 		setWorking(id);
+		setFailure(null);
 		const res = await sendRpc<{ id: string }>(method, { id }, 120_000);
 		setWorking(null);
 		if (res.ok) {
 			setUpdates(updates.filter((entry) => entry.id !== id));
 			onInstalled(id);
 		} else {
-			onInstalled(null, res.error?.serverMessage ?? res.error?.message);
+			setFailure({ id, text: res.error?.serverMessage ?? res.error?.message ?? method });
 		}
 	};
 
+	const failureOf = (id: string) => (failure?.id === id ? <RowFailure lines={[failure.text]} /> : null);
 	const installedIds = new Set(installed.map((mod) => mod.id));
 
 	return (
@@ -91,7 +96,20 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 				</Button>
 			}
 		>
-			{error ? <Notice tone="error">{error}</Notice> : null}
+			{error === null ? null : (
+				<Notice
+					tone="error"
+					title={t("mods:registry.failed")}
+					details={error}
+					actions={
+						<Button size="sm" busy={loading} disabled={working !== null} onClick={() => void load()}>
+							{t("common:actions.retry")}
+						</Button>
+					}
+				>
+					{t("mods:registry.failedText")}
+				</Notice>
+			)}
 			{listing?.index.stale ? (
 				<Notice tone="warn" live="alert">
 					{t("mods:registry.stale", { expires: formatDate(listing.index.expires) })}
@@ -104,6 +122,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 							key={update.id}
 							data-mod-id={update.id}
 							title={t("mods:registry.updateAvailable", { ...update })}
+							error={failureOf(update.id)}
 							actions={
 								<Button
 									size="sm"
@@ -147,6 +166,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 									</div>
 								</>
 							}
+							error={installedIds.has(entry.id) ? null : failureOf(entry.id)}
 							actions={
 								installedIds.has(entry.id) ? null : (
 									<Button

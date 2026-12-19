@@ -175,7 +175,7 @@ test.describe("Skills page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("ClawHub search reports RPC errors in the page, toast, and console", async ({ page }) => {
+	test("ClawHub search reports RPC errors in the page and console, and can be tried again", async ({ page }) => {
 		await mockClawHubSearch(page, {
 			ok: false,
 			error: { code: "TIMEOUT", message: "ClawHub search timed out after 15 seconds" },
@@ -189,10 +189,11 @@ test.describe("Skills page", () => {
 		await page.getByRole("tab", { name: "ClawHub", exact: true }).click();
 		await page.getByPlaceholder("Search ClawHub skills (e.g. csv, weather, github)…").fill("csv");
 
-		await expect(
-			page.getByText("ClawHub search failed: The request timed out. Please try again.", { exact: true }),
-		).toBeVisible();
-		await expect(page.getByTestId("toast")).toContainText("The request timed out. Please try again.");
+		const failure = page.getByRole("alert").filter({ hasText: "The search on ClawHub failed" });
+		await expect(failure.getByText("The request timed out. Please try again.", { exact: true })).toBeVisible();
+		await expect(page.getByTestId("toast")).toHaveCount(0);
+		await failure.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect.poll(() => page.evaluate(() => window.__clawHubSearchRequests)).toEqual(["csv", "csv"]);
 		expect(consoleErrors.some((message) => message.includes("ClawHub search failed"))).toBeTruthy();
 		expect(pageErrors).toEqual([]);
 	});
@@ -281,7 +282,7 @@ test.describe("Skills page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("skill browse list shows View and Install buttons for unenabled skills", async ({ page }) => {
+	test("skill browse list shows View and Enable buttons for unenabled skills", async ({ page }) => {
 		await page.route("**/api/skills/search?*", async (route) => {
 			await route.fulfill({
 				contentType: "application/json",
@@ -327,73 +328,53 @@ test.describe("Skills page", () => {
 
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		// Expand the repo card
-		await expect(page.getByText("1/2 enabled", { exact: true })).toBeVisible();
+		await expect(page.getByText("1 of 2 enabled", { exact: true })).toBeVisible();
 		await page.getByRole("button", { name: "test-org/skills", exact: true }).click();
 
-		// Unenabled skill should have View + Install buttons
+		// Unenabled skill should have View + Enable buttons
 		const docRow = skillRow(page, "Doc Converter");
 		await expect(docRow.getByRole("button", { name: "View", exact: true })).toBeVisible();
-		await expect(docRow.getByRole("button", { name: "Install", exact: true })).toBeVisible();
+		await expect(docRow.getByRole("button", { name: "Enable", exact: true })).toBeVisible();
 
-		// Enabled skill should show "Installed" label, not Install button
+		// Enabled skill should show "Enabled" label, not Enable button
 		const pdfRow = skillRow(page, "PDF Reader");
 		await expect(pdfRow.getByRole("button", { name: "View", exact: true })).toBeVisible();
-		await expect(pdfRow.getByText("Installed", { exact: true })).toBeVisible();
-		await expect(pdfRow.getByRole("button", { name: "Install", exact: true })).not.toBeVisible();
+		await expect(pdfRow.getByText("Enabled", { exact: true })).toBeVisible();
+		await expect(pdfRow.getByRole("button", { name: "Enable", exact: true })).not.toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("skill detail panel shows Install button with primary style for unenabled skill", async ({ page }) => {
-		await page.route("**/api/skills/search?*", async (route) => {
-			await route.fulfill({
-				contentType: "application/json",
-				body: JSON.stringify({
-					skills: [
-						{
-							name: "xlsx",
-							display_name: "XLSX",
-							description: "Excel support",
-							enabled: false,
-							trusted: false,
-						},
-					],
-				}),
-			});
+	test("the detail of a skill of a repository enables it, and says it in the list too", async ({ page }) => {
+		const asked = [];
+		await page.route("**/api/skills/search?*", (route) =>
+			route.fulfill({ json: { skills: [{ name: "xlsx", display_name: "XLSX", enabled: asked.length > 0 }] } }),
+		);
+		await page.route("**/api/skills", (route) =>
+			route.fulfill({
+				json: { skills: [], repos: [{ source: "document-skills/repo", skill_count: 1, enabled_count: 0 }] },
+			}),
+		);
+		await mockRpc(page, "skills.skill.detail", {
+			ok: true,
+			payload: { name: "xlsx", source: "document-skills/repo", enabled: false, body: "Reads spreadsheets." },
 		});
-		// Mock the skill.detail RPC response via WS — we intercept the HTTP
-		// search listing instead and click View to open the detail.
-		// The detail is fetched via WS RPC, so we use page.evaluate to
-		// intercept the module's WS pending map.
-		await page.route("**/api/skills", async (route) => {
-			await route.fulfill({
-				contentType: "application/json",
-				body: JSON.stringify({
-					skills: [],
-					repos: [
-						{
-							source: "document-skills/repo",
-							skill_count: 1,
-							enabled_count: 0,
-							trusted_count: 0,
-						},
-					],
-				}),
-			});
-		});
-
+		await mockRpc(page, "skills.skill.enable", { ok: true, payload: {} });
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");
 
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		await page.getByRole("button", { name: "document-skills/repo", exact: true }).click();
+		const row = skillRow(page, "XLSX");
+		// The skill is already on this machine: there is nothing to install.
+		await expect(row.getByRole("button", { name: "Install", exact: true })).toHaveCount(0);
+		await row.getByRole("button", { name: "View", exact: true }).click();
 
-		// The browse list shows the skill with Install button (not "Enable")
-		const xlsxRow = skillRow(page, "XLSX");
-		await expect(xlsxRow.getByRole("button", { name: "Install", exact: true })).toBeVisible();
-		// Ensure old "Enable" label is not present anywhere in the row
-		await expect(xlsxRow.getByRole("button", { name: "Enable", exact: true })).not.toBeVisible();
-
+		const detail = page.getByRole("region", { name: "xlsx", exact: true });
+		await detail.getByRole("button", { name: "Enable", exact: true }).click();
+		await expect(detail.getByRole("button", { name: "Disable", exact: true })).toBeVisible();
+		await detail.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(row.getByText("Enabled", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -408,15 +389,17 @@ test.describe("Skills page", () => {
 		);
 		await mockRpc(page, "skills.skill.enable", {
 			ok: false,
-			error: { message: "skill 'xlsx' is not trusted" },
+			error: { code: "INTERNAL", message: "skill 'xlsx' is not trusted" },
 		});
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/skills");
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		await page.getByRole("button", { name: "test-org/skills", exact: true }).click();
-		await skillRow(page, "XLSX").getByRole("button", { name: "Install", exact: true }).click();
+		const row = skillRow(page, "XLSX");
+		await row.getByRole("button", { name: "Enable", exact: true }).click();
 
-		await expect(page.getByTestId("toast")).toContainText("Failed: skill 'xlsx' is not trusted");
+		await expect(row.getByRole("alert")).toHaveText("Failed: skill 'xlsx' is not trusted");
+		await expect(page.getByTestId("toast")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -473,14 +456,17 @@ test.describe("Skills page", () => {
 		await navigateAndWait(page, "/skills");
 
 		const row = page.getByRole("listitem").filter({ hasText: "Terminals" });
-		const remove = row.getByRole("button", { name: "Delete", exact: true });
-		await expect(remove).toHaveAttribute("aria-disabled", "true");
-		await expect(remove).toHaveAccessibleDescription("tmux is protected and cannot be deleted here.");
+		await expect(row.getByText("Protected", { exact: true })).toBeVisible();
+		await expect(page.getByRole("button", { name: "Actions for tmux", exact: true })).toHaveCount(0);
+		await page.getByRole("button", { name: "Actions for notes", exact: true }).click();
+		await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toBeVisible();
+		await page.keyboard.press("Escape");
 
 		const name = row.getByRole("button", { name: "tmux", exact: true });
 		await name.click();
 		await expect(name).toHaveAttribute("aria-expanded", "true");
 		await expect(row.getByText("Ada", { exact: true })).toBeVisible();
+		await expect(row.getByText("tmux is protected and cannot be deleted here.", { exact: true })).toBeVisible();
 		const source = row.getByRole("region", { name: "SKILL.md source", exact: true });
 		await expect(source.getByRole("heading", { name: "Use tmux", exact: true })).toBeVisible();
 		await expect(source.getByRole("link", { name: "the manual" })).toHaveAttribute("target", "_blank");
@@ -492,6 +478,9 @@ test.describe("Skills page", () => {
 		await expect(name).toBeHidden();
 		await page.getByRole("searchbox", { name: "Search skills…" }).fill("zzz");
 		await expect(page.getByText("No matching skills", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Show all skills", exact: true }).click();
+		await expect(name).toBeVisible();
+		await expect(page.getByText("Daily notes", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -515,7 +504,7 @@ test.describe("Skills page", () => {
 		await audio.click();
 		await expect(audio).not.toBeChecked();
 		await expect(page.getByRole("checkbox", { name: /^Note taking \(1\)/ })).toBeChecked();
-		await expect(page.getByText("(1/2 enabled)", { exact: true })).toBeVisible();
+		await expect(page.getByText("1 of 2 enabled", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -545,9 +534,9 @@ test.describe("Skills page", () => {
 		await row.getByRole("button", { name: "@ivan / CSV", exact: true }).click();
 		await expect(row.getByText("Parse CSV files", { exact: true })).toBeVisible();
 		await expect(row.getByText("1 install", { exact: true })).toBeVisible();
-		await expect(row.getByText("Security scan: suspicious (has warnings)", { exact: true })).toBeVisible();
+		await expect(row.getByText("Security scan: Suspicious (has warnings)", { exact: true })).toBeVisible();
 		await expect(row.getByText("Faster parser", { exact: true })).toBeVisible();
-		await expect(row.getByRole("link", { name: "ClawHub", exact: true })).toHaveAttribute(
+		await expect(row.getByRole("link", { name: "View on ClawHub", exact: true })).toHaveAttribute(
 			"href",
 			"https://clawhub.ai/ivan/csv",
 		);
@@ -556,7 +545,7 @@ test.describe("Skills page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("Install All button shown when repo has unenabled skills", async ({ page }) => {
+	test("Enable all button shown when repo has unenabled skills", async ({ page }) => {
 		await page.route("**/api/skills/search?*", async (route) => {
 			await route.fulfill({
 				contentType: "application/json",
@@ -583,8 +572,8 @@ test.describe("Skills page", () => {
 		await navigateAndWait(page, "/skills");
 
 		await page.getByRole("tab", { name: /Repositories/ }).click();
-		// Install All button should be visible in the repo header (2 unenabled out of 3)
-		await expect(page.getByRole("button", { name: "Install all", exact: true })).toBeVisible();
+		// The button is in the head of the repository (2 unenabled out of 3)
+		await expect(page.getByRole("button", { name: "Enable all", exact: true })).toBeVisible();
 
 		// Expand to verify skill list loaded
 		await page.getByRole("button", { name: "test-org/multi", exact: true }).click();
@@ -594,7 +583,7 @@ test.describe("Skills page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("Install All button hidden when all skills are enabled", async ({ page }) => {
+	test("Enable all button hidden when all skills are enabled", async ({ page }) => {
 		await page.route("**/api/skills/search?*", async (route) => {
 			await route.fulfill({
 				contentType: "application/json",
@@ -618,8 +607,8 @@ test.describe("Skills page", () => {
 
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		await expect(page.getByRole("button", { name: "test-org/all-enabled", exact: true })).toBeVisible();
-		// All skills are enabled, so Install All should not be visible
-		await expect(page.getByRole("button", { name: "Install all", exact: true })).not.toBeVisible();
+		// All skills are enabled, so there is nothing left to enable
+		await expect(page.getByRole("button", { name: "Enable all", exact: true })).not.toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -678,6 +667,153 @@ test.describe("Skills page", () => {
 		await expect(page.getByText("Imported bundle awaiting review", { exact: true })).toBeVisible();
 		await expect(page.getByText("source/repo", { exact: true })).toBeVisible();
 		await expect(page.getByText("/tmp/demo-skill-bundle.tar.gz", { exact: true })).toBeVisible();
+		const enable = skillRow(page, "Bundle Skill").getByRole("button", { name: "Enable", exact: true });
+		await expect(enable).toHaveAccessibleDescription("Clear the quarantine first.");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("removing a repository asks first, with its name and what is lost", async ({ page }) => {
+		let repos = [{ source: "test-org/skills", skill_count: 3, enabled_count: 1 }];
+		await page.route("**/api/skills", (route) => route.fulfill({ json: { skills: [], repos } }));
+		await mockRpc(page, "skills.repos.remove", { ok: true, payload: {} });
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("tab", { name: /Repositories/ }).click();
+
+		const row = page.getByRole("listitem").filter({ hasText: "1 of 3 enabled" });
+		const remove = async () => {
+			await row.getByRole("button", { name: "Actions for test-org/skills", exact: true }).click();
+			await page.getByRole("menuitem", { name: "Remove", exact: true }).click();
+		};
+		const dialog = page.getByRole("alertdialog", { name: "Remove test-org/skills?", exact: true });
+		await remove();
+		await expect(dialog).toContainText("Its 3 skills are deleted and agents can no longer use them.");
+		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(row).toBeVisible();
+
+		await remove();
+		repos = [];
+		await dialog.getByRole("button", { name: "Remove the repository", exact: true }).click();
+		await expect(page.getByText("No repositories installed", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a repository that cannot be installed keeps what was typed and says why", async ({ page }) => {
+		await mockRpc(page, "skills.install", {
+			ok: false,
+			error: { code: "INTERNAL", message: "repository 'nobody/nothing' was not found" },
+		});
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("tab", { name: /Repositories/ }).click();
+
+		const field = page.getByRole("textbox", { name: "Install from a repository", exact: true });
+		await field.fill("nobody/nothing");
+		await field.press("Enter");
+		await expect(field).toHaveAccessibleDescription(/repository 'nobody\/nothing' was not found/);
+		await expect(field).toHaveValue("nobody/nothing");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("skills that could not be read are asked for again", async ({ page }) => {
+		let works = false;
+		await page.route("**/api/skills", (route) =>
+			works
+				? route.fulfill({ json: { skills: [{ name: "notes", source: "personal", enabled: true }], repos: [] } })
+				: route.fulfill({ status: 500, json: { error: "disk" } }),
+		);
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		const failure = page.getByRole("alert").filter({ hasText: "The skills could not be loaded" });
+		await expect(failure).toBeVisible();
+		await expect(page.getByText("No skills yet", { exact: true })).toHaveCount(0);
+
+		works = true;
+		await failure.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(page.getByRole("button", { name: "notes", exact: true })).toBeVisible();
+		await expect(failure).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a skill that is off is enabled from its row", async ({ page }) => {
+		let enabled = false;
+		await page.route("**/api/skills", (route) =>
+			route.fulfill({ json: { skills: [{ name: "csv", source: "ivan/csv", enabled }], repos: [] } }),
+		);
+		await mockRpc(page, "skills.skill.enable", { ok: true, payload: {} });
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		const row = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "csv", exact: true }) });
+		await expect(row.getByText("Off", { exact: true })).toBeVisible();
+		enabled = true;
+		await row.getByRole("button", { name: "Enable", exact: true }).click();
+		await expect(row.getByText("Off", { exact: true })).toHaveCount(0);
+		await expect(row.getByRole("button", { name: "Actions for csv", exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("exporting a repository shows where its bundle is", async ({ page }) => {
+		await page.route("**/api/skills", (route) =>
+			route.fulfill({
+				json: { skills: [], repos: [{ source: "test-org/skills", skill_count: 1, enabled_count: 1 }] },
+			}),
+		);
+		await mockRpc(page, "skills.repos.export", { ok: true, payload: { path: "/data/exports/skills.tar.gz" } });
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("tab", { name: /Repositories/ }).click();
+		await page.getByRole("button", { name: "Actions for test-org/skills", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Export", exact: true }).click();
+		await expect(page.getByText("test-org/skills exported", { exact: true })).toBeVisible();
+		await expect(page.getByRole("textbox", { name: "Path of the bundle", exact: true })).toHaveValue(
+			"/data/exports/skills.tar.gz",
+		);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the emergency disable says how many skills it turned off", async ({ page }) => {
+		await mockRpc(page, "skills.emergency_disable", { ok: true, payload: { disabled: 3 } });
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("button", { name: "Emergency disable", exact: true }).click();
+		const dialog = page.getByRole("alertdialog", { name: "Disable all third-party skills now?", exact: true });
+		await dialog.getByRole("button", { name: "Disable all", exact: true }).click();
+		await expect(page.getByText("3 skills disabled", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+});
+
+test.describe("Skills page in French", () => {
+	test.use({ locale: "fr-FR" });
+
+	test("sources, categories, counts and questions are in French", async ({ page }) => {
+		await page.route("**/api/skills", (route) =>
+			route.fulfill({
+				json: {
+					skills: [
+						{ name: "notes", source: "personal", category: "note-taking", description: "Daily notes", enabled: true },
+						{ name: "tmux", source: "bundled", category: "devops", description: "Terminals", enabled: false },
+					],
+					repos: [{ source: "test-org/skills", skill_count: 2, enabled_count: 0, trusted_count: 1 }],
+				},
+			}),
+		);
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await expect(page.getByText("Personnelle · Prise de notes", { exact: true })).toBeVisible();
+		await expect(page.getByText(/^Intégrée · /)).toBeVisible();
+
+		await page.getByRole("button", { name: "Actions pour notes", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Supprimer", exact: true }).click();
+		const dialog = page.getByRole("alertdialog", {
+			name: "Supprimer la compétence «\u00a0notes\u00a0»\u00a0?",
+			exact: true,
+		});
+		await dialog.getByRole("button", { name: "Annuler", exact: true }).click();
+
+		await page.getByRole("tab", { name: /^Dépôts/ }).click();
+		await expect(page.getByText("0 activée sur 2", { exact: true })).toBeVisible();
+		await expect(page.getByText("1 de confiance sur 2", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

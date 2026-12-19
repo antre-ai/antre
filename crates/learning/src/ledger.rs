@@ -19,6 +19,7 @@ use crate::{
     error::{Error, Result},
     macros::log_warn,
     paths::{LearningPaths, read_optional, write_atomic},
+    refusal::Conflict,
     target::{SKILL_FILE, Target},
 };
 
@@ -100,8 +101,11 @@ fn new_id() -> String {
 fn read_text(path: &Path) -> Result<Option<String>> {
     read_optional(path)?
         .map(|bytes| {
-            String::from_utf8(bytes)
-                .map_err(|_| Error::Conflict(format!("{} is not UTF-8 text", path.display())))
+            String::from_utf8(bytes).map_err(|_| {
+                Error::Conflict(Conflict::NotText {
+                    path: path.display().to_string(),
+                })
+            })
         })
         .transpose()
 }
@@ -188,12 +192,14 @@ impl Ledger {
             && let Some(dir) = target.skill_dir(&self.paths)?
             && !dir.join(SKILL_FILE).exists()
         {
-            return Err(Error::Conflict(format!(
-                "skill '{}' does not exist",
-                target.skill_name().unwrap_or_default()
-            )));
+            return Err(Error::Conflict(Conflict::SkillMissing {
+                skill: target.skill_name().unwrap_or_default().to_string(),
+            }));
         }
-        let next = proposal.change.apply(current.as_deref())?;
+        let next = proposal
+            .change
+            .apply(current.as_deref())
+            .map_err(Error::Conflict)?;
         if let Some(text) = &current {
             self.blobs.put(text.as_bytes())?;
         }
@@ -280,12 +286,10 @@ impl Ledger {
     pub fn rollback(&self, id: &str, reason: &str) -> Result<LedgerEntry> {
         let entry = self.get(id)?;
         if entry.action == Action::Rollback {
-            return Err(Error::Conflict(
-                "a rollback cannot be rolled back; approve the change again instead".into(),
-            ));
+            return Err(Error::Conflict(Conflict::RollbackOfRollback));
         }
         if let Some(by) = self.reverted_by(id)? {
-            return Err(Error::Conflict(format!("already rolled back by {by}")));
+            return Err(Error::Conflict(Conflict::AlreadyRolledBack { by }));
         }
         let (before, after) = if entry.action == Action::Archive {
             self.restore_archive(&entry)?
@@ -314,10 +318,9 @@ impl Ledger {
         let path = entry.target.resolve(&self.paths)?;
         let current = self.current_sha(&entry.target)?;
         if current != entry.after {
-            return Err(Error::Conflict(format!(
-                "{} changed after this entry; roll back the later entries first",
-                entry.target
-            )));
+            return Err(Error::Conflict(Conflict::ChangedSince {
+                target: entry.target.to_string(),
+            }));
         }
         match &entry.before {
             Some(sha) => {
@@ -337,10 +340,9 @@ impl Ledger {
             return Err(Error::InvalidTarget("archive entry without a skill".into()));
         };
         if dir.exists() {
-            return Err(Error::Conflict(format!(
-                "a skill already exists at {}",
-                entry.target
-            )));
+            return Err(Error::Conflict(Conflict::SkillExists {
+                target: entry.target.to_string(),
+            }));
         }
         let archived = entry
             .archived_to

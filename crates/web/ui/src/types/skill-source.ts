@@ -17,6 +17,13 @@ export function isDiscoveredSource(source: string | undefined): boolean {
 	return source === SkillSource.Personal || source === SkillSource.Project;
 }
 
+/** Where a skill comes from, in words; a skill of a repository gives the address of the repository. */
+export function skillSourceLabel(source: string): string {
+	if (source.startsWith("clawhub:")) return `ClawHub ${source.slice("clawhub:".length)}`;
+	const key = `skills:source.${source}`;
+	return hasTranslation(key) ? t(key) : source;
+}
+
 // ── Bundled category display metadata ────────────────────────
 
 export interface BundledCategory {

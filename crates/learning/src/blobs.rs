@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 use crate::{
     error::{Error, Result},
     paths::{read_optional, write_atomic},
+    refusal::Conflict,
 };
 
 /// Hex sha256 of some bytes.
@@ -50,7 +51,9 @@ impl BlobStore {
         let path = self.path(sha)?;
         let bytes = read_optional(&path)?.ok_or_else(|| Error::NotFound(format!("blob {sha}")))?;
         if sha256_hex(&bytes) != sha {
-            return Err(Error::Conflict(format!("blob {sha} is corrupt")));
+            return Err(Error::Conflict(Conflict::SnapshotCorrupt {
+                sha: sha.into(),
+            }));
         }
         Ok(bytes)
     }

@@ -5,10 +5,7 @@ use {
     time::OffsetDateTime,
 };
 
-use crate::{
-    error::{Error, Result},
-    target::Target,
-};
+use crate::{refusal::Conflict, target::Target};
 
 /// One edit to one target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,28 +65,22 @@ impl Change {
 
     /// Compute the next content of a file from its current content. Not
     /// meaningful for [`Change::Archive`], which moves a directory.
-    pub fn apply(&self, current: Option<&str>) -> Result<String> {
+    pub fn apply(&self, current: Option<&str>) -> Result<String, Conflict> {
         match (self, current) {
             (Self::Create { content }, None) => Ok(content.clone()),
-            (Self::Create { .. }, Some(_)) => {
-                Err(Error::Conflict("the file already exists".into()))
-            },
+            (Self::Create { .. }, Some(_)) => Err(Conflict::FileExists),
             (Self::Replace { old, new }, Some(text)) => replace_once(text, old, new),
             (Self::Append { text }, current) => Ok(append_block(current.unwrap_or_default(), text)),
             (Self::Rewrite { content }, Some(_)) => Ok(content.clone()),
-            (Self::Replace { .. } | Self::Rewrite { .. }, None) => {
-                Err(Error::Conflict("the file does not exist".into()))
-            },
-            (Self::Archive, _) => Err(Error::Conflict(
-                "archive moves a skill directory; it has no file content".into(),
-            )),
+            (Self::Replace { .. } | Self::Rewrite { .. }, None) => Err(Conflict::FileMissing),
+            (Self::Archive, _) => Err(Conflict::ArchiveWithoutContent),
         }
     }
 }
 
-fn replace_once(text: &str, old: &str, new: &str) -> Result<String> {
+fn replace_once(text: &str, old: &str, new: &str) -> Result<String, Conflict> {
     if old.is_empty() {
-        return Err(Error::Conflict("the text to replace is empty".into()));
+        return Err(Conflict::OldTextEmpty);
     }
     match text.matches(old).count() {
         1 => Ok(text.replacen(old, new, 1)),
@@ -99,11 +90,9 @@ fn replace_once(text: &str, old: &str, new: &str) -> Result<String> {
             if old != crlf && text.matches(crlf.as_str()).count() == 1 {
                 return Ok(text.replacen(crlf.as_str(), &new.replace('\n', "\r\n"), 1));
             }
-            Err(Error::Conflict("the text to replace was not found".into()))
+            Err(Conflict::OldTextMissing)
         },
-        count => Err(Error::Conflict(format!(
-            "the text to replace occurs {count} times; it must be unique"
-        ))),
+        count => Err(Conflict::OldTextRepeated { count }),
     }
 }
 
@@ -197,9 +186,15 @@ mod tests {
             new: "2".into(),
         };
         assert_eq!(change.apply(Some("one two three")).unwrap(), "one 2 three");
-        assert!(change.apply(Some("one three")).is_err());
-        assert!(change.apply(Some("two two")).is_err());
-        assert!(change.apply(None).is_err());
+        assert_eq!(
+            change.apply(Some("one three")),
+            Err(Conflict::OldTextMissing)
+        );
+        assert_eq!(
+            change.apply(Some("two two")),
+            Err(Conflict::OldTextRepeated { count: 2 })
+        );
+        assert_eq!(change.apply(None), Err(Conflict::FileMissing));
         let empty = Change::Replace {
             old: String::new(),
             new: "x".into(),

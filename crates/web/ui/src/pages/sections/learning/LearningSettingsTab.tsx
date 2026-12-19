@@ -11,6 +11,8 @@ import { SaveButton, useSaveState } from "../../../components/ui/SaveButton";
 import { Loading } from "../../../components/ui/States";
 import { useTranslation } from "../../../i18n";
 import { type LearningConfig, learningApi } from "../../../stores/learning-store";
+import { LearningFailure } from "./LearningFailure";
+import { LearningModelField } from "./LearningModelField";
 
 function toNumber(value: string, fallback: number): number {
 	const parsed = Number(value);
@@ -24,7 +26,8 @@ export function LearningSettingsTab(): VNode {
 	const [loadError, setLoadError] = useState("");
 	const save = useSaveState();
 
-	useEffect(() => {
+	const load = () => {
+		setLoadError("");
 		learningApi
 			.config()
 			.then((view) => {
@@ -32,9 +35,10 @@ export function LearningSettingsTab(): VNode {
 				setRestartRequired(view.restartRequired);
 			})
 			.catch((err: Error) => setLoadError(err.message));
-	}, []);
+	};
+	useEffect(load, []);
 
-	if (loadError) return <Notice tone="error">{loadError}</Notice>;
+	if (loadError) return <LearningFailure message={loadError} onRetry={load} />;
 	if (!config) return <Loading block />;
 
 	const set = (patch: Partial<LearningConfig>) => setConfig({ ...config, ...patch });
@@ -47,8 +51,7 @@ export function LearningSettingsTab(): VNode {
 		save.setSaving(true);
 		save.setError(null);
 		try {
-			const model = config.model?.trim() || null;
-			const view = await learningApi.saveConfig({ ...config, model });
+			const view = await learningApi.saveConfig({ ...config, model: config.model || null });
 			setConfig(view.config);
 			setRestartRequired(view.restartRequired);
 			save.flashSaved();
@@ -81,16 +84,7 @@ export function LearningSettingsTab(): VNode {
 					disabled={off}
 					onChange={(write_approval) => set({ write_approval })}
 				/>
-				<TextField
-					id="learning-model"
-					label={t("settings.model")}
-					hint={t("settings.modelHelp")}
-					value={config.model ?? ""}
-					placeholder={t("settings.modelPlaceholder")}
-					disabled={off}
-					mono
-					onInput={(model) => set({ model })}
-				/>
+				<LearningModelField value={config.model ?? ""} disabled={off} onChange={(model) => set({ model })} />
 			</div>
 			<Section title={t("settings.review")}>
 				<Checkbox

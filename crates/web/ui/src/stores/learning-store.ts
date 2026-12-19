@@ -6,6 +6,7 @@ import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { navigate } from "../router";
 import { settingsPath } from "../routes";
+import { idKey, serverText } from "../server-text";
 import { connected } from "../signals";
 import { showToast } from "../ui";
 
@@ -31,11 +32,18 @@ export interface LearningProposal {
 	group?: string;
 }
 
+/** Why a change is refused or does not fit its file: a stable name, and the facts that its sentence tells. */
+interface Reason {
+	reason: string;
+}
+
 export interface PendingView {
 	proposal: LearningProposal;
 	stale: boolean;
 	diff: string;
 	problem: string | null;
+	/** The same as `problem`, by name. */
+	conflict?: Reason | null;
 }
 
 export type LedgerActor = "review" | "curator" | "user";
@@ -112,12 +120,22 @@ export const learningRevision = signal(0);
 
 export class LearningRpcError extends Error {}
 
+function isReason(details: unknown): details is Reason {
+	return typeof (details as Partial<Reason> | null | undefined)?.reason === "string";
+}
+
+/** The reason in the language of the page, else in the words of the server. */
+export function reasonText(details: unknown, sentence: string): string {
+	return isReason(details)
+		? serverText(`learning:reason.${idKey(details.reason)}`, sentence, { ...details })
+		: sentence;
+}
+
 async function call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
 	const res = await sendRpc<T>(method, params, { waitForConnection: true });
 	if (!res?.ok) {
-		// The guard's reasons only exist in the server message.
-		const message = res?.error?.serverMessage || res?.error?.message || t("learning:errors.generic");
-		throw new LearningRpcError(message);
+		const sentence = res?.error?.serverMessage || res?.error?.message || t("learning:errors.generic");
+		throw new LearningRpcError(reasonText(res?.error?.details, sentence));
 	}
 	return res.payload as T;
 }

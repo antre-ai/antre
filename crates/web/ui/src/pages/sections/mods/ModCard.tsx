@@ -1,11 +1,14 @@
 // ── One installed mod ────────────────────────────────────────
 
 import type { VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
+import { RowFailure } from "../../../components/RowFailure";
 import { Badge, type Tone } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Switch } from "../../../components/ui/Checkbox";
+import { useUniqueId } from "../../../components/ui/hooks";
 import { ListRow } from "../../../components/ui/List";
+import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../components/ui/Menu";
 import { confirmAction } from "../../../confirm";
 import { t } from "../../../i18n";
 import type { ModInfo } from "../../../mods/types";
@@ -16,9 +19,10 @@ import { skippedText } from "./mod-text";
 
 interface ModCardProps {
 	mod: ModInfo;
-	/** Open the capability review right away (just installed). */
-	reviewing?: boolean;
-	onChanged: (error?: string) => void;
+	/** It was just installed: opens the review of its permissions. */
+	reviewing: boolean;
+	onReviewed: () => void;
+	onChanged: () => void;
 }
 
 type Panel = "none" | "review" | "settings";
@@ -65,9 +69,9 @@ function ModFacts({ mod }: { mod: ModInfo }): VNode {
 	);
 }
 
-function problemsOf(mod: ModInfo): VNode | null {
+function problemsOf(mod: ModInfo, failure: string | null): VNode | null {
 	const problems = mod.dependencies.filter((dependency) => dependency.problem);
-	if (!(problems.length || mod.error)) return null;
+	if (!(problems.length || mod.error || failure)) return null;
 	return (
 		<>
 			{problems.map(({ id, requirement, problem }) => (
@@ -80,13 +84,27 @@ function problemsOf(mod: ModInfo): VNode | null {
 				</div>
 			))}
 			{mod.error ? <div role="alert">{mod.error}</div> : null}
+			{failure && failure !== mod.error ? <RowFailure lines={[failure]} /> : null}
 		</>
 	);
 }
 
-export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
-	const [panel, setPanel] = useState<Panel>(reviewing ? "review" : "none");
+/** The choices start anew when what is asked for changes. */
+function reviewKey({ contentHash, consent, pendingUpdate }: ModInfo): string {
+	return [contentHash, consent.state, pendingUpdate?.consentHash].join(":");
+}
+
+export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps): VNode {
+	const [panel, setPanel] = useState<Panel>("none");
 	const [busy, setBusy] = useState(false);
+	const [failure, setFailure] = useState<string | null>(null);
+	const reviewButton = useUniqueId();
+	useEffect(() => {
+		if (!reviewing) return;
+		setPanel("review");
+		// The row can be far under the form that installed the mod.
+		document.getElementById(reviewButton)?.scrollIntoView({ block: "center" });
+	}, [reviewing]);
 	const status = statusOf(mod);
 	const granted = mod.consent.state === "granted" && mod.grantedBy !== null;
 	const needsReview = mod.consent.state === "pending" || mod.pendingUpdate !== null;
@@ -94,20 +112,57 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 
 	const run = async (work: () => Promise<{ error?: string }>) => {
 		setBusy(true);
+		setFailure(null);
 		const result = await work();
 		setBusy(false);
-		onChanged(result.error);
+		setFailure(result.error ?? null);
+		onChanged();
+	};
+	const revoke = async () => {
+		const yes = await confirmAction({
+			title: t("mods:revokeConfirm", { mod: mod.name }),
+			text: t("mods:revokeText"),
+			confirmLabel: t("mods:revoke"),
+			tone: "danger",
+		});
+		if (yes) await run(() => revokeMod(mod.id));
 	};
 	const uninstall = async () => {
 		const yes = await confirmAction({
 			title: t("mods:uninstallConfirm", { mod: mod.name }),
+			text: t("mods:uninstallText"),
 			confirmLabel: t("mods:uninstall"),
 			tone: "danger",
 		});
 		if (yes) await run(() => uninstallMod(mod.id));
 	};
 
-	const toggle = (next: Panel) => setPanel(panel === next ? "none" : next);
+	const show = (next: Panel) => {
+		setPanel(next);
+		if (reviewing) onReviewed();
+	};
+	const toggle = (next: Panel) => show(panel === next ? "none" : next);
+	const closeReview = () => {
+		show("none");
+		document.getElementById(reviewButton)?.focus();
+	};
+
+	const menu = (): MenuSpec => ({
+		label: t("mods:actionsFor", { mod: mod.name }),
+		items: [
+			...(mod.grantedBy
+				? [{ id: "revoke", label: t("mods:revoke"), icon: "lock" as const, onSelect: () => void revoke() }]
+				: []),
+			{
+				id: "uninstall",
+				label: t("mods:uninstall"),
+				icon: "trash",
+				danger: true,
+				separatorBefore: mod.grantedBy !== null,
+				onSelect: () => void uninstall(),
+			},
+		],
+	});
 
 	return (
 		<ListRow
@@ -124,7 +179,8 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 				</>
 			}
 			meta={<ModFacts mod={mod} />}
-			error={problemsOf(mod)}
+			error={problemsOf(mod, failure)}
+			{...contextMenuTrigger(menu)}
 			actions={
 				<>
 					{granted && !mod.pendingUpdate ? (
@@ -137,6 +193,7 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 						/>
 					) : null}
 					<Button
+						id={reviewButton}
 						size="sm"
 						variant={needsReview ? "primary" : "neutral"}
 						disabled={busy}
@@ -150,14 +207,7 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 							{t("mods:settings")}
 						</Button>
 					) : null}
-					{mod.grantedBy ? (
-						<Button size="sm" disabled={busy} onClick={() => void run(() => revokeMod(mod.id))}>
-							{t("mods:revoke")}
-						</Button>
-					) : null}
-					<Button size="sm" variant="danger" disabled={busy} onClick={() => void uninstall()}>
-						{t("mods:uninstall")}
-					</Button>
+					<MenuButton label={t("mods:actionsFor", { mod: mod.name })} getMenu={menu} disabled={busy} />
 				</>
 			}
 		>
@@ -165,15 +215,17 @@ export function ModCard({ mod, reviewing, onChanged }: ModCardProps): VNode {
 				<div className="mt-2 border-t border-line pt-4">
 					{panel === "review" ? (
 						<ConsentReview
+							key={reviewKey(mod)}
 							mod={mod}
-							onCancel={() => setPanel("none")}
-							onDone={(error) => {
-								if (!error) setPanel("none");
-								onChanged(error);
+							onCancel={closeReview}
+							onApproved={() => {
+								setFailure(null);
+								closeReview();
+								onChanged();
 							}}
 						/>
 					) : (
-						<ModSettingsForm modId={mod.id} modName={mod.name} />
+						<ModSettingsForm key={mod.contentHash} modId={mod.id} modName={mod.name} />
 					)}
 				</div>
 			)}

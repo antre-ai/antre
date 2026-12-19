@@ -1,13 +1,14 @@
-const CLAWHUB = "clawhub:";
+/** The account that holds a repository, from its address or its short name. */
+export function repoOwner(source: string): string {
+	return source.replace(/^\w+:\/\/[^/]+\//, "").split("/")[0];
+}
 
 /** github.com/{owner}.png leads to the picture of a user or an organization; the CSP allows both domains. */
-export function repoAvatarUrl(source: string): string {
-	if (source.startsWith(CLAWHUB)) return "https://clawhub.ai/favicon.ico";
-	return `https://github.com/${source.split("/")[0]}.png?size=40`;
+export function repoPicture(source: string): string {
+	return `https://github.com/${repoOwner(source)}.png?size=64`;
 }
 
 export function repoHref(source: string): string {
-	if (source.startsWith(CLAWHUB)) return `https://clawhub.ai/skills/${source.slice(CLAWHUB.length)}`;
 	if (/^https?:\/\//.test(source)) return source;
 	return `https://github.com/${source}`;
 }

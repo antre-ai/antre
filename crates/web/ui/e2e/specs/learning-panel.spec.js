@@ -21,7 +21,7 @@ function escapeRegExp(text) {
 }
 
 /** Stage a learned change the way the review does: one JSON file per proposal. */
-function seedPending({ file, text, reason }) {
+function seedPending({ file, text, change = { op: "append", text }, reason }) {
 	seq += 1;
 	const id = `e2e${Date.now()}${seq}`;
 	fs.mkdirSync(pendingDir, { recursive: true });
@@ -30,12 +30,38 @@ function seedPending({ file, text, reason }) {
 		created_at: new Date().toISOString(),
 		origin: { kind: "review", session_key: "main" },
 		target: { kind: "memory", file },
-		change: { op: "append", text },
+		change,
 		reason,
 		base_sha256: null,
 	};
 	fs.writeFileSync(path.join(pendingDir, `${id}.json`), JSON.stringify(proposal));
 	return id;
+}
+
+/** Holds back the answers of one RPC method until the test lets them go, in the order it wants. */
+async function holdAnswers(page, method) {
+	await page.addInitScript((wanted) => {
+		window.__heldAnswers = new Map();
+		window.__holding = false;
+		const ids = new Map();
+		const originalSend = WebSocket.prototype.send;
+		WebSocket.prototype.send = function (payload) {
+			const frame = typeof payload === "string" && payload.startsWith("{") ? JSON.parse(payload) : null;
+			if (window.__holding && frame?.method === wanted) ids.set(frame.id, frame.params.id);
+			return originalSend.call(this, payload);
+		};
+		const own = Object.getOwnPropertyDescriptor(WebSocket.prototype, "onmessage");
+		Object.defineProperty(WebSocket.prototype, "onmessage", {
+			...own,
+			set(handler) {
+				own.set.call(this, (event) => {
+					const frame = typeof event.data === "string" && event.data.startsWith("{") ? JSON.parse(event.data) : null;
+					if (ids.has(frame?.id)) window.__heldAnswers.set(ids.get(frame.id), () => handler.call(this, event));
+					else handler.call(this, event);
+				});
+			},
+		});
+	}, method);
 }
 
 function uniqueNote() {
@@ -223,11 +249,11 @@ test.describe("Learned changes panel", () => {
 			.click();
 		const detail = pane(page, file);
 		await detail.getByRole("button", { name: "Edit", exact: true }).click();
-		await detail
-			.getByRole("textbox", { name: "Text the change adds", exact: true })
-			.fill("-----BEGIN RSA PRIVATE KEY----- abc");
+		const editor = detail.getByRole("textbox", { name: "Text the change adds", exact: true });
+		await editor.fill("-----BEGIN RSA PRIVATE KEY----- abc");
 		await detail.getByRole("button", { name: "Save changes", exact: true }).click();
-		await expect(detail.getByText(/private key/)).toBeVisible();
+		await expect(editor).toHaveAccessibleDescription(/seems to contain a password or a key/);
+		await expect(page.getByTestId("toast")).toHaveCount(0);
 		await detail.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(detail.getByTestId("learning-diff")).toContainText("+- Deploys run on Fridays.");
 		expect(pageErrors).toEqual([]);
@@ -254,26 +280,87 @@ test.describe("Learned changes panel", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("skills can be pinned and locked", async ({ page }) => {
+	test("the pane of a past change never shows the text of another one", async ({ page }) => {
+		const files = [uniqueNote(), uniqueNote()];
+		const ids = files.map((file) => seedPending({ file, text: `- About ${file}.`, reason: "fact" }));
+		await holdAnswers(page, "learning.ledger.diff");
+		const pageErrors = await navigateAndWait(page, "/settings/learning/history");
+		await waitForWsConnected(page);
+		for (const id of ids) await expectRpcOk(page, "learning.pending.approve", { id });
+		const history = page.getByRole("list", { name: "Changes made", exact: true });
+		const open = (file) =>
+			rowFor(history, file)
+				.getByRole("button", { name: new RegExp(`^${escapeRegExp(file)}`) })
+				.click();
+		await expect(rowFor(history, files[1])).toBeVisible();
+		await page.evaluate(() => {
+			window.__holding = true;
+		});
+		await open(files[0]);
+		await open(files[1]);
+		await expect.poll(() => page.evaluate(() => window.__heldAnswers.size)).toBe(2);
+		// The answer about the first change comes last.
+		await page.evaluate(() => {
+			for (const answer of [...window.__heldAnswers.values()].reverse()) answer();
+		});
+
+		const diff = pane(page, files[1]).getByTestId("learning-diff");
+		await expect(diff).toContainText(`+- About ${files[1]}.`);
+		await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+		await expect(diff).not.toContainText(files[0]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("skills can be pinned and locked, and a badge says what is on", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/settings/learning");
 		await waitForWsConnected(page);
 		await expectRpcOk(page, "learning.skill.set", { name: "e2e-release", pinned: true });
 
 		await page.getByRole("tab", { name: "Skills", exact: true }).click();
-		const pin = page.getByRole("button", { name: "Pin e2e-release", exact: true });
-		const lock = page.getByRole("button", { name: "Lock e2e-release", exact: true });
-		await expect(pin).toHaveAttribute("aria-pressed", "true");
-		await expect(lock).toHaveAttribute("aria-pressed", "false");
+		const row = rowFor(page.getByRole("list", { name: "Skills the agent maintains", exact: true }), "e2e-release");
+		const pinned = row.getByText("Pinned", { exact: true });
+		const locked = row.getByText("Locked", { exact: true });
+		const choose = async (name) => {
+			await row.getByRole("button", { name: "Actions for e2e-release", exact: true }).click();
+			await page.getByRole("menuitem", { name }).click();
+		};
+		await expect(pinned).toBeVisible();
+		await expect(locked).toHaveCount(0);
 
-		await lock.click();
-		await expect(lock).toHaveAttribute("aria-pressed", "true");
-		await pin.click();
-		await expect(pin).toHaveAttribute("aria-pressed", "false");
+		await choose(/^Lock/);
+		await expect(locked).toBeVisible();
+		await choose(/^Unpin/);
+		await expect(pinned).toHaveCount(0);
 
 		const status = await sendRpcFromPage(page, "learning.status", {});
 		expect(status.payload.locked_skills).toContain("e2e-release");
 		expect(status.payload.pinned_skills).not.toContain("e2e-release");
 		await expectRpcOk(page, "learning.skill.set", { name: "e2e-release", locked: false });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the model is chosen from a list, or by the id of one that is not in it", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/settings/learning/settings");
+		await waitForWsConnected(page);
+		const enabled = page.getByRole("checkbox", { name: "Learn from conversations", exact: true });
+		await enabled.check();
+		const model = page.getByRole("combobox", { name: "Model", exact: true });
+		await expect(model).toContainText("Automatic");
+
+		await model.click();
+		await page.getByRole("combobox", { name: "Search, or type the id of a model…", exact: true }).fill("acme::tiny");
+		await page.getByRole("option", { name: /^Use “acme::tiny”/ }).click();
+		await expect(model).toContainText("acme::tiny");
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(
+			page.getByText("Saved. Restart Antre for these settings to take effect.", { exact: true }),
+		).toBeVisible();
+		const saved = await sendRpcFromPage(page, "learning.config.get", {});
+		expect(saved.payload.config.model).toBe("acme::tiny");
+
+		await page.reload();
+		await expect(model).toContainText("acme::tiny");
+		await expectRpcOk(page, "learning.config.update", { config: { enabled: false, model: null } });
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -317,6 +404,44 @@ test.describe("Learned changes panel", () => {
 		await expect(detail.getByRole("button", { name: "Approve", exact: true })).toBeInViewport();
 		await detail.getByRole("button", { name: "Close", exact: true }).click();
 		await expect(detail).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+});
+
+test.describe("Learned changes panel in French", () => {
+	test.use({ locale: "fr-FR" });
+	test.afterEach(() => {
+		fs.rmSync(pendingDir, { recursive: true, force: true });
+	});
+
+	test("the reasons of a refusal and of a change that cannot apply are in French", async ({ page }) => {
+		const file = uniqueNote();
+		const lost = uniqueNote();
+		seedPending({ file, text: "- Les livraisons partent de main.", reason: "fait" });
+		seedPending({ file: lost, change: { op: "replace", old: "absent", new: "- Autre." }, reason: "fait" });
+		const pageErrors = await navigateAndWait(page, "/settings/learning");
+		await waitForWsConnected(page);
+		const list = page.getByRole("list", { name: "Changements à relire", exact: true });
+
+		await rowFor(list, lost)
+			.getByRole("button", { name: new RegExp(`^${escapeRegExp(lost)}`) })
+			.click();
+		const problem = pane(page, lost).getByRole("alert");
+		await expect(problem).toContainText("Ce changement ne peut pas s’appliquer tel quel");
+		await expect(problem).toContainText("Le fichier n’existe plus.");
+		await expect(pane(page, lost).getByRole("button", { name: "Approuver", exact: true })).toHaveAttribute(
+			"aria-disabled",
+			"true",
+		);
+
+		await rowFor(list, file)
+			.getByRole("button", { name: `Actions pour ${file}`, exact: true })
+			.click();
+		await page.getByRole("menuitem", { name: "Modifier", exact: true }).click();
+		const editor = pane(page, file).getByRole("textbox");
+		await editor.fill("-----BEGIN RSA PRIVATE KEY----- abc");
+		await pane(page, file).getByRole("button", { name: "Enregistrer", exact: true }).click();
+		await expect(editor).toHaveAccessibleDescription(/Le texte semble contenir un mot de passe ou une clé/);
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -2,6 +2,7 @@
 
 import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
+import { RowFailure } from "../../../components/RowFailure";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { useUniqueId } from "../../../components/ui/hooks";
@@ -19,11 +20,13 @@ import {
 	learningApi,
 	learningRevision,
 	type PendingView,
+	reasonText,
 	refreshLearningStatus,
 	targetLabel,
 } from "../../../stores/learning-store";
 import { showToast } from "../../../ui";
 import { useFocusAfterRemoval } from "../../skills/focus-after-removal";
+import { LearningFailure } from "./LearningFailure";
 import { DiffView, LearningPane } from "./LearningPane";
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
@@ -33,18 +36,22 @@ function originLabel(origin: LearningOrigin, t: Translate): string {
 	return t(`origin.${origin.kind}`);
 }
 
-/** What came of the last action. The pane says it: a toast would cover its buttons. */
+/** What came of the last action: the open pane says it, else the row. */
 interface Outcome {
+	id: string;
 	error?: string;
 	success?: string;
 }
 
+/** What the pane of a change asks for. */
+type Mode = "read" | "edit" | "reject";
+
 interface DetailProps {
 	view: PendingView;
 	busy: boolean;
-	outcome: Outcome;
-	editing: boolean;
-	onEdit: (editing: boolean) => void;
+	outcome: Outcome | null;
+	mode: Mode;
+	onMode: (mode: Mode) => void;
 	onApprove: () => void;
 	onReject: (note: string) => void;
 	onSave: (text: string) => void;
@@ -55,8 +62,8 @@ function PendingDetail({
 	view,
 	busy,
 	outcome,
-	editing,
-	onEdit,
+	mode,
+	onMode,
 	onApprove,
 	onReject,
 	onSave,
@@ -68,44 +75,45 @@ function PendingDetail({
 	// Null until something is typed, so that an answer that arrives late never replaces typed text.
 	const [typed, setTyped] = useState<string | null>(null);
 	const draft = typed ?? editable ?? "";
-	const [rejecting, setRejecting] = useState(false);
 	const [note, setNote] = useState("");
-	const editorId = useUniqueId();
+	const fieldId = useUniqueId();
 	useEffect(() => {
-		// The Edit button is gone from the footer by now, and the focus with it.
-		if (editing) document.getElementById(editorId)?.focus();
-		else setTyped(null);
-	}, [editing]);
+		// The button that was used is gone from the footer by now, and the focus with it.
+		if (mode !== "read") document.getElementById(fieldId)?.focus();
+		if (mode !== "edit") setTyped(null);
+	}, [mode]);
+	const blocked = view.problem ? t("review.problem") : undefined;
 
-	const footer = editing ? (
-		<>
-			<Button onClick={() => onEdit(false)}>{t("common:actions.cancel")}</Button>
-			<Button variant="primary" busy={busy} disabled={!draft.trim()} onClick={() => onSave(draft)}>
-				{t("actions.saveEdit")}
-			</Button>
-		</>
-	) : rejecting ? (
-		<>
-			<Button onClick={() => setRejecting(false)}>{t("common:actions.cancel")}</Button>
-			<Button variant="danger" busy={busy} onClick={() => onReject(note)}>
-				{t("actions.confirmReject")}
-			</Button>
-		</>
-	) : (
-		<>
-			<Button disabled={busy} onClick={() => setRejecting(true)}>
-				{t("actions.reject")}
-			</Button>
-			{editable === null ? null : (
-				<Button disabled={busy} onClick={() => onEdit(true)}>
-					{t("actions.edit")}
+	const footer =
+		mode === "edit" ? (
+			<>
+				<Button onClick={() => onMode("read")}>{t("common:actions.cancel")}</Button>
+				<Button variant="primary" busy={busy} disabled={!draft.trim()} onClick={() => onSave(draft)}>
+					{t("actions.saveEdit")}
 				</Button>
-			)}
-			<Button variant="primary" busy={busy} disabled={!!view.problem} onClick={onApprove}>
-				{t("actions.approve")}
-			</Button>
-		</>
-	);
+			</>
+		) : mode === "reject" ? (
+			<>
+				<Button onClick={() => onMode("read")}>{t("common:actions.cancel")}</Button>
+				<Button variant="danger" busy={busy} onClick={() => onReject(note)}>
+					{t("actions.confirmReject")}
+				</Button>
+			</>
+		) : (
+			<>
+				<Button disabled={busy} onClick={() => onMode("reject")}>
+					{t("actions.reject")}
+				</Button>
+				{editable === null ? null : (
+					<Button disabled={busy} onClick={() => onMode("edit")}>
+						{t("actions.edit")}
+					</Button>
+				)}
+				<Button variant="primary" busy={busy} disabledReason={blocked} onClick={onApprove}>
+					{t("actions.approve")}
+				</Button>
+			</>
+		);
 
 	return (
 		<LearningPane title={targetLabel(proposal.target)} onClose={onClose} footer={footer}>
@@ -114,29 +122,34 @@ function PendingDetail({
 				{t(`verb.${proposal.change.op}`)} · {originLabel(proposal.origin, t)} · {formatDateTime(proposal.created_at)}
 			</p>
 			{view.stale ? <Notice tone="warn">{t("review.stale")}</Notice> : null}
-			{view.problem ? <Notice tone="error">{t("review.problem", { problem: view.problem })}</Notice> : null}
-			{editing ? (
+			{view.problem ? (
+				<Notice tone="error" title={t("review.problem")}>
+					{reasonText(view.conflict, view.problem)}
+				</Notice>
+			) : null}
+			{mode === "edit" ? (
 				<TextAreaField
-					id={editorId}
+					id={fieldId}
 					label={t("review.editLabel")}
 					mono
 					rows={12}
 					value={draft}
 					onInput={setTyped}
-					error={outcome.error}
+					error={outcome?.error}
 				/>
 			) : (
 				<DiffView diff={view.diff} label={t("diff.label")} />
 			)}
-			{rejecting && !editing ? (
+			{mode === "reject" ? (
 				<TextField
+					id={fieldId}
 					label={t("review.rejectNote")}
 					value={note}
 					onInput={setNote}
 					placeholder={t("review.rejectNotePlaceholder")}
 				/>
 			) : null}
-			{editing ? null : <FormMessage {...outcome} />}
+			{mode === "edit" ? null : <FormMessage error={outcome?.error} success={outcome?.success} />}
 		</LearningPane>
 	);
 }
@@ -146,9 +159,9 @@ export function ReviewTab(): VNode {
 	const [items, setItems] = useState<PendingView[] | null>(null);
 	const [error, setError] = useState("");
 	const [selectedId, setSelectedId] = useState<string | null>(null);
-	const [editing, setEditing] = useState(false);
+	const [mode, setMode] = useState<Mode>("read");
 	const [busy, setBusy] = useState(false);
-	const [outcome, setOutcome] = useState<Outcome>({});
+	const [outcome, setOutcome] = useState<Outcome | null>(null);
 	const revision = learningRevision.value;
 
 	const load = useCallback(() => {
@@ -167,27 +180,25 @@ export function ReviewTab(): VNode {
 
 	const run = async (view: PendingView, action: () => Promise<unknown>): Promise<boolean> => {
 		setBusy(true);
-		setOutcome({});
+		setOutcome(null);
 		try {
 			await action();
-			if (view.proposal.id === selectedId) setEditing(false);
+			if (view.proposal.id === selectedId) setMode("read");
 			load();
 			void refreshLearningStatus();
 			return true;
 		} catch (err) {
-			const { message } = err as Error;
-			if (view.proposal.id === selectedId) setOutcome({ error: message });
-			else showToast(message, "error");
+			setOutcome({ id: view.proposal.id, error: (err as Error).message });
 			return false;
 		} finally {
 			setBusy(false);
 		}
 	};
 
-	const show = (id: string | null, edit = false) => {
+	const show = (id: string | null, next: Mode = "read") => {
 		setSelectedId(id);
-		setEditing(edit);
-		setOutcome({});
+		setMode(next);
+		setOutcome(null);
 	};
 
 	const list = useFocusAfterRemoval(items?.length ?? 0);
@@ -198,11 +209,11 @@ export function ReviewTab(): VNode {
 	};
 	const approve = (view: PendingView) =>
 		settle(view, () => learningApi.approve(view.proposal.id), t("review.approved"));
-	const reject = (view: PendingView, note = "") =>
+	const reject = (view: PendingView, note: string) =>
 		settle(view, () => learningApi.reject(view.proposal.id, note.trim() || undefined), t("review.rejected"));
 	const save = async (view: PendingView, text: string) => {
 		const ok = await run(view, () => learningApi.revise(view.proposal.id, text));
-		if (ok) setOutcome({ success: t("review.saved") });
+		if (ok) setOutcome({ id: view.proposal.id, success: t("review.saved") });
 	};
 
 	const menuFor = (view: PendingView): MenuSpec => ({
@@ -213,6 +224,7 @@ export function ReviewTab(): VNode {
 				label: t("actions.approve"),
 				icon: "check",
 				disabled: !!view.problem,
+				description: view.problem ? t("review.problem") : undefined,
 				onSelect: () => void approve(view),
 			},
 			...(addedText(view.proposal.change) === null
@@ -222,7 +234,7 @@ export function ReviewTab(): VNode {
 							id: "edit",
 							label: t("actions.edit"),
 							icon: "edit",
-							onSelect: () => show(view.proposal.id, true),
+							onSelect: () => show(view.proposal.id, "edit"),
 						},
 					]),
 			{
@@ -231,17 +243,18 @@ export function ReviewTab(): VNode {
 				icon: "x",
 				danger: true,
 				separatorBefore: true,
-				onSelect: () => void reject(view),
+				onSelect: () => show(view.proposal.id, "reject"),
 			},
 		],
 	});
 
-	if (error) return <Notice tone="error">{error}</Notice>;
+	if (error && !items) return <LearningFailure message={error} onRetry={load} />;
 	if (!items) return <Loading block />;
 
 	return (
 		<div className="learning-split">
 			<div ref={list} tabIndex={-1} className="learning-split-main outline-none">
+				{error ? <LearningFailure message={error} onRetry={load} /> : null}
 				{items.length === 0 ? (
 					<EmptyState icon="check-circle" title={t("review.empty")}>
 						{t("review.emptyText")}
@@ -269,6 +282,11 @@ export function ReviewTab(): VNode {
 											</div>
 										</>
 									}
+									error={
+										outcome?.error && outcome.id === proposal.id && proposal.id !== selectedId ? (
+											<RowFailure lines={[outcome.error]} />
+										) : null
+									}
 									selected={proposal.id === selectedId}
 									onSelect={() => {
 										// Again on the open one: what is typed in it stays.
@@ -292,9 +310,9 @@ export function ReviewTab(): VNode {
 					key={selected.proposal.id}
 					view={selected}
 					busy={busy}
-					outcome={outcome}
-					editing={editing}
-					onEdit={(edit) => show(selected.proposal.id, edit)}
+					outcome={outcome?.id === selected.proposal.id ? outcome : null}
+					mode={mode}
+					onMode={(next) => show(selected.proposal.id, next)}
 					onApprove={() => void approve(selected)}
 					onReject={(note) => void reject(selected, note)}
 					onSave={(text) => void save(selected, text)}

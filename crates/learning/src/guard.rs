@@ -12,6 +12,7 @@ use std::{collections::HashSet, path::Path};
 
 use crate::{
     change::{Change, Origin, Proposal},
+    refusal::Refusal,
     target::{MEMORY_FILE, Target},
 };
 
@@ -93,7 +94,7 @@ pub enum Verdict {
     Accept,
     /// Nothing new: the text is already there. Dropped silently.
     Duplicate,
-    Refuse(String),
+    Refuse(Refusal),
 }
 
 fn normalize(text: &str) -> String {
@@ -184,38 +185,38 @@ fn find_secret(text: &str) -> Option<&'static str> {
 }
 
 /// Content rules shared by skills and memory.
-fn content_problem(text: &str) -> Option<String> {
+fn content_problem(text: &str) -> Option<Refusal> {
     if let Some(kind) = find_secret(text) {
-        return Some(format!("contains what looks like a credential ({kind}…)"));
+        return Some(Refusal::Credential { kind });
     }
     let lower = text.to_lowercase();
-    if let Some(pattern) = INJECTION_PATTERNS
-        .iter()
-        .find(|pattern| lower.contains(*pattern))
-    {
-        return Some(format!(
-            "contains a prompt-injection phrase (\"{pattern}\")"
-        ));
+    let first = |phrases: &[&'static str]| {
+        phrases
+            .iter()
+            .copied()
+            .find(|phrase| lower.contains(phrase))
+    };
+    if let Some(phrase) = first(INJECTION_PATTERNS) {
+        return Some(Refusal::PromptInjection { phrase });
     }
-    if let Some(claim) = NEGATIVE_CLAIMS.iter().find(|claim| lower.contains(*claim)) {
-        return Some(format!(
-            "records a failure or negative claim (\"{claim}\"); capture the fix or the working method instead"
-        ));
+    if let Some(phrase) = first(NEGATIVE_CLAIMS) {
+        return Some(Refusal::NegativeClaim { phrase });
     }
     if has_issue_reference(text) {
-        return Some("cites an issue or PR number; state the rule without the incident".into());
+        return Some(Refusal::IssueNumber);
     }
     if has_date(text) {
-        return Some("contains a date; state the rule without the incident".into());
+        return Some(Refusal::Date);
     }
     None
 }
 
-fn new_skill_name_problem(name: &str) -> Option<String> {
+fn new_skill_name_problem(name: &str) -> Option<Refusal> {
     if name.len() > MAX_NEW_SKILL_NAME {
-        return Some(format!(
-            "skill name '{name}' is longer than {MAX_NEW_SKILL_NAME} chars; name the class of task"
-        ));
+        return Some(Refusal::NameTooLong {
+            skill: name.to_string(),
+            max: MAX_NEW_SKILL_NAME,
+        });
     }
     let session_like = SESSION_NAME_PREFIXES
         .iter()
@@ -225,12 +226,12 @@ fn new_skill_name_problem(name: &str) -> Option<String> {
             .any(|part| SESSION_NAME_WORDS.contains(&part))
         || has_digit_run(name, 3)
         || has_date(name);
-    session_like.then(|| {
-        format!("skill name '{name}' looks like a one-session artifact; name the class of task")
+    session_like.then(|| Refusal::NameOfOneSession {
+        skill: name.to_string(),
     })
 }
 
-fn support_file_problem(file: &str) -> Option<String> {
+fn support_file_problem(file: &str) -> Option<Refusal> {
     let name = Path::new(file)
         .file_stem()
         .map(|stem| stem.to_string_lossy().to_lowercase())
@@ -240,14 +241,16 @@ fn support_file_problem(file: &str) -> Option<String> {
         .any(|part| SESSION_NAME_WORDS.contains(&part))
         || has_digit_run(&name, 4)
         || has_date(&name);
-    per_incident.then(|| format!("support file '{file}' looks per-incident; name it by topic"))
+    per_incident.then(|| Refusal::FileOfOneSession {
+        file: file.to_string(),
+    })
 }
 
-fn check_new_skill(name: &str, content: &str, ctx: &GuardContext) -> Option<String> {
+fn check_new_skill(name: &str, content: &str, ctx: &GuardContext) -> Option<Refusal> {
     if ctx.reserved.contains(name) {
-        return Some(format!(
-            "a non-personal skill named '{name}' already exists"
-        ));
+        return Some(Refusal::NameTaken {
+            skill: name.to_string(),
+        });
     }
     if let Some(problem) = new_skill_name_problem(name) {
         return Some(problem);
@@ -258,22 +261,26 @@ fn check_new_skill(name: &str, content: &str, ctx: &GuardContext) -> Option<Stri
 /// Why `content` would not load as the `SKILL.md` of skill `name`. Skill
 /// discovery skips such a file, so every write to it is checked, not only
 /// the first one.
-fn skill_entry_problem(name: &str, content: &str) -> Option<String> {
+fn skill_entry_problem(name: &str, content: &str) -> Option<Refusal> {
     let meta = match antre_skills::parse::parse_metadata(content, Path::new(name)) {
         Ok(meta) => meta,
-        Err(error) => return Some(format!("SKILL.md frontmatter is invalid: {error}")),
+        Err(error) => {
+            return Some(Refusal::FrontmatterInvalid {
+                error: error.to_string(),
+            });
+        },
     };
     if meta.name != name {
-        return Some(format!(
-            "SKILL.md frontmatter name '{}' does not match '{name}'",
-            meta.name
-        ));
+        return Some(Refusal::FrontmatterName {
+            found: meta.name,
+            skill: name.to_string(),
+        });
     }
     let description = meta.description.trim();
     if description.is_empty() || description.chars().count() > MAX_DESCRIPTION_CHARS {
-        return Some(format!(
-            "SKILL.md needs a description of 1-{MAX_DESCRIPTION_CHARS} chars"
-        ));
+        return Some(Refusal::DescriptionLength {
+            max: MAX_DESCRIPTION_CHARS,
+        });
     }
     None
 }
@@ -302,18 +309,22 @@ pub fn check(proposal: &Proposal, current: Option<&str>, ctx: &GuardContext) -> 
     let target = &proposal.target;
     let change = &proposal.change;
     if let Err(error) = target.validate() {
-        return refuse(error.to_string());
+        return refuse(Refusal::TargetInvalid {
+            message: error.to_string(),
+        });
     }
     if !origin_allows(&proposal.origin, change) {
-        return refuse(format!("a review may not {} files", change.verb()));
+        return refuse(Refusal::NotForReviews { op: change.verb() });
     }
     match target {
         Target::Skill { name, file } => {
             if !ctx.allow_skills {
-                return refuse("skill changes are disabled".into());
+                return refuse(Refusal::SkillsDisabled);
             }
             if ctx.locked.contains(name) {
-                return refuse(format!("skill '{name}' is locked"));
+                return refuse(Refusal::SkillLocked {
+                    skill: name.clone(),
+                });
             }
             if target.is_skill_entry()
                 && let Change::Create { content } = change
@@ -346,28 +357,26 @@ pub fn check(proposal: &Proposal, current: Option<&str>, ctx: &GuardContext) -> 
                 ctx.allow_memory_notes
             };
             if !allowed {
-                return refuse(format!("memory writes to {file} are disabled"));
+                return refuse(Refusal::MemoryDisabled { file: file.clone() });
             }
             if matches!(
                 change,
                 Change::Create { .. } | Change::Rewrite { .. } | Change::Archive
             ) {
-                return refuse("memory changes must append or replace".into());
+                return refuse(Refusal::MemoryNotEdited);
             }
         },
     }
     let added = change.added_text();
     let limit = size_limit(target, change);
     if added.chars().count() > limit {
-        return refuse(format!(
-            "the change adds more than {limit} chars; keep it to the rule"
-        ));
+        return refuse(Refusal::TooLong { max: limit });
     }
     if !matches!(change, Change::Archive) && added.trim().is_empty() {
         if matches!(change, Change::Replace { .. }) {
-            return refuse("a review may not delete text; the curator consolidates".into());
+            return refuse(Refusal::DeletesText);
         }
-        return refuse("the change is empty".into());
+        return refuse(Refusal::Empty);
     }
     if let Some(problem) = content_problem(added) {
         return refuse(problem);

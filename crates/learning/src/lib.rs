@@ -17,6 +17,7 @@ pub mod guard;
 pub mod ledger;
 pub mod model;
 pub mod paths;
+pub mod refusal;
 pub mod review;
 pub mod review_digest;
 pub mod review_parse;
@@ -31,6 +32,7 @@ pub use {
     ledger::{Action, Actor, LedgerEntry},
     model::{ReviewModel, ReviewRequest},
     paths::LearningPaths,
+    refusal::{Conflict, Refusal},
     service::LearningService,
     target::Target,
 };

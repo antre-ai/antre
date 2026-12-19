@@ -2,6 +2,7 @@
 
 import type { VNode } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
+import { RowFailure } from "../../../components/RowFailure";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { List, ListRow } from "../../../components/ui/List";
@@ -13,6 +14,7 @@ import { formatDateTime } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import { type LedgerView, learningApi, learningRevision, targetLabel } from "../../../stores/learning-store";
 import { showToast } from "../../../ui";
+import { LearningFailure } from "./LearningFailure";
 import { DiffView, LearningPane } from "./LearningPane";
 
 interface HistoryTabProps {
@@ -31,8 +33,9 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 	const [error, setError] = useState("");
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [diff, setDiff] = useState<string | null>(null);
+	const [diffError, setDiffError] = useState("");
 	const [busy, setBusy] = useState(false);
-	const [failure, setFailure] = useState("");
+	const [failure, setFailure] = useState<{ id: string; text: string } | null>(null);
 	const revision = learningRevision.value;
 
 	const load = useCallback(() => {
@@ -49,12 +52,21 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 
 	useEffect(() => {
 		setDiff(null);
-		setFailure("");
+		setDiffError("");
+		setFailure(null);
 		if (!selectedId) return;
-		learningApi
-			.ledgerDiff(selectedId)
-			.then(setDiff)
-			.catch((err: Error) => setDiff(`! ${err.message}`));
+		let current = true;
+		learningApi.ledgerDiff(selectedId).then(
+			(text) => {
+				if (current) setDiff(text);
+			},
+			(err: Error) => {
+				if (current) setDiffError(err.message);
+			},
+		);
+		return () => {
+			current = false;
+		};
 	}, [selectedId]);
 
 	const selected = items?.find((view) => view.entry.id === selectedId) ?? null;
@@ -68,16 +80,13 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 		});
 		if (!yes) return;
 		setBusy(true);
-		setFailure("");
+		setFailure(null);
 		try {
 			await learningApi.rollback(view.entry.id, t("history.rollbackReason"));
 			showToast(t("history.rolledBack"), "success");
 			load();
 		} catch (err) {
-			const { message } = err as Error;
-			// Beside the button of the pane: a toast would cover it.
-			if (view.entry.id === selectedId) setFailure(message);
-			else showToast(message, "error");
+			setFailure({ id: view.entry.id, text: (err as Error).message });
 		} finally {
 			setBusy(false);
 		}
@@ -98,19 +107,20 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 				icon: "rewind",
 				danger: true,
 				disabled: !canRollBack(view),
-				title: canRollBack(view) ? undefined : t("history.cannotRollback"),
+				description: canRollBack(view) ? undefined : t("history.cannotRollback"),
 				separatorBefore: true,
 				onSelect: () => void rollback(view),
 			},
 		],
 	});
 
-	if (error) return <Notice tone="error">{error}</Notice>;
+	if (error && !items) return <LearningFailure message={error} onRetry={load} />;
 	if (!items) return <Loading block />;
 
 	return (
 		<div className="learning-split">
 			<div className="learning-split-main">
+				{error ? <LearningFailure message={error} onRetry={load} /> : null}
 				{skill ? (
 					<p className="text-small text-ink-muted">
 						{t("history.filteredBy", { skill })}{" "}
@@ -146,6 +156,9 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 											</div>
 										</>
 									}
+									error={
+										failure?.id === entry.id && entry.id !== selectedId ? <RowFailure lines={[failure.text]} /> : null
+									}
 									selected={entry.id === selectedId}
 									onSelect={() => setSelectedId(entry.id)}
 									actions={<MenuButton label={t("history.menuLabel", { target })} getMenu={() => menuFor(view)} />}
@@ -174,8 +187,10 @@ export function HistoryTab({ skill, onClearSkill }: HistoryTabProps): VNode {
 						{formatDateTime(selected.entry.at)}
 					</p>
 					{selected.reverted_by ? <Notice tone="warn">{t("history.revertedNote")}</Notice> : null}
-					{failure ? <Notice tone="error">{failure}</Notice> : null}
-					{diff === null ? <Loading /> : <DiffView diff={diff} label={t("diff.label")} />}
+					{failure?.id === selected.entry.id ? <Notice tone="error">{failure.text}</Notice> : null}
+					{diffError ? <Notice tone="error">{diffError}</Notice> : null}
+					{diff === null ? null : <DiffView diff={diff} label={t("diff.label")} />}
+					{diff === null && !diffError ? <Loading /> : null}
 				</LearningPane>
 			) : null}
 		</div>

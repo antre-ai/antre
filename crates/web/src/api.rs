@@ -1,8 +1,8 @@
 //! Web-UI API handlers (bootstrap, skills, images, containers, media, logs).
 
+use std::collections::HashMap;
 #[cfg(target_os = "linux")]
 use std::path::Path as FsPath;
-use std::{collections::HashMap, path::PathBuf};
 
 use {
     antre_httpd::{AppState, auth_middleware::RequireAdmin},
@@ -577,34 +577,6 @@ pub async fn api_hooks_handler(State(state): State<AppState>) -> impl IntoRespon
 
 // ── Skills ───────────────────────────────────────────────────────────────────
 
-fn enabled_from_manifest<E>(path_result: Result<PathBuf, E>) -> Vec<serde_json::Value>
-where
-    E: std::fmt::Display,
-{
-    let Ok(path) = path_result else {
-        return Vec::new();
-    };
-    let store = antre_skills::manifest::ManifestStore::new(path);
-    store
-        .load()
-        .map(|m| {
-            m.repos
-                .iter()
-                .flat_map(|repo| {
-                    let source = repo.source.clone();
-                    repo.skills.iter().filter(|s| s.enabled).map(move |s| {
-                        serde_json::json!({
-                            "name": s.name,
-                            "source": source,
-                            "enabled": true,
-                        })
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
 pub async fn api_skills_handler(State(state): State<AppState>) -> impl IntoResponse {
     let repos = state
         .gateway
@@ -617,7 +589,9 @@ pub async fn api_skills_handler(State(state): State<AppState>) -> impl IntoRespo
         .unwrap_or_default();
 
     let config = antre_config::discover_and_load();
-    let mut skills = enabled_from_manifest(antre_skills::manifest::ManifestStore::default_path());
+    let mut skills = crate::installed_skills::skills_from_manifest(
+        antre_skills::manifest::ManifestStore::default_path(),
+    );
 
     {
         use antre_skills::discover::{FsSkillDiscoverer, SkillDiscoverer};
