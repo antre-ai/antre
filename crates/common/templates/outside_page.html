@@ -1,0 +1,37 @@
+{% macro words(text) %}{% for (is_code, part) in self.spans(text) %}{% if is_code %}<code>{{ part }}</code>{% else %}{{ part }}{% endif %}{% endfor %}{% endmacro %}
+{% macro card(view) %}
+<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="20" r="2.6"/></svg>
+<h1>{{ view.title }}</h1>
+{% for paragraph in &view.paragraphs %}<p>{% call words(paragraph) %}{% endcall %}</p>
+{% endfor %}
+{% if let Some(action) = &view.action %}<a class="action" href="{{ action.href }}">{{ action.label }}</a>{% endif %}
+{% if let Some(status) = &view.status %}<p class="status" role="status" data-offline="{{ status.still_offline }}" data-online="{{ status.back_online }}"></p>{% endif %}
+{% if let Some(note) = view.note %}<p class="note">{% call words(note) %}{% endcall %}</p>{% endif %}
+{% endmacro %}
+<!DOCTYPE html>
+<html lang="{{ view.language.tag() }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex">
+<title>{{ view.title }} — Antre</title>
+<link rel="icon" type="image/svg+xml" href="{{ icon }}">
+<style nonce="{{ nonce }}">
+{{ tokens|safe }}
+{{ style|safe }}
+</style>
+<script nonce="{{ nonce }}">
+{{ theme_script|safe }}
+</script>
+</head>
+<body>
+<main class="card"{% if closes %} data-close{% endif %}>{% call card(view) %}{% endcall %}</main>
+{% for other in others %}
+<template lang="{{ other.language.tag() }}" data-title="{{ other.title }} — Antre">{% call card(other) %}{% endcall %}</template>
+{% endfor %}
+<script nonce="{{ nonce }}">
+{{ script|safe }}
+</script>
+</body>
+</html>

@@ -274,10 +274,22 @@ test.describe("PWA offline fallback", () => {
 		expect(response.ok()).toBeTruthy();
 
 		const html = await response.text();
-		expect(html).toContain("You're offline");
+		expect(html).toContain("You’re offline");
 		// The offline page must not depend on any bundle, or it cannot render
 		// in the exact situation it exists for.
 		expect(html).not.toMatch(/<script[^>]+src=/);
+		expect(html).not.toMatch(/<link[^>]+rel="stylesheet"/);
+	});
+
+	test("every file the worker stores before it installs is served", async ({ page }) => {
+		const source = await (await page.request.get("/sw.js")).text();
+		const list = source.match(/REQUIRED_ASSETS = \[([^\]]+)\]/)[1];
+		const files = ["/offline.html", ...[...list.matchAll(/"([^"]+)"/g)].map((match) => match[1])];
+		expect(files.length).toBeGreaterThan(5);
+		for (const file of files) {
+			const response = await page.request.get(file);
+			expect(response.status(), file).toBe(200);
+		}
 	});
 
 	test("an uncached navigation uses the offline fallback", async ({ page, context }) => {
@@ -287,7 +299,7 @@ test.describe("PWA offline fallback", () => {
 		await context.setOffline(true);
 		try {
 			await page.goto(`/uncached-offline-${Date.now()}`);
-			await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
+			await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();
 		} finally {
 			await context.setOffline(false);
 		}

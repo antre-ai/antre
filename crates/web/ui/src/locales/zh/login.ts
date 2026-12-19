@@ -2,6 +2,7 @@
 
 export default {
 	signInToContinue: "登录以继续",
+	vaultLocked: "你的加密保险库已锁定。登录后即可解锁。",
 	password: "密码",
 	enterPassword: "输入密码",
 	signIn: "登录",

@@ -29,6 +29,9 @@ for (const path of ["./src/sw.ts", "./build-sw.mjs", "./package.json", "./packag
 	hash.update(await readFile(new URL(path, import.meta.url)));
 }
 await hashTree(new URL("../src/assets/", import.meta.url));
+// The server writes the offline page from these.
+await hashTree(new URL("../../common/src/outside_page/", import.meta.url));
+await hashTree(new URL("../../common/templates/", import.meta.url));
 const version = hash.digest("hex").slice(0, 16);
 
 await build({

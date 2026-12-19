@@ -1,5 +1,6 @@
 // Generates src/theme/tokens.css, tailwind.css and tokens.ts from src/theme/tokens.json,
-// the same tokens.json the "Antre" design system artifact holds, and icons.ts from icons.css.
+// the same tokens.json the "Antre" design system artifact holds, icons.ts from icons.css,
+// and the tokens the server puts in its own pages (crates/common/src/outside_page).
 import { readFile, writeFile } from "node:fs/promises";
 
 const dir = new URL("./src/theme/", import.meta.url);
@@ -114,5 +115,31 @@ await writeFile(
 ${arrayLiteral("iconNames", iconNames)}
 
 export type IconName = (typeof iconNames)[number];
+`,
+);
+
+// The pages the server writes itself load no stylesheet: they get the few tokens they use.
+// Without scripts they follow the system, so the dark values are there twice.
+const outsideDir = new URL("../../common/src/outside_page/", import.meta.url);
+const outsideCss = await readFile(new URL("page.css", outsideDir), "utf8");
+const outsideNames = new Set([...outsideCss.matchAll(/var\(--([a-z0-9-]+)/g)].map((match) => match[1]));
+const outsideBlock = (selector, theme) =>
+	`${selector} {\n  color-scheme: ${theme};\n${perTheme
+		.filter((token) => outsideNames.has(token.name))
+		.map((token) => decl(token.name, token.value[theme]))
+		.join("")}}\n`;
+const outsideShared = [
+	...flat.map((token) => [token.name, token.value]),
+	...Object.entries(tokens.type.families).map(([key, stack]) => [`font-${key}`, stack]),
+].filter(([name]) => outsideNames.has(name));
+await writeFile(
+	new URL("tokens.css", outsideDir),
+	`${banner.replace("from tokens.json", "from tokens.json and page.css")}${outsideBlock(":root", "light")}${outsideBlock(
+		':root[data-theme="dark"]',
+		"dark",
+	)}@media (prefers-color-scheme: dark) {
+${outsideBlock(':root:not([data-theme="light"])', "dark")}}
+:root {
+${outsideShared.map(([name, value]) => decl(name, value)).join("")}}
 `,
 );

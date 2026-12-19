@@ -1,17 +1,18 @@
 //! SPA fallback, onboarding redirect, and login page handlers.
 
 use {
+    antre_common::outside_page::OutsidePage,
     antre_httpd::AppState,
     axum::{
         extract::State,
-        http::{HeaderMap, Uri},
+        http::{HeaderMap, Uri, header::ACCEPT},
         response::{IntoResponse, Redirect},
     },
 };
 
 use crate::templates::{
-    ErrorPageKind, SpaTemplate, is_known_spa_route, onboarding_completed, render_error_page,
-    render_spa_template, should_redirect_from_onboarding, should_redirect_to_onboarding,
+    SpaTemplate, is_known_spa_route, onboarding_completed, render_spa_template,
+    should_redirect_from_onboarding, should_redirect_to_onboarding,
 };
 
 pub async fn spa_fallback(
@@ -27,6 +28,9 @@ pub async fn spa_fallback(
     }
 
     if is_non_page_path(path) {
+        if may_be_typed(path) && accepts_page(&headers) {
+            return OutsidePage::NotFound.respond(&headers).into_response();
+        }
         return (axum::http::StatusCode::NOT_FOUND, "not found").into_response();
     }
 
@@ -36,15 +40,10 @@ pub async fn spa_fallback(
     }
 
     if !is_known_spa_route(path) {
-        return render_error_page(
-            axum::http::StatusCode::NOT_FOUND,
-            ErrorPageKind::NotFound,
-            Some(path),
-        );
+        return OutsidePage::NotFound.respond(&headers).into_response();
     }
 
-    let origin = crate::share::request_origin(&headers, state.gateway.tls_active);
-    let response = render_spa_template(&state.gateway, SpaTemplate::Index, origin.as_deref()).await;
+    let response = render_spa_template(&state.gateway, SpaTemplate::Index, &headers).await;
     let elapsed = spa_start.elapsed().as_millis();
     if elapsed > 1000 {
         tracing::warn!(path, elapsed_ms = elapsed, "spa_fallback: SLOW response");
@@ -52,7 +51,10 @@ pub async fn spa_fallback(
     response
 }
 
-pub async fn onboarding_handler(State(state): State<AppState>) -> impl IntoResponse {
+pub async fn onboarding_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
     let onboarded = onboarding_completed(&state.gateway).await;
     let auth_setup_pending = state
         .gateway
@@ -64,14 +66,25 @@ pub async fn onboarding_handler(State(state): State<AppState>) -> impl IntoRespo
         return Redirect::to("/").into_response();
     }
 
-    render_spa_template(&state.gateway, SpaTemplate::Onboarding, None).await
+    render_spa_template(&state.gateway, SpaTemplate::Onboarding, &headers).await
 }
 
-pub async fn login_handler_page(State(state): State<AppState>) -> impl IntoResponse {
-    render_spa_template(&state.gateway, SpaTemplate::Login, None).await
+pub async fn login_handler_page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    render_spa_template(&state.gateway, SpaTemplate::Login, &headers).await
 }
 
-pub async fn setup_required_handler(State(state): State<AppState>) -> impl IntoResponse {
+/// Offline fallback page: the service worker stores it and shows it when a page cannot be loaded.
+pub async fn offline_handler(headers: HeaderMap) -> impl IntoResponse {
+    OutsidePage::Offline.respond(&headers)
+}
+
+pub async fn setup_required_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
     // If auth is already configured, redirect so stale bookmarks don't show
     // a misleading "Authentication Not Configured" page.
     if let Some(ref store) = state.gateway.credential_store
@@ -79,9 +92,7 @@ pub async fn setup_required_handler(State(state): State<AppState>) -> impl IntoR
     {
         return Redirect::to("/login").into_response();
     }
-    render_spa_template(&state.gateway, SpaTemplate::SetupRequired, None)
-        .await
-        .into_response()
+    OutsidePage::SetupRequired.respond(&headers).into_response()
 }
 
 fn canonical_standalone_path(path: &str) -> Option<&'static str> {
@@ -94,13 +105,23 @@ fn canonical_standalone_path(path: &str) -> Option<&'static str> {
     }
 }
 
-fn is_non_page_path(path: &str) -> bool {
-    path.starts_with("/assets/")
+/// False for the addresses only scripts ask for.
+fn may_be_typed(path: &str) -> bool {
+    !(path.starts_with("/assets/")
         || path.starts_with("/api/")
         || path == "/ws"
-        || path.starts_with("/ws/")
-        || path.starts_with("/auth/")
-        || path.contains('.')
+        || path.starts_with("/ws/"))
+}
+
+fn accepts_page(headers: &HeaderMap) -> bool {
+    headers
+        .get(ACCEPT)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|accept| accept.contains("text/html"))
+}
+
+fn is_non_page_path(path: &str) -> bool {
+    !may_be_typed(path) || path.starts_with("/auth/") || path.contains('.')
 }
 
 #[cfg(test)]
@@ -133,5 +154,24 @@ mod tests {
         assert!(!is_non_page_path("/ws-hook"));
         assert!(!is_non_page_path("/does-not-exist"));
         assert!(!is_non_page_path("/settings/profile"));
+    }
+
+    #[test]
+    fn a_browser_gets_a_page_for_a_mistyped_file_but_not_for_the_api() {
+        assert!(may_be_typed("/index.htm"));
+        assert!(may_be_typed("/auth/unknown"));
+        assert!(!may_be_typed("/api/unknown"));
+        assert!(!may_be_typed("/assets/missing.js"));
+        assert!(!may_be_typed("/ws"));
+
+        let mut headers = HeaderMap::new();
+        assert!(!accepts_page(&headers));
+        headers.insert(ACCEPT, axum::http::HeaderValue::from_static("image/*"));
+        assert!(!accepts_page(&headers));
+        headers.insert(
+            ACCEPT,
+            axum::http::HeaderValue::from_static("text/html,application/xhtml+xml,*/*;q=0.8"),
+        );
+        assert!(accepts_page(&headers));
     }
 }

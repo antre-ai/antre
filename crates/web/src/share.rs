@@ -1,6 +1,7 @@
 //! Share page and social image handlers.
 
 use {
+    antre_common::outside_page::OutsidePage,
     antre_httpd::AppState,
     axum::{
         extract::{Path, Query, State},
@@ -67,8 +68,10 @@ pub async fn share_page_handler(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
 ) -> axum::response::Response {
+    let not_found = || OutsidePage::ShareNotFound.respond(&headers).into_response();
+
     let Some(parsed_share_id) = parse_share_id(&share_id) else {
-        return not_found_share_response();
+        return not_found();
     };
     let share_id = parsed_share_id.to_string();
 
@@ -80,15 +83,15 @@ pub async fn share_page_handler(
     }
 
     let Some(ref share_store) = state.gateway.services.session_share_store else {
-        return not_found_share_response();
+        return not_found();
     };
 
     let share = match share_store.get_active_by_id(&share_id).await {
         Ok(Some(share)) => share,
-        Ok(None) => return not_found_share_response(),
+        Ok(None) => return not_found(),
         Err(e) => {
             warn!(share_id, error = %e, "failed to load shared session");
-            return not_found_share_response();
+            return not_found();
         },
     };
 
@@ -104,7 +107,7 @@ pub async fn share_page_handler(
     if share.visibility == antre_gateway::share_store::ShareVisibility::Private
         && !(cookie_access_granted || query_access_granted)
     {
-        return not_found_share_response();
+        return not_found();
     }
 
     if share.visibility == antre_gateway::share_store::ShareVisibility::Private
@@ -112,7 +115,7 @@ pub async fn share_page_handler(
         && !cookie_access_granted
     {
         let Some(access_key) = query.k else {
-            return not_found_share_response();
+            return not_found();
         };
         let mut cookie = Cookie::new(cookie_name, access_key);
         cookie.set_http_only(true);
@@ -136,7 +139,7 @@ pub async fn share_page_handler(
             Ok(snapshot) => snapshot,
             Err(e) => {
                 warn!(share_id, error = %e, "failed to parse session share snapshot");
-                return not_found_share_response();
+                return not_found();
             },
         };
 
@@ -162,7 +165,7 @@ pub async fn share_page_handler(
         Ok(html) => html,
         Err(e) => {
             warn!(share_id, error = %e, "failed to render share template");
-            return (StatusCode::INTERNAL_SERVER_ERROR, "failed to render share").into_response();
+            return OutsidePage::ServerError.respond(&headers).into_response();
         },
     };
 

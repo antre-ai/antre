@@ -2,6 +2,7 @@ import type { VNode } from "preact";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { APP_NAME } from "./branding";
+import { Notice } from "./components/ui/Notice";
 import { mountHosts } from "./hosts";
 import { init as initI18n, t } from "./i18n";
 import { type DeviceView, guessDevice, parseDeviceKind } from "./pairing/api";
@@ -52,13 +53,7 @@ const i18nReady = initI18n().catch((err: unknown) => {
 });
 
 const gonData = (window as unknown as { __ANTRE__?: Record<string, unknown> }).__ANTRE__ || {};
-showVaultBanner((gonData.vault_status as VaultStatus) || null);
-
-function showVaultBanner(status: VaultStatus | null): void {
-	const el = document.getElementById("vaultBanner");
-	if (!el) return;
-	el.style.display = status === "sealed" ? "" : "none";
-}
+const vaultLocked = (gonData.vault_status as VaultStatus) === "sealed";
 
 // ── Pairing link parameters ──────────────────────────────────
 
@@ -196,6 +191,11 @@ function renderLoginCard({
 		<div className="auth-card">
 			<h1 className="auth-title">{APP_NAME}</h1>
 			<p className="auth-subtitle">{t("login:signInToContinue")}</p>
+			{vaultLocked ? (
+				<Notice tone="info" className="mb-4">
+					{t("login:vaultLocked")}
+				</Notice>
+			) : null}
 			{showPassword ? (
 				<form onSubmit={onPasswordLogin} className="flex flex-col gap-3">
 					<div>

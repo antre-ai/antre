@@ -258,6 +258,20 @@ or a code block.
   ground only needs a line in the block at the end of `ui.css`.
 - Motion stops with `prefers-reduced-motion`. The components do it already.
 
+## Pages outside the application
+
+Unknown address, server error, first-time setup, offline, end of an external
+sign-in and missing share are one card, written by `OutsidePage` in
+`crates/common/src/outside_page`. It carries its own style, script and logo, so
+it also works offline and on the small server that waits for a sign-in, and
+`respond` gives the security policy that goes with them.
+
+- A new page is a variant of `OutsidePage`, with its texts in `texts/`, in the
+  four languages. It has one action at most.
+- `npm run build:theme` writes the tokens that `page.css` uses in `tokens.css`.
+- The page has the language of the request, and takes the one the application
+  stored in the browser when there is one.
+
 ## Code that builds DOM by hand
 
 `renderInto` puts a component in a node and lets the caller update it:

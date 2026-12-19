@@ -1,4 +1,5 @@
 const { expect, test } = require("../base-test");
+const { expectReadableControls } = require("../contrast");
 const { expectPageContentMounted, watchPageErrors } = require("../helpers");
 
 /**
@@ -646,8 +647,17 @@ test.describe("Login page", () => {
 		});
 
 		await page.goto("/login");
-		await expect(page.locator("#vaultBanner")).toBeVisible();
-		await expect(page.locator("#vaultBanner")).toContainText("Your encryption vault is locked.");
+		const card = page.locator("#loginRoot");
+		await expect(
+			card.getByText("Your encryption vault is locked. Sign in to unlock it.", { exact: true }),
+		).toBeVisible();
+
+		await page.evaluate(() => localStorage.setItem("antre-locale", "fr"));
+		await page.reload();
+		await expect(
+			card.getByText("Votre coffre chiffré est verrouillé. Connectez-vous pour le déverrouiller.", { exact: true }),
+		).toBeVisible();
+		await expectReadableControls(page, "login with a locked vault", "#loginRoot .an-banner *");
 		expect(pageErrors).toEqual([]);
 	});
 

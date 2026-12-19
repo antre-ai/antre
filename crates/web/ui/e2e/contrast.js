@@ -8,7 +8,10 @@ async function useTheme(page, theme) {
 	await page.addInitScript((mode) => localStorage.setItem("antre-theme", mode), theme);
 }
 
-function auditControls() {
+const CONTROLS =
+	"button, a[href], [role=button], [role=tab], [role=menuitem], input[type=submit], input[type=button], [role=status], [role=alert]";
+
+function auditControls(selector) {
 	const parse = (value) => {
 		const match = value.match(/rgba?\(([^)]+)\)/);
 		if (!match) return null;
@@ -80,10 +83,7 @@ function auditControls() {
 	};
 
 	const failures = [];
-	const controls = document.querySelectorAll(
-		"button, a[href], [role=button], [role=tab], [role=menuitem], input[type=submit], input[type=button], [role=status], [role=alert]",
-	);
-	for (const control of controls) {
+	for (const control of document.querySelectorAll(selector)) {
 		if (control.matches(":disabled, [aria-disabled=true]") || !visible(control)) continue;
 		const label = (control.innerText || control.value || "").trim().replace(/\s+/g, " ").slice(0, 40);
 		const where = `${control.tagName.toLowerCase()}.${String(control.className).trim().split(/\s+/).join(".")} "${label}"`;
@@ -107,8 +107,11 @@ function auditControls() {
 	return Array.from(new Set(failures));
 }
 
-/** Fail with every visible control whose text is unreadable or that is an underlined button. */
-async function expectReadableControls(page, label) {
+/**
+ * Fail with every visible control whose text is unreadable or that is an underlined button.
+ * `selector` audits something else than the controls, such as all the text of a page.
+ */
+async function expectReadableControls(page, label, selector = CONTROLS) {
 	// Fade-ins would otherwise hide freshly rendered controls from the audit.
 	await page.evaluate(() =>
 		Promise.all(
@@ -118,7 +121,7 @@ async function expectReadableControls(page, label) {
 				.map((animation) => animation.finished.catch(() => undefined)),
 		),
 	);
-	const failures = await page.evaluate(auditControls);
+	const failures = await page.evaluate(auditControls, selector);
 	expect.soft(failures, `${label}:\n${failures.join("\n")}`).toEqual([]);
 }
 

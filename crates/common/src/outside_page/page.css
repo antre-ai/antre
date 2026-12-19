@@ -1,0 +1,48 @@
+/* Inlined in the outside pages. build-theme.mjs writes the tokens it uses in tokens.css. */
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--ground); color: var(--ink); font: 400 15px/23px var(--font-text); -webkit-text-size-adjust: 100%; }
+body {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+}
+/* Auto margins centre the card, and let a tall one scroll from its top. */
+.card {
+  width: 100%;
+  max-width: 400px;
+  margin: auto;
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-l);
+  background: var(--raised);
+  box-shadow: var(--elev-3);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.mark { display: block; width: 40px; height: 40px; margin: 0 auto var(--space-4); color: var(--ink-strong); }
+.mark circle { fill: var(--lantern); }
+h1 { margin: 0 0 var(--space-3); color: var(--ink-strong); font: 600 22px/28px var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
+p { margin: 0 0 var(--space-3); text-wrap: pretty; }
+code { padding: 2px 6px; border-radius: var(--corner-xs); background: var(--code-bg); color: var(--code-ink); font: 400 13px/20px var(--font-code); }
+.action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-l);
+  margin-top: var(--space-6);
+  padding: 3px var(--space-5);
+  border-radius: var(--corner-m);
+  background: var(--lake);
+  color: var(--on-lake);
+  font: 500 15px/20px var(--font-display);
+  text-decoration: none;
+}
+.action:focus-visible { outline: 2px solid var(--lake); outline-offset: 2px; }
+@media (hover: hover) {
+  .action:hover { background: var(--lake-hover); }
+}
+.note, .status { color: var(--ink-muted); font-size: 13px; line-height: 19px; }
+.note { margin: var(--space-6) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.status { min-height: 19px; margin: var(--space-4) 0 0; }

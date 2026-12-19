@@ -5,8 +5,10 @@ version.workspace = true
 
 [dependencies]
 antre-metrics = { optional = true, workspace = true }
+askama        = { workspace = true }
 async-trait   = { workspace = true }
 futures       = { workspace = true }
+http          = { workspace = true }
 ipnet         = { workspace = true }
 process-wrap  = { optional = true, workspace = true }
 reqwest       = { workspace = true }

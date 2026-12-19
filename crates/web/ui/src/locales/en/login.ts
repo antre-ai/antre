@@ -2,6 +2,7 @@
 
 export default {
 	signInToContinue: "Sign in to continue",
+	vaultLocked: "Your encryption vault is locked. Sign in to unlock it.",
 	password: "Password",
 	enterPassword: "Enter password",
 	signIn: "Sign in",

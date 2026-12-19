@@ -678,8 +678,10 @@ name = "antre-common"
 version = "0.1.0"
 dependencies = [
  "antre-metrics",
+ "askama",
  "async-trait",
  "futures",
+ "http 1.5.0",
  "ipnet",
  "process-wrap",
  "reqwest 0.13.5",
@@ -2273,6 +2275,7 @@ dependencies = [
  "antre-auth",
  "antre-browser",
  "antre-channels",
+ "antre-common",
  "antre-config",
  "antre-cron",
  "antre-devices",

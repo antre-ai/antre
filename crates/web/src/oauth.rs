@@ -3,31 +3,43 @@
 use std::collections::HashMap;
 
 use {
+    antre_common::outside_page::{OutsidePage, PageServer, SignInFailure},
     antre_httpd::AppState,
     axum::{
         extract::{Query, State},
-        http::StatusCode,
-        response::{Html, IntoResponse},
+        http::HeaderMap,
+        response::IntoResponse,
     },
 };
+
+/// The code and state that the service sent back with the browser.
+fn read_callback(params: &HashMap<String, String>) -> Result<(&str, &str), SignInFailure> {
+    if params.contains_key("error") {
+        return Err(SignInFailure::Refused);
+    }
+    match (params.get("code"), params.get("state")) {
+        (Some(code), Some(state)) => Ok((code, state)),
+        _ => Err(SignInFailure::Incomplete),
+    }
+}
 
 pub async fn oauth_callback_handler(
     State(state): State<AppState>,
     Query(params): Query<HashMap<String, String>>,
+    headers: HeaderMap,
 ) -> impl IntoResponse {
-    let Some(code) = params.get("code") else {
-        return (
-            StatusCode::BAD_REQUEST,
-            Html("<h1>Authentication failed</h1><p>Missing authorization code.</p>".to_string()),
-        )
-            .into_response();
-    };
-    let Some(oauth_state) = params.get("state") else {
-        return (
-            StatusCode::BAD_REQUEST,
-            Html("<h1>Authentication failed</h1><p>Missing OAuth state.</p>".to_string()),
-        )
-            .into_response();
+    let failed = |failure| OutsidePage::SignInFailed(failure, PageServer::Antre).respond(&headers);
+
+    let (code, oauth_state) = match read_callback(&params) {
+        Ok(answer) => answer,
+        Err(failure) => {
+            tracing::warn!(
+                ?failure,
+                error = params.get("error").map(tracing::field::debug),
+                "OAuth callback without a code"
+            );
+            return failed(failure);
+        },
     };
 
     let completion_params = serde_json::json!({
@@ -62,22 +74,7 @@ pub async fn oauth_callback_handler(
     };
 
     match completion {
-        Ok(_) => {
-            let nonce = uuid::Uuid::new_v4().to_string();
-            let html = format!(
-                "<h1>Authentication successful!</h1><p>You can close this window.</p>\
-                 <script nonce=\"{nonce}\">window.close();</script>"
-            );
-            let csp = format!(
-                "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'"
-            );
-            let mut resp = Html(html).into_response();
-            if let Ok(val) = csp.parse() {
-                resp.headers_mut()
-                    .insert(axum::http::header::CONTENT_SECURITY_POLICY, val);
-            }
-            resp
-        },
+        Ok(_) => OutsidePage::SignedIn(PageServer::Antre).respond(&headers),
         Err((provider_error, mcp_error, channel_error)) => {
             tracing::warn!(
                 provider_error = %provider_error,
@@ -85,14 +82,44 @@ pub async fn oauth_callback_handler(
                 channel_error = %channel_error,
                 "OAuth callback completion failed"
             );
-            (
-                StatusCode::BAD_REQUEST,
-                Html(
-                    "<h1>Authentication failed</h1><p>Could not complete OAuth flow.</p>"
-                        .to_string(),
-                ),
-            )
-                .into_response()
+            failed(SignInFailure::NotFinished)
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn params(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn reads_the_code_and_the_state() {
+        assert_eq!(
+            read_callback(&params(&[("code", "c"), ("state", "s")])),
+            Ok(("c", "s"))
+        );
+    }
+
+    #[test]
+    fn tells_a_refusal_from_an_incomplete_answer() {
+        for refused in [
+            params(&[("error", "access_denied"), ("state", "s")]),
+            params(&[("error", "access_denied"), ("code", "c"), ("state", "s")]),
+        ] {
+            assert_eq!(read_callback(&refused), Err(SignInFailure::Refused));
+        }
+        for incomplete in [
+            params(&[]),
+            params(&[("code", "c")]),
+            params(&[("state", "s")]),
+        ] {
+            assert_eq!(read_callback(&incomplete), Err(SignInFailure::Incomplete));
+        }
     }
 }

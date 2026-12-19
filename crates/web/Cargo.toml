@@ -8,6 +8,7 @@ version.workspace    = true
 antre-auth     = { workspace = true }
 antre-browser  = { workspace = true }
 antre-channels = { workspace = true }
+antre-common   = { workspace = true }
 antre-config   = { workspace = true }
 antre-cron     = { workspace = true }
 antre-devices  = { optional = true, workspace = true }

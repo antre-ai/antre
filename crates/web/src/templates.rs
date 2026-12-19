@@ -3,10 +3,11 @@
 use std::{collections::HashSet, path::Path};
 
 use {
+    antre_common::outside_page::OutsidePage,
     antre_gateway::state::GatewayState,
     askama::Template,
     axum::{
-        http::StatusCode,
+        http::HeaderMap,
         response::{Html, IntoResponse},
     },
     tracing::warn,
@@ -697,18 +698,11 @@ pub(crate) const SHARE_IMAGE_PATH: &str = "/assets/icons/og-social.png";
 
 // Shiki is now bundled by Vite — no CDN URL needed.
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) enum SpaTemplate {
     Index,
     Login,
     Onboarding,
-    SetupRequired,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) enum ErrorPageKind {
-    NotFound,
-    InternalServerError,
 }
 
 pub(crate) struct ShareMeta {
@@ -756,22 +750,6 @@ struct OnboardingHtmlTemplate<'a> {
     nonce: &'a str,
     page_title: &'a str,
     gon_json: &'a str,
-}
-
-#[derive(Template)]
-#[template(path = "setup-required.html", escape = "html")]
-struct SetupRequiredHtmlTemplate<'a> {
-    asset_prefix: &'a str,
-}
-
-#[derive(Template)]
-#[template(path = "error.html", escape = "html")]
-struct ErrorHtmlTemplate<'a> {
-    asset_prefix: &'a str,
-    nonce: &'a str,
-    page_title: &'a str,
-    eyebrow: &'a str,
-    message: &'a str,
 }
 
 #[derive(serde::Deserialize)]
@@ -905,61 +883,10 @@ pub(crate) fn is_known_spa_route(path: &str) -> bool {
         || matches_exact_or_nested(path, SPA_ROUTES.monitoring)
 }
 
-pub(crate) fn render_error_page(
-    status: StatusCode,
-    kind: ErrorPageKind,
-    _requested_path: Option<&str>,
-) -> axum::response::Response {
-    let asset_prefix = build_asset_prefix();
-    let nonce = build_nonce();
-    let (page_title, eyebrow, message) = match kind {
-        ErrorPageKind::NotFound => ("Page not found", "404", "This page could not be found."),
-        ErrorPageKind::InternalServerError => (
-            "Internal server error",
-            "500",
-            "Antre hit an internal error while building this page.",
-        ),
-    };
-
-    let template = ErrorHtmlTemplate {
-        asset_prefix: &asset_prefix,
-        nonce: &nonce,
-        page_title,
-        eyebrow,
-        message,
-    };
-
-    let body = match template.render() {
-        Ok(html) => html,
-        Err(error) => {
-            warn!(%error, ?status, "failed to render error template");
-            format!(
-                "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{status} {page_title}</title></head><body><h1>{eyebrow}</h1><p>{message}</p><p><a href=\"/\">Go home</a></p></body></html>",
-            )
-        },
-    };
-
-    let csp = format!(
-        "default-src 'self'; \
-         script-src 'self' 'nonce-{nonce}'; \
-         style-src 'self' 'unsafe-inline'; \
-         img-src 'self' data:; \
-         font-src 'self'; \
-         frame-ancestors 'none'; \
-         form-action 'self'; \
-         base-uri 'self'; \
-         object-src 'none'",
-    );
-
-    let mut response = (status, Html(body)).into_response();
-    insert_standard_headers(&mut response, &csp);
-    response
-}
-
 pub(crate) async fn render_spa_template(
     gateway: &GatewayState,
     template: SpaTemplate,
-    request_origin: Option<&str>,
+    request: &HeaderMap,
 ) -> axum::response::Response {
     let build_ts = if is_dev_assets() {
         "dev".to_owned()
@@ -976,20 +903,16 @@ pub(crate) async fn render_spa_template(
             Ok(gon) => gon,
             Err(_) => {
                 tracing::error!("build_gon_data timed out after 10s — possible deadlock");
-                return render_error_page(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    ErrorPageKind::InternalServerError,
-                    None,
-                );
+                return OutsidePage::ServerError.respond(request).into_response();
             },
         };
+    let gon_json = script_safe_json(&gon);
 
-    let body = match template {
+    let rendered = match template {
         SpaTemplate::Index => {
             let share_meta = build_share_meta(&gon.identity);
-            let share_image_url = share_image_url(request_origin);
-            let gon_json = script_safe_json(&gon);
-            let template = IndexHtmlTemplate {
+            let origin = crate::share::request_origin(request, gateway.tls_active);
+            IndexHtmlTemplate {
                 instance_name: instance_name(&gateway.hostname),
                 build_ts: &build_ts,
                 asset_prefix: &asset_prefix,
@@ -998,79 +921,34 @@ pub(crate) async fn render_spa_template(
                 share_title: &share_meta.title,
                 share_description: &share_meta.description,
                 share_site_name: &share_meta.site_name,
-                share_image_url: &share_image_url,
+                share_image_url: &share_image_url(origin.as_deref()),
                 share_image_alt: &share_meta.image_alt,
                 routes: &SPA_ROUTES,
-            };
-            match template.render() {
-                Ok(html) => html,
-                Err(e) => {
-                    warn!(error = %e, "failed to render index template");
-                    return render_error_page(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        ErrorPageKind::InternalServerError,
-                        None,
-                    );
-                },
             }
+            .render()
         },
-        SpaTemplate::Login => {
-            let gon_json = script_safe_json(&gon);
-            let template = LoginHtmlTemplate {
-                build_ts: &build_ts,
-                asset_prefix: &asset_prefix,
-                nonce: &nonce,
-                page_title: APP_NAME,
-                gon_json: &gon_json,
-            };
-            match template.render() {
-                Ok(html) => html,
-                Err(e) => {
-                    warn!(error = %e, "failed to render login template");
-                    return render_error_page(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        ErrorPageKind::InternalServerError,
-                        None,
-                    );
-                },
-            }
-        },
-        SpaTemplate::Onboarding => {
-            let gon_json = script_safe_json(&gon);
-            let template = OnboardingHtmlTemplate {
-                build_ts: &build_ts,
-                asset_prefix: &asset_prefix,
-                nonce: &nonce,
-                page_title: APP_NAME,
-                gon_json: &gon_json,
-            };
-            match template.render() {
-                Ok(html) => html,
-                Err(e) => {
-                    warn!(error = %e, "failed to render onboarding template");
-                    return render_error_page(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        ErrorPageKind::InternalServerError,
-                        None,
-                    );
-                },
-            }
-        },
-        SpaTemplate::SetupRequired => {
-            let template = SetupRequiredHtmlTemplate {
-                asset_prefix: &asset_prefix,
-            };
-            match template.render() {
-                Ok(html) => html,
-                Err(e) => {
-                    warn!(error = %e, "failed to render setup-required template");
-                    return render_error_page(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        ErrorPageKind::InternalServerError,
-                        None,
-                    );
-                },
-            }
+        SpaTemplate::Login => LoginHtmlTemplate {
+            build_ts: &build_ts,
+            asset_prefix: &asset_prefix,
+            nonce: &nonce,
+            page_title: APP_NAME,
+            gon_json: &gon_json,
+        }
+        .render(),
+        SpaTemplate::Onboarding => OnboardingHtmlTemplate {
+            build_ts: &build_ts,
+            asset_prefix: &asset_prefix,
+            nonce: &nonce,
+            page_title: APP_NAME,
+            gon_json: &gon_json,
+        }
+        .render(),
+    };
+    let body = match rendered {
+        Ok(html) => html,
+        Err(error) => {
+            warn!(%error, ?template, "failed to render page template");
+            return OutsidePage::ServerError.respond(request).into_response();
         },
     };
 
@@ -1231,34 +1109,6 @@ mod tests {
         assert!(is_known_spa_route("/skills/"));
         assert!(!is_known_spa_route("/definitely-not-a-route"));
         assert!(!is_known_spa_route("/api/skills"));
-    }
-
-    #[test]
-    fn setup_required_template_renders_html() {
-        let template = SetupRequiredHtmlTemplate {
-            asset_prefix: "/assets/v/test123/",
-        };
-        let html = template.render().unwrap();
-        assert!(
-            html.contains("<!DOCTYPE html>"),
-            "should produce a full HTML document"
-        );
-        assert!(
-            html.contains("First-time setup"),
-            "should contain the new setup heading"
-        );
-        assert!(
-            html.contains("setup code"),
-            "should mention the one-time setup code"
-        );
-        assert!(
-            html.contains("href=\"/onboarding\""),
-            "should link to the onboarding wizard"
-        );
-        assert!(
-            html.contains("/assets/v/test123/"),
-            "should interpolate the asset prefix"
-        );
     }
 
     #[test]

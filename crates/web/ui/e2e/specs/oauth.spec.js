@@ -269,7 +269,8 @@ test.describe("OAuth provider connection", () => {
 
 		// The gateway should return a 400 error
 		expect(response.status()).toBe(400);
-		await expect(page.getByText("Authentication failed")).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Sign-in failed", exact: true })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Back to Antre", exact: true })).toBeVisible();
 
 		// Allow the expected page error (no JS error from our code, just the error page)
 		// pageErrors may be empty since the error page is a simple HTML page
@@ -338,7 +339,7 @@ test.describe("OAuth provider connection", () => {
 		// Use a generous timeout: the popup navigates through mock /authorize → 302 →
 		// gateway /auth/callback, and the gateway makes a server-side token exchange
 		// request before returning the error page.
-		await expect(popup.getByText("Authentication failed")).toBeVisible({ timeout: 15_000 });
+		await expect(popup.getByRole("heading", { name: "Sign-in failed", exact: true })).toBeVisible({ timeout: 15_000 });
 
 		// The main page should still show the connect button after timeout/failure
 		// (poll will time out since tokens were never stored)
@@ -357,13 +358,13 @@ test.describe("OAuth provider connection", () => {
 		// Navigate to callback with no code parameter
 		var response = await page.goto("/auth/callback?state=some-state");
 		expect(response.status()).toBe(400);
-		await expect(page.getByText("Missing authorization code")).toBeVisible();
+		await expect(page.getByText("The answer of the other service is incomplete.", { exact: true })).toBeVisible();
 	});
 
 	test("missing callback state returns 400", async ({ page }) => {
 		// Navigate to callback with no state parameter
 		var response = await page.goto("/auth/callback?code=some-code");
 		expect(response.status()).toBe(400);
-		await expect(page.getByText("Missing OAuth state")).toBeVisible();
+		await expect(page.getByText("The answer of the other service is incomplete.", { exact: true })).toBeVisible();
 	});
 });

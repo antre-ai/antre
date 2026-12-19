@@ -89,7 +89,8 @@ where
             header::HeaderName::from_static("x-frame-options"),
             HeaderValue::from_static("sameorigin"),
         ))
-        .layer(SetResponseHeaderLayer::overriding(
+        // A page whose address holds a secret sends a stricter policy of its own.
+        .layer(SetResponseHeaderLayer::if_not_present(
             header::HeaderName::from_static("referrer-policy"),
             HeaderValue::from_static("strict-origin-when-cross-origin"),
         ))
@@ -164,11 +165,43 @@ mod tests {
         super::*,
         axum::{
             body::{Body, Bytes},
-            http::{Request, StatusCode},
-            routing::post,
+            http::{Request, StatusCode, header},
+            routing::{get, post},
         },
         tower::ServiceExt,
     };
+
+    #[tokio::test]
+    async fn answer_keeps_its_own_referrer_policy() {
+        let app = apply_middleware_stack(
+            Router::new()
+                .route("/ordinary", get(|| async { "ok" }))
+                .route(
+                    "/secret-address",
+                    get(|| async { ([(header::REFERRER_POLICY, "no-referrer")], "ok") }),
+                ),
+            CorsLayer::new(),
+            false,
+        );
+
+        for (path, policy) in [
+            ("/ordinary", "strict-origin-when-cross-origin"),
+            ("/secret-address", "no-referrer"),
+        ] {
+            let response = app
+                .clone()
+                .oneshot(Request::get(path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            let policies: Vec<_> = response
+                .headers()
+                .get_all(header::REFERRER_POLICY)
+                .iter()
+                .collect();
+            assert_eq!(policies, [policy], "{path}");
+            assert_eq!(response.headers()["x-content-type-options"], "nosniff");
+        }
+    }
 
     #[tokio::test]
     async fn ordinary_limit_rejects_oversize_and_route_override_accepts_it() {

@@ -2,6 +2,7 @@
 
 export default {
 	signInToContinue: "Connectez-vous pour continuer",
+	vaultLocked: "Votre coffre chiffré est verrouillé. Connectez-vous pour le déverrouiller.",
 	password: "Mot de passe",
 	enterPassword: "Saisissez le mot de passe",
 	signIn: "Se connecter",
