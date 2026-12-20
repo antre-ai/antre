@@ -38,12 +38,15 @@ const PAIRING: &str = "operator.pairing";
 
 #[path = "rest_scopes/cross_site.rs"]
 mod cross_site;
+#[path = "rest_scopes/rpc.rs"]
+mod rpc;
 
 type Credential = (&'static str, String);
 
 struct Server {
     addr: SocketAddr,
     store: Arc<CredentialStore>,
+    state: Arc<GatewayState>,
     client: reqwest::Client,
     _dir: tempfile::TempDir,
 }
@@ -106,9 +109,9 @@ impl Server {
         );
         let methods = Arc::new(MethodRegistry::new());
         #[cfg(feature = "push-notifications")]
-        let (router, app_state) = build_gateway_base(state, methods, None, None);
+        let (router, app_state) = build_gateway_base(Arc::clone(&state), methods, None, None);
         #[cfg(not(feature = "push-notifications"))]
-        let (router, app_state) = build_gateway_base(state, methods, None);
+        let (router, app_state) = build_gateway_base(Arc::clone(&state), methods, None);
         let router = change(router.merge(antre_web::web_routes()));
         let app = finalize_gateway_app(router, app_state, false);
 
@@ -125,6 +128,7 @@ impl Server {
         Self {
             addr,
             store,
+            state,
             client: reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
                 .build()

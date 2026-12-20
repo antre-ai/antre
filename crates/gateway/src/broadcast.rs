@@ -266,6 +266,29 @@ mod tests {
 }
 
 #[cfg(test)]
+mod event_scope_tests {
+    use super::{event_scope, scopes};
+
+    #[test]
+    fn approvals_and_pairings_need_their_own_scope() {
+        for event in ["exec.approval.requested", "exec.approval.resolved"] {
+            assert_eq!(event_scope(event), Some(scopes::APPROVALS), "{event}");
+        }
+        for event in [
+            "device.pair.requested",
+            "device.pair.resolved",
+            "node.pair.requested",
+            "node.pair.resolved",
+        ] {
+            assert_eq!(event_scope(event), Some(scopes::PAIRING), "{event}");
+        }
+        for event in ["session", "chat", "tick", "presence"] {
+            assert_eq!(event_scope(event), None, "{event}");
+        }
+    }
+}
+
+#[cfg(test)]
 mod broadcaster_tests {
     use super::Broadcaster;
 
