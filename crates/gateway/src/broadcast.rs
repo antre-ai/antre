@@ -46,7 +46,10 @@ impl Broadcaster {
 #[must_use]
 fn event_scope(event: &str) -> Option<&'static str> {
     match event {
-        "exec.approval.requested" | "exec.approval.resolved" => Some(scopes::APPROVALS),
+        "exec.approval.requested"
+        | "exec.approval.resolved"
+        | "mcp.elicitation.requested"
+        | "mcp.elicitation.resolved" => Some(scopes::APPROVALS),
         "device.pair.requested"
         | "device.pair.resolved"
         | "node.pair.requested"
@@ -271,7 +274,12 @@ mod event_scope_tests {
 
     #[test]
     fn approvals_and_pairings_need_their_own_scope() {
-        for event in ["exec.approval.requested", "exec.approval.resolved"] {
+        for event in [
+            "exec.approval.requested",
+            "exec.approval.resolved",
+            "mcp.elicitation.requested",
+            "mcp.elicitation.resolved",
+        ] {
             assert_eq!(event_scope(event), Some(scopes::APPROVALS), "{event}");
         }
         for event in [

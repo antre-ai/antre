@@ -59,9 +59,13 @@ impl Server {
             .unwrap()
     }
 
-    /// A WebSocket past its handshake, authenticated by the header.
     async fn socket(&self, credential: &Credential) -> Socket {
-        let mut request = format!("ws://{}/ws/chat", self.addr)
+        self.socket_at("/ws/chat", credential).await
+    }
+
+    /// A WebSocket past its handshake, authenticated by the header.
+    async fn socket_at(&self, path: &str, credential: &Credential) -> Socket {
+        let mut request = format!("ws://{}{path}", self.addr)
             .into_client_request()
             .unwrap();
         request
@@ -186,4 +190,45 @@ async fn a_key_receives_only_the_events_of_its_scopes() {
         next(next_event_among(&mut pairer, &watched).await).as_deref(),
         Some("node.pair.requested")
     );
+}
+
+#[tokio::test]
+async fn only_a_key_that_answers_mcp_questions_receives_them() {
+    let server = Server::start().await;
+    let writer = server.key(&[READ, WRITE]).await;
+    let mut writers = [
+        server.socket_at("/ws", &writer).await,
+        server.socket_at("/ws/chat", &writer).await,
+    ];
+    let mut approver = server.socket(&server.key(&[READ, APPROVALS]).await).await;
+
+    for (event, payload) in [
+        (
+            "mcp.elicitation.requested",
+            json!({ "id": "q1", "message": "secret" }),
+        ),
+        ("mcp.elicitation.resolved", json!({ "id": "q1" })),
+        ("session", json!({ "kind": "patch" })),
+    ] {
+        broadcast(&server.state, event, payload, BroadcastOpts::default()).await;
+    }
+
+    let watched = [
+        "mcp.elicitation.requested",
+        "mcp.elicitation.resolved",
+        "session",
+    ];
+    let next = |frame: Value| frame["event"].as_str().map(ToString::to_string);
+    for socket in &mut writers {
+        assert_eq!(
+            next(next_event_among(socket, &watched).await).as_deref(),
+            Some("session")
+        );
+    }
+    for event in watched {
+        assert_eq!(
+            next(next_event_among(&mut approver, &watched).await).as_deref(),
+            Some(event)
+        );
+    }
 }

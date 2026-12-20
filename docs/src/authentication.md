@@ -172,10 +172,13 @@ Keep this for unattended clients. People connect a shell or a phone with
 | `operator.read` | View status, list jobs, read history |
 | `operator.write` | Send messages, create jobs, modify configuration |
 | `operator.admin` | All permissions (superset of all scopes) |
-| `operator.approvals` | Handle command approval requests |
+| `operator.approvals` | Handle command approval requests and the questions of MCP servers |
 | `operator.pairing` | Manage device/node pairing |
 
 The RPC methods and the REST routes check these scopes from the same table.
+Over a WebSocket, a key receives the `exec.approval.*` and `mcp.elicitation.*`
+events only with `operator.approvals`, and the `device.pair.*` and
+`node.pair.*` events only with `operator.pairing`.
 
 ### REST routes
 
