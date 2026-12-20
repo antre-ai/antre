@@ -79,6 +79,17 @@ pub fn compute_next_run(schedule: &CronSchedule, now_ms: u64) -> Result<Option<u
     }
 }
 
+/// Refuse a schedule that can never fire: a one-shot in the past, or one that
+/// [`compute_next_run`] cannot read.
+pub fn validate_schedule(schedule: &CronSchedule, now_ms: u64) -> Result<()> {
+    match schedule {
+        CronSchedule::At { at_ms } if *at_ms <= now_ms => {
+            Err(Error::message("the scheduled time is in the past"))
+        },
+        _ => compute_next_run(schedule, now_ms).map(|_| ()),
+    }
+}
+
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 #[cfg(test)]
 mod tests {
@@ -236,5 +247,61 @@ mod tests {
             tz: Some("Mars/Olympus".into()),
         };
         assert!(compute_next_run(&s, 1000).is_err());
+    }
+
+    #[test]
+    fn test_validate_schedule_rejects_past_one_shot() {
+        let s = CronSchedule::At { at_ms: 1000 };
+        assert!(validate_schedule(&s, 2000).is_err());
+        // The boundary (exactly now) is already too late to schedule.
+        assert!(validate_schedule(&s, 1000).is_err());
+    }
+
+    #[test]
+    fn test_validate_schedule_accepts_future_one_shot() {
+        let s = CronSchedule::At { at_ms: 5000 };
+        assert!(validate_schedule(&s, 1000).is_ok());
+    }
+
+    #[test]
+    fn test_validate_schedule_rejects_zero_interval() {
+        let s = CronSchedule::Every {
+            every_ms: 0,
+            anchor_ms: None,
+        };
+        assert!(validate_schedule(&s, 1000).is_err());
+    }
+
+    #[test]
+    fn test_validate_schedule_rejects_unreadable_cron() {
+        let s = CronSchedule::Cron {
+            expr: "not a cron".into(),
+            tz: None,
+        };
+        assert!(validate_schedule(&s, 1000).is_err());
+    }
+
+    #[test]
+    fn test_validate_schedule_accepts_valid_interval_and_cron() {
+        assert!(
+            validate_schedule(
+                &CronSchedule::Every {
+                    every_ms: 60_000,
+                    anchor_ms: None
+                },
+                1000
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_schedule(
+                &CronSchedule::Cron {
+                    expr: "*/5 * * * *".into(),
+                    tz: None
+                },
+                1000
+            )
+            .is_ok()
+        );
     }
 }

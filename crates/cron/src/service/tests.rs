@@ -458,45 +458,106 @@ async fn test_start_stop() {
     assert!(!status.running);
 }
 
-#[tokio::test]
-async fn test_one_shot_disabled_after_run() {
+fn one_shot(at_ms: u64) -> CronJobCreate {
+    CronJobCreate {
+        id: None,
+        name: "oneshot".into(),
+        schedule: CronSchedule::At { at_ms },
+        payload: CronPayload::AgentTurn {
+            message: "once".into(),
+            model: None,
+            account_id: None,
+            agent_id: None,
+            timeout_secs: None,
+            tool_controls: Default::default(),
+            deliver: false,
+            channel: None,
+            to: None,
+        },
+        session_target: SessionTarget::Isolated,
+        delete_after_run: false,
+        enabled: true,
+        system: false,
+        sandbox: CronSandboxConfig::default(),
+        wake_mode: CronWakeMode::default(),
+    }
+}
+
+/// A service with a one-shot that is due soon, run once its time has passed.
+async fn svc_with_past_one_shot() -> (Arc<CronService>, CronJob) {
     let store = Arc::new(InMemoryStore::new());
     let svc = make_svc(store, noop_system_event(), noop_agent_turn());
-
-    // Use a past at_ms so compute_next_run returns None after execution.
-    let job = svc
-        .add(CronJobCreate {
-            id: None,
-            name: "oneshot".into(),
-            schedule: CronSchedule::At { at_ms: 1000 }, // far past
-            payload: CronPayload::AgentTurn {
-                message: "once".into(),
-                model: None,
-                account_id: None,
-                agent_id: None,
-                timeout_secs: None,
-                tool_controls: Default::default(),
-                deliver: false,
-                channel: None,
-                to: None,
-            },
-            session_target: SessionTarget::Isolated,
-            delete_after_run: false,
-            enabled: true,
-            system: false,
-            sandbox: CronSandboxConfig::default(),
-            wake_mode: CronWakeMode::default(),
-        })
-        .await
-        .unwrap();
-
-    // next_run_at_ms is None because at_ms is in the past, but job is still enabled.
+    let job = svc.add(one_shot(now_ms() + 50)).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
     svc.run(&job.id, true).await.unwrap();
     tokio::time::sleep(Duration::from_millis(100)).await;
+    (svc, job)
+}
+
+#[tokio::test]
+async fn test_one_shot_disabled_after_run() {
+    let (svc, job) = svc_with_past_one_shot().await;
 
     let jobs = svc.list().await;
     let j = jobs.iter().find(|j| j.id == job.id).unwrap();
     assert!(!j.enabled, "one-shot job should be disabled after run");
+}
+
+#[tokio::test]
+async fn test_add_refuses_a_schedule_that_never_fires() {
+    let store = Arc::new(InMemoryStore::new());
+    let svc = make_svc(store, noop_system_event(), noop_agent_turn());
+    for schedule in [
+        CronSchedule::At { at_ms: 1000 },
+        CronSchedule::Every {
+            every_ms: 0,
+            anchor_ms: None,
+        },
+        CronSchedule::Cron {
+            expr: "not a cron".into(),
+            tz: None,
+        },
+    ] {
+        // Off or on: it would be as dead once turned on.
+        for enabled in [true, false] {
+            let create = CronJobCreate {
+                schedule: schedule.clone(),
+                enabled,
+                ..one_shot(0)
+            };
+            assert!(svc.add(create).await.is_err(), "{schedule:?}");
+        }
+    }
+    assert!(svc.list().await.is_empty());
+}
+
+#[tokio::test]
+async fn test_past_one_shot_can_be_renamed_but_not_moved_to_the_past() {
+    let (svc, job) = svc_with_past_one_shot().await;
+
+    let renamed = svc
+        .update(&job.id, CronJobPatch {
+            name: Some("renamed".into()),
+            schedule: Some(job.schedule.clone()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(renamed.name, "renamed");
+
+    let moved = svc
+        .update(&job.id, CronJobPatch {
+            name: Some("moved".into()),
+            schedule: Some(CronSchedule::At { at_ms: 1000 }),
+            ..Default::default()
+        })
+        .await;
+    assert!(moved.is_err());
+    assert_eq!(
+        svc.list().await[0].name,
+        "renamed",
+        "a refusal changes nothing"
+    );
 }
 
 #[tokio::test]

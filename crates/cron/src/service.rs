@@ -28,7 +28,7 @@ use crate::{
     Error, Result,
     account::AccountCheckFn,
     heartbeat::{is_within_active_hours, ms_until_active_hours},
-    schedule::compute_next_run,
+    schedule::{compute_next_run, validate_schedule},
     store::CronStore,
     system_events::SystemEventsQueue,
     types::*,
@@ -424,6 +424,7 @@ impl CronService {
             updated_at_ms: now,
         };
 
+        validate_schedule(&job.schedule, now)?;
         // Validate session_target + payload combo.
         validate_job_spec(&job)?;
 
@@ -466,6 +467,12 @@ impl CronService {
             .iter_mut()
             .find(|j| j.id == id)
             .ok_or_else(|| Error::job_not_found(id))?;
+
+        // A form sends the whole job back: a one-shot that already ran keeps its
+        // past date, and can still be renamed.
+        if let Some(schedule) = patch.schedule.as_ref().filter(|new| **new != job.schedule) {
+            validate_schedule(schedule, now)?;
+        }
 
         if let Some(name) = patch.name {
             job.name = name;

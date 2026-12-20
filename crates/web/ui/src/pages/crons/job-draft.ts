@@ -137,7 +137,6 @@ function scheduleProblems(draft: JobDraft): FieldErrors {
 	if (draft.scheduleKind === "at") {
 		const at = new Date(draft.at).getTime();
 		if (Number.isNaN(at)) return { at: t("crons:modal.atRequired") };
-		// The server takes a past date, and never runs the job.
 		return { at: at > Date.now() ? null : t("crons:modal.atPast") };
 	}
 	if (draft.scheduleKind === "every") {

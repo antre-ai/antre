@@ -238,21 +238,6 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 					</>
 				) : null}
 				<SelectField
-					data-field="target"
-					label={t("crons:modal.sessionTargetLabel")}
-					value={draft.sessionTarget}
-					onChange={(sessionTarget) =>
-						change({ sessionTarget, payloadKind: sessionTarget === "main" ? "systemEvent" : "agentTurn" })
-					}
-					options={[
-						{ value: "isolated", label: t("crons:modal.targetIsolated") },
-						{ value: "main", label: t("crons:modal.targetMain") },
-						...(namedSession
-							? [{ value: "named" as const, label: t("crons:modal.targetNamed", { name: namedSession.named }) }]
-							: []),
-					]}
-				/>
-				<SelectField
 					data-field="executionTarget"
 					label={t("crons:jobs.executionTarget")}
 					value={draft.executionTarget}

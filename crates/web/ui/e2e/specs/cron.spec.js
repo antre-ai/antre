@@ -67,7 +67,6 @@ test.describe("Cron jobs page", () => {
 		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
 		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("systemEvent");
-		await expect(page.locator('[data-field="target"]')).toHaveValue("main");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -93,33 +92,45 @@ test.describe("Cron jobs page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("auto-sync: switching payload kind updates session target", async ({ page }) => {
+	test("the session target has no field of its own and follows the payload kind", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
 		await page.getByRole("button", { name: "Add a job", exact: true }).click();
 
-		// Default state
-		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("systemEvent");
-		await expect(page.locator('[data-field="target"]')).toHaveValue("main");
+		// The separate "Target session" field is gone; the payload kind alone decides it.
+		await expect(page.locator('[data-field="target"]')).toHaveCount(0);
 
-		// Switch to agentTurn => target should become isolated
+		// Switching the payload kind still swaps the agent-turn controls in and out.
+		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("systemEvent");
+		await expect(page.getByText("Model", { exact: true })).toHaveCount(0);
 		await page.locator('[data-field="payloadKind"]').selectOption("agentTurn");
-		await expect(page.locator('[data-field="target"]')).toHaveValue("isolated");
-
-		// Switch back to systemEvent => target should become main
-		await page.locator('[data-field="payloadKind"]').selectOption("systemEvent");
-		await expect(page.locator('[data-field="target"]')).toHaveValue("main");
-
-		// Switch target to isolated => payload should become agentTurn
-		await page.locator('[data-field="target"]').selectOption("isolated");
-		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("agentTurn");
-
-		// Switch target to main => payload should become systemEvent
-		await page.locator('[data-field="target"]').selectOption("main");
-		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("systemEvent");
+		await expect(page.getByText("Model", { exact: true })).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
+	});
+
+	test("the server refuses a one-shot in the past and a zero interval", async ({ page }) => {
+		await navigateAndWait(page, "/settings/crons");
+		await waitForWsConnected(page);
+
+		const past = await sendRpcFromPage(page, "cron.add", {
+			name: "e2e-past",
+			schedule: { kind: "at", at_ms: 1000 },
+			payload: { kind: "systemEvent", text: "x" },
+			sessionTarget: "main",
+			enabled: true,
+		});
+		expect(past.ok).toBe(false);
+
+		const zero = await sendRpcFromPage(page, "cron.add", {
+			name: "e2e-zero",
+			schedule: { kind: "every", every_ms: 0 },
+			payload: { kind: "systemEvent", text: "x" },
+			sessionTarget: "main",
+			enabled: true,
+		});
+		expect(zero.ok).toBe(false);
 	});
 
 	test("form fields survive schedule type change", async ({ page }) => {
@@ -226,7 +237,6 @@ test.describe("Cron jobs page", () => {
 		await expect(page.locator('[data-field="name"]')).toHaveValue("e2e-edit-sys");
 		await expect(page.locator('[data-field="schedKind"]')).toHaveValue("every");
 		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("systemEvent");
-		await expect(page.locator('[data-field="target"]')).toHaveValue("main");
 		await expect(page.locator('[data-field="message"]')).toHaveValue("hello from e2e");
 
 		// Clean up
@@ -259,7 +269,6 @@ test.describe("Cron jobs page", () => {
 		await expect(page.locator('[data-field="name"]')).toHaveValue("e2e-edit-agent");
 		await expect(page.locator('[data-field="schedKind"]')).toHaveValue("cron");
 		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("agentTurn");
-		await expect(page.locator('[data-field="target"]')).toHaveValue("isolated");
 		await expect(page.locator('[data-field="message"]')).toHaveValue("agent prompt text");
 		await expect(page.locator('[data-field="executionTarget"]')).toHaveValue("host");
 
