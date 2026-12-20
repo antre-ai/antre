@@ -128,6 +128,128 @@ test.describe("What the server refuses in a session", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test.describe("an answer that comes once its session is left", () => {
+		const TWO_SESSIONS = {
+			"sessions.switch": ({ key }) => ({
+				entry: { key, label: key === "main" ? "main" : "Other", messageCount: 2 },
+				history: HISTORY.slice(0, 2).map((message) => ({ ...message, content: `${message.content} of ${key}` })),
+				historyOmitted: false,
+				replying: false,
+			}),
+		};
+		const leave = async (page) => {
+			await page.evaluate(() => window.__antre_modules.sessions.switchSession("session:other"));
+			await expect(page).toHaveURL(/\/chats\/session/);
+			await expect(page.getByText("first question of session:other", { exact: true })).toBeVisible();
+		};
+		const back = async (page) => {
+			await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
+			await expect(page.getByText("first question of main", { exact: true })).toBeVisible();
+		};
+		const open = (page) => openChat(page, { history: HISTORY.slice(0, 2), answers: TWO_SESSIONS });
+
+		test("does not act on the session that is open then", async ({ page }) => {
+			const { errors, rpc } = await open(page);
+			const done = {
+				"/clear": ["chat.clear", { ok: true }, { sessionKey: "main" }],
+				"/compact": ["chat.compact", { ok: true }, { sessionKey: "main", args: "" }],
+				"/reset": ["sessions.reset", { ok: true }, { key: "main" }],
+				"/fork": ["sessions.fork", { key: "session:copy" }, { key: "main" }],
+			};
+			for (const [command, [method, answer, params]] of Object.entries(done)) {
+				const held = await holdRpc(page, method);
+				await send(page, command);
+				await expect.poll(held.count, command).toBe(1);
+				expect(rpc.params(method).at(-1), command).toEqual(params);
+				await leave(page);
+				const switches = rpc.count("sessions.switch");
+				await held.answer(answer);
+				await expect(page.getByText("first question of session:other", { exact: true }), command).toBeVisible();
+				expect(rpc.count("sessions.switch"), command).toBe(switches);
+				await expect(page).toHaveURL(/\/chats\/session/);
+				await back(page);
+			}
+			expect(errors).toEqual([]);
+		});
+
+		test("leaves the address of another page alone", async ({ page }) => {
+			const { errors } = await open(page);
+			const held = await holdRpc(page, "chat.compact");
+			await send(page, "/compact");
+			await expect.poll(held.count).toBe(1);
+			await page.evaluate(() => {
+				history.pushState(null, "", "/settings/memory");
+				window.dispatchEvent(new PopStateEvent("popstate"));
+			});
+			await expect(page.getByRole("heading", { name: "Compaction", exact: true })).toBeVisible();
+			await held.answer({ ok: true });
+			await expect(page).toHaveURL(/\/settings\/memory$/);
+			await expect(page.getByRole("heading", { name: "Compaction", exact: true })).toBeVisible();
+			expect(errors).toEqual([]);
+		});
+
+		test("names its session when it says what failed or what was done", async ({ page }) => {
+			const { errors } = await open(page);
+			const refused = {
+				"/clear": ["chat.clear", "Could not clear the conversation"],
+				"/compact": ["chat.compact", "Could not compact the conversation"],
+				"/reset": ["sessions.reset", "Could not clear the conversation"],
+				"/rollback 2": ["checkpoints.restore", "Could not restore the files"],
+				"/mode x": ["modes.list", "Could not load the modes"],
+				"/fork": ["sessions.fork", "Could not fork the session"],
+				"/fast on": ["chat.send_sync", "The command /fast failed"],
+				"/goal ship it": ["goal.set", "The command /goal failed"],
+				"/loop 5m look": ["loop.command", "The command /loop failed"],
+				"/model opus": ["models.resolve", "Could not switch to this model"],
+			};
+			const notices = page.locator("#messages .msg.error, #messages .msg.system");
+			for (const [command, [method, failed]] of Object.entries(refused)) {
+				const held = await holdRpc(page, method);
+				await send(page, command);
+				await expect.poll(held.count, command).toBe(1);
+				await leave(page);
+				await held.answer(REFUSED);
+				await expect(toast(page, `In “main”: ${failed}: ${WHY}`), command).toBeVisible();
+				await expect(notices, command).toHaveCount(0);
+				await back(page);
+			}
+			const restore = await holdRpc(page, "checkpoints.restore");
+			await send(page, "/rollback 2");
+			await leave(page);
+			await restore.answer({ restored: 3, errors: [] });
+			await expect(toast(page, "In “main”: 3 checkpoints of turn 2 restored.")).toBeVisible();
+			await expect(notices).toHaveCount(0);
+			expect(errors).toEqual([]);
+		});
+
+		test("is not a card in another thread", async ({ page }) => {
+			const { errors } = await open(page);
+			const cards = {
+				"/rollback": [
+					"checkpoints.turns",
+					{ turns: [{ runId: "r1", createdAt: 1_780_000_000_000, paths: ["a.txt"], checkpointCount: 1 }] },
+				],
+				"/mode": ["modes.list", { modes: [{ id: "careful", name: "Careful", description: "", prompt: "" }] }],
+				"/usage": ["usage.cost", REFUSED],
+				"/context": ["chat.context", REFUSED],
+			};
+			const thread = page.locator("#messages");
+			for (const [command, [method, answer]] of Object.entries(cards)) {
+				const held = await holdRpc(page, method);
+				await send(page, command);
+				await expect.poll(held.count, command).toBeGreaterThan(0);
+				await leave(page);
+				const before = await thread.textContent();
+				// The page asks for the context on its own too.
+				for (let index = 0; index < held.count(); index++) await held.answer(answer, index);
+				expect(await thread.textContent(), command).toBe(before);
+				await back(page);
+			}
+			await expect(page.getByTestId("toast")).toHaveCount(0);
+			expect(errors).toEqual([]);
+		});
+	});
+
 	test("/insights that fails says why, and no longer says that it loads", async ({ page }) => {
 		await page.route("**/api/metrics/insights**", (route) =>
 			route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: WHY }) }),

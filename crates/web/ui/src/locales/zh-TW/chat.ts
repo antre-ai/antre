@@ -918,6 +918,7 @@ export default {
 			sh: "開啟指令模式（輸入 /sh off 或按 Esc 離開）",
 			usage: "顯示工作階段費用和供應商方案的限制",
 		},
+		answerIn: "「{{session}}」：{{answer}}",
 		modeCleared: "**模式**：無",
 		modeSet: "**模式**：{{name}}",
 		commandModeOff: "指令模式已關閉。",

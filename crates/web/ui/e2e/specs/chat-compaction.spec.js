@@ -116,7 +116,7 @@ test.describe("Auto-compaction", () => {
 		await runSlash(page, "/compact keep the failing test names");
 		await expect
 			.poll(() => page.evaluate(() => window.__compactRequests))
-			.toEqual([{ args: "keep the failing test names" }]);
+			.toEqual([{ sessionKey: "main", args: "keep the failing test names" }]);
 		expect(pageErrors).toEqual([]);
 	});
 });

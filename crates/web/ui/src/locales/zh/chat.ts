@@ -918,6 +918,7 @@ export default {
 			sh: "开启命令模式（输入 /sh off 或按 Esc 退出）",
 			usage: "显示会话费用和提供商套餐的限制",
 		},
+		answerIn: "“{{session}}”：{{answer}}",
 		modeCleared: "**模式**：无",
 		modeSet: "**模式**：{{name}}",
 		commandModeOff: "命令模式已关闭。",

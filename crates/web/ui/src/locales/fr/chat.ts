@@ -929,6 +929,7 @@ export default {
 			sh: "Activer le mode commande (/sh off ou Échap pour en sortir)",
 			usage: "Afficher le coût de la session et les limites du forfait du fournisseur",
 		},
+		answerIn: "Dans « {{session}} » : {{answer}}",
 		modeCleared: "**Mode :** aucun",
 		modeSet: "**Mode :** {{name}}",
 		commandModeOff: "Mode commande désactivé.",

@@ -12,6 +12,7 @@ import { accountChoices, choicesFor, providerOfModel } from "../../stores/accoun
 import { modelStore } from "../../stores/model-store";
 import { sessionStore } from "../../stores/session-store";
 import type { ModelInfo } from "../../types";
+import { type CommandPlace, commandPlace } from "./command-place";
 import { removeNode } from "./transcript/actions";
 import { showUsageCard, type UsageData } from "./UsageCard";
 
@@ -38,23 +39,24 @@ export function runModelCommand(args: string): void {
 		chatAddMsg("system", t("chat:modelCommand.automatic"));
 		return;
 	}
+	const place = commandPlace();
 	void sendRpc<ResolvePayload>("models.resolve", { query }).then((res) => {
 		if (!res.ok) {
-			chatAddMsg("error", withReason(t("chat:modelSelector.switchModelFailed"), res.error));
+			place.say("error", withReason(t("chat:modelSelector.switchModelFailed"), res.error));
 			return;
 		}
 		const model = res.payload?.model ? modelStore.getById(res.payload.model.id) : null;
 		if (!model) {
-			chatAddMsg("error", t("chat:modelCommand.notFound", { query }));
+			place.say("error", t("chat:modelCommand.notFound", { query }));
 			return;
 		}
 		if (account !== null) {
-			switchModelAndAccount(model, account);
+			switchModelAndAccount(place, model, account);
 			return;
 		}
-		selectModel(model);
+		selectModel(model, undefined, place.key);
 		const also = (res.payload?.others ?? []).slice(0, 3);
-		chatAddMsg(
+		place.say(
 			"system",
 			also.length
 				? t("chat:modelCommand.switchedAlso", { model: model.id, others: formatList(also) })
@@ -63,16 +65,16 @@ export function runModelCommand(args: string): void {
 	});
 }
 
-function switchModelAndAccount(model: ModelInfo, account: string): void {
+function switchModelAndAccount(place: CommandPlace, model: ModelInfo, account: string): void {
 	const provider = providerOfModel(model.id);
 	const accountId = accountNamed(provider, account);
 	if (accountId === null) {
-		chatAddMsg("error", t("chat:modelCommand.accountNotFound", { account, provider: provider ?? model.id }));
+		place.say("error", t("chat:modelCommand.accountNotFound", { account, provider: provider ?? model.id }));
 		return;
 	}
-	selectModel(model, accountId);
+	selectModel(model, accountId, place.key);
 	const name = findAccount(choicesFor(provider), accountId)?.label ?? t("providers:accounts.automatic");
-	chatAddMsg("system", t("chat:modelCommand.switchedAccount", { model: model.id, account: name }));
+	place.say("system", t("chat:modelCommand.switchedAccount", { model: model.id, account: name }));
 }
 
 /** `/effort` shows the reasoning effort; `/effort <level>` sets it (`off` clears it). */
@@ -100,10 +102,11 @@ export function runEffortCommand(args: string): void {
 
 /** `/cost` and `/usage`: the session's tokens and cost, and provider limits. */
 export function runUsageCommand(): void {
+	const place = commandPlace();
 	const placeholder = chatAddMsg("busy", t("chat:usage.loading"));
-	const sessionKey = sessionStore.activeSessionKey.value;
-	void sendRpc<UsageData>("usage.cost", { sessionKey }).then((res) => {
+	void sendRpc<UsageData>("usage.cost", { sessionKey: place.key }).then((res) => {
 		removeNode(placeholder);
+		if (!place.isOpen()) return;
 		if (!(res.ok && res.payload)) {
 			chatAddMsg("error", withReason(t("chat:usage.failed"), res.error));
 			return;

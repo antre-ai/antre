@@ -8,6 +8,7 @@ const {
 	watchPageErrors,
 } = require("../helpers");
 const { CHOICES, mockRpcs } = require("../account-mocks");
+const { holdRpc } = require("../mock-rpc");
 
 const KIMI = "kimi-code::kimi-k3";
 const GLM = "zai-code::glm-5.3";
@@ -216,6 +217,23 @@ test.describe("the account in the chat", () => {
 		await input.press("Enter");
 		await expect(page.locator("#modelComboBtn")).toHaveText("GLM 5.3");
 		expect(rpc.params("models.resolve")).toEqual([{ query: "glm" }]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("/model changes the session it was typed in, even once another one is open", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openChat(page);
+		const resolve = await holdRpc(page, "models.resolve");
+		await page.locator("#chatInput").fill("/model glm");
+		await page.locator("#chatInput").press("Enter");
+		await expect.poll(resolve.count).toBe(1);
+		await page.evaluate(() => window.__antre_modules.sessions.switchSession("session:other"));
+		await waitForChatSessionReady(page);
+		const shown = await page.locator("#modelComboBtn").textContent();
+		await resolve.answer({ model: { id: GLM }, others: [] });
+		await expect(page.getByTestId("toast").getByText(/^In “main”: Model: zai-code::glm-5\.3/)).toBeVisible();
+		expect(rpc.params("sessions.patch").at(-1)).toEqual({ key: "main", model: GLM });
+		await expect(page.locator("#modelComboBtn")).toHaveText(shown);
 		expect(pageErrors).toEqual([]);
 	});
 

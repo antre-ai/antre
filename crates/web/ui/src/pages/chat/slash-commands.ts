@@ -5,11 +5,12 @@ import { isTouch } from "../../components/ui/viewport";
 import { COMPACT_TIMEOUT_MS, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { fetchOrThrow, reasonOf, withReason } from "../../refusal";
-import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
+import { clearActiveSession, clearSessionHistoryCache, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
 import { modeText } from "../agents/built-in-text";
 import { addInsightsCard, addModesCard, addRollbackCard, type Insights, type RollbackTurn } from "./CommandCards";
 import { addContextCard, type ContextData } from "./ContextCard";
+import { type CommandPlace, commandPlace } from "./command-place";
 import { runGoalCommand } from "./goal";
 import { runLoopCommand } from "./loop";
 import { askSideQuestion, SIDE_QUESTIONS_PANE } from "./panes/session/side-questions";
@@ -276,69 +277,65 @@ function findMode(modes: ModePayload[], args: string): ModePayload | null {
 	);
 }
 
-function setMode({ id, name }: ModePayload): void {
-	sendRpc("modes.set_session", { session_key: S.activeSessionKey, mode_id: id }).then((res) => {
+function setMode(place: CommandPlace, mode: ModePayload | null): void {
+	sendRpc("modes.set_session", { session_key: place.key, mode_id: mode?.id ?? null }).then((res) => {
 		if (!res.ok) {
-			chatAddMsg("error", withReason(t("chat:slash.setModeFailed"), res.error));
+			place.say("error", withReason(t(mode ? "chat:slash.setModeFailed" : "chat:slash.clearModeFailed"), res.error));
 			return;
 		}
 		fetchSessions();
-		chatAddMsg("system", t("chat:slash.modeSet", { name }), true);
+		const text = mode ? t("chat:slash.modeSet", { name: mode.name }) : t("chat:slash.modeCleared");
+		if (place.isOpen()) chatAddMsg("system", text, true);
 	});
 }
 
 function handleModeCommand(cmdArgs: string): void {
 	const args = cmdArgs.trim();
+	const place = commandPlace();
 	const placeholder = chatAddMsg("busy", t("chat:slash.loadingModes"));
 	sendRpc("modes.list", {}).then((listRes) => {
 		removeNode(placeholder);
+		if (!(args || place.isOpen())) return;
 		if (!listRes.ok) {
-			chatAddMsg("error", withReason(t("chat:slash.modesFailed"), listRes.error));
+			place.say("error", withReason(t("chat:slash.modesFailed"), listRes.error));
 			return;
 		}
 		const modes = parseModesListPayload(listRes.payload).modes;
 		if (!args) {
-			if (modes.length > 0) addModesCard(modes, setMode);
+			if (modes.length > 0) addModesCard(modes, (mode) => setMode(commandPlace(), mode));
 			else chatAddMsg("system", t("agents:page.noModes"));
 			return;
 		}
 		const normalized = args.toLowerCase();
 		if (["none", "off", "clear", "default", "reset"].includes(normalized)) {
-			sendRpc("modes.set_session", { session_key: S.activeSessionKey, mode_id: null }).then((setRes) => {
-				if (!setRes.ok) {
-					chatAddMsg("error", withReason(t("chat:slash.clearModeFailed"), setRes.error));
-					return;
-				}
-				fetchSessions();
-				chatAddMsg("system", t("chat:slash.modeCleared"), true);
-			});
+			setMode(place, null);
 			return;
 		}
 		const selected = findMode(modes, args);
 		if (!selected) {
-			chatAddMsg("error", t("chat:slash.unknownMode", { mode: args }));
+			place.say("error", t("chat:slash.unknownMode", { mode: args }));
 			return;
 		}
-		setMode(selected);
+		setMode(place, selected);
 	});
 }
 
 function handleRollbackCommand(cmdArgs: string): void {
 	const arg = cmdArgs.trim();
+	const place = commandPlace();
 	if (!arg) {
 		const placeholder = chatAddMsg("busy", t("chat:slash.loadingCheckpoints"));
-		sendRpc<{ turns?: RollbackTurn[] }>("checkpoints.turns", { sessionKey: S.activeSessionKey, limit: 10 }).then(
-			(res) => {
-				removeNode(placeholder);
-				if (!res.ok) {
-					chatAddMsg("error", withReason(t("chat:slash.checkpointsFailed"), res.error));
-					return;
-				}
-				const turns = res.payload?.turns ?? [];
-				if (turns.length > 0) addRollbackCard(turns);
-				else chatAddMsg("system", t("chat:slash.noCheckpoints"));
-			},
-		);
+		sendRpc<{ turns?: RollbackTurn[] }>("checkpoints.turns", { sessionKey: place.key, limit: 10 }).then((res) => {
+			removeNode(placeholder);
+			if (!place.isOpen()) return;
+			if (!res.ok) {
+				chatAddMsg("error", withReason(t("chat:slash.checkpointsFailed"), res.error));
+				return;
+			}
+			const turns = res.payload?.turns ?? [];
+			if (turns.length > 0) addRollbackCard(turns);
+			else chatAddMsg("system", t("chat:slash.noCheckpoints"));
+		});
 		return;
 	}
 	const turn = Number(arg);
@@ -348,25 +345,34 @@ function handleRollbackCommand(cmdArgs: string): void {
 	}
 	const placeholder = chatAddMsg("busy", t("chat:slash.restoring", { turn }));
 	sendRpc<{ restored?: number; errors?: string[] }>("checkpoints.restore", {
-		sessionKey: S.activeSessionKey,
+		sessionKey: place.key,
 		turn,
 	}).then((res) => {
 		removeNode(placeholder);
 		if (!res.ok) {
-			chatAddMsg("error", withReason(t("chat:slash.rollbackFailed"), res.error));
+			place.say("error", withReason(t("chat:slash.rollbackFailed"), res.error));
 			return;
 		}
 		const errors = res.payload?.errors || [];
 		const restored = res.payload?.restored || 0;
 		const suffix = errors.length ? ` ${t("chat:slash.errors", { count: errors.length, list: errors.join("; ") })}` : "";
-		chatAddMsg(errors.length ? "error" : "system", `${t("chat:slash.restored", { count: restored, turn })}${suffix}`);
+		place.say(errors.length ? "error" : "system", `${t("chat:slash.restored", { count: restored, turn })}${suffix}`);
 	});
 }
 
-/** The answer of `/goal` and `/loop`, one line per fact. */
-function addCommandAnswer({ ok, text }: { ok: boolean; text: string }): void {
-	const answer = chatAddMsg(ok ? "system" : "error", text || t("chat:slash.done"));
-	answer?.classList.add("whitespace-pre-line!");
+type MultiTurnCommand = (sessionKey: string, command: string) => Promise<{ ok: boolean; text: string }>;
+
+/** `/goal` and `/loop` answer with one line per fact. */
+async function runMultiTurnCommand(run: MultiTurnCommand, args: string): Promise<void> {
+	const place = commandPlace();
+	const { ok, text } = await run(place.key, args.trim());
+	place.say(ok ? "system" : "error", text || t("chat:slash.done"))?.classList.add("whitespace-pre-line!");
+}
+
+/** Shows what the server made of a conversation that it has compacted or cleared. */
+function showAgain(place: CommandPlace): void {
+	clearSessionHistoryCache(place.key);
+	if (place.isOpen()) switchSession(place.key);
 }
 
 /**
@@ -385,18 +391,21 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	usage: () => runUsageCommand(),
 
 	compact: (args) => {
+		const place = commandPlace();
 		const placeholder = chatAddMsg("busy", t("chat:slash.compacting"));
-		sendRpc("chat.compact", { args }, COMPACT_TIMEOUT_MS).then((res) => {
+		sendRpc("chat.compact", { sessionKey: place.key, args }, COMPACT_TIMEOUT_MS).then((res) => {
 			removeNode(placeholder);
-			if (res.ok) switchSession(S.activeSessionKey);
-			else chatAddMsg("error", withReason(t("chat:slash.compactFailed"), res.error));
+			if (res.ok) showAgain(place);
+			else place.say("error", withReason(t("chat:slash.compactFailed"), res.error));
 		});
 	},
 
 	context: () => {
+		const place = commandPlace();
 		const placeholder = chatAddMsg("busy", t("chat:slash.loadingContext"));
-		sendRpc("chat.context", {}).then((res) => {
+		sendRpc("chat.context", { sessionKey: place.key }).then((res) => {
 			removeNode(placeholder);
+			if (!place.isOpen()) return;
 			if (res.ok && res.payload) {
 				try {
 					addContextCard(res.payload as ContextData);
@@ -414,11 +423,12 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	new: () => switchSession(`session:${crypto.randomUUID()}`),
 
 	reset: () => {
+		const place = commandPlace();
 		const placeholder = chatAddMsg("busy", t("chat:slash.resetting"));
-		sendRpc("sessions.reset", { key: S.activeSessionKey }).then((res) => {
+		sendRpc("sessions.reset", { key: place.key }).then((res) => {
 			removeNode(placeholder);
-			if (res.ok) switchSession(S.activeSessionKey);
-			else chatAddMsg("error", withReason(t("chat:slash.resetFailed"), res.error));
+			if (res.ok) showAgain(place);
+			else place.say("error", withReason(t("chat:slash.resetFailed"), res.error));
 		});
 	},
 
@@ -435,12 +445,17 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 
 	insights: (args) => {
 		const days = Number(args.trim()) || 30;
+		const place = commandPlace();
 		const placeholder = chatAddMsg("busy", t("chat:slash.loadingInsights", { count: days }));
 		fetchOrThrow(`/api/metrics/insights?days=${days}`)
 			.then((response) => response.json())
 			.finally(() => removeNode(placeholder))
-			.then((data: Insights) => addInsightsCard(data))
-			.catch((cause: unknown) => chatAddMsg("error", t("chat:slash.insightsFailed", { error: reasonOf(cause) })));
+			.then((data: Insights) => {
+				if (place.isOpen()) addInsightsCard(data);
+			})
+			.catch((cause: unknown) => {
+				if (place.isOpen()) chatAddMsg("error", t("chat:slash.insightsFailed", { error: reasonOf(cause) }));
+			});
 	},
 
 	btw: (args) => {
@@ -454,38 +469,40 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 
 	fast: (args) => {
 		const arg = args.trim().toLowerCase();
+		const place = commandPlace();
 		const placeholder = chatAddMsg("busy", t("chat:slash.fastMode"));
-		sendRpc("chat.send_sync", { text: `/fast ${arg}`.trim() }).then((res) => {
+		sendRpc("chat.send_sync", { sessionKey: place.key, text: `/fast ${arg}`.trim() }).then((res) => {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {
 				const text = typeof res.payload === "string" ? res.payload : (res.payload as UnknownRecord).text;
-				chatAddMsg("system", String(text || t("chat:slash.done")));
-			} else chatAddMsg("error", withReason(t("chat:slash.fastFailed"), res.error));
+				place.say("system", String(text || t("chat:slash.done")));
+			} else place.say("error", withReason(t("chat:slash.fastFailed"), res.error));
 		});
 	},
 
 	fork: (args) => {
+		const place = commandPlace();
 		const placeholder = chatAddMsg("busy", t("chat:slash.forking"));
-		sendRpc("sessions.fork", { key: S.activeSessionKey, label: args.trim() || undefined }).then((res) => {
+		sendRpc("sessions.fork", { key: place.key, label: args.trim() || undefined }).then((res) => {
 			removeNode(placeholder);
 			if (res.ok && res.payload) {
 				const payload = res.payload as UnknownRecord;
 				const key = String(payload.key || payload.sessionKey || "");
 				fetchSessions();
-				if (key) switchSession(key);
-				else chatAddMsg("system", t("chat:slash.forked"));
-			} else chatAddMsg("error", withReason(t("chat:slash.forkFailed"), res.error));
+				if (key && place.isOpen()) switchSession(key);
+				else place.say("system", t("chat:slash.forked"));
+			} else place.say("error", withReason(t("chat:slash.forkFailed"), res.error));
 		});
 	},
 
 	rollback: (args) => handleRollbackCommand(args),
 
 	goal: (args) => {
-		void runGoalCommand(S.activeSessionKey, args.trim()).then(addCommandAnswer);
+		void runMultiTurnCommand(runGoalCommand, args);
 	},
 
 	loop: (args) => {
-		void runLoopCommand(S.activeSessionKey, args.trim()).then(addCommandAnswer);
+		void runMultiTurnCommand(runLoopCommand, args);
 	},
 };
 

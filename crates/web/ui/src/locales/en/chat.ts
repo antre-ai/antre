@@ -925,6 +925,7 @@ export default {
 			sh: "Turn on command mode (/sh off or Esc to leave it)",
 			usage: "Show the cost of the session and the limits of the provider's plan",
 		},
+		answerIn: "In “{{session}}”: {{answer}}",
 		modeCleared: "**Mode:** none",
 		modeSet: "**Mode:** {{name}}",
 		commandModeOff: "Command mode is off.",

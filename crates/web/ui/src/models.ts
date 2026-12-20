@@ -253,7 +253,11 @@ export function fetchModels(): Promise<void> {
 	});
 }
 
-function commitModelSelection(m: ModelInfo, sessionKey = S.activeSessionKey, accountId?: string): void {
+function commitModelSelection(m: ModelInfo, sessionKey: string, accountId?: string): void {
+	if (sessionKey !== sessionStore.activeSessionKey.value) {
+		setSessionModel(sessionKey, m.id, accountId);
+		return;
+	}
 	modelStore.select(m.id);
 	// Dual-write to state.js for backward compat
 	S.setSelectedModelId(m.id);
@@ -264,15 +268,17 @@ function commitModelSelection(m: ModelInfo, sessionKey = S.activeSessionKey, acc
 	showModelNotice(m);
 }
 
-/** Use `m` in the active session, with `accountId` when given (empty is Automatic). */
-export function selectModel(m: ModelInfo, accountId?: string): void {
-	if (sessionStore.refreshInProgressKey.value === sessionStore.activeSessionKey.value) return;
-	const externalKind = sessionStore.activeSession.value?.external_agent_kind || "";
-	if (!externalKind) {
-		commitModelSelection(m, undefined, accountId);
+/** Use `m` in the session, the active one by default, with `accountId` when given (empty is Automatic). */
+export function selectModel(
+	m: ModelInfo,
+	accountId?: string,
+	sessionKey: string = sessionStore.activeSessionKey.value,
+): void {
+	if (sessionStore.refreshInProgressKey.value === sessionKey) return;
+	if (!sessionStore.getByKey(sessionKey)?.external_agent_kind) {
+		commitModelSelection(m, sessionKey, accountId);
 		return;
 	}
-	const sessionKey = sessionStore.activeSessionKey.value;
 	if (!sessionKey) return;
 	if (switchingSessions.value.has(sessionKey)) return;
 	setSwitching(sessionKey, true);
@@ -285,11 +291,7 @@ export function selectModel(m: ModelInfo, accountId?: string): void {
 			}
 			setExternalAgentKind(sessionKey, null);
 			refreshSessionMetadata();
-			if (sessionStore.activeSessionKey.value === sessionKey) {
-				commitModelSelection(m, sessionKey, accountId);
-			} else {
-				setSessionModel(sessionKey, m.id, accountId);
-			}
+			commitModelSelection(m, sessionKey, accountId);
 		})
 		.catch(() => {
 			showToast(t("chat:modelSelector.switchModelFailed"), "error");

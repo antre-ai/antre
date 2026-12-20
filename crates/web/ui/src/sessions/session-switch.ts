@@ -5,6 +5,7 @@ import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { updateModelComboAvailability } from "../models";
 import { mcpToolsEnabled } from "../pages/chat/chat-toggles";
+import { commandPlace } from "../pages/chat/command-place";
 import { setComposerStopButton } from "../pages/chat/send-button";
 import { currentThinkingText as liveThinkingText, resumeStreamedText } from "../pages/chat/transcript/actions";
 import { clearTranscript } from "../pages/chat/transcript/store";
@@ -237,29 +238,27 @@ function currentThinkingText(): string | null {
 	return liveThinkingText() || null;
 }
 
-/** Clear history for the currently active session and reset local UI state. */
+/** Clears the session that is active now, whichever one is when the server answers. */
 export function clearActiveSession(): Promise<RpcResponse> {
-	const prevHistoryIdx = S.lastHistoryIndex;
-	const prevSeq = S.chatSeq;
-	S.setLastHistoryIndex(-1);
-	S.setChatSeq(0);
-	return sendRpc("chat.clear", {}).then((res) => {
-		if (res?.ok) {
+	const place = commandPlace();
+	return sendRpc("chat.clear", { sessionKey: place.key }).then((res) => {
+		if (!res?.ok) {
+			place.say("error", withReason(t("chat:session.clearFailed"), res?.error));
+			return res;
+		}
+		// Inline markSessionLocallyCleared to avoid circular import
+		void import("../sessions").then(({ markSessionLocallyCleared }) => markSessionLocallyCleared(place.key));
+		clearSessionHistory(place.key);
+		clearHistoryPaginationState(place.key);
+		if (S.activeSessionKey === place.key) {
+			S.setLastHistoryIndex(-1);
+			S.setChatSeq(0);
 			clearTranscript();
 			S.setSessionTokens({ input: 0, output: 0 });
 			S.setSessionCurrentInputTokens(0);
 			S.setSessionCurrentContextTokens(0);
 			updateTokenBar();
-			const activeKey = sessionStore.activeSessionKey.value || S.activeSessionKey;
-			// Inline markSessionLocallyCleared to avoid circular import
-			void import("../sessions").then(({ markSessionLocallyCleared }) => markSessionLocallyCleared(activeKey));
-			clearSessionHistory(activeKey);
-			clearHistoryPaginationState(activeKey);
-			return res;
 		}
-		S.setLastHistoryIndex(prevHistoryIdx);
-		S.setChatSeq(prevSeq);
-		chatAddMsg("error", withReason(t("chat:session.clearFailed"), res?.error));
 		return res;
 	});
 }
