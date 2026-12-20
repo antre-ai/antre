@@ -110,7 +110,6 @@ const READ_METHODS: &[&str] = &[
     "skills.list",
     "skills.status",
     "skills.security.status",
-    "skills.security.scan",
     "skills.repos.list",
     "skills.recipe",
     "skills.clawhub.search",
@@ -359,6 +358,8 @@ const WRITE_METHODS: &[&str] = &[
     "projects.upsert",
     "projects.delete",
     "projects.detect",
+    // Runs a scanner through uvx on the host, for up to five minutes.
+    "skills.security.scan",
     "skills.install",
     "skills.clawhub.install",
     "skills.remove",
@@ -1180,6 +1181,18 @@ mod tests {
             resp.error.as_ref().map(|e| e.code.as_str()),
             Some("UNAUTHORIZED")
         );
+    }
+
+    #[test]
+    fn a_read_key_sees_the_skills_scan_but_cannot_start_it() {
+        let read = scopes(&["operator.read"]);
+        assert!(authorize_method("skills.security.status", "operator", &read).is_none());
+        assert_error_code(
+            authorize_method("skills.security.scan", "operator", &read),
+            "UNAUTHORIZED",
+        );
+        let write = scopes(&["operator.write"]);
+        assert!(authorize_method("skills.security.scan", "operator", &write).is_none());
     }
 
     #[test]
