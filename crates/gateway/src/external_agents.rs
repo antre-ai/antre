@@ -1253,10 +1253,6 @@ impl ChatService for ExternalAgentChatService {
         self.inner.refresh_prompt_memory(params).await
     }
 
-    async fn active(&self, params: Value) -> ServiceResult {
-        self.inner.active(params).await
-    }
-
     async fn active_session_keys(&self) -> Vec<String> {
         self.inner.active_session_keys().await
     }

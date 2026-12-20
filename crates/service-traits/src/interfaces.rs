@@ -401,10 +401,6 @@ pub trait ChatService: Send + Sync {
         Err("chat not configured".into())
     }
 
-    async fn active(&self, _params: Value) -> ServiceResult {
-        Ok(serde_json::json!({ "active": false }))
-    }
-
     async fn active_session_keys(&self) -> Vec<String> {
         Vec::new()
     }
