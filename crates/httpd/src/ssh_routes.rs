@@ -37,6 +37,8 @@ const SSH_TARGET_TEST_FAILED: &str = "SSH_TARGET_TEST_FAILED";
 const SSH_HOST_SCAN_FAILED: &str = "SSH_HOST_SCAN_FAILED";
 const SSH_HOST_PIN_FAILED: &str = "SSH_HOST_PIN_FAILED";
 const SSH_HOST_PIN_CLEAR_FAILED: &str = "SSH_HOST_PIN_CLEAR_FAILED";
+const SSH_HOST_KEY_CHANGED: &str = "SSH_HOST_KEY_CHANGED";
+const SSH_TARGET_NOT_FOUND: &str = "SSH_TARGET_NOT_FOUND";
 
 fn validate_ssh_target_value(target: &str) -> Result<&str, ApiError> {
     let target = target.trim();
@@ -53,6 +55,62 @@ fn validate_ssh_target_value(target: &str) -> Result<&str, ApiError> {
         ));
     }
     Ok(target)
+}
+
+/// How a newly scanned host key relates to the one already pinned on a target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostKeyChange {
+    /// No key was pinned before — this is a first pin (pairing).
+    FirstPin,
+    /// The new key matches the pinned one — a harmless re-pin.
+    Unchanged,
+    /// The pinned key differs from the new one — a changed/spoofed host.
+    Changed,
+}
+
+/// Classify a pin request against the currently pinned `known_host` entry.
+///
+/// Comparison is whitespace-trimmed so a trailing newline does not read as a
+/// change. A changed key is what a spoofed or re-provisioned host looks like,
+/// so the caller must surface the old and new fingerprints before applying it.
+#[must_use]
+pub fn classify_host_key_change(previous: Option<&str>, new: &str) -> HostKeyChange {
+    match previous.map(str::trim).filter(|value| !value.is_empty()) {
+        None => HostKeyChange::FirstPin,
+        Some(previous) if previous == new.trim() => HostKeyChange::Unchanged,
+        Some(_) => HostKeyChange::Changed,
+    }
+}
+
+/// Derive the `SHA256:…` fingerprint of the key in a `known_hosts` line, for
+/// display. `known_hosts` lines are `host[,host] keytype base64key [comment]`,
+/// optionally preceded by an `@marker`. Returns `None` when the line cannot be
+/// parsed, so callers fall back to showing the raw entry.
+#[must_use]
+pub fn host_key_fingerprint(known_host: &str) -> Option<String> {
+    use {base64::Engine as _, sha2::Digest as _};
+
+    let mut fields = known_host.split_whitespace();
+    let mut first = fields.next()?;
+    if first.starts_with('@') {
+        // Skip an optional marker (e.g. `@cert-authority`, `@revoked`).
+        first = fields.next()?;
+    }
+    let _hosts = first;
+    let _keytype = fields.next()?;
+    let blob = fields.next()?;
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(blob)
+        .ok()?;
+    let digest = sha2::Sha256::digest(&decoded);
+    let encoded = base64::engine::general_purpose::STANDARD_NO_PAD.encode(digest);
+    Some(format!("SHA256:{encoded}"))
+}
+
+/// Fingerprint for display, falling back to the raw entry when it cannot be
+/// parsed into a key blob.
+fn fingerprint_or_raw(known_host: &str) -> String {
+    host_key_fingerprint(known_host).unwrap_or_else(|| known_host.trim().to_string())
 }
 
 #[derive(Serialize)]
@@ -239,6 +297,49 @@ pub struct ScanHostRequest {
 #[derive(serde::Deserialize)]
 pub struct PinHostRequest {
     known_host: String,
+    /// Required to overwrite a *different* key already pinned on the target.
+    /// Forces the caller to have seen the old and new fingerprints first.
+    #[serde(default)]
+    acknowledge_change: bool,
+}
+
+/// Result of pinning a host key, always reporting what it replaced so the UI
+/// and CLI can show old vs new.
+#[derive(Serialize)]
+pub struct SshHostKeyPinResponse {
+    ok: bool,
+    id: Option<i64>,
+    /// Whether the stored key actually changed (false for a first pin or a
+    /// no-op re-pin).
+    changed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    previous_known_host: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    previous_fingerprint: Option<String>,
+    new_fingerprint: String,
+}
+
+impl IntoResponse for SshHostKeyPinResponse {
+    fn into_response(self) -> Response {
+        Json(self).into_response()
+    }
+}
+
+/// Result of clearing a target's pinned host key, reporting what was removed.
+#[derive(Serialize)]
+pub struct SshHostKeyClearResponse {
+    ok: bool,
+    id: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cleared_known_host: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cleared_fingerprint: Option<String>,
+}
+
+impl IntoResponse for SshHostKeyClearResponse {
+    fn into_response(self) -> Response {
+        Json(self).into_response()
+    }
 }
 
 pub async fn ssh_status(
@@ -462,7 +563,7 @@ pub async fn ssh_pin_target_host_key(
     State(state): State<crate::server::AppState>,
     Path(id): Path<i64>,
     Json(body): Json<PinHostRequest>,
-) -> Result<SshMutationResponse, ApiError> {
+) -> Result<SshHostKeyPinResponse, ApiError> {
     let store = state.gateway.credential_store.as_ref().ok_or_else(|| {
         ApiError::service_unavailable(SSH_STORE_UNAVAILABLE, "no credential store")
     })?;
@@ -476,25 +577,71 @@ pub async fn ssh_pin_target_host_key(
     validate_known_host_entry(known_host)
         .await
         .map_err(|err| ApiError::bad_request(SSH_HOST_PIN_FAILED, err.to_string()))?;
-    store
-        .update_ssh_target_known_host(id, Some(known_host))
+
+    let target = store
+        .resolve_ssh_target_by_id(id)
         .await
-        .map_err(|err| ApiError::bad_request(SSH_HOST_PIN_FAILED, err.to_string()))?;
-    Ok(SshMutationResponse::success(Some(id)))
+        .map_err(|err| ApiError::internal(SSH_HOST_PIN_FAILED, err))?
+        .ok_or_else(|| ApiError::bad_request(SSH_TARGET_NOT_FOUND, "ssh target not found"))?;
+    let previous = target.known_host;
+
+    match classify_host_key_change(previous.as_deref(), known_host) {
+        HostKeyChange::Changed if !body.acknowledge_change => {
+            let old = fingerprint_or_raw(previous.as_deref().unwrap_or_default());
+            let new = fingerprint_or_raw(known_host);
+            tracing::warn!(
+                target_id = id,
+                "refusing to overwrite a changed ssh host key without acknowledgement"
+            );
+            Err(ApiError::bad_request(
+                SSH_HOST_KEY_CHANGED,
+                format!(
+                    "the host key for this target changed. Pinned: {old}. Scanned: {new}. If you \
+                     expected this change, re-pin with acknowledgement; otherwise the host may be \
+                     impersonated — investigate before reconnecting."
+                ),
+            ))
+        },
+        change => {
+            store
+                .update_ssh_target_known_host(id, Some(known_host))
+                .await
+                .map_err(|err| ApiError::bad_request(SSH_HOST_PIN_FAILED, err.to_string()))?;
+            Ok(SshHostKeyPinResponse {
+                ok: true,
+                id: Some(id),
+                changed: change == HostKeyChange::Changed,
+                previous_fingerprint: previous.as_deref().map(fingerprint_or_raw),
+                previous_known_host: previous,
+                new_fingerprint: fingerprint_or_raw(known_host),
+            })
+        },
+    }
 }
 
 pub async fn ssh_clear_target_host_key(
     State(state): State<crate::server::AppState>,
     Path(id): Path<i64>,
-) -> Result<SshMutationResponse, ApiError> {
+) -> Result<SshHostKeyClearResponse, ApiError> {
     let store = state.gateway.credential_store.as_ref().ok_or_else(|| {
         ApiError::service_unavailable(SSH_STORE_UNAVAILABLE, "no credential store")
     })?;
+    let target = store
+        .resolve_ssh_target_by_id(id)
+        .await
+        .map_err(|err| ApiError::internal(SSH_HOST_PIN_CLEAR_FAILED, err))?
+        .ok_or_else(|| ApiError::bad_request(SSH_TARGET_NOT_FOUND, "ssh target not found"))?;
+    let cleared = target.known_host;
     store
         .update_ssh_target_known_host(id, None)
         .await
         .map_err(|err| ApiError::bad_request(SSH_HOST_PIN_CLEAR_FAILED, err.to_string()))?;
-    Ok(SshMutationResponse::success(Some(id)))
+    Ok(SshHostKeyClearResponse {
+        ok: true,
+        id: Some(id),
+        cleared_fingerprint: cleared.as_deref().map(fingerprint_or_raw),
+        cleared_known_host: cleared,
+    })
 }
 
 pub async fn ssh_doctor(
@@ -1063,7 +1210,7 @@ async fn detect_ssh_binary() -> (bool, Option<String>) {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
 
@@ -1138,6 +1285,65 @@ mod tests {
     fn fallback_scan_host_strips_user_prefix() {
         assert_eq!(fallback_scan_host("deploy@example.com"), "example.com");
         assert_eq!(fallback_scan_host("prod-box"), "prod-box");
+    }
+
+    #[test]
+    fn classify_host_key_change_distinguishes_first_pin_unchanged_and_changed() {
+        assert_eq!(
+            classify_host_key_change(None, "example.com ssh-ed25519 AAAA"),
+            HostKeyChange::FirstPin
+        );
+        assert_eq!(
+            classify_host_key_change(Some("   "), "example.com ssh-ed25519 AAAA"),
+            HostKeyChange::FirstPin
+        );
+        assert_eq!(
+            classify_host_key_change(
+                Some("example.com ssh-ed25519 AAAA\n"),
+                "example.com ssh-ed25519 AAAA"
+            ),
+            HostKeyChange::Unchanged
+        );
+        assert_eq!(
+            classify_host_key_change(
+                Some("example.com ssh-ed25519 AAAA"),
+                "example.com ssh-ed25519 BBBB"
+            ),
+            HostKeyChange::Changed
+        );
+    }
+
+    #[tokio::test]
+    async fn host_key_fingerprint_matches_ssh_keygen_and_tolerates_markers() {
+        let (_, public_key, _) = generate_ssh_key_material("fp-test").await.unwrap();
+        let line = format!("example.com {public_key}");
+
+        let fingerprint = host_key_fingerprint(&line).expect("a valid line should parse");
+        assert!(fingerprint.starts_with("SHA256:"), "{fingerprint}");
+
+        // Same key behind an @marker yields the same fingerprint.
+        let marked = format!("@cert-authority {line}");
+        assert_eq!(
+            host_key_fingerprint(&marked).as_deref(),
+            Some(fingerprint.as_str())
+        );
+
+        // It is the real fingerprint ssh-keygen computes for the same entry.
+        let dir = tempfile::tempdir().unwrap();
+        let known_hosts = dir.path().join("known_hosts");
+        tokio::fs::write(&known_hosts, format!("{line}\n"))
+            .await
+            .unwrap();
+        let keygen = ssh_keygen_fingerprint(&known_hosts).await.unwrap();
+        let expected = keygen
+            .split_whitespace()
+            .find(|token| token.starts_with("SHA256:"))
+            .expect("ssh-keygen output should contain a SHA256 fingerprint");
+        assert_eq!(fingerprint, expected);
+
+        // A line without a key blob falls back rather than panicking.
+        assert!(host_key_fingerprint("not-a-known-hosts-line").is_none());
+        assert_eq!(fingerprint_or_raw("garbage"), "garbage");
     }
 
     #[test]

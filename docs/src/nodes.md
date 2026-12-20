@@ -214,6 +214,14 @@ Managed SSH targets now support:
   each target in Settings
 - passphrase-protected private-key imports during setup
 
+Pinning is change-aware. A first pin and a re-pin of the same key apply
+silently, but re-pinning a **different** key — what a spoofed or re-provisioned
+host looks like — is refused with `SSH_HOST_KEY_CHANGED` unless the request sets
+`acknowledge_change`. The refusal reports the previously pinned fingerprint and
+the newly scanned one (`SHA256:…`) so you can compare them before deciding.
+`POST /api/ssh/targets/{id}/host-key` returns the previous and new fingerprints
+on success, and the unpin endpoint returns the fingerprint it removed.
+
 The page also includes a **Commands on other machines** panel that acts like a
 lightweight doctor:
 
