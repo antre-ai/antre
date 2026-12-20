@@ -34,12 +34,12 @@ test.describe("Session list agent sections", () => {
 		await expect(section).toBeVisible();
 		const row = section.locator(`.session-item[data-session-key="${key}"]`);
 		await expect(row).toBeVisible();
-		await expect(row.getByText(`@${AGENT_NAME}`, { exact: true })).toHaveCount(0);
+		await expect(row.getByRole("img", { name: new RegExp(AGENT_NAME) })).toHaveCount(0);
 		await expect(page.locator("#sessionList").getByRole("region", { name: AGENT_ID, exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("a pinned session keeps its name beside the long name of its agent", async ({ page }) => {
+	test("a pinned session shows the avatar of its agent, named for a screen reader", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const agent = "Technology and legal watch for the whole company";
 		const title = "Quarterly audit of the dependencies";
@@ -59,7 +59,9 @@ test.describe("Session list agent sections", () => {
 		await rows.first().click({ button: "right" });
 		await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
 		const row = page.locator("#sessionList").getByRole("region", { name: "Pinned", exact: true }).getByRole("link");
-		await expect(row.getByText(`@${agent}`, { exact: true })).toBeVisible();
+		const avatar = row.getByRole("img", { name: new RegExp(agent) });
+		await expect(avatar).toHaveText("T");
+		await expect(row.getByText(`@${agent}`, { exact: true })).toHaveCount(0);
 
 		const widths = await row.evaluate((element) => {
 			const { left, right } = element.getBoundingClientRect();

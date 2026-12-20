@@ -130,6 +130,7 @@ export async function shareSession(key: string): Promise<void> {
 	} catch {
 		await shareLinkDialog(url, visibility);
 	}
+	if (visibility === "private") showToast(t("sessions:share.privateNotice"), "success");
 }
 
 /** Gives the session to another agent; false when the server refused, which is then said. */
@@ -162,6 +163,8 @@ export async function setArchived(key: string, archived: boolean): Promise<void>
 		session.archived = archived;
 		session.dataVersion.value++;
 	}
+	const isShown = sessionStore.activeSessionKey.value === key;
+	if (archived && isShown && sessionStore.sessionListView.value !== "archived") switchSession("main");
 	fetchSessions();
 }
 
@@ -202,10 +205,6 @@ async function deletePending(key: string, nextKey: string, name: string, force =
  * offers to undo is gone. Undo brings it back untouched.
  */
 export function deleteSessionWithUndo(key: string): void {
-	if (key === "main") {
-		showToast(t("sessions:menu.mainNotDeletable"), "error");
-		return;
-	}
 	const wasActive = sessionStore.activeSessionKey.value === key;
 	const next = neighbourKey(key);
 	setPendingDelete(key, true);

@@ -6,6 +6,8 @@
 // `visible: false` to pause live work. With no tab open the dock lists the
 // panes it can open. On phones the dock is a full-screen sheet (CSS).
 
+import { useEffect } from "preact/hooks";
+import { foldSidebarForPane, unfoldSidebarAfterPane } from "../../../app-shell";
 import { ActionCards } from "../../../components/ui/ChoiceCards";
 import { IconButton } from "../../../components/ui/IconButton";
 import { Kbd } from "../../../components/ui/Kbd";
@@ -14,7 +16,7 @@ import { contextMenuTrigger, MenuButton, type MenuItem, type MenuSpec } from "..
 import { ResizeHandle } from "../../../components/ui/ResizeHandle";
 import { EmptyState } from "../../../components/ui/States";
 import { TabBar, TabPanel } from "../../../components/ui/Tabs";
-import { isTouch } from "../../../components/ui/viewport";
+import { isPhone, isTouch } from "../../../components/ui/viewport";
 import { findPane, type PaneContribution } from "../../../contrib/panes";
 import { useTranslation } from "../../../i18n";
 import { activeSessionKey } from "../../../stores/session-store";
@@ -120,10 +122,30 @@ function PaneChooser() {
 	);
 }
 
+/** Under this width, a conversation is hard to read. */
+const MIN_CHAT_WIDTH = 360;
+
+/** Folds the sidebar while the dock leaves too little to the conversation. */
+function useRoomForChat(isOpen: boolean): void {
+	useEffect(() => {
+		const chat = document.querySelector(".chat-column");
+		if (!(isOpen && chat)) return;
+		const observer = new ResizeObserver(() => {
+			if (!isPhone() && chat.clientWidth < MIN_CHAT_WIDTH) foldSidebarForPane();
+		});
+		observer.observe(chat);
+		return () => {
+			observer.disconnect();
+			unfoldSidebarAfterPane();
+		};
+	}, [isOpen]);
+}
+
 export function SideDock() {
 	const { t } = useTranslation("panes");
 	const { visible, open, active } = dockState.value;
 	const sessionKey = activeSessionKey.value;
+	useRoomForChat(visible && !!sessionKey);
 	if (!(visible && sessionKey)) return null;
 	const openPanes = open.map(findPane).filter((pane): pane is PaneContribution => Boolean(pane));
 	const closeLabel = t("closeDock");

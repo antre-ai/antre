@@ -49,6 +49,36 @@ test.describe("Side panes dock", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the sidebar folds while a pane leaves too little to the conversation", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const body = page.locator("body");
+		const fold = page.getByRole("button", { name: /^(Collapse|Expand) sidebar$/ });
+		await page.setViewportSize({ width: 900, height: 800 });
+		await expect(body).not.toHaveClass(/sidebar-collapsed/);
+
+		await toggle(page).click();
+		await expect(body).toHaveClass(/sidebar-collapsed/);
+		await dock(page).getByRole("button", { name: "Hide the panes", exact: true }).click();
+		await expect(body).not.toHaveClass(/sidebar-collapsed/);
+
+		// Opened again by hand, it stays beside this pane.
+		await toggle(page).click();
+		await expect(body).toHaveClass(/sidebar-collapsed/);
+		await fold.click();
+		await expect(body).not.toHaveClass(/sidebar-collapsed/);
+		await openPaneFromMenu(page, "Files");
+		await expect(body).not.toHaveClass(/sidebar-collapsed/);
+		await dock(page).getByRole("button", { name: "Hide the panes", exact: true }).click();
+
+		// Folded by the user, it does not come back with the end of the pane.
+		await fold.click();
+		await toggle(page).click();
+		await expect(dock(page)).toBeVisible();
+		await dock(page).getByRole("button", { name: "Hide the panes", exact: true }).click();
+		await expect(body).toHaveClass(/sidebar-collapsed/);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the + menu adds panes and focuses one that is already open", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openPaneFromMenu(page, "Files");

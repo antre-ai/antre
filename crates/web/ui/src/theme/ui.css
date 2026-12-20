@@ -684,6 +684,7 @@ input:is(.an-check:checked, .an-radio:checked)::after { transform: none; }
 /* Why an option cannot be picked stays readable: what it is about fades. */
 .an-menu__item[aria-disabled="true"]:has(.an-menu__reason) { opacity: 1; }
 :is(.an-menu__item:has(.an-menu__reason) > :not(.an-menu__text), .an-menu__text:has(> .an-menu__reason) > :not(.an-menu__reason)) { opacity: 0.45; }
+.an-menu__note { margin-top: var(--space-1); padding: var(--space-2) var(--space-2) var(--space-1); border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .an-menu__keys { flex: none; }
 .an-menu__sep { flex: none; height: 1px; margin: var(--space-1) calc(-1 * var(--space-1)); border: 0; background: var(--line); }
 .an-menu__part { display: flex; flex: none; flex-direction: column; }

@@ -326,8 +326,7 @@
   .session-children { margin: -6px 0 -6px calc(-1 * var(--space-2)); }
 
   .session-agent-badge { display: inline-flex; flex: 0 1 auto; min-width: 2.5rem; max-width: 9rem; }
-  /* The name of the session has more room than the one of its agent. */
-  .session-agent-badge--owner { flex-shrink: 4; min-width: 3rem; max-width: 30%; }
+  .session-agent-mark { display: inline-flex; flex: none; }
   .session-section { border-radius: var(--corner-s); }
 
   .session-section.drop-target {

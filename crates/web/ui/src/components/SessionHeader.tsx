@@ -12,26 +12,11 @@ import * as gon from "../gon";
 import { agentDisplayName, parseAgentsListPayload, sendRpc } from "../helpers";
 import { t, useTranslation } from "../i18n";
 import { withReason } from "../refusal";
-import {
-	channelBindingLabel,
-	clearActiveSession,
-	clearSessionHistoryCache,
-	fetchSessions,
-	isArchivableSession,
-	isChannelUnbindableSession,
-	removeSessionFromClientState,
-	switchSession,
-} from "../sessions";
-import {
-	confirmWorktreeLoss,
-	forkSession,
-	refusedForWorktree,
-	renameSession,
-	setSessionAgent,
-} from "../sessions/session-actions";
+import { channelBindingLabel, clearActiveSession, fetchSessions, isChannelUnbindableSession } from "../sessions";
+import { renameSession, setSessionAgent } from "../sessions/session-actions";
 import { hasGeneratedKey, sessionDisplayName } from "../sessions/session-label";
 import { saveSessionAsMarkdown } from "../sessions/session-markdown";
-import { shareLinkDialog, shareVisibilityDialog } from "../share-dialogs";
+import { sessionMenu as buildSessionMenu } from "../sessions/session-menu";
 import { sessionStore } from "../stores/session-store";
 import { showToast } from "../ui";
 import { type AgentOption, SessionAgent } from "./SessionAgent";
@@ -48,11 +33,6 @@ interface NodeInfo {
 	displayName?: string;
 	platform?: string;
 	[key: string]: unknown;
-}
-
-interface SharePayload {
-	path?: string;
-	accessKey?: string;
 }
 
 /**
@@ -72,24 +52,6 @@ export interface SessionHeaderProps {
 
 // ── Helpers ──────────────────────────────────────────────────
 
-function nextSessionKey(currentKey: string): string {
-	const allSessions = sessionStore.sessions.value;
-	const s = allSessions.find((x) => x.key === currentKey);
-	if (s?.parentSessionKey) return s.parentSessionKey;
-	const idx = allSessions.findIndex((x) => x.key === currentKey);
-	if (idx >= 0 && idx + 1 < allSessions.length) return allSessions[idx + 1].key;
-	if (idx > 0) return allSessions[idx - 1].key;
-	return "main";
-}
-
-function buildShareUrl(payload: SharePayload): string {
-	let url = `${window.location.origin}${payload.path}`;
-	if (payload.accessKey) {
-		url += `?k=${encodeURIComponent(payload.accessKey)}`;
-	}
-	return url;
-}
-
 function isSshTargetNode(node: NodeInfo | null): boolean {
 	return node?.platform === "ssh" || String(node?.nodeId || "").startsWith("ssh:");
 }
@@ -104,19 +66,6 @@ function nodeOptionLabel(node: NodeInfo | null): string {
 	return node.nodeId;
 }
 
-async function copyShareUrl(url: string, visibility: string): Promise<void> {
-	try {
-		if (navigator.clipboard?.writeText) {
-			await navigator.clipboard.writeText(url);
-			showToast(t("sessions:menu.shareCopied"), "success");
-			return;
-		}
-	} catch (_err) {
-		// Clipboard APIs can fail on some browsers/permissions.
-	}
-	await shareLinkDialog(url, visibility);
-}
-
 // ── Component ────────────────────────────────────────────────
 
 export function SessionHeader({
@@ -128,7 +77,8 @@ export function SessionHeader({
 }: SessionHeaderProps): VNode {
 	const { t: sessionT } = useTranslation("sessions");
 	const session = sessionStore.activeSession.value;
-	const sessionDataVersion = session?.dataVersion.value || 0;
+	// The fields of a session are not signals: this one says that they changed.
+	void session?.dataVersion.value;
 	const currentKey = sessionStore.activeSessionKey.value;
 	const gonAgentsPayload = parseAgentsListPayload(gon.get("agents") as never);
 	const initialAgentOptions: AgentOption[] = Array.isArray(gonAgentsPayload?.agents)
@@ -155,7 +105,6 @@ export function SessionHeader({
 	const isMain = currentKey === "main";
 	const isCron = currentKey.startsWith("cron:");
 	const canRename = !(isMain || isCron);
-	const canArchive = !!session && isArchivableSession(session.toMeta());
 	const canUnbindChannel = !!session && isChannelUnbindableSession(session.toMeta());
 	const boundChannelLabel = session ? channelBindingLabel(session.toMeta()) : "";
 	const currentAgentId = session?.agent_id || defaultAgentId || "main";
@@ -219,52 +168,6 @@ export function SessionHeader({
 			.finally(() => setGeneratingTitle(false));
 	}, [currentKey]);
 
-	const onDelete = useCallback(() => {
-		const currentSession = sessionStore.getByKey(currentKey);
-		const msgCount = currentSession ? currentSession.messageCount || 0 : 0;
-		const nextKey = nextSessionKey(currentKey);
-		const applyDeletedState = (): void => {
-			removeSessionFromClientState(currentKey, { nextKey });
-			switchSession(nextKey);
-		};
-		const runDelete = (force: boolean): void => {
-			const request: Record<string, unknown> = { key: currentKey };
-			if (force) request.force = true;
-			sendRpc("sessions.delete", request).then((res) => {
-				if (refusedForWorktree(res)) {
-					fetchSessions();
-					confirmWorktreeLoss(fullName).then((yes) => {
-						if (yes) runDelete(true);
-					});
-					return;
-				}
-				if (!res?.ok) {
-					showToast(withReason(sessionT("header.deleteFailed"), res?.error), "error");
-					fetchSessions();
-					return;
-				}
-				applyDeletedState();
-				fetchSessions();
-			});
-		};
-		const isUnmodifiedFork = currentSession && currentSession.forkPoint != null && msgCount <= currentSession.forkPoint;
-		if (msgCount > 0 && !isUnmodifiedFork) {
-			const below = sessionStore.sessions.value.filter((other) => other.parentSessionKey === currentKey).length;
-			const losses = [sessionT("header.deletedMessages", { count: msgCount })];
-			if (below > 0) losses.push(sessionT("header.keptSubSessions", { count: below }));
-			confirmAction({
-				title: sessionT("header.deleteConfirm", { name: fullName }),
-				text: losses.join(" "),
-				confirmLabel: sessionT("header.deleteTooltip"),
-				tone: "danger",
-			}).then((yes) => {
-				if (yes) runDelete(false);
-			});
-		} else {
-			runDelete(false);
-		}
-	}, [currentKey, fullName, sessionDataVersion]);
-
 	const onClear = useCallback(async () => {
 		if (clearing) return;
 		const count = sessionStore.getByKey(currentKey)?.messageCount || 0;
@@ -281,35 +184,6 @@ export function SessionHeader({
 		await clearActiveSession().finally(() => setClearing(false));
 	}, [clearing, currentKey, fullName]);
 
-	const shareSnapshot = useCallback(
-		async (visibility: string) => {
-			const res = await sendRpc<SharePayload>("sessions.share.create", { key: currentKey, visibility });
-			if (!(res?.ok && res.payload?.path)) {
-				showToast(withReason(sessionT("menu.shareFailed"), res?.error), "error");
-				return;
-			}
-
-			const url = buildShareUrl(res.payload);
-			clearSessionHistoryCache(currentKey);
-			switchSession(currentKey);
-			fetchSessions();
-
-			await copyShareUrl(url, visibility);
-
-			if (visibility === "private") {
-				showToast(sessionT("share.privateNotice"), "success");
-			}
-		},
-		[currentKey],
-	);
-
-	const onShare = useCallback(() => {
-		shareVisibilityDialog().then((visibility) => {
-			if (!visibility) return;
-			void shareSnapshot(visibility);
-		});
-	}, [shareSnapshot]);
-
 	const onSaveMarkdown = useCallback(() => {
 		if (savingMarkdown) return;
 		setSavingMarkdown(true);
@@ -318,28 +192,6 @@ export function SessionHeader({
 			.catch((error: unknown) => showToast(withReason(sessionT("header.markdownSaveFailed"), error), "error"))
 			.finally(() => setSavingMarkdown(false));
 	}, [currentKey, fullName, savingMarkdown]);
-
-	const onArchive = useCallback(() => {
-		if (!(session && canArchive)) return;
-		const nextArchived = !session.archived;
-		sendRpc("sessions.patch", { key: currentKey, archived: nextArchived }).then((res) => {
-			if (!res?.ok) {
-				showToast(
-					withReason(sessionT(nextArchived ? "menu.archiveFailed" : "menu.unarchiveFailed"), res?.error),
-					"error",
-				);
-				return;
-			}
-			if (session) {
-				session.archived = nextArchived;
-				session.dataVersion.value++;
-			}
-			if (nextArchived && sessionStore.sessionListView.value !== "archived") {
-				switchSession("main");
-			}
-			fetchSessions();
-		});
-	}, [canArchive, currentKey, session]);
 
 	// A session attached to a chat runs every turn as an untrusted public turn:
 	// no tools, no memory, no project context, because the chat's history holds
@@ -432,15 +284,9 @@ export function SessionHeader({
 		];
 	}
 
-	const sessionMenu = (): MenuSpec => {
+	const menu = (): MenuSpec => {
 		const items: MenuItem[] = [];
 		if (canRename) {
-			items.push({
-				id: "rename",
-				label: sessionT("header.renameSessionTooltip"),
-				icon: "edit",
-				onSelect: () => setRenamingKey(currentKey),
-			});
 			items.push({
 				id: "auto-title",
 				label: sessionT("header.autoTitle"),
@@ -450,14 +296,6 @@ export function SessionHeader({
 				onSelect: onGenerateTitle,
 			});
 		}
-		if (!isCron)
-			items.push({
-				id: "fork",
-				label: sessionT("header.forkTooltip"),
-				icon: "fork",
-				onSelect: () => void forkSession(currentKey),
-			});
-		if (!isCron) items.push({ id: "share", label: sessionT("header.shareTooltip"), icon: "share", onSelect: onShare });
 		items.push({
 			id: "markdown",
 			label: sessionT("header.saveMarkdownTooltip"),
@@ -465,14 +303,6 @@ export function SessionHeader({
 			disabled: savingMarkdown,
 			onSelect: onSaveMarkdown,
 		});
-		if (canArchive) {
-			items.push({
-				id: "archive",
-				label: session?.archived ? sessionT("header.unarchiveTooltip") : sessionT("header.archiveTooltip"),
-				icon: "archive",
-				onSelect: onArchive,
-			});
-		}
 		if (canUnbindChannel) {
 			items.push({
 				id: "unbind",
@@ -512,15 +342,15 @@ export function SessionHeader({
 				onSelect: () => void onClear(),
 			});
 		}
-		items.push({
-			id: "delete",
-			label: sessionT("header.deleteTooltip"),
-			icon: "trash",
-			danger: true,
-			separatorBefore: !isMain,
-			onSelect: onDelete,
+		if (!session) return { label: fullName || t("chat:ctx.sec.session"), items };
+		return buildSessionMenu(session, {
+			anchor: () => {
+				const box = title.current?.getBoundingClientRect();
+				return { x: box?.left ?? 0, y: box?.bottom ?? 0 };
+			},
+			onRename: () => setRenamingKey(currentKey),
+			extras: items,
 		});
-		return { label: fullName || t("chat:ctx.sec.session"), items };
 	};
 
 	return (
@@ -561,7 +391,7 @@ export function SessionHeader({
 										variant="ghost"
 										className="min-w-0"
 										label={t("chat:a11y.sessionActions", { name: fullName })}
-										getMenu={sessionMenu}
+										getMenu={menu}
 									>
 										{fullName}
 									</MenuButton>

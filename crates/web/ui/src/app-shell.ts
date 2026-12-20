@@ -22,18 +22,42 @@ function writeCollapsed(collapsed: boolean): void {
 	}
 }
 
-export function setSidebarCollapsed(collapsed: boolean): void {
+/** Folded by the page to make room for a pane, not by the user. */
+let foldedForPane = false;
+/** The user opened it again beside that pane: it stays. */
+let keptBesidePane = false;
+
+function applyCollapsed(collapsed: boolean): void {
 	document.body.classList.toggle("sidebar-collapsed", collapsed);
 	const btn = document.getElementById("sidebarCollapseBtn");
 	if (btn) {
 		labelStaticElement(btn, collapsed ? "common:sidebar.expand" : "common:sidebar.collapse");
 		btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
 	}
+}
+
+export function setSidebarCollapsed(collapsed: boolean): void {
+	keptBesidePane = foldedForPane && !collapsed;
+	foldedForPane = false;
+	applyCollapsed(collapsed);
 	writeCollapsed(collapsed);
 }
 
+export function foldSidebarForPane(): void {
+	if (keptBesidePane || document.body.classList.contains("sidebar-collapsed")) return;
+	foldedForPane = true;
+	applyCollapsed(true);
+}
+
+export function unfoldSidebarAfterPane(): void {
+	keptBesidePane = false;
+	if (!foldedForPane) return;
+	foldedForPane = false;
+	applyCollapsed(false);
+}
+
 export function initAppShell(): void {
-	setSidebarCollapsed(readCollapsed());
+	applyCollapsed(readCollapsed());
 
 	document.getElementById("sidebarCollapseBtn")?.addEventListener("click", () => {
 		setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));

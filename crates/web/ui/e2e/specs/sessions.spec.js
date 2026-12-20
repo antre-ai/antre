@@ -460,14 +460,14 @@ test.describe("Session management", () => {
 		await expectPageContentMounted(page);
 
 		await expect(await sessionMenuItem(page, "Clear the conversation")).toBeVisible();
-		await expect(await sessionMenuItem(page, "Delete the session")).toBeVisible();
-		await expect(await sessionMenuItem(page, "Archive the session")).toBeVisible();
+		await expect(await sessionMenuItem(page, "Delete")).toBeVisible();
+		await expect(await sessionMenuItem(page, "Archive")).toBeVisible();
 		await page.keyboard.press("Escape");
 
 		await createSession(page);
 
 		await expect(await sessionMenuItem(page, "Clear the conversation")).toHaveCount(0);
-		await expect(await sessionMenuItem(page, "Delete the session")).toBeVisible();
+		await expect(await sessionMenuItem(page, "Delete")).toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -487,7 +487,7 @@ test.describe("Session management", () => {
 
 		await expect(sessionItem).toBeVisible({ timeout: 10_000 });
 
-		await (await sessionMenuItem(page, "Archive the session")).click();
+		await (await sessionMenuItem(page, "Archive")).click();
 		await expect(page).toHaveURL(/\/chats\/main$/);
 		await expect(sessionItem).toHaveCount(0);
 
@@ -497,7 +497,7 @@ test.describe("Session management", () => {
 		await sessionItem.click();
 		await expect(page).toHaveURL(new RegExp(`/chats/${sessionKey.replace(/:/g, "/")}$`));
 
-		await (await sessionMenuItem(page, "Unarchive the session")).click();
+		await (await sessionMenuItem(page, "Unarchive")).click();
 		await expect(sessionItem).toHaveCount(0);
 
 		await page.getByRole("button", { name: "Back to sessions", exact: true }).click();
@@ -514,7 +514,7 @@ test.describe("Session management", () => {
 		const mainItem = page.locator('#sessionList .session-item[data-session-key="main"]');
 		await expect(mainItem).toBeVisible({ timeout: 10_000 });
 
-		await (await sessionMenuItem(page, "Archive the session")).click();
+		await (await sessionMenuItem(page, "Archive")).click();
 		await expect(mainItem).toHaveCount(0);
 
 		await openArchivedView(page);
@@ -546,14 +546,17 @@ test.describe("Session management", () => {
 			.poll(() => page.evaluate(() => window.__antre_stores?.sessionStore?.getByKey?.("main")?.messageCount || 0))
 			.toBe(0);
 
-		const deleteBtn = await sessionMenuItem(page, "Delete the session");
+		const deleteBtn = await sessionMenuItem(page, "Delete");
 		await expect(deleteBtn).toBeVisible({ timeout: 10_000 });
 		await deleteBtn.click();
 
-		// An empty main deletes without the confirmation dialog and hands the
-		// view to another session.
+		// The view goes to another session at once; the server is asked when the toast leaves.
 		await expect.poll(() => page.url(), { timeout: 10_000 }).not.toMatch(/\/chats\/main$/);
 		await expect(mainItem).toHaveCount(0);
+		await page
+			.getByTestId("toast")
+			.getByRole("button", { name: /^Dismiss/ })
+			.click();
 		await expect
 			.poll(async () => {
 				const response = await sendRpcFromPage(page, "sessions.list", {});
@@ -776,7 +779,7 @@ test.describe("Session management", () => {
 			}
 		});
 
-		await (await sessionMenuItem(page, "Share a snapshot")).click();
+		await (await sessionMenuItem(page, "Share\u2026")).click();
 		await expect(page.locator('[data-share-visibility="public"]')).toBeVisible({ timeout: 10_000 });
 		await expect(
 			page.getByText(
@@ -817,7 +820,7 @@ test.describe("Session management", () => {
 		const pageErrors = await navigateAndWait(page, "/");
 		await waitForWsConnected(page);
 
-		await (await sessionMenuItem(page, "Share a snapshot")).click();
+		await (await sessionMenuItem(page, "Share\u2026")).click();
 		await expect(page.locator('[data-share-visibility="public"]')).toBeVisible({ timeout: 10_000 });
 		await page.locator('[data-share-visibility="public"]').click();
 
@@ -988,7 +991,7 @@ test.describe("Session management", () => {
 
 		await createSession(page);
 		const parentKey = await page.evaluate(() => window.__antre_stores?.sessionStore?.activeSessionKey?.value);
-		const forkBtn = await sessionMenuItem(page, "Fork the session");
+		const forkBtn = await sessionMenuItem(page, "Fork");
 		await expect(forkBtn).toBeVisible({ timeout: 10_000 });
 		await forkBtn.click();
 		await expect
@@ -1030,70 +1033,29 @@ test.describe("Session management", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("deleting unmodified fork skips confirmation dialog", async ({ page }) => {
+	test("a fork is deleted from the title with no question, and Undo opens it again", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/");
 		await waitForWsConnected(page);
 
 		// Create a parent session, then fork it for a real unmodified fork.
 		await createSession(page);
-		const forkBtn = await sessionMenuItem(page, "Fork the session");
+		const forkBtn = await sessionMenuItem(page, "Fork");
 		await expect(forkBtn).toBeVisible({ timeout: 10_000 });
 		const parentSessionUrl = page.url();
 		await forkBtn.click();
 		await expect.poll(() => page.url(), { timeout: 10_000 }).not.toBe(parentSessionUrl);
 
 		const forkSessionUrl = page.url();
-		const deleteBtn = await sessionMenuItem(page, "Delete the session");
+		const deleteBtn = await sessionMenuItem(page, "Delete");
 		await expect(deleteBtn).toBeVisible({ timeout: 10_000 });
 		await deleteBtn.click();
 
-		// The confirmation dialog should NOT be visible.
-		const confirmModal = page.getByRole("alertdialog", { name: /^Delete the session “.+”\?$/ });
-		await expect(confirmModal).toHaveCount(0);
+		await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
-		// The session should be deleted immediately (no dialog appeared)
-		// so we should navigate away from the fork session URL.
-		// switchSession uses history.replaceState (no navigation event),
-		// so poll the URL rather than using waitForURL which waits for "load".
+		// switchSession uses history.replaceState, which is no navigation to wait for.
 		await expect.poll(() => page.url(), { timeout: 10_000 }).not.toBe(forkSessionUrl);
-
-		expect(pageErrors).toEqual([]);
-	});
-
-	test("deleting modified fork still shows confirmation dialog", async ({ page }) => {
-		const pageErrors = await navigateAndWait(page, "/");
-		await waitForWsConnected(page);
-
-		await createSession(page);
-
-		// Simulate a modified fork: messageCount > forkPoint
-		await expect
-			.poll(
-				() =>
-					page.evaluate(() => {
-						const store = window.__antre_stores?.sessionStore;
-						const session = store?.activeSession?.value;
-						if (!session) return false;
-						session.forkPoint = 3;
-						session.messageCount = 5;
-						session.dataVersion.value++;
-						return true;
-					}),
-				{ timeout: 10_000 },
-			)
-			.toBe(true);
-
-		const deleteBtn = await sessionMenuItem(page, "Delete the session");
-		await expect(deleteBtn).toBeVisible();
-		await deleteBtn.click();
-
-		// The confirmation dialog SHOULD appear
-		const confirmModal = page.getByRole("alertdialog", { name: /^Delete the session “.+”\?$/ });
-		await expect(confirmModal).toBeVisible({ timeout: 10_000 });
-
-		// Dismiss the dialog by clicking Cancel
-		await confirmModal.getByRole("button", { name: "Cancel", exact: true }).click();
-		await expect(confirmModal).toHaveCount(0);
+		await page.getByRole("button", { name: "Undo", exact: true }).click();
+		await expect.poll(() => page.url(), { timeout: 10_000 }).toBe(forkSessionUrl);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -1179,7 +1141,7 @@ test.describe("Session management", () => {
 		await expect(titleButton).toContainText("New session", { timeout: 5_000 });
 
 		await titleButton.click();
-		await page.getByRole("menuitem", { name: "Rename the session", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
 		const renameInput = nameMount.getByRole("textbox");
 		await expect(renameInput).toBeVisible({ timeout: 5_000 });
 
@@ -1216,7 +1178,7 @@ test.describe("Session management", () => {
 		// Rename from the session title menu.
 		const nameMount = page.locator("#sessionNameMount");
 		await nameMount.getByRole("button", { name: /^Session actions: / }).click();
-		await page.getByRole("menuitem", { name: "Rename the session", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
 		const renameInput = nameMount.getByRole("textbox");
 		await expect(renameInput).toBeVisible({ timeout: 5_000 });
 
@@ -1311,18 +1273,16 @@ test.describe("Session management", () => {
 		await expect(page.locator(".msg")).not.toHaveCount(0, { timeout: 5_000 });
 
 		// Verify delete and archive buttons are visible
-		const archiveBtn = await sessionMenuItem(page, "Archive the session");
-		const deleteBtn = await sessionMenuItem(page, "Delete the session");
+		const archiveBtn = await sessionMenuItem(page, "Archive");
+		const deleteBtn = await sessionMenuItem(page, "Delete");
 		await expect(archiveBtn).toBeVisible({ timeout: 5_000 });
 		await expect(deleteBtn).toBeVisible({ timeout: 5_000 });
 
-		// Click delete — should show confirmation since it has messages
 		await deleteBtn.click();
-
-		const confirmModal = page.getByRole("alertdialog", { name: /^Delete the session “.+”\?$/ });
-		await expect(confirmModal).toBeVisible({ timeout: 10_000 });
-		await confirmModal.getByRole("button", { name: "Delete the session", exact: true }).click();
-		await expect(confirmModal).toHaveCount(0, { timeout: 10_000 });
+		await page
+			.getByTestId("toast")
+			.getByRole("button", { name: /^Dismiss/ })
+			.click();
 
 		// Wait for the delete to propagate to the session store.
 		// Under CI load the delete handler's fetchSessions() can be

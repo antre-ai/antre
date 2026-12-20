@@ -1,8 +1,10 @@
 // ── Session context menu ────────────────────────────────────
 
 import { type MenuItem, type MenuSpec, openContextMenu } from "../components/ui/Menu";
+import { formatDateTime } from "../format";
 import { t } from "../i18n";
 import { openSessionInPane } from "../pages/chat/panes/session/session-panes";
+import { isArchivableSession } from "../sessions";
 import { projectStore } from "../stores/project-store";
 import { activeSessionKey, type Session } from "../stores/session-store";
 import {
@@ -73,13 +75,30 @@ function groupMenu(session: Session, anchor: { x: number; y: number }): void {
 	openContextMenu({ label: t("sessions:groups.moveTitle"), items }, anchor);
 }
 
-function rowAnchor(key: string): { x: number; y: number } {
+interface MenuPoint {
+	x: number;
+	y: number;
+}
+
+function rowAnchor(key: string): MenuPoint {
 	const row = document.querySelector<HTMLElement>(`.session-item[data-session-key="${CSS.escape(key)}"]`);
 	const rect = row?.getBoundingClientRect();
 	return { x: rect ? rect.right : 80, y: rect ? rect.top : 80 };
 }
 
-export function sessionMenu(session: Session): MenuSpec {
+interface SessionMenuPlace {
+	/** Where the lists of projects and groups open. */
+	anchor?: () => MenuPoint;
+	/** Edits the name where the menu is. */
+	onRename?: () => void;
+	/** Entries that only make sense there, before Archive. */
+	extras?: MenuItem[];
+}
+
+/** The same menu for a row of the list and for the title of the open session. */
+export function sessionMenu(session: Session, place: SessionMenuPlace = {}): MenuSpec {
+	const { anchor = () => rowAnchor(session.key), extras = [] } = place;
+	const canArchive = isArchivableSession(session.toMeta());
 	const pinned = pinnedSessionKeys.value.has(session.key);
 	const isCron = session.key.startsWith("cron:");
 	const isMain = session.key === "main";
@@ -91,9 +110,11 @@ export function sessionMenu(session: Session): MenuSpec {
 			icon: "edit",
 			disabled: !canRenameSession(session.key),
 			description: isMain ? t("sessions:menu.mainKeepsName") : undefined,
-			onSelect: () => {
-				renamingSessionKey.value = session.key;
-			},
+			onSelect:
+				place.onRename ??
+				(() => {
+					renamingSessionKey.value = session.key;
+				}),
 		},
 		{
 			id: "pin",
@@ -105,7 +126,7 @@ export function sessionMenu(session: Session): MenuSpec {
 			id: "move",
 			label: t("sessions:menu.moveToProject"),
 			icon: "folder",
-			onSelect: () => projectMenu(session, rowAnchor(session.key)),
+			onSelect: () => projectMenu(session, anchor()),
 		},
 		!onScreen && {
 			id: "open-in-pane",
@@ -117,7 +138,7 @@ export function sessionMenu(session: Session): MenuSpec {
 			id: "group",
 			label: t("sessions:groups.moveTo"),
 			icon: "list-plus",
-			onSelect: () => groupMenu(session, rowAnchor(session.key)),
+			onSelect: () => groupMenu(session, anchor()),
 		},
 		!isCron && {
 			id: "nest",
@@ -147,15 +168,12 @@ export function sessionMenu(session: Session): MenuSpec {
 			icon: "share",
 			onSelect: () => void shareSession(session.key),
 		},
-		{
+		...extras.map((item, index) => (index === 0 ? { ...item, separatorBefore: true } : item)),
+		canArchive && {
 			id: "archive",
 			label: session.archived ? t("sessions:header.unarchive") : t("sessions:header.archive"),
 			icon: "archive",
-			separatorBefore: isCron,
-			// Archiving main stays in the chat header; an archived main must be
-			// restorable from the archived list, where only this menu exists.
-			disabled: isMain && !session.archived,
-			description: isMain && !session.archived ? t("sessions:menu.mainFromTitle") : undefined,
+			separatorBefore: isCron || extras.length > 0,
 			onSelect: () => void setArchived(session.key, !session.archived),
 		},
 		{
@@ -164,10 +182,12 @@ export function sessionMenu(session: Session): MenuSpec {
 			icon: "trash",
 			danger: true,
 			separatorBefore: true,
-			disabled: isMain,
-			description: isMain ? t("sessions:menu.mainFromTitle") : undefined,
 			onSelect: () => deleteSessionWithUndo(session.key),
 		},
 	];
-	return { label: sessionDisplayName(session), items: items.filter((item) => item !== false) };
+	return {
+		label: sessionDisplayName(session),
+		items: items.filter((item) => item !== false),
+		note: session.updatedAt ? t("sessions:menu.lastActivity", { when: formatDateTime(session.updatedAt) }) : undefined,
+	};
 }

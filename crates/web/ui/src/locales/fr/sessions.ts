@@ -70,29 +70,21 @@ export default {
 	// Session header
 	header: {
 		fork: "Dupliquer",
-		forkTooltip: "Dupliquer la session",
-		shareTooltip: "Partager un instantané",
 		clearTooltip: "Effacer la conversation",
 		clearConfirm: "Effacer la conversation de « {{name}} » ?",
 		delete: "Supprimer",
 		deleteTooltip: "Supprimer la session",
-		deleteConfirm: "Supprimer la session « {{name}} » ?",
 		deletedMessages_one: "Son seul message est supprimé définitivement.",
 		deletedMessages_other: "Ses {{count}} messages sont supprimés définitivement.",
-		keptSubSessions_one: "Sa sous-session reste, au premier niveau.",
-		keptSubSessions_other: "Ses {{count}} sous-sessions restent, au premier niveau.",
 		deleteWorktreeConfirm: "Supprimer la session « {{name}} » et ses modifications non commitées ?",
 		deleteWorktreeText:
 			"Son worktree contient des modifications qui ne sont dans aucun commit. Elles sont perdues avec la session.",
-		renameSessionTooltip: "Renommer la session",
 		generateTitleTooltip: "Générer un titre à partir de la conversation",
 		generateTitleFailed: "Impossible de générer un titre",
 		autoTitle: "Générer un titre",
 		deleteFailed: "Impossible de supprimer la session",
 		archive: "Archiver",
-		archiveTooltip: "Archiver la session",
 		unarchive: "Désarchiver",
-		unarchiveTooltip: "Désarchiver la session",
 		markdownSaved: "Session enregistrée en Markdown",
 		markdownSaveFailed: "Impossible d’enregistrer la session en Markdown",
 		saveMarkdownTooltip: "Enregistrer en Markdown",
@@ -124,6 +116,7 @@ export default {
 
 	// ── Context menus ────────────────────────────────────────
 	menu: {
+		lastActivity: "Dernière activité : {{when}}",
 		renameFailed: "Impossible de renommer la session",
 		moveFailed: "Impossible de déplacer la session",
 		movedTo: "Session déplacée vers {{project}}",
@@ -133,9 +126,7 @@ export default {
 		shareCopied: "Lien de partage copié",
 		archiveFailed: "Impossible d’archiver la session",
 		unarchiveFailed: "Impossible de désarchiver la session",
-		mainNotDeletable: "La session principale ne peut pas être supprimée",
 		mainKeepsName: "La session principale garde son nom",
-		mainFromTitle: "Pour la session principale, passez par le menu de son titre",
 		deleted: "Session « {{name}} » supprimée",
 		undo: "Annuler",
 		keptForWorktree:

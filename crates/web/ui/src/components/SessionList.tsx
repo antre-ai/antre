@@ -64,6 +64,7 @@ import { BrandIcon } from "./ui/BrandIcon";
 import { ChipButton } from "./ui/Chip";
 import { Icon } from "./ui/Icon";
 import { InlineEdit } from "./ui/InlineEdit";
+import { Avatar } from "./ui/List";
 import { contextMenuTrigger, MenuButton } from "./ui/Menu";
 import { tipAttributes } from "./ui/Tooltip";
 
@@ -217,6 +218,7 @@ function SessionItem({
 	const parentAgentId = session.parentSessionKey ? keyMap[session.parentSessionKey]?.agent_id || "main" : null;
 	const showAgentBadge = parentAgentId ? parentAgentId !== agentId : !inAgentSection && agentId !== "main";
 	const agentName = agentDisplayName(agentId);
+	const agentLabel = t("sessions:row.agent", { name: agentName });
 	const codingAgent = sessionAgentName(session);
 
 	const href = sessionPath(session.key);
@@ -276,10 +278,13 @@ function SessionItem({
 						<span data-label-text>{sessionDisplayName(session)}</span>
 					)}
 					{showAgentBadge && (
-						<span className="session-agent-badge session-agent-badge--owner">
-							<Badge size="sm" outline title={t("sessions:row.agent", { name: agentName })}>
-								@{agentName}
-							</Badge>
+						<span
+							className="session-agent-mark"
+							role="img"
+							aria-label={agentLabel}
+							{...tipAttributes(agentLabel, agentLabel)}
+						>
+							<Avatar size="sm">{[...agentName.trim()][0]?.toUpperCase()}</Avatar>
 						</span>
 					)}
 					{codingAgent && (

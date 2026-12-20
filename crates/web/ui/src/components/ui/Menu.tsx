@@ -56,6 +56,8 @@ export interface MenuItem {
 export interface MenuSpec {
 	label: string;
 	items: MenuItem[];
+	/** A fact about what the menu is for, under its items. */
+	note?: string;
 }
 
 interface OpenMenu extends MenuSpec {
@@ -68,6 +70,7 @@ interface OpenMenu extends MenuSpec {
 
 export const openMenuState = signal<OpenMenu | null>(null);
 
+const NOTE_ID = "an-menu-note";
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_SLOP_PX = 10;
 
@@ -421,6 +424,7 @@ function ContextMenuHost() {
 				className={open.sheet ? "an-sheet" : "an-menu"}
 				role="menu"
 				aria-label={open.label}
+				aria-describedby={open.note ? NOTE_ID : undefined}
 				style={style}
 				onKeyDown={onKeyDown}
 			>
@@ -445,6 +449,11 @@ function ContextMenuHost() {
 						</Fragment>
 					);
 				})}
+				{open.note ? (
+					<div id={NOTE_ID} className="an-menu__note">
+						{open.note}
+					</div>
+				) : null}
 				{open.sheet ? (
 					<button type="button" className="an-menu__item an-sheet__cancel" onClick={closeContextMenu}>
 						{t("common:actions.cancel")}
