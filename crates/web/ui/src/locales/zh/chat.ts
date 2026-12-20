@@ -1054,6 +1054,7 @@ export default {
 		enabled: "沙盒已开启。命令现在在沙盒中运行。",
 		disabled: "沙盒已关闭。命令现在直接在运行 Antre 的机器上运行。",
 		preparing: "正在准备沙盒（首次可能需要一分钟）…",
+		changeFailed: "无法更改会话的沙盒",
 		setupFailed: "无法准备沙盒：{{error}}",
 		buildFailed: "无法构建沙盒镜像：{{error}}",
 		provisionFailed: "无法安装沙盒软件包：{{error}}",

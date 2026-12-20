@@ -1062,6 +1062,7 @@ export default {
 		enabled: "Sandbox on. Commands now run in the sandbox.",
 		disabled: "Sandbox off. Commands now run directly on the machine that runs Antre.",
 		preparing: "Preparing the sandbox (the first time can take a minute)…",
+		changeFailed: "Could not change the sandbox of the session",
 		setupFailed: "Could not prepare the sandbox: {{error}}",
 		buildFailed: "Could not build the sandbox image: {{error}}",
 		provisionFailed: "Could not install the packages of the sandbox: {{error}}",

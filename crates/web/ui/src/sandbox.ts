@@ -3,9 +3,12 @@
 import { signal } from "@preact/signals";
 import { updateCommandInputUI, updateTokenBar } from "./chat-ui";
 import { sendRpc } from "./helpers";
+import { t } from "./i18n";
+import { withReason } from "./refusal";
 import * as sig from "./signals";
 import * as S from "./state";
 import type { SandboxMode } from "./types/gon";
+import { showToast } from "./ui";
 
 interface SandboxInfoRecord {
 	backend?: string;
@@ -38,11 +41,9 @@ export interface CachedImage {
 	size?: string;
 }
 
-interface SessionPatchResult {
-	result?: {
-		sandbox_enabled?: boolean;
-		sandbox_image?: string;
-	};
+interface SandboxSetting {
+	sandbox_enabled?: boolean | null;
+	sandbox_image?: string | null;
 }
 
 const NON_SANDBOX_BACKENDS = new Set(["none", "restricted-host"]);
@@ -110,10 +111,23 @@ export function updateSandboxUI(enabled: boolean): void {
 	updateTokenBar();
 }
 
-export async function toggleSandbox(): Promise<void> {
+interface SandboxChange {
+	sandboxEnabled?: boolean;
+	sandboxImage?: string;
+	sandboxBackend?: string;
+}
+
+/** The page says where commands run only once the server does: a refused change must not look done. */
+async function changeSandbox(change: SandboxChange, show: (setting: SandboxSetting) => void): Promise<void> {
+	const key = S.activeSessionKey;
+	const res = await sendRpc<SandboxSetting>("sessions.patch", { key, ...change });
+	if (!res?.ok) showToast(withReason(t("chat:sandbox.changeFailed"), res?.error), "error");
+	else if (S.activeSessionKey === key) show(res.payload ?? {});
+}
+
+export function toggleSandbox(): Promise<void> {
 	const enabled = !S.sessionSandboxEnabled;
-	const res = await sendRpc<SessionPatchResult>("sessions.patch", { key: S.activeSessionKey, sandboxEnabled: enabled });
-	updateSandboxUI(res?.payload?.result ? !!res.payload.result.sandbox_enabled : enabled);
+	return changeSandbox({ sandboxEnabled: enabled }, (setting) => updateSandboxUI(setting.sandbox_enabled ?? enabled));
 }
 
 export function updateSandboxImageUI(image: string | null): void {
@@ -121,13 +135,13 @@ export function updateSandboxImageUI(image: string | null): void {
 	sandboxImage.value = image || null;
 }
 
-export function selectSandboxBackend(backendId: string): void {
-	void sendRpc<SessionPatchResult>("sessions.patch", { key: S.activeSessionKey, sandboxBackend: backendId });
-	S.setSessionSandboxBackend(backendId);
+export function selectSandboxBackend(backendId: string): Promise<void> {
+	return changeSandbox({ sandboxBackend: backendId }, () => S.setSessionSandboxBackend(backendId));
 }
 
 /** Null goes back to the default image. */
-export async function selectSandboxImage(tag: string | null): Promise<void> {
-	const res = await sendRpc<SessionPatchResult>("sessions.patch", { key: S.activeSessionKey, sandboxImage: tag || "" });
-	updateSandboxImageUI(res?.payload?.result ? (res.payload.result.sandbox_image ?? null) : tag);
+export function selectSandboxImage(tag: string | null): Promise<void> {
+	return changeSandbox({ sandboxImage: tag || "" }, (setting) =>
+		updateSandboxImageUI(setting.sandbox_image === undefined ? tag : setting.sandbox_image),
+	);
 }

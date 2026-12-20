@@ -1068,6 +1068,7 @@ export default {
 		disabled:
 			"Bac à sable désactivé. Les commandes s’exécutent maintenant directement sur la machine qui héberge Antre.",
 		preparing: "Préparation du bac à sable (la première fois peut prendre une minute)…",
+		changeFailed: "Impossible de changer le bac à sable de la session",
 		setupFailed: "Impossible de préparer le bac à sable : {{error}}",
 		buildFailed: "Impossible de construire l’image du bac à sable : {{error}}",
 		provisionFailed: "Impossible d’installer les paquets du bac à sable : {{error}}",

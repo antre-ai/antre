@@ -1054,6 +1054,7 @@ export default {
 		enabled: "沙盒已開啟。指令現在會在沙盒中執行。",
 		disabled: "沙盒已關閉。指令現在會直接在執行 Antre 的機器上執行。",
 		preparing: "正在準備沙盒（首次可能需要一分鐘）…",
+		changeFailed: "無法變更工作階段的沙盒",
 		setupFailed: "無法準備沙盒：{{error}}",
 		buildFailed: "無法建置沙盒映像檔：{{error}}",
 		provisionFailed: "無法安裝沙盒套件：{{error}}",

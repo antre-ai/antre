@@ -213,6 +213,55 @@ test.describe("What the server refuses in a session", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("the header says where commands run, not where one asked them to run", async ({ page }) => {
+		const switchAnswer = ({ key }) => ({
+			entry: { key, label: key === "main" ? "main" : "Other", messageCount: 0, sandbox_enabled: false },
+			history: [],
+			historyOmitted: false,
+			replying: false,
+		});
+		await page.route("**/api/sandbox/available-backends", (route) =>
+			route.fulfill({ json: { backends: [{ id: "docker", label: "Docker", available: true }], default: "docker" } }),
+		);
+		await page.route("**/api/images/cached", (route) =>
+			route.fulfill({ json: { images: [{ tag: "mine:latest", skill_name: "mine", size: "1 GB" }] } }),
+		);
+		const { errors, rpc } = await openChat(page, { answers: { "sessions.switch": switchAnswer } });
+		const patch = await holdRpc(page, "sessions.patch");
+		const sandbox = page.getByRole("button", { name: /^Sandbox: / });
+		const image = page.getByRole("button", { name: /^Sandbox image: / });
+		const failed = toast(page, `Could not change the sandbox of the session: ${WHY}`);
+
+		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
+		await sandbox.click();
+		await patch.answer(REFUSED);
+		await expect(failed).toBeVisible();
+		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
+		await page.getByTestId("toast").getByRole("button", { name: "Dismiss", exact: true }).click();
+
+		for (const name of [/^mine:latest/, /^Docker/]) {
+			const before = await image.getAttribute("aria-label");
+			await image.click();
+			await page.getByRole("menuitemradio", { name }).click();
+			await patch.answer(REFUSED);
+			await expect(failed).toBeVisible();
+			await expect(image).toHaveAccessibleName(before);
+			await page.getByTestId("toast").getByRole("button", { name: "Dismiss", exact: true }).click();
+		}
+
+		// An answer that comes once another session is open is not about that one.
+		await sandbox.click();
+		await page.evaluate(() => window.__antre_modules.sessions.switchSession("session:other"));
+		await waitForChatSessionReady(page);
+		await patch.answer({ sandbox_enabled: true });
+		expect(rpc.params("sessions.patch").at(-1).key).toBe("main");
+		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
+		await sandbox.click();
+		await patch.answer({ sandbox_enabled: true });
+		await expect(sandbox).toHaveAccessibleName("Sandbox: Sandboxed");
+		expect(errors).toEqual([]);
+	});
+
 	test("the actions of a message say what failed, then why", async ({ page }) => {
 		const { errors } = await openChat(page, {
 			history: HISTORY,

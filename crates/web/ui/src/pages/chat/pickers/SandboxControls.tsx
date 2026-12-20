@@ -81,7 +81,7 @@ function backendItem(backend: SandboxBackend, index: number): MenuItem {
 		label: backendName(backend),
 		icon: backend.kind === "remote" ? "globe" : undefined,
 		checked: backend.id === S.sessionSandboxBackend,
-		onSelect: () => selectSandboxBackend(backend.id),
+		onSelect: () => void selectSandboxBackend(backend.id),
 	};
 }
 
