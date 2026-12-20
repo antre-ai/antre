@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { writeClipboard } from "../../clipboard";
 import { t } from "../../i18n";
 import { Button } from "./Button";
-import type { ButtonSize, ButtonVariant } from "./button-class";
 import { IconButton } from "./IconButton";
 import { Input, type InputProps } from "./Input";
 
@@ -21,10 +20,6 @@ export interface CopyButtonProps
 	/** Names the button, and is its text unless `iconOnly`. */
 	label?: string;
 	iconOnly?: boolean;
-	variant?: ButtonVariant;
-	size?: ButtonSize;
-	/** Called with false when the browser refuses; the button says so by itself. */
-	onCopied?: (ok: boolean) => void;
 	/** Placement only. */
 	className?: string;
 }
@@ -34,9 +29,6 @@ export function CopyButton({
 	text,
 	label = t("common:actions.copy"),
 	iconOnly,
-	variant,
-	size = "sm",
-	onCopied,
 	className,
 	...rest
 }: CopyButtonProps): VNode {
@@ -46,7 +38,6 @@ export function CopyButton({
 
 	const copy = async (): Promise<void> => {
 		const ok = await writeClipboard(typeof text === "function" ? text() : text);
-		onCopied?.(ok);
 		setState(ok ? "copied" : "failed");
 		clearTimeout(timer.current);
 		timer.current = setTimeout(() => setState("idle"), FEEDBACK_MS);
@@ -58,16 +49,10 @@ export function CopyButton({
 		failed: t("common:errors.copyFailed"),
 	};
 	const icon = state === "copied" ? "check" : state === "failed" ? "warn" : "copy";
-	const shared = { ...rest, icon, size, className, onClick: () => void copy() } as const;
+	const shared = { ...rest, icon, size: "sm", className, onClick: () => void copy() } as const;
 	return (
 		<>
-			{iconOnly ? (
-				<IconButton {...shared} label={texts[state]} />
-			) : (
-				<Button {...shared} variant={variant}>
-					{texts[state]}
-				</Button>
-			)}
+			{iconOnly ? <IconButton {...shared} label={texts[state]} /> : <Button {...shared}>{texts[state]}</Button>}
 			<span className="sr-only" aria-live="polite">
 				{state === "idle" ? "" : texts[state]}
 			</span>

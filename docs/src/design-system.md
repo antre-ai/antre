@@ -159,8 +159,7 @@ label that is only text: no markup in the children.
   click only: it does not change what Enter does. `preselect={false}` lets Enter
   send the text until an arrow has picked; Tab completes it with the first option.
 - `InlineEdit` stays until its owner takes it away, so a refused name can be
-  tried again. `Slider` follows the handle by itself: pass `onInput` only when
-  something else must move with it, `onChange` to save.
+  tried again.
 - Choices (`Select`, `Checkbox`, `Switch`…) show what their owner holds, and go
   back when it refuses. Keep the value in state: do not read it from the DOM.
 - `layout="row"` puts the label on the left: settings that each stand alone.
@@ -640,7 +639,7 @@ stroke; `npm run build:theme` makes its name a type.
 
 | Check | What it refuses |
 |-------|-----------------|
-| `unit/design-system.test.ts` (`npm run test:unit`) | In a page: a raw control, a tooltip of the browser, an old class, a colour that is not a token, an emoji, a date written out of `format.ts`, a status region that is hidden while it is empty, an inline style, a class of the library. In a sheet of an area: the same colours, `!important`, a rule that changes the library or styles an element everywhere. Its few exceptions are in that file, each with its reason and its count |
+| `unit/design-system.test.ts` (`npm run test:unit`) | In a page: a raw control, a tooltip of the browser, an old class, a colour that is not a token, an emoji, a date written out of `format.ts`, a status region that is hidden while it is empty, HTML written into the page, an inline style, a class of the library. In a sheet of an area: the same colours, `!important`, a rule that changes the library or styles an element everywhere. Its few exceptions are in that file, each with its reason and its count |
 | `e2e/specs/tidy-layout.spec.js` | In the chat and in each section of the settings, on a phone and on a desktop: controls of one row that differ in height, an icon button that is not square, what leaves the screen or is cut, a target too small for a finger. `expectTidyLayout(page, name)` of `e2e/layout.js` checks any other page or dialog |
 | `e2e/specs/contrast.spec.js` | Text under 4.5:1, in both themes |
 | `e2e/gallery/` (`npm run e2e:gallery`) | All of this, with the keyboard, for each component in each state |

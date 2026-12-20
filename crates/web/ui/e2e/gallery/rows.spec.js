@@ -40,16 +40,6 @@ test.describe("a table whose rows open", () => {
 		await cell.dispatchEvent("click");
 		await expect(page.getByText("POST /v1/messages, 41 ms, call 4.")).toHaveCount(0);
 	});
-
-	test("the headers stay while the rows scroll", async ({ page }) => {
-		const table = page.getByTestId("calls");
-		const top = (await table.boundingBox()).y;
-		await table.evaluate((box) => {
-			box.scrollTop = 600;
-		});
-		const header = await page.getByTestId("calls").getByRole("columnheader", { name: "Host" }).boundingBox();
-		expect(Math.abs(header.y - top)).toBeLessThanOrEqual(1);
-	});
 });
 
 test("the messages of a row wait in it without taking room, and are read when they come", async ({ page }) => {
@@ -213,11 +203,9 @@ test.describe("the end of a row", () => {
 		});
 	}
 
-	test("a title is found alone, and a link can save its file", async ({ page }) => {
+	test("a title is found alone", async ({ page }) => {
 		await openGallery(page, "content");
 		await expect(page.getByText("Anthropic", { exact: true })).toBeVisible();
-		const file = page.getByRole("link", { name: "report.pdf", exact: true });
-		await expect(file).toHaveAttribute("download", "report.pdf");
 	});
 });
 
@@ -238,7 +226,7 @@ test("a row that shows something somewhere else says whether it does", async ({ 
 	await design.click();
 	await expect(design).toHaveAttribute("aria-pressed", "false");
 	const colour = (text) => page.getByText(text, { exact: true }).evaluate((element) => getComputedStyle(element).color);
-	expect(await colour("Open in the pane")).not.toBe(await colour("14:02"));
+	expect(await colour("Open in the pane")).not.toBe(await colour("Every Monday"));
 });
 
 test("code is copied whole, and the keyboard stops only on what scrolls", async ({ page, context }) => {

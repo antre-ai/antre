@@ -193,8 +193,6 @@ export interface ConfirmDialogProps extends RootProps {
 	danger?: boolean;
 	/** A second way to go ahead. */
 	alternative?: { label: string; onSelect: () => void };
-	/** While the confirmed action runs. */
-	busy?: boolean;
 	className?: string;
 }
 
@@ -207,11 +205,8 @@ export function ConfirmDialog({
 	onCancel,
 	danger,
 	alternative,
-	busy,
 	...rest
 }: ConfirmDialogProps): VNode {
-	// Not the native `disabled`, which would drop the focus out of the dialog.
-	const blocked = busy ? ({ "aria-disabled": true, onClick: undefined } as const) : {};
 	return (
 		<Dialog
 			{...rest}
@@ -220,18 +215,13 @@ export function ConfirmDialog({
 			title={title}
 			size="sm"
 			role="alertdialog"
-			dismissible={!busy}
 			footer={
 				<>
-					<Button onClick={onCancel} {...blocked} data-autofocus>
+					<Button onClick={onCancel} data-autofocus>
 						{t("common:actions.cancel")}
 					</Button>
-					{alternative ? (
-						<Button onClick={alternative.onSelect} {...blocked}>
-							{alternative.label}
-						</Button>
-					) : null}
-					<Button variant={danger ? "danger" : "primary"} onClick={onConfirm} busy={busy}>
+					{alternative ? <Button onClick={alternative.onSelect}>{alternative.label}</Button> : null}
+					<Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>
 						{confirmLabel}
 					</Button>
 				</>

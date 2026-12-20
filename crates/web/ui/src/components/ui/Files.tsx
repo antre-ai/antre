@@ -4,7 +4,6 @@ import { formatList } from "../../format";
 import { t } from "../../i18n";
 import { isAccepted } from "./accept";
 import { Button, type ButtonProps } from "./Button";
-import { blockedAttributes } from "./blocked";
 import { classNames } from "./class-names";
 import { cameThrough } from "./event-path";
 import { useControlRef } from "./hooks";
@@ -12,7 +11,6 @@ import { Icon } from "./Icon";
 import { LAYERS } from "./layers";
 import { FormMessage } from "./Notice";
 import type { RootProps } from "./root-props";
-import { Spinner } from "./Spinner";
 
 export interface FilePickerOptions {
 	/** Kinds of files: ".tar.gz,.tgz", "image/png,image/jpeg". */
@@ -95,7 +93,7 @@ interface FileDrop {
 }
 
 /** The innermost place for files takes them: one inside this one has then prevented the default of the event. */
-function useFileDrop(onDrop: (data: DataTransfer) => void, disabled: boolean | undefined): FileDrop {
+function useFileDrop(onDrop: (data: DataTransfer) => void, disabled = false): FileDrop {
 	const [over, setOver] = useState(false);
 	// What was entered last: leaving something else is moving inside.
 	const entered = useRef<EventTarget | null>(null);
@@ -112,7 +110,7 @@ function useFileDrop(onDrop: (data: DataTransfer) => void, disabled: boolean | u
 	}, [over]);
 
 	// Behind an open dialog, nothing takes files.
-	const isRefused = (event: DragEvent): boolean => !!disabled || cameThrough(event, LAYERS);
+	const isRefused = (event: DragEvent): boolean => disabled || cameThrough(event, LAYERS);
 	const handlers: FileDrop["handlers"] = {
 		onDragEnter: (event) => {
 			if (!hasFiles(event)) return;
@@ -145,8 +143,6 @@ export interface DropZoneProps extends RootProps, Omit<FilePickerOptions, "folde
 	label: ComponentChildren;
 	/** Kinds and size taken; what was picked. */
 	hint?: ComponentChildren;
-	busy?: boolean;
-	disabled?: boolean;
 	/** Takes the focus when it is drawn. */
 	focusOnMount?: boolean;
 	/** The button that opens the picker. */
@@ -159,8 +155,6 @@ export interface DropZoneProps extends RootProps, Omit<FilePickerOptions, "folde
 export function DropZone({
 	label,
 	hint,
-	busy,
-	disabled,
 	accept,
 	multiple,
 	onPick,
@@ -179,19 +173,17 @@ export function DropZone({
 		if (right.length > 0) onPick(multiple ? right : right.slice(0, 1));
 	};
 	const picker = useFilePicker({ accept, multiple, onPick: take, inputLabel });
-	const { over, handlers } = useFileDrop((data) => take([...data.files]), disabled || busy);
+	const { over, handlers } = useFileDrop((data) => take([...data.files]));
 	return (
 		<div {...rest} className={classNames("an-drop", className)}>
 			<button
 				ref={setControl}
 				type="button"
-				disabled={disabled}
 				onClick={picker.open}
-				{...blockedAttributes({ busy })}
 				{...handlers}
 				className={classNames("an-drop__zone", over && "is-over")}
 			>
-				{busy ? <Spinner /> : <Icon name="upload" />}
+				<Icon name="upload" />
 				<span className="an-drop__label">{label}</span>
 				{hint ? <span className="an-hint">{hint}</span> : null}
 			</button>

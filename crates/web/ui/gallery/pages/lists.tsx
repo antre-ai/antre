@@ -147,7 +147,7 @@ export function Files(): VNode {
 	const add = (files: File[]): void => setNames([...names, ...files.map((file) => file.name)]);
 	return (
 		<>
-			<Show title="DropZone: the file of a form; being sent; blocked" as="grid">
+			<Show title="DropZone: the file of a form" as="stack">
 				<DropZone
 					accept=".tar.gz,.tgz"
 					inputLabel="Archive"
@@ -155,8 +155,6 @@ export function Files(): VNode {
 					hint={archive ? "Drop another one to replace it." : ".tar.gz or .tgz, 200 MB at most"}
 					onPick={([file]) => setArchive(file ?? null)}
 				/>
-				<DropZone busy label="Reading backup.tar.gz…" onPick={add} />
-				<DropZone disabled label="Drop an archive here, or click to choose one" onPick={add} />
 			</Show>
 			<Show title="DropArea: a folder that takes files anywhere; its FileButton does the same" as="stack">
 				<DropArea

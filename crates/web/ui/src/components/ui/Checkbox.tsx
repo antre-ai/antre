@@ -2,7 +2,6 @@
 // keyboard, forms and screen readers work as everywhere else.
 
 import type { ComponentChildren, ComponentProps, VNode } from "preact";
-import { useEffect } from "preact/hooks";
 import { targetChecked } from "../../typed-events";
 import { type BlockedProps, blockedAttributes } from "./blocked";
 import { classNames } from "./class-names";
@@ -112,8 +111,6 @@ function textIds(
 export interface CheckboxProps extends NativeProps, OptionTextProps {
 	checked: boolean;
 	onChange: (checked: boolean) => void;
-	/** Some, not all, of what the box stands for is checked. */
-	indeterminate?: boolean;
 	id?: string;
 	/** Takes the focus once it is drawn. */
 	focusOnMount?: boolean;
@@ -123,7 +120,6 @@ export interface CheckboxProps extends NativeProps, OptionTextProps {
 export function Checkbox({
 	checked,
 	onChange,
-	indeterminate = false,
 	label,
 	hint,
 	hideLabel,
@@ -138,11 +134,7 @@ export function Checkbox({
 	const generatedId = useUniqueId();
 	const controlId = id ?? generatedId;
 	const redraw = useRedraw();
-	const [ref, controlRef] = useControlRef(given, focusOnMount);
-	// After each render: a click clears it in the browser even when the prop stays.
-	useEffect(() => {
-		if (ref.current) ref.current.indeterminate = indeterminate;
-	});
+	const [, controlRef] = useControlRef(given, focusOnMount);
 	return (
 		<OptionRow {...{ id: controlId, label, hint, disabledReason, hideLabel, className, disabled: !!rest.disabled }}>
 			<input

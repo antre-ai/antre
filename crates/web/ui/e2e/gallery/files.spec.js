@@ -27,7 +27,7 @@ test.describe("a drop zone", () => {
 	test.beforeEach(({ page }) => openGallery(page, "fields"));
 
 	test("takes a dropped file of its kind, and says why it refuses another", async ({ page }) => {
-		const zone = page.getByRole("button", { name: /Drop an archive here/ }).first();
+		const zone = page.getByRole("button", { name: /Drop an archive here/ });
 		await dragFiles(zone, "dragenter", ["photo.png"]);
 		await expect(zone).toHaveClass(/is-over/);
 		await dragFiles(zone, "drop", ["photo.png"]);
@@ -40,22 +40,12 @@ test.describe("a drop zone", () => {
 		await expect(page.getByText("photo.png")).toHaveCount(0);
 	});
 
-	test("opens the picker from the keyboard; busy or disabled, it takes nothing", async ({ page }) => {
+	test("opens the picker from the keyboard", async ({ page }) => {
 		const chooser = page.waitForEvent("filechooser");
-		await page
-			.getByRole("button", { name: /Drop an archive here/ })
-			.first()
-			.focus();
+		await page.getByRole("button", { name: /Drop an archive here/ }).focus();
 		await page.keyboard.press("Enter");
 		await (await chooser).setFiles(file("backup.tgz"));
 		await expect(page.getByRole("button", { name: /^backup\.tgz/ })).toBeVisible();
-
-		const busy = page.getByRole("button", { name: /Reading backup/ });
-		await expect(busy).toHaveAttribute("aria-busy", "true");
-		await dragFiles(busy, "dragenter", ["late.md"]);
-		await expect(busy).not.toHaveClass(/is-over/);
-		await dragFiles(busy, "drop", ["late.md"]);
-		await expect(page.getByText("late.md")).toHaveCount(0);
 	});
 });
 

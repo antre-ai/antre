@@ -111,9 +111,8 @@ test("every field can take the focus when its form opens", async ({ page }) => {
 
 test("an emoji that is not picked yet shows what its button opens", async ({ page }) => {
 	await openGallery(page, "fields");
-	const badge = page.getByRole("button", { name: /^Badge/ });
-	await expect(badge.locator(".an-i").first()).toHaveClass(/an-i-smile/);
-	await expect(page.getByRole("button", { name: /^Mascot/ })).toContainText("🐾");
+	const mascot = page.getByRole("button", { name: /^Mascot/ });
+	await expect(mascot.locator(".an-i").first()).toHaveClass(/an-i-smile/);
 });
 
 for (const width of [1280, 390]) {

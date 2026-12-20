@@ -29,8 +29,6 @@ export interface SegmentedProps<Value extends string> extends RootProps {
 	/** `manual` when a choice is costly or changes who has access: the arrows then only move. */
 	activation?: Activation;
 	disabled?: boolean;
-	/** The choice is being applied: ignores clicks and keeps the focus. */
-	busy?: boolean;
 	/** Placement only. */
 	className?: string;
 }
@@ -44,21 +42,16 @@ export function Segmented<Value extends string>({
 	size = "md",
 	activation,
 	disabled = false,
-	busy,
 	className,
 	...rest
 }: SegmentedProps<Value>): VNode {
 	const naming = useFieldGroup(label);
-	const pick = (picked: Value): void => {
-		if (!busy) onChange(picked);
-	};
-	const group = rovingGroup({ items: options, current: value, onReach: pick, activation, axis: "both" });
+	const group = rovingGroup({ items: options, current: value, onReach: onChange, activation, axis: "both" });
 	return (
 		<div
 			{...naming}
 			{...rest}
 			role="radiogroup"
-			aria-busy={busy || undefined}
 			className={classNames("an-segment", size === "sm" && "an-segment--sm", className)}
 			onKeyDown={group.onKeyDown}
 		>
@@ -77,11 +70,11 @@ export function Segmented<Value extends string>({
 							aria-label={option.iconOnly ? option.label : undefined}
 							{...tipAttributes(tip, option.label)}
 							data-value={option.value}
-							aria-disabled={busy || !!disabledReason || undefined}
+							aria-disabled={!!disabledReason || undefined}
 							disabled={disabled || option.disabled}
 							tabIndex={group.tabIndex(option.value)}
 							className={active ? "is-active" : undefined}
-							onClick={disabledReason ? undefined : () => pick(option.value)}
+							onClick={disabledReason ? undefined : () => onChange(option.value)}
 						>
 							{option.icon ? <Icon name={option.icon} size="sm" /> : null}
 							{option.iconOnly ? null : option.label}

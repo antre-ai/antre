@@ -20,9 +20,6 @@ interface EmojiProps extends Omit<RootProps<"button">, "type" | "id" | "onClick"
 	value: string;
 	/** Also while another emoji is being typed. */
 	onChange: (emoji: string) => void;
-	/** The emoji used while nothing is picked, drawn faint. A smile says that there is none. */
-	placeholder?: string;
-	disabled?: boolean;
 	focusOnMount?: boolean;
 	ref?: Ref<HTMLButtonElement>;
 }
@@ -89,13 +86,13 @@ function EmojiList({ value, label, onPick, onType, onDone }: EmojiListProps): VN
 	);
 }
 
-function EmojiButton({ value, onChange, placeholder, disabled, focusOnMount, ref: given, ...rest }: EmojiProps): VNode {
+function EmojiButton({ value, onChange, focusOnMount, ref: given, ...rest }: EmojiProps): VNode {
 	const { required: _, ...control } = useFieldControl({});
 	const naming = useFieldGroup(undefined);
 	const valueId = useUniqueId();
 	const [open, setOpen] = useState(false);
 	const [ref, controlRef] = useControlRef(given, focusOnMount);
-	const shown = open && !disabled && !!ref.current;
+	const shown = open && !!ref.current;
 	const name = ref.current?.labels?.[0]?.textContent ?? undefined;
 	return (
 		<div className="an-select an-emoji">
@@ -108,12 +105,11 @@ function EmojiButton({ value, onChange, placeholder, disabled, focusOnMount, ref
 				aria-labelledby={classNames(naming["aria-labelledby"], valueId)}
 				aria-haspopup="dialog"
 				aria-expanded={shown}
-				disabled={disabled}
 				onClick={() => setOpen(!open)}
 			>
 				{value ? null : (
 					<span className="an-emoji__value is-placeholder" aria-hidden="true">
-						{placeholder || <Icon name="smile" />}
+						<Icon name="smile" />
 					</span>
 				)}
 				<span id={valueId} className={value ? "an-emoji__value" : "sr-only"}>

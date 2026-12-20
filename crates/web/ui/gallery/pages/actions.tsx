@@ -312,7 +312,6 @@ export function ActionsPage(): VNode {
 				<Show title="CopyButton">
 					<CopyButton text="antre" />
 					<CopyButton text="antre" iconOnly />
-					<CopyButton text="antre" size="md" label="Copy the link" />
 				</Show>
 				<Show title="CopyField" as="stack">
 					<CopyField label="install command" value="curl -fsSL https://example.com/install.sh | sh" />

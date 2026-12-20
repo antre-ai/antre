@@ -85,16 +85,13 @@ test.describe("dialogs", () => {
 		await expect(dialog).toBeHidden();
 	});
 
-	test("a confirmation starts on the way out, and cannot close while it runs", async ({ page }) => {
+	test("a confirmation starts on the way out", async ({ page }) => {
 		await page.getByRole("button", { name: "Cannot be undone" }).click();
 		const dialog = page.getByRole("alertdialog", { name: /Delete the API key/ });
 		await expect(dialog).toHaveAccessibleDescription(/cannot be undone/);
 		await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
 		await page.keyboard.press("Escape");
 		await expect(dialog).toBeHidden();
-		await page.getByRole("button", { name: "Running" }).click();
-		await page.keyboard.press("Escape");
-		await expect(dialog).toBeVisible();
 	});
 
 	test("Escape closes the list of a dialog, then the dialog", async ({ page }) => {

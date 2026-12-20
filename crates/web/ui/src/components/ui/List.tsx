@@ -48,9 +48,6 @@ export interface ListRowProps
 	expanded?: boolean;
 	/** For a row whose `onSelect` turns something on or off, such as what a pane shows. */
 	pressed?: boolean;
-	href?: string;
-	/** With `href`: saves the file instead of opening it, under this name if one is given. */
-	download?: string | boolean;
 	/** The current one among the rows. */
 	selected?: boolean;
 	disabled?: boolean;
@@ -74,8 +71,6 @@ export function ListRow({
 	onSelect,
 	expanded,
 	pressed,
-	href,
-	download,
 	selected,
 	disabled,
 	children,
@@ -85,13 +80,7 @@ export function ListRow({
 	const titleId = useUniqueId();
 	// An element of its own even without an action: the badges after it are not part of it.
 	let heading: ComponentChildren = typeof title === "string" ? <span>{title}</span> : title;
-	if (href && !disabled) {
-		heading = (
-			<a href={href} download={download} className="an-item__hit" aria-current={selected ? "true" : undefined}>
-				{title}
-			</a>
-		);
-	} else if (onSelect) {
+	if (onSelect) {
 		heading = (
 			<button
 				type="button"

@@ -1,5 +1,4 @@
 import type { ComponentProps, VNode } from "preact";
-import { useState } from "preact/hooks";
 import { targetValue } from "../../typed-events";
 import { classNames } from "./class-names";
 import { type ControlProps, Field, type FieldTextProps, splitFieldProps, useFieldControl } from "./Field";
@@ -12,10 +11,8 @@ export interface SliderProps
 		>,
 		ControlProps {
 	value: number;
-	/** While dragging. Leave it out when only the final value counts: the slider follows the handle by itself. */
-	onInput?: (value: number) => void;
-	/** Once, when the handle is let go: for what is saved at once. */
-	onChange?: (value: number) => void;
+	/** At each step of the handle. */
+	onInput: (value: number) => void;
 	/** Says a value in words, beside the bar and for screen readers: "40 %". */
 	valueText?: (value: number) => string;
 	/** Placement only. */
@@ -26,7 +23,6 @@ export interface SliderProps
 export function Slider({
 	value,
 	onInput,
-	onChange,
 	valueText = String,
 	className,
 	id,
@@ -44,10 +40,7 @@ export function Slider({
 		invalid,
 		"aria-describedby": describedBy,
 	});
-	// The handle, while its owner still holds the value from before the drag.
-	const [dragged, setDragged] = useState<{ from: number; to: number } | null>(null);
-	const shown = dragged?.from === value ? dragged.to : value;
-	const text = valueText(shown);
+	const text = valueText(value);
 	return (
 		<div className={classNames("an-slider", className)}>
 			<input
@@ -55,17 +48,9 @@ export function Slider({
 				{...control}
 				ref={controlRef}
 				type="range"
-				value={shown}
+				value={value}
 				aria-valuetext={text}
-				onInput={(event) => {
-					const next = Number(targetValue(event));
-					setDragged({ from: value, to: next });
-					onInput?.(next);
-				}}
-				onChange={(event) => {
-					setDragged(null);
-					onChange?.(Number(targetValue(event)));
-				}}
+				onInput={(event) => onInput(Number(targetValue(event)))}
 			/>
 			<span className="an-slider__value" aria-hidden="true">
 				{text}

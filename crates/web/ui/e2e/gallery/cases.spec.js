@@ -168,7 +168,7 @@ test("two dialogs opened at once: the inner one is on top, and saves nothing of 
 	await expect(outer).toBeHidden();
 });
 
-test("a slider follows the handle while its owner draws, then saves once", async ({ page }) => {
+test("a slider follows the handle while its owner draws", async ({ page }) => {
 	const slider = page.getByRole("slider", { name: "Volume" });
 	const box = await slider.boundingBox();
 	const middle = box.y + box.height / 2;

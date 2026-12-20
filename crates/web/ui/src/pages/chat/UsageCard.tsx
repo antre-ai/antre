@@ -65,20 +65,15 @@ function limitKind({ kind, window }: PlanLimitData): string {
 	return t("chat:usage.quota", { window: t(`chat:usage.window.${window}`) });
 }
 
-function limitReset(resetsAtMs: number | null, nowMs: number): string {
+function limitReset(resetsAtMs: number | null): string {
 	if (resetsAtMs === null) return t("chat:usage.resetUnknown");
-	const minutes = Math.round((resetsAtMs - nowMs) / 60_000);
+	const minutes = Math.round((resetsAtMs - Date.now()) / 60_000);
 	const wait =
 		minutes > 0 ? t("chat:usage.resetIn", { duration: formatDuration(minutes * 60_000) }) : t("chat:usage.resetNow");
 	return `${wait} (${formatDateTime(resetsAtMs)})`;
 }
 
-interface UsageCardProps {
-	data: UsageData;
-	nowMs?: number;
-}
-
-function UsageCard({ data, nowMs = Date.now() }: UsageCardProps): VNode {
+function UsageCard({ data }: { data: UsageData }): VNode {
 	const { t: chatT } = useTranslation("chat");
 	const limits = data.limits ?? [];
 	return (
@@ -115,7 +110,7 @@ function UsageCard({ data, nowMs = Date.now() }: UsageCardProps): VNode {
 								key={`${limit.provider}:${limit.accountId}:${limit.kind}:${limit.window}`}
 								data-testid="usage-limit"
 								title={providerWithAccount(limit.provider, { id: limit.accountId, label: limit.accountLabel })}
-								meta={`${limitKind(limit)} — ${limitReset(limit.resetsAtMs, nowMs)}`}
+								meta={`${limitKind(limit)} — ${limitReset(limit.resetsAtMs)}`}
 								{...tipAttributes(limit.message)}
 							/>
 						))}

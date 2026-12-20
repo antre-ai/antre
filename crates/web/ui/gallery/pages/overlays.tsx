@@ -22,7 +22,7 @@ const noop = (): void => undefined;
 const LONG_COMMAND =
 	"docker run --rm --volume /srv/backups:/backups --env MODE=full antre/backup:latest --network none";
 const LONG_PROMPT = "Prove the next link of the chain. ".repeat(80);
-type Opened = "form" | "long" | "choices" | "palette" | "confirm" | "danger" | "busy" | null;
+type Opened = "form" | "long" | "choices" | "palette" | "confirm" | "danger" | null;
 
 const menu = (): MenuSpec => ({
 	label: "Release notes",
@@ -145,7 +145,6 @@ export function OverlaysPage(): VNode {
 					<Button variant="danger" onClick={() => setOpened("danger")}>
 						Cannot be undone
 					</Button>
-					<Button onClick={() => setOpened("busy")}>Running</Button>
 				</Show>
 				<FormDialog open={opened === "form"} onClose={close} />
 				<FormDialog open={opened === "long"} onClose={close} long />
@@ -163,9 +162,8 @@ export function OverlaysPage(): VNode {
 					Two agents are working. They go on after the restart.
 				</ConfirmDialog>
 				<ConfirmDialog
-					open={opened === "danger" || opened === "busy"}
+					open={opened === "danger"}
 					danger
-					busy={opened === "busy"}
 					title="Delete the API key “ci-runner”?"
 					confirmLabel="Delete the key"
 					onConfirm={close}

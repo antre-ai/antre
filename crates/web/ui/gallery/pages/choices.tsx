@@ -36,10 +36,9 @@ function Toggles(): VNode {
 	const [policy, setPolicy] = useState("known");
 	return (
 		<>
-			<Show title="Checkbox: on, off, some, disabled" as="stack">
+			<Show title="Checkbox: on, off, disabled" as="stack">
 				<Checkbox label="Send a notification" checked={on} onChange={setOn} />
 				<Checkbox label="Keep the chat" hint="It stays in the archive." checked={off} onChange={setOff} />
-				<Checkbox label="All the files" checked={false} indeterminate onChange={noop} />
 				<Checkbox label="Allowed by the server" checked disabled onChange={noop} />
 				<Checkbox label="Not allowed" checked={false} disabled onChange={noop} />
 				<Checkbox

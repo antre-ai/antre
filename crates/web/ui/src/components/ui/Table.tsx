@@ -46,8 +46,6 @@ export interface TableProps<Row> extends RootProps<"section"> {
 	detail?: (row: Row) => ComponentChildren;
 	sort?: Sort;
 	onSort?: (sort: Sort) => void;
-	/** Keeps the headers in view: the rows scroll inside the box, whose height comes from `className` (`max-h-96`, `flex-1`). */
-	stickyHeader?: boolean;
 	/** On phones, each row becomes a small card with its column names, instead of scrolling sideways. The headers go
 	    away, and sorting with them: give a `SelectField` for the order if it matters there. */
 	stackOnPhone?: boolean;
@@ -163,13 +161,12 @@ export function Table<Row>({
 	detail,
 	sort,
 	onSort,
-	stickyHeader,
 	stackOnPhone,
 	empty,
 	className,
 	...rest
 }: TableProps<Row>): VNode {
-	const box = { ...rest, className: classNames("an-table-box", stickyHeader && "an-table-box--scrolls", className) };
+	const box = { ...rest, className: classNames("an-table-box", className) };
 	if (rows.length === 0 && empty) return <section {...box}>{empty}</section>;
 	return (
 		// biome-ignore lint/a11y/noNoninteractiveTabindex: the region scrolls, which the keyboard must reach.

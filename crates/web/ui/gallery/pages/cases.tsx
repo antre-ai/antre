@@ -239,7 +239,7 @@ function Redrawn(): VNode {
 	const menu = () => ({ label: "Row", items: [{ id: "pin", label: "Pin" }] });
 	return (
 		<>
-			<SliderField label="Volume" value={volume} onChange={setVolume} valueText={(percent) => `${percent} %`} />
+			<SliderField label="Volume" value={volume} onInput={setVolume} valueText={(percent) => `${percent} %`} />
 			<Button {...contextMenuTrigger(menu)}>Long press me</Button>
 		</>
 	);

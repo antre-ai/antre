@@ -441,7 +441,6 @@ function Rows(): VNode {
 			/>
 			<ListRow leading="folder" title="The whole row opens it" meta="onSelect" selected onSelect={noop} />
 			<ListRow leading="server" title="Opens, and says what failed" error="HTTP 402, request req_9" onSelect={noop} />
-			<ListRow leading="globe" title="The whole row is a link" meta="href" href="#list" />
 			<ListRow
 				leading="clock"
 				title="Opens under itself"
@@ -486,7 +485,6 @@ function Rows(): VNode {
 				onSelect={() => setShown(!shown)}
 				actions={<IconButton icon="chat" label="Show Landing page in the chat" />}
 			/>
-			<ListRow leading="file" title="report.pdf" trailing="14:02" href="/index.html" download="report.pdf" />
 			<ListRow leading="box" title="Disabled" meta="Not available on this computer" disabled onSelect={noop} />
 		</List>
 	);
@@ -498,7 +496,7 @@ interface Call {
 	code: number;
 }
 
-const CALLS: Call[] = Array.from({ length: 30 }, (_, index) => ({
+const CALLS: Call[] = Array.from({ length: 6 }, (_, index) => ({
 	id: index,
 	host: `service-${index + 1}.example.com`,
 	code: index % 7 === 3 ? 503 : 200,
@@ -511,8 +509,6 @@ function Audit(): VNode {
 		<>
 			<Table
 				label="Calls"
-				stickyHeader
-				className="g-low"
 				data-testid="calls"
 				rows={CALLS}
 				rowKey={(call) => String(call.id)}
@@ -590,10 +586,7 @@ function Tables(): VNode {
 			<Show title="Table: sorted, numbers at the end, an opened row; scrolls sideways on phones" as="stack">
 				<Table {...shared} label="Runs" detail={(run) => (run.state === "failed" ? "Attempt 3 of 3, 41 s." : null)} />
 			</Show>
-			<Show
-				title="rowAction and detail: a click on a row opens it; stickyHeader: the rows scroll under the headers"
-				as="stack"
-			>
+			<Show title="rowAction and detail: a click on a row opens it" as="stack">
 				<Audit />
 			</Show>
 			<Show title="stackOnPhone: one card per row under 768 px, with its title and its actions on one line" as="stack">

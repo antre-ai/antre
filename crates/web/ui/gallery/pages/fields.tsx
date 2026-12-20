@@ -337,7 +337,7 @@ const OPENED: Record<string, VNode> = {
 	select: <SelectField label="Region" value="eu" onChange={noop} options={REGIONS} focusOnMount />,
 	combobox: <ComboboxField label="Voice" value="alloy" onChange={noop} options={VOICES} focusOnMount />,
 	tags: <TagField label="Senders" values={[]} onChange={noop} focusOnMount />,
-	slider: <SliderField label="Volume" value={5} min={0} max={10} focusOnMount />,
+	slider: <SliderField label="Volume" value={5} onInput={noop} min={0} max={10} focusOnMount />,
 	emoji: <EmojiField label="Emoji" value="" onChange={noop} focusOnMount />,
 	file: <DropZone label="Drop a backup here" onPick={noop} focusOnMount />,
 	checkbox: <Checkbox label="Keep a copy" checked onChange={noop} focusOnMount />,
@@ -364,15 +364,13 @@ function OpenedFields(): VNode {
 function Identity(): VNode {
 	const [emoji, setEmoji] = useState("🦊");
 	const [other, setOther] = useState("");
-	const [badge, setBadge] = useState("");
 	return (
 		<Show title="EmojiField, on the line of the name; nothing picked yet" as="stack">
 			<div className="g-line g-top">
 				<EmojiField label="Emoji" value={emoji} onChange={setEmoji} />
 				<TextField label="Name" defaultValue="Renard" />
 			</div>
-			<EmojiField label="Mascot" value={other} onChange={setOther} placeholder="🐾" hint="Shown beside the name." />
-			<EmojiField label="Badge" value={badge} onChange={setBadge} />
+			<EmojiField label="Mascot" value={other} onChange={setOther} hint="Shown beside the name." />
 		</Show>
 	);
 }
