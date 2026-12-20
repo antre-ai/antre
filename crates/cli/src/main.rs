@@ -346,6 +346,57 @@ fn command_starts_gateway(command: Option<&Commands>) -> bool {
     matches!(command, None | Some(Commands::Gateway))
 }
 
+/// What startup writes before the command runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Startup {
+    /// Moves a legacy install, creates the directories and prepares the
+    /// config folder, migrating `antre.toml`.
+    Full,
+    /// Writes nothing: a dry run reports what it would change.
+    Nothing,
+}
+
+fn startup_for(command: Option<&Commands>) -> Startup {
+    match command {
+        Some(Commands::Config {
+            action: config_commands::ConfigAction::Migrate { dry_run: true },
+        }) => Startup::Nothing,
+        _ => Startup::Full,
+    }
+}
+
+/// Moves a legacy install into place and creates the config and data
+/// directories.
+fn prepare_dirs() -> anyhow::Result<()> {
+    for step in antre_config::legacy_brand::migrate_legacy_install() {
+        if step.is_failure() {
+            warn!("legacy install migration: {step}");
+        } else {
+            info!("legacy install migration: {step}");
+        }
+    }
+
+    // Ensure config/data directories exist for every command path. This is a
+    // hard requirement for startup; fail fast if directory initialization fails.
+    let config_dir =
+        antre_config::config_dir().ok_or_else(|| anyhow!("unable to resolve config directory"))?;
+    std::fs::create_dir_all(&config_dir).unwrap_or_else(|e| {
+        panic!(
+            "failed to create config directory {}: {e}",
+            config_dir.display()
+        )
+    });
+
+    let data_dir = antre_config::data_dir();
+    std::fs::create_dir_all(&data_dir).unwrap_or_else(|e| {
+        panic!(
+            "failed to create data directory {}: {e}",
+            data_dir.display()
+        )
+    });
+    Ok(())
+}
+
 /// `server.open_browser` override from `--open-browser` / `--no-open-browser`.
 fn open_browser_override(cli: &Cli) -> Option<antre_config::OpenBrowser> {
     match (cli.open_browser, cli.no_open_browser) {
@@ -548,36 +599,15 @@ async fn run(legacy_env: Vec<antre_config::legacy_brand::EnvPromotion>) -> anyho
         antre_config::set_share_dir(dir.clone());
     }
 
-    for step in antre_config::legacy_brand::migrate_legacy_install() {
-        if step.is_failure() {
-            warn!("legacy install migration: {step}");
-        } else {
-            info!("legacy install migration: {step}");
-        }
+    match startup_for(cli.command.as_ref()) {
+        Startup::Full => {
+            prepare_dirs()?;
+            // Initialize config directory once for all subcommands
+            // (write defaults.toml, compact, persist random port).
+            antre_config::initialize_config();
+        },
+        Startup::Nothing => {},
     }
-
-    // Ensure config/data directories exist for every command path. This is a
-    // hard requirement for startup; fail fast if directory initialization fails.
-    let config_dir =
-        antre_config::config_dir().ok_or_else(|| anyhow!("unable to resolve config directory"))?;
-    std::fs::create_dir_all(&config_dir).unwrap_or_else(|e| {
-        panic!(
-            "failed to create config directory {}: {e}",
-            config_dir.display()
-        )
-    });
-
-    let data_dir = antre_config::data_dir();
-    std::fs::create_dir_all(&data_dir).unwrap_or_else(|e| {
-        panic!(
-            "failed to create data directory {}: {e}",
-            data_dir.display()
-        )
-    });
-
-    // Initialize config directory once for all subcommands
-    // (write defaults.toml, compact, persist random port).
-    antre_config::initialize_config();
 
     match cli.command {
         // Default: start gateway when no subcommand is provided

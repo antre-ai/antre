@@ -115,6 +115,14 @@ fn set_version(doc: &mut DocumentMut, version: u32) {
 /// Writes `<name>.v<from>.bak` first. Returns `None` when the file is current.
 /// With `dry_run`, reports what would change without writing anything.
 pub fn migrate_file(path: &Path, dry_run: bool) -> Result<Option<MigrationReport>> {
+    if !crate::loader::is_toml(path) {
+        return Err(Error::message(format!(
+            "{} is not TOML: start Antre once to convert it to {}, then migrate that file \
+             (a conversion that fails is logged at startup)",
+            path.display(),
+            path.with_extension("toml").display()
+        )));
+    }
     let raw = std::fs::read_to_string(path)?;
     let mut doc: DocumentMut = raw.parse()?;
     let Some(mut report) = migrate_document(&mut doc)? else {
@@ -301,6 +309,23 @@ mod tests {
             "{migrated}"
         );
         assert!(migrate_file(&path, false).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_file_in_another_format_is_refused_untouched() {
+        let tmp = tempfile::tempdir().unwrap();
+        // An older name keeps its stem: the conversion writes beside it.
+        let path = tmp.path().join("older.yaml");
+        let original = "server:\n  port: 1234\n";
+        std::fs::write(&path, original).unwrap();
+        for dry_run in [true, false] {
+            let error = migrate_file(&path, dry_run).unwrap_err().to_string();
+            assert!(error.contains("older.yaml is not TOML"), "{error}");
+            assert!(error.contains("convert it to "), "{error}");
+            assert!(error.contains("older.toml,"), "{error}");
+        }
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+        assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 1);
     }
 
     #[test]
