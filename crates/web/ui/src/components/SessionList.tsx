@@ -250,6 +250,7 @@ function SessionItem({
 			href={href}
 			className={className}
 			data-session-key={session.key}
+			aria-current={active ? "page" : undefined}
 			data-row-slot={slot || undefined}
 			style={style}
 			onClick={onClick}

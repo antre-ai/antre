@@ -38,6 +38,10 @@
     animation: 0.2s ease-out msg-in;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .msg { animation: none; }
+  }
+
   @media (max-width: 767px) {
     .msg { max-width: 92%; }
   }

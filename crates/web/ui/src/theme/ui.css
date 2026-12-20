@@ -686,6 +686,7 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 :is(.an-menu__item:has(.an-menu__reason) > :not(.an-menu__text), .an-menu__text:has(> .an-menu__reason) > :not(.an-menu__reason)) { opacity: 0.45; }
 .an-menu__keys { flex: none; }
 .an-menu__sep { flex: none; height: 1px; margin: var(--space-1) calc(-1 * var(--space-1)); border: 0; background: var(--line); }
+.an-menu__part { display: flex; flex: none; flex-direction: column; }
 .an-menu__group { display: flex; flex: none; align-items: baseline; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-1); font-family: var(--font-display); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; line-height: 16px; text-transform: uppercase; color: var(--ink-muted); }
 .an-menu__group > .an-menu__status { font-family: var(--font-text); font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .an-menu__group--folds { align-items: center; min-height: 32px; padding-block: var(--space-1); border-radius: var(--corner-s); cursor: pointer; }
@@ -783,5 +784,7 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
   .an-stepper .is-current .an-stepper__dot { outline: 2px solid Highlight; }
   .an-stepper li + li::before { background: CanvasText; }
   .an-bar > span, .an-tab.is-active::after, .an-tab-box:is(.is-drop, .is-drop-after)::before, .an-resize:is(:hover, :focus-visible, .is-dragged) { background: Highlight; forced-color-adjust: none; }
-  :is(.an-segment .is-active, .an-choice.is-selected, .an-card.is-active, .an-item.is-selected, .an-drop__zone.is-over, .an-menu__item:is(:focus, .is-active), .an-menu__group--folds.is-active, .an-btn[aria-pressed="true"], .an-icon-btn--active, .an-chip--button.is-on) { outline: 2px solid Highlight; outline-offset: -2px; }
+  :is(.an-segment .is-active, .an-choice.is-selected, .an-card.is-active, .an-item.is-selected, .an-drop__zone.is-over, .an-menu__item:is(:focus, .is-active), .an-menu__group--folds.is-active, .an-btn[aria-pressed="true"], .an-icon-btn--active, .an-chip--button.is-on, .session-item.active, .settings-nav-item.active, .side-row.is-selected, .artifact-card.is-active) { outline: 2px solid Highlight; outline-offset: -2px; }
+  /* The ring of the focus is drawn at the same place: it is the wider one. */
+  :is(.an-segment .is-active, .an-choice.is-selected, .an-card.is-active, .an-item.is-selected, .an-btn[aria-pressed="true"], .an-icon-btn--active, .an-chip--button.is-on, .session-item.active, .settings-nav-item.active):focus-visible { outline-width: 5px; outline-offset: -5px; }
 }

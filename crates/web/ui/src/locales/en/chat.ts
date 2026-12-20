@@ -343,6 +343,7 @@ export default {
 		waiting: "Waiting for an answer",
 	},
 	queue: {
+		label: "Messages waiting",
 		next: "Next",
 		queued: "Queued",
 		steering: "The agent will read it at its next step…",

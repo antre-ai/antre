@@ -100,6 +100,14 @@ test.describe("States of the thread", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a message comes in without moving for who asked the system for less motion", async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		await chatEvent(page, { state: "final", runId: "run-still", text: "Here it is." });
+		const message = page.locator("#messages .msg.assistant");
+		await expect(message).toContainText("Here it is.");
+		await expect(message).toHaveCSS("animation-name", "none");
+	});
+
 	test("Continue under an error leaves the keyboard in the message box", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await answerRpc(page, "chat.send", [{ ok: true, payload: { runId: "run-on" } }]);

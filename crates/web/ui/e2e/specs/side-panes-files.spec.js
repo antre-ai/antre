@@ -75,6 +75,13 @@ test.describe("Files pane", () => {
 		await tree.getByRole("button", { name: "main.rs", exact: true }).click();
 		const viewer = page.getByTestId("file-viewer");
 		await expect(viewer).toContainText('println!("hi");');
+		// Without the colours of the page, a line says which one is shown.
+		await page.emulateMedia({ forcedColors: "active" });
+		await expect(tree.getByRole("listitem").filter({ hasText: "main.rs" }).last().locator(".side-row")).toHaveCSS(
+			"outline-style",
+			"solid",
+		);
+		await page.emulateMedia({ forcedColors: null });
 		await expect(viewer.getByTestId("file-source").locator("span[style]").first()).toBeVisible();
 
 		await tree.getByRole("button", { name: "README.md", exact: true }).click({ button: "right" });

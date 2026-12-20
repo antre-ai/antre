@@ -11,6 +11,7 @@ import { useState } from "preact/hooks";
 import { renderAudioPlayer } from "./audio-player";
 import { highlightWithoutWasm } from "./code-highlight";
 import { Segmented } from "./components/ui/Segmented";
+import { scrollBehaviour } from "./components/ui/viewport";
 import { formatDateTime } from "./format";
 import { locale } from "./i18n";
 import { SharedMarkdown } from "./share/SharedMarkdown";
@@ -85,7 +86,7 @@ function connectAudio(texts: ShareTexts): void {
 			labels: { play: texts.play, pause: texts.pause },
 			onEnded: () => {
 				const next = holders[index + 1];
-				next?.scrollIntoView({ behavior: "smooth", block: "center" });
+				next?.scrollIntoView({ behavior: scrollBehaviour(), block: "center" });
 				next?.querySelector("button")?.click();
 			},
 		});

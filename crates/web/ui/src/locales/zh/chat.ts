@@ -272,6 +272,7 @@ export default {
 		waiting: "等待回答",
 	},
 	queue: {
+		label: "等待发送的消息",
 		next: "下一条",
 		queued: "排队中",
 		steering: "智能体将在下一步读取…",

@@ -15,6 +15,7 @@ import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
+import { scrollBehaviour } from "../../components/ui/viewport";
 import { formatBytes, formatCompact } from "../../format";
 import { modelVersionScore, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
@@ -279,7 +280,7 @@ function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode {
 	const rowRef = useRef<HTMLLIElement>(null);
 
 	useEffect(() => {
-		if (isExpanded && rowRef.current) rowRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+		if (isExpanded && rowRef.current) rowRef.current.scrollIntoView({ behavior: scrollBehaviour(), block: "nearest" });
 	}, [isExpanded]);
 
 	// The button that opened this screen of the row is gone, and the key has no field here.

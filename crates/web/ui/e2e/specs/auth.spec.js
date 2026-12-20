@@ -595,8 +595,10 @@ test.describe("Login page", () => {
 		const pageErrors = watchPageErrors(page);
 		await mockAuthStatus(page);
 
+		await page.emulateMedia({ reducedMotion: "reduce" });
 		await page.goto("/login");
 		await expect(page.getByRole("heading", { name: "Antre", exact: true })).toBeVisible();
+		await expect(page.locator(".entry-card")).toHaveCSS("animation-name", "none");
 
 		// Login page is standalone — no header or sessions panel in the DOM
 		expect(await page.locator("header").count()).toBe(0);

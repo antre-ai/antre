@@ -18,6 +18,11 @@ export function isTouch(): boolean {
 	return matches(TOUCH_QUERY);
 }
 
+/** For the scrolls that a script starts, which do not follow the setting of the system by themselves. */
+export function scrollBehaviour(): ScrollBehavior {
+	return matches("(prefers-reduced-motion: reduce)") ? "instant" : "smooth";
+}
+
 let lastPress: "key" | "finger" | "mouse" | undefined;
 
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {

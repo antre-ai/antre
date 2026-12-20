@@ -345,6 +345,7 @@ export default {
 		waiting: "En attente d’une réponse",
 	},
 	queue: {
+		label: "Messages en attente",
 		next: "Suivant",
 		queued: "En file d’attente",
 		steering: "L’agent le lira à sa prochaine étape…",

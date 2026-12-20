@@ -306,7 +306,7 @@
 
   /* Queue */
 
-  .an-queue { display: flex; flex-direction: column; gap: 4px; padding: var(--space-2); border: 1px dashed var(--line-strong); border-radius: var(--corner-m); }
+  .an-queue { display: flex; flex-direction: column; gap: 4px; padding: var(--space-2); border: 1px dashed var(--line-strong); border-radius: var(--corner-m); list-style: none; }
   .an-queue__item { display: flex; align-items: center; gap: var(--space-2); color: var(--ink); font-size: 13px; }
   .queued-tray .queued-icon { color: var(--ink-muted); }
   .queued-tray .queued-label { flex: 0 1 auto; min-width: 0; }
@@ -314,8 +314,8 @@
 
   /* The message with its pencil and its cross, then its state with the two other actions. */
   .queued-tray.is-narrow { gap: var(--space-2); }
-  .queued-tray.is-narrow > .queued { flex-wrap: wrap; gap: var(--space-2) var(--space-1); }
-  .queued-tray.is-narrow > .queued + .queued { padding-top: var(--space-2); border-top: 1px solid var(--line); }
+  .queued-tray.is-narrow .queued { flex-wrap: wrap; gap: var(--space-2) var(--space-1); }
+  .queued-tray.is-narrow > li + li { padding-top: var(--space-2); border-top: 1px solid var(--line); }
   .queued-tray.is-narrow .queued-label { order: 1; margin-right: auto; }
   .queued-tray.is-narrow .queued-actions { order: 1; }
   .queued-tray.is-narrow [data-steering="true"] .queued-actions { display: none; }

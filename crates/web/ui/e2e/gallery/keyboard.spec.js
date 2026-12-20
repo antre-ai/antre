@@ -129,7 +129,11 @@ test.describe("menu", () => {
 		await expect(menu.getByRole("menuitem", { name: /Rename/ })).toBeFocused();
 		await page.keyboard.press("d");
 		await expect(menu.getByRole("menuitem", { name: "Documentation" })).toBeFocused();
-		await expect(menu.getByRole("menuitemradio", { name: /High/ })).toBeChecked();
+		const effort = menu.getByRole("group", { name: "Effort", exact: true });
+		await expect(effort.getByRole("menuitemradio")).toHaveCount(2);
+		await expect(effort.getByRole("menuitemradio", { name: /High/ })).toBeChecked();
+		// A divider ends the group.
+		await expect(effort.getByRole("menuitem")).toHaveCount(0);
 		await page.keyboard.press("Escape");
 		await expect(menu).toBeHidden();
 		await expect(button).toBeFocused();

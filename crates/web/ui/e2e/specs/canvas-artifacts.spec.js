@@ -94,6 +94,10 @@ test.describe("Artifacts in the chat", () => {
 			page.frameLocator('[data-testid="canvas-frame"]').getByText("Hello canvas", { exact: true }),
 		).toBeVisible();
 		await expect(card.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+		// Without the colours of the page, a line says which one is shown.
+		await page.emulateMedia({ forcedColors: "active" });
+		await expect(card).toHaveCSS("outline-style", "solid");
+		await page.emulateMedia({ forcedColors: null });
 		await expect(card).toContainText("Shown");
 		expect(pageErrors).toEqual([]);
 	});

@@ -77,8 +77,12 @@ test.describe("Queued messages", () => {
 	test("by default a message waits in the tray until the reply ends", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await queueMessages(page, ["first queued", "second queued"]);
-		const tray = page.locator("#queuedMessages");
+		const tray = page.getByRole("list", { name: "Messages waiting", exact: true });
 		await expect(tray).toBeVisible();
+		await expect(tray.getByRole("listitem")).toHaveCount(2);
+		// The buttons have the same names in each row: the row says which message they are for.
+		const named = tray.getByRole("group", { name: "second queued", exact: true });
+		await expect(named.getByRole("button", { name: "Stop and send", exact: true })).toBeVisible();
 		await expect(tray.locator(".queued-label")).toHaveText(["Next", "Queued"]);
 		await expect(page.locator("#messages .msg.user")).toHaveCount(0);
 		// The mockup's an-queue: a dashed frame in the composer's column, one row per message.

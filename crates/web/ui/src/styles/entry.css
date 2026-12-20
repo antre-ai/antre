@@ -37,6 +37,10 @@
     animation: msg-in 0.2s ease-out;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .entry-card { animation: none; }
+  }
+
   /* Login and pairing */
 
   /* The page is locked to the height of the window: this box scrolls. */

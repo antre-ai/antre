@@ -38,7 +38,7 @@ export interface MenuItem {
 	title?: string;
 	/** Draw a divider above this item. */
 	separatorBefore?: boolean;
-	/** Starts a group: a small title above this item. */
+	/** Starts a group: a small title above this item. The next divider or title ends it. */
 	heading?: string;
 	/** Set for a choice among options: the item shows as a radio. */
 	checked?: boolean;
@@ -337,6 +337,16 @@ function isLetter(event: KeyboardEvent): boolean {
 	return event.key.length === 1 && event.key !== " " && !(event.ctrlKey || event.metaKey || event.altKey);
 }
 
+/** The items, cut where a divider or a title starts something else. */
+function partsOf(items: MenuItem[]): MenuItem[][] {
+	const parts: MenuItem[][] = [];
+	for (const item of items) {
+		if (parts.length === 0 || item.separatorBefore || item.heading) parts.push([]);
+		parts.at(-1)?.push(item);
+	}
+	return parts;
+}
+
 function ContextMenuHost() {
 	const open = openMenuState.value;
 	const menuRef = useRef<HTMLDivElement>(null);
@@ -415,17 +425,26 @@ function ContextMenuHost() {
 				onKeyDown={onKeyDown}
 			>
 				{open.sheet ? <div className="an-sheet__title">{open.label}</div> : null}
-				{open.items.map((item) => (
-					<Fragment key={item.id}>
-						{item.separatorBefore ? <hr className="an-menu__sep" /> : null}
-						{item.heading ? (
-							<div className="an-menu__group" role="presentation">
-								{item.heading}
-							</div>
-						) : null}
-						<MenuRow item={item} iconColumn={iconColumn} />
-					</Fragment>
-				))}
+				{partsOf(open.items).map((items) => {
+					const [{ id, heading, separatorBefore }] = items;
+					const rows = items.map((item) => <MenuRow key={item.id} item={item} iconColumn={iconColumn} />);
+					return (
+						<Fragment key={id}>
+							{separatorBefore ? <hr className="an-menu__sep" /> : null}
+							{heading ? (
+								// biome-ignore lint/a11y/useSemanticElements: a <fieldset> is not allowed in a menu.
+								<div className="an-menu__part" role="group" aria-label={heading}>
+									<div className="an-menu__group" aria-hidden="true">
+										{heading}
+									</div>
+									{rows}
+								</div>
+							) : (
+								rows
+							)}
+						</Fragment>
+					);
+				})}
 				{open.sheet ? (
 					<button type="button" className="an-menu__item an-sheet__cancel" onClick={closeContextMenu}>
 						{t("common:actions.cancel")}

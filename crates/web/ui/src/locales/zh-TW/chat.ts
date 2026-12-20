@@ -272,6 +272,7 @@ export default {
 		waiting: "等待回答",
 	},
 	queue: {
+		label: "等候傳送的訊息",
 		next: "下一則",
 		queued: "排隊中",
 		steering: "代理將在下一步讀取…",

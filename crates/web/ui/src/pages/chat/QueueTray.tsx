@@ -15,13 +15,17 @@ import { showToast } from "../../ui";
 import { keepFocusAfter } from "./keep-focus-after";
 import { applyQueueMode, editQueued, type QueuedEntry, queuedForSession, removeQueued } from "./queue";
 import { shortcutText } from "./shortcut-keys";
+import { truncateText } from "./transcript/tools/shared";
+
+/** Enough to know the message, which can be pages long. */
+const NAME_LENGTH = 80;
 
 /** Under this width the state and two of the buttons go under the message. */
 const ROOM_FOR_ONE_LINE = 700;
 
 /** The button that stands where the focus is, once a message has left the queue: the same one, of the next message. */
 function nextInQueue(): () => HTMLElement | undefined {
-	const rows = (): Element[] => [...document.querySelectorAll("#queuedMessages > .queued")];
+	const rows = (): Element[] => [...document.querySelectorAll("#queuedMessages .queued")];
 	const buttons = (row?: Element): HTMLButtonElement[] => [...(row?.querySelectorAll("button") ?? [])];
 	const focused = document.activeElement as HTMLButtonElement;
 	const index = rows().findIndex((row) => row.contains(focused));
@@ -62,7 +66,11 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 	const isStuck = !entry.steering && (entry.reason === "recovering" || entry.reason === "quota_wait");
 	const locked = busy || !!entry.steering;
 	return (
+		// Its name says which message the buttons are for.
+		// biome-ignore lint/a11y/useSemanticElements: a <fieldset> cannot be laid out like the row.
 		<div
+			role="group"
+			aria-label={truncateText(entry.text, NAME_LENGTH).text}
 			className="an-queue__item queued"
 			data-queued-seq={entry.seq}
 			data-steering={entry.steering ? "true" : undefined}
@@ -119,22 +127,26 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 }
 
 export function QueueTray() {
+	const { t } = useTranslation("chat");
 	const entries = queuedForSession(sessionStore.activeSessionKey.value);
-	const tray = useRef<HTMLDivElement>(null);
+	const tray = useRef<HTMLUListElement>(null);
 	const isNarrow = useNarrow(tray, ROOM_FOR_ONE_LINE);
 	const firstActionable = entries.find((entry) => !entry.steering);
 	if (entries.length === 0) return null;
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: it only drops a repeated key of its own buttons.
-		<div
+		<ul
 			ref={tray}
 			id="queuedMessages"
+			aria-label={t("queue.label")}
 			className={classNames("queued-tray an-queue", isNarrow && "is-narrow")}
 			onKeyDown={ignoreHeldEnter}
 		>
 			{entries.map((entry) => (
-				<QueuedItem key={entry.seq} entry={entry} first={entry === firstActionable} />
+				<li key={entry.seq}>
+					<QueuedItem entry={entry} first={entry === firstActionable} />
+				</li>
 			))}
-		</div>
+		</ul>
 	);
 }
