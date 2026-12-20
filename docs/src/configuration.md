@@ -101,7 +101,8 @@ on demand and returns the same lists, for builds without the file watcher.
 of the config, it adds a migration step and bumps the version. On startup,
 Antre runs the steps the file is missing, in order:
 
-1. It copies the file to `antre.toml.v<old version>.bak`.
+1. It copies the file to `antre.toml.v<old version>.bak`, with the same
+   permissions as the original.
 2. It edits the file in place, keeping your comments and layout.
 3. It logs each change.
 

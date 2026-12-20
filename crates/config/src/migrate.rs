@@ -124,7 +124,9 @@ pub fn migrate_file(path: &Path, dry_run: bool) -> Result<Option<MigrationReport
         return Ok(Some(report));
     }
     let backup = backup_path(path, report.from);
-    std::fs::write(&backup, &raw)?;
+    // The file may hold secrets: the copy is as private as the original.
+    crate::human_file::write_atomic(&backup, &raw)?;
+    std::fs::set_permissions(&backup, std::fs::metadata(path)?.permissions())?;
     crate::human_file::write_atomic(path, &doc.to_string())?;
     info!(
         path = %path.display(),
@@ -280,6 +282,23 @@ mod tests {
             "{migrated}"
         );
         assert!(migrate_file(&path, false).unwrap().is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_backup_is_as_private_as_the_file() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("antre.toml");
+        std::fs::write(&path, "config_version = 1\n").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let report = migrate_file(&path, false).unwrap().unwrap();
+        let mode = std::fs::metadata(report.backup.unwrap())
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 
     #[test]
