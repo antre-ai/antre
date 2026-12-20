@@ -1,7 +1,7 @@
 // ── Sandbox event handlers ───────────────────────────────────
 
 import { chatAddMsg } from "../chat-ui";
-import { formatBytes, formatDuration } from "../format";
+import { formatBytes, formatDuration, joinClauses } from "../format";
 import { t } from "../i18n";
 import { addThreadStatus, type ThreadStatus } from "../pages/chat/ThreadStatus";
 import { removeNode } from "../pages/chat/transcript/actions";
@@ -118,7 +118,7 @@ export function handleSandboxHostProvision(payload: SandboxPhasePayload): void {
 		const parts: string[] = [];
 		if ((payload.installed || 0) > 0) parts.push(t("chat:sandbox.installed", { count: payload.installed }));
 		if ((payload.skipped || 0) > 0) parts.push(t("chat:sandbox.present", { count: payload.skipped }));
-		chatAddMsg("system", t("chat:sandbox.hostReady", { details: parts.join(", ") || t("chat:slash.done") }));
+		chatAddMsg("system", t("chat:sandbox.hostReady", { details: joinClauses(parts) || t("chat:slash.done") }));
 	} else if (payload.phase === "error") {
 		removeNode(statusNotices.get("host"));
 		chatAddMsg("error", t("chat:sandbox.hostFailed", { error: reasonOf(payload.error) }));

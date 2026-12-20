@@ -1,4 +1,4 @@
-// Dates, numbers and sizes in the language chosen in the app, which may not be
+// Dates, numbers, sizes and lists in the language chosen in the app, which may not be
 // the browser's. Every function gives "" for a value that is missing or invalid.
 
 import { locale } from "./i18n";
@@ -12,11 +12,12 @@ function cached<T extends Intl.NumberFormat | Intl.DateTimeFormat | Intl.Relativ
 	kind: string,
 	options: object,
 	build: (language: string) => T,
+	language = locale.value,
 ): T {
-	const key = `${locale.value} ${kind} ${JSON.stringify(options)}`;
+	const key = `${language} ${kind} ${JSON.stringify(options)}`;
 	const known = formatters.get(key) as T | undefined;
 	if (known) return known;
-	const made = build(locale.value);
+	const made = build(language);
 	formatters.set(key, made);
 	return made;
 }
@@ -31,10 +32,32 @@ function toDate(when: When): Date | null {
 	return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function formatWhen(when: When, options: Intl.DateTimeFormatOptions): string {
+const regions = new Map<string, string>();
+
+/** "en-GB" for a browser in British English, whose dates and clock are not those of "en". The chosen language stays. */
+function languageWithRegion(): string {
+	const key = `${locale.value} ${navigator.languages}`;
+	const known = regions.get(key);
+	if (known) return known;
+	const { language, script } = new Intl.Locale(locale.value).maximize();
+	const isSame = (tag: string): boolean => {
+		try {
+			const theirs = new Intl.Locale(tag).maximize();
+			return theirs.language === language && theirs.script === script;
+		} catch {
+			// Some browsers give a tag of the system that is not one of the web: "en-US@posix".
+			return false;
+		}
+	};
+	const found = navigator.languages.find(isSame) ?? locale.value;
+	regions.set(key, found);
+	return found;
+}
+
+function formatWhen(when: When, options: Intl.DateTimeFormatOptions, language = languageWithRegion()): string {
 	const date = toDate(when);
 	if (!date) return "";
-	return cached("date", options, (language) => new Intl.DateTimeFormat(language, options)).format(date);
+	return cached("date", options, (tag) => new Intl.DateTimeFormat(tag, options), language).format(date);
 }
 
 /** "Dec 18, 2026", "18 déc. 2026" */
@@ -53,13 +76,9 @@ export function formatDateTime(when: When): string {
 
 /** "22:14:51.391", on 24 hours in every language so that lines of a log stay aligned. */
 export function formatLogTime(when: When): string {
-	return formatWhen(when, {
-		hour: "2-digit",
-		minute: "2-digit",
-		second: "2-digit",
-		fractionalSecondDigits: 3,
-		hourCycle: "h23",
-	});
+	const options = { hour: "2-digit", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3 } as const;
+	// Without the region: Canadian French writes "22 h 14 min 51,391 s".
+	return formatWhen(when, { ...options, hourCycle: "h23" }, locale.value);
 }
 
 function relative(): Intl.RelativeTimeFormat {
@@ -131,6 +150,11 @@ export function formatCurrency(amount: number | null | undefined, currency: stri
 	}).format(amount as number);
 }
 
+/** Some languages already write a space, of any width, before a unit. */
+function spacedUnit(text: string): string {
+	return text.replace(/(\d)\s*(\D+)$/, "$1\u00a0$2");
+}
+
 const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
 
 /** "366 MB", "366 Mo". A kilobyte is 1,024 bytes, as in the system's own figures. */
@@ -149,7 +173,7 @@ export function formatBytes(bytes: number | null | undefined): string {
 		maximumFractionDigits: unit === 0 || Math.abs(value) >= 100 ? 0 : 1,
 	}).format(value);
 	// The short form keeps the space, but writes "512 byte" in English.
-	return text.replace(/(\d)(\D+)$/, "$1\u00a0$2");
+	return spacedUnit(text);
 }
 
 /** The units of a duration, and the number of seconds from which each one is used. */
@@ -165,7 +189,7 @@ export function formatDuration(milliseconds: number | null | undefined): string 
 	if (!Number.isFinite(milliseconds)) return "";
 	const part = (value: number, unit: string, maximumFractionDigits = 0): string => {
 		const text = numbers({ style: "unit", unit, unitDisplay: "narrow", maximumFractionDigits }).format(value);
-		return locale.value === "fr" ? text.replace(/(\d)(\D+)$/, "$1\u00a0$2") : text;
+		return locale.value === "fr" ? spacedUnit(text) : text;
 	};
 	const seconds = Math.max(0, milliseconds as number) / 1000;
 	if (seconds < 1) return part(Math.round(seconds * 1000), "millisecond");
@@ -176,4 +200,14 @@ export function formatDuration(milliseconds: number | null | undefined): string 
 	const first = part(Math.floor(whole / step.seconds), step.unit);
 	const left = next ? Math.floor((whole % step.seconds) / next.seconds) : 0;
 	return left ? `${first} ${part(left, next.unit)}` : first;
+}
+
+/** "a.ts, b.ts", and "a.ts、b.ts" in Chinese. Without an "and", so that a sentence may go on after it. */
+export function formatList(names: string[]): string {
+	return names.join(locale.value.startsWith("zh") ? "、" : ", ");
+}
+
+/** "Ran 4 commands, read a file": parts of a sentence, which Chinese separates with another sign than names. */
+export function joinClauses(clauses: string[]): string {
+	return clauses.join(locale.value.startsWith("zh") ? "，" : ", ");
 }

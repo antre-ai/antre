@@ -2,6 +2,7 @@
 
 import { AUTO_ACCOUNT, findAccount, namesAccount, splitModelCommand } from "../../account-choices";
 import { chatAddMsg } from "../../chat-ui";
+import { formatList } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { openModelPicker, selectModel, setSessionAccount } from "../../models";
@@ -56,7 +57,7 @@ export function runModelCommand(args: string): void {
 		chatAddMsg(
 			"system",
 			also.length
-				? t("chat:modelCommand.switchedAlso", { model: model.id, others: also.join(", ") })
+				? t("chat:modelCommand.switchedAlso", { model: model.id, others: formatList(also) })
 				: t("chat:modelCommand.switched", { model: model.id }),
 		);
 	});
@@ -87,7 +88,10 @@ export function runEffortCommand(args: string): void {
 	}
 	const effort = wanted === "off" || wanted === "none" ? "" : wanted;
 	if (!EFFORT_VALUES.includes(effort)) {
-		chatAddMsg("error", t("chat:effortCommand.invalid", { levels: EFFORT_VALUES.filter(Boolean).join(", ") }));
+		chatAddMsg(
+			"error",
+			t("chat:effortCommand.invalid", { levels: formatList(["off", ...EFFORT_VALUES.filter(Boolean)]) }),
+		);
 		return;
 	}
 	selectEffort(effort);

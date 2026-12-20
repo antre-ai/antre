@@ -219,7 +219,7 @@ export default {
 	effortCommand: {
 		unsupported: "当前模型没有推理强度设置。",
 		current: "推理强度：{{effort}}。",
-		invalid: "可用的值：off, {{levels}}。",
+		invalid: "可用的值：{{levels}}。",
 		set: "推理强度已设为 {{effort}}。",
 	},
 	composerSettings: {

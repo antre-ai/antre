@@ -4,7 +4,7 @@ import type { VNode } from "preact";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { List, ListRow } from "../../components/ui/List";
 import { Table } from "../../components/ui/Table";
-import { formatCompact, formatNumber, formatRelative } from "../../format";
+import { formatCompact, formatList, formatNumber, formatRelative } from "../../format";
 import { useTranslation } from "../../i18n";
 import { activeSession } from "../../stores/session-store";
 import { addThreadCard, Facts, Note, ThreadCard } from "./thread-card";
@@ -64,8 +64,8 @@ function RollbackCard({ turns, now }: { turns: RollbackTurn[]; now: number }): V
 	const { t } = useTranslation("chat");
 	const files = (paths: string[]): string => {
 		const names = paths.map(basename);
-		if (names.length <= SHOWN_FILES) return names.join(", ");
-		return t("slash.moreFiles", { names: names.slice(0, 2).join(", "), count: names.length - 2 });
+		if (names.length <= SHOWN_FILES) return formatList(names);
+		return t("slash.moreFiles", { names: formatList(names.slice(0, 2)), count: names.length - 2 });
 	};
 	const title = t("slash.recentTurns");
 	return (

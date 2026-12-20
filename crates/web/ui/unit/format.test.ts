@@ -32,6 +32,22 @@ describe("format", () => {
 			assert.equal(format.formatLogTime(evening), time);
 		}
 	});
+	test("takes the dates and the clock of the region of the browser, in the language of the app", (context) => {
+		const inBrowser = (languages: string[], language: string, part: "formatDate" | "formatTime" | "formatLogTime") => {
+			context.mock.getter(navigator, "languages", () => languages);
+			locale.value = language;
+			return plain(format[part](evening));
+		};
+		assert.equal(inBrowser(["en-GB"], "en", "formatDate"), "18 Dec 2026");
+		assert.equal(inBrowser(["en-GB"], "en", "formatTime"), "22:14");
+		assert.equal(inBrowser(["en-US"], "en", "formatTime"), "10:14 PM");
+		assert.equal(inBrowser(["en-GB", "fr-CA"], "fr", "formatTime"), "22 h 14");
+		assert.equal(inBrowser(["fr-CA"], "fr", "formatLogTime"), "22:14:51,391");
+		assert.equal(inBrowser(["en-GB@posix"], "en", "formatTime"), "10:14 PM");
+		// Another language, or another script, says nothing of the one that was chosen.
+		assert.equal(inBrowser(["de-DE"], "en", "formatTime"), "10:14 PM");
+		assert.equal(inBrowser(["zh-TW"], "zh", "formatTime"), "22:14");
+	});
 	test("says how long ago, in the largest unit that fits", () => {
 		const now = evening.getTime();
 		assert.equal(format.formatRelative(now - 5 * 60_000, now), "5 minutes ago");
@@ -55,6 +71,20 @@ describe("format", () => {
 		assert.equal(plain(format.formatCompact(12_300)), "12,3 k");
 		assert.equal(plain(format.formatCurrency(0.43, "USD")), "0,43 $");
 		assert.equal(plain(format.formatBytes(366 * 1024 * 1024)), "366 Mo");
+	});
+	test("puts one no-break space before the unit of a size, in every language", () => {
+		for (const language of ["en", "fr", "zh", "zh-TW"]) {
+			locale.value = language;
+			for (const bytes of [512, 1536, 366 * 1024 * 1024]) assert.match(format.formatBytes(bytes), /^[\d.,]+\u00a0\S+$/);
+		}
+	});
+	test("writes lists with the signs of the language", () => {
+		const names = ["a.ts", "b.ts", "c.ts"];
+		assert.equal(format.formatList(names), "a.ts, b.ts, c.ts");
+		assert.equal(format.joinClauses(names), "a.ts, b.ts, c.ts");
+		locale.value = "zh";
+		assert.equal(format.formatList(names), "a.ts、b.ts、c.ts");
+		assert.equal(format.joinClauses(names), "a.ts，b.ts，c.ts");
 	});
 	test("never gives two marks of an axis the same text, nor a rounded one", () => {
 		const marks = (...ticks: number[]): string[] => format.formatTicks(ticks).map(plain);

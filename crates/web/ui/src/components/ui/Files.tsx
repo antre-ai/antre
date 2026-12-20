@@ -1,5 +1,6 @@
 import type { ComponentChildren, Ref, TargetedDragEvent, VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { formatList } from "../../format";
 import { t } from "../../i18n";
 import { isAccepted } from "./accept";
 import { Button, type ButtonProps } from "./Button";
@@ -196,7 +197,7 @@ export function DropZone({
 			</button>
 			{picker.input}
 			<FormMessage
-				error={refused.length > 0 ? t("common:errors.fileKind", { files: refused.join(", "), accept }) : undefined}
+				error={refused.length > 0 ? t("common:errors.fileKind", { files: formatList(refused), accept }) : undefined}
 			/>
 		</div>
 	);

@@ -7,6 +7,7 @@
 import type { VNode } from "preact";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { List, ListRow } from "../../components/ui/List";
+import { tipAttributes } from "../../components/ui/Tooltip";
 import { formatCompact, formatCurrency, formatDateTime, formatDuration, formatNumber } from "../../format";
 import { t, useTranslation } from "../../i18n";
 import { providerWithAccount } from "../../stores/account-store";
@@ -115,7 +116,7 @@ function UsageCard({ data, nowMs = Date.now() }: UsageCardProps): VNode {
 								data-testid="usage-limit"
 								title={providerWithAccount(limit.provider, { id: limit.accountId, label: limit.accountLabel })}
 								meta={`${limitKind(limit)} — ${limitReset(limit.resetsAtMs, nowMs)}`}
-								error={limit.message}
+								{...tipAttributes(limit.message)}
 							/>
 						))}
 					</List>

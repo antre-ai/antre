@@ -6,7 +6,7 @@ import { classNames } from "../../../../components/ui/class-names";
 import { Icon } from "../../../../components/ui/Icon";
 import { contextMenuTrigger } from "../../../../components/ui/Menu";
 import { cutTipAttributes, tipAttributes } from "../../../../components/ui/Tooltip";
-import { formatDuration } from "../../../../format";
+import { formatDuration, joinClauses } from "../../../../format";
 import { t } from "../../../../i18n";
 import { navigate } from "../../../../router";
 import type { ToolResult } from "../../../../types/ws-events";
@@ -220,7 +220,7 @@ function groupSummary(items: ToolItem[]): string {
 		counts.set(activity, (counts.get(activity) || 0) + 1);
 	}
 	const parts = [...counts.entries()].map(([activity, count]) => t(`chat:tools.done_${activity}`, { count }));
-	return parts.map((part, index) => (index === 0 ? part : part.charAt(0).toLowerCase() + part.slice(1))).join(", ");
+	return joinClauses(parts.map((part, index) => (index === 0 ? part : part.charAt(0).toLowerCase() + part.slice(1))));
 }
 
 interface ToolGroupProps {

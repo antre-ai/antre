@@ -204,6 +204,10 @@ test.describe("Context, usage, effort and fast mode", () => {
 		await expect(card.locator('[data-testid="usage-limit"]')).toContainText(
 			/5-hour quota used up — resets in 2h [45]m/,
 		);
+		// The words of the provider, always in English, say nothing more: they stay in the tooltip.
+		await expect(card).not.toContainText("5-hour limit reached");
+		await card.getByTestId("usage-limit").hover();
+		await expect(page.getByRole("tooltip")).toHaveText("5-hour limit reached");
 		expect(pageErrors).toEqual([]);
 	});
 

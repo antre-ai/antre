@@ -319,6 +319,8 @@ code.
 | Ellipsis, one character | … | … | … | … |
 | Spaces | | no-break (U+00A0) before `: ; ? ! »` and after `«` | between Chinese and Latin words or numbers | the same |
 | Other signs | | apostrophe ’ | full-width ，。：；？！（） | the same |
+| Between names, `formatList` | a, b | a, b | a、b | the same |
+| Between parts of a sentence, `joinClauses` | a, b | a, b | a，b | the same |
 
 ### The check
 

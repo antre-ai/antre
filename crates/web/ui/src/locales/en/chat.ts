@@ -290,7 +290,7 @@ export default {
 	effortCommand: {
 		unsupported: "The current model has no reasoning effort setting.",
 		current: "Reasoning effort: {{effort}}.",
-		invalid: "Possible values: off, {{levels}}.",
+		invalid: "Possible values: {{levels}}.",
 		set: "Reasoning effort set to {{effort}}.",
 	},
 	composerSettings: {

@@ -292,7 +292,7 @@ export default {
 	effortCommand: {
 		unsupported: "Le modèle actuel n’a pas de réglage d’effort de raisonnement.",
 		current: "Effort de raisonnement : {{effort}}.",
-		invalid: "Valeurs possibles : off, {{levels}}.",
+		invalid: "Valeurs possibles : {{levels}}.",
 		set: "Effort de raisonnement réglé sur {{effort}}.",
 	},
 	composerSettings: {
