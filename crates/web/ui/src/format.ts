@@ -74,6 +74,18 @@ export function formatDateTime(when: When): string {
 	return formatWhen(when, { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** "December 18, 2026 at 10:14 PM GMT+1", for who may read it in another time zone. */
+export function formatFullDateTime(when: When): string {
+	return formatWhen(when, {
+		year: "numeric",
+		month: "long",
+		day: "numeric",
+		hour: "numeric",
+		minute: "2-digit",
+		timeZoneName: "short",
+	});
+}
+
 /** "22:14:51.391", on 24 hours in every language so that lines of a log stay aligned. */
 export function formatLogTime(when: When): string {
 	const options = { hour: "2-digit", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3 } as const;

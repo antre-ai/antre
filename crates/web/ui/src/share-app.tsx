@@ -5,16 +5,17 @@
 // may be signed in here: nothing of it becomes HTML, and the policy of the page
 // allows no inline script.
 
-import "./share/share.css";
-import { render, type VNode } from "preact";
-import { useState } from "preact/hooks";
 import { renderAudioPlayer } from "./audio-player";
 import { highlightWithoutWasm } from "./code-highlight";
 import { Segmented } from "./components/ui/Segmented";
+import { applyTip } from "./components/ui/Tooltip";
 import { scrollBehaviour } from "./components/ui/viewport";
-import { formatDateTime } from "./format";
+import { formatDateTime, formatFullDateTime } from "./format";
 import { locale } from "./i18n";
 import { SharedMarkdown } from "./share/SharedMarkdown";
+import "./share/share.css";
+import { render, type VNode } from "preact";
+import { useState } from "preact/hooks";
 import { applyLanguage, type ShareTexts } from "./share/texts";
 import { initTheme, setThemeMode, type ThemeMode, themeMode } from "./theme";
 
@@ -44,7 +45,9 @@ function all(selector: string): HTMLElement[] {
 
 function showTimes(): void {
 	for (const time of all("time[data-epoch-ms]")) {
-		time.textContent = formatDateTime(Number(time.dataset.epochMs));
+		const sent = Number(time.dataset.epochMs);
+		time.textContent = formatDateTime(sent);
+		applyTip(time, formatFullDateTime(sent));
 	}
 }
 

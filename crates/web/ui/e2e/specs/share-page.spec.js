@@ -349,6 +349,21 @@ test.describe("Shared conversation", () => {
 		}
 	});
 
+	test("a message says when it was sent, with the whole date and its time zone under the pointer", async ({
+		browser,
+		page,
+	}) => {
+		const path = await share(page, ["Sent"]);
+		const address = new URL(path, page.url()).href;
+		const reader = await browser.newContext({ timezoneId: "Asia/Tokyo", locale: "en-US" });
+		const shared = await reader.newPage();
+		await shared.goto(address);
+		const time = shared.locator("time[data-epoch-ms]").first();
+		await expect(time).toHaveText(/^\w{3} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M$/);
+		await expect(time).toHaveAttribute("title", /^\w+ \d{1,2}, \d{4} at \d{1,2}:\d{2} [AP]M GMT\+9$/);
+		await reader.close();
+	});
+
 	test("the theme switch is kept, and shared with the application", async ({ page }) => {
 		await page.emulateMedia({ colorScheme: "light" });
 		const path = await share(page, [PLAN]);
