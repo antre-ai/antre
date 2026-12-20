@@ -145,7 +145,7 @@ test.describe("Account menu", () => {
 		await expect(page.locator("body")).toHaveClass(/sidebar-collapsed/);
 		const button = accountButton(page);
 		await expect(button).toBeVisible();
-		const [initials, name] = [button.locator("[aria-hidden='true']"), button.locator("span").last()];
+		const [initials, name] = [button.locator(".an-avatar"), button.locator(".an-btn__label")];
 		await expect(initials).toBeVisible();
 		await expect(name).toHaveText(/.+/);
 		await expect(name).toBeHidden();

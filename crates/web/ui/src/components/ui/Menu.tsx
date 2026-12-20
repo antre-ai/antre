@@ -14,7 +14,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
 import { Button } from "./Button";
-import { type BlockedProps, blockedAttributes } from "./blocked";
+import type { BlockedProps } from "./blocked";
 import type { ButtonSize, ButtonVariant } from "./button-class";
 import { ChipButton, type ChipLook } from "./Chip";
 import { classNames } from "./class-names";
@@ -26,13 +26,10 @@ import { type Edges, type Place, type PlaceOptions, placePopover } from "./place
 import { tipAttributes } from "./Tooltip";
 import { isPhone } from "./viewport";
 
-/** An `icon-*` class of the mask icon set of `styles/legacy.css`, drawn until its menu moves to an `IconName`. */
-type LegacyIcon = string & {};
-
 export interface MenuItem {
 	id: string;
 	label: string;
-	icon?: IconName | LegacyIcon;
+	icon?: IconName;
 	danger?: boolean;
 	disabled?: boolean;
 	/** Why it cannot be used for now, under its label: the arrows still stop on it, and a click does nothing. */
@@ -207,8 +204,6 @@ interface MenuButtonProps
 	chip?: ChipLook;
 	/** The chip shows its icon alone, where there is no room for its text. */
 	iconOnly?: boolean;
-	/** The trigger draws itself with `className` and `children`, like the session title or the account row. */
-	bare?: boolean;
 	className?: string;
 }
 
@@ -222,7 +217,6 @@ export function MenuButton({
 	size = "sm",
 	chip,
 	iconOnly,
-	bare,
 	className,
 	...rest
 }: MenuButtonProps): VNode {
@@ -241,21 +235,6 @@ export function MenuButton({
 			if (menu && ref.current) openContextMenu(menu, ref.current, { returnFocus: ref.current });
 		},
 	} as const;
-	if (bare) {
-		const { busy, disabledReason, title, ...native } = trigger;
-		return (
-			<button
-				{...native}
-				{...blockedAttributes({ busy, disabledReason })}
-				{...tipAttributes(disabledReason ?? title ?? label, label)}
-				type="button"
-				className={classNames("menu-trigger-btn", className)}
-				aria-label={label}
-			>
-				{children ?? <span className="icon icon-sm icon-menu-dots" aria-hidden="true" />}
-			</button>
-		);
-	}
 	if (chip) {
 		return (
 			<ChipButton {...trigger} {...{ icon, label, iconOnly, expanded, className }} look={chip} popup="menu">
@@ -315,13 +294,7 @@ function MenuRow({ item, iconColumn }: { item: MenuItem; iconColumn: boolean }) 
 	} as const;
 	const content = (
 		<>
-			{item.icon?.startsWith("icon-") ? (
-				<span className={`icon icon-sm ${item.icon}`} aria-hidden="true" />
-			) : item.icon ? (
-				<Icon name={item.icon as IconName} size="sm" />
-			) : iconColumn ? (
-				<span className="an-menu__no-icon" />
-			) : null}
+			{item.icon ? <Icon name={item.icon} size="sm" /> : iconColumn ? <span className="an-menu__no-icon" /> : null}
 			<span className="an-menu__text">
 				<span>{item.label}</span>
 				{item.description ? <span className="an-menu__description">{item.description}</span> : null}

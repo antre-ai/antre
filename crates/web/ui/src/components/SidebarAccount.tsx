@@ -70,7 +70,7 @@ function accountMenu(): MenuSpec {
 					{
 						id: "learning",
 						label: t("learning:notify.menuItem", { count: learningPendingCount.value }),
-						icon: "layers",
+						icon: "layers" as const,
 						onSelect: () => go(settingsPath("learning")),
 					},
 				]
@@ -114,27 +114,29 @@ export function SidebarAccount() {
 	const identity = gon.get("identity");
 	const name = identity?.user_name || commonT("header.settings");
 	const pending = learningPendingCount.value;
+	const menuName = commonT("chat:a11y.accountMenu");
+	const label = pending ? `${menuName}, ${commonT("learning:notify.awaiting", { count: pending })}` : menuName;
 	return (
 		<div className="sidebar-account flex items-center">
 			<MenuButton
-				bare
+				variant="ghost"
+				size="md"
 				className="sidebar-account-btn flex-1 min-w-0"
-				label={
-					pending
-						? `${commonT("chat:a11y.accountMenu")}, ${commonT("learning:notify.awaiting", { count: pending })}`
-						: commonT("chat:a11y.accountMenu")
+				icon={
+					<span className="relative flex">
+						<Avatar>{initials(name)}</Avatar>
+						{pending ? (
+							<span className="sidebar-account-dot">
+								<StatusDot tone="accent" />
+							</span>
+						) : null}
+					</span>
 				}
+				label={label}
+				title={label}
 				getMenu={accountMenu}
 			>
-				<span className="relative flex">
-					<Avatar>{initials(name)}</Avatar>
-					{pending ? (
-						<span className="sidebar-account-dot">
-							<StatusDot tone="accent" />
-						</span>
-					) : null}
-				</span>
-				<span className="sidebar-account-name truncate">{name}</span>
+				{name}
 			</MenuButton>
 		</div>
 	);

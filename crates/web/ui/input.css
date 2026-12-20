@@ -6,7 +6,6 @@
 @import "./src/theme/components.css";
 @import "./src/theme/icons.css";
 @import "./src/styles/base.css";
-@import "./src/styles/legacy.css";
 @import "./src/styles/shell.css";
 @import "./src/styles/settings.css";
 @import "./src/styles/transcript.css";

@@ -72,7 +72,7 @@ export function Button({
 		<button
 			aria-pressed={pressed}
 			{...rest}
-			{...(tip ? tipAttributes(tip, text) : cutTipAttributes(text))}
+			{...(tip ? tipAttributes(tip, rest["aria-label"]?.toString() ?? text) : cutTipAttributes(text))}
 			{...blockedAttributes({ busy, disabledReason })}
 			type={type}
 			className={buttonClass({ variant, size, block, longLabel, className })}

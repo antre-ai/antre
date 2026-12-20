@@ -55,10 +55,15 @@ test.describe("App shell", () => {
 		await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
 		await page.getByRole("button", { name: "New session", exact: true }).hover();
 		await expect(tip).toHaveText("New session");
+		await expect(page.locator("#newChatKbd")).toBeHidden();
 		await search.hover();
 		await expect(tip).toHaveText("Search");
 		await page.locator("#titleLink").hover();
 		await expect(tip).toHaveText(/^Antre/);
+		const account = page.getByRole("button", { name: "Settings and account", exact: true });
+		await account.hover();
+		await expect(tip).toHaveText("Settings and account");
+		await expect(account.locator(".an-i")).toBeHidden();
 		await expect(page.locator("#sessionsPanel [title]")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});

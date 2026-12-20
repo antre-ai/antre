@@ -249,7 +249,7 @@ export function ReviewTab(): VNode {
 						{
 							id: "edit",
 							label: t("actions.edit"),
-							icon: "edit",
+							icon: "edit" as const,
 							onSelect: () => show(view.proposal.id, "edit"),
 						},
 					]),

@@ -2,6 +2,7 @@
 
 import { effect } from "@preact/signals";
 import { render } from "preact";
+import type { MenuItem } from "../../../components/ui/Menu";
 import { registerPane } from "../../../contrib/panes";
 import * as gon from "../../../gon";
 import { t } from "../../../i18n";
@@ -130,7 +131,7 @@ function toolFilePath(item: ToolItem): string | null {
 	return typeof path === "string" && path ? path : null;
 }
 
-function fileToolActions(item: ToolItem) {
+function fileToolActions(item: ToolItem): MenuItem[] {
 	const path = toolFilePath(item);
 	const sessionKey = activeSessionKey.value;
 	if (!(path && sessionKey)) return [];
@@ -151,7 +152,7 @@ function fileToolActions(item: ToolItem) {
 					{
 						id: "open-diff",
 						label: t("panes:openDiff"),
-						icon: "diff",
+						icon: "diff" as const,
 						onSelect: () => {
 							diffRequest.value = { sessionKey, absolutePath: path, nonce: Date.now() };
 							openPane(CHANGES_PANE);
