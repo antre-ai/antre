@@ -367,19 +367,12 @@
 
   .run-banner-details { display: flex; flex-direction: column; gap: 2px; color: var(--ink-muted); overflow-wrap: anywhere; }
   .run-banner-details > p { margin: 0; }
-  .run-banner-details, .run-banner-state { padding-inline-start: calc(16px + var(--space-2)); }
+  .run-banner-details, .run-banner.is-narrow .run-banner-state { padding-inline-start: calc(16px + var(--space-2)); }
+  .run-banner.is-narrow > .run-banner-row { flex-wrap: wrap; row-gap: 2px; }
+  .run-banner.is-narrow .run-banner-state { order: 1; flex: 1 0 100%; flex-wrap: wrap; row-gap: 0; }
 
   @media (max-width: 767px) {
     .run-banner--attached { margin: -10px -10px 10px; border-radius: 17px 17px 0 0; }
-  }
-
-  @media (max-width: 599px) {
-    .run-banner-row { flex-wrap: wrap; row-gap: 2px; }
-    .run-banner-state { order: 1; flex: 1 0 100%; flex-wrap: wrap; row-gap: 0; }
-  }
-
-  @media (min-width: 600px) {
-    .run-banner-state { padding-inline-start: 0; }
   }
 
   /* Background work */

@@ -1,11 +1,16 @@
 // ── What the session runs on its own: a goal, a loop ────────
 
 import type { ComponentChildren, VNode } from "preact";
+import { useRef } from "preact/hooks";
 import { Actions } from "../../components/ui/Card";
 import { classNames } from "../../components/ui/class-names";
+import { useNarrow } from "../../components/ui/hooks";
 import { Icon, type IconName } from "../../components/ui/Icon";
 import type { RootProps } from "../../components/ui/root-props";
 import { cutTipAttributes } from "../../components/ui/Tooltip";
+
+/** Under this width the state goes under what was asked, which keeps the line of the buttons. */
+const ROOM_FOR_ONE_LINE = 700;
 
 interface RunBannerProps extends RootProps<"section"> {
 	icon: IconName;
@@ -25,8 +30,15 @@ interface RunBannerProps extends RootProps<"section"> {
 }
 
 export function RunBanner({ icon, name, text, badge, meta, actions, attached, children, ...rest }: RunBannerProps) {
+	const box = useRef<HTMLElement>(null);
+	const isNarrow = useNarrow(box, ROOM_FOR_ONE_LINE);
 	return (
-		<section {...rest} className={classNames("run-banner", attached && "run-banner--attached")} aria-label={name}>
+		<section
+			{...rest}
+			ref={box}
+			className={classNames("run-banner", attached && "run-banner--attached", isNarrow && "is-narrow")}
+			aria-label={name}
+		>
 			<div className="run-banner-row">
 				<Icon name={icon} className="run-banner-icon" />
 				<span className="run-banner-name">{name}</span>

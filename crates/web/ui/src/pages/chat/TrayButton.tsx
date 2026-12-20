@@ -23,8 +23,9 @@ export function TrayButton({ icon, texts, running, finished, failed, expanded, o
 		<Button
 			variant="ghost"
 			size="sm"
+			longLabel="wrap"
 			// Its text starts where the text of the thread does.
-			className="-ms-2"
+			className="-ms-2 text-start"
 			icon={<Icon name={icon} size="sm" className={running > 0 ? "text-lantern" : undefined} />}
 			iconEnd={expanded ? "chevron-down" : "chevron-right"}
 			aria-expanded={expanded}

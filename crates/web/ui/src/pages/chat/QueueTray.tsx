@@ -1,8 +1,10 @@
 // ── Queued messages tray ────────────────────────────────────
 
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
+import { classNames } from "../../components/ui/class-names";
+import { useNarrow } from "../../components/ui/hooks";
 import { Icon } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
 import { cutTipAttributes } from "../../components/ui/Tooltip";
@@ -13,6 +15,9 @@ import { showToast } from "../../ui";
 import { keepFocusAfter } from "./keep-focus-after";
 import { applyQueueMode, editQueued, type QueuedEntry, queuedForSession, removeQueued } from "./queue";
 import { shortcutText } from "./shortcut-keys";
+
+/** Under this width the state and two of the buttons go under the message. */
+const ROOM_FOR_ONE_LINE = 700;
 
 /** The button that stands where the focus is, once a message has left the queue: the same one, of the next message. */
 function nextInQueue(): () => HTMLElement | undefined {
@@ -115,11 +120,18 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 
 export function QueueTray() {
 	const entries = queuedForSession(sessionStore.activeSessionKey.value);
+	const tray = useRef<HTMLDivElement>(null);
+	const isNarrow = useNarrow(tray, ROOM_FOR_ONE_LINE);
 	const firstActionable = entries.find((entry) => !entry.steering);
 	if (entries.length === 0) return null;
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: it only drops a repeated key of its own buttons.
-		<div id="queuedMessages" className="queued-tray an-queue" onKeyDown={ignoreHeldEnter}>
+		<div
+			ref={tray}
+			id="queuedMessages"
+			className={classNames("queued-tray an-queue", isNarrow && "is-narrow")}
+			onKeyDown={ignoreHeldEnter}
+		>
 			{entries.map((entry) => (
 				<QueuedItem key={entry.seq} entry={entry} first={entry === firstActionable} />
 			))}
