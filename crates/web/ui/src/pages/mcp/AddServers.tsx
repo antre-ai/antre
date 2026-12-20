@@ -127,6 +127,7 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 				</>
 			}
 			meta={server.desc}
+			nameActions
 			actions={
 				needsConfig ? (
 					<Button

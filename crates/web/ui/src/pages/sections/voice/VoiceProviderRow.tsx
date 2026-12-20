@@ -72,6 +72,7 @@ export function VoiceProviderRow({
 				</>
 			}
 			meta={rowDetails(provider, type).map((line) => <div key={line}>{line}</div>)}
+			nameActions
 			actions={
 				<>
 					{onSetPreferred && enabled && !preferred ? (

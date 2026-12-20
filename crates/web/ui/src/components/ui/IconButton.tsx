@@ -4,6 +4,7 @@ import { type BlockedProps, blockedAttributes } from "./blocked";
 import type { ButtonSize } from "./button-class";
 import { classNames } from "./class-names";
 import { Icon, type IconName } from "./Icon";
+import { useRowName } from "./row-name";
 import { Spinner } from "./Spinner";
 import { tipAttributes } from "./Tooltip";
 
@@ -58,6 +59,7 @@ export function IconButton({
 	testId,
 	...rest
 }: IconButtonProps): VNode {
+	const name = useRowName({ ...rest, "aria-label": label });
 	return (
 		<button
 			aria-label={label}
@@ -66,6 +68,7 @@ export function IconButton({
 			data-testid={testId}
 			{...tipAttributes(disabledReason ?? title ?? label, label)}
 			{...rest}
+			{...name}
 			{...blockedAttributes({ busy, disabledReason })}
 			type="button"
 			className={iconButtonClass(size, tone, className)}
@@ -83,12 +86,14 @@ export interface IconLinkProps
 
 /** An icon button that goes somewhere or downloads a file. */
 export function IconLink({ icon, label, title, tone, size = "sm", className, href, ...rest }: IconLinkProps): VNode {
+	const name = useRowName({ ...rest, "aria-label": label });
 	return (
 		<a
 			href={href}
 			aria-label={label}
 			{...tipAttributes(title ?? label, label)}
 			{...(rest as Omit<LinkAttributes, "href">)}
+			{...name}
 			className={iconButtonClass(size, tone, className)}
 		>
 			<Icon name={icon} size={size} />

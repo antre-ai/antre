@@ -400,6 +400,7 @@ function HookRow({ hook }: { hook: Hook }): VNode {
 				</>
 			}
 			error={found.join(" · ")}
+			nameActions
 			actions={<HookSwitch hook={hook} busy={changing.value} onChange={change} />}
 			expanded={expanded.value}
 			onSelect={() => {

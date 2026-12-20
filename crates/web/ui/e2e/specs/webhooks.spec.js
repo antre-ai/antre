@@ -1,5 +1,11 @@
 const { expect, test } = require("../base-test");
-const { expectNoPageHorizontalOverflow, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	expectNoPageHorizontalOverflow,
+	navigateAndWait,
+	rowButton,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 const { mockRpcs } = require("../account-mocks");
 const { chooseRowAction } = require("../row-menu");
 
@@ -46,7 +52,7 @@ test.describe("Webhooks page", () => {
 		await row.getByRole("switch", { name: "Deploys", exact: true }).click();
 		await expect.poll(() => rpc.params("webhooks.update")).toEqual([{ id: 7, patch: { enabled: false } }]);
 
-		await row.getByRole("button", { name: "Deliveries", exact: true }).click();
+		await rowButton(row, "Deliveries").click();
 		await expect(page.getByRole("heading", { name: "Deliveries of Deploys", exact: true })).toBeFocused();
 		const deliveries = page.getByRole("list", { name: "Deliveries of Deploys", exact: true }).getByRole("listitem");
 		await expect(deliveries).toHaveCount(2);
@@ -56,7 +62,7 @@ test.describe("Webhooks page", () => {
 		await expect(deliveries.last()).toContainText("webhook:7:2");
 		await expect(deliveries.last()).toContainText("Event without a name");
 		await page.getByRole("button", { name: "Back", exact: true }).click();
-		await expect(row.getByRole("button", { name: "Deliveries", exact: true })).toBeFocused();
+		await expect(rowButton(row, "Deliveries")).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -132,7 +138,7 @@ test.describe("Webhooks page", () => {
 		await expect(page.getByRole("switch", { name: "Deploys", exact: true })).toBeChecked();
 
 		locked = true;
-		await page.getByRole("button", { name: "Deliveries", exact: true }).click();
+		await rowButton(page, "Deliveries").click();
 		await expect(page.getByText("Could not load the deliveries: database is locked", { exact: true })).toBeVisible();
 		await expect(page.getByText("No deliveries yet", { exact: true })).toHaveCount(0);
 		locked = false;

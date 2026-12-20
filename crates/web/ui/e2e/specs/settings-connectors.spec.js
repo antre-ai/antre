@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 const { mockRpcs } = require("../mock-rpc");
 
 /** A server that keeps the connections and the datasets: its state can be read and changed, `answers` is for `mockRpcs`. */
@@ -255,7 +255,7 @@ test.describe("Settings > Connectors", () => {
 		await expect(accountCard).toContainText("alice@example.test · Password saved · Timeout 45s");
 		expect(await page.evaluate((secret) => document.documentElement.innerHTML.includes(secret), password)).toBe(false);
 
-		await accountCard.getByRole("button", { name: "Test the connection", exact: true }).click();
+		await rowButton(accountCard, "Test the connection").click();
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Connection test", exact: true }),
 		});
@@ -338,7 +338,7 @@ test.describe("Settings > Connectors", () => {
 			enabled: true,
 		});
 
-		await datasetCard.getByRole("button", { name: "Edit", exact: true }).click();
+		await rowButton(datasetCard, "Edit").click();
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Edit the calendar dataset", exact: true }),
 		});
@@ -356,10 +356,10 @@ test.describe("Settings > Connectors", () => {
 		const updateDatasetRequest = rpc.params("connectors.datasets.update").at(-1);
 		expect(updateDatasetRequest.instruction).toBe(revisedInstruction);
 
-		await datasetCard.getByRole("button", { name: "Sync now", exact: true }).click();
+		await rowButton(datasetCard, "Sync now").click();
 		await expect(datasetCard).toContainText(/(^|[^\d])1 item · /);
 		await expect(datasetCard.getByText("To sync", { exact: true })).toHaveCount(0);
-		await datasetCard.getByRole("button", { name: "Preview", exact: true }).click();
+		await rowButton(datasetCard, "Preview").click();
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Dataset preview", exact: true }),
 		});
@@ -375,7 +375,7 @@ test.describe("Settings > Connectors", () => {
 
 		await page.getByRole("tab", { name: "Connections", exact: true }).click();
 		const renamedAccountCard = rowNamed(page, "Work CalDAV");
-		await renamedAccountCard.getByRole("button", { name: "Edit", exact: true }).click();
+		await rowButton(renamedAccountCard, "Edit").click();
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Edit the CalDAV connection", exact: true }),
 		});
@@ -387,7 +387,7 @@ test.describe("Settings > Connectors", () => {
 		expect(updateRequest).not.toHaveProperty("password");
 
 		await page.getByRole("tab", { name: "Datasets", exact: true }).click();
-		await rowNamed(page, "Calendar archive").getByRole("button", { name: "Delete", exact: true }).click();
+		await rowButton(rowNamed(page, "Calendar archive"), "Delete").click();
 		modal = page.getByRole("alertdialog", {
 			name: "Delete the dataset “Calendar archive”?",
 			exact: true,
@@ -397,7 +397,7 @@ test.describe("Settings > Connectors", () => {
 		await expect(page.getByText("No datasets yet", { exact: true })).toBeVisible();
 
 		await page.getByRole("tab", { name: "Connections", exact: true }).click();
-		await rowNamed(page, "Work CalDAV updated").getByRole("button", { name: "Delete", exact: true }).click();
+		await rowButton(rowNamed(page, "Work CalDAV updated"), "Delete").click();
 		modal = page.getByRole("alertdialog", { name: "Delete the connection “Work CalDAV updated”?", exact: true });
 		await expect(modal).toContainText("Antre forgets how to reach this source.");
 		await modal.getByRole("button", { name: "Delete the connection", exact: true }).click();
@@ -420,7 +420,7 @@ test.describe("Settings > Connectors", () => {
 
 		const accountCard = rowNamed(page, "Support Slack");
 		await expect(accountCard).toContainText("Acme Slack · Slack · slack-team-1");
-		await accountCard.getByRole("button", { name: "Test the connection", exact: true }).click();
+		await rowButton(accountCard, "Test the connection").click();
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Connection test", exact: true }),
 		});
@@ -464,9 +464,9 @@ test.describe("Settings > Connectors", () => {
 
 		const datasetCard = rowNamed(page, "Escalation thread");
 		await expect(datasetCard).toContainText("Channel C0123456789 · thread 1722942000.123456 · up to 25 messages");
-		await datasetCard.getByRole("button", { name: "Sync now", exact: true }).click();
+		await rowButton(datasetCard, "Sync now").click();
 		await expect(datasetCard).toContainText(/(^|[^\d])1 item · /);
-		await datasetCard.getByRole("button", { name: "Preview", exact: true }).click();
+		await rowButton(datasetCard, "Preview").click();
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Dataset preview", exact: true }),
 		});
@@ -525,14 +525,14 @@ test.describe("Settings > Connectors", () => {
 			},
 		]);
 
-		await gmailCard.getByRole("button", { name: "Test the connection", exact: true }).click();
+		await rowButton(gmailCard, "Test the connection").click();
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Connection test", exact: true }),
 		});
 		await expect(modal.getByText("The connection works for alice@example.test.", { exact: true })).toBeVisible();
 		await modal.getByRole("button", { name: "Close", exact: true }).first().click();
 
-		await himalayaCard.getByRole("button", { name: "Test the connection", exact: true }).click();
+		await rowButton(himalayaCard, "Test the connection").click();
 		modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Connection test", exact: true }),
 		});
@@ -697,12 +697,12 @@ test.describe("Settings > Connectors", () => {
 
 		const accountCard = rowNamed(page, "Configured calendar");
 		await expect(accountCard.getByText("From antre.toml", { exact: true })).toBeVisible();
-		await expect(accountCard.getByRole("button", { name: "Test the connection", exact: true })).toBeDisabled();
-		await expect(accountCard.getByRole("button", { name: "Delete", exact: true })).toBeDisabled();
-		await expect(
-			accountCard.getByRole("button", { name: "Test the connection", exact: true }),
-		).toHaveAccessibleDescription("Enable the connection first");
-		await accountCard.getByRole("button", { name: "Edit", exact: true }).click();
+		await expect(rowButton(accountCard, "Test the connection")).toBeDisabled();
+		await expect(rowButton(accountCard, "Delete")).toBeDisabled();
+		await expect(rowButton(accountCard, "Test the connection")).toHaveAccessibleDescription(
+			"Enable the connection first",
+		);
+		await rowButton(accountCard, "Edit").click();
 		const modal = page.getByRole("dialog").filter({
 			has: page.getByRole("heading", { name: "Edit the CalDAV connection", exact: true }),
 		});
@@ -721,7 +721,7 @@ test.describe("Settings > Connectors", () => {
 
 		await page.getByRole("tab", { name: "Datasets", exact: true }).click();
 		const datasetCard = rowNamed(page, "Configured archive");
-		const syncNow = datasetCard.getByRole("button", { name: "Sync now", exact: true });
+		const syncNow = rowButton(datasetCard, "Sync now");
 		await expect(syncNow).toBeDisabled();
 		await expect(syncNow).toHaveAccessibleDescription("Enable its connection first");
 		expect(pageErrors).toEqual([]);
@@ -814,10 +814,10 @@ test.describe("Settings > Connectors", () => {
 
 		const connection = rowNamed(page, CALENDAR.name);
 		await expect(connection).toContainText("ActivéeCalDAVMot de passe manquantHTTP autorisé");
-		const test = connection.getByRole("button", { name: "Tester la connexion", exact: true });
+		const test = rowButton(connection, "Tester la connexion");
 		await expect(test).toBeDisabled();
 		await expect(test).toHaveAccessibleDescription("Saisissez d’abord son mot de passe");
-		await connection.getByRole("button", { name: "Supprimer", exact: true }).click();
+		await rowButton(connection, "Supprimer").click();
 		let question = page.getByRole("alertdialog", {
 			name: /^Supprimer la connexion «\sTeam calendar\s»\s\?$/,
 		});
@@ -825,7 +825,7 @@ test.describe("Settings > Connectors", () => {
 		await question.getByRole("button", { name: "Annuler", exact: true }).click();
 
 		await page.getByRole("tab", { name: /^Jeux de données/ }).click();
-		await rowNamed(page, "Réunions").getByRole("button", { name: "Supprimer", exact: true }).click();
+		await rowButton(rowNamed(page, "Réunions"), "Supprimer").click();
 		question = page.getByRole("alertdialog", { name: /Réunions/ });
 		await expect(question).toContainText(
 			"Il ne contient aucun élément. Ses réglages et ses éventuels fichiers exportés",
@@ -833,7 +833,7 @@ test.describe("Settings > Connectors", () => {
 		await question.getByRole("button", { name: "Annuler", exact: true }).click();
 		const dataset = rowNamed(page, "Archives");
 		await expect(dataset).toContainText(/1\s234 éléments · Synchronisé toutes les 60 minutes/);
-		await dataset.getByRole("button", { name: "Supprimer", exact: true }).click();
+		await rowButton(dataset, "Supprimer").click();
 		question = page.getByRole("alertdialog", { name: /Archives/ });
 		await expect(question).toContainText(/Les 1\s234 éléments gardés ici et les fichiers exportés sont supprimés\./);
 		expect(params("connectors.datasets.remove")).toEqual([]);

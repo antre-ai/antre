@@ -171,6 +171,7 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 				)
 			}
 			error={error && !editing ? <RowFailure>{error}</RowFailure> : null}
+			nameActions
 			actions={
 				editing ? null : (
 					<>

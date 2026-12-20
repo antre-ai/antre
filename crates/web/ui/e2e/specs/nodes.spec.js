@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 const { mockRpcs } = require("../account-mocks");
 
 const pair = (id, displayName) => ({ id, deviceId: `device-${id}`, displayName, platform: "macos" });
@@ -40,10 +40,10 @@ test.describe("Nodes page", () => {
 		await page.getByRole("tab", { name: "Pending", exact: true }).click();
 
 		const requests = page.getByRole("list", { name: "Pending", exact: true }).getByRole("listitem");
-		await requests.first().getByRole("button", { name: "Deny", exact: true }).click();
+		await rowButton(requests.first(), "Deny").click();
 		await expect(requests).toHaveCount(1);
-		await expect(requests.getByRole("button", { name: "Deny", exact: true })).toBeFocused();
-		await requests.getByRole("button", { name: "Approve", exact: true }).click();
+		await expect(rowButton(requests, "Deny")).toBeFocused();
+		await rowButton(requests, "Approve").click();
 		await expect(page.getByText("No requests to approve", { exact: true })).toBeVisible();
 		expect(params("node.pair.reject")).toEqual([{ id: "a" }]);
 		expect(params("node.pair.approve")).toEqual([{ id: "b" }]);
@@ -122,7 +122,7 @@ test.describe("Nodes page", () => {
 		});
 		await navigateAndWait(page, "/settings/nodes");
 		await page.getByRole("tab", { name: /^Appareils appairés/ }).click();
-		await page.getByRole("button", { name: "Dissocier", exact: true }).click();
+		await rowButton(page, "Dissocier").click();
 		const question = page.getByRole("alertdialog", {
 			name: "Dissocier l’appareil «\u00a0Tablette\u00a0»\u00a0?",
 			exact: true,

@@ -688,6 +688,7 @@ function PairedDevicesList(): VNode {
 								{device.fingerprint ? <div className="font-code">{device.fingerprint}</div> : null}
 							</>
 						}
+						nameActions
 						actions={
 							<Button size="sm" variant="danger" onClick={() => revokeDevice(device)}>
 								{t("settings:nodes.unpair")}
@@ -718,6 +719,7 @@ function PendingPairsList(): VNode {
 								{request.fingerprint ? <div className="font-code">{request.fingerprint}</div> : null}
 							</>
 						}
+						nameActions
 						actions={
 							<>
 								<Button size="sm" onClick={() => rejectPair(request.id)}>

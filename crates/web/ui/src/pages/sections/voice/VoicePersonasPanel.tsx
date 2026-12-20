@@ -153,6 +153,7 @@ function PersonaRow({ entry, onEdit, onChanged }: PersonaRowProps): VNode {
 					) : null}
 				</>
 			}
+			nameActions
 			actions={
 				<>
 					<Button size="sm" busy={test !== "idle"} onClick={() => void runTest()}>

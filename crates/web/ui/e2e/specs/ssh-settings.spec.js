@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 const { chooseRowAction } = require("../row-menu");
 
 /** Lists longer than the window, so that a message anywhere but beside its button is out of view. */
@@ -50,7 +50,7 @@ test.describe("SSH settings", () => {
 
 		const keyRow = page.getByRole("listitem").filter({ hasText: keyName });
 		await expect(keyRow).toBeVisible({ timeout: 15_000 });
-		await expect(keyRow.getByRole("button", { name: "Copy the public key", exact: true })).toBeVisible();
+		await expect(rowButton(keyRow, "Copy the public key")).toBeVisible();
 		const publicKey = await keyRow.getByRole("group", { name: `Public key of ${keyName}`, exact: true }).textContent();
 		expect(publicKey).toContain("ssh-ed25519 ");
 
@@ -82,7 +82,7 @@ test.describe("SSH settings", () => {
 		await expect(targetCard).toHaveCount(0);
 
 		await page.getByRole("tab", { name: /^Keys/ }).click();
-		await keyRow.getByRole("button", { name: "Delete", exact: true }).click();
+		await rowButton(keyRow, "Delete").click();
 		const keyQuestion = page.getByRole("alertdialog", { name: `Delete the key “${keyName}”?`, exact: true });
 		await expect(keyQuestion).toContainText("cannot be recovered");
 		await keyQuestion.getByRole("button", { name: "Delete the key", exact: true }).click();
@@ -116,7 +116,7 @@ test.describe("SSH settings", () => {
 		});
 
 		await navigateAndWait(page, "/settings/ssh");
-		const remove = page.getByRole("listitem").getByRole("button", { name: "Delete", exact: true });
+		const remove = rowButton(page.getByRole("listitem"), "Delete");
 		await expect(remove).toBeDisabled();
 		await remove.focus();
 		await page.keyboard.press("Enter");
@@ -150,7 +150,7 @@ test.describe("SSH settings", () => {
 		await expect(page.getByRole("alert")).toBeInViewport();
 
 		await page.getByRole("tab", { name: /Cibles/ }).click();
-		await page.getByRole("button", { name: "Tester", exact: true }).click();
+		await rowButton(page, "Tester").click();
 		const target = page.getByRole("listitem").filter({ hasText: "Paris" });
 		await expect(target.getByText("Ne répond pas", { exact: true })).toBeVisible();
 		await expect(target.getByText("connect: no route to host", { exact: true })).toBeVisible();
@@ -223,7 +223,7 @@ test.describe("SSH settings", () => {
 		await navigateAndWait(page, "/settings/ssh");
 		const row = page.getByRole("listitem").filter({ hasText: "SHA256" }).filter({ hasText: "host-6" });
 		const remove = async () => {
-			await row.getByRole("button", { name: "Delete", exact: true }).click();
+			await rowButton(row, "Delete").click();
 			await page.getByRole("alertdialog").getByRole("button", { name: "Delete the key", exact: true }).click();
 		};
 
@@ -234,7 +234,7 @@ test.describe("SSH settings", () => {
 		await remove();
 		await expect(row).toHaveCount(0);
 		const next = page.getByRole("listitem").filter({ hasText: "host-5" });
-		await expect(next.getByRole("button", { name: "Copy the public key", exact: true })).toBeFocused();
+		await expect(rowButton(next, "Copy the public key")).toBeFocused();
 
 		await page.getByRole("tab", { name: /Targets/ }).click();
 		server.refusal = "no route to host";

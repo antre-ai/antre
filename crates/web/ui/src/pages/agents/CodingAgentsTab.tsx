@@ -102,6 +102,7 @@ function ResumeDialog({ agent, onClose }: ResumeDialogProps): VNode {
 								{formatDateTime(summary.updatedAt)}
 							</>
 						}
+						nameActions
 						actions={
 							<Button
 								size="sm"
@@ -251,6 +252,7 @@ function CodingAgentRow({ agent, onResume, onRemove }: CodingAgentRowProps): VNo
 					<code className="font-code">{agent.kind}</code>
 				)
 			}
+			nameActions
 			actions={
 				<>
 					{agent.installed ? (

@@ -164,6 +164,7 @@ function KeyRow({ entry, busyAction, outcome, onDelete }: KeyRowProps): VNode {
 					</div>
 				</>
 			}
+			nameActions
 			actions={
 				<>
 					<CopyButton text={entry.public_key || ""} label={t("settings:ssh.copyPublicKey")} />

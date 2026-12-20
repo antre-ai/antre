@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 
 /** Status and JSON body of a /v1 call made from the page with `key`. */
 function callV1(page, path, key) {
@@ -92,11 +92,11 @@ test.describe("OpenAI API settings", () => {
 		// Operator sessions do not open /v1: a missing key is refused.
 		expect((await callV1(page, "/v1/models", "not-a-key")).status).toBe(401);
 
-		await page.getByRole("button", { name: "Revoke", exact: true }).click();
+		await rowButton(page, "Revoke").click();
 		const question = page.getByRole("alertdialog", { name: "Revoke the API key “Cursor”?", exact: true });
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		expect((await callV1(page, "/v1/models", key)).status).toBe(200);
-		await page.getByRole("button", { name: "Revoke", exact: true }).click();
+		await rowButton(page, "Revoke").click();
 		await question.getByRole("button", { name: "Revoke the key", exact: true }).click();
 		await expect(page.getByText("No API keys yet", { exact: true })).toBeVisible();
 		// The notice that asks to copy the key goes away with it.
@@ -145,7 +145,7 @@ test.describe("OpenAI API settings", () => {
 		await navigateAndWait(page, "/settings/openai-api");
 
 		const row = page.getByRole("listitem").filter({ hasText: "Client 12" });
-		await row.getByRole("button", { name: "Revoke", exact: true }).click();
+		await rowButton(row, "Revoke").click();
 		await page.getByRole("alertdialog").getByRole("button", { name: "Revoke the key", exact: true }).click();
 		await expect(row.getByRole("alert")).toContainText("“Client 12” could not be revoked");
 		await expect(row.getByRole("alert")).toBeInViewport();

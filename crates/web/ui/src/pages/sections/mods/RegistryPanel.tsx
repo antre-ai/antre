@@ -122,6 +122,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 							data-mod-id={update.id}
 							title={t("mods:registry.updateAvailable", { ...update })}
 							error={failureOf(update.id)}
+							nameActions
 							actions={
 								<Button
 									size="sm"
@@ -167,6 +168,7 @@ export function RegistryPanel({ installed, onInstalled }: RegistryPanelProps): V
 								</>
 							}
 							error={installedIds.has(entry.id) ? null : failureOf(entry.id)}
+							nameActions
 							actions={
 								installedIds.has(entry.id) ? null : (
 									<Button

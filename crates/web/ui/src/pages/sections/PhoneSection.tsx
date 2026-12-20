@@ -181,6 +181,7 @@ function PhoneProviderRow({ provider, saving, onToggle, onConfigure, onRemoveKey
 					) : null}
 				</>
 			}
+			nameActions
 			actions={
 				<>
 					<Button size="sm" onClick={onConfigure}>

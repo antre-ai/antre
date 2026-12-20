@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors, expectRpcOk } = require("../helpers");
+const { expectRpcOk, navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
 
 async function openVoicePage(page) {
 	await navigateAndWait(page, "/settings/voice");
@@ -36,7 +36,7 @@ async function configureCloudProvider(page, providerName, apiKey) {
 	const card = providerCard(page, providerName);
 	await expect(card).toBeVisible();
 
-	const configureBtn = card.getByRole("button", { name: "Configure", exact: true });
+	const configureBtn = rowButton(card, "Configure");
 	if (!(await configureBtn.isVisible().catch(() => false))) return false;
 
 	await configureBtn.click();

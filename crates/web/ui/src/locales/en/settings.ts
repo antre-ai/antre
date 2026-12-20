@@ -1061,7 +1061,7 @@ export default {
 		noneHint: "A webhook lets a service such as GitHub or Stripe start the agent.",
 		loadFailed: "Could not load the webhooks: {{error}}",
 		testHint: "To test a webhook, choose “Copy the test command” in its menu, or use the <link>Hoppscotch app</link>.",
-		address: "Address of the webhook",
+		address: "Address of {{name}}",
 		copyTest: "Copy the test command",
 		testCopied: "Test command copied",
 		generic: "Other service",

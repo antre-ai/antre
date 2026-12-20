@@ -374,6 +374,11 @@ async function sessionMenuItem(page, name) {
 	return menu.getByRole("menuitem", { name, exact: true });
 }
 
+/** A button of a row of a list, named after the row too: "Edit Writer". */
+function rowButton(scope, name) {
+	return scope.getByRole("button", { name: new RegExp(`^${escapeRegExp(name)}\\s\\S`) });
+}
+
 /** The models that the fields of the page offer from now on. */
 async function offerModels(page, models) {
 	await page.evaluate((offered) => window.__antre_stores.modelStore.setAll(offered), models);
@@ -397,6 +402,7 @@ async function offerMockModels(page) {
 module.exports = {
 	offerMockModels,
 	offerModels,
+	rowButton,
 	sessionMenuItem,
 	expectPageContentMounted,
 	watchPageErrors,

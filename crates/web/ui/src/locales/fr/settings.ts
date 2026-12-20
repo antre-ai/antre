@@ -1079,7 +1079,7 @@ export default {
 		loadFailed: "Impossible de charger les webhooks : {{error}}",
 		testHint:
 			"Pour tester un webhook, choisissez « Copier la commande de test » dans son menu, ou utilisez l’<link>application Hoppscotch</link>.",
-		address: "Adresse du webhook",
+		address: "Adresse de {{name}}",
 		copyTest: "Copier la commande de test",
 		testCopied: "Commande de test copiée",
 		generic: "Autre service",

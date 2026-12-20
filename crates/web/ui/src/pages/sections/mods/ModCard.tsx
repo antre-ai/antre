@@ -185,6 +185,7 @@ export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps)
 			meta={<ModFacts mod={mod} />}
 			error={problemsOf(mod, failure)}
 			{...contextMenuTrigger(() => (busy ? null : menu()))}
+			nameActions
 			actions={
 				<>
 					{granted && !mod.pendingUpdate ? (

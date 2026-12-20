@@ -1025,7 +1025,7 @@ export default {
 		noneHint: "Webhook 让 GitHub、Stripe 等服务能够启动智能体。",
 		loadFailed: "无法加载 Webhook：{{error}}",
 		testHint: "要测试 Webhook，请在其菜单中选择“复制测试命令”，或使用 <link>Hoppscotch 应用</link>。",
-		address: "Webhook 地址",
+		address: "{{name}} 的地址",
 		copyTest: "复制测试命令",
 		testCopied: "已复制测试命令",
 		generic: "其他服务",

@@ -1,7 +1,14 @@
 const path = require("node:path");
 const { mockRpcs } = require("../account-mocks");
 const { expect, test } = require("../base-test");
-const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	rowButton,
+	sendRpcFromPage,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 const { openChat, openPaneFromMenu } = require("../side-panes-helpers");
 const { holdRpc } = require("../mock-rpc");
 const { chooseRowAction } = require("../row-menu");
@@ -67,9 +74,9 @@ test.describe("App-drawn mod UI", () => {
 		await expect(demo.getByRole("switch", { name: "Enable UI demo" })).toBeChecked();
 		// The review does not open again once it is answered, and the keyboard goes on from its button.
 		await expect(review).toHaveCount(0);
-		await expect(demo.getByRole("button", { name: "Permissions", exact: true })).toBeFocused();
+		await expect(rowButton(demo, "Permissions")).toBeFocused();
 
-		await demo.getByRole("button", { name: "Settings", exact: true }).click();
+		await rowButton(demo, "Settings").click();
 		const settings = demo.getByRole("form", { name: "UI demo settings" });
 		const greeting = settings.getByLabel("Greeting", { exact: true });
 		await expect(greeting).toHaveValue("world");
@@ -184,9 +191,14 @@ test.describe("App-drawn mod UI", () => {
 
 	test("installing a mod moves the focus to the review of its permissions", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await page.getByLabel("Install from a folder", { exact: true }).fill(DEMO_DIR);
-		await page.getByRole("button", { name: "Install", exact: true }).press("Enter");
-		const review = card(page, DEMO).getByRole("button", { name: "Review permissions", exact: true });
+		const folder = page.getByLabel("Install from a folder", { exact: true });
+		const install = page.getByRole("button", { name: "Install", exact: true });
+		await install.press("Enter");
+		await expect(folder).toBeFocused();
+		await expect(folder).toHaveAccessibleDescription("Enter the path of the folder.");
+		await folder.fill(DEMO_DIR);
+		await install.press("Enter");
+		const review = rowButton(card(page, DEMO), "Review permissions");
 		await expect(review).toBeFocused();
 		await expect(review).toHaveAttribute("aria-expanded", "true");
 		expect(pageErrors).toEqual([]);
@@ -196,7 +208,7 @@ test.describe("App-drawn mod UI", () => {
 		const pageErrors = watchPageErrors(page);
 		await expectRpcOk(page, "mods.install", { path: DEMO_DIR });
 		const demo = card(page, DEMO);
-		const open = demo.getByRole("button", { name: "Review permissions", exact: true });
+		const open = rowButton(demo, "Review permissions");
 		await open.press("Enter");
 		const cancel = demo.getByRole("button", { name: "Cancel", exact: true });
 		await expect(cancel).toBeVisible();
@@ -245,7 +257,7 @@ test.describe("App-drawn mod UI", () => {
 		await expect(clock).toContainText("Clock");
 		await expect(failure).toHaveCount(0);
 		// The gateway refuses to install from an expired index.
-		const install = clock.getByRole("button", { name: "Install", exact: true });
+		const install = rowButton(clock, "Install");
 		await expect(install).toHaveAccessibleDescription("The list of the registry has expired");
 		expect(pageErrors).toEqual([]);
 	});

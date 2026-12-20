@@ -221,6 +221,16 @@ test.describe("the end of a row", () => {
 	});
 });
 
+test("the buttons of a row are named after it, unless their own name says it", async ({ page }) => {
+	await openGallery(page, "content");
+	const row = page.getByRole("listitem").filter({ has: page.getByText("2 accounts, 14 models", { exact: true }) });
+	const names = ["Edit Anthropic", "Refresh the models Anthropic", "Delete Anthropic"];
+	for (const name of names) await expect(row.getByRole("button", { name, exact: true })).toHaveCount(1);
+	await row.getByRole("button", { name: names[1], exact: true }).hover();
+	await expect(page.getByRole("tooltip")).toHaveText("Refresh the models");
+	await expect(page.getByRole("button", { name: "Modifier", exact: true })).toHaveCount(1);
+});
+
 test("a row that shows something somewhere else says whether it does", async ({ page }) => {
 	await openGallery(page, "content");
 	const design = page.getByRole("button", { name: "Landing page", exact: true });

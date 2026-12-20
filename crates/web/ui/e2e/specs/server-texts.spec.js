@@ -4,6 +4,7 @@ const { expect, test } = require("../base-test");
 const {
 	expectRpcOk,
 	navigateAndWait,
+	rowButton,
 	waitForChatSessionReady,
 	waitForWsConnected,
 	watchPageErrors,
@@ -73,7 +74,7 @@ test.describe("Texts of the server in the language of the app", () => {
 			.getByRole("tabpanel", { name: "Sous-agents", exact: true })
 			.getByRole("listitem")
 			.filter({ has: page.getByText("Relecteur", { exact: true }) });
-		await card.getByRole("button", { name: "Créer un agent", exact: true }).click();
+		await rowButton(card, "Créer un agent").click();
 		await expect(card).toHaveCount(0);
 
 		try {

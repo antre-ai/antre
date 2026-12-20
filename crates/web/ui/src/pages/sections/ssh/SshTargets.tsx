@@ -259,6 +259,7 @@ function TargetRow({ entry, result, busyAction, refused, ...actions }: TargetRow
 				</>
 			}
 			trailing={running}
+			nameActions
 			actions={
 				<>
 					<Button size="sm" busy={testing} onClick={() => actions.onTest(entry.id)}>

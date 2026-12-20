@@ -114,6 +114,7 @@ function WebhookRow({ webhook, onDelete }: WebhookRowProps): VNode {
 					<div>{webhookFacts(webhook)}</div>
 				</>
 			}
+			nameActions
 			actions={
 				<>
 					<Switch
@@ -129,7 +130,7 @@ function WebhookRow({ webhook, onDelete }: WebhookRowProps): VNode {
 				</>
 			}
 		>
-			<CodeBlock label={t("settings:webhooks.address")} text={address} wrap />
+			<CodeBlock label={t("settings:webhooks.address", { name: webhook.name })} text={address} wrap />
 			{webhook.accountRemovedLabel ? <DeletedAccountNotice name={webhook.accountRemovedLabel} /> : null}
 		</ListRow>
 	);

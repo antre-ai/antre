@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 
 async function mockPush(page, { permission = "default", devices = [], test: testAnswer } = {}) {
 	await page.addInitScript((value) => {
@@ -48,7 +48,7 @@ test.describe("Settings > Notifications", () => {
 		const removed = await mockPush(page, { devices: ["Firefox on Linux", "Safari on iPhone"] });
 		await navigateAndWait(page, "/settings/notifications");
 		const row = page.getByRole("listitem").filter({ hasText: "Firefox on Linux" });
-		const remove = row.getByRole("button", { name: "Retirer", exact: true });
+		const remove = rowButton(row, "Retirer");
 		const question = page.getByRole("alertdialog", { name: /^Retirer «\sFirefox on Linux\s»/ });
 
 		await remove.click();

@@ -574,6 +574,7 @@ function PasskeyRow(props: PasskeyRowProps): VNode {
 				)
 			}
 			meta={<UtcTime value={passkey.created_at} />}
+			nameActions
 			actions={
 				<>
 					<span ref={rename} className="contents">

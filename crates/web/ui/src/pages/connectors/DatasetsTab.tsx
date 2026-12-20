@@ -166,6 +166,7 @@ export function DatasetsTab({
 				badges={<DatasetBadges dataset={dataset} />}
 				meta={<DatasetDetail dataset={dataset} accountName={account?.name || dataset.accountId} />}
 				error={dataset.lastError}
+				nameActions
 				actions={
 					<>
 						<Button

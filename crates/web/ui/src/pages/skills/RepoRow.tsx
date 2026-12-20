@@ -110,6 +110,7 @@ function RepoSkillRow({ source, skill, blocked, onView, onEnabled }: RepoSkillRo
 			meta={skill.description}
 			error={failure ? <RowFailure>{failure}</RowFailure> : null}
 			onSelect={() => void view()}
+			nameActions
 			actions={
 				<>
 					<Button size="sm" busy={reading.value} onClick={() => void view()}>
@@ -414,6 +415,7 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 			expanded={orphan ? undefined : expanded.value}
 			onSelect={orphan ? undefined : toggle}
 			{...contextMenuTrigger(() => (expanded.value || working ? null : menu()))}
+			nameActions
 			actions={
 				<>
 					{working === "export" ? <Loading label={t("skills:exporting")} /> : null}

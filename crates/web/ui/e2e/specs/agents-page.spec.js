@@ -3,6 +3,7 @@ const {
 	expectNoPageHorizontalOverflow,
 	expectRpcOk,
 	navigateAndWait,
+	rowButton,
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
@@ -82,7 +83,7 @@ test.describe("Agents settings, whatever the server answers", () => {
 		const group = (name) => panel.getByRole("region", { name, exact: true }).getByRole("listitem");
 		await expect(group("Installed")).toHaveText([/Codex/]);
 		await expect(group("Not installed")).toHaveText([/Kimi/]);
-		await expect(group("Not installed").getByRole("button", { name: "New session", exact: true })).toHaveCount(0);
+		await expect(rowButton(group("Not installed"), "New session")).toHaveCount(0);
 
 		// A refresh that fails says so above the agents already known.
 		locked = true;
@@ -139,7 +140,7 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await expect(page.getByText("Could not delete the agent: sessions are busy", { exact: true })).toBeVisible();
 
 		await page.getByRole("tab", { name: /Sub-agents/ }).click();
-		await page.getByRole("button", { name: "Create an agent", exact: true }).click();
+		await rowButton(page, "Create an agent").click();
 		await expect(
 			page.getByText("Could not create the agent: agent 'reader' already exists", { exact: true }),
 		).toBeVisible();
@@ -214,7 +215,7 @@ test.describe("Agents settings, whatever the server answers", () => {
 			"agents.preset.get": () => settings.answer,
 		});
 		await waitForWsConnected(page);
-		await page.locator('[data-agent-id="writer"]').getByRole("button", { name: "Edit", exact: true }).click();
+		await rowButton(page.locator('[data-agent-id="writer"]'), "Edit").click();
 		const soulField = page.getByRole("textbox", { name: "Soul", exact: true });
 		const skills = page.getByRole("textbox", { name: "Allowed skills", exact: true });
 		const toml = page.getByRole("textbox", { name: "Advanced configuration (TOML)", exact: true });
@@ -265,7 +266,7 @@ test.describe("Agents settings, whatever the server answers", () => {
 			"agents.update": { ok: true },
 		});
 		await waitForWsConnected(page);
-		const edit = page.locator('[data-agent-id="writer"]').getByRole("button", { name: "Edit", exact: true });
+		const edit = rowButton(page.locator('[data-agent-id="writer"]'), "Edit");
 		await edit.click();
 		await expect(
 			page.getByText("Could not load the settings of this agent: disk is full", { exact: true }),
@@ -376,7 +377,7 @@ test.describe("Agents settings, whatever the server answers", () => {
 		const main = page.locator('[data-agent-id="main"]');
 		await chooseRowAction(page, "Main", "Set as default");
 		await expect(main.getByRole("button", { name: "Actions for Main", exact: true })).toHaveCount(0);
-		await expect(main.getByRole("button", { name: "Edit", exact: true })).toBeFocused();
+		await expect(rowButton(main, "Edit")).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -384,7 +385,7 @@ test.describe("Agents settings, whatever the server answers", () => {
 		const pageErrors = watchPageErrors(page);
 		await open(page, { "agents.list": AGENTS, "agents.presets_list": { presets: [PRESET] } });
 		await waitForWsConnected(page);
-		const edit = page.locator('[data-agent-id="writer"]').getByRole("button", { name: "Edit", exact: true });
+		const edit = rowButton(page.locator('[data-agent-id="writer"]'), "Edit");
 		await edit.focus();
 		await page.keyboard.press("Enter");
 		// The form takes the place of the page: the keyboard and the screen reader go on from its title.

@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { mockRpcs } = require("../mock-rpc");
 const { fakeMicrophone, refuseMicrophone } = require("../sound-mocks");
 
@@ -43,7 +43,7 @@ test.describe("Settings > Voice > ElevenLabs", () => {
 	test("picks a voice and a model of the account by their names", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openVoice(page, { providers: { tts: [ELEVENLABS] }, tab: "Text to speech" });
-		await page.getByRole("button", { name: "Configure", exact: true }).click();
+		await rowButton(page, "Configure").click();
 		const dialog = page.getByRole("dialog", { name: "Configure ElevenLabs" });
 		const voice = dialog.getByRole("combobox", { name: "Voice", exact: true });
 		const model = dialog.getByRole("combobox", { name: "Model", exact: true });
@@ -73,7 +73,7 @@ test.describe("Settings > Voice > ElevenLabs", () => {
 			tab: "Synthèse vocale",
 			catalog: { __error: "timed out" },
 		});
-		await page.getByRole("button", { name: "Configurer", exact: true }).click();
+		await rowButton(page, "Configurer").click();
 		const dialog = page.getByRole("dialog");
 		const voice = dialog.getByRole("combobox", { name: "Voix", exact: true });
 		await expect(voice).toHaveText("voice-rachel");
@@ -119,7 +119,7 @@ test.describe("Settings > Voice > Speech test", () => {
 		});
 		const before = whisper.locator("[data-before]");
 
-		await whisper.getByRole("button", { name: "Test", exact: true }).click();
+		await rowButton(whisper, "Test").click();
 		await expect(before.first()).toHaveText("Speak now, then click “Stop”.");
 		await whisper.getByRole("button", { name: /^Stop/ }).click();
 		await expect(before.last()).toHaveText("Transcribed: “Hello Antre”");
@@ -136,7 +136,7 @@ test.describe("Settings > Voice > Speech test", () => {
 			tab: "Reconnaissance vocale",
 		});
 		const whisper = row(page, "OpenAI Whisper");
-		await whisper.getByRole("button", { name: "Tester", exact: true }).click();
+		await rowButton(whisper, "Tester").click();
 		await expect(whisper.getByRole("alert")).toHaveText("Aucun micro trouvé. Branchez-en un, puis réessayez.");
 		await expect(page.getByTestId("toast")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
@@ -147,9 +147,9 @@ test.describe("Settings > Voice > Speech test", () => {
 		const microphone = await openRecognisers(page);
 		const stop = (name) => row(page, name).getByRole("button", { name: /^Stop/ });
 
-		await row(page, "OpenAI Whisper").getByRole("button", { name: "Test", exact: true }).click();
+		await rowButton(row(page, "OpenAI Whisper"), "Test").click();
 		await expect(stop("OpenAI Whisper")).toBeVisible();
-		await row(page, "Groq").getByRole("button", { name: "Test", exact: true }).click();
+		await rowButton(row(page, "Groq"), "Test").click();
 		await expect(stop("Groq")).toBeVisible();
 		await expect(stop("OpenAI Whisper")).toHaveCount(0);
 		await expect.poll(microphone.states).toEqual(["ended", "live"]);

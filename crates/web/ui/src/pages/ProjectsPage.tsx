@@ -339,6 +339,7 @@ function ProjectRow({ project }: ProjectRowProps): VNode {
 					) : null}
 				</>
 			}
+			nameActions
 			actions={
 				<>
 					<IconButton

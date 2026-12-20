@@ -5,6 +5,7 @@ import { type ButtonSize, type ButtonStyle, buttonClass } from "./button-class";
 import { Icon, type IconName } from "./Icon";
 import { Kbd } from "./Kbd";
 import { plainText } from "./plain-text";
+import { useRowName } from "./row-name";
 import { Spinner } from "./Spinner";
 import { cutTipAttributes, tipAttributes } from "./Tooltip";
 
@@ -68,10 +69,12 @@ export function Button({
 }: ButtonProps): VNode {
 	const text = plainText(children);
 	const tip = disabledReason ?? title;
+	const name = useRowName(rest);
 	return (
 		<button
 			aria-pressed={pressed}
 			{...rest}
+			{...name}
 			{...(tip ? tipAttributes(tip, rest["aria-label"]?.toString() ?? text) : cutTipAttributes(text))}
 			{...blockedAttributes({ busy, disabledReason })}
 			type={type}
@@ -123,11 +126,13 @@ export function ButtonLink({
 	...rest
 }: ButtonLinkProps): VNode {
 	const text = plainText(children);
+	const name = useRowName(rest);
 	return (
 		<a
 			{...(title ? tipAttributes(title, text) : cutTipAttributes(text))}
 			{...(external && newTabAttributes())}
 			{...(rest as LinkAttributes)}
+			{...name}
 			className={buttonClass({ variant, size, block, longLabel, className })}
 		>
 			<ButtonContent icon={icon} iconEnd={iconEnd} shortcut={shortcut} size={size}>

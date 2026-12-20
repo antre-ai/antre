@@ -76,6 +76,7 @@ export function ExecAllowlist(): VNode {
 							key={entry}
 							title={<code className="font-code break-all">{entry}</code>}
 							meta={entry.endsWith("*") ? t("security.execAllowlistPattern") : undefined}
+							nameActions
 							actions={
 								<Button
 									variant="danger"

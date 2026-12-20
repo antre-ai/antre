@@ -113,6 +113,7 @@ export function DevicesSection(): VNode {
 										) : null}
 									</>
 								}
+								nameActions
 								actions={
 									<Button variant="danger" size="sm" onClick={() => void revoke(device)}>
 										{t("devices.revoke")}

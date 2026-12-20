@@ -178,6 +178,7 @@ function DeviceList({ subscriptions, onRemoved }: DeviceListProps): VNode {
 								<time dateTime={subscription.created_at}>{formatDate(subscription.created_at)}</time>
 							</span>
 						}
+						nameActions
 						actions={
 							<IconButton
 								icon="trash"

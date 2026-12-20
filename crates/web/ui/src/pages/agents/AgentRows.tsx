@@ -73,6 +73,7 @@ export function AgentRow({ agent, isDefault, onEdit, onDelete, onSetDefault }: A
 			title={agent.name}
 			badges={isDefault ? <Badge tone="accent">{t("agents:page.default")}</Badge> : null}
 			meta={agent.theme}
+			nameActions
 			actions={
 				<>
 					<IconButton icon="edit" label={t("agents:page.edit")} data-opens="edit" onClick={() => onEdit(agent)} />
@@ -166,6 +167,7 @@ export function PresetRow(props: PresetRowProps): VNode {
 					</>
 				) : null
 			}
+			nameActions
 			actions={
 				<>
 					<Button size="sm" busy={creating} onClick={() => onCreate(preset)}>

@@ -271,6 +271,7 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 				expanded.value = !expanded.value;
 			}}
 			expanded={expanded.value}
+			nameActions
 			actions={
 				<>
 					<Button size="sm" busy={toggling.value} onClick={toggleEnabled}>
@@ -305,7 +306,13 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 			{notStarted || asksSignIn || problem.value || editing.value || expanded.value ? (
 				<div className="flex flex-col gap-4 py-1">
 					{notStarted ? (
-						<RetryNotice live="off" title={t("mcp:didNotStartTitle")} retrying={restarting.value} onRetry={restart}>
+						<RetryNotice
+							live="off"
+							title={t("mcp:didNotStartTitle")}
+							subject={name}
+							retrying={restarting.value}
+							onRetry={restart}
+						>
 							<span className="font-code break-words">{notStarted}</span>
 						</RetryNotice>
 					) : null}

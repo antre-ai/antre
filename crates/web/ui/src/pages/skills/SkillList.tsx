@@ -164,6 +164,7 @@ function SkillRow({ skill, opened, onToggle, onClose }: SkillRowProps): VNode {
 			error={failure ? <RowFailure>{failure}</RowFailure> : null}
 			expanded={!!opened}
 			onSelect={onToggle}
+			nameActions
 			actions={action}
 			{...contextMenuTrigger(() => (opened ? null : menu()))}
 		>

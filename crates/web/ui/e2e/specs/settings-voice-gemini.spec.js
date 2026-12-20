@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 const { mockRpcs } = require("../mock-rpc");
 
 const GEMINI = {
@@ -41,7 +41,7 @@ test.describe("Settings > Voice > Gemini", () => {
 
 		const geminiRow = page.getByRole("listitem").filter({ has: page.getByText("Google Gemini", { exact: true }) });
 		await expect(geminiRow).toContainText("live through the Live API");
-		await geminiRow.getByRole("button", { name: "Configure", exact: true }).click();
+		await rowButton(geminiRow, "Configure").click();
 
 		const modal = page.getByRole("dialog").filter({ has: page.getByText("Configure Google Gemini", { exact: true }) });
 		await expect(modal).toBeVisible();

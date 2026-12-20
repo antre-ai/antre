@@ -3,6 +3,7 @@ const {
 	expectNoPageHorizontalOverflow,
 	navigateAndWait,
 	offerModels,
+	rowButton,
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
@@ -188,7 +189,7 @@ test.describe("the account next to a model in forms", () => {
 			"agents.preset.save": OK,
 			"agents.update": OK,
 		});
-		await page.locator('[data-agent-id="writer"]').getByRole("button", { name: "Edit", exact: true }).click();
+		await rowButton(page.locator('[data-agent-id="writer"]'), "Edit").click();
 		const field = page.getByLabel("Account for this model", { exact: true });
 		await field.selectOption("work");
 		await page.getByRole("button", { name: "Save the agent", exact: true }).click();

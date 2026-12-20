@@ -4,6 +4,7 @@ const {
 	expectPageContentMounted,
 	expectRpcOk,
 	navigateAndWait,
+	rowButton,
 	sendRpcFromPage,
 	waitForWsConnected,
 	watchPageErrors,
@@ -169,7 +170,7 @@ test.describe("Agents settings page", () => {
 
 		const mainRow = page.locator('[data-agent-id="main"]');
 		await expect(mainRow.getByText("Default", { exact: true })).toBeVisible();
-		await expect(mainRow.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+		await expect(rowButton(mainRow, "Edit")).toBeVisible();
 		// Its menu would hold "Set as default" and "Delete": it has neither.
 		await expect(mainRow.getByRole("button")).toHaveCount(1);
 
@@ -209,7 +210,7 @@ test.describe("Agents settings page", () => {
 		).toBeVisible();
 		const presetCard = row(page, "Coder").filter({ hasText: "Built-in" });
 		await expect(presetCard).toBeVisible({ timeout: 10_000 });
-		await presetCard.getByRole("button", { name: "Create an agent", exact: true }).click();
+		await rowButton(presetCard, "Create an agent").click();
 		await expect(presetCard).toHaveCount(0, { timeout: 10_000 });
 		await page.getByRole("tab", { name: /^Agents/ }).click();
 
@@ -217,7 +218,7 @@ test.describe("Agents settings page", () => {
 		await expect(agentCard).toBeVisible({ timeout: 10_000 });
 
 		try {
-			await agentCard.getByRole("button", { name: "Edit", exact: true }).click();
+			await rowButton(agentCard, "Edit").click();
 			await expect(page.getByText("Edit Coder", { exact: true })).toBeVisible({ timeout: 10_000 });
 			await expect(page.getByLabel("Soul", { exact: true })).toHaveValue(/Implement scoped code changes/);
 			await page.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -369,7 +370,7 @@ test.describe("Agents settings page", () => {
 		await page.keyboard.press("Escape");
 
 		// Edit the agent
-		await agentCard.getByRole("button", { name: "Edit", exact: true }).click();
+		await rowButton(agentCard, "Edit").click();
 		await expect(page.getByText("Edit E2E Test Agent", { exact: true })).toBeVisible();
 
 		const editNameInput = page.getByPlaceholder("Creative writer");
@@ -633,7 +634,7 @@ test.describe("Agents settings page", () => {
 		await navigateAndWait(page, "/settings/agents");
 
 		const mainCard = page.locator('[data-agent-id="main"]');
-		await mainCard.getByRole("button", { name: "Edit", exact: true }).click();
+		await rowButton(mainCard, "Edit").click();
 
 		await expect(page.getByRole("heading", { name: /^Edit\s/ })).toBeVisible({ timeout: 10_000 });
 

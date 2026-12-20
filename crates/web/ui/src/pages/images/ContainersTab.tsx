@@ -185,6 +185,7 @@ function ContainerRow({ container }: { container: ContainerInfo }): VNode {
 					{container.memory_mb ? <span>{formatBytes(container.memory_mb * MEBIBYTE)}</span> : null}
 				</div>
 			}
+			nameActions
 			actions={
 				<>
 					{running ? (
@@ -341,6 +342,7 @@ function ImageRow({ image }: { image: CachedImage }): VNode {
 					<span>{formatDateTime(image.created) || image.created}</span>
 				</div>
 			}
+			nameActions
 			actions={
 				<IconButton
 					icon="trash"

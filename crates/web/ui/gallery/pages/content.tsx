@@ -422,9 +422,11 @@ function Rows(): VNode {
 				title="Anthropic"
 				meta="2 accounts, 14 models"
 				badges={<Badge tone="ok">Connected</Badge>}
+				nameActions
 				actions={
 					<>
 						<Button size="sm">Edit</Button>
+						<IconButton icon="refresh" label="Refresh the models" />
 						<IconButton icon="trash" label="Delete Anthropic" tone="danger" />
 					</>
 				}

@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 
 const STATUS = {
 	authenticated: true,
@@ -66,14 +66,14 @@ test.describe("Authentication settings", () => {
 		await expect(shown).toBeInViewport();
 		const row = page.getByRole("listitem").filter({ hasText: "mk_test…" });
 
-		await row.getByRole("button", { name: "Revoke", exact: true }).click();
+		await rowButton(row, "Revoke").click();
 		const question = page.getByRole("alertdialog", { name: "Revoke the API key “CI”?", exact: true });
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(question).toHaveCount(0);
 		await expect(shown).toBeVisible();
 		expect(server.deleted).toEqual([]);
 
-		await row.getByRole("button", { name: "Revoke", exact: true }).click();
+		await rowButton(row, "Revoke").click();
 		await question.getByRole("button", { name: "Revoke the key", exact: true }).click();
 		await expect(row).toHaveCount(0);
 		await expect(shown).toHaveCount(0);
@@ -101,7 +101,7 @@ test.describe("Authentication settings", () => {
 		const row = page.getByRole("listitem").filter({ hasText: "Sauvegarde" });
 		await expect(row.getByText("Lecture", { exact: true })).toBeVisible();
 		await expect(row.getByText("operator.read", { exact: true })).toHaveCount(0);
-		await row.getByRole("button", { name: "Révoquer", exact: true }).click();
+		await rowButton(row, "Révoquer").click();
 		const question = page.getByRole("alertdialog");
 		await expect(question).toHaveAccessibleName("Révoquer la clé API «\u00a0Sauvegarde\u00a0»\u00a0?");
 		await question.getByRole("button", { name: "Révoquer la clé", exact: true }).click();
@@ -174,12 +174,12 @@ test.describe("Authentication settings", () => {
 		server.holdRename = new Promise((resolve) => {
 			release = resolve;
 		});
-		const rows = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Rename", exact: true }) });
+		const rows = page.getByRole("listitem").filter({ has: rowButton(page, "Rename") });
 		const field = page.getByRole("list", { name: "Passkeys", exact: true }).getByRole("textbox");
 
-		await rows.nth(0).getByRole("button", { name: "Rename", exact: true }).click();
+		await rowButton(rows.nth(0), "Rename").click();
 		await field.fill("Laptop");
-		await rows.nth(1).getByRole("button", { name: "Rename", exact: true }).click();
+		await rowButton(rows.nth(1), "Rename").click();
 		await field.fill("Pho");
 		release();
 		await expect(page.getByRole("listitem").filter({ hasText: "Laptop" })).toBeVisible();
@@ -198,7 +198,7 @@ test.describe("Authentication settings", () => {
 		const passkeys = page.getByRole("list", { name: "Passkeys", exact: true });
 		const password = page.getByLabel("Current password", { exact: true });
 
-		await passkeys.getByRole("button", { name: "Rename", exact: true }).click();
+		await rowButton(passkeys, "Rename").click();
 		await expect(passkeys.getByRole("textbox")).toBeFocused();
 		await password.click();
 		await expect(passkeys.getByRole("textbox")).toHaveCount(0);
@@ -215,7 +215,7 @@ test.describe("Authentication settings", () => {
 		const field = page.getByRole("list", { name: "Passkeys", exact: true }).getByRole("textbox");
 		const row = page.getByRole("list", { name: "Passkeys", exact: true }).getByRole("listitem").first();
 
-		await page.getByRole("button", { name: "Rename", exact: true }).first().click();
+		await rowButton(page, "Rename").first().click();
 		await field.fill("Laptop");
 		await field.press("Enter");
 		await expect(row.getByRole("alert")).toContainText("database is locked");
@@ -252,13 +252,13 @@ test.describe("Authentication settings", () => {
 		await navigateAndWait(page, "/settings/security");
 
 		const row = page.getByRole("listitem").filter({ hasText: "Touch ID" });
-		await row.getByRole("button", { name: "Remove", exact: true }).click();
+		await rowButton(row, "Remove").click();
 		const question = page.getByRole("alertdialog", { name: "Remove the passkey “Touch ID”?", exact: true });
 		await expect(question).toContainText("It is your only way to log in.");
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		expect(server.deleted).toEqual([]);
 
-		await row.getByRole("button", { name: "Remove", exact: true }).click();
+		await rowButton(row, "Remove").click();
 		await question.getByRole("button", { name: "Remove the passkey", exact: true }).click();
 		await expect(row).toHaveCount(0);
 		expect(server.deleted).toEqual(["passkeys 3"]);

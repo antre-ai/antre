@@ -8,6 +8,8 @@ interface RetryNoticeProps extends Omit<NoticeProps, "tone" | "actions" | "onDis
 	onRetry: () => void;
 	/** It is being asked for again. Keep the notice until the answer: its button keeps the focus. */
 	retrying?: boolean;
+	/** What is asked for again, in the name of the button, when the page has the same notice for several things. */
+	subject?: string;
 	/** Something else is at work. */
 	disabled?: boolean;
 	/** The id of the button, for `focusNext`, when a retry takes the notice away before the answer. */
@@ -15,14 +17,22 @@ interface RetryNoticeProps extends Omit<NoticeProps, "tone" | "actions" | "onDis
 }
 
 /** What could not be read and why, where it would be, with the button that asks again. What was read before may stay. */
-export function RetryNotice({ onRetry, retrying, disabled, retryId, ...notice }: RetryNoticeProps): VNode {
+export function RetryNotice({ onRetry, retrying, subject, disabled, retryId, ...notice }: RetryNoticeProps): VNode {
+	const retry = t("common:actions.retry");
 	return (
 		<Notice
 			{...notice}
 			tone="error"
 			actions={
-				<Button id={retryId} size="sm" busy={retrying} disabled={disabled} onClick={onRetry}>
-					{t("common:actions.retry")}
+				<Button
+					id={retryId}
+					size="sm"
+					aria-label={subject ? `${retry} ${subject}` : undefined}
+					busy={retrying}
+					disabled={disabled}
+					onClick={onRetry}
+				>
+					{retry}
 				</Button>
 			}
 		/>

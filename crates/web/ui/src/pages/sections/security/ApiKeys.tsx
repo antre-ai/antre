@@ -199,6 +199,7 @@ export function ApiKeys(): VNode {
 											<Badge size="sm">{t("security.fullAccess")}</Badge>
 										)
 									}
+									nameActions
 									actions={
 										<Button variant="danger" size="sm" busy={busy === key.id} onClick={() => void revoke(key)}>
 											{t("security.revoke")}

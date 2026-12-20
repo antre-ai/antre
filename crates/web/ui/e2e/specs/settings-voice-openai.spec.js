@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 const { holdRpc, mockRpcs } = require("../mock-rpc");
 
 const WHISPER = {
@@ -53,7 +53,7 @@ test.describe("Settings > Voice > OpenAI", () => {
 		const whisperRow = page.getByRole("listitem").filter({ has: page.getByText("OpenAI Whisper", { exact: true }) });
 		await expect(whisperRow).toContainText("live through the Realtime API");
 		await expect(whisperRow).toContainText("whisper-1");
-		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
+		await rowButton(whisperRow, "Configure").click();
 
 		const modal = page.getByRole("dialog").filter({ has: page.getByText("Configure OpenAI Whisper", { exact: true }) });
 		await expect(modal).toBeVisible();
@@ -78,7 +78,7 @@ test.describe("Settings > Voice > OpenAI", () => {
 		const rpc = await openVoice(page);
 
 		const whisperRow = page.getByRole("listitem").filter({ has: page.getByText("OpenAI Whisper", { exact: true }) });
-		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
+		await rowButton(whisperRow, "Configure").click();
 		const baseUrl = page.getByRole("dialog").getByLabel("Base URL", { exact: true });
 		await baseUrl.fill("http://127.0.0.1:8001/v1");
 
@@ -103,7 +103,7 @@ test.describe("Settings > Voice > OpenAI", () => {
 
 		await whisperRow.getByRole("switch", { name: "OpenAI Whisper" }).click();
 		await expect.poll(reads.count).toBe(1);
-		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
+		await rowButton(whisperRow, "Configure").click();
 		const dialog = page.getByRole("dialog");
 		await dialog.getByLabel("Model", { exact: true }).fill("gpt-4o-transcribe");
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();

@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { mockRpcs } = require("../mock-rpc");
 
 test.describe("Settings > Phone", () => {
@@ -61,7 +61,7 @@ test.describe("Settings > Phone", () => {
 		await navigateAndWait(page, "/settings/phone");
 
 		const telnyxRow = page.getByRole("listitem").filter({ has: page.getByText("Telnyx", { exact: true }) });
-		await telnyxRow.getByRole("button", { name: "Add the credentials", exact: true }).click();
+		await rowButton(telnyxRow, "Add the credentials").click();
 		const modal = page.getByRole("dialog").filter({ has: page.getByText("Configure Telnyx", { exact: true }) });
 		await expect(modal).toBeVisible();
 		await expect(modal.getByText("API key", { exact: true })).toBeVisible();
@@ -98,7 +98,7 @@ test.describe("Settings > Phone", () => {
 			"phone.config.save_key": { __error: { code: "INTERNAL", message: "the disk is full" } },
 		});
 		await navigateAndWait(page, "/settings/phone");
-		await page.getByRole("button", { name: "Ajouter les identifiants", exact: true }).click();
+		await rowButton(page, "Ajouter les identifiants").click();
 		const dialog = page.getByRole("dialog", { name: "Configurer Twilio" });
 		await dialog.getByLabel("Account SID", { exact: true }).fill("AC123");
 		await dialog.getByLabel("Jeton d’authentification", { exact: true }).fill("secret");
@@ -123,7 +123,7 @@ test.describe("Settings > Phone", () => {
 		await navigateAndWait(page, "/settings/phone");
 
 		const telnyxRow = page.getByRole("listitem").filter({ has: page.getByText("Telnyx", { exact: true }) });
-		await telnyxRow.getByRole("button", { name: "Add the credentials", exact: true }).click();
+		await rowButton(telnyxRow, "Add the credentials").click();
 		const dialog = page.getByRole("dialog", { name: "Configure Telnyx" });
 		await dialog.getByLabel("API key", { exact: true }).fill("KEY_test");
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -131,7 +131,7 @@ test.describe("Settings > Phone", () => {
 		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 
 		const twilioRow = page.getByRole("listitem").filter({ has: page.getByText("Twilio", { exact: true }) });
-		const remove = twilioRow.getByRole("button", { name: "Delete", exact: true });
+		const remove = rowButton(twilioRow, "Delete");
 		const question = page.getByRole("alertdialog");
 		await remove.click();
 		await expect(question).toContainText("Twilio");
@@ -142,7 +142,7 @@ test.describe("Settings > Phone", () => {
 		await expect.poll(() => rpc.params("phone.config.remove_key")).toEqual([{ provider: "twilio" }]);
 		// The button that was pressed is gone: the keyboard goes on from the same row.
 		await expect(remove).toHaveCount(0);
-		await expect(twilioRow.getByRole("button", { name: "Add the credentials", exact: true })).toBeFocused();
+		await expect(rowButton(twilioRow, "Add the credentials")).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 });

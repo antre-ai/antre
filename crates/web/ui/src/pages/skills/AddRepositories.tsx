@@ -128,6 +128,7 @@ function FeaturedRow({ featured }: { featured: FeaturedRepo }): VNode {
 			meta={t(about)}
 			badges={installed ? <Badge tone="ok">{t("skills:installedBadge")}</Badge> : null}
 			error={job.failures.length ? <RowFailure>{job.failures}</RowFailure> : null}
+			nameActions
 			actions={
 				installed ? null : (
 					<Button size="sm" busy={!!job.working} onClick={() => void job.run("install", install)}>

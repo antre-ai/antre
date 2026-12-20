@@ -123,6 +123,7 @@ function ConnectionRow({ account, channelSources, onTest, onEdit, onRemove }: Co
 			title={<h3>{account.name}</h3>}
 			badges={<AccountBadges account={account} />}
 			meta={<AccountDetail account={account} channelSources={channelSources} />}
+			nameActions
 			actions={
 				<>
 					<Button size="sm" disabledReason={testBlocker(account)} onClick={onTest}>

@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 
 function refusal(code, error) {
 	return { status: 500, contentType: "application/json", body: JSON.stringify({ code, error }) };
@@ -90,7 +90,7 @@ test.describe("Settings > Environment", () => {
 		await mockEnv(page, ["FIRST", "SECOND"], answers);
 		await navigateAndWait(page, "/settings/environment");
 		const row = variableRow(page, "FIRST");
-		const remove = row.getByRole("button", { name: "Delete", exact: true });
+		const remove = rowButton(row, "Delete");
 		const question = page.getByRole("alertdialog", { name: "Delete the variable FIRST?" });
 
 		await remove.click();
@@ -103,7 +103,7 @@ test.describe("Settings > Environment", () => {
 		await expect(row).toContainText("Could not delete the environment variable: disk full");
 
 		// The refusal is not about the value that is typed next.
-		await row.getByRole("button", { name: "Update", exact: true }).click();
+		await rowButton(row, "Update").click();
 		const value = row.getByLabel("New value", { exact: true });
 		await expect(value).toBeVisible();
 		await expect(value).not.toHaveAttribute("aria-invalid", "true");
@@ -117,7 +117,7 @@ test.describe("Settings > Environment", () => {
 		await expect(variableRow(page, "SECOND").getByRole("button").first()).toBeFocused();
 
 		// The last one takes the list with it.
-		await variableRow(page, "SECOND").getByRole("button", { name: "Delete", exact: true }).click();
+		await rowButton(variableRow(page, "SECOND"), "Delete").click();
 		await page.getByRole("alertdialog").getByRole("button", { name: "Delete the variable", exact: true }).click();
 		await expect(variableRow(page, "SECOND")).toHaveCount(0);
 		await expect(page.locator("#pageContent").getByRole("heading").and(page.locator(":focus"))).toHaveCount(1);
@@ -129,7 +129,7 @@ test.describe("Settings > Environment", () => {
 		const requests = await mockEnv(page, ["FIRST"]);
 		await navigateAndWait(page, "/settings/environment");
 		const row = variableRow(page, "FIRST");
-		const update = row.getByRole("button", { name: "Update", exact: true });
+		const update = rowButton(row, "Update");
 		await update.click();
 		const value = row.getByLabel("New value", { exact: true });
 		await expect(value).toBeFocused();

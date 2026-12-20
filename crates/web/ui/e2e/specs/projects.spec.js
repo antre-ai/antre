@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { mockRpcs } = require("../account-mocks");
 
 const ATLAS = { id: "atlas", label: "Atlas", directory: "/work/atlas", code_index_enabled: false };
@@ -81,7 +81,7 @@ test.describe("Projects page", () => {
 		});
 		await navigateAndWait(page, "/settings/projects");
 
-		const remove = page.getByRole("button", { name: "Retirer le projet", exact: true });
+		const remove = page.getByRole("button", { name: "Retirer le projet Atlas", exact: true });
 		await remove.click();
 		const question = page.getByRole("alertdialog", {
 			name: "Retirer le projet «\u00a0Atlas\u00a0»\u00a0?",
@@ -124,7 +124,7 @@ test.describe("Projects page", () => {
 		await expect(page.getByText("/tmp/test-project")).toBeVisible({ timeout: 10_000 });
 
 		// Open the edit form for the first project card
-		const editButton = page.getByRole("button", { name: "Edit the project", exact: true }).first();
+		const editButton = rowButton(page, "Edit the project").first();
 		await expect(editButton).toBeVisible({ timeout: 5_000 });
 		await editButton.click();
 
@@ -143,12 +143,13 @@ test.describe("Projects page", () => {
 		const { params } = await mockRpcs(page, { "projects.list": [ATLAS], "projects.upsert": {} });
 		await navigateAndWait(page, "/settings/projects");
 
-		const edit = page.getByRole("button", { name: "Edit the project", exact: true });
+		// Named whole: the projects of the server are there until the answer above comes.
+		const edit = page.getByRole("button", { name: "Edit the project Atlas", exact: true });
 		await edit.press("Enter");
 		await expect(edit).toHaveAttribute("aria-expanded", "true");
 		// The keyboard crosses another button of the row to reach the form.
 		await page.keyboard.press("Tab");
-		await expect(page.getByRole("button", { name: "Remove the project", exact: true })).toBeFocused();
+		await expect(rowButton(page, "Remove the project")).toBeFocused();
 		await page.keyboard.press("Tab");
 		// As in every dialog: what cancels first, the main action last.
 		const row = page.getByRole("listitem").filter({ hasText: "/work/atlas" });
@@ -173,7 +174,7 @@ test.describe("Projects page", () => {
 		await mockRpcs(page, { "projects.list": [ATLAS], "projects.upsert": { __error: "closed" } });
 		await navigateAndWait(page, "/settings/projects");
 
-		await page.getByRole("button", { name: "Edit the project", exact: true }).click();
+		await page.getByRole("button", { name: "Edit the project Atlas", exact: true }).click();
 		const prefix = page.getByLabel("Branch prefix", { exact: true });
 		await prefix.fill("ada");
 		await page.getByRole("button", { name: "Save", exact: true }).click();

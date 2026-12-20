@@ -1,6 +1,8 @@
 import type { ComponentChildren, ComponentProps, Ref, VNode } from "preact";
 import { classNames } from "./class-names";
+import { useUniqueId } from "./hooks";
 import { Icon, type IconName } from "./Icon";
+import { RowContext, titleText } from "./row-name";
 
 interface ListProps {
 	/** Names the list for screen readers when no heading does. */
@@ -38,6 +40,8 @@ export interface ListRowProps
 	trailingTone?: "muted" | "accent";
 	/** Buttons of size `sm`, or a switch, at the end of the row. */
 	actions?: ComponentChildren;
+	/** For rows with the same buttons: for a screen reader, each one is named after its row too, "Edit Writer". */
+	nameActions?: boolean;
 	/** Makes the whole row act; `actions` stay separate targets. */
 	onSelect?: () => void;
 	/** For a row whose `onSelect` shows or hides its `children`: adds a chevron. */
@@ -66,6 +70,7 @@ export function ListRow({
 	trailing,
 	trailingTone = "muted",
 	actions,
+	nameActions,
 	onSelect,
 	expanded,
 	pressed,
@@ -77,6 +82,7 @@ export function ListRow({
 	className,
 	...rest
 }: ListRowProps): VNode {
+	const titleId = useUniqueId();
 	// An element of its own even without an action: the badges after it are not part of it.
 	let heading: ComponentChildren = typeof title === "string" ? <span>{title}</span> : title;
 	if (href && !disabled) {
@@ -103,7 +109,12 @@ export function ListRow({
 	const text = trailing ? (
 		<span className={classNames("an-item__trailing", trailingTone === "accent" && "is-accent")}>{trailing}</span>
 	) : null;
-	const controls = actions ? <div className="an-item__actions">{actions}</div> : null;
+	const row = nameActions ? { titleId, title: titleText(title) } : null;
+	const controls = actions ? (
+		<div className="an-item__actions">
+			<RowContext.Provider value={row}>{actions}</RowContext.Provider>
+		</div>
+	) : null;
 	return (
 		<li
 			{...rest}
@@ -118,7 +129,13 @@ export function ListRow({
 			)}
 			<div className="an-item__main">
 				<div className="an-item__title">
-					{heading}
+					{nameActions ? (
+						<span id={titleId} className="an-host">
+							{heading}
+						</span>
+					) : (
+						heading
+					)}
 					{badges}
 				</div>
 				{meta ? <div className="an-item__sub">{meta}</div> : null}

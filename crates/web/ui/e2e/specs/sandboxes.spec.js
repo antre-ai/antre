@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 
 async function openSandboxContainersTab(page) {
 	await navigateAndWait(page, "/settings/sandboxes");
@@ -10,7 +10,7 @@ async function openSandboxContainersTab(page) {
 
 /** Press the trash of the only container, and answer yes. */
 async function deleteContainer(page, name) {
-	await page.getByRole("button", { name: "Delete", exact: true }).click();
+	await rowButton(page, "Delete").click();
 	await page
 		.getByRole("alertdialog", { name: `Delete the container “${name}”?`, exact: true })
 		.getByRole("button", { name: "Delete the container", exact: true })
@@ -769,7 +769,7 @@ test.describe("Sandboxes page – Deletions are asked first", () => {
 		await navigateAndWait(page, "/settings/sandboxes");
 		await page.getByRole("tab", { name: "Conteneurs et images", exact: true }).click();
 
-		await page.getByRole("button", { name: "Supprimer l’image", exact: true }).click();
+		await rowButton(page, "Supprimer l’image").click();
 		const question = page.getByRole("alertdialog", {
 			name: "Supprimer l’image «\u00a0antre-cache/my-tools:1a2b\u00a0»\u00a0?",
 			exact: true,

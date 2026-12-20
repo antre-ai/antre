@@ -1,6 +1,6 @@
 const path = require("node:path");
 const { expect, test } = require("../base-test");
-const { expectRpcOk, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { expectRpcOk, navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { chooseRowAction } = require("../row-menu");
 
 const MOCK_AGENT = path.resolve(__dirname, "../mock-acp-agent.js");
@@ -25,7 +25,7 @@ async function sendChat(page, text) {
 
 async function startAgentSession(page) {
 	await openCodingAgents(page);
-	await agentCard(page).getByRole("button", { name: "New session", exact: true }).click();
+	await rowButton(agentCard(page), "New session").click();
 	await expect(page).toHaveURL(/\/chats\/session/);
 	await waitForWsConnected(page);
 	await expect(page.locator("#modelComboBtn")).toHaveText(AGENT_NAME);
@@ -56,7 +56,7 @@ test.describe("ACP coding agents", () => {
 		await expect(installed.getByRole("listitem").filter({ hasText: AGENT_NAME })).toBeVisible();
 		await expect(agentCard(page)).toContainText("Added");
 
-		await agentCard(page).getByRole("button", { name: "New session", exact: true }).click();
+		await rowButton(agentCard(page), "New session").click();
 		await expect(page).toHaveURL(/\/chats\/session/);
 		await waitForWsConnected(page);
 		await expect(page.locator("#modelComboBtn")).toHaveText(AGENT_NAME);
@@ -121,7 +121,7 @@ test.describe("ACP coding agents", () => {
 		await chooseRowAction(page, AGENT_NAME, "Resume…");
 		const dialog = page.getByRole("dialog", { name: `Resume a ${AGENT_NAME} session` });
 		const past = dialog.getByRole("listitem").filter({ hasText: "Fix the login bug" });
-		await past.getByRole("button", { name: "Resume", exact: true }).click();
+		await rowButton(past, "Resume").click();
 
 		await expect(page).toHaveURL(/\/chats\/session/);
 		await waitForWsConnected(page);

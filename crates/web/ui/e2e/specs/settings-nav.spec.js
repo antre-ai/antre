@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { holdRpc } = require("../mock-rpc");
 
 function graphqlHttpStatus(page) {
@@ -126,7 +126,7 @@ test.describe("Settings navigation", () => {
 		const whisperRow = page.getByRole("listitem").filter({ has: page.getByText("OpenAI Whisper", { exact: true }) });
 		await expect(whisperRow).toBeVisible();
 
-		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
+		await rowButton(whisperRow, "Configure").click();
 		let modal = page
 			.getByRole("dialog")
 			.filter({ has: page.getByText("OpenAI Whisper", { exact: false }) })
@@ -137,7 +137,7 @@ test.describe("Settings navigation", () => {
 
 		await expect(modal).toBeHidden();
 
-		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
+		await rowButton(whisperRow, "Configure").click();
 		modal = page
 			.getByRole("dialog")
 			.filter({ has: page.getByText("OpenAI Whisper", { exact: false }) })
@@ -155,7 +155,7 @@ test.describe("Settings navigation", () => {
 		const whisperRow = page.getByRole("listitem").filter({ has: page.getByText("OpenAI Whisper", { exact: true }) });
 		await expect(whisperRow).toBeVisible();
 
-		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
+		await rowButton(whisperRow, "Configure").click();
 		let modal = page
 			.getByRole("dialog")
 			.filter({ has: page.getByText("OpenAI Whisper", { exact: false }) })
@@ -166,7 +166,7 @@ test.describe("Settings navigation", () => {
 
 		await expect(modal).toBeHidden();
 
-		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
+		await rowButton(whisperRow, "Configure").click();
 		modal = page
 			.getByRole("dialog")
 			.filter({ has: page.getByText("OpenAI Whisper", { exact: false }) })
@@ -178,7 +178,7 @@ test.describe("Settings navigation", () => {
 
 		await expect(modal).toBeHidden();
 
-		await whisperRow.getByRole("button", { name: "Configure", exact: true }).click();
+		await rowButton(whisperRow, "Configure").click();
 		modal = page
 			.getByRole("dialog")
 			.filter({ has: page.getByText("OpenAI Whisper", { exact: false }) })
@@ -574,7 +574,7 @@ test.describe("Settings navigation", () => {
 		const row = page.getByRole("listitem").filter({ has: page.getByText("E2E_BADGE", { exact: true }) });
 		await expect(row.getByText(/^(Encrypted|Not encrypted)$/)).toBeVisible();
 		await expect(row).not.toContainText("shown nowhere");
-		await row.getByRole("button", { name: "Delete", exact: true }).click();
+		await rowButton(row, "Delete").click();
 		await page
 			.getByRole("alertdialog", { name: "Delete the variable E2E_BADGE?" })
 			.getByRole("button", { name: "Delete the variable", exact: true })

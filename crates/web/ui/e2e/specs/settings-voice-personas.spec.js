@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { mockRpcs } = require("../mock-rpc");
 const { mockSound } = require("../sound-mocks");
 
@@ -49,7 +49,7 @@ test.describe("Settings > Voice > Personas", () => {
 		await openPersonas(page);
 		const row = personaRow(page);
 		await expect(row).toContainText("Voices: OpenAI cedar, Google en-GB-Neural2-B");
-		const remove = row.getByRole("button", { name: "Delete", exact: true });
+		const remove = rowButton(row, "Delete");
 		const question = page.getByRole("alertdialog", { name: "Delete the persona “Alfred”?" });
 
 		await remove.click();
@@ -80,7 +80,7 @@ test.describe("Settings > Voice > Personas", () => {
 		});
 		await openPersonas(page, "Personas");
 		const row = personaRow(page);
-		const listen = row.getByRole("button", { name: "Tester", exact: true });
+		const listen = rowButton(row, "Tester");
 		await listen.click();
 		await expect(row.getByRole("alert")).toContainText("TTS is not enabled");
 
@@ -99,7 +99,7 @@ test.describe("Settings > Voice > Personas", () => {
 			"tts.convert": () => SOUND,
 		});
 		await openPersonas(page);
-		await personaRow(page).getByRole("button", { name: "Edit", exact: true }).click();
+		await rowButton(personaRow(page), "Edit").click();
 		const dialog = page.getByRole("dialog", { name: "Edit Alfred" });
 		await dialog.getByLabel("Pace", { exact: true }).fill("Slow");
 		await dialog.getByRole("button", { name: "Test the voice", exact: true }).click();

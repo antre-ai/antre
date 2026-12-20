@@ -381,6 +381,7 @@ function KeyRow({ apiKey, agents, usageDays, busy, refused, onRevoke }: KeyRowPr
 					</span>
 				</>
 			}
+			nameActions
 			actions={
 				<Button variant="danger" size="sm" busy={busy} onClick={onRevoke}>
 					{t("settings:openaiApi.revoke")}

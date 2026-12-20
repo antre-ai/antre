@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
 const { holdRpc, mockRpcs } = require("../mock-rpc");
 const { chooseRowAction, openRowMenu } = require("../row-menu");
 
@@ -51,7 +51,7 @@ test.describe("Skills page", () => {
 		// A phone must not write the name with a capital letter or correct it.
 		await expect(field).toHaveAttribute("autocapitalize", "off");
 		await expect(field).toHaveAttribute("spellcheck", "false");
-		await expect(page.getByRole("button", { name: "Install", exact: true }).first()).toBeVisible();
+		await expect(rowButton(page, "Install").first()).toBeVisible();
 	});
 
 	test("featured repos shown", async ({ page }) => {
@@ -256,14 +256,14 @@ test.describe("Skills page", () => {
 
 		// Unenabled skill should have View + Enable buttons
 		const docRow = skillRow(page, "Doc Converter");
-		await expect(docRow.getByRole("button", { name: "View", exact: true })).toBeVisible();
-		await expect(docRow.getByRole("button", { name: "Enable", exact: true })).toBeVisible();
+		await expect(rowButton(docRow, "View")).toBeVisible();
+		await expect(rowButton(docRow, "Enable")).toBeVisible();
 
 		// Enabled skill should show "Enabled" label, not Enable button
 		const pdfRow = skillRow(page, "PDF Reader");
-		await expect(pdfRow.getByRole("button", { name: "View", exact: true })).toBeVisible();
+		await expect(rowButton(pdfRow, "View")).toBeVisible();
 		await expect(pdfRow.getByText("Enabled", { exact: true })).toBeVisible();
-		await expect(pdfRow.getByRole("button", { name: "Enable", exact: true })).not.toBeVisible();
+		await expect(rowButton(pdfRow, "Enable")).not.toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -294,8 +294,8 @@ test.describe("Skills page", () => {
 		await page.getByRole("button", { name: "document-skills/repo", exact: true }).click();
 		const row = skillRow(page, "XLSX");
 		// The skill is already on this machine: there is nothing to install.
-		await expect(row.getByRole("button", { name: "Install", exact: true })).toHaveCount(0);
-		await row.getByRole("button", { name: "View", exact: true }).click();
+		await expect(rowButton(row, "Install")).toHaveCount(0);
+		await rowButton(row, "View").click();
 
 		const detail = page.getByRole("region", { name: "xlsx", exact: true });
 		await detail.getByRole("button", { name: "Enable", exact: true }).click();
@@ -320,7 +320,7 @@ test.describe("Skills page", () => {
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		await page.getByRole("button", { name: "test-org/skills", exact: true }).click();
 		const row = skillRow(page, "XLSX");
-		await row.getByRole("button", { name: "Enable", exact: true }).click();
+		await rowButton(row, "Enable").click();
 
 		await expect(row.getByRole("alert")).toHaveText("Could not enable xlsx: skill 'xlsx' is not trusted");
 		await expect(page.getByTestId("toast")).toHaveCount(0);
@@ -492,7 +492,7 @@ test.describe("Skills page", () => {
 
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		// The button is in the head of the repository (2 unenabled out of 3)
-		await expect(page.getByRole("button", { name: "Enable all", exact: true })).toBeVisible();
+		await expect(rowButton(page, "Enable all")).toBeVisible();
 
 		// Expand to verify skill list loaded
 		await page.getByRole("button", { name: "test-org/multi", exact: true }).click();
@@ -527,7 +527,7 @@ test.describe("Skills page", () => {
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		await expect(page.getByRole("button", { name: "test-org/all-enabled", exact: true })).toBeVisible();
 		// All skills are enabled, so there is nothing left to enable
-		await expect(page.getByRole("button", { name: "Enable all", exact: true })).not.toBeVisible();
+		await expect(page.getByRole("button", { name: /^Enable all/ })).not.toBeVisible();
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -578,7 +578,7 @@ test.describe("Skills page", () => {
 		// Repos are behind the Repositories tab
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		await page.getByRole("button", { name: "portable/bundle", exact: true }).click();
-		await expect(page.getByRole("button", { name: "Clear the quarantine", exact: true })).toBeVisible();
+		await expect(rowButton(page, "Clear the quarantine")).toBeVisible();
 		const menu = await openRowMenu(page, "portable/bundle");
 		await expect(menu.getByRole("menuitem", { name: "Export", exact: true })).toBeVisible();
 		await expect(menu.getByRole("menuitem", { name: "Remove", exact: true })).toBeVisible();
@@ -586,7 +586,7 @@ test.describe("Skills page", () => {
 		await expect(page.getByText("Imported bundle awaiting review", { exact: true })).toBeVisible();
 		await expect(page.getByText("source/repo", { exact: true })).toBeVisible();
 		await expect(page.getByText("/tmp/demo-skill-bundle.tar.gz", { exact: true })).toBeVisible();
-		const enable = skillRow(page, "Bundle Skill").getByRole("button", { name: "Enable", exact: true });
+		const enable = rowButton(skillRow(page, "Bundle Skill"), "Enable");
 		await expect(enable).toHaveAccessibleDescription("Clear the quarantine first.");
 		expect(pageErrors).toEqual([]);
 	});
@@ -661,7 +661,7 @@ test.describe("Skills page", () => {
 		const row = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "csv", exact: true }) });
 		await expect(row.getByText("Disabled", { exact: true })).toBeVisible();
 		enabled = true;
-		await row.getByRole("button", { name: "Enable", exact: true }).click();
+		await rowButton(row, "Enable").click();
 		await expect(row.getByText("Disabled", { exact: true })).toHaveCount(0);
 		await expect(row.getByRole("button", { name: "Actions for csv", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -740,7 +740,7 @@ test.describe("Skills page", () => {
 		const menu = await openRowMenu(page, "csv");
 		enabled = false;
 		await menu.getByRole("menuitem", { name: "Disable", exact: true }).click();
-		const enable = row.getByRole("button", { name: "Enable", exact: true });
+		const enable = rowButton(row, "Enable");
 		await expect(enable).toBeFocused();
 		enabled = true;
 		await enable.press("Enter");
@@ -749,9 +749,9 @@ test.describe("Skills page", () => {
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		await page.getByRole("button", { name: "test-org/skills", exact: true }).click();
 		const inRepo = skillRow(page, "XLSX");
-		await inRepo.getByRole("button", { name: "Enable", exact: true }).press("Enter");
+		await rowButton(inRepo, "Enable").press("Enter");
 		await expect(inRepo.getByText("Enabled", { exact: true })).toBeVisible();
-		await expect(inRepo.getByRole("button", { name: "View", exact: true })).toBeFocused();
+		await expect(rowButton(inRepo, "View")).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -769,7 +769,7 @@ test.describe("Skills page", () => {
 		await navigateAndWait(page, "/skills");
 		await page.getByRole("tab", { name: /Repositories/ }).click();
 		await page.getByRole("button", { name: "test-org/skills", exact: true }).click();
-		await skillRow(page, "XLSX").getByRole("button", { name: "View", exact: true }).click();
+		await rowButton(skillRow(page, "XLSX"), "View").click();
 		const search = page.getByRole("searchbox", { name: "Search skills in test-org/skills…", exact: true });
 		await search.fill("xl");
 		await detail.answer({ name: "xlsx", source: "test-org/skills", body: "Reads spreadsheets." });

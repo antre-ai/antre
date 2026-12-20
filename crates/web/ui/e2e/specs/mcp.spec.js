@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors, waitForWsConnected } = require("../helpers");
+const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { mockRpcs } = require("../account-mocks");
 const { startMockMcpServer } = require("../start-mcp-server");
 
@@ -128,7 +128,7 @@ test.describe("MCP page", () => {
 		await navigateAndWait(page, "/settings/mcp");
 		await expect(page.getByText("demo-remote", { exact: true })).toBeVisible();
 
-		await page.getByRole("button", { name: "Edit", exact: true }).click();
+		await rowButton(page, "Edit").click();
 
 		await expect(page.getByText("Current URL", { exact: true })).toBeVisible();
 		await expect(page.getByText("https://mcp.example.com/mcp?token=[REDACTED]", { exact: true })).toBeVisible();
@@ -228,7 +228,7 @@ test.describe("MCP page", () => {
 
 		await navigateAndWait(page, "/settings/mcp");
 		await expect(page.getByText("hubspot-ok", { exact: true })).toBeVisible();
-		await expect(page.getByRole("button", { name: "Log in", exact: true })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: /^Log in/ })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -261,7 +261,7 @@ test.describe("MCP page", () => {
 		await expect(page.getByText("Le serveur est activé, mais n’a pas démarré", { exact: true })).toBeVisible();
 		await expect(page.getByText(reason, { exact: true })).toBeVisible();
 
-		const retry = page.getByRole("button", { name: "Réessayer", exact: true });
+		const retry = page.getByRole("button", { name: "Réessayer notes", exact: true });
 		await retry.click();
 		await expect(page.getByText(/^«\u00a0notes\u00a0» n’a pas démarré$/)).toBeVisible();
 		await expect(page.getByText(reason, { exact: true })).toBeVisible();
@@ -291,7 +291,7 @@ test.describe("MCP page", () => {
 		await expect(page.getByText("Did not start", { exact: true })).toHaveCount(1);
 
 		const add = async () => {
-			if (!(await folder.isVisible())) await card.getByRole("button", { name: "Configure", exact: true }).click();
+			if (!(await folder.isVisible())) await rowButton(card, "Configure").click();
 			await folder.fill("-y @modelcontextprotocol/server-filesystem /notes");
 			await card.getByRole("button", { name: "Add the server", exact: true }).click();
 		};
@@ -372,7 +372,7 @@ test.describe("MCP page", () => {
 		await navigateAndWait(page, "/settings/mcp");
 
 		const row = configuredServer(page, "notes");
-		const edit = row.getByRole("button", { name: "Edit", exact: true });
+		const edit = rowButton(row, "Edit");
 		const save = row.getByRole("button", { name: "Save", exact: true });
 		const command = row.getByRole("textbox", { name: "Command", exact: true });
 		await edit.click();
@@ -544,7 +544,7 @@ test.describe("MCP page", () => {
 		await notes.getByRole("button", { name: "Team notes", exact: true }).click();
 		await expect(notes.getByText("Its tools show here once the server runs", { exact: true })).toBeVisible();
 		expect(params("mcp.tools")).toEqual([]);
-		await notes.getByRole("button", { name: "Delete the server", exact: true }).click();
+		await rowButton(notes, "Delete the server").click();
 		const question = page.getByRole("alertdialog", { name: "Delete the server “Team notes”?", exact: true });
 		await expect(question).toContainText("agents lose its tools, and its settings and secrets are deleted");
 		await question.getByRole("button", { name: "Delete the server", exact: true }).click();
@@ -556,14 +556,14 @@ test.describe("MCP page", () => {
 		await expect(hubspot.getByText("connection refused", { exact: true })).toBeVisible();
 		await hubspot.getByRole("button", { name: "Log in", exact: true }).click();
 		await expect(hubspot.getByRole("alert")).toContainText("Could not start the loginOAuth discovery failed");
-		await hubspot.getByRole("button", { name: "Delete the server", exact: true }).click();
+		await rowButton(hubspot, "Delete the server").click();
 		await expect(page.getByRole("alertdialog")).toContainText("the login stays stored on the machine that runs Antre");
 		await page.getByRole("alertdialog").getByRole("button", { name: "Cancel", exact: true }).click();
 
 		const sketch = configuredServer(page, "sketch");
 		await expect(sketch.getByText("From a mod", { exact: true })).toBeVisible();
 		for (const action of ["Edit", "Delete the server"]) {
-			const button = sketch.getByRole("button", { name: action, exact: true });
+			const button = rowButton(sketch, action);
 			await expect(button).toBeDisabled();
 			await expect(button).toHaveAccessibleDescription("A mod brings this server: change it on the Mods page");
 		}

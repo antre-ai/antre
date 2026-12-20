@@ -3,6 +3,7 @@ const {
 	expectRpcOk,
 	navigateAndWait,
 	offerModels,
+	rowButton,
 	sendRpcFromPage,
 	waitForWsConnected,
 	watchPageErrors,
@@ -25,7 +26,7 @@ function picker(page) {
 
 async function editAgent(page) {
 	const card = page.locator(`[data-agent-id="${AGENT}"]`);
-	await card.getByRole("button", { name: "Edit", exact: true }).click();
+	await rowButton(card, "Edit").click();
 	await expect(picker(page)).toBeEnabled();
 	await offerModels(page, [MODEL, GLOBAL_MODEL]);
 }
