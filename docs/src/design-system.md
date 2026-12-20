@@ -107,6 +107,14 @@ obvious.
 On a button, `busy` also shows a spinner: change the label with it
 ("Connecting…").
 
+The buttons of a form are in the foot of its `Card` or `Dialog`, at the end. A
+form written in the page has them under its last field, at the start, in
+`Actions`, with the `FormMessage` after them. `<Actions align="end">` is for the
+foot of a table or of a pane.
+
+"Refresh" in the header of a page is a `Button` of the usual size with the icon
+and the word.
+
 A label that an agent, a server or the user wrote can be of any length:
 `longLabel="cut"` keeps it on one line, with the whole text in the tooltip, and
 `"wrap"` gives it the lines it needs. Without it, a label is cut where its

@@ -587,6 +587,25 @@ test.describe("Settings navigation", () => {
 		await openProvidersPage(page);
 	});
 
+	test("the pages of lists are refreshed with the same button", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const looks = {};
+		for (const section of ["providers", "skills", "nodes", "connectors", "mcp", "tools"]) {
+			await navigateAndWait(page, `/settings/${section}`);
+			const refresh = page
+				.locator("#pageContent")
+				.getByRole("button", { name: /^Refresh/ })
+				.first();
+			await expect(refresh).toHaveText("Refresh");
+			looks[section] = await refresh.evaluate((button) => {
+				const { height, borderTopWidth, backgroundColor } = getComputedStyle(button);
+				return [height, borderTopWidth, backgroundColor, button.childElementCount].join(" ");
+			});
+		}
+		expect(new Set(Object.values(looks)).size, JSON.stringify(looks)).toBe(1);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("terminal page renders from settings", async ({ page }) => {
 		await navigateAndWait(page, "/settings/terminal");
 		await expect(page.getByRole("heading", { name: "Terminal", exact: true })).toBeVisible();

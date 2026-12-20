@@ -398,9 +398,9 @@ function HeartbeatSettings(): VNode {
 					) : null}
 				</Section>
 
-				<Actions align="end">
-					<FormMessage error={errors.refusal} />
+				<Actions>
 					<SaveButton type="submit" saving={saving} saved={saved} label={t("crons:heartbeat.save")} />
+					<FormMessage error={errors.refusal} />
 				</Actions>
 			</form>
 

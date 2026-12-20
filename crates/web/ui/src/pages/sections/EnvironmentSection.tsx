@@ -184,11 +184,10 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 			}
 		>
 			{editing ? (
-				<form data-opened className="flex flex-wrap items-start gap-2" onSubmit={onSave}>
+				<form data-opened className="flex flex-col gap-3" onSubmit={onSave}>
 					<TextField
 						type="password"
 						label={t("common:actions.newValue")}
-						className="flex-1 basis-full md:basis-56"
 						name="env_update_value"
 						focusOnMount
 						autoComplete="new-password"
@@ -197,7 +196,7 @@ function VariableRow({ envVar, onChanged }: VariableRowProps): VNode {
 						onInput={setValue}
 						error={error}
 					/>
-					<Actions className="md:mt-6">
+					<Actions>
 						<Button onClick={() => edit(false)}>{t("common:actions.cancel")}</Button>
 						<Button type="submit" variant="primary" busy={busy}>
 							{busy ? t("common:actions.saving") : t("common:actions.save")}

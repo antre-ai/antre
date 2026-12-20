@@ -796,7 +796,7 @@ function NodesPage(): VNode {
 				title={t("settings:nav.items.nodes")}
 				subtitle={t("settings:nodes.intro")}
 				actions={
-					<Button size="sm" icon="refresh" busy={refreshing.value} onClick={refreshAll}>
+					<Button icon="refresh" busy={refreshing.value} onClick={refreshAll}>
 						{refreshing.value ? t("settings:nodes.refreshing") : t("settings:nodes.refresh")}
 					</Button>
 				}

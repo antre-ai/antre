@@ -167,15 +167,17 @@ function ProvidersPageComponent(): VNode {
 				subtitle={t("providers:description")}
 				actions={
 					<>
-						<IconButton
+						<Button
 							icon="refresh"
-							size="md"
-							label={t("providers:page.refreshAll")}
+							aria-label={t("providers:page.refreshAll")}
+							title={t("providers:page.refreshAll")}
 							busy={detecting.value}
 							disabled={!connected.value}
 							onClick={() => void refreshAll()}
-							testId="providers-detect-models"
-						/>
+							data-testid="providers-detect-models"
+						>
+							{t("skills:refresh")}
+						</Button>
 						{groups.length > 0 || !loaded.value ? <AddProviderButton /> : null}
 					</>
 				}

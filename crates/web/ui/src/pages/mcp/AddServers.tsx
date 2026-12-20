@@ -205,7 +205,7 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 						</>
 					)}
 					{problem}
-					<Actions align="end">
+					<Actions>
 						<Button onClick={closeForm}>{t("common:actions.cancel")}</Button>
 						<Button type="submit" variant="primary" busy={adding.value}>
 							{adding.value ? t("mcp:adding") : t("mcp:add")}

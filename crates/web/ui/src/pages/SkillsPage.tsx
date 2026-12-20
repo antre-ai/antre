@@ -114,7 +114,9 @@ function SkillsPageComponent(): VNode {
 				}
 				actions={
 					<>
-						<Button onClick={refresh}>{t("skills:refresh")}</Button>
+						<Button icon="refresh" busy={loading.value} onClick={refresh}>
+							{t("skills:refresh")}
+						</Button>
 						<Button variant="danger" onClick={() => void disableAll()}>
 							{t("skills:emergencyDisable")}
 						</Button>

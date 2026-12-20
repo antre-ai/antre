@@ -246,14 +246,14 @@ export function PresetForm({ preset, onSave, onCancel }: PresetFormProps): VNode
 					/>
 				</Disclosure>
 
-				<Actions align="end">
-					<FormMessage error={errors.refusal} />
+				<Actions>
 					<Button onClick={leave}>{t("common:actions.cancel")}</Button>
 					<SaveButton
 						type="submit"
 						saving={saving}
 						label={isEdit ? t("agents:page.saveSubAgent") : t("agents:page.createSubAgent")}
 					/>
+					<FormMessage error={errors.refusal} />
 				</Actions>
 			</form>
 		</Page>

@@ -419,8 +419,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 					</Disclosure>
 				</Disclosure>
 
-				<Actions align="end">
-					<FormMessage error={errors.refusal} />
+				<Actions>
 					<Button onClick={leave}>{t("common:actions.cancel")}</Button>
 					<SaveButton
 						type="submit"
@@ -428,6 +427,7 @@ export function AgentForm({ agent, onSave, onCancel }: AgentFormProps): VNode {
 						label={isEdit ? t("agents:page.saveAgent") : t("agents:page.createAgent")}
 						disabled={!presetLoaded}
 					/>
+					<FormMessage error={errors.refusal} />
 				</Actions>
 			</form>
 		</Page>

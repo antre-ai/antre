@@ -272,7 +272,7 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 					{errors.refusal}
 				</Notice>
 			) : null}
-			<Actions align="end">
+			<Actions>
 				<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
 				<SaveButton type="submit" saving={saving.value} />
 			</Actions>
