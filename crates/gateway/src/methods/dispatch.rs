@@ -1183,6 +1183,25 @@ mod tests {
     }
 
     #[test]
+    fn every_method_of_the_scope_tables_has_a_handler() {
+        let registered = MethodRegistry::new().method_names();
+        let missing: Vec<_> = [
+            NODE_METHODS,
+            READ_METHODS,
+            WRITE_METHODS,
+            APPROVAL_METHODS,
+            PAIRING_METHODS,
+            MCP_FEATURE_READ_METHODS,
+            MCP_FEATURE_WRITE_METHODS,
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|method| !registered.iter().any(|name| name == *method))
+        .collect();
+        assert!(missing.is_empty(), "no handler for {missing:?}");
+    }
+
+    #[test]
     fn chat_send_sync_is_registered_and_authorized() {
         let reg = MethodRegistry::new();
         assert!(reg.method_names().contains(&"chat.send_sync".to_string()));
