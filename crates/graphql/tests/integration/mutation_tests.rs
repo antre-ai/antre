@@ -230,3 +230,57 @@ async fn cron_run_reports_recorded_failure() {
     let data = response.data.into_json().expect("json");
     assert_eq!(data["cron"]["run"]["ok"], false);
 }
+
+#[tokio::test]
+async fn a_channel_is_removed_by_its_id_and_says_what_is_left() {
+    let warning = json!({ "code": "files_kept", "message": "these files were not deleted: /keys" });
+    for action in ["remove", "logout"] {
+        let mock = MockDispatch::new();
+        let method = format!("channels.{action}");
+        mock.set_response(
+            &method,
+            json!({ "removed": "main", "type": "whatsapp", "warnings": [warning] }),
+        );
+        let (schema, _) = build_test_schema(mock.clone());
+
+        let response = schema
+            .execute(Request::new(format!(
+                r#"mutation {{ channels {{ {action}(accountId: "main", type: "whatsapp") {{
+                    removed type warnings {{ code message }}
+                }} }} }}"#,
+            )))
+            .await;
+
+        assert!(response.errors.is_empty(), "errors: {:?}", response.errors);
+        let data = response.data.into_json().expect("json");
+        assert_eq!(
+            data["channels"][action],
+            json!({ "removed": "main", "type": "whatsapp", "warnings": [warning] })
+        );
+        let params = json!({ "account_id": "main", "type": "whatsapp" });
+        assert_eq!(mock.last_call(), Some((method, params)));
+    }
+}
+
+#[tokio::test]
+async fn a_channel_removal_needs_no_type_and_can_leave_nothing() {
+    let mock = MockDispatch::new();
+    mock.set_response(
+        "channels.remove",
+        json!({ "removed": "main", "type": "telegram" }),
+    );
+    let (schema, _) = build_test_schema(mock);
+
+    let response = schema
+        .execute(Request::new(
+            r#"mutation { channels { remove(accountId: "main") { type warnings { code } } } }"#,
+        ))
+        .await;
+
+    assert!(response.errors.is_empty(), "errors: {:?}", response.errors);
+    let data = response.data.into_json().expect("json");
+    assert_eq!(
+        data["channels"]["remove"],
+        json!({ "type": "telegram", "warnings": [] })
+    );
+}

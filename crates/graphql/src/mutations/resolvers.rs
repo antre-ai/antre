@@ -10,7 +10,7 @@ use crate::{
     scalars::Json,
     services,
     types::{
-        BoolResult, McpOAuthStartResult, ModelTestResult, ProviderOAuthStartResult,
+        BoolResult, ChannelRemoval, McpOAuthStartResult, ModelTestResult, ProviderOAuthStartResult,
         SessionShareResult, TranscriptionResult, TtsConvertResult,
     },
 };
@@ -371,9 +371,20 @@ impl ChannelMutation {
         from_service(s.channel.add(input.0).await)
     }
 
-    async fn remove(&self, ctx: &Context<'_>, name: String) -> Result<BoolResult> {
+    /// Remove a channel account: log out of the service, then delete its settings
+    /// and its keys. `type` is only needed when two channels have the same id.
+    async fn remove(
+        &self,
+        ctx: &Context<'_>,
+        account_id: String,
+        #[graphql(name = "type")] channel_type: Option<String>,
+    ) -> Result<ChannelRemoval> {
         let s = services!(ctx);
-        from_service(s.channel.remove(serde_json::json!({ "name": name })).await)
+        from_service(
+            s.channel
+                .remove(serde_json::json!({ "account_id": account_id, "type": channel_type }))
+                .await,
+        )
     }
 
     async fn update(&self, ctx: &Context<'_>, input: Json) -> Result<BoolResult> {
@@ -381,9 +392,19 @@ impl ChannelMutation {
         from_service(s.channel.update(input.0).await)
     }
 
-    async fn logout(&self, ctx: &Context<'_>, name: String) -> Result<BoolResult> {
+    /// The same as `remove`.
+    async fn logout(
+        &self,
+        ctx: &Context<'_>,
+        account_id: String,
+        #[graphql(name = "type")] channel_type: Option<String>,
+    ) -> Result<ChannelRemoval> {
         let s = services!(ctx);
-        from_service(s.channel.logout(serde_json::json!({ "name": name })).await)
+        from_service(
+            s.channel
+                .logout(serde_json::json!({ "account_id": account_id, "type": channel_type }))
+                .await,
+        )
     }
 
     async fn approve_sender(&self, ctx: &Context<'_>, input: Json) -> Result<BoolResult> {

@@ -140,6 +140,23 @@ mutation {
 }
 ```
 
+Removing a channel answers what is left to do by hand. The codes are those of
+[Removing a Channel](channels.md#removing-a-channel):
+
+```graphql
+mutation {
+  channels {
+    remove(accountId: "main", type: "whatsapp") {
+      removed
+      warnings {
+        code
+        message
+      }
+    }
+  }
+}
+```
+
 ### Subscription (`graphql-transport-ws`)
 
 1. Connect to `ws://localhost:13131/graphql` with subprotocol

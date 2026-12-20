@@ -396,6 +396,24 @@ pub struct ChannelInfo {
     pub account_id: Option<String>,
 }
 
+/// A channel account that was removed.
+#[derive(Debug, SimpleObject, Deserialize)]
+pub struct ChannelRemoval {
+    /// Id of the account.
+    pub removed: String,
+    pub r#type: String,
+    /// What the removal could not do. Empty when nothing is left behind.
+    #[serde(default)]
+    pub warnings: Vec<ChannelRemovalWarning>,
+}
+
+#[derive(Debug, SimpleObject, Deserialize)]
+pub struct ChannelRemovalWarning {
+    /// `sign_out_failed`, `session_kept`, `files_kept` or `settings_kept`.
+    pub code: String,
+    pub message: String,
+}
+
 #[derive(Debug, SimpleObject, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChannelSender {
