@@ -15,8 +15,7 @@ crates/web/
 │   │   ├── types/               # Shared type definitions
 │   │   ├── stores/              # Preact Signal stores
 │   │   ├── components/          # Reusable Preact components
-│   │   │   ├── ui/              # Component library (see Design System)
-│   │   │   └── forms/           # Older form components, replaced by ui/
+│   │   │   └── ui/              # Component library (see Design System)
 │   │   ├── pages/               # Page components
 │   │   │   ├── sections/        # Settings page sections
 │   │   │   ├── channels/        # Channel modal sub-components
@@ -25,7 +24,12 @@ crates/web/
 │   │   ├── sessions/            # Session management sub-modules
 │   │   ├── onboarding/          # Onboarding step components
 │   │   ├── ws/                  # WebSocket handler sub-modules
-│   │   ├── hooks/               # Custom Preact hooks
+│   │   ├── markdown/            # Replies of the chat, from text to components
+│   │   ├── mods/                # Panes and parts of pages that mods add
+│   │   ├── share/               # Page of a shared conversation
+│   │   ├── pairing/             # Adding a device
+│   │   ├── theme/               # Tokens, icons, look of the library
+│   │   ├── styles/              # One sheet per area of the app
 │   │   └── locales/             # i18n translations (en, fr, zh, zh-TW)
 │   ├── gallery/                 # Every library component in every state (dev and tests only)
 │   ├── e2e/                     # Playwright E2E tests
@@ -82,15 +86,15 @@ it imports the theme and one file per area from `ui/src/styles/`:
 | File | What it styles |
 |------|----------------|
 | `base.css` | The page itself: reset, body, scrollbars, safe areas, shared animations, width of the thread |
-| `shell.css` | Sidebar, phone bar and drawer, sessions, banners, command palette |
+| `shell.css` | Sidebar, its rail and its drawer on a phone, list of sessions, account, banners |
 | `settings.css` | Frame and navigation of the settings |
 | `transcript.css` | Messages, tool cards, reasoning, code, files and images |
 | `composer.css` | Composer, its menus and trays, approvals, chat header |
 | `panes.css` | Side panes: dock, files, changes, notes, browser, terminal, git |
 | `canvas.css` | Canvas, artifacts, model viewer |
-| `skills.css`, `work.css` | The pages of the settings |
+| `learning.css` | The list of the learning page and the pane beside it |
+| `work.css` | Lines of the logs, terminal, charts |
 | `entry.css` | Login, onboarding, pairing |
-| `legacy.css` | What the component library replaces |
 
 A later line wins over an earlier one:
 
@@ -99,13 +103,12 @@ A later line wins over an earlier one:
 | `theme`, `base` | Tokens of Tailwind, reset, `base.css` |
 | `utilities` | Tailwind classes |
 | `components` | The files of `ui/src/styles/` |
-| none | `theme/components.css`, `theme/icons.css`, then the few area rules that change a library part, then `theme/ui.css` |
+| none | `theme/icons.css`, then the few area rules that change a library part, then `theme/ui.css` |
 
 So a Tailwind class does not override a class of an area, and an area class does
 not override a library part. The rules at the end of some files, after the
-`@layer` block, do: each one is an exception to remove when its page is migrated.
-Use the token names in these files: the old ones stay only for the pages that are
-not migrated yet.
+`@layer` block, do: each one is an exception, with its reason beside it. Use the
+names of the tokens in these files, never a value.
 
 A new section of the settings is an entry of `pages/settings-sections.ts`, with an
 `icon` of the set (`IconName`).
@@ -122,7 +125,7 @@ The Antre visual identity lives in `crates/web/ui/src/theme/`:
 | `tokens.ts` | Typed token names and `tokenVar()`. Generated. |
 | `icons.ts` | Typed names of the icons and of the logos of services. Generated from `icons.css`. |
 | `ui.css` | The look of the component library, classes prefixed `an-`. |
-| `components.css`, `icons.css` | Parts of the chat, the shell and the panes (tool cards, diffs, approval card, composer…), and mask icons. |
+| `icons.css` | The icons and the logos of services, as masks. |
 
 After editing `tokens.json`, run `npm run build:theme` then `npm run build:css`.
 Use the token names (`var(--ink-muted)`) in a stylesheet and the utilities made
@@ -203,15 +206,7 @@ A page that must not miss what changed while the connection was down reads the
 ## Shared Component Library
 
 The component library is `components/ui/`: see [Design System](design-system.md)
-for the components, the rules and how to add one. New code uses it.
-
-Pages that are not migrated yet use the older components of `components/forms/`:
-
-- **Form fields**: `TextField`, `TextAreaField`, `SelectField`, `CheckboxField`
-- **Layout**: `SectionHeading`, `SubHeading`, `SettingsCard`, `DangerZone`
-- **Lists**: `ListItem`, `Badge`, `EmptyState`, `Loading`, `CopyButton`
-- **Navigation**: `TabBar`
-- **State**: `useSaveState()` hook, `SaveButton`, `StatusMessage`
+for the components, the rules and how to add one.
 
 ## Chat Markdown
 

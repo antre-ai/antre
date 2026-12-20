@@ -301,6 +301,8 @@
 
   /* Queue */
 
+  .an-queue { display: flex; flex-direction: column; gap: 4px; padding: var(--space-2); border: 1px dashed var(--line-strong); border-radius: var(--corner-m); }
+  .an-queue__item { display: flex; align-items: center; gap: var(--space-2); color: var(--ink); font-size: 13px; }
   .queued-tray .queued-icon { color: var(--ink-muted); }
   .queued-tray .queued-label { flex: 0 1 auto; min-width: 0; }
   .queued-tray .queued-actions { display: flex; flex: none; }
@@ -322,6 +324,19 @@
 
   .token-bar { flex: none; white-space: nowrap; }
   .token-bar-note { color: var(--ink-muted); }
+
+  .an-meter { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .an-meter__ring {
+    --p: 40;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: conic-gradient(var(--an-meter-color, var(--lake)) calc(var(--p) * 1%), var(--line) 0);
+    -webkit-mask: radial-gradient(circle, transparent 5px, black 5.5px);
+    mask: radial-gradient(circle, transparent 5px, black 5.5px);
+  }
+  .an-meter--warn { --an-meter-color: var(--state-warn); }
+  .an-meter--full { --an-meter-color: var(--state-error); }
 
   .thread-status {
     align-self: stretch;

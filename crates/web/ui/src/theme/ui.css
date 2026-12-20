@@ -4,6 +4,8 @@
    "Touch" is `(max-width: 767px), (pointer: coarse)`, where --control-* grow; "phone" is `(max-width: 767px)`. */
 
 .an-host { display: contents; }
+.an-grow { flex: 1 1 auto; min-width: 0; }
+.an-mono { font-family: var(--font-code); font-size: 12px; line-height: 18px; }
 .an-kbd { font-family: var(--font-code); font-size: 11px; line-height: 16px; padding: 0 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: var(--corner-xs); color: var(--ink-muted); background: var(--raised); }
 .an-spin { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--lantern-wash); border-top-color: var(--lantern); animation: an-spin 0.9s linear infinite; }
 .an-spin--current { border-color: color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; }
@@ -106,7 +108,7 @@ input.an-input { display: block; }
 textarea.an-input { display: block; min-height: 84px; padding: 7px var(--space-3); resize: vertical; }
 :is(.an-input, .an-input__native)::placeholder, .an-input.is-placeholder { color: var(--ink-muted); opacity: 1; }
 /* The transparent outline shows in forced colours, where the halo does not. */
-:is(.an-input:focus, .an-input.is-focus, .an-input:has(> .an-input__native:focus), .an-select > .an-input[aria-expanded="true"]) { outline: 2px solid transparent; border-color: var(--lake); box-shadow: 0 0 0 3px var(--lake-wash); }
+:is(.an-input:focus, .an-input:has(> .an-input__native:focus), .an-select > .an-input[aria-expanded="true"]) { outline: 2px solid transparent; border-color: var(--lake); box-shadow: 0 0 0 3px var(--lake-wash); }
 :is(.an-input.is-error, .an-input[aria-invalid="true"], .an-input:has(> [aria-invalid="true"])) { border-color: var(--state-error); }
 :is(.an-input[aria-invalid="true"]:focus, .an-input:has(> [aria-invalid="true"]:focus), .an-select > .an-input[aria-invalid="true"][aria-expanded="true"]) { border-color: var(--state-error); box-shadow: 0 0 0 3px var(--state-error-wash); }
 :is(.an-input:disabled, .an-input:has(> .an-input__native:disabled), .an-select > .an-input[aria-disabled="true"]) { opacity: 0.45; cursor: not-allowed; }
@@ -387,7 +389,6 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-card.is-active { border-color: var(--lake); box-shadow: inset 0 0 0 1px var(--lake); }
 .an-card--danger { border-color: var(--state-error); }
 .an-card--danger .an-h { color: var(--state-error); }
-.an-card__pad { padding: var(--space-4); }
 .an-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); padding: var(--space-4) var(--space-4) 0; }
 .an-card__head:not(:has(.an-hint)) { align-items: center; }
 .an-card__head:last-child { padding-bottom: var(--space-4); }
@@ -546,6 +547,9 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
   .an-code-block__head { min-height: 46px; }
 }
 .an-code-block--wraps .an-code-block__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A command and its output. The shared page writes it in its template. */
+.an-term { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--corner-s); background: var(--code-bg); font-family: var(--font-code); font-size: 12px; line-height: 18px; color: var(--code-ink); white-space: pre-wrap; overflow: hidden; }
+.an-term .an-prompt { color: var(--lake); }
 
 /* A link in a text that leaves the app */
 .an-link { color: var(--lake); text-decoration: none; overflow-wrap: anywhere; }
@@ -739,6 +743,7 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-empty--compact > .an-empty__title { font: inherit; font-size: 14px; line-height: 20px; color: inherit; }
 .an-empty--compact > .an-empty__action { align-items: flex-start; }
 .an-loading { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+.an-working { display: inline-flex; align-items: center; gap: var(--space-2); font-family: var(--font-display); font-size: 12px; font-weight: 500; color: var(--lantern-ink); }
 .an-loading--block { justify-content: center; padding: var(--space-12) var(--space-6); }
 .an-progress { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .an-progress__head { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 12px; line-height: 16px; color: var(--ink); }

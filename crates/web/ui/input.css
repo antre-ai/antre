@@ -3,7 +3,6 @@
 @import "tailwindcss" source("../src/assets/");
 @import "./src/theme/tokens.css";
 @import "./src/theme/tailwind.css";
-@import "./src/theme/components.css";
 @import "./src/theme/icons.css";
 @import "./src/styles/base.css";
 @import "./src/styles/shell.css";
@@ -12,7 +11,7 @@
 @import "./src/styles/composer.css";
 @import "./src/styles/panes.css";
 @import "./src/styles/canvas.css";
-@import "./src/styles/skills.css";
+@import "./src/styles/learning.css";
 @import "./src/styles/work.css";
 @import "./src/styles/entry.css";
 @import "./src/theme/ui.css";
