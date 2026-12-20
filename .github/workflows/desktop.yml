@@ -1,0 +1,224 @@
+name: Desktop
+
+# The Antre desktop shell (apps/tauri) with the daemon bundled as its sidecar,
+# for every desktop platform. Runs on main for test builds and is called by
+# release.yml, which passes the version and signs the installers.
+
+on:
+  push:
+    branches: [main]
+    # Documentation-only pushes have their own workflow (docs.yml).
+    paths-ignore:
+      - "docs/**"
+      - "plans/**"
+      - "presentations/**"
+      - "*.md"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Release version (YYYYMMDD.NN)
+        type: string
+        required: true
+      sign:
+        description: Sign the installers with Sigstore and write checksums
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.version || 'dev' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Must match rust-toolchain.toml (single source of truth for the nightly pin).
+  NIGHTLY_TOOLCHAIN: nightly-2026-06-20
+  # The sidecar serves the web UI and WASM tools from inside the binary: the
+  # installers ship nothing else next to it.
+  ANTRE_BUILD_FEATURES: portable,embedded-assets,embedded-wasm
+
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            tailwind: tailwindcss-macos-arm64
+            bundles: app,dmg
+          # Native runner: the precompiled WASM tools are host-specific.
+          - target: x86_64-apple-darwin
+            os: macos-15-intel
+            tailwind: tailwindcss-macos-x64
+            bundles: app,dmg
+          # The oldest supported Ubuntu keeps the glibc requirement low.
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+            tailwind: tailwindcss-linux-x64
+            bundles: deb,rpm,appimage
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-22.04-arm
+            tailwind: tailwindcss-linux-arm64
+            bundles: deb,rpm,appimage
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            tailwind: tailwindcss-windows-x64.exe
+            bundles: msi,nsis
+
+    runs-on: ${{ matrix.os }}
+    name: Desktop (${{ matrix.target }})
+    permissions:
+      contents: read
+      id-token: write # Sigstore keyless signing, when inputs.sign is set
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+          targets: ${{ matrix.target }}, wasm32-wasip2
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake build-essential clang libclang-dev pkg-config \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libsoup-3.0-dev patchelf file rpm
+
+      - name: Configure Perl for vendored OpenSSL
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $strawberryPerl = "C:\Strawberry\perl\bin\perl.exe"
+          Add-Content -Path $env:GITHUB_ENV -Value "OPENSSL_SRC_PERL=$strawberryPerl"
+          Add-Content -Path $env:GITHUB_ENV -Value "PERL=$strawberryPerl"
+
+      - name: Install cosign
+        if: ${{ inputs.sign }}
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Install npm dependencies
+        working-directory: crates/web/ui
+        run: npm ci --ignore-scripts
+
+      - name: Build web assets
+        env:
+          TAILWIND_ASSET: ${{ matrix.tailwind }}
+        run: |
+          ./scripts/download-tailwindcss-cli.sh "$TAILWIND_ASSET"
+          TAILWINDCSS="./$TAILWIND_ASSET" ./scripts/build-web-assets.sh
+
+      - name: Build WASM components
+        run: |
+          cargo build --target wasm32-wasip2 -p antre-wasm-calc -p antre-wasm-web-fetch -p antre-wasm-web-search --release
+          cargo run -p antre-wasm-precompile --release
+
+      - name: Determine version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION:-0.0.0-dev}"
+          # MSI versions are major.minor.patch with major and minor up to 255:
+          # YYYYMMDD.NN becomes YY.MM.(DD*100+NN), which still sorts by date.
+          if [[ "$VERSION" =~ ^20([0-9]{2})([0-9]{2})([0-9]{2})\.([0-9]{1,2})$ ]]; then
+            BUNDLE_VERSION="$((10#${BASH_REMATCH[1]})).$((10#${BASH_REMATCH[2]})).$((10#${BASH_REMATCH[3]} * 100 + 10#${BASH_REMATCH[4]}))"
+          else
+            BUNDLE_VERSION="0.0.0"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "bundle_version=$BUNDLE_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build and stage the sidecar
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+          ANTRE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./scripts/cargo-build-antre.sh --release --locked --target "$BUILD_TARGET"
+          exe=""
+          [[ "$BUILD_TARGET" == *windows* ]] && exe=".exe"
+          mkdir -p apps/tauri/binaries
+          cp "target/$BUILD_TARGET/release/antre$exe" "apps/tauri/binaries/antre-$BUILD_TARGET$exe"
+
+      - name: Build the shell's pages
+        run: node apps/tauri/bench/build.mjs
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Bundle
+        working-directory: apps/tauri
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+          BUNDLES: ${{ matrix.bundles }}
+          BUNDLE_VERSION: ${{ steps.version.outputs.bundle_version }}
+        run: |
+          cargo tauri build --target "$BUILD_TARGET" --bundles "$BUNDLES" \
+            --config tauri.bundle.conf.json \
+            --config "{\"version\":\"${BUNDLE_VERSION}\"}"
+
+      - name: Name the installers
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          shopt -s nullglob
+          bundle="apps/tauri/target/$BUILD_TARGET/release/bundle"
+          prefix="antre-desktop-${VERSION}-${BUILD_TARGET}"
+          mkdir -p out
+          copy_one() {
+            local pattern="$1" name="$2"
+            local found=($pattern)
+            if [[ ${#found[@]} -ne 1 ]]; then
+              echo "expected one $pattern, got: ${found[*]:-none}" >&2
+              exit 1
+            fi
+            cp "${found[0]}" "out/$name"
+          }
+          case "$BUILD_TARGET" in
+            *apple-darwin)
+              copy_one "$bundle/dmg/*.dmg" "$prefix.dmg"
+              # The .app is a directory: ship it zipped, attributes kept.
+              apps=("$bundle"/macos/*.app)
+              ditto -c -k --keepParent "${apps[0]}" "out/$prefix.app.zip"
+              ;;
+            *linux-gnu)
+              copy_one "$bundle/deb/*.deb" "$prefix.deb"
+              copy_one "$bundle/rpm/*.rpm" "$prefix.rpm"
+              copy_one "$bundle/appimage/*.AppImage" "$prefix.AppImage"
+              ;;
+            *windows-msvc)
+              copy_one "$bundle/msi/*.msi" "$prefix.msi"
+              copy_one "$bundle/nsis/*-setup.exe" "$prefix-setup.exe"
+              ;;
+          esac
+          ls -la out
+
+      - name: Sign with Sigstore and generate checksums
+        if: ${{ inputs.sign }}
+        uses: $/.github/actions/sign-artifacts
+        with:
+          working-directory: out
+          files: antre-desktop-*
+
+      - name: Upload installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: antre-desktop-${{ matrix.target }}
+          path: out/*
+          if-no-files-found: error

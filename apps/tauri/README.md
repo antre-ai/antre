@@ -86,12 +86,16 @@ cd apps/tauri && cargo tauri build --config tauri.bundle.conf.json
 `tauri.conf.json` so plain `cargo build` does not require a staged binary.
 
 On Windows, `--bundles msi,nsis` builds per-user MSI and NSIS installers
-(WebView2 is downloaded during install if missing). The `Windows` CI workflow
-builds both and uploads them as the `antre-shell-windows-x64` artifact. On a
-release tag, `release.yml` bundles them around the release `antre.exe` and
-publishes them as `antre-desktop-<version>-x86_64-pc-windows-msvc.msi` and
-`-setup.exe`, with checksums and Sigstore signatures, unsigned for
-Authenticode. The daemon is started without a console window.
+(WebView2 is downloaded during install if missing). The daemon is started
+without a console window.
+
+The `Desktop` workflow (`.github/workflows/desktop.yml`) bundles the shell for
+macOS (arm64, x86_64: `.dmg` and zipped `.app`), Linux (x86_64, arm64: `.deb`,
+`.rpm`, `.AppImage`) and Windows (x86_64: `.msi`, `-setup.exe`), with the
+daemon built with embedded web assets and WASM tools. It uploads
+`antre-desktop-<target>` artifacts on every push to `main`; `release.yml`
+calls it with the tag and attaches the signed installers to the release. None
+are code-signed (Developer ID, Authenticode) yet.
 
 ## Benchmarks
 

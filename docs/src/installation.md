@@ -111,8 +111,8 @@ What differs from macOS and Linux:
 - **Directories**: config in `%APPDATA%\Antre`, data in
   `%LOCALAPPDATA%\Antre`. Versions before this one used
   `%USERPROFILE%\.config\antre` and `%USERPROFILE%\.antre`: the first start
-  moves them (and the older Moltis directories), leaving a link at the old
-  path, as described in [Migrating from Moltis](legacy-migration.md).
+  moves them (and the older Moltis directories), leaving a link at the old <!-- rebrand:keep -->
+  path, as described in [Migrating from Moltis](legacy-migration.md). <!-- rebrand:keep -->
   `--config-dir`, `--data-dir`, `ANTRE_CONFIG_DIR` and `ANTRE_DATA_DIR` work
   as on other platforms.
 - **Shell**: commands the agent runs on the host, hooks, `context_command`
@@ -139,11 +139,21 @@ What differs from macOS and Linux:
 
 ### Desktop shell
 
-The Tauri desktop shell (`apps/tauri`) bundles for Windows as an MSI and an
-NSIS installer, both per-user, with the `antre` daemon inside. CI builds
-them on every change (`Windows` workflow, `antre-shell-windows-x64`
-artifact); they are not part of releases yet. To build them yourself on
-Windows:
+The Tauri desktop shell (`apps/tauri`) ships with the `antre` daemon inside,
+for every desktop platform:
+
+| Platform | Files |
+|---|---|
+| macOS (Apple silicon, Intel) | `.dmg`, zipped `.app` |
+| Linux (x86_64, arm64) | `.deb`, `.rpm`, `.AppImage` |
+| Windows (x86_64) | per-user `.msi` and NSIS `-setup.exe` |
+
+Each release attaches them as `antre-desktop-<version>-<target>.<ext>`, with
+checksums and Sigstore signatures. They are not code-signed yet: macOS asks
+to confirm the first launch (right-click → Open), Windows SmartScreen warns.
+The `Desktop` workflow also builds them on every change to `main`
+(`antre-desktop-<target>` artifacts). To build the Windows installers
+yourself:
 
 ```powershell
 cargo install tauri-cli --version "^2" --locked
