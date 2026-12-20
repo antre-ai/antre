@@ -101,8 +101,7 @@ export function bindComposerDrafts(input: HTMLTextAreaElement): () => void {
 	};
 }
 
-/** The composer was emptied by code (sent, slash command): forget the draft. */
-export function clearActiveDraft(): void {
-	const sessionKey = sessionStore.activeSessionKey.value;
-	if (sessionKey) saveDraft(sessionKey, "");
+/** The text left as a message or a command: forget it, but not what was typed since. */
+export function forgetDraft(sessionKey: string, text: string): void {
+	if (sessionKey && loadDraft(sessionKey).trim() === text) saveDraft(sessionKey, "");
 }

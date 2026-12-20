@@ -2,6 +2,7 @@
 
 import { signal } from "@preact/signals";
 import { type ApiRefusal, answerReason, fetchOrThrow } from "./refusal";
+import { sessionStore } from "./stores/session-store";
 
 export interface UploadedDocumentFile {
 	display_name: string;
@@ -18,6 +19,8 @@ export interface PendingAttachment {
 	mimeType: string;
 	sizeBytes: number;
 	dataUrl?: string;
+	/** The session whose message they go with: none before they are sent, while they follow the composer. */
+	sessionKey?: string;
 }
 
 const pending = signal<readonly PendingAttachment[]>([]);
@@ -82,18 +85,32 @@ export function clearPendingAttachments(): void {
 	pending.value = [];
 }
 
+/** Those of the session on screen. */
 export function getPendingAttachments(): readonly PendingAttachment[] {
-	return pending.value;
+	const open = sessionStore.activeSessionKey.value;
+	return pending.value.filter(({ sessionKey = open }) => sessionKey === open);
+}
+
+/** Gives the files on screen to the message that is being sent: another session must not send them too. */
+export function takePendingAttachments(): readonly PendingAttachment[] {
+	const sessionKey = sessionStore.activeSessionKey.value;
+	const taken = new Set(getPendingAttachments());
+	if (taken.size > 0) {
+		pending.value = pending.value.map((attachment) =>
+			taken.has(attachment) ? { ...attachment, sessionKey } : attachment,
+		);
+	}
+	return getPendingAttachments();
 }
 
 /** Remove attachments consumed by a send without discarding newer selections. */
 export function removePendingAttachments(attachments: readonly PendingAttachment[]): void {
-	const consumed = new Set(attachments);
-	pending.value = pending.value.filter((attachment) => !consumed.has(attachment));
+	const consumed = new Set(attachments.map(({ id }) => id));
+	pending.value = pending.value.filter(({ id }) => !consumed.has(id));
 }
 
 export function hasPendingAttachments(): boolean {
-	return pending.value.length > 0;
+	return getPendingAttachments().length > 0;
 }
 
 function safeHeaderFilename(name: string): string {

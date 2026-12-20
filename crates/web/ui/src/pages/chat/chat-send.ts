@@ -1,13 +1,13 @@
 // ── Chat send logic ──────────────────────────────────────────
 
-import { chatAddMsg, scrollChatToBottom } from "../../chat-ui";
+import { scrollChatToBottom } from "../../chat-ui";
 import { CHAT_SEND_TIMEOUT_MS, sendRpc, warmAudioPlayback } from "../../helpers";
 import { t } from "../../i18n";
 import {
-	getPendingAttachments,
 	hasPendingAttachments,
 	type PendingAttachment,
 	removePendingAttachments,
+	takePendingAttachments,
 	type UploadedDocumentFile,
 	uploadDocumentAttachment,
 } from "../../media-drop";
@@ -30,7 +30,8 @@ import { showToast } from "../../ui";
 import { maybeRefreshFullContext } from "./ContextDialogs";
 import { withElementContext } from "./canvas/prompts";
 import { elementContexts, takeElementContexts } from "./canvas/store";
-import { clearActiveDraft } from "./composer-drafts";
+import { type CommandPlace, commandPlace } from "./command-place";
+import { forgetDraft, saveDraft } from "./composer-drafts";
 import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
 import { closeMentions } from "./FileMentions";
 import {
@@ -125,7 +126,7 @@ export function tryHandleLocalSlashCommand(text: string, hasAttachments: boolean
 	const slash = parseSlashCommand(text);
 	if (!(slash && shouldHandleSlashLocally(slash.name, slash.args))) return false;
 	(S.chatInput as HTMLTextAreaElement).value = "";
-	clearActiveDraft();
+	saveDraft(S.activeSessionKey, "");
 	chatAutoResize();
 	slashHideMenu();
 	handleSlashCommand(slash.name, slash.args);
@@ -138,11 +139,12 @@ export function tryHandleLocalSlashCommand(text: string, hasAttachments: boolean
  */
 async function trySendCustomCommand(
 	text: string,
-	hasAttachments: boolean,
-	sessionKey: string,
+	attachments: readonly PendingAttachment[],
+	place: CommandPlace,
 	mode: QueueMode,
 	voice: VoiceNoteSend | null,
 ): Promise<boolean> {
+	const sessionKey = place.key;
 	const slash = text.charAt(0) === "/" ? parseSlashCommand(text) : null;
 	if (!slash || isBuiltinSlashCommand(slash.name)) return false;
 	if (!findCustomCommand(slash.name)) await refreshCustomCommands(sessionKey);
@@ -153,14 +155,14 @@ async function trySendCustomCommand(
 		expanded = await expandCustomCommand(sessionKey, slash.name, slash.args);
 	} catch (cause) {
 		const failed = t("chat:slash.customFailed", { name: slash.name });
-		forActiveSession(sessionKey, () => chatAddMsg("error", withReason(failed, cause)));
+		place.say("error", withReason(failed, cause));
 		return true;
 	}
 	await dispatchChatMessage({
 		sessionKey,
 		text: expanded.prompt,
 		displayText: text,
-		withAttachments: hasAttachments,
+		attachments,
 		queueMode: mode,
 		display: voiceDisplay(voice),
 		extraParams: {
@@ -170,7 +172,7 @@ async function trySendCustomCommand(
 		},
 		onPrepared: () => {
 			rememberChatHistory(text);
-			forActiveSession(sessionKey, resetComposerAfterSend);
+			resetComposerAfterSend(sessionKey, text);
 		},
 	});
 	return true;
@@ -223,14 +225,17 @@ export function rememberChatHistory(text: string): void {
 	localStorage.setItem("antre-chat-history", JSON.stringify(S.chatHistory));
 }
 
-export function resetComposerAfterSend(): void {
+/** Takes `text`, which was sent, out of the composer. What was typed while its files went up, or elsewhere, stays. */
+function resetComposerAfterSend(sessionKey: string, text: string): void {
+	forgetDraft(sessionKey, text);
+	const input = S.chatInput as HTMLTextAreaElement | null;
+	if (!input || S.activeSessionKey !== sessionKey || input.value.trim() !== text) return;
 	S.setChatHistoryIdx(-1);
 	S.setChatHistoryDraft("");
-	(S.chatInput as HTMLTextAreaElement).value = "";
-	clearActiveDraft();
+	input.value = "";
 	closeMentions();
 	chatAutoResize();
-	if (window.innerWidth < 768) S.chatInput?.blur();
+	if (window.innerWidth < 768) input.blur();
 }
 
 export function normalizeOutgoingText(text: string, hasAttachments: boolean): string {
@@ -276,13 +281,13 @@ export function handleChatSendRpcResponse(
 	}
 }
 
-/** Upload pending attachments and fold them into the send params. */
-async function attachPendingFiles(
+/** Upload the attachments and fold them into the send params. */
+async function attachFilesTo(
 	params: ChatSendParams,
 	text: string,
 	sessionKey: string,
+	attachments: readonly PendingAttachment[],
 ): Promise<{ images: PendingImageAttachment[]; documents: UploadedDocumentFile[] }> {
-	const attachments = hasPendingAttachments() ? [...getPendingAttachments()] : [];
 	if (attachments.length === 0) return { images: [], documents: [] };
 	const images = attachments.filter((attachment): attachment is PendingImageAttachment => Boolean(attachment.dataUrl));
 	const pendingDocuments = attachments.filter((attachment) => !attachment.dataUrl);
@@ -320,8 +325,8 @@ export interface OutgoingMessage {
 	text: string;
 	/** Text shown in the transcript when it differs (e.g. `/sh` wrapping). */
 	displayText?: string;
-	/** Fold the composer's pending attachments into this message. */
-	withAttachments?: boolean;
+	/** Files that go with the message. */
+	attachments?: readonly PendingAttachment[];
 	/** Extra `chat.send` params (`_input_medium`, `_audio_filename`, ...). */
 	extraParams?: Record<string, unknown>;
 	/** How the user message is shown; `false` sends without showing one. */
@@ -343,7 +348,7 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 	const params: ChatSendParams = { text: msg.text, _seq: S.chatSeq, ...(msg.extraParams || {}) };
 	params._session_key = sessionKey;
 	const shown = msg.displayText === undefined ? msg.text : msg.displayText;
-	const files = msg.withAttachments ? await attachPendingFiles(params, msg.text, sessionKey) : null;
+	const files = msg.attachments ? await attachFilesTo(params, msg.text, sessionKey, msg.attachments) : null;
 	msg.onPrepared?.();
 	const row =
 		msg.display === false
@@ -394,7 +399,8 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 
 // ── Main sendChat function ──────────────────────────────────
 
-let sendInProgress = false;
+/** One message at a time leaves the composer of a session. */
+const sending = new Set<string>();
 
 /** Send the composer's message; `mode` applies when a reply is already running. */
 export function sendChat(mode: QueueMode = "wait"): void {
@@ -403,24 +409,26 @@ export function sendChat(mode: QueueMode = "wait"): void {
 
 async function sendChatAsync(mode: QueueMode): Promise<void> {
 	// The composer belongs to a voice note until it is transcribed or cancelled.
-	if (sendInProgress || voiceNoteBusy()) return;
+	const place = commandPlace();
+	const sessionKey = place.key;
+	if (sending.has(sessionKey) || voiceNoteBusy()) return;
 	const text = (S.chatInput as HTMLTextAreaElement).value.trim();
 	const hasAttachments = hasPendingAttachments();
 	if (!((text || hasAttachments) && S.connected)) return;
-	const sessionKey = S.activeSessionKey;
-	sendInProgress = true;
+	const attachments = takePendingAttachments();
+	sending.add(sessionKey);
 	warmAudioPlayback();
 	try {
 		if (tryHandleLocalSlashCommand(text, hasAttachments)) return;
 		const voice = await attachedVoiceNote(sessionKey);
-		if (await trySendCustomCommand(text, hasAttachments, sessionKey, mode, voice)) return;
+		if (await trySendCustomCommand(text, attachments, place, mode, voice)) return;
 		const contexts = elementContexts.value;
 		const outgoingText = withElementContext(normalizeOutgoingText(text, hasAttachments), contexts);
 		await dispatchChatMessage({
 			sessionKey,
 			text: outgoingText,
 			displayText: withElementContext(text, contexts),
-			withAttachments: hasAttachments,
+			attachments,
 			queueMode: mode,
 			extraParams: voice?.extraParams,
 			display: voiceDisplay(voice),
@@ -428,13 +436,13 @@ async function sendChatAsync(mode: QueueMode): Promise<void> {
 			onPrepared: () => {
 				rememberChatHistory(text);
 				takeElementContexts();
-				forActiveSession(sessionKey, resetComposerAfterSend);
+				resetComposerAfterSend(sessionKey, text);
 			},
 		});
 	} catch (cause) {
-		forActiveSession(sessionKey, () => chatAddMsg("error", withReason(t("chat:media.uploadFailed"), cause)));
+		place.say("error", withReason(t("chat:media.uploadFailed"), cause));
 	} finally {
-		sendInProgress = false;
+		sending.delete(sessionKey);
 	}
 }
 

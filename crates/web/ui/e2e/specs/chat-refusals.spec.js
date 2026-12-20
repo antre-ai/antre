@@ -1,6 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForChatSessionReady, waitForWsConnected, watchPageErrors } = require("../helpers");
-const { holdRpc, mockRpcs } = require("../mock-rpc");
+const { holdRpc, lateAnswer, mockRpcs } = require("../mock-rpc");
 
 const WHY = "the disk is full";
 const REFUSED = { __error: { code: "INTERNAL", message: WHY } };
@@ -636,6 +636,100 @@ test.describe("What the server refuses in a session", () => {
 			await expect(button).toBeFocused();
 		}
 		await expect(row).toContainText("wait for me");
+		expect(errors).toEqual([]);
+	});
+});
+
+test.describe("A message whose file goes up slowly", () => {
+	/** A chat whose composer has a file and a text just sent; `finish` ends the upload. */
+	async function sendWithFile(page, text) {
+		const chat = await openChat(page, {
+			answers: {
+				"chat.send": { runId: "run-slow-file" },
+				"sessions.switch": ({ key }) => ({
+					entry: { key, label: key === "main" ? "main" : "Other", messageCount: 0 },
+					history: [],
+					historyOmitted: false,
+					replying: false,
+				}),
+			},
+		});
+		const upload = lateAnswer();
+		const uploads = [];
+		await page.route("**/api/sessions/*/upload", async (route) => {
+			uploads.push(new URL(route.request().url()).pathname);
+			await route.fulfill(await upload.answer);
+		});
+		await page.getByLabel("Files to attach", { exact: true }).setInputFiles({
+			name: "notes.txt",
+			mimeType: "text/plain",
+			buffer: Buffer.from("notes"),
+		});
+		await send(page, text);
+		await expect.poll(() => uploads.length).toBe(1);
+		return {
+			...chat,
+			uploads,
+			sent: () =>
+				chat.rpc.params("chat.send").map((params) => [params._session_key, params.text ?? params.content[0].text]),
+			finish: () => upload.give({ json: { ok: true, filename: "notes.txt", contentType: "text/plain", size: 5 } }),
+			fail: () => upload.give({ status: 500, json: { ok: false, error: WHY } }),
+		};
+	}
+
+	const files = (page) => page.getByRole("list", { name: "Attached files", exact: true });
+	const openSession = async (page, key) => {
+		await page.evaluate((next) => window.__antre_modules.sessions.switchSession(next), key);
+		await waitForChatSessionReady(page);
+	};
+
+	test("leaves what is typed meanwhile in the message box", async ({ page }) => {
+		const { errors, sent, finish } = await sendWithFile(page, "first");
+		const input = page.locator("#chatInput");
+		await input.fill("a second thought");
+		finish();
+		await expect.poll(sent).toEqual([["main", "first"]]);
+		await expect(files(page)).toHaveCount(0);
+		await expect(input).toHaveValue("a second thought");
+		await input.press("Enter");
+		await expect.poll(sent).toEqual([
+			["main", "first"],
+			["main", "a second thought"],
+		]);
+		await expect(input).toHaveValue("");
+		expect(errors).toEqual([]);
+	});
+
+	test("holds neither the message box nor the files of another session", async ({ page }) => {
+		const { errors, sent, finish, uploads } = await sendWithFile(page, "for main");
+		const input = page.locator("#chatInput");
+		await openSession(page, "session:other");
+		await expect(files(page)).toHaveCount(0);
+		await send(page, "for the other one");
+		await expect.poll(sent).toEqual([["session:other", "for the other one"]]);
+		await expect(input).toHaveValue("");
+		expect(uploads).toHaveLength(1);
+		finish();
+		await expect.poll(sent).toEqual([
+			["session:other", "for the other one"],
+			["main", "for main"],
+		]);
+		await openSession(page, "main");
+		await expect(input).toHaveValue("");
+		await expect(files(page)).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
+	test("says which session it did not leave, and waits there", async ({ page }) => {
+		const { errors, sent, fail } = await sendWithFile(page, "for main");
+		await openSession(page, "session:other");
+		fail();
+		await expect(toast(page, `In “main”: Could not upload the file: ${WHY}`)).toBeVisible();
+		await expect(files(page)).toHaveCount(0);
+		await openSession(page, "main");
+		await expect(page.locator("#chatInput")).toHaveValue("for main");
+		await expect(files(page)).toContainText("notes.txt");
+		expect(sent()).toEqual([]);
 		expect(errors).toEqual([]);
 	});
 });
