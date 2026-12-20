@@ -8,14 +8,14 @@
 use std::path::{Path, PathBuf};
 
 use {
-    toml_edit::{DocumentMut, Item, value},
+    toml_edit::{DocumentMut, Item, Table, value},
     tracing::{info, warn},
 };
 
 use crate::{Error, Result};
 
 /// Version written by this build.
-pub const CURRENT_VERSION: u32 = 2;
+pub const CURRENT_VERSION: u32 = 3;
 /// Top-level key holding the version.
 pub const VERSION_KEY: &str = "config_version";
 
@@ -35,7 +35,14 @@ const STEPS: &[Step] = &[
         to: 2,
         apply: legacy_iteration_cap,
     },
+    Step {
+        to: 3,
+        apply: removed_graphql_section,
+    },
 ];
+
+/// The title the template gave `[graphql]`, between two rules of `═`.
+const GRAPHQL_HEADING: &str = "# GRAPHQL";
 
 /// The iteration cap every run had before it became optional.
 const LEGACY_ITERATION_CAP: i64 = 25;
@@ -186,6 +193,123 @@ fn legacy_iteration_cap(doc: &mut DocumentMut) -> Vec<String> {
     )]
 }
 
+/// v2 → v3: the GraphQL API is gone. toml_edit keeps the comments above a
+/// table in that table's prefix, so they move to the table that follows
+/// instead of leaving with `[graphql]`.
+fn removed_graphql_section(doc: &mut DocumentMut) -> Vec<String> {
+    let Some(removed) = doc.remove("graphql") else {
+        return Vec::new();
+    };
+    let comments = removed
+        .as_table()
+        .and_then(|table| table.decor().prefix())
+        .and_then(|prefix| prefix.as_str())
+        .map(without_graphql_heading)
+        .unwrap_or_default();
+    let position = removed.as_table().and_then(Table::position);
+    if !comments.trim().is_empty() {
+        match position.and_then(|after| next_table_position(doc.as_table(), after)) {
+            Some(next) => {
+                if let Some(table) = table_at(doc.as_table_mut(), next) {
+                    let own = table
+                        .decor()
+                        .prefix()
+                        .and_then(|prefix| prefix.as_str())
+                        .unwrap_or_default()
+                        .to_string();
+                    table
+                        .decor_mut()
+                        .set_prefix(single_blank_lines(&format!("{comments}{own}")));
+                }
+            },
+            None => {
+                let trailing = doc.trailing().as_str().unwrap_or_default().to_string();
+                doc.set_trailing(single_blank_lines(&format!("{trailing}{comments}")));
+            },
+        }
+    }
+    vec!["removed [graphql]: Antre no longer has a GraphQL API".into()]
+}
+
+/// The comments without the heading of the template's GraphQL section: its
+/// rules of `═` and its title.
+fn without_graphql_heading(prefix: &str) -> String {
+    let lines: Vec<&str> = prefix.split_inclusive('\n').collect();
+    let is_rule = |line: &str| {
+        let text = line.trim().trim_start_matches('#').trim();
+        !text.is_empty() && text.chars().all(|c| c == '═')
+    };
+    let mut kept = Vec::with_capacity(lines.len());
+    let mut index = 0;
+    while index < lines.len() {
+        let heading = index + 2 < lines.len()
+            && is_rule(lines[index])
+            && lines[index + 1].trim() == GRAPHQL_HEADING
+            && is_rule(lines[index + 2]);
+        if heading {
+            index += 3;
+            continue;
+        }
+        kept.push(lines[index]);
+        index += 1;
+    }
+    kept.concat()
+}
+
+/// Runs of empty lines shortened to one: the removed section leaves a gap.
+fn single_blank_lines(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut blank = false;
+    for line in text.split_inclusive('\n') {
+        let empty = line.trim().is_empty();
+        if !(empty && blank) {
+            out.push_str(line);
+        }
+        blank = empty;
+    }
+    out
+}
+
+/// The tables right under this one, `[[array]]` entries included.
+fn child_tables(table: &Table) -> impl Iterator<Item = &Table> {
+    table.iter().flat_map(|(_, item)| {
+        let array = item
+            .as_array_of_tables()
+            .into_iter()
+            .flat_map(|array| array.iter());
+        item.as_table().into_iter().chain(array)
+    })
+}
+
+/// Position of the first table, at any depth, written after `after`.
+fn next_table_position(table: &Table, after: isize) -> Option<isize> {
+    child_tables(table)
+        .flat_map(|child| {
+            let own = child.position().filter(|position| *position > after);
+            own.into_iter().chain(next_table_position(child, after))
+        })
+        .min()
+}
+
+fn table_at(table: &mut Table, position: isize) -> Option<&mut Table> {
+    for (_, item) in table.iter_mut() {
+        let children: Vec<&mut Table> = match item {
+            Item::Table(child) => vec![child],
+            Item::ArrayOfTables(array) => array.iter_mut().collect(),
+            _ => Vec::new(),
+        };
+        for child in children {
+            if child.position() == Some(position) {
+                return Some(child);
+            }
+            if let Some(found) = table_at(child, position) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -267,7 +391,7 @@ mod tests {
                 .parse()
                 .unwrap();
         let report = migrate_document(&mut doc).unwrap().unwrap();
-        assert_eq!((report.from, report.to), (1, 2));
+        assert_eq!((report.from, report.to), (1, CURRENT_VERSION));
         assert_eq!(report.changes.len(), 1, "{:?}", report.changes);
         let text = doc.to_string();
         assert!(!text.contains("agent_max_iterations"), "{text}");
@@ -285,5 +409,84 @@ mod tests {
         assert!(report.changes.is_empty(), "{:?}", report.changes);
         let config: crate::AntreConfig = toml::from_str(&doc.to_string()).unwrap();
         assert_eq!(config.tools.agent_iteration_cap(), Some(60));
+    }
+
+    /// The start of a file made from the template of the GraphQL era, with
+    /// the section turned on.
+    const WITH_GRAPHQL: &str = "config_version = 2
+
+[auth]
+disabled = false
+# vault_enabled = true              # My own note on the vault
+
+# ══════════════════════════════════════════════════════════════════════════════
+# GRAPHQL
+# ══════════════════════════════════════════════════════════════════════════════
+
+[graphql]
+enabled = true
+
+# ══════════════════════════════════════════════════════════════════════════════
+# METRICS
+# ══════════════════════════════════════════════════════════════════════════════
+
+[metrics]
+enabled = true
+";
+
+    #[test]
+    fn the_graphql_section_goes_and_the_comments_above_it_stay() {
+        let mut doc: DocumentMut = WITH_GRAPHQL.parse().unwrap();
+        let report = migrate_document(&mut doc).unwrap().unwrap();
+        assert_eq!((report.from, report.to), (2, 3));
+        assert_eq!(report.changes.len(), 1, "{:?}", report.changes);
+
+        let text = doc.to_string();
+        assert!(!text.contains("graphql"), "{text}");
+        assert!(!text.contains("GRAPHQL"), "{text}");
+        assert!(text.contains("# My own note on the vault\n\n# ═"), "{text}");
+        assert!(!text.contains("\n\n\n"), "{text}");
+        let note = text.find("# My own note").unwrap();
+        let metrics = text.find("# METRICS").unwrap();
+        assert!(
+            note < metrics && metrics < text.find("[metrics]").unwrap(),
+            "{text}"
+        );
+        let config: crate::AntreConfig = toml::from_str(&text).unwrap();
+        assert!(config.metrics.enabled);
+    }
+
+    #[test]
+    fn the_comments_of_a_last_graphql_section_end_the_file() {
+        let mut doc: DocumentMut =
+            "config_version = 2\n\n[server]\nport = 1\n# keep me\n\n[graphql]\nenabled = false\n"
+                .parse()
+                .unwrap();
+        migrate_document(&mut doc).unwrap().unwrap();
+        let text = doc.to_string();
+        assert!(!text.contains("graphql"), "{text}");
+        assert!(text.trim_end().ends_with("# keep me"), "{text}");
+    }
+
+    #[test]
+    fn the_comments_reach_a_nested_table_that_comes_next() {
+        let mut doc: DocumentMut = "config_version = 2\n\n# about graphql\n[graphql]\nenabled = true\n\n[tools.exec]\ntimeout_secs = 5\n"
+            .parse()
+            .unwrap();
+        migrate_document(&mut doc).unwrap().unwrap();
+        let text = doc.to_string();
+        assert!(text.contains("# about graphql\n\n[tools.exec]"), "{text}");
+    }
+
+    #[test]
+    fn a_file_without_graphql_only_changes_version() {
+        let original = "config_version = 2\n\n# mine\n[server]\nport = 1\n";
+        let mut doc: DocumentMut = original.parse().unwrap();
+        let report = migrate_document(&mut doc).unwrap().unwrap();
+        assert!(report.changes.is_empty(), "{:?}", report.changes);
+        assert_eq!(
+            doc.to_string(),
+            original.replace("config_version = 2", "config_version = 3")
+        );
     }
 }

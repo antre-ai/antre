@@ -112,6 +112,8 @@ Antre) is left untouched, and `antre config check` warns about it.
 | Version | Change |
 |---------|--------|
 | 1 | `memory.embedding_provider`, `embedding_base_url`, `embedding_model` and `embedding_api_key` become `memory.provider`, `base_url`, `model` and `api_key`; `memory.embedding_dimensions` is removed |
+| 2 | `tools.agent_max_iterations = 25`, the old default, is removed so runs have no iteration cap; another value stays |
+| 3 | `[graphql]` is removed, since Antre no longer has a GraphQL API; the comments above it move to the next section |
 
 ## Agent-Readable Docs
 
