@@ -37,6 +37,8 @@ mod channel_commands;
 #[cfg(feature = "cloudflare-tunnel")]
 mod cloudflare_tunnel_commands;
 mod config_commands;
+#[cfg(any(feature = "cloudflare-tunnel", feature = "tailscale"))]
+mod confirm;
 mod data_commands;
 mod db_commands;
 mod doctor_commands;

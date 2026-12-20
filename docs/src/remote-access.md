@@ -4,9 +4,17 @@ Antre can expose the gateway beyond `localhost` through private mesh networks
 or managed HTTPS tunnels. Configure these providers in **Settings › Remote
 access**, or through `antre.toml` and the CLI.
 
-Use authentication before exposing Antre outside your machine. Public tunnels
-with `auth.disabled = true` are blocked by the setup-required page until
-authentication is configured.
+Use authentication before exposing Antre outside your machine. Enabling a
+public tunnel (ngrok, Cloudflare Tunnel or Tailscale Funnel) is fail-closed:
+
+- **Startup refuses to expose without auth.** If a public tunnel is enabled
+  while no password, passkey or API key is configured (or `auth.disabled =
+  true`), the gateway aborts at startup with a message explaining how to
+  configure authentication. Set a password or passkey in **Settings ›
+  Authentication**, or create an API key with `antre auth create-api-key`.
+- **The CLI confirms before enabling.** `antre cloudflare-tunnel enable` and
+  `antre tailscale funnel` prompt for confirmation before exposing Antre. Pass
+  `--yes` (`-y`) to skip the prompt in scripts and automation.
 
 | Provider | Access model | Best for |
 |----------|--------------|----------|

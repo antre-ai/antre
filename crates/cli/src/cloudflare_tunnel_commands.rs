@@ -2,6 +2,12 @@
 
 use {anyhow::Result, clap::Subcommand, secrecy::SecretString};
 
+/// Shown before a Cloudflare Tunnel is enabled. Enabling it makes the gateway
+/// reachable from the public internet, so the operator must confirm.
+const EXPOSE_CLOUDFLARE_PROMPT: &str = "This enables a Cloudflare Tunnel, exposing Antre to the \
+     public internet. Anyone with the tunnel URL can reach it, so make sure a password or passkey \
+     is configured. Enable the tunnel?";
+
 #[derive(Subcommand)]
 pub enum CloudflareTunnelAction {
     /// Show configured Cloudflare Tunnel status.
@@ -14,6 +20,9 @@ pub enum CloudflareTunnelAction {
         /// Optional public hostname for display and passkey origin updates.
         #[arg(long)]
         hostname: Option<String>,
+        /// Skip the interactive confirmation (for scripts and automation).
+        #[arg(long, short = 'y')]
+        yes: bool,
     },
     /// Disable Cloudflare Tunnel in config.
     Disable,
@@ -35,9 +44,17 @@ pub async fn handle_cloudflare_tunnel(action: CloudflareTunnelAction) -> Result<
                 println!("URL:     https://{hostname}");
             }
         },
-        CloudflareTunnelAction::Enable { token, hostname } => {
+        CloudflareTunnelAction::Enable {
+            token,
+            hostname,
+            yes,
+        } => {
             if !has_enable_token(&token, env_token_present()) {
                 anyhow::bail!("Cloudflare Tunnel requires --token or CLOUDFLARE_TUNNEL_TOKEN");
+            }
+            if !crate::confirm::confirm_on_terminal(yes, EXPOSE_CLOUDFLARE_PROMPT)? {
+                println!("Cloudflare Tunnel not enabled.");
+                return Ok(());
             }
             antre_config::update_config(|config| {
                 config.cloudflare_tunnel.enabled = true;
