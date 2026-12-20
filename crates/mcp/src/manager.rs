@@ -16,11 +16,12 @@ use {
 };
 
 use crate::{
-    auth::{McpAuthState, McpOAuthOverride, McpOAuthProvider, SharedAuthProvider},
+    auth::{McpAuthState, McpOAuthOverride, SharedAuthProvider},
     client::{ClientSetup, McpClient, McpClientState},
     client_slot::{ClientSlot, SharedMcpClient},
     error::{Context, Error, Result},
     host::{HostContext, McpHost},
+    manager_removal::SignInStores,
     registry::{McpOAuthConfig, McpRegistry, McpServerConfig, TransportType},
     remote::{ResolvedRemoteConfig, header_names, sanitize_url_for_display},
     sampling::{CallContexts, SamplingBudget},
@@ -80,7 +81,7 @@ pub(crate) struct McpManagerInner {
     /// Servers the host runs without writing them to the registry file.
     pub(crate) managed: HashMap<String, McpServerConfig>,
     /// OAuth auth providers for SSE servers, keyed by server name.
-    auth_providers: HashMap<String, SharedAuthProvider>,
+    pub(crate) auth_providers: HashMap<String, SharedAuthProvider>,
     pub(crate) env_overrides: HashMap<String, String>,
     pub(crate) start_errors: HashMap<String, String>,
 }
@@ -94,6 +95,7 @@ pub struct McpManager {
     apps_enabled: AtomicBool,
     /// Per-server "always allow" sets shared with the tool bridges.
     always_allow: std::sync::Mutex<HashMap<String, AlwaysAllowSet>>,
+    pub(crate) sign_ins: SignInStores,
 }
 
 fn env_names(config: &McpServerConfig) -> Vec<String> {
@@ -138,6 +140,7 @@ impl McpManager {
             host: HostContext::default(),
             apps_enabled: AtomicBool::new(false),
             always_allow: std::sync::Mutex::default(),
+            sign_ins: SignInStores::default(),
         }
     }
 
@@ -203,25 +206,23 @@ impl McpManager {
         self.effective_timeout_for(config).as_secs()
     }
 
-    fn build_auth_provider(
+    pub(crate) fn build_auth_provider(
+        &self,
         name: &str,
         remote: &ResolvedRemoteConfig,
         oauth: Option<&McpOAuthConfig>,
     ) -> SharedAuthProvider {
-        let provider = if let Some(ov) = oauth {
-            McpOAuthProvider::new(name, remote.request_url()).with_oauth_override(
-                McpOAuthOverride {
-                    client_id: ov.client_id.clone(),
-                    client_secret: ov.client_secret.clone(),
-                    auth_url: ov.auth_url.clone(),
-                    token_url: ov.token_url.clone(),
-                    scopes: ov.scopes.clone(),
-                },
-            )
-        } else {
-            McpOAuthProvider::new(name, remote.request_url())
-        };
-        Arc::new(provider)
+        let provider = self.sign_ins.provider(name, remote.request_url());
+        Arc::new(match oauth {
+            Some(ov) => provider.with_oauth_override(McpOAuthOverride {
+                client_id: ov.client_id.clone(),
+                client_secret: ov.client_secret.clone(),
+                auth_url: ov.auth_url.clone(),
+                token_url: ov.token_url.clone(),
+                scopes: ov.scopes.clone(),
+            }),
+            None => provider,
+        })
     }
 
     fn should_attempt_auth_connection(
@@ -361,7 +362,7 @@ impl McpManager {
 
                 let has_existing_auth_provider = existing_auth.is_some();
                 let auth_provider = existing_auth.unwrap_or_else(|| {
-                    Self::build_auth_provider(name, &remote, config.oauth.as_ref())
+                    self.build_auth_provider(name, &remote, config.oauth.as_ref())
                 });
 
                 let has_stored_token = if has_existing_auth_provider {
@@ -494,7 +495,7 @@ impl McpManager {
 
                 let has_existing_auth_provider = existing_auth.is_some();
                 let auth_provider = existing_auth.unwrap_or_else(|| {
-                    Self::build_auth_provider(name, &remote, config.oauth.as_ref())
+                    self.build_auth_provider(name, &remote, config.oauth.as_ref())
                 });
 
                 let has_stored_token = if has_existing_auth_provider {
@@ -714,7 +715,7 @@ impl McpManager {
         };
         let has_existing_auth_provider = existing_auth.is_some();
         let auth_provider = existing_auth
-            .unwrap_or_else(|| Self::build_auth_provider(name, &remote, config.oauth.as_ref()));
+            .unwrap_or_else(|| self.build_auth_provider(name, &remote, config.oauth.as_ref()));
 
         if !has_existing_auth_provider {
             let mut inner = self.inner.write().await;
@@ -912,14 +913,6 @@ impl McpManager {
             self.start_server(&name, &config).await?;
         }
         Ok(())
-    }
-
-    /// Remove a server from the registry and stop it.
-    pub async fn remove_server(&self, name: &str) -> Result<bool> {
-        self.stop_server(name).await;
-        let mut inner = self.inner.write().await;
-        inner.auth_providers.remove(name);
-        inner.registry.remove(name)
     }
 
     /// Enable a server and start it.

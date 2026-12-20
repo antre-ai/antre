@@ -25,6 +25,7 @@ pub mod manager;
 mod manager_apps;
 mod manager_features;
 mod manager_managed;
+mod manager_removal;
 pub mod protocol;
 pub mod registry;
 pub mod remote;
@@ -51,6 +52,7 @@ pub use {
     manager::McpManager,
     manager_apps::{AppToolCall, AppViewAction, AppViewEvent, AppViewOutcome},
     manager_features::McpServerSummary,
+    manager_removal::{RemovedServer, SignInStores},
     registry::{McpOAuthConfig, McpRegistry, McpServerConfig, TransportType},
     tool_bridge::{McpAgentTool, McpToolBridge},
     traits::{McpClientTrait, McpTransport},

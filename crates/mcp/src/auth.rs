@@ -6,7 +6,7 @@
 //! - Dynamic client registration (RFC 7591)
 //! - PKCE authorization code flow (web UI callback driven)
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use {
     async_trait::async_trait,
@@ -73,6 +73,14 @@ pub trait McpAuthProvider: Send + Sync {
 
     /// Current authentication state.
     fn auth_state(&self) -> McpAuthState;
+
+    /// The server is being removed: save nothing from now on, even at the end
+    /// of a login or of a refresh that is under way.
+    ///
+    /// Returns the URL that the client registration was saved for.
+    fn retire(&self) -> Option<SecretString> {
+        None
+    }
 }
 
 // ── Concrete OAuth provider ────────────────────────────────────────────────
@@ -101,6 +109,8 @@ pub struct McpOAuthProvider {
     last_www_authenticate: RwLock<Option<String>>,
     /// Optional manual override (skip discovery).
     oauth_override: Option<McpOAuthOverride>,
+    /// Set by a removal. Held during a save, so that none can end after it.
+    retired: Mutex<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -109,6 +119,11 @@ struct PendingOAuthFlow {
     verifier: String,
     config: OAuthConfig,
     auth_url: String,
+}
+
+/// Key of the tokens of a server in the [`TokenStore`].
+pub(crate) fn token_store_key(server_name: &str) -> String {
+    format!("mcp:{server_name}")
 }
 
 impl McpOAuthProvider {
@@ -125,6 +140,7 @@ impl McpOAuthProvider {
             pending_oauth: RwLock::new(None),
             last_www_authenticate: RwLock::new(None),
             oauth_override: None,
+            retired: Mutex::new(false),
         }
     }
 
@@ -147,6 +163,7 @@ impl McpOAuthProvider {
             pending_oauth: RwLock::new(None),
             last_www_authenticate: RwLock::new(None),
             oauth_override: None,
+            retired: Mutex::new(false),
         }
     }
 
@@ -158,7 +175,19 @@ impl McpOAuthProvider {
 
     /// Token store key for this server.
     fn store_key(&self) -> String {
-        format!("mcp:{}", self.server_name)
+        token_store_key(&self.server_name)
+    }
+
+    /// Run a write to the stores, unless the server was removed.
+    fn save(&self, what: &str, write: impl FnOnce() -> antre_oauth::Result<()>) -> Result<()> {
+        let retired = self.retired.lock().unwrap_or_else(|e| e.into_inner());
+        if *retired {
+            return Err(Error::message(format!(
+                "MCP server '{}' was removed",
+                self.server_name
+            )));
+        }
+        write().with_context(|| format!("failed to persist {what}"))
     }
 
     /// Check whether the cached token is expired or near-expiry (60s buffer).
@@ -220,9 +249,9 @@ impl McpOAuthProvider {
         let flow = OAuthFlow::new(config);
         match flow.refresh(refresh_token.expose_secret()).await {
             Ok(new_tokens) => {
-                self.token_store
-                    .save(&self.store_key(), &new_tokens)
-                    .context("failed to persist refreshed OAuth tokens")?;
+                self.save("refreshed OAuth tokens", || {
+                    self.token_store.save(&self.store_key(), &new_tokens)
+                })?;
                 info!(server = %self.server_name, "MCP OAuth token refreshed");
                 Ok(Some(new_tokens))
             },
@@ -338,9 +367,9 @@ impl McpOAuthProvider {
             .await
             .context("OAuth token exchange failed")?;
 
-        self.token_store
-            .save(&self.store_key(), &tokens)
-            .context("failed to persist exchanged OAuth tokens")?;
+        self.save("exchanged OAuth tokens", || {
+            self.token_store.save(&self.store_key(), &tokens)
+        })?;
         *self.cached_token.write().await = Some(tokens);
         *self.state.write().await = McpAuthState::Authenticated;
 
@@ -538,9 +567,10 @@ impl McpOAuthProvider {
                     .map(|d| d.as_secs())
                     .unwrap_or(0),
             };
-            self.registration_store
-                .save(self.server_url.expose_secret(), &stored)
-                .context("failed to persist OAuth registration")?;
+            self.save("OAuth registration", || {
+                self.registration_store
+                    .save(self.server_url.expose_secret(), &stored)
+            })?;
 
             (reg.client_id, stored.client_secret)
         } else {
@@ -654,6 +684,11 @@ impl McpAuthProvider for McpOAuthProvider {
             .try_read()
             .map(|s| *s)
             .unwrap_or(McpAuthState::NotRequired)
+    }
+
+    fn retire(&self) -> Option<SecretString> {
+        *self.retired.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        Some(self.server_url.clone())
     }
 }
 

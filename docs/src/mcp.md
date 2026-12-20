@@ -431,7 +431,7 @@ Remote MCP servers can require OAuth 2.1 authentication. Antre handles this auto
 5. A PKCE authorization code flow opens your browser for login
 6. After login, tokens are stored and used for all subsequent requests
 
-Client registrations and tokens are cached locally, so you only need to log in once per server.
+Client registrations and tokens are stored in the configuration directory, in `mcp_oauth_registrations.json` and `oauth_tokens.json`, so you only need to log in once per server.
 
 ### Manual OAuth Configuration
 
@@ -454,6 +454,12 @@ scopes = ["mcp:read", "mcp:write"]
 ### Re-authentication
 
 If your session expires or tokens are revoked, Antre automatically re-authenticates on the next `401` response. You can also trigger re-authentication manually via the `mcp.reauth` RPC method.
+
+### Removing a Server
+
+Removing a server also deletes its login: the tokens, and the client registration unless another server has the same URL. A server that you add later with the same name has to log in again.
+
+The service itself is not told, so it may still list Antre among the apps that have access: revoke it there if you want to. If the login cannot be deleted, the server is removed all the same, the reason is written in the logs, and `mcp.remove` returns it in `warnings` with the code `sign_in_kept`.
 
 ## Running MCP Servers in Docker
 

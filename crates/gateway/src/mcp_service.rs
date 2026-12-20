@@ -186,7 +186,9 @@ impl McpService for LiveMcpService {
             .and_then(|v| v.as_str())
             .ok_or_else(|| "missing 'name' parameter".to_string())?;
 
-        let removed = self
+        self.refresh_manager_env_overrides().await;
+
+        let removal = self
             .manager
             .remove_server(name)
             .await
@@ -194,7 +196,15 @@ impl McpService for LiveMcpService {
 
         self.sync_tools_if_ready().await;
 
-        Ok(serde_json::json!({ "removed": removed }))
+        let mut response = serde_json::json!({ "removed": removal.removed });
+        if let Some(error) = removal.sign_in_kept {
+            warn!(server = %name, %error, "MCP server removed, but not its saved login");
+            response["warnings"] = serde_json::json!([{
+                "code": "sign_in_kept",
+                "message": error.to_string(),
+            }]);
+        }
+        Ok(response)
     }
 
     async fn enable(&self, params: Value) -> ServiceResult {
@@ -545,4 +555,72 @@ fn server_and_uri(params: &Value) -> Result<(&str, &str), ServiceError> {
         required_str(params, "server")?,
         required_str(params, "uri")?,
     ))
+}
+
+#[allow(clippy::unwrap_used)]
+#[cfg(test)]
+mod tests {
+    use {
+        antre_mcp::{McpManager, McpRegistry, SignInStores},
+        antre_oauth::{OAuthTokens, RegistrationStore, TokenStore},
+        secrecy::SecretString,
+        serde_json::json,
+    };
+
+    use super::*;
+
+    const URL: &str = "https://mcp.example.com/mcp";
+
+    /// A service with the server `notes`, whose logins are saved in `stores`.
+    async fn service(dir: &std::path::Path, stores: SignInStores) -> LiveMcpService {
+        let mut registry = McpRegistry::load(&dir.join("mcp-servers.toml")).unwrap();
+        let config =
+            parse_server_config(&json!({ "transport": "streamable-http", "url": URL }), None)
+                .unwrap();
+        registry.add("notes".into(), config).unwrap();
+        let manager = McpManager::new(registry).with_sign_in_stores(stores);
+        LiveMcpService::new(Arc::new(manager), HashMap::new(), None)
+    }
+
+    #[tokio::test]
+    async fn the_saved_login_is_deleted_with_the_server() {
+        let dir = tempfile::tempdir().unwrap();
+        let stores = SignInStores {
+            tokens: TokenStore::with_path(dir.path().join("tokens.json")),
+            registrations: RegistrationStore::with_path(dir.path().join("registrations.json")),
+        };
+        stores
+            .tokens
+            .save("mcp:notes", &OAuthTokens {
+                access_token: SecretString::from("access"),
+                refresh_token: None,
+                id_token: None,
+                account_id: None,
+                expires_at: None,
+            })
+            .unwrap();
+        let service = service(dir.path(), stores.clone()).await;
+
+        let response = service.remove(json!({ "name": "notes" })).await.unwrap();
+
+        assert_eq!(response, json!({ "removed": true }));
+        assert!(stores.tokens.load("mcp:notes").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_login_that_stays_is_reported_and_does_not_block_the_removal() {
+        let dir = tempfile::tempdir().unwrap();
+        let stores = SignInStores {
+            // A folder: it can be neither read nor written as a file.
+            tokens: TokenStore::with_path(dir.path().into()),
+            registrations: RegistrationStore::with_path(dir.path().join("registrations.json")),
+        };
+        let service = service(dir.path(), stores).await;
+
+        let response = service.remove(json!({ "name": "notes" })).await.unwrap();
+
+        assert_eq!(response["removed"], true);
+        assert_eq!(response["warnings"][0]["code"], "sign_in_kept");
+        assert!(service.list().await.unwrap().as_array().unwrap().is_empty());
+    }
 }
