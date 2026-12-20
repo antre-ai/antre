@@ -5,6 +5,8 @@
 //! - Mobile (iOS, Android): a thin client of a remote daemon, signed in by
 //!   device pairing. See `docs/src/mobile-app.md`.
 
+#[cfg(target_vendor = "apple")]
+mod apple_cookies;
 mod own_page;
 mod page_script;
 mod pairing;

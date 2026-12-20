@@ -52,10 +52,64 @@ pub fn account(server: &Url) -> String {
     server.origin().ascii_serialization()
 }
 
-/// Remove the session from the web view. Off the main thread: the cookie
+/// The web view's cookies for `server`. Off the main thread: the cookie
 /// store answers through it.
+///
+/// Not `cookies_for_url`: Tauri 2.13 unwraps its answer and aborts the app
+/// when the web view does not answer. On Apple systems, see `apple_cookies`.
+#[cfg_attr(desktop, allow(dead_code))]
+pub fn of_server(window: &WebviewWindow, server: &Url) -> Option<Vec<Cookie<'static>>> {
+    let host = server.host_str()?;
+    #[cfg(target_vendor = "apple")]
+    let cookies = crate::apple_cookies::all(window)?;
+    #[cfg(not(target_vendor = "apple"))]
+    let cookies = window.cookies().ok()?;
+    Some(
+        cookies
+            .into_iter()
+            .filter(|cookie| belongs_to(cookie, host))
+            .collect(),
+    )
+}
+
+/// Store `cookie` in the web view, off the main thread. Whether it worked.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+pub fn put(window: &WebviewWindow, cookie: &Cookie<'_>) -> bool {
+    #[cfg(target_vendor = "apple")]
+    return crate::apple_cookies::set(window, cookie);
+    #[cfg(not(target_vendor = "apple"))]
+    window.set_cookie(cookie.clone()).is_ok()
+}
+
+pub(crate) fn belongs_to(cookie: &Cookie<'_>, host: &str) -> bool {
+    let Some(domain) = cookie.domain() else {
+        return false;
+    };
+    let domain = domain.trim_start_matches('.');
+    host.eq_ignore_ascii_case(domain)
+        || host
+            .len()
+            .checked_sub(domain.len() + 1)
+            .is_some_and(|start| {
+                host.as_bytes()[start] == b'.' && host[start + 1..].eq_ignore_ascii_case(domain)
+            })
+}
+
+/// Remove the session from the web view, off the main thread.
 pub fn clear(window: &WebviewWindow, server: &Url) {
-    let Ok(cookies) = window.cookies_for_url(server.clone()) else {
+    #[cfg(target_vendor = "apple")]
+    if let Some(host) = server.host_str()
+        && !crate::apple_cookies::delete(window, host, SESSION_COOKIE)
+    {
+        tracing::warn!("could not remove the session");
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    clear_elsewhere(window, server);
+}
+
+#[cfg(not(target_vendor = "apple"))]
+fn clear_elsewhere(window: &WebviewWindow, server: &Url) {
+    let Some(cookies) = of_server(window, server) else {
         return;
     };
     for cookie in cookies {
@@ -71,6 +125,17 @@ pub fn clear(window: &WebviewWindow, server: &Url) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cookie_belongs_to_its_host_and_the_hosts_under_its_domain() {
+        let cookie = |domain: &str| Cookie::build(("a", "b")).domain(domain.to_owned()).build();
+        assert!(belongs_to(&cookie("box.example"), "box.example"));
+        assert!(belongs_to(&cookie(".example"), "box.example"));
+        assert!(belongs_to(&cookie("127.0.0.1"), "127.0.0.1"));
+        assert!(!belongs_to(&cookie("ox.example"), "box.example"));
+        assert!(!belongs_to(&cookie("other.example"), "box.example"));
+        assert!(!belongs_to(&Cookie::new("a", "b"), "box.example"));
+    }
 
     #[test]
     fn the_session_cookie_is_found_among_others() {

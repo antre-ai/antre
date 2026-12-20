@@ -194,9 +194,7 @@ fn open_in(window: WebviewWindow, server: Url, target: Url) {
 }
 
 fn has_session(window: &WebviewWindow, server: &Url) -> bool {
-    window
-        .cookies_for_url(server.clone())
-        .is_ok_and(|cookies| session::find(&cookies).is_some())
+    session::of_server(window, server).is_some_and(|cookies| session::find(&cookies).is_some())
 }
 
 /// After each daemon page load: keep the session, or drop a stale copy on
@@ -210,10 +208,8 @@ fn on_page_loaded(window: WebviewWindow, page: Url) {
     }
     let signing_in = servers::is_sign_in(&server, &page);
     tauri::async_runtime::spawn_blocking(move || {
-        let current = window
-            .cookies_for_url(server.clone())
-            .ok()
-            .and_then(|cookies| session::find(&cookies));
+        let current =
+            session::of_server(&window, &server).and_then(|cookies| session::find(&cookies));
         match (&current, signing_in) {
             (Some(value), _) => keep_session(&server, value),
             (None, true) => forget_session(&window, &server),
@@ -276,9 +272,9 @@ fn restore_session(window: &WebviewWindow, server: &Url) {
         return;
     };
     if let Some(cookie) = session::restore(server, &value)
-        && let Err(error) = window.set_cookie(cookie)
+        && !session::put(window, &cookie)
     {
-        tracing::warn!(%error, "could not restore the session");
+        tracing::warn!("could not restore the session");
     }
 }
 

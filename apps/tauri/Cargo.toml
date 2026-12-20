@@ -42,7 +42,11 @@ antre-httpd                  = { path = "../../crates/httpd" }
 antre-push-protocol          = { path = "../../crates/push-protocol" }
 antre-web                    = { path = "../../crates/web" }
 anyhow                       = "1"
+block2                       = "0.6"
 cookie                       = "0.18"
+objc2                        = "0.6"
+objc2-foundation             = { default-features = false, features = ["NSArray", "NSDictionary", "NSHTTPCookie", "NSString", "std"], version = "0.3" }
+objc2-web-kit                = { default-features = false, features = ["WKHTTPCookieStore", "WKWebViewConfiguration", "WKWebsiteDataStore", "block2", "std"], version = "0.3" }
 open                         = "5.4"
 reqwest                      = { default-features = false, features = ["rustls"], version = "0.13" }
 secrecy                      = "0.10"
@@ -87,6 +91,13 @@ reqwest                      = { workspace = true }
 secrecy                      = { workspace = true }
 tauri-plugin-notification    = { workspace = true }
 tauri-plugin-single-instance = { workspace = true }
+
+# Cookies are read without waiting on the main run loop (`apple_cookies.rs`).
+[target.'cfg(target_vendor = "apple")'.dependencies]
+block2           = { workspace = true }
+objc2            = { workspace = true }
+objc2-foundation = { workspace = true }
+objc2-web-kit    = { workspace = true }
 
 # The session cookie is kept in the Keychain.
 [target.'cfg(target_os = "ios")'.dependencies]
