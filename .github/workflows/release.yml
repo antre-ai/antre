@@ -1121,6 +1121,21 @@ jobs:
       version: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.0-dev' }}
       sign: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
 
+  build-android:
+    needs: release-gates
+    permissions:
+      contents: read
+      id-token: write # Sigstore keyless signing
+    uses: $/.github/workflows/android-release.yml
+    with:
+      version: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.0-dev' }}
+      sign: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
   build-docker:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
     needs: release-gates
@@ -1359,6 +1374,7 @@ jobs:
       - build-homebrew-binaries
       - build-windows-exe
       - build-desktop
+      - build-android
     if: startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
     runs-on: ubuntu-latest
     name: Upload release assets
@@ -1393,7 +1409,7 @@ jobs:
             -name 'antre*.deb' -o -name 'antre*.rpm' -o -name 'antre*.pkg.tar.zst' \
             -o -name 'antre*.AppImage' -o -name 'antre*.snap' -o -name 'antre*.tar.gz' \
             -o -name 'antre*.zip' -o -name 'antre*.exe' -o -name 'antre*.msi' \
-            -o -name 'antre*.dmg' \
+            -o -name 'antre*.dmg' -o -name 'antre*.apk' -o -name 'antre*.aab' \
             -o -name 'antre*.sha256' -o -name 'antre*.sha512' \
             -o -name 'antre*.sigstore.json' \
           \) -exec cp {} release-files/ \;
@@ -1429,6 +1445,8 @@ jobs:
             release-files/*.exe
             release-files/*.msi
             release-files/*.dmg
+            release-files/*.apk
+            release-files/*.aab
 
   # Generate SBOM for the entire release
   generate-sbom:

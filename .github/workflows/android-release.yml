@@ -1,0 +1,147 @@
+name: Android release
+
+# The Android app as a release APK (sideloading) and AAB (stores), called by
+# release.yml. Signed with the project key when the ANDROID_KEYSTORE_* secrets
+# are set (docs/src/mobile-app.md), otherwise left unsigned.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Release version (YYYYMMDD.NN)
+        type: string
+        required: true
+      sign:
+        description: Sign the APK with Sigstore and write checksums
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Must match rust-toolchain.toml (single source of truth for the nightly pin).
+  NIGHTLY_TOOLCHAIN: nightly-2026-06-20
+
+jobs:
+  android:
+    name: Android app (release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Sigstore keyless signing, when inputs.sign is set
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@f7ccc83f9ed1e5b9c81d8a67d7ad1a747e22a561 # master
+        with:
+          toolchain: ${{ env.NIGHTLY_TOOLCHAIN }}
+          targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
+
+      - name: Install cosign
+        if: ${{ inputs.sign }}
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Determine version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION:-0.0.0-dev}"
+          # YYYYMMDD.NN becomes the version name YY.MM.(DD*100+NN) and the
+          # version code YYMMDDNN, which grows with every release and stays
+          # under Google Play's 2,100,000,000.
+          if [[ "$VERSION" =~ ^20([0-9]{2})([0-9]{2})([0-9]{2})\.([0-9]{1,2})$ ]]; then
+            YY=$((10#${BASH_REMATCH[1]})) MM=$((10#${BASH_REMATCH[2]}))
+            DD=$((10#${BASH_REMATCH[3]})) NN=$((10#${BASH_REMATCH[4]}))
+            BUNDLE_VERSION="$YY.$MM.$((DD * 100 + NN))"
+            VERSION_CODE=$((YY * 1000000 + MM * 10000 + DD * 100 + NN))
+          else
+            BUNDLE_VERSION="0.0.0"
+            VERSION_CODE=1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "bundle_version=$BUNDLE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the signing key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret: the APK stays unsigned." >&2
+            echo "path=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/antre-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          echo "path=$keystore" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK and AAB
+        working-directory: apps/tauri
+        env:
+          CI: "true"
+          BUNDLE_VERSION: ${{ steps.version.outputs.bundle_version }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          ANTRE_ANDROID_KEYSTORE: ${{ steps.key.outputs.path }}
+          ANTRE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANTRE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANTRE_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        # The runner image ships the Android SDK and NDK.
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npm ci --no-fund --no-audit
+          npm run tauri -- android build --ci --apk --aab \
+            --target aarch64 --target armv7 --target x86_64 \
+            --config "{\"version\":\"${BUNDLE_VERSION}\",\"bundle\":{\"android\":{\"versionCode\":${VERSION_CODE}}}}"
+
+      - name: Name the packages
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          shopt -s nullglob
+          outputs="apps/tauri/gen/android/app/build/outputs"
+          prefix="antre-mobile-${VERSION}-android"
+          apks=("$outputs"/apk/universal/release/*.apk)
+          aabs=("$outputs"/bundle/universalRelease/*.aab)
+          if [[ ${#apks[@]} -ne 1 || ${#aabs[@]} -ne 1 ]]; then
+            echo "expected one APK and one AAB, got: ${apks[*]:-none} ${aabs[*]:-none}" >&2
+            exit 1
+          fi
+          mkdir -p out
+          suffix=""
+          [[ "${apks[0]}" == *-unsigned.apk ]] && suffix="-unsigned"
+          cp "${apks[0]}" "out/$prefix$suffix.apk"
+          cp "${aabs[0]}" "out/$prefix.aab"
+          ls -la out
+
+      - name: Sign with Sigstore and generate checksums
+        if: ${{ inputs.sign }}
+        uses: $/.github/actions/sign-artifacts
+        with:
+          working-directory: out
+          files: antre-mobile-*
+
+      - name: Upload packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: antre-mobile-android
+          path: out/*
+          if-no-files-found: error

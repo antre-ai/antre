@@ -21,8 +21,22 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Release signing key, given by CI (docs/src/mobile-app.md). Without it the
+// release APK is built unsigned.
+val releaseKeystore = System.getenv("ANTRE_ANDROID_KEYSTORE")?.takeIf { it.isNotEmpty() }
+
 android {
     compileSdk = 37
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("ANTRE_ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANTRE_ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANTRE_ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     namespace = "ai.antre.mobile"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -46,6 +60,9 @@ android {
             }
         }
         getByName("release") {
+            if (releaseKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                enable = true
             }

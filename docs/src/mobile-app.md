@@ -187,6 +187,40 @@ Pairing, the server page and the back button work as on iOS. Still missing:
 - UnifiedPush, for phones without Google Play services;
 - a Keystore copy of the session (the web view store is the only copy).
 
+### Release builds
+
+Each release attaches `antre-mobile-<version>-android.apk`, to install
+directly, and the `.aab` that stores take, built by the `Android release`
+workflow for arm64, armv7 and x86_64. The version `YYYYMMDD.NN` becomes the
+version name `YY.MM.(DD*100+NN)` and the version code `YYMMDDNN`.
+
+The APK is signed with the project's release key when the repository has
+these Actions secrets, and named `-unsigned.apk` otherwise (Android refuses
+to install it):
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | the keystore, `base64 -i antre-release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | the key's alias |
+| `ANDROID_KEY_PASSWORD` | the key's password |
+
+Create the key once and keep a copy outside GitHub: every update must be
+signed with the same key, or phones refuse it.
+
+```bash
+keytool -genkeypair -keystore antre-release.jks -alias antre \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Locally, the same build reads `ANTRE_ANDROID_KEYSTORE` (the keystore's path),
+`ANTRE_ANDROID_KEYSTORE_PASSWORD`, `ANTRE_ANDROID_KEY_ALIAS` and
+`ANTRE_ANDROID_KEY_PASSWORD`:
+
+```bash
+npm run tauri -- android build --apk --aab --target aarch64
+```
+
 ### Push on Android (FCM)
 
 FCM needs a Firebase project, created once by whoever publishes the app:
