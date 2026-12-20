@@ -704,7 +704,8 @@ test.describe("WebSocket connection lifecycle", () => {
 		await expect(mapLink).toHaveCount(1);
 		await expect(mapLink).toHaveText("Tartine Bakery");
 		await expect(card.getByText("⭐4.7 - Open till 4PM", { exact: true })).toBeVisible();
-		await expect(mapLink).toHaveAttribute("title", "Open “Tartine Bakery ⭐4.7 - Open till 4PM” in maps");
+		await mapLink.hover();
+		await expect(page.getByRole("tooltip")).toHaveText("Open “Tartine Bakery ⭐4.7 - Open till 4PM” in maps");
 		await expect(card.locator('a:has-text("Tartine Bakery")')).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
@@ -775,8 +776,10 @@ test.describe("WebSocket connection lifecycle", () => {
 		await expect(card.locator("img.map-service-icon")).toHaveCount(0);
 		await expect(card.locator('a:has-text("Sears Fine Food")')).toHaveCount(1);
 		await expect(card.locator('a:has-text("Surisan")')).toHaveCount(1);
-		await expect(card.locator('a[title="Open “Sears Fine Food” in maps"]')).toHaveCount(1);
-		await expect(card.locator('a[title="Open “Surisan” in maps"]')).toHaveCount(1);
+		for (const place of ["Sears Fine Food", "Surisan"]) {
+			await card.getByRole("link", { name: place, exact: true }).hover();
+			await expect(page.getByRole("tooltip")).toHaveText(`Open “${place}” in maps`);
+		}
 		expect(pageErrors).toEqual([]);
 	});
 

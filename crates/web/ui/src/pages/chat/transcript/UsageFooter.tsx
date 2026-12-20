@@ -2,6 +2,7 @@
 
 import type { ComponentChildren } from "preact";
 import { Icon } from "../../../components/ui/Icon";
+import { tipAttributes } from "../../../components/ui/Tooltip";
 import { formatAssistantTokenUsage, formatTokenSpeed } from "../../../helpers";
 import { t } from "../../../i18n";
 import { voiceProviderText } from "../../../message-voice";
@@ -43,7 +44,7 @@ export function UsageFooter({ usage, replyMedium, createdAt, ttsProvider, interr
 	}
 	if (usage?.model) {
 		facts.push(
-			<span key="model" title={usage.model}>
+			<span key="model" {...tipAttributes(usage.model, modelName(usage))}>
 				{modelName(usage)}
 			</span>,
 		);

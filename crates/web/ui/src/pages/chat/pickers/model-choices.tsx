@@ -6,6 +6,7 @@ import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import type { ComboboxOption, OptionGroup } from "../../../components/ui/Combobox";
 import { Icon } from "../../../components/ui/Icon";
+import { tipAttributes } from "../../../components/ui/Tooltip";
 import { formatDate } from "../../../format";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
@@ -79,7 +80,7 @@ function ModelBadges({ model }: { model: ModelInfo }): VNode {
 				</Badge>
 			) : null}
 			{context ? (
-				<span className="text-xs tabular-nums text-ink-muted" title={context.title}>
+				<span className="text-xs tabular-nums text-ink-muted" {...tipAttributes(context.title, context.text)}>
 					{context.text}
 				</span>
 			) : null}
@@ -94,7 +95,7 @@ interface MarkProps {
 
 function Mark({ icon, label }: MarkProps): VNode {
 	return (
-		<span className="flex text-ink-muted" role="img" aria-label={label} title={label}>
+		<span className="flex text-ink-muted" role="img" aria-label={label} {...tipAttributes(label, label)}>
 			<Icon name={icon} size="sm" />
 		</span>
 	);

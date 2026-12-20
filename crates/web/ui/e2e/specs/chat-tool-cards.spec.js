@@ -146,6 +146,48 @@ test.describe("Tool call cards", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("what a row cuts is whole in a tooltip of the app, never in the box of the browser", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const tip = page.getByRole("tooltip");
+		const long = `npx playwright test ${"chat-abort chat-edit ".repeat(12)}--workers 1`;
+		await toolCall(page, {
+			runId: "run-tip",
+			id: "long",
+			name: "exec",
+			args: { command: long },
+			result: { exit_code: 0 },
+		});
+		await chatEvent(page, { state: "user_message", text: "next" });
+		const described = { command: "ls -la", description: "List the files" };
+		await toolCall(page, { runId: "run-tip", id: "said", name: "exec", args: described, result: { exit_code: 0 } });
+		const origin = {
+			kind: "background_task",
+			taskId: "sh-1",
+			command: long,
+			status: "exited",
+			exitCode: 0,
+			durationMs: 3000,
+			tail: "",
+		};
+		await chatEvent(page, { state: "user_message", text: "done", origin });
+
+		await page
+			.locator("#tool-run-tip-long")
+			.getByText(/^npx playwright/)
+			.first()
+			.hover();
+		await expect(tip).toHaveText(/--workers 1$/);
+		await page.locator("#tool-run-tip-said").getByText("List the files", { exact: true }).hover();
+		await expect(tip).toHaveText("ls -la");
+		await page
+			.getByTestId("bg-task-card")
+			.getByText(/^npx playwright/)
+			.hover();
+		await expect(tip).toHaveText(/--workers 1$/);
+		await expect(page.locator("#messages, #chatComposer").locator("[title]:not(iframe)")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a running card shows elapsed time and a failed card shows its error on expand", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await toolCall(page, { runId: "run-time", id: "x1", name: "exec", args: { command: "sleep 2" } });

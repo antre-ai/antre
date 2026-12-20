@@ -11,6 +11,7 @@ import { Button } from "../../../../components/ui/Button";
 import { Actions, Card } from "../../../../components/ui/Card";
 import { Disclosure } from "../../../../components/ui/Disclosure";
 import { MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
+import { tipAttributes } from "../../../../components/ui/Tooltip";
 import { sendRpc } from "../../../../helpers";
 import { useTranslation } from "../../../../i18n";
 import { withReason } from "../../../../refusal";
@@ -50,7 +51,7 @@ export function ChapterDivider({ item }: { item: ToolItem }): VNode {
 	const title = field(item, "title");
 	const summary = field(item, "summary");
 	return (
-		<h3 className="chapter-divider" id={chapterAnchorId(item)} title={summary || undefined}>
+		<h3 className="chapter-divider" id={chapterAnchorId(item)} {...tipAttributes(summary, title)}>
 			<span>{title}</span>
 		</h3>
 	);

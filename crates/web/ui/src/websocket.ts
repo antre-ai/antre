@@ -2,7 +2,6 @@
 
 import { h, render } from "preact";
 import { chatAddMsg } from "./chat-ui";
-import { StatusDot } from "./components/ui/Badge";
 import { eventListeners } from "./events";
 import { formatTime } from "./format";
 import { sendRpc } from "./helpers";
@@ -24,6 +23,7 @@ import { type ConnectOptions, connectWs, forceReconnect, subscribeEvents } from 
 
 // ── Handler imports from ws/ sub-modules ─────────────────────
 
+import { ConnectionDot } from "./ws/ConnectionDot";
 import { handleChatEvent } from "./ws/chat-handlers";
 import {
 	handleBrowserImagePull,
@@ -209,9 +209,10 @@ function setStatus(state: "" | "connecting" | "connected", key: string): void {
 	const live = state === "connected";
 	if (dot) {
 		dot.className = `app-status-dot ${state}`;
-		render(h(StatusDot, { tone: live ? "ok" : "warn" }), dot);
-		dot.title = t(key);
-		dot.dataset.i18nTitle = key;
+		render(h(ConnectionDot, { live }), dot);
+		// The page comes with the words of the state it starts in.
+		dot.removeAttribute("title");
+		delete dot.dataset.i18nTitle;
 	}
 	if (sText) {
 		// The dot is enough when all is well.

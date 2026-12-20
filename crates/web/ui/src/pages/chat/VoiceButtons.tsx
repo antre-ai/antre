@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { StatusDot } from "../../components/ui/Badge";
 import { IconButton } from "../../components/ui/IconButton";
+import { tipAttributes } from "../../components/ui/Tooltip";
 import { formatDuration } from "../../format";
 import { useTranslation } from "../../i18n";
 import { connected } from "../../signals";
@@ -78,7 +79,7 @@ export function Dictation(): VNode | null {
 	const note = voiceNoteState.value;
 	if (!note) return null;
 	return (
-		<div className="dictation" title={voiceNoteBusy() ? t("voiceNote.escHint") : undefined}>
+		<div className="dictation" {...tipAttributes(voiceNoteBusy() ? t("voiceNote.escHint") : undefined)}>
 			{note.phase === "recording" ? <RecordingTime /> : null}
 			<VoiceNoteBar />
 		</div>

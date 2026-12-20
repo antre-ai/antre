@@ -91,7 +91,8 @@ test.describe("model picker catalog details", () => {
 
 		const mini = items.filter({ hasText: "GPT-5 Mini" });
 		await expect(mini.getByText("400K", { exact: true })).toBeVisible();
-		await expect(mini.getByTitle("Retires on Dec 11, 2026", { exact: true })).toHaveText("Deprecated");
+		await mini.getByText("Deprecated", { exact: true }).hover();
+		await expect(page.getByRole("tooltip")).toHaveText("Retires on Dec 11, 2026");
 
 		// A name equal to the wire id is not repeated on a second line.
 		const plain = items.filter({ hasText: "plain" });

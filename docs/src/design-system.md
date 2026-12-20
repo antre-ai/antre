@@ -262,11 +262,14 @@ showToast(t("keys.deleted"), "success", { action: { label: t("keys.undo"), onCli
 ### Tooltips
 
 The library draws its tooltips itself (`TooltipHost`): the `label` of an icon
-button, the `title` of a button, a chip or an entry, a `disabledReason`, a text that
-is cut. They show on hover, on keyboard focus, and after a tap on a blocked control.
+button, the `title` of a button, a chip, a badge, an external link or an entry, a
+`disabledReason`, a text that is cut. They show on hover, on keyboard focus, and after a tap on a blocked control.
 
 - Do not set the native `title` on an element of a page: put `tipAttributes(text,
   name)` (`Tooltip.tsx`) on it, or the browser shows its own box, sometimes over ours.
+  Where Preact does not draw the element, call `applyTip(element, text, name)`.
+- On a text that an ellipsis may cut, put `cutTipAttributes(text)` on the box that cuts
+  it: the tooltip shows the whole text only while something is hidden.
 - In a test, a tooltip is the description of its control
   (`toHaveAccessibleDescription`) when it says more than its name, and is read in
   `getByRole("tooltip")` after a hover.

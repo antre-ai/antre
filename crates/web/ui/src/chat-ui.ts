@@ -2,6 +2,7 @@
 
 import { render } from "preact";
 import { type Rendered, renderInto } from "./components/ui/render";
+import { applyTip } from "./components/ui/Tooltip";
 import { formatCompact } from "./format";
 import { parseErrorMessage } from "./helpers";
 import { t } from "./i18n";
@@ -243,6 +244,13 @@ function meterNote(text: string): HTMLElement {
 	return note;
 }
 
+function meterTip(used: number, knownWindow: boolean): string | undefined {
+	if (used <= 0) return undefined;
+	return knownWindow
+		? t("chat:contextMeter.title", { used: formatCompact(used), window: formatCompact(S.sessionContextWindow) })
+		: t("chat:contextMeter.titleUnknown", { used: formatCompact(used) });
+}
+
 export function updateTokenBar(): void {
 	const bar = S.$("tokenBar");
 	if (!bar) return;
@@ -262,12 +270,7 @@ export function updateTokenBar(): void {
 	}
 	bar.classList.toggle("an-meter--warn", pct >= METER_WARN_PCT && pct < METER_FULL_PCT);
 	bar.classList.toggle("an-meter--full", pct >= METER_FULL_PCT);
-	bar.title =
-		total > 0
-			? knownWindow
-				? t("chat:contextMeter.title", { used: formatCompact(total), window: formatCompact(S.sessionContextWindow) })
-				: t("chat:contextMeter.titleUnknown", { used: formatCompact(total) })
-			: "";
+	applyTip(bar, meterTip(total, knownWindow));
 	if (!S.sessionToolsEnabled) parts.push(meterNote(t("chat:contextMeter.toolsDisabled")));
 	if (S.commandModeEnabled) parts.push(meterNote(t("chat:contextMeter.shellMode")));
 	bar.replaceChildren(...parts);

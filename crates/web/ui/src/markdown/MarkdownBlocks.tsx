@@ -12,6 +12,7 @@ import type { ComponentChildren, ComponentType } from "preact";
 import { createContext } from "preact";
 import { memo } from "preact/compat";
 import { useContext, useMemo, useRef } from "preact/hooks";
+import { tipAttributes } from "../components/ui/Tooltip";
 import { safeHref, safeImageSrc } from "./links";
 import type { Align, Block, Inline, ListBlock, TableBlock } from "./model";
 import { MathView } from "./RichNodes";
@@ -40,7 +41,7 @@ export interface MarkdownPartsValue {
 }
 
 export function WebImage({ src, alt, title }: ImageProps) {
-	return <img src={src} alt={alt} title={title} loading="lazy" />;
+	return <img src={src} alt={alt} {...tipAttributes(title, alt)} loading="lazy" />;
 }
 
 /** For a text of somebody else: loading an image would tell its site who reads the page. */
@@ -122,7 +123,7 @@ function renderInline(node: Inline, key: number, open: boolean): ComponentChildr
 			const href = safeHref(node.href);
 			const content = <InlineView nodes={node.children} open={open} />;
 			return href ? (
-				<a key={key} href={href} title={node.title ?? undefined} target="_blank" rel="noopener noreferrer">
+				<a key={key} href={href} {...tipAttributes(node.title ?? undefined)} target="_blank" rel="noopener noreferrer">
 					<InLink.Provider value={true}>{content}</InLink.Provider>
 				</a>
 			) : (

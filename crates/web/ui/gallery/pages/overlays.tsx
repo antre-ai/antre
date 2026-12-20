@@ -1,9 +1,11 @@
 import type { VNode } from "preact";
 import { useRef, useState } from "preact/hooks";
+import { Badge } from "../../src/components/ui/Badge";
 import { Button } from "../../src/components/ui/Button";
 import { ChoiceCards } from "../../src/components/ui/ChoiceCards";
 import { ComboboxField } from "../../src/components/ui/Combobox";
 import { ConfirmDialog, Dialog } from "../../src/components/ui/Dialog";
+import { ExternalLink } from "../../src/components/ui/ExternalLink";
 import { IconButton } from "../../src/components/ui/IconButton";
 import { InlineEdit } from "../../src/components/ui/InlineEdit";
 import { TextField } from "../../src/components/ui/Input";
@@ -13,9 +15,12 @@ import { FormMessage } from "../../src/components/ui/Notice";
 import { OptionList } from "../../src/components/ui/OptionList";
 import { TextAreaField } from "../../src/components/ui/Textarea";
 import { Toast, ToastRegion } from "../../src/components/ui/Toast";
+import { cutTipAttributes } from "../../src/components/ui/Tooltip";
 import { Section, Show } from "../show";
 
 const noop = (): void => undefined;
+const LONG_COMMAND =
+	"docker run --rm --volume /srv/backups:/backups --env MODE=full antre/backup:latest --network none";
 type Opened = "form" | "long" | "choices" | "palette" | "confirm" | "danger" | "busy" | null;
 
 const menu = (): MenuSpec => ({
@@ -186,6 +191,26 @@ export function OverlaysPage(): VNode {
 				<Show title="On hover and on keyboard focus">
 					<IconButton icon="refresh" label="Refresh" size="md" />
 					<Button disabledReason="Connect a provider first">Start</Button>
+				</Show>
+				<Show title="On a text that is cut, and only then" as="stack">
+					<div data-testid="cut-texts" className="max-w-xs">
+						{["Short enough", "Read every change of the branch, then say in one page what it does"].map((text) => (
+							<div key={text} className="truncate" {...cutTipAttributes(text)}>
+								{text}
+							</div>
+						))}
+						<div className="line-clamp-2" {...cutTipAttributes(LONG_COMMAND)}>
+							{LONG_COMMAND}
+						</div>
+					</div>
+				</Show>
+				<Show title="On a badge and a link, when it says more than their text">
+					<Badge tone="warn" title="Retires on Dec 11, 2026">
+						Deprecated
+					</Badge>
+					<ExternalLink href="https://example.com/map" title="Open “Tartine Bakery” in maps">
+						Tartine Bakery
+					</ExternalLink>
 				</Show>
 			</Section>
 			<Section name="ToastRegion">

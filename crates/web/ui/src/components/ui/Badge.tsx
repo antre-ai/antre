@@ -1,6 +1,7 @@
 import type { ComponentChildren, ComponentProps, VNode } from "preact";
 import { classNames } from "./class-names";
 import { Icon, type IconName } from "./Icon";
+import { plainText } from "./plain-text";
 import { tipAttributes } from "./Tooltip";
 
 /** `agent` is the lantern gold: only for an agent that is present and working. */
@@ -25,15 +26,28 @@ export interface BadgeProps extends Omit<ComponentProps<"span">, "class" | "clas
 	icon?: IconName;
 	/** A dot before the text; `live` pulses, for a running agent. */
 	dot?: boolean | "live";
+	/** Tooltip that says more than the text. */
+	title?: string;
 	/** Placement only. */
 	className?: string;
 }
 
 /** One or two words of status beside a name. Never a button: that is a `Chip`. */
-export function Badge({ tone = "neutral", size, outline, icon, dot, className, children, ...rest }: BadgeProps): VNode {
+export function Badge({
+	tone = "neutral",
+	size,
+	outline,
+	icon,
+	dot,
+	title,
+	className,
+	children,
+	...rest
+}: BadgeProps): VNode {
 	return (
 		<span
 			{...rest}
+			{...tipAttributes(title, plainText(children))}
 			className={classNames(
 				"an-badge",
 				TONE_CLASS[tone] && `an-badge--${TONE_CLASS[tone]}`,

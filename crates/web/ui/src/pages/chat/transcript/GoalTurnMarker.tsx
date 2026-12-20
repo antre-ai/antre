@@ -7,6 +7,7 @@
 import { useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
 import { CodeBlock } from "../../../components/ui/CodeBlock";
+import { cutTipAttributes } from "../../../components/ui/Tooltip";
 import { useTranslation } from "../../../i18n";
 import type { GoalTurnNotice } from "../goal";
 import type { UserItem } from "./model";
@@ -53,7 +54,7 @@ export function GoalTurnMarker({ notice, item }: GoalTurnMarkerProps) {
 					</span>
 					<span className="goal-turn-count">{turn}</span>
 					{summary ? (
-						<span className="goal-turn-summary" title={summary}>
+						<span className="goal-turn-summary" {...cutTipAttributes(summary)}>
 							{summary}
 						</span>
 					) : null}

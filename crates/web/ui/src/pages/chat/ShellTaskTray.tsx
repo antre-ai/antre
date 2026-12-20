@@ -11,6 +11,7 @@ import { Dialog } from "../../components/ui/Dialog";
 import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
+import { cutTipAttributes } from "../../components/ui/Tooltip";
 import { useTranslation } from "../../i18n";
 import { reasonOf, withReason } from "../../refusal";
 import { sessionStore } from "../../stores/session-store";
@@ -164,7 +165,7 @@ function TaskRow({ task, onOpen }: { task: ShellTask; onOpen: (id: string) => vo
 			data-task-id={task.id}
 			data-status={task.status}
 			title={
-				<span className="an-mono line-clamp-2" title={task.command}>
+				<span className="an-mono line-clamp-2" {...cutTipAttributes(task.command)}>
 					{task.command}
 				</span>
 			}

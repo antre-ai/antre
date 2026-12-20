@@ -5,6 +5,7 @@ import { Button, ButtonLink } from "../../../../components/ui/Button";
 import { classNames } from "../../../../components/ui/class-names";
 import { Icon } from "../../../../components/ui/Icon";
 import { contextMenuTrigger } from "../../../../components/ui/Menu";
+import { cutTipAttributes, tipAttributes } from "../../../../components/ui/Tooltip";
 import { formatDuration } from "../../../../format";
 import { t } from "../../../../i18n";
 import { navigate } from "../../../../router";
@@ -104,7 +105,10 @@ function SkillHint({ name }: { name: string }) {
 function CallTitle({ view }: { view: ToolView }) {
 	if (view.label) {
 		return (
-			<span className="tool-card-label" title={view.target || view.label}>
+			<span
+				className="tool-card-label"
+				{...(view.target ? tipAttributes(view.target, view.label) : cutTipAttributes(view.label))}
+			>
 				{view.label}
 			</span>
 		);
@@ -113,7 +117,7 @@ function CallTitle({ view }: { view: ToolView }) {
 		<>
 			<span className={classNames("tool-card-verb", view.verbIsCode && "tool-card-verb--code")}>{view.verb}</span>
 			{view.target ? (
-				<span className="tool-card-target" title={view.target}>
+				<span className="tool-card-target" {...cutTipAttributes(view.target)}>
 					{view.target}
 				</span>
 			) : null}

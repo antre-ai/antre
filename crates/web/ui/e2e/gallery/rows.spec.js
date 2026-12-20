@@ -215,6 +215,29 @@ test("code is copied whole, and the keyboard stops only on what scrolls", async 
 	await expect(page.getByRole("group", { name: "install command" })).not.toHaveAttribute("tabindex");
 });
 
+test("a text that is cut is whole in its tooltip, and only then", async ({ page }) => {
+	await openGallery(page, "overlays");
+	const texts = page.getByTestId("cut-texts");
+	const tip = page.getByRole("tooltip");
+	await texts.getByText(/^Read every change/).hover();
+	await expect(tip).toHaveText(/ what it does$/);
+	await texts.getByText("Short enough", { exact: true }).hover();
+	await expect(tip).toBeHidden();
+	// Cut after its second line.
+	await texts.getByText(/^docker run/).hover();
+	await expect(tip).toHaveText(/ --network none$/);
+});
+
+test("a badge and a link say more in their tooltip", async ({ page }) => {
+	await openGallery(page, "overlays");
+	const badge = page.getByText("Deprecated", { exact: true }).locator("..");
+	await expect(badge).toHaveAccessibleDescription("Retires on Dec 11, 2026");
+	await badge.hover();
+	await expect(page.getByRole("tooltip")).toHaveText("Retires on Dec 11, 2026");
+	await page.getByRole("link", { name: "Tartine Bakery", exact: true }).hover();
+	await expect(page.getByRole("tooltip")).toHaveText("Open “Tartine Bakery” in maps");
+});
+
 test.describe("a label longer than its button", () => {
 	test("is whole in the tooltip, and only then", async ({ page }) => {
 		await openGallery(page, "actions");

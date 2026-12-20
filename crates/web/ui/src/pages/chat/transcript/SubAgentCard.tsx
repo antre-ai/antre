@@ -10,6 +10,7 @@ import { CodeBlock } from "../../../components/ui/CodeBlock";
 import { Disclosure } from "../../../components/ui/Disclosure";
 import { Notice } from "../../../components/ui/Notice";
 import { Prose } from "../../../components/ui/Prose";
+import { cutTipAttributes } from "../../../components/ui/Tooltip";
 import { formatDuration } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import type { SubAgentNotice } from "../delegation";
@@ -42,7 +43,7 @@ export function SubAgentCard({ notice, item }: SubAgentCardProps) {
 			data-outcome={outcome}
 			data-testid="sub-agent-card"
 		>
-			<div className="sub-agent-task" title={notice.task}>
+			<div className="sub-agent-task" {...cutTipAttributes(notice.task)}>
 				{notice.task}
 			</div>
 			<div className="sub-agent-meta">

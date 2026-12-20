@@ -4,6 +4,7 @@ import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { useFilePicker } from "../../components/ui/Files";
 import { IconButton } from "../../components/ui/IconButton";
+import { tipAttributes } from "../../components/ui/Tooltip";
 import { useTranslation } from "../../i18n";
 import { attachFiles, attachPastedFiles } from "../../media-drop";
 import { Attachments } from "./Attachments";
@@ -77,7 +78,7 @@ export function Composer({ onSend }: ComposerProps): VNode {
 					<span
 						id="chatCommandPrompt"
 						className="chat-command-prompt chat-command-prompt-hidden"
-						title={t("commandPromptSymbol")}
+						{...tipAttributes(t("commandPromptSymbol"))}
 						aria-hidden="true"
 					>
 						$

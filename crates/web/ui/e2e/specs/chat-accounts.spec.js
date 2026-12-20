@@ -238,9 +238,11 @@ test.describe("the account in the chat", () => {
 		reply("two", GLM, "zai-code", "Solo");
 		const footers = page.locator(".msg-model-footer");
 		await expect(footers).toHaveCount(2);
-		await expect(footers.nth(0).getByTitle(KIMI)).toBeVisible();
+		await footers.nth(0).locator("[data-tip]").hover();
+		await expect(page.getByRole("tooltip")).toHaveText(KIMI);
 		await expect(footers.nth(0)).toContainText("kimi-code · Work");
-		await expect(footers.nth(1).getByTitle(GLM)).toBeVisible();
+		await footers.nth(1).locator("[data-tip]").hover();
+		await expect(page.getByRole("tooltip")).toHaveText(GLM);
 		await expect(footers.nth(1)).not.toContainText("Solo");
 		expect(pageErrors).toEqual([]);
 	});

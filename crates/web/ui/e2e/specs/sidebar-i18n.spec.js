@@ -27,13 +27,15 @@ test("the connection dot names its state, in the language of the interface", asy
 	await navigateAndWait(page, "/chats/main");
 	await waitForWsConnected(page);
 	const dot = page.locator("#statusDot");
-	await expect(dot).toHaveAttribute("title", "Connected");
+	await expect(dot.getByRole("img", { name: "Connected", exact: true })).toBeVisible();
+	await dot.hover();
+	await expect(page.getByRole("tooltip")).toHaveText("Connected");
 	for (const [language, state, sidebar, collapse] of [
 		["fr", "Connecté", "Sessions", "Replier la barre latérale"],
 		["zh", "已连接", "会话", "收起侧边栏"],
 	]) {
 		await setLocale(page, language);
-		await expect(dot).toHaveAttribute("title", state);
+		await expect(dot.getByRole("img", { name: state, exact: true })).toBeVisible();
 		await expect(page.locator("#statusText")).toHaveText("");
 		await expect(page.getByRole("complementary", { name: sidebar, exact: true })).toBeVisible();
 		await expect(page.getByRole("button", { name: collapse, exact: true })).toBeVisible();

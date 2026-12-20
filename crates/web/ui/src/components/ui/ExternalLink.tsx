@@ -9,10 +9,14 @@ import {
 import { type LinkAttributes, newTabAttributes } from "./Button";
 import { classNames } from "./class-names";
 import { Icon } from "./Icon";
+import { plainText } from "./plain-text";
+import { tipAttributes } from "./Tooltip";
 
 export interface ExternalLinkProps
 	extends Omit<ComponentProps<"a">, "class" | "className" | "href" | "target" | "rel"> {
 	href: string;
+	/** Tooltip that says more than the text. */
+	title?: string;
 	/** Placement only. */
 	className?: string;
 }
@@ -39,9 +43,14 @@ function withArrow(children: ComponentChildren): ComponentChildren {
 }
 
 /** A link inside a text that leaves the app. It opens in a new tab, and its arrow says so. */
-export function ExternalLink({ className, children, ...rest }: ExternalLinkProps): VNode {
+export function ExternalLink({ title, className, children, ...rest }: ExternalLinkProps): VNode {
 	return (
-		<a {...newTabAttributes()} {...(rest as LinkAttributes)} className={classNames("an-link", className)}>
+		<a
+			{...tipAttributes(title, plainText(children))}
+			{...newTabAttributes()}
+			{...(rest as LinkAttributes)}
+			className={classNames("an-link", className)}
+		>
 			{withArrow(children)}
 		</a>
 	);

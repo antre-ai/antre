@@ -8,6 +8,7 @@ import { Dialog } from "../../components/ui/Dialog";
 import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
+import { cutTipAttributes } from "../../components/ui/Tooltip";
 import { useTranslation } from "../../i18n";
 import { reasonOf, withReason } from "../../refusal";
 import { connected } from "../../signals";
@@ -159,7 +160,7 @@ function TaskRow({ task, onOpen }: { task: DelegatedTask; onOpen: (id: string) =
 			data-task-id={task.task_id}
 			data-status={task.status}
 			title={
-				<span className="line-clamp-2" title={task.task}>
+				<span className="line-clamp-2" {...cutTipAttributes(task.task)}>
 					{task.task}
 				</span>
 			}

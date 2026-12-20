@@ -12,6 +12,7 @@ import { Actions, Card } from "../../../components/ui/Card";
 import { CodeBlock } from "../../../components/ui/CodeBlock";
 import { Disclosure } from "../../../components/ui/Disclosure";
 import { Notice } from "../../../components/ui/Notice";
+import { cutTipAttributes } from "../../../components/ui/Tooltip";
 import { formatDuration } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import { withReason } from "../../../refusal";
@@ -94,7 +95,7 @@ export function BackgroundTaskCard({ notice, itemId, historyIndex }: BackgroundT
 			data-outcome={outcome}
 			data-testid="bg-task-card"
 		>
-			<code className="task-command" title={notice.command}>
+			<code className="task-command" {...cutTipAttributes(notice.command)}>
 				{notice.command}
 			</code>
 			{notice.error ? (

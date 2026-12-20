@@ -5,6 +5,7 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
+import { cutTipAttributes } from "../../components/ui/Tooltip";
 import { useTranslation } from "../../i18n";
 import { withReason } from "../../refusal";
 import { sessionStore } from "../../stores/session-store";
@@ -61,11 +62,17 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 			data-queued-seq={entry.seq}
 			data-steering={entry.steering ? "true" : undefined}
 			data-wait-reason={entry.reason}
-			title={first && !entry.steering ? t("queue.reasonActiveRun") : undefined}
 		>
 			<Icon name="clock" className="queued-icon" />
-			<div className="queued-text an-grow">{entry.text}</div>
-			<Badge size="sm" tone={entry.steering ? "agent" : isStuck ? "warn" : "neutral"} className="queued-label">
+			<div className="queued-text an-grow" {...cutTipAttributes(entry.text)}>
+				{entry.text}
+			</div>
+			<Badge
+				size="sm"
+				tone={entry.steering ? "agent" : isStuck ? "warn" : "neutral"}
+				title={first ? t("queue.reasonActiveRun") : undefined}
+				className="queued-label"
+			>
 				{label}
 			</Badge>
 			<div className="queued-actions">

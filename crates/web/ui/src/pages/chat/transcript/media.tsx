@@ -8,6 +8,7 @@ import { Dialog } from "../../../components/ui/Dialog";
 import { ExternalLink } from "../../../components/ui/ExternalLink";
 import { Icon } from "../../../components/ui/Icon";
 import { IconLink } from "../../../components/ui/IconButton";
+import { cutTipAttributes, tipAttributes } from "../../../components/ui/Tooltip";
 import { isPhone } from "../../../components/ui/viewport";
 import { fileIcon } from "../../../file-icon";
 import { formatBytes } from "../../../format";
@@ -56,7 +57,7 @@ export function FileCard({ sessionKey, src, name, mimeType, sizeBytes }: FileCar
 				<Icon name={icon} />
 			</span>
 			<div className="document-info">
-				<span className="document-filename" title={name}>
+				<span className="document-filename" {...cutTipAttributes(name)}>
 					{name}
 				</span>
 				{sizeBytes ? <span className="document-size">{formatBytes(sizeBytes)}</span> : null}
@@ -106,7 +107,7 @@ export function Screenshot({ src, scale }: ScreenshotProps) {
 			<button
 				type="button"
 				className="screenshot-thumbnail"
-				title={t("media.fullSize")}
+				{...tipAttributes(t("media.fullSize"), t("media.screenshot"))}
 				aria-haspopup="dialog"
 				onClick={() => setOpen(true)}
 			>

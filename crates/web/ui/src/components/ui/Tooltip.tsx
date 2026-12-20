@@ -25,7 +25,16 @@ export function tipAttributes(tip: string | undefined, label?: string): TipAttri
 	return { "data-tip": tip, "aria-description": tip === label ? undefined : tip };
 }
 
-/** The whole text of a label, shown only while its box cuts it. Screen readers already have it whole. */
+/** `tipAttributes` for an element that Preact does not draw. */
+export function applyTip(element: HTMLElement, tip: string | undefined, label?: string): void {
+	const { title, "data-tip": text, "aria-description": description } = tipAttributes(tip, label);
+	for (const [name, value] of Object.entries({ title, "data-tip": text, "aria-description": description })) {
+		if (value) element.setAttribute(name, value);
+		else element.removeAttribute(name);
+	}
+}
+
+/** The whole text of a control or of a line, shown only while its box cuts it. Screen readers already have it whole. */
 export function cutTipAttributes(text: string | undefined): TipAttributes {
 	return hosted && text ? { "data-tip": text, "data-tip-cut": "" } : {};
 }
@@ -33,8 +42,8 @@ export function cutTipAttributes(text: string | undefined): TipAttributes {
 const LABELS = ".an-btn__label, .an-chip__label, .an-tab__label";
 
 function isCut(anchor: HTMLElement): boolean {
-	const label = anchor.querySelector(LABELS);
-	return !!label && label.scrollWidth > label.clientWidth;
+	const text = anchor.querySelector(LABELS) ?? anchor;
+	return text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight;
 }
 
 interface OpenTip {
