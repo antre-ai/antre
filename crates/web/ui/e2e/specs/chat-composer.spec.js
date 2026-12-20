@@ -149,8 +149,13 @@ test.describe("Chat composer", () => {
 
 		await strip.getByRole("button", { name: "Remove pasted.png", exact: true }).click();
 		await expect(strip.getByRole("img", { name: "pasted.png", exact: true })).toHaveCount(0);
-		await strip.getByRole("button", { name: "Remove notes.txt", exact: true }).click();
+		// The keyboard goes on from the message, not from the top of the page.
+		await composer(page).focus();
+		await page.keyboard.press("Shift+Tab");
+		await expect(strip.getByRole("button", { name: "Remove notes.txt", exact: true })).toBeFocused();
+		await page.keyboard.press("Enter");
 		await expect(strip).toBeHidden();
+		await expect(composer(page)).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 

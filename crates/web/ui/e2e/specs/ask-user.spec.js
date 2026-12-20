@@ -281,6 +281,94 @@ async function broadcastQuestion(page, question) {
 	await expectRpcOk(page, "system-event", { event: "questions.requested", payload: question });
 }
 
+/** Presses a button as the keyboard does: the focus is on it, and shows. */
+async function pressByKeyboard(page, button) {
+	await button.focus();
+	await page.keyboard.press("Shift+Tab");
+	await page.keyboard.press("Tab");
+	await expect(button).toBeFocused();
+	await page.keyboard.press("Enter");
+}
+
+test.describe("A question answered by the keyboard", () => {
+	test.beforeEach(async ({ page }) => {
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+		await recordAnswers(page);
+	});
+
+	const askFreely = async (page, id) => {
+		await broadcastQuestion(page, {
+			id,
+			sessionKey: "main",
+			expiresAtMs: Date.now() + 60_000,
+			kind: "ask",
+			question: "Which branch?",
+			options: ["main", "dev"],
+			allowFreeText: true,
+		});
+		return page.locator(`[data-question-id="${id}"]`);
+	};
+	const answers = (page) => page.evaluate(() => window.__answers.map(({ id, reply }) => ({ id, reply })));
+
+	test("the keyboard goes on from the message box, after a question and after a form", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const box = page.locator("#chatInput");
+		const choice = await askFreely(page, "ask-choice");
+		await pressByKeyboard(page, choice.getByRole("button", { name: "dev", exact: true }));
+		await expect(choice).toHaveCount(0);
+		await expect(box).toBeFocused();
+
+		const free = await askFreely(page, "ask-free");
+		await free.getByRole("textbox", { name: "Your answer", exact: true }).fill("a new one");
+		await page.keyboard.press("Enter");
+		await expect(free).toHaveCount(0);
+		await expect(box).toBeFocused();
+
+		await broadcastQuestion(page, {
+			id: "form",
+			sessionKey: "main",
+			expiresAtMs: Date.now() + 60_000,
+			kind: "elicitation",
+			server: "tickets",
+			message: "Details for the new ticket",
+			schema: { type: "object", properties: { title: { type: "string", title: "Title" } } },
+		});
+		const form = page.locator('[data-question-id="form"]');
+		await form.getByRole("textbox", { name: "Title" }).fill("Broken login");
+		await pressByKeyboard(page, form.getByRole("button", { name: "Send", exact: true }));
+		await expect(form).toHaveCount(0);
+		await expect(box).toBeFocused();
+		expect(await answers(page)).toEqual([
+			{ id: "ask-choice", reply: { type: "choice", index: 1 } },
+			{ id: "ask-free", reply: { type: "text", text: "a new one" } },
+			{ id: "form", reply: { type: "form", content: { title: "Broken login" } } },
+		]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Escape keeps a free answer that has been started", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const card = await askFreely(page, "ask-started");
+		const text = card.getByRole("textbox", { name: "Your answer", exact: true });
+		await text.fill("a new one");
+		await page.keyboard.press("Escape");
+		await card.getByRole("button", { name: "dev", exact: true }).focus();
+		await page.keyboard.press("Escape");
+		await card.getByRole("button", { name: "dev", exact: true }).blur();
+		await page.keyboard.press("Escape");
+		await expect(text).toHaveValue("a new one");
+		expect(await answers(page)).toEqual([]);
+
+		await text.fill("");
+		await page.keyboard.press("Escape");
+		await expect(card).toHaveCount(0);
+		expect(await answers(page)).toEqual([{ id: "ask-started", reply: { type: "cancel" } }]);
+		expect(pageErrors).toEqual([]);
+	});
+});
+
 test.describe("MCP elicitation forms in the web chat", () => {
 	test("simple fields render as a form and send typed content", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);

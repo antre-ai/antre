@@ -199,6 +199,24 @@ test.describe("Design canvas pane", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("an element taken off the message by the keyboard gives the focus to the message box", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await createDesign(page, "Pick then remove");
+		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Select", exact: true }).click();
+		await designFrame(page).getByText("Hello canvas", { exact: true }).click();
+		const chips = page.getByRole("list", { name: "Elements attached to your message", exact: true });
+		const remove = chips.getByRole("button", { name: /^Remove .*Hello canvas/ });
+		await remove.focus();
+		await page.keyboard.press("Shift+Tab");
+		await page.keyboard.press("Tab");
+		await expect(remove).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(chips).toBeHidden();
+		await expect(page.locator("#chatInput")).toBeFocused();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("comment pins are stored per version and sent to the agent together", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await createDesign(page, "Comments");
