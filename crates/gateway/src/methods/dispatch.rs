@@ -80,9 +80,13 @@ const READ_METHODS: &[&str] = &[
     "plan.get",
     "goal.get",
     "loop.get",
+    #[cfg(feature = "voice")]
     "tts.status",
+    #[cfg(feature = "voice")]
     "tts.providers",
+    #[cfg(feature = "voice")]
     "stt.status",
+    #[cfg(feature = "voice")]
     "stt.providers",
     "models.list",
     "models.resolve",
@@ -142,14 +146,23 @@ const READ_METHODS: &[&str] = &[
     "webhooks.delivery.payload",
     "webhooks.delivery.actions",
     "feedback.status",
+    #[cfg(feature = "canvas")]
     "canvas.config",
+    #[cfg(feature = "canvas")]
     "canvas.list",
+    #[cfg(feature = "canvas")]
     "canvas.get",
+    #[cfg(feature = "canvas")]
     "canvas.versions",
+    #[cfg(feature = "canvas")]
     "canvas.preview_url",
+    #[cfg(feature = "canvas")]
     "canvas.design_systems",
+    #[cfg(feature = "canvas")]
     "canvas.stage",
+    #[cfg(feature = "canvas")]
     "canvas.comments.list",
+    #[cfg(feature = "canvas")]
     "canvas.artifacts",
     "learning.status",
     "learning.pending.list",
@@ -185,12 +198,19 @@ const READ_METHODS: &[&str] = &[
     "mcp.status",
     "mcp.tools",
     "mcp.config.get",
+    #[cfg(feature = "voice")]
     "tts.generate_phrase",
+    #[cfg(feature = "voice")]
     "voice.config.get",
+    #[cfg(feature = "voice")]
     "voice.config.voxtral_requirements",
+    #[cfg(feature = "voice")]
     "voice.providers.all",
+    #[cfg(feature = "voice")]
     "voice.elevenlabs.catalog",
+    #[cfg(feature = "voice")]
     "voice.personas.list",
+    #[cfg(feature = "voice")]
     "voice.personas.get",
     "memory.status",
     "memory.config.get",
@@ -292,11 +312,17 @@ const WRITE_METHODS: &[&str] = &[
     "agents.preset.save",
     "modes.set_session",
     "checkpoints.restore",
+    #[cfg(feature = "voice")]
     "tts.enable",
+    #[cfg(feature = "voice")]
     "tts.disable",
+    #[cfg(feature = "voice")]
     "tts.convert",
+    #[cfg(feature = "voice")]
     "tts.setProvider",
+    #[cfg(feature = "voice")]
     "stt.transcribe",
+    #[cfg(feature = "voice")]
     "stt.setProvider",
     "nodes.set_session",
     "chat.send",
@@ -395,13 +421,21 @@ const WRITE_METHODS: &[&str] = &[
     "webhooks.test",
     // Writes a score against a trace: a mutation, not a read.
     "feedback.submit",
+    #[cfg(feature = "canvas")]
     "canvas.create",
+    #[cfg(feature = "canvas")]
     "canvas.revert",
+    #[cfg(feature = "canvas")]
     "canvas.rename",
+    #[cfg(feature = "canvas")]
     "canvas.publish",
+    #[cfg(feature = "canvas")]
     "canvas.unpublish",
+    #[cfg(feature = "canvas")]
     "canvas.comments.add",
+    #[cfg(feature = "canvas")]
     "canvas.comments.resolve",
+    #[cfg(feature = "canvas")]
     "canvas.comments.delete",
     // Learned changes write skills and memory, or start a model call.
     "learning.pending.approve",
@@ -415,17 +449,29 @@ const WRITE_METHODS: &[&str] = &[
     "instrumentation.test",
     "heartbeat.update",
     "heartbeat.run",
+    #[cfg(feature = "voice")]
     "voice.config.save_key",
+    #[cfg(feature = "voice")]
     "voice.config.save_settings",
+    #[cfg(feature = "voice")]
     "voice.config.remove_key",
+    #[cfg(feature = "voice")]
     "voice.provider.toggle",
+    #[cfg(feature = "voice")]
     "voice.override.session.set",
+    #[cfg(feature = "voice")]
     "voice.override.session.clear",
+    #[cfg(feature = "voice")]
     "voice.override.channel.set",
+    #[cfg(feature = "voice")]
     "voice.override.channel.clear",
+    #[cfg(feature = "voice")]
     "voice.personas.create",
+    #[cfg(feature = "voice")]
     "voice.personas.update",
+    #[cfg(feature = "voice")]
     "voice.personas.delete",
+    #[cfg(feature = "voice")]
     "voice.personas.set_active",
     "memory.config.update",
     "memory.compaction.update",
@@ -677,6 +723,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "canvas")]
     #[test]
     fn canvas_reads_and_writes_are_scoped() {
         for method in [
