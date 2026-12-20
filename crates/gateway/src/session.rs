@@ -874,6 +874,7 @@ mod code_states;
 mod display_tests;
 mod maintenance;
 pub(crate) mod proposals;
+pub mod row;
 mod service;
 mod share;
 pub(crate) mod summary;

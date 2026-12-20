@@ -4,7 +4,7 @@ fn default_channel_session_key(target: &antre_channels::ChannelReplyTarget) -> S
     target.default_session_key()
 }
 
-async fn is_current_channel_session(
+pub(super) async fn is_current_channel_session(
     metadata: &SqliteSessionMetadata,
     entry: &antre_sessions::metadata::SessionEntry,
 ) -> bool {
@@ -406,9 +406,6 @@ impl SessionService for LiveSessionService {
             } else {
                 self.resolve_agent_id_for_entry(&e, true).await
             };
-            // Check if this session is the active one for its channel binding.
-            let active_channel = is_current_channel_session(&self.metadata, &e).await;
-
             // Backfill preview for sessions that have messages but no preview yet.
             if e.preview.is_none()
                 && e.message_count > 0
@@ -421,48 +418,8 @@ impl SessionService for LiveSessionService {
                 }
             }
 
-            let preview = e
-                .preview
-                .as_deref()
-                .map(|p| truncate_preview(p, SESSION_PREVIEW_MAX_CHARS));
-            let account_removed_label = self.account_removed_label(&e).await;
-
-            entries.push(serde_json::json!({
-                "id": e.id,
-                "key": e.key,
-                "label": e.label,
-                "model": e.model,
-                "accountId": e.account_id,
-                "accountRemovedLabel": account_removed_label,
-                "createdAt": e.created_at,
-                "updatedAt": e.updated_at,
-                "messageCount": e.message_count,
-                "lastSeenMessageCount": e.last_seen_message_count,
-                "projectId": e.project_id,
-                "sandbox_enabled": e.sandbox_enabled,
-                "sandbox_image": e.sandbox_image,
-                "worktree_branch": e.worktree_branch,
-                "channelBinding": e.channel_binding,
-                "activeChannel": active_channel,
-                "parentSessionKey": e.parent_session_key,
-                "forkPoint": e.fork_point,
-                "mcpDisabled": e.mcp_disabled,
-                "autoApprove": e.auto_approve,
-                "permissionMode": e.permission_mode,
-                "preview": preview,
-                "archived": e.archived,
-                "agent_id": agent_id,
-                "agentId": agent_id,
-                "mode_id": e.mode_id,
-                "modeId": e.mode_id,
-                "node_id": e.node_id,
-                "external_agent_kind": e.external_agent_kind.map(|kind| kind.as_str()),
-                "externalAgentKind": e.external_agent_kind.map(|kind| kind.as_str()),
-                "externalAgentId": e.external_agent_id,
-                "externalSessionId": e.external_session_id,
-                "apiKeyId": e.api_key_id,
-                "version": e.version,
-            }));
+            e.agent_id = Some(agent_id);
+            entries.push(row::of(&self.metadata, self.providers.as_ref(), &e).await);
         }
         Ok(serde_json::json!(entries))
     }

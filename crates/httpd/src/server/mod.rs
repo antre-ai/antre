@@ -19,8 +19,6 @@ use {
 
 use antre_protocol::TICK_INTERVAL_MS;
 
-use antre_sessions::session_events::SessionEvent;
-
 #[cfg(feature = "ngrok")]
 use secrecy::ExposeSecret;
 
