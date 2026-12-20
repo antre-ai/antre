@@ -407,8 +407,6 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 interface OutgoingDraft {
 	text: string;
 	attachments: readonly PendingAttachment[];
-	/** Its text is in the composer no more. */
-	wasQueued?: boolean;
 }
 
 /**
@@ -435,13 +433,14 @@ function holdUntilUploaded(sessionKey: string, text: string, mode: QueueMode): v
 }
 
 /** A message did not leave: the next ones go back to the composer with it, for the user to send again. */
-function returnUnsent(sessionKey: string, failedText: string | undefined): void {
+function returnUnsent(sessionKey: string, failedText: string): void {
 	const unsent = takeUnsent(sessionKey);
-	if (unsent.length === 0 && failedText === undefined) return;
-	returnPendingAttachments(unsent.flatMap((entry) => entry.unsent?.attachments ?? []));
 	const isOpen = S.chatInput && S.activeSessionKey === sessionKey;
-	const draft = isOpen ? (S.chatInput as HTMLTextAreaElement).value : loadDraft(sessionKey);
-	const text = [failedText, draft.trim(), ...unsent.map((entry) => entry.text)].filter(Boolean).join("\n\n");
+	const draft = (isOpen ? (S.chatInput as HTMLTextAreaElement).value : loadDraft(sessionKey)).trim();
+	const stillThere = draft.startsWith(failedText);
+	if (unsent.length === 0 && stillThere) return;
+	returnPendingAttachments(unsent.flatMap((entry) => entry.unsent?.attachments ?? []));
+	const text = [stillThere ? "" : failedText, draft, ...unsent.map((entry) => entry.text)].filter(Boolean).join("\n\n");
 	if (isOpen) {
 		(S.chatInput as HTMLTextAreaElement).value = text;
 		chatAutoResize();
@@ -455,7 +454,7 @@ async function sendUnsent(sessionKey: string): Promise<void> {
 	if (!next?.unsent) return;
 	const { attachments, mode } = next.unsent;
 	returnPendingAttachments(attachments);
-	await sendMessage(commandPlace(sessionKey), { text: next.text, attachments, wasQueued: true }, mode);
+	await sendMessage(commandPlace(sessionKey), { text: next.text, attachments }, mode);
 }
 
 async function sendMessage(place: CommandPlace, draft: OutgoingDraft, mode: QueueMode): Promise<void> {
@@ -494,7 +493,7 @@ async function sendMessage(place: CommandPlace, draft: OutgoingDraft, mode: Queu
 	} finally {
 		sending.delete(sessionKey);
 		if (sent) void sendUnsent(sessionKey);
-		else returnUnsent(sessionKey, draft.wasQueued ? text : undefined);
+		else returnUnsent(sessionKey, text);
 	}
 }
 

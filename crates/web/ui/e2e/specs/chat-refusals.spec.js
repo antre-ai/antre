@@ -408,6 +408,7 @@ test.describe("What the server refuses in a session", () => {
 
 		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
 		await sandbox.click();
+		await inside.click();
 		await patch.answer(REFUSED);
 		await expect(failed).toBeVisible();
 		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
@@ -425,12 +426,14 @@ test.describe("What the server refuses in a session", () => {
 
 		// An answer that comes once another session is open is not about that one.
 		await sandbox.click();
+		await inside.click();
 		await page.evaluate(() => window.__antre_modules.sessions.switchSession("session:other"));
 		await waitForChatSessionReady(page);
 		await patch.answer({ sandbox_enabled: true });
 		expect(rpc.params("sessions.patch").at(-1).key).toBe("main");
 		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
 		await sandbox.click();
+		await inside.click();
 		await patch.answer({ sandbox_enabled: true });
 		await expect(sandbox).toHaveAccessibleName("Sandbox: Sandboxed");
 		expect(errors).toEqual([]);
@@ -698,6 +701,35 @@ test.describe("A message whose file goes up slowly", () => {
 			["main", "a second thought"],
 		]);
 		await expect(input).toHaveValue("");
+		expect(errors).toEqual([]);
+	});
+
+	test("makes the next message wait behind it, then both leave in order", async ({ page }) => {
+		const { errors, sent, finish } = await sendWithFile(page, "first");
+		await send(page, "second");
+		const waiting = page.getByRole("list", { name: "Messages waiting", exact: true });
+		await expect(waiting).toContainText("second");
+		await expect(waiting).toContainText("Waits for the files before it");
+		await expect(page.locator("#chatInput")).toHaveValue("");
+		expect(sent()).toEqual([]);
+
+		finish();
+		await expect.poll(sent).toEqual([
+			["main", "first"],
+			["main", "second"],
+		]);
+		await expect(waiting).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
+	test("gives back the next message too when the file cannot go up", async ({ page }) => {
+		const { errors, sent, fail } = await sendWithFile(page, "first");
+		await send(page, "second");
+		fail();
+		await expect(page.locator("#chatInput")).toHaveValue("first\n\nsecond");
+		await expect(page.getByRole("list", { name: "Messages waiting", exact: true })).toHaveCount(0);
+		await expect(files(page)).toContainText("notes.txt");
+		expect(sent()).toEqual([]);
 		expect(errors).toEqual([]);
 	});
 

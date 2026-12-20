@@ -29,6 +29,7 @@ messages while a reply runs.
 | Alt+Shift+↓ / ↑ | Chat page | Next / previous session, in sidebar order |
 | Alt+Shift+C | Chat page | Copy the last reply as Markdown |
 | Cmd/Ctrl+K | Anywhere | Command palette |
+| F8 | Chat page | Go to the last message shown by the app, such as the one with **Undo** |
 | Cmd/Ctrl+/ | Anywhere | List these shortcuts |
 | Cmd/Ctrl+Alt+0 | Chat page | Show or hide the side panes ([Side Panes](side-panes.md)) |
 | Cmd/Ctrl+Alt+1…8 | Chat page | Show or hide the Terminal, Files, Changes, Browser, Side questions, Emulators, Desktop or Canvas pane (Emulators and Desktop where they are available) |
@@ -57,6 +58,24 @@ its ✕ before sending. Images up to 5 MB go to the model inline; larger images 
 files are uploaded to the session as documents. Files over 20 MB are
 skipped.
 
+Files wait in the session where you added them, also while you look at another
+one. A command such as `/context` runs at once and leaves them for your next
+message. A message sent while the files of the one before it are still going up
+waits in the queue and leaves after it; if the upload fails, both texts and the
+files come back to the composer.
+
+## When a reply fails
+
+The error offers **Retry**, which sends your last message again (not when it had
+files). When the provider refused the key, **See the account** opens it in the
+settings. The time spent thinking and an interrupted reply are saved with the
+message, so both are still shown after a reload.
+
+## Context meter
+
+The ring beside the send button fills with the share of the context window in
+use. Click it for the same details as `/context`.
+
 ## Menus
 
 Right-click (or long-press on a phone, or use the **…** button) a session,
@@ -66,7 +85,7 @@ from the bottom of the screen.
 - **Sessions**: rename, pin, move to a project or a group, nest under
   another session or move back to the top level, fork, share, archive or
   unarchive, delete. A deleted session can be restored with
-  **Undo** for five seconds.
+  **Undo** for ten seconds.
 - **The chat title**: the same session actions plus a generated title, Markdown
   export, MCP tools on/off, and the debug and full-context views.
 - **Messages**: copy, edit, fork from here; on replies, regenerate.
