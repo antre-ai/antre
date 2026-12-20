@@ -47,6 +47,8 @@ export function SendButton({ onSend }: { onSend: () => void }): VNode {
 			size="md"
 			label={label}
 			className="composer-send"
+			// Larger than the buttons beside it: the main action of the page.
+			data-any-height
 			busy={running?.stopping}
 			disabled={!connected.value}
 			data-mode={running ? "stop" : "send"}

@@ -72,11 +72,9 @@
   .settings-group-label {
     padding: var(--space-4) var(--space-2) var(--space-1);
     font-family: var(--font-display);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 16px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     color: var(--ink-muted);
   }
 
@@ -100,7 +98,21 @@
   }
 
   @media (max-width: 767px) {
-    .settings-nav-item { min-height: var(--control-m); font-size: 15px; }
+    .settings-nav-item { font-size: 15px; }
+  }
+
+  .settings-nav-group { display: flex; flex: none; flex-direction: column; gap: 1px; }
+  .settings-nav-item__text { display: grid; flex: 1; min-width: 0; }
+  .settings-nav-item__hint { overflow: hidden; color: var(--ink-muted); font-family: var(--font-text); font-size: 12px; font-weight: 400; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+
+  @media (max-width: 767px) {
+    .settings-sidebar { background: var(--ground); }
+    .settings-sidebar-nav:first-child { padding-top: var(--space-4); }
+    .settings-nav-group { gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--corner-l); background: var(--raised); }
+    .settings-nav-item { gap: 14px; min-height: 56px; padding: var(--space-2) 14px; border-radius: 0; }
+    .settings-nav-item + .settings-nav-item { border-top: 1px solid var(--line); }
+    .settings-nav-item__name { color: var(--ink-strong); }
+    .settings-nav-item__hint { font-size: 13px; line-height: 18px; }
   }
 
   .settings-nav-item:hover { background: var(--raised-2); color: var(--ink-strong); }
@@ -108,8 +120,7 @@
 
   .settings-nav-item.active {
     color: var(--ink-strong);
-    background: var(--raised);
-    box-shadow: inset 0 0 0 1px var(--line);
+    background: var(--lake-wash);
   }
 
   .settings-content-wrap {
@@ -120,4 +131,12 @@
     overflow: hidden;
     background: var(--ground);
   }
+
+  .settings-panel { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+
+  /* As wide as the page under it, whose own name it takes the place of. */
+  .settings-category { flex: none; max-width: 1040px; padding: var(--space-8) var(--space-8) var(--space-2); }
+  .settings-category__name { margin-bottom: var(--space-3); color: var(--ink-strong); font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 28px; letter-spacing: -0.01em; }
+
+  .settings-about__name { color: var(--ink-strong); font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 26px; }
 }

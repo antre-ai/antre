@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors, openSettingsSection } = require("../helpers");
 const { mockRpcs } = require("../account-mocks");
 const { startMockMcpServer } = require("../start-mcp-server");
 
@@ -615,9 +615,9 @@ test.describe("MCP page", () => {
 
 		const comeBackWith = async (list) => {
 			servers = list;
-			await page.locator('[data-section="notifications"]').click();
+			await openSettingsSection(page, "notifications");
 			await expect(page).toHaveURL(/\/settings\/notifications$/);
-			await page.locator('[data-section="mcp"]').click();
+			await openSettingsSection(page, "mcp");
 		};
 		await comeBackWith([{ ...hubspot, url: "https://mcp.hubspot.com" }]);
 		await expect(configuredServer(page, "hubspot")).toBeVisible();

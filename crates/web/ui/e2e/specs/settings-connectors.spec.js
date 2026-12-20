@@ -216,7 +216,7 @@ test.describe("Settings > Connectors", () => {
 
 		await navigateAndWait(page, "/settings/connectors");
 		await expect(page).toHaveURL(/\/settings\/profile$/);
-		await expect(page.locator('.settings-nav-item[data-section="connectors"]')).toHaveCount(0);
+		await expect(page.locator('a[data-sections~="connectors"]')).toHaveCount(0);
 
 		await page.keyboard.press("Control+k");
 		await page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox").fill("caldav");

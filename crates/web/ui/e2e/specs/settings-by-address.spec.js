@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, waitForWsConnected, watchPageErrors, openSettingsSection } = require("../helpers");
 const { mockRpcs } = require("../account-mocks");
 
 const PENDING_CHANGES = {
@@ -63,6 +63,7 @@ const PAGES = [
 	{
 		path: "/settings/mcp",
 		answers: { "mcp.config.get": { request_timeout_secs: 77 } },
+		open: (page) => page.getByText("Advanced", { exact: true }).click(),
 		value: "77",
 		data: (page) => page.getByRole("spinbutton", { name: "Timeout (seconds)", exact: true }),
 	},
@@ -204,13 +205,14 @@ function setRpcTimeout(page, timeoutMs) {
 }
 
 test.describe("settings pages opened by their address", () => {
-	for (const { path, prepare, answers, data, value } of PAGES) {
+	for (const { path, prepare, answers, open, data, value } of PAGES) {
 		test(`${path} shows its data`, async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
 			await prepare?.(page);
 			await mockRpcs(page, answers, { connectAfterMs: 600 });
 			await navigateAndWait(page, path);
 			await waitForWsConnected(page);
+			await open?.(page);
 			await expect(data(page)).toBeVisible();
 			if (value) await expect(data(page)).toHaveValue(value);
 			expect(pageErrors).toEqual([]);
@@ -253,7 +255,7 @@ test.describe("settings pages opened by their address", () => {
 		};
 
 		await loseConnection();
-		await page.getByRole("link", { name: /^Learning/ }).click();
+		await openSettingsSection(page, "learning");
 		await backOnline(2);
 		await expect(page.getByText("memory/trains.md")).toBeVisible();
 		expect(rpc.params("learning.pending.list")).toHaveLength(1);

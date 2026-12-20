@@ -171,7 +171,7 @@ test.describe("Settings that cannot be read", () => {
 		const failure = page.getByRole("alert").filter({ hasText: "Could not load the shared folder settings" });
 		await expect(failure).toContainText(REASON);
 		await expect(failure).not.toBeInViewport();
-		await expect(page.getByRole("heading", { name: "Sandboxes", exact: true })).toBeInViewport({ ratio: 1 });
+		await expect(page.locator(".settings-panel .an-page-scroll")).toHaveJSProperty("scrollTop", 0);
 	});
 
 	test("a version without a tool says so, and does not offer to ask again", async ({ page }) => {

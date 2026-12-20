@@ -1,4 +1,5 @@
 import type { ComponentChildren, ComponentProps, Ref, VNode } from "preact";
+import { newTabAttributes } from "./Button";
 import { classNames } from "./class-names";
 import { useUniqueId } from "./hooks";
 import { Icon, type IconName } from "./Icon";
@@ -47,6 +48,8 @@ export interface ListRowProps
 	nameActions?: boolean | string;
 	/** Makes the whole row act; `actions` stay separate targets. */
 	onSelect?: () => void;
+	/** Opens this address in a new tab, in place of `onSelect`. */
+	href?: string;
 	/** For a row whose `onSelect` shows or hides its `children`: adds a chevron. */
 	expanded?: boolean;
 	/** For a row whose `onSelect` turns something on or off, such as what a pane shows. */
@@ -72,6 +75,7 @@ export function ListRow({
 	actions,
 	nameActions,
 	onSelect,
+	href,
 	expanded,
 	pressed,
 	selected,
@@ -96,6 +100,13 @@ export function ListRow({
 			>
 				{title}
 			</button>
+		);
+	}
+	if (href) {
+		heading = (
+			<a className="an-item__hit" href={href} {...newTabAttributes()}>
+				{title}
+			</a>
 		);
 	}
 	const text = trailing ? (
@@ -144,6 +155,7 @@ export function ListRow({
 				<>
 					{text}
 					{controls}
+					{href ? <Icon name="external" size="sm" className="an-item__chevron" /> : null}
 				</>
 			) : (
 				<>

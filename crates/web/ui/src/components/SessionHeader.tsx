@@ -25,6 +25,7 @@ import { classNames } from "./ui/class-names";
 import type { ComboboxOption } from "./ui/combobox-options";
 import { InlineEdit } from "./ui/InlineEdit";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
+import { isPhone } from "./ui/viewport";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -284,6 +285,15 @@ export function SessionHeader({
 		];
 	}
 
+	const node = currentNodeId ? nodeOptions.find((option) => option.nodeId === currentNodeId) : undefined;
+	const agentName = agentDisplayName(currentAgentId);
+	const where = currentNodeId
+		? sessionT("header.agentOnNode", {
+				agent: agentName,
+				node: nodeOptionLabel(node ?? { nodeId: currentNodeId }),
+			})
+		: agentName;
+
 	const menu = (): MenuSpec => {
 		const items: MenuItem[] = [];
 		if (canRename) {
@@ -317,6 +327,19 @@ export function SessionHeader({
 		}
 		const extra = extraMenuItems();
 		if (extra.length) items.push({ ...extra[0], separatorBefore: true }, ...extra.slice(1));
+		// A phone shows the agent under the name of the session.
+		if (canSwitchAgent && isPhone()) {
+			for (const agent of agentOptions) {
+				items.push({
+					id: `agent:${agent.id}`,
+					label: `${agent.emoji ? `${agent.emoji} ` : ""}${agent.name}`,
+					checked: agent.id === currentAgentId,
+					disabled: switchingAgent,
+					heading: agent === agentOptions[0] ? sessionT("header.sessionAgent") : undefined,
+					onSelect: () => onAgentChange(agent.id),
+				});
+			}
+		}
 		// A narrow toolbar has no room for the picker.
 		if (shouldShowNodePicker && !selectorsMount?.offsetWidth) {
 			for (const option of nodeSelectOptions) {
@@ -390,10 +413,15 @@ export function SessionHeader({
 									<MenuButton
 										variant="ghost"
 										className="min-w-0"
+										// Two lines on a phone.
+										data-any-height
 										label={t("chat:a11y.sessionActions", { name: fullName })}
 										getMenu={menu}
 									>
-										{fullName}
+										<span className="chat-toolbar__names">
+											<span>{fullName}</span>
+											<span className="chat-toolbar__where">{where}</span>
+										</span>
 									</MenuButton>
 								)}
 							</div>

@@ -1,47 +1,45 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, watchPageErrors } = require("../helpers");
 
-const entries = (page) => page.locator("a[data-section]");
+const entries = (page) => page.locator("a[data-sections]");
 
 test.describe("Search of the settings", () => {
 	test("Enter opens the entry that has the words in its name", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/profile");
 		const field = page.getByRole("searchbox", { name: "Find a setting", exact: true });
-		// Authentication is above it in the menu, and has the word "login".
+		// Authentication is above it in the settings, and has the word "login".
 		await field.fill("log");
-		await expect(entries(page).first()).toHaveText("Authentication");
+		await expect(entries(page).first()).toHaveText(/^Logs/);
+		await expect(entries(page).filter({ hasText: "Authentication" })).toBeVisible();
 		await field.press("Enter");
 		await expect(page).toHaveURL(/\/settings\/logs$/);
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("keeps only the groups that have an entry, says so when there is none, and comes back when cleared", async ({
+	test("lists the pages with where they are, says so when there is none, and comes back when cleared", async ({
 		page,
 	}) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/profile");
 		const menu = page.getByRole("navigation", { name: "Settings", exact: true });
 		const field = page.getByRole("searchbox", { name: "Find a setting", exact: true });
-		await expect(menu.getByText("General", { exact: true })).toBeVisible();
+		await expect(menu.getByText("The agent", { exact: true })).toBeVisible();
 		const all = await entries(page).count();
 
 		await field.fill("tmux");
 		await expect(menu.getByText("No setting matches", { exact: true })).toBeVisible();
 		await expect(entries(page)).toHaveCount(0);
-		await expect(menu.getByText("General", { exact: true })).toHaveCount(0);
+		await expect(menu.getByText("The agent", { exact: true })).toHaveCount(0);
 
 		await field.fill("stats");
-		await expect(entries(page)).toHaveText(["Monitoring"]);
-		await expect(menu.getByText("System", { exact: true })).toBeVisible();
-		for (const heading of ["General", "Security", "Integrations"]) {
-			await expect(menu.getByText(heading, { exact: true })).toHaveCount(0);
-		}
+		await expect(entries(page)).toHaveText(["MonitoringSystem"]);
+		await expect(menu.getByText("The agent", { exact: true })).toHaveCount(0);
 		await expect(menu.getByText("No setting matches", { exact: true })).toHaveCount(0);
 
 		await field.fill("");
 		await expect(entries(page)).toHaveCount(all);
-		await expect(menu.getByText("General", { exact: true })).toBeVisible();
+		await expect(menu.getByText("The agent", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -56,6 +54,9 @@ test.describe("Search of the settings", () => {
 			["mot de passe", "Authentification"],
 			["cle api", "Modèles et fournisseurs"],
 			["dark", "Apparence"],
+			// The category of several pages, and the former name of one.
+			["accès et sécurité", "Appareils"],
+			["canaux", "Messageries"],
 		]) {
 			await field.fill(query);
 			await expect(entries(page).filter({ hasText: name })).toBeVisible();

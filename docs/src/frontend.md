@@ -111,7 +111,10 @@ not override a library part. The rules at the end of some files, after the
 names of the tokens in these files, never a value.
 
 A new section of the settings is an entry of `pages/settings-sections.ts`, with an
-`icon` of the set (`IconName`).
+`icon` of the set (`IconName`), in the category of what one comes to change. A
+category with several sections shows them as tabs, and as a second list on a
+phone. One that has a single section takes its name, its address, and a line under
+it in `settings:nav.hints`.
 
 ### Antre design tokens
 

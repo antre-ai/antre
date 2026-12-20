@@ -289,6 +289,11 @@ input:is(.an-check:checked, .an-radio:checked)::after { transform: none; }
 .an-chip--mode { background: var(--state-warn-wash); border-color: var(--state-warn-wash); color: var(--state-warn); }
 .an-chip--mode > .an-i { color: inherit; }
 .an-chip--button { cursor: pointer; }
+/* A control of a toolbar has no box of its own: the background only shows under the pointer, or while its list is open. */
+.an-chip--button:where(:not([aria-pressed], .an-chip--mode, .an-chip--file)) { background: transparent; border-color: transparent; font-size: 13px; }
+.an-chip--plain { background: transparent; border-color: transparent; font-size: 13px; }
+.an-chip--todo, .an-chip--todo > .an-i { color: var(--lake); }
+.an-chip--button[aria-expanded="true"]:not(.an-chip--mode) { background: var(--raised-2); color: var(--ink-strong); }
 .an-chip--button.is-on { background: var(--lake-wash); border-color: var(--lake); color: var(--lake); }
 .an-chip--button.is-on > .an-i { color: inherit; }
 .an-chip--button:is(:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: not-allowed; }
@@ -394,6 +399,9 @@ input:is(.an-check:checked, .an-radio:checked)::after { transform: none; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Nothing else in its header: no empty line above the page. */
+[data-page-named] .an-page-head:not(:has(> .an-btn, > .an-actions, .an-page-sub)) { position: absolute; }
+[data-page-named] .an-page:has(> .an-page-head) { padding-top: var(--space-4); }
 .an-page-sub { max-width: 640px; margin: 4px 0 0; color: var(--ink-muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .an-h { margin: 0; font-family: var(--font-display); font-size: 16px; line-height: 22px; font-weight: 600; color: var(--ink-strong); overflow-wrap: anywhere; }
 .an-card { min-width: 0; border: 1px solid var(--line); border-radius: var(--corner-l); background: var(--raised); }

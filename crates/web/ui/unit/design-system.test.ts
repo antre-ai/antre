@@ -84,7 +84,7 @@ const EXCEPTIONS: Exception[] = [
 	{
 		file: "src/styles/composer.css",
 		rule: "restyles the library (an-btn)",
-		count: 1,
+		count: 2,
 		why: "the send button is the only round and filled icon button of the app",
 	},
 	{

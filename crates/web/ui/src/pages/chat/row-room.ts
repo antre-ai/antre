@@ -1,8 +1,8 @@
-// ── Room of the chat header ──────────────────────────────────
+// ── Room of the chat header and of the composer's bar ────────
 //
-// Names, languages, mods and open panes all change what fits in it, so the
-// header is measured: it gives up one text after the other until the rest
-// has its place.
+// Names, languages, mods and open panes all change what fits in a row, so it
+// is measured: it gives up one text after the other until the rest has its
+// place.
 
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -26,8 +26,8 @@ function wantedWidth(bar: HTMLElement): number {
 	return width;
 }
 
-/** How many of the `last` steps the header has to give up, from 0 when all of it fits. */
-export function useHeaderStep(box: RefObject<HTMLElement | null>, last: number): number {
+/** How many of the `last` steps the row has to give up, from 0 when all of it fits. */
+export function useRoomStep(box: RefObject<HTMLElement | null>, last: number): number {
 	const [step, setStep] = useState(0);
 	const shown = useRef(step);
 	shown.current = step;

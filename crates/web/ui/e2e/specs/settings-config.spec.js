@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, watchPageErrors, openSettingsSection } = require("../helpers");
 
 const FILE = 'editor = "the saved file"\n';
 
@@ -45,12 +45,6 @@ async function openMenuItem(page, name) {
 	await page.getByRole("menuitem", { name }).click();
 }
 
-/** The entries of the settings menu are buttons or links, depending on the menu. */
-async function openSection(page, name) {
-	const entry = page.getByRole("button", { name, exact: true });
-	await entry.or(page.getByRole("link", { name, exact: true })).click();
-}
-
 test.describe("Configuration editor", () => {
 	test("reloading the file asks before it drops what is typed", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
@@ -84,10 +78,10 @@ test.describe("Configuration editor", () => {
 		await expect(editor).toHaveValue(FILE);
 		await editor.fill("typed = true");
 
-		await openSection(page, "SSH");
+		await openSettingsSection(page, "ssh");
 		await expect(page.getByRole("heading", { name: "SSH", exact: true })).toBeVisible();
 		server.toml = "changed = elsewhere";
-		await openSection(page, "Configuration");
+		await openSettingsSection(page, "config");
 		await expect(editor).toHaveValue("typed = true");
 		await expect(page.getByText("The file changed while you were editing", { exact: true })).toBeVisible();
 
@@ -110,10 +104,10 @@ test.describe("Configuration editor", () => {
 			await expect(editor).toHaveValue(FILE);
 			await editor.fill("typed = true");
 
-			await openSection(page, "SSH");
+			await openSettingsSection(page, "ssh");
 			await expect(page.getByRole("heading", { name: "SSH", exact: true })).toBeVisible();
 			server.broken = broken;
-			await openSection(page, "Configuration");
+			await openSettingsSection(page, "config");
 			const failure = page.getByRole("alert");
 			await expect(failure).toContainText("Could not read the file");
 			await expect(editor).toHaveValue("typed = true");
@@ -121,8 +115,8 @@ test.describe("Configuration editor", () => {
 
 			await editor.press("End");
 			await editor.pressSequentially("!");
-			await openSection(page, "SSH");
-			await openSection(page, "Configuration");
+			await openSettingsSection(page, "ssh");
+			await openSettingsSection(page, "config");
 			await expect(editor).toHaveValue("typed = true!");
 
 			server.broken = null;

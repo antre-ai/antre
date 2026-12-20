@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, waitForWsConnected, watchPageErrors, openSettingsSection } = require("../helpers");
 
 const PERSISTENT = {
 	type: "ready",
@@ -151,9 +151,9 @@ test.describe("Terminal controls", () => {
 		await expect(page.getByRole("button", { name: "Open a tab", exact: true })).toBeDisabled();
 		await expect(page.getByText("Install tmux to keep your shells", { exact: true })).toBeHidden();
 
-		await page.getByRole("link", { name: "Logs", exact: true }).click();
+		await openSettingsSection(page, "logs");
 		await expect(page.getByRole("heading", { name: "Logs", exact: true })).toBeVisible();
-		await page.getByRole("link", { name: "Terminal", exact: true }).click();
+		await openSettingsSection(page, "terminal");
 		await expect(target).toHaveValue("");
 		await expect.poll(() => shell.addresses.length).toBeGreaterThan(2);
 		expect(shell.addresses.at(-1)).not.toContain("container=");

@@ -15,47 +15,34 @@ import { useTranslation } from "../../i18n";
 import { attachFiles } from "../../media-drop";
 import { toggleSessions } from "../../mobile";
 import { sessionProjectId } from "../../project-combo";
+import { startNewSession } from "../../sessions";
 import { ApprovalDock, ApprovalsBadge } from "./ApprovalDock";
 import { Composer } from "./Composer";
 import { ContextDialogs } from "./ContextDialogs";
 import { ChatWidthToggle } from "./chat-width";
 import { EditDialog } from "./EditDialog";
-import { useHeaderStep } from "./header-room";
-import { PermissionModePicker, permissionMenuItem, warnsOfMode } from "./PermissionModePicker";
 import { changesMenuItem } from "./panes/git/GitHeader";
 import { ProjectPicker, projectMenuItem } from "./pickers/ProjectPicker";
 import { SandboxChip, SandboxImagePicker, sandboxMenuItem } from "./pickers/SandboxControls";
 import { QueueTray } from "./QueueTray";
 import { QuestionDock } from "./questions/QuestionDock";
+import { useRoomStep } from "./row-room";
 import { SessionWork } from "./SessionWork";
 
 /**
  * What the header gives up without room, the less useful first: names go to the tooltip of their icon, `pull` keeps the
  * state of the branch without the number of its pull request, and `places` (where the session runs) goes to the menu of
- * the session, as do the last four, whole buttons. The name of the session and a request waiting elsewhere always stay.
+ * the session, as do the last three, whole buttons. The name of the session and a request waiting elsewhere always stay.
  */
-type HeaderPart =
-	| "image"
-	| "project"
-	| "runPlace"
-	| "branch"
-	| "mode"
-	| "places"
-	| "agent"
-	| "pull"
-	| "permissions"
-	| "sandbox"
-	| "changes";
+type HeaderPart = "image" | "project" | "runPlace" | "branch" | "places" | "agent" | "pull" | "sandbox" | "changes";
 const GIVEN_UP: HeaderPart[] = [
 	"image",
 	"project",
 	"runPlace",
 	"branch",
-	"mode",
 	"places",
 	"agent",
 	"pull",
-	"permissions",
 	"sandbox",
 	"changes",
 ];
@@ -71,9 +58,8 @@ interface ToolbarProps {
 function Toolbar({ menuItems }: ToolbarProps): VNode {
 	const { t } = useTranslation("chat");
 	const bar = useRef<HTMLDivElement>(null);
-	const givenUp = sessionProjectId.value ? GIVEN_UP_IN_A_PROJECT : GIVEN_UP;
-	const order = warnsOfMode() ? givenUp.filter((part) => part !== "permissions") : givenUp;
-	const step = useHeaderStep(bar, order.length);
+	const order = sessionProjectId.value ? GIVEN_UP_IN_A_PROJECT : GIVEN_UP;
+	const step = useRoomStep(bar, order.length);
 	const cuts = (part: HeaderPart): boolean => order.indexOf(part) < step;
 	const hasOneWidth = useNarrow(bar, ROOM_FOR_WIDTH_TOGGLE);
 	const [nameMount, setNameMount] = useState<HTMLElement | null>(null);
@@ -82,7 +68,6 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 		const noPlaces = cuts("places") || isPhone();
 		return [
 			cuts("changes") && changesMenuItem(),
-			cuts("permissions") && permissionMenuItem(),
 			noPlaces && projectMenuItem(),
 			cuts("sandbox") && sandboxMenuItem(),
 			...menuItems(),
@@ -104,9 +89,6 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 				/>
 			</div>
 			<div id="sessionNameMount" ref={setNameMount} />
-			<div id="permissionModeMount">
-				<PermissionModePicker iconOnly={cuts("mode")} />
-			</div>
 			<div className="chat-toolbar__space" />
 			<div className="chat-toolbar__project">
 				<ProjectPicker iconOnly={cuts("project")} />
@@ -122,6 +104,9 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			<div id="sessionHeaderToolbarMount" ref={setSelectorsMount} />
 			<ApprovalsBadge />
 			{hasOneWidth ? null : <ChatWidthToggle />}
+			<div className="chat-toolbar__new">
+				<IconButton icon="edit" label={t("sessions:list.newSession")} onClick={() => startNewSession()} />
+			</div>
 			<div id="panesToggleMount" />
 			<SessionHeader
 				nameMount={nameMount}

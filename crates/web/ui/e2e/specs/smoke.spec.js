@@ -67,7 +67,9 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);
 	await expect(page).toHaveURL(/\/settings$/);
 	await expect(page.locator(".settings-sidebar")).toBeVisible();
-	await page.getByRole("link", { name: "Memory", exact: true }).click();
+	const entry = (name) => page.getByRole("link", { name, exact: true });
+	await entry("Memory").click();
+	await entry("Memory").click();
 	await expect(page).toHaveURL(/\/settings\/memory$/);
 	await expect(page.locator(".settings-sidebar")).toHaveCount(0);
 	await expect(page.getByText("Memories in use", { exact: true })).toBeVisible();
@@ -77,16 +79,16 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await expect(page.getByText("Search by meaning", { exact: true })).toBeVisible();
 	await expect(page.getByText("Order of the results", { exact: true })).toBeVisible();
 	await expect(page.getByText("Remember past sessions", { exact: true })).toBeVisible();
+	await page.getByRole("button", { name: "Back to Memory", exact: true }).click();
 	await page.getByRole("button", { name: "Back to the list of settings", exact: true }).click();
-	var voiceNav = page.getByRole("link", { name: "Voice", exact: true });
-	await voiceNav.scrollIntoViewIfNeeded();
-	await voiceNav.click();
+	await entry("Voice and phone").click();
+	await entry("Voice").click();
 	await expect(page).toHaveURL(/\/settings\/voice$/);
 	await expect(page.locator(".settings-sidebar")).toHaveCount(0);
+	await page.getByRole("button", { name: "Back to Voice and phone", exact: true }).click();
 	await page.getByRole("button", { name: "Back to the list of settings", exact: true }).click();
-	var heartbeatNav = page.getByRole("link", { name: "Heartbeat", exact: true });
-	await heartbeatNav.scrollIntoViewIfNeeded();
-	await heartbeatNav.click();
+	await entry("Automation").click();
+	await entry("Heartbeat").click();
 	await expect(page).toHaveURL(/\/settings\/heartbeat$/);
 	await expect(
 		page.getByRole("heading", {

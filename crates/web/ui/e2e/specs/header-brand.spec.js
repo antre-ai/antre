@@ -179,14 +179,20 @@ test.describe("Header brand, session agent and tab title", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("on a phone the breadcrumb keeps the agent's avatar next to the title", async ({ page }) => {
+	test("on a phone the agent is under the title, and is changed in the menu of the session", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		const toolbar = page.locator(".chat-toolbar");
-		const agent = toolbar.getByRole("button", { name: /Change the agent$/ });
+		await expect(toolbar.getByRole("button", { name: /Change the agent$/ })).toHaveCount(0);
+		const title = toolbar.getByText(SESSION_TITLE, { exact: true });
+		await expect(title).toBeVisible();
+		await title.click();
+		await page.getByRole("menuitemradio", { name: AGENT_NAME, exact: true }).click();
+		const agent = toolbar.getByRole("button", { name: /^Session actions: / }).getByText(AGENT_NAME, { exact: true });
 		await expect(agent).toBeVisible();
-		expect((await agent.boundingBox()).width).toBeLessThan(60);
-		await expect(toolbar.getByText(SESSION_TITLE, { exact: true })).toBeVisible();
+		expect((await agent.boundingBox()).y).toBeGreaterThan((await title.boundingBox()).y);
+		await title.click();
+		await expect(page.getByRole("menuitemradio", { name: AGENT_NAME, exact: true })).toBeChecked();
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -15,8 +15,9 @@ import { confirmAction } from "../../confirm";
 import { onEvent } from "../../events";
 import { formatDate } from "../../format";
 import { t } from "../../i18n";
+import { isMobileApp } from "../../native-app";
 import * as push from "../../push";
-import { isNativeApp, isStandalone } from "../../pwa";
+import { isStandalone } from "../../pwa";
 import { reasonOf } from "../../refusal";
 import { showToast } from "../../ui";
 
@@ -249,7 +250,7 @@ export function NotificationsSection(): VNode {
 
 	function renderBody(): VNode | null {
 		if (isLoading) return <Loading block />;
-		if (isNativeApp()) {
+		if (isMobileApp()) {
 			return (
 				<Notice tone="neutral" title={t("settings:notifications.nativeApp")}>
 					{t("settings:notifications.nativeAppHint")}

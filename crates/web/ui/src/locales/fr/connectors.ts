@@ -45,7 +45,8 @@ export default {
 		accountNamed: "Compte {{name}}",
 		channelSource: "Canal",
 		channelSourceHelp: "La connexion utilise le canal tel quel : ses secrets restent avec lui et ne sont pas copiés.",
-		noChannelSources: "Connectez d’abord un canal Slack, Discord, Matrix ou Microsoft Teams dans Paramètres › Canaux.",
+		noChannelSources:
+			"Connectez d’abord un canal Slack, Discord, Matrix ou Microsoft Teams dans Paramètres › Messageries.",
 		channelSourceRequired: "Choisissez un canal.",
 		serverUrl: "URL du serveur",
 		serverHelp: "Elle commence par https://, sauf si vous autorisez HTTP dans les réglages réseau ci-dessous.",

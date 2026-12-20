@@ -6,8 +6,8 @@ export type { IconName };
 
 export interface IconProps {
 	name: IconName;
-	/** 14, 16 or 20 px. */
-	size?: "sm" | "md" | "lg";
+	/** 14, 16 or 20 px; `xl`, 44 px, is for the mark of Antre. */
+	size?: "sm" | "md" | "lg" | "xl";
 	className?: string;
 }
 

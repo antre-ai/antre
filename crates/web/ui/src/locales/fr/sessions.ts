@@ -105,6 +105,7 @@ export default {
 		local: "Local",
 		sshTarget: "SSH : {{target}}",
 		changeAgent: "Agent : {{agent}}. Changer d’agent",
+		agentOnNode: "{{agent}}, sur {{node}}",
 		sessionAgent: "Agent de la session",
 		sessionNode: "Nœud de la session",
 	},

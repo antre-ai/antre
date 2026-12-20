@@ -120,19 +120,37 @@ test.describe("List of the settings", () => {
 	test("takes the place of the page, and the back gesture returns to it", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/memory");
-		const open = page.getByRole("button", { name: "Back to the list of settings", exact: true });
+		const open = page.getByRole("button", { name: "Back to Memory", exact: true });
 		const heading = page.getByRole("heading", { name: "Memory", exact: true, level: 2 });
 		const bar = page.locator(".settings-phone-bar");
 		await expect(bar).toHaveText("Memory");
 		await expect(page.locator(".app-topbar")).toBeHidden();
 
 		await open.tap();
-		await expect(sectionLink(page, "Voice")).toBeAttached();
+		await expect(sectionLink(page, "Learning")).toBeVisible();
 		await expect(heading).toBeHidden();
+		await expect(bar).toHaveText("Memory");
+		await page.getByRole("button", { name: "Back to the list of settings", exact: true }).tap();
+		await expect(sectionLink(page, "Voice and phone")).toBeAttached();
 		await expect(bar).toHaveText("Settings");
 		await page.goBack();
 		await expect(heading).toBeVisible();
 		await expect(page).toHaveURL(/\/settings\/memory$/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a category without a page under it has its own address", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings");
+		await sectionLink(page, "Access and security").tap();
+		await expect(page).toHaveURL(/\/settings\/access$/);
+		await expect(page.locator(".settings-phone-bar")).toHaveText("Access and security");
+		await sectionLink(page, "Devices").tap();
+		await expect(page).toHaveURL(/\/settings\/devices$/);
+		await page.goBack();
+		await expect(sectionLink(page, "Remote access")).toBeVisible();
+		await page.getByRole("button", { name: "Back to the list of settings", exact: true }).tap();
+		await expect(sectionLink(page, "User profile")).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -154,7 +172,7 @@ test.describe("List of the settings", () => {
 	test("keeps what was typed in the page under it", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/environment");
-		const open = page.getByRole("button", { name: "Back to the list of settings", exact: true });
+		const open = page.getByRole("button", { name: "Back to Projects and files", exact: true });
 		const name = page.getByPlaceholder("KEY_NAME");
 		await name.fill("MY_TOKEN");
 
@@ -171,7 +189,7 @@ test.describe("List of the settings", () => {
 
 		// Forward opens the list again, over the same page.
 		await page.goForward();
-		await expect(sectionLink(page, "Logs")).toBeAttached();
+		await expect(sectionLink(page, "Environment variables")).toBeVisible();
 		await expect(name).toBeHidden();
 		await page.goBack();
 		await expect(name).toHaveValue("MY_TOKEN");
@@ -187,6 +205,7 @@ test.describe("List of the settings", () => {
 			dispatchEvent(new PopStateEvent("popstate"));
 		});
 		await expect(page.getByRole("heading", { name: "Logs", exact: true })).toBeVisible();
+		await page.getByRole("button", { name: "Back to System", exact: true }).tap();
 		await page.getByRole("button", { name: "Back to the list of settings", exact: true }).tap();
 		await page.getByRole("link", { name: "Back to sessions", exact: true }).tap();
 		await expect(page.locator("#chatInput")).toBeVisible();
@@ -203,12 +222,16 @@ test.describe("List of the settings", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/profile");
 		await page.getByRole("button", { name: "Back to the list of settings", exact: true }).tap();
+		await sectionLink(page, "System").tap();
 		await sectionLink(page, "Logs").tap();
 		await expect(page).toHaveURL(/\/settings\/logs$/);
 
+		await page.getByRole("button", { name: "Back to System", exact: true }).tap();
 		await page.getByRole("button", { name: "Back to the list of settings", exact: true }).tap();
-		// Far down the list: it opens on the entry of the open page.
-		await expect(sectionLink(page, "Logs")).toBeInViewport();
+		// Far down the list: it opens on the category of the open page.
+		await expect(sectionLink(page, "System")).toBeInViewport();
+		await expect(sectionLink(page, "System")).toHaveAttribute("aria-current", "page");
+		await sectionLink(page, "System").tap();
 		await expect(sectionLink(page, "Logs")).toHaveAttribute("aria-current", "page");
 		await sectionLink(page, "Logs").tap();
 		await expect(page.getByRole("heading", { name: "Logs", exact: true })).toBeVisible();

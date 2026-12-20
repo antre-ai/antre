@@ -115,7 +115,7 @@ export default {
 	modelSelector: {
 		loading: "Loading models…",
 		search: "Search models or coding agents…",
-		noModel: "No model",
+		noModel: "Choose a model",
 		noModelHint: "Add a provider in Settings › Models and providers",
 		addProvider: "Add a provider",
 		restoringSession: "Restoring the session…",

@@ -11,16 +11,9 @@ interface AntreStores {
 	projectStore: typeof import("../stores/project-store");
 }
 
-interface AntreNativeApp {
-	platform: string;
-	/** Session name the app uses when it pairs, e.g. "Antre on iPhone". */
-	deviceName: string;
-	startPresence(id: string, devicesBase: string, chatsPrefix: string): void;
-}
-
 interface Window {
-	/** Set by the Antre mobile app (apps/tauri) before the page runs. */
-	__ANTRE_APP__?: AntreNativeApp;
+	/** Set by the Antre apps (apps/tauri) before the page runs. */
+	__ANTRE_APP__?: import("./native-app").AntreNativeApp;
 	/** Server-injected data (gon pattern). See gon.ts for typed access. */
 	__ANTRE__?: Partial<import("./gon").GonData>;
 	/** Suppress the next password-changed WebSocket redirect. */

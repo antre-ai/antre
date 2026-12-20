@@ -464,7 +464,13 @@ test.describe("Command palette", () => {
 	test("lists every entry of the settings menu, under the same names", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/profile");
-		const names = (await page.locator("a[data-section]").allTextContents()).map((name) => name.trim());
+		const names = [];
+		for (const category of await page.locator("a[data-sections]").all()) {
+			const isSeveral = (await category.getAttribute("data-sections")).includes(" ");
+			if (isSeveral) await category.click();
+			const entries = isSeveral ? page.locator('[id^="settings-tab-"]') : category;
+			names.push(...(await entries.allTextContents()).map((name) => name.trim()));
+		}
 		expect(names.length).toBeGreaterThan(25);
 
 		await page.keyboard.press("Control+k");

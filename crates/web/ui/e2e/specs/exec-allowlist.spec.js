@@ -7,6 +7,7 @@ const {
 	waitForChatSessionReady,
 	waitForWsConnected,
 	watchPageErrors,
+	openSettingsSection,
 } = require("../helpers");
 
 async function broadcast(page, event, payload) {
@@ -384,7 +385,7 @@ test.describe("Exec allowlist", () => {
 			}
 			return undefined;`,
 		);
-		await page.locator('.settings-nav-item[data-section="security"]').click();
+		await openSettingsSection(page, "security");
 
 		const list = page.getByRole("list", { name: "Always-allowed commands" });
 		await expect(list.getByText("git *", { exact: true })).toBeVisible();

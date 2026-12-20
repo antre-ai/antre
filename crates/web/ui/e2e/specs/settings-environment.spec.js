@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, rowButton, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, watchPageErrors, openSettingsSection } = require("../helpers");
 
 function refusal(code, error) {
 	return { status: 500, contentType: "application/json", body: JSON.stringify({ code, error }) };
@@ -95,7 +95,7 @@ test.describe("Settings > Environment", () => {
 		const asked = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/env"));
 		await page.getByRole("button", { name: "Ajouter une variable", exact: true }).click();
 		await asked;
-		await page.locator('.settings-nav-item[data-section="hooks"]').click();
+		await openSettingsSection(page, "hooks");
 		await expect(page.getByRole("heading", { name: "Hooks", exact: true })).toBeVisible();
 		refuse();
 		await expect(page.getByRole("alert").filter({ hasText: "disk full" })).toHaveText(

@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, openSettingsSection, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { holdRpc, mockRpcs } = require("../mock-rpc");
 
 function graphqlHttpStatus(page) {
@@ -35,18 +35,15 @@ test.describe("Settings navigation", () => {
 			links.map((link) => {
 				const icon = link.querySelector('[aria-hidden="true"]');
 				const { width, height, webkitMaskImage } = getComputedStyle(icon);
-				return { section: link.dataset.section, size: `${width} ${height}`, drawing: webkitMaskImage };
+				return { section: link.dataset.sections, size: `${width} ${height}`, drawing: webkitMaskImage };
 			}),
 		);
-		expect(icons.length).toBeGreaterThan(30);
+		expect(icons.length).toBeGreaterThan(14);
 		for (const { section, size, drawing } of icons) {
 			expect(drawing, section).toContain("url(");
 			expect(size, section).toBe("16px 16px");
 		}
 		expect(new Set(icons.map(({ drawing }) => drawing)).size).toBe(icons.length);
-
-		const sections = icons.map(({ section }) => section);
-		expect(sections.indexOf("files")).toBe(sections.indexOf("projects") + 1);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -55,7 +52,7 @@ test.describe("Settings navigation", () => {
 		await navigateAndWait(page, "/settings/profile");
 		const nav = page.getByRole("navigation", { name: "Settings", exact: true });
 		const memory = nav.getByRole("link", { name: "Memory", exact: true });
-		await expect(memory).toHaveAttribute("href", "/settings/memory");
+		await expect(memory).toHaveAttribute("href", "/settings/knowledge");
 		await expect(nav.getByRole("link", { name: "User profile", exact: true })).toHaveAttribute("aria-current", "page");
 
 		await page.evaluate(() => {
@@ -526,7 +523,7 @@ test.describe("Settings navigation", () => {
 
 		await name.fill("Refused twice");
 		await name.press("Enter");
-		await page.locator('.settings-nav-item[data-section="hooks"]').click();
+		await openSettingsSection(page, "hooks");
 		await expect(page.getByRole("heading", { name: "Hooks", exact: true })).toBeVisible();
 		await save.answer(refused);
 		await expect(page.getByRole("alert").filter({ hasText: "the disk is full" })).toHaveText(said);
@@ -555,7 +552,7 @@ test.describe("Settings navigation", () => {
 		const vault = await page.evaluate(() => window.__ANTRE__.vault_status);
 		if (!vault || vault === "disabled") {
 			await expect(page).toHaveURL(/\/settings\/profile$/);
-			await expect(page.getByRole("link", { name: "Encryption", exact: true })).toHaveCount(0);
+			await expect(page.locator('a[data-sections~="vault"]')).toHaveCount(0);
 		} else {
 			await expect(page.getByRole("heading", { name: "Encryption" })).toBeVisible();
 			await expect(page.getByText(/^(Unlocked|Locked|Off)$/).first()).toBeVisible();
@@ -637,11 +634,10 @@ test.describe("Settings navigation", () => {
 		await navigateAndWait(page, "/settings/profile");
 		await waitForWsConnected(page);
 
-		const graphQlNavItem = page.getByRole("link", { name: "GraphQL", exact: true });
-		const hasGraphql = (await graphQlNavItem.count()) > 0;
+		const hasGraphql = (await page.locator('a[data-sections~="graphql"]').count()) > 0;
 		test.skip(!hasGraphql, "GraphQL feature not enabled in this build");
 
-		await graphQlNavItem.click();
+		await openSettingsSection(page, "graphql");
 		await expect(page).toHaveURL(/\/settings\/graphql$/);
 
 		const toggleSwitch = page.getByRole("switch", { name: "GraphQL server", exact: true });
@@ -677,70 +673,111 @@ test.describe("Settings navigation", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("sidebar groups and order match product layout", async ({ page }) => {
+	test("the menu has four groups of categories, named after what one comes to change", async ({ page }) => {
 		await navigateAndWait(page, "/settings/profile");
-
-		await expect(page.locator(".settings-group-label").nth(0)).toHaveText("General");
-		await expect(page.locator(".settings-group-label").nth(1)).toHaveText("Security");
-		await expect(page.locator(".settings-group-label").nth(2)).toHaveText("Integrations");
-		await expect(page.locator(".settings-group-label").nth(3)).toHaveText("System");
-
-		const navItems = (await page.locator("a[data-section]").allTextContents()).map((text) => text.trim());
-		const presentOptionalItems = (items) => items.filter((item) => navItems.includes(item));
-		const expected = [
+		await expect(page.locator(".settings-group-label")).toHaveText([
+			"You",
+			"The agent",
+			"Connections",
+			"This installation",
+		]);
+		await expect(page.locator("a[data-sections]")).toHaveText([
 			"User profile",
 			"Appearance",
-			"Agents",
-			"Nodes",
-			"Projects",
-			"Files",
-			"Environment variables",
-			"Memory",
-			"Learning",
 			"Notifications",
-			"Cron jobs",
-			"Webhooks",
-			"Heartbeat",
-			"Authentication",
-			"Devices",
-			...presentOptionalItems(["Encryption", "SSH"]),
-			"Remote access",
-			"Network audit",
-			"Sandboxes",
 			"Models and providers",
+			"Agents",
+			"Memory",
+			"Skills and tools",
+			"Voice and phone",
 			"Channels",
-			"Connectors",
-			"MCP",
-			"Skills",
-			"Hooks",
-			"Tools",
-			"Mods",
-			...presentOptionalItems(["Import and export"]),
-			...presentOptionalItems(["OpenClaw import", "Voice", "Phone"]),
-			"Terminal",
-			"Monitoring",
-			"Logs",
-			"Instrumentation",
-			...presentOptionalItems(["GraphQL"]),
-			"OpenAI-compatible API",
-			"Configuration",
-		];
-		expect(navItems).toEqual(expected);
+			"Apps",
+			"Automation",
+			"Projects and files",
+			"Machines and isolation",
+			"Access and security",
+			"System",
+			"Developers",
+			"About",
+		]);
+	});
 
-		await expect(page.locator('a[data-section="providers"]')).toHaveText("Models and providers");
-		await expect(page.locator('a[data-section="logs"]')).toHaveText("Logs");
-		await expect(page.locator('a[data-section="terminal"]')).toHaveText("Terminal");
-		await expect(page.locator('a[data-section="config"]')).toHaveText("Configuration");
+	test("the pages of a category are tabs under its name, each with its address", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/profile");
+		await expect(page.getByRole("tab")).toHaveCount(0);
 
-		if (navItems.includes("GraphQL")) {
-			await expect(page.locator('a[data-section="graphql"]')).toHaveText("GraphQL");
+		await page.getByRole("link", { name: "Automation", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/crons$/);
+		const tabs = page.getByRole("tablist", { name: "Automation", exact: true });
+		await expect(tabs.getByRole("tab")).toHaveText(["Cron jobs", "Webhooks", "Hooks", "Heartbeat"]);
+		await tabs.getByRole("tab", { name: "Webhooks", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/webhooks$/);
+		await expect(page.getByRole("tabpanel", { name: "Webhooks", exact: true })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Automation", exact: true })).toHaveAttribute("aria-current", "page");
+		await page.goBack();
+		await expect(tabs.getByRole("tab", { name: "Cron jobs", exact: true })).toHaveAttribute("aria-selected", "true");
+
+		// The address of a category is that of its first page.
+		await navigateAndWait(page, "/settings/access");
+		await expect(page).toHaveURL(/\/settings\/security$/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("About says the version, the update, and where to read and ask", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/about");
+		await expect(page.getByText(/^Version \S+/)).toBeVisible();
+		await expect(page.getByText("Version 20991231.01 available", { exact: true })).toHaveCount(0);
+		const links = page.getByRole("list", { name: "Help and news", exact: true }).getByRole("link");
+		await expect(links).toHaveText(["What is new", "Documentation", "Report an issue", "Discussions"]);
+		for (const link of await links.all()) {
+			await expect(link).toHaveAttribute("href", /^https:\/\/(github\.com\/antre-ai|antre-ai\.github\.io)\//);
+			await expect(link).toHaveAttribute("rel", "noopener noreferrer");
 		}
+		await page.evaluate(() =>
+			window.__antre_modules.gon.set("update", { available: true, latest_version: "20991231.01", release_url: null }),
+		);
+		await page.getByRole("link", { name: "Appearance", exact: true }).click();
+		await page.getByRole("link", { name: "About", exact: true }).click();
+		await expect(page.getByText("Version 20991231.01 available", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("This app leads to the servers of the app, and is only there in the app", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/app");
+		await expect(page).toHaveURL(/\/settings\/profile$/);
+		await expect(page.getByRole("link", { name: "This app", exact: true })).toHaveCount(0);
+
+		await page.addInitScript(() => {
+			window.__ANTRE_APP__ = Object.freeze({
+				platform: "macos",
+				deviceName: "Antre on a Mac",
+				version: "20260101.01",
+				serversUrl: "tauri://localhost/index.html?change",
+			});
+		});
+		await navigateAndWait(page, "/settings/app");
+		await expect(page.getByRole("link", { name: "This app", exact: true })).toHaveAttribute("aria-current", "page");
+		await expect(page.getByText(/^20260101\.01, the server has /)).toBeVisible();
+		await expect(page.getByRole("link", { name: "Change server", exact: true })).toHaveAttribute(
+			"href",
+			"tauri://localhost/index.html?change",
+		);
+		await expect(page.getByRole("link", { name: "Forget this server", exact: true })).toHaveAttribute(
+			"href",
+			"tauri://localhost/index.html?change&forget",
+		);
+		// The window of a desktop is not a phone that fills its screen.
+		await expect(page.locator("html")).not.toHaveClass(/pwa-standalone/);
+		expect(pageErrors).toEqual([]);
 	});
 
 	test("the nav follows the interface language", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/profile");
-		const profile = page.locator('a[data-section="profile"]');
+		const profile = page.locator('a[data-sections="profile"]');
 
 		const setLocale = (locale) =>
 			page.evaluate(async (next) => {
@@ -753,9 +790,9 @@ test.describe("Settings navigation", () => {
 		try {
 			await setLocale("fr");
 			await expect(profile).toHaveText("Profil");
-			await expect(page.locator(".settings-group-label").nth(3)).toHaveText("Système");
+			await expect(page.locator(".settings-group-label").nth(3)).toHaveText("Cette installation");
 			await page.getByRole("searchbox", { name: "Trouver un réglage" }).fill("audit");
-			await expect(page.locator('a[data-section="network-audit"]')).toHaveText("Audit réseau");
+			await expect(page.locator('a[data-sections="network-audit"]')).toHaveText("Audit réseauAccès et sécurité");
 		} finally {
 			await setLocale("en");
 		}

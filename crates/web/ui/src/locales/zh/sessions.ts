@@ -99,6 +99,7 @@ export default {
 		local: "本地",
 		sshTarget: "SSH：{{target}}",
 		changeAgent: "智能体：{{agent}}。更换智能体",
+		agentOnNode: "{{agent}}，位于 {{node}}",
 		sessionAgent: "会话的智能体",
 		sessionNode: "会话的节点",
 	},

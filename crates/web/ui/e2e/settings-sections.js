@@ -38,6 +38,7 @@ const SETTINGS_SECTIONS = [
 	"graphql",
 	"openai-api",
 	"config",
+	"about",
 ];
 
 module.exports = { SETTINGS_SECTIONS };

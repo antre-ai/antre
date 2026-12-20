@@ -1,5 +1,12 @@
 const { expect, test } = require("../base-test");
-const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	expectRpcOk,
+	navigateAndWait,
+	sendRpcFromPage,
+	waitForWsConnected,
+	watchPageErrors,
+	openSettingsSection,
+} = require("../helpers");
 const { lateAnswer, mockRpcs } = require("../account-mocks");
 const { chooseRowAction, openRowMenu } = require("../row-menu");
 
@@ -645,9 +652,9 @@ test.describe("Cron jobs page", () => {
 		const running = page.getByRole("button", { name: "Running…", exact: true });
 		await page.getByRole("button", { name: "Run now", exact: true }).click();
 		await expect(running).toBeVisible();
-		await page.locator('[data-section="webhooks"]').click();
+		await openSettingsSection(page, "webhooks");
 		await expect(page.getByRole("heading", { name: "Webhooks", exact: true })).toBeVisible();
-		await page.locator('[data-section="heartbeat"]').click();
+		await openSettingsSection(page, "heartbeat");
 		await expect(running).toBeVisible();
 		await running.click({ force: true });
 		expect(rpc.params("heartbeat.run")).toHaveLength(1);

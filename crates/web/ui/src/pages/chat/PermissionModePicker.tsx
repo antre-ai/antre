@@ -1,11 +1,11 @@
-// ── Permission mode in the session header ───────────────────
+// ── Permission mode, in the composer ────────────────────────
 //
 // Each session runs in one of five modes, enforced by the server on every
 // tool call (see docs/src/permission-modes.md). A session that never chose
 // one uses `tools.permission_mode`; older sessions that only turned
 // `autoApprove` on count as auto.
 
-import { MenuButton, type MenuItem, type MenuSpec, openContextMenu } from "../../components/ui/Menu";
+import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t, useTranslation } from "../../i18n";
@@ -52,27 +52,6 @@ function permissionMenu(sessionKey: string, current: PermissionMode): MenuSpec {
 	};
 }
 
-/** A mode that lowers a protection warns in the header, however little room there is. */
-export function warnsOfMode(): boolean {
-	const session = activeSession.value;
-	void session?.dataVersion.value;
-	return !!session && effectiveMode(session) === "bypass";
-}
-
-/** The same choice in the menu of the session, where the header has no room. */
-export function permissionMenuItem(): MenuItem | null {
-	const session = activeSession.value;
-	if (!session) return null;
-	const mode = effectiveMode(session);
-	return {
-		id: "permissions",
-		label: t("chat:permissions.label"),
-		description: t(`chat:permissions.${mode}`),
-		icon: "shield",
-		onSelect: () => openContextMenu(permissionMenu(session.key, mode), document.activeElement as HTMLElement),
-	};
-}
-
 interface PermissionModePickerProps {
 	/** Where there is no room for the name of the mode. */
 	iconOnly?: boolean;
@@ -87,7 +66,7 @@ export function PermissionModePicker({ iconOnly }: PermissionModePickerProps) {
 	const label = chatT(`permissions.${mode}`);
 	return (
 		<MenuButton
-			chip={warnsOfMode() ? "warn" : "default"}
+			chip={mode === "bypass" ? "warn" : "default"}
 			icon="shield"
 			iconOnly={iconOnly}
 			label={chatT("common:labels.nameAndValue", { name: chatT("permissions.label"), value: label })}

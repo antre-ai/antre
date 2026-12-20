@@ -2,7 +2,7 @@ const { expect, test } = require("../base-test");
 const { navigateAndWait, watchPageErrors } = require("../helpers");
 
 test.describe("Theme", () => {
-	test("pages carry no separate theme toggle (it lives in the account menu)", async ({ page }) => {
+	test("pages carry no separate theme toggle (it lives in Settings › Appearance)", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats/main");
 		await expect(page.getByRole("button", { name: "Settings and account", exact: true })).toBeVisible();

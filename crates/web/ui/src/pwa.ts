@@ -2,6 +2,7 @@
 
 import { effect } from "@preact/signals";
 import { locale } from "./i18n";
+import { isMobileApp } from "./native-app";
 import { initPresenceReporting } from "./push";
 import { navigate } from "./router";
 
@@ -18,11 +19,6 @@ interface BeforeInstallPromptEvent extends Event {
 
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 const INSTALLED_DISPLAY_MODES = ["standalone", "window-controls-overlay", "fullscreen", "minimal-ui"] as const;
-
-// The Antre mobile app sets `__ANTRE_APP__` before the page runs.
-export function isNativeApp(): boolean {
-	return window.__ANTRE_APP__ !== undefined;
-}
 
 // Check if running in standalone mode (installed PWA)
 export function isStandalone(): boolean {
@@ -44,7 +40,7 @@ export function isAndroid(): boolean {
 }
 
 function syncStandaloneClass(): void {
-	document.documentElement.classList.toggle("pwa-standalone", isStandalone() || isNativeApp());
+	document.documentElement.classList.toggle("pwa-standalone", isStandalone() || isMobileApp());
 }
 
 // Register service worker

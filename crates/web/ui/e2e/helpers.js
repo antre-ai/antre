@@ -399,7 +399,17 @@ async function offerMockModels(page) {
 	});
 }
 
+/** Opens a section through the menu of the settings, on a desktop: its category, then its tab when it has some. */
+async function openSettingsSection(page, id) {
+	await page.locator(`a[data-sections~="${id}"]`).click();
+	if (await page.locator(`a[data-sections="${id}"]`).count()) return;
+	const tab = page.locator(`#settings-tab-${id}`);
+	await tab.click();
+	await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
 module.exports = {
+	openSettingsSection,
 	offerMockModels,
 	offerModels,
 	rowButton,

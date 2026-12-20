@@ -1,6 +1,6 @@
 // ── Appearance section ───────────────────────────────────────
 //
-// Light, dark and system themes; the account menu offers the same choice.
+// Light, dark and system themes.
 
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";

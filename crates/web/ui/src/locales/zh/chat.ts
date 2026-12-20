@@ -63,7 +63,7 @@ export default {
 		supportsReasoning: "支持推理",
 		loading: "正在加载模型…",
 		search: "搜索模型或编程智能体…",
-		noModel: "无模型",
+		noModel: "选择模型",
 		noModelHint: "在“设置 › 模型与提供商”中添加提供商",
 		addProvider: "添加提供商",
 		providerModels_one: "{{count}} 个模型",

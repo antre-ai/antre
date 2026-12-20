@@ -2,7 +2,7 @@
 
 export default {
 	// ── Page & tabs ─────────────────────────────────────────
-	title: "Canaux",
+	title: "Messageries",
 	tabs: {
 		senders: "Expéditeurs",
 	},

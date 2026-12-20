@@ -36,7 +36,7 @@ test.describe("Title of the session", () => {
 		const pageErrors = watchPageErrors(page);
 		const key = await openNamedSession(page);
 		const title = page.getByRole("button", { name: `Session actions: ${LONG_NAME}`, exact: true });
-		await expect(title).toHaveText(LONG_NAME);
+		await expect(title.getByText(LONG_NAME, { exact: true })).toBeVisible();
 		await title.click();
 		await expect(page.getByRole("menuitem").last()).toHaveText("Delete");
 		await page.keyboard.press("Escape");

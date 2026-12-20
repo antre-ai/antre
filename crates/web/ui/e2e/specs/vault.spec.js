@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, waitForWsConnected, watchPageErrors, openSettingsSection } = require("../helpers");
 
 /** The page reads the state of the vault from the data of its HTML, then from /api/gon. */
 async function mockVaultStatus(page, state) {
@@ -68,11 +68,11 @@ test.describe("Encryption page", () => {
 		).toHaveCount(0);
 		// The page says it: the banner over it would only repeat it.
 		await expect(banner).toBeHidden();
-		await page.getByRole("link", { name: "Memory", exact: true }).click();
+		await openSettingsSection(page, "memory");
 		await expect(banner).toBeVisible();
 		await expect(banner).toContainText("The vault is off. Restart Antre to finish.");
 		await expect(banner).not.toContainText("locked");
-		await page.getByRole("link", { name: "Encryption", exact: true }).click();
+		await openSettingsSection(page, "vault");
 		await expect(page).toHaveURL(/\/settings\/vault$/);
 		await expect(notice).toBeVisible();
 		await expect(banner).toBeHidden();
@@ -102,7 +102,7 @@ test.describe("Encryption page", () => {
 
 		const banner = page.locator("#vaultBanner");
 		await expect(banner).toBeHidden();
-		await page.getByRole("link", { name: "Mémoire", exact: true }).click();
+		await openSettingsSection(page, "memory");
 		await expect(banner).toBeVisible();
 		await expect(banner).toContainText("Le coffre est désactivé. Redémarrez Antre pour terminer.");
 		expect(pageErrors).toEqual([]);

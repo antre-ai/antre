@@ -37,9 +37,7 @@ test.describe("SSH settings", () => {
 	test("can generate a deploy key and add a managed SSH target", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/ssh");
-		const entry = page.getByRole("link", { name: "SSH", exact: true });
-		await expect(entry).toHaveText("SSH");
-		await expect(entry.locator('[aria-hidden="true"]')).toHaveCount(1);
+		await expect(page.getByRole("tab", { name: "SSH", exact: true })).toHaveAttribute("aria-selected", "true");
 
 		const suffix = Date.now().toString().slice(-6);
 		const keyName = `e2e-key-${suffix}`;

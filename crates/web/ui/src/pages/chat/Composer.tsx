@@ -1,7 +1,7 @@
 // ── Where the next message is written ────────────────────────
 
 import type { VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { useFilePicker } from "../../components/ui/Files";
 import { IconButton } from "../../components/ui/IconButton";
 import { tipAttributes } from "../../components/ui/Tooltip";
@@ -12,10 +12,12 @@ import { ComposerSettings } from "./ComposerSettings";
 import { ContextMeter } from "./ContextMeter";
 import { FileMentionMenu } from "./FileMentions";
 import { GoalBanner } from "./GoalBanner";
+import { PermissionModePicker } from "./PermissionModePicker";
 import { PromptSearch } from "./PromptSearch";
 import { EffortPicker } from "./pickers/EffortPicker";
 import { FastModeToggle } from "./pickers/FastModeToggle";
 import { ModelPicker } from "./pickers/ModelPicker";
+import { useRoomStep } from "./row-room";
 import { RemovedAccountNotice, SessionAccountSelect } from "./SessionAccount";
 import { SlashMenu } from "./SlashMenu";
 import { StatusLine } from "./StatusLine";
@@ -31,35 +33,47 @@ function AttachButton(): VNode {
 	});
 	return (
 		<>
-			<IconButton id="attachBtn" icon="paperclip" label={t("attachFiles")} onClick={picker.open} />
+			<IconButton id="attachBtn" icon="plus" label={t("attachFiles")} onClick={picker.open} />
 			{picker.input}
 		</>
 	);
 }
 
-function Tools(): VNode {
+interface ComposerProps {
+	onSend: () => void;
+}
+
+/** One line, where a narrow one gives up the name of the permission mode. */
+function Footer({ onSend }: ComposerProps): VNode {
+	const row = useRef<HTMLDivElement>(null);
+	const step = useRoomStep(row, 1);
 	return (
-		<div className="chat-composer-tools">
-			<AttachButton />
-			<MicButton />
-			<ConversationModeButton />
-			<div className="composer-pickers">
-				<ModelPicker />
-				<div id="composerAccountMount" className="contents">
-					<SessionAccountSelect look="chip" />
+		<div ref={row} className="chat-composer-footer">
+			<div className="chat-composer-tools">
+				<AttachButton />
+				<div id="permissionModeMount" className="contents">
+					<PermissionModePicker iconOnly={step > 0} />
 				</div>
-				<EffortPicker />
-				<FastModeToggle />
 			</div>
-			<div className="composer-settings-slot">
-				<ComposerSettings />
+			<div className="chat-composer-actions">
+				<ContextMeter />
+				<div className="composer-pickers">
+					<ModelPicker />
+					<div id="composerAccountMount" className="contents">
+						<SessionAccountSelect look="chip" />
+					</div>
+					<EffortPicker />
+					<FastModeToggle />
+				</div>
+				<div className="composer-settings-slot">
+					<ComposerSettings />
+				</div>
+				<MicButton />
+				<ConversationModeButton />
+				<SendButton onSend={onSend} />
 			</div>
 		</div>
 	);
-}
-
-interface ComposerProps {
-	onSend: () => void;
 }
 
 /** The text, the prompt sign and the meter belong to `chat-ui.ts`, which writes them in the elements drawn here. */
@@ -93,13 +107,7 @@ export function Composer({ onSend }: ComposerProps): VNode {
 						onPaste={attachPastedFiles}
 					/>
 				</div>
-				<div className="chat-composer-footer">
-					<Tools />
-					<div className="chat-composer-actions">
-						<ContextMeter />
-						<SendButton onSend={onSend} />
-					</div>
-				</div>
+				<Footer onSend={onSend} />
 				{box && field ? (
 					<>
 						<SlashMenu field={field} anchor={box} onSend={onSend} />

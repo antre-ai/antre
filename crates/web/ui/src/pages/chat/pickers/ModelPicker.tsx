@@ -27,6 +27,8 @@ import {
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
 
 interface Current {
+	/** Nothing can answer yet: the control asks for a choice. */
+	missing?: boolean;
 	/** The option in use. */
 	value: string;
 	text: string;
@@ -60,7 +62,7 @@ export function currentChoice(t: Translate): Current {
 		return { value: "", text: t("modelSelector.acpAgent"), title: t("modelSelector.selectAcpAgent") };
 	}
 	return modelStore.loaded.value
-		? { value: "", text: t("modelSelector.noModel"), title: t("modelSelector.noModelHint") }
+		? { value: "", text: t("modelSelector.noModel"), title: t("modelSelector.noModelHint"), missing: true }
 		: { value: "", text: t("modelSelector.loading"), title: "" };
 }
 
@@ -79,7 +81,7 @@ export function ModelPicker(): VNode {
 	return (
 		<Combobox
 			id="modelComboBtn"
-			chip="default"
+			chip={current.missing ? "todo" : "default"}
 			className="composer-model"
 			aria-label={t("modelSelector.selectModelOrAgent")}
 			{...tip}

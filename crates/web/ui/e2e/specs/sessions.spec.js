@@ -1148,7 +1148,7 @@ test.describe("Session management", () => {
 		await renameInput.press("Enter");
 
 		// The display name should update in the toolbar.
-		await expect(titleButton).toHaveText(newName, { timeout: 5_000 });
+		await expect(titleButton.getByText(newName, { exact: true })).toBeVisible({ timeout: 5_000 });
 
 		expect(pageErrors).toEqual([]);
 	});

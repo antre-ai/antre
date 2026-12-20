@@ -99,6 +99,7 @@ export default {
 		local: "本機",
 		sshTarget: "SSH：{{target}}",
 		changeAgent: "代理：{{agent}}。更換代理",
+		agentOnNode: "{{agent}}，位於 {{node}}",
 		sessionAgent: "工作階段的代理",
 		sessionNode: "工作階段的節點",
 	},

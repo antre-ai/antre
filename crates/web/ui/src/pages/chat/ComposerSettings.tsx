@@ -75,12 +75,14 @@ export function ComposerSettings(): VNode {
 	const open = modelPickerOpen.value && isPhone();
 	const model = modelStore.selectedModel.value;
 	const effort = canChooseEffort() ? modelStore.reasoningEffort.value : "";
-	const name = [currentChoice(t).text, sessionAccountName()].filter(Boolean).join(" · ");
+	const choice = currentChoice(t);
+	const name = [choice.text, sessionAccountName()].filter(Boolean).join(" · ");
 	const fast = !!model?.supportsFastMode && fastModeEnabled.value;
 	return (
 		<>
 			<ChipButton
 				className="composer-settings-chip"
+				look={choice.missing ? "todo" : "default"}
 				popup="dialog"
 				expanded={open}
 				icon={fast ? <Icon name="bolt" size="sm" className="text-lake" /> : undefined}

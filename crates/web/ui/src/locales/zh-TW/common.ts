@@ -59,13 +59,7 @@ export default {
 	},
 	header: {
 		settings: "設定",
-		changelog: "更新日誌",
-		reportIssueTitle: "回報問題",
-		themeLight: "淺色主題",
-		themeSystem: "系統主題",
-		themeDark: "深色主題",
 		signOut: "登出",
-		discussions: "GitHub 論壇",
 		commandPalette: "指令面板",
 		search: "搜尋",
 	},

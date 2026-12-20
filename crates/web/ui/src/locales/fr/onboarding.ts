@@ -141,9 +141,9 @@ export default {
 		usernameHint: "Un nom d’utilisateur par ligne, sans le @. Ces personnes pourront écrire à votre bot.",
 		title: "Connectez un canal",
 		description:
-			"Connectez un canal pour discuter avec votre agent depuis votre téléphone ou l’espace de travail de votre équipe. Vous pourrez aussi le faire plus tard dans Paramètres › Canaux.",
+			"Connectez un canal pour discuter avec votre agent depuis votre téléphone ou l’espace de travail de votre équipe. Vous pourrez aussi le faire plus tard dans Paramètres › Messageries.",
 		matrixEncryption: "Les discussions chiffrées exigent un mot de passe",
-		matrixOidcLater: "Pour vous connecter avec OIDC, ajoutez ce canal plus tard dans Paramètres › Canaux.",
+		matrixOidcLater: "Pour vous connecter avec OIDC, ajoutez ce canal plus tard dans Paramètres › Messageries.",
 	},
 
 	// ── Skills step ──────────────────────────────────────────

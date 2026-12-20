@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, waitForWsConnected, watchPageErrors, openSettingsSection } = require("../helpers");
 const { mockRpcs, MODELS } = require("../account-mocks");
 const { chooseRowAction } = require("../row-menu");
 
@@ -90,7 +90,7 @@ test.describe("questions", () => {
 	test("going back to another page answers no", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openWebhooks(page);
-		await page.getByRole("link", { name: "Cron jobs", exact: true }).click();
+		await openSettingsSection(page, "crons");
 		await expect(page).toHaveURL(/\/settings\/crons$/);
 		await page.goBack();
 		await chooseRowAction(page, "Deploys", "Delete");

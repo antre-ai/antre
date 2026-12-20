@@ -1,7 +1,7 @@
 // ── Settings and account entry at the bottom of the sidebar ─
 //
-// Settings, the theme, project links and sign-out, behind one menu opened
-// from the account row (the avatar alone on the collapsed rail).
+// Settings and sign-out, behind one menu opened from the account row (the
+// avatar alone on the collapsed rail).
 
 import { render } from "preact";
 import * as gon from "../gon";
@@ -11,38 +11,9 @@ import { navigate } from "../router";
 import { routes, settingsPath } from "../routes";
 import { canSignOut, signOut } from "../stores/auth-ui-store";
 import { learningPendingCount } from "../stores/learning-store";
-import { setThemeMode, type ThemeMode, themeMode } from "../theme";
 import { StatusDot } from "./ui/Badge";
-import type { IconName } from "./ui/Icon";
 import { Avatar } from "./ui/List";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
-
-const LINKS: Array<{ id: string; labelKey: string; href: string; icon: IconName }> = [
-	{
-		id: "changelog",
-		labelKey: "common:header.changelog",
-		href: "https://github.com/antre-ai/antre/releases",
-		icon: "scroll",
-	},
-	{
-		id: "issues",
-		labelKey: "common:header.reportIssueTitle",
-		href: "https://github.com/antre-ai/antre/issues/new/choose",
-		icon: "target",
-	},
-	{
-		id: "discussions",
-		labelKey: "common:header.discussions",
-		href: "https://github.com/antre-ai/antre/discussions",
-		icon: "chat",
-	},
-];
-
-const THEMES: Array<{ mode: ThemeMode; labelKey: string; icon: IconName }> = [
-	{ mode: "light", labelKey: "common:header.themeLight", icon: "sun" },
-	{ mode: "system", labelKey: "common:header.themeSystem", icon: "monitor" },
-	{ mode: "dark", labelKey: "common:header.themeDark", icon: "moon" },
-];
 
 /** Opens a page; on phones the drawer holding this menu closes first. */
 function go(path: string): void {
@@ -51,7 +22,6 @@ function go(path: string): void {
 }
 
 function accountMenu(): MenuSpec {
-	const currentTheme = themeMode();
 	const items: MenuItem[] = [
 		{
 			id: "settings",
@@ -69,21 +39,6 @@ function accountMenu(): MenuSpec {
 					},
 				]
 			: []),
-		...THEMES.map(({ mode, labelKey, icon }, index) => ({
-			id: `theme-${mode}`,
-			label: t(labelKey),
-			icon,
-			checked: currentTheme === mode,
-			separatorBefore: index === 0,
-			onSelect: () => setThemeMode(mode),
-		})),
-		...LINKS.map((link, index) => ({
-			id: link.id,
-			label: t(link.labelKey),
-			icon: link.icon,
-			separatorBefore: index === 0,
-			href: link.href,
-		})),
 	];
 	if (canSignOut.value) {
 		items.push({

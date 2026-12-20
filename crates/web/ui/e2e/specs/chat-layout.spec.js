@@ -327,7 +327,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 				expect(now.room, `at ${width}px`).toBeLessThan(now.icons > 0 ? 260 : 400);
 				icons = now.icons;
 			}
-			expect(icons).toBeGreaterThan(2);
+			expect(icons).toBeGreaterThan(0);
 			const tip = await project.evaluate((chip) => chip.dataset.tip || chip.title);
 			expect(tip).toBe("Projet\u00a0: Header of the conversations");
 			// What it gave up comes back with the room.
@@ -518,18 +518,21 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 			await openSession(page, 360);
 			const permissions = page.locator("#permissionModeMount").getByRole("button");
-			await expect(permissions).toBeHidden();
+			await expect(permissions).toBeVisible();
 			await title(page).click();
 			await expect(page.getByRole("menuitem", { name: /^Projet/ })).toBeVisible();
 			await expect(page.getByRole("menuitemradio", { name: /^Studio/ })).toBeVisible();
-			await page.getByRole("menuitem", { name: /^Permissions/ }).click();
+			await page.keyboard.press("Escape");
+
+			// The mode is under the message box on every screen.
+			await permissions.click();
 			const modes = page.getByRole("menu", { name: "Permissions", exact: true });
 			await expect(modes.getByRole("menuitemradio", { name: /^Accepter les modifications/ })).toBeChecked();
-
-			// A mode that lowers a protection says so in the header itself.
-			await modes.getByRole("menuitemradio").last().click();
-			await expect(permissions).toBeVisible();
+			await page.keyboard.press("Escape");
 			await expectHeaderInOrder(page);
+
+			await page.getByRole("button", { name: "Nouvelle session", exact: true }).click();
+			await expect(page).not.toHaveURL(new RegExp(`${KEY.split(":")[1]}$`));
 			expect(pageErrors).toEqual([]);
 		});
 	});

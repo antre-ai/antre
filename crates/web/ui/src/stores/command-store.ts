@@ -8,7 +8,7 @@ import type { IconName } from "../components/ui/Icon";
 import { t } from "../i18n";
 import { modUi, runCommandWithEffects } from "../mods/store";
 import { shortcutsHelpOpen, shortcutText } from "../pages/chat/shortcut-keys";
-import { getVisibleSections, sectionLabel, sectionTexts } from "../pages/settings-sections";
+import { sectionLabel, sectionTexts, visibleSections } from "../pages/settings-sections";
 import { navigate } from "../router";
 import { routes, settingsPath } from "../routes";
 import { setThemeMode } from "../theme";
@@ -69,8 +69,7 @@ export function buildCommands(): Command[] {
 	];
 
 	// ── Settings sections ────────────────────────────────────
-	for (const section of getVisibleSections()) {
-		if (section.group !== undefined) continue;
+	for (const section of visibleSections()) {
 		cmds.push({
 			id: `set-${section.id}`,
 			label: sectionLabel(section),

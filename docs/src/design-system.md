@@ -50,7 +50,7 @@ npm run gallery        # http://127.0.0.1:4180
 | States | `state-ok`, `-warn`, `-error`, `-info`, each with `-wash` | Text and icons; ground |
 | Space | `--space-1` (4) `-2` (8) `-3` (12) `-4` (16) `-6` (24) `-8` (32) | See below |
 | Corners | `--corner-s` (5) `-m` (8) `-l` (12) `-xl` (18) `-pill` | Small controls; controls; cards; dialogs; switches and dots |
-| Heights | `--control-s`, `--control-m`, `--control-l` | 28, 34 and 44 px; 36, 44 and 44 px on touch. Every control of one size has that height: buttons, fields, pickers, `Segmented`, `TabBar` |
+| Heights | `--control-s`, `--control-m`, `--control-l` | 28, 34 and 44 px; 32, 44 and 44 px on touch, where the small ones answer 46 px around them. Every control of one size has that height: buttons, fields, pickers, `Segmented`, `TabBar` |
 | Layers | `--layer-sticky`, `-pane`, `-drawer`, `-modal`, `-menu`, `-toast` | No other `z-index` between two parts of the page |
 | Type | `.an-type-title`, `-heading`, `-label`, `-body`, `-small`, `-caption`, `-code` | Page title, card title, label, text, dense text, hint, code |
 
@@ -207,13 +207,13 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 | `PageHeader` | Title, one line under it, the page's main action, and `onBack` for a page opened from a list. On a phone the action stays on the line of the title when both fit |
 | `Section` | A titled part of a page, with a `hint` and `actions` |
 | `Card` | One thing with its content. `active` for the one in use, `tone="danger"` for a danger zone, `flush` for a list or a table inside, which loses its own border even in a wrapper. `footerOptions` is a choice that its buttons depend on, on a line above them: a `ComboboxField` with `layout="row"`, which keeps one height whatever the number of options. `docked` is for a card in a short box that scrolls, above the message box: its buttons stay in view, and the `FormMessage` of its `footer` takes the line above them. No card in a card |
-| `List` + `ListRow` | Things of one kind. `onSelect` makes the whole row clickable, and the `actions` stay separate. `nameActions` adds the title of the row to the names of its buttons, "Edit Writer": use it when several rows have the same ones, except for a button whose own label says the thing. Where the title may be long, such as a command, give it a short text instead. `expanded` is for a row that opens under itself, `pressed` for one that shows something somewhere else, `selected` for the current one; `trailing` is a short text at the end, with `trailingTone="accent"` when it says what the row does. |
+| `List` + `ListRow` | Things of one kind. `onSelect` makes the whole row clickable, and the `actions` stay separate. `nameActions` adds the title of the row to the names of its buttons, "Edit Writer": use it when several rows have the same ones, except for a button whose own label says the thing. Where the title may be long, such as a command, give it a short text instead. `expanded` is for a row that opens under itself, `pressed` for one that shows something somewhere else, `selected` for the current one; `href` is for a row that opens another site in a new tab. `trailing` is a short text at the end, with `trailingTone="accent"` when it says what the row does. |
 | `Table` | Figures to compare across rows. `rowAction` makes the rows act, and opens their `detail`: the first cell becomes the button, so it names the row. On phones it scrolls; `stackOnPhone` turns rows into cards, where a column with `card: "title"` is the title, without a label, and one with `card: "actions"` ends its line. `wrap` gives a column of text the lines it needs, from 12 rem; `wrap: "narrow"` from less |
 | `CodeBlock` | A command, JSON or an output, to read and copy. `showLabel` writes its name above, `wrap` breaks the lines, a `max-h-*` makes it scroll. Code written by an agent is drawn by `src/markdown/` |
 | `SecretShownOnce` | A new key, a recovery key: the only time it can be read. It is whole, on several lines if needed, with its copy button and one that says it was kept |
 | `KeyValue`, `Stat` | Facts about one thing; one figure. On a phone a short value ends the line of its label, a long one goes under it |
 | `Badge`, `StatusDot` | A state or a kind, in one or two words. Not clickable. A `StatusDot` with children draws its text too, as one live part. `live` says that it goes on: an agent at work, or what its `tone` says, such as a recording with `error` |
-| `Chip`, `ChipButton` | A thing attached to another (file, branch); a filter that is on or off, or a `popup` in a toolbar. `iconOnly` where there is no room, with `useNarrow` (`hooks.ts`) to know it; `MenuButton` and `Combobox` have it too. `marks` is a badge, a dot or an icon after the text, which is cut before them |
+| `Chip`, `ChipButton` | A thing attached to another (file, branch); a filter that is on or off, or a `popup` in a toolbar. `iconOnly` where there is no room, with `useNarrow` (`hooks.ts`) to know it; `MenuButton` and `Combobox` have it too. `marks` is a badge, a dot or an icon after the text, which is cut before them. A button has no box until the pointer is on it or it is on; `look="todo"` is for one that waits for a first choice, such as a model, and `plain` for a fact without a box |
 | `BrandIcon` | The logo of a messaging service, from the type of its channel. `Icon` has no brand |
 | `DropArea` | A part of a page that also takes dropped files: a folder, a chat. Always with a `FileButton`. A `DropZone` inside it takes its own files, and an open dialog covers it |
 | `ResizeHandle` | The edge of a side panel, by dragging or with the arrows. Not on phones |
@@ -378,7 +378,7 @@ people search with them.
 | Remote access | Accès à distance | 远程访问 | 遠端存取 | Accès distant |
 | Encryption | Chiffrement | 加密 | 加密 | Vault |
 | Authentication | Authentification | 身份验证 | 身分驗證 | Security |
-| Channels | Canaux | 渠道 | 渠道 | 频道, 頻道 |
+| Channels (the page; one of them is a *canal* m.) | Messageries | 渠道 | 渠道 | 频道, 頻道 |
 | Webhooks, Hooks | Webhooks, Hooks | Webhook, 钩子 | Webhook, Hook | 鉤子 |
 | Configuration | Configuration | 配置 | 設定檔 | 組態 |
 

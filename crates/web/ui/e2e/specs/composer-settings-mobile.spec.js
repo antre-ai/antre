@@ -57,12 +57,10 @@ test.describe("Composer settings on phones", () => {
 		const chip = page.locator("#chatComposer").getByRole("button", { description: "Message settings", exact: true });
 		const effort = chip.getByText("· High", { exact: true });
 		await expect(effort).toBeVisible();
-		const [name, effortBox, chipBox] = await Promise.all(
-			[chip.getByText("A model whose name is far too long for a phone", { exact: true }), effort, chip].map((part) =>
-				part.boundingBox(),
-			),
-		);
-		expect(name.width).toBeGreaterThan(60);
+		const modelName = chip.getByText("A model whose name is far too long for a phone", { exact: true });
+		// The bar first gives up the text of the permissions.
+		await expect.poll(async () => (await modelName.boundingBox()).width).toBeGreaterThan(60);
+		const [name, effortBox, chipBox] = await Promise.all([modelName, effort, chip].map((part) => part.boundingBox()));
 		expect(effortBox.x).toBeGreaterThanOrEqual(name.x + name.width - 1);
 		expect(effortBox.x + effortBox.width).toBeLessThanOrEqual(chipBox.x + chipBox.width);
 		expect(pageErrors).toEqual([]);

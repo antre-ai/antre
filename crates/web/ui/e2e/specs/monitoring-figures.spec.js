@@ -267,7 +267,8 @@ test.describe("Monitoring tabs", () => {
 		await expect(page.getByText("Metrics are not enabled", { exact: true })).toBeVisible();
 		await expect(page.getByText("enabled = true", { exact: false })).toBeVisible();
 		await expect(page.getByRole("alert")).toHaveCount(0);
-		await expect(page.getByRole("tab")).toHaveCount(0);
+		// Only those of the settings.
+		await expect(page.getByRole("tablist")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
 

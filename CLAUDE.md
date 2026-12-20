@@ -134,8 +134,9 @@ npx tsc --noEmit       # Type check (strict, must be 0 errors)
 
 ### Adding a Settings Section
 
-Add one entry to `crates/web/ui/src/pages/settings-sections.ts`, with an `icon` of the set
-(`IconName`), and its name in the four locales. A new icon is a mask in `src/theme/icons.css`;
+Add one entry to a category of `crates/web/ui/src/pages/settings-sections.ts`, with an `icon`
+of the set (`IconName`), and its name in the four locales. The menu lists the categories.
+A new icon is a mask in `src/theme/icons.css`;
 `npm run build:theme` adds its name to the type. Add the id to `e2e/settings-sections.js` too.
 
 ### E2E Test Shims

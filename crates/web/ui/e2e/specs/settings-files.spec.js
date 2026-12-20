@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, watchPageErrors, openSettingsSection } = require("../helpers");
 const { chooseRowAction } = require("../row-menu");
 
 function entry(name, kind, options = {}) {
@@ -303,7 +303,7 @@ test.describe("Settings > Files", () => {
 		});
 		const question = page.getByRole("alertdialog");
 		const openFilesFromMenu = async () => {
-			await page.getByRole("link", { name: "Files", exact: true }).click();
+			await openSettingsSection(page, "files");
 			await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible();
 		};
 		await navigateAndWait(page, "/settings/profile");
@@ -326,7 +326,8 @@ test.describe("Settings > Files", () => {
 			);
 		await expect(question).toContainText("already there");
 		await page.goBack();
-		await expect(page).toHaveURL(/\/settings\/crons$/);
+		// The first tab of its category, which the menu opened before it.
+		await expect(page).toHaveURL(/\/settings\/projects$/);
 		await expect(question).toHaveCount(0);
 		expect(uploads.sort()).toEqual(["a.txt", "b.txt", "c.txt"]);
 
@@ -338,7 +339,7 @@ test.describe("Settings > Files", () => {
 		await dialog.getByRole("button", { name: "Rename", exact: true }).click();
 		await expect.poll(() => refuseRename).not.toBeNull();
 		await page.goBack();
-		await expect(page).toHaveURL(/\/settings\/crons$/);
+		await expect(page).toHaveURL(/\/settings\/projects$/);
 		const refused = page.waitForResponse("**/api/files/move");
 		refuseRename();
 		await (await refused).finished();
@@ -716,7 +717,7 @@ test.describe("Settings > Files", () => {
 			.setInputFiles(names.map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("new") })));
 		await uploaded;
 		await expect.poll(() => uploads.length).toBeGreaterThan(1);
-		await page.getByRole("link", { name: "User profile", exact: true }).click();
+		await openSettingsSection(page, "profile");
 		await expect(page).toHaveURL(/\/settings\/profile$/);
 
 		const toasts = page.getByTestId("toast");

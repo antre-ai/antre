@@ -11,9 +11,9 @@ const DEVICES = {
 test("every section of the settings is checked", async ({ page }) => {
 	const pageErrors = watchPageErrors(page);
 	await navigateAndWait(page, "/settings/profile");
-	const links = page.locator("[data-section]");
+	const links = page.locator("a[data-sections]");
 	await expect(links.first()).toBeVisible();
-	const sections = await links.evaluateAll((items) => items.map((item) => item.dataset.section));
+	const sections = await links.evaluateAll((items) => items.flatMap((item) => item.dataset.sections.split(" ")));
 	expect([...new Set(sections)].sort()).toEqual([...SETTINGS_SECTIONS].sort());
 	expect(pageErrors).toEqual([]);
 });

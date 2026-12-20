@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors, openSettingsSection } = require("../helpers");
 const { mockRpcs } = require("../mock-rpc");
 const { fakeMicrophone, refuseMicrophone } = require("../sound-mocks");
 
@@ -154,7 +154,7 @@ test.describe("Settings > Voice > Speech test", () => {
 		await expect(stop("OpenAI Whisper")).toHaveCount(0);
 		await expect.poll(microphone.states).toEqual(["ended", "live"]);
 
-		await page.getByRole("link", { name: "User profile", exact: true }).click();
+		await openSettingsSection(page, "profile");
 		await expect(page).toHaveURL(/\/settings\/profile$/);
 		await expect.poll(microphone.states).toEqual(["ended", "ended"]);
 		expect(pageErrors).toEqual([]);

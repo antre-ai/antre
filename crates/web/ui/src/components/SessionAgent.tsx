@@ -44,7 +44,12 @@ export function SessionAgent({
 	const avatar = <Avatar size="sm">{emoji || [...name.trim()][0]?.toUpperCase() || "?"}</Avatar>;
 
 	if (!canSwitch) {
-		if (!iconOnly) return <Chip icon={avatar}>{name}</Chip>;
+		if (!iconOnly)
+			return (
+				<Chip look="plain" icon={avatar}>
+					{name}
+				</Chip>
+			);
 		return (
 			<span className="inline-flex" {...tipAttributes(name, name)}>
 				{avatar}

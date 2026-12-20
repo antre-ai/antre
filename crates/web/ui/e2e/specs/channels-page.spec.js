@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, waitForWsConnected, watchPageErrors, openSettingsSection } = require("../helpers");
 const { holdRpc, mockRpcs } = require("../mock-rpc");
 
 const MATRIX = {
@@ -35,12 +35,12 @@ async function serve(page, answers) {
 }
 
 async function leavePage(page) {
-	await page.locator('[data-section="notifications"]').click();
+	await openSettingsSection(page, "notifications");
 	await expect(page).toHaveURL(/\/settings\/notifications$/);
 }
 
 async function comeBack(page) {
-	await page.locator('[data-section="channels"]').click();
+	await openSettingsSection(page, "channels");
 	await expect(page).toHaveURL(/\/settings\/channels$/);
 }
 

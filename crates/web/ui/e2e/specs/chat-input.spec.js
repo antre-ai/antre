@@ -740,14 +740,14 @@ test.describe("Chat input and slash commands", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("composer bar follows the mockup: attach and dictation first, meter and send last", async ({ page }) => {
+	test("the bar starts with attach, then has the meter, the model, dictation and send", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const order = await page.evaluate(() =>
 			Array.from(document.querySelectorAll(".chat-composer-footer [id]"))
 				.map((el) => el.id)
 				.filter((id) => ["attachBtn", "micBtn", "modelComboBtn", "tokenBar", "sendBtn"].includes(id)),
 		);
-		expect(order).toEqual(["attachBtn", "micBtn", "modelComboBtn", "tokenBar", "sendBtn"]);
+		expect(order).toEqual(["attachBtn", "tokenBar", "modelComboBtn", "micBtn", "sendBtn"]);
 		await expect(page.getByRole("button", { name: "Voice input" })).toBeVisible();
 		await expect(page.locator("#modelComboBtn")).not.toHaveText(/^loading/i);
 		expect(pageErrors).toEqual([]);

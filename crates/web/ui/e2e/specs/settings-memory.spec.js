@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, watchPageErrors, openSettingsSection } = require("../helpers");
 const { holdRpc, mockRpcs } = require("../mock-rpc");
 
 test.describe("Settings > Memory page", () => {
@@ -74,7 +74,7 @@ test.describe("Settings > Memory page", () => {
 			await navigateAndWait(page, "/settings/memory");
 			await page.getByRole("button", { name: button, exact: true }).click();
 			await expect.poll(save.count).toBe(1);
-			await page.locator('.settings-nav-item[data-section="hooks"]').click();
+			await openSettingsSection(page, "hooks");
 			await expect(page.getByRole("heading", { name: "Hooks", exact: true })).toBeVisible();
 			await save.answer({ __error: { code: "UNAVAILABLE", message: "the disk is full" } });
 			await expect(page.getByRole("alert").filter({ hasText: "the disk is full" })).toHaveText(said);

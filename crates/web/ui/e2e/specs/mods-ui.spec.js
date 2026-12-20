@@ -8,6 +8,7 @@ const {
 	sendRpcFromPage,
 	waitForWsConnected,
 	watchPageErrors,
+	openSettingsSection,
 } = require("../helpers");
 const { openChat, openPaneFromMenu } = require("../side-panes-helpers");
 const { holdRpc } = require("../mock-rpc");
@@ -243,8 +244,7 @@ test.describe("App-drawn mod UI", () => {
 		const field = page.getByLabel("Install from a folder", { exact: true });
 		await field.fill("/mods/clock");
 		await field.press("Enter");
-		const skills = { name: "Skills", exact: true };
-		await page.getByRole("button", skills).or(page.getByRole("link", skills)).click();
+		await openSettingsSection(page, "skills");
 		await expect(field).toHaveCount(0);
 		await install.answer({ __error: { code: "INTERNAL", message: "the disk is full" } });
 		await expect(page.getByTestId("toast")).toContainText("Could not install /mods/clock: the disk is full");

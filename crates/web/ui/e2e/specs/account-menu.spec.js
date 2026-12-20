@@ -39,7 +39,6 @@ test.describe("Account menu", () => {
 		await navigateAndWait(page, "/chats/main");
 		await page.evaluate(() => {
 			localStorage.removeItem("antre-sidebar-collapsed");
-			localStorage.removeItem("antre-theme");
 		});
 		await page.reload();
 		await expectPageContentMounted(page);
@@ -58,44 +57,6 @@ test.describe("Account menu", () => {
 		await accountButton(page).click();
 		await page.getByRole("menu").getByRole("menuitem", { name: "Settings", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/profile$/);
-		expect(pageErrors).toEqual([]);
-	});
-
-	test("each theme applies, is remembered and shows as checked", async ({ page }) => {
-		const pageErrors = watchPageErrors(page);
-		const menu = page.getByRole("menu");
-		await accountButton(page).click();
-		await expect(menu.getByRole("menuitemradio", { name: "System theme", exact: true })).toHaveAttribute(
-			"aria-checked",
-			"true",
-		);
-		await page.keyboard.press("Escape");
-
-		for (const [label, theme] of [
-			["Dark theme", "dark"],
-			["Light theme", "light"],
-		]) {
-			await accountButton(page).click();
-			await menu.getByRole("menuitemradio", { name: label, exact: true }).click();
-			await expect(menu).toHaveCount(0);
-			await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-			await accountButton(page).click();
-			await expect(menu.getByRole("menuitemradio", { name: label, exact: true })).toHaveAttribute(
-				"aria-checked",
-				"true",
-			);
-			await page.keyboard.press("Escape");
-		}
-
-		await page.reload();
-		await expectPageContentMounted(page);
-		await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-
-		await page.emulateMedia({ colorScheme: "dark" });
-		await accountButton(page).click();
-		await menu.getByRole("menuitemradio", { name: "System theme", exact: true }).click();
-		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-		expect(await page.evaluate(() => localStorage.getItem("antre-theme"))).toBe("system");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -153,7 +114,6 @@ test.describe("Account menu", () => {
 
 		await button.click();
 		const menu = page.getByRole("menu");
-		await expect(menu.getByRole("menuitemradio", { name: "Dark theme", exact: true })).toBeVisible();
 		await menu.getByRole("menuitem", { name: "Settings", exact: true }).click();
 		await expect(page).toHaveURL(/\/settings\/profile$/);
 		expect(pageErrors).toEqual([]);
@@ -163,20 +123,15 @@ test.describe("Account menu", () => {
 test.describe("Account menu on a phone", () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-	test("the drawer's account row opens a sheet with the theme and Settings", async ({ page }) => {
+	test("the drawer's account row opens a sheet with Settings", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats/main");
-		await page.evaluate(() => localStorage.removeItem("antre-theme"));
 		await page.getByRole("button", { name: "Open sidebar" }).click();
 		await expect(page.locator("#sessionsPanel")).toHaveClass(/open/);
 
 		await accountButton(page).click();
 		const sheet = page.getByRole("menu");
 		await expect(sheet.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
-		await sheet.getByRole("menuitemradio", { name: "Dark theme", exact: true }).click();
-		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-
-		await accountButton(page).click();
 		await sheet.getByRole("menuitem", { name: "Settings", exact: true }).click();
 		await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);
 		await expect(page).toHaveURL(/\/settings$/);

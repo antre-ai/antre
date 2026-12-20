@@ -132,7 +132,11 @@ test.describe("App shell", () => {
 		await expect(page.getByRole("heading", { name: "Mods", exact: true })).toBeVisible();
 		await expect(page.getByLabel("Install from a folder", { exact: true })).toBeVisible();
 		await expect(page.getByRole("region", { name: "Registry" })).toBeVisible();
-		await expect(page.getByRole("link", { name: "Mods", exact: true })).toHaveAttribute("aria-current", "page");
+		await expect(page.getByRole("link", { name: "Skills and tools", exact: true })).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
+		await expect(page.getByRole("tab", { name: "Mods", exact: true })).toHaveAttribute("aria-selected", "true");
 
 		expect(pageErrors).toEqual([]);
 	});

@@ -64,13 +64,7 @@ export default {
 	},
 	header: {
 		settings: "Settings",
-		changelog: "Changelog",
-		reportIssueTitle: "Report an issue",
-		themeLight: "Light theme",
-		themeSystem: "System theme",
-		themeDark: "Dark theme",
 		signOut: "Log out",
-		discussions: "GitHub forum",
 		commandPalette: "Command palette",
 		search: "Search",
 	},

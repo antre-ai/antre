@@ -1,7 +1,7 @@
 @layer components {
   /* Chat header */
 
-  /* Nothing in it wraps or covers its neighbour: `useHeaderStep` takes parts away until each name has its `--room`,
+  /* Nothing in it wraps or covers its neighbour: `useRoomStep` takes parts away until each name has its `--room`,
      then the names grow to their text with what is left. */
   .chat-toolbar {
     flex: none;
@@ -46,24 +46,30 @@
   .chat-toolbar[data-without~="branch"] .chat-toolbar__branch,
   .chat-toolbar[data-without~="places"] > :is(.chat-toolbar__project, .chat-toolbar__image, #sessionHeaderToolbarMount),
   .chat-toolbar[data-without~="pull"] .chat-toolbar__pull,
-  .chat-toolbar[data-without~="permissions"] > #permissionModeMount,
   .chat-toolbar[data-without~="sandbox"] > .chat-toolbar__sandbox,
   .chat-toolbar[data-without~="changes"] > #gitStatusMount { display: none; }
   /* Whole buttons only go for what it takes to tell the session from another. */
   .chat-toolbar[data-without~="pull"] .chat-toolbar__title { --room: 110px; }
-  .chat-toolbar[data-without~="mode"] { gap: var(--space-1); }
-  .chat-toolbar[data-without~="mode"] .chat-toolbar__slash { margin-inline: 0; }
+
+  .chat-toolbar__names { display: grid; min-width: 0; text-align: start; }
+  .chat-toolbar__names > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-toolbar__where { display: none; }
 
   /* A session in a side pane has no sidebar of its own. */
   body.is-embedded .chat-toolbar > .chat-toolbar__menu { display: none; }
 
   @media (min-width: 768px) {
-    .chat-toolbar > .chat-toolbar__menu { display: none; }
+    .chat-toolbar > :is(.chat-toolbar__menu, .chat-toolbar__new) { display: none; }
   }
 
   @media (max-width: 767px) {
     .chat-toolbar { padding: var(--safe-top, 0px) calc(6px + var(--safe-right)) 0 calc(6px + var(--safe-left)); }
     .chat-toolbar .chat-toolbar__title { --room: 130px; }
+    /* The agent goes under the name of the session, which takes what is left. */
+    .chat-toolbar :is(.chat-toolbar__agent, .chat-toolbar__slash) { display: none; }
+    .chat-toolbar .chat-toolbar__title:not(.is-renaming) { max-width: none; }
+    .chat-toolbar .chat-toolbar__names { font-size: 15px; font-weight: 600; line-height: 20px; }
+    .chat-toolbar .chat-toolbar__where { display: block; color: var(--ink-muted); font-family: var(--font-text); font-size: 12px; font-weight: 400; line-height: 16px; }
     .chat-toolbar > :is(.chat-toolbar__project, .chat-toolbar__image, #sessionHeaderToolbarMount) { display: none; }
   }
 
@@ -106,7 +112,7 @@
   }
 
   .chat-column > .chat-requests { flex-shrink: 1; min-height: 7rem; scroll-padding-bottom: 8rem; }
-  .chat-column > .chat-requests:has(.an-form-message) { scroll-padding-bottom: 11rem; }
+  .chat-column > .chat-requests:has(.an-form-message) { scroll-padding-bottom: 12.5rem; }
   /* Screen readers follow it from the start: it stays, without taking room. */
   .chat-column > .chat-requests:empty { display: block; min-height: 0; margin-top: 0; }
   .composer-dock { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -120,6 +126,7 @@
 
   @media (max-height: 559px) {
     .chat-toolbar { min-height: var(--control-l); }
+    .chat-toolbar .chat-toolbar__where { display: none; }
     /* What still has no room scrolls under the composer. */
     .chat-column { overflow: hidden auto; }
     .chat-column > #messages { min-height: 2.5rem; padding-block: var(--space-2); }
@@ -214,6 +221,7 @@
 
   .chat-composer-footer {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-1);
@@ -228,16 +236,17 @@
     min-width: 0;
   }
 
-  .chat-composer-tools { flex: 1 1 auto; flex-wrap: wrap; }
-  .chat-composer-actions { gap: var(--space-2); flex: none; }
+  .chat-composer-tools { flex: none; }
+  .chat-composer-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+  .chat-composer-footer.is-measured { width: max-content; }
+  .chat-composer-footer.is-measured :is(.composer-model, .composer-settings-chip) { max-width: 150px; }
   .composer-pickers { display: contents; }
   .composer-model { max-width: min(56vw, 360px); }
   .composer-settings-slot { display: none; min-width: 0; }
 
   /* Phones: one chip stands for all the pickers, so that the bar keeps a single line. */
   @media (max-width: 767px) {
-    .chat-composer-footer { gap: var(--space-2); }
-    .chat-composer-tools { flex-wrap: nowrap; }
+    .chat-composer-footer, .chat-composer-actions { flex-wrap: nowrap; }
     .composer-pickers { display: none; }
     .composer-settings-slot { display: flex; }
   }
@@ -401,6 +410,10 @@
    library, which comes after. */
 
 .an-btn.composer-send { --btn-hover: var(--lake-hover); border-radius: var(--corner-pill); background: var(--lake); color: var(--on-lake); }
+@media (max-width: 767px), (pointer: coarse) {
+  .an-btn.an-btn--icon.composer-send { width: 36px; height: 36px; min-height: 0; }
+  .composer-send::before { content: ""; position: absolute; inset: -5px; }
+}
 .composer-send[data-mode="stop"] { --btn-hover: var(--ink); background: var(--ink-strong); color: var(--ground); }
 
 /* Queue */

@@ -2,15 +2,8 @@
 
 import { h, render } from "preact";
 import { InstallBanner, type InstallWay } from "./components/InstallBanner";
-import {
-	canPromptInstall,
-	isAndroid,
-	isIOS,
-	isNativeApp,
-	isStandalone,
-	promptInstall,
-	setupInstallPrompt,
-} from "./pwa";
+import { isMobileApp } from "./native-app";
+import { canPromptInstall, isAndroid, isIOS, isStandalone, promptInstall, setupInstallPrompt } from "./pwa";
 
 const DISMISS_KEY = "pwa-install-dismissed";
 const DISMISS_DAYS = 7;
@@ -30,7 +23,7 @@ function isIOSSafari(): boolean {
 }
 
 export function initInstallBanner(): void {
-	if (isStandalone() || isNativeApp() || isDismissed()) return;
+	if (isStandalone() || isMobileApp() || isDismissed()) return;
 	const host = document.getElementById("installBanner");
 	if (!host) return;
 
