@@ -60,7 +60,7 @@ export default {
 		toolsDisabled: "Outils désactivés",
 		shellMode: "mode /sh",
 	},
-	micStarting: "Démarrage du microphone…",
+	micStarting: "Démarrage du micro…",
 	micStopAndSend: "Cliquez pour arrêter et transcrire",
 	voiceNote: {
 		label: "Note vocale",
