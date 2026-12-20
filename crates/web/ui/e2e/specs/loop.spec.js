@@ -95,8 +95,12 @@ test.describe("Session loops", () => {
 		await expect(banner.getByText("Waiting: CI is still queued", { exact: true })).toBeVisible();
 
 		await mockRpcs(page, { "loop.stop": { stopped: true } });
-		await banner.getByRole("button", { name: "Stop the loop", exact: true }).click();
+		await page.locator("#chatInput").focus();
+		await page.keyboard.press("Shift+Tab");
+		await banner.getByRole("button", { name: "Stop the loop", exact: true }).focus();
+		await page.keyboard.press("Enter");
 		await expect(page.getByTestId("loop-banner")).toHaveCount(0);
+		await expect(page.locator("#chatInput")).toBeFocused();
 		expect(await rpcCalls(page, "loop.stop")).toEqual([{ sessionKey: "main" }]);
 		expect(pageErrors).toEqual([]);
 	});

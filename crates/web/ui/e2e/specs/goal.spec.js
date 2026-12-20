@@ -48,8 +48,12 @@ test.describe("Session goals", () => {
 		const stored = await expectRpcOk(page, "goal.get", { sessionKey: "main" });
 		expect(stored.payload.goal.status).toBe("paused");
 
-		await banner.getByRole("button", { name: "Stop the goal", exact: true }).click();
+		await banner.getByRole("button", { name: "Resume the goal", exact: true }).focus();
+		await page.keyboard.press("Tab");
+		await expect(banner.getByRole("button", { name: "Stop the goal", exact: true })).toBeFocused();
+		await page.keyboard.press("Enter");
 		await expect(page.getByTestId("goal-banner")).toHaveCount(0);
+		await expect(page.locator("#chatInput")).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 

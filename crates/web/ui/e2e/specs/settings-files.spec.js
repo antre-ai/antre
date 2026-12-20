@@ -310,7 +310,8 @@ test.describe("Settings > Files", () => {
 		await mockFileRoutes(page, async (route, request) => {
 			const pathname = new URL(request.url()).pathname;
 			if (request.method() === "GET" && pathname === "/api/files/entries") {
-				await fulfillEntries(route, "", [entry("docs", "directory"), entry("report.txt", "file", { sizeBytes: 25 })]);
+				const kept = deleteRequests.some(({ path }) => path === "docs") ? [] : [entry("docs", "directory")];
+				await fulfillEntries(route, "", [...kept, entry("report.txt", "file", { sizeBytes: 25 })]);
 				return true;
 			}
 			if (request.method() === "GET" && pathname === "/api/files/content") {
@@ -382,8 +383,12 @@ test.describe("Settings > Files", () => {
 		await chooseRowAction(page, "docs", "Delete");
 		const deleteFolder = page.getByRole("alertdialog", { name: "Delete docs?" });
 		await expect(deleteFolder).toContainText("The folder and everything in it will be deleted.");
-		await deleteFolder.getByRole("button", { name: "Delete the folder", exact: true }).click();
+		const confirmFolder = deleteFolder.getByRole("button", { name: "Delete the folder", exact: true });
+		await confirmFolder.focus();
+		await page.keyboard.press("Enter");
 		await expect.poll(() => deleteRequests).toEqual([{ path: "docs", recursive: true }]);
+		// The keyboard goes on from the row that took the place of the folder.
+		await expect(page.getByRole("row", { name: /report\.txt/ }).locator(":focus")).toHaveCount(1);
 
 		await chooseRowAction(page, "report.txt", "Delete");
 		await page

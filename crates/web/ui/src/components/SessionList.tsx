@@ -19,6 +19,7 @@ import {
 	statusFilter,
 	UNGROUPED,
 } from "../sessions/organization";
+import { useRowFocus } from "../sessions/row-focus";
 import { type ChildCounts, rowSlot, type SlotKind } from "../sessions/row-status";
 import { pendingDeleteKeys, renameSession, renamingSessionKey } from "../sessions/session-actions";
 import { sessionDisplayName } from "../sessions/session-label";
@@ -253,6 +254,7 @@ function SessionItem({
 	const renaming = renamingSessionKey.value === session.key;
 	const trigger = contextMenuTrigger(() => sessionMenu(session));
 	const link = useRef<HTMLAnchorElement>(null);
+	useRowFocus(link, session.key);
 	return (
 		<a
 			ref={link}

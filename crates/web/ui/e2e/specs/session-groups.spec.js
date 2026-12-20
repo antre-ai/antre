@@ -104,6 +104,50 @@ test.describe("Session list groups, pins and filters", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the keyboard goes on from the list when a row or a group goes away", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const act = async (name, action) => {
+			const button = page.locator("#sessionList").getByRole("button", { name: `Actions for ${name}`, exact: true });
+			await button.focus();
+			await page.keyboard.press("Enter");
+			await page.getByRole("menuitem", { name: action, exact: true }).focus();
+			await page.keyboard.press("Enter");
+		};
+		const keys = [];
+		for (const label of ["Kept", "Dropped"]) {
+			await createSession(page);
+			const key = await activeSessionKey(page);
+			await expectRpcOk(page, "sessions.patch", { key, label });
+			await expect(sessionRow(page, key)).toContainText(label);
+			keys.push(key);
+		}
+		const [kept, dropped] = keys;
+		await sessionRow(page, "main").click();
+		await expect(page).toHaveURL(/\/chats\/main$/);
+		await waitForChatSessionReady(page);
+
+		// The row of the same session, drawn in another section.
+		await act("Kept", "Pin");
+		await expect(rowIn(section(page, "Pinned"), kept)).toBeFocused();
+		await act("Kept", "Unpin");
+		await expect(section(page, "Pinned")).toHaveCount(0);
+		await expect(sessionRow(page, kept)).toBeFocused();
+
+		const following = await page.locator("#sessionList .session-item").evaluateAll((rows, key) => {
+			const place = rows.findIndex((row) => row.dataset.sessionKey === key);
+			return (rows[place + 1] ?? rows[place - 1]).dataset.sessionKey;
+		}, dropped);
+		await act("Dropped", "Delete");
+		await expect(sessionRow(page, dropped)).toHaveCount(0);
+		await expect(sessionRow(page, following)).toBeFocused();
+
+		await createGroup(page, "Work");
+		await act("Work", "Delete the group");
+		await expect(section(page, "Work")).toHaveCount(0);
+		await expect(page.locator("#sessionList :focus")).toHaveCount(1);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("dragging a row onto a section moves or pins it", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await createSession(page);

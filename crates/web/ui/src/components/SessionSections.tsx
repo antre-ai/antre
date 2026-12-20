@@ -26,6 +26,7 @@ import {
 	toggleSectionCollapsed,
 	UNGROUPED,
 } from "../sessions/organization";
+import { useRowFocus } from "../sessions/row-focus";
 import { ALL_AGENTS, setSessionAgentFilter } from "../stores/external-agents-store";
 import type { Session } from "../stores/session-store";
 import { Button } from "./ui/Button";
@@ -254,6 +255,7 @@ export function SessionSection({
 	const index = group ? groups.findIndex((g) => g.id === group.id) : -1;
 	const renaming = !!group && editingGroupId.value === group.id;
 	const header = useRef<HTMLDivElement>(null);
+	useRowFocus(header);
 	const sectionMenu = group ? () => groupMenu(group, index, groups.length, t) : menu;
 
 	const accepts = (e: DragEvent): boolean => !!onDropSession && !!e.dataTransfer?.types.includes(SESSION_DRAG_TYPE);
