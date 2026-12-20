@@ -210,9 +210,6 @@ function setStatus(state: "" | "connecting" | "connected", key: string): void {
 	if (dot) {
 		dot.className = `app-status-dot ${state}`;
 		render(h(ConnectionDot, { live }), dot);
-		// The page comes with the words of the state it starts in.
-		dot.removeAttribute("title");
-		delete dot.dataset.i18nTitle;
 	}
 	if (sText) {
 		// The dot is enough when all is well.

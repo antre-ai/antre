@@ -214,16 +214,19 @@ export function setLocale(lng: string): Promise<void> {
 	);
 }
 
-function applyStaticTranslation(el: Element, key: string | null, attrName?: string): void {
+function applyStaticTranslation(el: Element, key: string | null, ...attributes: string[]): void {
 	if (!key) return;
 	const translated = i18next.t(key);
 	// Only update if i18next returned a real translation (not the key itself).
 	if (!(translated && translated !== key)) return;
-	if (attrName) {
-		el.setAttribute(attrName, translated);
-		return;
-	}
-	el.textContent = translated;
+	if (attributes.length === 0) el.textContent = translated;
+	for (const name of attributes) el.setAttribute(name, translated);
+}
+
+/** Names an element that the template draws, in its tooltip and for screen readers, in every language until the next call. */
+export function labelStaticElement(el: HTMLElement, key: string): void {
+	el.dataset.i18nLabel = key;
+	applyStaticTranslation(el, key, "aria-label", "data-tip");
 }
 
 /**
@@ -231,18 +234,20 @@ function applyStaticTranslation(el: Element, key: string | null, attrName?: stri
  *
  * Supported markers:
  * - `data-i18n="ns:key"`: set element textContent
- * - `data-i18n-title="ns:key"`: set `title` attribute
+ * - `data-i18n-label="ns:key"`: its accessible name, and the tooltip that shows it
+ * - `data-i18n-tip="ns:key"`: a tooltip that says more than the text of the element
  * - `data-i18n-placeholder="ns:key"`: set `placeholder` attribute
  * - `data-i18n-aria-label="ns:key"`: set `aria-label` attribute
  */
 export function translateStaticElements(root: Element | null): void {
 	if (!root) return;
 	const elements = root.querySelectorAll(
-		"[data-i18n],[data-i18n-title],[data-i18n-placeholder],[data-i18n-aria-label]",
+		"[data-i18n],[data-i18n-label],[data-i18n-tip],[data-i18n-placeholder],[data-i18n-aria-label]",
 	);
 	for (const el of elements) {
 		applyStaticTranslation(el, el.getAttribute("data-i18n"));
-		applyStaticTranslation(el, el.getAttribute("data-i18n-title"), "title");
+		applyStaticTranslation(el, el.getAttribute("data-i18n-label"), "aria-label", "data-tip");
+		applyStaticTranslation(el, el.getAttribute("data-i18n-tip"), "data-tip", "aria-description");
 		applyStaticTranslation(el, el.getAttribute("data-i18n-placeholder"), "placeholder");
 		applyStaticTranslation(el, el.getAttribute("data-i18n-aria-label"), "aria-label");
 	}

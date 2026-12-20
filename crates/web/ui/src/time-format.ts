@@ -33,7 +33,9 @@ function hydrateTimeElements(): void {
 		const when = readTime(el);
 		if (!when) continue;
 		el.textContent = shortText(when, el.getAttribute("data-format"));
-		el.title = formatDateTime(when);
+		const exact = formatDateTime(when);
+		el.setAttribute("data-tip", exact);
+		el.setAttribute("aria-description", exact);
 		el.setAttribute("data-hydrated", "1");
 	}
 }

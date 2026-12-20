@@ -8,7 +8,6 @@ process.env.TZ = "Asia/Tokyo";
 /** The part of a <time> element that the source reads and writes. */
 class TimeElement {
 	textContent = "";
-	title = "";
 	constructor(private readonly attributes: Record<string, string>) {}
 	getAttribute(name: string): string | null {
 		return this.attributes[name] ?? null;
@@ -40,7 +39,7 @@ function shown(attributes: Record<string, string>): { text: string; exact: strin
 	onPage = [element];
 	redraw();
 	const plain = (text: string): string => text.replace(/[\u00a0\u202f]/g, " ");
-	return { text: plain(element.textContent), exact: plain(element.title) };
+	return { text: plain(element.textContent), exact: plain(element.getAttribute("data-tip") ?? "") };
 }
 
 afterEach(() => {

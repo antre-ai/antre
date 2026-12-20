@@ -34,16 +34,16 @@ export function applyTip(element: HTMLElement, tip: string | undefined, label?: 
 	}
 }
 
-/** The whole text of a control or of a line, shown only while its box cuts it. Screen readers already have it whole. */
+/** The whole text of a control or of a line, shown only while its box cuts or hides it. Screen readers already have it whole. */
 export function cutTipAttributes(text: string | undefined): TipAttributes {
 	return hosted && text ? { "data-tip": text, "data-tip-cut": "" } : {};
 }
 
-const LABELS = ".an-btn__label, .an-chip__label, .an-tab__label, .an-select__value";
+const LABELS = ".an-btn__label, .an-chip__label, .an-tab__label, .an-select__value, [data-tip-label]";
 
 function isCut(anchor: HTMLElement): boolean {
 	const text = anchor.querySelector(LABELS) ?? anchor;
-	return text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight;
+	return !text.checkVisibility() || text.scrollWidth > text.clientWidth || text.scrollHeight > text.clientHeight;
 }
 
 interface OpenTip {

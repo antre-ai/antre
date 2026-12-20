@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { expectPageContentMounted, navigateAndWait, watchPageErrors } = require("../helpers");
+const { expectPageContentMounted, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
 
 test.use({ serviceWorkers: "block" });
 
@@ -33,6 +33,33 @@ test.describe("App shell", () => {
 		await expect(page.locator("body")).not.toHaveClass(/sidebar-collapsed/);
 		await expect(page.locator("#sessionList")).toBeVisible();
 
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the sidebar draws its tips, and names its buttons once their labels are hidden", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const tip = page.getByRole("tooltip");
+		await page.locator("#statusDot").hover();
+		await expect(tip).toHaveText("Connected");
+		await page.locator("#memoryInfo").hover();
+		await expect(tip).toHaveText("Memory used by Antre · Free memory of this machine");
+		// Nothing to add to a label that can be read.
+		const search = page.getByRole("button", { name: "Search", exact: true });
+		await search.focus();
+		await page.keyboard.press("Shift+Tab");
+		await expect(page.getByRole("button", { name: "New session", exact: true })).toBeFocused();
+		await expect(tip).toHaveCount(0);
+
+		await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+		await page.getByRole("button", { name: "New session", exact: true }).hover();
+		await expect(tip).toHaveText("New session");
+		await search.hover();
+		await expect(tip).toHaveText("Search");
+		await page.locator("#titleLink").hover();
+		await expect(tip).toHaveText(/^Antre/);
+		await expect(page.locator("#sessionsPanel [title]")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

@@ -78,11 +78,11 @@ test.describe("quota wait", () => {
 		await expect(row).not.toHaveClass(/replying/);
 		const clock = row.locator(".session-slot--quotaWait");
 		await expect(clock).toBeVisible();
-		await expect(clock).toHaveAttribute("title", /^kimi-code quota used up — resumes at /);
+		await expect(clock).toHaveAccessibleName(/^kimi-code quota used up — resumes at /);
 		await expect(row.locator(".session-line2")).toHaveText(/^Quota · \d/);
 		// The whole label fits: the time is what matters.
-		const chip = row.locator(".session-chip");
-		await expect(chip).toHaveAttribute("title", /^kimi-code quota used up — resumes at /);
+		const chip = row.locator(".session-chip .an-badge");
+		await expect(chip).toHaveAccessibleDescription(/^kimi-code quota used up — resumes at /);
 		const [chipBox, rowBox] = await Promise.all([chip.boundingBox(), row.boundingBox()]);
 		expect(chipBox.x + chipBox.width).toBeLessThan(rowBox.x + rowBox.width);
 
@@ -140,7 +140,9 @@ test.describe("quota wait", () => {
 		await expect(status).toContainText(/\(in 1[4-6] min\)/);
 		const row = page.locator('.session-item[data-session-key="main"]');
 		await expect(row).toHaveAttribute("data-row-slot", "quotaWait");
-		await expect(row.locator(".session-chip")).toHaveAttribute("title", /reset time unknown — next attempt at/);
+		await expect(row.locator(".session-chip .an-badge")).toHaveAccessibleDescription(
+			/reset time unknown — next attempt at/,
+		);
 
 		// One notice and one button, also when the run is refused again.
 		await refuseMain(page, "12:30 CET");
@@ -173,10 +175,9 @@ test.describe("quota wait", () => {
 		await expect(status).toContainText("another provider may answer sooner — next attempt at");
 		await expect(status).toContainText(/\(in [3-5] min\)\. To fix: openai: key refused\./);
 		await expect(page.getByTestId("thread-error")).toHaveCount(0);
-		await expect(page.locator('.session-item[data-session-key="main"] .session-chip')).toHaveAttribute(
-			"title",
-			/^kimi-code quota used up — next attempt at /,
-		);
+		await expect(
+			page.locator('.session-item[data-session-key="main"] .session-chip .an-badge'),
+		).toHaveAccessibleDescription(/^kimi-code quota used up — next attempt at /);
 		expect(pageErrors).toEqual([]);
 	});
 

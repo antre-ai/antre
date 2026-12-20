@@ -17,7 +17,7 @@ const TONE_CLASS: Record<Tone, string> = {
 	agent: "lantern",
 };
 
-export interface BadgeProps extends Omit<ComponentProps<"span">, "class" | "className" | "size" | "icon"> {
+export interface BadgeProps extends Omit<ComponentProps<"span">, "class" | "className" | "size" | "icon" | "title"> {
 	tone?: Tone;
 	/** `sm` inside a row of text. */
 	size?: "sm" | "md";

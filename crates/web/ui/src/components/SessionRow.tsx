@@ -12,6 +12,7 @@ import { Badge, StatusDot, type Tone } from "./ui/Badge";
 import { Button } from "./ui/Button";
 import { Icon, type IconName } from "./ui/Icon";
 import { Spinner } from "./ui/Spinner";
+import { tipAttributes } from "./ui/Tooltip";
 
 const SLOT_LABEL_KEYS: Record<SlotKind, string> = {
 	approval: "sessions:row.awaitingApproval",
@@ -34,7 +35,7 @@ function SlotMark({ kind, label }: { kind: SlotKind; label: string }): VNode {
 	const tone = SLOT_DOTS[kind];
 	if (tone) return <StatusDot tone={tone} label={label} />;
 	return (
-		<span className={`session-slot--${kind}`} role="img" aria-label={label} title={label}>
+		<span className={`session-slot--${kind}`} role="img" aria-label={label} {...tipAttributes(label, label)}>
 			{kind === "running" ? <Spinner tone="agent" /> : <Icon name="clock" size="sm" />}
 		</span>
 	);
@@ -88,8 +89,8 @@ interface ChipProps {
 
 function Chip({ tone, icon, children, title }: ChipProps): VNode {
 	return (
-		<span className={`session-chip ${tone === "error" ? "session-chip--long" : ""}`} data-tone={tone} title={title}>
-			<Badge size="sm" tone={CHIP_TONES[tone]} icon={icon}>
+		<span className={`session-chip ${tone === "error" ? "session-chip--long" : ""}`} data-tone={tone}>
+			<Badge size="sm" tone={CHIP_TONES[tone]} icon={icon} title={title}>
 				{children}
 			</Badge>
 		</span>

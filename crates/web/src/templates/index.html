@@ -89,19 +89,19 @@
   <!-- Sidebar: brand, new chat, search, sessions, account. A drawer on phones. -->
   <aside class="app-sidebar hidden" id="sessionsPanel" aria-label="Sessions" data-i18n-aria-label="sessions:groups.sessions">
     <div class="app-sidebar-brand">
-      <a href="{{ routes.chats }}" id="titleLink" class="app-brand" title="Antre{% if !instance_name.is_empty() %} {{ instance_name }}{% endif %}"><svg class="app-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle class="app-brand-dot" cx="16" cy="20" r="2.6"/></svg><span id="titleName">Antre</span>{% if !instance_name.is_empty() %}<span class="app-brand-instance">{{ instance_name }}</span>{% endif %}</a>
-      <span class="app-status-dot" id="statusDot" title="Disconnected" data-i18n-title="common:status.disconnected"></span>
+      <a href="{{ routes.chats }}" id="titleLink" class="app-brand" aria-label="Antre{% if !instance_name.is_empty() %} {{ instance_name }}{% endif %}" data-tip="Antre{% if !instance_name.is_empty() %} {{ instance_name }}{% endif %}" data-tip-cut><svg class="app-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle class="app-brand-dot" cx="16" cy="20" r="2.6"/></svg><span id="titleName" data-tip-label>Antre</span>{% if !instance_name.is_empty() %}<span class="app-brand-instance">{{ instance_name }}</span>{% endif %}</a>
+      <span class="app-status-dot" id="statusDot"></span>
       <span class="app-status-text" id="statusText" data-i18n="common:status.disconnected">Disconnected</span>
-      <span class="app-sidebar-collapse"><button id="sidebarCollapseBtn" type="button" class="an-btn an-btn--ghost an-btn--sm an-btn--icon" title="Collapse sidebar" aria-label="Collapse sidebar" data-i18n-title="common:sidebar.collapse" data-i18n-aria-label="common:sidebar.collapse"><span class="an-i an-i-sidebar" aria-hidden="true"></span></button></span>
-      <span class="app-sidebar-close"><button id="sidebarCloseBtn" type="button" class="an-btn an-btn--ghost an-btn--icon" title="Close" aria-label="Close sidebar" data-i18n-title="common:actions.close" data-i18n-aria-label="common:labels.closeSidebar"><span class="an-i an-i-x" aria-hidden="true"></span></button></span>
+      <span class="app-sidebar-collapse"><button id="sidebarCollapseBtn" type="button" class="an-btn an-btn--ghost an-btn--sm an-btn--icon" aria-label="Collapse sidebar" data-i18n-label="common:sidebar.collapse"><span class="an-i an-i-sidebar" aria-hidden="true"></span></button></span>
+      <span class="app-sidebar-close"><button id="sidebarCloseBtn" type="button" class="an-btn an-btn--ghost an-btn--icon" aria-label="Close sidebar" data-i18n-label="common:labels.closeSidebar"><span class="an-i an-i-x" aria-hidden="true"></span></button></span>
     </div>
     <div class="app-sidebar-actions">
-      <button id="newSessionBtn" type="button" class="an-btn an-btn--primary an-btn--block" title="New session" data-i18n-title="common:sessions.newSessionTitle">
+      <button id="newSessionBtn" type="button" class="an-btn an-btn--primary an-btn--block" aria-label="New session" data-i18n-label="common:sessions.newSessionTitle" data-tip-cut>
         <span class="an-i an-i-plus" aria-hidden="true"></span>
         <span class="an-btn__label app-sidebar-label" data-i18n="common:sessions.newSessionTitle">New session</span>
         <kbd class="an-kbd app-new-chat-kbd" id="newChatKbd" aria-hidden="true"></kbd>
       </button>
-      <button id="commandPaletteBtn" type="button" class="an-btn an-btn--ghost an-btn--block" title="Search" data-i18n-title="common:header.search">
+      <button id="commandPaletteBtn" type="button" class="an-btn an-btn--ghost an-btn--block" aria-label="Search" data-i18n-label="common:header.search" data-tip-cut>
         <span class="an-i an-i-search" aria-hidden="true"></span>
         <span class="an-btn__label app-sidebar-label" data-i18n="common:header.search">Search</span>
         <kbd class="an-kbd" id="cmdPaletteKbd"></kbd>
@@ -113,7 +113,7 @@
     <div class="app-sidebar-footer">
       <div id="sidebarAccountMount"></div>
       <div class="app-sidebar-footer-row">
-        <span id="memoryInfo" class="app-memory-info" title="Memory used by Antre · Free memory of this machine" data-i18n-title="common:labels.memoryInfo"></span>
+        <span id="memoryInfo" class="app-memory-info" data-i18n-tip="common:labels.memoryInfo"></span>
       </div>
     </div>
   </aside>
@@ -121,7 +121,7 @@
   <div class="app-main">
     <!-- Phone top bar: opens the sidebar drawer -->
     <header class="app-topbar">
-      <button id="mobileMenuBtn" type="button" class="an-btn an-btn--ghost an-btn--icon" title="Menu" aria-label="Open sidebar" data-i18n-title="common:labels.menu" data-i18n-aria-label="common:labels.openSidebar" aria-controls="sessionsPanel" aria-expanded="false"><span class="an-i an-i-sidebar" aria-hidden="true"></span></button>
+      <button id="mobileMenuBtn" type="button" class="an-btn an-btn--ghost an-btn--icon" aria-label="Open sidebar" data-i18n-label="common:labels.openSidebar" aria-controls="sessionsPanel" aria-expanded="false"><span class="an-i an-i-sidebar" aria-hidden="true"></span></button>
       <span class="app-topbar-title">Antre</span>
     </header>
     <!-- Page content (swapped by router) -->

@@ -5,6 +5,7 @@ import { useTranslation } from "../i18n";
 import { Chip } from "./ui/Chip";
 import { Avatar } from "./ui/List";
 import { MenuButton, type MenuSpec } from "./ui/Menu";
+import { tipAttributes } from "./ui/Tooltip";
 
 export interface AgentOption {
 	id: string;
@@ -45,7 +46,7 @@ export function SessionAgent({
 	if (!canSwitch) {
 		if (!iconOnly) return <Chip icon={avatar}>{name}</Chip>;
 		return (
-			<span className="inline-flex" title={name}>
+			<span className="inline-flex" {...tipAttributes(name, name)}>
 				{avatar}
 				<span className="sr-only">{name}</span>
 			</span>

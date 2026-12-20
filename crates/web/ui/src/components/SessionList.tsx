@@ -2,7 +2,6 @@
 
 import { Fragment, type RefObject, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { formatDateTime } from "../format";
 import { agentDisplayName } from "../helpers";
 import { t, useTranslation } from "../i18n";
 import { quotaWaitChipText, quotaWaitShortText } from "../pages/chat/quota-wait";
@@ -64,6 +63,7 @@ import { ChipButton } from "./ui/Chip";
 import { Icon } from "./ui/Icon";
 import { InlineEdit } from "./ui/InlineEdit";
 import { contextMenuTrigger, MenuButton } from "./ui/Menu";
+import { tipAttributes } from "./ui/Tooltip";
 
 function channelSessionType(s: Session): ChannelType | null {
 	const key = s.key || "";
@@ -100,7 +100,7 @@ function SessionOriginIcon({ session }: { session: Session }): VNode | null {
 	if ((session.key || "").startsWith("cron:")) {
 		const label = t("sessions:row.cron");
 		return (
-			<span className="session-icon" role="img" aria-label={label} title={label}>
+			<span className="session-icon" role="img" aria-label={label} {...tipAttributes(label, label)}>
 				<Icon name="clock" size="sm" />
 			</span>
 		);
@@ -116,7 +116,7 @@ function SessionOriginIcon({ session }: { session: Session }): VNode | null {
 			className={`session-icon ${session.activeChannel ? "session-icon--channel" : "session-icon--inactive"}`}
 			role="img"
 			aria-label={label}
-			title={label}
+			{...tipAttributes(label, label)}
 		>
 			<BrandIcon name={type} size="sm" />
 		</span>
@@ -197,6 +197,7 @@ function SessionItem({
 	const running = replying || refreshing || row.activity.running;
 	const quotaWait = replying ? null : session.quotaWait.value;
 	const quotaWaitText = quotaWait ? quotaWaitShortText(quotaWait) : undefined;
+	const pinned = chatT("a11y.pinned");
 	const slotLabels: Partial<Record<SlotKind, string>> = {
 		quotaWait: quotaWaitText,
 		approval: approval ? undefined : t("sessions:row.awaitingAnswer"),
@@ -273,7 +274,7 @@ function SessionItem({
 					<SessionStateSlot kind={slot} sessionKey={session.key} label={slot ? slotLabels[slot] : undefined} />
 					<SessionOriginIcon session={session} />
 					{pinnedSessionKeys.value.has(session.key) ? (
-						<span className="session-icon" role="img" aria-label={chatT("a11y.pinned")} title={chatT("a11y.pinned")}>
+						<span className="session-icon" role="img" aria-label={pinned} {...tipAttributes(pinned, pinned)}>
 							<Icon name="pin" size="sm" />
 						</span>
 					) : null}
@@ -299,11 +300,7 @@ function SessionItem({
 					{unreadReplies > 0 ? (
 						<SessionUnreadCount count={unreadReplies} />
 					) : (
-						ts > 0 && (
-							<span className="session-time" title={formatDateTime(ts)}>
-								{formatSessionTimestamp(ts, nowMs)}
-							</span>
-						)
+						ts > 0 && <span className="session-time">{formatSessionTimestamp(ts, nowMs)}</span>
 					)}
 					<span className="session-menu-btn">
 						<MenuButton
