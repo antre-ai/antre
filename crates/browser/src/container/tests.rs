@@ -206,6 +206,57 @@ fn container_cleanup_is_confirmed_when_stop_or_remove_succeeds() {
     assert!(cleanup_was_confirmed(true, true));
 }
 
+/// A CLI that has no container to stop nor to remove, and answers a listing
+/// with `listing`.
+#[cfg(unix)]
+fn cli_without_container(dir: &Path, listing: &str) -> String {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let cli = dir.join("engine");
+    let script = format!(
+        "#!/bin/sh\ncase \"$1\" in ps|list) {listing} ;; *) echo 'no such container' >&2; exit 1 ;; esac\n"
+    );
+    std::fs::write(&cli, script).unwrap();
+    std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+    cli.display().to_string()
+}
+
+/// Otherwise the profile would stay locked until Antre restarts.
+#[cfg(unix)]
+#[test]
+fn cleanup_is_confirmed_when_the_container_was_deleted_from_outside() {
+    let dir = tempfile::tempdir().unwrap();
+    let stop = |listing: &str| {
+        let cli = cli_without_container(dir.path(), listing);
+        cleanup::stop_container_with(&cli, ContainerBackend::Podman, "antre-main-browser-1")
+    };
+
+    assert!(stop("echo antre-main-browser-12"));
+    assert!(stop(":"));
+    assert!(!stop("echo antre-main-browser-1"));
+    assert!(!stop("exit 1"));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn cleanup_is_confirmed_when_apple_container_has_no_such_container() {
+    let dir = tempfile::tempdir().unwrap();
+    let stop = |listing: &str| {
+        let cli = cli_without_container(dir.path(), listing);
+        cleanup::stop_container_with(
+            &cli,
+            ContainerBackend::AppleContainer,
+            "antre-main-browser-1",
+        )
+    };
+
+    assert!(stop("echo '[]'"));
+    assert!(!stop(
+        r#"echo '[{"configuration":{"id":"antre-main-browser-1"}}]'"#
+    ));
+    assert!(!stop("echo 'not JSON'"));
+}
+
 #[test]
 #[serial_test::serial(browser_profile_lock)]
 fn failed_cleanup_retains_browser_profile_lock() {

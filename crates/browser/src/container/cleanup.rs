@@ -49,10 +49,19 @@ pub(super) fn quarantine_profile_lock(
 /// Returns `true` only when at least one backend command confirms the
 /// container is no longer running. A successful `stop` is sufficient because
 /// browser containers have no restart policy; a successful `rm` confirms the
-/// container no longer exists. If both commands fail, callers must assume the
-/// container may still be using its mounted browser profile.
+/// container no longer exists. Both fail on a container deleted from outside,
+/// by the Sandboxes page for instance: the list of the backend then confirms
+/// it. Otherwise, callers must assume the container may still be using its
+/// mounted browser profile.
 pub(super) fn stop_container_by_id(backend: ContainerBackend, container_id: &str) -> bool {
-    let cli = backend.cli();
+    stop_container_with(backend.cli(), backend, container_id)
+}
+
+pub(super) fn stop_container_with(
+    cli: &str,
+    backend: ContainerBackend,
+    container_id: &str,
+) -> bool {
     let result = Command::new(cli).args(["stop", container_id]).output();
 
     let stop_succeeded = match result {
@@ -112,5 +121,32 @@ pub(super) fn stop_container_by_id(backend: ContainerBackend, container_id: &str
         },
     };
 
-    cleanup_was_confirmed(stop_succeeded, remove_succeeded)
+    cleanup_was_confirmed(stop_succeeded, remove_succeeded) || is_gone(cli, backend, container_id)
+}
+
+/// Whether the backend answers, and does not have the container.
+fn is_gone(cli: &str, backend: ContainerBackend, container_id: &str) -> bool {
+    let args: &[&str] = match backend {
+        ContainerBackend::Docker | ContainerBackend::Podman => {
+            &["ps", "-a", "--format", "{{.Names}}"]
+        },
+        #[cfg(target_os = "macos")]
+        ContainerBackend::AppleContainer => &["list", "--all", "--format", "json"],
+    };
+    let Ok(output) = Command::new(cli).args(args).output() else {
+        return false;
+    };
+    if !output.status.success() {
+        return false;
+    }
+    match backend {
+        ContainerBackend::Docker | ContainerBackend::Podman => {
+            !String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .any(|name| name.trim() == container_id)
+        },
+        #[cfg(target_os = "macos")]
+        ContainerBackend::AppleContainer => super::parse_apple_container_names(&output.stdout)
+            .is_ok_and(|names| !names.iter().any(|name| name == container_id)),
+    }
 }

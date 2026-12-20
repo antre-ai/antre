@@ -275,8 +275,12 @@ impl Sandbox for TestSandbox {
 
 #[cfg(target_os = "macos")]
 mod apple;
+#[cfg(unix)]
+mod container_engines;
 mod core;
 mod docker_router;
+#[cfg(unix)]
+mod fake_engine;
 #[cfg(target_os = "linux")]
 mod linux;
 mod network;

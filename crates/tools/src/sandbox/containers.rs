@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use {
     serde::{Deserialize, Serialize},
     sha2::{Digest, Sha256},
-    tracing::{info, warn},
+    tracing::{debug, info, warn},
 };
 
 #[cfg(any(target_os = "macos", test))]
@@ -510,7 +510,7 @@ fn apple_container_run_state(entry: &serde_json::Value) -> Option<ContainerRunSt
 }
 
 /// Which container backend manages this container.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ContainerBackend {
     AppleContainer,
@@ -521,6 +521,9 @@ pub enum ContainerBackend {
 /// A container managed by antre (running, stopped, or exited).
 #[derive(Debug, Clone, Serialize)]
 pub struct RunningContainer {
+    /// Identifier on its engine: the name, for Apple Container.
+    #[serde(skip)]
+    pub id: String,
     pub name: String,
     pub image: String,
     pub state: ContainerRunState,
@@ -569,159 +572,294 @@ fn has_any_prefix(name: &str, prefixes: &[String]) -> bool {
         .any(|prefix| has_container_prefix(name, prefix))
 }
 
-/// List all containers whose name starts with `container_prefix`.
-///
-/// Queries both Apple Container and Docker backends when available,
-/// merging results with the appropriate backend label.
-pub async fn list_running_containers(container_prefix: &str) -> Result<Vec<RunningContainer>> {
-    list_running_containers_for_prefixes(&[container_prefix.to_string()]).await
+/// A program that drives a container engine.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct EngineCli<'a> {
+    pub(crate) program: &'a str,
+    pub(crate) backend: ContainerBackend,
 }
 
+const ENGINE_CLIS: &[EngineCli<'static>] = &[
+    EngineCli {
+        program: "container",
+        backend: ContainerBackend::AppleContainer,
+    },
+    EngineCli {
+        program: "docker",
+        backend: ContainerBackend::Docker,
+    },
+    EngineCli {
+        program: "podman",
+        backend: ContainerBackend::Podman,
+    },
+];
+
+impl EngineCli<'_> {
+    /// Every container of the engine, those of other programs included.
+    async fn list(&self) -> Result<Vec<RunningContainer>> {
+        match self.backend {
+            ContainerBackend::AppleContainer => list_apple_containers(self.program).await,
+            ContainerBackend::Docker | ContainerBackend::Podman => {
+                let containers = list_oci_containers(self.program).await?;
+                Ok(containers
+                    .into_iter()
+                    .map(|container| container.into_running(self.backend))
+                    .collect())
+            },
+        }
+    }
+
+    async fn stop(&self, container: &RunningContainer) -> Result<()> {
+        run_on_container(self.program, &["stop"], container).await
+    }
+
+    async fn remove(&self, container: &RunningContainer) -> Result<()> {
+        match self.backend {
+            ContainerBackend::AppleContainer => {
+                remove_apple_container(self.program, &container.name).await
+            },
+            ContainerBackend::Docker | ContainerBackend::Podman => {
+                run_on_container(self.program, &["rm", "-f"], container).await
+            },
+        }
+    }
+}
+
+async fn run_on_container(
+    program: &str,
+    args: &[&str],
+    container: &RunningContainer,
+) -> Result<()> {
+    let output = tokio::process::Command::new(program)
+        .args(args)
+        .arg(&container.id)
+        .output()
+        .await?;
+    if !output.status.success() {
+        return Err(Error::message(format!(
+            "{program} {} failed for {}: {}",
+            args.join(" "),
+            container.name,
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    Ok(())
+}
+
+/// Containers found on several engines, each with the engine that has it.
+struct FoundContainers<'a> {
+    containers: Vec<(EngineCli<'a>, RunningContainer)>,
+    /// Why some engine, or all of them, could not be asked.
+    failure: Option<Error>,
+}
+
+async fn find_containers<'a>(
+    engines: &[EngineCli<'a>],
+    wanted: impl Fn(&RunningContainer) -> bool,
+) -> FoundContainers<'a> {
+    let mut containers = Vec::new();
+    let mut failure = None;
+    let mut asked = false;
+    // `docker` can be Podman under another name (`podman-docker`): the same
+    // container then comes twice, with the same ID.
+    let mut seen = HashSet::new();
+    for engine in engines {
+        if !is_cli_available(engine.program) {
+            continue;
+        }
+        asked = true;
+        match engine.list().await {
+            Ok(listed) => containers.extend(
+                listed
+                    .into_iter()
+                    .filter(|container| wanted(container) && seen.insert(container.id.clone()))
+                    .map(|container| (*engine, container)),
+            ),
+            Err(error) => {
+                debug!(program = engine.program, %error, "could not list the containers");
+                failure = Some(error);
+            },
+        }
+    }
+    if !asked {
+        failure = Some(Error::message("no container CLI available"));
+    }
+    FoundContainers {
+        containers,
+        failure,
+    }
+}
+
+/// List the containers of every installed engine whose name starts with one of
+/// `prefixes`. An engine that does not answer is left out.
 pub async fn list_running_containers_for_prefixes(
     prefixes: &[String],
 ) -> Result<Vec<RunningContainer>> {
-    let mut containers = Vec::new();
-    let mut seen = HashSet::new();
+    Ok(list_containers_on(ENGINE_CLIS, prefixes).await)
+}
 
-    // Apple Container: `container list --all --format json` outputs a JSON array.
-    // Each element has nested fields: configuration.id, status,
-    // configuration.image.reference, configuration.resources, networks[].
-    if is_cli_available("container") {
-        let output = tokio::process::Command::new("container")
-            .args(["list", "--all", "--format", "json"])
-            .output()
-            .await;
-        if let Ok(output) = output
-            && output.status.success()
-        {
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let entries: Vec<serde_json::Value> = serde_json::from_str(&stdout).unwrap_or_default();
-            for entry in entries {
-                let name = entry
-                    .pointer("/configuration/id")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default();
-                if !has_any_prefix(name, prefixes) || !seen.insert(name.to_string()) {
-                    continue;
-                }
-                let state = apple_container_run_state(&entry).unwrap_or(ContainerRunState::Unknown);
-                let image = entry
-                    .pointer("/configuration/image/reference")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default()
-                    .to_string();
-                let cpus = entry
-                    .pointer("/configuration/resources/cpus")
-                    .and_then(|v| v.as_u64())
-                    .map(|v| v as u32);
-                let memory_mb = entry
-                    .pointer("/configuration/resources/memoryInBytes")
-                    .and_then(|v| v.as_u64())
-                    .map(|v| v / (1024 * 1024));
-                // startedDate is a Core Foundation absolute time (seconds since 2001-01-01).
-                // Store as unix timestamp string; the frontend formats for display.
-                let started = entry
-                    .pointer("/status/startedDate")
-                    .and_then(|v| v.as_str())
-                    .map(String::from)
-                    .or_else(|| {
-                        entry
-                            .get("startedDate")
-                            .and_then(|v| v.as_f64())
-                            .map(|cf_timestamp| {
-                                // Legacy CF absolute time epoch: 2001-01-01T00:00:00Z = 978307200 unix seconds.
-                                let unix_secs = cf_timestamp as i64 + 978_307_200;
-                                unix_secs.to_string()
-                            })
-                    });
-                let addr = entry
-                    .pointer("/status/networks/0/ipv4Address")
-                    .or_else(|| entry.pointer("/networks/0/ipv4Address"))
-                    .and_then(|v| v.as_str())
-                    .map(String::from);
+pub(crate) async fn list_containers_on(
+    engines: &[EngineCli<'_>],
+    prefixes: &[String],
+) -> Vec<RunningContainer> {
+    find_containers(engines, |container| {
+        has_any_prefix(&container.name, prefixes)
+    })
+    .await
+    .containers
+    .into_iter()
+    .map(|(_, container)| container)
+    .collect()
+}
 
-                containers.push(RunningContainer {
-                    name: name.to_string(),
-                    image,
-                    state,
-                    backend: ContainerBackend::AppleContainer,
-                    cpus,
-                    memory_mb,
-                    started,
-                    addr,
-                });
-            }
-        }
+/// `container list --all --format json` outputs a JSON array. Each element has
+/// nested fields: configuration.id, status, configuration.image.reference,
+/// configuration.resources, networks[].
+async fn list_apple_containers(program: &str) -> Result<Vec<RunningContainer>> {
+    let output = tokio::process::Command::new(program)
+        .args(["list", "--all", "--format", "json"])
+        .output()
+        .await?;
+    if !output.status.success() {
+        return Err(Error::message(format!(
+            "{program} list failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
     }
-
-    // Docker/Podman: `<cli> ps -a --filter name=<prefix> --format json` outputs one JSON per line.
-    for (cli, backend) in OCI_COMPATIBLE_CLIS
+    let entries: Vec<serde_json::Value> =
+        serde_json::from_slice(&output.stdout).unwrap_or_default();
+    Ok(entries
         .iter()
-        .zip([ContainerBackend::Docker, ContainerBackend::Podman])
-    {
-        if !is_cli_available(cli) {
-            continue;
-        }
-        let output = tokio::process::Command::new(cli)
-            .args(["ps", "-a", "--format", "{{json .}}"])
-            .output()
-            .await;
-        if let Ok(output) = output
-            && output.status.success()
-        {
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            for line in stdout.lines() {
-                let line = line.trim();
-                if line.is_empty() {
-                    continue;
-                }
-                let Ok(json): std::result::Result<serde_json::Value, _> =
-                    serde_json::from_str(line)
-                else {
-                    continue;
-                };
-                let name = json
-                    .get("Names")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default();
-                if !has_any_prefix(name, prefixes) || !seen.insert(name.to_string()) {
-                    continue;
-                }
-                let state_str = json
-                    .get("State")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default();
-                let state = match state_str {
-                    "running" => ContainerRunState::Running,
-                    "exited" => ContainerRunState::Exited,
-                    _ => ContainerRunState::Stopped,
-                };
-                let image = json
-                    .get("Image")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default()
-                    .to_string();
-                let started = json
-                    .get("CreatedAt")
-                    .and_then(|v| v.as_str())
-                    .map(String::from);
+        .filter_map(apple_container)
+        .filter(|container| !is_zombie(&container.name))
+        .collect())
+}
 
-                containers.push(RunningContainer {
-                    name: name.to_string(),
-                    image,
-                    state,
-                    backend,
-                    cpus: None,
-                    memory_mb: None,
-                    started,
-                    addr: None,
-                });
-            }
-        }
+fn apple_container(entry: &serde_json::Value) -> Option<RunningContainer> {
+    let name = entry.pointer("/configuration/id")?.as_str()?;
+    let state = apple_container_run_state(entry).unwrap_or(ContainerRunState::Unknown);
+    let image = entry
+        .pointer("/configuration/image/reference")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
+    let cpus = entry
+        .pointer("/configuration/resources/cpus")
+        .and_then(|v| v.as_u64())
+        .map(|v| v as u32);
+    let memory_mb = entry
+        .pointer("/configuration/resources/memoryInBytes")
+        .and_then(|v| v.as_u64())
+        .map(|v| v / (1024 * 1024));
+    // startedDate is a Core Foundation absolute time (seconds since 2001-01-01).
+    // Store as unix timestamp string; the frontend formats for display.
+    let started = entry
+        .pointer("/status/startedDate")
+        .and_then(|v| v.as_str())
+        .map(String::from)
+        .or_else(|| {
+            entry
+                .get("startedDate")
+                .and_then(|v| v.as_f64())
+                .map(|cf_timestamp| {
+                    // Legacy CF absolute time epoch: 2001-01-01T00:00:00Z = 978307200 unix seconds.
+                    let unix_secs = cf_timestamp as i64 + 978_307_200;
+                    unix_secs.to_string()
+                })
+        });
+    let addr = entry
+        .pointer("/status/networks/0/ipv4Address")
+        .or_else(|| entry.pointer("/networks/0/ipv4Address"))
+        .and_then(|v| v.as_str())
+        .map(String::from);
+
+    Some(RunningContainer {
+        id: name.to_string(),
+        name: name.to_string(),
+        image,
+        state,
+        backend: ContainerBackend::AppleContainer,
+        cpus,
+        memory_mb,
+        started,
+        addr,
+    })
+}
+
+/// Columns of `ps`, as Docker and every Podman print them. Not `{{json .}}`:
+/// Podman prints a list of names there, and up to 4.3 an indented array of all
+/// the containers. Not tabs: Podman 3 turns them into spaces.
+const OCI_LIST_FORMAT: &str = "{{.ID}}|{{.Names}}|{{.State}}|{{.Image}}|{{.CreatedAt}}";
+
+struct OciContainer {
+    id: String,
+    name: String,
+    /// Docker prints `exited`; Podman, depending on its version, `exited` or
+    /// `Exited (0) 2 hours ago`.
+    state: String,
+    image: String,
+    created: String,
+}
+
+impl OciContainer {
+    fn parse(line: &str) -> Option<Self> {
+        let mut columns = line.trim().splitn(5, '|').map(String::from);
+        Some(Self {
+            id: columns.next()?,
+            name: columns.next()?,
+            state: columns.next()?,
+            image: columns.next()?,
+            created: columns.next()?,
+        })
     }
 
-    containers.retain(|c| !is_zombie(&c.name));
-    Ok(containers)
+    fn state_is_one_of(&self, states: &[&str]) -> bool {
+        let state = self.state.split_whitespace().next().unwrap_or_default();
+        states.iter().any(|known| state.eq_ignore_ascii_case(known))
+    }
+
+    /// A paused container is not stopped.
+    fn is_stopped(&self) -> bool {
+        self.state_is_one_of(&["created", "configured", "exited", "stopped", "dead"])
+    }
+
+    fn into_running(self, backend: ContainerBackend) -> RunningContainer {
+        let state = if self.state_is_one_of(&["running", "up"]) {
+            ContainerRunState::Running
+        } else if self.state_is_one_of(&["exited"]) {
+            ContainerRunState::Exited
+        } else {
+            ContainerRunState::Stopped
+        };
+        RunningContainer {
+            id: self.id,
+            name: self.name,
+            image: self.image,
+            state,
+            backend,
+            cpus: None,
+            memory_mb: None,
+            started: Some(self.created).filter(|created| !created.is_empty()),
+            addr: None,
+        }
+    }
+}
+
+async fn list_oci_containers(program: &str) -> Result<Vec<OciContainer>> {
+    let output = tokio::process::Command::new(program)
+        .args(["ps", "-a", "--format", OCI_LIST_FORMAT])
+        .output()
+        .await?;
+    if !output.status.success() {
+        return Err(Error::message(format!(
+            "{program} ps failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(OciContainer::parse)
+        .collect())
 }
 
 /// Disk usage summary from the container runtime.
@@ -828,142 +966,147 @@ pub async fn container_disk_usage() -> Result<ContainerDiskUsage> {
     Err(Error::message("no container CLI available for disk usage"))
 }
 
-/// Remove all containers whose name starts with `container_prefix`.
+/// Remove all containers whose name starts with `container_prefix`, on every
+/// installed engine.
 ///
 /// Returns the number of containers removed.
 pub async fn clean_all_containers(container_prefix: &str) -> Result<usize> {
-    let containers = list_running_containers(container_prefix).await?;
+    Ok(clean_containers_on(ENGINE_CLIS, container_prefix).await)
+}
+
+pub(crate) async fn clean_containers_on(
+    engines: &[EngineCli<'_>],
+    container_prefix: &str,
+) -> usize {
+    let found = find_containers(engines, |container| {
+        has_container_prefix(&container.name, container_prefix)
+    })
+    .await;
     let mut removed = 0;
-    for c in &containers {
+    for (engine, container) in &found.containers {
         // Stop running containers first.
-        if c.state == ContainerRunState::Running {
-            let _ = stop_container(&c.name).await;
+        if container.state == ContainerRunState::Running {
+            let _ = engine.stop(container).await;
         }
-        match remove_container(&c.name).await {
+        match engine.remove(container).await {
             Ok(()) => removed += 1,
             Err(e) => {
-                warn!(name = %c.name, %e, "failed to remove container during clean all");
+                warn!(name = %container.name, %e, "failed to remove container during clean all");
             },
         }
     }
-    Ok(removed)
+    removed
 }
 
-/// Stop a container by name. Detects the backend from the available CLIs.
+/// Stop the container `name` of `backend`, or of every engine that has one.
 ///
 /// Safety: callers must validate that `name` starts with the expected prefix
 /// to prevent stopping arbitrary containers.
-pub async fn stop_container(name: &str) -> Result<()> {
-    // Try Apple Container first, then Docker/Podman.
-    if is_cli_available("container") {
-        let output = tokio::process::Command::new("container")
-            .args(["stop", name])
-            .output()
-            .await;
-        if let Ok(ref o) = output
-            && o.status.success()
-        {
-            return Ok(());
-        }
-    }
-    for cli in OCI_COMPATIBLE_CLIS {
-        if !is_cli_available(cli) {
-            continue;
-        }
-        let output = tokio::process::Command::new(cli)
-            .args(["stop", name])
-            .output()
-            .await?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(Error::message(format!(
-                "{cli} stop failed for {name}: {}",
-                stderr.trim()
-            )));
-        }
-        return Ok(());
-    }
-    Err(Error::message(format!(
-        "no container CLI available to stop {name}"
-    )))
+pub async fn stop_container(name: &str, backend: Option<ContainerBackend>) -> Result<()> {
+    stop_container_on(ENGINE_CLIS, name, backend).await
 }
 
-/// Remove a container by name (force). Detects the backend from available CLIs.
+pub(crate) async fn stop_container_on(
+    engines: &[EngineCli<'_>],
+    name: &str,
+    backend: Option<ContainerBackend>,
+) -> Result<()> {
+    let containers = containers_named(engines, name, backend).await?;
+    if containers.is_empty() {
+        return Err(Error::message(format!("no container named {name}")));
+    }
+    for (engine, container) in &containers {
+        engine.stop(container).await?;
+    }
+    Ok(())
+}
+
+/// Remove (force) the container `name` of `backend`, or of every engine that
+/// has one. Succeeds when it is already gone.
 ///
 /// Safety: callers must validate that `name` starts with the expected prefix
 /// to prevent removing arbitrary containers.
-pub async fn remove_container(name: &str) -> Result<()> {
-    // Try Apple Container first, then Docker.
-    if is_cli_available("container") {
-        let output = tokio::process::Command::new("container")
-            .args(["rm", "-f", name])
-            .output()
-            .await;
-        if let Ok(ref o) = output
-            && o.status.success()
-        {
-            unmark_zombie(name);
-            return Ok(());
-        }
+pub async fn remove_container(name: &str, backend: Option<ContainerBackend>) -> Result<()> {
+    remove_container_on(ENGINE_CLIS, name, backend).await
+}
 
-        // rm failed — inspect to classify the ghost container.
-        let inspect = tokio::process::Command::new("container")
-            .args(["inspect", name, "--format", "json"])
-            .output()
-            .await;
-        match inspect {
-            Ok(ref ins) if ins.status.success() => {
-                let stdout = String::from_utf8_lossy(&ins.stdout);
-                let status = apple_container_run_state_from_inspect(&stdout);
-                if status == Some(ContainerRunState::Running) {
-                    // Container is genuinely running — return the rm error.
-                    let stderr = output
-                        .as_ref()
-                        .map(|o| String::from_utf8_lossy(&o.stderr).to_string())
-                        .unwrap_or_default();
-                    return Err(Error::message(format!(
-                        "container rm failed for running container {name}: {}",
-                        stderr.trim()
-                    )));
-                }
-                // Stopped/exited/unknown — ghost container, mark as zombie.
-                tracing::warn!(
-                    name,
-                    ?status,
-                    "container rm -f failed for stopped container, marking as zombie"
-                );
-                mark_zombie(name);
-                return Ok(());
-            },
-            _ => {
-                // Inspect failed (not found) — container is already gone,
-                // mark as zombie so it's filtered from stale list results.
-                mark_zombie(name);
-                return Ok(());
-            },
-        }
+pub(crate) async fn remove_container_on(
+    engines: &[EngineCli<'_>],
+    name: &str,
+    backend: Option<ContainerBackend>,
+) -> Result<()> {
+    for (engine, container) in &containers_named(engines, name, backend).await? {
+        engine.remove(container).await?;
     }
-    for cli in OCI_COMPATIBLE_CLIS {
-        if !is_cli_available(cli) {
-            continue;
-        }
-        let output = tokio::process::Command::new(cli)
-            .args(["rm", "-f", name])
-            .output()
-            .await?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(Error::message(format!(
-                "{cli} rm failed for {name}: {}",
-                stderr.trim()
-            )));
-        }
+    Ok(())
+}
+
+/// The containers called `name`: a session that changed engine has one on each.
+async fn containers_named<'a>(
+    engines: &[EngineCli<'a>],
+    name: &str,
+    backend: Option<ContainerBackend>,
+) -> Result<Vec<(EngineCli<'a>, RunningContainer)>> {
+    let engines: Vec<EngineCli<'a>> = engines
+        .iter()
+        .copied()
+        .filter(|engine| backend.is_none_or(|backend| engine.backend == backend))
+        .collect();
+    let found = find_containers(&engines, |container| container.name == name).await;
+    match found.failure {
+        Some(error) if found.containers.is_empty() => Err(error),
+        _ => Ok(found.containers),
+    }
+}
+
+async fn remove_apple_container(program: &str, name: &str) -> Result<()> {
+    let output = tokio::process::Command::new(program)
+        .args(["rm", "-f", name])
+        .output()
+        .await;
+    if let Ok(ref o) = output
+        && o.status.success()
+    {
         unmark_zombie(name);
         return Ok(());
     }
-    Err(Error::message(format!(
-        "no container CLI available to remove {name}"
-    )))
+
+    // rm failed — inspect to classify the ghost container.
+    let inspect = tokio::process::Command::new(program)
+        .args(["inspect", name, "--format", "json"])
+        .output()
+        .await;
+    match inspect {
+        Ok(ref ins) if ins.status.success() => {
+            let stdout = String::from_utf8_lossy(&ins.stdout);
+            let status = apple_container_run_state_from_inspect(&stdout);
+            if status == Some(ContainerRunState::Running) {
+                // Container is genuinely running — return the rm error.
+                let stderr = output
+                    .as_ref()
+                    .map(|o| String::from_utf8_lossy(&o.stderr).to_string())
+                    .unwrap_or_default();
+                return Err(Error::message(format!(
+                    "container rm failed for running container {name}: {}",
+                    stderr.trim()
+                )));
+            }
+            // Stopped/exited/unknown — ghost container, mark as zombie.
+            warn!(
+                name,
+                ?status,
+                "container rm -f failed for stopped container, marking as zombie"
+            );
+            mark_zombie(name);
+            Ok(())
+        },
+        _ => {
+            // Inspect failed (not found) — container is already gone,
+            // mark as zombie so it's filtered from stale list results.
+            mark_zombie(name);
+            Ok(())
+        },
+    }
 }
 
 /// Bring the container engine back to a clean state.
@@ -1028,24 +1171,11 @@ pub(crate) async fn remove_stopped_containers(clis: &[&str], prefixes: &[String]
 }
 
 async fn remove_stopped_containers_of(cli: &str, prefixes: &[String]) -> Result<usize> {
-    let list = tokio::process::Command::new(cli)
-        .args(["ps", "-a", "--format", "{{.ID}}\t{{.Names}}\t{{.State}}"])
-        .output()
-        .await?;
-    if !list.status.success() {
-        return Err(Error::message(format!(
-            "{cli} ps failed: {}",
-            String::from_utf8_lossy(&list.stderr).trim()
-        )));
-    }
-    let stdout = String::from_utf8_lossy(&list.stdout);
-    let ids: Vec<&str> = stdout
-        .lines()
-        .filter_map(|line| {
-            let mut columns = line.splitn(3, '\t');
-            let (id, name, state) = (columns.next()?, columns.next()?, columns.next()?);
-            (has_any_prefix(name, prefixes) && is_stopped_oci_state(state)).then_some(id)
-        })
+    let ids: Vec<String> = list_oci_containers(cli)
+        .await?
+        .into_iter()
+        .filter(|container| has_any_prefix(&container.name, prefixes) && container.is_stopped())
+        .map(|container| container.id)
         .collect();
     if ids.is_empty() {
         return Ok(0);
@@ -1070,15 +1200,6 @@ async fn remove_stopped_containers_of(cli: &str, prefixes: &[String]) -> Result<
         .lines()
         .filter(|line| !line.trim().is_empty())
         .count())
-}
-
-/// Docker prints `exited`; Podman, depending on its version, `exited` or
-/// `Exited (0) 2 hours ago`. A paused container is not stopped.
-fn is_stopped_oci_state(state: &str) -> bool {
-    let state = state.split_whitespace().next().unwrap_or_default();
-    ["created", "configured", "exited", "stopped", "dead"]
-        .iter()
-        .any(|stopped| state.eq_ignore_ascii_case(stopped))
 }
 
 pub(crate) fn apple_container_run_state_from_inspect(stdout: &str) -> Option<ContainerRunState> {

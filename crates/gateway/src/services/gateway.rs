@@ -57,6 +57,9 @@ pub struct GatewayServices {
     /// Design canvas (designs, versions, render origin).
     #[cfg(feature = "canvas")]
     pub canvas: Option<Arc<antre_canvas::CanvasService>>,
+    /// Prefix of the names of the browser containers, those of the canvas
+    /// included. Fixed at startup, unlike the name of the main agent it holds.
+    pub browser_container_prefix: Option<String>,
 }
 
 impl GatewayServices {
@@ -180,6 +183,7 @@ impl GatewayServices {
             provider_accounts: None,
             #[cfg(feature = "canvas")]
             canvas: None,
+            browser_container_prefix: None,
         }
     }
 

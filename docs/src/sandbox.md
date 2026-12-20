@@ -642,16 +642,27 @@ could not be brought back, with the runtime's error.
 Antre deletes only the containers and images it made, which it recognizes by
 name. Those of your other programs stay, even stopped or unused:
 
-- **Containers** are named `antre-<instance>-sandbox-<session>`, where
-  `<instance>` is the name of the main agent. An Antre instance cleans only its
-  own. After you rename the main agent, the former containers are no longer
-  recognized: remove them by hand (`docker ps -a --filter name=antre-`, or the
-  Podman equivalent).
+- **Containers** are named `antre-<instance>-sandbox-<session>`, and those of the
+  [sandboxed browser](browser-automation.md) `antre-<instance>-browser-<id>`
+  (`antre-<instance>-browser-canvas-<id>` for the renders of the canvas).
+  `<instance>` is the name of the main agent when Antre started. An Antre instance
+  cleans only its own. After you rename the main agent and restart, the former
+  containers are no longer recognized: remove them by hand
+  (`docker ps -a --filter name=antre-`, or the Podman equivalent).
 - **Images** are named `antre-sandbox` or `antre-<instance>-sandbox`.
   `antre sandbox clean` deletes those of every instance.
 
-The menu of the containers in **Settings › Sandboxes** has one action that depends
-on the engine (`POST /api/sandbox/daemon/restart`):
+**Settings › Sandboxes** lists these containers, running or stopped, on every
+installed engine: Docker, Podman and Apple Container. A session that changed engine
+can have one on each, under the same name. Stopping or deleting one acts on the
+engine written on its row.
+
+**Delete all the containers** stops those that run first, the browsers in use
+included: their open pages close, and a new browser starts at the next navigation.
+When Antre starts, it deletes the sandboxes left by its previous run.
+
+The menu of the containers also has one action that depends on the engine
+(`POST /api/sandbox/daemon/restart`):
 
 - **Delete the stopped containers**, with Docker and Podman: deletes those of this
   Antre instance. Its running and paused containers stay.

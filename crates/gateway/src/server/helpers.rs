@@ -852,4 +852,10 @@ mod container_prefix_tests {
         assert!(prefix.starts_with("antre-"));
         assert!(prefix.ends_with("-sandbox"));
     }
+
+    #[test]
+    fn browsers_and_sandboxes_of_an_instance_have_their_own_prefix() {
+        assert_eq!(sandbox_container_prefix("main"), "antre-main-sandbox");
+        assert_eq!(browser_container_prefix("main"), "antre-main-browser");
+    }
 }

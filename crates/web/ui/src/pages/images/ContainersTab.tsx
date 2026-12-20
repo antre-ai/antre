@@ -57,7 +57,11 @@ import {
 
 const MEBIBYTE = 1024 * 1024;
 
-const ENGINE_NAMES: Record<string, string> = { "apple-container": "Apple Container", docker: "Docker" };
+const ENGINE_NAMES: Record<string, string> = {
+	"apple-container": "Apple Container",
+	docker: "Docker",
+	podman: "Podman",
+};
 
 const KNOWN_STATES = ["running", "stopped", "exited"];
 
@@ -92,14 +96,15 @@ function localSize(size: string): string {
 	return unit ? formatBytes(Number(amount) * 1024 ** SIZE_UNITS.indexOf(unit.toLowerCase())) : size;
 }
 
-async function askToDeleteContainer({ name, state }: ContainerInfo): Promise<void> {
+async function askToDeleteContainer(container: ContainerInfo): Promise<void> {
+	const { name, state } = container;
 	const yes = await confirmAction({
 		title: t("images:confirmDeleteContainer", { name: truncateContainerName(name) }),
 		text: state === "running" ? t("images:confirmDeleteRunning") : t("images:confirmDeleteStopped"),
 		confirmLabel: t("images:deleteContainer"),
 		tone: "danger",
 	});
-	if (yes) removeContainer(name);
+	if (yes) removeContainer(container);
 }
 
 async function askToDeleteAllContainers(): Promise<void> {
@@ -195,7 +200,7 @@ function ContainerRow({ container }: { container: ContainerInfo }): VNode {
 							icon="stop"
 							title={t("images:stopContainer")}
 							disabledReason={blocked}
-							onClick={() => stopContainer(container.name)}
+							onClick={() => stopContainer(container)}
 						>
 							{t("common:actions.stop")}
 						</Button>
@@ -273,7 +278,7 @@ function Containers(): VNode {
 			{list.length > 0 ? (
 				<List label={t("images:runningContainers")}>
 					{list.map((container) => (
-						<ContainerRow key={container.name} container={container} />
+						<ContainerRow key={`${container.backend}/${container.name}`} container={container} />
 					))}
 				</List>
 			) : containerListError.value ? (

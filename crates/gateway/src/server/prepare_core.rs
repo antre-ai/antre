@@ -349,6 +349,7 @@ pub async fn prepare_gateway_core_with_profile(
 
     services.exec_approval = Arc::new(LiveExecApprovalService::new(Arc::clone(&approval_manager)));
 
+    services.browser_container_prefix = Some(browser_container_prefix.clone());
     // Wire browser service if enabled.
     if let Some(browser_svc) =
         crate::services::RealBrowserService::from_config(&config, browser_container_prefix)

@@ -186,6 +186,7 @@ fn container_backend_serializes_kebab_case() {
 #[test]
 fn running_container_serializes_to_json() {
     let c = RunningContainer {
+        id: "3f2a".into(),
         name: "antre-sandbox-sess1".into(),
         image: "ubuntu:25.10".into(),
         state: ContainerRunState::Running,

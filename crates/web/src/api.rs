@@ -1267,10 +1267,7 @@ WORKDIR /home/sandbox\n",
 // ── Containers ───────────────────────────────────────────────────────────────
 
 pub async fn api_list_containers_handler(State(state): State<AppState>) -> impl IntoResponse {
-    let prefixes = managed_container_prefixes(
-        &state.gateway.config(),
-        state.gateway.sandbox_router.as_deref(),
-    );
+    let prefixes = managed_container_prefixes(&state.gateway);
     match antre_tools::sandbox::list_running_containers_for_prefixes(&prefixes).await {
         Ok(containers) => Json(serde_json::json!({ "containers": containers })).into_response(),
         Err(e) => api_error_response(
@@ -1281,22 +1278,26 @@ pub async fn api_list_containers_handler(State(state): State<AppState>) -> impl 
     }
 }
 
+/// Which of the containers of a name: a session that changed engine leaves one
+/// behind on the former. Without `backend`, all of them.
+#[derive(serde::Deserialize)]
+pub struct ContainerQuery {
+    backend: Option<antre_tools::sandbox::ContainerBackend>,
+}
+
 pub async fn api_stop_container_handler(
     State(state): State<AppState>,
     Path(name): Path<String>,
+    Query(query): Query<ContainerQuery>,
 ) -> impl IntoResponse {
-    if !managed_container_name(
-        &state.gateway.config(),
-        state.gateway.sandbox_router.as_deref(),
-        &name,
-    ) {
+    if !managed_container_name(&state.gateway, &name) {
         return api_error_response(
             StatusCode::FORBIDDEN,
             SANDBOX_CONTAINER_PREFIX_MISMATCH,
             "container name does not match expected prefix",
         );
     }
-    match antre_tools::sandbox::stop_container(&name).await {
+    match antre_tools::sandbox::stop_container(&name, query.backend).await {
         Ok(()) => Json(serde_json::json!({ "ok": true })).into_response(),
         Err(e) => api_error_response(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -1309,19 +1310,16 @@ pub async fn api_stop_container_handler(
 pub async fn api_remove_container_handler(
     State(state): State<AppState>,
     Path(name): Path<String>,
+    Query(query): Query<ContainerQuery>,
 ) -> impl IntoResponse {
-    if !managed_container_name(
-        &state.gateway.config(),
-        state.gateway.sandbox_router.as_deref(),
-        &name,
-    ) {
+    if !managed_container_name(&state.gateway, &name) {
         return api_error_response(
             StatusCode::FORBIDDEN,
             SANDBOX_CONTAINER_PREFIX_MISMATCH,
             "container name does not match expected prefix",
         );
     }
-    match antre_tools::sandbox::remove_container(&name).await {
+    match antre_tools::sandbox::remove_container(&name, query.backend).await {
         Ok(()) => Json(serde_json::json!({ "ok": true })).into_response(),
         Err(e) => api_error_response(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -1333,10 +1331,7 @@ pub async fn api_remove_container_handler(
 
 pub async fn api_clean_all_containers_handler(State(state): State<AppState>) -> impl IntoResponse {
     let mut removed = 0usize;
-    for prefix in managed_container_prefixes(
-        &state.gateway.config(),
-        state.gateway.sandbox_router.as_deref(),
-    ) {
+    for prefix in managed_container_prefixes(&state.gateway) {
         match antre_tools::sandbox::clean_all_containers(&prefix).await {
             Ok(count) => removed += count,
             Err(e) => {
@@ -1363,10 +1358,7 @@ pub async fn api_disk_usage_handler() -> impl IntoResponse {
 }
 
 pub async fn api_restart_daemon_handler(State(state): State<AppState>) -> impl IntoResponse {
-    let prefixes = managed_container_prefixes(
-        &state.gateway.config(),
-        state.gateway.sandbox_router.as_deref(),
-    );
+    let prefixes = managed_container_prefixes(&state.gateway);
     match antre_tools::sandbox::restart_container_daemon(&prefixes).await {
         Ok(()) => Json(serde_json::json!({ "ok": true })).into_response(),
         Err(e) => api_error_response(

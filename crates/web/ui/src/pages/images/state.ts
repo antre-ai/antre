@@ -307,15 +307,20 @@ export function fetchContainers(): void {
 		});
 }
 
-export async function stopContainer(name: string): Promise<void> {
-	const error = await failureOf(`/api/sandbox/containers/${encodeURIComponent(name)}/stop`, { method: "POST" });
-	if (error) containerError.value = t("images:stopFailed", { name, error });
+/** With its engine: a session that changed engine has a container of the same name on the former one. */
+function containerUrl({ name, backend }: ContainerInfo, action = ""): string {
+	return `/api/sandbox/containers/${encodeURIComponent(name)}${action}?backend=${encodeURIComponent(backend)}`;
+}
+
+export async function stopContainer(container: ContainerInfo): Promise<void> {
+	const error = await failureOf(containerUrl(container, "/stop"), { method: "POST" });
+	if (error) containerError.value = t("images:stopFailed", { name: container.name, error });
 	else fetchContainers();
 }
 
-export async function removeContainer(name: string): Promise<void> {
-	const error = await failureOf(`/api/sandbox/containers/${encodeURIComponent(name)}`, { method: "DELETE" });
-	if (error) containerError.value = t("images:build.deleteFailed", { name, error });
+export async function removeContainer(container: ContainerInfo): Promise<void> {
+	const error = await failureOf(containerUrl(container), { method: "DELETE" });
+	if (error) containerError.value = t("images:build.deleteFailed", { name: container.name, error });
 	else fetchContainers();
 }
 

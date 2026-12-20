@@ -470,7 +470,7 @@ test.describe("Sandboxes page – Container error handling", () => {
 		});
 
 		// Mock DELETE to return 500
-		await page.route("**/api/sandbox/containers/antre-sandbox-ghost", (route, request) => {
+		await page.route("**/api/sandbox/containers/antre-sandbox-ghost?backend=apple-container", (route, request) => {
 			if (request.method() === "DELETE") {
 				return route.fulfill({
 					status: 500,
@@ -493,6 +493,42 @@ test.describe("Sandboxes page – Container error handling", () => {
 		await expect(errorDiv).toBeVisible();
 		await expect(errorDiv).toContainText("Could not delete antre-sandbox-ghost");
 
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a session that changed engine has a container on each, stopped and deleted apart", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const name = "antre-main-sandbox-session-1";
+		let containers = ["docker", "podman"].map((backend) => ({
+			name,
+			image: "ubuntu:25.10",
+			state: "running",
+			backend,
+		}));
+		const asked = [];
+		await page.route("**/api/sandbox/containers", (route) => route.fulfill({ json: { containers } }));
+		await page.route("**/api/sandbox/containers/**", (route, request) => {
+			const url = new URL(request.url());
+			asked.push(`${request.method()} ${url.pathname}${url.search}`);
+			if (request.method() === "DELETE") {
+				containers = containers.filter(({ backend }) => backend !== url.searchParams.get("backend"));
+			}
+			return route.fulfill({ json: { ok: true } });
+		});
+		await openSandboxContainersTab(page);
+
+		const rows = page.getByRole("list", { name: "Containers", exact: true }).getByRole("listitem");
+		await expect(rows).toHaveCount(2);
+		const docker = rows.filter({ has: page.getByText("Docker", { exact: true }) });
+		const podman = rows.filter({ has: page.getByText("Podman", { exact: true }) });
+		await rowButton(docker, "Stop").click();
+		await expect.poll(() => asked).toEqual([`POST /api/sandbox/containers/${name}/stop?backend=docker`]);
+
+		await rowButton(docker, "Delete").click();
+		await page.getByRole("alertdialog").getByRole("button", { name: "Delete the container", exact: true }).click();
+		await expect.poll(() => asked.at(-1)).toBe(`DELETE /api/sandbox/containers/${name}?backend=docker`);
+		await expect(docker).toHaveCount(0);
+		await expect(podman).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -608,7 +644,7 @@ test.describe("Sandboxes page – Container error handling", () => {
 		});
 
 		// Mock DELETE to fail
-		await page.route("**/api/sandbox/containers/antre-sandbox-ghost", (route, request) => {
+		await page.route("**/api/sandbox/containers/antre-sandbox-ghost?backend=apple-container", (route, request) => {
 			if (request.method() === "DELETE") {
 				return route.fulfill({
 					status: 500,
