@@ -16,6 +16,8 @@ import { sendRpc } from "../../../../helpers";
 import { useTranslation } from "../../../../i18n";
 import { withReason } from "../../../../refusal";
 import { switchSession } from "../../../../sessions";
+import { sessionChapters } from "../../../../sessions/session-chapters";
+import { ensureHistoryLoadedToIndex } from "../../../../sessions/session-history";
 import { sessionStore } from "../../../../stores/session-store";
 import { showToast } from "../../../../ui";
 import { dispatchChatMessage } from "../../chat-send";
@@ -44,42 +46,93 @@ function field(item: ToolItem, name: string): string {
 
 // ── Chapters ────────────────────────────────────────────────
 
-function chapterAnchorId(item: ToolItem): string {
-	return `chapter-${item.id}`;
+function chapterHeadingId(itemId: string): string {
+	return `chapter-${itemId}`;
+}
+
+function isChapterItem(item: TranscriptItem): item is ToolItem {
+	return item.kind === "tool" && isFlowItem(item) && item.name === CHAPTER_TOOL;
 }
 
 function ChapterDivider({ item }: { item: ToolItem }): VNode {
 	const title = field(item, "title");
 	const summary = field(item, "summary");
 	return (
-		<h3 className="chapter-divider" id={chapterAnchorId(item)} {...tipAttributes(summary, title)}>
+		<h3 className="chapter-divider" id={chapterHeadingId(item.id)} {...tipAttributes(summary, title)}>
 			<span>{title}</span>
 		</h3>
 	);
 }
 
-const chapters = computed(() =>
-	transcriptItems.value.filter(
-		(item): item is ToolItem => item.kind === "tool" && isFlowItem(item) && item.name === CHAPTER_TOOL,
-	),
-);
+interface TocChapter {
+	/** Stable key for the menu row. */
+	key: string;
+	title: string;
+	/** Where the heading sits in the whole history, when known. */
+	index?: number;
+	/** The loaded tool item's id, when its divider is in the thread already. */
+	itemId?: string;
+}
+
+/**
+ * Every chapter of the session, loaded or not: the server's full list (so the
+ * table of contents is complete even when only a page of the thread is loaded),
+ * overlaid with the chapters drawn in the thread (which carry the exact divider
+ * to scroll to, and include any marked live that the server has not sent yet).
+ */
+const tocChapters = computed<TocChapter[]>(() => {
+	const activeKey = sessionStore.activeSessionKey.value;
+	const byIndex = new Map<number, TocChapter>();
+	for (const mark of sessionChapters.value.get(activeKey) ?? []) {
+		byIndex.set(mark.index, { key: `idx-${mark.index}`, title: mark.title, index: mark.index });
+	}
+	const live: TocChapter[] = [];
+	for (const item of transcriptItems.value) {
+		if (!isChapterItem(item)) continue;
+		const title = field(item, "title");
+		if (item.historyIndex === undefined) {
+			live.push({ key: item.id, title, itemId: item.id });
+		} else {
+			byIndex.set(item.historyIndex, {
+				key: `idx-${item.historyIndex}`,
+				title,
+				index: item.historyIndex,
+				itemId: item.id,
+			});
+		}
+	}
+	const indexed = [...byIndex.values()].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+	return [...indexed, ...live];
+});
+
+/** Takes the reader to a chapter, loading the page that holds it first when needed. */
+async function goToChapter(chapter: TocChapter): Promise<void> {
+	let itemId = chapter.itemId;
+	if (!itemId && chapter.index !== undefined) {
+		await ensureHistoryLoadedToIndex(sessionStore.activeSessionKey.value, chapter.index);
+		const loaded = transcriptItems.value.find(
+			(item): item is ToolItem => isChapterItem(item) && item.historyIndex === chapter.index,
+		);
+		itemId = loaded?.id;
+	}
+	if (!itemId) return;
+	const heading = document.getElementById(chapterHeadingId(itemId));
+	if (heading) showInThread(heading, "start");
+}
 
 /** Floating list of the session's chapters; picking one scrolls to it. */
 export function ChapterToc(): VNode | null {
 	const { t } = useTranslation("chat");
-	const list = chapters.value;
+	const list = tocChapters.value;
 	if (list.length === 0) return null;
 	const label = t("chapters.label");
 	const count = t("chapters.count", { count: list.length });
 	const menu = (): MenuSpec => ({
 		label,
-		items: list.map((item) => ({
-			id: item.id,
-			label: field(item, "title"),
-			onSelect: () => {
-				const heading = document.getElementById(chapterAnchorId(item));
-				if (heading) showInThread(heading, "start");
-			},
+		items: list.map((chapter) => ({
+			id: chapter.key,
+			label: chapter.title,
+			onSelect: () => void goToChapter(chapter),
 		})),
 	});
 	return (

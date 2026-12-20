@@ -13,6 +13,7 @@ import {
 import { clearUnreadReplies } from "../stores/session-row-store";
 import { sessionStore } from "../stores/session-store";
 import type { HistoryMessage } from "../types";
+import { clearSessionChapters, parseChapterMarks, setSessionChapters } from "./session-chapters";
 
 interface ChatParams {
 	content?: unknown[];
@@ -36,6 +37,7 @@ export interface HistoryPayload {
 	hasMore?: boolean;
 	nextCursor?: number;
 	totalMessages?: number;
+	chapters?: unknown;
 }
 
 /** History message with optional created_at and seq fields for outgoing user messages. */
@@ -77,11 +79,13 @@ export function clearHistoryPaginationState(key?: string): void {
 	if (key === undefined) {
 		sessionHistoryPaging.clear();
 		olderHistoryFailures.value = new Map();
+		clearSessionChapters();
 		return;
 	}
 	if (!key) return;
 	sessionHistoryPaging.delete(key);
 	setOlderHistoryFailure(key, null);
+	clearSessionChapters(key);
 }
 
 export function setHistoryPaginationState(key: string, payload: HistoryPayload): void {
@@ -95,6 +99,10 @@ export function setHistoryPaginationState(key: string, payload: HistoryPayload):
 		totalMessages: Number.isInteger(totalMessages) && totalMessages >= 0 ? totalMessages : null,
 		loadingOlder: false,
 	});
+	// The server sends the whole session's chapters with every page; a cache
+	// hit carries none and leaves the ones already known in place.
+	const chapters = parseChapterMarks(payload?.chapters);
+	if (chapters) setSessionChapters(key, chapters);
 	setOlderHistoryFailure(key, null);
 }
 
@@ -272,6 +280,25 @@ export async function retryOlderHistory(key: string): Promise<void> {
 	await loadOlderHistoryPage(key);
 	// Another session was opened before the answer: this one asks again when it is back.
 	if (olderHistoryFailures.value.get(key)?.retrying) setOlderHistoryFailure(key, null);
+}
+
+/**
+ * Loads older pages until the message at `index` is in the thread, so the
+ * table of contents can take the reader to a chapter from a part of the
+ * session that was not loaded yet. Stops when a page fails or makes no
+ * progress, so it never loops without end.
+ */
+export async function ensureHistoryLoadedToIndex(key: string, index: number): Promise<void> {
+	for (let guard = 0; guard < 200; guard++) {
+		const paging = getHistoryPaginationState(key);
+		// No pages left, or the smallest loaded index already reaches `index`.
+		if (!paging?.hasMore || paging.nextCursor === null || index >= paging.nextCursor) return;
+		const reachedBefore = paging.nextCursor;
+		await loadOlderHistoryPage(key);
+		if (sessionStore.activeSessionKey.value !== key) return;
+		const after = getHistoryPaginationState(key);
+		if (!after || after.nextCursor === reachedBefore) return;
+	}
 }
 
 async function loadOlderHistoryPage(key: string): Promise<void> {

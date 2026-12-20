@@ -253,6 +253,42 @@ fn history_index(msg: &serde_json::Value) -> Option<usize> {
         .and_then(|idx| usize::try_from(idx).ok())
 }
 
+/// The whole session's chapter markers (`mark_chapter`), so the table of
+/// contents can list every chapter even when only a page of the thread is
+/// loaded. Each entry carries the history index its heading sits at, so the
+/// reader can be taken to it after the page that holds it is loaded.
+fn chapters_in(history: &[serde_json::Value]) -> Vec<serde_json::Value> {
+    history
+        .iter()
+        .filter_map(|msg| {
+            if msg.get("role").and_then(|v| v.as_str()) != Some("tool_result") {
+                return None;
+            }
+            if msg.get("tool_name").and_then(|v| v.as_str()) != Some("mark_chapter") {
+                return None;
+            }
+            if msg.get("success").and_then(|v| v.as_bool()) != Some(true) {
+                return None;
+            }
+            let index = history_index(msg)?;
+            let field = |name: &str| {
+                msg.get("result")
+                    .and_then(|r| r.get(name))
+                    .or_else(|| msg.get("arguments").and_then(|a| a.get(name)))
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+            };
+            let title = field("title")?;
+            Some(serde_json::json!({
+                "index": index,
+                "title": title,
+                "summary": field("summary"),
+            }))
+        })
+        .collect()
+}
+
 fn paginated_history(
     history: Vec<serde_json::Value>,
     cursor: Option<usize>,
@@ -385,6 +421,7 @@ pub async fn api_session_history_handler(
 
     let full_history = filter_ui_history(raw_history);
     let total_messages = full_history.len() as u64;
+    let chapters = chapters_in(&full_history);
     let (mut history, has_more, next_cursor) = paginated_history(full_history, cursor, limit);
 
     let history_cache_hit = cursor.is_none()
@@ -401,6 +438,7 @@ pub async fn api_session_history_handler(
         "hasMore": has_more,
         "nextCursor": next_cursor,
         "totalMessages": total_messages,
+        "chapters": chapters,
         "historyTruncated": false,
         "historyDroppedCount": 0,
     }))
@@ -1373,6 +1411,78 @@ pub async fn api_restart_daemon_handler(State(state): State<AppState>) -> impl I
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chapters_list_every_marker_with_its_history_index() {
+        let raw = vec![
+            serde_json::json!({ "role": "user", "content": "start" }),
+            serde_json::json!({
+                "role": "tool_result",
+                "tool_name": "mark_chapter",
+                "success": true,
+                "arguments": { "title": "Exploration" },
+                "result": { "title": "Exploration", "summary": "look around" },
+            }),
+            serde_json::json!({ "role": "assistant", "content": "working" }),
+            // A failed chapter call is not a chapter.
+            serde_json::json!({
+                "role": "tool_result",
+                "tool_name": "mark_chapter",
+                "success": false,
+                "arguments": { "title": "Broken" },
+            }),
+            // Another tool is not a chapter.
+            serde_json::json!({
+                "role": "tool_result",
+                "tool_name": "Bash",
+                "success": true,
+                "result": { "title": "ls" },
+            }),
+            serde_json::json!({
+                "role": "tool_result",
+                "tool_name": "mark_chapter",
+                "success": true,
+                "arguments": { "title": "Implementation" },
+                "result": { "title": "Implementation", "summary": null },
+            }),
+        ];
+        // Indices are assigned the same way the handler assigns them.
+        let full = filter_ui_history(raw);
+        let chapters = chapters_in(&full);
+        assert_eq!(chapters.len(), 2);
+        assert_eq!(chapters[0]["title"], "Exploration");
+        assert_eq!(chapters[0]["index"], 1);
+        assert_eq!(chapters[0]["summary"], "look around");
+        assert_eq!(chapters[1]["title"], "Implementation");
+        assert_eq!(chapters[1]["index"], 5);
+        assert!(chapters[1]["summary"].is_null());
+    }
+
+    #[test]
+    fn chapters_survive_pagination_to_the_tail() {
+        // A chapter near the start is kept in the chapter list even though the
+        // tail page the client first loads does not contain it.
+        let mut raw = vec![serde_json::json!({
+            "role": "tool_result",
+            "tool_name": "mark_chapter",
+            "success": true,
+            "result": { "title": "Early", "summary": null },
+        })];
+        for i in 0..200 {
+            raw.push(serde_json::json!({ "role": "user", "content": format!("m{i}") }));
+        }
+        let full = filter_ui_history(raw);
+        let chapters = chapters_in(&full);
+        let (page, has_more, _next) = paginated_history(full, None, 120);
+        assert!(has_more, "the tail is paginated");
+        assert!(
+            !page.iter().any(|m| history_index(m) == Some(0)),
+            "the early chapter is not in the tail page",
+        );
+        assert_eq!(chapters.len(), 1);
+        assert_eq!(chapters[0]["title"], "Early");
+        assert_eq!(chapters[0]["index"], 0);
+    }
 
     #[test]
     fn content_disposition_inline_for_pdf() {
