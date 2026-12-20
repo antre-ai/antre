@@ -70,6 +70,7 @@ export const iconNames = [
 	"frame",
 	"type",
 	"webhook",
+	"pulse",
 	"heart",
 	"server",
 	"link",

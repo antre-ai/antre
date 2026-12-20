@@ -1,18 +1,15 @@
-import type { VNode } from "preact";
-import { useRef, useState } from "preact/hooks";
 import { Badge, StatusDot, type Tone } from "../../src/components/ui/Badge";
 import { Button } from "../../src/components/ui/Button";
 import { Actions, Card, PageHeader } from "../../src/components/ui/Card";
 import { RadioGroup, Switch } from "../../src/components/ui/Checkbox";
 import { Chip, ChipButton } from "../../src/components/ui/Chip";
 import { CodeBlock } from "../../src/components/ui/CodeBlock";
-import { useNarrow } from "../../src/components/ui/hooks";
 import { Icon } from "../../src/components/ui/Icon";
 import { IconButton } from "../../src/components/ui/IconButton";
 import { TextField } from "../../src/components/ui/Input";
 import { KeyValue, Stat } from "../../src/components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../../src/components/ui/List";
-import { MenuButton, type MenuSpec, mountContextMenuHost } from "../../src/components/ui/Menu";
+import { MenuButton, mountContextMenuHost, type MenuSpec } from "../../src/components/ui/Menu";
 import { FormMessage } from "../../src/components/ui/Notice";
 import { Page, Section as PageSection } from "../../src/components/ui/Page";
 import { PathText } from "../../src/components/ui/PathText";
@@ -20,8 +17,11 @@ import { Prose } from "../../src/components/ui/Prose";
 import { ResizeHandle } from "../../src/components/ui/ResizeHandle";
 import { EmptyState } from "../../src/components/ui/States";
 import { Stepper, Steps } from "../../src/components/ui/Steps";
-import { type Column, type Sort, Table } from "../../src/components/ui/Table";
+import { Table, type Column, type Sort } from "../../src/components/ui/Table";
+import { useNarrow } from "../../src/components/ui/hooks";
 import { Section, Show } from "../show";
+import type { VNode } from "preact";
+import { useRef, useState } from "preact/hooks";
 
 const TONES: Tone[] = ["neutral", "ok", "warn", "error", "info", "accent", "agent"];
 const noop = (): void => undefined;
@@ -437,6 +437,7 @@ function Rows(): VNode {
 				actions={<Switch hideLabel label="Use Qwen" checked={on} onChange={setOn} />}
 			/>
 			<ListRow leading="folder" title="The whole row opens it" meta="onSelect" selected onSelect={noop} />
+			<ListRow leading="server" title="Opens, and says what failed" error="HTTP 402, request req_9" onSelect={noop} />
 			<ListRow leading="globe" title="The whole row is a link" meta="href" href="#list" />
 			<ListRow
 				leading="clock"

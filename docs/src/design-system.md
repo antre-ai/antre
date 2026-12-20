@@ -170,7 +170,7 @@ label that is only text: no markup in the children.
 | `Segmented` | Two to four views or modes of the same content, applied at once |
 | `TabBar` + `TabPanel` | The parts of a page. In a pane, `size="sm"`, with tabs that close (`onClose`, Delete, middle click) and move (`onReorder`, drag, Alt+Shift+Arrow). `dot` says that something runs or is new inside. Without room the bar scrolls and fades where tabs are hidden; a tab that `shrinks` is cut before that, for the title of a document. On touch, only the open tab has its cross |
 | `ChoiceCards`, `MultiChoiceCards` | One, or several, among fewer than twelve, when each needs a line of explanation. `layout="compact"` keeps two or three short ones on one line on a phone. A card is named by its title only; its text, its badges and its `disabledReason` describe it |
-| `ActionCards` | The same look, but a click acts: "add a channel" |
+| `ActionCards` | The same look, but a click acts: "add a channel". Beyond about six, a `List` of rows reads better |
 | `OptionList` in `<Dialog bare>` | Finds one thing among many from anywhere: the command palette |
 
 In a group, the arrow keys move and choose. Pass `activation="manual"` when
@@ -272,6 +272,9 @@ button, the `title` of a button, a chip, a badge, an external link or an entry, 
 - In a test, a tooltip is the description of its control
   (`toHaveAccessibleDescription`) when it says more than its name, and is read in
   `getByRole("tooltip")` after a hover.
+- An element of a template takes `data-i18n-label`, for a name that its tooltip shows,
+  or `data-i18n-tip`, for what says more than its text. With `data-tip-cut` the tip
+  shows only while the label is cut or hidden.
 
 ## Words
 
@@ -630,13 +633,15 @@ without notice.
 
 An action can succeed, be refused or never be answered, and it can take away the
 control that started it. Four modules cover this, see the "Outcomes" page of the
-gallery. A page uses them and does not write its own.
+gallery. A page uses them and does not write its own. A refusal is drawn where
+the action was made: in the row, under the button, in the dialog, not at the top
+of the page.
 
 | Module | What it gives |
 |--------|---------------|
 | `refusal.ts` | `reasonOf(error)` says why: it takes the `error` of an RPC answer or what a `catch` got. `withReason("Could not save", error)` makes the sentence. `fetchOrThrow` is `fetch` that throws the reason of a refusal, or its third argument when the server gives none; `responseReason` and `answerReason` read an answer that the page already has. `fetchAnswer` is for a page that handles the refusal itself: like `fetchOrThrow`, it says in words that the server does not answer |
 | `RetryNotice` | What could not be read and why, where it would be, with "Retry". Pass `retrying` until the answer comes and keep the notice: its button keeps the focus. What was read before may stay on the page |
-| `RowFailure` | What was refused, for the `error` of the `ListRow` that asked. It scrolls into view and is read aloud. Its children are one sentence, or one for each thing that failed. Under the button of a form, use `FormMessage` |
+| `RowFailure` | What was refused, for the `error` of the `ListRow` that asked. It scrolls into view and is read aloud, and a mouse can select it even in a row that opens. Its children are one sentence, or one for each thing that failed. Under the button of a form, use `FormMessage` |
 | `RefusalNotice` | Why a step of a wizard was refused, when the answer is too long for a `FormMessage` beside the buttons. It scrolls into view too |
 | `useFormErrors` | What is wrong in a form, by field, see below |
 | `keepFocus`, `focusNext` | Where the keyboard goes on from, see below |

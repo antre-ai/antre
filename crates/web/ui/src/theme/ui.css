@@ -445,6 +445,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-item__title.truncate { display: block; }
 .an-item__sub { min-width: 0; font-size: 12px; line-height: 16px; color: var(--ink-muted); overflow-wrap: anywhere; }
 .an-item__sub.is-error { color: var(--state-error); }
+/* A mouse can select what failed, for the support. A finger keeps the whole row to open it. */
+@media (hover: hover) and (pointer: fine) { .an-item__sub.is-error { position: relative; width: fit-content; max-width: 100%; } }
 .an-item__actions { position: relative; display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }
 /* As wide as its text where there is room; on a phone it takes a second line before the actions do. */
 .an-item:has(> .an-item__trailing, > .an-item__end > :is(.an-item__trailing, .an-item__chevron:only-child)) > .an-item__main { flex-basis: 6rem; }

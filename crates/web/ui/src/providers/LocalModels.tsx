@@ -202,7 +202,7 @@ function resultOption(result: HfSearchResult, configuring: string): Choice<strin
 		badges: (
 			<>
 				{result.downloads ? <Badge icon="download">{formatCompact(result.downloads)}</Badge> : null}
-				{result.likes ? <Badge icon="thumbs-up">{formatCompact(result.likes)}</Badge> : null}
+				{result.likes ? <Badge icon="heart">{formatCompact(result.likes)}</Badge> : null}
 			</>
 		),
 	};

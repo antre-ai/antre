@@ -34,7 +34,7 @@ const sections: SectionItem[] = [
 	{ id: "notifications", label: "Notifications", icon: "bell" },
 	{ id: "crons", label: "Cron jobs", icon: "clock" },
 	{ id: "webhooks", label: "Webhooks", icon: "webhook" },
-	{ id: "heartbeat", label: "Heartbeat", icon: "heart" },
+	{ id: "heartbeat", label: "Heartbeat", icon: "pulse" },
 	{ group: "Security" },
 	{ id: "security", label: "Authentication", icon: "key" },
 	{ id: "devices", label: "Devices", icon: "smartphone" },

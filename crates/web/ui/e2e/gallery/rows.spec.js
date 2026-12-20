@@ -168,6 +168,32 @@ test("a state in words is one part, with its dot on its first line", async ({ pa
 	expect(dot).toBeLessThan(14);
 });
 
+test("the ring of the keyboard is around the whole row that a button opens", async ({ page }) => {
+	await openGallery(page, "content");
+	const button = page.getByRole("button", { name: "Opens, and says what failed" });
+	await button.focus();
+	await page.keyboard.press("Shift+Tab");
+	await page.keyboard.press("Tab");
+	await expect(button).toBeFocused();
+	const ring = await button.evaluate((element) => {
+		const { outlineStyle, width, height } = getComputedStyle(element, "::after");
+		const row = element.closest(".an-item");
+		const same = (drawn, size) => Math.abs(Number.parseFloat(drawn) - size) <= 1;
+		return {
+			title: getComputedStyle(element).outlineStyle,
+			row: outlineStyle,
+			whole: same(width, row.clientWidth) && same(height, row.clientHeight),
+		};
+	});
+	expect(ring).toEqual({ title: "none", row: "solid", whole: true });
+});
+
+test("the error of a row that opens can be selected", async ({ page }) => {
+	await openGallery(page, "content");
+	await page.getByText("HTTP 402, request req_9", { exact: true }).click({ clickCount: 3 });
+	expect(await page.evaluate(() => getSelection().toString().trim())).toBe("HTTP 402, request req_9");
+});
+
 test.describe("the end of a row", () => {
 	for (const width of [320, 360, 390, 430, 600]) {
 		test(`the arrow follows what is before it, at ${width} px`, async ({ page }) => {

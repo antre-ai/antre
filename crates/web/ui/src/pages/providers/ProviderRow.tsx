@@ -115,7 +115,7 @@ function RowErrors({ group, health }: { group: ProviderGroup; health: ProviderHe
 	const refusal = providerRefusals.value.get(group.provider);
 	const refused = refusal && !refusal.modelId ? refusal.message : "";
 	if (!(failure || unusable || refused)) return null;
-	// Over the button that covers the row, so that the text can be selected for the support of the provider.
+	// Over the button that covers the row with a finger too: this is the text that the support asks for.
 	return (
 		<div className="relative w-fit" data-testid="provider-error">
 			{unusable ? <div>{unusable}</div> : null}
