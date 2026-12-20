@@ -176,9 +176,9 @@ npm run build:all      # Vite + Tailwind + service worker
 The codebase enforces strict TypeScript with zero tolerance for `any`:
 
 - **`tsc --noEmit`** runs in CI and local-validate (must pass with 0 errors)
-- **107 typed RPC methods** via `RpcMethodMap` — calling `sendRpc("models.list", {})`
-  infers the response type as `ModelInfo[]`
-- **28 WebSocket events** via `WsEventName` enum with typed payload discriminated unions
+- **`sendRpc<T>(method, params)`** resolves with a payload of type `T`, which the caller names:
+  `sendRpc<ModelInfo[]>("models.list", {})`
+- **The `WsEventName` enum** names the WebSocket events, with typed payload discriminated unions
 - **`ChannelType` enum** for channel type comparisons (no raw strings)
 - **`targetValue(e)` / `targetChecked(e)`** helpers eliminate `(e.target as HTMLInputElement).value` casts
 

@@ -375,7 +375,7 @@ the bot replies asking the user to send a text message instead.
 The Channels page shows all connected accounts across all channel types
 (Telegram, WhatsApp). Each card displays:
 
-- **Status badge**: `connected`, `pairing`, or `disconnected`
+- **Status badge**: **Connected**, **Disconnected** or **Failed**
 - **Display name**: Phone name from WhatsApp (after pairing)
 - **Sender summary**: List of recent senders with message counts
 - **Edit / Delete** buttons

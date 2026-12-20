@@ -13,7 +13,7 @@ const MAX_LOCAL_LEN: usize = 64;
 /// Publishers that packages cannot claim. `core` names built-in
 /// contributions, `local` names compatibility mods the host creates itself
 /// (for example migrated shell hooks).
-const RESERVED_PUBLISHERS: &[&str] = &["core", "local", "antre", "antre"];
+const RESERVED_PUBLISHERS: &[&str] = &["core", "local", "antre"];
 
 fn invalid(value: &str, reason: &'static str) -> Error {
     Error::InvalidId {

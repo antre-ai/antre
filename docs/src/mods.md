@@ -124,9 +124,10 @@ key         = "repo"
 label       = "Repository"
 type        = "string"             # string, number (min/max), boolean, select (options)
 placeholder = "owner/name"
+```
 
-Unknown keys are errors. The publishers `core`, `local`, `antre` and
-`antre` are reserved. WASM packages cannot ask for `exec` (native
+Unknown keys are errors. The publishers `core`, `local` and `antre` are
+reserved. WASM packages cannot ask for `exec` (native
 processes); only [Claude Code plugins](#claude-code-plugins) can, because
 their hooks and MCP servers are programs.
 
