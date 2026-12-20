@@ -21,9 +21,12 @@ export function codeText(code: string | undefined): string {
 const DRAWING =
 	/(TOML parse error at line \d+, column \d+)(?:\n[^\n]*){3}\n|(invalid cron expression [^\n]*)\n *\^ *\n/g;
 
+/** A line written several times in a row, as `ssh-keyscan` does: once for each kind of key. */
+const REPEATED = /^(.+)(?:\n\1)+$/gm;
+
 /** Any other answer of several lines keeps them all: the output of git or of a tool has its reason anywhere. */
 function plain(text: string): string {
-	return text.trim().replace(DRAWING, "$1$2: ");
+	return text.trim().replace(DRAWING, "$1$2: ").replace(REPEATED, "$1");
 }
 
 /** From the `error` of an RPC answer, or from what a `catch` got. `fallback` is for a call that failed without a word. */

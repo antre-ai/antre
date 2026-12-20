@@ -4,16 +4,15 @@ import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Actions, Card } from "../../../components/ui/Card";
 import { Checkbox } from "../../../components/ui/Checkbox";
-import { RowFailure } from "../../../components/ui/Failures";
 import type { FormErrors } from "../../../components/ui/form-errors";
 import { TextField } from "../../../components/ui/Input";
 import { List, ListRow } from "../../../components/ui/List";
 import { MenuButton, type MenuItem, type MenuSpec } from "../../../components/ui/Menu";
+import { FormMessage } from "../../../components/ui/Notice";
 import { SelectField } from "../../../components/ui/Select";
 import { EmptyState, Loading } from "../../../components/ui/States";
 import { TextAreaField } from "../../../components/ui/Textarea";
 import { t } from "../../../i18n";
-import { withReason } from "../../../refusal";
 import { type SshFailure, sshFailureHint } from "../../nodes/doctor-text";
 import { type Outcome, OutcomeMessage } from "./outcome";
 import type { SshKeyEntry } from "./SshKeys";
@@ -274,8 +273,9 @@ function TargetRow({ entry, result, busyAction, refused, ...actions }: TargetRow
 					/>
 				</>
 			}
-			error={refused ? <RowFailure>{withReason(refused.failed, refused.reason)}</RowFailure> : null}
 		>
+			{/* Across the row: what ssh says is long. */}
+			{refused ? <FormMessage error={refused.failed} reason={refused.reason} /> : null}
 			{result ? <TestOutcome result={result} /> : null}
 		</ListRow>
 	);

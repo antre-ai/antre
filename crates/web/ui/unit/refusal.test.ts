@@ -98,6 +98,13 @@ describe("the reason of a refusal", () => {
 		assert.equal(refusal.reasonOf(new Error(`${hook}\n`)), hook);
 	});
 
+	test("a line repeated in a row is said once", () => {
+		const lookup = "getaddrinfo box: nodename nor servname provided, or not known";
+		assert.equal(refusal.reasonOf([lookup, lookup, lookup].join("\n")), lookup);
+		const mixed = [lookup, "box: no route", lookup].join("\n");
+		assert.equal(refusal.reasonOf(mixed), mixed);
+	});
+
 	test("a call that failed without a word still has a reason", () => {
 		assert.notEqual(refusal.reasonOf(undefined), "");
 		assert.equal(refusal.reasonOf("", "It failed."), "It failed.");

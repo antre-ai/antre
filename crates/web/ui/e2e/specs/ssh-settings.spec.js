@@ -237,11 +237,19 @@ test.describe("SSH settings", () => {
 		await expect(rowButton(next, "Copy the public key")).toBeFocused();
 
 		await page.getByRole("tab", { name: /Targets/ }).click();
-		server.refusal = "no route to host";
+		// ssh says it once for each address that it tried.
+		server.refusal = Array(7)
+			.fill("getaddrinfo box-8.example: nodename nor servname provided, or not known")
+			.join("\n");
 		const target = page.getByRole("listitem").filter({ hasText: "box-8" });
 		await chooseRowAction(page, "box-8", "Pin the host again");
-		await expect(target.getByRole("alert")).toContainText("no route to host");
-		await expect(target.getByRole("alert")).toBeInViewport();
+		const refused = target.getByRole("alert");
+		await expect(refused).toContainText("nodename nor servname provided");
+		await expect(refused).toBeInViewport({ ratio: 1 });
+		expect((await refused.textContent()).split("getaddrinfo")).toHaveLength(2);
+		await page.setViewportSize({ width: 390, height: 844 });
+		const widths = await Promise.all([refused, target].map(async (part) => (await part.boundingBox()).width));
+		expect(widths[0]).toBeGreaterThan(widths[1] * 0.8);
 		expect(pageErrors).toEqual([]);
 	});
 
