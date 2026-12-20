@@ -154,7 +154,7 @@ export function ChatLayout({ menuItems, onSend }: ChatLayoutProps): VNode {
 				onDrop={(data) => void attachFiles([...data.files])}
 			>
 				<Toolbar menuItems={menuItems} />
-				<div id="messages" className="flex flex-col gap-2 p-4" role="log" aria-label={t("messagesLog")} />
+				<div id="messages" role="log" aria-label={t("messagesLog")} />
 				<div id="sessionWorkMount" className="chat-shelf">
 					<SessionWork />
 				</div>
