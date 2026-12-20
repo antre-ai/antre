@@ -519,6 +519,20 @@ pub(super) async fn complete_startup(
         validate_tailscale_config(tailscale_mode, &bind, credential_store.is_setup_complete())?;
     }
 
+    // Fail closed: never bring up a public tunnel (ngrok / Cloudflare Tunnel /
+    // Tailscale Funnel) while no remote visitor could authenticate. A failed
+    // credential read is treated as "absent", which errs toward refusing.
+    crate::exposure::ensure_exposure_is_authenticated(
+        &config,
+        credential_store.is_auth_disabled(),
+        credential_store.has_password().await.unwrap_or(false),
+        credential_store.has_passkeys().await.unwrap_or(false),
+        credential_store.has_api_keys().await.unwrap_or(false),
+    )
+    .inspect_err(|error| {
+        tracing::error!(%error, "refusing to expose the gateway without authentication");
+    })?;
+
     let webauthn_registry = build_webauthn_registry(&config, port).await?;
 
     startup_discovery::run(

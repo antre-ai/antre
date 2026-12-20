@@ -45,6 +45,7 @@ pub mod delegation;
 #[cfg(any(feature = "emulators", feature = "desktop-preview"))]
 pub mod devices;
 pub mod exec_allowlist;
+pub mod exposure;
 pub mod external_agents;
 pub(crate) mod fast_mode;
 pub mod files;

@@ -39,6 +39,15 @@ impl CredentialStore {
         Ok((result.last_insert_rowid(), raw_key))
     }
 
+    /// Whether at least one active (non-revoked) API key exists.
+    pub async fn has_api_keys(&self) -> Result<bool> {
+        let row: Option<(i64,)> =
+            sqlx::query_as("SELECT 1 FROM api_keys WHERE revoked_at IS NULL LIMIT 1")
+                .fetch_optional(&self.pool)
+                .await?;
+        Ok(row.is_some())
+    }
+
     /// List all API keys (active only, not revoked).
     pub async fn list_api_keys(&self) -> Result<Vec<ApiKeyEntry>> {
         let rows: Vec<(i64, String, String, String, Option<String>)> = sqlx::query_as(
