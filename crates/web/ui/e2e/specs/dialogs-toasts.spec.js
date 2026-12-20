@@ -54,6 +54,39 @@ test.describe("questions", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a form asks before it closes with unsaved changes, and only then", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openWebhooks(page);
+		const form = page.getByRole("dialog", { name: "Edit the webhook", exact: true });
+		const question = page.getByRole("alertdialog", { name: "Close without saving?", exact: true });
+		const name = form.getByRole("textbox", { name: "Name", exact: true });
+
+		await chooseRowAction(page, "Deploys", "Edit");
+		await name.click();
+		await page.keyboard.press("Escape");
+		await expect(form).toHaveCount(0);
+
+		await chooseRowAction(page, "Deploys", "Edit");
+		await name.fill("");
+		await name.pressSequentially("Releases");
+		await page.keyboard.press("Escape");
+		await question.getByRole("button", { name: "Keep editing", exact: true }).click();
+		await expect(question).toHaveCount(0);
+		await expect(name).toHaveValue("Releases");
+
+		await form.getByRole("button", { name: "Close", exact: true }).click();
+		await question.getByRole("button", { name: "Close without saving", exact: true }).click();
+		await expect(form).toHaveCount(0);
+
+		await chooseRowAction(page, "Deploys", "Edit");
+		await expect(name).toHaveValue("Deploys");
+		await name.pressSequentially("2");
+		await form.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(form).toHaveCount(0);
+		await expect(question).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("going back to another page answers no", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openWebhooks(page);

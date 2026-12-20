@@ -2,6 +2,12 @@
 // Shared actions, status labels, and navigation items.
 
 export default {
+	unsavedChanges: {
+		title: "Close without saving?",
+		text: "What you changed here is lost.",
+		discard: "Close without saving",
+		keepEditing: "Keep editing",
+	},
 	actions: {
 		save: "Save",
 		saving: "Saving\u2026",

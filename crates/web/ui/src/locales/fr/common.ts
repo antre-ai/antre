@@ -2,6 +2,12 @@
 // Shared actions, status labels, and navigation items.
 
 export default {
+	unsavedChanges: {
+		title: "Fermer sans enregistrer ?",
+		text: "Ce que vous avez modifié ici sera perdu.",
+		discard: "Fermer sans enregistrer",
+		keepEditing: "Continuer la saisie",
+	},
 	actions: {
 		save: "Enregistrer",
 		saving: "Enregistrement…",

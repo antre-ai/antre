@@ -2,6 +2,12 @@
 // Shared actions, status labels, and navigation items.
 
 export default {
+	unsavedChanges: {
+		title: "不保存就关闭？",
+		text: "你在此处所做的更改将会丢失。",
+		discard: "不保存并关闭",
+		keepEditing: "继续编辑",
+	},
 	actions: {
 		save: "保存",
 		saving: "正在保存…",
