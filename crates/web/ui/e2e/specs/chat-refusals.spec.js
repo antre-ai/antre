@@ -1,5 +1,11 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, waitForChatSessionReady, waitForWsConnected, watchPageErrors } = require("../helpers");
+const {
+	navigateAndWait,
+	rowButton,
+	waitForChatSessionReady,
+	waitForWsConnected,
+	watchPageErrors,
+} = require("../helpers");
 const { holdRpc, lateAnswer, mockRpcs } = require("../mock-rpc");
 
 const WHY = "the disk is full";
@@ -554,14 +560,8 @@ test.describe("What the server refuses in a session", () => {
 			[goal.getByRole("button", { name: "Pause the goal", exact: true }), "Could not update the goal"],
 			[goal.getByRole("button", { name: "Stop the goal", exact: true }), "Could not update the goal"],
 			[loop.getByRole("button", { name: "Stop the loop", exact: true }), "Could not stop the loop"],
-			[
-				page.locator('[data-task-id="sh-1"]').getByRole("button", { name: "Stop", exact: true }),
-				"Could not stop the command",
-			],
-			[
-				page.locator('[data-task-id="task-1"]').getByRole("button", { name: "Stop", exact: true }),
-				"Could not stop the task",
-			],
+			[rowButton(page.locator('[data-task-id="sh-1"]'), "Stop"), "Could not stop the command"],
+			[rowButton(page.locator('[data-task-id="task-1"]'), "Stop"), "Could not stop the task"],
 		];
 		for (const [button, failed] of buttons) {
 			await pressByKeyboard(page, button);
@@ -584,7 +584,7 @@ test.describe("What the server refuses in a session", () => {
 				for (const run of waiting.splice(0)) run(performance.now());
 			};
 		});
-		const command = page.locator('[data-task-id="sh-1"]').getByRole("button", { name: "Stop", exact: true });
+		const command = rowButton(page.locator('[data-task-id="sh-1"]'), "Stop");
 		await pressByKeyboard(
 			page,
 			page.getByTestId("loop-banner").getByRole("button", { name: "Stop the loop", exact: true }),

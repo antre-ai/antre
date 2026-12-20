@@ -29,6 +29,7 @@ import { FinishedFold } from "./FinishedFold";
 import { keepFocusAfter } from "./keep-focus-after";
 import { TrayButton } from "./TrayButton";
 import { TASK_TONES } from "./task-tones";
+import { rowName } from "./transcript/tools/shared";
 
 const TRANSCRIPT_REFRESH_MS = 3000;
 
@@ -157,6 +158,7 @@ function TaskRow({ task, onOpen }: { task: DelegatedTask; onOpen: (id: string) =
 	const canRerun = task.resumable && (task.status === "failed" || task.status === "cancelled");
 	return (
 		<ListRow
+			nameActions={rowName(task.task)}
 			data-task-id={task.task_id}
 			data-status={task.status}
 			title={

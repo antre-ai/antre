@@ -15,10 +15,7 @@ import { showToast } from "../../ui";
 import { keepFocusAfter } from "./keep-focus-after";
 import { applyQueueMode, editQueued, type QueuedEntry, queuedForSession, removeQueued } from "./queue";
 import { shortcutText } from "./shortcut-keys";
-import { truncateText } from "./transcript/tools/shared";
-
-/** Enough to know the message, which can be pages long. */
-const NAME_LENGTH = 80;
+import { rowName } from "./transcript/tools/shared";
 
 /** Under this width the state and two of the buttons go under the message. */
 const ROOM_FOR_ONE_LINE = 700;
@@ -70,7 +67,7 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 		// biome-ignore lint/a11y/useSemanticElements: a <fieldset> cannot be laid out like the row.
 		<div
 			role="group"
-			aria-label={truncateText(entry.text, NAME_LENGTH).text}
+			aria-label={rowName(entry.text)}
 			className="an-queue__item queued"
 			data-queued-seq={entry.seq}
 			data-steering={entry.steering ? "true" : undefined}

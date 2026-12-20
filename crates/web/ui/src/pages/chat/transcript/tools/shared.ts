@@ -58,6 +58,11 @@ export function truncateText(text: string, max: number): { text: string; truncat
 	return { text: `${text.slice(0, max)}…`, truncated: true };
 }
 
+/** A row of a command or a message, which may be long, named by its start. */
+export function rowName(text: string): string {
+	return truncateText(text, 80).text;
+}
+
 export type CountUnit = "line" | "file" | "match" | "result" | "source" | "task";
 
 /** "3 files", localized with plural forms. */

@@ -31,6 +31,7 @@ import {
 } from "./shell-tasks";
 import { TrayButton } from "./TrayButton";
 import { TASK_TONES } from "./task-tones";
+import { rowName } from "./transcript/tools/shared";
 
 const OUTPUT_REFRESH_MS = 1500;
 /** Output kept in the dialog; older text is dropped from the top. */
@@ -162,6 +163,7 @@ function TaskRow({ task, onOpen }: { task: ShellTask; onOpen: (id: string) => vo
 	};
 	return (
 		<ListRow
+			nameActions={rowName(task.command)}
 			data-task-id={task.id}
 			data-status={task.status}
 			title={

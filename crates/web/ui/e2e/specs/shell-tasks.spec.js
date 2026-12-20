@@ -2,6 +2,7 @@ const { expect, test } = require("../base-test");
 const {
 	expectRpcOk,
 	navigateAndWait,
+	rowButton,
 	sendRpcFromPage,
 	waitForChatSessionReady,
 	waitForWsConnected,
@@ -105,7 +106,7 @@ test.describe("Background commands", () => {
 			],
 			"shell_tasks.stop": { task: task({ status: "stopped" }) },
 		});
-		await row.getByRole("button", { name: "Output", exact: true }).click();
+		await rowButton(row, "Output").click();
 		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
 		await expect(dialog.getByRole("group", { name: "Command", exact: true })).toHaveText("cargo build --release");
 		const output = dialog.getByTestId("shell-task-output");
@@ -116,12 +117,12 @@ test.describe("Background commands", () => {
 		await dialog.getByRole("button", { name: "Close", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 
-		await row.getByRole("button", { name: "Stop", exact: true }).click();
+		await rowButton(row, "Stop").click();
 		expect(await rpcCalls(page, "shell_tasks.stop")).toEqual([{ id: "sh-e2e0001" }]);
 		await emitTaskUpdate(page, task({ status: "stopped", finishedAt: 1_780_000_010_000 }));
 		await expect(page.getByRole("button", { name: "1 background command done", exact: true })).toBeVisible();
 		await expect(row.getByText("Stopped", { exact: true })).toBeVisible();
-		await expect(row.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+		await expect(rowButton(row, "Stop")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -184,7 +185,7 @@ test.describe("Background commands", () => {
 		await mockRpcs(page, { "shell_tasks.output": { task: ended, output: "", next: 0, skipped: 0 } });
 		await emitTaskUpdate(page, ended);
 		await page.getByRole("button", { name: "1 background command done", exact: true }).click();
-		await page.getByRole("button", { name: "Output", exact: true }).click();
+		await page.getByRole("button", { name: `Output ${command.slice(0, 80)}…`, exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
 		await expect(dialog.getByTestId("shell-task-output").getByText("No output.", { exact: true })).toBeVisible();
 		const [commandBox, outputBox] = await Promise.all([
@@ -221,7 +222,7 @@ test.describe("Background commands", () => {
 		};
 		await emitTaskUpdate(page, ended);
 		await page.getByRole("button", { name: "1 background command done", exact: true }).click();
-		await page.getByRole("button", { name: "Output", exact: true }).click();
+		await rowButton(page, "Output").click();
 		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
 		const output = dialog.getByTestId("shell-task-output");
 		await expect(dialog.getByText("Loading the output…", { exact: true })).toBeVisible();

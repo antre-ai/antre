@@ -40,8 +40,11 @@ export interface ListRowProps
 	trailingTone?: "muted" | "accent";
 	/** Buttons of size `sm`, or a switch, at the end of the row. */
 	actions?: ComponentChildren;
-	/** For rows with the same buttons: for a screen reader, each one is named after its row too, "Edit Writer". */
-	nameActions?: boolean;
+	/**
+	 * For rows with the same buttons: for a screen reader, each one is named after its row too, "Edit Writer".
+	 * A short text takes the place of a title that may be long.
+	 */
+	nameActions?: boolean | string;
 	/** Makes the whole row act; `actions` stay separate targets. */
 	onSelect?: () => void;
 	/** For a row whose `onSelect` shows or hides its `children`: adds a chevron. */
@@ -98,7 +101,9 @@ export function ListRow({
 	const text = trailing ? (
 		<span className={classNames("an-item__trailing", trailingTone === "accent" && "is-accent")}>{trailing}</span>
 	) : null;
-	const row = nameActions ? { titleId, title: titleText(title) } : null;
+	const fullName = nameActions ? titleText(title) : "";
+	const shortName = typeof nameActions === "string" && nameActions !== fullName ? nameActions : undefined;
+	const row = nameActions ? { titleId, title: shortName ?? fullName } : null;
 	const controls = actions ? (
 		<div className="an-item__actions">
 			<RowContext.Provider value={row}>{actions}</RowContext.Provider>
@@ -118,13 +123,18 @@ export function ListRow({
 			)}
 			<div className="an-item__main">
 				<div className="an-item__title">
-					{nameActions ? (
+					{nameActions && !shortName ? (
 						<span id={titleId} className="an-host">
 							{heading}
 						</span>
 					) : (
 						heading
 					)}
+					{shortName ? (
+						<span id={titleId} hidden>
+							{shortName}
+						</span>
+					) : null}
 					{badges}
 				</div>
 				{meta ? <div className="an-item__sub">{meta}</div> : null}

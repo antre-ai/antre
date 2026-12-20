@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { expectRpcOk, navigateAndWait, sendRpcFromPage, waitForWsConnected } = require("../helpers");
+const { expectRpcOk, navigateAndWait, rowButton, sendRpcFromPage, waitForWsConnected } = require("../helpers");
 
 function task(overrides) {
 	return {
@@ -55,13 +55,13 @@ test.describe("Background tasks", () => {
 		const row = page.locator('[data-task-id="e2e-task-1"]');
 		await expect(row.getByText("Summarize the build logs", { exact: true })).toBeVisible();
 		await expect(row.getByText("attempt 2", { exact: true })).toBeVisible();
-		await expect(row.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+		await expect(rowButton(row, "Stop")).toBeVisible();
 
 		await emitTaskUpdate(page, task({ status: "failed", error: "interrupted by a restart" }));
 		await expect(page.getByRole("button", { name: "1 background task failed", exact: true })).toBeVisible();
 		await expect(row.getByText("Failed", { exact: true })).toBeVisible();
-		await expect(row.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
-		await expect(row.getByRole("button", { name: "Run again", exact: true })).toBeVisible();
+		await expect(rowButton(row, "Stop")).toHaveCount(0);
+		await expect(rowButton(row, "Run again")).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -103,7 +103,7 @@ test.describe("Background tasks", () => {
 		);
 		await emitTaskUpdate(page, failed);
 		await page.getByTestId("delegation-tray").getByRole("button").first().click();
-		await page.locator('[data-task-id="e2e-task-1"]').getByRole("button", { name: "Étapes", exact: true }).click();
+		await rowButton(page.locator('[data-task-id="e2e-task-1"]'), "Étapes").click();
 
 		const dialog = page.getByRole("dialog", { name: "Étapes", exact: true });
 		await expect(dialog.getByRole("alert")).toContainText("Impossible de charger les étapes. Nouvel essai en cours…");
