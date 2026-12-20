@@ -226,6 +226,10 @@ test("a text that is cut is whole in its tooltip, and only then", async ({ page 
 	// Cut after its second line.
 	await texts.getByText(/^docker run/).hover();
 	await expect(tip).toHaveText(/ --network none$/);
+	// A whole prompt does not cover the page.
+	await texts.getByText(/^Prove the next link/).hover();
+	await expect(tip).toHaveText(/^Prove the next link/);
+	expect((await tip.boundingBox()).height).toBeLessThan(220);
 	const voice = texts.getByRole("combobox", { name: "Voice", exact: true });
 	await voice.hover();
 	await expect(tip).toHaveText("A warm and slow voice for long stories in the evening");

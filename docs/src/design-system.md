@@ -269,7 +269,8 @@ button, the `title` of a button, a chip, a badge, an external link or an entry, 
   name)` (`Tooltip.tsx`) on it, or the browser shows its own box, sometimes over ours.
   Where Preact does not draw the element, call `applyTip(element, text, name)`.
 - On a text that an ellipsis may cut, put `cutTipAttributes(text)` on the box that cuts
-  it: the tooltip shows the whole text only while something is hidden.
+  it: the tooltip shows the whole text only while something is hidden. It stops after
+  twelve lines, so a prompt or a log also needs a place that opens it.
 - In a test, a tooltip is the description of its control
   (`toHaveAccessibleDescription`) when it says more than its name, and is read in
   `getByRole("tooltip")` after a hover.

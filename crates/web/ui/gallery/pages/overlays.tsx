@@ -21,6 +21,7 @@ import { Section, Show } from "../show";
 const noop = (): void => undefined;
 const LONG_COMMAND =
 	"docker run --rm --volume /srv/backups:/backups --env MODE=full antre/backup:latest --network none";
+const LONG_PROMPT = "Prove the next link of the chain. ".repeat(80);
 type Opened = "form" | "long" | "choices" | "palette" | "confirm" | "danger" | "busy" | null;
 
 const menu = (): MenuSpec => ({
@@ -201,6 +202,9 @@ export function OverlaysPage(): VNode {
 						))}
 						<div className="line-clamp-2" {...cutTipAttributes(LONG_COMMAND)}>
 							{LONG_COMMAND}
+						</div>
+						<div className="truncate" {...cutTipAttributes(LONG_PROMPT)}>
+							{LONG_PROMPT}
 						</div>
 						<ComboboxField
 							label="Voice"

@@ -713,6 +713,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 
 /* Tooltip */
 .an-tip { position: fixed; z-index: var(--layer-menu); max-width: min(280px, 100vw - 16px); padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--corner-s); background: var(--overlay); box-shadow: var(--elev-2); color: var(--ink-strong); font-family: var(--font-text); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; pointer-events: none; }
+/* A whole prompt or log would cover the page: its card or its dialog shows the rest. */
+.an-tip__text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; }
 
 /* Folded details */
 .an-disclosure { min-width: 0; }

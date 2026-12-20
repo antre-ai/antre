@@ -148,7 +148,7 @@ export function TooltipHost(): VNode | null {
 			className="an-tip"
 			style={place ? { left: `${place.left}px`, top: `${place.top}px` } : { visibility: "hidden" }}
 		>
-			{tip.text}
+			<span className="an-tip__text">{tip.text}</span>
 		</div>
 	);
 }
