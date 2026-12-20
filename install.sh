@@ -1,14 +1,14 @@
 #!/bin/sh
 # Antre installer script
-# https://www.moltis.org/
+# https://antre-ai.github.io/
 #
 # Usage:
-#   curl -fsSL https://www.moltis.org/install.sh | sh
+#   curl -fsSL https://antre-ai.github.io/install.sh | sh
 #
 # Or with options:
-#   curl -fsSL https://www.moltis.org/install.sh | sh -s -- --no-homebrew
-#   curl -fsSL https://www.moltis.org/install.sh | sh -s -- --method=binary
-#   curl -fsSL https://www.moltis.org/install.sh | sh -s -- --version=0.1.3
+#   curl -fsSL https://antre-ai.github.io/install.sh | sh -s -- --no-homebrew
+#   curl -fsSL https://antre-ai.github.io/install.sh | sh -s -- --method=binary
+#   curl -fsSL https://antre-ai.github.io/install.sh | sh -s -- --version=0.1.3
 
 set -e
 
@@ -85,9 +85,9 @@ Environment variables:
     INSTALL_DIR         Binary installation directory (default: ~/.local/bin)
 
 Examples:
-    curl -fsSL https://www.moltis.org/install.sh | sh
-    curl -fsSL https://www.moltis.org/install.sh | sh -s -- --method=binary
-    curl -fsSL https://www.moltis.org/install.sh | sh -s -- --version=0.1.3
+    curl -fsSL https://antre-ai.github.io/install.sh | sh
+    curl -fsSL https://antre-ai.github.io/install.sh | sh -s -- --method=binary
+    curl -fsSL https://antre-ai.github.io/install.sh | sh -s -- --version=0.1.3
 EOF
             exit 0
             ;;
@@ -695,7 +695,7 @@ main() {
         printf "  ${BOLD}antre${NC}          # Start the gateway\n"
         printf "  ${BOLD}antre --help${NC}   # Show help\n"
         printf "\n"
-        printf "Documentation: ${BLUE}https://www.moltis.org/${NC}\n"
+        printf "Documentation: ${BLUE}https://antre-ai.github.io/${NC}\n"
     elif [ -x "$INSTALL_DIR/$BINARY_NAME" ]; then
         printf "\n"
         success "Installation complete!"

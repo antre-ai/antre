@@ -63,5 +63,5 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now antre
 ```
 
-See [docs.moltis.org/deploy-vps](https://docs.moltis.org/deploy-vps.html) for
+See [antre-ai.github.io/docs/deploy-vps](https://antre-ai.github.io/docs/deploy-vps.html) for
 a complete walkthrough.

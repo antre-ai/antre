@@ -686,7 +686,7 @@ jobs:
           pkgname = antre
           pkgver = ${VERSION}-1
           pkgdesc = Personal AI gateway inspired by OpenClaw
-          url = https://www.moltis.org/
+          url = https://antre-ai.github.io/
           arch = $MATRIX_ARCH
           license = MIT
           PKGINFO
@@ -1632,7 +1632,7 @@ jobs:
           cat > Formula/antre.rb <<RUBY
           class Antre < Formula
             desc "Personal AI gateway - one binary, multiple LLM providers"
-            homepage "https://www.moltis.org/"
+            homepage "https://antre-ai.github.io/"
             license "MIT"
             version "${VERSION}"
 

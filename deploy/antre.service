@@ -2,7 +2,7 @@
 Description=Antre Agent Server
 After=network-online.target
 Wants=network-online.target
-Documentation=https://docs.moltis.org
+Documentation=https://antre-ai.github.io/docs
 
 [Service]
 Type=simple

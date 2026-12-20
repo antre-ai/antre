@@ -321,7 +321,7 @@
 
               meta = with pkgs.lib; {
                 description = "Personal AI gateway inspired by OpenClaw";
-                homepage = "https://www.moltis.org/";
+                homepage = "https://antre-ai.github.io/";
                 license = licenses.mit;
                 mainProgram = "antre";
               };

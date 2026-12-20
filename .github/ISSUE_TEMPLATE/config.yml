@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Documentation
-    url: https://docs.moltis.org
+    url: https://antre-ai.github.io/docs
     about: Read the official Antre documentation
   - name: Discord Community
     url: https://discord.gg/XnmrepsXp5

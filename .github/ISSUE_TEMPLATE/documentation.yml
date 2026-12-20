@@ -36,7 +36,7 @@ body:
     attributes:
       label: Where did you find this?
       description: A URL or file path, if applicable.
-      placeholder: "e.g., https://docs.moltis.org/configuration.html"
+      placeholder: "e.g., https://antre-ai.github.io/docs/configuration.html"
 
   - type: textarea
     id: issue

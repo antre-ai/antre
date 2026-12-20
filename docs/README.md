@@ -106,5 +106,5 @@ One-time setup, by an owner of the `antre-ai` organization:
 To rotate the key, generate a new one on the App page, update the secret,
 then delete the old key there.
 
-The previous setup (a `gh-pages` branch of this repo with a `docs.moltis.org`
+The previous setup (a `gh-pages` branch of this repo with a `docs.moltis.org` <!-- rebrand:keep -->
 CNAME, and the Cloudflare-hosted `website/`) is gone.

@@ -6,7 +6,7 @@ case (``MOLTIS`` -> ``ANTRE``, ``Moltis`` -> ``Antre``, ``moltis`` -> ``antre``)
 except for what must keep the old name (see ``EXCLUDED`` and ``RULES``).
 Upstream GitHub links move to ``REBRAND_REPO`` (default ``antre-ai/antre``),
 ``*.moltis.org`` hosts to ``REBRAND_DOMAIN`` / ``REBRAND_DOCS_HOST``
-(default: unchanged until a domain is chosen).
+(default: the GitHub Pages site and its ``/docs`` section).
 
 Re-applying on another branch (e.g. after a feature branch lands on a
 pre-rebrand base):
@@ -49,6 +49,8 @@ EXCLUDED = [
     "docs/src/changelog.md",
     "plans/*",
     "prompts/*",
+    # Talks given by the upstream author.
+    "presentations/*",
     ".beads/*",
     # Upstream copyright line stays as written.
     "LICENSE.md",
@@ -65,9 +67,8 @@ EXCLUDED = [
 
 # Where the project now lives. Override with environment variables.
 REPO = os.environ.get("REBRAND_REPO", "antre-ai/antre")
-# The domain is not chosen yet: by default links keep the current hosts.
-DOMAIN = os.environ.get("REBRAND_DOMAIN", "moltis.org")
-DOCS_HOST = os.environ.get("REBRAND_DOCS_HOST", f"docs.{DOMAIN}")
+DOMAIN = os.environ.get("REBRAND_DOMAIN", "antre-ai.github.io")
+DOCS_HOST = os.environ.get("REBRAND_DOCS_HOST", f"{DOMAIN}/docs")
 
 UPSTREAM_REPO = "moltis-org/moltis"
 # Links to one upstream issue, PR, discussion, release or commit: they only
@@ -98,6 +99,8 @@ def host(match) -> str:
     sub = match.group("sub") or ""
     if sub == "docs.":
         return DOCS_HOST
+    if sub in ("", "www."):
+        return DOMAIN
     return sub + DOMAIN
 
 

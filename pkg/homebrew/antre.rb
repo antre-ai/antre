@@ -1,6 +1,6 @@
 class Antre < Formula
   desc "Personal AI gateway inspired by OpenClaw"
-  homepage "https://www.moltis.org/"
+  homepage "https://antre-ai.github.io/"
   license "MIT"
   version "0.1.0"
 

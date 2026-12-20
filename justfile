@@ -145,7 +145,7 @@ arch-pkg: build-release
     pkgname = antre
     pkgver = ${VERSION}-1
     pkgdesc = Personal AI gateway inspired by OpenClaw
-    url = https://www.moltis.org/
+    url = https://antre-ai.github.io/
     arch = ${ARCH}
     license = MIT
     PKGINFO
@@ -168,7 +168,7 @@ arch-pkg-x86_64:
     pkgname = antre
     pkgver = ${VERSION}-1
     pkgdesc = Personal AI gateway inspired by OpenClaw
-    url = https://www.moltis.org/
+    url = https://antre-ai.github.io/
     arch = x86_64
     license = MIT
     PKGINFO
@@ -191,7 +191,7 @@ arch-pkg-aarch64:
     pkgname = antre
     pkgver = ${VERSION}-1
     pkgdesc = Personal AI gateway inspired by OpenClaw
-    url = https://www.moltis.org/
+    url = https://antre-ai.github.io/
     arch = aarch64
     license = MIT
     PKGINFO
@@ -263,7 +263,7 @@ snap:
 
 # Build Flatpak
 flatpak:
-    cd flatpak && flatpak-builder --repo=repo --force-clean builddir org.moltbot.Antre.yml
+    cd flatpak && flatpak-builder --repo=repo --force-clean builddir ai.antre.Antre.yml
 
 # Run all CI checks (format, lint, build, test)
 ci: format-check lint i18n-check build-web-assets build test
