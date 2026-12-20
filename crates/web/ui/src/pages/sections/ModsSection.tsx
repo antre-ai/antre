@@ -70,6 +70,32 @@ export function ModsSection(): VNode {
 	return (
 		<Page scrolls>
 			<PageHeader title={t("settings:nav.items.mods")} subtitle={t("mods:subtitle")} />
+			<Section title={t("mods:installed")}>
+				{loadError ? (
+					<RetryNotice title={t("mods:loadFailed")} onRetry={() => void refresh()}>
+						{loadError}
+					</RetryNotice>
+				) : null}
+				{mods === null && !loadError ? <Loading /> : null}
+				{mods?.length === 0 ? (
+					<EmptyState icon="puzzle" title={t("mods:none")}>
+						{t("mods:noneText")}
+					</EmptyState>
+				) : null}
+				{mods?.length ? (
+					<List label={t("mods:installed")}>
+						{mods.map((mod) => (
+							<ModCard
+								key={mod.id}
+								mod={mod}
+								reviewing={mod.id === reviewId}
+								onReviewed={() => setReviewId(null)}
+								onChanged={() => void refresh()}
+							/>
+						))}
+					</List>
+				) : null}
+			</Section>
 			<form
 				noValidate
 				onSubmit={(event) => {
@@ -109,32 +135,6 @@ export function ModsSection(): VNode {
 					void refresh();
 				}}
 			/>
-			<Section title={t("mods:installed")}>
-				{loadError ? (
-					<RetryNotice title={t("mods:loadFailed")} onRetry={() => void refresh()}>
-						{loadError}
-					</RetryNotice>
-				) : null}
-				{mods === null && !loadError ? <Loading /> : null}
-				{mods?.length === 0 ? (
-					<EmptyState icon="puzzle" title={t("mods:none")}>
-						{t("mods:noneText")}
-					</EmptyState>
-				) : null}
-				{mods?.length ? (
-					<List label={t("mods:installed")}>
-						{mods.map((mod) => (
-							<ModCard
-								key={mod.id}
-								mod={mod}
-								reviewing={mod.id === reviewId}
-								onReviewed={() => setReviewId(null)}
-								onChanged={() => void refresh()}
-							/>
-						))}
-					</List>
-				) : null}
-			</Section>
 		</Page>
 	);
 }

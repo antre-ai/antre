@@ -146,6 +146,20 @@ test.describe("App-drawn mod UI", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("installed mods come before the registry", async ({ page }) => {
+		await expectRpcOk(page, "mods.install", { path: DEMO_DIR });
+		await page.reload();
+		await waitForWsConnected(page);
+		const installed = page.getByRole("heading", { name: "Installed mods", exact: true });
+		const registry = page.getByRole("heading", { name: "Registry", exact: true });
+		await expect(installed).toBeVisible();
+		await expect(registry).toBeVisible();
+		await expect(card(page, DEMO)).toBeVisible();
+		const installedY = (await installed.boundingBox()).y;
+		const registryY = (await registry.boundingBox()).y;
+		expect(installedY).toBeLessThan(registryY);
+	});
+
 	test("revoking and uninstalling ask first and say what is lost", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const { payload: installed } = await expectRpcOk(page, "mods.install", { path: DEMO_DIR });
