@@ -149,12 +149,16 @@ impl RegistrationStore {
 
         let data = match std::fs::read_to_string(&self.path) {
             Ok(d) => d,
-            Err(_) => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e.into()),
         };
 
         let mut map: HashMap<String, StoredRegistration> = serde_json::from_str(&data)?;
-        map.remove(&server_key);
-        map.remove(server_url);
+        let hashed = map.remove(&server_key);
+        let plain = map.remove(server_url);
+        if hashed.is_none() && plain.is_none() {
+            return Ok(());
+        }
 
         let data = serde_json::to_string_pretty(&map)?;
         std::fs::write(&self.path, &data)?;
@@ -267,6 +271,13 @@ mod tests {
     fn delete_nonexistent_is_ok() {
         let (_dir, store) = temp_store();
         assert!(store.delete("https://no-such.example.com").is_ok());
+    }
+
+    #[test]
+    fn delete_reports_a_store_that_cannot_be_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = RegistrationStore::with_path(dir.path().to_path_buf());
+        assert!(store.delete("https://mcp.example.com").is_err());
     }
 
     #[test]

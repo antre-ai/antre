@@ -105,11 +105,14 @@ impl TokenStore {
 
         let data = match std::fs::read_to_string(&self.path) {
             Ok(d) => d,
-            Err(_) => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e.into()),
         };
 
         let mut map: HashMap<String, OAuthTokens> = serde_json::from_str(&data)?;
-        map.remove(provider);
+        if map.remove(provider).is_none() {
+            return Ok(());
+        }
 
         let data = serde_json::to_string_pretty(&map)?;
         std::fs::write(&self.path, &data)?;
