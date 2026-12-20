@@ -13,6 +13,8 @@ export default {
 
 	// ── Loading & error states ─────────────────────────────
 	loadingMetrics: "正在載入指標…",
+	loadFailed: "無法載入指標",
+	historyFailed: "無法載入圖表資料",
 	metricsDisabled: "指標未啟用",
 	metricsDisabledHint: "若要啟用，請在 antre.toml 中加入以下內容，然後重新啟動 Antre。",
 

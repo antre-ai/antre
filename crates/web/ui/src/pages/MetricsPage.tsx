@@ -30,7 +30,7 @@ import {
 	formatTime,
 } from "../format";
 import { t } from "../i18n";
-import { fetchOrThrow, reasonOf } from "../refusal";
+import { fetchAnswer, fetchOrThrow, reasonOf, responseReason } from "../refusal";
 import { registerMovedPage } from "../router";
 import { routes, settingsPath } from "../routes";
 import { connected } from "../signals";
@@ -103,6 +103,10 @@ const metricsData = signal<MetricsSnapshot | null>(null);
 const historyPoints = signal<HistoryPoint[]>([]);
 const loading = signal(true);
 const disabled = signal(false);
+/** Why the figures, or the points of the charts, could not be read. The live updates can bring them later. */
+const metricsRefusal = signal<string | null>(null);
+const historyRefusal = signal<string | null>(null);
+const asking = signal(false);
 let unsubscribe: (() => void) | null = null;
 let _monitoringContainer: HTMLElement | null = null;
 
@@ -116,38 +120,40 @@ const TIME_RANGES: Record<ChartRange, TimeRange> = {
 
 async function fetchMetrics(): Promise<void> {
 	try {
-		const resp = await fetch("/api/metrics");
-		if (!resp.ok) {
-			if (resp.status === 503) {
-				disabled.value = true;
-				loading.value = false;
-			}
-			// For transient errors (401, 5xx, etc.) stay in loading state --
-			// the WebSocket subscription will deliver data once connected.
+		const response = await fetchAnswer("/api/metrics");
+		if (response.status === 503) {
+			disabled.value = true;
+			loading.value = false;
 			return;
 		}
-		const data = await resp.json();
-		metricsData.value = data;
+		if (!response.ok) throw new Error(await responseReason(response));
+		metricsData.value = await response.json();
+		metricsRefusal.value = null;
 		disabled.value = false;
 		loading.value = false;
-	} catch (_e) {
-		// Network or parse errors are transient -- stay in loading state
-		// and let the WebSocket subscription deliver data.
+	} catch (refusal) {
+		metricsRefusal.value = reasonOf(refusal);
 	}
 }
 
 async function fetchHistory(): Promise<void> {
 	try {
-		const resp = await fetch("/api/metrics/history");
-		if (resp.ok) {
-			const data = await resp.json();
-			if (data.points) {
-				historyPoints.value = data.points;
-			}
-		}
-	} catch (e) {
-		console.warn("Failed to fetch metrics history:", e);
+		const response = await fetchAnswer("/api/metrics/history");
+		// Turned off, which the page says already.
+		if (response.status === 503) return;
+		if (!response.ok) throw new Error(await responseReason(response));
+		const { points } = await response.json();
+		if (points) historyPoints.value = points;
+		historyRefusal.value = null;
+	} catch (refusal) {
+		historyRefusal.value = reasonOf(refusal);
 	}
+}
+
+async function readAll(): Promise<void> {
+	asking.value = true;
+	await Promise.all([fetchMetrics(), fetchHistory()]);
+	asking.value = false;
 }
 
 function subscribeToMetrics(): void {
@@ -251,6 +257,11 @@ function timeLabels(_chart: uPlot, times: number[], _axis: number, _space: numbe
 	});
 }
 
+/** How wide the hour is in the language of the page: "03:15 AM" needs twice the room of "03:15". */
+function timeWidth({ ctx }: uPlot): number {
+	return textWidth(ctx, [formatTime(new Date(2026, 11, 28, 22, 58))]);
+}
+
 /** The steps of an axis that counts things: there is no half session. */
 const COUNT_STEPS = Array.from({ length: 13 }, (_, power) => [1, 2, 5].map((step) => step * 10 ** power)).flat();
 
@@ -259,13 +270,17 @@ const AXIS_WIDTH = 50;
 /** uPlot's mark, and the space after the text. */
 const AXIS_MARGIN = 15;
 
-/** uPlot keeps 50 px for the figures, and cuts a longer one. */
-function axisWidth({ ctx }: uPlot, labels: string[] | null): number {
+function textWidth(ctx: CanvasRenderingContext2D, labels: string[]): number {
 	ctx.save();
 	ctx.font = AXIS_FONT;
-	const widths = (labels ?? []).map((label) => ctx.measureText(label).width);
+	const widths = labels.map((label) => ctx.measureText(label).width);
 	ctx.restore();
-	return Math.ceil(Math.max(AXIS_WIDTH - AXIS_MARGIN, ...widths)) + AXIS_MARGIN;
+	return Math.ceil(Math.max(0, ...widths));
+}
+
+/** uPlot keeps 50 px for the figures, and cuts a longer one. */
+function axisWidth({ ctx }: uPlot, labels: string[] | null): number {
+	return Math.max(AXIS_WIDTH - AXIS_MARGIN, textWidth(ctx, labels ?? [])) + AXIS_MARGIN;
 }
 
 function TimeSeriesChart({
@@ -292,7 +307,8 @@ function TimeSeriesChart({
 		const opts: uPlot.Options = {
 			width: containerRef.current.offsetWidth,
 			height: height,
-			padding: [12, 12, 0, 0],
+			// An hour under the right end of the line is centred on it: half of it goes past the chart.
+			padding: [12, (chart) => Math.ceil(timeWidth(chart) / 2) + 2, 0, 0],
 			cursor: {
 				show: true,
 				drag: { x: false, y: false },
@@ -311,6 +327,7 @@ function TimeSeriesChart({
 					ticks: { stroke: getCssVar("--line", "currentColor"), width: 1 },
 					font: AXIS_FONT,
 					incrs: TIME_STEPS,
+					space: (chart) => timeWidth(chart) + AXIS_MARGIN,
 					values: timeLabels,
 				},
 				{
@@ -573,10 +590,17 @@ function ChartsSection({
 					label: range.label(),
 				}))}
 			/>
+			{historyRefusal.value ? (
+				<RetryNotice title={t("metrics:historyFailed")} retrying={asking.value} onRetry={() => void readAll()}>
+					{historyRefusal.value}
+				</RetryNotice>
+			) : null}
 			{filteredPoints.length < 2 ? (
-				<EmptyState icon="graph" title={t("metrics:collectingTitle")}>
-					{t("metrics:collectingDescription")}
-				</EmptyState>
+				historyRefusal.value ? null : (
+					<EmptyState icon="graph" title={t("metrics:collectingTitle")}>
+						{t("metrics:collectingDescription")}
+					</EmptyState>
+				)
 			) : (
 				<Charts points={filteredPoints} />
 			)}
@@ -862,9 +886,7 @@ function MonitoringPage({ initialTab }: { initialTab: MonitoringTab }): VNode {
 	}
 
 	useEffect(() => {
-		// Fetch initial data
-		fetchMetrics();
-		fetchHistory();
+		void readAll();
 
 		// Subscribe to live updates
 		subscribeToMetrics();
@@ -886,7 +908,13 @@ function MonitoringPage({ initialTab }: { initialTab: MonitoringTab }): VNode {
 	return (
 		<Page scrolls>
 			<PageHeader title={t("metrics:title")} actions={ready ? <LiveBadge /> : undefined} />
-			{loading.value ? <Loading block label={t("metrics:loadingMetrics")} /> : null}
+			{loading.value && metricsRefusal.value ? (
+				<RetryNotice title={t("metrics:loadFailed")} retrying={asking.value} onRetry={() => void readAll()}>
+					{metricsRefusal.value}
+				</RetryNotice>
+			) : loading.value ? (
+				<Loading block label={t("metrics:loadingMetrics")} />
+			) : null}
 			{disabled.value && !loading.value ? (
 				<>
 					<Notice tone="neutral" title={t("metrics:metricsDisabled")}>
@@ -943,6 +971,8 @@ export function teardownMonitoring(): void {
 	historyPoints.value = [];
 	loading.value = true;
 	disabled.value = false;
+	metricsRefusal.value = null;
+	historyRefusal.value = null;
 	if (_monitoringContainer) render(null, _monitoringContainer);
 	_monitoringContainer = null;
 }

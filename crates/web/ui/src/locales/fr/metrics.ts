@@ -13,6 +13,8 @@ export default {
 
 	// ── Loading & error states ─────────────────────────────
 	loadingMetrics: "Chargement des métriques…",
+	loadFailed: "Impossible de charger les métriques",
+	historyFailed: "Impossible de charger les données des graphiques",
 	metricsDisabled: "Les métriques ne sont pas activées",
 	metricsDisabledHint: "Pour les activer, ajoutez ceci dans antre.toml, puis redémarrez Antre.",
 

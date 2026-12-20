@@ -115,6 +115,77 @@ test.describe("Monitoring tabs", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("figures that cannot be read say why, until they come", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let locked = true;
+		const refuse = (route) => route.fulfill({ status: 500, json: { error: "database is locked" } });
+		await page.route("**/api/metrics", (route) => (locked ? refuse(route) : route.fulfill({ json: METRICS })));
+		await page.route("**/api/metrics/history", (route) =>
+			locked ? refuse(route) : route.fulfill({ json: { points: [] } }),
+		);
+		// The server sends its own figures every ten seconds.
+		await page.routeWebSocket("**/ws/chat", (socket) => {
+			socket.connectToServer().onMessage((message) => {
+				if (!String(message).includes("metrics.update")) socket.send(message);
+			});
+		});
+		await navigateAndWait(page, "/settings/monitoring");
+		await expect(page.getByText("Could not load the metrics", { exact: true })).toBeVisible();
+		await expect(page.getByText("database is locked", { exact: true })).toBeVisible();
+		await expect(page.getByText("Loading the metrics…", { exact: true })).toHaveCount(0);
+
+		const retry = page.getByRole("button", { name: "Retry", exact: true });
+		await retry.click();
+		await expect(retry).toBeFocused();
+		locked = false;
+		await retry.click();
+		await expect(page.getByRole("region", { name: "System", exact: true })).toContainText("3d 4h");
+		await expect(page.getByText("Could not load the metrics", { exact: true })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("on a phone in English, the hours under a chart do not touch each other", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.addInitScript(() => {
+			window.hours = new Map();
+			const { fillText } = CanvasRenderingContext2D.prototype;
+			CanvasRenderingContext2D.prototype.fillText = function (text, x, ...rest) {
+				if (/\d [AP]M$/.test(text)) {
+					const half = this.measureText(text).width / 2;
+					const hours = window.hours.get(this.canvas) ?? new Map();
+					window.hours.set(this.canvas, hours.set(text, { left: x - half, right: x + half, room: this.canvas.width }));
+				}
+				return fillText.call(this, text, x, ...rest);
+			};
+		});
+		await page.routeWebSocket("**/ws/chat", (socket) => {
+			socket.connectToServer().onMessage((message) => {
+				if (!String(message).includes("metrics.update")) socket.send(message);
+			});
+		});
+		await page.route("**/api/metrics", (route) => route.fulfill({ json: METRICS }));
+		// Just after a start: the axis has a mark every five minutes.
+		const end = Math.floor(Date.now() / 300_000) * 300_000;
+		const points = Array.from({ length: 21 }, (_, index) => ({ timestamp: end - (20 - index) * 60_000, ws_active: 1 }));
+		await page.route("**/api/metrics/history", (route) => route.fulfill({ json: { points } }));
+		await navigateAndWait(page, "/settings/monitoring/charts");
+		await expect(page.locator("canvas").first()).toBeVisible();
+		const hours = await page.evaluate(() => [...window.hours.values()].map((drawn) => [...drawn.values()]));
+		expect(hours.length).toBeGreaterThan(0);
+		for (const drawn of hours) {
+			expect(drawn.length).toBeGreaterThan(1);
+			const inOrder = drawn.toSorted((one, other) => one.left - other.left);
+			for (const [index, { left, right, room }] of inOrder.entries()) {
+				expect(left, "space after the hour before").toBeGreaterThan(
+					(inOrder[index - 1]?.right ?? Number.NEGATIVE_INFINITY) + 4,
+				);
+				expect(right, "inside the chart").toBeLessThanOrEqual(room);
+			}
+		}
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the axis of a chart names each of its lines exactly", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		// The charts are drawn on a canvas: what it writes is all there is to read.

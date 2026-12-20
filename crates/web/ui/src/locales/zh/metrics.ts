@@ -13,6 +13,8 @@ export default {
 
 	// ── Loading & error states ─────────────────────────────
 	loadingMetrics: "正在加载指标…",
+	loadFailed: "无法加载指标",
+	historyFailed: "无法加载图表数据",
 	metricsDisabled: "指标未启用",
 	metricsDisabledHint: "要启用指标，请在 antre.toml 中加入以下内容，然后重启 Antre。",
 
