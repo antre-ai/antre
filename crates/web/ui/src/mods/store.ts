@@ -20,7 +20,7 @@ export const surfaceEpoch = signal<Record<string, number>>({});
 let started = false;
 let pending: Promise<void> | null = null;
 
-export function refreshModUi(): Promise<void> {
+function refreshModUi(): Promise<void> {
 	if (pending) return pending;
 	pending = sendRpc<{ mods: ModUi[] }>("mods.ui", {})
 		.then((res) => {
@@ -57,7 +57,7 @@ function bumpAll(): void {
 	surfaceEpoch.value = next;
 }
 
-export function bumpSurface(modId: string, surface?: string | null): void {
+function bumpSurface(modId: string, surface?: string | null): void {
 	const next = { ...surfaceEpoch.value };
 	const prefix = `${modId}#`;
 	for (const key of Object.keys(next)) {
@@ -93,7 +93,7 @@ export async function sendUiEvent(modId: string, surface: string, event: UiEvent
 	return { error: reasonOf(res.error) };
 }
 
-export async function runModCommand(modId: string, command: string): Promise<ReactionResult> {
+async function runModCommand(modId: string, command: string): Promise<ReactionResult> {
 	const res = await sendRpc<Reaction>("mods.runCommand", { id: modId, command }, 15_000);
 	if (res.ok && res.payload) return { reaction: res.payload };
 	return { error: reasonOf(res.error) };

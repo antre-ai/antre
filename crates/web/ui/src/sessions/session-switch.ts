@@ -113,7 +113,7 @@ function restoreMcpToggle(mcpEnabled: boolean): void {
 
 // ── Restore session state ───────────────────────────────────
 
-export function restoreSessionState(entry: SessionMeta, projectId?: string): void {
+function restoreSessionState(entry: SessionMeta, projectId?: string): void {
 	const effectiveProjectId = entry.projectId || projectId || "";
 	S.setActiveProjectId(effectiveProjectId);
 	localStorage.setItem("antre-project", effectiveProjectId);
@@ -139,7 +139,7 @@ export function restoreSessionState(entry: SessionMeta, projectId?: string): voi
 
 // ── Switch request tracking ─────────────────────────────────
 
-export function startSwitchRequest(key: string): number {
+function startSwitchRequest(key: string): number {
 	switchRequestSeq += 1;
 	latestSwitchRequestBySession.set(key, switchRequestSeq);
 	return switchRequestSeq;
@@ -149,7 +149,7 @@ function isLatestSwitchRequest(key: string, requestId: number): boolean {
 	return latestSwitchRequestBySession.get(key) === requestId;
 }
 
-export function startSessionRefresh(key: string, blockRealtimeEvents: boolean): void {
+function startSessionRefresh(key: string, blockRealtimeEvents: boolean): void {
 	sessionStore.refreshInProgressKey.value = key;
 	sessionStore.switchInProgress.value = !!blockRealtimeEvents;
 	sessionStore.switchAnswered.value = false;

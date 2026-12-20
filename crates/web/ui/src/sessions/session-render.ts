@@ -280,7 +280,7 @@ function compactionItemFromHistory(msg: HistoryMessage, sessionKey: string, posi
 	};
 }
 
-export function historyToItems(history: HistoryMessage[], sessionKey: string): TranscriptItem[] {
+function historyToItems(history: HistoryMessage[], sessionKey: string): TranscriptItem[] {
 	const items: TranscriptItem[] = [];
 	history.forEach((msg, position) => {
 		if (msg.role === "user") items.push(userItemFromHistory(msg as UserMsg, sessionKey, position));

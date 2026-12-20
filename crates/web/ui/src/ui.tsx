@@ -48,7 +48,7 @@ function removeToast(id: number): ShownToast | undefined {
 	return removed;
 }
 
-export function dismissToast(id: number): void {
+function dismissToast(id: number): void {
 	removeToast(id)?.action?.onUnused?.();
 }
 

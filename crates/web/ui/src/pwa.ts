@@ -43,12 +43,12 @@ export function isAndroid(): boolean {
 	return /Android/.test(navigator.userAgent);
 }
 
-export function syncStandaloneClass(): void {
+function syncStandaloneClass(): void {
 	document.documentElement.classList.toggle("pwa-standalone", isStandalone() || isNativeApp());
 }
 
 // Register service worker
-export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
 	if (!("serviceWorker" in navigator)) {
 		console.log("Service workers not supported");
 		return null;
@@ -99,7 +99,7 @@ export function canPromptInstall(): boolean {
 }
 
 // Listen for notification clicks from service worker
-export function setupNotificationHandler(callback?: (url: string) => void): void {
+function setupNotificationHandler(callback?: (url: string) => void): void {
 	navigator.serviceWorker?.addEventListener("message", (event: MessageEvent) => {
 		if (!(event.data && event.data.type === "notification-click" && callback)) return;
 		try {

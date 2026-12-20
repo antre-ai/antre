@@ -48,7 +48,7 @@ export type ViewNode =
 	| (Keyed & { type: "commandLink"; text: string; command: string })
 	| { type: "unsupported"; original: string };
 
-export const KNOWN_NODE_TYPES = new Set<string>([
+const KNOWN_NODE_TYPES = new Set<string>([
 	"stack",
 	"row",
 	"section",

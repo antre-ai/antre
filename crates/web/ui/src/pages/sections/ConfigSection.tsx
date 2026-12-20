@@ -32,7 +32,7 @@ interface ConfigSaveResponse {
 	applied_paths?: string[];
 }
 
-export function configSavedMessage(d: ConfigSaveResponse): string {
+function configSavedMessage(d: ConfigSaveResponse): string {
 	const restart = d.restart_paths ?? [];
 	if (d.restart_required && restart.length > 0) {
 		return t("settings:config.savedRestartFor", { paths: restart.join(", ") });

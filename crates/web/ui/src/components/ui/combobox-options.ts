@@ -52,7 +52,7 @@ interface Group<Value extends string> {
 	options: ComboboxOption<Value>[];
 }
 
-export function groupOptions<Value extends string>(all: ReadonlyArray<ComboboxOption<Value>>): Group<Value>[] {
+function groupOptions<Value extends string>(all: ReadonlyArray<ComboboxOption<Value>>): Group<Value>[] {
 	const groups: Group<Value>[] = [];
 	for (const option of all) {
 		const last = groups[groups.length - 1];

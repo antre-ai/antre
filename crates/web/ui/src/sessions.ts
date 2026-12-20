@@ -531,7 +531,7 @@ interface ParsedChannelBinding {
 	thread_id?: string;
 }
 
-export function parseChannelBinding(session: SessionMeta): ParsedChannelBinding | null {
+function parseChannelBinding(session: SessionMeta): ParsedChannelBinding | null {
 	const binding = session.channelBinding;
 	if (!binding) return null;
 	if (typeof binding !== "string") return binding as ParsedChannelBinding;

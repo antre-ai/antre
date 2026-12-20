@@ -9,12 +9,6 @@ let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let lastOpts: ConnectOptions | null = null;
 let authRedirectPending = false;
 
-/** Server-request handler: receives arbitrary params, returns arbitrary result. */
-type ServerRequestHandler = (params: Record<string, unknown>) => Promise<Record<string, unknown>>;
-
-/** Registry of server-request handlers keyed by method name (v4 bidir RPC). */
-const serverRequestHandlers: Record<string, ServerRequestHandler> = {};
-
 function resolveLocale(): string {
 	return getPreferredLocale();
 }
@@ -69,19 +63,6 @@ export interface ConnectOptions {
 	onHandshakeFailed?: (frame: WsRpcFrame) => void;
 	onDisconnected?: (wasConnected: boolean) => void;
 	backoff?: Partial<BackoffConfig>;
-}
-
-/**
- * Register a handler for server-initiated RPC requests (v4 bidirectional RPC).
- * @param method - method name (e.g. "node.invoke")
- * @param handler - returns result or throws
- * @returns unregister function
- */
-export function onServerRequest(method: string, handler: ServerRequestHandler): () => void {
-	serverRequestHandlers[method] = handler;
-	return function off(): void {
-		delete serverRequestHandlers[method];
-	};
 }
 
 /**
@@ -170,7 +151,7 @@ export function connectWs(opts: ConnectOptions): void {
 		}
 		// Handle server-initiated RPC requests (v4 bidirectional RPC).
 		if (frame.type === "req" && frame.id && frame.method) {
-			handleServerRequest(ws, frame);
+			refuseServerRequest(ws, frame);
 			return;
 		}
 		// Non-RPC frames are event broadcasts; cast to the event-specific shape.
@@ -201,36 +182,10 @@ export function connectWs(opts: ConnectOptions): void {
 	};
 }
 
-/** Handle server-initiated RPC request (v4). */
-function handleServerRequest(ws: WebSocket, frame: WsRpcFrame): void {
-	const method = frame.method ?? "";
-	if (!Object.hasOwn(serverRequestHandlers, method)) {
-		ws.send(
-			JSON.stringify({
-				type: "res",
-				id: frame.id,
-				ok: false,
-				error: { code: "UNKNOWN_METHOD", message: `no handler for ${method}` },
-			}),
-		);
-		return;
-	}
-	const handler = serverRequestHandlers[method];
-	Promise.resolve()
-		.then(() => handler(frame.params || {}))
-		.then((result) => {
-			ws.send(JSON.stringify({ type: "res", id: frame.id, ok: true, payload: result || {} }));
-		})
-		.catch((err: unknown) => {
-			ws.send(
-				JSON.stringify({
-					type: "res",
-					id: frame.id,
-					ok: false,
-					error: { code: "INTERNAL", message: String((err as Error)?.message || err) },
-				}),
-			);
-		});
+/** The server may ask for something too (v4). This page answers nothing yet, and says so rather than let it wait. */
+function refuseServerRequest(ws: WebSocket, frame: WsRpcFrame): void {
+	const error = { code: "UNKNOWN_METHOD", message: `no handler for ${frame.method ?? ""}` };
+	ws.send(JSON.stringify({ type: "res", id: frame.id, ok: false, error }));
 }
 
 /**

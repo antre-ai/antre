@@ -14,7 +14,7 @@ import type { RowBranch, RowPullRequest, RowTool } from "../stores/session-row-s
 export type SlotKind = "approval" | "quotaWait" | "error" | "running" | "unread";
 
 /** A quota wait goes before the error its parked run reported. */
-export const SLOT_ORDER: readonly SlotKind[] = ["approval", "quotaWait", "error", "running", "unread"];
+const SLOT_ORDER: readonly SlotKind[] = ["approval", "quotaWait", "error", "running", "unread"];
 
 export interface SlotInput {
 	awaitingApproval: boolean;

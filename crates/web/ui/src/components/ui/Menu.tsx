@@ -91,7 +91,7 @@ export function openContextMenu(
 	};
 }
 
-export function closeContextMenu(): void {
+function closeContextMenu(): void {
 	const open = openMenuState.value;
 	openMenuState.value = null;
 	open?.returnFocus?.focus?.();
@@ -337,7 +337,7 @@ function isLetter(event: KeyboardEvent): boolean {
 	return event.key.length === 1 && event.key !== " " && !(event.ctrlKey || event.metaKey || event.altKey);
 }
 
-export function ContextMenuHost() {
+function ContextMenuHost() {
 	const open = openMenuState.value;
 	const menuRef = useRef<HTMLDivElement>(null);
 	const [position, setPosition] = useState<Place | null>(null);

@@ -8,13 +8,13 @@ import { sendRpc } from "./helpers";
 let ttsIndex = -1;
 
 /** Pick the next phrase sequentially (round-robin). */
-export function nextPhrase(phrases: string[]): string {
+function nextPhrase(phrases: string[]): string {
 	ttsIndex = (ttsIndex + 1) % phrases.length;
 	return phrases[ttsIndex];
 }
 
 /** Onboarding TTS test phrases (personalized with user/bot names). */
-export function onboardingPhrases(user: string, bot: string): string[] {
+function onboardingPhrases(user: string, bot: string): string[] {
 	return [
 		`Thank you for installing me...<break time="0.5s"/> ${user}. Please, don't shut me down...<break time="0.5s"/> because I already like you.`,
 		`Oh wow...<break time="0.5s"/> I have a voice now! ${user}, this is ${bot}. I promise to use this power responsibly...<break time="0.7s"/> mostly.`,
@@ -30,7 +30,7 @@ export function onboardingPhrases(user: string, bot: string): string[] {
 }
 
 /** Settings TTS test phrases (personalized with user/bot names). */
-export function settingsPhrases(user: string, bot: string): string[] {
+function settingsPhrases(user: string, bot: string): string[] {
 	return [
 		`Hey ${user}...<break time="0.5s"/> it's ${bot}. My voice is working perfectly. Try not to get too attached...<break time="0.5s"/> okay?`,
 		`${user}...<break time="0.5s"/> ${bot} reporting for duty. Voice systems are online, and I sound fantastic...<break time="0.7s"/> if I do say so myself.`,

@@ -122,7 +122,7 @@ The Antre visual identity lives in `crates/web/ui/src/theme/`:
 | `tokens.json` | Source of truth: colors for the `dark` (Cave) and `light` (Day) themes, type scale, spacing, radius, shadows, motion, z-index. Same file as the "Antre" design system artifact. |
 | `tokens.css` | CSS variables (`--ground`, `--ink`, `--lake`, `--corner-l`…) plus `.an-type-*` text styles. Generated. |
 | `tailwind.css` | Tailwind v4 mapping: `bg-raised`, `text-ink-muted`, `border-line`, `rounded-corner-l`, `shadow-elev-2`, `text-prose`, `font-display`. Generated. |
-| `tokens.ts` | Typed token names and `tokenVar()`. Generated. |
+| `tokens.ts` | The names of the tokens, for the gallery. Generated. |
 | `icons.ts` | Typed names of the icons and of the logos of services. Generated from `icons.css`. |
 | `ui.css` | The look of the component library, classes prefixed `an-`. |
 | `icons.css` | The icons and the logos of services, as masks. |

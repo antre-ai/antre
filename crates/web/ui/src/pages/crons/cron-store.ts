@@ -124,7 +124,7 @@ export const cronJobs = signal<CronJob[]>([]);
 /** Why the last `cron.list` failed: the jobs shown are then older. */
 export const jobsError = signal<string | null>(null);
 /** Jobs started by the user whose run is not over; a change of page does not end it. */
-export const startedJobs = signal<ReadonlySet<string>>(new Set());
+const startedJobs = signal<ReadonlySet<string>>(new Set());
 export const cronStatus = signal<CronStatusInfo | null>(null);
 export const runsHistory = signal<RunsHistory | null>(null);
 /** The job in the dialog; null when it is closed. */
@@ -216,7 +216,7 @@ export function loadStatus(): void {
 	});
 }
 
-export function loadJobs(): void {
+function loadJobs(): void {
 	sendRpc("cron.list", {}).then((res) => {
 		if (res?.ok) cronJobs.value = (res.payload as CronJob[]) || [];
 		jobsError.value = res?.ok ? null : t("crons:jobs.loadFailed", { error: reasonOf(res?.error) });

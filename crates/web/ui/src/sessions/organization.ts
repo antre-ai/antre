@@ -59,9 +59,9 @@ export const pinnedSessionKeys = computed(
 export const editingGroupId = signal<string | null>(null);
 /** Session that goes into the group being created, when it was made from a session's menu. */
 export const pendingGroupSession = signal<string | null>(null);
-export const collapsedSections = signal<Set<string>>(loadIds(COLLAPSED_KEY));
+const collapsedSections = signal<Set<string>>(loadIds(COLLAPSED_KEY));
 /** Sections that start collapsed and were opened in this browser. */
-export const expandedSections = signal<Set<string>>(loadIds(EXPANDED_KEY));
+const expandedSections = signal<Set<string>>(loadIds(EXPANDED_KEY));
 export const branchFilter = signal<string>("");
 export const statusFilter = signal<StatusFilter>("all");
 

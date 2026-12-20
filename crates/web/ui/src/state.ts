@@ -63,9 +63,8 @@ export let sessionExecPromptSymbol = "$";
 export let hostExecIsRoot = false;
 export let commandModeEnabled = false;
 
-// Provider/channel page refresh callbacks
+// What the provider and channel pages leave to the events
 export let refreshProvidersPage: (() => void) | null = null;
-export let refreshChannelsPage: (() => void) | null = null;
 export let channelEventUnsub: (() => void) | null = null;
 
 // Prefetched channel data
@@ -216,9 +215,6 @@ export function setCommandModeEnabled(v: boolean): void {
 }
 export function setRefreshProvidersPage(v: (() => void) | null): void {
 	refreshProvidersPage = v;
-}
-export function setRefreshChannelsPage(v: (() => void) | null): void {
-	refreshChannelsPage = v;
 }
 export function setChannelEventUnsub(v: (() => void) | null): void {
 	channelEventUnsub = v;

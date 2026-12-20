@@ -58,7 +58,7 @@ function inlineTitle(title: string): string {
 	return title.replace(/\s+/g, " ").trim() || "Antre session";
 }
 
-export function sessionHistoryToMarkdown(title: string, history: HistoryMessage[]): string {
+function sessionHistoryToMarkdown(title: string, history: HistoryMessage[]): string {
 	const sections = history.flatMap((message) => {
 		if (message.role !== "user" && message.role !== "assistant") return [];
 		const content = messageContentToMarkdown(message.content);
@@ -68,7 +68,7 @@ export function sessionHistoryToMarkdown(title: string, history: HistoryMessage[
 	return `${[`# ${inlineTitle(title)}`, ...sections].join("\n\n")}\n`;
 }
 
-export function sessionMarkdownFilename(title: string): string {
+function sessionMarkdownFilename(title: string): string {
 	let stem = Array.from(inlineTitle(title))
 		.map((character) => {
 			const codePoint = character.codePointAt(0) ?? 0;
@@ -135,7 +135,7 @@ function flattenHistoryPages(pages: HistoryMessage[][]): HistoryMessage[] {
 	return mergeHistoryPages(pages[0] || [], olderHistory);
 }
 
-export async function fetchCompleteSessionHistory(sessionKey: string): Promise<HistoryMessage[]> {
+async function fetchCompleteSessionHistory(sessionKey: string): Promise<HistoryMessage[]> {
 	const pages: HistoryMessage[][] = [];
 	let cursor: number | undefined;
 	let expectedTotalMessages: number | null = null;

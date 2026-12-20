@@ -249,7 +249,7 @@ export function formatAssistantTokenUsage(
 	});
 }
 
-export function tokenSpeedPerSecond(outputTokens: number | undefined, durationMs: number | undefined): number | null {
+function tokenSpeedPerSecond(outputTokens: number | undefined, durationMs: number | undefined): number | null {
 	const out = Number(outputTokens || 0);
 	const ms = Number(durationMs || 0);
 	if (!(out > 0 && ms > 0)) return null;

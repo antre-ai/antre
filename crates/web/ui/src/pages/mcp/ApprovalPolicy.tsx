@@ -17,7 +17,7 @@ interface PolicyOption {
 	description: string;
 }
 
-export const DEFAULT_TRUST_TIER: McpTrustTier = "read-only";
+const DEFAULT_TRUST_TIER: McpTrustTier = "read-only";
 
 export function policyOptions(): PolicyOption[] {
 	return [
@@ -55,7 +55,7 @@ export function policyLabel(tier: string | undefined): string {
 }
 
 /** Whether "always allow" answers are kept for this tier. */
-export function remembersApprovals(tier: string | undefined): boolean {
+function remembersApprovals(tier: string | undefined): boolean {
 	const effective = tier || DEFAULT_TRUST_TIER;
 	return effective === "read-only" || effective === "remember";
 }

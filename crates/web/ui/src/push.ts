@@ -749,7 +749,7 @@ async function drainPresenceQueue(): Promise<void> {
  * the session that just produced a response — that's what stops your phone from
  * buzzing for a message you are watching stream in on that same phone.
  */
-export function reportPresence(force = false): void {
+function reportPresence(force = false): void {
 	const payload = presencePayload();
 	if (!payload) return;
 	const state = presenceState(payload);

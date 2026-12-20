@@ -108,7 +108,7 @@ export function isModelServiceNotConfigured(error: string): boolean {
 	return error.toLowerCase().includes(MODEL_SERVICE_NOT_CONFIGURED);
 }
 
-export function isTimeoutError(error: string): boolean {
+function isTimeoutError(error: string): boolean {
 	if (!error || typeof error !== "string") return false;
 	const lower = error.toLowerCase();
 	return lower.includes("timeout") || lower.includes("timed out");
@@ -185,7 +185,7 @@ export async function testModel(modelId: string): Promise<TestModelResult> {
 /**
  * Build the payload for a `providers.save_key` RPC call.
  */
-export function buildSaveKeyPayload(
+function buildSaveKeyPayload(
 	providerName: string,
 	apiKey: string,
 	baseUrl: string | null,

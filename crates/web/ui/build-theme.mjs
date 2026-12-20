@@ -88,20 +88,6 @@ ${arrayLiteral("spaceTokens", tokens.spacing.tokens)}
 ${arrayLiteral("radiusTokens", tokens.radius.tokens)}
 
 ${arrayLiteral("controlTokens", tokens.control.tokens)}
-
-${arrayLiteral("shadowTokens", tokens.shadow.tokens)}
-
-export type ColorToken = (typeof colorTokens)[number];
-export type SpaceToken = (typeof spaceTokens)[number];
-export type RadiusToken = (typeof radiusTokens)[number];
-export type ControlToken = (typeof controlTokens)[number];
-export type ShadowToken = (typeof shadowTokens)[number];
-export type ThemeToken = ColorToken | SpaceToken | RadiusToken | ControlToken | ShadowToken;
-export type ThemeId = ${tokens.color.themes.map((theme) => JSON.stringify(theme.id)).join(" | ")};
-
-export function tokenVar(name: ThemeToken): string {
-\treturn \`var(--\${name.replaceAll(".", "\\\\.")})\`;
-}
 `;
 await writeFile(new URL("tokens.ts", dir), ts);
 

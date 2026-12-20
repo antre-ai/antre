@@ -88,7 +88,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /** Human label of a stored scope. */
-export function scopeLabel(scope: string, agents: AgentOption[]): string {
+function scopeLabel(scope: string, agents: AgentOption[]): string {
 	if (scope === PASSTHROUGH) return t("settings:openaiApi.scopePassthrough");
 	if (scope === ALL_AGENTS) return t("settings:openaiApi.scopeAllAgents");
 	if (scope.startsWith(AGENT_PREFIX)) {
@@ -100,7 +100,7 @@ export function scopeLabel(scope: string, agents: AgentOption[]): string {
 }
 
 /** Scopes picked in the create form, in the order the server stores them. */
-export function selectedScopes(passthrough: boolean, allAgents: boolean, agentIds: string[]): string[] {
+function selectedScopes(passthrough: boolean, allAgents: boolean, agentIds: string[]): string[] {
 	const scopes: string[] = [];
 	if (passthrough) scopes.push(PASSTHROUGH);
 	if (allAgents) scopes.push(ALL_AGENTS);

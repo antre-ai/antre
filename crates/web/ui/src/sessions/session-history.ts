@@ -110,7 +110,7 @@ export function computeHistoryTailIndex(history: HistoryMessage[]): number {
 	return max;
 }
 
-export function historyHasUnindexedMessages(history: HistoryMessage[]): boolean {
+function historyHasUnindexedMessages(history: HistoryMessage[]): boolean {
 	if (!Array.isArray(history)) return false;
 	for (const msg of history) {
 		if (historyIndexFromMessage(msg) === null) return true;

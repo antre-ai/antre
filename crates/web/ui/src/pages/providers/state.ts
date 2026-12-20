@@ -53,8 +53,8 @@ interface ProviderStatusRow {
 	quotaResetsAt: number;
 }
 
-export const configuredModels = signal<ConfiguredModel[]>([]);
-export const providerInfos = signal<ProviderInfo[]>([]);
+const configuredModels = signal<ConfiguredModel[]>([]);
+const providerInfos = signal<ProviderInfo[]>([]);
 export const quotaResets = signal<Map<string, number>>(new Map());
 /** Whether the providers were read once: before that, nothing says that there is none. */
 export const loaded = signal(false);

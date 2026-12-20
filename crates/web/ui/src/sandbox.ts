@@ -56,7 +56,7 @@ export const sandboxImage = signal(S.sessionSandboxImage);
 const availableBackends = signal<SandboxBackend[] | null>(null);
 let backendsFetchStarted = false;
 
-export function isSandboxBackend(backend: SandboxBackend): boolean {
+function isSandboxBackend(backend: SandboxBackend): boolean {
 	return backend.available !== false && !!backend.id && !NON_SANDBOX_BACKENDS.has(backend.id);
 }
 

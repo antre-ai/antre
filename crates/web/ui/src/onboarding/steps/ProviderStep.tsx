@@ -101,7 +101,7 @@ function stripModelNamespace(modelId: string | undefined): string {
 	return sep >= 0 ? modelId.slice(sep + 2) : modelId;
 }
 
-export function resolveSavedModelSelection(
+function resolveSavedModelSelection(
 	savedModels: string[] | undefined,
 	availableModels: ModelSelectorRow[],
 ): Set<string> {
@@ -230,7 +230,7 @@ interface OnboardingProviderRowProps {
 }
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: provider row renders inline config forms for api-key, oauth, and local flows
-export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode {
+function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode {
 	const {
 		provider,
 		configuring,

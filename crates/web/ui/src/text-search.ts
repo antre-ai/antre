@@ -1,7 +1,7 @@
 // Searching in short texts on the page: names of settings, of sessions.
 
 /** Lower case, without accents and with one kind of apostrophe: "theme" finds "Thème". */
-export function searchable(text: string): string {
+function searchable(text: string): string {
 	return text
 		.normalize("NFD")
 		.replace(/\p{M}/gu, "")

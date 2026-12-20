@@ -123,7 +123,7 @@ export interface PasswordInputProps extends Omit<InputProps, "type"> {
 }
 
 /** A secret, with a button to check what was typed. */
-export function PasswordInput({ revealable = true, end, ...props }: PasswordInputProps): VNode {
+function PasswordInput({ revealable = true, end, ...props }: PasswordInputProps): VNode {
 	const [revealed, setRevealed] = useState(false);
 	return (
 		<Input

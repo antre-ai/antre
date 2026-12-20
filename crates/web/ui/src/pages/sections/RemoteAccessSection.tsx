@@ -22,16 +22,6 @@ import {
 import { TailscaleCard } from "./remote/TailscaleCard";
 import { CloudflareCard, NgrokCard } from "./remote/TunnelCard";
 
-/** Clone a hidden element from index.html by ID. */
-export function cloneHidden(id: string): HTMLElement | null {
-	const el = document.getElementById(id);
-	if (!el) return null;
-	const clone = el.cloneNode(true) as HTMLElement;
-	clone.removeAttribute("id");
-	clone.style.display = "";
-	return clone;
-}
-
 type ProviderId = "tailscale" | "netbird" | "ngrok" | "cloudflare";
 
 function NoSignInNotice({ exposed }: { exposed: boolean }): VNode {
