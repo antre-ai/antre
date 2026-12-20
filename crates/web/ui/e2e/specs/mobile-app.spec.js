@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { navigateAndWait, waitForChatSessionReady, waitForWsConnected, watchPageErrors } = require("../helpers");
 
 const IPHONE_UA =
 	"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
@@ -22,6 +22,9 @@ test.describe("mobile app", () => {
 
 		const banner = page.locator("#installBanner");
 		await expect(banner).toBeVisible();
+		// A session that opens puts the focus in the message box on its own.
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
 		await banner.getByRole("button", { name: "Not now", exact: true }).press("Enter");
 		await expect(banner).toBeHidden();
 		await expect(page.locator("#chatInput")).toBeFocused();
