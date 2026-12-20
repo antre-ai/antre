@@ -4,7 +4,7 @@
 
 import { TEXT_ENTRY, tabStops } from "./focus-stops";
 import { LAYERS } from "./layers";
-import { isTouch } from "./viewport";
+import { raisesScreenKeyboard } from "./viewport";
 
 const ROW = "li, tr";
 const TITLE = "h1, h2, h3, h4";
@@ -109,7 +109,7 @@ function openerOf(panel: Element): HTMLElement | null {
 
 /** Its controls, but on a phone a text field opens the keyboard over the page. */
 function stopsIn(element: Element): HTMLElement[] {
-	return tabStops(element as HTMLElement).filter((stop) => !(isTouch() && stop.matches(TEXT_ENTRY)));
+	return tabStops(element as HTMLElement).filter((stop) => !(raisesScreenKeyboard() && stop.matches(TEXT_ENTRY)));
 }
 
 /** What to go on from: what is left in the row or the form, else the next row, else the title of the part or its box. */

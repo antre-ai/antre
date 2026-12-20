@@ -11,7 +11,7 @@ import { useUniqueId } from "./hooks";
 import { IconButton } from "./IconButton";
 import { useLayer } from "./layers";
 import type { RootProps } from "./root-props";
-import { isTouch } from "./viewport";
+import { raisesScreenKeyboard } from "./viewport";
 
 /** The marked element, else the first control that neither closes nor goes back, else the dialog itself. */
 function initialFocus(dialog: HTMLElement): HTMLElement {
@@ -20,7 +20,7 @@ function initialFocus(dialog: HTMLElement): HTMLElement {
 	const stops = tabStops(dialog).filter((element) => !element.closest(".an-modal__head"));
 	const first = stops.find((element) => !element.closest(".an-modal__foot-start")) ?? stops[0];
 	// A focused text field opens the on-screen keyboard over the dialog before it was read.
-	if (!first || (isTouch() && first.matches(TEXT_ENTRY))) return dialog;
+	if (!first || (raisesScreenKeyboard() && first.matches(TEXT_ENTRY))) return dialog;
 	return first;
 }
 

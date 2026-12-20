@@ -97,9 +97,10 @@ test.describe("model picker sections", () => {
 			const pageErrors = watchPageErrors(page);
 			await page.setViewportSize({ width, height: 844 });
 			await setMockModels(page, [], "");
-			await page.locator(opener).click();
+			await page.locator(opener).press("Enter");
 			await expect(page.getByText("No matches", { exact: true })).toHaveCount(0);
-			await page.getByRole("button", { name: "Add a provider", exact: true }).click();
+			// With the keyboard: the list must not take the Enter of a button that it holds.
+			await page.getByRole("button", { name: "Add a provider", exact: true }).press("Enter");
 			await expect(page).toHaveURL(/\/settings\/providers$/);
 			expect(pageErrors).toEqual([]);
 		});

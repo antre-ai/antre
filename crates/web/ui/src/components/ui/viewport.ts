@@ -1,4 +1,4 @@
-// The two questions a component may ask about the screen. The CSS side is
+// What a component may ask about the screen. The CSS side is
 // `--control-*` in theme/tokens.css (touch) and the 767px breakpoint (phone).
 
 const PHONE_QUERY = "(max-width: 767px)";
@@ -16,4 +16,25 @@ export function isPhone(): boolean {
 /** Phones and touch tablets: controls take their touch height, and nothing depends on hover. */
 export function isTouch(): boolean {
 	return matches(TOUCH_QUERY);
+}
+
+let lastPress: "key" | "finger" | "mouse" | undefined;
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+	// The keyboard of a screen gives no code, at least on Android: only a real one proves that it is there.
+	window.addEventListener("keydown", (event) => event.code && (lastPress = "key"), true);
+	window.addEventListener(
+		"pointerdown",
+		(event) => (lastPress = event.pointerType === "touch" ? "finger" : "mouse"),
+		true,
+	);
+}
+
+/**
+ * Whether the focus of a text field would now raise the keyboard of the screen, over what was just opened. Not `isTouch`:
+ * a narrow window may have a mouse and a keyboard, and so may a tablet.
+ */
+export function raisesScreenKeyboard(): boolean {
+	if (lastPress === "key") return false;
+	return lastPress === "finger" || matches("(pointer: coarse)");
 }

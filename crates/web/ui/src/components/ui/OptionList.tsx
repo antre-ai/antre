@@ -21,7 +21,7 @@ import { useUniqueId } from "./hooks";
 import { Icon } from "./Icon";
 import type { RootProps } from "./root-props";
 import { cutTipAttributes } from "./Tooltip";
-import { isTouch } from "./viewport";
+import { raisesScreenKeyboard } from "./viewport";
 
 /** What picked an option: some commands run on Enter and are only completed by Tab. */
 export type PickedBy = "click" | "Enter" | "Tab";
@@ -147,6 +147,7 @@ export function OptionList<Value extends string = string>({
 	const [reached, setReached] = useState<string | null>(null);
 	const used = query ? undefined : matching.find((option) => option.value === value);
 	const isReached = rows.some((row) => row.key === reached);
+	const marksUsed = rows.some((row) => row.option && row.option.value === value);
 	// In a folded group, the title stands for the option in use: Enter must not pick another one.
 	const start = [used && optionKey(used.value), used?.group && titleKey(used.group)];
 	const active = preselect || isReached ? rowOf(rows, reached, ...start) : -1;
@@ -159,8 +160,8 @@ export function OptionList<Value extends string = string>({
 	// Again when the search comes with the options, after the list has opened.
 	useLayoutEffect(() => {
 		if (field) return;
-		// On touch the keyboard would cover the options before the user has seen them.
-		const target = isTouch() ? listRef.current : (searchRef.current ?? listRef.current);
+		// The keyboard of the screen would cover the options before the user has seen them.
+		const target = raisesScreenKeyboard() ? listRef.current : (searchRef.current ?? listRef.current);
 		target?.focus({ preventScroll: true });
 	}, [hasSearch]);
 
@@ -256,6 +257,8 @@ export function OptionList<Value extends string = string>({
 			className={classNames("an-combo", className)}
 			onKeyDown={(event) => {
 				rest.onKeyDown?.(event);
+				// A button in the status has its own Enter.
+				if (event.target instanceof Element && event.target.closest("button, a")) return;
 				if (onKey(event)) event.preventDefault();
 			}}
 		>
@@ -310,7 +313,8 @@ export function OptionList<Value extends string = string>({
 									{...rowState(row)}
 									option={row.option}
 									disabled={row.disabled || row.blocked}
-									selected={row.option.value === value}
+									used={row.option.value === value}
+									marksUsed={marksUsed}
 								/>
 							) : null,
 						)}
@@ -366,17 +370,21 @@ function FoldingTitle({ name, status, folded, ...row }: FoldingTitleProps): VNod
 interface OptionRowProps extends RowState {
 	option: ComboboxOption;
 	disabled: boolean;
-	selected: boolean;
+	/** The option in use, among several or in another list. */
+	used: boolean;
+	/** Whether the list shows the option in use. */
+	marksUsed: boolean;
 }
 
-function OptionRow({ option, disabled, selected, ...row }: OptionRowProps): VNode {
+function OptionRow({ option, disabled, used, marksUsed, ...row }: OptionRowProps): VNode {
 	const { icon, suffix, description, disabledReason, badges, meta } = option;
 	return (
 		<div
 			id={row.id}
 			role="option"
 			tabIndex={-1}
-			aria-selected={selected}
+			// In a list of commands nothing is in use: "not selected" on the highlighted one would say that Enter ignores it.
+			aria-selected={marksUsed ? used : row.active}
 			aria-disabled={disabled || undefined}
 			data-value={option.value}
 			className={rowClass("an-menu__item", row)}
@@ -398,7 +406,7 @@ function OptionRow({ option, disabled, selected, ...row }: OptionRowProps): VNod
 					{meta}
 				</span>
 			) : null}
-			{selected ? <Icon name="check" size="sm" className="an-menu__check" /> : null}
+			{used ? <Icon name="check" size="sm" className="an-menu__check" /> : null}
 		</div>
 	);
 }

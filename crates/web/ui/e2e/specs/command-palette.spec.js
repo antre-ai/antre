@@ -25,6 +25,9 @@ async function expectActive(page, option) {
 			return id !== null && id === (await searchField(page).getAttribute("aria-activedescendant"));
 		})
 		.toBe(true);
+	// The only one a screen reader calls selected: nothing is in use in a list of commands.
+	await expect(option).toHaveAttribute("aria-selected", "true");
+	await expect(palette(page).locator('[role="option"][aria-selected="true"]')).toHaveCount(1);
 }
 
 test.describe("Command palette", () => {
@@ -67,6 +70,37 @@ test.describe("Command palette", () => {
 
 		await page.keyboard.press("Escape");
 		expect(pageErrors).toEqual([]);
+	});
+
+	test("in a narrow window, what is typed goes in the search field", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 720, height: 800 });
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await page.keyboard.press("Control+k");
+		await expect(searchField(page)).toBeFocused();
+		await page.keyboard.type("agents");
+		await expect(searchField(page)).toHaveValue("agents");
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(/\/settings\/agents$/);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test.describe("on a tablet", () => {
+		test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+
+		test("a tap does not raise the keyboard over the list, and a key goes to the field", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await navigateAndWait(page, "/chats/main");
+			await waitForWsConnected(page);
+			await page.locator("#commandPaletteBtn").tap();
+			await expect(palette(page).getByRole("listbox")).toBeFocused();
+			await page.keyboard.press("Escape");
+			await expect(palette(page)).toHaveCount(0);
+			await page.keyboard.press("Control+k");
+			await expect(searchField(page)).toBeFocused();
+			expect(pageErrors).toEqual([]);
+		});
 	});
 
 	test("closes on backdrop click", async ({ page }) => {
