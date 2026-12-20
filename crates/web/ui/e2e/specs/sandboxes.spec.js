@@ -433,6 +433,8 @@ test.describe("Sandboxes page – Running Containers", () => {
 test.describe("Sandboxes page – Container error handling", () => {
 	test.beforeEach(async ({ page }) => {
 		await mockSandboxAvailable(page);
+		// The engine of the machine may be stopped.
+		await page.route("**/api/images/cached", (route) => route.fulfill({ json: { images: [] } }));
 	});
 
 	test.afterEach(async ({ page }) => {

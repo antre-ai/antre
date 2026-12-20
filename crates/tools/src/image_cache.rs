@@ -44,7 +44,8 @@ pub trait ImageBuilder: Send + Sync {
         context: &Path,
     ) -> Result<String>;
 
-    /// List all cached tool images.
+    /// List all cached tool images: none without a container engine, an error
+    /// when the engine does not answer.
     async fn list_cached(&self) -> Result<Vec<CachedImage>>;
 
     /// Remove a single cached image by tag.
@@ -251,7 +252,7 @@ impl ImageBuilder for DockerImageBuilder {
     }
 
     async fn list_cached(&self) -> Result<Vec<CachedImage>> {
-        let output = tokio::process::Command::new(self.cli)
+        let output = match tokio::process::Command::new(self.cli)
             .args([
                 "images",
                 "--filter",
@@ -261,10 +262,17 @@ impl ImageBuilder for DockerImageBuilder {
             ])
             .output()
             .await
-            .with_context(|| format!("failed to list {} images", self.cli))?;
+        {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            output => output.with_context(|| format!("failed to list {} images", self.cli))?,
+        };
 
         if !output.status.success() {
-            return Ok(Vec::new());
+            return Err(Error::message(format!(
+                "failed to list {} images: {}",
+                self.cli,
+                String::from_utf8_lossy(&output.stderr).trim()
+            )));
         }
 
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -377,6 +385,18 @@ mod tests {
         assert_ne!(a, b);
         assert!(a.starts_with("antre-cache/skill-a:"));
         assert!(b.starts_with("antre-cache/skill-b:"));
+    }
+
+    #[tokio::test]
+    async fn an_engine_that_fails_is_not_an_empty_list() {
+        assert!(
+            DockerImageBuilder::with_cli("false")
+                .list_cached()
+                .await
+                .is_err()
+        );
+        let missing = DockerImageBuilder::with_cli("antre-no-such-engine");
+        assert!(missing.list_cached().await.unwrap().is_empty());
     }
 
     #[test]

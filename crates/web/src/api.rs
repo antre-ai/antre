@@ -24,6 +24,7 @@ use crate::{
 };
 
 const MCP_LIST_FAILED: &str = "MCP_LIST_FAILED";
+const IMAGE_CACHE_LIST_FAILED: &str = "IMAGE_CACHE_LIST_FAILED";
 const IMAGE_CACHE_DELETE_FAILED: &str = "IMAGE_CACHE_DELETE_FAILED";
 const IMAGE_CACHE_PRUNE_FAILED: &str = "IMAGE_CACHE_PRUNE_FAILED";
 const SANDBOX_CHECK_PACKAGES_FAILED: &str = "SANDBOX_CHECK_PACKAGES_FAILED";
@@ -762,7 +763,7 @@ pub async fn api_cached_images_handler() -> impl IntoResponse {
     );
 
     let mut images: Vec<serde_json::Value> = Vec::new();
-
+    let mut failure = None;
     match cached {
         Ok(list) => {
             for img in list {
@@ -776,6 +777,7 @@ pub async fn api_cached_images_handler() -> impl IntoResponse {
         },
         Err(e) => {
             warn!("failed to list cached tool images: {e}");
+            failure = Some(e);
         },
     }
 
@@ -800,7 +802,18 @@ pub async fn api_cached_images_handler() -> impl IntoResponse {
         },
         Err(e) => {
             warn!("failed to list sandbox images: {e}");
+            failure = Some(e);
         },
+    }
+
+    if images.is_empty()
+        && let Some(error) = failure
+    {
+        return api_error_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            IMAGE_CACHE_LIST_FAILED,
+            error.to_string(),
+        );
     }
 
     Json(serde_json::json!({ "images": images })).into_response()

@@ -7,6 +7,7 @@ pub(crate) mod apple;
 pub(crate) mod container_name;
 pub(crate) mod containers;
 pub(crate) mod daytona;
+pub(crate) mod disk_usage;
 pub(crate) mod docker;
 pub(crate) mod file_system;
 #[cfg(target_os = "linux")]
@@ -50,13 +51,14 @@ pub use wasm::WasmSandbox;
 pub use {
     container_name::{apple_container_name, has_container_prefix},
     containers::{
-        ContainerBackend, ContainerDiskUsage, ContainerRunState, RunningContainer, SandboxImage,
-        clean_all_containers, clean_sandbox_images, container_cli, container_disk_usage,
-        is_cli_available, list_antre_images, list_running_containers_for_prefixes,
-        list_sandbox_images, remove_container, remove_sandbox_image, restart_container_daemon,
-        running_container_cli, sandbox_image_tag, stop_container,
+        ContainerBackend, ContainerRunState, RunningContainer, SandboxImage, clean_all_containers,
+        clean_sandbox_images, container_cli, is_cli_available, list_antre_images,
+        list_running_containers_for_prefixes, list_sandbox_images, remove_container,
+        remove_sandbox_image, restart_container_daemon, running_container_cli, sandbox_image_tag,
+        stop_container,
     },
     daytona::{DaytonaSandbox, DaytonaSandboxConfig},
+    disk_usage::{ContainerDiskUsage, container_disk_usage},
     docker::DockerSandbox,
     host::{HostProvisionResult, is_debian_host, provision_host_packages},
     no_sandbox::NoSandbox,

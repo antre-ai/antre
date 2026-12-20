@@ -143,6 +143,7 @@ export default {
 		NGROK_CONFIG_INVALID: "请先粘贴你的 ngrok 令牌。",
 		CLOUDFLARE_TUNNEL_CONFIG_INVALID: "请先粘贴你的 Cloudflare 令牌。",
 		MCP_LIST_FAILED: "无法加载 MCP 服务器。",
+		IMAGE_CACHE_LIST_FAILED: "无法列出镜像。",
 		IMAGE_CACHE_DELETE_FAILED: "无法删除镜像。",
 		IMAGE_CACHE_PRUNE_FAILED: "无法删除镜像。",
 		SANDBOX_CHECK_PACKAGES_FAILED: "无法检查沙盒的软件包。",

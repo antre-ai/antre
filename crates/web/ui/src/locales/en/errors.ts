@@ -147,6 +147,7 @@ export default {
 		NGROK_CONFIG_INVALID: "Paste your ngrok token first.",
 		CLOUDFLARE_TUNNEL_CONFIG_INVALID: "Paste your Cloudflare token first.",
 		MCP_LIST_FAILED: "Could not load the MCP servers.",
+		IMAGE_CACHE_LIST_FAILED: "Could not list the images.",
 		IMAGE_CACHE_DELETE_FAILED: "Could not delete the image.",
 		IMAGE_CACHE_PRUNE_FAILED: "Could not delete the images.",
 		SANDBOX_CHECK_PACKAGES_FAILED: "Could not check the packages of the sandbox.",

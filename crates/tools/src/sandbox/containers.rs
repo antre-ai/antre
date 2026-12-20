@@ -292,11 +292,22 @@ pub async fn list_antre_images(extra_repositories: &[String]) -> Result<Vec<Sand
 }
 
 async fn list_images_matching(matches_tag: impl Fn(&str) -> bool) -> Result<Vec<SandboxImage>> {
+    list_images_of(OCI_COMPATIBLE_CLIS, matches_tag).await
+}
+
+/// The images of the installed engines. An error when none of them answers,
+/// so that a stopped engine does not read as one without images.
+async fn list_images_of(
+    oci_clis: &[&str],
+    matches_tag: impl Fn(&str) -> bool,
+) -> Result<Vec<SandboxImage>> {
     let mut images = Vec::new();
     let mut seen = HashSet::new();
+    let mut answered = false;
+    let mut failure = None;
 
     // Docker/Podman: both support --format with Go templates.
-    for cli in OCI_COMPATIBLE_CLIS {
+    for cli in oci_clis {
         if !is_cli_available(cli) {
             continue;
         }
@@ -309,7 +320,10 @@ async fn list_images_matching(matches_tag: impl Fn(&str) -> bool) -> Result<Vec<
             ])
             .output()
             .await?;
-        if output.status.success() {
+        if !output.status.success() {
+            failure = Some(listing_failure(cli, &output.stderr));
+        } else {
+            answered = true;
             let stdout = String::from_utf8_lossy(&output.stdout);
             for line in stdout.lines() {
                 let parts: Vec<&str> = line.splitn(3, '\t').collect();
@@ -336,7 +350,10 @@ async fn list_images_matching(matches_tag: impl Fn(&str) -> bool) -> Result<Vec<
             .args(["image", "ls"])
             .output()
             .await?;
-        if output.status.success() {
+        if !output.status.success() {
+            failure = Some(listing_failure("container", &output.stderr));
+        } else {
+            answered = true;
             let stdout = String::from_utf8_lossy(&output.stdout);
             for line in stdout.lines().skip(1) {
                 // Columns are whitespace-separated: NAME TAG DIGEST
@@ -357,7 +374,21 @@ async fn list_images_matching(matches_tag: impl Fn(&str) -> bool) -> Result<Vec<
         }
     }
 
-    Ok(images)
+    match failure {
+        Some(failure) if !answered => Err(failure),
+        Some(failure) => {
+            warn!(%failure, "a container engine did not list its images");
+            Ok(images)
+        },
+        None => Ok(images),
+    }
+}
+
+fn listing_failure(cli: &str, stderr: &[u8]) -> Error {
+    Error::message(format!(
+        "{cli} image ls failed: {}",
+        String::from_utf8_lossy(stderr).trim()
+    ))
 }
 
 /// Extract size and created timestamp from Apple Container `image inspect` JSON.
@@ -862,110 +893,6 @@ async fn list_oci_containers(program: &str) -> Result<Vec<OciContainer>> {
         .collect())
 }
 
-/// Disk usage summary from the container runtime.
-#[derive(Debug, Clone, Serialize)]
-pub struct ContainerDiskUsage {
-    pub containers_total: u64,
-    pub containers_active: u64,
-    pub containers_size_bytes: u64,
-    pub containers_reclaimable_bytes: u64,
-    pub images_total: u64,
-    pub images_active: u64,
-    pub images_size_bytes: u64,
-}
-
-/// Query container runtime disk usage.
-///
-/// Uses `container system df --format json` for Apple Container,
-/// falls back to `docker system df --format json` for Docker.
-pub async fn container_disk_usage() -> Result<ContainerDiskUsage> {
-    // Try Apple Container first.
-    if is_cli_available("container") {
-        let output = tokio::process::Command::new("container")
-            .args(["system", "df", "--format", "json"])
-            .output()
-            .await;
-        if let Ok(output) = output
-            && output.status.success()
-        {
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&stdout) {
-                let c = json.get("containers").cloned().unwrap_or_default();
-                let i = json.get("images").cloned().unwrap_or_default();
-                return Ok(ContainerDiskUsage {
-                    containers_total: c.get("total").and_then(|v| v.as_u64()).unwrap_or(0),
-                    containers_active: c.get("active").and_then(|v| v.as_u64()).unwrap_or(0),
-                    containers_size_bytes: c
-                        .get("sizeInBytes")
-                        .and_then(|v| v.as_u64())
-                        .unwrap_or(0),
-                    containers_reclaimable_bytes: c
-                        .get("reclaimable")
-                        .and_then(|v| v.as_u64())
-                        .unwrap_or(0),
-                    images_total: i.get("total").and_then(|v| v.as_u64()).unwrap_or(0),
-                    images_active: i.get("active").and_then(|v| v.as_u64()).unwrap_or(0),
-                    images_size_bytes: i.get("sizeInBytes").and_then(|v| v.as_u64()).unwrap_or(0),
-                });
-            }
-        }
-    }
-
-    // Fallback: Docker/Podman `<cli> system df --format json` (one JSON per line per type).
-    for cli in OCI_COMPATIBLE_CLIS {
-        if !is_cli_available(cli) {
-            continue;
-        }
-        let output = tokio::process::Command::new(cli)
-            .args(["system", "df", "--format", "{{json .}}"])
-            .output()
-            .await;
-        if let Ok(output) = output
-            && output.status.success()
-        {
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let mut usage = ContainerDiskUsage {
-                containers_total: 0,
-                containers_active: 0,
-                containers_size_bytes: 0,
-                containers_reclaimable_bytes: 0,
-                images_total: 0,
-                images_active: 0,
-                images_size_bytes: 0,
-            };
-            for line in stdout.lines() {
-                if let Ok(json) = serde_json::from_str::<serde_json::Value>(line.trim()) {
-                    let rtype = json.get("Type").and_then(|v| v.as_str()).unwrap_or("");
-                    let total = json.get("TotalCount").and_then(|v| v.as_u64()).unwrap_or(0);
-                    let active = json.get("Active").and_then(|v| v.as_u64()).unwrap_or(0);
-                    let size = json.get("Size").and_then(|v| v.as_u64()).unwrap_or(0);
-                    let reclaimable = json
-                        .get("Reclaimable")
-                        .and_then(|v| v.as_u64())
-                        .unwrap_or(0);
-                    match rtype {
-                        "Containers" => {
-                            usage.containers_total = total;
-                            usage.containers_active = active;
-                            usage.containers_size_bytes = size;
-                            usage.containers_reclaimable_bytes = reclaimable;
-                        },
-                        "Images" => {
-                            usage.images_total = total;
-                            usage.images_active = active;
-                            usage.images_size_bytes = size;
-                        },
-                        _ => {},
-                    }
-                }
-            }
-            return Ok(usage);
-        }
-    }
-
-    Err(Error::message("no container CLI available for disk usage"))
-}
-
 /// Remove all containers whose name starts with `container_prefix`, on every
 /// installed engine.
 ///
@@ -1318,4 +1245,23 @@ pub fn container_cli() -> &'static str {
             "docker"
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // `git` stands for an engine that is installed and fails.
+    #[tokio::test]
+    async fn an_engine_that_does_not_answer_is_not_one_without_images() {
+        if is_cli_available("container") {
+            return;
+        }
+        assert!(list_images_of(&["git"], |_| true).await.is_err());
+        assert!(
+            list_images_of(&["antre-no-such-engine"], |_| true)
+                .await
+                .is_ok_and(|images| images.is_empty())
+        );
+    }
 }

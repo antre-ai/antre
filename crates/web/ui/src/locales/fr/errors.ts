@@ -149,6 +149,7 @@ export default {
 		NGROK_CONFIG_INVALID: "Collez d’abord votre jeton ngrok.",
 		CLOUDFLARE_TUNNEL_CONFIG_INVALID: "Collez d’abord votre jeton Cloudflare.",
 		MCP_LIST_FAILED: "Impossible de charger les serveurs MCP.",
+		IMAGE_CACHE_LIST_FAILED: "Impossible de lister les images.",
 		IMAGE_CACHE_DELETE_FAILED: "Impossible de supprimer l’image.",
 		IMAGE_CACHE_PRUNE_FAILED: "Impossible de supprimer les images.",
 		SANDBOX_CHECK_PACKAGES_FAILED: "Impossible de vérifier les paquets du bac à sable.",
