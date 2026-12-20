@@ -1057,7 +1057,6 @@ dependencies = [
  "notify-debouncer-full",
  "p256 0.14.0",
  "portable-pty",
- "pulldown-cmark 0.13.6",
  "qrcode",
  "rand 0.10.4",
  "regex",

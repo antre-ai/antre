@@ -733,7 +733,6 @@ impl SkillsService for NoopSkillsService {
                     "commit_age_days": commit_age_days,
                     "source_url": source_url,
                     "body": content.body,
-                    "body_html": markdown_to_html(&content.body),
                     "source": source,
                 }))
             },
@@ -781,7 +780,6 @@ impl SkillsService for NoopSkillsService {
                     "commit_age_days": commit_age_days,
                     "source_url": source_url,
                     "body": entry.body,
-                    "body_html": markdown_to_html(&entry.body),
                     "source": source,
                 }))
             },

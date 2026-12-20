@@ -194,7 +194,6 @@ fn hook_info(
         missing_files: Vec::new(),
         broken: None,
         enabled,
-        body_html: crate::services::markdown_to_html(&body),
         body,
         call_count: 0,
         failure_count: 0,

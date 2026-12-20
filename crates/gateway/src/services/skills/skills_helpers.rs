@@ -134,7 +134,6 @@ pub(super) fn skill_detail_discovered(source_type: &str, skill_name: &str) -> Se
         "enabled": true,
         "protected": is_protected_discovered_skill(skill_name),
         "body": content.body,
-        "body_html": markdown_to_html(&content.body),
         "source": source_type,
         "path": skill_dir.to_string_lossy(),
     }))
@@ -179,7 +178,6 @@ pub(super) fn skill_detail_bundled(skill_name: &str) -> ServiceResult {
         "enabled": enabled,
         "protected": true,
         "body": body,
-        "body_html": markdown_to_html(&body),
         "source": "bundled",
     }))
 }

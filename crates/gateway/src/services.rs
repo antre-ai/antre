@@ -178,39 +178,9 @@ fn risky_install_pattern(command: &str) -> Option<&'static str> {
         .find_map(|(needle, reason)| c.contains(needle).then_some(reason))
 }
 
-/// Convert Markdown to HTML. The HTML written in it comes out as text, but a
-/// link keeps its address, whatever the scheme.
-pub(crate) fn markdown_to_html(md: &str) -> String {
-    use pulldown_cmark::{Event, Options, Parser, html};
-    let mut opts = Options::empty();
-    opts.insert(Options::ENABLE_STRIKETHROUGH);
-    opts.insert(Options::ENABLE_TABLES);
-    opts.insert(Options::ENABLE_TASKLISTS);
-    let parser = Parser::new_ext(md, opts).map(|event| match event {
-        Event::Html(html) | Event::InlineHtml(html) => Event::Text(html),
-        event => event,
-    });
-    let mut html_output = String::new();
-    html::push_html(&mut html_output, parser);
-    html_output
-}
-
 #[cfg(test)]
 mod tests {
     use {super::*, std::ffi::OsString};
-
-    #[test]
-    fn html_in_markdown_is_shown_as_text() {
-        let html = markdown_to_html(
-            "# Title\n\n<div style=\"position:fixed\">over</div>\n\nA <img src=x> and **bold**.",
-        );
-        assert!(html.contains("<h1>Title</h1>"));
-        assert!(html.contains("<strong>bold</strong>"));
-        assert!(html.contains("&lt;div style="));
-        assert!(html.contains("&lt;img src=x&gt;"));
-        assert!(!html.contains("<div"));
-        assert!(!html.contains("<img"));
-    }
 
     #[test]
     fn snyk_agent_scan_command_uses_pinned_distribution_and_explicit_executable() {

@@ -84,7 +84,6 @@ test.describe("Hooks page", () => {
 		const hook = {
 			...editableHook,
 			body: `+++\nname = "session-notes"\n+++\n\n# Session notes\n\n${cover}\n`,
-			body_html: `<h1>Session notes</h1>${cover}`,
 		};
 		await mockHooksList(page, [hook]);
 		const pageErrors = watchPageErrors(page);
