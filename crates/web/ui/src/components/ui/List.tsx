@@ -175,13 +175,18 @@ export function ListRow({
 interface AvatarProps {
 	/** `sm` on a line of text, such as the icon of a chip. */
 	size?: "sm" | "md";
+	/** A person: round, in the accent colour. */
+	person?: boolean;
 	children: ComponentChildren;
 }
 
 /** One or two letters, or an emoji, for a thing without a logo. */
-export function Avatar({ size, children }: AvatarProps): VNode {
+export function Avatar({ size, person, children }: AvatarProps): VNode {
 	return (
-		<span className={classNames("an-avatar", size === "sm" && "an-avatar--sm")} aria-hidden="true">
+		<span
+			className={classNames("an-avatar", size === "sm" && "an-avatar--sm", person && "an-avatar--person")}
+			aria-hidden="true"
+		>
 			{children}
 		</span>
 	);

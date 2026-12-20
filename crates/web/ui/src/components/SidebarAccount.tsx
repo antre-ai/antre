@@ -50,7 +50,19 @@ function accountMenu(): MenuSpec {
 			onSelect: signOut,
 		});
 	}
-	return { label: t("chat:a11y.accountMenu"), items };
+	return { label: t("chat:a11y.accountMenu"), items, about: aboutYou() };
+}
+
+/** At the top of the sheet on phones: who is signed in, and where. */
+function aboutYou(): MenuSpec["about"] {
+	const name = gon.get("identity")?.user_name;
+	if (!name) return undefined;
+	const server = gon.get("instance_name");
+	return {
+		picture: <Avatar person>{initials(name)}</Avatar>,
+		name,
+		detail: server ? t("common:header.connectedTo", { server }) : undefined,
+	};
 }
 
 function initials(name: string): string {

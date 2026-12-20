@@ -58,6 +58,8 @@ pub(crate) static SPA_ROUTES: SpaRoutes = SpaRoutes {
 #[derive(serde::Serialize)]
 pub(crate) struct GonData {
     pub(crate) identity: antre_config::ResolvedIdentity,
+    /// Short name of this host, empty when it is not known.
+    instance_name: String,
     version: String,
     port: u16,
     counts: NavCounts,
@@ -602,6 +604,7 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> GonData {
 
     GonData {
         identity,
+        instance_name: instance_name(&gw.hostname).to_owned(),
         version: gw.version.clone(),
         port,
         counts,

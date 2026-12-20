@@ -492,6 +492,7 @@ input:is(.an-check:checked, .an-radio:checked)::after { transform: none; }
 @media (hover: hover) { .an-item:has(.an-item__hit:not(:disabled)):hover:where(:not(.is-selected)) { background: var(--raised-2); } }
 @media (max-width: 767px) { .an-item { min-height: 48px; } }
 .an-avatar { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: var(--corner-m); background: var(--raised-2); color: var(--ink-strong); font-family: var(--font-display); font-weight: 600; font-size: 13px; }
+.an-avatar--person { border-color: transparent; border-radius: var(--corner-pill); background: var(--lake); color: var(--on-lake); }
 .an-avatar--sm { width: 20px; height: 20px; border-radius: var(--corner-xs); font-size: 11px; line-height: 1; }
 
 /* Facts and figures */
@@ -684,6 +685,10 @@ input:is(.an-check:checked, .an-radio:checked)::after { transform: none; }
 .an-sheet { display: flex; flex-direction: column; width: 100%; max-height: 85dvh; padding: var(--space-2) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); border-radius: var(--corner-xl) var(--corner-xl) 0 0; background: var(--overlay); box-shadow: var(--elev-3); overflow-y: auto; overscroll-behavior: contain; animation: an-rise var(--dur-base) var(--ease-out); }
 /* A picker is drawn where its field is, in a table cell for instance. */
 :is(.an-menu, .an-sheet) { text-align: left; white-space: normal; }
+.an-sheet__about { display: flex; flex: none; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-3); }
+.an-sheet__about-text { display: flex; flex-direction: column; min-width: 0; }
+.an-sheet__about-name { overflow: hidden; font-family: var(--font-display); font-size: 15px; font-weight: 600; line-height: 20px; color: var(--ink-strong); text-overflow: ellipsis; white-space: nowrap; }
+.an-sheet__about-detail { overflow: hidden; font-size: 13px; line-height: 18px; color: var(--ink-muted); text-overflow: ellipsis; white-space: nowrap; }
 .an-sheet__title { flex: none; padding: var(--space-2) var(--space-3); font-size: 12px; line-height: 16px; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .an-menu__item { display: flex; flex: none; align-items: center; gap: var(--space-2); width: 100%; min-height: 32px; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--corner-s); background: transparent; color: var(--ink); font: inherit; font-size: 13px; line-height: 18px; text-align: left; text-decoration: none; cursor: pointer; }
 .an-menu__item:is(:focus, .is-active) { background: var(--raised-2); color: var(--ink-strong); }

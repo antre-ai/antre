@@ -157,4 +157,26 @@ test.describe("Account menu on a phone", () => {
 		await expect(page).toHaveURL(/\/settings$/);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("the sheet starts with who is signed in and on which machine", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => {
+			let data;
+			Object.defineProperty(window, "__ANTRE__", {
+				configurable: true,
+				get: () => data,
+				set(value) {
+					data = { ...value, instance_name: "homelab", identity: { ...value.identity, user_name: "Ada Lovelace" } };
+				},
+			});
+		});
+		await navigateAndWait(page, "/chats/main");
+		await page.getByRole("button", { name: "Open sidebar" }).click();
+		await accountButton(page).click();
+		const about = page.getByRole("menu").locator(".an-sheet__about");
+		await expect(about.locator(".an-avatar--person")).toHaveText("AL");
+		await expect(about.locator(".an-sheet__about-name")).toHaveText("Ada Lovelace");
+		await expect(about.locator(".an-sheet__about-detail")).toHaveText("Connected to homelab");
+		expect(pageErrors).toEqual([]);
+	});
 });

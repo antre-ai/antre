@@ -59,6 +59,7 @@ export default {
 	},
 	header: {
 		settings: "設定",
+		connectedTo: "已連線到 {{server}}",
 		signOut: "登出",
 		commandPalette: "指令面板",
 		search: "搜尋",

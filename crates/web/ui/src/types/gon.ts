@@ -232,6 +232,8 @@ export interface UpdateAvailability {
  */
 export interface GonData {
 	identity: ResolvedIdentity;
+	/** Short name of this host, empty when it is not known. */
+	instance_name: string;
 	version: string;
 	port: number;
 	counts: NavCounts;

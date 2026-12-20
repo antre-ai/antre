@@ -64,6 +64,7 @@ export default {
 	},
 	header: {
 		settings: "Settings",
+		connectedTo: "Connected to {{server}}",
 		signOut: "Log out",
 		commandPalette: "Command palette",
 		search: "Search",

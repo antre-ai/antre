@@ -58,6 +58,8 @@ export interface MenuSpec {
 	items: MenuItem[];
 	/** A fact about what the menu is for, under its items. */
 	note?: string;
+	/** Who or what the menu is about, at the top of a sheet in place of its label. */
+	about?: { picture: ComponentChildren; name: string; detail?: string };
 }
 
 interface OpenMenu extends MenuSpec {
@@ -428,7 +430,7 @@ function ContextMenuHost() {
 				style={style}
 				onKeyDown={onKeyDown}
 			>
-				{open.sheet ? <div className="an-sheet__title">{open.label}</div> : null}
+				{open.sheet ? <SheetTop open={open} /> : null}
 				{partsOf(open.items).map((items) => {
 					const [{ id, heading, separatorBefore }] = items;
 					const rows = items.map((item) => <MenuRow key={item.id} item={item} iconColumn={iconColumn} />);
@@ -460,6 +462,20 @@ function ContextMenuHost() {
 					</button>
 				) : null}
 			</div>
+		</div>
+	);
+}
+
+function SheetTop({ open }: { open: OpenMenu }): VNode {
+	if (!open.about) return <div className="an-sheet__title">{open.label}</div>;
+	const { picture, name, detail } = open.about;
+	return (
+		<div className="an-sheet__about">
+			{picture}
+			<span className="an-sheet__about-text">
+				<span className="an-sheet__about-name">{name}</span>
+				{detail ? <span className="an-sheet__about-detail">{detail}</span> : null}
+			</span>
 		</div>
 	);
 }
