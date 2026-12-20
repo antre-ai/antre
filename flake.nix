@@ -199,6 +199,10 @@
             fileset = pkgs.lib.fileset.unions [
               ./crates/web/ui
               ./crates/web/src/assets
+              # Tailwind reads the classes of these pages, and the service worker hashes the last two.
+              ./crates/web/src/templates
+              ./crates/common/src/outside_page
+              ./crates/common/templates
             ];
           };
           pname = "antre-web-assets";

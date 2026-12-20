@@ -5,13 +5,7 @@ import { build } from "esbuild";
 const hash = createHash("sha256");
 
 async function hashTree(url, root = url) {
-	let entries;
-	try {
-		entries = await readdir(url, { withFileTypes: true });
-	} catch (error) {
-		if (error.code === "ENOENT") return;
-		throw error;
-	}
+	const entries = await readdir(url, { withFileTypes: true });
 	for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
 		if (entry.name === "sw.js") continue;
 		const child = new URL(entry.name, url.href.endsWith("/") ? url : new URL(`${url.href}/`));

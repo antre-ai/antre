@@ -314,8 +314,10 @@ compiles its dependencies and depends only on `Cargo.lock` and the
 `Cargo.toml` files, then `<name>` compiles the package on top of it. The
 package's source holds only the workspace crates it depends on and the files
 it reads outside them (`nix/crate-source.nix`), so an edit to an unrelated crate
-or to the docs rebuilds nothing. The web UI build sees only `crates/web/ui`
-and `crates/web/src/assets`. The first build on a machine, and
+or to the docs rebuilds nothing. The web UI build sees only `crates/web/ui`,
+`crates/web/src/assets` and the pages the server writes
+(`crates/web/src/templates`, `crates/common/src/outside_page` and
+`crates/common/templates`). The first build on a machine, and
 any build after a `Cargo.lock` change, compiles everything; an update that
 only touches Antre's own code reuses `antre-deps` from the store, as long as
 the garbage collector has not removed it (`nix.gc` with `--delete-older-than`
