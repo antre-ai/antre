@@ -2,8 +2,8 @@
 //
 //   node bench/build.mjs [--ui-dir DIR]
 //
-// DIR is a crates/web/ui checkout with node_modules installed (marked,
-// shiki, esbuild) and a built style.css next to it in ../src/assets/css;
+// DIR is a crates/web/ui checkout with node_modules installed (shiki,
+// esbuild, and the marked that mermaid brings) and a built style.css next to it in ../src/assets/css;
 // defaults to this repository's crates/web/ui.
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -31,6 +31,6 @@ await esbuild.build({
 	format: "esm",
 	minify: true,
 	target: "es2022",
-	nodePaths: [join(uiDir, "node_modules")],
+	nodePaths: [join(uiDir, "node_modules"), join(uiDir, "node_modules/mermaid/node_modules")],
 	logLevel: "info",
 });

@@ -1,7 +1,6 @@
-// The chat's Markdown path, copied from crates/web/ui/src/helpers.ts
-// (renderMarkdown) and ws/shared.ts (setSafeMarkdownHtml): same `marked`
-// options and renderer. helpers.ts itself is not imported because it pulls
-// the app's global state and i18n at import time.
+// The Markdown path that the chat had when results/ was measured: a whole
+// message through `marked` on each delta. The chat now draws Markdown with
+// crates/web/ui/src/markdown/.
 
 import { Marked, Renderer } from "marked";
 
