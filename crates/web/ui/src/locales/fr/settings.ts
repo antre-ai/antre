@@ -480,6 +480,10 @@ export default {
 		ceiling: "Compacter à partir de (tokens)",
 		ceilingHelp: "Pour les modèles qui pourraient lire davantage. Avec 0, Antre attend la limite du modèle.",
 		invalidCeiling: "Saisissez un nombre entier de tokens, 0 ou plus.",
+		idle: "Compacter une conversation inutilisée après (minutes)",
+		idleHelp:
+			"Seulement si elle est volumineuse, pour que votre prochain message coûte moins cher. Avec 0, Antre ne le fait jamais.",
+		invalidIdle: "Saisissez un nombre entier de minutes, 0 ou plus.",
 		save: "Enregistrer les réglages de compactage",
 		saveFailed: "Impossible d’enregistrer les réglages de compactage",
 	},

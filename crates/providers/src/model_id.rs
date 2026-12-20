@@ -67,8 +67,10 @@ pub fn raw_model_id(model_id: &str) -> &str {
         .unwrap_or(base)
 }
 
+/// The key of a model in the per-model settings (`[models.<id>]`): without
+/// provider, reasoning effort or vendor path.
 #[must_use]
-pub(crate) fn capability_model_id(model_id: &str) -> &str {
+pub fn capability_model_id(model_id: &str) -> &str {
     let raw = raw_model_id(model_id).trim();
     raw.rsplit('/')
         .next()

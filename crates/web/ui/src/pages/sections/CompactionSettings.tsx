@@ -27,6 +27,8 @@ interface CompactionSettingsPayload {
 	account?: string | null;
 	instructions: string | null;
 	maxContextTokens: number;
+	/** 0 is never. */
+	idleMinutes: number;
 }
 
 export function CompactionSettings(): VNode {
@@ -34,6 +36,7 @@ export function CompactionSettings(): VNode {
 	const [account, setAccount] = useState("");
 	const [instructions, setInstructions] = useState("");
 	const [ceiling, setCeiling] = useState("");
+	const [idle, setIdle] = useState("");
 	const errors = useFormErrors("compaction");
 	const [loaded, setLoaded] = useState(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
@@ -53,6 +56,7 @@ export function CompactionSettings(): VNode {
 		setAccount(res.payload.account || "");
 		setInstructions(res.payload.instructions || "");
 		setCeiling(String(res.payload.maxContextTokens));
+		setIdle(String(res.payload.idleMinutes));
 		setLoaded(true);
 	}
 
@@ -65,10 +69,21 @@ export function CompactionSettings(): VNode {
 	const onSubmit = (e: Event): void => {
 		e.preventDefault();
 		const tokens = Number(ceiling);
-		const right = Number.isInteger(tokens) && tokens >= 0;
-		if (!errors.accept({ ceiling: right ? null : t("settings:compaction.invalidCeiling") })) return;
+		const minutes = Number(idle);
+		const whole = (value: number): boolean => Number.isInteger(value) && value >= 0;
+		const right = errors.accept({
+			ceiling: whole(tokens) ? null : t("settings:compaction.invalidCeiling"),
+			idle: whole(minutes) ? null : t("settings:compaction.invalidIdle"),
+		});
+		if (!right) return;
 		save.setSaving(true);
-		sendRpc("memory.compaction.update", { model, account, instructions, maxContextTokens: tokens }).then((res) => {
+		sendRpc("memory.compaction.update", {
+			model,
+			account,
+			instructions,
+			maxContextTokens: tokens,
+			idleMinutes: minutes,
+		}).then((res) => {
 			save.setSaving(false);
 			if (res?.ok) {
 				save.flashSaved();
@@ -127,6 +142,15 @@ export function CompactionSettings(): VNode {
 						value={ceiling}
 						onInput={setCeiling}
 						hint={t("settings:compaction.ceilingHelp")}
+						disabled={!loaded}
+					/>
+					<TextField
+						{...errors.field("idle")}
+						label={t("settings:compaction.idle")}
+						type="number"
+						value={idle}
+						onInput={setIdle}
+						hint={t("settings:compaction.idleHelp")}
 						disabled={!loaded}
 					/>
 					<Disclosure label={t("settings:technicalDetails")}>

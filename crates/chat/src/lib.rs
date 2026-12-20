@@ -48,7 +48,7 @@ pub use {
     models::{LiveModelService, ProvidersSource},
     prompt::{PresetModel, preset_model},
     runtime::{ChatRuntime, TtsOverride},
-    service::{ActiveToolCall, LiveChatService},
+    service::{ActiveToolCall, IdleSessions, LiveChatService},
     types::{
         BroadcastOpts, memory_write_mode_allows_save, model_matches_allowlist,
         model_matches_allowlist_with_provider, normalize_model_key,

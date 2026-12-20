@@ -146,7 +146,13 @@ export default {
 		compactFailed: "Could not compact the conversation automatically.",
 		compactFallback: "Summary model failed",
 		compactAt: "Automatic compaction at",
-		compactAtCeiling: "{{threshold}} (chat.compaction.max_context_tokens)",
+		modelWindow: "Model window",
+		compactWindow: "Auto-compaction window",
+		compactWindowFrom: {
+			model: "{{size}} (set for this model)",
+			general: "{{size}} (general setting)",
+			window: "{{size}} (the whole window of the model)",
+		},
 		compactAtWindow: "{{threshold}} ({{percent}} of the usable window)",
 		compactRefused: "A hook refused to compact the conversation. It goes on as it is.",
 		hookOutput: "Added by a {{event}} hook",
@@ -727,6 +733,21 @@ export default {
 		flagged: "Auto mode flagged: {{reason}}",
 	},
 
+	autocompact: {
+		result: {
+			shown: "Compaction of {{model}}",
+			set: "Saved for {{model}}.",
+			reset: "{{model}} follows the general setting again.",
+		},
+		details:
+			"Auto-compaction window: {{window}} · Model window: {{contextWindow}} · Compacts from about {{threshold}} tokens",
+		beyond: "{{requested}} is more than this model can read: its own window is the limit.",
+		refused: {
+			unreadable: "Use /autocompact auto, or a size such as /autocompact 500k.",
+			outOfRange: "The size must be between {{min}} and {{max}} tokens.",
+			noModel: "This conversation has no model to save the size for.",
+		},
+	},
 	loop: {
 		label: "Loop",
 		every: "every {{interval}}",
@@ -937,6 +958,7 @@ export default {
 	},
 	slash: {
 		desc: {
+			autocompact: "Set when conversations on this model compact (/autocompact 500k, /autocompact auto)",
 			btw: "Ask a quick side question (no tools, not saved)",
 			clear: "Clear the conversation",
 			compact: "Compact the conversation (/compact haiku keep the API decisions)",
@@ -1019,6 +1041,7 @@ export default {
 		fastFailed: "The command /fast failed",
 		goalFailed: "The command /goal failed",
 		loopFailed: "The command /loop failed",
+		autocompactFailed: "The command /autocompact failed",
 		customFailed: "The command /{{name}} failed",
 	},
 	ctx: {

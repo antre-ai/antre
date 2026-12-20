@@ -319,13 +319,14 @@ open to any sender who clears the access gate:
 | | Commands |
 |---|---|
 | **Anyone who may chat** | `/help`, `/new`, `/clear`, `/compact`, `/title`, `/fork`, `/stop`, `/model`, `/mode`, `/fast` |
-| **Operators in proven direct chats only** | `/sh`, `/update`, `/approve`, `/deny`, `/approvals`, `/sandbox`, `/attach`, `/sessions`, `/context`, `/insights`, `/peek`, `/btw`, `/rollback`, `/agent`, `/steer`, `/queue` |
+| **Operators in proven direct chats only** | `/sh`, `/update`, `/approve`, `/deny`, `/approvals`, `/sandbox`, `/autocompact`, `/attach`, `/sessions`, `/context`, `/insights`, `/peek`, `/btw`, `/rollback`, `/agent`, `/steer`, `/queue` |
 
 The public set can only disrupt the room's own conversation — something any
 member can already do by talking. The operator set runs host commands (`/sh`,
 `/update`), acts on the owner's behalf (`/approve` and `/deny` resolve the
 *owner's* pending exec requests, which is code execution by proxy), weakens
-isolation (`/sandbox` can turn the sandbox off), or reads state outside the
+isolation (`/sandbox` can turn the sandbox off), changes the configuration
+(`/autocompact`), or reads state outside the
 current chat (`/attach`, `/sessions`, `/context`, `/insights`, `/peek`, `/btw`).
 
 New commands default to operator direct-chat only, so adding one is safe until

@@ -21,7 +21,7 @@ use {
 };
 
 use crate::{
-    auto_compact::{CompactionTrigger, estimate_next_input},
+    auto_compact::{CompactionTrigger, config_for_model, estimate_next_input},
     channel_compaction::notify_channels_of_compaction,
     compaction_request::CompactionRequest,
     compaction_run::{self, CompactionOutcome, Summary, is_compaction_message},
@@ -81,6 +81,9 @@ pub(crate) struct CompactionOrder<'a> {
     /// leave it out, so it follows the summary word for word.
     pub before_stored_message: bool,
     pub trigger: CompactTrigger,
+    /// Nobody is using the session: it keeps its place in the list, and does
+    /// not become unread.
+    pub unattended: bool,
 }
 
 /// What a compaction wrote.
@@ -171,6 +174,9 @@ impl Compactor {
         settings.follow_hook(asked.as_deref());
         self.drafts.remember_hook(session_key, asked);
         let provider = self.session_provider(session_key, &history).await;
+        if let Some(provider) = &provider {
+            settings.follow_model(provider.id());
+        }
         let window = provider
             .as_ref()
             .map_or(UNKNOWN_CONTEXT_WINDOW, |provider| provider.context_window());
@@ -239,12 +245,12 @@ impl Compactor {
             .await
             .map_err(CompactionFailure::failed)?;
         self.drafts.discard(session_key);
-        self.session_metadata
-            .touch(
-                session_key,
-                u32::try_from(boundary_index + 1).unwrap_or(u32::MAX),
-            )
-            .await;
+        self.count_entries(
+            session_key,
+            u32::try_from(boundary_index + 1).unwrap_or(u32::MAX),
+            order.unattended,
+        )
+        .await;
         info!(
             requested_mode = ?settings.config.mode,
             effective_mode = ?outcome.effective_mode,
@@ -257,7 +263,7 @@ impl Compactor {
         );
 
         let hook_context = self
-            .after_boundary(session_key, order.private_context && !surroundings.public)
+            .after_boundary(&order, order.private_context && !surroundings.public)
             .await;
 
         let mut payload = serde_json::json!({
@@ -304,6 +310,32 @@ impl Compactor {
         let stored = 1 + usize::from(hook_context.is_some());
         history.extend(hook_context.map(|context| context.message));
         Ok(Compacted { history, stored })
+    }
+
+    /// Record how many entries the transcript has now.
+    pub(super) async fn count_entries(&self, session_key: &str, stored: u32, unattended: bool) {
+        let entry = match unattended {
+            true => self.session_metadata.get(session_key).await,
+            false => None,
+        };
+        let Some(entry) = entry else {
+            self.session_metadata.touch(session_key, stored).await;
+            return;
+        };
+        let seen = if entry.last_seen_message_count >= entry.message_count {
+            stored
+        } else {
+            entry.last_seen_message_count
+        };
+        self.session_metadata
+            .set_timestamps_and_counts(
+                session_key,
+                entry.created_at,
+                entry.updated_at,
+                stored,
+                seen,
+            )
+            .await;
     }
 
     async fn surroundings(
@@ -363,30 +395,44 @@ impl Compactor {
         private_context: bool,
         near_trigger: bool,
     ) {
-        if !cfg!(feature = "llm-compaction") {
-            return;
+        let _ = self
+            .start_draft(session_key, private_context, near_trigger)
+            .await;
+    }
+
+    /// Write the summary of a session about to be compacted and wait for it.
+    pub(crate) async fn prepare(&self, session_key: &str, private_context: bool) {
+        if let Some(draft) = self.start_draft(session_key, private_context, true).await {
+            draft.wait().await;
         }
-        if self.health.holds_back(session_key) {
-            return;
+    }
+
+    async fn start_draft(
+        &self,
+        session_key: &str,
+        private_context: bool,
+        near_trigger: bool,
+    ) -> Option<PendingDraft> {
+        if !cfg!(feature = "llm-compaction") || self.health.holds_back(session_key) {
+            return None;
         }
         let mut settings = self.settings(session_key, &Value::Null).await;
         settings.follow_hook(self.drafts.hook_text(session_key).as_deref());
         if settings.config.mode != CompactionMode::Structured {
-            return;
+            return None;
         }
         let history = match self.session_store.read_context(session_key).await {
             Ok(context) => context.messages,
             Err(error) => {
                 warn!(session = %session_key, %error, "compaction warm-up could not read the session");
-                return;
+                return None;
             },
         };
-        let Some(provider) = self.session_provider(session_key, &history).await else {
-            return;
-        };
+        let provider = self.session_provider(session_key, &history).await?;
         if history.is_empty() {
-            return;
+            return None;
         }
+        settings.follow_model(provider.id());
         let window = provider.context_window();
         if !near_trigger {
             let trigger = CompactionTrigger::new(
@@ -401,18 +447,18 @@ impl Compactor {
             };
             let usage = session_token_usage_from_messages(&visible);
             if estimate_next_input(&usage, &visible, "") < trigger.warm_up_point() {
-                return;
+                return None;
             }
         }
         debug!(session = %session_key, "preparing the compaction summary");
-        let _ = self.draft(
+        Some(self.draft(
             session_key,
             &settings,
             &history,
             window,
             private_context,
             false,
-        );
+        ))
     }
 
     async fn summarise(
@@ -671,6 +717,10 @@ impl Compactor {
 }
 
 impl Settings {
+    fn follow_model(&mut self, model_id: &str) {
+        self.config = config_for_model(&self.config, model_id);
+    }
+
     /// Add what a `PreCompact` hook asked to the instructions. Modes without a
     /// model cannot follow it, and a hook that merely logs must not make them
     /// spend tokens.

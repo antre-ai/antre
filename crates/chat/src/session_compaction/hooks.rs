@@ -58,9 +58,10 @@ impl Compactor {
     /// channel, can join it.
     pub(super) async fn after_boundary(
         &self,
-        session_key: &str,
+        order: &CompactionOrder<'_>,
         private: bool,
     ) -> Option<HookContext> {
+        let session_key = order.session_key;
         let entry = self.session_metadata.get(session_key).await;
         let channel = resolve_channel_runtime_context(session_key, entry.as_ref());
         let replies = self
@@ -88,7 +89,8 @@ impl Compactor {
             return None;
         }
         let stored = self.session_store.count(session_key).await.unwrap_or(0);
-        self.session_metadata.touch(session_key, stored).await;
+        self.count_entries(session_key, stored, order.unattended)
+            .await;
         Some(HookContext {
             event: json!({
                 "historyIndex": stored.saturating_sub(1),

@@ -315,6 +315,7 @@ const WRITE_METHODS: &[&str] = &[
     "external_agents.unbind",
     "chat.clear",
     "chat.compact",
+    "chat.auto_compact",
     "browser.request",
     "logs.ack",
     "models.detect_supported",

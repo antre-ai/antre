@@ -571,6 +571,17 @@ pub(super) fn register(reg: &mut MethodRegistry) {
     );
 
     reg.register(
+        "chat.auto_compact",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                crate::autocompact::rpc(&ctx.state, &ctx.params)
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+
+    reg.register(
         "chat.cancel_quota_wait",
         Box::new(|ctx| {
             Box::pin(async move {

@@ -1331,6 +1331,7 @@ pub(super) async fn complete_startup(
             tokio::spawn(async move {
                 live_chat.restore_queued_turns(queued_turns).await;
                 live_chat.spawn_lane_watchdog();
+                live_chat.spawn_idle_compaction();
                 crate::delegation::recover(&state).await;
                 crate::goals::resume_after_restart(&state).await;
             });

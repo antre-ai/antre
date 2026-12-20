@@ -66,6 +66,7 @@ impl CommandDef {
     /// - `rollback` restores a checkpoint; `agent` swaps the system prompt and
     ///   tool posture; `steer`/`queue` inject into a run someone else started;
     ///   `goal` makes the agent run turn after turn on the owner's account.
+    /// - `autocompact` writes the configuration of every conversation on a model.
     #[must_use]
     pub fn privilege(self) -> CommandPrivilege {
         match self.name {
@@ -136,6 +137,16 @@ pub fn all_commands() -> &'static [CommandDef] {
             arg: Some(CommandArg {
                 name: "instructions",
                 description: "Optional model, then what the summary must keep",
+                choices: &[],
+                required: false,
+            }),
+        },
+        CommandDef {
+            name: "autocompact",
+            description: "Set when conversations on this model compact",
+            arg: Some(CommandArg {
+                name: "size",
+                description: "auto, or a size such as 500k",
                 choices: &[],
                 required: false,
             }),
@@ -498,6 +509,7 @@ mod tests {
             "fork",
             "clear",
             "compact",
+            "autocompact",
             "title",
             "context",
             "sessions",

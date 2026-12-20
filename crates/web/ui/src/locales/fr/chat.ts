@@ -147,7 +147,13 @@ export default {
 		compactFailed: "Impossible de compacter la conversation automatiquement.",
 		compactFallback: "Le modèle de résumé a échoué",
 		compactAt: "Compactage automatique à",
-		compactAtCeiling: "{{threshold}} (chat.compaction.max_context_tokens)",
+		modelWindow: "Fenêtre du modèle",
+		compactWindow: "Fenêtre de compactage automatique",
+		compactWindowFrom: {
+			model: "{{size}} (réglée pour ce modèle)",
+			general: "{{size}} (réglage général)",
+			window: "{{size}} (toute la fenêtre du modèle)",
+		},
 		compactAtWindow: "{{threshold}} ({{percent}} de la fenêtre utilisable)",
 		compactRefused: "Un hook a refusé de compacter la conversation. Elle continue telle quelle.",
 		hookOutput: "Ajouté par un hook {{event}}",
@@ -730,6 +736,21 @@ export default {
 		flagged: "Signalé par le mode auto : {{reason}}",
 	},
 
+	autocompact: {
+		result: {
+			shown: "Compactage de {{model}}",
+			set: "Enregistré pour {{model}}.",
+			reset: "{{model}} suit de nouveau le réglage général.",
+		},
+		details:
+			"Fenêtre de compactage automatique : {{window}} · Fenêtre du modèle : {{contextWindow}} · Compacte à partir d’environ {{threshold}} tokens",
+		beyond: "{{requested}}, c’est plus que ce modèle ne peut lire : sa propre fenêtre sert de limite.",
+		refused: {
+			unreadable: "Utilisez /autocompact auto, ou une taille comme /autocompact 500k.",
+			outOfRange: "La taille doit être comprise entre {{min}} et {{max}} tokens.",
+			noModel: "Cette conversation n’a pas de modèle pour lequel enregistrer la taille.",
+		},
+	},
 	loop: {
 		label: "Boucle",
 		every: "toutes les {{interval}}",
@@ -941,6 +962,8 @@ export default {
 	},
 	slash: {
 		desc: {
+			autocompact:
+				"Choisir quand les conversations de ce modèle sont compactées (/autocompact 500k, /autocompact auto)",
 			btw: "Poser une question annexe rapide (sans outils, non enregistrée)",
 			clear: "Effacer la conversation",
 			compact: "Compacter la conversation (/compact haiku garder les décisions d’API)",
@@ -1024,6 +1047,7 @@ export default {
 		fastFailed: "La commande /fast a échoué",
 		goalFailed: "La commande /goal a échoué",
 		loopFailed: "La commande /loop a échoué",
+		autocompactFailed: "La commande /autocompact a échoué",
 		customFailed: "La commande /{{name}} a échoué",
 	},
 	ctx: {

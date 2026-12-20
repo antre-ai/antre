@@ -78,7 +78,13 @@ export default {
 		compactFailed: "無法自動壓縮對話。",
 		compactFallback: "摘要模型失敗",
 		compactAt: "自動壓縮門檻",
-		compactAtCeiling: "{{threshold}}（chat.compaction.max_context_tokens）",
+		modelWindow: "模型視窗",
+		compactWindow: "自動壓縮視窗",
+		compactWindowFrom: {
+			model: "{{size}}（為此模型設定）",
+			general: "{{size}}（一般設定）",
+			window: "{{size}}（模型的整個視窗）",
+		},
 		compactAtWindow: "{{threshold}}（可用視窗的 {{percent}}）",
 		compactRefused: "有一個鉤子拒絕壓縮對話，對話維持原樣繼續。",
 		hookOutput: "由 {{event}} 鉤子加入",
@@ -654,6 +660,20 @@ export default {
 		flagged: "自動模式標記：{{reason}}",
 	},
 
+	autocompact: {
+		result: {
+			shown: "{{model}} 的壓縮設定",
+			set: "已為 {{model}} 儲存。",
+			reset: "{{model}} 重新使用一般設定。",
+		},
+		details: "自動壓縮視窗：{{window}} · 模型視窗：{{contextWindow}} · 約 {{threshold}} token 時壓縮",
+		beyond: "{{requested}} 超過此模型能讀取的內容：以其自身視窗為上限。",
+		refused: {
+			unreadable: "請使用 /autocompact auto，或類似 /autocompact 500k 的大小。",
+			outOfRange: "大小必須介於 {{min}} 與 {{max}} token 之間。",
+			noModel: "此對話沒有可儲存該大小的模型。",
+		},
+	},
 	loop: {
 		label: "循環",
 		every: "每 {{interval}}",
@@ -929,6 +949,7 @@ export default {
 	},
 	slash: {
 		desc: {
+			autocompact: "設定此模型的對話何時壓縮（/autocompact 500k、/autocompact auto）",
 			btw: "快速提出旁支問題（不使用工具，不儲存）",
 			clear: "清除對話",
 			compact: "壓縮對話（/compact haiku 保留 API 決策）",
@@ -1010,6 +1031,7 @@ export default {
 		fastFailed: "指令 /fast 失敗",
 		goalFailed: "指令 /goal 失敗",
 		loopFailed: "指令 /loop 失敗",
+		autocompactFailed: "指令 /autocompact 失敗",
 		customFailed: "指令 /{{name}} 失敗",
 	},
 	ctx: {

@@ -9,6 +9,7 @@ import { fetchOrThrow, reasonOf, withReason } from "../../refusal";
 import { clearActiveSession, clearSessionHistoryCache, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
 import { modeText } from "../agents/built-in-text";
+import { runAutocompactCommand } from "./autocompact";
 import { addInsightsCard, addModesCard, addRollbackCard, type Insights, type RollbackTurn } from "./CommandCards";
 import { addContextCard, type ContextData } from "./ContextCard";
 import { type CommandPlace, commandPlace } from "./command-place";
@@ -23,6 +24,7 @@ import { removeNode } from "./transcript/actions";
 
 /** Known slash command names — adding a name here requires a handler in `slashHandlers`. */
 type SlashCommandName =
+	| "autocompact"
 	| "btw"
 	| "clear"
 	| "compact"
@@ -78,6 +80,13 @@ interface ModesListPayload {
 // ── Slash commands list ─────────────────────────────────────
 
 export const slashCommands: SlashCommand[] = [
+	{
+		name: "autocompact",
+		get description() {
+			return t("chat:slash.desc.autocompact");
+		},
+		args: "[auto|<size>]",
+	},
 	{
 		name: "btw",
 		get description() {
@@ -413,6 +422,11 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 			if (res.ok) showAgain(place);
 			else place.say("error", withReason(t("chat:slash.compactFailed"), res.error));
 		});
+	},
+
+	autocompact: (args) => {
+		const place = commandPlace();
+		void runAutocompactCommand(place.key, args).then(({ ok, text }) => place.say(ok ? "system" : "error", text));
 	},
 
 	context: () => showContext(),

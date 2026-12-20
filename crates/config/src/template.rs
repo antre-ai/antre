@@ -553,6 +553,8 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # mode = "structured"                 # "structured" | "recency_preserving" | "deterministic" | "llm_replace"
 # threshold_percent = 0.95            # Auto-compaction threshold (fraction of context window)
 # max_context_tokens = 400000         # Also compact at this many tokens, whatever the window (0 = no ceiling)
+# idle_minutes = 0                    # Compact a large conversation unused for this long, e.g. 60 (0 = never)
+# idle_min_tokens = 200000            # Size from which an idle conversation is compacted (at least 100000)
 # instructions = "Keep decisions, file paths and failing test names"  # What summaries must keep
 # protect_head = 3                    # Leading messages kept verbatim
 # protect_tail_min = 20               # Floor for tail messages kept verbatim
@@ -560,6 +562,8 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # tool_prune_char_threshold = 200     # Prune tool results longer than this in middle region
 # max_summary_tokens = 16000          # Output cap of a structured summary call (0 = provider default)
 # show_settings_hint = true           # Append compaction mode hint to notices
+# [chat.compaction.max_context_tokens_by_model]   # What /autocompact <size> writes
+# "glm-5.1" = 300000
 
 # ══════════════════════════════════════════════════════════════════════════════
 # AUXILIARY MODELS

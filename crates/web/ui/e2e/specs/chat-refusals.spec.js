@@ -117,6 +117,7 @@ test.describe("What the server refuses in a session", () => {
 			"/rollback": ["checkpoints.turns", "Could not load the checkpoints"],
 			"/rollback 2": ["checkpoints.restore", "Could not restore the files"],
 			"/compact": ["chat.compact", "Could not compact the conversation"],
+			"/autocompact 500k": ["chat.auto_compact", "The command /autocompact failed"],
 			"/context": ["chat.context", "Could not load the context"],
 			"/reset": ["sessions.reset", "Could not clear the conversation"],
 			"/fork": ["sessions.fork", "Could not fork the session"],

@@ -16,6 +16,7 @@ pub mod approval;
 pub mod auth;
 pub mod auth_webauthn;
 pub(crate) mod auto_approval;
+mod autocompact;
 pub(crate) mod automatic_account;
 pub mod broadcast;
 #[cfg(feature = "canvas")]

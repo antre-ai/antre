@@ -69,6 +69,7 @@ fn is_channel_control_command_name(cmd: &str) -> bool {
         "new"
             | "clear"
             | "compact"
+            | "autocompact"
             | "context"
             | "model"
             | "sandbox"

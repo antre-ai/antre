@@ -1,7 +1,10 @@
 //! When to compact a session automatically, from the model's real window,
 //! the provider-reported context size and `chat.compaction`.
 
-use {antre_config::CompactionConfig, serde_json::Value};
+use {
+    antre_config::CompactionConfig, antre_providers::model_id::capability_model_id,
+    serde::Serialize, serde_json::Value,
+};
 
 use crate::types::{SessionTokenUsage, estimate_text_tokens};
 
@@ -52,6 +55,55 @@ impl CompactionTrigger {
     pub(crate) fn should_compact(&self, estimated_next_input: u64) -> bool {
         estimated_next_input >= self.threshold
     }
+}
+
+/// What limits how far a conversation grows before it is compacted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum WindowSource {
+    /// `/autocompact <size>` for this model.
+    Model,
+    /// `chat.compaction.max_context_tokens`.
+    General,
+    /// The model's own window.
+    Window,
+}
+
+/// The part of a model's window a conversation may fill: what `/context` and
+/// `/autocompact` show next to the window itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AutoCompactWindow {
+    /// The model, as `max_context_tokens_by_model` names it.
+    pub model: String,
+    pub tokens: u64,
+    pub source: WindowSource,
+}
+
+impl AutoCompactWindow {
+    #[must_use]
+    pub(crate) fn new(model_id: &str, context_window: u64, config: &CompactionConfig) -> Self {
+        let model = capability_model_id(model_id);
+        let tokens = config.for_model(model).capped_window(context_window);
+        let source = if config.max_context_tokens_by_model.contains_key(model) {
+            WindowSource::Model
+        } else if tokens < context_window {
+            WindowSource::General
+        } else {
+            WindowSource::Window
+        };
+        Self {
+            model: model.to_string(),
+            tokens,
+            source,
+        }
+    }
+}
+
+/// The settings of a conversation that runs on `model_id`, in any spelling.
+#[must_use]
+pub(crate) fn config_for_model(config: &CompactionConfig, model_id: &str) -> CompactionConfig {
+    config.for_model(capability_model_id(model_id))
 }
 
 /// Tokens the last request held, as the provider reported them: fresh input,
@@ -158,6 +210,30 @@ mod tests {
         let uncapped = CompactionTrigger::new(1_000_000, Some(128_000), &config(0));
         assert_eq!(uncapped.ceiling, None);
         assert_eq!(uncapped.threshold, 809_400);
+    }
+
+    #[test]
+    fn a_model_preference_wins_over_the_general_ceiling() {
+        let mut config = config(400_000);
+        let window = |config: &CompactionConfig, size| {
+            let window = AutoCompactWindow::new("zai::glm-5.1@reasoning-high", size, config);
+            assert_eq!(window.model, "glm-5.1");
+            (window.tokens, window.source)
+        };
+        assert_eq!(window(&config, 1_000_000), (400_000, WindowSource::General));
+        assert_eq!(window(&config, 200_000), (200_000, WindowSource::Window));
+
+        config
+            .max_context_tokens_by_model
+            .insert("glm-5.1".into(), 300_000);
+        assert_eq!(window(&config, 1_000_000), (300_000, WindowSource::Model));
+        assert_eq!(window(&config, 200_000), (200_000, WindowSource::Model));
+
+        let own = config_for_model(&config, "zai::glm-5.1");
+        let trigger = CompactionTrigger::new(1_000_000, None, &own);
+        assert_eq!(trigger.threshold, 300_000);
+        let other = config_for_model(&config, "openai::gpt-5.6");
+        assert_eq!(other.max_context_tokens, 400_000);
     }
 
     #[test]

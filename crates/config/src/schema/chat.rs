@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::ReasoningEffort;
@@ -251,6 +253,22 @@ pub struct CompactionConfig {
     #[serde(default = "default_compaction_max_context_tokens")]
     pub max_context_tokens: u64,
 
+    /// `max_context_tokens` of some models, by normalized model ID as in
+    /// `[models.<id>]`. `/autocompact <size>` writes the entry of the
+    /// session's model, `/autocompact auto` removes it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub max_context_tokens_by_model: BTreeMap<String, u64>,
+
+    /// Compact a conversation nobody has used for this many minutes, when it
+    /// holds `idle_min_tokens` or more. `0` (default) never does.
+    #[serde(default)]
+    pub idle_minutes: u32,
+
+    /// Context size from which an idle conversation is compacted; never less
+    /// than 100,000. Default: `200000`.
+    #[serde(default = "default_compaction_idle_min_tokens")]
+    pub idle_min_tokens: u64,
+
     /// What summaries must keep ("the API decisions and failing test
     /// names"), given to the summary model. A run's `/compact` text and an
     /// agent's `compaction_instructions` take precedence. With
@@ -318,6 +336,10 @@ fn default_compaction_max_context_tokens() -> u64 {
     400_000
 }
 
+fn default_compaction_idle_min_tokens() -> u64 {
+    200_000
+}
+
 fn default_compaction_protect_head() -> u32 {
     3
 }
@@ -342,7 +364,20 @@ fn default_compaction_show_settings_hint() -> bool {
     true
 }
 
+/// Below this size an idle compaction costs more than it saves.
+pub const MIN_IDLE_COMPACTION_TOKENS: u64 = 100_000;
+
 impl CompactionConfig {
+    /// The settings a conversation on `model` follows; `model` is normalized.
+    #[must_use]
+    pub fn for_model(&self, model: &str) -> Self {
+        let mut config = self.clone();
+        if let Some(tokens) = self.max_context_tokens_by_model.get(model) {
+            config.max_context_tokens = *tokens;
+        }
+        config
+    }
+
     /// `context_window` capped at `max_context_tokens` (`0` = no cap): the
     /// window compaction sizes its trigger and its kept tail against.
     #[must_use]
@@ -360,6 +395,9 @@ impl Default for CompactionConfig {
             mode: CompactionMode::default(),
             threshold_percent: default_compaction_threshold(),
             max_context_tokens: default_compaction_max_context_tokens(),
+            max_context_tokens_by_model: BTreeMap::new(),
+            idle_minutes: 0,
+            idle_min_tokens: default_compaction_idle_min_tokens(),
             instructions: None,
             protect_head: default_compaction_protect_head(),
             protect_tail_min: default_compaction_protect_tail_min(),
@@ -466,6 +504,23 @@ mod tests {
             ..CompactionConfig::default()
         };
         assert_eq!(uncapped.capped_window(1_000_000), 1_000_000);
+    }
+
+    #[test]
+    fn a_model_can_have_its_own_ceiling() {
+        let config: CompactionConfig = toml::from_str(
+            "max_context_tokens = 250000\n[max_context_tokens_by_model]\n\"glm-5.1\" = 300000\n",
+        )
+        .unwrap();
+        assert_eq!(config.for_model("glm-5.1").max_context_tokens, 300_000);
+        assert_eq!(config.for_model("other").max_context_tokens, 250_000);
+    }
+
+    #[test]
+    fn idle_compaction_is_off_by_default() {
+        let config: CompactionConfig = toml::from_str("").unwrap();
+        assert_eq!(config.idle_minutes, 0);
+        assert_eq!(config.idle_min_tokens, 200_000);
     }
 
     #[test]

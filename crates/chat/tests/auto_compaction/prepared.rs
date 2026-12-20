@@ -23,7 +23,7 @@ impl Fixture {
             .store(input_tokens, Ordering::SeqCst);
     }
 
-    fn hold_summaries(&self) {
+    pub(super) fn hold_summaries(&self) {
         self.behaviour
             .summaries
             .forget_permits(Semaphore::MAX_PERMITS);
@@ -38,7 +38,7 @@ impl Fixture {
         assert!(waited.await.is_ok(), "timed out waiting for {what}");
     }
 
-    async fn wait_for_summaries(&self, count: usize) {
+    pub(super) async fn wait_for_summaries(&self, count: usize) {
         self.wait_for("summaries", async || self.summaries().len() >= count)
             .await;
     }

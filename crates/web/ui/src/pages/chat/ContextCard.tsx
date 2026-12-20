@@ -6,6 +6,7 @@ import { KeyValue, type KeyValueItem } from "../../components/ui/KeyValue";
 import { Notice } from "../../components/ui/Notice";
 import { formatBytes, formatCompact, formatNumber, formatPercent } from "../../format";
 import { t, useTranslation } from "../../i18n";
+import { idKey, serverText } from "../../server-text";
 import { type ContextBreakdownData, ContextGrid } from "./ContextGrid";
 import { addThreadCard, Facts, Note, ThreadCard } from "./thread-card";
 
@@ -44,6 +45,13 @@ interface ExecutionData {
 	promptSymbol?: string;
 }
 
+/** How much of the model's window a conversation may fill before it compacts. */
+interface AutoCompactWindow {
+	model: string;
+	tokens: number;
+	source: "model" | "general" | "window";
+}
+
 interface TokenUsageData {
 	inputTokens?: number;
 	outputTokens?: number;
@@ -59,7 +67,7 @@ interface TokenUsageData {
 	contextWindow?: number;
 	contextWindowKnown?: boolean;
 	compactThreshold?: number;
-	compactCeiling?: number | null;
+	autoCompactWindow?: AutoCompactWindow | null;
 	/** Why automatic compaction is paused; null while it works. */
 	autoCompactionPaused?: string | null;
 }
@@ -336,12 +344,21 @@ function MemoryPart({ data }: PartProps): VNode {
 
 function compactAtLabel(usage: TokenUsageData): string {
 	const threshold = usage.compactThreshold || 0;
-	if (usage.compactCeiling && threshold >= usage.compactCeiling) {
-		return t("chat:context.compactAtCeiling", { threshold: formatCompact(threshold) });
-	}
+	const limit = usage.autoCompactWindow;
+	if (limit && limit.source !== "window" && threshold >= limit.tokens) return formatCompact(threshold);
 	const contextWindow = usage.contextWindow || 0;
 	const percent = formatPercent(contextWindow > 0 ? threshold / contextWindow : 0);
 	return t("chat:context.compactAtWindow", { threshold: formatCompact(threshold), percent });
+}
+
+function modelWindowLabel(usage: TokenUsageData): string {
+	if (usage.contextWindowKnown === false) return t("common:labels.contextUnknown");
+	return formatCompact(usage.contextWindow ?? 0);
+}
+
+export function compactWindowLabel(source: string, tokens: number): string {
+	const size = formatCompact(tokens);
+	return serverText(`chat:context.compactWindowFrom.${idKey(source)}`, size, { size });
 }
 
 function contextLeft(usage: TokenUsageData, nextInput: number): string {
@@ -380,6 +397,11 @@ function TokensPart({ data }: PartProps): VNode {
 					tokens(t("chat:ctx.currentTotal"), usage.currentTotal || currentInput + currentOutput),
 					tokens(t("chat:ctx.nextInput"), nextInput),
 					left && { label: t("chat:ctx.contextLeft"), value: left },
+					usage.contextWindow && { label: t("chat:context.modelWindow"), value: modelWindowLabel(usage) },
+					usage.autoCompactWindow && {
+						label: t("chat:context.compactWindow"),
+						value: compactWindowLabel(usage.autoCompactWindow.source, usage.autoCompactWindow.tokens),
+					},
 					usage.compactThreshold && { label: t("chat:context.compactAt"), value: compactAtLabel(usage) },
 					usage.autoCompactionPaused && {
 						label: t("chat:context.compactPausedLabel"),

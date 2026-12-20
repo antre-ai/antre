@@ -149,6 +149,7 @@ impl TurnCompaction {
             private_context: self.private_context,
             before_stored_message: before_turn,
             trigger,
+            unattended: false,
         };
         let compacted = match self.compactor.compact(order).await {
             Ok(compacted) => self

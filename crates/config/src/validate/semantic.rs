@@ -493,6 +493,18 @@ pub(super) fn check_semantic_warnings(config: &AntreConfig, diagnostics: &mut Ve
             ),
         });
     }
+    if compaction.idle_min_tokens < crate::schema::MIN_IDLE_COMPACTION_TOKENS {
+        diagnostics.push(Diagnostic {
+            severity: Severity::Warning,
+            category: "invalid-value",
+            path: "chat.compaction.idle_min_tokens".into(),
+            message: format!(
+                "chat.compaction.idle_min_tokens = {} is below {minimum}; {minimum} will be used",
+                compaction.idle_min_tokens,
+                minimum = crate::schema::MIN_IDLE_COMPACTION_TOKENS,
+            ),
+        });
+    }
     if compaction.protect_head > 32 {
         diagnostics.push(Diagnostic {
             severity: Severity::Warning,

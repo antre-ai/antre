@@ -2,6 +2,7 @@
 
 mod channel_security;
 mod context_report;
+mod idle_compaction;
 mod inject;
 mod lane_health;
 mod model_selection;
@@ -13,6 +14,8 @@ mod send_params;
 mod steering;
 pub(crate) mod sync_waiters;
 mod tool_policy;
+
+pub use idle_compaction::IdleSessions;
 
 use std::path::Path;
 
@@ -442,6 +445,7 @@ impl ChatService for LiveChatService {
                 private_context: tool_policy::allows_private_context(&params),
                 before_stored_message: false,
                 trigger: antre_common::hooks::CompactTrigger::Manual,
+                unattended: false,
             })
             .await
             .map_err(ServiceError::message)?;
@@ -614,7 +618,7 @@ impl ChatService for LiveChatService {
         // Context window of the session's current model, from the catalog.
         // `context_window_known = false` makes the meter say the size is
         // unknown instead of presenting a guess as fact.
-        let (context_window, context_window_known, max_output) = {
+        let (context_window, context_window_known, max_output, model_id) = {
             let reg = self.providers.read().await;
             let session_model = session_entry.as_ref().and_then(|e| e.model.as_deref());
             let provider = match session_model {
@@ -622,24 +626,39 @@ impl ChatService for LiveChatService {
                 None => reg.first(),
             };
             provider.map_or(
-                (antre_agents::model::UNKNOWN_CONTEXT_WINDOW, false, None),
+                (
+                    antre_agents::model::UNKNOWN_CONTEXT_WINDOW,
+                    false,
+                    None,
+                    None,
+                ),
                 |p| {
                     let limits = p.context_limits();
                     (
                         p.context_window(),
                         limits.window.is_some(),
                         limits.max_output,
+                        Some(p.id().to_string()),
                     )
                 },
             )
         };
         let persona =
             load_prompt_persona_for_agent(&resolve_prompt_agent_id(session_entry.as_ref()));
+        let compaction = &persona.config.chat.compaction;
+        let model_id = model_id.unwrap_or_default();
         let trigger = crate::auto_compact::CompactionTrigger::new(
             u64::from(context_window),
             max_output,
-            &persona.config.chat.compaction,
+            &crate::auto_compact::config_for_model(compaction, &model_id),
         );
+        let auto_compact_window = (!model_id.is_empty()).then(|| {
+            crate::auto_compact::AutoCompactWindow::new(
+                &model_id,
+                u64::from(context_window),
+                compaction,
+            )
+        });
 
         let breakdown = self
             .context_breakdown(
@@ -772,6 +791,7 @@ impl ChatService for LiveChatService {
                 "contextWindowKnown": context_window_known,
                 "compactThreshold": trigger.threshold,
                 "compactCeiling": trigger.ceiling,
+                "autoCompactWindow": auto_compact_window,
                 "autoCompactionPaused": self.compaction_health.paused(&session_key),
             },
             "breakdown": breakdown,

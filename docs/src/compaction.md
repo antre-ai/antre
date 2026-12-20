@@ -316,6 +316,8 @@ All compaction settings live under `[chat.compaction]` in `antre.toml`:
 mode = "structured"                 # "structured" | "recency_preserving" | "deterministic" | "llm_replace"
 threshold_percent = 0.95            # Auto-compact trigger AND tail-budget multiplier. See below.
 max_context_tokens = 400000         # Also compact at this many tokens, whatever the window (0 = no ceiling).
+idle_minutes = 0                    # Compact a large conversation unused for this long (0 = never).
+idle_min_tokens = 200000            # Size from which an idle conversation is compacted (at least 100000).
 protect_head = 3                    # Head messages kept verbatim (recency/structured).
 protect_tail_min = 20               # Minimum tail messages kept verbatim (recency/structured).
 tail_budget_ratio = 0.20            # Tail size as fraction of threshold_percent × context_window.
@@ -324,6 +326,9 @@ summary_model = "zai::glm-5-flash"  # Summary model when [auxiliary] compaction 
 max_summary_tokens = 16000          # Most a summary model may write per call (0 = provider default).
 instructions = "Keep decisions, file paths and failing test names"   # What summaries must keep.
 show_settings_hint = true           # Show "Change chat.compaction.mode in antre.toml…" footer.
+
+[chat.compaction.max_context_tokens_by_model]   # max_context_tokens of some models.
+"glm-5.1" = 300000
 ```
 
 ### Hiding the settings hint
@@ -386,6 +391,42 @@ and the ceiling changes nothing. Set it to `0` to compact only by window
 size. The ceiling also sizes the verbatim tail of `recency_preserving` and
 `structured` modes, so a compacted session fits under it.
 
+### A size per model
+
+Some models lose the thread well before their window is full. `/autocompact
+300k` sets `max_context_tokens` for the model of the conversation, and
+`/autocompact auto` returns to the general setting; without an argument the
+command shows what applies. It accepts `300000`, `300k` or `1.5m`, from 20,000
+to 10,000,000 tokens. A size above what the model can read leaves the window as
+the limit.
+
+The size applies to every conversation on that model, whatever its provider. It
+is stored in `antre.toml` under
+`[chat.compaction.max_context_tokens_by_model]`, by normalized model ID as in
+`[models.<id>]`. There, `0` removes the ceiling for the model. In channels the
+command is reserved for operators, because it changes the configuration.
+
+`/context` shows both sizes: **Model window** is what the model can read,
+**Auto-compaction window** is how much of it a conversation may fill, with where
+that comes from. Compaction starts at the lower of that window and
+`threshold_percent` of the model's input budget.
+
+### Idle conversations
+
+Providers forget a cached conversation after a while, so the first message after
+a long break pays for the whole context again. With `idle_minutes` set (also in
+**Settings › Memory**, under **Compaction**), a conversation nobody has used for
+that long is compacted when it holds `idle_min_tokens` or more. It is off by
+default, because the summary itself is a paid request.
+
+- A conversation with a run in progress is never compacted this way, nor one
+  that is archived, waiting for a quota reset, paused, or run by an external
+  agent. The summary is written before the session is taken, so a message sent
+  meanwhile starts at once and the conversation stays as it is.
+- Only conversations used since Antre started are considered: turning the
+  setting on does not summarize old ones. Each is looked at once per break.
+- Hooks see `trigger = "auto"`.
+
 ### What counts toward the trigger
 
 The size of the next request is the larger of:
@@ -404,7 +445,8 @@ provider-reported size as a floor under its estimate.
 
 Shared channel sessions compact like any other; their compaction skips the
 silent memory turn so room content never reaches owner memory. `/context`
-shows the trigger as "Automatic compaction at", and the chat shows
+shows the trigger as "Automatic compaction at" (see [A size per
+model](#a-size-per-model) for the windows next to it), and the chat shows
 "Compacting the conversation…" while it runs.
 
 ### Hooks

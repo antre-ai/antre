@@ -1062,7 +1062,10 @@ impl LiveChatService {
             let mut user_message_index = user_message_index;
             let mut run_compaction = None;
             if let Some(turn) = &turn_compaction {
-                let config = &persona.config.chat.compaction;
+                let config = &crate::auto_compact::config_for_model(
+                    &persona.config.chat.compaction,
+                    provider.id(),
+                );
                 let start = turn.before_turn(&*provider, &history, &text, config).await;
                 // What was stored sits between the user message and the reply.
                 user_message_index += start.stored;

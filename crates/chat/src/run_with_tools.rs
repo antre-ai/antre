@@ -42,6 +42,7 @@ use crate::{
         commit_terminal_and_finish_channel_stream, mark_unsupported_model,
         ordered_runner_event_callback,
     },
+    auto_compact::config_for_model,
     channels::{
         deliver_channel_error, deliver_channel_replies, dispatch_document_to_channels,
         document_payload_from_data_uri, document_payload_from_ref, generate_tts_audio,
@@ -1089,7 +1090,8 @@ pub(crate) async fn run_with_tools(
     // Only runs whose session can compact stop at the ceiling; the retry below compacts it.
     let context_ceiling = compaction
         .is_some_and(|compaction| !compaction.is_paused())
-        .then_some(persona.config.chat.compaction.max_context_tokens)
+        .then(|| config_for_model(&persona.config.chat.compaction, provider_ref.id()))
+        .map(|config| config.max_context_tokens)
         .filter(|ceiling| *ceiling > 0)
         .map(|ceiling| u32::try_from(ceiling).unwrap_or(u32::MAX));
     let first_agent_future = run_agent_loop_streaming_with_limits(

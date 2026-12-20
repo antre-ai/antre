@@ -25,6 +25,8 @@ use {
     tokio_stream::Stream,
 };
 
+#[path = "auto_compaction/control.rs"]
+mod control;
 #[path = "auto_compaction/hooks.rs"]
 mod hooks;
 #[path = "auto_compaction/memory.rs"]
@@ -349,6 +351,7 @@ struct Fixture {
     service: Arc<LiveChatService>,
     runtime: Arc<TestRuntime>,
     store: Arc<SessionStore>,
+    metadata: Arc<SqliteSessionMetadata>,
 }
 
 impl Fixture {
@@ -456,7 +459,7 @@ impl Fixture {
             Arc::new(RwLock::new(DisabledModelsStore::default())),
             runtime.clone(),
             Arc::clone(&store),
-            metadata,
+            Arc::clone(&metadata),
         )
         .with_config(antre_config::AntreConfig::default())
         .with_tools(Arc::new(RwLock::new(tools)));
@@ -473,6 +476,7 @@ impl Fixture {
             service,
             runtime,
             store,
+            metadata,
         }
     }
 

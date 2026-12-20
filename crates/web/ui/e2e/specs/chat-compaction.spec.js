@@ -6,9 +6,16 @@ const {
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
+const { mockRpcs } = require("../mock-rpc");
 
 async function chatEvent(page, payload) {
 	await expectRpcOk(page, "system-event", { event: "chat", payload: { sessionKey: "main", ...payload } });
+}
+
+async function openChat(page) {
+	await navigateAndWait(page, "/chats/main");
+	await waitForWsConnected(page);
+	await waitForChatSessionReady(page);
 }
 
 async function runSlash(page, command) {
@@ -19,20 +26,81 @@ async function runSlash(page, command) {
 }
 
 test.describe("Auto-compaction", () => {
-	test.beforeEach(async ({ page }) => {
-		await navigateAndWait(page, "/chats/main");
-		await waitForWsConnected(page);
-		await waitForChatSessionReady(page);
-	});
+	test.beforeEach(({ page }) => openChat(page));
 
-	test("/context shows when the session compacts", async ({ page }) => {
+	test("/context tells the model's window from the auto-compaction window", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const live = await expectRpcOk(page, "chat.context", {});
 		expect(live.payload.tokenUsage.compactThreshold).toBeGreaterThan(0);
 		expect(live.payload.tokenUsage.compactCeiling).toBe(400_000);
 
+		const { contextWindow: _window, ...usage } = live.payload.tokenUsage;
+		await mockRpcs(page, {
+			"chat.context": {
+				...live.payload,
+				tokenUsage: {
+					...usage,
+					contextWindow: 1_000_000,
+					contextWindowKnown: true,
+					compactThreshold: 300_000,
+					autoCompactWindow: { model: "glm-5.1", tokens: 300_000, source: "model" },
+				},
+			},
+		});
+		await openChat(page);
 		await runSlash(page, "/context");
-		await expect(page.getByTestId("context-card").getByText("Automatic compaction at", { exact: true })).toBeVisible();
+		const card = page.getByTestId("context-card");
+		const row = (label, value) =>
+			expect(card.getByText(label, { exact: true }).locator("xpath=following-sibling::*[1]")).toHaveText(value);
+		await row("Model window", "1M");
+		await row("Auto-compaction window", "300K (set for this model)");
+		await row("Automatic compaction at", "300K");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("/autocompact says what it saved, or why it did not", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const answer = {
+			outcome: "set",
+			model: "glm-5.1",
+			requested: 300_000,
+			window: 300_000,
+			source: "model",
+			contextWindow: 1_000_000,
+			contextWindowKnown: true,
+			threshold: 300_000,
+			message: "from the server",
+		};
+		const rpc = await mockRpcs(page, {
+			"chat.auto_compact": ({ command }) =>
+				command === "auto"
+					? { ...answer, outcome: "reset", requested: null, window: 400_000, source: "general", threshold: 400_000 }
+					: { ...answer, requested: command === "2m" ? 2_000_000 : 300_000 },
+		});
+		await openChat(page);
+		await runSlash(page, "/autocompact 300k");
+		await expect(page.getByText("Saved for glm-5.1.", { exact: false })).toBeVisible();
+		await expect(page.getByText("Auto-compaction window: 300K (set for this model)", { exact: false })).toBeVisible();
+		expect(rpc.params("chat.auto_compact")).toEqual([{ sessionKey: "main", command: "300k" }]);
+
+		await runSlash(page, "/autocompact 2m");
+		await expect(page.getByText("2M is more than this model can read", { exact: false })).toBeVisible();
+		await runSlash(page, "/autocompact auto");
+		await expect(page.getByText("glm-5.1 follows the general setting again.", { exact: false })).toBeVisible();
+		await expect(page.getByText("400K (general setting)", { exact: false })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("/autocompact refuses what is not a size", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await runSlash(page, "/autocompact 5k");
+		await expect(
+			page.getByText("The size must be between 20,000 and 10,000,000 tokens.", { exact: true }),
+		).toBeVisible();
+		await runSlash(page, "/autocompact off");
+		await expect(
+			page.getByText("Use /autocompact auto, or a size such as /autocompact 500k.", { exact: true }),
+		).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -204,7 +272,7 @@ test.describe("Auto-compaction", () => {
 });
 
 test.describe("Settings > Memory > Compaction", () => {
-	test("saves the compaction model, instructions and ceiling", async ({ page }) => {
+	test("saves the compaction model, instructions, ceiling and idle delay", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/memory");
 		const card = page.getByTestId("compaction-settings");
@@ -214,14 +282,25 @@ test.describe("Settings > Memory > Compaction", () => {
 
 		await instructions.fill("Keep decisions and file paths");
 		await card.getByLabel("Compact from (tokens)").fill("300000");
+		const idle = card.getByLabel("Compact an unused conversation after (minutes)");
+		await expect(idle).toHaveValue("0");
+		await idle.fill("-1");
+		await card.getByRole("button", { name: "Save the compaction settings" }).click();
+		await expect(card.getByText("Enter a whole number of minutes, 0 or more.", { exact: true })).toBeVisible();
+		await idle.fill("60");
 		await card.getByRole("button", { name: "Save the compaction settings" }).click();
 		await expect(card.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 
 		const saved = await expectRpcOk(page, "memory.compaction.get", {});
 		expect(saved.payload.instructions).toBe("Keep decisions and file paths");
 		expect(saved.payload.maxContextTokens).toBe(300_000);
+		expect(saved.payload.idleMinutes).toBe(60);
 
-		await expectRpcOk(page, "memory.compaction.update", { instructions: "", maxContextTokens: 400_000 });
+		await expectRpcOk(page, "memory.compaction.update", {
+			instructions: "",
+			maxContextTokens: 400_000,
+			idleMinutes: 0,
+		});
 		expect(pageErrors).toEqual([]);
 	});
 });

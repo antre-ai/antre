@@ -91,7 +91,7 @@ model is called for it.
 |-------|------|-------------|
 | `session_id` | string | Session identifier |
 | `message_count` | number | Messages the model sees before the compaction |
-| `trigger` | string | `manual` (`/compact`), `auto` (the next request would cross the limit) or `reactive` (a request was too long while the agent worked) |
+| `trigger` | string | `manual` (`/compact`), `auto` (the next request would cross the limit, or the conversation was [idle](compaction.md#idle-conversations)) or `reactive` (a request was too long while the agent worked) |
 | `custom_instructions` | string | What was typed after `/compact`, else empty |
 
 - **Refuse** with exit code 2 and the reason on stderr, or with

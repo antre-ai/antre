@@ -319,6 +319,15 @@ pub(in crate::channel_events) async fn handle_context(
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
 
+    let auto_compact_window = tokens
+        .pointer("/autoCompactWindow/tokens")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(context_window);
+    let compact_from = tokens
+        .get("compactThreshold")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(auto_compact_window);
+
     // Sandbox section
     let sandbox = res.get("sandbox").cloned().unwrap_or_default();
     let sandbox_enabled = sandbox
@@ -352,7 +361,7 @@ pub(in crate::channel_events) async fn handle_context(
     };
 
     Ok(format!(
-        "**Session:** `{session_key}`\n**Messages:** {msg_count}\n**Provider:** {provider}\n**Model:** `{model}`\n{sandbox_line}\n{skills_line}\n**Tokens:** ~{total}/{context_window}"
+        "**Session:** `{session_key}`\n**Messages:** {msg_count}\n**Provider:** {provider}\n**Model:** `{model}`\n{sandbox_line}\n{skills_line}\n**Tokens:** ~{total}\n**Model window:** {context_window} tokens\n**Auto-compaction window:** {auto_compact_window} tokens (compacts from {compact_from})"
     ))
 }
 
