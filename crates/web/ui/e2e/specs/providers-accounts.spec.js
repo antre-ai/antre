@@ -344,22 +344,29 @@ test.describe("Provider accounts", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("in French, on a phone, the form of a new account comes into view and takes the focus", async ({ page }) => {
-		const pageErrors = watchPageErrors(page);
-		await page.setViewportSize({ width: 390, height: 844 });
-		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
-		await openAccounts(page);
-		await page.getByRole("button", { name: "Kimi Code", exact: true }).click();
-		const section = page.getByTestId("provider-accounts");
-		await section.getByRole("button", { name: "Ajouter un compte", exact: true }).click();
-		const form = section.getByRole("form", { name: "Ajouter un compte", exact: true });
-		await expect(form).toBeFocused();
-		await expect(form).toBeInViewport({ ratio: 1 });
-		await form.getByRole("button", { name: "Annuler", exact: true }).click();
-		await expect(form).toHaveCount(0);
-		await expect(page.locator("body")).not.toBeFocused();
-		expect(pageErrors).toEqual([]);
-	});
+	for (const finger of [true, false]) {
+		test.describe(finger ? "on a phone" : "in a narrow window", () => {
+			test.use({ viewport: { width: 390, height: 844 }, hasTouch: finger, isMobile: finger });
+
+			test("in French, the form of a new account comes into view and takes the focus", async ({ page }) => {
+				const pageErrors = watchPageErrors(page);
+				await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+				await openAccounts(page);
+				await page.getByRole("button", { name: "Kimi Code", exact: true }).click();
+				const section = page.getByTestId("provider-accounts");
+				const add = section.getByRole("button", { name: "Ajouter un compte", exact: true });
+				await (finger ? add.tap() : add.click());
+				const form = section.getByRole("form", { name: "Ajouter un compte", exact: true });
+				// A field would raise the keyboard of the phone over the form.
+				await expect(finger ? form : form.getByRole("textbox").first()).toBeFocused();
+				await expect(form).toBeInViewport({ ratio: 1 });
+				await form.getByRole("button", { name: "Annuler", exact: true }).click();
+				await expect(form).toHaveCount(0);
+				await expect(page.locator("body")).not.toBeFocused();
+				expect(pageErrors).toEqual([]);
+			});
+		});
+	}
 
 	test("a change refused in a row is explained in this row", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);

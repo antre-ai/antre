@@ -9,7 +9,7 @@ import { ExternalLink } from "../../components/ui/ExternalLink";
 import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage, Notice } from "../../components/ui/Notice";
-import { isTouch } from "../../components/ui/viewport";
+import { raisesScreenKeyboard } from "../../components/ui/viewport";
 import { t } from "../../i18n";
 import { LoginCode } from "../../providers/LoginCode";
 import {
@@ -23,14 +23,14 @@ import {
 
 /**
  * For a form that opens in a row of a list: brings the whole row into view, as it may be far from the
- * button that opened it, and puts the cursor in its first field. On touch, where that would bring the
- * keyboard, the form itself takes the focus (`tabIndex={-1}` and a name). With `data-opened` on the form, the page
+ * button that opened it, and puts the cursor in its first field. Where that would raise the
+ * keyboard of the screen, the form itself takes the focus (`tabIndex={-1}` and a name). With `data-opened` on the form, the page
  * gives the focus back to the button.
  */
 function useFormFocus(): RefObject<HTMLFormElement | null> {
 	const form = useRef<HTMLFormElement>(null);
 	useLayoutEffect(() => {
-		(isTouch() ? form.current : form.current?.querySelector("input"))?.focus({ preventScroll: true });
+		(raisesScreenKeyboard() ? form.current : form.current?.querySelector("input"))?.focus({ preventScroll: true });
 		form.current?.closest("li")?.scrollIntoView({ block: "nearest" });
 	}, []);
 	return form;
