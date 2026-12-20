@@ -856,6 +856,9 @@ export function handleChatEvent(p: ChatPayload): void {
 			p.state === "error" ||
 			p.state === "aborted" ||
 			p.state === "notice" ||
+			p.state === "provider_failover" ||
+			p.state === "quota_wait" ||
+			p.state === "quota_wait_cancelled" ||
 			p.state === "session_cleared" ||
 			p.state === "queue_cleared" ||
 			p.state === "queue_item_removed" ||

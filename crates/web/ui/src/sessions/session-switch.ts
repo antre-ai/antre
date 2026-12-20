@@ -24,6 +24,7 @@ import {
 import {
 	getSessionRunStateRevision,
 	insertSessionInOrder,
+	quotaWaitChangeCount,
 	Session,
 	sessionClearCount,
 	sessionRunEndCount,
@@ -211,10 +212,7 @@ function applyReplyingStateFromSwitchPayload(key: string, payload: SwitchPayload
 	const replying = payload.replying === true;
 	// Lazy-load setSessionReplying from parent to avoid circular imports
 	const session = sessionStore.getByKey(key);
-	if (session) {
-		session.replying.value = replying;
-		if ("quotaWait" in payload) session.quotaWait.value = payload.quotaWait ?? null;
-	}
+	if (session) session.replying.value = replying;
 	const entry = (S.sessions as SessionMeta[]).find((s) => s.key === key);
 	if (entry) entry._replying = replying;
 
@@ -295,6 +293,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 	const runStateRevisionAtRequest = getSessionRunStateRevision(key);
 	const runEndCountAtRequest = sessionRunEndCount(key);
 	const clearCountAtRequest = sessionClearCount(key);
+	const waitChangesAtRequest = quotaWaitChangeCount(key);
 	if (hasCache) {
 		renderHistory(key, cachedHistory!, searchContext || null, null, cachedHistoryCount, false);
 	} else {
@@ -378,6 +377,10 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 			setSessionQuestions(key, switchPayload.pendingQuestions);
 			if (stillActive) {
 				restoreSessionState(entry, projectId);
+				const waiting = sessionStore.getByKey(key);
+				if (waiting && switchPayload.quotaWait !== undefined && quotaWaitChangeCount(key) === waitChangesAtRequest) {
+					waiting.quotaWait.value = switchPayload.quotaWait;
+				}
 				const keepsRunState = runStateChanged();
 				if (!keepsRunState) {
 					applyReplyingStateFromSwitchPayload(key, switchPayload);

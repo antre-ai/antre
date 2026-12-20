@@ -401,6 +401,17 @@ export function sessionRunEndCount(key: string): number {
 	return runEndCounts.get(key) || 0;
 }
 
+/** How many times the page was told that the wait of each session for a quota started or ended. */
+const quotaWaitChanges = new Map<string, number>();
+
+export function noteQuotaWaitChanged(key: string): void {
+	quotaWaitChanges.set(key, quotaWaitChangeCount(key) + 1);
+}
+
+export function quotaWaitChangeCount(key: string): number {
+	return quotaWaitChanges.get(key) || 0;
+}
+
 export function getSessionRunStateRevision(key: string): number {
 	return runStateRevisions.get(key) || 0;
 }

@@ -269,6 +269,40 @@ test.describe("Chat transcript components", () => {
 			expect(pageErrors).toEqual([]);
 		});
 
+		const refusal = {
+			state: "provider_failover",
+			runId: "run-refused",
+			provider: "kimi-code",
+			model: "kimi-code::kimi-k3",
+			reason: "rate_limited",
+			attempt: 1,
+			total: 2,
+			next: { provider: "zai-code", model: "zai-code::glm-5.3" },
+		};
+		const waitUntil = (minutes) => {
+			const at = Date.now() + minutes * 60_000;
+			return { state: "quota_wait", provider: "kimi-code", resetsAt: at, nextAttemptAt: at, reasons: [] };
+		};
+
+		test("keeps what the server told meanwhile of a run", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			const held = await holdHistory(page);
+			await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
+			await held.wasAsked;
+			await chatEvent(page, refusal);
+			await chatEvent(page, { state: "error", runId: "run-refused", error: { type: "auth", title: "Key refused" } });
+			await chatEvent(page, waitUntil(40));
+			await expect(page.getByTestId("quota-wait-status")).toBeVisible();
+			held.answer(SAVED);
+			await refreshed(page);
+			await expect(page.locator("#messages").getByText("an old answer", { exact: true })).toBeVisible();
+			await expect(page.getByTestId("provider-failover")).toBeVisible();
+			await expect(page.getByTestId("thread-error")).toContainText("Key refused");
+			await expect(page.getByTestId("quota-wait-status")).toContainText("kimi-code quota used up");
+			await chatEvent(page, { state: "quota_wait_cancelled" });
+			expect(pageErrors).toEqual([]);
+		});
+
 		test("keeps the reply that grows meanwhile, without a hole", async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
 			const held = await holdHistory(page);
@@ -384,6 +418,40 @@ test.describe("Chat transcript components", () => {
 			await refreshed(page);
 			await expect.poll(() => thread(page)).toEqual(["All done."]);
 			await expect(page.getByTestId("working-status")).toHaveCount(0);
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("a wait that starts or ends before the session answers is what the page shows", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			const status = page.getByTestId("quota-wait-status");
+			await returnToMain(page);
+			await chatEvent(page, waitUntil(40));
+			await answerSwitch(page, { replying: false, quotaWait: null });
+			await refreshed(page);
+			await expect(status).toContainText("kimi-code quota used up");
+
+			await chatEvent(page, { state: "quota_wait_cancelled" });
+			await returnToMain(page);
+			await chatEvent(page, { state: "quota_wait_cancelled" });
+			await answerSwitch(page, { replying: false, quotaWait: waitUntil(40) });
+			await refreshed(page);
+			await expect(status).toHaveCount(0);
+			expect(pageErrors).toEqual([]);
+		});
+
+		test("a session that opens for the first time keeps what the server tells meanwhile", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await page.evaluate(() => window.__antre_modules.sessions.clearSessionHistoryCache("main"));
+			await holdSwitch(page);
+			await page.evaluate(() => window.__antre_modules.sessions.switchSession("main"));
+			await chatEvent(page, refusal);
+			await chatEvent(page, waitUntil(40));
+			await answerSwitch(page, { replying: false, historyCacheHit: false, quotaWait: null });
+			await refreshed(page);
+			await expect(page.getByTestId("provider-failover")).toBeVisible();
+			await chatEvent(page, { state: "aborted", runId: "run-refused" });
+			await expect(page.getByTestId("quota-wait-status")).toContainText("kimi-code quota used up");
+			await chatEvent(page, { state: "quota_wait_cancelled" });
 			expect(pageErrors).toEqual([]);
 		});
 

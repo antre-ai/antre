@@ -11,6 +11,7 @@ import * as S from "./state";
 import { clearSessionHistory } from "./stores/session-history-cache";
 import {
 	markSessionRunStateChanged,
+	noteQuotaWaitChanged,
 	noteSessionCleared,
 	noteSessionRunEnded,
 	type SendError,
@@ -392,7 +393,7 @@ export function setSessionReplying(key: string, replying: boolean): void {
 	if (session) {
 		session.replying.value = replying;
 		// A run that replies again is past its quota wait.
-		if (replying) session.quotaWait.value = null;
+		if (replying) setSessionQuotaWait(key, null);
 	}
 	// Dual-write: update plain S.sessions object
 	const entry = (S.sessions as SessionMeta[]).find((s) => s.key === key);
@@ -401,6 +402,7 @@ export function setSessionReplying(key: string, replying: boolean): void {
 
 /** Mark a session's run as parked until a provider quota resets, or clear it. */
 export function setSessionQuotaWait(key: string, wait: QuotaWaitInfo | null): void {
+	noteQuotaWaitChanged(key);
 	const session = sessionStore.getByKey(key);
 	if (session) session.quotaWait.value = wait;
 }

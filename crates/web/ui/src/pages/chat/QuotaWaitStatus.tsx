@@ -11,6 +11,7 @@ import { Icon } from "../../components/ui/Icon";
 import { sendRpc } from "../../helpers";
 import { useTranslation } from "../../i18n";
 import { withReason } from "../../refusal";
+import { setSessionQuotaWait } from "../../sessions";
 import { sessionStore } from "../../stores/session-store";
 import { quotaWaitStatusText } from "./quota-wait";
 
@@ -43,7 +44,7 @@ export function QuotaWaitStatus(): VNode | null {
 				return;
 			}
 			// Nothing was waiting any more (the run resumed meanwhile): drop the stale state.
-			if (!res.payload?.cancelled) parked.quotaWait.value = null;
+			if (!res.payload?.cancelled) setSessionQuotaWait(parked.key, null);
 		});
 	}
 
