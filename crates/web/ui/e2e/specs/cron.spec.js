@@ -313,7 +313,6 @@ test.describe("Cron jobs page", () => {
 		await expect(page.locator('[data-field="name"]')).toHaveValue("");
 		await expect(page.locator('[data-field="schedKind"]')).toHaveValue("cron");
 		await expect(page.locator('[data-field="payloadKind"]')).toHaveValue("systemEvent");
-		await expect(page.locator('[data-field="target"]')).toHaveValue("main");
 		await expect(page.locator('[data-field="message"]')).toHaveValue("");
 
 		// Clean up
@@ -349,7 +348,7 @@ test.describe("Cron jobs page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("run-once date persists when session target changes", async ({ page }) => {
+	test("run-once date persists when payload type changes", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/crons");
 
@@ -360,8 +359,8 @@ test.describe("Cron jobs page", () => {
 		await page.locator('[data-field="at"]').fill("2026-12-25T12:00");
 		await expect(page.locator('[data-field="at"]')).toHaveValue("2026-12-25T12:00");
 
-		// Change another field — session target
-		await page.locator('[data-field="target"]').selectOption("isolated");
+		// Change another field
+		await page.locator('[data-field="payloadKind"]').selectOption("agentTurn");
 
 		// Date must survive the re-render
 		await expect(page.locator('[data-field="at"]')).toHaveValue("2026-12-25T12:00");
@@ -688,8 +687,6 @@ test.describe("Cron jobs page", () => {
 		const form = page.getByRole("dialog", { name: "Edit the job", exact: true });
 		const save = form.getByRole("button", { name: "Save the job", exact: true });
 		await chooseRowAction(page, "Digest", "Edit");
-		const target = form.getByRole("combobox", { name: "Session", exact: true });
-		await expect(target.locator("option:checked")).toHaveText("Session “news”");
 		await form.getByRole("textbox", { name: "Name", exact: true }).fill("Morning digest");
 		await save.click();
 		await expect(form).toHaveCount(0);
@@ -705,7 +702,6 @@ test.describe("Cron jobs page", () => {
 		await chooseRowAction(page, "Digest", "Edit");
 		const kind = form.getByRole("combobox", { name: "What the job does", exact: true });
 		await kind.selectOption("systemEvent");
-		await expect(target.locator("option:checked")).toHaveText("Main session");
 		await kind.selectOption("agentTurn");
 		await form.getByRole("spinbutton", { name: "Interval in seconds", exact: true }).fill("7200");
 		await save.click();
