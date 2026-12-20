@@ -650,6 +650,54 @@ test.describe("Skills page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a search in a repository that is refused again keeps its notice and the keyboard", async ({ page }) => {
+		const source = "test-org/skills";
+		await page.route("**/api/skills", (route) =>
+			route.fulfill({ json: { skills: [], repos: [{ source, skill_count: 1, enabled_count: 0 }] } }),
+		);
+		let held = null;
+		const isHeld = () => expect.poll(() => held !== null).toBe(true);
+		const answer = async () => {
+			await isHeld();
+			held();
+			held = null;
+		};
+		let refused = true;
+		await page.route("**/api/skills/search?*", async (route) => {
+			if (!new URL(route.request().url()).searchParams.get("q")) return route.fulfill({ json: { skills: [] } });
+			await new Promise((resolve) => {
+				held = resolve;
+			});
+			return refused
+				? route.fulfill({ status: 500, json: { error: "the index is locked" } })
+				: route.fulfill({ json: { skills: [{ name: "csv", enabled: false }] } });
+		});
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/skills");
+		await page.getByRole("tab", { name: /Repositories/ }).click();
+		await page.getByRole("button", { name: source, exact: true }).click();
+		await page.getByRole("searchbox", { name: `Search skills in ${source}…`, exact: true }).fill("csv");
+		await answer();
+		const failure = page.getByRole("alert").filter({ hasText: "the index is locked" });
+		const retry = failure.getByRole("button", { name: "Retry", exact: true });
+
+		for (const again of [true, false]) {
+			refused = again;
+			await retry.press("Enter");
+			await isHeld();
+			await expect(retry).toHaveAttribute("aria-busy", "true");
+			await expect(retry).toBeFocused();
+			await answer();
+			if (again) {
+				await expect(retry).not.toHaveAttribute("aria-busy", "true");
+				await expect(retry).toBeFocused();
+			}
+		}
+		await expect(failure).toHaveCount(0);
+		await expect(skillRow(page, "csv")).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a skill that is off is enabled from its row", async ({ page }) => {
 		let enabled = false;
 		await page.route("**/api/skills", (route) =>

@@ -133,7 +133,7 @@ interface SkillsOfRepoProps {
 	skills: SkillSummary[] | null;
 	/** Why they could not be read. */
 	failure: string | null;
-	onRetry: () => void;
+	onRetry: () => Promise<unknown>;
 	onEnabled: (name: string, enabled: boolean) => void;
 }
 
@@ -143,6 +143,7 @@ function SkillsOfRepo({ repo, skills, failure, onRetry, onEnabled }: SkillsOfRep
 	const found = useSignal<SkillSummary[] | null>(null);
 	/** Why the search was refused. */
 	const searchFailure = useSignal<string | null>(null);
+	const retrying = useSignal(false);
 	const detail = useSignal<SkillDetail | null>(null);
 	/** The skill asked for last: a search drops it. */
 	const wanted = useRef<string | null>(null);
@@ -163,6 +164,25 @@ function SkillsOfRepo({ repo, skills, failure, onRetry, onEnabled }: SkillsOfRep
 		if (opened) panel.current?.focus();
 	}, [opened]);
 
+	async function find(words: string): Promise<void> {
+		try {
+			const result = await searchSkills(source, words);
+			if (query.value.trim() !== words) return;
+			found.value = result;
+			searchFailure.value = null;
+		} catch (cause) {
+			console.error("The skills could not be searched", cause);
+			if (query.value.trim() === words) searchFailure.value = reasonOf(cause);
+		}
+	}
+
+	async function retry(): Promise<void> {
+		const words = query.value.trim();
+		retrying.value = true;
+		await (words ? find(words) : onRetry());
+		retrying.value = false;
+	}
+
 	function search(value: string): void {
 		const words = value.trim();
 		query.value = value;
@@ -172,17 +192,7 @@ function SkillsOfRepo({ repo, skills, failure, onRetry, onEnabled }: SkillsOfRep
 		searchFailure.value = null;
 		if (timer.current) clearTimeout(timer.current);
 		if (!words) return;
-		timer.current = setTimeout(() => {
-			searchSkills(source, words).then(
-				(result) => {
-					if (query.value.trim() === words) found.value = result;
-				},
-				(cause: unknown) => {
-					console.error("The skills could not be searched", cause);
-					if (query.value.trim() === words) searchFailure.value = reasonOf(cause);
-				},
-			);
-		}, SEARCH_DELAY_MS);
+		timer.current = setTimeout(() => void find(words), SEARCH_DELAY_MS);
 	}
 
 	function markEnabled(name: string, enabled: boolean): void {
@@ -225,7 +235,7 @@ function SkillsOfRepo({ repo, skills, failure, onRetry, onEnabled }: SkillsOfRep
 			) : null}
 			<div hidden={!!detail.value}>
 				{unreadable ? (
-					<RetryNotice title={t("skills:repoUnreadable")} onRetry={() => (searched ? search(query.value) : onRetry())}>
+					<RetryNotice title={t("skills:repoUnreadable")} retrying={retrying.value} onRetry={retry}>
 						{unreadable}
 					</RetryNotice>
 				) : shown === null ? (
@@ -278,9 +288,9 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 	const toEnable = skills.value?.filter((skill) => !skill.enabled).length ?? total - enabledCount;
 
 	async function readSkills(): Promise<SkillSummary[] | null> {
-		unreadable.value = null;
 		try {
 			skills.value = await searchSkills(source, "");
+			unreadable.value = null;
 		} catch (cause) {
 			console.error("The skills of a repository could not be read", cause);
 			unreadable.value = reasonOf(cause);
@@ -291,7 +301,9 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 
 	function toggle(): void {
 		expanded.value = !expanded.value;
-		if (expanded.value && !skills.value?.length) void readSkills();
+		if (!expanded.value || skills.value?.length) return;
+		unreadable.value = null;
+		void readSkills();
 	}
 
 	async function askToEnableAll(): Promise<void> {
@@ -457,7 +469,7 @@ export function RepoRow({ repo }: { repo: RepoSummary }): VNode {
 						repo={repo}
 						skills={skills.value}
 						failure={unreadable.value}
-						onRetry={() => void readSkills()}
+						onRetry={readSkills}
 						onEnabled={(changed, enabled) => {
 							skills.value =
 								skills.value?.map((skill) => (skill.name === changed ? { ...skill, enabled } : skill)) ?? null;
