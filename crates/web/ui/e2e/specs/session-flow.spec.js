@@ -99,6 +99,8 @@ test.describe("Chapters, next step and session proposals", () => {
 		await expect(implementation).toHaveCount(1);
 		await expect(messages.getByText("mark_chapter")).toHaveCount(0);
 
+		// A session opens at its end, one frame after it is drawn: before that, it would leave the top again.
+		await expect(messages.getByText("the fix", { exact: true })).toBeInViewport();
 		await messages.evaluate((el) => {
 			el.scrollTop = 0;
 		});
