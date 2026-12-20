@@ -66,7 +66,7 @@ override.
 | `antre config get [path]` | Print a setting by dotted path (`server.port`), or the whole effective config |
 | `antre config set <path> <value>` | Set one setting, keeping comments. The value is read as TOML (`8080`, `true`, `["a"]`); anything else is stored as a string. The change is refused if it makes the config invalid |
 | `antre config edit` | Open the file in `$VISUAL` or `$EDITOR`, then validate it |
-| `antre config migrate [--dry-run]` | Bring the file up to the current `config_version` |
+| `antre config migrate [--dry-run]` | Bring the file up to the current `config_version` and list each change. `--dry-run` lists the changes and writes nothing, not even the backup |
 | `antre config compact` | Strip values equal to the built-in defaults |
 
 ## Applying Changes
@@ -105,6 +105,11 @@ Antre runs the steps the file is missing, in order:
    permissions as the original.
 2. It edits the file in place, keeping your comments and layout.
 3. It logs each change.
+
+`antre config migrate` runs the same steps and prints each change. To see them
+before anything is written, run `antre config migrate --dry-run` first: it
+prints the same list and leaves the file and its folder untouched. Every other
+`antre` command migrates the file as it starts, `antre config check` included.
 
 A file without `config_version` predates versioning and counts as version 0.
 A file with a higher version than the running build knows (written by a newer
