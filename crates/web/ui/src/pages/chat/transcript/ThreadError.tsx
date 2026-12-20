@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { Button } from "../../../components/ui/Button";
+import { RetryNotice } from "../../../components/ui/Failures";
 import { Notice } from "../../../components/ui/Notice";
 import { formatDuration } from "../../../format";
 import { useTranslation } from "../../../i18n";
+import { withReason } from "../../../refusal";
+import { olderHistoryFailures, retryOlderHistory } from "../../../sessions/session-history";
 import * as S from "../../../state";
 import { providerWithAccount } from "../../../stores/account-store";
 import { sendChat } from "../chat-send";
@@ -79,6 +82,22 @@ export function ThreadError({ item }: { item: ErrorItem }) {
 				</>
 			) : null}
 		</Notice>
+	);
+}
+
+/** At the top of the thread, where the older messages would be. */
+export function OlderMessagesFailure({ sessionKey }: { sessionKey: string }) {
+	const { t } = useTranslation("chat");
+	const failure = olderHistoryFailures.value.get(sessionKey);
+	if (!failure) return null;
+	return (
+		<RetryNotice
+			compact
+			retrying={failure.retrying}
+			onRetry={() => void keepFocusAfter(() => retryOlderHistory(sessionKey))}
+		>
+			{withReason(t("session.olderFailed"), failure.cause)}
+		</RetryNotice>
 	);
 }
 

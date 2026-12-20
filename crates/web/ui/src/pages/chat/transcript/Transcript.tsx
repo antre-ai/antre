@@ -24,7 +24,7 @@ import { isQuestionItem, QuestionAnswerEntry } from "./QuestionAnswerEntry";
 import { RunStatus } from "./RunStatus";
 import { SubAgentCard } from "./SubAgentCard";
 import { getItem, transcriptItems } from "./store";
-import { ThreadError } from "./ThreadError";
+import { OlderMessagesFailure, ThreadError } from "./ThreadError";
 import { followNewContent, followThreadSize, noteEndBeforeRender } from "./thread-scroll";
 import { ChapterToc, currentWrapUp, FlowItem, isFlowItem, NextStepBox } from "./tools/session-flow";
 import { ToolCallCard, ToolGroup } from "./tools/ToolCallCard";
@@ -119,6 +119,7 @@ export function Transcript() {
 	return (
 		<>
 			<ChapterToc />
+			<OlderMessagesFailure sessionKey={sessionKey} />
 			{groupToolRuns(items).map((entry) => {
 				const node = Array.isArray(entry) ? (
 					<ToolGroup key={`group-${entry[0].id}`} items={entry} sessionKey={sessionKey} />

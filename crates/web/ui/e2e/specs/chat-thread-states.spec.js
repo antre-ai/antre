@@ -249,6 +249,9 @@ test.describe("States of the thread", () => {
 		const distanceToEnd = (page) =>
 			page.locator("#messages").evaluate((box) => Math.round(box.scrollHeight - box.scrollTop - box.clientHeight));
 
+		const twoFrames = (page) =>
+			page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
 		for (const seenBefore of [false, true]) {
 			test(`a search result stays in view, ${seenBefore ? "in a session seen before" : "at the first visit"}`, async ({
 				page,
@@ -270,6 +273,55 @@ test.describe("States of the thread", () => {
 			});
 		}
 
+		test("older messages that do not come are asked for again only by the reader", async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			let asked = 0;
+			let isDown = true;
+			await page.route(/\/api\/sessions\/main\/history.*[?&]cursor=/, async (route) => {
+				asked += 1;
+				if (isDown) await route.fulfill({ status: 503, json: { error: "restarting" } });
+				else await route.fallback();
+			});
+			await switchTo(page, "session:elsewhere");
+			await switchTo(page, "main");
+			const thread = page.locator("#messages");
+			const goToTop = () =>
+				thread.evaluate((box) => {
+					box.scrollTop = 0;
+				});
+			await expect(thread.locator(".msg")).toHaveCount(PAGE);
+			await expect.poll(() => distanceToEnd(page)).toBeLessThan(2);
+			// The thread goes to its end once more in the frame that follows the load.
+			await twoFrames(page);
+			await goToTop();
+			const failure = thread.getByRole("alert");
+			await expect(failure).toContainText("Could not load the older messages: restarting");
+			await expect(failure).toBeInViewport();
+			// Scrolling again asks for nothing, and what is there stays.
+			await thread.evaluate((box) => {
+				box.scrollTop = 400;
+			});
+			await goToTop();
+			await twoFrames(page);
+			expect(asked).toBe(1);
+			await expect(thread.locator(".msg")).toHaveCount(PAGE);
+
+			const retry = failure.getByRole("button", { name: "Retry", exact: true });
+			await retry.press("Enter");
+			await expect.poll(() => asked).toBe(2);
+			await expect(retry).toBeEnabled();
+			await expect(retry).toBeFocused();
+			isDown = false;
+			await retry.press("Enter");
+			await expect(thread.locator(".msg")).toHaveCount(2 * PAGE);
+			await expect(failure).toHaveCount(0);
+			await expect(page.locator("#chatInput")).toBeFocused();
+			expect(asked).toBe(3);
+			// The reader stays at the message that was on screen.
+			await expect(thread.locator('[data-history-index="30"]')).toBeInViewport();
+			expect(pageErrors).toEqual([]);
+		});
+
 		test("loading older messages does not say that there are new ones", async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
 			await switchTo(page, "session:elsewhere");
@@ -278,7 +330,7 @@ test.describe("States of the thread", () => {
 			await expect(rows).toHaveCount(PAGE);
 			await expect.poll(() => distanceToEnd(page)).toBeLessThan(2);
 			// The thread goes to its end once more in the frame that follows the load.
-			await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+			await twoFrames(page);
 			await page.evaluate(() => {
 				window.__newMessagesSeen = 0;
 				new MutationObserver(() => {

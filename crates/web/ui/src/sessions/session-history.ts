@@ -1,7 +1,6 @@
 // ── Session history: loading, caching, pagination ─────────────────
 
-import { chatAddMsg } from "../chat-ui";
-import { t } from "../i18n";
+import { signal } from "@preact/signals";
 import { fetchOrThrow } from "../refusal";
 import * as S from "../state";
 import {
@@ -48,6 +47,22 @@ interface OutgoingUserMessage extends HistoryMessage {
 const SESSION_HISTORY_PAGE_LIMIT = 120;
 const HISTORY_AUTOLOAD_THRESHOLD_PX = 120;
 const sessionHistoryPaging = new Map<string, HistoryPaginationState>();
+
+interface OlderHistoryFailure {
+	cause: unknown;
+	retrying: boolean;
+}
+
+/** Sessions whose older messages did not come. Scrolling asks for them no more: the reader does, at the top of the thread. */
+export const olderHistoryFailures = signal<ReadonlyMap<string, OlderHistoryFailure>>(new Map());
+
+function setOlderHistoryFailure(key: string, failure: OlderHistoryFailure | null): void {
+	if (!(failure || olderHistoryFailures.value.has(key))) return;
+	const next = new Map(olderHistoryFailures.value);
+	if (failure) next.set(key, failure);
+	else next.delete(key);
+	olderHistoryFailures.value = next;
+}
 let historyScrollEl: HTMLElement | null = null;
 let historyScrollRaf = 0;
 
@@ -61,10 +76,12 @@ function toValidHistoryIndex(value: unknown): number | null {
 export function clearHistoryPaginationState(key?: string): void {
 	if (key === undefined) {
 		sessionHistoryPaging.clear();
+		olderHistoryFailures.value = new Map();
 		return;
 	}
 	if (!key) return;
 	sessionHistoryPaging.delete(key);
+	setOlderHistoryFailure(key, null);
 }
 
 export function setHistoryPaginationState(key: string, payload: HistoryPayload): void {
@@ -78,6 +95,7 @@ export function setHistoryPaginationState(key: string, payload: HistoryPayload):
 		totalMessages: Number.isInteger(totalMessages) && totalMessages >= 0 ? totalMessages : null,
 		loadingOlder: false,
 	});
+	setOlderHistoryFailure(key, null);
 }
 
 export function getHistoryPaginationState(key: string): HistoryPaginationState | null {
@@ -224,7 +242,7 @@ function maybeLoadOlderHistoryFromScroll(): void {
 	if (S.chatMsgBox.scrollTop > HISTORY_AUTOLOAD_THRESHOLD_PX) return;
 	const key = sessionStore.activeSessionKey.value || S.activeSessionKey;
 	if (!key) return;
-	if (!canLoadOlderHistory(key)) return;
+	if (!canLoadOlderHistory(key) || olderHistoryFailures.value.has(key)) return;
 	void loadOlderHistoryPage(key);
 }
 
@@ -245,6 +263,15 @@ export function ensureHistoryScrollBinding(): void {
 	historyScrollEl = nextEl;
 	if (!historyScrollEl) return;
 	historyScrollEl.addEventListener("scroll", handleHistoryScroll, { passive: true });
+}
+
+export async function retryOlderHistory(key: string): Promise<void> {
+	const failure = olderHistoryFailures.value.get(key);
+	if (!failure || failure.retrying) return;
+	setOlderHistoryFailure(key, { ...failure, retrying: true });
+	await loadOlderHistoryPage(key);
+	// Another session was opened before the answer: this one asks again when it is back.
+	if (olderHistoryFailures.value.get(key)?.retrying) setOlderHistoryFailure(key, null);
 }
 
 async function loadOlderHistoryPage(key: string): Promise<void> {
@@ -285,13 +312,8 @@ async function loadOlderHistoryPage(key: string): Promise<void> {
 		if (S.chatMsgBox && sessionStore.activeSessionKey.value === key) {
 			S.chatMsgBox.scrollTop = Math.max(0, beforeTop + (S.chatMsgBox.scrollHeight - beforeHeight));
 		}
-	} catch {
-		if (sessionStore.activeSessionKey.value !== key) return;
-		const fallback = getSessionHistory(key) || [];
-		const fallbackTotal = Number.isInteger(nextState.totalMessages) ? nextState.totalMessages! : fallback.length;
-		sessionHistoryPaging.set(key, { ...nextState, loadingOlder: false });
-		renderHistory(key, fallback, null, null, fallbackTotal, true);
-		chatAddMsg("error", t("chat:session.olderFailed"));
+	} catch (cause) {
+		setOlderHistoryFailure(key, { cause, retrying: false });
 	} finally {
 		const latest = getHistoryPaginationState(key);
 		if (latest) sessionHistoryPaging.set(key, { ...latest, loadingOlder: false });
