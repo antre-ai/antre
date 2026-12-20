@@ -31,12 +31,12 @@
       align-items: center;
       gap: var(--space-2);
       min-height: 52px;
-      padding: var(--safe-top, 0px) calc(var(--space-2) + var(--safe-right, 0px)) 0 calc(var(--space-2) + var(--safe-left, 0px));
+      padding: var(--bar-top, 0px) calc(var(--space-2) + var(--safe-right, 0px)) 0 calc(var(--space-2) + var(--safe-left, 0px));
       border-bottom: 1px solid var(--line);
       background: var(--ground);
     }
 
-    html.pwa-standalone .app-topbar { padding-top: calc(var(--space-2) + var(--safe-top)); }
+    html.pwa-standalone .app-topbar { padding-top: calc(var(--space-2) + var(--bar-top)); }
     body.on-chat-page .app-topbar { display: none; }
   }
 

@@ -5,7 +5,7 @@
 
   html,
   body {
-    height: 100%;
+    height: var(--page-height);
     font-family: var(--font-text);
     background: var(--ground);
     color: var(--ink);
@@ -29,6 +29,8 @@
   :root {
     --thread-width: 760px;
     --sidebar-width: 264px;
+    /* Set while the iOS keyboard is open (`ios-keyboard.ts`). */
+    --page-height: 100%;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -41,14 +43,17 @@
 @layer components {
   /* Page */
 
-  /* The other pages pad themselves. */
-  .app-page { padding-top: var(--safe-top); padding-left: var(--safe-left); padding-right: var(--safe-right); }
+  /* The page pads the notch, unless it fills the screen: then its top bar
+     does (`--bar-top`), or the banner above that bar. */
+  .app-page { --bar-top: 0px; padding-top: var(--safe-top); padding-left: var(--safe-left); padding-right: var(--safe-right); }
 
   @media (display-mode: standalone) {
-    .app-page { padding-top: 0; }
+    .app-page { --bar-top: var(--safe-top); padding-top: 0; }
   }
 
-  html.pwa-standalone .app-page { padding-top: 0; }
+  html.pwa-standalone .app-page { --bar-top: var(--safe-top); padding-top: 0; }
+
+  html.pwa-standalone .app-page:has(> .app-banner:not([style*="none"]):not(:empty)) { --bar-top: 0px; padding-top: var(--safe-top); }
 
   @keyframes spin {
     to { transform: rotate(360deg); }

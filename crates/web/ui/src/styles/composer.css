@@ -63,7 +63,7 @@
   }
 
   @media (max-width: 767px) {
-    .chat-toolbar { padding: var(--safe-top, 0px) calc(6px + var(--safe-right)) 0 calc(6px + var(--safe-left)); }
+    .chat-toolbar { padding: var(--bar-top, 0px) calc(6px + var(--safe-right)) 0 calc(6px + var(--safe-left)); }
     .chat-toolbar .chat-toolbar__title { --room: 130px; }
     /* The agent goes under the name of the session, which takes what is left. */
     .chat-toolbar :is(.chat-toolbar__agent, .chat-toolbar__slash) { display: none; }
@@ -157,6 +157,9 @@
       padding-bottom: calc(8px + var(--safe-bottom));
       padding-left: calc(var(--side) + var(--safe-left));
     }
+
+    /* The keyboard hides the home indicator. */
+    html.keyboard-open .chat-input-row { padding-bottom: 8px; }
   }
 
   .chat-input-row.command-mode #chatInput { font-family: var(--font-code); }

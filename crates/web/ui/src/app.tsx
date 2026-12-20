@@ -18,6 +18,7 @@ import * as _helpers from "./helpers";
 import { mountHosts } from "./hosts";
 import * as _i18n from "./i18n";
 import { init as initI18n, t, translateStaticElements } from "./i18n";
+import { followIosKeyboard } from "./ios-keyboard";
 import { initMobile } from "./mobile";
 import { fetchModels, updateModelComboAvailability } from "./models";
 import { startModUi } from "./mods/store";
@@ -150,6 +151,7 @@ initTheme();
 injectMarkdownStyles();
 initHighlighter();
 initPWA();
+followIosKeyboard();
 initMobile();
 const i18nReady = initI18n()
 	.then(() => {
