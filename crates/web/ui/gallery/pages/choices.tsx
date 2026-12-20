@@ -229,7 +229,7 @@ function Panes(): VNode {
 	return (
 		<Show title='TabBar size="sm": tabs that close, move and have a menu; a dot and a count' as="stack">
 			<div className="g-frame g-narrow">
-				<div className="an-row">
+				<div className="g-line">
 					<TabBar
 						size="sm"
 						label="Panes"

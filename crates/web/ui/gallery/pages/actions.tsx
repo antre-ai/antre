@@ -56,13 +56,13 @@ function Proposals(): VNode {
 							Stop here
 						</Button>
 					</Actions>
-					<div className="an-row">
+					<div className="g-line">
 						<Button icon="branch" longLabel="cut">
 							feature/a-branch-with-a-very-long-name-written-by-an-agent
 						</Button>
 						<Button>Merge</Button>
 					</div>
-					<div className="an-row">
+					<div className="g-line">
 						<Button longLabel="wrap">{PROPOSAL}</Button>
 					</div>
 				</div>

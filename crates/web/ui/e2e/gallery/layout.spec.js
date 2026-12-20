@@ -6,7 +6,7 @@ const { expectReadableControls } = require("../contrast");
 const { FAMILIES, OVERLAYS, openGallery, SCREENS, THEMES } = require("./helpers");
 
 const CONTROLS =
-	".an-btn:not(.an-btn--link, .an-btn--block), .an-input:not(textarea, .an-input--tags), .an-select, .an-segment, .an-tabs";
+	".an-btn:not(.an-btn--link, .an-btn--block), .an-input:not(textarea, .an-input--tags), .an-chip, .an-select, .an-segment, .an-tabs";
 
 /** Controls of one group whose heights differ, and icon buttons that are not square. */
 function misshapen(selector) {

@@ -11,7 +11,7 @@ export function TokensPage(): VNode {
 			<Section name="Colours">
 				<div className="g-grid g-tokens">
 					{colorTokens.map((name) => (
-						<div key={name} className="an-row">
+						<div key={name} className="g-line">
 							<span className="g-swatch" style={{ background: `var(--${name})` }} />
 							<code className="an-mono">{name}</code>
 						</div>
@@ -47,7 +47,7 @@ export function TokensPage(): VNode {
 			<Section name="Icons">
 				<div className="g-grid g-icons">
 					{iconNames.map((name) => (
-						<div key={name} className="an-row">
+						<div key={name} className="g-line">
 							<Icon name={name} size="lg" />
 							<code className="an-mono">{name}</code>
 						</div>
@@ -55,7 +55,7 @@ export function TokensPage(): VNode {
 				</div>
 				<Show title="BrandIcon: the services that have a logo, and one without">
 					{[...brandNames, "other"].map((name) => (
-						<span key={name} className="an-row" data-testid="brand">
+						<span key={name} className="g-line" data-testid="brand">
 							<BrandIcon name={name} size="lg" />
 							<code className="an-mono">{name}</code>
 						</span>

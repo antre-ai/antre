@@ -367,7 +367,7 @@ function Identity(): VNode {
 	const [badge, setBadge] = useState("");
 	return (
 		<Show title="EmojiField, on the line of the name; nothing picked yet" as="stack">
-			<div className="an-row g-top">
+			<div className="g-line g-top">
 				<EmojiField label="Emoji" value={emoji} onChange={setEmoji} />
 				<TextField label="Name" defaultValue="Renard" />
 			</div>

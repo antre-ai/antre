@@ -229,7 +229,7 @@ test.describe("Context, usage, effort and fast mode", () => {
 			],
 		});
 		await runSlash(page, "/usage");
-		await expect(page.getByTestId("usage-limit")).toContainText("réinitialisé dans 5j 3h");
+		await expect(page.getByTestId("usage-limit")).toContainText("réinitialisé dans 5 j 3 h");
 		expect(pageErrors).toEqual([]);
 	});
 

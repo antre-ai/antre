@@ -120,7 +120,7 @@ textarea.an-input { display: block; min-height: 84px; padding: 7px var(--space-3
 .an-input .an-input__native { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 0; padding: 6px 0; border: 0; outline: none; background: transparent; color: inherit; font: inherit; }
 .an-input__native::-webkit-search-cancel-button { display: none; }
 .an-input--box > :last-child:not(.an-btn) { margin-right: var(--space-2); }
-.an-input--tags { flex-wrap: wrap; gap: 4px; padding: 3px 4px; cursor: text; }
+.an-input--tags { flex-wrap: wrap; gap: 4px; padding: 2px 4px; cursor: text; }
 .an-input--tags .an-input__native { flex-basis: 7rem; width: auto; padding: 3px var(--space-2); }
 .an-select { position: relative; display: block; width: 100%; min-width: 0; }
 .an-select > .an-input { appearance: none; padding-right: 32px; text-align: left; text-overflow: ellipsis; cursor: pointer; }
@@ -280,7 +280,7 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 @keyframes an-pulse { 0% { box-shadow: 0 0 0 0 var(--pulse, var(--lantern-wash)); } 60% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 
 /* Chips */
-.an-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--corner-s); background: var(--ground-sunken); color: var(--ink); font-family: var(--font-display); font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; }
+.an-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: var(--control-s); padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--corner-s); background: var(--ground-sunken); color: var(--ink); font-family: var(--font-display); font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; }
 .an-chip > .an-i { color: var(--ink-muted); }
 .an-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* A grid: the least width of the chip is the one of its marks, whatever the length of the text. */
@@ -294,7 +294,7 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-chip--button.is-on > .an-i { color: inherit; }
 .an-chip--button:is(:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: not-allowed; }
 .an-chip--button[aria-busy="true"] { opacity: 1; cursor: progress; }
-.an-chip--icon { justify-content: center; width: 26px; padding: 0; }
+.an-chip--icon { flex: none; justify-content: center; width: var(--control-s); padding: 0; }
 .an-chip__remove { margin-right: -4px; }
 /* The cross of a chip or of a tab */
 :is(.an-chip__remove, .an-tab__close) { position: relative; flex: none; display: grid; place-items: center; width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: var(--corner-xs); background: transparent; color: var(--ink-muted); cursor: pointer; }
@@ -303,9 +303,9 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
   :is(.an-chip__remove, .an-tab__close):hover { background: var(--raised-2); color: var(--ink-strong); }
 }
 @media (max-width: 767px), (pointer: coarse) {
-  .an-chip--button { min-height: var(--control-s); padding: 0 var(--space-3); }
+  .an-chip--button { padding: 0 var(--space-3); }
   .an-chip--button::before { content: ""; position: absolute; inset: calc((var(--control-s) - 46px) / 2) 0; }
-  .an-chip--icon { width: var(--control-s); padding: 0; }
+  .an-chip--icon { padding: 0; }
   .an-chip--icon::before { inset: calc((var(--control-s) - 46px) / 2); }
   :is(.an-chip__remove, .an-tab__close)::before { content: ""; position: absolute; inset: -12px -8px -12px -12px; }
   /* Not over the name of the tab, which shows it. */

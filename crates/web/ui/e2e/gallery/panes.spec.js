@@ -221,7 +221,7 @@ test.describe("a header without room", () => {
 		await expect(narrow.getByRole("button", { name: "Agent: Atlas" }).getByText("A", { exact: true })).toBeVisible();
 		for (const name of ["Project: atlas", "Branch: main", "Agent: Atlas", "Notify me", "Permissions: no approval"]) {
 			const box = await narrow.getByRole("button", { name, exact: true }).boundingBox();
-			expect([box.width, box.height]).toEqual([26, 26]);
+			expect([box.width, box.height]).toEqual([28, 28]);
 		}
 		await narrow.getByRole("button", { name: "Notify me" }).hover();
 		await expect(page.getByRole("tooltip")).toHaveText("Notify me");

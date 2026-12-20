@@ -247,7 +247,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		await page.getByRole("button", { name: "Panes", exact: true }).click();
 		const sandbox = page.locator("#sandboxToggle");
 		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
-		await expect.poll(async () => (await sandbox.boundingBox()).width).toBe(26);
+		await expect.poll(async () => (await sandbox.boundingBox()).width).toBe(28);
 		await expectHeaderInOrder(page);
 		expect(pageErrors).toEqual([]);
 	});
@@ -498,7 +498,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			await expect.poll(async () => (await title(page).boundingBox()).width).toBeGreaterThan(200);
 			for (const [width, least] of [
 				[1440, 220],
-				[1100, 220],
+				[1100, 210],
 				[390, 200],
 			]) {
 				await page.setViewportSize({ width, height: 844 });
@@ -569,7 +569,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		expect(sizes.sendSize).toEqual([34, 34]);
 		expect(sizes.sendRadius).toBe("999px");
 		expect(sizes.attachSize).toEqual([28, 28]);
-		expect(sizes.modelHeight).toBe(26);
+		expect(sizes.modelHeight).toBe(28);
 		expect(sizes.inputFont).toEqual(["15px", "23px"]);
 		expect(pageErrors).toEqual([]);
 	});

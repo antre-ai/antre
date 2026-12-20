@@ -165,7 +165,7 @@ export function Files(): VNode {
 					onDrop={(data) => add([...data.files])}
 				>
 					<div className="g-stack">
-						<div className="an-row">
+						<div className="g-line">
 							<span className="an-grow an-type-label">Documents</span>
 							<FileButton size="sm" multiple inputLabel="Documents to add" onPick={add}>
 								Add files

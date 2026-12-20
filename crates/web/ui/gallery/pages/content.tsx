@@ -167,7 +167,7 @@ function Toolbar({ label }: { label: string }): VNode {
 	const [quiet, setQuiet] = useState(true);
 	if (!document.getElementById("contextMenuHost")) mountContextMenuHost();
 	return (
-		<div ref={ref} className="an-row" data-testid={label}>
+		<div ref={ref} className="g-line" data-testid={label} data-same-height>
 			<span className="an-grow an-type-label">{label}</span>
 			<ChipButton iconOnly={iconOnly} popup="dialog" icon="folder" label="Project: atlas" onClick={noop}>
 				atlas
@@ -193,6 +193,7 @@ function Toolbar({ label }: { label: string }): VNode {
 			<ChipButton iconOnly={iconOnly} icon="server" popup="listbox" label="Node">
 				local
 			</ChipButton>
+			<IconButton icon="pane" label={`Panes of the ${label.toLowerCase()}`} onClick={noop} />
 		</div>
 	);
 }

@@ -272,7 +272,7 @@ function ActingRows(): VNode {
 	const [editing, setEditing] = useState(false);
 	const [running, setRunning] = useState(false);
 	const controls = (
-		<div className="an-row">
+		<div className="g-line">
 			<Combobox aria-label="Role" value={role} onChange={setRole} options={MODELS} />
 			<Button onClick={() => setEditing(true)}>Edit Scout</Button>
 			<Button icon="play" busy={running} onClick={() => setRunning(true)}>
