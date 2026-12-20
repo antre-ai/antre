@@ -14,7 +14,10 @@ use {
         ChannelDescriptor, ChannelOutbound, ChannelPlugin, ChannelStreamOutbound, ChannelType,
         InteractiveMessage, StreamReceiver, ThreadMessage,
     },
-    crate::{Error, Result, config_view::ChannelConfigView, plugin::ChannelHealthSnapshot},
+    crate::{
+        Error, RemovalWarning, Result, config_view::ChannelConfigView,
+        plugin::ChannelHealthSnapshot,
+    },
 };
 
 use antre_common::types::ReplyPayload;
@@ -136,6 +139,28 @@ impl ChannelRegistry {
             index.remove(account_id);
         }
         Ok(())
+    }
+
+    /// Remove an account for good: stop it, and delete what its channel keeps
+    /// for it. Returns what could not be deleted.
+    #[instrument(skip(self), fields(channel_type, account_id))]
+    pub async fn remove_account(
+        &self,
+        channel_type: &str,
+        account_id: &str,
+    ) -> Result<Vec<RemovalWarning>> {
+        let plugin = self
+            .plugins
+            .get(channel_type)
+            .ok_or_else(|| Error::invalid_input(format!("unknown channel type: {channel_type}")))?;
+
+        let warnings = plugin.write().await.remove_account(account_id).await?;
+
+        self.account_index
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(account_id);
+        Ok(warnings)
     }
 
     /// Register an account in the index without starting it.
@@ -950,6 +975,25 @@ mod tests {
 
         registry.stop_account("telegram", "bot1").await.unwrap();
         assert!(registry.resolve_channel_type("bot1").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_channel_that_keeps_nothing_is_only_stopped_by_a_removal() {
+        let mut registry = ChannelRegistry::new();
+        registry
+            .register(Arc::new(RwLock::new(TestPlugin::new("telegram"))))
+            .await;
+        registry
+            .start_account("telegram", "bot1", serde_json::json!({}))
+            .await
+            .unwrap();
+
+        let warnings = registry.remove_account("telegram", "bot1").await.unwrap();
+
+        assert_eq!(warnings, Vec::new());
+        assert!(registry.resolve_channel_type("bot1").is_none());
+        assert!(registry.account_config("bot1").await.is_none());
+        assert!(registry.remove_account("unknown", "bot1").await.is_err());
     }
 
     #[tokio::test]

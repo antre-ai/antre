@@ -19,6 +19,7 @@ Use this when adding a new channel crate or bringing an existing one to parity.
 - Implement config parsing with typed structs, sane defaults, and redacted JSON output.
 - Update config schema, semantic validation, and the config template.
 - Add account lifecycle support: start, stop, status, config export, runtime update.
+- If an account has a session on the service or files on disk, implement `ChannelPlugin::remove_account`: end the session, delete the files with `antre_channels::account_files`, and return what could not be done.
 - Ensure runtime update paths merge config safely instead of replacing whole objects.
 - Declare the channel's `prompts` support in `ChannelType::descriptor()` (`PromptSupport::TEXT`, `::buttons(..)` or `::poll(..)`) so approvals, MCP elicitation and `ask_user` questions render as well as the platform allows. See `docs/src/channel-questions.md`.
 - For native prompts, implement `ChannelOutbound::send_interactive` and route button presses or poll votes to `ChannelEventSink::dispatch_interaction` with the callback data unchanged (`prompt:<id>:<n>`). Typed replies, authorization, timeouts and the numbered-text fallback are handled by the gateway.

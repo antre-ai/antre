@@ -4,6 +4,7 @@
 //! ChannelPlugin trait with sub-traits for config, auth, inbound/outbound
 //! messaging, status, and gateway lifecycle.
 
+pub mod account_files;
 pub mod activity;
 pub mod channel_webhook_middleware;
 mod chat_classification;
@@ -21,6 +22,7 @@ pub mod otp;
 pub mod plugin;
 pub mod prompt;
 pub mod registry;
+mod removal;
 pub mod slack_api_url;
 pub mod store;
 pub mod trace_link;
@@ -49,6 +51,7 @@ pub use {
         PromptSupport,
     },
     registry::{ChannelRegistry, RegistryOutboundRouter},
+    removal::RemovalWarning,
     slack_api_url::{normalize_slack_api_base_url, validate_slack_api_base_url},
     trace_link::{TraceLink, TraceLinkStore, WEB_CHANNEL},
 };
