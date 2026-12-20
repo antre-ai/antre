@@ -1,16 +1,9 @@
 import { sendRpc } from "../../helpers";
+import { isRecord } from "../../is-record";
 import type { RpcResponse } from "../../types";
 import type { ModePreset } from "./agent-types";
 
 const MAX_ATTEMPTS = 3;
-
-interface UnknownRecord {
-	[key: string]: unknown;
-}
-
-function isRecord(value: unknown): value is UnknownRecord {
-	return typeof value === "object" && value !== null;
-}
 
 function parseModePayload(value: unknown): ModePreset | null {
 	if (!isRecord(value)) return null;

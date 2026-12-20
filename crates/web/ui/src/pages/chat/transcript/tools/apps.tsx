@@ -10,6 +10,7 @@ import { Notice } from "../../../../components/ui/Notice";
 import { Loading } from "../../../../components/ui/States";
 import { sendRpc } from "../../../../helpers";
 import { locale, useTranslation } from "../../../../i18n";
+import { isRecord } from "../../../../is-record";
 import { reasonOf } from "../../../../refusal";
 import { activeSessionKey } from "../../../../stores/session-store";
 import { AppLinkDialog, type LinkPrompt } from "../../canvas/AppLinkDialog";
@@ -20,7 +21,7 @@ import { SandboxFrame } from "../../canvas/SandboxFrame";
 import { frameSubject, openDesign, openFrame, paneOpen, paneView } from "../../canvas/store";
 import type { FrameNetwork } from "../../canvas/types";
 import type { ToolItem } from "../model";
-import { isRecord, str } from "./shared";
+import { str } from "./shared";
 
 /** `mcp__<server>__<tool>` split into its parts. */
 export function mcpToolParts(name: string): { server: string; tool: string } | null {

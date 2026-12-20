@@ -197,7 +197,7 @@ export async function removeQueued(entry: QueuedEntry): Promise<void> {
 /** Take the message back into the composer, ahead of any draft there. */
 export async function editQueued(entry: QueuedEntry): Promise<void> {
 	await removeQueued(entry);
-	const input = S.chatInput as HTMLTextAreaElement | null;
+	const input = S.chatInput;
 	if (input) {
 		const draft = input.value.trim();
 		input.value = draft ? `${entry.text}\n\n${draft}` : entry.text;

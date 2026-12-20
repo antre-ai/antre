@@ -7,6 +7,8 @@
 // server only, approval card), `ui/open-link` (http(s), confirmation) and
 // `ui/message` (fills the composer, never sends). Anything else is refused.
 
+import { isRecord } from "../../../is-record";
+
 const MCP_APPS_PROTOCOL_VERSION = "2026-01-26";
 export const METHOD_NOT_FOUND = -32601;
 const INVALID_PARAMS = -32602;
@@ -47,10 +49,6 @@ export type HostAction =
 	| { kind: "open-link"; id: RequestId; url: string }
 	| { kind: "message"; id: RequestId; text: string }
 	| { kind: "ignore" };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function parseJsonRpc(data: unknown): JsonRpcMessage | null {
 	if (!isRecord(data) || data.jsonrpc !== "2.0") return null;

@@ -35,16 +35,12 @@ function matchingPrompts(history: readonly string[], query: string): string[] {
 	return matches;
 }
 
-function composer(): HTMLTextAreaElement | null {
-	return S.chatInput as HTMLTextAreaElement | null;
-}
-
 export function closePromptSearch(): void {
 	promptQuery.value = null;
 }
 
 function applyPrompt(prompt: string): void {
-	const input = composer();
+	const input = S.chatInput;
 	if (!input) return;
 	input.value = prompt;
 	input.focus();

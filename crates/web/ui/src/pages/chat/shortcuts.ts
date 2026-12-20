@@ -28,7 +28,7 @@ export function toggleSidebar(): void {
 }
 
 function focusComposer(): void {
-	const input = S.chatInput as HTMLTextAreaElement | null;
+	const input = S.chatInput;
 	if (!input) return;
 	input.focus();
 	input.setSelectionRange(input.value.length, input.value.length);

@@ -70,7 +70,7 @@ function searchFiles(start: number, query: string): void {
 
 /** Call on every composer input. */
 export function mentionHandleInput(): void {
-	const input = S.chatInput as HTMLTextAreaElement | null;
+	const input = S.chatInput;
 	if (!input) return;
 	const at = mentionAtCaret(input.value, input.selectionStart ?? input.value.length);
 	if (!at) {
@@ -81,7 +81,7 @@ export function mentionHandleInput(): void {
 }
 
 function insertMention(path: string): void {
-	const input = S.chatInput as HTMLTextAreaElement | null;
+	const input = S.chatInput;
 	const state = mentionState.value;
 	if (!(input && state)) return;
 	const caret = input.selectionStart ?? input.value.length;

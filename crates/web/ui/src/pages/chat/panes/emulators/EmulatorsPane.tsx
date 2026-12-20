@@ -3,22 +3,17 @@
 // Lists what the gateway host runs and streams the picked device. Booting
 // and installing are left to the agent's `emulator` tool or the SDK.
 
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { RichText } from "../../../../components/RichText";
 import { Button } from "../../../../components/ui/Button";
-import { RetryNotice } from "../../../../components/ui/Failures";
 import { List, ListRow } from "../../../../components/ui/List";
 import { Select } from "../../../../components/ui/Select";
-import { EmptyState, Loading } from "../../../../components/ui/States";
+import { EmptyState } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
-import { reasonOf } from "../../../../refusal";
 import { LiveScreen, type ScreenInput } from "../devices/LiveScreen";
-import { type EmulatorDevice, type EmulatorList, listDevices, streamUrl } from "./api";
-
-type Load = { kind: "loading" } | { kind: "ready"; list: EmulatorList } | { kind: "error"; message: string };
-
-const REFRESH_MS = 5_000;
+import { useHostList } from "../devices/use-host-list";
+import { type EmulatorDevice, listDevices, streamUrl } from "./api";
 
 function deviceLabel(device: EmulatorDevice, t: (key: string) => string): string {
 	const state = device.state === "booted" ? "" : ` · ${t(`emulators.state.${device.state}`)}`;
@@ -27,43 +22,15 @@ function deviceLabel(device: EmulatorDevice, t: (key: string) => string): string
 
 export function EmulatorsPane({ visible }: PaneContext) {
 	const { t } = useTranslation("panes");
-	const [load, setLoad] = useState<Load>({ kind: "loading" });
 	const [selected, setSelected] = useState<string | null>(null);
-	const [attempt, setAttempt] = useState(0);
+	const [list, placeholder] = useHostList(visible, listDevices, ({ devices }) =>
+		setSelected((current) => {
+			const booted = devices.filter((device) => device.state === "booted");
+			return booted.some((device) => device.id === current) ? current : (booted[0]?.id ?? null);
+		}),
+	);
 
-	useEffect(() => {
-		if (!visible) return;
-		let cancelled = false;
-		const refresh = () =>
-			listDevices()
-				.then((list) => {
-					if (cancelled) return;
-					setLoad({ kind: "ready", list });
-					setSelected((current) => {
-						const booted = list.devices.filter((device) => device.state === "booted");
-						if (current && booted.some((device) => device.id === current)) return current;
-						return booted[0]?.id ?? null;
-					});
-				})
-				.catch((reason: Error) => {
-					if (!cancelled) setLoad({ kind: "error", message: reasonOf(reason) });
-				});
-		void refresh();
-		const timer = window.setInterval(refresh, REFRESH_MS);
-		return () => {
-			cancelled = true;
-			window.clearInterval(timer);
-		};
-	}, [visible, attempt]);
-
-	if (load.kind === "loading") return <Loading block />;
-	if (load.kind === "error")
-		return (
-			<RetryNotice compact className="side-pane__notice" onRetry={() => setAttempt(attempt + 1)}>
-				{load.message}
-			</RetryNotice>
-		);
-	const { list } = load;
+	if (!list) return placeholder;
 	if (!list.enabled) {
 		return (
 			<EmptyState icon="smartphone" title={t("emulators.disabled")}>

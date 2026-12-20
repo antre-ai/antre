@@ -6,10 +6,11 @@
 
 import { computed } from "@preact/signals";
 import { t } from "../../../../i18n";
+import { isRecord } from "../../../../is-record";
 import { type Step, StepList } from "../../StepList";
 import type { ToolItem } from "../model";
 import { transcriptItems } from "../store";
-import { isRecord, num, resultRecord, str } from "./shared";
+import { num, resultRecord, str } from "./shared";
 
 export interface TaskEntry {
 	id: string;

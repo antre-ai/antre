@@ -161,7 +161,7 @@ let lastIdleEscapeAt = 0;
 
 /** Esc Esc with an empty composer and no running reply picks a message to edit. */
 function handleDoubleEscape(e: KeyboardEvent): void {
-	if ((S.chatInput as HTMLTextAreaElement | null)?.value.trim()) return;
+	if (S.chatInput?.value.trim()) return;
 	const now = Date.now();
 	if (now - lastIdleEscapeAt > DOUBLE_ESCAPE_MS) {
 		lastIdleEscapeAt = now;
@@ -258,7 +258,7 @@ function openChatPage(container: HTMLElement, sessionKeyFromUrl?: string | null)
 	render(<ChatLayout menuItems={chatMenuItems} onSend={sendChat} />, container);
 	const messages = S.$("messages")!;
 	S.setChatMsgBox(messages);
-	S.setChatInput(S.$("chatInput"));
+	S.setChatInput(S.$("chatInput") as HTMLTextAreaElement | null);
 	mountTranscript(messages);
 
 	updateSandboxUI(defaultSessionSandbox(S.activeSessionKey));

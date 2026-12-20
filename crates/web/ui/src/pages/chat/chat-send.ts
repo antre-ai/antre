@@ -228,7 +228,7 @@ function rememberChatHistory(text: string): void {
 /** Takes `text`, which was sent, out of the composer. What was typed while its files went up, or elsewhere, stays. */
 function resetComposerAfterSend(sessionKey: string, text: string): void {
 	forgetDraft(sessionKey, text);
-	const input = S.chatInput as HTMLTextAreaElement | null;
+	const input = S.chatInput;
 	if (!input || S.activeSessionKey !== sessionKey || input.value.trim() !== text) return;
 	S.setChatHistoryIdx(-1);
 	S.setChatHistoryDraft("");

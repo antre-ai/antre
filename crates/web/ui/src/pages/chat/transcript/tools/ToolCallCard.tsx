@@ -8,6 +8,7 @@ import { contextMenuTrigger } from "../../../../components/ui/Menu";
 import { cutTipAttributes, tipAttributes } from "../../../../components/ui/Tooltip";
 import { formatDuration, joinClauses } from "../../../../format";
 import { t } from "../../../../i18n";
+import { isRecord } from "../../../../is-record";
 import { navigate } from "../../../../router";
 import type { ToolResult } from "../../../../types/ws-events";
 import { ReasoningBlock } from "../Messages";
@@ -16,7 +17,7 @@ import { toolCardMenu } from "../message-menu";
 import type { ToolItem } from "../model";
 import { UsageFooter } from "../UsageFooter";
 import { type ToolActivity, type ToolView, toolActivity, toolView } from "./registry";
-import { failedExit, isRecord, str } from "./shared";
+import { failedExit, str } from "./shared";
 import { OutputBlock } from "./ToolText";
 
 const VALIDATION_ERROR_MARKERS = ["missing field", "missing required", "missing 'action'", "missing 'url'"];

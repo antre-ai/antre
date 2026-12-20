@@ -27,10 +27,6 @@ const slashMenu = signal<SlashMenuState | null>(null);
 /** The reader closed the menu: a list of commands that arrives late must not open it again. */
 let closed = false;
 
-function composer(): HTMLTextAreaElement | null {
-	return S.chatInput as HTMLTextAreaElement | null;
-}
-
 /** Built-in commands, then custom ones whose name no built-in takes. */
 function allCommands(): SlashCommandEntry[] {
 	const custom = customCommands()
@@ -60,7 +56,7 @@ function closeMenu(): void {
 /** Call on every input of the composer. */
 export function slashHandleInput(): void {
 	closed = false;
-	const text = composer()?.value ?? "";
+	const text = S.chatInput?.value ?? "";
 	if (text.startsWith("/model ") && !text.includes("\n")) {
 		const completions = modelCompletions(text.slice("/model ".length));
 		slashMenu.value = completions.length > 0 ? { completions } : null;
@@ -74,14 +70,14 @@ export function slashHandleInput(): void {
 	// Command files change on disk: list them again when a command starts.
 	if (text !== "/") return;
 	void refreshCustomCommands(S.activeSessionKey).then(() => {
-		const now = composer()?.value ?? "";
+		const now = S.chatInput?.value ?? "";
 		if (!closed && now.startsWith("/") && !now.includes(" ")) showCommands(now);
 	});
 }
 
 /** Writes `text` in the composer, and waits there for what follows it. */
 function writeCommand(text: string): void {
-	const input = composer();
+	const input = S.chatInput;
 	if (!input) return;
 	input.value = `${text} `;
 	input.focus();
@@ -89,7 +85,7 @@ function writeCommand(text: string): void {
 }
 
 function sendCommand(text: string, onSend: () => void): void {
-	const input = composer();
+	const input = S.chatInput;
 	if (!input) return;
 	input.value = text;
 	onSend();
@@ -101,7 +97,7 @@ function sendCommand(text: string, onSend: () => void): void {
  */
 function pickCommand(command: SlashCommandEntry, by: PickedBy, onSend: () => void): void {
 	const text = `/${command.name}`;
-	const typedInFull = composer()?.value.trim() === text;
+	const typedInFull = S.chatInput?.value.trim() === text;
 	slashHideMenu();
 	if (by === "Enter" && (!command.args || typedInFull)) sendCommand(text, onSend);
 	else writeCommand(text);
@@ -115,7 +111,7 @@ function pickCompletion({ insert, more }: ModelCompletion, by: PickedBy, onSend:
 	} else if (by === "Enter") {
 		sendCommand(insert, onSend);
 	} else {
-		const input = composer();
+		const input = S.chatInput;
 		if (!input) return;
 		input.value = insert;
 		input.focus();

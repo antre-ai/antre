@@ -509,7 +509,7 @@ export function startNewSession(initialMessage?: string, projectId?: string): vo
 
 	const message = initialMessage?.trim();
 	if (!message) return;
-	const input = S.chatInput as HTMLTextAreaElement | null;
+	const input = S.chatInput;
 	if (!input) return;
 	input.value = message;
 	input.dispatchEvent(new Event("input", { bubbles: true }));

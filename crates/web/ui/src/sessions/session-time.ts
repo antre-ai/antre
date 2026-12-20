@@ -8,6 +8,11 @@ function startOfLocalDay(date: Date): number {
 	return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
+/** 1 from any time of a day to any time of the next one. */
+export function localDaysBetween(from: Date, to: Date): number {
+	return Math.round((startOfLocalDay(to) - startOfLocalDay(from)) / MILLISECONDS_PER_DAY);
+}
+
 export function millisecondsUntilNextLocalDay(nowMs: number): number {
 	const now = new Date(nowMs);
 	const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -20,7 +25,7 @@ export function formatSessionTimestamp(epochMs: number, nowMs = Date.now()): str
 	const now = new Date(nowMs);
 	if (!(Number.isFinite(date.getTime()) && Number.isFinite(now.getTime()))) return "";
 
-	const daysAgo = Math.round((startOfLocalDay(now) - startOfLocalDay(date)) / MILLISECONDS_PER_DAY);
+	const daysAgo = localDaysBetween(date, now);
 	if (daysAgo === 0) return formatTime(date);
 	if (daysAgo === 1) return formatDay(-1);
 	if (daysAgo > 1 && daysAgo < 7) return formatDate(date, { weekday: "long" });

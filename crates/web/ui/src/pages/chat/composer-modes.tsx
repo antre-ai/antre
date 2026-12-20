@@ -31,7 +31,7 @@ export function submitWithKey(e: KeyboardEvent): void {
 
 /** Send the message box, or act on the next queued message when it is empty. */
 function submitComposer(mode: QueueMode): void {
-	const empty = !((S.chatInput as HTMLTextAreaElement | null)?.value.trim() || hasPendingAttachments());
+	const empty = !(S.chatInput?.value.trim() || hasPendingAttachments());
 	if (!(empty && mode !== "wait" && replying())) {
 		sendChat(mode);
 		return;

@@ -5,7 +5,7 @@ import * as S from "../../../state";
 import { closeDock } from "./store";
 
 function rewriteComposer(write: (current: string) => string): void {
-	const input = S.chatInput as HTMLTextAreaElement | null;
+	const input = S.chatInput;
 	if (!input) return;
 	// The dock covers the composer.
 	if (isPhone()) closeDock();

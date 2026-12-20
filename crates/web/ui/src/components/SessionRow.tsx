@@ -16,6 +16,7 @@ import {
 	type SlotKind,
 	toolText,
 } from "../sessions/row-status";
+import { localDaysBetween } from "../sessions/session-time";
 import type { RowGit, RowPullRequest, SessionRowState } from "../stores/session-row-store";
 import { Badge, StatusDot, type Tone } from "./ui/Badge";
 import { Button } from "./ui/Button";
@@ -192,11 +193,7 @@ export interface SecondLineProps {
 function formatNextRun(epochMs: number, nowMs: number): string {
 	const date = new Date(epochMs);
 	const time = formatTime(date);
-	const start = (ms: number): number => {
-		const day = new Date(ms);
-		return new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
-	};
-	const days = Math.round((start(epochMs) - start(nowMs)) / (24 * 60 * 60 * 1000));
+	const days = localDaysBetween(new Date(nowMs), date);
 	if (days === 0) return time;
 	if (days === 1) return `${formatDay(1)} ${time}`;
 	return `${formatDate(date, { month: "short", day: "numeric" })} ${time}`;

@@ -1,61 +1,27 @@
 // ── Desktop pane: windows of the apps in tools.desktop.apps ──
 
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { RichText } from "../../../../components/RichText";
 import { Disclosure } from "../../../../components/ui/Disclosure";
-import { RetryNotice } from "../../../../components/ui/Failures";
 import { Notice } from "../../../../components/ui/Notice";
 import { Select } from "../../../../components/ui/Select";
-import { EmptyState, Loading } from "../../../../components/ui/States";
+import { EmptyState } from "../../../../components/ui/States";
 import type { PaneContext } from "../../../../contrib/panes";
 import { useTranslation } from "../../../../i18n";
-import { reasonOf } from "../../../../refusal";
 import { LiveScreen } from "../devices/LiveScreen";
-import { type DesktopList, listWindows, streamUrl, windowLabel } from "./api";
-
-type Load = { kind: "loading" } | { kind: "ready"; list: DesktopList } | { kind: "error"; message: string };
-
-const REFRESH_MS = 5_000;
+import { useHostList } from "../devices/use-host-list";
+import { listWindows, streamUrl, windowLabel } from "./api";
 
 export function DesktopPane({ visible }: PaneContext) {
 	const { t } = useTranslation("panes");
-	const [load, setLoad] = useState<Load>({ kind: "loading" });
 	const [selected, setSelected] = useState<number | null>(null);
-	const [attempt, setAttempt] = useState(0);
+	const [list, placeholder] = useHostList(visible, listWindows, ({ windows }) =>
+		setSelected((current) =>
+			current !== null && windows.some((window) => window.id === current) ? current : (windows[0]?.id ?? null),
+		),
+	);
 
-	useEffect(() => {
-		if (!visible) return;
-		let cancelled = false;
-		const refresh = () =>
-			listWindows()
-				.then((list) => {
-					if (cancelled) return;
-					setLoad({ kind: "ready", list });
-					setSelected((current) =>
-						current !== null && list.windows.some((window) => window.id === current)
-							? current
-							: (list.windows[0]?.id ?? null),
-					);
-				})
-				.catch((reason: Error) => {
-					if (!cancelled) setLoad({ kind: "error", message: reasonOf(reason) });
-				});
-		void refresh();
-		const timer = window.setInterval(refresh, REFRESH_MS);
-		return () => {
-			cancelled = true;
-			window.clearInterval(timer);
-		};
-	}, [visible, attempt]);
-
-	if (load.kind === "loading") return <Loading block />;
-	if (load.kind === "error")
-		return (
-			<RetryNotice compact className="side-pane__notice" onRetry={() => setAttempt(attempt + 1)}>
-				{load.message}
-			</RetryNotice>
-		);
-	const { list } = load;
+	if (!list) return placeholder;
 	if (!list.enabled) {
 		return (
 			<EmptyState icon="monitor" title={t("desktop.disabled")}>

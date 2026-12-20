@@ -115,7 +115,7 @@ function waitForSessionReady(sessionKey: string, timeoutMs = 10_000): Promise<vo
 
 /** The composer of another session is not for this text: it waits as a draft. */
 function putInComposer(sessionKey: string, text: string): void {
-	const input = S.chatInput as HTMLTextAreaElement | null;
+	const input = S.chatInput;
 	if (!(input && isSessionOpen(sessionKey))) {
 		saveDraft(sessionKey, text);
 		return;

@@ -48,12 +48,8 @@ let clip: { blob: Blob; provider: VoiceNoteProvider | null } | null = null;
 let generation = 0;
 let onCancelRecording: (() => void) | null = null;
 
-function composer(): HTMLTextAreaElement | null {
-	return S.chatInput as HTMLTextAreaElement | null;
-}
-
 function setComposer(value: string): void {
-	const input = composer();
+	const input = S.chatInput;
 	if (!input) return;
 	input.value = value;
 	input.dispatchEvent(new Event("input"));
@@ -82,7 +78,7 @@ export function voiceNoteBusy(): boolean {
 export function beginVoiceNote(): number {
 	generation += 1;
 	clip = null;
-	const input = composer();
+	const input = S.chatInput;
 	snapshot = input
 		? { value: input.value, selectionStart: input.selectionStart, selectionEnd: input.selectionEnd }
 		: { value: "", selectionStart: 0, selectionEnd: 0 };
@@ -107,7 +103,7 @@ export function markVoiceNoteTranscribing(id: number): void {
 }
 
 function unlockComposer(focus: boolean): void {
-	const input = composer();
+	const input = S.chatInput;
 	if (!input) return;
 	input.readOnly = false;
 	if (!focus) return;
@@ -132,7 +128,7 @@ export function finishVoiceNote(
 
 /** Put the composer back as it was before the note and forget the audio. */
 function restoreComposer(): void {
-	const input = composer();
+	const input = S.chatInput;
 	if (input && snapshot) {
 		setComposer(snapshot.value);
 		input.setSelectionRange(snapshot.selectionStart, snapshot.selectionEnd);

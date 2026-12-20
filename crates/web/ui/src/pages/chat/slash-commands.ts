@@ -4,6 +4,7 @@ import { chatAddMsg, updateCommandInputUI } from "../../chat-ui";
 import { isTouch } from "../../components/ui/viewport";
 import { COMPACT_TIMEOUT_MS, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { isRecord } from "../../is-record";
 import { fetchOrThrow, reasonOf, withReason } from "../../refusal";
 import { clearActiveSession, clearSessionHistoryCache, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
@@ -240,10 +241,6 @@ function commandModeText(): string {
 export function setCommandMode(enabled: boolean): void {
 	S.setCommandModeEnabled(enabled);
 	updateCommandInputUI();
-}
-
-function isRecord(value: unknown): value is UnknownRecord {
-	return typeof value === "object" && value !== null;
 }
 
 function parseMode(value: unknown): ModePayload | null {

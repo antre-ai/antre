@@ -1,7 +1,8 @@
 // ── What the tools of the app do, in words ──────────────────
 
 import { t } from "../../../../i18n";
-import { arg, isRecord, shortPath, str, type ToolCall } from "./shared";
+import { isRecord } from "../../../../is-record";
+import { arg, shortPath, str, type ToolCall } from "./shared";
 
 /**
  * The key under `chat:tools.verb`, or a whole key, then the arguments that name what the call acts on: the first given
