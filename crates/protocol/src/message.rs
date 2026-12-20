@@ -23,6 +23,9 @@ pub enum PersistedMessage {
         content: String,
         #[serde(skip_serializing_if = "Option::is_none")]
         created_at: Option<u64>,
+        /// Set when the notice says compaction paused, so clients can word it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        compaction_pause: Option<crate::compaction::CompactionPause>,
     },
     User {
         /// Content can be a string (plain text) or array (multimodal).
@@ -355,6 +358,17 @@ impl PersistedMessage {
         Self::Notice {
             content: text.into(),
             created_at: Some(now_ms()),
+            compaction_pause: None,
+        }
+    }
+
+    /// The notice that a session stopped compacting by itself.
+    #[must_use]
+    pub fn compaction_paused(pause: crate::compaction::CompactionPause) -> Self {
+        Self::Notice {
+            content: pause.message().to_string(),
+            created_at: Some(now_ms()),
+            compaction_pause: Some(pause),
         }
     }
 
@@ -635,11 +649,22 @@ mod tests {
         let msg = PersistedMessage::Notice {
             content: "shared cutoff".to_string(),
             created_at: Some(12345),
+            compaction_pause: None,
         };
         let json = serde_json::to_value(&msg).unwrap();
         assert_eq!(json["role"], "notice");
         assert_eq!(json["content"], "shared cutoff");
         assert_eq!(json["created_at"], 12345);
+        assert!(json.get("compaction_pause").is_none());
+    }
+
+    #[test]
+    fn a_paused_compaction_keeps_its_reason() {
+        use crate::compaction::CompactionPause;
+        let json = PersistedMessage::compaction_paused(CompactionPause::NoRoom).to_value();
+        assert_eq!(json["role"], "notice");
+        assert_eq!(json["compaction_pause"], "no_room");
+        assert!(json["content"].as_str().unwrap().contains("/clear"));
     }
 
     #[test]

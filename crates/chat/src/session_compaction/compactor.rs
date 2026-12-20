@@ -1,13 +1,15 @@
 use std::{path::Path, sync::Arc};
 
 use {
-    antre_agents::model::{
-        LlmProvider, UNKNOWN_CONTEXT_WINDOW, values_to_chat_messages_with_tool_result_limit,
+    antre_agents::{
+        model::{
+            LlmProvider, UNKNOWN_CONTEXT_WINDOW, values_to_chat_messages_with_tool_result_limit,
+        },
+        tool_registry::ToolRegistry,
     },
     antre_common::hooks::{HookPayload, HookRegistry},
     antre_config::{CompactionConfig, CompactionMode, schema::FailoverConfig},
     antre_providers::ProviderRegistry,
-    antre_service_traits::ServiceError,
     antre_sessions::{
         compaction::{CompactionBoundary, context_fingerprint},
         metadata::SqliteSessionMetadata,
@@ -22,7 +24,7 @@ use crate::{
     auto_compact::{CompactionTrigger, estimate_next_input},
     channel_compaction::notify_channels_of_compaction,
     compaction_request::CompactionRequest,
-    compaction_run::{self, CompactionOutcome, is_compaction_message},
+    compaction_run::{self, CompactionOutcome, Summary, is_compaction_message},
     memory_tools::AgentScopedMemoryWriter,
     prompt::{load_prompt_persona_for_agent, resolve_prompt_agent_id},
     runtime::ChatRuntime,
@@ -34,9 +36,31 @@ use crate::{
 };
 
 use super::{
+    continuation::{add_note, can_read_transcript},
     drafts::{Draft, DraftSlots, PendingDraft},
+    health::CompactionHealth,
+    room::{Room, tokens},
     state::add_session_state,
 };
+
+/// Why a session was not compacted. Nothing was written.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum CompactionFailure {
+    #[error(
+        "compaction could not make the conversation small enough: about {after} of {before} \
+         tokens would remain. Start again with /clear, or use a model with a larger context \
+         window."
+    )]
+    NoRoomFreed { before: u64, after: u64 },
+    #[error("{0}")]
+    Failed(String),
+}
+
+impl CompactionFailure {
+    fn failed(error: impl std::fmt::Display) -> Self {
+        Self::Failed(error.to_string())
+    }
+}
 
 /// Run id of a summary that only covers public messages, so a public turn
 /// may read it; see `filter_public_history`.
@@ -53,6 +77,33 @@ pub(crate) struct CompactionOrder<'a> {
     /// The last stored entry is the user message of the turn about to start:
     /// leave it out, so it follows the summary word for word.
     pub before_stored_message: bool,
+    /// The user asked for it.
+    pub manual: bool,
+}
+
+/// What a strategy produced for a session.
+struct Summarised {
+    outcome: CompactionOutcome,
+    /// The summary behind it, when a harder switch can use it again.
+    summary: Option<Summary>,
+    /// It was ready in advance.
+    precomputed: bool,
+}
+
+/// What every compacted context of a session gets beside its messages.
+struct Surroundings {
+    /// Every message covered may be read by a public turn.
+    public: bool,
+    /// For the session state; `None` in a public context.
+    state: Option<SessionFacts>,
+    /// The session's key, when its agent may read the whole transcript.
+    readable: Option<String>,
+    budget: SummaryBudget,
+}
+
+struct SessionFacts {
+    transcript: Vec<Value>,
+    goal_and_plan: Option<String>,
 }
 
 /// How one session compacts: its agent's settings and this run's request.
@@ -73,6 +124,8 @@ pub(crate) struct Compactor {
     pub hook_registry: Option<Arc<HookRegistry>>,
     pub failover_config: FailoverConfig,
     pub drafts: Arc<DraftSlots>,
+    pub health: Arc<CompactionHealth>,
+    pub tool_registry: Arc<RwLock<ToolRegistry>>,
 }
 
 impl Compactor {
@@ -82,13 +135,13 @@ impl Compactor {
     pub(crate) async fn compact(
         &self,
         order: CompactionOrder<'_>,
-    ) -> Result<Vec<Value>, ServiceError> {
+    ) -> Result<Vec<Value>, CompactionFailure> {
         let session_key = order.session_key;
         let context = self
             .session_store
             .read_context(session_key)
             .await
-            .map_err(ServiceError::message)?;
+            .map_err(CompactionFailure::failed)?;
         let mut transcript_len = context.transcript_len;
         let mut history = context.messages;
         if order.before_stored_message
@@ -99,7 +152,7 @@ impl Compactor {
             transcript_len -= 1;
         }
         if history.is_empty() {
-            return Err("nothing to compact".into());
+            return Err(CompactionFailure::failed("nothing to compact"));
         }
         let fingerprint = context_fingerprint(&history);
 
@@ -116,7 +169,11 @@ impl Compactor {
             .map_or(UNKNOWN_CONTEXT_WINDOW, |provider| provider.context_window());
         #[cfg(feature = "metrics")]
         let started = std::time::Instant::now();
-        let (mut outcome, precomputed) = self
+        let Summarised {
+            outcome,
+            summary,
+            precomputed,
+        } = self
             .summarise(
                 session_key,
                 &settings,
@@ -125,34 +182,41 @@ impl Compactor {
                 order.private_context,
             )
             .await
-            .map_err(|error| ServiceError::message(error.to_string()))?;
-        #[cfg(feature = "metrics")]
-        record_metrics(&outcome, precomputed, started);
+            .map_err(CompactionFailure::failed)?;
 
-        let budget = SummaryBudget::for_context_window(provider.as_ref().map(|_| window));
-        if matches!(
-            outcome.effective_mode,
-            CompactionMode::Deterministic | CompactionMode::LlmReplace
-        ) {
-            outcome.history = compress_summary_in_history(outcome.history, budget);
-        }
-        if covers_only_public_messages(&history) {
-            mark_summary_public(&mut outcome.history);
-        }
-        if order.private_context {
-            let transcript = self
-                .session_store
-                .read(session_key)
-                .await
-                .unwrap_or_default();
-            let goal_and_plan = self.state.goal_and_plan(session_key).await;
-            add_session_state(
-                &mut outcome.history,
-                &transcript,
-                goal_and_plan.as_deref(),
-                budget.max_chars,
+        let surroundings = self
+            .surroundings(&order, &history, provider.as_deref())
+            .await;
+        let max_output = provider
+            .as_ref()
+            .and_then(|provider| provider.context_limits().max_output);
+        let trigger = CompactionTrigger::new(u64::from(window), max_output, &settings.config);
+        let room = Room::new(&history, trigger, order.manual);
+        let mut outcome = surroundings.complete(outcome, true);
+        if !room.is_enough(&outcome.history) {
+            let harder =
+                compaction_run::harder(&history, &settings.config, window, summary.as_ref());
+            for candidate in harder {
+                let candidate = surroundings.complete(candidate, false);
+                if tokens(&candidate.history) < tokens(&outcome.history) {
+                    outcome = candidate;
+                }
+                if room.is_enough(&outcome.history) {
+                    break;
+                }
+            }
+            let (before, after) = (room.before(), tokens(&outcome.history));
+            if !room.is_acceptable(&outcome.history) {
+                warn!(before, after, "chat.compact: no room could be made");
+                return Err(CompactionFailure::NoRoomFreed { before, after });
+            }
+            info!(
+                before,
+                after, "chat.compact: the usual mode kept too much, kept less"
             );
         }
+        #[cfg(feature = "metrics")]
+        record_metrics(&outcome, precomputed, started);
 
         // The boundary is written before anything announces it, so a turn that
         // starts on the announcement reads the compacted context.
@@ -166,7 +230,7 @@ impl Compactor {
             .session_store
             .append_compaction_if_current(session_key, boundary, fingerprint)
             .await
-            .map_err(ServiceError::message)?;
+            .map_err(CompactionFailure::failed)?;
         self.drafts.discard(session_key);
         self.session_metadata
             .touch(
@@ -225,6 +289,54 @@ impl Compactor {
         Ok(outcome.history)
     }
 
+    async fn surroundings(
+        &self,
+        order: &CompactionOrder<'_>,
+        history: &[Value],
+        provider: Option<&dyn LlmProvider>,
+    ) -> Surroundings {
+        let budget = SummaryBudget::for_context_window(provider.map(LlmProvider::context_window));
+        let public = covers_only_public_messages(history);
+        if !order.private_context {
+            return Surroundings {
+                public,
+                state: None,
+                readable: None,
+                budget,
+            };
+        }
+        let entry = self.session_metadata.get(order.session_key).await;
+        let sandboxed = match self.state.sandbox_router() {
+            Some(router) => router.is_sandboxed(order.session_key).await,
+            None => false,
+        };
+        // A summary that public turns may read never names the transcript.
+        let readable = match provider {
+            Some(provider) if entry.is_some() && !public => can_read_transcript(
+                &*self.tool_registry.read().await,
+                provider,
+                order.session_key,
+                entry.as_ref(),
+                sandboxed,
+            ),
+            _ => false,
+        };
+        let transcript = self
+            .session_store
+            .read(order.session_key)
+            .await
+            .unwrap_or_default();
+        Surroundings {
+            public,
+            state: Some(SessionFacts {
+                transcript,
+                goal_and_plan: self.state.goal_and_plan(order.session_key).await,
+            }),
+            readable: readable.then(|| order.session_key.to_string()),
+            budget,
+        }
+    }
+
     /// Write the summary ahead of the trigger when the session is close to
     /// it, without waiting. `near_trigger` skips the check for a caller that
     /// measured it.
@@ -235,6 +347,9 @@ impl Compactor {
         near_trigger: bool,
     ) {
         if !cfg!(feature = "llm-compaction") {
+            return;
+        }
+        if self.health.paused(session_key).is_some() {
             return;
         }
         let settings = self.settings(session_key, &Value::Null).await;
@@ -282,7 +397,6 @@ impl Compactor {
         );
     }
 
-    /// The compacted history, and whether its summary was ready in advance.
     async fn summarise(
         &self,
         session_key: &str,
@@ -290,7 +404,7 @@ impl Compactor {
         history: &[Value],
         window: u32,
         private_context: bool,
-    ) -> Result<(CompactionOutcome, bool), compaction_run::CompactionRunError> {
+    ) -> Result<Summarised, compaction_run::CompactionRunError> {
         if settings.config.mode != CompactionMode::Structured {
             let provider = self
                 .summary_provider(session_key, history, &settings.request)
@@ -307,7 +421,11 @@ impl Compactor {
                 settings.max_tool_result_bytes,
             )
             .await?;
-            return Ok((outcome, false));
+            return Ok(Summarised {
+                outcome,
+                summary: None,
+                precomputed: false,
+            });
         }
 
         let pending = self.draft(
@@ -332,8 +450,14 @@ impl Compactor {
             None => Err("the summary was interrupted".to_string()),
         };
         let precomputed = precomputed && summary.is_ok();
-        compaction_run::switch_to_summary(history, &settings.config, window, summary)
-            .map(|outcome| (outcome, precomputed))
+        let written = summary.as_ref().ok().map(|summary| (*summary).clone());
+        let outcome =
+            compaction_run::switch_to_summary(history, &settings.config, window, summary)?;
+        Ok(Summarised {
+            outcome,
+            summary: written,
+            precomputed,
+        })
     }
 
     fn draft(
@@ -528,6 +652,36 @@ impl Compactor {
     }
 }
 
+impl Surroundings {
+    /// `outcome` as the session will store it. `with_skills` gives back the
+    /// text of the skills in use, which the agent can also load again.
+    fn complete(&self, mut outcome: CompactionOutcome, with_skills: bool) -> CompactionOutcome {
+        if matches!(
+            outcome.effective_mode,
+            CompactionMode::Deterministic | CompactionMode::LlmReplace
+        ) {
+            outcome.history = compress_summary_in_history(outcome.history, self.budget);
+        }
+        add_note(&mut outcome.history, self.readable.as_deref());
+        if self.public {
+            mark_summary_public(&mut outcome.history);
+        }
+        if let Some(facts) = &self.state {
+            add_session_state(
+                &mut outcome.history,
+                &facts.transcript,
+                facts.goal_and_plan.as_deref(),
+                if with_skills {
+                    self.budget.max_chars
+                } else {
+                    0
+                },
+            );
+        }
+        outcome
+    }
+}
+
 async fn write_summary_file(
     directory: &Path,
     session_key: &str,
@@ -567,11 +721,15 @@ fn text_tokens(history: &[Value]) -> u64 {
 }
 
 /// Whether a public turn may already read everything in `history`. The
-/// session state is left out: it is never public, and never summarised.
+/// session state is left out: it is never public, and never summarised. So
+/// are notices, which no model reads.
 fn covers_only_public_messages(history: &[Value]) -> bool {
     let read: Vec<Value> = history
         .iter()
-        .filter(|message| !compaction_run::is_session_state(message))
+        .filter(|message| {
+            !compaction_run::is_session_state(message)
+                && message.get("role").and_then(Value::as_str) != Some("notice")
+        })
         .cloned()
         .collect();
     let total = read.len();
@@ -634,6 +792,8 @@ mod tests {
             message("b", true)
         ]));
         assert!(!covers_only_public_messages(&[]));
+        let notice = json!({"role": "notice", "content": "paused"});
+        assert!(covers_only_public_messages(&[message("a", false), notice]));
     }
 
     #[test]

@@ -29,6 +29,8 @@ use {
 mod memory;
 #[path = "auto_compaction/models.rs"]
 mod models;
+#[path = "auto_compaction/paused.rs"]
+mod paused;
 #[path = "auto_compaction/prepared.rs"]
 mod prepared;
 

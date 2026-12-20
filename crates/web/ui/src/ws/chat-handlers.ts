@@ -39,6 +39,7 @@ import {
 	takeThinking,
 	usageFromPayload,
 } from "../pages/chat/transcript/actions";
+import { compactionPauseText } from "../pages/chat/transcript/compaction-pause";
 import { keepCompactionReport } from "../pages/chat/transcript/compaction-reports";
 import { appendItem, clearTranscript, hasItem, removeItem, transcriptItems } from "../pages/chat/transcript/store";
 import { toolVerb } from "../pages/chat/transcript/tools/registry";
@@ -471,6 +472,9 @@ function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: bo
 		removeCompactingStatus(p as CompactPayload);
 		showCompaction(p as CompactPayload);
 		resetTokensAfterCompaction();
+	} else if (p.phase === "paused") {
+		removeCompactingStatus(p as CompactPayload);
+		addNotice("system", compactionPauseText(p.pause, p.message), { markdown: true, tone: "warn" });
 	} else if (p.phase === "error") {
 		removeCompactingStatus(p as CompactPayload);
 		const noticeId = addNotice("error", t("chat:context.compactFailed"), {

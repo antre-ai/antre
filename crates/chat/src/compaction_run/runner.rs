@@ -223,6 +223,30 @@ pub(crate) fn switch_to_summary(
     .map(|outcome| outcome.with_fallback_reason(reason))
 }
 
+/// Ways to keep less of `history` when the mode left too much, gentlest first.
+/// None of them calls a model.
+pub(crate) fn harder(
+    history: &[Value],
+    config: &CompactionConfig,
+    context_window: u32,
+    summary: Option<&Summary>,
+) -> Vec<CompactionOutcome> {
+    let tight = CompactionConfig {
+        protect_head: 0,
+        protect_tail_min: 0,
+        tail_budget_ratio: 0.05,
+        tool_prune_char_threshold: config.tool_prune_char_threshold.min(200),
+        ..config.clone()
+    };
+    let window = capped_window(config, context_window);
+    let same_summary =
+        summary.and_then(|summary| structured::switch(history, &tight, window, summary).ok());
+    same_summary
+        .into_iter()
+        .chain(deterministic::run(history).ok())
+        .collect()
+}
+
 /// Run the strategy `config` selects. `llm_replace` falls back to
 /// `deterministic` when its call fails; `structured` falls back as
 /// [`switch_to_summary`] does. Both say why in `fallback_reason`.
@@ -355,6 +379,35 @@ mod tests {
                 .unwrap();
             assert!(outcome.fallback_reason.unwrap().contains("llm-compaction"));
         }
+    }
+
+    #[test]
+    fn harder_ways_keep_less_and_reuse_the_summary() {
+        let history: Vec<Value> = (0..30)
+            .map(|index| json!({"role": "user", "content": format!("{index} {}", "x".repeat(8_000))}))
+            .collect();
+        let config = CompactionConfig::default();
+        let summary = Summary {
+            text: "notes".into(),
+            covered: history.len(),
+            input_tokens: 0,
+            output_tokens: 0,
+            model: "test::writer".into(),
+        };
+        let size = |outcome: &CompactionOutcome| -> u64 {
+            outcome
+                .history
+                .iter()
+                .map(crate::compaction_run::message_tokens)
+                .sum()
+        };
+        let usual = switch_to_summary(&history, &config, 100_000, Ok(&summary)).unwrap();
+        let harder = harder(&history, &config, 100_000, Some(&summary));
+        assert_eq!(harder.len(), 2);
+        assert!(size(&harder[0]) < size(&usual) / 2);
+        assert_eq!(harder[0].summary_model.as_deref(), Some("test::writer"));
+        assert_eq!(harder[1].effective_mode, CompactionMode::Deterministic);
+        assert_eq!(harder[1].history.len(), 1);
     }
 
     // ── CompactionOutcome broadcast metadata ──────────────────────────

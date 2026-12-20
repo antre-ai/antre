@@ -22,7 +22,7 @@ pub use {
     goal_reason::GoalReason,
     message_origin::{
         BackgroundTaskNotice, BackgroundTaskStatus, GoalTurnNotice, GoalTurnPhase, MessageOrigin,
-        SubAgentNotice, SubAgentOutcome,
+        SessionSender, SubAgentNotice, SubAgentOutcome,
     },
     node_exec::*,
     permission_mode::PermissionMode,

@@ -80,6 +80,14 @@ export default {
 		compactAt: "自动压缩阈值",
 		compactAtCeiling: "{{threshold}}（chat.compaction.max_context_tokens）",
 		compactAtWindow: "{{threshold}}（可用窗口的 {{percent}}）",
+		compactPausedLabel: "自动压缩",
+		compactPausedValue: "已暂停：使用 /compact 或 /clear",
+		compactPausedRefilling:
+			"自动压缩已暂停：最近三次压缩后，上下文都很快再次填满。某个文件或命令输出可能过大，请让助手分小段读取。使用 `/compact` 并说明要保留的内容，或使用 `/clear`，即可重新启用自动压缩。再进行几轮对话后也会自动恢复。",
+		compactPausedNoRoom:
+			"自动压缩已暂停：无法释放足够的空间。剩下的主要是指令、工具和摘要本身。请选择上下文窗口更大的模型、关闭不需要的工具，或使用 `/clear`。再进行几轮对话后会重试。",
+		compactPausedFailing:
+			"自动压缩已暂停：连续失败三次。请尝试 `/compact`（会显示错误），或在“设置 › 记忆”中选择其他压缩模型。再进行几轮对话后会重试。",
 		windowUnknown: "已使用 {{used}} 个 token；模型的上下文窗口大小未知",
 		legend: "上下文窗口各类别占用",
 		estimated: "在提供商报告请求之前，消息的占比按文本长度估算。",

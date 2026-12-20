@@ -397,6 +397,7 @@ impl ChatService for LiveChatService {
             .await
             .map_err(ServiceError::message)?;
         self.compaction_drafts.discard(&session_key);
+        self.compaction_health.reset(&session_key);
         self.session_metadata
             .versions()
             .clear(&session_key)
@@ -440,8 +441,12 @@ impl ChatService for LiveChatService {
                 params: &params,
                 private_context: tool_policy::allows_private_context(&params),
                 before_stored_message: false,
+                manual: true,
             })
-            .await?;
+            .await
+            .map_err(ServiceError::message)?;
+        self.compaction_health.reset(&session_key);
+        self.compaction_health.compacted(&session_key);
         Ok(serde_json::json!(compacted))
     }
 
@@ -767,6 +772,7 @@ impl ChatService for LiveChatService {
                 "contextWindowKnown": context_window_known,
                 "compactThreshold": trigger.threshold,
                 "compactCeiling": trigger.ceiling,
+                "autoCompactionPaused": self.compaction_health.paused(&session_key),
             },
             "breakdown": breakdown,
             "quotaWait": crate::quota_wait::pending(&session_key).as_ref().map(crate::quota_wait::summary_json),

@@ -39,8 +39,8 @@ mod test_support;
 pub(crate) use runner::compaction_mode_key;
 pub(crate) use {
     runner::{
-        CompactionOutcome, CompactionRunError, SETTINGS_HINT, run_compaction, switch_to_summary,
-        verbatim_limit, write_summary,
+        CompactionOutcome, CompactionRunError, SETTINGS_HINT, harder, run_compaction,
+        switch_to_summary, verbatim_limit, write_summary,
     },
     shared::{
         build_state_message, is_compaction_message, is_session_state, message_tokens, settled_len,

@@ -53,6 +53,48 @@ test.describe("Auto-compaction", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a paused compaction says why", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await chatEvent(page, { state: "auto_compact", phase: "start" });
+		const busy = page.getByText("Compacting the conversation: the context window is full…", { exact: true });
+		await expect(busy).toBeVisible();
+		await chatEvent(page, { state: "auto_compact", phase: "paused", pause: "no_room", message: "from the server" });
+		await expect(busy).toBeHidden();
+		await expect(page.getByText("it could not free enough room", { exact: false })).toBeVisible();
+		await expect(page.getByText("from the server", { exact: true })).toHaveCount(0);
+
+		// A reason this page does not know keeps the words of the server.
+		await chatEvent(page, { state: "auto_compact", phase: "paused", pause: "new", message: "from the server" });
+		await expect(page.getByText("from the server", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("/context says when automatic compaction is paused", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.evaluate(() => {
+			const ws = window.__antre_modules.state.ws;
+			const originalSend = ws.send.bind(ws);
+			ws.send = (raw) => {
+				const request = JSON.parse(raw);
+				if (request?.method === "chat.context")
+					window.__contextRequests = [...(window.__contextRequests || []), request.id];
+				originalSend(raw);
+			};
+			const receive = ws.onmessage;
+			ws.onmessage = (event) => {
+				const frame = JSON.parse(event.data);
+				if (!window.__contextRequests?.includes(frame.id)) return receive.call(ws, event);
+				frame.payload.tokenUsage.autoCompactionPaused = "refilling";
+				return receive.call(ws, new MessageEvent("message", { data: JSON.stringify(frame) }));
+			};
+		});
+		await runSlash(page, "/context");
+		await expect(
+			page.getByTestId("context-card").getByText("Paused: use /compact or /clear", { exact: true }),
+		).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the compact card names the model that wrote the summary", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await chatEvent(page, {

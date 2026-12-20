@@ -1060,11 +1060,11 @@ impl LiveChatService {
             let mut run_compaction = None;
             if let Some(turn) = &turn_compaction {
                 let config = &persona.config.chat.compaction;
-                if let Some(compacted) = turn.before_turn(&*provider, &history, &text, config).await
-                {
+                let start = turn.before_turn(&*provider, &history, &text, config).await;
+                // What was stored sits between the user message and the reply.
+                user_message_index += start.stored;
+                if let Some(compacted) = start.history {
                     history = compacted;
-                    // The boundary sits between the user message and the reply.
-                    user_message_index += 1;
                 }
                 run_compaction = Some(turn.clone().for_run(&*provider, &history, &text, config));
             }
@@ -1268,7 +1268,7 @@ impl LiveChatService {
                 if !ephemeral && let Ok(count) = session_store.count(&session_key_clone).await {
                     session_metadata.touch(&session_key_clone, count).await;
                     if let Some(turn) = &turn_compaction {
-                        turn.warm_up_after_turn();
+                        turn.completed(stream_only);
                     }
 
                     // ── Periodic background memory extraction ──────────────

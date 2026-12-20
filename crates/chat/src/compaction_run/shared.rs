@@ -8,7 +8,7 @@ use {
     antre_config::CompactionConfig,
     antre_sessions::{
         MessageContent, PersistedMessage,
-        compaction::{COMPACTED_MARKER_PREFIX, SUMMARY_PREFIX},
+        compaction::{COMPACTED_MARKER_PREFIX, SUMMARY_PREFIX, without_note},
     },
     serde_json::Value,
 };
@@ -501,6 +501,7 @@ pub(super) fn previous_summary(history: &[Value]) -> Option<&str> {
         .rev()
         .filter(|message| is_compaction_message(message))
         .find_map(|message| text_after(message, SUMMARY_PREFIX))
+        .map(without_note)
 }
 
 /// Build a single user message that replaces the dropped middle region in

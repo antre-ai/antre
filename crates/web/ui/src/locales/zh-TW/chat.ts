@@ -80,6 +80,14 @@ export default {
 		compactAt: "自動壓縮門檻",
 		compactAtCeiling: "{{threshold}}（chat.compaction.max_context_tokens）",
 		compactAtWindow: "{{threshold}}（可用視窗的 {{percent}}）",
+		compactPausedLabel: "自動壓縮",
+		compactPausedValue: "已暫停：使用 /compact 或 /clear",
+		compactPausedRefilling:
+			"自動壓縮已暫停：最近三次壓縮後，上下文都很快再次填滿。某個檔案或命令輸出可能過大，請讓助理分小段讀取。使用 `/compact` 並說明要保留的內容，或使用 `/clear`，即可重新啟用自動壓縮。再進行幾輪對話後也會自動恢復。",
+		compactPausedNoRoom:
+			"自動壓縮已暫停：無法釋放足夠的空間。剩下的主要是指令、工具和摘要本身。請選擇上下文視窗更大的模型、關閉不需要的工具，或使用 `/clear`。再進行幾輪對話後會重試。",
+		compactPausedFailing:
+			"自動壓縮已暫停：連續失敗三次。請嘗試 `/compact`（會顯示錯誤），或在「設定 › 記憶」中選擇其他壓縮模型。再進行幾輪對話後會重試。",
 		windowUnknown: "已使用 {{used}} 個 token；模型的上下文視窗大小未知",
 		legend: "上下文視窗各類別佔用",
 		estimated: "在供應商回報請求之前，訊息的佔比依文字長度估算。",

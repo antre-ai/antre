@@ -140,6 +140,8 @@ export interface ChatPayload {
 	autoContinue?: { iteration: number; maxIterations: number | null };
 	/** `notice`: the progress of the goal is unknown; `reason` says why. */
 	goalCheckFailed?: boolean;
+	/** `auto_compact`, phase `paused`: why compaction stopped. */
+	pause?: string;
 	/** `notice`: the goal that stopped, as it stands. */
 	goalEnded?: SessionGoal;
 	/** `quota_wait`, `provider_failover`: the account that refused. */

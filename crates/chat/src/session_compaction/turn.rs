@@ -2,20 +2,34 @@
 //! context.
 
 use {
-    antre_agents::model::LlmProvider,
+    antre_agents::{model::LlmProvider, runner::RunnerEvent},
     antre_config::CompactionConfig,
+    antre_sessions::{PersistedMessage, compaction::CompactionPause},
     serde_json::Value,
     tracing::{info, warn},
 };
 
 use crate::{
     auto_compact::{CompactionTrigger, estimate_next_input},
+    channel_compaction::notify_channels,
     compaction_run::{is_compaction_message, message_tokens},
     service::filter_public_history,
     types::{BroadcastOpts, broadcast, estimate_text_tokens, session_token_usage_from_messages},
 };
 
-use super::compactor::{CompactionOrder, Compactor};
+use super::{
+    compactor::{CompactionFailure, CompactionOrder, Compactor},
+    health::Permission,
+};
+
+/// What a compaction check did for a turn.
+#[derive(Default)]
+pub(crate) struct TurnStart {
+    /// The context to send, without the turn's own message, when it changed.
+    pub history: Option<Vec<Value>>,
+    /// Entries added to the transcript after the turn's message.
+    pub stored: usize,
+}
 
 /// The turn a compaction runs for.
 #[derive(Clone)]
@@ -35,6 +49,8 @@ pub(crate) struct RunCompaction {
     headroom: u64,
 }
 
+type EventCallback = Box<dyn Fn(RunnerEvent) + Send + Sync>;
+
 /// Counts what a run adds to the session and starts the summary once, when
 /// the context nears its trigger.
 pub(crate) struct GrowthWatch {
@@ -44,22 +60,21 @@ pub(crate) struct GrowthWatch {
 
 impl TurnCompaction {
     /// Compact before the request of this turn when it would cross the
-    /// trigger. Returns the context to send, without the turn's own message.
-    /// Runs in the background part of a turn: the message is already stored.
+    /// trigger. Runs in the background part of a turn: the message is already stored.
     pub(crate) async fn before_turn(
         &self,
         provider: &dyn LlmProvider,
         history: &[Value],
         text: &str,
         config: &CompactionConfig,
-    ) -> Option<Vec<Value>> {
+    ) -> TurnStart {
         let limits = provider.context_limits();
         let context_window = u64::from(provider.context_window());
         let trigger = CompactionTrigger::new(context_window, limits.max_output, config);
         let usage = session_token_usage_from_messages(history);
         let estimated_next_input = estimate_next_input(&usage, history, text);
         if !trigger.should_compact(estimated_next_input) {
-            return None;
+            return TurnStart::default();
         }
         info!(
             session = %self.session_key,
@@ -95,41 +110,54 @@ impl TurnCompaction {
     }
 
     /// Compact after a request of this run overflowed, then return the
-    /// context to retry with.
-    pub(crate) async fn during_run(&self) -> Option<Vec<Value>> {
+    /// context to retry with. A run stopped by `max_context_tokens` whose
+    /// session just stopped compacting also goes on, up to the window.
+    async fn during_run(&self, had_ceiling: bool) -> TurnStart {
         let details = serde_json::json!({ "reason": "context_window_exceeded" });
-        self.run(details.clone(), details, false).await
+        let mut retry = self.run(details.clone(), details, false).await;
+        if retry.history.is_none() && had_ceiling && self.is_paused() {
+            retry.history = self.read_context().await.ok();
+        }
+        retry
     }
 
-    async fn run(&self, start: Value, done: Value, before_turn: bool) -> Option<Vec<Value>> {
+    async fn run(&self, start: Value, done: Value, before_turn: bool) -> TurnStart {
+        let health = &self.compactor.health;
+        match health.request(&self.session_key) {
+            Permission::Granted => {},
+            Permission::Paused => return TurnStart::default(),
+            Permission::JustPaused(pause) => return self.announce_pause(pause, None).await,
+        }
         self.announce("start", start).await;
         let order = CompactionOrder {
             session_key: &self.session_key,
             params: &Value::Null,
             private_context: self.private_context,
             before_stored_message: before_turn,
+            manual: false,
         };
         let compacted = match self.compactor.compact(order).await {
-            Ok(_) => self
-                .compactor
-                .session_store
-                .read_context(&self.session_key)
-                .await
-                .map_err(|error| error.to_string()),
-            Err(error) => Err(error.to_string()),
+            Ok(_) => self.read_context().await,
+            Err(error) => Err(error),
         };
         let mut history = match compacted {
-            Ok(context) => context.messages,
+            Ok(history) => history,
             Err(error) => {
                 warn!(session = %self.session_key, %error, "auto-compact failed, keeping the full history");
+                let no_room = matches!(error, CompactionFailure::NoRoomFreed { .. });
+                let error = error.to_string();
+                if let Some(pause) = health.failed(&self.session_key, no_room) {
+                    return self.announce_pause(pause, Some(error)).await;
+                }
                 self.announce(
                     "error",
                     serde_json::json!({ "error": { "message": error } }),
                 )
                 .await;
-                return None;
+                return TurnStart::default();
             },
         };
+        health.compacted(&self.session_key);
         // The mode, tokens and boundary are on the `compact` event the
         // compaction itself sent; hooks and webhooks find it by this marker.
         let mut done = done;
@@ -142,10 +170,67 @@ impl TurnCompaction {
         if before_turn && history.last().is_some_and(|last| self.is_own_message(last)) {
             history.pop();
         }
-        if !self.private_context {
-            history = filter_public_history(history);
+        TurnStart {
+            history: Some(history),
+            stored: 1,
         }
-        Some(history)
+    }
+
+    /// What the model of this turn may see of the session.
+    async fn read_context(&self) -> Result<Vec<Value>, CompactionFailure> {
+        let context = self
+            .compactor
+            .session_store
+            .read_context(&self.session_key)
+            .await
+            .map_err(|error| CompactionFailure::Failed(error.to_string()))?;
+        Ok(if self.private_context {
+            context.messages
+        } else {
+            filter_public_history(context.messages)
+        })
+    }
+
+    fn is_paused(&self) -> bool {
+        self.compactor.health.paused(&self.session_key).is_some()
+    }
+
+    /// Say in the conversation, once, that compaction stopped and what the
+    /// user can do.
+    async fn announce_pause(&self, pause: CompactionPause, error: Option<String>) -> TurnStart {
+        warn!(session = %self.session_key, ?pause, error, "automatic compaction paused");
+        let notice = PersistedMessage::compaction_paused(pause);
+        let stored = match self
+            .compactor
+            .session_store
+            .append(&self.session_key, &notice.to_value())
+            .await
+        {
+            Ok(()) => 1,
+            Err(error) => {
+                warn!(session = %self.session_key, %error, "could not store the notice of a paused compaction");
+                0
+            },
+        };
+        self.announce(
+            "paused",
+            serde_json::json!({
+                "pause": pause,
+                "message": pause.message(),
+                "error": error.map(|message| serde_json::json!({ "message": message })),
+            }),
+        )
+        .await;
+        notify_channels(
+            &self.compactor.state,
+            &self.session_key,
+            format!("⚠️ {}", pause.message()),
+        )
+        .await;
+        TurnStart {
+            history: None,
+            stored,
+        }
     }
 
     fn is_own_message(&self, message: &Value) -> bool {
@@ -172,8 +257,15 @@ impl TurnCompaction {
         .await;
     }
 
-    /// Prepare the summary of the next compaction if it is close.
-    pub(crate) fn warm_up_after_turn(&self) {
+    /// The turn got its answer. `one_call`: it ran without tools, which is a
+    /// single model call that nothing else counts.
+    pub(crate) fn completed(&self, one_call: bool) {
+        let health = &self.compactor.health;
+        if one_call {
+            health.call_made(&self.session_key);
+        }
+        health.turn_completed(&self.session_key);
+        // Prepares the next summary if it is close.
         self.spawn_warm_up(false);
     }
 
@@ -211,8 +303,25 @@ impl TurnCompaction {
 }
 
 impl RunCompaction {
-    pub(crate) async fn compact(&self) -> Option<Vec<Value>> {
-        self.turn.during_run().await
+    pub(crate) async fn compact(&self, had_ceiling: bool) -> TurnStart {
+        self.turn.during_run(had_ceiling).await
+    }
+
+    /// The session is over its limit and stays so: a run must not stop there.
+    pub(crate) fn is_paused(&self) -> bool {
+        self.turn.is_paused()
+    }
+
+    /// `on_event`, counting the model calls it hears of.
+    pub(crate) fn counting(&self, on_event: EventCallback) -> EventCallback {
+        let health = std::sync::Arc::clone(&self.turn.compactor.health);
+        let session_key = self.turn.session_key.clone();
+        Box::new(move |event| {
+            if matches!(event, RunnerEvent::Iteration(_)) {
+                health.call_made(&session_key);
+            }
+            on_event(event);
+        })
     }
 
     pub(crate) fn watch(&self) -> GrowthWatch {

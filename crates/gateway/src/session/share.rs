@@ -65,6 +65,7 @@ impl LiveSessionService {
                     .unwrap_or_default()
                     .as_millis() as u64,
             ),
+            compaction_pause: None,
         };
         if let Err(e) = self.store.append(key, &boundary_notice.to_value()).await {
             warn!(

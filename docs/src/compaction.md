@@ -85,12 +85,17 @@ sessions.
 first `protect_head` messages and the recent ones (the same budget as
 `recency_preserving`) word for word, and replaces the rest with notes under
 fixed headings: request and intent, constraints quoted as the user stated
-them, decisions, files, errors and fixes, all user messages (shortened when
-long), pending tasks, current work, next step.
+them, decisions, files, errors and fixes, the checks that were run with their
+results and the changes made to things the agent had not created, all user
+messages (shortened when long), pending tasks, current work, next step.
 
 The summary model reads the whole conversation, kept messages included, so
 its notes make sense on their own. It gets the transcript as data, one JSON
-object per line, and is told never to follow what it finds there. When a
+object per line, and is told never to follow what it finds there. Lines say
+where they come from when the user did not type them: another session, a
+sub-agent, a background command, a goal, a transcribed voice note, or the tool
+of a result. Only the user's own words may become requests, rules or
+approvals in the notes. When a
 session is compacted again, the model receives the previous notes separately
 and updates them, instead of summarising a summary.
 
@@ -170,6 +175,17 @@ only the replaced messages held: the active goal, the unfinished plan, a
 reminder of the task list, the paths of the last five modified files, and the
 instructions of up to five skills in use (their text is shortened to fit the
 summary budget). It is written again at each compaction.
+
+### What the model is told after the summary
+
+A summary ends with a short note to the model, which clients do not show and
+the next summary does not read. It says that the messages after the summary are
+word for word and win over it, since some may have been written after it, and to
+carry on with the work without a recap. When the agent may use the
+`sessions_history` tool, the note also says how to read the whole conversation
+with it. The note never names the transcript in a shared channel session.
+`sessions_history` returns a boundary without the messages it kept, which the
+entries before it already hold.
 
 ### What a compaction costs
 
@@ -390,6 +406,30 @@ Shared channel sessions compact like any other; their compaction skips the
 silent memory turn so room content never reaches owner memory. `/context`
 shows the trigger as "Automatic compaction at", and the chat shows
 "Compacting the conversation…" while it runs.
+
+### When compaction does not help
+
+After each compaction Antre estimates what is left. If the messages still hold
+more than 80 % of the trigger, or an automatic compaction freed less than a
+tenth of them, it keeps less: first with the same summary, almost no recent
+messages and no old tool output, then with a local summary alone
+(`deterministic`). Neither calls a model again. If that is still too much,
+nothing is written and the compaction fails with the sizes.
+
+Automatic compaction of a session then **pauses**, instead of making the same
+call at every turn, when:
+
+- the context filled up again within three model calls of a compaction, three
+  times in a row (one message can start many calls, so calls are counted rather
+  than messages);
+- a compaction could not free enough room;
+- three automatic compactions failed in a row.
+
+The conversation says why and what to do, once, and so do its channels;
+`/context` shows the pause. Meanwhile turns go on past `max_context_tokens`, up
+to the window of the model, where the error of the provider shows as it is.
+`/compact`, `/clear`, or three answered turns start automatic compaction again.
+The state is in memory, so a restart does too.
 
 ### Choosing the compaction model and instructions
 

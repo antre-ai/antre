@@ -15,6 +15,15 @@ pub enum MessageOrigin {
     Goal(GoalTurnNotice),
     /// A sub-agent started in the background has finished.
     SubAgent(SubAgentNotice),
+    /// The agent of another session sent it.
+    Session(SessionSender),
+}
+
+/// The session a message came from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSender {
+    pub session_key: String,
 }
 
 /// How a background sub-agent ended.

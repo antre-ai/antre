@@ -60,6 +60,8 @@ interface TokenUsageData {
 	contextWindowKnown?: boolean;
 	compactThreshold?: number;
 	compactCeiling?: number | null;
+	/** Why automatic compaction is paused; null while it works. */
+	autoCompactionPaused?: string | null;
 }
 
 export interface PromptMemoryData {
@@ -379,6 +381,10 @@ function TokensPart({ data }: PartProps): VNode {
 					tokens(t("chat:ctx.nextInput"), nextInput),
 					left && { label: t("chat:ctx.contextLeft"), value: left },
 					usage.compactThreshold && { label: t("chat:context.compactAt"), value: compactAtLabel(usage) },
+					usage.autoCompactionPaused && {
+						label: t("chat:context.compactPausedLabel"),
+						value: t("chat:context.compactPausedValue"),
+					},
 				])}
 			/>
 		</Facts>

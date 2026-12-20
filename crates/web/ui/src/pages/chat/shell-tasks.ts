@@ -43,7 +43,8 @@ export interface BackgroundTaskNotice {
 	tail: string;
 }
 
-/** Why a user-role message was sent by the server; mirrors `MessageOrigin`. */
+/** Why a user-role message was sent by the server; mirrors `MessageOrigin`, without
+ *  the kinds shown as ordinary messages, such as `session`. */
 export type MessageOrigin = BackgroundTaskNotice | GoalTurnNotice | SubAgentNotice;
 
 export function isMessageOrigin(value: unknown): value is MessageOrigin {

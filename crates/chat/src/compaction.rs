@@ -193,6 +193,7 @@ pub fn format_compact_summary(summary: &str) -> String {
 pub fn extract_existing_compacted_summary(history: &[Value]) -> Option<String> {
     let first = history.first()?;
     let content = first.get("content").and_then(Value::as_str)?;
+    let content = antre_sessions::compaction::without_note(content);
     // Strip outer wrapper and continuation boilerplate so that only the
     // actual summary text is returned for re-compaction. Without this,
     // `parse_summary_sections` would capture the preamble and resume

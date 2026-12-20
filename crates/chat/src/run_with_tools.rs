@@ -62,7 +62,7 @@ use crate::{
         ActiveAssistantDraft, EventForwarder, build_tool_call_assistant_message,
         persist_tool_history_pair,
     },
-    session_compaction::RunCompaction,
+    session_compaction::{RunCompaction, TurnStart},
     types::*,
 };
 
@@ -373,6 +373,10 @@ pub(crate) async fn run_with_tools(
     let provider_name_for_events = provider_name.to_string();
     let active_partial_for_events = active_partial_assistant.as_ref().map(Arc::clone);
     let (on_event, mut event_rx) = ordered_runner_event_callback();
+    let on_event = match compaction {
+        Some(compaction) => compaction.counting(on_event),
+        None => on_event,
+    };
     let buffer_text = crate::message_lifecycle::buffers_text(hook_registry.as_deref());
     let channel_stream_dispatcher = if buffer_text {
         None
@@ -1082,9 +1086,9 @@ pub(crate) async fn run_with_tools(
     let steer_task = steering::spawn_steer_forwarder(state, session_key, &steer_inbox);
 
     let provider_ref = provider.clone();
-    // Only runs with a session to compact stop at the ceiling; the retry below compacts it.
+    // Only runs whose session can compact stop at the ceiling; the retry below compacts it.
     let context_ceiling = compaction
-        .is_some()
+        .is_some_and(|compaction| !compaction.is_paused())
         .then_some(persona.config.chat.compaction.max_context_tokens)
         .filter(|ceiling| *ceiling > 0)
         .map(|ceiling| u32::try_from(ceiling).unwrap_or(u32::MAX));
@@ -1108,8 +1112,8 @@ pub(crate) async fn run_with_tools(
         await_with_agent_timeout(runtime_limits.timeout_secs, run_started, first_agent_future)
             .await;
 
-    // Boundaries appended during this run shift the final reply's index.
-    let mut boundaries_appended = 0usize;
+    // Entries a compaction stored during this run shift the final reply's index.
+    let mut compaction_entries = 0usize;
     // On context-window overflow, compact the session and retry once.
     let result = match first_result {
         Err(AgentRunError::ContextWindowExceeded(ref msg)) => {
@@ -1119,13 +1123,13 @@ pub(crate) async fn run_with_tools(
                 error = %msg,
                 "context window exceeded — compacting and retrying"
             );
-            let compacted = match compaction {
-                Some(compaction) => compaction.compact().await,
-                None => None,
+            let retry = match compaction {
+                Some(compaction) => compaction.compact(context_ceiling.is_some()).await,
+                None => TurnStart::default(),
             };
-            match compacted {
+            compaction_entries = retry.stored;
+            match retry.history {
                 Some(context) => {
-                    boundaries_appended += 1;
                     let context =
                         crate::media_images::resolve_history(&context, session_store, session_key)
                             .await;
@@ -1148,7 +1152,9 @@ pub(crate) async fn run_with_tools(
                         Some(steer_inbox.clone()),
                         AgentLoopLimits {
                             max_iterations: runtime_limits.max_iterations,
-                            context_ceiling,
+                            context_ceiling: context_ceiling.filter(|_| {
+                                compaction.is_some_and(|compaction| !compaction.is_paused())
+                            }),
                         },
                     );
                     await_with_agent_timeout(
@@ -1242,7 +1248,7 @@ pub(crate) async fn run_with_tools(
             .await?;
             let is_silent = display_text.trim().is_empty();
             let assistant_message_index =
-                user_message_index + 1 + (tool_calls_made * 2) + boundaries_appended;
+                user_message_index + 1 + (tool_calls_made * 2) + compaction_entries;
 
             // Generate & persist TTS audio for voice-medium web UI replies.
             let mut audio_warning: Option<String> = None;

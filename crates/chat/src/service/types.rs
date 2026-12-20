@@ -42,7 +42,7 @@ use crate::{
     error,
     reasoning::{LiveReasoning, Reasoning},
     runtime::ChatRuntime,
-    session_compaction::{Compactor, DraftSlots},
+    session_compaction::{CompactionHealth, Compactor, DraftSlots},
     types::*,
 };
 
@@ -445,6 +445,8 @@ pub struct LiveChatService {
     pub(in crate::service) failover_config: antre_config::schema::FailoverConfig,
     /// Compaction summaries written ahead of the trigger.
     pub(in crate::service) compaction_drafts: Arc<DraftSlots>,
+    /// Sessions whose automatic compaction is paused.
+    pub(in crate::service) compaction_health: Arc<CompactionHealth>,
 }
 
 impl LiveChatService {
@@ -519,6 +521,7 @@ impl LiveChatService {
             config: antre_config::discover_and_load(),
             failover_config: antre_config::schema::FailoverConfig::default(),
             compaction_drafts: Arc::default(),
+            compaction_health: Arc::default(),
         }
     }
 
@@ -839,6 +842,8 @@ impl LiveChatService {
             hook_registry: self.hook_registry.clone(),
             failover_config: self.failover_config.clone(),
             drafts: Arc::clone(&self.compaction_drafts),
+            health: Arc::clone(&self.compaction_health),
+            tool_registry: Arc::clone(&self.tool_registry),
         }
     }
 

@@ -1067,6 +1067,12 @@ pub(super) async fn complete_startup(
                         "text": req.message,
                         "_session_key": req.key,
                     });
+                    if let Some(session_key) = req.sender {
+                        params[antre_chat::params::MESSAGE_ORIGIN] =
+                            serde_json::json!(antre_protocol::MessageOrigin::Session(
+                                antre_protocol::SessionSender { session_key },
+                            ));
+                    }
                     if let Some(model) = req.model {
                         params["model"] = serde_json::json!(model);
                     }

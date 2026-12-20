@@ -23,6 +23,55 @@ pub const SUMMARY_PREFIX: &str = "[Conversation Summary]\n\n";
 /// Prefix of the middle marker `recency_preserving` produces.
 pub const COMPACTED_MARKER_PREFIX: &str = "[Conversation Compacted]\n\n";
 
+/// Ends a summary. What follows is addressed to the model: clients and the
+/// next summary leave it out.
+pub const SUMMARY_END: &str = "\n\n[End of summary]\n\n";
+
+/// Why a session stopped compacting by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CompactionPause {
+    /// The context filled up again right after several compactions in a row.
+    Refilling,
+    /// A compaction could not make the context small enough.
+    NoRoom,
+    /// Several compactions in a row failed.
+    Failing,
+}
+
+impl CompactionPause {
+    /// What happened and what the user can do, in English.
+    #[must_use]
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::Refilling => {
+                "Automatic compaction is paused: the context filled up again right after each of \
+                 the last three compactions. A file or a command output is probably too large: ask \
+                 for smaller parts of it. `/compact` followed by what to keep, or `/clear`, starts \
+                 automatic compaction again. It also starts again after a few more turns."
+            },
+            Self::NoRoom => {
+                "Automatic compaction is paused: it could not free enough room. What is left is \
+                 mostly the instructions, the tools and the summary itself. Choose a model with a \
+                 larger context window, turn off tools you do not need, or use `/clear`. It is \
+                 tried again after a few more turns."
+            },
+            Self::Failing => {
+                "Automatic compaction is paused: it failed three times in a row. Try `/compact`, \
+                 which shows the error, or choose another compaction model in Settings › Memory. \
+                 It is tried again after a few more turns."
+            },
+        }
+    }
+}
+
+/// `body` without what [`SUMMARY_END`] separates from it.
+#[must_use]
+pub fn without_note(body: &str) -> &str {
+    body.rsplit_once(SUMMARY_END)
+        .map_or(body, |(summary, _)| summary)
+}
+
 /// A compaction boundary, stored as `{"role": "compaction", ...}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CompactionBoundary {
@@ -194,6 +243,7 @@ pub fn summary_body(messages: &[Value]) -> Option<&str> {
         content
             .strip_prefix(SUMMARY_PREFIX)
             .or_else(|| content.strip_prefix(COMPACTED_MARKER_PREFIX))
+            .map(without_note)
     })
 }
 
@@ -266,6 +316,14 @@ mod tests {
             crate::message::PersistedMessage::Compaction(CompactionBoundary { summary, .. })
                 if summary == "body"
         ));
+    }
+
+    #[test]
+    fn the_note_to_the_model_is_not_part_of_the_summary() {
+        let content = format!("{SUMMARY_PREFIX}body{SUMMARY_END}Carry on.");
+        let entry = boundary(vec![json!({"role": "user", "content": content})], 1);
+        assert_eq!(entry["summary"], "body");
+        assert_eq!(without_note("no note"), "no note");
     }
 
     #[test]

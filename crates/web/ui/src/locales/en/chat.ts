@@ -148,6 +148,14 @@ export default {
 		compactAt: "Automatic compaction at",
 		compactAtCeiling: "{{threshold}} (chat.compaction.max_context_tokens)",
 		compactAtWindow: "{{threshold}} ({{percent}} of the usable window)",
+		compactPausedLabel: "Automatic compaction",
+		compactPausedValue: "Paused: use /compact or /clear",
+		compactPausedRefilling:
+			"Automatic compaction is paused: the context filled up again right after each of the last three compactions. A file or a command output is probably too large: ask for smaller parts of it. `/compact` followed by what to keep, or `/clear`, starts automatic compaction again. It also starts again after a few more turns.",
+		compactPausedNoRoom:
+			"Automatic compaction is paused: it could not free enough room. What is left is mostly the instructions, the tools and the summary itself. Choose a model with a larger context window, turn off tools you do not need, or use `/clear`. It is tried again after a few more turns.",
+		compactPausedFailing:
+			"Automatic compaction is paused: it failed three times in a row. Try `/compact`, which shows the error, or choose another compaction model in Settings › Memory. It is tried again after a few more turns.",
 		windowUnknown: "{{used}} tokens used; the size of the model's context window is unknown",
 		legend: "Context window usage by category",
 		estimated:

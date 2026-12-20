@@ -23,6 +23,7 @@ import {
 	showThinking,
 	usageFromPayload,
 } from "../pages/chat/transcript/actions";
+import { compactionPauseText } from "../pages/chat/transcript/compaction-pause";
 import { compactionReport } from "../pages/chat/transcript/compaction-reports";
 import { withLiveRows } from "../pages/chat/transcript/live-rows";
 import {
@@ -299,7 +300,7 @@ function historyToItems(history: HistoryMessage[], sessionKey: string): Transcri
 				kind: "notice",
 				id: historyItemId("notice", msg, position),
 				level: "system",
-				text: typeof msg.content === "string" ? msg.content : "",
+				text: compactionPauseText(msg.compaction_pause, msg.content),
 				markdown: true,
 				historyIndex: historyIndexFromMessage(msg) ?? undefined,
 			});

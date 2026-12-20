@@ -30,6 +30,8 @@ pub struct SendToSessionRequest {
     pub model: Option<String>,
     /// Account (id or slug) of the model's provider.
     pub account: Option<String>,
+    /// The session whose agent sends it.
+    pub sender: Option<String>,
 }
 
 /// Callback used by `sessions_send`.
@@ -356,7 +358,7 @@ impl AgentTool for SessionsHistoryTool {
     }
 
     fn description(&self) -> &str {
-        "Read paginated message history from another session."
+        "Read paginated message history from a session."
     }
 
     fn parameters_schema(&self) -> Value {
@@ -407,7 +409,12 @@ impl AgentTool for SessionsHistoryTool {
 
         let end = total.saturating_sub(offset);
         let start = end.saturating_sub(limit);
-        let messages: Vec<Value> = all_messages[start..end].to_vec();
+        // A boundary repeats what it kept, which the entries before it hold.
+        let messages: Vec<Value> = all_messages[start..end]
+            .iter()
+            .cloned()
+            .map(antre_sessions::compaction::display_entry)
+            .collect();
 
         Ok(serde_json::json!({
             "key": key,
@@ -503,6 +510,7 @@ impl AgentTool for SessionsSendTool {
             wait_for_reply,
             model,
             account,
+            sender: owned_str_param(&params, &["_session_key"]),
         })
         .await?;
 
@@ -624,6 +632,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sessions_history_leaves_out_what_a_compaction_kept() -> TestResult<()> {
+        let metadata = Arc::new(SqliteSessionMetadata::new(test_pool().await?));
+        metadata.upsert("main", None).await?;
+        let tmp = tempfile::tempdir()?;
+        let store = Arc::new(SessionStore::new(tmp.path().to_path_buf()));
+        let kept =
+            serde_json::json!({"role": "user", "content": "[Conversation Summary]\n\nnotes"});
+        let boundary = antre_sessions::compaction::CompactionBoundary::new(vec![kept], 3, None);
+        store.append("main", &boundary.to_value()).await?;
+
+        let result = SessionsHistoryTool::new(store, metadata)
+            .execute(serde_json::json!({"key": "main"}))
+            .await?;
+        assert_eq!(result["messages"][0]["summary"], "notes");
+        assert!(result["messages"][0].get("context").is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn sessions_history_rejects_missing_session() -> TestResult<()> {
         let metadata = Arc::new(SqliteSessionMetadata::new(test_pool().await?));
         let tmp = tempfile::tempdir()?;
@@ -739,6 +766,7 @@ mod tests {
                 assert_eq!(req.key, "session:target");
                 assert!(req.message.starts_with("[From: coordinator]"));
                 assert!(req.wait_for_reply);
+                assert_eq!(req.sender.as_deref(), Some("session:sender"));
                 Ok(serde_json::json!({
                     "text": "ok",
                     "inputTokens": 1,
@@ -753,7 +781,8 @@ mod tests {
                 "key": "session:target",
                 "message": "Do work",
                 "context": "coordinator",
-                "wait_for_reply": true
+                "wait_for_reply": true,
+                "_session_key": "session:sender"
             }))
             .await?;
 
