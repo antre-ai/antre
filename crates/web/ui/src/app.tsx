@@ -58,6 +58,7 @@ import { initTheme, injectMarkdownStyles } from "./theme";
 import type { VaultStatus } from "./types/gon";
 import type { DeliveryPayload } from "./types/ws-events";
 import * as _ui from "./ui";
+import { initUpdateBanner } from "./update-banner";
 import { connect } from "./websocket";
 import * as _wsConnect from "./ws-connect";
 
@@ -169,8 +170,6 @@ function startAppAfterI18n(): void {
 	});
 }
 
-const UPDATE_DISMISS_KEY = "antre-update-dismissed-version";
-let currentUpdateVersion: string | null = null;
 const vaultNeedsUser = signal(false);
 
 // Show git branch banner when running on a non-main branch.
@@ -180,19 +179,11 @@ try {
 	// Non-fatal — branch indicator is cosmetic.
 }
 gon.onChange("git_branch", showBranchBanner as (v: unknown) => void);
-try {
-	showUpdateBanner(gon.get("update") as { available?: boolean; latest_version?: string; release_url?: string } | null);
-} catch (_) {
-	// Non-fatal — update indicator is cosmetic.
-}
-gon.onChange("update", showUpdateBanner as (v: unknown) => void);
-onEvent("update.available", showUpdateBanner as (payload: unknown) => void);
+initUpdateBanner();
 startModUi();
 onEvent("delivery", (payload: unknown) => {
 	_deliveryEvents.handleDeliveryEvent(payload as DeliveryPayload);
 });
-initUpdateBannerDismiss();
-initUpdateNowButton();
 void i18nReady.then(() => showVaultBanner(gon.get("vault_status") ?? null));
 gon.onChange("vault_status", showVaultBanner as (v: unknown) => void);
 
@@ -390,79 +381,6 @@ fetch("/api/auth/status")
 		// If auth check fails, proceed anyway (backward compat).
 		startAppAfterI18n();
 	});
-
-function showUpdateBanner(update: { available?: boolean; latest_version?: string; release_url?: string } | null): void {
-	const el = document.getElementById("updateBanner");
-	if (!el) return;
-
-	const latestVersion = update?.latest_version || null;
-	currentUpdateVersion = latestVersion;
-	const dismissedVersion = localStorage.getItem(UPDATE_DISMISS_KEY);
-
-	if (update?.available && (!latestVersion || dismissedVersion !== latestVersion)) {
-		const versionEl = document.getElementById("updateLatestVersion");
-		if (versionEl) {
-			versionEl.textContent = latestVersion ? `v${latestVersion}` : "";
-		}
-		const linkEl = S.$<HTMLAnchorElement>("updateReleaseLink");
-		if (linkEl && update.release_url) {
-			linkEl.href = update.release_url;
-		}
-		el.style.display = "";
-	} else {
-		el.style.display = "none";
-	}
-}
-
-function initUpdateBannerDismiss(): void {
-	const dismissBtn = S.$("updateDismissBtn");
-	if (!dismissBtn || dismissBtn.dataset.bound === "1") return;
-	dismissBtn.dataset.bound = "1";
-	dismissBtn.addEventListener("click", () => {
-		if (currentUpdateVersion) {
-			localStorage.setItem(UPDATE_DISMISS_KEY, currentUpdateVersion);
-		}
-		const el = document.getElementById("updateBanner");
-		if (el) el.style.display = "none";
-	});
-}
-
-function initUpdateNowButton(): void {
-	const btn = S.$<HTMLButtonElement>("updateNowBtn");
-	if (!btn || btn.dataset.bound === "1") return;
-	btn.dataset.bound = "1";
-	btn.addEventListener("click", async () => {
-		btn.textContent = t("common:update.updating");
-		btn.disabled = true;
-		try {
-			const resp = await fetch("/api/system/update", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({}),
-			});
-			const data = await resp.json();
-			if (data.restarting) {
-				btn.textContent = t("common:update.restarting");
-			} else if (data.status === "manual_required" && data.command) {
-				btn.textContent = t("common:update.manual");
-				btn.disabled = false;
-				window.alert(t("common:update.runCommand", { command: data.command }));
-			} else if (data.status === "already_up_to_date") {
-				btn.textContent = t("common:update.upToDate");
-			} else if (data.error) {
-				btn.textContent = t("common:banners.updateNow");
-				btn.disabled = false;
-				window.alert(t("common:update.failed", { error: data.error }));
-			} else {
-				btn.textContent = t("common:banners.updateNow");
-				btn.disabled = false;
-			}
-		} catch {
-			btn.textContent = t("common:banners.updateNow");
-			btn.disabled = false;
-		}
-	});
-}
 
 function showVaultBanner(status: VaultStatus | null): void {
 	const el = document.getElementById("vaultBanner");

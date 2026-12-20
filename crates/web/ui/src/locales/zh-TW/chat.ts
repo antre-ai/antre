@@ -1176,10 +1176,9 @@ export default {
 		historyFailed: "無法載入工作階段的訊息",
 		truncated_one: "為保持頁面流暢，僅載入了最近的訊息（省略了 {{count}} 則較早的訊息）。",
 		truncated_other: "為保持頁面流暢，僅載入了最近的訊息（省略了 {{count}} 則較早的訊息）。",
-		historyFailedStatus: "無法載入工作階段的訊息（{{status}}）",
 		olderFailed: "無法載入較早的訊息",
 		loading: "正在載入工作階段…",
-		exportHistoryFailed: "無法載入工作階段的全部訊息",
+		exportHistoryFailed: "部分訊息無法載入",
 	},
 	ws: {
 		connected: "已於 {{time}} 連線到 Antre {{version}}",

@@ -67,7 +67,7 @@ test.describe("Import from another tool", () => {
 		await page.getByRole("tab", { name: /Claude Code/ }).click();
 		await page.getByRole("checkbox", { name: /^Skills/ }).click();
 		await page.getByRole("button", { name: "Import the selection", exact: true }).click();
-		await expect(page.getByRole("alert")).toHaveText("could not read the settings of Claude Code");
+		await expect(page.getByRole("alert")).toHaveText("Could not import: could not read the settings of Claude Code");
 		await expect(page.getByRole("alert")).toBeInViewport();
 		await expect(page.getByRole("checkbox", { name: /^Skills/ })).not.toBeChecked();
 		await expect(page.getByRole("checkbox", { name: /^MCP servers/ })).toBeChecked();

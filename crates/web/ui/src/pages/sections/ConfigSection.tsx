@@ -17,7 +17,7 @@ import { TextAreaField } from "../../components/ui/Textarea";
 import { confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { answerReason, fetchAnswer, fetchOrThrow, reasonOf } from "../../refusal";
+import { answerReason, fetchAnswer, fetchOrThrow, reasonOf, withReason } from "../../refusal";
 import { restartAndReload } from "../../restart";
 import { clearAllSessions } from "../../sessions";
 import { connected } from "../../signals";
@@ -69,13 +69,13 @@ export function GraphqlSection(): VNode {
 					setEnabled((res.payload as { enabled?: boolean })?.enabled !== false);
 					setErr(null);
 				} else {
-					setErr(reasonOf(res?.error, t("common:errors.graphqlLoadFailed")));
+					setErr(withReason(t("common:errors.graphqlLoadFailed"), res?.error));
 				}
 				setLoadingConfig(false);
 				rerender();
 			})
 			.catch((error: Error) => {
-				setErr(reasonOf(error, t("common:errors.graphqlLoadFailed")));
+				setErr(withReason(t("common:errors.graphqlLoadFailed"), error));
 				setLoadingConfig(false);
 				rerender();
 			});
@@ -112,13 +112,13 @@ export function GraphqlSection(): VNode {
 						setWarning(t("settings:config.graphqlNotPersisted"));
 					}
 				} else {
-					setErr(reasonOf(res?.error, t("common:errors.graphqlUpdateFailed")));
+					setErr(withReason(t("common:errors.graphqlUpdateFailed"), res?.error));
 				}
 				rerender();
 			})
 			.catch((error: Error) => {
 				setSaving(false);
-				setErr(reasonOf(error, t("common:errors.graphqlUpdateFailed")));
+				setErr(withReason(t("common:errors.graphqlUpdateFailed"), error));
 				rerender();
 			});
 	}

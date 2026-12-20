@@ -44,6 +44,18 @@ test.describe("channel delivery failures", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("names the service as it calls itself, even when the server gives no reason", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.evaluate(
+			(event) => {
+				window.__antre_modules["delivery-events"].handleDeliveryEvent(event);
+			},
+			{ ...deliveryEvent("failed", null), channelType: "msteams" },
+		);
+		await expect(page.getByTestId("toast")).toContainText("Could not send a reply to Microsoft Teams: unknown error.");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("retries and deliveries stay quiet", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const shown = await page.evaluate(

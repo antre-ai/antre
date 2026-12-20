@@ -214,8 +214,7 @@ test.describe("Provider setup page", () => {
 		await question.getByRole("button", { name: "Supprimer le fournisseur", exact: true }).click();
 
 		const failure = last.getByRole("alert");
-		await expect(failure).toContainText("Impossible de supprimer le fournisseur.");
-		await expect(failure).toContainText("cohere is set in antre.toml");
+		await expect(failure).toContainText("Impossible de supprimer le fournisseur : cohere is set in antre.toml");
 		await expect(failure).toBeInViewport({ ratio: 1 });
 		await expect(page.getByTestId("providers-action-error")).toHaveCount(0);
 		await expect(page.getByTestId("provider-row")).toHaveCount(names.length);
@@ -248,7 +247,7 @@ test.describe("Provider setup page", () => {
 		await page.getByRole("switch", { name: "Disable GPT 18", exact: true }).scrollIntoViewIfNeeded();
 		const before = await top();
 		await page.getByRole("switch", { name: "Disable GPT 18", exact: true }).click();
-		await expect(row(18).getByRole("alert")).toHaveText("Could not update the model. antre.toml cannot be written");
+		await expect(row(18).getByRole("alert")).toHaveText("Could not update the model: antre.toml cannot be written");
 		await expect(row(18).getByRole("alert")).toBeInViewport();
 		expect(await top()).toBe(before);
 		await expect(page.getByRole("switch", { name: "Disable GPT 18", exact: true })).toBeChecked();
@@ -256,7 +255,7 @@ test.describe("Provider setup page", () => {
 		await page.getByRole("switch", { name: "Enable GPT 19", exact: true }).click();
 		await expect(row(19).getByRole("alert")).toContainText("antre.toml cannot be written");
 		await page.getByRole("button", { name: "Add GPT 17 to the favorites", exact: true }).click();
-		await expect(row(17).getByRole("alert")).toHaveText("Could not save the favorite models. the database is locked");
+		await expect(row(17).getByRole("alert")).toHaveText("Could not save the favorite models: the database is locked");
 		await expect(page.getByRole("alert")).toHaveCount(1);
 		expect(pageErrors).toEqual([]);
 	});

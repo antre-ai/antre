@@ -136,7 +136,6 @@ export default {
 		buildImageFailed: "Could not build the image",
 		terminalRefreshFailed: "Could not refresh the terminal windows",
 		terminalInitFailed: "Could not start the terminal",
-		tmuxListFailed: "Could not list the tmux windows",
 		createTabFailed: "Could not create the tab",
 		terminalError: "The terminal returned an error",
 		oidcStartFailed: "Could not start the OIDC login.",
@@ -190,10 +189,11 @@ export default {
 	update: {
 		updating: "Updating…",
 		restarting: "Restarting…",
-		manual: "Manual update",
-		runCommand: "Run this command to update Antre:\n\n{{command}}",
+		manualTitle: "Run this command to update Antre",
+		command: "Update command",
+		copyCommand: "Copy the command",
 		upToDate: "Up to date",
-		failed: "The update failed: {{error}}",
+		failed: "The update failed",
 	},
 	time: {
 		justNow: "just now",

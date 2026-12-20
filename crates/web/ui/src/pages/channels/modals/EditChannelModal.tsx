@@ -3,8 +3,8 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-
 import {
+	channelLabel,
 	MATRIX_DOCS_URL,
 	matrixAuthModeGuidance,
 	matrixCredentialLabel,
@@ -25,14 +25,7 @@ import { t } from "../../../i18n";
 import { reasonOf } from "../../../refusal";
 import { ChannelType } from "../../../types";
 import { showToast } from "../../../ui";
-import {
-	type Channel,
-	type ChannelConfig,
-	channelLabel,
-	channelType,
-	editingChannel,
-	loadChannels,
-} from "../../ChannelsPage";
+import { type Channel, type ChannelConfig, channelType, editingChannel, loadChannels } from "../../ChannelsPage";
 import { ChannelDialog } from "../ChannelDialog";
 import {
 	AdvancedConfigPatchField,

@@ -1055,7 +1055,7 @@ test.describe("Chat input and slash commands", () => {
 		await page.locator("#chatInput").fill("do not lose this");
 		await page.locator("#chatInput").press("Enter");
 
-		await expect(page.getByTestId("thread-error")).toContainText("Could not upload the file");
+		await expect(page.getByTestId("thread-error")).toContainText("Could not upload the file: upload failed");
 		await expect(page.locator("#chatInput")).toHaveValue("do not lose this");
 		await expect(page.getByRole("list", { name: "Attached files", exact: true }).getByRole("listitem")).toContainText(
 			"broken.ics",

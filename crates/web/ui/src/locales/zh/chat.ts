@@ -1176,10 +1176,9 @@ export default {
 		historyFailed: "无法加载会话的消息",
 		truncated_one: "为保持页面流畅，仅加载了最近的消息（省略了 {{count}} 条较早的消息）。",
 		truncated_other: "为保持页面流畅，仅加载了最近的消息（省略了 {{count}} 条较早的消息）。",
-		historyFailedStatus: "无法加载会话的消息（{{status}}）",
 		olderFailed: "无法加载较早的消息",
 		loading: "正在加载会话…",
-		exportHistoryFailed: "无法加载会话的全部消息",
+		exportHistoryFailed: "部分消息无法加载",
 	},
 	ws: {
 		connected: "已于 {{time}} 连接到 Antre {{version}}",

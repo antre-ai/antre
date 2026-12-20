@@ -136,7 +136,6 @@ export default {
 		buildImageFailed: "无法构建镜像",
 		terminalRefreshFailed: "无法刷新终端窗口",
 		terminalInitFailed: "无法启动终端",
-		tmuxListFailed: "无法列出 tmux 窗口",
 		createTabFailed: "无法创建标签页",
 		terminalError: "终端返回了错误",
 		oidcStartFailed: "无法开始 OIDC 登录。",
@@ -190,10 +189,11 @@ export default {
 	update: {
 		updating: "正在更新…",
 		restarting: "正在重启…",
-		manual: "手动更新",
-		runCommand: "运行以下命令以更新 Antre：\n\n{{command}}",
+		manualTitle: "运行此命令以更新 Antre",
+		command: "更新命令",
+		copyCommand: "复制命令",
 		upToDate: "已是最新",
-		failed: "更新失败：{{error}}",
+		failed: "更新失败",
 	},
 	time: {
 		justNow: "刚刚",

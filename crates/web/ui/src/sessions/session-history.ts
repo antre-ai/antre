@@ -2,6 +2,7 @@
 
 import { chatAddMsg } from "../chat-ui";
 import { t } from "../i18n";
+import { fetchOrThrow } from "../refusal";
 import * as S from "../state";
 import {
 	clearSessionHistory,
@@ -36,11 +37,6 @@ export interface HistoryPayload {
 	hasMore?: boolean;
 	nextCursor?: number;
 	totalMessages?: number;
-}
-
-/** HTTP error response from the sessions API. */
-interface HttpErrorPayload {
-	error?: string;
 }
 
 /** History message with optional created_at and seq fields for outgoing user messages. */
@@ -176,21 +172,8 @@ export async function fetchSessionHistoryViaHttp(
 	const qs = query.toString();
 	if (qs) url += `?${qs}`;
 
-	const response = await fetch(url, {
-		headers: { Accept: "application/json" },
-	});
-	let payload: HistoryPayload | null = null;
-	try {
-		payload = await response.json();
-	} catch {
-		payload = null;
-	}
-	if (!response.ok) {
-		const errMsg =
-			(payload as HttpErrorPayload | null)?.error || t("chat:session.historyFailedStatus", { status: response.status });
-		throw new Error(errMsg);
-	}
-	return payload || {};
+	const response = await fetchOrThrow(url, { headers: { Accept: "application/json" } });
+	return (await response.json().catch(() => null)) || {};
 }
 
 export function mergeHistoryPages(existingHistory: HistoryMessage[], olderHistory: HistoryMessage[]): HistoryMessage[] {

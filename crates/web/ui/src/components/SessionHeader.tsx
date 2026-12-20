@@ -11,7 +11,7 @@ import { onEvent } from "../events";
 import * as gon from "../gon";
 import { agentDisplayName, parseAgentsListPayload, sendRpc } from "../helpers";
 import { t, useTranslation } from "../i18n";
-import { reasonOf } from "../refusal";
+import { withReason } from "../refusal";
 import {
 	channelBindingLabel,
 	clearActiveSession,
@@ -211,7 +211,7 @@ export function SessionHeader({
 		sendRpc<{ label?: string }>("sessions.generate_title", { key: currentKey })
 			.then((res) => {
 				if (!res?.ok) {
-					showToast(reasonOf(res?.error, sessionT("header.generateTitleFailed")), "error");
+					showToast(withReason(sessionT("header.generateTitleFailed"), res?.error), "error");
 					return;
 				}
 				fetchSessions();
@@ -239,7 +239,7 @@ export function SessionHeader({
 					return;
 				}
 				if (!res?.ok) {
-					showToast(reasonOf(res?.error, sessionT("header.deleteFailed")), "error");
+					showToast(withReason(sessionT("header.deleteFailed"), res?.error), "error");
 					fetchSessions();
 					return;
 				}
@@ -285,7 +285,7 @@ export function SessionHeader({
 		async (visibility: string) => {
 			const res = await sendRpc<SharePayload>("sessions.share.create", { key: currentKey, visibility });
 			if (!(res?.ok && res.payload?.path)) {
-				showToast(reasonOf(res?.error, sessionT("menu.shareFailed")), "error");
+				showToast(withReason(sessionT("menu.shareFailed"), res?.error), "error");
 				return;
 			}
 
@@ -315,10 +315,7 @@ export function SessionHeader({
 		setSavingMarkdown(true);
 		saveSessionAsMarkdown(currentKey, fullName)
 			.then(() => showToast(sessionT("header.markdownSaved"), "success"))
-			.catch((error: unknown) => {
-				const message = error instanceof Error ? error.message : sessionT("header.markdownSaveFailed");
-				showToast(message, "error");
-			})
+			.catch((error: unknown) => showToast(withReason(sessionT("header.markdownSaveFailed"), error), "error"))
 			.finally(() => setSavingMarkdown(false));
 	}, [currentKey, fullName, savingMarkdown]);
 
@@ -328,7 +325,7 @@ export function SessionHeader({
 		sendRpc("sessions.patch", { key: currentKey, archived: nextArchived }).then((res) => {
 			if (!res?.ok) {
 				showToast(
-					reasonOf(res?.error, sessionT(nextArchived ? "menu.archiveFailed" : "menu.unarchiveFailed")),
+					withReason(sessionT(nextArchived ? "menu.archiveFailed" : "menu.unarchiveFailed"), res?.error),
 					"error",
 				);
 				return;
@@ -359,7 +356,7 @@ export function SessionHeader({
 		sendRpc("sessions.patch", { key: currentKey, channelBinding: null })
 			.then((res) => {
 				if (!res?.ok) {
-					showToast(reasonOf(res?.error, sessionT("header.releaseFailed")), "error");
+					showToast(withReason(sessionT("header.releaseFailed"), res?.error), "error");
 					return;
 				}
 				showToast(
@@ -394,7 +391,7 @@ export function SessionHeader({
 			})
 				.then((res) => {
 					if (!res?.ok) {
-						showToast(reasonOf(res?.error, sessionT("header.nodeSwitchFailed")), "error");
+						showToast(withReason(sessionT("header.nodeSwitchFailed"), res?.error), "error");
 						return;
 					}
 					if (session) {

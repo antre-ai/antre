@@ -177,10 +177,10 @@ async function refreshDoctor(): Promise<void> {
 	doctorLoading.value = true;
 	doctorError.value = "";
 	try {
-		const response = await fetchOrThrow("/api/ssh/doctor", undefined, t("settings:nodes.loadStatusFailed"));
+		const response = await fetchOrThrow("/api/ssh/doctor");
 		doctor.value = await response.json();
 	} catch (err) {
-		doctorError.value = reasonOf(err, t("settings:nodes.loadStatusFailed"));
+		doctorError.value = withReason(t("settings:nodes.loadStatusFailed"), err);
 	} finally {
 		doctorLoading.value = false;
 	}
@@ -190,8 +190,7 @@ async function testActiveSshRoute(): Promise<void> {
 	doctorTestLoading.value = true;
 	doctorError.value = "";
 	try {
-		const failed = t("settings:nodes.testRouteFailed");
-		const response = await fetchOrThrow("/api/ssh/doctor/test-active", { method: "POST" }, failed);
+		const response = await fetchOrThrow("/api/ssh/doctor/test-active", { method: "POST" });
 		const data = await response.json();
 		doctorTest.value = data;
 		showToast(
@@ -201,7 +200,7 @@ async function testActiveSshRoute(): Promise<void> {
 			data.reachable ? "success" : "error",
 		);
 	} catch (err) {
-		doctorError.value = reasonOf(err, t("settings:nodes.testRouteFailed"));
+		doctorError.value = withReason(t("settings:nodes.testRouteFailed"), err);
 		showToast(doctorError.value, "error");
 	} finally {
 		doctorTestLoading.value = false;
@@ -231,7 +230,7 @@ async function repairActiveRouteHostPin(): Promise<void> {
 		await refreshDoctor();
 		showToast(activeRoute.host_pinned ? t("settings:nodes.pinRefreshed") : t("settings:nodes.pinned"), "success");
 	} catch (err) {
-		doctorError.value = reasonOf(err, t("settings:nodes.repairFailed"));
+		doctorError.value = withReason(t("settings:nodes.repairFailed"), err);
 		showToast(doctorError.value, "error");
 	} finally {
 		doctorPinTask.value = null;
@@ -248,12 +247,11 @@ async function clearActiveRouteHostPin(): Promise<void> {
 	doctorPinTask.value = "clear";
 	doctorError.value = "";
 	try {
-		const failed = t("settings:nodes.clearFailed");
-		await fetchOrThrow(`/api/ssh/targets/${activeRoute.target_id}/pin`, { method: "DELETE" }, failed);
+		await fetchOrThrow(`/api/ssh/targets/${activeRoute.target_id}/pin`, { method: "DELETE" });
 		await refreshDoctor();
 		showToast(t("settings:nodes.pinCleared"), "success");
 	} catch (err) {
-		doctorError.value = reasonOf(err, t("settings:nodes.clearFailed"));
+		doctorError.value = withReason(t("settings:nodes.clearFailed"), err);
 		showToast(doctorError.value, "error");
 	} finally {
 		doctorPinTask.value = null;

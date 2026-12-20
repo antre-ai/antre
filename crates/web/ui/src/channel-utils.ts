@@ -7,6 +7,23 @@ import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 import type { RpcResponse } from "./types";
 
+const CHANNEL_NAMES: Record<string, string> = {
+	telegram: "Telegram",
+	whatsapp: "WhatsApp",
+	msteams: "Microsoft Teams",
+	discord: "Discord",
+	slack: "Slack",
+	matrix: "Matrix",
+	nostr: "Nostr",
+	signal: "Signal",
+};
+
+/** The name of the service behind a kind of channel. */
+export function channelLabel(type: string | undefined): string {
+	const kind = type || "telegram";
+	return CHANNEL_NAMES[kind] ?? kind;
+}
+
 export const MATRIX_DOCS_URL = "https://antre-ai.github.io/docs/matrix";
 export const MATRIX_DEFAULT_HOMESERVER = "https://matrix.org";
 
@@ -161,8 +178,7 @@ export function parseChannelConfigPatch(text: string | null | undefined): ParseR
 		}
 		return { ok: true, value: value as Record<string, unknown> };
 	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error || "unknown error");
-		return { ok: false, error: t("channels:form.advancedInvalid", { message }) };
+		return { ok: false, error: t("channels:form.advancedInvalid", { message: (error as SyntaxError).message }) };
 	}
 }
 

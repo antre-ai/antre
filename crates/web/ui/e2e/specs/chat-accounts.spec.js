@@ -95,7 +95,7 @@ test.describe("the account in the chat", () => {
 		});
 		await chip(page).click();
 		await page.getByRole("menu").getByText("Work", { exact: true }).click();
-		await expect(page.getByText("unknown account", { exact: true })).toBeVisible();
+		await expect(page.getByText("Could not save the account: unknown account", { exact: true })).toBeVisible();
 		await expect(chip(page)).toHaveAccessibleName("Account: Automatic");
 		expect(pageErrors).toEqual([]);
 	});

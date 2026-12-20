@@ -137,7 +137,6 @@ export default {
 		buildImageFailed: "Impossible de construire l’image",
 		terminalRefreshFailed: "Impossible d’actualiser les fenêtres du terminal",
 		terminalInitFailed: "Impossible de démarrer le terminal",
-		tmuxListFailed: "Impossible de lister les fenêtres tmux",
 		createTabFailed: "Impossible de créer l’onglet",
 		terminalError: "Le terminal a renvoyé une erreur",
 		oidcStartFailed: "Impossible de lancer la connexion OIDC.",
@@ -191,10 +190,11 @@ export default {
 	update: {
 		updating: "Mise à jour…",
 		restarting: "Redémarrage…",
-		manual: "Mise à jour manuelle",
-		runCommand: "Exécutez cette commande pour mettre à jour Antre :\n\n{{command}}",
+		manualTitle: "Exécutez cette commande pour mettre Antre à jour",
+		command: "Commande de mise à jour",
+		copyCommand: "Copier la commande",
 		upToDate: "À jour",
-		failed: "La mise à jour a échoué : {{error}}",
+		failed: "La mise à jour a échoué",
 	},
 	time: {
 		justNow: "à l’instant",

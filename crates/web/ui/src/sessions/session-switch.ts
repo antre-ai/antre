@@ -10,6 +10,7 @@ import { currentThinkingText as liveThinkingText, resumeStreamedText } from "../
 import { clearTranscript } from "../pages/chat/transcript/store";
 import { updateSessionProjectSelect } from "../project-combo";
 import { restoreReasoningFromModelId } from "../reasoning-toggle";
+import { withReason } from "../refusal";
 import { sessionPath } from "../router";
 import { defaultSessionSandbox, updateSandboxImageUI, updateSandboxUI } from "../sandbox";
 import * as S from "../state";
@@ -258,7 +259,7 @@ export function clearActiveSession(): Promise<RpcResponse> {
 		}
 		S.setLastHistoryIndex(prevHistoryIdx);
 		S.setChatSeq(prevSeq);
-		chatAddMsg("error", res?.error?.message || t("chat:session.clearFailed"));
+		chatAddMsg("error", withReason(t("chat:session.clearFailed"), res?.error));
 		return res;
 	});
 }
@@ -307,7 +308,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 			if (!(res?.ok && res.payload)) {
 				if (stillActive && !hasCache) {
 					hideSessionLoadIndicator();
-					chatAddMsg("error", res?.error?.message || t("chat:session.loadFailed"));
+					chatAddMsg("error", withReason(t("chat:session.loadFailed"), res?.error));
 				}
 				finishSessionRefresh(key);
 				if (stillActive) focusChatInputIfIdle(focusedAtSwitch);
@@ -346,7 +347,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 					stillActive = sessionStore.activeSessionKey.value === key;
 					if (stillActive && !hasCache) {
 						hideSessionLoadIndicator();
-						chatAddMsg("error", (error as Error)?.message || t("chat:session.historyFailed"));
+						chatAddMsg("error", withReason(t("chat:session.historyFailed"), error));
 					}
 					finishSessionRefresh(key);
 					if (stillActive) focusChatInputIfIdle(focusedAtSwitch);

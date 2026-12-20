@@ -1,6 +1,7 @@
 // ── Restart of the server from a page ────────────────────────
 
 import { t } from "./i18n";
+import { type ApiRefusal, answerReason } from "./refusal";
 
 const POLL_MS = 1000;
 const MAX_POLLS = 30;
@@ -15,8 +16,8 @@ export async function restartAndReload(): Promise<string> {
 	// The connection may drop before the answer: only a refusal stops here.
 	const response = await fetch("/api/restart", { method: "POST" }).catch(() => null);
 	if (response && response.status >= 400) {
-		const body = (await response.json().catch(() => ({}))) as { error?: string };
-		if (body.error) return body.error;
+		const body = (await response.json().catch(() => ({}))) as ApiRefusal;
+		if (body.error) return answerReason(body);
 	}
 	for (let poll = 0; poll < MAX_POLLS; poll++) {
 		await pause();

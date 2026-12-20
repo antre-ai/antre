@@ -8,7 +8,7 @@ import { testModel } from "../../provider-validation";
 import { localizeProviderNames } from "../../providers/names";
 import { stripModelNamespace } from "../../providers/shared";
 import type { ProviderInfo } from "../../providers/types";
-import { reasonOf } from "../../refusal";
+import { reasonOf, withReason } from "../../refusal";
 import { connected } from "../../signals";
 import type { RpcResponse } from "../../types";
 import type { ModelCatalogDetails } from "../../types/model";
@@ -103,7 +103,7 @@ function forgetRefusal(provider: string): void {
 
 /** Says what could not be done, then the reason of the server. */
 function refuse(provider: string, action: string, res: RpcResponse | null | undefined, modelId?: string): void {
-	const message = `${t(action)} ${reasonOf(res?.error)}`;
+	const message = withReason(t(action), res?.error);
 	providerRefusals.value = changed(providerRefusals.value, provider, { modelId, message });
 }
 

@@ -99,7 +99,7 @@ test.describe("Nodes page", () => {
 		await navigateAndWait(page, "/settings/nodes");
 		await expect(page.getByText("Could not load this list.", { exact: true })).toBeVisible();
 		await expect(page.getByText("No nodes connected", { exact: true })).toHaveCount(0);
-		await expect(page.getByText("Could not find out where the commands run.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Could not find out where the commands run: HTTP 500", { exact: true })).toBeVisible();
 		await expect(page.getByText("SSH keys", { exact: true })).toHaveCount(0);
 
 		// One button asks for everything again.

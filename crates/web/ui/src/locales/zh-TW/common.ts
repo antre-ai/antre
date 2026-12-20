@@ -136,7 +136,6 @@ export default {
 		buildImageFailed: "無法建置映像檔",
 		terminalRefreshFailed: "無法重新整理終端機視窗",
 		terminalInitFailed: "無法啟動終端機",
-		tmuxListFailed: "無法列出 tmux 視窗",
 		createTabFailed: "無法建立分頁",
 		terminalError: "終端機傳回錯誤",
 		oidcStartFailed: "無法開始 OIDC 登入。",
@@ -190,10 +189,11 @@ export default {
 	update: {
 		updating: "正在更新…",
 		restarting: "正在重新啟動…",
-		manual: "手動更新",
-		runCommand: "執行以下指令以更新 Antre：\n\n{{command}}",
+		manualTitle: "執行此指令以更新 Antre",
+		command: "更新指令",
+		copyCommand: "複製指令",
 		upToDate: "已是最新",
-		failed: "更新失敗：{{error}}",
+		failed: "更新失敗",
 	},
 	time: {
 		justNow: "剛剛",

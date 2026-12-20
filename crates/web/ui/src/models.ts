@@ -5,6 +5,7 @@ import { formatCompact } from "./format";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 import { showModelNotice } from "./pages/chat/ModelNotice";
+import { withReason } from "./refusal";
 import * as S from "./state";
 import { keepAccount } from "./stores/account-store";
 import {
@@ -16,7 +17,7 @@ import {
 } from "./stores/external-agents-store";
 import { modelStore } from "./stores/model-store";
 import { sessionStore } from "./stores/session-store";
-import type { ExternalAgentInfo, ModelInfo } from "./types";
+import type { ExternalAgentInfo, ModelInfo, RpcError } from "./types";
 import { showToast } from "./ui";
 
 let modelsLoaded = false;
@@ -142,7 +143,7 @@ export async function bindAcpAgent(agent: ExternalAgentInfo, notifyFailure = tru
 	try {
 		const res = await sendRpc("external_agents.bind", { sessionKey, kind: agent.kind, agentId: agent.agentId });
 		if (!res?.ok) {
-			if (notifyFailure) showToast(res?.error?.message || t("chat:modelSelector.selectAcpFailed"), "error");
+			if (notifyFailure) showToast(withReason(t("chat:modelSelector.selectAcpFailed"), res?.error), "error");
 			return false;
 		}
 		setExternalAgentKind(sessionKey, agent.kind, agent.agentId || null);
@@ -179,7 +180,7 @@ function patchSessionModel(sessionKey: string, change: SessionModelChange, failu
 		});
 	}
 	const optimisticVersion = session?.dataVersion.value;
-	const rollback = (message: string): void => {
+	const rollback = (refusal?: RpcError): void => {
 		// A newer choice or authoritative metadata refresh owns the cache now.
 		if (session && sessionStore.getByKey(sessionKey) === session && session.dataVersion.value === optimisticVersion) {
 			session.update({
@@ -189,16 +190,16 @@ function patchSessionModel(sessionKey: string, change: SessionModelChange, failu
 				accountRemovedLabel: before?.accountRemovedLabel,
 			});
 		}
-		showToast(message, "error");
+		showToast(withReason(failure, refusal), "error");
 	};
 	const params: Record<string, unknown> = { key: sessionKey };
 	if (change.model !== undefined) params.model = change.model;
 	if (change.accountId !== undefined) params.accountId = change.accountId || null;
 	void sendRpc("sessions.patch", params)
 		.then((res) => {
-			if (!res?.ok) rollback(res?.error?.serverMessage || res?.error?.message || failure);
+			if (!res?.ok) rollback(res?.error);
 		})
-		.catch(() => rollback(failure));
+		.catch(() => rollback());
 }
 
 /** Save the session's model, and its account when one is given (empty is Automatic). */
@@ -279,7 +280,7 @@ export function selectModel(m: ModelInfo, accountId?: string): void {
 	void sendRpc("external_agents.unbind", { sessionKey })
 		.then((res) => {
 			if (!res?.ok) {
-				showToast(res?.error?.message || t("chat:modelSelector.switchModelFailed"), "error");
+				showToast(withReason(t("chat:modelSelector.switchModelFailed"), res?.error), "error");
 				return;
 			}
 			setExternalAgentKind(sessionKey, null);

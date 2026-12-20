@@ -213,4 +213,25 @@ test.describe("Settings > Imports > Antre data", () => {
 		await expect(content).not.toContainText(/created|skipped/);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("an import that the server refuses says why", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let refusal = { status: 413, contentType: "text/plain", body: "length limit exceeded" };
+		await page.route("**/api/data/import/preview?*", (route) => route.fulfill(refusal));
+		await navigateAndWait(page, "/settings/import");
+		const choose = () =>
+			page.locator('input[type="file"][accept*=".tar.gz"]').setInputFiles({
+				name: "backup.tar.gz",
+				mimeType: "application/gzip",
+				buffer: Buffer.from("archive"),
+			});
+		const notice = page.getByRole("alert").filter({ hasText: "The preview failed" });
+		await choose();
+		await expect(notice).toContainText("length limit exceeded");
+
+		refusal = { status: 400, json: { ok: false, error: "not a backup of Antre" } };
+		await page.getByRole("radio", { name: "Replace it", exact: true }).check();
+		await expect(notice).toContainText("not a backup of Antre");
+		expect(pageErrors).toEqual([]);
+	});
 });

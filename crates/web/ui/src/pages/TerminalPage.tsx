@@ -6,7 +6,7 @@
 import type { ITerminalOptions } from "@xterm/xterm";
 import { createRef, render } from "preact";
 import { t } from "../i18n";
-import { fetchOrThrow, reasonOf } from "../refusal";
+import { fetchOrThrow, withReason } from "../refusal";
 import { followTheme, terminalColours } from "../terminal-theme";
 import type { StateText, StatusLevel, WindowInfo } from "./terminal/view";
 import * as view from "./terminal/view";
@@ -215,15 +215,15 @@ function applyWindowsState(payload: WindowsPayload, preferred: string | null): v
 }
 
 /** Asks the windows of the host, or a new one with a POST. */
-async function askTerminalWindows(init: RequestInit, failure: string): Promise<WindowsPayload> {
-	const response = await fetchOrThrow("/api/terminal/windows", init, failure);
+async function askTerminalWindows(init: RequestInit): Promise<WindowsPayload> {
+	const response = await fetchOrThrow("/api/terminal/windows", init);
 	return response.json().catch(() => ({}));
 }
 
 async function refreshTerminalWindows(opts?: { preferredWindowId?: string | null; silent?: boolean }): Promise<void> {
 	const preferred = opts?.preferredWindowId || pendingWindowId || null;
 	try {
-		const p = await askTerminalWindows({ headers: { Accept: "application/json" } }, t("common:errors.tmuxListFailed"));
+		const p = await askTerminalWindows({ headers: { Accept: "application/json" } });
 		// A container was chosen meanwhile, and these are the windows of the host.
 		if (view.target.value) return;
 		view.persistent.value = p?.available === true;
@@ -231,7 +231,7 @@ async function refreshTerminalWindows(opts?: { preferredWindowId?: string | null
 		if (pendingWindowId && view.activeWindowId.value === pendingWindowId) pendingWindowId = null;
 		if (!view.persistent.value) clearWindowsRefreshTimer();
 	} catch (e) {
-		if (!opts?.silent) setStatus(reasonOf(e, t("common:errors.terminalRefreshFailed")), "error");
+		if (!opts?.silent) setStatus(withReason(t("common:errors.terminalRefreshFailed"), e), "error");
 	}
 }
 
@@ -329,14 +329,11 @@ async function createTerminalWindow(): Promise<void> {
 	view.creatingWindow.value = true;
 	setStatus(t("settings:terminal.creatingTab"));
 	try {
-		const p = await askTerminalWindows(
-			{
-				method: "POST",
-				headers: { Accept: "application/json", "Content-Type": "application/json" },
-				body: JSON.stringify({}),
-			},
-			t("common:errors.createTabFailed"),
-		);
+		const p = await askTerminalWindows({
+			method: "POST",
+			headers: { Accept: "application/json", "Content-Type": "application/json" },
+			body: JSON.stringify({}),
+		});
 		if (shuttingDown || view.target.value) return;
 		const cid = p?.window?.id || p?.windowId || null;
 		if (Array.isArray(p?.windows)) {
@@ -355,7 +352,7 @@ async function createTerminalWindow(): Promise<void> {
 		if (xterm) xterm.reset();
 		connectTerminalSocket();
 	} catch (e) {
-		setStatus(reasonOf(e, t("common:errors.createTabFailed")), "error");
+		setStatus(withReason(t("common:errors.createTabFailed"), e), "error");
 	} finally {
 		view.creatingWindow.value = false;
 	}
@@ -713,7 +710,7 @@ export async function initTerminal(container: HTMLElement): Promise<void> {
 		await refreshTerminalWindows({ silent: true });
 		if (_container === container) connectTerminalSocket();
 	} catch (err) {
-		setConnection(reasonOf(err, t("common:errors.terminalInitFailed")), "error");
+		setConnection(withReason(t("common:errors.terminalInitFailed"), err), "error");
 	}
 }
 

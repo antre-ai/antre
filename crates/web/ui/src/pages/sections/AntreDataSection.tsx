@@ -14,6 +14,7 @@ import { Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { formatBytes, formatDateTime } from "../../format";
 import { t } from "../../i18n";
+import { fetchOrThrow, reasonOf } from "../../refusal";
 import { serverText } from "../../server-text";
 
 interface ImportedItem {
@@ -156,8 +157,8 @@ function ImportDataSection(): VNode {
 		if (selectedFile) doPreview(selectedFile, next);
 	}
 
-	function failPreview(reason = t("common:errors.serverUnreachableHint")): void {
-		setFailure({ title: t("common:errors.previewFailed"), reason });
+	function failPreview(cause: unknown): void {
+		setFailure({ title: t("common:errors.previewFailed"), reason: reasonOf(cause) });
 	}
 
 	function doPreview(file: File, strategy: ConflictPolicy): void {
@@ -171,33 +172,29 @@ function ImportDataSection(): VNode {
 		setPreview(null);
 		setUploading(true);
 		setFailure(null);
-		fetch(`/api/data/import/preview?conflict=${strategy}`, {
+		fetchOrThrow(`/api/data/import/preview?conflict=${strategy}`, {
 			method: "POST",
 			headers: { "Content-Type": "application/gzip" },
 			body: file,
 			signal: controller.signal,
 		})
 			.then((res) => res.json())
-			.then((data: ImportPreview & { ok?: boolean; error?: string }) => {
+			.then((data: ImportPreview) => {
 				if (controller.signal.aborted || previewGeneration.current !== generation) return;
-				if (data.ok === false) {
-					failPreview(data.error);
-				} else {
-					setPreview(data);
-					previewedFile.current = file;
-					previewedConflict.current = strategy;
-				}
+				setPreview(data);
+				previewedFile.current = file;
+				previewedConflict.current = strategy;
 			})
 			.catch((e: Error) => {
-				if (e.name !== "AbortError" && previewGeneration.current === generation) failPreview();
+				if (e.name !== "AbortError" && previewGeneration.current === generation) failPreview(e);
 			})
 			.finally(() => {
 				if (previewGeneration.current === generation) setUploading(false);
 			});
 	}
 
-	function failImport(reason = t("common:errors.serverUnreachableHint")): void {
-		setFailure({ title: t("common:errors.importFailed"), reason });
+	function failImport(cause: unknown): void {
+		setFailure({ title: t("common:errors.importFailed"), reason: reasonOf(cause) });
 	}
 
 	/** Yes at once when nothing that is here would be lost. */
@@ -230,21 +227,17 @@ function ImportDataSection(): VNode {
 		if (!(await confirmOverwrite(preview))) return;
 		setApplying(true);
 		setFailure(null);
-		fetch(`/api/data/import?conflict=${conflict}`, {
+		fetchOrThrow(`/api/data/import?conflict=${conflict}`, {
 			method: "POST",
 			headers: { "Content-Type": "application/gzip" },
 			body: selectedFile,
 		})
 			.then((res) => res.json())
-			.then((data: ImportPreview & { ok?: boolean; error?: string }) => {
-				if (data.ok === false) {
-					failImport(data.error);
-				} else {
-					setResult(data);
-					setPreview(null);
-				}
+			.then((data: ImportPreview) => {
+				setResult(data);
+				setPreview(null);
 			})
-			.catch(() => failImport())
+			.catch(failImport)
 			.finally(() => setApplying(false));
 	}
 

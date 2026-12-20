@@ -1193,10 +1193,9 @@ export default {
 			"Seuls les derniers messages sont chargés, pour que la page reste rapide ({{count}} message plus ancien laissé de côté).",
 		truncated_other:
 			"Seuls les derniers messages sont chargés, pour que la page reste rapide ({{count}} messages plus anciens laissés de côté).",
-		historyFailedStatus: "Impossible de charger les messages de la session ({{status}})",
 		olderFailed: "Impossible de charger les messages plus anciens",
 		loading: "Chargement de la session…",
-		exportHistoryFailed: "Impossible de charger tous les messages de la session",
+		exportHistoryFailed: "certains de ses messages n’ont pas pu être chargés",
 	},
 	ws: {
 		connected: "Connecté à Antre {{version}} à {{time}}",

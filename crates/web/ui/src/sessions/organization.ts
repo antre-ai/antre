@@ -7,6 +7,8 @@
 import { computed, signal } from "@preact/signals";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { withReason } from "../refusal";
+import type { RpcResponse } from "../types";
 import { showToast } from "../ui";
 
 export interface SessionGroup {
@@ -89,9 +91,9 @@ export function toggleSectionCollapsed(id: string, collapsedByDefault = false): 
 	}
 }
 
-function failed(res: { ok: boolean; error?: { message?: string } }): boolean {
+function failed(res: RpcResponse): boolean {
 	if (res.ok) return false;
-	showToast(res.error?.message || t("sessions:groups.failed"), "error");
+	showToast(withReason(t("sessions:groups.failed"), res.error), "error");
 	return true;
 }
 

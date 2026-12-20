@@ -4,6 +4,7 @@ import { type Signal, signal, useSignal } from "@preact/signals";
 import { type ComponentType, render, type VNode } from "preact";
 import { useEffect } from "preact/hooks";
 import {
+	channelLabel,
 	fetchChannelStatus,
 	matrixOwnershipModeGuidance,
 	normalizeMatrixAuthMode,
@@ -271,18 +272,6 @@ export const waPairingError: Signal<string | null> = signal(null);
 
 export function channelType(type: string | undefined): string {
 	return type || "telegram";
-}
-
-export function channelLabel(type: string | undefined): string {
-	const kind = channelType(type);
-	if (kind === "msteams") return "Microsoft Teams";
-	if (kind === "discord") return "Discord";
-	if (kind === "whatsapp") return "WhatsApp";
-	if (kind === "slack") return "Slack";
-	if (kind === "matrix") return "Matrix";
-	if (kind === "nostr") return "Nostr";
-	if (kind === "signal") return "Signal";
-	return "Telegram";
 }
 
 function channelDescriptor(type: string | undefined): ChannelDescriptor | null {

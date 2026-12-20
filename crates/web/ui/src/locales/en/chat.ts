@@ -1185,10 +1185,9 @@ export default {
 		historyFailed: "Could not load the messages of the session",
 		truncated_one: "Only the latest messages are loaded, to keep the page fast ({{count}} older message left out).",
 		truncated_other: "Only the latest messages are loaded, to keep the page fast ({{count}} older messages left out).",
-		historyFailedStatus: "Could not load the messages of the session ({{status}})",
 		olderFailed: "Could not load the older messages",
 		loading: "Loading the session…",
-		exportHistoryFailed: "Could not load all the messages of the session",
+		exportHistoryFailed: "some of its messages could not be loaded",
 	},
 	ws: {
 		connected: "Connected to Antre {{version}} at {{time}}",

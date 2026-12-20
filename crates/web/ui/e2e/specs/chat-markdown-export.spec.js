@@ -173,7 +173,9 @@ test.describe("Chat Markdown export", () => {
 		page.on("download", (download) => downloads.push(download));
 		await (await sessionMenuItem(page, "Save as Markdown")).click();
 
-		await expect(page.getByText("Could not load all the messages of the session", { exact: true })).toBeVisible();
+		await expect(page.getByTestId("toast")).toContainText(
+			"Could not save the session as Markdown: some of its messages could not be loaded",
+		);
 		await expect(await sessionMenuItem(page, "Save as Markdown")).toBeEnabled();
 		expect(downloads).toHaveLength(0);
 		expect(pageErrors).toEqual([]);

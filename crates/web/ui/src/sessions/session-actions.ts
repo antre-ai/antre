@@ -7,7 +7,7 @@ import { signal } from "@preact/signals";
 import { confirmAction } from "../confirm";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { reasonOf } from "../refusal";
+import { withReason } from "../refusal";
 import { fetchSessions, removeSessionFromClientState, switchSession } from "../sessions";
 import { shareLinkDialog, shareVisibilityDialog } from "../share-dialogs";
 import { projectStore } from "../stores/project-store";
@@ -42,7 +42,7 @@ export async function renameSession(key: string, label: string): Promise<boolean
 	if (!trimmed) return false;
 	const res = await sendRpc("sessions.patch", { key, label: trimmed });
 	if (!res?.ok) {
-		showToast(reasonOf(res?.error, t("sessions:menu.renameFailed")), "error");
+		showToast(withReason(t("sessions:menu.renameFailed"), res?.error), "error");
 		return false;
 	}
 	const session = sessionStore.getByKey(key);
@@ -57,7 +57,7 @@ export async function renameSession(key: string, label: string): Promise<boolean
 export async function moveSessionToProject(key: string, projectId: string): Promise<void> {
 	const res = await sendRpc("sessions.patch", { key, projectId });
 	if (!res?.ok) {
-		showToast(reasonOf(res?.error, t("sessions:menu.moveFailed")), "error");
+		showToast(withReason(t("sessions:menu.moveFailed"), res?.error), "error");
 		return;
 	}
 	const session = sessionStore.getByKey(key);
@@ -79,7 +79,7 @@ export async function moveSessionToProject(key: string, projectId: string): Prom
 export async function setSessionParent(key: string, parentKey: string | null): Promise<void> {
 	const res = await sendRpc("sessions.patch", { key, parentSessionKey: parentKey });
 	if (!res?.ok) {
-		showToast(reasonOf(res?.error, t("sessions:menu.nestFailed")), "error");
+		showToast(withReason(t("sessions:menu.nestFailed"), res?.error), "error");
 		return;
 	}
 	const session = sessionStore.getByKey(key);
@@ -95,7 +95,7 @@ export async function forkSession(key: string): Promise<void> {
 	const res = await sendRpc<{ sessionKey?: string }>("sessions.fork", { key });
 	const forkKey = res?.payload?.sessionKey;
 	if (!(res?.ok && forkKey)) {
-		showToast(reasonOf(res?.error, t("sessions:menu.forkFailed")), "error");
+		showToast(withReason(t("sessions:menu.forkFailed"), res?.error), "error");
 		return;
 	}
 	fetchSessions();
@@ -118,7 +118,7 @@ export async function shareSession(key: string): Promise<void> {
 	if (!visibility) return;
 	const res = await sendRpc<SharePayload>("sessions.share.create", { key, visibility });
 	if (!(res?.ok && res.payload?.path)) {
-		showToast(reasonOf(res?.error, t("sessions:menu.shareFailed")), "error");
+		showToast(withReason(t("sessions:menu.shareFailed"), res?.error), "error");
 		return;
 	}
 	const url = shareUrl(res.payload);
@@ -138,7 +138,7 @@ export async function shareSession(key: string): Promise<void> {
 export async function setSessionAgent(key: string, agentId: string): Promise<boolean> {
 	const res = await sendRpc("agents.set_session", { session_key: key, agent_id: agentId });
 	if (!res?.ok) {
-		showToast(reasonOf(res?.error, t("sessions:header.agentSwitchFailed")), "error");
+		showToast(withReason(t("sessions:header.agentSwitchFailed"), res?.error), "error");
 		return false;
 	}
 	const session = sessionStore.getByKey(key);
@@ -154,7 +154,7 @@ export async function setArchived(key: string, archived: boolean): Promise<void>
 	const res = await sendRpc("sessions.patch", { key, archived });
 	if (!res?.ok) {
 		showToast(
-			reasonOf(res?.error, archived ? t("sessions:menu.archiveFailed") : t("sessions:menu.unarchiveFailed")),
+			withReason(t(archived ? "sessions:menu.archiveFailed" : "sessions:menu.unarchiveFailed"), res?.error),
 			"error",
 		);
 		return;
@@ -195,7 +195,7 @@ async function deletePending(key: string, nextKey: string, name: string, force =
 				},
 			},
 		});
-	} else showToast(reasonOf(res?.error, t("sessions:header.deleteFailed")), "error");
+	} else showToast(withReason(t("sessions:header.deleteFailed"), res?.error), "error");
 	fetchSessions();
 }
 

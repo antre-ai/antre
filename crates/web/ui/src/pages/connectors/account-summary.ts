@@ -1,9 +1,9 @@
 // What a connection reads, in one line.
 
+import { channelLabel } from "../../channel-utils";
 import type { SelectOption } from "../../components/ui/Select";
 import { t } from "../../i18n";
 import type { ConnectorAccount, ConnectorChannelSource, HimalayaBackend } from "../../types/connector";
-import { channelLabel } from "../ChannelsPage";
 
 export const HIMALAYA_BACKENDS: Array<SelectOption<HimalayaBackend>> = [
 	{ value: "imap", label: "IMAP" },

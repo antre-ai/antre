@@ -21,7 +21,7 @@ import { Loading } from "../../components/ui/States";
 import { formatDateTime, formatNumber } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { reasonOf } from "../../refusal";
+import { reasonOf, withReason } from "../../refusal";
 import { connected } from "../../signals";
 import { rerender } from "./_shared";
 
@@ -295,9 +295,9 @@ export function InstrumentationSection(): VNode {
 		sendRpc<InstrumentationStatus>("instrumentation.status", {})
 			.then((res) => {
 				if (res.payload) setStatus(res.payload);
-				else setError(reasonOf(res.error, t("common:errors.instrumentationLoadFailed")));
+				else setError(withReason(t("common:errors.instrumentationLoadFailed"), res.error));
 			})
-			.catch((e: Error) => setError(reasonOf(e)))
+			.catch((e: Error) => setError(withReason(t("common:errors.instrumentationLoadFailed"), e)))
 			.finally(() => {
 				setLoading(false);
 				rerender();
