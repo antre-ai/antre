@@ -14,7 +14,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
  * WebKit caps this frame at 30 fps until the user touches it; a real origin of
  * its own is capped the same (apps/tauri/README.md, Benchmarks).
  */
-export const FRAME_SANDBOX = "allow-scripts";
+const FRAME_SANDBOX = "allow-scripts";
 
 /** Set by the desktop shell when it serves the render origin under its own scheme. */
 interface ShellInfo {
@@ -35,7 +35,7 @@ const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
  * (`antre-render://<port>/...`), which the shell proxies to that port. Links
  * on the app port and HTTPS links are kept as they are.
  */
-export function frameUrl(url: string): string {
+function frameUrl(url: string): string {
 	const scheme = window.__ANTRE_SHELL__?.renderScheme;
 	if (!scheme) return url;
 	let parsed: URL;

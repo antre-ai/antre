@@ -97,7 +97,7 @@ interface ScreenshotProps {
 }
 
 /** A small picture that opens at its real size. */
-export function Screenshot({ src, scale }: ScreenshotProps) {
+function Screenshot({ src, scale }: ScreenshotProps) {
 	const { t } = useTranslation("chat");
 	const [open, setOpen] = useState(false);
 	const [width, setWidth] = useState(0);

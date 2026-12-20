@@ -22,7 +22,7 @@ import { OutputBlock } from "./ToolText";
 const VALIDATION_ERROR_MARKERS = ["missing field", "missing required", "missing 'action'", "missing 'url'"];
 
 /** A failed call whose arguments were malformed: the model retries it, so it is shown muted. */
-export function isValidationError(item: ToolItem): boolean {
+function isValidationError(item: ToolItem): boolean {
 	if (item.status !== "error" || !item.error) return false;
 	const detail = item.error.toLowerCase();
 	return VALIDATION_ERROR_MARKERS.some((marker) => detail.includes(marker));

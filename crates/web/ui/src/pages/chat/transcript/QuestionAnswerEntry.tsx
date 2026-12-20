@@ -8,7 +8,7 @@ import { useTranslation } from "../../../i18n";
 import type { ToolItem } from "./model";
 import { arg, resultRecord, str } from "./tools/shared";
 
-export const ASK_USER_TOOL = "ask_user";
+const ASK_USER_TOOL = "ask_user";
 
 export function isQuestionItem(item: ToolItem): boolean {
 	return item.name === ASK_USER_TOOL;

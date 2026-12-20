@@ -33,7 +33,7 @@ export interface AppViewSource {
 type Outcome = "done" | "cancelled" | "invalid" | "busy" | "rate-limited" | "unsupported";
 type LoggedAction = UserActionKind | "other";
 
-export function reportViewEvent(server: string, action: LoggedAction, outcome: Outcome, detail?: string): void {
+function reportViewEvent(server: string, action: LoggedAction, outcome: Outcome, detail?: string): void {
 	void sendRpc("mcp.apps.event", { server, action, outcome, detail });
 }
 
@@ -77,7 +77,7 @@ function linkHost(url: string): string {
  * Run one guarded request and return the reply for the view. The gate keeps
  * one pending request of each kind and a rate limit per view.
  */
-export async function runUserAction(
+async function runUserAction(
 	action: UserAction,
 	source: AppViewSource,
 	gate: ActionGate,
@@ -106,7 +106,7 @@ export async function runUserAction(
 }
 
 /** Log a reply the host sent without asking the user (bad params, unknown method). */
-export function reportRefusal(server: string, method: string, reply: Record<string, unknown>): void {
+function reportRefusal(server: string, method: string, reply: Record<string, unknown>): void {
 	const error = reply.error;
 	if (typeof error !== "object" || error === null) return;
 	const code = (error as { code?: unknown }).code;

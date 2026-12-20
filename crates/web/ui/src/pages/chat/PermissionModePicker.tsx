@@ -14,15 +14,15 @@ import { activeSession, type Session } from "../../stores/session-store";
 import type { PermissionMode } from "../../types/session";
 import { showToast } from "../../ui";
 
-export const PERMISSION_MODES: PermissionMode[] = ["default", "accept_edits", "plan", "auto", "bypass"];
+const PERMISSION_MODES: PermissionMode[] = ["default", "accept_edits", "plan", "auto", "bypass"];
 
-export function effectiveMode(session: Pick<Session, "permissionMode" | "autoApprove">): PermissionMode {
+function effectiveMode(session: Pick<Session, "permissionMode" | "autoApprove">): PermissionMode {
 	if (session.permissionMode) return session.permissionMode;
 	if (session.autoApprove === true) return "auto";
 	return gon.get("permission_mode_default") ?? "accept_edits";
 }
 
-export async function setPermissionMode(sessionKey: string, mode: PermissionMode): Promise<boolean> {
+async function setPermissionMode(sessionKey: string, mode: PermissionMode): Promise<boolean> {
 	const res = await sendRpc("sessions.patch", { key: sessionKey, permissionMode: mode });
 	if (!res.ok) {
 		showToast(withReason(t("chat:permissions.failed"), res.error), "error");

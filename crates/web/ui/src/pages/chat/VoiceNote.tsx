@@ -60,7 +60,7 @@ function setComposer(value: string): void {
 }
 
 /** The composer text with `transcript` after what was there before. */
-export function composerWithTranscript(before: string, transcript: string): string {
+function composerWithTranscript(before: string, transcript: string): string {
 	const head = before.replace(/\s+$/, "");
 	const text = transcript.trim();
 	if (!text) return before;
@@ -164,7 +164,7 @@ export function cancelVoiceNote(): boolean {
 }
 
 /** Keep the transcript but drop the recording. */
-export function dropVoiceNoteRecording(): void {
+function dropVoiceNoteRecording(): void {
 	if (voiceNoteState.value?.phase !== "ready") return;
 	clip = null;
 	voiceNoteState.value = null;

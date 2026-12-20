@@ -21,7 +21,6 @@ import { init as initI18n, t, translateStaticElements } from "./i18n";
 import { initMobile } from "./mobile";
 import { fetchModels, updateModelComboAvailability } from "./models";
 import { startModUi } from "./mods/store";
-import * as _channelsPage from "./pages/ChannelsPage";
 import { mountShortcutsDialog } from "./pages/chat/ShortcutsDialog";
 import { installChatShortcuts } from "./pages/chat/shortcuts";
 import { activeSection } from "./pages/sections/_shared";
@@ -75,7 +74,6 @@ window.__antre_modules = {
 	gon,
 	"ws-connect": _wsConnect,
 	providers: _providers,
-	"page-channels": _channelsPage,
 	i18n: _i18n,
 	"stores/model-store": _modelStore,
 	"stores/session-store": _sessionStoreModule,

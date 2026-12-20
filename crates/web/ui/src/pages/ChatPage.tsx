@@ -47,7 +47,7 @@ export { renderCompactCard } from "./chat/CompactCard";
 export { maybeRefreshFullContext } from "./chat/ContextDialogs";
 
 // ── MCP toggle ───────────────────────────────────────────────
-export function updateMcpToggleUI(enabled: boolean): void {
+function updateMcpToggleUI(enabled: boolean): void {
 	mcpToolsEnabled.value = enabled;
 }
 
@@ -301,7 +301,6 @@ function closeChatPage(): void {
 	page = null;
 	S.setChatMsgBox(null);
 	S.setChatInput(null);
-	S.setStreamEl(null);
 	S.setStreamText("");
 }
 

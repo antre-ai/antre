@@ -18,7 +18,6 @@ export let sessions: unknown[] = [];
 export let projects: unknown[] = [];
 
 // Chat-page specific state (persists across page transitions)
-export let streamEl: HTMLElement | null = null;
 export let streamText = "";
 export let lastToolOutput = "";
 export let voicePending = false;
@@ -123,9 +122,6 @@ export function setSessions(v: unknown[]): void {
 export function setProjects(v: unknown[]): void {
 	projects = v;
 	// Store signal is now owned by project-store.ts; don't overwrite here.
-}
-export function setStreamEl(v: HTMLElement | null): void {
-	streamEl = v;
 }
 export function setStreamText(v: string): void {
 	streamText = v;

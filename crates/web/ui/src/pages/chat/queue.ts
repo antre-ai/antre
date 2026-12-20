@@ -56,7 +56,7 @@ function findEntry(sessionKey: string, seq: number): QueuedEntry | undefined {
 	return queuedMessages.value.find((e) => e.sessionKey === sessionKey && e.seq === seq);
 }
 
-export function enqueueMessage(entry: QueuedEntry): void {
+function enqueueMessage(entry: QueuedEntry): void {
 	queuedMessages.value = [
 		...queuedMessages.value.filter((e) => !(e.sessionKey === entry.sessionKey && e.seq === entry.seq)),
 		entry,
@@ -207,7 +207,7 @@ export async function editQueued(entry: QueuedEntry): Promise<void> {
 }
 
 /** Stop the running reply and answer this message next. */
-export async function sendQueuedNow(entry: QueuedEntry): Promise<void> {
+async function sendQueuedNow(entry: QueuedEntry): Promise<void> {
 	// The server sends the message before it answers this call: reorder first,
 	// and never put the entry back afterwards.
 	const before = queuedMessages.value;
@@ -225,7 +225,7 @@ export async function sendQueuedNow(entry: QueuedEntry): Promise<void> {
 export type SteerOutcome = "steering" | "idle" | "attachments";
 
 /** Give the message to the running reply without stopping it. */
-export async function steerQueued(entry: QueuedEntry): Promise<SteerOutcome> {
+async function steerQueued(entry: QueuedEntry): Promise<SteerOutcome> {
 	const answer = await callRpc<{ injected?: boolean; reason?: string } | undefined>("chat.inject_queued", {
 		sessionKey: entry.sessionKey,
 		seq: entry.seq,

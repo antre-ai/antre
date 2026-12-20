@@ -124,7 +124,7 @@ export function flushPendingDeltas(): void {
 	flushDeltas();
 }
 
-export function cancelPendingDeltas(): void {
+function cancelPendingDeltas(): void {
 	pendingDeltas.clear();
 	if (frameHandle !== null) {
 		if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frameHandle);

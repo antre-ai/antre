@@ -26,9 +26,9 @@ import type { ToolItem, TranscriptItem } from "../model";
 import { transcriptItems } from "../store";
 import { showInThread } from "../thread-scroll";
 
-export const CHAPTER_TOOL = "mark_chapter";
-export const WRAP_UP_TOOL = "wrap_up";
-export const PROPOSE_TOOL = "propose_session";
+const CHAPTER_TOOL = "mark_chapter";
+const WRAP_UP_TOOL = "wrap_up";
+const PROPOSE_TOOL = "propose_session";
 const FLOW_TOOLS = new Set([CHAPTER_TOOL, WRAP_UP_TOOL, PROPOSE_TOOL]);
 
 /** A finished call of one of these tools, rendered by this module. */
@@ -44,11 +44,11 @@ function field(item: ToolItem, name: string): string {
 
 // ── Chapters ────────────────────────────────────────────────
 
-export function chapterAnchorId(item: ToolItem): string {
+function chapterAnchorId(item: ToolItem): string {
 	return `chapter-${item.id}`;
 }
 
-export function ChapterDivider({ item }: { item: ToolItem }): VNode {
+function ChapterDivider({ item }: { item: ToolItem }): VNode {
 	const title = field(item, "title");
 	const summary = field(item, "summary");
 	return (
@@ -205,7 +205,7 @@ interface ProposalCardProps {
 	sessionKey: string;
 }
 
-export function ProposalCard({ item, sessionKey }: ProposalCardProps): VNode {
+function ProposalCard({ item, sessionKey }: ProposalCardProps): VNode {
 	const { t } = useTranslation("chat");
 	const [starting, setStarting] = useState(false);
 	const known = startedProposals.value[sessionKey];

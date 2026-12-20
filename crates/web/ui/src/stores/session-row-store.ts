@@ -56,15 +56,15 @@ export interface SessionRowState {
 	nextRunAtMs: number | null;
 }
 
-export const IDLE: RowActivity = { running: false, tool: null, error: null };
-export const EMPTY_ROW: SessionRowState = {
+const IDLE: RowActivity = { running: false, tool: null, error: null };
+const EMPTY_ROW: SessionRowState = {
 	activity: IDLE,
 	unreadReplies: 0,
 	git: { branch: null, pr: null },
 	nextRunAtMs: null,
 };
 
-export const sessionRows = signal<Record<string, SessionRowState>>({});
+const sessionRows = signal<Record<string, SessionRowState>>({});
 
 export function rowOf(key: string): SessionRowState {
 	return sessionRows.value[key] || EMPTY_ROW;

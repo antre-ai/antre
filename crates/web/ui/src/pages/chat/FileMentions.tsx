@@ -30,7 +30,7 @@ let searchTimer: ReturnType<typeof setTimeout> | null = null;
 let searchGeneration = 0;
 
 /** The `@query` the caret sits in, if any: `@` at the start or after whitespace. */
-export function mentionAtCaret(text: string, caret: number): { start: number; query: string } | null {
+function mentionAtCaret(text: string, caret: number): { start: number; query: string } | null {
 	const before = text.slice(0, caret);
 	const match = /(^|\s)@([^\s@]*)$/.exec(before);
 	if (!match) return null;

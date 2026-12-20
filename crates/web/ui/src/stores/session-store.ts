@@ -264,7 +264,7 @@ export const refreshInProgressKey = signal<string>("");
 const runStateRevisions = new Map<string, number>();
 /** What the sidebar list shows: everyday sessions, cron runs, or archived sessions. */
 export type SessionListView = "sessions" | "cron" | "archived";
-export const sessionListView = signal<SessionListView>("sessions");
+const sessionListView = signal<SessionListView>("sessions");
 
 const EXPANDED_SESSIONS_STORAGE_KEY = "antre-expanded-sessions";
 
@@ -278,7 +278,7 @@ function loadExpandedSessionKeys(): Set<string> {
 }
 
 /** Sessions whose sub-sessions are shown in the sidebar tree. Collapsed by default. */
-export const expandedSessionKeys = signal<Set<string>>(loadExpandedSessionKeys());
+const expandedSessionKeys = signal<Set<string>>(loadExpandedSessionKeys());
 
 export const activeSession = computed<Session | null>(() => {
 	const key = activeSessionKey.value;
@@ -442,7 +442,7 @@ export function setSessionListView(view: SessionListView): void {
 }
 
 /** Show or hide a session's sub-sessions in the sidebar tree. */
-export function toggleSessionExpanded(key: string): void {
+function toggleSessionExpanded(key: string): void {
 	const next = new Set(expandedSessionKeys.value);
 	if (next.has(key)) next.delete(key);
 	else next.add(key);

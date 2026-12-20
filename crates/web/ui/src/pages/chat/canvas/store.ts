@@ -105,7 +105,7 @@ function scheduleLinkRefresh(link: PreviewLink): void {
 	linkTimer = setTimeout(() => void refreshLink(), Math.max(delay, 5_000));
 }
 
-export async function refreshLink(): Promise<void> {
+async function refreshLink(): Promise<void> {
 	const design = activeDesign.value;
 	if (!design) return;
 	const token = loadToken;
@@ -119,7 +119,7 @@ export async function refreshLink(): Promise<void> {
 	}
 }
 
-export async function refreshComments(): Promise<void> {
+async function refreshComments(): Promise<void> {
 	const design = activeDesign.value;
 	if (!design) return;
 	const version = shownVersion.value ?? design.currentVersion;

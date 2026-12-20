@@ -41,7 +41,7 @@ function writeStorage(key: string, value: string | null): void {
 }
 
 /** Stored state, cleaned of panes that are no longer registered. */
-export function loadDockState(sessionKey: string): DockState {
+function loadDockState(sessionKey: string): DockState {
 	const raw = readJson(STATE_PREFIX + sessionKey) as Partial<DockState> | null;
 	const open = Array.isArray(raw?.open)
 		? raw.open.filter((id): id is string => typeof id === "string" && Boolean(findPane(id)))

@@ -7,7 +7,7 @@
 // server only, approval card), `ui/open-link` (http(s), confirmation) and
 // `ui/message` (fills the composer, never sends). Anything else is refused.
 
-export const MCP_APPS_PROTOCOL_VERSION = "2026-01-26";
+const MCP_APPS_PROTOCOL_VERSION = "2026-01-26";
 export const METHOD_NOT_FOUND = -32601;
 const INVALID_PARAMS = -32602;
 /** Server-defined JSON-RPC errors: refused by the user or by a limit. */
@@ -61,7 +61,7 @@ export function parseJsonRpc(data: unknown): JsonRpcMessage | null {
 }
 
 /** The result as the server returned it, without the untrusted-server wrapper. */
-export function unwrapToolResult(result: unknown): unknown {
+function unwrapToolResult(result: unknown): unknown {
 	if (isRecord(result) && typeof result.source === "string" && "result" in result && "note" in result) {
 		return result.result;
 	}
@@ -69,7 +69,7 @@ export function unwrapToolResult(result: unknown): unknown {
 }
 
 /** A `CallToolResult` rebuilt from the flattened result the gateway keeps. */
-export function callToolResult(result: unknown): Record<string, unknown> {
+function callToolResult(result: unknown): Record<string, unknown> {
 	const value = unwrapToolResult(result);
 	const text = typeof value === "string" ? value : JSON.stringify(value ?? null);
 	return {

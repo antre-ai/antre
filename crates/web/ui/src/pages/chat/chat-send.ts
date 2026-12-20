@@ -121,7 +121,7 @@ function chatAutoResize(): void {
 
 // ── Slash command integration ───────────────────────────────
 
-export function tryHandleLocalSlashCommand(text: string, hasAttachments: boolean): boolean {
+function tryHandleLocalSlashCommand(text: string, hasAttachments: boolean): boolean {
 	if (text.charAt(0) !== "/" || hasAttachments) return false;
 	const slash = parseSlashCommand(text);
 	if (!(slash && shouldHandleSlashLocally(slash.name, slash.args))) return false;
@@ -218,7 +218,7 @@ export function handleHistoryDown(): void {
 
 // ── Send helpers ────────────────────────────────────────────
 
-export function rememberChatHistory(text: string): void {
+function rememberChatHistory(text: string): void {
 	if (!text) return;
 	S.chatHistory.push(text);
 	if (S.chatHistory.length > 200) S.setChatHistory(S.chatHistory.slice(-200));
@@ -238,14 +238,14 @@ function resetComposerAfterSend(sessionKey: string, text: string): void {
 	if (window.innerWidth < 768) input.blur();
 }
 
-export function normalizeOutgoingText(text: string, hasAttachments: boolean): string {
+function normalizeOutgoingText(text: string, hasAttachments: boolean): string {
 	if (!(S.commandModeEnabled && text && !hasAttachments)) return text;
 	const parsed = parseSlashCommand(text);
 	if (parsed && parsed.name === "sh") return text;
 	return `/sh ${text}`;
 }
 
-export function applySelectedModelToChatParams(chatParams: ChatSendParams, sessionKey: string): void {
+function applySelectedModelToChatParams(chatParams: ChatSendParams, sessionKey: string): void {
 	const effectiveId = modelStore.effectiveModelId.value;
 	if (!effectiveId) return;
 	chatParams.model = effectiveId;
@@ -254,7 +254,7 @@ export function applySelectedModelToChatParams(chatParams: ChatSendParams, sessi
 	if (account) chatParams.accountId = account;
 }
 
-export function handleChatSendRpcResponse(
+function handleChatSendRpcResponse(
 	res: RpcResponse<ChatSendPayload>,
 	row: UserItem | null,
 	sessionKey: string,

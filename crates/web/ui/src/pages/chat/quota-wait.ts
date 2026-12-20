@@ -6,7 +6,7 @@ import type { QuotaWaitInfo } from "../../types/session";
 import { formatResetTime, reasonsText } from "./provider-status";
 
 /** "42 min", "1 h 05", or "under a minute". */
-export function formatRemaining(ms: number): string {
+function formatRemaining(ms: number): string {
 	const mins = Math.ceil(ms / 60_000);
 	if (mins <= 1) return t("chat:quotaWait.underMinute");
 	if (mins < 60) return t("chat:quotaWait.minutes", { count: mins });

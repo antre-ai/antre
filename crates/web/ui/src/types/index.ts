@@ -24,14 +24,6 @@ export interface ProjectInfo {
 	[key: string]: unknown;
 }
 
-/** Remote node info as returned by node.list RPC. */
-export interface NodeInfo {
-	nodeId: string;
-	displayName?: string;
-	platform?: string;
-	[key: string]: unknown;
-}
-
 /** A history message stored in the session history cache. */
 export interface HistoryMessage {
 	role?: string;

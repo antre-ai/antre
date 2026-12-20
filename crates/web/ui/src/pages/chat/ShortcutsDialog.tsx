@@ -28,7 +28,7 @@ function ShortcutKeys({ spec }: { spec: ShortcutSpec }): VNode {
 	);
 }
 
-export function ShortcutsDialog(): VNode {
+function ShortcutsDialog(): VNode {
 	const { t } = useTranslation("chat");
 	return (
 		<Dialog

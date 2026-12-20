@@ -41,7 +41,7 @@ import {
 export const DOCK_TABS = "side-dock";
 
 /** Menu entries for every pane the dock can open; picking an open one brings its tab forward. */
-export function paneMenuItems(openBadge: string): MenuItem[] {
+function paneMenuItems(openBadge: string): MenuItem[] {
 	return paneChoices().map((choice) => ({
 		id: `pane-${choice.id}`,
 		label: choice.title,

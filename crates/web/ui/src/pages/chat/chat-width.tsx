@@ -19,7 +19,7 @@ function readWidth(): ChatWidth {
 	}
 }
 
-export const chatWidth = signal<ChatWidth>(readWidth());
+const chatWidth = signal<ChatWidth>(readWidth());
 
 function applyWidth(width: ChatWidth): void {
 	if (width === "full") document.documentElement.dataset.chatWidth = "full";
@@ -28,7 +28,7 @@ function applyWidth(width: ChatWidth): void {
 
 applyWidth(chatWidth.value);
 
-export function setChatWidth(width: ChatWidth): void {
+function setChatWidth(width: ChatWidth): void {
 	chatWidth.value = width;
 	applyWidth(width);
 	try {

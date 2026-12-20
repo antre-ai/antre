@@ -381,7 +381,6 @@ function handleChatFinal(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	renderFinalReply(p, eventSession, thought.ms);
 	applyFinalTokenUsage(p);
 	if (evtSession) evtSession.resetStreamState();
-	S.setStreamEl(null);
 	S.setStreamText("");
 	S.setLastToolOutput("");
 	S.setVoicePending(false);
@@ -550,7 +549,6 @@ function handleChatError(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 		if (p.error?.title) chatAddErrorCard({ ...p.error, title: p.error.title, ...localizeStructuredError(p.error) });
 		else chatAddErrorMsg(reasonOf(p.message, t("errors:generic.detail")));
 	}
-	S.setStreamEl(null);
 	S.setStreamText("");
 	S.setVoicePending(false);
 	// A parked run still goes first: the queue waits behind it.
@@ -663,7 +661,6 @@ function handleChatAborted(p: ChatPayload, isActive: boolean, isChatPage: boolea
 	removeCompactingStatus(p as CompactPayload);
 	settleRunningTools("cancelled");
 	renderAbortedPartial(p, eventSession, partialState);
-	S.setStreamEl(null);
 	S.setStreamText("");
 	S.setVoicePending(false);
 	moveFirstQueuedToChat();
@@ -811,7 +808,7 @@ function handleChatQuotaWaitCancelled(
 
 // ── Handler map and dispatcher ────────────────────────────────
 
-export const chatHandlers: Record<string, ChatHandler> = {
+const chatHandlers: Record<string, ChatHandler> = {
 	thinking: handleChatThinking,
 	thinking_text: handleChatThinkingText,
 	thinking_done: handleChatThinkingDone,

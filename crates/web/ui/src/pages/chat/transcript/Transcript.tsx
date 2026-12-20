@@ -101,7 +101,7 @@ function cardsAfter(entry: TranscriptItem | ToolItem[], anchors: Map<string, Des
 	return ids.flatMap((id) => anchors.get(id) ?? []);
 }
 
-export function Transcript() {
+function Transcript() {
 	const sessionKey = sessionStore.activeSessionKey.value || S.activeSessionKey;
 	const awaitsUser = questionsForSession(sessionKey).length > 0 || approvalsForSession(sessionKey).length > 0;
 	const items = shownItems(transcriptItems.value, awaitsUser);

@@ -62,7 +62,7 @@ function sessionIsReplying(sessionKey: string): boolean {
 }
 
 /** Runs at or after `point`: their file changes come after that message. */
-export function runIdsFrom(point: RewindPoint, points: RewindPoint[]): string[] {
+function runIdsFrom(point: RewindPoint, points: RewindPoint[]): string[] {
 	return points.filter((entry) => entry.index >= point.index).flatMap((entry) => entry.runIds);
 }
 

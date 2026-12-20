@@ -52,7 +52,7 @@ interface ListMarker {
 	width: number;
 }
 
-export function stripAnsi(text: string): string {
+function stripAnsi(text: string): string {
 	if (!text.includes("\u001b")) return text;
 	let out = "";
 	for (let index = 0; index < text.length; index++) {
@@ -67,7 +67,7 @@ export function stripAnsi(text: string): string {
 }
 
 /** Cells of a pipe-table row; `\|` is a literal pipe. */
-export function splitCells(row: string): string[] {
+function splitCells(row: string): string[] {
 	let text = row.trim();
 	if (text.startsWith("|")) text = text.slice(1);
 	if (text.endsWith("|") && !text.endsWith("\\|")) text = text.slice(0, -1);

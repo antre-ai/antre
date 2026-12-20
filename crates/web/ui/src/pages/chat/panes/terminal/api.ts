@@ -18,7 +18,7 @@ export interface TabsResponse {
 	canWrite: boolean;
 }
 
-export class TerminalApiError extends Error {
+class TerminalApiError extends Error {
 	constructor(
 		message: string,
 		readonly code: string,

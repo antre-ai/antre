@@ -40,7 +40,7 @@ export function tasksFromToolItem(item: ToolItem): TaskEntry[] {
 }
 
 /** Every task the session's `task_list` calls mention, latest state wins. */
-export const sessionTasks = computed<TaskEntry[]>(() => {
+const sessionTasks = computed<TaskEntry[]>(() => {
 	const byId = new Map<string, TaskEntry>();
 	for (const item of transcriptItems.value) {
 		if (item.kind !== "tool" || item.name !== "task_list" || item.status !== "ok") continue;

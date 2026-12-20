@@ -22,7 +22,7 @@ const LEAD = 20;
 const promptQuery = signal<string | null>(null);
 
 /** Distinct prompts containing `query` (case-insensitive), newest first. */
-export function matchingPrompts(history: readonly string[], query: string): string[] {
+function matchingPrompts(history: readonly string[], query: string): string[] {
 	const needle = query.trim().toLowerCase();
 	const seen = new Set<string>();
 	const matches: string[] = [];
@@ -72,7 +72,7 @@ function onListKey(event: KeyboardEvent): void {
 }
 
 /** The prompt on one line, which the row cuts. It starts a few words before what was searched when that comes late. */
-export function promptLine(prompt: string, query: string): string {
+function promptLine(prompt: string, query: string): string {
 	const line = prompt.replace(/\s+/g, " ").trim();
 	const needle = query.replace(/\s+/g, " ").trim().toLowerCase();
 	const found = line.toLowerCase().indexOf(needle);

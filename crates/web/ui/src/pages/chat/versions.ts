@@ -40,7 +40,7 @@ export function askVersionFiles(): Promise<"restore" | "keep" | null> {
 /** `filesChanged`: the session's agent has written files, so a switch can swap them. */
 export const versionGroups = signal<{ sessionKey: string; groups: VersionGroup[]; filesChanged: boolean } | null>(null);
 
-export async function refreshVersions(sessionKey: string): Promise<void> {
+async function refreshVersions(sessionKey: string): Promise<void> {
 	const res = await sendRpc<{ groups?: VersionGroup[]; filesChanged?: boolean }>("sessions.versions", {
 		key: sessionKey,
 	});

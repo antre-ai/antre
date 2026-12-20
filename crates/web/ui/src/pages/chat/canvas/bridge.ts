@@ -6,7 +6,7 @@
 
 import type { PickedElement } from "./types";
 
-export const BRIDGE_PROTOCOL = "antre.canvas/1";
+const BRIDGE_PROTOCOL = "antre.canvas/1";
 
 const CAPS = { text: 500, html: 300, selector: 500, message: 1000, title: 200, mid: 120, source: 200 };
 const MAX_MIDS = 500;

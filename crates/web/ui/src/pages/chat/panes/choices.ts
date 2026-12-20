@@ -20,7 +20,7 @@ export interface PaneChoice {
 	select: () => void;
 }
 
-export const CANVAS_CHOICE = "core/canvas";
+const CANVAS_CHOICE = "core/canvas";
 
 /** Read inside a render so the list follows open tabs and the language. */
 export function paneChoices(): PaneChoice[] {

@@ -27,7 +27,7 @@ export function toggleSidebar(): void {
 	setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
 }
 
-export function focusComposer(): void {
+function focusComposer(): void {
 	const input = S.chatInput as HTMLTextAreaElement | null;
 	if (!input) return;
 	input.focus();
@@ -41,7 +41,7 @@ function visibleSessionKeys(): string[] {
 		.map((row) => row.dataset.sessionKey as string);
 }
 
-export function stepSession(delta: 1 | -1): void {
+function stepSession(delta: 1 | -1): void {
 	const keys = visibleSessionKeys();
 	if (keys.length === 0) return;
 	const index = keys.indexOf(sessionStore.activeSessionKey.value);
@@ -49,7 +49,7 @@ export function stepSession(delta: 1 | -1): void {
 	if (next && next !== sessionStore.activeSessionKey.value) switchSession(next);
 }
 
-export function lastReplyText(): string {
+function lastReplyText(): string {
 	const items = transcriptItems.value;
 	for (let i = items.length - 1; i >= 0; i--) {
 		const item = items[i];

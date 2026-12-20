@@ -13,7 +13,7 @@ import { dockState, dockWidth, openPane, setDockWidth } from "../store";
 const PANE_PREFIX = "core/pane.session.";
 
 /** Pane id for a session key; keys hold `:` and other characters ids refuse. */
-export function sessionPaneId(sessionKey: string): string {
+function sessionPaneId(sessionKey: string): string {
 	const slug = sessionKey
 		.toLowerCase()
 		.replace(/[^a-z0-9-]+/g, "-")
@@ -21,7 +21,7 @@ export function sessionPaneId(sessionKey: string): string {
 	return `${PANE_PREFIX}${slug || "session"}`;
 }
 
-export function embeddedSessionUrl(sessionKey: string): string {
+function embeddedSessionUrl(sessionKey: string): string {
 	return `${sessionPath(sessionKey)}?embed=1`;
 }
 

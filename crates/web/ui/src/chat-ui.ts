@@ -185,7 +185,7 @@ export function highlightSearch(
 	return target;
 }
 
-export function highlightTermInElement(el: HTMLElement, query: string): void {
+function highlightTermInElement(el: HTMLElement, query: string): void {
 	const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
 	const nodes: Text[] = [];
 	while (walker.nextNode()) nodes.push(walker.currentNode as Text);

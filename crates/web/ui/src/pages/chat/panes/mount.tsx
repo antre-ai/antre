@@ -41,12 +41,12 @@ import {
 } from "./store";
 import { TerminalPane } from "./terminal/TerminalPane";
 
-export const TERMINAL_PANE = "core/pane.terminal";
-export const FILES_PANE = "core/pane.files";
+const TERMINAL_PANE = "core/pane.terminal";
+const FILES_PANE = "core/pane.files";
 export const CHANGES_PANE = "core/pane.changes";
-export const BROWSER_PANE = "core/pane.browser";
-export const EMULATORS_PANE = "core/pane.emulators";
-export const DESKTOP_PANE = "core/pane.desktop";
+const BROWSER_PANE = "core/pane.browser";
+const EMULATORS_PANE = "core/pane.emulators";
+const DESKTOP_PANE = "core/pane.desktop";
 
 const MOUNTS = ["sideDockMount", "panesToggleMount", "gitStatusMount", "modStatusMount"] as const;
 const FILE_TOOLS = new Set(["Read", "Edit", "Write", "MultiEdit"]);

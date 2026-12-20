@@ -170,7 +170,6 @@ function finishSessionRefresh(key: string): void {
 function resetSwitchViewState(): void {
 	hideSessionLoadIndicator();
 	clearTranscript();
-	S.setStreamEl(null);
 	S.setStreamText("");
 	S.setLastToolOutput("");
 	S.setVoicePending(false);

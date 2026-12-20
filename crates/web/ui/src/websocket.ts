@@ -192,7 +192,6 @@ const connectOpts: ConnectOptions = {
 		// Reset active session's stream state
 		const activeS = sessionStore.activeSession.value;
 		if (activeS) activeS.resetStreamState();
-		S.setStreamEl(null);
 		S.setStreamText("");
 	},
 };
