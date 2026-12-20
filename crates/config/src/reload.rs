@@ -34,6 +34,8 @@ pub const LIVE_PATHS: &[&str] = &[
     "tools.agent_loop_detector_window",
     "tools.agent_max_auto_continues",
     "tools.agent_max_iterations",
+    "tools.agent_turn_stagnation_similarity_percent",
+    "tools.agent_turn_stagnation_window",
     "tools.compaction_min_iterations",
     "tools.max_tool_result_bytes",
     "tools.policy",

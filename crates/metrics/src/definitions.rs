@@ -134,6 +134,10 @@ pub mod tools {
     pub const NATIVE_SEARCH_REQUESTS_TOTAL: &str = "antre_tool_native_search_requests_total";
     /// Duration of a provider-run web search in seconds (label: `provider`)
     pub const NATIVE_SEARCH_DURATION_SECONDS: &str = "antre_tool_native_search_duration_seconds";
+    /// Turn-level no-progress guard trips: the agent ended several consecutive
+    /// turns with no tool call and near-identical text, so re-prompting was
+    /// cut (label: `source=auto_continue|goal`)
+    pub const TURN_STAGNATION_TOTAL: &str = "antre_tool_turn_stagnation_total";
 }
 
 /// Sandbox metrics

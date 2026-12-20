@@ -10,6 +10,7 @@ mod answer;
 mod check;
 mod command;
 mod retry;
+mod stagnation;
 mod validation;
 
 use std::{
@@ -111,6 +112,54 @@ fn count_finished(status: GoalStatus) {
 #[cfg(not(feature = "metrics"))]
 fn count_finished(_status: GoalStatus) {}
 
+/// Shown when the no-progress guard stops a goal, so the user sees why it
+/// halted rather than ran out of turns.
+const NO_PROGRESS_REASON: &str = "Aucun progrès : plusieurs tours de suite se sont terminés sans action et avec presque le même \
+     message. Envoyez `/goal resume` dès qu'il y a une nouvelle étape à faire.";
+
+#[cfg(feature = "metrics")]
+fn count_stagnation() {
+    antre_metrics::counter!(antre_metrics::tools::TURN_STAGNATION_TOTAL, "source" => "goal")
+        .increment(1);
+}
+
+#[cfg(not(feature = "metrics"))]
+fn count_stagnation() {}
+
+/// Whether the no-progress guard has tripped for the just-finished turn. Reads
+/// the terminal turn, records it against the session's rolling window, and
+/// returns `true` once that window has stagnated (near-identical text, no tool
+/// calls). A window below two, a missing store, or a turn with no assistant
+/// text to compare all mean "not tripped".
+async fn guard_tripped(state: &Arc<GatewayState>, session_key: &str, turns_used: u32) -> bool {
+    let config = state.config();
+    let window = config.tools.agent_turn_stagnation_window;
+    let similarity = config.tools.agent_turn_stagnation_similarity_percent;
+    if window < 2 {
+        return false;
+    }
+    let Some(store) = state.services.session_store.as_ref() else {
+        return false;
+    };
+    let Some(terminal) = stagnation::terminal_turn(store, session_key).await else {
+        return false;
+    };
+    use antre_agents::turn_stagnation_detector::TurnProgress;
+    match stagnation::observe(session_key, window, similarity, &terminal) {
+        TurnProgress::JustStagnated => {
+            warn!(
+                session = %session_key,
+                turns = turns_used,
+                "goal no-progress guard tripped; blocking"
+            );
+            count_stagnation();
+            true
+        },
+        TurnProgress::StillStagnated => true,
+        TurnProgress::Progressing => false,
+    }
+}
+
 /// Set a session's goal, replacing any earlier one. With `start`, the first
 /// turn begins right away.
 #[tracing::instrument(skip(state, objective, criteria, check))]
@@ -149,6 +198,7 @@ pub(crate) async fn set(
             .filter(|command| !command.is_empty()),
     };
     retry::reset(session_key);
+    stagnation::reset(session_key);
     save(state, &goal).await?;
     #[cfg(feature = "metrics")]
     antre_metrics::counter!(antre_metrics::goals::STARTED_TOTAL).increment(1);
@@ -173,6 +223,7 @@ async fn change_status(
         });
     }
     retry::reset(session_key);
+    stagnation::reset(session_key);
     goal.status = status;
     goal.updated_at_ms = now_ms();
     if reason.is_some() {
@@ -218,6 +269,7 @@ pub(crate) async fn resume(
         status => return Err(GoalError::WrongStatus { status }),
     }
     retry::reset(session_key);
+    stagnation::reset(session_key);
     mark_resumed(&mut goal, now_ms());
     save(state, &goal).await?;
     start_turn(state, session_key, check::continuation(&goal, None, None));
@@ -241,7 +293,7 @@ pub(crate) async fn stop(
         session_key,
         &[GoalStatus::Active, GoalStatus::Paused],
         GoalStatus::Stopped,
-        Some("stopped by the user".into()),
+        Some("arrêté par vous".into()),
     )
     .await?;
     count_finished(GoalStatus::Stopped);
@@ -250,6 +302,7 @@ pub(crate) async fn stop(
 
 pub(crate) async fn clear(state: &Arc<GatewayState>, session_key: &str) -> Result<(), String> {
     retry::reset(session_key);
+    stagnation::reset(session_key);
     store()?
         .delete(session_key)
         .await
@@ -509,7 +562,7 @@ async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), 
     };
     // A failing command settles it without the model; one that cannot run
     // would fail the same way next turn, so the goal waits for the user.
-    let (kind, reason, next) = match validation.as_ref().map(|run| &run.outcome) {
+    let (mut kind, mut reason, next) = match validation.as_ref().map(|run| &run.outcome) {
         Some(validation::Outcome::Failed { .. }) => (
             check::VerdictKind::Continue,
             validation
@@ -528,6 +581,16 @@ async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), 
         ),
         _ => judge(state, &goal, validation.as_ref()).await,
     };
+
+    // No-progress guard: when the check would keep going, stop instead if the
+    // agent has ended several turns in a row with no tool call and the same
+    // message — a runaway re-prompt loop the turn budget alone would not catch.
+    if kind == check::VerdictKind::Continue
+        && guard_tripped(state, session_key, goal.turns_used).await
+    {
+        kind = check::VerdictKind::Blocked;
+        reason = NO_PROGRESS_REASON.to_string();
+    }
 
     // The user may have paused or stopped the goal during the check.
     if !matches!(get(session_key).await?, Some(current) if current.status == GoalStatus::Active) {
@@ -608,10 +671,10 @@ fn check_failed_notice(session_key: &str, error: &str) -> Value {
     json!({
         "sessionKey": session_key,
         "state": "notice",
-        "title": "Goal check unavailable",
+        "title": "Vérification de l'objectif indisponible",
         "message": format!(
-            "The goal's progress could not be checked ({error}). \
-             The goal keeps going within its turn budget."
+            "La progression de l'objectif n'a pas pu être vérifiée ({error}). \
+             L'objectif continue dans la limite de ses tours."
         ),
         "goalCheckFailed": true,
         "reason": error,
@@ -620,26 +683,31 @@ fn check_failed_notice(session_key: &str, error: &str) -> Value {
 
 fn notice_text(goal: &SessionGoal) -> (String, String) {
     let title = match goal.status {
-        GoalStatus::Done => "Goal reached",
-        GoalStatus::Blocked => "Goal blocked",
-        GoalStatus::BudgetExhausted => "Goal out of turns",
-        GoalStatus::Paused => "Goal paused",
-        _ => "Goal update",
+        GoalStatus::Done => "Objectif atteint",
+        GoalStatus::Blocked => "Objectif bloqué",
+        GoalStatus::BudgetExhausted => "Objectif à court de tours",
+        GoalStatus::Paused => "Objectif en pause",
+        _ => "Mise à jour de l'objectif",
     };
-    let mut body = format!("**{title}:** {}", goal.objective);
+    let mut body = format!("**{title} :** {}", goal.objective);
     if let Some(reason) = &goal.last_reason {
         body.push_str(&format!("\n\n{reason}"));
     }
+    // The budget suffix is built here rather than via `budget_suffix()`, which
+    // stays English because it also feeds the agent-facing goal prompts.
+    let budget = goal
+        .max_turns
+        .map(|max_turns| format!(" sur {max_turns}"))
+        .unwrap_or_default();
     body.push_str(&format!(
-        "\n\n_{}{} turns used._",
-        goal.turns_used,
-        goal.budget_suffix()
+        "\n\n_{}{budget} tours utilisés._",
+        goal.turns_used
     ));
     if matches!(
         goal.status,
         GoalStatus::Blocked | GoalStatus::BudgetExhausted
     ) {
-        body.push_str(" Send `/goal resume` to keep going.");
+        body.push_str(" Envoyez `/goal resume` pour continuer.");
     }
     (title.to_string(), body)
 }
@@ -875,7 +943,7 @@ mod tests {
         let notice = check_failed_notice("oc:main:x", "no model available for the goal check");
         assert_eq!(notice["state"], "notice");
         assert_eq!(notice["sessionKey"], "oc:main:x");
-        assert_eq!(notice["title"], "Goal check unavailable");
+        assert_eq!(notice["title"], "Vérification de l'objectif indisponible");
         let message = notice["message"].as_str().unwrap_or_default();
         assert!(message.contains("no model available"), "{message}");
         assert_eq!(notice["reason"], "no model available for the goal check");
@@ -886,22 +954,22 @@ mod tests {
         let mut paused = goal(GoalStatus::Paused);
         paused.last_reason = Some(retry::paused_reason("HTTP 429 Too Many Requests", 11));
         let (title, body) = notice_text(&paused);
-        assert_eq!(title, "Goal paused");
-        assert!(body.contains("Paused after 11 failed turns in a row: HTTP 429"));
+        assert_eq!(title, "Objectif en pause");
+        assert!(body.contains("En pause après 11 tours en échec d'affilée : HTTP 429"));
         assert!(body.contains("/goal resume"));
     }
 
     #[test]
     fn notices_say_what_happened_and_how_to_go_on() {
         let (title, body) = notice_text(&goal(GoalStatus::BudgetExhausted));
-        assert_eq!(title, "Goal out of turns");
-        assert!(body.starts_with("**Goal out of turns:** ship the release"));
+        assert_eq!(title, "Objectif à court de tours");
+        assert!(body.starts_with("**Objectif à court de tours :** ship the release"));
         assert!(body.contains("tests still fail"));
-        assert!(body.contains("4 of 4 turns used"));
+        assert!(body.contains("4 sur 4 tours utilisés"));
         assert!(body.contains("/goal resume"));
 
         let (title, body) = notice_text(&goal(GoalStatus::Done));
-        assert_eq!(title, "Goal reached");
+        assert_eq!(title, "Objectif atteint");
         assert!(!body.contains("/goal resume"));
     }
 
@@ -909,7 +977,7 @@ mod tests {
     fn a_goal_without_a_budget_only_counts_its_turns() {
         let mut open = goal(GoalStatus::Active);
         open.max_turns = None;
-        assert!(notice_text(&open).1.contains("_4 turns used._"));
+        assert!(notice_text(&open).1.contains("_4 tours utilisés._"));
     }
 
     #[test]

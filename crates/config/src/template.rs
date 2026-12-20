@@ -668,6 +668,9 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # lazy_mcp_threshold = 20           # "auto": defer MCP tools above this count
 # agent_loop_detector_window = 2    # Fire intervention after N identical failing tool calls in a row
 #                                   # (also after 10 identical calls in a row, even successful; 0 = off)
+# agent_turn_stagnation_window = 5  # Stop re-prompting after N turns with no tool call and
+#                                   # near-identical text (no-progress guard; < 2 = off)
+# agent_turn_stagnation_similarity_percent = 90  # % similarity for two turns to count as the same
 # tool_result_compaction_ratio = 75 # % of context_window before oldest tool results are compacted
 # preemptive_overflow_ratio = 90    # % of context_window before hard ContextWindowExceeded error
 

@@ -29,3 +29,4 @@ pub mod tool_arg_validator;
 pub mod tool_gate;
 pub mod tool_loop_detector;
 pub mod tool_registry;
+pub mod turn_stagnation_detector;

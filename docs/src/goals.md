@@ -91,6 +91,21 @@ When the check cannot run (no model available, or the call fails), the chat
 shows a *Goal check unavailable* notice with the reason, so the goal does not
 stall silently.
 
+## No-progress guard
+
+Even when the check keeps saying `continue`, a goal that is not moving is not
+worth re-prompting. If the agent ends several turns in a row with **no tool
+call and nearly the same message** — a stuck status rather than real work — the
+goal is blocked instead of continued, with a reason that says so. Send `/goal
+resume` once there is a new step to take.
+
+The guard trips after `tools.agent_turn_stagnation_window` such turns (default
+5; below 2 disables it); two turns count as the same at or above
+`tools.agent_turn_stagnation_similarity_percent` similarity (default 90). A turn
+that makes any tool call counts as progress and resets the window, so an agent
+that polls a status with a tool each turn is never mistaken for stuck. The same
+guard also stops in-run auto-continuation (see the configuration reference).
+
 ## Validation command
 
 A goal can carry a command that proves it, such as a test suite. When it is
@@ -180,3 +195,4 @@ Clients subscribed to `goal.updated` get `{ sessionKey, goal }` on every change;
 | `antre_goals_retries_total` | Failed goal turns scheduled again after a provider error |
 | `antre_goals_checks_total{verdict}` | Checks after a goal turn: done, continue, blocked, error |
 | `antre_goals_validations_total{result}` | Validation command runs: passed, failed, error |
+| `antre_tool_turn_stagnation_total{source}` | No-progress guard trips (`source=goal` here, `auto_continue` in the runner) |

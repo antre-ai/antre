@@ -308,6 +308,8 @@ pub(super) fn build_schema_map() -> KnownKeys {
             ("lazy_mcp_threshold", Leaf),
             ("agent_loop_detector_window", Leaf),
             ("agent_loop_detector_strip_tools_on_second_fire", Leaf),
+            ("agent_turn_stagnation_window", Leaf),
+            ("agent_turn_stagnation_similarity_percent", Leaf),
             ("tool_result_compaction_ratio", Leaf),
             ("preemptive_overflow_ratio", Leaf),
             ("compaction_min_iterations", Leaf),

@@ -509,6 +509,17 @@ pub(crate) fn is_substantive_answer_text(text: &str) -> bool {
     text.trim().chars().count() >= AUTO_CONTINUE_SUBSTANTIVE_TEXT_THRESHOLD
 }
 
+/// Count a trip of the turn-level no-progress guard. `source` says which
+/// re-prompt mechanism was cut (`"auto_continue"` in the runner).
+#[cfg(feature = "metrics")]
+pub(crate) fn record_turn_stagnation_metric(source: &'static str) {
+    antre_metrics::counter!(antre_metrics::tools::TURN_STAGNATION_TOTAL, "source" => source)
+        .increment(1);
+}
+
+#[cfg(not(feature = "metrics"))]
+pub(crate) fn record_turn_stagnation_metric(_source: &'static str) {}
+
 pub(crate) fn find_empty_tool_name_call(tool_calls: &[ToolCall]) -> Option<&ToolCall> {
     tool_calls
         .iter()

@@ -128,6 +128,13 @@ fn tools_loop_detector_window_defaults_to_two() {
 }
 
 #[test]
+fn tools_turn_stagnation_guard_defaults_on() {
+    let config: AntreConfig = toml::from_str("").unwrap();
+    assert_eq!(config.tools.agent_turn_stagnation_window, 5);
+    assert_eq!(config.tools.agent_turn_stagnation_similarity_percent, 90);
+}
+
+#[test]
 fn cloudflare_tunnel_config_defaults_to_disabled() {
     let config: AntreConfig = toml::from_str("").unwrap();
     assert!(!config.cloudflare_tunnel.enabled);

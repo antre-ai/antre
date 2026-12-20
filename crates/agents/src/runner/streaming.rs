@@ -37,7 +37,7 @@ use super::{
     dispatch_before_agent_start_hook, empty_tool_name_retry_prompt,
     explicit_shell_command_from_user_content, find_empty_tool_name_call, finish_agent_run,
     has_named_tool_call, instrumentation, is_substantive_answer_text, log_tool_argument_diagnostic,
-    resolve_tool_lookup,
+    record_turn_stagnation_metric, resolve_tool_lookup,
     retry::{
         RATE_LIMIT_MAX_RETRIES, is_context_window_error, next_retry_delay_ms,
         resolve_agent_max_iterations,
@@ -46,7 +46,10 @@ use super::{
     tool_result::{sanitize_tool_result, tool_result_failure},
 };
 
-use crate::tool_loop_detector::ToolLoopDetector;
+use crate::{
+    tool_loop_detector::ToolLoopDetector,
+    turn_stagnation_detector::{TurnProgress, TurnStagnationDetector},
+};
 
 /// Streaming variant of the agent loop.
 ///
@@ -182,6 +185,10 @@ pub async fn run_agent_loop_streaming_with_limits(
     let mut loop_detector = ToolLoopDetector::new(
         config.tools.agent_loop_detector_window,
         config.tools.agent_loop_detector_strip_tools_on_second_fire,
+    );
+    let mut turn_stagnation = TurnStagnationDetector::new(
+        config.tools.agent_turn_stagnation_window,
+        config.tools.agent_turn_stagnation_similarity_percent,
     );
     let mut strip_tools_next_iter = false;
     let tool_controls = AgentToolControls::from_tool_context(tool_context.as_ref());
@@ -744,11 +751,28 @@ pub async fn run_agent_loop_streaming_with_limits(
 
         // If no tool calls, auto-continue or return the text response.
         if tool_calls.is_empty() {
+            // Turn-level no-progress guard: a terminal turn with no tool call.
+            // If the recent window stagnated (near-identical text, no tools),
+            // stop auto-continuing so we don't re-poke a stuck agent.
+            let stagnating = match turn_stagnation.observe_turn(&accumulated_text, false) {
+                TurnProgress::JustStagnated => {
+                    warn!(
+                        iterations,
+                        auto_continue_count,
+                        "turn-level no-progress guard tripped; stopping auto-continue"
+                    );
+                    record_turn_stagnation_metric("auto_continue");
+                    true
+                },
+                TurnProgress::StillStagnated => true,
+                TurnProgress::Progressing => false,
+            };
             // Auto-continue: if the model made tool calls earlier in this run
             // and we haven't exhausted nudges, ask it to keep going. Suppress
             // the nudge when the model already produced a substantive final
             // answer — nudging in that case risks losing the answer (GH #628).
-            if !is_substantive_answer_text(&accumulated_text)
+            if !stagnating
+                && !is_substantive_answer_text(&accumulated_text)
                 && total_tool_calls > 0
                 && total_tool_calls >= auto_continue_min_tool_calls
                 && auto_continue_count < max_auto_continues
@@ -803,6 +827,10 @@ pub async fn run_agent_loop_streaming_with_limits(
                 &session_key_for_hooks,
             ).await);
         }
+
+        // The model made tool calls this turn — real progress. Clear the
+        // no-progress window so a later stall starts counting fresh.
+        turn_stagnation.observe_turn("", true);
 
         // Append assistant message with tool calls.
         //

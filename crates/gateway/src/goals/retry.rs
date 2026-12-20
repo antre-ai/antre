@@ -61,7 +61,7 @@ pub(super) fn is_current(session_key: &str, attempt: u32) -> bool {
 /// The goal's reason while it waits to retry.
 pub(super) fn waiting_reason(error: &str, attempt: u32, retries: u32, delay: Duration) -> String {
     format!(
-        "Turn failed ({attempt}/{retries}), retrying in {}: {}",
+        "Tour en échec ({attempt}/{retries}), nouvelle tentative dans {} : {}",
         human_delay(delay),
         short_error(error)
     )
@@ -70,12 +70,12 @@ pub(super) fn waiting_reason(error: &str, attempt: u32, retries: u32, delay: Dur
 /// The goal's reason once it paused.
 pub(super) fn paused_reason(error: &str, failures: u32) -> String {
     let turns = if failures == 1 {
-        "1 failed turn".to_string()
+        "1 tour en échec".to_string()
     } else {
-        format!("{failures} failed turns in a row")
+        format!("{failures} tours en échec d'affilée")
     };
     format!(
-        "Paused after {turns}: {}. Send `/goal resume` to try again.",
+        "En pause après {turns} : {}. Envoyez `/goal resume` pour réessayer.",
         short_error(error)
     )
 }
@@ -173,14 +173,16 @@ mod tests {
     fn reasons_are_short_and_readable() {
         let long = "x".repeat(1_000);
         let waiting = waiting_reason(&long, 2, 10, Duration::from_secs(90));
-        assert!(waiting.starts_with("Turn failed (2/10), retrying in 1 min 30 s: "));
+        assert!(waiting.starts_with("Tour en échec (2/10), nouvelle tentative dans 1 min 30 s : "));
         assert!(waiting.ends_with('…'));
         assert!(waiting.chars().count() < 400);
         assert_eq!(
             paused_reason("HTTP 429", 1),
-            "Paused after 1 failed turn: HTTP 429. Send `/goal resume` to try again."
+            "En pause après 1 tour en échec : HTTP 429. Envoyez `/goal resume` pour réessayer."
         );
-        assert!(paused_reason("HTTP 503", 11).starts_with("Paused after 11 failed turns in a row"));
+        assert!(
+            paused_reason("HTTP 503", 11).starts_with("En pause après 11 tours en échec d'affilée")
+        );
     }
 
     #[test]

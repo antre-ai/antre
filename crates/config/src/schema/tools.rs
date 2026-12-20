@@ -66,6 +66,16 @@ pub struct ToolsConfig {
     /// in text. Default true.
     #[serde(default = "default_agent_loop_detector_strip_tools")]
     pub agent_loop_detector_strip_tools_on_second_fire: bool,
+    /// Turn-level "no progress" guard: when this many consecutive turns end
+    /// with no tool call and near-identical text, the runtime stops
+    /// re-prompting the agent (in-run auto-continuation and goal pursuit). A
+    /// value below 2 disables the guard. Default 5.
+    #[serde(default = "default_agent_turn_stagnation_window")]
+    pub agent_turn_stagnation_window: usize,
+    /// Similarity (percentage, 0–100) at or above which two normalized turns
+    /// count as the same for the no-progress guard. Default 90.
+    #[serde(default = "default_agent_turn_stagnation_similarity_percent")]
+    pub agent_turn_stagnation_similarity_percent: u32,
     /// Percentage of the provider's context window at which per-iteration
     /// tool-result compaction starts. Oldest results are compacted first.
     /// Set to 0 to disable per-iteration compaction entirely. Default 75.
@@ -110,6 +120,9 @@ impl Default for ToolsConfig {
             agent_loop_detector_window: default_agent_loop_detector_window(),
             agent_loop_detector_strip_tools_on_second_fire: default_agent_loop_detector_strip_tools(
             ),
+            agent_turn_stagnation_window: default_agent_turn_stagnation_window(),
+            agent_turn_stagnation_similarity_percent:
+                default_agent_turn_stagnation_similarity_percent(),
             tool_result_compaction_ratio: default_tool_result_compaction_ratio(),
             preemptive_overflow_ratio: default_preemptive_overflow_ratio(),
             compaction_min_iterations: default_compaction_min_iterations(),
@@ -263,6 +276,14 @@ fn default_agent_loop_detector_window() -> usize {
 
 fn default_agent_loop_detector_strip_tools() -> bool {
     true
+}
+
+fn default_agent_turn_stagnation_window() -> usize {
+    5
+}
+
+fn default_agent_turn_stagnation_similarity_percent() -> u32 {
+    90
 }
 
 fn default_tool_result_compaction_ratio() -> u32 {
