@@ -180,6 +180,29 @@ test.describe("Device pairing", () => {
 		await context.close();
 	});
 
+	test("the sessions say when in French, as a delay or as a date", async ({ browser, baseURL }) => {
+		const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+		const device = { device_kind: "mobile", expires_at: "2099-01-01 10:00:00", current: false };
+		const devices = [
+			{ ...device, id: "new", device_name: "Tablette", created_at: ago(12), last_seen_at: ago(3) },
+			{ ...device, id: "old", device_name: "Ordinateur", created_at: "2026-01-05T10:00:00Z", last_seen_at: null },
+		];
+		const context = await signedInContext(browser, baseURL);
+		await context.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await context.route("**/api/auth/devices", (route) => route.fulfill({ json: { devices } }));
+		const page = await context.newPage();
+		const errors = watchPageErrors(page);
+		await page.goto("/settings/devices");
+		await expectPageContentMounted(page);
+		const rows = page.getByTestId("device-list").locator("> *");
+		await expect(rows.filter({ hasText: "Tablette" })).toContainText(
+			"Connexion\u00a0: il y a 12 minutes · dernière activité\u00a0: il y a 3 minutes",
+		);
+		await expect(rows.filter({ hasText: "Ordinateur" })).toContainText(/Connexion\u00a0: 5 janv\. 2026/);
+		expect(errors).toEqual([]);
+		await context.close();
+	});
+
 	test("the time left of a code does not count the time the page was open", async ({ browser, baseURL }) => {
 		const context = await browser.newContext({ baseURL });
 		const page = await context.newPage();
