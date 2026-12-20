@@ -38,6 +38,7 @@ export default {
 	build: {
 		title: "Build an image",
 		imageNameLabel: "Name of the image",
+		nameRequired: "Enter a name for the image.",
 		baseImageLabel: "Base image",
 		packagesLabel: "Packages (one per line, or separated by spaces)",
 		buildButton: "Build the image",
@@ -170,13 +171,16 @@ export default {
 	vercelFromEnv: "•••••••• (from the variable VERCEL_TOKEN)",
 	setInConfig: "•••••••• (already saved)",
 	vercelToken: "Vercel token",
+	vercelTokenRequired: "Enter the Vercel token.",
 	vercelEnvManaged:
 		"This token comes from the environment variable VERCEL_TOKEN. Remove the variable to enter a token here.",
 	projectId: "Project ID",
+	projectIdRequired: "Enter the ID of the project.",
 	teamId: "Team ID (optional)",
 	daytonaHint: "Open-source sandboxes in the cloud. Use the service of Daytona, or host it on your own machines.",
 	daytonaFromEnv: "•••••••• (from the variable DAYTONA_API_KEY)",
 	daytonaKey: "Daytona API key",
+	daytonaKeyRequired: "Enter the Daytona API key.",
 	daytonaEnvManaged:
 		"This key comes from the environment variable DAYTONA_API_KEY. Remove the variable to enter a key here.",
 	daytonaUrl: "Address of the API (default: https://app.daytona.io/api)",

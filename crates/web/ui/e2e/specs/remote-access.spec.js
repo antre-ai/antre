@@ -136,7 +136,7 @@ test.describe("Remote access", () => {
 	]) {
 		test(`${path}: a refused change says why and keeps the form`, async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
-			await mockStatuses(page);
+			await mockStatuses(page, { "cloudflare-tunnel": { enabled: false, token_source: "config", hostname: "" } });
 			await page.route(`**/api/${path}/config`, (route) =>
 				route.fulfill({ status: 400, json: { code, error: refusal } }),
 			);
@@ -153,6 +153,24 @@ test.describe("Remote access", () => {
 			expect(pageErrors).toEqual([]);
 		});
 	}
+
+	test("a tunnel without its token asks for it in the field, and is not turned on", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockStatuses(page, { ngrok: { enabled: false, authtoken_source: null, domain: "" } });
+		const sent = [];
+		await page.route("**/api/ngrok/config", (route) => {
+			sent.push(route.request().postDataJSON());
+			return route.fulfill({ json: { ok: true } });
+		});
+		await navigateAndWait(page, "/settings/remote-access");
+		await page.getByRole("tab", { name: /ngrok/ }).click();
+		await page.getByRole("button", { name: /^Enable/ }).click();
+		const token = page.getByLabel("Authentication token", { exact: true });
+		await expect(token).toBeFocused();
+		await expect(token).toHaveAccessibleDescription(/^Paste the authentication token first\./);
+		expect(sent).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
 
 	test("what the tool answers is shown whole, with the page that allows it", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);

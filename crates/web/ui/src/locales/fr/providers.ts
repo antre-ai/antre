@@ -114,6 +114,7 @@ export default {
 		label: "Nom du compte",
 		labelPlaceholder: "ex. Travail",
 		apiKey: "Clé API",
+		apiKeyRequired: "Saisissez la clé API.",
 		apiKeyKeep: "Laissez vide pour garder la clé actuelle.",
 		save: "Enregistrer le compte",
 		edit: "Modifier {{name}}",
@@ -131,6 +132,7 @@ export default {
 		loginCodeCopy: "Copier le code",
 		loginOpen: "Ouvrir la page de connexion",
 		loginCallback: "URL à coller",
+		loginCallbackRequired: "Collez l’adresse ou le code de la page de connexion.",
 		loginCallbackSubmit: "Envoyer l’URL",
 		loginCallbackHint:
 			"Si la page de connexion se termine par une erreur, collez ici son adresse, ou le code#state qu’elle affiche.",

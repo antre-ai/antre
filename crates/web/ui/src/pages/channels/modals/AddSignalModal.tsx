@@ -71,6 +71,7 @@ export function AddSignalModal(): VNode {
 			<DraftField
 				label={t("channels:signal.account")}
 				data-field="account"
+				required
 				autoComplete="off"
 				placeholder={t("channels:signal.accountPlaceholder")}
 				draft={accountDraft}
@@ -78,6 +79,7 @@ export function AddSignalModal(): VNode {
 			<DraftField
 				label={t("channels:signal.daemonUrl")}
 				data-field="httpUrl"
+				required
 				type="url"
 				mono
 				placeholder="http://127.0.0.1:8080"

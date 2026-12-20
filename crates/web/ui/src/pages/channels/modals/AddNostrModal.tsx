@@ -79,12 +79,14 @@ export function AddNostrModal(): VNode {
 			<DraftField
 				label={t("channels:form.accountId")}
 				data-field="accountId"
+				required
 				placeholder={t("channels:nostr.accountIdPlaceholder")}
 				draft={accountDraft}
 			/>
 			<SecretField
 				label={t("channels:nostr.secretKey")}
 				data-field="credential"
+				required
 				name="nostr_secret_key"
 				hint={t("channels:nostr.secretKeyHint")}
 				placeholder="nsec1..."

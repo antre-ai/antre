@@ -133,36 +133,40 @@ function isTimezone(name: string): boolean {
 /** "@daily", or five fields; the server also takes seconds and years. */
 const CRON_SHAPE = /^(@\w+|\S+(\s+\S+){4,6})$/;
 
-function scheduleProblem(draft: JobDraft): FieldErrors | null {
+function scheduleProblems(draft: JobDraft): FieldErrors {
 	if (draft.scheduleKind === "at") {
 		const at = new Date(draft.at).getTime();
 		if (Number.isNaN(at)) return { at: t("crons:modal.atRequired") };
 		// The server takes a past date, and never runs the job.
-		return at > Date.now() ? null : { at: t("crons:modal.atPast") };
+		return { at: at > Date.now() ? null : t("crons:modal.atPast") };
 	}
 	if (draft.scheduleKind === "every") {
-		return parseInt(draft.everySeconds, 10) > 0 ? null : { every: t("crons:modal.everyRequired") };
+		return { every: parseInt(draft.everySeconds, 10) > 0 ? null : t("crons:modal.everyRequired") };
 	}
 	const expr = draft.cron.trim();
-	if (!expr) return { cron: t("crons:modal.cronRequired") };
-	if (!CRON_SHAPE.test(expr)) return { cron: t("crons:modal.cronWrong") };
 	const tz = draft.timezone.trim();
-	return !tz || isTimezone(tz) ? null : { tz: t("crons:modal.tzWrong") };
+	return {
+		cron: expr ? (CRON_SHAPE.test(expr) ? null : t("crons:modal.cronWrong")) : t("crons:modal.cronRequired"),
+		tz: !tz || isTimezone(tz) ? null : t("crons:modal.tzWrong"),
+	};
 }
 
-function deliveryProblem(draft: JobDraft): FieldErrors | null {
-	if (draft.payloadKind !== "agentTurn" || !draft.deliver) return null;
-	if (!draft.channel) return { channel: t("crons:jobs.channelRequired") };
-	return draft.chatId.trim() ? null : { chatId: t("crons:jobs.chatIdRequired") };
+function deliveryProblems(draft: JobDraft): FieldErrors {
+	if (draft.payloadKind !== "agentTurn" || !draft.deliver) return {};
+	return {
+		channel: draft.channel ? null : t("crons:jobs.channelRequired"),
+		chatId: draft.chatId.trim() ? null : t("crons:jobs.chatIdRequired"),
+	};
 }
 
-/** The first wrong field, in the order of the form. */
-export function problemOf(draft: JobDraft, original: CronJob | null): FieldErrors | null {
-	if (!draft.name.trim()) return { name: t("crons:modal.nameRequired") };
-	const problem = keepsSchedule(draft, original) ? null : scheduleProblem(draft);
-	if (problem) return problem;
-	if (!draft.message.trim()) return { message: t("crons:modal.messageRequired") };
-	return deliveryProblem(draft);
+/** The wrong fields, in the order of the form. */
+export function problemsOf(draft: JobDraft, original: CronJob | null): FieldErrors {
+	return {
+		name: draft.name.trim() ? null : t("crons:modal.nameRequired"),
+		...(keepsSchedule(draft, original) ? {} : scheduleProblems(draft)),
+		message: draft.message.trim() ? null : t("crons:modal.messageRequired"),
+		...deliveryProblems(draft),
+	};
 }
 
 function payloadOf(draft: JobDraft, original: CronJob | null): CronPayload {

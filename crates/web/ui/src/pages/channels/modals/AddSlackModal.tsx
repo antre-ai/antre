@@ -143,12 +143,14 @@ export function AddSlackModal(): VNode {
 			<DraftField
 				label={t("channels:form.accountId")}
 				data-field="accountId"
+				required
 				placeholder={t("channels:slack.accountIdPlaceholder")}
 				draft={accountDraft}
 			/>
 			<SecretField
 				label={t("channels:slack.botToken")}
 				data-field="botToken"
+				required
 				placeholder="xoxb-..."
 				draft={botTokenDraft}
 			/>
@@ -166,6 +168,7 @@ export function AddSlackModal(): VNode {
 				<SecretField
 					label={t("channels:slack.appToken")}
 					data-field="appToken"
+					required
 					placeholder="xapp-..."
 					draft={appTokenDraft}
 				/>
@@ -175,6 +178,7 @@ export function AddSlackModal(): VNode {
 					<SecretField
 						label={t("channels:slack.signingSecret")}
 						data-field="signingSecret"
+						required
 						hint={t("channels:slack.signingSecretWhere")}
 						draft={signingSecretDraft}
 					/>

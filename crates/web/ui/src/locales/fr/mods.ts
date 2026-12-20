@@ -11,6 +11,7 @@ export default {
 	installFailed: "Impossible d’installer {{mod}} : {{error}}",
 	installDone: "Le mod {{mod}} est installé. Examinez ses permissions.",
 	installPath: "Installer depuis un dossier",
+	installPathRequired: "Saisissez le chemin du dossier.",
 	installPathHint:
 		"Chemin absolu sur la machine qui héberge Antre. Le mod reste désactivé tant que vous n’avez pas approuvé ses permissions.",
 	review: "Examiner les permissions",

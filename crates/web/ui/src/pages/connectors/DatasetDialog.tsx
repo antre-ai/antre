@@ -10,6 +10,7 @@ import { ChoiceCards } from "../../components/ui/ChoiceCards";
 import { Dialog } from "../../components/ui/Dialog";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { Field, Fieldset } from "../../components/ui/Field";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../components/ui/Notice";
@@ -139,6 +140,10 @@ function DraftPreview({ preview, compiled, outdated }: DraftPreviewProps): VNode
 	);
 }
 
+function isWholeNumber(value: number, max: number): boolean {
+	return Number.isSafeInteger(value) && value >= 1 && value <= max;
+}
+
 const TITLES = {
 	calendar: { add: "datasets.addTitle", edit: "datasets.editTitle" },
 	channel: { add: "datasets.addChannelTitle", edit: "datasets.editChannelTitle" },
@@ -189,7 +194,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 	const [checkedOnce, setCheckedOnce] = useState(false);
 	const [compiling, setCompiling] = useState(false);
 	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const errors = useFormErrors();
 	const revision = useRef(0);
 	const selectedAccount = accounts.find((account) => account.id === accountId);
 	const channelHistory = dataset?.kind === "channel_history" || selectedAccount?.kind === "channel_history";
@@ -203,27 +208,28 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 		revision.current += 1;
 		setCompiled(false);
 		setCompiling(false);
-		setError(null);
+		errors.clear();
 	}
 
 	async function compile(): Promise<void> {
-		if (!(accountId && instruction.trim())) {
-			setError(t("datasets.instructionRequired"));
-			return;
-		}
 		let overrides: JsonValue | undefined;
+		let overridesProblem: string | null = null;
 		try {
 			overrides = parseOverrides(advancedJson);
 		} catch {
-			setError(t("datasets.overridesInvalid"));
-			return;
+			overridesProblem = t("datasets.overridesInvalid");
 		}
+		const complete = errors.accept({
+			account: accountId ? null : t("datasets.accountRequired"),
+			instruction: instruction.trim() ? null : t("datasets.instructionRequired"),
+			overrides: overridesProblem,
+		});
+		if (!complete) return;
 
 		const compileRevision = revision.current + 1;
 		revision.current = compileRevision;
 		setCompiling(true);
 		setCompiled(false);
-		setError(null);
 		try {
 			const result = await connectorRpc("connectors.datasets.compile", {
 				accountId,
@@ -237,23 +243,24 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 			setCheckedOnce(true);
 		} catch (caught: unknown) {
 			if (revision.current === compileRevision) {
-				setError(reasonOf(caught));
+				errors.refuse(reasonOf(caught));
 			}
 		} finally {
 			if (revision.current === compileRevision) setCompiling(false);
 		}
 	}
 
-	/** Minutes between two syncs, `null` for none; undefined when what was typed is not a number of minutes. */
-	function scheduleMinutes(): number | null | undefined {
-		if (!schedule.trim()) return null;
-		const minutes = Number(schedule);
-		return Number.isSafeInteger(minutes) && minutes > 0 ? minutes : undefined;
-	}
+	/** Minutes between two syncs, `null` for none. */
+	const scheduleMinutes = schedule.trim() ? Number(schedule) : null;
+	const scheduleProblem =
+		scheduleMinutes === null || isWholeNumber(scheduleMinutes, Number.MAX_SAFE_INTEGER)
+			? null
+			: t("datasets.scheduleInvalid");
+	const nameProblem = name.trim() ? null : t("datasets.nameRequired");
 
 	async function save(values: DatasetValues): Promise<void> {
 		setSaving(true);
-		setError(null);
+		errors.clear();
 		const refused = await changeThenReload(
 			() =>
 				dataset
@@ -263,18 +270,21 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 			t("datasets.saved"),
 		);
 		setSaving(false);
-		if (refused) setError(refused);
+		if (refused) errors.refuse(refused);
 		else onClose();
 	}
 
-	function channelValues(): DatasetValues | string {
-		if (!(name.trim() && channelId.trim() && threadId.trim())) return t("datasets.channelRequired");
+	/** None when a field is wrong: the form then says which one. */
+	function channelValues(): DatasetValues | null {
 		const parsedLimit = Number(limit);
-		if (!(Number.isSafeInteger(parsedLimit) && parsedLimit >= 1 && parsedLimit <= 200)) {
-			return t("datasets.limitInvalid");
-		}
-		const minutes = scheduleMinutes();
-		if (minutes === undefined) return t("datasets.scheduleInvalid");
+		const complete = errors.accept({
+			name: nameProblem,
+			channel: channelId.trim() ? null : t("datasets.channelIdRequired"),
+			thread: threadId.trim() ? null : t("datasets.threadIdRequired"),
+			limit: isWholeNumber(parsedLimit, 200) ? null : t("datasets.limitInvalid"),
+			schedule: scheduleProblem,
+		});
+		if (!complete) return null;
 		return {
 			instruction: `Keep up to ${parsedLimit} messages from channel ${channelId.trim()} in thread ${threadId.trim()}.`,
 			name: name.trim(),
@@ -284,7 +294,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 				threadId: threadId.trim(),
 				limit: parsedLimit,
 			},
-			scheduleMinutes: minutes,
+			scheduleMinutes,
 			projections: { jsonl, markdown },
 			enabled,
 		};
@@ -294,35 +304,36 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 		selectedAccount?.kind !== "himalaya" ||
 		(selectedAccount.himalayaBackend !== "gmail" && selectedAccount.himalayaBackend !== "msgraph");
 
-	function emailValues(): DatasetValues | string {
-		if (!(name.trim() && (selectedAccount?.kind === "gmail" || selectedAccount?.kind === "himalaya"))) {
-			return t("datasets.emailRequired");
-		}
+	function emailValues(): DatasetValues | null {
+		const source = selectedAccount?.kind === "gmail" || selectedAccount?.kind === "himalaya" ? selectedAccount : null;
+		const mailboxIds = mailboxes
+			.split(/\r?\n/)
+			.map((value) => value.trim())
+			.filter(Boolean);
+		const mailboxesFit = source?.kind !== "himalaya" || (mailboxIds.length > 0 && mailboxIds.length <= 32);
 		const parsedMax = Number(maxMessages);
-		if (!(Number.isSafeInteger(parsedMax) && parsedMax >= 1 && parsedMax <= 1000)) {
-			return t("datasets.emailLimitInvalid");
-		}
-		const minutes = scheduleMinutes();
-		if (minutes === undefined) return t("datasets.scheduleInvalid");
+		const complete = errors.accept({
+			account: source ? null : t("datasets.accountRequired"),
+			name: nameProblem,
+			mailboxes: mailboxesFit ? null : t("datasets.mailboxesInvalid"),
+			limit: isWholeNumber(parsedMax, 1000) ? null : t("datasets.emailLimitInvalid"),
+			schedule: scheduleProblem,
+		});
+		if (!(complete && source)) return null;
 		const common = {
 			name: name.trim(),
-			scheduleMinutes: minutes,
+			scheduleMinutes,
 			projections: { jsonl, markdown },
 			enabled,
 		};
 		const query = emailQuery.trim();
-		if (selectedAccount.kind === "gmail") {
+		if (source.kind === "gmail") {
 			return {
 				...common,
 				instruction: `Keep up to ${parsedMax} Gmail messages matching ${query || "all mail"}.`,
 				config: { schemaVersion: 1, query, maxMessages: parsedMax, includeBody: includeBodies },
 			};
 		}
-		const mailboxIds = mailboxes
-			.split(/\r?\n/)
-			.map((value) => value.trim())
-			.filter(Boolean);
-		if (mailboxIds.length === 0 || mailboxIds.length > 32) return t("datasets.mailboxesInvalid");
 		return {
 			...common,
 			instruction: `Keep up to ${parsedMax} messages from ${mailboxIds.join(", ")}.`,
@@ -340,8 +351,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 		if (saving) return;
 		if (channelHistory || emailDataset) {
 			const values = channelHistory ? channelValues() : emailValues();
-			if (typeof values === "string") setError(values);
-			else await save(values);
+			if (values) await save(values);
 		} else if (compiled && preview) await save({ instruction: instruction.trim(), ...preview.draft });
 	}
 
@@ -363,7 +373,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 			onClose={onClose}
 			onSubmit={() => void submit()}
 			title={t(titles[dataset ? "edit" : "add"])}
-			message={<FormMessage error={error} />}
+			message={<FormMessage error={errors.refusal} />}
 			footer={
 				<FormFooter
 					saving={saving}
@@ -378,7 +388,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 			{dataset ? (
 				<KeyValue items={[{ label: t("datasets.account"), value: selectedAccount?.name ?? accountId }]} />
 			) : (
-				<Field label={t("datasets.account")}>
+				<Field {...errors.field("account")} required label={t("datasets.account")}>
 					<ChoiceCards
 						value={accountId}
 						onChange={(nextAccountId) => {
@@ -398,7 +408,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 				<>
 					<Notice tone="neutral">{t("datasets.channelHelp")}</Notice>
 					<TextField
-						id="connector-channel-dataset-name"
+						{...errors.field("name")}
 						label={t("datasets.name")}
 						value={name}
 						onInput={setName}
@@ -406,7 +416,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 						required
 					/>
 					<TextField
-						id="connector-channel-id"
+						{...errors.field("channel")}
 						label={t("datasets.channelId")}
 						value={channelId}
 						onInput={setChannelId}
@@ -415,7 +425,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 						required
 					/>
 					<TextField
-						id="connector-thread-id"
+						{...errors.field("thread")}
 						label={t("datasets.threadId")}
 						value={threadId}
 						onInput={setThreadId}
@@ -425,7 +435,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 					/>
 					<div className="grid gap-4 sm:grid-cols-2">
 						<TextField
-							id="connector-message-limit"
+							{...errors.field("limit")}
 							label={t("datasets.limit")}
 							type="number"
 							value={limit}
@@ -434,7 +444,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 							required
 						/>
 						<TextField
-							id="connector-channel-schedule"
+							{...errors.field("schedule")}
 							label={t("datasets.schedule")}
 							type="number"
 							value={schedule}
@@ -447,16 +457,10 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 			) : emailDataset ? (
 				<>
 					<Notice tone="neutral">{t("datasets.emailHelp")}</Notice>
-					<TextField
-						id="connector-email-dataset-name"
-						label={t("datasets.name")}
-						value={name}
-						onInput={setName}
-						required
-					/>
+					<TextField {...errors.field("name")} label={t("datasets.name")} value={name} onInput={setName} required />
 					{selectedAccount?.kind === "himalaya" ? (
 						<TextAreaField
-							id="connector-email-mailboxes"
+							{...errors.field("mailboxes")}
 							label={t("datasets.mailboxes")}
 							value={mailboxes}
 							onInput={setMailboxes}
@@ -467,7 +471,6 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 					) : null}
 					{supportsQuery ? (
 						<TextField
-							id="connector-email-query"
 							label={t("datasets.emailQuery")}
 							value={emailQuery}
 							onInput={setEmailQuery}
@@ -477,7 +480,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 					) : null}
 					<div className="grid gap-4 sm:grid-cols-2">
 						<TextField
-							id="connector-email-limit"
+							{...errors.field("limit")}
 							label={t("datasets.emailLimit")}
 							type="number"
 							value={maxMessages}
@@ -485,7 +488,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 							required
 						/>
 						<TextField
-							id="connector-email-schedule"
+							{...errors.field("schedule")}
 							label={t("datasets.schedule")}
 							type="number"
 							value={schedule}
@@ -499,7 +502,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 			) : (
 				<>
 					<TextAreaField
-						id="connector-dataset-instruction"
+						{...errors.field("instruction")}
 						label={t("datasets.instruction")}
 						value={instruction}
 						onInput={(value) => {
@@ -519,7 +522,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 					</Notice>
 					<Disclosure label={t("datasets.advanced")}>
 						<TextAreaField
-							id="connector-dataset-overrides"
+							{...errors.field("overrides")}
 							label={t("datasets.overrides")}
 							value={advancedJson}
 							onInput={(value) => {
@@ -533,11 +536,7 @@ export function DatasetDialog({ accounts, channelSources, dataset, onClose, onSa
 						/>
 					</Disclosure>
 					<Actions>
-						<Button
-							busy={compiling}
-							disabledReason={instruction.trim() ? undefined : t("datasets.instructionRequired")}
-							onClick={() => void compile()}
-						>
+						<Button busy={compiling} onClick={() => void compile()}>
 							{compiling ? t("datasets.compiling") : t("datasets.compile")}
 						</Button>
 					</Actions>

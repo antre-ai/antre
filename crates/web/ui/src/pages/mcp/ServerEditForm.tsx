@@ -167,6 +167,7 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 						label={t(wasRemote ? "mcp:replaceUrl" : "mcp:serverUrlLabel")}
 						hint={<RichText text={t(wasRemote ? "mcp:replaceUrlHint" : "mcp:firstUrlHint")} />}
 						{...errors.field("url")}
+						required={!wasRemote}
 						placeholder={currentUrl || "https://mcp.example.com/mcp"}
 						value={url.value}
 						onInput={(value) => {
@@ -214,6 +215,7 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 						mono
 						label={t("mcp:commandLabel")}
 						{...errors.field("command")}
+						required
 						value={command.value}
 						onInput={(value) => {
 							command.value = value;

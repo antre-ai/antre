@@ -5,6 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Button } from "../components/ui/Button";
 import { Actions, Card } from "../components/ui/Card";
 import { Field } from "../components/ui/Field";
+import { useFormErrors } from "../components/ui/form-errors";
 import { Input } from "../components/ui/Input";
 import { focusNext } from "../components/ui/kept-focus";
 import { FormMessage, Notice } from "../components/ui/Notice";
@@ -12,6 +13,7 @@ import { Section } from "../components/ui/Page";
 import { useTranslation } from "../i18n";
 import { type DeviceView, PairingError, pairingApi, pairingFailureText, type RequestDetails } from "./api";
 
+/** The `code` of the form, as `useFormErrors` names it. */
 const CODE_ID = "approve-code";
 const DETAILS_ID = "approve-details";
 
@@ -25,7 +27,7 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 	const [code, setCode] = useState(initialCode);
 	const [details, setDetails] = useState<RequestDetails | null>(null);
 	const [message, setMessage] = useState<string | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const errors = useFormErrors("approve");
 	const [busy, setBusy] = useState<"check" | "approve" | "deny" | null>(null);
 
 	function failureText(failure: unknown): string {
@@ -35,8 +37,8 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 
 	function inspect(event?: Event): void {
 		event?.preventDefault();
-		setError(null);
 		setMessage(null);
+		if (!errors.accept({ code: code.trim() ? null : t("login:pairing.codeMissing") })) return;
 		setBusy("check");
 		pairingApi
 			.inspectRequest(code)
@@ -46,7 +48,7 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 			})
 			.catch((failure: unknown) => {
 				setDetails(null);
-				setError(failureText(failure));
+				errors.refuse(failureText(failure));
 			})
 			.finally(() => setBusy(null));
 	}
@@ -66,7 +68,7 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 				setMessage(approve ? t("devices.approved", { name: device.name }) : t("devices.denied", { name: device.name }));
 				if (approve) onApproved(device);
 			})
-			.catch((failure: unknown) => setError(failureText(failure)))
+			.catch((failure: unknown) => errors.refuse(failureText(failure)))
 			.finally(() => setBusy(null));
 	}
 
@@ -103,8 +105,8 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 					<Notice tone="warn">{t("devices.approveWarning")}</Notice>
 				</Card>
 			) : (
-				<form onSubmit={inspect}>
-					<Field id={CODE_ID} label={t("devices.code")}>
+				<form noValidate onSubmit={inspect}>
+					<Field {...errors.field("code")} required label={t("devices.code")}>
 						<Actions>
 							<Input
 								mono
@@ -114,14 +116,14 @@ export function ApproveDevice({ initialCode, onApproved }: ApproveDeviceProps): 
 								spellcheck={false}
 								onInput={setCode}
 							/>
-							<Button type="submit" busy={busy === "check"} disabled={!code.trim()}>
+							<Button type="submit" busy={busy === "check"}>
 								{t("devices.check")}
 							</Button>
 						</Actions>
 					</Field>
 				</form>
 			)}
-			<FormMessage error={error} success={message} />
+			<FormMessage error={errors.refusal} success={message} />
 		</Section>
 	);
 }

@@ -57,6 +57,26 @@ test.describe("Settings > Environment", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a variable without a name asks for it, and its button stays under the fields", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const requests = await mockEnv(page, []);
+		await page.setViewportSize({ width: 768, height: 900 });
+		await navigateAndWait(page, "/settings/environment");
+		const name = page.getByLabel("Name", { exact: true });
+		const value = page.getByLabel("Value", { exact: true });
+		const add = page.getByRole("button", { name: "Add a variable", exact: true });
+
+		const [field, button] = [await value.boundingBox(), await add.boundingBox()];
+		expect(button.y - (field.y + field.height)).toBeGreaterThanOrEqual(8);
+		expect(button.y - (field.y + field.height)).toBeLessThanOrEqual(20);
+		await value.fill("north");
+		await add.click();
+		await expect(name).toBeFocused();
+		await expect(name).toHaveAccessibleDescription("Enter a name.");
+		expect(requests).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("says once, in French, that a variable was refused after the page was left", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));

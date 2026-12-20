@@ -9,8 +9,9 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Button } from "../../components/ui/Button";
-import { Actions, Card, PageHeader } from "../../components/ui/Card";
+import { Card, PageHeader } from "../../components/ui/Card";
 import { RetryNotice } from "../../components/ui/Failures";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { List } from "../../components/ui/List";
 import { Page, Section } from "../../components/ui/Page";
@@ -32,6 +33,7 @@ export function ModsSection(): VNode {
 	const [mods, setMods] = useState<ModInfo[] | null>(null);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const job = useJob<"install">("mods:install");
+	const errors = useFormErrors();
 	const [reviewId, setReviewId] = useState<string | null>(null);
 
 	const refresh = async () => {
@@ -64,37 +66,42 @@ export function ModsSection(): VNode {
 	};
 
 	const wanted = wantedPath.value.trim();
+	const pathField = errors.field("path");
 	return (
 		<Page scrolls>
 			<PageHeader title={t("settings:nav.items.mods")} subtitle={t("mods:subtitle")} />
-			<Card>
-				<form
-					className="flex flex-col gap-4"
-					onSubmit={(event) => {
-						event.preventDefault();
-						if (wanted) void job.run("install", () => install(wanted));
-					}}
+			<form
+				noValidate
+				onSubmit={(event) => {
+					event.preventDefault();
+					if (errors.accept({ path: wanted ? null : t("mods:installPathRequired") })) {
+						void job.run("install", () => install(wanted));
+					}
+				}}
+			>
+				<Card
+					footer={
+						<Button type="submit" variant="primary" busy={!!job.working}>
+							{t("mods:install")}
+						</Button>
+					}
 				>
 					<TextField
-						id="mod-install-path"
 						label={t("mods:installPath")}
 						hint={t("mods:installPathHint")}
+						required
 						value={wantedPath.value}
 						placeholder="/path/to/mod"
 						mono
-						error={job.failures[0]}
+						{...pathField}
+						error={pathField.error ?? job.failures[0]}
 						onInput={(next) => {
 							wantedPath.value = next;
 							job.forget();
 						}}
 					/>
-					<Actions>
-						<Button type="submit" variant="primary" busy={!!job.working} disabled={!wanted}>
-							{t("mods:install")}
-						</Button>
-					</Actions>
-				</form>
-			</Card>
+				</Card>
+			</form>
 			<RegistryPanel
 				installed={mods ?? []}
 				onInstalled={(id) => {

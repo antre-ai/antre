@@ -776,6 +776,38 @@ test.describe("Settings > Connectors", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a form that is not complete marks each field, and opens the part that holds the wrong one", async ({
+		page,
+	}) => {
+		const pageErrors = watchPageErrors(page);
+		const { rpc } = await openConnectors(page);
+		await sourceCard(page, "CalDAV calendar").click();
+		const form = page.getByRole("dialog", { name: "Add a CalDAV connection", exact: true });
+		const field = (name) => form.getByLabel(name, { exact: true });
+		const save = form.getByRole("button", { name: "Add the connection", exact: true });
+		await save.click();
+		await expect(field("Connection name")).toBeFocused();
+		await expect(field("Connection name")).toHaveAccessibleDescription("Enter a name for the connection.");
+		await expect(field("Server URL")).toHaveAccessibleDescription("Enter the URL of the server.");
+		await expect(field("Username")).toHaveAccessibleDescription("Enter the username.");
+		await expect(field("Password")).toHaveAccessibleDescription("Enter the password.");
+
+		await field("Connection name").fill("Work");
+		await expect(form.getByText("Enter a name for the connection.", { exact: true })).toHaveCount(0);
+		await field("Server URL").fill("https://caldav.example.test");
+		await field("Username").fill("ada");
+		await field("Password").fill("not a real one");
+		await form.getByText("Network settings", { exact: true }).click();
+		await field("Timeout (seconds)").fill("0");
+		await form.getByText("Network settings", { exact: true }).click();
+		await expect(field("Timeout (seconds)")).toBeHidden();
+		await save.click();
+		await expect(field("Timeout (seconds)")).toBeFocused();
+		await expect(field("Timeout (seconds)")).toHaveAccessibleDescription(/^Enter a timeout from 1 to 300 seconds/);
+		expect(rpc.params("connectors.accounts.add")).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a connection that was saved is not added again when the list cannot be read", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		let locked = false;

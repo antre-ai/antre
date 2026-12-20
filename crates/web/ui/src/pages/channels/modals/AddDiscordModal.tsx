@@ -62,12 +62,14 @@ export function AddDiscordModal(): VNode {
 			<DraftField
 				label={t("channels:form.accountId")}
 				data-field="accountId"
+				required
 				placeholder={t("channels:discord.accountIdPlaceholder2")}
 				draft={accountDraft}
 			/>
 			<SecretField
 				label={t("channels:discord.botToken")}
 				data-field="credential"
+				required
 				name="discord_bot_token"
 				placeholder={t("channels:discord.tokenPlaceholder")}
 				draft={tokenDraft}

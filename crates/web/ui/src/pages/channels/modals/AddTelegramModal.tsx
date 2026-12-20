@@ -60,12 +60,14 @@ export function AddTelegramModal(): VNode {
 			<DraftField
 				label={t("channels:add.botUsernameLabel")}
 				data-field="accountId"
+				required
 				placeholder={t("channels:add.botUsernamePlaceholder")}
 				draft={accountDraft}
 			/>
 			<SecretField
 				label={t("channels:add.botTokenLabel")}
 				data-field="credential"
+				required
 				name="telegram_bot_token"
 				placeholder="123456:ABC-DEF..."
 				draft={tokenDraft}

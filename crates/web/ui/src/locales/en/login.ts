@@ -28,6 +28,7 @@ export default {
 		enterHelp:
 			"On a device that is logged in, open Settings › Devices › Connect a device, then enter the code it shows here, or scan its QR code.",
 		code: "Pairing code",
+		codeMissing: "Enter the pairing code.",
 		connect: "Connect",
 		connecting: "Connecting\u2026",
 		showIntro: "This device shows a code. Approve it from a device that is already logged in.",

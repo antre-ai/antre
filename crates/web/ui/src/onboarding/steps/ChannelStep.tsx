@@ -142,6 +142,7 @@ function MatrixForm({ onConnected }: ChannelFormProps): VNode {
 				{...VERBATIM}
 				mono
 				name="matrix_homeserver"
+				required
 				label={t("channels:matrix.homeserverLabel")}
 				draft={homeserver}
 				placeholder={MATRIX_DEFAULT_HOMESERVER}
@@ -174,12 +175,14 @@ function MatrixForm({ onConnected }: ChannelFormProps): VNode {
 				{...VERBATIM}
 				mono
 				name="matrix_user_id"
-				label={usesPassword ? t("channels:matrix.userIdRequired") : t("channels:matrix.userIdOptional")}
+				required={usesPassword}
+				label={usesPassword ? t("channels:matrix.userId") : t("channels:matrix.userIdOptional")}
 				draft={userId}
 				placeholder="@bot:example.com"
 			/>
 			<SecretField
 				name="matrix_credential"
+				required
 				label={matrixCredentialLabel(authMode)}
 				draft={credential}
 				placeholder={matrixCredentialPlaceholder(authMode)}
@@ -452,12 +455,14 @@ function SlackForm({ onConnected }: ChannelFormProps): VNode {
 			<DraftField
 				{...VERBATIM}
 				name="slack_account_id"
+				required
 				label={t("channels:form.accountId")}
 				draft={accountId}
 				placeholder={t("channels:slack.accountIdPlaceholder")}
 			/>
 			<SecretField
 				name="slack_bot_token"
+				required
 				label={t("channels:slack.botToken")}
 				draft={botToken}
 				placeholder="xoxb-..."
@@ -474,6 +479,7 @@ function SlackForm({ onConnected }: ChannelFormProps): VNode {
 				<SecretField
 					key="app-token"
 					name="slack_app_token"
+					required
 					label={t("channels:slack.appToken")}
 					draft={appToken}
 					placeholder="xapp-..."
@@ -483,6 +489,7 @@ function SlackForm({ onConnected }: ChannelFormProps): VNode {
 				<SecretField
 					key="signing-secret"
 					name="slack_signing_secret"
+					required
 					label={t("channels:slack.signingSecret")}
 					draft={signingSecret}
 					placeholder={t("channels:slack.signingSecretPlaceholder")}
@@ -610,12 +617,14 @@ function TeamsForm({ onConnected }: ChannelFormProps): VNode {
 				{...VERBATIM}
 				mono
 				name="teams_app_id"
+				required
 				label={t("channels:teams.appId")}
 				draft={appId}
 				placeholder={t("channels:teams.appIdPlaceholder")}
 			/>
 			<SecretField
 				name="teams_app_password"
+				required
 				label={t("channels:teams.appPassword")}
 				draft={appPassword}
 				placeholder={t("channels:teams.clientSecretPlaceholder")}

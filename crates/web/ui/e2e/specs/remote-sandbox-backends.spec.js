@@ -176,15 +176,27 @@ test.describe("Remote sandbox backend configuration", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("save button is disabled when token field is empty", async ({ page }) => {
+	test("what is missing is said under its field, and nothing is sent", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
+		const sent = [];
+		page.on("request", (request) => {
+			if (request.method() === "PUT") sent.push(request.url());
+		});
 		await openSandboxTab(page, "Daytona");
-		const section = backendSection(page, "Daytona");
+		const daytona = backendSection(page, "Daytona");
+		await daytona.getByRole("button", { name: "Save", exact: true }).click();
+		const key = daytona.getByLabel("Daytona API key", { exact: true });
+		await expect(key).toBeFocused();
+		await expect(key).toHaveAccessibleDescription("Enter the Daytona API key.");
 
-		// Daytona save button should be disabled without API key
-		const daytonaSave = section.getByRole("button", { name: "Save", exact: true });
-		await expect(daytonaSave).toBeDisabled();
-
+		await page.getByRole("tab", { name: "Vercel", exact: true }).click();
+		const vercel = backendSection(page, "Vercel Sandbox");
+		await vercel.getByRole("button", { name: "Save", exact: true }).click();
+		const project = vercel.getByLabel("Project ID", { exact: true });
+		await expect(vercel.getByText("Enter the Vercel token.", { exact: true })).toBeVisible();
+		await expect(project).toHaveAttribute("required", "");
+		await expect(project).toHaveAccessibleDescription(/Enter the ID of the project\.$/);
+		expect(sent).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
 

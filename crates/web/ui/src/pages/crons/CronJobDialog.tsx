@@ -19,7 +19,7 @@ import { t } from "../../i18n";
 import { reasonOf } from "../../refusal";
 import { models as modelsSig } from "../../stores/model-store";
 import { type CronJob, channelAccounts, refreshJobs } from "./cron-store";
-import { browserTimezone, draftOf, type JobDraft, NEW_JOB, namedSessionOf, problemOf, settingsOf } from "./job-draft";
+import { browserTimezone, draftOf, type JobDraft, NEW_JOB, namedSessionOf, problemsOf, settingsOf } from "./job-draft";
 import { SandboxImageField } from "./SandboxImageField";
 
 function timezoneHint(): string {
@@ -144,11 +144,10 @@ export function CronJobDialog({ job, onClose }: CronJobDialogProps): VNode {
 
 	function change(patch: Partial<JobDraft>): void {
 		setDraft((current) => ({ ...current, ...patch }));
-		errors.clear();
 	}
 
 	async function save(): Promise<void> {
-		if (!errors.accept(problemOf(draft, job))) return;
+		if (!errors.accept(problemsOf(draft, job))) return;
 		const patch = settingsOf(draft, job);
 		setSaving(true);
 		const res = await sendRpc(job ? "cron.update" : "cron.add", job ? { id: job.id, patch } : patch);

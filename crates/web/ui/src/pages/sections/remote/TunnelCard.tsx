@@ -3,6 +3,7 @@ import { RichText } from "../../../components/RichText";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ExternalLink } from "../../../components/ui/ExternalLink";
+import { useFormErrors } from "../../../components/ui/form-errors";
 import { TextField } from "../../../components/ui/Input";
 import { KeyValue } from "../../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../../components/ui/Notice";
@@ -25,6 +26,11 @@ interface TunnelCardProps {
 	tokenLabel: string;
 	tokenPlaceholder: string;
 	tokenHint: ComponentChildren;
+	/** Said under the field when the tunnel is turned on without a token. */
+	tokenMissing: string;
+	/** Where the token is found, which stays when the field says what is wrong. */
+	tokenHelp?: ComponentChildren;
+	hasToken: boolean;
 	/** Under the field of the token. */
 	tokenExtra?: ComponentChildren;
 	hostId: string;
@@ -38,11 +44,23 @@ interface TunnelCardProps {
 /** The form of a public tunnel. Turning it on or off applies at once; the fields apply with Save. */
 function TunnelCard({ tunnel, ...texts }: TunnelCardProps): VNode {
 	const { status, form, changeForm } = tunnel;
+	const errors = useFormErrors("tunnel");
+	const tokenError = errors.field(texts.tokenId).error;
 	const statusError = <StatusError service={texts.title} reader={tunnel} />;
+
+	/** A tunnel needs its token only once it is on. */
+	function canApply(enabled: boolean): boolean {
+		const isMissing = enabled && !form.token.trim() && (form.clearToken || !texts.hasToken);
+		return errors.accept({ [texts.tokenId]: isMissing ? texts.tokenMissing : null });
+	}
 
 	function submit(event: Event): void {
 		event.preventDefault();
-		if (!tunnel.saving) void tunnel.save(texts.savedMessage);
+		if (!tunnel.saving && canApply(form.enabled)) void tunnel.save(texts.savedMessage);
+	}
+
+	function toggle(): void {
+		if (canApply(!form.enabled)) void tunnel.toggle();
 	}
 
 	if (!status) {
@@ -72,7 +90,7 @@ function TunnelCard({ tunnel, ...texts }: TunnelCardProps): VNode {
 						tone={form.enabled ? "ok" : "neutral"}
 						title={texts.stateLabel}
 						actions={
-							<Button size="sm" busy={tunnel.saving} onClick={() => void tunnel.toggle()}>
+							<Button size="sm" busy={tunnel.saving} onClick={toggle}>
 								{tunnel.saving ? t("common:actions.saving") : texts.toggleLabel}
 							</Button>
 						}
@@ -83,11 +101,24 @@ function TunnelCard({ tunnel, ...texts }: TunnelCardProps): VNode {
 				<RemoteError error={tunnel.saveError} />
 				{tunnel.saveError ? null : statusError}
 				<TextField
-					id={texts.tokenId}
+					id={errors.field(texts.tokenId).id}
 					type="password"
 					label={texts.tokenLabel}
 					placeholder={texts.tokenPlaceholder}
-					hint={texts.tokenHint}
+					hint={
+						<>
+							{texts.tokenHint}
+							{texts.tokenHelp}
+						</>
+					}
+					error={
+						tokenError ? (
+							<>
+								<span className="block">{tokenError}</span>
+								{texts.tokenHelp}
+							</>
+						) : undefined
+					}
 					value={form.token}
 					onInput={(token) => changeForm({ token })}
 				/>
@@ -176,15 +207,15 @@ export function NgrokCard({ tunnel }: ProviderProps): VNode {
 			tokenId="ngrok-authtoken"
 			tokenLabel={t("onboarding:remote.authtoken")}
 			tokenPlaceholder={source ? t("onboarding:remote.keepToken") : t("onboarding:remote.pasteNgrokToken")}
-			tokenHint={
-				<>
-					<span className="block">{sourceLabel}</span>
-					<RichText
-						text={t("onboarding:remote.authtokenFrom")}
-						href="https://dashboard.ngrok.com/get-started/your-authtoken"
-					/>
-				</>
+			tokenHint={<span className="block">{sourceLabel}</span>}
+			tokenMissing={t("onboarding:remote.ngrokTokenFirst")}
+			tokenHelp={
+				<RichText
+					text={t("onboarding:remote.authtokenFrom")}
+					href="https://dashboard.ngrok.com/get-started/your-authtoken"
+				/>
 			}
+			hasToken={!!source}
 			tokenExtra={source === "config" ? <NgrokTokenDeletion tunnel={tunnel} /> : null}
 			hostId="ngrok-domain"
 			hostLabel={t("settings:remote.reservedDomain")}
@@ -217,6 +248,8 @@ export function CloudflareCard({ tunnel }: ProviderProps): VNode {
 						? t("settings:remote.cloudflareFromEnv")
 						: t("settings:remote.noToken")
 			}
+			tokenMissing={t("onboarding:remote.tunnelTokenFirst")}
+			hasToken={!!source}
 			hostId="cloudflare-hostname"
 			hostLabel={t("settings:remote.hostname")}
 			hostPlaceholder="antre.example.com"

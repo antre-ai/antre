@@ -249,10 +249,7 @@ export function buildImage(): void {
 		.trim()
 		.split(/[\s,]+/)
 		.filter(Boolean);
-	if (pkgs.length === 0) {
-		buildOutcome.value = { tone: "error", text: t("images:build.noPackages") };
-		return;
-	}
+	if (pkgs.length === 0) return;
 	building.value = true;
 	buildWarning.value = "";
 	buildOutcome.value = { tone: "busy", text: t("images:build.checkingPackages") };

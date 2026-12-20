@@ -40,6 +40,7 @@ export default {
 	build: {
 		title: "Construire une image",
 		imageNameLabel: "Nom de l’image",
+		nameRequired: "Saisissez un nom pour l’image.",
 		baseImageLabel: "Image de base",
 		packagesLabel: "Paquets (un par ligne, ou séparés par des espaces)",
 		buildButton: "Construire l’image",
@@ -176,14 +177,17 @@ export default {
 	vercelFromEnv: "•••••••• (de la variable VERCEL_TOKEN)",
 	setInConfig: "•••••••• (déjà enregistré)",
 	vercelToken: "Jeton Vercel",
+	vercelTokenRequired: "Saisissez le jeton Vercel.",
 	vercelEnvManaged:
 		"Ce jeton vient de la variable d’environnement VERCEL_TOKEN. Retirez la variable pour saisir un jeton ici.",
 	projectId: "ID du projet",
+	projectIdRequired: "Saisissez l’ID du projet.",
 	teamId: "ID de l’équipe (facultatif)",
 	daytonaHint:
 		"Des bacs à sable open source dans le cloud. Utilisez le service de Daytona, ou hébergez-le sur vos propres machines.",
 	daytonaFromEnv: "•••••••• (de la variable DAYTONA_API_KEY)",
 	daytonaKey: "Clé API Daytona",
+	daytonaKeyRequired: "Saisissez la clé API Daytona.",
 	daytonaEnvManaged:
 		"Cette clé vient de la variable d’environnement DAYTONA_API_KEY. Retirez la variable pour saisir une clé ici.",
 	daytonaUrl: "Adresse de l’API (par défaut : https://app.daytona.io/api)",

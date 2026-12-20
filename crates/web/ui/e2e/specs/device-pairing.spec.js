@@ -1,5 +1,5 @@
 const { expect, test } = require("../base-test");
-const { expectPageContentMounted, watchPageErrors } = require("../helpers");
+const { expectPageContentMounted, rowButton, watchPageErrors } = require("../helpers");
 
 // Runs against its own daemon (project "device-pairing"): every request
 // counts as remote and the setup code is fixed, so a real password is set
@@ -144,7 +144,10 @@ test.describe("Device pairing", () => {
 		await expect(name).not.toHaveValue("");
 		await name.fill("");
 		await expect(name).toHaveAccessibleDescription("Saisissez un nom pour cet appareil.");
-		await expect(page.getByRole("button", { name: "Connecter", exact: true })).toBeDisabled();
+		await page.getByLabel("Code d’appairage").fill("");
+		await page.getByRole("button", { name: "Connecter", exact: true }).click();
+		await expect(name).toBeFocused();
+		await expect(page.getByLabel("Code d’appairage")).toHaveAccessibleDescription("Saisissez le code d’appairage.");
 		expect(errors).toEqual([]);
 		await context.close();
 	});
@@ -167,6 +170,9 @@ test.describe("Device pairing", () => {
 		await connect.getByRole("button").click();
 		await expect(connect.getByText(reason, { exact: true })).toBeVisible();
 		const approve = page.getByTestId("approve-device");
+		await approve.getByRole("button").click();
+		await expect(approve.getByRole("textbox")).toBeFocused();
+		await expect(approve.getByRole("textbox")).toHaveAccessibleDescription("Saisissez le code d’appairage.");
 		await approve.getByRole("textbox").fill("AAAA-AAAA");
 		await approve.getByRole("button").click();
 		await expect(approve.getByText(reason, { exact: true })).toBeVisible();
@@ -261,7 +267,7 @@ test.describe("Device pairing", () => {
 		await owner.page.reload();
 		await expectPageContentMounted(owner.page);
 		const row = owner.page.getByTestId("device-list").locator("> *", { hasText: phone });
-		await row.getByRole("button", { name: "Log out", exact: true }).click();
+		await rowButton(row, "Log out").click();
 		await owner.page.getByRole("alertdialog").getByRole("button", { name: "Log out", exact: true }).click();
 		await expect(row).toHaveCount(0);
 
@@ -296,7 +302,7 @@ test.describe("Device pairing", () => {
 		await expectPageContentMounted(owner.page);
 
 		const row = owner.page.getByRole("listitem").filter({ hasText: "Tablet 10" });
-		await row.getByRole("button", { name: "Log out", exact: true }).click();
+		await rowButton(row, "Log out").click();
 		await owner.page.getByRole("alertdialog").getByRole("button", { name: "Log out", exact: true }).click();
 		await expect(row.getByRole("alert")).toContainText("“Tablet 10” could not be logged out");
 		await expect(row.getByRole("alert")).toBeInViewport();

@@ -830,6 +830,36 @@ test.describe("Cron jobs page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a job with several wrong fields names them all, and each goes once it is filled", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await mockRpcs(page, {});
+		await navigateAndWait(page, "/settings/crons");
+		await waitForWsConnected(page);
+		await page.getByRole("button", { name: "Add a job", exact: true }).click();
+		const form = page.getByRole("dialog", { name: "Add a job", exact: true });
+		await form.getByRole("combobox", { name: "Schedule", exact: true }).selectOption("cron");
+		await form.getByRole("textbox", { name: "Time zone", exact: true }).fill("Europe/Pariss");
+		await form.getByRole("button", { name: "Add the job", exact: true }).click();
+
+		const name = form.getByRole("textbox", { name: "Name", exact: true });
+		await expect(name).toBeFocused();
+		const wrong = [
+			[name, "Enter a name."],
+			[form.getByRole("textbox", { name: "Cron expression", exact: true }), "Enter a cron expression."],
+			[form.getByRole("textbox", { name: "Time zone", exact: true }), "This time zone does not exist."],
+			[form.getByRole("textbox", { name: "Message", exact: true }), "Enter the message to send."],
+		];
+		for (const [field, text] of wrong) {
+			await expect(field).toHaveAttribute("aria-invalid", "true");
+			await expect(form.getByText(text, { exact: true })).toBeVisible();
+		}
+		await name.fill("Digest");
+		await expect(form.getByText("Enter a name.", { exact: true })).toHaveCount(0);
+		await expect(form.getByText("Enter the message to send.", { exact: true })).toBeVisible();
+		expect(rpc.params("cron.add")).toEqual([]);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("what the server refuses on a job is said, and its runs can be asked again", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const job = {
@@ -894,11 +924,14 @@ test.describe("Cron jobs page", () => {
 		await save.click();
 		await expect(page.getByText("Enter a number and a unit, e.g. 90s, 30m or 2h.", { exact: true })).toBeVisible();
 		await expect(interval).toBeFocused();
-		await interval.fill("45m");
 		await page.getByRole("checkbox", { name: "Send the result to a channel", exact: true }).check();
 		await save.click();
+		await expect(interval).toBeFocused();
 		await expect(page.getByText("Choose a channel account.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Enter the chat ID.", { exact: true })).toBeVisible();
+		await interval.fill("45m");
 		await page.getByRole("combobox", { name: "Channel account", exact: true }).fill("team-bot");
+		await expect(page.getByText("Choose a channel account.", { exact: true })).toHaveCount(0);
 		await save.click();
 		await expect(page.getByText("Enter the chat ID.", { exact: true })).toBeVisible();
 		expect(rpc.params("heartbeat.update")).toEqual([]);

@@ -522,6 +522,17 @@ test.describe("Sandboxes page – Container error handling", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("an image that is not complete says what is missing in each field", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openSandboxContainersTab(page);
+		await page.getByRole("button", { name: "Build the image", exact: true }).click();
+		const name = page.getByLabel("Name of the image", { exact: true });
+		await expect(name).toBeFocused();
+		await expect(name).toHaveAccessibleDescription("Enter a name for the image.");
+		await expect(page.getByLabel(/^Packages/)).toHaveAccessibleDescription("Enter at least one package.");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the engine is not restarted before its name is known", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		let known = false;

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../../components/ui/Button";
 import { Actions, Card } from "../../components/ui/Card";
 import { RetryNotice, RowFailure } from "../../components/ui/Failures";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { InlineEdit } from "../../components/ui/InlineEdit";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
@@ -42,7 +43,7 @@ export function SecuritySection(): VNode {
 	const [newPw, setNewPw] = useState("");
 	const [confirmPw, setConfirmPw] = useState("");
 	const [pwMsg, setPwMsg] = useState<string | null>(null);
-	const [pwErr, setPwErr] = useState<string | null>(null);
+	const pwErrors = useFormErrors();
 	const [pwSaving, setPwSaving] = useState(false);
 	const [pwAwaitingReauth, setPwAwaitingReauth] = useState(false);
 	const [pwRecoveryKey, setPwRecoveryKey] = useState<string | null>(null);
@@ -145,24 +146,21 @@ export function SecuritySection(): VNode {
 		rerender();
 	}
 
-	async function passwordRefusal(response: Response): Promise<string> {
-		if (response.status === 403) return t("security.currentPasswordWrong");
-		if (response.status === 423) return t("security.passwordNotOfVault");
-		return responseReason(response, t("security.passwordNotSaved"));
+	async function refusePassword(response: Response): Promise<void> {
+		if (response.status === 403) pwErrors.accept({ current: t("security.currentPasswordWrong") });
+		else if (response.status === 423) pwErrors.refuse(t("security.passwordNotOfVault"));
+		else pwErrors.refuse(await responseReason(response, t("security.passwordNotSaved")));
 	}
 
 	function onChangePw(e: Event): void {
 		e.preventDefault();
-		setPwErr(null);
 		setPwMsg(null);
-		if (newPw.length < 12) {
-			setPwErr(t("settings:security.passwordMinLength"));
-			return;
-		}
-		if (newPw !== confirmPw) {
-			setPwErr(t("security.passwordsDoNotMatch"));
-			return;
-		}
+		const complete = pwErrors.accept({
+			current: hasPassword && !curPw ? t("security.currentPasswordRequired") : null,
+			new: newPw.length < 12 ? t("security.passwordMinLength") : null,
+			confirm: newPw === confirmPw ? null : t("security.passwordsDoNotMatch"),
+		});
+		if (!complete) return;
 		setPwSaving(true);
 		setPwAwaitingReauth(false);
 		const settingFirstPassword = !hasPassword;
@@ -176,9 +174,8 @@ export function SecuritySection(): VNode {
 		})
 			.then((r) => {
 				if (!r.ok) {
-					return passwordRefusal(r).then((reason) => {
+					return refusePassword(r).then(() => {
 						clearPasswordChangedRedirectDeferral();
-						setPwErr(reason);
 						setPwSaving(false);
 						setPwAwaitingReauth(false);
 						rerender();
@@ -216,7 +213,7 @@ export function SecuritySection(): VNode {
 			})
 			.catch((err: Error) => {
 				clearPasswordChangedRedirectDeferral();
-				setPwErr(reasonOf(err));
+				pwErrors.refuse(reasonOf(err));
 				setPwSaving(false);
 				setPwAwaitingReauth(false);
 				rerender();
@@ -396,27 +393,33 @@ export function SecuritySection(): VNode {
 			) : null}
 
 			<Section title={hasPassword ? t("security.changePassword") : t("security.setPasswordTitle")}>
-				<form className="flex flex-col gap-4" onSubmit={onChangePw}>
+				<form noValidate className="flex flex-col gap-4" onSubmit={onChangePw}>
 					{hasPassword ? (
 						<TextField
+							{...pwErrors.field("current")}
 							type="password"
 							autoComplete="current-password"
+							required
 							label={t("security.currentPassword")}
 							value={curPw}
 							onInput={setCurPw}
 						/>
 					) : null}
 					<TextField
+						{...pwErrors.field("new")}
 						type="password"
 						autoComplete="new-password"
+						required
 						label={hasPassword ? t("security.newPassword") : t("security.passwordLabel")}
 						placeholder={t("security.passwordPlaceholder")}
 						value={newPw}
 						onInput={setNewPw}
 					/>
 					<TextField
+						{...pwErrors.field("confirm")}
 						type="password"
 						autoComplete="new-password"
+						required
 						label={hasPassword ? t("security.confirmNewPassword") : t("security.confirmPassword")}
 						value={confirmPw}
 						onInput={setConfirmPw}
@@ -431,7 +434,7 @@ export function SecuritySection(): VNode {
 									? t("security.changePasswordBtn")
 									: t("security.setPasswordBtn")}
 						</Button>
-						<FormMessage error={pwErr} success={pwMsg} />
+						<FormMessage error={pwErrors.refusal} success={pwMsg} />
 					</Actions>
 				</form>
 				{pwRecoveryKey ? (

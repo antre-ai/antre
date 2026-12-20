@@ -108,9 +108,9 @@ export function ModCard({ mod, reviewing, onReviewed, onChanged }: ModCardProps)
 		// The row can be far under the form that installed the mod.
 		const button = document.getElementById(reviewButton);
 		button?.scrollIntoView({ block: "center" });
-		const focused = document.activeElement;
-		const isInEmptyField = focused instanceof HTMLInputElement && focused.value === "";
-		if (isFocusLost() || isInEmptyField) button?.focus({ preventScroll: true });
+		// The form that installed it is empty again.
+		const isInEmptyForm = document.activeElement?.closest("form")?.querySelector("input")?.value === "";
+		if (isFocusLost() || isInEmptyForm) button?.focus({ preventScroll: true });
 	}, [reviewing]);
 	const status = statusOf(mod);
 	const granted = mod.consent.state === "granted" && mod.grantedBy !== null;

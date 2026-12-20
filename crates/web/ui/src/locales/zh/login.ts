@@ -27,6 +27,7 @@ export default {
 		showTab: "显示代码",
 		enterHelp: "在已登录的设备上，打开“设置 › 设备 › 连接设备”，然后在此输入显示的代码，或扫描其二维码。",
 		code: "配对码",
+		codeMissing: "请输入配对码。",
 		connect: "连接",
 		connecting: "正在连接…",
 		showIntro: "此设备会显示一个代码。请在已登录的设备上批准它。",

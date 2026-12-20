@@ -11,6 +11,7 @@ export default {
 	installFailed: "無法安裝 {{mod}}：{{error}}",
 	installDone: "已安裝模組 {{mod}}。請檢視其權限。",
 	installPath: "從資料夾安裝",
+	installPathRequired: "請輸入資料夾路徑。",
 	installPathHint: "執行 Antre 的機器上的絕對路徑。在你核准其權限之前，模組會保持停用。",
 	review: "檢視權限",
 	permissions: "權限",

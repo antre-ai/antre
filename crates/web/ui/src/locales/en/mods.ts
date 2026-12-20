@@ -11,6 +11,7 @@ export default {
 	installFailed: "Could not install {{mod}}: {{error}}",
 	installDone: "The mod {{mod}} is installed. Review its permissions.",
 	installPath: "Install from a folder",
+	installPathRequired: "Enter the path of the folder.",
 	installPathHint:
 		"An absolute path on the machine that runs Antre. The mod stays disabled until you approve its permissions.",
 	review: "Review permissions",

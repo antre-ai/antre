@@ -176,6 +176,7 @@ export function AddTeamsModal(): VNode {
 			<DraftField
 				label={t("channels:teams.appId")}
 				data-field="accountId"
+				required
 				placeholder={t("channels:teams.appIdPlaceholder")}
 				draft={accountDraft}
 				onEdit={refreshBootstrapEndpoint}
@@ -183,6 +184,7 @@ export function AddTeamsModal(): VNode {
 			<SecretField
 				label={t("channels:teams.appPassword")}
 				data-field="credential"
+				required
 				name="teams_app_password"
 				placeholder={t("channels:teams.clientSecretPlaceholder")}
 				draft={passwordDraft}

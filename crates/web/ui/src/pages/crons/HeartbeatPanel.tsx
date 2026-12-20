@@ -124,15 +124,15 @@ function promptSourceOf(status: HeartbeatStatusInfo | null): string {
 	return status?.promptSource || "default";
 }
 
-/** The first wrong field, in the order of the form. The server takes an interval it cannot read, and uses 30 minutes. */
-function problemOf(draft: HeartbeatDraft, config: HeartbeatConfig): FieldErrors | null {
+/** The wrong fields, in the order of the form. The server takes an interval it cannot read, and uses 30 minutes. */
+function problemsOf(draft: HeartbeatDraft, config: HeartbeatConfig): FieldErrors {
 	const every = draft.every.trim();
-	if (every && every !== config.every && !/^[1-9]\d*\s*[smh]$/.test(every)) {
-		return { every: t("crons:heartbeat.intervalWrong") };
-	}
-	if (!draft.deliver) return null;
-	if (!draft.channel.trim()) return { channel: t("crons:jobs.channelRequired") };
-	return draft.chatId.trim() ? null : { chatId: t("crons:jobs.chatIdRequired") };
+	const readable = !every || every === config.every || /^[1-9]\d*\s*[smh]$/.test(every);
+	return {
+		every: readable ? null : t("crons:heartbeat.intervalWrong"),
+		channel: draft.deliver && !draft.channel.trim() ? t("crons:jobs.channelRequired") : null,
+		chatId: draft.deliver && !draft.chatId.trim() ? t("crons:jobs.chatIdRequired") : null,
+	};
 }
 
 function runBlockedReason(config: HeartbeatConfig, job: CronJob | null): string | null {
@@ -220,7 +220,6 @@ function HeartbeatSettings(): VNode {
 
 	function change(patch: Partial<HeartbeatDraft>): void {
 		setDraft((current) => ({ ...current, ...patch }));
-		errors.clear();
 	}
 
 	/** Gives back why it was refused, or null. */
@@ -236,7 +235,7 @@ function HeartbeatSettings(): VNode {
 
 	async function onSave(event: Event): Promise<void> {
 		event.preventDefault();
-		if (!errors.accept(problemOf(draft, config))) return;
+		if (!errors.accept(problemsOf(draft, config))) return;
 		setSaving(true);
 		const refused = await update(configOf(draft, account));
 		setSaving(false);

@@ -182,6 +182,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 							label={t("settings:voiceModals.idLabel")}
 							hint={t("settings:voiceModals.idHint")}
 							{...errors.field("id")}
+							required
 							mono
 							placeholder="alfred"
 							{...field("id")}
@@ -190,6 +191,7 @@ export function PersonaEditDialog({ editingId, existingPersona, onClose, onSaved
 					<TextField
 						label={t("settings:voiceModals.displayName")}
 						{...errors.field("label")}
+						required
 						placeholder={t("settings:voiceModals.displayNamePlaceholder")}
 						{...field("label")}
 					/>

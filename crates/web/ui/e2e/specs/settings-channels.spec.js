@@ -20,6 +20,33 @@ test.describe("Settings channels", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the fields that a channel needs are marked, for each service", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChannels(page);
+		const marked = {};
+		for (const service of ["Telegram", "Discord", "Slack", "Matrix", "Microsoft Teams", "Nostr", "Signal"]) {
+			await page.getByRole("button", { name: `Connect ${service}`, exact: true }).click();
+			const dialog = page.getByRole("dialog", { name: `Connect ${service}`, exact: true });
+			await expect(dialog).toBeVisible();
+			marked[service] = await dialog
+				.locator(":is([required], [aria-required=true])")
+				.evaluateAll((fields) => fields.map((field) => field.labels[0].textContent));
+			await expect(dialog.getByText(/required\)/i)).toHaveCount(0);
+			await page.keyboard.press("Escape");
+			await expect(dialog).toBeHidden();
+		}
+		expect(marked).toEqual({
+			Telegram: ["Bot username", "Bot token (from @BotFather)"],
+			Discord: ["Account ID", "Bot token"],
+			Slack: ["Account ID", "Bot token (xoxb-…)", "App token (xapp-…)"],
+			Matrix: ["Homeserver URL"],
+			"Microsoft Teams": ["App ID (Bot ID from Azure)", "App Password (client secret from Azure)"],
+			Nostr: ["Account ID", "Secret key"],
+			Signal: ["Signal account (phone number)", "URL of the signal-cli daemon"],
+		});
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("channels add matrix supports access token auth and auto-generates an account id", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openChannels(page);

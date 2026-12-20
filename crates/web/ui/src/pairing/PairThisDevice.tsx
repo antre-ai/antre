@@ -76,9 +76,16 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 		errors.refuse(ending === "denied" ? t("login:pairing.denied") : t("login:pairing.expired"));
 	});
 
+	const nameError = device.name ? null : t("login:pairing.nameMissing");
+
 	function onRedeem(event: Event): void {
 		event.preventDefault();
-		errors.clear();
+		if (busy) return;
+		const complete = errors.accept({
+			"device-name": nameError,
+			code: code.trim() ? null : t("login:pairing.codeMissing"),
+		});
+		if (!complete) return;
 		setBusy(true);
 		pairingApi
 			.redeemOffer(code, device)
@@ -94,7 +101,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 	}
 
 	function onShowCode(): void {
-		errors.clear();
+		if (!errors.accept({ "device-name": nameError })) return;
 		setBusy(true);
 		pairingApi
 			.createRequest(device)
@@ -111,17 +118,16 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 		errors.clear();
 	}
 
-	const nameMissing = device.name.length === 0;
-
 	return (
 		<AuthCard title={t("login:pairing.title")} subtitle={t("login:pairing.subtitle")} data-testid="pair-this-device">
 			<TextField
-				id="pair-device-name"
+				{...errors.field("device-name")}
+				required
 				label={t("login:pairing.deviceName")}
 				value={deviceName}
 				maxLength={64}
 				disabled={request !== null}
-				error={nameMissing ? t("login:pairing.nameMissing") : null}
+				error={nameError}
 				onInput={setDeviceName}
 			/>
 			<TabBar<Mode>
@@ -136,9 +142,9 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 			/>
 			<TabPanel idBase="pair" tab={mode} className="flex flex-col gap-4">
 				{mode === "enter" ? (
-					<form onSubmit={onRedeem} className="flex flex-col gap-4">
+					<form noValidate onSubmit={onRedeem} className="flex flex-col gap-4">
 						<p className="an-type-small text-ink-muted">{t("login:pairing.enterHelp")}</p>
-						<Field {...errors.field("code")} label={t("login:pairing.code")}>
+						<Field {...errors.field("code")} required label={t("login:pairing.code")}>
 							<Input
 								mono
 								className="uppercase"
@@ -151,7 +157,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 								focusOnMount
 							/>
 						</Field>
-						<Button type="submit" variant="primary" size="lg" block busy={busy} disabled={nameMissing || !code.trim()}>
+						<Button type="submit" variant="primary" size="lg" block busy={busy}>
 							{busy ? t("login:pairing.connecting") : t("login:pairing.connect")}
 						</Button>
 					</form>
@@ -170,15 +176,7 @@ export function PairThisDevice({ initialCode, initialDevice, onBack }: PairThisD
 				) : (
 					<>
 						<p className="an-type-small text-ink-muted">{t("login:pairing.showIntro")}</p>
-						<Button
-							id={SHOW_CODE_ID}
-							variant="primary"
-							size="lg"
-							block
-							busy={busy}
-							disabled={nameMissing}
-							onClick={onShowCode}
-						>
+						<Button id={SHOW_CODE_ID} variant="primary" size="lg" block busy={busy} onClick={onShowCode}>
 							{t("login:pairing.showCode")}
 						</Button>
 					</>

@@ -237,6 +237,8 @@ export function Combobox<Value extends string = string>({
 					const option = options.find((each) => each.value === picked);
 					if (option) known.set(picked, option);
 					(onChange as (value: Value | "") => void)(picked);
+					// As a `<select>` does: the form then takes the error of the field away.
+					if (!chip) triggerRef.current?.dispatchEvent(new Event("input", { bubbles: true }));
 				}}
 				onClose={() => setOpen(false)}
 			/>

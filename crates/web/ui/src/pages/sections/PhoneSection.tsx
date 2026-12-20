@@ -228,9 +228,11 @@ function PhoneConfigDialog({ provider, onClose, onSaved }: PhoneConfigDialogProp
 
 	function onSubmit(): void {
 		const number = fromNumber.trim();
+		const { primaryLabel, secondaryLabel } = credentialFields;
+		const missing = (label: string): string => t("settings:phone.bothCredentials", { label });
 		const wrong = {
-			"primary-credential": credentialsNeeded && !primary ? t("settings:phone.bothCredentials") : null,
-			"secondary-credential": credentialsNeeded && !secondary ? t("settings:phone.bothCredentials") : null,
+			"primary-credential": credentialsNeeded && !primary ? missing(primaryLabel) : null,
+			"secondary-credential": credentialsNeeded && !secondary ? missing(secondaryLabel) : null,
 			"from-number": number && !number.startsWith("+") ? t("settings:phone.e164") : null,
 		};
 		if (!errors.accept(wrong)) return;
@@ -295,6 +297,7 @@ function PhoneConfigDialog({ provider, onClose, onSaved }: PhoneConfigDialogProp
 				) : null}
 				<TextField
 					{...errors.field("primary-credential")}
+					required={credentialsNeeded}
 					label={credentialFields.primaryLabel}
 					type={credentialFields.primaryIsSecret ? "password" : "text"}
 					mono
@@ -306,6 +309,7 @@ function PhoneConfigDialog({ provider, onClose, onSaved }: PhoneConfigDialogProp
 				/>
 				<TextField
 					{...errors.field("secondary-credential")}
+					required={credentialsNeeded}
 					label={credentialFields.secondaryLabel}
 					type={credentialFields.secondaryIsSecret ? "password" : "text"}
 					mono

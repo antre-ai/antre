@@ -71,7 +71,7 @@ function TargetForm({ draft, keys, busyAction, outcome, errors, onChange, onScan
 	}
 
 	return (
-		<form onSubmit={submit}>
+		<form noValidate onSubmit={submit}>
 			<Card
 				title={t("settings:ssh.newTarget")}
 				footer={
@@ -91,6 +91,7 @@ function TargetForm({ draft, keys, busyAction, outcome, errors, onChange, onScan
 				<TextField
 					label={t("settings:ssh.labelLabel")}
 					{...errors.field("label")}
+					required
 					placeholder="prod-box"
 					value={draft.label}
 					onInput={(label) => onChange({ label })}
@@ -98,6 +99,7 @@ function TargetForm({ draft, keys, busyAction, outcome, errors, onChange, onScan
 				<TextField
 					label={t("settings:ssh.hostLabel")}
 					{...errors.field("host")}
+					required
 					placeholder="deploy@example.com"
 					value={draft.target}
 					onInput={(target) => onChange({ target })}
@@ -141,6 +143,7 @@ function TargetForm({ draft, keys, busyAction, outcome, errors, onChange, onScan
 					<SelectField
 						label={t("settings:ssh.keySelectLabel")}
 						{...errors.field("key")}
+						required
 						hint={needsKey ? t("settings:ssh.needKey") : undefined}
 						value={draft.keyId}
 						onChange={(keyId) => onChange({ keyId })}

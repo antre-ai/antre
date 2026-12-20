@@ -163,6 +163,7 @@ function FeaturedRow({ server }: { server: FeaturedServer }): VNode {
 								mono
 								label={t("mcp:serverUrlLabel")}
 								{...errors.field("url")}
+								required
 								value={url.value}
 								onInput={(value) => {
 									url.value = value;

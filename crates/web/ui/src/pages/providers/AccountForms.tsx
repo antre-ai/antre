@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { ExternalLink } from "../../components/ui/ExternalLink";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { isTouch } from "../../components/ui/viewport";
@@ -59,19 +60,19 @@ interface AccountFormProps {
 export function AccountForm({ provider, initial, onDone }: AccountFormProps): VNode {
 	const [draft, setDraft] = useState<AccountDraft>(initial);
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
+	const errors = useFormErrors();
 	const form = useFormFocus();
 	const isNew = !initial.id;
 
 	async function submit(event: Event): Promise<void> {
 		event.preventDefault();
 		if (busy) return;
+		if (!errors.accept({ key: isNew && !draft.apiKey.trim() ? t("providers:accounts.apiKeyRequired") : null })) return;
 		setBusy(true);
-		setError("");
 		const refused = await saveAccount(provider, draft);
 		setBusy(false);
-		setError(refused);
-		if (!refused) onDone();
+		if (refused) errors.refuse(refused);
+		else onDone();
 	}
 
 	return (
@@ -89,8 +90,10 @@ export function AccountForm({ provider, initial, onDone }: AccountFormProps): VN
 			{initial.oauth ? null : (
 				<>
 					<TextField
+						{...errors.field("key")}
 						type="password"
 						mono
+						required={isNew}
 						label={t("providers:accounts.apiKey")}
 						hint={isNew ? undefined : t("providers:accounts.apiKeyKeep")}
 						placeholder="sk-..."
@@ -115,10 +118,10 @@ export function AccountForm({ provider, initial, onDone }: AccountFormProps): VN
 			/>
 			<Actions>
 				<Button onClick={onDone}>{t("common:actions.cancel")}</Button>
-				<Button type="submit" variant="primary" busy={busy} disabled={isNew && !draft.apiKey.trim()}>
+				<Button type="submit" variant="primary" busy={busy}>
 					{t("providers:accounts.save")}
 				</Button>
-				<FormMessage error={error} />
+				<FormMessage error={errors.refusal} />
 			</Actions>
 		</form>
 	);
@@ -164,12 +167,13 @@ export function LoginForm({ provider, title, onDone }: LoginFormProps): VNode {
 function CallbackForm({ provider }: { provider: string }): VNode {
 	const [callback, setCallback] = useState("");
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
+	const errors = useFormErrors();
 	async function submit(event: Event): Promise<void> {
 		event.preventDefault();
-		if (busy || !callback.trim()) return;
+		if (busy) return;
+		if (!errors.accept({ callback: callback.trim() ? null : t("providers:accounts.loginCallbackRequired") })) return;
 		setBusy(true);
-		setError(await completeAccountLogin(provider, callback.trim()));
+		errors.accept({ callback: await completeAccountLogin(provider, callback.trim()) });
 		setBusy(false);
 	}
 	return (
@@ -179,12 +183,12 @@ function CallbackForm({ provider }: { provider: string }): VNode {
 				mono
 				label={t("providers:accounts.loginCallback")}
 				hint={t("providers:accounts.loginCallbackHint")}
-				error={error}
+				{...errors.field("callback")}
 				placeholder="http://localhost:1455/auth/callback?code=...&state=..."
 				value={callback}
 				onInput={setCallback}
 			/>
-			<Button type="submit" size="sm" busy={busy} disabled={!callback.trim()}>
+			<Button type="submit" size="sm" busy={busy}>
 				{t("providers:accounts.loginCallbackSubmit")}
 			</Button>
 		</form>

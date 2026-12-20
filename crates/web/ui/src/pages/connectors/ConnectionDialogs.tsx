@@ -7,6 +7,7 @@ import { ChoiceCards } from "../../components/ui/ChoiceCards";
 import { Dialog } from "../../components/ui/Dialog";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { Field, Fieldset } from "../../components/ui/Field";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../components/ui/Notice";
@@ -40,15 +41,15 @@ export function EmailConnectionDialog({ kind, account, onClose, onSaved }: Email
 	const [backend, setBackend] = useState<HimalayaBackend>(himalaya?.himalayaBackend ?? "imap");
 	const [enabled, setEnabled] = useState(account?.enabled ?? true);
 	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const errors = useFormErrors();
 
 	async function submit(): Promise<void> {
-		if (!name.trim() || (kind === "himalaya" && !accountName.trim())) {
-			setError(t(kind === "himalaya" ? "connections.emailRequired" : "connections.nameRequired"));
-			return;
-		}
+		const complete = errors.accept({
+			name: name.trim() ? null : t("connections.nameRequired"),
+			account: kind === "gmail" || accountName.trim() ? null : t("connections.himalayaAccountRequired"),
+		});
+		if (!complete) return;
 		setSaving(true);
-		setError(null);
 		const values = { name: name.trim(), enabled };
 		const refused = await changeThenReload(
 			() => {
@@ -65,7 +66,7 @@ export function EmailConnectionDialog({ kind, account, onClose, onSaved }: Email
 			t("connections.saved"),
 		);
 		setSaving(false);
-		if (refused) setError(refused);
+		if (refused) errors.refuse(refused);
 		else onClose();
 	}
 
@@ -80,7 +81,7 @@ export function EmailConnectionDialog({ kind, account, onClose, onSaved }: Email
 			onClose={onClose}
 			onSubmit={() => void submit()}
 			title={t(titles[account ? "edit" : "add"])}
-			message={<FormMessage error={error} />}
+			message={<FormMessage error={errors.refusal} />}
 			footer={
 				<FormFooter
 					saving={saving}
@@ -91,7 +92,7 @@ export function EmailConnectionDialog({ kind, account, onClose, onSaved }: Email
 		>
 			{kind === "gmail" ? <Notice tone="neutral">{t("connections.gmailCredentialHelp")}</Notice> : null}
 			<TextField
-				id="connector-email-connection-name"
+				{...errors.field("name")}
 				label={t("connections.name")}
 				value={name}
 				onInput={setName}
@@ -111,7 +112,7 @@ export function EmailConnectionDialog({ kind, account, onClose, onSaved }: Email
 			) : kind === "himalaya" ? (
 				<>
 					<TextField
-						id="connector-himalaya-account"
+						{...errors.field("account")}
 						label={t("connections.himalayaAccount")}
 						value={accountName}
 						onInput={setAccountName}
@@ -119,7 +120,6 @@ export function EmailConnectionDialog({ kind, account, onClose, onSaved }: Email
 						required
 					/>
 					<SelectField
-						id="connector-himalaya-backend"
 						label={t("connections.himalayaBackend")}
 						value={backend}
 						onChange={setBackend}
@@ -165,47 +165,40 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 	const [allowPrivateNetwork, setAllowPrivateNetwork] = useState(account?.allowPrivateNetwork ?? false);
 	const [enabled, setEnabled] = useState(account?.enabled ?? true);
 	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const errors = useFormErrors();
 	const managed = account?.managed ? account : null;
 
-	function validate(): number | null {
-		if (!(name.trim() && serverUrl.trim() && username.trim() && (account || password))) {
-			setError(t("connections.required"));
-			return null;
-		}
+	function addressProblem(): string | null {
+		// The field starts with the scheme.
+		if (/^(?:https:\/\/)?$/.test(serverUrl.trim())) return t("connections.serverUrlRequired");
 		let parsed: URL;
 		try {
 			parsed = new URL(serverUrl.trim());
 		} catch {
-			setError(t("connections.invalidUrl"));
-			return null;
+			return t("connections.invalidUrl");
 		}
 		const protocol = parseHttpProtocol(parsed.protocol);
-		if (protocol === null) {
-			setError(t("connections.invalidUrl"));
-			return null;
-		}
-		if (parsed.search || parsed.hash) {
-			setError(t("connections.urlSuffixUnsupported"));
-			return null;
-		}
-		if (protocol === HttpProtocol.Http && !allowInsecureHttp) {
-			setError(t("connections.httpsRequired"));
-			return null;
-		}
-		const timeoutSeconds = Number(timeout);
-		if (!(Number.isSafeInteger(timeoutSeconds) && timeoutSeconds > 0 && timeoutSeconds <= 300)) {
-			setError(t("connections.timeoutInvalid"));
-			return null;
-		}
-		return timeoutSeconds;
+		if (protocol === null) return t("connections.invalidUrl");
+		if (parsed.search || parsed.hash) return t("connections.urlSuffixUnsupported");
+		return protocol === HttpProtocol.Http && !allowInsecureHttp ? t("connections.httpsRequired") : null;
 	}
 
 	async function submit(): Promise<void> {
-		const timeoutSeconds = validate();
-		if (timeoutSeconds === null) return;
+		const timeoutSeconds = Number(timeout);
+		const inTime = Number.isSafeInteger(timeoutSeconds) && timeoutSeconds > 0 && timeoutSeconds <= 300;
+		const complete = errors.accept({
+			name: name.trim() ? null : t("connections.nameRequired"),
+			server: addressProblem(),
+			username: username.trim() ? null : t("connections.usernameRequired"),
+			password: account || password ? null : t("connections.passwordRequired"),
+			timeout: inTime ? null : t("connections.timeoutInvalid"),
+		});
+		if (!complete) {
+			// The form of a managed connection has no field for the address, only the box that allows HTTP.
+			if (managed) errors.refuse(addressProblem() ?? t("connections.timeoutInvalid"));
+			return;
+		}
 		setSaving(true);
-		setError(null);
 		const values = {
 			name: name.trim(),
 			serverUrl: serverUrl.trim(),
@@ -228,7 +221,7 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 			t("connections.saved"),
 		);
 		setSaving(false);
-		if (refused) setError(refused);
+		if (refused) errors.refuse(refused);
 		else onClose();
 	}
 
@@ -245,7 +238,7 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 			onClose={onClose}
 			onSubmit={() => void submit()}
 			title={account ? t("connections.editTitle") : t("connections.addTitle")}
-			message={<FormMessage error={error} />}
+			message={<FormMessage error={errors.refusal} />}
 			footer={
 				<FormFooter
 					saving={saving}
@@ -274,7 +267,7 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 			) : (
 				<>
 					<TextField
-						id="connector-connection-name"
+						{...errors.field("name")}
 						label={t("connections.name")}
 						value={name}
 						onInput={setName}
@@ -282,7 +275,7 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 						required
 					/>
 					<TextField
-						id="connector-server-url"
+						{...errors.field("server")}
 						label={t("connections.serverUrl")}
 						value={serverUrl}
 						onInput={setServerUrl}
@@ -293,7 +286,7 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 						required
 					/>
 					<TextField
-						id="connector-username"
+						{...errors.field("username")}
 						label={t("connections.username")}
 						value={username}
 						onInput={setUsername}
@@ -301,7 +294,7 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 						required
 					/>
 					<TextField
-						id="connector-password"
+						{...errors.field("password")}
 						label={t("connections.password")}
 						type="password"
 						value={password}
@@ -314,7 +307,7 @@ export function CalDavConnectionDialog({ account, onClose, onSaved }: CalDavConn
 					<Disclosure label={t("connections.advanced")}>
 						<div className="flex flex-col gap-4">
 							<TextField
-								id="connector-timeout"
+								{...errors.field("timeout")}
 								label={t("connections.timeout")}
 								type="number"
 								value={timeout}
@@ -349,16 +342,16 @@ export function ChannelConnectionDialog({ account, sources, onClose, onSaved }: 
 	);
 	const [enabled, setEnabled] = useState(account?.enabled ?? true);
 	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const errors = useFormErrors();
 
 	async function submit(): Promise<void> {
 		const source = sources.find((candidate) => `${candidate.channelType}:${candidate.accountId}` === sourceKey);
-		if (!(name.trim() && (account || source))) {
-			setError(t("connections.channelRequired"));
-			return;
-		}
+		const complete = errors.accept({
+			name: name.trim() ? null : t("connections.nameRequired"),
+			source: account || source ? null : t("connections.channelSourceRequired"),
+		});
+		if (!complete) return;
 		setSaving(true);
-		setError(null);
 		const values = { name: name.trim(), enabled };
 		const refused = await changeThenReload(
 			async () => {
@@ -375,7 +368,7 @@ export function ChannelConnectionDialog({ account, sources, onClose, onSaved }: 
 			t("connections.saved"),
 		);
 		setSaving(false);
-		if (refused) setError(refused);
+		if (refused) errors.refuse(refused);
 		else onClose();
 	}
 
@@ -385,7 +378,7 @@ export function ChannelConnectionDialog({ account, sources, onClose, onSaved }: 
 			onClose={onClose}
 			onSubmit={() => void submit()}
 			title={account ? t("connections.editChannelTitle") : t("connections.addChannelTitle")}
-			message={<FormMessage error={error} />}
+			message={<FormMessage error={errors.refusal} />}
 			footer={
 				<FormFooter
 					saving={saving}
@@ -396,7 +389,7 @@ export function ChannelConnectionDialog({ account, sources, onClose, onSaved }: 
 			}
 		>
 			<TextField
-				id="connector-channel-connection-name"
+				{...errors.field("name")}
 				label={t("connections.name")}
 				value={name}
 				onInput={setName}
@@ -406,7 +399,11 @@ export function ChannelConnectionDialog({ account, sources, onClose, onSaved }: 
 			{account ? (
 				<KeyValue items={[{ label: t("connections.channelSource"), value: accountSummary(account, sources) }]} />
 			) : (
-				<Field label={t("connections.channelSource")} hint={t("connections.channelSourceHelp")}>
+				<Field
+					{...errors.field("source")}
+					label={t("connections.channelSource")}
+					hint={t("connections.channelSourceHelp")}
+				>
 					{sources.length === 0 ? (
 						<EmptyState compact title={t("connections.noChannelSources")} />
 					) : (

@@ -27,6 +27,7 @@ export default {
 		showTab: "顯示代碼",
 		enterHelp: "在已登入的裝置上，開啟「設定 › 裝置 › 連接裝置」，然後在此輸入顯示的代碼，或掃描其 QR 碼。",
 		code: "配對碼",
+		codeMissing: "請輸入配對碼。",
 		connect: "連接",
 		connecting: "正在連接…",
 		showIntro: "此裝置會顯示一個代碼。請在已登入的裝置上核准它。",

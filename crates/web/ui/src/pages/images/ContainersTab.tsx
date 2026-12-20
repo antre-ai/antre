@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { CodeBlock } from "../../components/ui/CodeBlock";
 import { RetryNotice } from "../../components/ui/Failures";
+import { useFormErrors } from "../../components/ui/form-errors";
 import { IconButton } from "../../components/ui/IconButton";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
@@ -415,21 +416,28 @@ function BuildResult(): VNode | null {
 
 function BuildImage(): VNode {
 	const blocked = blockedWithoutRuntime();
-	const complete = !!(buildName.value.trim() && buildPackages.value.trim());
+	const errors = useFormErrors();
 	return (
 		<Section title={t("images:build.title")}>
 			{currentSandbox()?.backend === "apple-container" ? (
 				<Notice tone="neutral">{t("images:appleContainerShort")}</Notice>
 			) : null}
 			<form
+				noValidate
 				className="flex max-w-160 flex-col gap-4"
 				onSubmit={(event) => {
 					event.preventDefault();
-					buildImage();
+					const complete = errors.accept({
+						name: buildName.value.trim() ? null : t("images:build.nameRequired"),
+						packages: buildPackages.value.trim() ? null : t("images:build.noPackages"),
+					});
+					if (complete) buildImage();
 				}}
 			>
 				<TextField
+					{...errors.field("name")}
 					mono
+					required
 					label={t("images:build.imageNameLabel")}
 					placeholder="my-tools"
 					value={buildName.value}
@@ -447,7 +455,9 @@ function BuildImage(): VNode {
 					}}
 				/>
 				<TextAreaField
+					{...errors.field("packages")}
 					mono
+					required
 					label={t("images:build.packagesLabel")}
 					placeholder="ffmpeg python3-pip curl"
 					value={buildPackages.value}
@@ -456,13 +466,7 @@ function BuildImage(): VNode {
 					}}
 				/>
 				<Actions>
-					<Button
-						type="submit"
-						variant="primary"
-						busy={building.value}
-						disabled={!(complete || blocked)}
-						disabledReason={blocked}
-					>
+					<Button type="submit" variant="primary" busy={building.value} disabledReason={blocked}>
 						{building.value ? t("images:build.building") : t("images:build.buildButton")}
 					</Button>
 				</Actions>

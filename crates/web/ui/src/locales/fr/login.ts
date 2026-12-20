@@ -30,6 +30,7 @@ export default {
 		enterHelp:
 			"Sur un appareil déjà connecté, ouvrez Paramètres › Appareils › Connecter un appareil, puis saisissez ici le code affiché ou scannez son QR code.",
 		code: "Code d’appairage",
+		codeMissing: "Saisissez le code d’appairage.",
 		connect: "Connecter",
 		connecting: "Connexion\u2026",
 		showIntro: "Cet appareil affiche un code. Approuvez-le depuis un appareil déjà connecté.",

@@ -154,7 +154,7 @@ export default {
 		authPassword: "Password",
 		authAccessToken: "Access token",
 		ownAccount: "Let Antre manage this Matrix account",
-		userIdRequired: "Matrix user ID (required)",
+		userId: "Matrix user ID",
 		userIdOptional: "Matrix user ID (optional)",
 		passwordHelp:
 			"The password of the Matrix account of the bot. Encrypted Matrix chats need this mode, because Antre must create and keep its own Matrix device keys.",

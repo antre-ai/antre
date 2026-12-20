@@ -61,7 +61,7 @@ function GenerateForm({ drafts, onChange, busyAction, outcome, errors, onGenerat
 	}
 
 	return (
-		<form onSubmit={submit}>
+		<form noValidate onSubmit={submit}>
 			<Card
 				title={t("settings:ssh.generateKey")}
 				footer={
@@ -76,6 +76,7 @@ function GenerateForm({ drafts, onChange, busyAction, outcome, errors, onGenerat
 				<TextField
 					label={t("settings:ssh.nameLabel")}
 					{...errors.field("generateName")}
+					required
 					placeholder="production-box"
 					value={drafts.generateName}
 					onInput={(generateName) => onChange({ generateName })}
@@ -100,7 +101,7 @@ function ImportForm({ drafts, onChange, busyAction, outcome, errors, onImport }:
 	}
 
 	return (
-		<form onSubmit={submit}>
+		<form noValidate onSubmit={submit}>
 			<Card
 				title={t("settings:ssh.importKey")}
 				footer={
@@ -115,6 +116,7 @@ function ImportForm({ drafts, onChange, busyAction, outcome, errors, onImport }:
 				<TextField
 					label={t("settings:ssh.nameLabel")}
 					{...errors.field("importName")}
+					required
 					placeholder="existing-deploy-key"
 					value={toImport.name}
 					onInput={(name) => change({ name })}
@@ -122,6 +124,7 @@ function ImportForm({ drafts, onChange, busyAction, outcome, errors, onImport }:
 				<TextAreaField
 					label={t("settings:ssh.privateKeyLabel")}
 					{...errors.field("privateKey")}
+					required
 					placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
 					mono
 					rows={6}

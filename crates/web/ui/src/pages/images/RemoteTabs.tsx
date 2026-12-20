@@ -4,6 +4,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { Badge } from "../../components/ui/Badge";
 import { Actions } from "../../components/ui/Card";
 import { RetryNotice } from "../../components/ui/Failures";
+import { type FieldErrors, type FormErrors, useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
@@ -30,8 +31,9 @@ interface RemoteBackendFormProps {
 	name: string;
 	title: string;
 	hint: string;
-	/** Whether what the server needs is typed. */
-	complete: boolean;
+	errors: FormErrors;
+	/** What the server needs and is not typed, by field. */
+	missing: () => FieldErrors;
 	config: () => Record<string, string>;
 	children: ComponentChildren;
 }
@@ -45,7 +47,16 @@ function filled(fields: Record<string, string>): Record<string, string> {
 	);
 }
 
-function RemoteBackendForm({ backend, name, title, hint, complete, config, children }: RemoteBackendFormProps): VNode {
+function RemoteBackendForm({
+	backend,
+	name,
+	title,
+	hint,
+	errors,
+	missing,
+	config,
+	children,
+}: RemoteBackendFormProps): VNode {
 	const configured = !!remoteConfig.value?.[backend]?.configured;
 	if (remoteNotRead.value) {
 		return (
@@ -71,15 +82,16 @@ function RemoteBackendForm({ backend, name, title, hint, complete, config, child
 			}
 		>
 			<form
+				noValidate
 				className="flex max-w-160 flex-col gap-4"
 				onSubmit={(event) => {
 					event.preventDefault();
-					saveRemoteBackend(backend, config());
+					if (errors.accept(missing())) saveRemoteBackend(backend, config());
 				}}
 			>
 				{children}
 				<Actions>
-					<SaveButton type="submit" saving={remoteSaving.value === backend} disabled={!complete} />
+					<SaveButton type="submit" saving={remoteSaving.value === backend} />
 					<FormMessage
 						error={remoteErr.value}
 						success={remoteSaved.value === backend ? t("images:remoteSaved", { name }) : undefined}
@@ -101,20 +113,27 @@ function secretPlaceholder(
 
 export function VercelTab(): VNode {
 	const saved = remoteConfig.value?.vercel;
+	const errors = useFormErrors();
 	return (
 		<RemoteBackendForm
 			backend="vercel"
 			name="Vercel"
 			title={t("images:vercelTitle")}
 			hint={t("images:vercelHint")}
-			complete={!!((vercelToken.value.trim() || saved?.configured) && vercelProjectId.value.trim())}
+			errors={errors}
+			missing={() => ({
+				token: vercelToken.value.trim() || saved?.configured ? null : t("images:vercelTokenRequired"),
+				project: vercelProjectId.value.trim() ? null : t("images:projectIdRequired"),
+			})}
 			config={() =>
 				filled({ token: vercelToken.value, project_id: vercelProjectId.value, team_id: vercelTeamId.value })
 			}
 		>
 			<TextField
+				{...errors.field("token")}
 				type="password"
 				mono
+				required={!saved?.configured}
 				label={t("images:vercelToken")}
 				hint={saved?.from_env ? t("images:vercelEnvManaged") : undefined}
 				placeholder={secretPlaceholder(saved, t("images:vercelFromEnv"))}
@@ -126,7 +145,9 @@ export function VercelTab(): VNode {
 			/>
 			<div className="grid gap-4 md:grid-cols-2">
 				<TextField
+					{...errors.field("project")}
 					mono
+					required
 					label={t("images:projectId")}
 					value={vercelProjectId.value}
 					onInput={(value) => {
@@ -148,18 +169,24 @@ export function VercelTab(): VNode {
 
 export function DaytonaTab(): VNode {
 	const saved = remoteConfig.value?.daytona;
+	const errors = useFormErrors();
 	return (
 		<RemoteBackendForm
 			backend="daytona"
 			name="Daytona"
 			title="Daytona"
 			hint={t("images:daytonaHint")}
-			complete={!!(daytonaApiKey.value.trim() || saved?.configured)}
+			errors={errors}
+			missing={() => ({
+				key: daytonaApiKey.value.trim() || saved?.configured ? null : t("images:daytonaKeyRequired"),
+			})}
 			config={() => filled({ api_key: daytonaApiKey.value, api_url: daytonaApiUrl.value })}
 		>
 			<TextField
+				{...errors.field("key")}
 				type="password"
 				mono
+				required={!saved?.configured}
 				label={t("images:daytonaKey")}
 				hint={saved?.from_env ? t("images:daytonaEnvManaged") : undefined}
 				placeholder={secretPlaceholder(saved, t("images:daytonaFromEnv"))}

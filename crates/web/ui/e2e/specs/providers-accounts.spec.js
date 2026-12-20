@@ -259,9 +259,13 @@ test.describe("Provider accounts", () => {
 		await section.getByTestId("provider-account-add").click();
 		const form = section.getByTestId("provider-account-form");
 		const save = form.getByRole("button", { name: "Save the account", exact: true });
-		await expect(save).toBeDisabled();
+		await save.click();
+		const key = form.getByLabel("API key", { exact: true });
+		await expect(key).toBeFocused();
+		await expect(key).toHaveAccessibleDescription("Enter the API key.");
+		expect(rpc.params("providers.accounts.save")).toEqual([]);
 		await form.getByRole("textbox", { name: "Account name", exact: true }).fill("Team");
-		await form.getByLabel("API key", { exact: true }).fill("sk-team-3333");
+		await key.fill("sk-team-3333");
 		await save.click();
 		await expect
 			.poll(() => rpc.params("providers.accounts.save"))

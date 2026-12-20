@@ -81,6 +81,38 @@ test.describe("Authentication settings", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("each password that is wrong says so, the one the server refuses too", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockSecurity(page);
+		const sent = [];
+		await page.route("**/api/auth/password/change", (route) => {
+			sent.push(route.request().postDataJSON());
+			return route.fulfill({ status: 403, json: { error: "current password is incorrect" } });
+		});
+		await navigateAndWait(page, "/settings/security");
+		const current = page.getByLabel("Current password", { exact: true });
+		const chosen = page.getByLabel("New password", { exact: true });
+		const again = page.getByLabel("Confirm the new password", { exact: true });
+		const change = page.getByRole("button", { name: "Change the password", exact: true });
+
+		await chosen.fill("short");
+		await change.click();
+		await expect(current).toBeFocused();
+		await expect(current).toHaveAccessibleDescription("Enter the current password.");
+		await expect(chosen).toHaveAccessibleDescription("The new password must have at least 12 characters.");
+		await expect(again).toHaveAccessibleDescription("The two passwords are different.");
+		expect(sent).toEqual([]);
+
+		await current.fill("not the one");
+		await chosen.fill("a longer password");
+		await again.fill("a longer password");
+		await change.click();
+		await expect(current).toBeFocused();
+		await expect(current).toHaveAccessibleDescription("The current password is wrong.");
+		expect(sent).toHaveLength(1);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a key names its permissions, and a refused revocation says why, in French", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));

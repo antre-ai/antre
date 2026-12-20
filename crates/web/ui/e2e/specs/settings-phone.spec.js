@@ -127,7 +127,11 @@ test.describe("Settings > Phone", () => {
 		const dialog = page.getByRole("dialog", { name: "Configure Telnyx" });
 		await dialog.getByLabel("API key", { exact: true }).fill("KEY_test");
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();
-		await expect(dialog.getByLabel("Connection ID", { exact: true })).toHaveAttribute("aria-invalid", "true");
+		const connection = dialog.getByLabel("Connection ID", { exact: true });
+		await expect(connection).toBeFocused();
+		await expect(connection).toHaveAccessibleDescription(
+			"Enter “Connection ID”: the two credentials are saved together.",
+		);
 		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 
 		const twilioRow = page.getByRole("listitem").filter({ has: page.getByText("Twilio", { exact: true }) });

@@ -155,7 +155,7 @@ export default {
 		authPassword: "Mot de passe",
 		authAccessToken: "Jeton d’accès",
 		ownAccount: "Laisser Antre gérer ce compte Matrix",
-		userIdRequired: "ID utilisateur Matrix (obligatoire)",
+		userId: "ID utilisateur Matrix",
 		userIdOptional: "ID utilisateur Matrix (facultatif)",
 		passwordHelp:
 			"Le mot de passe du compte Matrix du bot. Les discussions Matrix chiffrées exigent ce mode, car Antre doit créer et conserver ses propres clés d’appareil Matrix.",

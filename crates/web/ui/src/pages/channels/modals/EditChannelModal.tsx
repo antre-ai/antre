@@ -450,10 +450,9 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 					{!isOidc && (
 						<>
 							<DraftField
-								label={t(
-									matrixAuthMode === "password" ? "channels:matrix.userIdRequired" : "channels:matrix.userIdOptional",
-								)}
+								label={t(matrixAuthMode === "password" ? "channels:matrix.userId" : "channels:matrix.userIdOptional")}
 								data-field="userId"
+								required={matrixAuthMode === "password"}
 								draft={editMatrixUserId}
 							/>
 							<SecretField

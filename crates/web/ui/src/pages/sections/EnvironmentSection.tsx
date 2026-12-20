@@ -293,36 +293,39 @@ export function EnvironmentSection(): VNode {
 					{renderList()}
 
 					<Section title={t("settings:environment.addVariable")}>
-						<form className="flex flex-wrap items-start gap-4" onSubmit={onAdd}>
-							<TextField
-								label={t("settings:environment.nameLabel")}
-								className="flex-1 basis-48"
-								mono
-								name="env_key"
-								autoComplete="off"
-								autoCorrect="off"
-								autoCapitalize="off"
-								spellcheck={false}
-								value={newKey}
-								onInput={setNewKey}
-								{...errors.field("key")}
-								placeholder={t("settings:environment.namePlaceholder")}
-							/>
-							<TextField
-								type="password"
-								label={t("settings:environment.valueLabel")}
-								className="flex-1 basis-full md:basis-56"
-								name="env_value"
-								autoComplete="new-password"
-								autoCorrect="off"
-								value={newValue}
-								onInput={setNewValue}
-							/>
-							<Button type="submit" variant="primary" className="md:mt-6" busy={save.saving} disabled={!newKey.trim()}>
-								{save.saving ? t("common:actions.saving") : t("settings:environment.addVariable")}
-							</Button>
+						<form noValidate className="flex flex-col gap-4" onSubmit={onAdd}>
+							<div className="grid items-start gap-4 sm:grid-cols-2">
+								<TextField
+									label={t("settings:environment.nameLabel")}
+									mono
+									required
+									name="env_key"
+									autoComplete="off"
+									autoCorrect="off"
+									autoCapitalize="off"
+									spellcheck={false}
+									value={newKey}
+									onInput={setNewKey}
+									{...errors.field("key")}
+									placeholder={t("settings:environment.namePlaceholder")}
+								/>
+								<TextField
+									type="password"
+									label={t("settings:environment.valueLabel")}
+									name="env_value"
+									autoComplete="new-password"
+									autoCorrect="off"
+									value={newValue}
+									onInput={setNewValue}
+								/>
+							</div>
+							<Actions>
+								<Button type="submit" variant="primary" busy={save.saving}>
+									{save.saving ? t("common:actions.saving") : t("settings:environment.addVariable")}
+								</Button>
+								<FormMessage error={save.error} success={save.saved ? t("settings:environment.variableSaved") : null} />
+							</Actions>
 						</form>
-						<FormMessage error={save.error} success={save.saved ? t("settings:environment.variableSaved") : null} />
 					</Section>
 				</>
 			)}

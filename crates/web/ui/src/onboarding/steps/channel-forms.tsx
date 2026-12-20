@@ -105,6 +105,7 @@ export function ChannelFormFrame({ form, label, savingLabel, onSubmit, children 
 	const saving = form.saving.value;
 	return (
 		<form
+			noValidate
 			onSubmit={(event) => {
 				event.preventDefault();
 				onSubmit();
@@ -242,12 +243,14 @@ export function TelegramForm({ onConnected }: ChannelFormProps): VNode {
 			<DraftField
 				{...VERBATIM}
 				name="telegram_bot_username"
+				required
 				label={t("channels:add.botUsernameLabel")}
 				draft={accountId}
 				placeholder={t("channels:add.botUsernamePlaceholder")}
 			/>
 			<SecretField
 				name="telegram_bot_token"
+				required
 				label={t("channels:add.botTokenLabel")}
 				draft={token}
 				placeholder="123456:ABC-DEF..."
@@ -311,12 +314,14 @@ export function DiscordForm({ onConnected }: ChannelFormProps): VNode {
 			<DraftField
 				{...VERBATIM}
 				name="discord_account_id"
+				required
 				label={t("channels:form.accountId")}
 				draft={accountId}
 				placeholder={t("channels:discord.accountIdPlaceholder")}
 			/>
 			<SecretField
 				name="discord_bot_token"
+				required
 				label={t("channels:discord.botToken")}
 				draft={token}
 				placeholder={t("channels:discord.botTokenPlaceholder")}
@@ -391,12 +396,14 @@ export function NostrForm({ onConnected }: ChannelFormProps): VNode {
 			<DraftField
 				{...VERBATIM}
 				name="nostr_account_id"
+				required
 				label={t("channels:form.accountId")}
 				draft={accountId}
 				placeholder={t("channels:nostr.accountIdPlaceholder")}
 			/>
 			<SecretField
 				name="nostr_secret_key"
+				required
 				label={t("channels:nostr.secretKey")}
 				draft={secretKey}
 				placeholder={t("channels:nostr.secretKeyPlaceholder")}
@@ -467,6 +474,7 @@ export function SignalForm({ onConnected }: ChannelFormProps): VNode {
 			<DraftField
 				{...VERBATIM}
 				name="signal_account"
+				required
 				label={t("channels:signal.account")}
 				draft={account}
 				placeholder="+15551234567"
@@ -475,6 +483,7 @@ export function SignalForm({ onConnected }: ChannelFormProps): VNode {
 				type="url"
 				mono
 				name="signal_http_url"
+				required
 				label={t("channels:signal.daemonUrl")}
 				draft={httpUrl}
 				placeholder="http://127.0.0.1:8080"

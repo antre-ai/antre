@@ -203,6 +203,7 @@ export function AddMatrixModal(): VNode {
 			<DraftField
 				label={t("channels:matrix.homeserverLabel")}
 				data-field="homeserver"
+				required
 				mono
 				autoComplete="off"
 				autoCapitalize="none"
@@ -231,8 +232,9 @@ export function AddMatrixModal(): VNode {
 			{authMode !== "oidc" && (
 				<>
 					<DraftField
-						label={t(authMode === "password" ? "channels:matrix.userIdRequired" : "channels:matrix.userIdOptional")}
+						label={t(authMode === "password" ? "channels:matrix.userId" : "channels:matrix.userIdOptional")}
 						data-field="userId"
+						required={authMode === "password"}
 						placeholder="@bot:example.com"
 						draft={userIdDraft}
 					/>
@@ -249,6 +251,7 @@ export function AddMatrixModal(): VNode {
 							</>
 						}
 						data-field="credential"
+						required
 						placeholder={matrixCredentialPlaceholder(authMode)}
 						draft={credentialDraft}
 					/>

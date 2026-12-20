@@ -144,7 +144,7 @@ export default {
 		authPassword: "密碼",
 		authAccessToken: "存取權杖",
 		ownAccount: "讓 Antre 管理此 Matrix 帳號",
-		userIdRequired: "Matrix 使用者 ID（必填）",
+		userId: "Matrix 使用者 ID",
 		userIdOptional: "Matrix 使用者 ID（選填）",
 		passwordHelp:
 			"機器人的 Matrix 帳號的密碼。加密的 Matrix 聊天需要此模式，因為 Antre 必須建立並保存自己的 Matrix 裝置金鑰。",
