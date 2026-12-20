@@ -9,7 +9,7 @@ import { List, ListRow } from "../../../../components/ui/List";
 import { Notice } from "../../../../components/ui/Notice";
 import { PathText } from "../../../../components/ui/PathText";
 import { useTranslation } from "../../../../i18n";
-import { reasonOf } from "../../../../refusal";
+import { withReason } from "../../../../refusal";
 import { sessionStore } from "../../../../stores/session-store";
 import { showToast } from "../../../../ui";
 import { archiveSession, type GitStep, type PrComment, type PrWatch, type PullRequest, setAutofix } from "./api";
@@ -30,8 +30,8 @@ export function AutofixToggle({ sessionKey, watch }: WatchProps) {
 		setBusy(true);
 		try {
 			await setAutofix(sessionKey, enabled);
-		} catch (reason) {
-			showToast(reasonOf(reason), "error");
+		} catch (cause) {
+			showToast(withReason(t("autofixFailed"), cause), "error");
 		} finally {
 			setBusy(false);
 		}
@@ -110,8 +110,8 @@ export function WrapUp({ sessionKey, pull, step }: WrapUpProps) {
 		setBusy(true);
 		try {
 			await archiveSession(sessionKey);
-		} catch (reason) {
-			showToast(reasonOf(reason), "error");
+		} catch (cause) {
+			showToast(withReason(t("sessions:menu.archiveFailed"), cause), "error");
 		} finally {
 			setBusy(false);
 		}

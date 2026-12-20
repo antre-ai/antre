@@ -6,7 +6,7 @@ import { RetryNotice } from "../../../../components/ui/Failures";
 import { focusNext } from "../../../../components/ui/kept-focus";
 import { EmptyState, Loading } from "../../../../components/ui/States";
 import { useTranslation } from "../../../../i18n";
-import { reasonOf } from "../../../../refusal";
+import { withReason } from "../../../../refusal";
 import { showToast } from "../../../../ui";
 import { DiffHunk } from "../DiffHunk";
 import { applyHunk, type GitDiff, gitDiff } from "./api";
@@ -35,8 +35,8 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 			.then((result) => {
 				if (!cancelled) setDiff(result);
 			})
-			.catch((reason: Error) => {
-				if (!cancelled) setError(reasonOf(reason));
+			.catch((cause: unknown) => {
+				if (!cancelled) setError(withReason(t("diffFailed"), cause));
 			});
 		return () => {
 			cancelled = true;
@@ -60,8 +60,8 @@ export function GitDiffView({ sessionKey, path, staged, version }: GitDiffViewPr
 		focusNext(hunkAt(index), hunkAt(index - 1), ".git-view .side-file");
 		try {
 			await applyHunk(sessionKey, path, index, header, staged ? "unstage" : "stage");
-		} catch (reason) {
-			showToast(reasonOf(reason), "error");
+		} catch (cause) {
+			showToast(withReason(t(staged ? "unstageFailed" : "stageFailed"), cause), "error");
 		} finally {
 			setBusy(null);
 		}

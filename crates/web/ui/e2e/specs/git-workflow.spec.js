@@ -104,9 +104,36 @@ test.describe("Session git workflow", () => {
 		});
 		await dock(page).getByRole("textbox", { name: "Commit message", exact: true }).fill("feat: total");
 		await dock(page).getByRole("button", { name: "Commit", exact: true }).click();
-		await expect(page.getByRole("alert").filter({ hasText: "pre-commit hook" })).toContainText(
-			"src/app.ts: 'total' is not defined",
-		);
+		const refusal = page.getByRole("alert").filter({ hasText: "pre-commit hook" });
+		await expect(refusal).toContainText("Could not commit the staged changes: husky - pre-commit hook");
+		await expect(refusal).toContainText("src/app.ts: 'total' is not defined");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("each refusal of the Git view says what failed, and why", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const refused = { __error: { code: "INTERNAL", message: "index.lock exists" } };
+		const files = [{ path: "long.txt", staged: null, unstaged: "modified", untracked: false, conflicted: false }];
+		await openMockedGit(page, {
+			"git.status": { repo: { ...REPO, files, ahead: 1 } },
+			"git.stage": refused,
+			"git.diff": refused,
+			"git.rebase": refused,
+			"git.push": refused,
+		});
+		const git = page.getByTestId("git-view");
+		const press = (name) => git.getByRole("button", { name, exact: true }).click();
+		const says = (sentence) =>
+			expect(page.getByRole("alert").filter({ hasText: `${sentence}: index.lock exists` })).toBeVisible();
+
+		await press("Stage long.txt");
+		await says("Could not stage the changes");
+		await press("Modified long.txt");
+		await says("Could not show the changes to this file");
+		await press("Rebase on main");
+		await says("Could not rebase on main");
+		await press("Push");
+		await says("Could not push antre/e2e");
 		expect(pageErrors).toEqual([]);
 	});
 

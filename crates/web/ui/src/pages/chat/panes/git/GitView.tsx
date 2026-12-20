@@ -18,8 +18,9 @@ import { EmptyState, Loading } from "../../../../components/ui/States";
 import { TextAreaField } from "../../../../components/ui/Textarea";
 import { tipAttributes } from "../../../../components/ui/Tooltip";
 import { confirmAction } from "../../../../confirm";
+import { formatList } from "../../../../format";
 import { useTranslation } from "../../../../i18n";
-import { reasonOf } from "../../../../refusal";
+import { withReason } from "../../../../refusal";
 import { showToast } from "../../../../ui";
 import { ChangeMark } from "../ChangeMark";
 import { FileRow } from "../FileRow";
@@ -78,7 +79,9 @@ function FileList({ sessionKey, files, staged, selected, onSelect }: FileListPro
 	};
 	const move = (paths: string[], file?: GitFile) => {
 		focusNextFile("move", file);
-		void stagePaths(sessionKey, paths, staged).catch((reason: Error) => showToast(reasonOf(reason), "error"));
+		void stagePaths(sessionKey, paths, staged).catch((cause: unknown) =>
+			showToast(withReason(t(staged ? "unstageFailed" : "stageFailed"), cause), "error"),
+		);
 	};
 	const discard = async (file: GitFile) => {
 		const yes = await confirmAction({
@@ -92,8 +95,8 @@ function FileList({ sessionKey, files, staged, selected, onSelect }: FileListPro
 			focusNextFile("discard", file);
 			await discardPaths(sessionKey, [file.path]);
 			showToast(t(file.untracked ? "deleted" : "discarded", { path: file.path }), "success");
-		} catch (reason) {
-			showToast(reasonOf(reason), "error");
+		} catch (cause) {
+			showToast(withReason(t(file.untracked ? "deleteFailed" : "discardFailed", { path: file.path }), cause), "error");
 		}
 	};
 	return (
@@ -180,8 +183,8 @@ function CommitBox({ sessionKey, repo, step }: StepProps) {
 			draft.withdraw();
 			// The form goes away with the last file: the push comes next.
 			focusNext(".git-view [data-push]");
-		} catch (reason) {
-			showToast(reasonOf(reason), "error");
+		} catch (cause) {
+			showToast(withReason(t("commitFailed"), cause), "error");
 		} finally {
 			setCommitting(false);
 		}
@@ -249,12 +252,18 @@ function BranchBar({ sessionKey, repo, step }: StepProps) {
 	const [busy, setBusy] = useState<"push" | "rebase" | "remove" | null>(null);
 	const force = needsForce(repo);
 
+	const failed = {
+		push: t("pushFailed", { branch: repo.branch }),
+		rebase: t("rebaseFailed", { base: repo.base }),
+		remove: t("worktreeFailed"),
+	};
+
 	const run = async (name: "push" | "rebase" | "remove", action: () => Promise<void>) => {
 		setBusy(name);
 		try {
 			await action();
-		} catch (reason) {
-			showToast(reasonOf(reason), "error");
+		} catch (cause) {
+			showToast(withReason(failed[name], cause), "error");
 		} finally {
 			setBusy(null);
 		}
@@ -279,7 +288,7 @@ function BranchBar({ sessionKey, repo, step }: StepProps) {
 		run("rebase", async () => {
 			const outcome = await rebase(sessionKey);
 			if (outcome.kind === "rebased") showToast(t("rebased", { onto: outcome.onto }), "success");
-			else showToast(t("rebaseConflicts", { onto: outcome.onto, files: outcome.files.join(", ") }), "error");
+			else showToast(t("rebaseConflicts", { onto: outcome.onto, files: formatList(outcome.files) }), "error");
 		});
 
 	const doRemove = (deleteBranch: boolean) =>
@@ -369,6 +378,7 @@ function BranchBar({ sessionKey, repo, step }: StepProps) {
 
 /** The repository of the session, read again when the view comes on screen. */
 export function useRepository(sessionKey: string, visible: boolean) {
+	const { t } = useTranslation("git");
 	const repo = gitRepos.value[sessionKey];
 	const [error, setError] = useState<string | null>(null);
 
@@ -377,8 +387,8 @@ export function useRepository(sessionKey: string, visible: boolean) {
 			const read = await refreshStatus(sessionKey);
 			setError(null);
 			if (withPull && read?.branch) await refreshPull(sessionKey).catch(() => undefined);
-		} catch (reason) {
-			setError(reasonOf(reason));
+		} catch (cause) {
+			setError(withReason(t("loadFailed"), cause));
 		}
 	};
 

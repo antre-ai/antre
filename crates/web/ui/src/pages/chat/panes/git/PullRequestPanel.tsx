@@ -14,7 +14,7 @@ import { Notice } from "../../../../components/ui/Notice";
 import { Loading } from "../../../../components/ui/States";
 import { TextAreaField } from "../../../../components/ui/Textarea";
 import { useTranslation } from "../../../../i18n";
-import { reasonOf } from "../../../../refusal";
+import { withReason } from "../../../../refusal";
 import { showToast } from "../../../../ui";
 import { useAgentDraft } from "./agent-draft";
 import { createPull, type GitRepo, type GitStep, gitPullErrors, gitPulls, refreshPull } from "./api";
@@ -77,9 +77,8 @@ export function PullRequestPanel({ sessionKey, repo, step }: PullRequestPanelPro
 			setTitle("");
 			setBody("");
 			draft.withdraw();
-			await refreshPull(sessionKey);
-		} catch (reason) {
-			showToast(reasonOf(reason), "error");
+		} catch (cause) {
+			showToast(withReason(t("createPrFailed"), cause), "error");
 		} finally {
 			setCreating(false);
 		}

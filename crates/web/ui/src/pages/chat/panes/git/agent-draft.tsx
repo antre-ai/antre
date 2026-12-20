@@ -3,7 +3,7 @@ import { useRef, useState } from "preact/hooks";
 import { Button } from "../../../../components/ui/Button";
 import { Notice } from "../../../../components/ui/Notice";
 import { useTranslation } from "../../../../i18n";
-import { reasonOf } from "../../../../refusal";
+import { withReason } from "../../../../refusal";
 import { showToast } from "../../../../ui";
 import { type Draft, draftText } from "./api";
 
@@ -41,8 +41,8 @@ export function useAgentDraft({ sessionKey, kind, written, onUse }: AgentDraftOp
 			const draft = await draftText(sessionKey, kind);
 			if (current.current === before) onUse(draft);
 			else setOffered(draft);
-		} catch (reason) {
-			showToast(reasonOf(reason), "error");
+		} catch (cause) {
+			showToast(withReason(t("draftFailed"), cause), "error");
 		} finally {
 			setBusy(false);
 		}
