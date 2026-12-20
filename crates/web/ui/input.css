@@ -1,6 +1,7 @@
 @layer properties, theme, base, utilities, components;
 
 @import "tailwindcss" source("../src/assets/");
+@import "./src/theme/fonts.css";
 @import "./src/theme/tokens.css";
 @import "./src/theme/tailwind.css";
 @import "./src/theme/icons.css";

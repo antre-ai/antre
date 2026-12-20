@@ -134,3 +134,7 @@ Antre applies defense in depth:
 ## License
 
 MIT — Free for personal and commercial use.
+
+The interface ships the fonts Geologica, Atkinson Hyperlegible Next and
+Atkinson Hyperlegible Mono, under the SIL Open Font License 1.1. Their licences
+are in [`crates/web/src/assets/fonts/`](https://github.com/antre-ai/antre/tree/main/crates/web/src/assets/fonts).

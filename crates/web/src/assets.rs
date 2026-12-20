@@ -449,6 +449,31 @@ mod tests {
     }
 
     #[test]
+    fn pages_preload_fonts_that_are_shipped_with_their_licence() {
+        for page in [
+            include_str!("templates/index.html"),
+            include_str!("templates/login.html"),
+            include_str!("templates/onboarding.html"),
+            include_str!("templates/share.html"),
+        ] {
+            let fonts: Vec<&str> = page
+                .lines()
+                .filter(|line| line.contains(r#"as="font""#))
+                .filter_map(|line| line.split("{{ asset_prefix }}").nth(1)?.split('"').next())
+                .collect();
+            assert_eq!(fonts.len(), 3);
+            for font in fonts {
+                assert!(super::read_asset_bytes(font).is_some(), "{font} is missing");
+                let licence = font.replace("-latin.woff2", "-OFL.txt");
+                assert!(
+                    super::read_asset_bytes(&licence).is_some(),
+                    "{licence} is missing"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn prefers_embedded_assets_when_external_share_dir_is_stale() {
         let share_dir = TempDir::new().unwrap_or_else(|e| panic!("tempdir failed: {e}"));
         let web_dir = share_dir.path().join("web");

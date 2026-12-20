@@ -57,6 +57,21 @@ npm run gallery        # http://127.0.0.1:4180
 In Tailwind they are `bg-raised`, `text-ink-muted`, `border-line`,
 `rounded-corner-l`, `font-display`. Use those, not `bg-[var(--raised)]`.
 
+**Fonts.** Geologica for titles and labels, Atkinson Hyperlegible Next for text
+and Atkinson Hyperlegible Mono for code. Antre serves them from
+`crates/web/src/assets/fonts/`, declared in `src/theme/fonts.css`: nothing is
+asked to another server.
+
+- The files hold the Latin letters of English and French only. Any other script,
+  Chinese included, uses the fonts of the system.
+- They hold the weights 500 to 700 for Geologica and 400 to 700 for the others,
+  without italics: the browser slants the upright letters.
+- The pages preload them, and `font-display: optional` keeps the text from moving:
+  on a slow first visit, the page stays in the system font until the next one.
+- Geologica and the Mono come from Google Fonts. All three are under the SIL Open
+  Font License, whose text is next to each file and has to stay there.
+- The terminals keep their own font.
+
 **Spacing.** 8 px between controls of a group, 12 px inside a row or a card's
 parts, 16 px between two fields and around a card's content, 24 px between
 cards, 32 px or more between sections. The components have no outer margin: the

@@ -497,7 +497,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			await expect.poll(async () => (await title(page).boundingBox()).width).toBeGreaterThan(200);
 			for (const [width, least] of [
 				[1440, 220],
-				[1100, 210],
+				[1100, 200],
 				[390, 200],
 			]) {
 				await page.setViewportSize({ width, height: 844 });

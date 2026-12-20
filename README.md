@@ -267,3 +267,7 @@ See [Cloud Deploy docs](https://antre-ai.github.io/docs/cloud-deploy.html) for d
 ## License
 
 MIT
+
+The interface ships the fonts Geologica, Atkinson Hyperlegible Next and
+Atkinson Hyperlegible Mono, under the SIL Open Font License 1.1. Their licences
+are in [`crates/web/src/assets/fonts/`](crates/web/src/assets/fonts/).

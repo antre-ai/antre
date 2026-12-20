@@ -10,6 +10,9 @@
 <link rel="icon" type="image/svg+xml" href="{{ asset_prefix }}icons/icon.svg">
 <meta name="build-ts" content="{{ build_ts }}">
 <script nonce="{{ nonce }}">window.__ANTRE__={{ gon_json|safe }};</script>
+<link rel="preload" href="{{ asset_prefix }}fonts/geologica-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ asset_prefix }}fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ asset_prefix }}fonts/atkinson-hyperlegible-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ asset_prefix }}style.css">
 </head>
 <body>

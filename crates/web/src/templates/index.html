@@ -40,6 +40,9 @@
 <script nonce="{{ nonce }}">window.__ANTRE__={{ gon_json|safe }};</script>
 <link rel="stylesheet" href="{{ asset_prefix }}css/vendor/xterm.css">
 <link rel="stylesheet" href="{{ asset_prefix }}css/uplot.css">
+<link rel="preload" href="{{ asset_prefix }}fonts/geologica-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ asset_prefix }}fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ asset_prefix }}fonts/atkinson-hyperlegible-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ asset_prefix }}style.css">
 <link rel="modulepreload" href="{{ asset_prefix }}dist/main.js">
 <!-- E2E compat: tests derive asset prefix from this script tag -->

@@ -44,4 +44,5 @@ fn main() {
     println!("cargo:rerun-if-changed=src/assets/css/style.css");
     println!("cargo:rerun-if-changed=src/assets/dist/main.js");
     println!("cargo:rerun-if-changed=src/assets/sw.js");
+    println!("cargo:rerun-if-changed=src/assets/fonts");
 }
