@@ -17,7 +17,10 @@ export function num(value: unknown): number | null {
 	return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export function arg(item: ToolItem, ...keys: string[]): string {
+/** What was asked of a tool: a call of the transcript, or the one that runs in a row of the session list. */
+export type ToolCall = Pick<ToolItem, "name" | "args">;
+
+export function arg(item: Pick<ToolItem, "args">, ...keys: string[]): string {
 	for (const key of keys) {
 		const value = str(item.args[key]).trim();
 		if (value) return value;

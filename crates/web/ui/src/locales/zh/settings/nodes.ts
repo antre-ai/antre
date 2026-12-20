@@ -2,7 +2,7 @@
 
 export default {
 	local: "本机",
-	loadStatusFailed: "无法获知命令在哪里运行。",
+	loadStatusFailed: "无法获知命令在哪里运行",
 	testRouteFailed: "无法测试 SSH 目标。",
 	routeReachable: "SSH 目标可以连接",
 	routeCheckFailed: "无法连接 SSH 目标",
@@ -83,7 +83,7 @@ export default {
 	reject: "拒绝",
 	refresh: "刷新",
 	intro: "智能体可以在其上运行命令的其他机器。每个智能体会从可用的机器中选择。",
-	listFailed: "无法加载此列表。",
+	listFailed: "无法加载此列表",
 	cores_one: "{{count}} 核",
 	cores_other: "{{count}} 核",
 	ram: "{{size}} 内存",

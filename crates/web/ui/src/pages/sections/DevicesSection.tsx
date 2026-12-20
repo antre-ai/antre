@@ -4,9 +4,8 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
-import { RowFailure } from "../../components/ui/Failures";
+import { RetryNotice, RowFailure } from "../../components/ui/Failures";
 import { List, ListRow } from "../../components/ui/List";
-import { Notice } from "../../components/ui/Notice";
 import { Page, Section } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
@@ -28,6 +27,7 @@ export function DevicesSection(): VNode {
 	const { t } = useTranslation("settings");
 	const [devices, setDevices] = useState<DeviceSession[] | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [retrying, setRetrying] = useState(false);
 	/** Kept apart from `error`, which the next reading of the list clears. */
 	const [refused, setRefused] = useState<{ id: string; reason: string } | null>(null);
 
@@ -39,6 +39,12 @@ export function DevicesSection(): VNode {
 				setError(null);
 			})
 			.catch((failure: unknown) => setError(reasonOf(failure)));
+	}
+
+	async function retry(): Promise<void> {
+		setRetrying(true);
+		await load();
+		setRetrying(false);
 	}
 
 	// An approved device signs in a moment after the approval, when it next
@@ -117,7 +123,11 @@ export function DevicesSection(): VNode {
 						))}
 					</List>
 				) : null}
-				{error ? <Notice tone="error">{error}</Notice> : null}
+				{error ? (
+					<RetryNotice title={t("devices.loadFailed")} retrying={retrying} onRetry={() => void retry()}>
+						{error}
+					</RetryNotice>
+				) : null}
 			</Section>
 		</Page>
 	);

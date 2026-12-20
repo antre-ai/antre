@@ -10,6 +10,7 @@ import { Button } from "../components/ui/Button";
 import { Actions, PageHeader } from "../components/ui/Card";
 import { Checkbox } from "../components/ui/Checkbox";
 import { Disclosure } from "../components/ui/Disclosure";
+import { RetryNotice } from "../components/ui/Failures";
 import { useUniqueId } from "../components/ui/hooks";
 import { IconButton } from "../components/ui/IconButton";
 import { TextField } from "../components/ui/Input";
@@ -27,7 +28,7 @@ import { fetchProjects } from "../projects";
 import { reasonOf } from "../refusal";
 import { registerMovedPage } from "../router";
 import { routes } from "../routes";
-import { projects as projectsSig } from "../stores/project-store";
+import { listFailure, projects as projectsSig } from "../stores/project-store";
 import type { ProjectInfo, RpcResponse } from "../types";
 import { showToast } from "../ui";
 
@@ -400,6 +401,22 @@ async function onDetect(): Promise<void> {
 	fetchProjects();
 }
 
+function NotListed({ reason }: { reason: string }): VNode {
+	const [retrying, setRetrying] = useState(false);
+
+	async function retry(): Promise<void> {
+		setRetrying(true);
+		await fetchProjects();
+		setRetrying(false);
+	}
+
+	return (
+		<RetryNotice title={t("projects:loadFailed")} retrying={retrying} onRetry={() => void retry()}>
+			{reason}
+		</RetryNotice>
+	);
+}
+
 function ProjectsPageComponent(): VNode {
 	useEffect(() => {
 		fetchProjects();
@@ -422,16 +439,17 @@ function ProjectsPageComponent(): VNode {
 				}
 			/>
 			<AddProjectForm />
-			{list.length === 0 ? (
-				<EmptyState icon="folder" title={t("projects:empty")}>
-					{t("projects:emptyHint")}
-				</EmptyState>
-			) : (
+			{listFailure.value ? <NotListed reason={listFailure.value} /> : null}
+			{list.length > 0 ? (
 				<List label={t("settings:nav.items.projects")}>
 					{list.map((project) => (
 						<ProjectRow key={project.id} project={project} />
 					))}
 				</List>
+			) : listFailure.value ? null : (
+				<EmptyState icon="folder" title={t("projects:empty")}>
+					{t("projects:emptyHint")}
+				</EmptyState>
 			)}
 			<Disclosure label={t("projects:about")} className="max-w-160 text-sm text-ink-muted">
 				<p>{t("projects:context")}</p>

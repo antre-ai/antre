@@ -28,7 +28,7 @@ import {
 	fetchBundledCategories,
 	invalidSkills,
 	isOff,
-	loadFailed,
+	loadFailure,
 	loading,
 	repos,
 	skills,
@@ -98,8 +98,10 @@ function SkillsPageComponent(): VNode {
 
 	const tab = activeTab.value;
 	// Skills and repositories come in one answer.
-	const notLoaded = loadFailed.value ? (
-		<RetryNotice title={t("skills:loadFailed")} retrying={loading.value} onRetry={fetchAll} />
+	const notLoaded = loadFailure.value ? (
+		<RetryNotice title={t("skills:loadFailed")} retrying={loading.value} onRetry={fetchAll}>
+			{loadFailure.value}
+		</RetryNotice>
 	) : null;
 	return (
 		<Page scrolls>

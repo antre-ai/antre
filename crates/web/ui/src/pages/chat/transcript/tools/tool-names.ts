@@ -1,12 +1,21 @@
 // ── What the tools of the app do, in words ──────────────────
 
-import type { ToolItem } from "../model";
-import { arg, isRecord, str } from "./shared";
+import { t } from "../../../../i18n";
+import { arg, isRecord, shortPath, str, type ToolCall } from "./shared";
 
-/** The key under `chat:tools.verb`, then the arguments that name what the call acts on, the first given one wins. */
+/**
+ * The key under `chat:tools.verb`, or a whole key, then the arguments that name what the call acts on: the first given
+ * one wins.
+ */
 type ToolWords = readonly [verb: string, ...target: string[]];
 
 const WORDS: Record<string, ToolWords> = {
+	Edit: ["edit"],
+	Glob: ["find"],
+	Grep: ["grep"],
+	MultiEdit: ["edit"],
+	Read: ["read"],
+	Write: ["write"],
 	ask_user: ["ask", "question"],
 	branch_session: ["sessionBranch", "label"],
 	calc: ["calc", "expression", "expr"],
@@ -18,7 +27,12 @@ const WORDS: Record<string, ToolWords> = {
 	codebase_status: ["codeStatus"],
 	create_skill: ["skillCreate", "name"],
 	delete_skill: ["skillDelete", "name"],
+	design_create: ["canvas:createdDesign", "title"],
+	design_open: ["canvas:openedDesign"],
+	design_screenshot: ["canvas:designScreenshot"],
+	exec: ["run", "command"],
 	exit_plan_mode: ["planSubmit"],
+	firecrawl_scrape: ["fetch", "url"],
 	generate_image: ["image", "prompt"],
 	get_user_location: ["location"],
 	git_push: ["gitPush"],
@@ -56,6 +70,7 @@ const WORDS: Record<string, ToolWords> = {
 	shell_output: ["taskOutput"],
 	shell_stop: ["taskStop"],
 	show_map: ["showMap", "label"],
+	spawn_agent: ["subAgent", "task"],
 	spawn_list: ["agentStatus"],
 	spawn_result: ["agentResult"],
 	spawn_status: ["agentStatus"],
@@ -69,6 +84,8 @@ const WORDS: Record<string, ToolWords> = {
 	update_channel_settings: ["channelSettings"],
 	update_plan: ["plan", "explanation"],
 	update_skill: ["skillUpdate", "name"],
+	web_fetch: ["fetch", "url"],
+	web_search: ["search", "query"],
 	wrap_up: ["wrapUp"],
 	write_skill_files: ["skillUpdate", "name"],
 };
@@ -169,6 +186,14 @@ const WORDS_BY_ACTION: Record<string, Record<string, ToolWords>> = {
 		delete: ["noteDelete", "key"],
 		clear: ["noteClear", "namespace"],
 	},
+	task_list: {
+		create: ["chat:tools.addedTask", "subject"],
+		update: ["chat:tools.updatedTask", "subject"],
+		claim: ["chat:tools.tasks"],
+		get: ["chat:tools.tasks"],
+		list: ["chat:tools.tasks"],
+		list_lists: ["chat:tools.tasks"],
+	},
 	teams_edit_message: { edit: ["teamsEdit", "text"], delete: ["teamsDelete"] },
 	teams_pin_message: { pin: ["teamsPin"], unpin: ["teamsUnpin"], list: ["teamsPinned"] },
 	voice_call: {
@@ -194,16 +219,37 @@ function own<T>(record: Record<string, T>, key: string): T | undefined {
 }
 
 /** The service and the thing it acts on: "lock.unlock lock.front_door". */
-function homeServiceTarget(item: ToolItem): string {
-	const service = [arg(item, "service_domain"), arg(item, "service")].filter(Boolean).join(".");
-	const data = isRecord(item.args.data) ? str(item.args.data.entity_id) : "";
-	return [service, arg(item, "entity_id") || data].filter(Boolean).join(" ");
+function homeServiceTarget(call: ToolCall): string {
+	const service = [arg(call, "service_domain"), arg(call, "service")].filter(Boolean).join(".");
+	const data = isRecord(call.args.data) ? str(call.args.data.entity_id) : "";
+	return [service, arg(call, "entity_id") || data].filter(Boolean).join(" ");
 }
 
+function fileTarget(call: ToolCall): string {
+	return shortPath(arg(call, "file_path", "path"));
+}
+
+/** What is searched, and where: "TODO in src". */
+export function patternTarget(call: ToolCall): string {
+	const pattern = arg(call, "pattern");
+	const where = arg(call, "path");
+	return where ? t("chat:tools.inPath", { pattern, path: shortPath(where) }) : pattern;
+}
+
+/** By verb, the targets that take more than one argument as it is. */
+const TARGETS: Record<string, (call: ToolCall) => string> = {
+	edit: fileTarget,
+	find: patternTarget,
+	grep: patternTarget,
+	homeService: homeServiceTarget,
+	read: fileTarget,
+	write: fileTarget,
+};
+
 /** The first of `paths` that is given; a dot goes inside an argument. */
-function firstArg(item: ToolItem, paths: string[]): string {
+function firstArg(call: ToolCall, paths: string[]): string {
 	for (const path of paths) {
-		const value = path.split(".").reduce<unknown>((at, key) => (isRecord(at) ? at[key] : undefined), item.args);
+		const value = path.split(".").reduce<unknown>((at, key) => (isRecord(at) ? at[key] : undefined), call.args);
 		if (typeof value === "number") return String(value);
 		if (str(value).trim()) return str(value).trim();
 	}
@@ -215,40 +261,11 @@ function firstArg(item: ToolItem, paths: string[]): string {
  * plugin or a server brings, and for an action without words here: its raw name
  * says more than a vague sentence.
  */
-export function knownTool(item: ToolItem): { verbKey: string; target: string } | null {
-	const actions = own(WORDS_BY_ACTION, item.name);
-	const words = actions ? own(actions, arg(item, "action", "operation")) : own(WORDS, item.name);
+export function knownTool(call: ToolCall): { verbKey: string; target: string } | null {
+	const actions = own(WORDS_BY_ACTION, call.name);
+	const words = actions ? own(actions, arg(call, "action", "operation")) : own(WORDS, call.name);
 	if (!words) return null;
 	const [verb, ...paths] = words;
-	const target = verb === "homeService" ? homeServiceTarget(item) : firstArg(item, paths);
-	return { verbKey: `chat:tools.verb.${verb}`, target: target.split("\n")[0] ?? "" };
-}
-
-/** The verbs of the calls that registry.tsx draws one by one. */
-const CARD_VERBS: Record<string, string> = {
-	exec: "run",
-	Read: "read",
-	Write: "write",
-	Edit: "edit",
-	MultiEdit: "edit",
-	Glob: "find",
-	Grep: "grep",
-	web_fetch: "fetch",
-	firecrawl_scrape: "fetch",
-	web_search: "search",
-	spawn_agent: "subAgent",
-};
-
-/**
- * The same for a call of which only the name and one argument are known, as in the list of sessions. A tool that does
- * several things has words when that argument is its action.
- */
-export function toolInShort(name: string, detail: string): { verbKey: string; target: string } | null {
-	const card = own(CARD_VERBS, name);
-	if (card) return { verbKey: `chat:tools.verb.${card}`, target: detail };
-	const action = own(own(WORDS_BY_ACTION, name) ?? {}, detail);
-	const words = action ?? own(WORDS, name);
-	if (!words) return null;
-	const [verb, ...paths] = words;
-	return { verbKey: `chat:tools.verb.${verb}`, target: action || paths.length === 0 ? "" : detail };
+	const target = own(TARGETS, verb)?.(call) ?? firstArg(call, paths);
+	return { verbKey: verb.includes(":") ? verb : `chat:tools.verb.${verb}`, target: target.split("\n")[0] ?? "" };
 }

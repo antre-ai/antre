@@ -20,7 +20,7 @@ import { Loading } from "../../components/ui/States";
 import { formatBytes, formatNumber, formatPercent } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { withReason } from "../../refusal";
+import { reasonOf, withReason } from "../../refusal";
 import { connected } from "../../signals";
 import type { RpcResponse } from "./_shared";
 import { CompactionSettings } from "./CompactionSettings";
@@ -116,6 +116,7 @@ export function MemorySection(): VNode {
 	const [config, setConfig] = useState<MemoryConfig | null>(null);
 	const [qmdStatus, setQmdStatus] = useState<QmdStatus | null>(null);
 	const [loading, setLoading] = useState(true);
+	const [loadFailure, setLoadFailure] = useState<string | null>(null);
 	const [settings, setSettings] = useState(DEFAULT_SETTINGS);
 	const save = useSaveState();
 	const change: ChangeSettings = (changes) => setSettings((current) => ({ ...current, ...changes }));
@@ -130,9 +131,10 @@ export function MemorySection(): VNode {
 					setConfig(loaded);
 					setSettings(settingsOf(loaded));
 				}
+				setLoadFailure(configRes?.ok ? null : reasonOf(configRes?.error));
 				if (qmdRes?.ok) setQmdStatus(qmdRes.payload as QmdStatus);
 			})
-			.catch(() => undefined)
+			.catch((cause: unknown) => setLoadFailure(reasonOf(cause)))
 			.finally(() => setLoading(false));
 	}
 
@@ -157,10 +159,15 @@ export function MemorySection(): VNode {
 	}
 
 	function renderBody(): VNode {
-		if (loading) return <Loading block />;
 		// Saving the defaults in place of settings that were not read would erase them.
 		if (!config) {
-			return <RetryNotice onRetry={load}>{t("settings:memory.loadFailed")}</RetryNotice>;
+			return loadFailure ? (
+				<RetryNotice title={t("settings:memory.loadFailed")} retrying={loading} onRetry={load}>
+					{loadFailure}
+				</RetryNotice>
+			) : (
+				<Loading block />
+			);
 		}
 		return (
 			<>

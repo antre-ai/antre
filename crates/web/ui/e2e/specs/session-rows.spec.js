@@ -46,6 +46,22 @@ test.describe("Sidebar session rows", () => {
 		}
 	});
 
+	test("a session of a channel says which service it comes from, whatever the service", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		for (const [type, name] of [
+			["telegram", "Telegram"],
+			["whatsapp", "WhatsApp"],
+			["telephony", "Phone"],
+		]) {
+			const key = `${type}:rows-bot:${Date.now()}`;
+			created.push(key);
+			await expectRpcOk(page, "sessions.resolve", { key });
+			const origin = sessionRow(page, key).getByRole("img", { name: new RegExp(`\\b${name} session\\b`) });
+			await expect(origin).toBeVisible();
+		}
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("replies nobody watched count as unread until the session is opened", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const key = await newSession(page, "unread");
@@ -96,10 +112,6 @@ test.describe("Sidebar session rows", () => {
 		await chatEvent(page, key, { state: "error" });
 		await expect(row.getByText("Failed", { exact: true })).toBeVisible();
 
-		// A failure without a reason says no more than that.
-		await chatEvent(page, key, { state: "error" });
-		await expect(row.getByText("Failed", { exact: true })).toBeVisible();
-
 		// The next turn runs a tool: the spinner and the tool replace the error.
 		await chatEvent(page, key, { state: "thinking" });
 		await chatEvent(page, key, {
@@ -110,6 +122,20 @@ test.describe("Sidebar session rows", () => {
 		await expect(row.getByRole("img", { name: "Replying", exact: true })).toBeVisible();
 		await expect(row.getByText("Failed: Rate limited by provider", { exact: true })).toHaveCount(0);
 		await expect(row.getByText("Run cargo test -p antre-sessions", { exact: true })).toBeVisible();
+
+		// The row names what the card of the call names: the server, not the program that starts it.
+		await chatEvent(page, key, {
+			state: "tool_call_start",
+			toolName: "mcp_add",
+			arguments: { name: "github", command: "npx", env: { TOKEN: "secret" } },
+		});
+		await expect(row.getByText("Add an MCP server github", { exact: true })).toBeVisible();
+		await chatEvent(page, key, {
+			state: "tool_call_start",
+			toolName: "home_assistant",
+			arguments: { operation: "turn_on", entity_id: "light.desk" },
+		});
+		await expect(row.getByText("Turn on light.desk", { exact: true })).toBeVisible();
 
 		await chatEvent(page, key, { state: "tool_call_end", toolName: "exec" });
 		await chatEvent(page, key, { state: "final", text: "All green" });

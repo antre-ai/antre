@@ -17,7 +17,7 @@ import { confirmAction } from "../../confirm";
 import { formatBytes, formatDateTime, formatNumber } from "../../format";
 import { t } from "../../i18n";
 import {
-	backendsFailed,
+	backendsFailure,
 	blockedWithoutRuntime,
 	buildBase,
 	buildImage,
@@ -128,7 +128,7 @@ function restartItem(): MenuItem {
 		return {
 			id: "restart",
 			label: t("images:restartDaemon"),
-			disabledReason: t(backendsFailed.value ? "images:backendsFailed" : "images:loadingBackends"),
+			disabledReason: t(backendsFailure.value ? "images:backendsFailed" : "images:loadingBackends"),
 			icon: "refresh",
 		};
 	}
@@ -230,7 +230,7 @@ function ListFailure({ text, busy, onRetry }: ListFailureProps): VNode {
 function refreshContainers(): void {
 	fetchContainers();
 	fetchDiskUsage();
-	if (backendsFailed.value) fetchAvailableBackends();
+	if (backendsFailure.value) fetchAvailableBackends();
 }
 
 function Containers(): VNode {

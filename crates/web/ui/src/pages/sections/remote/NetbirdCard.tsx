@@ -6,7 +6,7 @@ import { KeyValue, type KeyValueItem } from "../../../components/ui/KeyValue";
 import { Notice } from "../../../components/ui/Notice";
 import { Loading } from "../../../components/ui/States";
 import { t } from "../../../i18n";
-import { MissingCli, ModeField, RemoteError } from "./RemoteParts";
+import { MissingCli, ModeField, RemoteError, StatusError } from "./RemoteParts";
 import type { Mesh, NetbirdStatus } from "./remote-status";
 
 interface NetbirdCardProps {
@@ -29,12 +29,12 @@ function facts(status: NetbirdStatus): KeyValueItem[] {
 }
 
 export function NetbirdCard({ netbird }: NetbirdCardProps): VNode {
-	const { status, loading, mode, configuring, error } = netbird;
+	const { status, failure, loading, mode, configuring, error } = netbird;
 	const items = status ? facts(status) : [];
 	return (
 		<Card title="NetBird" meta={t("settings:remote.netbirdIntro")}>
-			{loading && !status ? <Loading /> : null}
-			<RemoteError error={error} />
+			{loading && !(status || failure) ? <Loading /> : null}
+			{error ? <RemoteError error={error} /> : <StatusError service="NetBird" reader={netbird} />}
 			{status?.installed === false ? (
 				<MissingCli
 					cli="netbird"

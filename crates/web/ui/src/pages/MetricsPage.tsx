@@ -30,6 +30,7 @@ import {
 	formatTime,
 } from "../format";
 import { t } from "../i18n";
+import { fetchOrThrow, reasonOf } from "../refusal";
 import { registerMovedPage } from "../router";
 import { routes, settingsPath } from "../routes";
 import { connected } from "../signals";
@@ -739,30 +740,28 @@ function insightsRanges(): { label: string; value: InsightsRange }[] {
 	];
 }
 
-async function fetchInsights(days: InsightsRange): Promise<InsightsData | null> {
-	try {
-		const response = await fetch(`/api/metrics/insights?days=${days}`);
-		return response.ok ? await response.json() : null;
-	} catch {
-		return null;
-	}
-}
-
 function InsightsTab(): VNode {
 	const [data, setData] = useState<InsightsData | null>(null);
 	const [insightsDays, setInsightsDays] = useState<InsightsRange>("30");
 	const [insightsLoading, setInsightsLoading] = useState(true);
-	const [failed, setFailed] = useState(false);
+	const [failure, setFailure] = useState<string | null>(null);
 	const lastRequest = useRef(0);
 
 	/** The answer for a long period can come after the one for a shorter period that was asked later. */
 	async function load(): Promise<void> {
 		const request = ++lastRequest.current;
 		setInsightsLoading(true);
-		const answer = await fetchInsights(insightsDays);
+		let answer: InsightsData | null = null;
+		let refusal: string | null = null;
+		try {
+			const response = await fetchOrThrow(`/api/metrics/insights?days=${insightsDays}`);
+			answer = await response.json();
+		} catch (cause) {
+			refusal = reasonOf(cause);
+		}
 		if (request !== lastRequest.current) return;
 		setData(answer);
-		setFailed(!answer);
+		setFailure(refusal);
 		setInsightsLoading(false);
 	}
 
@@ -781,10 +780,12 @@ function InsightsTab(): VNode {
 				options={insightsRanges()}
 			/>
 			<div className="flex flex-col gap-8">
-				{insightsLoading ? (
+				{failure ? (
+					<RetryNotice title={t("metrics:insights.loadFailed")} retrying={insightsLoading} onRetry={load}>
+						{failure}
+					</RetryNotice>
+				) : insightsLoading ? (
 					<Loading block label={t("metrics:insights.loading")} />
-				) : failed ? (
-					<RetryNotice title={t("metrics:insights.loadFailed")} onRetry={load} />
 				) : data && data.data_points > 0 ? (
 					<Insights data={data} />
 				) : (

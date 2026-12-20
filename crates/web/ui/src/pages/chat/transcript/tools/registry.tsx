@@ -17,7 +17,7 @@ import { collapseContext, type DiffLine, diffLines, diffStats } from "./diff";
 import { arg, countLabel, isRecord, type JsonRecord, num, resultRecord, shortPath, str, truncateText } from "./shared";
 import { InputBox, JsonBlock, OutputBlock, Section, ToolText } from "./ToolText";
 import { TaskChecklist, tasksFromToolItem } from "./tasks";
-import { knownTool } from "./tool-names";
+import { knownTool, patternTarget } from "./tool-names";
 
 export interface ToolView {
 	verb: string;
@@ -165,12 +165,9 @@ function stringList(value: unknown): string[] {
 const renderGlob: Renderer = (item) => {
 	const res = resultRecord(item);
 	const paths = stringList(res?.paths);
-	const where = arg(item, "path");
 	return {
 		verb: t("chat:tools.verb.find"),
-		target: where
-			? t("chat:tools.inPath", { pattern: arg(item, "pattern"), path: shortPath(where) })
-			: arg(item, "pattern"),
+		target: patternTarget(item),
 		badge: res ? `${countLabel(paths.length, "file")}${res.truncated ? "+" : ""}` : undefined,
 		body: <OutputBlock text={paths.join("\n")} />,
 	};
@@ -193,12 +190,9 @@ function grepLines(res: JsonRecord | null): { lines: string[]; count: number; un
 const renderGrep: Renderer = (item) => {
 	const res = resultRecord(item);
 	const { lines, count, unit } = grepLines(res);
-	const where = arg(item, "path");
 	return {
 		verb: t("chat:tools.verb.grep"),
-		target: where
-			? t("chat:tools.inPath", { pattern: arg(item, "pattern"), path: shortPath(where) })
-			: arg(item, "pattern"),
+		target: patternTarget(item),
 		badge: res ? `${countLabel(count, unit)}${res.truncated ? "+" : ""}` : undefined,
 		body: <OutputBlock text={lines.join("\n")} />,
 	};

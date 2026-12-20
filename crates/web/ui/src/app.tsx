@@ -179,7 +179,7 @@ try {
 	// Non-fatal — branch indicator is cosmetic.
 }
 gon.onChange("git_branch", showBranchBanner as (v: unknown) => void);
-initUpdateBanner();
+void i18nReady.then(initUpdateBanner);
 startModUi();
 onEvent("delivery", (payload: unknown) => {
 	_deliveryEvents.handleDeliveryEvent(payload as DeliveryPayload);

@@ -52,6 +52,7 @@ export function GraphqlSection(): VNode {
 	const [saving, setSaving] = useState(false);
 	const [warning, setWarning] = useState<string | null>(null);
 	const [err, setErr] = useState<string | null>(null);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const origin = window.location.origin;
 	const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 	const httpEndpoint = `${origin}/graphql`;
@@ -68,14 +69,15 @@ export function GraphqlSection(): VNode {
 				if (res?.ok) {
 					setEnabled((res.payload as { enabled?: boolean })?.enabled !== false);
 					setErr(null);
+					setLoadError(null);
 				} else {
-					setErr(withReason(t("common:errors.graphqlLoadFailed"), res?.error));
+					setLoadError(reasonOf(res?.error));
 				}
 				setLoadingConfig(false);
 				rerender();
 			})
 			.catch((error: Error) => {
-				setErr(withReason(t("common:errors.graphqlLoadFailed"), error));
+				setLoadError(reasonOf(error));
 				setLoadingConfig(false);
 				rerender();
 			});
@@ -124,6 +126,16 @@ export function GraphqlSection(): VNode {
 	}
 
 	const title = t("settings:nav.items.graphql");
+	// Before anything else: a switch that shows "off" for a state that nobody knows would be wrong.
+	if (connected.value && loadError) {
+		return (
+			<Page scrolls title={title} width="full">
+				<RetryNotice title={t("common:errors.graphqlLoadFailed")} retrying={loadingConfig} onRetry={loadGraphqlConfig}>
+					{loadError}
+				</RetryNotice>
+			</Page>
+		);
+	}
 	if (!connected.value || loadingConfig) {
 		return (
 			<Page scrolls title={title} width="full">

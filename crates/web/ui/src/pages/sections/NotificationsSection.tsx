@@ -5,6 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { Switch } from "../../components/ui/Checkbox";
+import { RetryNotice } from "../../components/ui/Failures";
 import { IconButton } from "../../components/ui/IconButton";
 import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
@@ -16,6 +17,7 @@ import { formatDate } from "../../format";
 import { t } from "../../i18n";
 import * as push from "../../push";
 import { isNativeApp, isStandalone } from "../../pwa";
+import { reasonOf } from "../../refusal";
 import { showToast } from "../../ui";
 
 interface PushSubscription {
@@ -198,11 +200,23 @@ export function NotificationsSection(): VNode {
 	const [permission, setPermission] = useState<NotificationPermission>("default");
 	const [subscribed, setSubscribed] = useState(false);
 	const [isLoading, setIsLoading] = useState(true);
-	const [serverStatus, setServerStatus] = useState<PushServerStatus | null>(null);
+	const [serverStatus, setServerStatus] = useState<PushServerStatus | "notBuilt" | null>(null);
+	const [statusFailure, setStatusFailure] = useState<string | null>(null);
+	const [retrying, setRetrying] = useState(false);
 
 	async function refreshStatus(): Promise<void> {
-		const status = await push.getPushStatus();
-		setServerStatus(status as PushServerStatus);
+		try {
+			setServerStatus((await push.getPushStatus()) as PushServerStatus | "notBuilt");
+			setStatusFailure(null);
+		} catch (failure) {
+			setStatusFailure(reasonOf(failure));
+		}
+	}
+
+	async function retry(): Promise<void> {
+		setRetrying(true);
+		await refreshStatus();
+		setRetrying(false);
 	}
 
 	async function checkStatus(): Promise<void> {
@@ -232,7 +246,7 @@ export function NotificationsSection(): VNode {
 		await refreshStatus();
 	}
 
-	function renderBody(): VNode {
+	function renderBody(): VNode | null {
 		if (isLoading) return <Loading block />;
 		if (isNativeApp()) {
 			return (
@@ -248,7 +262,13 @@ export function NotificationsSection(): VNode {
 				</Notice>
 			);
 		}
-		if (serverStatus === null) {
+		const notLoaded = statusFailure ? (
+			<RetryNotice title={t("settings:notifications.loadFailed")} retrying={retrying} onRetry={() => void retry()}>
+				{statusFailure}
+			</RetryNotice>
+		) : null;
+		if (serverStatus === null) return notLoaded;
+		if (serverStatus === "notBuilt") {
 			return (
 				<Notice tone="neutral" title={t("settings:notifications.notConfigured")}>
 					<RichText text={t("settings:notifications.featureNotBuiltRich")} />
@@ -259,6 +279,7 @@ export function NotificationsSection(): VNode {
 		const deviceCount = serverStatus.subscription_count || 0;
 		return (
 			<>
+				{notLoaded}
 				{needsInstall() ? (
 					<Notice title={t("settings:notifications.installRequired")}>
 						<RichText text={t("settings:notifications.safariInstall")} />

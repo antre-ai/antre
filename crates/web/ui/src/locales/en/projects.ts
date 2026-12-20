@@ -5,6 +5,7 @@ export default {
 	about: "How projects work",
 	context:
 		"In the sessions of a project, Antre gives the agent the instruction files of the folder (CLAUDE.md, AGENTS.md, .cursorrules and the folders of rules). It first looks for dangerous instructions in them. With one worktree for each session, every session works on its own git branch.",
+	loadFailed: "Could not load the projects",
 	empty: "No projects yet",
 	emptyHint: "Add a folder above, or let Antre find your git repositories.",
 	alreadyAdded: "This folder is already in the list.",

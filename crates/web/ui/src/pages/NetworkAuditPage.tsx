@@ -9,6 +9,7 @@ import { formatBytes, formatDuration, formatLogTime } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import * as S from "../state";
+import type { RpcResponse } from "../types";
 import { drawLine, FilterBox, FilterInput, LinesPage, type LineTone, useLines } from "./logs/lines";
 
 interface AuditEntry {
@@ -76,14 +77,13 @@ function matchesFilter(entry: AuditEntry): boolean {
 	return !actionFilter.value || entry.action === actionFilter.value;
 }
 
-async function listEntries(): Promise<AuditEntry[] | null> {
-	const res = await sendRpc<{ entries?: AuditEntry[] }>("network.audit.list", {
+function listEntries(): Promise<RpcResponse<{ entries?: AuditEntry[] }>> {
+	return sendRpc("network.audit.list", {
 		domain: domainFilter.value.trim() || undefined,
 		protocol: protocolFilter.value || undefined,
 		action: actionFilter.value || undefined,
 		limit: 500,
 	});
-	return res?.ok ? (res.payload?.entries ?? []) : null;
 }
 
 function asOptions(names: Record<string, string>): { value: string; label: string }[] {

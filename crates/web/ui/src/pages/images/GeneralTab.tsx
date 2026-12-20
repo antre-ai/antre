@@ -20,7 +20,8 @@ import {
 	backendError,
 	backendSaved,
 	backendSaving,
-	backendsFailed,
+	backendsFailure,
+	backendsLoading,
 	blockedWithoutRuntime,
 	changeDefaultBackend,
 	currentSandbox,
@@ -29,6 +30,7 @@ import {
 	defaultImageError,
 	defaultImageSaved,
 	fetchAvailableBackends,
+	fetchSharedHomeConfig,
 	images,
 	saveDefaultImage,
 	saveSharedHomeConfig,
@@ -39,6 +41,7 @@ import {
 	sharedHomeLoading,
 	sharedHomeMode,
 	sharedHomeMsg,
+	sharedHomeNotRead,
 	sharedHomePath,
 	sharedHomeSaving,
 } from "./state";
@@ -116,8 +119,14 @@ function BackendsSection(): VNode | null {
 						success={saved ? t("images:backendSaved", { name: backendName(saved) }) : undefined}
 					/>
 				</div>
-			) : backendsFailed.value ? (
-				<RetryNotice title={t("images:backendsFailed")} onRetry={fetchAvailableBackends} />
+			) : backendsFailure.value ? (
+				<RetryNotice
+					title={t("images:backendsFailed")}
+					retrying={backendsLoading.value}
+					onRetry={fetchAvailableBackends}
+				>
+					{backendsFailure.value}
+				</RetryNotice>
 			) : (
 				<Loading label={t("images:loadingBackends")} />
 			)}
@@ -223,17 +232,31 @@ function SharedHomeForm(): VNode {
 	);
 }
 
+function SharedHomeSettings(): VNode {
+	if (sharedHomeNotRead.value) {
+		return (
+			<RetryNotice
+				title={t("common:errors.sharedFolderLoadFailed")}
+				retrying={sharedHomeLoading.value}
+				onRetry={fetchSharedHomeConfig}
+			>
+				{sharedHomeNotRead.value}
+			</RetryNotice>
+		);
+	}
+	if (sharedHomeLoading.value) return <Loading />;
+	return (
+		<>
+			<SharedHomeFacts />
+			<SharedHomeForm />
+		</>
+	);
+}
+
 function SharedHomeSection(): VNode {
 	return (
 		<Section title={t("images:sharedHome")} hint={<RichText text={t("images:sharedHomeHint")} />}>
-			{sharedHomeLoading.value ? (
-				<Loading />
-			) : (
-				<>
-					<SharedHomeFacts />
-					<SharedHomeForm />
-				</>
-			)}
+			<SharedHomeSettings />
 		</Section>
 	);
 }

@@ -27,7 +27,7 @@ import {
 	fetchAll,
 	fetchBundledCategories,
 	isOff,
-	loadFailed,
+	loadFailure,
 	loading,
 	type SkillDetail,
 	type SkillSummary,
@@ -187,7 +187,7 @@ export function SkillList(): VNode | null {
 
 	if (!all.length) {
 		if (loading.value) return <Loading block label={t("skills:loadingSkills")} />;
-		if (loadFailed.value) return null;
+		if (loadFailure.value) return null;
 		return (
 			<EmptyState icon="puzzle" title={t("skills:noneYet")}>
 				{t("skills:noneYetText")}

@@ -67,7 +67,6 @@
   <div class="an-actions">
     <button id="updateDismissBtn" type="button" class="an-btn an-btn--ghost an-btn--sm" data-i18n="common:banners.dismiss">Dismiss</button>
     <a id="updateReleaseLink" href="https://github.com/antre-ai/antre/releases/latest" target="_blank" rel="noopener noreferrer" class="an-btn an-btn--sm" data-i18n="common:banners.viewRelease">View the release</a>
-    <button id="updateNowBtn" type="button" class="an-btn an-btn--primary an-btn--sm" data-i18n="common:banners.updateNow">Update now</button>
   </div>
 </div>
 
@@ -89,7 +88,7 @@
   <!-- Sidebar: brand, new chat, search, sessions, account. A drawer on phones. -->
   <aside class="app-sidebar hidden" id="sessionsPanel" aria-label="Sessions" data-i18n-aria-label="sessions:groups.sessions">
     <div class="app-sidebar-brand">
-      <a href="{{ routes.chats }}" id="titleLink" class="app-brand" aria-label="Antre{% if !instance_name.is_empty() %} {{ instance_name }}{% endif %}" data-tip="Antre{% if !instance_name.is_empty() %} {{ instance_name }}{% endif %}" data-tip-cut><svg class="app-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle class="app-brand-dot" cx="16" cy="20" r="2.6"/></svg><span id="titleName" data-tip-label>Antre</span>{% if !instance_name.is_empty() %}<span class="app-brand-instance">{{ instance_name }}</span>{% endif %}</a>
+      <a href="{{ routes.chats }}" id="titleLink" class="app-brand" aria-label="Antre{% if !instance_name.is_empty() %} {{ instance_name }}{% endif %}" data-tip="Antre{% if !instance_name.is_empty() %} {{ instance_name }}{% endif %}" data-tip-cut><svg class="app-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V16a9 9 0 0 1 18 0v9.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M4 25.5h24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle class="app-brand-dot" cx="16" cy="20" r="2.6"/></svg><span id="titleName"{% if instance_name.is_empty() %} data-tip-label{% endif %}>Antre</span>{% if !instance_name.is_empty() %}<span data-tip-label class="app-brand-instance">{{ instance_name }}</span>{% endif %}</a>
       <span class="app-status-dot" id="statusDot"></span>
       <span class="app-status-text" id="statusText" data-i18n="common:status.disconnected">Disconnected</span>
       <span class="app-sidebar-collapse"><button id="sidebarCollapseBtn" type="button" class="an-btn an-btn--ghost an-btn--sm an-btn--icon" aria-label="Collapse sidebar" data-i18n-label="common:sidebar.collapse"><span class="an-i an-i-sidebar" aria-hidden="true"></span></button></span>

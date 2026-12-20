@@ -122,7 +122,8 @@ label that is only text: no markup in the children.
 | `EmojiField` | The emoji of an agent or a person, on the line of its name |
 | `SliderField`, `Slider` | A number where about right is enough: a volume, a sensitivity |
 | `DropZone` | The file that a form is about. It opens the picker too, and refuses the kinds that `accept` does not name |
-| `SearchInput`, `PasswordInput` | Filters what is on screen; a secret, with a button to show it (`TextField type="password"` uses it) |
+| `SearchInput` | Filters what is on screen |
+| `TextField type="password"` | A secret, with a button to show it |
 | `Field`, `Fieldset` | A label around something else; several controls under one question |
 | `InlineEdit` | Renames a thing where its name is shown. `returnFocus` is what gets the focus back |
 
@@ -639,8 +640,8 @@ of the page.
 
 | Module | What it gives |
 |--------|---------------|
-| `refusal.ts` | `reasonOf(error)` says why: it takes the `error` of an RPC answer or what a `catch` got. `withReason("Could not save", error)` makes the sentence. `fetchOrThrow` is `fetch` that throws the reason of a refusal, or its third argument when the server gives none; `responseReason` and `answerReason` read an answer that the page already has. `fetchAnswer` is for a page that handles the refusal itself: like `fetchOrThrow`, it says in words that the server does not answer |
-| `RetryNotice` | What could not be read and why, where it would be, with "Retry". Pass `retrying` until the answer comes and keep the notice: its button keeps the focus. What was read before may stay on the page |
+| `refusal.ts` | `reasonOf(error)` says why: it takes the `error` of an RPC answer or what a `catch` got. `withReason("Could not save", error)` makes the sentence. `fetchOrThrow` is `fetch` that throws the reason of a refusal, or its third argument when the server gives none; `responseReason` and `answerReason` read an answer that the page already has. `fetchAnswer` is for a page that handles the refusal itself: like `fetchOrThrow`, it says in words that the server does not answer. `fetchOptional` is for a feature that some versions come without: it answers `"notBuilt"` there, which is not a refusal |
+| `RetryNotice` | What could not be read (`title`) and why (its text), where it would be, with "Retry". A form whose values were not read is not drawn: its empty fields would look like the settings. Pass `retrying` until the answer comes and keep the notice: its button keeps the focus. What was read before may stay on the page |
 | `RowFailure` | What was refused, for the `error` of the `ListRow` that asked. It scrolls into view and is read aloud, and a mouse can select it even in a row that opens. Its children are one sentence, or one for each thing that failed. Under the button of a form, use `FormMessage` |
 | `RefusalNotice` | Why a step of a wizard was refused, when the answer is too long for a `FormMessage` beside the buttons. It scrolls into view too |
 | `useFormErrors` | What is wrong in a form, by field, see below |

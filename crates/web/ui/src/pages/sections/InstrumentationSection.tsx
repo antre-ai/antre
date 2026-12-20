@@ -14,6 +14,7 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Actions, Card } from "../../components/ui/Card";
 import { Disclosure } from "../../components/ui/Disclosure";
+import { RetryNotice } from "../../components/ui/Failures";
 import { KeyValue, type KeyValueItem } from "../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
@@ -21,7 +22,7 @@ import { Loading } from "../../components/ui/States";
 import { formatDateTime, formatNumber } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { reasonOf, withReason } from "../../refusal";
+import { reasonOf } from "../../refusal";
 import { connected } from "../../signals";
 import { rerender } from "./_shared";
 
@@ -288,20 +289,22 @@ export function InstrumentationSection(): VNode {
 	const [outcome, setOutcome] = useState<TestOutcome | null>(null);
 	const [testing, setTesting] = useState(false);
 
-	useEffect(() => {
-		if (!connected.value) return;
+	function load(): void {
 		setLoading(true);
-		setError(null);
 		sendRpc<InstrumentationStatus>("instrumentation.status", {})
 			.then((res) => {
 				if (res.payload) setStatus(res.payload);
-				else setError(withReason(t("common:errors.instrumentationLoadFailed"), res.error));
+				setError(res.payload ? null : reasonOf(res.error));
 			})
-			.catch((e: Error) => setError(withReason(t("common:errors.instrumentationLoadFailed"), e)))
+			.catch((e: Error) => setError(reasonOf(e)))
 			.finally(() => {
 				setLoading(false);
 				rerender();
 			});
+	}
+
+	useEffect(() => {
+		if (connected.value) load();
 	}, [connected.value]);
 
 	function onTestLangfuse(): void {
@@ -324,10 +327,15 @@ export function InstrumentationSection(): VNode {
 	}
 
 	const title = t("settings:nav.items.instrumentation");
-	if (loading || !status) {
+	const notLoaded = error ? (
+		<RetryNotice title={t("common:errors.instrumentationLoadFailed")} retrying={loading} onRetry={load}>
+			{error}
+		</RetryNotice>
+	) : null;
+	if (!status) {
 		return (
 			<Page scrolls title={title} width="narrow">
-				{loading ? <Loading /> : <Notice tone="error">{error}</Notice>}
+				{notLoaded ?? <Loading />}
 			</Page>
 		);
 	}
@@ -337,7 +345,7 @@ export function InstrumentationSection(): VNode {
 	return (
 		<Page scrolls title={title} subtitle={<RichText text={t("settings:instrumentation.intro")} />} width="narrow">
 			{config.enabled ? null : <Notice tone="neutral">{t("settings:instrumentation.off")}</Notice>}
-			{error ? <Notice tone="error">{error}</Notice> : null}
+			{notLoaded}
 
 			<Card
 				title={t("settings:memory.statusHeading")}

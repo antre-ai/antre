@@ -97,9 +97,11 @@ test.describe("Nodes page", () => {
 				: route.fulfill({ status: 500, json: {} }),
 		);
 		await navigateAndWait(page, "/settings/nodes");
-		await expect(page.getByText("Could not load this list.", { exact: true })).toBeVisible();
+		await expect(page.getByText("Could not load this list", { exact: true })).toBeVisible();
 		await expect(page.getByText("No nodes connected", { exact: true })).toHaveCount(0);
-		await expect(page.getByText("Could not find out where the commands run: HTTP 500", { exact: true })).toBeVisible();
+		await expect(
+			page.getByRole("alert").filter({ hasText: "Could not find out where the commands run" }),
+		).toContainText("HTTP 500");
 		await expect(page.getByText("SSH keys", { exact: true })).toHaveCount(0);
 
 		// One button asks for everything again.

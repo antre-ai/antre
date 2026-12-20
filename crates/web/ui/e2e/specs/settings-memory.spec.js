@@ -89,7 +89,9 @@ test.describe("Settings > Memory page", () => {
 		});
 		await navigateAndWait(page, "/settings/memory");
 
-		await expect(page.getByText("Could not load the memory settings.", { exact: true })).toBeVisible();
+		await expect(page.getByRole("alert").filter({ hasText: "Could not load the memory settings" })).toContainText(
+			"config is locked",
+		);
 		await expect(page.getByRole("button", { name: "Save the memory settings", exact: true })).toHaveCount(0);
 
 		refused = false;

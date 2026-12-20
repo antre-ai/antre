@@ -96,11 +96,16 @@ export const sharedHomeLoading = signal(false);
 export const sharedHomeSaving = signal(false);
 export const sharedHomeMsg = signal("");
 export const sharedHomeErr = signal("");
+/** Why the settings of the shared home are not known. */
+export const sharedHomeNotRead = signal("");
 export const remoteConfig = signal<RemoteBackendsConfig | null>(null);
 export const remoteSaving = signal("");
 /** The backend that was just saved. */
 export const remoteSaved = signal("");
 export const remoteErr = signal("");
+export const remoteLoading = signal(false);
+/** Why the settings of the remote backends are not known. */
+export const remoteNotRead = signal("");
 export const vercelToken = signal("");
 export const vercelProjectId = signal("");
 export const vercelTeamId = signal("");
@@ -123,17 +128,22 @@ export const backendSaving = signal(false);
 /** The default that was just saved: the running server keeps the former one. */
 export const backendSaved = signal("");
 export const backendError = signal("");
-export const backendsFailed = signal(false);
+/** Why the backends are not known. */
+export const backendsFailure = signal("");
+export const backendsLoading = signal(false);
 
 export async function fetchAvailableBackends(): Promise<void> {
-	backendsFailed.value = false;
+	backendsLoading.value = true;
 	try {
 		const response = await fetchOrThrow("/api/sandbox/available-backends");
 		const data = await response.json();
 		availableBackendsList.value = data.backends || [];
 		defaultBackendId.value = data.default || "auto";
-	} catch {
-		backendsFailed.value = true;
+		backendsFailure.value = "";
+	} catch (cause) {
+		backendsFailure.value = reasonOf(cause);
+	} finally {
+		backendsLoading.value = false;
 	}
 }
 
@@ -358,11 +368,14 @@ export function fetchSharedHomeConfig(): void {
 	sharedHomeLoading.value = true;
 	sharedHomeErr.value = "";
 	sharedHomeMsg.value = "";
-	fetchOrThrow("/api/sandbox/shared-home", undefined, t("common:errors.sharedFolderLoadFailed"))
+	fetchOrThrow("/api/sandbox/shared-home")
 		.then((r) => r.json())
-		.then(applySharedHomeConfig)
+		.then((config: SharedHomeConfig | null) => {
+			applySharedHomeConfig(config);
+			sharedHomeNotRead.value = "";
+		})
 		.catch((e: Error) => {
-			sharedHomeErr.value = reasonOf(e);
+			sharedHomeNotRead.value = reasonOf(e);
 		})
 		.finally(() => {
 			sharedHomeLoading.value = false;
@@ -405,16 +418,21 @@ export function saveSharedHomeConfig(): void {
 
 export function fetchRemoteBackends(): void {
 	remoteErr.value = "";
-	fetchOrThrow("/api/sandbox/remote-backends", undefined, t("common:errors.remoteBackendLoadFailed"))
+	remoteLoading.value = true;
+	fetchOrThrow("/api/sandbox/remote-backends")
 		.then((r) => r.json())
 		.then((data: RemoteBackendsConfig) => {
 			remoteConfig.value = data;
 			vercelProjectId.value = data.vercel?.project_id || "";
 			vercelTeamId.value = data.vercel?.team_id || "";
 			daytonaApiUrl.value = data.daytona?.api_url || "https://app.daytona.io/api";
+			remoteNotRead.value = "";
 		})
 		.catch((e: Error) => {
-			remoteErr.value = reasonOf(e);
+			remoteNotRead.value = reasonOf(e);
+		})
+		.finally(() => {
+			remoteLoading.value = false;
 		});
 }
 
@@ -508,12 +526,15 @@ export function resetSandboxPage(): void {
 	sharedHomeSaving.value = false;
 	sharedHomeMsg.value = "";
 	sharedHomeErr.value = "";
+	sharedHomeNotRead.value = "";
 	activeTab.value = "general";
 	availableBackendsList.value = [];
 	remoteConfig.value = null;
 	remoteSaving.value = "";
 	remoteSaved.value = "";
 	remoteErr.value = "";
+	remoteLoading.value = false;
+	remoteNotRead.value = "";
 	vercelToken.value = "";
 	vercelProjectId.value = "";
 	vercelTeamId.value = "";

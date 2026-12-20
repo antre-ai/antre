@@ -37,17 +37,24 @@ test.describe("Refusals around the chat", () => {
 			payload: { available: true, latest_version: "20991231.01" },
 		});
 		const update = page.locator("#updateBanner").getByRole("button", { name: "Update now", exact: true });
-		await update.click();
+		await update.focus();
+		await page.keyboard.press("Enter");
 		await expect(toastSaying(page, "The update failed: the download was cut")).toBeVisible();
-		await expect(update).toBeEnabled();
+		await expect(update).toBeFocused();
 
 		answer = { json: { ok: true, status: "manual_required", command: "brew upgrade antre" } };
-		await update.click();
+		await page.keyboard.press("Enter");
 		const dialog = page.getByRole("alertdialog", { name: "Run this command to update Antre", exact: true });
 		await expect(dialog).toContainText("brew upgrade antre");
 		await dialog.getByRole("button", { name: "Copy the command", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
-		await expect(update).toBeEnabled();
+		await expect(update).toBeFocused();
+
+		answer = { json: { ok: true, status: "already_up_to_date" } };
+		await page.keyboard.press("Enter");
+		const upToDate = page.locator("#updateBanner").getByRole("button", { name: "Up to date", exact: true });
+		await expect(upToDate).toBeFocused();
+		await expect(upToDate).toBeDisabled();
 		expect(pageErrors).toEqual([]);
 	});
 });

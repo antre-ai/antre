@@ -5,6 +5,7 @@ export default {
 	about: "项目的工作方式",
 	context:
 		"在项目的会话中，Antre 会将文件夹中的指令文件（CLAUDE.md、AGENTS.md、.cursorrules 以及规则文件夹）提供给智能体，并会先检查其中是否有危险指令。如果为每个会话创建工作树，每个会话都会在自己的 git 分支上工作。",
+	loadFailed: "无法加载项目",
 	empty: "暂无项目",
 	emptyHint: "在上方添加文件夹，或让 Antre 查找你的 git 仓库。",
 	alreadyAdded: "该文件夹已在列表中。",

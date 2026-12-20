@@ -48,6 +48,25 @@ describe("the reason of a refusal", () => {
 		assert.match(refusal.reasonOf(caught), /^Antre does not answer/);
 	});
 
+	test("a feature left out of this version is not a refusal", async (context) => {
+		const answer = { status: 200, body: "", type: "application/json" };
+		context.mock.method(globalThis, "fetch", async () => {
+			return new Response(answer.body, { status: answer.status, headers: { "content-type": answer.type } });
+		});
+		const ask = () => refusal.fetchOptional("/api/push/status").catch((cause: unknown) => refusal.reasonOf(cause));
+
+		Object.assign(answer, { status: 404, body: "", type: "text/plain" });
+		assert.equal(await ask(), "notBuilt");
+		Object.assign(answer, { status: 200, body: "<!doctype html>", type: "text/html" });
+		assert.equal(await ask(), "notBuilt");
+		Object.assign(answer, { status: 502, body: "Bad gateway", type: "text/html" });
+		assert.equal(await ask(), "Antre does not answer. Check that it is running.");
+		Object.assign(answer, { status: 500, body: '{"error":"the disk is full"}', type: "application/json" });
+		assert.equal(await ask(), "the disk is full");
+		Object.assign(answer, { status: 200, body: '{"enabled":true}', type: "application/json" });
+		assert.deepEqual(await ask(), { enabled: true });
+	});
+
 	test("a fault of the page is not said to be a server that does not answer", () => {
 		const fault = new TypeError("Cannot read properties of undefined (reading 'count')");
 		assert.equal(refusal.reasonOf(fault), fault.message);

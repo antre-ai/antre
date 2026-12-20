@@ -417,6 +417,25 @@ test.describe("Onboarding, when something goes wrong", () => {
 		}
 	});
 
+	test("a tool whose state cannot be read says why in French, and is asked again", async ({ page }) => {
+		let up = false;
+		await page.route("**/api/tailscale/status", (route) =>
+			up
+				? route.fulfill({ json: { installed: true, mode: "off", tailscale_up: true } })
+				: route.fulfill({ status: 500, json: { error: "the disk is full" } }),
+		);
+		await openStepInFrench(page, "Accès à distance");
+		const failure = page.getByRole("alert").filter({ hasText: "Impossible de lire l’état de Tailscale" });
+		await expect(failure).toContainText("the disk is full");
+		const enable = page.getByRole("button", { name: "Activer Funnel", exact: true });
+		await expect(enable).toBeDisabled();
+
+		up = true;
+		await failure.getByRole("button", { name: "Réessayer", exact: true }).click();
+		await expect(failure).toHaveCount(0);
+		await expect(enable).toBeEnabled();
+	});
+
 	test("a tunnel without a token asks for it in French", async ({ page }) => {
 		const configs = [];
 		for (const connector of ["ngrok", "cloudflare-tunnel"]) {

@@ -56,6 +56,18 @@ test.describe("channel delivery failures", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a phone call has no service of its own to name", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.evaluate(
+			(event) => {
+				window.__antre_modules["delivery-events"].handleDeliveryEvent(event);
+			},
+			{ ...deliveryEvent("failed", "the line was busy"), channelType: "telephony" },
+		);
+		await expect(page.getByTestId("toast")).toContainText("Could not send a reply to Phone: the line was busy.");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("retries and deliveries stay quiet", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const shown = await page.evaluate(

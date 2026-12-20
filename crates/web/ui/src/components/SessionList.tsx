@@ -2,6 +2,7 @@
 
 import { Fragment, type RefObject, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { channelLabel } from "../channel-utils";
 import { agentDisplayName } from "../helpers";
 import { t, useTranslation } from "../i18n";
 import { quotaWaitChipText, quotaWaitShortText } from "../pages/chat/quota-wait";
@@ -67,12 +68,8 @@ import { contextMenuTrigger, MenuButton } from "./ui/Menu";
 import { tipAttributes } from "./ui/Tooltip";
 
 function channelSessionType(s: Session): ChannelType | null {
-	const key = s.key || "";
-	if (key.startsWith(`${ChannelType.Telegram}:`)) return ChannelType.Telegram;
-	if (key.startsWith(`${ChannelType.MsTeams}:`)) return ChannelType.MsTeams;
-	if (key.startsWith(`${ChannelType.Discord}:`)) return ChannelType.Discord;
-	if (key.startsWith(`${ChannelType.Slack}:`)) return ChannelType.Slack;
-	if (key.startsWith(`${ChannelType.Matrix}:`)) return ChannelType.Matrix;
+	const fromKey = Object.values(ChannelType).find((type) => (s.key || "").startsWith(`${type}:`));
+	if (fromKey) return fromKey;
 	const binding = s.channelBinding || null;
 	if (!binding) return null;
 	try {
@@ -84,14 +81,6 @@ function channelSessionType(s: Session): ChannelType | null {
 }
 
 // ── Origin icon (cron, channel) ─────────────────────────────
-
-const CHANNEL_NAMES: Partial<Record<ChannelType, string>> = {
-	[ChannelType.Telegram]: "Telegram",
-	[ChannelType.MsTeams]: "Microsoft Teams",
-	[ChannelType.Discord]: "Discord",
-	[ChannelType.Slack]: "Slack",
-	[ChannelType.Matrix]: "Matrix",
-};
 
 /**
  * Only an icon that says where the session comes from: a cron job or a
@@ -107,8 +96,8 @@ function SessionOriginIcon({ session }: { session: Session }): VNode | null {
 		);
 	}
 	const type = channelSessionType(session);
-	const channel = type && CHANNEL_NAMES[type];
-	if (!channel) return null;
+	if (!type) return null;
+	const channel = channelLabel(type);
 	const label = session.activeChannel
 		? t("sessions:list.channelActive", { channel })
 		: t("sessions:list.channelInactive", { channel });

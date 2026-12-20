@@ -8,7 +8,7 @@ import { Notice } from "../../../components/ui/Notice";
 import { Loading } from "../../../components/ui/States";
 import { confirmAction } from "../../../confirm";
 import { t } from "../../../i18n";
-import { MissingCli, ModeField, modeLabel, PasskeyWarning, RemoteError } from "./RemoteParts";
+import { MissingCli, ModeField, modeLabel, PasskeyWarning, RemoteError, StatusError } from "./RemoteParts";
 import type { Mesh, RemoteMode, TailscaleStatus } from "./remote-status";
 
 interface TailscaleCardProps {
@@ -33,7 +33,7 @@ function facts(status: TailscaleStatus, on: boolean): KeyValueItem[] {
 }
 
 export function TailscaleCard({ tailscale }: TailscaleCardProps): VNode {
-	const { status, loading, mode, configuring, error } = tailscale;
+	const { status, failure, loading, mode, configuring, error } = tailscale;
 	const items = status?.installed ? facts(status, mode !== "off") : [];
 
 	async function choose(next: RemoteMode): Promise<void> {
@@ -61,9 +61,9 @@ export function TailscaleCard({ tailscale }: TailscaleCardProps): VNode {
 				) : undefined
 			}
 		>
-			{loading && !status ? <Loading label={t("settings:tailscale.loadingSlowHint")} /> : null}
+			{loading && !(status || failure) ? <Loading label={t("settings:tailscale.loadingSlowHint")} /> : null}
 			{items.length > 0 ? <KeyValue items={items} /> : null}
-			<RemoteError error={error} />
+			{error ? <RemoteError error={error} /> : <StatusError service="Tailscale" reader={tailscale} />}
 			{status?.passkey_warning && !configuring ? (
 				<PasskeyWarning text={status.passkey_warning} host={status.hostname} />
 			) : null}

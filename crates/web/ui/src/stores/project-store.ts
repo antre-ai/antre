@@ -4,10 +4,14 @@
 
 import { signal } from "@preact/signals";
 import { sendRpc } from "../helpers";
+import { reasonOf } from "../refusal";
+import { connected } from "../signals";
 import type { ProjectInfo, RpcResponse } from "../types";
 
 // ── Signals ──────────────────────────────────────────────────
 export const projects = signal<ProjectInfo[]>([]);
+/** Why the last list was refused: the one that is shown may be old, or empty. */
+export const listFailure = signal<string | null>(null);
 
 // ── Methods ──────────────────────────────────────────────────
 
@@ -20,8 +24,9 @@ export function setAll(arr: ProjectInfo[]): void {
 export function fetch(): Promise<void> {
 	return sendRpc("projects.list", {}).then((r) => {
 		const res = r as RpcResponse<ProjectInfo[]>;
-		if (!res?.ok) return;
-		setAll(res.payload || []);
+		// A call that ends with the connection is made again by the next one.
+		if (res.ok || connected.value) listFailure.value = res.ok ? null : reasonOf(res.error);
+		if (res.ok) setAll(res.payload || []);
 	});
 }
 
@@ -32,6 +37,7 @@ export function getById(id: string): ProjectInfo | null {
 
 export const projectStore = {
 	projects,
+	listFailure,
 	fetch,
 	getById,
 };

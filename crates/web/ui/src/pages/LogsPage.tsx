@@ -10,6 +10,7 @@ import { formatLogTime } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import * as S from "../state";
+import type { RpcResponse } from "../types";
 import { drawLine, FilterBox, FilterInput, LinesPage, type LineTone, useLines } from "./logs/lines";
 
 interface LogEntry {
@@ -64,14 +65,13 @@ function matchesFilter(entry: LogEntry): boolean {
 	return !search || entry.message.toLowerCase().includes(search) || entry.target.toLowerCase().includes(search);
 }
 
-async function listEntries(): Promise<LogEntry[] | null> {
-	const res = await sendRpc<{ entries?: LogEntry[] }>("logs.list", {
+function listEntries(): Promise<RpcResponse<{ entries?: LogEntry[] }>> {
+	return sendRpc("logs.list", {
 		level: levelFilter.value || undefined,
 		target: targetFilter.value.trim() || undefined,
 		search: searchFilter.value.trim() || undefined,
 		limit: 500,
 	});
-	return res?.ok ? (res.payload?.entries ?? []) : null;
 }
 
 function LevelFilter(): VNode {

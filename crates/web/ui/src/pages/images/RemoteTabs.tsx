@@ -3,6 +3,7 @@
 import type { ComponentChildren, VNode } from "preact";
 import { Badge } from "../../components/ui/Badge";
 import { Actions } from "../../components/ui/Card";
+import { RetryNotice } from "../../components/ui/Failures";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
@@ -11,8 +12,11 @@ import { t } from "../../i18n";
 import {
 	daytonaApiKey,
 	daytonaApiUrl,
+	fetchRemoteBackends,
 	remoteConfig,
 	remoteErr,
+	remoteLoading,
+	remoteNotRead,
 	remoteSaved,
 	remoteSaving,
 	saveRemoteBackend,
@@ -43,6 +47,19 @@ function filled(fields: Record<string, string>): Record<string, string> {
 
 function RemoteBackendForm({ backend, name, title, hint, complete, config, children }: RemoteBackendFormProps): VNode {
 	const configured = !!remoteConfig.value?.[backend]?.configured;
+	if (remoteNotRead.value) {
+		return (
+			<Section title={title} hint={hint}>
+				<RetryNotice
+					title={t("common:errors.remoteBackendLoadFailed")}
+					retrying={remoteLoading.value}
+					onRetry={fetchRemoteBackends}
+				>
+					{remoteNotRead.value}
+				</RetryNotice>
+			</Section>
+		);
+	}
 	return (
 		<Section
 			title={title}

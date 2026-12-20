@@ -153,7 +153,7 @@ export default {
 	runsHere: "Sur cette machine",
 	runsInCloud: "Dans le cloud",
 	backendSaved: "Enregistré. Redémarrez Antre pour utiliser {{name}} par défaut.",
-	backendsFailed: "Impossible de charger les moteurs.",
+	backendsFailed: "Impossible de charger les moteurs",
 	installBackend: "Installer {{name}}",
 	installCommand: "Commande pour l’installer",
 	loadingBackends: "Chargement des moteurs…",

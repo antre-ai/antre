@@ -7,7 +7,7 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { t } from "../../i18n";
 import { AddRepositories } from "./AddRepositories";
 import { RepoRow } from "./RepoRow";
-import { loadFailed, loading, repos } from "./store";
+import { loadFailure, loading, repos } from "./store";
 
 function InstalledRepos(): VNode | null {
 	if (repos.value.length) {
@@ -20,7 +20,7 @@ function InstalledRepos(): VNode | null {
 		);
 	}
 	if (loading.value) return <Loading />;
-	return loadFailed.value ? null : <EmptyState icon="folder" title={t("skills:noRepos")} />;
+	return loadFailure.value ? null : <EmptyState icon="folder" title={t("skills:noRepos")} />;
 }
 
 export function RepositoriesTab(): VNode {

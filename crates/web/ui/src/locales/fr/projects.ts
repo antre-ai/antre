@@ -5,6 +5,7 @@ export default {
 	about: "Comment fonctionnent les projets",
 	context:
 		"Dans les sessions d’un projet, Antre donne à l’agent les fichiers d’instructions du dossier (CLAUDE.md, AGENTS.md, .cursorrules et les dossiers de règles). Il y cherche d’abord des instructions dangereuses. Avec un worktree pour chaque session, chacune travaille sur sa propre branche git.",
+	loadFailed: "Impossible de charger les projets",
 	empty: "Aucun projet pour l’instant",
 	emptyHint: "Ajoutez un dossier ci-dessus, ou laissez Antre trouver vos dépôts git.",
 	alreadyAdded: "Ce dossier est déjà dans la liste.",

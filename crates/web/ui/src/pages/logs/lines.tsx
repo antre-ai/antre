@@ -12,6 +12,8 @@ import { Page } from "../../components/ui/Page";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { formatNumber } from "../../format";
 import { t } from "../../i18n";
+import { reasonOf } from "../../refusal";
+import type { RpcResponse } from "../../types";
 
 const MAX_LINES = 2000;
 const BATCH_SIZE = 100;
@@ -49,7 +51,7 @@ export function drawLine(cells: ReadonlyArray<LineCell>, tone?: "warn" | "error"
 	return row;
 }
 
-type LinesState = "loading" | "ready" | "cleared" | "failed";
+type LinesState = "loading" | "ready" | "cleared";
 
 export interface Lines<Entry> {
 	area: RefObject<HTMLElement | null>;
@@ -60,8 +62,10 @@ export interface Lines<Entry> {
 	waiting: ReadonlySignal<number>;
 	/** A line that has just come: drawn at once, or on `resume` while paused. */
 	receive: (entry: Entry) => void;
-	/** Replaces the lines by what `load` finds, unless another call came since. `null` is a failure. */
-	reload: (load: () => Promise<Entry[] | null>) => void;
+	/** Why the lines could not be read. It stays while they are asked for again. */
+	failure: ReadonlySignal<string>;
+	/** Replaces the lines by what `load` finds, unless another call came since. */
+	reload: (load: () => Promise<RpcResponse<{ entries?: Entry[] }>>) => void;
 	clear: () => void;
 	pause: () => void;
 	resume: () => void;
@@ -72,6 +76,7 @@ export function useLines<Entry>(draw: (entry: Entry) => HTMLElement): Lines<Entr
 	const held = useRef<Entry[]>([]);
 	const lastLoad = useRef(0);
 	const state = useSignal<LinesState>("loading");
+	const failure = useSignal("");
 	const count = useSignal(0);
 	const paused = useSignal(false);
 	const waiting = useSignal(0);
@@ -111,19 +116,21 @@ export function useLines<Entry>(draw: (entry: Entry) => HTMLElement): Lines<Entr
 		else if (area.current) area.current.scrollTop = area.current.scrollHeight;
 	}
 
-	async function reload(load: () => Promise<Entry[] | null>): Promise<void> {
+	async function reload(load: () => Promise<RpcResponse<{ entries?: Entry[] }>>): Promise<void> {
 		const loadId = ++lastLoad.current;
 		state.value = "loading";
-		const entries = await load().catch(() => null);
+		const answer = await load();
 		if (loadId !== lastLoad.current) return;
 		empty();
-		state.value = entries ? "ready" : "failed";
-		if (entries) drawFrom(entries, 0, loadId);
+		failure.value = answer.ok ? "" : reasonOf(answer.error);
+		state.value = "ready";
+		if (answer.ok) drawFrom(answer.payload?.entries ?? [], 0, loadId);
 	}
 
 	return {
 		area,
 		state,
+		failure,
 		count,
 		paused,
 		waiting,
@@ -132,6 +139,7 @@ export function useLines<Entry>(draw: (entry: Entry) => HTMLElement): Lines<Entr
 		clear: () => {
 			lastLoad.current++;
 			state.value = "cleared";
+			failure.value = "";
 			empty();
 		},
 		pause: () => {
@@ -215,8 +223,7 @@ export function LinesPage<Entry>({
 	onClearFilters,
 	onRetry,
 }: LinesPageProps<Entry>): VNode {
-	const { state, count, paused } = lines;
-	const failed = state.value === "failed";
+	const { state, count, paused, failure } = lines;
 	return (
 		<Page scrolls width="full">
 			<PageHeader title={title} />
@@ -239,10 +246,14 @@ export function LinesPage<Entry>({
 				</div>
 				<LinesCount lines={lines} />
 				<div className="flex min-w-0 flex-[1_0_auto] flex-col gap-2">
-					{failed ? <RetryNotice title={t("logs:loadFailed")} onRetry={onRetry} /> : null}
+					{failure.value ? (
+						<RetryNotice title={t("logs:loadFailed")} retrying={state.value === "loading"} onRetry={onRetry}>
+							{failure.value}
+						</RetryNotice>
+					) : null}
 					<div className="relative flex min-w-0 flex-[1_0_auto] flex-col">
 						<LinesArea id={areaId} label={title} area={lines.area} />
-						{count.value || failed ? null : (
+						{count.value || failure.value ? null : (
 							<div className="absolute inset-0 grid place-items-center overflow-y-auto">
 								{state.value === "loading" ? (
 									<Loading block />

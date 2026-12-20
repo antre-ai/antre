@@ -57,17 +57,45 @@ describe("prTone", () => {
 	});
 });
 
+/** The row of a call, as the server tells it. */
+const running = (name: string, args: Record<string, unknown>, detail: string | null = null): string =>
+	toolText({ name, detail, args });
+
 test("toolText says what runs in the words of its card", () => {
-	assert.equal(toolText({ name: "exec", detail: "cargo test" }), "Run cargo test");
-	assert.equal(toolText({ name: "Read", detail: "src/main.rs" }), "Read src/main.rs");
-	assert.equal(toolText({ name: "memory_search", detail: "pizza" }), "Search the memory pizza");
-	assert.equal(toolText({ name: "browser", detail: "screenshot" }), "Take a screenshot of the page");
-	assert.equal(toolText({ name: "git_push", detail: "push" }), "Push the branch");
+	assert.equal(running("exec", { command: "cargo test" }, "cargo test"), "Run cargo test");
+	assert.equal(running("Read", { file_path: "/home/me/app/src/main.rs" }), "Read \u2026/app/src/main.rs");
+	assert.equal(running("memory_search", { query: "pizza" }), "Search the memory pizza");
+	assert.equal(running("git_push", { action: "push" }, "push"), "Push the branch");
+	assert.equal(running("task_list", { action: "create", subject: "Write the tests" }), "Task added Write the tests");
+	assert.equal(running("design_create", { title: "Pricing" }), "Create a design Pricing");
+});
+
+test("toolText names the thing that the verb is about, whatever else the call has", () => {
+	assert.equal(running("mcp_add", { name: "github", command: "npx" }, "npx"), "Add an MCP server github");
+	assert.equal(running("Grep", { pattern: "TODO", path: "src" }, "src"), "Search the files TODO in src");
+	assert.equal(
+		running("cron", { action: "add", job: { name: "Morning report" } }, "add"),
+		"Create a cron job Morning report",
+	);
+});
+
+test("toolText knows what a tool with several actions does", () => {
+	const url = "https://example.com";
+	assert.equal(running("browser", { action: "navigate", url }, url), `Open a web page ${url}`);
+	assert.equal(running("browser", { action: "screenshot" }, "screenshot"), "Take a screenshot of the page");
+	assert.equal(
+		running("process", { action: "start", command: "npm run dev" }, "npm run dev"),
+		"Run in a terminal npm run dev",
+	);
+	assert.equal(running("home_assistant", { operation: "turn_on", entity_id: "light.desk" }), "Turn on light.desk");
 });
 
 test("toolText keeps the name of a tool that has no words here", () => {
-	assert.equal(toolText({ name: "mcp__github__list_issues", detail: "open" }), "Tool: mcp__github__list_issues \u00b7 open");
-	assert.equal(toolText({ name: "browser", detail: "https://example.com" }), "Tool: browser \u00b7 https://example.com");
+	assert.equal(
+		running("mcp__github__list_issues", { query: "open" }, "open"),
+		"Tool: mcp__github__list_issues \u00b7 open",
+	);
+	assert.equal(running("browser", { action: "dance" }, "dance"), "Tool: browser \u00b7 dance");
 	assert.equal(toolText({ name: "constructor", detail: null }), "Tool: constructor");
 });
 

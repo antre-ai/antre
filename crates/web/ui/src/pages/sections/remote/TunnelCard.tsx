@@ -9,7 +9,7 @@ import { FormMessage, Notice } from "../../../components/ui/Notice";
 import { Loading } from "../../../components/ui/States";
 import { confirmAction } from "../../../confirm";
 import { t } from "../../../i18n";
-import { PasskeyWarning, RemoteError } from "./RemoteParts";
+import { PasskeyWarning, RemoteError, StatusError } from "./RemoteParts";
 import type { Tunnel } from "./remote-status";
 
 interface TunnelCardProps {
@@ -38,6 +38,7 @@ interface TunnelCardProps {
 /** The form of a public tunnel. Turning it on or off applies at once; the fields apply with Save. */
 function TunnelCard({ tunnel, ...texts }: TunnelCardProps): VNode {
 	const { status, form, changeForm } = tunnel;
+	const statusError = <StatusError service={texts.title} reader={tunnel} />;
 
 	function submit(event: Event): void {
 		event.preventDefault();
@@ -47,7 +48,7 @@ function TunnelCard({ tunnel, ...texts }: TunnelCardProps): VNode {
 	if (!status) {
 		return (
 			<Card title={texts.title} meta={texts.intro}>
-				{tunnel.loading ? <Loading label={texts.loadingLabel} /> : <RemoteError error={tunnel.loadError} />}
+				{tunnel.failure ? statusError : <Loading label={texts.loadingLabel} />}
 			</Card>
 		);
 	}
@@ -79,7 +80,8 @@ function TunnelCard({ tunnel, ...texts }: TunnelCardProps): VNode {
 						{texts.use}
 					</Notice>
 				</div>
-				<RemoteError error={tunnel.saveError ?? tunnel.loadError} />
+				<RemoteError error={tunnel.saveError} />
+				{tunnel.saveError ? null : statusError}
 				<TextField
 					id={texts.tokenId}
 					type="password"

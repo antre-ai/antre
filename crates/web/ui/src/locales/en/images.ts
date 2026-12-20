@@ -147,7 +147,7 @@ export default {
 	runsHere: "On this machine",
 	runsInCloud: "In the cloud",
 	backendSaved: "Saved. Restart Antre to use {{name}} by default.",
-	backendsFailed: "Could not load the backends.",
+	backendsFailed: "Could not load the backends",
 	installBackend: "Install {{name}}",
 	installCommand: "Command to install it",
 	loadingBackends: "Loading the backends…",

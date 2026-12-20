@@ -134,7 +134,7 @@ export default {
 	runsHere: "在本机上",
 	runsInCloud: "在云端",
 	backendSaved: "已保存。重启 Antre 后将默认使用 {{name}}。",
-	backendsFailed: "无法加载后端。",
+	backendsFailed: "无法加载后端",
 	installBackend: "安装 {{name}}",
 	installCommand: "安装命令",
 	loadingBackends: "正在加载后端…",

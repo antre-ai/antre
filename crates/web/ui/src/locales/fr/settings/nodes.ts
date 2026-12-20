@@ -2,7 +2,7 @@
 
 export default {
 	local: "Cette machine",
-	loadStatusFailed: "Impossible de savoir où s’exécutent les commandes.",
+	loadStatusFailed: "Impossible de savoir où s’exécutent les commandes",
 	testRouteFailed: "Impossible de tester la cible SSH.",
 	routeReachable: "La cible SSH répond",
 	routeCheckFailed: "La cible SSH ne répond pas",
@@ -87,7 +87,7 @@ export default {
 	refresh: "Actualiser",
 	intro:
 		"D’autres machines où les agents peuvent exécuter des commandes. Chaque agent choisit parmi celles qui sont disponibles.",
-	listFailed: "Impossible de charger cette liste.",
+	listFailed: "Impossible de charger cette liste",
 	cores_one: "{{count}} cœur",
 	cores_other: "{{count}} cœurs",
 	ram: "{{size}} de RAM",

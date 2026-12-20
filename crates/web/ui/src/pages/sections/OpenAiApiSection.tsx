@@ -16,7 +16,7 @@ import { Field, Fieldset } from "../../components/ui/Field";
 import { type FieldErrors, useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { List, ListRow } from "../../components/ui/List";
-import { FormMessage, Notice } from "../../components/ui/Notice";
+import { FormMessage } from "../../components/ui/Notice";
 import { Page, Section } from "../../components/ui/Page";
 import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
 import { SecretShownOnce } from "../../components/ui/SecretShownOnce";
@@ -446,22 +446,28 @@ export function OpenAiApiSection(): VNode {
 	const [keys, setKeys] = useState<KeysPayload | null>(null);
 	const [created, setCreated] = useState<CreatedKey | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [loading, setLoading] = useState(true);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [refused, setRefused] = useState<{ id: number; reason: string } | null>(null);
 	const [revoking, setRevoking] = useState<number | null>(null);
 
-	useEffect(() => {
-		Promise.all([
-			requestJson<OpenAiApiSettings>("/api/openai-api/settings"),
-			requestJson<KeysPayload>("/api/openai-api/keys"),
-		])
-			.then(([loadedSettings, loadedKeys]) => {
-				setSettings(loadedSettings);
-				setKeys(loadedKeys);
-			})
-			.catch((e: Error) => setError(reasonOf(e)))
-			.finally(rerender);
-	}, []);
+	async function load(): Promise<void> {
+		setLoading(true);
+		try {
+			const [loadedSettings, loadedKeys] = await Promise.all([
+				requestJson<OpenAiApiSettings>("/api/openai-api/settings"),
+				requestJson<KeysPayload>("/api/openai-api/keys"),
+			]);
+			setSettings(loadedSettings);
+			setKeys(loadedKeys);
+		} catch (failure) {
+			setError(reasonOf(failure));
+		} finally {
+			setLoading(false);
+		}
+	}
+
+	useEffect(() => void load(), []);
 
 	async function reloadKeys(): Promise<void> {
 		try {
@@ -500,7 +506,13 @@ export function OpenAiApiSection(): VNode {
 	if (!(settings && keys)) {
 		return (
 			<Page scrolls title={title} width="narrow">
-				{error ? <Notice tone="error">{error}</Notice> : <Loading />}
+				{error ? (
+					<RetryNotice title={t("settings:openaiApi.loadFailed")} retrying={loading} onRetry={() => void load()}>
+						{error}
+					</RetryNotice>
+				) : (
+					<Loading />
+				)}
 			</Page>
 		);
 	}

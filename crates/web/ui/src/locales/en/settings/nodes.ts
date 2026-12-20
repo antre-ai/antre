@@ -2,7 +2,7 @@
 
 export default {
 	local: "This machine",
-	loadStatusFailed: "Could not find out where the commands run.",
+	loadStatusFailed: "Could not find out where the commands run",
 	testRouteFailed: "Could not test the SSH target.",
 	routeReachable: "The SSH target answers",
 	routeCheckFailed: "The SSH target does not answer",
@@ -86,7 +86,7 @@ export default {
 	reject: "Deny",
 	refresh: "Refresh",
 	intro: "Other machines where the agents can run commands. Each agent chooses among those that are available.",
-	listFailed: "Could not load this list.",
+	listFailed: "Could not load this list",
 	cores_one: "{{count}} core",
 	cores_other: "{{count}} cores",
 	ram: "{{size}} RAM",

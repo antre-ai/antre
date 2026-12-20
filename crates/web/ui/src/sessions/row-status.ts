@@ -4,7 +4,7 @@
 // and the facts of its second line. Rendering is in SessionRow.tsx.
 
 import { t } from "../i18n";
-import { toolInShort } from "../pages/chat/transcript/tools/tool-names";
+import { knownTool } from "../pages/chat/transcript/tools/tool-names";
 import type { RowBranch, RowPullRequest, RowTool } from "../stores/session-row-store";
 
 /**
@@ -52,8 +52,8 @@ export function prTone(pr: RowPullRequest): PrTone {
 }
 
 /** What runs, in the words of its card in the chat: "Run cargo test". A tool from elsewhere keeps its name. */
-export function toolText({ name, detail }: RowTool): string {
-	const known = toolInShort(name, detail ?? "");
+export function toolText({ name, detail, args = {} }: RowTool): string {
+	const known = knownTool({ name, args });
 	if (known) return [t(known.verbKey), known.target].filter(Boolean).join(" ");
 	return t("sessions:row.tool", { tool: detail ? `${name} \u00b7 ${detail}` : name });
 }

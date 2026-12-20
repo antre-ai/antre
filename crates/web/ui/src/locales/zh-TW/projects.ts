@@ -5,6 +5,7 @@ export default {
 	about: "專案的運作方式",
 	context:
 		"在專案的工作階段中，Antre 會將資料夾中的指示檔案（CLAUDE.md、AGENTS.md、.cursorrules 及規則資料夾）提供給代理，並會先檢查其中是否有危險指示。如果為每個工作階段建立工作樹，每個工作階段都會在自己的 git 分支上工作。",
+	loadFailed: "無法載入專案",
 	empty: "尚無專案",
 	emptyHint: "在上方新增資料夾，或讓 Antre 尋找你的 git 儲存庫。",
 	alreadyAdded: "此資料夾已在清單中。",

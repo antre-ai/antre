@@ -102,6 +102,35 @@ test.describe("Header brand, session agent and tab title", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a machine name that does not fit is in a tooltip, and so is the name of a collapsed sidebar", async ({
+		page,
+	}) => {
+		const pageErrors = watchPageErrors(page);
+		const brand = page.locator("#titleLink");
+		const tooltip = page.getByRole("tooltip");
+		const callMachine = (name) =>
+			brand.evaluate((link, text) => {
+				link.querySelector(".app-brand-instance").textContent = text;
+				link.dataset.tip = `Antre ${text}`;
+			}, name);
+
+		await callMachine("mac");
+		await brand.hover();
+		await expect(brand).toHaveJSProperty("title", "");
+		await expect(tooltip).toHaveCount(0);
+
+		await page.mouse.move(700, 400);
+		await callMachine("workshop-mac-of-the-second-floor.local");
+		await brand.hover();
+		await expect(tooltip).toHaveText("Antre workshop-mac-of-the-second-floor.local");
+
+		await callMachine("mac");
+		await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
+		await brand.hover();
+		await expect(tooltip).toHaveText("Antre mac");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the title follows a rename and is Antre alone in settings", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const defaultAgent = await page.evaluate(() => window.__ANTRE__.identity.name);

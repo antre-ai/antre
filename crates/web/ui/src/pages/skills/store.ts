@@ -4,7 +4,7 @@ import { signal } from "@preact/signals";
 import { type Answer, confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { reasonOf } from "../../refusal";
+import { fetchOrThrow, reasonOf } from "../../refusal";
 import type { RpcResponse } from "../../types";
 import type { BundledCategory } from "../../types/skill-source";
 import { showToast } from "../../ui";
@@ -57,8 +57,8 @@ export const skills = signal<SkillSummary[]>([]);
 export const invalidSkills = signal<InvalidSkill[]>([]);
 /** True from the start: the page asks as soon as it is drawn, and is not empty before the answer. */
 export const loading = signal(true);
-/** The last list could not be read: what is shown may be old, or nothing. */
-export const loadFailed = signal(false);
+/** Why the last list could not be read: what is shown may be old, or nothing. */
+export const loadFailure = signal<string | null>(null);
 export const installProgresses = signal<InstallProgress[]>([]);
 /** Null until the server has answered. */
 export const bundledCategories = signal<BundledCategory[] | null>(null);
@@ -103,16 +103,15 @@ export function isOff(skill: SkillSummary): boolean {
 export async function fetchAllAsync(): Promise<void> {
 	loading.value = true;
 	try {
-		const response = await fetch("/api/skills");
-		if (!response.ok) throw new Error(`/api/skills answered ${response.status}`);
+		const response = await fetchOrThrow("/api/skills");
 		const data: SkillsPayload = await response.json();
 		if (data.skills) skills.value = data.skills;
 		if (data.repos) repos.value = data.repos;
 		invalidSkills.value = Array.isArray(data.invalid) ? data.invalid : [];
-		loadFailed.value = false;
+		loadFailure.value = null;
 	} catch (cause) {
 		console.error("The skills could not be read", cause);
-		loadFailed.value = true;
+		loadFailure.value = reasonOf(cause);
 	} finally {
 		loading.value = false;
 	}
@@ -167,10 +166,9 @@ export async function installRepo(source: string): Promise<string | null> {
 }
 
 export async function searchSkills(source: string, query: string): Promise<SkillSummary[]> {
-	const response = await fetch(
+	const response = await fetchOrThrow(
 		`/api/skills/search?source=${encodeURIComponent(source)}&q=${encodeURIComponent(query)}`,
 	);
-	if (!response.ok) throw new Error(`/api/skills/search answered ${response.status}`);
 	const data: SkillsPayload = await response.json();
 	return data.skills || [];
 }

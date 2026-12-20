@@ -136,6 +136,10 @@ async fn the_running_tool_and_a_failure_show_then_clear() {
     let row = rows_sent(&mut rx).pop().unwrap();
     assert_eq!(row["activity"]["tool"]["detail"], "cargo test");
     assert_eq!(
+        row["activity"]["tool"]["args"],
+        json!({ "command": "cargo test" })
+    );
+    assert_eq!(
         rows(&state).await["rows"]["background"]["activity"]["running"],
         true
     );

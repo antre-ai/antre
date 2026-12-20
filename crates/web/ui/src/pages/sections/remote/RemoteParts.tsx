@@ -1,8 +1,7 @@
-import type { ComponentChildren, VNode } from "preact";
+import type { VNode } from "preact";
 import { RichText } from "../../../components/RichText";
 import { Button, ButtonLink } from "../../../components/ui/Button";
 import { ChoiceCards } from "../../../components/ui/ChoiceCards";
-import { ExternalLink } from "../../../components/ui/ExternalLink";
 import { Field } from "../../../components/ui/Field";
 import { Notice } from "../../../components/ui/Notice";
 import { t } from "../../../i18n";
@@ -10,31 +9,19 @@ import { codeText } from "../../../refusal";
 import { navigate } from "../../../router";
 import { settingsPath } from "../../../routes";
 import type { RemoteMode } from "./remote-status";
+import { linkedText, StatusNotice, type StatusNoticeProps } from "./StatusNotice";
 
-/** The tools answer with the page that fixes the problem, such as the one that turns Funnel on. */
-function linkedText(text: string): ComponentChildren[] {
-	return text
-		.split(/(https?:\/\/[^\s]+)/g)
-		.filter(Boolean)
-		.map((part, index) =>
-			/^https?:\/\//.test(part) ? (
-				<ExternalLink key={index} href={part} className="break-all">
-					{part}
-				</ExternalLink>
-			) : (
-				part
-			),
-		);
+function isVaultLocked(error: string): boolean {
+	return error === codeText("VAULT_SEALED");
 }
 
 export function RemoteError({ error }: { error: string | null }): VNode | null {
 	if (!error) return null;
-	const isSealed = error === codeText("VAULT_SEALED");
 	return (
 		<Notice
 			tone="error"
 			actions={
-				isSealed ? (
+				isVaultLocked(error) ? (
 					<Button size="sm" onClick={() => navigate(settingsPath("vault"))}>
 						{t("settings:remote.unlockVault")}
 					</Button>
@@ -44,6 +31,13 @@ export function RemoteError({ error }: { error: string | null }): VNode | null {
 			<span className="whitespace-pre-line">{linkedText(error)}</span>
 		</Notice>
 	);
+}
+
+/** As `StatusNotice`, with the way to the vault when it is locked. */
+export function StatusError({ service, reader }: StatusNoticeProps): VNode | null {
+	const reason = reader.failure?.reason;
+	if (reason && isVaultLocked(reason)) return <RemoteError error={reason} />;
+	return <StatusNotice service={service} reader={reader} />;
 }
 
 interface MissingCliProps {

@@ -13,7 +13,10 @@ export type ReviewDecision = "approved" | "changesRequested";
 
 export interface RowTool {
 	name: string;
+	/** The main argument, for a tool without words in the interface. */
 	detail: string | null;
+	/** The texts and numbers among the arguments, cut short. */
+	args?: Record<string, unknown>;
 }
 
 export interface RowActivity {

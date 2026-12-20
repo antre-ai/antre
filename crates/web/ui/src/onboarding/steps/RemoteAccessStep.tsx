@@ -16,6 +16,7 @@ import {
 	type Mesh,
 	type NetbirdStatus,
 	publicAddress,
+	type StatusReader,
 	type TailscaleStatus,
 	type Tunnel,
 	useAuthReady,
@@ -24,6 +25,7 @@ import {
 	useNgrok,
 	useTailscale,
 } from "../../pages/sections/remote/remote-status";
+import { StatusNotice } from "../../pages/sections/remote/StatusNotice";
 import { ErrorPanel, Step, StepActions } from "../shared";
 
 type Connector = "tailscale" | "ngrok" | "netbird" | "cloudflare";
@@ -38,7 +40,9 @@ function missingTool(name: string, installed?: boolean, running?: boolean): stri
 // ── Panel of one connector ──────────────────────────────────
 
 interface ConnectorPanelProps {
-	connector: { status: object | null; loading: boolean };
+	connector: StatusReader<object>;
+	/** The name of the service. */
+	service: string;
 	enabled: boolean;
 	texts: {
 		intro: string;
@@ -61,7 +65,8 @@ interface ConnectorPanelProps {
 }
 
 function ConnectorPanel({
-	connector: { status, loading },
+	connector,
+	service,
 	enabled,
 	texts,
 	url,
@@ -72,7 +77,9 @@ function ConnectorPanel({
 	onToggle,
 	children,
 }: ConnectorPanelProps): VNode {
-	const unknown = status ? blocked : (error ?? undefined);
+	const { status, failure } = connector;
+	const loading = connector.loading && !failure;
+	const unknown = status ? blocked : failure?.reason;
 	return (
 		<>
 			<p className="text-small text-ink-muted">{texts.intro}</p>
@@ -85,7 +92,7 @@ function ConnectorPanel({
 					{url}
 				</ExternalLink>
 			) : null}
-			{error ? <ErrorPanel message={error} /> : null}
+			{error ? <ErrorPanel message={error} /> : <StatusNotice service={service} reader={connector} />}
 			{warning ? <Notice tone="warn">{warning}</Notice> : null}
 			{children}
 			<Button
@@ -116,6 +123,7 @@ function TailscalePanel({ tailscale, authReady }: { tailscale: Mesh<TailscaleSta
 	return (
 		<ConnectorPanel
 			connector={tailscale}
+			service="Tailscale"
 			enabled={enabled}
 			texts={{
 				intro: t("onboarding:remote.tailscaleIntro"),
@@ -153,6 +161,7 @@ function NetbirdPanel({ netbird }: { netbird: Mesh<NetbirdStatus> }): VNode {
 	return (
 		<ConnectorPanel
 			connector={netbird}
+			service="NetBird"
 			enabled={enabled}
 			texts={{
 				intro: t("onboarding:remote.netbirdIntro"),
@@ -187,12 +196,12 @@ interface TunnelPanelProps {
 	errors: FormErrors;
 }
 
-function tunnelState({ status, loadError, saveError, saving }: Tunnel) {
+function tunnelState({ status, saveError, saving }: Tunnel) {
 	return {
 		// What the server says, never what was asked of it: a refusal changes nothing.
 		enabled: status?.enabled === true,
 		url: status?.public_url,
-		error: saveError ?? loadError,
+		error: saveError,
 		warning: status?.passkey_warning,
 		busy: saving,
 	};
@@ -220,6 +229,7 @@ function NgrokPanel({ tunnel, errors }: TunnelPanelProps): VNode {
 	return (
 		<ConnectorPanel
 			connector={tunnel}
+			service="ngrok"
 			{...state}
 			texts={{
 				intro: t("onboarding:remote.ngrokIntro"),
@@ -282,6 +292,7 @@ function CloudflarePanel({ tunnel, errors, authReady }: TunnelPanelProps & { aut
 	return (
 		<ConnectorPanel
 			connector={tunnel}
+			service="Cloudflare"
 			{...state}
 			texts={{
 				intro: t("onboarding:remote.cloudflareIntro"),

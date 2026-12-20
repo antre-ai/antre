@@ -2,7 +2,7 @@
 
 export default {
 	local: "本機",
-	loadStatusFailed: "無法得知指令在哪裡執行。",
+	loadStatusFailed: "無法得知指令在哪裡執行",
 	testRouteFailed: "無法測試 SSH 目標。",
 	routeReachable: "SSH 目標可以連線",
 	routeCheckFailed: "無法連線到 SSH 目標",
@@ -83,7 +83,7 @@ export default {
 	reject: "拒絕",
 	refresh: "重新整理",
 	intro: "代理可以在其上執行指令的其他機器。每個代理會從可用的機器中選擇。",
-	listFailed: "無法載入此清單。",
+	listFailed: "無法載入此清單",
 	cores_one: "{{count}} 核",
 	cores_other: "{{count}} 核",
 	ram: "{{size}} 記憶體",

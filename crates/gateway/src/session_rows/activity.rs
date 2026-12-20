@@ -3,10 +3,16 @@
 
 use std::collections::HashMap;
 
-use {serde::Serialize, serde_json::Value};
+use {
+    serde::Serialize,
+    serde_json::{Map, Value},
+};
 
-/// Characters kept of an error reason or a tool argument.
+/// Characters kept of an error reason or of the main argument of a tool.
 const SHORT: usize = 80;
+
+/// Characters kept of each argument: more, as the end of a path says which file it is.
+const ARGUMENT: usize = 200;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -14,6 +20,8 @@ pub struct ToolActivity {
     pub name: String,
     /// The argument that says what the call does: a command, a path, a URL.
     pub detail: Option<String>,
+    /// What the interface names the call with, as its card does: its texts and numbers, cut short.
+    pub args: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -48,16 +56,16 @@ pub enum ChatSignal {
     Cleared,
 }
 
-fn shorten(text: &str) -> String {
+fn shorten(text: &str, max: usize) -> String {
     let line = text
         .lines()
         .map(str::trim)
         .find(|line| !line.is_empty())
         .unwrap_or_default();
-    if line.chars().count() <= SHORT {
+    if line.chars().count() <= max {
         return line.to_string();
     }
-    let mut cut: String = line.chars().take(SHORT - 1).collect();
+    let mut cut: String = line.chars().take(max - 1).collect();
     cut.push('…');
     cut
 }
@@ -81,7 +89,7 @@ fn error_reason(payload: &Value) -> String {
     }
     .or_else(|| non_empty(payload.get("message")))
     .unwrap_or("error");
-    shorten(reason)
+    shorten(reason, SHORT)
 }
 
 /// Argument keys that name what a tool call acts on, most telling first.
@@ -100,12 +108,48 @@ const DETAIL_KEYS: &[&str] = &[
 fn tool_detail(arguments: Option<&Value>) -> Option<String> {
     let arguments = arguments?;
     if let Some(text) = non_empty(Some(arguments)) {
-        return Some(shorten(text));
+        return Some(shorten(text, SHORT));
     }
     DETAIL_KEYS
         .iter()
         .find_map(|key| non_empty(arguments.get(*key)))
-        .map(shorten)
+        .map(|text| shorten(text, SHORT))
+}
+
+/// What names a call inside one of its objects: `job.name`, `data.entity_id`. The rest of an object, such as the
+/// environment of a program, stays out of the rows.
+const NESTED_KEYS: &[&str] = &["name", "entity_id"];
+
+fn short_value(value: &Value) -> Option<Value> {
+    match value {
+        Value::String(_) => non_empty(Some(value)).map(|text| shorten(text, ARGUMENT).into()),
+        Value::Number(_) => Some(value.clone()),
+        _ => None,
+    }
+}
+
+fn tool_args(arguments: Option<&Value>) -> Map<String, Value> {
+    let Some(arguments) = arguments.and_then(Value::as_object) else {
+        return Map::new();
+    };
+    arguments
+        .iter()
+        .filter_map(|(key, value)| {
+            let short = match value.as_object() {
+                Some(object) => {
+                    let names: Map<String, Value> = NESTED_KEYS
+                        .iter()
+                        .filter_map(|name| {
+                            Some(((*name).to_string(), short_value(object.get(*name)?)?))
+                        })
+                        .collect();
+                    (!names.is_empty()).then_some(Value::Object(names))
+                },
+                None => short_value(value),
+            };
+            Some((key.clone(), short?))
+        })
+        .collect()
 }
 
 /// `None` for events that change nothing (queue, notices, compaction…).
@@ -120,6 +164,7 @@ pub fn classify(payload: &Value) -> Option<ChatSignal> {
                 .unwrap_or("tool")
                 .to_string(),
             detail: tool_detail(payload.get("arguments")),
+            args: tool_args(payload.get("arguments")),
         }),
         "tool_call_end" => ChatSignal::ToolEnded,
         "final" => ChatSignal::Replied {

@@ -5,7 +5,7 @@
  */
 
 import { t } from "./i18n";
-import { fetchAnswer, reasonOf } from "./refusal";
+import { fetchAnswer, fetchOptional, reasonOf } from "./refusal";
 import { sessionPath } from "./session-path";
 import { activeSessionKey } from "./stores/session-store";
 
@@ -517,20 +517,9 @@ interface PushStatus {
 	subscriptions?: PushSubscriptionSummary[];
 }
 
-/**
- * Get push notification status from server.
- */
-export async function getPushStatus(): Promise<PushStatus | null> {
-	try {
-		const response = await fetch("/api/push/status");
-		if (!response.ok) {
-			return null;
-		}
-		return (await response.json()) as PushStatus;
-	} catch (e) {
-		console.error("Failed to get push status:", e);
-		return null;
-	}
+/** Throws why the server refuses to say it. */
+export function getPushStatus(): Promise<PushStatus | "notBuilt"> {
+	return fetchOptional("/api/push/status");
 }
 
 /**

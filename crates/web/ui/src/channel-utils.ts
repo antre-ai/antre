@@ -5,9 +5,10 @@
 import { get as getGon } from "./gon";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
-import type { RpcResponse } from "./types";
+import type { ChannelType, RpcResponse } from "./types";
 
-const CHANNEL_NAMES: Record<string, string> = {
+/** The names that services give themselves. Phone calls have none: their name is the one of the menu. */
+const CHANNEL_NAMES: Record<Exclude<ChannelType, "telephony">, string> = {
 	telegram: "Telegram",
 	whatsapp: "WhatsApp",
 	msteams: "Microsoft Teams",
@@ -21,7 +22,8 @@ const CHANNEL_NAMES: Record<string, string> = {
 /** The name of the service behind a kind of channel. */
 export function channelLabel(type: string | undefined): string {
 	const kind = type || "telegram";
-	return CHANNEL_NAMES[kind] ?? kind;
+	if (kind === "telephony") return t("settings:nav.items.phone");
+	return (CHANNEL_NAMES as Record<string, string | undefined>)[kind] ?? kind;
 }
 
 export const MATRIX_DOCS_URL = "https://antre-ai.github.io/docs/matrix";

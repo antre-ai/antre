@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { t } from "../../../i18n";
-import { type ApiRefusal, answerReason, fetchAnswer, reasonOf } from "../../../refusal";
+import { type ApiRefusal, answerReason, fetchAnswer, fetchOptional, reasonOf } from "../../../refusal";
 
 type Answer = ApiRefusal;
 
@@ -16,20 +16,15 @@ async function post<Body extends Answer>(url: string, body: object): Promise<{ o
 	return { ok: response.ok && !data.error, data };
 }
 
-/** A build without the feature has no such route: it answers 404, or with the page of the app. */
-async function readStatus<Status extends Answer>(url: string, notBuilt: string): Promise<Status> {
-	const response = await fetchAnswer(url);
-	const type = response.headers.get("content-type") || "";
-	if (response.status === 404 || !type.includes("application/json")) throw new Error(notBuilt);
-	const data = (await response.json()) as Status;
-	if (data.error) throw new Error(answerReason(data));
-	return data;
+/** Why the status could not be read: asking again is of no use when this version comes without the tool. */
+export interface StatusFailure {
+	reason: string;
+	notBuilt: boolean;
 }
 
-interface StatusReader<Status> {
+export interface StatusReader<Status> {
 	status: Status | null;
-	/** Why the status could not be read. */
-	loadError: string | null;
+	failure: StatusFailure | null;
 	loading: boolean;
 	setStatus: (status: Status) => void;
 	refresh: () => Promise<void>;
@@ -41,18 +36,20 @@ function useStatus<Status extends Answer>(
 	onRead?: (status: Status) => void,
 ): StatusReader<Status> {
 	const [status, setStatus] = useState<Status | null>(null);
-	const [loadError, setLoadError] = useState<string | null>(null);
+	const [failure, setFailure] = useState<StatusFailure | null>(null);
 	const [loading, setLoading] = useState(true);
 
 	async function refresh(): Promise<void> {
 		setLoading(true);
 		try {
-			const data = await readStatus<Status>(url, notBuilt);
+			const data = await fetchOptional<Status>(url);
+			if (data === "notBuilt") return setFailure({ reason: notBuilt, notBuilt: true });
+			if (data.error) throw new Error(answerReason(data));
 			setStatus(data);
-			setLoadError(null);
+			setFailure(null);
 			onRead?.(data);
 		} catch (error) {
-			setLoadError(reasonOf(error));
+			setFailure({ reason: reasonOf(error), notBuilt: false });
 		} finally {
 			setLoading(false);
 		}
@@ -62,7 +59,7 @@ function useStatus<Status extends Answer>(
 		void refresh();
 	}, []);
 
-	return { status, loadError, loading, setStatus, refresh };
+	return { status, failure, loading, setStatus, refresh };
 }
 
 export type RemoteMode = "off" | "serve" | "funnel";
@@ -98,6 +95,7 @@ export interface Mesh<Status extends MeshStatus> extends StatusReader<Status> {
 	mode: RemoteMode;
 	/** The mode being turned on. */
 	configuring: RemoteMode | null;
+	/** Why the mode could not be changed. */
 	error: string | null;
 	setMode: (mode: RemoteMode) => Promise<void>;
 }
@@ -122,7 +120,7 @@ function useMesh<Status extends MeshStatus>(provider: "tailscale" | "netbird", t
 		}
 	}
 
-	return { ...reader, mode: reader.status?.mode || "off", configuring, error: error ?? reader.loadError, setMode };
+	return { ...reader, mode: reader.status?.mode || "off", configuring, error, setMode };
 }
 
 export interface TunnelStatus extends Answer {

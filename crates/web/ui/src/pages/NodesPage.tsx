@@ -124,6 +124,8 @@ const activeTab = signal<NodesTab>("connected");
 const doctor = signal<DoctorSnapshot | null>(null);
 const doctorLoading = signal(false);
 const doctorError = signal("");
+/** Why the state of the remote routes is not known. */
+const doctorNotRead = signal("");
 const doctorTest = signal<DoctorTestResult | null>(null);
 const doctorTestLoading = signal(false);
 /** What is under way with the host pin of the active route. */
@@ -179,8 +181,9 @@ async function refreshDoctor(): Promise<void> {
 	try {
 		const response = await fetchOrThrow("/api/ssh/doctor");
 		doctor.value = await response.json();
+		doctorNotRead.value = "";
 	} catch (err) {
-		doctorError.value = withReason(t("settings:nodes.loadStatusFailed"), err);
+		doctorNotRead.value = reasonOf(err);
 	} finally {
 		doctorLoading.value = false;
 	}
@@ -550,7 +553,16 @@ function RemoteExecStatus(): VNode {
 		>
 			<div className={classNames("flex flex-col gap-4 p-4", checks.length > 0 && "border-b border-line")}>
 				{snapshot ? <KeyValue items={doctorFacts(snapshot)} /> : null}
-				{!snapshot && doctorLoading.value ? <Loading /> : null}
+				{doctorNotRead.value ? (
+					<RetryNotice
+						title={t("settings:nodes.loadStatusFailed")}
+						retrying={doctorLoading.value}
+						onRetry={() => void refreshDoctor()}
+					>
+						{doctorNotRead.value}
+					</RetryNotice>
+				) : null}
+				{snapshot || doctorNotRead.value || !doctorLoading.value ? null : <Loading />}
 				{doctorError.value ? <Notice tone="error">{doctorError.value}</Notice> : null}
 				{doctorTest.value ? <DoctorTestNotice result={doctorTest.value} /> : null}
 			</div>

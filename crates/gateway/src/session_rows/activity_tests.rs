@@ -27,6 +27,7 @@ fn a_turn_shows_its_tool_then_ends_idle() {
         Some(ToolActivity {
             name: "exec".into(),
             detail: Some("cargo test".into()),
+            args: Map::from_iter([("command".to_string(), json!("cargo test"))]),
         })
     );
     // Deltas while the tool runs change nothing: no event goes out.
@@ -126,4 +127,49 @@ fn reasons_and_details_are_short_single_lines() {
         panic!("expected a tool");
     };
     assert!(bare.detail.is_none());
+}
+
+#[test]
+fn a_tool_keeps_the_short_texts_that_name_its_call() {
+    let path = format!("/{}/main.rs", "src/".repeat(60));
+    let Some(ChatSignal::ToolStarted(tool)) = classify(&json!({
+        "state": "tool_call_start",
+        "toolName": "mcp_add",
+        "arguments": {
+            "command": "npx",
+            "name": " github ",
+            "path": path,
+            "timeout": 30,
+            "enabled": true,
+            "args": ["-y", "server"],
+            "env": { "TOKEN": "secret" },
+            "job": { "name": "Morning report", "prompt": "Write it" },
+        },
+    })) else {
+        panic!("expected a tool");
+    };
+    assert_eq!(tool.detail.as_deref(), Some("npx"));
+    assert_eq!(tool.args["name"], "github");
+    assert_eq!(tool.args["timeout"], 30);
+    assert_eq!(tool.args["job"], json!({ "name": "Morning report" }));
+    assert_eq!(
+        tool.args["path"].as_str().unwrap().chars().count(),
+        ARGUMENT
+    );
+    for left_out in ["enabled", "args", "env"] {
+        assert!(!tool.args.contains_key(left_out), "{left_out}");
+    }
+}
+
+#[test]
+fn arguments_that_are_one_text_have_no_names() {
+    let Some(ChatSignal::ToolStarted(tool)) = classify(&json!({
+        "state": "tool_call_start",
+        "toolName": "shell",
+        "arguments": "ls -la",
+    })) else {
+        panic!("expected a tool");
+    };
+    assert_eq!(tool.detail.as_deref(), Some("ls -la"));
+    assert!(tool.args.is_empty());
 }

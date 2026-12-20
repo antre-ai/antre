@@ -46,12 +46,12 @@ const DIRECTION_TEXTS: Record<VoiceDirection, { name: string; intro: string; dis
 export function VoiceSection(): VNode {
 	/** Null when the server did not give them. */
 	const [allProviders, setAllProviders] = useState<VoiceProviders | null>(null);
-	const [providersFailed, setProvidersFailed] = useState(false);
+	const [providersFailure, setProvidersFailure] = useState<string | null>(null);
 	const [loaded, setLoaded] = useState(false);
 	const [configuring, setConfiguring] = useState<VoiceProviderData | null>(null);
 	const [voxtralReqs, setVoxtralReqs] = useState<VoxtralRequirements | null>(null);
 	const [personas, setPersonas] = useState<VoicePersonaResponse[] | null>(null);
-	const [personasFailed, setPersonasFailed] = useState(false);
+	const [personasFailure, setPersonasFailure] = useState<string | null>(null);
 	const [activeTab, setActiveTab] = useState<VoiceTab>("stt");
 	const tests = useVoiceTests();
 	const lastFetch = useRef(0);
@@ -69,17 +69,21 @@ export function VoiceSection(): VNode {
 		if (voxtral?.ok) setVoxtralReqs(voxtral.payload as VoxtralRequirements);
 		// A fetch that ends with the connection is made again by the next one.
 		if (!(providers?.ok || connected.value)) return;
-		setProvidersFailed(!providers?.ok);
+		setProvidersFailure(providers?.ok ? null : reasonOf(providers?.error));
 		setLoaded(true);
 	}
 
 	async function fetchPersonas(): Promise<void> {
 		lastPersonasFetch.current += 1;
 		const thisFetch = lastPersonasFetch.current;
-		const answer = await listVoicePersonas().catch(() => null);
-		if (thisFetch !== lastPersonasFetch.current) return;
-		if (answer) setPersonas(answer.personas || []);
-		if (answer || connected.value) setPersonasFailed(!answer);
+		try {
+			const answer = await listVoicePersonas();
+			if (thisFetch !== lastPersonasFetch.current) return;
+			setPersonas(answer.personas || []);
+			setPersonasFailure(null);
+		} catch (cause) {
+			if (thisFetch === lastPersonasFetch.current && connected.value) setPersonasFailure(reasonOf(cause));
+		}
 	}
 
 	useEffect(() => {
@@ -119,7 +123,7 @@ export function VoiceSection(): VNode {
 						key={activeTab}
 						type={activeTab}
 						providers={allProviders?.[activeTab] ?? null}
-						failed={providersFailed}
+						failure={providersFailure}
 						tests={tests}
 						onConfigure={setConfiguring}
 						onChanged={fetchVoiceStatus}
@@ -128,9 +132,13 @@ export function VoiceSection(): VNode {
 				{activeTab === "personas" ? (
 					<>
 						<p className="m-0 text-small text-ink-muted">{t("settings:voice.personasIntro")}</p>
-						{personasFailed ? <RetryNotice title={t("settings:voice.personasFailed")} onRetry={fetchPersonas} /> : null}
+						{personasFailure ? (
+							<RetryNotice title={t("settings:voice.personasFailed")} onRetry={fetchPersonas}>
+								{personasFailure}
+							</RetryNotice>
+						) : null}
 						{personas ? <VoicePersonasPanel personas={personas} onChanged={fetchPersonas} /> : null}
-						{personas || personasFailed ? null : <Loading block />}
+						{personas || personasFailure ? null : <Loading block />}
 					</>
 				) : null}
 				{activeTab === "input" ? <VoiceInputPanel /> : null}
@@ -154,8 +162,8 @@ export function VoiceSection(): VNode {
 interface VoiceProvidersPanelProps {
 	type: VoiceDirection;
 	providers: VoiceProviderData[] | null;
-	/** The last read was refused: what is here may be out of date. */
-	failed: boolean;
+	/** Why the last read was refused: what is here may be out of date. */
+	failure: string | null;
 	tests: VoiceTests;
 	onConfigure: (provider: VoiceProviderData) => void;
 	/** Reads the providers again, without hiding them meanwhile. */
@@ -165,7 +173,7 @@ interface VoiceProvidersPanelProps {
 function VoiceProvidersPanel({
 	type,
 	providers,
-	failed,
+	failure,
 	tests,
 	onConfigure,
 	onChanged,
@@ -210,7 +218,11 @@ function VoiceProvidersPanel({
 					<RichText text={t(texts.disabled)} />
 				</Notice>
 			) : null}
-			{failed ? <RetryNotice title={t("settings:voice.providersFailed")} onRetry={onChanged} /> : null}
+			{failure ? (
+				<RetryNotice title={t("settings:voice.providersFailed")} onRetry={onChanged}>
+					{failure}
+				</RetryNotice>
+			) : null}
 			{providers?.length ? (
 				<List label={t(texts.name)}>
 					{providers.map((provider) => (

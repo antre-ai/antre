@@ -1,6 +1,10 @@
 // The banner that says a newer version exists, drawn by the template of the page.
 
+import type { VNode } from "preact";
+import { useState } from "preact/hooks";
+import { Button } from "./components/ui/Button";
 import { CodeBlock } from "./components/ui/CodeBlock";
+import { renderInto } from "./components/ui/render";
 import { confirmAction } from "./confirm";
 import { onEvent } from "./events";
 import * as gon from "./gon";
@@ -55,39 +59,57 @@ async function showCommand(command: string): Promise<void> {
 	if (copy) await copyToClipboard(command);
 }
 
-async function updateNow(button: HTMLButtonElement): Promise<void> {
-	const say = (key: string, busy = false): void => {
-		button.dataset.i18n = key;
-		button.textContent = t(key);
-		button.disabled = busy;
-	};
-	say("common:update.updating", true);
-	try {
-		const response = await fetchOrThrow("/api/system/update", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: "{}",
-		});
-		const answer: UpdateAnswer = await response.json();
-		if (answer.error) throw new Error(answer.error);
-		if (answer.restarting) {
-			say("common:update.restarting", true);
-		} else if (answer.status === "already_up_to_date") {
-			say("common:update.upToDate", true);
-		} else {
-			say("common:banners.updateNow");
+type Stage = "ready" | "updating" | "restarting" | "upToDate";
+
+const STAGE_LABELS: Record<Stage, string> = {
+	ready: "common:banners.updateNow",
+	updating: "common:update.updating",
+	restarting: "common:update.restarting",
+	upToDate: "common:update.upToDate",
+};
+
+function UpdateButton(): VNode {
+	const [stage, setStage] = useState<Stage>("ready");
+	const isDone = stage === "upToDate";
+
+	async function updateNow(): Promise<void> {
+		setStage("updating");
+		try {
+			const response = await fetchOrThrow("/api/system/update", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: "{}",
+			});
+			const answer: UpdateAnswer = await response.json();
+			if (answer.error) throw new Error(answer.error);
+			if (answer.restarting) return setStage("restarting");
+			if (answer.status === "already_up_to_date") return setStage("upToDate");
+			setStage("ready");
 			if (answer.command) await showCommand(answer.command);
+		} catch (error) {
+			setStage("ready");
+			showToast(withReason(t("common:update.failed"), error), "error");
 		}
-	} catch (error) {
-		say("common:banners.updateNow");
-		showToast(withReason(t("common:update.failed"), error), "error");
 	}
+
+	return (
+		<Button
+			variant="primary"
+			size="sm"
+			busy={stage === "updating" || stage === "restarting"}
+			// Its text says why: a `disabledReason` would repeat it in a tooltip.
+			aria-disabled={isDone || undefined}
+			onClick={isDone ? undefined : () => void updateNow()}
+		>
+			{t(STAGE_LABELS[stage])}
+		</Button>
+	);
 }
 
 export function initUpdateBanner(): void {
 	document.getElementById("updateDismissBtn")?.addEventListener("click", dismiss);
-	const button = document.getElementById("updateNowBtn") as HTMLButtonElement | null;
-	button?.addEventListener("click", () => void updateNow(button));
+	const actions = document.querySelector("#updateBanner .an-actions");
+	if (actions) renderInto(actions, <UpdateButton />);
 	show(gon.get("update"));
 	gon.onChange("update", show);
 	onEvent("update.available", show);

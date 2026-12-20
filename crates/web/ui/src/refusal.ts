@@ -86,3 +86,15 @@ export async function fetchOrThrow(url: string, init?: RequestInit, fallback?: s
 	if (!response.ok) throw new Error(await responseReason(response, fallback));
 	return response;
 }
+
+/**
+ * As `fetchOrThrow`, for a feature that this version may come without: its route then answers 404, or with the page of
+ * the app.
+ */
+export async function fetchOptional<Body>(url: string): Promise<Body | "notBuilt"> {
+	const response = await fetchAnswer(url);
+	const isJson = response.headers.get("content-type")?.includes("application/json");
+	if (response.status === 404 || (response.ok && !isJson)) return "notBuilt";
+	if (!response.ok) throw new Error(await responseReason(response));
+	return response.json();
+}
