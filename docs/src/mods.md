@@ -371,7 +371,9 @@ previous version's parts until it is approved.
 Plugin MCP servers run like the servers in `mcp-servers.toml`, with the
 default trust tier (`read-only`), but are not written to that file:
 `mcp.list` shows them with `"managed": true`, and a server name already
-configured there is never replaced. Stdio
+configured there is never replaced. A server turned off in **Settings › MCP**
+stays off after a restart and an update of the plugin, until it is turned on
+again or the plugin is uninstalled. Stdio
 servers get `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` in their
 environment, and `${VAR}` in their command, arguments and environment
 expands from the process environment as in Claude Code. HTTPS servers

@@ -932,6 +932,9 @@ impl McpManager {
 
     /// Enable a server and start it.
     pub async fn enable_server(&self, name: &str) -> Result<bool> {
+        if let Some(config) = self.set_managed_enabled(name, true).await {
+            return self.start_server(name, &config).await.map(|()| true);
+        }
         let config = {
             let mut inner = self.inner.write().await;
             if !inner.registry.enable(name)? {
@@ -948,6 +951,9 @@ impl McpManager {
     /// Disable a server and stop it.
     pub async fn disable_server(&self, name: &str) -> Result<bool> {
         self.stop_server(name).await;
+        if self.set_managed_enabled(name, false).await.is_some() {
+            return Ok(true);
+        }
         let mut inner = self.inner.write().await;
         inner.registry.disable(name)
     }
@@ -957,8 +963,13 @@ impl McpManager {
         self.inner.read().await.registry.clone()
     }
 
-    /// Update a server's configuration and restart it if running.
-    pub async fn update_server(&self, name: &str, config: McpServerConfig) -> Result<()> {
+    /// Update a server's configuration and restart it if running. `Err` means
+    /// nothing was saved; `Ok(Some(error))` that only the restart failed.
+    pub async fn update_server(
+        &self,
+        name: &str,
+        config: McpServerConfig,
+    ) -> Result<Option<crate::Error>> {
         // A registered slot represents a server that is running or in the
         // process of starting. Empty slots must still be restarted after the
         // configuration change.
@@ -980,9 +991,9 @@ impl McpManager {
         // has temporarily removed its client.
         self.stop_server(name).await;
         if was_running {
-            self.start_server(name, &updated_config).await?;
+            return Ok(self.start_server(name, &updated_config).await.err());
         }
-        Ok(())
+        Ok(None)
     }
 
     /// Shut down all servers.
@@ -1156,7 +1167,7 @@ mod tests {
         // The replacement command is intentionally unavailable. Its start
         // failure proves that update_server attempted to restart the server
         // rather than leaving it stopped after invalidating the old slot.
-        assert!(result.is_err());
+        assert!(result.unwrap().is_some());
 
         let inner = mgr.inner.read().await;
         let replacement_slot = inner.clients.get("test").unwrap();

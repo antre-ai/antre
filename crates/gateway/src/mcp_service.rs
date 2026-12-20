@@ -87,6 +87,26 @@ impl LiveMcpService {
         *self.credential_store.write().await = Some(credential_store);
     }
 
+    /// Keep the on/off choice of a mod's server, which the registry does not
+    /// hold. Does nothing for a configured server.
+    async fn remember_managed(&self, name: &str, enabled: bool) -> Result<(), ServiceError> {
+        #[cfg(feature = "mods")]
+        if self.manager.is_managed(name).await
+            && let Some(service) = crate::mods::service()
+        {
+            let name = name.to_string();
+            tokio::task::spawn_blocking(move || {
+                crate::server::plugin_components::remember_mcp_server(&service, &name, enabled)
+            })
+            .await
+            .map_err(ServiceError::message)?
+            .map_err(ServiceError::message)?;
+        }
+        #[cfg(not(feature = "mods"))]
+        let _ = (name, enabled);
+        Ok(())
+    }
+
     async fn refresh_manager_env_overrides(&self) {
         let credential_store = self.credential_store.read().await.clone();
         let env_overrides = if let Some(store) = credential_store {
@@ -219,6 +239,7 @@ impl McpService for LiveMcpService {
             .filter(|v| !v.is_empty())
             .map(ToOwned::to_owned);
         self.refresh_manager_env_overrides().await;
+        self.remember_managed(name, true).await?;
 
         match self.manager.enable_server(name).await {
             Ok(_) => {
@@ -260,6 +281,7 @@ impl McpService for LiveMcpService {
             .and_then(|v| v.as_str())
             .ok_or_else(|| "missing 'name' parameter".to_string())?;
 
+        self.remember_managed(name, false).await?;
         let ok = self
             .manager
             .disable_server(name)
@@ -317,6 +339,12 @@ impl McpService for LiveMcpService {
             .get("name")
             .and_then(|v| v.as_str())
             .ok_or_else(|| "missing 'name' parameter".to_string())?;
+        let redirect_uri = params
+            .get("redirectUri")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(ToOwned::to_owned);
         let existing = self
             .manager
             .registry_snapshot()
@@ -329,14 +357,42 @@ impl McpService for LiveMcpService {
             .map_err(|e| ServiceError::message(e.to_string()))?;
         self.refresh_manager_env_overrides().await;
 
-        self.manager
+        let start_error = self
+            .manager
             .update_server(name, config)
             .await
             .map_err(ServiceError::message)?;
 
         self.sync_tools_if_ready().await;
 
-        Ok(serde_json::json!({ "ok": true }))
+        let Some(error) = start_error else {
+            return Ok(serde_json::json!({ "ok": true, "saved": true }));
+        };
+        let needs_sign_in = matches!(
+            error,
+            antre_mcp::Error::Manager(antre_mcp::McpManagerError::OAuthRequired { .. })
+        );
+        let Some(uri) = redirect_uri.filter(|_| needs_sign_in) else {
+            return Ok(serde_json::json!({
+                "ok": true,
+                "saved": true,
+                "oauthPending": needs_sign_in,
+                "startError": error.to_string(),
+            }));
+        };
+        Ok(match self.manager.oauth_start_server(name, &uri).await {
+            Ok(auth_url) => serde_json::json!({
+                "ok": true,
+                "saved": true,
+                "oauthPending": true,
+                "authUrl": auth_url,
+            }),
+            Err(error) => serde_json::json!({
+                "ok": true,
+                "saved": true,
+                "startError": error.to_string(),
+            }),
+        })
     }
 
     async fn reauth(&self, params: Value) -> ServiceResult {
@@ -557,7 +613,7 @@ fn server_and_uri(params: &Value) -> Result<(&str, &str), ServiceError> {
     ))
 }
 
-#[allow(clippy::unwrap_used)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
 #[cfg(test)]
 mod tests {
     use {
@@ -570,6 +626,7 @@ mod tests {
     use super::*;
 
     const URL: &str = "https://mcp.example.com/mcp";
+    const MISSING: &str = "/nonexistent/antre-mcp-test-binary";
 
     /// A service with the server `notes`, whose logins are saved in `stores`.
     async fn service(dir: &std::path::Path, stores: SignInStores) -> LiveMcpService {
@@ -622,5 +679,60 @@ mod tests {
         assert_eq!(response["removed"], true);
         assert_eq!(response["warnings"][0]["code"], "sign_in_kept");
         assert!(service.list().await.unwrap().as_array().unwrap().is_empty());
+    }
+
+    async fn service_with_stopped_server(dir: &std::path::Path) -> LiveMcpService {
+        let registry = McpRegistry::load(&dir.join("mcp-servers.toml")).unwrap();
+        let manager = Arc::new(McpManager::new(registry));
+        manager
+            .add_server(
+                "notes".into(),
+                antre_mcp::McpServerConfig {
+                    command: "true".into(),
+                    ..Default::default()
+                },
+                false,
+            )
+            .await
+            .unwrap();
+        LiveMcpService::new(manager, HashMap::new(), None)
+    }
+
+    #[tokio::test]
+    async fn update_says_the_change_is_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = service_with_stopped_server(dir.path()).await;
+        let answer = service
+            .update(json!({ "name": "notes", "command": MISSING }))
+            .await
+            .unwrap();
+        assert_eq!(answer, json!({ "ok": true, "saved": true }));
+    }
+
+    #[tokio::test]
+    async fn update_tells_a_failed_start_from_a_failed_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = service_with_stopped_server(dir.path()).await;
+        // A start that fails keeps the slot, so the update starts it again.
+        let params = json!({ "name": "notes", "command": MISSING });
+        service.update(params.clone()).await.unwrap();
+        assert!(service.restart(json!({ "name": "notes" })).await.is_err());
+
+        let answer = service.update(params).await.unwrap();
+        assert_eq!(answer["saved"], true);
+        assert_eq!(answer["oauthPending"], false);
+        assert!(!answer["startError"].as_str().unwrap().is_empty());
+        let saved = std::fs::read_to_string(dir.path().join("mcp-servers.toml")).unwrap();
+        assert!(saved.contains(MISSING));
+
+        // The registry cannot be written over a folder.
+        std::fs::remove_file(dir.path().join("mcp-servers.toml")).unwrap();
+        std::fs::create_dir(dir.path().join("mcp-servers.toml")).unwrap();
+        assert!(
+            service
+                .update(json!({ "name": "notes", "command": "true" }))
+                .await
+                .is_err()
+        );
     }
 }

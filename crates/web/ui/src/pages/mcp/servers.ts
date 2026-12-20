@@ -164,22 +164,6 @@ export function listedServer(name: string): McpServer | undefined {
 	return servers.value.find((server) => server.name === name);
 }
 
-/** What the list shows of the settings of a server and of its last start. */
-function shownState(server: McpServer): string {
-	const { display_name, transport, command, args, url, env_names, header_names } = server;
-	const settings = [display_name, transport, command, args, url, env_names, header_names, server.request_timeout_secs];
-	return JSON.stringify([...settings, server.last_error, server.auth_state]);
-}
-
-/**
- * `mcp.update` writes the change, then starts the server again: its error may come from that start alone.
- * Compares the list with the server as it was `before` the change.
- */
-export function wasChangeSaved(before: McpServer, reason: string): boolean {
-	const now = listedServer(before.name);
-	return Boolean(now && (shownState(now) !== shownState(before) || now.last_error?.startsWith(reason)));
-}
-
 export function needsSignIn(server: McpServer): boolean {
 	return server.auth_state === "awaiting_browser" || server.auth_state === "failed";
 }

@@ -5,14 +5,17 @@
 //! managed servers: listed by `mcp.list`, never written to `mcp-servers.toml`.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock},
 };
 
 use {
     antre_mcp::{McpServerConfig, TransportType as McpTransportType},
-    antre_mods::claude_plugin::{ClaudePlugin, McpTransport, PLUGIN_PUBLISHER, PluginMcpServer},
+    antre_mods::{
+        claude_plugin::{ClaudePlugin, McpTransport, PLUGIN_PUBLISHER, PluginMcpServer},
+        service::ModService,
+    },
     secrecy::SecretString,
     tracing::{info, warn},
 };
@@ -112,9 +115,50 @@ pub(crate) struct PluginComponents {
     pub mcp_servers: BTreeMap<String, (McpServerConfig, PathBuf)>,
 }
 
-pub(crate) fn collect(plugins: &[(PathBuf, ClaudePlugin)], data_root: &Path) -> PluginComponents {
+/// An enabled plugin, with what the user chose for it.
+pub(crate) struct EnabledPlugin {
+    pub root: PathBuf,
+    pub plugin: ClaudePlugin,
+    /// Its MCP servers the user turned off.
+    pub disabled_mcp_servers: BTreeSet<String>,
+}
+
+fn enabled_plugins(service: &ModService) -> Vec<EnabledPlugin> {
+    service
+        .enabled_claude_plugins()
+        .into_iter()
+        .map(|(id, root, plugin)| EnabledPlugin {
+            disabled_mcp_servers: service.disabled_mcp_servers(&id),
+            root,
+            plugin,
+        })
+        .collect()
+}
+
+/// Keep whether the managed MCP server `name` is on, for the next start.
+pub(crate) fn remember_mcp_server(
+    service: &ModService,
+    name: &str,
+    enabled: bool,
+) -> antre_mods::Result<()> {
+    for (id, _, plugin) in service.enabled_claude_plugins() {
+        for server in &plugin.mcp_servers {
+            if server_name(&plugin.name, &server.name) == name {
+                service.set_mcp_server_enabled(&id, &server.name, enabled)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn collect(plugins: &[EnabledPlugin], data_root: &Path) -> PluginComponents {
     let mut components = PluginComponents::default();
-    for (root, plugin) in plugins {
+    for EnabledPlugin {
+        root,
+        plugin,
+        disabled_mcp_servers,
+    } in plugins
+    {
         // Same folder as the plugin's hooks get: one per mod id.
         let data_dir = data_root.join(format!("{PLUGIN_PUBLISHER}.{}", plugin.name));
         components
@@ -129,7 +173,13 @@ pub(crate) fn collect(plugins: &[(PathBuf, ClaudePlugin)], data_root: &Path) -> 
         for server in &plugin.mcp_servers {
             components.mcp_servers.insert(
                 server_name(&plugin.name, &server.name),
-                (server_config(server, root, &data_dir), root.clone()),
+                (
+                    McpServerConfig {
+                        enabled: !disabled_mcp_servers.contains(&server.name),
+                        ..server_config(server, root, &data_dir)
+                    },
+                    root.clone(),
+                ),
             );
         }
     }
@@ -139,14 +189,8 @@ pub(crate) fn collect(plugins: &[(PathBuf, ClaudePlugin)], data_root: &Path) -> 
 /// Bring skills, output styles and MCP servers in line with the enabled,
 /// granted plugin mods.
 pub(crate) async fn sync() {
-    let plugins: Vec<(PathBuf, ClaudePlugin)> = crate::mods::service()
-        .map(|service| {
-            service
-                .enabled_claude_plugins()
-                .into_iter()
-                .map(|(_, root, plugin)| (root, plugin))
-                .collect()
-        })
+    let plugins = crate::mods::service()
+        .map(|service| enabled_plugins(&service))
         .unwrap_or_default();
     let data_root = antre_config::data_dir().join("mods").join("plugin-data");
     let components = collect(&plugins, &data_root);
@@ -195,13 +239,16 @@ pub(crate) async fn sync() {
         {
             warn!(server = %name, %error, "cannot create plugin data directory");
         }
+        let enabled = config.enabled;
         match manager.start_managed(&name, config).await {
             Ok(()) => {
                 RUNNING
                     .lock()
                     .unwrap_or_else(|error| error.into_inner())
                     .insert(name.clone(), root);
-                info!(server = %name, "started plugin MCP server");
+                if enabled {
+                    info!(server = %name, "started plugin MCP server");
+                }
             },
             Err(error) => warn!(server = %name, %error, "plugin MCP server failed to start"),
         }
@@ -296,7 +343,11 @@ mod tests {
     fn collect_gathers_every_plugin_component() {
         let root = PathBuf::from("/store/abc");
         let components = collect(
-            &[(root.clone(), plugin(vec![stdio(), http(false)]))],
+            &[EnabledPlugin {
+                root: root.clone(),
+                plugin: plugin(vec![stdio(), http(false)]),
+                disabled_mcp_servers: BTreeSet::from(["docs.v2".to_string()]),
+            }],
             Path::new("/data"),
         );
         assert_eq!(components.skill_dirs, vec![root.join("skills/release")]);
@@ -312,5 +363,59 @@ mod tests {
         let (db, from) = &components.mcp_servers["plugin_deploy-tools_db"];
         assert_eq!(from, &root);
         assert_eq!(db.args, vec!["--data", "/data/claude-plugin.deploy-tools"]);
+        assert!(db.enabled);
+        assert!(
+            !components.mcp_servers["plugin_deploy-tools_docs_v2"]
+                .0
+                .enabled
+        );
+    }
+
+    #[test]
+    fn a_server_turned_off_stays_off_after_a_restart() {
+        use antre_mods::{ConsentState, InstallMode, ModId, service::ModsSettings};
+
+        let dir = tempfile::tempdir().unwrap();
+        let package = dir.path().join("package");
+        std::fs::create_dir_all(package.join(".claude-plugin")).unwrap();
+        std::fs::write(
+            package.join(".claude-plugin/plugin.json"),
+            r#"{"name": "tools", "version": "1.0.0", "description": "Tools"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            package.join(".mcp.json"),
+            r#"{"mcpServers": {"db.main": {"command": "db"}, "docs": {"command": "docs"}}}"#,
+        )
+        .unwrap();
+        let open = || ModService::open(ModsSettings::new(dir.path().join("mods"))).unwrap();
+        let enabled = |service: &ModService| -> Vec<bool> {
+            collect(&enabled_plugins(service), Path::new("/data"))
+                .mcp_servers
+                .values()
+                .map(|(config, _)| config.enabled)
+                .collect()
+        };
+
+        let service = open();
+        let id = ModId::parse("claude-plugin.tools").unwrap();
+        service.install_local(&package).unwrap();
+        let ConsentState::Pending { consent_hash, .. } = service.get(&id).unwrap().consent else {
+            panic!("a new plugin waits for consent");
+        };
+        service
+            .grant(&id, consent_hash.as_str(), InstallMode::Interactive)
+            .unwrap();
+        service.enable(&id).unwrap();
+        assert_eq!(enabled(&service), vec![true, true]);
+
+        remember_mcp_server(&service, "plugin_tools_db_main", false).unwrap();
+        remember_mcp_server(&service, "someone-else", false).unwrap();
+        drop(service);
+        let service = open();
+        assert_eq!(enabled(&service), vec![false, true]);
+
+        remember_mcp_server(&service, "plugin_tools_db_main", true).unwrap();
+        assert_eq!(enabled(&open()), vec![true, true]);
     }
 }

@@ -370,12 +370,12 @@ test.describe("MCP page", () => {
 		};
 		let server = { ...notes };
 		let after = server;
-		let answer = "the registry is locked";
+		let answer = { __error: "the registry is locked" };
 		await page.route("**/api/mcp", (route) => route.fulfill({ json: [server] }));
 		const { params } = await mockRpcs(page, {
 			"mcp.update": () => {
 				server = after;
-				return { __error: answer };
+				return answer;
 			},
 		});
 		await navigateAndWait(page, "/settings/mcp");
@@ -390,7 +390,7 @@ test.describe("MCP page", () => {
 		await expect(row.getByRole("alert")).toContainText("Could not save the serverthe registry is locked");
 		await expect(command).toHaveValue("no-such-program");
 
-		answer = reason;
+		answer = { ok: true, saved: true, oauthPending: false, startError: reason };
 		after = { ...notes, state: "stopped", command: "no-such-program", last_error: `${reason}: not found` };
 		await save.click();
 		await expect(page.getByTestId("toast")).toContainText("“notes” was saved but did not start");
@@ -399,7 +399,14 @@ test.describe("MCP page", () => {
 		await expect(row).toContainText(`The server is enabled but did not start${reason}: not found`);
 
 		// The new address is saved too when its server only waits for a sign-in.
-		answer = "MCP server 'notes' requires OAuth authentication";
+		await page.evaluate(() => {
+			window.open = (url) => {
+				window.__opened = url;
+				return null;
+			};
+		});
+		const authUrl = "https://auth.example.com/authorize";
+		answer = { ok: true, saved: true, oauthPending: true, authUrl };
 		after = { ...notes, state: "stopped", transport: "sse", url: "https://mcp.example.com/mcp", auth_state: "failed" };
 		await edit.click();
 		await row.getByRole("radio", { name: "SSE (remote)", exact: true }).click();
@@ -413,6 +420,8 @@ test.describe("MCP page", () => {
 		await save.click();
 		await expect(row.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
 		await expect(address).toHaveCount(0);
+		expect(await page.evaluate(() => window.__opened)).toBe(authUrl);
+		expect(params("mcp.update").at(-1).redirectUri).toContain("/auth/callback");
 		await expect(row.getByText("Could not save the server", { exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});

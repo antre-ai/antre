@@ -21,6 +21,7 @@ import {
 	isRemote,
 	listedServer,
 	type McpServer,
+	oauthCallbackUrl,
 	parseEnvLines,
 	parseNonEmptyEnvLines,
 	parseTimeout,
@@ -33,12 +34,17 @@ import {
 	tellsWhyStopped,
 	transportOf,
 	transportOptions,
-	wasChangeSaved,
 } from "./servers";
 
 export interface ServerProblem {
 	title: string;
 	reason: string;
+}
+
+/** The answer of `mcp.update`, which refuses only a change it could not save. */
+interface McpUpdateResult {
+	startError?: string;
+	authUrl?: string;
 }
 
 interface ServerEditFormProps {
@@ -100,33 +106,34 @@ export function ServerEditForm({ server, onClose, onProblem }: ServerEditFormPro
 		if (!errors.accept(wrong) || "error" in parsed) return;
 		saving.value = true;
 		const displayName = name.value.trim();
-		const changes = {
+		const changes: Record<string, unknown> = {
 			name: server.name,
 			transport: transport.value,
 			request_timeout_secs: parsed.value,
 			display_name: displayName && displayName !== server.name ? displayName : null,
 			...(remote ? remoteChanges() : localChanges()),
 		};
+		if (remote) changes.redirectUri = oauthCallbackUrl();
 		const label = displayName || server.name;
-		const res = await sendRpc("mcp.update", changes, START_TIMEOUT_MS);
-		if (res.ok) {
-			showToast(t("mcp:updated", { name: label }), "success");
-			onClose();
-		}
+		const res = await sendRpc<McpUpdateResult>("mcp.update", changes, START_TIMEOUT_MS);
 		await refreshServers();
-		if (!res.ok) explain(label, reasonOf(res.error));
+		if (res.ok) {
+			tellStart(label, res.payload ?? {});
+			onClose();
+		} else errors.refuse(reasonOf(res.error));
 		saving.value = false;
 	}
 
-	function explain(label: string, reason: string): void {
-		if (!wasChangeSaved(server, reason)) {
-			errors.refuse(reason);
-			return;
-		}
-		const title = t("mcp:savedNotStarted", { name: label });
-		if (tellsWhyStopped(listedServer(server.name))) showToast(title, "warning");
-		else onProblem({ title, reason });
-		onClose();
+	/** The change is saved: what is left to tell is how the server started again. */
+	function tellStart(label: string, { authUrl, startError }: McpUpdateResult): void {
+		if (authUrl) {
+			showToast(t("mcp:oauthRequiredFor", { name: label }), "success");
+			window.open(authUrl, "_blank", "noopener,noreferrer");
+		} else if (startError) {
+			const title = t("mcp:savedNotStarted", { name: label });
+			if (tellsWhyStopped(listedServer(server.name))) showToast(title, "warning");
+			else onProblem({ title, reason: startError });
+		} else showToast(t("mcp:updated", { name: label }), "success");
 	}
 
 	return (

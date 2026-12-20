@@ -726,3 +726,30 @@ fn claude_plugins_install_as_mods_and_new_code_needs_approval() {
     assert_eq!(info.version, "1.1.0");
     assert!(info.pending_update.is_none());
 }
+
+#[test]
+fn an_mcp_server_stays_off_until_enabled_or_uninstalled() {
+    let env = Env::new();
+    let service = env.service();
+    let id = ModId::parse("claude-plugin.guard").unwrap();
+    assert!(service.set_mcp_server_enabled(&id, "db", false).is_err());
+
+    let v1 = claude_plugin_package(&env, "guard-v1", "1.0.0", "exit 0\n");
+    service.install_local(&v1).unwrap();
+    service.set_mcp_server_enabled(&id, "db", false).unwrap();
+    let v2 = claude_plugin_package(&env, "guard-v2", "1.1.0", "exit 1\n");
+    service.install_local(&v2).unwrap();
+    let pending = service.get(&id).unwrap().pending_update.unwrap();
+    let info = service
+        .grant(&id, pending.consent_hash.as_str(), InstallMode::Interactive)
+        .unwrap();
+    assert_eq!(info.version, "1.1.0");
+    assert_eq!(
+        service.disabled_mcp_servers(&id),
+        BTreeSet::from(["db".to_string()])
+    );
+
+    service.uninstall(&id).unwrap();
+    service.install_local(&v1).unwrap();
+    assert!(service.disabled_mcp_servers(&id).is_empty());
+}

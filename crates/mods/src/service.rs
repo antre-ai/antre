@@ -316,6 +316,37 @@ impl ModService {
             .collect()
     }
 
+    /// MCP servers of `id` the user turned off, by the name its plugin gives
+    /// them.
+    #[must_use]
+    pub fn disabled_mcp_servers(&self, id: &ModId) -> BTreeSet<String> {
+        lock(&self.state)
+            .mods
+            .get(id)
+            .map(|installed| installed.disabled_mcp_servers.clone())
+            .unwrap_or_default()
+    }
+
+    /// Remember whether an MCP server of `id` is on. Updates of the mod keep
+    /// the choice; uninstalling it forgets it.
+    pub fn set_mcp_server_enabled(&self, id: &ModId, server: &str, enabled: bool) -> Result<()> {
+        let mut state = lock(&self.state);
+        let disabled = &mut state
+            .mods
+            .get_mut(id)
+            .ok_or_else(|| Error::NotInstalled(id.clone()))?
+            .disabled_mcp_servers;
+        let changed = if enabled {
+            disabled.remove(server)
+        } else {
+            disabled.insert(server.to_string())
+        };
+        if changed {
+            self.save(&state)?;
+        }
+        Ok(())
+    }
+
     fn save(&self, state: &ModsState) -> Result<()> {
         self.state_file.save(state)?;
         metrics_support::installed(state.mods.len());
@@ -583,6 +614,7 @@ impl ModService {
                     grant: None,
                     pending_update: None,
                     provenance,
+                    disabled_mcp_servers: BTreeSet::new(),
                     installed_at: now,
                     updated_at: now,
                 });

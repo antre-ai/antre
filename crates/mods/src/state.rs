@@ -2,7 +2,7 @@
 //! pending updates and shell-hook pins. Written atomically.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
 };
@@ -77,6 +77,10 @@ pub struct InstalledMod {
     /// Signer and signature of a registry install; `None` for local folders.
     #[serde(default)]
     pub provenance: Option<Provenance>,
+    /// MCP servers of a Claude Code plugin the user turned off, by the name
+    /// the plugin gives them.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub disabled_mcp_servers: BTreeSet<String>,
     #[serde(with = "time::serde::rfc3339")]
     pub installed_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339")]
@@ -193,6 +197,7 @@ mod tests {
                 grant: Some(Grant::new(CapabilitySet::new(), GrantOrigin::Interactive)),
                 pending_update: None,
                 provenance: None,
+                disabled_mcp_servers: BTreeSet::new(),
                 installed_at: now,
                 updated_at: now,
             });

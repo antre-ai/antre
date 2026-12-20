@@ -10,7 +10,8 @@ use crate::{
 impl McpManager {
     /// Start `name` with `config` without adding it to the registry. A name
     /// already configured in the registry is refused, so a managed server
-    /// never shadows one the user set up.
+    /// never shadows one the user set up. A config that is not `enabled` is
+    /// listed without being started, so it can be enabled later.
     pub async fn start_managed(&self, name: &str, config: McpServerConfig) -> Result<()> {
         {
             let mut inner = self.inner.write().await;
@@ -20,6 +21,9 @@ impl McpManager {
                 )));
             }
             inner.managed.insert(name.to_string(), config.clone());
+        }
+        if !config.enabled {
+            return Ok(());
         }
         let started = self
             .start_server(name, &config)
@@ -31,6 +35,24 @@ impl McpManager {
             inner.start_errors.remove(name);
         }
         started
+    }
+
+    /// Whether the host started `name`, rather than the registry.
+    pub async fn is_managed(&self, name: &str) -> bool {
+        self.inner.read().await.managed.contains_key(name)
+    }
+
+    /// Mark a managed server on or off and return its config. `None` when
+    /// `name` is not managed. The host keeps the choice across restarts.
+    pub(crate) async fn set_managed_enabled(
+        &self,
+        name: &str,
+        enabled: bool,
+    ) -> Option<McpServerConfig> {
+        let mut inner = self.inner.write().await;
+        let config = inner.managed.get_mut(name)?;
+        config.enabled = enabled;
+        Some(config.clone())
     }
 
     /// Stop a managed server and forget it. Unknown names are ignored.
@@ -75,6 +97,32 @@ mod tests {
         let statuses = manager.status_all().await;
         assert_eq!(statuses.len(), 1);
         assert!(!statuses[0].managed);
+    }
+
+    #[tokio::test]
+    async fn a_disabled_managed_server_is_listed_and_can_be_enabled() {
+        let (dir, manager) = manager_with(&[]);
+        let name = "plugin_p_db";
+        manager
+            .start_managed(name, McpServerConfig {
+                command: "/nonexistent/antre-mcp-test-binary".into(),
+                enabled: false,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        assert!(manager.is_managed(name).await);
+        let status = manager.status(name).await.unwrap();
+        assert!(status.managed && !status.enabled);
+
+        // The command does not exist: the failure shows a start was tried.
+        assert!(manager.enable_server(name).await.is_err());
+        assert!(manager.status(name).await.unwrap().enabled);
+
+        assert!(manager.disable_server(name).await.unwrap());
+        assert!(!manager.status(name).await.unwrap().enabled);
+        assert!(!dir.path().join("mcp-servers.toml").exists());
+        assert!(!manager.is_managed("other").await);
     }
 
     #[tokio::test]
