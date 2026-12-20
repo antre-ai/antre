@@ -8,7 +8,7 @@ use {
 
 use {
     antre_channels::{
-        ChannelOutbound, ChannelType,
+        ChannelOutbound, ChannelType, RemovalWarning,
         message_log::MessageLog,
         plugin::ChannelHealthSnapshot,
         registry::ChannelRegistry,
@@ -371,22 +371,37 @@ impl ChannelService for LiveChannelService {
             channel_type = channel_type.as_str(),
             "removing channel account"
         );
-        self.registry
-            .stop_account(channel_type.as_str(), account_id)
+        let mut warnings = self
+            .registry
+            .remove_account(channel_type.as_str(), account_id)
             .await
             .map_err(|e| {
-                error!(error = %e, account_id, channel_type = channel_type.as_str(), "failed to stop account");
+                error!(error = %e, account_id, channel_type = channel_type.as_str(), "failed to remove account");
                 e.to_string()
             })?;
 
         if let Err(e) = self.store.delete(channel_type.as_str(), account_id).await {
-            warn!(error = %e, account_id, "failed to delete channel from store");
+            warnings.push(RemovalWarning::SettingsKept {
+                reason: e.to_string(),
+            });
+        }
+        for warning in &warnings {
+            warn!(
+                account_id,
+                channel_type = channel_type.as_str(),
+                %warning,
+                "channel account removed, but not everything it left"
+            );
         }
 
-        Ok(serde_json::json!({
+        let mut response = serde_json::json!({
             "removed": account_id,
             "type": channel_type.to_string()
-        }))
+        });
+        if !warnings.is_empty() {
+            response["warnings"] = serde_json::json!(warnings);
+        }
+        Ok(response)
     }
 
     async fn logout(&self, params: Value) -> ServiceResult {
@@ -1002,6 +1017,10 @@ impl ChannelService for LiveChannelService {
         Ok(result)
     }
 }
+
+#[allow(clippy::unwrap_used)]
+#[cfg(test)]
+mod removal_tests;
 
 #[allow(clippy::expect_used)]
 #[cfg(test)]

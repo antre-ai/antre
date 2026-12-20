@@ -334,6 +334,23 @@ sqlite3 ~/.antre/antre.db 'select channel_type, account_id, config from channels
 
 If you use `ANTRE_DATA_DIR` or `--data-dir`, check that directory instead of `~/.antre`.
 
+### Removing a Channel
+
+Removing a channel logs Antre out of the homeserver, then deletes the session and
+its encryption keys: the `matrix/<account>/` folder of the data directory, and the
+saved OIDC session.
+
+- With **OIDC** and **password**, the device of Antre disappears from the list of
+  your sessions. If the homeserver cannot be reached, or if the channel was not
+  running, the files are deleted all the same, and the device stays in the list:
+  log it out from another Matrix app.
+- With an **access token**, the session is left open, because it belongs to the app
+  that the token was copied from. If nothing else uses it, log it out from that app.
+
+The messages that only this device could decrypt cannot be read by a channel that
+you add later. See [Removing a Channel](channels.md#removing-a-channel) for what is
+reported.
+
 ### Full Example
 
 ```toml

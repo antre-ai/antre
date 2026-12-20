@@ -133,6 +133,50 @@ For Matrix specifically, the web UI now supports the full normal setup flow:
 - dedicated bot accounts default to `antre_owned` so Antre can bootstrap cross-signing and recovery
 - older Matrix accounts that need one external approval expose that approval flow in the channel card instead of failing silently
 
+## Removing a Channel
+
+Removing a channel in **Settings › Channels** stops it, deletes its settings
+from `data_dir()/antre.db`, and deletes what the channel keeps on the disk of
+the machine that runs Antre:
+
+| Channel | Session on the service | Files deleted |
+|---------|------------------------|---------------|
+| WhatsApp | Antre is unlinked from the phone | `whatsapp/<account_id>/` in the data directory |
+| Matrix | Antre logs out of the homeserver, except with an access token | `matrix/<account>/` and the saved OIDC session in the data directory |
+| Others | Nothing to end: Antre uses a token, a key or a `signal-cli` that you set up. Revoke it if you no longer need it | None |
+
+The channel is removed even when the service cannot be reached: Antre tries for
+a few seconds, then deletes the files. The session can then still be listed by
+the service, where you can end it.
+
+What could not be done is written in the logs, and returned by `channels.remove`
+in `warnings`, a list that is absent when there is nothing to say:
+
+```json
+{
+  "removed": "my_wa",
+  "type": "whatsapp",
+  "warnings": [{ "code": "sign_out_failed", "message": "Antre could not log out of WhatsApp: …" }]
+}
+```
+
+| Code | Meaning |
+|------|---------|
+| `sign_out_failed` | The service may still have the session |
+| `session_kept` | The session was left open on purpose, because another app uses it |
+| `files_kept` | Some files are still on the disk; the message has their path |
+| `settings_kept` | The settings are still in `antre.db`, so the channel comes back at the next start |
+
+Antre only deletes files inside its data directory, and does not follow symbolic
+links: if the folder of an account is a link, the link is deleted and the folder
+that it points to is kept and reported.
+
+```admonish note
+A channel of `antre.toml` comes back at the next start, as long as it is in that
+file. Its keys are gone, so WhatsApp has to be paired again, and Matrix with OIDC
+needs a new login.
+```
+
 ## Proactive Outbound Messaging
 
 Agents are not limited to replying in the current chat. Antre supports three

@@ -300,7 +300,8 @@ This means:
 
 ```admonish warning
 Do not delete the sled store directory while Antre is running. If you need
-to re-pair, stop Antre first, then delete the directory and restart.
+to re-pair, remove the channel and connect it again, or stop Antre first, then
+delete the directory and restart.
 ```
 
 ## Self-Chat
@@ -397,6 +398,20 @@ Click the edit button of a channel to change:
 
 Changes take effect immediately — no restart needed.
 
+### Removing a Channel
+
+Removing a channel unlinks Antre from your phone, then deletes the keys in
+`~/.antre/whatsapp/<account_id>/`. The same account ID can be paired again at
+once, without a restart.
+
+- If WhatsApp cannot be reached, or if the channel was not running, the keys are
+  deleted all the same. Your phone then still lists Antre: unlink it in WhatsApp,
+  under **Settings › Linked devices**.
+- A folder that you chose with `store_path` is not deleted, unless it is the
+  folder above or inside it. Delete it yourself if you no longer need it.
+
+See [Removing a Channel](channels.md#removing-a-channel) for what is reported.
+
 ### Senders tab
 
 Open **Settings › Channels › Senders** to see everyone who has messaged the bot:
@@ -433,7 +448,7 @@ Open **Settings › Channels › Senders** to see everyone who has messaged the 
 
 - This usually means the sled store was corrupted or deleted
 - Check that `~/.antre/whatsapp/<account_id>/` exists and has data files
-- Re-pair by removing the directory and restarting: the pairing flow starts again
+- Re-pair by removing the channel and connecting it again, or by removing the directory and restarting
 
 ### Bot Not Responding to Messages
 
