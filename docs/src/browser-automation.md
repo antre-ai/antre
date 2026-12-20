@@ -346,7 +346,7 @@ exits to avoid reusing a profile that may still be active.
 
 Requirements:
 
-- Docker or Apple Container must be installed and running
+- Docker, Podman or Apple Container must be installed and running
 - The container image is pulled automatically on first use
 - Session sandbox mode must be enabled (`[tools.exec.sandbox] mode = "all"`)
 

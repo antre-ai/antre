@@ -814,7 +814,10 @@ pub(super) async fn complete_startup(
         {
             tool_registry.register(Box::new(t));
         }
-        if let Some(t) = antre_tools::browser::BrowserTool::from_tools_config(&config.tools) {
+        if let Some(t) = antre_tools::browser::BrowserTool::from_tools_config(
+            &config.tools,
+            state.services.browser_container_prefix.clone(),
+        ) {
             let t = if sandbox_router.backend_name() != "none" {
                 t.with_sandbox_router(Arc::clone(&sandbox_router))
             } else {

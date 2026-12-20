@@ -53,17 +53,12 @@ impl Default for BrowserManager {
 impl BrowserManager {
     /// Create a new browser manager with the given configuration.
     pub fn new(config: BrowserConfig) -> Self {
-        match crate::container::cleanup_stale_browser_containers(&config.container_prefix) {
-            Ok(removed) if removed > 0 => {
-                info!(
-                    removed,
-                    "removed stale browser containers from previous runs"
-                );
-            },
-            Ok(_) => {},
-            Err(e) => {
-                warn!(error = %e, "failed to clean stale browser containers at startup");
-            },
+        let removed = crate::container::cleanup_stale_browser_containers(&config.container_prefix);
+        if removed > 0 {
+            info!(
+                removed,
+                "removed stale browser containers from previous runs"
+            );
         }
 
         info!(

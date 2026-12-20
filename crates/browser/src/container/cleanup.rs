@@ -1,12 +1,42 @@
 use std::{
+    collections::HashSet,
     path::Path,
     process::Command,
-    sync::{Mutex, OnceLock},
+    sync::{LazyLock, Mutex, OnceLock, PoisonError},
 };
 
 use tracing::{debug, warn};
 
-use super::{ContainerBackend, profile_lock::ProfileLock};
+use super::{
+    ContainerBackend, ContextExt as _, Error, Result, browser_container_name_prefix,
+    is_cli_available, profile_lock::ProfileLock,
+};
+
+/// The containers that this process started and has not stopped. Each browser
+/// manager deletes those of the previous runs when it is created, which can be
+/// after another manager has started some under the same prefix.
+static STARTED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
+
+pub(super) fn remember_started(name: &str) {
+    STARTED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(name.to_string());
+}
+
+fn forget_started(name: &str) {
+    STARTED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(name);
+}
+
+fn started_by_this_process(name: &str) -> bool {
+    STARTED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .contains(name)
+}
 
 pub(super) fn cleanup_was_confirmed(stop_succeeded: bool, remove_succeeded: bool) -> bool {
     stop_succeeded || remove_succeeded
@@ -40,7 +70,7 @@ pub(super) fn quarantine_profile_lock(
     QUARANTINED_PROFILE_LOCKS
         .get_or_init(|| Mutex::new(Vec::new()))
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner)
         .push(profile_lock);
 }
 
@@ -121,11 +151,21 @@ pub(super) fn stop_container_with(
         },
     };
 
-    cleanup_was_confirmed(stop_succeeded, remove_succeeded) || is_gone(cli, backend, container_id)
+    let confirmed = cleanup_was_confirmed(stop_succeeded, remove_succeeded)
+        || is_gone(cli, backend, container_id);
+    if confirmed {
+        forget_started(container_id);
+    }
+    confirmed
 }
 
 /// Whether the backend answers, and does not have the container.
 fn is_gone(cli: &str, backend: ContainerBackend, container_id: &str) -> bool {
+    container_names(cli, backend).is_ok_and(|names| !names.iter().any(|name| name == container_id))
+}
+
+/// Names of every container of the backend, those of other programs included.
+fn container_names(cli: &str, backend: ContainerBackend) -> Result<Vec<String>> {
     let args: &[&str] = match backend {
         ContainerBackend::Docker | ContainerBackend::Podman => {
             &["ps", "-a", "--format", "{{.Names}}"]
@@ -133,20 +173,108 @@ fn is_gone(cli: &str, backend: ContainerBackend, container_id: &str) -> bool {
         #[cfg(target_os = "macos")]
         ContainerBackend::AppleContainer => &["list", "--all", "--format", "json"],
     };
-    let Ok(output) = Command::new(cli).args(args).output() else {
-        return false;
-    };
+    let output = Command::new(cli)
+        .args(args)
+        .output()
+        .with_context(|| format!("failed to run {cli} to list its containers"))?;
     if !output.status.success() {
-        return false;
+        return Err(Error::LaunchFailed(format!(
+            "{cli} could not list its containers: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
     }
     match backend {
         ContainerBackend::Docker | ContainerBackend::Podman => {
-            !String::from_utf8_lossy(&output.stdout)
+            Ok(String::from_utf8_lossy(&output.stdout)
                 .lines()
-                .any(|name| name.trim() == container_id)
+                .map(|name| name.trim().to_string())
+                .collect())
         },
         #[cfg(target_os = "macos")]
-        ContainerBackend::AppleContainer => super::parse_apple_container_names(&output.stdout)
-            .is_ok_and(|names| !names.iter().any(|name| name == container_id)),
+        ContainerBackend::AppleContainer => parse_apple_container_names(&output.stdout),
     }
+}
+
+#[cfg(target_os = "macos")]
+fn parse_apple_container_names(output: &[u8]) -> Result<Vec<String>> {
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        configuration: Configuration,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Configuration {
+        id: String,
+    }
+
+    let entries: Vec<Entry> =
+        serde_json::from_slice(output).context("failed to parse apple container list JSON")?;
+    Ok(entries
+        .into_iter()
+        .map(|entry| entry.configuration.id)
+        .collect())
+}
+
+/// Remove the browser containers that previous runs left behind, on every
+/// installed engine, and return how many were removed.
+///
+/// `container_prefix` must be the one of this Antre instance: the browsers of
+/// another instance may be in use.
+pub fn cleanup_stale_browser_containers(container_prefix: &str) -> usize {
+    let engines: Vec<_> = ContainerBackend::ALL
+        .iter()
+        .map(|backend| (backend.cli(), *backend))
+        .collect();
+    remove_stale_containers_on(&engines, container_prefix)
+}
+
+pub(super) fn remove_stale_containers_on(
+    engines: &[(&str, ContainerBackend)],
+    container_prefix: &str,
+) -> usize {
+    engines
+        .iter()
+        .filter(|(cli, _)| is_cli_available(cli))
+        .map(|(cli, backend)| {
+            remove_stale_containers(cli, *backend, container_prefix).unwrap_or_else(|error| {
+                warn!(backend = cli, %error, "failed to clean stale browser containers");
+                0
+            })
+        })
+        .sum()
+}
+
+fn remove_stale_containers(
+    cli: &str,
+    backend: ContainerBackend,
+    container_prefix: &str,
+) -> Result<usize> {
+    let name_prefix = browser_container_name_prefix(container_prefix);
+    let remove: &[&str] = match backend {
+        ContainerBackend::Docker | ContainerBackend::Podman => &["rm", "-f"],
+        #[cfg(target_os = "macos")]
+        ContainerBackend::AppleContainer => &["delete", "--force"],
+    };
+    let mut removed = 0;
+    for name in container_names(cli, backend)? {
+        if !name.starts_with(&name_prefix) || started_by_this_process(&name) {
+            continue;
+        }
+        let output = Command::new(cli)
+            .args(remove)
+            .arg(&name)
+            .output()
+            .with_context(|| format!("failed to run {cli} to remove {name}"))?;
+        if output.status.success() {
+            removed += 1;
+        } else {
+            warn!(
+                container_name = %name,
+                backend = cli,
+                error = %String::from_utf8_lossy(&output.stderr).trim(),
+                "failed to remove stale browser container"
+            );
+        }
+    }
+    Ok(removed)
 }

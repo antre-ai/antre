@@ -129,7 +129,13 @@ impl BrowserTool {
 
     /// Create from the full tools config so browser sandbox containers can
     /// share exec sandbox host path resolution.
-    pub fn from_tools_config(config: &antre_config::schema::ToolsConfig) -> Option<Self> {
+    ///
+    /// `container_prefix` is the one of the browsers of this Antre instance:
+    /// the default is the same for all, which then delete each other's.
+    pub fn from_tools_config(
+        config: &antre_config::schema::ToolsConfig,
+        container_prefix: Option<String>,
+    ) -> Option<Self> {
         if !config.browser.enabled {
             return None;
         }
@@ -140,6 +146,9 @@ impl BrowserTool {
             .host_data_dir
             .as_ref()
             .map(std::path::PathBuf::from);
+        if let Some(container_prefix) = container_prefix {
+            browser_config.container_prefix = container_prefix;
+        }
         Some(Self::new(browser_config))
     }
 
@@ -554,12 +563,23 @@ mod tests {
         config.browser.enabled = true;
         config.exec.sandbox.host_data_dir = Some("/host/antre-data".to_string());
 
-        let tool = BrowserTool::from_tools_config(&config).unwrap();
+        let tool = BrowserTool::from_tools_config(&config, None).unwrap();
 
         assert_eq!(
             tool.config.host_data_dir.as_deref(),
             Some(std::path::Path::new("/host/antre-data"))
         );
+    }
+
+    #[test]
+    fn from_tools_config_names_the_containers_after_the_instance() {
+        let mut config = antre_config::schema::ToolsConfig::default();
+        config.browser.enabled = true;
+
+        let tool =
+            BrowserTool::from_tools_config(&config, Some("antre-main-browser".into())).unwrap();
+
+        assert_eq!(tool.config.container_prefix, "antre-main-browser");
     }
 
     #[test]

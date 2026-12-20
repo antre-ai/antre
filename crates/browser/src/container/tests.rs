@@ -13,31 +13,6 @@ fn test_new_browser_container_name_prefix() {
 }
 
 #[test]
-fn test_parse_docker_container_names_filters_prefix() {
-    let input = b"antre-test-browser-abc\nother-container\nantre-test-browser-def\n";
-    let parsed = parse_docker_container_names(input, "antre-test-browser");
-    assert_eq!(parsed, vec![
-        "antre-test-browser-abc".to_string(),
-        "antre-test-browser-def".to_string()
-    ]);
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn test_parse_apple_container_names_filters_prefix() {
-    let json = br#"[
-          {"configuration":{"id":"antre-test-browser-123"}},
-          {"configuration":{"id":"not-browser"}},
-          {"configuration":{"id":"antre-test-browser-456"}}
-        ]"#;
-    let parsed = parse_apple_container_names_for_prefix(json, "antre-test-browser").unwrap();
-    assert_eq!(parsed, vec![
-        "antre-test-browser-123".to_string(),
-        "antre-test-browser-456".to_string()
-    ]);
-}
-
-#[test]
 fn test_is_docker_available() {
     let _ = is_docker_available();
 }
@@ -255,6 +230,164 @@ fn cleanup_is_confirmed_when_apple_container_has_no_such_container() {
         r#"echo '[{"configuration":{"id":"antre-main-browser-1"}}]'"#
     ));
     assert!(!stop("echo 'not JSON'"));
+}
+
+/// An engine that keeps the names of its containers in a file, as Docker and
+/// Podman print them, and removes one only when forced to: those left by a
+/// crash still run.
+#[cfg(unix)]
+struct FakeEngine {
+    dir: tempfile::TempDir,
+}
+
+#[cfg(unix)]
+impl FakeEngine {
+    fn new(names: &[&str]) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("names"), names.join("\n") + "\n").unwrap();
+        let engine = Self { dir };
+        engine.install(
+            r#"cd "$(dirname "$0")" || exit 2
+case "$1 $2" in
+  '--version ') ;;
+  'ps -a') cat names ;;
+  'rm -f') grep -vx -- "$3" names > kept; mv kept names ;;
+  'list --all') sed 's/.*/{"configuration":{"id":"&"}}/' names | paste -sd, - | sed 's/.*/[&]/' ;;
+  'delete --force') grep -vx -- "$3" names > kept; mv kept names ;;
+  *) echo "unexpected: $*" >&2; exit 1 ;;
+esac
+"#,
+        );
+        engine
+    }
+
+    /// Installed, but its daemon or its virtual machine is off.
+    fn down() -> Self {
+        let engine = Self {
+            dir: tempfile::tempdir().unwrap(),
+        };
+        engine.install("[ \"$1\" = --version ] && exit 0\necho 'cannot connect' >&2\nexit 1\n");
+        engine
+    }
+
+    fn install(&self, script: &str) {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let cli = self.dir.path().join("engine");
+        std::fs::write(&cli, format!("#!/bin/sh\n{script}")).unwrap();
+        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    fn cli(&self) -> String {
+        self.dir.path().join("engine").display().to_string()
+    }
+
+    fn names(&self) -> Vec<String> {
+        std::fs::read_to_string(self.dir.path().join("names"))
+            .unwrap()
+            .lines()
+            .map(String::from)
+            .collect()
+    }
+}
+
+#[cfg(unix)]
+const OF_OTHERS: [&str; 4] = [
+    "antre-work-browser-1",
+    "antre-browser-1",
+    "antre-main-browsers-db",
+    "postgres",
+];
+
+#[cfg(unix)]
+#[test]
+fn stale_browsers_are_removed_from_every_engine() {
+    let names = [
+        ["antre-main-browser-1", "antre-main-browser-canvas-1"].as_slice(),
+        &OF_OTHERS,
+    ]
+    .concat();
+    let docker = FakeEngine::new(&names);
+    let podman = FakeEngine::new(&names);
+
+    let removed = cleanup::remove_stale_containers_on(
+        &[
+            (&docker.cli(), ContainerBackend::Docker),
+            (&podman.cli(), ContainerBackend::Podman),
+        ],
+        "antre-main-browser",
+    );
+
+    assert_eq!(removed, 4);
+    assert_eq!(docker.names(), OF_OTHERS);
+    assert_eq!(podman.names(), OF_OTHERS);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn stale_browsers_are_removed_from_apple_container() {
+    let apple = FakeEngine::new(&[["antre-main-browser-1"].as_slice(), &OF_OTHERS].concat());
+
+    let removed = cleanup::remove_stale_containers_on(
+        &[(&apple.cli(), ContainerBackend::AppleContainer)],
+        "antre-main-browser",
+    );
+
+    assert_eq!(removed, 1);
+    assert_eq!(apple.names(), OF_OTHERS);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_engine_that_does_not_answer_does_not_keep_the_stale_browsers_of_the_next() {
+    let docker = FakeEngine::down();
+    let podman = FakeEngine::new(&["antre-main-browser-1"]);
+
+    let removed = cleanup::remove_stale_containers_on(
+        &[
+            ("/nonexistent/container-engine", ContainerBackend::Docker),
+            (&docker.cli(), ContainerBackend::Docker),
+            (&podman.cli(), ContainerBackend::Podman),
+        ],
+        "antre-main-browser",
+    );
+
+    assert_eq!(removed, 1);
+    assert!(podman.names().is_empty());
+}
+
+/// The managers of the agent, of the canvas and of the API start one after the
+/// other, under prefixes that include each other.
+#[cfg(unix)]
+#[test]
+fn browsers_of_this_process_are_not_stale_until_they_stop() {
+    let in_use = new_browser_container_name("antre-main-browser-canvas");
+    let podman = FakeEngine::new(&["antre-main-browser-1", &in_use]);
+    let cli = podman.cli();
+    let clean = || {
+        cleanup::remove_stale_containers_on(
+            &[(&cli, ContainerBackend::Podman)],
+            "antre-main-browser",
+        )
+    };
+
+    assert_eq!(clean(), 1);
+    assert_eq!(podman.names(), [in_use.as_str()]);
+
+    // The engine refuses to stop it, and then no longer has it.
+    assert!(!cleanup::stop_container_with(
+        &cli,
+        ContainerBackend::Podman,
+        &in_use
+    ));
+    assert_eq!(clean(), 0);
+    let gone = FakeEngine::new(&[]);
+    assert!(cleanup::stop_container_with(
+        &gone.cli(),
+        ContainerBackend::Podman,
+        &in_use
+    ));
+    assert_eq!(clean(), 1);
 }
 
 #[test]

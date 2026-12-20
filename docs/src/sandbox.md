@@ -648,7 +648,8 @@ name. Those of your other programs stay, even stopped or unused:
   `<instance>` is the name of the main agent when Antre started. An Antre instance
   cleans only its own. After you rename the main agent and restart, the former
   containers are no longer recognized: remove them by hand
-  (`docker ps -a --filter name=antre-`, or the Podman equivalent).
+  (`docker ps -a --filter name=antre-`, or the Podman equivalent). The same goes for
+  the browsers left by an earlier version, named `antre-browser-<id>`.
 - **Images** are named `antre-sandbox` or `antre-<instance>-sandbox`.
   `antre sandbox clean` deletes those of every instance.
 
@@ -659,7 +660,9 @@ engine written on its row.
 
 **Delete all the containers** stops those that run first, the browsers in use
 included: their open pages close, and a new browser starts at the next navigation.
-When Antre starts, it deletes the sandboxes left by its previous run.
+
+Antre also deletes by itself what its previous run left on these engines: the
+sandboxes when it starts, the browsers the first time it needs one.
 
 The menu of the containers also has one action that depends on the engine
 (`POST /api/sandbox/daemon/restart`):

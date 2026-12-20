@@ -15,10 +15,14 @@ use std::{
 
 use {
     crate::{browserless, error::Error, types::BrowserlessApiVersion},
-    cleanup::{profile_lock_to_quarantine, quarantine_profile_lock, stop_container_by_id},
+    cleanup::{
+        profile_lock_to_quarantine, quarantine_profile_lock, remember_started, stop_container_by_id,
+    },
     profile_lock::ProfileLock,
     tracing::{debug, info, warn},
 };
+
+pub use cleanup::cleanup_stale_browser_containers;
 
 #[cfg(test)]
 use cleanup::cleanup_was_confirmed;
@@ -126,11 +130,13 @@ fn browser_container_name_prefix(container_prefix: &str) -> String {
 }
 
 fn new_browser_container_name(container_prefix: &str) -> String {
-    format!(
+    let name = format!(
         "{}{}",
         browser_container_name_prefix(container_prefix),
         uuid::Uuid::new_v4().as_simple()
-    )
+    );
+    remember_started(&name);
+    name
 }
 
 fn configured_host_data_dir(host_data_dir: Option<&Path>) -> Option<PathBuf> {
@@ -311,6 +317,13 @@ pub enum ContainerBackend {
 }
 
 impl ContainerBackend {
+    const ALL: &[Self] = &[
+        Self::Docker,
+        Self::Podman,
+        #[cfg(target_os = "macos")]
+        Self::AppleContainer,
+    ];
+
     /// Get the CLI command name for this backend.
     fn cli(&self) -> &'static str {
         match self {
@@ -1153,152 +1166,6 @@ pub fn is_container_available() -> bool {
         return true;
     }
     ContainerBackend::Podman.is_available() || is_docker_available()
-}
-
-fn parse_docker_container_names(output: &[u8], container_prefix: &str) -> Vec<String> {
-    let name_prefix = browser_container_name_prefix(container_prefix);
-    String::from_utf8_lossy(output)
-        .lines()
-        .map(str::trim)
-        .filter(|name| name.starts_with(&name_prefix))
-        .map(str::to_string)
-        .collect()
-}
-
-#[cfg(target_os = "macos")]
-#[derive(serde::Deserialize)]
-struct AppleContainerListEntry {
-    configuration: AppleContainerConfig,
-}
-
-#[cfg(target_os = "macos")]
-#[derive(serde::Deserialize)]
-struct AppleContainerConfig {
-    id: String,
-}
-
-#[cfg(target_os = "macos")]
-fn parse_apple_container_names(output: &[u8]) -> Result<Vec<String>> {
-    let entries: Vec<AppleContainerListEntry> =
-        serde_json::from_slice(output).context("failed to parse apple container list JSON")?;
-    Ok(entries
-        .into_iter()
-        .map(|entry| entry.configuration.id)
-        .collect())
-}
-
-#[cfg(target_os = "macos")]
-fn parse_apple_container_names_for_prefix(
-    output: &[u8],
-    container_prefix: &str,
-) -> Result<Vec<String>> {
-    let name_prefix = browser_container_name_prefix(container_prefix);
-    Ok(parse_apple_container_names(output)?
-        .into_iter()
-        .filter(|name| name.starts_with(&name_prefix))
-        .collect())
-}
-
-fn cleanup_stale_docker_browser_containers(container_prefix: &str) -> Result<usize> {
-    if !is_docker_available() {
-        return Ok(0);
-    }
-
-    let output = Command::new("docker")
-        .args(["ps", "-a", "--format", "{{.Names}}"])
-        .output()
-        .context("failed to list docker containers")?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(Error::LaunchFailed(format!(
-            "docker ps failed while cleaning stale browser containers: {}",
-            stderr.trim()
-        )));
-    }
-
-    let names = parse_docker_container_names(&output.stdout, container_prefix);
-    let mut removed = 0usize;
-    for name in names {
-        let rm = Command::new("docker")
-            .args(["rm", "-f", &name])
-            .output()
-            .with_context(|| format!("failed to remove stale docker browser container {name}"))?;
-        if rm.status.success() {
-            removed += 1;
-        } else {
-            let stderr = String::from_utf8_lossy(&rm.stderr);
-            warn!(
-                container_name = %name,
-                error = %stderr.trim(),
-                "failed to remove stale docker browser container"
-            );
-        }
-    }
-
-    Ok(removed)
-}
-
-#[cfg(target_os = "macos")]
-fn cleanup_stale_apple_browser_containers(container_prefix: &str) -> Result<usize> {
-    if !is_cli_available("container") {
-        return Ok(0);
-    }
-
-    let output = Command::new("container")
-        .args(["list", "--all", "--format", "json"])
-        .output()
-        .context("failed to list apple containers")?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(Error::LaunchFailed(format!(
-            "container list failed while cleaning stale browser containers: {}",
-            stderr.trim()
-        )));
-    }
-
-    let names = parse_apple_container_names_for_prefix(&output.stdout, container_prefix)?;
-    let mut removed = 0usize;
-    for name in names {
-        let rm = Command::new("container")
-            .args(["delete", "--force", &name])
-            .output()
-            .with_context(|| format!("failed to remove stale apple browser container {name}"))?;
-        if rm.status.success() {
-            removed += 1;
-        } else {
-            let stderr = String::from_utf8_lossy(&rm.stderr);
-            warn!(
-                container_name = %name,
-                error = %stderr.trim(),
-                "failed to remove stale apple browser container"
-            );
-        }
-    }
-
-    Ok(removed)
-}
-
-#[cfg(target_os = "macos")]
-fn cleanup_stale_apple_browser_containers_for_current_platform(
-    container_prefix: &str,
-) -> Result<usize> {
-    cleanup_stale_apple_browser_containers(container_prefix)
-}
-
-#[cfg(not(target_os = "macos"))]
-fn cleanup_stale_apple_browser_containers_for_current_platform(
-    _container_prefix: &str,
-) -> Result<usize> {
-    Ok(0)
-}
-
-/// Remove stale browser containers left behind by previous runs.
-///
-/// Browser containers are named with an instance-specific prefix so startup can
-/// clean up orphaned instances before creating new ones.
-pub fn cleanup_stale_browser_containers(container_prefix: &str) -> Result<usize> {
-    Ok(cleanup_stale_docker_browser_containers(container_prefix)?
-        + cleanup_stale_apple_browser_containers_for_current_platform(container_prefix)?)
 }
 
 /// Pull the browser container image if not present.
