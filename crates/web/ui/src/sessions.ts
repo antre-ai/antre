@@ -18,7 +18,7 @@ import {
 	type SendError,
 	sessionStore,
 } from "./stores/session-store";
-import type { SessionMeta } from "./types";
+import { ChannelType, type SessionMeta } from "./types";
 import type { QuotaWaitInfo } from "./types/session";
 
 // ── Re-exports from sub-modules ──────────────────────────────
@@ -567,9 +567,18 @@ export function isChannelUnbindableSession(session: SessionMeta): boolean {
 	return session.key !== parts.join(":");
 }
 
-/** Mirrors `clear_all_impl` in `crates/gateway/src/session/maintenance.rs`. */
+/** Session key schemes that name a channel, so a bulk delete keeps them. */
+const CHANNEL_SCHEMES = new Set<string>(Object.values(ChannelType));
+
+/**
+ * Mirrors `is_cleared_by_clear_all` in `crates/gateway/src/session/maintenance.rs`:
+ * one rule for every channel. `main`, cron jobs, and every channel session
+ * (bound or named by a channel scheme) are kept; everything else is cleared.
+ */
 function isClearableSession({ key, channelBinding }: SessionMeta): boolean {
-	return key !== "main" && !channelBinding && !/^(?:cron|telegram|msteams):/.test(key);
+	if (key === "main" || key.startsWith("cron:") || channelBinding) return false;
+	const colon = key.indexOf(":");
+	return colon < 0 || !CHANNEL_SCHEMES.has(key.slice(0, colon));
 }
 
 interface ClearedSessions {

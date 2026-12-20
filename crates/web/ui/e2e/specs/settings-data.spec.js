@@ -1,5 +1,6 @@
 const { expect, test } = require("../base-test");
-const { navigateAndWait, watchPageErrors } = require("../helpers");
+const { mockRpcs } = require("../account-mocks");
+const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
 
 test.describe("Settings > Imports > Antre data", () => {
 	test("managed Files export is opt-in and passed to the API", async ({ page }) => {
@@ -232,6 +233,53 @@ test.describe("Settings > Imports > Antre data", () => {
 		refusal = { status: 400, json: { ok: false, error: "not a backup of Antre" } };
 		await page.getByRole("radio", { name: "Replace it", exact: true }).check();
 		await expect(notice).toContainText("not a backup of Antre");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("delete all sessions keeps every channel the same, and says what could not be done", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		// One rule for every channel: main, cron, and all channel sessions are kept,
+		// so discord/slack/matrix are spared exactly like telegram — none is counted.
+		const kept = [
+			{ key: "main" },
+			{ key: "cron:daily" },
+			{ key: "telegram:bot:42" },
+			{ key: "discord:guild:chan" },
+			{ key: "slack:team:chan" },
+			{ key: "matrix:acct:!room" },
+			{ key: "session:bound", channelBinding: '{"channel_type":"slack"}' },
+		];
+		// More than a page of ordinary sessions, with keys that only look channel-like.
+		const others = Array.from({ length: 49 }, (_, index) => ({ key: `session:${index}` }));
+		const all = [...kept, ...others];
+		let listed = { __error: "the database is locked" };
+		let cleared = { __error: "the disk is full" };
+		const rpc = await mockRpcs(page, { "sessions.list": () => listed, "sessions.clear_all": () => cleared });
+		await navigateAndWait(page, "/settings/import");
+		await waitForWsConnected(page);
+		const ask = page.getByRole("button", { name: "Delete all sessions", exact: true });
+		const failure = page.getByRole("alert");
+		const agree = async () => {
+			await ask.click();
+			const question = page.getByRole("alertdialog", { name: "Delete 49 sessions?", exact: true });
+			await question.getByRole("button", { name: "Delete", exact: true }).click();
+		};
+
+		await ask.click();
+		await expect(failure).toHaveText("Could not delete the sessions: the database is locked");
+		listed = kept;
+		await ask.click();
+		await expect(page.getByText("No session to delete", { exact: true })).toBeVisible();
+		await expect(failure).toHaveCount(0);
+		expect(rpc.params("sessions.clear_all")).toEqual([]);
+
+		listed = all;
+		await agree();
+		await expect(failure).toHaveText("Could not delete the sessions: the disk is full");
+		cleared = { deleted: 48 };
+		await agree();
+		await expect(failure).toHaveText("1 session could not be deleted: the logs say why.");
+		await expect(page.getByText("48 sessions deleted", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -960,9 +960,9 @@ test.describe("Session management", () => {
 		await createSession(page);
 
 		// Navigate to settings where "Delete all sessions" now lives
-		await page.goto("/settings/config");
-		await expect(page.getByText("Danger zone")).toBeVisible({ timeout: 10_000 });
-		await page.getByRole("button", { name: "Delete all sessions" }).click();
+		await page.goto("/settings/import");
+		await waitForWsConnected(page);
+		await page.getByRole("button", { name: "Delete all sessions", exact: true }).click();
 
 		const confirmModal = page.getByRole("alertdialog", { name: /Delete \d+ sessions\?/ });
 		await expect(confirmModal).toBeVisible({ timeout: 10_000 });

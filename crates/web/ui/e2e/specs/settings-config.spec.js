@@ -1,6 +1,5 @@
 const { expect, test } = require("../base-test");
-const { mockRpcs } = require("../account-mocks");
-const { navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { navigateAndWait, watchPageErrors } = require("../helpers");
 
 const FILE = 'editor = "the saved file"\n';
 
@@ -174,46 +173,12 @@ test.describe("Configuration editor", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("deleting the sessions counts them all, and says what could not be done", async ({ page }) => {
+	test("the delete-all-sessions button moved off the config page", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockConfig(page);
-		const kept = [
-			{ key: "main" },
-			{ key: "cron:daily" },
-			{ key: "telegram:42" },
-			{ key: "session:bound", channelBinding: '{"channel_type":"slack"}' },
-		];
-		// More than a page of the list, and a key that looks like the one of a channel.
-		const others = Array.from({ length: 49 }, (_, index) => ({ key: `session:${index}` }));
-		const all = [...kept, { key: "discord:old" }, ...others];
-		let listed = { __error: "the database is locked" };
-		let cleared = { __error: "the disk is full" };
-		const rpc = await mockRpcs(page, { "sessions.list": () => listed, "sessions.clear_all": () => cleared });
 		await navigateAndWait(page, "/settings/config");
-		await waitForWsConnected(page);
-		const ask = page.getByRole("button", { name: "Delete all sessions", exact: true });
-		const failure = page.getByRole("alert");
-		const agree = async () => {
-			await ask.click();
-			const question = page.getByRole("alertdialog", { name: "Delete 50 sessions?", exact: true });
-			await question.getByRole("button", { name: "Delete", exact: true }).click();
-		};
-
-		await ask.click();
-		await expect(failure).toHaveText("Could not delete the sessions: the database is locked");
-		listed = kept;
-		await ask.click();
-		await expect(page.getByText("No session to delete", { exact: true })).toBeVisible();
-		await expect(failure).toHaveCount(0);
-		expect(rpc.params("sessions.clear_all")).toEqual([]);
-
-		listed = all;
-		await agree();
-		await expect(failure).toHaveText("Could not delete the sessions: the disk is full");
-		cleared = { deleted: 48 };
-		await agree();
-		await expect(failure).toHaveText("2 sessions could not be deleted: the logs say why.");
-		await expect(page.getByText("48 sessions deleted", { exact: true })).toBeVisible();
+		await expect(page.getByRole("textbox", { name: "Configuration file", exact: true })).toHaveValue(FILE);
+		await expect(page.getByRole("button", { name: "Delete all sessions", exact: true })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

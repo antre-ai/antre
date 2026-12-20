@@ -1,5 +1,23 @@
 use super::{code_states::FileMode, *};
 
+/// Whether the bulk "delete all sessions" action deletes this session.
+///
+/// One rule for every channel: `main`, cron jobs, and every channel session
+/// are kept; everything else is deleted. A channel session is one that carries
+/// a channel binding or whose key scheme is a known [`antre_channels::ChannelType`]
+/// (`discord:`, `slack:`, `matrix:`, `telegram:`, …). Treating all channels
+/// identically replaces the old per-channel special-casing, where only
+/// `telegram:` and `msteams:` keys were spared by prefix.
+fn is_cleared_by_clear_all(key: &str, channel_bound: bool) -> bool {
+    !(key == "main" || key.starts_with("cron:") || channel_bound || key_names_channel(key))
+}
+
+/// Whether a session key's scheme (`scheme:…`) names a known channel type.
+fn key_names_channel(key: &str) -> bool {
+    key.split_once(':')
+        .is_some_and(|(scheme, _)| scheme.parse::<antre_channels::ChannelType>().is_ok())
+}
+
 /// A user message a session can be rewound to, with the runs that followed
 /// it (their file checkpoints are what "restore files" undoes).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -513,13 +531,7 @@ impl LiveSessionService {
         let mut deleted = 0u32;
 
         for entry in &all {
-            // Keep main, channel-bound (telegram etc.), and cron sessions.
-            if entry.key == "main"
-                || entry.channel_binding.is_some()
-                || entry.key.starts_with("telegram:")
-                || entry.key.starts_with("msteams:")
-                || entry.key.starts_with("cron:")
-            {
+            if !is_cleared_by_clear_all(&entry.key, entry.channel_binding.is_some()) {
                 continue;
             }
 
@@ -580,5 +592,55 @@ impl LiveSessionService {
                 "assistantMessages": assistant_messages,
             }
         }))
+    }
+}
+
+#[cfg(test)]
+mod clear_all_rule_tests {
+    use super::{is_cleared_by_clear_all, key_names_channel};
+
+    #[test]
+    fn main_and_cron_are_kept() {
+        assert!(!is_cleared_by_clear_all("main", false));
+        assert!(!is_cleared_by_clear_all("cron:nightly-backup", false));
+    }
+
+    #[test]
+    fn every_channel_is_kept_consistently() {
+        // All channels are treated the same: kept by their key scheme, whether
+        // or not a channel binding happens to be set. This is the behaviour
+        // that discord/slack/matrix lacked before the unification.
+        for scheme in [
+            "telegram",
+            "msteams",
+            "discord",
+            "slack",
+            "matrix",
+            "signal",
+            "whatsapp",
+            "nostr",
+            "telephony",
+        ] {
+            let key = format!("{scheme}:acct:chat");
+            assert!(
+                !is_cleared_by_clear_all(&key, false),
+                "{scheme} session should be kept by its key scheme"
+            );
+            assert!(key_names_channel(&key), "{scheme} should be a channel key");
+        }
+    }
+
+    #[test]
+    fn channel_bound_session_is_kept_even_without_prefix() {
+        assert!(!is_cleared_by_clear_all("01J9ZABCDEF", true));
+    }
+
+    #[test]
+    fn ordinary_sessions_are_deleted() {
+        assert!(is_cleared_by_clear_all("01J9ZABCDEF", false));
+        assert!(is_cleared_by_clear_all("my-notes", false));
+        // A bare scheme with no known channel is not spared.
+        assert!(is_cleared_by_clear_all("project:thing", false));
+        assert!(!key_names_channel("project:thing"));
     }
 }
