@@ -201,7 +201,10 @@ async fn test_credential_store_reset_all() {
 }
 
 #[tokio::test]
-async fn test_reset_all_removes_managed_ssh_material() {
+async fn test_reset_all_preserves_managed_ssh_material() {
+    // Resetting gateway authentication (password/passkeys/API keys) must not
+    // delete SSH keys or targets: those are the credentials for reaching remote
+    // hosts, and a user rotating or clearing their login should keep them.
     let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
     let store = CredentialStore::new(pool).await.unwrap();
 
@@ -228,9 +231,17 @@ async fn test_reset_all_removes_managed_ssh_material() {
         .unwrap();
 
     store.reset_all().await.unwrap();
-    assert!(store.list_ssh_keys().await.unwrap().is_empty());
-    assert!(store.list_ssh_targets().await.unwrap().is_empty());
-    assert!(store.get_ssh_private_key(key_id).await.unwrap().is_none());
+
+    let keys = store.list_ssh_keys().await.unwrap();
+    assert_eq!(keys.len(), 1, "ssh key should survive an auth reset");
+    assert_eq!(keys[0].name, "prod-key");
+    let targets = store.list_ssh_targets().await.unwrap();
+    assert_eq!(targets.len(), 1, "ssh target should survive an auth reset");
+    assert_eq!(targets[0].label, "prod-box");
+    assert!(
+        store.get_ssh_private_key(key_id).await.unwrap().is_some(),
+        "ssh private key should still be retrievable after an auth reset"
+    );
 }
 
 #[tokio::test]

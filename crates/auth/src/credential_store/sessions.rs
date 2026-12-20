@@ -658,6 +658,11 @@ impl CredentialStore {
 
     /// Remove all authentication data: password, sessions, passkeys, API keys.
     /// After this, `is_setup_complete()` returns false and the middleware passes all requests through.
+    ///
+    /// SSH keys and targets are intentionally preserved: they are infrastructure
+    /// credentials for reaching remote hosts, not gateway-login credentials, and
+    /// a user resetting their password (locked out, rotating auth) should not
+    /// silently lose the keys that let them reach their machines.
     pub async fn reset_all(&self) -> Result<()> {
         sqlx::query("DELETE FROM auth_password")
             .execute(&self.pool)
@@ -672,12 +677,6 @@ impl CredentialStore {
             .execute(&self.pool)
             .await?;
         sqlx::query("DELETE FROM api_key_usage")
-            .execute(&self.pool)
-            .await?;
-        sqlx::query("DELETE FROM ssh_targets")
-            .execute(&self.pool)
-            .await?;
-        sqlx::query("DELETE FROM ssh_keys")
             .execute(&self.pool)
             .await?;
         self.setup_complete.store(false, Ordering::Relaxed);
