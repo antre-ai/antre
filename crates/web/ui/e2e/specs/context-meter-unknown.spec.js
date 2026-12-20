@@ -20,18 +20,18 @@ test.describe("context meter with an unknown window", () => {
 				ui.updateTokenBar();
 				var bar = document.getElementById("tokenBar");
 				var ring = bar.querySelector(".an-meter__ring");
-				return { text: bar.textContent, title: bar.title, fill: ring?.style.getPropertyValue("--p") ?? null };
+				return { text: bar.textContent, tip: bar.dataset.tip, fill: ring?.style.getPropertyValue("--p") ?? null };
 			}, windowKnown);
 
 		const known = await read(true);
 		expect(known.text).toBe("64K");
 		expect(known.fill).toBe("50");
-		expect(known.title).toContain("64K of 128K");
+		expect(known.tip).toContain("64K of 128K");
 
 		const unknown = await read(false);
 		expect(unknown.text).toContain("(?)");
 		expect(unknown.fill).toBe("0");
-		expect(unknown.title).toContain("context window unknown");
+		expect(unknown.tip).toContain("context window unknown");
 
 		expect(pageErrors).toEqual([]);
 	});
