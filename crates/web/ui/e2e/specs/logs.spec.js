@@ -61,16 +61,21 @@ test.describe("Logs page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("on a phone, the message has the width of the screen", async ({ page }) => {
-		await page.setViewportSize({ width: 390, height: 844 });
-		const message = "A sentence of the server that is long enough to need more than one line of a phone";
-		await mockRpcs(page, { "logs.list": { entries: [{ ...LOGS[0], message, fields: undefined }] } });
-		await navigateAndWait(page, "/settings/logs");
-		const box = await page.getByText(message, { exact: true }).boundingBox();
-		expect(box.width).toBeGreaterThan(300);
-		expect(box.x + box.width).toBeLessThanOrEqual(390);
-		await expectNoPageHorizontalOverflow(page, "logs");
-	});
+	for (const [device, width] of [
+		["a phone", 390],
+		["a tablet beside the menu", 820],
+	]) {
+		test(`on ${device}, the message has the width of the lines`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 844 });
+			await mockRpcs(page, { "logs.list": { entries: LOGS } });
+			await navigateAndWait(page, "/settings/logs");
+			const message = page.getByText("Ready to serve port=8080", { exact: true });
+			await expect(message).toBeVisible();
+			const room = await page.locator("#logsArea").evaluate((area) => area.clientWidth);
+			expect((await message.boundingBox()).width).toBeGreaterThan(room - 30);
+			await expectNoPageHorizontalOverflow(page);
+		});
+	}
 
 	test("the filters reach the server, and the level has one name for all", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
