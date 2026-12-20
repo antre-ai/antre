@@ -37,6 +37,7 @@ import {
 } from "../pages/chat/transcript/model";
 import { getItem, hasItem, removeItem, replaceItems, transcriptItems } from "../pages/chat/transcript/store";
 import { showInThread } from "../pages/chat/transcript/thread-scroll";
+import { windowAroundHistoryIndex, windowFollowTail } from "../pages/chat/transcript/transcript-window";
 import * as S from "../state";
 import { modelStore } from "../stores/model-store";
 import { sessionStore } from "../stores/session-store";
@@ -404,7 +405,20 @@ export function postHistoryLoadActions(
 		!skipAutoScroll && searchContext?.query
 			? highlightSearch(msgEls, searchContext.messageIndex, searchContext.query)
 			: null;
-	const followsEnd = !(skipAutoScroll || found);
+	// A long thread renders only a window: if the search hit is outside it, mount
+	// the window around the hit and highlight it once the next frame has drawn it.
+	const windowedSearchMiss =
+		!(found || skipAutoScroll) && !!searchContext?.query && windowAroundHistoryIndex(searchContext.messageIndex);
+	if (windowedSearchMiss && searchContext) {
+		const { messageIndex, query } = searchContext;
+		requestAnimationFrame(() => {
+			if (key !== sessionStore.activeSessionKey.value || !S.chatMsgBox) return;
+			const els = [...S.chatMsgBox.querySelectorAll<HTMLElement>("[data-history-index]")];
+			const hit = highlightSearch(els, messageIndex, query);
+			if (hit) showInThread(hit, "center");
+		});
+	}
+	const followsEnd = !(skipAutoScroll || found || windowedSearchMiss);
 	if (found) showInThread(found, "center");
 	else if (followsEnd) scrollChatToBottom(true);
 
@@ -518,6 +532,8 @@ export function renderHistory(
 	skipAutoScroll: boolean,
 ): void {
 	ensureHistoryScrollBinding();
+	// A fresh load starts at the newest rows; an older-page load keeps the window where it is.
+	if (!skipAutoScroll) windowFollowTail();
 	S.chatMsgBox?.classList.remove("chat-messages-empty");
 	applyHistoryTokenUsage(history);
 	S.setChatBatchLoading(true);

@@ -24,7 +24,7 @@ function buildHistory() {
 		} else if (i % 2 === 0) {
 			msgs.push({ role: "user", content: `question ${i}`, historyIndex: i });
 		} else {
-			const code = "```js\n" + `const value${i} = ${i};\n`.repeat(6) + "```";
+			const code = `\`\`\`js\n${`const value${i} = ${i};\n`.repeat(6)}\`\`\``;
 			msgs.push({ role: "assistant", content: `Reply ${i}\n\n${code}`, model: "m", provider: "p", historyIndex: i });
 		}
 	}
@@ -49,7 +49,7 @@ async function routePaginatedHistory(page, history, delayOlderMs = 0) {
 		const url = new URL(route.request().url());
 		const cursor = url.searchParams.get("cursor");
 		if (cursor !== null && delayOlderMs) await new Promise((r) => setTimeout(r, delayOlderMs));
-		let scoped = cursor !== null ? history.filter((m) => m.historyIndex < Number(cursor)) : history;
+		let scoped = cursor === null ? history : history.filter((m) => m.historyIndex < Number(cursor));
 		if (scoped.length > 120) scoped = scoped.slice(scoped.length - 120);
 		const first = scoped[0]?.historyIndex ?? 0;
 		const hasMore = first > 0;
@@ -84,7 +84,14 @@ async function openOmittedSession(page) {
 			if (parsed?.method === "sessions.switch") {
 				if (resolve) {
 					delete state.pending[parsed.id];
-					resolve({ ok: true, payload: { entry: { key: "main", label: "main", messageCount: 200 }, historyOmitted: true, replying: false } });
+					resolve({
+						ok: true,
+						payload: {
+							entry: { key: "main", label: "main", messageCount: 200 },
+							historyOmitted: true,
+							replying: false,
+						},
+					});
 				}
 				return;
 			}
@@ -124,7 +131,9 @@ test.describe("Chapters in a paginated session", () => {
 
 		// Only the tail is loaded: the late chapter's divider is drawn, the early one is not.
 		const messages = page.locator("#messages");
-		await expect(messages.getByRole("heading", { name: "Late chapter", exact: true, level: 3 })).toBeVisible({ timeout: 15000 });
+		await expect(messages.getByRole("heading", { name: "Late chapter", exact: true, level: 3 })).toBeVisible({
+			timeout: 15000,
+		});
 		await expect(messages.getByRole("heading", { name: "Early chapter", exact: true, level: 3 })).toHaveCount(0);
 
 		// The table of contents still lists both chapters.
@@ -143,7 +152,9 @@ test.describe("Chapters in a paginated session", () => {
 		await openOmittedSession(page);
 
 		const messages = page.locator("#messages");
-		await expect(messages.getByRole("heading", { name: "Late chapter", exact: true, level: 3 })).toBeVisible({ timeout: 15000 });
+		await expect(messages.getByRole("heading", { name: "Late chapter", exact: true, level: 3 })).toBeVisible({
+			timeout: 15000,
+		});
 
 		const toc = page.getByRole("navigation", { name: "Chapters", exact: true });
 		await toc.getByRole("button", { name: "2 chapters", exact: true }).click();

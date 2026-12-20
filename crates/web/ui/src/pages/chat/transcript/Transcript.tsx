@@ -29,6 +29,7 @@ import { followNewContent, followThreadSize, noteEndBeforeRender } from "./threa
 import { ChapterToc, currentWrapUp, FlowItem, isFlowItem, NextStepBox } from "./tools/session-flow";
 import { ToolCallCard, ToolGroup } from "./tools/ToolCallCard";
 import { PinnedTaskChecklist } from "./tools/tasks";
+import { resolveWindow, setLastShown, windowRevision } from "./transcript-window";
 
 const PASSING_KINDS = new Set<TranscriptItem["kind"]>(["thinking", "dom", "notice", "error"]);
 
@@ -105,6 +106,11 @@ function Transcript() {
 	const sessionKey = sessionStore.activeSessionKey.value || S.activeSessionKey;
 	const awaitsUser = questionsForSession(sessionKey).length > 0 || approvalsForSession(sessionKey).length > 0;
 	const items = shownItems(transcriptItems.value, awaitsUser);
+	// Subscribe to window moves (scroll, jumps); then render only the window's rows.
+	void windowRevision.value;
+	setLastShown(items);
+	const win = resolveWindow(items);
+	const windowed = win.start === 0 && win.end === items.length ? items : items.slice(win.start, win.end);
 	const thinking = getItem(THINKING_ITEM_ID, "thinking");
 	const lastIndex = lastSettledIndex(items);
 	const entries = sessionArtifacts.value;
@@ -120,7 +126,7 @@ function Transcript() {
 		<>
 			<ChapterToc />
 			<OlderMessagesFailure sessionKey={sessionKey} />
-			{groupToolRuns(items).map((entry) => {
+			{groupToolRuns(windowed).map((entry) => {
 				const node = Array.isArray(entry) ? (
 					<ToolGroup key={`group-${entry[0].id}`} items={entry} sessionKey={sessionKey} />
 				) : (

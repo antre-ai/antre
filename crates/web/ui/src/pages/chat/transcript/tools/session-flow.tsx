@@ -27,6 +27,7 @@ import { openPane } from "../../panes/store";
 import type { ToolItem, TranscriptItem } from "../model";
 import { transcriptItems } from "../store";
 import { showInThread } from "../thread-scroll";
+import { getLastShown, windowAroundIndex } from "../transcript-window";
 
 const CHAPTER_TOOL = "mark_chapter";
 const WRAP_UP_TOOL = "wrap_up";
@@ -105,19 +106,30 @@ const tocChapters = computed<TocChapter[]>(() => {
 	return [...indexed, ...live];
 });
 
-/** Takes the reader to a chapter, loading the page that holds it first when needed. */
+/**
+ * Takes the reader to a chapter. Loads the page that holds it when needed, then
+ * mounts the render window around it (a long thread renders only a window), and
+ * scrolls to its divider once the next frame has drawn it.
+ */
 async function goToChapter(chapter: TocChapter): Promise<void> {
-	let itemId = chapter.itemId;
-	if (!itemId && chapter.index !== undefined) {
+	if (chapter.itemId === undefined && chapter.index !== undefined) {
 		await ensureHistoryLoadedToIndex(sessionStore.activeSessionKey.value, chapter.index);
-		const loaded = transcriptItems.value.find(
-			(item): item is ToolItem => isChapterItem(item) && item.historyIndex === chapter.index,
-		);
-		itemId = loaded?.id;
 	}
-	if (!itemId) return;
-	const heading = document.getElementById(chapterHeadingId(itemId));
-	if (heading) showInThread(heading, "start");
+	const shown = getLastShown();
+	const pos = shown.findIndex(
+		(item) =>
+			(chapter.itemId !== undefined && item.id === chapter.itemId) ||
+			(chapter.index !== undefined && "historyIndex" in item && item.historyIndex === chapter.index),
+	);
+	// When the thread is windowed, mount the window around the chapter first.
+	if (pos >= 0) windowAroundIndex(shown, pos);
+	const itemId = pos >= 0 ? shown[pos].id : chapter.itemId;
+	if (itemId === undefined) return;
+	// The window re-renders on the next frame; scroll once the divider is mounted.
+	requestAnimationFrame(() => {
+		const heading = document.getElementById(chapterHeadingId(itemId));
+		if (heading) showInThread(heading, "start");
+	});
 }
 
 /** Floating list of the session's chapters; picking one scrolls to it. */

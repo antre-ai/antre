@@ -1,6 +1,12 @@
 // ── Session history: loading, caching, pagination ─────────────────
 
 import { signal } from "@preact/signals";
+import {
+	getLastShown,
+	updateWindowForScroll,
+	WINDOW_MAX,
+	windowNoteScrolledUp,
+} from "../pages/chat/transcript/transcript-window";
 import { fetchOrThrow } from "../refusal";
 import * as S from "../state";
 import {
@@ -258,6 +264,14 @@ function handleHistoryScroll(): void {
 	if (historyScrollRaf) return;
 	historyScrollRaf = requestAnimationFrame(() => {
 		historyScrollRaf = 0;
+		const box = S.chatMsgBox;
+		const all = getLastShown();
+		if (box && all.length > WINDOW_MAX) {
+			// A windowed thread: slide the mounted rows with the reader, and only
+			// fetch the next server page once the window is at the oldest loaded row.
+			windowNoteScrolledUp(box, all);
+			if (!updateWindowForScroll(box, all).wantsOlderPage) return;
+		}
 		maybeLoadOlderHistoryFromScroll();
 	});
 }
@@ -301,6 +315,19 @@ export async function ensureHistoryLoadedToIndex(key: string, index: number): Pr
 	}
 }
 
+/**
+ * Keeps the reader on the message they were looking at after an older page is
+ * prepended, then (for a windowed thread, whose rows are pinned by id) slides
+ * the window up into the freshly loaded rows so they become reachable.
+ */
+function restoreScrollAfterOlderPage(beforeTop: number, beforeHeight: number): void {
+	const box = S.chatMsgBox;
+	if (!box) return;
+	box.scrollTop = Math.max(0, beforeTop + (box.scrollHeight - beforeHeight));
+	const shownAll = getLastShown();
+	if (shownAll.length > WINDOW_MAX) updateWindowForScroll(box, shownAll);
+}
+
 async function loadOlderHistoryPage(key: string): Promise<void> {
 	if (!canLoadOlderHistory(key)) return;
 	const paging = getHistoryPaginationState(key);
@@ -337,7 +364,7 @@ async function loadOlderHistoryPage(key: string): Promise<void> {
 		// Preact draws the rows in a microtask: the reader stays at the message that was on screen.
 		await Promise.resolve();
 		if (S.chatMsgBox && sessionStore.activeSessionKey.value === key) {
-			S.chatMsgBox.scrollTop = Math.max(0, beforeTop + (S.chatMsgBox.scrollHeight - beforeHeight));
+			restoreScrollAfterOlderPage(beforeTop, beforeHeight);
 		}
 	} catch (cause) {
 		setOlderHistoryFailure(key, { cause, retrying: false });

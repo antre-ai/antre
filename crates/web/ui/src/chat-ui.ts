@@ -10,6 +10,7 @@ import { addError, appendNode, hideThinking } from "./pages/chat/transcript/acti
 import { type MessageRole, messageBody, newMessagesButton } from "./pages/chat/transcript/loose-nodes";
 import type { ThreadErrorFields } from "./pages/chat/transcript/model";
 import { removeItem } from "./pages/chat/transcript/store";
+import { windowFollowTail } from "./pages/chat/transcript/transcript-window";
 import * as S from "./state";
 
 export interface DocumentAttachment {
@@ -44,6 +45,8 @@ export function scrollChatToBottom(force = false): void {
 	if (!S.chatMsgBox || showsWelcome()) return;
 	if (!force && (isAutoScrolling || !isChatAtBottom())) return;
 
+	// Going to the live bottom: a windowed thread must mount the newest rows again.
+	if (force) windowFollowTail();
 	isAutoScrolling = true;
 	const droppedBefore = droppedScrolls;
 
