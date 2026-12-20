@@ -17,6 +17,14 @@ use {
 
 const SESSION: &str = "session:web";
 const CONN: &str = "conn-1";
+/// The scopes of a browser session: all of them.
+const BROWSER: &[&str] = &[
+    scopes::ADMIN,
+    scopes::READ,
+    scopes::WRITE,
+    scopes::APPROVALS,
+    scopes::PAIRING,
+];
 
 fn ask_body(options: &[&str], allow_free_text: bool) -> QuestionBody {
     QuestionBody::Ask {
@@ -49,11 +57,25 @@ fn content(value: Value) -> serde_json::Map<String, Value> {
     value.as_object().unwrap().clone()
 }
 
+fn owned(granted: &[&str]) -> Vec<String> {
+    granted.iter().map(|scope| (*scope).to_string()).collect()
+}
+
+async fn add_client(
+    state: &GatewayState,
+    conn_id: &str,
+    granted: &[&str],
+) -> mpsc::Receiver<String> {
+    let (mut client, rx) = mock_client(conn_id);
+    client.connect_params.scopes = Some(owned(granted));
+    state.register_client(client).await;
+    rx
+}
+
 /// A state with one browser client that has `active` open.
 async fn state_with_client(active: &str) -> (Arc<GatewayState>, mpsc::Receiver<String>) {
     let state = test_state();
-    let (client, rx) = mock_client(CONN);
-    state.register_client(client).await;
+    let rx = add_client(&state, CONN, BROWSER).await;
     state
         .client_registry
         .write()
@@ -376,6 +398,70 @@ async fn elicitation_forms_resolve_the_mcp_store() {
 }
 
 #[tokio::test]
+async fn mcp_forms_reach_only_clients_that_may_answer_them() {
+    let (state, mut browser) = state_with_client(SESSION).await;
+    let mut reader = add_client(&state, "reader", &[scopes::READ]).await;
+    let mut writer = add_client(&state, "writer", &[scopes::READ, scopes::WRITE]).await;
+    let mut approver = add_client(&state, "approver", &[scopes::READ, scopes::APPROVALS]).await;
+
+    let (ask, _answer_rx) =
+        open_ask(&state, SESSION, &question(&[]), Duration::from_secs(60)).await;
+    let store = Arc::new(PendingElicitations::new(Duration::from_secs(60)));
+    let (view, _elicit_rx) = store
+        .create(
+            "forms",
+            Some(SESSION),
+            "How old?",
+            ElicitationSchema::default(),
+        )
+        .await;
+    let form = open_elicitation(&state, &view, Arc::clone(&store)).await;
+    let (ask_id, form_id) = (ask.id().to_string(), form.id().to_string());
+
+    let kinds = |granted: &[&str]| -> Vec<&'static str> {
+        visible(&state, Some(SESSION), &owned(granted))
+            .iter()
+            .map(|question| kind_label(&question.body))
+            .collect()
+    };
+    assert_eq!(kinds(&[scopes::READ]), ["ask"]);
+    assert_eq!(kinds(&[scopes::WRITE]), ["ask"]);
+    assert_eq!(kinds(&[scopes::READ, scopes::APPROVALS]), [
+        "ask",
+        "elicitation"
+    ]);
+    assert_eq!(kinds(BROWSER), ["ask", "elicitation"]);
+    let pending = pending_json(&state, SESSION, &owned(&[scopes::WRITE]));
+    assert_eq!(pending.as_array().map(Vec::len), Some(1), "{pending}");
+    assert_eq!(pending[0]["id"], ask_id.as_str());
+
+    ask.close(QuestionOutcome::Answered).await;
+    form.close(QuestionOutcome::Declined).await;
+
+    let seen = |rx: &mut mpsc::Receiver<String>| -> Vec<(String, String)> {
+        events(rx)
+            .into_iter()
+            .map(|(name, payload)| (name, payload["id"].as_str().unwrap().to_string()))
+            .collect()
+    };
+    let event = |name: &str, id: &str| (name.to_string(), id.to_string());
+    let agent_only = [
+        event(REQUESTED_EVENT, &ask_id),
+        event(RESOLVED_EVENT, &ask_id),
+    ];
+    let both = [
+        event(REQUESTED_EVENT, &ask_id),
+        event(REQUESTED_EVENT, &form_id),
+        event(RESOLVED_EVENT, &ask_id),
+        event(RESOLVED_EVENT, &form_id),
+    ];
+    assert_eq!(seen(&mut reader), agent_only);
+    assert_eq!(seen(&mut writer), agent_only);
+    assert_eq!(seen(&mut approver), both);
+    assert_eq!(seen(&mut browser), both);
+}
+
+#[tokio::test]
 async fn questions_outside_a_session_show_everywhere() {
     let (state, _rx) = state_with_client("session:any").await;
     let store = Arc::new(PendingElicitations::new(Duration::from_secs(60)));
@@ -384,7 +470,10 @@ async fn questions_outside_a_session_show_everywhere() {
         .await;
     let _guard = open_elicitation(&state, &view, Arc::clone(&store)).await;
     assert_eq!(state.web_questions.list(Some("session:any")).len(), 1);
-    assert_eq!(pending_json(&state, "session:x")[0]["id"], view.id.as_str());
+    assert_eq!(
+        pending_json(&state, "session:x", &owned(BROWSER))[0]["id"],
+        view.id.as_str()
+    );
     let reply: AnswerParams =
         serde_json::from_value(json!({"id": view.id, "reply": {"type": "decline"}})).unwrap();
     assert_eq!(

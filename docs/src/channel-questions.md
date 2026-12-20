@@ -49,7 +49,9 @@ Clients answer with the `questions.answer` RPC
 `{ type: "text", text }`, `{ type: "form", content }`, `{ type: "decline" }` or
 `{ type: "cancel" }`) and list pending questions with `questions.list`. The
 `questions.requested` and `questions.resolved` events announce them; the
-`sessions.switch` result carries the session's `pendingQuestions`.
+`sessions.switch` result carries the session's `pendingQuestions`. An API key
+sees the agent's questions there with `operator.read`, and the forms of MCP
+servers only with `operator.approvals`.
 
 ## How each channel shows them
 

@@ -17,7 +17,11 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         Box::new(|ctx| {
             Box::pin(async move {
                 let params: ListParams = parse(&ctx.params)?;
-                let questions = ctx.state.web_questions.list(params.session_key.as_deref());
+                let questions = web_questions::visible(
+                    &ctx.state,
+                    params.session_key.as_deref(),
+                    &ctx.client_scopes,
+                );
                 Ok(serde_json::json!({ "questions": questions }))
             })
         }),

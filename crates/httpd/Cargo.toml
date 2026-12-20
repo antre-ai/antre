@@ -116,6 +116,8 @@ web-ui = ["antre-gateway/web-ui"]
 [dev-dependencies]
 antre-client               = { workspace = true }
 antre-code-index.workspace = true
+antre-mcp                  = { workspace = true }
+antre-projects             = { workspace = true }
 antre-web                  = { workspace = true }
 async-trait                = { workspace = true }
 flate2                     = { workspace = true }

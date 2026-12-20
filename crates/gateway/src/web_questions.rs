@@ -20,6 +20,7 @@ use {
         ElicitationView, PendingElicitations,
         protocol::{ElicitAction, ElicitResult},
     },
+    antre_protocol::scopes,
     antre_tools::ask_user::{UserAnswer, UserQuestion},
     time::OffsetDateTime,
     tokio::sync::oneshot,
@@ -167,6 +168,16 @@ fn kind_label(body: &QuestionBody) -> &'static str {
     }
 }
 
+/// The scope a client needs, besides `operator.read`, to see a question. An
+/// MCP server's form goes only to those who may answer it, as its
+/// `mcp.elicitation.*` events do; the agent's questions are part of the chat.
+fn needed_scope(body: &QuestionBody) -> Option<&'static str> {
+    match body {
+        QuestionBody::Ask { .. } => None,
+        QuestionBody::Elicitation { .. } => Some(scopes::APPROVALS),
+    }
+}
+
 fn outcome_label(outcome: QuestionOutcome) -> &'static str {
     match outcome {
         QuestionOutcome::Answered => "answered",
@@ -190,8 +201,13 @@ async fn open(
     debug!(id = %question.id, kind = kind_label(&question.body), session = ?question.session_key, "web question pending");
     let payload = serde_json::to_value(&question).unwrap_or_default();
     let id = question.id.clone();
+    let scope = needed_scope(&question.body);
     state.web_questions.insert(question, responder);
-    broadcast(state, REQUESTED_EVENT, payload, BroadcastOpts::default()).await;
+    broadcast(state, REQUESTED_EVENT, payload, BroadcastOpts {
+        scope,
+        ..Default::default()
+    })
+    .await;
     QuestionGuard {
         state: Arc::clone(state),
         id: Some(id),
@@ -219,7 +235,10 @@ async fn announce_resolved(
         state,
         RESOLVED_EVENT,
         serde_json::to_value(payload).unwrap_or_default(),
-        BroadcastOpts::default(),
+        BroadcastOpts {
+            scope: needed_scope(&question.body),
+            ..Default::default()
+        },
     )
     .await;
 }
@@ -434,10 +453,35 @@ pub(crate) fn is_unattended(session_key: &str) -> bool {
     session_key.starts_with("cron:")
 }
 
+/// Pending questions a client with the `granted` scopes may see, in asking
+/// order. With a session, its own questions and those outside any session.
+#[must_use]
+pub(crate) fn visible(
+    state: &GatewayState,
+    session_key: Option<&str>,
+    granted: &[String],
+) -> Vec<WebQuestion> {
+    let grants = |needed: &str| {
+        granted
+            .iter()
+            .any(|scope| scope == scopes::ADMIN || scope == needed)
+    };
+    state
+        .web_questions
+        .list(session_key)
+        .into_iter()
+        .filter(|question| needed_scope(&question.body).is_none_or(grants))
+        .collect()
+}
+
 /// Pending questions as JSON, for the `sessions.switch` payload.
 #[must_use]
-pub(crate) fn pending_json(state: &GatewayState, session_key: &str) -> serde_json::Value {
-    serde_json::to_value(state.web_questions.list(Some(session_key))).unwrap_or_else(|error| {
+pub(crate) fn pending_json(
+    state: &GatewayState,
+    session_key: &str,
+    granted: &[String],
+) -> serde_json::Value {
+    serde_json::to_value(visible(state, Some(session_key), granted)).unwrap_or_else(|error| {
         warn!(%error, "failed to serialize pending questions");
         serde_json::Value::Array(Vec::new())
     })

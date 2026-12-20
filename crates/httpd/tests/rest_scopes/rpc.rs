@@ -1,6 +1,6 @@
 //! API key scopes on the RPC, over `/api/rpc` and the WebSocket.
 
-use std::time::Duration;
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use {
     futures::{SinkExt, StreamExt},
@@ -14,7 +14,19 @@ use {
 
 use {
     super::{ADMIN, APPROVALS, Credential, PAIRING, READ, Server, WRITE, authorize_method},
-    antre_gateway::broadcast::{BroadcastOpts, broadcast},
+    antre_gateway::{
+        approval::GatewayApprovalBroadcaster,
+        broadcast::{BroadcastOpts, broadcast},
+        mcp_host::GatewayMcpHost,
+        mcp_service::LiveMcpService,
+        state::{GatewayState, empty_provider_registry},
+    },
+    antre_mcp::{
+        ElicitationRequest, ElicitationSchema, McpHost, McpManager, McpRegistry,
+        PendingElicitations, protocol::ElicitResult,
+    },
+    antre_projects::TomlProjectStore,
+    antre_tools::approval::ApprovalManager,
 };
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
@@ -47,10 +59,14 @@ fn refusal(answer: &Value) -> Option<String> {
 
 impl Server {
     async fn rpc(&self, credential: &Credential, method: &str) -> Value {
+        self.rpc_with(credential, method, json!({})).await
+    }
+
+    async fn rpc_with(&self, credential: &Credential, method: &str, params: Value) -> Value {
         self.client
             .post(format!("http://{}/api/rpc", self.addr))
             .header(credential.0, &credential.1)
-            .json(&json!({ "method": method, "params": {} }))
+            .json(&json!({ "method": method, "params": params }))
             .send()
             .await
             .unwrap()
@@ -192,43 +208,115 @@ async fn a_key_receives_only_the_events_of_its_scopes() {
     );
 }
 
+/// An MCP server's question through the real host, with the store that
+/// `mcp.elicitation.resolve` answers it in.
+fn ask_mcp_question(
+    state: &Arc<GatewayState>,
+) -> (
+    tokio::task::JoinHandle<ElicitResult>,
+    Arc<PendingElicitations>,
+) {
+    let live = Arc::new(LiveMcpService::new(
+        Arc::new(McpManager::new(McpRegistry::new())),
+        HashMap::new(),
+        None,
+    ));
+    let projects = tempfile::tempdir().unwrap();
+    let host = GatewayMcpHost::new(
+        Arc::clone(state),
+        empty_provider_registry(),
+        Arc::new(ApprovalManager::default()),
+        Arc::new(GatewayApprovalBroadcaster::new(Arc::clone(state))),
+        Arc::clone(&live),
+        Arc::new(TomlProjectStore::new(projects.path().join("projects.toml"))),
+    );
+    let question = tokio::spawn(async move {
+        let _projects = projects;
+        host.elicit(ElicitationRequest {
+            server: "forms".into(),
+            session_key: Some("main".into()),
+            message: "secret".into(),
+            schema: ElicitationSchema::default(),
+        })
+        .await
+        .unwrap()
+    });
+    (question, live.elicitations())
+}
+
 #[tokio::test]
 async fn only_a_key_that_answers_mcp_questions_receives_them() {
     let server = Server::start().await;
+    let reader = server.key(&[READ]).await;
     let writer = server.key(&[READ, WRITE]).await;
-    let mut writers = [
+    let approver = server.key(&[READ, APPROVALS]).await;
+    let switcher = server.key(&[WRITE, APPROVALS]).await;
+    let mut others = [
+        server.socket(&reader).await,
         server.socket_at("/ws", &writer).await,
         server.socket_at("/ws/chat", &writer).await,
     ];
-    let mut approver = server.socket(&server.key(&[READ, APPROVALS]).await).await;
+    let mut approver_socket = server.socket(&approver).await;
 
-    for (event, payload) in [
-        (
-            "mcp.elicitation.requested",
-            json!({ "id": "q1", "message": "secret" }),
-        ),
-        ("mcp.elicitation.resolved", json!({ "id": "q1" })),
-        ("session", json!({ "kind": "patch" })),
+    let (question, store) = ask_mcp_question(&server.state);
+    let requested = next_event_among(&mut approver_socket, &["questions.requested"]).await;
+    assert_eq!(requested["payload"]["kind"], "elicitation", "{requested}");
+    assert_eq!(requested["payload"]["message"], "secret", "{requested}");
+
+    for (name, key, sees) in [
+        ("read", &reader, false),
+        ("write", &writer, false),
+        ("approvals", &approver, true),
     ] {
-        broadcast(&server.state, event, payload, BroadcastOpts::default()).await;
+        let listed = server.rpc_with(key, "questions.list", json!({})).await;
+        assert_eq!(
+            listed["payload"]["questions"].as_array().map(Vec::len),
+            Some(usize::from(sees)),
+            "{name}: {listed}"
+        );
     }
+    for (name, key, sees) in [("write", &writer, false), ("approvals", &switcher, true)] {
+        let switched = server
+            .rpc_with(key, "sessions.switch", json!({ "key": "main" }))
+            .await;
+        assert_eq!(
+            switched["payload"]["pendingQuestions"]
+                .as_array()
+                .map(Vec::len),
+            Some(usize::from(sees)),
+            "{name}: {switched}"
+        );
+    }
+
+    let id = requested["payload"]["id"].as_str().unwrap();
+    store.resolve(id, ElicitResult::decline()).await.unwrap();
+    question.await.unwrap();
+    broadcast(
+        &server.state,
+        "session",
+        json!({ "kind": "patch" }),
+        BroadcastOpts::default(),
+    )
+    .await;
 
     let watched = [
         "mcp.elicitation.requested",
+        "questions.requested",
+        "questions.resolved",
         "mcp.elicitation.resolved",
         "session",
     ];
     let next = |frame: Value| frame["event"].as_str().map(ToString::to_string);
-    for socket in &mut writers {
+    for socket in &mut others {
         assert_eq!(
             next(next_event_among(socket, &watched).await).as_deref(),
             Some("session")
         );
     }
-    for event in watched {
+    for event in &watched[2..] {
         assert_eq!(
-            next(next_event_among(&mut approver, &watched).await).as_deref(),
-            Some(event)
+            next(next_event_among(&mut approver_socket, &watched).await).as_deref(),
+            Some(*event)
         );
     }
 }

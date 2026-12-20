@@ -178,7 +178,10 @@ Keep this for unattended clients. People connect a shell or a phone with
 The RPC methods and the REST routes check these scopes from the same table.
 Over a WebSocket, a key receives the `exec.approval.*` and `mcp.elicitation.*`
 events only with `operator.approvals`, and the `device.pair.*` and
-`node.pair.*` events only with `operator.pairing`.
+`node.pair.*` events only with `operator.pairing`. The web chat's questions
+(`questions.requested`, `questions.resolved`, `questions.list` and the
+`pendingQuestions` of `sessions.switch`) show a key the agent's questions with
+`operator.read`, and the forms of MCP servers only with `operator.approvals`.
 
 ### REST routes
 

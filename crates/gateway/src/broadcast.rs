@@ -64,6 +64,9 @@ fn event_scope(event: &str) -> Option<&'static str> {
 pub struct BroadcastOpts {
     pub drop_if_slow: bool,
     pub state_version: Option<StateVersion>,
+    /// A scope the client needs besides the one of the event name, for an
+    /// event whose audience depends on what it carries.
+    pub scope: Option<&'static str>,
     /// Stream group ID for chunked delivery (v4).
     pub stream: Option<String>,
     /// End-of-stream marker (v4).
@@ -126,7 +129,7 @@ pub(crate) async fn send_event(
         },
     };
 
-    let required_scope = event_scope(event);
+    let required_scopes = [event_scope(event), opts.scope];
 
     let registry = state.client_registry.read().await;
     trace!(
@@ -137,8 +140,10 @@ pub(crate) async fn send_event(
     );
     for client in registry.clients.values() {
         // Check scope guard: if the event requires a scope, verify the client has it.
-        if let Some(required) = required_scope
-            && !client.has_scope(required)
+        if required_scopes
+            .iter()
+            .flatten()
+            .any(|required| !client.has_scope(required))
         {
             continue;
         }

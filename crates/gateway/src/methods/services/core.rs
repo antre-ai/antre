@@ -937,7 +937,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                 if let Some(obj) = result.as_object_mut() {
                     obj.insert(
                         "pendingQuestions".to_string(),
-                        crate::web_questions::pending_json(&ctx.state, key),
+                        crate::web_questions::pending_json(&ctx.state, key, &ctx.client_scopes),
                     );
                     obj.insert("replying".to_string(), serde_json::Value::Bool(replying));
                     obj.insert("quotaWait".to_string(), sessions::quota_wait_json(key));
