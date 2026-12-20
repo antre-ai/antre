@@ -76,7 +76,7 @@ export default {
 		rollback: "還原",
 	},
 	origin: {
-		review: "來自對話 {{session}}",
+		review: "來自工作階段 {{session}}",
 		curator: "技能維護",
 		consolidation: "技能合併",
 	},

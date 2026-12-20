@@ -135,7 +135,6 @@ export default {
 		discordDm:
 			"<strong>给机器人发私信：</strong>在 Discord 中搜索其用户名，然后点击 Message。你的用户名必须在允许列表中。",
 		discordServer: "<strong>在服务器中：</strong>用 @ 提及机器人即可获得回复。",
-		connectAnother: "连接其他渠道",
 		storageNoteText:
 			"在此处添加或编辑的渠道保存在 Antre 的数据库（{{dbPath}}）中，而不是 antre.toml。此处提供的服务来自 antre.toml 中的 [channels].offered，修改该列表后请重新加载此页面。",
 		advancedNotObject: "高级配置必须是 JSON 对象。",

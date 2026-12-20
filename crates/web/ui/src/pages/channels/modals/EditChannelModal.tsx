@@ -100,7 +100,7 @@ function EditChannelForm({ channel: ch, agents }: EditChannelFormProps): VNode {
 	const allowlistItems = useSignal<string[]>(cfg.allowlist || cfg.user_allowlist || cfg.allowed_pubkeys || []);
 	const operatorItems = useSignal<string[]>(cfg.operators || []);
 	const roomAllowlistItems = useSignal<string[]>(cfg.room_allowlist || cfg.group_allowlist || []);
-	const editDmPolicy = useSignal(cfg.dm_policy || (isWhatsApp ? "open" : "allowlist"));
+	const editDmPolicy = useSignal(cfg.dm_policy || "allowlist");
 	const editMentionMode = useSignal((isNostr ? cfg.group_mention_mode : cfg.mention_mode) || "mention");
 	const editRoomPolicy = useSignal(cfg.room_policy || "allowlist");
 	const editAutoJoin = useSignal(cfg.auto_join || "always");

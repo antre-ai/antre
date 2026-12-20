@@ -96,7 +96,7 @@ export default {
 		backToChats: "Back to sessions",
 		find: "Find a setting",
 		noMatch: "No setting matches",
-		sections: "Sections",
+		backToSections: "Back to the list of settings",
 	},
 	technicalDetails: "Technical details",
 
@@ -114,7 +114,6 @@ export default {
 		yourNamePlaceholder: "e.g. Alice",
 		languageSection: "Language",
 		languageAuto: "Browser default",
-		applyLanguage: "Apply the language",
 		languageUpdated: "Language updated",
 		yourNameRequired: "Enter your name.",
 		yourNameNotSaved: "Could not save your name",
@@ -309,6 +308,7 @@ export default {
 		wsEndpoint: "WebSocket endpoint",
 		graphqlNotPersisted:
 			"The change applies for now, but it could not be saved in the configuration: the old setting may come back after a restart.",
+		openGraphiql: "Open the GraphQL explorer",
 		graphiql: "GraphiQL editor",
 		descriptionShort:
 			"Every setting of Antre: server, tools, model providers, authentication and the rest. Most changes apply when you save; some need a restart.",

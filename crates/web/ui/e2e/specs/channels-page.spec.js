@@ -451,6 +451,23 @@ test.describe("Channels page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("beside existing channels, the services wait behind one button", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await serve(page, { "channels.status": listOf(DISCORD) });
+		const telegram = page.getByRole("button", { name: "Connect Telegram", exact: true });
+		await expect(page.getByRole("tabpanel").getByText("Team bot", { exact: true })).toBeVisible();
+		await expect(telegram).toHaveCount(0);
+
+		await page.getByRole("button", { name: "Connect a channel", exact: true }).click();
+		await page
+			.getByRole("dialog", { name: "Connect a channel", exact: true })
+			.getByRole("button", { name: "Connect Telegram", exact: true })
+			.click();
+		await expect(page.getByRole("dialog")).toHaveCount(1);
+		await expect(page.getByRole("dialog", { name: "Connect Telegram", exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the buttons that connect a service wait for the server to come back", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await serve(page, { "channels.status": listOf() });

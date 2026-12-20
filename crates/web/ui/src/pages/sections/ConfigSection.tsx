@@ -2,11 +2,13 @@
 
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Button } from "../../components/ui/Button";
+import { Button, ButtonLink } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Switch } from "../../components/ui/Checkbox";
+import { CopyField } from "../../components/ui/CopyButton";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { RetryNotice } from "../../components/ui/Failures";
+import { Field } from "../../components/ui/Field";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
 import { FormMessage, Notice } from "../../components/ui/Notice";
@@ -24,7 +26,7 @@ import { restartAndReload } from "../../restart";
 import { clearAllSessions } from "../../sessions";
 import { connected } from "../../signals";
 import { showToast } from "../../ui";
-import { type RpcResponse, rerender } from "./_shared";
+import { isMobileViewport, type RpcResponse, rerender } from "./_shared";
 
 interface ConfigSaveResponse {
 	ok?: boolean;
@@ -128,6 +130,8 @@ export function GraphqlSection(): VNode {
 	}
 
 	const title = t("settings:nav.items.graphql");
+	// The explorer has no room there for its editor and its result.
+	const phone = isMobileViewport();
 	// Before anything else: a switch that shows "off" for a state that nobody knows would be wrong.
 	if (connected.value && loadError) {
 		return (
@@ -157,7 +161,19 @@ export function GraphqlSection(): VNode {
 					busy={saving}
 					onChange={onToggle}
 				/>
-				{enabled ? (
+				{enabled && phone ? (
+					<>
+						<Field label={t("settings:config.httpEndpoint")}>
+							<CopyField label={t("settings:config.httpEndpoint")} value={httpEndpoint} />
+						</Field>
+						<Field label={t("settings:config.wsEndpoint")}>
+							<CopyField label={t("settings:config.wsEndpoint")} value={wsEndpoint} />
+						</Field>
+						<ButtonLink variant="primary" href="/graphql" external>
+							{t("settings:config.openGraphiql")}
+						</ButtonLink>
+					</>
+				) : enabled ? (
 					<KeyValue
 						items={[
 							{ label: t("settings:config.httpEndpoint"), value: httpEndpoint, mono: true, copy: httpEndpoint },
@@ -169,7 +185,7 @@ export function GraphqlSection(): VNode {
 				{err ? <FormMessage error={err} /> : null}
 			</Card>
 
-			{enabled ? (
+			{enabled && !phone ? (
 				<div className="flex flex-1 min-h-96 overflow-hidden rounded-corner-m border border-line bg-raised">
 					<iframe
 						src="/graphql"

@@ -223,4 +223,5 @@ mutation {
 
 When the binary includes GraphQL, the settings include a **GraphQL** page.
 At its top you can turn GraphQL on or off immediately; when
-it is on, the page embeds GraphiQL at `/graphql`.
+it is on, the page embeds GraphiQL at `/graphql`. On a phone it shows the two
+addresses and a button that opens GraphiQL in its own tab.

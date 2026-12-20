@@ -96,7 +96,7 @@ export default {
 		backToChats: "Retour aux sessions",
 		find: "Trouver un réglage",
 		noMatch: "Aucun réglage ne correspond",
-		sections: "Rubriques",
+		backToSections: "Retour à la liste des réglages",
 	},
 	technicalDetails: "Détails techniques",
 
@@ -114,7 +114,6 @@ export default {
 		yourNamePlaceholder: "ex. Alice",
 		languageSection: "Langue",
 		languageAuto: "Langue du navigateur",
-		applyLanguage: "Appliquer la langue",
 		languageUpdated: "Langue mise à jour",
 		yourNameRequired: "Saisissez votre nom.",
 		yourNameNotSaved: "Impossible d’enregistrer votre nom",
@@ -312,6 +311,7 @@ export default {
 		wsEndpoint: "Point de terminaison WebSocket",
 		graphqlNotPersisted:
 			"La modification s’applique pour l’instant, mais n’a pas pu être enregistrée dans la configuration : l’ancien réglage peut revenir après un redémarrage.",
+		openGraphiql: "Ouvrir l’explorateur GraphQL",
 		graphiql: "Éditeur GraphiQL",
 		descriptionShort:
 			"Tous les réglages d’Antre : serveur, outils, fournisseurs de modèles, authentification et le reste. La plupart des modifications s’appliquent à l’enregistrement ; certaines demandent un redémarrage.",

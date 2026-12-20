@@ -1,3 +1,4 @@
+import { useSignal } from "@preact/signals";
 import { render, type VNode } from "preact";
 import { useEffect } from "preact/hooks";
 import { FlowSteps } from "../components/FlowSteps";
@@ -9,13 +10,12 @@ import { Disclosure } from "../components/ui/Disclosure";
 import { RetryNotice } from "../components/ui/Failures";
 import { TextField } from "../components/ui/Input";
 import { List } from "../components/ui/List";
-import { Notice } from "../components/ui/Notice";
 import { Page, Section } from "../components/ui/Page";
 import { SaveButton } from "../components/ui/SaveButton";
 import { EmptyState, Loading } from "../components/ui/States";
 import { onEvent } from "../events";
 import { t } from "../i18n";
-import { CustomServerSection, FeaturedSection } from "./mcp/AddServers";
+import { AddServerDialog, FeaturedSection } from "./mcp/AddServers";
 import { ServerRow } from "./mcp/ServerRow";
 import {
 	configDirty,
@@ -117,6 +117,7 @@ function HowItWorks(): VNode {
 }
 
 function McpPageComponent(): VNode {
+	const adding = useSignal(false);
 	useEffect(() => {
 		refreshServers();
 		refreshConfig();
@@ -132,22 +133,35 @@ function McpPageComponent(): VNode {
 				title={t("mcp:title")}
 				subtitle={<RichText text={t("mcp:intro")} />}
 				actions={
-					<Button icon="refresh" busy={serversLoading.value} onClick={refreshServers}>
-						{t("mcp:refresh")}
-					</Button>
+					<>
+						<Button icon="refresh" busy={serversLoading.value} onClick={refreshServers}>
+							{t("mcp:refresh")}
+						</Button>
+						<Button
+							variant="primary"
+							icon="plus"
+							onClick={() => {
+								adding.value = true;
+							}}
+						>
+							{t("mcp:addServer")}
+						</Button>
+					</>
 				}
 			/>
-			<HowItWorks />
 			<ConfiguredServersSection />
-			<Notice tone="warn" title={t("mcp:trustTitle")}>
-				<p>
-					<RichText text={t("mcp:trustLocal")} />
-				</p>
-				<p>{t("mcp:trustRemote")}</p>
-			</Notice>
 			<FeaturedSection />
-			<CustomServerSection />
-			<TimeoutSection />
+			<Disclosure label={t("mcp:advanced")}>
+				<TimeoutSection />
+			</Disclosure>
+			<HowItWorks />
+			{adding.value ? (
+				<AddServerDialog
+					onClose={() => {
+						adding.value = false;
+					}}
+				/>
+			) : null}
 		</Page>
 	);
 }

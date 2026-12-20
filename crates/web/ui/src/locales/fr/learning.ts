@@ -79,7 +79,7 @@ export default {
 		rollback: "Rétablissement",
 	},
 	origin: {
-		review: "Depuis la conversation {{session}}",
+		review: "Depuis la session {{session}}",
 		curator: "Entretien des compétences",
 		consolidation: "Fusion de compétences",
 	},

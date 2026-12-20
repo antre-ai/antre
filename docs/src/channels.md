@@ -239,7 +239,7 @@ Controls who can send direct messages to the bot.
 
 | Value | Behavior |
 |-------|----------|
-| `"allowlist"` | Only users listed in `allowlist` can DM (**default for all channels except WhatsApp**) |
+| `"allowlist"` | Only users listed in `allowlist` can DM (**default**) |
 | `"open"` | Anyone can DM the bot |
 | `"disabled"` | DMs are silently ignored |
 

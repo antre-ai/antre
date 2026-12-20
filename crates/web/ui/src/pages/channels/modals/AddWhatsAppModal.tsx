@@ -70,7 +70,7 @@ export function AddWhatsAppModal(): VNode {
 	const form = useChannelForm(ChannelType.WhatsApp);
 	const pairingStarted = useSignal(false);
 	const startingAgain = useSignal(false);
-	const dmPolicy = useSignal("open");
+	const dmPolicy = useSignal("allowlist");
 	const allowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
 	const qrPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -179,7 +179,7 @@ export function AddWhatsAppModal(): VNode {
 			</Notice>
 			<ConnectionModeHint type={ChannelType.WhatsApp} />
 			<DraftField label={t("channels:form.accountId")} data-field="accountId" placeholder="main" draft={accountDraft} />
-			<DmPolicyField policy={dmPolicy} />
+			<DmPolicyField policy={dmPolicy} recommended />
 			<ChannelModelField model={form.model} account={form.account} />
 			<SenderAllowlistField type={ChannelType.WhatsApp} items={allowlistItems} />
 		</ConnectDialog>

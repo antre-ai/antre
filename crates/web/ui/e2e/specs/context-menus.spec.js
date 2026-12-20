@@ -210,7 +210,7 @@ test.describe("Context menus", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("the account row opens one menu with settings, the theme, appearance and links", async ({ page }) => {
+	test("the account row opens one menu with settings, the theme and links", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await expect(page.locator(".app-sidebar-footer").getByRole("button")).toHaveCount(1);
 		await page.getByRole("button", { name: "Settings and account", exact: true }).click();
@@ -218,8 +218,10 @@ test.describe("Context menus", () => {
 		await expect(menu.getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
 		await expect(menu.getByRole("menuitemradio", { name: "Dark theme", exact: true })).toBeVisible();
 		await expect(menu.getByRole("menuitem", { name: "Command palette", exact: true })).toHaveCount(0);
-		await menu.getByRole("menuitem", { name: "Appearance", exact: true }).click();
-		await expect(page).toHaveURL(/\/settings\/appearance$/);
+		// The three themes are all that its page holds.
+		await expect(menu.getByRole("menuitem", { name: "Appearance", exact: true })).toHaveCount(0);
+		await menu.getByRole("menuitem", { name: "Settings", exact: true }).click();
+		await expect(page).toHaveURL(/\/settings\/profile$/);
 		expect(pageErrors).toEqual([]);
 	});
 });

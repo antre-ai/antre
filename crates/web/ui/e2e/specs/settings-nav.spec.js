@@ -1,6 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
-const { holdRpc } = require("../mock-rpc");
+const { holdRpc, mockRpcs } = require("../mock-rpc");
 
 function graphqlHttpStatus(page) {
 	return page.evaluate(async () => {
@@ -488,7 +488,7 @@ test.describe("Settings navigation", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("identity name fields autosave on blur", async ({ page }) => {
+	test("a changed name is saved with its button", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/profile");
 
@@ -497,14 +497,12 @@ test.describe("Settings navigation", () => {
 		const currentVal = await userNameInput.inputValue();
 		const nextUserName = currentVal === "AutoUserNameA" ? "AutoUserNameB" : "AutoUserNameA";
 
+		const save = page.getByRole("button", { name: "Save", exact: true });
+		await expect(save).toHaveCount(0);
 		await userNameInput.fill(nextUserName);
-		await expect(userNameInput).toHaveValue(nextUserName);
-		await userNameInput.press("Tab");
-		// "Saving…" is drawn while the focus goes to the next control: it must not bring it back.
-		await expect(page.getByRole("combobox", { name: "Interface language", exact: true })).toBeFocused();
-
-		// Wait for the "Saved" flash (confirms autosave round-tripped).
+		await save.click();
 		await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 15_000 });
+		await expect(save).toHaveCount(0);
 
 		// Reload and verify the value persisted.
 		await page.reload();
@@ -522,11 +520,12 @@ test.describe("Settings navigation", () => {
 		const refused = { __error: { code: "UNAVAILABLE", message: "the disk is full" } };
 
 		await name.fill("Refused once");
-		await name.press("Tab");
+		await name.press("Enter");
 		await save.answer(refused);
 		await expect(name).toHaveAccessibleDescription(said);
 
 		await name.fill("Refused twice");
+		await name.press("Enter");
 		await page.locator('.settings-nav-item[data-section="hooks"]').click();
 		await expect(page.getByRole("heading", { name: "Hooks", exact: true })).toBeVisible();
 		await save.answer(refused);
@@ -618,6 +617,19 @@ test.describe("Settings navigation", () => {
 		await expect(page.locator("#terminalNewTab")).toHaveCount(1);
 		await expect(page.locator("#terminalHintActions")).toHaveCount(1);
 		await expect(page.locator("#terminalInstallTmux")).toHaveCount(1);
+	});
+
+	test("on a phone, GraphQL gives its addresses instead of an explorer that has no room", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockRpcs(page, { "graphql.config.get": { enabled: true } });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await navigateAndWait(page, "/settings/graphql");
+		const { origin, host } = new URL(page.url());
+		await expect(page.getByLabel("HTTP endpoint", { exact: true })).toHaveValue(`${origin}/graphql`);
+		await expect(page.getByLabel("WebSocket endpoint", { exact: true })).toHaveValue(`ws://${host}/graphql`);
+		await expect(page.getByRole("link", { name: /^Open the GraphQL explorer/ })).toHaveAttribute("href", "/graphql");
+		await expect(page.locator("iframe")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
 	});
 
 	test("graphql toggle applies immediately", async ({ page }) => {

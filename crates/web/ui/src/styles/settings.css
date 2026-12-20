@@ -7,19 +7,27 @@
     .settings-layout { flex-direction: column; min-height: 0; }
   }
 
-  .settings-mobile-controls { display: none; }
-
   @media (max-width: 767px) {
-    .settings-mobile-controls {
+    .settings-phone-bar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: var(--space-2);
-      padding: var(--space-2);
+      padding: calc(var(--space-2) + var(--safe-top, 0px)) var(--space-2) var(--space-2);
       border-bottom: 1px solid var(--line);
       background: var(--ground);
       flex-shrink: 0;
     }
+    .settings-phone-bar__title {
+      min-width: 0;
+      overflow: hidden;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--ink-strong);
+    }
+    .app-main:has(.settings-phone-bar) .app-topbar { display: none; }
   }
 
   .settings-sidebar {

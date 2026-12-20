@@ -81,25 +81,42 @@ function InstallNotice({ backend, inUse }: { backend: AvailableBackendInfo; inUs
 	);
 }
 
+const AUTOMATIC = "auto";
+
 function BackendsSection(): VNode | null {
 	const info = currentSandbox();
 	if (!info) return null;
 	const backends = availableBackendsList.value;
-	const wanted = defaultBackendId.value === "auto" ? info.backend : defaultBackendId.value;
-	const active = backends.find((backend) => backend.available && backend.id === wanted)?.id ?? null;
+	const automatic = defaultBackendId.value === AUTOMATIC;
+	const detected = automatic ? backends.find((backend) => backend.available && backend.id === info.backend) : undefined;
+	const active = automatic
+		? AUTOMATIC
+		: (backends.find((backend) => backend.available && backend.id === defaultBackendId.value)?.id ?? null);
 	const advice = recommendation(info.os, info.backend);
 	const saved = backends.find((backend) => backend.id === backendSaved.value);
-	const options: Choice<string>[] = backends.map((backend) => ({
+	const savedText =
+		backendSaved.value === AUTOMATIC
+			? t("images:backendSavedAutomatic")
+			: saved && t("images:backendSaved", { name: backendName(saved) });
+	const defaultBadge = (
+		<Badge tone="accent" size="sm">
+			{t("images:activeDefault")}
+		</Badge>
+	);
+	const automaticChoice: Choice<string> = {
+		value: AUTOMATIC,
+		title: detected ? t("images:automaticToday", { name: backendName(detected) }) : t("images:automatic"),
+		icon: "refresh",
+		meta: t("images:automaticHint"),
+		badges: automatic ? defaultBadge : undefined,
+		busy: backendSaving.value && automatic,
+	};
+	const backendChoices: Choice<string>[] = backends.map((backend) => ({
 		value: backend.id,
 		title: backendName(backend),
 		icon: backend.kind === "remote" ? "globe" : "box",
 		meta: backend.available ? t(backend.kind === "remote" ? "images:runsInCloud" : "images:runsHere") : undefined,
-		badges:
-			backend.id === active ? (
-				<Badge tone="accent" size="sm">
-					{t("images:activeDefault")}
-				</Badge>
-			) : undefined,
+		badges: backend.id === active ? defaultBadge : undefined,
 		disabledReason: backend.available ? undefined : t("images:notInstalled"),
 		busy: backendSaving.value && backend.id === active,
 	}));
@@ -109,15 +126,12 @@ function BackendsSection(): VNode | null {
 				<div className="flex flex-col gap-2">
 					<ChoiceCards
 						label={t("images:availableBackends")}
-						options={options}
+						options={[automaticChoice, ...backendChoices]}
 						value={active}
 						activation="manual"
 						onChange={changeDefaultBackend}
 					/>
-					<FormMessage
-						error={backendError.value}
-						success={saved ? t("images:backendSaved", { name: backendName(saved) }) : undefined}
-					/>
+					<FormMessage error={backendError.value} success={savedText} />
 				</div>
 			) : backendsFailure.value ? (
 				<RetryNotice

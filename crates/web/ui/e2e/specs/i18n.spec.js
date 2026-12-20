@@ -50,7 +50,7 @@ test.describe("i18n", () => {
 		// Default locale should be English (or start with "en").
 		expect(translated.locale).toMatch(/^en/);
 		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Choose a model or a coding agent");
-		await expectTitleMenuItem(page, "Share a snapshot");
+		await expectTitleMenuItem(page, "Share…");
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -175,18 +175,14 @@ test.describe("i18n", () => {
 		const pageErrors = await navigateAndWait(page, "/settings/profile");
 
 		const languageSelect = page.locator("#identityLanguageSelect");
-		const applyButton = page.locator("#identityLanguageApplyBtn");
 
 		await expect(languageSelect).toBeVisible();
-		await expect(applyButton).toBeVisible();
 
 		await languageSelect.selectOption("fr");
-		await applyButton.click();
 		await expect.poll(() => page.evaluate(() => localStorage.getItem("antre-locale"))).toBe("fr");
 		await waitForWsConnected(page);
 
 		await languageSelect.selectOption("auto");
-		await applyButton.click();
 		await expect.poll(() => page.evaluate(() => localStorage.getItem("antre-locale"))).toBe(null);
 		await waitForWsConnected(page);
 
@@ -301,7 +297,7 @@ test.describe("i18n", () => {
 		expect(translated.locale).toBe("zh-TW");
 
 		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "選擇模型或程式代理");
-		await expectTitleMenuItem(page, "分享快照", /^工作階段操作：/);
+		await expectTitleMenuItem(page, "分享…", /^工作階段操作：/);
 
 		await page.evaluate(async () => {
 			const appScript = document.querySelector('script[type="module"][src*="js/app.js"]');
@@ -311,7 +307,7 @@ test.describe("i18n", () => {
 			await i18n.setLocale("en");
 		});
 		await expect(page.locator("#modelComboBtn")).toHaveAttribute("aria-label", "Choose a model or a coding agent");
-		await expectTitleMenuItem(page, "Share a snapshot");
+		await expectTitleMenuItem(page, "Share…");
 		expect(pageErrors).toEqual([]);
 	});
 

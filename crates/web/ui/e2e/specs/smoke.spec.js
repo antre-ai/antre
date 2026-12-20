@@ -65,9 +65,7 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await account.click();
 	await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
 	await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);
-	await expect(page).toHaveURL(/\/settings\/profile$/);
-	await expect(page.locator(".settings-sidebar")).toHaveCount(0);
-	await page.getByRole("button", { name: "Sections", exact: true }).click();
+	await expect(page).toHaveURL(/\/settings$/);
 	await expect(page.locator(".settings-sidebar")).toBeVisible();
 	await page.getByRole("link", { name: "Memory", exact: true }).click();
 	await expect(page).toHaveURL(/\/settings\/memory$/);
@@ -79,13 +77,13 @@ test("phone drawer drives settings and sessions", async ({ page }) => {
 	await expect(page.getByText("Search by meaning", { exact: true })).toBeVisible();
 	await expect(page.getByText("Order of the results", { exact: true })).toBeVisible();
 	await expect(page.getByText("Remember past sessions", { exact: true })).toBeVisible();
-	await page.getByRole("button", { name: "Sections", exact: true }).click();
+	await page.getByRole("button", { name: "Back to the list of settings", exact: true }).click();
 	var voiceNav = page.getByRole("link", { name: "Voice", exact: true });
 	await voiceNav.scrollIntoViewIfNeeded();
 	await voiceNav.click();
 	await expect(page).toHaveURL(/\/settings\/voice$/);
 	await expect(page.locator(".settings-sidebar")).toHaveCount(0);
-	await page.getByRole("button", { name: "Sections", exact: true }).click();
+	await page.getByRole("button", { name: "Back to the list of settings", exact: true }).click();
 	var heartbeatNav = page.getByRole("link", { name: "Heartbeat", exact: true });
 	await heartbeatNav.scrollIntoViewIfNeeded();
 	await heartbeatNav.click();

@@ -179,7 +179,7 @@ test.describe("Account menu on a phone", () => {
 		await accountButton(page).click();
 		await sheet.getByRole("menuitem", { name: "Settings", exact: true }).click();
 		await expect(page.locator("#sessionsPanel")).not.toHaveClass(/open/);
-		await expect(page).toHaveURL(/\/settings\/profile$/);
+		await expect(page).toHaveURL(/\/settings$/);
 		expect(pageErrors).toEqual([]);
 	});
 });

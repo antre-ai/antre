@@ -24,6 +24,7 @@ import { Button, ButtonLink } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
 import { ActionCards } from "../components/ui/ChoiceCards";
 import { CopyButton } from "../components/ui/CopyButton";
+import { Dialog } from "../components/ui/Dialog";
 import { Disclosure } from "../components/ui/Disclosure";
 import { ExternalLink } from "../components/ui/ExternalLink";
 import { RetryNotice } from "../components/ui/Failures";
@@ -31,7 +32,7 @@ import { IconButton } from "../components/ui/IconButton";
 import { KeyValue, type KeyValueItem } from "../components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../components/ui/List";
 import { FormMessage, Notice } from "../components/ui/Notice";
-import { Page, Section } from "../components/ui/Page";
+import { Page } from "../components/ui/Page";
 import { SelectField } from "../components/ui/Select";
 import { EmptyState, Loading } from "../components/ui/States";
 import { Steps } from "../components/ui/Steps";
@@ -252,7 +253,9 @@ const sendersLoad: Signal<LoadState> = signal(WAITING);
 type ChannelsTabId = "channels" | "senders";
 const activeTab: Signal<ChannelsTabId> = signal("channels");
 /** The service whose dialog is open, to connect a channel. */
+/** The type of the channel whose form is open, or `CHOOSING`. */
 export const openDialog: Signal<string | null> = signal(null);
+const CHOOSING = "choosing";
 /** Grows with each channel connected from its dialog. */
 const connectedCounts = signal<Record<string, number>>({});
 export const editingChannel: Signal<Channel | null> = signal(null);
@@ -787,12 +790,27 @@ function ConnectCards({ label }: { label: string }): VNode {
 	);
 }
 
+/** Where the channels are listed, the services wait behind a button. */
+function ChooseServiceDialog(): VNode {
+	return (
+		<Dialog
+			open={openDialog.value === CHOOSING}
+			onClose={() => {
+				openDialog.value = null;
+			}}
+			title={t("channels:page.connectFirst")}
+			subtitle={connected.value ? t("channels:page.noChannelsHint") : t("channels:page.offline")}
+		>
+			<ConnectCards label={t("channels:page.connectFirst")} />
+		</Dialog>
+	);
+}
+
 // ── Channels tab ─────────────────────────────────────────────
 
 function ChannelsTab(): VNode {
 	const { ready, error } = channelsLoad.value;
 	const offline = connected.value ? undefined : t("channels:page.offline");
-	const connectTitle = t(channels.value.length > 0 ? "channels:form.connectAnother" : "channels:page.connectFirst");
 	const failure = error && <ChannelsNotLoaded />;
 	if (!(ready || error)) {
 		return (
@@ -806,7 +824,11 @@ function ChannelsTab(): VNode {
 		return (
 			<>
 				{failure}
-				<EmptyState icon="chat" title={t("channels:page.noChannels")} action={<ConnectCards label={connectTitle} />}>
+				<EmptyState
+					icon="chat"
+					title={t("channels:page.noChannels")}
+					action={<ConnectCards label={t("channels:page.connectFirst")} />}
+				>
 					{offline ?? t("channels:page.noChannelsHint")}
 				</EmptyState>
 				<ChannelStorage />
@@ -823,9 +845,6 @@ function ChannelsTab(): VNode {
 					))}
 				</List>
 			)}
-			<Section title={connectTitle} hint={offline}>
-				<ConnectCards label={connectTitle} />
-			</Section>
 			<ChannelStorage />
 		</>
 	);
@@ -1053,9 +1072,26 @@ function ChannelsPageComponent(): VNode {
 		};
 	}, [connected.value]);
 
+	// Without any channel the tab offers the services itself.
+	const listed = channels.value.length > 0 || !!channelsLoad.value.error;
 	return (
 		<Page scrolls>
-			<PageHeader title={t("channels:title")} />
+			<PageHeader
+				title={t("channels:title")}
+				actions={
+					listed ? (
+						<Button
+							variant="primary"
+							icon="plus"
+							onClick={() => {
+								openDialog.value = CHOOSING;
+							}}
+						>
+							{t("channels:page.connectFirst")}
+						</Button>
+					) : undefined
+				}
+			/>
 			<TabBar<ChannelsTabId>
 				idBase="channels"
 				label={t("channels:title")}
@@ -1072,8 +1108,9 @@ function ChannelsPageComponent(): VNode {
 				<RemovalNotices removals={partialRemovals} listed={channels.value.map(removalId)} />
 				{activeTab.value === "channels" ? <ChannelsTab /> : <SendersTab />}
 			</TabPanel>
-			{CONNECT_CHOICES.map(({ type, Dialog }) => (
-				<Dialog key={`${type}-${connectedCounts.value[type] ?? 0}`} />
+			<ChooseServiceDialog />
+			{CONNECT_CHOICES.map(({ type, Dialog: ServiceDialog }) => (
+				<ServiceDialog key={`${type}-${connectedCounts.value[type] ?? 0}`} />
 			))}
 			<EditChannelModal />
 			<ApproveSenderModal />

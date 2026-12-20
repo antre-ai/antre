@@ -78,7 +78,7 @@ export default {
 		rollback: "Rollback",
 	},
 	origin: {
-		review: "From the conversation {{session}}",
+		review: "From the session {{session}}",
 		curator: "Skill upkeep",
 		consolidation: "Skill merge",
 	},

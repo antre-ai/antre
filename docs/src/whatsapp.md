@@ -132,7 +132,7 @@ Each WhatsApp account is a named entry under `[channels.whatsapp]`:
 | `model_provider` | string | — | Provider name for the model |
 | `account_id` | string | Automatic | [Account](provider-accounts.md) of that provider, by its `id` |
 | `agent_id` | string | — | Default agent ID for this account |
-| `dm_policy` | string | `"open"` | DM access policy: `"open"`, `"allowlist"`, or `"disabled"` |
+| `dm_policy` | string | `"allowlist"` | DM access policy: `"open"`, `"allowlist"`, or `"disabled"` |
 | `group_policy` | string | `"open"` | Group access policy: `"open"`, `"allowlist"`, or `"disabled"` |
 | `mention_mode` | string | `"always"` | Group reply mode: `"always"`, `"mention"`, or `"none"` |
 | `allowlist` | array | `[]` | Users allowed to DM (usernames or phone numbers) |
@@ -267,10 +267,10 @@ allowlist = ["alice", "bob"]  # Only these people get bot responses
 group_policy = "disabled"
 ```
 
-```admonish warning title="Default is Open"
-The default `dm_policy` is `"open"`, which means **everyone** who messages
-your WhatsApp will get a bot response. If you're using your personal number,
-change this to `"disabled"` or `"allowlist"` before pairing.
+```admonish info title="Default is the allowlist"
+The default `dm_policy` is `"allowlist"`: nobody but you gets an answer until you
+add them, or until they enter the one-time code. With `"open"`, **everyone** who
+writes to your WhatsApp gets a bot response.
 ```
 
 ## Approvals and Questions

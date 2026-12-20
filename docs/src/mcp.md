@@ -22,7 +22,7 @@ MCP is an open protocol that lets AI assistants connect to external tools and da
 ### Via Web UI
 
 1. Go to **Settings › MCP**
-2. Add a popular server, or fill in **Add a custom MCP server** with the command of your own
+2. Choose a popular server in the list, or click **Add a server** for your own, with its command or its URL
 3. For remote Streamable HTTP servers, enter the server URL and any optional request headers
 4. Click **Add the server**
 

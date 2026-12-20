@@ -135,7 +135,6 @@ export default {
 		discordDm:
 			"<strong>私訊機器人：</strong>在 Discord 中搜尋其使用者名稱，然後點擊 Message。你的使用者名稱必須在允許清單中。",
 		discordServer: "<strong>在伺服器中：</strong>用 @ 提及機器人即可獲得回覆。",
-		connectAnother: "連接其他渠道",
 		storageNoteText:
 			"在此處新增或編輯的渠道儲存在 Antre 的資料庫（{{dbPath}}）中，而不是 antre.toml。此處提供的服務來自 antre.toml 中的 [channels].offered，修改該清單後請重新載入此頁面。",
 		advancedNotObject: "進階設定必須是 JSON 物件。",

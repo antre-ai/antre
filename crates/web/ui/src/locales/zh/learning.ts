@@ -76,7 +76,7 @@ export default {
 		rollback: "回滚",
 	},
 	origin: {
-		review: "来自对话 {{session}}",
+		review: "来自会话 {{session}}",
 		curator: "技能维护",
 		consolidation: "技能合并",
 	},

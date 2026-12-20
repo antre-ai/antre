@@ -114,7 +114,7 @@ test.describe("App shell", () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await navigateAndWait(page, "/settings/profile");
 
-		await page.getByRole("button", { name: "Sections", exact: true }).click();
+		await page.getByRole("button", { name: "Back to the list of settings", exact: true }).click();
 		const memory = page.getByRole("link", { name: "Memory", exact: true });
 		await expect(memory).toBeVisible();
 		const box = await memory.boundingBox();

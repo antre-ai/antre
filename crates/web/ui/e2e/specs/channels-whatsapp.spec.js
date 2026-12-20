@@ -14,8 +14,7 @@ test.describe("WhatsApp channel settings", () => {
 		await page.getByRole("button", { name: "Connect WhatsApp", exact: true }).click();
 		const modal = page.getByRole("dialog", { name: "Connect WhatsApp" });
 		await modal.locator('[data-field="accountId"]').fill("family");
-		await expect(modal.locator('select[data-field="dmPolicy"]')).toHaveValue("open");
-		await modal.locator('select[data-field="dmPolicy"]').selectOption("allowlist");
+		await expect(modal.locator('select[data-field="dmPolicy"]')).toHaveValue("allowlist");
 		const allowlist = modal.getByRole("textbox", { name: "Allowlist for direct messages", exact: true });
 		await allowlist.fill("@15550100");
 		await allowlist.press("Enter");
@@ -147,6 +146,7 @@ test.describe("WhatsApp channel settings", () => {
 		rpc.emit("channel", { kind: "pairing_complete", account_id: "family" });
 		await expect(modal).toBeHidden();
 		await expect(page.getByText("WhatsApp is connected", { exact: true })).toHaveCount(1);
+		await page.getByRole("button", { name: "Connect a channel", exact: true }).click();
 		await connect.click();
 		await expect(modal.locator('[data-field="accountId"]')).toHaveValue("");
 		await expect(modal.getByRole("button", { name: "Start pairing", exact: true })).toBeVisible();

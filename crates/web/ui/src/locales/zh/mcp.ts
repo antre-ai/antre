@@ -32,6 +32,8 @@ export default {
 	argumentsLabel: "参数",
 
 	// ── Install box (custom server) ─────────────────────────
+	addServer: "添加服务器",
+	advanced: "高级",
 	addCustomTitle: "添加自定义 MCP 服务器",
 	nameLabel: "名称",
 	nameOptional: "名称（可选）",

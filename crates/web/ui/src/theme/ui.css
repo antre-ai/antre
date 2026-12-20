@@ -385,6 +385,15 @@ input:is(.an-check:checked, .an-radio:checked)::after { transform: none; }
 .an-page-head > .an-grow { flex: 1 1 16rem; }
 .an-page-head > .an-btn--icon { margin: calc((28px - var(--control-m)) / 2) 0 0 -8px; }
 .an-page-title { margin: 0; font-family: var(--font-display); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-strong); overflow-wrap: anywhere; }
+/* For a page whose name is in the bar above it. A page inside it, with its own way back, keeps its title. */
+[data-page-named] .an-page-head:not(:has(> .an-btn)) .an-page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .an-page-sub { max-width: 640px; margin: 4px 0 0; color: var(--ink-muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .an-h { margin: 0; font-family: var(--font-display); font-size: 16px; line-height: 22px; font-weight: 600; color: var(--ink-strong); overflow-wrap: anywhere; }
 .an-card { min-width: 0; border: 1px solid var(--line); border-radius: var(--corner-l); background: var(--raised); }

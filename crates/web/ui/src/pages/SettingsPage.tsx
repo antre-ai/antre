@@ -30,9 +30,10 @@ import { initWebhooks, teardownWebhooks } from "./WebhooksPage";
 
 import { RichText } from "../components/RichText";
 import { StatusDot } from "../components/ui/Badge";
-import { Button, ButtonLink } from "../components/ui/Button";
+import { ButtonLink } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
 import { Icon } from "../components/ui/Icon";
+import { IconButton, IconLink } from "../components/ui/IconButton";
 import { SearchInput } from "../components/ui/Input";
 import { Notice } from "../components/ui/Notice";
 import { Page } from "../components/ui/Page";
@@ -94,7 +95,10 @@ const settingsQuery = signal("");
 /** Address of the page on screen. */
 let shownPath = "";
 
-/** On a phone the list takes the place of the page, which keeps what was typed in it until the list closes. */
+/**
+ * On a phone the list takes the place of the page, which keeps what was typed in it. The settings also start there,
+ * without any page under the list.
+ */
 function openSectionList(): void {
 	pushOverPageEntry();
 	// The tabs of a page change its address.
@@ -110,6 +114,32 @@ function closeSectionList(): void {
 	}
 	mobileSidebarVisible.value = false;
 	rerender();
+}
+
+/** The one bar of a phone: from a page to the list, from the list to the sessions. */
+function PhoneBar({ listShown }: { listShown: boolean }): VNode {
+	const { t: navT } = useTranslation("settings");
+	const chats = routes.chats || "/chats";
+	const section = getVisibleSections().find((entry) => entry.id === activeSection.value);
+	const title = listShown || !section ? t("common:header.settings") : sectionLabel(section, navT);
+	return (
+		<div className="settings-phone-bar">
+			{listShown ? (
+				<IconLink
+					icon="chevron-left"
+					label={navT("nav.backToChats")}
+					href={chats}
+					onClick={(event) => followInApp(event, () => navigate(chats))}
+				/>
+			) : (
+				<IconButton icon="chevron-left" label={navT("nav.backToSections")} onClick={openSectionList} />
+			)}
+			{/* The page has its own title for screen readers. */}
+			<span className="settings-phone-bar__title" aria-hidden={listShown ? undefined : true}>
+				{title}
+			</span>
+		</div>
+	);
 }
 
 function goToSection(id: string): void {
@@ -261,7 +291,8 @@ function SettingsPage(): VNode {
 		if (connected.value) fetchIdentity();
 	}, [connected.value]);
 
-	const section = activeSection.value;
+	// A window made wider leaves the list of a phone.
+	const section = activeSection.value || (isMobileViewport() ? "" : DEFAULT_SECTION);
 	const subPath = activeSubPath.value;
 	const ps = pageSectionHandlers[section];
 	const mobile = isMobileViewport();
@@ -269,22 +300,9 @@ function SettingsPage(): VNode {
 
 	return (
 		<div className="settings-layout">
-			{mobile ? (
-				<div className="settings-mobile-controls">
-					<BackToSessions />
-					{showSidebar ? (
-						<Button size="sm" icon="x" onClick={closeSectionList}>
-							{t("common:actions.close")}
-						</Button>
-					) : (
-						<Button size="sm" icon="sidebar" onClick={openSectionList}>
-							{settingsT("nav.sections")}
-						</Button>
-					)}
-				</div>
-			) : null}
+			{mobile ? <PhoneBar listShown={showSidebar} /> : null}
 			{showSidebar ? <SettingsSidebar /> : null}
-			<div className="settings-content-wrap" hidden={mobile && showSidebar}>
+			<div className="settings-content-wrap" data-page-named={mobile || undefined} hidden={mobile && showSidebar}>
 				{ps ? (
 					section === "terminal" && gon.get("terminal_enabled") !== true ? (
 						<Page>
@@ -339,7 +357,7 @@ registerPrefix(
 	(container: HTMLElement, param?: string | null) => {
 		// Only the list of a phone was opened or closed over the page.
 		if (getContainerRef() === container && location.pathname === shownPath) {
-			mobileSidebarVisible.value = !isMobileViewport() || onOverPageEntry();
+			mobileSidebarVisible.value = !isMobileViewport() || onOverPageEntry() || !activeSection.value;
 			rerender();
 			return;
 		}
@@ -358,11 +376,13 @@ registerPrefix(
 					: requestedSection;
 		const subPath = parts.slice(1).join("/");
 		const isValidSection = hasSection(requestedSectionAlias);
-		const section = isValidSection ? requestedSectionAlias : DEFAULT_SECTION;
+		const startsOnList = !requestedSection && isMobileViewport();
+		const section = isValidSection ? requestedSectionAlias : startsOnList ? "" : DEFAULT_SECTION;
 		activeSection.value = section;
 		activeSubPath.value = isValidSection ? subPath : "";
-		mobileSidebarVisible.value = !isMobileViewport();
-		if (!isValidSection || requestedSectionAlias !== requestedSection) {
+		mobileSidebarVisible.value = !isMobileViewport() || startsOnList;
+		if (startsOnList) settingsQuery.value = "";
+		else if (!isValidSection || requestedSectionAlias !== requestedSection) {
 			history.replaceState(null, "", settingsPath(section));
 			shownPath = location.pathname;
 		}

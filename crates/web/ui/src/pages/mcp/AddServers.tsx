@@ -7,6 +7,7 @@ import { SettingsHint } from "../../components/SettingsHint";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
+import { Dialog } from "../../components/ui/Dialog";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { Field } from "../../components/ui/Field";
@@ -238,7 +239,24 @@ export function FeaturedSection(): VNode {
 	);
 }
 
-export function CustomServerSection(): VNode {
+/** What a server can do once it is added. */
+export function TrustNotice(): VNode {
+	return (
+		<Notice tone="warn" title={t("mcp:trustTitle")}>
+			<p>
+				<RichText text={t("mcp:trustLocal")} />
+			</p>
+			<p>{t("mcp:trustRemote")}</p>
+		</Notice>
+	);
+}
+
+interface AddServerDialogProps {
+	onClose: () => void;
+}
+
+/** Any server, by its command or address. Closes once the server is in the list. */
+export function AddServerDialog({ onClose }: AddServerDialogProps): VNode {
 	const transport = useSignal<Transport>("stdio");
 	const name = useSignal("");
 	const command = useSignal("");
@@ -257,10 +275,6 @@ export function CustomServerSection(): VNode {
 	const technicalName = serverId(displayName) || guessedName || (remote ? "remote" : parts[0]) || "";
 	const missing = remote ? !address : parts.length === 0;
 
-	function clear(): void {
-		for (const field of [name, command, env, url, headers, timeout]) field.value = "";
-	}
-
 	async function add(): Promise<void> {
 		if (missing || adding.value) return;
 		const parsed = parseTimeout(timeout.value);
@@ -278,19 +292,31 @@ export function CustomServerSection(): VNode {
 		adding.value = false;
 		outcome.value = result;
 		// A server that was saved is changed from its row: sending the form again would add a copy.
-		if (result.ok || result.saved) clear();
+		if (result.ok || result.saved) onClose();
 	}
 
 	return (
-		<Section title={t("mcp:addCustomTitle")}>
-			<form
-				noValidate
-				className="flex flex-col gap-4"
-				onSubmit={(event) => {
-					event.preventDefault();
-					void add();
-				}}
-			>
+		<Dialog
+			open
+			onClose={onClose}
+			title={t("mcp:addCustomTitle")}
+			onSubmit={() => void add()}
+			footer={
+				<>
+					<Button onClick={onClose}>{t("common:actions.cancel")}</Button>
+					<Button
+						type="submit"
+						variant="primary"
+						busy={adding.value}
+						disabledReason={missing ? t(remote ? "mcp:urlRequired" : "mcp:commandRequired") : undefined}
+					>
+						{adding.value ? t("mcp:adding") : t("mcp:add")}
+					</Button>
+				</>
+			}
+		>
+			<div className="flex flex-col gap-4">
+				<TrustNotice />
 				<Field label={t("mcp:transport")}>
 					<Segmented
 						value={transport.value}
@@ -370,17 +396,7 @@ export function CustomServerSection(): VNode {
 					}}
 				/>
 				{addProblem(outcome)}
-				<Actions>
-					<Button
-						type="submit"
-						variant="primary"
-						busy={adding.value}
-						disabledReason={missing ? t(remote ? "mcp:urlRequired" : "mcp:commandRequired") : undefined}
-					>
-						{adding.value ? t("mcp:adding") : t("mcp:add")}
-					</Button>
-				</Actions>
-			</form>
-		</Section>
+			</div>
+		</Dialog>
 	);
 }

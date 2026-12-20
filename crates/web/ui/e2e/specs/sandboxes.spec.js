@@ -687,6 +687,7 @@ test.describe("Sandboxes page – Default backend", () => {
 		);
 		await navigateAndWait(page, "/settings/sandboxes");
 		return {
+			automatic: page.getByRole("radio", { name: /^Automatic/ }),
 			docker: page.getByRole("radio", { name: /^Docker/ }),
 			host: page.getByRole("radio", { name: /^This machine, with limits/ }),
 		};
@@ -720,6 +721,21 @@ test.describe("Sandboxes page – Default backend", () => {
 		).toBeVisible();
 		await expect(host).toBeChecked();
 		expect(saved).toEqual({ backend: "_global", config: { backend: "restricted-host" } });
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the automatic choice can be chosen again", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let saved = null;
+		const { automatic, docker } = await openGeneral(page, (route, request) => {
+			saved = request.postDataJSON();
+			return route.fulfill({ json: { ok: true, restart_required: true } });
+		});
+		await expect(docker).toBeChecked();
+		await automatic.click();
+		await expect(page.getByText("Saved. Restart Antre to let it choose the backend.", { exact: true })).toBeVisible();
+		await expect(automatic).toBeChecked();
+		expect(saved).toEqual({ backend: "_global", config: { backend: "auto" } });
 		expect(pageErrors).toEqual([]);
 	});
 });

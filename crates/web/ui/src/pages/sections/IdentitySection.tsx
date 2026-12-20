@@ -7,11 +7,10 @@
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { RichText } from "../../components/RichText";
-import { Button } from "../../components/ui/Button";
 import { TextField } from "../../components/ui/Input";
 import { FormMessage } from "../../components/ui/Notice";
 import { Page, Section } from "../../components/ui/Page";
-import { useSaveState } from "../../components/ui/SaveButton";
+import { SaveButton, useSaveState } from "../../components/ui/SaveButton";
 import { SelectField } from "../../components/ui/Select";
 import { Loading } from "../../components/ui/States";
 import * as gon from "../../gon";
@@ -63,6 +62,7 @@ function UserNameSection(): VNode {
 		});
 	}
 
+	const changed = userName.trim() !== (id?.user_name || "").trim();
 	return (
 		<Section
 			title={t("settings:identity.yourNameTitle")}
@@ -79,11 +79,13 @@ function UserNameSection(): VNode {
 						editingRef.current = true;
 					}}
 					onInput={setUserName}
-					onBlur={saveName}
+					onKeyDown={(event) => {
+						if (event.key === "Enter" && changed) saveName();
+					}}
 					placeholder={t("settings:identity.yourNamePlaceholder")}
 				/>
-				{save.saving ? <Loading label={t("common:actions.saving")} /> : null}
-				<FormMessage success={save.saved ? t("common:actions.saved") : null} />
+				{changed || save.saving ? <SaveButton saving={save.saving} onClick={saveName} /> : null}
+				<FormMessage success={save.saved && !changed ? t("common:actions.saved") : null} />
 			</div>
 		</Section>
 	);
@@ -93,15 +95,20 @@ function LanguageSection(): VNode {
 	const [language, setLanguage] = useState(localStorage.getItem("antre-locale") || "auto");
 	const save = useSaveState(t("settings:identity.languageSection"));
 
-	function applyLanguage(): void {
+	function applyLanguage(next: string): void {
+		const former = language;
+		setLanguage(next);
 		save.reset();
 		save.setSaving(true);
-		setLocale(language === "auto" ? navigator.language || "en" : language)
+		setLocale(next === "auto" ? navigator.language || "en" : next)
 			.then(() => {
-				if (language === "auto") localStorage.removeItem("antre-locale");
+				if (next === "auto") localStorage.removeItem("antre-locale");
 				save.flashSaved();
 			})
-			.catch((err: Error) => save.setError(reasonOf(err, t("common:errors.languageFailed"))))
+			.catch((err: Error) => {
+				setLanguage(former);
+				save.setError(reasonOf(err, t("common:errors.languageFailed")));
+			})
 			.finally(() => {
 				save.setSaving(false);
 				// The texts outside this section follow the new language too.
@@ -117,10 +124,8 @@ function LanguageSection(): VNode {
 					label={t("settings:identity.uiLanguage")}
 					className="w-56 max-w-full"
 					value={language}
-					onChange={(next) => {
-						setLanguage(next);
-						save.reset();
-					}}
+					disabled={save.saving}
+					onChange={applyLanguage}
 					options={[
 						{ value: "auto", label: t("settings:identity.languageAuto") },
 						// Each language in its own words, so that someone lost in the wrong one finds theirs.
@@ -130,9 +135,6 @@ function LanguageSection(): VNode {
 						{ value: "zh-TW", label: "正體中文（臺灣）" },
 					]}
 				/>
-				<Button id="identityLanguageApplyBtn" busy={save.saving} onClick={applyLanguage}>
-					{save.saving ? t("onboarding:remote.applying") : t("settings:identity.applyLanguage")}
-				</Button>
 				<FormMessage error={save.error} success={save.saved ? t("settings:identity.languageUpdated") : null} />
 			</div>
 		</Section>

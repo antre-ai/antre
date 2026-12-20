@@ -148,7 +148,6 @@ export default {
 		discordDm:
 			"<strong>Écrire au bot :</strong> cherchez son nom d’utilisateur dans Discord et cliquez sur Message. Votre nom d’utilisateur doit faire partie des personnes autorisées.",
 		discordServer: "<strong>Sur un serveur :</strong> mentionnez le bot avec @ pour obtenir une réponse.",
-		connectAnother: "Connecter un autre canal",
 		storageNoteText:
 			"Les canaux ajoutés ou modifiés ici sont enregistrés dans la base de données d’Antre ({{dbPath}}), et non dans antre.toml. Les services proposés ici viennent de [channels].offered dans antre.toml : rechargez cette page après avoir modifié cette liste.",
 		advancedNotObject: "La configuration avancée doit être un objet JSON.",

@@ -145,7 +145,6 @@ export default {
 		discordDm:
 			"<strong>Write to the bot:</strong> search for its username in Discord and click Message. Your username must be on the allowlist.",
 		discordServer: "<strong>In a server:</strong> mention the bot with @ to get a reply.",
-		connectAnother: "Connect another channel",
 		storageNoteText:
 			"Channels added or edited here are stored in Antre's database ({{dbPath}}), not in antre.toml. The services offered here come from [channels].offered in antre.toml: reload this page after you edit that list.",
 		advancedNotObject: "The advanced configuration must be a JSON object.",

@@ -57,13 +57,7 @@ function accountMenu(): MenuSpec {
 			id: "settings",
 			label: t("common:header.settings"),
 			icon: "settings",
-			onSelect: () => go(routes.profile as string),
-		},
-		{
-			id: "appearance",
-			label: t("settings:appearance.title"),
-			icon: "palette",
-			onSelect: () => go(settingsPath("appearance")),
+			onSelect: () => go(isMobile() ? (routes.settings as string) : (routes.profile as string)),
 		},
 		...(learningPendingCount.value
 			? [

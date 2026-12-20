@@ -15,7 +15,11 @@ const configuredServer = (page, name) =>
 		.getByRole("listitem")
 		.filter({ has: page.getByRole("button", { name, exact: true }) });
 
-const customServer = (page) => page.getByRole("region", { name: "Add a custom MCP server", exact: true });
+/** The form of any server, in its dialog. */
+async function openCustomServer(page) {
+	await page.getByRole("button", { name: "Add a server", exact: true }).click();
+	return page.getByRole("dialog", { name: "Add a custom MCP server", exact: true });
+}
 
 test.describe("MCP page", () => {
 	test("MCP page loads", async ({ page }) => {
@@ -47,6 +51,7 @@ test.describe("MCP page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/mcp");
 
+		await page.getByText("Advanced", { exact: true }).click();
 		const requestTimeoutSection = page.getByRole("region", { name: "Request timeout", exact: true });
 		const timeoutInput = requestTimeoutSection.getByRole("spinbutton", { name: "Timeout (seconds)", exact: true });
 		await expect(requestTimeoutSection.getByRole("heading", { name: "Request timeout", exact: true })).toBeVisible();
@@ -63,7 +68,7 @@ test.describe("MCP page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/mcp");
 
-		await customServer(page).getByRole("radio", { name: "SSE (remote)", exact: true }).click();
+		await (await openCustomServer(page)).getByRole("radio", { name: "SSE (remote)", exact: true }).click();
 		await expect(page.getByPlaceholder("https://mcp.linear.app/mcp")).toBeVisible();
 		await expect(page.getByPlaceholder("Authorization=Bearer …")).toBeVisible();
 		await expect(page.getByText("Request headers (optional, one KEY=VALUE per line)", { exact: true })).toBeVisible();
@@ -77,7 +82,7 @@ test.describe("MCP page", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/settings/mcp");
 
-		await customServer(page).getByRole("radio", { name: "Streamable HTTP", exact: true }).click();
+		await (await openCustomServer(page)).getByRole("radio", { name: "Streamable HTTP", exact: true }).click();
 		await expect(page.getByPlaceholder("https://mcp.linear.app/mcp")).toBeVisible();
 		await expect(page.getByPlaceholder("Authorization=Bearer …")).toBeVisible();
 		await expect(page.getByText("Request headers (optional, one KEY=VALUE per line)", { exact: true })).toBeVisible();
@@ -331,7 +336,8 @@ test.describe("MCP page", () => {
 		await mockRpcs(page, { "mcp.add": { __error: "the registry is locked" } });
 		await navigateAndWait(page, "/settings/mcp");
 
-		const form = customServer(page);
+		const form = await openCustomServer(page);
+		await expect(form.getByText("Only add servers you trust", { exact: true })).toBeVisible();
 		const url = form.getByRole("textbox", { name: "Server URL", exact: true });
 		await form.getByRole("radio", { name: "Streamable HTTP", exact: true }).click();
 		await expect(url).toHaveValue("");
@@ -468,7 +474,8 @@ test.describe("MCP page", () => {
 		await navigateAndWait(page, "/settings/mcp");
 		await expect(page.getByText("No MCP servers yet", { exact: true })).toBeVisible();
 
-		const form = customServer(page);
+		const form = await openCustomServer(page);
+		await expect(form.getByText("Only add servers you trust", { exact: true })).toBeVisible();
 		const add = form.getByRole("button", { name: "Add the server", exact: true });
 		await expect(add).toBeDisabled();
 		await expect(add).toHaveAccessibleDescription("Enter the command that starts the server.");
@@ -479,7 +486,7 @@ test.describe("MCP page", () => {
 		await expect(form.getByText("Technical name: mes-notes-d-equipe", { exact: true })).toBeVisible();
 		await add.click();
 		await expect(page.getByText("Server “Mes notes d’équipe” added", { exact: true })).toBeVisible();
-		await expect(name).toHaveValue("");
+		await expect(form).toBeHidden();
 		expect(params("mcp.add")).toEqual([
 			expect.objectContaining({
 				name: "mes-notes-d-equipe",
@@ -639,7 +646,7 @@ test.describe("MCP page", () => {
 			var pageErrors = watchPageErrors(page);
 			await navigateAndWait(page, "/settings/mcp");
 			await waitForWsConnected(page);
-			var customServerSection = customServer(page);
+			var customServerSection = await openCustomServer(page);
 			var expectedServerName = "127";
 
 			// Fill out the Streamable HTTP custom server form

@@ -96,7 +96,7 @@ export default {
 		},
 		find: "查找设置",
 		noMatch: "没有匹配的设置",
-		sections: "分类",
+		backToSections: "返回设置列表",
 	},
 	technicalDetails: "技术细节",
 
@@ -105,7 +105,6 @@ export default {
 		yourNamePlaceholder: "例如 Alice",
 		languageSection: "语言",
 		languageAuto: "浏览器默认",
-		applyLanguage: "应用语言",
 		languageUpdated: "语言已更新",
 		yourNameRequired: "请输入你的名字。",
 		yourNameNotSaved: "无法保存你的名字",
@@ -292,6 +291,7 @@ export default {
 		httpEndpoint: "HTTP 端点",
 		wsEndpoint: "WebSocket 端点",
 		graphqlNotPersisted: "更改目前已生效，但无法保存到配置中：重启后可能恢复原设置。",
+		openGraphiql: "打开 GraphQL 浏览器",
 		graphiql: "GraphiQL 编辑器",
 		descriptionShort:
 			"Antre 的所有设置：服务器、工具、模型提供商、身份验证及其他。大多数更改保存后即生效，部分需要重启。",

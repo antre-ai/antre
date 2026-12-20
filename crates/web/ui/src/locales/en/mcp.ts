@@ -34,6 +34,8 @@ export default {
 	argumentsLabel: "Arguments",
 
 	// ── Install box (custom server) ─────────────────────────
+	addServer: "Add a server",
+	advanced: "Advanced",
 	addCustomTitle: "Add a custom MCP server",
 	nameLabel: "Name",
 	nameOptional: "Name (optional)",
