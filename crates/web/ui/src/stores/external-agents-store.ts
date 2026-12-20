@@ -17,7 +17,7 @@ export const externalAgentsLoaded = signal<boolean>(false);
 export const externalAgentsError = signal<string | null>(null);
 
 /** Stable identity of an agent: its kind, or `acp:<id>` for user-added ones. */
-export function agentIdentity(kind: string, agentId?: string | null): string {
+function agentIdentity(kind: string, agentId?: string | null): string {
 	return agentId ? `acp:${agentId}` : kind;
 }
 
@@ -112,7 +112,7 @@ export interface StartedAgentSession {
 	imported: number;
 }
 
-export function newSessionKey(): string {
+function newSessionKey(): string {
 	return `session:${crypto.randomUUID()}`;
 }
 

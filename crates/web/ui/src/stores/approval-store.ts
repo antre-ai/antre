@@ -71,7 +71,7 @@ function patch(requestId: string, fields: Partial<PendingApproval>): void {
 	pendingApprovals.value = pendingApprovals.value.map((a) => (a.requestId === requestId ? { ...a, ...fields } : a));
 }
 
-export function removeApproval(requestId: string): void {
+function removeApproval(requestId: string): void {
 	pendingApprovals.value = pendingApprovals.value.filter((a) => a.requestId !== requestId);
 }
 

@@ -56,7 +56,7 @@ export function keepAccount(previousModel: string, nextModel: string, account: s
 }
 
 /** An account's name to show next to its provider; empty when the provider has only one. */
-export function shownAccount(
+function shownAccount(
 	provider: string | null | undefined,
 	account: AccountRef | { id?: string; label?: string } | null | undefined,
 ): string {

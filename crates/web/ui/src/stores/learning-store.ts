@@ -119,7 +119,7 @@ export const learningPendingCount = signal<number | null>(null);
 /** Bumped on every `learning` event, and when they stop coming, so open views reload. */
 export const learningRevision = signal(0);
 
-export class LearningRpcError extends Error {}
+class LearningRpcError extends Error {}
 
 function isReason(details: unknown): details is Reason {
 	return typeof (details as Partial<Reason> | null | undefined)?.reason === "string";

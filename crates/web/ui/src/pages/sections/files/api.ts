@@ -17,7 +17,7 @@ export interface FileEntriesResponse {
 	entries: FileEntry[];
 }
 
-export class FilesApiError extends Error {
+class FilesApiError extends Error {
 	readonly status: number;
 
 	constructor(status: number, message: string) {
