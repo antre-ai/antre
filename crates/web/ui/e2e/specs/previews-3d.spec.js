@@ -68,6 +68,26 @@ async function toolCall(page, runId, toolCallId, toolName, args, result) {
 	});
 }
 
+/** Colours at the middle of the picture, and all around it. */
+async function coloursOf(page, canvas) {
+	const picture = (await canvas.screenshot()).toString("base64");
+	return page.evaluate(async (data) => {
+		const image = new Image();
+		image.src = `data:image/png;base64,${data}`;
+		await image.decode();
+		const { width, height } = image;
+		const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
+		context.drawImage(image, 0, 0);
+		const { data: bytes } = context.getImageData(0, 0, width, height);
+		const at = (x, y) => [...bytes.slice((y * width + x) * 4, (y * width + x) * 4 + 3)].join();
+		const around = new Set();
+		// The box of the viewer has round corners and a border.
+		for (let y = 20; y < height - 20; y++) for (const x of [4, width - 5]) around.add(at(x, y));
+		for (let x = 20; x < width - 20; x++) for (const y of [4, height - 5]) around.add(at(x, y));
+		return { middle: at(Math.round(width / 2), Math.round(height / 2)), around: [...around] };
+	}, picture);
+}
+
 test.describe("3D model previews", () => {
 	let project = null;
 
@@ -98,6 +118,34 @@ test.describe("3D model previews", () => {
 		await expect(page.getByTestId("file-source")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
+
+	for (const [width, height] of [
+		[1280, 800],
+		[390, 844],
+	]) {
+		test(`a model is shown whole, ${width} x ${height}`, async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			project = await bindProject(page, { "cube.stl": cubeStl() });
+			await openPaneFromMenu(page, "Files");
+			await dock(page).getByRole("button", { name: "cube.stl", exact: true }).click();
+			const viewer = dock(page).getByTestId("model-viewer");
+			await expect(viewer).toHaveAttribute("data-state", "ready");
+			const canvas = viewer.locator("canvas");
+			const isWhole = async () => {
+				const { middle, around } = await coloursOf(page, canvas);
+				return around.length === 1 && around[0] !== middle;
+			};
+			await expect.poll(isWhole).toBe(true);
+			// A narrower pane takes the model back with it, until it is moved by hand.
+			await page.setViewportSize({ width: width === 390 ? 320 : 1024, height });
+			await expect.poll(isWhole).toBe(true);
+			await canvas.hover();
+			for (let turn = 0; turn < 12; turn++) await page.mouse.wheel(0, -400);
+			await expect.poll(isWhole).toBe(false);
+			await viewer.getByRole("button", { name: "Reset the view", exact: true }).click();
+			await expect.poll(isWhole).toBe(true);
+		});
+	}
 
 	test("glTF buffers load next to the model and other hosts are never contacted", async ({ page }) => {
 		const { gltf, bin } = triangleGltf();

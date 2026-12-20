@@ -117,8 +117,15 @@ export async function createScene(options: SceneOptions): Promise<ModelScene> {
 	const sphere = bounds.isEmpty() ? new Sphere(new Vector3(), 1) : bounds.getBoundingSphere(new Sphere());
 	const radius = sphere.radius || 1;
 
+	/** Once the model has been turned or moved, a change of size leaves it where it is. */
+	let isMoved = false;
+	controls.addEventListener("start", () => (isMoved = true));
+
 	const resetView = () => {
-		const distance = radius / Math.sin((camera.fov * Math.PI) / 360);
+		isMoved = false;
+		const halfHeight = (camera.fov * Math.PI) / 360;
+		const halfWidth = Math.atan(Math.tan(halfHeight) * camera.aspect);
+		const distance = radius / Math.sin(Math.min(halfHeight, halfWidth));
 		camera.near = distance / 100;
 		camera.far = distance * 100;
 		camera.position.copy(sphere.center).add(new Vector3(0.6, 0.45, 1).normalize().multiplyScalar(distance));
@@ -157,6 +164,7 @@ export async function createScene(options: SceneOptions): Promise<ModelScene> {
 			renderer.setSize(width, height, false);
 			camera.aspect = width / height;
 			camera.updateProjectionMatrix();
+			if (!isMoved) resetView();
 		},
 		dispose() {
 			cancelAnimationFrame(frame);
