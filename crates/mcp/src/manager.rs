@@ -260,7 +260,18 @@ impl McpManager {
     /// For SSE servers: attempts unauthenticated first. On 401 Unauthorized,
     /// stores auth context and returns `McpManagerError::OAuthRequired`.
     pub async fn start_server(&self, name: &str, config: &McpServerConfig) -> Result<()> {
-        self.start_server_with_options(name, config, &StdioLaunchOptions::default())
+        let slot = {
+            let mut inner = self.inner.write().await;
+            // It can have been removed while the servers before it were starting.
+            if inner.registry.get(name).is_none() && !inner.managed.contains_key(name) {
+                return Err(McpManagerError::ServerNotFound {
+                    server: name.to_string(),
+                }
+                .into());
+            }
+            inner.slot_to_start(name)
+        };
+        self.start_in_slot(name, config, &StdioLaunchOptions::default(), &slot)
             .await
     }
 
@@ -305,33 +316,52 @@ impl McpManager {
         Ok(())
     }
 
+    /// Keep the login of a start that is still wanted: one that was stopped by a
+    /// removal would give its login to the next server of the same name.
+    pub(crate) async fn keep_auth_provider(
+        &self,
+        name: &str,
+        slot: &Arc<ClientSlot>,
+        provider: &SharedAuthProvider,
+    ) {
+        let mut inner = self.inner.write().await;
+        if inner
+            .clients
+            .get(name)
+            .is_some_and(|current| Arc::ptr_eq(current, slot))
+        {
+            inner
+                .auth_providers
+                .insert(name.to_string(), Arc::clone(provider));
+        }
+    }
+
+    /// Start a server that the registry does not need to know.
     pub async fn start_server_with_options(
         &self,
         name: &str,
         config: &McpServerConfig,
         stdio_options: &StdioLaunchOptions,
     ) -> Result<()> {
-        // Keep the per-server slot stable across restarts so retained tool
-        // bridges can follow the replacement connection.
-        let slot = {
-            let mut inner = self.inner.write().await;
-            inner.tools.remove(name);
-            inner.start_errors.remove(name);
-            Arc::clone(
-                inner
-                    .clients
-                    .entry(name.to_string())
-                    .or_insert_with(|| Arc::new(ClientSlot::empty())),
-            )
-        };
+        let slot = self.inner.write().await.slot_to_start(name);
+        self.start_in_slot(name, config, stdio_options, &slot).await
+    }
+
+    async fn start_in_slot(
+        &self,
+        name: &str,
+        config: &McpServerConfig,
+        stdio_options: &StdioLaunchOptions,
+        slot: &Arc<ClientSlot>,
+    ) -> Result<()> {
         if let Some(client) = slot.take().await {
             let mut client = client.write().await;
             client.shutdown().await;
         }
 
-        let started = self.connect_slot(name, config, stdio_options, &slot).await;
+        let started = self.connect_slot(name, config, stdio_options, slot).await;
         if let Err(error) = &started {
-            self.record_start_error(name, config, &slot, error).await;
+            self.record_start_error(name, config, slot, error).await;
         }
         started
     }
@@ -364,6 +394,7 @@ impl McpManager {
                 let auth_provider = existing_auth.unwrap_or_else(|| {
                     self.build_auth_provider(name, &remote, config.oauth.as_ref())
                 });
+                slot.use_sign_in(&auth_provider);
 
                 let has_stored_token = if has_existing_auth_provider {
                     false
@@ -399,11 +430,7 @@ impl McpManager {
 
                                 // Store provider before retry so auth_state is
                                 // visible even if the retry also fails (GH-927).
-                                let mut inner = self.inner.write().await;
-                                inner
-                                    .auth_providers
-                                    .insert(name.to_string(), auth_provider.clone());
-                                drop(inner);
+                                self.keep_auth_provider(name, slot, &auth_provider).await;
 
                                 if !auth_ok {
                                     return Err(McpManagerError::OAuthRequired {
@@ -449,11 +476,7 @@ impl McpManager {
 
                                 // Store provider before retry so auth_state is
                                 // visible even if the retry also fails (GH-927).
-                                let mut inner = self.inner.write().await;
-                                inner
-                                    .auth_providers
-                                    .insert(name.to_string(), auth_provider.clone());
-                                drop(inner);
+                                self.keep_auth_provider(name, slot, &auth_provider).await;
 
                                 if !auth_ok {
                                     return Err(McpManagerError::OAuthRequired {
@@ -497,6 +520,7 @@ impl McpManager {
                 let auth_provider = existing_auth.unwrap_or_else(|| {
                     self.build_auth_provider(name, &remote, config.oauth.as_ref())
                 });
+                slot.use_sign_in(&auth_provider);
 
                 let has_stored_token = if has_existing_auth_provider {
                     false
@@ -535,11 +559,7 @@ impl McpManager {
 
                                 // Store provider before retry so auth_state is
                                 // visible even if the retry also fails (GH-927).
-                                let mut inner = self.inner.write().await;
-                                inner
-                                    .auth_providers
-                                    .insert(name.to_string(), auth_provider.clone());
-                                drop(inner);
+                                self.keep_auth_provider(name, slot, &auth_provider).await;
 
                                 if !auth_ok {
                                     return Err(McpManagerError::OAuthRequired {
@@ -588,11 +608,7 @@ impl McpManager {
 
                                 // Store provider before retry so auth_state is
                                 // visible even if the retry also fails (GH-927).
-                                let mut inner = self.inner.write().await;
-                                inner
-                                    .auth_providers
-                                    .insert(name.to_string(), auth_provider.clone());
-                                drop(inner);
+                                self.keep_auth_provider(name, slot, &auth_provider).await;
 
                                 if !auth_ok {
                                     return Err(McpManagerError::OAuthRequired {
@@ -653,12 +669,11 @@ impl McpManager {
     pub async fn stop_server(&self, name: &str) {
         // Atomically remove client and tools, then drop the lock before async shutdown.
         // Keep auth_providers for potential reconnection.
-        let slot = {
-            let mut inner = self.inner.write().await;
-            inner.tools.remove(name);
-            inner.start_errors.remove(name);
-            inner.clients.remove(name)
-        };
+        let slot = self.inner.write().await.disconnect(name);
+        Self::shut_down(slot.as_ref()).await;
+    }
+
+    pub(crate) async fn shut_down(slot: Option<&Arc<ClientSlot>>) {
         if let Some(slot) = slot
             && let Some(client) = slot.take().await
         {

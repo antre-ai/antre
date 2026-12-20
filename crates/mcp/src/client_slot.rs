@@ -1,10 +1,10 @@
 //! Stable handles for replaceable MCP client connections.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use tokio::sync::{OwnedRwLockReadGuard, RwLock};
 
-use crate::traits::McpClientTrait;
+use crate::{auth::SharedAuthProvider, traits::McpClientTrait};
 
 pub(crate) type SharedMcpClient = Arc<RwLock<dyn McpClientTrait>>;
 
@@ -12,6 +12,16 @@ pub(crate) type SharedMcpClient = Arc<RwLock<dyn McpClientTrait>>;
 #[derive(Default)]
 pub(crate) struct ClientSlot {
     current: RwLock<Option<SharedMcpClient>>,
+    sign_in: Mutex<SignIn>,
+}
+
+/// The login used by the start that is under way, which nothing else knows yet.
+#[derive(Default)]
+enum SignIn {
+    #[default]
+    Unused,
+    Used(SharedAuthProvider),
+    Retired,
 }
 
 impl ClientSlot {
@@ -22,6 +32,25 @@ impl ClientSlot {
     pub(crate) fn with_client(client: SharedMcpClient) -> Self {
         Self {
             current: RwLock::new(Some(client)),
+            ..Self::default()
+        }
+    }
+
+    /// Say which login the start uses, before it reads or refreshes it.
+    pub(crate) fn use_sign_in(&self, provider: &SharedAuthProvider) {
+        let mut sign_in = self.sign_in.lock().unwrap_or_else(|e| e.into_inner());
+        if matches!(*sign_in, SignIn::Retired) {
+            provider.retire();
+        } else {
+            *sign_in = SignIn::Used(Arc::clone(provider));
+        }
+    }
+
+    /// The server is being removed: a start that is under way must save nothing.
+    pub(crate) fn retire_sign_in(&self) {
+        let mut sign_in = self.sign_in.lock().unwrap_or_else(|e| e.into_inner());
+        if let SignIn::Used(provider) = std::mem::replace(&mut *sign_in, SignIn::Retired) {
+            provider.retire();
         }
     }
 

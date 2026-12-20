@@ -1,6 +1,6 @@
 //! Removal of a server, with the login that Antre saved for it.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, sync::Arc};
 
 use secrecy::ExposeSecret;
 
@@ -11,6 +11,7 @@ use {
 
 use crate::{
     auth::{McpOAuthProvider, token_store_key},
+    client_slot::ClientSlot,
     error::{Context, Error, Result},
     manager::{McpManager, McpManagerInner},
     registry::McpServerConfig,
@@ -56,6 +57,26 @@ pub struct RemovedServer {
 }
 
 impl McpManagerInner {
+    /// Forget the connection of a server. A start that is under way gives up when
+    /// it ends. The caller shuts the connection down, without the lock.
+    pub(crate) fn disconnect(&mut self, name: &str) -> Option<Arc<ClientSlot>> {
+        self.tools.remove(name);
+        self.start_errors.remove(name);
+        self.clients.remove(name)
+    }
+
+    /// The slot for a start of the server. It stays the same across restarts, so
+    /// that retained tool bridges can follow the replacement connection.
+    pub(crate) fn slot_to_start(&mut self, name: &str) -> Arc<ClientSlot> {
+        self.tools.remove(name);
+        self.start_errors.remove(name);
+        Arc::clone(
+            self.clients
+                .entry(name.to_string())
+                .or_insert_with(|| Arc::new(ClientSlot::empty())),
+        )
+    }
+
     fn request_url(&self, config: &McpServerConfig) -> Option<String> {
         ResolvedRemoteConfig::from_server_config(config, &self.env_overrides)
             .ok()
@@ -78,7 +99,8 @@ impl McpManager {
     /// URL, and is kept as long as another server has the same one.
     #[instrument(skip(self))]
     pub async fn remove_server(&self, name: &str) -> Result<RemovedServer> {
-        self.stop_server(name).await;
+        let stopped = self.inner.write().await.disconnect(name);
+        Self::shut_down(stopped.as_ref()).await;
 
         let mut inner = self.inner.write().await;
         let configured_url = inner
@@ -93,6 +115,11 @@ impl McpManager {
             });
         }
 
+        // The server may have been started again since it was stopped.
+        let restarted = inner.disconnect(name);
+        for slot in stopped.iter().chain(&restarted) {
+            slot.retire_sign_in();
+        }
         let used_url = inner
             .auth_providers
             .remove(name)
@@ -109,9 +136,12 @@ impl McpManager {
                 urls.remove(&url);
             }
         }
+        let sign_in_kept = self.sign_ins.forget(name, &urls).err();
+        drop(inner);
+        Self::shut_down(restarted.as_ref()).await;
         Ok(RemovedServer {
             removed,
-            sign_in_kept: self.sign_ins.forget(name, &urls).err(),
+            sign_in_kept,
         })
     }
 }
@@ -119,7 +149,7 @@ impl McpManager {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use std::{collections::HashMap, path::Path, sync::Arc};
+    use std::{collections::HashMap, path::Path};
 
     use {
         antre_oauth::{OAuthTokens, StoredRegistration},
@@ -360,6 +390,134 @@ mod tests {
         assert!(!setup.remove("plugin_notes").await.removed);
         assert!(setup.has_tokens("plugin_notes"));
         assert!(setup.is_registered(URL));
+    }
+
+    /// The first start of a server refreshes a login that has expired before
+    /// anything else knows about it.
+    #[tokio::test]
+    async fn a_refresh_by_a_start_under_way_saves_nothing_after_the_removal() {
+        let mut auth_server = mockito::Server::new_async().await;
+        let (asked, is_asked) = std::sync::mpsc::channel();
+        let (answer, is_answered) = std::sync::mpsc::channel::<()>();
+        let is_answered = std::sync::Mutex::new(is_answered);
+        let refresh = auth_server
+            .mock("POST", "/token")
+            .with_header("content-type", "application/json")
+            .with_chunked_body(move |body| {
+                asked.send(()).map_err(std::io::Error::other)?;
+                let _ = is_answered.lock().unwrap().recv();
+                body.write_all(br#"{"access_token":"late","token_type":"Bearer"}"#)
+            })
+            .create_async()
+            .await;
+        let config = McpServerConfig {
+            oauth: Some(McpOAuthConfig {
+                client_id: "antre".into(),
+                client_secret: None,
+                auth_url: format!("{}/authorize", auth_server.url()),
+                token_url: format!("{}/token", auth_server.url()),
+                scopes: Vec::new(),
+            }),
+            ..remote("http://127.0.0.1:1/mcp")
+        };
+        let setup = Setup::new(&[("notes", config.clone())]);
+        let expired = OAuthTokens {
+            expires_at: Some(1),
+            ..tokens()
+        };
+        let key = token_store_key("notes");
+        setup.stores.tokens.save(&key, &expired).unwrap();
+
+        let (started, ()) = tokio::join!(setup.manager.start_server("notes", &config), async {
+            tokio::task::spawn_blocking(move || is_asked.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(setup.remove("notes").await.removed);
+            answer.send(()).unwrap();
+        });
+
+        assert!(started.is_err());
+        refresh.assert_async().await;
+        assert!(!setup.has_tokens("notes"));
+    }
+
+    #[tokio::test]
+    async fn a_login_chosen_after_the_removal_is_retired_at_once() {
+        let setup = Setup::new(&[]);
+        let slot = ClientSlot::empty();
+        slot.retire_sign_in();
+        let config =
+            ResolvedRemoteConfig::from_server_config(&remote(URL), &HashMap::new()).unwrap();
+        let expired = OAuthTokens {
+            expires_at: Some(1),
+            ..tokens()
+        };
+        setup
+            .stores
+            .tokens
+            .save(&token_store_key("notes"), &expired)
+            .unwrap();
+        let provider = Arc::new(setup.stores.provider("notes", config.request_url()));
+        let shared: crate::auth::SharedAuthProvider = provider;
+
+        slot.use_sign_in(&shared);
+
+        assert!(
+            shared
+                .start_oauth("http://localhost/callback", None)
+                .await
+                .is_err()
+        );
+    }
+
+    /// The servers start one after the other, from a list made at the beginning.
+    #[tokio::test]
+    async fn a_server_removed_before_its_turn_does_not_start() {
+        let local = McpServerConfig {
+            command: "true".into(),
+            ..Default::default()
+        };
+        let setup = Setup::new(&[("local", local.clone())]);
+        assert!(setup.remove("local").await.removed);
+
+        let started = setup.manager.start_server("local", &local).await;
+
+        assert!(started.unwrap_err().to_string().contains("not found"));
+        assert!(setup.manager.inner.read().await.clients.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_start_under_way_does_not_bring_the_login_back() {
+        let setup = Setup::new(&[("notes", remote(URL))]);
+        let slot = Arc::new(ClientSlot::empty());
+        setup
+            .manager
+            .inner
+            .write()
+            .await
+            .clients
+            .insert("notes".into(), Arc::clone(&slot));
+        let config =
+            ResolvedRemoteConfig::from_server_config(&remote(URL), &HashMap::new()).unwrap();
+        let provider = setup.manager.build_auth_provider("notes", &config, None);
+        let is_kept = async || {
+            let inner = setup.manager.inner.read().await;
+            inner.auth_providers.contains_key("notes")
+        };
+
+        setup
+            .manager
+            .keep_auth_provider("notes", &slot, &provider)
+            .await;
+        assert!(is_kept().await);
+
+        assert!(setup.remove("notes").await.removed);
+        setup
+            .manager
+            .keep_auth_provider("notes", &slot, &provider)
+            .await;
+        assert!(!is_kept().await);
     }
 
     /// The browser can come back, or a refresh can end, after the removal.
