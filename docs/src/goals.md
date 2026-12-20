@@ -103,8 +103,25 @@ The guard trips after `tools.agent_turn_stagnation_window` such turns (default
 5; below 2 disables it); two turns count as the same at or above
 `tools.agent_turn_stagnation_similarity_percent` similarity (default 90). A turn
 that makes any tool call counts as progress and resets the window, so an agent
-that polls a status with a tool each turn is never mistaken for stuck. The same
-guard also stops in-run auto-continuation (see the configuration reference).
+that polls a status with a tool each turn is never mistaken for stuck.
+
+A change to either setting applies to a running goal from its next turn, with
+the turns it already counted.
+
+The same guard also covers auto-continuation, inside a single reply. With the
+default settings it never acts there: `tools.agent_max_auto_continues` (2)
+already ends the reply after three messages, before the window of five is full.
+It acts only when that limit lets a reply reach the window, so at 5 or more
+for the default window. A reply already running keeps the settings it started
+with.
+
+## Languages
+
+The server sends why a goal stopped, waits or goes on as a code with its
+values (`lastReasonCode`), and the web UI writes the sentence in the language
+of the page. Channels, push notifications and the copy of the notice saved in
+the conversation are in English. A reason written by the progress check itself
+is shown as the model wrote it.
 
 ## Validation command
 

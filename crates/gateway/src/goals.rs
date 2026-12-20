@@ -13,6 +13,9 @@ mod retry;
 mod stagnation;
 mod validation;
 
+#[cfg(test)]
+mod no_progress_tests;
+
 use std::{
     collections::HashSet,
     sync::{Arc, Mutex, OnceLock},
@@ -132,6 +135,7 @@ async fn guard_tripped(state: &Arc<GatewayState>, session_key: &str, turns_used:
     let window = config.tools.agent_turn_stagnation_window;
     let similarity = config.tools.agent_turn_stagnation_similarity_percent;
     if window < 2 {
+        stagnation::reset(session_key);
         return false;
     }
     let Some(store) = state.services.session_store.as_ref() else {

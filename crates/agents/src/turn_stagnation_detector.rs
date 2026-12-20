@@ -72,7 +72,7 @@ impl TurnStagnationDetector {
         Self {
             recent: VecDeque::with_capacity(window.max(1)),
             window,
-            threshold: f64::from(similarity_percent.min(100)) / 100.0,
+            threshold: threshold(similarity_percent),
             reported: false,
         }
     }
@@ -81,6 +81,13 @@ impl TurnStagnationDetector {
     #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.window >= 2
+    }
+
+    /// Apply new settings without losing the turns already seen. A shorter
+    /// window keeps the latest ones.
+    pub fn reconfigure(&mut self, window: usize, similarity_percent: u32) {
+        self.window = window;
+        self.threshold = threshold(similarity_percent);
     }
 
     /// Forget the recent window. Called when the agent makes progress so a new
@@ -129,6 +136,10 @@ impl TurnStagnationDetector {
             .iter()
             .all(|earlier| similarity(earlier, newest) >= self.threshold)
     }
+}
+
+fn threshold(similarity_percent: u32) -> f64 {
+    f64::from(similarity_percent.min(100)) / 100.0
 }
 
 /// Normalize a turn's text for comparison: trim, and collapse every run of
@@ -284,6 +295,23 @@ mod tests {
         );
         assert_eq!(d.observe_turn(STATUS, false), TurnProgress::Progressing);
         // Only now are the last three all near-identical again.
+        assert_eq!(d.observe_turn(STATUS, false), TurnProgress::Progressing);
+        assert_eq!(d.observe_turn(STATUS, false), TurnProgress::JustStagnated);
+    }
+
+    #[test]
+    fn new_settings_apply_to_the_turns_already_seen() {
+        let mut d = TurnStagnationDetector::new(5, 90);
+        for _ in 0..3 {
+            assert_eq!(d.observe_turn(STATUS, false), TurnProgress::Progressing);
+        }
+        d.reconfigure(3, 90);
+        assert_eq!(d.observe_turn(STATUS, false), TurnProgress::JustStagnated);
+
+        let mut d = TurnStagnationDetector::new(2, 90);
+        assert_eq!(d.observe_turn(STATUS, false), TurnProgress::Progressing);
+        d.reconfigure(4, 90);
+        assert_eq!(d.observe_turn(STATUS, false), TurnProgress::Progressing);
         assert_eq!(d.observe_turn(STATUS, false), TurnProgress::Progressing);
         assert_eq!(d.observe_turn(STATUS, false), TurnProgress::JustStagnated);
     }

@@ -34,7 +34,7 @@ fn detectors() -> &'static Mutex<HashMap<String, TurnStagnationDetector>> {
 }
 
 /// Forget a session's window. Called when a goal is (re)started, stopped or
-/// cleared so a new pursuit starts fresh and picks up current config.
+/// cleared so a new pursuit starts fresh, and while the guard is off.
 pub(crate) fn reset(session_key: &str) {
     detectors()
         .lock()
@@ -43,23 +43,24 @@ pub(crate) fn reset(session_key: &str) {
 }
 
 /// Record the just-finished turn against the session's window and report how
-/// it moved. `window` and `similarity_percent` come from `tools` config; the
-/// detector is built lazily on first use for the session.
+/// it moved. `window` and `similarity_percent` come from the current `tools`
+/// config, so a running goal follows a config reload on its next turn.
 pub(crate) fn observe(
     session_key: &str,
     window: usize,
     similarity_percent: u32,
     terminal: &TerminalTurn,
 ) -> TurnProgress {
-    detectors()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
+    let mut detectors = detectors().lock().unwrap_or_else(|e| e.into_inner());
+    let detector = detectors
         .entry(session_key.to_string())
-        .or_insert_with(|| TurnStagnationDetector::new(window, similarity_percent))
-        .observe_turn(&terminal.text, terminal.used_tools)
+        .or_insert_with(|| TurnStagnationDetector::new(window, similarity_percent));
+    detector.reconfigure(window, similarity_percent);
+    detector.observe_turn(&terminal.text, terminal.used_tools)
 }
 
 /// How the just-finished goal turn ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TerminalTurn {
     /// The final assistant message's text.
     pub(crate) text: String,
@@ -82,7 +83,8 @@ pub(crate) async fn terminal_turn(store: &SessionStore, session_key: &str) -> Op
     // belongs to the turn the check is judging.
     for message in messages.iter().rev() {
         match message {
-            PersistedMessage::User { .. } => break,
+            // A steered message joins a turn already running.
+            PersistedMessage::User { steered: false, .. } => break,
             PersistedMessage::Assistant {
                 content,
                 tool_calls,
@@ -138,6 +140,8 @@ mod tests {
             request_cache_write_tokens: None,
             tool_calls,
             reasoning: None,
+            reasoning_ms: None,
+            interrupted: false,
             llm_api_response: None,
             audio: None,
             seq: None,
@@ -159,85 +163,114 @@ mod tests {
         }
     }
 
-    /// Scan the current turn (everything after the last user message) the same
-    /// way [`terminal_turn`] does, without touching the filesystem.
-    fn scan(messages: &[PersistedMessage]) -> Option<TerminalTurn> {
-        let mut text: Option<String> = None;
-        let mut used_tools = false;
-        for message in messages.iter().rev() {
-            match message {
-                PersistedMessage::User { .. } => break,
-                PersistedMessage::Assistant {
-                    content,
-                    tool_calls,
-                    ..
-                } => {
-                    if text.is_none() && !content.trim().is_empty() {
-                        text = Some(content.clone());
-                    }
-                    if tool_calls.as_ref().is_some_and(|calls| !calls.is_empty()) {
-                        used_tools = true;
-                    }
-                },
-                PersistedMessage::Tool { .. } | PersistedMessage::ToolResult { .. } => {
-                    used_tools = true;
-                },
-                _ => {},
+    async fn turn_of(messages: &[PersistedMessage]) -> Option<TerminalTurn> {
+        let dir = match tempfile::tempdir() {
+            Ok(dir) => dir,
+            Err(error) => panic!("no temporary directory: {error}"),
+        };
+        let store = SessionStore::new(dir.path().to_path_buf());
+        for message in messages {
+            if let Err(error) = store.append_typed("main", message).await {
+                panic!("the message was not saved: {error}");
             }
         }
-        text.map(|text| TerminalTurn { text, used_tools })
+        terminal_turn(&store, "main").await
     }
 
-    #[test]
-    fn a_status_only_turn_used_no_tools() {
-        let messages = vec![
+    fn tool_result() -> PersistedMessage {
+        PersistedMessage::ToolResult {
+            tool_call_id: "t1".into(),
+            tool_name: "exec".into(),
+            arguments: None,
+            success: true,
+            result: None,
+            error: None,
+            reasoning: None,
+            reasoning_ms: None,
+            created_at: None,
+            run_id: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_status_only_turn_used_no_tools() {
+        let turn = turn_of(&[
             user("[Goal, turn 7] Keep working toward the goal"),
             assistant("Both jobs are still in progress.", false),
-        ];
-        let Some(turn) = scan(&messages) else {
-            panic!("expected terminal text");
-        };
-        assert_eq!(turn.text, "Both jobs are still in progress.");
-        assert!(!turn.used_tools);
+        ])
+        .await;
+        assert_eq!(
+            turn,
+            Some(TerminalTurn {
+                text: "Both jobs are still in progress.".into(),
+                used_tools: false,
+            })
+        );
     }
 
-    #[test]
-    fn a_turn_with_tool_work_reports_used_tools_and_the_final_text() {
-        let messages = vec![
+    #[tokio::test]
+    async fn a_turn_with_tool_work_reports_used_tools_and_the_final_text() {
+        let turn = turn_of(&[
             user("[Goal, turn 8] Keep working toward the goal"),
-            assistant("", true),
-            PersistedMessage::ToolResult {
-                tool_call_id: "t1".into(),
-                tool_name: "exec".into(),
-                arguments: None,
-                success: true,
-                result: None,
-                error: None,
-                reasoning: None,
-                created_at: None,
-                run_id: None,
-            },
+            assistant("Running the suite.", true),
+            tool_result(),
             assistant("Ran the suite; two tests still fail.", false),
-        ];
-        let Some(turn) = scan(&messages) else {
-            panic!("expected terminal text");
-        };
-        assert_eq!(turn.text, "Ran the suite; two tests still fail.");
-        assert!(turn.used_tools);
+        ])
+        .await;
+        assert_eq!(
+            turn,
+            Some(TerminalTurn {
+                text: "Ran the suite; two tests still fail.".into(),
+                used_tools: true,
+            })
+        );
     }
 
-    #[test]
-    fn the_scan_stops_at_the_turn_boundary() {
-        let messages = vec![
-            // An earlier turn that used tools — must not leak into this turn.
+    #[tokio::test]
+    async fn the_tools_of_an_earlier_turn_do_not_count() {
+        let turn = turn_of(&[
             assistant("", true),
+            tool_result(),
             user("[Goal, turn 9] Keep working toward the goal"),
             assistant("Still waiting on both jobs.", false),
-        ];
-        let Some(turn) = scan(&messages) else {
-            panic!("expected terminal text");
+        ])
+        .await;
+        assert_eq!(turn.map(|turn| turn.used_tools), Some(false));
+    }
+
+    #[tokio::test]
+    async fn a_message_sent_to_a_running_turn_does_not_cut_it() {
+        let PersistedMessage::User { content, .. } = user("try the other branch") else {
+            panic!("expected a user message");
         };
-        assert!(!turn.used_tools);
+        let turn = turn_of(&[
+            user("[Goal, turn 10] Keep working toward the goal"),
+            assistant("", true),
+            tool_result(),
+            PersistedMessage::User {
+                content,
+                created_at: None,
+                audio: None,
+                documents: None,
+                channel: None,
+                seq: None,
+                run_id: None,
+                steered: true,
+                origin: None,
+            },
+            assistant("Both jobs are still in progress.", false),
+        ])
+        .await;
+        assert_eq!(turn.map(|turn| turn.used_tools), Some(true));
+    }
+
+    #[tokio::test]
+    async fn a_turn_without_text_is_not_judged() {
+        assert_eq!(turn_of(&[]).await, None);
+        assert_eq!(
+            turn_of(&[user("go on"), assistant("  ", false)]).await,
+            None
+        );
     }
 
     #[test]

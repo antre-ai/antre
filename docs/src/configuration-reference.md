@@ -743,7 +743,7 @@ Used when `provider` is `anthropic`, `openai` or `gemini`.
 | lazy_mcp_threshold | integer | `20` | With `registry_mode = "auto"`, the number of MCP tools above which they are deferred. |
 | agent_loop_detector_window | integer | `2` | Window size for the tool-call reflex-loop detector. When this many consecutive tool calls share the same tool + (args or error), the runner injects a directive intervention message. Ten identical calls in a row (same tool and arguments) fire it too, even when they succeed. Set to 0 to disable both. |
 | agent_loop_detector_strip_tools_on_second_fire | bool | `true` | When the loop detector fires a second time (stage 2), strip the tool schema list for a single LLM turn so the model is forced to respond in text. |
-| agent_turn_stagnation_window | integer | `5` | Turn-level no-progress guard: when this many consecutive turns end with no tool call and near-identical text, the runtime stops re-prompting the agent (both in-run auto-continuation and goal pursuit). A value below 2 disables the guard. |
+| agent_turn_stagnation_window | integer | `5` | Turn-level no-progress guard: when this many consecutive turns end with no tool call and near-identical text, the runtime stops re-prompting the agent (both in-run auto-continuation and goal pursuit). A value below 2 disables the guard. For auto-continuation it only acts when `agent_max_auto_continues` is at least this value: at the defaults, that limit ends the run first. A running goal follows a change from its next turn. |
 | agent_turn_stagnation_similarity_percent | integer | `90` | Similarity (percentage, 0–100) at or above which two normalized turns count as the same for the no-progress guard. |
 
 ---
