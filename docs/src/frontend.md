@@ -258,8 +258,9 @@ autolinked; reference-style links (`[a][1]` with `[1]: url` later) are not
 resolved, since a later definition would change a finished block; HTML blocks
 are not recognised (their text renders as paragraphs).
 
-The views of mods use the same component with `foreign`: an image is a link, so
-that a mod cannot make the browser load an address, and code has no preview.
+The views of mods and the documentation of hooks use the same component with
+`foreign`: an image is a link, so that what others wrote cannot make the browser
+load an address, and code has no preview.
 Unit tests live in `unit/`
 (`markdown.test.ts` for constructs, `markdown-stream.test.ts` for streaming:
 every pause position and random chunkings of a corpus must equal the one-shot

@@ -26,7 +26,6 @@ const brokenHook = {
 	broken: "command './handler.sh' exited 127: handler.sh: not found",
 	enabled: false,
 	body: "",
-	body_html: "",
 	call_count: 0,
 	failure_count: 0,
 	avg_latency_ms: 0,
@@ -43,7 +42,6 @@ const editableHook = {
 	broken: null,
 	enabled: true,
 	body: "# Session notes",
-	body_html: "<h1>Session notes</h1>",
 	call_count: 3,
 	avg_latency_ms: 120,
 };
@@ -78,6 +76,28 @@ test.describe("Hooks page", () => {
 		await expect(hook.getByText("BeforeCompaction", { exact: true })).toBeVisible();
 		await expect(hook).toContainText("/data/hooks/session-notes");
 		await expect(hook.getByRole("heading", { name: "Session notes", exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the HTML in the documentation of a hook is text, and cannot cover the page", async ({ page }) => {
+		const cover = '<div style="position:fixed;inset:0;z-index:9999">covered</div>';
+		const hook = {
+			...editableHook,
+			body: `+++\nname = "session-notes"\n+++\n\n# Session notes\n\n${cover}\n`,
+			body_html: `<h1>Session notes</h1>${cover}`,
+		};
+		await mockHooksList(page, [hook]);
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/hooks");
+
+		const row = hookRow(page, hook.name);
+		const name = row.getByRole("button", { name: hook.name, exact: true });
+		await name.click();
+		await expect(row.getByRole("heading", { name: "Session notes", exact: true })).toBeVisible();
+		await expect(row).not.toContainText("name =");
+		await expect(page.locator('div[style*="fixed"]')).toHaveCount(0);
+		await name.click();
+		await expect(name).toHaveAttribute("aria-expanded", "false");
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -160,8 +180,7 @@ test.describe("Hooks page", () => {
 			description: "From the Claude Code plugin format",
 			source: "plugin",
 			source_path: "/data/mods/format",
-			body: "",
-			body_html: "<p>Claude Code plugin hook; matcher: <code>Write|Edit</code></p>",
+			body: "Claude Code plugin hook; matcher: `Write|Edit`.",
 		};
 		await mockHooksList(page, [plugin]);
 		const pageErrors = watchPageErrors(page);

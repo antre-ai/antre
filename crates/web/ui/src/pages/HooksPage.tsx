@@ -26,6 +26,7 @@ import { onEvent } from "../events";
 import { formatDuration } from "../format";
 import { readOrCall, sendRpc } from "../helpers";
 import { t } from "../i18n";
+import { Markdown } from "../markdown/MarkdownView";
 import { reasonOf } from "../refusal";
 import { showToast } from "../ui";
 
@@ -41,8 +42,8 @@ interface Hook {
 	command?: string;
 	priority: number;
 	timeout: number;
+	/** The whole HOOK.md, its settings first; for a hook of a plugin, a sentence about it. */
 	body: string;
-	body_html?: string;
 	call_count: number;
 	failure_count: number;
 	avg_latency_ms: number;
@@ -196,11 +197,14 @@ function HookFacts({ hook }: { hook: Hook }): VNode {
 	);
 }
 
-/** Safe: HTML the gateway makes from Markdown (pulldown-cmark), not browser input. */
-function HookProse({ html }: { html: string }): VNode {
+/** The settings in TOML that open a HOOK.md. */
+const FRONT_MATTER = /^\s*\+\+\+[\s\S]*?\n\+\+\+/;
+
+/** Foreign: a hook can come with the project of someone else. */
+function HookProse({ text }: { text: string }): VNode {
 	return (
-		<Prose size="sm" dangerouslySetInnerHTML={{ __html: html }}>
-			{null}
+		<Prose size="sm">
+			<Markdown text={text} foreign />
 		</Prose>
 	);
 }
@@ -238,6 +242,7 @@ function HookEditor({ hook, draft }: HookBodyProps): VNode {
 	const { editContent, dirty, tab } = draft;
 	const tabs = useUniqueId();
 	const saving = useSignal(false);
+	const documentation = hook.body.replace(FRONT_MATTER, "").trim();
 
 	async function handleSave(): Promise<void> {
 		saving.value = true;
@@ -282,9 +287,9 @@ function HookEditor({ hook, draft }: HookBodyProps): VNode {
 								dirty.value = value !== hook.body;
 							}}
 						/>
-					) : hook.body_html ? (
+					) : documentation ? (
 						<div className="max-h-100 overflow-y-auto">
-							<HookProse html={hook.body_html} />
+							<HookProse text={documentation} />
 						</div>
 					) : (
 						<EmptyState compact title={t("hooks:noDocumentation")} />
@@ -328,7 +333,7 @@ function HookBody({ hook, draft }: HookBodyProps): VNode {
 				<p className="an-type-small text-ink-muted">
 					<SettingsHint text={t("hooks:pluginHook")} section="mods" />
 				</p>
-				{hook.body_html ? <HookProse html={hook.body_html} /> : null}
+				{hook.body ? <HookProse text={hook.body} /> : null}
 			</>
 		);
 	}

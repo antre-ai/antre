@@ -161,6 +161,12 @@ describe("its rules", () => {
 		assert.deepEqual(inSheet(".page > .an-i { color: var(--ink); }"), []);
 	});
 
+	test("see HTML written into the page", () => {
+		assert.deepEqual(inScript("<div dangerouslySetInnerHTML={{ __html: html }} />"), ["raw HTML"]);
+		assert.deepEqual(inScript("holder.innerHTML = text;"), ["raw HTML"]);
+		assert.deepEqual(inScript('if (holder.innerHTML === "") return;'), []);
+	});
+
 	test("leave comments alone", () => {
 		assert.deepEqual(inScript("// a <button> in a comment"), []);
 	});

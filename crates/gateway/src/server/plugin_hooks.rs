@@ -176,6 +176,7 @@ fn hook_info(
         || "every tool".to_string(),
         |matcher| format!("`{matcher}`"),
     );
+    let body = format!("Claude Code plugin hook; matcher: {matcher}.");
     crate::state::DiscoveredHookInfo {
         name,
         description: format!("From the Claude Code plugin {}", plugin.name),
@@ -193,11 +194,8 @@ fn hook_info(
         missing_files: Vec::new(),
         broken: None,
         enabled,
-        body: String::new(),
-        body_html: format!(
-            "<p>Claude Code plugin hook; matcher: {}.</p>",
-            crate::services::markdown_to_html(&matcher)
-        ),
+        body_html: crate::services::markdown_to_html(&body),
+        body,
         call_count: 0,
         failure_count: 0,
         avg_latency_ms: 0,

@@ -49,6 +49,9 @@ const DATE_OR_NUMBER = /\.toLocale(?:Date|Time)?String\(/;
 
 const LIVE_REGION = /\baria-live\b|\brole="(?:status|alert|log)"/;
 
+/** Only Preact writes the page: what a file or a server holds stays text. */
+const RAW_HTML = /\bdangerouslySetInnerHTML\b|\.(?:inner|outer)HTML\s*\+?=(?!=)|\binsertAdjacentHTML\b/;
+
 /** Comments are blanked, so that line numbers stay right. */
 function withoutComments(source: string): string {
 	return source
@@ -110,19 +113,19 @@ export function checkScript(file: string, source: string, words: Vocabulary): Fi
 		if (LIVE_REGION.test(attributes) && /\bempty:hidden\b/.test(attributes)) add("hidden status region");
 	}
 	lines.forEach((text, index) => {
-			const add = (rule: string): number => found.push({ file, line: index + 1, rule, text: text.trim().slice(0, 140) });
-			if (BUILT_CONTROL.test(text)) add("raw control");
-			if (TITLE_SET.test(text)) add("native tooltip");
-			if (OLD_CLASS.test(text.replace(TEST_ID, ""))) add("old class");
-			if (COLOUR.test(text)) add("hard-coded colour");
-			if (EMOJI.test(text.replace(/[©®™✓✕✗✔✖↔↩↪⌫⏎▶◀☰]/gu, ""))) add("emoji");
-			if (DATE_OR_NUMBER.test(text)) add("date or number out of format.ts");
-			if (/\bstyle="/.test(text)) add("inline style");
-			for (const [, block] of text.matchAll(/["'`\s](an-[a-z0-9]+)(?:--|__|["'`\s])/g)) {
-				if (words.library.has(block)) {
-					add(`class of the library (${block})`);
-					break;
-				}
+		const add = (rule: string): number => found.push({ file, line: index + 1, rule, text: text.trim().slice(0, 140) });
+		if (BUILT_CONTROL.test(text)) add("raw control");
+		if (RAW_HTML.test(text)) add("raw HTML");
+		if (TITLE_SET.test(text)) add("native tooltip");
+		if (OLD_CLASS.test(text.replace(TEST_ID, ""))) add("old class");
+		if (COLOUR.test(text)) add("hard-coded colour");
+		if (EMOJI.test(text.replace(/[©®™✓✕✗✔✖↔↩↪⌫⏎▶◀☰]/gu, ""))) add("emoji");
+		if (DATE_OR_NUMBER.test(text)) add("date or number out of format.ts");
+		if (/\bstyle="/.test(text)) add("inline style");
+		for (const [, block] of text.matchAll(/["'`\s](an-[a-z0-9]+)(?:--|__|["'`\s])/g)) {
+			if (words.library.has(block)) {
+				add(`class of the library (${block})`);
+				break;
 			}
 			for (const [, name] of text.matchAll(/var\((--[\w-]+)/g)) {
 				if (!(words.properties.has(name) || own.has(name))) add(`unknown property ${name}`);
