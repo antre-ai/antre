@@ -840,6 +840,24 @@ export default {
 		actionFailed: "Impossible de modifier l’objectif",
 		checkFailed:
 			"**Objectif non vérifié :** Antre n’a pas pu vérifier où il en est ({{reason}}). L’agent continue, dans la limite de ses tours.",
+		ended: {
+			done: "**Objectif atteint :** {{objective}}",
+			blocked: "**Objectif bloqué :** {{objective}}",
+			budget_exhausted: "**Objectif à court de tours :** {{objective}}",
+			paused: "**Objectif en pause :** {{objective}}",
+		},
+		resumeHint: "Envoyez `/goal resume` pour continuer.",
+		reason: {
+			stoppedByUser: "Arrêté par vous.",
+			noProgress:
+				"L’agent n’avance plus. Ses {{turns}} derniers tours se sont terminés sans aucune action et avec presque le même message.",
+			retrying: "Le tour a échoué ({{attempt}}/{{retries}}), nouvel essai dans {{delay}} : {{error}}",
+			turnsFailed_one: "En pause après {{count}} tour en échec : {{error}}",
+			turnsFailed_other: "En pause après {{count}} tours en échec d’affilée : {{error}}",
+			checkFailed: "Antre n’a pas pu vérifier où en est l’objectif : {{error}}",
+			validationFailed: "« {{command}} » a échoué (code de sortie {{exitCode}}).",
+			validationUnavailable: "Impossible de lancer « {{command}} » : {{error}}",
+		},
 		result: {
 			none: 'Aucun objectif. Définissez-en un avec /goal [--check "<commande>"] <objectif> [done when: <critères>] [--turns N].',
 			shown: "Objectif : {{objective}}",

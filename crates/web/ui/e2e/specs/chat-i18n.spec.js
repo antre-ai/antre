@@ -251,6 +251,92 @@ test.describe("Chat strings follow the locale", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("why a goal stopped is said in the language of the page", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const goal = {
+			sessionKey: "main",
+			objective: "ship the release",
+			criteria: null,
+			checkCommand: null,
+			status: "blocked",
+			maxTurns: 10,
+			turnsUsed: 5,
+			createdAtMs: 1_780_000_000_000,
+			updatedAtMs: 1_780_000_000_000,
+			lastReason: "Stopped making progress: the last 5 turns ended with no action and nearly the same message.",
+			lastReasonCode: { code: "no_progress", turns: 5 },
+		};
+		const paused = {
+			...goal,
+			status: "paused",
+			updatedAtMs: 1_780_000_001_000,
+			lastReason: "Paused after 11 failed turns in a row: HTTP 429. Send `/goal resume` to try again.",
+			lastReasonCode: { code: "turns_failed", failures: 11, error: "HTTP 429" },
+		};
+		const texts = {
+			en: [
+				"Goal blocked: ship the release",
+				"The agent is not making progress. Its last 5 turns ended with no action and nearly the same message.",
+				"Paused after 11 failed turns in a row: HTTP 429",
+			],
+			fr: [
+				"Objectif bloqué\u00a0: ship the release",
+				"L’agent n’avance plus. Ses 5 derniers tours se sont terminés sans aucune action et avec presque le même message.",
+				"En pause après 11 tours en échec d’affilée\u00a0: HTTP 429",
+			],
+			zh: [
+				"目标受阻：ship the release",
+				"智能体没有进展。最近 5 轮都没有任何操作，消息也几乎相同。",
+				"连续 11 轮失败后已暂停：HTTP 429",
+			],
+			"zh-TW": [
+				"目標受阻：ship the release",
+				"代理沒有進展。最近 5 輪都沒有任何動作，訊息也幾乎相同。",
+				"連續 11 輪失敗後已暫停：HTTP 429",
+			],
+		};
+		const banner = page.getByTestId("goal-banner");
+		const notice = page.locator("#messages .msg.system").last();
+		for (const [locale, [title, noProgress, failedTurns]] of Object.entries(texts)) {
+			await setLocale(page, locale);
+			await broadcast(page, "goal.updated", { sessionKey: "main", goal });
+			await chatEvent(page, {
+				state: "notice",
+				title: "Goal blocked",
+				message: `**Goal blocked:** ship the release\n\n${goal.lastReason}`,
+				goalEnded: goal,
+			});
+			await expect(banner).toContainText(noProgress);
+			await expect(notice).toContainText(title);
+			await expect(notice).toContainText(noProgress);
+			await expect(notice).toContainText("/goal resume");
+			await broadcast(page, "goal.updated", { sessionKey: "main", goal: paused });
+			await expect(banner).toContainText(failedTurns);
+		}
+
+		// What the progress check wrote, and a code of a newer server, keep the sentence of the server.
+		for (const lastReasonCode of [null, { code: "later" }]) {
+			const written = { ...goal, lastReason: `two tests left ${lastReasonCode?.code}`, lastReasonCode };
+			await broadcast(page, "goal.updated", { sessionKey: "main", goal: written });
+			await expect(banner).toContainText(written.lastReason);
+		}
+
+		const origin = {
+			kind: "goal",
+			phase: "continue",
+			objective: "ship the release",
+			turn: 6,
+			reason: "check failed: no model",
+			reasonCode: { code: "check_failed", error: "no model" },
+		};
+		await setLocale(page, "fr");
+		await chatEvent(page, { state: "user_message", text: "[Goal, turn 6] Keep working", origin });
+		const marker = page.getByTestId("goal-turn").last();
+		await marker.getByRole("button").first().click();
+		await expect(marker).toContainText("Antre n’a pas pu vérifier où en est l’objectif\u00a0: no model");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a notice with its title in its text says it once", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await chatEvent(page, {

@@ -2,7 +2,7 @@
 //! reads the goal and the latest exchange and says whether to go on.
 
 use {
-    antre_protocol::{GoalTurnNotice, GoalTurnPhase, MessageOrigin},
+    antre_protocol::{GoalReason, GoalTurnNotice, GoalTurnPhase, MessageOrigin},
     antre_sessions::goals::SessionGoal,
 };
 
@@ -47,6 +47,15 @@ pub(crate) struct Verdict {
     pub(crate) kind: VerdictKind,
     pub(crate) reason: String,
     pub(crate) next: Option<String>,
+}
+
+/// Why a finished turn got its verdict.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Reason {
+    /// Found by the server, so clients can translate it.
+    Known(GoalReason),
+    /// Written by the model that ran the check.
+    Written(String),
 }
 
 fn clip_tail(text: &str, max: usize) -> String {
@@ -189,6 +198,10 @@ fn turn_origin(
             GoalTurnPhase::Start => None,
             GoalTurnPhase::Continue => goal.last_reason.clone(),
         },
+        reason_code: match phase {
+            GoalTurnPhase::Start => None,
+            GoalTurnPhase::Continue => goal.last_reason_code.clone(),
+        },
         next_step: next.map(String::from),
         failed_check: failed.map(|run| run.command.clone()),
     })
@@ -232,6 +245,7 @@ mod tests {
             created_at_ms: 0,
             updated_at_ms: 0,
             last_reason: None,
+            last_reason_code: None,
             check_command: None,
         }
     }

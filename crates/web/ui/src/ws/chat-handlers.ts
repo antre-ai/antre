@@ -6,6 +6,7 @@ import { localizeStructuredError, parseErrorMessage } from "../helpers";
 import { t } from "../i18n";
 import { maybeRefreshFullContext, renderCompactCard } from "../pages/ChatPage";
 import { noteReplyFinished } from "../pages/chat/background-notify";
+import { goalEndedText } from "../pages/chat/goal";
 import { type FailoverPayload, failoverNoticeText } from "../pages/chat/provider-status";
 import {
 	clearQueuedMessages,
@@ -672,6 +673,7 @@ function workNotice(p: ChatPayload): string {
 		const key = maxIterations ? "chat:handlers.autoContinueOf" : "chat:handlers.autoContinue";
 		return t(key, { step: formatNumber(iteration), max: formatNumber(maxIterations ?? 0) });
 	}
+	if (p.goalEnded) return goalEndedText(p.goalEnded);
 	if (p.goalCheckFailed) return t("chat:goal.checkFailed", { reason: reasonOf(p.reason) });
 	return "";
 }

@@ -9,7 +9,7 @@ import { Button } from "../../../components/ui/Button";
 import { CodeBlock } from "../../../components/ui/CodeBlock";
 import { cutTipAttributes } from "../../../components/ui/Tooltip";
 import { useTranslation } from "../../../i18n";
-import type { GoalTurnNotice } from "../goal";
+import { type GoalTurnNotice, goalReasonText } from "../goal";
 import type { UserItem } from "./model";
 
 interface GoalTurnMarkerProps {
@@ -31,6 +31,7 @@ export function GoalTurnMarker({ notice, item }: GoalTurnMarkerProps) {
 			: notice.phase === "start"
 				? notice.objective
 				: "";
+	const reason = goalReasonText(notice.reason, notice.reasonCode);
 	return (
 		<div
 			className="goal-turn"
@@ -63,7 +64,7 @@ export function GoalTurnMarker({ notice, item }: GoalTurnMarkerProps) {
 			{open ? (
 				<div className="goal-turn-body">
 					{summary ? <p className="text-ink">{summary}</p> : null}
-					{notice.reason ? <p>{t("goal.marker.why", { reason: notice.reason })}</p> : null}
+					{reason ? <p>{t("goal.marker.why", { reason })}</p> : null}
 					<CodeBlock label={t("goal.marker.sent")} text={item.text} showLabel wrap data-testid="goal-turn-sent" />
 				</div>
 			) : null}

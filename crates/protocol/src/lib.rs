@@ -11,6 +11,7 @@ pub mod chat_event;
 pub mod client_api;
 pub mod compaction;
 mod external_agent;
+mod goal_reason;
 pub mod message;
 mod message_origin;
 mod node_exec;
@@ -18,6 +19,7 @@ mod permission_mode;
 mod types;
 pub use {
     external_agent::ExternalAgentKind,
+    goal_reason::GoalReason,
     message_origin::{
         BackgroundTaskNotice, BackgroundTaskStatus, GoalTurnNotice, GoalTurnPhase, MessageOrigin,
         SubAgentNotice, SubAgentOutcome,

@@ -763,6 +763,23 @@ export default {
 		dismiss: "关闭",
 		actionFailed: "无法更新目标",
 		checkFailed: "**目标未检查**：Antre 无法检查其进度（{{reason}}）。智能体会在轮数限制内继续。",
+		ended: {
+			done: "**目标已达成**：{{objective}}",
+			blocked: "**目标受阻**：{{objective}}",
+			budget_exhausted: "**目标轮数已用尽**：{{objective}}",
+			paused: "**目标已暂停**：{{objective}}",
+		},
+		resumeHint: "发送 `/goal resume` 以继续。",
+		reason: {
+			stoppedByUser: "已由你停止。",
+			noProgress: "智能体没有进展。最近 {{turns}} 轮都没有任何操作，消息也几乎相同。",
+			retrying: "本轮失败（{{attempt}}/{{retries}}），{{delay}} 后重试：{{error}}",
+			turnsFailed_one: "{{count}} 轮失败后已暂停：{{error}}",
+			turnsFailed_other: "连续 {{count}} 轮失败后已暂停：{{error}}",
+			checkFailed: "Antre 无法检查目标进度：{{error}}",
+			validationFailed: "“{{command}}”失败（退出码 {{exitCode}}）。",
+			validationUnavailable: "无法运行“{{command}}”：{{error}}",
+		},
 		result: {
 			none: '没有目标。使用 /goal [--check "<命令>"] <目标> [done when: <条件>] [--turns N] 设定目标。',
 			shown: "目标：{{objective}}",

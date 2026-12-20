@@ -837,6 +837,24 @@ export default {
 		actionFailed: "Could not update the goal",
 		checkFailed:
 			"**Goal not checked:** Antre could not check its progress ({{reason}}). The agent goes on within its number of turns.",
+		ended: {
+			done: "**Goal reached:** {{objective}}",
+			blocked: "**Goal blocked:** {{objective}}",
+			budget_exhausted: "**Goal out of turns:** {{objective}}",
+			paused: "**Goal paused:** {{objective}}",
+		},
+		resumeHint: "Send `/goal resume` to keep going.",
+		reason: {
+			stoppedByUser: "Stopped by you.",
+			noProgress:
+				"The agent is not making progress. Its last {{turns}} turns ended with no action and nearly the same message.",
+			retrying: "The turn failed ({{attempt}}/{{retries}}), next try in {{delay}}: {{error}}",
+			turnsFailed_one: "Paused after {{count}} failed turn: {{error}}",
+			turnsFailed_other: "Paused after {{count}} failed turns in a row: {{error}}",
+			checkFailed: "Antre could not check the progress: {{error}}",
+			validationFailed: "“{{command}}” failed (exit code {{exitCode}}).",
+			validationUnavailable: "“{{command}}” could not run: {{error}}",
+		},
 		result: {
 			none: 'No goal. Set one with /goal [--check "<command>"] <objective> [done when: <criteria>] [--turns N].',
 			shown: "Goal: {{objective}}",

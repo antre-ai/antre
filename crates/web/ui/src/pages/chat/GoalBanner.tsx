@@ -9,7 +9,7 @@ import { withReason } from "../../refusal";
 import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
-import { changeGoal, type GoalStatus, refreshGoal, sessionGoal, watchGoal } from "./goal";
+import { changeGoal, type GoalStatus, goalReasonText, refreshGoal, sessionGoal, watchGoal } from "./goal";
 import { keepFocusAfter } from "./keep-focus-after";
 import { RunBanner } from "./RunBanner";
 
@@ -46,6 +46,7 @@ export function GoalBanner() {
 	const { status } = goal;
 	const finished = status === "done" || status === "blocked" || status === "budget_exhausted";
 	const { tone, icon } = STATE_LOOK[status];
+	const reason = goalReasonText(goal.lastReason, goal.lastReasonCode);
 	return (
 		<RunBanner
 			attached
@@ -87,9 +88,9 @@ export function GoalBanner() {
 			data-testid="goal-banner"
 			data-status={status}
 		>
-			{goal.lastReason || goal.criteria || goal.checkCommand ? (
+			{reason || goal.criteria || goal.checkCommand ? (
 				<>
-					{goal.lastReason ? <p>{t("goal.lastCheck", { reason: goal.lastReason })}</p> : null}
+					{reason ? <p>{t("goal.lastCheck", { reason })}</p> : null}
 					{goal.criteria ? <p>{t("goal.criteria", { criteria: goal.criteria })}</p> : null}
 					{goal.checkCommand ? (
 						<p>

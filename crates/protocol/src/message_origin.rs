@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::GoalReason;
+
 /// The source of a message the system sent in the user's place. The model
 /// sees the message text as usual; clients use this to show it differently.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +64,9 @@ pub struct GoalTurnNotice {
     /// Why the progress check let the goal go on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// The same reason as a code and its values, when it is not free text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason_code: Option<GoalReason>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_step: Option<String>,
     /// The validation command that failed after the previous turn.
@@ -157,7 +162,10 @@ mod tests {
             objective: "ship it".into(),
             turn: 4,
             max_turns: None,
-            reason: Some("tests still fail".into()),
+            reason: Some("check failed: no model".into()),
+            reason_code: Some(GoalReason::CheckFailed {
+                error: "no model".into(),
+            }),
             next_step: Some("fix the parser".into()),
             failed_check: None,
         });
@@ -165,6 +173,7 @@ mod tests {
         assert_eq!(value["kind"], "goal");
         assert_eq!(value["phase"], "continue");
         assert_eq!(value["nextStep"], "fix the parser");
+        assert_eq!(value["reasonCode"]["code"], "check_failed");
         assert!(value.get("maxTurns").is_none());
         assert_eq!(
             serde_json::from_value::<MessageOrigin>(value).unwrap(),

@@ -12,6 +12,7 @@ use std::{
 
 use {
     antre_agents::tool_registry::ToolRegistry,
+    antre_protocol::GoalReason,
     serde_json::{Value, json},
     tokio::sync::RwLock,
 };
@@ -59,19 +60,28 @@ pub(crate) struct Validation {
 }
 
 impl Validation {
+    /// Why the command keeps the goal from being done, unless it passed.
+    pub(crate) fn failure(&self) -> Option<GoalReason> {
+        let command = self.command.clone();
+        match &self.outcome {
+            Outcome::Passed => None,
+            Outcome::Failed { exit_code } => Some(GoalReason::ValidationFailed {
+                command,
+                exit_code: *exit_code,
+            }),
+            Outcome::Unavailable { reason } => Some(GoalReason::ValidationUnavailable {
+                command,
+                error: reason.clone(),
+            }),
+        }
+    }
+
     /// One line saying how the command ended.
     pub(crate) fn summary(&self) -> String {
-        match &self.outcome {
-            Outcome::Passed => format!("The validation command `{}` passed.", self.command),
-            Outcome::Failed { exit_code } => format!(
-                "The validation command `{}` failed (exit {exit_code}).",
-                self.command
-            ),
-            Outcome::Unavailable { reason } => format!(
-                "The validation command `{}` could not run: {reason}",
-                self.command
-            ),
-        }
+        self.failure().map_or_else(
+            || format!("The validation command `{}` passed.", self.command),
+            |failure| failure.to_string(),
+        )
     }
 
     /// The summary followed by the output, for the agent or the check.

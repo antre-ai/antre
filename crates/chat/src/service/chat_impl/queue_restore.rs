@@ -166,7 +166,7 @@ impl LiveChatService {
             let posted = self
                 .with_session_lane(&session_key, async {
                     for text in &expired {
-                        self.post_outside_run(&session_key, EXPIRED_TITLE, text)
+                        self.post_outside_run(&session_key, EXPIRED_TITLE, text, None)
                             .await?;
                     }
                     Ok(())

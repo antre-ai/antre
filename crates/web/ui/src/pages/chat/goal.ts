@@ -7,6 +7,7 @@
 
 import { signal } from "@preact/signals";
 import { onEvent } from "../../events";
+import { formatDuration } from "../../format";
 import { callRpc, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { withReason } from "../../refusal";
@@ -14,6 +15,19 @@ import { idKey, serverText } from "../../server-text";
 import type { RpcError } from "../../types";
 
 export type GoalStatus = "active" | "paused" | "done" | "blocked" | "stopped" | "budget_exhausted";
+
+/** Why a goal stands where it does, as a code and its values; mirrors `GoalReason`. */
+export interface GoalReason {
+	code: string;
+	turns?: number;
+	attempt?: number;
+	retries?: number;
+	delaySecs?: number;
+	failures?: number;
+	error?: string;
+	command?: string;
+	exitCode?: number;
+}
 
 export interface SessionGoal {
 	sessionKey: string;
@@ -26,7 +40,9 @@ export interface SessionGoal {
 	turnsUsed: number;
 	createdAtMs: number;
 	updatedAtMs: number;
+	/** The English sentence of `lastReasonCode`, or what the progress check wrote. */
 	lastReason: string | null;
+	lastReasonCode?: GoalReason | null;
 }
 
 /** A goal turn the server sent in the user's place; mirrors `GoalTurnNotice`. */
@@ -37,6 +53,7 @@ export interface GoalTurnNotice {
 	turn: number;
 	maxTurns?: number;
 	reason?: string;
+	reasonCode?: GoalReason;
 	nextStep?: string;
 	failedCheck?: string;
 }
@@ -90,18 +107,41 @@ export async function changeGoal(action: "pause" | "resume" | "stop", sessionKey
 	await callRpc(`goal.${action}`, { sessionKey });
 }
 
+/** A reason in the language of the page. One the progress check wrote has no code and stays as it is. */
+export function goalReasonText(sentence: string | null | undefined, reason: GoalReason | null | undefined): string {
+	if (!reason) return sentence ?? "";
+	return serverText(`chat:goal.reason.${idKey(reason.code)}`, sentence, {
+		...reason,
+		count: reason.failures,
+		delay: formatDuration((reason.delaySecs ?? 0) * 1000),
+	});
+}
+
+function turnsText(goal: SessionGoal): string {
+	return goal.maxTurns === null
+		? t("chat:goal.turnsUnlimited", { used: goal.turnsUsed })
+		: t("chat:goal.turns", { used: goal.turnsUsed, max: goal.maxTurns });
+}
+
+/** The notice of a goal that stopped, as Markdown; "" for a status that has no words here. */
+export function goalEndedText(goal: SessionGoal): string {
+	const title = serverText(`chat:goal.ended.${goal.status}`, "", { objective: goal.objective });
+	if (!title) return "";
+	const lines = [title, goalReasonText(goal.lastReason, goal.lastReasonCode), `_${turnsText(goal)}_`];
+	if (goal.status !== "done") lines.push(t("chat:goal.resumeHint"));
+	return lines.filter(Boolean).join("\n\n");
+}
+
 /** The answer of `/goal` in the language of the page. */
 function answerText({ outcome, goal, message }: GoalAnswer): string {
 	const title = serverText(`chat:goal.result.${outcome}`, message ?? "", { objective: goal?.objective });
 	if (!(goal && outcome) || outcome === "stopped") return title;
-	const turns =
-		goal.maxTurns === null
-			? t("chat:goal.turnsUnlimited", { used: goal.turnsUsed })
-			: t("chat:goal.turns", { used: goal.turnsUsed, max: goal.maxTurns });
+	const turns = turnsText(goal);
 	const lines = [title, outcome === "shown" ? `${t(`chat:goal.status.${goal.status}`)} · ${turns}` : turns];
 	if (goal.criteria) lines.push(t("chat:goal.criteria", { criteria: goal.criteria }));
 	if (goal.checkCommand) lines.push(`${t("chat:goal.check")} ${goal.checkCommand}`);
-	if (goal.lastReason) lines.push(t("chat:goal.lastCheck", { reason: goal.lastReason }));
+	const reason = goalReasonText(goal.lastReason, goal.lastReasonCode);
+	if (reason) lines.push(t("chat:goal.lastCheck", { reason }));
 	return lines.join("\n");
 }
 

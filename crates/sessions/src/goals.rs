@@ -2,6 +2,7 @@
 //! stored in SQLite so it survives a restart.
 
 use {
+    antre_protocol::GoalReason,
     serde::{Deserialize, Serialize},
     sqlx::{Row, SqlitePool, sqlite::SqliteRow},
 };
@@ -76,11 +77,30 @@ pub struct SessionGoal {
     pub updated_at_ms: i64,
     /// Why the last check decided what it did.
     pub last_reason: Option<String>,
+    /// The same reason as a code and its values, when it is not free text.
+    pub last_reason_code: Option<GoalReason>,
     /// Command that must pass before the check may call the goal done.
     pub check_command: Option<String>,
 }
 
 impl SessionGoal {
+    /// A reason the server gives: its code, with the English sentence beside it.
+    pub fn set_reason(&mut self, reason: GoalReason) {
+        self.last_reason = Some(reason.to_string());
+        self.last_reason_code = Some(reason);
+    }
+
+    /// A reason in free text, as the progress check wrote it.
+    pub fn set_reason_text(&mut self, reason: String) {
+        self.last_reason = Some(reason).filter(|reason| !reason.is_empty());
+        self.last_reason_code = None;
+    }
+
+    pub fn clear_reason(&mut self) {
+        self.last_reason = None;
+        self.last_reason_code = None;
+    }
+
     #[must_use]
     pub fn turns_left(&self) -> Option<u32> {
         self.max_turns
@@ -110,15 +130,21 @@ impl GoalStore {
 
     #[tracing::instrument(skip(self, goal), fields(session = %goal.session_key))]
     pub async fn save(&self, goal: &SessionGoal) -> Result<()> {
+        let reason_code = goal
+            .last_reason_code
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()?;
         sqlx::query(
             "INSERT INTO session_goals (session_key, objective, criteria, status, max_turns, \
-             turns_used, created_at, updated_at, last_reason, check_command) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             turns_used, created_at, updated_at, last_reason, last_reason_code, \
+             check_command) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT(session_key) DO UPDATE SET objective = excluded.objective, \
              criteria = excluded.criteria, status = excluded.status, \
              max_turns = excluded.max_turns, turns_used = excluded.turns_used, \
              created_at = excluded.created_at, updated_at = excluded.updated_at, \
-             last_reason = excluded.last_reason, check_command = excluded.check_command",
+             last_reason = excluded.last_reason, \
+             last_reason_code = excluded.last_reason_code, check_command = excluded.check_command",
         )
         .bind(&goal.session_key)
         .bind(&goal.objective)
@@ -129,6 +155,7 @@ impl GoalStore {
         .bind(goal.created_at_ms)
         .bind(goal.updated_at_ms)
         .bind(&goal.last_reason)
+        .bind(reason_code)
         .bind(&goal.check_command)
         .execute(&self.pool)
         .await?;
@@ -178,6 +205,10 @@ fn goal_from_row(row: &SqliteRow) -> SessionGoal {
         created_at_ms: row.get("created_at"),
         updated_at_ms: row.get("updated_at"),
         last_reason: row.get("last_reason"),
+        // A code of a newer build has no meaning here; its sentence remains.
+        last_reason_code: row
+            .get::<Option<&str>, _>("last_reason_code")
+            .and_then(|code| serde_json::from_str(code).ok()),
         check_command: row.get("check_command"),
     }
 }
@@ -209,6 +240,7 @@ mod tests {
             created_at_ms: 1,
             updated_at_ms: 1,
             last_reason: None,
+            last_reason_code: None,
             check_command: None,
         }
     }
@@ -226,6 +258,29 @@ mod tests {
         assert_eq!(store.get("main").await.unwrap(), Some(first));
         store.delete("main").await.unwrap();
         assert_eq!(store.get("main").await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn a_reason_keeps_its_code_and_its_values() {
+        let store = store().await;
+        let mut blocked = goal("main", GoalStatus::Blocked);
+        blocked.set_reason(GoalReason::NoProgress { turns: 5 });
+        store.save(&blocked).await.unwrap();
+        assert_eq!(store.get("main").await.unwrap(), Some(blocked.clone()));
+
+        sqlx::query("UPDATE session_goals SET last_reason_code = '{\"code\":\"later\"}'")
+            .execute(&store.pool)
+            .await
+            .unwrap();
+        let newer = store.get("main").await.unwrap().unwrap();
+        assert_eq!(newer.last_reason_code, None);
+        assert_eq!(newer.last_reason, blocked.last_reason);
+
+        blocked.set_reason_text("two tests left".into());
+        assert_eq!(blocked.last_reason_code, None);
+        assert_eq!(blocked.last_reason.as_deref(), Some("two tests left"));
+        blocked.set_reason_text(String::new());
+        assert_eq!(blocked.last_reason, None);
     }
 
     #[tokio::test]

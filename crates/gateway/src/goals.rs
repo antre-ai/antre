@@ -20,6 +20,7 @@ use std::{
 };
 
 use {
+    antre_protocol::GoalReason,
     antre_sessions::goals::{GoalStatus, GoalStore, SessionGoal},
     serde_json::{Value, json},
     time::OffsetDateTime,
@@ -112,11 +113,6 @@ fn count_finished(status: GoalStatus) {
 #[cfg(not(feature = "metrics"))]
 fn count_finished(_status: GoalStatus) {}
 
-/// Shown when the no-progress guard stops a goal, so the user sees why it
-/// halted rather than ran out of turns.
-const NO_PROGRESS_REASON: &str = "Aucun progrès : plusieurs tours de suite se sont terminés sans action et avec presque le même \
-     message. Envoyez `/goal resume` dès qu'il y a une nouvelle étape à faire.";
-
 #[cfg(feature = "metrics")]
 fn count_stagnation() {
     antre_metrics::counter!(antre_metrics::tools::TURN_STAGNATION_TOTAL, "source" => "goal")
@@ -193,6 +189,7 @@ pub(crate) async fn set(
         created_at_ms: now,
         updated_at_ms: now,
         last_reason: None,
+        last_reason_code: None,
         check_command: check
             .map(|command| command.trim().to_string())
             .filter(|command| !command.is_empty()),
@@ -214,7 +211,7 @@ async fn change_status(
     session_key: &str,
     allowed: &[GoalStatus],
     status: GoalStatus,
-    reason: Option<String>,
+    reason: Option<GoalReason>,
 ) -> Result<SessionGoal, GoalError> {
     let mut goal = get(session_key).await?.ok_or(GoalError::NoGoal)?;
     if !allowed.contains(&goal.status) {
@@ -226,8 +223,8 @@ async fn change_status(
     stagnation::reset(session_key);
     goal.status = status;
     goal.updated_at_ms = now_ms();
-    if reason.is_some() {
-        goal.last_reason = reason;
+    if let Some(reason) = reason {
+        goal.set_reason(reason);
     }
     save(state, &goal).await?;
     Ok(goal)
@@ -280,7 +277,7 @@ pub(crate) async fn resume(
 /// otherwise a running goal keeps showing "Paused after…".
 fn mark_resumed(goal: &mut SessionGoal, now: i64) {
     goal.status = GoalStatus::Active;
-    goal.last_reason = None;
+    goal.clear_reason();
     goal.updated_at_ms = now;
 }
 
@@ -293,7 +290,7 @@ pub(crate) async fn stop(
         session_key,
         &[GoalStatus::Active, GoalStatus::Paused],
         GoalStatus::Stopped,
-        Some("arrêté par vous".into()),
+        Some(GoalReason::StoppedByUser),
     )
     .await?;
     count_finished(GoalStatus::Stopped);
@@ -417,7 +414,7 @@ async fn handle_failed_turn(
         retry::Next::Retry { attempt, delay } => {
             #[cfg(feature = "metrics")]
             antre_metrics::counter!(antre_metrics::goals::RETRIES_TOTAL).increment(1);
-            goal.last_reason = Some(retry::waiting_reason(
+            goal.set_reason(retry::waiting_reason(
                 error,
                 attempt,
                 config.error_retries,
@@ -453,7 +450,7 @@ async fn handle_failed_turn(
         },
         retry::Next::Pause { failures } => {
             goal.status = GoalStatus::Paused;
-            goal.last_reason = Some(retry::paused_reason(error, failures));
+            goal.set_reason(retry::paused_reason(error, failures));
             save(state, &goal).await?;
             warn!(session = %session_key, failures, "goal paused after failed turns");
             notify(state, &goal).await;
@@ -562,24 +559,21 @@ async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), 
     };
     // A failing command settles it without the model; one that cannot run
     // would fail the same way next turn, so the goal waits for the user.
-    let (mut kind, mut reason, next) = match validation.as_ref().map(|run| &run.outcome) {
-        Some(validation::Outcome::Failed { .. }) => (
-            check::VerdictKind::Continue,
-            validation
-                .as_ref()
-                .map(validation::Validation::summary)
-                .unwrap_or_default(),
-            None,
-        ),
-        Some(validation::Outcome::Unavailable { .. }) => (
+    let failure = validation
+        .as_ref()
+        .and_then(validation::Validation::failure);
+    let (mut kind, mut reason, next) = match failure {
+        Some(reason @ GoalReason::ValidationUnavailable { .. }) => (
             check::VerdictKind::Blocked,
-            validation
-                .as_ref()
-                .map(validation::Validation::summary)
-                .unwrap_or_default(),
+            check::Reason::Known(reason),
             None,
         ),
-        _ => judge(state, &goal, validation.as_ref()).await,
+        Some(reason) => (
+            check::VerdictKind::Continue,
+            check::Reason::Known(reason),
+            None,
+        ),
+        None => judge(state, &goal, validation.as_ref()).await,
     };
 
     // No-progress guard: when the check would keep going, stop instead if the
@@ -589,14 +583,19 @@ async fn check_turn(state: &Arc<GatewayState>, session_key: &str) -> Result<(), 
         && guard_tripped(state, session_key, goal.turns_used).await
     {
         kind = check::VerdictKind::Blocked;
-        reason = NO_PROGRESS_REASON.to_string();
+        reason = check::Reason::Known(GoalReason::NoProgress {
+            turns: state.config().tools.agent_turn_stagnation_window,
+        });
     }
 
     // The user may have paused or stopped the goal during the check.
     if !matches!(get(session_key).await?, Some(current) if current.status == GoalStatus::Active) {
         return Ok(());
     }
-    goal.last_reason = Some(reason).filter(|reason| !reason.is_empty());
+    match reason {
+        check::Reason::Known(reason) => goal.set_reason(reason),
+        check::Reason::Written(text) => goal.set_reason_text(text),
+    }
     goal.status = match kind {
         check::VerdictKind::Done => GoalStatus::Done,
         check::VerdictKind::Blocked => GoalStatus::Blocked,
@@ -637,7 +636,7 @@ async fn judge(
     state: &Arc<GatewayState>,
     goal: &SessionGoal,
     validation: Option<&validation::Validation>,
-) -> (check::VerdictKind, String, Option<String>) {
+) -> (check::VerdictKind, check::Reason, Option<String>) {
     let verdict = run_check(state, goal, validation).await;
     #[cfg(feature = "metrics")]
     antre_metrics::counter!(
@@ -646,7 +645,11 @@ async fn judge(
     )
     .increment(1);
     match verdict {
-        Ok(verdict) => (verdict.kind, verdict.reason, verdict.next),
+        Ok(verdict) => (
+            verdict.kind,
+            check::Reason::Written(verdict.reason),
+            verdict.next,
+        ),
         Err(error) => {
             warn!(session = %goal.session_key, %error, "goal check unreadable; continuing");
             broadcast(
@@ -658,7 +661,7 @@ async fn judge(
             .await;
             (
                 check::VerdictKind::Continue,
-                format!("check failed: {error}"),
+                check::Reason::Known(GoalReason::CheckFailed { error }),
                 None,
             )
         },
@@ -671,43 +674,39 @@ fn check_failed_notice(session_key: &str, error: &str) -> Value {
     json!({
         "sessionKey": session_key,
         "state": "notice",
-        "title": "Vérification de l'objectif indisponible",
+        "title": "Goal check unavailable",
         "message": format!(
-            "La progression de l'objectif n'a pas pu être vérifiée ({error}). \
-             L'objectif continue dans la limite de ses tours."
+            "The goal's progress could not be checked ({error}). The goal keeps going within \
+             its turn budget."
         ),
         "goalCheckFailed": true,
         "reason": error,
     })
 }
 
+/// The English notice, for the channels and the saved conversation.
 fn notice_text(goal: &SessionGoal) -> (String, String) {
     let title = match goal.status {
-        GoalStatus::Done => "Objectif atteint",
-        GoalStatus::Blocked => "Objectif bloqué",
-        GoalStatus::BudgetExhausted => "Objectif à court de tours",
-        GoalStatus::Paused => "Objectif en pause",
-        _ => "Mise à jour de l'objectif",
+        GoalStatus::Done => "Goal reached",
+        GoalStatus::Blocked => "Goal blocked",
+        GoalStatus::BudgetExhausted => "Goal out of turns",
+        GoalStatus::Paused => "Goal paused",
+        _ => "Goal update",
     };
-    let mut body = format!("**{title} :** {}", goal.objective);
+    let mut body = format!("**{title}:** {}", goal.objective);
     if let Some(reason) = &goal.last_reason {
         body.push_str(&format!("\n\n{reason}"));
     }
-    // The budget suffix is built here rather than via `budget_suffix()`, which
-    // stays English because it also feeds the agent-facing goal prompts.
-    let budget = goal
-        .max_turns
-        .map(|max_turns| format!(" sur {max_turns}"))
-        .unwrap_or_default();
     body.push_str(&format!(
-        "\n\n_{}{budget} tours utilisés._",
-        goal.turns_used
+        "\n\n_{}{} turns used._",
+        goal.turns_used,
+        goal.budget_suffix()
     ));
     if matches!(
         goal.status,
         GoalStatus::Blocked | GoalStatus::BudgetExhausted
     ) {
-        body.push_str(" Envoyez `/goal resume` pour continuer.");
+        body.push_str(" Send `/goal resume` to keep going.");
     }
     (title.to_string(), body)
 }
@@ -726,7 +725,12 @@ async fn notify(state: &Arc<GatewayState>, goal: &SessionGoal) {
     if config.notify_channel {
         if let Err(error) = state
             .chat()
-            .inject(json!({ "sessionKey": goal.session_key, "title": title, "text": body }))
+            .inject(json!({
+                "sessionKey": goal.session_key,
+                "title": title,
+                "text": body,
+                antre_chat::params::GOAL_ENDED: goal,
+            }))
             .await
         {
             warn!(session = %goal.session_key, %error, "could not post the goal notice");
@@ -740,6 +744,7 @@ async fn notify(state: &Arc<GatewayState>, goal: &SessionGoal) {
                 "state": "notice",
                 "title": title,
                 "message": body,
+                "goalEnded": goal,
             }),
             BroadcastOpts::default(),
         )
@@ -923,6 +928,7 @@ mod tests {
             created_at_ms: 0,
             updated_at_ms: 0,
             last_reason: Some("tests still fail".into()),
+            last_reason_code: None,
             check_command: Some("cargo test".into()),
         }
     }
@@ -943,7 +949,7 @@ mod tests {
         let notice = check_failed_notice("oc:main:x", "no model available for the goal check");
         assert_eq!(notice["state"], "notice");
         assert_eq!(notice["sessionKey"], "oc:main:x");
-        assert_eq!(notice["title"], "Vérification de l'objectif indisponible");
+        assert_eq!(notice["title"], "Goal check unavailable");
         let message = notice["message"].as_str().unwrap_or_default();
         assert!(message.contains("no model available"), "{message}");
         assert_eq!(notice["reason"], "no model available for the goal check");
@@ -952,24 +958,24 @@ mod tests {
     #[test]
     fn paused_notice_carries_the_error() {
         let mut paused = goal(GoalStatus::Paused);
-        paused.last_reason = Some(retry::paused_reason("HTTP 429 Too Many Requests", 11));
+        paused.set_reason(retry::paused_reason("HTTP 429 Too Many Requests", 11));
         let (title, body) = notice_text(&paused);
-        assert_eq!(title, "Objectif en pause");
-        assert!(body.contains("En pause après 11 tours en échec d'affilée : HTTP 429"));
+        assert_eq!(title, "Goal paused");
+        assert!(body.contains("Paused after 11 failed turns in a row: HTTP 429"));
         assert!(body.contains("/goal resume"));
     }
 
     #[test]
     fn notices_say_what_happened_and_how_to_go_on() {
         let (title, body) = notice_text(&goal(GoalStatus::BudgetExhausted));
-        assert_eq!(title, "Objectif à court de tours");
-        assert!(body.starts_with("**Objectif à court de tours :** ship the release"));
+        assert_eq!(title, "Goal out of turns");
+        assert!(body.starts_with("**Goal out of turns:** ship the release"));
         assert!(body.contains("tests still fail"));
-        assert!(body.contains("4 sur 4 tours utilisés"));
+        assert!(body.contains("4 of 4 turns used"));
         assert!(body.contains("/goal resume"));
 
         let (title, body) = notice_text(&goal(GoalStatus::Done));
-        assert_eq!(title, "Objectif atteint");
+        assert_eq!(title, "Goal reached");
         assert!(!body.contains("/goal resume"));
     }
 
@@ -977,7 +983,7 @@ mod tests {
     fn a_goal_without_a_budget_only_counts_its_turns() {
         let mut open = goal(GoalStatus::Active);
         open.max_turns = None;
-        assert!(notice_text(&open).1.contains("_4 tours utilisés._"));
+        assert!(notice_text(&open).1.contains("_4 turns used._"));
     }
 
     #[test]

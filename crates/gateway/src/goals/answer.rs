@@ -144,6 +144,7 @@ mod tests {
             created_at_ms: 0,
             updated_at_ms: 0,
             last_reason: Some("tests still fail".into()),
+            last_reason_code: None,
             check_command: Some("cargo test".into()),
         }
     }

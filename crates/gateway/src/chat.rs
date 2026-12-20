@@ -435,6 +435,7 @@ mod tests {
             created_at_ms: 0,
             updated_at_ms: 0,
             last_reason: None,
+            last_reason_code: None,
             check_command: None,
         };
         let plan = |status| SessionPlan {

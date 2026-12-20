@@ -763,6 +763,23 @@ export default {
 		dismiss: "關閉",
 		actionFailed: "無法更新目標",
 		checkFailed: "**目標未檢查**：Antre 無法檢查其進度（{{reason}}）。代理會在輪數限制內繼續。",
+		ended: {
+			done: "**目標已達成**：{{objective}}",
+			blocked: "**目標受阻**：{{objective}}",
+			budget_exhausted: "**目標輪數已用盡**：{{objective}}",
+			paused: "**目標已暫停**：{{objective}}",
+		},
+		resumeHint: "傳送 `/goal resume` 以繼續。",
+		reason: {
+			stoppedByUser: "已由你停止。",
+			noProgress: "代理沒有進展。最近 {{turns}} 輪都沒有任何動作，訊息也幾乎相同。",
+			retrying: "本輪失敗（{{attempt}}/{{retries}}），{{delay}} 後重試：{{error}}",
+			turnsFailed_one: "{{count}} 輪失敗後已暫停：{{error}}",
+			turnsFailed_other: "連續 {{count}} 輪失敗後已暫停：{{error}}",
+			checkFailed: "Antre 無法檢查目標進度：{{error}}",
+			validationFailed: "「{{command}}」失敗（結束代碼 {{exitCode}}）。",
+			validationUnavailable: "無法執行「{{command}}」：{{error}}",
+		},
 		result: {
 			none: '沒有目標。使用 /goal [--check "<指令>"] <目標> [done when: <條件>] [--turns N] 設定目標。',
 			shown: "目標：{{objective}}",

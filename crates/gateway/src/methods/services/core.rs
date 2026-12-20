@@ -518,9 +518,11 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         "chat.inject",
         Box::new(|ctx| {
             Box::pin(async move {
+                let mut params = ctx.params.clone();
+                antre_chat::params::strip_server_only(&mut params);
                 ctx.state
                     .chat()
-                    .inject(ctx.params.clone())
+                    .inject(params)
                     .await
                     .map_err(ErrorShape::from)
             })

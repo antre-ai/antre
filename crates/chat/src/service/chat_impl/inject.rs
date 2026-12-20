@@ -54,6 +54,21 @@ fn assistant_message(text: &str) -> PersistedMessage {
     }
 }
 
+/// What the web UI shows at once. The sentence stays in English; a goal that
+/// ended comes with its data, which the page puts in its own words.
+fn notice(session_key: &str, title: &str, text: &str, goal_ended: Option<&Value>) -> Value {
+    let mut payload = json!({
+        "sessionKey": session_key,
+        "state": "notice",
+        "title": title,
+        "message": text,
+    });
+    if let Some(goal) = goal_ended {
+        payload["goalEnded"] = goal.clone();
+    }
+    payload
+}
+
 fn truncated(text: &str) -> String {
     let mut body: String = text.chars().take(MAX_ANNOUNCED_CHARS).collect();
     if text.chars().count() > MAX_ANNOUNCED_CHARS {
@@ -123,6 +138,7 @@ impl LiveChatService {
         session_key: &str,
         title: &str,
         text: &str,
+        goal_ended: Option<&Value>,
     ) -> Result<(), String> {
         self.session_store
             .append(session_key, &assistant_message(text).to_value())
@@ -134,12 +150,7 @@ impl LiveChatService {
         broadcast(
             &self.state,
             "chat",
-            json!({
-                "sessionKey": session_key,
-                "state": "notice",
-                "title": title,
-                "message": text,
-            }),
+            notice(session_key, title, text, goal_ended),
             BroadcastOpts::default(),
         )
         .await;
@@ -235,7 +246,12 @@ impl LiveChatService {
             .to_string();
         self.with_session_lane(
             &session_key,
-            self.post_outside_run(&session_key, &title, &text),
+            self.post_outside_run(
+                &session_key,
+                &title,
+                &text,
+                params.get(crate::params::GOAL_ENDED),
+            ),
         )
         .await?;
         info!(session = %session_key, "chat.inject: message added");
@@ -274,7 +290,7 @@ impl LiveChatService {
                 let (title, text) = announcement(&task);
                 self.with_session_lane(
                     session_key,
-                    self.post_outside_run(session_key, &title, &text),
+                    self.post_outside_run(session_key, &title, &text, None),
                 )
                 .await?;
             },
@@ -345,6 +361,15 @@ mod tests {
         assert_eq!(notice.outcome, antre_protocol::SubAgentOutcome::Failed);
         assert_eq!(notice.error.as_deref(), Some("HTTP 429"));
         assert!(notice.result.is_empty());
+    }
+
+    #[test]
+    fn a_goal_notice_carries_the_goal_beside_the_sentence() {
+        let goal = json!({ "status": "blocked", "lastReasonCode": { "code": "no_progress" } });
+        let with_goal = notice("main", "Goal blocked", "**Goal blocked:** x", Some(&goal));
+        assert_eq!(with_goal["message"], "**Goal blocked:** x");
+        assert_eq!(with_goal["goalEnded"], goal);
+        assert!(notice("main", "t", "x", None).get("goalEnded").is_none());
     }
 
     #[test]

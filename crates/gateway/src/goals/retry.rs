@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use antre_config::schema::GoalsConfig;
+use {antre_config::schema::GoalsConfig, antre_protocol::GoalReason};
 
 /// Longest provider error kept in the goal's reason.
 const ERROR_CHARS: usize = 300;
@@ -59,25 +59,26 @@ pub(super) fn is_current(session_key: &str, attempt: u32) -> bool {
 }
 
 /// The goal's reason while it waits to retry.
-pub(super) fn waiting_reason(error: &str, attempt: u32, retries: u32, delay: Duration) -> String {
-    format!(
-        "Tour en échec ({attempt}/{retries}), nouvelle tentative dans {} : {}",
-        human_delay(delay),
-        short_error(error)
-    )
+pub(super) fn waiting_reason(
+    error: &str,
+    attempt: u32,
+    retries: u32,
+    delay: Duration,
+) -> GoalReason {
+    GoalReason::Retrying {
+        attempt,
+        retries,
+        delay_secs: delay.as_secs(),
+        error: short_error(error),
+    }
 }
 
 /// The goal's reason once it paused.
-pub(super) fn paused_reason(error: &str, failures: u32) -> String {
-    let turns = if failures == 1 {
-        "1 tour en échec".to_string()
-    } else {
-        format!("{failures} tours en échec d'affilée")
-    };
-    format!(
-        "En pause après {turns} : {}. Envoyez `/goal resume` pour réessayer.",
-        short_error(error)
-    )
+pub(super) fn paused_reason(error: &str, failures: u32) -> GoalReason {
+    GoalReason::TurnsFailed {
+        failures,
+        error: short_error(error),
+    }
 }
 
 fn short_error(error: &str) -> String {
@@ -87,17 +88,6 @@ fn short_error(error: &str) -> String {
     }
     let cut: String = line.chars().take(ERROR_CHARS).collect();
     format!("{cut}…")
-}
-
-fn human_delay(delay: Duration) -> String {
-    let secs = delay.as_secs();
-    match (secs / 3_600, (secs % 3_600) / 60, secs % 60) {
-        (0, 0, s) => format!("{s} s"),
-        (0, m, 0) => format!("{m} min"),
-        (0, m, s) => format!("{m} min {s} s"),
-        (h, 0, _) => format!("{h} h"),
-        (h, m, _) => format!("{h} h {m} min"),
-    }
 }
 
 #[cfg(test)]
@@ -170,27 +160,22 @@ mod tests {
     }
 
     #[test]
-    fn reasons_are_short_and_readable() {
+    fn reasons_carry_a_short_error() {
         let long = "x".repeat(1_000);
-        let waiting = waiting_reason(&long, 2, 10, Duration::from_secs(90));
-        assert!(waiting.starts_with("Tour en échec (2/10), nouvelle tentative dans 1 min 30 s : "));
-        assert!(waiting.ends_with('…'));
-        assert!(waiting.chars().count() < 400);
-        assert_eq!(
-            paused_reason("HTTP 429", 1),
-            "En pause après 1 tour en échec : HTTP 429. Envoyez `/goal resume` pour réessayer."
-        );
-        assert!(
-            paused_reason("HTTP 503", 11).starts_with("En pause après 11 tours en échec d'affilée")
-        );
-    }
-
-    #[test]
-    fn delays_read_naturally() {
-        assert_eq!(human_delay(Duration::from_secs(30)), "30 s");
-        assert_eq!(human_delay(Duration::from_secs(120)), "2 min");
-        assert_eq!(human_delay(Duration::from_secs(1_800)), "30 min");
-        assert_eq!(human_delay(Duration::from_secs(3_600)), "1 h");
-        assert_eq!(human_delay(Duration::from_secs(5_400)), "1 h 30 min");
+        let GoalReason::Retrying {
+            attempt: 2,
+            retries: 10,
+            delay_secs: 90,
+            error,
+        } = waiting_reason(&long, 2, 10, Duration::from_secs(90))
+        else {
+            panic!("expected a retry with its values");
+        };
+        assert!(error.ends_with('…'));
+        assert_eq!(error.chars().count(), ERROR_CHARS + 1);
+        assert_eq!(paused_reason(" HTTP 429\n", 1), GoalReason::TurnsFailed {
+            failures: 1,
+            error: "HTTP 429".into(),
+        });
     }
 }
