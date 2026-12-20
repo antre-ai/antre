@@ -637,6 +637,30 @@ come back with it when home persistence is on; running processes do not. If
 the second attempt fails too, the tool reports that the container stopped and
 could not be brought back, with the runtime's error.
 
+## Cleaning up
+
+Antre deletes only the containers and images it made, which it recognizes by
+name. Those of your other programs stay, even stopped or unused:
+
+- **Containers** are named `antre-<instance>-sandbox-<session>`, where
+  `<instance>` is the name of the main agent. An Antre instance cleans only its
+  own. After you rename the main agent, the former containers are no longer
+  recognized: remove them by hand (`docker ps -a --filter name=antre-`, or the
+  Podman equivalent).
+- **Images** are named `antre-sandbox` or `antre-<instance>-sandbox`.
+  `antre sandbox clean` deletes those of every instance.
+
+The menu of the containers in **Settings › Sandboxes** has one action that depends
+on the engine (`POST /api/sandbox/daemon/restart`):
+
+- **Delete the stopped containers**, with Docker and Podman: deletes those of this
+  Antre instance. Its running and paused containers stay.
+- **Restart the container engine**, with Apple Container: stops every container on
+  the machine, those of other programs included, and deletes none.
+
+Files written outside the folders mounted from the host are lost with a deleted
+container. A new one starts when a session needs it.
+
 ## Workspace allow-list
 
 Sandboxes never see the whole data directory. Every backend (OS sandbox,

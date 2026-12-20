@@ -36,10 +36,7 @@ pub(crate) fn managed_container_name(
 ) -> bool {
     managed_container_prefixes(config, router)
         .iter()
-        .any(|prefix| {
-            name.starts_with(prefix)
-                || antre_tools::sandbox::has_apple_container_prefix(name, prefix)
-        })
+        .any(|prefix| antre_tools::sandbox::has_container_prefix(name, prefix))
 }
 
 #[cfg(test)]
@@ -68,6 +65,11 @@ mod tests {
             &config,
             Some(&router),
             "antre-sandbox-unrelated"
+        ));
+        assert!(!managed_container_name(
+            &config,
+            Some(&router),
+            "antre-identity-scoped-sandboxes-db"
         ));
     }
 

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use {
     serde::{Deserialize, Serialize},
     sha2::{Digest, Sha256},
-    tracing::warn,
+    tracing::{info, warn},
 };
 
 #[cfg(any(target_os = "macos", test))]
@@ -13,9 +13,12 @@ use super::types::APPLE_CONTAINER_SAFE_WORKDIR;
 #[cfg(target_os = "macos")]
 use super::types::ResourceLimits;
 use {
-    super::types::{
-        GO_TOOL_INSTALLS, GOGCLI_MODULE_PATH, GOGCLI_VERSION, SANDBOX_HOME_DIR,
-        canonical_sandbox_packages,
+    super::{
+        container_name::has_container_prefix,
+        types::{
+            GO_TOOL_INSTALLS, GOGCLI_MODULE_PATH, GOGCLI_VERSION, SANDBOX_HOME_DIR,
+            canonical_sandbox_packages,
+        },
     },
     crate::error::{Error, Result},
 };
@@ -221,11 +224,15 @@ pub fn sandbox_image_tag(repo: &str, base: &str, packages: &[String]) -> String 
     format!("{repo}:{}", hex::encode(digest))
 }
 
+/// Whether `tag` names an image built by Antre: `antre-sandbox:*` or
+/// `antre-<instance>-sandbox:*`. Other programs also use a `-sandbox` suffix
+/// (`openclaw-sandbox`).
 pub(crate) fn is_sandbox_image_tag(tag: &str) -> bool {
     let Some((repo, _)) = tag.split_once(':') else {
         return false;
     };
-    repo.ends_with("-sandbox")
+    let repo = repo.strip_prefix("docker.io/library/").unwrap_or(repo);
+    repo.starts_with("antre-") && repo.ends_with("-sandbox")
 }
 
 /// Return the deterministic image tag for the current sandbox config when the
@@ -272,7 +279,7 @@ pub struct SandboxImage {
     pub created: String,
 }
 
-/// List all local `<instance>-sandbox:*` images across available container CLIs.
+/// List all local `antre-<instance>-sandbox:*` images across available container CLIs.
 pub async fn list_sandbox_images() -> Result<Vec<SandboxImage>> {
     list_images_matching(is_sandbox_image_tag).await
 }
@@ -404,7 +411,7 @@ pub(crate) fn format_bytes(bytes: u64) -> String {
     }
 }
 
-/// Remove a specific `<instance>-sandbox:*` image.
+/// Remove a specific `antre-<instance>-sandbox:*` image.
 pub async fn remove_sandbox_image(tag: &str) -> Result<()> {
     if !is_sandbox_image_tag(tag) {
         return Err(Error::message(format!(
@@ -444,7 +451,7 @@ pub async fn remove_sandbox_image(tag: &str) -> Result<()> {
     Ok(())
 }
 
-/// Remove all local `<instance>-sandbox:*` images.
+/// Remove all local `antre-<instance>-sandbox:*` images.
 pub async fn clean_sandbox_images() -> Result<usize> {
     let images = list_sandbox_images().await?;
     let count = images.len();
@@ -556,6 +563,12 @@ pub(crate) fn is_zombie(name: &str) -> bool {
         .unwrap_or(false)
 }
 
+fn has_any_prefix(name: &str, prefixes: &[String]) -> bool {
+    prefixes
+        .iter()
+        .any(|prefix| has_container_prefix(name, prefix))
+}
+
 /// List all containers whose name starts with `container_prefix`.
 ///
 /// Queries both Apple Container and Docker backends when available,
@@ -588,11 +601,7 @@ pub async fn list_running_containers_for_prefixes(
                     .pointer("/configuration/id")
                     .and_then(|v| v.as_str())
                     .unwrap_or_default();
-                if !prefixes.iter().any(|prefix| {
-                    super::container_name::has_apple_container_prefix(name, prefix)
-                        || name.starts_with(prefix)
-                }) || !seen.insert(name.to_string())
-                {
+                if !has_any_prefix(name, prefixes) || !seen.insert(name.to_string()) {
                     continue;
                 }
                 let state = apple_container_run_state(&entry).unwrap_or(ContainerRunState::Unknown);
@@ -675,9 +684,7 @@ pub async fn list_running_containers_for_prefixes(
                     .get("Names")
                     .and_then(|v| v.as_str())
                     .unwrap_or_default();
-                if !prefixes.iter().any(|prefix| name.starts_with(prefix))
-                    || !seen.insert(name.to_string())
-                {
+                if !has_any_prefix(name, prefixes) || !seen.insert(name.to_string()) {
                     continue;
                 }
                 let state_str = json
@@ -959,13 +966,13 @@ pub async fn remove_container(name: &str) -> Result<()> {
     )))
 }
 
-/// Restart the container daemon. For Apple Container this runs
-/// `container system stop` followed by `container system start`.
-/// For Docker it runs `docker restart` on the Docker daemon socket
-/// (equivalent to `systemctl restart docker` but works cross-platform).
+/// Bring the container engine back to a clean state.
 ///
-/// This clears ghost containers and corrupted daemon state.
-pub async fn restart_container_daemon() -> Result<()> {
+/// Apple Container's service is restarted (`container system stop`, then
+/// `start`), which clears ghost containers and corrupted state: every container
+/// stops, none is deleted. Antre does not restart Docker or Podman: there, it
+/// deletes the stopped containers named after one of `prefixes`.
+pub async fn restart_container_daemon(prefixes: &[String]) -> Result<()> {
     if is_cli_available("container") {
         let stop = tokio::process::Command::new("container")
             .args(["system", "stop"])
@@ -992,20 +999,86 @@ pub async fn restart_container_daemon() -> Result<()> {
         clear_zombies();
         return Ok(());
     }
-    // Docker/Podman: best-effort prune of stopped containers.
-    for cli in OCI_COMPATIBLE_CLIS {
+    let removed = remove_stopped_containers(OCI_COMPATIBLE_CLIS, prefixes).await?;
+    info!(removed, "removed stopped containers");
+    Ok(())
+}
+
+/// Delete the stopped containers named after one of `prefixes`, on each
+/// Docker-compatible engine of `clis`, and return how many were deleted.
+///
+/// Engines' own `container prune` is not an option: it deletes the stopped
+/// containers of every program, and cannot filter on the name.
+pub(crate) async fn remove_stopped_containers(clis: &[&str], prefixes: &[String]) -> Result<usize> {
+    let mut removed = None;
+    let mut failure = Error::message("no container CLI available to remove stopped containers");
+    for cli in clis {
         if !is_cli_available(cli) {
             continue;
         }
-        let _ = tokio::process::Command::new(cli)
-            .args(["container", "prune", "-f"])
-            .output()
-            .await;
-        return Ok(());
+        match remove_stopped_containers_of(cli, prefixes).await {
+            Ok(count) => removed = Some(removed.unwrap_or(0) + count),
+            Err(error) => {
+                warn!(cli, %error, "failed to remove stopped containers");
+                failure = error;
+            },
+        }
     }
-    Err(Error::message(
-        "no container CLI available to restart daemon",
-    ))
+    removed.ok_or(failure)
+}
+
+async fn remove_stopped_containers_of(cli: &str, prefixes: &[String]) -> Result<usize> {
+    let list = tokio::process::Command::new(cli)
+        .args(["ps", "-a", "--format", "{{.ID}}\t{{.Names}}\t{{.State}}"])
+        .output()
+        .await?;
+    if !list.status.success() {
+        return Err(Error::message(format!(
+            "{cli} ps failed: {}",
+            String::from_utf8_lossy(&list.stderr).trim()
+        )));
+    }
+    let stdout = String::from_utf8_lossy(&list.stdout);
+    let ids: Vec<&str> = stdout
+        .lines()
+        .filter_map(|line| {
+            let mut columns = line.splitn(3, '\t');
+            let (id, name, state) = (columns.next()?, columns.next()?, columns.next()?);
+            (has_any_prefix(name, prefixes) && is_stopped_oci_state(state)).then_some(id)
+        })
+        .collect();
+    if ids.is_empty() {
+        return Ok(0);
+    }
+
+    // By ID and without `-f`: a container started or recreated under the same
+    // name since the listing is kept.
+    let remove = tokio::process::Command::new(cli)
+        .arg("rm")
+        .args(&ids)
+        .output()
+        .await?;
+    if !remove.status.success() {
+        warn!(
+            cli,
+            stderr = %String::from_utf8_lossy(&remove.stderr).trim(),
+            "some stopped containers were not removed"
+        );
+    }
+    let removed = String::from_utf8_lossy(&remove.stdout);
+    Ok(removed
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .count())
+}
+
+/// Docker prints `exited`; Podman, depending on its version, `exited` or
+/// `Exited (0) 2 hours ago`. A paused container is not stopped.
+fn is_stopped_oci_state(state: &str) -> bool {
+    let state = state.split_whitespace().next().unwrap_or_default();
+    ["created", "configured", "exited", "stopped", "dead"]
+        .iter()
+        .any(|stopped| state.eq_ignore_ascii_case(stopped))
 }
 
 pub(crate) fn apple_container_run_state_from_inspect(stdout: &str) -> Option<ContainerRunState> {

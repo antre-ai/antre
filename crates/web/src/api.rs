@@ -1362,8 +1362,12 @@ pub async fn api_disk_usage_handler() -> impl IntoResponse {
     }
 }
 
-pub async fn api_restart_daemon_handler() -> impl IntoResponse {
-    match antre_tools::sandbox::restart_container_daemon().await {
+pub async fn api_restart_daemon_handler(State(state): State<AppState>) -> impl IntoResponse {
+    let prefixes = managed_container_prefixes(
+        &state.gateway.config(),
+        state.gateway.sandbox_router.as_deref(),
+    );
+    match antre_tools::sandbox::restart_container_daemon(&prefixes).await {
         Ok(()) => Json(serde_json::json!({ "ok": true })).into_response(),
         Err(e) => api_error_response(
             StatusCode::INTERNAL_SERVER_ERROR,

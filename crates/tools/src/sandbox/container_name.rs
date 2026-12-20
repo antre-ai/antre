@@ -16,10 +16,16 @@ pub(crate) fn apple_container_prefix(prefix: &str) -> String {
     )
 }
 
-pub fn has_apple_container_prefix(name: &str, prefix: &str) -> bool {
-    let prefix = apple_container_prefix(prefix);
-    name.strip_prefix(&prefix)
-        .is_some_and(|remainder| remainder.starts_with('-'))
+/// Whether `name` is `<prefix>-<key>`, as every backend names its containers.
+/// Apple Container may shorten the prefix.
+#[must_use]
+pub fn has_container_prefix(name: &str, prefix: &str) -> bool {
+    [prefix, &apple_container_prefix(prefix)]
+        .into_iter()
+        .any(|prefix| {
+            name.strip_prefix(prefix)
+                .is_some_and(|remainder| remainder.starts_with('-'))
+        })
 }
 
 pub fn apple_container_name(prefix: &str, key: &str, generation: u32) -> String {
@@ -113,7 +119,7 @@ mod tests {
         assert_eq!(first, repeated);
         assert_ne!(first, second);
         assert!(first.len() <= APPLE_CONTAINER_ID_MAX_LEN);
-        assert!(has_apple_container_prefix(&first, &"prefix".repeat(20)));
+        assert!(has_container_prefix(&first, &"prefix".repeat(20)));
     }
 
     #[test]
@@ -122,6 +128,19 @@ mod tests {
         let second = apple_container_name("antre?sandbox", "session?abc", 0);
         assert_ne!(first, second);
         assert!(first.len() <= APPLE_CONTAINER_ID_MAX_LEN);
-        assert!(has_apple_container_prefix(&first, "antre/sandbox"));
+        assert!(has_container_prefix(&first, "antre/sandbox"));
+    }
+
+    #[test]
+    fn prefix_is_followed_by_a_separator() {
+        let prefix = "antre-main-sandbox";
+        assert!(has_container_prefix(
+            "antre-main-sandbox-session-abc",
+            prefix
+        ));
+        assert!(!has_container_prefix("antre-main-sandbox", prefix));
+        assert!(!has_container_prefix("antre-main-sandboxes-db", prefix));
+        assert!(!has_container_prefix("my-antre-main-sandbox-db", prefix));
+        assert!(!has_container_prefix("postgres", ""));
     }
 }

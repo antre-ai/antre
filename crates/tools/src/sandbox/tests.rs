@@ -286,6 +286,8 @@ mod platform;
 mod probe;
 mod recovery;
 mod restricted_host;
+#[cfg(unix)]
+mod stopped_containers;
 #[cfg(feature = "wasm")]
 mod wasm;
 mod windows;
