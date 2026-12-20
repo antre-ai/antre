@@ -134,9 +134,9 @@ export default {
 	confirmRestartText:
 		"Tous ses conteneurs s’arrêtent, y compris les bacs à sable utilisés et les conteneurs d’autres programmes.",
 	cleanStopped: "Supprimer les conteneurs arrêtés",
-	confirmCleanStopped: "Supprimer tous les conteneurs arrêtés ?",
+	confirmCleanStopped: "Supprimer les conteneurs arrêtés d’Antre ?",
 	confirmCleanStoppedText:
-		"Cela vaut pour toute la machine : les conteneurs arrêtés des autres programmes sont supprimés aussi, avec les fichiers écrits dedans.",
+		"Les fichiers écrits hors des dossiers qu’ils partagent avec cette machine sont perdus. Un nouveau conteneur démarre quand une session en a besoin.",
 	containersMenu: "Plus d’actions sur les conteneurs",
 	refresh: "Actualiser",
 	cleaning: "Suppression des conteneurs…",

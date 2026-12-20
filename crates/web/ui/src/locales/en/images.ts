@@ -128,9 +128,9 @@ export default {
 	confirmRestart: "Restart the container engine?",
 	confirmRestartText: "All its containers stop, including the sandboxes in use and the containers of other programs.",
 	cleanStopped: "Delete the stopped containers",
-	confirmCleanStopped: "Delete all the stopped containers?",
+	confirmCleanStopped: "Delete the stopped containers of Antre?",
 	confirmCleanStoppedText:
-		"This is for the whole machine: the stopped containers of other programs are deleted too, with the files written in them.",
+		"The files written outside the folders that they share with this machine are lost. A new container starts when a session needs one.",
 	containersMenu: "More actions on the containers",
 	refresh: "Refresh",
 	cleaning: "Deleting the containers…",

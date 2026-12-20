@@ -347,7 +347,8 @@ export async function restartDaemon(): Promise<void> {
 	const error = await failureOf("/api/sandbox/daemon/restart", { method: "POST" });
 	restarting.value = false;
 	if (error) {
-		containerError.value = t("images:build.restartFailed", { error });
+		const failure = restartEffect() === "clean" ? "images:build.cleanFailed" : "images:build.restartFailed";
+		containerError.value = t(failure, { error });
 		return;
 	}
 	fetchContainers();

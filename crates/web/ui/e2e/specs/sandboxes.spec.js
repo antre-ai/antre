@@ -726,7 +726,9 @@ test.describe("Sandboxes page – Deletions are asked first", () => {
 
 		// Docker has nothing to restart: the server only deletes what is stopped.
 		await choose(page, "More actions on the containers", "Delete the stopped containers");
-		await expect(question).toContainText("the stopped containers of other programs are deleted too");
+		await expect(question).toHaveAccessibleName("Delete the stopped containers of Antre?");
+		await expect(question).toContainText("outside the folders that they share with this machine are lost");
+		await expect(question).not.toContainText("other programs");
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(question).toHaveCount(0);
 		expect(asked).toEqual([]);
@@ -739,6 +741,24 @@ test.describe("Sandboxes page – Deletions are asked first", () => {
 		await expect(question).toContainText("The images that you built are lost.");
 		await question.getByRole("button", { name: "Delete all the images", exact: true }).click();
 		await expect.poll(() => asked.at(-1)).toBe("DELETE /api/images/cached");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("with Docker, a failure is about the stopped containers and not about a restart", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openContainers(page);
+		await page.route("**/api/sandbox/daemon/restart", (route) =>
+			route.fulfill({ status: 500, json: { error: "the engine does not answer" } }),
+		);
+		await openSandboxContainersTab(page);
+		await choose(page, "More actions on the containers", "Delete the stopped containers");
+		await page
+			.getByRole("alertdialog")
+			.getByRole("button", { name: "Delete the stopped containers", exact: true })
+			.click();
+		await expect(
+			page.getByText("Could not delete the containers: the engine does not answer", { exact: true }),
+		).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

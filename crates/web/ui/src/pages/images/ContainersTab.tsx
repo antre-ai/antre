@@ -265,7 +265,9 @@ function Containers(): VNode {
 				</>
 			}
 		>
-			{restarting.value ? <Loading label={t("images:restarting")} /> : null}
+			{restarting.value ? (
+				<Loading label={t(restartEffect() === "clean" ? "images:cleaning" : "images:restarting")} />
+			) : null}
 			{cleaningAll.value ? <Loading label={t("images:cleaning")} /> : null}
 			{containerError.value ? <Notice tone="error">{containerError.value}</Notice> : null}
 			{list.length > 0 ? (
