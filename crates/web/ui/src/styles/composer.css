@@ -120,6 +120,9 @@
     .chat-column { overflow: hidden auto; }
     .chat-column > #messages { min-height: 2.5rem; padding-block: var(--space-2); }
     .chat-column:has(> .chat-requests:not(:empty)) > #messages { padding-block: 0; }
+  }
+
+  @media (max-height: 559px), (max-width: 767px) and (max-height: 699px) {
     .chat-column:has(> .chat-requests:not(:empty)) .run-banner--attached { display: none; }
   }
 

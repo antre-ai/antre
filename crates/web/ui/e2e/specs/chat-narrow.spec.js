@@ -276,9 +276,7 @@ for (const [width, height] of [
 				const errors = watchPageErrors(page);
 				await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 				const refused = { __error: { code: "INTERNAL", message: "le disque est plein" } };
-				// The smallest phone has no room for a goal too.
-				const work = height === 568 ? { "goal.get": { goal: null } } : {};
-				const rpc = await mockRpcs(page, { ...ANSWERS, ...work, [name.split(" ")[0]]: refused });
+				const rpc = await mockRpcs(page, { ...ANSWERS, [name.split(" ")[0]]: refused });
 				await navigateAndWait(page, "/chats/main");
 				await waitForWsConnected(page);
 				await waitForChatSessionReady(page);
