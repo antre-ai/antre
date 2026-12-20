@@ -612,6 +612,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 
 /* Toasts. A page that keeps something at the bottom, like the composer, sets --toast-inset. */
 .an-toasts { position: fixed; right: var(--space-4); bottom: calc(var(--space-4) + var(--toast-inset, 0px) + env(safe-area-inset-bottom, 0px)); z-index: var(--layer-toast); display: flex; flex-direction: column; gap: var(--space-2); width: min(360px, 100vw - 2 * var(--space-4)); pointer-events: none; }
+/* On a phone a dialog and a menu come from the bottom: the toasts would lie over their words and their buttons. */
+@media (max-width: 767px) { body:has(.an-scrim, .an-sheet) .an-toasts { inset-block: calc(var(--space-4) + env(safe-area-inset-top, 0px)) auto; } }
 .an-toasts > * { width: 100%; pointer-events: auto; animation: an-rise var(--dur-base) var(--ease-out); }
 .an-toast { display: flex; align-items: flex-start; gap: var(--space-3); width: 360px; max-width: 100%; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--corner-l); background: var(--overlay); box-shadow: var(--elev-2); color: var(--ink); font-size: 13px; line-height: 18px; }
 .an-toast > .an-btn { margin-block: calc((18px - var(--control-s)) / 2); }

@@ -255,4 +255,29 @@ test.describe("toasts on a phone", () => {
 		await expect.poll(gap).toBeGreaterThanOrEqual(0);
 		expect(pageErrors).toEqual([]);
 	});
+
+	test("a toast stays clear of a question and of a menu, which come from the bottom", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openWebhooks(page);
+		await showToast(page, "Change applied", "success", { durationMs: 60_000 });
+		const shown = toast(page, "Change applied");
+		const below = async () => (await shown.boundingBox()).y;
+		await expect.poll(below).toBeGreaterThan(600);
+		const isClearOf = async (sheet) => {
+			await expect(sheet).toBeVisible();
+			const [top, message] = [await sheet.boundingBox(), await shown.boundingBox()];
+			expect(message.y).toBeGreaterThan(0);
+			expect(message.y + message.height).toBeLessThanOrEqual(top.y);
+		};
+
+		await page.getByRole("button", { name: "Actions for Deploys", exact: true }).click();
+		await isClearOf(page.getByRole("menu"));
+		await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+		const question = page.getByRole("alertdialog");
+		await isClearOf(question);
+		await question.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(question).toHaveCount(0);
+		await expect.poll(below).toBeGreaterThan(600);
+		expect(pageErrors).toEqual([]);
+	});
 });

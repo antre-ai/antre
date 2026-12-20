@@ -243,7 +243,8 @@ showToast(t("keys.deleted"), "success", { action: { label: t("keys.undo"), onCli
   of your own: it runs when the toast is gone and its action was not used. Such a
   toast is never pushed out by the next ones.
 - A page that keeps something at the bottom of the window sets `--toast-inset` on
-  the root element, as the chat does for its composer.
+  the root element, as the chat does for its composer. On a phone, the toasts are
+  at the top of the window while a dialog or a menu is open at the bottom.
 
 ### Loading, empty, failed
 
