@@ -3,13 +3,11 @@
 use std::collections::HashSet;
 
 use {
-    serde::{Deserialize, Serialize},
-    serde_json::Value,
-};
-
-use {
+    crate::reasoning::Reasoning,
     antre_agents::model::{ProviderIdentity, Usage},
     antre_config::{AgentMemoryWriteMode, MemoryStyle, PromptMemoryMode},
+    serde::{Deserialize, Serialize},
+    serde_json::Value,
 };
 
 /// Placeholder to match the old `BroadcastOpts` pattern. All fields are ignored;
@@ -176,7 +174,7 @@ pub(crate) struct AssistantTurnOutput {
     pub request_cache_read_tokens: u32,
     pub request_cache_write_tokens: u32,
     pub audio_path: Option<String>,
-    pub reasoning: Option<String>,
+    pub reasoning: Option<Reasoning>,
     pub llm_api_response: Option<Value>,
     /// Prepared after abortable channel delivery and emitted by the run owner
     /// only after the assistant message has been persisted.
@@ -237,7 +235,7 @@ pub(crate) fn build_assistant_turn_output(
     usage: UsageSnapshot,
     duration_ms: u64,
     audio_path: Option<String>,
-    reasoning: Option<String>,
+    reasoning: Option<Reasoning>,
     llm_api_response: Option<Value>,
 ) -> AssistantTurnOutput {
     let total = usage.total_fields();
@@ -346,6 +344,7 @@ mod tests {
             build_assistant_turn_output, build_chat_final_broadcast, compress_summary_in_history,
             session_token_usage_from_messages,
         },
+        crate::reasoning::Reasoning,
         antre_agents::model::{ProviderIdentity, Usage},
     };
 
@@ -551,7 +550,10 @@ mod tests {
             ),
             250,
             None,
-            Some("thinking".to_string()),
+            Some(Reasoning {
+                text: "thinking".to_string(),
+                ms: 4_000,
+            }),
             None,
         );
 

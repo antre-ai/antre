@@ -56,6 +56,7 @@ use crate::{
         append_preset_system_prompt_suffix, apply_runtime_tool_filters, build_policy_context,
         build_tool_context, prompt_build_limits_from_config, stamp_run_id,
     },
+    reasoning::{LiveReasoning, Reasoning},
     runtime::ChatRuntime,
     service::{
         ActiveAssistantDraft, EventForwarder, build_tool_call_assistant_message,
@@ -393,8 +394,8 @@ pub(crate) async fn run_with_tools(
         let mut tool_metadata_map: HashMap<String, serde_json::Map<String, Value>> = HashMap::new();
         let mut delivery_tasks = JoinSet::new();
         // Track reasoning text that should be persisted with the first tool call after thinking.
-        let mut tool_reasoning_map: HashMap<String, String> = HashMap::new();
-        let mut latest_reasoning = String::new();
+        let mut tool_reasoning_map: HashMap<String, Reasoning> = HashMap::new();
+        let mut latest_reasoning = LiveReasoning::default();
         while let Some(event) = event_rx.recv().await {
             let state = Arc::clone(&state_for_events);
             let run_id = run_id_for_events.clone();
@@ -407,12 +408,20 @@ pub(crate) async fn run_with_tools(
                 dispatcher.lock().await.send_task_update(update).await;
             }
             let payload = match event {
-                RunnerEvent::Thinking => serde_json::json!({
-                    "runId": run_id,
-                    "sessionKey": sk,
-                    "state": "thinking",
-                    "seq": seq,
-                }),
+                RunnerEvent::Thinking => {
+                    latest_reasoning.ask();
+                    if let Some(ref map) = active_partial_for_events
+                        && let Some(draft) = map.write().await.get_mut(&sk)
+                    {
+                        draft.ask_model();
+                    }
+                    serde_json::json!({
+                        "runId": run_id,
+                        "sessionKey": sk,
+                        "state": "thinking",
+                        "seq": seq,
+                    })
+                },
                 RunnerEvent::ThinkingDone => serde_json::json!({
                     "runId": run_id,
                     "sessionKey": sk,
@@ -445,9 +454,9 @@ pub(crate) async fn run_with_tools(
                     }
 
                     // Attach reasoning to the first tool call after thinking.
-                    if !latest_reasoning.is_empty() {
-                        tool_reasoning_map
-                            .insert(id.clone(), std::mem::take(&mut latest_reasoning));
+                    latest_reasoning.end();
+                    if let Some(reasoning) = latest_reasoning.take() {
+                        tool_reasoning_map.insert(id.clone(), reasoning);
                     }
 
                     // Send tool status to channels (Telegram, etc.)
@@ -790,7 +799,10 @@ pub(crate) async fn run_with_tools(
                         } else {
                             None
                         };
-                        let tracked_reasoning = tool_reasoning_map.remove(&id);
+                        let (tracked_reasoning, tracked_reasoning_ms) = tool_reasoning_map
+                            .remove(&id)
+                            .map(|reasoning| (reasoning.text, reasoning.ms))
+                            .unzip();
                         let tracked_metadata = tool_metadata_map.remove(&id);
                         let assistant_tool_call_msg = build_tool_call_assistant_message(
                             id.clone(),
@@ -808,6 +820,7 @@ pub(crate) async fn run_with_tools(
                             result: persisted_result,
                             error,
                             reasoning: tracked_reasoning,
+                            reasoning_ms: tracked_reasoning_ms,
                             created_at: Some(now_ms()),
                             run_id: Some(run_id.clone()),
                         };
@@ -829,7 +842,7 @@ pub(crate) async fn run_with_tools(
                     payload
                 },
                 RunnerEvent::ThinkingText(text) => {
-                    latest_reasoning = text.clone();
+                    latest_reasoning.set(&text);
                     if buffer_text {
                         continue;
                     }
@@ -850,6 +863,7 @@ pub(crate) async fn run_with_tools(
                     })
                 },
                 RunnerEvent::TextDelta(text) => {
+                    latest_reasoning.end();
                     if buffer_text {
                         continue;
                     }
@@ -1005,7 +1019,7 @@ pub(crate) async fn run_with_tools(
         if !join_channel_delivery_tasks(&mut delivery_tasks).await {
             crate::channel_acks::note_delivery_failed(&state_for_events, &run_id_for_events).await;
         }
-        latest_reasoning
+        latest_reasoning.current()
     });
     let event_forwarder = EventForwarder::new(event_forwarder_task, session_key.to_string());
     active_event_forwarders
@@ -1154,12 +1168,8 @@ pub(crate) async fn run_with_tools(
     // Ensure all runner events (including deltas) are broadcast in order before
     // emitting terminal final/error frames.
     drop(on_event);
-    let reasoning_text =
+    let reasoning =
         LiveChatService::wait_for_event_forwarder(active_event_forwarders, run_id).await;
-    let reasoning = {
-        let trimmed = reasoning_text.trim();
-        (!trimmed.is_empty()).then(|| trimmed.to_string())
-    };
     match result {
         Ok(result) => {
             let iterations = result.iterations;
@@ -1283,7 +1293,7 @@ pub(crate) async fn run_with_tools(
                 Some(tool_calls_made),
                 audio_path.clone(),
                 audio_warning,
-                reasoning.clone(),
+                reasoning.as_ref().map(|reasoning| reasoning.text.clone()),
                 client_seq,
             );
             #[allow(clippy::unwrap_used)] // serializing known-valid struct

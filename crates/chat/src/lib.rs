@@ -25,6 +25,7 @@ pub mod params;
 pub mod plan_limits;
 mod prompt;
 pub mod quota_wait;
+mod reasoning;
 mod run_with_tools;
 mod service;
 mod session_compaction;

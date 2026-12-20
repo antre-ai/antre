@@ -105,6 +105,16 @@ pub enum PersistedMessage {
         /// Optional provider reasoning/planning text (not final answer text).
         #[serde(skip_serializing_if = "Option::is_none")]
         reasoning: Option<String>,
+        /// How long the model thought before it wrote.
+        #[serde(
+            rename = "reasoningMs",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        reasoning_ms: Option<u64>,
+        /// The user stopped the reply before its end.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        interrupted: bool,
         /// Raw provider API payload captured during streaming for debugging.
         #[serde(rename = "llmApiResponse", skip_serializing_if = "Option::is_none")]
         llm_api_response: Option<serde_json::Value>,
@@ -142,6 +152,13 @@ pub enum PersistedMessage {
         /// Provider reasoning/thinking text that preceded this tool call.
         #[serde(skip_serializing_if = "Option::is_none")]
         reasoning: Option<String>,
+        /// How long the model thought before this tool call.
+        #[serde(
+            rename = "reasoningMs",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        reasoning_ms: Option<u64>,
         #[serde(skip_serializing_if = "Option::is_none")]
         created_at: Option<u64>,
         /// Agent run ID linking this result to its parent run.
@@ -316,6 +333,8 @@ impl PersistedMessage {
             request_cache_write_tokens: None,
             tool_calls: None,
             reasoning: None,
+            reasoning_ms: None,
+            interrupted: false,
             llm_api_response: None,
             audio,
             seq: None,
@@ -371,6 +390,7 @@ impl PersistedMessage {
             result,
             error,
             reasoning: None,
+            reasoning_ms: None,
             created_at: Some(now_ms()),
             run_id: None,
         }
@@ -396,6 +416,7 @@ impl PersistedMessage {
             result,
             error,
             reasoning,
+            reasoning_ms: None,
             created_at: Some(now_ms()),
             run_id: None,
         }
@@ -419,6 +440,7 @@ impl PersistedMessage {
             result,
             error,
             reasoning: None,
+            reasoning_ms: None,
             created_at: Some(now_ms()),
             run_id: Some(run_id.into()),
         }
@@ -584,6 +606,8 @@ mod tests {
             request_cache_write_tokens: Some(4),
             tool_calls: None,
             reasoning: None,
+            reasoning_ms: None,
+            interrupted: false,
             llm_api_response: None,
             audio: None,
             seq: None,
@@ -871,6 +895,8 @@ mod tests {
             request_cache_write_tokens: Some(0),
             tool_calls: None,
             reasoning: None,
+            reasoning_ms: None,
+            interrupted: false,
             llm_api_response: None,
             audio: None,
             seq: None,
@@ -909,6 +935,7 @@ mod tests {
             result: Some(serde_json::json!({"stdout": "file.txt", "exit_code": 0})),
             error: None,
             reasoning: None,
+            reasoning_ms: None,
             created_at: Some(12345),
             run_id: None,
         };
@@ -932,6 +959,7 @@ mod tests {
             result: None,
             error: Some("command not found".to_string()),
             reasoning: None,
+            reasoning_ms: None,
             created_at: Some(12345),
             run_id: None,
         };

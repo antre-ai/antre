@@ -38,6 +38,7 @@ use crate::{
     disabled_models::DisabledModelsStore,
     message::apply_voice_reply_suffix,
     prompt::{append_preset_system_prompt_suffix, prompt_build_limits_from_config},
+    reasoning::LiveReasoning,
     runtime::ChatRuntime,
     service::ActiveAssistantDraft,
     types::*,
@@ -286,6 +287,7 @@ pub(crate) async fn run_streaming(
         let mut answered_by = ProviderIdentity::of(&*provider);
         let mut accumulated = String::new();
         let mut accumulated_reasoning = String::new();
+        let mut live_reasoning = LiveReasoning::default();
         let mut raw_llm_responses: Vec<Value> = Vec::new();
 
         while let Some(event) = stream.next().await {
@@ -299,6 +301,7 @@ pub(crate) async fn run_streaming(
             };
             match event {
                 StreamEvent::Delta(delta) => {
+                    live_reasoning.end();
                     accumulated.push_str(&delta);
                     if buffer_text {
                         continue;
@@ -326,6 +329,7 @@ pub(crate) async fn run_streaming(
                 },
                 StreamEvent::ReasoningDelta(delta) => {
                     accumulated_reasoning.push_str(&delta);
+                    live_reasoning.set(&accumulated_reasoning);
                     if buffer_text {
                         continue;
                     }
@@ -402,10 +406,7 @@ pub(crate) async fn run_streaming(
                     }
 
                     let is_silent = accumulated.trim().is_empty();
-                    let reasoning = {
-                        let trimmed = accumulated_reasoning.trim();
-                        (!trimmed.is_empty()).then(|| trimmed.to_string())
-                    };
+                    let reasoning = live_reasoning.current();
                     info!(
                         run_id,
                         input_tokens = usage.input_tokens,
@@ -521,7 +522,7 @@ pub(crate) async fn run_streaming(
                         None,
                         audio_path.clone(),
                         audio_warning,
-                        reasoning.clone(),
+                        reasoning.as_ref().map(|reasoning| reasoning.text.clone()),
                         client_seq,
                     );
                     #[allow(clippy::unwrap_used)] // serializing known-valid struct

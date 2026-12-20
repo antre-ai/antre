@@ -45,6 +45,8 @@ fn assistant_message(text: &str) -> PersistedMessage {
         request_cache_write_tokens: None,
         tool_calls: None,
         reasoning: None,
+        reasoning_ms: None,
+        interrupted: false,
         llm_api_response: None,
         audio: None,
         seq: None,

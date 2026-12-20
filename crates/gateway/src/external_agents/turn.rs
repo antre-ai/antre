@@ -82,6 +82,7 @@ impl<'a> TurnRecorder<'a> {
             result: result.clone(),
             error: (!success).then(|| failure_text(result.as_ref())),
             reasoning: None,
+            reasoning_ms: None,
             created_at: Some(now_ms()),
             run_id: Some(self.run_id.to_string()),
         };

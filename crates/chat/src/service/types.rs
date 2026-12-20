@@ -40,6 +40,7 @@ use {
 use crate::{
     disabled_models::DisabledModelsStore,
     error,
+    reasoning::{LiveReasoning, Reasoning},
     runtime::ChatRuntime,
     session_compaction::{Compactor, DraftSlots},
     types::*,
@@ -136,12 +137,12 @@ pub(in crate::service) async fn commit_successful_turn<P, B>(
 
 #[derive(Clone)]
 pub(crate) struct EventForwarder {
-    completion: Shared<BoxFuture<'static, String>>,
+    completion: Shared<BoxFuture<'static, Option<Reasoning>>>,
     abort_handle: AbortHandle,
 }
 
 impl EventForwarder {
-    pub(crate) fn new(task: JoinHandle<String>, session_key: String) -> Self {
+    pub(crate) fn new(task: JoinHandle<Option<Reasoning>>, session_key: String) -> Self {
         let abort_handle = task.abort_handle();
         let completion = async move {
             match task.await {
@@ -152,7 +153,7 @@ impl EventForwarder {
                         error = %error,
                         "runner event forwarder task failed"
                     );
-                    String::new()
+                    None
                 },
             }
         }
@@ -164,7 +165,7 @@ impl EventForwarder {
         }
     }
 
-    async fn wait(&self) -> String {
+    async fn wait(&self) -> Option<Reasoning> {
         self.completion.clone().await
     }
 
@@ -186,7 +187,7 @@ pub struct ActiveToolCall {
 #[derive(Debug, Clone)]
 pub(crate) struct ActiveAssistantDraft {
     content: String,
-    reasoning: String,
+    reasoning: LiveReasoning,
     model: String,
     provider: String,
     account: Option<AccountRef>,
@@ -198,7 +199,7 @@ impl ActiveAssistantDraft {
     pub(crate) fn new(run_id: &str, model: &str, provider: &str, seq: Option<u64>) -> Self {
         Self {
             content: String::new(),
-            reasoning: String::new(),
+            reasoning: LiveReasoning::default(),
             model: model.to_string(),
             provider: provider.to_string(),
             account: None,
@@ -214,13 +215,17 @@ impl ActiveAssistantDraft {
 
     pub(crate) fn append_text(&mut self, delta: &str) {
         if !delta.is_empty() {
+            self.reasoning.end();
             self.content.push_str(delta);
         }
     }
 
+    pub(crate) fn ask_model(&mut self) {
+        self.reasoning.ask();
+    }
+
     pub(crate) fn set_reasoning(&mut self, reasoning: &str) {
-        self.reasoning.clear();
-        self.reasoning.push_str(reasoning);
+        self.reasoning.set(reasoning);
     }
 
     pub(crate) fn content(&self) -> &str {
@@ -228,11 +233,15 @@ impl ActiveAssistantDraft {
     }
 
     pub(crate) fn has_visible_content(&self) -> bool {
-        !self.content.trim().is_empty() || !self.reasoning.trim().is_empty()
+        !self.content.trim().is_empty() || self.reasoning.current().is_some()
     }
 
     pub(crate) fn to_persisted_message(&self) -> PersistedMessage {
-        let reasoning = self.reasoning.trim();
+        let (reasoning, reasoning_ms) = self
+            .reasoning
+            .current()
+            .map(|reasoning| (reasoning.text, reasoning.ms))
+            .unzip();
         let (account_id, account_label) = crate::account::account_fields(self.account.clone());
         PersistedMessage::Assistant {
             content: self.content.clone(),
@@ -251,7 +260,9 @@ impl ActiveAssistantDraft {
             request_cache_read_tokens: None,
             request_cache_write_tokens: None,
             tool_calls: None,
-            reasoning: (!reasoning.is_empty()).then(|| reasoning.to_string()),
+            reasoning,
+            reasoning_ms,
+            interrupted: true,
             llm_api_response: None,
             audio: None,
             seq: self.seq,
@@ -310,6 +321,8 @@ pub(crate) fn build_tool_call_assistant_message(
             metadata,
         )]),
         reasoning: None,
+        reasoning_ms: None,
+        interrupted: false,
         llm_api_response: None,
         audio: None,
         seq,
@@ -333,6 +346,10 @@ pub(crate) fn build_persisted_assistant_message(
         None => (model, provider, None),
     };
     let (account_id, account_label) = crate::account::account_fields(account);
+    let (reasoning, reasoning_ms) = assistant_output
+        .reasoning
+        .map(|reasoning| (reasoning.text, reasoning.ms))
+        .unzip();
     PersistedMessage::Assistant {
         content: assistant_output.text,
         created_at: Some(now_ms()),
@@ -350,7 +367,9 @@ pub(crate) fn build_persisted_assistant_message(
         request_cache_read_tokens: Some(assistant_output.request_cache_read_tokens),
         request_cache_write_tokens: Some(assistant_output.request_cache_write_tokens),
         tool_calls: None,
-        reasoning: assistant_output.reasoning,
+        reasoning,
+        reasoning_ms,
+        interrupted: false,
         llm_api_response: assistant_output.llm_api_response,
         audio: assistant_output.audio_path,
         seq,
@@ -716,13 +735,9 @@ impl LiveChatService {
     pub(crate) async fn wait_for_event_forwarder(
         active_event_forwarders: &Arc<RwLock<HashMap<String, EventForwarder>>>,
         run_id: &str,
-    ) -> String {
+    ) -> Option<Reasoning> {
         let completion = active_event_forwarders.read().await.get(run_id).cloned();
-        let Some(completion) = completion else {
-            return String::new();
-        };
-
-        let reasoning = completion.wait().await;
+        let reasoning = completion?.wait().await;
         active_event_forwarders.write().await.remove(run_id);
         reasoning
     }
@@ -982,7 +997,7 @@ mod tests {
             build_persisted_assistant_message, build_tool_call_assistant_message,
             commit_successful_turn, merge_context_sections,
         },
-        crate::types::AssistantTurnOutput,
+        crate::{reasoning::Reasoning, types::AssistantTurnOutput},
         antre_agents::model::{AccountRef, ProviderIdentity},
         antre_sessions::PersistedMessage,
         std::{
@@ -993,6 +1008,13 @@ mod tests {
         },
         tokio::sync::{RwLock, Semaphore},
     };
+
+    fn thought(text: &str) -> Reasoning {
+        Reasoning {
+            text: text.to_string(),
+            ms: 4_000,
+        }
+    }
 
     #[test]
     fn active_assistant_draft_exposes_streamed_content() {
@@ -1019,8 +1041,14 @@ mod tests {
                 request_cache_write_tokens,
                 seq,
                 run_id,
+                interrupted,
+                reasoning,
+                reasoning_ms,
                 ..
             } => {
+                assert!(interrupted);
+                assert_eq!(reasoning.as_deref(), Some("thinking"));
+                assert!(reasoning_ms.is_some());
                 assert_eq!(cache_read_tokens, None);
                 assert_eq!(cache_write_tokens, None);
                 assert_eq!(request_cache_read_tokens, None);
@@ -1232,7 +1260,7 @@ mod tests {
         let (release, released) = tokio::sync::oneshot::channel();
         let task = tokio::spawn(async move {
             let _ = released.await;
-            "reasoning".to_string()
+            Some(thought("reasoning"))
         });
         let completion = EventForwarder::new(task, "session-1".to_string());
         let forwarders = Arc::new(RwLock::new(HashMap::from([(
@@ -1251,8 +1279,8 @@ mod tests {
 
         release.send(()).unwrap();
         let (first_result, second_result) = tokio::join!(&mut first, &mut second);
-        assert_eq!(first_result, "reasoning");
-        assert_eq!(second_result, "reasoning");
+        assert_eq!(first_result, Some(thought("reasoning")));
+        assert_eq!(second_result, Some(thought("reasoning")));
         assert!(forwarders.read().await.is_empty());
     }
 
@@ -1272,7 +1300,7 @@ mod tests {
         let task = tokio::spawn(async move {
             let _notice = DropNotice(Some(dropped_tx));
             let _ = started_tx.send(());
-            std::future::pending::<String>().await
+            std::future::pending::<Option<Reasoning>>().await
         });
         let forwarders = Arc::new(RwLock::new(HashMap::from([(
             "run-1".to_string(),
@@ -1397,7 +1425,7 @@ mod tests {
                 request_cache_read_tokens: 850,
                 request_cache_write_tokens: 2,
                 audio_path: None,
-                reasoning: Some("thinking".to_string()),
+                reasoning: Some(thought("thinking")),
                 llm_api_response: None,
                 final_broadcast: None,
             },
@@ -1417,8 +1445,12 @@ mod tests {
                 provider,
                 account_id,
                 account_label,
+                reasoning_ms,
+                interrupted,
                 ..
             } => {
+                assert_eq!(reasoning_ms, Some(4_000));
+                assert!(!interrupted);
                 assert_eq!(model.as_deref(), Some("kimi-code::kimi-k3"));
                 assert_eq!(provider.as_deref(), Some("kimi-code"));
                 assert_eq!(account_id.as_deref(), Some("acc_work"));

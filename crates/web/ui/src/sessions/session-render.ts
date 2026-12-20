@@ -73,6 +73,7 @@ interface ToolResultMsg extends HistoryMessage {
 	};
 	error?: string;
 	reasoning?: string;
+	reasoningMs?: number;
 }
 
 interface AssistantMsg extends HistoryMessage {
@@ -85,6 +86,8 @@ interface AssistantMsg extends HistoryMessage {
 	cacheWriteTokens?: number;
 	durationMs?: number;
 	reasoning?: string;
+	reasoningMs?: number;
+	interrupted?: boolean;
 	audio?: string;
 	tts_provider?: string;
 	run_id?: string;
@@ -238,6 +241,8 @@ function assistantItemFromHistory(msg: AssistantMsg, sessionKey: string, positio
 		id: historyItemId("assistant", msg, position),
 		text: msg.content || "",
 		reasoning: msg.reasoning || "",
+		reasoningMs: msg.reasoningMs,
+		interrupted: msg.interrupted,
 		streaming: false,
 		final: true,
 		usage: usageFromPayload(msg),
@@ -262,6 +267,7 @@ function toolItemFromHistory(msg: ToolResultMsg, position: number): ToolItem {
 		result: msg.result,
 		error: msg.success ? undefined : msg.error,
 		reasoning: msg.reasoning,
+		reasoningMs: msg.reasoningMs,
 		historyIndex: historyIndexFromMessage(msg) ?? undefined,
 	};
 }
