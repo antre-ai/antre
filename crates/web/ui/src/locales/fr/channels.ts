@@ -14,12 +14,10 @@ export default {
 		removeConfirm: "Supprimer le canal « {{name}} » ?",
 		removeText:
 			"Le bot ne répond plus sur {{service}}. Ses identifiants, ses réglages et la liste des personnes autorisées sont supprimés de la base de données d’Antre. Les conversations passées restent.",
-		removeSettings:
-			"Le bot ne répond plus sur {{service}}. Ses réglages et la liste des personnes autorisées sont supprimés de la base de données d’Antre. Les conversations passées restent.",
-		keptWhatsApp:
-			"Les clés d’appairage restent sur cette machine, et votre téléphone affiche toujours Antre : déconnectez-le dans WhatsApp, sous Réglages › Appareils connectés.",
-		keptMatrix:
-			"La session Matrix et ses clés de chiffrement restent sur cette machine. Pour y mettre fin, déconnectez cet appareil depuis une autre application Matrix.",
+		lostWhatsApp:
+			"Antre est retiré des appareils connectés de votre téléphone et ses clés d’appairage sont supprimées : pour le réutiliser, il faudra scanner un nouveau code.",
+		lostMatrix:
+			"Les clés de chiffrement de la session Matrix sont supprimées : les messages que seul Antre pouvait déchiffrer ne seront plus lisibles.",
 		removeFromFile:
 			"Si le canal est aussi déclaré dans <code>antre.toml</code>, supprimez-le aussi de ce fichier, sinon il reviendra au redémarrage d’Antre.",
 		removeButton: "Supprimer le canal",
@@ -27,6 +25,20 @@ export default {
 		removeFailed: "Impossible de supprimer « {{name}} » : {{reason}}",
 		statusError: "Échec",
 		statusUnknown: "État inconnu",
+	},
+
+	// ── What a removal left ──────────────────────────────────
+	removal: {
+		phoneLinked:
+			"Votre téléphone affiche peut-être encore Antre : déconnectez-le dans WhatsApp, sous Réglages › Appareils connectés.",
+		sessionOpen:
+			"La session {{service}} est peut-être encore ouverte : déconnectez Antre depuis une autre application {{service}}, dans la liste de vos sessions.",
+		sessionKept:
+			"La session {{service}} reste ouverte, car son jeton d’accès vient d’une autre application. Si rien d’autre ne l’utilise, déconnectez-la depuis cette application.",
+		filesKept:
+			"Certains de ses fichiers sont encore sur la machine qui héberge Antre. Les détails disent lesquels, et pourquoi.",
+		settingsKept:
+			"Ses réglages n’ont pas pu être supprimés : le canal reviendra au redémarrage d’Antre. Supprimez-le alors de nouveau.",
 	},
 
 	// ── Senders tab ─────────────────────────────────────────
@@ -278,8 +290,7 @@ export default {
 		startPairing: "Démarrer l’appairage",
 		pairingFailed: "L’appairage a échoué",
 		startAgain: "Recommencer",
-		startAgainHint:
-			"WhatsApp a refusé le code. S’il en envoie un autre, il s’affichera ici. Sinon, recommencez avec un autre ID de compte : « {{name}} » ne pourra resservir qu’après un redémarrage d’Antre.",
+		startAgainHint: "WhatsApp a refusé le code. S’il en envoie un autre, il s’affichera ici. Sinon, recommencez.",
 		qrRefresh: "Le QR code se renouvelle automatiquement. Gardez cette fenêtre ouverte.",
 		modalStep1: "Choisissez un ID de compte ci-dessous : le nom que vous voulez",
 	},

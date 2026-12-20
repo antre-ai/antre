@@ -9,16 +9,14 @@ import { Dialog } from "../../../components/ui/Dialog";
 import { Notice } from "../../../components/ui/Notice";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
-import { reasonOf } from "../../../refusal";
 import { ChannelType } from "../../../types";
-import { showToast } from "../../../ui";
 import {
 	type Channel,
 	ConnectionModeHint,
-	channels,
 	finishDialog,
 	finishWhatsAppPairing,
 	loadChannels,
+	removeChannel,
 	showWhatsAppCode,
 	waPairingAccountId,
 	waPairingError,
@@ -30,16 +28,6 @@ import { ChannelModelField, DmPolicyField, DraftField, SenderAllowlistField } fr
 import { ConnectDialog } from "../ConnectDialog";
 import { useChannelForm } from "../channel-form";
 import { PairingCode } from "../PairingCode";
-
-/** The next free name after this one: "main", "main-2", "main-3". */
-function nextAccountId(accountId: string): string {
-	const taken = channels.value.filter((ch) => ch.type === ChannelType.WhatsApp).map((ch) => ch.account_id);
-	const stem = accountId.replace(/-\d+$/, "");
-	let number = Number(accountId.slice(stem.length + 1) || 1);
-	do number++;
-	while (taken.includes(`${stem}-${number}`));
-	return `${stem}-${number}`;
-}
 
 /** Reads the state of the account, in case an event was lost. */
 async function followPairing(accountId: string): Promise<void> {
@@ -56,24 +44,24 @@ async function followPairing(accountId: string): Promise<void> {
 }
 
 interface PairingFailureProps {
-	accountId: string;
 	reason: string;
+	starting: boolean;
 	onStartAgain: () => void;
 }
 
-function PairingFailure({ accountId, reason, onStartAgain }: PairingFailureProps): VNode {
+function PairingFailure({ reason, starting, onStartAgain }: PairingFailureProps): VNode {
 	return (
 		<Notice
 			tone="error"
 			title={t("channels:whatsapp.pairingFailed")}
 			details={reason}
 			actions={
-				<Button size="sm" icon="refresh" onClick={onStartAgain}>
+				<Button size="sm" icon="refresh" busy={starting} onClick={onStartAgain}>
 					{t("channels:whatsapp.startAgain")}
 				</Button>
 			}
 		>
-			{t("channels:whatsapp.startAgainHint", { name: accountId })}
+			{t("channels:whatsapp.startAgainHint")}
 		</Notice>
 	);
 }
@@ -81,17 +69,25 @@ function PairingFailure({ accountId, reason, onStartAgain }: PairingFailureProps
 export function AddWhatsAppModal(): VNode {
 	const form = useChannelForm(ChannelType.WhatsApp);
 	const pairingStarted = useSignal(false);
+	const startingAgain = useSignal(false);
 	const dmPolicy = useSignal("open");
 	const allowlistItems = useSignal<string[]>([]);
 	const accountDraft = useSignal("");
 	const qrPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+	const closed = useRef(false);
 
 	function stopPolling(): void {
 		if (qrPollRef.current) clearInterval(qrPollRef.current);
 		qrPollRef.current = null;
 	}
 
-	useEffect(() => stopPolling, []);
+	useEffect(
+		() => () => {
+			closed.current = true;
+			stopPolling();
+		},
+		[],
+	);
 
 	function onStartPairing(): void {
 		if (!form.check({})) return;
@@ -103,7 +99,7 @@ export function AddWhatsAppModal(): VNode {
 		void form.connect(accountId, { dm_policy: dmPolicy.value, allowlist: allowlistItems.value }).then((added) => {
 			if (!added) return;
 			// Closed in the meantime: the channel is there, and waits for its phone.
-			if (waPairingAccountId.value !== accountId) {
+			if (closed.current) {
 				loadChannels();
 				return;
 			}
@@ -126,22 +122,17 @@ export function AddWhatsAppModal(): VNode {
 		finishDialog(ChannelType.WhatsApp);
 	}
 
-	/**
-	 * The server keeps the files of an account locked after its removal, until it restarts: only another
-	 * account can ask for a code. The one that failed has no phone, so it does not stay in the list.
-	 */
-	function onStartAgain(): void {
+	/** The server gives no new code to an account that it still has. */
+	async function onStartAgain(): Promise<void> {
 		const accountId = waPairingAccountId.value;
 		if (!accountId) return;
+		startingAgain.value = true;
+		const removed = await removeChannel(ChannelType.WhatsApp, accountId);
+		startingAgain.value = false;
+		// Another dialog may be pairing the same account by now.
+		if (!removed || closed.current) return;
 		forgetPairing();
-		accountDraft.value = nextAccountId(accountId);
 		pairingStarted.value = false;
-		void sendRpc("channels.remove", { type: ChannelType.WhatsApp, account_id: accountId }).then((res) => {
-			if (!res?.ok) {
-				showToast(t("channels:card.removeFailed", { name: accountId, reason: reasonOf(res?.error) }), "error");
-			}
-			loadChannels();
-		});
 	}
 
 	if (pairingStarted.value) {
@@ -149,9 +140,9 @@ export function AddWhatsAppModal(): VNode {
 			<Dialog open onClose={onClose} title={t("channels:page.connectWhatsApp")}>
 				{waPairingError.value ? (
 					<PairingFailure
-						accountId={waPairingAccountId.value || ""}
 						reason={waPairingError.value}
-						onStartAgain={onStartAgain}
+						starting={startingAgain.value}
+						onStartAgain={() => void onStartAgain()}
 					/>
 				) : (
 					<>

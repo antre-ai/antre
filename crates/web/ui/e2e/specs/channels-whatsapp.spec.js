@@ -1,7 +1,7 @@
 const { expect, test } = require("../base-test");
 const { watchPageErrors } = require("../helpers");
 const { openChannels } = require("../channel-mocks");
-const { mockRpcs } = require("../mock-rpc");
+const { lateAnswer, mockRpcs } = require("../mock-rpc");
 
 const QR_SVG =
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><path d="M0 0h2v2H0zM3 0h1v1H3zM2 2h1v1H2zM0 3h1v1H0zM3 3h1v1H3z"/></svg>';
@@ -62,32 +62,70 @@ test.describe("WhatsApp channel settings", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("after a failure one starts again under another account ID, with the rest of the form kept", async ({
-		page,
-	}) => {
+	test("after a failure one starts again with the form as it was", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await openChannels(page);
 
 		await page.getByRole("button", { name: "Connect WhatsApp", exact: true }).click();
 		const modal = page.getByRole("dialog", { name: "Connect WhatsApp" });
 		const accountId = modal.locator('[data-field="accountId"]');
+		await accountId.fill("family");
 		await modal.locator('select[data-field="dmPolicy"]').selectOption("allowlist");
 		await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
 		await expect(modal.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
-		rpc.emit("channel", { kind: "pairing_failed", account_id: "main", reason: "refused" });
-		await modal.getByRole("button", { name: "Start again", exact: true }).click();
+		rpc.emit("channel", { kind: "pairing_failed", account_id: "family", reason: "refused" });
 
-		// The server keeps the files of "main" locked until it restarts.
-		await expect(accountId).toHaveValue("main-2");
+		// The account that failed stays until the server has let it go: it cannot be asked for twice.
+		const startAgain = modal.getByRole("button", { name: "Start again", exact: true });
+		await mockRpcs(page, { "channels.remove": { __error: "the store is busy" } });
+		await startAgain.click();
+		await expect(page.getByText("Could not delete “family”: the store is busy", { exact: true })).toBeVisible();
+		await expect(startAgain).toBeVisible();
+		const removal = lateAnswer();
+		await mockRpcs(page, { "channels.remove": () => removal.answer });
+		await startAgain.click();
+		await expect(startAgain).toHaveAttribute("aria-busy", "true");
+		removal.give({ removed: "family", type: "whatsapp" });
+
+		await expect(accountId).toHaveValue("family");
 		await expect(accountId).toBeFocused();
 		await expect(modal.locator('select[data-field="dmPolicy"]')).toHaveValue("allowlist");
-		expect(rpc.params("channels.remove")).toEqual([{ type: "whatsapp", account_id: "main" }]);
+		const asked = { type: "whatsapp", account_id: "family" };
+		expect(rpc.params("channels.remove")).toEqual([asked, asked]);
 		await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
 		await expect(modal.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
 		expect(rpc.params("channels.add").at(-1)).toMatchObject({
-			account_id: "main-2",
+			account_id: "family",
 			config: { dm_policy: "allowlist" },
 		});
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a removal that ends after the dialog was closed leaves the next pairing alone", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openChannels(page);
+		const connect = page.getByRole("button", { name: "Connect WhatsApp", exact: true });
+		const modal = page.getByRole("dialog", { name: "Connect WhatsApp" });
+		const startPairing = async () => {
+			await connect.click();
+			await modal.getByRole("button", { name: "Start pairing", exact: true }).click();
+			await expect(modal.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
+		};
+		await startPairing();
+		rpc.emit("channel", { kind: "pairing_failed", account_id: "main", reason: "refused" });
+		const removal = lateAnswer();
+		await mockRpcs(page, { "channels.remove": () => removal.answer });
+		await modal.getByRole("button", { name: "Start again", exact: true }).click();
+		await expect.poll(() => rpc.params("channels.remove").length).toBe(1);
+		await modal.getByRole("button", { name: "Close", exact: true }).click();
+		await expect(modal).toBeHidden();
+
+		await startPairing();
+		const asked = rpc.count("channels.status");
+		removal.give({ removed: "main", type: "whatsapp" });
+		await expect.poll(() => rpc.count("channels.status")).toBeGreaterThan(asked);
+		rpc.emit("channel", { kind: "pairing_qr_code", account_id: "main", qr_data: "2@example", qr_svg: QR_SVG });
+		await expect(modal.getByRole("img", { name: "QR code to pair WhatsApp", exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

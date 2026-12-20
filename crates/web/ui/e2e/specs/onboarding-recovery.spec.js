@@ -588,9 +588,15 @@ test.describe("Onboarding, when something goes wrong", () => {
 		await expect(failure).toContainText("The phone refused");
 		await expect(pairing.getByText(/then scan this QR code/)).toHaveCount(0);
 
-		await failure.getByRole("button", { name: "Retry", exact: true }).click();
+		const retry = failure.getByRole("button", { name: "Retry", exact: true });
+		await mockRpcs(page, { "channels.remove": { __error: "the store is busy" } });
+		await retry.click();
+		await expect(failure).toContainText("the store is busy");
+		await mockRpcs(page, { "channels.remove": {} });
+		await retry.click();
 		await expect(pairing.getByText("Waiting for the QR code…", { exact: true })).toBeVisible();
-		expect(rpc.params("channels.remove")).toEqual([{ type: "whatsapp", account_id: "home" }]);
+		const asked = { type: "whatsapp", account_id: "home" };
+		expect(rpc.params("channels.remove")).toEqual([asked, asked]);
 		const [first, second] = rpc.params("channels.add");
 		expect(second).toEqual(first);
 		expect(second.account_id).toBe("home");

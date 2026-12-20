@@ -88,7 +88,8 @@ export default {
 	removeConfirm: "删除服务器“{{name}}”？",
 	removeConfirmText: "服务器将停止，智能体将失去其工具，其设置和机密也会被删除。此操作无法撤销。",
 	removeRemoteConfirmText:
-		"服务器将停止，智能体将失去其工具，其设置和请求头也会被删除。此操作无法撤销。如果你曾登录该服务器，登录信息仍会保存在运行 Antre 的机器上：若要终止，请在该服务中移除 Antre 的访问权限。",
+		"服务器将停止，智能体将失去其工具，其设置、请求头和已保存的登录信息也会被删除。此操作无法撤销。如果你曾登录该服务器，请同时在该服务中移除 Antre 的访问权限。",
+	signInKept: "无法删除已保存的登录信息。同名的新服务器可能会使用它登录。",
 	removeServer: "删除服务器",
 	timeoutPositive: "请输入秒数，至少为 1。",
 	settingsSaved: "MCP 设置已保存。重启服务器后生效。",

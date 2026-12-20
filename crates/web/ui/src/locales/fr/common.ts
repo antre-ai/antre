@@ -111,6 +111,9 @@ export default {
 		useTyped: "Utiliser « {{value}} »",
 		secretSaved: "J’ai enregistré la clé",
 	},
+	removal: {
+		incomplete: "« {{name}} » est supprimé, mais il en reste des traces",
+	},
 	errors: {
 		unknown: "erreur inconnue",
 		copyFailed: "Impossible de copier. Sélectionnez le texte et copiez-le.",

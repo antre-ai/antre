@@ -127,7 +127,7 @@ Each WhatsApp account is a named entry under `[channels.whatsapp]`:
 | `paired` | bool | `false` | Whether QR code pairing is complete (auto-set) |
 | `display_name` | string | — | Phone name after pairing (auto-populated) |
 | `phone_number` | string | — | Phone number after pairing (auto-populated) |
-| `store_path` | string | — | Custom path to sled store; defaults to `~/.antre/whatsapp/<account_id>/` |
+| `store_path` | string | — | Custom path to sled store; defaults to `~/.antre/whatsapp/whatsapp/<account_id>/` |
 | `model` | string | — | Default LLM model ID for this account |
 | `model_provider` | string | — | Provider name for the model |
 | `account_id` | string | Automatic | [Account](provider-accounts.md) of that provider, by its `id` |
@@ -286,7 +286,7 @@ WhatsApp uses the Signal Protocol for end-to-end encryption. The encryption
 keys and session state are stored in a **sled database** at:
 
 ```
-~/.antre/whatsapp/<account_id>/
+~/.antre/whatsapp/whatsapp/<account_id>/
 ```
 
 This means:
@@ -401,7 +401,7 @@ Changes take effect immediately — no restart needed.
 ### Removing a Channel
 
 Removing a channel unlinks Antre from your phone, then deletes the keys in
-`~/.antre/whatsapp/<account_id>/`. The same account ID can be paired again at
+`~/.antre/whatsapp/whatsapp/<account_id>/`. The same account ID can be paired again at
 once, without a restart.
 
 - If WhatsApp cannot be reached, or if the channel was not running, the keys are
@@ -442,12 +442,12 @@ Open **Settings › Channels › Senders** to see everyone who has messaged the 
 
 - Ensure the `whatsapp` feature is enabled (it is by default)
 - Check terminal output for errors — the QR code is also printed to stdout
-- Verify the sled store directory is writable: `~/.antre/whatsapp/`
+- Verify the sled store directory is writable: `~/.antre/whatsapp/whatsapp/`
 
 ### "Logged Out" After Restart
 
 - This usually means the sled store was corrupted or deleted
-- Check that `~/.antre/whatsapp/<account_id>/` exists and has data files
+- Check that `~/.antre/whatsapp/whatsapp/<account_id>/` exists and has data files
 - Re-pair by removing the channel and connecting it again, or by removing the directory and restarting
 
 ### Bot Not Responding to Messages

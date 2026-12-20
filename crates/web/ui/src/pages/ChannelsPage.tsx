@@ -10,6 +10,13 @@ import {
 	normalizeMatrixAuthMode,
 	normalizeMatrixOwnershipMode,
 } from "../channel-utils";
+import {
+	noteRemoval,
+	type PartialRemoval,
+	REMOVAL_TIMEOUT_MS,
+	type RemovalAnswer,
+	RemovalNotices,
+} from "../components/RemovalNotices";
 import { RichText } from "../components/RichText";
 import { Badge, type Tone } from "../components/ui/Badge";
 import { BrandIcon } from "../components/ui/BrandIcon";
@@ -579,10 +586,10 @@ function MatrixVerifications({ prompts }: MatrixVerificationsProps): VNode {
 	);
 }
 
-/** The server forgets its settings. The keys that these services keep in files of their own stay where they are. */
-const KEPT_KEYS: Record<string, string> = {
-	[ChannelType.WhatsApp]: "channels:card.keptWhatsApp",
-	[ChannelType.Matrix]: "channels:card.keptMatrix",
+/** What goes with the keys that these services keep in files of their own. */
+const LOST_WITH_KEYS: Record<string, string> = {
+	[ChannelType.WhatsApp]: "channels:card.lostWhatsApp",
+	[ChannelType.Matrix]: "channels:card.lostMatrix",
 };
 
 interface RemovalTextProps {
@@ -591,18 +598,52 @@ interface RemovalTextProps {
 
 /** What the question before a removal says. */
 function RemovalText({ type }: RemovalTextProps): VNode {
-	const keptKeys = KEPT_KEYS[type];
+	const lost = LOST_WITH_KEYS[type];
 	return (
 		<>
-			<p>
-				{t(keptKeys ? "channels:card.removeSettings" : "channels:card.removeText", { service: channelLabel(type) })}
-			</p>
-			{keptKeys && <p>{t(keptKeys)}</p>}
+			<p>{t("channels:card.removeText", { service: channelLabel(type) })}</p>
+			{lost && <p>{t(lost)}</p>}
 			<p>
 				<RichText text={t("channels:card.removeFromFile")} />
 			</p>
 		</>
 	);
+}
+
+const partialRemovals = signal<PartialRemoval[]>([]);
+
+function removalId({ type, account_id }: Pick<Channel, "type" | "account_id">): string {
+	return `${channelType(type)}:${account_id}`;
+}
+
+/** The codes of `RemovalWarning` in `crates/channels/src/removal.rs`. */
+function leftText(type: string, code: string): string | undefined {
+	const service = channelLabel(type);
+	switch (code) {
+		case "sign_out_failed":
+			return type === ChannelType.WhatsApp
+				? t("channels:removal.phoneLinked")
+				: t("channels:removal.sessionOpen", { service });
+		case "session_kept":
+			return t("channels:removal.sessionKept", { service });
+		case "files_kept":
+			return t("channels:removal.filesKept");
+		case "settings_kept":
+			return t("channels:removal.settingsKept");
+		default:
+			return undefined;
+	}
+}
+
+/** Deletes a channel, reads the list again, and says what went wrong or what is left. */
+export async function removeChannel(type: string, accountId: string, name = accountId): Promise<boolean> {
+	const params = { type, account_id: accountId };
+	const { ok, payload, error } = await sendRpc<RemovalAnswer>("channels.remove", params, REMOVAL_TIMEOUT_MS);
+	const id = removalId(params);
+	if (ok) noteRemoval(partialRemovals, { id, name }, payload, (code) => leftText(type, code));
+	else showToast(t("channels:card.removeFailed", { name, reason: reasonOf(error) }), "error");
+	await prefetchChannels();
+	return ok;
 }
 
 function ChannelCard({ channel: ch }: { channel: Channel }): VNode {
@@ -620,11 +661,7 @@ function ChannelCard({ channel: ch }: { channel: Channel }): VNode {
 		if (!yes) return;
 		// Some services need several seconds to stop.
 		removing.value = true;
-		const res = await sendRpc("channels.remove", { type, account_id: ch.account_id });
-		if (!res?.ok) {
-			showToast(t("channels:card.removeFailed", { name, reason: reasonOf(res?.error) }), "error");
-		}
-		await prefetchChannels();
+		await removeChannel(type, ch.account_id, name);
 		removing.value = false;
 	}
 
@@ -1032,6 +1069,7 @@ function ChannelsPageComponent(): VNode {
 				}}
 			/>
 			<TabPanel idBase="channels" tab={activeTab.value} className="flex flex-col gap-6">
+				<RemovalNotices removals={partialRemovals} listed={channels.value.map(removalId)} />
 				{activeTab.value === "channels" ? <ChannelsTab /> : <SendersTab />}
 			</TabPanel>
 			{CONNECT_CHOICES.map(({ type, Dialog }) => (

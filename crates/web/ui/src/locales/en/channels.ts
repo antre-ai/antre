@@ -14,12 +14,10 @@ export default {
 		removeConfirm: "Delete the channel “{{name}}”?",
 		removeText:
 			"The bot stops answering on {{service}}. Its credentials, settings and allowlist are deleted from Antre's database. Past conversations stay.",
-		removeSettings:
-			"The bot stops answering on {{service}}. Its settings and allowlist are deleted from Antre's database. Past conversations stay.",
-		keptWhatsApp:
-			"The pairing keys stay on this machine, and your phone still lists Antre: unlink it in WhatsApp, under Settings › Linked devices.",
-		keptMatrix:
-			"The Matrix session and its encryption keys stay on this machine. To end the session, log this device out from another Matrix app.",
+		lostWhatsApp:
+			"Antre is unlinked from your phone and its pairing keys are deleted: to use it again, you will have to scan a new code.",
+		lostMatrix:
+			"The encryption keys of the Matrix session are deleted: messages that only Antre could decrypt can no longer be read.",
 		removeFromFile:
 			"If the channel is also declared in <code>antre.toml</code>, delete it there too, or it comes back when Antre restarts.",
 		removeButton: "Delete the channel",
@@ -27,6 +25,18 @@ export default {
 		removeFailed: "Could not delete “{{name}}”: {{reason}}",
 		statusError: "Failed",
 		statusUnknown: "Unknown state",
+	},
+
+	// ── What a removal left ──────────────────────────────────
+	removal: {
+		phoneLinked: "Your phone may still list Antre: unlink it in WhatsApp, under Settings › Linked devices.",
+		sessionOpen:
+			"The {{service}} session may still be open: log Antre out from another {{service}} app, in the list of your sessions.",
+		sessionKept:
+			"The {{service}} session stays open, because its access token comes from another app. If nothing else uses it, log it out from that app.",
+		filesKept: "Some of its files are still on the machine that runs Antre. The details say which ones, and why.",
+		settingsKept:
+			"Its settings could not be deleted: the channel comes back when Antre restarts. Delete it again then.",
 	},
 
 	// ── Senders tab ─────────────────────────────────────────
@@ -276,7 +286,7 @@ export default {
 		pairingFailed: "The pairing failed",
 		startAgain: "Start again",
 		startAgainHint:
-			"WhatsApp refused the code. If it sends another one, the code appears here. Otherwise, start again with another account ID: “{{name}}” can only be used again after Antre restarts.",
+			"WhatsApp refused the code. If it sends another one, the code appears here. Otherwise, start again.",
 		qrRefresh: "The QR code is renewed automatically. Keep this window open.",
 		modalStep1: "Choose an account ID below: any name you like",
 	},

@@ -92,7 +92,9 @@ export default {
 	removeConfirmText:
 		"Le serveur s’arrête, les agents perdent ses outils, et ses réglages et secrets sont supprimés. Cette action est irréversible.",
 	removeRemoteConfirmText:
-		"Le serveur s’arrête, les agents perdent ses outils, et ses réglages et en-têtes sont supprimés. Cette action est irréversible. S’il demandait une connexion, elle reste enregistrée sur la machine qui héberge Antre : pour y mettre fin, retirez l’accès d’Antre dans ce service.",
+		"Le serveur s’arrête, les agents perdent ses outils, et ses réglages, ses en-têtes et la connexion enregistrée sont supprimés. Cette action est irréversible. S’il demandait une connexion, retirez aussi l’accès d’Antre dans ce service.",
+	signInKept:
+		"La connexion enregistrée n’a pas pu être supprimée. Un nouveau serveur du même nom pourrait s’en servir.",
 	removeServer: "Supprimer le serveur",
 	timeoutPositive: "Saisissez un nombre de secondes, 1 au minimum.",
 	settingsSaved: "Réglages MCP enregistrés. Redémarrez les serveurs pour les appliquer.",

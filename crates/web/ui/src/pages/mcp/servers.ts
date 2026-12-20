@@ -1,6 +1,7 @@
 // Data of the MCP page: the servers, their settings and the calls that change them.
 
 import { signal } from "@preact/signals";
+import type { PartialRemoval } from "../../components/RemovalNotices";
 import { formatList } from "../../format";
 import { readOrCall, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
@@ -63,6 +64,8 @@ export interface FeaturedServer {
 export type AddOutcome = { ok: true } | { ok: false; name: string; saved?: McpServer; reason: string };
 
 export const servers = signal<McpServer[]>([]);
+/** Servers that were deleted, but whose login is still there. */
+export const partialRemovals = signal<PartialRemoval[]>([]);
 export const serversLoading = signal(true);
 export const serversError = signal<string | null>(null);
 /** Asks the row of this server to open its settings. */

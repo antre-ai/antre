@@ -14,9 +14,8 @@ export default {
 		removeConfirm: "要刪除渠道「{{name}}」嗎？",
 		removeText:
 			"機器人將不再於 {{service}} 上回覆。其憑證、設定與允許清單會從 Antre 的資料庫中刪除，過去的對話會保留。",
-		removeSettings: "機器人將不再於 {{service}} 上回覆。其設定與允許清單會從 Antre 的資料庫中刪除，過去的對話會保留。",
-		keptWhatsApp: "配對金鑰會保留在本機，你的手機仍會列出 Antre：請在 WhatsApp 的 設定 › 已連結的裝置 中將其移除。",
-		keptMatrix: "Matrix 工作階段及其加密金鑰會保留在本機。若要結束該工作階段，請在其他 Matrix 應用程式中登出此裝置。",
+		lostWhatsApp: "Antre 會從你手機的已連結裝置中移除，其配對金鑰也會被刪除：若要再次使用，需要掃描新的 QR 碼。",
+		lostMatrix: "Matrix 工作階段的加密金鑰會被刪除：只有 Antre 能解密的訊息將無法再讀取。",
 		removeFromFile:
 			"如果該渠道也在 <code>antre.toml</code> 中宣告，請同時從該檔案刪除，否則 Antre 重新啟動後它會再次出現。",
 		removeButton: "刪除渠道",
@@ -24,6 +23,16 @@ export default {
 		removeFailed: "無法刪除「{{name}}」：{{reason}}",
 		statusError: "失敗",
 		statusUnknown: "狀態不明",
+	},
+
+	// ── What a removal left ──────────────────────────────────
+	removal: {
+		phoneLinked: "你的手機可能仍會列出 Antre：請在 WhatsApp 的 設定 › 已連結的裝置 中將其移除。",
+		sessionOpen: "{{service}} 工作階段可能仍處於開啟狀態：請在其他 {{service}} 應用程式的工作階段清單中登出 Antre。",
+		sessionKept:
+			"{{service}} 工作階段仍保持開啟，因為其存取權杖來自其他應用程式。如果沒有其他程式使用它，請在該應用程式中登出該工作階段。",
+		filesKept: "它的部分檔案仍保留在執行 Antre 的機器上，詳細資訊中列出了這些檔案和原因。",
+		settingsKept: "無法刪除其設定：Antre 重新啟動後，該渠道會再次出現。屆時請再次刪除。",
 	},
 
 	// ── Senders tab ─────────────────────────────────────────
@@ -259,8 +268,7 @@ export default {
 		startPairing: "開始配對",
 		pairingFailed: "配對失敗",
 		startAgain: "重新開始",
-		startAgainHint:
-			"WhatsApp 拒絕了此 QR 碼。如果它傳來新的 QR 碼，會顯示在這裡。否則請換一個帳號 ID 重新開始：「{{name}}」要等 Antre 重新啟動後才能再次使用。",
+		startAgainHint: "WhatsApp 拒絕了此 QR 碼。如果它傳來新的 QR 碼，會顯示在這裡。否則請重新開始。",
 		qrRefresh: "QR 碼會自動更新，請保持此視窗開啟。",
 		modalStep1: "在下方輸入一個帳號 ID：任意名稱均可",
 	},

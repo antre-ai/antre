@@ -110,6 +110,9 @@ export default {
 		expand: "展开侧边栏",
 		collapse: "收起侧边栏",
 	},
+	removal: {
+		incomplete: "“{{name}}”已删除，但仍有残留",
+	},
 	errors: {
 		unknown: "未知错误",
 		copyFailed: "无法复制。请选中文本后手动复制。",

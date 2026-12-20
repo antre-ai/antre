@@ -3,6 +3,7 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useEffect, useRef } from "preact/hooks";
+import { noteRemoval, REMOVAL_TIMEOUT_MS, type RemovalAnswer } from "../../components/RemovalNotices";
 import { SettingsHint } from "../../components/SettingsHint";
 import { Badge, type Tone } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -28,6 +29,7 @@ import {
 	type McpTool,
 	needsSignIn,
 	oauthCallbackUrl,
+	partialRemovals,
 	refreshServers,
 	remoteHeaderSummary,
 	START_TIMEOUT_MS,
@@ -53,6 +55,11 @@ function StateBadge({ state }: { state: string }): VNode {
 			{label}
 		</Badge>
 	);
+}
+
+/** The code that `mcp.remove` gives in `crates/gateway/src/mcp_service.rs`. */
+function leftText(code: string): string | undefined {
+	return code === "sign_in_kept" ? t("mcp:signInKept") : undefined;
 }
 
 type ToolsAnswer = { tools: McpTool[] } | { error: string };
@@ -236,9 +243,11 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 		if (!yes) return;
 		removing.value = true;
 		forgetProblem();
-		const res = await sendRpc("mcp.remove", { name: server.name });
+		const res = await sendRpc<RemovalAnswer>("mcp.remove", { name: server.name }, REMOVAL_TIMEOUT_MS);
 		removing.value = false;
-		if (res.ok) showToast(t("mcp:removed", { name }), "success");
+		if (res.ok && !noteRemoval(partialRemovals, { id: server.name, name }, res.payload, leftText)) {
+			showToast(t("mcp:removed", { name }), "success");
+		}
 		await settle(res, t("mcp:notRemoved"));
 	}
 

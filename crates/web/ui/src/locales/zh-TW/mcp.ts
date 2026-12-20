@@ -88,7 +88,8 @@ export default {
 	removeConfirm: "要刪除伺服器「{{name}}」嗎？",
 	removeConfirmText: "伺服器將停止，代理將失去其工具，其設定與機密也會被刪除。此操作無法復原。",
 	removeRemoteConfirmText:
-		"伺服器將停止，代理將失去其工具，其設定與請求標頭也會被刪除。此操作無法復原。如果你曾登入該伺服器，登入資訊仍會保存在執行 Antre 的機器上：若要終止，請在該服務中移除 Antre 的存取權。",
+		"伺服器將停止，代理將失去其工具，其設定、請求標頭與已儲存的登入資訊也會被刪除。此操作無法復原。如果你曾登入該伺服器，請同時在該服務中移除 Antre 的存取權。",
+	signInKept: "無法刪除已儲存的登入資訊。同名的新伺服器可能會使用它登入。",
 	removeServer: "刪除伺服器",
 	timeoutPositive: "請輸入秒數，至少為 1。",
 	settingsSaved: "MCP 設定已儲存。重新啟動伺服器後生效。",

@@ -560,7 +560,9 @@ test.describe("MCP page", () => {
 		await hubspot.getByRole("button", { name: "Log in", exact: true }).click();
 		await expect(hubspot.getByRole("alert")).toContainText("Could not start the loginOAuth discovery failed");
 		await rowButton(hubspot, "Delete the server").click();
-		await expect(page.getByRole("alertdialog")).toContainText("the login stays stored on the machine that runs Antre");
+		await expect(page.getByRole("alertdialog")).toContainText(
+			"its settings, headers and saved login are deleted. This cannot be undone. If you logged in to it, remove Antre’s access in that service too.",
+		);
 		await page.getByRole("alertdialog").getByRole("button", { name: "Cancel", exact: true }).click();
 
 		const sketch = configuredServer(page, "sketch");
@@ -570,6 +572,43 @@ test.describe("MCP page", () => {
 			await expect(button).toBeDisabled();
 			await expect(button).toHaveAccessibleDescription("A mod brings this server: change it on the Mods page");
 		}
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a server whose login could not be deleted says so once it is gone", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const hubspot = { name: "hubspot", enabled: true, state: "running", tool_count: 1, transport: "sse" };
+		let servers = [{ ...hubspot, url: "https://mcp.hubspot.com" }];
+		await page.route("**/api/mcp", (route) => route.fulfill({ json: servers }));
+		await mockRpcs(page, {
+			"mcp.remove": () => {
+				servers = [];
+				const message = "the saved login of MCP server 'hubspot' was not deleted: permission denied";
+				return { removed: true, warnings: [{ code: "sign_in_kept", message }] };
+			},
+		});
+		await navigateAndWait(page, "/settings/mcp");
+		await rowButton(configuredServer(page, "hubspot"), "Delete the server").click();
+		await page.getByRole("alertdialog").getByRole("button", { name: "Delete the server", exact: true }).click();
+
+		const notice = page.locator(".an-banner").filter({ hasText: "“hubspot” is deleted, but it left something behind" });
+		await expect(notice).toContainText("A new server with the same name could be logged in with it.");
+		await notice.getByText("Details", { exact: true }).click();
+		await expect(notice.getByText(/permission denied/)).toBeVisible();
+		await expect(page.getByText("“hubspot” deleted", { exact: true })).toHaveCount(0);
+
+		const comeBackWith = async (list) => {
+			servers = list;
+			await page.locator('[data-section="notifications"]').click();
+			await expect(page).toHaveURL(/\/settings\/notifications$/);
+			await page.locator('[data-section="mcp"]').click();
+		};
+		await comeBackWith([{ ...hubspot, url: "https://mcp.hubspot.com" }]);
+		await expect(configuredServer(page, "hubspot")).toBeVisible();
+		await expect(notice).toHaveCount(0);
+		await comeBackWith([]);
+		await notice.getByRole("button", { name: "Dismiss", exact: true }).click();
+		await expect(notice).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

@@ -23,6 +23,7 @@ import {
 	normalizeMatrixOtpCooldown,
 	normalizeMatrixOwnershipMode,
 } from "../../channel-utils";
+import { REMOVAL_TIMEOUT_MS } from "../../components/RemovalNotices";
 import { RichText } from "../../components/RichText";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
@@ -52,6 +53,7 @@ import { entriesOf, required, useChannelForm } from "../../pages/channels/channe
 import { MatrixEncryptionDetails } from "../../pages/channels/MatrixFields";
 import { PairingCode } from "../../pages/channels/PairingCode";
 import { publicAddress, useCloudflare, useNgrok, useTailscale } from "../../pages/sections/remote/remote-status";
+import { reasonOf } from "../../refusal";
 import { ChannelType } from "../../types";
 import { WsEventName } from "../../types/ws-events";
 import { Step, StepActions } from "../shared";
@@ -304,9 +306,13 @@ function WhatsAppForm({ onConnected }: ChannelFormProps): VNode {
 	}
 
 	/** The server keeps the account whose pairing failed, and would not show a new code for it. */
-	function onRetryPairing(): void {
+	async function onRetryPairing(): Promise<void> {
 		form.saving.value = true;
-		void sendRpc("channels.remove", { type: "whatsapp", account_id: id }).then(startPairing);
+		const params = { type: "whatsapp", account_id: id };
+		const { ok, error } = await sendRpc("channels.remove", params, REMOVAL_TIMEOUT_MS);
+		if (ok) return startPairing();
+		form.saving.value = false;
+		setPairingError(reasonOf(error));
 	}
 
 	function startPairing(): void {

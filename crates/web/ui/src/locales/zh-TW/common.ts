@@ -110,6 +110,9 @@ export default {
 		expand: "展開側邊欄",
 		collapse: "收合側邊欄",
 	},
+	removal: {
+		incomplete: "「{{name}}」已刪除，但仍有殘留",
+	},
 	errors: {
 		unknown: "未知錯誤",
 		copyFailed: "無法複製。請選取文字後手動複製。",

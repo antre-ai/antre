@@ -1,6 +1,7 @@
 import { render, type VNode } from "preact";
 import { useEffect } from "preact/hooks";
 import { FlowSteps } from "../components/FlowSteps";
+import { RemovalNotices } from "../components/RemovalNotices";
 import { RichText } from "../components/RichText";
 import { Button } from "../components/ui/Button";
 import { PageHeader } from "../components/ui/Card";
@@ -22,6 +23,7 @@ import {
 	configLoading,
 	configSaving,
 	type McpServer,
+	partialRemovals,
 	refreshConfig,
 	refreshServers,
 	requestTimeoutSecs,
@@ -42,6 +44,7 @@ function ConfiguredServersSection(): VNode {
 	return (
 		<Section title={t("mcp:configuredTitle")}>
 			{failure}
+			<RemovalNotices removals={partialRemovals} listed={servers.value.map(({ name }) => name)} />
 			{servers.value.length > 0 ? (
 				<List label={t("mcp:configuredTitle")}>
 					{servers.value.map((server) => (

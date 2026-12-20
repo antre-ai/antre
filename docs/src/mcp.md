@@ -459,7 +459,7 @@ If your session expires or tokens are revoked, Antre automatically re-authentica
 
 Removing a server also deletes its login: the tokens, and the client registration unless another server has the same URL. A server that you add later with the same name has to log in again.
 
-The service itself is not told, so it may still list Antre among the apps that have access: revoke it there if you want to. If the login cannot be deleted, the server is removed all the same, the reason is written in the logs, and `mcp.remove` returns it in `warnings` with the code `sign_in_kept`.
+The service itself is not told, so it may still list Antre among the apps that have access: revoke it there if you want to. If the login cannot be deleted, the server is removed all the same, and the MCP page says so. The reason is also written in the logs, and returned by `mcp.remove` in `warnings` with the code `sign_in_kept`.
 
 ## Running MCP Servers in Docker
 

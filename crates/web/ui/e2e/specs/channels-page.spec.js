@@ -129,22 +129,102 @@ test.describe("Channels page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	// Their keys are files that the server leaves in place: the question must not say that they are deleted.
-	for (const [type, left] of [
-		["whatsapp", "The pairing keys stay on this machine, and your phone still lists Antre"],
-		["matrix", "The Matrix session and its encryption keys stay on this machine"],
+	for (const [type, lost] of [
+		["whatsapp", "its pairing keys are deleted: to use it again, you will have to scan a new code"],
+		["matrix", "messages that only Antre could decrypt can no longer be read"],
 	]) {
-		test(`the question before removing a ${type} channel says which keys stay`, async ({ page }) => {
+		test(`the question before removing a ${type} channel says what goes with its keys`, async ({ page }) => {
 			const pageErrors = watchPageErrors(page);
 			await serve(page, { "channels.status": listOf({ ...DISCORD, type }) });
 			await page.getByRole("button", { name: "Delete team-bot", exact: true }).click();
 			const question = page.getByRole("alertdialog");
-			await expect(question).toContainText("Its settings and allowlist are deleted from Antre's database.");
-			await expect(question).toContainText(left);
-			await expect(question).not.toContainText("credentials");
+			await expect(question).toContainText("Its credentials, settings and allowlist are deleted");
+			await expect(question).toContainText(lost);
 			expect(pageErrors).toEqual([]);
 		});
 	}
+
+	test("what a removal left stays on the page, with what to do, until it is dismissed", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		// The same name on two services: each one keeps its own notice.
+		const whatsApp = { ...DISCORD, type: "whatsapp", account_id: "wa", name: "Family" };
+		const matrix = { ...DISCORD, type: "matrix", account_id: "mx", name: "Family" };
+		const warnings = {
+			whatsapp: [
+				{ code: "sign_out_failed", message: "Antre could not log out of WhatsApp: WhatsApp cannot be reached." },
+				{ code: "files_kept", message: "these files were not deleted: /data/whatsapp/wa (permission denied)" },
+			],
+			matrix: [
+				{ code: "session_kept", message: "Antre did not log out of Matrix: its access token comes from another app." },
+				{ code: "settings_kept", message: "the settings were not deleted: database is locked" },
+				{ code: "of_tomorrow", message: "the server says something new" },
+			],
+		};
+		let left = [whatsApp, matrix];
+		await serve(page, {
+			"channels.status": () => listOf(...left),
+			"channels.remove": ({ type, account_id }) => {
+				left = left.filter((channel) => channel.account_id !== account_id);
+				return { removed: account_id, type, warnings: warnings[type] };
+			},
+		});
+		const panel = page.getByRole("tabpanel");
+		const notice = (text) => panel.locator(".an-banner").filter({ hasText: text });
+		const remove = async (name) => {
+			await page.getByRole("button", { name: `Delete ${name}`, exact: true }).click();
+			await page.getByRole("button", { name: "Delete the channel", exact: true }).click();
+		};
+
+		await remove("wa");
+		const phone = notice("unlink it in WhatsApp, under Settings › Linked devices");
+		await expect(phone).toContainText("“Family” is deleted, but it left something behind");
+		await expect(phone).toContainText("Some of its files are still on the machine that runs Antre.");
+		await expect(phone.getByText(/permission denied/)).toBeHidden();
+		await phone.getByText("Details", { exact: true }).click();
+		await expect(phone.getByText(/\/data\/whatsapp\/wa \(permission denied\)/)).toBeVisible();
+
+		await remove("mx");
+		const session = notice("The Matrix session stays open, because its access token comes from another app.");
+		await expect(session).toContainText("the channel comes back when Antre restarts. Delete it again then.");
+		await expect(session).toContainText("the server says something new");
+		await expect(phone).toBeVisible();
+
+		await leavePage(page);
+		left = [whatsApp];
+		await comeBack(page);
+		await expect(page.getByRole("button", { name: "Delete wa", exact: true })).toBeVisible();
+		await expect(phone, "the channel is back").toHaveCount(0);
+		await expect(session).toBeVisible();
+		await leavePage(page);
+		left = [];
+		await comeBack(page);
+		await phone.getByRole("button", { name: "Dismiss", exact: true }).click();
+		await expect(phone).toHaveCount(0);
+		await expect(session).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a removal has more time to answer than the other calls", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.clock.install();
+		await serve(page, { "channels.status": listOf(DISCORD) });
+		await page.getByRole("button", { name: "Delete team-bot", exact: true }).click();
+		await page.getByRole("button", { name: "Delete the channel", exact: true }).click();
+		const row = page.getByRole("tabpanel").getByRole("listitem").filter({ hasText: "Team bot" });
+		await expect(row.getByText("Deleting…", { exact: true })).toBeVisible();
+		await expect.poll(() => held["channels.remove"].count()).toBe(1);
+
+		// The server can spend several seconds on logging out of a service that does not answer.
+		await page.clock.runFor(20_000);
+		await expect(row.getByText("Deleting…", { exact: true })).toBeVisible();
+		await expect(page.getByText(/^Could not delete/)).toHaveCount(0);
+
+		await mockRpcs(page, { "channels.status": listOf() });
+		await answerHeld(page, "channels.remove", { removed: "team-bot", type: "discord" });
+		await expect(page.getByText("No channels yet", { exact: true })).toBeVisible();
+		await expect(page.getByText(/left something behind/)).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
 
 	test("a channel that is being removed says so and cannot be removed twice", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);

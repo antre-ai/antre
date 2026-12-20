@@ -91,7 +91,8 @@ export default {
 	removeConfirmText:
 		"The server stops, agents lose its tools, and its settings and secrets are deleted. This cannot be undone.",
 	removeRemoteConfirmText:
-		"The server stops, agents lose its tools, and its settings and headers are deleted. This cannot be undone. If you logged in to it, the login stays stored on the machine that runs Antre: to end it, remove Antre’s access in that service.",
+		"The server stops, agents lose its tools, and its settings, headers and saved login are deleted. This cannot be undone. If you logged in to it, remove Antre’s access in that service too.",
+	signInKept: "The saved login could not be deleted. A new server with the same name could be logged in with it.",
 	removeServer: "Delete the server",
 	timeoutPositive: "Enter a number of seconds, 1 or more.",
 	settingsSaved: "MCP settings saved. Restart the servers to apply them.",

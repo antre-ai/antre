@@ -141,7 +141,7 @@ the machine that runs Antre:
 
 | Channel | Session on the service | Files deleted |
 |---------|------------------------|---------------|
-| WhatsApp | Antre is unlinked from the phone | `whatsapp/<account_id>/` in the data directory |
+| WhatsApp | Antre is unlinked from the phone | `whatsapp/whatsapp/<account_id>/` in the data directory |
 | Matrix | Antre logs out of the homeserver, except with an access token | `matrix/<account>/` and the saved OIDC session in the data directory |
 | Others | Nothing to end: Antre uses a token, a key or a `signal-cli` that you set up. Revoke it if you no longer need it | None |
 
@@ -149,8 +149,9 @@ The channel is removed even when the service cannot be reached: Antre tries for
 a few seconds, then deletes the files. The session can then still be listed by
 the service, where you can end it.
 
-What could not be done is written in the logs, and returned by `channels.remove`
-in `warnings`, a list that is absent when there is nothing to say:
+What could not be done shows above the list of channels, with what to do about it,
+until you dismiss it. It is also written in the logs, and returned by
+`channels.remove` in `warnings`, a list that is absent when there is nothing to say:
 
 ```json
 {
@@ -167,9 +168,10 @@ in `warnings`, a list that is absent when there is nothing to say:
 | `files_kept` | Some files are still on the disk; the message has their path |
 | `settings_kept` | The settings are still in `antre.db`, so the channel comes back at the next start |
 
-Antre only deletes files inside its data directory, and does not follow symbolic
-links: if the folder of an account is a link, the link is deleted and the folder
-that it points to is kept and reported.
+Antre only deletes files inside its data directory. If the folder of an account is
+a symbolic link, the link is deleted and the folder that it points to is kept and
+reported. The first `whatsapp` folder can itself be a link: it is followed. Any other
+link on the way stops the deletion, and the files are reported.
 
 ```admonish note
 A channel of `antre.toml` comes back at the next start, as long as it is in that

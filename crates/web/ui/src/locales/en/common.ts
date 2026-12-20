@@ -110,6 +110,9 @@ export default {
 		useTyped: "Use “{{value}}”",
 		secretSaved: "I have saved the key",
 	},
+	removal: {
+		incomplete: "“{{name}}” is deleted, but it left something behind",
+	},
 	errors: {
 		unknown: "unknown error",
 		copyFailed: "Could not copy. Select the text and copy it.",
