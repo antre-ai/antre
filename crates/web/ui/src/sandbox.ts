@@ -125,8 +125,7 @@ async function changeSandbox(change: SandboxChange, show: (setting: SandboxSetti
 	else if (S.activeSessionKey === key) show(res.payload ?? {});
 }
 
-export function toggleSandbox(): Promise<void> {
-	const enabled = !S.sessionSandboxEnabled;
+export function setSandbox(enabled: boolean): Promise<void> {
 	return changeSandbox({ sandboxEnabled: enabled }, (setting) => updateSandboxUI(setting.sandbox_enabled ?? enabled));
 }
 

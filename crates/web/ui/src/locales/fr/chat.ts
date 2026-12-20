@@ -57,6 +57,7 @@ export default {
 	contextMeter: {
 		title: "Contexte utilisé par le dernier tour : {{used}} sur {{window}}",
 		titleUnknown: "Contexte utilisé par le dernier tour : {{used}} ; taille de la fenêtre de contexte inconnue",
+		open: "Voir ce que contient le contexte",
 		toolsDisabled: "Outils désactivés",
 		shellMode: "mode /sh",
 	},
@@ -100,7 +101,7 @@ export default {
 	sandboxDisabledHint:
 		"Pas de bac à sable ici : cette machine n’a pas de moteur de conteneurs, comme chez la plupart des hébergeurs cloud. Installez Antre sur une machine avec Docker ou Apple Container pour en avoir un.",
 	sandboxState: "Bac à sable : {{state}}",
-	sandboxToggleTooltip: "Activer ou désactiver le bac à sable",
+	sandboxToggleTooltip: "Où s’exécutent les commandes",
 	sandboxImageTooltip: "Image du bac à sable",
 
 	// ── Reasoning toggle ─────────────────────────────────────
@@ -1068,6 +1069,10 @@ export default {
 		title: "Contexte",
 	},
 	sandbox: {
+		inside: "Dans le bac à sable",
+		insideHint: "Isolées de vos fichiers, sauf le dossier de la session",
+		outside: "Directement sur la machine",
+		outsideHint: "Avec vos fichiers et vos droits",
 		enabled: "Bac à sable activé. Les commandes s’exécutent maintenant dans le bac à sable.",
 		disabled:
 			"Bac à sable désactivé. Les commandes s’exécutent maintenant directement sur la machine qui héberge Antre.",

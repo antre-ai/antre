@@ -1,8 +1,8 @@
 // ── Chat UI ─────────────────────────────────────────────────
 
+import { signal } from "@preact/signals";
 import { render } from "preact";
 import { type Rendered, renderInto } from "./components/ui/render";
-import { applyTip } from "./components/ui/Tooltip";
 import { formatCompact } from "./format";
 import { parseErrorMessage } from "./helpers";
 import { t } from "./i18n";
@@ -234,44 +234,35 @@ export function updateCommandInputUI(): void {
 	updateTokenBar();
 }
 
-const METER_WARN_PCT = 80;
-const METER_FULL_PCT = 95;
-
-function meterNote(text: string): HTMLElement {
-	const note = document.createElement("span");
-	note.className = "token-bar-note";
-	note.textContent = text;
-	return note;
-}
-
-function meterTip(used: number, knownWindow: boolean): string | undefined {
-	if (used <= 0) return undefined;
+function meterSentence(used: number, knownWindow: boolean): string | null {
+	if (used <= 0) return null;
 	return knownWindow
 		? t("chat:contextMeter.title", { used: formatCompact(used), window: formatCompact(S.sessionContextWindow) })
 		: t("chat:contextMeter.titleUnknown", { used: formatCompact(used) });
 }
 
+interface ContextMeterState {
+	/** Null while nothing is used in a session whose window is known. */
+	count: string | null;
+	/** What the count means. */
+	sentence: string | null;
+	percent: number;
+	notes: string[];
+}
+
+export const contextMeter = signal<ContextMeterState>({ count: null, sentence: null, percent: 0, notes: [] });
+
 export function updateTokenBar(): void {
-	const bar = S.$("tokenBar");
-	if (!bar) return;
 	const total =
 		S.sessionCurrentContextTokens || S.sessionCurrentInputTokens || S.sessionTokens.input + S.sessionTokens.output;
 	const knownWindow = S.sessionContextWindowKnown && S.sessionContextWindow > 0;
-	const pct = knownWindow ? Math.min(100, Math.max(0, Math.round((total / S.sessionContextWindow) * 100))) : 0;
-	const parts: HTMLElement[] = [];
-	// Nothing used yet in a session with a known or default window: no meter.
-	if (total > 0 || S.sessionContextWindow <= 0) {
-		const ring = document.createElement("span");
-		ring.className = "an-meter__ring";
-		ring.style.setProperty("--p", String(pct));
-		const count = document.createElement("span");
-		count.textContent = S.sessionContextWindowKnown ? formatCompact(total) : `${formatCompact(total)} (?)`;
-		parts.push(ring, count);
-	}
-	bar.classList.toggle("an-meter--warn", pct >= METER_WARN_PCT && pct < METER_FULL_PCT);
-	bar.classList.toggle("an-meter--full", pct >= METER_FULL_PCT);
-	applyTip(bar, meterTip(total, knownWindow));
-	if (!S.sessionToolsEnabled) parts.push(meterNote(t("chat:contextMeter.toolsDisabled")));
-	if (S.commandModeEnabled) parts.push(meterNote(t("chat:contextMeter.shellMode")));
-	bar.replaceChildren(...parts);
+	const notes: string[] = [];
+	if (!S.sessionToolsEnabled) notes.push(t("chat:contextMeter.toolsDisabled"));
+	if (S.commandModeEnabled) notes.push(t("chat:contextMeter.shellMode"));
+	contextMeter.value = {
+		count: total > 0 || S.sessionContextWindow <= 0 ? formatCompact(total) : null,
+		sentence: meterSentence(total, knownWindow),
+		percent: knownWindow ? Math.min(100, Math.max(0, Math.round((total / S.sessionContextWindow) * 100))) : 0,
+		notes,
+	};
 }

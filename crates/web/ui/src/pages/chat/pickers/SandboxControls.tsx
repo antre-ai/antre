@@ -17,7 +17,7 @@ import {
 	sandboxRuntimeAvailable,
 	selectSandboxBackend,
 	selectSandboxImage,
-	toggleSandbox,
+	setSandbox,
 } from "../../../sandbox";
 import { backendName } from "../../../sandbox-backends";
 import * as S from "../../../state";
@@ -37,40 +37,90 @@ interface SandboxChipProps {
 	iconOnly?: boolean;
 }
 
-export function SandboxToggle({ iconOnly }: SandboxChipProps): VNode {
+interface SandboxPlaceProps extends SandboxChipProps {
+	/** The chip of the image is not on screen: this menu offers its choices too. */
+	withImage?: boolean;
+}
+
+const isSandboxed = (): boolean => sandboxRuntimeAvailable() && sandboxEnabled.value;
+
+function placeItems(): MenuItem[] {
+	const sandboxed = isSandboxed();
+	return [
+		{
+			id: "place:sandbox",
+			label: t("chat:sandbox.inside"),
+			description: t("chat:sandbox.insideHint"),
+			icon: "lock",
+			checked: sandboxed,
+			onSelect: () => void setSandbox(true),
+		},
+		{
+			id: "place:host",
+			label: t("chat:sandbox.outside"),
+			description: t("chat:sandbox.outsideHint"),
+			icon: "lock-open",
+			checked: !sandboxed,
+			onSelect: () => void setSandbox(false),
+		},
+	];
+}
+
+export function SandboxChip({ iconOnly, withImage }: SandboxPlaceProps): VNode {
 	const { t: chatT } = useTranslation("chat");
 	useEffect(refreshAvailableBackends, []);
-	const available = sandboxRuntimeAvailable();
-	const enabled = available && sandboxEnabled.value;
-	const state = enabled ? chatT("sandboxed") : chatT("sandboxDirect");
+	const state = isSandboxed() ? chatT("sandboxed") : chatT("sandboxDirect");
+	const icon = isSandboxed() ? "lock" : "lock-open";
+	const label = chatT("sandboxState", { state });
+	if (!sandboxRuntimeAvailable()) {
+		return (
+			<ChipButton
+				id="sandboxToggle"
+				icon={icon}
+				popup="menu"
+				iconOnly={iconOnly}
+				label={label}
+				disabledReason={chatT("sandboxDisabledHint")}
+			>
+				{state}
+			</ChipButton>
+		);
+	}
 	return (
-		<ChipButton
+		<MenuButton
 			id="sandboxToggle"
-			icon={enabled ? "lock" : "lock-open"}
+			chip="default"
+			icon={icon}
 			iconOnly={iconOnly}
-			pressed={enabled}
-			label={chatT("sandboxState", { state })}
+			label={label}
 			title={iconOnly ? undefined : chatT("sandboxToggleTooltip")}
-			disabledReason={available ? undefined : chatT("sandboxDisabledHint")}
-			onClick={() => void toggleSandbox()}
+			onPointerEnter={() => void (withImage && refreshChoices())}
+			getMenu={() =>
+				withImage
+					? sandboxMenuOf(document.getElementById("sandboxToggle") as HTMLElement, placeItems())
+					: { label: chatT("sandboxToggleTooltip"), items: placeItems() }
+			}
 		>
 			{state}
-		</ChipButton>
+		</MenuButton>
 	);
 }
 
-/** The same in the menu of the session, where the header has no room. */
+/** The same choices in the menu of the session, where the header has no room. */
 export function sandboxMenuItem(): MenuItem {
 	const available = sandboxRuntimeAvailable();
-	const enabled = available && sandboxEnabled.value;
+	const sandboxed = isSandboxed();
 	return {
 		id: "sandbox",
 		label: t("chat:sandboxToggleTooltip"),
-		description: enabled ? t("chat:sandboxed") : t("chat:sandboxDirect"),
-		icon: enabled ? "lock" : "lock-open",
+		description: sandboxed ? t("chat:sandboxed") : t("chat:sandboxDirect"),
+		icon: sandboxed ? "lock" : "lock-open",
 		disabled: !available,
 		title: available ? undefined : t("chat:sandboxDisabledHint"),
-		onSelect: () => void toggleSandbox(),
+		onSelect: () => {
+			const button = document.activeElement as HTMLElement;
+			openContextMenu(sandboxMenuOf(button, placeItems()), button, { returnFocus: button });
+		},
 	};
 }
 
@@ -97,12 +147,17 @@ function imageItem({ tag, skill_name, size }: CachedImage, index: number): MenuI
 	};
 }
 
-function sandboxMenu(choices: SandboxChoices | null): MenuSpec {
-	const label = t("chat:sandboxImageTooltip");
-	if (!choices) return { label, items: [{ id: "loading", label: t("common:status.loading"), disabled: true }] };
+function sandboxMenu(choices: SandboxChoices | null, places: MenuItem[]): MenuSpec {
+	const label = t(places.length > 0 ? "chat:sandboxToggleTooltip" : "chat:sandboxImageTooltip");
+	if (!choices) {
+		return { label, items: [...places, { id: "loading", label: t("common:status.loading"), disabled: true }] };
+	}
 	const { backends, images } = choices;
 	const others = images.filter((image) => image.tag !== DEFAULT_IMAGE);
-	return { label, items: [...backends.map(backendItem), ...[{ tag: DEFAULT_IMAGE }, ...others].map(imageItem)] };
+	return {
+		label,
+		items: [...places, ...backends.map(backendItem), ...[{ tag: DEFAULT_IMAGE }, ...others].map(imageItem)],
+	};
 }
 
 /** Null until the first answer. */
@@ -124,32 +179,16 @@ function refreshChoices(): Promise<void> {
  * Opens with what is known: a list that changes under the pointer or the focus makes one pick the wrong row, so
  * what the server says meanwhile is for the next opening. Only the loading row gives way to the list.
  */
-function sandboxMenuOf(button: HTMLElement): MenuSpec {
+function sandboxMenuOf(button: HTMLElement, places: MenuItem[] = []): MenuSpec {
 	const wasUnknown = !known;
 	void refreshChoices().then(() => {
 		const open = openMenuState.value;
-		const menu = sandboxMenu(known);
+		const menu = sandboxMenu(known, places);
 		if (wasUnknown && open?.returnFocus === button && open.label === menu.label) {
 			openContextMenu(menu, button, { returnFocus: button });
 		}
 	});
-	return sandboxMenu(known);
-}
-
-/** The same choice in the menu of the session, where the header has no room. */
-export function sandboxImageMenuItem(): MenuItem {
-	const available = sandboxRuntimeAvailable();
-	return {
-		id: "sandbox-image",
-		label: t("chat:sandboxImageTooltip"),
-		description: available ? shortImage(sandboxImage.value ?? DEFAULT_IMAGE) : t("chat:sandboxUnavailable"),
-		icon: "box",
-		disabled: !available,
-		onSelect: () => {
-			const button = document.activeElement as HTMLElement;
-			openContextMenu(sandboxMenuOf(button), button, { returnFocus: button });
-		},
-	};
+	return sandboxMenu(known, places);
 }
 
 export function SandboxImagePicker({ iconOnly }: SandboxChipProps): VNode {

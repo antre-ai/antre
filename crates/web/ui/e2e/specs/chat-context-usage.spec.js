@@ -107,7 +107,7 @@ test.describe("Context, usage, effort and fast mode", () => {
 		await expect(meter).toHaveText(/^110K/);
 
 		await answerContext(page, questions, { contextWindow: 128_000, contextWindowKnown: true, currentTotal: 2000 });
-		await expect(meter).toHaveAccessibleDescription("Context used by the latest turn: 110K of 128K");
+		await expect(meter).toHaveAccessibleName(/^Context used by the latest turn: 110K of 128K/);
 		await expect(meter).toHaveText("110K");
 		await expect(meter).toHaveClass(/an-meter--warn/);
 		expect(pageErrors).toEqual([]);
@@ -125,7 +125,7 @@ test.describe("Context, usage, effort and fast mode", () => {
 		await answerContext(page, before, { contextWindow: 64_000, contextWindowKnown: true, currentTotal: 60_000 });
 		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 		await expect(meter).toHaveText("30K");
-		await expect(meter).toHaveAccessibleDescription("Context used by the latest turn: 30K of 128K");
+		await expect(meter).toHaveAccessibleName(/^Context used by the latest turn: 30K of 128K/);
 		expect(pageErrors).toEqual([]);
 	});
 

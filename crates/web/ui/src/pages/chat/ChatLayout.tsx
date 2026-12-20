@@ -24,7 +24,7 @@ import { useHeaderStep } from "./header-room";
 import { PermissionModePicker, permissionMenuItem, warnsOfMode } from "./PermissionModePicker";
 import { changesMenuItem } from "./panes/git/GitHeader";
 import { ProjectPicker, projectMenuItem } from "./pickers/ProjectPicker";
-import { SandboxImagePicker, SandboxToggle, sandboxImageMenuItem, sandboxMenuItem } from "./pickers/SandboxControls";
+import { SandboxChip, SandboxImagePicker, sandboxMenuItem } from "./pickers/SandboxControls";
 import { QueueTray } from "./QueueTray";
 import { QuestionDock } from "./questions/QuestionDock";
 import { SessionWork } from "./SessionWork";
@@ -85,7 +85,6 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			cuts("permissions") && permissionMenuItem(),
 			noPlaces && projectMenuItem(),
 			cuts("sandbox") && sandboxMenuItem(),
-			noPlaces && sandboxImageMenuItem(),
 			...menuItems(),
 		].filter((item) => !!item);
 	};
@@ -115,7 +114,7 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			<div id="gitStatusMount" />
 			<div id="modStatusMount" />
 			<div className="chat-toolbar__sandbox">
-				<SandboxToggle iconOnly={cuts("runPlace")} />
+				<SandboxChip iconOnly={cuts("runPlace")} withImage={cuts("places") || isPhone()} />
 			</div>
 			<div className="chat-toolbar__image">
 				<SandboxImagePicker iconOnly={cuts("image")} />

@@ -1121,6 +1121,7 @@ test.describe("Chat input and slash commands", () => {
 			state.setSessionToolsEnabled(true);
 			state.setCommandModeEnabled(false);
 			chatUi.updateTokenBar();
+			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 			// Measured here: a session still loading redraws the meter later.
 			var box = document.getElementById("tokenBar").getBoundingClientRect();
 			return box.width * box.height;

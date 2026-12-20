@@ -8,31 +8,31 @@ test.describe("context meter with an unknown window", () => {
 		await waitForChatSessionReady(page);
 	});
 
-	test("context ring fills to the share used, and shows ? for a guessed window", async ({ page }) => {
+	test("the ring fills to the share used, and its name says when the window is unknown", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const read = (windowKnown) =>
+		const show = (windowKnown) =>
 			page.evaluate((isKnown) => {
-				var S = window.__antre_modules.state;
-				var ui = window.__antre_modules["chat-ui"];
+				const S = window.__antre_modules.state;
 				S.setSessionCurrentContextTokens(64000);
 				S.setSessionContextWindow(128000);
 				S.setSessionContextWindowKnown(isKnown);
-				ui.updateTokenBar();
-				var bar = document.getElementById("tokenBar");
-				var ring = bar.querySelector(".an-meter__ring");
-				return { text: bar.textContent, tip: bar.dataset.tip, fill: ring?.style.getPropertyValue("--p") ?? null };
+				window.__antre_modules["chat-ui"].updateTokenBar();
 			}, windowKnown);
+		const meter = page.locator("#tokenBar");
+		const fill = () => meter.locator(".an-meter__ring").evaluate((ring) => ring.style.getPropertyValue("--p"));
 
-		const known = await read(true);
-		expect(known.text).toBe("64K");
-		expect(known.fill).toBe("50");
-		expect(known.tip).toContain("64K of 128K");
+		await show(true);
+		await expect(meter).toHaveAccessibleName(/64K of 128K/);
+		await expect(meter).toHaveText("64K");
+		expect(await fill()).toBe("50");
 
-		const unknown = await read(false);
-		expect(unknown.text).toContain("(?)");
-		expect(unknown.fill).toBe("0");
-		expect(unknown.tip).toContain("context window unknown");
+		await show(false);
+		await expect(meter).toHaveAccessibleName(/context window unknown/);
+		await expect(meter).toHaveText("64K");
+		expect(await fill()).toBe("0");
 
+		await meter.click();
+		await expect(page.locator("#messages").getByText("Context", { exact: true }).first()).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 });

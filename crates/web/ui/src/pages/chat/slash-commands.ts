@@ -372,6 +372,24 @@ function showAgain(place: CommandPlace): void {
 	if (place.isOpen()) switchSession(place.key);
 }
 
+/** Adds the card of what the model gets. */
+export function showContext(): void {
+	const place = commandPlace();
+	const placeholder = chatAddMsg("busy", t("chat:slash.loadingContext"));
+	sendRpc("chat.context", { sessionKey: place.key }).then((res) => {
+		removeNode(placeholder);
+		if (!place.isOpen()) return;
+		if (res.ok && res.payload) {
+			try {
+				addContextCard(res.payload as ContextData);
+			} catch (fault) {
+				console.error("could not draw the context", fault);
+				chatAddMsg("error", t("chat:slash.contextFailed"));
+			}
+		} else chatAddMsg("error", withReason(t("chat:slash.contextFailed"), res.error));
+	});
+}
+
 /**
  * Handler map — every `SlashCommandName` must have an entry here.
  * TypeScript will error at `satisfies` if a command is missing.
@@ -397,22 +415,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 		});
 	},
 
-	context: () => {
-		const place = commandPlace();
-		const placeholder = chatAddMsg("busy", t("chat:slash.loadingContext"));
-		sendRpc("chat.context", { sessionKey: place.key }).then((res) => {
-			removeNode(placeholder);
-			if (!place.isOpen()) return;
-			if (res.ok && res.payload) {
-				try {
-					addContextCard(res.payload as ContextData);
-				} catch (fault) {
-					console.error("could not draw the context", fault);
-					chatAddMsg("error", t("chat:slash.contextFailed"));
-				}
-			} else chatAddMsg("error", withReason(t("chat:slash.contextFailed"), res.error));
-		});
-	},
+	context: () => showContext(),
 
 	mode: (args) => handleModeCommand(args),
 	"output-style": (args) => handleModeCommand(args),

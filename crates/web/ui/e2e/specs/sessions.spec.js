@@ -1107,18 +1107,14 @@ test.describe("Session management", () => {
 		await expect(sandboxToggle).toBeVisible();
 
 		const initialLabel = (await sandboxToggle.textContent())?.trim();
-		if (initialLabel === "Sandboxed") {
+		const choose = async (name, label) => {
 			await sandboxToggle.click();
-			await expect(sandboxToggle).toHaveText("Direct", { timeout: 5_000 });
-			await sandboxToggle.click();
-			await expect(sandboxToggle).toHaveText("Sandboxed", { timeout: 5_000 });
-		} else {
-			await expect(sandboxToggle).toHaveText("Direct", { timeout: 5_000 });
-			await sandboxToggle.click();
-			await expect(sandboxToggle).toHaveText("Sandboxed", { timeout: 5_000 });
-			await sandboxToggle.click();
-			await expect(sandboxToggle).toHaveText("Direct", { timeout: 5_000 });
-		}
+			await page.getByRole("menuitemradio", { name }).click();
+			await expect(sandboxToggle).toHaveText(label, { timeout: 5_000 });
+		};
+		const inside = () => choose(/^Run commands in the sandbox/, "Sandboxed");
+		const outside = () => choose(/^Run commands on the machine/, "Direct");
+		for (const step of initialLabel === "Sandboxed" ? [outside, inside] : [inside, outside]) await step();
 
 		// The label must match what the server stores: later specs share this
 		// gateway and would otherwise run main in a sandbox.

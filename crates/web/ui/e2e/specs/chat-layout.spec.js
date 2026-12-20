@@ -438,7 +438,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 				text: "Here\n\n```html\n<!doctype html><title>Pricing</title><body><h1>Hi</h1><p>One</p><p>Two</p></body>\n```\n",
 				messageIndex: 9999,
 			});
-			await expect(page.getByTestId("canvas-toggle")).toBeAttached();
+			await expect(page.getByTestId("snippet-card")).toBeAttached();
 			rpc.emit("exec.approval.requested", {
 				requestId: "req-elsewhere",
 				command: "ls",
@@ -478,9 +478,8 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			}
 			await title(page).click();
 			await expect(page.getByRole("menuitem", { name: /^Changes.*#1482/ })).toBeVisible();
-			await expect(page.getByRole("menuitem", { name: "Turn the sandbox on or off Direct" })).toBeVisible();
-			await page.getByRole("menuitem", { name: "Show or hide the design preview" }).click();
-			await expect(page.getByTestId("canvas-pane")).toBeVisible();
+			await expect(page.getByRole("menuitem", { name: "Where commands run Direct" })).toBeVisible();
+			await page.keyboard.press("Escape");
 
 			await page.setViewportSize({ width: 1100, height: 844 });
 			await page.getByRole("button", { name: "Panes", exact: true }).click();
@@ -503,7 +502,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			]) {
 				await page.setViewportSize({ width, height: 844 });
 				await title(page).click();
-				await page.getByRole("menuitem", { name: "Rename the session", exact: true }).click();
+				await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
 				const field = page.getByRole("textbox", { name: "Session name" });
 				await expect
 					.poll(async () => (await field.boundingBox()).width, { message: `at ${width}px` })

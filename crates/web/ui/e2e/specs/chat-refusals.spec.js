@@ -403,6 +403,7 @@ test.describe("What the server refuses in a session", () => {
 		const patch = await holdRpc(page, "sessions.patch");
 		const sandbox = page.getByRole("button", { name: /^Sandbox: / });
 		const image = page.getByRole("button", { name: /^Sandbox image: / });
+		const inside = page.getByRole("menuitemradio", { name: /^Run commands in the sandbox/ });
 		const failed = toast(page, `Could not change the sandbox of the session: ${WHY}`);
 
 		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");

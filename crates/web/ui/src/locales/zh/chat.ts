@@ -32,7 +32,7 @@ export default {
 	sandboxDisabledHint:
 		"此机器没有容器引擎，因此无法使用沙盒（大多数云主机都是如此）。请在装有 Docker 或 Apple Container 的机器上运行 Antre。",
 	sandboxState: "沙盒：{{state}}",
-	sandboxToggleTooltip: "开启或关闭沙盒",
+	sandboxToggleTooltip: "命令的运行位置",
 	sandboxImageTooltip: "沙盒镜像",
 
 	// ── Reasoning toggle ─────────────────────────────────────
@@ -875,6 +875,7 @@ export default {
 	contextMeter: {
 		title: "最近一轮使用的上下文：{{used}} / {{window}}",
 		titleUnknown: "最近一轮使用的上下文：{{used}}；上下文窗口未知",
+		open: "查看上下文的内容",
 		toolsDisabled: "工具已停用",
 		shellMode: "/sh 模式",
 	},
@@ -1055,6 +1056,10 @@ export default {
 		title: "上下文",
 	},
 	sandbox: {
+		inside: "在沙盒中运行",
+		insideHint: "与你的文件隔离，会话的文件夹除外",
+		outside: "直接在本机运行",
+		outsideHint: "可以访问你的文件，使用你的权限",
 		enabled: "沙盒已开启。命令现在在沙盒中运行。",
 		disabled: "沙盒已关闭。命令现在直接在运行 Antre 的机器上运行。",
 		preparing: "正在准备沙盒（首次可能需要一分钟）…",

@@ -88,9 +88,12 @@ The chat header starts with the session's agent, then its title. Click the
 agent to give the session another one, and the title for the session menu.
 When room is short, the texts of the header give way before the title: the
 project, the branch and the permission mode become icons, then the agent its
-avatar. With still less room, the permission mode, the sandbox switch, the
-design preview and the changes go to the session menu. On a phone the project
-and the sandbox image are always there.
+avatar. With still less room, the permission mode, the sandbox and the changes go
+to the session menu. On a phone the project is always there.
+
+The sandbox chip opens a menu: run commands in the sandbox, or on the machine.
+Where the chip of the sandbox image does not fit, the same menu also offers the
+backend and the image.
 
 ### Organizing the session list
 

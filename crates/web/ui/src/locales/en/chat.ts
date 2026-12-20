@@ -56,6 +56,7 @@ export default {
 	contextMeter: {
 		title: "Context used by the latest turn: {{used}} of {{window}}",
 		titleUnknown: "Context used by the latest turn: {{used}}; context window unknown",
+		open: "Show what the context holds",
 		toolsDisabled: "Tools disabled",
 		shellMode: "/sh mode",
 	},
@@ -99,7 +100,7 @@ export default {
 	sandboxDisabledHint:
 		"No sandbox here: this machine has no container engine, like most cloud hosts. Run Antre on a machine with Docker or Apple Container to get one.",
 	sandboxState: "Sandbox: {{state}}",
-	sandboxToggleTooltip: "Turn the sandbox on or off",
+	sandboxToggleTooltip: "Where commands run",
 	sandboxImageTooltip: "Sandbox image",
 
 	// ── Reasoning toggle ─────────────────────────────────────
@@ -1063,6 +1064,10 @@ export default {
 		title: "Context",
 	},
 	sandbox: {
+		inside: "Run commands in the sandbox",
+		insideHint: "Isolated from your files, except the folder of the session",
+		outside: "Run commands on the machine",
+		outsideHint: "With your files and your permissions",
 		enabled: "Sandbox on. Commands now run in the sandbox.",
 		disabled: "Sandbox off. Commands now run directly on the machine that runs Antre.",
 		preparing: "Preparing the sandbox (the first time can take a minute)…",

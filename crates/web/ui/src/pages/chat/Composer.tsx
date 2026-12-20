@@ -9,6 +9,7 @@ import { useTranslation } from "../../i18n";
 import { attachFiles, attachPastedFiles } from "../../media-drop";
 import { Attachments } from "./Attachments";
 import { ComposerSettings } from "./ComposerSettings";
+import { ContextMeter } from "./ContextMeter";
 import { FileMentionMenu } from "./FileMentions";
 import { GoalBanner } from "./GoalBanner";
 import { PromptSearch } from "./PromptSearch";
@@ -95,7 +96,7 @@ export function Composer({ onSend }: ComposerProps): VNode {
 				<div className="chat-composer-footer">
 					<Tools />
 					<div className="chat-composer-actions">
-						<span id="tokenBar" className="token-bar an-meter" />
+						<ContextMeter />
 						<SendButton onSend={onSend} />
 					</div>
 				</div>
