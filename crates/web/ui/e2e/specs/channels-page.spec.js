@@ -386,6 +386,23 @@ test.describe("Channels page", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the names of the services are level, also beside one that takes two lines", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 1400, height: 800 });
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await serve(page, { "channels.status": listOf() });
+		const middle = async (service) => {
+			const card = page.getByRole("button", { name: `Connecter ${service}`, exact: true });
+			const { y, height } = await card.getByText(`Connecter ${service}`, { exact: true }).boundingBox();
+			return { text: y + height / 2, lines: Math.round(height / 20), card: await card.boundingBox() };
+		};
+		const teams = await middle("Microsoft Teams");
+		const telegram = await middle("Telegram");
+		expect([teams.lines, telegram.lines, teams.card.y]).toEqual([2, 1, telegram.card.y]);
+		expect(Math.abs(teams.text - telegram.text)).toBeLessThanOrEqual(1);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("states and senders are worded in the language of the interface", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));

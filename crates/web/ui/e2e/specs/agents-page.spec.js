@@ -121,6 +121,26 @@ test.describe("Agents settings, whatever the server answers", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("on the narrowest phone, a short name keeps its buttons beside it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.setViewportSize({ width: 320, height: 700 });
+		await open(page, {
+			"agents.list": {
+				default_id: "main",
+				agents: [
+					{ id: "main", name: "Main" },
+					{ id: "ops", name: "Ops" },
+				],
+			},
+		});
+		const row = page.getByRole("listitem").filter({ has: page.getByText("Ops", { exact: true }) });
+		const name = await row.getByText("Ops", { exact: true }).boundingBox();
+		const edit = await rowButton(row, "Edit").boundingBox();
+		expect(Math.abs(edit.y + edit.height / 2 - (name.y + name.height / 2))).toBeLessThanOrEqual(2);
+		await expectNoPageHorizontalOverflow(page, "agents");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("what the server refuses on an agent is said, with its reason", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await open(page, {

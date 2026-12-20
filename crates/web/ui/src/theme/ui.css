@@ -207,6 +207,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-choice { position: relative; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; min-height: 44px; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--corner-l); background: var(--raised); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .an-choice.is-selected { border-color: var(--lake); background: var(--lake-wash); box-shadow: inset 0 0 0 1px var(--lake); }
 .an-choice__title { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-family: var(--font-display); font-weight: 600; font-size: 14px; line-height: 20px; color: var(--ink-strong); overflow-wrap: anywhere; }
+/* Beside a card whose title takes two lines. */
+.an-choice__title:only-child { margin-block: auto; }
 .an-choice:has(.an-choice__tick) .an-choice__title { padding-right: 22px; }
 :is(.an-choice__meta, .an-choice__reason) { font-size: 12px; line-height: 16px; color: var(--ink-muted); overflow-wrap: anywhere; }
 .an-choice__badges { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
@@ -447,6 +449,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-item.is-selected { background: var(--lake-wash); }
 .an-item.is-disabled :is(.an-item__main, .an-avatar) { opacity: 0.5; }
 .an-item__main { flex: 1 1 10rem; min-width: 0; }
+/* A name without a second line keeps its buttons beside it on the narrowest phones. */
+@media (max-width: 359px) { .an-item__main:not(:has(> .an-item__sub)) { flex-basis: 6rem; } }
 .an-item__title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); min-width: 0; font-family: var(--font-display); font-size: 14px; font-weight: 500; color: var(--ink-strong); overflow-wrap: anywhere; }
 /* The provider pages: an ellipsis does not show in a flex box. */
 .an-item__title.truncate { display: block; }
