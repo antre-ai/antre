@@ -364,6 +364,36 @@ test.describe("Voice notes in the composer", () => {
 });
 
 test.describe("A hands-free conversation", () => {
+	/** Opens the conversation with `start`, and speaks for a second. */
+	async function speak(page, start) {
+		await start.click();
+		await expect(page.locator('.voice-button[data-hears="true"]')).toBeVisible();
+		const heard = Date.now();
+		await expect.poll(() => Date.now() - heard, { intervals: [100] }).toBeGreaterThan(1000);
+	}
+
+	test("what is said goes to the session where one began to speak", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await fakeMicrophone(page);
+		const uploads = [];
+		await page.route("**/api/sessions/*/upload*", async (route) => {
+			uploads.push(new URL(route.request().url()).pathname);
+			await route.fulfill({ json: { ok: true, filename: UPLOAD_FILENAME, transcription: { text: "said in main" } } });
+		});
+		await openChatWithMic(page);
+		const start = page.getByRole("button", { name: "Hands-free conversation", exact: true });
+		await speak(page, start);
+		await page.evaluate(() => window.__antre_modules.sessions.switchSession("session:other"));
+		await page.evaluate(() => window.__stopSpeaking());
+		await expect.poll(() => chatSends(page)).toHaveLength(1);
+		expect((await chatSends(page))[0]).toMatchObject({ _session_key: "main", text: "said in main" });
+		expect(uploads).toEqual(["/api/sessions/main/upload"]);
+		await expect(page.locator("#messages").getByText("said in main", { exact: true })).toHaveCount(0);
+		await start.press("Enter");
+		await expect(start).toHaveAttribute("aria-pressed", "false");
+		expect(pageErrors).toEqual([]);
+	});
+
 	for (const [what, answer, said] of [
 		[
 			"the page of a proxy while Antre restarts",
@@ -387,11 +417,7 @@ test.describe("A hands-free conversation", () => {
 			await page.route("**/api/sessions/*/upload*", (route) => route.fulfill(answer));
 			await openChatWithMic(page);
 			const start = page.getByRole("button", { name: "Hands-free conversation", exact: true });
-			await start.click();
-			// One second of speech, then silence.
-			await expect(page.locator('.voice-button[data-hears="true"]')).toBeVisible();
-			const heard = Date.now();
-			await expect.poll(() => Date.now() - heard, { intervals: [100] }).toBeGreaterThan(1000);
+			await speak(page, start);
 			await page.evaluate(() => window.__stopSpeaking());
 			await expect(page.getByTestId("toast").getByText(said)).toBeVisible();
 			expect(await chatSends(page)).toEqual([]);

@@ -88,6 +88,8 @@ let vadAnalyser: AnalyserNode | null = null;
 let vadDataArray: Uint8Array<ArrayBuffer> | null = null;
 let vadRafId: number | null = null;
 let vadSpeechDetected = false;
+/** The session that was open when one began to speak: the words are for that one. */
+let vadSessionKey = "";
 let vadSilenceStart = 0;
 let vadMutedForTts = false;
 let vadSensitivity = parseInt(localStorage.getItem("antre_vad_sensitivity") || "50", 10);
@@ -189,12 +191,7 @@ function getRMS(analyser: AnalyserNode, dataArray: Uint8Array<ArrayBuffer>): num
 	return Math.sqrt(sum / dataArray.length);
 }
 
-// ── Recording (shared by toggle + PTT + VAD) ─────────────────
-
-interface StartRecordingOpts {
-	fromVad?: boolean;
-	stream?: MediaStream | null;
-}
+// ── Recording (shared by toggle + PTT) ───────────────────────
 
 function sayMicFailure(err: unknown): void {
 	if (!(err instanceof DOMException)) return;
@@ -202,34 +199,24 @@ function sayMicFailure(err: unknown): void {
 	else if (err.name === "NotFoundError") showToast(t("settings:voice.noMicFound"), "error");
 }
 
-async function startRecording(opts?: StartRecordingOpts): Promise<void> {
+async function startRecording(): Promise<void> {
 	if (isRecording || isStarting || !sttConfigured) return;
 
-	const fromVad = opts?.fromVad === true;
-	let stream = opts?.stream ?? null;
-
-	if (!fromVad) {
-		stopAllAudio();
-		noteId = beginVoiceNote();
-	}
-
+	stopAllAudio();
+	noteId = beginVoiceNote();
 	isStarting = true;
-	if (!fromVad) micPhase.value = "starting";
+	micPhase.value = "starting";
 
 	try {
-		if (!stream) {
-			stream = await navigator.mediaDevices.getUserMedia({
-				audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-			});
-		}
+		const stream = await navigator.mediaDevices.getUserMedia({
+			audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+		});
 		// If recording was cancelled while getUserMedia was in-flight (e.g. quick PTT tap), bail out
 		if (recordingCancelled) {
 			isStarting = false;
 			recordingCancelled = false;
-			if (!fromVad) abandonVoiceNote(noteId);
-			if (!fromVad) {
-				for (const track of stream.getTracks()) track.stop();
-			}
+			abandonVoiceNote(noteId);
+			for (const track of stream.getTracks()) track.stop();
 			micPhase.value = "idle";
 			return;
 		}
@@ -240,8 +227,7 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 			if (recordingUiShown) return;
 			recordingUiShown = true;
 			isStarting = false;
-			if (fromVad) vadPhase.value = "speech";
-			else micPhase.value = "recording";
+			micPhase.value = "recording";
 		}
 
 		const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
@@ -267,23 +253,12 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 		}
 
 		mediaRecorder.onstop = async (): Promise<void> => {
-			if (!fromVad) {
-				for (const track of stream!.getTracks()) {
-					track.stop();
-				}
-			}
-			if (fromVad) {
-				if (vadPhase.value === "speech") vadPhase.value = "on";
-				await transcribeAudio();
-			} else {
-				await transcribeVoiceNote(noteId);
-			}
+			for (const track of stream.getTracks()) track.stop();
+			await transcribeVoiceNote(noteId);
 		};
 
 		mediaRecorder.start(250);
-		// Conversation mode keeps its recorder running between utterances, so it
-		// stays on clip transcription rather than streaming silence.
-		if (!fromVad && streamingAvailable) {
+		if (streamingAvailable) {
 			const id = noteId;
 			livePending = LiveTranscription.start(stream, {
 				onText: (settled, pending) => showVoiceNoteText(id, [settled, pending].filter(Boolean).join(" ")),
@@ -292,10 +267,8 @@ async function startRecording(opts?: StartRecordingOpts): Promise<void> {
 	} catch (err) {
 		isStarting = false;
 		isRecording = false;
-		if (!fromVad) {
-			micPhase.value = "idle";
-			abandonVoiceNote(noteId);
-		}
+		micPhase.value = "idle";
+		abandonVoiceNote(noteId);
 		console.error("Failed to start recording:", err);
 		sayMicFailure(err);
 	}
@@ -372,12 +345,12 @@ async function resolveSttProviderInfo(): Promise<SttProviderInfo | null> {
 // ── Send transcribed message ─────────────────────────────────
 
 function sendTranscribedMessage(
+	sessionKey: string,
 	text: string,
 	audioFilename: string | null,
 	providerInfo: SttProviderInfo | null,
 ): void {
 	warmAudioPlayback();
-	const sessionKey = S.activeSessionKey;
 	const extraParams: Record<string, unknown> = { _input_medium: "voice" };
 	if (audioFilename) extraParams._audio_filename = audioFilename;
 	if (providerInfo?.id) extraParams._stt_provider = providerInfo.id;
@@ -418,26 +391,22 @@ async function isUsableClip(blob: Blob): Promise<boolean> {
 	return true;
 }
 
-async function uploadClip(
+async function transcribeClip(
+	sessionKey: string,
 	blob: Blob,
-	transcribe: boolean,
 	providerInfo: SttProviderInfo | null,
 ): Promise<TranscriptionUploadResponse> {
 	const abortCtrl = new AbortController();
 	const fetchTimeout = setTimeout(() => abortCtrl.abort(), 15000);
 	try {
-		const query = new URLSearchParams();
-		if (transcribe) query.set("transcribe", "true");
-		if (transcribe && providerInfo?.id) query.set("provider", providerInfo.id);
-		const response = await fetchAnswer(
-			`/api/sessions/${encodeURIComponent(S.activeSessionKey)}/upload?${query.toString()}`,
-			{
-				method: "POST",
-				headers: { "Content-Type": blob.type || "audio/webm" },
-				body: blob,
-				signal: abortCtrl.signal,
-			},
-		);
+		const query = new URLSearchParams({ transcribe: "true" });
+		if (providerInfo?.id) query.set("provider", providerInfo.id);
+		const response = await fetchAnswer(`/api/sessions/${encodeURIComponent(sessionKey)}/upload?${query.toString()}`, {
+			method: "POST",
+			headers: { "Content-Type": blob.type || "audio/webm" },
+			body: blob,
+			signal: abortCtrl.signal,
+		});
 		if (!response.ok) return { ok: false, error: await responseReason(response) };
 		return await response.json();
 	} catch (cause) {
@@ -455,58 +424,38 @@ function sayNotTranscribed(cause: unknown): void {
 	showToast(t("chat:voiceTranscriptionFailed", { error: reason }), "error");
 }
 
-/** Send a live transcript, attaching the recorded clip when it can be stored. */
-async function sendLiveTranscript(text: string, blob: Blob, providerInfo: SttProviderInfo | null): Promise<void> {
-	let audioFilename: string | null = null;
-	if (await isUsableClip(blob)) {
-		try {
-			const res = await uploadClip(blob, false, providerInfo);
-			if (res.ok && typeof res.filename === "string" && res.filename.trim()) audioFilename = res.filename.trim();
-		} catch (err) {
-			console.warn("[voice] storing the voice clip failed, sending the text only:", err);
-		}
-	}
-	cleanupTranscribingState();
-	sendTranscribedMessage(text, audioFilename, providerInfo);
-}
-
-async function transcribeAudio(): Promise<void> {
-	const live = livePending;
-	livePending = null;
+/**
+ * Sends what was said in a hands-free conversation to `sessionKey`. Its recorder keeps running between two sentences,
+ * so it transcribes clips rather than streaming silence.
+ */
+async function transcribeAudio(sessionKey: string): Promise<void> {
 	if (recordingCancelled || audioChunks.length === 0) {
 		recordingCancelled = false;
-		cancelLiveTranscription(live);
 		cleanupTranscribingState();
 		return;
 	}
 	recordingCancelled = false;
 
-	transcribing ??= addThreadStatus(t("chat:voiceTranscribingMessage"));
+	if (S.activeSessionKey === sessionKey) transcribing ??= addThreadStatus(t("chat:voiceTranscribingMessage"));
 
 	try {
 		const blob = new Blob(audioChunks, { type: "audio/webm" });
 		audioChunks = [];
 		const providerInfo = await resolveSttProviderInfo();
 
-		const liveText = live ? await finishLiveTranscription(live) : null;
-		if (liveText) {
-			await sendLiveTranscript(liveText, blob, providerInfo);
-			return;
-		}
-
 		if (!(await isUsableClip(blob))) {
 			cleanupTranscribingState();
 			return;
 		}
 
-		const res = await uploadClip(blob, true, providerInfo);
+		const res = await transcribeClip(sessionKey, blob, providerInfo);
 
 		cleanupTranscribingState();
 
 		if (res.ok && res.transcription?.text) {
 			const text = String(res.transcription.text).trim();
 			const audioFilename = typeof res.filename === "string" ? res.filename.trim() : "";
-			if (text) sendTranscribedMessage(text, audioFilename || null, providerInfo);
+			if (text) sendTranscribedMessage(sessionKey, text, audioFilename || null, providerInfo);
 			else showToast(t("chat:voiceNoSpeech"), "info");
 		} else if (res.transcriptionError) {
 			console.error("Transcription failed:", res.transcriptionError);
@@ -699,7 +648,7 @@ function vadStartContinuousRecorder(): void {
 			vadSpeechDetected = false;
 			vadTranscribing = true;
 			try {
-				await transcribeAudio();
+				await transcribeAudio(vadSessionKey);
 			} finally {
 				vadTranscribing = false;
 			}
@@ -874,6 +823,7 @@ function vadMonitorLoop(): void {
 				vadSpeechStart = now;
 			} else if (now - vadSpeechStart >= VAD_DEBOUNCE_SPEECH) {
 				vadSpeechDetected = true;
+				vadSessionKey = S.activeSessionKey;
 				vadSpeechStart = 0;
 				vadRecordingStart = now;
 				console.debug("[voice] VAD: speech detected (recorder already running)");
