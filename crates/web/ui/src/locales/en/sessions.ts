@@ -42,7 +42,6 @@ export default {
 		awaitingAnswer: "Waiting for your answer",
 		quotaWait: "Waiting for the quota of a provider to reset",
 		failedSlot: "Failed",
-		failed: "Failed: {{reason}}",
 		unread: "Unread",
 		unreadReplies_one: "{{count}} unread reply",
 		unreadReplies_other: "{{count}} unread replies",

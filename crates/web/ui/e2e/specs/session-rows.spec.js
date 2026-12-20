@@ -92,6 +92,14 @@ test.describe("Sidebar session rows", () => {
 		await expect(row.getByText("Failed: Rate limited by provider", { exact: true })).toBeVisible();
 		await expect.poll(async () => (await serverRow(page, key))?.activity?.error).toBe("Rate limited by provider");
 
+		// A failure without a reason says no more than that.
+		await chatEvent(page, key, { state: "error" });
+		await expect(row.getByText("Failed", { exact: true })).toBeVisible();
+
+		// A failure without a reason says no more than that.
+		await chatEvent(page, key, { state: "error" });
+		await expect(row.getByText("Failed", { exact: true })).toBeVisible();
+
 		// The next turn runs a tool: the spinner and the tool replace the error.
 		await chatEvent(page, key, { state: "thinking" });
 		await chatEvent(page, key, {
@@ -101,7 +109,7 @@ test.describe("Sidebar session rows", () => {
 		});
 		await expect(row.getByRole("img", { name: "Replying", exact: true })).toBeVisible();
 		await expect(row.getByText("Failed: Rate limited by provider", { exact: true })).toHaveCount(0);
-		await expect(row.getByText("Tool: exec · cargo test -p antre-sessions", { exact: true })).toBeVisible();
+		await expect(row.getByText("Run cargo test -p antre-sessions", { exact: true })).toBeVisible();
 
 		await chatEvent(page, key, { state: "tool_call_end", toolName: "exec" });
 		await chatEvent(page, key, { state: "final", text: "All green" });

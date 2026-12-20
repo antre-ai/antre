@@ -41,7 +41,6 @@ export default {
 		awaitingAnswer: "等待你的回答",
 		quotaWait: "等待提供商配额重置",
 		failedSlot: "失败",
-		failed: "失败：{{reason}}",
 		unread: "未读",
 		unreadReplies_one: "{{count}} 条未读回复",
 		unreadReplies_other: "{{count}} 条未读回复",

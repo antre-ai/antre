@@ -6,7 +6,16 @@
 import type { VNode } from "preact";
 import { formatDate, formatDay, formatTime } from "../format";
 import { t } from "../i18n";
-import { branchFacts, type ChildCounts, type PrTone, prTone, type SlotKind, toolText } from "../sessions/row-status";
+import { withReason } from "../refusal";
+import {
+	branchFacts,
+	type ChildCounts,
+	failureReason,
+	type PrTone,
+	prTone,
+	type SlotKind,
+	toolText,
+} from "../sessions/row-status";
 import type { RowGit, RowPullRequest, SessionRowState } from "../stores/session-row-store";
 import { Badge, StatusDot, type Tone } from "./ui/Badge";
 import { Button } from "./ui/Button";
@@ -221,13 +230,14 @@ export function SessionSecondLine({
 		);
 		if (approvalCommand) parts.push(<Fact key="command">{approvalCommand}</Fact>);
 	} else if (slot === "error" && row.activity.error) {
+		const reason = failureReason(row.activity.error);
 		parts.push(
-			<Chip key="error" tone="error" icon="x" title={row.activity.error}>
-				{t("sessions:row.failed", { reason: row.activity.error })}
+			<Chip key="error" tone="error" icon="x" title={reason || undefined}>
+				{withReason(t("sessions:row.failedSlot"), reason)}
 			</Chip>,
 		);
 	} else if (row.activity.running && row.activity.tool) {
-		parts.push(<Fact key="tool">{t("sessions:row.tool", { tool: toolText(row.activity.tool) })}</Fact>);
+		parts.push(<Fact key="tool">{toolText(row.activity.tool)}</Fact>);
 	}
 	const git = <GitFacts key="git" git={row.git} fallbackBranch={worktreeBranch} />;
 	if (row.git.pr || row.git.branch || worktreeBranch) parts.push(git);

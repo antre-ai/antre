@@ -3,7 +3,9 @@
 // Pure decisions behind the sidebar row: the state slot left of the title
 // and the facts of its second line. Rendering is in SessionRow.tsx.
 
-import type { RowActivity, RowBranch, RowPullRequest } from "../stores/session-row-store";
+import { t } from "../i18n";
+import { toolInShort } from "../pages/chat/transcript/tools/tool-names";
+import type { RowBranch, RowPullRequest, RowTool } from "../stores/session-row-store";
 
 /**
  * The state slot, most urgent first. A new state goes in `SLOT_ORDER` and
@@ -49,10 +51,16 @@ export function prTone(pr: RowPullRequest): PrTone {
 	return "running";
 }
 
-/** "exec · cargo test", or the tool's name alone. */
-export function toolText(tool: RowActivity["tool"]): string {
-	if (!tool) return "";
-	return tool.detail ? `${tool.name} \u00b7 ${tool.detail}` : tool.name;
+/** What runs, in the words of its card in the chat: "Run cargo test". A tool from elsewhere keeps its name. */
+export function toolText({ name, detail }: RowTool): string {
+	const known = toolInShort(name, detail ?? "");
+	if (known) return [t(known.verbKey), known.target].filter(Boolean).join(" ");
+	return t("sessions:row.tool", { tool: detail ? `${name} \u00b7 ${detail}` : name });
+}
+
+/** Why the last turn failed, empty when nobody said: the server then writes "error". */
+export function failureReason(error: string | null): string {
+	return error && error.toLowerCase() !== "error" ? error : "";
 }
 
 export interface BranchFacts {

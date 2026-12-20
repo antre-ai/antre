@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
-import { branchFacts, prTone, rowSlot, slotKinds, toolText } from "../src/sessions/row-status";
+import { before, describe, test } from "node:test";
+import "./browser-globals";
+import { init } from "../src/i18n";
+import { branchFacts, failureReason, prTone, rowSlot, slotKinds, toolText } from "../src/sessions/row-status";
 import type { RowPullRequest } from "../src/stores/session-row-store";
+
+// What `i18n.ts` touches when it loads its words.
+Object.assign(globalThis, { document: { addEventListener() {}, querySelectorAll: () => [], documentElement: {} } });
+
+before(() => init());
 
 const pr = (fields: Partial<RowPullRequest>): RowPullRequest => ({
 	number: 1,
@@ -50,10 +57,24 @@ describe("prTone", () => {
 	});
 });
 
-test("toolText joins the tool and what it acts on", () => {
-	assert.equal(toolText({ name: "exec", detail: "cargo test" }), "exec \u00b7 cargo test");
-	assert.equal(toolText({ name: "memory_list", detail: null }), "memory_list");
-	assert.equal(toolText(null), "");
+test("toolText says what runs in the words of its card", () => {
+	assert.equal(toolText({ name: "exec", detail: "cargo test" }), "Run cargo test");
+	assert.equal(toolText({ name: "Read", detail: "src/main.rs" }), "Read src/main.rs");
+	assert.equal(toolText({ name: "memory_search", detail: "pizza" }), "Search the memory pizza");
+	assert.equal(toolText({ name: "browser", detail: "screenshot" }), "Take a screenshot of the page");
+	assert.equal(toolText({ name: "git_push", detail: "push" }), "Push the branch");
+});
+
+test("toolText keeps the name of a tool that has no words here", () => {
+	assert.equal(toolText({ name: "mcp__github__list_issues", detail: "open" }), "Tool: mcp__github__list_issues \u00b7 open");
+	assert.equal(toolText({ name: "browser", detail: "https://example.com" }), "Tool: browser \u00b7 https://example.com");
+	assert.equal(toolText({ name: "constructor", detail: null }), "Tool: constructor");
+});
+
+test("failureReason knows the error that says nothing", () => {
+	assert.equal(failureReason("Rate limited"), "Rate limited");
+	assert.equal(failureReason("error"), "");
+	assert.equal(failureReason(null), "");
 });
 
 test("branchFacts leaves the diff out when nothing changed", () => {

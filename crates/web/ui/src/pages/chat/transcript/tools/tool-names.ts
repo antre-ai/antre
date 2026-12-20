@@ -223,3 +223,32 @@ export function knownTool(item: ToolItem): { verbKey: string; target: string } |
 	const target = verb === "homeService" ? homeServiceTarget(item) : firstArg(item, paths);
 	return { verbKey: `chat:tools.verb.${verb}`, target: target.split("\n")[0] ?? "" };
 }
+
+/** The verbs of the calls that registry.tsx draws one by one. */
+const CARD_VERBS: Record<string, string> = {
+	exec: "run",
+	Read: "read",
+	Write: "write",
+	Edit: "edit",
+	MultiEdit: "edit",
+	Glob: "find",
+	Grep: "grep",
+	web_fetch: "fetch",
+	firecrawl_scrape: "fetch",
+	web_search: "search",
+	spawn_agent: "subAgent",
+};
+
+/**
+ * The same for a call of which only the name and one argument are known, as in the list of sessions. A tool that does
+ * several things has words when that argument is its action.
+ */
+export function toolInShort(name: string, detail: string): { verbKey: string; target: string } | null {
+	const card = own(CARD_VERBS, name);
+	if (card) return { verbKey: `chat:tools.verb.${card}`, target: detail };
+	const action = own(own(WORDS_BY_ACTION, name) ?? {}, detail);
+	const words = action ?? own(WORDS, name);
+	if (!words) return null;
+	const [verb, ...paths] = words;
+	return { verbKey: `chat:tools.verb.${verb}`, target: action || paths.length === 0 ? "" : detail };
+}

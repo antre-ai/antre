@@ -42,7 +42,6 @@ export default {
 		awaitingAnswer: "En attente de votre réponse",
 		quotaWait: "En attente de la réinitialisation d’un quota",
 		failedSlot: "Échec",
-		failed: "Échec : {{reason}}",
 		unread: "Non lue",
 		unreadReplies_one: "{{count}} réponse non lue",
 		unreadReplies_other: "{{count}} réponses non lues",
