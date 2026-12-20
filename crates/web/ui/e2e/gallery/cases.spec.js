@@ -419,3 +419,26 @@ for (const [name, viewport] of [
 		await context.close();
 	});
 }
+
+test.describe("a dialog of several steps", () => {
+	test("gives the focus to the first control of each, and not to what goes back", async ({ page }) => {
+		await page.getByRole("button", { name: "Add a light" }).click();
+		await expect(page.getByRole("button", { name: "Home" })).toBeFocused();
+		await page.keyboard.press("Enter");
+		const address = page.getByRole("textbox", { name: "Address" });
+		await expect(address).toBeFocused();
+		await page.getByRole("button", { name: "Back", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Home" })).toBeFocused();
+	});
+
+	test("shows why a step was refused, however far from its button", async ({ page }) => {
+		await page.getByRole("button", { name: "Add a light" }).click();
+		await page.getByRole("button", { name: "Office" }).click();
+		await page.getByRole("textbox", { name: "Address" }).fill("10.0.0.7");
+		await page.getByText("A long explanation.").evaluate((text) => text.scrollIntoView({ block: "end" }));
+		await page.getByRole("button", { name: "Look for lights" }).click();
+		await expect(page.getByRole("alert").filter({ hasText: "No light answers at 10.0.0.7" })).toBeInViewport({
+			ratio: 1,
+		});
+	});
+});

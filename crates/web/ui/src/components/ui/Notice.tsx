@@ -3,6 +3,7 @@ import { t } from "../../i18n";
 import { classNames } from "./class-names";
 import { Icon, type IconName } from "./Icon";
 import { IconButton } from "./IconButton";
+import { useInView } from "./into-view";
 import type { RootProps } from "./root-props";
 
 export type NoticeTone = "neutral" | "info" | "ok" | "warn" | "error";
@@ -95,9 +96,16 @@ interface FormMessageProps extends RootProps {
 
 /** The outcome of a form, on the line of its buttons. A wrong field says so itself (`Field` error). */
 export function FormMessage({ error, reason, success, className, ...rest }: FormMessageProps): VNode {
+	const box = useInView<HTMLDivElement>();
 	if (error) {
 		return (
-			<div {...rest} key="error" role="alert" className={classNames("an-form-message", "is-error", className)}>
+			<div
+				{...rest}
+				ref={box}
+				key="error"
+				role="alert"
+				className={classNames("an-form-message", "is-error", className)}
+			>
 				<Icon name="warn" size="sm" />
 				<span>
 					{error} {reason ? <span className="an-form-message__reason">{reason}</span> : null}

@@ -6,7 +6,7 @@ import { Button } from "../../src/components/ui/Button";
 import { Actions, Card } from "../../src/components/ui/Card";
 import { Dialog } from "../../src/components/ui/Dialog";
 import { Disclosure } from "../../src/components/ui/Disclosure";
-import { RetryNotice, RowFailure } from "../../src/components/ui/Failures";
+import { RefusalNotice, RetryNotice, RowFailure } from "../../src/components/ui/Failures";
 import { useFormErrors } from "../../src/components/ui/form-errors";
 import { useUniqueId } from "../../src/components/ui/hooks";
 import { TextField } from "../../src/components/ui/Input";
@@ -224,6 +224,14 @@ export function OutcomesPage(): VNode {
 					<RetryNotice compact disabled onRetry={noop}>
 						Could not load the usage.
 					</RetryNotice>
+				</Show>
+			</Section>
+			<Section name="RefusalNotice">
+				<Show title="The answer to a step of a wizard, with the lines of the server" as="stack">
+					<RefusalNotice
+						title="Could not sign in"
+						reason={"The key was refused.\nCheck that it can list the models."}
+					/>
 				</Show>
 			</Section>
 			<Section name="RowFailure and keepFocus">

@@ -1,7 +1,7 @@
-import type { VNode } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import type { ComponentChildren, VNode } from "preact";
 import { t } from "../../i18n";
 import { Button } from "./Button";
+import { useInView } from "./into-view";
 import { Notice, type NoticeProps } from "./Notice";
 
 interface RetryNoticeProps extends Omit<NoticeProps, "tone" | "actions" | "onDismiss"> {
@@ -31,16 +31,33 @@ export function RetryNotice({ onRetry, retrying, disabled, retryId, ...notice }:
 
 /** What was refused and why, for the `error` of the `ListRow` that asked for it. One line for each thing that failed. */
 export function RowFailure({ children }: { children: string | ReadonlyArray<string> }): VNode {
-	const box = useRef<HTMLDivElement>(null);
+	const box = useInView<HTMLDivElement>();
 	const lines = typeof children === "string" ? [children] : children;
-	const text = lines.join("\n");
-	// The row may be the last one that fits in the window.
-	useLayoutEffect(() => box.current?.scrollIntoView({ block: "nearest" }), [text]);
 	return (
 		<div ref={box} role="alert">
 			{lines.map((line) => (
 				<div key={line}>{line}</div>
 			))}
+		</div>
+	);
+}
+
+interface RefusalNoticeProps {
+	/** What it was about, when the place does not say it. */
+	title?: ComponentChildren;
+	/** Nothing is drawn without one. */
+	reason: string;
+}
+
+/** Why a step of a wizard was refused, for an answer too long for the `FormMessage` beside the buttons. */
+export function RefusalNotice({ title, reason }: RefusalNoticeProps): VNode | null {
+	const box = useInView<HTMLDivElement>();
+	if (!reason) return null;
+	return (
+		<div ref={box} className="an-refusal">
+			<Notice tone="error" title={title}>
+				{reason}
+			</Notice>
 		</div>
 	);
 }

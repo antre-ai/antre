@@ -3,13 +3,13 @@
 import { type Signal, signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { Button } from "../components/ui/Button";
+import { RefusalNotice } from "../components/ui/Failures";
 import { TextField } from "../components/ui/Input";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { providerBaseUrlError, validateProviderKey } from "../provider-validation";
 import { reasonOf } from "../refusal";
 import { showConfigured, showModelChoice } from "./ModelChoice";
-import { RefusalNotice } from "./RefusalNotice";
 import { focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
 import { refreshProviderViews } from "./shared";
 import type { AddCustomPayload, ModelEntry, ProviderInfo } from "./types";

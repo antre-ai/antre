@@ -205,7 +205,7 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 | `Toast` | The outcome of something the user just did, when the page does not show it. Never the only trace of an error. A page calls `showToast` (`ui.tsx`) and draws nothing, see below |
 | `EmptyState` | Nothing yet: what would be here, and the button or the `ActionCards` that add the first one. `compact` is one quiet line, as large as the text around it and on the same margin: in a page, a section, a card, a list. It needs a good answer: after a failure, nobody knows that there is nothing |
 | `Loading`, `Spinner`, `Progress` | Waiting. `Progress` as soon as the end is known |
-| `Dialog` | A task that leaves the page in place. Names the task, ends with its verb. `message` is the place of its `FormMessage`, in sight whatever part of the form is; a long one scrolls by itself |
+| `Dialog` | A task that leaves the page in place. Names the task, ends with its verb. `message` is the place of its `FormMessage`, in sight whatever part of the form is; a long one scrolls by itself. `step` is the part that is shown, when there are several: each new one takes the focus |
 | `ConfirmDialog` | Before what cannot be undone. Asks with the name of the thing, says what is lost, repeats the verb: "Delete the key". Prefer an "Undo" toast when it can be undone. A page calls `confirmAction` (`confirm.tsx`) and draws nothing, see below |
 | Menu: `MenuButton`, `contextMenuTrigger` | Actions on one thing. The right click always has a button that does the same. An entry with a `disabledReason` keeps its place and says why |
 | `Popover` | A small panel that hangs from a control, when it is neither a menu nor a list of options. A sheet on phones |
@@ -635,6 +635,7 @@ gallery. A page uses them and does not write its own.
 | `refusal.ts` | `reasonOf(error)` says why: it takes the `error` of an RPC answer or what a `catch` got. `withReason("Could not save", error)` makes the sentence. `fetchOrThrow` is `fetch` that throws the reason of a refusal, or its third argument when the server gives none; `responseReason` and `answerReason` read an answer that the page already has. `fetchAnswer` is for a page that handles the refusal itself: like `fetchOrThrow`, it says in words that the server does not answer |
 | `RetryNotice` | What could not be read and why, where it would be, with "Retry". Pass `retrying` until the answer comes and keep the notice: its button keeps the focus. What was read before may stay on the page |
 | `RowFailure` | What was refused, for the `error` of the `ListRow` that asked. It scrolls into view and is read aloud. Its children are one sentence, or one for each thing that failed. Under the button of a form, use `FormMessage` |
+| `RefusalNotice` | Why a step of a wizard was refused, when the answer is too long for a `FormMessage` beside the buttons. It scrolls into view too |
 | `useFormErrors` | What is wrong in a form, by field, see below |
 | `keepFocus`, `focusNext` | Where the keyboard goes on from, see below |
 

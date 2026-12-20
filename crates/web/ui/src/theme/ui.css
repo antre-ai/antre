@@ -94,6 +94,8 @@
 .an-hint.is-error { color: var(--state-error); }
 .an-form-message { display: flex; align-items: flex-start; gap: 6px; min-width: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
 .an-form-message > .an-i { margin-top: 2px; }
+:is(.an-form-message, .an-refusal) { scroll-margin: var(--space-4); }
+.an-refusal { white-space: pre-line; }
 @media (max-width: 767px) { .an-actions > .an-form-message { flex: 1 1 100%; } }
 .an-form-message__reason { display: block; }
 .an-form-message.is-ok { color: var(--state-ok); }

@@ -8,6 +8,7 @@ import { Button } from "../../src/components/ui/Button";
 import { Combobox, ComboboxField, type ComboboxOption } from "../../src/components/ui/Combobox";
 import { Dialog } from "../../src/components/ui/Dialog";
 import { EmojiField } from "../../src/components/ui/EmojiField";
+import { RefusalNotice } from "../../src/components/ui/Failures";
 import { DropArea, DropZone } from "../../src/components/ui/Files";
 import { useNarrow } from "../../src/components/ui/hooks";
 import { IconButton } from "../../src/components/ui/IconButton";
@@ -353,6 +354,54 @@ function LateHeader(): VNode {
 	);
 }
 
+const PLACES = ["Home", "Office"];
+
+/** A dialog that goes from a list to a form, and back. */
+function Steps(): VNode {
+	const [open, setOpen] = useState(false);
+	const [place, setPlace] = useState<string | null>(null);
+	const [refused, setRefused] = useState("");
+	const [notes, setNotes] = useState("");
+	const show = (next: string | null): void => {
+		setPlace(next);
+		setRefused("");
+	};
+	return (
+		<>
+			<Button onClick={() => setOpen(true)}>Add a light</Button>
+			<Dialog
+				open={open}
+				onClose={() => setOpen(false)}
+				title={place ? `Lights of ${place}` : "Where is it?"}
+				step={place}
+				onSubmit={() => setRefused(`No light answers at ${notes}`)}
+				footerStart={place ? <Button onClick={() => show(null)}>Back</Button> : undefined}
+				footer={
+					place ? (
+						<Button type="submit" variant="primary">
+							Look for lights
+						</Button>
+					) : undefined
+				}
+			>
+				{place ? (
+					<div className="g-stack">
+						<TextField label="Address" value={notes} onInput={setNotes} />
+						<RefusalNotice title="No light found" reason={refused} />
+						<div style={{ height: "120vh" }}>A long explanation.</div>
+					</div>
+				) : (
+					<List label="Places">
+						{PLACES.map((name) => (
+							<ListRow key={name} title={name} onSelect={() => show(name)} />
+						))}
+					</List>
+				)}
+			</Dialog>
+		</>
+	);
+}
+
 export function CasesPage(): VNode {
 	const [senders, setSenders] = useState<string[]>([]);
 	if (!document.getElementById("contextMenuHost")) mountContextMenuHost();
@@ -381,6 +430,7 @@ export function CasesPage(): VNode {
 				<Nested />
 				<EmojiForm />
 				<RefusedAtLength />
+				<Steps />
 			</Show>
 			<Show title="Redrawn all the time">
 				<Redrawn />

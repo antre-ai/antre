@@ -13,11 +13,12 @@ import { useLayer } from "./layers";
 import type { RootProps } from "./root-props";
 import { isTouch } from "./viewport";
 
-/** The marked element, else the first control after the close button, else the dialog itself. */
+/** The marked element, else the first control that neither closes nor goes back, else the dialog itself. */
 function initialFocus(dialog: HTMLElement): HTMLElement {
 	const marked = dialog.querySelector<HTMLElement>("[data-autofocus]:not(:disabled)");
 	if (marked) return marked;
-	const first = tabStops(dialog).find((element) => !element.closest(".an-modal__head"));
+	const stops = tabStops(dialog).filter((element) => !element.closest(".an-modal__head"));
+	const first = stops.find((element) => !element.closest(".an-modal__foot-start")) ?? stops[0];
 	// A focused text field opens the on-screen keyboard over the dialog before it was read.
 	if (!first || (isTouch() && first.matches(TEXT_ENTRY))) return dialog;
 	return first;
@@ -45,6 +46,8 @@ export interface DialogProps extends RootProps {
 	footerStart?: ComponentChildren;
 	/** The `FormMessage` of the form: beside the buttons, above them on a phone, in sight whatever part of the form is. */
 	message?: ComponentChildren;
+	/** The part that is shown, in a dialog of several: each new one takes the focus, as the dialog did when it opened. */
+	step?: unknown;
 	/** False while closing would lose work or leave something half done. */
 	dismissible?: boolean;
 	/** Submits on Enter, with a `submit` button in the footer. */
@@ -70,6 +73,7 @@ function OpenDialog({
 	footer,
 	footerStart,
 	message,
+	step,
 	dismissible = true,
 	onSubmit,
 	role = "dialog",
@@ -84,6 +88,7 @@ function OpenDialog({
 	const ownDescription = role === "alertdialog" && children ? bodyId : undefined;
 	const dialogRef = useRef<HTMLDivElement>(null);
 	const pressedOutside = useRef(false);
+	const shownStep = useRef(step);
 	// Read while drawing: a child may take the focus before the effects of this component run.
 	const opener = useRef(document.activeElement).current;
 
@@ -107,6 +112,12 @@ function OpenDialog({
 			if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
 		};
 	}, []);
+
+	useLayoutEffect(() => {
+		if (shownStep.current === step || !dialogRef.current) return;
+		shownStep.current = step;
+		initialFocus(dialogRef.current).focus();
+	}, [step]);
 
 	return (
 		<div
