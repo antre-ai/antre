@@ -336,7 +336,6 @@ pub struct AntreConfig {
     pub channels: ChannelsConfig,
     pub tls: TlsConfig,
     pub auth: AuthConfig,
-    pub graphql: GraphqlConfig,
     pub metrics: MetricsConfig,
     /// Agent instrumentation exported to Langfuse, OTLP collectors and Datadog.
     pub instrumentation: InstrumentationConfig,

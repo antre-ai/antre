@@ -99,3 +99,18 @@ token_url = "https://mcp.hubspot.com/oauth/v3/token"
         result.diagnostics
     );
 }
+
+#[test]
+fn a_leftover_graphql_section_is_a_warning_and_does_not_block() {
+    let result = validate_toml_str("[graphql]\nenabled = true\n");
+
+    let found: Vec<_> = result
+        .diagnostics
+        .iter()
+        .filter(|d| d.path.starts_with("graphql"))
+        .map(|d| (d.severity, d.category))
+        .collect();
+    assert_eq!(found, [(Severity::Warning, "deprecated-field")]);
+    assert!(!result.has_errors(), "{:?}", result.diagnostics);
+    assert!(toml::from_str::<AntreConfig>("[graphql]\nenabled = true\n").is_ok());
+}

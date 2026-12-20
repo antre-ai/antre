@@ -81,14 +81,6 @@ port = {port}                           # Port number (auto-generated for this i
 #                                   # with "always", those accounts wait for an unlock after each restart.
 
 # ══════════════════════════════════════════════════════════════════════════════
-# GRAPHQL
-# ══════════════════════════════════════════════════════════════════════════════
-
-# [graphql]
-# enabled = false                   # Enable GraphQL endpoint (/graphql for HTTP + WebSocket)
-                                    # Can be turned on and off in Settings › GraphQL
-
-# ══════════════════════════════════════════════════════════════════════════════
 # OPENAI-COMPATIBLE API
 # ══════════════════════════════════════════════════════════════════════════════
 # Serves /v1/chat/completions, /v1/responses and /v1/models so OpenAI SDKs,

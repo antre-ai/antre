@@ -25,6 +25,15 @@ pub(super) fn check_deprecated_fields(
     toml_value: &toml::Value,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Vec<&'static str> {
+    if toml_value.get("graphql").is_some() {
+        diagnostics.push(Diagnostic {
+            severity: Severity::Warning,
+            category: "deprecated-field",
+            path: "graphql".into(),
+            message: "removed section; ignored because Antre no longer has a GraphQL API".into(),
+        });
+    }
+
     let Some(memory) = toml_value.get("memory").and_then(|value| value.as_table()) else {
         return Vec::new();
     };

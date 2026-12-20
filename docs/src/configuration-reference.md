@@ -32,7 +32,6 @@
   - [`server`](#server)
   - [`auth`](#auth)
   - [`tls`](#tls)
-  - [`graphql`](#graphql)
   - [`openai_api`](#openai_api)
   - [`ngrok`](#ngrok)
   - [`tailscale`](#tailscale)
@@ -175,15 +174,6 @@ TLS configuration for the gateway HTTPS server.
 | `ca_cert_path` | optional string | — | Path to the CA certificate (PEM) used for trust instructions. |
 | `public_ip` | optional string | — | Public IPv4 or IPv6 address to include as an IP SAN in auto-generated certificates. Use this for direct `https://<public-ip>` access after trusting Antre' local CA. |
 | `http_redirect_port` | optional integer | — | Port for the plain-HTTP redirect/CA-download server. Defaults to the gateway port + 1 when not set. |
-
-
-### `graphql` — GraphqlConfig
-
-Runtime GraphQL server configuration.
-
-| Key | Type | Default | Description |
-|---|---|---|---|
-| `enabled` | bool | `true` | Whether GraphQL HTTP/WS handlers accept requests. |
 
 
 ### `openai_api` — OpenAiApiConfig

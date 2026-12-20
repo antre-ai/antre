@@ -624,6 +624,7 @@ pub(super) fn build_schema_map() -> KnownKeys {
                 ("vault_provider_keys", Leaf),
             ])),
         ),
+        // Removed section: `check_deprecated_fields` says so.
         ("graphql", Struct(HashMap::from([("enabled", Leaf)]))),
         (
             "metrics",

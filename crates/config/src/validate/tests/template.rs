@@ -73,7 +73,7 @@ fn provider_examples_are_valid_and_hold_accounts_only() {
 #[test]
 fn auth_heartbeat_and_failover_examples_are_valid() {
     for (from, until) in [
-        ("AUTHENTICATION", "GRAPHQL"),
+        ("AUTHENTICATION", "OPENAI-COMPATIBLE API"),
         ("HEARTBEAT", "FAILOVER"),
         ("FAILOVER", "VOICE"),
     ] {
