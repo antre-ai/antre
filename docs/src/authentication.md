@@ -140,7 +140,9 @@ force the connection to be treated as remote.
 - Stored as SHA-256 hash (the raw key is shown once at creation)
 - Passed via `Authorization: Bearer <key>` header (HTTP) or in the
   `connect` handshake `auth.api_key` field (WebSocket)
-- **Must have at least one scope** — keys without scopes are denied
+- **Must have at least one scope** — keys without scopes are denied. *Full
+  access* in Settings, or no `--scopes` on the command line, gives
+  `operator.admin`
 
 ### Session from an API key (WebView clients)
 
@@ -173,8 +175,27 @@ Keep this for unattended clients. People connect a shell or a phone with
 | `operator.approvals` | Handle command approval requests |
 | `operator.pairing` | Manage device/node pairing |
 
-The RPC methods and the [GraphQL API](graphql.md#scopes-of-an-api-key) check
-these scopes from the same table.
+The RPC methods, the [GraphQL API](graphql.md#scopes-of-an-api-key) and the
+REST routes check these scopes from the same table.
+
+### REST routes
+
+A REST or WebSocket route under `/api` takes the scope of the RPC method that
+does the same thing:
+
+| Scope | Routes |
+|-------|--------|
+| `operator.read` | Sessions, history and media, skills, MCP servers, hooks, logs, metrics, sandbox state, workspace files, designs, watching a session's terminal or browser |
+| `operator.write` | Uploads, live transcription, managed files, publishing a design, push registration |
+| `operator.admin` | Everything else: `/api/auth/*` (API keys, passkeys, password, vault, devices, reset), `/api/env`, `/api/config`, `/api/data/*`, `/api/ssh/*`, the host terminal, tunnels, changing sandboxes or mods, restart and update |
+
+`operator.write` includes `operator.read`, except for managed files and
+designs, where reading takes `operator.read`. A refused request gets `403` with
+the code `INSUFFICIENT_SCOPE` and the missing scope. Only an admin key can
+create keys, so a key never makes one stronger than itself.
+
+A route that declares no scope is refused to every API key, admin included.
+Sessions and trusted local connections are not limited by scopes.
 
 ```admonish tip
 Use the minimum necessary scopes. A monitoring integration only needs
@@ -322,9 +343,9 @@ header snippet and passkey migration guidance.
 | Login with passkey | `POST /api/auth/passkey/auth/*` | No (validates passkey) |
 | Logout | `POST /api/auth/logout` | Session |
 | Change password | `POST /api/auth/password/change` | Session |
-| List API keys | `GET /api/auth/api-keys` | Session |
-| Create API key | `POST /api/auth/api-keys` | Session |
-| Revoke API key | `DELETE /api/auth/api-keys/{id}` | Session |
+| List API keys | `GET /api/auth/api-keys` | Session or admin key |
+| Create API key | `POST /api/auth/api-keys` | Session or admin key |
+| Revoke API key | `DELETE /api/auth/api-keys/{id}` | Session or admin key |
 | Register passkey | `POST /api/auth/passkey/register/*` | Session |
 | Remove passkey | `DELETE /api/auth/passkeys/{id}` | Session |
 | Remove all auth | `POST /api/auth/reset` | Session |

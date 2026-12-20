@@ -439,6 +439,18 @@ pub(crate) fn rpc_scopes(identity: Option<&AuthIdentity>) -> Vec<String> {
     }
 }
 
+/// Whether these scopes include `required`, by the rule of the RPC methods:
+/// admin has every scope, and write can also read.
+pub(crate) fn grants(granted: &[String], required: &str) -> bool {
+    use antre_protocol::scopes;
+
+    granted.iter().any(|scope| {
+        scope == scopes::ADMIN
+            || scope == required
+            || (required == scopes::READ && scope == scopes::WRITE)
+    })
+}
+
 // ── RequireAdmin extractor ───────────────────────────────────────────────────
 
 /// Axum extractor that requires the `operator.admin` scope.
@@ -478,7 +490,7 @@ fn cookie_header(headers: &HeaderMap) -> Option<&str> {
 }
 
 /// Extract a Bearer token from the Authorization header.
-fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+pub(crate) fn bearer_token(headers: &HeaderMap) -> Option<&str> {
     headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())

@@ -193,10 +193,18 @@ export function ApiKeys(): VNode {
 										</>
 									}
 									badges={
-										key.scopes ? (
+										key.scopes?.includes("operator.admin") ? (
+											<Badge size="sm">{t("security.fullAccess")}</Badge>
+										) : key.scopes ? (
 											key.scopes.map((scope) => <ScopeBadge key={scope} scope={scope} />)
 										) : (
-											<Badge size="sm">{t("security.fullAccess")}</Badge>
+											<Badge
+												{...tipAttributes(t("security.noAccessHint"), t("security.noAccess"))}
+												size="sm"
+												tone="warn"
+											>
+												{t("security.noAccess")}
+											</Badge>
 										)
 									}
 									nameActions

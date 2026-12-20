@@ -125,6 +125,8 @@ test.describe("Authentication settings", () => {
 					created_at: "2026-12-01 10:00:00",
 					scopes: ["operator.read"],
 				},
+				{ ...apiKey(8), scopes: ["operator.admin"] },
+				apiKey(9),
 			],
 			refuse: { code: "API_KEY_REVOKE_FAILED", error: "database is locked" },
 		});
@@ -133,6 +135,9 @@ test.describe("Authentication settings", () => {
 		const row = page.getByRole("listitem").filter({ hasText: "Sauvegarde" });
 		await expect(row.getByText("Lecture", { exact: true })).toBeVisible();
 		await expect(row.getByText("operator.read", { exact: true })).toHaveCount(0);
+		const named = (name) => page.getByRole("listitem").filter({ hasText: name });
+		await expect(named("Script 8").getByText("Accès complet", { exact: true })).toBeVisible();
+		await expect(named("Script 9").getByText("Aucun accès", { exact: true })).toBeVisible();
 		await rowButton(row, "Révoquer").click();
 		const question = page.getByRole("alertdialog");
 		await expect(question).toHaveAccessibleName("Révoquer la clé API «\u00a0Sauvegarde\u00a0»\u00a0?");

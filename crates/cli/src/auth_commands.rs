@@ -46,7 +46,8 @@ pub enum AuthAction {
         #[arg(long)]
         label: String,
         /// Comma-separated list of scopes. If omitted, the key has full access.
-        /// Valid scopes: operator.read, operator.write, operator.approvals, operator.pairing
+        /// Valid scopes: operator.admin, operator.read, operator.write, operator.approvals,
+        /// operator.pairing
         #[arg(long)]
         scopes: Option<String>,
     },
@@ -406,7 +407,7 @@ async fn create_api_key(label: &str, scopes_str: Option<String>) -> Result<()> {
     }
 
     // Parse and validate scopes
-    let scopes: Option<Vec<String>> = if let Some(ref s) = scopes_str {
+    let scopes: Vec<String> = if let Some(ref s) = scopes_str {
         let parsed: Vec<String> = s.split(',').map(|s| s.trim().to_string()).collect();
         for scope in &parsed {
             if !antre_gateway::auth::VALID_SCOPES.contains(&scope.as_str()) {
@@ -416,9 +417,9 @@ async fn create_api_key(label: &str, scopes_str: Option<String>) -> Result<()> {
                 );
             }
         }
-        Some(parsed)
+        parsed
     } else {
-        None
+        vec![antre_protocol::scopes::ADMIN.to_string()]
     };
 
     // Connect to database and create the key
@@ -427,17 +428,13 @@ async fn create_api_key(label: &str, scopes_str: Option<String>) -> Result<()> {
     let config = antre_config::discover_and_load();
     let store = antre_gateway::auth::CredentialStore::with_config(pool, &config.auth).await?;
 
-    let (id, raw_key) = store.create_api_key(label, scopes.as_deref()).await?;
+    let (id, raw_key) = store.create_api_key(label, Some(&scopes)).await?;
 
     println!("API key created successfully!");
     println!();
     println!("  ID:     {id}");
     println!("  Label:  {label}");
-    if let Some(ref s) = scopes {
-        println!("  Scopes: {}", s.join(", "));
-    } else {
-        println!("  Scopes: Full access (all scopes)");
-    }
+    println!("  Scopes: {}", scopes.join(", "));
     println!();
     println!("Key (save this now, it won't be shown again):");
     println!();

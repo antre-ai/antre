@@ -303,6 +303,10 @@ pub fn finalize_gateway_app(
     http_request_logs: bool,
 ) -> Router {
     let cors = build_cors_layer(Arc::clone(&app_state.gateway));
+    let router = router.layer(axum::middleware::from_fn_with_state(
+        app_state.clone(),
+        crate::route_access::route_access_gate,
+    ));
     // Auth gate covers the entire router -- public paths are exempted inside
     // `is_public_path()`.  Only compiled when the web-ui feature is enabled
     // (matches the old architecture where auth_gate was global).

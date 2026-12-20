@@ -218,6 +218,8 @@ export default {
 			"工具或指令碼透過 WebSocket 協定連線到 Antre 時，以此金鑰驗證身分。請在 connect 請求的 auth 物件中，將金鑰作為 api_key 欄位傳入。",
 		apiKeyCopyWarning: "請立即複製此金鑰，之後將不再顯示。",
 		fullAccess: "完整存取",
+		noAccess: "無存取權限",
+		noAccessHint: "此金鑰建立時沒有任何權限，因此會被拒絕。請撤銷它並建立新的金鑰。",
 		revoke: "撤銷",
 		noApiKeys: "尚無 API 金鑰",
 		apiKeysLoadFailed: "無法載入 API 金鑰",

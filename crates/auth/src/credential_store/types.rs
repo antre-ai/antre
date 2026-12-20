@@ -14,19 +14,16 @@ pub enum AuthMethod {
 #[derive(Debug, Clone)]
 pub struct AuthIdentity {
     pub method: AuthMethod,
-    /// Scopes granted to this identity. Empty for full access (password,
-    /// passkey, loopback). Populated for API keys with scope restrictions.
+    /// Scopes of an API key; without any, the key gives no access. Empty and
+    /// unused for the other methods, which have full access.
     pub scopes: Vec<String>,
 }
 
 impl AuthIdentity {
     /// Returns `true` if this identity has the given scope, or has
-    /// unrestricted access (password/passkey/loopback or unscooped API key).
+    /// unrestricted access (password, passkey, loopback).
     pub fn has_scope(&self, scope: &str) -> bool {
-        if self.method != AuthMethod::ApiKey {
-            return true;
-        }
-        self.scopes.is_empty() || self.scopes.iter().any(|s| s == scope)
+        self.method != AuthMethod::ApiKey || self.scopes.iter().any(|s| s == scope)
     }
 }
 

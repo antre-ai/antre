@@ -32,19 +32,13 @@ use {
 };
 
 use crate::{
-    auth_middleware::{AuthSession, rpc_scopes},
+    auth_middleware::{AuthSession, grants, rpc_scopes},
     server::AppState,
 };
 
 /// Gives a GraphQL operation the access its RPC method has.
 struct RpcAccess {
     scopes: Vec<String>,
-}
-
-impl RpcAccess {
-    fn has(&self, scope: &str) -> bool {
-        self.scopes.iter().any(|granted| granted == scope)
-    }
 }
 
 impl AccessPolicy for RpcAccess {
@@ -65,10 +59,7 @@ impl AccessPolicy for RpcAccess {
         // Events without a scope of their own carry chat and session content,
         // which takes `operator.read` to read with a method.
         let required = event_scope(event).unwrap_or(scopes::READ);
-        if self.has(scopes::ADMIN)
-            || self.has(required)
-            || (required == scopes::READ && self.has(scopes::WRITE))
-        {
+        if grants(&self.scopes, required) {
             return Ok(());
         }
         debug!(event, required, "graphql: event auth denied");

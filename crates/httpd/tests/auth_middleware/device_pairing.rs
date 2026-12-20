@@ -20,7 +20,10 @@ impl Daemon {
     async fn start() -> Self {
         let (addr, store) = start_auth_server().await;
         set_initial_test_password(&store).await;
-        let (_id, owner_key) = store.create_api_key("owner", None).await.unwrap();
+        let (_id, owner_key) = store
+            .create_api_key("owner", Some(&["operator.admin".into()]))
+            .await
+            .unwrap();
         Self {
             addr,
             store,

@@ -217,6 +217,8 @@ export default {
 			"工具或脚本通过 WebSocket 协议连接到 Antre 时，用此密钥验证身份。请在 connect 请求的 auth 对象中，将密钥作为 api_key 字段传递。",
 		apiKeyCopyWarning: "请立即复制此密钥，之后将不再显示。",
 		fullAccess: "完全访问",
+		noAccess: "无访问权限",
+		noAccessHint: "此密钥创建时没有任何权限，因此会被拒绝。请撤销它并创建新的密钥。",
 		revoke: "撤销",
 		noApiKeys: "暂无 API 密钥",
 		apiKeysLoadFailed: "无法加载 API 密钥",

@@ -18,6 +18,7 @@ pub mod error;
 pub mod files_routes;
 pub mod login_guard;
 pub mod request_throttle;
+pub mod route_access;
 pub mod server;
 pub mod ssh_routes;
 pub mod tools_routes;

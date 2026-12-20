@@ -47,7 +47,7 @@ mod tests {
             })),
             Access::Write
         );
-        assert_eq!(access(Some(&key(&[]))), Access::Write);
+        assert_eq!(access(Some(&key(&[]))), Access::None);
         assert_eq!(access(Some(&key(&[scopes::ADMIN]))), Access::Write);
         assert_eq!(access(Some(&key(&[scopes::WRITE]))), Access::Read);
         assert_eq!(access(Some(&key(&[scopes::READ]))), Access::Read);

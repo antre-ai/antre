@@ -23,7 +23,10 @@ async fn issue_ticket(addr: SocketAddr, key: &str) -> reqwest::Response {
 async fn admin_api_key_trades_a_ticket_for_a_session_cookie() {
     let (addr, store) = start_auth_server().await;
     set_initial_test_password(&store).await;
-    let (_id, key) = store.create_api_key("shell", None).await.unwrap();
+    let (_id, key) = store
+        .create_api_key("shell", Some(&["operator.admin".into()]))
+        .await
+        .unwrap();
 
     let issued = issue_ticket(addr, &key).await;
     assert_eq!(issued.status(), 200);

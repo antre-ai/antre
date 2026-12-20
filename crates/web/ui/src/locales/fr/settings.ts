@@ -234,6 +234,8 @@ export default {
 			"La clé authentifie l’outil ou le script qui se connecte à Antre par le protocole WebSocket. Transmettez-la dans le champ api_key de l’objet auth de la requête connect.",
 		apiKeyCopyWarning: "Copiez cette clé maintenant. Elle ne sera plus affichée.",
 		fullAccess: "Accès complet",
+		noAccess: "Aucun accès",
+		noAccessHint: "Cette clé a été créée sans permission et elle est refusée. Révoquez-la et créez-en une nouvelle.",
 		revoke: "Révoquer",
 		noApiKeys: "Aucune clé API pour l’instant",
 		apiKeysLoadFailed: "Impossible de charger les clés API",

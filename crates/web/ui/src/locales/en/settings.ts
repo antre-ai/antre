@@ -232,6 +232,8 @@ export default {
 			"The key proves who a tool is when it connects to Antre over the WebSocket protocol. Pass it as the api_key field in the auth object of the connect request.",
 		apiKeyCopyWarning: "Copy this key now. It won't be shown again.",
 		fullAccess: "Full access",
+		noAccess: "No access",
+		noAccessHint: "This key was created without permissions and is refused. Revoke it and create a new one.",
 		revoke: "Revoke",
 		noApiKeys: "No API keys yet",
 		apiKeysLoadFailed: "Could not load the API keys",

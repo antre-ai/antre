@@ -4,7 +4,7 @@
 mod devices;
 
 use {
-    crate::server::AppState,
+    crate::{auth_middleware::grants, server::AppState},
     antre_gateway::{
         auth::{AuthIdentity, AuthMethod},
         push::{
@@ -113,17 +113,12 @@ pub(crate) fn require_push_access(
     if identity.method != AuthMethod::ApiKey {
         return Ok(());
     }
-    if identity.scopes.is_empty()
-        || identity.scopes.iter().any(|scope| scope == scopes::ADMIN)
-        || match access {
-            PushAccess::Read => identity
-                .scopes
-                .iter()
-                .any(|scope| scope == scopes::READ || scope == scopes::WRITE),
-            PushAccess::Write => identity.scopes.iter().any(|scope| scope == scopes::WRITE),
-            PushAccess::Admin => false,
-        }
-    {
+    let required = match access {
+        PushAccess::Read => scopes::READ,
+        PushAccess::Write => scopes::WRITE,
+        PushAccess::Admin => scopes::ADMIN,
+    };
+    if grants(&identity.scopes, required) {
         Ok(())
     } else {
         Err(StatusCode::FORBIDDEN)
@@ -606,9 +601,9 @@ mod tests {
         );
 
         let unscoped = identity(AuthMethod::ApiKey, &[]);
-        assert!(require_push_access(Some(&unscoped), PushAccess::Read).is_ok());
-        assert!(require_push_access(Some(&unscoped), PushAccess::Write).is_ok());
-        assert!(require_push_access(Some(&unscoped), PushAccess::Admin).is_ok());
+        for access in [PushAccess::Read, PushAccess::Write, PushAccess::Admin] {
+            assert!(require_push_access(Some(&unscoped), access).is_err());
+        }
     }
 
     pub(super) fn test_state(push_service: Option<Arc<PushService>>) -> AppState {

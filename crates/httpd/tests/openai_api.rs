@@ -117,7 +117,11 @@ async fn v1_requires_a_key_even_from_loopback_before_setup() {
 #[tokio::test]
 async fn openai_and_operator_keys_stay_apart() {
     let server = Server::start(true).await;
-    let (_, operator_key) = server.store.create_api_key("op", None).await.unwrap();
+    let (_, operator_key) = server
+        .store
+        .create_api_key("op", Some(&["operator.admin".into()]))
+        .await
+        .unwrap();
     let scopes = vec!["openai.passthrough".to_string()];
     let (_, openai_key) = server
         .store
@@ -152,7 +156,11 @@ async fn openai_and_operator_keys_stay_apart() {
 #[tokio::test]
 async fn settings_routes_manage_keys_and_settings() {
     let server = Server::start(true).await;
-    let (_, admin) = server.store.create_api_key("admin", None).await.unwrap();
+    let (_, admin) = server
+        .store
+        .create_api_key("admin", Some(&["operator.admin".into()]))
+        .await
+        .unwrap();
     let client = reqwest::Client::new();
 
     let reader_scopes = vec!["operator.read".to_string()];
