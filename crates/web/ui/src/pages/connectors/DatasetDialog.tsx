@@ -119,7 +119,7 @@ function DraftPreview({ preview, compiled, outdated }: DraftPreviewProps): VNode
 					{ label: t("datasets.previewEnabled"), value: draft.enabled ? t("status.enabled") : t("status.disabled") },
 				]}
 			/>
-			<div role="status" className="empty:hidden">
+			<div role="status" className="empty:absolute">
 				{preview.warnings.length > 0 ? (
 					<Notice tone="warn" title={t("datasets.previewWarnings")}>
 						<ul className="list-disc pl-4">

@@ -143,7 +143,7 @@ export function AddRepositories(): VNode {
 	return (
 		<>
 			<InstallForm />
-			<div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
+			<div aria-live="polite" className="flex flex-col gap-2 empty:absolute">
 				{installProgresses.value.map(({ id, source }) => (
 					<Notice key={id} title={t("skills:installingSource", { source })}>
 						{t("skills:mayTakeWhile")}

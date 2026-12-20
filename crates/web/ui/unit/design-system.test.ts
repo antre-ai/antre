@@ -135,6 +135,13 @@ describe("its rules", () => {
 		assert.deepEqual(inScript("<Section title={name}>"), []);
 	});
 
+	test("see a status region that is not in the page until it speaks", () => {
+		assert.deepEqual(inScript('<div role="status" className="empty:hidden">'), ["hidden status region"]);
+		assert.deepEqual(inScript('<div\n\taria-live="polite"\n\tclassName="flex empty:hidden"\n>'), ["hidden status region"]);
+		assert.deepEqual(inScript('<div role="status" className="empty:absolute">'), []);
+		assert.deepEqual(inScript('<div className="empty:hidden">'), []);
+	});
+
 	test("see a colour that is not a token", () => {
 		assert.deepEqual(inScript('<p className="text-red-500">'), ["hard-coded colour"]);
 		assert.deepEqual(inScript('const tone = "#ff8800";'), ["hard-coded colour"]);

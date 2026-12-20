@@ -47,6 +47,8 @@ const OPEN_BLOCKS = new Set(["an-i", "an-type"]);
 const TEST_ID = /\b(?:testId|data-testid)="[^"]*"/g;
 const DATE_OR_NUMBER = /\.toLocale(?:Date|Time)?String\(/;
 
+const LIVE_REGION = /\baria-live\b|\brole="(?:status|alert|log)"/;
+
 /** Comments are blanked, so that line numbers stay right. */
 function withoutComments(source: string): string {
 	return source
@@ -105,6 +107,7 @@ export function checkScript(file: string, source: string, words: Vocabulary): Fi
 		const add = (rule: string): number => found.push({ file, line, rule, text: lines[line - 1].trim().slice(0, 140) });
 		if (CONTROLS.has(name) && !/\btype="(?:hidden|file)"/.test(attributes)) add("raw control");
 		if (name !== "iframe" && /(?:^|\s)title[=\s]/.test(attributes)) add("native tooltip");
+		if (LIVE_REGION.test(attributes) && /\bempty:hidden\b/.test(attributes)) add("hidden status region");
 	}
 	lines.forEach((text, index) => {
 			const add = (rule: string): number => found.push({ file, line: index + 1, rule, text: text.trim().slice(0, 140) });

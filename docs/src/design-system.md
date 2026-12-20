@@ -256,7 +256,8 @@ showToast(t("keys.deleted"), "success", { action: { label: t("keys.undo"), onCli
 - A status region (`role="status"`, `aria-live`) is in the page before its text:
   one that comes with its text is often not read. `FormMessage`, `SaveButton` and
   `StatusDot` with a text can stay there empty: they take no room, also as the only
-  content of a `ListRow`.
+  content of a `ListRow`. A region of your own takes `empty:absolute`: with
+  `empty:hidden` it is not there for a screen reader.
 
 ### Tooltips
 
@@ -631,7 +632,7 @@ stroke; `npm run build:theme` makes its name a type.
 
 | Check | What it refuses |
 |-------|-----------------|
-| `unit/design-system.test.ts` (`npm run test:unit`) | In a page: a raw control, a tooltip of the browser, an old class, a colour that is not a token, an emoji, a date written out of `format.ts`, an inline style, a class of the library. In a sheet of an area: the same colours, `!important`, a rule that changes the library or styles an element everywhere. Its few exceptions are in that file, each with its reason and its count |
+| `unit/design-system.test.ts` (`npm run test:unit`) | In a page: a raw control, a tooltip of the browser, an old class, a colour that is not a token, an emoji, a date written out of `format.ts`, a status region that is hidden while it is empty, an inline style, a class of the library. In a sheet of an area: the same colours, `!important`, a rule that changes the library or styles an element everywhere. Its few exceptions are in that file, each with its reason and its count |
 | `e2e/specs/tidy-layout.spec.js` | In the chat and in each section of the settings, on a phone and on a desktop: controls of one row that differ in height, an icon button that is not square, what leaves the screen or is cut, a target too small for a finger. `expectTidyLayout(page, name)` of `e2e/layout.js` checks any other page or dialog |
 | `e2e/specs/contrast.spec.js` | Text under 4.5:1, in both themes |
 | `e2e/gallery/` (`npm run e2e:gallery`) | All of this, with the keyboard, for each component in each state |

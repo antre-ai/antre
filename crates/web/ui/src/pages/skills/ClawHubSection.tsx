@@ -229,7 +229,7 @@ function ClawHubDetail({ result }: { result: ClawHubResult }): VNode {
 			) : null}
 			{info.value ? <ClawHubFacts info={info.value} scan={scan.value} result={result} /> : null}
 			{job.failures.length ? <Notice tone="error">{job.failures[0]}</Notice> : null}
-			<div aria-live="polite" className="empty:hidden">
+			<div aria-live="polite" className="empty:absolute">
 				{installed ? (
 					<Notice tone="ok" title={t("skills:clawhub.installed")}>
 						{!skill || isOff(skill) ? t("skills:clawhub.installedText") : null}

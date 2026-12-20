@@ -68,7 +68,7 @@ function RefreshSummary(): VNode {
 			: "",
 	].filter(Boolean);
 	return (
-		<div role="status" className="text-small text-ink-muted empty:hidden">
+		<div role="status" className="text-small text-ink-muted empty:absolute">
 			{lines.length > 0 ? lines.join(" ") : null}
 		</div>
 	);
@@ -184,7 +184,7 @@ function ProvidersPageComponent(): VNode {
 			<ActionFailure />
 			<RefreshProgress />
 			<RefreshSummary />
-			<div aria-live="polite" className="empty:hidden">
+			<div aria-live="polite" className="empty:absolute">
 				<PendingKeyImport />
 			</div>
 			<KeyBackups />

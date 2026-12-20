@@ -149,7 +149,7 @@ export function AccountList({ group }: AccountListProps): VNode {
 			data-testid="provider-accounts"
 			actions={<AddAccountButtons {...form} />}
 		>
-			<div aria-live="polite" className="empty:hidden">
+			<div aria-live="polite" className="empty:absolute">
 				{login ? <LoginProgress provider={provider} login={login} /> : null}
 			</div>
 			{loadError ? (

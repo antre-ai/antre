@@ -68,7 +68,7 @@ export function TestConnectionDialog({ account, onClose }: TestConnectionDialogP
 			subtitle={account.name}
 			footer={<Button onClick={onClose}>{t("close")}</Button>}
 		>
-			<div aria-live="polite" className="empty:hidden">
+			<div aria-live="polite" className="empty:absolute">
 				{works || error ? null : <Loading label={t("connections.testing")} />}
 				{works ? <Notice tone="ok">{works}</Notice> : null}
 			</div>
