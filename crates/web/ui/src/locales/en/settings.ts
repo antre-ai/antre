@@ -979,6 +979,7 @@ export default {
 		tmuxWindows: "Tabs of the terminal",
 		newTab: "Open a tab",
 		output: "Output of the terminal",
+		leaveHint: "{{keys}} leaves the terminal",
 		runInstall: "Run the install command",
 		metaPersistent: "Shell of {{user}}, kept when you leave this page (tmux)",
 		metaEphemeral: "Shell of {{user}}, which ends when you leave this page",

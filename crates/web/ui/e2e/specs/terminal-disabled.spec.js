@@ -281,4 +281,73 @@ test.describe("Terminal controls", () => {
 		await expect(page.locator("#terminalStatus")).toBeEmpty();
 		expect(errors).toHaveLength(0);
 	});
+
+	test("Shift+Escape leaves the shell, and the page says so", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		const shell = await mockShell(page, PERSISTENT, [{ id: "@1", index: 0, name: "zsh", active: true }]);
+		await navigateAndWait(page, "/settings/terminal");
+		const input = page.getByRole("textbox", { name: "Terminal input", exact: true });
+		await expect(input).toBeFocused();
+		await expect(input).toHaveAccessibleDescription(/leaves the terminal$/);
+		await expect(page.getByText(/leaves the terminal$/)).toBeVisible();
+
+		await page.keyboard.press("Tab");
+		await expect(input).toBeFocused();
+		await expect.poll(() => shell.sent.filter(({ type }) => type === "input").map(({ data }) => data)).toEqual(["\t"]);
+
+		await page.keyboard.press("Shift+Escape");
+		await expect(page.getByRole("combobox", { name: "Runs on", exact: true })).toBeFocused();
+		await page.keyboard.press("Tab");
+		await expect(page.getByRole("tab", { name: "0: zsh", exact: true })).toBeFocused();
+		expect(shell.sent.filter(({ type }) => type === "input")).toHaveLength(1);
+		expect(errors).toHaveLength(0);
+	});
+
+	test("the tabs and the place of the shell can be read at every width, in French", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		const shell = await mockShell(
+			page,
+			PERSISTENT,
+			["zsh", "logs", "build"].map((name, index) => ({ id: `@${index}`, index, name, active: index === 0 })),
+		);
+		const place = page.getByRole("combobox", { name: "S’exécute sur", exact: true });
+		for (const width of [320, 390, 820, 1280]) {
+			await page.setViewportSize({ width, height: 900 });
+			await navigateAndWait(page, "/settings/terminal");
+			await expect(place).toHaveText(/Cette machine/);
+			const cut = await place.evaluate((select) => {
+				const { font, paddingLeft, paddingRight } = getComputedStyle(select);
+				const pen = document.createElement("canvas").getContext("2d");
+				pen.font = font;
+				const room = select.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight);
+				return pen.measureText("Cette machine").width > room;
+			});
+			expect(cut, `the machine is cut at ${width} px`).toBe(false);
+
+			const tabs = page.getByRole("tablist", { name: "Onglets du terminal", exact: true });
+			await expect(tabs.getByRole("tab")).toHaveCount(3);
+			expect((await tabs.boundingBox()).width, `tabs at ${width} px`).toBeGreaterThan(200);
+			await tabs.getByRole("tab", { name: "2: build", exact: true }).click();
+			await tabs.getByRole("tab", { name: "0: zsh", exact: true }).click();
+			await expect(page.getByRole("button", { name: "Ouvrir un onglet", exact: true })).toBeEnabled();
+		}
+		expect(shell.sent.filter(({ type }) => type === "switch_window")).toHaveLength(8);
+		expect(errors).toHaveLength(0);
+	});
+
+	test("what the page says of the shell follows the language", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		await mockShell(page, PERSISTENT, [
+			{ id: "@1", index: 0, name: "zsh", active: true },
+			{ id: "@2", index: 1, name: "logs", active: false },
+		]);
+		await navigateAndWait(page, "/settings/terminal");
+		await page.getByRole("tab", { name: "1: logs", exact: true }).click();
+		await expect(page.locator("#terminalStatus")).toHaveText("Tab changed");
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+		await expect(page.locator("#terminalMeta")).toHaveText("Shell de ada, gardé quand vous quittez cette page (tmux)");
+		await expect(page.locator("#terminalStatus")).toHaveText("Onglet changé");
+		expect(errors).toHaveLength(0);
+	});
 });

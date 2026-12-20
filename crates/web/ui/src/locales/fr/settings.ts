@@ -993,6 +993,7 @@ export default {
 		tmuxWindows: "Onglets du terminal",
 		newTab: "Ouvrir un onglet",
 		output: "Sortie du terminal",
+		leaveHint: "{{keys}} pour quitter le terminal",
 		runInstall: "Lancer la commande d’installation",
 		metaPersistent: "Shell de {{user}}, gardé quand vous quittez cette page (tmux)",
 		metaEphemeral: "Shell de {{user}}, qui s’arrête quand vous quittez cette page",

@@ -2,10 +2,14 @@
 
 import { signal } from "@preact/signals";
 import type { RefObject, VNode } from "preact";
+import { useRef } from "preact/hooks";
 import { StatusDot } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { PageHeader } from "../../components/ui/Card";
 import { CodeBlock } from "../../components/ui/CodeBlock";
+import { useNarrow } from "../../components/ui/hooks";
+import { IconButton } from "../../components/ui/IconButton";
+import { keyCombination } from "../../components/ui/keys";
 import { Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { Select } from "../../components/ui/Select";
@@ -25,14 +29,26 @@ export type StatusLevel = "ok" | "error" | "neutral";
 const TABS_ID = "terminal-window";
 
 export interface StateText {
-	text: string;
+	/** Not the text itself, which would keep the language it was written in. */
+	say: () => string;
 	level: StatusLevel;
 }
 
+export const SAYS_NOTHING = (): string => "";
+
+/** What leaves the shell, which takes Tab and Escape for itself. The same keys leave the panes of a session. */
+export const LEAVE_KEYS = ["Shift", "Esc"];
+/** Where the focus goes then: the first control above the shell. */
+export const TARGET_ID = "terminalTarget";
+export const LEAVE_HINT_ID = "terminalLeaveHint";
+
+/** Under this, in px, the tabs need the room of the text of the button that adds one. */
+const ROOM_FOR_NEW_TAB = 440;
+
 /** Whether the shell is there, whose it is, and whether it survives a reload. */
-export const connection = signal<StateText>({ text: "", level: "neutral" });
+export const connection = signal<StateText>({ say: SAYS_NOTHING, level: "neutral" });
 /** What just happened: a tab was opened, a command was sent, something failed. */
-export const status = signal<StateText>({ text: "", level: "neutral" });
+export const status = signal<StateText>({ say: SAYS_NOTHING, level: "neutral" });
 export const size = signal({ cols: 0, rows: 0 });
 export const available = signal(false);
 /** tmux keeps the shell: it has windows, and one can be added. */
@@ -50,8 +66,8 @@ export const containers = signal<string[]>([]);
 export const target = signal("");
 
 export function resetView(): void {
-	connection.value = { text: "", level: "neutral" };
-	status.value = { text: "", level: "neutral" };
+	connection.value = { say: SAYS_NOTHING, level: "neutral" };
+	status.value = { say: SAYS_NOTHING, level: "neutral" };
 	size.value = { cols: 0, rows: 0 };
 	available.value = false;
 	persistent.value = false;
@@ -97,10 +113,10 @@ export function TerminalView({ actions, screen }: TerminalViewProps): VNode {
 }
 
 function Connection(): VNode {
-	const { text, level } = connection.value;
+	const { say, level } = connection.value;
 	return (
 		<StatusDot id="terminalMeta" tone={level}>
-			{text}
+			{say()}
 		</StatusDot>
 	);
 }
@@ -149,36 +165,44 @@ function windowLabel({ index, name }: WindowInfo): string {
 }
 
 function ShellBar({ actions }: { actions: TerminalActions }): VNode {
+	const bar = useRef<HTMLDivElement>(null);
+	const isNarrow = useNarrow(bar, ROOM_FOR_NEW_TAB);
 	const host = { value: "", label: t("settings:terminal.host") };
 	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<label htmlFor="terminalTarget" className="shrink-0 text-xs text-ink-muted">
-				{t("settings:terminal.target")}
-			</label>
-			<div className="w-56 max-md:min-w-0 max-md:flex-1">
-				<Select
-					id="terminalTarget"
-					value={target.value}
-					onChange={actions.changeTarget}
-					options={[host, ...containers.value.map((name) => ({ value: name, label: name }))]}
-				/>
+		<div ref={bar} className="flex flex-wrap items-center gap-2">
+			<div className="flex min-w-0 items-center gap-2 max-md:basis-full">
+				<label htmlFor={TARGET_ID} className="shrink-0 text-xs text-ink-muted">
+					{t("settings:terminal.target")}
+				</label>
+				<div className="w-56 max-md:min-w-0 max-md:flex-1">
+					<Select
+						id={TARGET_ID}
+						value={target.value}
+						onChange={actions.changeTarget}
+						options={[host, ...containers.value.map((name) => ({ value: name, label: name }))]}
+					/>
+				</div>
 			</div>
-			<div id="terminalTabs" className="min-w-0 flex-1 max-md:order-last max-md:basis-full" hidden={!persistent.value}>
+			<div id="terminalTabs" className="min-w-0 flex-1 basis-72 max-md:basis-0" hidden={!persistent.value}>
 				<WindowTabs openWindow={actions.openWindow} />
 			</div>
-			<Button
-				id="terminalNewTab"
-				className="ml-auto"
-				icon="plus"
-				busy={creatingWindow.value}
-				disabled={!available.value}
-				disabledReason={available.value && !persistent.value ? noTabsReason() : undefined}
-				onClick={actions.createWindow}
-			>
-				{t("settings:terminal.newTab")}
-			</Button>
+			<NewTabButton iconOnly={isNarrow && persistent.value} onClick={actions.createWindow} />
 		</div>
 	);
+}
+
+function NewTabButton({ iconOnly, onClick }: { iconOnly: boolean; onClick: () => void }): VNode {
+	const label = t("settings:terminal.newTab");
+	const common = {
+		id: "terminalNewTab",
+		icon: "plus",
+		className: "ml-auto",
+		busy: creatingWindow.value,
+		disabled: !available.value,
+		disabledReason: available.value && !persistent.value ? noTabsReason() : undefined,
+		onClick,
+	} as const;
+	return iconOnly ? <IconButton {...common} size="md" label={label} /> : <Button {...common}>{label}</Button>;
 }
 
 function noTabsReason(): string {
@@ -228,12 +252,17 @@ const STATUS_COLOURS: Record<StatusLevel, string> = {
 };
 
 function StatusLine(): VNode {
-	const { text, level } = status.value;
+	const { say, level } = status.value;
 	return (
-		<div className={`min-h-5 text-xs ${STATUS_COLOURS[level]}`}>
-			<StatusDot id="terminalStatus" tone={level}>
-				{text}
-			</StatusDot>
+		<div className="flex min-h-5 flex-wrap items-center justify-between gap-x-3 text-xs">
+			<div className={STATUS_COLOURS[level]}>
+				<StatusDot id="terminalStatus" tone={level}>
+					{say()}
+				</StatusDot>
+			</div>
+			<p id={LEAVE_HINT_ID} className="text-ink-muted pointer-coarse:hidden">
+				{t("settings:terminal.leaveHint", { keys: keyCombination(LEAVE_KEYS) })}
+			</p>
 		</div>
 	);
 }

@@ -951,6 +951,7 @@ export default {
 		tmuxWindows: "終端機的分頁",
 		newTab: "開啟分頁",
 		output: "終端機輸出",
+		leaveHint: "按 {{keys}} 離開終端機",
 		runInstall: "執行安裝指令",
 		metaPersistent: "{{user}} 的 Shell，離開此頁面後仍會保留（tmux）",
 		metaEphemeral: "{{user}} 的 Shell，離開此頁面後即結束",

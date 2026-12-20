@@ -948,6 +948,7 @@ export default {
 		tmuxWindows: "终端的标签页",
 		newTab: "打开标签页",
 		output: "终端输出",
+		leaveHint: "按 {{keys}} 离开终端",
 		runInstall: "运行安装命令",
 		metaPersistent: "{{user}} 的 Shell，离开此页面后仍会保留（tmux）",
 		metaEphemeral: "{{user}} 的 Shell，离开此页面后即结束",

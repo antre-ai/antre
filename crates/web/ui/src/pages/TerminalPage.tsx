@@ -63,6 +63,8 @@ interface XtermInstance {
 	parser: { registerOscHandler: (code: number, handler: () => boolean) => { dispose: () => void } };
 	loadAddon: (addon: FitAddonInstance) => void;
 	open: (el: HTMLElement) => void;
+	textarea?: HTMLTextAreaElement;
+	attachCustomKeyEventHandler: (handler: (event: KeyboardEvent) => boolean) => void;
 	onData: (handler: (data: string) => void) => { dispose: () => void };
 	onResize: (handler: (size: { cols: number; rows: number }) => void) => { dispose: () => void };
 	write: (data: string | Uint8Array, callback?: () => void) => void;
@@ -162,12 +164,12 @@ function clearWindowsRefreshTimer(): void {
 	}
 }
 
-function setStatus(text: string, level: StatusLevel = "neutral"): void {
-	view.status.value = { text, level };
+function setStatus(say: StateText["say"], level: StatusLevel = "neutral"): void {
+	view.status.value = { say, level };
 }
 
-function setConnection(text: string, level: StatusLevel = "neutral"): void {
-	view.connection.value = { text, level };
+function setConnection(say: StateText["say"], level: StatusLevel = "neutral"): void {
+	view.connection.value = { say, level };
 }
 
 interface RawWindowPayload {
@@ -231,7 +233,7 @@ async function refreshTerminalWindows(opts?: { preferredWindowId?: string | null
 		if (pendingWindowId && view.activeWindowId.value === pendingWindowId) pendingWindowId = null;
 		if (!view.persistent.value) clearWindowsRefreshTimer();
 	} catch (e) {
-		if (!opts?.silent) setStatus(withReason(t("common:errors.terminalRefreshFailed"), e), "error");
+		if (!opts?.silent) setStatus(() => withReason(t("common:errors.terminalRefreshFailed"), e), "error");
 	}
 }
 
@@ -300,7 +302,7 @@ function requestWindowSwitch(windowId: string): boolean {
 	if (!(view.persistent.value && windowId)) return false;
 	pendingWindowId = windowId;
 	view.activeWindowId.value = windowId;
-	setStatus(t("settings:terminal.switching"));
+	setStatus(() => t("settings:terminal.switching"));
 	return socket?.readyState === WebSocket.OPEN && sendSocketMessage({ type: "switch_window", window: windowId });
 }
 
@@ -309,7 +311,7 @@ function handleActiveWindowEvent(payload: TerminalMessage): void {
 	if (!wid) return;
 	view.activeWindowId.value = wid;
 	pendingWindowId = null;
-	setStatus(t("settings:terminal.switched"), "ok");
+	setStatus(() => t("settings:terminal.switched"), "ok");
 	startWindowsRefreshLoop();
 	kickResizeSettleLoop();
 	if (xterm) xterm.focus();
@@ -327,7 +329,7 @@ function onWindowTabClick(windowId: string): void {
 async function createTerminalWindow(): Promise<void> {
 	if (!(view.persistent.value && view.available.value) || view.creatingWindow.value) return;
 	view.creatingWindow.value = true;
-	setStatus(t("settings:terminal.creatingTab"));
+	setStatus(() => t("settings:terminal.creatingTab"));
 	try {
 		const p = await askTerminalWindows({
 			method: "POST",
@@ -348,11 +350,11 @@ async function createTerminalWindow(): Promise<void> {
 			view.activeWindowId.value = cid;
 			pendingWindowId = null;
 		}
-		setStatus(t("settings:terminal.tabCreated"), "ok");
+		setStatus(() => t("settings:terminal.tabCreated"), "ok");
 		if (xterm) xterm.reset();
 		connectTerminalSocket();
 	} catch (e) {
-		setStatus(withReason(t("common:errors.createTabFailed"), e), "error");
+		setStatus(() => withReason(t("common:errors.createTabFailed"), e), "error");
 	} finally {
 		view.creatingWindow.value = false;
 	}
@@ -413,6 +415,13 @@ function flushInputQueue(): void {
 		}, INPUT_FLUSH_MS);
 }
 
+/** False for the keys that leave the shell, see `view.LEAVE_KEYS`. */
+function isForShell(event: KeyboardEvent): boolean {
+	if (!(event.key === "Escape" && event.shiftKey)) return true;
+	if (event.type === "keydown") document.getElementById(view.TARGET_ID)?.focus();
+	return false;
+}
+
 async function initXterm(): Promise<void> {
 	await ensureXtermModules();
 	const { current: terminalEl } = screen;
@@ -432,6 +441,8 @@ async function initXterm(): Promise<void> {
 	fitAddon = new FitAddonCtorRef();
 	xterm.loadAddon(fitAddon);
 	xterm.open(terminalEl);
+	xterm.textarea?.setAttribute("aria-describedby", view.LEAVE_HINT_ID);
+	xterm.attachCustomKeyEventHandler(isForShell);
 	xtermDataDisposable = xterm.onData((d: string) => queueInput(d));
 	xtermResizeDisposable = xterm.onResize((sz: { cols: number; rows: number }) => {
 		updateSizeIndicator(sz.cols, sz.rows);
@@ -534,8 +545,7 @@ function scheduleReconnect(): void {
 	}, RECONNECT_DELAY_MS);
 }
 
-function connectionText({ persistenceEnabled, user }: ReadyPayload): string {
-	const { value: container } = view.target;
+function connectionText({ persistenceEnabled, user }: ReadyPayload, container: string): string {
 	if (container) return t("settings:terminal.metaContainer", { name: container });
 	const who = { user: user || t("settings:terminal.unknownUser") };
 	return persistenceEnabled ? t("settings:terminal.metaPersistent", who) : t("settings:terminal.metaEphemeral", who);
@@ -544,13 +554,14 @@ function connectionText({ persistenceEnabled, user }: ReadyPayload): string {
 /** A failure or a wait that dates from the former shell says nothing of the new one. */
 function dropStaleStatus(): void {
 	const { value: status } = view.status;
-	if (status === statusBeforeShell && status.level !== "ok") setStatus("");
+	if (status === statusBeforeShell && status.level !== "ok") setStatus(view.SAYS_NOTHING);
 }
 
 function applyReadyPayload(payload: ReadyPayload): void {
 	const { available, persistenceAvailable, tmuxInstallCommand = "" } = payload;
 	// The server speaks of the tmux of the host, which a shell in a container does not use.
-	const onHost = !view.target.value;
+	const { value: container } = view.target;
+	const onHost = !container;
 	const persistent = onHost && payload.persistenceEnabled;
 	dropStaleStatus();
 	view.available.value = !!available;
@@ -564,10 +575,10 @@ function applyReadyPayload(payload: ReadyPayload): void {
 	if (!available) {
 		clearWindowsRefreshTimer();
 		updateSizeIndicator(0, 0);
-		setConnection(t("settings:terminal.metaUnavailable"), "error");
+		setConnection(() => t("settings:terminal.metaUnavailable"), "error");
 		return;
 	}
-	setConnection(connectionText(payload), "ok");
+	setConnection(() => connectionText(payload, container), "ok");
 	kickResizeSettleLoop();
 	updateSizeIndicator(xterm?.cols || 0, xterm?.rows || 0);
 	if (persistent) {
@@ -600,10 +611,10 @@ function handleTerminalMessage(payload: TerminalMessage): void {
 		case "status":
 			// The page already offers the command that the server writes in its sentence.
 			if (view.installCommand.value && payload.text?.includes(view.installCommand.value)) break;
-			setStatus(payload.text || "", statusLevel(payload.level));
+			setStatus(() => payload.text || "", statusLevel(payload.level));
 			break;
 		case "error":
-			setStatus(payload.error || t("common:errors.terminalError"), "error");
+			setStatus(() => payload.error || t("common:errors.terminalError"), "error");
 			break;
 		case "pong":
 			break;
@@ -614,7 +625,7 @@ function handleTerminalMessage(payload: TerminalMessage): void {
 
 function connectTerminalSocket(): void {
 	if (typeof WebSocket === "undefined") {
-		setConnection(t("settings:terminal.noWebsocket"), "error");
+		setConnection(() => t("settings:terminal.noWebsocket"), "error");
 		return;
 	}
 	clearReconnectTimer();
@@ -631,7 +642,7 @@ function connectTerminalSocket(): void {
 	if (params.length > 0) wsUrl += `?${params.join("&")}`;
 	socket = new WebSocket(wsUrl);
 	statusBeforeShell = view.status.value;
-	setConnection(t("settings:terminal.connecting"));
+	setConnection(() => t("settings:terminal.connecting"));
 	socket.onmessage = (ev: MessageEvent) => {
 		let p: TerminalMessage | null = null;
 		try {
@@ -649,7 +660,7 @@ function connectTerminalSocket(): void {
 		view.available.value = false;
 		clearWindowsRefreshTimer();
 		if (shuttingDown) return;
-		setConnection(t("settings:terminal.reconnecting"), "error");
+		setConnection(() => t("settings:terminal.reconnecting"), "error");
 		scheduleReconnect();
 	};
 }
@@ -662,10 +673,10 @@ function runInstall(): void {
 	const { value: command } = view.installCommand;
 	if (!(view.available.value && command)) return;
 	if (!sendSocketMessage({ type: "input", data: `${command}\n` })) {
-		setStatus(t("settings:terminal.queueFailed"), "error");
+		setStatus(() => t("settings:terminal.queueFailed"), "error");
 		return;
 	}
-	setStatus(t("settings:terminal.queued", { command }), "ok");
+	setStatus(() => t("settings:terminal.queued", { command }), "ok");
 	xterm?.focus();
 }
 
@@ -675,7 +686,7 @@ function changeTarget(container: string): void {
 	view.available.value = false;
 	view.persistent.value = false;
 	clearWindowsRefreshTimer();
-	setStatus("");
+	setStatus(view.SAYS_NOTHING);
 	connectTerminalSocket();
 }
 
@@ -694,7 +705,7 @@ export async function initTerminal(container: HTMLElement): Promise<void> {
 	shuttingDown = false;
 	pendingWindowId = null;
 	view.resetView();
-	setConnection(t("settings:terminal.connecting"));
+	setConnection(() => t("settings:terminal.connecting"));
 	const actions: view.TerminalActions = {
 		sendControl,
 		changeTarget,
@@ -710,7 +721,7 @@ export async function initTerminal(container: HTMLElement): Promise<void> {
 		await refreshTerminalWindows({ silent: true });
 		if (_container === container) connectTerminalSocket();
 	} catch (err) {
-		setConnection(withReason(t("common:errors.terminalInitFailed"), err), "error");
+		setConnection(() => withReason(t("common:errors.terminalInitFailed"), err), "error");
 	}
 }
 
