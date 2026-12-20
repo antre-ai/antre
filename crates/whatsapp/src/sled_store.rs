@@ -7,7 +7,7 @@
 
 use std::{
     fmt::Write,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, RwLock},
     time::Duration,
 };
@@ -56,6 +56,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 /// with it. Dropping the store would thus never release the lock that sled has
 /// on the folder: [`SledStore::close`] does.
 pub struct SledStore {
+    folder: PathBuf,
     trees: RwLock<Option<Arc<Trees>>>,
 }
 
@@ -105,9 +106,16 @@ fn decode_persistent<T: DeserializeOwned>(bytes: &[u8]) -> Result<T> {
 impl SledStore {
     /// Open or create a sled database at the given path.
     pub fn open(path: impl AsRef<Path>) -> std::result::Result<Self, sled::Error> {
+        let folder = path.as_ref().to_path_buf();
         Ok(Self {
-            trees: RwLock::new(Some(Arc::new(Trees::open(path)?))),
+            trees: RwLock::new(Some(Arc::new(Trees::open(&folder)?))),
+            folder,
         })
+    }
+
+    /// Where the keys are, even if the settings have changed since.
+    pub(crate) fn folder(&self) -> &Path {
+        &self.folder
     }
 
     /// Write what is pending and release the folder, so that it can be opened

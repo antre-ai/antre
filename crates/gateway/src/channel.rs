@@ -8,7 +8,7 @@ use {
 
 use {
     antre_channels::{
-        ChannelOutbound, ChannelType, RemovalWarning,
+        ChannelOutbound, ChannelType, RemovalWarning, SavedAccounts,
         message_log::MessageLog,
         plugin::ChannelHealthSnapshot,
         registry::ChannelRegistry,
@@ -149,6 +149,28 @@ impl LiveChannelService {
             message_log,
             session_metadata,
             providers,
+        }
+    }
+
+    /// What is saved of the accounts of a channel, as far as it can be read:
+    /// the removal of `account_id` goes on without it.
+    async fn saved_accounts(&self, channel_type: ChannelType, account_id: &str) -> SavedAccounts {
+        let channel_type = channel_type.as_str();
+        let (removed, all) =
+            tokio::join!(self.store.get(channel_type, account_id), self.store.list());
+        if let Some(error) = removed.as_ref().err().or(all.as_ref().err()) {
+            warn!(account_id, channel_type, %error, "could not read the saved channels");
+        }
+        SavedAccounts {
+            removed: removed.ok().flatten().map(|channel| channel.config),
+            others: all
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|channel| {
+                    channel.channel_type == channel_type && channel.account_id != account_id
+                })
+                .map(|channel| (channel.account_id, channel.config))
+                .collect(),
         }
     }
 
@@ -371,9 +393,10 @@ impl ChannelService for LiveChannelService {
             channel_type = channel_type.as_str(),
             "removing channel account"
         );
+        let saved = self.saved_accounts(channel_type, account_id).await;
         let mut warnings = self
             .registry
-            .remove_account(channel_type.as_str(), account_id)
+            .remove_account(channel_type.as_str(), account_id, &saved)
             .await
             .map_err(|e| {
                 error!(error = %e, account_id, channel_type = channel_type.as_str(), "failed to remove account");

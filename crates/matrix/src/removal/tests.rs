@@ -4,7 +4,7 @@ use std::{
 };
 
 use {
-    antre_channels::{ChannelPlugin, otp::OtpState},
+    antre_channels::{ChannelPlugin, SavedAccounts, otp::OtpState},
     antre_config::TestDataDirRestore,
     matrix_sdk::{SessionMeta, SessionTokens, authentication::matrix::MatrixSession},
     serde_json::json,
@@ -19,6 +19,7 @@ use {
     super::*,
     crate::{
         client::build_client,
+        config::MatrixAccountConfig,
         plugin::MatrixPlugin,
         state::{AccountState, AccountTasks},
     },
@@ -73,13 +74,39 @@ impl Setup {
             })
             .await
             .unwrap();
+        self.insert(account_id, config, client, AccountTasks::default());
+    }
+
+    async fn remove(&mut self, account_id: &str) -> Vec<RemovalWarning> {
+        self.remove_saved(account_id, SavedAccounts::default())
+            .await
+    }
+
+    async fn remove_saved(
+        &mut self,
+        account_id: &str,
+        saved: SavedAccounts,
+    ) -> Vec<RemovalWarning> {
+        self.plugin
+            .remove_account(account_id, &saved)
+            .await
+            .unwrap()
+    }
+
+    fn insert(
+        &self,
+        account_id: &str,
+        config: MatrixAccountConfig,
+        client: Client,
+        tasks: AccountTasks,
+    ) {
         self.plugin.insert_account(AccountState {
             account_id: account_id.into(),
             config,
             client,
             message_log: None,
             event_sink: None,
-            tasks: AccountTasks::default(),
+            tasks,
             bot_user_id: "@bot:example.org".into(),
             ownership_startup_error: None,
             initial_sync_complete: AtomicBool::new(true),
@@ -88,10 +115,6 @@ impl Setup {
             verification: Mutex::new(Default::default()),
             oidc_pending: Mutex::new(None),
         });
-    }
-
-    async fn remove(&mut self, account_id: &str) -> Vec<RemovalWarning> {
-        self.plugin.remove_account(account_id).await.unwrap()
     }
 }
 
@@ -273,6 +296,33 @@ async fn files_shared_with_a_running_account_are_kept() {
 
     assert_eq!(code(&warnings), ["sign_out_failed", "files_kept"]);
     assert!(setup.file("my-bot/matrix-sdk-crypto.sqlite3").exists());
+}
+
+#[tokio::test]
+#[serial]
+async fn an_account_that_is_not_running_is_known_by_its_saved_settings() {
+    let mut setup = Setup::new();
+    let shared = setup.write("my-bot/keys");
+    setup.write("main/keys");
+    let token = json!({ "homeserver": UNREACHABLE, "access_token": "token-of-the-session" });
+
+    let token = setup
+        .remove_saved("main", SavedAccounts {
+            removed: Some(token),
+            ..Default::default()
+        })
+        .await;
+    let same_files = setup
+        .remove_saved("My bot", SavedAccounts {
+            removed: Some(with_password(UNREACHABLE)),
+            others: vec![("my-bot".into(), with_password(UNREACHABLE))],
+        })
+        .await;
+
+    assert_eq!(code(&token), ["session_kept"]);
+    assert!(!setup.file("main").exists());
+    assert_eq!(code(&same_files), ["sign_out_failed", "files_kept"]);
+    assert!(shared.exists());
 }
 
 #[tokio::test]

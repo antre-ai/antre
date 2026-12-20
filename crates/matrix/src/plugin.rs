@@ -11,6 +11,7 @@ use {
 
 use antre_channels::{
     ChannelConfigView, Error as ChannelError, RemovalWarning, Result as ChannelResult,
+    SavedAccounts,
     message_log::MessageLog,
     otp::{OtpChallengeInfo, OtpState},
     plugin::{
@@ -377,17 +378,31 @@ impl ChannelPlugin for MatrixPlugin {
         Ok(())
     }
 
-    async fn remove_account(&mut self, account_id: &str) -> ChannelResult<Vec<RemovalWarning>> {
+    async fn remove_account(
+        &mut self,
+        account_id: &str,
+        saved: &SavedAccounts,
+    ) -> ChannelResult<Vec<RemovalWarning>> {
         let mut warnings = Vec::new();
         match self.take_account(account_id) {
             Some(state) => {
                 state.tasks.stop().await;
-                warnings.extend(removal::sign_out(&state.client, &state.config).await);
+                let mode = client::auth_mode(&state.config).ok();
+                warnings.extend(removal::sign_out(&state.client, mode).await);
                 info!(account_id, "matrix account removed");
             },
-            None => warnings.extend(removal::not_signed_out(account_id)),
+            None => {
+                let mode = saved
+                    .removed
+                    .clone()
+                    .and_then(|settings| parse_account_config(settings).ok())
+                    .and_then(|config| client::auth_mode(&config).ok());
+                warnings.extend(removal::not_signed_out(account_id, mode));
+            },
         }
-        warnings.extend(removal::erase_account(account_id, &self.account_ids()).await);
+        let mut others = self.account_ids();
+        others.extend(saved.others.iter().map(|(id, _)| id.clone()));
+        warnings.extend(removal::erase_account(account_id, &others).await);
         Ok(warnings)
     }
 

@@ -51,7 +51,7 @@ pub use {
         PromptSupport,
     },
     registry::{ChannelRegistry, RegistryOutboundRouter},
-    removal::RemovalWarning,
+    removal::{RemovalWarning, SavedAccounts},
     slack_api_url::{normalize_slack_api_base_url, validate_slack_api_base_url},
     trace_link::{TraceLink, TraceLinkStore, WEB_CHANNEL},
 };

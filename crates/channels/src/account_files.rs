@@ -36,10 +36,17 @@ fn unusable_id(account_id: &str) -> Error {
 
 /// Whether deleting `folder` would delete `other` too.
 ///
-/// Ignores the case, since two ids that only differ by it share one folder on
-/// macOS and Windows.
+/// Two names can be one folder: macOS and Windows ignore the case, and macOS the
+/// way an accent is written. Without the folders to ask, a difference of case is
+/// taken for the same name.
 #[must_use]
 pub fn folder_holds(folder: &Path, other: &Path) -> bool {
+    if other.starts_with(folder) {
+        return true;
+    }
+    if let (Ok(folder), Ok(other)) = (folder.canonicalize(), other.canonicalize()) {
+        return other.starts_with(folder);
+    }
     let lowercase = |path: &Path| PathBuf::from(path.to_string_lossy().to_lowercase());
     lowercase(other).starts_with(lowercase(folder))
 }
@@ -222,6 +229,21 @@ mod tests {
         assert!(folder_holds(folder, Path::new("/data/whatsapp/main/team")));
         assert!(!folder_holds(folder, Path::new("/data/whatsapp/main2")));
         assert!(!folder_holds(folder, Path::new("/data/whatsapp")));
+    }
+
+    /// The answer depends on the disk, as the deletion does.
+    #[test]
+    fn two_names_of_one_folder_are_the_same_folder() {
+        let data_dir = tempfile::tempdir().unwrap();
+        for (made, asked) in [("main", "Main"), ("\u{e9}t\u{e9}", "e\u{301}te\u{301}")] {
+            let (made, asked) = (data_dir.path().join(made), data_dir.path().join(asked));
+            std::fs::create_dir(&made).unwrap();
+            let is_one_folder = asked.exists();
+            std::fs::create_dir_all(&asked).unwrap();
+
+            assert_eq!(folder_holds(&asked, &made), is_one_folder, "{asked:?}");
+            assert_eq!(folder_holds(&made, &asked), is_one_folder, "{asked:?}");
+        }
     }
 
     #[tokio::test]

@@ -25,6 +25,7 @@ struct UnreachablePlugin {
     running: HashSet<String>,
     warnings: Vec<RemovalWarning>,
     removed: Arc<Mutex<Vec<String>>>,
+    saved: Arc<Mutex<SavedAccounts>>,
 }
 
 #[async_trait]
@@ -47,8 +48,13 @@ impl ChannelPlugin for UnreachablePlugin {
         Ok(())
     }
 
-    async fn remove_account(&mut self, id: &str) -> antre_channels::Result<Vec<RemovalWarning>> {
+    async fn remove_account(
+        &mut self,
+        id: &str,
+        saved: &SavedAccounts,
+    ) -> antre_channels::Result<Vec<RemovalWarning>> {
         self.stop_account(id).await?;
+        *self.saved.lock().unwrap() = saved.clone();
         self.removed.lock().unwrap().push(id.to_string());
         Ok(std::mem::take(&mut self.warnings))
     }
@@ -94,7 +100,18 @@ struct Setup {
     pool: sqlx::SqlitePool,
     store: Arc<SqliteChannelStore>,
     removed: Arc<Mutex<Vec<String>>>,
+    saved: Arc<Mutex<SavedAccounts>>,
     service: LiveChannelService,
+}
+
+fn stored(channel_type: ChannelType, account_id: &str) -> StoredChannel {
+    StoredChannel {
+        account_id: account_id.into(),
+        channel_type: channel_type.to_string(),
+        config: json!({ "of": account_id }),
+        created_at: 0,
+        updated_at: 0,
+    }
 }
 
 async fn setup(warnings: Vec<RemovalWarning>) -> Setup {
@@ -102,13 +119,7 @@ async fn setup(warnings: Vec<RemovalWarning>) -> Setup {
     SqliteChannelStore::init(&pool).await.unwrap();
     let store = Arc::new(SqliteChannelStore::new(pool.clone()));
     store
-        .upsert(StoredChannel {
-            account_id: ACCOUNT.into(),
-            channel_type: ChannelType::Whatsapp.to_string(),
-            config: json!({}),
-            created_at: 0,
-            updated_at: 0,
-        })
+        .upsert(stored(ChannelType::Whatsapp, ACCOUNT))
         .await
         .unwrap();
 
@@ -116,7 +127,7 @@ async fn setup(warnings: Vec<RemovalWarning>) -> Setup {
         warnings,
         ..Default::default()
     };
-    let removed = Arc::clone(&plugin.removed);
+    let (removed, saved) = (Arc::clone(&plugin.removed), Arc::clone(&plugin.saved));
     let mut registry = ChannelRegistry::new();
     registry.register(Arc::new(RwLock::new(plugin))).await;
 
@@ -132,6 +143,7 @@ async fn setup(warnings: Vec<RemovalWarning>) -> Setup {
         pool,
         store,
         removed,
+        saved,
     }
 }
 
@@ -205,4 +217,26 @@ async fn settings_that_stay_in_the_database_are_reported() {
 
     assert_eq!(*setup.removed.lock().unwrap(), [ACCOUNT]);
     assert_eq!(response["warnings"][0]["code"], "settings_kept");
+}
+
+/// An account that is not running is only known by what is saved.
+#[tokio::test]
+async fn the_channel_is_told_the_saved_settings_of_its_accounts() {
+    let setup = setup(Vec::new()).await;
+    for other in [
+        stored(ChannelType::Whatsapp, "other"),
+        stored(ChannelType::Matrix, ACCOUNT),
+    ] {
+        setup.store.upsert(other).await.unwrap();
+    }
+
+    setup
+        .service
+        .remove(json!({ "account_id": ACCOUNT, "type": "whatsapp" }))
+        .await
+        .unwrap();
+
+    let saved = setup.saved.lock().unwrap();
+    assert_eq!(saved.removed, Some(json!({ "of": ACCOUNT })));
+    assert_eq!(saved.others, [("other".into(), json!({ "of": "other" }))]);
 }

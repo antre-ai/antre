@@ -15,7 +15,7 @@ use {
         InteractiveMessage, StreamReceiver, ThreadMessage,
     },
     crate::{
-        Error, RemovalWarning, Result, config_view::ChannelConfigView,
+        Error, RemovalWarning, Result, SavedAccounts, config_view::ChannelConfigView,
         plugin::ChannelHealthSnapshot,
     },
 };
@@ -143,18 +143,23 @@ impl ChannelRegistry {
 
     /// Remove an account for good: stop it, and delete what its channel keeps
     /// for it. Returns what could not be deleted.
-    #[instrument(skip(self), fields(channel_type, account_id))]
+    #[instrument(skip(self, saved))]
     pub async fn remove_account(
         &self,
         channel_type: &str,
         account_id: &str,
+        saved: &SavedAccounts,
     ) -> Result<Vec<RemovalWarning>> {
         let plugin = self
             .plugins
             .get(channel_type)
             .ok_or_else(|| Error::invalid_input(format!("unknown channel type: {channel_type}")))?;
 
-        let warnings = plugin.write().await.remove_account(account_id).await?;
+        let warnings = plugin
+            .write()
+            .await
+            .remove_account(account_id, saved)
+            .await?;
 
         self.account_index
             .write()
@@ -988,12 +993,21 @@ mod tests {
             .await
             .unwrap();
 
-        let warnings = registry.remove_account("telegram", "bot1").await.unwrap();
+        let saved = SavedAccounts::default();
+        let warnings = registry
+            .remove_account("telegram", "bot1", &saved)
+            .await
+            .unwrap();
 
         assert_eq!(warnings, Vec::new());
         assert!(registry.resolve_channel_type("bot1").is_none());
         assert!(registry.account_config("bot1").await.is_none());
-        assert!(registry.remove_account("unknown", "bot1").await.is_err());
+        assert!(
+            registry
+                .remove_account("unknown", "bot1", &saved)
+                .await
+                .is_err()
+        );
     }
 
     #[tokio::test]

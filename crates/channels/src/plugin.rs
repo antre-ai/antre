@@ -11,7 +11,7 @@ use {
     tokio::sync::mpsc,
 };
 
-use crate::{Error, RemovalWarning, Result, config_view::ChannelConfigView};
+use crate::{Error, RemovalWarning, Result, SavedAccounts, config_view::ChannelConfigView};
 
 // ── Channel type enum ───────────────────────────────────────────────────────
 
@@ -589,7 +589,11 @@ pub trait ChannelPlugin: Send + Sync {
     /// A channel with a session on the service or files on disk ends the first
     /// and deletes the second. What cannot be done is returned, and never stops
     /// the removal. Called for an account that is not running too.
-    async fn remove_account(&mut self, account_id: &str) -> Result<Vec<RemovalWarning>> {
+    async fn remove_account(
+        &mut self,
+        account_id: &str,
+        _saved: &SavedAccounts,
+    ) -> Result<Vec<RemovalWarning>> {
         self.stop_account(account_id).await?;
         Ok(Vec::new())
     }

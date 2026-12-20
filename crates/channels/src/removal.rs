@@ -2,7 +2,22 @@
 
 use std::{fmt::Display, path::PathBuf};
 
-use serde::{Serialize, Serializer, ser::SerializeStruct};
+use {
+    serde::{Serialize, Serializer, ser::SerializeStruct},
+    serde_json::Value,
+};
+
+/// The saved settings of the accounts of a channel, when one is removed.
+///
+/// A channel only knows the settings of the accounts that run. No `Debug`: they
+/// can hold secrets.
+#[derive(Clone, Default)]
+pub struct SavedAccounts {
+    /// Settings of the account to remove, if they can be read.
+    pub removed: Option<Value>,
+    /// Ids and settings of the accounts that stay.
+    pub others: Vec<(String, Value)>,
+}
 
 /// Something left behind by a removal. The account is gone all the same.
 ///

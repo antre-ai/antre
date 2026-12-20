@@ -6,7 +6,7 @@ use std::{
 };
 
 use {
-    async_trait::async_trait, tokio::time::timeout, tracing::instrument,
+    async_trait::async_trait, serde::Deserialize, tokio::time::timeout, tracing::instrument,
     wacore::iq::devices::RemoveCompanionDeviceSpec,
 };
 
@@ -17,7 +17,7 @@ use antre_channels::{
 
 use crate::{config::WhatsAppAccountConfig, connection::Connection};
 
-/// Short, since the user waits for the answer and the web UI gives up after 5 s.
+/// Short, since the user waits for the answer.
 const SIGN_OUT_LIMIT: Duration = Duration::from_secs(3);
 
 fn default_folder(data_dir: &Path, account_id: &str) -> ChannelResult<PathBuf> {
@@ -35,6 +35,18 @@ pub(crate) fn store_folder(
         Some(chosen) => Ok(chosen.clone()),
         None => default_folder(data_dir, account_id),
     }
+}
+
+/// The same for an account that is not running. Settings that cannot be read are
+/// those of an account that never started: its keys can only be in the default
+/// folder.
+pub(crate) fn saved_folder(
+    data_dir: &Path,
+    account_id: &str,
+    settings: &serde_json::Value,
+) -> Option<PathBuf> {
+    let config = WhatsAppAccountConfig::deserialize(settings).unwrap_or_default();
+    store_folder(data_dir, account_id, &config).ok()
 }
 
 /// The link of an account with the phone that scanned the QR code.
@@ -97,22 +109,29 @@ pub(crate) async fn sign_out(device: &impl LinkedDevice) -> Option<RemovalWarnin
 }
 
 /// What to say of an account that has keys but no connection to unlink it with.
-pub(crate) fn not_signed_out(data_dir: &Path, account_id: &str) -> Option<RemovalWarning> {
-    default_folder(data_dir, account_id)
-        .is_ok_and(|folder| folder.symlink_metadata().is_ok())
+pub(crate) fn not_signed_out(
+    data_dir: &Path,
+    account_id: &str,
+    keys: Option<&Path>,
+) -> Option<RemovalWarning> {
+    let default = default_folder(data_dir, account_id).ok();
+    default
+        .as_deref()
+        .into_iter()
+        .chain(keys)
+        .any(|folder| folder.symlink_metadata().is_ok())
         .then(|| sign_out_failed("the channel was not running"))
 }
 
 /// Delete the keys of an account, except a folder that its owner chose or that
-/// another account uses.
-#[instrument(skip(config, in_use))]
+/// another account uses. `keys` is where they really are, when it is known.
+#[instrument(skip(in_use))]
 pub(crate) async fn erase_store(
     data_dir: &Path,
     account_id: &str,
-    config: Option<&WhatsAppAccountConfig>,
+    keys: Option<&Path>,
     in_use: &[PathBuf],
 ) -> Vec<RemovalWarning> {
-    let chosen = config.and_then(|config| config.store_path.as_deref());
     let kept_for_its_owner = |folder: &Path| {
         RemovalWarning::files_kept(folder, "this folder was chosen with store_path")
     };
@@ -121,7 +140,7 @@ pub(crate) async fn erase_store(
         Ok(folder) => folder,
         Err(error) => {
             let outside = data_dir.join("whatsapp").join(account_id);
-            return match chosen {
+            return match keys {
                 Some(chosen) => vec![kept_for_its_owner(chosen)],
                 None if outside.exists() => vec![RemovalWarning::files_kept(outside, error)],
                 None => Vec::new(),
@@ -129,17 +148,26 @@ pub(crate) async fn erase_store(
         },
     };
 
+    let chosen = keys.filter(|keys| *keys != folder);
+    // Its path can go through the folder that is about to be deleted.
+    let resolved = chosen.and_then(|chosen| chosen.canonicalize().ok());
+    let goes_with_it = chosen.is_some_and(|chosen| folder_holds(&folder, chosen));
     let mut warnings = Vec::new();
-    if let Some(chosen) = chosen.filter(|chosen| !folder_holds(&folder, chosen)) {
-        warnings.push(kept_for_its_owner(chosen));
+    if !goes_with_it {
+        warnings.extend(chosen.map(kept_for_its_owner));
     }
-    if in_use.iter().any(|other| folder_holds(&folder, other)) {
+    let is_shared = in_use.iter().any(|other| folder_holds(&folder, other));
+    if is_shared && folder.symlink_metadata().is_ok() {
         warnings.push(RemovalWarning::files_kept(
             folder,
             "another account uses this folder",
         ));
     } else {
         warnings.extend(erase(data_dir, &folder).await);
+    }
+    // Two names that only differ by the case can be two folders.
+    if warnings.is_empty() && resolved.is_some_and(|resolved| resolved.exists()) {
+        warnings.extend(chosen.map(kept_for_its_owner));
     }
     warnings
 }

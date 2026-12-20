@@ -13,7 +13,7 @@ use {
 
 use antre_channels::{
     ChannelConfigView, ChannelEventSink, Error as ChannelError, RemovalWarning,
-    Result as ChannelResult,
+    Result as ChannelResult, SavedAccounts,
     message_log::MessageLog,
     otp::OtpChallengeInfo,
     plugin::{
@@ -112,11 +112,6 @@ impl WhatsAppPlugin {
             .and_then(|s| serde_json::to_value(&s.config).ok())
     }
 
-    fn running_config(&self, account_id: &str) -> Option<WhatsAppAccountConfig> {
-        let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
-        accounts.get(account_id).map(|state| state.config.clone())
-    }
-
     fn connection(&self, account_id: &str) -> Option<Connection> {
         let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
         accounts.get(account_id).map(Connection::of)
@@ -126,8 +121,8 @@ impl WhatsAppPlugin {
     fn store_folders(&self) -> Vec<PathBuf> {
         let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
         accounts
-            .iter()
-            .filter_map(|(id, state)| removal::store_folder(&self.data_dir, id, &state.config).ok())
+            .values()
+            .map(|state| state.store.folder().to_path_buf())
             .collect()
     }
 
@@ -248,22 +243,43 @@ impl ChannelPlugin for WhatsAppPlugin {
         Ok(())
     }
 
-    async fn remove_account(&mut self, account_id: &str) -> ChannelResult<Vec<RemovalWarning>> {
-        let config = self.running_config(account_id);
+    async fn remove_account(
+        &mut self,
+        account_id: &str,
+        saved: &SavedAccounts,
+    ) -> ChannelResult<Vec<RemovalWarning>> {
+        let saved_folder = |id: &str, settings| removal::saved_folder(&self.data_dir, id, settings);
+        let mut in_use = saved
+            .others
+            .iter()
+            .filter_map(|(id, settings)| saved_folder(id, settings))
+            .collect::<Vec<_>>();
         let mut warnings = Vec::new();
-        match self.connection(account_id) {
+        let keys = match self.connection(account_id) {
             Some(connection) => {
                 info!(account_id, "removing WhatsApp account");
                 connection.link.start_removal();
                 warnings.extend(removal::sign_out(&connection).await);
                 connection.end(account_id).await;
                 self.forget(account_id);
+                Some(connection.store.folder().to_path_buf())
             },
-            None => warnings.extend(removal::not_signed_out(&self.data_dir, account_id)),
-        }
-        let others = self.store_folders();
+            None => {
+                let keys = saved
+                    .removed
+                    .as_ref()
+                    .and_then(|settings| saved_folder(account_id, settings));
+                warnings.extend(removal::not_signed_out(
+                    &self.data_dir,
+                    account_id,
+                    keys.as_deref(),
+                ));
+                keys
+            },
+        };
+        in_use.extend(self.store_folders());
         warnings.extend(
-            removal::erase_store(&self.data_dir, account_id, config.as_ref(), &others).await,
+            removal::erase_store(&self.data_dir, account_id, keys.as_deref(), &in_use).await,
         );
         Ok(warnings)
     }

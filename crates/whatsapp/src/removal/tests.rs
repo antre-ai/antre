@@ -4,7 +4,7 @@ use std::sync::{
 };
 
 use {
-    antre_channels::{ChannelEvent, ChannelEventSink, ChannelPlugin},
+    antre_channels::{ChannelEvent, ChannelEventSink, ChannelPlugin, SavedAccounts},
     wacore::{
         store::{Device, traits::DeviceStore},
         types::events::{ConnectFailureReason, Event, LoggedOut},
@@ -132,8 +132,24 @@ impl Setup {
     }
 
     async fn remove(&mut self, account_id: &str) -> Vec<RemovalWarning> {
-        self.plugin.remove_account(account_id).await.unwrap()
+        self.remove_saved(account_id, SavedAccounts::default())
+            .await
     }
+
+    async fn remove_saved(
+        &mut self,
+        account_id: &str,
+        saved: SavedAccounts,
+    ) -> Vec<RemovalWarning> {
+        self.plugin
+            .remove_account(account_id, &saved)
+            .await
+            .unwrap()
+    }
+}
+
+fn chosen_by_the_owner(folder: &Path) -> RemovalWarning {
+    RemovalWarning::files_kept(folder, "this folder was chosen with store_path")
 }
 
 fn no_settings() -> serde_json::Value {
@@ -265,6 +281,29 @@ async fn removing_an_account_spares_the_one_kept_inside_its_folder() {
 }
 
 #[tokio::test]
+async fn removing_an_account_spares_one_that_could_not_start() {
+    let mut setup = Setup::new();
+    setup.pair(&setup.folder("team/main")).await;
+    let saved = |settings| SavedAccounts {
+        others: vec![("team/main".into(), settings)],
+        ..Default::default()
+    };
+
+    for settings in [no_settings(), serde_json::json!({ "dm_policy": 3 })] {
+        let warnings = setup.remove_saved("team", saved(settings)).await;
+
+        assert_eq!(
+            warnings.last(),
+            Some(&RemovalWarning::files_kept(
+                setup.folder("team"),
+                "another account uses this folder",
+            ))
+        );
+    }
+    assert!(setup.folder("team/main").exists());
+}
+
+#[tokio::test]
 async fn a_folder_chosen_by_the_owner_is_kept_and_reported() {
     let mut setup = Setup::new();
     let elsewhere = tempfile::tempdir().unwrap();
@@ -274,11 +313,77 @@ async fn a_folder_chosen_by_the_owner_is_kept_and_reported() {
 
     let warnings = setup.remove("main").await;
 
-    assert_eq!(warnings, [RemovalWarning::files_kept(
-        &chosen,
-        "this folder was chosen with store_path",
-    )]);
+    assert_eq!(warnings, [chosen_by_the_owner(&chosen)]);
     assert!(SledStore::open(&chosen).is_ok());
+}
+
+#[tokio::test]
+async fn a_chosen_folder_is_reported_for_an_account_that_is_not_running() {
+    let mut setup = Setup::new();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let chosen = elsewhere.path().join("keys");
+    setup.pair(&chosen).await;
+
+    let warnings = setup
+        .remove_saved("main", SavedAccounts {
+            removed: Some(serde_json::json!({ "store_path": chosen })),
+            ..Default::default()
+        })
+        .await;
+
+    assert_eq!(warnings, [
+        sign_out_failed("the channel was not running"),
+        chosen_by_the_owner(&chosen),
+    ]);
+    assert!(chosen.exists());
+}
+
+/// The store stays open on its folder until the account starts again.
+#[tokio::test]
+async fn the_folder_is_the_one_in_use_and_not_the_one_of_the_new_settings() {
+    let mut setup = Setup::new();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let (used, edited) = (
+        elsewhere.path().join("used"),
+        elsewhere.path().join("edited"),
+    );
+    setup
+        .start("main", serde_json::json!({ "store_path": used }))
+        .await;
+
+    for settings in [no_settings(), serde_json::json!({ "store_path": edited })] {
+        setup
+            .plugin
+            .update_account_config("main", settings)
+            .await
+            .unwrap();
+    }
+
+    assert_eq!(setup.remove("main").await, [chosen_by_the_owner(&used)]);
+}
+
+#[tokio::test]
+async fn a_chosen_folder_that_only_looks_like_the_default_one_is_reported() {
+    let mut setup = Setup::new();
+    let beside = setup.folder("main").join("../keys");
+    let other_case = setup.folder("Other");
+
+    for (account_id, chosen) in [("main", beside), ("other", other_case)] {
+        setup
+            .start(account_id, serde_json::json!({ "store_path": chosen }))
+            .await;
+        let is_the_default_one = setup.folder(account_id).exists() && account_id == "other";
+
+        let warnings = setup.remove(account_id).await;
+
+        if is_the_default_one {
+            assert_eq!(warnings, Vec::new());
+            assert!(!chosen.exists());
+        } else {
+            assert_eq!(warnings, [chosen_by_the_owner(&chosen)]);
+        }
+    }
+    assert!(setup.folder("keys").exists());
 }
 
 #[tokio::test]

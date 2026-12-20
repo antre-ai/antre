@@ -1,7 +1,7 @@
 //! Removal of an account: log out of the homeserver, then delete the session
 //! and its encryption keys.
 
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 
 use {
     matrix_sdk::{Client, ruma::api::client::error::ErrorKind},
@@ -15,12 +15,11 @@ use antre_channels::{
 };
 
 use crate::{
-    client::{AuthMode, auth_mode, store_path},
-    config::MatrixAccountConfig,
+    client::{AuthMode, store_path},
     oidc::oidc_session_path,
 };
 
-/// Short, since the user waits for the answer and the web UI gives up after 5 s.
+/// Short, since the user waits for the answer.
 const SIGN_OUT_LIMIT: Duration = Duration::from_secs(3);
 
 /// End the session that Antre opened on the homeserver.
@@ -28,19 +27,10 @@ const SIGN_OUT_LIMIT: Duration = Duration::from_secs(3);
 /// An access token is copied from another Matrix app, which would be logged
 /// out with it: that session is left to its owner.
 #[instrument(skip_all)]
-pub(crate) async fn sign_out(
-    client: &Client,
-    config: &MatrixAccountConfig,
-) -> Option<RemovalWarning> {
+pub(crate) async fn sign_out(client: &Client, mode: Option<AuthMode>) -> Option<RemovalWarning> {
     client.session_meta()?;
-    let mode = auth_mode(config).ok();
     if mode == Some(AuthMode::AccessToken) {
-        return Some(RemovalWarning::SessionKept {
-            service: "Matrix",
-            reason: "its access token comes from another Matrix app, \
-                     which would have been logged out too",
-            advice: "If nothing else uses this session, log it out from that app.",
-        });
+        return Some(session_kept());
     }
 
     let reason = match timeout(SIGN_OUT_LIMIT, end_session(client, mode)).await {
@@ -68,6 +58,15 @@ fn is_already_signed_out(error: &matrix_sdk::Error) -> bool {
     )
 }
 
+fn session_kept() -> RemovalWarning {
+    RemovalWarning::SessionKept {
+        service: "Matrix",
+        reason: "its access token comes from another Matrix app, \
+                 which would have been logged out too",
+        advice: "If nothing else uses this session, log it out from that app.",
+    }
+}
+
 fn sign_out_failed(reason: impl Into<String>) -> RemovalWarning {
     RemovalWarning::SignOutFailed {
         service: "Matrix",
@@ -76,25 +75,36 @@ fn sign_out_failed(reason: impl Into<String>) -> RemovalWarning {
     }
 }
 
+fn has_files(account_id: &str) -> bool {
+    [store_path(account_id), oidc_session_path(account_id)]
+        .iter()
+        .any(|path| path.symlink_metadata().is_ok())
+}
+
 /// What to say of an account that has a session but no client to end it with.
-pub(crate) fn not_signed_out(account_id: &str) -> Option<RemovalWarning> {
-    let is_there = |path: &Path| path.symlink_metadata().is_ok();
-    (is_there(&store_path(account_id)) || is_there(&oidc_session_path(account_id)))
-        .then(|| sign_out_failed("the channel was not running"))
+/// `mode` is the one of its settings, when they can be read.
+pub(crate) fn not_signed_out(account_id: &str, mode: Option<AuthMode>) -> Option<RemovalWarning> {
+    has_files(account_id).then(|| {
+        if mode == Some(AuthMode::AccessToken) {
+            session_kept()
+        } else {
+            sign_out_failed("the channel was not running")
+        }
+    })
 }
 
 /// Delete the keys and the saved session of an account.
 ///
 /// Two ids can give the same file names, since most characters become a dash:
-/// the files then belong to the account of `running` that is left.
-#[instrument(skip(running))]
-pub(crate) async fn erase_account(account_id: &str, running: &[String]) -> Vec<RemovalWarning> {
+/// the files then belong to the account of `others` that is left.
+#[instrument(skip(others))]
+pub(crate) async fn erase_account(account_id: &str, others: &[String]) -> Vec<RemovalWarning> {
     let data_dir = antre_config::data_dir();
     let store = store_path(account_id);
-    if running
+    let is_shared = others
         .iter()
-        .any(|other| folder_holds(&store, &store_path(other)))
-    {
+        .any(|other| folder_holds(&store, &store_path(other)));
+    if is_shared && has_files(account_id) {
         return vec![RemovalWarning::files_kept(
             store,
             "another account uses these files",
