@@ -1,47 +1,7 @@
 const { expect, test } = require("../base-test");
 const { expectReadableControls, useTheme } = require("../contrast");
 const { createSession, expectRpcOk, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
-
-const SETTINGS = [
-	"profile",
-	"appearance",
-	"agents",
-	"nodes",
-	"projects",
-	"files",
-	"environment",
-	"memory",
-	"learning",
-	"notifications",
-	"crons",
-	"webhooks",
-	"heartbeat",
-	"security",
-	"devices",
-	"vault",
-	"ssh",
-	"remote-access",
-	"network-audit",
-	"sandboxes",
-	"providers",
-	"channels",
-	"connectors",
-	"mcp",
-	"skills",
-	"hooks",
-	"tools",
-	"mods",
-	"import",
-	"voice",
-	"phone",
-	"terminal",
-	"monitoring",
-	"logs",
-	"instrumentation",
-	"graphql",
-	"openai-api",
-	"config",
-];
+const { SETTINGS_SECTIONS } = require("../settings-sections");
 
 const PAGES = ["/projects", "/skills", "/monitoring"];
 
@@ -145,7 +105,7 @@ for (const theme of ["light", "dark"]) {
 		test("settings sections", async ({ page }) => {
 			test.setTimeout(180_000);
 			const pageErrors = watchPageErrors(page);
-			for (const section of SETTINGS) {
+			for (const section of SETTINGS_SECTIONS) {
 				await navigateAndWait(page, `/settings/${section}`);
 				await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 				await expectReadableControls(page, `settings/${section} (${theme})`);
