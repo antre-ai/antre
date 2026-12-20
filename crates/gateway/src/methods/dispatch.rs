@@ -91,7 +91,6 @@ const READ_METHODS: &[&str] = &[
     "models.list",
     "models.resolve",
     "models.list_all",
-    #[cfg(feature = "agent")]
     "agents.list",
     #[cfg(feature = "agent")]
     "agents.get",
@@ -694,6 +693,9 @@ pub(crate) fn save_disabled_hooks(
 }
 
 #[cfg(test)]
+mod scope_coverage;
+
+#[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
@@ -1240,25 +1242,6 @@ mod tests {
         );
         let write = scopes(&["operator.write"]);
         assert!(authorize_method("skills.security.scan", "operator", &write).is_none());
-    }
-
-    #[test]
-    fn every_method_of_the_scope_tables_has_a_handler() {
-        let registered = MethodRegistry::new().method_names();
-        let missing: Vec<_> = [
-            NODE_METHODS,
-            READ_METHODS,
-            WRITE_METHODS,
-            APPROVAL_METHODS,
-            PAIRING_METHODS,
-            MCP_FEATURE_READ_METHODS,
-            MCP_FEATURE_WRITE_METHODS,
-        ]
-        .into_iter()
-        .flatten()
-        .filter(|method| !registered.iter().any(|name| name == *method))
-        .collect();
-        assert!(missing.is_empty(), "no handler for {missing:?}");
     }
 
     #[test]
