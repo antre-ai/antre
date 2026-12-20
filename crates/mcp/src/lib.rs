@@ -26,6 +26,7 @@ mod manager_apps;
 mod manager_features;
 mod manager_managed;
 mod manager_removal;
+mod manager_sign_in;
 pub mod protocol;
 pub mod registry;
 pub mod remote;

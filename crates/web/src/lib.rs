@@ -8,6 +8,7 @@
 pub mod api;
 pub mod assets;
 mod browser_view;
+mod container_api;
 mod container_management;
 #[cfg(feature = "desktop-preview")]
 mod desktop_view;
@@ -109,19 +110,19 @@ fn build_api_routes() -> Router<AppState> {
         )
         .route(
             "/api/sandbox/containers",
-            get(api::api_list_containers_handler),
+            get(container_api::api_list_containers_handler),
         )
         .route(
             "/api/sandbox/containers/clean",
-            axum::routing::post(api::api_clean_all_containers_handler),
+            axum::routing::post(container_api::api_clean_all_containers_handler),
         )
         .route(
             "/api/sandbox/containers/{name}/stop",
-            axum::routing::post(api::api_stop_container_handler),
+            axum::routing::post(container_api::api_stop_container_handler),
         )
         .route(
             "/api/sandbox/containers/{name}",
-            axum::routing::delete(api::api_remove_container_handler),
+            axum::routing::delete(container_api::api_remove_container_handler),
         )
         .route(
             "/api/sandbox/available-backends",
@@ -131,10 +132,13 @@ fn build_api_routes() -> Router<AppState> {
             "/api/sandbox/remote-backends",
             get(api::api_get_remote_backends_handler).put(api::api_set_remote_backend_handler),
         )
-        .route("/api/sandbox/disk-usage", get(api::api_disk_usage_handler))
+        .route(
+            "/api/sandbox/disk-usage",
+            get(container_api::api_disk_usage_handler),
+        )
         .route(
             "/api/sandbox/daemon/restart",
-            axum::routing::post(api::api_restart_daemon_handler),
+            axum::routing::post(container_api::api_restart_daemon_handler),
         )
         .route(
             "/api/terminal/windows",
