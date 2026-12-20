@@ -45,6 +45,7 @@ pub(crate) struct TurnCompaction {
     pub private_context: bool,
     /// The turn replays a message an earlier run stored.
     pub resumed: bool,
+    pub max_tool_result_bytes: usize,
 }
 
 /// What a run needs to compact its session while it works.
@@ -77,7 +78,8 @@ impl TurnCompaction {
         let context_window = u64::from(provider.context_window());
         let trigger = CompactionTrigger::new(context_window, limits.max_output, config);
         let usage = session_token_usage_from_messages(history);
-        let estimated_next_input = estimate_next_input(&usage, history, text);
+        let estimated_next_input =
+            estimate_next_input(&usage, history, text, self.max_tool_result_bytes);
         if !trigger.should_compact(estimated_next_input) {
             return TurnStart::default();
         }
@@ -328,9 +330,12 @@ impl TurnCompaction {
             config,
         );
         let usage = session_token_usage_from_messages(history);
-        let headroom = trigger
-            .warm_up_point()
-            .saturating_sub(estimate_next_input(&usage, history, text));
+        let headroom = trigger.warm_up_point().saturating_sub(estimate_next_input(
+            &usage,
+            history,
+            text,
+            self.max_tool_result_bytes,
+        ));
         RunCompaction {
             turn: self,
             headroom,

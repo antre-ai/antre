@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use {
     antre_common::hooks::CompactTrigger,
-    antre_config::schema::{CompactionConfig, MIN_IDLE_COMPACTION_TOKENS},
+    antre_config::{AntreConfig, schema::MIN_IDLE_COMPACTION_TOKENS},
     antre_sessions::metadata::SessionEntry,
     serde_json::Value,
     tracing::{info, warn},
@@ -78,11 +78,12 @@ impl LiveChatService {
     /// conversations were compacted.
     #[tracing::instrument(skip_all)]
     pub async fn compact_idle_sessions(&self, sessions: &mut IdleSessions, now: u64) -> usize {
-        let config = antre_config::discover_and_load().chat.compaction;
-        if config.idle_minutes == 0 {
+        let config = antre_config::discover_and_load();
+        let idle_minutes = config.chat.compaction.idle_minutes;
+        if idle_minutes == 0 {
             return 0;
         }
-        let idle = Duration::from_secs(u64::from(config.idle_minutes) * 60);
+        let idle = Duration::from_secs(u64::from(idle_minutes) * 60);
         let idle_before = now.saturating_sub(u64::try_from(idle.as_millis()).unwrap_or(u64::MAX));
         let entries = self.session_metadata.list().await;
         sessions
@@ -97,7 +98,7 @@ impl LiveChatService {
         compacted
     }
 
-    async fn compact_idle(&self, entry: &SessionEntry, config: &CompactionConfig) -> bool {
+    async fn compact_idle(&self, entry: &SessionEntry, config: &AntreConfig) -> bool {
         let session_key = entry.key.as_str();
         // A parked run sends its message again, so the message has to stay.
         if self.compaction_health.holds_back(session_key)
@@ -153,12 +154,17 @@ impl LiveChatService {
         compacted
     }
 
-    async fn is_large(&self, session_key: &str, config: &CompactionConfig) -> bool {
+    async fn is_large(&self, session_key: &str, config: &AntreConfig) -> bool {
         let Ok(context) = self.session_store.read_context(session_key).await else {
             return false;
         };
         let usage = session_token_usage_from_messages(&context.messages);
-        estimate_next_input(&usage, &context.messages, "")
-            >= config.idle_min_tokens.max(MIN_IDLE_COMPACTION_TOKENS)
+        let max_result = config.tools.max_tool_result_bytes;
+        estimate_next_input(&usage, &context.messages, "", max_result)
+            >= config
+                .chat
+                .compaction
+                .idle_min_tokens
+                .max(MIN_IDLE_COMPACTION_TOKENS)
     }
 }

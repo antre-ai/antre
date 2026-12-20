@@ -446,7 +446,9 @@ impl Compactor {
                 filter_public_history(history.clone())
             };
             let usage = session_token_usage_from_messages(&visible);
-            if estimate_next_input(&usage, &visible, "") < trigger.warm_up_point() {
+            if estimate_next_input(&usage, &visible, "", settings.max_tool_result_bytes)
+                < trigger.warm_up_point()
+            {
                 return None;
             }
         }

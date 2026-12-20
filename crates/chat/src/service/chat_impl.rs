@@ -605,6 +605,7 @@ impl ChatService for LiveChatService {
             &session_token_usage_from_messages(&model_context),
             &model_context,
             "",
+            prompt_persona.config.tools.max_tool_result_bytes,
         );
         let total_tokens = usage.session_input_tokens
             + usage.session_output_tokens

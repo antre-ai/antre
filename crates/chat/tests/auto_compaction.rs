@@ -592,6 +592,31 @@ async fn small_conversations_are_left_alone() {
 }
 
 #[tokio::test]
+async fn stored_tool_results_fill_the_context() {
+    // The provider last reported a small request: the results came after it.
+    let fixture = Fixture::new(32_000, "").await;
+    fixture.seed_history(1_000, 0).await;
+    for call in 0..6 {
+        let id = format!("call-{call}");
+        for entry in [
+            json!({"role": "assistant", "content": "", "tool_calls": [
+                {"id": id, "type": "function", "function": {"name": "noop", "arguments": "{}"}}
+            ]}),
+            json!({
+                "role": "tool_result", "tool_call_id": id, "tool_name": "noop",
+                "success": true, "result": {"stdout": "line ".repeat(6_000)},
+            }),
+        ] {
+            fixture.store.append(SESSION, &entry).await.unwrap();
+        }
+    }
+    fixture.send(json!({})).await;
+    assert_eq!(fixture.runtime.auto_compact_phases().await, [
+        "start", "done"
+    ]);
+}
+
+#[tokio::test]
 async fn a_1m_window_compacts_at_the_default_ceiling() {
     let fixture = Fixture::new(1_000_000, "").await;
     fixture.seed_history(3_000, 450_000).await;

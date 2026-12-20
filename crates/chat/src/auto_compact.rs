@@ -1,9 +1,11 @@
 //! When to compact a session automatically, from the model's real window,
 //! the provider-reported context size and `chat.compaction`.
 
+use std::{borrow::Cow, collections::HashSet};
+
 use {
-    antre_config::CompactionConfig, antre_providers::model_id::capability_model_id,
-    serde::Serialize, serde_json::Value,
+    antre_agents::runner::sanitize_tool_result, antre_config::CompactionConfig,
+    antre_providers::model_id::capability_model_id, serde::Serialize, serde_json::Value,
 };
 
 use crate::types::{SessionTokenUsage, estimate_text_tokens};
@@ -124,17 +126,52 @@ pub(crate) fn last_request_context_tokens(usage: &SessionTokenUsage) -> u64 {
 /// reported and an estimate of the stored history (which is what counts right
 /// after switching to a model with a smaller window), plus the new message.
 #[must_use]
-pub(crate) fn estimate_next_input(usage: &SessionTokenUsage, history: &[Value], text: &str) -> u64 {
+pub(crate) fn estimate_next_input(
+    usage: &SessionTokenUsage,
+    history: &[Value],
+    text: &str,
+    max_tool_result_bytes: usize,
+) -> u64 {
     last_request_context_tokens(usage)
-        .max(estimate_history_tokens(history))
+        .max(estimate_history_tokens(history, max_tool_result_bytes))
         .saturating_add(estimate_text_tokens(text))
 }
 
 /// Estimated tokens of a stored history: text content, multimodal and tool
 /// result content, tool-call arguments and reasoning.
+///
+/// A stored tool result counts as `values_to_chat_messages` sends it: cut to
+/// `max_tool_result_bytes`, without binary data, and not at all when no tool
+/// call of the model asked for it (`/sh`).
 #[must_use]
-pub(crate) fn estimate_history_tokens(history: &[Value]) -> u64 {
-    history.iter().map(estimate_message_tokens).sum()
+pub(crate) fn estimate_history_tokens(history: &[Value], max_tool_result_bytes: usize) -> u64 {
+    let mut asked = HashSet::new();
+    let mut tokens = 0;
+    for message in history {
+        let calls = message.get("tool_calls").and_then(Value::as_array);
+        asked.extend(
+            calls
+                .into_iter()
+                .flatten()
+                .filter_map(|call| call["id"].as_str()),
+        );
+        tokens += estimate_message_tokens(message);
+        let id = message["tool_call_id"].as_str().unwrap_or_default();
+        if message["role"] == "tool_result" && asked.remove(id) {
+            tokens += estimate_stored_result(message, max_tool_result_bytes);
+        }
+    }
+    tokens
+}
+
+fn estimate_stored_result(message: &Value, max_bytes: usize) -> u64 {
+    let text = match (message["error"].as_str(), &message["result"]) {
+        (Some(error), _) => Cow::Borrowed(error),
+        (None, Value::Null) => return 0,
+        (None, Value::String(text)) => Cow::Borrowed(text.as_str()),
+        (None, result) => Cow::Owned(result.to_string()),
+    };
+    estimate_text_tokens(&sanitize_tool_result(&text, max_bytes))
 }
 
 fn estimate_message_tokens(message: &Value) -> u64 {
@@ -261,7 +298,7 @@ mod tests {
             ..SessionTokenUsage::default()
         };
         assert_eq!(last_request_context_tokens(&usage), 1_100_000);
-        let next = estimate_next_input(&usage, &[], "hello there");
+        let next = estimate_next_input(&usage, &[], "hello there", 50_000);
         assert_eq!(next, 1_100_003);
         let trigger = CompactionTrigger::new(1_000_000, Some(128_000), &config(400_000));
         assert!(trigger.should_compact(next));
@@ -278,8 +315,39 @@ mod tests {
             json!({"role": "tool", "tool_call_id": "c1", "content": big}),
             json!({"role": "assistant", "content": null, "reasoning": big}),
         ];
-        let tokens = estimate_history_tokens(&history);
+        let tokens = estimate_history_tokens(&history, 50_000);
         assert!(tokens >= 4_000, "estimated {tokens}");
+    }
+
+    #[test]
+    fn stored_tool_results_count_as_the_model_gets_them() {
+        let estimate = |result: Value| {
+            let history = [
+                json!({"role": "assistant", "content": "", "tool_calls": [
+                    {"id": "c1", "type": "function", "function": {"name": "exec", "arguments": "{}"}}
+                ]}),
+                result,
+            ];
+            estimate_history_tokens(&history, 8_000) - estimate_history_tokens(&history[..1], 8_000)
+        };
+        let stored = |result: Value| json!({"role": "tool_result", "tool_call_id": "c1", "tool_name": "exec", "result": result});
+        let output = estimate(stored(json!({"stdout": "line ".repeat(800)})));
+        assert!((1_000..1_020).contains(&output), "{output}");
+        let cut = estimate(stored(json!("line ".repeat(20_000))));
+        assert!((2_000..2_020).contains(&cut), "{cut}");
+        let image = format!("data:image/png;base64,{}", "A".repeat(6_000));
+        let image = estimate(stored(json!({ "screenshot": image })));
+        assert!(image < 50, "{image}");
+
+        let failed = json!({
+            "role": "tool_result", "tool_call_id": "c1", "error": "x".repeat(400), "result": "y".repeat(4_000),
+        });
+        assert_eq!(estimate(failed), 100);
+        // The output of `/sh`, which no model asked for, is not sent.
+        let typed = json!({
+            "role": "tool_result", "tool_call_id": "sh", "result": "y".repeat(4_000),
+        });
+        assert_eq!(estimate(typed), 0);
     }
 
     #[test]
@@ -287,10 +355,10 @@ mod tests {
         let history: Vec<Value> = (0..40)
             .map(|_| json!({"role": "user", "content": "x".repeat(4_000)}))
             .collect();
-        let history_tokens = estimate_history_tokens(&history);
+        let history_tokens = estimate_history_tokens(&history, 50_000);
         assert_eq!(history_tokens, 40_000);
         let usage = SessionTokenUsage::default();
-        let next = estimate_next_input(&usage, &history, "");
+        let next = estimate_next_input(&usage, &history, "", 50_000);
         assert!(!CompactionTrigger::new(1_000_000, None, &config(400_000)).should_compact(next));
         assert!(CompactionTrigger::new(32_768, None, &config(400_000)).should_compact(next));
     }

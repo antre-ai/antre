@@ -1012,6 +1012,7 @@ impl LiveChatService {
             run_id: run_id.clone(),
             private_context,
             resumed: quota_resume,
+            max_tool_result_bytes: persona.config.tools.max_tool_result_bytes,
         });
 
         let completion =

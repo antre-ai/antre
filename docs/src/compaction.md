@@ -436,7 +436,8 @@ The size of the next request is the larger of:
   conversation the fresh input alone is a few thousand tokens while the
   context is hundreds of thousands;
 - an estimate of the stored history (about four characters per token,
-  including tool results, multimodal content and tool-call arguments).
+  including multimodal content, tool-call arguments and tool results as the
+  model gets them: cut to `tools.max_tool_result_bytes`, without binary data).
 
 The new message is added to that. Inside a turn, the agent loop prunes old
 tool results and, past the window's overflow ratio or the ceiling, stops so
