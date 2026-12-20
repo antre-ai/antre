@@ -113,6 +113,16 @@ describe("matchOptions", () => {
 		assert.deepEqual(found("coder qwen"), ["qwen"]);
 		assert.deepEqual(found("coder opus"), []);
 	});
+	test("does not look at the accents", () => {
+		const places = [
+			{ value: "a", label: "Réglages de la mémoire" },
+			{ value: "b", label: "L’accueil" },
+		];
+		const value = (query: string): string[] => matchOptions(places, query).map((option) => option.value);
+		assert.deepEqual(value("memoire"), ["a"]);
+		assert.deepEqual(value("RÉGLAGES"), ["a"]);
+		assert.deepEqual(value("l'accueil"), ["b"]);
+	});
 	test("the arrows skip what is disabled and stop at the ends", () => {
 		const rows = [options[0], { value: "old", label: "Old", disabled: true }, options[1]];
 		assert.equal(moveActive(rows, 0, 1), 2);

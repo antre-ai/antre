@@ -8,6 +8,7 @@ import type { VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { useTranslation } from "../i18n";
 import { type Session, type SessionListView, setSessionListView } from "../stores/session-store";
+import { textsMatch } from "../text-search";
 import { isUnread } from "./SessionSections";
 import { Badge } from "./ui/Badge";
 import { Button } from "./ui/Button";
@@ -22,9 +23,7 @@ export function isCronSession(session: Session): boolean {
 }
 
 export function matchesArchivedQuery(session: Session, query: string): boolean {
-	const needle = query.trim().toLowerCase();
-	if (!needle) return true;
-	return [session.label, session.preview, session.key].some((text) => (text || "").toLowerCase().includes(needle));
+	return textsMatch(query, [session.label, session.preview, session.key]);
 }
 
 function openView(view: SessionListView): void {

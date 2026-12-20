@@ -160,11 +160,13 @@ const DURATION_STEPS = [
 	{ unit: "second", seconds: 1, from: 0 },
 ];
 
-/** "420ms", "1.4s", "12s", "3m 5s", "2h 10m", and from two days "3d 4h" */
+/** "420ms", "1.4s", "12s", "3m 5s", "2h 10m", and from two days "3d 4h"; "3 min 5 s" in French, which wants the spaces */
 export function formatDuration(milliseconds: number | null | undefined): string {
 	if (!Number.isFinite(milliseconds)) return "";
-	const part = (value: number, unit: string, maximumFractionDigits = 0): string =>
-		numbers({ style: "unit", unit, unitDisplay: "narrow", maximumFractionDigits }).format(value);
+	const part = (value: number, unit: string, maximumFractionDigits = 0): string => {
+		const text = numbers({ style: "unit", unit, unitDisplay: "narrow", maximumFractionDigits }).format(value);
+		return locale.value === "fr" ? text.replace(/(\d)(\D+)$/, "$1\u00a0$2") : text;
+	};
 	const seconds = Math.max(0, milliseconds as number) / 1000;
 	if (seconds < 1) return part(Math.round(seconds * 1000), "millisecond");
 	if (seconds < 9.95) return part(seconds, "second", 1);

@@ -10,6 +10,7 @@ import { stripModelNamespace } from "../../providers/shared";
 import type { ProviderInfo } from "../../providers/types";
 import { reasonOf, withReason } from "../../refusal";
 import { connected } from "../../signals";
+import { textsMatch } from "../../text-search";
 import type { RpcResponse } from "../../types";
 import type { ModelCatalogDetails } from "../../types/model";
 
@@ -351,9 +352,5 @@ export async function toggleStar(group: ProviderGroup, model: ConfiguredModel): 
 }
 
 export function filterModels(models: ConfiguredModel[], query: string): ConfiguredModel[] {
-	const needle = query.trim().toLowerCase();
-	if (!needle) return models;
-	return models.filter(
-		(model) => model.id.toLowerCase().includes(needle) || (model.displayName || "").toLowerCase().includes(needle),
-	);
+	return models.filter((model) => textsMatch(query, [model.displayName, model.id]));
 }

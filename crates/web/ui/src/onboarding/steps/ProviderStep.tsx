@@ -31,6 +31,7 @@ import {
 import { localizeProviderNames } from "../../providers/names";
 import { reasonOf } from "../../refusal";
 import { serverText } from "../../server-text";
+import { textsMatch } from "../../text-search";
 import { ErrorPanel, Step, StepActions } from "../shared";
 import type {
 	ExternalAgentInfo,
@@ -307,12 +308,7 @@ export function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode 
 		return (a.displayName || a.id).localeCompare(b.displayName || b.id);
 	});
 
-	const filteredModels = sortedModels.filter(
-		(m) =>
-			!modelSearch ||
-			m.displayName.toLowerCase().includes(modelSearch.toLowerCase()) ||
-			m.id.toLowerCase().includes(modelSearch.toLowerCase()),
-	);
+	const filteredModels = sortedModels.filter((m) => textsMatch(modelSearch, [m.displayName, m.id]));
 
 	const hasMoreModels = filteredModels.length > DEFAULT_VISIBLE && !modelSearch;
 	const visibleModels = showAllModels || modelSearch ? filteredModels : filteredModels.slice(0, DEFAULT_VISIBLE);

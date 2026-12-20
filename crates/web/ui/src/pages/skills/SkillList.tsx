@@ -16,6 +16,7 @@ import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { useFailure } from "../../outcomes";
 import { reasonOf } from "../../refusal";
+import { textsMatch } from "../../text-search";
 import { categoryLabel, isDiscoveredSource, SkillSource, skillSourceLabel } from "../../types/skill-source";
 import { showToast } from "../../ui";
 import { SkillFacts } from "./SkillFacts";
@@ -196,11 +197,9 @@ export function SkillList(): VNode | null {
 
 	const options = categoryOptions(all);
 	const chosen = options.some((option) => option.value === category.value) ? category.value : ALL;
-	const words = query.value.trim().toLowerCase();
 	const shown = all.filter(
 		(skill) =>
-			(chosen === ALL || categoryOf(skill) === chosen) &&
-			`${skill.name}\n${skill.description ?? ""}`.toLowerCase().includes(words),
+			(chosen === ALL || categoryOf(skill) === chosen) && textsMatch(query.value, [skill.name, skill.description]),
 	);
 
 	function close(): void {

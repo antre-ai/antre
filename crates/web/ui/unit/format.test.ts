@@ -75,6 +75,10 @@ describe("format", () => {
 		assert.equal(format.formatDuration(7_830_000), "2h 10m");
 		assert.equal(format.formatDuration(86_400_000), "24h");
 		assert.equal(format.formatDuration(3 * 86_400_000 + 4 * 3_600_000), "3d 4h");
+		locale.value = "fr";
+		assert.equal(format.formatDuration(600_000), "10\u00a0min");
+		assert.equal(format.formatDuration(1400), "1,4\u00a0s");
+		assert.equal(format.formatDuration(185_000), "3\u00a0min 5\u00a0s");
 	});
 	test("gives nothing for a value that is missing or invalid", () => {
 		for (const value of [null, undefined, "", "not a date"]) assert.equal(format.formatDateTime(value), "");

@@ -1,6 +1,7 @@
 // The options of an OptionList: searching, grouping and moving between them.
 
 import type { ComponentChildren, VNode } from "preact";
+import { textsMatch } from "../../text-search";
 import type { IconName } from "./Icon";
 
 export interface ComboboxOption<Value extends string = string> {
@@ -36,17 +37,14 @@ export interface OptionGroup {
 	folded?: boolean | "auto";
 }
 
-/** Options that contain every word of `query` in one of their texts. */
+/** Options that contain every word of `query` in one of their texts, whatever the accents. */
 export function matchOptions<Value extends string>(
 	options: ReadonlyArray<ComboboxOption<Value>>,
 	query: string,
 ): ComboboxOption<Value>[] {
-	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-	return options.filter((option) => {
-		const { label, value, suffix, description, meta, group } = option;
-		const text = [label, value, suffix, description, meta, group].join(" ").toLowerCase();
-		return words.every((word) => text.includes(word));
-	});
+	return options.filter(({ label, value, suffix, description, meta, group }) =>
+		textsMatch(query, [label, value, suffix, description, meta, group]),
+	);
 }
 
 interface Group<Value extends string> {

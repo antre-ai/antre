@@ -668,7 +668,7 @@ test.describe("Session management", () => {
 		await search.fill("no such session");
 		await expect(archivedItem).toHaveCount(0);
 		await expect(page.getByText("No archived session matches “no such session”", { exact: true })).toBeVisible();
-		await search.fill("Archived cron");
+		await search.fill("cron àrchived");
 		await expect(archivedItem).toBeVisible();
 
 		expect(pageErrors).toEqual([]);

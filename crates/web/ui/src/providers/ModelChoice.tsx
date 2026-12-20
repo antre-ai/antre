@@ -10,6 +10,7 @@ import { Fieldset } from "../components/ui/Field";
 import { EmptyState } from "../components/ui/States";
 import { t } from "../i18n";
 import { reasonOf } from "../refusal";
+import { textsMatch } from "../text-search";
 import { showOutcome } from "./outcome";
 import { SetupSearch } from "./SetupSearch";
 import { type Credentials, saveProvider } from "./save-provider";
@@ -37,11 +38,7 @@ interface ModelChoice {
 }
 
 function matchingModels(models: ModelEntry[], query: string): ModelEntry[] {
-	const needle = query.trim().toLowerCase();
-	if (!needle) return models;
-	return models.filter(
-		({ id, displayName }) => displayName.toLowerCase().includes(needle) || id.toLowerCase().includes(needle),
-	);
+	return models.filter(({ id, displayName }) => textsMatch(query, [displayName, id]));
 }
 
 function modelOption({ id, displayName, supportsTools }: ModelEntry): Choice<string> {

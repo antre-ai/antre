@@ -15,6 +15,7 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { reasonOf } from "../../refusal";
+import { textsMatch } from "../../text-search";
 
 interface ToolEntry {
 	name?: string;
@@ -75,14 +76,6 @@ function groupTools(tools: ToolEntry[]): ToolGroup[] {
 	);
 }
 
-function matches(tool: ToolEntry, query: string): boolean {
-	const text = `${tool.name || ""} ${tool.description || ""}`.toLowerCase();
-	return query
-		.toLowerCase()
-		.split(/\s+/)
-		.every((word) => text.includes(word));
-}
-
 function summarizeRemoteExecInventory(entries: NodeInventoryEntry[]): RemoteExecSummary {
 	const summary: RemoteExecSummary = { pairedNodes: 0, sshTargets: 0 };
 	(entries || []).forEach((entry) => {
@@ -109,7 +102,9 @@ function ToolList({ tools }: { tools: ToolEntry[] }): VNode {
 	const [query, setQuery] = useState("");
 	if (tools.length === 0) return <EmptyState icon="wrench" title={t("settings:tools.noneExposed")} />;
 	const searched = query.trim();
-	const groups = groupTools(searched ? tools.filter((tool) => matches(tool, searched)) : tools);
+	const groups = groupTools(
+		searched ? tools.filter((tool) => textsMatch(searched, [tool.name, tool.description])) : tools,
+	);
 	return (
 		<>
 			<SearchInput label={t("settings:tools.search")} value={query} onInput={setQuery} />
