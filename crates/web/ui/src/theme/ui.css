@@ -15,7 +15,7 @@
   /* Inside, where it would be cut: tabs, and boxes that Chromium makes a stop because they scroll. */
   :focus-visible:is([role="tab"], :not(a, button, input, select, textarea, summary, [tabindex])) { outline-offset: -2px; }
 }
-:is(.an-btn, .an-check, .an-radio, .an-switch, .an-choice, .an-chip--button, .an-chip__remove, .an-tab__close, .an-item__hit, .an-disclosure > summary, .an-slider > input, .an-drop__zone):focus-visible { outline: 2px solid var(--lake); outline-offset: 2px; }
+:is(.an-btn, .an-check, .an-radio, .an-switch, .an-choice, .an-chip--button, .an-chip__remove, .an-tab__close, .an-disclosure > summary, .an-slider > input, .an-drop__zone):focus-visible { outline: 2px solid var(--lake); outline-offset: 2px; }
 :is(.an-tab, .an-segment button, .an-menu__item, .an-table__sort, .an-table__open, .an-table-box, .an-modal, .an-combo__list, .an-code-block__text, .an-resize):focus-visible { outline: 2px solid var(--lake); outline-offset: -2px; }
 /* Not a control: it holds the place of the keyboard when nothing closer is left (kept-focus.ts). */
 [tabindex="-1"]:is([role="tabpanel"], .an-page, .entry-card, aside):focus-visible { outline: none; }
@@ -329,6 +329,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-prose li > :is(pre, blockquote, .msg-table-wrap, .math-display) { margin-block: var(--space-2); }
 .an-prose li::marker { color: var(--ink-muted); }
 .an-prose .task-list-item { list-style: none; margin-inline-start: -1.5em; }
+/* What was done, not a control that is blocked. */
+.an-prose .task-list-item .an-check { margin-inline-end: 6px; vertical-align: middle; opacity: 1; cursor: default; pointer-events: none; }
 .an-prose blockquote { padding-inline-start: var(--space-3); border-inline-start: 3px solid var(--line-strong); color: var(--ink-muted); }
 .an-prose hr { border: 0; border-top: 1px solid var(--line); }
 .an-prose > * + hr, .an-prose > hr + * { margin-top: var(--space-5); }
@@ -452,6 +454,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 /* The whole row is the target of its title; what is positioned sits above it. */
 .an-item__hit { min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--corner-xs); background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
 .an-item__hit::after { content: ""; position: absolute; inset: 0; }
+.an-item__hit:focus-visible { outline: none; }
+.an-item__hit:focus-visible::after { outline: 2px solid var(--lake); outline-offset: -2px; border-radius: var(--corner-l); }
 .an-item__hit:disabled { cursor: not-allowed; }
 @media (hover: hover) { .an-item:has(.an-item__hit:not(:disabled)):hover:where(:not(.is-selected)) { background: var(--raised-2); } }
 @media (max-width: 767px) { .an-item { min-height: 48px; } }

@@ -12,7 +12,7 @@ import { Icon, type IconName } from "./Icon";
 import { OptionList, type OptionListProps } from "./OptionList";
 import { Popover } from "./Popover";
 import type { RootProps } from "./root-props";
-import { tipAttributes } from "./Tooltip";
+import { cutTipAttributes, tipAttributes } from "./Tooltip";
 
 export type { ComboboxOption, OptionGroup };
 
@@ -257,7 +257,7 @@ export function Combobox<Value extends string = string>({
 		<div className={classNames("an-select", className)}>
 			<button
 				{...trigger}
-				{...tipAttributes(disabledReason)}
+				{...(disabledReason ? tipAttributes(disabledReason) : cutTipAttributes(text))}
 				{...blockedAttributes({ disabledReason })}
 				aria-describedby={classNames(control["aria-describedby"], !!disabledReason && reasonId) || undefined}
 				type="button"

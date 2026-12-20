@@ -532,7 +532,7 @@ or a code block.
   name of a control that shows a path is the path: the marks that keep it in the
   right order (U+2066…U+2069) are for the eye only, never in an `aria-label`.
 - Focus is a 2 px `lake` ring, 2 px away, or inside where the container clips
-  (tabs, segments, menu items, tables); text fields have a halo. The whole app
+  (tabs, segments, menu items, tables, the whole row of a list); text fields have a halo. The whole app
   has it by default. Never remove it.
 - Text has a contrast of 4.5:1, the border of a control 3:1, on every ground.
 - Colour is never alone: a badge has a word, a notice an icon.
@@ -546,6 +546,9 @@ or a code block.
   toolbar measures itself with `useNarrow`. What is around them also gets their
   clicks and their drags: a row or an area that acts leaves them out with
   `cameThrough(event, LAYERS)`, as `Table` and `DropArea` do.
+- A box that scrolls and holds texts for screen readers only (`sr-only`) is
+  `position: relative`: without it they are placed from the page, which then
+  scrolls for nothing.
 - Windows high contrast (`forced-colors`) drops backgrounds: a state shown by a
   ground only needs a line in the block at the end of `ui.css`.
 - Motion stops with `prefers-reduced-motion`. The components do it already.
@@ -606,7 +609,12 @@ stays in its feature, built from the library.
 5. Look at the screenshots in `gallery-shots/` (dark and light, 1280 and 390 px).
 6. Add its line in this page.
 
-The colours of both terminals come from `src/terminal-theme.ts`. xterm corrects
+The styles of the library are in no cascade layer, so they win over those of an
+area: to place a button somewhere, such as floating over a thread, place a box
+around it.
+
+The colours of code come from `src/code-theme.ts` only. The colours of both
+terminals come from `src/terminal-theme.ts`. xterm corrects
 what a program writes under 4.5:1, which also greys inverse text (the status
 line of `vim`) to 4.8:1.
 

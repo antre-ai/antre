@@ -226,6 +226,31 @@ test("a text that is cut is whole in its tooltip, and only then", async ({ page 
 	// Cut after its second line.
 	await texts.getByText(/^docker run/).hover();
 	await expect(tip).toHaveText(/ --network none$/);
+	const voice = texts.getByRole("combobox", { name: "Voice", exact: true });
+	await voice.hover();
+	await expect(tip).toHaveText("A warm and slow voice for long stories in the evening");
+	await voice.click();
+	await page
+		.getByRole("listbox")
+		.getByText("ElevenLabs multilingual v3, from your own recordings", { exact: true })
+		.hover();
+	await expect(tip).toHaveText("ElevenLabs multilingual v3, from your own recordings");
+});
+
+test("the keyboard shows the whole row that it is on", async ({ page }) => {
+	await openGallery(page, "content");
+	const rows = page.locator(".an-item").filter({ has: page.locator(".an-item__hit") });
+	await rows.first().getByRole("button").first().focus();
+	await page.keyboard.press("Shift+Tab");
+	await page.keyboard.press("Tab");
+	const ring = await page.evaluate(() => {
+		const { outlineStyle, width, height } = getComputedStyle(document.activeElement, "::after");
+		return { outlineStyle, width: Number.parseFloat(width), height: Number.parseFloat(height) };
+	});
+	const row = await rows.first().boundingBox();
+	expect(ring.outlineStyle).toBe("solid");
+	expect(ring.width).toBeGreaterThan(row.width - 4);
+	expect(ring.height).toBeGreaterThan(row.height - 4);
 });
 
 test("a badge and a link say more in their tooltip", async ({ page }) => {

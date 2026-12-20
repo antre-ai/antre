@@ -175,7 +175,7 @@ function TableView({ table }: { table: TableBlock }) {
 }
 
 function TaskBox({ checked }: { checked: boolean }) {
-	return <input type="checkbox" checked={checked} disabled />;
+	return <input type="checkbox" className="an-check" checked={checked} disabled />;
 }
 
 function ListView({ list }: { list: ListBlock }) {

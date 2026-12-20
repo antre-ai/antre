@@ -141,7 +141,11 @@ test.describe("Streaming markdown", () => {
 		await expect(tables.first().locator("td").nth(1)).toHaveClass(/text-right/);
 		await expect(tables.first().locator("td strong")).toHaveText("9");
 		await expect(reply.locator('input[type="checkbox"]')).toHaveCount(2);
-		await expect(reply.locator('input[type="checkbox"]').first()).toBeChecked();
+		const done = reply.getByRole("checkbox").first();
+		await expect(done).toBeChecked();
+		// It says what was done: not a control that is blocked.
+		await expect(done).toHaveCSS("opacity", "1");
+		await expect(done).toHaveCSS("appearance", "none");
 		await expect(tables.nth(1).locator("td")).toHaveText(["a", "1"]);
 		expect(pageErrors).toEqual([]);
 	});
@@ -150,7 +154,8 @@ test.describe("Streaming markdown", () => {
 		const pageErrors = watchPageErrors(page);
 		await chatEvent(page, { state: "notice", title: "Sandbox", message: "now *enabled*" });
 		const notice = page.locator("#messages .msg.system-notice").last();
-		await expect(notice.locator("strong")).toHaveText("Sandbox:");
+		await expect(notice).toHaveText("Sandbox: now enabled");
+		await expect(notice.locator("strong")).toHaveText("Sandbox");
 		await expect(notice.locator("em")).toHaveText("enabled");
 		expect(pageErrors).toEqual([]);
 	});

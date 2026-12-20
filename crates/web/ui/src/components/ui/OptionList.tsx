@@ -20,6 +20,7 @@ import {
 import { useUniqueId } from "./hooks";
 import { Icon } from "./Icon";
 import type { RootProps } from "./root-props";
+import { cutTipAttributes } from "./Tooltip";
 import { isTouch } from "./viewport";
 
 /** What picked an option: some commands run on Enter and are only completed by Tab. */
@@ -392,7 +393,11 @@ function OptionRow({ option, disabled, selected, ...row }: OptionRowProps): VNod
 				{disabledReason ? <span className="an-menu__reason">{disabledReason}</span> : null}
 			</span>
 			{badges}
-			{meta ? <span className="an-menu__meta">{meta}</span> : null}
+			{meta ? (
+				<span className="an-menu__meta" {...cutTipAttributes(meta)}>
+					{meta}
+				</span>
+			) : null}
 			{selected ? <Icon name="check" size="sm" className="an-menu__check" /> : null}
 		</div>
 	);

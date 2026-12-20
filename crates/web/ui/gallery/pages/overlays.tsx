@@ -202,6 +202,19 @@ export function OverlaysPage(): VNode {
 						<div className="line-clamp-2" {...cutTipAttributes(LONG_COMMAND)}>
 							{LONG_COMMAND}
 						</div>
+						<ComboboxField
+							label="Voice"
+							value="long"
+							onChange={noop}
+							options={[
+								{
+									value: "long",
+									label: "A warm and slow voice for long stories in the evening",
+									meta: "ElevenLabs multilingual v3, from your own recordings",
+								},
+								{ value: "short", label: "Alloy", meta: "OpenAI" },
+							]}
+						/>
 					</div>
 				</Show>
 				<Show title="On a badge and a link, when it says more than their text">

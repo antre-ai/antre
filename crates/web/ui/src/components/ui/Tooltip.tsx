@@ -39,7 +39,7 @@ export function cutTipAttributes(text: string | undefined): TipAttributes {
 	return hosted && text ? { "data-tip": text, "data-tip-cut": "" } : {};
 }
 
-const LABELS = ".an-btn__label, .an-chip__label, .an-tab__label";
+const LABELS = ".an-btn__label, .an-chip__label, .an-tab__label, .an-select__value";
 
 function isCut(anchor: HTMLElement): boolean {
 	const text = anchor.querySelector(LABELS) ?? anchor;
