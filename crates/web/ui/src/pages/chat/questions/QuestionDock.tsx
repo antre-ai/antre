@@ -65,6 +65,7 @@ function AskCard({ pending, question, expired, now, primary }: AskCardProps) {
 			aria-label={t("questions.region")}
 			footer={
 				<>
+					{pending.error ? <FormMessage error={pending.error} /> : null}
 					<TimeLeft expiresAtMs={question.expiresAtMs} now={now} />
 					<Button
 						disabled={disabled}
@@ -117,7 +118,6 @@ function AskCard({ pending, question, expired, now, primary }: AskCardProps) {
 					onKeyDown={onKeyDown}
 				/>
 			) : null}
-			{pending.error ? <FormMessage error={pending.error} /> : null}
 		</Card>
 	);
 }

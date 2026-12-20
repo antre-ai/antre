@@ -26,7 +26,7 @@ import {
 	showVoiceNoteText,
 	voiceNoteBusy,
 } from "./pages/chat/VoiceNote";
-import { type ApiRefusal, answerReason, codeText, fetchAnswer, reasonOf } from "./refusal";
+import { type ApiRefusal, answerReason, codeText, fetchAnswer, reasonOf, responseReason } from "./refusal";
 import { navigate } from "./router";
 import { settingsPath } from "./routes";
 import * as S from "./state";
@@ -438,7 +438,12 @@ async function uploadClip(
 				signal: abortCtrl.signal,
 			},
 		);
+		if (!response.ok) return { ok: false, error: await responseReason(response) };
 		return await response.json();
+	} catch (cause) {
+		// A proxy can answer with a page of its own.
+		if (cause instanceof SyntaxError) return { ok: false };
+		throw cause;
 	} finally {
 		clearTimeout(fetchTimeout);
 	}

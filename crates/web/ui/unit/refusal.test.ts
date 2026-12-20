@@ -96,4 +96,19 @@ describe("the reason of a refusal", () => {
 		assert.equal(await reason("not allowed here"), "not allowed here");
 		assert.equal(await reason("", 404), "HTTP 404");
 	});
+
+	test("the page of a proxy is no reason: its status says what it can", async () => {
+		const page = (status: number, fallback?: string) =>
+			refusal.responseReason(
+				new Response("<html><head><title>nginx</title></head></html>", {
+					status,
+					headers: { "content-type": "text/html; charset=utf-8" },
+				}),
+				fallback,
+			);
+		assert.equal(await page(413), refusal.codeText("PAYLOAD_TOO_LARGE"));
+		for (const status of [502, 503, 504]) assert.match(await page(status), /^Antre does not answer/);
+		assert.equal(await page(500), "HTTP 500");
+		assert.equal(await page(502, "It failed."), "It failed.");
+	});
 });

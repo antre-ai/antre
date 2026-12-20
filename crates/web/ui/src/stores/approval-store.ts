@@ -7,7 +7,7 @@
 import { signal } from "@preact/signals";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { reasonOf } from "../refusal";
+import { withReason } from "../refusal";
 
 export type ApprovalDecision = "approved" | "denied" | "timeout";
 
@@ -141,7 +141,7 @@ export async function resolvePendingApproval(requestId: string, choice: Approval
 	if (choice === "always" && approval.alwaysEntry) params.command = approval.alwaysEntry;
 	const res = await sendRpc("exec.approval.resolve", params);
 	if (!res?.ok) {
-		patch(requestId, { resolving: false, error: reasonOf(res?.error, t("common:errors.approvalResolveFailed")) });
+		patch(requestId, { resolving: false, error: withReason(t("common:errors.approvalResolveFailed"), res?.error) });
 		return false;
 	}
 	removeApproval(requestId);

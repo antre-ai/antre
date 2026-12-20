@@ -224,7 +224,10 @@ test("a text that is cut is whole in its tooltip, and only then", async ({ page 
 	await texts.getByText("Short enough", { exact: true }).hover();
 	await expect(tip).toBeHidden();
 	// Cut after its second line.
-	await texts.getByText(/^docker run/).hover();
+	await texts
+		.getByText(/^docker run/)
+		.first()
+		.hover();
 	await expect(tip).toHaveText(/ --network none$/);
 	// A whole prompt does not cover the page.
 	await texts.getByText(/^Prove the next link/).hover();
@@ -255,6 +258,23 @@ test("the keyboard shows the whole row that it is on", async ({ page }) => {
 	expect(ring.outlineStyle).toBe("solid");
 	expect(ring.width).toBeGreaterThan(row.width - 4);
 	expect(ring.height).toBeGreaterThan(row.height - 4);
+});
+
+test("the title of a row that acts, when it is cut, is whole in the tooltip of the row", async ({ page }) => {
+	await openGallery(page, "overlays");
+	const tip = page.getByRole("tooltip");
+	const row = page.getByRole("list", { name: "Commands", exact: true }).getByRole("listitem");
+	// Away from the title: the whole row is its button.
+	const { width, height } = await row.boundingBox();
+	await row.hover({ position: { x: width - 6, y: height - 6 } });
+	await expect(tip).toHaveText(/^docker run .* --network none$/);
+	await page.mouse.move(0, 0);
+	await expect(tip).toBeHidden();
+	await row.getByRole("button").focus();
+	await page.keyboard.press("Shift+Tab");
+	await page.keyboard.press("Tab");
+	await expect(row.getByRole("button")).toBeFocused();
+	await expect(tip).toHaveText(/^docker run .* --network none$/);
 });
 
 test("a badge and a link say more in their tooltip", async ({ page }) => {

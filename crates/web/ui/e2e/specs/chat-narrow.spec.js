@@ -204,3 +204,111 @@ for (const width of [320, 390, 768, 1024]) {
 		});
 	});
 }
+
+const FIELDS = Array.from({ length: 8 }, (_, index) => `Champ ${index + 1}`);
+
+/** What waits for an answer above the message box, by the call that answers it. */
+const REQUESTS = {
+	"exec.approval.resolve": {
+		event: "exec.approval.requested",
+		payload: {
+			requestId: "ap-1",
+			command: `${LONG_COMMAND} && ${LONG_COMMAND}`,
+			reason: "Cette commande écrit hors du projet.",
+			alwaysOptions: [LONG_COMMAND, "docker run *", "docker *"],
+		},
+		button: "Autoriser une fois",
+	},
+	"questions.answer": {
+		event: "questions.requested",
+		payload: {
+			id: "ask-1",
+			kind: "ask",
+			question: `Sur quelle branche faut-il ${LONG} ?`,
+			options: ["main", "la branche de la page des réglages"],
+			allowFreeText: true,
+		},
+		button: "main",
+	},
+	"questions.answer for a form": {
+		event: "questions.requested",
+		payload: {
+			id: "form-1",
+			kind: "elicitation",
+			server: "tickets",
+			message: "Les détails du ticket",
+			schema: {
+				type: "object",
+				properties: Object.fromEntries(FIELDS.map((title) => [title, { type: "string", title }])),
+			},
+		},
+		button: "Envoyer",
+	},
+};
+
+/** Whether nothing stands over any line of it, not even a part that stays in view. */
+function isWhole(element) {
+	const range = document.createRange();
+	range.selectNodeContents(element);
+	const lines = [...range.getClientRects()].filter((line) => line.width > 1);
+	return (
+		lines.length > 0 &&
+		lines.every((line) =>
+			[line.left + 1, line.right - 1].every((x) =>
+				element.contains(document.elementFromPoint(x, (line.top + line.bottom) / 2)),
+			),
+		)
+	);
+}
+
+for (const [width, height] of [
+	[1280, 800],
+	[390, 844],
+	[375, 667],
+	[320, 568],
+	[844, 390],
+]) {
+	test.describe(`In French, ${width} x ${height}`, () => {
+		test.use({ viewport: { width, height } });
+
+		for (const [name, { event, payload, button }] of Object.entries(REQUESTS)) {
+			test(`a refused answer says why in view: ${name}`, async ({ page }) => {
+				const errors = watchPageErrors(page);
+				await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+				const refused = { __error: { code: "INTERNAL", message: "le disque est plein" } };
+				// The smallest phone has no room for a goal too.
+				const work = height === 568 ? { "goal.get": { goal: null } } : {};
+				const rpc = await mockRpcs(page, { ...ANSWERS, ...work, [name.split(" ")[0]]: refused });
+				await navigateAndWait(page, "/chats/main");
+				await waitForWsConnected(page);
+				await waitForChatSessionReady(page);
+				rpc.emit(event, {
+					sessionKey: "main",
+					createdAtMs: Date.now(),
+					expiresAtMs: Date.now() + 900_000,
+					...payload,
+				});
+				const card = page.locator(".chat-requests .an-card");
+				await card.getByRole("button", { name: button, exact: true }).click();
+				const why = card.getByText(/^Impossible d’envoyer (votre|la) réponse\s: le disque est plein/);
+				await expect(why).toHaveCount(1);
+				await expect.poll(() => why.evaluate(isWhole)).toBe(true);
+				await expect(card.getByRole("button").last()).toBeInViewport({ ratio: 1 });
+				if (payload.kind === "elicitation") {
+					const field = card.getByRole("textbox", { name: "Champ 5", exact: true });
+					await field.focus();
+					await field.press("x");
+					await expect
+						.poll(() =>
+							field.evaluate((input) => {
+								const { left, top, bottom } = input.getBoundingClientRect();
+								return [top + 2, bottom - 2].every((y) => document.elementFromPoint(left + 8, y) === input);
+							}),
+						)
+						.toBe(true);
+				}
+				expect(errors).toEqual([]);
+			});
+		}
+	});
+}

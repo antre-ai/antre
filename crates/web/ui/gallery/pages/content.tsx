@@ -13,6 +13,7 @@ import { TextField } from "../../src/components/ui/Input";
 import { KeyValue, Stat } from "../../src/components/ui/KeyValue";
 import { Avatar, List, ListRow } from "../../src/components/ui/List";
 import { MenuButton, type MenuSpec, mountContextMenuHost } from "../../src/components/ui/Menu";
+import { FormMessage } from "../../src/components/ui/Notice";
 import { Page, Section as PageSection } from "../../src/components/ui/Page";
 import { PathText } from "../../src/components/ui/PathText";
 import { Prose } from "../../src/components/ui/Prose";
@@ -366,6 +367,45 @@ function Labels(): VNode {
 				</div>
 			</Show>
 		</>
+	);
+}
+
+function DockedRequest(): VNode {
+	const [refused, setRefused] = useState(false);
+	return (
+		// biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it.
+		<div className="max-h-60 overflow-y-auto" data-testid="docked" tabIndex={0}>
+			<Card
+				active
+				docked
+				icon="shield"
+				title="The agent asks to run a command"
+				footerOptions={
+					<RadioGroup
+						inline
+						labelSide="start"
+						label="Always allow"
+						value="exact"
+						onChange={noop}
+						options={[
+							{ value: "exact", label: "This exact command" },
+							{ value: "wide", label: "git push *" },
+						]}
+					/>
+				}
+				footer={
+					<>
+						{refused ? <FormMessage error={`Could not send your answer: ${LONG_SCRIPT}`} /> : null}
+						<Button onClick={() => setRefused(false)}>Deny</Button>
+						<Button variant="primary" onClick={() => setRefused(true)}>
+							Allow once
+						</Button>
+					</>
+				}
+			>
+				<CodeBlock label="Command" text={LONG_SCRIPT} wrap copy={false} />
+			</Card>
+		</div>
 	);
 }
 
@@ -729,36 +769,7 @@ export function ContentPage(): VNode {
 					title="docked, in a box that scrolls: the buttons stay in view, under a choice that they depend on"
 					as="stack"
 				>
-					{/* biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it. */}
-					<div className="max-h-60 overflow-y-auto" data-testid="docked" tabIndex={0}>
-						<Card
-							active
-							docked
-							icon="shield"
-							title="The agent asks to run a command"
-							footerOptions={
-								<RadioGroup
-									inline
-									labelSide="start"
-									label="Always allow"
-									value="exact"
-									onChange={noop}
-									options={[
-										{ value: "exact", label: "This exact command" },
-										{ value: "wide", label: "git push *" },
-									]}
-								/>
-							}
-							footer={
-								<>
-									<Button>Deny</Button>
-									<Button variant="primary">Allow once</Button>
-								</>
-							}
-						>
-							<CodeBlock label="Command" text={LONG_SCRIPT} wrap copy={false} />
-						</Card>
-					</div>
+					<DockedRequest />
 				</Show>
 				<Show title="flush: a list edge to edge" as="stack">
 					<Card title="Accounts" actions={<Button size="sm">Add</Button>} flush>

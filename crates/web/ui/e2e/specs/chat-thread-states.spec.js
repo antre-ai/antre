@@ -65,7 +65,9 @@ test.describe("States of the thread", () => {
 		await answerRpc(page, "sessions.reset", [refused("the session is in use")]);
 		await sendMessage(page, "/reset");
 		const messages = page.locator("#messages");
-		await expect(messages.getByText("the session is in use", { exact: true })).toBeVisible();
+		await expect(
+			messages.getByText("Could not clear the conversation: the session is in use", { exact: true }),
+		).toBeVisible();
 		await expect(messages.getByText("Clearing the conversation", { exact: false })).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});

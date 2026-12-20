@@ -16,7 +16,11 @@ async function fakeMicrophone(page) {
 			const context = new AudioContext();
 			const oscillator = context.createOscillator();
 			const destination = context.createMediaStreamDestination();
-			oscillator.connect(destination);
+			const loudness = context.createGain();
+			window.__stopSpeaking = () => {
+				loudness.gain.value = 0;
+			};
+			oscillator.connect(loudness).connect(destination);
 			oscillator.start();
 			await context.resume().catch(() => undefined);
 			return destination.stream;
@@ -357,4 +361,43 @@ test.describe("Voice notes in the composer", () => {
 		expect(await chatSends(page)).toHaveLength(0);
 		expect(pageErrors).toEqual([]);
 	});
+});
+
+test.describe("A hands-free conversation", () => {
+	for (const [what, answer, said] of [
+		[
+			"the page of a proxy while Antre restarts",
+			{ status: 502, contentType: "text/html", body: "<html>\r\n<h1>502 Bad Gateway</h1>\r\n</html>" },
+			"Could not upload the recording: Antre does not answer. Check that it is running.",
+		],
+		[
+			"a page that is not an answer",
+			{ status: 200, contentType: "text/html", body: "<html>\r\n<h1>Log in</h1>\r\n</html>" },
+			/^Could not upload the recording: (?!.*token)/,
+		],
+		[
+			"a provider that fails",
+			{ json: { ok: true, filename: UPLOAD_FILENAME, transcriptionError: "the provider is down" } },
+			"Could not transcribe the recording: the provider is down",
+		],
+	]) {
+		test(`says in words that nothing was sent: ${what}`, async ({ page }) => {
+			const pageErrors = watchPageErrors(page);
+			await fakeMicrophone(page);
+			await page.route("**/api/sessions/*/upload*", (route) => route.fulfill(answer));
+			await openChatWithMic(page);
+			const start = page.getByRole("button", { name: "Hands-free conversation", exact: true });
+			await start.click();
+			// One second of speech, then silence.
+			await expect(page.locator('.voice-button[data-hears="true"]')).toBeVisible();
+			const heard = Date.now();
+			await expect.poll(() => Date.now() - heard, { intervals: [100] }).toBeGreaterThan(1000);
+			await page.evaluate(() => window.__stopSpeaking());
+			await expect(page.getByTestId("toast").getByText(said)).toBeVisible();
+			expect(await chatSends(page)).toEqual([]);
+			await start.press("Enter");
+			await expect(start).toHaveAttribute("aria-pressed", "false");
+			expect(pageErrors).toEqual([]);
+		});
+	}
 });

@@ -80,22 +80,41 @@ function chatMenuItems(): MenuItem[] {
 // ── Chat copy handler ───────────────────────────────────────
 
 function msgRole(el: Element): string | null {
-	if (el.classList.contains("user")) return "You";
-	if (el.classList.contains("assistant")) return "Assistant";
-	return null;
+	const role = ["user", "assistant"].find((name) => el.classList.contains(name));
+	return role ? t(`chat:copiedRole.${role}`) : null;
+}
+
+/**
+ * What `selected` holds of a message, without the model and the buttons under it. Only the text of a selection has the
+ * line breaks that are on the screen.
+ */
+function selectedText(msg: Element, selected: Range, sel: Selection): string {
+	const part = selected.cloneRange();
+	if (!msg.contains(part.startContainer)) part.setStart(msg, 0);
+	const footer = msg.querySelector(".msg-footer");
+	if (!msg.contains(part.endContainer)) {
+		if (footer) part.setEndBefore(footer);
+		else part.setEnd(msg, msg.childNodes.length);
+	}
+	sel.removeAllRanges();
+	sel.addRange(part);
+	return sel.toString().trim();
 }
 
 function handleChatCopy(e: ClipboardEvent): void {
 	const sel = window.getSelection();
 	if (!sel || sel.isCollapsed || !S.chatMsgBox) return;
+	const messages = [...S.chatMsgBox.querySelectorAll(".msg")].filter((msg) => sel.containsNode(msg, true));
+	if (messages.length < 2) return;
+	const { anchorNode, anchorOffset, focusNode, focusOffset } = sel;
+	const selected = sel.getRangeAt(0).cloneRange();
 	const lines: string[] = [];
-	for (const msg of S.chatMsgBox.querySelectorAll(".msg")) {
-		if (!sel.containsNode(msg, true)) continue;
+	for (const msg of messages) {
 		const role = msgRole(msg);
-		if (!role) continue;
-		const text = sel.containsNode(msg, false) ? (msg.textContent || "").trim() : sel.toString().trim();
-		if (text) lines.push(`${role}:\n${text}`);
+		const text = role ? selectedText(msg, selected, sel) : "";
+		if (text) lines.push(`${role}\n${text}`);
 	}
+	if (anchorNode && focusNode) sel.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
 	if (lines.length > 1) {
 		e.preventDefault();
 		e.clipboardData?.setData("text/plain", lines.join("\n\n"));

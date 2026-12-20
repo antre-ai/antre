@@ -12,7 +12,10 @@ import { sendRpc } from "../../helpers";
 import { useTranslation } from "../../i18n";
 import { withReason } from "../../refusal";
 import { setSessionQuotaWait } from "../../sessions";
+import { sessionDisplayName } from "../../sessions/session-label";
 import { sessionStore } from "../../stores/session-store";
+import { showToast } from "../../ui";
+import { keepFocusAfter } from "./keep-focus-after";
 import { quotaWaitStatusText } from "./quota-wait";
 
 const TICK_MS = 15_000;
@@ -35,24 +38,26 @@ export function QuotaWaitStatus(): VNode | null {
 	if (!(session && wait) || session.replying.value) return null;
 	const parked = session;
 
-	function cancel(): void {
+	async function cancel(): Promise<void> {
 		setCancelling(true);
-		sendRpc<{ cancelled?: boolean }>("chat.cancel_quota_wait", { sessionKey: parked.key }).then((res) => {
-			if (!res?.ok) {
-				setCancelling(false);
-				chatAddErrorMsg(withReason(t("quotaWait.cancelFailed"), res?.error));
-				return;
-			}
+		const res = await sendRpc<{ cancelled?: boolean }>("chat.cancel_quota_wait", { sessionKey: parked.key });
+		if (res.ok) {
 			// Nothing was waiting any more (the run resumed meanwhile): drop the stale state.
 			if (!res.payload?.cancelled) setSessionQuotaWait(parked.key, null);
-		});
+		} else if (sessionStore.activeSessionKey.value === parked.key) {
+			setCancelling(false);
+			chatAddErrorMsg(withReason(t("quotaWait.cancelFailed"), res.error));
+		} else {
+			const failed = t("quotaWait.cancelFailedIn", { session: sessionDisplayName(parked) });
+			showToast(withReason(failed, res.error), "error");
+		}
 	}
 
 	return (
 		<span className="quota-wait-row" role="status" data-testid="quota-wait-status">
 			<Icon name="clock" className="quota-wait-row__icon" />
 			<span className="quota-wait-row__text">{quotaWaitStatusText(wait, now)}</span>
-			<Button size="sm" disabled={cancelling} onClick={cancel}>
+			<Button size="sm" disabled={cancelling} onClick={() => void keepFocusAfter(cancel)}>
 				{t("quotaWait.cancel")}
 			</Button>
 		</span>

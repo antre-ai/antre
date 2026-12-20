@@ -12,7 +12,7 @@ import { TextAreaField } from "../../../components/ui/Textarea";
 import { tipAttributes } from "../../../components/ui/Tooltip";
 import { confirmAction } from "../../../confirm";
 import { t as translate, useTranslation } from "../../../i18n";
-import { reasonOf } from "../../../refusal";
+import { withReason } from "../../../refusal";
 import { activeSessionKey } from "../../../stores/session-store";
 import { showToast } from "../../../ui";
 import { dispatchChatMessage } from "../chat-send";
@@ -50,7 +50,7 @@ async function sendToAgent(text: string, sent: string): Promise<boolean> {
 	const response = await dispatchChatMessage({ sessionKey: activeSessionKey.value, text });
 	if (coversChat()) {
 		if (response.ok) showToast(sent, "success");
-		else showToast(reasonOf(response.error, translate("canvas:sendFailed")), "error");
+		else showToast(withReason(translate("canvas:sendFailed"), response.error), "error");
 	}
 	return response.ok;
 }

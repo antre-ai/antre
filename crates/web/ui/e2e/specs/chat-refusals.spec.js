@@ -1,6 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, waitForChatSessionReady, waitForWsConnected, watchPageErrors } = require("../helpers");
-const { mockRpcs } = require("../mock-rpc");
+const { holdRpc, mockRpcs } = require("../mock-rpc");
 
 const WHY = "the disk is full";
 const REFUSED = { __error: { code: "INTERNAL", message: WHY } };
@@ -146,6 +146,73 @@ test.describe("What the server refuses in a session", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("a file that a proxy refuses says why in words, without the page of the proxy", async ({ page }) => {
+		const { errors } = await openChat(page);
+		let status = 0;
+		await page.route("**/api/sessions/main/upload", (route) =>
+			route.fulfill({
+				status,
+				contentType: "text/html",
+				body: `<html>\r\n<head><title>${status} nginx</title></head>\r\n<body><hr><center>nginx</center></body>\r\n</html>\r\n`,
+			}),
+		);
+		for (const [answer, why] of [
+			[413, "What you sent is too large."],
+			[502, "Antre does not answer. Check that it is running."],
+			[500, "HTTP 500"],
+		]) {
+			status = answer;
+			await page.getByLabel("Files to attach", { exact: true }).setInputFiles({
+				name: "report.pdf",
+				mimeType: "application/pdf",
+				buffer: Buffer.from("%PDF-1.4"),
+			});
+			await send(page, "read this");
+			await expect(page.getByText(`Could not upload the file: ${why}`, { exact: true })).toBeVisible();
+			await page.getByRole("button", { name: "Remove report.pdf", exact: true }).click();
+		}
+		await expect(page.locator("#messages")).not.toContainText("nginx");
+		expect(errors).toEqual([]);
+	});
+
+	test("a wait that cannot be stopped is said in its session, or with its name in another one", async ({ page }) => {
+		const { errors, rpc } = await openChat(page, {
+			answers: {
+				"sessions.switch": ({ key }) => ({
+					entry: { key, label: key === "main" ? "main" : "Other", messageCount: 0 },
+					history: [],
+					historyOmitted: false,
+					replying: false,
+				}),
+			},
+		});
+		const cancel = await holdRpc(page, "chat.cancel_quota_wait");
+		const at = Date.now() + 3_600_000;
+		rpc.emit("chat", {
+			sessionKey: "main",
+			state: "quota_wait",
+			provider: "kimi-code",
+			resetsAt: at,
+			nextAttemptAt: at,
+			reasons: ["kimi-code"],
+		});
+		const stop = page.getByTestId("quota-wait-status").getByRole("button", { name: "Stop waiting", exact: true });
+		const said = page.locator("#messages").getByText("Could not stop waiting", { exact: false });
+
+		await pressByKeyboard(page, stop);
+		await cancel.answer(REFUSED);
+		await expect(said).toHaveText(`Could not stop waiting: ${WHY}`);
+		await expect(stop).toBeFocused();
+
+		await stop.click();
+		await page.evaluate(() => window.__antre_modules.sessions.switchSession("session:other"));
+		await waitForChatSessionReady(page);
+		await cancel.answer(REFUSED);
+		await expect(toast(page, `Could not stop waiting in “main”: ${WHY}`)).toBeVisible();
+		await expect(said).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
 	test("the actions of a message say what failed, then why", async ({ page }) => {
 		const { errors } = await openChat(page, {
 			history: HISTORY,
@@ -168,6 +235,39 @@ test.describe("What the server refuses in a session", () => {
 		await voice.click();
 		await expect(toast(page, `Could not read this message aloud: ${WHY}`)).toBeVisible();
 		await expect(voice).toBeEnabled();
+		expect(errors).toEqual([]);
+	});
+
+	test("each message that is selected is copied under who wrote it, in the language of the page", async ({ page }) => {
+		const { errors } = await openChat(page, { history: HISTORY });
+		// From "question" in the first message to "second" in the last one.
+		const copy = () =>
+			page.evaluate(() => {
+				const textOf = (words) => {
+					const walker = document.createTreeWalker(document.getElementById("messages"), NodeFilter.SHOW_TEXT);
+					while (walker.nextNode()) if (walker.currentNode.data.includes(words)) return walker.currentNode;
+				};
+				const selection = window.getSelection();
+				selection.setBaseAndExtent(textOf("first question"), 6, textOf("second answer"), 6);
+				const before = selection.toString();
+				const clipboardData = new DataTransfer();
+				const event = new ClipboardEvent("copy", { clipboardData, bubbles: true, cancelable: true });
+				document.getElementById("messages").dispatchEvent(event);
+				return { text: clipboardData.getData("text/plain"), kept: selection.toString() === before };
+			});
+		const copied = (user, assistant) => ({
+			text: [
+				`${user}\nquestion`,
+				`${assistant}\nfirst answer`,
+				`${user}\nsecond question`,
+				`${assistant}\nsecond`,
+			].join("\n\n"),
+			kept: true,
+		});
+		expect(await copy()).toEqual(copied("You:", "Assistant:"));
+		await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+		await expect(page.getByRole("button", { name: "Nouvelle session", exact: true })).toBeVisible();
+		expect(await copy()).toEqual(copied("Vous\u00a0:", "Assistant\u00a0:"));
 		expect(errors).toEqual([]);
 	});
 

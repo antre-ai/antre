@@ -206,6 +206,17 @@ export function OverlaysPage(): VNode {
 						<div className="truncate" {...cutTipAttributes(LONG_PROMPT)}>
 							{LONG_PROMPT}
 						</div>
+						<List label="Commands">
+							<ListRow
+								title={
+									<span className="line-clamp-2" {...cutTipAttributes(LONG_COMMAND)}>
+										{LONG_COMMAND}
+									</span>
+								}
+								meta="Running for 2 min"
+								onSelect={noop}
+							/>
+						</List>
 						<ComboboxField
 							label="Voice"
 							value="long"

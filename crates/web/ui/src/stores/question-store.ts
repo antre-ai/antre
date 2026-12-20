@@ -8,7 +8,7 @@
 import { signal } from "@preact/signals";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { reasonOf } from "../refusal";
+import { withReason } from "../refusal";
 import type { QuestionReply, QuestionResolvedPayload, WebQuestion } from "../types/questions";
 
 export interface PendingQuestion {
@@ -92,7 +92,7 @@ export async function answerQuestion(id: string, reply: QuestionReply): Promise<
 	if (!res?.ok) {
 		patch(id, {
 			submitting: false,
-			error: reasonOf(res?.error, t("chat:questions.answerFailed")),
+			error: withReason(t("chat:questions.answerFailed"), res?.error),
 		});
 		return false;
 	}

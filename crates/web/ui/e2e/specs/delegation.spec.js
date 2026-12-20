@@ -128,9 +128,11 @@ test.describe("Background tasks", () => {
 		const messages = page.locator("#messages");
 		const widthBefore = (await messages.boundingBox()).width;
 
-		await emitTaskUpdate(page, task({ task: "Prove the next link of the chain. ".repeat(200) }));
+		const long = "Prove the next link of the chain. ".repeat(200);
+		await emitTaskUpdate(page, task({ task: long }));
 		await page.getByRole("button", { name: "1 background task running", exact: true }).click();
-		await expect(page.locator('[data-task-id="e2e-task-1"]')).toBeVisible();
+		await page.locator('[data-task-id="e2e-task-1"]').getByText(long.trim(), { exact: true }).hover();
+		await expect(page.getByRole("tooltip")).toHaveText(long.trim());
 
 		expect((await messages.boundingBox()).width).toBe(widthBefore);
 		const tray = await page.getByTestId("delegation-list").boundingBox();

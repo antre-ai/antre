@@ -31,6 +31,7 @@ export default {
 		unknownProvider: "du fournisseur",
 		cancel: "Ne plus attendre",
 		cancelFailed: "Impossible d’arrêter l’attente",
+		cancelFailedIn: "Impossible d’arrêter l’attente dans « {{session}} »",
 	},
 	welcome: {
 		greeting: "Bonjour, {{name}} !",
@@ -83,6 +84,10 @@ export default {
 	voiceUploadFailed: "Impossible d’envoyer l’enregistrement : {{error}}",
 
 	// ── Message labels ───────────────────────────────────────
+	copiedRole: {
+		user: "Vous :",
+		assistant: "Assistant :",
+	},
 	viaChannel: "via {{label}}",
 	provider: "Fournisseur : {{name}}",
 	allowed: "Autorisé",

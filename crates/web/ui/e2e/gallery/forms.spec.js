@@ -65,6 +65,20 @@ for (const [name, size] of Object.entries(SCREENS)) {
 			const options = await box(docked.getByRole("group", { name: "Always allow", exact: true }));
 			expect(end.y + end.height).toBeLessThanOrEqual(options.y);
 		});
+
+		test("says in view why an answer was refused, on a line of its own", async ({ page }) => {
+			await openGallery(page, "content");
+			const docked = page.getByTestId("docked");
+			const allow = docked.getByRole("button", { name: "Allow once", exact: true });
+			await allow.click();
+			const why = docked.getByRole("alert");
+			await expect(why).toHaveText(/^Could not send your answer: /);
+			const [frame, said, button] = [await box(docked), await box(why), await box(allow)];
+			expect(said.y).toBeGreaterThanOrEqual(frame.y);
+			expect(said.y + said.height).toBeLessThanOrEqual(button.y);
+			expect(said.height).toBeLessThanOrEqual(72);
+			expect(said.width).toBeGreaterThan(frame.width * 0.8);
+		});
 	});
 }
 

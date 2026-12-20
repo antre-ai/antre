@@ -167,6 +167,7 @@ export function ElicitationCard({ pending, question, expired, now }: Elicitation
 				aria-label={t("questions.region")}
 				footer={
 					<>
+						{pending.error ? <FormMessage error={pending.error} /> : null}
 						<TimeLeft expiresAtMs={question.expiresAtMs} now={now} />
 						<Button disabled={disabled} title={t("questions.cancelKey")} onClick={() => answer({ type: "cancel" })}>
 							{t("questions.cancel")}
@@ -209,7 +210,6 @@ export function ElicitationCard({ pending, question, expired, now }: Elicitation
 						}}
 					/>
 				)}
-				{pending.error ? <FormMessage error={pending.error} /> : null}
 			</Card>
 		</form>
 	);

@@ -56,9 +56,20 @@ function isOnScreen(anchor: HTMLElement): boolean {
 	return bottom > 0 && top < window.innerHeight;
 }
 
+/** The button of a list row, which covers all of it: its title has the tip, and the button the pointer and the focus. */
+const ROW_BUTTON = ".an-item__hit";
+
 function tipTarget(event: Event): HTMLElement | null {
-	const anchor = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
+	if (!(event.target instanceof Element)) return null;
+	const anchor =
+		event.target.closest<HTMLElement>("[data-tip]") ??
+		event.target.closest(ROW_BUTTON)?.querySelector<HTMLElement>("[data-tip]") ??
+		null;
 	return anchor?.hasAttribute("data-tip-cut") && !isCut(anchor) ? null : anchor;
+}
+
+function hasFocus(anchor: HTMLElement, state: ":focus" | ":focus-visible"): boolean {
+	return (anchor.closest(ROW_BUTTON) ?? anchor).matches(state);
 }
 
 /** Mount once, before the components it serves. */
@@ -87,7 +98,7 @@ export function TooltipHost(): VNode | null {
 			if (!(shown && (event.target as Node).contains(shown))) return;
 			// The Tab key scrolls to a control out of sight, and a tap may come while the page still moves: the tip
 			// follows its control.
-			if (shown.matches(":focus") && isOnScreen(shown)) show(shown);
+			if (hasFocus(shown, ":focus") && isOnScreen(shown)) show(shown);
 			else hide();
 		};
 		const onPointerOver = (event: PointerEvent): void => {
@@ -101,7 +112,7 @@ export function TooltipHost(): VNode | null {
 		const onFocusIn = (event: FocusEvent): void => {
 			const anchor = tipTarget(event);
 			hide();
-			if (anchor?.matches(":focus-visible")) show(anchor);
+			if (anchor && hasFocus(anchor, ":focus-visible")) show(anchor);
 		};
 		const onKeyDown = (event: KeyboardEvent): void => {
 			if (event.key === "Escape") hide();

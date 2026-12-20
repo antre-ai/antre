@@ -17,7 +17,7 @@ import { confirmAction } from "../../../../confirm";
 import type { PaneContext } from "../../../../contrib/panes";
 import { onEvent } from "../../../../events";
 import { t as translate, useTranslation } from "../../../../i18n";
-import { reasonOf } from "../../../../refusal";
+import { reasonOf, withReason } from "../../../../refusal";
 import { WsEventName } from "../../../../types/ws-events";
 import { showToast } from "../../../../ui";
 import { dispatchChatMessage } from "../../chat-send";
@@ -380,7 +380,7 @@ function SessionChanges({ sessionKey, changes }: SessionChangesProps) {
 		const response = await dispatchChatMessage({ sessionKey, text });
 		setSending(false);
 		if (!response.ok) {
-			showToast(reasonOf(response.error, t("sendFailed")), "error");
+			showToast(withReason(t("sendFailed"), response.error), "error");
 			return;
 		}
 		clearComments(sessionKey);

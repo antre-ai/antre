@@ -53,8 +53,15 @@ export function answerReason(answer: ApiRefusal | null | undefined, fallback = t
 	return plain((VAGUE_CODE.test(code ?? "") && said) || codeText(code) || said || fallback);
 }
 
-/** Most routes answer with a sentence, others with JSON. */
-export async function responseReason(response: Response, fallback = `HTTP ${response.status}`): Promise<string> {
+/** What a status says by itself: a proxy in front of Antre refuses what is too large, and answers for it when it is down. */
+function statusReason(status: number): string {
+	if (status === 413) return codeText("PAYLOAD_TOO_LARGE");
+	return status >= 502 && status <= 504 ? t("common:errors.serverUnreachableHint") : `HTTP ${status}`;
+}
+
+/** Most routes answer with a sentence, others with JSON. A page comes from a proxy and gives no reason. */
+export async function responseReason(response: Response, fallback = statusReason(response.status)): Promise<string> {
+	if (response.headers.get("content-type")?.includes("html")) return fallback;
 	const text = await response.text().catch(() => "");
 	try {
 		return answerReason(JSON.parse(text), fallback);

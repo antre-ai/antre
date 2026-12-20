@@ -16,6 +16,10 @@ export default {
 	voiceUploadFailed: "无法上传录音：{{error}}",
 
 	// ── Message labels ───────────────────────────────────────
+	copiedRole: {
+		user: "你：",
+		assistant: "助手：",
+	},
 	viaChannel: "通过 {{label}}",
 	provider: "提供商：{{name}}",
 	allowed: "已允许",
@@ -841,6 +845,7 @@ export default {
 		unknownProvider: "提供商",
 		cancel: "停止等待",
 		cancelFailed: "无法停止等待",
+		cancelFailedIn: "无法停止“{{session}}”中的等待",
 	},
 	welcome: {
 		greeting: "你好，{{name}}！",

@@ -59,6 +59,7 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 			}
 			footer={
 				<>
+					{approval.error ? <FormMessage error={approval.error} /> : null}
 					<TimeLeft expiresAtMs={approval.expiresAtMs} now={now} />
 					<Button
 						disabled={disabled}
@@ -100,7 +101,6 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 					{t("permissions.flagged", { reason: approval.reason })}
 				</Notice>
 			) : null}
-			{approval.error ? <FormMessage error={approval.error} /> : null}
 		</Card>
 	);
 }

@@ -186,7 +186,7 @@ choosing has a cost (a network call, a restart): the arrows then only move.
 | `Page` | The frame of every page: margins, width, space between its parts. `width="narrow"` for a form, `full` for logs or a terminal. `scrolls` for a page that scrolls by itself, beside a menu: write no wrapper for it. `title`, `subtitle` and `actions` draw its `PageHeader`. Nothing inside sets a width of its own |
 | `PageHeader` | Title, one line under it, the page's main action, and `onBack` for a page opened from a list. On a phone the action stays on the line of the title when both fit |
 | `Section` | A titled part of a page, with a `hint` and `actions` |
-| `Card` | One thing with its content. `active` for the one in use, `tone="danger"` for a danger zone, `flush` for a list or a table inside, which loses its own border even in a wrapper. `footerOptions` is a choice that its buttons depend on, on a line above them. `docked` is for a card in a short box that scrolls, above the message box: its buttons stay in view. No card in a card |
+| `Card` | One thing with its content. `active` for the one in use, `tone="danger"` for a danger zone, `flush` for a list or a table inside, which loses its own border even in a wrapper. `footerOptions` is a choice that its buttons depend on, on a line above them. `docked` is for a card in a short box that scrolls, above the message box: its buttons stay in view, and the `FormMessage` of its `footer` takes the line above them. No card in a card |
 | `List` + `ListRow` | Things of one kind. `onSelect` or `href` makes the whole row clickable, and the `actions` stay separate. `expanded` is for a row that opens under itself, `pressed` for one that shows something somewhere else, `selected` for the current one; `trailing` is a short text at the end, with `trailingTone="accent"` when it says what the row does. `download` beside `href` saves the file |
 | `Table` | Figures to compare across rows. `rowAction` makes the rows act, and opens their `detail`: the first cell becomes the button, so it names the row. `stickyHeader` with a height in `className` scrolls the rows under the headers. On phones it scrolls; `stackOnPhone` turns rows into cards, where a column with `card: "title"` is the title, without a label, and one with `card: "actions"` ends its line. `wrap` gives a column of text the lines it needs, from 12 rem; `wrap: "narrow"` from less |
 | `CodeBlock` | A command, JSON or an output, to read and copy. `showLabel` writes its name above, `wrap` breaks the lines, a `max-h-*` makes it scroll. Code written by an agent is drawn by `src/markdown/` |
@@ -269,7 +269,8 @@ button, the `title` of a button, a chip, a badge, an external link or an entry, 
   name)` (`Tooltip.tsx`) on it, or the browser shows its own box, sometimes over ours.
   Where Preact does not draw the element, call `applyTip(element, text, name)`.
 - On a text that an ellipsis may cut, put `cutTipAttributes(text)` on the box that cuts
-  it: the tooltip shows the whole text only while something is hidden. It stops after
+  it: the tooltip shows the whole text only while something is hidden. In the title of a
+  `ListRow` that acts, the whole row shows it, also on keyboard focus. It stops after
   twelve lines, so a prompt or a log also needs a place that opens it.
 - In a test, a tooltip is the description of its control
   (`toHaveAccessibleDescription`) when it says more than its name, and is read in
@@ -649,7 +650,9 @@ text in `locales/*/errors.ts` is used by every page. When its text does not say
 why, add the code to `VAGUE_CODE` too. Codes that end in `_FAILED` are in it
 already; one whose text says more than the server has to be taken out, as
 `FILES_STORAGE_FAILED` is. An answer of several lines, such as the output of a
-git hook, is kept whole.
+git hook, is kept whole. A page of HTML comes from a proxy in front of Antre and is never
+shown: its status then says what it can, that the server does not answer or that what was
+sent is too large.
 
 **A form** gives the hook what is wrong, in the order of its fields:
 

@@ -253,8 +253,11 @@ test.describe("Background commands", () => {
 		const list = await page.getByTestId("shell-task-list").boundingBox();
 		expect(list.x + list.width).toBeLessThanOrEqual((await messages.boundingBox()).x + widthBefore);
 
-		// The whole command is one click away, in the output dialog.
-		await page.locator('[data-task-id="sh-e2e0003"]').getByRole("button", { name: command, exact: true }).click();
+		// The whole command is in the tooltip of the row, or one click away, in the output dialog.
+		const row = page.locator('[data-task-id="sh-e2e0003"]').getByRole("button", { name: command, exact: true });
+		await row.hover();
+		await expect(page.getByRole("tooltip")).toHaveText(command);
+		await row.click();
 		const dialog = page.getByRole("dialog", { name: "Background command", exact: true });
 		const shown = dialog.getByRole("group", { name: "Command", exact: true });
 		await expect(shown).toHaveText(command);
