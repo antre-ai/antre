@@ -30,7 +30,7 @@ test("no token keeps a colour of its own", async () => {
 		[".a > b { color: #fff; margin: 0 auto }", "css"],
 		['{"key": [1, true, null, "\\n"]}', "json"],
 		["# Title\n\n**bold** `code` [link](https://example.com)\n> quote", "markdown"],
-		["for f in *.rs; do echo \"$f\" | grep -v x && exit 1; done", "bash"],
+		['for f in *.rs; do echo "$f" | grep -v x && exit 1; done', "bash"],
 	];
 	for (const [code, lang] of samples) {
 		for (const color of Object.values(await colors(code, lang))) {

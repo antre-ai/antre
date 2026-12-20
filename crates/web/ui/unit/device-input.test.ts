@@ -28,7 +28,11 @@ describe("keyInput", () => {
 
 describe("gestureInput", () => {
 	test("a short press is a tap or a click", () => {
-		assert.deepEqual(gestureInput("touch", { x: 0.5, y: 0.5 }, { x: 0.505, y: 0.5 }, 80), { type: "tap", x: 0.505, y: 0.5 });
+		assert.deepEqual(gestureInput("touch", { x: 0.5, y: 0.5 }, { x: 0.505, y: 0.5 }, 80), {
+			type: "tap",
+			x: 0.505,
+			y: 0.5,
+		});
 		assert.deepEqual(gestureInput("pointer", { x: 0.2, y: 0.2 }, { x: 0.2, y: 0.2 }, 80, 2), {
 			type: "click",
 			x: 0.2,

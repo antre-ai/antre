@@ -408,6 +408,10 @@ ui-e2e-headed:
     just codesign-debug
     cd crates/web/ui && npm run e2e:headed
 
+# Check the components on their gallery page (Playwright, no gateway).
+ui-e2e-gallery:
+    cd crates/web/ui && npm run build:css && npm run e2e:gallery
+
 # Build all Linux packages (deb + rpm + arch + appimage) for all architectures
 packages-all: deb-all rpm-all arch-pkg-all
 

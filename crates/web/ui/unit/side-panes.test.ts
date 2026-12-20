@@ -67,9 +67,7 @@ describe("nextStep", () => {
 		conflicted: false,
 	} satisfies GitRepo["files"][number];
 	const info = (state?: "open" | "merged" | "closed"): PrInfo => ({
-		pr: state
-			? { number: 1, url: "", title: "", state, base: "main", headSha: "abc", conflicted: false }
-			: null,
+		pr: state ? { number: 1, url: "", title: "", state, base: "main", headSha: "abc", conflicted: false } : null,
 		checks: null,
 		unavailable: null,
 	});

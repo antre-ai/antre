@@ -40,8 +40,7 @@ const COLOUR =
 	/["'`(:,\s](#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b(?![\w-]))|\b(?:rgba?|hsla?)\(\s*\d|\b(?:bg|text|border(?:-[trblxy])?|ring|from|to|via|fill|stroke|divide|outline|accent|shadow|decoration|caret|placeholder)-(?:black|white|(?:red|green|blue|yellow|amber|orange|gray|slate|zinc|neutral|emerald|teal|cyan|indigo|violet|purple|pink|rose|lime|sky|fuchsia|stone)-\d{2,3})\b/;
 
 const EMOJI = /\p{Extended_Pictographic}|\\u\{1[fF]|\\u[dD]83[c-eC-E]|\\u26[aA]0/u;
-const BARE_ELEMENT =
-	/(?:^|,)\s*(?:button|input|select|textarea|h[1-6]|p|ul|li|table|td|th|label)(?=[\s{,:.[>+~]|$)/;
+const BARE_ELEMENT = /(?:^|,)\s*(?:button|input|select|textarea|h[1-6]|p|ul|li|table|td|th|label)(?=[\s{,:.[>+~]|$)/;
 /** Icons and text styles: a page may place and colour them. */
 const OPEN_BLOCKS = new Set(["an-i", "an-type"]);
 const TEST_ID = /\b(?:testId|data-testid)="[^"]*"/g;
@@ -95,7 +94,9 @@ export interface Vocabulary {
 export function readVocabulary(sheets: { ui: string; all: string }): Vocabulary {
 	return {
 		library: new Set(
-			[...sheets.ui.matchAll(/^\s*\.(an-[a-z0-9]+)/gm)].map(([, name]) => name).filter((name) => !OPEN_BLOCKS.has(name)),
+			[...sheets.ui.matchAll(/^\s*\.(an-[a-z0-9]+)/gm)]
+				.map(([, name]) => name)
+				.filter((name) => !OPEN_BLOCKS.has(name)),
 		),
 		properties: new Set([...sheets.all.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name)),
 	};
@@ -127,10 +128,11 @@ export function checkScript(file: string, source: string, words: Vocabulary): Fi
 				add(`class of the library (${block})`);
 				break;
 			}
-			for (const [, name] of text.matchAll(/var\((--[\w-]+)/g)) {
-				if (!(words.properties.has(name) || own.has(name))) add(`unknown property ${name}`);
-			}
-		});
+		}
+		for (const [, name] of text.matchAll(/var\((--[\w-]+)/g)) {
+			if (!(words.properties.has(name) || own.has(name))) add(`unknown property ${name}`);
+		}
+	});
 	return found;
 }
 
@@ -139,7 +141,8 @@ export function checkSheet(file: string, source: string, words: Vocabulary): Fin
 	withoutComments(source)
 		.split("\n")
 		.forEach((text, index) => {
-			const add = (rule: string): number => found.push({ file, line: index + 1, rule, text: text.trim().slice(0, 140) });
+			const add = (rule: string): number =>
+				found.push({ file, line: index + 1, rule, text: text.trim().slice(0, 140) });
 			if (COLOUR.test(text)) add("hard-coded colour");
 			if (/!important/.test(text)) add("!important");
 			if (/min-height:\s*(?:44|48)px/.test(text)) add("touch size set by hand");

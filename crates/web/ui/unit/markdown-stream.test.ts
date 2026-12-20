@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { markdownHtml } from "./markdown-html";
 import { inlineStats } from "../src/markdown/inline";
 import type { Block } from "../src/markdown/model";
 import { BlockStream, type MarkdownBlock, parseMarkdown } from "../src/markdown/streaming";
+import { markdownHtml } from "./markdown-html";
 
 const CORPUS: string[] = [
-	"# Title\n\nHello **bold** and *em* and ~~del~~ and `code`.\nSecond line with [a link](https://x.y \"T\").\n\n---\n\nEnd.",
+	'# Title\n\nHello **bold** and *em* and ~~del~~ and `code`.\nSecond line with [a link](https://x.y "T").\n\n---\n\nEnd.',
 	"Intro:\n\n- one\n- two **2**\n  - nested *a*\n  - nested b\n\n- three\n\n1. first\n2. second\n\nAfter.",
 	"- [x] shipped\n- [ ] tested\n  with a lazy\ncontinuation\n\n> quoted\n> > deeper\nlazy\n\ntext",
 	"Code:\n\n```js\nconst a = `x`;\n\n// **not bold**\n```\n\nThen ~~~\n~~~py\nprint(1)\n~~~",
 	"| Name | Score |\n|:-----|------:|\n| Ada | **9** |\n| Bob | `7` |\nafter the table\n\n+-----+-----+\n| key | val |\n+-----+-----+\n| a   | 1   |\n+-----+-----+\ndone",
 	"Energy:\n\n$$\nE = mc^2\n$$\n\nInline $a_1^2$, \\(b\\), $$c$$ and it costs $5 or $10.\n\n\\[\nx\n\\]",
 	"Setext\n======\n\nSub\n---\n\n    indented code\n    more\n\n***\n\n> # Quote heading\n> - item\n>   ```\n>   code in quote\n>   ```",
-	"Links: <https://a.io>, www.b.com, c@d.io, https://e.com/f_(g).\n![img](https://i/x.png \"t\") ![bad](data:x) [js](javascript:x)",
+	'Links: <https://a.io>, www.b.com, c@d.io, https://e.com/f_(g).\n![img](https://i/x.png "t") ![bad](data:x) [js](javascript:x)',
 	'Raw <b>html</b> &amp; &lt;tag&gt; and <img src=x onerror="y">\n\n\\*escaped\\* \\` and a\\\nbreak',
 	"1. # Heading in item\n   > quote in item\n\n   ```sh\n   echo hi\n   ```\n2. second\n\n   paragraph in item",
 	"Unclosed **bold and *em\nacross lines** done*\n\n[link\nacross](https://x.y) lines",
@@ -191,7 +191,9 @@ function streamWork(text: string, size: number): number {
 
 describe("streaming cost", () => {
 	test("a long paragraph is parsed about once, however it is split", () => {
-		const text = Array.from({ length: 400 }, (_, index) => `Line ${index} has **bold** and a [link](#${index}).`).join("\n");
+		const text = Array.from({ length: 400 }, (_, index) => `Line ${index} has **bold** and a [link](#${index}).`).join(
+			"\n",
+		);
 		assert.ok(streamWork(text, 7) < text.length * 40);
 		const doubled = `${text}\n${text}`;
 		assert.ok(streamWork(doubled, 7) < streamWork(text, 7) * 2.5, "work grows linearly");

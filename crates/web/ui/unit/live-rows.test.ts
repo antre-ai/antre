@@ -95,6 +95,10 @@ test("a reply still being written stays, until the history holds its end", () =>
 
 test("rows of an earlier history that the new one lacks go away, the thinking line stays last", () => {
 	const thinking: TranscriptItem = { kind: "thinking", id: "thinkingIndicator", text: "Hmm" };
-	const rows = withLiveRows(HISTORY, [reply("h-assistant-9", "gone", { historyIndex: 9 }), thinking, notice("notice-3", "x")]);
+	const rows = withLiveRows(HISTORY, [
+		reply("h-assistant-9", "gone", { historyIndex: 9 }),
+		thinking,
+		notice("notice-3", "x"),
+	]);
 	assert.deepEqual(ids(rows), ["h-user-0", "h-assistant-1", "notice-3", "thinkingIndicator"]);
 });

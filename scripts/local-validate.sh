@@ -194,7 +194,7 @@ elif command -v just >/dev/null 2>&1 && [[ -f justfile ]]; then
 else
   fmt_cmd="cargo +${nightly_toolchain} fmt --all -- --check"
 fi
-biome_cmd="${LOCAL_VALIDATE_BIOME_CMD:-bash -c 'cd crates/web/ui && if [ ! -d node_modules ]; then npm ci; fi && npx biome ci --diagnostic-level=error src/ gallery/ e2e/'}"
+biome_cmd="${LOCAL_VALIDATE_BIOME_CMD:-bash -c 'cd crates/web/ui && if [ ! -d node_modules ]; then npm ci; fi && npx biome ci --diagnostic-level=error src/ gallery/ e2e/ unit/ && npm run test:unit'}"
 tsc_cmd="${LOCAL_VALIDATE_TSC_CMD:-bash -c 'cd crates/web/ui && if [ ! -d node_modules ]; then npm ci; fi && npx tsc --noEmit'}"
 i18n_cmd="${LOCAL_VALIDATE_I18N_CMD:-./scripts/i18n-check.sh}"
 zizmor_cmd="${LOCAL_VALIDATE_ZIZMOR_CMD:-./scripts/run-zizmor-resilient.sh . --min-severity high}"
@@ -378,26 +378,35 @@ build_targeted_rust_test_cmd() {
 
 build_targeted_e2e_cmd() {
   local -a specs=()
+  local gallery=0
   local file
   while IFS= read -r file; do
-    [[ -e "$file" ]] || continue
     case "$file" in
       crates/web/ui/e2e/specs/*.js|crates/web/ui/e2e/specs/*.ts)
-        specs+=("$file")
+        [[ -e "$file" ]] && specs+=("$file")
+        ;;
+      crates/web/ui/e2e/gallery/*|crates/web/ui/gallery/*|crates/web/ui/src/components/ui/*|crates/web/ui/src/theme/*)
+        gallery=1
         ;;
     esac
   done < <(changed_files)
 
-  if [[ "${#specs[@]}" -eq 0 ]]; then
+  if [[ "${#specs[@]}" -eq 0 && "$gallery" -eq 0 ]]; then
     echo "[local/e2e] no changed Playwright specs detected; nothing to run." >&2
     printf '%s' 'echo "No changed Playwright specs detected; skipping local/e2e."'
     return
   fi
 
-  printf 'cd crates/web/ui && if [ ! -d node_modules ]; then npm ci; fi && npm run e2e:install && npx playwright test'
-  for file in "${specs[@]}"; do
-    printf ' %s' "${file#crates/web/ui/}"
-  done
+  printf 'cd crates/web/ui && if [ ! -d node_modules ]; then npm ci; fi && npm run e2e:install'
+  if [[ "$gallery" -eq 1 ]]; then
+    printf ' && npm run build:css && npm run e2e:gallery'
+  fi
+  if [[ "${#specs[@]}" -gt 0 ]]; then
+    printf ' && npx playwright test'
+    for file in "${specs[@]}"; do
+      printf ' %s' "${file#crates/web/ui/}"
+    done
+  fi
 }
 
 if [[ "$(uname -s)" == "Darwin" ]] && ! command -v nvcc >/dev/null 2>&1; then

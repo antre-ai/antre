@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { decodeEntities } from "../src/markdown/entities";
-import { markdownHtml } from "./markdown-html";
 import { parseInline } from "../src/markdown/inline";
 import { safeHref, safeImageSrc } from "../src/markdown/links";
 import { parseMarkdown } from "../src/markdown/streaming";
+import { markdownHtml } from "./markdown-html";
 
 function html(text: string): string {
 	return markdownHtml(parseMarkdown(text));
@@ -44,7 +44,10 @@ describe("link filtering", () => {
 
 describe("emphasis", () => {
 	test("strong, em and strikethrough", () => {
-		assert.equal(inline("**a** *b* __c__ _d_ ~~e~~"), "<p><strong>a</strong> <em>b</em> <strong>c</strong> <em>d</em> <del>e</del></p>");
+		assert.equal(
+			inline("**a** *b* __c__ _d_ ~~e~~"),
+			"<p><strong>a</strong> <em>b</em> <strong>c</strong> <em>d</em> <del>e</del></p>",
+		);
 	});
 	test("nests and follows the rule of three", () => {
 		assert.equal(inline("*a **b** c*"), "<p><em>a <strong>b</strong> c</em></p>");
@@ -77,7 +80,10 @@ describe("code spans", () => {
 
 describe("links and images", () => {
 	test("inline links with titles, nested brackets and parens", () => {
-		assert.equal(inline('[a](https://x.y "T")'), '<p><a href="https://x.y" title="T" target="_blank" rel="noopener noreferrer">a</a></p>');
+		assert.equal(
+			inline('[a](https://x.y "T")'),
+			'<p><a href="https://x.y" title="T" target="_blank" rel="noopener noreferrer">a</a></p>',
+		);
 		assert.equal(inline("[a [b] c](https://x.y/(z))"), `<p>${A("https://x.y/(z)", "a [b] c")}</p>`);
 		assert.equal(inline("[a](<https://x.y/a b>)"), `<p>${A("https://x.y/a b", "a")}</p>`);
 		assert.equal(inline("[**bold** link](#top)"), `<p>${A("#top", "<strong>bold</strong> link")}</p>`);
@@ -96,12 +102,18 @@ describe("links and images", () => {
 		assert.equal(inline("[1] and [x]: y and [a]()"), "<p>[1] and [x]: y and <span>a</span></p>");
 	});
 	test("autolinks: angle, URLs, www and emails", () => {
-		assert.equal(inline("<https://z.io> <x@y.z>"), `<p>${A("https://z.io", "https://z.io")} ${A("mailto:x@y.z", "x@y.z")}</p>`);
+		assert.equal(
+			inline("<https://z.io> <x@y.z>"),
+			`<p>${A("https://z.io", "https://z.io")} ${A("mailto:x@y.z", "x@y.z")}</p>`,
+		);
 		assert.equal(
 			inline("see https://e.com/a_b_(c)). or www.f.com, mail a.b@c.io."),
 			`<p>see ${A("https://e.com/a_b_(c)", "https://e.com/a_b_(c)")}). or ${A("http://www.f.com", "www.f.com")}, mail ${A("mailto:a.b@c.io", "a.b@c.io")}.</p>`,
 		);
-		assert.equal(inline("http://localhost:8080/x"), `<p>${A("http://localhost:8080/x", "http://localhost:8080/x")}</p>`);
+		assert.equal(
+			inline("http://localhost:8080/x"),
+			`<p>${A("http://localhost:8080/x", "http://localhost:8080/x")}</p>`,
+		);
 		assert.equal(inline("**https://x.io**"), `<p><strong>${A("https://x.io", "https://x.io")}</strong></p>`);
 	});
 	test("an angle autolink with an unsafe scheme is not clickable", () => {
@@ -111,7 +123,10 @@ describe("links and images", () => {
 
 describe("text", () => {
 	test("raw HTML shows as text and entities decode", () => {
-		assert.equal(inline('<img src=x onerror="y"> &lt;b&gt; &copy;'), "<p>&lt;img src=x onerror=&quot;y&quot;&gt; &lt;b&gt; ©</p>");
+		assert.equal(
+			inline('<img src=x onerror="y"> &lt;b&gt; &copy;'),
+			"<p>&lt;img src=x onerror=&quot;y&quot;&gt; &lt;b&gt; ©</p>",
+		);
 	});
 	test("every newline is a break", () => {
 		assert.equal(html("a\nb  \nc\\\nd"), "<p>a<br>b<br>c<br>d</p>");
@@ -160,7 +175,10 @@ describe("tail mode", () => {
 
 describe("blocks", () => {
 	test("ATX and setext headings", () => {
-		assert.equal(html("# One\n## Two ##\n###### Six\n#NoSpace"), "<h1>One</h1>\n<h2>Two</h2>\n<h6>Six</h6>\n<p>#NoSpace</p>");
+		assert.equal(
+			html("# One\n## Two ##\n###### Six\n#NoSpace"),
+			"<h1>One</h1>\n<h2>Two</h2>\n<h6>Six</h6>\n<p>#NoSpace</p>",
+		);
 		assert.equal(html("Title\n===\n\nSub\n---"), "<h1>Title</h1>\n<h2>Sub</h2>");
 	});
 	test("thematic breaks", () => {
@@ -170,12 +188,18 @@ describe("blocks", () => {
 		assert.equal(html("a\nb\n\n\nc"), "<p>a<br>b</p>\n<p>c</p>");
 	});
 	test("fenced code keeps its text and language", () => {
-		assert.equal(html("```js title\nconst a = 1;\n\n  b\n```"), '<pre class="code-block"><code data-lang="js">const a = 1;\n\n  b</code></pre>');
+		assert.equal(
+			html("```js title\nconst a = 1;\n\n  b\n```"),
+			'<pre class="code-block"><code data-lang="js">const a = 1;\n\n  b</code></pre>',
+		);
 		assert.equal(html("~~~\n```\n~~~"), '<pre class="code-block"><code>```</code></pre>');
 		assert.equal(html("````md\n```\n````"), '<pre class="code-block"><code data-lang="md">```</code></pre>');
 	});
 	test("an unclosed fence runs to the end", () => {
-		assert.equal(html("```py\nprint(1)\n\nprint(2)"), '<pre class="code-block"><code data-lang="py">print(1)\n\nprint(2)</code></pre>');
+		assert.equal(
+			html("```py\nprint(1)\n\nprint(2)"),
+			'<pre class="code-block"><code data-lang="py">print(1)\n\nprint(2)</code></pre>',
+		);
 	});
 	test("indented code, which cannot interrupt a paragraph", () => {
 		assert.equal(html("    a\n\n    b\n\nc"), '<pre class="code-block"><code>a\n\nb</code></pre>\n<p>c</p>');
@@ -185,7 +209,10 @@ describe("blocks", () => {
 		assert.equal(html("- ```\n  \tx\n  ```"), '<ul><li><pre class="code-block"><code>\tx</code></pre></li></ul>');
 	});
 	test("block quotes, nested and lazy", () => {
-		assert.equal(html("> a\nlazy\n> > b\n\nc"), "<blockquote><p>a<br>lazy</p>\n<blockquote><p>b</p></blockquote></blockquote>\n<p>c</p>");
+		assert.equal(
+			html("> a\nlazy\n> > b\n\nc"),
+			"<blockquote><p>a<br>lazy</p>\n<blockquote><p>b</p></blockquote></blockquote>\n<p>c</p>",
+		);
 	});
 	test("tight and loose lists", () => {
 		assert.equal(html("- a\n- b\n  - c"), "<ul><li>a</li><li>b\n<ul><li>c</li></ul></li></ul>");
@@ -212,7 +239,10 @@ describe("blocks", () => {
 		);
 	});
 	test("blocks inside list items", () => {
-		assert.equal(html("1. # Title\n   > quote"), "<ol><li><h1>Title</h1>\n<blockquote><p>quote</p></blockquote></li></ol>");
+		assert.equal(
+			html("1. # Title\n   > quote"),
+			"<ol><li><h1>Title</h1>\n<blockquote><p>quote</p></blockquote></li></ol>",
+		);
 	});
 	test("pipe tables with alignment, padding and escaped pipes", () => {
 		assert.equal(

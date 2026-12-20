@@ -70,6 +70,18 @@ const EXCEPTIONS: Exception[] = [
 		why: "it is the name of a hidden frame, which only its title can give",
 	},
 	{
+		file: "src/share/share.css",
+		rule: "restyles the library (an-prose)",
+		count: 5,
+		why: "the page of a shared conversation is read like an article, and its template writes the bubbles of the thread",
+	},
+	{
+		file: "src/share/share.css",
+		rule: "restyles the library (an-term)",
+		count: 1,
+		why: "the template cannot use the component that limits the height of what a program wrote",
+	},
+	{
 		file: "src/styles/composer.css",
 		rule: "restyles the library (an-btn)",
 		count: 1,
@@ -97,21 +109,25 @@ describe("the design system", () => {
 	test("is what every page is made of", () => {
 		const found: Finding[] = [
 			...scripts.flatMap((file) => checkScript(file, read(file), words)),
-			...sheets.filter((file) => file.startsWith("src/styles/")).flatMap((file) => checkSheet(file, read(file), words)),
+			...sheets.filter((file) => !file.startsWith("src/theme/")).flatMap((file) => checkSheet(file, read(file), words)),
 		];
 		const problems: string[] = [];
 		for (const [key, list] of Map.groupBy(found, ({ file, rule }) => `${file} ${rule}`)) {
 			const allowed = EXCEPTIONS.find(({ file, rule }) => `${file} ${rule}` === key)?.count ?? 0;
-			if (list.length > allowed) problems.push(...list.map(({ file, line, rule, text }) => `${file}:${line} ${rule}: ${text}`));
+			if (list.length > allowed)
+				problems.push(...list.map(({ file, line, rule, text }) => `${file}:${line} ${rule}: ${text}`));
 		}
 		assert.deepEqual(problems, [], "use the library (docs/src/design-system.md), or add an exception with its reason");
 	});
 
 	test("has no exception left without a use", () => {
 		const count = ({ file, rule }: Exception): number =>
-			(file.endsWith(".css") ? checkSheet : checkScript)(file, read(file), words).filter((one) => one.rule === rule).length;
+			(file.endsWith(".css") ? checkSheet : checkScript)(file, read(file), words).filter((one) => one.rule === rule)
+				.length;
 		assert.deepEqual(
-			EXCEPTIONS.filter((one) => count(one) !== one.count).map((one) => `${one.file} ${one.rule}: ${count(one)}, not ${one.count}`),
+			EXCEPTIONS.filter((one) => count(one) !== one.count).map(
+				(one) => `${one.file} ${one.rule}: ${count(one)}, not ${one.count}`,
+			),
 			[],
 		);
 	});
@@ -137,7 +153,9 @@ describe("its rules", () => {
 
 	test("see a status region that is not in the page until it speaks", () => {
 		assert.deepEqual(inScript('<div role="status" className="empty:hidden">'), ["hidden status region"]);
-		assert.deepEqual(inScript('<div\n\taria-live="polite"\n\tclassName="flex empty:hidden"\n>'), ["hidden status region"]);
+		assert.deepEqual(inScript('<div\n\taria-live="polite"\n\tclassName="flex empty:hidden"\n>'), [
+			"hidden status region",
+		]);
 		assert.deepEqual(inScript('<div role="status" className="empty:absolute">'), []);
 		assert.deepEqual(inScript('<div className="empty:hidden">'), []);
 	});

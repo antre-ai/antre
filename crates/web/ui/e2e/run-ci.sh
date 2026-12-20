@@ -91,4 +91,9 @@ for pid in "${PIDS[@]:${SHARDS}}"; do
 	fi
 done
 
+# The gallery of the components needs no gateway. Alone, because its checks have short timeouts.
+if ((RUNNER_INDEX == 1)); then
+	CI=true npm run e2e:gallery -- --output=test-results/gallery || STATUS=1
+fi
+
 exit "${STATUS}"

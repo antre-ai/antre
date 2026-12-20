@@ -116,7 +116,11 @@ jobs:
       - if: ${{ env.RELEASE_DRY_RUN != 'true' }}
         run: npm ci --ignore-scripts --prefix crates/web/ui
       - if: ${{ env.RELEASE_DRY_RUN != 'true' }}
-        run: ./crates/web/ui/node_modules/.bin/biome ci crates/web/ui/src/ crates/web/ui/gallery/ crates/web/ui/e2e/
+        run: ./crates/web/ui/node_modules/.bin/biome ci crates/web/ui/src/ crates/web/ui/gallery/ crates/web/ui/e2e/ crates/web/ui/unit/
+      - if: ${{ env.RELEASE_DRY_RUN != 'true' }}
+        run: npm run typecheck --prefix crates/web/ui
+      - if: ${{ env.RELEASE_DRY_RUN != 'true' }}
+        run: npm run test:unit --prefix crates/web/ui
       - if: ${{ env.RELEASE_DRY_RUN != 'true' }}
         run: ./scripts/i18n-check.sh
 

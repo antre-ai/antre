@@ -35,12 +35,14 @@ just local-validate-full 63
 The script runs these checks:
 
 - `local/fmt`
-- `local/biome`
+- `local/biome` — Biome, then the unit tests of the web UI (`npm run test:unit`)
 - `local/zizmor`
 - `local/lockfile` — verifies `Cargo.lock` is in sync (`cargo fetch --locked`)
 - `local/lint`
 - `local/test` — runs only changed or added Rust tests from the branch diff
-- `local/e2e` — runs only changed or added gateway UI Playwright specs
+- `local/e2e` — runs only changed or added gateway UI Playwright specs, and
+  the component gallery (`npm run e2e:gallery`) when the library, its theme or
+  the gallery changed
 - `local/e2e-ollama` — opt-in live Ollama/Qwen Playwright regression check
 
 In PR mode, the PR workflow verifies these contexts and surfaces them as
