@@ -47,7 +47,7 @@ test.describe("Webhooks page", () => {
 		await expect.poll(() => rpc.params("webhooks.update")).toEqual([{ id: 7, patch: { enabled: false } }]);
 
 		await row.getByRole("button", { name: "Deliveries", exact: true }).click();
-		await expect(page.getByRole("heading", { name: "Deliveries of Deploys", exact: true })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Deliveries of Deploys", exact: true })).toBeFocused();
 		const deliveries = page.getByRole("list", { name: "Deliveries of Deploys", exact: true }).getByRole("listitem");
 		await expect(deliveries).toHaveCount(2);
 		await expect(deliveries.first()).toContainText("push");

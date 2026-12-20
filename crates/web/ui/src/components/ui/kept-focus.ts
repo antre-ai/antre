@@ -145,8 +145,9 @@ function isUsable(control: HTMLElement): boolean {
  * The `ref` of the element around a page, a pane or a step. When what has the focus goes away or is turned off, the
  * focus goes to the next control of its row or its form, else to the row that takes its place, else to the title of
  * the part it was in, or to the first control of a part without a title. From a dialog, an `aside` or a panel marked
- * `data-opened`, it goes back to what had it before, or to the control whose id is in `data-opened`. Nothing happens
- * when the user has put the focus elsewhere, or when the page has given it.
+ * `data-opened`, it goes back to what had it before, or to the control whose id is in `data-opened`. When another page
+ * takes the place of this one, it goes to its title. Nothing happens when the user has put the focus elsewhere, or when
+ * the page has given it.
  */
 export function keepFocus(element: HTMLElement | null): (() => void) | undefined {
 	if (!element) return;
@@ -201,6 +202,10 @@ export function keepFocus(element: HTMLElement | null): (() => void) | undefined
 	const observer = new MutationObserver(keep);
 	observer.observe(frame, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
 	return () => {
+		// A button of a page can put another page in its place: the title says which one.
+		if (wanted.length === 0 && frame.matches(".an-page") && frame.contains(document.activeElement)) {
+			focusNext(".an-page .an-page-title");
+		}
 		observer.disconnect();
 		frame.removeEventListener("focusin", onFocusIn);
 		frame.removeEventListener("blur", onBlur, true);

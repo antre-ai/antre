@@ -62,6 +62,7 @@ test.describe("Encryption page", () => {
 		await question.getByRole("button", { name: "Decrypt the secrets and disable the vault", exact: true }).click();
 
 		await expect(notice).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Encryption", exact: true })).toBeFocused();
 		await expect(
 			page.getByRole("button", { name: "Decrypt the secrets and disable the vault", exact: true }),
 		).toHaveCount(0);

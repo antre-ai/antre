@@ -385,7 +385,10 @@ test.describe("Agents settings, whatever the server answers", () => {
 		await open(page, { "agents.list": AGENTS, "agents.presets_list": { presets: [PRESET] } });
 		await waitForWsConnected(page);
 		const edit = page.locator('[data-agent-id="writer"]').getByRole("button", { name: "Edit", exact: true });
-		await edit.click();
+		await edit.focus();
+		await page.keyboard.press("Enter");
+		// The form takes the place of the page: the keyboard and the screen reader go on from its title.
+		await expect(page.getByRole("heading", { name: "Edit Writer", exact: true })).toBeFocused();
 		await page.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(edit).toBeFocused();
 		await page.getByRole("tab", { name: /Sub-agents/ }).click();

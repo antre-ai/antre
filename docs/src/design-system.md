@@ -704,9 +704,10 @@ the steps of the first setup and the side panes keep it already; another frame
 passes `keepFocus` as its `ref`. The focus goes to the next control of the row or
 the form, else to the row that takes its place, else to the title of the part, or
 to its first control when it has no title; from a dialog or an `aside`, back to
-what opened it. It is never taken from where the user has put it, even when the
-field that is left draws the page at that moment, and it does not come back to a
-field left by a press on nothing.
+what opened it. When a button puts another `Page` in place of its own, the title of
+the new one takes it. It is never taken from where the user has put it, even when
+the field that is left draws the page at that moment, and it does not come back to
+a field left by a press on nothing.
 
 A form or a panel that opens in the page, such as one under its row, needs
 `data-opened` for the same way back. When another control stands between the
