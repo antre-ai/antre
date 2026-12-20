@@ -682,7 +682,7 @@ input:is(.an-check:checked, .an-radio:checked)::after { transform: none; }
 .an-menu-layer { position: fixed; inset: 0; z-index: var(--layer-menu); }
 .an-menu-layer--sheet { display: flex; align-items: flex-end; background: var(--scrim); }
 .an-menu { position: fixed; display: flex; flex-direction: column; min-width: 220px; max-width: min(320px, 100vw - 16px); max-height: calc(100dvh - 16px); padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--corner-m); background: var(--overlay); box-shadow: var(--elev-2); overflow-y: auto; }
-.an-sheet { display: flex; flex-direction: column; width: 100%; max-height: 85dvh; padding: var(--space-2) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); border-radius: var(--corner-xl) var(--corner-xl) 0 0; background: var(--overlay); box-shadow: var(--elev-3); overflow-y: auto; overscroll-behavior: contain; animation: an-rise var(--dur-base) var(--ease-out); }
+.an-sheet { display: flex; flex-direction: column; width: 100%; max-height: 85dvh; padding: var(--space-2) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); border-radius: var(--corner-xl) var(--corner-xl) 0 0; background: var(--overlay); box-shadow: var(--elev-3); overflow-y: auto; overscroll-behavior: contain; animation: an-rise var(--dur-base) var(--ease-out); }
 /* A picker is drawn where its field is, in a table cell for instance. */
 :is(.an-menu, .an-sheet) { text-align: left; white-space: normal; }
 .an-sheet__about { display: flex; flex: none; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-3); }
