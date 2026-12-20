@@ -325,7 +325,8 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-prose h1 { font-size: 18px; line-height: 26px; }
 .an-prose h2 { font-size: 16px; line-height: 24px; }
 .an-prose :is(h3, h4, h5, h6) { font-size: 14px; line-height: 22px; }
-.an-prose ul { padding-inline-start: 1.5em; list-style: disc; }
+/* Not the lists that a card of the library draws. */
+.an-prose ul:not(.an-list) { padding-inline-start: 1.5em; list-style: disc; }
 .an-prose ol { padding-inline-start: 2em; list-style: decimal; }
 .an-prose li > :is(ul, ol), .an-prose li + li { margin-top: var(--space-1); }
 .an-prose li:has(> p) + li { margin-top: var(--space-3); }

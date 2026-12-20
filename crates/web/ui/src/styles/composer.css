@@ -283,6 +283,8 @@
 
   /* Attached files */
 
+  .composer-notice:not(:empty) { margin-bottom: var(--space-3); }
+
   .composer-attachments {
     max-height: 30dvh;
     margin: -2px -2px 6px;
@@ -298,6 +300,7 @@
   .composer-attachments > li { display: flex; min-width: 0; max-width: min(100%, 260px); }
 
   @media (max-height: 559px) {
+    .composer-notice:not(:empty) { margin-bottom: 0; }
     .composer-attachments { flex-wrap: nowrap; margin-bottom: 0; overflow: auto hidden; }
     .composer-attachments > li { flex: none; }
   }

@@ -12,11 +12,11 @@ export function ElementChips() {
 	const contexts = elementContexts.value;
 	if (contexts.length === 0) return null;
 	return (
-		<ul className="m-0 flex list-none flex-wrap gap-1 px-2 pt-2" aria-label={t("elementContexts")}>
+		<ul className="composer-attachments" aria-label={t("elementContexts")}>
 			{contexts.map((context) => {
 				const label = elementName(context.element);
 				return (
-					<li key={context.id} className="min-w-0">
+					<li key={context.id}>
 						<Chip
 							icon="frame"
 							title={`${context.designTitle} · ${elementLabel(context.element)}\n${context.element.text}`}

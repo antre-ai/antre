@@ -131,6 +131,8 @@ test.describe("the account in the chat", () => {
 		await expect(
 			notice.getByText("The account Old was deleted. This session now uses Automatic.", { exact: true }),
 		).toBeVisible();
+		const [under, over] = [await page.locator("#chatInput").boundingBox(), await notice.boundingBox()];
+		expect(under.y - over.y - over.height).toBeGreaterThanOrEqual(8);
 		await page.locator("#chatInput").fill("still typing");
 		await expect(page.locator("#sendBtn")).toBeEnabled();
 

@@ -207,6 +207,9 @@ test.describe("Design canvas pane", () => {
 		await page.getByRole("button", { name: "Select", exact: true }).click();
 		await designFrame(page).getByText("Hello canvas", { exact: true }).click();
 		const chips = page.getByRole("list", { name: "Elements attached to your message", exact: true });
+		const chip = await chips.getByRole("listitem").boundingBox();
+		const text = await page.locator(".chat-composer-input-line").boundingBox();
+		expect(text.y - chip.y - chip.height).toBeGreaterThanOrEqual(6);
 		const remove = chips.getByRole("button", { name: /^Remove .*Hello canvas/ });
 		await remove.focus();
 		await page.keyboard.press("Shift+Tab");

@@ -106,9 +106,9 @@
     line-height: 16px;
   }
 
-  /* Each fact wraps whole. The dot before the first one of a line falls outside the box, which cuts it. */
+  /* Each fact wraps whole while a line can hold it. The dot before the first one of a line falls outside the box, which cuts it. */
   .msg-model-footer { display: flex; flex-wrap: wrap; min-width: 0; overflow: clip; font-variant-numeric: tabular-nums; }
-  .msg-model-footer > * { position: relative; inset-inline-start: calc(-1 * var(--space-4)); padding-inline-start: var(--space-4); white-space: nowrap; }
+  .msg-model-footer > * { position: relative; inset-inline-start: calc(-1 * var(--space-4)); padding-inline-start: var(--space-4); overflow-wrap: anywhere; }
   .msg-model-footer > *::before { content: "\00b7"; position: absolute; inset-inline-start: calc(var(--space-2) - 2px); }
   .msg-fact-icon { display: inline-flex; align-items: center; gap: var(--space-1); }
   .msg-note { display: flex; align-items: center; gap: var(--space-1); }
@@ -262,7 +262,7 @@
     overflow: hidden;
   }
 
-  .tool-text-copy { margin: 3px 3px 3px 0; }
+  .tool-text-copy { display: flex; flex: none; margin: 3px 3px 3px 0; }
 
   .tool-text-content {
     flex: 1;
@@ -297,7 +297,11 @@
     overflow: auto;
   }
 
+  /* Its lines go to the edge: the button lies over them, and the longest one can be scrolled clear of it. */
+  .tool-text:has(> .tool-diff) { position: relative; }
   .tool-text > .tool-diff { flex: 1; min-width: 0; border: 0; }
+  .tool-text > .tool-diff > * { padding-inline-end: calc(var(--control-s) + var(--space-2)); }
+  .tool-diff + .tool-text-copy { position: absolute; inset: 0 0 auto auto; margin: 3px; border-radius: var(--corner-s); background: var(--code-bg); }
   .tool-diff-line, .tool-diff-gap { display: block; width: max-content; min-width: 100%; padding: 0 var(--space-3); }
   .tool-diff-gap { color: var(--ink-muted); }
   .tool-diff-add { background: var(--diff-add-bg); color: var(--diff-add-ink); }
@@ -473,6 +477,7 @@
 
   .document-container {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
@@ -484,7 +489,9 @@
   }
 
   .document-icon { display: flex; flex: none; color: var(--ink-muted); }
-  .document-info { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  /* Where the name has no room beside them, the buttons go under it. */
+  .document-info { display: flex; flex: 1 1 8rem; flex-direction: column; min-width: 0; }
+  .document-actions { display: flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
   .document-filename { color: var(--ink-strong); font-size: 13px; line-height: 19px; font-weight: 500; -webkit-line-clamp: 2; }
   .document-size { color: var(--ink-muted); font-size: 12px; line-height: 16px; white-space: nowrap; }
   .map-links { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }

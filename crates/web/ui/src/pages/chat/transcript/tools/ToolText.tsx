@@ -21,7 +21,9 @@ export function ToolText({ copyText, copyLabel, "data-testid": testId, children 
 	return (
 		<div className="tool-text" data-testid={testId}>
 			{children}
-			<CopyButton iconOnly text={copyText} label={copyLabel} className="tool-text-copy" />
+			<span className="tool-text-copy">
+				<CopyButton iconOnly text={copyText} label={copyLabel} />
+			</span>
 		</div>
 	);
 }

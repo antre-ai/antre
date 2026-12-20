@@ -45,11 +45,11 @@ interface FileCardProps {
 /** A file the user sent or the agent gave: what it is, then open or download. */
 export function FileCard({ sessionKey, src, name, mimeType, sizeBytes }: FileCardProps) {
 	const { t } = useTranslation("chat");
-	const downloadRef = useRef<HTMLSpanElement>(null);
+	const actions = useRef<HTMLDivElement>(null);
 	const icon = fileIcon(mimeType, name);
 	const open = () => {
 		const shown = openDocumentInDock({ sessionKey, url: src, name, mimeType: mimeType || undefined });
-		if (!shown) downloadRef.current?.querySelector("a")?.click();
+		if (!shown) actions.current?.querySelector("a")?.click();
 	};
 	return (
 		<div className="document-container" data-testid="file-card">
@@ -62,12 +62,12 @@ export function FileCard({ sessionKey, src, name, mimeType, sizeBytes }: FileCar
 				</span>
 				{sizeBytes ? <span className="document-size">{formatBytes(sizeBytes)}</span> : null}
 			</div>
-			<Button size="sm" onClick={open}>
-				{t("media.open")}
-			</Button>
-			<span ref={downloadRef} className="contents">
+			<div ref={actions} className="document-actions">
+				<Button size="sm" onClick={open}>
+					{t("media.open")}
+				</Button>
 				<IconLink icon="download" label={t("settings:files.download")} href={src} download={name} />
-			</span>
+			</div>
 		</div>
 	);
 }

@@ -310,3 +310,100 @@ for (const [width, height] of [
 		}
 	});
 }
+
+test.describe("What a reply is made of, 320 px wide", () => {
+	test.use({ viewport: { width: 320, height: 640 } });
+
+	const TURN = { run_id: "r1", model: "claude-opus-5-5", provider: "anthropic" };
+	const HISTORY_OF_WORK = [
+		{
+			role: "user",
+			content: [{ type: "text", text: "Voici le budget." }],
+			documents: [
+				{
+					display_name: "Budget prévisionnel 2027.xlsx",
+					stored_filename: "a.xlsx",
+					mime_type: "application/vnd.ms-excel",
+					size_bytes: 123456,
+				},
+			],
+			run_id: "r1",
+		},
+		{
+			role: "tool_result",
+			run_id: "r1",
+			tool_call_id: "edit",
+			tool_name: "Edit",
+			arguments: { file_path: "src/a.ts", old_string: "const a = 1;", new_string: `const a = ${"1".repeat(90)};` },
+			success: true,
+			result: {},
+		},
+		{
+			...TURN,
+			role: "assistant",
+			content: "La page :\n\n```html\n<title>Page de vente</title>\n```\n\n- une liste",
+			inputTokens: 183456,
+			cacheReadTokens: 151200,
+			outputTokens: 12345,
+		},
+	].map((message, historyIndex) => ({ ...message, historyIndex }));
+
+	test("nothing is cut, and everything starts where the text does", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+		await mockRpcs(page, {
+			"sessions.switch": {
+				entry: { key: "main", label: "main", messageCount: HISTORY_OF_WORK.length },
+				history: HISTORY_OF_WORK,
+				historyOmitted: false,
+				replying: false,
+			},
+		});
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await waitForChatSessionReady(page);
+
+		const tokens = page.locator(".msg-model-footer").getByText("183,5 k en entrée", { exact: false });
+		await expect(tokens).toContainText("12,3 k en sortie");
+		const hidden = await tokens.evaluate((fact) => {
+			const text = document.createRange();
+			text.selectNodeContents(fact);
+			return text.getBoundingClientRect().right - fact.parentElement.getBoundingClientRect().right;
+		});
+		expect(hidden).toBeLessThanOrEqual(0);
+
+		const file = page.getByTestId("file-card");
+		const name = file.getByText("Budget prévisionnel 2027.xlsx", { exact: true });
+		expect((await name.boundingBox()).width).toBeGreaterThan(140);
+
+		const edges = await page.getByTestId("snippet-card").evaluate((card) => ({
+			card: card.querySelector(".an-item").getBoundingClientRect().left - card.getBoundingClientRect().left,
+			// A list that the reply writes keeps its room for the marks.
+			list: Number.parseFloat(
+				getComputedStyle(card.closest(".an-prose").querySelector("ul:not(.an-list)")).paddingLeft,
+			),
+		}));
+		expect(edges.card).toBeLessThanOrEqual(1);
+		expect(edges.list).toBeGreaterThan(10);
+
+		await page.getByTestId("tool-toggle").first().click();
+		const diff = page.locator(".tool-diff");
+		const copy = page.locator(".tool-text").filter({ has: diff }).getByRole("button");
+		const { line, button, end } = await diff.evaluate(
+			(box, control) => {
+				const right = (element) => element.getBoundingClientRect().right;
+				const left = control.getBoundingClientRect().left;
+				const first = right(box.querySelector(".tool-diff-del")) - right(box);
+				box.scrollLeft = box.scrollWidth;
+				const text = document.createRange();
+				text.selectNodeContents(box.querySelector(".tool-diff-add"));
+				return { line: first, button: left, end: text.getBoundingClientRect().right };
+			},
+			await copy.elementHandle(),
+		);
+		// The colour of a line goes to the edge, and its end can be read beside the button.
+		expect(line).toBeGreaterThanOrEqual(-1);
+		expect(end).toBeLessThanOrEqual(button);
+		expect(errors).toEqual([]);
+	});
+});

@@ -49,7 +49,7 @@ export function RemovedAccountNotice() {
 	// Nothing to pick from when the provider is down to one account.
 	const canChoose = Boolean(choicesFor(providerOfModel(modelStore.selectedModel.value?.id)));
 	return (
-		<div aria-live="polite">
+		<div className="composer-notice" aria-live="polite">
 			{session && name ? (
 				<Notice
 					compact
