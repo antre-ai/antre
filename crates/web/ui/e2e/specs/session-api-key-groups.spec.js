@@ -88,7 +88,9 @@ test.describe("Sessions created through the OpenAI-compatible API", () => {
 		await expect(section(page, "API key #9")).toBeVisible();
 		await page.evaluate(() => {
 			const store = window.__antre_stores.sessionStore;
-			store.upsert({ ...store.getByKey("openai:9:ccc").toMeta(), archived: true });
+			const session = store.getByKey("openai:9:ccc").toMeta();
+			// Newer than a list asked for before, as the server makes it.
+			store.upsert({ ...session, archived: true, version: session.version + 1 });
 			store.notify();
 		});
 		await expect(section(page, "API key #9")).toHaveCount(0);

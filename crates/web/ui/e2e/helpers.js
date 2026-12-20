@@ -250,6 +250,8 @@ async function waitForChatSessionReady(page) {
 		null,
 		{ timeout: 10_000 },
 	);
+	// The frame after the history scrolls, and shows the run that it finds.
+	await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
 }
 
 function isRetryableRpcError(error) {
