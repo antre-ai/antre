@@ -6,7 +6,7 @@ use std::{
 };
 
 use {
-    async_trait::async_trait, serde::Deserialize, tokio::time::timeout, tracing::instrument,
+    async_trait::async_trait, serde_json::Value, tokio::time::timeout, tracing::instrument,
     wacore::iq::devices::RemoveCompanionDeviceSpec,
 };
 
@@ -37,16 +37,47 @@ pub(crate) fn store_folder(
     }
 }
 
-/// The same for an account that is not running. Settings that cannot be read are
-/// those of an account that never started: its keys can only be in the default
-/// folder.
+/// The settings of an account are damaged: its keys can be in any folder.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct UnknownFolder;
+
+/// The same for an account that is not running, or `None` if its id cannot be
+/// the name of a folder.
+///
+/// Only the path is read: another setting can be what keeps the account from
+/// starting.
 pub(crate) fn saved_folder(
     data_dir: &Path,
     account_id: &str,
-    settings: &serde_json::Value,
-) -> Option<PathBuf> {
-    let config = WhatsAppAccountConfig::deserialize(settings).unwrap_or_default();
-    store_folder(data_dir, account_id, &config).ok()
+    settings: &Value,
+) -> Result<Option<PathBuf>, UnknownFolder> {
+    match settings.as_object().ok_or(UnknownFolder)?.get("store_path") {
+        None | Some(Value::Null) => Ok(default_folder(data_dir, account_id).ok()),
+        Some(Value::String(chosen)) => Ok(Some(chosen.into())),
+        Some(_) => Err(UnknownFolder),
+    }
+}
+
+/// What the accounts that stay have on the disk.
+#[derive(Debug, Default)]
+pub(crate) struct InUse {
+    pub(crate) folders: Vec<PathBuf>,
+    /// An account whose folder is unknown.
+    pub(crate) damaged: Option<String>,
+}
+
+impl InUse {
+    fn reason_to_keep(&self, folder: &Path) -> Option<String> {
+        if self.folders.iter().any(|other| folder_holds(folder, other)) {
+            return Some("another account uses this folder".into());
+        }
+        self.damaged.as_ref().map(|account_id| {
+            format!(
+                "the settings of the account {account_id} are damaged, \
+                 so its keys could be in this folder"
+            )
+        })
+    }
 }
 
 /// The link of an account with the phone that scanned the QR code.
@@ -108,67 +139,88 @@ pub(crate) async fn sign_out(device: &impl LinkedDevice) -> Option<RemovalWarnin
     device.is_linked().then(|| sign_out_failed(reason))
 }
 
+/// What to say of an account whose damaged settings hide where its keys are.
+pub(crate) fn keys_not_found() -> RemovalWarning {
+    sign_out_failed("the settings of the channel are damaged")
+}
+
 /// What to say of an account that has keys but no connection to unlink it with.
 pub(crate) fn not_signed_out(
     data_dir: &Path,
     account_id: &str,
-    keys: Option<&Path>,
+    keys: &[PathBuf],
 ) -> Option<RemovalWarning> {
-    let default = default_folder(data_dir, account_id).ok();
-    default
-        .as_deref()
-        .into_iter()
+    default_folder(data_dir, account_id)
+        .iter()
         .chain(keys)
         .any(|folder| folder.symlink_metadata().is_ok())
         .then(|| sign_out_failed("the channel was not running"))
 }
 
 /// Delete the keys of an account, except a folder that its owner chose or that
-/// another account uses. `keys` is where they really are, when it is known.
+/// another account uses. `keys` is where they can be, as far as it is known.
 #[instrument(skip(in_use))]
 pub(crate) async fn erase_store(
     data_dir: &Path,
     account_id: &str,
-    keys: Option<&Path>,
-    in_use: &[PathBuf],
+    keys: &[PathBuf],
+    in_use: &InUse,
 ) -> Vec<RemovalWarning> {
-    let kept_for_its_owner = |folder: &Path| {
+    let kept_for_its_owner = |folder: &PathBuf| {
         RemovalWarning::files_kept(folder, "this folder was chosen with store_path")
     };
+    let is_there = |folder: &&PathBuf| folder.try_exists().unwrap_or(true);
 
     let folder = match default_folder(data_dir, account_id) {
         Ok(folder) => folder,
         Err(error) => {
             let outside = data_dir.join("whatsapp").join(account_id);
-            return match keys {
-                Some(chosen) => vec![kept_for_its_owner(chosen)],
-                None if outside.exists() => vec![RemovalWarning::files_kept(outside, error)],
-                None => Vec::new(),
-            };
+            if keys.is_empty() && outside.exists() {
+                return vec![RemovalWarning::files_kept(outside, error)];
+            }
+            return keys
+                .iter()
+                .filter(is_there)
+                .map(kept_for_its_owner)
+                .collect();
         },
     };
 
-    let chosen = keys.filter(|keys| *keys != folder);
-    // Its path can go through the folder that is about to be deleted.
-    let resolved = chosen.and_then(|chosen| chosen.canonicalize().ok());
-    let goes_with_it = chosen.is_some_and(|chosen| folder_holds(&folder, chosen));
-    let mut warnings = Vec::new();
-    if !goes_with_it {
-        warnings.extend(chosen.map(kept_for_its_owner));
-    }
-    let is_shared = in_use.iter().any(|other| folder_holds(&folder, other));
-    if is_shared && folder.symlink_metadata().is_ok() {
-        warnings.push(RemovalWarning::files_kept(
-            folder,
-            "another account uses this folder",
-        ));
-    } else {
-        warnings.extend(erase(data_dir, &folder).await);
-    }
-    // Two names that only differ by the case can be two folders.
-    if warnings.is_empty() && resolved.is_some_and(|resolved| resolved.exists()) {
-        warnings.extend(chosen.map(kept_for_its_owner));
-    }
+    let (inside, elsewhere) = keys
+        .iter()
+        .filter(|chosen| **chosen != folder)
+        .partition::<Vec<_>, _>(|chosen| folder_holds(&folder, chosen));
+    // Their path can go through the folder that is about to be deleted, and not
+    // end in it: by a link, by `..` or by a name that only differs by the case.
+    let resolved_folder = folder.canonicalize().ok();
+    let resolved = inside
+        .into_iter()
+        .filter_map(|chosen| Some((chosen, chosen.canonicalize().ok()?)))
+        .filter(|(_, resolved)| {
+            !resolved_folder
+                .as_ref()
+                .is_some_and(|folder| resolved.starts_with(folder))
+        })
+        .collect::<Vec<_>>();
+    let mut warnings = elsewhere
+        .into_iter()
+        .filter(is_there)
+        .map(kept_for_its_owner)
+        .collect::<Vec<_>>();
+
+    let not_deleted = match in_use.reason_to_keep(&folder) {
+        Some(reason) if folder.symlink_metadata().is_ok() => {
+            Some(RemovalWarning::files_kept(folder, reason))
+        },
+        _ => erase(data_dir, &folder).await,
+    };
+    warnings.extend(
+        resolved
+            .iter()
+            .filter(|(_, resolved)| resolved.exists())
+            .map(|(chosen, _)| kept_for_its_owner(chosen)),
+    );
+    warnings.extend(not_deleted);
     warnings
 }
 

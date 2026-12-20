@@ -404,9 +404,11 @@ impl ChannelPlugin for MatrixPlugin {
             None => {
                 let mode = saved
                     .removed
-                    .clone()
-                    .and_then(|settings| parse_account_config(settings).ok())
-                    .and_then(|config| client::auth_mode(&config).ok());
+                    .iter()
+                    .map(|settings| parse_account_config(settings.clone()).ok())
+                    .map(|config| config.and_then(|config| client::auth_mode(&config).ok()))
+                    .reduce(|mode, other| mode.filter(|_| mode == other))
+                    .flatten();
                 warnings.extend(removal::not_signed_out(account_id, mode));
             },
         }

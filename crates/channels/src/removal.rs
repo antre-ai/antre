@@ -13,8 +13,10 @@ use {
 /// can hold secrets.
 #[derive(Clone, Default)]
 pub struct SavedAccounts {
-    /// Settings of the account to remove, if they can be read.
-    pub removed: Option<Value>,
+    /// Settings of the account to remove, null when they cannot be read. There
+    /// are two when it is both in `antre.toml` and in the database: either one
+    /// can have opened the session.
+    pub removed: Vec<Value>,
     /// Ids and settings of the accounts that stay.
     pub others: Vec<(String, Value)>,
 }

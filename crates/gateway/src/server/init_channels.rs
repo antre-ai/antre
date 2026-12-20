@@ -303,6 +303,7 @@ pub(crate) async fn init_channels(
         Arc::clone(&message_log),
         Arc::clone(&session_metadata),
         providers,
+        &config.channels,
     ));
 
     ChannelInitResult {

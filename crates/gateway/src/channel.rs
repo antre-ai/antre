@@ -1,4 +1,7 @@
-use std::sync::Arc;
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex, MutexGuard},
+};
 
 use {
     async_trait::async_trait,
@@ -14,6 +17,7 @@ use {
         registry::ChannelRegistry,
         store::{ChannelStore, StoredChannel},
     },
+    antre_config::schema::ChannelsConfig,
     antre_sessions::metadata::SqliteSessionMetadata,
 };
 
@@ -121,6 +125,32 @@ fn otp_pending_payload(code: &str, expires_at: i64) -> Value {
     })
 }
 
+/// An account of `antre.toml`. No `Debug`: its settings can hold secrets.
+struct DeclaredAccount {
+    channel_type: ChannelType,
+    account_id: String,
+    settings: Value,
+}
+
+fn declared_accounts(channels: &ChannelsConfig) -> Vec<DeclaredAccount> {
+    channels
+        .all_channel_configs()
+        .into_iter()
+        .filter_map(|(channel_type, accounts)| Some((channel_type.parse().ok()?, accounts)))
+        .flat_map(|(channel_type, accounts)| {
+            accounts
+                .iter()
+                // A setting written one level too high is not an account.
+                .filter(|(_, settings)| settings.is_object())
+                .map(move |(account_id, settings)| DeclaredAccount {
+                    channel_type,
+                    account_id: account_id.clone(),
+                    settings: settings.clone(),
+                })
+        })
+        .collect()
+}
+
 /// Live channel service backed by the channel registry.
 ///
 /// All per-channel dispatch is handled by the registry — no match arms needed.
@@ -131,6 +161,8 @@ pub struct LiveChannelService {
     message_log: Arc<dyn MessageLog>,
     session_metadata: Arc<SqliteSessionMetadata>,
     providers: SharedProviderRegistry,
+    /// The accounts that `antre.toml` had at startup, without those removed since.
+    declared: Mutex<Vec<DeclaredAccount>>,
 }
 
 impl LiveChannelService {
@@ -141,6 +173,7 @@ impl LiveChannelService {
         message_log: Arc<dyn MessageLog>,
         session_metadata: Arc<SqliteSessionMetadata>,
         providers: SharedProviderRegistry,
+        declared: &ChannelsConfig,
     ) -> Self {
         Self {
             registry,
@@ -149,28 +182,93 @@ impl LiveChannelService {
             message_log,
             session_metadata,
             providers,
+            declared: Mutex::new(declared_accounts(declared)),
         }
     }
 
-    /// What is saved of the accounts of a channel, as far as it can be read:
-    /// the removal of `account_id` goes on without it.
-    async fn saved_accounts(&self, channel_type: ChannelType, account_id: &str) -> SavedAccounts {
-        let channel_type = channel_type.as_str();
-        let (removed, all) =
-            tokio::join!(self.store.get(channel_type, account_id), self.store.list());
-        if let Some(error) = removed.as_ref().err().or(all.as_ref().err()) {
-            warn!(account_id, channel_type, %error, "could not read the saved channels");
-        }
-        SavedAccounts {
-            removed: removed.ok().flatten().map(|channel| channel.config),
-            others: all
-                .unwrap_or_default()
+    fn declared(&self) -> MutexGuard<'_, Vec<DeclaredAccount>> {
+        self.declared.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// What is saved of the accounts of a channel, in `antre.toml` and in
+    /// `stored`, the list of the database.
+    async fn saved_accounts(
+        &self,
+        channel_type: ChannelType,
+        account_id: &str,
+        stored: Vec<StoredChannel>,
+    ) -> SavedAccounts {
+        let in_database = self.store.get(channel_type.as_str(), account_id).await;
+        let (removed, mut others): (Vec<_>, Vec<_>) = self
+            .declared()
+            .iter()
+            .filter(|account| account.channel_type == channel_type)
+            .map(|account| (account.account_id.clone(), account.settings.clone()))
+            .partition(|(id, _)| id == account_id);
+        others.extend(
+            stored
                 .into_iter()
                 .filter(|channel| {
-                    channel.channel_type == channel_type && channel.account_id != account_id
+                    channel.channel_type == channel_type.as_str()
+                        && channel.account_id != account_id
                 })
-                .map(|channel| (channel.account_id, channel.config))
-                .collect(),
+                .map(|channel| (channel.account_id, channel.config)),
+        );
+
+        let mut removed = removed
+            .into_iter()
+            .map(|(_, settings)| settings)
+            .collect::<Vec<_>>();
+        match in_database {
+            Ok(channel) => removed.extend(channel.map(|channel| channel.config)),
+            Err(error) => {
+                warn!(
+                    account_id,
+                    channel_type = channel_type.as_str(),
+                    %error,
+                    "could not read the settings of the channel"
+                );
+                removed.push(Value::Null);
+            },
+        }
+        SavedAccounts { removed, others }
+    }
+
+    /// The type of the account to remove. Never a guess: the removal of an
+    /// account that a channel does not know succeeds without doing anything.
+    fn type_to_remove(
+        &self,
+        params: &Value,
+        account_id: &str,
+        stored: &[StoredChannel],
+    ) -> Result<ChannelType, String> {
+        if let Some(channel_type) = params.get("type").and_then(Value::as_str) {
+            return channel_type
+                .parse::<ChannelType>()
+                .map_err(|e| e.to_string());
+        }
+
+        let running = self.registry.resolve_channel_type(account_id);
+        let mut types = stored
+            .iter()
+            .filter(|channel| channel.account_id == account_id)
+            .map(|channel| channel.channel_type.as_str())
+            .chain(running.as_deref())
+            .filter_map(|channel_type| channel_type.parse::<ChannelType>().ok())
+            .collect::<HashSet<_>>();
+        types.extend(
+            self.declared()
+                .iter()
+                .filter(|account| account.account_id == account_id)
+                .map(|account| account.channel_type),
+        );
+        let mut types = types.into_iter();
+        match (types.next(), types.next()) {
+            (Some(channel_type), None) => Ok(channel_type),
+            (None, _) => Err(format!("no channel has the account_id '{account_id}'")),
+            (Some(_), Some(_)) => Err(format!(
+                "several channels have the account_id '{account_id}'; pass explicit 'type'"
+            )),
         }
     }
 
@@ -384,16 +482,19 @@ impl ChannelService for LiveChannelService {
             .get("account_id")
             .and_then(|v| v.as_str())
             .ok_or_else(|| "missing 'account_id'".to_string())?;
-        let channel_type = self
-            .resolve_channel_type(&params, account_id, ChannelType::Telegram)
-            .await?;
+        // An account that is not known could lose its files with this one.
+        let stored = self.store.list_as_stored().await.map_err(|error| {
+            error!(account_id, %error, "could not read the saved channels");
+            format!("nothing was removed, because the saved channels cannot be read: {error}")
+        })?;
+        let channel_type = self.type_to_remove(&params, account_id, &stored)?;
 
         info!(
             account_id,
             channel_type = channel_type.as_str(),
             "removing channel account"
         );
-        let saved = self.saved_accounts(channel_type, account_id).await;
+        let saved = self.saved_accounts(channel_type, account_id, stored).await;
         let mut warnings = self
             .registry
             .remove_account(channel_type.as_str(), account_id, &saved)
@@ -403,6 +504,9 @@ impl ChannelService for LiveChannelService {
                 e.to_string()
             })?;
 
+        self.declared().retain(|account| {
+            (account.channel_type, account.account_id.as_str()) != (channel_type, account_id)
+        });
         if let Err(e) = self.store.delete(channel_type.as_str(), account_id).await {
             warnings.push(RemovalWarning::SettingsKept {
                 reason: e.to_string(),

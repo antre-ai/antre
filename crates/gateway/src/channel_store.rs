@@ -54,6 +54,13 @@ impl SqliteChannelStore {
         Self { pool }
     }
 
+    async fn rows(&self) -> ChannelResult<Vec<ChannelRow>> {
+        sqlx::query_as("SELECT * FROM channels ORDER BY updated_at DESC")
+            .fetch_all(&self.pool)
+            .await
+            .map_err(|e| channel_db_error("list channels", e))
+    }
+
     /// Initialize the channels table schema.
     ///
     /// **Deprecated**: Schema is now managed by sqlx migrations.
@@ -209,6 +216,10 @@ impl ChannelStore for VaultChannelStore {
         Ok(channels)
     }
 
+    async fn list_as_stored(&self) -> ChannelResult<Vec<StoredChannel>> {
+        self.inner.list_as_stored().await
+    }
+
     async fn get(
         &self,
         channel_type: &str,
@@ -234,12 +245,25 @@ impl ChannelStore for VaultChannelStore {
 #[async_trait]
 impl ChannelStore for SqliteChannelStore {
     async fn list(&self) -> ChannelResult<Vec<StoredChannel>> {
-        let rows =
-            sqlx::query_as::<_, ChannelRow>("SELECT * FROM channels ORDER BY updated_at DESC")
-                .fetch_all(&self.pool)
-                .await
-                .map_err(|e| channel_db_error("list channels", e))?;
-        rows.into_iter().map(TryInto::try_into).collect()
+        self.rows()
+            .await?
+            .into_iter()
+            .map(TryInto::try_into)
+            .collect()
+    }
+
+    async fn list_as_stored(&self) -> ChannelResult<Vec<StoredChannel>> {
+        let rows = self.rows().await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| StoredChannel {
+                config: serde_json::from_str(&row.config).unwrap_or_default(),
+                account_id: row.account_id,
+                channel_type: row.channel_type,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+            })
+            .collect())
     }
 
     async fn get(
@@ -553,5 +577,43 @@ mod tests {
             .unwrap_err();
 
         assert!(error.to_string().contains("the vault is locked"));
+    }
+
+    #[cfg(feature = "vault")]
+    #[tokio::test]
+    #[serial_test::serial(vault_runtime)]
+    async fn a_locked_vault_does_not_hide_the_channels() {
+        crate::vault_lifecycle::set_vault_encryption_runtime_enabled(true);
+        let pool = test_pool().await;
+        let vault = test_vault(pool.clone()).await;
+        let inner: Arc<dyn ChannelStore> = Arc::new(SqliteChannelStore::new(pool));
+        let store = VaultChannelStore::new(inner, Some(Arc::clone(&vault)));
+        for (channel_type, account_id, config) in [
+            ("telegram", "bot1", serde_json::json!({ "token": "abc" })),
+            (
+                "whatsapp",
+                "main",
+                serde_json::json!({ "store_path": "/keys" }),
+            ),
+        ] {
+            store
+                .upsert(StoredChannel {
+                    account_id: account_id.into(),
+                    channel_type: channel_type.into(),
+                    config,
+                    created_at: now(),
+                    updated_at: now(),
+                })
+                .await
+                .unwrap();
+        }
+        vault.seal().await;
+
+        assert!(store.list().await.is_err());
+        let mut stored = store.list_as_stored().await.unwrap();
+        stored.sort_by(|left, right| left.account_id.cmp(&right.account_id));
+        assert_eq!(stored.len(), 2);
+        assert!(!stored[0].config.to_string().contains("abc"));
+        assert_eq!(stored[1].config["store_path"], "/keys");
     }
 }

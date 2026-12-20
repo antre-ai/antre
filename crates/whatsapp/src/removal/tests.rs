@@ -127,7 +127,7 @@ impl Setup {
         store.close().await.unwrap();
     }
 
-    async fn start(&mut self, account_id: &str, config: serde_json::Value) {
+    async fn start(&mut self, account_id: &str, config: Value) {
         self.plugin.start_account(account_id, config).await.unwrap();
     }
 
@@ -152,7 +152,7 @@ fn chosen_by_the_owner(folder: &Path) -> RemovalWarning {
     RemovalWarning::files_kept(folder, "this folder was chosen with store_path")
 }
 
-fn no_settings() -> serde_json::Value {
+fn no_settings() -> Value {
     serde_json::json!({})
 }
 
@@ -303,6 +303,142 @@ async fn removing_an_account_spares_one_that_could_not_start() {
     assert!(setup.folder("team/main").exists());
 }
 
+/// Another setting can be what keeps the account from starting.
+#[tokio::test]
+async fn the_chosen_folder_of_an_account_with_a_bad_setting_is_spared() {
+    let mut setup = Setup::new();
+    let chosen = setup.folder("team/phone");
+    setup.pair(&chosen).await;
+
+    let warnings = setup
+        .remove_saved("team", SavedAccounts {
+            others: vec![(
+                "phone".into(),
+                serde_json::json!({ "dm_policy": 3, "store_path": chosen }),
+            )],
+            ..Default::default()
+        })
+        .await;
+
+    assert_eq!(
+        warnings.last(),
+        Some(&RemovalWarning::files_kept(
+            setup.folder("team"),
+            "another account uses this folder",
+        ))
+    );
+    assert!(chosen.exists());
+}
+
+#[tokio::test]
+async fn no_keys_are_deleted_while_the_folder_of_another_account_is_unknown() {
+    for settings in [Value::Null, serde_json::json!({ "store_path": 3 })] {
+        let mut setup = Setup::new();
+        let saved = SavedAccounts {
+            others: vec![("phone".into(), settings)],
+            ..Default::default()
+        };
+
+        assert_eq!(setup.remove_saved("team", saved.clone()).await, []);
+
+        setup.pair(&setup.folder("team")).await;
+        let warnings = setup.remove_saved("team", saved).await;
+
+        assert_eq!(
+            warnings.last(),
+            Some(&RemovalWarning::files_kept(
+                setup.folder("team"),
+                "the settings of the account phone are damaged, \
+                 so its keys could be in this folder",
+            ))
+        );
+        assert!(setup.folder("team").exists());
+    }
+}
+
+/// Its folder is known, whatever is saved.
+#[tokio::test]
+async fn damaged_settings_do_not_matter_for_an_account_that_runs() {
+    let mut setup = Setup::new();
+    setup.start("phone", no_settings()).await;
+    setup.start("team", no_settings()).await;
+
+    let warnings = setup
+        .remove_saved("team", SavedAccounts {
+            others: vec![("phone".into(), Value::Null)],
+            ..Default::default()
+        })
+        .await;
+
+    assert_eq!(warnings, []);
+    assert!(!setup.folder("team").exists());
+    assert!(setup.folder("phone").exists());
+}
+
+#[tokio::test]
+async fn an_account_with_two_settings_can_have_its_keys_in_either_folder() {
+    for used_first in [true, false] {
+        let mut setup = Setup::new();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let used = elsewhere.path().join("used");
+        setup.pair(&used).await;
+        let mut removed = vec![
+            serde_json::json!({ "store_path": used }),
+            serde_json::json!({ "store_path": elsewhere.path().join("never-used") }),
+        ];
+        if !used_first {
+            removed.reverse();
+        }
+
+        let warnings = setup
+            .remove_saved("main", SavedAccounts {
+                removed,
+                ..Default::default()
+            })
+            .await;
+
+        assert_eq!(warnings, [
+            sign_out_failed("the channel was not running"),
+            chosen_by_the_owner(&used),
+        ]);
+    }
+}
+
+#[tokio::test]
+async fn keys_that_damaged_settings_hide_are_not_forgotten() {
+    let mut setup = Setup::new();
+
+    let warnings = setup
+        .remove_saved("main", SavedAccounts {
+            removed: vec![Value::Null],
+            ..Default::default()
+        })
+        .await;
+
+    assert_eq!(warnings, [sign_out_failed(
+        "the settings of the channel are damaged"
+    )]);
+}
+
+#[tokio::test]
+async fn a_chosen_folder_beside_the_default_one_is_reported_when_both_are_kept() {
+    let mut setup = Setup::new();
+    setup.pair(&setup.folder("main")).await;
+    setup.pair(&setup.folder("keys")).await;
+    let beside = setup.folder("main").join("..").join("keys");
+
+    let warnings = setup
+        .remove_saved("main", SavedAccounts {
+            removed: vec![serde_json::json!({ "store_path": beside })],
+            others: vec![("phone".into(), Value::Null)],
+        })
+        .await;
+
+    assert_eq!(warnings.len(), 3);
+    assert_eq!(warnings[1], chosen_by_the_owner(&beside));
+    assert!(setup.folder("keys").exists());
+}
+
 #[tokio::test]
 async fn a_folder_chosen_by_the_owner_is_kept_and_reported() {
     let mut setup = Setup::new();
@@ -326,7 +462,7 @@ async fn a_chosen_folder_is_reported_for_an_account_that_is_not_running() {
 
     let warnings = setup
         .remove_saved("main", SavedAccounts {
-            removed: Some(serde_json::json!({ "store_path": chosen })),
+            removed: vec![serde_json::json!({ "store_path": chosen })],
             ..Default::default()
         })
         .await;

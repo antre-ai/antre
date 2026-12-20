@@ -16,6 +16,17 @@ pub struct StoredChannel {
 #[async_trait]
 pub trait ChannelStore: Send + Sync {
     async fn list(&self) -> Result<Vec<StoredChannel>>;
+
+    /// Every channel, with its settings as they are stored: the secrets stay
+    /// encrypted, and damaged settings are null.
+    ///
+    /// For when no channel may be missed: `list` fails as a whole when the
+    /// settings of one cannot be read. The default is for a store that has
+    /// nothing to decrypt.
+    async fn list_as_stored(&self) -> Result<Vec<StoredChannel>> {
+        self.list().await
+    }
+
     async fn get(&self, channel_type: &str, account_id: &str) -> Result<Option<StoredChannel>>;
     async fn upsert(&self, channel: StoredChannel) -> Result<()>;
     async fn delete(&self, channel_type: &str, account_id: &str) -> Result<()>;

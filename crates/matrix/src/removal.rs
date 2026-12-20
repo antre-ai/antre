@@ -83,7 +83,7 @@ fn has_files(account_id: &str) -> bool {
 }
 
 /// What to say of an account that has a session but no client to end it with.
-/// `mode` is the one of its settings, when they can be read.
+/// `mode` is the one of its settings, when they can be read and agree on it.
 pub(crate) fn not_signed_out(account_id: &str, mode: Option<AuthMode>) -> Option<RemovalWarning> {
     has_files(account_id).then(|| {
         if mode == Some(AuthMode::AccessToken) {

@@ -456,13 +456,13 @@ async fn an_account_that_is_not_running_is_known_by_its_saved_settings() {
 
     let token = setup
         .remove_saved("main", SavedAccounts {
-            removed: Some(token),
+            removed: vec![token],
             ..Default::default()
         })
         .await;
     let same_files = setup
         .remove_saved("My bot", SavedAccounts {
-            removed: Some(with_password(UNREACHABLE)),
+            removed: vec![with_password(UNREACHABLE)],
             others: vec![("my-bot".into(), with_password(UNREACHABLE))],
         })
         .await;
@@ -471,6 +471,37 @@ async fn an_account_that_is_not_running_is_known_by_its_saved_settings() {
     assert!(!setup.file("main").exists());
     assert_eq!(code(&same_files), ["sign_out_failed", "files_kept"]);
     assert!(shared.exists());
+}
+
+/// Either of them can have opened the session, and only a token is not Antre's.
+#[tokio::test]
+#[serial]
+async fn a_session_is_not_said_to_be_of_another_app_when_the_settings_disagree() {
+    let token = json!({ "homeserver": UNREACHABLE, "access_token": "token-of-the-session" });
+    for (removed, expected) in [
+        (vec![token.clone(), token.clone()], "session_kept"),
+        (
+            vec![token.clone(), with_password(UNREACHABLE)],
+            "sign_out_failed",
+        ),
+        (
+            vec![with_password(UNREACHABLE), token.clone()],
+            "sign_out_failed",
+        ),
+        (vec![token, serde_json::Value::Null], "sign_out_failed"),
+    ] {
+        let mut setup = Setup::new();
+        setup.write("main/keys");
+
+        let warnings = setup
+            .remove_saved("main", SavedAccounts {
+                removed,
+                ..Default::default()
+            })
+            .await;
+
+        assert_eq!(code(&warnings), [expected]);
+    }
 }
 
 #[tokio::test]

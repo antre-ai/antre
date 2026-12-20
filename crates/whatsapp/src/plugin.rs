@@ -26,7 +26,7 @@ use crate::{
     config::WhatsAppAccountConfig,
     connection::{self, Connection},
     outbound::WhatsAppOutbound,
-    removal,
+    removal::{self, InUse, UnknownFolder},
     state::AccountStateMap,
 };
 
@@ -249,11 +249,14 @@ impl ChannelPlugin for WhatsAppPlugin {
         saved: &SavedAccounts,
     ) -> ChannelResult<Vec<RemovalWarning>> {
         let saved_folder = |id: &str, settings| removal::saved_folder(&self.data_dir, id, settings);
-        let mut in_use = saved
-            .others
-            .iter()
-            .filter_map(|(id, settings)| saved_folder(id, settings))
-            .collect::<Vec<_>>();
+        let mut in_use = InUse::default();
+        for (id, settings) in &saved.others {
+            match saved_folder(id, settings) {
+                Ok(folder) => in_use.folders.extend(folder),
+                Err(UnknownFolder) if self.has_account(id) => {},
+                Err(UnknownFolder) => in_use.damaged = Some(id.clone()),
+            }
+        }
         let mut warnings = Vec::new();
         let keys = match self.connection(account_id) {
             Some(connection) => {
@@ -262,25 +265,29 @@ impl ChannelPlugin for WhatsAppPlugin {
                 warnings.extend(removal::sign_out(&connection).await);
                 connection.end(account_id).await;
                 self.forget(account_id);
-                Some(connection.store.folder().to_path_buf())
+                vec![connection.store.folder().to_path_buf()]
             },
             None => {
-                let keys = saved
+                let folders = saved
                     .removed
-                    .as_ref()
-                    .and_then(|settings| saved_folder(account_id, settings));
-                warnings.extend(removal::not_signed_out(
-                    &self.data_dir,
-                    account_id,
-                    keys.as_deref(),
-                ));
+                    .iter()
+                    .map(|settings| saved_folder(account_id, settings))
+                    .collect::<Vec<_>>();
+                let is_damaged = folders.contains(&Err(UnknownFolder));
+                let mut keys = folders
+                    .into_iter()
+                    .filter_map(|folder| folder.ok().flatten())
+                    .collect::<Vec<_>>();
+                keys.dedup();
+                warnings.extend(
+                    removal::not_signed_out(&self.data_dir, account_id, &keys)
+                        .or_else(|| is_damaged.then(removal::keys_not_found)),
+                );
                 keys
             },
         };
-        in_use.extend(self.store_folders());
-        warnings.extend(
-            removal::erase_store(&self.data_dir, account_id, keys.as_deref(), &in_use).await,
-        );
+        in_use.folders.extend(self.store_folders());
+        warnings.extend(removal::erase_store(&self.data_dir, account_id, &keys, &in_use).await);
         Ok(warnings)
     }
 

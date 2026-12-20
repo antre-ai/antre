@@ -104,6 +104,12 @@ struct Setup {
     service: LiveChannelService,
 }
 
+impl Setup {
+    async fn sql(&self, statement: &'static str) {
+        sqlx::query(statement).execute(&self.pool).await.unwrap();
+    }
+}
+
 fn stored(channel_type: ChannelType, account_id: &str) -> StoredChannel {
     StoredChannel {
         account_id: account_id.into(),
@@ -115,6 +121,10 @@ fn stored(channel_type: ChannelType, account_id: &str) -> StoredChannel {
 }
 
 async fn setup(warnings: Vec<RemovalWarning>) -> Setup {
+    setup_with(warnings, ChannelsConfig::default()).await
+}
+
+async fn setup_with(warnings: Vec<RemovalWarning>, declared: ChannelsConfig) -> Setup {
     let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
     SqliteChannelStore::init(&pool).await.unwrap();
     let store = Arc::new(SqliteChannelStore::new(pool.clone()));
@@ -139,6 +149,7 @@ async fn setup(warnings: Vec<RemovalWarning>) -> Setup {
             Arc::new(SqliteMessageLog::new(pool.clone())),
             Arc::new(SqliteSessionMetadata::new(pool.clone())),
             empty_provider_registry(),
+            &declared,
         ),
         pool,
         store,
@@ -204,10 +215,12 @@ async fn an_unreachable_service_is_reported_and_does_not_block_the_removal() {
 #[tokio::test]
 async fn settings_that_stay_in_the_database_are_reported() {
     let setup = setup(Vec::new()).await;
-    sqlx::query("DROP TABLE channels")
-        .execute(&setup.pool)
-        .await
-        .unwrap();
+    setup
+        .sql(
+            "CREATE TRIGGER read_only BEFORE DELETE ON channels \
+             BEGIN SELECT RAISE(ABORT, 'database is read-only'); END",
+        )
+        .await;
 
     let response = setup
         .service
@@ -217,6 +230,31 @@ async fn settings_that_stay_in_the_database_are_reported() {
 
     assert_eq!(*setup.removed.lock().unwrap(), [ACCOUNT]);
     assert_eq!(response["warnings"][0]["code"], "settings_kept");
+}
+
+/// The files of the account could be those of another one too.
+#[tokio::test]
+async fn nothing_is_removed_when_the_other_accounts_are_unknown() {
+    let setup = setup(Vec::new()).await;
+    setup.sql("ALTER TABLE channels RENAME TO hidden").await;
+
+    let error = setup
+        .service
+        .remove(json!({ "account_id": ACCOUNT, "type": "whatsapp" }))
+        .await
+        .unwrap_err();
+
+    assert!(error.to_string().starts_with("nothing was removed"));
+    assert!(setup.removed.lock().unwrap().is_empty());
+    setup.sql("ALTER TABLE hidden RENAME TO channels").await;
+    assert!(
+        setup
+            .store
+            .get("whatsapp", ACCOUNT)
+            .await
+            .unwrap()
+            .is_some()
+    );
 }
 
 /// An account that is not running is only known by what is saved.
@@ -237,6 +275,121 @@ async fn the_channel_is_told_the_saved_settings_of_its_accounts() {
         .unwrap();
 
     let saved = setup.saved.lock().unwrap();
-    assert_eq!(saved.removed, Some(json!({ "of": ACCOUNT })));
+    assert_eq!(saved.removed, [json!({ "of": ACCOUNT })]);
     assert_eq!(saved.others, [("other".into(), json!({ "of": "other" }))]);
+}
+
+#[tokio::test]
+async fn an_account_with_damaged_settings_is_not_forgotten() {
+    let setup = setup(Vec::new()).await;
+    setup
+        .store
+        .upsert(stored(ChannelType::Whatsapp, "other"))
+        .await
+        .unwrap();
+    setup
+        .sql("UPDATE channels SET config = '{' WHERE account_id = 'other'")
+        .await;
+
+    setup
+        .service
+        .remove(json!({ "account_id": ACCOUNT, "type": "whatsapp" }))
+        .await
+        .unwrap();
+
+    let saved = setup.saved.lock().unwrap();
+    assert_eq!(saved.others, [("other".into(), Value::Null)]);
+}
+
+/// They are not in the database, and one that did not start is not in the
+/// registry either.
+#[tokio::test]
+async fn the_channel_is_told_the_accounts_of_the_settings_file() {
+    let declared = serde_json::from_value(json!({
+        "whatsapp": { ACCOUNT: { "from": "the file" }, "team": { "store_path": "/keys" } },
+        "matrix": { "main": {} },
+    }))
+    .unwrap();
+    let setup = setup_with(Vec::new(), declared).await;
+
+    setup
+        .service
+        .remove(json!({ "account_id": ACCOUNT, "type": "whatsapp" }))
+        .await
+        .unwrap();
+
+    let saved = setup.saved.lock().unwrap();
+    assert_eq!(saved.removed, [
+        json!({ "from": "the file" }),
+        json!({ "of": ACCOUNT }),
+    ]);
+    assert_eq!(saved.others, [(
+        "team".into(),
+        json!({ "store_path": "/keys" })
+    )]);
+}
+
+/// Its files are gone: they must not protect those of the next one.
+#[tokio::test]
+async fn an_account_of_the_settings_file_is_forgotten_once_removed() {
+    let declared = serde_json::from_value(json!({
+        "whatsapp": { "team": {}, "team/main": {}, "dm_policy": "open" },
+    }))
+    .unwrap();
+    let setup = setup_with(Vec::new(), declared).await;
+    let others = || {
+        let mut ids = setup.saved.lock().unwrap().others.clone();
+        ids.sort_by(|left, right| left.0.cmp(&right.0));
+        ids.into_iter().map(|(id, _)| id).collect::<Vec<_>>()
+    };
+
+    for (account_id, left) in [
+        ("team/main", vec![ACCOUNT, "team"]),
+        ("team", vec![ACCOUNT]),
+    ] {
+        let params = json!({ "account_id": account_id });
+        setup.service.remove(params.clone()).await.unwrap();
+
+        assert_eq!(others(), left);
+        assert!(setup.service.remove(params).await.is_err());
+    }
+}
+
+#[tokio::test]
+async fn the_channel_is_told_when_the_settings_cannot_be_read() {
+    let setup = setup(Vec::new()).await;
+    setup.sql("UPDATE channels SET config = '{'").await;
+
+    setup
+        .service
+        .remove(json!({ "account_id": ACCOUNT }))
+        .await
+        .unwrap();
+
+    assert_eq!(setup.saved.lock().unwrap().removed, [Value::Null]);
+}
+
+/// The channel that the type would be guessed from does not know the account,
+/// and says nothing.
+#[tokio::test]
+async fn without_a_type_the_account_must_be_known() {
+    let declared = serde_json::from_value(json!({
+        "whatsapp": { "file": {}, "twice": {} },
+        "matrix": { "twice": {} },
+    }))
+    .unwrap();
+    let setup = setup_with(Vec::new(), declared).await;
+    let remove = |account_id| setup.service.remove(json!({ "account_id": account_id }));
+
+    let unknown = remove("nobody").await.unwrap_err().to_string();
+    let ambiguous = remove("twice").await.unwrap_err().to_string();
+    let response = remove("file").await.unwrap();
+
+    assert_eq!(unknown, "no channel has the account_id 'nobody'");
+    assert_eq!(
+        ambiguous,
+        "several channels have the account_id 'twice'; pass explicit 'type'"
+    );
+    assert_eq!(response, json!({ "removed": "file", "type": "whatsapp" }));
+    assert_eq!(*setup.removed.lock().unwrap(), ["file"]);
 }

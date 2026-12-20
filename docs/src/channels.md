@@ -149,6 +149,11 @@ The channel is removed even when the service cannot be reached: Antre tries for
 a few seconds, then deletes the files. The session can then still be listed by
 the service, where you can end it.
 
+The folder of one account can hold the files of another, as with the WhatsApp accounts
+`team` and `team/main`. Antre then keeps that folder, even when the other account is
+not running, and any folder while the settings of another WhatsApp account are damaged.
+If it cannot read the list of channels in `antre.db`, it removes nothing and says why.
+
 What could not be done shows above the list of channels, with what to do about it,
 until you dismiss it. It is also written in the logs, and returned by
 `channels.remove` in `warnings`, a list that is absent when there is nothing to say:
