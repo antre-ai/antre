@@ -263,7 +263,10 @@ test.describe("MCP page", () => {
 
 		const retry = page.getByRole("button", { name: "Réessayer notes", exact: true });
 		await retry.click();
-		await expect(page.getByText(/^«\u00a0notes\u00a0» n’a pas démarré$/)).toBeVisible();
+		// The notice of the row is there already: the failure is read aloud, and not shown a second time.
+		await expect(page.locator("[aria-live]").getByText(/^«\u00a0notes\u00a0» n’a pas démarré/)).toHaveCount(1);
+		// Now, not later: a toast goes away by itself.
+		expect(await page.getByTestId("toast").count()).toBe(0);
 		await expect(page.getByText(reason, { exact: true })).toBeVisible();
 
 		failed = false;

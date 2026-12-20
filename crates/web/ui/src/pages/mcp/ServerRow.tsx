@@ -16,7 +16,7 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { reasonOf } from "../../refusal";
+import { reasonOf, withReason } from "../../refusal";
 import type { RpcResponse } from "../../types";
 import { showToast } from "../../ui";
 import { ApprovalPolicy, policyLabel } from "./ApprovalPolicy";
@@ -141,6 +141,8 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 	const editing = useSignal(false);
 	/** Why the last action on this server failed. */
 	const problem = useSignal<ServerProblem | null>(null);
+	/** The same, read aloud when the row shows the reason by itself. */
+	const news = useSignal("");
 	const editForm = useRef<HTMLDivElement>(null);
 	const editButton = useUniqueId();
 	const name = serverLabel(server);
@@ -161,8 +163,13 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 	): Promise<void> {
 		await refreshServers();
 		if (res.ok) return;
-		if (tells?.(listedServer(server.name))) showToast(t("mcp:notStarted", { name }), "error");
+		if (tells?.(listedServer(server.name))) news.value = withReason(t("mcp:notStarted", { name }), res.error);
 		else problem.value = { title, reason: reasonOf(res.error) };
+	}
+
+	function forgetProblem(): void {
+		problem.value = null;
+		news.value = "";
 	}
 
 	function openSignIn(url: unknown): void {
@@ -171,7 +178,7 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 
 	async function toggleEnabled(): Promise<void> {
 		toggling.value = true;
-		problem.value = null;
+		forgetProblem();
 		await (server.enabled ? disable() : enable());
 		toggling.value = false;
 	}
@@ -195,7 +202,7 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 
 	async function restart(): Promise<void> {
 		restarting.value = true;
-		problem.value = null;
+		forgetProblem();
 		const res = await sendRpc("mcp.restart", { name: server.name }, START_TIMEOUT_MS);
 		if (res.ok) showToast(t("mcp:restarted", { name }), "success");
 		await settle(res, t("mcp:notRestarted"), tellsWhyStopped);
@@ -204,7 +211,7 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 
 	async function signIn(): Promise<void> {
 		authing.value = true;
-		problem.value = null;
+		forgetProblem();
 		const params = { name: server.name, redirectUri: oauthCallbackUrl() };
 		const res = await sendRpc<Record<string, unknown>>("mcp.reauth", params);
 		if (res.ok) {
@@ -228,7 +235,7 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 		});
 		if (!yes) return;
 		removing.value = true;
-		problem.value = null;
+		forgetProblem();
 		const res = await sendRpc("mcp.remove", { name: server.name });
 		removing.value = false;
 		if (res.ok) showToast(t("mcp:removed", { name }), "success");
@@ -266,7 +273,14 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 					{server.managed ? <Badge size="sm">{t("mcp:fromMod")}</Badge> : null}
 				</>
 			}
-			meta={facts.filter(Boolean).join(" · ")}
+			meta={
+				<>
+					{facts.filter(Boolean).join(" · ")}
+					<span className="sr-only" aria-live="polite">
+						{news.value}
+					</span>
+				</>
+			}
 			onSelect={() => {
 				expanded.value = !expanded.value;
 			}}
@@ -331,13 +345,7 @@ export function ServerRow({ server }: { server: McpServer }): VNode {
 						</Notice>
 					) : null}
 					{problem.value ? (
-						<Notice
-							tone="error"
-							title={problem.value.title}
-							onDismiss={() => {
-								problem.value = null;
-							}}
-						>
+						<Notice tone="error" title={problem.value.title} onDismiss={forgetProblem}>
 							{problem.value.reason}
 						</Notice>
 					) : null}
