@@ -64,6 +64,32 @@ function Toggles(): VNode {
 				<Switch busy side="start" label="Being applied" checked onChange={setOn} />
 				<Switch side="start" label="Refused by its owner" checked={false} onChange={noop} />
 			</Show>
+			<Show title="RadioGroup: an answer that is missing, its title on the line of the options" as="grid">
+				<RadioGroup
+					inline
+					required
+					label="Environment"
+					error="Choose where to deploy."
+					value=""
+					onChange={noop}
+					options={[
+						{ value: "test", label: "Test" },
+						{ value: "production", label: "Production" },
+					]}
+				/>
+				<RadioGroup
+					inline
+					labelSide="start"
+					label="Applies to"
+					hint="The wider the rule, the fewer the questions."
+					value={policy}
+					onChange={setPolicy}
+					options={[
+						{ value: "once", label: "This exact command" },
+						{ value: "known", label: "git push *" },
+					]}
+				/>
+			</Show>
 			<Show title="RadioGroup: stacked, then inline" as="grid">
 				<RadioGroup
 					label="Who can write to the agent"

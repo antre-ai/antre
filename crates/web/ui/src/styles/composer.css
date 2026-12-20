@@ -103,20 +103,8 @@
     .chat-shelf { --corner-l: var(--corner-xl); }
   }
 
-  .chat-column > .chat-requests { --start: 5rem; flex-shrink: 1; min-height: 7rem; scroll-padding-bottom: 8rem; }
+  .chat-column > .chat-requests { flex-shrink: 1; min-height: 7rem; scroll-padding-bottom: 8rem; }
   .composer-dock { display: flex; flex-direction: column; gap: var(--space-2); }
-
-  .chat-requests .an-card__foot {
-    position: sticky;
-    bottom: 0;
-    /* Its margin stays in the card: buttons never cover the title and the start of what they answer. At the sides
-       and below, the frame of the card shows. */
-    margin: var(--start) 1px 1px;
-    border-radius: 0 0 calc(var(--corner-l) - 2px) calc(var(--corner-l) - 2px);
-    background: var(--raised);
-  }
-
-  .chat-requests .an-card__body { margin-bottom: calc(-1 * var(--start)); }
 
   /* A low screen has no room for all of it, and a phone less, where the buttons take two lines. A request is answered
      first: until then it takes the place of the work and of the queue, then of the thread and of the goal. */
@@ -126,11 +114,10 @@
   }
 
   @media (max-height: 559px) {
-    .chat-toolbar { min-height: 44px; }
+    .chat-toolbar { min-height: var(--control-l); }
     /* What still has no room scrolls under the composer. */
     .chat-column { overflow: hidden auto; }
     .chat-column > #messages { min-height: 2.5rem; padding-block: var(--space-2); }
-    .chat-column > .chat-requests { --start: 4rem; }
     .chat-column:has(> .chat-requests:not(:empty)) > #messages { padding-block: 0; }
     .chat-column:has(> .chat-requests:not(:empty)) .run-banner--attached { display: none; }
   }
@@ -195,7 +182,7 @@
   .chat-composer-textarea {
     flex: 1;
     min-width: 0;
-    min-height: 44px;
+    min-height: var(--control-l);
     max-height: 140px;
     border: 0;
     outline: 0;
@@ -384,19 +371,6 @@
 }
 
 /* Outside the layer: what must win over a library part or a vendor sheet. */
-
-/* Requests */
-
-.an-card__foot > .approval-scope { flex: 1 0 100%; flex-flow: row wrap; align-items: center; gap: 0 var(--space-4); }
-/* Floated, the title of a fieldset takes its place in the row. */
-.approval-scope > legend.an-label { float: left; margin: 0; }
-
-@media (max-height: 559px) {
-  .chat-requests .an-card__head { padding: var(--space-2) var(--space-3) 0; }
-  .chat-requests .an-card__head .an-h { font-size: 14px; line-height: 20px; }
-  .chat-requests .an-card__body { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
-  .chat-requests .an-card__foot { gap: var(--space-1) var(--space-2); padding: 6px var(--space-3); }
-}
 
 /* Send button: the only round one, and the main action of the page. Every selector weighs as much as the hover of the
    library, which comes after. */

@@ -3,7 +3,7 @@ import { useRef, useState } from "preact/hooks";
 import { Badge, StatusDot, type Tone } from "../../src/components/ui/Badge";
 import { Button } from "../../src/components/ui/Button";
 import { Actions, Card, PageHeader } from "../../src/components/ui/Card";
-import { Switch } from "../../src/components/ui/Checkbox";
+import { RadioGroup, Switch } from "../../src/components/ui/Checkbox";
 import { Chip, ChipButton } from "../../src/components/ui/Chip";
 import { CodeBlock } from "../../src/components/ui/CodeBlock";
 import { useNarrow } from "../../src/components/ui/hooks";
@@ -24,6 +24,7 @@ import { Section, Show } from "../show";
 
 const TONES: Tone[] = ["neutral", "ok", "warn", "error", "info", "accent", "agent"];
 const noop = (): void => undefined;
+const LONG_SCRIPT = Array.from({ length: 12 }, (_, index) => `git push origin release-${index + 1}`).join("\n");
 
 const WIZARD = [
 	"Security",
@@ -723,6 +724,41 @@ export function ContentPage(): VNode {
 					<Card title="Delete all the chats" tone="danger" actions={<Button variant="danger">Delete…</Button>}>
 						This cannot be undone.
 					</Card>
+				</Show>
+				<Show
+					title="docked, in a box that scrolls: the buttons stay in view, under a choice that they depend on"
+					as="stack"
+				>
+					{/* biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it. */}
+					<div className="max-h-60 overflow-y-auto" data-testid="docked" tabIndex={0}>
+						<Card
+							active
+							docked
+							icon="shield"
+							title="The agent asks to run a command"
+							footerOptions={
+								<RadioGroup
+									inline
+									labelSide="start"
+									label="Always allow"
+									value="exact"
+									onChange={noop}
+									options={[
+										{ value: "exact", label: "This exact command" },
+										{ value: "wide", label: "git push *" },
+									]}
+								/>
+							}
+							footer={
+								<>
+									<Button>Deny</Button>
+									<Button variant="primary">Allow once</Button>
+								</>
+							}
+						>
+							<CodeBlock label="Command" text={LONG_SCRIPT} wrap copy={false} />
+						</Card>
+					</div>
 				</Show>
 				<Show title="flush: a list edge to edge" as="stack">
 					<Card title="Accounts" actions={<Button size="sm">Add</Button>} flush>

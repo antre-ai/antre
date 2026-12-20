@@ -626,7 +626,6 @@
   }
 
   .rewind-turn { flex: none; }
-  .rewind-turn .an-choice__title { font-family: var(--font-text); font-weight: 500; overflow-wrap: anywhere; }
 }
 
 /* Outside the layer: what must win over a library part or a vendor sheet. */

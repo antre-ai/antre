@@ -231,6 +231,13 @@ export interface RadioGroupProps<Value extends string> extends RootProps<"fields
 	/** What the options answer. */
 	label: ComponentChildren;
 	hideLabel?: boolean;
+	/** `start` puts it on the line of the options, where it wraps before them. */
+	labelSide?: "top" | "start";
+	/** One line under the options. */
+	hint?: ComponentChildren;
+	/** Replaces the hint. Says what is wrong and what to do. */
+	error?: ComponentChildren;
+	required?: boolean;
 	value: Value;
 	onChange: (value: Value) => void;
 	options: ReadonlyArray<RadioOption<Value>>;
@@ -246,6 +253,10 @@ export interface RadioGroupProps<Value extends string> extends RootProps<"fields
 export function RadioGroup<Value extends string>({
 	label,
 	hideLabel,
+	labelSide = "top",
+	hint,
+	error,
+	required,
 	value,
 	onChange,
 	options,
@@ -257,9 +268,17 @@ export function RadioGroup<Value extends string>({
 }: RadioGroupProps<Value>): VNode {
 	const name = useUniqueId();
 	const redraw = useRedraw();
+	const note = error || hint;
+	const legend = hideLabel ? "sr-only" : classNames("an-label", required && "is-required");
 	return (
-		<fieldset {...rest} className={classNames("an-fieldset", className)} disabled={disabled}>
-			<legend className={hideLabel ? "sr-only" : "an-label"}>{label}</legend>
+		<fieldset
+			{...rest}
+			className={classNames("an-fieldset", labelSide === "start" && "an-fieldset--title-start", className)}
+			aria-describedby={note ? `${name}-note` : undefined}
+			aria-invalid={error ? "true" : undefined}
+			disabled={disabled}
+		>
+			<legend className={legend}>{label}</legend>
 			<div className={classNames("an-options", inline && "an-options--inline")}>
 				{options.map((option) => {
 					const id = `${name}-${option.value}`;
@@ -275,6 +294,7 @@ export function RadioGroup<Value extends string>({
 								value={option.value}
 								className="an-radio"
 								checked={option.value === value}
+								required={required}
 								disabled={option.disabled}
 								{...textIds(id, option.hint)}
 								{...blockedAttributes({ busy })}
@@ -286,6 +306,9 @@ export function RadioGroup<Value extends string>({
 						</OptionRow>
 					);
 				})}
+			</div>
+			<div id={`${name}-note`} className={classNames("an-hint", !!error && "is-error")} aria-live="polite">
+				{note}
 			</div>
 		</fieldset>
 	);

@@ -14,12 +14,19 @@ export interface CardProps extends RootProps<"section"> {
 	actions?: ComponentChildren;
 	/** Buttons that end a form. The main one goes last. */
 	footer?: ComponentChildren;
+	/** A choice that the buttons of the footer depend on, on the line above them. */
+	footerOptions?: ComponentChildren;
 	/** `danger` is the zone of irreversible actions at the end of a page. */
 	tone?: "default" | "danger";
 	/** The one in use, or turned on, among several cards. */
 	active?: boolean;
 	/** Content goes edge to edge: a list, a table, a code block. */
 	flush?: boolean;
+	/**
+	 * In a short box that scrolls, such as a request above the composer: its buttons stay in view, and a low screen
+	 * takes its room from the spaces.
+	 */
+	docked?: boolean;
 	/** Placement only. */
 	className?: string;
 	children?: ComponentChildren;
@@ -32,9 +39,11 @@ export function Card({
 	meta,
 	actions,
 	footer,
+	footerOptions,
 	tone = "default",
 	active,
 	flush,
+	docked,
 	className,
 	children,
 	...rest
@@ -42,7 +51,13 @@ export function Card({
 	return (
 		<section
 			{...rest}
-			className={classNames("an-card", tone === "danger" && "an-card--danger", active && "is-active", className)}
+			className={classNames(
+				"an-card",
+				tone === "danger" && "an-card--danger",
+				docked && "an-card--docked",
+				active && "is-active",
+				className,
+			)}
 		>
 			{title || actions ? (
 				<div className="an-card__head">
@@ -55,7 +70,12 @@ export function Card({
 				</div>
 			) : null}
 			{children ? <div className={flush ? "an-card__flush" : "an-card__body"}>{children}</div> : null}
-			{footer ? <div className="an-card__foot">{footer}</div> : null}
+			{footer || footerOptions ? (
+				<div className="an-card__foot">
+					{footerOptions ? <div className="an-card__options">{footerOptions}</div> : null}
+					{footer}
+				</div>
+			) : null}
 		</section>
 	);
 }

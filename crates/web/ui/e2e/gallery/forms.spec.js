@@ -23,6 +23,51 @@ test("a list can take any other text, and keeps the one in use in sight", async 
 	await expect(options).toHaveText(["Alloy"]);
 });
 
+test("a choice that is missing says it, and its title can stand on the line of the options", async ({ page }) => {
+	await openGallery(page, "choices");
+	const environment = page.getByRole("group", { name: "Environment", exact: true });
+	await expect(environment).toHaveAccessibleDescription("Choose where to deploy.");
+	await expect(environment).toHaveAttribute("aria-invalid", "true");
+	await expect(environment.getByRole("radio", { name: "Test", exact: true })).toHaveAttribute("required");
+	const scope = page.getByRole("group", { name: "Applies to", exact: true });
+	const [title, option] = [scope.getByText("Applies to", { exact: true }), scope.getByText("This exact command")];
+	const [first, second] = [await box(title), await box(option)];
+	expect(Math.abs(first.y + first.height / 2 - second.y - second.height / 2)).toBeLessThan(3);
+	expect(second.x).toBeGreaterThan(first.x + first.width);
+});
+
+for (const [name, size] of Object.entries(SCREENS)) {
+	test.describe(`a docked card, ${name}`, () => {
+		test.use(size);
+
+		test("keeps its buttons in view, and never over its title", async ({ page }) => {
+			await openGallery(page, "content");
+			const docked = page.getByTestId("docked");
+			await docked.scrollIntoViewIfNeeded();
+			const frame = await box(docked);
+			const inFrame = async (locator) => {
+				const part = await box(locator);
+				return part.y >= frame.y - 1 && part.y + part.height <= frame.y + frame.height + 1;
+			};
+			const allow = docked.getByRole("button", { name: "Allow once", exact: true });
+			const title = docked.getByRole("heading", { name: "The agent asks to run a command" });
+			for (const part of [title, allow, docked.getByRole("button", { name: "Deny", exact: true })]) {
+				expect(await inFrame(part)).toBe(true);
+			}
+			const choice = await box(docked.getByRole("group", { name: "Always allow", exact: true }));
+			expect(choice.y + choice.height).toBeLessThanOrEqual((await box(allow)).y);
+			const head = await box(title);
+			expect(head.y + head.height).toBeLessThanOrEqual(choice.y);
+
+			await docked.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+			expect(await inFrame(allow)).toBe(true);
+			const end = await box(docked.getByRole("group", { name: "Command", exact: true }));
+			const options = await box(docked.getByRole("group", { name: "Always allow", exact: true }));
+			expect(end.y + end.height).toBeLessThanOrEqual(options.y);
+		});
+	});
+}
+
 test("the field of a form that opens takes the focus each time, and a ref brings back to it", async ({ page }) => {
 	await openGallery(page, "fields");
 	const open = page.getByRole("button", { name: "Add a note" });

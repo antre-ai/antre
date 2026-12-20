@@ -143,6 +143,9 @@ select.an-select { appearance: none; padding-right: 30px; }
 /* Checkbox, radio, switch */
 .an-options { display: flex; flex-direction: column; gap: var(--space-2); }
 .an-options--inline { flex-flow: row wrap; gap: var(--space-2) var(--space-5); }
+.an-fieldset--title-start { flex-flow: row wrap; align-items: center; gap: 0 var(--space-4); }
+/* Floated, the title of a fieldset takes its place in the row. */
+.an-fieldset--title-start > legend { float: left; margin: 0; }
 .an-option { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; cursor: pointer; }
 .an-option--end { justify-content: space-between; gap: var(--space-4); }
 .an-option.is-disabled { cursor: not-allowed; }
@@ -394,6 +397,19 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 /* Also in a wrapper, but not those of what its rows hold. */
 .an-card__flush :is(.an-list, .an-table-box):not(.an-card__flush :is(.an-list, .an-table-box) *) { border: 0; border-radius: 0; }
 .an-card__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line); }
+.an-card__options { flex: 1 0 100%; min-width: 0; }
+/* The margin of its buttons stays in the card, so that they never cover the title and the start of what they answer. At
+   the sides and below, the frame of the card shows. */
+.an-card--docked { --docked-start: 5rem; }
+.an-card--docked > .an-card__body { margin-bottom: calc(-1 * var(--docked-start)); }
+.an-card--docked > .an-card__foot { position: sticky; bottom: 0; margin: var(--docked-start) 1px 1px; border-radius: 0 0 calc(var(--corner-l) - 2px) calc(var(--corner-l) - 2px); background: var(--raised); }
+@media (max-height: 559px) {
+  .an-card--docked { --docked-start: 4rem; }
+  .an-card--docked > .an-card__head { padding: var(--space-2) var(--space-3) 0; }
+  .an-card--docked > .an-card__head .an-h { font-size: 14px; line-height: 20px; }
+  .an-card--docked > .an-card__body { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+  .an-card--docked > .an-card__foot { gap: var(--space-1) var(--space-2); padding: 6px var(--space-3); }
+}
 /* The outcome of a form, on the line of the buttons that end it. */
 :is(.an-card__foot, .an-modal__foot) > .an-form-message { flex: 1 1 10rem; }
 @media (max-width: 767px) {

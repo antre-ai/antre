@@ -59,6 +59,7 @@ function AskCard({ pending, question, expired, now, primary }: AskCardProps) {
 	return (
 		<Card
 			active
+			docked
 			title={t("questions.fromAgent")}
 			data-question-id={question.id}
 			aria-label={t("questions.region")}

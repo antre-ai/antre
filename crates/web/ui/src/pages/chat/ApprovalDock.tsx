@@ -47,15 +47,18 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 	return (
 		<Card
 			active
+			docked
 			icon="shield"
 			title={t("approvals.requires")}
 			className="approval-card"
 			id={`approval-${approval.requestId}`}
 			data-request-id={approval.requestId}
 			aria-label={t("approvals.region")}
+			footerOptions={
+				approval.alwaysOptions.length > 1 ? <AlwaysScope approval={approval} disabled={disabled} /> : undefined
+			}
 			footer={
 				<>
-					<AlwaysScope approval={approval} disabled={disabled} />
 					<TimeLeft expiresAtMs={approval.expiresAtMs} now={now} />
 					<Button
 						disabled={disabled}
@@ -111,11 +114,10 @@ interface AlwaysScopeProps {
 function AlwaysScope({ approval, disabled }: AlwaysScopeProps) {
 	const { t } = useTranslation("chat");
 	const { alwaysOptions, alwaysEntry } = approval;
-	if (alwaysOptions.length < 2) return null;
 	return (
 		<RadioGroup
 			inline
-			className="approval-scope"
+			labelSide="start"
 			label={t("approvals.alwaysScope")}
 			value={alwaysEntry ?? alwaysOptions[0]}
 			onChange={(option) => chooseAlwaysEntry(approval.requestId, option)}

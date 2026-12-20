@@ -5,7 +5,6 @@ import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { Checkbox, RadioGroup } from "../../../components/ui/Checkbox";
 import { Fieldset } from "../../../components/ui/Field";
-import { useUniqueId } from "../../../components/ui/hooks";
 import { type InputType, TextField } from "../../../components/ui/Input";
 import { FormMessage } from "../../../components/ui/Notice";
 import { TextAreaField } from "../../../components/ui/Textarea";
@@ -50,28 +49,18 @@ function inputType(control: FormControl): InputType {
 
 function FieldControl({ control, value, error, disabled, onChange }: FieldProps) {
 	const { label, description: hint } = control;
-	const hintId = useUniqueId();
 	if (control.kind === "boolean") {
 		return <Checkbox {...{ label, hint, disabled, onChange }} checked={value === true} />;
 	}
 	if (control.kind === "choice") {
-		const note = error ?? hint;
 		return (
-			<div className="flex flex-col gap-1">
-				<RadioGroup
-					{...{ label, disabled, onChange }}
-					inline
-					value={typeof value === "string" ? value : ""}
-					options={control.choices}
-					aria-invalid={error ? true : undefined}
-					aria-describedby={note ? hintId : undefined}
-				/>
-				{note ? (
-					<p id={hintId} className={`m-0 text-xs ${error ? "text-state-error" : "text-ink-muted"}`}>
-						{note}
-					</p>
-				) : null}
-			</div>
+			<RadioGroup
+				{...{ label, hint, error, disabled, onChange }}
+				inline
+				required={control.required}
+				value={typeof value === "string" ? value : ""}
+				options={control.choices}
+			/>
 		);
 	}
 	if (control.kind === "multi") {
@@ -172,6 +161,7 @@ export function ElicitationCard({ pending, question, expired, now }: Elicitation
 		<form ref={form} onSubmit={submit} onKeyDown={onKeyDown} noValidate={true}>
 			<Card
 				active
+				docked
 				title={t("questions.fromServer", { server: question.server })}
 				data-question-id={question.id}
 				aria-label={t("questions.region")}
