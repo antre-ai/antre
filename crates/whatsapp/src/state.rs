@@ -10,7 +10,7 @@ use {tokio::sync::Notify, tokio_util::sync::CancellationToken, whatsapp_rust::cl
 
 use antre_channels::{ChannelEventSink, message_log::MessageLog};
 
-use crate::{config::WhatsAppAccountConfig, otp::OtpState};
+use crate::{config::WhatsAppAccountConfig, otp::OtpState, sled_store::SledStore};
 
 /// Maximum number of sent message IDs to track for self-chat loop detection.
 const SENT_IDS_CAPACITY: usize = 256;
@@ -68,9 +68,38 @@ impl ShutdownState {
     }
 }
 
+/// Where an account stands with WhatsApp, for the plugin and the event handler.
+#[derive(Default)]
+pub(crate) struct LinkState {
+    removing: AtomicBool,
+    logged_out: AtomicBool,
+}
+
+impl LinkState {
+    /// The user is removing the account: a logout is now expected.
+    pub(crate) fn start_removal(&self) {
+        self.removing.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn is_removing(&self) -> bool {
+        self.removing.load(Ordering::Acquire)
+    }
+
+    /// Whether WhatsApp said that this device is no longer linked.
+    pub(crate) fn set_logged_out(&self, logged_out: bool) {
+        self.logged_out.store(logged_out, Ordering::Release);
+    }
+
+    pub(crate) fn is_logged_out(&self) -> bool {
+        self.logged_out.load(Ordering::Acquire)
+    }
+}
+
 /// Per-account runtime state.
 pub struct AccountState {
     pub client: Arc<Client>,
+    pub(crate) store: Arc<SledStore>,
+    pub(crate) link: Arc<LinkState>,
     pub account_id: String,
     pub config: WhatsAppAccountConfig,
     pub cancel: CancellationToken,

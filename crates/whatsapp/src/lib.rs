@@ -11,9 +11,12 @@ mod formatting;
 pub mod handlers;
 mod inbound_media;
 pub mod memory_store;
+#[cfg(test)]
+mod offline;
 pub mod otp;
 pub mod outbound;
 pub mod plugin;
+mod removal;
 pub mod sled_store;
 pub mod state;
 

@@ -1,14 +1,76 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
-use {tokio_util::sync::CancellationToken, tracing::info};
+use {
+    tokio::time::timeout,
+    tokio_util::sync::CancellationToken,
+    tracing::{info, warn},
+    whatsapp_rust::{client::Client, store::Backend},
+};
 
 use antre_channels::{ChannelEventSink, message_log::MessageLog};
 
+#[cfg(test)]
+use crate::offline::{http_client, transport_factory};
 use crate::{
     config::WhatsAppAccountConfig,
-    handlers,
-    state::{AccountState, AccountStateMap, ShutdownState},
+    handlers, removal,
+    sled_store::SledStore,
+    state::{AccountState, AccountStateMap, LinkState, ShutdownState},
 };
+
+/// How long the client has to send what is pending before it is dropped.
+const DISCONNECT_LIMIT: Duration = Duration::from_secs(5);
+/// How long the event loop has to end.
+const SHUTDOWN_LIMIT: Duration = Duration::from_secs(10);
+
+#[cfg(not(test))]
+fn transport_factory() -> whatsapp_rust_tokio_transport::TokioWebSocketTransportFactory {
+    whatsapp_rust_tokio_transport::TokioWebSocketTransportFactory::new()
+}
+
+#[cfg(not(test))]
+fn http_client() -> whatsapp_rust_ureq_http_client::UreqHttpClient {
+    whatsapp_rust_ureq_http_client::UreqHttpClient::new()
+}
+
+/// The running connection of an account, to end it.
+pub(crate) struct Connection {
+    pub(crate) client: Arc<Client>,
+    pub(crate) store: Arc<SledStore>,
+    pub(crate) link: Arc<LinkState>,
+    cancel: CancellationToken,
+    shutdown: Arc<ShutdownState>,
+}
+
+impl Connection {
+    pub(crate) fn of(state: &AccountState) -> Self {
+        Self {
+            client: Arc::clone(&state.client),
+            store: Arc::clone(&state.store),
+            link: Arc::clone(&state.link),
+            cancel: state.cancel.clone(),
+            shutdown: Arc::clone(&state.shutdown),
+        }
+    }
+
+    /// Disconnect, end the event loop and release the folder of the account, in
+    /// that order: the client writes to the store until it is disconnected.
+    pub(crate) async fn end(&self, account_id: &str) {
+        if timeout(DISCONNECT_LIMIT, self.client.disconnect())
+            .await
+            .is_err()
+        {
+            warn!(account_id, "timeout disconnecting from WhatsApp");
+        }
+        self.cancel.cancel();
+        if timeout(SHUTDOWN_LIMIT, self.shutdown.wait()).await.is_err() {
+            warn!(account_id, "timeout waiting for WhatsApp account shutdown");
+        }
+        if let Err(error) = self.store.close().await {
+            warn!(account_id, %error, "could not close the store of the WhatsApp account");
+        }
+    }
+}
 
 /// Name asserted when neither the account nor the agent identity sets one.
 const DEFAULT_PUSH_NAME: &str = "Antre";
@@ -41,19 +103,16 @@ pub async fn start_connection(
     event_sink: Option<Arc<dyn ChannelEventSink>>,
     identity_name: Option<String>,
 ) -> crate::Result<()> {
-    // Use persistent sled store at <data_dir>/whatsapp/<account_id>/.
-    let store_path = config
-        .store_path
-        .clone()
-        .unwrap_or_else(|| data_dir.join("whatsapp").join(&account_id));
+    let store_path = removal::store_folder(&data_dir, &account_id, &config)?;
 
     info!(account_id = %account_id, path = %store_path.display(), "opening sled WhatsApp store");
 
-    let backend = Arc::new(
-        crate::sled_store::SledStore::open(&store_path).map_err(|e| crate::Error::Store {
+    let store = Arc::new(
+        SledStore::open(&store_path).map_err(|e| crate::Error::Store {
             message: format!("failed to open sled store at {}: {e}", store_path.display()),
         })?,
     );
+    let link = Arc::new(LinkState::default());
 
     let cancel = CancellationToken::new();
     let cancel_clone = cancel.clone();
@@ -80,11 +139,9 @@ pub async fn start_connection(
     info!(account_id = %account_id, push_name = %push_name, "resolved WhatsApp push name");
 
     let bot = whatsapp_rust::bot::Bot::builder()
-        .with_backend_arc(backend)
-        .with_transport_factory(
-            whatsapp_rust_tokio_transport::TokioWebSocketTransportFactory::new(),
-        )
-        .with_http_client(whatsapp_rust_ureq_http_client::UreqHttpClient::new())
+        .with_backend_arc(Arc::clone(&store) as Arc<dyn Backend>)
+        .with_transport_factory(transport_factory())
+        .with_http_client(http_client())
         .with_runtime(whatsapp_rust::TokioRuntime)
         .skip_history_sync()
         .with_device_props(
@@ -114,6 +171,8 @@ pub async fn start_connection(
     let otp_cooldown = config.otp_cooldown_secs;
     let account_state = Arc::new(AccountState {
         client: Arc::clone(&client),
+        store: Arc::clone(&store),
+        link: Arc::clone(&link),
         account_id: account_id_clone.clone(),
         config,
         cancel: cancel_clone,
@@ -134,6 +193,8 @@ pub async fn start_connection(
         let mut map = accounts.write().unwrap_or_else(|e| e.into_inner());
         map.insert(account_id.clone(), AccountState {
             client: Arc::clone(&client),
+            store,
+            link,
             account_id: account_id.clone(),
             config: account_state.config.clone(),
             cancel: cancel.clone(),

@@ -2348,6 +2348,7 @@ dependencies = [
  "antre-config",
  "antre-media",
  "antre-metrics",
+ "anyhow",
  "async-trait",
  "base64 0.23.1",
  "bytes",

@@ -82,6 +82,7 @@ pub async fn handle_event(
         },
         Event::Connected(_) => {
             info!(account_id = %state.account_id, "WhatsApp connected");
+            state.link.set_logged_out(false);
             state.connected.store(true, Ordering::Relaxed);
             mirror_connected(&accounts, &state.account_id, true);
 
@@ -152,9 +153,14 @@ pub async fn handle_event(
             mirror_connected(&accounts, &state.account_id, false);
         },
         Event::LoggedOut(_) => {
-            warn!(account_id = %state.account_id, "WhatsApp logged out");
+            state.link.set_logged_out(true);
             state.connected.store(false, Ordering::Relaxed);
             mirror_connected(&accounts, &state.account_id, false);
+            if state.link.is_removing() {
+                info!(account_id = %state.account_id, "WhatsApp unlinked the removed account");
+                return;
+            }
+            warn!(account_id = %state.account_id, "WhatsApp logged out");
             if let Some(ref sink) = state.event_sink {
                 sink.emit(ChannelEvent::AccountDisabled {
                     channel_type: ChannelType::Whatsapp,

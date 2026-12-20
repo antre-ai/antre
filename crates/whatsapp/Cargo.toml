@@ -39,8 +39,9 @@ default = []
 metrics = ["dep:antre-metrics"]
 
 [dev-dependencies]
+anyhow   = { workspace = true }
 tempfile = { workspace = true }
-tokio    = { workspace = true }
+tokio    = { features = ["test-util"], workspace = true }
 
 [lints]
 workspace = true

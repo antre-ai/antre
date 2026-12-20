@@ -7,12 +7,13 @@ use std::{
 
 use {
     async_trait::async_trait,
-    tokio::time::{Duration, timeout},
+    tokio::time::Duration,
     tracing::{info, warn},
 };
 
 use antre_channels::{
-    ChannelConfigView, ChannelEventSink, Error as ChannelError, Result as ChannelResult,
+    ChannelConfigView, ChannelEventSink, Error as ChannelError, RemovalWarning,
+    Result as ChannelResult,
     message_log::MessageLog,
     otp::OtpChallengeInfo,
     plugin::{
@@ -22,7 +23,11 @@ use antre_channels::{
 };
 
 use crate::{
-    config::WhatsAppAccountConfig, connection, outbound::WhatsAppOutbound, state::AccountStateMap,
+    config::WhatsAppAccountConfig,
+    connection::{self, Connection},
+    outbound::WhatsAppOutbound,
+    removal,
+    state::AccountStateMap,
 };
 
 /// Cache TTL for probe results (30 seconds).
@@ -105,6 +110,44 @@ impl WhatsAppPlugin {
         accounts
             .get(account_id)
             .and_then(|s| serde_json::to_value(&s.config).ok())
+    }
+
+    fn running_config(&self, account_id: &str) -> Option<WhatsAppAccountConfig> {
+        let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
+        accounts.get(account_id).map(|state| state.config.clone())
+    }
+
+    fn connection(&self, account_id: &str) -> Option<Connection> {
+        let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
+        accounts.get(account_id).map(Connection::of)
+    }
+
+    /// Folders in use by the running accounts.
+    fn store_folders(&self) -> Vec<PathBuf> {
+        let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
+        accounts
+            .iter()
+            .filter_map(|(id, state)| removal::store_folder(&self.data_dir, id, &state.config).ok())
+            .collect()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn take_state(&self, account_id: &str) -> Option<crate::state::AccountState> {
+        self.accounts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(account_id)
+    }
+
+    fn forget(&self, account_id: &str) {
+        self.accounts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(account_id);
+        self.probe_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(account_id);
     }
 
     /// Get the latest QR code data for a specific account.
@@ -194,32 +237,35 @@ impl ChannelPlugin for WhatsAppPlugin {
     }
 
     async fn stop_account(&mut self, account_id: &str) -> ChannelResult<()> {
-        let stop_ctx = {
-            let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
-            accounts
-                .get(account_id)
-                .map(|s| (s.cancel.clone(), Arc::clone(&s.shutdown)))
-        };
-
-        if let Some((cancel, shutdown)) = stop_ctx {
-            info!(account_id, "stopping WhatsApp account");
-            cancel.cancel();
-
-            if !shutdown.is_done()
-                && timeout(Duration::from_secs(10), shutdown.wait())
-                    .await
-                    .is_err()
-            {
-                warn!(account_id, "timeout waiting for WhatsApp account shutdown");
-            }
-
-            let mut accounts = self.accounts.write().unwrap_or_else(|e| e.into_inner());
-            accounts.remove(account_id);
-        } else {
-            warn!(account_id, "WhatsApp account not found");
+        match self.connection(account_id) {
+            Some(connection) => {
+                info!(account_id, "stopping WhatsApp account");
+                connection.end(account_id).await;
+                self.forget(account_id);
+            },
+            None => warn!(account_id, "WhatsApp account not found"),
         }
-
         Ok(())
+    }
+
+    async fn remove_account(&mut self, account_id: &str) -> ChannelResult<Vec<RemovalWarning>> {
+        let config = self.running_config(account_id);
+        let mut warnings = Vec::new();
+        match self.connection(account_id) {
+            Some(connection) => {
+                info!(account_id, "removing WhatsApp account");
+                connection.link.start_removal();
+                warnings.extend(removal::sign_out(&connection).await);
+                connection.end(account_id).await;
+                self.forget(account_id);
+            },
+            None => warnings.extend(removal::not_signed_out(&self.data_dir, account_id)),
+        }
+        let others = self.store_folders();
+        warnings.extend(
+            removal::erase_store(&self.data_dir, account_id, config.as_ref(), &others).await,
+        );
+        Ok(warnings)
     }
 
     fn outbound(&self) -> Option<&dyn ChannelOutbound> {
