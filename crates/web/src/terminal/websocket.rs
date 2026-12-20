@@ -20,9 +20,10 @@ use super::{
         host_terminal_tmux_reset_window_size, host_terminal_tmux_select_window,
     },
     types::{
-        HOST_TERMINAL_DEFAULT_COLS, HOST_TERMINAL_DEFAULT_ROWS, HOST_TERMINAL_MAX_INPUT_BYTES,
-        HOST_TERMINAL_SESSION_NAME, HostTerminalOutputEvent, HostTerminalWsClientMessage,
-        HostTerminalWsControlAction, detect_host_root_user_for_terminal, host_terminal_user_name,
+        ContainerShell, ContainerTarget, HOST_TERMINAL_DEFAULT_COLS, HOST_TERMINAL_DEFAULT_ROWS,
+        HOST_TERMINAL_MAX_INPUT_BYTES, HOST_TERMINAL_SESSION_NAME, HostTerminalOutputEvent,
+        HostTerminalWsClientMessage, HostTerminalWsControlAction,
+        detect_host_root_user_for_terminal, host_terminal_user_name,
     },
 };
 
@@ -79,12 +80,28 @@ pub(crate) async fn handle_terminal_ws_connection(
     socket: WebSocket,
     remote_addr: SocketAddr,
     requested_window: Option<String>,
-    container_target: Option<String>,
+    container_target: Option<ContainerTarget>,
 ) {
     let conn_id = uuid::Uuid::new_v4().to_string();
     info!(conn_id = %conn_id, remote = %remote_addr, "terminal ws: new connection");
 
     let (mut ws_tx, mut ws_rx) = socket.split();
+
+    let container = match container_target {
+        Some(ContainerTarget { name, backend }) => {
+            match antre_tools::sandbox::running_container_cli(&name, backend).await {
+                Ok(cli) => Some(ContainerShell {
+                    cli: cli.to_string(),
+                    name,
+                }),
+                Err(err) => {
+                    let _ = terminal_ws_send_status(&mut ws_tx, &err, "error").await;
+                    return;
+                },
+            }
+        },
+        None => None,
+    };
 
     let is_root = detect_host_root_user_for_terminal();
     let prompt_symbol = if is_root.unwrap_or(false) {
@@ -157,7 +174,7 @@ pub(crate) async fn handle_terminal_ws_connection(
         current_rows,
         persistence_available,
         current_window_target.as_deref(),
-        container_target.as_deref(),
+        container.as_ref(),
     ) {
         Ok(runtime) => runtime,
         Err(err) => {
@@ -372,7 +389,7 @@ pub(crate) async fn handle_terminal_ws_connection(
                                             current_rows,
                                             persistence_available,
                                             current_window_target.as_deref(),
-                                            container_target.as_deref(),
+                                            container.as_ref(),
                                         ) {
                                             Ok(next_runtime) => {
                                                 runtime = next_runtime;

@@ -1041,6 +1041,28 @@ pub(crate) async fn remove_container_on(
     Ok(())
 }
 
+/// The program that runs commands in the running container `name`, of `backend`
+/// when given: the engine that has it, which the sandbox setting may not be.
+pub async fn running_container_cli(
+    name: &str,
+    backend: Option<ContainerBackend>,
+) -> Result<&'static str> {
+    running_container_cli_on(ENGINE_CLIS, name, backend).await
+}
+
+pub(crate) async fn running_container_cli_on<'a>(
+    engines: &[EngineCli<'a>],
+    name: &str,
+    backend: Option<ContainerBackend>,
+) -> Result<&'a str> {
+    containers_named(engines, name, backend)
+        .await?
+        .into_iter()
+        .find(|(_, container)| container.state == ContainerRunState::Running)
+        .map(|(engine, _)| engine.program)
+        .ok_or_else(|| Error::message(format!("no running container named {name}")))
+}
+
 /// The containers called `name`: a session that changed engine has one on each.
 async fn containers_named<'a>(
     engines: &[EngineCli<'a>],

@@ -15,6 +15,7 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { tipAttributes } from "../../components/ui/Tooltip";
 import { confirmAction } from "../../confirm";
+import { engineName } from "../../container-engine";
 import { formatBytes, formatDateTime, formatNumber } from "../../format";
 import { t } from "../../i18n";
 import {
@@ -56,12 +57,6 @@ import {
 } from "./state";
 
 const MEBIBYTE = 1024 * 1024;
-
-const ENGINE_NAMES: Record<string, string> = {
-	"apple-container": "Apple Container",
-	docker: "Docker",
-	podman: "Podman",
-};
 
 const KNOWN_STATES = ["running", "stopped", "exited"];
 
@@ -183,7 +178,7 @@ function ContainerRow({ container }: { container: ContainerInfo }): VNode {
 			}
 			meta={
 				<div className="flex flex-wrap gap-x-3 gap-y-1">
-					<span>{ENGINE_NAMES[container.backend] ?? container.backend}</span>
+					<span>{engineName(container.backend)}</span>
 					<span className="font-code" {...tipAttributes(container.image)}>
 						{truncateHash(container.image)}
 					</span>

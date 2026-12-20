@@ -545,8 +545,8 @@ function scheduleReconnect(): void {
 	}, RECONNECT_DELAY_MS);
 }
 
-function connectionText({ persistenceEnabled, user }: ReadyPayload, container: string): string {
-	if (container) return t("settings:terminal.metaContainer", { name: container });
+function connectionText({ persistenceEnabled, user }: ReadyPayload, container: view.ShellContainer | null): string {
+	if (container) return t("settings:terminal.metaContainer", { name: view.containerLabel(container) });
 	const who = { user: user || t("settings:terminal.unknownUser") };
 	return persistenceEnabled ? t("settings:terminal.metaPersistent", who) : t("settings:terminal.metaEphemeral", who);
 }
@@ -638,7 +638,10 @@ function connectTerminalSocket(): void {
 	const params: string[] = [];
 	const tw = pendingWindowId || view.activeWindowId.value;
 	if (view.persistent.value && tw) params.push(`window=${encodeURIComponent(tw)}`);
-	if (view.target.value) params.push(`container=${encodeURIComponent(view.target.value)}`);
+	if (view.target.value) {
+		const { name, backend } = view.target.value;
+		params.push(`container=${encodeURIComponent(name)}`, `backend=${encodeURIComponent(backend)}`);
+	}
 	if (params.length > 0) wsUrl += `?${params.join("&")}`;
 	socket = new WebSocket(wsUrl);
 	statusBeforeShell = view.status.value;
@@ -680,7 +683,7 @@ function runInstall(): void {
 	xterm?.focus();
 }
 
-function changeTarget(container: string): void {
+function changeTarget(container: view.ShellContainer | null): void {
 	view.target.value = container;
 	// Nothing of the former shell can be used until the next one is ready.
 	view.available.value = false;
@@ -693,8 +696,8 @@ function changeTarget(container: string): void {
 async function listContainers(): Promise<void> {
 	try {
 		const response = await fetch("/api/sandbox/containers");
-		const { containers = [] }: { containers?: { name: string; state: string }[] } = await response.json();
-		view.containers.value = containers.filter(({ state }) => state === "running").map(({ name }) => name);
+		const { containers = [] }: { containers?: (view.ShellContainer & { state: string })[] } = await response.json();
+		view.containers.value = containers.filter(({ state }) => state === "running");
 	} catch {
 		/* The host is always there. */
 	}

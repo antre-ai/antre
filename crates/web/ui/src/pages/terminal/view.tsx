@@ -15,6 +15,7 @@ import { Page } from "../../components/ui/Page";
 import { Select } from "../../components/ui/Select";
 import { TabBar } from "../../components/ui/Tabs";
 import { tipAttributes } from "../../components/ui/Tooltip";
+import { engineName } from "../../container-engine";
 import { t } from "../../i18n";
 
 export interface WindowInfo {
@@ -22,6 +23,12 @@ export interface WindowInfo {
 	index: number;
 	name: string;
 	active: boolean;
+}
+
+export interface ShellContainer {
+	name: string;
+	/** Its engine. */
+	backend: string;
 }
 
 export type StatusLevel = "ok" | "error" | "neutral";
@@ -61,9 +68,9 @@ export const tmuxMissing = signal(false);
 /** The command that installs tmux on this system, when there is one. */
 export const installCommand = signal("");
 /** Running containers a shell can be opened in. */
-export const containers = signal<string[]>([]);
-/** The container of the shell; empty for the host. */
-export const target = signal("");
+export const containers = signal<ShellContainer[]>([]);
+/** The container of the shell; null for the host. */
+export const target = signal<ShellContainer | null>(null);
 
 export function resetView(): void {
 	connection.value = { say: SAYS_NOTHING, level: "neutral" };
@@ -77,12 +84,23 @@ export function resetView(): void {
 	tmuxMissing.value = false;
 	installCommand.value = "";
 	containers.value = [];
-	target.value = "";
+	target.value = null;
+}
+
+/** What tells a container from those of the other engines. */
+function containerKey({ name, backend }: ShellContainer): string {
+	return `${backend}/${name}`;
+}
+
+/** With its engine only when it needs it: a session that changed engine has a container of the same name on each. */
+export function containerLabel({ name, backend }: ShellContainer): string {
+	const isAlone = containers.value.filter((other) => other.name === name).length < 2;
+	return isAlone ? name : `${name} (${engineName(backend)})`;
 }
 
 export interface TerminalActions {
 	sendControl: (action: "ctrl_c" | "clear" | "restart") => void;
-	changeTarget: (container: string) => void;
+	changeTarget: (container: ShellContainer | null) => void;
 	openWindow: (id: string) => void;
 	createWindow: () => void;
 	runInstall: () => void;
@@ -168,6 +186,12 @@ function ShellBar({ actions }: { actions: TerminalActions }): VNode {
 	const bar = useRef<HTMLDivElement>(null);
 	const isNarrow = useNarrow(bar, ROOM_FOR_NEW_TAB);
 	const host = { value: "", label: t("settings:terminal.host") };
+	const options = containers.value.map((container) => ({
+		value: containerKey(container),
+		label: containerLabel(container),
+	}));
+	const changeTarget = (key: string): void =>
+		actions.changeTarget(containers.value.find((container) => containerKey(container) === key) ?? null);
 	return (
 		<div ref={bar} className="flex flex-wrap items-center gap-2">
 			<div className="flex min-w-0 items-center gap-2 max-md:basis-full">
@@ -177,9 +201,9 @@ function ShellBar({ actions }: { actions: TerminalActions }): VNode {
 				<div className="w-56 max-md:min-w-0 max-md:flex-1">
 					<Select
 						id={TARGET_ID}
-						value={target.value}
-						onChange={actions.changeTarget}
-						options={[host, ...containers.value.map((name) => ({ value: name, label: name }))]}
+						value={target.value ? containerKey(target.value) : host.value}
+						onChange={changeTarget}
+						options={[host, ...options]}
 					/>
 				</div>
 			</div>

@@ -1,5 +1,7 @@
 use std::{io::Write, path::PathBuf};
 
+use antre_tools::sandbox::ContainerBackend;
+
 // ── Constants ────────────────────────────────────────────────────────────────
 
 pub(crate) const HOST_TERMINAL_SESSION_NAME: &str = "antre-host-terminal";
@@ -22,6 +24,31 @@ pub struct HostTerminalWsQuery {
     pub(crate) window: Option<String>,
     /// Optional container name to exec into instead of host shell.
     pub(crate) container: Option<String>,
+    /// The engine of `container`: two engines can have one of the same name.
+    pub(crate) backend: Option<ContainerBackend>,
+}
+
+/// The container that a shell is opened in, as the client asks for it.
+#[derive(Debug, Clone)]
+pub(crate) struct ContainerTarget {
+    pub(crate) name: String,
+    pub(crate) backend: Option<ContainerBackend>,
+}
+
+/// A container, with the program of the engine that runs it.
+#[derive(Debug, Clone)]
+pub(crate) struct ContainerShell {
+    pub(crate) cli: String,
+    pub(crate) name: String,
+}
+
+impl HostTerminalWsQuery {
+    pub(crate) fn container_target(&self) -> Option<ContainerTarget> {
+        Some(ContainerTarget {
+            name: self.container.clone()?,
+            backend: self.backend,
+        })
+    }
 }
 
 #[derive(Debug, Clone, serde::Serialize)]

@@ -264,3 +264,35 @@ async fn reports_an_engine_that_may_still_have_the_container() {
     let error = Machine::new(&[]).stop(SANDBOX, None).await.unwrap_err();
     assert!(error.to_string().contains("no container CLI available"));
 }
+
+#[tokio::test]
+async fn a_shell_opens_on_the_engine_that_runs_the_container() {
+    let apple = FakeEngine::apple(&["antre-main-sandbox-apple"]);
+    let docker = FakeEngine::new(&[("a1", SANDBOX, "exited"), ("a2", BROWSER, "running")]);
+    let podman = FakeEngine::new(&[("b1", SANDBOX, "running"), ("b2", BROWSER, "running")]);
+    let machine = Machine::new(&[
+        (&apple, ContainerBackend::AppleContainer),
+        (&docker, ContainerBackend::Docker),
+        (&podman, ContainerBackend::Podman),
+    ]);
+    let engines = machine.engines();
+    let cli = async |name: &str, backend| {
+        running_container_cli_on(&engines, name, backend)
+            .await
+            .map(String::from)
+            .map_err(|error| error.to_string())
+    };
+    let none = |name: &str| Err(format!("no running container named {name}"));
+
+    assert_eq!(cli("antre-main-sandbox-apple", None).await, Ok(apple.cli()));
+    assert_eq!(cli(SANDBOX, None).await, Ok(podman.cli()));
+    assert_eq!(
+        cli(BROWSER, Some(ContainerBackend::Podman)).await,
+        Ok(podman.cli())
+    );
+    assert_eq!(
+        cli(SANDBOX, Some(ContainerBackend::Docker)).await,
+        none(SANDBOX)
+    );
+    assert_eq!(cli("--privileged", None).await, none("--privileged"));
+}

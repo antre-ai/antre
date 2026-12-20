@@ -3,8 +3,8 @@ use std::io::{Read, Write};
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 
 use super::types::{
-    HOST_TERMINAL_SESSION_NAME, HostTerminalOutputEvent, HostTerminalPtyRuntime, TerminalResult,
-    host_terminal_working_dir,
+    ContainerShell, HOST_TERMINAL_SESSION_NAME, HostTerminalOutputEvent, HostTerminalPtyRuntime,
+    TerminalResult, host_terminal_working_dir,
 };
 
 use super::tmux::{
@@ -15,26 +15,9 @@ use super::tmux::{
 
 // ── Command builder ──────────────────────────────────────────────────────────
 
-/// Build a command that opens a shell in the specified container via docker/podman exec.
-fn container_terminal_command_builder(container_name: &str) -> CommandBuilder {
-    let config = antre_config::discover_and_load();
-    let cli: &str = match config.tools.exec.sandbox.backend.as_str() {
-        "apple-container" => "container",
-        "docker" => "docker",
-        "podman" => "podman",
-        _ => {
-            // Auto-detect: prefer `container` on macOS, then docker, then podman.
-            if cfg!(target_os = "macos") && antre_tools::sandbox::is_cli_available("container") {
-                "container"
-            } else if antre_tools::sandbox::is_cli_available("docker") {
-                "docker"
-            } else {
-                "podman"
-            }
-        },
-    };
-    let mut cmd = CommandBuilder::new(cli);
-    cmd.args(["exec", "-it", container_name, "bash"]);
+fn container_terminal_command_builder(container: &ContainerShell) -> CommandBuilder {
+    let mut cmd = CommandBuilder::new(&container.cli);
+    cmd.args(["exec", "-it", &container.name, "bash"]);
     cmd
 }
 
@@ -83,10 +66,10 @@ pub(crate) fn spawn_host_terminal_runtime(
     rows: u16,
     use_tmux_persistence: bool,
     tmux_window_target: Option<&str>,
-    container_target: Option<&str>,
+    container: Option<&ContainerShell>,
 ) -> TerminalResult<HostTerminalPtyRuntime> {
     // If targeting a container, skip tmux and spawn docker/container exec directly.
-    let effective_tmux = use_tmux_persistence && container_target.is_none();
+    let effective_tmux = use_tmux_persistence && container.is_none();
 
     if effective_tmux {
         host_terminal_ensure_tmux_session()?;
@@ -106,7 +89,7 @@ pub(crate) fn spawn_host_terminal_runtime(
         .map_err(|err| format!("failed to allocate host PTY: {err}"))?;
 
     let portable_pty::PtyPair { master, slave } = pair;
-    let cmd = if let Some(container) = container_target {
+    let cmd = if let Some(container) = container {
         container_terminal_command_builder(container)
     } else {
         host_terminal_command_builder(effective_tmux)
@@ -209,4 +192,41 @@ pub(crate) fn host_terminal_resize(
 
 pub(crate) fn host_terminal_stop_runtime(runtime: &mut HostTerminalPtyRuntime) {
     let _ = runtime.child.kill();
+}
+
+#[cfg(all(test, unix))]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use std::{os::unix::fs::PermissionsExt as _, time::Duration};
+
+    use super::*;
+
+    #[tokio::test]
+    async fn a_container_shell_runs_on_the_engine_of_the_container() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = dir.path().join("podman");
+        std::fs::write(&cli, "#!/bin/sh\necho \"asked: $*\"\n").unwrap();
+        std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let container = ContainerShell {
+            cli: cli.display().to_string(),
+            name: "antre-main-sandbox-1".to_string(),
+        };
+
+        let mut runtime =
+            spawn_host_terminal_runtime(80, 24, true, None, Some(&container)).unwrap();
+        let mut output = String::new();
+        while let Some(HostTerminalOutputEvent::Output(data)) =
+            tokio::time::timeout(Duration::from_secs(10), runtime.output_rx.recv())
+                .await
+                .unwrap()
+        {
+            output.push_str(&String::from_utf8_lossy(&data));
+        }
+
+        assert_eq!(
+            output.trim(),
+            "asked: exec -it antre-main-sandbox-1 bash",
+            "{output}"
+        );
+    }
 }

@@ -664,6 +664,9 @@ included: their open pages close, and a new browser starts at the next navigatio
 Antre also deletes by itself what its previous run left on these engines: the
 sandboxes when it starts, the browsers the first time it needs one.
 
+**Settings › Terminal** can open a shell in those that run, on the engine that has the
+container, whichever one the sandboxes are set to use.
+
 The menu of the containers also has one action that depends on the engine
 (`POST /api/sandbox/daemon/restart`):
 

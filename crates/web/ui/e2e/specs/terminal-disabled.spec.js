@@ -9,8 +9,13 @@ const PERSISTENT = {
 	user: "ada",
 };
 
+const CONTAINERS = [
+	{ name: "antre-sandbox-main", state: "running", backend: "docker" },
+	{ name: "antre-sandbox-old", state: "stopped", backend: "docker" },
+];
+
 /** A shell without a machine behind it: the page talks to the returned socket, and nothing runs. */
-async function mockShell(page, ready, windows = []) {
+async function mockShell(page, ready, windows = [], containers = CONTAINERS) {
 	const shell = { sent: [], addresses: [], socket: null, refuses: false, listAnswer: null };
 	const list = { available: ready.persistenceEnabled, windows, activeWindowId: windows[0]?.id };
 	await page.route("**/api/terminal/windows", async (route) => {
@@ -23,16 +28,7 @@ async function mockShell(page, ready, windows = []) {
 		}
 		await route.fulfill({ json: list });
 	});
-	await page.route("**/api/sandbox/containers", (route) =>
-		route.fulfill({
-			json: {
-				containers: [
-					{ name: "antre-sandbox-main", state: "running", backend: "docker" },
-					{ name: "antre-sandbox-old", state: "stopped", backend: "docker" },
-				],
-			},
-		}),
-	);
+	await page.route("**/api/sandbox/containers", (route) => route.fulfill({ json: { containers } }));
 	await page.routeWebSocket(/\/api\/terminal\/ws/, (socket) => {
 		shell.addresses.push(socket.url());
 		shell.socket = socket;
@@ -145,7 +141,7 @@ test.describe("Terminal controls", () => {
 		await expect(page.getByText("Shell of ada, kept when you leave this page (tmux)", { exact: true })).toBeVisible();
 		await expect(page.getByRole("tab", { name: "0: zsh", exact: true })).toBeVisible();
 		await target.selectOption("antre-sandbox-main");
-		await expect.poll(() => shell.addresses.at(-1)).toContain("container=antre-sandbox-main");
+		await expect.poll(() => shell.addresses.at(-1)).toContain("container=antre-sandbox-main&backend=docker");
 
 		// The tmux windows are those of the host: they would do nothing here.
 		await expect(
@@ -161,6 +157,40 @@ test.describe("Terminal controls", () => {
 		await expect(target).toHaveValue("");
 		await expect.poll(() => shell.addresses.length).toBeGreaterThan(2);
 		expect(shell.addresses.at(-1)).not.toContain("container=");
+		expect(errors).toHaveLength(0);
+	});
+
+	test("a session that changed engine has a container on each, told apart by its engine", async ({ page }) => {
+		const errors = watchPageErrors(page);
+		const shell = await mockShell(
+			page,
+			PERSISTENT,
+			[],
+			[
+				{ name: "antre-sandbox-main", state: "running", backend: "docker" },
+				{ name: "antre-sandbox-main", state: "running", backend: "podman" },
+				{ name: "antre-sandbox-other", state: "running", backend: "podman" },
+			],
+		);
+		await navigateAndWait(page, "/settings/terminal");
+
+		const target = page.getByRole("combobox", { name: "Runs on", exact: true });
+		await expect(target.getByRole("option")).toHaveText([
+			"This machine",
+			"antre-sandbox-main (Docker)",
+			"antre-sandbox-main (Podman)",
+			"antre-sandbox-other",
+		]);
+		await target.selectOption("antre-sandbox-main (Podman)");
+		await expect.poll(() => shell.addresses.at(-1)).toContain("container=antre-sandbox-main&backend=podman");
+		await expect(
+			page.getByText("Shell in the container antre-sandbox-main (Podman), which ends when you leave this page", {
+				exact: true,
+			}),
+		).toBeVisible();
+
+		await target.selectOption("This machine");
+		await expect.poll(() => shell.addresses.at(-1)).not.toContain("container=");
 		expect(errors).toHaveLength(0);
 	});
 

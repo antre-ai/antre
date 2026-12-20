@@ -54,7 +54,7 @@ pub use {
         clean_all_containers, clean_sandbox_images, container_cli, container_disk_usage,
         is_cli_available, list_antre_images, list_running_containers_for_prefixes,
         list_sandbox_images, remove_container, remove_sandbox_image, restart_container_daemon,
-        sandbox_image_tag, stop_container,
+        running_container_cli, sandbox_image_tag, stop_container,
     },
     daytona::{DaytonaSandbox, DaytonaSandboxConfig},
     docker::DockerSandbox,
