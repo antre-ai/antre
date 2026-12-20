@@ -28,7 +28,7 @@ export function ModStatusStrip(): VNode | null {
 		.sort((left, right) => right.item.priority - left.item.priority || left.item.id.localeCompare(right.item.id));
 	if (items.length === 0) return null;
 	return (
-		<div className="mod-status-strip flex items-center gap-1.5">
+		<div className="mod-status-strip">
 			{items.map(({ mod, item }) =>
 				item.dynamic ? (
 					<Chip key={`${mod.id}/${item.id}`} className="mod-status-item" title={mod.name} data-mod-id={mod.id}>

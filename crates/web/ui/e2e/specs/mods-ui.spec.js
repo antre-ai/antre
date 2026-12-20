@@ -301,6 +301,39 @@ test.describe("App-drawn mod UI", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("status items stay on one line, and scroll where the header has no room for them", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const item = (id, text, priority) => ({
+			id,
+			text,
+			tooltip: null,
+			command: text ? "go" : null,
+			dynamic: !text,
+			priority,
+		});
+		const status = [item("reviews", "Reviews", 3), item("live", "", 2), item("deploys", "Deploys", 1)];
+		const commands = [{ id: "go", title: "Go", keywords: [] }];
+		const badge = { type: "badge", text: "3", tone: "danger" };
+		await mockRpcs(page, {
+			"mods.ui": { mods: [{ id: DEMO, name: "Kit", panels: [], status, commands, hasSettings: false }] },
+			"mods.render": { view: { type: "stack", children: [{ type: "text", text: "live" }, badge] } },
+		});
+		await openChat(page);
+		const strip = page.locator("#modStatusMount");
+		const heightOf = async (name) => (await strip.locator(".mod-status-item", { hasText: name }).boundingBox()).height;
+		for (const width of [1280, 390]) {
+			await page.setViewportSize({ width, height: 844 });
+			await expect(strip.getByText("live", { exact: true })).toBeAttached();
+			expect(await heightOf("live")).toBe(await heightOf("Reviews"));
+		}
+		const last = strip.getByRole("button", { name: "Deploys", exact: true });
+		await expect(last).not.toBeInViewport({ ratio: 1 });
+		await strip.hover();
+		await page.mouse.wheel(400, 0);
+		await expect(last).toBeInViewport({ ratio: 1 });
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("events and renders for undeclared surfaces are refused", async ({ page }) => {
 		const { payload: demo } = await expectRpcOk(page, "mods.install", { path: DEMO_DIR });
 		await expectRpcOk(page, "mods.grant", { id: DEMO, consentHash: demo.consent.consent_hash, enable: true });

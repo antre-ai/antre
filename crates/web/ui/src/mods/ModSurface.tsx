@@ -89,7 +89,7 @@ export function ModSurface({ modId, modName, surface, inline }: ModSurfaceProps)
 			data-mod-id={modId}
 			data-surface={surface}
 		>
-			<ModView modName={modName} view={view} busy={busy} onEvent={onEvent} onCommand={onCommand} />
+			<ModView modName={modName} view={view} busy={busy} inline={inline} onEvent={onEvent} onCommand={onCommand} />
 		</div>
 	);
 }

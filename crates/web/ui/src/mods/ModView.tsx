@@ -42,6 +42,8 @@ interface ModViewProps extends ViewActions {
 	modName: string;
 	view: ViewNode;
 	busy: boolean;
+	/** In a line of the interface, such as the header of the chat: one line, never wrapped. */
+	inline?: boolean;
 }
 
 const BADGE_TONES: Record<Tone, BadgeTone> = {
@@ -67,7 +69,7 @@ const EMPHASIS_COLORS: Record<Emphasis, string> = {
 
 function textClass(tone: Tone = "neutral", emphasis: Emphasis = "normal"): string {
 	const color = tone === "neutral" ? EMPHASIS_COLORS[emphasis] : TEXT_TONES[tone];
-	return classNames("whitespace-pre-wrap break-words text-small", color, emphasis === "strong" && "font-medium");
+	return classNames("text-small", color, emphasis === "strong" && "font-medium");
 }
 
 const BUTTON_VARIANTS: Record<Tone, ButtonVariant> = {
@@ -95,6 +97,7 @@ type FormValues = Record<string, unknown>;
 
 interface Ctx extends ViewActions {
 	busy: boolean;
+	inline: boolean;
 	modName: string;
 	/** Inside a form: field values are collected instead of sent on change. */
 	form: FormValues | null;
@@ -200,9 +203,9 @@ function hasLabelAbove(node: ViewNode): boolean {
 
 /** Beside a field, whose label is above its box, the rest is in the line of the box. */
 function Row({ nodes, ctx }: { nodes: ViewNode[]; ctx: Ctx }): VNode {
-	if (!nodes.some(hasLabelAbove))
+	if (ctx.inline || !nodes.some(hasLabelAbove))
 		return (
-			<div className="flex flex-row flex-wrap items-center gap-2 min-w-0">
+			<div className={classNames("flex flex-row items-center gap-2 min-w-0", !ctx.inline && "flex-wrap")}>
 				<Children nodes={nodes} ctx={ctx} />
 			</div>
 		);
@@ -226,7 +229,9 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 	if (!isNode(node)) return <Unsupported original="?" modName={ctx.modName} />;
 	switch (node.type) {
 		case "stack":
-			return (
+			return ctx.inline ? (
+				<Row nodes={node.children} ctx={ctx} />
+			) : (
 				<div className="flex flex-col gap-2 min-w-0">
 					<Children nodes={node.children} ctx={ctx} />
 				</div>
@@ -247,7 +252,16 @@ function Node({ node, ctx }: { node: ViewNode; ctx: Ctx }): VNode | null {
 		case "divider":
 			return <hr className="border-line" />;
 		case "text":
-			return <p className={textClass(node.tone, node.emphasis)}>{node.text}</p>;
+			return (
+				<p
+					className={classNames(
+						textClass(node.tone, node.emphasis),
+						ctx.inline ? "truncate" : "whitespace-pre-wrap break-words",
+					)}
+				>
+					{node.text}
+				</p>
+			);
 		case "markdown":
 			return (
 				<Prose size="sm">
@@ -346,8 +360,8 @@ function Unsupported({ original, modName }: { original: string; modName: string 
 	);
 }
 
-export function ModView({ modName, view, busy, onEvent, onCommand }: ModViewProps): VNode {
-	const ctx: Ctx = { busy, modName, onEvent, onCommand, form: null, setField: () => undefined };
+export function ModView({ modName, view, busy, inline = false, onEvent, onCommand }: ModViewProps): VNode {
+	const ctx: Ctx = { busy, inline, modName, onEvent, onCommand, form: null, setField: () => undefined };
 	return (
 		<div className="mod-view flex flex-col gap-2 min-w-0" aria-busy={busy}>
 			<Node node={view} ctx={ctx} />

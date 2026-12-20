@@ -29,7 +29,10 @@
   .chat-toolbar .chat-toolbar__agent { --room: 120px; }
   .chat-toolbar .chat-toolbar__title { --room: 200px; }
   .chat-toolbar > #gitStatusMount { --room: 220px; }
-  .chat-toolbar > #modStatusMount { overflow: hidden; }
+  /* As high as the header, so that it cuts neither a ring nor the reach of a finger. */
+  .chat-toolbar > #modStatusMount { align-self: stretch; align-items: stretch; }
+  .mod-status-strip { display: flex; align-items: center; gap: 6px; min-width: 0; margin-left: -4px; padding-inline: 4px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .mod-status-strip > * { flex: none; max-width: 220px; }
   .chat-toolbar .chat-toolbar__slash { margin-inline: calc(-1 * var(--space-1)); color: var(--ink-faint); }
   .chat-toolbar > :empty { display: none; }
   .chat-toolbar > .chat-toolbar__space { flex: 1; display: block; }
