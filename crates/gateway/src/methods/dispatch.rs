@@ -392,6 +392,7 @@ const WRITE_METHODS: &[&str] = &[
     "webhooks.create",
     "webhooks.update",
     "webhooks.delete",
+    "webhooks.test",
     // Writes a score against a trace: a mutation, not a read.
     "feedback.submit",
     "canvas.create",

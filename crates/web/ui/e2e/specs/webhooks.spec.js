@@ -1,8 +1,10 @@
 const { expect, test } = require("../base-test");
 const {
 	expectNoPageHorizontalOverflow,
+	expectRpcOk,
 	navigateAndWait,
 	rowButton,
+	sendRpcFromPage,
 	waitForWsConnected,
 	watchPageErrors,
 } = require("../helpers");
@@ -168,6 +170,45 @@ test.describe("Webhooks page", () => {
 			"github_hmac_sha256",
 		);
 		await expect(form.getByRole("button", { name: "Créer le webhook", exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a signed webhook gets its test from the server, with no command to copy", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		let refused = false;
+		const rpc = await open(page, {
+			"webhooks.list": [webhook(9, "Reviews", { authMode: "github_hmac_sha256" })],
+			"webhooks.test": () => (refused ? { __error: "the webhook is off" } : { deliveryId: 1 }),
+		});
+		await page.getByRole("button", { name: "Actions for Reviews", exact: true }).click();
+		const menu = page.getByRole("menu");
+		await expect(menu.getByRole("menuitem", { name: "Send a test", exact: true })).toBeVisible();
+		await expect(menu.getByRole("menuitem", { name: "Copy the test command", exact: true })).toHaveCount(0);
+		await menu.getByRole("menuitem", { name: "Send a test", exact: true }).click();
+		await expect(page.getByText(/^Test sent to Reviews/)).toBeVisible();
+		expect(rpc.params("webhooks.test")).toEqual([{ id: 9 }]);
+
+		refused = true;
+		await chooseRowAction(page, "Reviews", "Send a test");
+		await expect(page.getByTestId("toast").filter({ hasText: "the webhook is off" })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the server refuses a webhook without its secret, and delivers a signed test", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/settings/webhooks");
+		await waitForWsConnected(page);
+		const signed = { name: "E2E signed", authMode: "github_hmac_sha256", deliverOnly: false };
+		const refusal = await sendRpcFromPage(page, "webhooks.create", signed);
+		expect(refusal.ok).toBe(false);
+		expect(refusal.error.serverMessage).toContain("secret");
+
+		const made = await expectRpcOk(page, "webhooks.create", { ...signed, authConfig: { secret: "e2e-secret" } });
+		const { id } = made.payload;
+		const sent = await expectRpcOk(page, "webhooks.test", { id });
+		const listed = await expectRpcOk(page, "webhooks.deliveries", { webhookId: id });
+		expect(listed.payload.map((delivery) => delivery.id)).toContain(sent.payload.deliveryId);
+		await expectRpcOk(page, "webhooks.delete", { id });
 		expect(pageErrors).toEqual([]);
 	});
 

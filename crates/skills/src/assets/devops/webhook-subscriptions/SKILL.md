@@ -34,16 +34,27 @@ Webhooks are managed via RPC or the web UI. The RPC namespace is `webhooks.*`.
 {
   "name": "github-issues",
   "description": "Triage new GitHub issues",
-  "source_profile": "github",
-  "auth_mode": "github_hmac_sha256",
-  "auth_config": { "secret": "your-github-webhook-secret" },
-  "event_filter": { "allow": ["issues.opened", "issues.reopened"] },
-  "session_mode": "per_entity",
-  "system_prompt_suffix": "Triage this issue: assign a priority label and suggest next steps."
+  "sourceProfile": "github",
+  "authMode": "github_hmac_sha256",
+  "authConfig": { "secret": "your-github-webhook-secret" },
+  "eventFilter": { "allow": ["issues.opened", "issues.reopened"] },
+  "sessionMode": "per_entity",
+  "systemPromptSuffix": "Triage this issue: assign a priority label and suggest next steps."
 }
 ```
 
 Returns the webhook with its `public_id` (the URL slug) and all configuration.
+
+Every `authMode` but `none` needs its secret in `authConfig`: the webhook is refused without it.
+
+### Send a test
+
+```json
+// RPC: webhooks.test
+{ "id": 123 }
+```
+
+Posts a test event signed with the webhook's own secret. It is a real delivery: it runs the agent or posts in the channel.
 
 ### List webhooks
 
@@ -66,7 +77,7 @@ Returns the webhook with its `public_id` (the URL slug) and all configuration.
   "id": 123,
   "patch": {
     "enabled": false,
-    "event_filter": { "allow": ["issues.opened"], "deny": ["issues.closed"] }
+    "eventFilter": { "allow": ["issues.opened"], "deny": ["issues.closed"] }
   }
 }
 ```
@@ -93,7 +104,7 @@ Returns the webhook with its `public_id` (the URL slug) and all configuration.
 
 ## Source Profiles
 
-Each webhook has a `source_profile` that determines how events are parsed and authenticated. Use the profile that matches the sending service for best results.
+Each webhook has a `sourceProfile` that determines how events are parsed and authenticated. Use the profile that matches the sending service for best results.
 
 | Profile | Auth Mode | Event Parsing | Dedup Header |
 |---------|-----------|---------------|-------------|
@@ -135,7 +146,7 @@ Control how webhook deliveries are grouped into agent sessions:
 |------|----------|----------|
 | `per_delivery` | Fresh session for each POST | Independent events (alerts, deploys) |
 | `per_entity` | Same session for same entity | Related events (all activity on PR #123) |
-| `named_session` | Fixed session from `named_session_key` | All events share one conversation |
+| `named_session` | Fixed session from `namedSessionKey` | All events share one conversation |
 
 `per_entity` is powerful for GitHub: all events for the same PR or issue land in the same session, so the agent has full context of the conversation.
 
@@ -145,7 +156,7 @@ Filter which event types trigger agent runs:
 
 ```json
 {
-  "event_filter": {
+  "eventFilter": {
     "allow": ["issues.opened", "pull_request.opened"],
     "deny": ["issues.closed"]
   }
@@ -162,7 +173,7 @@ Restrict which tools the agent may use for webhook-triggered runs:
 
 ```json
 {
-  "tool_policy": {
+  "toolPolicy": {
     "allow": ["exec", "web_fetch"],
     "deny": ["delete_file"]
   }
@@ -175,7 +186,7 @@ Restrict which IPs can send webhooks:
 
 ```json
 {
-  "allowed_cidrs": ["192.30.252.0/22", "185.199.108.0/22"]
+  "allowedCidrs": ["192.30.252.0/22", "185.199.108.0/22"]
 }
 ```
 
@@ -188,19 +199,19 @@ For GitHub, use their published webhook IP ranges. CIDR check runs before auth v
 ```json
 {
   "name": "github-issues",
-  "source_profile": "github",
-  "auth_mode": "github_hmac_sha256",
-  "auth_config": { "secret": "whsec_..." },
-  "event_filter": { "allow": ["issues.opened"] },
-  "session_mode": "per_entity",
-  "system_prompt_suffix": "Triage this issue: assign priority, suggest labels, draft a response."
+  "sourceProfile": "github",
+  "authMode": "github_hmac_sha256",
+  "authConfig": { "secret": "whsec_..." },
+  "eventFilter": { "allow": ["issues.opened"] },
+  "sessionMode": "per_entity",
+  "systemPromptSuffix": "Triage this issue: assign priority, suggest labels, draft a response."
 }
 ```
 
 Then in GitHub repo → Settings → Webhooks → Add webhook:
 - **Payload URL:** `https://<antre-host>/api/webhooks/ingest/<public_id>`
 - **Content type:** `application/json`
-- **Secret:** same as `auth_config.secret`
+- **Secret:** same as `authConfig.secret`
 - **Events:** Select "Issues"
 
 ### GitHub: PR review assistant
@@ -208,12 +219,12 @@ Then in GitHub repo → Settings → Webhooks → Add webhook:
 ```json
 {
   "name": "github-prs",
-  "source_profile": "github",
-  "auth_mode": "github_hmac_sha256",
-  "auth_config": { "secret": "whsec_..." },
-  "event_filter": { "allow": ["pull_request.opened", "pull_request.synchronize"] },
-  "session_mode": "per_entity",
-  "system_prompt_suffix": "Review this PR for code quality, potential bugs, and style issues."
+  "sourceProfile": "github",
+  "authMode": "github_hmac_sha256",
+  "authConfig": { "secret": "whsec_..." },
+  "eventFilter": { "allow": ["pull_request.opened", "pull_request.synchronize"] },
+  "sessionMode": "per_entity",
+  "systemPromptSuffix": "Review this PR for code quality, potential bugs, and style issues."
 }
 ```
 
@@ -222,14 +233,14 @@ Then in GitHub repo → Settings → Webhooks → Add webhook:
 ```json
 {
   "name": "stripe-payments",
-  "source_profile": "stripe",
-  "auth_mode": "stripe_webhook_signature",
-  "auth_config": { "secret": "whsec_..." },
-  "event_filter": {
+  "sourceProfile": "stripe",
+  "authMode": "stripe_webhook_signature",
+  "authConfig": { "secret": "whsec_..." },
+  "eventFilter": {
     "allow": ["payment_intent.succeeded", "payment_intent.payment_failed", "charge.dispute.created"]
   },
-  "session_mode": "per_delivery",
-  "system_prompt_suffix": "Summarize this payment event and flag anything unusual."
+  "sessionMode": "per_delivery",
+  "systemPromptSuffix": "Summarize this payment event and flag anything unusual."
 }
 ```
 
@@ -238,11 +249,11 @@ Then in GitHub repo → Settings → Webhooks → Add webhook:
 ```json
 {
   "name": "alerts",
-  "source_profile": "generic",
-  "auth_mode": "bearer",
-  "auth_config": { "token": "my-alert-token" },
-  "session_mode": "per_delivery",
-  "system_prompt_suffix": "Investigate this alert and suggest remediation steps."
+  "sourceProfile": "generic",
+  "authMode": "bearer",
+  "authConfig": { "token": "my-alert-token" },
+  "sessionMode": "per_delivery",
+  "systemPromptSuffix": "Investigate this alert and suggest remediation steps."
 }
 ```
 
@@ -251,21 +262,21 @@ Then in GitHub repo → Settings → Webhooks → Add webhook:
 ```json
 {
   "name": "gitlab-ci",
-  "source_profile": "gitlab",
-  "auth_mode": "gitlab_token",
-  "auth_config": { "token": "my-gitlab-token" },
-  "event_filter": { "allow": ["pipeline"] },
-  "session_mode": "per_delivery",
-  "system_prompt_suffix": "Summarize this CI pipeline result."
+  "sourceProfile": "gitlab",
+  "authMode": "gitlab_token",
+  "authConfig": { "token": "my-gitlab-token" },
+  "eventFilter": { "allow": ["pipeline"] },
+  "sessionMode": "per_delivery",
+  "systemPromptSuffix": "Summarize this CI pipeline result."
 }
 ```
 
 ## Deliver-Only Mode (Zero LLM Tokens)
 
-Set `deliver_only: true` to skip the agent and forward a rendered template directly
+Set `deliverOnly: true` to skip the agent and forward a rendered template directly
 to a channel. This is a webhook proxy — zero LLM cost, sub-second delivery.
 
-Use `prompt_template` with `{dot.notation}` variables and `deliver_to` for the target channel.
+Use `promptTemplate` with `{dot.notation}` variables and `deliverTo` for the target channel.
 
 ### Template syntax
 
@@ -279,13 +290,13 @@ Use `prompt_template` with `{dot.notation}` variables and `deliver_to` for the t
 ```json
 {
   "name": "github-issues-notify",
-  "source_profile": "github",
-  "auth_mode": "github_hmac_sha256",
-  "auth_config": { "secret": "whsec_..." },
-  "event_filter": { "allow": ["issues.opened", "issues.closed"] },
-  "deliver_only": true,
-  "prompt_template": "#{issue.number} {issue.title} ({action} by {sender.login})",
-  "deliver_to": "telegram"
+  "sourceProfile": "github",
+  "authMode": "github_hmac_sha256",
+  "authConfig": { "secret": "whsec_..." },
+  "eventFilter": { "allow": ["issues.opened", "issues.closed"] },
+  "deliverOnly": true,
+  "promptTemplate": "#{issue.number} {issue.title} ({action} by {sender.login})",
+  "deliverTo": "telegram"
 }
 ```
 
@@ -294,13 +305,13 @@ Use `prompt_template` with `{dot.notation}` variables and `deliver_to` for the t
 ```json
 {
   "name": "stripe-notify",
-  "source_profile": "stripe",
-  "auth_mode": "stripe_webhook_signature",
-  "auth_config": { "secret": "whsec_..." },
-  "event_filter": { "allow": ["payment_intent.succeeded"] },
-  "deliver_only": true,
-  "prompt_template": "Payment: {data.object.amount} {data.object.currency} — {data.object.status}",
-  "deliver_to": "discord"
+  "sourceProfile": "stripe",
+  "authMode": "stripe_webhook_signature",
+  "authConfig": { "secret": "whsec_..." },
+  "eventFilter": { "allow": ["payment_intent.succeeded"] },
+  "deliverOnly": true,
+  "promptTemplate": "Payment: {data.object.amount} {data.object.currency} — {data.object.status}",
+  "deliverTo": "discord"
 }
 ```
 
@@ -324,7 +335,7 @@ requests_per_minute = 300
 burst = 30
 ```
 
-Per-webhook rate limits are set via `rate_limit_per_minute` (default 60) in the webhook config.
+Per-webhook rate limits are set via `rateLimitPerMinute` (default 60) in the webhook config.
 
 Exceeded limits return `429 Too Many Requests`.
 
@@ -341,15 +352,15 @@ If a service retries a delivery, Antre automatically deduplicates based on the d
 5. Deduplication check prevents duplicate processing
 6. Delivery is persisted and queued for async processing
 7. The webhook worker normalizes the payload into a human-readable message
-8. An agent run is triggered with the normalized message + `system_prompt_suffix`
+8. An agent run is triggered with the normalized message + `systemPromptSuffix`
 9. The full delivery history (status, tokens, duration, tool actions) is recorded
 
 ## Troubleshooting
 
 1. **Is Antre running?** `curl http://localhost:<port>/api/gon` should return JSON.
-2. **Auth failure (401)?** Verify the secret in your service matches `auth_config`. GitHub sends `X-Hub-Signature-256`, GitLab sends `X-Gitlab-Token`, Stripe uses `Stripe-Signature`.
-3. **IP blocked (403)?** Check `allowed_cidrs` matches the sender's IP range.
+2. **Auth failure (401)?** Verify the secret in your service matches `authConfig`. GitHub sends `X-Hub-Signature-256`, GitLab sends `X-Gitlab-Token`, Stripe uses `Stripe-Signature`.
+3. **IP blocked (403)?** Check `allowedCidrs` matches the sender's IP range.
 4. **Rate limited (429)?** Check per-webhook and global rate limits.
-5. **Events filtered?** Verify `event_filter.allow` includes the event type the service sends. Check delivery history for `status: filtered`.
+5. **Events filtered?** Verify `eventFilter.allow` includes the event type the service sends. Check delivery history for `status: filtered`.
 6. **Firewall/NAT?** The webhook URL must be reachable from the sending service. For local development, use a tunnel (ngrok, cloudflared, or Antre's built-in Tailscale/ngrok support).
 7. **Check delivery history:** Use `webhooks.deliveries` RPC to inspect status, rejection reasons, and timing.

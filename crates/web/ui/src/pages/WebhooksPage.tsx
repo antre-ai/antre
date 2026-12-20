@@ -18,7 +18,7 @@ import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
 import { agentDisplayName, sendRpc } from "../helpers";
 import { t } from "../i18n";
-import { reasonOf } from "../refusal";
+import { reasonOf, withReason } from "../refusal";
 import { connected } from "../signals";
 import { copyToClipboard, showToast } from "../ui";
 import { WebhookDeliveries } from "./webhooks/WebhookDeliveries";
@@ -53,6 +53,17 @@ const SECRET_HEADERS: Record<string, string> = {
 	bearer: "Authorization: Bearer ",
 	gitlab_token: "X-Gitlab-Token: ",
 };
+
+function isSigned(authMode = "none"): boolean {
+	return authMode !== "none" && !(authMode in SECRET_HEADERS);
+}
+
+async function sendTest(webhook: Webhook): Promise<void> {
+	const res = await sendRpc("webhooks.test", { id: webhook.id });
+	if (res?.ok) showToast(t("settings:webhooks.testSent", { name: webhook.name }), "success");
+	else showToast(withReason(t("settings:webhooks.testFailed", { name: webhook.name }), res?.error), "error");
+	loadWebhooks();
+}
 
 function testCommand(address: string, authMode = ""): string {
 	const header = SECRET_HEADERS[authMode];
@@ -90,11 +101,22 @@ function WebhookRow({ webhook, onDelete }: WebhookRowProps): VNode {
 				},
 			},
 			{
-				id: "copy-test",
-				label: t("settings:webhooks.copyTest"),
-				icon: "copy",
-				onSelect: () => void copyToClipboard(testCommand(address, webhook.authMode), t("settings:webhooks.testCopied")),
+				id: "send-test",
+				label: t("settings:webhooks.sendTest"),
+				icon: "send",
+				onSelect: () => void sendTest(webhook),
 			},
+			...(isSigned(webhook.authMode)
+				? []
+				: [
+						{
+							id: "copy-test",
+							label: t("settings:webhooks.copyTest"),
+							icon: "copy" as const,
+							onSelect: () =>
+								void copyToClipboard(testCommand(address, webhook.authMode), t("settings:webhooks.testCopied")),
+						},
+					]),
 			{
 				id: "delete",
 				label: t("common:actions.delete"),

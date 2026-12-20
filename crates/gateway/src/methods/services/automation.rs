@@ -165,6 +165,16 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         }),
     );
     reg.register(
+        "webhooks.test",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                crate::webhooks::send_test(&ctx.state, &ctx.params)
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+    reg.register(
         "webhooks.deliveries",
         Box::new(|ctx| {
             Box::pin(async move {

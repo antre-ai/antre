@@ -14,6 +14,7 @@ use {
 };
 
 use antre_webhooks::{
+    auth::{check_config, sign, verify},
     profiles::ProfileRegistry,
     store::{DeliveryUpdate, NewDelivery, NewResponseAction, WebhookStore},
     types::{
@@ -26,7 +27,7 @@ use antre_common::model_provider::leaves_provider;
 use crate::{
     account_choice,
     services::{ServiceError, ServiceResult, WebhooksService as WebhooksServiceTrait},
-    state::SharedProviderRegistry,
+    state::{GatewayState, SharedProviderRegistry},
 };
 
 const WEBHOOK_SECRET_AAD_SCOPE: &str = "webhook:config";
@@ -320,6 +321,74 @@ impl WebhookStore for VaultWebhookStore {
     }
 }
 
+/// Send webhook `params.id` a signed test event, which takes the same way as a
+/// real one once it is accepted: a page cannot sign it without the secret.
+pub async fn send_test(state: &GatewayState, params: &Value) -> ServiceResult {
+    let id = params
+        .get("id")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| ServiceError::message("missing 'id'"))?;
+    let (Some(store), Some(queue)) = (state.webhook_store.get(), state.webhook_worker_tx.get())
+    else {
+        return Err(ServiceError::message("webhooks not configured"));
+    };
+    let webhook = store.get_webhook(id).await.map_err(ServiceError::message)?;
+    if !webhook.enabled {
+        return Err(ServiceError::message(
+            "the webhook is off: turn it on, then send the test again",
+        ));
+    }
+    #[cfg(feature = "vault")]
+    let webhook = {
+        let mut webhook = webhook;
+        decrypt_webhook_secrets(&mut webhook, state.vault.as_ref())
+            .await
+            .map_err(ServiceError::message)?;
+        webhook
+    };
+    let delivery = test_delivery(&webhook).map_err(ServiceError::message)?;
+    let delivery_id = store
+        .insert_delivery(&delivery)
+        .await
+        .map_err(ServiceError::message)?;
+    store
+        .increment_delivery_count(webhook.id, &delivery.received_at)
+        .await
+        .map_err(ServiceError::message)?;
+    queue
+        .send(delivery_id)
+        .await
+        .map_err(ServiceError::message)?;
+    Ok(serde_json::json!({ "deliveryId": delivery_id }))
+}
+
+/// A test event that `webhook`, with its secrets in clear, has accepted.
+fn test_delivery(webhook: &Webhook) -> antre_webhooks::Result<NewDelivery> {
+    let received_at = time::OffsetDateTime::now_utc()
+        .format(&time::format_description::well_known::Rfc3339)
+        .map_err(|error| antre_webhooks::Error::external("write the time of the test", error))?;
+    let body =
+        serde_json::to_vec(&serde_json::json!({ "event": "test", "timestamp": received_at }))?;
+    let config = webhook.auth_config.as_ref();
+    let headers = sign(&webhook.auth_mode, config, &body)?;
+    verify(&webhook.auth_mode, config, &headers, &body)?;
+    Ok(NewDelivery {
+        webhook_id: webhook.id,
+        received_at,
+        status: DeliveryStatus::Queued,
+        event_type: Some("test".into()),
+        entity_key: None,
+        delivery_key: None,
+        http_method: Some("POST".into()),
+        content_type: Some("application/json".into()),
+        remote_ip: None,
+        headers_json: None,
+        body_size: body.len(),
+        body_blob: Some(body),
+        rejection_reason: None,
+    })
+}
+
 /// Gateway-facing webhooks service backed by the real store.
 pub struct LiveWebhooksService {
     store: Arc<dyn WebhookStore>,
@@ -419,6 +488,8 @@ impl WebhooksServiceTrait for LiveWebhooksService {
     async fn create(&self, params: Value) -> ServiceResult {
         let mut create: WebhookCreate = serde_json::from_value(params)
             .map_err(|e| ServiceError::message(format!("invalid webhook spec: {e}")))?;
+        check_config(&create.auth_mode, create.auth_config.as_ref())
+            .map_err(ServiceError::message)?;
         if let Some(providers) = &self.providers {
             create.account_id = account_choice::id_to_store(
                 providers,
@@ -452,6 +523,17 @@ impl WebhooksServiceTrait for LiveWebhooksService {
             .get_webhook(id)
             .await
             .map_err(ServiceError::message)?;
+        // A webhook without its secret can still be renamed or turned off.
+        if patch.auth_mode.is_some() || patch.auth_config.is_some() {
+            check_config(
+                patch.auth_mode.as_ref().unwrap_or(&before.auth_mode),
+                match &patch.auth_config {
+                    Some(config) => config.as_ref(),
+                    None => before.auth_config.as_ref(),
+                },
+            )
+            .map_err(ServiceError::message)?;
+        }
         self.settle_patch(&before, &mut patch).await?;
         let webhook = self.store.update_webhook(id, patch).await.map_err(|e| {
             error!(error = %e, "webhooks update failed");
@@ -655,6 +737,62 @@ mod tests {
             runtime_webhook.source_config,
             Some(serde_json::json!({ "api_token": "ghp_secret" }))
         );
+    }
+
+    #[tokio::test]
+    async fn a_webhook_without_its_secret_is_refused_but_can_be_turned_off() {
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        antre_accounts::run_migrations(&pool).await.unwrap();
+        antre_webhooks::run_migrations(&pool).await.unwrap();
+        let store = Arc::new(antre_webhooks::store::SqliteWebhookStore::with_pool(pool));
+        let webhooks = LiveWebhooksService::new(store.clone());
+        let hook = |auth: Value| {
+            let mut hook = serde_json::json!({ "name": "hook", "sourceProfile": "generic" });
+            for (key, value) in auth.as_object().unwrap() {
+                hook[key] = value.clone();
+            }
+            hook
+        };
+        let signed = serde_json::json!({ "authMode": "github_hmac_sha256" });
+        let refused = webhooks.create(hook(signed)).await.unwrap_err();
+        assert!(refused.to_string().contains("`secret`"), "{refused}");
+
+        let open = hook(serde_json::json!({ "authMode": "none" }));
+        let id = webhooks.create(open).await.unwrap()["id"].as_i64().unwrap();
+        let update = async |patch: Value| {
+            webhooks
+                .update(serde_json::json!({ "id": id, "patch": patch }))
+                .await
+        };
+        assert!(
+            update(serde_json::json!({ "authMode": "bearer" }))
+                .await
+                .is_err()
+        );
+        update(serde_json::json!({ "authMode": "bearer", "authConfig": { "token": "t" } }))
+            .await
+            .unwrap();
+        // Another mode reads another key.
+        assert!(
+            update(serde_json::json!({ "authMode": "linear_webhook_signature" }))
+                .await
+                .is_err()
+        );
+        assert!(
+            update(serde_json::json!({ "authConfig": {} }))
+                .await
+                .is_err()
+        );
+        let mode_kept = update(serde_json::json!({ "authMode": "bearer", "enabled": false }))
+            .await
+            .unwrap();
+        assert_eq!(mode_kept["enabled"], false);
+
+        let webhook = store.get_webhook(id).await.unwrap();
+        let delivery = test_delivery(&webhook).unwrap();
+        assert_eq!(delivery.event_type.as_deref(), Some("test"));
+        let body: Value = serde_json::from_slice(&delivery.body_blob.unwrap()).unwrap();
+        assert_eq!(body["event"], "test");
     }
 
     #[tokio::test]

@@ -66,6 +66,7 @@ antre webhooks create \
   --name github-pr-review \
   --source-profile github \
   --auth-mode github_hmac_sha256 \
+  --auth-config-file ./webhook-secret.json \
   --events "pull_request.opened,pull_request.synchronize" \
   --system-prompt "Review this PR for security issues"
 ```
@@ -77,11 +78,23 @@ antre webhooks create \
   --name stripe-payments \
   --source-profile stripe \
   --auth-mode stripe_webhook_signature \
+  --auth-config-file ./webhook-secret.json \
   --deliver-only \
   --prompt-template "Payment: {data.object.amount} {data.object.currency} from {data.object.customer_email}" \
   --deliver-to telegram \
   --events "payment_intent.succeeded"
 ```
+
+Every auth mode but `none` needs its secret: without it, Antre refuses to create
+the webhook, which could never accept a call. `--auth-config-file` reads it as
+JSON, from a file or from standard input (`-`), so that it stays out of your
+shell history:
+
+| Auth mode | JSON |
+|-----------|------|
+| `bearer`, `gitlab_token` | `{"token": "…"}` |
+| `static_header` | `{"header": "X-Webhook-Secret", "value": "…"}` |
+| the signature modes | `{"secret": "…"}` |
 
 ### Creating a Webhook (Agent Tool)
 
@@ -90,7 +103,8 @@ The agent can create webhooks programmatically using the `webhook` tool:
 > "Set up a webhook for GitHub issues on my repo and forward them to my Slack channel"
 
 The agent will use the `webhook` tool with `action: "create"` to set up the endpoint,
-then tell you the URL to register in GitHub's settings.
+then tell you the URL to register in GitHub's settings. Give it the secret too:
+it goes in `auth_config`.
 
 ### Endpoint URL
 
@@ -122,7 +136,7 @@ provides an event catalog for filtering.
 GitHub webhooks use HMAC-SHA256 signature verification. When you create a
 webhook with the GitHub profile:
 
-1. Antre generates a random secret (or you provide one).
+1. Choose a long random secret and enter it in Antre.
 2. In your GitHub repo, go to **Settings → Webhooks → Add webhook**.
 3. Set the payload URL to your Antre webhook endpoint.
 4. Set content type to `application/json`.
@@ -434,6 +448,11 @@ restart.
 
 ## Testing Webhooks
 
+In **Settings › Webhooks**, open the menu of a webhook and choose **Send a test**.
+Antre posts a small test event to the webhook, signed with its own secret, and the
+result is listed in its deliveries. The test is a real delivery: it runs the agent,
+or posts in the channel, as an event of the service would.
+
 Use [Hoppscotch](https://hoppscotch.io) (free, open source, no signup) to test
 your webhooks. Set the method to POST, paste your webhook endpoint URL, add a
 JSON body, and set any required auth headers.
@@ -541,6 +560,7 @@ antre webhooks create \
   --name deploy-status \
   --source-profile generic \
   --auth-mode static_header \
+  --auth-config-file ./webhook-secret.json \
   --deliver-only \
   --prompt-template "Deploy {status}: {environment} ({commit_sha})" \
   --deliver-to slack
@@ -593,6 +613,7 @@ antre webhooks create \
   --name github-issues \
   --source-profile github \
   --auth-mode github_hmac_sha256 \
+  --auth-config-file ./webhook-secret.json \
   --deliver-only \
   --prompt-template "#{issue.number} {issue.title} ({action} by {sender.login})" \
   --deliver-to telegram \
@@ -611,6 +632,7 @@ antre webhooks create \
   --name stripe-notify \
   --source-profile stripe \
   --auth-mode stripe_webhook_signature \
+  --auth-config-file ./webhook-secret.json \
   --deliver-only \
   --prompt-template "Payment {data.object.status}: {data.object.amount} cents ({data.object.currency})" \
   --deliver-to discord \

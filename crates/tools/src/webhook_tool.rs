@@ -163,8 +163,13 @@ impl AgentTool for WebhookTool {
                     "enum": ["none", "static_header", "bearer", "github_hmac_sha256", "gitlab_token",
                              "stripe_webhook_signature", "linear_webhook_signature",
                              "pagerduty_v2_signature", "sentry_webhook_signature"],
-                    "description": "Authentication mode (for create)."
+                    "description": "Authentication mode (for create). Every mode but none needs auth_config."
                 },
+                "auth_config": object_or_json_string_schema(
+                    "Secret of the authentication mode (for create). bearer and gitlab_token: {token}; \
+                     static_header: {header, value}; signature modes: {secret}. Use a secret that the \
+                     user gave, never an invented one."
+                ),
                 "events": {
                     "type": "array",
                     "items": { "type": "string" },
@@ -239,32 +244,36 @@ impl AgentTool for WebhookTool {
 
                 let mut create_params = json!({
                     "name": name,
-                    "source_profile": params.get("source_profile").and_then(|v| v.as_str()).unwrap_or("generic"),
-                    "auth_mode": params.get("auth_mode").and_then(|v| v.as_str()).unwrap_or("none"),
-                    "session_mode": params.get("session_mode").and_then(|v| v.as_str()).unwrap_or("per_delivery"),
+                    "sourceProfile": params.get("source_profile").and_then(|v| v.as_str()).unwrap_or("generic"),
+                    "authMode": params.get("auth_mode").and_then(|v| v.as_str()).unwrap_or("none"),
+                    "sessionMode": params.get("session_mode").and_then(|v| v.as_str()).unwrap_or("per_delivery"),
                 });
 
                 let obj = create_params
                     .as_object_mut()
                     .unwrap_or_else(|| unreachable!());
 
+                if let Some(auth_config) = params.get("auth_config").filter(|v| !v.is_null()) {
+                    obj.insert("authConfig".into(), auth_config.clone());
+                }
                 if let Some(events) = params.get("events").and_then(|v| v.as_array()) {
                     let allow: Vec<&str> = events.iter().filter_map(|v| v.as_str()).collect();
-                    obj.insert("event_filter".into(), json!({ "allow": allow }));
+                    obj.insert("eventFilter".into(), json!({ "allow": allow }));
                 }
                 if let Some(suffix) = params.get("system_prompt_suffix").and_then(|v| v.as_str()) {
-                    obj.insert("system_prompt_suffix".into(), json!(suffix));
+                    obj.insert("systemPromptSuffix".into(), json!(suffix));
                 }
                 if let Some(true) = params.get("deliver_only").and_then(|v| v.as_bool()) {
-                    obj.insert("deliver_only".into(), json!(true));
+                    obj.insert("deliverOnly".into(), json!(true));
                 }
                 if let Some(pt) = params.get("prompt_template").and_then(|v| v.as_str()) {
-                    obj.insert("prompt_template".into(), json!(pt));
+                    obj.insert("promptTemplate".into(), json!(pt));
                 }
                 if let Some(dt) = params.get("deliver_to").and_then(|v| v.as_str()) {
-                    obj.insert("deliver_to".into(), json!(dt));
+                    obj.insert("deliverTo".into(), json!(dt));
                 }
 
+                normalize_stringified_object_fields(&mut create_params, &["authConfig"])?;
                 self.service
                     .create(create_params)
                     .await
@@ -322,7 +331,7 @@ impl AgentTool for WebhookTool {
 #[allow(clippy::unwrap_used)]
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use {super::*, antre_service_traits::ServiceResult};
 
     #[test]
     fn webhook_patch_schema_preserves_supported_shapes() {
@@ -368,6 +377,82 @@ mod tests {
 
         assert_eq!(patch["authConfig"]["header"], "x-secret");
         assert_eq!(patch["deliverExtra"]["chat_id"], "123");
+    }
+
+    #[derive(Default)]
+    struct CreatedWebhooks(std::sync::Mutex<Vec<Value>>);
+
+    #[async_trait]
+    impl WebhooksService for CreatedWebhooks {
+        async fn create(&self, params: Value) -> ServiceResult {
+            self.0
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(params);
+            Ok(json!({ "id": 1 }))
+        }
+
+        async fn list(&self) -> ServiceResult {
+            Ok(Value::Null)
+        }
+
+        async fn get(&self, _params: Value) -> ServiceResult {
+            Ok(Value::Null)
+        }
+
+        async fn update(&self, _params: Value) -> ServiceResult {
+            Ok(Value::Null)
+        }
+
+        async fn delete(&self, _params: Value) -> ServiceResult {
+            Ok(Value::Null)
+        }
+
+        async fn deliveries(&self, _params: Value) -> ServiceResult {
+            Ok(Value::Null)
+        }
+
+        async fn delivery_get(&self, _params: Value) -> ServiceResult {
+            Ok(Value::Null)
+        }
+
+        async fn delivery_payload(&self, _params: Value) -> ServiceResult {
+            Ok(Value::Null)
+        }
+
+        async fn delivery_actions(&self, _params: Value) -> ServiceResult {
+            Ok(Value::Null)
+        }
+
+        async fn profiles(&self) -> ServiceResult {
+            Ok(Value::Null)
+        }
+    }
+
+    #[tokio::test]
+    async fn create_passes_the_secret_as_an_object_or_a_json_string() {
+        let service = Arc::new(CreatedWebhooks::default());
+        let tool = WebhookTool::new(service.clone());
+        for auth_config in [json!({ "secret": "s3" }), json!("{\"secret\":\"s3\"}")] {
+            tool.execute(json!({
+                "action": "create",
+                "name": "Reviews",
+                "auth_mode": "github_hmac_sha256",
+                "auth_config": auth_config,
+            }))
+            .await
+            .unwrap();
+        }
+        tool.execute(json!({ "action": "create", "name": "Open", "auth_config": null }))
+            .await
+            .unwrap();
+
+        let created = service.0.lock().unwrap_or_else(|e| e.into_inner());
+        // The names that the server reads: it ignores the others without a word.
+        assert_eq!(created[0]["authMode"], "github_hmac_sha256");
+        assert_eq!(created[0]["authConfig"], json!({ "secret": "s3" }));
+        assert_eq!(created[1]["authConfig"], json!({ "secret": "s3" }));
+        assert!(created[2].get("authConfig").is_none());
     }
 
     #[test]

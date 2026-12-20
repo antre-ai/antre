@@ -1,7 +1,7 @@
 //! Webhook authentication verification.
 
 use {
-    axum::http::HeaderMap,
+    axum::http::{HeaderMap, HeaderName, HeaderValue},
     hmac::{Hmac, KeyInit, Mac},
     sha2::Sha256,
     subtle::ConstantTimeEq,
@@ -29,6 +29,85 @@ pub fn verify(
         AuthMode::PagerdutyV2Signature => verify_pagerduty_signature(config, headers, body),
         AuthMode::SentryWebhookSignature => verify_sentry_signature(config, headers, body),
     }
+}
+
+/// The config keys `verify` reads for `mode`. Without one of them it refuses every call.
+fn required_keys(mode: &AuthMode) -> &'static [&'static str] {
+    match mode {
+        AuthMode::None => &[],
+        AuthMode::StaticHeader => &["header", "value"],
+        AuthMode::Bearer | AuthMode::GitlabToken => &["token"],
+        AuthMode::GithubHmacSha256
+        | AuthMode::StripeWebhookSignature
+        | AuthMode::LinearWebhookSignature
+        | AuthMode::PagerdutyV2Signature
+        | AuthMode::SentryWebhookSignature => &["secret"],
+    }
+}
+
+/// Refuse a config with which no call could ever be accepted. An encrypted
+/// value, which is not a string, counts as present.
+pub fn check_config(mode: &AuthMode, config: Option<&serde_json::Value>) -> Result<()> {
+    let missing =
+        required_keys(mode)
+            .iter()
+            .find(|key| match config.and_then(|config| config.get(**key)) {
+                None | Some(serde_json::Value::Null) => true,
+                Some(serde_json::Value::String(value)) => value.trim().is_empty(),
+                Some(_) => false,
+            });
+    match missing {
+        None => Ok(()),
+        Some(key) => Err(Error::message(format!(
+            "this webhook would refuse every call: set `{key}` in `authConfig`, or choose the `none` auth mode"
+        ))),
+    }
+}
+
+/// The headers with which a sender proves that `body` comes from it.
+pub fn sign(mode: &AuthMode, config: Option<&serde_json::Value>, body: &[u8]) -> Result<HeaderMap> {
+    let hmac_of = |prefix: &[u8]| -> Result<String> {
+        let secret = get_config_str(config, "secret")?;
+        let mut mac = HmacSha256::new_from_slice(secret.as_bytes())
+            .map_err(|error| Error::auth_failed(error.to_string()))?;
+        mac.update(prefix);
+        mac.update(body);
+        Ok(hex::encode(mac.finalize().into_bytes()))
+    };
+    let (name, value) = match mode {
+        AuthMode::None => return Ok(HeaderMap::new()),
+        AuthMode::StaticHeader => (
+            get_config_str(config, "header")?,
+            get_config_str(config, "value")?.to_string(),
+        ),
+        AuthMode::Bearer => (
+            "authorization",
+            format!("Bearer {}", get_config_str(config, "token")?),
+        ),
+        AuthMode::GitlabToken => (
+            "x-gitlab-token",
+            get_config_str(config, "token")?.to_string(),
+        ),
+        AuthMode::GithubHmacSha256 => ("x-hub-signature-256", format!("sha256={}", hmac_of(b"")?)),
+        AuthMode::StripeWebhookSignature => {
+            let timestamp = time::OffsetDateTime::now_utc().unix_timestamp();
+            let signature = hmac_of(format!("{timestamp}.").as_bytes())?;
+            ("stripe-signature", format!("t={timestamp},v1={signature}"))
+        },
+        AuthMode::LinearWebhookSignature => {
+            ("linear-signature", format!("sha256={}", hmac_of(b"")?))
+        },
+        AuthMode::PagerdutyV2Signature => {
+            ("x-pagerduty-signature", format!("v1={}", hmac_of(b"")?))
+        },
+        AuthMode::SentryWebhookSignature => ("sentry-hook-signature", hmac_of(b"")?),
+    };
+    let name = HeaderName::from_bytes(name.as_bytes())
+        .map_err(|error| Error::external("read the name of the secret header", error))?;
+    let mut value = HeaderValue::from_str(&value)
+        .map_err(|_| Error::message("the secret has characters that a header cannot carry"))?;
+    value.set_sensitive(true);
+    Ok(HeaderMap::from_iter([(name, value)]))
 }
 
 fn get_config_str<'a>(config: Option<&'a serde_json::Value>, key: &str) -> Result<&'a str> {
@@ -252,11 +331,65 @@ mod tests {
         let mut headers = HeaderMap::new();
         for (k, v) in pairs {
             headers.insert(
-                axum::http::HeaderName::from_bytes(k.as_bytes()).unwrap(),
-                axum::http::HeaderValue::from_str(v).unwrap(),
+                HeaderName::from_bytes(k.as_bytes()).unwrap(),
+                HeaderValue::from_str(v).unwrap(),
             );
         }
         headers
+    }
+
+    const EVERY_MODE: [AuthMode; 9] = [
+        AuthMode::None,
+        AuthMode::StaticHeader,
+        AuthMode::Bearer,
+        AuthMode::GithubHmacSha256,
+        AuthMode::GitlabToken,
+        AuthMode::StripeWebhookSignature,
+        AuthMode::LinearWebhookSignature,
+        AuthMode::PagerdutyV2Signature,
+        AuthMode::SentryWebhookSignature,
+    ];
+
+    #[test]
+    fn what_is_signed_is_accepted_in_every_mode() {
+        let config = serde_json::json!({
+            "header": "x-secret", "value": "abc123", "token": "abc123", "secret": "abc123",
+        });
+        for mode in EVERY_MODE {
+            let headers = sign(&mode, Some(&config), b"{}").unwrap();
+            assert!(
+                verify(&mode, Some(&config), &headers, b"{}").is_ok(),
+                "{mode:?}"
+            );
+            let other = serde_json::json!({
+                "header": "x-secret", "value": "other", "token": "other", "secret": "other",
+            });
+            if mode != AuthMode::None {
+                assert!(
+                    verify(&mode, Some(&other), &headers, b"{}").is_err(),
+                    "{mode:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_config_without_its_secret_is_refused() {
+        for mode in EVERY_MODE {
+            let accepted = mode == AuthMode::None;
+            let blank = serde_json::json!({
+                "header": "x-secret", "value": " ", "token": "", "secret": null,
+            });
+            assert_eq!(check_config(&mode, None).is_ok(), accepted, "{mode:?}");
+            assert_eq!(
+                check_config(&mode, Some(&blank)).is_ok(),
+                accepted,
+                "{mode:?}"
+            );
+        }
+        let encrypted = serde_json::json!({ "secret": { "ciphertext": "…" } });
+        assert!(check_config(&AuthMode::GithubHmacSha256, Some(&encrypted)).is_ok());
+        assert!(check_config(&AuthMode::Bearer, Some(&encrypted)).is_err());
     }
 
     #[test]
