@@ -546,8 +546,9 @@ no loopback bypass, no exceptions.
 
 3. **WebSocket proxying** must preserve browser origin host info
    (`Host`, or `X-Forwarded-Host` if `Host` is rewritten). Antre
-   validates same-origin on WebSocket upgrades to prevent cross-site
-   WebSocket hijacking (CSWSH).
+   validates same-origin on WebSocket upgrades, and on every request that
+   changes something, to refuse
+   [requests from other sites](authentication.md#requests-from-other-sites).
 
 4. **TLS termination** should happen at the proxy. Run Antre with
    `--no-tls` (or `ANTRE_NO_TLS=true`) in this mode.

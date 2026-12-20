@@ -54,6 +54,7 @@ mod builder;
 mod canvas_origin;
 #[cfg(feature = "cloudflare-tunnel")]
 mod cloudflare_tunnel;
+mod cross_site;
 mod gateway;
 mod handlers;
 mod launch;

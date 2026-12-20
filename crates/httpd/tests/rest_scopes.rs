@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(feature = "web-ui")]
-//! API key scopes on the REST routes, through the real router.
+//! API key scopes on the REST routes, and requests from other sites, through
+//! the real router.
 //!
 //! Never open `/api/terminal/ws` here: it attaches to the tmux session of the
 //! developer. Without the upgrade headers, the route is reached or refused
@@ -34,6 +35,9 @@ const WRITE: &str = "operator.write";
 const ADMIN: &str = "operator.admin";
 const APPROVALS: &str = "operator.approvals";
 const PAIRING: &str = "operator.pairing";
+
+#[path = "rest_scopes/cross_site.rs"]
+mod cross_site;
 
 type Credential = (&'static str, String);
 

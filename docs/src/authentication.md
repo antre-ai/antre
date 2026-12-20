@@ -203,6 +203,18 @@ Use the minimum necessary scopes. A monitoring integration only needs
 `operator.read` and `operator.write`.
 ```
 
+## Requests from Other Sites
+
+A browser adds an `Origin` header to what a page sends. Antre refuses with
+`403` (`CROSS_ORIGIN`) a WebSocket, or a request other than `GET`, `HEAD` and
+`OPTIONS`, whose origin is not the host it was sent to. This protects a gateway
+without a password, which trusts every connection of its own machine. Clients
+that are not browsers send no `Origin` and are not concerned.
+
+`/v1/*`, the webhooks and the channel callbacks accept other sites: they check
+a key or a signature. Behind a proxy, see
+[Deploying behind a proxy](security.md#deploying-behind-a-proxy).
+
 ## Public Paths
 
 These paths are accessible without authentication, even when credentials

@@ -327,6 +327,10 @@ pub fn finalize_gateway_app(
         app_state.clone(),
         crate::request_throttle::throttle_gate,
     ));
+    let router = router.layer(axum::middleware::from_fn_with_state(
+        app_state.clone(),
+        super::cross_site::cross_site_guard,
+    ));
     // HSTS: instruct browsers to always use HTTPS once they've connected securely.
     // Only set when the gateway itself terminates TLS. When behind a proxy, the
     // proxy is responsible for HSTS — we cannot know from a static layer whether
