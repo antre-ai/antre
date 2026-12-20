@@ -532,6 +532,35 @@ endpoint = "http://localhost:5002"
 }
 
 #[test]
+fn initialize_config_keeping_version_leaves_the_migration_to_the_caller() {
+    let _guard = CONFIG_DIR_TEST_LOCK.lock().unwrap();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let config_path = dir.path().join("antre.toml");
+    let original = "config_version = 2\n\n[server]\nport = 18789\n\n[graphql]\nenabled = true\n";
+    std::fs::write(&config_path, original).expect("write config");
+    let backup = dir.path().join("antre.toml.v2.bak");
+
+    set_config_dir(dir.path().to_path_buf());
+    initialize_config_keeping_version();
+    let kept = std::fs::read_to_string(&config_path).expect("read kept");
+    let kept_backup = backup.exists();
+    initialize_config();
+    let migrated = std::fs::read_to_string(&config_path).expect("read migrated");
+    clear_config_dir();
+
+    assert_eq!(kept, original);
+    assert!(!kept_backup, "no backup without a migration");
+    assert!(
+        migrated.starts_with(&format!(
+            "config_version = {}\n",
+            crate::migrate::CURRENT_VERSION
+        )),
+        "{migrated}"
+    );
+    assert!(backup.exists(), "initialize_config still migrates");
+}
+
+#[test]
 fn initialize_config_port_persistence_preserves_explicit_default_coqui_endpoint() {
     let _guard = CONFIG_DIR_TEST_LOCK.lock().unwrap();
     let dir = tempfile::tempdir().expect("tempdir");

@@ -131,3 +131,38 @@ fn a_dry_run_on_a_yaml_file_writes_nothing_either() {
     assert!(stderr.contains("antre.yaml is not TOML"), "{stderr}");
     assert_eq!(changed(&before, &install.snapshot()), BTreeSet::new());
 }
+
+#[test]
+fn a_migration_is_reported_and_backed_up() {
+    let install = Install::with_config("antre.toml", V2_CONFIG);
+    let file = install.config_dir().join("antre.toml");
+    let backup = install.config_dir().join("antre.toml.v2.bak");
+
+    let stderr = install.run_ok(&["config", "migrate"]);
+
+    assert!(
+        stderr.contains(&format!(
+            "Migrated {} from config_version 2 to {CURRENT_VERSION}.",
+            file.display()
+        )),
+        "{stderr}"
+    );
+    assert!(stderr.contains("  - removed [graphql]"), "{stderr}");
+    assert!(
+        stderr.contains(&format!("Backup: {}", backup.display())),
+        "{stderr}"
+    );
+    assert_eq!(std::fs::read_to_string(&backup).unwrap(), V2_CONFIG);
+    let migrated = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        migrated.starts_with(&format!("# mine\nconfig_version = {CURRENT_VERSION}\n")),
+        "{migrated}"
+    );
+    assert!(!migrated.contains("graphql"), "{migrated}");
+
+    let again = install.run_ok(&["config", "migrate"]);
+    assert!(
+        again.contains(&format!("is already at config_version {CURRENT_VERSION}.")),
+        "{again}"
+    );
+}

@@ -352,6 +352,9 @@ enum Startup {
     /// Moves a legacy install, creates the directories and prepares the
     /// config folder, migrating `antre.toml`.
     Full,
+    /// As `Full`, but leaves `config_version` to the command, which migrates
+    /// the file and reports what changed.
+    KeepConfigVersion,
     /// Writes nothing: a dry run reports what it would change.
     Nothing,
 }
@@ -361,6 +364,9 @@ fn startup_for(command: Option<&Commands>) -> Startup {
         Some(Commands::Config {
             action: config_commands::ConfigAction::Migrate { dry_run: true },
         }) => Startup::Nothing,
+        Some(Commands::Config {
+            action: config_commands::ConfigAction::Migrate { dry_run: false },
+        }) => Startup::KeepConfigVersion,
         _ => Startup::Full,
     }
 }
@@ -605,6 +611,10 @@ async fn run(legacy_env: Vec<antre_config::legacy_brand::EnvPromotion>) -> anyho
             // Initialize config directory once for all subcommands
             // (write defaults.toml, compact, persist random port).
             antre_config::initialize_config();
+        },
+        Startup::KeepConfigVersion => {
+            prepare_dirs()?;
+            antre_config::initialize_config_keeping_version();
         },
         Startup::Nothing => {},
     }

@@ -86,12 +86,22 @@ pub fn load_config_value(path: &Path) -> crate::Result<serde_json::Value> {
 ///
 /// After this, use [`discover_and_load`] (read-only) to load config.
 pub fn initialize_config() {
+    prepare_config(true);
+}
+
+/// [`initialize_config`] that leaves `config_version` as it is, for
+/// `antre config migrate`, which migrates the file and reports what changed.
+pub fn initialize_config_keeping_version() {
+    prepare_config(false);
+}
+
+fn prepare_config(migrate_version: bool) {
     if let Some(path) = find_config_file()
         && let Err(e) = format_migration::migrate_config_format(&path)
     {
         warn!(path = %path.display(), error = %e, "deprecated config format still in use: converting it to TOML failed");
     }
-    if let Some(path) = find_config_file().filter(|path| is_toml(path)) {
+    if migrate_version && let Some(path) = find_config_file().filter(|path| is_toml(path)) {
         crate::migrate::migrate_on_startup(&path);
     }
 
