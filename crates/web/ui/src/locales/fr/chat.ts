@@ -158,13 +158,13 @@ export default {
 		compactRefused: "Un hook a refusé de compacter la conversation. Elle continue telle quelle.",
 		hookOutput: "Ajouté par un hook {{event}}",
 		compactPausedLabel: "Compactage automatique",
-		compactPausedValue: "En pause : utilisez /compact ou /clear",
+		compactPausedValue: "En pause : utilisez /compact ou /clear",
 		compactPausedRefilling:
-			"Le compactage automatique est en pause : le contexte s’est rempli de nouveau juste après chacun des trois derniers compactages. Un fichier ou le résultat d’une commande est sans doute trop volumineux : demandez-en de plus petites parties. `/compact` suivi de ce qu’il faut garder, ou `/clear`, relance le compactage automatique. Il reprend aussi après quelques tours.",
+			"Le compactage automatique est en pause : le contexte s’est rempli de nouveau juste après chacun des trois derniers compactages. Un fichier ou le résultat d’une commande est sans doute trop volumineux : demandez-en de plus petites parties. `/compact` suivi de ce qu’il faut garder, ou `/clear`, relance le compactage automatique. Il reprend aussi après quelques tours.",
 		compactPausedNoRoom:
-			"Le compactage automatique est en pause : il n’a pas pu libérer assez de place. Ce qui reste, ce sont surtout les instructions, les outils et le résumé lui-même. Choisissez un modèle avec une plus grande fenêtre de contexte, désactivez les outils inutiles ou utilisez `/clear`. Un nouvel essai a lieu après quelques tours.",
+			"Le compactage automatique est en pause : il n’a pas pu libérer assez de place. Ce qui reste, ce sont surtout les instructions, les outils et le résumé lui-même. Choisissez un modèle avec une plus grande fenêtre de contexte, désactivez les outils inutiles ou utilisez `/clear`. Un nouvel essai a lieu après quelques tours.",
 		compactPausedFailing:
-			"Le compactage automatique est en pause : il a échoué trois fois de suite. Essayez `/compact`, qui affiche l’erreur, ou choisissez un autre modèle de compactage dans Paramètres › Mémoire. Un nouvel essai a lieu après quelques tours.",
+			"Le compactage automatique est en pause : il a échoué trois fois de suite. Essayez `/compact`, qui affiche l’erreur, ou choisissez un autre modèle de compactage dans Paramètres › Mémoire. Un nouvel essai a lieu après quelques tours.",
 		windowUnknown: "{{used}} tokens utilisés ; taille de la fenêtre de contexte du modèle inconnue",
 		legend: "Occupation de la fenêtre de contexte par catégorie",
 		estimated:
@@ -743,8 +743,8 @@ export default {
 			reset: "{{model}} suit de nouveau le réglage général.",
 		},
 		details:
-			"Fenêtre de compactage automatique : {{window}} · Fenêtre du modèle : {{contextWindow}} · Compacte à partir d’environ {{threshold}} tokens",
-		beyond: "{{requested}}, c’est plus que ce modèle ne peut lire : sa propre fenêtre sert de limite.",
+			"Fenêtre de compactage automatique : {{window}} · Fenêtre du modèle : {{contextWindow}} · Compacte à partir d’environ {{threshold}} tokens",
+		beyond: "{{requested}}, c’est plus que ce modèle ne peut lire : sa propre fenêtre sert de limite.",
 		refused: {
 			unreadable: "Utilisez /autocompact auto, ou une taille comme /autocompact 500k.",
 			outOfRange: "La taille doit être comprise entre {{min}} et {{max}} tokens.",

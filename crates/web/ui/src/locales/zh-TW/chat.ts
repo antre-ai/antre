@@ -86,12 +86,12 @@ export default {
 			window: "{{size}}（模型的整個視窗）",
 		},
 		compactAtWindow: "{{threshold}}（可用視窗的 {{percent}}）",
-		compactRefused: "有一個鉤子拒絕壓縮對話，對話維持原樣繼續。",
-		hookOutput: "由 {{event}} 鉤子加入",
+		compactRefused: "有一個 Hook 拒絕壓縮對話，對話維持原樣繼續。",
+		hookOutput: "由 {{event}} Hook 加入",
 		compactPausedLabel: "自動壓縮",
 		compactPausedValue: "已暫停：使用 /compact 或 /clear",
 		compactPausedRefilling:
-			"自動壓縮已暫停：最近三次壓縮後，上下文都很快再次填滿。某個檔案或命令輸出可能過大，請讓助理分小段讀取。使用 `/compact` 並說明要保留的內容，或使用 `/clear`，即可重新啟用自動壓縮。再進行幾輪對話後也會自動恢復。",
+			"自動壓縮已暫停：最近三次壓縮後，上下文都很快再次填滿。某個檔案或指令輸出可能過大，請讓助理分小段讀取。使用 `/compact` 並說明要保留的內容，或使用 `/clear`，即可重新啟用自動壓縮。再進行幾輪對話後也會自動恢復。",
 		compactPausedNoRoom:
 			"自動壓縮已暫停：無法釋放足夠的空間。剩下的主要是指令、工具和摘要本身。請選擇上下文視窗更大的模型、關閉不需要的工具，或使用 `/clear`。再進行幾輪對話後會重試。",
 		compactPausedFailing:
