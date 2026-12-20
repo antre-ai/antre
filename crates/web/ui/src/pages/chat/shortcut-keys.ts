@@ -34,6 +34,7 @@ export const SHORTCUTS: ShortcutSpec[] = [
 	{ id: "edit", labelKey: "editEarlier", keys: ["Esc", "Esc"], join: "then" },
 	{ id: "history", labelKey: "promptHistory", keys: ["↑", "↓"], join: "or" },
 	{ id: "historySearch", labelKey: "searchPrompts", keys: ["Ctrl", "R"] },
+	{ id: "last-message", labelKey: "lastMessage", keys: ["F8"] },
 	{ id: "palette", labelKey: "palette", keys: ["Mod", "K"] },
 	{ id: "pane-1", labelKey: "terminalPane", keys: ["Mod", "Alt", "1"] },
 	{ id: "pane-2", labelKey: "filesPane", keys: ["Mod", "Alt", "2"] },

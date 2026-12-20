@@ -102,6 +102,7 @@ export default {
 		},
 		continue: "Continue",
 		continuing: "Continuing…",
+		openAccount: "See the account",
 		continueMessage: "Please continue where you left off.",
 	},
 	wsNotConnected: "Connection to Antre lost. Try again once it is back.",

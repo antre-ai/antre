@@ -1,5 +1,5 @@
 import type { VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { accountSummary, isLoggedOut } from "../../account-format";
 import { Badge, type BadgeProps } from "../../components/ui/Badge";
 import { IconButton } from "../../components/ui/IconButton";
@@ -19,6 +19,7 @@ import {
 	type ProviderHealth,
 	providerHealth,
 	providerRefusals,
+	providerToOpen,
 	refreshProvider,
 	removeProvider,
 	testFailure,
@@ -194,7 +195,12 @@ function ProviderActions({ group }: ProviderRowProps): VNode {
 
 /** One configured provider. Opens on its accounts and its models. */
 export function ProviderRow({ group }: ProviderRowProps): VNode {
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(() => providerToOpen.peek() === group.provider);
+	useEffect(() => {
+		if (providerToOpen.peek() !== group.provider) return;
+		providerToOpen.value = null;
+		document.getElementById(`provider-${group.provider}`)?.scrollIntoView({ block: "nearest" });
+	}, []);
 	const health = providerHealth(group);
 	const tested = testResults.value.get(group.provider)?.ok && health.kind !== "error";
 	return (

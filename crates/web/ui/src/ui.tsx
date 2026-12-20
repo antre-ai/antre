@@ -32,6 +32,8 @@ const TONES: Record<string, NoticeTone> = { success: "ok", warning: "warn", erro
 const DURATION_MS = 4000;
 /** An error is a sentence to read, not a word to notice. */
 const ERROR_DURATION_MS = 8000;
+/** Long enough to reach the action with the keyboard. */
+const ACTION_DURATION_MS = 10_000;
 /** What is left at least, once the pointer or the focus leaves. */
 const RESUME_MS = 1000;
 /** More would cover a phone. */
@@ -66,17 +68,25 @@ function withinLimit(list: ShownToast[]): ShownToast[] {
  */
 export function showToast(message: string, type = "info", options: ToastOptions = {}): number {
 	const tone = TONES[type] ?? "info";
+	const defaultMs = options.action ? ACTION_DURATION_MS : tone === "error" ? ERROR_DURATION_MS : DURATION_MS;
 	const toast: ShownToast = {
 		id: ++lastToastId,
 		message,
 		tone,
 		action: options.action,
-		durationMs: options.durationMs ?? (tone === "error" ? ERROR_DURATION_MS : DURATION_MS),
+		durationMs: options.durationMs ?? defaultMs,
 	};
 	const isRepeated = (other: ShownToast): boolean =>
 		!(toast.action || other.action) && other.message === message && other.tone === tone;
 	toasts.value = withinLimit([...toasts.value.filter((other) => !isRepeated(other)), toast]);
 	return toast.id;
+}
+
+/** Goes to the first button of the newest message, which then stays. Returns whether there is one. */
+export function focusLastToast(): boolean {
+	const button = [...document.querySelectorAll('[data-testid="toast"]')].at(-1)?.querySelector("button");
+	button?.focus();
+	return !!button;
 }
 
 export async function copyToClipboard(

@@ -291,6 +291,7 @@ export default {
 		editFailed: "无法编辑排队的消息",
 		removeFailed: "无法移除排队的消息",
 		reasonActiveRun: "等待正在进行的回复结束",
+		reasonUpload: "等待前面的文件上传",
 		reasonQuota: "等待提供商配额恢复",
 		reasonRecovering: "卡住了，正在重试",
 	},
@@ -615,6 +616,7 @@ export default {
 		nothingToCopy: "暂无可复制的回复",
 		promptHistory: "上一条或下一条已发送消息（光标位于开头或结尾时）",
 		searchPrompts: "搜索已发送的消息",
+		lastMessage: "转到最近的提示消息",
 	},
 	notify: {
 		finished: "“{{session}}”中的回复已就绪",

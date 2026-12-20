@@ -51,7 +51,7 @@ function writeDrafts(drafts: Drafts): void {
 	}
 }
 
-function loadDraft(sessionKey: string): string {
+export function loadDraft(sessionKey: string): string {
 	return readDrafts()[sessionKey]?.text ?? "";
 }
 

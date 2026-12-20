@@ -14,6 +14,9 @@ import { textsMatch } from "../../text-search";
 import type { RpcResponse } from "../../types";
 import type { ModelCatalogDetails } from "../../types/model";
 
+/** The provider that a link from another page goes to: its row opens by itself. */
+export const providerToOpen = signal<string | null>(null);
+
 export interface ConfiguredModel {
 	id: string;
 	provider: string;

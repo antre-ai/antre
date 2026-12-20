@@ -133,6 +133,10 @@ export interface ThreadErrorFields {
 	resetsAt?: number | null;
 	/** The agent can go on from where it stopped. */
 	canContinue?: boolean;
+	/** `auth_error` when the provider refused the key or the login. */
+	type?: string;
+	/** A run failed: the last message can be sent again. */
+	canRetry?: boolean;
 }
 
 export interface ErrorItem extends ThreadErrorFields {

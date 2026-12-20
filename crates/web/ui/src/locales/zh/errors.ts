@@ -98,6 +98,7 @@ export default {
 		},
 		continue: "继续",
 		continuing: "正在继续…",
+		openAccount: "查看账户",
 		continueMessage: "请从上次中断的地方继续。",
 	},
 	wsNotConnected: "与 Antre 的连接已断开。请在连接恢复后重试。",

@@ -7,12 +7,19 @@ import { Notice } from "../../../components/ui/Notice";
 import { formatDuration } from "../../../format";
 import { useTranslation } from "../../../i18n";
 import { withReason } from "../../../refusal";
+import { navigate } from "../../../router";
+import { settingsPath } from "../../../routes";
 import { olderHistoryFailures, retryOlderHistory } from "../../../sessions/session-history";
 import * as S from "../../../state";
 import { providerWithAccount } from "../../../stores/account-store";
+import { sessionStore } from "../../../stores/session-store";
+import { showToast } from "../../../ui";
+import { providerToOpen } from "../../providers/state";
 import { sendChat } from "../chat-send";
 import { keepFocusAfter } from "../keep-focus-after";
+import { regenerateLastTurn } from "../rewind";
 import type { ErrorAction, ErrorItem } from "./model";
+import { transcriptItems } from "./store";
 
 const MINUTE_MS = 60_000;
 const TICK_MS = 1000;
@@ -55,10 +62,47 @@ function ContinueButton() {
 	);
 }
 
+/** Sends the last message again, unless another one came after the failure. */
+function RetryButton({ itemId, sessionKey }: { itemId: string; sessionKey: string }) {
+	const { t } = useTranslation("common");
+	const [busy, setBusy] = useState(false);
+	const items = transcriptItems.value;
+	const index = items.findIndex((item) => item.id === itemId);
+	if (items.slice(index + 1).some((item) => item.kind === "user" || item.kind === "error")) return null;
+	const retry = async () => {
+		setBusy(true);
+		try {
+			await regenerateLastTurn(sessionKey);
+		} catch (cause) {
+			setBusy(false);
+			showToast(withReason(t("chat:msgActions.retryFailed"), cause), "error");
+		}
+	};
+	return (
+		<Button size="sm" icon="refresh" busy={busy} onClick={() => void keepFocusAfter(retry)}>
+			{t("actions.retry")}
+		</Button>
+	);
+}
+
+function AccountButton({ provider }: { provider?: string }) {
+	const { t } = useTranslation("errors");
+	const open = () => {
+		providerToOpen.value = provider ?? null;
+		navigate(settingsPath("providers"));
+	};
+	return (
+		<Button size="sm" onClick={open}>
+			{t("chat.openAccount")}
+		</Button>
+	);
+}
+
 /** A run that failed: what happened, on which provider, until when, and how to go on. */
 export function ThreadError({ item }: { item: ErrorItem }) {
 	const { t } = useTranslation("chat");
-	const { title, detail, provider, account, resetsAt, canContinue } = item;
+	const { title, detail, provider, account, resetsAt, canContinue, canRetry, type } = item;
+	const sessionKey = sessionStore.activeSessionKey.value;
 	const more = !!(detail || provider || resetsAt);
 	return (
 		<Notice
@@ -66,7 +110,16 @@ export function ThreadError({ item }: { item: ErrorItem }) {
 			compact={canContinue || !more}
 			tone="error"
 			title={title}
-			actions={canContinue ? <ContinueButton /> : undefined}
+			actions={
+				canContinue ? (
+					<ContinueButton />
+				) : canRetry ? (
+					<>
+						{type === "auth_error" ? <AccountButton provider={provider} /> : null}
+						<RetryButton itemId={item.id} sessionKey={sessionKey} />
+					</>
+				) : undefined
+			}
 			data-item-id={item.id}
 			data-testid="thread-error"
 		>

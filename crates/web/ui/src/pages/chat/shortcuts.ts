@@ -10,7 +10,7 @@ import { toggleSessions } from "../../mobile";
 import { startNewSession, switchSession } from "../../sessions";
 import * as S from "../../state";
 import { sessionStore } from "../../stores/session-store";
-import { copyToClipboard, showToast } from "../../ui";
+import { copyToClipboard, focusLastToast, showToast } from "../../ui";
 import { isMac, shortcutsHelpOpen } from "./shortcut-keys";
 import type { AssistantItem } from "./transcript/model";
 import { transcriptItems } from "./transcript/store";
@@ -84,6 +84,7 @@ function shortcutFor(e: KeyboardEvent): string | null {
 		// Alt changes e.key on macOS layouts, so match the physical key too.
 		if (key === "c" || e.code === "KeyC") return "copy";
 	}
+	if (key === "F8" && !(e.shiftKey || e.altKey || e.metaKey || e.ctrlKey)) return "last-message";
 	if (key === "Escape" && e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) return "focus";
 	return null;
 }
@@ -107,6 +108,9 @@ function run(id: string): void {
 			break;
 		case "copy":
 			copyLastReply();
+			break;
+		case "last-message":
+			focusLastToast();
 			break;
 		case "focus":
 			focusComposer();

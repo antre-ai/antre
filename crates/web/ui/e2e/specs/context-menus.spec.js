@@ -156,7 +156,7 @@ test.describe("Context menus", () => {
 
 		await deleteFromMenu();
 		await page.mouse.move(5, 5);
-		await page.clock.runFor(6_000);
+		await page.clock.runFor(11_000);
 		await expect(page.getByTestId("toast")).toHaveCount(0);
 		expect(await deleted()).toEqual([key]);
 		await expect(row).toHaveCount(0);

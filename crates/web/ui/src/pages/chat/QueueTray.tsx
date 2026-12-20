@@ -53,29 +53,32 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 	};
 	const label = entry.steering
 		? t("queue.steering")
-		: entry.reason === "recovering"
-			? t("queue.reasonRecovering")
-			: entry.reason === "quota_wait"
-				? t("queue.reasonQuota")
-				: first
-					? t("queue.next")
-					: t("queue.queued");
+		: entry.unsent
+			? t("queue.reasonUpload")
+			: entry.reason === "recovering"
+				? t("queue.reasonRecovering")
+				: entry.reason === "quota_wait"
+					? t("queue.reasonQuota")
+					: first
+						? t("queue.next")
+						: t("queue.queued");
 	const isStuck = !entry.steering && (entry.reason === "recovering" || entry.reason === "quota_wait");
-	const locked = busy || !!entry.steering;
+	const locked = busy || !!entry.steering || !!entry.unsent;
+	const text = entry.text || (entry.unsent?.attachments ?? []).map(({ name }) => name).join(", ");
 	return (
 		// Its name says which message the buttons are for.
 		// biome-ignore lint/a11y/useSemanticElements: a <fieldset> cannot be laid out like the row.
 		<div
 			role="group"
-			aria-label={rowName(entry.text)}
+			aria-label={rowName(text)}
 			className="an-queue__item queued"
 			data-queued-seq={entry.seq}
 			data-steering={entry.steering ? "true" : undefined}
 			data-wait-reason={entry.reason}
 		>
 			<Icon name="clock" className="queued-icon" />
-			<div className="queued-text min-w-0 grow" {...cutTipAttributes(entry.text)}>
-				{entry.text}
+			<div className="queued-text min-w-0 grow" {...cutTipAttributes(text)}>
+				{text}
 			</div>
 			<Badge
 				size="sm"
@@ -128,7 +131,7 @@ export function QueueTray() {
 	const entries = queuedForSession(sessionStore.activeSessionKey.value);
 	const tray = useRef<HTMLUListElement>(null);
 	const isNarrow = useNarrow(tray, ROOM_FOR_ONE_LINE);
-	const firstActionable = entries.find((entry) => !entry.steering);
+	const firstActionable = entries.find((entry) => !(entry.steering || entry.unsent));
 	if (entries.length === 0) return null;
 	return (
 		<ul

@@ -10,7 +10,6 @@ import { hasOpenLayer } from "../components/ui/layers";
 import type { MenuItem } from "../components/ui/Menu";
 import { sendRpc } from "../helpers";
 import { locale, t } from "../i18n";
-import { clearPendingAttachments } from "../media-drop";
 import { fetchModels } from "../models";
 import { fetchProjects } from "../projects";
 import { withReason } from "../refusal";
@@ -293,7 +292,6 @@ function closeChatPage(): void {
 	closeContextDialogs();
 	resetVoiceNote();
 	teardownVoiceInput();
-	clearPendingAttachments();
 	unmountCanvas();
 	unmountPanes();
 	unmountTranscript();

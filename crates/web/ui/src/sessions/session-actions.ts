@@ -17,8 +17,6 @@ import { showToast } from "../ui";
 import { clearSessionHistoryCache } from "./session-history";
 import { sessionDisplayName } from "./session-label";
 
-const DELETE_UNDO_MS = 5000;
-
 /** Sessions whose deletion can still be undone. */
 export const pendingDeleteKeys = signal<Set<string>>(new Set());
 
@@ -214,7 +212,6 @@ export function deleteSessionWithUndo(key: string): void {
 	if (wasActive) switchSession(next);
 	const label = sessionDisplayName(sessionStore.getByKey(key) ?? { key });
 	showToast(t("sessions:menu.deleted", { name: label }), "info", {
-		durationMs: DELETE_UNDO_MS,
 		action: {
 			label: t("sessions:menu.undo"),
 			onClick: () => {

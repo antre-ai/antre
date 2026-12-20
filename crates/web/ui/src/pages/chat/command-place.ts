@@ -22,8 +22,7 @@ export function isSessionOpen(key: string): boolean {
 }
 
 /** Where a command is given: asked before the request, it says where the answer goes. */
-export function commandPlace(): CommandPlace {
-	const key = S.activeSessionKey;
+export function commandPlace(key = S.activeSessionKey): CommandPlace {
 	const isOpen = () => isSessionOpen(key);
 	return {
 		key,

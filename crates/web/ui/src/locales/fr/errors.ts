@@ -103,6 +103,7 @@ export default {
 		},
 		continue: "Continuer",
 		continuing: "Reprise…",
+		openAccount: "Voir le compte",
 		continueMessage: "Reprends là où tu t’es arrêté.",
 	},
 	wsNotConnected: "Connexion à Antre perdue. Réessayez quand elle sera rétablie.",

@@ -291,6 +291,7 @@ export default {
 		editFailed: "無法編輯排隊的訊息",
 		removeFailed: "無法移除排隊的訊息",
 		reasonActiveRun: "等待進行中的回覆結束",
+		reasonUpload: "等待前面的檔案上傳",
 		reasonQuota: "等待供應商配額恢復",
 		reasonRecovering: "卡住了，正在重試",
 	},
@@ -615,6 +616,7 @@ export default {
 		nothingToCopy: "尚無可複製的回覆",
 		promptHistory: "上一則或下一則已傳送訊息（游標位於開頭或結尾時）",
 		searchPrompts: "搜尋已傳送的訊息",
+		lastMessage: "前往最近的提示訊息",
 	},
 	notify: {
 		finished: "「{{session}}」中的回覆已就緒",

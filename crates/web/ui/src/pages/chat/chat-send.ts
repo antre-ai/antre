@@ -4,10 +4,11 @@ import { scrollChatToBottom } from "../../chat-ui";
 import { CHAT_SEND_TIMEOUT_MS, sendRpc, warmAudioPlayback } from "../../helpers";
 import { t } from "../../i18n";
 import {
+	getPendingAttachments,
 	hasPendingAttachments,
 	type PendingAttachment,
 	removePendingAttachments,
-	takePendingAttachments,
+	returnPendingAttachments,
 	type UploadedDocumentFile,
 	uploadDocumentAttachment,
 } from "../../media-drop";
@@ -31,16 +32,18 @@ import { maybeRefreshFullContext } from "./ContextDialogs";
 import { withElementContext } from "./canvas/prompts";
 import { elementContexts, takeElementContexts } from "./canvas/store";
 import { type CommandPlace, commandPlace } from "./command-place";
-import { forgetDraft, saveDraft } from "./composer-drafts";
+import { forgetDraft, loadDraft, saveDraft } from "./composer-drafts";
 import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
 import { closeMentions } from "./FileMentions";
 import {
 	applyQueueMode,
+	enqueueMessage,
 	holdSentMessage,
 	isQueueWaitReason,
 	type QueuedEntry,
 	type QueueMode,
 	queueModeFailure,
+	takeUnsent,
 } from "./queue";
 import { sessionAccount } from "./SessionAccount";
 import { slashHideMenu } from "./SlashMenu";
@@ -121,8 +124,9 @@ function chatAutoResize(): void {
 
 // ── Slash command integration ───────────────────────────────
 
-function tryHandleLocalSlashCommand(text: string, hasAttachments: boolean): boolean {
-	if (text.charAt(0) !== "/" || hasAttachments) return false;
+/** The files stay in the composer: they go with the next message. */
+function tryHandleLocalSlashCommand(text: string): boolean {
+	if (text.charAt(0) !== "/") return false;
 	const slash = parseSlashCommand(text);
 	if (!(slash && shouldHandleSlashLocally(slash.name, slash.args))) return false;
 	(S.chatInput as HTMLTextAreaElement).value = "";
@@ -143,6 +147,7 @@ async function trySendCustomCommand(
 	place: CommandPlace,
 	mode: QueueMode,
 	voice: VoiceNoteSend | null,
+	leftComposer: () => void,
 ): Promise<boolean> {
 	const sessionKey = place.key;
 	const slash = text.charAt(0) === "/" ? parseSlashCommand(text) : null;
@@ -172,7 +177,7 @@ async function trySendCustomCommand(
 		},
 		onPrepared: () => {
 			rememberChatHistory(text);
-			resetComposerAfterSend(sessionKey, text);
+			leftComposer();
 		},
 	});
 	return true;
@@ -399,31 +404,75 @@ export async function dispatchChatMessage(msg: OutgoingMessage): Promise<RpcResp
 
 // ── Main sendChat function ──────────────────────────────────
 
-/** One message at a time leaves the composer of a session. */
-const sending = new Set<string>();
+interface OutgoingDraft {
+	text: string;
+	attachments: readonly PendingAttachment[];
+	/** Its text is in the composer no more. */
+	wasQueued?: boolean;
+}
+
+/**
+ * The message that leaves the composer of a session, one at a time. Its text is null once it is out of the composer:
+ * until then, a failed upload gives it back by leaving it there.
+ */
+const sending = new Map<string, { text: string | null; attachments: readonly PendingAttachment[] }>();
 
 /** Send the composer's message; `mode` applies when a reply is already running. */
 export function sendChat(mode: QueueMode = "wait"): void {
 	void sendChatAsync(mode);
 }
 
-async function sendChatAsync(mode: QueueMode): Promise<void> {
-	// The composer belongs to a voice note until it is transcribed or cancelled.
-	const place = commandPlace();
+/** The message typed while the files of the one before go up. */
+function holdUntilUploaded(sessionKey: string, text: string, mode: QueueMode): void {
+	const before = sending.get(sessionKey);
+	const attachments = getPendingAttachments().filter((attachment) => !before?.attachments.includes(attachment));
+	// A second press, on the message that is going.
+	if (attachments.length === 0 && (!text || text === before?.text)) return;
+	S.setChatSeq(S.chatSeq + 1);
+	enqueueMessage({ seq: S.chatSeq, sessionKey, text, unsent: { attachments, mode } });
+	removePendingAttachments(attachments);
+	resetComposerAfterSend(sessionKey, text);
+}
+
+/** A message did not leave: the next ones go back to the composer with it, for the user to send again. */
+function returnUnsent(sessionKey: string, failedText: string | undefined): void {
+	const unsent = takeUnsent(sessionKey);
+	if (unsent.length === 0 && failedText === undefined) return;
+	returnPendingAttachments(unsent.flatMap((entry) => entry.unsent?.attachments ?? []));
+	const isOpen = S.chatInput && S.activeSessionKey === sessionKey;
+	const draft = isOpen ? (S.chatInput as HTMLTextAreaElement).value : loadDraft(sessionKey);
+	const text = [failedText, draft.trim(), ...unsent.map((entry) => entry.text)].filter(Boolean).join("\n\n");
+	if (isOpen) {
+		(S.chatInput as HTMLTextAreaElement).value = text;
+		chatAutoResize();
+	}
+	saveDraft(sessionKey, text);
+}
+
+async function sendUnsent(sessionKey: string): Promise<void> {
+	const [next, ...others] = takeUnsent(sessionKey);
+	for (const entry of others) enqueueMessage(entry);
+	if (!next?.unsent) return;
+	const { attachments, mode } = next.unsent;
+	returnPendingAttachments(attachments);
+	await sendMessage(commandPlace(sessionKey), { text: next.text, attachments, wasQueued: true }, mode);
+}
+
+async function sendMessage(place: CommandPlace, draft: OutgoingDraft, mode: QueueMode): Promise<void> {
+	const { text, attachments } = draft;
 	const sessionKey = place.key;
-	if (sending.has(sessionKey) || voiceNoteBusy()) return;
-	const text = (S.chatInput as HTMLTextAreaElement).value.trim();
-	const hasAttachments = hasPendingAttachments();
-	if (!((text || hasAttachments) && S.connected)) return;
-	const attachments = takePendingAttachments();
-	sending.add(sessionKey);
-	warmAudioPlayback();
+	const current = { text: text as string | null, attachments };
+	sending.set(sessionKey, current);
+	const leftComposer = (): void => {
+		current.text = null;
+		resetComposerAfterSend(sessionKey, text);
+	};
+	let sent = true;
 	try {
-		if (tryHandleLocalSlashCommand(text, hasAttachments)) return;
 		const voice = await attachedVoiceNote(sessionKey);
-		if (await trySendCustomCommand(text, attachments, place, mode, voice)) return;
+		if (await trySendCustomCommand(text, attachments, place, mode, voice, leftComposer)) return;
 		const contexts = elementContexts.value;
-		const outgoingText = withElementContext(normalizeOutgoingText(text, hasAttachments), contexts);
+		const outgoingText = withElementContext(normalizeOutgoingText(text, attachments.length > 0), contexts);
 		await dispatchChatMessage({
 			sessionKey,
 			text: outgoingText,
@@ -436,14 +485,32 @@ async function sendChatAsync(mode: QueueMode): Promise<void> {
 			onPrepared: () => {
 				rememberChatHistory(text);
 				takeElementContexts();
-				resetComposerAfterSend(sessionKey, text);
+				leftComposer();
 			},
 		});
 	} catch (cause) {
+		sent = false;
 		place.say("error", withReason(t("chat:media.uploadFailed"), cause));
 	} finally {
 		sending.delete(sessionKey);
+		if (sent) void sendUnsent(sessionKey);
+		else returnUnsent(sessionKey, draft.wasQueued ? text : undefined);
 	}
+}
+
+async function sendChatAsync(mode: QueueMode): Promise<void> {
+	const place = commandPlace();
+	// The composer belongs to a voice note until it is transcribed or cancelled.
+	if (voiceNoteBusy()) return;
+	const text = (S.chatInput as HTMLTextAreaElement).value.trim();
+	if (!((text || hasPendingAttachments()) && S.connected)) return;
+	if (sending.has(place.key)) {
+		holdUntilUploaded(place.key, text, mode);
+		return;
+	}
+	if (tryHandleLocalSlashCommand(text)) return;
+	warmAudioPlayback();
+	await sendMessage(place, { text, attachments: getPendingAttachments() }, mode);
 }
 
 export { chatAutoResize };

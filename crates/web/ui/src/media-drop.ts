@@ -19,8 +19,8 @@ export interface PendingAttachment {
 	mimeType: string;
 	sizeBytes: number;
 	dataUrl?: string;
-	/** The session whose message they go with: none before they are sent, while they follow the composer. */
-	sessionKey?: string;
+	/** The session whose message they go with. */
+	sessionKey: string;
 }
 
 const pending = signal<readonly PendingAttachment[]>([]);
@@ -46,7 +46,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
 	});
 }
 
-function addAttachment(file: File, dataUrl?: string): void {
+function addAttachment(sessionKey: string, file: File, dataUrl?: string): void {
 	pending.value = [
 		...pending.value,
 		{
@@ -56,17 +56,19 @@ function addAttachment(file: File, dataUrl?: string): void {
 			mimeType: file.type || "application/octet-stream",
 			sizeBytes: file.size,
 			dataUrl,
+			sessionKey,
 		},
 	];
 }
 
-/** Adds files to the next message. */
+/** Adds files to the next message of the session on screen. */
 export async function attachFiles(files: Iterable<File>): Promise<void> {
+	const sessionKey = sessionStore.activeSessionKey.value;
 	for (const file of files) {
 		if (file.size > MAX_FILE_SIZE) continue;
 		try {
 			const dataUrl = isImageFile(file) ? await readFileAsDataUrl(file) : undefined;
-			addAttachment(file, dataUrl);
+			addAttachment(sessionKey, file, dataUrl);
 		} catch (err) {
 			console.warn("[media-drop] Failed to read file:", err);
 		}
@@ -81,26 +83,15 @@ export function attachPastedFiles(event: ClipboardEvent): void {
 	void attachFiles(files);
 }
 
-export function clearPendingAttachments(): void {
-	pending.value = [];
-}
-
 /** Those of the session on screen. */
 export function getPendingAttachments(): readonly PendingAttachment[] {
 	const open = sessionStore.activeSessionKey.value;
-	return pending.value.filter(({ sessionKey = open }) => sessionKey === open);
+	return pending.value.filter(({ sessionKey }) => sessionKey === open);
 }
 
-/** Gives the files on screen to the message that is being sent: another session must not send them too. */
-export function takePendingAttachments(): readonly PendingAttachment[] {
-	const sessionKey = sessionStore.activeSessionKey.value;
-	const taken = new Set(getPendingAttachments());
-	if (taken.size > 0) {
-		pending.value = pending.value.map((attachment) =>
-			taken.has(attachment) ? { ...attachment, sessionKey } : attachment,
-		);
-	}
-	return getPendingAttachments();
+/** Puts back files that were taken out to be sent. */
+export function returnPendingAttachments(attachments: readonly PendingAttachment[]): void {
+	pending.value = [...attachments, ...pending.value];
 }
 
 /** Remove attachments consumed by a send without discarding newer selections. */

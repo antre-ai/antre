@@ -12,6 +12,7 @@
 import { signal } from "@preact/signals";
 import { callRpc, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { type PendingAttachment, returnPendingAttachments } from "../../media-drop";
 import { withReason } from "../../refusal";
 import { bumpSessionCount, cacheOutgoingUserMessage } from "../../sessions";
 import * as S from "../../state";
@@ -32,6 +33,13 @@ export interface QueuedEntry {
 	/** Handed to the running reply, waiting for it to read it. */
 	steering?: boolean;
 	reason?: QueueWaitReason;
+	/** Still in this page: it waits for the files of the message before it. */
+	unsent?: UnsentMessage;
+}
+
+export interface UnsentMessage {
+	attachments: readonly PendingAttachment[];
+	mode: QueueMode;
 }
 
 export function isQueueWaitReason(value: unknown): value is QueueWaitReason {
@@ -49,14 +57,14 @@ export function queuedForSession(sessionKey: string): QueuedEntry[] {
 
 /** The oldest entry the user can still act on. */
 export function nextActionableQueued(sessionKey: string): QueuedEntry | undefined {
-	return queuedForSession(sessionKey).find((entry) => !entry.steering);
+	return queuedForSession(sessionKey).find((entry) => !(entry.steering || entry.unsent));
 }
 
 function findEntry(sessionKey: string, seq: number): QueuedEntry | undefined {
 	return queuedMessages.value.find((e) => e.sessionKey === sessionKey && e.seq === seq);
 }
 
-function enqueueMessage(entry: QueuedEntry): void {
+export function enqueueMessage(entry: QueuedEntry): void {
 	queuedMessages.value = [
 		...queuedMessages.value.filter((e) => !(e.sessionKey === entry.sessionKey && e.seq === entry.seq)),
 		entry,
@@ -90,8 +98,10 @@ function setSteering(sessionKey: string, seq: number, steering: boolean): void {
 
 /** The server said why this session's messages wait. */
 export function setQueueWaitReason(sessionKey: string, reason: QueueWaitReason): void {
-	if (!queuedMessages.value.some((e) => e.sessionKey === sessionKey && e.reason !== reason)) return;
-	queuedMessages.value = queuedMessages.value.map((e) => (e.sessionKey === sessionKey ? { ...e, reason } : e));
+	if (!queuedMessages.value.some((e) => e.sessionKey === sessionKey && !e.unsent && e.reason !== reason)) return;
+	queuedMessages.value = queuedMessages.value.map((e) =>
+		e.sessionKey === sessionKey && !e.unsent ? { ...e, reason } : e,
+	);
 }
 
 interface ServerQueuedMessage {
@@ -118,13 +128,20 @@ export async function restoreQueuedFromServer(sessionKey: string): Promise<numbe
 	const restored: QueuedEntry[] = res.payload.messages
 		.filter((message): message is ServerQueuedMessage & { seq: number } => typeof message.seq === "number")
 		.map((message) => ({ seq: message.seq, sessionKey, text: message.text, steering: message.steering, reason }));
-	const others = queuedMessages.value.filter((e) => e.sessionKey !== sessionKey);
-	queuedMessages.value = [...others, ...restored];
+	const others = queuedMessages.value.filter((e) => e.sessionKey !== sessionKey || e.unsent);
+	queuedMessages.value = [...restored, ...others];
 	return restored.reduce((max, entry) => Math.max(max, entry.seq), 0);
 }
 
 export function clearQueuedMessages(sessionKey: string): void {
 	queuedMessages.value = queuedMessages.value.filter((entry) => entry.sessionKey !== sessionKey || entry.steering);
+}
+
+/** Takes out the messages of this session that are still in this page. */
+export function takeUnsent(sessionKey: string): QueuedEntry[] {
+	const unsent = queuedForSession(sessionKey).filter((entry) => entry.unsent);
+	queuedMessages.value = queuedMessages.value.filter((entry) => !unsent.includes(entry));
+	return unsent;
 }
 
 /** Another client (or this one) removed a queued message on the server. */
@@ -190,13 +207,14 @@ export function handleSteerReturned(sessionKey: string, seqs: number[]): void {
 // These throw why the server refuses.
 
 export async function removeQueued(entry: QueuedEntry): Promise<void> {
-	await callRpc("chat.cancel_queued", { sessionKey: entry.sessionKey, seq: entry.seq });
+	if (!entry.unsent) await callRpc("chat.cancel_queued", { sessionKey: entry.sessionKey, seq: entry.seq });
 	removeEntry(entry.sessionKey, entry.seq);
 }
 
 /** Take the message back into the composer, ahead of any draft there. */
 export async function editQueued(entry: QueuedEntry): Promise<void> {
 	await removeQueued(entry);
+	if (entry.unsent) returnPendingAttachments(entry.unsent.attachments);
 	const input = S.chatInput;
 	if (input) {
 		const draft = input.value.trim();

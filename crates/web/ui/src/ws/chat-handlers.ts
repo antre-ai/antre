@@ -1,14 +1,8 @@
 // ── Chat event handler functions ──────────────────────────────
 
-import {
-	type ChannelFooterInfo,
-	chatAddErrorCard,
-	chatAddErrorMsg,
-	stripChannelPrefix,
-	updateTokenBar,
-} from "../chat-ui";
+import { type ChannelFooterInfo, chatAddErrorCard, stripChannelPrefix, updateTokenBar } from "../chat-ui";
 import { formatNumber } from "../format";
-import { localizeStructuredError } from "../helpers";
+import { localizeStructuredError, parseErrorMessage } from "../helpers";
 import { t } from "../i18n";
 import { maybeRefreshFullContext, renderCompactCard } from "../pages/ChatPage";
 import { noteReplyFinished } from "../pages/chat/background-notify";
@@ -546,8 +540,9 @@ function handleChatError(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	settleRunningTools("cancelled");
 	// A parked run has its own status line, sent as `quota_wait`.
 	if (p.error?.type !== "quota_wait") {
-		if (p.error?.title) chatAddErrorCard({ ...p.error, title: p.error.title, ...localizeStructuredError(p.error) });
-		else chatAddErrorMsg(reasonOf(p.message, t("errors:generic.detail")));
+		if (p.error?.title)
+			chatAddErrorCard({ ...p.error, title: p.error.title, ...localizeStructuredError(p.error), canRetry: true });
+		else chatAddErrorCard({ ...parseErrorMessage(reasonOf(p.message, t("errors:generic.detail"))), canRetry: true });
 	}
 	S.setStreamText("");
 	S.setVoicePending(false);
