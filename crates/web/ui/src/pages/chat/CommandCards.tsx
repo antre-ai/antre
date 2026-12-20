@@ -32,7 +32,7 @@ function ModesCard<Mode extends ModeChoice>({ modes, onSelect }: ModesCardProps<
 					<ListRow
 						key={mode.id}
 						title={`${index + 1}. ${mode.name}`}
-						badges={<span className="an-mono text-xs text-ink-muted">{mode.id}</span>}
+						badges={<span className="font-code text-code-sm text-ink-muted">{mode.id}</span>}
 						meta={mode.description}
 						selected={session?.mode_id === mode.id}
 						onSelect={() => onSelect(mode)}

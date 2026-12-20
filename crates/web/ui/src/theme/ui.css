@@ -747,7 +747,6 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-empty--compact > .an-empty__title { font: inherit; font-size: 14px; line-height: 20px; color: inherit; }
 .an-empty--compact > .an-empty__action { align-items: flex-start; }
 .an-loading { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: 13px; line-height: 18px; }
-.an-working { display: inline-flex; align-items: center; gap: var(--space-2); font-family: var(--font-display); font-size: 12px; font-weight: 500; color: var(--lantern-ink); }
 .an-loading--block { justify-content: center; padding: var(--space-12) var(--space-6); }
 .an-progress { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .an-progress__head { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 12px; line-height: 16px; color: var(--ink); }

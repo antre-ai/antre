@@ -99,7 +99,7 @@ function UsageCard({ data, nowMs = Date.now() }: UsageCardProps): VNode {
 							<ListRow
 								key={`${provider}::${model}`}
 								data-testid="usage-model"
-								title={<span className="an-mono">{`${provider}::${model}`}</span>}
+								title={<span className="font-code text-code-sm">{`${provider}::${model}`}</span>}
 								meta={`${cost === null ? t("chat:usage.noPrice") : formatCurrency(cost, data.currency)} · ${tokenSummary(tokens)}`}
 							/>
 						))}

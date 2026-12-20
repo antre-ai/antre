@@ -165,7 +165,7 @@ function TaskRow({ task, onOpen }: { task: ShellTask; onOpen: (id: string) => vo
 			data-task-id={task.id}
 			data-status={task.status}
 			title={
-				<span className="an-mono line-clamp-2" {...cutTipAttributes(task.command)}>
+				<span className="line-clamp-2 font-code text-code-sm" {...cutTipAttributes(task.command)}>
 					{task.command}
 				</span>
 			}

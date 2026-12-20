@@ -124,7 +124,7 @@ function AlwaysScope({ approval, disabled }: AlwaysScopeProps) {
 			disabled={disabled}
 			options={alwaysOptions.map((option, index) => ({
 				value: option,
-				label: index === 0 ? t("approvals.alwaysExact") : <code className="an-mono">{option}</code>,
+				label: index === 0 ? t("approvals.alwaysExact") : <code className="font-code text-code-sm">{option}</code>,
 			}))}
 		/>
 	);

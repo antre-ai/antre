@@ -66,7 +66,10 @@ export function WorkingStatus({ step, retry }: WorkingStatusProps): VNode | null
 	const secondsToRetry = retry ? Math.ceil((retry.at - Date.now()) / SECOND_MS) : 0;
 	const waits = retry !== undefined && secondsToRetry > 0;
 	return (
-		<span className="an-working thread-working" data-testid="working-status">
+		<span
+			className="thread-working inline-flex items-center gap-2 font-display text-xs font-medium text-lantern-ink"
+			data-testid="working-status"
+		>
 			<StatusDot tone="agent" live />
 			<span>
 				<span role="status">{waits ? retry.reason : (step ?? t("chat:working"))}</span>

@@ -69,7 +69,7 @@ function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 			data-wait-reason={entry.reason}
 		>
 			<Icon name="clock" className="queued-icon" />
-			<div className="queued-text an-grow" {...cutTipAttributes(entry.text)}>
+			<div className="queued-text min-w-0 grow" {...cutTipAttributes(entry.text)}>
 				{entry.text}
 			</div>
 			<Badge
