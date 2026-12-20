@@ -145,29 +145,25 @@ web UI concerns separate from API and agent logic in the gateway.
 
 ### 7. Frontend (`crates/web/ui/src/`)
 
-The TypeScript frontend handles streaming via WebSocket:
+The page draws the thread with Preact components, from a list of typed items:
+no HTML is built from a reply.
 
-1. **websocket.ts** - Receives WebSocket frames and dispatches to handlers
-2. **events.ts** - Event bus for distributing events to components
-3. **state.js** - Manages streaming state (`streamText`, `streamEl`)
+1. **`websocket.ts`** receives the frames and passes them to the listeners of
+   `events.ts`.
+2. **`ws/chat-handlers.ts`** has one handler for each state of the table above. A
+   `delta` is added to what its session has said so far, whichever session is
+   open, and to the thread when that session is on screen.
+3. **`pages/chat/transcript/store.ts`** holds the items of the thread in
+   `transcriptItems`, a signal. `queueAssistantDelta` keeps the deltas of a reply
+   and adds them to its item once per frame, since they come faster than the
+   screen is drawn. `flushPendingDeltas` applies them at once, before the end of
+   the reply replaces its text.
+4. **`markdown/streaming.ts`** (`BlockStream`) reads only what is new: a block
+   that is finished keeps its key and its object, so its component is not drawn
+   again. See [Chat Markdown](frontend.md#chat-markdown).
 
-When a `delta` event arrives:
-
-```javascript
-function handleChatDelta(p, isActive, isChatPage) {
-  if (!(p.text && isActive && isChatPage)) return;
-  removeThinking();
-  if (!S.streamEl) {
-    S.setStreamText("");
-    S.setStreamEl(document.createElement("div"));
-    S.streamEl.className = "msg assistant";
-    S.chatMsgBox.appendChild(S.streamEl);
-  }
-  S.setStreamText(S.streamText + p.text);
-  setSafeMarkdownHtml(S.streamEl, S.streamText);
-  S.chatMsgBox.scrollTop = S.chatMsgBox.scrollHeight;
-}
-```
+A reply that was already running when the page opens starts from the text that the
+server has (`resumeStreamedText`), and the deltas that follow continue it.
 
 ## Data Flow
 
