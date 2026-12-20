@@ -34,6 +34,8 @@ npm run gallery        # http://127.0.0.1:4180
    a warning or a button. Green, orange, red and indigo are states.
 7. **Texts go through the locales**, in the four languages. A button is a verb
    and its object: "Save the channel", not "OK". No emoji. See [Words](#words).
+   What a component reads with `t()` while it is drawn follows the language; a
+   text kept in a signal or a constant does not, so keep its key.
 
 ## Tokens
 

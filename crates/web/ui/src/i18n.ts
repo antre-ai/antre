@@ -154,13 +154,15 @@ export function init(): Promise<void> {
 }
 
 /**
- * Global translation function for imperative DOM code.
+ * A text in the language of the app. A component that draws it is drawn again when the language changes.
  *   t("common:actions.save")
  *   t("errors:usageLimitReached.title", { planType: "free" })
  *
  * Namespace can be specified with colon prefix or via the `ns` option.
  */
 export function t(key: string, opts?: string | Record<string, unknown>): string {
+	// Read for the components that draw it: signals redraw them when it changes.
+	void locale.value;
 	return i18next.t(key, opts as Record<string, unknown>);
 }
 

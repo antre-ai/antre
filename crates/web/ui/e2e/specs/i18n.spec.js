@@ -193,6 +193,23 @@ test.describe("i18n", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	for (const [section, words] of [
+		["hooks", ["Reload the hooks", "Relire les hooks"]],
+		["skills", ["Disable third-party skills", "Désactiver les compétences tierces"]],
+		["mcp", ["Refresh", "Actualiser"]],
+		["mods", ["Install", "Installer"]],
+	]) {
+		test(`the ${section} page follows the language while it is open`, async ({ page }) => {
+			const pageErrors = await navigateAndWait(page, `/settings/${section}`);
+			const button = (name) => page.locator("#pageContent").getByRole("button", { name, exact: true }).first();
+			await expect(button(words[0])).toBeVisible();
+			await page.evaluate(() => window.__antre_modules.i18n.setLocale("fr"));
+			await expect(button(words[1])).toBeVisible();
+			await expect(button(words[0])).toHaveCount(0);
+			expect(pageErrors).toEqual([]);
+		});
+	}
+
 	test("structured error keys resolve to localized chat error text with fallback", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 
