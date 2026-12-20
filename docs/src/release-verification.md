@@ -6,7 +6,6 @@ Antre releases use **multiple signing layers** to provide strong supply chain gu
 |--------|--------|-------------|
 | **GitHub Artifact Attestations** (CI-generated) | Artifact was built by this repo's GitHub Actions workflow | `gh attestation verify` |
 | **Sigstore** (keyless, CI-generated) | Artifact was built by GitHub Actions from this repo | `cosign verify-blob` |
-| **GPG** (YubiKey-resident key, maintainer-signed) | A specific maintainer authorized the release | `gpg --verify` |
 | **SHA256/SHA512 checksums** | File integrity (no corruption/tampering in transit) | `sha256sum --check` |
 
 All attestations are publicly visible on the
@@ -14,9 +13,9 @@ All attestations are publicly visible on the
 
 ## macOS Release Credentials
 
-No macOS app is released at the moment: the native apps were removed and the
-Tauri shell (`apps/tauri`) has no release job yet. These secrets and
-`scripts/notarize-macos.sh` are kept for it. macOS bundles are signed with a
+The desktop shell (`apps/tauri`) is released for macOS without code signing
+for now. These secrets and `scripts/notarize-macos.sh` are kept for when it
+is signed and notarized. macOS bundles are signed with a
 Developer ID Application certificate and notarized using a **team App Store Connect API key** from
 [Users and Access > Integrations](https://appstoreconnect.apple.com/access/integrations/api).
 No Apple ID password or app-specific password is required for notarization.
@@ -49,15 +48,12 @@ submission is still needed to verify end-to-end notarization. Retire legacy
 ## Quick Verification
 
 The easiest way to verify a release is with the included script. It checks
-each artifact's Sigstore bundle with `cosign` and its GPG signature with
-`gpg`, so it needs both installed:
+each artifact's Sigstore bundle with `cosign`, so it needs cosign v2.4 or
+later:
 
 ```bash
-# Verify all artifacts for a release (fetches GPG key automatically)
+# Verify all artifacts for a release
 ./scripts/verify-release.sh --version VERSION
-
-# Before the maintainer has GPG-signed a new release
-./scripts/verify-release.sh --no-gpg --version VERSION
 
 # Also check SHA256 checksums
 ./scripts/verify-release.sh --checksums --version VERSION
@@ -101,33 +97,7 @@ curl -LO https://github.com/antre-ai/antre/releases/download/VERSION/antre-VERSI
 sha256sum --check antre-VERSION-x86_64-unknown-linux-gnu.tar.gz.sha256
 ```
 
-#### 2. Verify GPG signature
-
-The maintainer's GPG key fingerprint is:
-
-```
-3103 20A8 CC1C 5BA8 6AD0  9040 C045 1BAD F764 9BBF
-```
-
-```bash
-# Import the maintainer's public key (one-time)
-curl -fsSL https://pen.so/gpg.asc | gpg --import
-
-# Confirm the fingerprint matches
-gpg --fingerprint F7649BBF
-
-# Download the detached signature
-curl -LO https://github.com/antre-ai/antre/releases/download/VERSION/antre-VERSION-x86_64-unknown-linux-gnu.tar.gz.asc
-
-# Verify
-gpg --verify \
-  antre-VERSION-x86_64-unknown-linux-gnu.tar.gz.asc \
-  antre-VERSION-x86_64-unknown-linux-gnu.tar.gz
-```
-
-You should see `Good signature from ...` with the maintainer's identity.
-
-#### 3. Verify the Sigstore bundle
+#### 2. Verify the Sigstore bundle
 
 Each artifact has a Sigstore bundle (`.sigstore.json`) holding the signature,
 the signing certificate and the Rekor transparency-log proof. Verifying it
@@ -165,7 +135,7 @@ cosign verify-blob \
   FILE
 ```
 
-#### 4. Verify Docker images
+#### 3. Verify Docker images
 
 ```bash
 cosign verify \
@@ -190,14 +160,10 @@ This guards against a compromised maintainer laptop — even if someone steals
 credentials, they cannot reproduce a valid Sigstore certificate from the CI
 environment. Signatures are recorded in Sigstore's Rekor transparency log.
 
-**GPG signatures** prove the release was reviewed and authorized by a specific
-maintainer holding the corresponding private key. Because the key lives on a
-YubiKey hardware token, compromise requires physical access to the device plus
-the PIN.
-
-Together, these layers create a strong chain: GitHub attestations and Sigstore
-prove *where* the artifact was built (CI), and GPG proves *who* authorized it
-(maintainer with hardware key).
+These layers prove *where* and *from what* an artifact was built. No layer
+carries a signature made outside GitHub: someone able to push a release tag to
+this repository would get valid attestations and Sigstore bundles for what
+they build.
 
 ## Release Artifacts Per File
 
@@ -208,50 +174,3 @@ Each release artifact (`.deb`, `.rpm`, `.tar.gz`, `.exe`, `.msi`, etc.) may have
 | `.sha256` | CI | SHA-256 checksum |
 | `.sha512` | CI | SHA-512 checksum |
 | `.sigstore.json` | CI | Sigstore bundle: signature, certificate and transparency-log proof |
-| `.asc` | Maintainer | GPG detached armored signature |
-
-## For Maintainers: Signing a Release
-
-After CI publishes a release, sign the artifacts locally using your
-YubiKey-resident GPG key:
-
-```bash
-# Sign the latest release (prompts for YubiKey PIN/touch)
-./scripts/gpg-sign-release.sh
-
-# Sign a specific version
-./scripts/gpg-sign-release.sh 20260331.01
-
-# Use a specific key
-./scripts/gpg-sign-release.sh --key 0xABCD1234 20260331.01
-
-# Dry run (sign locally, don't upload)
-./scripts/gpg-sign-release.sh --dry-run 20260331.01
-```
-
-The script:
-1. Downloads all release packages from GitHub
-2. Verifies their SHA256 checksums against CI-generated values
-3. Creates `.asc` detached GPG signatures for each artifact
-4. Uploads the `.asc` files to the GitHub release
-
-### Prerequisites
-
-- [GitHub CLI](https://cli.github.com/) (`gh`) authenticated
-- GPG with your signing key available (YubiKey inserted)
-- The `GPG_KEY_ID` environment variable or `--key` flag if you have
-  multiple secret keys
-
-### Publish Your Public Key
-
-Upload your public GPG key so users can verify signatures:
-
-```bash
-# Export and upload to a keyserver
-gpg --export --armor YOUR_KEY_ID | \
-  curl -T - https://keys.openpgp.org
-
-# Also add to your GitHub profile:
-# Settings > SSH and GPG keys > New GPG key
-gpg --export --armor YOUR_KEY_ID
-```

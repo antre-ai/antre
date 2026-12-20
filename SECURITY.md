@@ -31,7 +31,6 @@ All release artifacts are protected with multiple verification layers:
 
 - **[GitHub artifact attestations](https://github.com/antre-ai/antre/attestations)** — SLSA v1.0 Build Level 2 provenance
 - **[Sigstore](https://sigstore.dev) keyless signing** — OIDC-bound CI signatures recorded in the Rekor transparency log
-- **GPG signing** — maintainer authorization via YubiKey-resident key
 
 ### Quick verification (recommended)
 
