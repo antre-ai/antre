@@ -31,7 +31,7 @@
 .an-btn--ghost { background: transparent; border-color: transparent; color: var(--ink); }
 .an-btn--danger { --btn-hover: var(--state-error-wash); background: transparent; border-color: var(--state-error); color: var(--state-error); }
 .an-btn--sm { min-height: var(--control-s); padding: 3px var(--space-2); gap: 6px; border-radius: var(--corner-s); font-size: 12px; }
-.an-btn--lg { min-height: var(--control-l); padding: 3px var(--space-5); font-size: 15px; }
+.an-btn--lg { min-height: var(--control-l); padding: 3px var(--space-5); font-size: 15px; line-height: 20px; }
 .an-btn--icon { flex: none; width: var(--control-m); height: var(--control-m); padding: 0; }
 .an-btn--sm.an-btn--icon { width: var(--control-s); height: var(--control-s); }
 .an-btn--lg.an-btn--icon { width: var(--control-l); height: var(--control-l); }

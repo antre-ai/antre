@@ -1,7 +1,7 @@
 // Rows of a table or a list that act, code to copy, and labels of any length.
 
 const { expect, test } = require("@playwright/test");
-const { openGallery, SCREENS } = require("./helpers");
+const { FAMILIES, openGallery, SCREENS } = require("./helpers");
 
 test.describe("a table whose rows open", () => {
 	const row = (page, host) => page.getByTestId("calls").getByRole("row").filter({ hasText: host });
@@ -268,6 +268,24 @@ test("a text that is cut is whole in its tooltip, and only then", async ({ page 
 		.getByText("ElevenLabs multilingual v3, from your own recordings", { exact: true })
 		.hover();
 	await expect(tip).toHaveText("ElevenLabs multilingual v3, from your own recordings");
+});
+
+test("a label that is whole does not repeat itself in a tooltip", async ({ page }) => {
+	for (const family of FAMILIES) {
+		await openGallery(page, family);
+		// A line too low for its letters counts as cut, though nothing is hidden.
+		const tight = await page.evaluate(() =>
+			[...document.querySelectorAll("[data-tip-cut]")]
+				.map((owner) => owner.querySelector(".an-btn__label, .an-chip__label, .an-tab__label") ?? owner)
+				.filter(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight && scrollHeight < clientHeight + 10)
+				.map(({ textContent, parentElement }) => `${parentElement.className}: ${textContent}`),
+		);
+		expect(tight, family).toEqual([]);
+	}
+	await openGallery(page, "actions");
+	await page.locator(".an-btn--lg:not(.an-btn--icon)").first().hover();
+	await page.waitForFunction((from) => performance.now() - from > 700, await page.evaluate(() => performance.now()));
+	await expect(page.getByRole("tooltip")).toBeHidden();
 });
 
 test("the keyboard shows the whole row that it is on", async ({ page }) => {
