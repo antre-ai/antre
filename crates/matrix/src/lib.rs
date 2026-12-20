@@ -8,6 +8,7 @@ pub mod handler;
 pub mod oidc;
 pub mod outbound;
 pub mod plugin;
+mod removal;
 pub mod state;
 pub mod verification;
 

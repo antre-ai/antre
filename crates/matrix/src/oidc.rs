@@ -26,7 +26,7 @@ use {
 
 use antre_channels::{Error as ChannelError, Result as ChannelResult};
 
-use crate::client::AuthenticatedMatrixAccount;
+use crate::{client::AuthenticatedMatrixAccount, state::AccountTasks};
 
 /// Data returned when the first phase of OIDC login succeeds.
 pub(crate) struct OidcLoginPending {
@@ -67,7 +67,7 @@ impl fmt::Debug for PersistedOidcSession {
     }
 }
 
-fn oidc_session_path(account_id: &str) -> PathBuf {
+pub(crate) fn oidc_session_path(account_id: &str) -> PathBuf {
     antre_config::data_dir().join("matrix").join(format!(
         "{}-oidc-session.json",
         sanitize_account_id(account_id)
@@ -390,11 +390,12 @@ pub(crate) async fn start_oidc_login(
 }
 
 /// Phase 2: Complete the OIDC login after the user authenticated in the browser.
-#[instrument(skip(client, callback_url), fields(account_id))]
+#[instrument(skip(client, callback_url, tasks), fields(account_id))]
 pub(crate) async fn finish_oidc_login(
     client: &Client,
     account_id: &str,
     callback_url: &str,
+    tasks: &AccountTasks,
 ) -> ChannelResult<AuthenticatedMatrixAccount> {
     let url: Url = callback_url
         .parse()
@@ -411,7 +412,7 @@ pub(crate) async fn finish_oidc_login(
     })?;
 
     save_oidc_session(account_id, &session).await?;
-    spawn_session_persistence_task(client, account_id);
+    spawn_session_persistence_task(client, account_id, tasks);
 
     client
         .encryption()
@@ -441,10 +442,11 @@ pub(crate) async fn finish_oidc_login(
 }
 
 /// Restore a previously saved OIDC session (used during `authenticate_client`).
-#[instrument(skip(client), fields(account_id))]
+#[instrument(skip(client, tasks), fields(account_id))]
 pub(crate) async fn restore_oidc_session(
     client: &Client,
     account_id: &str,
+    tasks: &AccountTasks,
 ) -> ChannelResult<AuthenticatedMatrixAccount> {
     let persisted = load_oidc_session(account_id).await?.ok_or_else(|| {
         ChannelError::invalid_input(
@@ -481,7 +483,7 @@ pub(crate) async fn restore_oidc_session(
         .await
         .map_err(|error| ChannelError::external("matrix oidc restore session", error))?;
 
-    spawn_session_persistence_task(client, account_id);
+    spawn_session_persistence_task(client, account_id, tasks);
 
     client
         .encryption()
@@ -497,13 +499,13 @@ pub(crate) async fn restore_oidc_session(
 }
 
 /// Spawn a background task that persists refreshed tokens to disk.
-fn spawn_session_persistence_task(client: &Client, account_id: &str) {
+fn spawn_session_persistence_task(client: &Client, account_id: &str, tasks: &AccountTasks) {
     let mut rx = client.subscribe_to_session_changes();
     let account_id = account_id.to_string();
     let client = client.clone();
 
-    tokio::spawn(async move {
-        while let Ok(change) = rx.recv().await {
+    tasks.spawn(|cancel| async move {
+        while let Some(Ok(change)) = cancel.run_until_cancelled(rx.recv()).await {
             match change {
                 matrix_sdk::SessionChange::TokensRefreshed => {
                     if let Some(session) = client.oauth().full_session()

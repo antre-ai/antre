@@ -21,7 +21,7 @@ use antre_channels::{Error as ChannelError, Result as ChannelResult};
 use crate::{
     config::{MatrixAccountConfig, MatrixAuthMode, MatrixOwnershipMode},
     handler, oidc,
-    state::AccountStateMap,
+    state::{AccountStateMap, AccountTasks},
     verification,
 };
 
@@ -72,13 +72,14 @@ pub(crate) async fn build_client(
         .map_err(|error| ChannelError::external("matrix client build", error))
 }
 
-#[instrument(skip(config), fields(account_id))]
+#[instrument(skip(config, tasks), fields(account_id))]
 pub(crate) async fn build_and_authenticate_client(
     account_id: &str,
     config: &MatrixAccountConfig,
+    tasks: &AccountTasks,
 ) -> ChannelResult<(Client, AuthenticatedMatrixAccount)> {
     let client = build_client(account_id, config).await?;
-    match authenticate_client(&client, account_id, config).await {
+    match authenticate_client(&client, account_id, config, tasks).await {
         Ok(authenticated) => Ok((client, authenticated)),
         Err(error) if should_rebuild_store_after_auth_error(config, &error) => {
             warn!(
@@ -87,7 +88,7 @@ pub(crate) async fn build_and_authenticate_client(
             );
             reset_store_path(account_id)?;
             let client = build_client(account_id, config).await?;
-            let authenticated = authenticate_client(&client, account_id, config).await?;
+            let authenticated = authenticate_client(&client, account_id, config, tasks).await?;
             Ok((client, authenticated))
         },
         Err(error) => Err(error),
@@ -185,11 +186,12 @@ pub(crate) fn auth_mode(config: &MatrixAccountConfig) -> ChannelResult<AuthMode>
     Ok(AuthMode::Password)
 }
 
-#[instrument(skip(client, config), fields(account_id))]
+#[instrument(skip(client, config, tasks), fields(account_id))]
 pub(crate) async fn authenticate_client(
     client: &Client,
     account_id: &str,
     config: &MatrixAccountConfig,
+    tasks: &AccountTasks,
 ) -> ChannelResult<AuthenticatedMatrixAccount> {
     match auth_mode(config)? {
         AuthMode::AccessToken => {
@@ -226,7 +228,7 @@ pub(crate) async fn authenticate_client(
                 ownership_startup_error: None,
             })
         },
-        AuthMode::Oidc => oidc::restore_oidc_session(client, account_id).await,
+        AuthMode::Oidc => oidc::restore_oidc_session(client, account_id, tasks).await,
     }
 }
 
@@ -370,12 +372,12 @@ where
     }
 }
 
-#[instrument(skip(client, accounts, cancel), fields(account_id))]
+#[instrument(skip(client, accounts, tasks), fields(account_id))]
 pub(crate) async fn sync_once_and_spawn_loop(
     client: &Client,
     account_id: &str,
     accounts: &AccountStateMap,
-    cancel: CancellationToken,
+    tasks: &AccountTasks,
 ) -> ChannelResult<()> {
     info!(account_id, "performing initial sync...");
     client
@@ -430,7 +432,7 @@ pub(crate) async fn sync_once_and_spawn_loop(
 
     let account_id_for_sync = account_id.to_string();
     let client_for_sync = client.clone();
-    tokio::spawn(async move {
+    tasks.spawn(|cancel| async move {
         retry_loop(
             || client_for_sync.sync(SyncSettings::default()),
             &account_id_for_sync,
@@ -449,7 +451,7 @@ fn ensure_store_path(account_id: &str) -> ChannelResult<PathBuf> {
     Ok(path)
 }
 
-fn store_path(account_id: &str) -> PathBuf {
+pub(crate) fn store_path(account_id: &str) -> PathBuf {
     antre_config::data_dir()
         .join("matrix")
         .join(account_store_component(account_id))

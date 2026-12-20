@@ -33,7 +33,6 @@ use {
         sync::{Arc, Mutex, RwLock, atomic::AtomicBool},
         time::{Duration, Instant},
     },
-    tokio_util::sync::CancellationToken,
 };
 
 fn message_event(value: serde_json::Value) -> OriginalSyncRoomMessageEvent {
@@ -63,7 +62,7 @@ fn account_state_map(initial_sync_complete: bool) -> AccountStateMap {
         client,
         message_log: None,
         event_sink: None,
-        cancel: CancellationToken::new(),
+        tasks: Default::default(),
         bot_user_id: "@bot:example.org".into(),
         ownership_startup_error: None,
         initial_sync_complete: AtomicBool::new(initial_sync_complete),

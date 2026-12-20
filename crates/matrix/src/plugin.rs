@@ -6,12 +6,11 @@ use std::{
 use {
     async_trait::async_trait,
     matrix_sdk::encryption::{VerificationState, recovery::RecoveryState},
-    tokio_util::sync::CancellationToken,
     tracing::{info, instrument, warn},
 };
 
 use antre_channels::{
-    ChannelConfigView, Error as ChannelError, Result as ChannelResult,
+    ChannelConfigView, Error as ChannelError, RemovalWarning, Result as ChannelResult,
     message_log::MessageLog,
     otp::{OtpChallengeInfo, OtpState},
     plugin::{
@@ -24,7 +23,8 @@ use crate::{
     client,
     config::{MatrixAccountConfig, MatrixOwnershipMode, RedactedConfig},
     outbound::MatrixOutbound,
-    state::{AccountState, AccountStateMap, VerificationPrompt},
+    removal,
+    state::{AccountState, AccountStateMap, AccountTasks, VerificationPrompt},
 };
 
 fn verification_state_label(state: VerificationState) -> &'static str {
@@ -174,6 +174,40 @@ impl MatrixPlugin {
         self
     }
 
+    #[cfg(test)]
+    pub(crate) fn insert_account(&self, state: AccountState) {
+        self.accounts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(state.account_id.clone(), state);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn account_tasks(&self, account_id: &str) -> Option<AccountTasks> {
+        let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
+        accounts.get(account_id).map(|state| state.tasks.clone())
+    }
+
+    fn take_account(&self, account_id: &str) -> Option<AccountState> {
+        self.accounts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(account_id)
+    }
+
+    /// The error to return when another account is connected as this Matrix user.
+    fn already_connected(&self, account_id: &str, bot_user_id: &str) -> Option<ChannelError> {
+        let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
+        accounts
+            .iter()
+            .find(|(id, state)| *id != account_id && state.bot_user_id == bot_user_id)
+            .map(|(id, _)| {
+                ChannelError::invalid_input(format!(
+                    "Matrix user {bot_user_id} is already connected as account '{id}'"
+                ))
+            })
+    }
+
     /// List pending OTP challenges for a specific account.
     pub fn pending_otp_challenges(&self, account_id: &str) -> Vec<OtpChallengeInfo> {
         let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
@@ -294,27 +328,15 @@ impl ChannelPlugin for MatrixPlugin {
 
         info!(account_id, homeserver = %cfg.homeserver, "starting matrix account");
 
+        let tasks = AccountTasks::default();
         let (client, authenticated) =
-            client::build_and_authenticate_client(account_id, &cfg).await?;
+            client::build_and_authenticate_client(account_id, &cfg, &tasks).await?;
         let bot_user_id = authenticated.user_id;
 
-        // Guard: reject if another account is already connected as this Matrix user.
-        {
-            let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
-            for (aid, state) in accounts.iter() {
-                if aid != account_id
-                    && state.bot_user_id == bot_user_id.as_str()
-                    && !state.bot_user_id.is_empty()
-                {
-                    return Err(ChannelError::invalid_input(format!(
-                        "Matrix user {} is already connected as account '{aid}'",
-                        bot_user_id,
-                    )));
-                }
-            }
+        if let Some(error) = self.already_connected(account_id, bot_user_id.as_str()) {
+            tasks.stop().await;
+            return Err(error);
         }
-
-        let cancel = CancellationToken::new();
 
         {
             let otp_cooldown = cfg.otp_cooldown_secs;
@@ -327,7 +349,7 @@ impl ChannelPlugin for MatrixPlugin {
                 client: client.clone(),
                 message_log: self.message_log.clone(),
                 event_sink: self.event_sink.clone(),
-                cancel: cancel.clone(),
+                tasks: tasks.clone(),
                 bot_user_id: bot_user_id.to_string(),
                 ownership_startup_error: authenticated.ownership_startup_error,
                 initial_sync_complete: AtomicBool::new(false),
@@ -339,24 +361,34 @@ impl ChannelPlugin for MatrixPlugin {
         }
 
         client::register_event_handlers(&client, account_id, &self.accounts, &bot_user_id);
-        client::sync_once_and_spawn_loop(&client, account_id, &self.accounts, cancel.clone())
-            .await?;
+        client::sync_once_and_spawn_loop(&client, account_id, &self.accounts, &tasks).await?;
 
         Ok(())
     }
 
     async fn stop_account(&mut self, account_id: &str) -> ChannelResult<()> {
-        let cancel = {
-            let mut accounts = self.accounts.write().unwrap_or_else(|e| e.into_inner());
-            accounts.remove(account_id).map(|s| s.cancel)
-        };
-        if let Some(cancel) = cancel {
-            cancel.cancel();
-            info!(account_id, "matrix account stopped");
-        } else {
-            warn!(account_id, "matrix account not found");
+        match self.take_account(account_id) {
+            Some(state) => {
+                state.tasks.stop().await;
+                info!(account_id, "matrix account stopped");
+            },
+            None => warn!(account_id, "matrix account not found"),
         }
         Ok(())
+    }
+
+    async fn remove_account(&mut self, account_id: &str) -> ChannelResult<Vec<RemovalWarning>> {
+        let mut warnings = Vec::new();
+        match self.take_account(account_id) {
+            Some(state) => {
+                state.tasks.stop().await;
+                warnings.extend(removal::sign_out(&state.client, &state.config).await);
+                info!(account_id, "matrix account removed");
+            },
+            None => warnings.extend(removal::not_signed_out(account_id)),
+        }
+        warnings.extend(removal::erase_account(account_id, &self.account_ids()).await);
+        Ok(warnings)
     }
 
     async fn retry_account_setup(&mut self, account_id: &str) -> ChannelResult<()> {
@@ -529,7 +561,7 @@ impl ChannelPlugin for MatrixPlugin {
                     client: mx_client.clone(),
                     message_log: self.message_log.clone(),
                     event_sink: self.event_sink.clone(),
-                    cancel: CancellationToken::new(),
+                    tasks: AccountTasks::default(),
                     bot_user_id: String::new(),
                     ownership_startup_error: None,
                     initial_sync_complete: AtomicBool::new(false),
@@ -556,17 +588,21 @@ impl ChannelPlugin for MatrixPlugin {
         csrf_state: &str,
         callback_url: &str,
     ) -> ChannelResult<serde_json::Value> {
-        let (account_id, mx_client) = {
+        let (account_id, mx_client, tasks) = {
             let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
             let mut found = None;
             for (aid, state) in accounts.iter() {
                 let pending = state.oidc_pending.lock().unwrap_or_else(|e| e.into_inner());
                 if pending.as_ref().is_some_and(|p| p.csrf_state == csrf_state) {
-                    found = Some((aid.clone(), pending.as_ref().map(|p| p.client.clone())));
+                    found = Some((
+                        aid.clone(),
+                        pending.as_ref().map(|p| p.client.clone()),
+                        state.tasks.clone(),
+                    ));
                     break;
                 }
             }
-            let (aid, client_opt) = found.ok_or_else(|| {
+            let (aid, client_opt, tasks) = found.ok_or_else(|| {
                 ChannelError::invalid_input("no pending OIDC login matches this state token")
             })?;
             (
@@ -574,27 +610,16 @@ impl ChannelPlugin for MatrixPlugin {
                 client_opt.ok_or_else(|| {
                     ChannelError::invalid_input("pending OIDC state has no client")
                 })?,
+                tasks,
             )
         };
 
         let authenticated =
-            crate::oidc::finish_oidc_login(&mx_client, &account_id, callback_url).await?;
+            crate::oidc::finish_oidc_login(&mx_client, &account_id, callback_url, &tasks).await?;
         let bot_user_id = authenticated.user_id.clone();
 
-        // Guard: reject if another account is already connected as this Matrix user.
-        {
-            let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
-            for (aid, state) in accounts.iter() {
-                if aid != &account_id
-                    && state.bot_user_id == bot_user_id.as_str()
-                    && !state.bot_user_id.is_empty()
-                {
-                    return Err(ChannelError::invalid_input(format!(
-                        "Matrix user {} is already connected as account '{aid}'",
-                        bot_user_id,
-                    )));
-                }
-            }
+        if let Some(error) = self.already_connected(&account_id, bot_user_id.as_str()) {
+            return Err(error);
         }
 
         {
@@ -602,20 +627,17 @@ impl ChannelPlugin for MatrixPlugin {
             if let Some(state) = accounts.get_mut(&account_id) {
                 let mut oidc_pending = state.oidc_pending.lock().unwrap_or_else(|e| e.into_inner());
                 *oidc_pending = None;
+                drop(oidc_pending);
+                // The account may come from an earlier login, with the client of
+                // a session that is over.
+                state.client = mx_client.clone();
                 state.bot_user_id = bot_user_id.to_string();
                 state.config.user_id = Some(bot_user_id.to_string());
             }
         }
 
         client::register_event_handlers(&mx_client, &account_id, &self.accounts, &bot_user_id);
-        let cancel = {
-            let accounts = self.accounts.read().unwrap_or_else(|e| e.into_inner());
-            accounts
-                .get(&account_id)
-                .map(|s| s.cancel.clone())
-                .unwrap_or_default()
-        };
-        client::sync_once_and_spawn_loop(&mx_client, &account_id, &self.accounts, cancel).await?;
+        client::sync_once_and_spawn_loop(&mx_client, &account_id, &self.accounts, &tasks).await?;
 
         // Read back any ownership error so the UI can show it immediately.
         let ownership_error = {
@@ -699,13 +721,12 @@ mod tests {
             client::AuthMode,
             config::{AutoJoinPolicy, MatrixAccountConfig},
             plugin::effective_recovery_state,
-            state::{AccountState, VerificationPrompt},
+            state::{AccountState, AccountTasks, VerificationPrompt},
         },
         antre_channels::{ChannelPlugin, ChannelStatus, ChannelType, InboundMode, otp::OtpState},
         matrix_sdk::encryption::recovery::RecoveryState,
         secrecy::{ExposeSecret, SecretString},
         std::sync::{Mutex, atomic::AtomicBool},
-        tokio_util::sync::CancellationToken,
     };
 
     use crate::plugin::MatrixPlugin;
@@ -713,7 +734,7 @@ mod tests {
     /// Async because the tests that use it are: `update_account_config` is an
     /// async trait method now, so spinning a nested runtime here to build the
     /// client would panic ("cannot start a runtime from within a runtime").
-    async fn test_account_state(cancel: CancellationToken) -> AccountState {
+    async fn test_account_state() -> AccountState {
         AccountState {
             account_id: "test".into(),
             config: MatrixAccountConfig {
@@ -729,7 +750,7 @@ mod tests {
                 .unwrap_or_else(|error| panic!("matrix test client should build: {error}")),
             message_log: None,
             event_sink: None,
-            cancel,
+            tasks: AccountTasks::default(),
             bot_user_id: "@antre:example.com".into(),
             ownership_startup_error: None,
             initial_sync_complete: AtomicBool::new(true),
@@ -777,8 +798,7 @@ mod tests {
     #[tokio::test]
     async fn pending_otp_challenges_are_exposed_via_provider_trait() {
         let plugin = MatrixPlugin::new();
-        let cancel = CancellationToken::new();
-        let state = test_account_state(cancel).await;
+        let state = test_account_state().await;
         {
             let mut map = plugin.accounts.write().unwrap_or_else(|e| e.into_inner());
             map.insert("test".into(), state);
@@ -806,8 +826,7 @@ mod tests {
     #[tokio::test]
     async fn probe_exposes_matrix_ownership_details() {
         let plugin = MatrixPlugin::new();
-        let cancel = CancellationToken::new();
-        let mut state = test_account_state(cancel).await;
+        let mut state = test_account_state().await;
         state.config.ownership_mode = crate::config::MatrixOwnershipMode::AntreOwned;
         state.config.password = Some(SecretString::from("wordpass"));
         state.config.access_token = SecretString::from(String::new());
@@ -867,8 +886,7 @@ mod tests {
     #[tokio::test]
     async fn update_account_config_preserves_otp_state_and_updates_cooldown() {
         let plugin = MatrixPlugin::new();
-        let cancel = CancellationToken::new();
-        let state = test_account_state(cancel).await;
+        let state = test_account_state().await;
         {
             let mut map = plugin.accounts.write().unwrap_or_else(|e| e.into_inner());
             map.insert("test".into(), state);
@@ -952,8 +970,7 @@ mod tests {
     #[tokio::test]
     async fn update_account_config_preserves_redacted_access_token_and_identity_fields() {
         let plugin = MatrixPlugin::new();
-        let cancel = CancellationToken::new();
-        let state = test_account_state(cancel).await;
+        let state = test_account_state().await;
         {
             let mut map = plugin.accounts.write().unwrap_or_else(|e| e.into_inner());
             map.insert("test".into(), state);
@@ -988,8 +1005,7 @@ mod tests {
     #[tokio::test]
     async fn partial_update_preserves_omitted_fields_instead_of_resetting_defaults() {
         let plugin = MatrixPlugin::new();
-        let cancel = CancellationToken::new();
-        let mut state = test_account_state(cancel).await;
+        let mut state = test_account_state().await;
         state.config.mention_mode = antre_channels::gating::MentionMode::Always;
         state.config.reply_to_message = false;
         state.config.auto_join = AutoJoinPolicy::Allowlist;
@@ -1029,8 +1045,7 @@ mod tests {
     #[tokio::test]
     async fn config_update_can_switch_from_access_token_to_password_auth() {
         let plugin = MatrixPlugin::new();
-        let cancel = CancellationToken::new();
-        let state = test_account_state(cancel).await;
+        let state = test_account_state().await;
         {
             let mut map = plugin.accounts.write().unwrap_or_else(|e| e.into_inner());
             map.insert("test".into(), state);
@@ -1072,8 +1087,7 @@ mod tests {
     #[tokio::test]
     async fn redacted_password_update_preserves_existing_password() {
         let plugin = MatrixPlugin::new();
-        let cancel = CancellationToken::new();
-        let mut state = test_account_state(cancel).await;
+        let mut state = test_account_state().await;
         state.config.access_token = SecretString::from(String::new());
         state.config.password = Some(SecretString::from("wordpass"));
         {
@@ -1115,8 +1129,7 @@ mod tests {
     #[tokio::test]
     async fn probe_exposes_matrix_verification_status_details() {
         let plugin = MatrixPlugin::new();
-        let cancel = CancellationToken::new();
-        let state = test_account_state(cancel).await;
+        let state = test_account_state().await;
         {
             let mut verification = state
                 .verification

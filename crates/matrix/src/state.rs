@@ -1,19 +1,53 @@
 use std::{
     collections::{HashMap, HashSet},
+    future::Future,
     sync::{
         Arc, Mutex, RwLock,
         atomic::{AtomicBool, Ordering},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use {
     antre_channels::{ChannelEventSink, message_log::MessageLog, otp::OtpState},
     matrix_sdk::encryption::recovery::IdentityResetHandle,
-    tokio_util::sync::CancellationToken,
+    tokio_util::{sync::CancellationToken, task::TaskTracker},
+    tracing::warn,
 };
 
 use crate::config::MatrixAccountConfig;
+
+/// How long the background work of an account has to end.
+const STOP_LIMIT: Duration = Duration::from_secs(5);
+
+/// Background work of an account: it ends with the account, and before its
+/// files are deleted, since it writes to them.
+#[derive(Clone, Default)]
+pub struct AccountTasks {
+    cancel: CancellationToken,
+    tracker: TaskTracker,
+}
+
+impl AccountTasks {
+    /// Run a task that ends when the token it gets is cancelled.
+    pub(crate) fn spawn<Task>(&self, task: impl FnOnce(CancellationToken) -> Task)
+    where
+        Task: Future<Output = ()> + Send + 'static,
+    {
+        self.tracker.spawn(task(self.cancel.clone()));
+    }
+
+    pub(crate) async fn stop(&self) {
+        self.cancel.cancel();
+        self.tracker.close();
+        if tokio::time::timeout(STOP_LIMIT, self.tracker.wait())
+            .await
+            .is_err()
+        {
+            warn!("timeout waiting for the background work of a matrix account");
+        }
+    }
+}
 
 /// Pending OIDC login state held between the start and complete phases.
 pub(crate) struct OidcPendingState {
@@ -31,7 +65,7 @@ pub struct AccountState {
     pub client: matrix_sdk::Client,
     pub message_log: Option<Arc<dyn MessageLog>>,
     pub event_sink: Option<Arc<dyn ChannelEventSink>>,
-    pub cancel: CancellationToken,
+    pub tasks: AccountTasks,
     pub bot_user_id: String,
     pub ownership_startup_error: Option<String>,
     pub initial_sync_complete: AtomicBool,
