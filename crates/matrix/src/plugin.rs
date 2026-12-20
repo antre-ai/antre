@@ -386,9 +386,19 @@ impl ChannelPlugin for MatrixPlugin {
         let mut warnings = Vec::new();
         match self.take_account(account_id) {
             Some(state) => {
-                state.tasks.stop().await;
+                state.tasks.stop_for_removal().await;
                 let mode = client::auth_mode(&state.config).ok();
                 warnings.extend(removal::sign_out(&state.client, mode).await);
+                let pending = state
+                    .oidc_pending
+                    .into_inner()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .map(|login| login.client)
+                    .filter(|client| client.access_token() != state.client.access_token());
+                if let Some(client) = pending {
+                    let mode = Some(client::AuthMode::Oidc);
+                    warnings.extend(removal::sign_out(&client, mode).await);
+                }
                 info!(account_id, "matrix account removed");
             },
             None => {
@@ -585,6 +595,11 @@ impl ChannelPlugin for MatrixPlugin {
                     verification: Mutex::new(Default::default()),
                     oidc_pending: Mutex::new(None),
                 });
+            // A login that is refused at its last step leaves a session open:
+            // the account needs its client to end it.
+            if state.client.session_meta().is_none() {
+                state.client = mx_client.clone();
+            }
             let mut oidc_pending = state.oidc_pending.lock().unwrap_or_else(|e| e.into_inner());
             *oidc_pending = Some(crate::state::OidcPendingState {
                 client: mx_client,

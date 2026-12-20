@@ -26,6 +26,7 @@ const STOP_LIMIT: Duration = Duration::from_secs(5);
 pub struct AccountTasks {
     cancel: CancellationToken,
     tracker: TaskTracker,
+    removed: Arc<Mutex<bool>>,
 }
 
 impl AccountTasks {
@@ -35,6 +36,18 @@ impl AccountTasks {
         Task: Future<Output = ()> + Send + 'static,
     {
         self.tracker.spawn(task(self.cancel.clone()));
+    }
+
+    /// Write a file of the account, unless the account has been removed.
+    pub(crate) fn write<Written>(&self, write: impl FnOnce() -> Written) -> Option<Written> {
+        let removed = self.removed.lock().unwrap_or_else(|e| e.into_inner());
+        (!*removed).then(write)
+    }
+
+    /// Stop for good: nothing is written once this has returned.
+    pub(crate) async fn stop_for_removal(&self) {
+        self.stop().await;
+        *self.removed.lock().unwrap_or_else(|e| e.into_inner()) = true;
     }
 
     pub(crate) async fn stop(&self) {

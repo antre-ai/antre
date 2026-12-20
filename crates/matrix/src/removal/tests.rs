@@ -11,7 +11,7 @@ use {
     serial_test::serial,
     wiremock::{
         Mock, MockServer, ResponseTemplate,
-        matchers::{header, method, path},
+        matchers::{header, method, path, path_regex},
     },
 };
 
@@ -20,6 +20,7 @@ use {
     crate::{
         client::build_client,
         config::MatrixAccountConfig,
+        oidc::restore_oidc_session,
         plugin::MatrixPlugin,
         state::{AccountState, AccountTasks},
     },
@@ -93,6 +94,29 @@ impl Setup {
             .unwrap()
     }
 
+    /// An account restored from the OIDC session saved by a former login.
+    async fn restore_oidc(&self, account_id: &str, homeserver: &str) -> (Client, AccountTasks) {
+        let file = self.file(&format!("{account_id}-oidc-session.json"));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let session = json!({
+            "client_id": "antre",
+            "user_id": "@bot:example.org",
+            "device_id": "DEVICE",
+            "access_token": "first-access",
+            "refresh_token": "first-refresh",
+        });
+        std::fs::write(&file, session.to_string()).unwrap();
+        let config = json!({ "homeserver": homeserver, "auth_mode": "oidc" });
+        let config: MatrixAccountConfig = serde_json::from_value(config).unwrap();
+        let client = build_client(account_id, &config).await.unwrap();
+        let tasks = AccountTasks::default();
+        restore_oidc_session(&client, account_id, &tasks)
+            .await
+            .unwrap();
+        self.insert(account_id, config, client.clone(), tasks.clone());
+        (client, tasks)
+    }
+
     fn insert(
         &self,
         account_id: &str,
@@ -138,6 +162,30 @@ async fn expect_logout(server: &MockServer, answer: ResponseTemplate, times: u64
         .and(header("authorization", "Bearer token-of-the-session"))
         .respond_with(answer)
         .expect(times)
+        .mount(server)
+        .await;
+}
+
+/// The service that gives the tokens of `server`, with its answer to the one request.
+async fn expect_token(server: &MockServer, answer: ResponseTemplate) {
+    let at = |path: &str| format!("{}{path}", server.uri());
+    Mock::given(path_regex("/auth_metadata$"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "issuer": at("/"),
+            "authorization_endpoint": at("/authorize"),
+            "token_endpoint": at("/token"),
+            "revocation_endpoint": at("/revoke"),
+            "registration_endpoint": at("/register"),
+            "response_types_supported": ["code"],
+            "response_modes_supported": ["query", "fragment"],
+            "grant_types_supported": ["authorization_code", "refresh_token"],
+            "code_challenge_methods_supported": ["S256"],
+        })))
+        .mount(server)
+        .await;
+    Mock::given(path("/token"))
+        .respond_with(answer)
+        .expect(1)
         .mount(server)
         .await;
 }
@@ -253,6 +301,106 @@ async fn an_oidc_login_is_refreshed_first_and_its_saved_session_is_deleted() {
     assert!(!setup.file("main").exists());
     assert!(!session.exists());
     assert!(other_session.exists());
+}
+
+/// The refresh token may be one that Antre failed to renew, with the session
+/// still open.
+#[tokio::test]
+#[serial]
+async fn a_login_that_can_no_longer_be_refreshed_is_reported() {
+    let mut setup = Setup::new();
+    let server = homeserver().await;
+    Mock::given(path(WHOAMI))
+        .respond_with(
+            ResponseTemplate::new(401)
+                .set_body_json(json!({ "errcode": "M_UNKNOWN_TOKEN", "error": "Unknown token" })),
+        )
+        .mount(&server)
+        .await;
+    let refused = ResponseTemplate::new(400).set_body_json(json!({ "error": "invalid_grant" }));
+    expect_token(&server, refused).await;
+    setup.restore_oidc("main", &server.uri()).await;
+
+    assert_eq!(code(&setup.remove("main").await), ["sign_out_failed"]);
+    assert!(!setup.file("main-oidc-session.json").exists());
+}
+
+/// The account then has the session of a login that Antre refused itself.
+#[tokio::test]
+#[serial]
+async fn the_session_of_a_login_refused_at_its_last_step_is_logged_out() {
+    let mut setup = Setup::new();
+    let server = homeserver().await;
+    Mock::given(path("/register"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({ "client_id": "antre" })))
+        .mount(&server)
+        .await;
+    Mock::given(path(WHOAMI))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({ "user_id": "@bot:example.org", "device_id": "DEVICE" })),
+        )
+        .mount(&server)
+        .await;
+    let tokens = json!({ "access_token": "a", "refresh_token": "r", "token_type": "Bearer" });
+    expect_token(&server, ResponseTemplate::new(200).set_body_json(tokens)).await;
+    setup.log_in("other", with_password(UNREACHABLE)).await;
+
+    let config = json!({ "homeserver": server.uri(), "auth_mode": "oidc" });
+    let redirect = "http://127.0.0.1:8080/callback";
+    let mut state = String::new();
+    for _attempt in 0..2 {
+        let login = setup
+            .plugin
+            .oidc_start("main", config.clone(), redirect)
+            .await
+            .unwrap();
+        state = login["state"].as_str().unwrap().into();
+    }
+    let refused = setup
+        .plugin
+        .oidc_complete(&state, &format!("{redirect}?code=c&state={state}"))
+        .await;
+    assert!(
+        refused
+            .unwrap_err()
+            .to_string()
+            .contains("already connected")
+    );
+
+    // The revocation needs a server with TLS: that it was tried is enough.
+    assert_eq!(code(&setup.remove("main").await), ["sign_out_failed"]);
+    assert!(!setup.file("main-oidc-session.json").exists());
+}
+
+/// The SDK completes a refresh even if nothing waits for it any more.
+#[tokio::test]
+#[serial]
+async fn tokens_refreshed_after_a_stop_are_saved_and_after_a_removal_are_not() {
+    for removed in [false, true] {
+        let setup = Setup::new();
+        let server = homeserver().await;
+        let tokens = ResponseTemplate::new(200).set_body_json(json!({
+            "access_token": "second-access",
+            "refresh_token": "second-refresh",
+            "token_type": "Bearer",
+        }));
+        expect_token(&server, tokens).await;
+        let (client, tasks) = setup.restore_oidc("main", &server.uri()).await;
+        let file = setup.file("main-oidc-session.json");
+
+        if removed {
+            tasks.stop_for_removal().await;
+            std::fs::remove_file(&file).unwrap();
+        } else {
+            tasks.stop().await;
+        }
+        client.oauth().refresh_access_token().await.unwrap();
+
+        let saved = std::fs::read_to_string(&file).unwrap_or_default();
+        assert_eq!(saved.contains("second-refresh"), !removed);
+        assert_eq!(file.exists(), !removed);
+    }
 }
 
 #[tokio::test]

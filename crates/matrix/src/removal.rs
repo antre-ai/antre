@@ -28,7 +28,8 @@ const SIGN_OUT_LIMIT: Duration = Duration::from_secs(3);
 /// out with it: that session is left to its owner.
 #[instrument(skip_all)]
 pub(crate) async fn sign_out(client: &Client, mode: Option<AuthMode>) -> Option<RemovalWarning> {
-    client.session_meta()?;
+    // A login that failed at its last step has tokens, but no `session_meta`.
+    client.session_tokens()?;
     if mode == Some(AuthMode::AccessToken) {
         return Some(session_kept());
     }

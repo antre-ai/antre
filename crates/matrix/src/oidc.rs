@@ -91,11 +91,10 @@ fn sanitize_account_id(account_id: &str) -> String {
     }
 }
 
-async fn save_oidc_session(account_id: &str, session: &OAuthSession) -> ChannelResult<()> {
+fn save_oidc_session(account_id: &str, session: &OAuthSession) -> ChannelResult<()> {
     let path = oidc_session_path(account_id);
     if let Some(parent) = path.parent() {
-        tokio::fs::create_dir_all(parent)
-            .await
+        std::fs::create_dir_all(parent)
             .map_err(|error| ChannelError::external("matrix oidc create session dir", error))?;
     }
     let persisted = PersistedOidcSession {
@@ -112,27 +111,23 @@ async fn save_oidc_session(account_id: &str, session: &OAuthSession) -> ChannelR
     };
     let json = serde_json::to_string_pretty(&persisted)
         .map_err(|error| ChannelError::external("matrix oidc serialize session", error))?;
-    write_session_file(&path, json.as_bytes()).await?;
-    Ok(())
+    write_session_file(&path, json.as_bytes())
 }
 
 /// Write session data with restrictive file permissions (0o600 on Unix).
-async fn write_session_file(path: &std::path::Path, data: &[u8]) -> ChannelResult<()> {
+fn write_session_file(path: &std::path::Path, data: &[u8]) -> ChannelResult<()> {
     // Write to a temporary location then set permissions before the final path,
     // or write directly with restricted perms on Unix.
-    tokio::fs::write(path, data)
-        .await
+    std::fs::write(path, data)
         .map_err(|error| ChannelError::external("matrix oidc write session", error))?;
 
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let perms = std::fs::Permissions::from_mode(0o600);
-        tokio::fs::set_permissions(path, perms)
-            .await
-            .map_err(|error| {
-                ChannelError::external("matrix oidc set session file permissions", error)
-            })?;
+        std::fs::set_permissions(path, perms).map_err(|error| {
+            ChannelError::external("matrix oidc set session file permissions", error)
+        })?;
     }
 
     Ok(())
@@ -142,8 +137,13 @@ async fn load_oidc_session(account_id: &str) -> ChannelResult<Option<PersistedOi
     let path = oidc_session_path(account_id);
     match tokio::fs::read_to_string(&path).await {
         Ok(json) => {
-            let session: PersistedOidcSession = serde_json::from_str(&json)
-                .map_err(|error| ChannelError::external("matrix oidc parse session", error))?;
+            // The message of serde_json is left out: it can quote the tokens.
+            let session: PersistedOidcSession = serde_json::from_str(&json).map_err(|error| {
+                ChannelError::invalid_input(format!(
+                    "the saved OIDC session is damaged (line {}): log in again",
+                    error.line()
+                ))
+            })?;
             Ok(Some(session))
         },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -411,8 +411,10 @@ pub(crate) async fn finish_oidc_login(
         ChannelError::invalid_input("matrix OIDC login completed but no session was created")
     })?;
 
-    save_oidc_session(account_id, &session).await?;
-    spawn_session_persistence_task(client, account_id, tasks);
+    tasks
+        .write(|| save_oidc_session(account_id, &session))
+        .transpose()?;
+    keep_session_saved(client, account_id, tasks)?;
 
     client
         .encryption()
@@ -483,7 +485,7 @@ pub(crate) async fn restore_oidc_session(
         .await
         .map_err(|error| ChannelError::external("matrix oidc restore session", error))?;
 
-    spawn_session_persistence_task(client, account_id, tasks);
+    keep_session_saved(client, account_id, tasks)?;
 
     client
         .encryption()
@@ -498,36 +500,50 @@ pub(crate) async fn restore_oidc_session(
     })
 }
 
-/// Spawn a background task that persists refreshed tokens to disk.
-fn spawn_session_persistence_task(client: &Client, account_id: &str, tasks: &AccountTasks) {
-    let mut rx = client.subscribe_to_session_changes();
-    let account_id = account_id.to_string();
-    let client = client.clone();
+/// Save the tokens each time they are refreshed, and log the end of the session.
+///
+/// The SDK completes a refresh that has begun even if the account stops, and the
+/// former refresh token is then of no use. The new one is saved by the refresh
+/// itself, since the background work of the account may already be over.
+fn keep_session_saved(
+    client: &Client,
+    account_id: &str,
+    tasks: &AccountTasks,
+) -> ChannelResult<()> {
+    let files = tasks.clone();
+    let id = account_id.to_string();
+    client
+        .set_session_callbacks(
+            Box::new(|client| {
+                client
+                    .session_tokens()
+                    .ok_or_else(|| "the client has no session".into())
+            }),
+            Box::new(move |client| {
+                if let Some(session) = client.oauth().full_session() {
+                    files
+                        .write(|| save_oidc_session(&id, &session))
+                        .transpose()?;
+                }
+                Ok(())
+            }),
+        )
+        .map_err(|error| ChannelError::external("matrix oidc save the refreshed tokens", error))?;
 
+    let mut changes = client.subscribe_to_session_changes();
+    let account_id = account_id.to_string();
     tasks.spawn(|cancel| async move {
-        while let Some(Ok(change)) = cancel.run_until_cancelled(rx.recv()).await {
-            match change {
-                matrix_sdk::SessionChange::TokensRefreshed => {
-                    if let Some(session) = client.oauth().full_session()
-                        && let Err(error) = save_oidc_session(&account_id, &session).await
-                    {
-                        warn!(
-                            account_id = %account_id,
-                            error = %error,
-                            "failed to persist refreshed OIDC tokens"
-                        );
-                    }
-                },
-                matrix_sdk::SessionChange::UnknownToken { soft_logout } => {
-                    warn!(
-                        account_id = %account_id,
-                        soft_logout,
-                        "matrix OIDC session token invalidated"
-                    );
-                },
+        while let Some(Ok(change)) = cancel.run_until_cancelled(changes.recv()).await {
+            if let matrix_sdk::SessionChange::UnknownToken { soft_logout } = change {
+                warn!(
+                    account_id = %account_id,
+                    soft_logout,
+                    "matrix OIDC session token invalidated"
+                );
             }
         }
     });
+    Ok(())
 }
 
 #[cfg(test)]
