@@ -376,6 +376,34 @@ test.describe("What the server refuses in a session", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("a button pressed right after a refused one keeps the keyboard for itself", async ({ page }) => {
+		const { errors } = await openChat(page, { refused: ["loop.stop"], answers: ANSWERS });
+		const stop = await holdRpc(page, "shell_tasks.stop");
+		await page.getByRole("button", { name: "1 background command running", exact: true }).click();
+		// What each button does in the next frame waits until both were pressed.
+		await page.evaluate(() => {
+			const waiting = [];
+			window.requestAnimationFrame = (run) => waiting.push(run);
+			window.__runFrames = () => {
+				for (const run of waiting.splice(0)) run(performance.now());
+			};
+		});
+		const command = page.locator('[data-task-id="sh-1"]').getByRole("button", { name: "Stop", exact: true });
+		await pressByKeyboard(
+			page,
+			page.getByTestId("loop-banner").getByRole("button", { name: "Stop the loop", exact: true }),
+		);
+		await expect(toast(page, `Could not stop the loop: ${WHY}`)).toBeVisible();
+		await pressByKeyboard(page, command);
+		await expect(command).toBeDisabled();
+		await page.evaluate(() => window.__runFrames());
+		await stop.answer(REFUSED);
+		await expect(command).toBeEnabled();
+		await page.evaluate(() => window.__runFrames());
+		await expect(command).toBeFocused();
+		expect(errors).toEqual([]);
+	});
+
 	test("a goal or a loop that is stopped gives the keyboard to the message box", async ({ page }) => {
 		const { errors, rpc } = await openChat(page, {
 			answers: { ...ANSWERS, "goal.stop": () => stopped("goal"), "loop.stop": () => stopped("loop") },
