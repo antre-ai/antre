@@ -159,6 +159,35 @@ test.describe("States of the thread", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a countdown is not read again each time it changes, its end is", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		/** What says whether a change of this text is announced: the nearest live region around it. */
+		const region = (text) =>
+			text.evaluate((element) => {
+				const around = element.closest("[aria-live], [role=alert], [role=status]");
+				return around?.getAttribute("aria-live") ?? around?.getAttribute("role") ?? null;
+			});
+		const soon = Date.now() + 2500;
+		await chatEvent(page, {
+			state: "error",
+			runId: "run-limit",
+			error: { type: "usage_limit_reached", title: "Usage limit reached", detail: "Later.", resetsAt: soon },
+		});
+		await chatEvent(page, { state: "quota_wait", provider: "kimi-code", resetsAt: soon, nextAttemptAt: soon });
+		const error = page.locator("#messages").getByTestId("thread-error");
+		const wait = page.getByTestId("quota-wait-status");
+		await expect(error).toHaveRole("alert");
+		expect(await region(error.getByText("Resets in 1m", { exact: true }))).toBe("off");
+		expect(await region(wait.getByText(/^kimi-code quota used up — resuming automatically at /))).toBe("off");
+
+		expect(await region(error.getByText("The limit should be reset by now. Try again.", { exact: true }))).toBe(
+			"alert",
+		);
+		await expect(wait).toBeVisible();
+		await chatEvent(page, { state: "quota_wait_cancelled" });
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a local model that fails to load stops saying that it loads", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await expectRpcOk(page, "system-event", {

@@ -134,7 +134,6 @@ export function QueueTray() {
 	const firstActionable = entries.find((entry) => !entry.steering);
 	if (entries.length === 0) return null;
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: it only drops a repeated key of its own buttons.
 		<ul
 			ref={tray}
 			id="queuedMessages"

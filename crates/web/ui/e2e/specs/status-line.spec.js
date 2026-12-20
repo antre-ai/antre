@@ -89,11 +89,21 @@ test.describe("Status line", () => {
 		const link = line.getByRole("link", { name: "PR #1" });
 		await expect(link).toHaveAttribute("href", "https://example.com/pr/1");
 		await expect(line).not.toContainText("\u001b");
+		await expect(line).toHaveAttribute("aria-live", "polite");
 		// The line stands under the composer, not at the edge of the page.
 		const [lineBox, composerBox] = await Promise.all([line.boundingBox(), page.locator("#chatComposer").boundingBox()]);
 		expect(lineBox.x).toBeCloseTo(composerBox.x, 0);
 		expect(lineBox.width).toBeCloseTo(composerBox.width, 0);
 		expect(await page.evaluate(() => window.__statusLineCalls)).toBeGreaterThan(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a line that the clock draws again is not read each time", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await mockStatusLine(page, { enabled: true, sessionKey: "main", rows: ["10:42:07"], refreshIntervalSecs: 60 });
+		await finishReply(page);
+		await expect(page.getByTestId("status-line")).toHaveText("10:42:07");
+		await expect(page.getByTestId("status-line")).toHaveAttribute("aria-live", "off");
 		expect(pageErrors).toEqual([]);
 	});
 });

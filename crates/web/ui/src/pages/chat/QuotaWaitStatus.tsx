@@ -37,6 +37,7 @@ export function QuotaWaitStatus(): VNode | null {
 
 	if (!(session && wait) || session.replying.value) return null;
 	const parked = session;
+	const counting = wait.nextAttemptAt > now;
 
 	async function cancel(): Promise<void> {
 		setCancelling(true);
@@ -56,7 +57,10 @@ export function QuotaWaitStatus(): VNode | null {
 	return (
 		<span className="quota-wait-row" role="status" data-testid="quota-wait-status">
 			<Icon name="clock" className="quota-wait-row__icon" />
-			<span className="quota-wait-row__text">{quotaWaitStatusText(wait, now)}</span>
+			{/* The minutes that are left change on their own: only the end of the wait is news. */}
+			<span key={String(counting)} aria-live={counting ? "off" : undefined} className="quota-wait-row__text">
+				{quotaWaitStatusText(wait, now)}
+			</span>
 			<Button size="sm" disabled={cancelling} onClick={() => void keepFocusAfter(cancel)}>
 				{t("quotaWait.cancel")}
 			</Button>

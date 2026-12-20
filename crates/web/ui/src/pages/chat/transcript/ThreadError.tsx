@@ -27,7 +27,12 @@ function ResetCountdown({ resetsAt }: { resetsAt: number }) {
 	}, [over]);
 	if (over) return <div className="text-state-ok">{t("countdown.resetReady")}</div>;
 	const time = formatDuration(Math.ceil(left / MINUTE_MS) * MINUTE_MS);
-	return <div className="text-ink-muted">{t("countdown.resetsIn", { time })}</div>;
+	// The notice is an alert: without this, a screen reader would read it again each minute.
+	return (
+		<div key="counting" aria-live="off" className="text-ink-muted">
+			{t("countdown.resetsIn", { time })}
+		</div>
+	);
 }
 
 /** Sends the message that asks the agent to go on, through the composer. */

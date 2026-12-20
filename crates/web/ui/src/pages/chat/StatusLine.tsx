@@ -118,7 +118,8 @@ export function StatusLine() {
 			ref={rootRef}
 			className="status-line mx-auto w-full max-w-(--thread-width) font-code text-xs text-ink-muted whitespace-pre overflow-x-auto px-3 pb-1"
 			data-testid="status-line"
-			aria-live="polite"
+			// Drawn again by the clock, it would speak without end.
+			aria-live={interval ? "off" : "polite"}
 		>
 			{rows.map((row, index) => (
 				<div key={index}>
