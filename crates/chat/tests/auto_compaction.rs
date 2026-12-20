@@ -25,6 +25,8 @@ use {
     tokio_stream::Stream,
 };
 
+#[path = "auto_compaction/hooks.rs"]
+mod hooks;
 #[path = "auto_compaction/memory.rs"]
 mod memory;
 #[path = "auto_compaction/models.rs"]
@@ -366,6 +368,16 @@ impl Fixture {
         failing: Failing,
         extra: &[ExtraModel],
     ) -> Self {
+        Self::build(context_window, compaction_toml, failing, extra, None).await
+    }
+
+    async fn build(
+        context_window: u32,
+        compaction_toml: &str,
+        failing: Failing,
+        extra: &[ExtraModel],
+        hooks: Option<Arc<antre_common::hooks::HookRegistry>>,
+    ) -> Self {
         let mut directory = TEST_DIRECTORY.lock().await;
         let temporary = tempfile::tempdir().unwrap();
         let config_dir = temporary.path().join("config");
@@ -439,17 +451,19 @@ impl Fixture {
         let mut tools = ToolRegistry::new();
         tools.register(Box::new(NoopTool));
         let runtime = Arc::new(TestRuntime::default());
-        let service = Arc::new(
-            LiveChatService::new(
-                Arc::new(RwLock::new(registry)),
-                Arc::new(RwLock::new(DisabledModelsStore::default())),
-                runtime.clone(),
-                Arc::clone(&store),
-                metadata,
-            )
-            .with_config(antre_config::AntreConfig::default())
-            .with_tools(Arc::new(RwLock::new(tools))),
-        );
+        let mut service = LiveChatService::new(
+            Arc::new(RwLock::new(registry)),
+            Arc::new(RwLock::new(DisabledModelsStore::default())),
+            runtime.clone(),
+            Arc::clone(&store),
+            metadata,
+        )
+        .with_config(antre_config::AntreConfig::default())
+        .with_tools(Arc::new(RwLock::new(tools)));
+        if let Some(hooks) = hooks {
+            service = service.with_hooks_arc(hooks);
+        }
+        let service = Arc::new(service);
         assert!(runtime.chat.set(Arc::downgrade(&service)).is_ok());
         Self {
             directory,

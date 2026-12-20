@@ -76,6 +76,7 @@ fn source(entry: &Value) -> Option<&'static str> {
         Some(MessageOrigin::Goal(_)) => Some("goal"),
         Some(MessageOrigin::SubAgent(_)) => Some("sub-agent"),
         Some(MessageOrigin::Session(_)) => Some("another session"),
+        Some(MessageOrigin::Hook(_)) => Some("hook"),
         None => entry
             .get("audio")
             .is_some_and(Value::is_string)

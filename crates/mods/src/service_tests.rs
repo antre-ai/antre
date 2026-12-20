@@ -599,6 +599,7 @@ async fn demo_mod_runs_end_to_end() {
     let action = registry
         .dispatch(&HookPayload::SessionStart {
             session_key: "s".into(),
+            source: antre_common::hooks::SessionStartSource::Startup,
             channel: None,
         })
         .await

@@ -3,6 +3,7 @@
 
 use {
     antre_agents::{model::LlmProvider, runner::RunnerEvent},
+    antre_common::hooks::CompactTrigger,
     antre_config::CompactionConfig,
     antre_sessions::{PersistedMessage, compaction::CompactionPause},
     serde_json::Value,
@@ -20,6 +21,7 @@ use crate::{
 use super::{
     compactor::{CompactionFailure, CompactionOrder, Compactor},
     health::Permission,
+    hooks::is_hook_context,
 };
 
 /// What a compaction check did for a turn.
@@ -29,6 +31,9 @@ pub(crate) struct TurnStart {
     pub history: Option<Vec<Value>>,
     /// Entries added to the transcript after the turn's message.
     pub stored: usize,
+    /// Nothing was compacted and a run goes on past `max_context_tokens`, up
+    /// to the window.
+    pub past_ceiling: bool,
 }
 
 /// The turn a compaction runs for.
@@ -106,26 +111,35 @@ impl TurnCompaction {
                 "compactCeiling": trigger.ceiling,
             }),
         );
-        self.run(start, details, true).await
+        self.run(start, details, CompactTrigger::Auto).await
     }
 
     /// Compact after a request of this run overflowed, then return the
     /// context to retry with. A run stopped by `max_context_tokens` whose
-    /// session just stopped compacting also goes on, up to the window.
+    /// session stopped compacting also goes on.
     async fn during_run(&self, had_ceiling: bool) -> TurnStart {
         let details = serde_json::json!({ "reason": "context_window_exceeded" });
-        let mut retry = self.run(details.clone(), details, false).await;
-        if retry.history.is_none() && had_ceiling && self.is_paused() {
+        let mut retry = self
+            .run(details.clone(), details, CompactTrigger::Reactive)
+            .await;
+        retry.past_ceiling &= had_ceiling;
+        if retry.past_ceiling {
             retry.history = self.read_context().await.ok();
         }
         retry
     }
 
-    async fn run(&self, start: Value, done: Value, before_turn: bool) -> TurnStart {
+    async fn run(&self, start: Value, done: Value, trigger: CompactTrigger) -> TurnStart {
+        let before_turn = trigger == CompactTrigger::Auto;
         let health = &self.compactor.health;
         match health.request(&self.session_key) {
             Permission::Granted => {},
-            Permission::Paused => return TurnStart::default(),
+            Permission::Paused => {
+                return TurnStart {
+                    past_ceiling: true,
+                    ..TurnStart::default()
+                };
+            },
             Permission::JustPaused(pause) => return self.announce_pause(pause, None).await,
         }
         self.announce("start", start).await;
@@ -134,14 +148,30 @@ impl TurnCompaction {
             params: &Value::Null,
             private_context: self.private_context,
             before_stored_message: before_turn,
-            manual: false,
+            trigger,
         };
         let compacted = match self.compactor.compact(order).await {
-            Ok(_) => self.read_context().await,
+            Ok(compacted) => self
+                .read_context()
+                .await
+                .map(|history| (history, compacted.stored)),
             Err(error) => Err(error),
         };
-        let mut history = match compacted {
-            Ok(history) => history,
+        let (mut history, stored) = match compacted {
+            Ok(compacted) => compacted,
+            Err(CompactionFailure::Refused(reason)) => {
+                info!(session = %self.session_key, reason, "a hook refused to compact");
+                let first = health.refused(&self.session_key);
+                self.announce(
+                    "refused",
+                    serde_json::json!({ "message": reason, "repeated": !first }),
+                )
+                .await;
+                return TurnStart {
+                    past_ceiling: true,
+                    ..TurnStart::default()
+                };
+            },
             Err(error) => {
                 warn!(session = %self.session_key, %error, "auto-compact failed, keeping the full history");
                 let no_room = matches!(error, CompactionFailure::NoRoomFreed { .. });
@@ -167,12 +197,16 @@ impl TurnCompaction {
         );
         self.announce("done", done).await;
 
-        if before_turn && history.last().is_some_and(|last| self.is_own_message(last)) {
-            history.pop();
+        if before_turn
+            && let Some(last) = history.iter().rposition(|entry| !is_hook_context(entry))
+            && self.is_own_message(&history[last])
+        {
+            history.remove(last);
         }
         TurnStart {
             history: Some(history),
-            stored: 1,
+            stored,
+            past_ceiling: false,
         }
     }
 
@@ -230,6 +264,7 @@ impl TurnCompaction {
         TurnStart {
             history: None,
             stored,
+            past_ceiling: true,
         }
     }
 

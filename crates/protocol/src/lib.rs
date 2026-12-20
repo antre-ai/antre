@@ -21,8 +21,8 @@ pub use {
     external_agent::ExternalAgentKind,
     goal_reason::GoalReason,
     message_origin::{
-        BackgroundTaskNotice, BackgroundTaskStatus, GoalTurnNotice, GoalTurnPhase, MessageOrigin,
-        SessionSender, SubAgentNotice, SubAgentOutcome,
+        BackgroundTaskNotice, BackgroundTaskStatus, GoalTurnNotice, GoalTurnPhase, HookNotice,
+        MessageOrigin, SessionSender, SubAgentNotice, SubAgentOutcome,
     },
     node_exec::*,
     permission_mode::PermissionMode,

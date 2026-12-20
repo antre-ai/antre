@@ -17,6 +17,17 @@ pub enum MessageOrigin {
     SubAgent(SubAgentNotice),
     /// The agent of another session sent it.
     Session(SessionSender),
+    /// A hook printed it.
+    Hook(HookNotice),
+}
+
+/// What a hook told the agent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HookNotice {
+    /// The event it answered, under the name hook files use.
+    pub event: String,
+    pub output: String,
 }
 
 /// The session a message came from.
@@ -184,6 +195,21 @@ mod tests {
         assert_eq!(value["nextStep"], "fix the parser");
         assert_eq!(value["reasonCode"]["code"], "check_failed");
         assert!(value.get("maxTurns").is_none());
+        assert_eq!(
+            serde_json::from_value::<MessageOrigin>(value).unwrap(),
+            origin
+        );
+    }
+
+    #[test]
+    fn hook_origins_round_trip_with_a_kind_tag() {
+        let origin = MessageOrigin::Hook(HookNotice {
+            event: "SessionStart".into(),
+            output: "branch: main".into(),
+        });
+        let value = serde_json::to_value(&origin).unwrap();
+        assert_eq!(value["kind"], "hook");
+        assert_eq!(value["event"], "SessionStart");
         assert_eq!(
             serde_json::from_value::<MessageOrigin>(value).unwrap(),
             origin

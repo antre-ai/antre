@@ -181,7 +181,7 @@ pub async fn run_agent_loop_with_context(
                 Ok(HookAction::ModifyPayload(_)) => {
                     debug!("BeforeLLMCall ModifyPayload ignored (messages are typed)");
                 },
-                Ok(HookAction::Continue) => {},
+                Ok(HookAction::Continue | HookAction::AddContext(_)) => {},
                 Err(e) => {
                     warn!(error = %e, "BeforeLLMCall hook dispatch failed");
                 },
@@ -385,7 +385,7 @@ pub async fn run_agent_loop_with_context(
                 Ok(HookAction::ModifyPayload(_)) => {
                     debug!("AfterLLMCall ModifyPayload ignored (response is typed)");
                 },
-                Ok(HookAction::Continue) => {},
+                Ok(HookAction::Continue | HookAction::AddContext(_)) => {},
                 Err(e) => {
                     warn!(error = %e, "AfterLLMCall hook dispatch failed");
                 },
@@ -564,7 +564,7 @@ pub async fn run_agent_loop_with_context(
                             Ok(HookAction::ModifyPayload(v)) => {
                                 args = v;
                             },
-                            Ok(HookAction::Continue) => {},
+                            Ok(HookAction::Continue | HookAction::AddContext(_)) => {},
                             Err(e) => {
                                 warn!(tool = %tc_name, error = %e, "BeforeToolCall hook dispatch failed");
                             },
@@ -730,7 +730,7 @@ pub async fn run_agent_loop_with_context(
                             "error": format!("blocked by hook: {reason}")
                         });
                     },
-                    Ok(HookAction::Continue) => {},
+                    Ok(HookAction::Continue | HookAction::AddContext(_)) => {},
                     Err(e) => {
                         warn!(tool = %tc.name, error = %e, "ToolResultPersist hook dispatch failed");
                     },

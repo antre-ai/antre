@@ -5,6 +5,7 @@
 //!
 //! - Exit 0, no stdout → [`HookAction::Continue`]
 //! - Exit 0, Claude decision JSON on stdout → block or modify
+//! - Exit 0, plain text on `PreCompact` or `SessionStart` → text for the model
 //! - Exit 2 → [`HookAction::Block`] with stderr as reason
 //! - Any other exit code or a timeout → error (non-fatal, logged by registry)
 
@@ -158,7 +159,7 @@ impl HookHandler for ShellHookHandler {
             ));
         }
 
-        interpret_claude(&self.hook_name, exit_code, &stdout, &stderr)
+        interpret_claude(&self.hook_name, event, exit_code, &stdout, &stderr)
     }
 
     fn broken_reason(&self) -> Option<String> {
@@ -174,6 +175,7 @@ mod tests {
     fn test_payload() -> HookPayload {
         HookPayload::SessionStart {
             session_key: "test-123".into(),
+            source: antre_common::hooks::SessionStartSource::Startup,
             channel: None,
         }
     }
@@ -379,20 +381,26 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn shell_hook_invalid_json_stdout_continues() {
+    async fn plain_text_is_for_the_model_on_the_events_that_take_some() {
         let handler = ShellHookHandler::new(
-            "test-bad-json",
+            "test-plain-text",
             "echo 'not json'",
-            vec![HookEvent::SessionStart],
+            vec![HookEvent::SessionStart, HookEvent::SessionEnd],
             Duration::from_secs(5),
             HashMap::new(),
             None,
         );
-        let result = handler
-            .handle(HookEvent::SessionStart, &test_payload())
-            .await
-            .unwrap();
-        assert!(matches!(result, HookAction::Continue));
+        let payload = test_payload();
+        let start = handler.handle(HookEvent::SessionStart, &payload);
+        match start.await.unwrap() {
+            HookAction::AddContext(text) => assert_eq!(text, "not json"),
+            other => panic!("expected text, got {other:?}"),
+        }
+        let payload = HookPayload::SessionEnd {
+            session_key: "test-123".into(),
+        };
+        let end = handler.handle(HookEvent::SessionEnd, &payload);
+        assert!(matches!(end.await.unwrap(), HookAction::Continue));
     }
 
     #[tokio::test]

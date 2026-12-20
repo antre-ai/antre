@@ -5,6 +5,7 @@
 //! - [`continuation`] — what the model is told after the summary.
 //! - [`drafts`] — summaries written ahead of the trigger, one per session.
 //! - [`health`] — pauses a session that compaction does not help.
+//! - [`hooks`] — what `PreCompact` and `SessionStart` hooks change.
 //! - [`room`] — whether a compaction freed enough.
 //! - [`state`] — what a summary cannot hold: goal, plan, files, skills.
 //! - [`turn`] — the two automatic triggers and the warm-up of a run.
@@ -13,6 +14,7 @@ mod compactor;
 mod continuation;
 mod drafts;
 mod health;
+mod hooks;
 mod room;
 mod state;
 mod turn;

@@ -454,10 +454,29 @@ function appendCompactionDivider(p: CompactPayload): boolean {
 	return true;
 }
 
+/** Show what a hook added to the conversation after the boundary. */
+function appendHookContext(p: CompactPayload): void {
+	const context = p.hookContext;
+	if (!(context && isMessageOrigin(context.origin))) return;
+	const id = `h-user-${context.historyIndex}`;
+	if (hasItem(id)) return;
+	appendItem({
+		kind: "user",
+		id,
+		text: context.content,
+		images: [],
+		documents: [],
+		historyIndex: context.historyIndex,
+		createdAt: Date.now(),
+		origin: context.origin,
+	});
+}
+
 /** The divider tells it all; the card is for a server that does not say where it compacted. */
 function showCompaction(p: CompactPayload): boolean {
 	const first = shouldRenderCompactCard(p);
 	if (!appendCompactionDivider(p) && first) renderCompactCard(p);
+	appendHookContext(p);
 	return first;
 }
 
@@ -475,6 +494,9 @@ function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: bo
 	} else if (p.phase === "paused") {
 		removeCompactingStatus(p as CompactPayload);
 		addNotice("system", compactionPauseText(p.pause, p.message), { markdown: true, tone: "warn" });
+	} else if (p.phase === "refused") {
+		removeCompactingStatus(p as CompactPayload);
+		if (!p.repeated) addNotice("system", t("chat:context.compactRefused"), { details: p.message });
 	} else if (p.phase === "error") {
 		removeCompactingStatus(p as CompactPayload);
 		const noticeId = addNotice("error", t("chat:context.compactFailed"), {

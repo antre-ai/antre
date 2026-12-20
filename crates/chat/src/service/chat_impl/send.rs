@@ -672,7 +672,10 @@ impl LiveChatService {
                 channel_binding,
             };
             match hooks.dispatch(&payload).await {
-                Ok(antre_common::hooks::HookAction::Continue) => {},
+                Ok(
+                    antre_common::hooks::HookAction::Continue
+                    | antre_common::hooks::HookAction::AddContext(_),
+                ) => {},
                 Ok(antre_common::hooks::HookAction::ModifyPayload(new_payload)) => {
                     match new_payload.get("content").and_then(|v| v.as_str()) {
                         Some(new_text) => {

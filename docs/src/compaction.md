@@ -407,6 +407,13 @@ silent memory turn so room content never reaches owner memory. `/context`
 shows the trigger as "Automatic compaction at", and the chat shows
 "Compacting the conversation…" while it runs.
 
+### Hooks
+
+A [`PreCompact` hook](hooks.md#compaction-hooks) can refuse a compaction or tell
+the summary what to keep, and a `SessionStart` hook with `source = "compact"` can
+tell the agent what it should know again afterwards. A refusal is not a failure:
+it never pauses a session.
+
 ### When compaction does not help
 
 After each compaction Antre estimates what is left. If the messages still hold

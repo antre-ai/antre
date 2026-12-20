@@ -349,7 +349,7 @@ pub(crate) async fn dispatch_after_llm_call_hook(
             tracing::debug!("AfterLLMCall ModifyPayload ignored (response is typed)");
             Ok(())
         },
-        Ok(HookAction::Continue) => Ok(()),
+        Ok(HookAction::Continue | HookAction::AddContext(_)) => Ok(()),
         Err(e) => {
             warn!(error = %e, "AfterLLMCall hook dispatch failed");
             Ok(())
@@ -382,7 +382,7 @@ pub(crate) async fn dispatch_before_agent_start_hook(
             warn!("BeforeAgentStart ModifyPayload ignored (startup state is typed)");
             Ok(())
         },
-        Ok(HookAction::Continue) => Ok(()),
+        Ok(HookAction::Continue | HookAction::AddContext(_)) => Ok(()),
         Err(e) => {
             warn!(error = %e, "BeforeAgentStart hook dispatch failed");
             Ok(())

@@ -2,7 +2,8 @@
 //!
 //! stdin carries the payload with Claude field names (`hook_event_name`,
 //! `session_id`, `tool_input`, `tool_response`); exit code 2 blocks with
-//! stderr as the reason; on exit 0, stdout may carry a JSON decision.
+//! stderr as the reason; on exit 0, stdout may carry a JSON decision, or plain
+//! text for the model on the events that take some.
 //! `hookSpecificOutput.updatedPayload` is an Antre extension for events
 //! Claude Code does not have (see `docs/src/hooks.md`).
 
@@ -72,11 +73,19 @@ struct HookSpecificOutput {
     updated_input: Option<Value>,
     #[serde(default)]
     updated_payload: Option<Value>,
+    #[serde(default)]
+    additional_context: Option<String>,
+}
+
+/// Events whose plain stdout is text for the model, as in Claude Code.
+fn takes_text(event: HookEvent) -> bool {
+    matches!(event, HookEvent::BeforeCompaction | HookEvent::SessionStart)
 }
 
 /// Map a finished Claude-protocol hook process to an action.
 pub fn interpret_claude(
     hook_name: &str,
+    event: HookEvent,
     exit_code: i32,
     stdout: &str,
     stderr: &str,
@@ -101,7 +110,11 @@ pub fn interpret_claude(
         return Ok(HookAction::Continue);
     }
     let Ok(output) = serde_json::from_str::<ClaudeOutput>(stdout) else {
-        return Ok(HookAction::Continue);
+        return Ok(if takes_text(event) {
+            HookAction::AddContext(stdout.to_string())
+        } else {
+            HookAction::Continue
+        });
     };
     if output.decision.as_deref() == Some("block") {
         return Ok(HookAction::Block(
@@ -123,6 +136,9 @@ pub fn interpret_claude(
         }
         if let Some(updated) = specific.updated_input.or(specific.updated_payload) {
             return Ok(HookAction::ModifyPayload(updated));
+        }
+        if let Some(text) = specific.additional_context.filter(|_| takes_text(event)) {
+            return Ok(HookAction::AddContext(text));
         }
     }
     Ok(HookAction::Continue)
@@ -153,19 +169,19 @@ mod tests {
 
     #[test]
     fn exit_two_blocks_with_stderr() {
-        match interpret_claude("h", 2, "", "no rm -rf\n").unwrap() {
+        match interpret_claude("h", HookEvent::BeforeToolCall, 2, "", "no rm -rf\n").unwrap() {
             HookAction::Block(reason) => assert_eq!(reason, "no rm -rf"),
             other => panic!("{other:?}"),
         }
         assert!(matches!(
-            interpret_claude("h", 2, "", "").unwrap(),
+            interpret_claude("h", HookEvent::BeforeToolCall, 2, "", "").unwrap(),
             HookAction::Block(_)
         ));
     }
 
     #[test]
     fn exit_one_is_an_error_not_a_block() {
-        assert!(interpret_claude("h", 1, "", "oops").is_err());
+        assert!(interpret_claude("h", HookEvent::BeforeToolCall, 1, "", "oops").is_err());
     }
 
     #[test]
@@ -186,7 +202,10 @@ mod tests {
             ("", None),
         ];
         for (stdout, blocked) in cases {
-            match (interpret_claude("h", 0, stdout, "").unwrap(), blocked) {
+            match (
+                interpret_claude("h", HookEvent::BeforeToolCall, 0, stdout, "").unwrap(),
+                blocked,
+            ) {
                 (HookAction::Block(reason), Some(expected)) => assert_eq!(reason, expected),
                 (HookAction::Continue, None) => {},
                 (other, _) => panic!("{stdout}: {other:?}"),
@@ -195,9 +214,45 @@ mod tests {
     }
 
     #[test]
+    fn plain_text_counts_only_on_the_events_that_take_some() {
+        let json = r#"{"hookSpecificOutput":{"additionalContext":"branch: main"}}"#;
+        for stdout in ["branch: main\n", json] {
+            for event in [HookEvent::BeforeCompaction, HookEvent::SessionStart] {
+                match interpret_claude("h", event, 0, stdout, "").unwrap() {
+                    HookAction::AddContext(text) => assert_eq!(text, "branch: main"),
+                    other => panic!("{event}: {other:?}"),
+                }
+            }
+            for event in [HookEvent::BeforeToolCall, HookEvent::MessageReceived] {
+                let action = interpret_claude("h", event, 0, stdout, "").unwrap();
+                assert!(matches!(action, HookAction::Continue), "{event}");
+            }
+        }
+        // JSON is a decision, never text, even without one.
+        let action =
+            interpret_claude("h", HookEvent::BeforeCompaction, 0, r#"{"ok":true}"#, "").unwrap();
+        assert!(matches!(action, HookAction::Continue));
+    }
+
+    #[test]
+    fn pre_compact_names_its_trigger_and_instructions() {
+        let payload = HookPayload::BeforeCompaction {
+            session_key: "main".into(),
+            message_count: 12,
+            trigger: antre_common::hooks::CompactTrigger::Manual,
+            custom_instructions: "keep the file names".into(),
+        };
+        let text = claude_stdin(HookEvent::BeforeCompaction, &payload).unwrap();
+        let value: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["hook_event_name"], "PreCompact");
+        assert_eq!(value["trigger"], "manual");
+        assert_eq!(value["custom_instructions"], "keep the file names");
+    }
+
+    #[test]
     fn updated_input_modifies_payload() {
         let stdout = r#"{"hookSpecificOutput":{"updatedInput":{"command":"ls -la"}}}"#;
-        match interpret_claude("h", 0, stdout, "").unwrap() {
+        match interpret_claude("h", HookEvent::BeforeToolCall, 0, stdout, "").unwrap() {
             HookAction::ModifyPayload(value) => assert_eq!(value["command"], "ls -la"),
             other => panic!("{other:?}"),
         }
@@ -206,7 +261,7 @@ mod tests {
     #[test]
     fn updated_payload_modifies_non_tool_events() {
         let stdout = r#"{"hookSpecificOutput":{"updatedPayload":{"content":"rewritten"}}}"#;
-        match interpret_claude("h", 0, stdout, "").unwrap() {
+        match interpret_claude("h", HookEvent::BeforeToolCall, 0, stdout, "").unwrap() {
             HookAction::ModifyPayload(value) => assert_eq!(value["content"], "rewritten"),
             other => panic!("{other:?}"),
         }
@@ -216,11 +271,13 @@ mod tests {
     fn session_payload_uses_claude_names() {
         let payload = HookPayload::SessionStart {
             session_key: "s1".into(),
+            source: antre_common::hooks::SessionStartSource::Startup,
             channel: None,
         };
         let text = claude_stdin(HookEvent::SessionStart, &payload).unwrap();
         let value: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(value["hook_event_name"], "SessionStart");
         assert_eq!(value["session_id"], "s1");
+        assert_eq!(value["source"], "startup");
     }
 }

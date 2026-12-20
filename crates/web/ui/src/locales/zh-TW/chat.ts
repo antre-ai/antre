@@ -80,6 +80,8 @@ export default {
 		compactAt: "自動壓縮門檻",
 		compactAtCeiling: "{{threshold}}（chat.compaction.max_context_tokens）",
 		compactAtWindow: "{{threshold}}（可用視窗的 {{percent}}）",
+		compactRefused: "有一個鉤子拒絕壓縮對話，對話維持原樣繼續。",
+		hookOutput: "由 {{event}} 鉤子加入",
 		compactPausedLabel: "自動壓縮",
 		compactPausedValue: "已暫停：使用 /compact 或 /clear",
 		compactPausedRefilling:

@@ -84,6 +84,9 @@ impl PendingDraft {
 #[derive(Default)]
 pub(crate) struct DraftSlots {
     slots: Mutex<HashMap<String, Slot>>,
+    /// What the `PreCompact` hooks last asked of each session's summary. A
+    /// draft written with it fits when they ask the same again.
+    hook_texts: Mutex<HashMap<String, String>>,
 }
 
 impl DraftSlots {
@@ -91,6 +94,25 @@ impl DraftSlots {
         self.slots
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub(crate) fn remember_hook(&self, session_key: &str, text: Option<String>) {
+        let mut texts = self
+            .hook_texts
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        match text {
+            Some(text) => texts.insert(session_key.to_string(), text),
+            None => texts.remove(session_key),
+        };
+    }
+
+    pub(crate) fn hook_text(&self, session_key: &str) -> Option<String> {
+        self.hook_texts
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(session_key)
+            .cloned()
     }
 
     /// The session's summary when it still fits `history`, else a new one

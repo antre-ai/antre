@@ -48,7 +48,7 @@ These events run hooks sequentially. Hooks can modify the payload or block the a
 | `PreModelCall` | Before prompt is sent to the LLM provider | yes | yes |
 | `PostModelCall` | After LLM response, before tool execution | yes | yes |
 | `PreToolUse` | Before a tool executes | yes | yes |
-| `PreCompact` | Before context compaction | yes | yes |
+| `PreCompact` | Before context compaction; see [Compaction hooks](#compaction-hooks) | no, adds instructions | yes |
 | `MessageReceived` | When an inbound channel/UI message arrives | yes | yes |
 | `MessageSending` | Before publishing the final assistant response | yes | yes |
 | `ToolResultPersist` | When a tool result is persisted | yes | yes |
@@ -70,7 +70,7 @@ These events run hooks in parallel for performance. They cannot modify or block.
 | `PostCompact` | After context is compacted |
 | `Stop` | When agent loop completes |
 | `MessageSent` | After logical assistant response publication (not a transport receipt) |
-| `SessionStart` | When a new session begins |
+| `SessionStart` | When a new session begins, or goes on after a compaction |
 | `SessionEnd` | When a session ends |
 | `ServerStart` | When Antre starts |
 | `ServerStop` | When Antre shuts down |
@@ -81,6 +81,44 @@ These events run hooks in parallel for performance. They cannot modify or block.
 `SlashCommand` are Antre events with no Claude Code equivalent. The older
 names (`BeforeToolCall`, `AgentEnd`, `GatewayStart`, …) are still accepted in
 `HOOK.md`, `antre.toml` and mod manifests; `antre config check` flags them.
+
+### Compaction Hooks
+
+`PreCompact` runs before a [compaction](compaction.md) starts, and before any
+model is called for it.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `session_id` | string | Session identifier |
+| `message_count` | number | Messages the model sees before the compaction |
+| `trigger` | string | `manual` (`/compact`), `auto` (the next request would cross the limit) or `reactive` (a request was too long while the agent worked) |
+| `custom_instructions` | string | What was typed after `/compact`, else empty |
+
+- **Refuse** with exit code 2 and the reason on stderr, or with
+  `{"decision":"block","reason":"…"}`. `/compact` shows the reason. An automatic
+  compaction is skipped, which the chat says once, and the hook is asked again
+  at the next turn. The run goes on past `max_context_tokens`; when the request
+  does not fit the model's window, the error of the provider shows as it is.
+- **Instruct the summary** with plain text on stdout and exit code 0, or with
+  `{"hookSpecificOutput":{"additionalContext":"…"}}`. The text is added to the
+  instructions of the user, at most 10,000 characters for all the hooks
+  together, and the rest is cut with a marker. Modes that call no model
+  (`deterministic`, `recency_preserving`) ignore it. A summary prepared in
+  advance is used when the hook asks the same as last time; text that changes
+  at every call (a date, for instance) throws it away, and a new one is written
+  while the session waits.
+
+Any other exit code and a timeout are logged, and the compaction goes on.
+
+`SessionStart` has a `source`: `startup` for a new session, `compact` once a
+compaction is written. After a compaction, what the hook prints on stdout (same
+forms and same limit) is stored as a message for the agent, which the chat shows
+as "Added by a SessionStart hook". In a session a shared channel can read, the
+hook runs but its output is dropped. At `startup` the output is ignored. A hook
+that must only run for new sessions checks `source`.
+
+Hooks of Claude Code plugins can name the trigger or the source in their
+`matcher`; `auto` also selects `reactive`, which Claude Code does not have.
 
 ### Outbound Response Lifecycle
 
@@ -340,6 +378,7 @@ Tool names are Antre's (`exec`, `write_file`, …), not Claude Code's (`Bash`,
 | Exit Code | Stdout | Result |
 |-----------|--------|--------|
 | `0` | (empty, plain text or unknown JSON) | Continue normally |
+| `0` | plain text, or `{"hookSpecificOutput":{"additionalContext":"…"}}`, on `PreCompact` and `SessionStart` | Text for the model; see [Compaction hooks](#compaction-hooks) |
 | `0` | `{"decision":"block","reason":"…"}` | Block |
 | `0` | `{"continue":false,"stopReason":"…"}` | Block |
 | `0` | `{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"…"}}` | Block |

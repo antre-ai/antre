@@ -124,7 +124,7 @@ async fn an_overflow_while_paused_shows_the_error_of_the_provider() {
         .service
         .send_sync(json!({
             "sessionKey": SESSION, "model": "test::compaction",
-            "message": "next question",
+            "message": "next question", "stream_only": false,
         }))
         .await;
     assert!(sent.is_err());

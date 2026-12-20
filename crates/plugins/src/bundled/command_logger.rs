@@ -146,6 +146,7 @@ mod tests {
 
         let payload = HookPayload::SessionStart {
             session_key: "test".into(),
+            source: antre_common::hooks::SessionStartSource::Startup,
             channel: None,
         };
         hook.handle(HookEvent::Command, &payload).await.unwrap();

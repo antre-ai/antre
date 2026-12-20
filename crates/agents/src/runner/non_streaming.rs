@@ -304,7 +304,7 @@ pub async fn run_agent_loop_with_context_and_limits(
                 Ok(HookAction::ModifyPayload(modified_payload)) => {
                     apply_before_llm_call_modify_payload(&mut messages, modified_payload);
                 },
-                Ok(HookAction::Continue) => {},
+                Ok(HookAction::Continue | HookAction::AddContext(_)) => {},
                 Err(e) => {
                     warn!(error = %e, "BeforeLLMCall hook dispatch failed");
                 },
@@ -827,7 +827,7 @@ pub async fn run_agent_loop_with_context_and_limits(
                                     }
                                 }
                             },
-                            Ok(HookAction::Continue) => {},
+                            Ok(HookAction::Continue | HookAction::AddContext(_)) => {},
                             Err(e) => {
                                 warn!(tool = %tc_name, error = %e, "BeforeToolCall hook dispatch failed");
                             },
@@ -991,7 +991,7 @@ pub async fn run_agent_loop_with_context_and_limits(
                             "error": format!("blocked by hook: {reason}")
                         });
                     },
-                    Ok(HookAction::Continue) => {},
+                    Ok(HookAction::Continue | HookAction::AddContext(_)) => {},
                     Err(e) => {
                         warn!(tool = %tc.name, error = %e, "ToolResultPersist hook dispatch failed");
                     },

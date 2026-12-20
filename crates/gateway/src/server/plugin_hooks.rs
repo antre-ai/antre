@@ -1,8 +1,9 @@
 //! Hooks and agents of enabled Claude Code plugin mods.
 //!
 //! A plugin hook runs as a shell hook speaking the Claude Code protocol, with
-//! `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` set, and only for tools its
-//! `matcher` (a regular expression over the tool name) accepts.
+//! `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` set, and only when its
+//! `matcher` accepts the event: a regular expression over the tool name, the
+//! `trigger` of `PreCompact` or the `source` of `SessionStart`.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -12,7 +13,7 @@ use std::{
 };
 
 use {
-    antre_common::hooks::{HookAction, HookEvent, HookHandler, HookPayload},
+    antre_common::hooks::{CompactTrigger, HookAction, HookEvent, HookHandler, HookPayload},
     antre_mods::{
         ModId,
         claude_plugin::{ClaudePlugin, PluginHook},
@@ -25,7 +26,7 @@ use {
 /// Claude Code's default hook timeout.
 const DEFAULT_TIMEOUT_SECS: u64 = 60;
 
-/// A hook that runs only for tool events whose tool name matches.
+/// A hook that runs only for the events its matcher accepts.
 pub(crate) struct MatchedHook {
     inner: ShellHookHandler,
     matcher: regex::Regex,
@@ -33,12 +34,24 @@ pub(crate) struct MatchedHook {
 
 impl MatchedHook {
     fn applies(&self, payload: &HookPayload) -> bool {
-        let tool_name = match payload {
+        let subject = match payload {
             HookPayload::BeforeToolCall { tool_name, .. }
             | HookPayload::AfterToolCall { tool_name, .. } => tool_name,
+            HookPayload::SessionStart { source, .. } => source.as_str(),
+            // Claude Code has no `reactive`: a plugin that asks for `auto`
+            // means every compaction the user did not start.
+            HookPayload::BeforeCompaction {
+                trigger: CompactTrigger::Reactive,
+                ..
+            } => {
+                return [CompactTrigger::Reactive, CompactTrigger::Auto]
+                    .iter()
+                    .any(|trigger| self.matcher.is_match(trigger.as_str()));
+            },
+            HookPayload::BeforeCompaction { trigger, .. } => trigger.as_str(),
             _ => return true,
         };
-        self.matcher.is_match(tool_name)
+        self.matcher.is_match(subject)
     }
 }
 
@@ -243,7 +256,7 @@ pub(crate) async fn sync_plugin_agents(
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use {super::*, antre_common::hooks::SessionStartSource};
 
     fn hook(matcher: Option<&str>) -> PluginHook {
         PluginHook {
@@ -285,6 +298,47 @@ mod tests {
         assert!(hook.applies(&HookPayload::SessionEnd {
             session_key: "s".into(),
         }));
+    }
+
+    #[test]
+    fn matchers_select_the_trigger_and_the_source() {
+        let matched = |matcher: &str, payload: &HookPayload| {
+            MatchedHook {
+                inner: ShellHookHandler::new(
+                    "h",
+                    "exit 0",
+                    vec![payload.event()],
+                    Duration::from_secs(1),
+                    HashMap::new(),
+                    None,
+                ),
+                matcher: compile_matcher(matcher).unwrap(),
+            }
+            .applies(payload)
+        };
+        let start = |source| HookPayload::SessionStart {
+            session_key: "s".into(),
+            source,
+            channel: None,
+        };
+        assert!(matched("startup", &start(SessionStartSource::Startup)));
+        assert!(!matched("startup", &start(SessionStartSource::Compact)));
+        assert!(matched(
+            "startup|compact",
+            &start(SessionStartSource::Compact)
+        ));
+        let compaction = |trigger| HookPayload::BeforeCompaction {
+            session_key: "s".into(),
+            message_count: 1,
+            trigger,
+            custom_instructions: String::new(),
+        };
+        assert!(matched("manual", &compaction(CompactTrigger::Manual)));
+        assert!(!matched("auto", &compaction(CompactTrigger::Manual)));
+        assert!(matched("auto", &compaction(CompactTrigger::Auto)));
+        assert!(matched("auto", &compaction(CompactTrigger::Reactive)));
+        assert!(matched("reactive", &compaction(CompactTrigger::Reactive)));
+        assert!(!matched("reactive", &compaction(CompactTrigger::Auto)));
     }
 
     #[test]

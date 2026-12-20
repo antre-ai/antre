@@ -357,7 +357,8 @@ servers on `http://` or local hosts, and remote MCP bundles.
 
 Plugin hooks run like shell hooks, with the Claude Code protocol (exit 2
 blocks, JSON decisions on stdout). `matcher` is a regular expression over
-the whole tool name (`Write|Edit`); without one the hook runs for every tool.
+the whole tool name (`Write|Edit`), the `trigger` of `PreCompact` or the
+`source` of `SessionStart`; without one the hook always runs.
 `CLAUDE_PLUGIN_ROOT` is the plugin's installed copy (read-only: it changes on
 each update) and `CLAUDE_PLUGIN_DATA` is `<data_dir>/mods/plugin-data/<mod
 id>/`, kept across updates. They appear on the Hooks page with the source

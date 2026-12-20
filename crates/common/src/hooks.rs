@@ -23,6 +23,10 @@ use {
     tracing::{debug, info, warn},
 };
 
+mod replies;
+
+pub use replies::HookReplies;
+
 // ── HookEvent ───────────────────────────────────────────────────────────────
 
 /// Lifecycle events that hooks can subscribe to.
@@ -224,6 +228,51 @@ impl ChannelBinding {
     }
 }
 
+/// What started a compaction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CompactTrigger {
+    /// The user asked for it.
+    Manual,
+    /// The next request would cross the limit.
+    Auto,
+    /// A request was too long while the agent worked. Claude Code calls this
+    /// `auto` too.
+    Reactive,
+}
+
+impl CompactTrigger {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Manual => "manual",
+            Self::Auto => "auto",
+            Self::Reactive => "reactive",
+        }
+    }
+}
+
+/// Why a `SessionStart` event fires.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionStartSource {
+    /// A new, empty session.
+    #[default]
+    Startup,
+    /// The session goes on from a summary.
+    Compact,
+}
+
+impl SessionStartSource {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Startup => "startup",
+            Self::Compact => "compact",
+        }
+    }
+}
+
 /// Typed payload carried with each hook event.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "event")]
@@ -259,6 +308,9 @@ pub enum HookPayload {
     BeforeCompaction {
         session_key: String,
         message_count: usize,
+        trigger: CompactTrigger,
+        /// What the user typed after `/compact`, else empty.
+        custom_instructions: String,
     },
     AfterCompaction {
         session_key: String,
@@ -303,6 +355,8 @@ pub enum HookPayload {
     },
     SessionStart {
         session_key: String,
+        #[serde(default)]
+        source: SessionStartSource,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         channel: Option<ChannelBinding>,
     },
@@ -357,6 +411,9 @@ pub enum HookAction {
     ModifyPayload(Value),
     /// Block the action entirely, with a reason string.
     Block(String),
+    /// Text for the model. Only [`HookRegistry::dispatch_for_replies`] keeps
+    /// it; every other dispatch goes on as if the hook had said nothing.
+    AddContext(String),
 }
 
 // ── HookHandler trait ───────────────────────────────────────────────────────
@@ -669,7 +726,7 @@ impl HookRegistry {
         let results = futures::future::join_all(futures).await;
         for (name, result) in results {
             match result {
-                Ok(HookAction::Continue) => {},
+                Ok(HookAction::Continue | HookAction::AddContext(_)) => {},
                 Ok(HookAction::ModifyPayload(_)) => {
                     debug!(handler = %name, event = %event, "hook modify on read-only event (ignored)");
                 },
@@ -704,7 +761,7 @@ impl HookRegistry {
             let latency = start.elapsed();
 
             match result {
-                Ok(HookAction::Continue) => {
+                Ok(HookAction::Continue | HookAction::AddContext(_)) => {
                     entry.stats.record_success(latency);
                 },
                 Ok(HookAction::ModifyPayload(v)) => {
@@ -763,7 +820,7 @@ impl HookRegistry {
             let latency = start.elapsed();
 
             match result {
-                Ok(HookAction::Continue) => {
+                Ok(HookAction::Continue | HookAction::AddContext(_)) => {
                     entry.stats.record_success(latency);
                 },
                 Ok(HookAction::ModifyPayload(v)) => {
@@ -872,6 +929,7 @@ mod tests {
     fn read_only_payload() -> HookPayload {
         HookPayload::SessionStart {
             session_key: "test".into(),
+            source: SessionStartSource::Startup,
             channel: None,
         }
     }
@@ -1269,6 +1327,7 @@ mod tests {
 
         let start = HookPayload::SessionStart {
             session_key: "s".into(),
+            source: SessionStartSource::Startup,
             channel: Some(binding.clone()),
         };
         let json = serde_json::to_string(&start).unwrap();

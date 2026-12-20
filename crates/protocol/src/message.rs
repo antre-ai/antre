@@ -362,6 +362,22 @@ impl PersistedMessage {
         }
     }
 
+    /// A message the server sends to the model in the user's place.
+    #[must_use]
+    pub fn sent_by_system(text: String, origin: crate::MessageOrigin) -> Self {
+        Self::User {
+            content: MessageContent::Text(text),
+            created_at: Some(now_ms()),
+            audio: None,
+            documents: None,
+            channel: None,
+            seq: None,
+            run_id: None,
+            steered: false,
+            origin: Some(origin),
+        }
+    }
+
     /// The notice that a session stopped compacting by itself.
     #[must_use]
     pub fn compaction_paused(pause: crate::compaction::CompactionPause) -> Self {

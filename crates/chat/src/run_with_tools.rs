@@ -1152,9 +1152,7 @@ pub(crate) async fn run_with_tools(
                         Some(steer_inbox.clone()),
                         AgentLoopLimits {
                             max_iterations: runtime_limits.max_iterations,
-                            context_ceiling: context_ceiling.filter(|_| {
-                                compaction.is_some_and(|compaction| !compaction.is_paused())
-                            }),
+                            context_ceiling: context_ceiling.filter(|_| !retry.past_ceiling),
                         },
                     );
                     await_with_agent_timeout(

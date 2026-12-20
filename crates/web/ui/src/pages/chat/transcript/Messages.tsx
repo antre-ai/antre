@@ -166,6 +166,13 @@ export function NoticeMessage({ item }: { item: NoticeItem }) {
 	if (item.busy) {
 		return <Loading className="thread-loading" label={item.text} data-item-id={item.id} data-testid="thread-notice" />;
 	}
+	if (item.details) {
+		return (
+			<Notice details={item.details} data-item-id={item.id} data-testid={item.testId ?? "thread-notice"}>
+				{item.text}
+			</Notice>
+		);
+	}
 	return (
 		<div className="msg system system-notice" data-item-id={item.id} data-testid={item.testId ?? "thread-notice"}>
 			{item.tone ? <StatusDot tone={item.tone} /> : null}

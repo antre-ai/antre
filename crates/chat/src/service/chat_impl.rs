@@ -441,13 +441,13 @@ impl ChatService for LiveChatService {
                 params: &params,
                 private_context: tool_policy::allows_private_context(&params),
                 before_stored_message: false,
-                manual: true,
+                trigger: antre_common::hooks::CompactTrigger::Manual,
             })
             .await
             .map_err(ServiceError::message)?;
         self.compaction_health.reset(&session_key);
         self.compaction_health.compacted(&session_key);
-        Ok(serde_json::json!(compacted))
+        Ok(serde_json::json!(compacted.history))
     }
 
     async fn context(&self, params: Value) -> ServiceResult {

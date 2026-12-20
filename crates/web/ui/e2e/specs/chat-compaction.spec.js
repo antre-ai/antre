@@ -69,6 +69,46 @@ test.describe("Auto-compaction", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a compaction a hook refused is told once", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const busy = page.getByText("Compacting the conversation: the context window is full…", { exact: true });
+		const refusal = page.getByText("A hook refused to compact the conversation. It goes on as it is.", { exact: true });
+		for (const repeated of [false, true]) {
+			await chatEvent(page, { state: "auto_compact", phase: "start" });
+			await expect(busy).toBeVisible();
+			await chatEvent(page, { state: "auto_compact", phase: "refused", message: "a release is running", repeated });
+			await expect(busy).toBeHidden();
+			await expect(refusal).toHaveCount(1);
+		}
+		await page.getByText("Details", { exact: true }).click();
+		await expect(page.getByText("a release is running", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("what a hook adds after a compaction is not shown as a user message", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "chat.clear", {});
+		await chatEvent(page, {
+			state: "compact",
+			phase: "done",
+			mode: "structured",
+			boundary: { historyIndex: 500, summary: "notes", compactedMessages: 500 },
+			hookContext: {
+				historyIndex: 501,
+				content: "[A SessionStart hook]\n\nbranch: main",
+				origin: { kind: "hook", event: "SessionStart", output: "branch: main" },
+			},
+		});
+		const added = page.getByTestId("hook-output");
+		await expect(added).toHaveCount(1);
+		const output = added.getByText("branch: main", { exact: true });
+		await expect(output).toBeHidden();
+		await added.getByText("Added by a SessionStart hook", { exact: true }).click();
+		await expect(output).toBeVisible();
+		await expect(page.locator("#messages .msg.user")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("/context says when automatic compaction is paused", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.evaluate(() => {

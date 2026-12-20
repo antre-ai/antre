@@ -18,6 +18,7 @@ import { BackgroundTaskCard } from "./BackgroundTaskCard";
 import { CompactionDivider } from "./CompactionDivider";
 import { isThreadEmpty, shownItems, THREAD_EMPTY_CLASS } from "./empty-state";
 import { GoalTurnMarker } from "./GoalTurnMarker";
+import { HookOutput } from "./HookOutput";
 import { AssistantMessage, DomSlot, NoticeMessage, SessionLoading, UserMessage } from "./Messages";
 import { THINKING_ITEM_ID, type ToolItem, type TranscriptItem } from "./model";
 import { isQuestionItem, QuestionAnswerEntry } from "./QuestionAnswerEntry";
@@ -53,6 +54,9 @@ function renderItem(item: TranscriptItem, sessionKey: string, isLast: boolean) {
 			}
 			if (item.origin?.kind === "goal") {
 				return <GoalTurnMarker key={item.id} notice={item.origin} item={item} />;
+			}
+			if (item.origin?.kind === "hook") {
+				return <HookOutput key={item.id} notice={item.origin} item={item} />;
 			}
 			return <UserMessage key={item.id} item={item} sessionKey={sessionKey} />;
 		case "assistant":

@@ -142,6 +142,8 @@ export interface ChatPayload {
 	goalCheckFailed?: boolean;
 	/** `auto_compact`, phase `paused`: why compaction stopped. */
 	pause?: string;
+	/** `auto_compact`, phase `refused`: the hook had refused the one before too. */
+	repeated?: boolean;
 	/** `notice`: the goal that stopped, as it stands. */
 	goalEnded?: SessionGoal;
 	/** `quota_wait`, `provider_failover`: the account that refused. */
@@ -205,6 +207,8 @@ export interface CompactPayload {
 	error?: string;
 	mode?: string;
 	boundary?: CompactionBoundaryPayload;
+	/** What a `SessionStart` hook told the agent after the boundary. */
+	hookContext?: { historyIndex: number; content: string; origin: unknown };
 	messageCount?: number;
 	totalTokens?: number;
 	contextWindow?: number;

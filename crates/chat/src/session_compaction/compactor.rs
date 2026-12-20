@@ -7,7 +7,7 @@ use {
         },
         tool_registry::ToolRegistry,
     },
-    antre_common::hooks::{HookPayload, HookRegistry},
+    antre_common::hooks::{CompactTrigger, HookPayload, HookRegistry},
     antre_config::{CompactionConfig, CompactionMode, schema::FailoverConfig},
     antre_providers::ProviderRegistry,
     antre_sessions::{
@@ -52,6 +52,9 @@ pub(crate) enum CompactionFailure {
          window."
     )]
     NoRoomFreed { before: u64, after: u64 },
+    /// The user's own hook, so not a fault.
+    #[error("a PreCompact hook refused the compaction: {0}")]
+    Refused(String),
     #[error("{0}")]
     Failed(String),
 }
@@ -77,8 +80,15 @@ pub(crate) struct CompactionOrder<'a> {
     /// The last stored entry is the user message of the turn about to start:
     /// leave it out, so it follows the summary word for word.
     pub before_stored_message: bool,
-    /// The user asked for it.
-    pub manual: bool,
+    pub trigger: CompactTrigger,
+}
+
+/// What a compaction wrote.
+pub(crate) struct Compacted {
+    /// The session's new context.
+    pub history: Vec<Value>,
+    /// Entries added to the transcript.
+    pub stored: usize,
 }
 
 /// What a strategy produced for a session.
@@ -129,13 +139,13 @@ pub(crate) struct Compactor {
 }
 
 impl Compactor {
-    /// Compact a session and return its new context. Waits for the summary,
-    /// so callers must not hold up a `chat.send` with it.
+    /// Compact a session. Waits for the summary, so callers must not hold up
+    /// a `chat.send` with it.
     #[tracing::instrument(skip_all, fields(session = %order.session_key))]
     pub(crate) async fn compact(
         &self,
         order: CompactionOrder<'_>,
-    ) -> Result<Vec<Value>, CompactionFailure> {
+    ) -> Result<Compacted, CompactionFailure> {
         let session_key = order.session_key;
         let context = self
             .session_store
@@ -156,13 +166,10 @@ impl Compactor {
         }
         let fingerprint = context_fingerprint(&history);
 
-        self.dispatch(HookPayload::BeforeCompaction {
-            session_key: session_key.to_string(),
-            message_count: history.len(),
-        })
-        .await;
-
-        let settings = self.settings(session_key, order.params).await;
+        let asked = self.before_compaction(&order, history.len()).await?;
+        let mut settings = self.settings(session_key, order.params).await;
+        settings.follow_hook(asked.as_deref());
+        self.drafts.remember_hook(session_key, asked);
         let provider = self.session_provider(session_key, &history).await;
         let window = provider
             .as_ref()
@@ -191,7 +198,7 @@ impl Compactor {
             .as_ref()
             .and_then(|provider| provider.context_limits().max_output);
         let trigger = CompactionTrigger::new(u64::from(window), max_output, &settings.config);
-        let room = Room::new(&history, trigger, order.manual);
+        let room = Room::new(&history, trigger, order.trigger == CompactTrigger::Manual);
         let mut outcome = surroundings.complete(outcome, true);
         if !room.is_enough(&outcome.history) {
             let harder =
@@ -249,6 +256,10 @@ impl Compactor {
             "chat.compact: boundary appended"
         );
 
+        let hook_context = self
+            .after_boundary(session_key, order.private_context && !surroundings.public)
+            .await;
+
         let mut payload = serde_json::json!({
             "sessionKey": session_key,
             "state": "compact",
@@ -262,6 +273,9 @@ impl Compactor {
                 "compactedMessages": boundary_index,
             },
         });
+        if let Some(context) = &hook_context {
+            payload["hookContext"] = context.event.clone();
+        }
         if let Some(provider) = &provider {
             payload["contextWindow"] = serde_json::json!(window);
             payload["contextWindowKnown"] =
@@ -286,7 +300,10 @@ impl Compactor {
             summary_len: summary.len(),
         })
         .await;
-        Ok(outcome.history)
+        let mut history = outcome.history;
+        let stored = 1 + usize::from(hook_context.is_some());
+        history.extend(hook_context.map(|context| context.message));
+        Ok(Compacted { history, stored })
     }
 
     async fn surroundings(
@@ -349,10 +366,11 @@ impl Compactor {
         if !cfg!(feature = "llm-compaction") {
             return;
         }
-        if self.health.paused(session_key).is_some() {
+        if self.health.holds_back(session_key) {
             return;
         }
-        let settings = self.settings(session_key, &Value::Null).await;
+        let mut settings = self.settings(session_key, &Value::Null).await;
+        settings.follow_hook(self.drafts.hook_text(session_key).as_deref());
         if settings.config.mode != CompactionMode::Structured {
             return;
         }
@@ -649,6 +667,31 @@ impl Compactor {
         {
             warn!(%error, "compaction hook failed");
         }
+    }
+}
+
+impl Settings {
+    /// Add what a `PreCompact` hook asked to the instructions. Modes without a
+    /// model cannot follow it, and a hook that merely logs must not make them
+    /// spend tokens.
+    fn follow_hook(&mut self, asked: Option<&str>) {
+        let Some(asked) = asked else {
+            return;
+        };
+        if !matches!(
+            self.config.mode,
+            CompactionMode::Structured | CompactionMode::LlmReplace
+        ) {
+            debug!(mode = ?self.config.mode, "this compaction mode cannot follow a PreCompact hook");
+            return;
+        }
+        let asked = format!("From a PreCompact hook the user set up: {asked}");
+        let instructions = match self.request.instructions.take() {
+            Some(own) => format!("{own}\n\n{asked}"),
+            None => asked,
+        };
+        self.config.instructions = Some(instructions.clone());
+        self.request.instructions = Some(instructions);
     }
 }
 

@@ -468,6 +468,7 @@ impl SessionService for LiveSessionService {
                 let channel = resolve_hook_channel_binding(key, Some(&entry));
                 let payload = antre_common::hooks::HookPayload::SessionStart {
                     session_key: key.to_string(),
+                    source: antre_common::hooks::SessionStartSource::Startup,
                     channel,
                 };
                 if let Err(e) = hooks.dispatch(&payload).await {
@@ -532,6 +533,7 @@ impl SessionService for LiveSessionService {
             let channel = resolve_hook_channel_binding(key, Some(&entry));
             let payload = antre_common::hooks::HookPayload::SessionStart {
                 session_key: key.to_string(),
+                source: antre_common::hooks::SessionStartSource::Startup,
                 channel,
             };
             if let Err(e) = hooks.dispatch(&payload).await {

@@ -149,6 +149,8 @@ export default {
 		compactAt: "Compactage automatique à",
 		compactAtCeiling: "{{threshold}} (chat.compaction.max_context_tokens)",
 		compactAtWindow: "{{threshold}} ({{percent}} de la fenêtre utilisable)",
+		compactRefused: "Un hook a refusé de compacter la conversation. Elle continue telle quelle.",
+		hookOutput: "Ajouté par un hook {{event}}",
 		compactPausedLabel: "Compactage automatique",
 		compactPausedValue: "En pause : utilisez /compact ou /clear",
 		compactPausedRefilling:

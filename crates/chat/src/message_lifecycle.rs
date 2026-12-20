@@ -38,7 +38,7 @@ async fn rewrite(
             tracing::warn!("MessageSending modification ignored: expected content string");
             Ok(content)
         },
-        Ok(HookAction::Continue) => Ok(content),
+        Ok(HookAction::Continue | HookAction::AddContext(_)) => Ok(content),
         Err(error) => {
             tracing::warn!(%error, "MessageSending hook failed; proceeding fail-open");
             Ok(content)

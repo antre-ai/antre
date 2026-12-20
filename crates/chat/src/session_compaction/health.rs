@@ -24,6 +24,8 @@ struct Health {
     refills: u32,
     failures: u32,
     paused: Option<Pause>,
+    /// A hook refused the last automatic compaction.
+    refused: bool,
 }
 
 #[derive(Debug)]
@@ -77,6 +79,16 @@ impl CompactionHealth {
         let health = sessions.entry(session_key.to_string()).or_default();
         health.calls = Some(0);
         health.failures = 0;
+        health.refused = false;
+    }
+
+    /// A hook refused an automatic compaction, which says nothing about its
+    /// worth. Returns whether the one before went through.
+    pub(crate) fn refused(&self, session_key: &str) -> bool {
+        let mut sessions = self.lock();
+        let health = sessions.entry(session_key.to_string()).or_default();
+        health.calls = None;
+        !std::mem::replace(&mut health.refused, true)
     }
 
     /// An automatic compaction failed. Returns the pause it caused.
@@ -121,6 +133,13 @@ impl CompactionHealth {
             .get(session_key)
             .and_then(|health| health.paused.as_ref())
             .map(|pause| pause.reason)
+    }
+
+    /// No compaction is likely soon, so none is worth preparing.
+    pub(crate) fn holds_back(&self, session_key: &str) -> bool {
+        self.lock()
+            .get(session_key)
+            .is_some_and(|health| health.refused || health.paused.is_some())
     }
 
     /// Start afresh: the user compacted or cleared the session.
@@ -202,6 +221,22 @@ mod tests {
         assert_eq!(health.failed(KEY, false), None);
         assert_eq!(health.failed(KEY, false), None);
         assert_eq!(health.failed(KEY, false), Some(CompactionPause::Failing));
+    }
+
+    #[test]
+    fn a_refusal_is_told_once_and_never_pauses() {
+        let health = CompactionHealth::default();
+        assert_eq!(refill(&health, 1), Permission::Granted);
+        assert!(!health.holds_back(KEY));
+        assert!(health.refused(KEY));
+        for _ in 0..5 {
+            assert_eq!(health.request(KEY), Permission::Granted);
+            assert!(!health.refused(KEY));
+        }
+        assert!(health.holds_back(KEY));
+        health.compacted(KEY);
+        assert!(!health.holds_back(KEY));
+        assert!(health.refused(KEY));
     }
 
     #[test]

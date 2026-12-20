@@ -110,7 +110,7 @@ export interface NoticeItem {
 	text: string;
 	/** What it names is still under way. */
 	busy?: boolean;
-	/** Of an error: the text of the server or of the program, folded. */
+	/** The text of the server or of the program, folded. */
 	details?: string;
 	action?: ErrorAction;
 	/** `text` is markdown. */

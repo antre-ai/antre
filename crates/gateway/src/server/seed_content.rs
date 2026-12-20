@@ -58,7 +58,7 @@ echo "$(date -Iseconds) tool=$tool" >> /tmp/antre-hook.log
 - `PreModelCall` — before a prompt is sent to the LLM provider
 - `PostModelCall` — after an LLM response arrives, before any tool execution
 - `PreToolUse` — before executing a tool (inspect/modify arguments)
-- `PreCompact` — before compacting chat history
+- `PreCompact` — before compacting chat history; plain text on stdout tells the summary what to keep
 - `MessageReceived` — when an inbound channel/UI message arrives; block to
   reject it, or answer `{"hookSpecificOutput":{"updatedPayload":{"content":"..."}}}`
   to rewrite the text before the turn begins
@@ -70,7 +70,8 @@ echo "$(date -Iseconds) tool=$tool" >> /tmp/antre-hook.log
 - `PostToolUse` — after a tool finishes (observe result)
 - `PostCompact` — after compaction completes
 - `MessageSent` — once after logical assistant response publication, not a per-channel transport acknowledgment
-- `SessionStart` / `SessionEnd` — session lifecycle
+- `SessionStart` / `SessionEnd` — session lifecycle; `source` is `startup` or `compact`, and after a
+  compaction plain text on stdout is given to the agent
 - `ServerStart` / `ServerStop` — server lifecycle
 - `SlashCommand` — a slash command ran
 
