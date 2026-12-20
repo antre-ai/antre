@@ -284,6 +284,9 @@ export default {
 		notRead: "Could not read the file",
 		changedSince: "The file changed while you were editing",
 		changedSinceText: "If you save, your version replaces those changes.",
+		conflict: "The config changed since you loaded it",
+		conflictText:
+			"Another tab, a direct file edit, or another client saved a new version in the meantime. Nothing was overwritten. Reload the current config, then redo your change.",
 		moreActions: "More actions",
 		loadTemplate: "Load the documented template",
 		loadTemplateHint: "Every option, with its explanation",

@@ -856,3 +856,48 @@ fn find_config_file_reads_legacy_name_until_current_exists() {
 
     clear_config_dir();
 }
+
+#[test]
+fn optimistic_concurrency_refuses_stale_write_and_accepts_fresh() {
+    let _guard = CONFIG_DIR_TEST_LOCK.lock().unwrap();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let config_path = dir.path().join("antre.toml");
+    std::fs::write(&config_path, "[server]\nport = 4000\n").expect("seed");
+    set_config_dir(dir.path().to_path_buf());
+
+    // The version the editor loaded from.
+    let base = content_version(&editor_toml().expect("editor_toml"));
+
+    // A concurrent writer changes the file (another tab, a direct edit).
+    std::fs::write(&config_path, "[server]\nport = 4001\n").expect("concurrent write");
+
+    // Saving from the stale base version is refused, and nothing is clobbered.
+    match save_raw_config_checked("[server]\nport = 4002\n", Some(&base)).expect("checked save") {
+        ConfigWrite::Conflict { current_version } => {
+            assert_eq!(current_version, content_version("[server]\nport = 4001\n"));
+        },
+        ConfigWrite::Written { .. } => panic!("stale write should have been refused"),
+    }
+    assert_eq!(
+        std::fs::read_to_string(&config_path).expect("read"),
+        "[server]\nport = 4001\n",
+        "the concurrent writer's content must be intact"
+    );
+
+    // Saving from the current version is accepted and returns the new version.
+    let current = content_version(&editor_toml().expect("editor_toml"));
+    let next = "[server]\nport = 4003\n";
+    match save_raw_config_checked(next, Some(&current)).expect("checked save") {
+        ConfigWrite::Written { version, .. } => assert_eq!(version, content_version(next)),
+        ConfigWrite::Conflict { .. } => panic!("fresh write should be accepted"),
+    }
+    assert_eq!(std::fs::read_to_string(&config_path).expect("read"), next);
+
+    // No base version skips the check and always writes (back-compat path).
+    assert!(matches!(
+        save_raw_config_checked("[server]\nport = 4004\n", None).expect("unchecked save"),
+        ConfigWrite::Written { .. }
+    ));
+
+    clear_config_dir();
+}

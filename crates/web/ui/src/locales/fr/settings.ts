@@ -287,6 +287,9 @@ export default {
 		notRead: "Impossible de lire le fichier",
 		changedSince: "Le fichier a changé pendant que vous le modifiiez",
 		changedSinceText: "Si vous enregistrez, votre version remplacera ces modifications.",
+		conflict: "La configuration a changé depuis que vous l'avez chargée",
+		conflictText:
+			"Un autre onglet, une modification directe du fichier ou un autre client a enregistré une nouvelle version entre-temps. Rien n'a été écrasé. Rechargez la configuration actuelle, puis refaites votre modification.",
 		moreActions: "Autres actions",
 		loadTemplate: "Charger l’exemple documenté",
 		loadTemplateHint: "Toutes les options, avec leur explication",

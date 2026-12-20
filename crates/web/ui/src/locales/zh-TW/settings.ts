@@ -270,6 +270,9 @@ export default {
 		notRead: "無法讀取檔案",
 		changedSince: "在你編輯期間，檔案已被變更",
 		changedSinceText: "儲存後，你的版本將覆蓋這些變更。",
+		conflict: "設定在你載入之後已被變更",
+		conflictText:
+			"另一個分頁、對檔案的直接編輯或另一個用戶端在此期間儲存了新版本。沒有任何內容被覆蓋。請重新載入目前設定，然後重做你的變更。",
 		moreActions: "更多動作",
 		loadTemplate: "載入附說明的範本",
 		loadTemplateHint: "所有選項及其說明",

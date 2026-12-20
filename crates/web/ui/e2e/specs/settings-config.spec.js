@@ -6,15 +6,32 @@ const FILE = 'editor = "the saved file"\n';
 
 /** The file as the server has it: saving writes it. Nothing reaches the configuration of the test server. */
 async function mockConfig(page, answer = {}) {
-	const server = { toml: FILE, saved: [], restarts: 0, broken: null };
+	const server = { toml: FILE, version: "v-file", saved: [], restarts: 0, broken: null, conflict: false };
 	await page.route("**/api/config", (route, request) => {
 		if (request.method() !== "POST") {
 			if (server.broken) return server.broken(route);
-			return route.fulfill({ json: { toml: server.toml, valid: true, path: "/home/user/.antre/antre.toml" } });
+			return route.fulfill({
+				json: { toml: server.toml, valid: true, path: "/home/user/.antre/antre.toml", version: server.version },
+			});
+		}
+		// Optimistic concurrency: refuse without writing when the stored version moved on.
+		if (server.conflict) {
+			return route.fulfill({
+				status: 409,
+				json: {
+					code: "CONFIG_VERSION_CONFLICT",
+					error: "config changed since it was loaded",
+					conflict: true,
+					current_version: server.version,
+				},
+			});
 		}
 		server.toml = request.postDataJSON().toml;
+		server.version = `v-${server.saved.length + 1}`;
 		server.saved.push(server.toml);
-		return route.fulfill({ json: { ok: true, restart_required: false, restart_paths: [], ...answer } });
+		return route.fulfill({
+			json: { ok: true, version: server.version, restart_required: false, restart_paths: [], ...answer },
+		});
 	});
 	await page.route("**/api/config/template", (route) => route.fulfill({ json: { toml: "# every option\n" } }));
 	await page.route("**/api/restart", (route) => {
@@ -197,6 +214,41 @@ test.describe("Configuration editor", () => {
 		await agree();
 		await expect(failure).toHaveText("2 sessions could not be deleted: the logs say why.");
 		await expect(page.getByText("48 sessions deleted", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a save refused for a version conflict keeps the text, then reloading recovers", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const server = await mockConfig(page);
+		await navigateAndWait(page, "/settings/config");
+		const editor = page.getByRole("textbox", { name: "Configuration file", exact: true });
+		await expect(editor).toHaveValue(FILE);
+		await editor.fill("mine = true");
+
+		// Something else saved a new version between the load and this save.
+		server.conflict = true;
+		server.toml = "theirs = true";
+		server.version = "v-theirs";
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+
+		const conflict = page.getByText("The config changed since you loaded it", { exact: true });
+		await expect(conflict).toBeVisible();
+		await expect(editor).toHaveValue("mine = true");
+		expect(server.saved).toEqual([]);
+
+		// Reload the current version (dropping the unsaved edit), which clears the conflict.
+		server.conflict = false;
+		await page.getByRole("button", { name: "Reload antre.toml", exact: true }).click();
+		const question = page.getByRole("alertdialog", { name: "Reload antre.toml?", exact: true });
+		await question.getByRole("button", { name: "Reload antre.toml", exact: true }).click();
+		await expect(editor).toHaveValue("theirs = true");
+		await expect(conflict).toHaveCount(0);
+
+		// Saving again, now from the fresh version, is accepted.
+		await editor.fill("merged = true");
+		await page.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(page.getByText("Saved. Nothing changed.", { exact: true })).toBeVisible();
+		expect(server.saved).toEqual(["merged = true"]);
 		expect(pageErrors).toEqual([]);
 	});
 

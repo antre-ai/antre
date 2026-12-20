@@ -269,6 +269,9 @@ export default {
 		notRead: "无法读取文件",
 		changedSince: "在你编辑期间，文件已被更改",
 		changedSinceText: "保存后，你的版本将覆盖这些更改。",
+		conflict: "配置在你加载之后已被更改",
+		conflictText:
+			"另一个标签页、对文件的直接修改或另一个客户端在此期间保存了新版本。没有任何内容被覆盖。请重新加载当前配置，然后重做你的修改。",
 		moreActions: "更多操作",
 		loadTemplate: "加载带说明的模板",
 		loadTemplateHint: "所有选项及其说明",

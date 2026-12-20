@@ -410,6 +410,86 @@ pub fn save_raw_config(toml_str: &str) -> crate::Result<PathBuf> {
     Ok(path)
 }
 
+/// The raw TOML the config editor loads: the user's file verbatim when it
+/// exists (comments preserved), otherwise the documented template.
+///
+/// This is the exact text the web UI shows and the basis for the
+/// optimistic-concurrency version, so both the editor view and
+/// [`save_raw_config_checked`] agree on what "the current config" is.
+pub fn editor_toml() -> crate::Result<String> {
+    let path = find_or_default_config_path();
+    if path.exists() {
+        std::fs::read_to_string(&path).map_err(|source| {
+            crate::Error::external(format!("failed to read {}", path.display()), source)
+        })
+    } else {
+        let config = discover_and_load();
+        Ok(crate::template::default_config_template(config.server.port))
+    }
+}
+
+/// An opaque version tag for a config document, used for optimistic
+/// concurrency. Equal tags mean identical content; it changes whenever the
+/// bytes change. Derived purely from the content, so it never drifts out of
+/// sync with the config and needs no stored field.
+#[must_use]
+pub fn content_version(raw: &str) -> String {
+    use sha2::{Digest, Sha256};
+    format!("sha256:{}", hex::encode(Sha256::digest(raw.as_bytes())))
+}
+
+/// Outcome of an optimistic-concurrency config write.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfigWrite {
+    /// The config was written; carries the path and the new content version.
+    Written { path: PathBuf, version: String },
+    /// The write was refused because the stored config changed since the
+    /// caller last read it; carries the current on-disk version so the caller
+    /// can reload before retrying.
+    Conflict { current_version: String },
+}
+
+/// Write raw TOML with optimistic concurrency.
+///
+/// When `expected_version` is `Some`, the current on-disk config's
+/// [`content_version`] is compared against it under the save lock; if they
+/// differ the write is refused with [`ConfigWrite::Conflict`] so a concurrent
+/// edit (another tab, a direct file edit, another client) is never silently
+/// clobbered. `None` skips the check and always writes.
+///
+/// Validates the input by parsing it first. Acquires the config save lock so
+/// the read-compare-write cycle is atomic with respect to other savers.
+pub fn save_raw_config_checked(
+    toml_str: &str,
+    expected_version: Option<&str>,
+) -> crate::Result<ConfigWrite> {
+    let _: AntreConfig = toml::from_str(toml_str)
+        .map_err(|source| crate::Error::external(format!("invalid config: {source}"), source))?;
+    let mut guard = CONFIG_SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(expected) = expected_version {
+        let current_version = content_version(&editor_toml()?);
+        if current_version != expected {
+            debug!(
+                expected,
+                current = current_version.as_str(),
+                "config save refused: version conflict"
+            );
+            return Ok(ConfigWrite::Conflict { current_version });
+        }
+    }
+    let path = find_or_default_config_path();
+    guard.target_path = Some(path.clone());
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    atomic_write(&path, toml_str)?;
+    debug!(path = %path.display(), "saved raw config (checked)");
+    Ok(ConfigWrite::Written {
+        path,
+        version: content_version(toml_str),
+    })
+}
+
 /// Serialize `config` to TOML and write it to the provided path.
 ///
 /// For existing TOML files, this preserves user comments by merging the new

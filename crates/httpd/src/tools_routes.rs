@@ -16,6 +16,7 @@ const CONFIG_READ_FAILED: &str = "CONFIG_READ_FAILED";
 const CONFIG_TOML_REQUIRED: &str = "CONFIG_TOML_REQUIRED";
 const CONFIG_INVALID_TOML: &str = "CONFIG_INVALID_TOML";
 const CONFIG_SAVE_FAILED: &str = "CONFIG_SAVE_FAILED";
+const CONFIG_VERSION_CONFLICT: &str = "CONFIG_VERSION_CONFLICT";
 const CONFIG_RESTART_INVALID: &str = "CONFIG_RESTART_INVALID";
 const CONFIG_RESTART_READ_FAILED: &str = "CONFIG_RESTART_READ_FAILED";
 
@@ -137,6 +138,9 @@ pub async fn config_get(State(state): State<crate::server::AppState>) -> impl In
         "toml": toml_str,
         "valid": true,
         "path": path.to_string_lossy(),
+        // Optimistic-concurrency tag: the client echoes this as `base_version`
+        // on save so a concurrent edit is never silently clobbered.
+        "version": antre_config::content_version(&toml_str),
     }))
     .into_response()
 }
@@ -266,19 +270,38 @@ pub async fn config_save(
             .into_response();
     }
 
+    // Optimistic concurrency: the client sends the version it started editing
+    // from. When it no longer matches the stored config (another tab, a direct
+    // file edit, another client wrote in between), refuse rather than clobber.
+    let base_version = body.get("base_version").and_then(|v| v.as_str());
+
     let before = state.gateway.config();
-    match antre_config::save_raw_config(toml_str) {
-        Ok(path) => {
+    match antre_config::save_raw_config_checked(toml_str, base_version) {
+        Ok(antre_config::ConfigWrite::Written { path, version }) => {
             tracing::info!(path = %path.display(), "saved config (raw)");
             let plan = antre_gateway::config_reload::reload_since(&state.gateway, &before).await;
             Json(serde_json::json!({
                 "ok": true,
                 "path": path.to_string_lossy(),
+                "version": version,
                 "restart_required": plan.needs_restart(),
                 "restart_paths": plan.restart_required,
                 "applied_paths": plan.applied,
             }))
             .into_response()
+        },
+        Ok(antre_config::ConfigWrite::Conflict { current_version }) => {
+            tracing::warn!("config save refused: version conflict");
+            (
+                StatusCode::CONFLICT,
+                Json(serde_json::json!({
+                    "code": CONFIG_VERSION_CONFLICT,
+                    "error": "config changed since it was loaded",
+                    "conflict": true,
+                    "current_version": current_version,
+                })),
+            )
+                .into_response()
         },
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,

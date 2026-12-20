@@ -31,6 +31,11 @@ import { isMobileViewport, type RpcResponse, rerender } from "./_shared";
 interface ConfigSaveResponse {
 	ok?: boolean;
 	error?: string;
+	code?: string;
+	/** Set by the server when the save was refused because the stored config changed. */
+	conflict?: boolean;
+	/** The content version after a successful save (echoed on the next save). */
+	version?: string;
 	restart_required?: boolean;
 	restart_paths?: string[];
 	applied_paths?: string[];
@@ -214,6 +219,10 @@ export function ConfigSection(): VNode {
 	/** False until there is a text to edit: saving an empty editor would erase a file that was not read. */
 	const [hasText, setHasText] = useState(false);
 	const [changedSince, setChangedSince] = useState(false);
+	/** The version the editor's text was loaded from, echoed on save for optimistic concurrency. */
+	const [baseVersion, setBaseVersion] = useState<string | null>(null);
+	/** The server refused the last save because the stored config moved on; reload before retrying. */
+	const [conflict, setConflict] = useState(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [configPath, setConfigPath] = useState("");
 	const [configLoading, setConfigLoading] = useState(true);
@@ -241,7 +250,7 @@ export function ConfigSection(): VNode {
 		rerender();
 		fetchOrThrow("/api/config")
 			.then((r) => r.json().catch(() => ({ error: t("common:errors.invalidJson") })))
-			.then((d: { error?: string; toml?: string; path?: string }) => {
+			.then((d: { error?: string; toml?: string; path?: string; version?: string }) => {
 				if (d.error) {
 					showUnread(d.error);
 				} else {
@@ -252,6 +261,8 @@ export function ConfigSection(): VNode {
 					setHasText(true);
 					setChangedSince(draft !== null && draft.base !== file);
 					setConfigPath(d.path || "");
+					setBaseVersion(d.version ?? null);
+					setConflict(false);
 					setLoadError(null);
 				}
 				setConfigLoading(false);
@@ -281,6 +292,7 @@ export function ConfigSection(): VNode {
 		setHasText(true);
 		setMsg(null);
 		setErr(null);
+		setConflict(false);
 		setWarnings([]);
 	}
 
@@ -319,6 +331,7 @@ export function ConfigSection(): VNode {
 		setSaving(true);
 		setMsg(null);
 		setErr(null);
+		setConflict(false);
 		setWarnings([]);
 		setRestartNeeded(false);
 		rerender();
@@ -326,7 +339,7 @@ export function ConfigSection(): VNode {
 		fetchAnswer("/api/config", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ toml }),
+			body: JSON.stringify(baseVersion ? { toml, base_version: baseVersion } : { toml }),
 		})
 			.then((r) => r.json().catch(() => ({ error: t("common:errors.invalidJson") })))
 			.then((d: ConfigSaveResponse) => {
@@ -335,9 +348,13 @@ export function ConfigSection(): VNode {
 					draft = null;
 					setSaved(toml);
 					setChangedSince(false);
+					setBaseVersion(d.version ?? null);
 					setLoadError(null);
 					setRestartNeeded(d.restart_required === true);
 					setMsg(configSavedMessage(d));
+				} else if (d.conflict) {
+					// Keep the editor text intact: the user reloads, then redoes the change.
+					setConflict(true);
 				} else {
 					setErr(answerReason(d, t("common:errors.saveFailed")));
 				}
@@ -502,6 +519,20 @@ export function ConfigSection(): VNode {
 					<RetryNotice title={t("settings:config.notRead")} disabled={running} onRetry={() => fetchConfig()}>
 						{loadError}
 					</RetryNotice>
+				) : null}
+
+				{conflict ? (
+					<Notice
+						tone="error"
+						title={t("settings:config.conflict")}
+						actions={
+							<Button size="sm" disabled={running} onClick={() => void onReload()}>
+								{t("settings:config.reloadBtn")}
+							</Button>
+						}
+					>
+						{t("settings:config.conflictText")}
+					</Notice>
 				) : null}
 
 				{changedSince ? (
