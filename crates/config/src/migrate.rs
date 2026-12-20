@@ -127,7 +127,7 @@ pub fn migrate_file(path: &Path, dry_run: bool) -> Result<Option<MigrationReport
     // The file may hold secrets: the copy is as private as the original.
     crate::human_file::write_atomic(&backup, &raw)?;
     std::fs::set_permissions(&backup, std::fs::metadata(path)?.permissions())?;
-    crate::human_file::write_atomic(path, &doc.to_string())?;
+    crate::human_file::write_atomic(path, &written_like(&raw, doc.to_string()))?;
     info!(
         path = %path.display(),
         from = report.from,
@@ -150,6 +150,25 @@ pub fn migrate_on_startup(path: &Path) {
         },
         Ok(None) => {},
         Err(error) => warn!(path = %path.display(), %error, "config migration skipped"),
+    }
+}
+
+/// toml_edit ends every line it formats with `\n` and drops a leading byte
+/// order mark, so a file written with `\r\n` only, or with a BOM, would
+/// come back with every line changed.
+fn written_like(raw: &str, text: String) -> String {
+    const BOM: char = '\u{feff}';
+    let only_crlf =
+        raw.contains("\r\n") && raw.matches('\n').count() == raw.matches("\r\n").count();
+    let text = if only_crlf {
+        text.replace("\r\n", "\n").replace('\n', "\r\n")
+    } else {
+        text
+    };
+    if raw.starts_with(BOM) && !text.starts_with(BOM) {
+        format!("{BOM}{text}")
+    } else {
+        text
     }
 }
 
@@ -282,6 +301,36 @@ mod tests {
             "{migrated}"
         );
         assert!(migrate_file(&path, false).unwrap().is_none());
+    }
+
+    #[test]
+    fn line_endings_and_a_byte_order_mark_are_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("antre.toml");
+        for original in [
+            "# mine\r\nconfig_version = 2 # version\r\n\r\n# about it\r\n[server]\r\nport = 1\r\n",
+            "\u{feff}config_version = 2\n[server]\nport = 1\n",
+        ] {
+            std::fs::write(&path, original).unwrap();
+            migrate_file(&path, false).unwrap().unwrap();
+            assert_eq!(
+                std::fs::read_to_string(&path).unwrap(),
+                original.replace("config_version = 2", "config_version = 3"),
+                "{original:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn mixed_line_endings_are_not_all_turned_into_crlf() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("antre.toml");
+        std::fs::write(&path, "config_version = 2\n# mine\r\n[server]\nport = 1\n").unwrap();
+        migrate_file(&path, false).unwrap().unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "config_version = 3\n# mine\n[server]\nport = 1\n"
+        );
     }
 
     #[cfg(unix)]
