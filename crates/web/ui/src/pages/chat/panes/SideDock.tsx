@@ -9,6 +9,7 @@
 import { useEffect } from "preact/hooks";
 import { foldSidebarForPane, unfoldSidebarAfterPane } from "../../../app-shell";
 import { ActionCards } from "../../../components/ui/ChoiceCards";
+import { classNames } from "../../../components/ui/class-names";
 import { IconButton } from "../../../components/ui/IconButton";
 import { Kbd } from "../../../components/ui/Kbd";
 import { focusNext, keepFocus } from "../../../components/ui/kept-focus";
@@ -20,6 +21,8 @@ import { isPhone, isTouch } from "../../../components/ui/viewport";
 import { findPane, type PaneContribution } from "../../../contrib/panes";
 import { useTranslation } from "../../../i18n";
 import { activeSessionKey } from "../../../stores/session-store";
+import { typedText } from "../canvas/focus";
+import { useEscape } from "../canvas/use-escape";
 import { shortcutText } from "../shortcut-keys";
 import { paneChoices } from "./choices";
 import {
@@ -28,6 +31,7 @@ import {
 	closeOtherPanes,
 	closePane,
 	DEFAULT_DOCK_WIDTH,
+	dockFullscreen,
 	dockOpen,
 	dockState,
 	dockWidth,
@@ -141,6 +145,18 @@ function useRoomForChat(isOpen: boolean): void {
 	}, [isOpen]);
 }
 
+/** Drawn before the panes: the keys of the pane in front come first. */
+function LeaveFullscreen(): null {
+	useEscape((event) => {
+		// A terminal and a remote screen are typed in too.
+		const takesKeys = typedText(event.target) !== null || (event.target as Element).closest("[data-takes-keys]");
+		if (!dockFullscreen.value || takesKeys) return false;
+		dockFullscreen.value = false;
+		return true;
+	});
+	return null;
+}
+
 export function SideDock() {
 	const { t } = useTranslation("panes");
 	const { visible, open, active } = dockState.value;
@@ -149,25 +165,29 @@ export function SideDock() {
 	if (!(visible && sessionKey)) return null;
 	const openPanes = open.map(findPane).filter((pane): pane is PaneContribution => Boolean(pane));
 	const closeLabel = t("closeDock");
+	const isFullscreen = dockFullscreen.value;
 	const front = openPanes.find((pane) => pane.id === active);
 
 	return (
 		<aside
 			ref={keepFocus}
-			className="side-dock"
+			className={classNames("side-dock", isFullscreen && "side-dock--fullscreen")}
 			style={{ "--dock-width": `${dockWidth.value}px` }}
 			aria-label={t("dockLabel")}
 			data-testid="side-dock"
 		>
-			<ResizeHandle
-				label={t("resize")}
-				side="left"
-				width={dockWidth.value}
-				min={MIN_DOCK_WIDTH}
-				max={maxDockWidth()}
-				defaultWidth={DEFAULT_DOCK_WIDTH}
-				onResize={setDockWidth}
-			/>
+			<LeaveFullscreen />
+			{isFullscreen ? null : (
+				<ResizeHandle
+					label={t("resize")}
+					side="left"
+					width={dockWidth.value}
+					min={MIN_DOCK_WIDTH}
+					max={maxDockWidth()}
+					defaultWidth={DEFAULT_DOCK_WIDTH}
+					onResize={setDockWidth}
+				/>
+			)}
 			<div className="side-tabs">
 				{openPanes.length > 0 ? (
 					<TabBar
@@ -197,8 +217,16 @@ export function SideDock() {
 					getMenu={() => ({ label: t("addPane"), items: paneMenuItems(t("openBadge")) })}
 				/>
 				{front ? <MenuButton className="ml-auto" label={t("paneActions")} getMenu={() => tabMenu(front, t)} /> : null}
+				{/* On a phone the dock already fills the screen. */}
+				<div className={classNames("hidden md:block", !front && "ml-auto")}>
+					<IconButton
+						icon={isFullscreen ? "shrink" : "expand"}
+						label={t(isFullscreen ? "exitFullscreen" : "fullscreen")}
+						onClick={() => (dockFullscreen.value = !isFullscreen)}
+					/>
+				</div>
 				<IconButton
-					className={front ? undefined : "ml-auto"}
+					className={front ? undefined : "max-md:ml-auto"}
 					icon="x"
 					label={closeLabel}
 					title={`${closeLabel} (${shortcutText("pane-0")})`}

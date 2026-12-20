@@ -10,9 +10,19 @@ async function createDesign(page, title) {
 	return (await expectRpcOk(page, "canvas.create", params)).payload;
 }
 
-/** The pane that shows a design beside the chat. */
+/** The pane that shows a design, in the side dock. */
 function designPane(page) {
-	return page.getByRole("complementary", { name: "Design preview", exact: true });
+	return page.getByRole("region", { name: "Design preview", exact: true });
 }
 
-module.exports = { createDesign, DESIGN_HTML, designPane };
+/** "Preview" or "Artifacts", with the number of artifacts after it. */
+function paneView(page, name) {
+	return designPane(page).getByRole("radio", { name: new RegExp(`^${name}`) });
+}
+
+async function closeDesignPane(page) {
+	await page.getByRole("button", { name: "Close Canvas", exact: true }).click();
+	await page.getByRole("button", { name: "Hide the panes", exact: true }).click();
+}
+
+module.exports = { createDesign, DESIGN_HTML, designPane, closeDesignPane, paneView };

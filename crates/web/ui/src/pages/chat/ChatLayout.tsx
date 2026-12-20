@@ -18,7 +18,6 @@ import { sessionProjectId } from "../../project-combo";
 import { ApprovalDock, ApprovalsBadge } from "./ApprovalDock";
 import { Composer } from "./Composer";
 import { ContextDialogs } from "./ContextDialogs";
-import { canvasMenuItem } from "./canvas/CanvasPane";
 import { ChatWidthToggle } from "./chat-width";
 import { EditDialog } from "./EditDialog";
 import { useHeaderStep } from "./header-room";
@@ -46,7 +45,6 @@ type HeaderPart =
 	| "pull"
 	| "permissions"
 	| "sandbox"
-	| "canvas"
 	| "changes";
 const GIVEN_UP: HeaderPart[] = [
 	"image",
@@ -59,7 +57,6 @@ const GIVEN_UP: HeaderPart[] = [
 	"pull",
 	"permissions",
 	"sandbox",
-	"canvas",
 	"changes",
 ];
 /** The name of a project says more than that there is none. */
@@ -85,7 +82,6 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 		const noPlaces = cuts("places") || isPhone();
 		return [
 			cuts("changes") && changesMenuItem(),
-			cuts("canvas") && canvasMenuItem(),
 			cuts("permissions") && permissionMenuItem(),
 			noPlaces && projectMenuItem(),
 			cuts("sandbox") && sandboxMenuItem(),
@@ -116,7 +112,6 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			<div className="chat-toolbar__project">
 				<ProjectPicker iconOnly={cuts("project")} />
 			</div>
-			<div id="canvasToggleMount" />
 			<div id="gitStatusMount" />
 			<div id="modStatusMount" />
 			<div className="chat-toolbar__sandbox">
@@ -168,7 +163,6 @@ export function ChatLayout({ menuItems, onSend }: ChatLayoutProps): VNode {
 				</div>
 				<Composer onSend={onSend} />
 			</DropArea>
-			<div id="canvasPaneMount" className="contents" />
 			<div id="sideDockMount" className="contents" />
 			<EditDialog />
 			<ContextDialogs />

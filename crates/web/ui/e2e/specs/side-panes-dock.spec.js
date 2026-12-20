@@ -1,4 +1,5 @@
 const { expect, test } = require("../base-test");
+const { mockRpcs } = require("../mock-rpc");
 const { expectRpcOk, navigateAndWait, waitForWsConnected, watchPageErrors } = require("../helpers");
 const { dock, openChat, openPaneFromMenu } = require("../side-panes-helpers");
 
@@ -157,13 +158,24 @@ test.describe("Side panes dock", () => {
 		await expect(dock(page).getByRole("tab")).toHaveText(["Changes"]);
 	});
 
-	test("an empty list of side questions starts one in the message", async ({ page }) => {
-		await page.locator("#chatInput").fill("what is a hunk");
+	test("side questions are asked one after the other in their pane", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await mockRpcs(page, { "chat.send_sync": { text: "a block of changed lines" } });
+		await openChat(page);
 		await openPaneFromMenu(page, "Side questions");
-		await dock(page).getByRole("button", { name: "Ask a side question", exact: true }).click();
-		await expect(page.locator("#chatInput")).toHaveValue("/btw what is a hunk");
-		await expect(page.locator("#chatInput")).toBeFocused();
-		await page.locator("#chatInput").fill("");
+		const field = dock(page).getByRole("textbox", { name: "Ask a side question", exact: true });
+		await field.fill("what is a hunk");
+		await field.press("Enter");
+		await expect(dock(page).getByText("what is a hunk", { exact: true })).toBeVisible();
+		await expect(dock(page).getByText("a block of changed lines", { exact: true })).toBeVisible();
+		await expect(field).toHaveValue("");
+
+		await field.fill("and a patch");
+		await dock(page).getByRole("button", { name: "Send", exact: true }).click();
+		await expect(dock(page).getByText("and a patch", { exact: true })).toBeVisible();
+		await expect.poll(() => rpc.count("chat.send_sync")).toBe(2);
+		await expect(page.locator("#messages")).not.toContainText("a hunk");
+		expect(pageErrors).toEqual([]);
 	});
 
 	test("keyboard: Mod+Alt shortcuts and arrow keys on the tabs", async ({ page }) => {
@@ -230,16 +242,41 @@ test.describe("Side panes dock", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("picking the canvas hides the dock and shows the design pane", async ({ page }) => {
+	test("the canvas is a tab among the others", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openPaneFromMenu(page, "Files");
-		await dock(page).getByRole("button", { name: "Open a pane", exact: true }).press("Enter");
-		await page.getByRole("menuitem", { name: /^Canvas/ }).press("Enter");
-		await expect(dock(page)).toHaveCount(0);
-		const canvas = page.getByRole("complementary", { name: "Design preview", exact: true });
+		await openPaneFromMenu(page, "Canvas");
+		await expect(dock(page).getByRole("tab")).toHaveText(["Files", "Canvas"]);
+		const canvas = dock(page).getByRole("region", { name: "Design preview", exact: true });
+		await expect(canvas.getByRole("radio", { name: /^Artifacts/ })).toBeChecked();
+		await expect(canvas.getByRole("radio", { name: "Preview", exact: true })).toBeDisabled();
+		expect(await storedState(page)).toMatchObject({ visible: true, active: "core/pane.canvas" });
+
+		await page.reload();
 		await expect(canvas).toBeVisible();
-		await expect(canvas.getByRole("tab", { selected: true })).toBeFocused();
-		expect(await storedState(page)).toMatchObject({ visible: false, open: ["core/pane.files"] });
+		await page.keyboard.press(`${MOD}+Alt+Digit8`);
+		await expect(dock(page)).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("any pane fills the window, and Escape or the button gives the conversation back", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openPaneFromMenu(page, "Files");
+		const width = async () => Math.round((await dock(page).boundingBox()).width);
+		await dock(page).getByRole("button", { name: "Full screen", exact: true }).click();
+		await expect.poll(width).toBe(page.viewportSize().width);
+		await page.keyboard.press("Escape");
+		await expect.poll(width).toBeLessThan(page.viewportSize().width);
+
+		await dock(page).getByRole("button", { name: "Full screen", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Exit full screen", exact: true }).click();
+		await expect.poll(width).toBeLessThan(page.viewportSize().width);
+
+		// It does not come back full screen.
+		await dock(page).getByRole("button", { name: "Full screen", exact: true }).click();
+		await dock(page).getByRole("button", { name: "Hide the panes", exact: true }).click();
+		await toggle(page).click();
+		await expect.poll(width).toBeLessThan(page.viewportSize().width);
 		expect(pageErrors).toEqual([]);
 	});
 

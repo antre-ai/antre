@@ -2,11 +2,6 @@
 
 export default {
 	paneLabel: "設計預覽",
-	togglePane: "顯示或隱藏設計預覽",
-	close: "關閉預覽",
-	fullscreen: "全螢幕",
-	exitFullscreen: "退出全螢幕",
-	resize: "調整設計預覽大小",
 	designs: "此工作階段中的設計",
 	switchDesign: "切換設計",
 	frameTitle: "{{title}} 的預覽",
@@ -97,6 +92,7 @@ export default {
 	paneTabs: "預覽與產物",
 	previewTab: "預覽",
 	artifactsTab: "產物",
+	artifactsCount: "產物 ({{number}})",
 	artifactScope: "顯示以下範圍的產物",
 	scopeSession: "此工作階段",
 	scopeProject: "此專案",

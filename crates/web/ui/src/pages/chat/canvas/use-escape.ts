@@ -9,7 +9,7 @@ const takers: { current: Taker }[] = [];
 
 /** A field outside the pane with a text in it: Escape is first for its own menu, and the chat leaves it alone there. */
 function isTypedElsewhere({ target }: KeyboardEvent): boolean {
-	return !!typedText(target)?.trim() && !(target as Element).closest(".canvas-pane");
+	return !!typedText(target)?.trim() && !(target as Element).closest(".side-dock");
 }
 
 function offer(event: KeyboardEvent): void {

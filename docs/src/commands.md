@@ -86,7 +86,9 @@ messages) as read-only background.
 /btw what's the default port for PostgreSQL?
 ```
 
-The response appears inline and is discarded after display.
+In the web chat the answer shows in the **Side questions** pane, where a field
+lets you ask the next one. On a channel it appears inline. Either way it is
+discarded after display.
 
 ### /fast
 

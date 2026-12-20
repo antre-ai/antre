@@ -682,6 +682,7 @@ export default {
 		sideQuestionsPane: "Show or hide the side questions",
 		emulatorsPane: "Show or hide the emulators",
 		desktopPane: "Show or hide the desktop",
+		canvasPane: "Show or hide the canvas",
 		togglePanes: "Show or hide the panes",
 		prevPane: "Previous pane tab",
 		nextPane: "Next pane tab",

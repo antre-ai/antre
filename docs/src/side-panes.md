@@ -29,6 +29,7 @@ chat's own panes.
 | Cmd/Ctrl+Alt+5 | Show or hide the Side questions |
 | Cmd/Ctrl+Alt+6 | Show or hide the Emulators (when enabled) |
 | Cmd/Ctrl+Alt+7 | Show or hide the Desktop (when enabled) |
+| Cmd/Ctrl+Alt+8 | Show or hide the Canvas |
 | Cmd/Ctrl+Alt+[ / ] | Previous or next tab |
 | Cmd/Ctrl+Alt+W | Close the tab in front |
 
@@ -39,9 +40,13 @@ between tabs, Alt+Shift+arrows move the tab, and Delete closes it.
 Drag the left edge of the dock (or focus it and use the arrow keys) to resize
 it. On a phone the dock covers the screen; hide it to get back to the chat.
 
-The design canvas is listed among the panes too, but it keeps its own pane:
-picking it hides the dock, and showing the dock hides the canvas, since both
-use the same space.
+On a computer, **Full screen** makes the dock fill the window; Esc leaves it.
+
+When the dock leaves less than 360 px to the conversation, the sidebar folds. It
+comes back when you hide the dock. Open it again by hand and it stays.
+
+The [design canvas](canvas.md) is a pane like the others. It opens by itself when
+the agent makes a design.
 
 ## Where the panes look
 

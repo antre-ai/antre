@@ -48,7 +48,6 @@
   .chat-toolbar[data-without~="pull"] .chat-toolbar__pull,
   .chat-toolbar[data-without~="permissions"] > #permissionModeMount,
   .chat-toolbar[data-without~="sandbox"] > .chat-toolbar__sandbox,
-  .chat-toolbar[data-without~="canvas"] > #canvasToggleMount,
   .chat-toolbar[data-without~="changes"] > #gitStatusMount { display: none; }
   /* Whole buttons only go for what it takes to tell the session from another. */
   .chat-toolbar[data-without~="pull"] .chat-toolbar__title { --room: 110px; }

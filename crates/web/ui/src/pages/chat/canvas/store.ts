@@ -1,16 +1,16 @@
 // ── Design canvas pane state ────────────────────────────────
 //
-// One preview pane per chat page. It follows the active session: it opens
-// when the agent creates or changes a design of that session (unless the
-// user closed it for that design), reloads on every new version, and keeps
-// element contexts picked for the composer.
+// One preview pane per chat page, a tab of the side dock. It follows the active
+// session: it opens when the agent creates or changes a design of that session
+// (unless the user closed it for that design), reloads on every new version,
+// and keeps element contexts picked for the composer.
 
-import { signal } from "@preact/signals";
-import { readStored, writeStored } from "../../../browser-storage";
+import { computed, effect, signal } from "@preact/signals";
 import { isPhone } from "../../../components/ui/viewport";
 import { onEvent } from "../../../events";
 import { reasonOf } from "../../../refusal";
 import { activeSessionKey } from "../../../stores/session-store";
+import { closeDock, dockFullscreen, dockState, openPane } from "../panes/store";
 import type { ToolItem } from "../transcript/model";
 import * as api from "./api";
 import { isWriting, leaveField } from "./focus";
@@ -41,22 +41,14 @@ export interface FrameError {
 	line?: number;
 }
 
-const WIDTH_KEY = "antre-canvas-pane-width";
-export const MIN_PANE_WIDTH = 320;
-export const DEFAULT_PANE_WIDTH = 560;
+export const CANVAS_PANE = "core/pane.canvas";
 const MAX_FRAME_ERRORS = 20;
 const MAX_ELEMENT_CONTEXTS = 8;
 /** Refresh preview links this long before they expire. */
 const LINK_REFRESH_MARGIN_MS = 60_000;
 
-function storedWidth(): number {
-	const raw = Number(readStored(WIDTH_KEY));
-	return Number.isFinite(raw) && raw >= MIN_PANE_WIDTH ? raw : DEFAULT_PANE_WIDTH;
-}
-
-export const paneOpen = signal<boolean>(false);
-export const paneWidth = signal<number>(storedWidth());
-export const fullscreen = signal<boolean>(false);
+/** Whether it is the tab in front of a dock on screen. */
+export const paneOpen = computed(() => dockState.value.visible && dockState.value.active === CANVAS_PANE);
 export const designs = signal<Design[]>([]);
 export const activeDesign = signal<Design | null>(null);
 export const versions = signal<DesignVersion[]>([]);
@@ -72,7 +64,7 @@ export const pendingComment = signal<PickedElement | null>(null);
 export const frameErrors = signal<FrameError[]>([]);
 export const paneError = signal<string | null>(null);
 export const elementContexts = signal<ElementContext[]>([]);
-export const paneView = signal<PaneView>("preview");
+export const paneView = signal<PaneView>("artifacts");
 /** When set, the preview tab shows this instead of `activeDesign`. */
 export const frameSubject = signal<FrameSubject | null>(null);
 
@@ -88,15 +80,6 @@ const commentDrafts = new WeakMap<PickedElement, string>();
 
 function report(error: unknown): void {
 	paneError.value = reasonOf(error);
-}
-
-/** Leaves the chat a readable width. */
-export function maxPaneWidth(): number {
-	return Math.max(MIN_PANE_WIDTH, window.innerWidth - 320);
-}
-
-export function savePaneWidth(width: number): void {
-	writeStored(WIDTH_KEY, String(width));
 }
 
 function scheduleLinkRefresh(link: PreviewLink): void {
@@ -161,7 +144,7 @@ function dropDesign(): void {
 
 /** Show `designId` in the pane (live files unless `version` is given). */
 export function openDesign(designId: string, version: number | null = null): Promise<void> {
-	paneOpen.value = true;
+	openPane(CANVAS_PANE);
 	return loadDesign(designId, version);
 }
 
@@ -203,27 +186,42 @@ export function retryOpen(): void {
 
 /** Whether the pane hides the chat: full screen, or on a phone. */
 export function coversChat(): boolean {
-	return paneOpen.value && (fullscreen.value || isPhone());
+	return paneOpen.value && (dockFullscreen.value || isPhone());
 }
 
-/** Shows the chat under the pane. Not `closePane`: the next change of the design may open it again. */
+/** The dock goes to show the chat, and not because the user is done with the design. */
+let isUncovering = false;
+
+/** Shows the chat under the pane. The next change of the design may open it again. */
 export function uncoverChat(): void {
 	mode.value = "view";
-	fullscreen.value = false;
-	if (isPhone()) paneOpen.value = false;
+	dockFullscreen.value = false;
+	if (!isPhone()) return;
+	isUncovering = true;
+	closeDock();
+	isUncovering = false;
 }
 
-function hidePane(): void {
-	paneOpen.value = false;
-	fullscreen.value = false;
-	mode.value = "view";
-}
-
-export function closePane(): void {
-	const design = activeDesign.value;
+function dismiss(): void {
+	const design = activeDesign.peek();
 	if (design) dismissed.add(design.id);
-	hidePane();
+	mode.value = "view";
 	pendingComment.value = null;
+}
+
+/** The user closes the tab or hides the dock: the agent does not open it again for this design. */
+function watchDismissal(): () => void {
+	let wasShown = false;
+	let shownIn = "";
+	return effect(() => {
+		const { visible, open } = dockState.value;
+		const isShown = visible && open.includes(CANVAS_PANE);
+		const sessionKey = activeSessionKey.peek();
+		// Another session brings its own dock.
+		if (wasShown && !isShown && shownIn === sessionKey && !isUncovering) dismiss();
+		wasShown = isShown;
+		shownIn = sessionKey;
+	});
 }
 
 /** Show a snippet or an MCP App view in the preview tab. */
@@ -231,30 +229,15 @@ export function openFrame(subject: FrameSubject): void {
 	loadToken += 1;
 	frameSubject.value = subject;
 	paneView.value = "preview";
-	paneOpen.value = true;
+	openPane(CANVAS_PANE);
 	paneError.value = null;
 	mode.value = "view";
 	pendingComment.value = null;
 }
 
-/** Open the pane on the list of artifacts. */
-export function showArtifacts(): void {
-	paneView.value = "artifacts";
-	paneOpen.value = true;
-}
-
 /** Whether the preview tab has something to show. */
 export function hasPreview(): boolean {
 	return frameSubject.value !== null || activeDesign.value !== null;
-}
-
-export function togglePane(): void {
-	if (paneOpen.value) {
-		closePane();
-		return;
-	}
-	if (hasPreview()) paneOpen.value = true;
-	else showArtifacts();
 }
 
 export async function selectVersion(version: number | null): Promise<void> {
@@ -353,24 +336,25 @@ export async function resolveSentComments(sent: DesignComment[]): Promise<void> 
 	}
 }
 
-/** Closes the pane and forgets the design it shows, or failed to show. */
+/** Forgets the design that the pane shows, or failed to show. */
 function leaveDesign(): void {
 	loadToken += 1;
 	wanted = null;
 	paneError.value = null;
 	pendingComment.value = null;
 	dropDesign();
-	hidePane();
+	mode.value = "view";
+	paneView.value = "artifacts";
 }
 
-/** Reload the designs of `sessionKey`; closes a pane on a design asked for in another session. */
+/** Reload the designs of `sessionKey`; forgets a design asked for in another session. */
 export async function loadSessionDesigns(sessionKey: string): Promise<void> {
 	const list = await api.listDesigns(sessionKey).catch(() => null);
 	if (activeSessionKey.value !== sessionKey) return;
 	designs.value = list ?? [];
 	if (frameSubject.value && frameSubject.value.sessionKey !== sessionKey) {
 		frameSubject.value = null;
-		if (paneView.value === "preview" && !activeDesign.value) hidePane();
+		if (!activeDesign.value) paneView.value = "artifacts";
 	}
 	// Not what was asked for in this chat: it may be newer than the list, or come from the list of the project.
 	const asked = wanted;
@@ -381,13 +365,19 @@ function belongsToActiveSession(design: Design): boolean {
 	return !design.sessionKey || design.sessionKey === activeSessionKey.value;
 }
 
+/** The user has put another pane in front of it. */
+function isBehind(): boolean {
+	const { visible, open } = dockState.value;
+	return visible && open.includes(CANVAS_PANE) && !paneOpen.value;
+}
+
 /** The pane comes up by itself. Not on a phone, where it covers the chat, while a message is being written. */
 function comeUp(): void {
 	if (isPhone() && !paneOpen.value) {
 		if (isWriting() || elementContexts.value.length > 0) return;
 		leaveField();
 	}
-	paneOpen.value = true;
+	openPane(CANVAS_PANE);
 }
 
 /** The agent has made or changed a design that the pane does not show. */
@@ -417,11 +407,11 @@ function onVersionCreated(payload: VersionCreatedEvent): void {
 			frameErrors.value = [];
 			void refreshComments();
 		}
-		if (!dismissed.has(shown.id)) comeUp();
+		if (!(dismissed.has(shown.id) || isBehind())) comeUp();
 		return;
 	}
 	const known = designs.value.find((design) => design.id === payload.designId);
-	if (known && !dismissed.has(known.id)) followAgent(known.id);
+	if (known && !(dismissed.has(known.id) || isBehind())) followAgent(known.id);
 }
 
 function onCommentsChanged(payload: CommentsChangedEvent): void {
@@ -434,6 +424,7 @@ let unsubscribe: (() => void) | null = null;
 export function initCanvasEvents(): () => void {
 	if (unsubscribe) return unsubscribe;
 	const offs = [
+		watchDismissal(),
 		onEvent("canvas.design.created", (payload) => onDesignCreated(payload as DesignCreatedEvent)),
 		onEvent("canvas.version.created", (payload) => onVersionCreated(payload as VersionCreatedEvent)),
 		onEvent("canvas.comments.changed", (payload) => onCommentsChanged(payload as CommentsChangedEvent)),
@@ -454,7 +445,6 @@ export function resetCanvasPane(): void {
 	frameErrors.value = [];
 	shownVersion.value = null;
 	frameSubject.value = null;
-	paneView.value = "preview";
 	if (linkTimer) clearTimeout(linkTimer);
 	linkTimer = null;
 }

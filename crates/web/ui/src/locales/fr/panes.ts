@@ -32,6 +32,8 @@ export default {
 	moveLeft: "Déplacer à gauche",
 	moveRight: "Déplacer à droite",
 	resize: "Redimensionner les volets",
+	fullscreen: "Plein écran",
+	exitFullscreen: "Quitter le plein écran",
 	paneActions: "Actions sur le volet",
 	cancel: "Annuler",
 	copy: "Copier",

@@ -11,7 +11,8 @@ const {
 	watchPageErrors,
 } = require("../helpers");
 const { mockRpcs } = require("../mock-rpc");
-const { createDesign, DESIGN_HTML, designPane } = require("../canvas-helpers");
+const { createDesign, DESIGN_HTML, designPane, paneView } = require("../canvas-helpers");
+const { dock } = require("../side-panes-helpers");
 
 const TAILWIND_HTML =
 	'<!doctype html><html><head><meta charset="utf-8"><script src="/_vendor/tailwind.js"></script></head>' +
@@ -83,9 +84,9 @@ test.describe("Design canvas pane", () => {
 		expect(new URL(src).origin).not.toBe(pageOrigin);
 		expect(src).toContain(`#host=${encodeURIComponent(pageOrigin)}`);
 
-		await page.getByRole("button", { name: "Close the preview", exact: true }).press("Enter");
+		await page.getByRole("button", { name: "Hide the panes", exact: true }).press("Enter");
 		await expect(designPane(page)).toBeHidden();
-		await expect(page.getByTestId("canvas-toggle")).toBeFocused();
+		await expect(page.getByRole("button", { name: "Panes", exact: true })).toBeFocused();
 		await page.keyboard.press("Enter");
 		await expect(designPane(page)).toBeVisible();
 		expect(pageErrors).toEqual([]);
@@ -142,20 +143,20 @@ test.describe("Design canvas pane", () => {
 		await createDesign(page, "A design with quite a long title to cut");
 		await expect.poll(async () => (await designPane(page).boundingBox())?.width).toBe(390);
 		await expect(page.getByRole("button", { name: "Full screen", exact: true })).toBeHidden();
-		const tab = page.getByRole("tab", { name: "Artifacts", exact: true });
-		const close = page.getByRole("button", { name: "Close the preview", exact: true });
+		const tab = paneView(page, "Artifacts");
+		const close = page.getByRole("button", { name: "Hide the panes", exact: true });
 		const tabBox = await tab.boundingBox();
 		const closeBox = await close.boundingBox();
-		expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(closeBox.x);
+		expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(390);
 		expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(390);
-		await expect(page.getByRole("tab", { name: "A design with quite a long title to cut" })).toBeVisible();
+		await expect(page.getByTestId("canvas-title")).toHaveText("A design with quite a long title to cut");
 		await page.setViewportSize({ width: 320, height: 700 });
 		await expect
 			.poll(async () => {
-				const [shownTab, shownClose] = [await tab.boundingBox(), await close.boundingBox()];
-				return shownTab.x + shownTab.width - shownClose.x;
+				const boxes = [await tab.boundingBox(), await close.boundingBox()];
+				return Math.max(...boxes.map((box) => box.x + box.width));
 			})
-			.toBeLessThanOrEqual(0);
+			.toBeLessThanOrEqual(320);
 		await page.setViewportSize({ width: 390, height: 844 });
 
 		// Two lines of tools at most, the main action last.
@@ -343,10 +344,10 @@ test.describe("Design canvas pane", () => {
 
 		// Where nothing says that an element is being picked, the key is for the chat.
 		await select.click();
-		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await paneView(page, "Artifacts").click();
 		await page.keyboard.press("Escape");
 		await expect.poll(() => rpc.count("chat.abort")).toBe(1);
-		await page.getByRole("tab", { name: "Cancel", exact: true }).click();
+		await paneView(page, "Preview").click();
 		await expect(select).toHaveAttribute("aria-pressed", "true");
 		expect(pageErrors).toEqual([]);
 	});
@@ -396,7 +397,7 @@ test.describe("Design canvas pane", () => {
 		await expect(designPane(page)).toBeHidden();
 		const chips = page.getByRole("list", { name: "Elements attached to your message", exact: true });
 		await expect(chips.getByText("Hello canvas", { exact: true })).toBeVisible();
-		await page.getByTestId("canvas-toggle").click();
+		await page.getByRole("button", { name: "Panes", exact: true }).click();
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -412,7 +413,6 @@ test.describe("Design canvas pane", () => {
 		await message.pressSequentially("Make this ");
 		await newVersion(page, design, 2);
 		await createDesign(page, "Another one");
-		await expect(page.getByTestId("canvas-toggle")).toBeVisible();
 		await expect(designPane(page)).toBeHidden();
 		await message.pressSequentially("bigger");
 		await expect(message).toHaveValue("Make this bigger");
@@ -436,9 +436,9 @@ test.describe("Design canvas pane", () => {
 		const body = page.getByRole("textbox", { name: /^Comment on the paragraph/ });
 		await expect(body).toBeFocused();
 		await body.pressSequentially("half a comment");
-		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await paneView(page, "Artifacts").click();
 		await expect(body).toBeHidden();
-		const preview = page.getByRole("tab", { name: "Half written", exact: true });
+		const preview = paneView(page, "Preview");
 		await preview.click();
 		await expect(body).toHaveValue("half a comment");
 		await expect(preview).toBeFocused();
@@ -520,7 +520,7 @@ test.describe("Design canvas pane", () => {
 	test("the pane is resized from the keyboard and keeps its width", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await createDesign(page, "Width");
-		const handle = designPane(page).getByRole("separator", { name: "Resize the design preview", exact: true });
+		const handle = dock(page).getByRole("separator", { name: "Resize the panes", exact: true });
 		const before = Number(await handle.getAttribute("aria-valuenow"));
 		await handle.press("ArrowLeft");
 		await expect(handle).toHaveAttribute("aria-valuenow", String(before + 24));
@@ -530,7 +530,7 @@ test.describe("Design canvas pane", () => {
 		await expect(designFrame(page).getByText("Hello canvas", { exact: true })).toBeVisible();
 		await expect(handle).toHaveAttribute("aria-valuenow", String(before + 24));
 		await handle.dblclick();
-		await expect(handle).toHaveAttribute("aria-valuenow", "560");
+		await expect(handle).toHaveAttribute("aria-valuenow", "520");
 		expect(pageErrors).toEqual([]);
 	});
 

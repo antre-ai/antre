@@ -2,11 +2,6 @@
 
 export default {
 	paneLabel: "Design preview",
-	togglePane: "Show or hide the design preview",
-	close: "Close the preview",
-	fullscreen: "Full screen",
-	exitFullscreen: "Exit full screen",
-	resize: "Resize the design preview",
 	designs: "Designs of this session",
 	switchDesign: "Change design",
 	frameTitle: "Preview of {{title}}",
@@ -97,6 +92,7 @@ export default {
 	paneTabs: "Preview and artifacts",
 	previewTab: "Preview",
 	artifactsTab: "Artifacts",
+	artifactsCount: "Artifacts ({{number}})",
 	artifactScope: "Show the artifacts of",
 	scopeSession: "This session",
 	scopeProject: "This project",

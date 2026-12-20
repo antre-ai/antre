@@ -175,6 +175,7 @@ export function LiveScreen({ url, label, icon, mode, picker, controls, controlDi
 						alt={label}
 						className={classNames("side-screen__frame", controlling && "is-controlled")}
 						data-testid="device-frame"
+						data-takes-keys={controlling || undefined}
 						draggable={false}
 						tabIndex={controlling ? 0 : -1}
 						onPointerDown={onDown}

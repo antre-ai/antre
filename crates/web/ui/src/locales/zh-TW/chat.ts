@@ -607,6 +607,7 @@ export default {
 		sideQuestionsPane: "顯示或隱藏旁支問題",
 		emulatorsPane: "顯示或隱藏模擬器",
 		desktopPane: "顯示或隱藏桌面",
+		canvasPane: "顯示或隱藏畫布",
 		togglePanes: "顯示或隱藏面板",
 		prevPane: "上一個面板分頁",
 		nextPane: "下一個面板分頁",

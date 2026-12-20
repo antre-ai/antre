@@ -12,7 +12,8 @@ import { mountModPanes } from "../../../mods/panes";
 import { setPanelOpener } from "../../../mods/store";
 import * as S from "../../../state";
 import { activeSessionKey } from "../../../stores/session-store";
-import { paneOpen as canvasOpen, closePane as closeCanvasPane } from "../canvas/store";
+import { CanvasPane } from "../canvas/CanvasPane";
+import { CANVAS_PANE } from "../canvas/store";
 import { isMac } from "../shortcut-keys";
 import { registerToolCardAction } from "../transcript/message-menu";
 import type { ToolItem } from "../transcript/model";
@@ -28,17 +29,7 @@ import { GitHeader } from "./git/GitHeader";
 import { DOCK_TABS, PanesToggle, SideDock } from "./SideDock";
 import { trackSessionPanes } from "./session/session-panes";
 import { SIDE_QUESTIONS_PANE, SideQuestionsPane } from "./session/side-questions";
-import {
-	closeDock,
-	closePane,
-	cycleActivePane,
-	dockOpen,
-	dockState,
-	followSession,
-	openPane,
-	toggleDock,
-	togglePane,
-} from "./store";
+import { closePane, cycleActivePane, dockState, followSession, openPane, toggleDock, togglePane } from "./store";
 import { TerminalPane } from "./terminal/TerminalPane";
 
 const TERMINAL_PANE = "core/pane.terminal";
@@ -123,6 +114,14 @@ function registerCorePanes(): void {
 			shortcutDigit: "4",
 			render: (context) => <BrowserPane {...context} />,
 		}),
+		registerPane({
+			id: CANVAS_PANE,
+			title: () => t("panes:canvas"),
+			icon: "palette",
+			order: 80,
+			shortcutDigit: "8",
+			render: () => <CanvasPane />,
+		}),
 	];
 }
 
@@ -169,6 +168,7 @@ const DIGIT_PANES: Record<string, string> = {
 	Digit3: CHANGES_PANE,
 	Digit4: BROWSER_PANE,
 	Digit5: SIDE_QUESTIONS_PANE,
+	Digit8: CANVAS_PANE,
 };
 
 function closeActiveTab(): void {
@@ -233,17 +233,6 @@ export function mountPanes(): void {
 	if (modStatus) render(<ModStatusStrip />, modStatus);
 	disposers.push(effect(() => followSession(activeSessionKey.value)));
 	disposers.push(trackSessionPanes());
-	// The design preview and the dock share the space to the right of the chat.
-	disposers.push(
-		effect(() => {
-			if (dockOpen.value && canvasOpen.peek()) closeCanvasPane();
-		}),
-	);
-	disposers.push(
-		effect(() => {
-			if (canvasOpen.value && dockState.peek().visible) closeDock();
-		}),
-	);
 	window.addEventListener("keydown", onKeyDown, true);
 	disposers.push(() => window.removeEventListener("keydown", onKeyDown, true));
 }

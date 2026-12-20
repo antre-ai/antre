@@ -59,6 +59,8 @@ function storedWidth(): number {
 
 export const dockState = signal<DockState>(EMPTY);
 export const dockWidth = signal<number>(storedWidth());
+/** The dock covers the whole page. */
+export const dockFullscreen = signal(false);
 export const dockOpen = computed(() => dockState.value.visible);
 
 let stateSession = "";
@@ -67,6 +69,7 @@ let stateSession = "";
 export function followSession(sessionKey: string): void {
 	stateSession = sessionKey;
 	dockState.value = sessionKey ? loadDockState(sessionKey) : EMPTY;
+	dockFullscreen.value = false;
 }
 
 function commit(next: DockState): void {
@@ -104,6 +107,7 @@ export function closeAllPanes(): void {
 /** Hide the dock, keeping its tabs for next time. */
 export function closeDock(): void {
 	if (!dockState.value.visible) return;
+	dockFullscreen.value = false;
 	commit({ ...dockState.value, visible: false });
 }
 

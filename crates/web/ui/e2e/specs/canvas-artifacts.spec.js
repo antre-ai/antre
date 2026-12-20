@@ -7,7 +7,8 @@ const {
 	watchPageErrors,
 } = require("../helpers");
 const { mockRpcs } = require("../mock-rpc");
-const { createDesign, designPane } = require("../canvas-helpers");
+const { createDesign, closeDesignPane, designPane, paneView } = require("../canvas-helpers");
+const { openPaneFromMenu } = require("../side-panes-helpers");
 
 const SNIPPET_REPLY = "Here it is:\n\n```html\n<title>Pricing card</title>\n<p>Snippet from the agent</p>\n```";
 
@@ -67,7 +68,7 @@ test.describe("Artifacts in the chat", () => {
 		const pageErrors = watchPageErrors(page);
 		const { design } = await createDesign(page, "Card landing");
 		await expect(designPane(page)).toBeVisible();
-		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
+		await closeDesignPane(page);
 		await expect(designPane(page)).toBeHidden();
 
 		await toolCall(
@@ -106,7 +107,7 @@ test.describe("Artifacts in the chat", () => {
 		const pageErrors = watchPageErrors(page);
 		const created = await createDesign(page, "Turn design");
 		const { design } = created;
-		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
+		await closeDesignPane(page);
 		const version = {
 			...created.version,
 			version: 2,
@@ -122,7 +123,7 @@ test.describe("Artifacts in the chat", () => {
 		});
 		// Any canvas event reloads the list, now answered by the mock.
 		await createDesign(page, "Trigger reload");
-		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
+		await closeDesignPane(page);
 
 		await agentReply(page, "run-turn", "I tightened the hero.", 994001);
 		await expect(page.getByText("I tightened the hero.", { exact: true })).toBeVisible();
@@ -201,7 +202,7 @@ test.describe("Artifact list", () => {
 		await page.getByRole("menuitem", { name: "HTML (single file)", exact: true }).click();
 		await downloadPromise;
 
-		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await paneView(page, "Artifacts").click();
 		const list = page.getByTestId("canvas-artifacts");
 		const designs = list.getByRole("list", { name: "Designs", exact: true });
 		const snippets = list.getByRole("list", { name: "HTML previews", exact: true });
@@ -221,25 +222,25 @@ test.describe("Artifact list", () => {
 		expect(again.url()).toContain(`/api/canvas/designs/${design.id}/export/html?version=1`);
 
 		await snippets.getByRole("button", { name: /^Pricing card/ }).click();
-		await expect(page.getByRole("tab", { name: "Pricing card" })).toHaveAttribute("aria-selected", "true");
+		await expect(paneView(page, "Preview")).toBeChecked();
 		await expect(
 			page.frameLocator('[data-testid="canvas-snippet-frame"]').getByText("Snippet from the agent", { exact: true }),
 		).toBeVisible();
 
-		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await paneView(page, "Artifacts").click();
 		await apps.getByRole("button", { name: /^chart/ }).click();
 		await expect(
 			page.frameLocator('[data-testid="canvas-app-frame"]').getByText("Result: 7", { exact: true }),
 		).toBeVisible();
 
-		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await paneView(page, "Artifacts").click();
 		await designs.getByRole("button", { name: new RegExp(`^${title}`) }).click();
 		await expect(page.getByTestId("canvas-title")).toHaveText(title);
 		await expect(
 			page.frameLocator('[data-testid="canvas-frame"]').getByText("Hello canvas", { exact: true }),
 		).toBeVisible();
 
-		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await paneView(page, "Artifacts").click();
 		await expect(list.getByRole("radio", { name: "This project", exact: true })).toBeDisabled();
 		expect(pageErrors).toEqual([]);
 	});
@@ -253,10 +254,10 @@ test.describe("Artifact list", () => {
 				entries: [{ design: { ...design, currentVersion: 8 }, versions, exports: [] }],
 			},
 		});
-		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await paneView(page, "Artifacts").click();
 		// Any canvas event reloads the list, now answered by the mock.
 		await createDesign(page, "Trigger reload");
-		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await paneView(page, "Artifacts").click();
 		await page.getByTestId("canvas-artifacts").getByText("8 versions", { exact: true }).click();
 		const list = page.getByRole("list", { name: "Versions of Long history", exact: true });
 		await expect(list.getByRole("listitem")).toHaveCount(5);
@@ -273,7 +274,7 @@ test.describe("Artifact list", () => {
 		const card = page.getByTestId("snippet-card");
 		await expect(card.getByRole("button", { name: "HTML #1", exact: true })).toBeVisible();
 		await expect(card.getByText("HTML preview", { exact: true })).toHaveCount(1);
-		await page.getByTestId("canvas-toggle").click();
+		await openPaneFromMenu(page, "Canvas");
 		await expect(page.getByTestId("artifact-snippet").getByText("HTML #1", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -290,7 +291,7 @@ test.describe("Artifact list", () => {
 			["Pricing card", page.getByTestId("snippet-card")],
 			["chart", page.locator('[data-tool-name="mcp__demo__chart"]')],
 		]) {
-			await page.getByTestId("canvas-toggle").click();
+			await openPaneFromMenu(page, "Canvas");
 			await list.getByRole("button", { name: `Show ${name} in the conversation`, exact: true }).click();
 			await expect(designPane(page)).toBeHidden();
 			await expect(target).toBeInViewport();
@@ -313,7 +314,7 @@ test.describe("Artifact list", () => {
 		await write("A reply that grows.\n\n");
 		const card = page.getByTestId("snippet-card");
 		await expect(card).not.toBeInViewport();
-		await page.getByTestId("canvas-toggle").click();
+		await openPaneFromMenu(page, "Canvas");
 		await page.getByRole("button", { name: "Show Pricing card in the conversation", exact: true }).click();
 		for (let line = 0; line < 5; line++) await write("One more line.\n\n");
 		await expect(page.locator("#messages .msg.assistant.streaming")).toContainText("One more line.");
@@ -331,18 +332,18 @@ test.describe("Artifact list", () => {
 		const card = page.locator('[data-tool-name="mcp__demo__chart"]');
 		await expect(card).toBeHidden();
 		const show = page.getByRole("button", { name: "Show chart in the conversation", exact: true });
-		await page.getByTestId("canvas-toggle").click();
+		await openPaneFromMenu(page, "Canvas");
 		await show.click();
 		await expect(card).toBeInViewport();
 		await expect(card).toHaveCSS("outline-style", "solid");
 		// Inside, or the box of the group cuts it.
 		await expect(card).toHaveCSS("outline-offset", "-2px");
 
-		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
+		await closeDesignPane(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.locator("[data-tool-count='2']").getByRole("button").first().click();
 		await expect(card).toBeHidden();
-		await page.getByTestId("canvas-toggle").click();
+		await openPaneFromMenu(page, "Canvas");
 		await show.click();
 		await expect(designPane(page)).toBeHidden();
 		await expect(card).toBeInViewport();
@@ -353,12 +354,12 @@ test.describe("Artifact list", () => {
 	test("a list that could not be loaded can be asked again from the keyboard", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await agentReply(page, "run-list-error", SNIPPET_REPLY, 994601);
-		await page.getByTestId("canvas-toggle").click();
+		await openPaneFromMenu(page, "Canvas");
 		const list = page.getByTestId("canvas-artifacts");
 		const rpc = await mockRpcs(page, { "canvas.artifacts": { __error: "the list could not be read" } });
 		// Any canvas event reloads the list.
 		await createDesign(page, "After an error");
-		await page.getByRole("tab", { name: /Artifacts/ }).click();
+		await paneView(page, "Artifacts").click();
 		await expect(list.getByRole("alert")).toContainText("the list could not be read");
 		rpc.release("canvas.artifacts");
 		await list.getByRole("button", { name: "Retry", exact: true }).press("Enter");
@@ -371,9 +372,9 @@ test.describe("Artifact list", () => {
 		const pageErrors = watchPageErrors(page);
 		await agentReply(page, "run-toggle", SNIPPET_REPLY, 994301);
 		await expect(page.getByTestId("snippet-card")).toBeVisible();
-		await page.getByTestId("canvas-toggle").click();
+		await openPaneFromMenu(page, "Canvas");
 		await expect(designPane(page)).toBeVisible();
-		await expect(page.getByRole("tab", { name: /Artifacts/ })).toHaveAttribute("aria-selected", "true");
+		await expect(paneView(page, "Artifacts")).toBeChecked();
 		await expect(page.getByTestId("canvas-artifacts").getByText("Pricing card", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});

@@ -22,6 +22,8 @@ export default {
 	moveLeft: "左移",
 	moveRight: "右移",
 	resize: "调整面板大小",
+	fullscreen: "全屏",
+	exitFullscreen: "退出全屏",
 	paneActions: "面板操作",
 	cancel: "取消",
 	copy: "复制",

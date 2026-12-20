@@ -2,11 +2,6 @@
 
 export default {
 	paneLabel: "Aperçu de la maquette",
-	togglePane: "Afficher ou masquer l’aperçu de la maquette",
-	close: "Fermer l’aperçu",
-	fullscreen: "Plein écran",
-	exitFullscreen: "Quitter le plein écran",
-	resize: "Redimensionner l’aperçu de la maquette",
 	designs: "Maquettes de cette session",
 	switchDesign: "Changer de maquette",
 	frameTitle: "Aperçu de {{title}}",
@@ -98,6 +93,7 @@ export default {
 	paneTabs: "Aperçu et artefacts",
 	previewTab: "Aperçu",
 	artifactsTab: "Artefacts",
+	artifactsCount: "Artefacts ({{number}})",
 	artifactScope: "Afficher les artefacts de",
 	scopeSession: "Cette session",
 	scopeProject: "Ce projet",

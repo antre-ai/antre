@@ -10,9 +10,10 @@ previewed pages.
 
 ## Preview pane
 
-When the agent creates or changes a design of the current chat, a preview
-pane opens next to the conversation (the palette button of the header shows or
-hides it; closing it keeps it closed for that design until you reopen it).
+When the agent creates or changes a design of the current chat, the **Canvas**
+tab of the [side panes](side-panes.md) opens next to the conversation. Close it
+and it stays closed for that design until you open it again, from a card or from
+the list of panes.
 On a phone, where the pane covers the chat, it does not open by itself while
 you are writing a message.
 
@@ -38,8 +39,6 @@ you are writing a message.
 - **Publish**: a private link (with a key) or a public one to the shown version.
   Publishing the latest version first records the live files as a version.
 
-The pane is resizable (drag or arrow keys on its left edge) and takes the
-whole screen on phones.
 
 ### Inline frames
 
@@ -75,7 +74,7 @@ reloaded.
 
 ### Artifact list
 
-The pane's *Artifacts* tab lists everything the chat produced, newest first:
+*Artifacts*, at the top of the pane, lists everything the chat produced, newest first:
 
 - **Designs** created or edited in the chat, with their versions (the last
   five until you ask for all) and the exports made from them. A version opens
@@ -85,8 +84,8 @@ The pane's *Artifacts* tab lists everything the chat produced, newest first:
   frames it for a moment; on a phone, the pane closes first.
 
 *Project* switches the list to every design of the chat's project (snippets
-and app views stay listed in their own chat). The palette button of the header
-opens the list when nothing is being previewed.
+and app views stay listed in their own chat). The pane opens on the list when
+nothing is being previewed.
 
 ## Designs and versions
 

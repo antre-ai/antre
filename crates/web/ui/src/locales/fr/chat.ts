@@ -685,6 +685,7 @@ export default {
 		sideQuestionsPane: "Afficher ou masquer les questions annexes",
 		emulatorsPane: "Afficher ou masquer les émulateurs",
 		desktopPane: "Afficher ou masquer le bureau",
+		canvasPane: "Afficher ou masquer le canevas",
 		togglePanes: "Afficher ou masquer les volets",
 		prevPane: "Onglet de volet précédent",
 		nextPane: "Onglet de volet suivant",

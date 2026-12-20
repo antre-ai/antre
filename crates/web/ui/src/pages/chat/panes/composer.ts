@@ -20,11 +20,6 @@ export function insertIntoComposer(text: string): void {
 	rewriteComposer((current) => (current.trim() ? `${current.replace(/\s+$/, "")}\n\n${text}` : text));
 }
 
-/** Make a slash command of what the composer holds, for the user to complete. */
-export function startCommand(command: string): void {
-	rewriteComposer((current) => (current.startsWith(`${command} `) ? current : `${command} ${current.trimStart()}`));
-}
-
 /** A fenced block whose fence is longer than any backtick run in `body`. */
 export function fenced(body: string, lang = ""): string {
 	const longest = Math.max(2, ...(body.match(/`+/g) ?? []).map((run) => run.length));

@@ -272,6 +272,7 @@ export function BrowserPane({ sessionKey, visible }: PaneContext) {
 						alt={location.title || t("browserView")}
 						className={classNames("side-browser__frame", controlling && "is-controlled")}
 						data-testid="browser-frame"
+						data-takes-keys={controlling || undefined}
 						draggable={false}
 						tabIndex={controlling ? 0 : -1}
 						onMouseDown={(event) => pointer("down", event)}

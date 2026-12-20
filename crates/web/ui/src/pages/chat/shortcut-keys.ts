@@ -53,6 +53,7 @@ export const SHORTCUTS: ShortcutSpec[] = [
 		keys: ["Mod", "Alt", "7"],
 		offered: () => !!gon.get("previews")?.desktop,
 	},
+	{ id: "pane-8", labelKey: "canvasPane", keys: ["Mod", "Alt", "8"] },
 	{ id: "pane-0", labelKey: "togglePanes", keys: ["Mod", "Alt", "0"] },
 	{ id: "pane-prev", labelKey: "prevPane", keys: ["Mod", "Alt", "["] },
 	{ id: "pane-next", labelKey: "nextPane", keys: ["Mod", "Alt", "]"] },

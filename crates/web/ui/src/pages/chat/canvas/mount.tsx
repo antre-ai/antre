@@ -1,4 +1,4 @@
-// ── Mounting the canvas pane, its header toggle and composer chips ──
+// ── Canvas events and the composer chips of the canvas ──
 
 import { effect } from "@preact/signals";
 import { render } from "preact";
@@ -6,22 +6,15 @@ import { connected } from "../../../signals";
 import * as S from "../../../state";
 import { activeSessionKey } from "../../../stores/session-store";
 import { initArtifactEvents, loadArtifacts, resetArtifacts } from "./artifacts";
-import { CanvasPane, CanvasToggle } from "./CanvasPane";
 import { ElementChips } from "./ElementChips";
 import { initCanvasEvents, loadSessionDesigns, resetCanvasPane } from "./store";
-
-const MOUNTS = ["canvasPaneMount", "canvasToggleMount", "canvasChipsMount"] as const;
 
 let stopSessionWatch: (() => void) | null = null;
 let stopEvents: (() => void) | null = null;
 let stopArtifactEvents: (() => void) | null = null;
 
 export function mountCanvas(): void {
-	const pane = S.$("canvasPaneMount");
-	const toggle = S.$("canvasToggleMount");
 	const chips = S.$("canvasChipsMount");
-	if (pane) render(<CanvasPane />, pane);
-	if (toggle) render(<CanvasToggle />, toggle);
 	if (chips) render(<ElementChips />, chips);
 	stopEvents = initCanvasEvents();
 	stopArtifactEvents = initArtifactEvents();
@@ -40,10 +33,8 @@ export function unmountCanvas(): void {
 	stopEvents = null;
 	stopArtifactEvents?.();
 	stopArtifactEvents = null;
-	for (const id of MOUNTS) {
-		const mount = S.$(id);
-		if (mount) render(null, mount);
-	}
+	const chips = S.$("canvasChipsMount");
+	if (chips) render(null, chips);
 	resetCanvasPane();
 	resetArtifacts();
 }

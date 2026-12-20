@@ -31,6 +31,8 @@ export default {
 	moveLeft: "Move left",
 	moveRight: "Move right",
 	resize: "Resize the panes",
+	fullscreen: "Full screen",
+	exitFullscreen: "Exit full screen",
 	paneActions: "Pane actions",
 	cancel: "Cancel",
 	copy: "Copy",

@@ -31,7 +31,7 @@ messages while a reply runs.
 | Cmd/Ctrl+K | Anywhere | Command palette |
 | Cmd/Ctrl+/ | Anywhere | List these shortcuts |
 | Cmd/Ctrl+Alt+0 | Chat page | Show or hide the side panes ([Side Panes](side-panes.md)) |
-| Cmd/Ctrl+Alt+1…7 | Chat page | Show or hide the Terminal, Files, Changes, Browser, Side questions, Emulators or Desktop pane (the last two where they are available) |
+| Cmd/Ctrl+Alt+1…8 | Chat page | Show or hide the Terminal, Files, Changes, Browser, Side questions, Emulators, Desktop or Canvas pane (Emulators and Desktop where they are available) |
 | Cmd/Ctrl+Alt+[ / ], W | Chat page | Previous or next pane tab; close the tab in front |
 
 ## Mentions
