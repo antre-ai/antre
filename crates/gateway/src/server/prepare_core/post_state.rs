@@ -551,8 +551,6 @@ pub(super) async fn complete_startup(
         inner.heartbeat_config = config.heartbeat.clone();
         inner.channels_offered = config.channels.offered.clone();
     }
-    #[cfg(feature = "graphql")]
-    state.set_graphql_enabled(config.graphql.enabled);
 
     let live_chat = {
         let broadcaster: Arc<dyn antre_tools::exec::ApprovalBroadcaster> =

@@ -175,8 +175,7 @@ Keep this for unattended clients. People connect a shell or a phone with
 | `operator.approvals` | Handle command approval requests |
 | `operator.pairing` | Manage device/node pairing |
 
-The RPC methods, the [GraphQL API](graphql.md#scopes-of-an-api-key) and the
-REST routes check these scopes from the same table.
+The RPC methods and the REST routes check these scopes from the same table.
 
 ### REST routes
 

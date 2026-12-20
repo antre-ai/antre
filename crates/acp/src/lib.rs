@@ -7,8 +7,8 @@
 //! memory, tool policy, and providers staying behind the protocol.
 //!
 //! ACP is a *surface*, not a channel: there is no correspondent to allowlist
-//! and no account to configure, so it sits beside the Web UI and GraphQL rather
-//! than alongside Telegram or Nostr.
+//! and no account to configure, so it sits beside the Web UI and the
+//! OpenAI-compatible API rather than alongside Telegram or Nostr.
 //!
 //! # Layout
 //!

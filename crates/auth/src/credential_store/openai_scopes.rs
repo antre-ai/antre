@@ -1,7 +1,7 @@
 //! Scopes of API keys made for the OpenAI-compatible `/v1` surface.
 //!
 //! These keys are kept apart from operator keys: a key holding any
-//! `openai.*` scope can never reach `/api/*`, the WebSocket or GraphQL, and an
+//! `openai.*` scope can never reach `/api/*` or the WebSocket, and an
 //! operator key never reaches `/v1`.
 
 use std::fmt;

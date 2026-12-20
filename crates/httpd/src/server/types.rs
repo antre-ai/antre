@@ -52,8 +52,6 @@ pub struct AppState {
     pub tailscale_manager: Arc<antre_gateway::tailscale::CachedTailscaleManager>,
     #[cfg(feature = "push-notifications")]
     pub push_service: Option<Arc<antre_gateway::push::PushService>>,
-    #[cfg(feature = "graphql")]
-    pub graphql_schema: antre_graphql::AntreSchema,
 }
 
 impl axum::extract::FromRef<AppState> for Arc<GatewayState> {

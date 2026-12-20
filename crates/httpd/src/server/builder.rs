@@ -61,8 +61,6 @@ pub(super) fn build_gateway_base_internal(
         router = router.nest("/api/auth", auth_router().with_state(auth_state));
     }
 
-    #[cfg(feature = "graphql")]
-    let graphql_schema = crate::graphql_routes::build_graphql_schema(Arc::clone(&state));
     #[cfg(feature = "ngrok")]
     let ngrok_runtime = Arc::new(tokio::sync::RwLock::new(None));
     #[cfg(feature = "ngrok")]
@@ -106,20 +104,7 @@ pub(super) fn build_gateway_base_internal(
         #[cfg(feature = "tailscale")]
         tailscale_manager: antre_gateway::tailscale::CachedTailscaleManager::new_with_prefetch(),
         push_service,
-        #[cfg(feature = "graphql")]
-        graphql_schema,
     };
-
-    // GraphQL routes -- auth is handled by the global auth_gate in
-    // finalize_gateway_app.
-    #[cfg(feature = "graphql")]
-    {
-        router = router.route(
-            "/graphql",
-            get(crate::graphql_routes::graphql_get_handler)
-                .post(crate::graphql_routes::graphql_handler),
-        );
-    }
 
     router = with_openai_api(router, &app_state);
 
@@ -191,8 +176,6 @@ pub(super) fn build_gateway_base_internal(
         router = router.nest("/api/auth", auth_router().with_state(auth_state));
     }
 
-    #[cfg(feature = "graphql")]
-    let graphql_schema = crate::graphql_routes::build_graphql_schema(Arc::clone(&state));
     #[cfg(feature = "ngrok")]
     let ngrok_runtime = Arc::new(tokio::sync::RwLock::new(None));
     #[cfg(feature = "ngrok")]
@@ -235,20 +218,7 @@ pub(super) fn build_gateway_base_internal(
         netbird_runtime,
         #[cfg(feature = "tailscale")]
         tailscale_manager: antre_gateway::tailscale::CachedTailscaleManager::new_with_prefetch(),
-        #[cfg(feature = "graphql")]
-        graphql_schema,
     };
-
-    // GraphQL routes -- auth is handled by the global auth_gate in
-    // finalize_gateway_app.
-    #[cfg(feature = "graphql")]
-    {
-        router = router.route(
-            "/graphql",
-            get(crate::graphql_routes::graphql_get_handler)
-                .post(crate::graphql_routes::graphql_handler),
-        );
-    }
 
     router = with_openai_api(router, &app_state);
 

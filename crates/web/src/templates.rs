@@ -33,7 +33,6 @@ pub(crate) struct SpaRoutes {
     skills: &'static str,
     crons: &'static str,
     monitoring: &'static str,
-    graphql: &'static str,
 }
 
 pub(crate) static SPA_ROUTES: SpaRoutes = SpaRoutes {
@@ -50,7 +49,6 @@ pub(crate) static SPA_ROUTES: SpaRoutes = SpaRoutes {
     skills: "/skills",
     crons: "/settings/crons",
     monitoring: "/monitoring",
-    graphql: "/settings/graphql",
 };
 
 // ── GonData ──────────────────────────────────────────────────────────────────
@@ -70,7 +68,6 @@ pub(crate) struct GonData {
     voice_enabled: bool,
     stt_enabled: bool,
     tts_enabled: bool,
-    graphql_enabled: bool,
     connectors_enabled: bool,
     terminal_enabled: bool,
     /// Device previews the host offers: the panes only show when true.
@@ -615,7 +612,6 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> GonData {
         voice_enabled,
         stt_enabled,
         tts_enabled,
-        graphql_enabled: cfg!(feature = "graphql"),
         connectors_enabled: cfg!(feature = "connectors"),
         terminal_enabled: gw.config().server.is_terminal_enabled(),
         previews: PreviewsGon::of(gw),

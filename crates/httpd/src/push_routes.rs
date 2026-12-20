@@ -637,11 +637,6 @@ mod tests {
             tailscale_manager: antre_gateway::tailscale::CachedTailscaleManager::new_with_prefetch(
             ),
             push_service,
-            #[cfg(feature = "graphql")]
-            graphql_schema: crate::graphql_routes::build_graphql_schema(GatewayState::new(
-                auth::resolve_auth(None, None),
-                GatewayServices::noop(),
-            )),
         }
     }
 

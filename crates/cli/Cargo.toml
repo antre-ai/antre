@@ -180,7 +180,6 @@ portable = [
   "file-watcher",
   "firecrawl",
   "fs-tools",
-  "graphql",
   "hermes-import",
   "home-assistant",
   "jemalloc",
@@ -246,7 +245,6 @@ embedded-wasm      = ["antre-tools/embedded-wasm"]
 file-watcher       = ["antre-gateway/file-watcher"]
 firecrawl          = ["antre-gateway/firecrawl"]
 fs-tools           = ["antre-gateway/fs-tools"]
-graphql            = ["antre-httpd/graphql", "antre-web?/graphql"]
 jemalloc           = ["dep:tikv-jemallocator"]
 lang-bash          = ["antre-memory/lang-bash"]
 lang-c             = ["antre-memory/lang-c"]

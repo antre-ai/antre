@@ -290,8 +290,7 @@ The gateway API uses role-based access control with scopes:
 | `operator.approvals` | Handle command approval requests |
 | `operator.pairing` | Manage device/node pairing |
 
-The RPC methods, the [GraphQL API](graphql.md#scopes-of-an-api-key) and the
-REST routes check these scopes from the same table.
+The RPC methods and the REST routes check these scopes from the same table.
 See [REST routes](authentication.md#rest-routes) for what each scope opens.
 
 ### API Keys

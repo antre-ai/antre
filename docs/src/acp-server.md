@@ -55,7 +55,8 @@ Antre configuration rather than the client.
 
 ## Why this is a surface, not a channel
 
-ACP sits beside the Web UI and GraphQL rather than alongside Telegram or Nostr.
+ACP sits beside the Web UI and the [OpenAI-compatible API](openai-api.md) rather than
+alongside Telegram or Nostr.
 A channel exists to manage *external correspondents* — allowlists, sender
 identities, OTP flows, per-account settings. An ACP client is the trusted local
 parent process that spawned Antre: there is no sender to gate and no account to

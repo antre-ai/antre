@@ -66,7 +66,7 @@ leaves the key's section. The session list returns the creating key as
    The key is shown once. Antre stores only a salted HMAC-SHA256 hash.
 
 Keys made here only work on `/v1`. They are refused by the rest of Antre
-(`/api/*`, the WebSocket, GraphQL), and operator API keys from
+(`/api/*` and the WebSocket), and operator API keys from
 *Settings › Authentication* are refused by `/v1`. Every `/v1` request needs a key,
 including from localhost and when Antre's own authentication is off.
 

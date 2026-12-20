@@ -974,7 +974,7 @@ impl LiveChatService {
         }
 
         // Lets other clients (e.g. the web UI when the message came through
-        // the GraphQL API) show the message live; see `user_message_event`.
+        // `/api/rpc`) show the message live; see `user_message_event`.
         if !quota_resume {
             let event =
                 user_message_event(&text, &run_id, &session_key, client_seq, origin.as_ref());

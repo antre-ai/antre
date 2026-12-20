@@ -10,7 +10,7 @@ impl Server {
         let mut request = self
             .request(Method::POST, path)
             .header("content-type", "text/plain")
-            .body(r#"{"query":"mutation { chat { send(message: \"hi\") { ok } } }"}"#);
+            .body(r#"{"method":"chat.send","params":{"text":"hi"}}"#);
         if let Some(origin) = origin {
             request = request.header("origin", origin);
         }
@@ -25,7 +25,6 @@ impl Server {
             .header("upgrade", "websocket")
             .header("sec-websocket-version", "13")
             .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
-            .header("sec-websocket-protocol", "graphql-transport-ws")
             .send()
             .await
             .unwrap()
@@ -37,7 +36,7 @@ impl Server {
 async fn another_site_cannot_change_anything_without_a_password() {
     let server = Server::without_password().await;
     let mut reached = Vec::new();
-    for path in ["/api/data/import/preview", "/graphql", "/api/auth/logout"] {
+    for path in ["/api/data/import/preview", "/api/rpc", "/api/auth/logout"] {
         for origin in FOREIGN {
             let status = server.simple_post(path, Some(origin)).await;
             if status != StatusCode::FORBIDDEN {
@@ -56,7 +55,7 @@ async fn another_site_cannot_change_anything_without_a_password() {
 #[tokio::test]
 async fn another_site_cannot_open_a_websocket() {
     let server = Server::without_password().await;
-    for path in ["/graphql", "/ws", "/ws/chat"] {
+    for path in ["/ws", "/ws/chat"] {
         for origin in FOREIGN {
             assert_eq!(
                 server.upgrade(path, origin).await,

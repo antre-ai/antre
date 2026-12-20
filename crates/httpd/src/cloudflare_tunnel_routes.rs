@@ -281,11 +281,6 @@ mod tests {
             ),
             #[cfg(feature = "push-notifications")]
             push_service: None,
-            #[cfg(feature = "graphql")]
-            graphql_schema: crate::graphql_routes::build_graphql_schema(GatewayState::new(
-                auth::resolve_auth(None, None),
-                GatewayServices::noop(),
-            )),
         }
     }
 

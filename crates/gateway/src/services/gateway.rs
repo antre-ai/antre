@@ -277,44 +277,4 @@ impl GatewayServices {
         self.usage = usage;
         self
     }
-
-    /// Create a [`Services`] bundle with an injected `chat` and `system_info`.
-    ///
-    /// Clones all other service `Arc`s (cheap pointer bumps) into the shared
-    /// bundle. The `system_info` service is provided separately because it
-    /// needs the fully-constructed `GatewayState` which isn't available during
-    /// `GatewayServices` construction.
-    pub fn to_services_with_chat(
-        &self,
-        system_info: Arc<dyn SystemInfoService>,
-        chat: Arc<dyn ChatService>,
-    ) -> Arc<Services> {
-        Arc::new(Services {
-            agent: self.agent.clone(),
-            session: self.session.clone(),
-            channel: self.channel.clone(),
-            config: self.config.clone(),
-            cron: self.cron.clone(),
-            chat,
-            tts: self.tts.clone(),
-            stt: self.stt.clone(),
-            skills: self.skills.clone(),
-            mcp: self.mcp.clone(),
-            browser: self.browser.clone(),
-            usage: self.usage.clone(),
-            exec_approval: self.exec_approval.clone(),
-            onboarding: self.onboarding.clone(),
-            model: self.model.clone(),
-            logs: self.logs.clone(),
-            provider_setup: self.provider_setup.clone(),
-            project: self.project.clone(),
-            local_llm: self.local_llm.clone(),
-            system_info,
-            external_agent: self.external_agent.clone(),
-        })
-    }
-
-    pub fn to_services(&self, system_info: Arc<dyn SystemInfoService>) -> Arc<Services> {
-        self.to_services_with_chat(system_info, self.chat.clone())
-    }
 }

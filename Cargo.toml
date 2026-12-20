@@ -29,7 +29,6 @@ default-members = [
   "crates/discord",
   "crates/external-agents",
   "crates/gateway",
-  "crates/graphql",
   "crates/hermes-import",
   "crates/home-assistant",
   "crates/httpd",
@@ -111,7 +110,6 @@ members = [
   "crates/devices",
   "crates/external-agents",
   "crates/gateway",
-  "crates/graphql",
   "crates/hermes-import",
   "crates/home-assistant",
   "crates/httpd",
@@ -277,9 +275,6 @@ encoding_rs     = "0.8"
 fd-lock         = "4"
 genai           = "0.7"
 json_schema_ast = "0.6.0"
-# GraphQL
-async-graphql       = "7"
-async-graphql-axum  = "7"
 gix                 = "0.90"
 half                = "2"
 hex                 = "0.4"
@@ -451,7 +446,6 @@ antre-devices            = { path = "crates/devices" }
 antre-discord            = { path = "crates/discord" }
 antre-external-agents    = { path = "crates/external-agents" }
 antre-gateway            = { default-features = false, path = "crates/gateway" }
-antre-graphql            = { path = "crates/graphql" }
 antre-hermes-import      = { path = "crates/hermes-import" }
 antre-home-assistant     = { path = "crates/home-assistant" }
 antre-httpd              = { default-features = false, path = "crates/httpd" }

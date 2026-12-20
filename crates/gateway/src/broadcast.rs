@@ -9,7 +9,7 @@ use crate::state::GatewayState;
 
 // ── Broadcaster ──────────────────────────────────────────────────────────────
 
-/// Lock-free broadcast state: sequence counter and GraphQL subscription channel.
+/// Lock-free broadcast state: the sequence counter.
 ///
 /// Phase 1 of broadcaster decoupling — owns only fields that never participate
 /// in the `GatewayInner` RwLock. Client registry remains in `GatewayInner`
@@ -17,9 +17,6 @@ use crate::state::GatewayState;
 pub struct Broadcaster {
     /// Monotonically increasing sequence counter for broadcast events.
     seq: std::sync::atomic::AtomicU64,
-    /// Broadcast channel for GraphQL subscriptions. Events are `(event_name, payload)`.
-    #[cfg(feature = "graphql")]
-    pub graphql_broadcast: tokio::sync::broadcast::Sender<(String, serde_json::Value)>,
 }
 
 impl Default for Broadcaster {
@@ -33,11 +30,6 @@ impl Broadcaster {
     pub fn new() -> Self {
         Self {
             seq: std::sync::atomic::AtomicU64::new(0),
-            #[cfg(feature = "graphql")]
-            graphql_broadcast: {
-                let (tx, _) = tokio::sync::broadcast::channel(256);
-                tx
-            },
         }
     }
 
@@ -52,7 +44,7 @@ impl Broadcaster {
 
 /// The scope a client needs to receive this event, if it needs a specific one.
 #[must_use]
-pub fn event_scope(event: &str) -> Option<&'static str> {
+fn event_scope(event: &str) -> Option<&'static str> {
     match event {
         "exec.approval.requested" | "exec.approval.resolved" => Some(scopes::APPROVALS),
         "device.pair.requested"
@@ -130,15 +122,6 @@ pub(crate) async fn send_event(
             return;
         },
     };
-
-    // Forward to GraphQL subscription broadcast channel.
-    #[cfg(feature = "graphql")]
-    if let Some(ref payload) = frame.payload {
-        let _ = state
-            .broadcaster
-            .graphql_broadcast
-            .send((event.to_string(), payload.clone()));
-    }
 
     let required_scope = event_scope(event);
 

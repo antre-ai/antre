@@ -54,12 +54,10 @@ const DELETE: Method = Method::DELETE;
 
 static ROUTES: &[(Method, &str, RouteAccess)] = &[
     (GET, "/health", Open),
-    // The RPC, GraphQL and OpenAI-compatible APIs check each operation.
+    // The RPC and OpenAI-compatible APIs check each operation.
     (POST, "/api/rpc", Open),
     (GET, "/ws", Open),
     (GET, "/ws/chat", Open),
-    (GET, "/graphql", Open),
-    (POST, "/graphql", Open),
     (GET, "/v1/models", Open),
     (GET, "/v1/models/{*model}", Open),
     (POST, "/v1/chat/completions", Open),

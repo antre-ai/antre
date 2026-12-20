@@ -103,7 +103,7 @@ Current Rust workspace: ~270K LoC across 59 crates. The table below groups the m
 | Category | Crates | Combined LoC |
 |----------|--------|-------------|
 | Channels | `antre-telegram`, `antre-whatsapp`, `antre-signal`, `antre-discord`, `antre-msteams`, `antre-matrix`, `antre-slack`, `antre-nostr`, `antre-channels` | 34.0K |
-| Web and APIs | `antre-web`, `antre-graphql`, `antre-webhooks` | 10.8K |
+| Web and APIs | `antre-web`, `antre-webhooks` | 10.8K |
 | Extensibility | `antre-mcp`, `antre-mcp-agent-bridge`, `antre-skills`, `antre-plugins` | 11.5K |
 | Memory and context | `antre-memory`, `antre-qmd`, `antre-code-index`, `antre-projects` | 11.7K |
 | Voice and browser | `antre-voice`, `antre-browser` | 9.2K |

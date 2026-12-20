@@ -156,7 +156,6 @@ default = [
   "file-watcher",
   "firecrawl",
   "fs-tools",
-  "graphql",
   "hermes-import",
   "home-assistant",
   "langfuse",
@@ -201,7 +200,6 @@ file-watcher = [
 ]
 firecrawl = ["antre-tools/firecrawl"]
 fs-tools = ["antre-tools/fs-tools"]
-graphql = []
 hermes-import = ["dep:antre-hermes-import"]
 home-assistant = ["dep:antre-home-assistant"]
 langfuse = ["antre-observability/langfuse"]
