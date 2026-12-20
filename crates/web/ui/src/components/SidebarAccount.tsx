@@ -12,6 +12,7 @@ import { routes, settingsPath } from "../routes";
 import { canSignOut, signOut } from "../stores/auth-ui-store";
 import { learningPendingCount } from "../stores/learning-store";
 import { StatusDot } from "./ui/Badge";
+import { Icon } from "./ui/Icon";
 import { Avatar } from "./ui/List";
 import { MenuButton, type MenuItem, type MenuSpec } from "./ui/Menu";
 
@@ -61,7 +62,7 @@ function initials(name: string): string {
 export function SidebarAccount() {
 	const { t: commonT } = useTranslation("common");
 	const identity = gon.get("identity");
-	const name = identity?.user_name || commonT("header.settings");
+	const name = identity?.user_name;
 	const pending = learningPendingCount.value;
 	const menuName = commonT("chat:a11y.accountMenu");
 	const label = pending ? `${menuName}, ${commonT("learning:notify.awaiting", { count: pending })}` : menuName;
@@ -73,7 +74,7 @@ export function SidebarAccount() {
 				className="sidebar-account-btn flex-1 min-w-0"
 				icon={
 					<span className="relative flex">
-						<Avatar>{initials(name)}</Avatar>
+						<Avatar>{name ? initials(name) : <Icon name="settings" />}</Avatar>
 						{pending ? (
 							<span className="sidebar-account-dot">
 								<StatusDot tone="accent" />
@@ -85,7 +86,7 @@ export function SidebarAccount() {
 				title={label}
 				getMenu={accountMenu}
 			>
-				{name}
+				{name || commonT("header.settings")}
 			</MenuButton>
 		</div>
 	);

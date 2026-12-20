@@ -120,6 +120,26 @@ test.describe("Account menu", () => {
 	});
 });
 
+test("the account of a user without a name shows the icon of the settings, not initials", async ({ page }) => {
+	const pageErrors = watchPageErrors(page);
+	await page.addInitScript(() => {
+		let data;
+		Object.defineProperty(window, "__ANTRE__", {
+			configurable: true,
+			get: () => data,
+			set(value) {
+				data = { ...value, identity: { ...value.identity, user_name: null } };
+			},
+		});
+	});
+	await navigateAndWait(page, "/chats/main");
+	const button = accountButton(page);
+	await expect(button.locator(".an-btn__label")).toHaveText("Settings");
+	await expect(button.locator(".an-avatar")).toHaveText("");
+	await expect(button.locator(".an-avatar .an-i")).toBeVisible();
+	expect(pageErrors).toEqual([]);
+});
+
 test.describe("Account menu on a phone", () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
