@@ -6,7 +6,7 @@
 
 import { signal } from "@preact/signals";
 import { onEvent } from "../../events";
-import { sendRpc } from "../../helpers";
+import { callRpc, sendRpc } from "../../helpers";
 import type { SubAgentNotice } from "./delegation";
 import type { GoalTurnNotice } from "./goal";
 
@@ -102,19 +102,17 @@ export function watchShellTasks(): () => void {
 	});
 }
 
-export async function fetchShellOutput(id: string, since: number): Promise<ShellOutput | null> {
-	const res = await sendRpc<ShellOutput>("shell_tasks.output", { id, since });
-	return res.ok && res.payload ? res.payload : null;
+// These throw why the server refuses.
+
+export function fetchShellOutput(id: string, since: number): Promise<ShellOutput> {
+	return callRpc<ShellOutput>("shell_tasks.output", { id, since });
 }
 
 /** Let a command the agent is waiting for run on in the background. */
-export async function sendToBackground(toolCallId: string): Promise<boolean> {
-	if (!trackedSession) return false;
-	const res = await sendRpc("shell_tasks.background", { sessionKey: trackedSession, toolCallId });
-	return res.ok;
+export async function sendToBackground(toolCallId: string): Promise<void> {
+	await callRpc("shell_tasks.background", { sessionKey: trackedSession, toolCallId });
 }
 
-export async function stopShellTask(id: string): Promise<boolean> {
-	const res = await sendRpc("shell_tasks.stop", { id });
-	return res.ok;
+export async function stopShellTask(id: string): Promise<void> {
+	await callRpc("shell_tasks.stop", { id });
 }

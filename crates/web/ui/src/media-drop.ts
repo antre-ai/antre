@@ -1,7 +1,7 @@
 // ── Files that go with the next message ─────────────────────
 
 import { signal } from "@preact/signals";
-import { t } from "./i18n";
+import { type ApiRefusal, answerReason, fetchOrThrow } from "./refusal";
 
 export interface UploadedDocumentFile {
 	display_name: string;
@@ -101,11 +101,12 @@ function safeHeaderFilename(name: string): string {
 	return safe || "upload";
 }
 
+/** Throws why the file was refused. */
 export async function uploadDocumentAttachment(
 	attachment: PendingAttachment,
 	sessionKey: string,
 ): Promise<UploadedDocumentFile> {
-	const resp = await fetch(`/api/sessions/${encodeURIComponent(sessionKey)}/upload`, {
+	const response = await fetchOrThrow(`/api/sessions/${encodeURIComponent(sessionKey)}/upload`, {
 		method: "POST",
 		headers: {
 			"Content-Type": attachment.mimeType,
@@ -113,10 +114,8 @@ export async function uploadDocumentAttachment(
 		},
 		body: attachment.file,
 	});
-	const payload: unknown = await resp.json().catch(() => null);
-	if (!isSuccessfulUploadPayload(resp, payload)) {
-		throw new Error(t("chat:media.uploadFailed"));
-	}
+	const payload = (await response.json().catch(() => null)) as UploadAnswer | null;
+	if (!payload?.ok) throw new Error(answerReason(payload));
 	return {
 		display_name: attachment.name,
 		stored_filename: typeof payload.filename === "string" ? payload.filename : safeHeaderFilename(attachment.name),
@@ -126,14 +125,10 @@ export async function uploadDocumentAttachment(
 	};
 }
 
-interface UploadPayload {
-	ok: true;
+interface UploadAnswer extends ApiRefusal {
+	ok?: boolean;
 	filename?: unknown;
 	contentType?: unknown;
 	size?: unknown;
 	url?: unknown;
-}
-
-function isSuccessfulUploadPayload(response: Response, payload: unknown): payload is UploadPayload {
-	return response.ok && typeof payload === "object" && payload !== null && "ok" in payload && payload.ok === true;
 }

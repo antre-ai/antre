@@ -9,6 +9,7 @@ import { CHAT_SEND_TIMEOUT_MS, sendRpc } from "../../../helpers";
 import { t, useTranslation } from "../../../i18n";
 import { type FeedbackSignal, feedbackAvailable, sendFeedback } from "../../../message-feedback";
 import { generateVoice } from "../../../message-voice";
+import { withReason } from "../../../refusal";
 import { sessionMediaUrl } from "../../../session-media";
 import { showToast } from "../../../ui";
 import { regenerateLastTurn } from "../rewind";
@@ -20,13 +21,9 @@ interface ReplyActionsProps {
 	sessionKey: string;
 }
 
-function failureText(err: unknown, fallback: string): string {
-	return err instanceof Error && err.message ? err.message : fallback;
-}
-
 async function askAgain(sessionKey: string, text: string): Promise<void> {
 	const res = await sendRpc("chat.send", { text, _session_key: sessionKey }, CHAT_SEND_TIMEOUT_MS);
-	if (!res.ok) showToast(res.error?.message || t("chat:msgActions.retryFailed"), "error");
+	if (!res.ok) showToast(withReason(t("chat:msgActions.retryFailed"), res.error), "error");
 }
 
 function retryMenu(sessionKey: string): MenuSpec {
@@ -38,8 +35,8 @@ function retryMenu(sessionKey: string): MenuSpec {
 				label: t("chat:msgActions.regenerate"),
 				icon: "refresh",
 				onSelect: () => {
-					regenerateLastTurn(sessionKey).catch((err: unknown) =>
-						showToast(failureText(err, t("chat:msgActions.regenerateFailed")), "error"),
+					regenerateLastTurn(sessionKey).catch((cause: unknown) =>
+						showToast(withReason(t("chat:msgActions.regenerateFailed"), cause), "error"),
 					);
 				},
 			},
@@ -74,9 +71,9 @@ function VoiceButton({ item, sessionKey }: ReplyActionsProps) {
 				audioAutoplay: true,
 				ttsProvider: voice.ttsProvider,
 			}));
-		} catch (err) {
+		} catch (cause) {
 			setState("idle");
-			showToast(failureText(err, t("chat:msgActions.voiceFailed")), "error");
+			showToast(withReason(t("chat:msgActions.voiceFailed"), cause), "error");
 		}
 	};
 	if (state === "done") {
@@ -113,8 +110,8 @@ function FeedbackButtons({ runId, sessionKey }: { runId: string; sessionKey: str
 		try {
 			await sendFeedback(sessionKey, runId, next);
 			setGiven(next);
-		} catch (err) {
-			showToast(failureText(err, t("chat:feedback.failed")), "error");
+		} catch (cause) {
+			showToast(withReason(t("chat:feedback.failed"), cause), "error");
 		}
 	};
 	return (
@@ -143,7 +140,7 @@ export function ReplyActions({ item, sessionKey }: ReplyActionsProps) {
 			...(item.historyIndex === undefined ? {} : { forkPoint: item.historyIndex + 1 }),
 		});
 		if (res.ok) showToast(t("chat:msgActions.forked"), "success");
-		else showToast(res.error?.message || t("chat:slash.forkFailed"), "error");
+		else showToast(withReason(t("chat:slash.forkFailed"), res.error), "error");
 	};
 	return (
 		<div className="msg-action-bar" data-testid="reply-actions">

@@ -12,6 +12,7 @@ import { Button } from "../../components/ui/Button";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { Icon } from "../../components/ui/Icon";
 import { t, useTranslation } from "../../i18n";
+import { type ApiRefusal, answerReason, fetchOrThrow } from "../../refusal";
 import { sessionMediaUrl } from "../../session-media";
 import * as S from "../../state";
 
@@ -170,16 +171,17 @@ export function dropVoiceNoteRecording(): void {
 }
 
 async function uploadRecording(sessionKey: string, blob: Blob): Promise<string> {
-	const resp = await fetch(`/api/sessions/${encodeURIComponent(sessionKey)}/upload`, {
+	const response = await fetchOrThrow(`/api/sessions/${encodeURIComponent(sessionKey)}/upload`, {
 		method: "POST",
 		headers: { "Content-Type": blob.type || "audio/webm" },
 		body: blob,
 	});
-	const payload = (await resp.json().catch(() => null)) as { ok?: boolean; filename?: unknown } | null;
-	if (!(resp.ok && payload?.ok && typeof payload.filename === "string" && payload.filename.trim())) {
-		throw new Error(t("chat:voiceNote.attachFailed"));
-	}
-	return payload.filename.trim();
+	const payload = (await response.json().catch(() => null)) as
+		| (ApiRefusal & { ok?: boolean; filename?: unknown })
+		| null;
+	const filename = payload?.ok && typeof payload.filename === "string" ? payload.filename.trim() : "";
+	if (!filename) throw new Error(answerReason(payload));
+	return filename;
 }
 
 /**

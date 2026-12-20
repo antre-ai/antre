@@ -614,6 +614,7 @@ fn check_failed_notice(session_key: &str, error: &str) -> Value {
              The goal keeps going within its turn budget."
         ),
         "goalCheckFailed": true,
+        "reason": error,
     })
 }
 
@@ -877,6 +878,7 @@ mod tests {
         assert_eq!(notice["title"], "Goal check unavailable");
         let message = notice["message"].as_str().unwrap_or_default();
         assert!(message.contains("no model available"), "{message}");
+        assert_eq!(notice["reason"], "no model available for the goal check");
     }
 
     #[test]

@@ -11,6 +11,7 @@ import { Prose } from "../../../components/ui/Prose";
 import { Loading } from "../../../components/ui/States";
 import { formatDuration } from "../../../format";
 import { t } from "../../../i18n";
+import { withReason } from "../../../refusal";
 import { sessionMediaUrl } from "../../../session-media";
 import { Markdown } from "./Markdown";
 import { FileCard, VoicePlayer } from "./media";
@@ -137,7 +138,7 @@ export function AssistantMessage({ item, sessionKey, isLast }: AssistantMessageP
 				) : null}
 				{item.final && item.audioWarning ? (
 					<Notice compact tone="warn" data-testid="voice-warning">
-						{item.audioWarning}
+						{withReason(t("chat:msgActions.voiceFailed"), item.audioWarning)}
 					</Notice>
 				) : null}
 				{item.final ? (

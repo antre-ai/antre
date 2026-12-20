@@ -1,6 +1,6 @@
 // ── Spoken version of a reply ───────────────────────────────
 
-import { sendRpc } from "./helpers";
+import { callRpc } from "./helpers";
 import { t } from "./i18n";
 
 const PROVIDER_NAMES: Record<string, string> = {
@@ -28,16 +28,15 @@ interface GeneratedVoice {
 	ttsProvider?: string;
 }
 
-/** Ask the server to read a reply out. Throws with a text for the user. */
+/** Ask the server to read a reply out. Throws why it cannot. */
 export async function generateVoice({ sessionKey, runId, messageIndex }: VoiceRequest): Promise<GeneratedVoice> {
 	const saved = messageIndex !== undefined && Number.isInteger(messageIndex) && messageIndex >= 0;
 	if (!(runId || saved)) throw new Error(t("chat:msgActions.noVoice"));
-	const result = await sendRpc<Partial<GeneratedVoice>>("sessions.voice.generate", {
+	const { audio, ttsProvider } = await callRpc<Partial<GeneratedVoice>>("sessions.voice.generate", {
 		key: sessionKey,
 		...(runId ? { runId } : {}),
 		...(saved ? { messageIndex } : {}),
 	});
-	const audio = result?.payload?.audio;
-	if (!(result?.ok && audio)) throw new Error(result?.error?.message || t("chat:msgActions.voiceFailed"));
-	return { audio, ttsProvider: result.payload?.ttsProvider };
+	if (!audio) throw new Error(t("common:errors.unknown"));
+	return { audio, ttsProvider };
 }

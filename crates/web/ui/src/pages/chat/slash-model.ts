@@ -6,6 +6,7 @@ import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { openModelPicker, selectModel, setSessionAccount } from "../../models";
 import { EFFORT_VALUES, effortLabel, selectEffort } from "../../reasoning-toggle";
+import { withReason } from "../../refusal";
 import { accountChoices, choicesFor, providerOfModel } from "../../stores/account-store";
 import { modelStore } from "../../stores/model-store";
 import { sessionStore } from "../../stores/session-store";
@@ -37,8 +38,8 @@ export function runModelCommand(args: string): void {
 		return;
 	}
 	void sendRpc<ResolvePayload>("models.resolve", { query }).then((res) => {
-		if (!res?.ok) {
-			chatAddMsg("error", res?.error?.message || t("chat:modelCommand.notFound", { query }));
+		if (!res.ok) {
+			chatAddMsg("error", withReason(t("chat:modelSelector.switchModelFailed"), res.error));
 			return;
 		}
 		const model = res.payload?.model ? modelStore.getById(res.payload.model.id) : null;
@@ -99,8 +100,8 @@ export function runUsageCommand(): void {
 	const sessionKey = sessionStore.activeSessionKey.value;
 	void sendRpc<UsageData>("usage.cost", { sessionKey }).then((res) => {
 		removeNode(placeholder);
-		if (!(res?.ok && res.payload)) {
-			chatAddMsg("error", res?.error?.message || t("chat:usage.failed"));
+		if (!(res.ok && res.payload)) {
+			chatAddMsg("error", withReason(t("chat:usage.failed"), res.error));
 			return;
 		}
 		showUsageCard(res.payload);

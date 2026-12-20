@@ -26,6 +26,7 @@ import {
 	showVoiceNoteText,
 	voiceNoteBusy,
 } from "./pages/chat/VoiceNote";
+import { type ApiRefusal, answerReason, codeText, fetchAnswer, reasonOf } from "./refusal";
 import { navigate } from "./router";
 import { settingsPath } from "./routes";
 import * as S from "./state";
@@ -395,12 +396,11 @@ function sendTranscribedMessage(
 
 // ── Transcription ────────────────────────────────────────────
 
-interface TranscriptionUploadResponse {
+interface TranscriptionUploadResponse extends ApiRefusal {
 	ok?: boolean;
 	transcription?: { text?: string };
 	filename?: string;
 	transcriptionError?: string;
-	error?: string;
 }
 
 async function isUsableClip(blob: Blob): Promise<boolean> {
@@ -429,16 +429,25 @@ async function uploadClip(
 		const query = new URLSearchParams();
 		if (transcribe) query.set("transcribe", "true");
 		if (transcribe && providerInfo?.id) query.set("provider", providerInfo.id);
-		const resp = await fetch(`/api/sessions/${encodeURIComponent(S.activeSessionKey)}/upload?${query.toString()}`, {
-			method: "POST",
-			headers: { "Content-Type": blob.type || "audio/webm" },
-			body: blob,
-			signal: abortCtrl.signal,
-		});
-		return await resp.json();
+		const response = await fetchAnswer(
+			`/api/sessions/${encodeURIComponent(S.activeSessionKey)}/upload?${query.toString()}`,
+			{
+				method: "POST",
+				headers: { "Content-Type": blob.type || "audio/webm" },
+				body: blob,
+				signal: abortCtrl.signal,
+			},
+		);
+		return await response.json();
 	} finally {
 		clearTimeout(fetchTimeout);
 	}
+}
+
+function sayNotTranscribed(cause: unknown): void {
+	// The browser speaks of its signal when the upload takes too long.
+	const reason = reasonOf(cause instanceof DOMException ? codeText("TIMEOUT") : cause);
+	showToast(t("chat:voiceTranscriptionFailed", { error: reason }), "error");
 }
 
 /** Send a live transcript, attaching the recorded clip when it can be stored. */
@@ -496,15 +505,15 @@ async function transcribeAudio(): Promise<void> {
 			else showToast(t("chat:voiceNoSpeech"), "info");
 		} else if (res.transcriptionError) {
 			console.error("Transcription failed:", res.transcriptionError);
-			showToast(t("chat:voiceTranscriptionFailed", { error: res.transcriptionError }), "error");
+			sayNotTranscribed(res.transcriptionError);
 		} else if (!res.ok) {
 			console.error("Upload failed:", res.error);
-			showToast(t("chat:voiceUploadFailed", { error: res.error || t("chat:unknownError") }), "error");
+			showToast(t("chat:voiceUploadFailed", { error: answerReason(res) }), "error");
 		}
 	} catch (err) {
 		console.error("Transcription error:", err);
 		cleanupTranscribingState();
-		showToast(t("chat:voiceTranscriptionError"), "error");
+		sayNotTranscribed(err);
 	}
 }
 
@@ -564,12 +573,11 @@ async function transcribeVoiceNote(id: number): Promise<void> {
 		}
 		abandonVoiceNote(id);
 		if (res?.ok) showToast(t("chat:voiceNoSpeech"), "info");
-		else
-			showToast(t("chat:voiceTranscriptionFailed", { error: res?.error?.message || t("chat:unknownError") }), "error");
+		else sayNotTranscribed(res.error);
 	} catch (err) {
 		console.error("Transcription error:", err);
 		abandonVoiceNote(id);
-		showToast(t("chat:voiceTranscriptionError"), "error");
+		sayNotTranscribed(err);
 	} finally {
 		cleanupTranscribingState();
 	}

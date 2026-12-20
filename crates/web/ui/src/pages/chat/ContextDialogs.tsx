@@ -3,7 +3,6 @@
 import { signal } from "@preact/signals";
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { chatAddMsg } from "../../chat-ui";
 import { Badge, type BadgeProps } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
@@ -16,6 +15,9 @@ import { Loading } from "../../components/ui/States";
 import { formatNumber } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t, useTranslation } from "../../i18n";
+import { useFailure } from "../../outcomes";
+import { withReason } from "../../refusal";
+import type { RpcError } from "../../types";
 import {
 	type ContextData,
 	ContextParts,
@@ -78,7 +80,7 @@ export function maybeRefreshFullContext(): void {
 	if (openDialog.value === "full") contextVersion.value += 1;
 }
 
-type Loaded<T> = { data?: T; failed?: boolean };
+type Loaded<T> = { data?: T; refusal?: RpcError | { message: string } };
 
 /** Asks again when the context changes, and shows the last answer meanwhile. */
 function useContextCall<T>(method: string): Loaded<T> {
@@ -88,7 +90,8 @@ function useContextCall<T>(method: string): Loaded<T> {
 		let current = true;
 		void sendRpc<T>(method, {}).then((response) => {
 			if (!current) return;
-			setLoaded(response.ok && response.payload ? { data: response.payload } : { failed: true });
+			const { ok, payload, error } = response;
+			setLoaded(ok && payload ? { data: payload } : { refusal: error ?? { message: t("common:errors.unknown") } });
 		});
 		return () => {
 			current = false;
@@ -99,8 +102,8 @@ function useContextCall<T>(method: string): Loaded<T> {
 
 function DebugContext(): VNode {
 	const { t: chatT } = useTranslation("chat");
-	const { data, failed } = useContextCall<ContextData>("chat.context");
-	if (failed) return <Notice tone="error">{chatT("page.contextFailed")}</Notice>;
+	const { data, refusal } = useContextCall<ContextData>("chat.context");
+	if (refusal) return <Notice tone="error">{withReason(chatT("page.contextFailed"), refusal)}</Notice>;
 	return data ? <ContextParts data={data} /> : <Loading label={chatT("slash.loadingContext")} />;
 }
 
@@ -222,28 +225,37 @@ function cutFiles(context: FullContext): string[] {
 
 function PromptMemory({ memory }: { memory: PromptMemoryData }): VNode {
 	const [busy, setBusy] = useState(false);
+	const [failure, setFailure] = useFailure();
 	async function refresh(): Promise<void> {
 		setBusy(true);
+		setFailure(null);
 		const response = await sendRpc("chat.prompt_memory.refresh", {});
 		setBusy(false);
-		if (response.ok && response.payload) maybeRefreshFullContext();
-		else chatAddMsg("error", response.error?.message || t("chat:page.pmRefreshFailed"));
+		if (response.ok) maybeRefreshFullContext();
+		else setFailure(withReason(t("chat:page.pmRefreshFailed"), response.error));
 	}
 	return (
-		<Notice
-			compact
-			tone="neutral"
-			title={t("chat:page.pmSummary", { summary: promptMemorySummary(memory) })}
-			actions={
-				memory.mode === "frozen-at-session-start" ? (
-					<Button size="sm" icon="refresh" busy={busy} onClick={refresh}>
-						{t("chat:page.refreshMemory")}
-					</Button>
-				) : undefined
-			}
-		>
-			{promptMemoryOrigin(memory)}
-		</Notice>
+		<>
+			<Notice
+				compact
+				tone="neutral"
+				title={t("chat:page.pmSummary", { summary: promptMemorySummary(memory) })}
+				actions={
+					memory.mode === "frozen-at-session-start" ? (
+						<Button size="sm" icon="refresh" busy={busy} onClick={refresh}>
+							{t("chat:page.refreshMemory")}
+						</Button>
+					) : undefined
+				}
+			>
+				{promptMemoryOrigin(memory)}
+			</Notice>
+			{failure ? (
+				<Notice compact tone="error">
+					{failure}
+				</Notice>
+			) : null}
+		</>
 	);
 }
 
@@ -301,9 +313,9 @@ function FullContextView({ context }: { context: FullContext }): VNode {
 
 function FullContextPanel(): VNode {
 	const { t: chatT } = useTranslation("chat");
-	const { data, failed } = useContextCall<FullContext>("chat.full_context");
+	const { data, refusal } = useContextCall<FullContext>("chat.full_context");
 	let content: ComponentChildren;
-	if (failed) content = <Notice tone="error">{chatT("page.buildFailed")}</Notice>;
+	if (refusal) content = <Notice tone="error">{withReason(chatT("page.buildFailed"), refusal)}</Notice>;
 	else if (data) content = <FullContextView context={data} />;
 	else content = <Loading label={chatT("page.buildingContext")} />;
 	return (

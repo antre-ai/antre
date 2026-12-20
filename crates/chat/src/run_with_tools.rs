@@ -927,6 +927,7 @@ pub(crate) async fn run_with_tools(
                             "Model paused at iteration {iteration}. Asking it to continue..."
                         ),
                     },
+                    "autoContinue": { "iteration": iteration, "maxIterations": max_iterations },
                     "seq": seq,
                 }),
                 RunnerEvent::RetryingAfterError { error, delay_ms } => {

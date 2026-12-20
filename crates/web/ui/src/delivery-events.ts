@@ -4,6 +4,7 @@
 // reply that could not be delivered needs the user's attention.
 
 import { t } from "./i18n";
+import { reasonOf } from "./refusal";
 import type { DeliveryPayload } from "./types/ws-events";
 import { showToast } from "./ui";
 
@@ -18,7 +19,7 @@ export function handleDeliveryEvent(payload: DeliveryPayload): boolean {
 	showToast(
 		t("chat:delivery.failed", {
 			channel: channelName(payload.channelType),
-			error: payload.error || t("chat:delivery.unknownError"),
+			error: reasonOf(payload.error),
 		}),
 		"error",
 	);

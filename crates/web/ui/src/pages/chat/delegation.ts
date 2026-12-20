@@ -6,7 +6,7 @@
 
 import { signal } from "@preact/signals";
 import { onEvent } from "../../events";
-import { sendRpc } from "../../helpers";
+import { callRpc, sendRpc } from "../../helpers";
 
 export type DelegationStatus = "running" | "completed" | "failed" | "cancelled";
 
@@ -56,11 +56,6 @@ interface ListPayload {
 	tasks: DelegatedTask[];
 }
 
-interface DetailPayload {
-	task: DelegatedTask;
-	transcript: TranscriptEvent[];
-}
-
 export interface DelegatedTaskDetail {
 	task: DelegatedTask;
 	transcript: TranscriptEvent[];
@@ -104,17 +99,16 @@ export function watchDelegatedTasks(): () => void {
 	});
 }
 
-export async function fetchTaskDetail(id: string): Promise<DelegatedTaskDetail | null> {
-	const res = await sendRpc<DetailPayload>("delegation.get", { id });
-	return res.ok && res.payload ? res.payload : null;
+// These throw why the server refuses.
+
+export function fetchTaskDetail(id: string): Promise<DelegatedTaskDetail> {
+	return callRpc<DelegatedTaskDetail>("delegation.get", { id });
 }
 
-export async function cancelTask(id: string): Promise<boolean> {
-	const res = await sendRpc("delegation.cancel", { id });
-	return res.ok;
+export async function cancelTask(id: string): Promise<void> {
+	await callRpc("delegation.cancel", { id });
 }
 
-export async function rerunTask(id: string): Promise<boolean> {
-	const res = await sendRpc("delegation.rerun", { id });
-	return res.ok;
+export async function rerunTask(id: string): Promise<void> {
+	await callRpc("delegation.rerun", { id });
 }

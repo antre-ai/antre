@@ -12,7 +12,6 @@ export default {
 	vadTooltip: "開始免持對話",
 	vadStopTooltip: "結束免持對話",
 	voiceNoSpeech: "未偵測到語音",
-	voiceTranscriptionError: "無法轉錄錄音。請再試一次。",
 	voiceTranscriptionFailed: "無法轉錄錄音：{{error}}",
 	voiceUploadFailed: "無法上傳錄音：{{error}}",
 
@@ -106,7 +105,6 @@ export default {
 	},
 
 	// ── Warnings ─────────────────────────────────────────────
-	unknownError: "未知錯誤",
 
 	// ── Share dialog ─────────────────────────────────────────
 	share: {
@@ -155,6 +153,8 @@ export default {
 		copyArgs: "複製參數（JSON）",
 		disableMcp: "停用 MCP 工具",
 		enableMcp: "啟用 MCP 工具",
+		disableMcpFailed: "無法停用 MCP 工具",
+		enableMcpFailed: "無法啟用 MCP 工具",
 		debugContext: "上下文詳情",
 		fullContext: "完整上下文",
 	},
@@ -162,7 +162,6 @@ export default {
 	delivery: {
 		failed: "無法將回覆傳送到 {{channel}}：{{error}}。對方再次傳訊息時會重新傳送。",
 		unknownChannel: "該渠道",
-		unknownError: "未知錯誤",
 	},
 	// ── Chat polish: approvals, queue, rewind, tools, shortcuts ──
 	usage: {
@@ -755,6 +754,7 @@ export default {
 		stop: "停止目標",
 		dismiss: "關閉",
 		actionFailed: "無法更新目標",
+		checkFailed: "**目標未檢查**：Antre 無法檢查其進度（{{reason}}）。代理會在輪數限制內繼續。",
 		result: {
 			none: '沒有目標。使用 /goal [--check "<指令>"] <目標> [done when: <條件>] [--turns N] 設定目標。',
 			shown: "目標：{{objective}}",
@@ -818,6 +818,7 @@ export default {
 	},
 	placeholderShort: "訊息、/ 指令、@ 檔案",
 	commandPlaceholder: "執行 shell 指令…",
+	sendFailed: "無法傳送訊息",
 	working: "處理中",
 	thinking: "思考中",
 	awaitingApproval: "等待你的核准",
@@ -839,6 +840,7 @@ export default {
 		underMinute: "不到一分鐘",
 		unknownProvider: "供應商",
 		cancel: "停止等待",
+		cancelFailed: "無法停止等待",
 	},
 	welcome: {
 		greeting: "你好，{{name}}！",
@@ -910,8 +912,8 @@ export default {
 			sh: "開啟指令模式（輸入 /sh off 或按 Esc 離開）",
 			usage: "顯示工作階段費用和供應商方案的限制",
 		},
-		modeCleared: "**模式：** 無",
-		modeSet: "**模式：** {{name}}",
+		modeCleared: "**模式**：無",
+		modeSet: "**模式**：{{name}}",
 		commandModeOff: "指令模式已關閉。",
 		modeHelp: "選擇一個模式，或輸入 /mode N、/mode <id> 或 /mode none。",
 		loadingModes: "正在載入模式…",
@@ -938,7 +940,6 @@ export default {
 		compacting: "正在壓縮對話…",
 		compactFailed: "無法壓縮對話",
 		loadingContext: "正在載入上下文…",
-		renderError: "無法顯示上下文：{{error}}",
 		contextFailed: "無法載入上下文",
 		resetting: "正在清除對話…",
 		resetFailed: "無法清除對話",
@@ -1185,5 +1186,9 @@ export default {
 		rateLimited: "對供應商的請求過於頻繁",
 		tempIssue: "供應商暫時出現問題",
 		retryIn: "{{duration}} 後重試",
+		toolStuck: "**偵測到迴圈**：「{{tool}}」一直失敗。Antre 請代理換個做法。",
+		toolStillStuck: "**偵測到迴圈**：「{{tool}}」仍然失敗。Antre 讓代理不用工具直接回答。",
+		autoContinue: "**自動繼續**：模型在第 {{step}} 步停下了。Antre 請它繼續。",
+		autoContinueOf: "**自動繼續**：模型在第 {{step}} 步（共 {{max}} 步）停下了。Antre 請它繼續。",
 	},
 };

@@ -7,8 +7,9 @@
 
 import { signal } from "@preact/signals";
 import { onEvent } from "../../events";
-import { sendRpc } from "../../helpers";
+import { callRpc, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { withReason } from "../../refusal";
 import { idKey, serverText } from "../../server-text";
 import type { RpcError } from "../../types";
 
@@ -84,9 +85,9 @@ export function watchGoal(): () => void {
 	});
 }
 
-export async function changeGoal(action: "pause" | "resume" | "stop", sessionKey: string): Promise<boolean> {
-	const res = await sendRpc(`goal.${action}`, { sessionKey });
-	return res.ok;
+/** Throws why the server refuses. */
+export async function changeGoal(action: "pause" | "resume" | "stop", sessionKey: string): Promise<void> {
+	await callRpc(`goal.${action}`, { sessionKey });
 }
 
 /** The answer of `/goal` in the language of the page. */
@@ -105,14 +106,14 @@ function answerText({ outcome, goal, message }: GoalAnswer): string {
 }
 
 function refusalText(error: RpcError | undefined): string {
-	const sentence = error?.serverMessage ?? error?.message ?? "";
+	const sentence = withReason(t("chat:slash.goalFailed"), error);
 	const refusal = error?.details as GoalRefusal | undefined;
 	if (!refusal?.reason) return sentence;
 	const status = refusal.status && t(`chat:goal.status.${refusal.status}`);
 	return serverText(`chat:goal.refused.${idKey(refusal.reason)}`, sentence, { ...refusal, status });
 }
 
-/** Run `/goal <args>` and say what happened. An empty text means the server said nothing. */
+/** Run `/goal <args>` and say what happened. */
 export async function runGoalCommand(sessionKey: string, command: string): Promise<{ ok: boolean; text: string }> {
 	const res = await sendRpc<GoalAnswer>("goal.set", { sessionKey, command });
 	if (res.ok && res.payload) {

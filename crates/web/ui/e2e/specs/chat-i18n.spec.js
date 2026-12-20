@@ -191,6 +191,77 @@ test.describe("Chat strings follow the locale", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("what Antre says of the work of the agent is in French", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await setLocale(page, "fr");
+		const notices = [
+			[
+				{ title: "Loop detected", message: "Tool `exec` failed.", stuckTool: "exec", loopInterventionStage: 1 },
+				"Boucle détectée\u00a0: «\u00a0Exécuter\u00a0» échoue à chaque fois. Antre dit à l’agent d’essayer autre chose.",
+			],
+			[
+				{ title: "Loop detected", message: "Tool `exec` failed.", stuckTool: "exec", loopInterventionStage: 2 },
+				"Boucle détectée\u00a0: «\u00a0Exécuter\u00a0» échoue toujours. Antre fait répondre l’agent sans ses outils.",
+			],
+			[
+				{
+					title: "Auto-continue",
+					message: "Model paused at iteration 3/25.",
+					autoContinue: { iteration: 3, maxIterations: 25 },
+				},
+				"Reprise automatique\u00a0: le modèle s’est arrêté à l’étape 3 sur 25. Antre lui demande de continuer.",
+			],
+			[
+				{
+					title: "Auto-continue",
+					message: "Model paused at iteration 4.",
+					autoContinue: { iteration: 4, maxIterations: null },
+				},
+				"Reprise automatique\u00a0: le modèle s’est arrêté à l’étape 4. Antre lui demande de continuer.",
+			],
+			[
+				{
+					title: "Goal check unavailable",
+					message: "The goal check failed: no model.",
+					goalCheckFailed: true,
+					reason: "no model",
+				},
+				"Objectif non vérifié\u00a0: Antre n’a pas pu vérifier où il en est (no model). L’agent continue, dans la limite de ses tours.",
+			],
+		];
+		for (const [payload, said] of notices) {
+			await chatEvent(page, { state: "notice", ...payload });
+			await expect(page.locator("#messages .msg.system").last()).toHaveText(said);
+		}
+
+		const crash = { type: "run_crashed", title: "Reply failed", detail: "The reply stopped on an internal error." };
+		const keys = { title_key: "errors:chat.runCrashed.title", detail_key: "errors:chat.runCrashed.detail" };
+		await chatEvent(page, { state: "error", runId: "run-crash", error: { ...crash, ...keys } });
+		await expect(page.getByTestId("thread-error").last()).toContainText("La réponse s’est arrêtée");
+		await expect(page.getByTestId("thread-error").last()).toContainText("Renvoyez le message.");
+		const late = { type: "timeout", title: "Timed out", detail: "agent run timed out after 600s" };
+		const lateKeys = { title_key: "errors:chat.timeout.title", detail_key: "errors:chat.timeout.detail" };
+		await chatEvent(page, {
+			state: "error",
+			runId: "run-late",
+			error: { ...late, ...lateKeys, detail_params: { count: 600 } },
+		});
+		await expect(page.getByTestId("thread-error").last()).toContainText("La réponse a pris trop de temps");
+		await expect(page.getByTestId("thread-error").last()).toContainText("au bout de 600 secondes.");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a notice with its title in its text says it once", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await chatEvent(page, {
+			state: "notice",
+			title: "Goal reached",
+			message: "**Goal reached:** the suite is green.",
+		});
+		await expect(page.locator("#messages .msg.system").last()).toHaveText("Goal reached: the suite is green.");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("queue tray and edit dialog in French", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await setLocale(page, "fr");

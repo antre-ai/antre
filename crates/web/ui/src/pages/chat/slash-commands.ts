@@ -4,6 +4,7 @@ import { chatAddMsg, updateCommandInputUI } from "../../chat-ui";
 import { isTouch } from "../../components/ui/viewport";
 import { COMPACT_TIMEOUT_MS, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { fetchOrThrow, reasonOf, withReason } from "../../refusal";
 import { clearActiveSession, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
 import { modeText } from "../agents/built-in-text";
@@ -277,8 +278,8 @@ function findMode(modes: ModePayload[], args: string): ModePayload | null {
 
 function setMode({ id, name }: ModePayload): void {
 	sendRpc("modes.set_session", { session_key: S.activeSessionKey, mode_id: id }).then((res) => {
-		if (!res?.ok) {
-			chatAddMsg("error", res?.error?.message || t("chat:slash.setModeFailed"));
+		if (!res.ok) {
+			chatAddMsg("error", withReason(t("chat:slash.setModeFailed"), res.error));
 			return;
 		}
 		fetchSessions();
@@ -291,8 +292,8 @@ function handleModeCommand(cmdArgs: string): void {
 	const placeholder = chatAddMsg("busy", t("chat:slash.loadingModes"));
 	sendRpc("modes.list", {}).then((listRes) => {
 		removeNode(placeholder);
-		if (!listRes?.ok) {
-			chatAddMsg("error", listRes?.error?.message || t("chat:slash.modesFailed"));
+		if (!listRes.ok) {
+			chatAddMsg("error", withReason(t("chat:slash.modesFailed"), listRes.error));
 			return;
 		}
 		const modes = parseModesListPayload(listRes.payload).modes;
@@ -304,8 +305,8 @@ function handleModeCommand(cmdArgs: string): void {
 		const normalized = args.toLowerCase();
 		if (["none", "off", "clear", "default", "reset"].includes(normalized)) {
 			sendRpc("modes.set_session", { session_key: S.activeSessionKey, mode_id: null }).then((setRes) => {
-				if (!setRes?.ok) {
-					chatAddMsg("error", setRes?.error?.message || t("chat:slash.clearModeFailed"));
+				if (!setRes.ok) {
+					chatAddMsg("error", withReason(t("chat:slash.clearModeFailed"), setRes.error));
 					return;
 				}
 				fetchSessions();
@@ -329,8 +330,8 @@ function handleRollbackCommand(cmdArgs: string): void {
 		sendRpc<{ turns?: RollbackTurn[] }>("checkpoints.turns", { sessionKey: S.activeSessionKey, limit: 10 }).then(
 			(res) => {
 				removeNode(placeholder);
-				if (!res?.ok) {
-					chatAddMsg("error", res?.error?.message || t("chat:slash.checkpointsFailed"));
+				if (!res.ok) {
+					chatAddMsg("error", withReason(t("chat:slash.checkpointsFailed"), res.error));
 					return;
 				}
 				const turns = res.payload?.turns ?? [];
@@ -351,8 +352,8 @@ function handleRollbackCommand(cmdArgs: string): void {
 		turn,
 	}).then((res) => {
 		removeNode(placeholder);
-		if (!res?.ok) {
-			chatAddMsg("error", res?.error?.message || t("chat:slash.rollbackFailed"));
+		if (!res.ok) {
+			chatAddMsg("error", withReason(t("chat:slash.rollbackFailed"), res.error));
 			return;
 		}
 		const errors = res.payload?.errors || [];
@@ -363,8 +364,8 @@ function handleRollbackCommand(cmdArgs: string): void {
 }
 
 /** The answer of `/goal` and `/loop`, one line per fact. */
-function addCommandAnswer(result: { ok: boolean; text: string }, failure: string): void {
-	const answer = chatAddMsg(result.ok ? "system" : "error", result.text || failure);
+function addCommandAnswer({ ok, text }: { ok: boolean; text: string }): void {
+	const answer = chatAddMsg(ok ? "system" : "error", text || t("chat:slash.done"));
 	answer?.classList.add("whitespace-pre-line!");
 }
 
@@ -388,7 +389,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 		sendRpc("chat.compact", { args }, COMPACT_TIMEOUT_MS).then((res) => {
 			removeNode(placeholder);
 			if (res.ok) switchSession(S.activeSessionKey);
-			else chatAddMsg("error", res.error?.message || t("chat:slash.compactFailed"));
+			else chatAddMsg("error", withReason(t("chat:slash.compactFailed"), res.error));
 		});
 	},
 
@@ -399,11 +400,11 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 			if (res.ok && res.payload) {
 				try {
 					addContextCard(res.payload as ContextData);
-				} catch (err: unknown) {
-					const message = err instanceof Error ? err.message : t("chat:unknownError");
-					chatAddMsg("error", t("chat:slash.renderError", { error: message }));
+				} catch (fault) {
+					console.error("could not draw the context", fault);
+					chatAddMsg("error", t("chat:slash.contextFailed"));
 				}
-			} else chatAddMsg("error", res.error?.message || t("chat:slash.contextFailed"));
+			} else chatAddMsg("error", withReason(t("chat:slash.contextFailed"), res.error));
 		});
 	},
 
@@ -417,7 +418,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 		sendRpc("sessions.reset", { key: S.activeSessionKey }).then((res) => {
 			removeNode(placeholder);
 			if (res.ok) switchSession(S.activeSessionKey);
-			else chatAddMsg("error", res.error?.message || t("chat:slash.resetFailed"));
+			else chatAddMsg("error", withReason(t("chat:slash.resetFailed"), res.error));
 		});
 	},
 
@@ -435,13 +436,11 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 	insights: (args) => {
 		const days = Number(args.trim()) || 30;
 		const placeholder = chatAddMsg("busy", t("chat:slash.loadingInsights", { count: days }));
-		fetch(`/api/metrics/insights?days=${days}`)
-			.then((resp) => (resp.ok ? resp.json() : Promise.reject(new Error(`HTTP ${resp.status}`))))
-			.then((data: Insights) => {
-				removeNode(placeholder);
-				addInsightsCard(data);
-			})
-			.catch((err: Error) => chatAddMsg("error", t("chat:slash.insightsFailed", { error: err.message })));
+		fetchOrThrow(`/api/metrics/insights?days=${days}`)
+			.then((response) => response.json())
+			.finally(() => removeNode(placeholder))
+			.then((data: Insights) => addInsightsCard(data))
+			.catch((cause: unknown) => chatAddMsg("error", t("chat:slash.insightsFailed", { error: reasonOf(cause) })));
 	},
 
 	btw: (args) => {
@@ -461,7 +460,7 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 			if (res.ok && res.payload) {
 				const text = typeof res.payload === "string" ? res.payload : (res.payload as UnknownRecord).text;
 				chatAddMsg("system", String(text || t("chat:slash.done")));
-			} else chatAddMsg("error", res.error?.message || t("chat:slash.fastFailed"));
+			} else chatAddMsg("error", withReason(t("chat:slash.fastFailed"), res.error));
 		});
 	},
 
@@ -475,22 +474,18 @@ const slashHandlers: Record<SlashCommandName, SlashHandler> = {
 				fetchSessions();
 				if (key) switchSession(key);
 				else chatAddMsg("system", t("chat:slash.forked"));
-			} else chatAddMsg("error", res.error?.message || t("chat:slash.forkFailed"));
+			} else chatAddMsg("error", withReason(t("chat:slash.forkFailed"), res.error));
 		});
 	},
 
 	rollback: (args) => handleRollbackCommand(args),
 
 	goal: (args) => {
-		void runGoalCommand(S.activeSessionKey, args.trim()).then((result) =>
-			addCommandAnswer(result, t("chat:slash.goalFailed")),
-		);
+		void runGoalCommand(S.activeSessionKey, args.trim()).then(addCommandAnswer);
 	},
 
 	loop: (args) => {
-		void runLoopCommand(S.activeSessionKey, args.trim()).then((result) =>
-			addCommandAnswer(result, t("chat:slash.loopFailed")),
-		);
+		void runLoopCommand(S.activeSessionKey, args.trim()).then(addCommandAnswer);
 	},
 };
 

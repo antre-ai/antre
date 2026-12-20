@@ -4,7 +4,7 @@
 // `.claude/commands`, Antre's `commands/` and `~/.claude/commands`, listed by
 // `commands.list` and expanded server-side by `commands.expand`.
 
-import { sendRpc } from "../../helpers";
+import { callRpc, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 
 export type CustomCommandSource = "project" | "antre" | "claude" | "plugin";
@@ -58,20 +58,17 @@ export function refreshCustomCommands(sessionKey: string): Promise<void> {
 	return pending;
 }
 
-/** The prompt for `/name arguments`; throws with the server's message on error. */
+/** The prompt for `/name arguments`. Throws why the server refuses. */
 export async function expandCustomCommand(sessionKey: string, name: string, args: string): Promise<ExpandedCommand> {
-	const res = await sendRpc<{ prompt?: unknown; model?: unknown; allowedTools?: unknown }>("commands.expand", {
-		sessionKey,
-		name,
-		arguments: args,
-	});
-	if (!(res?.ok && typeof res.payload?.prompt === "string")) {
-		throw new Error(res?.error?.message || t("chat:slash.customFailed", { name }));
-	}
-	const tools = Array.isArray(res.payload.allowedTools) ? res.payload.allowedTools : [];
+	const { prompt, model, allowedTools } = await callRpc<{ prompt?: unknown; model?: unknown; allowedTools?: unknown }>(
+		"commands.expand",
+		{ sessionKey, name, arguments: args },
+	);
+	if (typeof prompt !== "string") throw new Error(t("common:errors.unknown"));
+	const tools = Array.isArray(allowedTools) ? allowedTools : [];
 	return {
-		prompt: res.payload.prompt,
-		model: typeof res.payload.model === "string" ? res.payload.model : null,
+		prompt,
+		model: typeof model === "string" ? model : null,
 		allowedTools: tools.filter((tool): tool is string => typeof tool === "string"),
 	};
 }

@@ -12,6 +12,7 @@ import {
 	uploadDocumentAttachment,
 } from "../../media-drop";
 import { setSessionModel } from "../../models";
+import { withReason } from "../../refusal";
 import {
 	addSessionSendError,
 	bumpSessionCount,
@@ -32,7 +33,14 @@ import { elementContexts, takeElementContexts } from "./canvas/store";
 import { clearActiveDraft } from "./composer-drafts";
 import { expandCustomCommand, findCustomCommand, refreshCustomCommands } from "./custom-commands";
 import { closeMentions } from "./FileMentions";
-import { applyQueueMode, holdSentMessage, isQueueWaitReason, type QueuedEntry, type QueueMode } from "./queue";
+import {
+	applyQueueMode,
+	holdSentMessage,
+	isQueueWaitReason,
+	type QueuedEntry,
+	type QueueMode,
+	queueModeFailure,
+} from "./queue";
 import { sessionAccount } from "./SessionAccount";
 import { slashHideMenu } from "./SlashMenu";
 import { setComposerStopButton } from "./send-button";
@@ -143,8 +151,9 @@ async function trySendCustomCommand(
 	let expanded: Awaited<ReturnType<typeof expandCustomCommand>>;
 	try {
 		expanded = await expandCustomCommand(sessionKey, slash.name, slash.args);
-	} catch (err) {
-		forActiveSession(sessionKey, () => chatAddMsg("error", err instanceof Error ? err.message : String(err)));
+	} catch (cause) {
+		const failed = t("chat:slash.customFailed", { name: slash.name });
+		forActiveSession(sessionKey, () => chatAddMsg("error", withReason(failed, cause)));
 		return true;
 	}
 	await dispatchChatMessage({
@@ -175,8 +184,8 @@ function voiceDisplay(voice: VoiceNoteSend | null): Partial<UserMessageFields> |
 async function attachedVoiceNote(sessionKey: string): Promise<VoiceNoteSend | null> {
 	try {
 		return await takeVoiceNoteForSend(sessionKey);
-	} catch (err) {
-		showToast(err instanceof Error ? err.message : String(err), "error");
+	} catch (cause) {
+		showToast(withReason(t("chat:voiceNote.attachFailed"), cause), "error");
 		return null;
 	}
 }
@@ -252,9 +261,7 @@ export function handleChatSendRpcResponse(
 	if (res.payload?.queued) {
 		const entry = markMessageQueued(row?.id ?? null, sessionKey, queued, res.payload.reason);
 		if (queueMode !== "wait") {
-			void applyQueueMode(entry, queueMode).then((ok) => {
-				if (!ok) showToast(t(queueMode === "now" ? "chat:queue.sendNowFailed" : "chat:queue.steerFailed"), "error");
-			});
+			applyQueueMode(entry, queueMode).catch((cause) => showToast(queueModeFailure(queueMode, cause), "error"));
 		}
 		return;
 	}
@@ -262,7 +269,7 @@ export function handleChatSendRpcResponse(
 		const id = localItemId("send-error");
 		handleChatSendFailure(sessionKey, {
 			id,
-			message: res.error.message || t("common:errors.requestFailed"),
+			message: withReason(t("chat:sendFailed"), res.error),
 			user: row ?? undefined,
 			sendAgain: () => sendAgain(id),
 		});
@@ -424,10 +431,8 @@ async function sendChatAsync(mode: QueueMode): Promise<void> {
 				forActiveSession(sessionKey, resetComposerAfterSend);
 			},
 		});
-	} catch (err) {
-		forActiveSession(sessionKey, () => {
-			chatAddMsg("error", err instanceof Error ? err.message : t("chat:media.uploadFailed"));
-		});
+	} catch (cause) {
+		forActiveSession(sessionKey, () => chatAddMsg("error", withReason(t("chat:media.uploadFailed"), cause)));
 	} finally {
 		sendInProgress = false;
 	}

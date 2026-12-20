@@ -132,6 +132,13 @@ export interface ChatPayload {
 	accountRemovedLabel?: string;
 	/** `notice`: the sandbox of the session was switched on or off. */
 	sandboxEnabled?: boolean;
+	/** `notice`: a tool whose calls keep failing, and how far Antre went to get the agent out of it, 1 or 2. */
+	stuckTool?: string;
+	loopInterventionStage?: number;
+	/** `notice`: the model stopped before the end and was asked to go on. */
+	autoContinue?: { iteration: number; maxIterations: number | null };
+	/** `notice`: the progress of the goal is unknown; `reason` says why. */
+	goalCheckFailed?: boolean;
 	/** `quota_wait`, `provider_failover`: the account that refused. */
 	account?: AccountRef | null;
 	inputTokens?: number;
@@ -168,7 +175,7 @@ export interface ChatPayload {
 	/** `steer_applied`: queued messages the running reply read. */
 	messages?: { seq: number; text: string }[];
 	retryAfterMs?: number;
-	/** `queued`: why the message waits; `provider_failover`: why the provider refused. */
+	/** `queued`: why the message waits; `provider_failover`: why the provider refused; a `notice`: why it failed. */
 	reason?: string;
 	partialMessage?: PartialMessage;
 	canContinue?: boolean;

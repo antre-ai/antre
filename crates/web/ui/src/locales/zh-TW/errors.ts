@@ -23,6 +23,15 @@ export default {
 		detail: "其服務可能暫時中斷。請稍後再試。",
 	},
 	chat: {
+		runCrashed: {
+			title: "回覆已中斷",
+			detail: "Antre 發生錯誤。請重新傳送訊息。",
+		},
+		timeout: {
+			title: "回覆花費太久",
+			detail_one: "Antre 在 {{count}} 秒後停止了它。",
+			detail_other: "Antre 在 {{count}} 秒後停止了它。",
+		},
 		waitCancelled: "已取消：回覆不會繼續。",
 		quotaWait: {
 			title: "等待配額",

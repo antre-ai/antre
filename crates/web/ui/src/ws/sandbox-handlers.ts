@@ -5,6 +5,7 @@ import { formatBytes, formatDuration } from "../format";
 import { t } from "../i18n";
 import { addThreadStatus, type ThreadStatus } from "../pages/chat/ThreadStatus";
 import { removeNode } from "../pages/chat/transcript/actions";
+import { reasonOf } from "../refusal";
 import { currentPrefix } from "../router";
 import * as S from "../state";
 import type { LocalLlmDownloadPayload, LocalLlmLifecyclePayload, SandboxPhasePayload } from "../types/ws-events";
@@ -44,7 +45,7 @@ export function handleSandboxPrepare(payload: SandboxPhasePayload): void {
 	}
 
 	if (payload.phase === "error") {
-		chatAddMsg("error", t("chat:sandbox.setupFailed", { error: payload.error || t("common:errors.unknown") }));
+		chatAddMsg("error", t("chat:sandbox.setupFailed", { error: reasonOf(payload.error) }));
 	}
 }
 
@@ -87,7 +88,7 @@ export function handleSandboxImageBuild(payload: SandboxPhasePayload): void {
 		chatAddMsg("system", t("chat:sandbox.imageReady"));
 	} else if (phase === "error") {
 		clearBuildStatus();
-		chatAddMsg("error", t("chat:sandbox.buildFailed", { error: payload.error || t("common:errors.unknown") }));
+		chatAddMsg("error", t("chat:sandbox.buildFailed", { error: reasonOf(payload.error) }));
 	}
 }
 
@@ -101,7 +102,7 @@ export function handleSandboxImageProvision(payload: SandboxPhasePayload): void 
 		chatAddMsg("system", t("chat:sandbox.provisioned"));
 	} else if (payload.phase === "error") {
 		removeNode(statusNotices.get("provision"));
-		chatAddMsg("error", t("chat:sandbox.provisionFailed", { error: payload.error || t("common:errors.unknown") }));
+		chatAddMsg("error", t("chat:sandbox.provisionFailed", { error: reasonOf(payload.error) }));
 	}
 }
 
@@ -120,7 +121,7 @@ export function handleSandboxHostProvision(payload: SandboxPhasePayload): void {
 		chatAddMsg("system", t("chat:sandbox.hostReady", { details: parts.join(", ") || t("chat:slash.done") }));
 	} else if (payload.phase === "error") {
 		removeNode(statusNotices.get("host"));
-		chatAddMsg("error", t("chat:sandbox.hostFailed", { error: payload.error || t("common:errors.unknown") }));
+		chatAddMsg("error", t("chat:sandbox.hostFailed", { error: reasonOf(payload.error) }));
 	}
 }
 
@@ -135,7 +136,7 @@ export function handleBrowserImagePull(payload: SandboxPhasePayload): void {
 		chatAddMsg("system", t("chat:sandbox.browserReady", { image }));
 	} else if (payload.phase === "error") {
 		removeNode(statusNotices.get("browser"));
-		chatAddMsg("error", t("chat:sandbox.browserFailed", { error: payload.error || t("common:errors.unknown") }));
+		chatAddMsg("error", t("chat:sandbox.browserFailed", { error: reasonOf(payload.error) }));
 	}
 }
 
@@ -154,7 +155,7 @@ export function handleLocalLlmDownload(payload: LocalLlmDownloadPayload): void {
 
 	if (payload.error) {
 		clearDownloadStatus();
-		chatAddMsg("error", t("chat:sandbox.downloadFailed", { model: modelName, error: payload.error }));
+		chatAddMsg("error", t("chat:sandbox.downloadFailed", { model: modelName, error: reasonOf(payload.error) }));
 		return;
 	}
 

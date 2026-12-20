@@ -9,6 +9,7 @@ import { MenuButton, type MenuItem, type MenuSpec, openContextMenu } from "../..
 import * as gon from "../../gon";
 import { sendRpc } from "../../helpers";
 import { t, useTranslation } from "../../i18n";
+import { withReason } from "../../refusal";
 import { activeSession, type Session } from "../../stores/session-store";
 import type { PermissionMode } from "../../types/session";
 import { showToast } from "../../ui";
@@ -23,8 +24,8 @@ export function effectiveMode(session: Pick<Session, "permissionMode" | "autoApp
 
 export async function setPermissionMode(sessionKey: string, mode: PermissionMode): Promise<boolean> {
 	const res = await sendRpc("sessions.patch", { key: sessionKey, permissionMode: mode });
-	if (!res?.ok) {
-		showToast(res?.error?.message || t("chat:permissions.failed"), "error");
+	if (!res.ok) {
+		showToast(withReason(t("chat:permissions.failed"), res.error), "error");
 		return false;
 	}
 	const session = activeSession.value;

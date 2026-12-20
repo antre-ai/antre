@@ -10,6 +10,7 @@ import { Notice } from "../../../../components/ui/Notice";
 import { Loading } from "../../../../components/ui/States";
 import { sendRpc } from "../../../../helpers";
 import { locale, useTranslation } from "../../../../i18n";
+import { reasonOf } from "../../../../refusal";
 import { activeSessionKey } from "../../../../stores/session-store";
 import { AppLinkDialog, type LinkPrompt } from "../../canvas/AppLinkDialog";
 import { stageFrame } from "../../canvas/api";
@@ -105,14 +106,14 @@ export function McpAppView({ item, uri, fill = false }: McpAppViewProps) {
 			const res = await sendRpc<UiResource>("mcp.apps.resource", { server: parts.server, uri });
 			if (cancelled) return;
 			if (!(res.ok && res.payload?.html)) {
-				setError(res.error?.message || t("common:errors.unknown"));
+				setError(reasonOf(res.error));
 				return;
 			}
 			try {
 				const link = await stageFrame("mcp-app", res.payload.html, declaredNetwork(res.payload));
 				if (!cancelled) setUrl(link.url);
 			} catch (stageError) {
-				if (!cancelled) setError(stageError instanceof Error ? stageError.message : String(stageError));
+				if (!cancelled) setError(reasonOf(stageError));
 			}
 		})();
 		return () => {

@@ -24,6 +24,15 @@ export default {
 		detail: "Son service est peut-être interrompu. Réessayez plus tard.",
 	},
 	chat: {
+		runCrashed: {
+			title: "La réponse s’est arrêtée",
+			detail: "Une erreur s’est produite dans Antre. Renvoyez le message.",
+		},
+		timeout: {
+			title: "La réponse a pris trop de temps",
+			detail_one: "Antre l’a arrêtée au bout de {{count}} seconde.",
+			detail_other: "Antre l’a arrêtée au bout de {{count}} secondes.",
+		},
 		waitCancelled: "Annulé : la réponse ne reprendra pas.",
 		quotaWait: {
 			title: "En attente du quota",

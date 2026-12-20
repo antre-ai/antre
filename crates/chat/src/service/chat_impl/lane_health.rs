@@ -197,7 +197,9 @@ impl LiveChatService {
                     "error": {
                         "type": "run_crashed",
                         "title": "Reply failed",
+                        "title_key": "errors:chat.runCrashed.title",
                         "detail": "The reply stopped on an internal error. Send the message again.",
+                        "detail_key": "errors:chat.runCrashed.detail",
                     },
                 }),
                 BroadcastOpts::default(),

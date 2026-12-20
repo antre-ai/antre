@@ -228,7 +228,8 @@ test.describe("Background commands", () => {
 		await expect(output).toHaveCount(0);
 
 		await answer({ ok: false, error: { code: "INTERNAL", message: "down" } });
-		await expect(dialog.getByRole("alert")).toHaveText("Could not read the output. Trying again…");
+		await expect(dialog.getByRole("alert")).toContainText("Could not read the output. Trying again…");
+		await expect(dialog.getByRole("alert").getByText("down", { exact: true })).toBeVisible();
 		await expect(output).toHaveCount(0);
 
 		await answer({ ok: true, payload: { task: ended, output: "Finished release\n", next: 17, skipped: 0 } });

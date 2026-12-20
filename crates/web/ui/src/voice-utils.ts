@@ -2,8 +2,8 @@
 //
 // Used by page-settings.js and onboarding-view.js.
 
-import { sendRpc } from "./helpers";
-import { t } from "./i18n";
+import { callRpc, sendRpc } from "./helpers";
+import { fetchAnswer } from "./refusal";
 import type { RpcResponse } from "./types/rpc";
 
 /**
@@ -120,7 +120,7 @@ export function testTtsWithPersona(text: string, personaId: string): Promise<unk
  * Returns raw fetch Response.
  */
 export function transcribeAudio(sessionKey: string, providerId: string, audioBlob: Blob): Promise<Response> {
-	return fetch(
+	return fetchAnswer(
 		`/api/sessions/${encodeURIComponent(sessionKey)}/upload?transcribe=true&provider=${encodeURIComponent(providerId)}`,
 		{
 			method: "POST",
@@ -181,15 +181,10 @@ interface SetActivePayload {
 	active: string | null;
 }
 
-/** The payload of a call, or its refusal as an error. */
-async function payloadOf<T>(call: Promise<RpcResponse>): Promise<T> {
-	const { ok, payload, error } = await call;
-	if (!ok) throw new Error(error?.serverMessage || error?.message || t("errors:generic.title"));
-	return payload as T;
-}
+// These throw why the server refuses.
 
 export function listVoicePersonas(): Promise<PersonaListPayload> {
-	return payloadOf(sendRpc("voice.personas.list", {}));
+	return callRpc("voice.personas.list", {});
 }
 
 export function createVoicePersona(params: {
@@ -201,7 +196,7 @@ export function createVoicePersona(params: {
 	prompt?: VoicePersonaPrompt;
 	providerBindings?: VoicePersonaProviderBinding[];
 }): Promise<VoicePersonaResponse> {
-	return payloadOf(sendRpc("voice.personas.create", params));
+	return callRpc("voice.personas.create", params);
 }
 
 export function updateVoicePersona(
@@ -215,15 +210,15 @@ export function updateVoicePersona(
 		providerBindings?: VoicePersonaProviderBinding[];
 	},
 ): Promise<VoicePersonaResponse> {
-	return payloadOf(sendRpc("voice.personas.update", { id, ...params }));
+	return callRpc("voice.personas.update", { id, ...params });
 }
 
 export function deleteVoicePersona(id: string): Promise<{ ok: boolean }> {
-	return payloadOf(sendRpc("voice.personas.delete", { id }));
+	return callRpc("voice.personas.delete", { id });
 }
 
 export function setActiveVoicePersona(id: string | null): Promise<SetActivePayload> {
-	return payloadOf(sendRpc("voice.personas.set_active", { id: id ?? "none" }));
+	return callRpc("voice.personas.set_active", { id: id ?? "none" });
 }
 
 /**

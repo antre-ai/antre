@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { Badge } from "../../components/ui/Badge";
 import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
+import { withReason } from "../../refusal";
 import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
@@ -33,9 +34,13 @@ export function LoopBanner() {
 	if (!entry) return null;
 	const stop = async () => {
 		setBusy(true);
-		const ok = await keepFocusAfter(() => stopLoop(sessionKey));
-		setBusy(false);
-		if (!ok) showToast(t("loop.stopFailed"), "error");
+		try {
+			await keepFocusAfter(() => stopLoop(sessionKey));
+		} catch (cause) {
+			showToast(withReason(t("loop.stopFailed"), cause), "error");
+		} finally {
+			setBusy(false);
+		}
 	};
 	return (
 		<RunBanner

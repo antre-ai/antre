@@ -5,6 +5,7 @@ export default {
 	placeholder: "Reply, or type / for commands and @ for files",
 	placeholderShort: "Message, / commands, @ files",
 	commandPlaceholder: "Run a shell command…",
+	sendFailed: "Could not send the message",
 	micTooltip: "Click to start recording",
 	working: "Working",
 	thinking: "Thinking",
@@ -28,6 +29,7 @@ export default {
 		underMinute: "under a minute",
 		unknownProvider: "Provider",
 		cancel: "Stop waiting",
+		cancelFailed: "Could not stop waiting",
 	},
 	welcome: {
 		greeting: "Hello, {{name}}!",
@@ -76,7 +78,6 @@ export default {
 	vadTooltip: "Start a hands-free conversation",
 	vadStopTooltip: "Stop the hands-free conversation",
 	voiceNoSpeech: "No speech heard",
-	voiceTranscriptionError: "Could not transcribe the recording. Try again.",
 	voiceTranscriptionFailed: "Could not transcribe the recording: {{error}}",
 	voiceUploadFailed: "Could not upload the recording: {{error}}",
 
@@ -172,7 +173,6 @@ export default {
 	},
 
 	// ── Warnings ─────────────────────────────────────────────
-	unknownError: "unknown error",
 
 	// ── Share dialog ─────────────────────────────────────────
 	share: {
@@ -223,6 +223,8 @@ export default {
 		copyArgs: "Copy arguments (JSON)",
 		disableMcp: "Disable MCP tools",
 		enableMcp: "Enable MCP tools",
+		disableMcpFailed: "Could not disable the MCP tools",
+		enableMcpFailed: "Could not enable the MCP tools",
 		debugContext: "Context details",
 		fullContext: "Full context",
 	},
@@ -230,7 +232,6 @@ export default {
 	delivery: {
 		failed: "Could not send a reply to {{channel}}: {{error}}. It will be sent again with the next message from there.",
 		unknownChannel: "the channel",
-		unknownError: "unknown error",
 	},
 	// ── Chat polish: approvals, queue, rewind, tools, shortcuts ──
 	usage: {
@@ -824,6 +825,8 @@ export default {
 		stop: "Stop the goal",
 		dismiss: "Dismiss",
 		actionFailed: "Could not update the goal",
+		checkFailed:
+			"**Goal not checked:** Antre could not check its progress ({{reason}}). The agent goes on within its number of turns.",
 		result: {
 			none: 'No goal. Set one with /goal [--check "<command>"] <objective> [done when: <criteria>] [--turns N].',
 			shown: "Goal: {{objective}}",
@@ -944,7 +947,6 @@ export default {
 		compacting: "Compacting the conversation…",
 		compactFailed: "Could not compact the conversation",
 		loadingContext: "Loading the context…",
-		renderError: "Could not show the context: {{error}}",
 		contextFailed: "Could not load the context",
 		resetting: "Clearing the conversation…",
 		resetFailed: "Could not clear the conversation",
@@ -1193,5 +1195,9 @@ export default {
 		rateLimited: "Too many requests for the provider",
 		tempIssue: "Temporary problem at the provider",
 		retryIn: "retrying in {{duration}}",
+		toolStuck: "**Loop detected:** “{{tool}}” keeps failing. Antre tells the agent to try something else.",
+		toolStillStuck: "**Loop detected:** “{{tool}}” still fails. Antre makes the agent answer without its tools.",
+		autoContinue: "**Automatic restart:** the model paused at step {{step}}. Antre asks it to go on.",
+		autoContinueOf: "**Automatic restart:** the model paused at step {{step}} of {{max}}. Antre asks it to go on.",
 	},
 };

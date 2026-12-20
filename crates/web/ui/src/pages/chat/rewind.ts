@@ -7,7 +7,7 @@
 // of given runs, for a code-only rewind).
 
 import { effect, signal } from "@preact/signals";
-import { sendRpc } from "../../helpers";
+import { callRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { clearHistoryPaginationState, clearSessionHistoryCache, fetchSessions, switchSession } from "../../sessions";
 import * as S from "../../state";
@@ -32,10 +32,11 @@ export const editTarget = signal<{ sessionKey: string; point: RewindPoint; point
 /** Set when the dialog should list every turn (Esc Esc) instead of one. */
 export const editPickerOpen = signal<{ sessionKey: string; points: RewindPoint[] } | null>(null);
 
+// What follows throws only why it could not be done: the caller knows what was asked.
+
 export async function fetchRewindPoints(sessionKey: string): Promise<RewindPoint[]> {
-	const res = await sendRpc<{ points?: RewindPoint[] }>("sessions.rewind_points", { key: sessionKey });
-	if (!res?.ok) throw new Error(res?.error?.message || t("chat:edit.loadFailed"));
-	return res.payload?.points || [];
+	const answer = await callRpc<{ points?: RewindPoint[] }>("sessions.rewind_points", { key: sessionKey });
+	return answer.points || [];
 }
 
 /**
@@ -76,22 +77,20 @@ interface FilesOutcome {
 }
 
 async function truncateTo(sessionKey: string, keep: number, restoreFiles = false): Promise<FilesOutcome | null> {
-	const res = await sendRpc<{ files?: FilesOutcome | null }>("sessions.truncate", {
+	const answer = await callRpc<{ files?: FilesOutcome | null }>("sessions.truncate", {
 		key: sessionKey,
 		keep,
 		files: restoreFiles ? "restore" : "keep",
 	});
-	if (!res?.ok) throw new Error(res?.error?.message || t("chat:edit.failed"));
 	clearSessionHistoryCache(sessionKey);
 	clearHistoryPaginationState(sessionKey);
-	return res.payload?.files || null;
+	return answer.files || null;
 }
 
 async function restoreFilesFor(sessionKey: string, runIds: string[]): Promise<FilesOutcome> {
 	if (runIds.length === 0) return { restored: 0, errors: [] };
-	const res = await sendRpc<{ restored?: number; errors?: string[] }>("checkpoints.restore", { sessionKey, runIds });
-	if (!res?.ok) throw new Error(res?.error?.message || t("chat:edit.restoreFailed"));
-	return { restored: res.payload?.restored || 0, errors: res.payload?.errors || [] };
+	const answer = await callRpc<Partial<FilesOutcome>>("checkpoints.restore", { sessionKey, runIds });
+	return { restored: answer.restored || 0, errors: answer.errors || [] };
 }
 
 /** Wait until `sessionKey` is on screen and its history has loaded. */

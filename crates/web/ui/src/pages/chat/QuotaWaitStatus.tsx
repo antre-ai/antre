@@ -5,10 +5,12 @@
 
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { chatAddErrorMsg } from "../../chat-ui";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { sendRpc } from "../../helpers";
 import { useTranslation } from "../../i18n";
+import { withReason } from "../../refusal";
 import { sessionStore } from "../../stores/session-store";
 import { quotaWaitStatusText } from "./quota-wait";
 
@@ -37,6 +39,7 @@ export function QuotaWaitStatus(): VNode | null {
 		sendRpc<{ cancelled?: boolean }>("chat.cancel_quota_wait", { sessionKey: parked.key }).then((res) => {
 			if (!res?.ok) {
 				setCancelling(false);
+				chatAddErrorMsg(withReason(t("quotaWait.cancelFailed"), res?.error));
 				return;
 			}
 			// Nothing was waiting any more (the run resumed meanwhile): drop the stale state.

@@ -1,0 +1,268 @@
+const { expect, test } = require("../base-test");
+const { navigateAndWait, waitForChatSessionReady, waitForWsConnected, watchPageErrors } = require("../helpers");
+const { mockRpcs } = require("../mock-rpc");
+
+const WHY = "the disk is full";
+const REFUSED = { __error: { code: "INTERNAL", message: WHY } };
+
+const HISTORY = [
+	{ role: "user", content: "first question", historyIndex: 0, run_id: "r1" },
+	{ role: "assistant", content: "first answer", historyIndex: 1, run_id: "r1", model: "m", provider: "p" },
+	{ role: "user", content: "second question", historyIndex: 2, run_id: "r2" },
+	{ role: "assistant", content: "second answer", historyIndex: 3, run_id: "r2", model: "m", provider: "p" },
+];
+const POINTS = HISTORY.filter((message) => message.role === "user").map((message) => ({
+	index: message.historyIndex,
+	text: message.content,
+	hasAttachments: false,
+	runIds: [message.run_id],
+	filesChanged: false,
+}));
+
+const GOAL = {
+	sessionKey: "main",
+	objective: "Make the suite green",
+	criteria: null,
+	checkCommand: null,
+	status: "active",
+	maxTurns: 3,
+	turnsUsed: 1,
+	createdAtMs: 1_780_000_000_000,
+	updatedAtMs: 1_780_000_000_000,
+	lastReason: null,
+};
+const LOOP = {
+	sessionKey: "main",
+	prompt: "check the deploy",
+	intervalSecs: 600,
+	nextAt: null,
+	iterations: 2,
+	createdAt: 1_780_000_000_000,
+	expiresAt: 1_990_000_000_000,
+	reason: null,
+};
+const COMMAND = {
+	id: "sh-1",
+	sessionKey: "main",
+	command: "cargo build",
+	status: "running",
+	exitCode: null,
+	error: null,
+	startedAt: 1_780_000_000_000,
+	finishedAt: null,
+	outputBytes: 0,
+};
+const TASK = {
+	task_id: "task-1",
+	session_key: "main",
+	status: "running",
+	task: "Summarize the logs",
+	model: "mock::model",
+	preset: null,
+	started_at: "2026-11-29T10:00:00Z",
+	finished_at: null,
+	elapsed_secs: 3,
+	iterations: 1,
+	tool_calls_made: 0,
+	error: null,
+	attempts: 1,
+	resumable: false,
+	delivered: false,
+};
+
+/** Presses a button as the keyboard does: the focus is on it, and shows. */
+async function pressByKeyboard(page, button) {
+	await button.focus();
+	await page.keyboard.press("Shift+Tab");
+	await page.keyboard.press("Tab");
+	await expect(button).toBeFocused();
+	await page.keyboard.press("Enter");
+}
+
+/** A session whose saved messages are HISTORY, or none, and a server that refuses the RPCs of `refused`. */
+async function openChat(page, { history = [], refused = [], answers = {} } = {}) {
+	const errors = watchPageErrors(page);
+	const session = { key: "main", label: "main", messageCount: history.length };
+	const rpc = await mockRpcs(page, {
+		"sessions.switch": { entry: session, history, historyOmitted: false, replying: false },
+		"sessions.versions": { key: "main", groups: [], filesChanged: false },
+		"sessions.rewind_points": { points: POINTS },
+		...Object.fromEntries(refused.map((method) => [method, REFUSED])),
+		...answers,
+	});
+	await navigateAndWait(page, "/chats/main");
+	await waitForWsConnected(page);
+	await waitForChatSessionReady(page);
+	await expect(page.locator("#messages .msg.user")).toHaveCount(history.length / 2);
+	return { errors, rpc };
+}
+
+async function send(page, text) {
+	await page.locator("#chatInput").fill(text);
+	await page.locator("#chatInput").press("Enter");
+}
+
+const toast = (page, text) => page.getByTestId("toast").getByText(text, { exact: true });
+
+test.describe("What the server refuses in a session", () => {
+	test("a command says what failed, then why", async ({ page }) => {
+		const refused = {
+			"/mode": ["modes.list", "Could not load the modes"],
+			"/rollback": ["checkpoints.turns", "Could not load the checkpoints"],
+			"/rollback 2": ["checkpoints.restore", "Could not restore the files"],
+			"/compact": ["chat.compact", "Could not compact the conversation"],
+			"/context": ["chat.context", "Could not load the context"],
+			"/reset": ["sessions.reset", "Could not clear the conversation"],
+			"/fork": ["sessions.fork", "Could not fork the session"],
+			"/fast on": ["chat.send_sync", "The command /fast failed"],
+			"/goal ship it": ["goal.set", "The command /goal failed"],
+			"/loop 5m look": ["loop.command", "The command /loop failed"],
+			"/usage": ["usage.cost", "Could not load usage"],
+		};
+		const { errors } = await openChat(page, { refused: Object.values(refused).map(([method]) => method) });
+		for (const [command, [, failed]] of Object.entries(refused)) {
+			await send(page, command);
+			await expect(page.getByText(`${failed}: ${WHY}`, { exact: true }), command).toBeVisible();
+		}
+		await expect(page.locator('#messages [aria-busy="true"]')).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
+	test("/insights that fails says why, and no longer says that it loads", async ({ page }) => {
+		await page.route("**/api/metrics/insights**", (route) =>
+			route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: WHY }) }),
+		);
+		const { errors } = await openChat(page);
+		await send(page, "/insights 7");
+		await expect(page.getByText(`Could not load the statistics: ${WHY}`, { exact: true })).toBeVisible();
+		await expect(page.getByText("Loading the statistics of the last 7 days…", { exact: true })).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
+	test("a message that is refused says that it was not sent, then why", async ({ page }) => {
+		const { errors } = await openChat(page, { refused: ["chat.send"] });
+		await send(page, "hello");
+		await expect(page.getByTestId("thread-error")).toContainText(`Could not send the message: ${WHY}`);
+		expect(errors).toEqual([]);
+	});
+
+	test("the actions of a message say what failed, then why", async ({ page }) => {
+		const { errors } = await openChat(page, {
+			history: HISTORY,
+			refused: ["sessions.fork", "sessions.truncate", "sessions.voice.generate"],
+		});
+		const question = page.locator("#messages .msg-user-group").filter({ hasText: "second question" });
+		const reply = page.locator("#messages .msg.assistant").filter({ hasText: "second answer" });
+
+		await question.getByRole("button", { name: "Fork from here", exact: true }).click();
+		await expect(toast(page, `Could not fork the session: ${WHY}`)).toBeVisible();
+
+		await question.getByRole("button", { name: "Edit the message", exact: true }).click();
+		await expect(toast(page, `Could not go back to this message: ${WHY}`)).toBeVisible();
+
+		await reply.getByRole("button", { name: "Retry", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Regenerate", exact: true }).click();
+		await expect(toast(page, `Could not regenerate the reply: ${WHY}`)).toBeVisible();
+
+		const voice = reply.getByRole("button", { name: "Read aloud", exact: true });
+		await voice.click();
+		await expect(toast(page, `Could not read this message aloud: ${WHY}`)).toBeVisible();
+		await expect(voice).toBeEnabled();
+		expect(errors).toEqual([]);
+	});
+
+	test("the earlier messages that cannot be listed say why", async ({ page }) => {
+		const { errors } = await openChat(page, { history: HISTORY, refused: ["sessions.rewind_points"] });
+		// Both presses in one task: the second comes in time on a loaded machine too.
+		await page.locator("#chatInput").evaluate((input) => {
+			for (let press = 0; press < 2; press++) {
+				input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+			}
+		});
+		await expect(toast(page, `Could not load the messages of the session: ${WHY}`)).toBeVisible();
+		expect(errors).toEqual([]);
+	});
+
+	test("the MCP tools that cannot be switched say it", async ({ page }) => {
+		const { errors } = await openChat(page, { refused: ["sessions.patch"] });
+		await page.getByRole("button", { name: /^Session actions/ }).click();
+		await page.getByRole("menuitem", { name: "Disable MCP tools", exact: true }).click();
+		await expect(toast(page, `Could not disable the MCP tools: ${WHY}`)).toBeVisible();
+		expect(errors).toEqual([]);
+	});
+
+	const ANSWERS = {
+		"goal.get": { goal: GOAL },
+		"loop.get": { loop: LOOP },
+		"shell_tasks.list": { tasks: [COMMAND] },
+		"delegation.list": { tasks: [TASK] },
+	};
+
+	test("a button whose action is refused says why and keeps the keyboard", async ({ page }) => {
+		const refused = ["goal.stop", "goal.pause", "loop.stop", "shell_tasks.stop", "delegation.cancel"];
+		const { errors } = await openChat(page, { refused, answers: ANSWERS });
+		const goal = page.getByTestId("goal-banner");
+		const loop = page.getByTestId("loop-banner");
+		await page.getByRole("button", { name: "1 background command running", exact: true }).click();
+		await page.getByRole("button", { name: "1 background task running", exact: true }).click();
+		const buttons = [
+			[goal.getByRole("button", { name: "Pause the goal", exact: true }), "Could not update the goal"],
+			[goal.getByRole("button", { name: "Stop the goal", exact: true }), "Could not update the goal"],
+			[loop.getByRole("button", { name: "Stop the loop", exact: true }), "Could not stop the loop"],
+			[
+				page.locator('[data-task-id="sh-1"]').getByRole("button", { name: "Stop", exact: true }),
+				"Could not stop the command",
+			],
+			[
+				page.locator('[data-task-id="task-1"]').getByRole("button", { name: "Stop", exact: true }),
+				"Could not stop the task",
+			],
+		];
+		for (const [button, failed] of buttons) {
+			await pressByKeyboard(page, button);
+			await expect(toast(page, `${failed}: ${WHY}`).first()).toBeVisible();
+			await expect(button).toBeEnabled();
+			await expect(button).toBeFocused();
+		}
+		expect(errors).toEqual([]);
+	});
+
+	test("a goal or a loop that is stopped gives the keyboard to the message box", async ({ page }) => {
+		const { errors, rpc } = await openChat(page, {
+			answers: { ...ANSWERS, "goal.stop": () => stopped("goal"), "loop.stop": () => stopped("loop") },
+		});
+		const stopped = (what) => {
+			rpc.emit(`${what}.updated`, { sessionKey: "main", [what]: null });
+			return { [what]: null };
+		};
+		for (const what of ["goal", "loop"]) {
+			const banner = page.getByTestId(`${what}-banner`);
+			await pressByKeyboard(page, banner.getByRole("button", { name: `Stop the ${what}`, exact: true }));
+			await expect(banner).toHaveCount(0);
+			await expect(page.locator("#chatInput")).toBeFocused();
+		}
+		expect(errors).toEqual([]);
+	});
+
+	test("a message that cannot leave the queue, or enter the reply, says why", async ({ page }) => {
+		const { errors } = await openChat(page, {
+			refused: ["chat.cancel_queued", "chat.steer", "chat.inject_queued"],
+			answers: { "chat.send": { queued: true } },
+		});
+		await send(page, "wait for me");
+		const row = page.locator("#queuedMessages [data-queued-seq]");
+		for (const [name, failed] of [
+			["Send now", "Could not give this message to the running reply"],
+			["Stop and send", "Could not stop the reply to send this message"],
+			["Edit", "Could not edit the queued message"],
+			["Remove from the queue", "Could not remove the queued message"],
+		]) {
+			const button = row.getByRole("button", { name, exact: true });
+			await pressByKeyboard(page, button);
+			await expect(toast(page, `${failed}: ${WHY}`)).toBeVisible();
+			await expect(button).toBeFocused();
+		}
+		await expect(row).toContainText("wait for me");
+		expect(errors).toEqual([]);
+	});
+});

@@ -13,6 +13,7 @@ import { Disclosure } from "../../../../components/ui/Disclosure";
 import { MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
 import { sendRpc } from "../../../../helpers";
 import { useTranslation } from "../../../../i18n";
+import { withReason } from "../../../../refusal";
 import { switchSession } from "../../../../sessions";
 import { sessionStore } from "../../../../stores/session-store";
 import { showToast } from "../../../../ui";
@@ -221,7 +222,7 @@ export function ProposalCard({ item, sessionKey }: ProposalCardProps): VNode {
 		});
 		setStarting(false);
 		if (!(res.ok && res.payload)) {
-			showToast(res.error?.message || t("proposal.failed"), "error");
+			showToast(withReason(t("proposal.failed"), res.error), "error");
 			return;
 		}
 		startedProposals.value = {

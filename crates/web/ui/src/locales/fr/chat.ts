@@ -5,6 +5,7 @@ export default {
 	placeholder: "Répondez, ou tapez / pour les commandes et @ pour les fichiers",
 	placeholderShort: "Message, / commandes, @ fichiers",
 	commandPlaceholder: "Exécuter une commande shell…",
+	sendFailed: "Impossible d’envoyer le message",
 	micTooltip: "Cliquez pour enregistrer",
 	working: "En cours",
 	thinking: "Réflexion",
@@ -29,6 +30,7 @@ export default {
 		underMinute: "moins d’une minute",
 		unknownProvider: "du fournisseur",
 		cancel: "Ne plus attendre",
+		cancelFailed: "Impossible d’arrêter l’attente",
 	},
 	welcome: {
 		greeting: "Bonjour, {{name}} !",
@@ -77,7 +79,6 @@ export default {
 	vadTooltip: "Démarrer une conversation mains libres",
 	vadStopTooltip: "Arrêter la conversation mains libres",
 	voiceNoSpeech: "Aucune parole entendue",
-	voiceTranscriptionError: "Impossible de transcrire l’enregistrement. Réessayez.",
 	voiceTranscriptionFailed: "Impossible de transcrire l’enregistrement : {{error}}",
 	voiceUploadFailed: "Impossible d’envoyer l’enregistrement : {{error}}",
 
@@ -173,7 +174,6 @@ export default {
 	},
 
 	// ── Warnings ─────────────────────────────────────────────
-	unknownError: "erreur inconnue",
 
 	// ── Share dialog ─────────────────────────────────────────
 	share: {
@@ -224,6 +224,8 @@ export default {
 		copyArgs: "Copier les arguments (JSON)",
 		disableMcp: "Désactiver les outils MCP",
 		enableMcp: "Activer les outils MCP",
+		disableMcpFailed: "Impossible de désactiver les outils MCP",
+		enableMcpFailed: "Impossible d’activer les outils MCP",
 		debugContext: "Détail du contexte",
 		fullContext: "Contexte complet",
 	},
@@ -232,7 +234,6 @@ export default {
 		failed:
 			"Impossible d’envoyer une réponse sur {{channel}} : {{error}}. Elle sera renvoyée au prochain message reçu.",
 		unknownChannel: "le canal",
-		unknownError: "erreur inconnue",
 	},
 	// ── Chat polish: approvals, queue, rewind, tools, shortcuts ──
 	usage: {
@@ -827,6 +828,8 @@ export default {
 		stop: "Arrêter l’objectif",
 		dismiss: "Masquer",
 		actionFailed: "Impossible de modifier l’objectif",
+		checkFailed:
+			"**Objectif non vérifié :** Antre n’a pas pu vérifier où il en est ({{reason}}). L’agent continue, dans la limite de ses tours.",
 		result: {
 			none: 'Aucun objectif. Définissez-en un avec /goal [--check "<commande>"] <objectif> [done when: <critères>] [--turns N].',
 			shown: "Objectif : {{objective}}",
@@ -948,7 +951,6 @@ export default {
 		compacting: "Compactage de la conversation…",
 		compactFailed: "Impossible de compacter la conversation",
 		loadingContext: "Chargement du contexte…",
-		renderError: "Impossible d’afficher le contexte : {{error}}",
 		contextFailed: "Impossible de charger le contexte",
 		resetting: "Effacement de la conversation…",
 		resetFailed: "Impossible d’effacer la conversation",
@@ -1201,5 +1203,11 @@ export default {
 		rateLimited: "Trop de requêtes pour le fournisseur",
 		tempIssue: "Problème temporaire chez le fournisseur",
 		retryIn: "nouvel essai dans {{duration}}",
+		toolStuck: "**Boucle détectée :** « {{tool}} » échoue à chaque fois. Antre dit à l’agent d’essayer autre chose.",
+		toolStillStuck: "**Boucle détectée :** « {{tool}} » échoue toujours. Antre fait répondre l’agent sans ses outils.",
+		autoContinue:
+			"**Reprise automatique :** le modèle s’est arrêté à l’étape {{step}}. Antre lui demande de continuer.",
+		autoContinueOf:
+			"**Reprise automatique :** le modèle s’est arrêté à l’étape {{step}} sur {{max}}. Antre lui demande de continuer.",
 	},
 };

@@ -14,7 +14,9 @@ import { Disclosure } from "../../../components/ui/Disclosure";
 import { Notice } from "../../../components/ui/Notice";
 import { formatDuration } from "../../../format";
 import { useTranslation } from "../../../i18n";
+import { withReason } from "../../../refusal";
 import { showToast } from "../../../ui";
+import { keepFocusAfter } from "../keep-focus-after";
 import { statusLabel } from "../ShellTaskTray";
 import {
 	type BackgroundTaskNotice,
@@ -44,9 +46,11 @@ function TaskActions({ taskId, live }: TaskActionsProps) {
 	if (!live) return null;
 	const stop = async () => {
 		setBusy(true);
-		const ok = await stopShellTask(taskId);
-		setBusy(false);
-		if (!ok) showToast(t("shellTasks.stopFailed"), "error");
+		try {
+			await keepFocusAfter(() => stopShellTask(taskId).finally(() => setBusy(false)));
+		} catch (cause) {
+			showToast(withReason(t("shellTasks.stopFailed"), cause), "error");
+		}
 	};
 	return (
 		<Actions>
@@ -116,9 +120,11 @@ export function SendToBackgroundButton({ toolCallId }: { toolCallId: string }) {
 	const [busy, setBusy] = useState(false);
 	const send = async () => {
 		setBusy(true);
-		const ok = await sendToBackground(toolCallId);
-		setBusy(false);
-		if (!ok) showToast(t("shellTasks.sendToBackgroundFailed"), "error");
+		try {
+			await keepFocusAfter(() => sendToBackground(toolCallId).finally(() => setBusy(false)));
+		} catch (cause) {
+			showToast(withReason(t("shellTasks.sendToBackgroundFailed"), cause), "error");
+		}
 	};
 	return (
 		<Actions>

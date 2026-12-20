@@ -12,12 +12,15 @@ import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
 import { useTranslation } from "../../i18n";
+import { reasonOf, withReason } from "../../refusal";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import { FinishedFold } from "./FinishedFold";
+import { keepFocusAfter } from "./keep-focus-after";
 import {
 	fetchShellOutput,
 	refreshShellTasks,
+	type ShellOutput,
 	type ShellTask,
 	shellStatusTone,
 	shellTasks,
@@ -60,7 +63,7 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 	);
 	/** Null until the server has answered once: only then can it be empty. */
 	const [text, setText] = useState<string | null>(null);
-	const [failed, setFailed] = useState(false);
+	const [failure, setFailure] = useState<string | null>(null);
 	const [skipped, setSkipped] = useState(0);
 	const next = useRef(0);
 	const outputRef = useRef<HTMLDivElement>(null);
@@ -68,10 +71,15 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 		let alive = true;
 		let timer = 0;
 		const load = async () => {
-			const slice = await fetchShellOutput(taskId, next.current);
+			let slice: ShellOutput;
+			try {
+				slice = await fetchShellOutput(taskId, next.current);
+			} catch (cause) {
+				if (alive) setFailure(reasonOf(cause));
+				return;
+			}
 			if (!alive) return;
-			setFailed(slice === null);
-			if (!slice) return;
+			setFailure(null);
 			if (slice.skipped && next.current === 0) setSkipped(slice.skipped);
 			next.current = slice.next;
 			setTask(slice.task);
@@ -113,13 +121,13 @@ function OutputDialog({ taskId, onClose }: OutputDialogProps) {
 				/>
 			) : null}
 			{skipped > 0 ? <div className="text-xs text-ink-muted">{t("shellTasks.skipped")}</div> : null}
-			{failed ? (
-				<Notice compact tone="error">
-					{t("shellTasks.outputFailed")}
+			{failure ? (
+				<Notice compact tone="error" title={t("shellTasks.outputFailed")}>
+					{failure}
 				</Notice>
 			) : null}
 			{text === null ? (
-				failed ? null : (
+				failure ? null : (
 					<Loading label={t("shellTasks.loading")} />
 				)
 			) : (
@@ -145,9 +153,11 @@ function TaskRow({ task, onOpen }: { task: ShellTask; onOpen: (id: string) => vo
 	const [busy, setBusy] = useState(false);
 	const stop = async () => {
 		setBusy(true);
-		const ok = await stopShellTask(task.id);
-		setBusy(false);
-		if (!ok) showToast(t("shellTasks.stopFailed"), "error");
+		try {
+			await keepFocusAfter(() => stopShellTask(task.id).finally(() => setBusy(false)));
+		} catch (cause) {
+			showToast(withReason(t("shellTasks.stopFailed"), cause), "error");
+		}
 	};
 	return (
 		<ListRow

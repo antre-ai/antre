@@ -501,6 +501,11 @@ export function toolView(item: ToolItem): ToolView {
 	return renderer(item);
 }
 
+/** What a tool does, in the words of its card. */
+export function toolVerb(name: string): string {
+	return toolView({ kind: "tool", id: "", toolCallId: "", name, args: {}, status: "ok" }).verb;
+}
+
 /** What a call did, for the past-tense summary line of a group of calls. */
 export type ToolActivity = "command" | "read" | "edit" | "search" | "fetch" | "message" | "mcp" | "tool";
 

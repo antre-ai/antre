@@ -21,8 +21,12 @@ pub fn parse_chat_error(raw: &str, provider_name: Option<&str>) -> Value {
 }
 
 fn try_parse_known_error(raw: &str) -> Value {
-    if raw.starts_with("agent run timed out after ") {
-        return build_error("timeout", "", "Timed out", raw, None, None, None);
+    if let Some(after) = raw.strip_prefix("agent run timed out after ") {
+        let params = after
+            .strip_suffix('s')
+            .and_then(|seconds| seconds.parse::<u64>().ok())
+            .map(|seconds| serde_json::json!({ "count": seconds }));
+        return build_error("timeout", "", "Timed out", raw, None, None, params);
     }
 
     // Max iterations reached — before JSON parsing since the message is plain text.
@@ -465,6 +469,10 @@ fn translation_keys_for(error_type: &str) -> (Option<&'static str>, Option<&'sta
             Some("errors:chat.maxIterationsReached.title"),
             Some("errors:chat.maxIterationsReached.detail"),
         ),
+        "timeout" => (
+            Some("errors:chat.timeout.title"),
+            Some("errors:chat.timeout.detail"),
+        ),
         "api_error" | "unknown" => (Some("errors:generic.title"), None),
         _ => (None, None),
     }
@@ -686,7 +694,9 @@ mod tests {
         assert_eq!(result["title"], "Timed out");
         assert_eq!(result["detail"], raw);
         assert_eq!(result["provider"], "anthropic");
-        assert!(result.get("title_key").is_none());
+        assert_eq!(result["title_key"], "errors:chat.timeout.title");
+        assert_eq!(result["detail_key"], "errors:chat.timeout.detail");
+        assert_eq!(result["detail_params"]["count"], 600u64);
     }
 
     #[test]

@@ -106,7 +106,8 @@ test.describe("Background tasks", () => {
 		await page.locator('[data-task-id="e2e-task-1"]').getByRole("button", { name: "Étapes", exact: true }).click();
 
 		const dialog = page.getByRole("dialog", { name: "Étapes", exact: true });
-		await expect(dialog.getByRole("alert")).toHaveText("Impossible de charger les étapes. Nouvel essai en cours…");
+		await expect(dialog.getByRole("alert")).toContainText("Impossible de charger les étapes. Nouvel essai en cours…");
+		await expect(dialog.getByRole("alert").getByText("down", { exact: true })).toBeVisible();
 		// A server in trouble is asked again after a pause.
 		expect(await page.evaluate(() => window.__transcriptQuestions)).toBe(1);
 		await page.evaluate(() => {

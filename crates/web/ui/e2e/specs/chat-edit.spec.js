@@ -310,7 +310,8 @@ test.describe("Edit an earlier message, regenerate", () => {
 		});
 		const dialog = await openEdit(page, "second question");
 		await dialog.getByRole("button", { name: "Edit the message", exact: true }).click();
-		const refusal = dialog.getByRole("alert").filter({ hasText: "the disk is full" });
+		const refusal = dialog.getByRole("alert").filter({ hasText: "Could not go back to this message" });
+		await expect(refusal).toContainText("the disk is full");
 		await expect(refusal).toBeInViewport({ ratio: 1 });
 		await expect(dialog.getByRole("button", { name: "Edit the message", exact: true })).toBeEnabled();
 		expect(pageErrors).toEqual([]);

@@ -4,6 +4,7 @@ import type { IconName } from "../../../components/ui/Icon";
 import type { MenuItem, MenuSpec } from "../../../components/ui/Menu";
 import { sendRpc } from "../../../helpers";
 import { t } from "../../../i18n";
+import { withReason } from "../../../refusal";
 import { fetchSessions, switchSession } from "../../../sessions";
 import { sessionStore } from "../../../stores/session-store";
 import { copyToClipboard, showToast } from "../../../ui";
@@ -24,9 +25,9 @@ function copy(text: string): void {
 /** Fork the session so it keeps the first `forkPoint` messages, and open the fork. */
 async function forkAt(sessionKey: string, forkPoint: number): Promise<void> {
 	const res = await sendRpc<{ sessionKey?: string }>("sessions.fork", { key: sessionKey, forkPoint });
-	const forkKey = res?.payload?.sessionKey;
-	if (!(res?.ok && forkKey)) {
-		showToast(res?.error?.message || t("chat:slash.forkFailed"), "error");
+	const forkKey = res.payload?.sessionKey;
+	if (!(res.ok && forkKey)) {
+		showToast(withReason(t("chat:slash.forkFailed"), res.error), "error");
 		return;
 	}
 	fetchSessions();
@@ -58,9 +59,7 @@ export function userMessageMenu(item: UserItem, sessionKey: string): MessageMenu
 				onSelect: () => {
 					resolvePoint(item, sessionKey)
 						.then(({ point }) => forkAt(sessionKey, point.index + 1))
-						.catch((err: unknown) =>
-							showToast(err instanceof Error ? err.message : t("chat:slash.forkFailed"), "error"),
-						);
+						.catch((cause: unknown) => showToast(withReason(t("chat:slash.forkFailed"), cause), "error"));
 				},
 			},
 		],
@@ -84,8 +83,8 @@ export function assistantMessageMenu(item: AssistantItem, sessionKey: string): M
 				icon: "refresh",
 				disabled: busy || !item.final || !isLastReply(item),
 				onSelect: () => {
-					regenerateLastTurn(sessionKey).catch((err: unknown) =>
-						showToast(err instanceof Error ? err.message : t("chat:msgActions.regenerateFailed"), "error"),
+					regenerateLastTurn(sessionKey).catch((cause: unknown) =>
+						showToast(withReason(t("chat:msgActions.regenerateFailed"), cause), "error"),
 					);
 				},
 			},

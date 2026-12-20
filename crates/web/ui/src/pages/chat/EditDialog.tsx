@@ -14,6 +14,7 @@ import { List, ListRow } from "../../components/ui/List";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { EmptyState } from "../../components/ui/States";
 import { t, useTranslation } from "../../i18n";
+import { reasonOf, withReason } from "../../refusal";
 import { showToast } from "../../ui";
 import { editFrom, editPickerOpen, editTarget, filesChangedFrom, type RewindMode, type RewindPoint } from "./rewind";
 import { versionFilesPrompt } from "./versions";
@@ -102,7 +103,7 @@ function OpenEditDialog({ sessionKey, points, target, onClose }: OpenEditDialogP
 	const [picked, setPicked] = useState<RewindPoint | null>(null);
 	const [chosenMode, setChosenMode] = useState<RewindMode | null>(null);
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [failure, setFailure] = useState<{ error: string; reason: string } | null>(null);
 	const confirmRef = useRef<HTMLButtonElement>(null);
 	const point = target ?? picked;
 	const hasFileChanges = point !== null && filesChangedFrom(point, points);
@@ -112,12 +113,12 @@ function OpenEditDialog({ sessionKey, points, target, onClose }: OpenEditDialogP
 	const confirm = async () => {
 		if (!point) return;
 		setBusy(true);
-		setError(null);
+		setFailure(null);
 		try {
 			await editFrom(sessionKey, point, points, mode);
 			onClose();
-		} catch (err) {
-			setError(err instanceof Error ? err.message : chatT("edit.failed"));
+		} catch (cause) {
+			setFailure({ error: chatT(mode === "code" ? "edit.restoreFailed" : "edit.failed"), reason: reasonOf(cause) });
 			setBusy(false);
 		}
 	};
@@ -127,7 +128,7 @@ function OpenEditDialog({ sessionKey, points, target, onClose }: OpenEditDialogP
 			open
 			onClose={onClose}
 			title={chatT(point ? "edit.title" : "edit.pickTitle")}
-			message={<FormMessage error={error} />}
+			message={<FormMessage {...failure} />}
 			footerStart={
 				target ? undefined : (
 					<span aria-hidden="true">
@@ -223,7 +224,7 @@ function VersionFilesDialog() {
 	);
 }
 
-/** Toast an error from an edit action started outside the dialog. */
-export function reportEditError(err: unknown): void {
-	showToast(err instanceof Error ? err.message : t("chat:edit.failed"), "error");
+/** For an edit started outside the dialog. */
+export function reportEditError(cause: unknown): void {
+	showToast(withReason(t("chat:edit.failed"), cause), "error");
 }

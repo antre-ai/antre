@@ -2,6 +2,7 @@
 
 import { IconButton } from "../../../components/ui/IconButton";
 import { useTranslation } from "../../../i18n";
+import { withReason } from "../../../refusal";
 import { sessionStore } from "../../../stores/session-store";
 import { showToast } from "../../../ui";
 import { askVersionFiles, groupForUserItem, switchVersion, versionGroups } from "../versions";
@@ -33,9 +34,7 @@ export function VersionSwitch({ item, sessionKey }: VersionSwitchProps) {
 				if (!mode) return;
 				return switchVersion(sessionKey, group.anchor, position, mode);
 			})
-			.catch((err: unknown) => {
-				showToast(err instanceof Error ? err.message : String(err), "error");
-			});
+			.catch((cause: unknown) => showToast(withReason(t("versions.failed"), cause), "error"));
 	};
 	const blocked = replying ? t("versions.stopFirst") : undefined;
 	return (

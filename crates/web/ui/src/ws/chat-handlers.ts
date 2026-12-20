@@ -7,6 +7,7 @@ import {
 	stripChannelPrefix,
 	updateTokenBar,
 } from "../chat-ui";
+import { formatNumber } from "../format";
 import { localizeStructuredError } from "../helpers";
 import { t } from "../i18n";
 import { maybeRefreshFullContext, renderCompactCard } from "../pages/ChatPage";
@@ -45,6 +46,8 @@ import {
 } from "../pages/chat/transcript/actions";
 import { keepCompactionReport } from "../pages/chat/transcript/compaction-reports";
 import { appendItem, clearTranscript, hasItem, removeItem, transcriptItems } from "../pages/chat/transcript/store";
+import { toolVerb } from "../pages/chat/transcript/tools/registry";
+import { reasonOf } from "../refusal";
 import { currentPrefix } from "../router";
 import { sessionMediaUrl } from "../session-media";
 import {
@@ -476,10 +479,8 @@ function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: bo
 		resetTokensAfterCompaction();
 	} else if (p.phase === "error") {
 		removeCompactingStatus(p as CompactPayload);
-		const error =
-			typeof p.error === "string" ? p.error : p.error?.message || p.error?.detail || t("common:errors.unknown");
 		const noticeId = addNotice("error", t("chat:context.compactFailed"), {
-			details: error,
+			details: reasonOf(typeof p.error === "object" ? p.error.message || p.error.detail : p.error),
 			action: {
 				label: t("common:actions.retry"),
 				run: () => {
@@ -547,7 +548,7 @@ function handleChatError(p: ChatPayload, isActive: boolean, isChatPage: boolean,
 	// A parked run has its own status line, sent as `quota_wait`.
 	if (p.error?.type !== "quota_wait") {
 		if (p.error?.title) chatAddErrorCard({ ...p.error, title: p.error.title, ...localizeStructuredError(p.error) });
-		else chatAddErrorMsg(p.message || t("errors:generic.detail"));
+		else chatAddErrorMsg(reasonOf(p.message, t("errors:generic.detail")));
 	}
 	S.setStreamEl(null);
 	S.setStreamText("");
@@ -668,6 +669,21 @@ function handleChatAborted(p: ChatPayload, isActive: boolean, isChatPage: boolea
 	moveFirstQueuedToChat();
 }
 
+/** What Antre says of the work of the agent, as Markdown; "" for a notice that has no words here. */
+function workNotice(p: ChatPayload): string {
+	if (p.stuckTool) {
+		const key = p.loopInterventionStage === 2 ? "chat:handlers.toolStillStuck" : "chat:handlers.toolStuck";
+		return t(key, { tool: toolVerb(p.stuckTool) });
+	}
+	if (p.autoContinue) {
+		const { iteration, maxIterations } = p.autoContinue;
+		const key = maxIterations ? "chat:handlers.autoContinueOf" : "chat:handlers.autoContinue";
+		return t(key, { step: formatNumber(iteration), max: formatNumber(maxIterations ?? 0) });
+	}
+	if (p.goalCheckFailed) return t("chat:goal.checkFailed", { reason: reasonOf(p.reason) });
+	return "";
+}
+
 function handleChatNotice(p: ChatPayload, isActive: boolean, isChatPage: boolean): void {
 	if (!(isActive && isChatPage)) return;
 	if (p.accountRemovedLabel) {
@@ -680,12 +696,19 @@ function handleChatNotice(p: ChatPayload, isActive: boolean, isChatPage: boolean
 		});
 		return;
 	}
-	if (!p.title) {
-		addNotice("system", p.message || "");
+	const text = workNotice(p);
+	if (text) {
+		addNotice("system", text, { markdown: true });
 		return;
 	}
-	// Titled notices are markdown so the title can be bold.
-	addNotice("system", `**${p.title}:** ${p.message}`, { markdown: true });
+	const message = p.message || "";
+	// What is also saved in the conversation has its title in its text.
+	if (!p.title || message.startsWith(`**${p.title}:**`)) {
+		addNotice("system", message, { markdown: !!p.title });
+		return;
+	}
+	const titled = t("common:labels.nameAndValue", { name: `**${p.title}**`, value: message });
+	addNotice("system", titled, { markdown: true });
 }
 
 function handleChatQueueCleared(_p: ChatPayload, _isActive: boolean, _isChatPage: boolean, eventSession: string): void {

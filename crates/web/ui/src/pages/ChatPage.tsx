@@ -13,11 +13,13 @@ import { locale, t } from "../i18n";
 import { clearPendingAttachments } from "../media-drop";
 import { fetchModels } from "../models";
 import { fetchProjects } from "../projects";
+import { withReason } from "../refusal";
 import { registerPrefix, sessionPath } from "../router";
 import { routes } from "../routes";
 import { defaultSessionSandbox, updateSandboxImageUI, updateSandboxUI } from "../sandbox";
 import { switchSession } from "../sessions";
 import * as S from "../state";
+import { showToast } from "../ui";
 import { initVoiceInput, teardownVoiceInput } from "../voice-input";
 import { handleApprovalShortcut } from "./chat/ApprovalDock";
 import { ChatLayout } from "./chat/ChatLayout";
@@ -27,7 +29,6 @@ import { chatAutoResize, handleHistoryDown, handleHistoryUp, sendChat } from "./
 import { mcpToolsEnabled } from "./chat/chat-toggles";
 import { bindComposerDrafts } from "./chat/composer-drafts";
 import { submitWithKey } from "./chat/composer-modes";
-import { reportEditError } from "./chat/EditDialog";
 import { closeMentions, mentionHandleInput } from "./chat/FileMentions";
 import { keepsEscape } from "./chat/key-target";
 import { closePromptSearch, promptSearchHandleKeydown } from "./chat/PromptSearch";
@@ -54,6 +55,11 @@ function toggleMcp(): void {
 	const nextEnabled = !mcpToolsEnabled.value;
 	sendRpc("sessions.patch", { key: S.activeSessionKey, mcpDisabled: !nextEnabled }).then((res) => {
 		if (res.ok) updateMcpToggleUI(nextEnabled);
+		else
+			showToast(
+				withReason(t(nextEnabled ? "chat:menu.enableMcpFailed" : "chat:menu.disableMcpFailed"), res.error),
+				"error",
+			);
 	});
 }
 
@@ -149,7 +155,7 @@ function handleDoubleEscape(e: KeyboardEvent): void {
 		.then((points) => {
 			editPickerOpen.value = { sessionKey, points };
 		})
-		.catch(reportEditError);
+		.catch((cause: unknown) => showToast(withReason(t("chat:edit.loadFailed"), cause), "error"));
 }
 
 let approvalShortcutHandler: ((e: KeyboardEvent) => void) | null = null;

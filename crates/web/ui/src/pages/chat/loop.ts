@@ -7,8 +7,9 @@
 import { signal } from "@preact/signals";
 import { onEvent } from "../../events";
 import { formatDuration } from "../../format";
-import { sendRpc } from "../../helpers";
+import { callRpc, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { withReason } from "../../refusal";
 import { idKey, serverText } from "../../server-text";
 import type { RpcError } from "../../types";
 
@@ -65,10 +66,10 @@ export function watchLoop(): () => void {
 	});
 }
 
-export async function stopLoop(sessionKey: string): Promise<boolean> {
-	const res = await sendRpc("loop.stop", { sessionKey });
-	if (res.ok && trackedSession === sessionKey) sessionLoop.value = null;
-	return res.ok;
+/** Throws why the server refuses. */
+export async function stopLoop(sessionKey: string): Promise<void> {
+	await callRpc("loop.stop", { sessionKey });
+	if (trackedSession === sessionKey) sessionLoop.value = null;
 }
 
 /** How often the loop runs. */
@@ -93,7 +94,7 @@ function answerText({ outcome, loop, message }: LoopAnswer): string {
 }
 
 function refusalText(error: RpcError | undefined): string {
-	const sentence = error?.serverMessage ?? error?.message ?? "";
+	const sentence = withReason(t("chat:slash.loopFailed"), error);
 	const refusal = error?.details as LoopRefusal | undefined;
 	if (!refusal?.reason) return sentence;
 	return serverText(`chat:loop.refused.${idKey(refusal.reason)}`, sentence, {
@@ -102,7 +103,7 @@ function refusalText(error: RpcError | undefined): string {
 	});
 }
 
-/** Run `/loop <args>` and say what happened. An empty text means the server said nothing. */
+/** Run `/loop <args>` and say what happened. */
 export async function runLoopCommand(sessionKey: string, command: string): Promise<{ ok: boolean; text: string }> {
 	const res = await sendRpc<LoopAnswer>("loop.command", { sessionKey, command });
 	if (res.ok && res.payload) {

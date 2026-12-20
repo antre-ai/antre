@@ -24,6 +24,15 @@ export default {
 		detail: "Its service may be down. Try again later.",
 	},
 	chat: {
+		runCrashed: {
+			title: "The reply stopped",
+			detail: "Something failed in Antre. Send the message again.",
+		},
+		timeout: {
+			title: "The reply took too long",
+			detail_one: "Antre stopped it after {{count}} second.",
+			detail_other: "Antre stopped it after {{count}} seconds.",
+		},
 		waitCancelled: "Canceled: the reply will not resume.",
 		quotaWait: {
 			title: "Waiting for the quota",

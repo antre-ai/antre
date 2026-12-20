@@ -634,6 +634,7 @@ test.describe("Chat input and slash commands", () => {
 		});
 
 		const failure = "Delayed send failed";
+		const said = `Could not send the message: ${failure}`;
 		const chatInput = page.getByRole("textbox", { name: "Message box" });
 		await chatInput.fill("message that will fail");
 		await chatInput.press("Enter");
@@ -661,16 +662,16 @@ test.describe("Chat input and slash commands", () => {
 						window.__antre_stores.sessionStore
 							.getByKey("main")
 							?.sendErrors.value.some((error) => error.message === message) === true,
-					failure,
+					said,
 				),
 			)
 			.toBe(true);
 		const chatMessages = page.getByRole("log", { name: "Messages of the session" });
-		await expect(chatMessages.getByText(failure, { exact: true })).toHaveCount(0);
+		await expect(chatMessages.getByText(said, { exact: true })).toHaveCount(0);
 		await page.getByRole("link").and(page.locator('a[href="/chats/main"]')).click();
 		await expect(page).toHaveURL(/\/chats\/main$/);
 		const sendFailure = chatMessages.getByRole("alert").filter({ hasText: failure });
-		await expect(sendFailure.getByText(failure, { exact: true })).toBeVisible();
+		await expect(sendFailure.getByText(said, { exact: true })).toBeVisible();
 		await expect(sendFailure.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
 
 		const failedRequestId = await page.evaluate(() => window.__delayedChatSendId);

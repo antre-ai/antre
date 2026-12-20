@@ -9,6 +9,7 @@ import { List, ListRow } from "../../components/ui/List";
 import { Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
 import { useTranslation } from "../../i18n";
+import { reasonOf, withReason } from "../../refusal";
 import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
@@ -24,6 +25,7 @@ import {
 	watchDelegatedTasks,
 } from "./delegation";
 import { FinishedFold } from "./FinishedFold";
+import { keepFocusAfter } from "./keep-focus-after";
 import { TrayButton } from "./TrayButton";
 import { TASK_TONES } from "./task-tones";
 
@@ -72,17 +74,24 @@ interface TranscriptDialogProps {
 function TranscriptDialog({ taskId, onClose }: TranscriptDialogProps) {
 	const { t } = useTranslation("chat");
 	const [detail, setDetail] = useState<DelegatedTaskDetail | null>(null);
-	const [failed, setFailed] = useState(false);
+	const [failure, setFailure] = useState<string | null>(null);
 	const task = detail?.task ?? delegatedTasks.value.find((each) => each.task_id === taskId);
 	useEffect(() => {
 		let alive = true;
 		let timer = 0;
 		const load = async () => {
-			const next = await fetchTaskDetail(taskId);
-			if (!alive) return;
-			setFailed(next === null);
-			if (next) setDetail(next);
-			if (!next || next.task.status === "running") timer = window.setTimeout(load, TRANSCRIPT_REFRESH_MS);
+			let isRunning = true;
+			try {
+				const next = await fetchTaskDetail(taskId);
+				if (!alive) return;
+				isRunning = next.task.status === "running";
+				setDetail(next);
+				setFailure(null);
+			} catch (cause) {
+				if (!alive) return;
+				setFailure(reasonOf(cause));
+			}
+			if (isRunning) timer = window.setTimeout(load, TRANSCRIPT_REFRESH_MS);
 		};
 		void load();
 		return () => {
@@ -107,9 +116,9 @@ function TranscriptDialog({ taskId, onClose }: TranscriptDialogProps) {
 					className="shrink-0 max-h-[106px] max-md:max-h-32"
 				/>
 			) : null}
-			{failed ? (
-				<Notice compact tone="error">
-					{t("delegation.loadFailed")}
+			{failure ? (
+				<Notice compact tone="error" title={t("delegation.loadFailed")}>
+					{failure}
 				</Notice>
 			) : null}
 			{detail ? (
@@ -121,7 +130,7 @@ function TranscriptDialog({ taskId, onClose }: TranscriptDialogProps) {
 					)}
 					{detail.task.error ? <Notice tone="error">{detail.task.error}</Notice> : null}
 				</>
-			) : failed ? null : (
+			) : failure ? null : (
 				<Loading label={t("delegation.loading")} />
 			)}
 		</Dialog>
@@ -136,11 +145,13 @@ function StatusBadge({ status }: Pick<DelegatedTask, "status">) {
 function TaskRow({ task, onOpen }: { task: DelegatedTask; onOpen: (id: string) => void }) {
 	const { t } = useTranslation("chat");
 	const [busy, setBusy] = useState(false);
-	const act = async (action: () => Promise<boolean>, failure: string) => {
+	const act = async (action: () => Promise<void>, failed: string) => {
 		setBusy(true);
-		const ok = await action();
-		setBusy(false);
-		if (!ok) showToast(failure, "error");
+		try {
+			await keepFocusAfter(() => action().finally(() => setBusy(false)));
+		} catch (cause) {
+			showToast(withReason(failed, cause), "error");
+		}
 	};
 	const canRerun = task.resumable && (task.status === "failed" || task.status === "cancelled");
 	return (

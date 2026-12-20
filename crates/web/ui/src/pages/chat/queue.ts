@@ -10,8 +10,9 @@
 // tray, and moves an entry into the transcript once the server sends it.
 
 import { signal } from "@preact/signals";
-import { sendRpc } from "../../helpers";
+import { callRpc, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { withReason } from "../../refusal";
 import { bumpSessionCount, cacheOutgoingUserMessage } from "../../sessions";
 import * as S from "../../state";
 import { removeSentMessage } from "../../stores/session-history-cache";
@@ -186,20 +187,16 @@ export function handleSteerReturned(sessionKey: string, seqs: number[]): void {
 	queuedMessages.value = [...returned, ...rest];
 }
 
-async function cancelOnServer(entry: QueuedEntry): Promise<boolean> {
-	const res = await sendRpc("chat.cancel_queued", { sessionKey: entry.sessionKey, seq: entry.seq });
-	return !!res?.ok;
-}
+// These throw why the server refuses.
 
-export async function removeQueued(entry: QueuedEntry): Promise<boolean> {
-	if (!(await cancelOnServer(entry))) return false;
+export async function removeQueued(entry: QueuedEntry): Promise<void> {
+	await callRpc("chat.cancel_queued", { sessionKey: entry.sessionKey, seq: entry.seq });
 	removeEntry(entry.sessionKey, entry.seq);
-	return true;
 }
 
 /** Take the message back into the composer, ahead of any draft there. */
-export async function editQueued(entry: QueuedEntry): Promise<boolean> {
-	if (!(await removeQueued(entry))) return false;
+export async function editQueued(entry: QueuedEntry): Promise<void> {
+	await removeQueued(entry);
 	const input = S.chatInput as HTMLTextAreaElement | null;
 	if (input) {
 		const draft = input.value.trim();
@@ -207,45 +204,47 @@ export async function editQueued(entry: QueuedEntry): Promise<boolean> {
 		input.dispatchEvent(new Event("input"));
 		input.focus();
 	}
-	return true;
 }
 
 /** Stop the running reply and answer this message next. */
-export async function sendQueuedNow(entry: QueuedEntry): Promise<boolean> {
+export async function sendQueuedNow(entry: QueuedEntry): Promise<void> {
 	// The server sends the message before it answers this call: reorder first,
 	// and never put the entry back afterwards.
 	const before = queuedMessages.value;
 	const held = findEntry(entry.sessionKey, entry.seq);
 	if (held) queuedMessages.value = [held, ...before.filter((e) => e !== held)];
 	const reordered = queuedMessages.value;
-	const res = await sendRpc("chat.steer", { sessionKey: entry.sessionKey, seq: entry.seq });
-	if (res?.ok) return true;
-	if (queuedMessages.value === reordered) queuedMessages.value = before;
-	return false;
+	try {
+		await callRpc("chat.steer", { sessionKey: entry.sessionKey, seq: entry.seq });
+	} catch (cause) {
+		if (queuedMessages.value === reordered) queuedMessages.value = before;
+		throw cause;
+	}
 }
 
-export type SteerOutcome = "steering" | "idle" | "attachments" | "failed";
+export type SteerOutcome = "steering" | "idle" | "attachments";
 
 /** Give the message to the running reply without stopping it. */
 export async function steerQueued(entry: QueuedEntry): Promise<SteerOutcome> {
-	const res = await sendRpc<{ injected?: boolean; reason?: string }>("chat.inject_queued", {
+	const answer = await callRpc<{ injected?: boolean; reason?: string } | undefined>("chat.inject_queued", {
 		sessionKey: entry.sessionKey,
 		seq: entry.seq,
 	});
-	if (!res?.ok) return "failed";
-	if (res.payload?.injected) {
+	if (answer?.injected) {
 		setSteering(entry.sessionKey, entry.seq, true);
 		return "steering";
 	}
-	return res.payload?.reason === "attachments" ? "attachments" : "idle";
+	return answer?.reason === "attachments" ? "attachments" : "idle";
 }
 
-/** Apply a queue mode to an entry; `wait` leaves it queued. Returns `false` on failure. */
-export async function applyQueueMode(entry: QueuedEntry, mode: QueueMode): Promise<boolean> {
-	if (mode === "now") return sendQueuedNow(entry);
-	if (mode === "wait") return true;
-	const outcome = await steerQueued(entry);
-	if (outcome === "failed") return false;
-	if (outcome === "attachments") showToast(t("chat:queue.steerAttachments"), "info");
-	return true;
+/** Apply a queue mode to an entry; `wait` leaves it queued. */
+export async function applyQueueMode(entry: QueuedEntry, mode: QueueMode): Promise<void> {
+	if (mode === "now") await sendQueuedNow(entry);
+	if (mode !== "steer") return;
+	if ((await steerQueued(entry)) === "attachments") showToast(t("chat:queue.steerAttachments"), "info");
+}
+
+/** Why a message stays queued, after `applyQueueMode` was refused. */
+export function queueModeFailure(mode: QueueMode, cause: unknown): string {
+	return withReason(t(mode === "now" ? "chat:queue.sendNowFailed" : "chat:queue.steerFailed"), cause);
 }

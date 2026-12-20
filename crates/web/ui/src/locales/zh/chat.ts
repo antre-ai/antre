@@ -12,7 +12,6 @@ export default {
 	vadTooltip: "开始免提对话",
 	vadStopTooltip: "结束免提对话",
 	voiceNoSpeech: "未检测到语音",
-	voiceTranscriptionError: "无法转录录音。请重试。",
 	voiceTranscriptionFailed: "无法转录录音：{{error}}",
 	voiceUploadFailed: "无法上传录音：{{error}}",
 
@@ -106,7 +105,6 @@ export default {
 	},
 
 	// ── Warnings ─────────────────────────────────────────────
-	unknownError: "未知错误",
 
 	// ── Share dialog ─────────────────────────────────────────
 	share: {
@@ -155,6 +153,8 @@ export default {
 		copyArgs: "复制参数（JSON）",
 		disableMcp: "停用 MCP 工具",
 		enableMcp: "启用 MCP 工具",
+		disableMcpFailed: "无法停用 MCP 工具",
+		enableMcpFailed: "无法启用 MCP 工具",
 		debugContext: "上下文详情",
 		fullContext: "完整上下文",
 	},
@@ -162,7 +162,6 @@ export default {
 	delivery: {
 		failed: "无法将回复发送到 {{channel}}：{{error}}。对方再次发消息时会重新发送。",
 		unknownChannel: "该渠道",
-		unknownError: "未知错误",
 	},
 	// ── Chat polish: approvals, queue, rewind, tools, shortcuts ──
 	usage: {
@@ -755,6 +754,7 @@ export default {
 		stop: "停止目标",
 		dismiss: "关闭",
 		actionFailed: "无法更新目标",
+		checkFailed: "**目标未检查**：Antre 无法检查其进度（{{reason}}）。智能体会在轮数限制内继续。",
 		result: {
 			none: '没有目标。使用 /goal [--check "<命令>"] <目标> [done when: <条件>] [--turns N] 设定目标。',
 			shown: "目标：{{objective}}",
@@ -818,6 +818,7 @@ export default {
 	},
 	placeholderShort: "消息、/ 命令、@ 文件",
 	commandPlaceholder: "运行 shell 命令…",
+	sendFailed: "无法发送消息",
 	working: "处理中",
 	thinking: "思考中",
 	awaitingApproval: "等待你的批准",
@@ -839,6 +840,7 @@ export default {
 		underMinute: "不到一分钟",
 		unknownProvider: "提供商",
 		cancel: "停止等待",
+		cancelFailed: "无法停止等待",
 	},
 	welcome: {
 		greeting: "你好，{{name}}！",
@@ -910,8 +912,8 @@ export default {
 			sh: "开启命令模式（输入 /sh off 或按 Esc 退出）",
 			usage: "显示会话费用和提供商套餐的限制",
 		},
-		modeCleared: "**模式：** 无",
-		modeSet: "**模式：** {{name}}",
+		modeCleared: "**模式**：无",
+		modeSet: "**模式**：{{name}}",
 		commandModeOff: "命令模式已关闭。",
 		modeHelp: "选择一个模式，或输入 /mode N、/mode <id> 或 /mode none。",
 		loadingModes: "正在加载模式…",
@@ -938,7 +940,6 @@ export default {
 		compacting: "正在压缩对话…",
 		compactFailed: "无法压缩对话",
 		loadingContext: "正在加载上下文…",
-		renderError: "无法显示上下文：{{error}}",
 		contextFailed: "无法加载上下文",
 		resetting: "正在清空对话…",
 		resetFailed: "无法清空对话",
@@ -1185,5 +1186,9 @@ export default {
 		rateLimited: "对提供商的请求过于频繁",
 		tempIssue: "提供商暂时出现问题",
 		retryIn: "{{duration}} 后重试",
+		toolStuck: "**检测到循环**：“{{tool}}”一直失败。Antre 让智能体换一种做法。",
+		toolStillStuck: "**检测到循环**：“{{tool}}”仍然失败。Antre 让智能体不用工具直接回答。",
+		autoContinue: "**自动继续**：模型在第 {{step}} 步停下了。Antre 请它继续。",
+		autoContinueOf: "**自动继续**：模型在第 {{step}} 步（共 {{max}} 步）停下了。Antre 请它继续。",
 	},
 };

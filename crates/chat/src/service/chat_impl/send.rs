@@ -1167,7 +1167,10 @@ impl LiveChatService {
                         let error_obj = serde_json::json!({
                             "type": "timeout",
                             "title": "Timed out",
+                            "title_key": "errors:chat.timeout.title",
                             "detail": detail,
+                            "detail_key": "errors:chat.timeout.detail",
+                            "detail_params": { "count": outer_agent_timeout_secs },
                         });
                         state.set_run_error(&run_id_clone, detail.clone()).await;
                         commit_terminal_run(&terminal_runs, &run_id_clone).await;

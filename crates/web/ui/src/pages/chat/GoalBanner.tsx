@@ -5,6 +5,7 @@ import { Badge, type Tone } from "../../components/ui/Badge";
 import type { IconName } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
+import { withReason } from "../../refusal";
 import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
@@ -36,8 +37,11 @@ export function GoalBanner() {
 	if (!goal || goal.status === "stopped" || dismissed === goal.updatedAtMs) return null;
 	const act = async (action: "pause" | "resume" | "stop") => {
 		setBusy(true);
-		const ok = await keepFocusAfter(() => changeGoal(action, sessionKey).finally(() => setBusy(false)));
-		if (!ok) showToast(t("goal.actionFailed"), "error");
+		try {
+			await keepFocusAfter(() => changeGoal(action, sessionKey).finally(() => setBusy(false)));
+		} catch (cause) {
+			showToast(withReason(t("goal.actionFailed"), cause), "error");
+		}
 	};
 	const { status } = goal;
 	const finished = status === "done" || status === "blocked" || status === "budget_exhausted";

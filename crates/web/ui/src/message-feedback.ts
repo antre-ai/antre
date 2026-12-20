@@ -2,7 +2,7 @@
 //
 // Sends a "user-feedback" score for the trace that produced the reply.
 
-import { sendRpc } from "./helpers";
+import { callRpc, sendRpc } from "./helpers";
 import { t } from "./i18n";
 
 export type FeedbackSignal = "positive" | "negative";
@@ -23,21 +23,20 @@ export function feedbackAvailable(): Promise<boolean> {
 	return available;
 }
 
-/** Record or withdraw (`null`) an opinion. Throws with a text for the user. */
+/** Record or withdraw (`null`) an opinion. Throws why it was not kept. */
 export async function sendFeedback(sessionKey: string, runId: string, signal: FeedbackSignal | null): Promise<void> {
-	const result = await sendRpc<{ ok?: boolean; outcome?: string }>("feedback.submit", {
+	const { ok, outcome } = await callRpc<{ ok?: boolean; outcome?: string }>("feedback.submit", {
 		sessionKey,
 		messageId: runId,
 		signal: signal ?? "clear",
 	});
-	const payload = result?.payload;
-	if (result?.ok && payload?.ok) return;
-	switch (payload?.outcome) {
+	if (ok) return;
+	switch (outcome) {
 		case "unknown_message":
 			throw new Error(t("chat:feedback.tooOld"));
 		case "disabled":
 			throw new Error(t("chat:feedback.off"));
 		default:
-			throw new Error(t("chat:feedback.failed"));
+			throw new Error(t("common:errors.unknown"));
 	}
 }

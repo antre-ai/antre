@@ -4,13 +4,12 @@
 // running reply with it, Mod+Enter stops the reply and sends it now. With
 // an empty message box the same keys act on the next queued message.
 
-import { t as translate } from "../../i18n";
 import { hasPendingAttachments } from "../../media-drop";
 import * as S from "../../state";
 import { activeSession } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import { sendChat } from "./chat-send";
-import { applyQueueMode, nextActionableQueued, type QueueMode } from "./queue";
+import { applyQueueMode, nextActionableQueued, type QueueMode, queueModeFailure } from "./queue";
 import { isMac } from "./shortcut-keys";
 
 function replying(): boolean {
@@ -39,7 +38,5 @@ function submitComposer(mode: QueueMode): void {
 	}
 	const entry = nextActionableQueued(S.activeSessionKey);
 	if (!entry) return;
-	void applyQueueMode(entry, mode).then((ok) => {
-		if (!ok) showToast(translate(mode === "now" ? "chat:queue.sendNowFailed" : "chat:queue.steerFailed"), "error");
-	});
+	applyQueueMode(entry, mode).catch((cause) => showToast(queueModeFailure(mode, cause), "error"));
 }

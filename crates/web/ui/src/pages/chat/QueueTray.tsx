@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
 import { useTranslation } from "../../i18n";
+import { withReason } from "../../refusal";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import { keepFocusAfter } from "./keep-focus-after";
@@ -33,16 +34,15 @@ function ignoreHeldEnter(e: KeyboardEvent): void {
 function QueuedItem({ entry, first }: { entry: QueuedEntry; first: boolean }) {
 	const { t } = useTranslation("chat");
 	const [busy, setBusy] = useState(false);
-	const act = async (action: () => Promise<boolean>, failure: string) => {
+	const act = async (action: () => Promise<void>, failed: string) => {
 		const next = nextInQueue();
-		const ok = await keepFocusAfter(async () => {
-			setBusy(true);
-			const done = await action();
-			setBusy(false);
-			return done;
-		}, next);
-		// A message handed to the reply can only be taken back until the agent reads it.
-		if (!ok) showToast(entry.steering ? t("queue.alreadyRead") : failure, "error");
+		setBusy(true);
+		try {
+			await keepFocusAfter(() => action().finally(() => setBusy(false)), next);
+		} catch (cause) {
+			// A message handed to the reply can only be taken back until the agent reads it.
+			showToast(entry.steering ? t("queue.alreadyRead") : withReason(failed, cause), "error");
+		}
 	};
 	const label = entry.steering
 		? t("queue.steering")

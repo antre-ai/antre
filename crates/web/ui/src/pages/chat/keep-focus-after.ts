@@ -11,14 +11,17 @@ export async function keepFocusAfter<Result>(
 ): Promise<Result> {
 	const focused = document.activeElement;
 	const byKeyboard = focused instanceof HTMLElement && focused.matches(":focus-visible");
-	const result = await action();
-	if (byKeyboard) {
-		// Once the page is drawn without it.
-		requestAnimationFrame(() => {
-			if (!isFocusLost()) return;
-			const stays = focused.isConnected && !focused.matches(":disabled");
-			(stays ? focused : (next?.() ?? document.getElementById("chatInput")))?.focus();
-		});
+	try {
+		return await action();
+	} finally {
+		// A refusal too: the button was turned off while the server thought.
+		if (byKeyboard) {
+			// Once the page is drawn without it.
+			requestAnimationFrame(() => {
+				if (!isFocusLost()) return;
+				const stays = focused.isConnected && !focused.matches(":disabled");
+				(stays ? focused : (next?.() ?? document.getElementById("chatInput")))?.focus();
+			});
+		}
 	}
-	return result;
 }

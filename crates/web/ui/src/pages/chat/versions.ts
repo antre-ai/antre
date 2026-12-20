@@ -7,7 +7,7 @@
 // `files: "restore"` the files the agent had written in that version.
 
 import { effect, signal } from "@preact/signals";
-import { sendRpc } from "../../helpers";
+import { callRpc, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { clearHistoryPaginationState, clearSessionHistoryCache, switchSession } from "../../sessions";
 import { sessionStore } from "../../stores/session-store";
@@ -65,6 +65,7 @@ export function groupForUserItem(item: UserItem, groups: VersionGroup[]): Versio
 	return groups.find((group) => group.userRankFromEnd === rankFromEnd) || null;
 }
 
+/** Throws why it could not be done. */
 export async function switchVersion(
 	sessionKey: string,
 	anchor: number,
@@ -72,12 +73,9 @@ export async function switchVersion(
 	fileMode: "keep" | "restore" = "restore",
 ): Promise<void> {
 	if (sessionStore.getByKey(sessionKey)?.replying.value === true) throw new Error(t("chat:versions.stopFirst"));
-	const res = await sendRpc<{ files?: { restored: number; errors: string[]; missingSnapshot: boolean } | null }>(
-		"sessions.switch_version",
-		{ key: sessionKey, anchor, position, files: fileMode },
-	);
-	if (!res?.ok) throw new Error(res?.error?.message || t("chat:versions.failed"));
-	const files = res.payload?.files;
+	const { files } = await callRpc<{
+		files?: { restored: number; errors: string[]; missingSnapshot: boolean } | null;
+	}>("sessions.switch_version", { key: sessionKey, anchor, position, files: fileMode });
 	if (files?.errors.length) showToast(t("chat:versions.filesErrors", { count: files.errors.length }), "error");
 	else if (files?.missingSnapshot) showToast(t("chat:versions.noSavedFiles"), "info");
 	else if (files?.restored) showToast(t("chat:versions.filesRestored", { count: files.restored }), "success");
