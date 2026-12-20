@@ -1,6 +1,7 @@
 // ── Onboarding English strings ──────────────────────────────
 
 export default {
+	unsavedKey: "Save the key you typed, or cancel its form, before you continue.",
 	brand: {
 		tagline: "Your agent, at home. Nothing leaves this machine unless you send it.",
 	},

@@ -17,6 +17,7 @@ import {
 	type AccountLogin,
 	cancelAccountLogin,
 	completeAccountLogin,
+	providerAccounts,
 	saveAccount,
 	startAccountLogin,
 } from "./accounts";
@@ -37,17 +38,37 @@ function useFormFocus(): RefObject<HTMLFormElement | null> {
 }
 
 interface NameFieldProps {
+	provider: string;
+	/** The account that is edited: its own name is not a double. */
+	accountId?: string;
 	value: string;
 	onInput: (value: string) => void;
 }
 
-function NameField(props: NameFieldProps): VNode {
+function isNameTaken(provider: string, name: string, accountId: string | undefined): boolean {
+	const wanted = name.trim().toLowerCase();
+	const accounts = providerAccounts.value.get(provider)?.accounts ?? [];
+	return wanted !== "" && accounts.some(({ id, label }) => id !== accountId && label.trim().toLowerCase() === wanted);
+}
+
+/** The server takes two accounts with one name, and tells them apart by their id. */
+function NameField({ provider, accountId, value, onInput }: NameFieldProps): VNode {
 	return (
-		<TextField
-			label={t("providers:accounts.label")}
-			placeholder={t("providers:accounts.labelPlaceholder")}
-			{...props}
-		/>
+		<div className="flex flex-col gap-2">
+			<TextField
+				label={t("providers:accounts.label")}
+				placeholder={t("providers:accounts.labelPlaceholder")}
+				value={value}
+				onInput={onInput}
+			/>
+			<div aria-live="polite">
+				{isNameTaken(provider, value, accountId) ? (
+					<Notice tone="warn" live="off">
+						{t("providers:accounts.nameTaken", { name: value.trim() })}
+					</Notice>
+				) : null}
+			</div>
+		</div>
 	);
 }
 
@@ -86,7 +107,12 @@ export function AccountForm({ provider, initial, onDone }: AccountFormProps): VN
 			noValidate
 			onSubmit={(event) => void submit(event)}
 		>
-			<NameField value={draft.label} onInput={(label) => setDraft({ ...draft, label })} />
+			<NameField
+				provider={provider}
+				accountId={initial.id}
+				value={draft.label}
+				onInput={(label) => setDraft({ ...draft, label })}
+			/>
 			{initial.oauth ? null : (
 				<>
 					<TextField
@@ -153,7 +179,7 @@ export function LoginForm({ provider, title, onDone }: LoginFormProps): VNode {
 			data-testid="provider-login-form"
 			onSubmit={submit}
 		>
-			<NameField value={label} onInput={setLabel} />
+			<NameField provider={provider} value={label} onInput={setLabel} />
 			<Actions>
 				<Button onClick={onDone}>{t("common:actions.cancel")}</Button>
 				<Button type="submit" variant="primary">

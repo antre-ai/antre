@@ -1100,6 +1100,31 @@ test.describe("Onboarding wizard", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a typed voice key that is not saved holds Continue, the only way forward", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const whisper = { id: "whisper", name: "OpenAI Whisper", type: "stt", category: "cloud", available: false };
+		await mockRpcs(page, { "voice.providers.all": { stt: [whisper], tts: [] } });
+		await page.goto("/onboarding");
+		await page.waitForLoadState("networkidle");
+		expect(await moveToVoiceStep(page)).toBeTruthy();
+		await expect(page.getByRole("button", { name: "Skip for now", exact: true })).toHaveCount(0);
+
+		const row = providerRow(page, "OpenAI Whisper");
+		const title = page.getByRole("heading", { name: "Voice (optional)", exact: true });
+		const next = page.getByRole("button", { name: "Continue", exact: true });
+		await row.getByRole("button", { name: "Configure", exact: true }).click();
+		await expect(next).not.toHaveAttribute("aria-disabled", "true");
+		await row.getByLabel("API key", { exact: true }).fill("typed-and-not-saved");
+		await expect(next).toHaveAttribute("aria-disabled", "true");
+		await next.click({ force: true });
+		await expect(title).toBeVisible();
+
+		await row.getByRole("button", { name: "Cancel", exact: true }).click();
+		await next.click();
+		await expect(title).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a step opens at its title, which takes the focus", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 600 });

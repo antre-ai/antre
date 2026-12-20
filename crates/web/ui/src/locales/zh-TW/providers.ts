@@ -109,6 +109,7 @@ export default {
 		add: "新增帳號",
 		label: "帳號名稱",
 		labelPlaceholder: "例如 工作",
+		nameTaken: "此供應商已有名為「{{name}}」的帳號。你可以保留此名稱，但兩者在清單中將難以區分。",
 		apiKey: "API 金鑰",
 		apiKeyRequired: "請輸入 API 金鑰。",
 		apiKeyKeep: "留空則保留目前的金鑰。",

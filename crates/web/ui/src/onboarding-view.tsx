@@ -7,6 +7,7 @@
 
 import { type ComponentChildren, render, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { APP_NAME } from "./branding";
 import { fetchChannelStatus } from "./channel-utils";
 import { RichText } from "./components/RichText";
 import { Badge, type Tone } from "./components/ui/Badge";
@@ -22,7 +23,6 @@ import { formatBytes, formatList } from "./format";
 import { get as getGon, refresh as refreshGon } from "./gon";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
-import { agentDisplayName } from "./identity-utils";
 // ── Sub-module imports ──────────────────────────────────────
 import { ensureWsConnected, Step, StepActions } from "./onboarding/shared";
 import { AuthStep } from "./onboarding/steps/AuthStep";
@@ -319,7 +319,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 							<span>
 								<Emphasized
 									k="onboarding:summary.agentLabel"
-									values={{ emoji: data.identity.emoji || "", name: agentDisplayName(data.identity.name) }}
+									values={{ emoji: data.identity.emoji || "", name: data.identity.name || APP_NAME }}
 								/>
 							</span>
 						</FactLine>
@@ -519,7 +519,7 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 			<p className="text-body text-ink-strong">
 				{t("onboarding:summary.reportingForDuty", {
 					emoji: data.identity?.emoji || "",
-					name: agentDisplayName(data.identity?.name),
+					name: data.identity?.name || APP_NAME,
 				}).trim()}
 			</p>
 			<StepActions onBack={onBack}>

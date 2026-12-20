@@ -2,7 +2,6 @@
 //
 // For the settings and the first setup.
 
-import { APP_NAME } from "./branding";
 import { sendRpc } from "./helpers";
 
 export interface IdentityFields {
@@ -30,11 +29,6 @@ export function validateIdentityFields(name: string, userName: string): FieldErr
 		userName: userName.trim() ? null : t("onboarding:identityErrors.user"),
 		name: name.trim() ? null : t("onboarding:identityErrors.agent"),
 	};
-}
-
-/** The server calls an agent nobody named "antre", in lower case. */
-export function agentDisplayName(name: string | undefined): string {
-	return !name || name === APP_NAME.toLowerCase() ? APP_NAME : name;
 }
 
 /**

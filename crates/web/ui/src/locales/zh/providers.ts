@@ -109,6 +109,7 @@ export default {
 		add: "添加账户",
 		label: "账户名称",
 		labelPlaceholder: "例如 工作",
+		nameTaken: "此提供商已有名为“{{name}}”的账户。你可以保留此名称，但两者在列表中将难以区分。",
 		apiKey: "API 密钥",
 		apiKeyRequired: "请输入 API 密钥。",
 		apiKeyKeep: "留空则保留当前密钥。",

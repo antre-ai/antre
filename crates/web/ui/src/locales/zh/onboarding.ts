@@ -1,6 +1,7 @@
 // ── Onboarding Chinese (Simplified) strings ─────────────────
 
 export default {
+	unsavedKey: "请先保存已输入的密钥或取消其表单，然后再继续。",
 	brand: {
 		tagline: "你的智能体，就在家里。未经你允许，任何数据都不会离开这台机器。",
 	},

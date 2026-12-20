@@ -312,6 +312,35 @@ test.describe("Provider accounts", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("a name that another account has is said, and can be kept", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const rpc = await openAccounts(page);
+		await expand(page);
+		await page.getByRole("button", { name: "Edit Work", exact: true }).click();
+		const form = page.getByTestId("provider-account-form");
+		const name = form.getByRole("textbox", { name: "Account name", exact: true });
+		const warning = form.getByText(/^Another account of this provider is already called/);
+		await expect(warning).toHaveCount(0);
+		await name.fill("home");
+		await expect(warning).toContainText("“home”");
+		await form.getByRole("button", { name: "Save the account", exact: true }).click();
+		await expect.poll(() => rpc.params("providers.accounts.save")).toHaveLength(1);
+		await expect(form).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the window opened by the pencil is cancelled, with no list to go back to", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openAccounts(page);
+		await page.getByTestId("provider-edit").click();
+		const dialog = page.getByTestId("provider-setup");
+		await expect(dialog.getByLabel("API key", { exact: true })).toBeVisible();
+		await expect(dialog.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
+		await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect(dialog).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a refused change keeps the form open and shows the reason", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openAccounts(page, { saveError: "this name is taken" });

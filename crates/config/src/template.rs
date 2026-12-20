@@ -124,7 +124,7 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # Customize your agent's personality. These are typically set during onboarding.
 
 # [identity]
-# name = "antre"                   # Agent's display name
+# name = "Antre"                   # Agent's display name
 # emoji = "🦊"                      # Agent's emoji/avatar
 # theme = "wise owl"                # Theme for agent personality (e.g. wise owl, chill fox)
 # soul = ""                         # Freeform personality text injected into system prompt

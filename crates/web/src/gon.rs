@@ -39,7 +39,7 @@ pub async fn api_public_identity_handler(State(state): State<AppState>) -> impl 
     let name = {
         let trimmed = identity.name.trim();
         if trimmed.is_empty() {
-            "antre".to_owned()
+            "Antre".to_owned()
         } else {
             trimmed.to_owned()
         }

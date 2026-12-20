@@ -14,7 +14,7 @@ import { showCustomProviderForm } from "./CustomProviderForm";
 import { showLocalModels } from "./LocalModels";
 import { localizeProviderNames } from "./names";
 import { showOAuthSignIn } from "./OAuthSignIn";
-import { showStep } from "./setup";
+import { closeProviderSetup, showStep } from "./setup";
 import { sortProviders } from "./shared";
 import type { ProviderInfo } from "./types";
 
@@ -57,7 +57,7 @@ function ProviderList({ providers, error }: ProviderListProps): VNode {
 						) : null
 					}
 					trailing={authText(provider)}
-					onSelect={() => showProviderForm(provider)}
+					onSelect={() => showProviderForm(provider, openProviderModal)}
 					data-testid="provider-choice"
 					data-value={provider.name}
 				/>
@@ -72,15 +72,15 @@ function ProviderList({ providers, error }: ProviderListProps): VNode {
 	);
 }
 
-function showProviderForm(provider: ProviderInfo): void {
-	if (provider.authType === "oauth") showOAuthSignIn(provider, openProviderModal);
-	else if (provider.authType === "local") showLocalModels(provider, openProviderModal);
-	else showApiKeyForm(provider, openProviderModal);
+function showProviderForm(provider: ProviderInfo, onBack: () => void): void {
+	if (provider.authType === "oauth") showOAuthSignIn(provider, onBack);
+	else if (provider.authType === "local") showLocalModels(provider, onBack);
+	else showApiKeyForm(provider, onBack);
 }
 
 /** Open the setup form of one provider, to change its key or sign in again. */
 export function openProviderSetup(provider: ProviderInfo): void {
-	showProviderForm(provider);
+	showProviderForm(provider, closeProviderSetup);
 }
 
 /** Open the list of the providers that can be added. */

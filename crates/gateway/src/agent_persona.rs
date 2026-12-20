@@ -444,7 +444,7 @@ impl AgentPersonaStore {
         let name = identity
             .as_ref()
             .and_then(|i| i.name.clone())
-            .unwrap_or_else(|| "antre".to_string());
+            .unwrap_or_else(|| "Antre".to_string());
         let emoji = identity.as_ref().and_then(|i| i.emoji.clone());
         let theme = identity.as_ref().and_then(|i| i.theme.clone());
 

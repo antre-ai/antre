@@ -379,7 +379,7 @@ export function RemoteAccessStep({ onNext, onBack }: { onNext: () => void; onBac
 				{active === "cloudflare" ? <CloudflarePanel tunnel={cloudflare} errors={errors} authReady={authReady} /> : null}
 			</TabPanel>
 
-			<StepActions onBack={onBack} onSkip={onNext}>
+			<StepActions onBack={onBack}>
 				<Button variant="primary" size="lg" onClick={onNext}>
 					{t("common:actions.continue")}
 				</Button>

@@ -1,6 +1,7 @@
 // ── Onboarding Traditional Chinese (Taiwan) strings ─────────
 
 export default {
+	unsavedKey: "請先儲存已輸入的金鑰或取消其表單，然後再繼續。",
 	brand: {
 		tagline: "你的代理，就在家裡。未經你允許，任何資料都不會離開這台機器。",
 	},

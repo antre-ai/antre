@@ -111,6 +111,8 @@ export default {
 		add: "Add an account",
 		label: "Account name",
 		labelPlaceholder: "e.g. Work",
+		nameTaken:
+			"Another account of this provider is already called “{{name}}”. You can keep this name, but the two will look the same in the lists.",
 		apiKey: "API key",
 		apiKeyRequired: "Enter the API key.",
 		apiKeyKeep: "Leave empty to keep the current key.",

@@ -113,6 +113,8 @@ export default {
 		add: "Ajouter un compte",
 		label: "Nom du compte",
 		labelPlaceholder: "ex. Travail",
+		nameTaken:
+			"Un autre compte de ce fournisseur s’appelle déjà « {{name}} ». Vous pouvez garder ce nom, mais les deux se confondront dans les listes.",
 		apiKey: "Clé API",
 		apiKeyRequired: "Saisissez la clé API.",
 		apiKeyKeep: "Laissez vide pour garder la clé actuelle.",

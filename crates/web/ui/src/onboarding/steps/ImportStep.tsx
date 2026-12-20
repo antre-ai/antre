@@ -50,8 +50,8 @@ export function ImportStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 			) : (
 				Section && <Section />
 			)}
-			<StepActions onBack={onBack} onSkip={onNext}>
-				<Button size="lg" onClick={onNext}>
+			<StepActions onBack={onBack}>
+				<Button variant="primary" size="lg" onClick={onNext}>
 					{t("common:actions.continue")}
 				</Button>
 			</StepActions>

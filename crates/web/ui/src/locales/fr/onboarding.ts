@@ -1,6 +1,7 @@
 // ── Onboarding French strings ──────────────────────────────
 
 export default {
+	unsavedKey: "Enregistrez la clé saisie, ou annulez son formulaire, avant de continuer.",
 	brand: {
 		tagline: "Votre agent, chez vous. Rien ne quitte cette machine sans votre accord.",
 	},

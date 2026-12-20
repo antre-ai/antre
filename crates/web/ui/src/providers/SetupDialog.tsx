@@ -16,7 +16,13 @@ export function ProviderSetupDialog(): VNode | null {
 			onClose={closeProviderSetup}
 			title={step.title()}
 			onSubmit={step.onSubmit}
-			footerStart={step.onBack ? <Button onClick={step.onBack}>{t("actions.back")}</Button> : undefined}
+			footerStart={
+				step.onBack ? (
+					<Button onClick={step.onBack}>
+						{step.onBack === closeProviderSetup ? t("actions.cancel") : t("actions.back")}
+					</Button>
+				) : undefined
+			}
 			footer={step.action?.()}
 			data-testid="provider-setup"
 		>

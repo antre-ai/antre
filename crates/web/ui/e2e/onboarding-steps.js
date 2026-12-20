@@ -193,7 +193,8 @@ async function moveToLlmStep(page) {
 	// Onboarding step order can vary by environment, and the OpenClaw import step
 	// is populated asynchronously after the card first appears. Keep polling until
 	// a real pre-LLM step is visible and can advance.
-	for (let i = 0; i < 40; i++) {
+	const deadline = Date.now() + 20_000;
+	while (Date.now() < deadline) {
 		await waitForOnboardingStepLoaded(page);
 		if (await isVisible(llmHeading)) {
 			await waitForLlmStepReady(page);

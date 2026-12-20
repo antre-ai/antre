@@ -362,8 +362,13 @@ export function VoiceStep({ onNext, onBack }: { onNext: () => void; onBack: () =
 			{rows(t("onboarding:voice.textToSpeech"), "tts", cloudTts)}
 
 			{error && !configuring ? <ErrorPanel message={error} /> : null}
-			<StepActions onBack={onBack} onSkip={onNext}>
-				<Button variant={configuring ? "neutral" : "primary"} size="lg" onClick={onNext}>
+			<StepActions onBack={onBack}>
+				<Button
+					variant={configuring ? "neutral" : "primary"}
+					size="lg"
+					disabledReason={configuring && apiKey.trim() ? t("onboarding:unsavedKey") : undefined}
+					onClick={onNext}
+				>
 					{t("common:actions.continue")}
 				</Button>
 			</StepActions>

@@ -118,7 +118,7 @@ fn read_identity_payload_for_agent(agent_id: &str) -> serde_json::Value {
     let config = antre_config::discover_and_load();
     let identity = antre_config::load_identity_for_agent(agent_id).unwrap_or_default();
     let user = antre_config::resolve_user_profile_from_config(&config);
-    let resolved_name = identity.name.clone().unwrap_or_else(|| "antre".to_string());
+    let resolved_name = identity.name.clone().unwrap_or_else(|| "Antre".to_string());
     let identity_path = antre_config::agent_workspace_dir(agent_id).join("IDENTITY.md");
     let identity_text = std::fs::read_to_string(identity_path)
         .ok()

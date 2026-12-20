@@ -296,7 +296,7 @@ pub struct ResolvedIdentity {
 impl ResolvedIdentity {
     pub fn from_config(cfg: &AntreConfig) -> Self {
         Self {
-            name: cfg.identity.name.clone().unwrap_or_else(|| "antre".into()),
+            name: cfg.identity.name.clone().unwrap_or_else(|| "Antre".into()),
             emoji: cfg.identity.emoji.clone(),
             theme: cfg.identity.theme.clone(),
             soul: None,
@@ -308,7 +308,7 @@ impl ResolvedIdentity {
 impl Default for ResolvedIdentity {
     fn default() -> Self {
         Self {
-            name: "antre".into(),
+            name: "Antre".into(),
             emoji: None,
             theme: None,
             soul: None,

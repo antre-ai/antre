@@ -1126,6 +1126,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 					size="lg"
 					onClick={onContinue}
 					disabled={phase === "validating" || savingModels}
+					disabledReason={configuring && phase === "form" && apiKey.trim() ? t("onboarding:unsavedKey") : undefined}
 				>
 					{t("common:actions.continue")}
 				</Button>

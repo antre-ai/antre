@@ -11,7 +11,7 @@ export interface SetupStep {
 	/** The main button, at the end of the foot. */
 	action?: () => VNode;
 	onSubmit?: () => void;
-	/** Goes to the step before. */
+	/** Goes to the step before. `closeProviderSetup` when there is none: the button is then "Cancel". */
 	onBack?: () => void;
 	/** Runs once the step is replaced or the window closed: stops what it was waiting for. */
 	onLeave?: () => void;

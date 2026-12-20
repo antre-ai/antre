@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { APP_NAME } from "../../../branding";
 import * as gon from "../../../gon";
 import { t } from "../../../i18n";
-import { agentDisplayName } from "../../../identity-utils";
 import { reasonOf, responseReason, withReason } from "../../../refusal";
 import * as S from "../../../state";
 import { fetchPhrase } from "../../../tts-phrases";
@@ -38,7 +38,7 @@ type VoiceTestPlace = "settings" | "onboarding";
 /** A sentence to read aloud, with the names of the user and of the assistant. */
 export function testPhrase(assistantName?: string, place: VoiceTestPlace = "settings"): Promise<string> {
 	const identity = gon.get("identity") as { user_name?: string; name?: string } | undefined;
-	return fetchPhrase(place, identity?.user_name || "friend", assistantName || agentDisplayName(identity?.name));
+	return fetchPhrase(place, identity?.user_name || "friend", assistantName || identity?.name || APP_NAME);
 }
 
 function closeMicrophone(stream: MediaStream): void {

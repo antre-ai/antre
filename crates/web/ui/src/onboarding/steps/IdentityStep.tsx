@@ -2,13 +2,14 @@
 
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { APP_NAME } from "../../branding";
 import { Button } from "../../components/ui/Button";
 import { EmojiField } from "../../components/ui/EmojiField";
 import { useFormErrors } from "../../components/ui/form-errors";
 import { TextField } from "../../components/ui/Input";
 import { get as getGon, refresh as refreshGon } from "../../gon";
 import { t } from "../../i18n";
-import { agentDisplayName, updateIdentity, validateIdentityFields } from "../../identity-utils";
+import { updateIdentity, validateIdentityFields } from "../../identity-utils";
 import { reasonOf } from "../../refusal";
 import { detectBrowserTimezone, ErrorPanel, Step, StepActions } from "../shared";
 import type { IdentityInfo } from "../types";
@@ -21,7 +22,7 @@ type IdentityField = "userName" | "name" | "emoji" | "theme";
 export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: (() => void) | null }): VNode {
 	const identityData = (getGon("identity") as IdentityInfo) || {};
 	const [userName, setUserName] = useState(identityData.user_name || "");
-	const [name, setName] = useState(agentDisplayName(identityData.name));
+	const [name, setName] = useState(identityData.name || APP_NAME);
 	const [emoji, setEmoji] = useState(identityData.emoji || DEFAULT_EMOJI);
 	const [theme, setTheme] = useState(identityData.theme || "");
 	const [saving, setSaving] = useState(false);
@@ -37,7 +38,7 @@ export function IdentityStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			const refreshed = (getGon("identity") as IdentityInfo) || {};
 			const untouched = (field: IdentityField): boolean => !touched.current.has(field);
 			if (refreshed.user_name && untouched("userName")) setUserName(refreshed.user_name);
-			if (refreshed.name && untouched("name")) setName(agentDisplayName(refreshed.name));
+			if (refreshed.name && untouched("name")) setName(refreshed.name);
 			if (refreshed.emoji && untouched("emoji")) setEmoji(refreshed.emoji);
 			if (refreshed.theme && untouched("theme")) setTheme(refreshed.theme);
 		});

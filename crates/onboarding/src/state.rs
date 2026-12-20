@@ -70,7 +70,7 @@ impl WizardState {
                 if !input.is_empty() {
                     self.identity.name = Some(input.to_string());
                 } else if self.identity.name.is_none() {
-                    self.identity.name = Some("antre".to_string());
+                    self.identity.name = Some("Antre".to_string());
                 }
                 self.step = WizardStep::AgentEmoji;
             },
@@ -152,7 +152,7 @@ mod tests {
         let mut s = WizardState::new();
         s.advance(""); // welcome
         s.advance("User");
-        s.advance(""); // empty agent name → defaults to "antre"
-        assert_eq!(s.identity.name.as_deref(), Some("antre"));
+        s.advance(""); // empty agent name → defaults to "Antre"
+        assert_eq!(s.identity.name.as_deref(), Some("Antre"));
     }
 }
