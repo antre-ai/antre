@@ -4,6 +4,7 @@ import { confirmAction } from "./confirm";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
 import { sendChat } from "./pages/chat/chat-send";
+import { reasonOf } from "./refusal";
 import { currentPrefix, navigate, sessionPath } from "./router";
 import { clearSessionHistoryCache } from "./sessions/session-history";
 import { switchSession } from "./sessions/session-switch";
@@ -567,39 +568,39 @@ export function isChannelUnbindableSession(session: SessionMeta): boolean {
 	return session.key !== parts.join(":");
 }
 
-function isClearableSession(session: SessionMeta): boolean {
-	const isChannelSessionKey =
-		session.key.startsWith("telegram:") ||
-		session.key.startsWith("msteams:") ||
-		session.key.startsWith("discord:") ||
-		session.key.startsWith("slack:") ||
-		session.key.startsWith("matrix:");
-	return session.key !== "main" && !session.key.startsWith("cron:") && !isChannelSessionKey && !session.channelBinding;
+/** Mirrors `clear_all_impl` in `crates/gateway/src/session/maintenance.rs`. */
+function isClearableSession({ key, channelBinding }: SessionMeta): boolean {
+	return key !== "main" && !channelBinding && !/^(?:cron|telegram|msteams):/.test(key);
 }
 
-export function clearAllSessions(): Promise<{ ok: boolean; skipped?: boolean; cancelled?: boolean }> {
-	const allSessions = sessionStore.sessions.value;
-	const count = allSessions.filter((session) => isClearableSession(session as unknown as SessionMeta)).length;
-	if (count === 0) {
-		return Promise.resolve({ ok: true, skipped: true });
-	}
-	return confirmAction({
+interface ClearedSessions {
+	deleted: number;
+	/** How many the server could not delete. */
+	left: number;
+	/** Why nothing was. */
+	refused?: string;
+}
+
+/** Null when the user does not want it. */
+export async function clearAllSessions(): Promise<ClearedSessions | null> {
+	// The list of the page holds the latest ones only.
+	const listed = await sendRpc<SessionMeta[]>("sessions.list", {});
+	if (!listed.ok) return { deleted: 0, left: 0, refused: reasonOf(listed.error) };
+	const count = (listed.payload ?? []).filter(isClearableSession).length;
+	if (count === 0) return { deleted: 0, left: 0 };
+	const agreed = await confirmAction({
 		title: t("sessions:list.bulkDeleteConfirm", { count }),
 		text: t("sessions:list.bulkDeleteConfirmText"),
 		confirmLabel: t("common:actions.delete"),
 		tone: "danger",
-	}).then((yes) => {
-		if (!yes) return { ok: false, cancelled: true };
-		return sendRpc("sessions.clear_all", {}).then((res) => {
-			if (!res?.ok) return res;
-			clearSessionHistory();
-			// If the active session was deleted, switch to main.
-			const active = sessionStore.getByKey(sessionStore.activeSessionKey.value);
-			if (active && isClearableSession(active as unknown as SessionMeta)) {
-				switchSession("main");
-			}
-			fetchSessions();
-			return res;
-		});
 	});
+	if (!agreed) return null;
+	const res = await sendRpc<{ deleted?: number }>("sessions.clear_all", {});
+	if (!res.ok) return { deleted: 0, left: 0, refused: reasonOf(res.error) };
+	clearSessionHistory();
+	const active = sessionStore.getByKey(sessionStore.activeSessionKey.value);
+	if (active && isClearableSession(active as unknown as SessionMeta)) switchSession("main");
+	fetchSessions();
+	const deleted = res.payload?.deleted ?? count;
+	return { deleted, left: Math.max(0, count - deleted) };
 }

@@ -294,8 +294,14 @@ export default {
 		graphiql: "GraphiQL 編輯器",
 		descriptionShort:
 			"Antre 的所有設定：伺服器、工具、模型供應商、身分驗證及其他。大多數變更儲存後即生效，部分需要重新啟動。",
-		sessionsDeleted: "已刪除所有工作階段",
-		deleteSessionsHint: "除主工作階段外，所有工作階段及其訊息都會被刪除。此操作無法復原。",
+		sessionsDeleted_one: "已刪除 {{count}} 個工作階段",
+		sessionsDeleted_other: "已刪除 {{count}} 個工作階段",
+		noSessionToDelete: "沒有可刪除的工作階段",
+		sessionsNotDeleted: "無法刪除工作階段",
+		sessionsLeft_one: "{{count}} 個工作階段無法刪除：原因請見日誌。",
+		sessionsLeft_other: "{{count}} 個工作階段無法刪除：原因請見日誌。",
+		deleteSessionsHint:
+			"除主要工作階段以及渠道和排程任務的工作階段外，所有工作階段及其訊息都會被刪除。此操作無法復原。",
 		deleteSessions: "刪除所有工作階段",
 		templateFailed: "無法載入範本（HTTP {{status}}）",
 		savedRestartFor: "已儲存。以下項目在重新啟動 Antre 後生效：{{paths}}。其他已生效。",

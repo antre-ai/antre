@@ -310,8 +310,14 @@ export default {
 		graphiql: "GraphiQL editor",
 		descriptionShort:
 			"Every setting of Antre: server, tools, model providers, authentication and the rest. Most changes apply when you save; some need a restart.",
-		sessionsDeleted: "All sessions deleted",
-		deleteSessionsHint: "Every session except the main one is deleted, with its messages. This cannot be undone.",
+		sessionsDeleted_one: "{{count}} session deleted",
+		sessionsDeleted_other: "{{count}} sessions deleted",
+		noSessionToDelete: "No session to delete",
+		sessionsNotDeleted: "Could not delete the sessions",
+		sessionsLeft_one: "{{count}} session could not be deleted: the logs say why.",
+		sessionsLeft_other: "{{count}} sessions could not be deleted: the logs say why.",
+		deleteSessionsHint:
+			"Every session is deleted with its messages, except the main one and those of a channel or a cron job. This cannot be undone.",
 		deleteSessions: "Delete all sessions",
 		savedRestartFor: "Saved. Restart Antre to apply: {{paths}}. The rest is already applied.",
 		savedApplied: "Saved and applied. No restart needed.",

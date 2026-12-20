@@ -17,6 +17,7 @@ import { TextAreaField } from "../../components/ui/Textarea";
 import { confirmAction } from "../../confirm";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
+import { useFailure } from "../../outcomes";
 import { answerReason, fetchAnswer, fetchOrThrow, reasonOf, withReason } from "../../refusal";
 import { restartAndReload } from "../../restart";
 import { clearAllSessions } from "../../sessions";
@@ -562,21 +563,19 @@ export function ConfigSection(): VNode {
 
 function DeleteAllSessionsCard(): VNode {
 	const [deleting, setDeleting] = useState(false);
+	const [failure, setFailure] = useFailure();
 
-	function onDelete(): void {
-		if (deleting) return;
+	async function onDelete(): Promise<void> {
 		setDeleting(true);
-		rerender();
-		clearAllSessions()
-			.then((res) => {
-				if (res?.ok && !res?.skipped) {
-					showToast(t("settings:config.sessionsDeleted"), "success");
-				}
-			})
-			.finally(() => {
-				setDeleting(false);
-				rerender();
-			});
+		setFailure(null);
+		const cleared = await clearAllSessions();
+		setDeleting(false);
+		if (!cleared) return;
+		const { deleted, left, refused } = cleared;
+		if (refused) setFailure(withReason(t("settings:config.sessionsNotDeleted"), refused));
+		else if (left) setFailure(t("settings:config.sessionsLeft", { count: left }));
+		if (deleted) showToast(t("settings:config.sessionsDeleted", { count: deleted }), "success");
+		else if (!(refused || left)) showToast(t("settings:config.noSessionToDelete"), "info");
 	}
 
 	return (
@@ -584,9 +583,12 @@ function DeleteAllSessionsCard(): VNode {
 			tone="danger"
 			title={t("settings:security.dangerZone")}
 			footer={
-				<Button variant="danger" icon="trash" onClick={onDelete} busy={deleting}>
-					{deleting ? t("skills:deleting") : t("settings:config.deleteSessions")}
-				</Button>
+				<>
+					<FormMessage error={failure} />
+					<Button variant="danger" icon="trash" onClick={onDelete} busy={deleting}>
+						{deleting ? t("skills:deleting") : t("settings:config.deleteSessions")}
+					</Button>
+				</>
 			}
 		>
 			<p className="text-body">{t("settings:config.deleteSessionsHint")}</p>

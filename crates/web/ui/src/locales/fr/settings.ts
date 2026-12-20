@@ -313,9 +313,14 @@ export default {
 		graphiql: "Éditeur GraphiQL",
 		descriptionShort:
 			"Tous les réglages d’Antre : serveur, outils, fournisseurs de modèles, authentification et le reste. La plupart des modifications s’appliquent à l’enregistrement ; certaines demandent un redémarrage.",
-		sessionsDeleted: "Toutes les sessions sont supprimées",
+		sessionsDeleted_one: "{{count}} session supprimée",
+		sessionsDeleted_other: "{{count}} sessions supprimées",
+		noSessionToDelete: "Aucune session à supprimer",
+		sessionsNotDeleted: "Impossible de supprimer les sessions",
+		sessionsLeft_one: "{{count}} session n’a pas pu être supprimée : les journaux disent pourquoi.",
+		sessionsLeft_other: "{{count}} sessions n’ont pas pu être supprimées : les journaux disent pourquoi.",
 		deleteSessionsHint:
-			"Toutes les sessions sont supprimées avec leurs messages, sauf la session principale. Cette action est irréversible.",
+			"Toutes les sessions sont supprimées avec leurs messages, sauf la session principale et celles liées à un canal ou à une tâche planifiée. Cette action est irréversible.",
 		deleteSessions: "Supprimer toutes les sessions",
 		templateFailed: "Impossible de charger l’exemple (HTTP {{status}})",
 		savedRestartFor: "Enregistré. Redémarrez Antre pour appliquer : {{paths}}. Le reste est déjà appliqué.",
