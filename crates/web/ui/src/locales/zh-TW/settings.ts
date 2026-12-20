@@ -982,7 +982,7 @@ export default {
 		netbirdServeHint: "僅限你的 NetBird 網路中的裝置。",
 		tabOn: "已開啟",
 		funnelRisk: "網際網路上的任何人，透過 HTTPS。Antre 的程式碼未經安全稽核，風險自負。",
-		funnelConfirm: "要使用 Funnel 將 Antre 開放到網際網路嗎？",
+		funnelConfirm: "要啟用 Funnel 並將 Antre 開放到網際網路嗎？",
 		funnelConfirmText: "任何擁有該網址的人都能存取 Antre 的登入頁面。Antre 的程式碼未經安全稽核，風險自負。",
 		hostname: "主機名稱",
 		url: "網址",

@@ -74,7 +74,10 @@ test.describe("Remote access", () => {
 		const funnel = page.getByRole("radio", { name: /^Funnel/ });
 		await expect(funnel).toContainText("Anyone on the internet, over HTTPS.");
 		await funnel.click();
-		const question = page.getByRole("alertdialog", { name: "Open Antre to the internet with Funnel?", exact: true });
+		const question = page.getByRole("alertdialog", {
+			name: "Enable Funnel and open Antre to the internet?",
+			exact: true,
+		});
 		await question.getByRole("button", { name: "Cancel", exact: true }).click();
 		await expect(question).toHaveCount(0);
 		await expect(page.getByRole("radio", { name: /^Off/ })).toBeChecked();
@@ -206,7 +209,9 @@ test.describe("Remote access", () => {
 		);
 		await page.getByRole("tab", { name: /Tailscale/ }).click();
 		await page.getByRole("radio", { name: /^Funnel/ }).click();
-		await expect(page.getByRole("alertdialog")).toHaveAccessibleName("Ouvrir Antre à Internet avec Funnel\u00a0?");
+		await expect(page.getByRole("alertdialog")).toHaveAccessibleName(
+			"Activer Funnel et ouvrir Antre à Internet\u00a0?",
+		);
 		expect(pageErrors).toEqual([]);
 	});
 });

@@ -979,7 +979,7 @@ export default {
 		netbirdServeHint: "仅限你的 NetBird 网络中的设备。",
 		tabOn: "已开启",
 		funnelRisk: "互联网上的任何人，通过 HTTPS。Antre 的代码未经过安全审计，风险自负。",
-		funnelConfirm: "使用 Funnel 将 Antre 开放到互联网？",
+		funnelConfirm: "启用 Funnel 并将 Antre 开放到互联网？",
 		funnelConfirmText: "任何拥有该地址的人都能访问 Antre 的登录页面。Antre 的代码未经过安全审计，风险自负。",
 		hostname: "主机名",
 		url: "地址",

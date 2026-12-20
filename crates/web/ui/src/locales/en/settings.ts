@@ -1010,7 +1010,7 @@ export default {
 		netbirdServeHint: "Only the devices of your NetBird network.",
 		tabOn: "On",
 		funnelRisk: "Anyone on the internet, over HTTPS. The code of Antre has had no security audit: at your own risk.",
-		funnelConfirm: "Open Antre to the internet with Funnel?",
+		funnelConfirm: "Enable Funnel and open Antre to the internet?",
 		funnelConfirmText:
 			"Anyone who has the address reaches the login page of Antre. The code of Antre has had no security audit: at your own risk.",
 		hostname: "Host name",
