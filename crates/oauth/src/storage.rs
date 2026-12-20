@@ -3,7 +3,7 @@ use std::{collections::HashMap, path::PathBuf};
 use tracing::{debug, info, warn};
 
 use crate::{
-    Result,
+    Error, Result,
     account::{DEFAULT_ACCOUNT_ID, TokenKey},
     config_dir::antre_config_dir,
     types::OAuthTokens,
@@ -49,9 +49,8 @@ impl TokenStore {
             Ok(m) => m,
             Err(e) => {
                 warn!(
-                    path = %path,
                     provider,
-                    error = %e,
+                    error = %Error::unreadable(&self.path, &e),
                     "token file parse failed"
                 );
                 return None;
@@ -109,7 +108,8 @@ impl TokenStore {
             Err(e) => return Err(e.into()),
         };
 
-        let mut map: HashMap<String, OAuthTokens> = serde_json::from_str(&data)?;
+        let mut map: HashMap<String, OAuthTokens> =
+            serde_json::from_str(&data).map_err(|error| Error::unreadable(&self.path, &error))?;
         if map.remove(provider).is_none() {
             return Ok(());
         }

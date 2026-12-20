@@ -280,3 +280,15 @@ fn token_store_keeps_accounts_apart_and_reads_legacy_tokens_as_default() {
     assert_eq!(tokens.access_token.expose_secret(), "work-token");
     assert!(store.load_any("kimi-code").is_none());
 }
+
+#[test]
+fn the_error_of_a_damaged_token_store_does_not_quote_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("oauth_tokens.json");
+    std::fs::write(&path, r#"{"openai-codex":"secret-value"}"#).unwrap();
+
+    let error = TokenStore::with_path(path).delete("mcp:notes").unwrap_err();
+
+    assert!(error.to_string().contains("oauth_tokens.json"));
+    assert!(!error.to_string().contains("secret-value"));
+}

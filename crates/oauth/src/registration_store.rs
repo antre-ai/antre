@@ -12,7 +12,7 @@ use {
     tracing::{debug, info, warn},
 };
 
-use crate::{Result, config_dir::antre_config_dir};
+use crate::{Error, Result, config_dir::antre_config_dir};
 
 /// A stored dynamic client registration.
 #[derive(Clone, Serialize, Deserialize)]
@@ -87,9 +87,8 @@ impl RegistrationStore {
             Ok(m) => m,
             Err(e) => {
                 warn!(
-                    path = %self.path.display(),
                     server_key,
-                    error = %e,
+                    error = %Error::unreadable(&self.path, &e),
                     "registration file parse failed"
                 );
                 return None;
@@ -153,7 +152,8 @@ impl RegistrationStore {
             Err(e) => return Err(e.into()),
         };
 
-        let mut map: HashMap<String, StoredRegistration> = serde_json::from_str(&data)?;
+        let mut map: HashMap<String, StoredRegistration> =
+            serde_json::from_str(&data).map_err(|error| Error::unreadable(&self.path, &error))?;
         let hashed = map.remove(&server_key);
         let plain = map.remove(server_url);
         if hashed.is_none() && plain.is_none() {
@@ -278,6 +278,21 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = RegistrationStore::with_path(dir.path().to_path_buf());
         assert!(store.delete("https://mcp.example.com").is_err());
+    }
+
+    #[test]
+    fn the_error_of_a_damaged_store_does_not_quote_it() {
+        let (dir, store) = temp_store();
+        std::fs::write(
+            dir.path().join("registrations.json"),
+            r#"{"other":"secret-value"}"#,
+        )
+        .unwrap();
+
+        let error = store.delete("https://mcp.example.com").unwrap_err();
+
+        assert!(error.to_string().contains("registrations.json"));
+        assert!(!error.to_string().contains("secret-value"));
     }
 
     #[test]
