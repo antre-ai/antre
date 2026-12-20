@@ -4,7 +4,7 @@ export default {
 	title: "模型与提供商",
 	addProvider: "添加提供商",
 	description: "提供商为你的智能体提供用来回答的模型。你可以添加多个提供商，并在它们的模型之间切换。",
-	failedToLoadProviders: "无法加载提供商。",
+	failedToLoadProviders: "无法加载提供商",
 	failedToDetectModels: "无法检查哪些模型可用。",
 	failedToDeleteProvider: "无法删除提供商。",
 	failedToUpdateModel: "无法更新模型。",

@@ -7,6 +7,7 @@ import { Badge } from "../../components/ui/Badge";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import { Actions } from "../../components/ui/Card";
 import { ActionCards, type Choice, ChoiceCards, MultiChoiceCards } from "../../components/ui/ChoiceCards";
+import { RetryNotice } from "../../components/ui/Failures";
 import { Field } from "../../components/ui/Field";
 import { Icon } from "../../components/ui/Icon";
 import { SearchInput, TextField } from "../../components/ui/Input";
@@ -30,6 +31,12 @@ import {
 	validateProviderKey,
 } from "../../provider-validation";
 import { localizeProviderNames } from "../../providers/names";
+import {
+	BYOM_PROVIDERS,
+	OPENAI_COMPATIBLE_PROVIDERS,
+	sortProviders,
+	stripModelNamespace,
+} from "../../providers/shared";
 import { reasonOf } from "../../refusal";
 import { serverText } from "../../server-text";
 import { textsMatch } from "../../text-search";
@@ -48,18 +55,6 @@ import type {
 
 // ── Constants ───────────────────────────────────────────────
 
-const OPENAI_COMPATIBLE = [
-	"openai",
-	"mistral",
-	"openrouter",
-	"cerebras",
-	"minimax",
-	"moonshot",
-	"venice",
-	"nearai",
-	"ollama",
-];
-const BYOM_PROVIDERS = ["venice"];
 const RECOMMENDED_PROVIDERS = new Set([
 	"anthropic",
 	"openai",
@@ -74,16 +69,6 @@ const RECOMMENDED_PROVIDERS = new Set([
 
 // ── Helper functions ────────────────────────────────────────
 
-export function sortProviders(list: ProviderInfo[]): ProviderInfo[] {
-	list.sort((a, b) => {
-		const aOrder = Number.isFinite(a.uiOrder) ? (a.uiOrder as number) : Number.MAX_SAFE_INTEGER;
-		const bOrder = Number.isFinite(b.uiOrder) ? (b.uiOrder as number) : Number.MAX_SAFE_INTEGER;
-		if (aOrder !== bOrder) return aOrder - bOrder;
-		return a.displayName.localeCompare(b.displayName);
-	});
-	return list;
-}
-
 function normalizeProviderToken(value: string | undefined): string {
 	return String(value || "")
 		.toLowerCase()
@@ -94,12 +79,6 @@ function normalizeModelToken(value: string | undefined): string {
 	return String(value || "")
 		.trim()
 		.toLowerCase();
-}
-
-function stripModelNamespace(modelId: string | undefined): string {
-	if (!modelId || typeof modelId !== "string") return "";
-	const sep = modelId.lastIndexOf("::");
-	return sep >= 0 ? modelId.slice(sep + 2) : modelId;
 }
 
 function resolveSavedModelSelection(
@@ -289,7 +268,7 @@ function OnboardingProviderRow(props: OnboardingProviderRowProps): VNode {
 		if (isModelSelect || isOAuth || isLocal) focusNext(`#${CSS.escape(rowId)}`);
 	}, [isModelSelect, isOAuth, isLocal]);
 
-	const supportsEndpoint = OPENAI_COMPATIBLE.includes(provider.name);
+	const supportsEndpoint = OPENAI_COMPATIBLE_PROVIDERS.includes(provider.name);
 	const needsModel = BYOM_PROVIDERS.includes(provider.name);
 	const keyHelp = providerApiKeyHelp(provider);
 
@@ -557,6 +536,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 	const [providers, setProviders] = useState<ProviderInfo[]>([]);
 	const [acpAgents, setAcpAgents] = useState<ExternalAgentInfo[]>([]);
 	const [loading, setLoading] = useState(true);
+	const [loadFailure, setLoadFailure] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [showAllProviders, setShowAllProviders] = useState(false);
 	const [configuring, setConfiguring] = useState<string | null>(null);
@@ -600,17 +580,21 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 			.catch(() => null);
 	}
 
+	function loadProviders(cancelled: () => boolean): void {
+		setLoading(true);
+		sendRpc<ProviderInfo[]>("providers.available", {}, { waitForConnection: true }).then((res) => {
+			if (cancelled()) return;
+			setLoading(false);
+			setLoadFailure(res.ok ? null : reasonOf(res.error));
+			if (!res.ok) return;
+			setProviders(sortProviders(localizeProviderNames(res.payload || [])));
+			refreshAcpAgents(cancelled);
+		});
+	}
+
 	useEffect(() => {
 		let cancelled = false;
-		sendRpc<ProviderInfo[]>("providers.available", {}, { waitForConnection: true }).then((res) => {
-			if (cancelled) return;
-			if (res.ok) {
-				setProviders(sortProviders(localizeProviderNames(res.payload || [])));
-				refreshAcpAgents(() => cancelled);
-			}
-			setLoading(false);
-			if (!res.ok) setError(reasonOf(res.error, t("providers:failedToLoadProviders")));
-		});
+		loadProviders(() => cancelled);
 		return () => {
 			cancelled = true;
 		};
@@ -1015,7 +999,7 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 		setError(null);
 	}
 
-	if (loading) return <Loading block label={t("onboarding:provider.loadingLlms")} />;
+	if (loading && !loadFailure) return <Loading block label={t("onboarding:provider.loadingLlms")} />;
 
 	const configuredProviders = providers.filter((p) => p.configured);
 	const recommendedProviders = providers.filter((p) => p.configured || RECOMMENDED_PROVIDERS.has(p.name));
@@ -1102,6 +1086,15 @@ export function ProviderStep({ onNext, onBack }: { onNext: () => void; onBack?: 
 						))}
 					</div>
 				</Notice>
+			) : null}
+			{loadFailure ? (
+				<RetryNotice
+					title={t("providers:failedToLoadProviders")}
+					retrying={loading}
+					onRetry={() => loadProviders(() => false)}
+				>
+					{loadFailure}
+				</RetryNotice>
 			) : null}
 			{recommendedProviders.length > 0 ? (
 				<Section title={t("onboarding:provider.recommended")}>

@@ -15,6 +15,7 @@ import { showLocalModels } from "./LocalModels";
 import { localizeProviderNames } from "./names";
 import { showOAuthSignIn } from "./OAuthSignIn";
 import { showStep } from "./setup";
+import { sortProviders } from "./shared";
 import type { ProviderInfo } from "./types";
 
 /** What the provider asks for. */
@@ -71,12 +72,6 @@ function ProviderList({ providers, error }: ProviderListProps): VNode {
 	);
 }
 
-function sortProviders(providers: ProviderInfo[]): ProviderInfo[] {
-	const order = ({ uiOrder }: ProviderInfo): number =>
-		Number.isFinite(uiOrder) ? (uiOrder as number) : Number.MAX_SAFE_INTEGER;
-	return providers.sort((one, other) => order(one) - order(other) || one.displayName.localeCompare(other.displayName));
-}
-
 function showProviderForm(provider: ProviderInfo): void {
 	if (provider.authType === "oauth") showOAuthSignIn(provider, openProviderModal);
 	else if (provider.authType === "local") showLocalModels(provider, openProviderModal);
@@ -98,6 +93,6 @@ export function openProviderModal(): void {
 	});
 	void sendRpc<ProviderInfo[]>("providers.available", {}).then((res) => {
 		if (res?.ok) providers.value = sortProviders(localizeProviderNames(res.payload || []));
-		else error.value = reasonOf(res?.error, t("providers:failedToLoadProviders"));
+		else error.value = reasonOf(res?.error);
 	});
 }

@@ -131,6 +131,7 @@ export default {
 		deleteText: "使用它的指令將無法再找到它，其值也無法再讀取。",
 		deleteVariable: "刪除變數",
 		variableDeleted: "已刪除 {{name}}",
+		loadFailed: "無法載入環境變數",
 		noVariables: "尚無變數",
 		vaultUnlocked: "保險庫已解鎖",
 		keysEncrypted: "變數值以加密方式儲存。",

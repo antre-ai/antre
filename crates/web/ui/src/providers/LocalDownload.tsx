@@ -10,8 +10,8 @@ import { t } from "../i18n";
 import { reasonOf } from "../refusal";
 import type { RpcResponse } from "../types";
 import { showFailure, showOutcome } from "./outcome";
+import { refreshProviderViews } from "./refresh-views";
 import { isShown, type SetupStep, showStep } from "./setup";
-import { refreshProviderViews } from "./shared";
 import type { LocalLlmDownloadPayload, ProviderInfo } from "./types";
 
 const POLL_MS = 2000;

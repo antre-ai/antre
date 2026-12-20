@@ -4,7 +4,7 @@ export default {
 	title: "模型與供應商",
 	addProvider: "新增供應商",
 	description: "供應商提供代理回答時使用的模型。你可以新增多個供應商，並在各家的模型之間切換。",
-	failedToLoadProviders: "無法載入供應商。",
+	failedToLoadProviders: "無法載入供應商",
 	failedToDetectModels: "無法檢查哪些模型可以使用。",
 	failedToDeleteProvider: "無法刪除供應商。",
 	failedToUpdateModel: "無法更新模型。",

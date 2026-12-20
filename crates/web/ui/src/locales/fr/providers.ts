@@ -5,7 +5,7 @@ export default {
 	addProvider: "Ajouter un fournisseur",
 	description:
 		"Les fournisseurs donnent à vos agents les modèles avec lesquels ils répondent. Ajoutez-en plusieurs et passez d’un modèle à l’autre.",
-	failedToLoadProviders: "Impossible de charger les fournisseurs.",
+	failedToLoadProviders: "Impossible de charger les fournisseurs",
 	failedToDetectModels: "Impossible de vérifier quels modèles sont utilisables.",
 	failedToDeleteProvider: "Impossible de supprimer le fournisseur.",
 	failedToUpdateModel: "Impossible de mettre à jour le modèle.",

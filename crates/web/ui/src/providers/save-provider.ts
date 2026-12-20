@@ -4,7 +4,8 @@ import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { saveProviderKey, testModel } from "../provider-validation";
 import { reasonOf } from "../refusal";
-import { refreshProviderViews, shouldUseCustomProviderForOpenAi, stripModelNamespace } from "./shared";
+import { refreshProviderViews } from "./refresh-views";
+import { shouldUseCustomProviderForOpenAi, stripModelNamespace } from "./shared";
 import type { AddCustomPayload, ProviderInfo } from "./types";
 
 export interface Credentials {

@@ -4,7 +4,7 @@ export default {
 	title: "Models and providers",
 	addProvider: "Add a provider",
 	description: "Providers give your agents the models they answer with. Add several and switch between their models.",
-	failedToLoadProviders: "Could not load the providers.",
+	failedToLoadProviders: "Could not load the providers",
 	failedToDetectModels: "Could not check which models can be used.",
 	failedToDeleteProvider: "Could not delete the provider.",
 	failedToUpdateModel: "Could not update the model.",

@@ -165,7 +165,7 @@ export async function fetchProviders(): Promise<void> {
 	// A later load may have answered first; its data is newer.
 	if (fetchId !== latestFetch) return;
 	const failed = [providersRes, modelsRes].find((res) => !res?.ok);
-	loadError.value = failed ? reasonOf(failed?.error, t("providers:failedToLoadProviders")) : "";
+	loadError.value = failed ? reasonOf(failed?.error) : "";
 	if (providersRes?.ok) {
 		providerInfos.value = localizeProviderNames(rows(providersRes.payload)).filter((info) => info.configured);
 		loaded.value = true;

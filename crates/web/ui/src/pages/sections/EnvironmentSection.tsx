@@ -285,7 +285,7 @@ export function EnvironmentSection(): VNode {
 			) : (
 				<>
 					{loadError ? (
-						<RetryNotice title={t("errors:codes.ENV_LIST_FAILED")} onRetry={fetchEnvVars}>
+						<RetryNotice title={t("settings:environment.loadFailed")} onRetry={fetchEnvVars}>
 							{loadError}
 						</RetryNotice>
 					) : null}

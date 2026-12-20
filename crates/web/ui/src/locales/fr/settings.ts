@@ -142,6 +142,7 @@ export default {
 		deleteText: "Les commandes qui l’utilisent ne la trouveront plus, et sa valeur ne peut pas être relue.",
 		deleteVariable: "Supprimer la variable",
 		variableDeleted: "Variable {{name}} supprimée",
+		loadFailed: "Impossible de charger les variables d’environnement",
 		noVariables: "Aucune variable pour l’instant",
 		vaultUnlocked: "Coffre déverrouillé",
 		keysEncrypted: "Les valeurs sont stockées chiffrées.",

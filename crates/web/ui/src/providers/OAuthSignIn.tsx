@@ -14,8 +14,8 @@ import { reasonOf } from "../refusal";
 import { LoginCode } from "./LoginCode";
 import { showModelChoice } from "./ModelChoice";
 import { showOutcome } from "./outcome";
+import { refreshProviderViews } from "./refresh-views";
 import { isShown, type SetupStep, showStep } from "./setup";
-import { refreshProviderViews } from "./shared";
 import type { ModelEntry, ProviderInfo } from "./types";
 
 const POLL_MS = 2000;

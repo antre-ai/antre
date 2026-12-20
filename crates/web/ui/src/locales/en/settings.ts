@@ -142,6 +142,7 @@ export default {
 		deleteText: "The commands that use it will no longer find it, and its value can’t be read back.",
 		deleteVariable: "Delete the variable",
 		variableDeleted: "{{name}} deleted",
+		loadFailed: "Could not load the environment variables",
 		noVariables: "No variables yet",
 		vaultUnlocked: "Vault unlocked",
 		keysEncrypted: "The values are stored encrypted.",

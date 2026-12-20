@@ -482,7 +482,7 @@ test.describe("Onboarding, when something goes wrong", () => {
 			channel: "Matrix",
 			connect: "Connect Matrix",
 			fields: {
-				"Matrix user ID (required)": "Enter the Matrix user ID to log in with a password.",
+				"Matrix user ID": "Enter the Matrix user ID to log in with a password.",
 				Password: "Enter the password.",
 			},
 		},

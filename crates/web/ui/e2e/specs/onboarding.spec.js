@@ -319,13 +319,25 @@ test.describe("Onboarding wizard", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
-	test("LLM step says why it has no provider", async ({ page }) => {
+	test("LLM step says why it has no provider, and asks again", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		await mockRpcs(page, { "providers.available": { __error: "The provider list is locked" } });
+		let locked = true;
+		await mockRpcs(page, {
+			"providers.available": () =>
+				locked
+					? { __error: "The provider list is locked" }
+					: [{ name: "openai", displayName: "OpenAI", authType: "api-key", configured: false }],
+		});
 		await page.goto("/onboarding");
 		expect(await moveToLlmStep(page)).toBeTruthy();
-		await expect(page.getByRole("alert")).toContainText("The provider list is locked");
+		const failure = page.getByRole("alert");
+		await expect(failure).toContainText("Could not load the providers");
+		await expect(failure).toContainText("The provider list is locked");
 		await expect(page.getByRole("button", { name: "Skip for now", exact: true })).toBeVisible();
+		locked = false;
+		await failure.getByRole("button", { name: "Retry", exact: true }).click();
+		await expect(page.getByText("OpenAI", { exact: true })).toBeVisible();
+		await expect(failure).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

@@ -17,9 +17,9 @@ import { t } from "../i18n";
 import { reasonOf } from "../refusal";
 import { serverText } from "../server-text";
 import { showModelDownloadProgress } from "./LocalDownload";
+import { refreshProviderViews } from "./refresh-views";
 import { SetupSearch } from "./SetupSearch";
 import { focusField, focusFieldAtFault, isShown, type SetupStep, showStep } from "./setup";
-import { refreshProviderViews } from "./shared";
 import type { BackendInfo, HfSearchResult, LocalModelInfo, ModelsData, ProviderInfo, SystemInfo } from "./types";
 
 const SEARCH_DELAY_MS = 500;
