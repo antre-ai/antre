@@ -282,6 +282,29 @@ async fn commit_push_and_shared_branch_refusal() {
 }
 
 #[tokio::test]
+async fn a_branch_deleted_on_the_remote_can_be_pushed_again() {
+    let (root, work) = repo_with_origin().await;
+    git(&work, &["switch", "-q", "-c", "antre/s1"]).await;
+    git(&work, &["commit", "-q", "--allow-empty", "-m", "b"]).await;
+    push(&work, PushOptions::default(), Vec::new())
+        .await
+        .unwrap();
+
+    git(&root.path().join("origin.git"), &[
+        "branch", "-q", "-D", "antre/s1",
+    ])
+    .await;
+    git(&work, &["fetch", "-q", "--prune"]).await;
+    assert_eq!(status(&work).await.unwrap().upstream, None);
+
+    push(&work, PushOptions::default(), Vec::new())
+        .await
+        .unwrap();
+    let tracked = status(&work).await.unwrap();
+    assert_eq!(tracked.upstream.as_deref(), Some("origin/antre/s1"));
+}
+
+#[tokio::test]
 async fn rebase_moves_the_branch_or_reports_conflicts() {
     let (root, work) = repo_with_origin().await;
     git(&work, &["switch", "-q", "-c", "antre/s1"]).await;

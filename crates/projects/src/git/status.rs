@@ -53,6 +53,7 @@ pub struct RepoStatus {
     pub branch: Option<String>,
     /// `None` before the first commit.
     pub head: Option<String>,
+    /// `None` too when the remote branch it names was deleted.
     pub upstream: Option<String>,
     pub ahead: u32,
     pub behind: u32,
@@ -88,9 +89,11 @@ pub async fn status(dir: &Path) -> Result<RepoStatus> {
 #[must_use]
 pub fn parse_status(raw: &str) -> RepoStatus {
     let mut status = RepoStatus::default();
+    let mut compared = false;
     let mut records = raw.split('\0');
     while let Some(record) = records.next() {
         if let Some(header) = record.strip_prefix("# ") {
+            compared |= header.starts_with("branch.ab ");
             parse_header(&mut status, header);
             continue;
         }
@@ -119,6 +122,10 @@ pub fn parse_status(raw: &str) -> RepoStatus {
             _ => None,
         };
         status.files.extend(file);
+    }
+    // Git still names a deleted upstream, but has nothing to compare with.
+    if !compared {
+        status.upstream = None;
     }
     status
 }
@@ -199,6 +206,15 @@ mod tests {
         assert!(status.files[3].conflicted);
         assert!(status.files[4].untracked);
         assert!(status.has_staged());
+    }
+
+    #[test]
+    fn a_deleted_upstream_is_no_upstream() {
+        let status = parse_status(
+            "# branch.oid 1234abcd\0# branch.head antre/s1\0# branch.upstream origin/antre/s1\0",
+        );
+        assert_eq!(status.branch.as_deref(), Some("antre/s1"));
+        assert_eq!(status.upstream, None);
     }
 
     #[test]
