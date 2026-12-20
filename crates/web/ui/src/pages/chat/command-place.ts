@@ -16,10 +16,15 @@ export interface CommandPlace {
 	say: (kind: "system" | "error", text: string) => HTMLElement | null;
 }
 
+/** Whether the thread of the session is on screen: not while another page is. */
+export function isSessionOpen(key: string): boolean {
+	return S.activeSessionKey === key && S.chatMsgBox !== null;
+}
+
 /** Where a command is given: asked before the request, it says where the answer goes. */
 export function commandPlace(): CommandPlace {
 	const key = S.activeSessionKey;
-	const isOpen = () => S.activeSessionKey === key && S.chatMsgBox !== null;
+	const isOpen = () => isSessionOpen(key);
 	return {
 		key,
 		isOpen,

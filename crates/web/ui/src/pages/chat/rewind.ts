@@ -14,6 +14,8 @@ import * as S from "../../state";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
 import { dispatchChatMessage } from "./chat-send";
+import { isSessionOpen } from "./command-place";
+import { saveDraft } from "./composer-drafts";
 import type { UserItem } from "./transcript/model";
 import { transcriptItems } from "./transcript/store";
 
@@ -94,7 +96,7 @@ async function restoreFilesFor(sessionKey: string, runIds: string[]): Promise<Fi
 }
 
 /** Wait until `sessionKey` is on screen and its history has loaded. */
-export function waitForSessionReady(sessionKey: string, timeoutMs = 10_000): Promise<void> {
+function waitForSessionReady(sessionKey: string, timeoutMs = 10_000): Promise<void> {
 	return new Promise((resolve, reject) => {
 		let stop: (() => void) | null = null;
 		const timer = setTimeout(() => {
@@ -111,13 +113,24 @@ export function waitForSessionReady(sessionKey: string, timeoutMs = 10_000): Pro
 	});
 }
 
-function putInComposer(text: string): void {
+/** The composer of another session is not for this text: it waits as a draft. */
+function putInComposer(sessionKey: string, text: string): void {
 	const input = S.chatInput as HTMLTextAreaElement | null;
-	if (!input) return;
+	if (!(input && isSessionOpen(sessionKey))) {
+		saveDraft(sessionKey, text);
+		return;
+	}
 	input.value = text;
 	input.dispatchEvent(new Event("input"));
 	input.focus();
 	input.setSelectionRange(text.length, text.length);
+}
+
+/** Shows what the server changed in the conversation, unless the user has left it. */
+export async function showSessionAgain(sessionKey: string): Promise<void> {
+	if (!isSessionOpen(sessionKey)) return;
+	switchSession(sessionKey);
+	await waitForSessionReady(sessionKey);
 }
 
 /**
@@ -141,9 +154,8 @@ export async function editFrom(
 	}
 	const outcome = await truncateTo(sessionKey, point.index, mode === "both");
 	fetchSessions();
-	switchSession(sessionKey);
-	await waitForSessionReady(sessionKey).catch(() => undefined);
-	putInComposer(point.text);
+	await showSessionAgain(sessionKey).catch(() => undefined);
+	putInComposer(sessionKey, point.text);
 	if (outcome?.errors.length) {
 		showToast(t("chat:edit.restoreErrors", { count: outcome.errors.length }), "error");
 	} else if (mode === "both" && outcome) {
@@ -160,7 +172,6 @@ export async function regenerateLastTurn(sessionKey: string): Promise<void> {
 	if (!last) throw new Error(t("chat:edit.nothingToRegenerate"));
 	if (last.hasAttachments) throw new Error(t("chat:edit.regenerateAttachments"));
 	await truncateTo(sessionKey, last.index);
-	switchSession(sessionKey);
-	await waitForSessionReady(sessionKey);
+	await showSessionAgain(sessionKey);
 	await dispatchChatMessage({ sessionKey, text: last.text });
 }

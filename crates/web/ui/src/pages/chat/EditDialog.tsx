@@ -127,6 +127,7 @@ function OpenEditDialog({ sessionKey, points, target, onClose }: OpenEditDialogP
 		<Dialog
 			open
 			onClose={onClose}
+			dismissible={!busy}
 			title={chatT(point ? "edit.title" : "edit.pickTitle")}
 			message={<FormMessage {...failure} />}
 			footerStart={
@@ -138,9 +139,12 @@ function OpenEditDialog({ sessionKey, points, target, onClose }: OpenEditDialogP
 			}
 			footer={
 				<>
-					<Button onClick={onClose}>{chatT("edit.cancel")}</Button>
+					{/* The server is at work: it would finish whatever one presses here. */}
+					<Button onClick={busy ? undefined : onClose} aria-disabled={busy || undefined}>
+						{chatT("edit.cancel")}
+					</Button>
 					{point ? (
-						<Button ref={confirmRef} variant="primary" icon="rewind" disabled={busy} onClick={() => void confirm()}>
+						<Button ref={confirmRef} variant="primary" icon="rewind" busy={busy} onClick={() => void confirm()}>
 							{chatT(mode === "code" ? "edit.confirmCode" : "edit.confirm")}
 						</Button>
 					) : null}

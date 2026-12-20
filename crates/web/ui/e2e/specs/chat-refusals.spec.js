@@ -222,6 +222,51 @@ test.describe("What the server refuses in a session", () => {
 			expect(errors).toEqual([]);
 		});
 
+		test("does not bring back the session where a message is edited, nor touch what is typed elsewhere", async ({
+			page,
+		}) => {
+			const { errors, rpc } = await open(page);
+			const held = await holdRpc(page, "sessions.truncate");
+			const input = page.locator("#chatInput");
+			await page.getByRole("button", { name: "Edit the message", exact: true }).click();
+			await expect.poll(held.count).toBe(1);
+			await leave(page);
+			await input.fill("a draft of mine");
+			const switches = rpc.count("sessions.switch");
+			await held.answer({ messageCount: 0, removed: 2 });
+			await expect
+				.poll(() => page.evaluate(() => localStorage.getItem("antre-composer-drafts")))
+				.toContain("first question");
+			expect(rpc.count("sessions.switch")).toBe(switches);
+			await expect(input).toHaveValue("a draft of mine");
+			await back(page);
+			await expect(input).toHaveValue("first question");
+			expect(errors).toEqual([]);
+		});
+
+		test("does not bring back the session whose version changes", async ({ page }) => {
+			const { errors, rpc } = await openChat(page, {
+				history: HISTORY.slice(0, 2),
+				answers: {
+					...TWO_SESSIONS,
+					"sessions.versions": ({ key }) => ({
+						key,
+						groups: key === "main" ? [{ anchor: 0, positions: [1, 2], active: 2, userRankFromEnd: 0 }] : [],
+						filesChanged: false,
+					}),
+				},
+			});
+			const held = await holdRpc(page, "sessions.switch_version");
+			await page.getByRole("button", { name: "Previous version", exact: true }).click();
+			await expect.poll(held.count).toBe(1);
+			await leave(page);
+			const switches = rpc.count("sessions.switch");
+			await held.answer({});
+			expect(rpc.count("sessions.switch")).toBe(switches);
+			await expect(page).toHaveURL(/\/chats\/session/);
+			expect(errors).toEqual([]);
+		});
+
 		test("is not a card in another thread", async ({ page }) => {
 			const { errors } = await open(page);
 			const cards = {
@@ -468,6 +513,35 @@ test.describe("What the server refuses in a session", () => {
 		"shell_tasks.list": { tasks: [COMMAND] },
 		"delegation.list": { tasks: [TASK] },
 	};
+
+	test("the dialog that goes back to a message stays until the server is done", async ({ page }) => {
+		const { errors } = await openChat(page, {
+			history: HISTORY,
+			answers: { "sessions.rewind_points": { points: POINTS.map((point) => ({ ...point, filesChanged: true })) } },
+		});
+		const held = await holdRpc(page, "sessions.truncate");
+		await page
+			.locator("#messages .msg-user-group")
+			.filter({ hasText: "second question" })
+			.getByRole("button", { name: "Edit the message", exact: true })
+			.click();
+		const dialog = page.getByRole("dialog", { name: "Edit the message", exact: true });
+		const confirm = dialog.getByRole("button", { name: "Edit the message", exact: true });
+		const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
+		await confirm.click();
+		await expect(confirm).toHaveAttribute("aria-busy", "true");
+		await expect(confirm).toBeFocused();
+		await expect(cancel).toHaveAttribute("aria-disabled", "true");
+		await cancel.click({ force: true });
+		await page.keyboard.press("Escape");
+		await expect(dialog.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+		await expect(dialog).toBeVisible();
+		await held.answer(REFUSED);
+		await expect(dialog.getByRole("alert")).toContainText(WHY);
+		await cancel.click();
+		await expect(dialog).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
 
 	test("a button whose action is refused says why and keeps the keyboard", async ({ page }) => {
 		const refused = ["goal.stop", "goal.pause", "loop.stop", "shell_tasks.stop", "delegation.cancel"];

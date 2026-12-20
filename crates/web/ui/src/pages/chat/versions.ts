@@ -9,10 +9,10 @@
 import { effect, signal } from "@preact/signals";
 import { callRpc, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { clearHistoryPaginationState, clearSessionHistoryCache, switchSession } from "../../sessions";
+import { clearHistoryPaginationState, clearSessionHistoryCache } from "../../sessions";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
-import { waitForSessionReady } from "./rewind";
+import { showSessionAgain } from "./rewind";
 import type { UserItem } from "./transcript/model";
 import { transcriptItems } from "./transcript/store";
 
@@ -81,8 +81,7 @@ export async function switchVersion(
 	else if (files?.restored) showToast(t("chat:versions.filesRestored", { count: files.restored }), "success");
 	clearSessionHistoryCache(sessionKey);
 	clearHistoryPaginationState(sessionKey);
-	switchSession(sessionKey);
-	await waitForSessionReady(sessionKey).catch(() => undefined);
+	await showSessionAgain(sessionKey).catch(() => undefined);
 	await refreshVersions(sessionKey);
 }
 
