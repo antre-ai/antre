@@ -7,12 +7,12 @@ Separate Cargo workspace, not built by the root `cargo build`.
 
 ```bash
 cd apps/tauri
-node bench/build.mjs                  # dist/: connecting page + bench pages (needs crates/web/ui/node_modules and a built style.css)
-cargo run                             # default: sidecar daemon (reuses the configured one if already running)
+cargo run                             # the server chosen in the app; at first this computer (a sidecar, or the configured daemon if already running)
 cargo run -- --sidecar --isolated     # always a sidecar, own data dir
 cargo run -- --remote https://host:13131   # pair with a short code; ANTRE_API_KEY (operator.admin) skips pairing
 cargo run --features embedded -- --embedded   # needs `just build-web-assets` first
 cargo test
+node pages-test/run.mjs               # the app's own page in a browser (after a cargo build)
 npm ci && npm run tauri -- ios dev "iPhone 18 Pro"   # iOS app in the simulator (docs/src/mobile-app.md)
 ```
 
@@ -21,7 +21,14 @@ or `--antre PATH`.
 
 ## Behaviour
 
+- **Own page** (`pages/`): reaches the current server, and lists, adds and
+  forgets servers. The same page serves the desktop and mobile apps; it is the
+  only one with Tauri IPC (`src/own_page.rs`). `build.rs` copies the fonts of
+  the web UI into it, and the page into `dist/` for the desktop app.
 - **One instance**: launching the app again focuses the running window.
+- **Several servers**: "Change Server…" in the tray. The choice is kept in
+  `servers.json` and used at the next launch; the command line wins over it. A
+  sidecar keeps running while a remote server is shown.
 - **Tray**: closing the window hides it and the agent keeps running; "Quit
   Antre" in the tray (or Cmd+Q / SIGTERM) stops the window and the sidecar.
 - **Notifications**: a native notification when the sidecar crashes and
@@ -54,8 +61,7 @@ These are still missing:
   Antre run?") so channels and cron kept running, restarted it when stopped,
   and offered "Restart daemon" after an update. The shell reuses a daemon that
   is already running, so `antre service install` covers this by hand.
-- **Servers**: one `--remote URL` on the command line; no saved servers,
-  switcher, Bonjour/mDNS discovery or SSH tunnel.
+- **Servers**: no Bonjour/mDNS discovery or SSH tunnel, and no renaming.
 - **Remote TLS**: the daemon's self-signed certificate is rejected unless its
   CA is trusted by the system; the gpui app showed the fingerprint and pinned
   it.

@@ -10,10 +10,10 @@ use crate::bench::BenchPage;
 /// argument: arguments are visible to every user through `ps`.
 pub const API_KEY_ENV: &str = "ANTRE_API_KEY";
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Mode {
-    /// Attach to the daemon configured on this machine when it answers,
-    /// otherwise start one as a supervised child process.
+    /// The server chosen in the app; at first the daemon configured on this
+    /// machine when it answers, otherwise a supervised child process.
     Auto,
     /// Always start a supervised `antre` child process.
     Sidecar(SidecarOptions),

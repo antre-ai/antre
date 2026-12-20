@@ -5,8 +5,12 @@
 //! - Mobile (iOS, Android): a thin client of a remote daemon, signed in by
 //!   device pairing. See `docs/src/mobile-app.md`.
 
+mod own_page;
+mod page_script;
 mod pairing;
 mod remote_url;
+mod servers;
+mod session;
 
 #[cfg(desktop)]
 mod app;
@@ -33,12 +37,17 @@ mod probe;
 #[cfg(desktop)]
 mod render_scheme;
 #[cfg(desktop)]
+mod server_switch;
+#[cfg(desktop)]
 mod shell_key;
 #[cfg(desktop)]
 mod sidecar;
 
 #[cfg(any(mobile, test))]
 mod mobile;
+
+#[cfg(test)]
+mod pages_tests;
 
 #[cfg(desktop)]
 pub use desktop_main::run as desktop_main;

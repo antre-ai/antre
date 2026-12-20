@@ -1,8 +1,6 @@
-//! The mobile app: a thin client of one remote daemon.
+//! The mobile app: a thin client of a remote daemon.
 
 mod push;
-mod server;
-mod session;
 
 #[cfg(mobile)]
 mod app;

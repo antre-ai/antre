@@ -18,7 +18,7 @@ desktop shell is `ai.antre.desktop`).
 ## First launch
 
 1. The app asks for the server address (`https://` is assumed). It checks
-   that the address answers before going on. Plain `http://` is only
+   that the address answers before it saves it. Plain `http://` is only
    accepted for a daemon on the phone itself or the simulator's host.
 2. The app opens the daemon's pairing page, with the session named
    "Antre on iPhone" (or "Antre on Android"):
@@ -46,21 +46,35 @@ sequenceDiagram
 
 ## Later launches
 
-The app checks that the saved server answers, then opens it. When the
-server does not answer, it says so and offers **Try again** and **Change
-server**. Once the page is open, the web UI reconnects on its own after a
-network change.
+The app checks that the server used last answers, then opens it. After four
+seconds it offers **Change server**. When the server does not answer, the app
+says so and tries again every 10 seconds; **Try again now** does not wait.
+Once the page is open, the web UI reconnects on its own after a network
+change.
 
-The daemon's login page shows a **Change server** link in the app. Changing
-or forgetting the server deletes the saved session and the push keys on the
-phone. The session itself stays valid on the daemon until it expires or is
-logged out from **Settings › Devices**.
+## Several servers
+
+The app keeps a list of servers and shows one at a time. **Change server**
+opens the list, where a tap opens another server and **Add a server** adds
+one. It is in **Settings › This app**, on the daemon's login page, and on the
+app's page when a server is slow or down. A server is named after the first
+part of its host name (`box` for `https://box.example.org`). Each server has
+its own session: going back to one does not ask for a new code.
+
+**Forget this server** asks first, then deletes the server and its session
+from the phone, and the push keys: a forgotten server can no longer notify
+the phone. The other servers get the new keys the next time they are opened.
+The session itself stays valid on the daemon until it expires or is logged
+out from **Settings › Devices**. Two servers on the same host name, on
+different ports, share one cookie: forgetting one logs out of both.
+
+A notification always opens in the current server.
 
 ## Where things are stored
 
 | What | iOS | Android |
 |------|-----|---------|
-| Server address | app config directory (`server.json`) | app config directory |
+| Servers | app config directory (`servers.json`) | app config directory |
 | Device session | web view cookie store, copied to the Keychain and restored from it | web view cookie store |
 | Push keys and device id | Keychain, shared with the notification extension | app preferences, encrypted with an Android Keystore key |
 
@@ -106,10 +120,14 @@ pairs, and reports "no APNS token" instead of registering.
 
 - The daemon's pages get no Tauri IPC; only the app's own server page does.
 - Pages are marked with the `antre-app` class on `<html>` and expose
-  `window.__ANTRE_APP__` (`platform`, `deviceName`), so the web UI can adapt:
+  `window.__ANTRE_APP__` (`platform`, `deviceName`, `version`,
+  `serversUrl`), so the web UI can adapt:
   it hides the PWA install banner, names the session after the app when
   pairing starts from the login page, and says in **Settings ›
   Notifications** that the app handles notifications.
+- `serversUrl` is the address of the app's list of servers. A page may open
+  it; with `&forget` the app asks whether to forget the current server. No
+  page can change or forget a server without a tap in the app's own page.
 - Safe areas and the keyboard are handled by the web UI's mobile styles
   (`viewport-fit=cover`), as in the PWA.
 - Android's back button goes back in the web view's history before leaving
@@ -200,7 +218,7 @@ first time it registers. Tapping a notification opens its chat.
 
 ## Accepted limits
 
-- One server at a time.
+- One server on screen at a time, and no name of your own for a server yet.
 - A daemon behind a self-signed certificate is refused unless the phone
   trusts its CA.
 - No share sheet, widget or Siri shortcut yet.

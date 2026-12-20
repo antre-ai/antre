@@ -6,11 +6,12 @@
 
 use {
     cookie::{Cookie, SameSite, time::Duration},
+    tauri::WebviewWindow,
     url::Url,
 };
 
 /// The daemon's session lifetime (`Max-Age` in `auth_routes.rs`).
-#[cfg_attr(target_os = "android", allow(dead_code))]
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 const MAX_AGE: Duration = Duration::days(30);
 
 /// Must match `SESSION_COOKIE` in `crates/httpd/src/auth_middleware.rs`.
@@ -18,6 +19,7 @@ pub const SESSION_COOKIE: &str = "antre_session";
 
 /// The session cookie's value among the web view's cookies for the daemon.
 #[must_use]
+#[cfg_attr(desktop, allow(dead_code))]
 pub fn find(cookies: &[Cookie<'_>]) -> Option<String> {
     cookies
         .iter()
@@ -27,7 +29,7 @@ pub fn find(cookies: &[Cookie<'_>]) -> Option<String> {
 
 /// The cookie to put back for `server`, shaped like the one the daemon sets.
 #[must_use]
-#[cfg_attr(target_os = "android", allow(dead_code))]
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 pub fn restore(server: &Url, value: &str) -> Option<Cookie<'static>> {
     let host = server.host_str()?.to_owned();
     Some(
@@ -45,9 +47,24 @@ pub fn restore(server: &Url, value: &str) -> Option<Cookie<'static>> {
 /// Keychain account for a daemon: its origin, so two daemons never share
 /// a session.
 #[must_use]
-#[cfg_attr(target_os = "android", allow(dead_code))]
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 pub fn account(server: &Url) -> String {
     server.origin().ascii_serialization()
+}
+
+/// Remove the session from the web view. Off the main thread: the cookie
+/// store answers through it.
+pub fn clear(window: &WebviewWindow, server: &Url) {
+    let Ok(cookies) = window.cookies_for_url(server.clone()) else {
+        return;
+    };
+    for cookie in cookies {
+        if cookie.name() == SESSION_COOKIE
+            && let Err(error) = window.delete_cookie(cookie)
+        {
+            tracing::warn!(%error, "could not remove the session");
+        }
+    }
 }
 
 #[allow(clippy::unwrap_used, clippy::expect_used)]

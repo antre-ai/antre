@@ -3,7 +3,7 @@
   "productName": "Antre",
   "identifier": "ai.antre.mobile",
   "build": {
-    "frontendDist": "./mobile"
+    "frontendDist": "./pages"
   },
   "bundle": {
     "iOS": {

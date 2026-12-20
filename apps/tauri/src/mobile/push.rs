@@ -15,12 +15,6 @@ use {
 
 /// Same client id on every launch: the daemon keeps one presence per client.
 const PRESENCE_CLIENT: &str = "app";
-/// The app's own page, opened to pick another server.
-pub const CHANGE_SERVER_URL: &str = if cfg!(target_os = "android") {
-    "http://tauri.localhost/index.html?change"
-} else {
-    "tauri://localhost/index.html?change"
-};
 /// The daemon forgets presence after two minutes.
 const PRESENCE_INTERVAL_MS: u32 = 60_000;
 
@@ -93,21 +87,14 @@ pub fn register_script(server: &Url, registration: &DeviceRegistration) -> anyho
     ))
 }
 
-/// Run before every page's own scripts. On the app's own pages it does
-/// nothing. On the daemon it marks the page as shown in the app, offers a
-/// way back to the server choice from the sign-in page, and, once the device
-/// is registered, reports which chat is on screen so the daemon does not
-/// push about it. It knows no server: the window outlives a server change.
-pub fn init_script(platform: &str) -> anyhow::Result<String> {
-    let device_name = serde_json::to_string(&crate::pairing::device_name(platform))?;
-    let platform = serde_json::to_string(platform)?;
+/// What the phone adds to `window.__ANTRE_APP__` (`page_script`): once the
+/// device is registered, the page reports which chat is on screen so the
+/// daemon does not push about it. It knows no server: the window outlives a
+/// server change.
+pub fn presence_members() -> anyhow::Result<String> {
     let client = serde_json::to_string(PRESENCE_CLIENT)?;
     Ok(format!(
         r#"(() => {{
-  if (location.protocol !== "https:" && location.protocol !== "http:") return;
-  const markPage = () => document.documentElement?.classList.add("antre-app");
-  markPage();
-  addEventListener("DOMContentLoaded", markPage);
   let devices = null;
   let chats = null;
   let deviceId = null;
@@ -135,18 +122,6 @@ pub fn init_script(platform: &str) -> anyhow::Result<String> {
       }}),
     }}).catch(() => {{}});
   }};
-  window.__ANTRE_APP__ = Object.freeze({{
-    platform: {platform},
-    deviceName: {device_name},
-    startPresence(id, devicesBase, chatsPrefix) {{
-      deviceId = id;
-      devices = devicesBase;
-      chats = chatsPrefix;
-      report();
-      clearInterval(timer);
-      timer = setInterval(report, {PRESENCE_INTERVAL_MS});
-    }},
-  }});
   document.addEventListener("visibilitychange", report);
   addEventListener("popstate", report);
   for (const name of ["pushState", "replaceState"]) {{
@@ -157,18 +132,17 @@ pub fn init_script(platform: &str) -> anyhow::Result<String> {
       return result;
     }};
   }}
-  if (location.pathname.endsWith("/login")) {{
-    addEventListener("DOMContentLoaded", () => {{
-      const change = document.createElement("a");
-      change.href = {change_server};
-      change.textContent = "Change server";
-      change.className = "antre-app-change-server";
-      change.setAttribute("style", "position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:16px;z-index:1000;font:500 14px/1 system-ui;color:inherit;opacity:.7");
-      document.body.append(change);
-    }});
-  }}
-}})();"#,
-        change_server = serde_json::to_string(CHANGE_SERVER_URL)?,
+  return {{
+    startPresence(id, devicesBase, chatsPrefix) {{
+      deviceId = id;
+      devices = devicesBase;
+      chats = chatsPrefix;
+      report();
+      clearInterval(timer);
+      timer = setInterval(report, {PRESENCE_INTERVAL_MS});
+    }},
+  }};
+}})()"#
     ))
 }
 
@@ -317,14 +291,12 @@ mod tests {
     }
 
     #[test]
-    fn the_init_script_leaves_the_app_pages_alone() {
-        let script = init_script("ios").unwrap();
-        assert!(script.contains(
-            r#"if (location.protocol !== "https:" && location.protocol !== "http:") return;"#
-        ));
-        assert!(script.contains(r#"platform: "ios""#));
-        assert!(script.contains(r#"deviceName: "Antre on iPhone""#));
-        assert!(script.contains(r#"client_id: "app""#));
-        assert!(script.contains(r#""tauri://localhost/index.html?change""#));
+    fn the_page_reports_presence_as_one_client() {
+        let members = presence_members().unwrap();
+        assert!(members.contains(r#"client_id: "app""#));
+        assert!(members.contains("startPresence("));
+        let script = crate::page_script::init_script("ios", &members).unwrap();
+        assert!(script.contains(r#""platform":"ios""#));
+        assert!(script.contains("startPresence("));
     }
 }

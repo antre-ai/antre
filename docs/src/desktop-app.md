@@ -10,13 +10,26 @@ installers).
 
 | Launch | Daemon |
 |--------|--------|
-| `antre-shell` | The daemon configured in `~/.antre/antre.toml` when it already runs over plain HTTP, otherwise a sidecar on that same configuration |
+| `antre-shell` | The server chosen in the app. At first **This computer**: the daemon configured in `~/.antre/antre.toml` when it already runs over plain HTTP, otherwise a sidecar on that same configuration |
 | `antre-shell --sidecar [--isolated]` | Always a sidecar; `--isolated` gives it its own config and data directories |
 | `antre-shell --remote https://host:13131` | A daemon on another machine, logged in by [device pairing](device-pairing.md) |
 
 A sidecar listens on a free loopback port, is restarted with backoff when it
 crashes, and stops when the app quits. Closing the window only hides it: the
 agent keeps running until **Quit Antre** in the tray.
+
+### Choosing a server
+
+**Change Server…** in the tray opens the list of servers, like **Change
+server** on the daemon's login page. **This computer** runs the daemon
+here; **Add a server** adds a remote one (`https://` only, except on this
+machine). The choice is remembered for the next launch, in `servers.json` in
+the app's config directory, which holds no secret. A command line option wins
+over it for that launch.
+
+A sidecar that was started keeps running while another server is shown, so its
+channels and scheduled tasks go on. Chat notifications come from the server on
+screen only.
 
 ## Notifications
 

@@ -21,7 +21,7 @@ use {
         protocol::client_api::{ApprovalDecision, events},
     },
     secrecy::SecretString,
-    tauri::{AppHandle, Manager, WebviewWindow},
+    tauri::{AppHandle, Manager, WebviewWindow, async_runtime::JoinHandle},
     tauri_plugin_notification::{Action, ActionPerformed, ActionType, NotificationExt},
 };
 
@@ -52,6 +52,7 @@ struct Target {
 pub struct EventWatch {
     client: Mutex<Option<ManagedClient>>,
     targets: Mutex<Targets>,
+    task: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl EventWatch {
@@ -193,8 +194,22 @@ pub fn install(app: &AppHandle) {
     }
 }
 
-/// Start listening to the daemon the window shows.
-pub fn start(app: AppHandle, access: EventAccess, app_data: &Path) {
+/// Listen to the daemon the window now shows instead of the last one, whose
+/// notifications no longer lead anywhere.
+pub fn switch_to(app: &AppHandle, access: EventAccess, app_data: &Path) {
+    let Some(state) = app.try_state::<EventWatch>() else {
+        return;
+    };
+    let mut task = lock(&state.task);
+    if let Some(last) = task.take() {
+        last.abort();
+    }
+    state.set_client(None);
+    lock(&state.targets).entries.clear();
+    *task = start(app.clone(), access, app_data);
+}
+
+fn start(app: AppHandle, access: EventAccess, app_data: &Path) -> Option<JoinHandle<()>> {
     let (endpoint, source) = match access {
         EventAccess::Local {
             endpoint,
@@ -207,17 +222,26 @@ pub fn start(app: AppHandle, access: EventAccess, app_data: &Path) {
         EventAccess::Remote { endpoint, api_key } => (endpoint, KeySource::Fixed(api_key)),
         EventAccess::Unavailable(reason) => {
             tracing::info!(reason, "no chat notifications");
-            return;
+            return None;
         },
     };
-    tauri::async_runtime::spawn(async move {
+    Some(tauri::async_runtime::spawn(async move {
         if let Err(error) = watch(&app, endpoint, source).await {
             tracing::warn!(error = format!("{error:#}"), "chat notifications stopped");
         }
         if let Some(state) = app.try_state::<EventWatch>() {
             state.set_client(None);
         }
-    });
+    }))
+}
+
+/// Closes the connection however its task ends, also when it is aborted.
+struct OpenClient(ManagedClient);
+
+impl Drop for OpenClient {
+    fn drop(&mut self) {
+        self.0.shutdown();
+    }
 }
 
 async fn watch(app: &AppHandle, endpoint: Endpoint, source: KeySource) -> anyhow::Result<()> {
@@ -239,8 +263,9 @@ async fn watch(app: &AppHandle, endpoint: Endpoint, source: KeySource) -> anyhow
             // The daemon is usually on this machine: come back quickly.
             Backoff::new(Duration::from_millis(500), Duration::from_secs(10)),
         );
+        let client = OpenClient(client);
         if let Some(state) = app.try_state::<EventWatch>() {
-            state.set_client(Some(client.clone()));
+            state.set_client(Some(client.0.clone()));
         }
         let step = loop {
             let Some(update) = updates.recv().await else {
@@ -253,7 +278,7 @@ async fn watch(app: &AppHandle, endpoint: Endpoint, source: KeySource) -> anyhow
             match update {
                 ClientUpdate::Event(frame) => {
                     if let Some(alert) = chat_alerts::classify(&frame) {
-                        alert_user(app, &client, alert).await;
+                        alert_user(app, &client.0, alert).await;
                     }
                 },
                 ClientUpdate::Disconnected {
@@ -262,7 +287,7 @@ async fn watch(app: &AppHandle, endpoint: Endpoint, source: KeySource) -> anyhow
                 _ => {},
             }
         };
-        client.shutdown();
+        drop(client);
         match step {
             Step::Remint => key = source.mint().await?,
             Step::Continue | Step::Stop => return Ok(()),

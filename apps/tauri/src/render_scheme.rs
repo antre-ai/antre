@@ -8,8 +8,6 @@ use std::{sync::OnceLock, time::Duration};
 
 use tauri::http::{Method, Request, Response, StatusCode, header};
 
-use crate::cli::Mode;
-
 pub const SCHEME: &str = "antre-render";
 /// Tells the render server the origin the page has here, for its CSP.
 const ORIGIN_HEADER: &str = "x-antre-render-origin";
@@ -23,19 +21,19 @@ const HOP_BY_HOP: &[&str] = &[
     "set-cookie",
 ];
 
-/// Whether the shell offers the scheme: local daemons only (a remote one is
-/// reached over its own TLS render origin), and not on Windows, where Tauri
+/// Script run in every page of the window before its own scripts. It offers
+/// the scheme to the pages of a daemon on this machine only (a remote one is
+/// reached over its own TLS render origin), and never on Windows, where Tauri
 /// maps custom schemes to `http://<scheme>.localhost/` and the port cannot be
 /// carried in the host.
 #[must_use]
-pub fn applies(mode: &Mode) -> bool {
-    !cfg!(windows) && matches!(mode, Mode::Auto | Mode::Sidecar(_) | Mode::Embedded { .. })
-}
-
-/// Script run in every page of the window before its own scripts.
-#[must_use]
-pub fn init_script() -> String {
-    format!("window.__ANTRE_SHELL__ = Object.freeze({{ renderScheme: {SCHEME:?} }});")
+pub fn init_script() -> Option<String> {
+    (!cfg!(windows)).then(|| {
+        format!(
+            r#"if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && location.protocol === "http:")
+  window.__ANTRE_SHELL__ = Object.freeze({{ renderScheme: {SCHEME:?} }});"#
+        )
+    })
 }
 
 /// Render port and path (with query) a request maps to, if it is allowed.
@@ -150,12 +148,12 @@ mod tests {
     }
 
     #[test]
-    fn offered_for_local_daemons_only() {
-        assert_eq!(applies(&Mode::Auto), !cfg!(windows));
-        assert!(!applies(&Mode::Remote {
-            url: "https://box:13131".parse().unwrap(),
-            api_key: None,
-        }));
-        assert!(init_script().contains("\"antre-render\""));
+    fn only_a_daemon_of_this_machine_gets_the_scheme() {
+        let script = init_script();
+        assert_eq!(script.is_some(), !cfg!(windows));
+        if let Some(script) = script {
+            assert!(script.contains("\"antre-render\""));
+            assert!(script.starts_with("if ([\"localhost\""));
+        }
     }
 }

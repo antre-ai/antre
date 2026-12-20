@@ -10,10 +10,11 @@ use {
     tauri_plugin_notification::NotificationExt,
 };
 
-use crate::sidecar::SidecarEvent;
+use crate::{server_switch, sidecar::SidecarEvent};
 
 pub const MAIN_WINDOW: &str = "main";
 const MENU_SHOW: &str = "show";
+const MENU_SERVERS: &str = "servers";
 const MENU_QUIT: &str = "quit";
 
 /// Bring the main window back (tray click, second launch, dock reopen).
@@ -25,17 +26,21 @@ pub fn show_main_window(app: &AppHandle) {
     }
 }
 
-/// A tray icon with "Show" and "Quit". Closing the window only hides it: the
+/// A tray icon with "Show", "Change server" and "Quit". Closing the window only hides it: the
 /// agent keeps running in the daemon until the user quits from the tray.
 pub fn install_tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItemBuilder::with_id(MENU_SHOW, "Show Antre").build(app)?;
+    let servers = MenuItemBuilder::with_id(MENU_SERVERS, "Change Server…").build(app)?;
     let quit = MenuItemBuilder::with_id(MENU_QUIT, "Quit Antre").build(app)?;
-    let menu = MenuBuilder::new(app).items(&[&show, &quit]).build()?;
+    let menu = MenuBuilder::new(app)
+        .items(&[&show, &servers, &quit])
+        .build()?;
     let mut tray = TrayIconBuilder::with_id("antre")
         .tooltip("Antre")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
             MENU_SHOW => show_main_window(app),
+            MENU_SERVERS => server_switch::show_list(app),
             MENU_QUIT => app.exit(0),
             _ => {},
         });

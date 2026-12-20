@@ -25,6 +25,7 @@ pub struct Connection {
 
 /// How the shell itself can listen to the daemon's events (for native
 /// notifications), apart from the window.
+#[derive(Clone)]
 pub enum EventAccess {
     /// A daemon on this machine: the shell mints its own scoped key with
     /// `binary` (see `shell_key`).

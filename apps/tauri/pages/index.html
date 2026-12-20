@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Antre</title>
+<link rel="stylesheet" href="servers.css">
+<script src="servers-text.js" defer></script>
+<script src="servers.js" defer></script>
+</head>
+<body>
+  <main>
+    <section id="connecting" hidden>
+      <div class="lantern">
+        <span class="lantern__halo"></span>
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V15a9 9 0 0 1 18 0v10.5M4 25.5h24"/><circle cx="16" cy="20" r="2.6"/></svg>
+      </div>
+      <div role="status">
+        <p id="connecting-title" class="status-title"></p>
+        <p id="slow-text" class="muted"></p>
+      </div>
+      <button id="slow-change" class="quiet" type="button" data-text="change" hidden></button>
+    </section>
+
+    <section id="down" hidden>
+      <svg class="mark mark--off" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V15a9 9 0 0 1 18 0v10.5M4 25.5h24"/><circle cx="16" cy="20" r="2.6"/></svg>
+      <div>
+        <h1 id="down-title" tabindex="-1"></h1>
+        <p id="down-text" class="muted"></p>
+        <p id="down-detail" class="detail" hidden></p>
+      </div>
+      <div class="actions">
+        <button id="retry" class="primary" type="button" data-text="retry"></button>
+        <button id="down-change" class="secondary" type="button" data-text="change"></button>
+      </div>
+      <button id="down-forget" class="quiet quiet--danger" type="button" data-text="forget" hidden></button>
+    </section>
+
+    <section id="list" hidden>
+      <button id="list-back" class="quiet quiet--back" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        <span data-text="back"></span>
+      </button>
+      <h1 tabindex="-1" data-text="listTitle"></h1>
+      <ul id="servers" class="card"></ul>
+      <button id="add" class="quiet" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span data-text="add"></span>
+      </button>
+    </section>
+
+    <section id="form" hidden>
+      <button id="form-back" class="quiet quiet--back" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        <span data-text="back"></span>
+      </button>
+      <svg id="form-mark" class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25.5V15a9 9 0 0 1 18 0v10.5M4 25.5h24"/><circle cx="16" cy="20" r="2.6"/></svg>
+      <div>
+        <h1 id="form-title" tabindex="-1"></h1>
+        <p id="form-text" class="muted" data-text="firstText"></p>
+      </div>
+      <form id="address-form" novalidate>
+        <div class="field">
+          <label for="address" data-text="address"></label>
+          <input id="address" type="text" inputmode="url" autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="antre.example.org" aria-describedby="address-error">
+          <p id="address-error" class="error" role="alert"></p>
+        </div>
+        <button id="connect" class="primary" type="submit" data-text="connect"></button>
+      </form>
+    </section>
+
+    <section id="forget" hidden>
+      <div>
+        <h1 id="forget-title" tabindex="-1"></h1>
+        <p class="muted" data-text="forgetText"></p>
+      </div>
+      <div class="actions">
+        <button id="forget-confirm" class="danger" type="button" data-text="forget"></button>
+        <button id="forget-cancel" class="secondary" type="button" data-text="cancel"></button>
+      </div>
+    </section>
+  </main>
+
+  <template id="server-row">
+    <li>
+      <button type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path/></svg>
+        <span class="server"><span class="server__name"></span><span class="server__where"></span></span>
+        <svg class="icon icon--check" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M5 12l5 5 9-10"/></svg>
+      </button>
+    </li>
+  </template>
+</body>
+</html>

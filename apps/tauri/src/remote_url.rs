@@ -1,16 +1,30 @@
 //! Which daemon addresses the shell accepts.
 
-use {anyhow::Context, url::Url};
+use url::Url;
+
+/// Why an address is refused. The app's own page translates the `code`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AddressError {
+    #[error("enter your Antre server's address")]
+    Empty,
+    #[error("this is not a valid https address")]
+    Invalid,
+    #[error("refusing plain http to a non-loopback host; use https")]
+    Insecure,
+    #[error("the address must not contain a user name or password")]
+    Credentials,
+}
 
 /// Only `https`, or `http` to a loopback address: a remote daemon's session
 /// cookie and API key must not cross the network in clear text.
-pub fn parse(input: &str) -> anyhow::Result<Url> {
-    let url = Url::parse(input.trim()).with_context(|| format!("invalid URL `{input}`"))?;
+pub fn parse(input: &str) -> Result<Url, AddressError> {
+    let url = Url::parse(input.trim()).map_err(|_| AddressError::Invalid)?;
     match url.scheme() {
         "https" => Ok(url),
         "http" if is_loopback(&url) => Ok(url),
-        "http" => anyhow::bail!("refusing plain http to a non-loopback host; use https"),
-        other => anyhow::bail!("unsupported URL scheme `{other}`"),
+        "http" => Err(AddressError::Insecure),
+        _ => Err(AddressError::Invalid),
     }
 }
 

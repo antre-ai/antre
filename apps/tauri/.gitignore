@@ -5,3 +5,5 @@
 /target/
 /binaries/
 /node_modules/
+# Copied from the web UI by build.rs.
+/pages/fonts/

@@ -1,22 +1,14 @@
 //! The Tauri application: one window, pointed at a daemon or a bench page.
 
-use std::sync::Mutex;
-
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 use crate::{
     bench::{self, BenchOutput},
     cli::Mode,
-    connect::{self, Connection, EventAccess},
     desktop::{self, MAIN_WINDOW as WINDOW},
-    event_watch::{self, EventWatch},
-    render_scheme,
-    sidecar::SidecarEvent,
+    event_watch, page_script, render_scheme,
+    server_switch::{self, ServerSwitch},
 };
-
-/// Keeps the sidecar alive for the app's lifetime.
-#[derive(Default)]
-struct Daemon(Mutex<Option<Connection>>);
 
 pub fn run(mode: Mode) -> anyhow::Result<()> {
     let app = match mode {
@@ -54,7 +46,14 @@ pub fn run(mode: Mode) -> anyhow::Result<()> {
                 desktop::show_main_window(app);
             }))
             .plugin(tauri_plugin_notification::init())
-            .manage(Daemon::default())
+            .invoke_handler(tauri::generate_handler![
+                server_switch::servers_state,
+                server_switch::check_address,
+                server_switch::add_server,
+                server_switch::open_server,
+                server_switch::cancel_open,
+                server_switch::forget_server
+            ])
             .on_window_event(desktop::on_window_event)
             .register_asynchronous_uri_scheme_protocol(
                 render_scheme::SCHEME,
@@ -67,45 +66,24 @@ pub fn run(mode: Mode) -> anyhow::Result<()> {
             .setup(move |app| {
                 desktop::install_tray(app.handle())?;
                 event_watch::install(app.handle());
+                let paths = app.path();
+                let (config_dir, app_data) = (paths.app_config_dir()?, paths.app_data_dir()?);
+                app.manage(ServerSwitch::new(mode, config_dir, app_data)?);
+                // The page reaches the daemon itself, with `server_switch`.
                 let mut builder =
                     WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
                         .title("Antre")
                         .inner_size(1280.0, 860.0)
+                        .initialization_script(page_script::init_script(
+                            std::env::consts::OS,
+                            "{}",
+                        )?)
                         .on_new_window(crate::external_links::on_new_window);
-                if render_scheme::applies(&mode) {
-                    builder = builder.initialization_script(render_scheme::init_script());
+                if let Some(script) = render_scheme::init_script() {
+                    builder = builder.initialization_script(script);
                 }
-                let window = builder.build()?;
-                let app_data = app.path().app_data_dir()?;
-                let handle = app.handle().clone();
-                tauri::async_runtime::spawn(exit_on_signal(handle.clone()));
-                tauri::async_runtime::spawn(async move {
-                    let reload = window.clone();
-                    let notifier = handle.clone();
-                    let mut result = connect::connect(mode, app_data.clone(), move |event| {
-                        if event == SidecarEvent::Restarted {
-                            if let Ok(url) = reload.url() {
-                                let _ = reload.navigate(url);
-                            }
-                            if let Some(watch) = notifier.try_state::<EventWatch>() {
-                                watch.reconnect_now();
-                            }
-                        }
-                        let (title, body) = desktop::sidecar_notice(event);
-                        desktop::notify(&notifier, title, body);
-                    })
-                    .await;
-                    let events = result.as_mut().ok().map(|connection| {
-                        std::mem::replace(
-                            &mut connection.events,
-                            EventAccess::Unavailable("taken by the event watcher"),
-                        )
-                    });
-                    show(&window, result, &handle);
-                    if let Some(events) = events {
-                        event_watch::start(handle.clone(), events, &app_data);
-                    }
-                });
+                builder.build()?;
+                tauri::async_runtime::spawn(exit_on_signal(app.handle().clone()));
                 Ok(())
             }),
     }
@@ -117,13 +95,9 @@ pub fn run(mode: Mode) -> anyhow::Result<()> {
             desktop::show_main_window(handle);
         }
         if let RunEvent::Exit = event
-            && let Some(daemon) = handle.try_state::<Daemon>()
-            && let Some(connection) = daemon.0.lock().unwrap_or_else(|e| e.into_inner()).take()
-            && let Some(sidecar) = connection.sidecar
+            && let Some(switch) = handle.try_state::<ServerSwitch>()
         {
-            // The run loop is not inside the async runtime, so blocking here
-            // is allowed; the child must be gone before the process exits.
-            tauri::async_runtime::block_on(sidecar.shutdown());
+            switch.shutdown();
         }
     });
     Ok(())
@@ -152,28 +126,4 @@ async fn exit_on_signal(handle: tauri::AppHandle) {
     }
     tracing::info!("signal received, quitting");
     handle.exit(0);
-}
-
-fn show(window: &WebviewWindow, result: anyhow::Result<Connection>, handle: &tauri::AppHandle) {
-    match result {
-        Ok(connection) => {
-            // The URL may carry a one-time session ticket: log the origin only.
-            tracing::info!(
-                origin = %connection.url.origin().ascii_serialization(),
-                kind = connection.kind,
-                "showing daemon"
-            );
-            if let Err(error) = window.navigate(connection.url.clone()) {
-                tracing::error!(%error, "navigation failed");
-            }
-            if let Some(daemon) = handle.try_state::<Daemon>() {
-                *daemon.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(connection);
-            }
-        },
-        Err(error) => {
-            tracing::error!(error = format!("{error:#}"), "no daemon");
-            let message = serde_json::to_string(&format!("{error:#}")).unwrap_or_default();
-            let _ = window.eval(format!("window.showError && window.showError({message})"));
-        },
-    }
 }
