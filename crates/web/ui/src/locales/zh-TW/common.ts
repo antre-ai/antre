@@ -149,8 +149,6 @@ export default {
 		previewFailed: "預覽失敗",
 		importFailed: "匯入失敗",
 		serverUnreachableHint: "Antre 沒有回應。請檢查它是否正在執行。",
-		graphqlUpdateFailed: "無法變更 GraphQL 設定",
-		graphqlLoadFailed: "無法載入 GraphQL 設定",
 		serverUnreachable: "Antre 沒有回應",
 		invalidConfig: "設定檔無效",
 		invalidJson: "Antre 傳回的回應無法讀取。請查看日誌。",

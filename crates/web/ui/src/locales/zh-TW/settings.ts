@@ -199,13 +199,6 @@ export default {
 		serverNotBack: "Antre 未恢復運作。請檢查它是否正在執行，然後重新載入頁面。",
 		autoReloadHint: "Antre 恢復後，頁面會自動重新載入。",
 		templateLoaded: "範本已載入編輯器，尚未儲存。",
-		graphqlServer: "GraphQL 伺服器",
-		graphqlIntro: "從你自己的程式中讀取和修改 Antre 的資料。",
-		httpEndpoint: "HTTP 端點",
-		wsEndpoint: "WebSocket 端點",
-		graphqlNotPersisted: "變更目前已生效，但無法儲存至設定檔：重新啟動後可能恢復原設定。",
-		openGraphiql: "開啟 GraphQL 瀏覽器",
-		graphiql: "GraphiQL 編輯器",
 		descriptionShort:
 			"Antre 的所有設定：伺服器、工具、模型供應商、身分驗證及其他。大多數變更儲存後即生效，部分需要重新啟動。",
 		sessionsDeleted_one: "已刪除 {{count}} 個工作階段",

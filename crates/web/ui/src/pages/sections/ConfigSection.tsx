@@ -1,29 +1,22 @@
-// ── Configuration + GraphQL sections ─────────────────────────
+// ── Configuration section ────────────────────────────────────
 
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Button, ButtonLink } from "../../components/ui/Button";
-import { Card } from "../../components/ui/Card";
-import { Switch } from "../../components/ui/Checkbox";
-import { CopyField } from "../../components/ui/CopyButton";
+import { Button } from "../../components/ui/Button";
 import { ExternalLink } from "../../components/ui/ExternalLink";
 import { RetryNotice } from "../../components/ui/Failures";
-import { Field } from "../../components/ui/Field";
-import { KeyValue } from "../../components/ui/KeyValue";
 import { MenuButton, type MenuSpec } from "../../components/ui/Menu";
-import { FormMessage, Notice } from "../../components/ui/Notice";
+import { Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { PathText } from "../../components/ui/PathText";
 import { Loading } from "../../components/ui/States";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { confirmAction } from "../../confirm";
 import { formatList } from "../../format";
-import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
-import { answerReason, fetchAnswer, fetchOrThrow, reasonOf, withReason } from "../../refusal";
+import { answerReason, fetchAnswer, fetchOrThrow, reasonOf } from "../../refusal";
 import { restartAndReload } from "../../restart";
-import { connected } from "../../signals";
-import { isMobileViewport, type RpcResponse, rerender } from "./_shared";
+import { rerender } from "./_shared";
 
 interface ConfigSaveResponse {
 	ok?: boolean;
@@ -50,155 +43,6 @@ function configSavedMessage(d: ConfigSaveResponse): string {
 		return t("settings:config.savedApplied");
 	}
 	return t("settings:config.savedNoChange");
-}
-
-export function GraphqlSection(): VNode {
-	const [loadingConfig, setLoadingConfig] = useState(true);
-	const [enabled, setEnabled] = useState(false);
-	const [saving, setSaving] = useState(false);
-	const [warning, setWarning] = useState<string | null>(null);
-	const [err, setErr] = useState<string | null>(null);
-	const [loadError, setLoadError] = useState<string | null>(null);
-	const origin = window.location.origin;
-	const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-	const httpEndpoint = `${origin}/graphql`;
-	const wsEndpoint = `${wsProtocol}//${window.location.host}/graphql`;
-
-	function loadGraphqlConfig(): void {
-		if (!connected.value) {
-			setLoadingConfig(true);
-			return;
-		}
-		setLoadingConfig(true);
-		sendRpc("graphql.config.get", {})
-			.then((res: RpcResponse) => {
-				if (res?.ok) {
-					setEnabled((res.payload as { enabled?: boolean })?.enabled !== false);
-					setErr(null);
-					setLoadError(null);
-				} else {
-					setLoadError(reasonOf(res?.error));
-				}
-				setLoadingConfig(false);
-				rerender();
-			})
-			.catch((error: Error) => {
-				setLoadError(reasonOf(error));
-				setLoadingConfig(false);
-				rerender();
-			});
-	}
-
-	useEffect(() => {
-		if (connected.value) {
-			loadGraphqlConfig();
-		} else {
-			setLoadingConfig(true);
-			setSaving(false);
-			setWarning(null);
-		}
-	}, [connected.value]);
-
-	function onToggle(nextEnabled: boolean): void {
-		if (!connected.value) {
-			setErr(t("common:errors.serverUnreachable"));
-			rerender();
-			return;
-		}
-		setSaving(true);
-		setWarning(null);
-		setErr(null);
-		rerender();
-
-		sendRpc("graphql.config.set", { enabled: nextEnabled })
-			.then((res: RpcResponse) => {
-				setSaving(false);
-				if (res?.ok) {
-					const payload = res.payload as { enabled?: boolean; persisted?: boolean };
-					setEnabled(payload?.enabled !== false);
-					if (payload?.persisted === false) {
-						setWarning(t("settings:config.graphqlNotPersisted"));
-					}
-				} else {
-					setErr(withReason(t("common:errors.graphqlUpdateFailed"), res?.error));
-				}
-				rerender();
-			})
-			.catch((error: Error) => {
-				setSaving(false);
-				setErr(withReason(t("common:errors.graphqlUpdateFailed"), error));
-				rerender();
-			});
-	}
-
-	const title = t("settings:nav.items.graphql");
-	// The explorer has no room there for its editor and its result.
-	const phone = isMobileViewport();
-	// Before anything else: a switch that shows "off" for a state that nobody knows would be wrong.
-	if (connected.value && loadError) {
-		return (
-			<Page scrolls title={title} width="full">
-				<RetryNotice title={t("common:errors.graphqlLoadFailed")} retrying={loadingConfig} onRetry={loadGraphqlConfig}>
-					{loadError}
-				</RetryNotice>
-			</Page>
-		);
-	}
-	if (!connected.value || loadingConfig) {
-		return (
-			<Page scrolls title={title} width="full">
-				<Loading label={connected.value ? undefined : t("common:status.connecting")} />
-			</Page>
-		);
-	}
-
-	return (
-		<Page scrolls title={title} subtitle={t("settings:config.graphqlIntro")} width="full">
-			<Card>
-				<Switch
-					id="graphqlEnabledToggle"
-					label={t("settings:config.graphqlServer")}
-					hint={saving ? t("onboarding:remote.applying") : undefined}
-					checked={enabled}
-					busy={saving}
-					onChange={onToggle}
-				/>
-				{enabled && phone ? (
-					<>
-						<Field label={t("settings:config.httpEndpoint")}>
-							<CopyField label={t("settings:config.httpEndpoint")} value={httpEndpoint} />
-						</Field>
-						<Field label={t("settings:config.wsEndpoint")}>
-							<CopyField label={t("settings:config.wsEndpoint")} value={wsEndpoint} />
-						</Field>
-						<ButtonLink variant="primary" href="/graphql" external>
-							{t("settings:config.openGraphiql")}
-						</ButtonLink>
-					</>
-				) : enabled ? (
-					<KeyValue
-						items={[
-							{ label: t("settings:config.httpEndpoint"), value: httpEndpoint, mono: true, copy: httpEndpoint },
-							{ label: t("settings:config.wsEndpoint"), value: wsEndpoint, mono: true, copy: wsEndpoint },
-						]}
-					/>
-				) : null}
-				{warning ? <Notice tone="warn">{warning}</Notice> : null}
-				{err ? <FormMessage error={err} /> : null}
-			</Card>
-
-			{enabled && !phone ? (
-				<div className="flex flex-1 min-h-96 overflow-hidden rounded-corner-m border border-line bg-raised">
-					<iframe
-						src="/graphql"
-						className="flex-1 border-0"
-						title={t("settings:config.graphiql")}
-						allow="clipboard-write"
-					/>
-				</div>
-			) : null}
-		</Page>
-	);
 }
 
 interface Draft {

@@ -47,12 +47,6 @@ const PAGES = [
 		shown: (page) => page.getByLabel("Vercel token", { exact: true }),
 	},
 	{
-		path: "graphql",
-		rpc: "graphql.config.get",
-		title: "Could not load the GraphQL settings",
-		shown: (page) => page.locator("#pageContent").getByRole("switch"),
-	},
-	{
 		path: "instrumentation",
 		rpc: "instrumentation.status",
 		title: "Could not load the state of the instrumentation",

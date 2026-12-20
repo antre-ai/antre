@@ -57,7 +57,7 @@ import {
 import { AboutSection } from "./sections/AboutSection";
 import { AppearanceSection } from "./sections/AppearanceSection";
 import { AppSection } from "./sections/AppSection";
-import { ConfigSection, GraphqlSection } from "./sections/ConfigSection";
+import { ConfigSection } from "./sections/ConfigSection";
 import { DevicesSection } from "./sections/DevicesSection";
 import { EnvironmentSection } from "./sections/EnvironmentSection";
 import { FilesSection } from "./sections/FilesSection";
@@ -517,7 +517,6 @@ function SettingsPage(): VNode {
 					{section === "notifications" ? <NotificationsSection /> : null}
 					{section === "import" ? <ImportSection /> : null}
 					{section === "instrumentation" ? <InstrumentationSection /> : null}
-					{section === "graphql" ? <GraphqlSection /> : null}
 					{section === "openai-api" ? <OpenAiApiSection /> : null}
 					{section === "config" ? <ConfigSection /> : null}
 					{section === "app" ? <AppSection /> : null}

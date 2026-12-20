@@ -150,8 +150,6 @@ export default {
 		previewFailed: "L’aperçu a échoué",
 		importFailed: "L’import a échoué",
 		serverUnreachableHint: "Antre ne répond pas. Vérifiez qu’il est lancé.",
-		graphqlUpdateFailed: "Impossible de modifier le réglage GraphQL",
-		graphqlLoadFailed: "Impossible de charger les réglages GraphQL",
 		serverUnreachable: "Antre ne répond pas",
 		invalidConfig: "La configuration est invalide",
 		invalidJson: "Antre a renvoyé une réponse illisible. Consultez les journaux.",

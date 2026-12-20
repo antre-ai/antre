@@ -1,16 +1,6 @@
 const { expect, test } = require("../base-test");
 const { navigateAndWait, openSettingsSection, rowButton, waitForWsConnected, watchPageErrors } = require("../helpers");
-const { holdRpc, mockRpcs } = require("../mock-rpc");
-
-function graphqlHttpStatus(page) {
-	return page.evaluate(async () => {
-		const response = await fetch("/graphql", {
-			method: "GET",
-			redirect: "manual",
-		});
-		return response.status;
-	});
-}
+const { holdRpc } = require("../mock-rpc");
 
 test.describe("Settings navigation", () => {
 	async function openProvidersPage(page) {
@@ -614,63 +604,6 @@ test.describe("Settings navigation", () => {
 		await expect(page.locator("#terminalNewTab")).toHaveCount(1);
 		await expect(page.locator("#terminalHintActions")).toHaveCount(1);
 		await expect(page.locator("#terminalInstallTmux")).toHaveCount(1);
-	});
-
-	test("on a phone, GraphQL gives its addresses instead of an explorer that has no room", async ({ page }) => {
-		const pageErrors = watchPageErrors(page);
-		await mockRpcs(page, { "graphql.config.get": { enabled: true } });
-		await page.setViewportSize({ width: 390, height: 844 });
-		await navigateAndWait(page, "/settings/graphql");
-		const { origin, host } = new URL(page.url());
-		await expect(page.getByLabel("HTTP endpoint", { exact: true })).toHaveValue(`${origin}/graphql`);
-		await expect(page.getByLabel("WebSocket endpoint", { exact: true })).toHaveValue(`ws://${host}/graphql`);
-		await expect(page.getByRole("link", { name: /^Open the GraphQL explorer/ })).toHaveAttribute("href", "/graphql");
-		await expect(page.locator("iframe")).toHaveCount(0);
-		expect(pageErrors).toEqual([]);
-	});
-
-	test("graphql toggle applies immediately", async ({ page }) => {
-		const pageErrors = watchPageErrors(page);
-		await navigateAndWait(page, "/settings/profile");
-		await waitForWsConnected(page);
-
-		const hasGraphql = (await page.locator('a[data-sections~="graphql"]').count()) > 0;
-		test.skip(!hasGraphql, "GraphQL feature not enabled in this build");
-
-		await openSettingsSection(page, "graphql");
-		await expect(page).toHaveURL(/\/settings\/graphql$/);
-
-		const toggleSwitch = page.getByRole("switch", { name: "GraphQL server", exact: true });
-		const toggle = page.locator("#graphqlEnabledToggle");
-		await expect(toggleSwitch).toBeVisible();
-		const initial = await toggle.isChecked();
-		const settingsUrl = new URL(page.url());
-		const httpEndpoint = `${settingsUrl.origin}/graphql`;
-		const wsScheme = settingsUrl.protocol === "https:" ? "wss:" : "ws:";
-		const wsEndpoint = `${wsScheme}//${settingsUrl.host}/graphql`;
-
-		await toggleSwitch.click();
-		await expect.poll(() => toggle.isChecked()).toBe(!initial);
-
-		await expect.poll(async () => graphqlHttpStatus(page)).toBe(initial ? 503 : 200);
-		if (initial) {
-			await expect(page.locator('iframe[title="GraphiQL editor"]')).toHaveCount(0);
-		} else {
-			await expect(page.getByText(httpEndpoint, { exact: true })).toBeVisible();
-			await expect(page.getByText(wsEndpoint, { exact: true })).toBeVisible();
-			await expect(page.locator('iframe[title="GraphiQL editor"]')).toBeVisible();
-		}
-
-		await toggleSwitch.click();
-		await expect.poll(() => toggle.isChecked()).toBe(initial);
-		await expect.poll(async () => graphqlHttpStatus(page)).toBe(initial ? 200 : 503);
-		if (initial) {
-			await expect(page.getByText(httpEndpoint, { exact: true })).toBeVisible();
-			await expect(page.getByText(wsEndpoint, { exact: true })).toBeVisible();
-			await expect(page.locator('iframe[title="GraphiQL editor"]')).toBeVisible();
-		}
-
-		expect(pageErrors).toEqual([]);
 	});
 
 	test("the menu has four groups of categories, named after what one comes to change", async ({ page }) => {

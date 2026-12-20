@@ -241,14 +241,6 @@ export default {
 		serverNotBack: "Antre did not come back. Check that it is running, then reload the page.",
 		autoReloadHint: "The page reloads by itself when Antre is back.",
 		templateLoaded: "Template loaded in the editor. Nothing is saved yet.",
-		graphqlServer: "GraphQL server",
-		graphqlIntro: "Read and change the data of Antre from your own programs.",
-		httpEndpoint: "HTTP endpoint",
-		wsEndpoint: "WebSocket endpoint",
-		graphqlNotPersisted:
-			"The change applies for now, but it could not be saved in the configuration: the old setting may come back after a restart.",
-		openGraphiql: "Open the GraphQL explorer",
-		graphiql: "GraphiQL editor",
 		descriptionShort:
 			"Every setting of Antre: server, tools, model providers, authentication and the rest. Most changes apply when you save; some need a restart.",
 		sessionsDeleted_one: "{{count}} session deleted",

@@ -151,7 +151,6 @@ const GROUPS: SectionGroup[] = [
 				icon: "code",
 				sections: [
 					{ id: "openai-api", label: "OpenAI-compatible API", icon: "code" },
-					{ id: "graphql", label: "GraphQL", icon: "graph" },
 					{ id: "instrumentation", label: "Instrumentation", icon: "eye" },
 				],
 			},
@@ -162,7 +161,6 @@ const GROUPS: SectionGroup[] = [
 
 function isOffered({ id }: SectionEntry): boolean {
 	if (id === "app") return !!nativeApp()?.serversUrl;
-	if (id === "graphql") return !!gon.get("graphql_enabled");
 	if (id === "connectors") return !!gon.get("connectors_enabled");
 	if (id === "vault") {
 		const status = gon.get("vault_status");

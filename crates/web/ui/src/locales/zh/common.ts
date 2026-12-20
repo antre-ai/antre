@@ -149,8 +149,6 @@ export default {
 		previewFailed: "预览失败",
 		importFailed: "导入失败",
 		serverUnreachableHint: "Antre 没有响应。请检查它是否正在运行。",
-		graphqlUpdateFailed: "无法更改 GraphQL 设置",
-		graphqlLoadFailed: "无法加载 GraphQL 设置",
 		serverUnreachable: "Antre 没有响应",
 		invalidConfig: "配置无效",
 		invalidJson: "Antre 返回的响应无法读取。请查看日志。",

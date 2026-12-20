@@ -19,7 +19,6 @@ export interface SpaRoutes {
 	skills: string;
 	crons: string;
 	monitoring: string;
-	graphql: string;
 }
 
 // ── Nav counts ──────────────────────────────────────────────
@@ -243,7 +242,6 @@ export interface GonData {
 	voice_enabled: boolean;
 	stt_enabled: boolean;
 	tts_enabled: boolean;
-	graphql_enabled: boolean;
 	connectors_enabled: boolean;
 	terminal_enabled: boolean;
 	/** Device previews this host offers (`[tools.emulators]`, `[tools.desktop]`). */

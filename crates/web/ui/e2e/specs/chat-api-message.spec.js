@@ -1,4 +1,4 @@
-// Tests for GH #729: User messages sent via the GraphQL/RPC API (not the web UI)
+// Tests for GH #729: User messages sent via the RPC API (not the web UI)
 // should appear in the web interface in real-time.
 //
 // The backend now broadcasts a `user_message` event after persisting the user
@@ -36,7 +36,7 @@ test.describe("API-sent user messages (GH #729)", () => {
 		await expectRpcOk(page, "chat.clear", {});
 
 		// Simulate the backend broadcasting a user_message event, as it
-		// would after persisting a message sent via the GraphQL API.
+		// would after persisting a message sent via the RPC API.
 		// The backend omits messageIndex (same as channel_user).
 		await expectRpcOk(page, "system-event", {
 			event: "chat",

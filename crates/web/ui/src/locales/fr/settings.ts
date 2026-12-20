@@ -244,14 +244,6 @@ export default {
 		serverNotBack: "Antre n’est pas revenu. Vérifiez qu’il est en marche, puis rechargez la page.",
 		autoReloadHint: "La page se recharge d’elle-même dès qu’Antre est de retour.",
 		templateLoaded: "Exemple chargé dans l’éditeur. Rien n’est encore enregistré.",
-		graphqlServer: "Serveur GraphQL",
-		graphqlIntro: "Lisez et modifiez les données d’Antre depuis vos propres programmes.",
-		httpEndpoint: "Point de terminaison HTTP",
-		wsEndpoint: "Point de terminaison WebSocket",
-		graphqlNotPersisted:
-			"La modification s’applique pour l’instant, mais n’a pas pu être enregistrée dans la configuration : l’ancien réglage peut revenir après un redémarrage.",
-		openGraphiql: "Ouvrir l’explorateur GraphQL",
-		graphiql: "Éditeur GraphiQL",
 		descriptionShort:
 			"Tous les réglages d’Antre : serveur, outils, fournisseurs de modèles, authentification et le reste. La plupart des modifications s’appliquent à l’enregistrement ; certaines demandent un redémarrage.",
 		sessionsDeleted_one: "{{count}} session supprimée",

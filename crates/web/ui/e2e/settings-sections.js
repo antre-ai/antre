@@ -35,7 +35,6 @@ const SETTINGS_SECTIONS = [
 	"monitoring",
 	"logs",
 	"instrumentation",
-	"graphql",
 	"openai-api",
 	"config",
 	"about",

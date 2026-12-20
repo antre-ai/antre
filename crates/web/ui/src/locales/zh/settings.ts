@@ -198,13 +198,6 @@ export default {
 		serverNotBack: "Antre 未恢复运行。请检查它是否正在运行，然后重新加载页面。",
 		autoReloadHint: "Antre 恢复后，页面会自动重新加载。",
 		templateLoaded: "模板已加载到编辑器，尚未保存。",
-		graphqlServer: "GraphQL 服务器",
-		graphqlIntro: "从你自己的程序中读取和修改 Antre 的数据。",
-		httpEndpoint: "HTTP 端点",
-		wsEndpoint: "WebSocket 端点",
-		graphqlNotPersisted: "更改目前已生效，但无法保存到配置中：重启后可能恢复原设置。",
-		openGraphiql: "打开 GraphQL 浏览器",
-		graphiql: "GraphiQL 编辑器",
 		descriptionShort:
 			"Antre 的所有设置：服务器、工具、模型提供商、身份验证及其他。大多数更改保存后即生效，部分需要重启。",
 		sessionsDeleted_one: "已删除 {{count}} 个会话",

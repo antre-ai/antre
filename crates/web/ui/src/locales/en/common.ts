@@ -149,8 +149,6 @@ export default {
 		previewFailed: "The preview failed",
 		importFailed: "The import failed",
 		serverUnreachableHint: "Antre does not answer. Check that it is running.",
-		graphqlUpdateFailed: "Could not change the GraphQL setting",
-		graphqlLoadFailed: "Could not load the GraphQL settings",
 		serverUnreachable: "Antre does not answer",
 		invalidConfig: "The configuration is invalid",
 		invalidJson: "Antre returned an answer that cannot be read. Look at the logs.",
