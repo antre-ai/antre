@@ -153,7 +153,8 @@ in this order:
 
 1. **Local**: Apple Container → Podman → Docker → (next)
 2. **Remote**: Vercel (if `VERCEL_TOKEN` set) → Daytona (if `DAYTONA_API_KEY` set)
-3. **Fallback**: Restricted Host (rlimits only, no isolation)
+3. **OS sandbox**: Seatbelt, bubblewrap, WSL or AppContainer, if the host has one
+4. **Fallback**: Restricted Host (no isolation)
 
 ## Multi-Backend Routing
 
@@ -175,12 +176,13 @@ your API tokens and save: Antre uses them after a restart.
 
 ## Package Provisioning
 
-Remote sandboxes automatically install the same default packages configured for
-local Docker sandboxes. The first session may take longer as packages are
-installed, but subsequent sessions use cached images/snapshots:
+Remote sandboxes get the packages of `[tools.exec.sandbox] packages`, the same
+list as local Docker sandboxes. On Vercel, Debian names are mapped to their
+Amazon Linux equivalents, and those without one are skipped. A package that
+fails to install does not stop the session.
 
-| Backend | Caching Strategy |
+| Backend | When packages are installed |
 |---------|-----------------|
-| Vercel | Snapshot after first provisioning (instant subsequent boots) |
-| Daytona | Runtime provisioning on first session |
-| Firecracker | Pre-built rootfs with packages baked in |
+| Vercel | Once per start of Antre, in a snapshot that sessions boot from. Set `vercel_snapshot_id` to reuse your own snapshot |
+| Daytona | In each new sandbox, at the first command of the session |
+| Firecracker | Once, in a pre-built rootfs that is reused until the list changes |
