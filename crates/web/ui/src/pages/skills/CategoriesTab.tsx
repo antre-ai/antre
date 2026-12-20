@@ -17,11 +17,11 @@ import { categoryIcon } from "./category-icons";
 import { bundledCategories, categoriesFailure, fetchAll, fetchBundledCategories } from "./store";
 
 interface CategoriesTabProps {
-	/** Adds the buttons that turn all of them on or off. */
-	bulk?: boolean;
+	/** In the first setup: adds the buttons that turn all of them on or off, and leaves the title to the step. */
+	setup?: boolean;
 }
 
-export function CategoriesTab({ bulk = false }: CategoriesTabProps): VNode {
+export function CategoriesTab({ setup = false }: CategoriesTabProps): VNode {
 	const toggling = useSignal<string[]>([]);
 	/** What all of them are being turned into. */
 	const changingAll = useSignal<boolean | null>(null);
@@ -62,6 +62,7 @@ export function CategoriesTab({ bulk = false }: CategoriesTabProps): VNode {
 		fetchAll();
 	}
 
+	const count = t("skills:enabledOf", { count: on.length, total: categories.length });
 	const allButton = (enabled: boolean): VNode => (
 		<Button
 			size="sm"
@@ -76,16 +77,17 @@ export function CategoriesTab({ bulk = false }: CategoriesTabProps): VNode {
 	return (
 		<Section
 			title={
-				<>
-					{t("skills:bundledTitle")}{" "}
-					<span className="font-normal text-ink-muted">
-						{t("skills:enabledOf", { count: on.length, total: categories.length })}
-					</span>
-				</>
+				setup ? (
+					count
+				) : (
+					<>
+						{t("skills:bundledTitle")} <span className="font-normal text-ink-muted">{count}</span>
+					</>
+				)
 			}
 			hint={t("skills:bundledDescription")}
 			actions={
-				bulk ? (
+				setup ? (
 					<>
 						{allButton(true)}
 						{allButton(false)}

@@ -40,7 +40,7 @@ export function SkillsStep({ onNext, onBack }: { onNext: () => void; onBack?: ((
 				onChange={setActiveTab}
 			/>
 			<TabPanel idBase="skills-step" tab={activeTab} className="flex flex-col gap-4">
-				{activeTab === "categories" && <CategoriesTab bulk />}
+				{activeTab === "categories" && <CategoriesTab setup />}
 				{activeTab === "repositories" && <AddRepositories />}
 				{activeTab === "clawhub" && <ClawHubSection />}
 			</TabPanel>

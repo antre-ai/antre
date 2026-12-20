@@ -31,6 +31,23 @@ function onboardingInputFontSizesPx(page) {
 	);
 }
 
+async function moveToSkillsStep(page) {
+	await page.goto("/onboarding");
+	await page.waitForLoadState("networkidle");
+	expect(await moveToLlmStep(page)).toBeTruthy();
+	const heading = page.getByRole("heading", { name: "Built-in skills", exact: true });
+	await expect
+		.poll(
+			async () => {
+				if (await isVisible(heading)) return true;
+				await advanceVisibleOnboardingStep(page);
+				return false;
+			},
+			{ timeout: 30_000 },
+		)
+		.toBe(true);
+}
+
 /**
  * Onboarding tests run against a server started WITHOUT seeded
  * IDENTITY.md and USER.md, so the app enters onboarding mode.
@@ -668,23 +685,20 @@ test.describe("Onboarding wizard", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the skills step says once what it lists, then how many categories are enabled", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await moveToSkillsStep(page);
+		const categories = page.getByRole("tabpanel", { name: "Categories", exact: true });
+		await expect(categories.getByRole("heading")).toHaveText(/^\d+ of \d+ enabled$/);
+		await expect(categories.getByRole("group", { name: "Categories of built-in skills", exact: true })).toBeVisible();
+		await expect(categories.getByRole("button", { name: "Disable all", exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("a repository that cannot be installed stays in its field, which says why", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await mockRpcs(page, { "skills.install": { __error: "This repository does not exist" } });
-		await page.goto("/onboarding");
-		await page.waitForLoadState("networkidle");
-		expect(await moveToLlmStep(page)).toBeTruthy();
-		const skillsHeading = page.getByRole("heading", { name: "Built-in skills", exact: true });
-		await expect
-			.poll(
-				async () => {
-					if (await isVisible(skillsHeading)) return true;
-					await advanceVisibleOnboardingStep(page);
-					return false;
-				},
-				{ timeout: 30_000 },
-			)
-			.toBe(true);
+		await moveToSkillsStep(page);
 
 		await page.getByRole("tab", { name: "Repositories", exact: true }).click();
 		const repository = page.getByLabel("Install from a repository", { exact: true });
