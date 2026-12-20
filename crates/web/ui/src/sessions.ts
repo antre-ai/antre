@@ -376,8 +376,7 @@ export function markSessionLocallyCleared(key: string): void {
 }
 
 // ── Session list ─────────────────────────────────────────────
-// The Preact SessionList component is mounted once from app.js and
-// auto-rerenders from signals.
+// `app.tsx` mounts SessionList once, and it follows the signals.
 
 export function renderSessionList(): void {
 	ensureSessionListScrollBinding();

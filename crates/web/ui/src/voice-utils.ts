@@ -1,6 +1,6 @@
 // ── Shared voice RPC wrappers and helpers ─────────────────────
 //
-// Used by page-settings.js and onboarding-view.js.
+// For the settings and the first setup.
 
 import { callRpc, sendRpc } from "./helpers";
 import { fetchAnswer } from "./refusal";

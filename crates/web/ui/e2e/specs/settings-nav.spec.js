@@ -504,7 +504,7 @@ test.describe("Settings navigation", () => {
 		await expect(page.getByRole("combobox", { name: "Interface language", exact: true })).toBeFocused();
 
 		// Wait for the "Saved" flash (confirms autosave round-tripped).
-		await expect(page.getByText("Saved")).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 15_000 });
 
 		// Reload and verify the value persisted.
 		await page.reload();
@@ -610,7 +610,8 @@ test.describe("Settings navigation", () => {
 		await navigateAndWait(page, "/settings/terminal");
 		await expect(page.getByRole("heading", { name: "Terminal", exact: true })).toBeVisible();
 		await expect(page.locator("#terminalOutput .xterm")).toHaveCount(1);
-		await expect(page.locator("#terminalInput")).toHaveCount(0);
+		// The shell takes the keys itself: no line to fill under it.
+		await expect(page.locator("#pageContent").getByRole("textbox")).toHaveCount(1);
 		await expect(page.locator("#terminalSize")).toHaveCount(1);
 		await expect(page.locator("#terminalSize")).toHaveText(/.+/);
 		await expect(page.locator("#terminalTabs")).toHaveCount(1);

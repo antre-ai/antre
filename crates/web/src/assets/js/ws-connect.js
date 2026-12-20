@@ -2,7 +2,7 @@
 //
 // With Vite bundling, individual modules are no longer served. The real
 // ws-connect module lives inside the bundle but is exposed on
-// window.__antre_modules["ws-connect"] from main.tsx.
+// window.__antre_modules["ws-connect"] from app.tsx.
 //
 // This shim re-exports everything the e2e tests need.
 

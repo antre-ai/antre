@@ -175,7 +175,7 @@ export function hasTranslation(key: string, opts?: Record<string, unknown>): boo
  *
  * Usage:
  *   const { t } = useTranslation("settings");
- *   return html`<h2>${t("identity.title")}</h2>`;
+ *   return <h2>{t("identity.title")}</h2>;
  */
 export function useTranslation(ns: string): {
 	t: (key: string, opts?: Record<string, unknown>) => string;

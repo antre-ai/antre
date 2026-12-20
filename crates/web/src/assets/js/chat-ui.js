@@ -2,7 +2,7 @@
 //
 // With Vite bundling, individual modules are no longer served. The real
 // chat-ui module lives inside the bundle but is exposed on
-// window.__antre_modules["chat-ui"] from main.tsx.
+// window.__antre_modules["chat-ui"] from app.tsx.
 //
 // This shim re-exports everything the e2e tests need.
 

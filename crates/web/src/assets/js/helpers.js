@@ -2,7 +2,7 @@
 //
 // With Vite bundling, individual modules are no longer served. The real
 // helpers module lives inside the bundle but is exposed on
-// window.__antre_modules["helpers"] from main.tsx.
+// window.__antre_modules["helpers"] from app.tsx.
 //
 // This shim re-exports everything the e2e tests need.
 

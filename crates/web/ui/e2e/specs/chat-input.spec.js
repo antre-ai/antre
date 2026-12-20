@@ -1200,7 +1200,8 @@ test.describe("Chat input and slash commands", () => {
 	});
 
 	test("prompt button is hidden from chat header", async ({ page }) => {
-		await expect(page.locator("#rawPromptBtn")).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "New session", exact: true }).first()).toBeVisible();
+		await expect(page.getByRole("button", { name: /prompt/i })).toHaveCount(0);
 	});
 
 	test("full context copies the context, with what the model answered when it is shown", async ({ page }) => {

@@ -1,4 +1,4 @@
-// ── Shared channel RPC wrappers and validation ────────────────
+// ── Channel RPCs and validation, for the settings and the first setup ──
 
 import { get as getGon } from "./gon";
 import { sendRpc } from "./helpers";

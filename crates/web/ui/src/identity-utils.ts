@@ -1,6 +1,6 @@
 // ── Shared identity RPC wrappers and validation ───────────────
 //
-// Used by page-settings.js and onboarding-view.js.
+// For the settings and the first setup.
 
 import { APP_NAME } from "./branding";
 import { sendRpc } from "./helpers";

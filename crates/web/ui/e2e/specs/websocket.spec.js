@@ -699,7 +699,7 @@ test.describe("WebSocket connection lifecycle", () => {
 
 		const card = page.locator(`#tool-${toolCallId}`);
 		await expect(card).toBeVisible();
-		await expect(card.locator("img.map-service-icon")).toHaveCount(0);
+		await expect(card.locator("img")).toHaveCount(0);
 		const mapLink = card.getByRole("link");
 		await expect(mapLink).toHaveCount(1);
 		await expect(mapLink).toHaveText("Tartine Bakery");
@@ -773,7 +773,7 @@ test.describe("WebSocket connection lifecycle", () => {
 
 		const card = page.locator(`#tool-${toolCallId}`);
 		await expect(card).toBeVisible();
-		await expect(card.locator("img.map-service-icon")).toHaveCount(0);
+		await expect(card.locator("img")).toHaveCount(0);
 		await expect(card.locator('a:has-text("Sears Fine Food")')).toHaveCount(1);
 		await expect(card.locator('a:has-text("Surisan")')).toHaveCount(1);
 		for (const place of ["Sears Fine Food", "Surisan"]) {

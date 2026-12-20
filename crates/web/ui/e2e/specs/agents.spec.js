@@ -472,13 +472,14 @@ test.describe("Agents settings page", () => {
 		const sessionKey = await page.evaluate(() => window.__antre_stores?.sessionStore?.activeSessionKey?.value || "");
 		await page.evaluate(() => window.__antre_stores?.modelStore?.select("e2e/model"));
 
-		await expect(page.getByTestId("external-agent-picker")).toHaveCount(0);
 		const picker = page.locator("#modelComboBtn");
 		await expect(picker).toBeEnabled({ timeout: 10_000 });
 		await expect(page.locator("#reasoningComboBtn")).toBeVisible();
 		await page.locator("#reasoningComboBtn").click();
 		await page.getByRole("option", { name: "High", exact: true }).click();
 		await expect(page.locator("#reasoningComboBtn")).toHaveText("High");
+		// One picker for both: nothing else of the composer names an agent.
+		for (const { name } of agents) await expect(page.getByText(name, { exact: true })).toHaveCount(0);
 		await picker.click();
 		const dropdown = page.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true });
 		await expect(dropdown.getByText("E2E Model", { exact: true })).toBeVisible();
@@ -523,10 +524,9 @@ test.describe("Agents settings page", () => {
 		await createSession(page);
 
 		await expect.poll(() => rpc.params("external_agents.list").length).toBeGreaterThan(0);
-		await expect(page.getByTestId("external-agent-picker")).toHaveCount(0);
 		await page.locator("#modelComboBtn").click();
-		const dropdown = page.getByRole("listbox", { name: "Choose a model or a coding agent", exact: true });
-		for (const { name } of agents) await expect(dropdown.getByText(name, { exact: true })).toHaveCount(0);
+		await expect(page.getByPlaceholder("Search models or coding agents…", { exact: true })).toBeVisible();
+		for (const { name } of agents) await expect(page.getByText(name, { exact: true })).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});
