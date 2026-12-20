@@ -1,5 +1,6 @@
 import type { VNode } from "preact";
 import { RichText } from "../../components/RichText";
+import { formatList } from "../../format";
 import { t } from "../../i18n";
 import { ChannelType } from "../../types";
 import { ImportSource } from "./ImportSource";
@@ -29,14 +30,14 @@ function channelsDetail(scan: OpenClawScan): string | undefined {
 	const parts = accounts
 		.filter(([, count]) => Number(count) > 0)
 		.map(([platform, count]) => t("settings:importer.accountsCount", { count: Number(count), platform }));
-	return parts.join(", ") || undefined;
+	return formatList(parts) || undefined;
 }
 
 function unsupportedChannels(scan: OpenClawScan): string | null {
 	const channels = (scan.unsupported_channels || []).filter(
 		(channel) => String(channel).toLowerCase() !== ChannelType.Discord,
 	);
-	return channels.length > 0 ? t("settings:importer.unsupportedChannels", { list: channels.join(", ") }) : null;
+	return channels.length > 0 ? t("settings:importer.unsupportedChannels", { list: formatList(channels) }) : null;
 }
 
 export function OpenClawImportSection(): VNode {

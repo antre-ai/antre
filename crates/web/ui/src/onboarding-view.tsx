@@ -18,7 +18,7 @@ import { List, ListRow } from "./components/ui/List";
 import { Loading } from "./components/ui/States";
 import { Stepper } from "./components/ui/Steps";
 import { EntryBrand } from "./entry-brand";
-import { formatBytes } from "./format";
+import { formatBytes, formatList } from "./format";
 import { get as getGon, refresh as refreshGon } from "./gon";
 import { sendRpc } from "./helpers";
 import { t } from "./i18n";
@@ -501,12 +501,12 @@ function SummaryStep({ onBack, onFinish }: { onBack: () => void; onFinish: () =>
 								<div className="flex flex-col gap-0.5">
 									{enabledStt.length > 0 ? (
 										<div>
-											<Emphasized k="onboarding:summary.sttProviders" values={{ providers: enabledStt.join(", ") }} />
+											<Emphasized k="onboarding:summary.sttProviders" values={{ providers: formatList(enabledStt) }} />
 										</div>
 									) : null}
 									{enabledTts.length > 0 ? (
 										<div>
-											<Emphasized k="onboarding:summary.ttsProviders" values={{ providers: enabledTts.join(", ") }} />
+											<Emphasized k="onboarding:summary.ttsProviders" values={{ providers: formatList(enabledTts) }} />
 										</div>
 									) : null}
 								</div>

@@ -32,7 +32,7 @@ import { type Column, Table } from "../components/ui/Table";
 import { TabBar, TabPanel } from "../components/ui/Tabs";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
-import { formatDateTime, formatNumber } from "../format";
+import { formatDateTime, formatList, formatNumber } from "../format";
 import { get as getGon } from "../gon";
 import { sendRpc } from "../helpers";
 import { hasTranslation, t } from "../i18n";
@@ -633,9 +633,9 @@ function ChannelCard({ channel: ch }: { channel: Channel }): VNode {
 		const active = ch.sessions.filter((s) => s.active);
 		sessionLine =
 			active.length > 0
-				? active
-						.map((s) => t("channels:card.sessionInfo", { label: s.label || s.key, count: s.messageCount ?? 0 }))
-						.join(", ")
+				? formatList(
+						active.map((s) => t("channels:card.sessionInfo", { label: s.label || s.key, count: s.messageCount ?? 0 })),
+					)
 				: t("channels:page.noActiveSession");
 	}
 	const mode = inboundMode(ch);

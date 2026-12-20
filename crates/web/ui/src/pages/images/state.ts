@@ -1,6 +1,7 @@
 // What the Sandboxes page shows and asks of the server, shared by its tabs.
 
 import { signal } from "@preact/signals";
+import { formatList } from "../../format";
 import { t } from "../../i18n";
 import { answerReason, fetchAnswer, fetchOrThrow, reasonOf } from "../../refusal";
 import { sandboxInfo } from "../../signals";
@@ -267,7 +268,7 @@ export function buildImage(): void {
 
 			if (present.length > 0 && missing.length === 0) {
 				building.value = false;
-				buildWarning.value = t("images:build.allPresent", { base, packages: present.join(", ") });
+				buildWarning.value = t("images:build.allPresent", { base, packages: formatList(present) });
 				buildOutcome.value = null;
 				return;
 			}
@@ -275,8 +276,8 @@ export function buildImage(): void {
 			if (present.length > 0) {
 				buildWarning.value = t("images:build.partial", {
 					base,
-					present: present.join(", "),
-					missing: missing.join(", "),
+					present: formatList(present),
+					missing: formatList(missing),
 				});
 			}
 

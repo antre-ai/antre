@@ -15,6 +15,7 @@ import { PathText } from "../../components/ui/PathText";
 import { Loading } from "../../components/ui/States";
 import { TextAreaField } from "../../components/ui/Textarea";
 import { confirmAction } from "../../confirm";
+import { formatList } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { useFailure } from "../../outcomes";
@@ -36,7 +37,7 @@ interface ConfigSaveResponse {
 function configSavedMessage(d: ConfigSaveResponse): string {
 	const restart = d.restart_paths ?? [];
 	if (d.restart_required && restart.length > 0) {
-		return t("settings:config.savedRestartFor", { paths: restart.join(", ") });
+		return t("settings:config.savedRestartFor", { paths: formatList(restart) });
 	}
 	if (d.restart_required) {
 		return t("settings:config.configSaved");

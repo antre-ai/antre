@@ -7,7 +7,7 @@ import { Notice } from "../../../components/ui/Notice";
 import { Section } from "../../../components/ui/Page";
 import { Loading } from "../../../components/ui/States";
 import { Steps } from "../../../components/ui/Steps";
-import { formatBytes } from "../../../format";
+import { formatBytes, formatList } from "../../../format";
 import { t } from "../../../i18n";
 import { voxtralIssueText } from "../../../voice-provider-text";
 import type { VoxtralRequirements } from "./types";
@@ -177,7 +177,7 @@ function VoxtralMachine({ found }: { found: VoxtralRequirements | null }): VNode
 			tone={compatible ? "ok" : "warn"}
 			title={t(compatible ? "settings:voiceSetup.requirementsMet" : "settings:voiceSetup.requirementsNotMet")}
 		>
-			{t("settings:voiceSetup.detected", { facts: facts.join(", ") })}
+			{t("settings:voiceSetup.detected", { facts: formatList(facts) })}
 			{reasons.length > 0 ? (
 				<ul className="m-0 mt-1 list-disc pl-4">
 					{reasons.map((reason) => (

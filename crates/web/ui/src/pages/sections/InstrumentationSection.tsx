@@ -19,7 +19,7 @@ import { KeyValue, type KeyValueItem } from "../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Page } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
-import { formatDateTime, formatNumber } from "../../format";
+import { formatDateTime, formatList, formatNumber } from "../../format";
 import { sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { reasonOf } from "../../refusal";
@@ -202,13 +202,13 @@ function Backends({ config, status, testing, outcome, onTestLangfuse }: Backends
 	const isRunning = (name: string): boolean => status.backends.includes(name);
 
 	const captures =
-		[
-			config.langfuse.capture_input ? t("settings:instrumentation.input") : null,
-			config.langfuse.capture_output ? t("settings:instrumentation.output") : null,
-			config.langfuse.capture_tool_io ? t("settings:instrumentation.toolIo") : null,
-		]
-			.filter(Boolean)
-			.join(", ") || t("settings:instrumentation.structureOnly");
+		formatList(
+			[
+				config.langfuse.capture_input ? t("settings:instrumentation.input") : "",
+				config.langfuse.capture_output ? t("settings:instrumentation.output") : "",
+				config.langfuse.capture_tool_io ? t("settings:instrumentation.toolIo") : "",
+			].filter(Boolean),
+		) || t("settings:instrumentation.structureOnly");
 
 	const notSet = t("settings:instrumentation.notSet");
 

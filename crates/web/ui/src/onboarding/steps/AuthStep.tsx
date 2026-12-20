@@ -10,6 +10,7 @@ import { type FieldErrors, type FormErrors, useFormErrors } from "../../componen
 import { TextField } from "../../components/ui/Input";
 import { Notice } from "../../components/ui/Notice";
 import { Loading } from "../../components/ui/States";
+import { formatList } from "../../format";
 import { t, useTranslation } from "../../i18n";
 import { fetchAnswer, fetchOrThrow, reasonOf, responseReason } from "../../refusal";
 import { createPasskey, isIpAddress, relyingPartyOf } from "../../webauthn-helpers";
@@ -328,7 +329,7 @@ export function AuthStep({ onNext, skippable }: { onNext: () => void; skippable:
 		: authT("auth.passkeyDisabledServer");
 
 	const originsHint =
-		passkeyOrigins.length > 1 ? passkeyOrigins.map((o) => o.replace(/^https?:\/\//, "")).join(", ") : null;
+		passkeyOrigins.length > 1 ? formatList(passkeyOrigins.map((o) => o.replace(/^https?:\/\//, ""))) : null;
 
 	// ── After passkey registration: optional password ────────
 	if (passkeyDone) {

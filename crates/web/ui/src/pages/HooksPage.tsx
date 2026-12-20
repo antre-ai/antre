@@ -23,7 +23,7 @@ import { EmptyState, Loading } from "../components/ui/States";
 import { TabBar, TabPanel } from "../components/ui/Tabs";
 import { TextAreaField } from "../components/ui/Textarea";
 import { onEvent } from "../events";
-import { formatDuration } from "../format";
+import { formatDuration, formatList } from "../format";
 import { readOrCall, sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { Markdown } from "../markdown/MarkdownView";
@@ -136,9 +136,9 @@ function approvalReason(reason: string): string {
 function problems(hook: Hook): string[] {
 	const found: string[] = [];
 	if (hook.missing_os) found.push(t("hooks:missingOs"));
-	if (hook.missing_bins.length > 0) found.push(t("hooks:missingBins", { bins: hook.missing_bins.join(", ") }));
-	if (hook.missing_env.length > 0) found.push(t("hooks:missingEnv", { vars: hook.missing_env.join(", ") }));
-	if (hook.missing_files?.length) found.push(t("hooks:missingFiles", { files: hook.missing_files.join(", ") }));
+	if (hook.missing_bins.length > 0) found.push(t("hooks:missingBins", { bins: formatList(hook.missing_bins) }));
+	if (hook.missing_env.length > 0) found.push(t("hooks:missingEnv", { vars: formatList(hook.missing_env) }));
+	if (hook.missing_files?.length) found.push(t("hooks:missingFiles", { files: formatList(hook.missing_files) }));
 	if (hook.broken) found.push(t("hooks:brokenReason", { reason: hook.broken }));
 	return found;
 }

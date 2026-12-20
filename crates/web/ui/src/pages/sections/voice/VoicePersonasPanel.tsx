@@ -8,6 +8,7 @@ import { List, ListRow } from "../../../components/ui/List";
 import { FormMessage } from "../../../components/ui/Notice";
 import { EmptyState } from "../../../components/ui/States";
 import { confirmAction } from "../../../confirm";
+import { formatList } from "../../../format";
 import { t } from "../../../i18n";
 import { reasonOf } from "../../../refusal";
 import { showToast } from "../../../ui";
@@ -148,7 +149,7 @@ function PersonaRow({ entry, onEdit, onChanged }: PersonaRowProps): VNode {
 					{persona.prompt.profile ? <div>{personaText(entry, "profile")}</div> : null}
 					{persona.provider_bindings?.length ? (
 						<div>
-							{t("settings:voice.personaVoices", { voices: persona.provider_bindings.map(voiceOf).join(", ") })}
+							{t("settings:voice.personaVoices", { voices: formatList(persona.provider_bindings.map(voiceOf)) })}
 						</div>
 					) : null}
 				</>

@@ -14,6 +14,7 @@ import { Page, Section } from "../../components/ui/Page";
 import { SecretShownOnce } from "../../components/ui/SecretShownOnce";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
+import { formatList } from "../../format";
 import { refresh as refreshGon } from "../../gon";
 import { t as translate, useTranslation } from "../../i18n";
 import { fetchAnswer, fetchOrThrow, reasonOf, responseReason, withReason } from "../../refusal";
@@ -467,14 +468,14 @@ export function SecuritySection(): VNode {
 				hint={
 					passkeyOrigins.length > 1
 						? t("security.passkeyOrigins", {
-								origins: passkeyOrigins.map((origin) => origin.replace(/^https?:\/\//, "")).join(", "),
+								origins: formatList(passkeyOrigins.map((origin) => origin.replace(/^https?:\/\//, ""))),
 							})
 						: undefined
 				}
 			>
 				{hasPasskeys && passkeyHostUpdateHosts.length > 0 ? (
 					<Notice tone="warn" title={t("security.passkeyHostUpdateNeeded")}>
-						{t("security.passkeyHostUpdateWarning", { hosts: passkeyHostUpdateHosts.join(", ") })}
+						{t("security.passkeyHostUpdateWarning", { hosts: formatList(passkeyHostUpdateHosts) })}
 					</Notice>
 				) : null}
 				{pkLoading ? (

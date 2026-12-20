@@ -12,7 +12,7 @@ import { FormMessage, Notice } from "../../components/ui/Notice";
 import { Section } from "../../components/ui/Page";
 import { Loading } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
-import { formatBytes, formatDateTime } from "../../format";
+import { formatBytes, formatDateTime, formatList } from "../../format";
 import { t } from "../../i18n";
 import { fetchOrThrow, reasonOf } from "../../refusal";
 import { serverText } from "../../server-text";
@@ -328,7 +328,7 @@ function PreviewCard({ preview, onApply, applying }: PreviewCardProps): VNode {
 								size: formatBytes(inventory.managed_files.total_bytes),
 							}),
 						},
-						...(collisions.length > 0 ? [{ label: t("settings:data.collisions"), value: collisions.join(", ") }] : []),
+						...(collisions.length > 0 ? [{ label: t("settings:data.collisions"), value: formatList(collisions) }] : []),
 					]}
 				/>
 				<ItemList label={t("settings:data.alreadyHere", { count: already.length })} items={already} />

@@ -15,7 +15,7 @@ import { TextField } from "../../components/ui/Input";
 import { KeyValue } from "../../components/ui/KeyValue";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { TextAreaField } from "../../components/ui/Textarea";
-import { formatDate } from "../../format";
+import { formatDate, formatList } from "../../format";
 import { useTranslation } from "../../i18n";
 import { reasonOf } from "../../refusal";
 import type {
@@ -78,7 +78,7 @@ function DraftPreview({ preview, compiled, outdated }: DraftPreviewProps): VNode
 	const selection = draft.config.selection;
 	const filters = draft.config.filters;
 	const calendars =
-		selection.mode === "all" ? t("datasets.all") : selection.calendarHrefs.join(", ") || t("datasets.none");
+		selection.mode === "all" ? t("datasets.all") : formatList(selection.calendarHrefs) || t("datasets.none");
 	const start = filters.startDate ? formatDay(filters.startDate) : "";
 	const end = filters.endDate ? formatDay(filters.endDate) : "";
 	const dates =
@@ -116,7 +116,7 @@ function DraftPreview({ preview, compiled, outdated }: DraftPreviewProps): VNode
 							? t("datasets.everyMinutes", { count: draft.scheduleMinutes })
 							: t("datasets.manual"),
 					},
-					{ label: t("datasets.previewProjections"), value: projections.join(", ") || t("datasets.none") },
+					{ label: t("datasets.previewProjections"), value: formatList(projections) || t("datasets.none") },
 					{ label: t("datasets.previewEnabled"), value: draft.enabled ? t("status.enabled") : t("status.disabled") },
 				]}
 			/>

@@ -1,5 +1,6 @@
 import type { VNode } from "preact";
 import { RichText } from "../../components/RichText";
+import { formatList } from "../../format";
 import { t } from "../../i18n";
 import { ImportSource } from "./ImportSource";
 
@@ -42,7 +43,7 @@ export function HermesImportSection(): VNode {
 					title: t("settings:importer.cat.memory"),
 					icon: "brain",
 					available: !!scan.has_memory,
-					detail: (scan.memory_files || []).join(", ") || undefined,
+					detail: formatList(scan.memory_files || []) || undefined,
 				},
 			]}
 		/>

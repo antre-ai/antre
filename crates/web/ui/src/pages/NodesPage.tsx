@@ -19,7 +19,7 @@ import { EmptyState, Loading } from "../components/ui/States";
 import { type Tab, TabBar, TabPanel } from "../components/ui/Tabs";
 import { confirmAction } from "../confirm";
 import { onEvent } from "../events";
-import { formatBytes, formatDate, formatDuration, formatNumber, formatPercent } from "../format";
+import { formatBytes, formatDate, formatDuration, formatList, formatNumber, formatPercent } from "../format";
 import { sendRpc } from "../helpers";
 import { t } from "../i18n";
 import { fetchOrThrow, reasonOf, withReason } from "../refusal";
@@ -605,7 +605,7 @@ function ConnectedNodeRow({ node }: { node: NodeInfo }): VNode {
 							.join(" · ")}
 					</div>
 					{node.capabilities?.length ? (
-						<div>{t("settings:nodes.caps", { list: node.capabilities.join(", ") })}</div>
+						<div>{t("settings:nodes.caps", { list: formatList(node.capabilities) })}</div>
 					) : null}
 				</>
 			}

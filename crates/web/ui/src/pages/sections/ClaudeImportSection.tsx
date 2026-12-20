@@ -1,4 +1,5 @@
 import type { VNode } from "preact";
+import { formatList } from "../../format";
 import { t } from "../../i18n";
 import { ImportSource } from "./ImportSource";
 
@@ -15,7 +16,7 @@ function skillsDetail(scan: ClaudeScan): string {
 	const parts: string[] = [];
 	if (scan.skills_count) parts.push(t("settings:importer.skillsCount", { count: scan.skills_count }));
 	if (scan.commands_count) parts.push(t("settings:importer.commandsCount", { count: scan.commands_count }));
-	return parts.join(", ");
+	return formatList(parts);
 }
 
 /** Claude Code and Claude Desktop. */

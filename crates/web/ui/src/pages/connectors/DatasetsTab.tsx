@@ -8,7 +8,7 @@ import { List, ListRow } from "../../components/ui/List";
 import { PathText } from "../../components/ui/PathText";
 import { EmptyState } from "../../components/ui/States";
 import { confirmAction } from "../../confirm";
-import { formatDateTime, formatNumber } from "../../format";
+import { formatDateTime, formatList, formatNumber } from "../../format";
 import { t, useTranslation } from "../../i18n";
 import type { ConnectorAccount, ConnectorChannelSource, ConnectorDataset } from "../../types/connector";
 import { showToast } from "../../ui";
@@ -82,8 +82,8 @@ function DatasetDetail({ dataset, accountName }: { dataset: ConnectorDataset; ac
 		dataset.nextSyncAt ? t("datasets.nextSync", { time: formatDateTime(dataset.nextSyncAt) }) : null,
 	].filter(Boolean);
 	const files = [
-		dataset.projections.jsonl ? t("datasets.jsonl") : null,
-		dataset.projections.markdown ? t("datasets.markdown") : null,
+		dataset.projections.jsonl ? t("datasets.jsonl") : "",
+		dataset.projections.markdown ? t("datasets.markdown") : "",
 	].filter(Boolean);
 	return (
 		<>
@@ -92,7 +92,7 @@ function DatasetDetail({ dataset, accountName }: { dataset: ConnectorDataset; ac
 			<div>{syncs.join(" · ")}</div>
 			{files.length > 0 ? (
 				<div>
-					{t("datasets.outputPath")} {files.join(", ")}
+					{t("datasets.outputPath")} {formatList(files)}
 					{dataset.projectionPath ? (
 						<>
 							{" · "}

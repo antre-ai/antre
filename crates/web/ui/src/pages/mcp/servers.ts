@@ -1,6 +1,7 @@
 // Data of the MCP page: the servers, their settings and the calls that change them.
 
 import { signal } from "@preact/signals";
+import { formatList } from "../../format";
 import { readOrCall, sendRpc } from "../../helpers";
 import { t } from "../../i18n";
 import { reasonOf } from "../../refusal";
@@ -282,7 +283,7 @@ export function remoteHeaderSummary(server: McpServer): string {
 	const count = remoteHeaderCount(server);
 	if (!(count || names.length)) return t("mcp:noneConfigured");
 	if (!names.length) return t("mcp:configuredCount", { count });
-	return t("mcp:namesWithTotal", { names: names.join(", "), count });
+	return t("mcp:namesWithTotal", { names: formatList(names), count });
 }
 
 export function stdioEnvNames(server: McpServer): string[] {
@@ -290,7 +291,7 @@ export function stdioEnvNames(server: McpServer): string[] {
 }
 
 export function stdioEnvSummary(server: McpServer): string {
-	return stdioEnvNames(server).join(", ") || t("mcp:noneConfigured");
+	return formatList(stdioEnvNames(server)) || t("mcp:noneConfigured");
 }
 
 export function featuredServers(): FeaturedServer[] {
