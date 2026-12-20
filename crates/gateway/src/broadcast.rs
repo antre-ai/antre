@@ -1,4 +1,4 @@
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use {
     antre_protocol::{EventFrame, StateVersion, scopes},
@@ -50,16 +50,17 @@ impl Broadcaster {
 
 // ── Scope guards ─────────────────────────────────────────────────────────────
 
-/// Events that require specific scopes to receive.
-fn event_scope_guards() -> HashMap<&'static str, &'static [&'static str]> {
-    let mut m = HashMap::new();
-    m.insert("exec.approval.requested", [scopes::APPROVALS].as_slice());
-    m.insert("exec.approval.resolved", [scopes::APPROVALS].as_slice());
-    m.insert("device.pair.requested", [scopes::PAIRING].as_slice());
-    m.insert("device.pair.resolved", [scopes::PAIRING].as_slice());
-    m.insert("node.pair.requested", [scopes::PAIRING].as_slice());
-    m.insert("node.pair.resolved", [scopes::PAIRING].as_slice());
-    m
+/// The scope a client needs to receive this event, if it needs a specific one.
+#[must_use]
+pub fn event_scope(event: &str) -> Option<&'static str> {
+    match event {
+        "exec.approval.requested" | "exec.approval.resolved" => Some(scopes::APPROVALS),
+        "device.pair.requested"
+        | "device.pair.resolved"
+        | "node.pair.requested"
+        | "node.pair.resolved" => Some(scopes::PAIRING),
+        _ => None,
+    }
 }
 
 // ── Broadcast options ────────────────────────────────────────────────────────
@@ -139,8 +140,7 @@ pub(crate) async fn send_event(
             .send((event.to_string(), payload.clone()));
     }
 
-    let guards = event_scope_guards();
-    let required_scopes = guards.get(event);
+    let required_scope = event_scope(event);
 
     let registry = state.client_registry.read().await;
     trace!(
@@ -151,13 +151,10 @@ pub(crate) async fn send_event(
     );
     for client in registry.clients.values() {
         // Check scope guard: if the event requires a scope, verify the client has it.
-        if let Some(required) = required_scopes {
-            let client_scopes = client.scopes();
-            let has = client_scopes.contains(&scopes::ADMIN)
-                || required.iter().any(|s| client_scopes.contains(s));
-            if !has {
-                continue;
-            }
+        if let Some(required) = required_scope
+            && !client.has_scope(required)
+        {
+            continue;
         }
 
         // Subscription filter (v4): skip clients not subscribed to this event.

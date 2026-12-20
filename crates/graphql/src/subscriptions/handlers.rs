@@ -11,6 +11,7 @@ use {
 };
 
 use crate::{
+    access::{CallerAccess, check_subscription},
     context::GqlContext,
     types::{GenericEvent, TickEvent},
 };
@@ -19,7 +20,7 @@ use crate::{
 #[derive(Default)]
 pub struct SubscriptionRoot;
 
-#[Subscription]
+#[Subscription(guard = "check_subscription")]
 impl SubscriptionRoot {
     /// Chat events (streaming tokens, completion, abort).
     async fn chat_event(
@@ -149,13 +150,16 @@ impl SubscriptionRoot {
         event_stream(ctx, "skills.install.progress").await
     }
 
-    /// All events (unfiltered, for debugging).
+    /// All events the caller may receive, for debugging.
     async fn all_events(&self, ctx: &Context<'_>) -> Result<impl Stream<Item = GenericEvent>> {
         let c = ctx.data::<Arc<GqlContext>>()?;
+        let CallerAccess(policy) = ctx.data::<CallerAccess>()?.clone();
         let mut rx = c.subscribe();
         Ok(async_stream::stream! {
-            while let Ok((_event_name, payload)) = rx.recv().await {
-                yield GenericEvent::from(payload);
+            while let Ok((event_name, payload)) = rx.recv().await {
+                if policy.check_event(&event_name).is_ok() {
+                    yield GenericEvent::from(payload);
+                }
             }
         })
     }

@@ -1,6 +1,8 @@
 //! Integration tests for the antre-graphql crate.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "integration/access_tests.rs"]
+mod access_tests;
 #[path = "integration/common.rs"]
 mod common;
 #[path = "integration/mutation_tests.rs"]

@@ -4,6 +4,7 @@ use std::{
 };
 
 use {
+    antre_graphql::access::{AccessDenied, AccessPolicy, CallerAccess},
     antre_service_traits::{ServiceResult, Services},
     serde_json::{Value, json},
     tokio::sync::broadcast,
@@ -897,4 +898,21 @@ pub(crate) fn build_test_schema(
     let services = build_mock_services(&mock);
     let schema = antre_graphql::build_schema(services, tx.clone());
     (schema, tx)
+}
+
+struct AllowAll;
+
+impl AccessPolicy for AllowAll {
+    fn check_method(&self, _method: &str) -> Result<(), AccessDenied> {
+        Ok(())
+    }
+
+    fn check_event(&self, _event: &str) -> Result<(), AccessDenied> {
+        Ok(())
+    }
+}
+
+/// A request from a caller with full access.
+pub(crate) fn request(query: impl Into<String>) -> async_graphql::Request {
+    async_graphql::Request::new(query).data(CallerAccess(Arc::new(AllowAll)))
 }

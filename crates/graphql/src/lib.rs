@@ -12,9 +12,11 @@
 //! The gateway crate is responsible for building the HTTP handlers and wiring
 //! them into the router. This crate only defines the schema, types, and resolvers.
 
+pub mod access;
 pub mod context;
 pub mod error;
 pub mod mutations;
+pub mod operations;
 pub mod queries;
 pub mod scalars;
 pub mod schema;

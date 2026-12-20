@@ -36,11 +36,8 @@ WebSocket subprotocols accepted:
 GraphQL is protected by the same auth decisions used elsewhere in the gateway.
 It is not on the public path allowlist.
 
-- With `web-ui` builds, GraphQL is behind the global `auth_gate` middleware.
-- Without `web-ui`, GraphQL is explicitly guarded by `graphql_auth_gate`.
-
-When auth is required and the request is unauthenticated, GraphQL returns `401`
-(`{"error":"not authenticated"}` or `{"error":"setup required"}`).
+In `web-ui` builds the global `auth_gate` middleware checks it first. In every
+build the GraphQL handlers check the caller again before they run anything.
 
 When GraphQL is runtime-disabled, `/graphql` returns `503`
 (`{"error":"graphql server is disabled"}`).
@@ -53,6 +50,49 @@ Supported auth methods:
 ```admonish warning
 Do not expose Antre to untrusted networks with authentication disabled.
 ```
+
+### Scopes of an API key
+
+An API key can only run the operations its [scopes](authentication.md#api-key-scopes)
+allow, over HTTP and over WebSocket. Password, passkey and local sessions have
+full access.
+
+Each field needs the same scope as the RPC method it stands for:
+
+| Scope | Examples |
+|-------|----------|
+| `operator.read` | `status`, `chat.history`, `sessions.list`, `cron.list`, subscriptions |
+| `operator.write` | `chat.send`, `cron.add`, `providers.saveKey`, `channels.update`, and every read |
+| `operator.approvals` | `execApprovals.request`, `execApprovals.resolve`, `approvalEvent` |
+| `operator.pairing` | `node.pairRequests`, `node.pairApprove`, `device.tokenRevoke` |
+| `operator.admin` | Everything, and alone: `config.*`, `sessions.resolve`, `sessions.patch`, `sessions.reset`, `sessions.delete`, `sessions.compact`, `chat.inject`, `channels.logout`, `skills.detail`, `skills.update`, `models.enable`, `models.disable`, `execApprovals.get`, `node.invoke` |
+
+A refused field never runs. The answer names the missing scope, and keeps the
+status `200` as GraphQL does for the errors of a field:
+
+```json
+{
+  "data": null,
+  "errors": [
+    {
+      "message": "missing scope: operator.write",
+      "path": ["chat", "send"],
+      "extensions": { "code": "UNAUTHORIZED" }
+    }
+  ]
+}
+```
+
+The other fields of the same document still run if the key allows them.
+A subscription that is refused ends with this error. `allEvents` leaves out the
+events the key may not see, such as approval requests without
+`operator.approvals`. A key without any scope gets `403` for every request.
+
+The schema itself is public: introspection works with any key that has a scope.
+
+When you add a field to the schema, declare its RPC method in
+`crates/graphql/src/operations.rs`. A field that is not declared is refused for
+everyone, and a test fails.
 
 ## Schema Layout
 

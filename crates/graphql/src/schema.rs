@@ -8,7 +8,7 @@ use {
 };
 
 use crate::{
-    context::GqlContext, mutations::MutationRoot, queries::QueryRoot,
+    access::AccessControl, context::GqlContext, mutations::MutationRoot, queries::QueryRoot,
     subscriptions::SubscriptionRoot,
 };
 
@@ -22,6 +22,9 @@ pub type AntreSchema = Schema<QueryRoot, MutationRoot, SubscriptionRoot>;
 ///
 /// The `broadcast_tx` is a `tokio::sync::broadcast::Sender` that carries
 /// `(event_name, payload)` tuples for subscriptions.
+///
+/// Each request must carry a [`crate::access::CallerAccess`] in its data, or
+/// every operation is refused.
 pub fn build_schema(
     services: Arc<Services>,
     broadcast_tx: broadcast::Sender<(String, Value)>,
@@ -33,5 +36,6 @@ pub fn build_schema(
 
     Schema::build(QueryRoot, MutationRoot, SubscriptionRoot)
         .data(ctx)
+        .extension(AccessControl)
         .finish()
 }

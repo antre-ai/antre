@@ -418,6 +418,27 @@ where
     }
 }
 
+// ── RPC scopes ──────────────────────────────────────────────────────────────
+
+/// The scopes to check the RPC methods of this caller against.
+///
+/// Only an API key is limited. Sessions, local connections and a gateway
+/// without a credential store have every scope.
+pub(crate) fn rpc_scopes(identity: Option<&AuthIdentity>) -> Vec<String> {
+    use antre_protocol::scopes;
+
+    match identity {
+        Some(identity) if identity.method == AuthMethod::ApiKey => identity.scopes.clone(),
+        _ => vec![
+            scopes::ADMIN.into(),
+            scopes::READ.into(),
+            scopes::WRITE.into(),
+            scopes::APPROVALS.into(),
+            scopes::PAIRING.into(),
+        ],
+    }
+}
+
 // ── RequireAdmin extractor ───────────────────────────────────────────────────
 
 /// Axum extractor that requires the `operator.admin` scope.

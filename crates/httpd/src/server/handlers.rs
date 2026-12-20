@@ -34,21 +34,7 @@ pub(super) async fn rpc_handler(
     identity: Option<axum::Extension<auth::AuthIdentity>>,
     Json(request): Json<RpcHttpRequest>,
 ) -> impl IntoResponse {
-    let scopes = identity
-        .as_ref()
-        .and_then(|axum::Extension(auth)| match auth.method {
-            auth::AuthMethod::ApiKey => Some(auth.scopes.clone()),
-            _ => None,
-        })
-        .unwrap_or_else(|| {
-            vec![
-                antre_protocol::scopes::ADMIN.into(),
-                antre_protocol::scopes::READ.into(),
-                antre_protocol::scopes::WRITE.into(),
-                antre_protocol::scopes::APPROVALS.into(),
-                antre_protocol::scopes::PAIRING.into(),
-            ]
-        });
+    let scopes = crate::auth_middleware::rpc_scopes(identity.as_deref());
 
     let caller = identity.as_ref().map_or(
         antre_gateway::methods::Caller::Interactive,

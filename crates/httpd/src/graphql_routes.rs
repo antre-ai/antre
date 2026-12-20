@@ -12,18 +12,111 @@ use {
     axum::{
         Json,
         extract::{FromRequestParts, Request, State, WebSocketUpgrade},
-        http::{HeaderMap, StatusCode, header},
+        http::{HeaderMap, StatusCode, header, request::Parts},
         response::{Html, IntoResponse, Response},
     },
     serde_json::Value,
+    tracing::{debug, warn},
 };
 
-use antre_gateway::{
-    services::{ChatService, ServiceResult},
-    state::GatewayState,
+use {
+    antre_gateway::{
+        auth::AuthMethod,
+        broadcast::event_scope,
+        methods::authorize_method,
+        services::{ChatService, ServiceResult},
+        state::GatewayState,
+    },
+    antre_graphql::access::{AccessDenied, AccessPolicy, CallerAccess},
+    antre_protocol::{error_codes, roles, scopes},
 };
 
-use crate::server::AppState;
+use crate::{
+    auth_middleware::{AuthSession, rpc_scopes},
+    server::AppState,
+};
+
+/// Gives a GraphQL operation the access its RPC method has.
+struct RpcAccess {
+    scopes: Vec<String>,
+}
+
+impl RpcAccess {
+    fn has(&self, scope: &str) -> bool {
+        self.scopes.iter().any(|granted| granted == scope)
+    }
+}
+
+impl AccessPolicy for RpcAccess {
+    fn check_method(&self, method: &str) -> Result<(), AccessDenied> {
+        match authorize_method(method, roles::OPERATOR, &self.scopes) {
+            None => Ok(()),
+            Some(error) => {
+                warn!(method, code = %error.code, "graphql: method auth denied");
+                Err(AccessDenied {
+                    code: error.code,
+                    message: error.message,
+                })
+            },
+        }
+    }
+
+    fn check_event(&self, event: &str) -> Result<(), AccessDenied> {
+        // Events without a scope of their own carry chat and session content,
+        // which takes `operator.read` to read with a method.
+        let required = event_scope(event).unwrap_or(scopes::READ);
+        if self.has(scopes::ADMIN)
+            || self.has(required)
+            || (required == scopes::READ && self.has(scopes::WRITE))
+        {
+            return Ok(());
+        }
+        debug!(event, required, "graphql: event auth denied");
+        Err(AccessDenied {
+            code: error_codes::UNAUTHORIZED.into(),
+            message: format!("missing scope: {required}"),
+        })
+    }
+}
+
+/// The authenticated caller of `/graphql` and what it may do.
+///
+/// Authenticates by itself when `auth_gate` is not compiled in. Refuses an API
+/// key without scopes, as the RPC WebSocket does.
+pub struct GraphqlCaller(CallerAccess);
+
+impl FromRequestParts<AppState> for GraphqlCaller {
+    type Rejection = Response;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let identity = if state.gateway.credential_store.is_some() {
+            let AuthSession(identity) = AuthSession::from_request_parts(parts, state)
+                .await
+                .map_err(|(status, message)| error_response(status, message))?;
+            Some(identity)
+        } else {
+            None
+        };
+        if identity.as_ref().is_some_and(|identity| {
+            identity.method == AuthMethod::ApiKey && identity.scopes.is_empty()
+        }) {
+            return Err(error_response(
+                StatusCode::FORBIDDEN,
+                "API key has no scopes — specify at least one scope when creating the key",
+            ));
+        }
+        Ok(Self(CallerAccess(Arc::new(RpcAccess {
+            scopes: rpc_scopes(identity.as_ref()),
+        }))))
+    }
+}
+
+fn error_response(status: StatusCode, message: &str) -> Response {
+    (status, Json(serde_json::json!({ "error": message }))).into_response()
+}
 
 /// `SystemInfoService` implementation backed by the gateway's live state.
 ///
@@ -281,6 +374,11 @@ pub async fn graphql_get_handler(State(state): State<AppState>, req: Request) ->
     let (mut parts, _body) = req.into_parts();
 
     if is_websocket_upgrade_request(&parts.headers) {
+        let caller = match GraphqlCaller::from_request_parts(&mut parts, &state).await {
+            Ok(caller) => caller,
+            Err(rejection) => return rejection,
+        };
+
         let protocol =
             match async_graphql_axum::GraphQLProtocol::from_request_parts(&mut parts, &()).await {
                 Ok(protocol) => protocol,
@@ -292,7 +390,7 @@ pub async fn graphql_get_handler(State(state): State<AppState>, req: Request) ->
             Err(rejection) => return rejection.into_response(),
         };
 
-        return graphql_ws_response(&state, protocol, ws);
+        return graphql_ws_response(&state, caller, protocol, ws);
     }
 
     graphiql_response()
@@ -301,25 +399,31 @@ pub async fn graphql_get_handler(State(state): State<AppState>, req: Request) ->
 /// Handle GraphQL queries and mutations.
 pub async fn graphql_handler(
     State(state): State<AppState>,
+    GraphqlCaller(access): GraphqlCaller,
     req: async_graphql_axum::GraphQLRequest,
 ) -> impl IntoResponse {
     if !state.gateway.is_graphql_enabled() {
         return graphql_disabled_response();
     }
 
-    async_graphql_axum::GraphQLResponse::from(state.graphql_schema.execute(req.into_inner()).await)
+    let request = req.into_inner().data(access);
+    async_graphql_axum::GraphQLResponse::from(state.graphql_schema.execute(request).await)
         .into_response()
 }
 
 fn graphql_ws_response(
     state: &AppState,
+    GraphqlCaller(access): GraphqlCaller,
     protocol: async_graphql_axum::GraphQLProtocol,
     ws: WebSocketUpgrade,
 ) -> Response {
     let schema = state.graphql_schema.clone();
+    let mut data = async_graphql::Data::default();
+    data.insert(access);
     ws.protocols(["graphql-transport-ws", "graphql-ws"])
         .on_upgrade(move |socket| {
-            let resp = async_graphql_axum::GraphQLWebSocket::new(socket, schema, protocol);
+            let resp =
+                async_graphql_axum::GraphQLWebSocket::new(socket, schema, protocol).with_data(data);
             async move {
                 resp.serve().await;
             }
@@ -408,11 +512,10 @@ fn graphiql_response() -> Response {
 }
 
 fn graphql_disabled_response() -> Response {
-    (
+    error_response(
         StatusCode::SERVICE_UNAVAILABLE,
-        Json(serde_json::json!({ "error": "graphql server is disabled" })),
+        "graphql server is disabled",
     )
-        .into_response()
 }
 
 fn is_websocket_upgrade_request(headers: &HeaderMap) -> bool {

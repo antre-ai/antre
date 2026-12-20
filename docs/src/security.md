@@ -290,6 +290,9 @@ The gateway API uses role-based access control with scopes:
 | `operator.approvals` | Handle command approval requests |
 | `operator.pairing` | Manage device/node pairing |
 
+The RPC methods and the [GraphQL API](graphql.md#scopes-of-an-api-key) check
+these scopes from the same table.
+
 ### API Keys
 
 API keys authenticate external tools and scripts connecting to Antre. Keys

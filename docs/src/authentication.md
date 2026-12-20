@@ -173,6 +173,9 @@ Keep this for unattended clients. People connect a shell or a phone with
 | `operator.approvals` | Handle command approval requests |
 | `operator.pairing` | Manage device/node pairing |
 
+The RPC methods and the [GraphQL API](graphql.md#scopes-of-an-api-key) check
+these scopes from the same table.
+
 ```admonish tip
 Use the minimum necessary scopes. A monitoring integration only needs
 `operator.read`. A CI pipeline that triggers agent runs needs
