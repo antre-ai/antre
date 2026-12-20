@@ -105,6 +105,8 @@
 
   .chat-column > .chat-requests { flex-shrink: 1; min-height: 7rem; scroll-padding-bottom: 8rem; }
   .chat-column > .chat-requests:has(.an-form-message) { scroll-padding-bottom: 11rem; }
+  /* Screen readers follow it from the start: it stays, without taking room. */
+  .chat-column > .chat-requests:empty { display: block; min-height: 0; margin-top: 0; }
   .composer-dock { display: flex; flex-direction: column; gap: var(--space-2); }
 
   /* A low screen has no room for all of it, and a phone less, where the buttons take two lines. A request is answered
@@ -383,7 +385,8 @@
 
   /* Approvals and questions */
 
-  @media (max-width: 479px) { .approval-once { flex: 1 0 100%; } }
+  /* Beside two buttons, it would send the second one to a line of its own. */
+  @media (max-width: 389px) { .approval-countdown { flex: 1 0 100%; } }
   .approval-countdown { margin-right: auto; color: var(--ink-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 }
 

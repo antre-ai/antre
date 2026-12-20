@@ -158,7 +158,8 @@ export function ChatLayout({ menuItems, onSend }: ChatLayoutProps): VNode {
 				<div id="sessionWorkMount" className="chat-shelf">
 					<SessionWork />
 				</div>
-				<div className="chat-shelf chat-requests">
+				{/* In the page before the first request: a region that comes with its text is often not read. */}
+				<div className="chat-shelf chat-requests" aria-live="polite">
 					<ApprovalDock />
 					<QuestionDock />
 				</div>

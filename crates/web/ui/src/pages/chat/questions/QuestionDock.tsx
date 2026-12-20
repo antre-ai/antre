@@ -175,7 +175,7 @@ export function QuestionDock() {
 	const now = useNow(questions.length > 0);
 	if (questions.length === 0) return null;
 	return (
-		<div className="composer-dock" aria-live="polite">
+		<div className="composer-dock">
 			{questions.map((pending, index) => (
 				<QuestionCard key={pending.question.id} pending={pending} now={now} primary={index === 0} />
 			))}

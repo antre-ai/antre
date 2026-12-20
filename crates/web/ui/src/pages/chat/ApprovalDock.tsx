@@ -8,9 +8,9 @@
 
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { RadioGroup } from "../../components/ui/Checkbox";
 import { ChipButton } from "../../components/ui/Chip";
 import { CodeBlock } from "../../components/ui/CodeBlock";
+import { ComboboxField } from "../../components/ui/Combobox";
 import { FormMessage, Notice } from "../../components/ui/Notice";
 import { useTranslation } from "../../i18n";
 import { switchSession } from "../../sessions";
@@ -79,7 +79,6 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 					) : null}
 					<Button
 						variant="primary"
-						className="approval-once"
 						disabled={disabled}
 						onClick={() => choose("once")}
 						title={primary ? t("approvals.allowOnceKey") : t("approvals.allowOnce")}
@@ -110,21 +109,21 @@ interface AlwaysScopeProps {
 	disabled: boolean;
 }
 
-/** Which allowlist entry "Always allow" stores, when wider patterns are offered. */
+/** Which allowlist entry "Always allow" stores. There is one choice for each word of the command: they stay folded. */
 function AlwaysScope({ approval, disabled }: AlwaysScopeProps) {
 	const { t } = useTranslation("chat");
 	const { alwaysOptions, alwaysEntry } = approval;
 	return (
-		<RadioGroup
-			inline
-			labelSide="start"
+		<ComboboxField
+			layout="row"
+			search={false}
 			label={t("approvals.alwaysScope")}
 			value={alwaysEntry ?? alwaysOptions[0]}
-			onChange={(option) => chooseAlwaysEntry(approval.requestId, option)}
+			onChange={(option: string) => chooseAlwaysEntry(approval.requestId, option)}
 			disabled={disabled}
 			options={alwaysOptions.map((option, index) => ({
 				value: option,
-				label: index === 0 ? t("approvals.alwaysExact") : <code className="font-code text-code-sm">{option}</code>,
+				label: index === 0 ? t("approvals.alwaysExact") : option,
 			}))}
 		/>
 	);
@@ -168,7 +167,7 @@ export function ApprovalDock() {
 	const now = useNow(approvals.length > 0);
 	if (approvals.length === 0) return null;
 	return (
-		<div className="approval-dock composer-dock" aria-live="polite">
+		<div className="approval-dock composer-dock">
 			{approvals.map((approval, index) => (
 				<ApprovalCard key={approval.requestId} approval={approval} now={now} primary={index === 0} />
 			))}

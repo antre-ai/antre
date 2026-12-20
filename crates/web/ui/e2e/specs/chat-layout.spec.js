@@ -836,12 +836,12 @@ test.describe("Chat layout — between the thread and the composer", () => {
 			const answers = ["Deny", "Always allow", "Allow once"].map((name) =>
 				card.getByRole("button", { name, exact: true }),
 			);
-			const choices = ["this exact command", "npm run *"].map((name) => card.getByRole("radio", { name }));
+			const scope = card.getByRole("combobox", { name: "“Always allow” applies to", exact: true });
 			const command = card.getByText("npm run build", { exact: true }).first();
-			for (const control of [command, ...choices, ...answers, ...composer]) {
+			for (const control of [command, scope, ...answers, ...composer]) {
 				await expect(control).toBeInViewport({ ratio: 1 });
 			}
-			for (const control of [...choices, ...answers]) await control.click({ trial: true });
+			for (const control of [scope, ...answers]) await control.click({ trial: true });
 
 			// What it took the place of comes back.
 			rpc.emit("exec.approval.resolved", { requestId: REQUEST.requestId });
@@ -849,5 +849,42 @@ test.describe("Chat layout — between the thread and the composer", () => {
 			await expect(page.getByTestId("goal-banner")).toBeVisible();
 			expect(pageErrors).toEqual([]);
 		});
+	}
+
+	// The server offers one entry for each word of the command, and French titles take two lines on a phone.
+	const COMMANDS = {
+		"five words": "cargo build --release --features full",
+		"fourteen words": "docker run --rm -v /srv/site:/app -w /app node:22 npm run build -- --mode production",
+	};
+	const entriesOf = (command) => {
+		const words = command.split(" ");
+		return [command, ...words.slice(1).map((_, index) => `${words.slice(0, -1 - index).join(" ")} *`)];
+	};
+	for (const [width, height] of [
+		[320, 568],
+		[360, 640],
+		[390, 844],
+		[1280, 720],
+	]) {
+		for (const [length, command] of Object.entries(COMMANDS)) {
+			test(`at ${width}x${height}, in French, a command of ${length} is read before its buttons`, async ({ page }) => {
+				const pageErrors = watchPageErrors(page);
+				await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
+				await page.setViewportSize({ width, height });
+				const rpc = await openBusySession(page);
+				rpc.emit("exec.approval.requested", { ...REQUEST, command, alwaysOptions: entriesOf(command) });
+				const card = page.locator('[data-request-id="req-shelf"]');
+				for (const name of ["Refuser", "Toujours autoriser", "Autoriser une fois"]) {
+					await expect(card.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+				}
+				const scope = card.getByRole("combobox");
+				await expect(scope).toHaveText("cette commande exacte");
+				const [shown, choice] = [await box(card.getByRole("group", { name: "Commande" })), await box(scope)];
+				const label = await box(card.getByText("« Toujours autoriser » s’applique à", { exact: true }));
+				// Its first line, whatever its length.
+				expect(Math.min(shown.bottom, label.top, choice.top) - shown.top).toBeGreaterThanOrEqual(28);
+				expect(pageErrors).toEqual([]);
+			});
+		}
 	}
 });

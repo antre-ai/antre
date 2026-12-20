@@ -405,7 +405,7 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
 .an-card__options { flex: 1 0 100%; min-width: 0; }
 /* The margin of its buttons stays in the card, so that they never cover the title and the start of what they answer. At
    the sides and below, the frame of the card shows. */
-.an-card--docked { --docked-start: 5rem; }
+.an-card--docked { --docked-start: 6.5rem; }
 .an-card--docked > .an-card__body { margin-bottom: calc(-1 * var(--docked-start)); }
 .an-card--docked > .an-card__foot { position: sticky; bottom: 0; margin: var(--docked-start) 1px 1px; border-radius: 0 0 calc(var(--corner-l) - 2px) calc(var(--corner-l) - 2px); background: var(--raised); }
 @media (max-height: 559px) {
@@ -414,6 +414,12 @@ input.an-radio:indeterminate:not(:checked) { border-color: var(--line-strong); b
   .an-card--docked > .an-card__head .an-h { font-size: 14px; line-height: 20px; }
   .an-card--docked > .an-card__body { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
   .an-card--docked > .an-card__foot { gap: var(--space-1) var(--space-2); padding: 6px var(--space-3); }
+}
+/* Where the buttons need two lines: the main one takes the last, the others share the first. */
+@media (max-width: 479px) {
+  .an-card--docked > .an-card__foot > .an-btn { flex: 1 1 auto; }
+  .an-card--docked > .an-card__foot > .an-btn--primary { flex-basis: 100%; }
+  .an-card__options .an-field__control { flex: 1 1 100%; }
 }
 /* The outcome of a form, on the line of the buttons that end it. */
 :is(.an-card__foot, .an-modal__foot) > .an-form-message { flex: 1 1 10rem; }

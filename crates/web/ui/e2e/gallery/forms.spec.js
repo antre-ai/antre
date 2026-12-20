@@ -54,7 +54,7 @@ for (const [name, size] of Object.entries(SCREENS)) {
 			for (const part of [title, allow, docked.getByRole("button", { name: "Deny", exact: true })]) {
 				expect(await inFrame(part)).toBe(true);
 			}
-			const choice = await box(docked.getByRole("group", { name: "Always allow", exact: true }));
+			const choice = await box(docked.getByRole("combobox", { name: "Always allow", exact: true }));
 			expect(choice.y + choice.height).toBeLessThanOrEqual((await box(allow)).y);
 			const head = await box(title);
 			expect(head.y + head.height).toBeLessThanOrEqual(choice.y);
@@ -62,7 +62,7 @@ for (const [name, size] of Object.entries(SCREENS)) {
 			await docked.evaluate((element) => element.scrollTo(0, element.scrollHeight));
 			expect(await inFrame(allow)).toBe(true);
 			const end = await box(docked.getByRole("group", { name: "Command", exact: true }));
-			const options = await box(docked.getByRole("group", { name: "Always allow", exact: true }));
+			const options = await box(docked.getByRole("combobox", { name: "Always allow", exact: true }));
 			expect(end.y + end.height).toBeLessThanOrEqual(options.y);
 		});
 

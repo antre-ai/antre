@@ -86,9 +86,11 @@ test.describe("Exec allowlist", () => {
 			alwaysOptions: ["npm run build", "npm run *", "npm *"],
 		});
 		const card = page.locator('.approval-dock [data-request-id="req-scope"]');
-		const scope = card.getByRole("group", { name: "“Always allow” applies to" });
-		await expect(scope.getByRole("radio", { name: "this exact command" })).toBeChecked();
-		await scope.getByRole("radio", { name: "npm *" }).check();
+		const scope = card.getByRole("combobox", { name: "“Always allow” applies to", exact: true });
+		await expect(scope).toHaveText("this exact command");
+		await scope.click();
+		await page.getByRole("option", { name: "npm *", exact: true }).click();
+		await expect(scope).toHaveText("npm *");
 		await card.getByRole("button", { name: "Always allow", exact: true }).click();
 		await expect(card).toHaveCount(0);
 
@@ -202,6 +204,30 @@ test.describe("Exec allowlist", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("the region that announces a request is in the page before it", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openChat(page);
+		// An element handle, not a locator: it must be the same box that receives the request.
+		const region = await page.waitForSelector('.chat-requests[aria-live="polite"]', { state: "attached" });
+		expect(await region.evaluate((element) => [element.childElementCount, element.offsetHeight])).toEqual([0, 0]);
+		expect(await region.evaluate((element) => getComputedStyle(element).display)).not.toBe("none");
+		await requestApproval(page, "req-live");
+		expect(await region.evaluate((element) => element.isConnected && element.textContent)).toContain("make deploy");
+		await broadcast(page, "exec.approval.resolved", { requestId: "req-live" });
+		await broadcast(page, "questions.requested", {
+			id: "q-live",
+			sessionKey: "main",
+			kind: "ask",
+			question: "Which target?",
+			options: [],
+			allowFreeText: true,
+			expiresAtMs: Date.now() + 60_000,
+		});
+		await expect(page.getByText("Which target?", { exact: true })).toBeVisible();
+		expect(await region.evaluate((element) => element.isConnected && element.textContent)).toContain("Which target?");
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("Escape on a scope denies the command and does not stop the reply", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openChat(page);
@@ -216,7 +242,15 @@ test.describe("Exec allowlist", () => {
 			alwaysOptions: ["npm run build", "npm run *"],
 		});
 		const card = page.locator('.approval-dock [data-request-id="req-scope-escape"]');
-		await card.getByRole("radio", { name: "npm run *" }).click();
+		const scope = card.getByRole("combobox", { name: "“Always allow” applies to", exact: true });
+		await scope.press("Enter");
+		await expect(page.getByRole("listbox")).toBeFocused();
+		// The keys of the list are not answers: A would always allow, Escape only closes it.
+		await page.keyboard.press("a");
+		await page.keyboard.press("Escape");
+		await expect(page.getByRole("listbox")).toHaveCount(0);
+		await expect(scope).toBeFocused();
+		expect(await decisions(page)).toEqual([]);
 		await page.keyboard.press("Escape");
 		await expect(card).toHaveCount(0);
 		expect(await decisions(page)).toEqual([{ requestId: "req-scope-escape", decision: "denied" }]);

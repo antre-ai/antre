@@ -3,9 +3,10 @@ import { useRef, useState } from "preact/hooks";
 import { Badge, StatusDot, type Tone } from "../../src/components/ui/Badge";
 import { Button } from "../../src/components/ui/Button";
 import { Actions, Card, PageHeader } from "../../src/components/ui/Card";
-import { RadioGroup, Switch } from "../../src/components/ui/Checkbox";
+import { Switch } from "../../src/components/ui/Checkbox";
 import { Chip, ChipButton } from "../../src/components/ui/Chip";
 import { CodeBlock } from "../../src/components/ui/CodeBlock";
+import { ComboboxField } from "../../src/components/ui/Combobox";
 import { useNarrow } from "../../src/components/ui/hooks";
 import { Icon } from "../../src/components/ui/Icon";
 import { IconButton } from "../../src/components/ui/IconButton";
@@ -375,16 +376,16 @@ function DockedRequest(): VNode {
 	const [refused, setRefused] = useState(false);
 	return (
 		// biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it.
-		<div className="max-h-60 overflow-y-auto" data-testid="docked" tabIndex={0}>
+		<div className="max-h-80 overflow-y-auto" data-testid="docked" tabIndex={0}>
 			<Card
 				active
 				docked
 				icon="shield"
 				title="The agent asks to run a command"
 				footerOptions={
-					<RadioGroup
-						inline
-						labelSide="start"
+					<ComboboxField
+						layout="row"
+						search={false}
 						label="Always allow"
 						value="exact"
 						onChange={noop}
