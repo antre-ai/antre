@@ -121,25 +121,22 @@ npx tsc --noEmit       # Type check (strict, must be 0 errors)
 - Prefer typed interfaces over `Record<string, unknown>` — define concrete shapes where property access is known.
 - Use `targetValue(e)` / `targetChecked(e)` from `typed-events.ts` for form event handlers.
 - No `any` types — use `unknown` with type guards or specific interfaces.
-- Use shared components from `components/forms/` (TextField, SaveButton, ListItem, Badge, TabBar, etc.).
+- Use the component library, `components/ui/`: no raw `<button>`, `<input>`, `<select>` or `<textarea>` in a page. `docs/src/design-system.md` says which component to use and how to add one.
 
 ### CSS Rules
 
-- **Always use Tailwind classes** instead of inline `style="..."`.
-- Reuse CSS classes from `components.css`: `provider-btn`, `provider-btn-secondary`, `provider-btn-danger`.
-- Match button heights/text sizes when elements sit together.
+- **Always use Tailwind classes** instead of inline `style="..."`, and the utilities of the tokens: `text-ink-muted`, not a hex value nor `text-gray-500`.
+- `className` on a library component is for placement only. Size and look are props (`size`, `variant`).
+- A rule that Tailwind cannot write goes in the file of its area, `crates/web/ui/src/styles/<area>.css`, with token names. `input.css` only holds imports. `an-*` classes belong to the library.
+- Controls in one row have the same `size`; write no `min-height` for touch.
 - **Rebuild Tailwind** after adding new classes: `cd crates/web/ui && npm run build:css`.
+- `unit/design-system.test.ts` (`npm run test:unit`) refuses raw controls, old classes and hard-coded colours. An exception needs its reason in that file.
 
-### Adding Settings Nav Icons
+### Adding a Settings Section
 
-Settings sidebar icons use `::before` pseudo-elements in `components.css`, **not** the `icon`
-JSX property in the `sections` array. When adding a new settings section:
-
-1. Create the SVG mask in `crates/web/src/assets/icons/masks/` with `fill="black"` (not `currentColor`)
-2. Add `.icon-<name>` class in `crates/web/ui/input.css` under the mask-image icons section
-3. **Also add** `.settings-nav-item[data-section="<id>"]::before` in `crates/web/src/assets/css/components.css`
-   pointing to the SVG — without this the icon renders as a black square
-4. The `icon: <span className="icon icon-<name>" />` in `SettingsPage.tsx` is a fallback only
+Add one entry to `crates/web/ui/src/pages/settings-sections.ts`, with an `icon` of the set
+(`IconName`), and its name in the four locales. A new icon is a mask in `src/theme/icons.css`;
+`npm run build:theme` adds its name to the type. Add the id to `e2e/settings-sections.js` too.
 
 ### E2E Test Shims
 
@@ -150,8 +147,8 @@ tests import, add a shim file and expose the module in `app.tsx`.
 
 ### Selection Cards
 
-Use clickable cards (`.model-card`, `.backend-card` in `input.css`) instead of dropdowns for option selection.
-States: `.selected`, `.disabled`, default. Badges: `.recommended-badge`, `.tier-badge`.
+Use `ChoiceCards` or `MultiChoiceCards` when each option needs a line of explanation, `Select` for
+a short list, `Combobox` beyond about ten options.
 
 ### Provider Config Storage
 

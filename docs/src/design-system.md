@@ -624,6 +624,19 @@ line of `vim`) to 4.8:1.
 An icon is an SVG mask in `theme/icons.css` on a 24 px grid with a 1.75 px
 stroke; `npm run build:theme` makes its name a type.
 
+## What checks the rules
+
+| Check | What it refuses |
+|-------|-----------------|
+| `unit/design-system.test.ts` (`npm run test:unit`) | In a page: a raw control, a tooltip of the browser, an old class, a colour that is not a token, an emoji, a date written out of `format.ts`, an inline style, a class of the library. In a sheet of an area: the same colours, `!important`, a rule that changes the library or styles an element everywhere. Its few exceptions are in that file, each with its reason and its count |
+| `e2e/specs/tidy-layout.spec.js` | In the chat and in each section of the settings, on a phone and on a desktop: controls of one row that differ in height, an icon button that is not square, what leaves the screen or is cut, a target too small for a finger. `expectTidyLayout(page, name)` of `e2e/layout.js` checks any other page or dialog |
+| `e2e/specs/contrast.spec.js` | Text under 4.5:1, in both themes |
+| `e2e/gallery/` (`npm run e2e:gallery`) | All of this, with the keyboard, for each component in each state |
+| `scripts/i18n-check.sh` | A text that one language does not have |
+
+A new section of the settings has to be added to `e2e/settings-sections.js`, or
+the first test of `tidy-layout.spec.js` fails.
+
 ## What mods and plugins can rely on
 
 The token names in `tokens.css`, `html[data-theme]`, and the vocabulary of mod
@@ -633,7 +646,7 @@ without notice.
 ## Outcomes, refusals and focus
 
 An action can succeed, be refused or never be answered, and it can take away the
-control that started it. Four modules cover this, see the "Outcomes" page of the
+control that started it. A few modules cover this, see the "Outcomes" page of the
 gallery. A page uses them and does not write its own. A refusal is drawn where
 the action was made: in the row, under the button, in the dialog, not at the top
 of the page.

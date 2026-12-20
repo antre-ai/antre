@@ -303,11 +303,13 @@ npx tsc --noEmit
 # 2. Lint and format
 biome check --write src/
 
-# 3. Build (commits dist/ output)
+# 3. Unit tests, with the guard of the design system
+npm run test:unit
+
+# 4. Build (dist/ and style.css are generated, not committed)
 npm run build
+npm run build:css      # after a change of CSS or of Tailwind classes
 
-# 4. Run E2E tests
-npx playwright test --project default
+# 5. Run the E2E tests of what you touched
+npx playwright test e2e/specs/<spec>.spec.js
 ```
-
-For CSS changes, also run `npm run build:css` and commit `style.css`.
