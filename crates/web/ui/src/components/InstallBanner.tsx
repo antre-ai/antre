@@ -2,6 +2,7 @@
 
 import type { VNode } from "preact";
 import { useTranslation } from "../i18n";
+import { keepFocusAfter } from "../pages/chat/keep-focus-after";
 import { Button } from "./ui/Button";
 import { Icon } from "./ui/Icon";
 import { Notice } from "./ui/Notice";
@@ -26,7 +27,7 @@ export function InstallBanner({ way, onInstall, onDismiss }: InstallBannerProps)
 					{commonT("actions.install")}
 				</Button>
 			) : null}
-			<Button size="sm" onClick={onDismiss}>
+			<Button size="sm" onClick={() => void keepFocusAfter(onDismiss)}>
 				{commonT("actions.notNow")}
 			</Button>
 		</>

@@ -9,6 +9,7 @@ import { setSessionAccount } from "../../models";
 import { choicesFor, providerOfModel } from "../../stores/account-store";
 import { modelStore } from "../../stores/model-store";
 import { type Session, sessionStore } from "../../stores/session-store";
+import { keepFocusAfter } from "./keep-focus-after";
 
 /** The account the session uses; empty is Automatic, also when the chosen one was deleted. */
 export function sessionAccount(session: Session | null | undefined): string {
@@ -60,7 +61,7 @@ export function RemovedAccountNotice() {
 							<IconButton
 								icon="x"
 								label={t("account.keepAutomatic")}
-								onClick={() => setSessionAccount(session.key, "")}
+								onClick={() => void keepFocusAfter(() => setSessionAccount(session.key, ""))}
 							/>
 						</>
 					}

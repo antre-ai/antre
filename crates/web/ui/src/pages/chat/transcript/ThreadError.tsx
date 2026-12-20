@@ -8,6 +8,7 @@ import { useTranslation } from "../../../i18n";
 import * as S from "../../../state";
 import { providerWithAccount } from "../../../stores/account-store";
 import { sendChat } from "../chat-send";
+import { keepFocusAfter } from "../keep-focus-after";
 import type { ErrorAction, ErrorItem } from "./model";
 
 const MINUTE_MS = 60_000;
@@ -40,7 +41,7 @@ function ContinueButton() {
 		sendChat();
 	};
 	return (
-		<Button size="sm" disabled={sent} onClick={resume}>
+		<Button size="sm" disabled={sent} onClick={() => void keepFocusAfter(resume)}>
 			{sent ? t("chat.continuing") : t("chat.continue")}
 		</Button>
 	);
@@ -92,7 +93,7 @@ export function ErrorLine({ text, details, action, itemId }: ErrorLineProps) {
 			details={details}
 			actions={
 				action ? (
-					<Button size="sm" onClick={action.run}>
+					<Button size="sm" onClick={() => void keepFocusAfter(action.run)}>
 						{action.label}
 					</Button>
 				) : undefined

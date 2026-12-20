@@ -2,7 +2,7 @@
 
 import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
 import { PathText } from "../../../../components/ui/PathText";
 import { useTranslation } from "../../../../i18n";
@@ -113,11 +113,14 @@ export function TerminalView({ sessionKey, tabId, title, name, cwd, canWrite, vi
 		};
 	}, [sessionKey, tabId, canWrite, t]);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (!visible) return;
+		// An arrow or the Delete key of a tab has brought it to the front: the next one must not be typed in the shell.
+		const tab = document.activeElement?.closest('[role="tab"]:focus-visible');
+		const isOnItsTab = !!tab && !!hostRef.current?.closest(`[aria-labelledby="${tab.id}"]`);
 		requestAnimationFrame(() => {
 			fitRef.current?.fit();
-			termRef.current?.focus();
+			if (!isOnItsTab) termRef.current?.focus();
 		});
 	}, [visible]);
 

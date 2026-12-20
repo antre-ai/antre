@@ -88,6 +88,12 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 		});
 	};
 
+	/** Chosen by a click or Enter: what is typed next is for the shell. */
+	const enterTab = (id: string) => {
+		setActive(id);
+		requestAnimationFrame(() => document.getElementById(`${TABS}-panel-${id}`)?.querySelector("textarea")?.focus());
+	};
+
 	const newTerminal = canWrite ? (
 		<Button size="sm" icon="plus" onClick={() => void addTab()}>
 			{t("newTerminal")}
@@ -118,7 +124,8 @@ export function TerminalPane({ sessionKey, visible }: PaneContext) {
 							closeLabel: t("closePane", { title: nameOf(tab) }),
 						}))}
 						active={active}
-						onChange={setActive}
+						activation="manual"
+						onChange={enterTab}
 					/>
 					{canWrite ? <IconButton icon="plus" label={t("newTerminal")} onClick={() => void addTab()} /> : null}
 				</div>

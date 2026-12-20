@@ -85,8 +85,9 @@ test.describe("States of the thread", () => {
 		await sendMessage(page, "second message");
 		await expect(errors).toHaveCount(2);
 
-		await errors.filter({ hasText: "no credit" }).getByRole("button", { name: "Retry", exact: true }).click();
+		await errors.filter({ hasText: "no credit" }).getByRole("button", { name: "Retry", exact: true }).press("Enter");
 		await expect(errors).toHaveCount(1);
+		await expect(page.locator("#chatInput")).toBeFocused();
 		await expect(errors).toContainText("too long");
 		// The server adds the message at the end, and so does the thread.
 		await expect(page.locator("#messages .msg.user")).toHaveCount(2);
@@ -96,6 +97,20 @@ test.describe("States of the thread", () => {
 			"second message",
 			"first message",
 		]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("Continue under an error leaves the keyboard in the message box", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await answerRpc(page, "chat.send", [{ ok: true, payload: { runId: "run-on" } }]);
+		await chatEvent(page, {
+			state: "error",
+			runId: "run-cut",
+			error: { type: "stream_interrupted", title: "Cut", detail: "The answer stopped.", canContinue: true },
+		});
+		await page.locator("#messages").getByRole("button", { name: "Continue", exact: true }).press("Enter");
+		await expect(page.locator("#chatInput")).toBeFocused();
+		expect(await page.evaluate(() => window.__sent.length)).toBe(1);
 		expect(pageErrors).toEqual([]);
 	});
 

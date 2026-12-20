@@ -19,6 +19,7 @@ import { switchSession } from "../../../../sessions";
 import { sessionStore } from "../../../../stores/session-store";
 import { showToast } from "../../../../ui";
 import { dispatchChatMessage } from "../../chat-send";
+import { keepFocusAfter } from "../../keep-focus-after";
 import { CHANGES_PANE } from "../../panes/mount";
 import { openPane } from "../../panes/store";
 import type { ToolItem, TranscriptItem } from "../model";
@@ -143,7 +144,7 @@ export function NextStepBox({ item, sessionKey, current = false }: NextStepBoxPr
 			openPane(CHANGES_PANE);
 			return;
 		}
-		void dispatchChatMessage({ sessionKey, text: button.label });
+		void keepFocusAfter(() => void dispatchChatMessage({ sessionKey, text: button.label }));
 	};
 	const actions = ask ? buttons(item) : [];
 	return (

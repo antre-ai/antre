@@ -6,6 +6,7 @@
 import type { ComponentChildren, RefObject, VNode } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { useTranslation } from "../i18n";
+import { keepFocusAfter } from "../pages/chat/keep-focus-after";
 import {
 	branchFilter,
 	createGroup,
@@ -115,6 +116,14 @@ export function SessionFilters({ sessions, newGroupButton, children }: SessionFi
 	);
 }
 
+const CHOSEN_STATUS = ".session-filters [aria-checked='true']";
+
+function showAll(): void {
+	statusFilter.value = "all";
+	branchFilter.value = "";
+	setSessionAgentFilter(ALL_AGENTS);
+}
+
 /** Nothing passes the filters: which one, and the way back. */
 export function NoFilteredSession(): VNode {
 	const { t } = useTranslation("sessions");
@@ -127,11 +136,7 @@ export function NoFilteredSession(): VNode {
 			action={
 				<Button
 					size="sm"
-					onClick={() => {
-						statusFilter.value = "all";
-						branchFilter.value = "";
-						setSessionAgentFilter(ALL_AGENTS);
-					}}
+					onClick={() => void keepFocusAfter(showAll, () => document.querySelector<HTMLElement>(CHOSEN_STATUS))}
 				>
 					{t("filters.showAll")}
 				</Button>

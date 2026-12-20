@@ -14,6 +14,8 @@ async function closeTerminals(page) {
 	});
 }
 
+const MOD = process.platform === "darwin" ? "Meta" : "Control";
+
 /** Coloured words of the terminal under 4.5:1 on its ground, or drawn on the ground of the other theme. */
 function faintInks() {
 	const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
@@ -127,6 +129,51 @@ test.describe("Terminal pane", () => {
 			fetch("/api/terminal/session/tabs?session=main").then((response) => response.json()),
 		);
 		expect(listed.tabs).toHaveLength(1);
+	});
+
+	test("the arrows and Delete stay on the tabs, and Enter goes in the shell", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openPaneFromMenu(page, "Terminal");
+		const bar = dock(page).getByRole("tablist", { name: "Terminals", exact: true });
+		const tab = (name) => bar.getByRole("tab", { name, exact: true });
+		const shell = () => page.locator("[data-testid=session-terminal] textarea:focus");
+		for (const count of [2, 3]) {
+			await dock(page).getByRole("button", { name: "New terminal", exact: true }).click();
+			await expect(bar.getByRole("tab")).toHaveCount(count);
+		}
+		await tab("Terminal 3").press("ArrowLeft");
+		await expect(tab("Terminal 2")).toBeFocused();
+		await expect(tab("Terminal 3")).toHaveAttribute("aria-selected", "true");
+		await page.keyboard.press("Enter");
+		await expect(tab("Terminal 2")).toHaveAttribute("aria-selected", "true");
+		await expect(shell()).toHaveCount(1);
+
+		await tab("Terminal 2").press("Delete");
+		await expect(bar.getByRole("tab")).toHaveText(["Terminal 1", "Terminal 3"]);
+		await expect(tab("Terminal 3")).toBeFocused();
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+		await expect(tab("Terminal 3")).toBeFocused();
+		await page.keyboard.press("Delete");
+		await expect(bar.getByRole("tab")).toHaveText(["Terminal 1"]);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the arrows of the tabs of the panes do not stop in the shell", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await openPaneFromMenu(page, "Terminal");
+		await expect(page.getByTestId("session-terminal").locator(".xterm-rows")).toBeVisible();
+		await openPaneFromMenu(page, "Changes");
+		const tab = (name) => dock(page).getByRole("tab", { name, exact: true });
+		await tab("Changes").press("ArrowLeft");
+		await expect(tab("Terminal")).toHaveAttribute("aria-selected", "true");
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+		await expect(tab("Terminal")).toBeFocused();
+		await page.keyboard.press("ArrowRight");
+		await expect(tab("Changes")).toBeFocused();
+		// A shortcut is another thing: it goes to the shell.
+		await page.keyboard.press(`${MOD}+Alt+Digit1`);
+		await expect(page.locator("[data-testid=session-terminal] textarea")).toBeFocused();
+		expect(pageErrors).toEqual([]);
 	});
 
 	test("says where each shell was started once the session has another project", async ({ page }) => {

@@ -4,6 +4,7 @@
 // beside the chat (opening it hides the dock).
 
 import type { IconName } from "../../../components/ui/Icon";
+import { focusNext } from "../../../components/ui/kept-focus";
 import { t } from "../../../i18n";
 import { paneOpen as canvasOpen, togglePane as toggleCanvasPane } from "../canvas/store";
 import { shortcutText } from "../shortcut-keys";
@@ -39,6 +40,8 @@ export function paneChoices(): PaneChoice[] {
 		isOpen: canvasOpen.value,
 		select: () => {
 			if (!canvasOpen.peek()) toggleCanvasPane();
+			// It takes the place of the dock, and of the menu this was chosen in.
+			focusNext(".canvas-pane [aria-selected='true']");
 		},
 	};
 	return [...registered, canvas];

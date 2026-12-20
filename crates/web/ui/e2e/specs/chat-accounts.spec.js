@@ -140,8 +140,9 @@ test.describe("the account in the chat", () => {
 		expect(rpc.params("sessions.patch").at(-1)).toMatchObject({ key: "main", accountId: "acc_work" });
 
 		await patchSession(page, { accountId: "acc_old", accountRemovedLabel: "Old" });
-		await notice.getByRole("button", { name: "Keep Automatic", exact: true }).click();
+		await notice.getByRole("button", { name: "Keep Automatic", exact: true }).press("Enter");
 		await expect(notice).toHaveCount(0);
+		await expect(page.locator("#chatInput")).toBeFocused();
 		expect(rpc.params("sessions.patch").at(-1)).toMatchObject({ key: "main", accountId: null });
 		expect(pageErrors).toEqual([]);
 	});

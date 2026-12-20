@@ -159,7 +159,9 @@ test.describe("Chapters, next step and session proposals", () => {
 		expect(order.at(-1)).toBe("box");
 		await expect(page.getByTestId("past-recap")).toContainText("First task done.");
 
-		await box.getByRole("button", { name: "Not yet", exact: true }).click();
+		await box.getByRole("button", { name: "Not yet", exact: true }).press("Enter");
+		await expect(box).toHaveCount(0);
+		await expect(page.locator("#chatInput")).toBeFocused();
 		await expect.poll(() => rpcCalls(page, "chat.send")).toEqual([expect.objectContaining({ text: "Not yet" })]);
 		expect(pageErrors).toEqual([]);
 	});

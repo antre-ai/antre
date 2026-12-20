@@ -14,8 +14,9 @@ test.describe("Filters of the session list", () => {
 		// Headings of sections with nothing in them would only be noise.
 		await expect(list.locator(".session-section-header")).toHaveCount(0);
 
-		await list.getByRole("button", { name: "Show all sessions", exact: true }).click();
+		await list.getByRole("button", { name: "Show all sessions", exact: true }).press("Enter");
 		await expect(page.getByRole("radio", { name: "All", exact: true })).toBeChecked();
+		await expect(page.getByRole("radio", { name: "All", exact: true })).toBeFocused();
 		await expect(list.locator(".session-item").first()).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});

@@ -83,9 +83,10 @@ test.describe("Design canvas pane", () => {
 		expect(new URL(src).origin).not.toBe(pageOrigin);
 		expect(src).toContain(`#host=${encodeURIComponent(pageOrigin)}`);
 
-		await page.getByRole("button", { name: "Close the preview", exact: true }).click();
+		await page.getByRole("button", { name: "Close the preview", exact: true }).press("Enter");
 		await expect(designPane(page)).toBeHidden();
-		await page.getByTestId("canvas-toggle").click();
+		await expect(page.getByTestId("canvas-toggle")).toBeFocused();
+		await page.keyboard.press("Enter");
 		await expect(designPane(page)).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});

@@ -38,7 +38,7 @@ import {
 	toggleDock,
 } from "./store";
 
-const TABS = "side-dock";
+export const DOCK_TABS = "side-dock";
 
 /** Menu entries for every pane the dock can open; picking an open one brings its tab forward. */
 export function paneMenuItems(openBadge: string): MenuItem[] {
@@ -109,7 +109,7 @@ function PaneChooser() {
 						onSelect={(id) => {
 							choices.find((choice) => choice.id === id)?.select();
 							// The card that had the focus is gone: its tab takes it.
-							focusNext(`#${CSS.escape(`${TABS}-tab-${id}`)}`);
+							focusNext(`#${CSS.escape(`${DOCK_TABS}-tab-${id}`)}`);
 						}}
 					/>
 				}
@@ -152,7 +152,7 @@ export function SideDock() {
 						size="sm"
 						className="self-stretch"
 						label={t("dockTabs")}
-						idBase={TABS}
+						idBase={DOCK_TABS}
 						tabs={openPanes.map((pane) => ({
 							id: pane.id,
 							label: pane.title(),
@@ -190,7 +190,7 @@ export function SideDock() {
 			{openPanes.map((pane) => (
 				<TabPanel
 					key={`${sessionKey}:${pane.id}`}
-					idBase={TABS}
+					idBase={DOCK_TABS}
 					tab={pane.id}
 					className="side-dock-panel"
 					hidden={pane.id !== active}

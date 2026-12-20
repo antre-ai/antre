@@ -152,6 +152,8 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 	const openDiff = (change: ChangedFile) => {
 		diffRequest.value = { sessionKey, absolutePath: change.absolutePath, nonce: Date.now() };
 		openPane(CHANGES_PANE);
+		// The menu gives the focus back to the row, which is hidden by now.
+		focusNext(".side-dock .side-tabs [aria-selected='true']");
 	};
 
 	const entryMenu = (entry: WorkspaceEntry): MenuSpec => {

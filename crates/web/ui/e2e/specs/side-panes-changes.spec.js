@@ -247,11 +247,10 @@ test.describe("Changes pane", () => {
 		const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
 		await tree.getByRole("button", { name: "notes", exact: true }).click();
 		await tree.getByRole("button", { name: "plan.txt Modified", exact: true }).click();
-		await page.getByTestId("file-viewer").getByRole("button", { name: "View the diff", exact: true }).click();
-		await expect(dock(page).getByRole("tab", { name: "Changes", exact: true })).toHaveAttribute(
-			"aria-selected",
-			"true",
-		);
+		await page.getByTestId("file-viewer").getByRole("button", { name: "View the diff", exact: true }).press("Enter");
+		const changes = dock(page).getByRole("tab", { name: "Changes", exact: true });
+		await expect(changes).toHaveAttribute("aria-selected", "true");
+		await expect(changes).toBeFocused();
 		await expect(page.getByTestId("changes-diff").locator('[data-line="add"]')).toContainText("TWO");
 	});
 });

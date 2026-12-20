@@ -173,8 +173,11 @@ test.describe("Side panes dock", () => {
 		await page.keyboard.press("Delete");
 		await expect(dock(page).getByRole("tab")).toHaveText(["Files"]);
 
+		await expect(tab("Files")).toBeFocused();
 		await page.keyboard.press(`${MOD}+Alt+Digit0`);
 		await expect(dock(page)).toHaveCount(0);
+		// What is typed next is for the message.
+		await expect(page.locator("#chatInput")).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -200,10 +203,12 @@ test.describe("Side panes dock", () => {
 	test("picking the canvas hides the dock and shows the design pane", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await openPaneFromMenu(page, "Files");
-		await dock(page).getByRole("button", { name: "Open a pane", exact: true }).click();
-		await page.getByRole("menuitem", { name: /^Canvas/ }).click();
+		await dock(page).getByRole("button", { name: "Open a pane", exact: true }).press("Enter");
+		await page.getByRole("menuitem", { name: /^Canvas/ }).press("Enter");
 		await expect(dock(page)).toHaveCount(0);
-		await expect(page.getByRole("complementary", { name: "Design preview", exact: true })).toBeVisible();
+		const canvas = page.getByRole("complementary", { name: "Design preview", exact: true });
+		await expect(canvas).toBeVisible();
+		await expect(canvas.getByRole("tab", { selected: true })).toBeFocused();
 		expect(await storedState(page)).toMatchObject({ visible: false, open: ["core/pane.files"] });
 		expect(pageErrors).toEqual([]);
 	});

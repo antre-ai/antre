@@ -7,6 +7,7 @@ import { signal } from "@preact/signals";
 import type { VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { useTranslation } from "../i18n";
+import { keepFocusAfter } from "../pages/chat/keep-focus-after";
 import { type Session, type SessionListView, setSessionListView } from "../stores/session-store";
 import { textsMatch } from "../text-search";
 import { isUnread } from "./SessionSections";
@@ -31,6 +32,16 @@ function openView(view: SessionListView): void {
 	setSessionListView(view);
 }
 
+/** From the keyboard: the button that opened the view, or the filters when its last session is gone. */
+function backToSessions(view: SessionListView): void {
+	const opener = `[data-opens-view="${view}"], .session-filters [aria-checked="true"]`;
+	const openers = () => [...document.querySelectorAll<HTMLElement>(opener)];
+	void keepFocusAfter(
+		() => openView("sessions"),
+		() => openers().at(-1),
+	);
+}
+
 interface SessionViewButtonsProps {
 	sessions: Session[];
 	activeKey: string;
@@ -48,7 +59,19 @@ export function SessionViewButtons({ sessions, activeKey }: SessionViewButtonsPr
 	return (
 		<div className="session-view-buttons">
 			{cron.length > 0 && (
-				<Button variant="ghost" size="sm" icon="clock" aria-label={cronLabel} onClick={() => openView("cron")}>
+				<Button
+					variant="ghost"
+					size="sm"
+					icon="clock"
+					aria-label={cronLabel}
+					data-opens-view="cron"
+					onClick={() =>
+						void keepFocusAfter(
+							() => openView("cron"),
+							() => document.querySelector<HTMLElement>(".session-view-header button"),
+						)
+					}
+				>
 					<span>{t("views.cron")}</span>
 					{unreadCron > 0 && (
 						<Badge tone="accent" size="sm">
@@ -63,6 +86,7 @@ export function SessionViewButtons({ sessions, activeKey }: SessionViewButtonsPr
 					size="sm"
 					icon="archive"
 					aria-label={archivedLabel}
+					data-opens-view="archived"
 					onClick={() => openView("archived")}
 				>
 					<span>{t("views.archivedTitle")}</span>
@@ -87,7 +111,7 @@ export function SessionViewHeader({ view, count }: SessionViewHeaderProps): VNod
 	return (
 		<div className="session-view-header">
 			<div className="session-view-title-row">
-				<IconButton icon="chevron-left" label={t("views.back")} onClick={() => openView("sessions")} />
+				<IconButton icon="chevron-left" label={t("views.back")} onClick={() => backToSessions(view)} />
 				<h2 className="session-view-title">{view === "cron" ? t("views.cronTitle") : t("views.archivedTitle")}</h2>
 				<span className="session-view-count">{count}</span>
 			</div>
@@ -101,7 +125,7 @@ export function SessionViewHeader({ view, count }: SessionViewHeaderProps): VNod
 						archivedQuery.value = query;
 					}}
 					onKeyDown={(event) => {
-						if (event.key === "Escape" && !archivedQuery.value) openView("sessions");
+						if (event.key === "Escape" && !archivedQuery.value) backToSessions(view);
 					}}
 				/>
 			)}

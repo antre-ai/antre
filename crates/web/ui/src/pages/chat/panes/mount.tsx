@@ -2,6 +2,7 @@
 
 import { effect } from "@preact/signals";
 import { render } from "preact";
+import { isFocusLost } from "../../../components/ui/kept-focus";
 import type { MenuItem } from "../../../components/ui/Menu";
 import { registerPane } from "../../../contrib/panes";
 import * as gon from "../../../gon";
@@ -24,7 +25,7 @@ import { revealRequest } from "./files/api";
 import { FilesPane } from "./files/FilesPane";
 import { setFilesPaneOpener } from "./files/preview";
 import { GitHeader } from "./git/GitHeader";
-import { PanesToggle, SideDock } from "./SideDock";
+import { DOCK_TABS, PanesToggle, SideDock } from "./SideDock";
 import { trackSessionPanes } from "./session/session-panes";
 import { SIDE_QUESTIONS_PANE, SideQuestionsPane } from "./session/side-questions";
 import {
@@ -183,6 +184,17 @@ const DOCK_KEYS: Record<string, () => void> = {
 	KeyW: closeActiveTab,
 };
 
+/** A shortcut can hide the pane that has the focus: the keyboard goes on from the tab in front, else from the message. */
+function keepKeyboard(): void {
+	requestAnimationFrame(() => {
+		// The browser has not taken the focus back yet from what has just been hidden.
+		if (!isFocusLost() && document.activeElement?.checkVisibility()) return;
+		const { visible, active } = dockState.value;
+		const tab = visible && active ? document.getElementById(`${DOCK_TABS}-tab-${active}`) : null;
+		(tab ?? document.getElementById("chatInput"))?.focus();
+	});
+}
+
 function onKeyDown(event: KeyboardEvent): void {
 	if (event.defaultPrevented || event.isComposing || !event.altKey || event.shiftKey) return;
 	const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
@@ -192,6 +204,7 @@ function onKeyDown(event: KeyboardEvent): void {
 	if (pane) togglePane(pane);
 	else if (action) action();
 	else return;
+	keepKeyboard();
 	event.preventDefault();
 	event.stopPropagation();
 }

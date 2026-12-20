@@ -655,11 +655,13 @@ test.describe("Session management", () => {
 		const cronButton = page.getByRole("button", { name: "Cron runs, 1 unread", exact: true });
 		await expect(cronButton).toHaveText(/1$/);
 		await expect(page.getByRole("button", { name: "1 archived session", exact: true })).toBeVisible();
-		await cronButton.click();
+		await cronButton.press("Enter");
 		await expect(page.getByRole("heading", { name: "Cron runs", exact: true })).toBeVisible();
 		await expect(activeItem).toBeVisible();
 		await expect(archivedItem).toHaveCount(0);
-		await page.getByRole("button", { name: "Back to sessions", exact: true }).click();
+		await expect(page.getByRole("button", { name: "Back to sessions", exact: true })).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(cronButton).toBeFocused();
 
 		await openArchivedView(page);
 		await expect(archivedItem).toBeVisible();
@@ -670,6 +672,9 @@ test.describe("Session management", () => {
 		await expect(page.getByText("No archived session matches “no such session”", { exact: true })).toBeVisible();
 		await search.fill("cron àrchived");
 		await expect(archivedItem).toBeVisible();
+		await search.press("Escape");
+		await search.press("Escape");
+		await expect(page.getByRole("button", { name: "1 archived session", exact: true })).toBeFocused();
 
 		expect(pageErrors).toEqual([]);
 	});

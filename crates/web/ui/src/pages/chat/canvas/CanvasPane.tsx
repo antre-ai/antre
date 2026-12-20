@@ -8,6 +8,7 @@ import type { MenuItem } from "../../../components/ui/Menu";
 import { ResizeHandle } from "../../../components/ui/ResizeHandle";
 import { TabBar, TabPanel } from "../../../components/ui/Tabs";
 import { t as translate, useTranslation } from "../../../i18n";
+import { keepFocusAfter } from "../keep-focus-after";
 import { ArtifactsList } from "./ArtifactsList";
 import { sessionArtifacts, transcriptArtifacts } from "./artifacts";
 import { DesignPreview } from "./DesignPreview";
@@ -120,7 +121,7 @@ export function CanvasPane() {
 							onClick={() => (fullscreen.value = !isFullscreen)}
 						/>
 					</div>
-					<IconButton icon="x" label={t("close")} onClick={closePane} />
+					<IconButton icon="x" label={t("close")} onClick={() => void keepFocusAfter(closePane, toggleButton)} />
 				</div>
 			</div>
 			<TabPanel idBase={TABS_ID} tab={view} className="canvas-pane__panel">
@@ -141,17 +142,19 @@ export function canvasMenuItem(): MenuItem | null {
 	return { id: "canvas", label: translate("canvas:togglePane"), icon: "palette", onSelect: togglePane };
 }
 
+const TOGGLE = "canvas-toggle";
+
+/** Not on a phone, where the menu of the session holds it. */
+function toggleButton(): HTMLElement | undefined {
+	const button = document.querySelector<HTMLElement>(`[data-testid="${TOGGLE}"]`);
+	return button?.checkVisibility() ? button : undefined;
+}
+
 /** Header button that opens or closes the pane; hidden until there is something to show. */
 export function CanvasToggle() {
 	const { t } = useTranslation("canvas");
 	if (!hasSomethingToShow()) return null;
 	return (
-		<IconButton
-			icon="palette"
-			label={t("togglePane")}
-			pressed={paneOpen.value}
-			testId="canvas-toggle"
-			onClick={togglePane}
-		/>
+		<IconButton icon="palette" label={t("togglePane")} pressed={paneOpen.value} testId={TOGGLE} onClick={togglePane} />
 	);
 }

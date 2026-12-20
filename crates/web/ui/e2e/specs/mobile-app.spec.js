@@ -20,7 +20,11 @@ test.describe("mobile app", () => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats");
 
-		await expect(page.locator("#installBanner")).toBeVisible();
+		const banner = page.locator("#installBanner");
+		await expect(banner).toBeVisible();
+		await banner.getByRole("button", { name: "Not now", exact: true }).press("Enter");
+		await expect(banner).toBeHidden();
+		await expect(page.locator("#chatInput")).toBeFocused();
 		expect(pageErrors).toEqual([]);
 	});
 
