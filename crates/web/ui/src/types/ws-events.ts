@@ -219,6 +219,8 @@ export interface CompactPayload {
 	summaryModel?: string;
 	fallbackReason?: string;
 	settingsHint?: string;
+	/** On `auto_compact done`: `inner` when the compaction sent its own `compact done`. */
+	compactBroadcastPath?: string;
 	[key: string]: unknown;
 }
 

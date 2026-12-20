@@ -177,6 +177,46 @@ test.describe("Auto-compaction", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("an automatic compaction shows one divider, however late its own end arrives", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "chat.clear", {});
+		await chatEvent(page, { state: "auto_compact", phase: "start" });
+		await chatEvent(page, {
+			state: "compact",
+			phase: "done",
+			mode: "structured",
+			boundary: { historyIndex: 40, summary: "notes", compactedMessages: 40 },
+		});
+		await expect(page.getByTestId("compaction-divider")).toHaveCount(1);
+		// What a slow hook or memory flush delays past the card's debounce.
+		await chatEvent(page, { state: "auto_compact", phase: "done", compactBroadcastPath: "inner" });
+		await chatEvent(page, { state: "auto_compact", phase: "error", error: { message: "provider down" } });
+		await expect(page.getByTestId("thread-error")).toBeVisible();
+		await expect(page.getByTestId("compaction-divider")).toHaveCount(1);
+		await expect(page.getByTestId("compact-card")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("the end of an automatic compaction draws nothing when the compaction drew itself", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "chat.clear", {});
+		await chatEvent(page, { state: "auto_compact", phase: "done", compactBroadcastPath: "inner" });
+		// Events arrive in order: once this one shows, the first was handled.
+		await chatEvent(page, { state: "auto_compact", phase: "error", error: { message: "provider down" } });
+		await expect(page.getByTestId("thread-error")).toBeVisible();
+		await expect(page.getByTestId("compact-card")).toHaveCount(0);
+		await expect(page.getByTestId("compaction-divider")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("an automatic compaction alone still ends with a card", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await expectRpcOk(page, "chat.clear", {});
+		await chatEvent(page, { state: "auto_compact", phase: "done", mode: "structured", messageCount: 12 });
+		await expect(page.getByTestId("compact-card")).toHaveCount(1);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("/context says when automatic compaction is paused", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.evaluate(() => {

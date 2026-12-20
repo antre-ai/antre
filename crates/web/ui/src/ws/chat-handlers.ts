@@ -488,8 +488,10 @@ function handleChatAutoCompact(p: ChatPayload, isActive: boolean, isChatPage: bo
 	} else if (p.phase === "done") {
 		// Always drop the status message -- even when the card was
 		// already rendered by an earlier `chat.compact done` event.
-		removeCompactingStatus(p as CompactPayload);
-		showCompaction(p as CompactPayload);
+		const done = p as CompactPayload;
+		removeCompactingStatus(done);
+		// The compaction's own `compact done` event drew it, however long ago.
+		if (done.compactBroadcastPath !== "inner") showCompaction(done);
 		resetTokensAfterCompaction();
 	} else if (p.phase === "paused") {
 		removeCompactingStatus(p as CompactPayload);
