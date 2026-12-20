@@ -213,12 +213,14 @@ export function ConfirmDialog({
 			open={open}
 			onClose={onCancel}
 			title={title}
+	/** When "Cancel" does not say what happens to the thing. */
+	cancelLabel?: string;
 			size="sm"
 			role="alertdialog"
 			footer={
 				<>
 					<Button onClick={onCancel} data-autofocus>
-						{t("common:actions.cancel")}
+						{cancelLabel}
 					</Button>
 					{alternative ? <Button onClick={alternative.onSelect}>{alternative.label}</Button> : null}
 					<Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>
@@ -227,6 +229,7 @@ export function ConfirmDialog({
 				</>
 			}
 		>
+	cancelLabel = t("common:actions.cancel"),
 			{children}
 		</Dialog>
 	);

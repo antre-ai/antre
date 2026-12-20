@@ -181,6 +181,7 @@ export default {
 		searching: "正在搜尋訊息…",
 		toggleTheme: "切換主題",
 		groups: {
+			recent: "最近的工作階段",
 			navigation: "導覽",
 			settings: "設定",
 			actions: "操作",

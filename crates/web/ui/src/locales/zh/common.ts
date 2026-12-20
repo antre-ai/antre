@@ -181,6 +181,7 @@ export default {
 		searching: "正在搜索消息…",
 		toggleTheme: "切换主题",
 		groups: {
+			recent: "最近的会话",
 			navigation: "导航",
 			settings: "设置",
 			actions: "操作",

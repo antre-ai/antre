@@ -107,11 +107,15 @@ export function closeDock(): void {
 	commit({ ...dockState.value, visible: false });
 }
 
-/** Show the dock on the tab last in front (or the pane choices), or hide it. */
-export function toggleDock(): void {
+/** Show the dock on the tab last in front, or the pane choices. */
+export function showDock(): void {
 	const state = dockState.value;
-	if (state.visible) closeDock();
-	else commit({ ...state, visible: true, active: state.active ?? state.open[0] ?? null });
+	commit({ ...state, visible: true, active: state.active ?? state.open[0] ?? null });
+}
+
+export function toggleDock(): void {
+	if (dockState.value.visible) closeDock();
+	else showDock();
 }
 
 /** Show the pane, or hide the dock when that pane is already in front. */

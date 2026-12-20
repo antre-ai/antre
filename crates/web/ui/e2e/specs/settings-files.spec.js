@@ -224,6 +224,52 @@ test.describe("Settings > Files", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("asks once about all the files an upload would replace", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const replaced = [];
+		await mockFileRoutes(page, async (route, request) => {
+			const pathname = new URL(request.url()).pathname;
+			if (request.method() === "GET" && pathname === "/api/files/entries") {
+				await fulfillEntries(route, "", [entry("a.txt", "file"), entry("b.txt", "file")]);
+				return true;
+			}
+			if (request.method() === "PUT" && pathname === "/api/files/content") {
+				const name = filePathHeader(request);
+				const isForced = request.headers()["x-antre-overwrite"] === "true";
+				if (isForced) replaced.push(name);
+				const isTaken = name !== "new.txt" && !isForced;
+				await route.fulfill(
+					isTaken
+						? { status: 409, contentType: "application/json", body: JSON.stringify({ error: "File exists" }) }
+						: { status: 204, body: "" },
+				);
+				return true;
+			}
+			return false;
+		});
+		const upload = () =>
+			page
+				.getByLabel("Choose the files to upload")
+				.setInputFiles(
+					["a.txt", "b.txt", "new.txt"].map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("new") })),
+				);
+
+		await openFiles(page);
+		await upload();
+		const question = page.getByRole("alertdialog", { name: "Replace 2 files?", exact: true });
+		await expect(question.getByRole("listitem")).toHaveText(["a.txt", "b.txt"]);
+		await question.getByRole("button", { name: "Keep the existing files", exact: true }).click();
+		await expect(page.getByTestId("toast").filter({ hasText: "1 file uploaded" })).toBeVisible();
+		expect(replaced).toEqual([]);
+
+		await upload();
+		await question.getByRole("button", { name: "Replace all", exact: true }).click();
+		await expect(page.getByTestId("toast").filter({ hasText: "3 files uploaded" })).toBeVisible();
+		expect(replaced.sort()).toEqual(["a.txt", "b.txt"]);
+		await expect(page.getByRole("alertdialog")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("leaving the page answers no to its questions", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const uploads = [];

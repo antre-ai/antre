@@ -139,13 +139,39 @@ test.describe("Command palette", () => {
 		// Should show group headers
 		await expect(palette(page).getByRole("group", { name: "Navigation", exact: true })).toBeVisible();
 		await expect(palette(page).getByRole("group", { name: "Settings", exact: true })).toBeVisible();
-		await expect(palette(page).getByRole("group", { name: "Actions", exact: true })).toBeVisible();
+		const actions = palette(page).getByRole("group", { name: "Actions", exact: true });
+		await expect(actions).toBeVisible();
 
 		// Should show some commands
 		await expect(palette(page).getByRole("option", { name: "Sessions", exact: true })).toBeVisible();
-		await expect(palette(page).getByRole("option", { name: /^New session/ })).toBeVisible();
+		await expect(actions.getByRole("option", { name: /^New session/ })).toBeVisible();
 
 		await page.keyboard.press("Escape");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("starts with the five sessions used last", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		const keys = [];
+		for (let index = 0; index < 6; index++) {
+			const key = `session:recent-${Date.now()}-${index}`;
+			keys.push(key);
+			await expectRpcOk(page, "sessions.resolve", { key });
+			await expectRpcOk(page, "sessions.patch", { key, label: `Recent ${index}` });
+			await expect(page.locator(`#sessionList .session-item[data-session-key="${key}"]`)).toBeVisible();
+		}
+
+		await page.keyboard.press("Control+k");
+		const recent = palette(page).getByRole("group", { name: "Recent sessions", exact: true }).getByRole("option");
+		await expect(recent).toHaveCount(5);
+		await expectActive(page, palette(page).getByRole("option").first());
+		await expect(recent.first()).toContainText("Recent 5");
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(new RegExp(`/chats/${keys[5].replace(":", "/")}$`));
+
+		for (const key of keys) await expectRpcOk(page, "sessions.delete", { key, force: true });
 		expect(pageErrors).toEqual([]);
 	});
 

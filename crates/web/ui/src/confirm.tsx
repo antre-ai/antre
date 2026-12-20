@@ -11,6 +11,8 @@ export interface Question {
 	text?: ComponentChildren;
 	/** The verb of the title: "Delete the key". Never "OK" or "Confirm". */
 	confirmLabel: string;
+	/** When "Cancel" does not say what happens to the thing: "Keep the existing files". */
+	cancelLabel?: string;
 	/** `danger` for what destroys data or cannot be undone. */
 	tone?: "primary" | "danger";
 	/** The label of a second way to go ahead. */
@@ -62,6 +64,7 @@ export function ConfirmHost(): VNode | null {
 			open
 			title={question.title}
 			confirmLabel={question.confirmLabel}
+			cancelLabel={question.cancelLabel}
 			danger={question.tone === "danger"}
 			alternative={
 				question.alternative ? { label: question.alternative, onSelect: () => answer("alternative") } : undefined

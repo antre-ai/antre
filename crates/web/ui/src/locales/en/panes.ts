@@ -52,6 +52,7 @@ export default {
 	noWorkspace: "This session has no project",
 	noWorkspaceHint: "Choose a project to browse its files.",
 	pickProject: "Choose a project",
+	refresh: "Refresh",
 	addProject: "Add a project",
 	mentionInChat: "Mention in the message",
 	copyPath: "Copy the path",

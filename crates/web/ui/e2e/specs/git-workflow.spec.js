@@ -105,8 +105,14 @@ test.describe("Session git workflow", () => {
 		await dock(page).getByRole("textbox", { name: "Commit message", exact: true }).fill("feat: total");
 		await dock(page).getByRole("button", { name: "Commit", exact: true }).click();
 		const refusal = page.getByRole("alert").filter({ hasText: "pre-commit hook" });
-		await expect(refusal).toContainText("Could not commit the staged changes: husky - pre-commit hook");
-		await expect(refusal).toContainText("src/app.ts: 'total' is not defined");
+		await expect(refusal.getByText("Could not commit the staged changes", { exact: true })).toBeVisible();
+		const answered = refusal.getByText("src/app.ts: 'total' is not defined");
+		await expect(answered).toBeHidden();
+		await refusal.getByText("Details", { exact: true }).click();
+		await expect(answered).toBeVisible();
+		await expect(page.getByTestId("toast")).toHaveCount(0);
+		await refusal.getByRole("button", { name: "Dismiss", exact: true }).click();
+		await expect(refusal).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 
@@ -134,6 +140,7 @@ test.describe("Session git workflow", () => {
 		await says("Could not rebase on main");
 		await press("Push");
 		await says("Could not push antre/e2e");
+		await expect(git.getByText("Could not push antre/e2e: index.lock exists", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
 

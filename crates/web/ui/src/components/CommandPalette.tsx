@@ -35,6 +35,7 @@ const COMMAND_GROUPS: ReadonlyArray<Command["group"]> = ["navigation", "actions"
 const SEARCH_DELAY_MS = 300;
 const MAX_HITS = 5;
 const MAX_SESSIONS = 8;
+const RECENT_SESSIONS = 5;
 
 function openSession(key: string): void {
 	if (currentPrefix === "/chats") switchSession(key);
@@ -79,10 +80,21 @@ function useMessageSearch(query: string): MessageSearch {
 	return search;
 }
 
+function openableSessions(): Session[] {
+	return sessionStore.sessions.value.filter(
+		(session) => !(session.archived || isCronSession(session) || pendingDeleteKeys.value.has(session.key)),
+	);
+}
+
+function recentSessions(): Session[] {
+	return openableSessions()
+		.sort((left, right) => (Number(right.updatedAt) || 0) - (Number(left.updatedAt) || 0))
+		.slice(0, RECENT_SESSIONS);
+}
+
 /** The server searches the messages only: the names are looked up here, at once. */
 function sessionsNamed(query: string): Session[] {
-	return sessionStore.sessions.value
-		.filter((session) => !(session.archived || isCronSession(session) || pendingDeleteKeys.value.has(session.key)))
+	return openableSessions()
 		.filter((session) => textsMatch(query, [sessionDisplayName(session)]))
 		.sort(compareSessionOrder)
 		.slice(0, MAX_SESSIONS);
@@ -118,18 +130,13 @@ function Palette(): VNode {
 	}
 
 	// What has the words in its name comes before what is only related to them.
-	const options = [...named];
-	if (prompt) {
-		for (const session of sessionsNamed(prompt)) {
-			options.push({
-				...sessionOption(session),
-				value: `session:${session.key}`,
-				group: t("palette.groups.sessions"),
-				run: () => openSession(session.key),
-			});
-		}
-	}
-	options.push(...others);
+	const sessions = (prompt ? sessionsNamed(prompt) : recentSessions()).map((session) => ({
+		...sessionOption(session),
+		value: `session:${session.key}`,
+		group: t(prompt ? "palette.groups.sessions" : "palette.groups.recent"),
+		run: () => openSession(session.key),
+	}));
+	const options: PaletteOption[] = prompt ? [...named, ...sessions, ...others] : [...sessions, ...named, ...others];
 	if (prompt) {
 		options.push({
 			value: "agent:ask",

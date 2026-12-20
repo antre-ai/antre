@@ -1,3 +1,5 @@
+const fs = require("node:fs");
+const path = require("node:path");
 const { mockRpcs } = require("../account-mocks");
 const { expect, test } = require("../base-test");
 const { expectRpcOk, sendRpcFromPage, watchPageErrors } = require("../helpers");
@@ -30,9 +32,8 @@ test.describe("Files pane", () => {
 			await expect(dock(page).getByText("This session has no project", { exact: true })).toBeVisible();
 			await dock(page).getByRole("button", { name: "Choose a project", exact: true }).click();
 
-			// The list of the toolbar; on a phone the dock leaves it the screen, under the title of the session.
+			// The list of the toolbar; on a phone the dock leaves it the screen, and comes back after the choice.
 			await page.getByText("E2E panes", { exact: true }).click();
-			if (width < 768) await page.getByRole("button", { name: "Panes", exact: true }).click();
 			const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
 			await expect(tree.getByRole("button", { name: "README.md", exact: true })).toBeVisible();
 			expect(pageErrors).toEqual([]);
@@ -88,6 +89,31 @@ test.describe("Files pane", () => {
 		await page.getByRole("menuitem", { name: "Mention in the message", exact: true }).click();
 		await expect(page.locator("#chatInput")).toHaveValue("@README.md");
 		await page.locator("#chatInput").fill("");
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("reads the open folders again on Refresh and at the end of a turn", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		project = await bindProject(page, { "src/main.rs": "fn main() {}\n", "README.md": "# Panes\n" });
+		await openPaneFromMenu(page, "Files");
+		const tree = dock(page).getByRole("list", { name: "Workspace files", exact: true });
+		const file = (name) => tree.getByRole("button", { name, exact: true });
+		await file("src").click();
+		await expect(file("main.rs")).toBeVisible();
+
+		fs.writeFileSync(path.join(project.directory, "src/lib.rs"), "");
+		await dock(page).getByRole("button", { name: "Refresh", exact: true }).click();
+		await expect(file("lib.rs")).toBeVisible();
+		await expect(file("src")).toHaveAttribute("aria-expanded", "true");
+
+		fs.rmSync(path.join(project.directory, "src"), { recursive: true });
+		fs.writeFileSync(path.join(project.directory, "NOTES.md"), "");
+		await expectRpcOk(page, "system-event", {
+			event: "chat",
+			payload: { sessionKey: "main", state: "final", text: "Done.", messageIndex: 999_990 },
+		});
+		await expect(file("NOTES.md")).toBeVisible();
+		await expect(file("src")).toHaveCount(0);
 		expect(pageErrors).toEqual([]);
 	});
 

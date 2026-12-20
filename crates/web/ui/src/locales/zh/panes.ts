@@ -43,6 +43,7 @@ export default {
 	noWorkspace: "此会话没有项目",
 	noWorkspaceHint: "选择一个项目以浏览其文件。",
 	pickProject: "选择项目",
+	refresh: "刷新",
 	addProject: "添加项目",
 	mentionInChat: "在消息中提及",
 	copyPath: "复制路径",

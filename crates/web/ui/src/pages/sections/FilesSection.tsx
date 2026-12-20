@@ -21,7 +21,6 @@ import {
 	isConflict,
 	kindAt,
 	listEntries,
-	uploadFile,
 } from "./files/api";
 import { collectDroppedContents, contentsFromFileList, type DroppedContents } from "./files/drop-files";
 import { type EditorTask, FileEditorDialog } from "./files/FileEditorDialog";
@@ -90,10 +89,7 @@ export function FilesSection(): VNode {
 		return confirmAction({ ...question, signal: closing.current.signal });
 	}
 
-	/** Whether to lose the file that has this path. Only a file can be replaced: the refusal stands for anything else. */
-	async function askReplace(path: string, refusal: unknown, name = path): Promise<boolean> {
-		const kind = await kindAt(path).catch(() => null);
-		if (kind === "directory" || kind === "other") throw refusal;
+	async function askReplaceOne(name: string): Promise<boolean> {
 		const answer = await ask({
 			title: t("settings:files.replaceTitle", { name }),
 			text: t("settings:files.replaceMessage"),
@@ -137,30 +133,67 @@ export function FilesSection(): VNode {
 		setCurrentPath(path);
 	}
 
-	/** Asks about each file that is already there, then sends again the ones to replace. */
+	/** Whether to lose the file that has this path. Only a file can be replaced: the refusal stands for anything else. */
+	async function askReplace(path: string, refusal: unknown): Promise<boolean> {
+		const kind = await kindAt(path).catch(() => null);
+		if (kind === "directory" || kind === "other") throw refusal;
+		return askReplaceOne(path);
+	}
+
+	/** One question, however many files are already there. */
+	async function askReplaceAll(names: string[]): Promise<boolean> {
+		const answer = await ask({
+			title: t("settings:files.replaceAllTitle", { count: names.length }),
+			text: (
+				<>
+					<p>{t("settings:files.replaceAllMessage")}</p>
+					<ul className="m-0 max-h-40 list-none overflow-y-auto p-0">
+						{names.map((name) => (
+							<li key={name} className="break-all">
+								{name}
+							</li>
+						))}
+					</ul>
+				</>
+			),
+			confirmLabel: t("settings:files.replaceAll"),
+			cancelLabel: t("settings:files.keepExisting"),
+			tone: "danger",
+		});
+		return answer !== null;
+	}
+
+	/** Asks whether to lose the files that are already there, then sends again the ones to replace. */
 	async function replaceRefused(
 		refused: Awaited<ReturnType<typeof uploadFiles>>,
 		destination: string,
 		signal: AbortSignal,
 	): Promise<{ replaced: number; failures: UploadFailure[] }> {
 		const failures: UploadFailure[] = [];
-		let replaced = 0;
-		for (const { item, error } of refused) {
-			const name = item.relativePath;
-			if (!isConflict(error)) {
-				failures.push({ name, reason: reasonOf(error) });
-				continue;
-			}
-			const path = joinPath(destination, name);
-			try {
-				if (!(await askReplace(path, error, name))) continue;
-				await uploadFile(path, item.file, true, signal);
-				replaced += 1;
-			} catch (refusal) {
-				failures.push({ name, reason: reasonOf(refusal) });
-			}
-		}
-		return { replaced, failures };
+		const taken: typeof refused = [];
+		const kinds = await Promise.all(
+			refused.map(({ item, error }) =>
+				isConflict(error) ? kindAt(joinPath(destination, item.relativePath)).catch(() => null) : "other",
+			),
+		);
+		refused.forEach((file, index) => {
+			// Only a file can be replaced.
+			if (kinds[index] === "directory" || kinds[index] === "other") {
+				failures.push({ name: file.item.relativePath, reason: reasonOf(file.error) });
+			} else taken.push(file);
+		});
+		if (taken.length === 0) return { replaced: 0, failures };
+		const names = taken.map(({ item }) => item.relativePath);
+		const confirmed = names.length === 1 ? await askReplaceOne(names[0]) : await askReplaceAll(names);
+		if (!confirmed) return { replaced: 0, failures };
+		const stillRefused = await uploadFiles(
+			taken.map(({ item }) => item),
+			destination,
+			signal,
+			true,
+		);
+		failures.push(...stillRefused.map(({ item, error }) => ({ name: item.relativePath, reason: reasonOf(error) })));
+		return { replaced: taken.length - stillRefused.length, failures };
 	}
 
 	async function uploadContents({ files, directories }: DroppedContents, destination: string): Promise<void> {

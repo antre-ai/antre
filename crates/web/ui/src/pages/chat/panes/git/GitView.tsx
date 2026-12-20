@@ -20,7 +20,7 @@ import { tipAttributes } from "../../../../components/ui/Tooltip";
 import { confirmAction } from "../../../../confirm";
 import { formatList } from "../../../../format";
 import { useTranslation } from "../../../../i18n";
-import { withReason } from "../../../../refusal";
+import { reasonOf, withReason } from "../../../../refusal";
 import { showToast } from "../../../../ui";
 import { ChangeMark } from "../ChangeMark";
 import { FileRow } from "../FileRow";
@@ -160,10 +160,32 @@ interface StepProps {
 	step: GitStep | null;
 }
 
+interface Failure {
+	what: string;
+	cause: unknown;
+}
+
+/** A hook or a remote can answer with dozens of lines: only a short answer is said at once. */
+function FailureNotice({ failure, onDismiss }: { failure: Failure | null; onDismiss: () => void }) {
+	if (!failure) return null;
+	const reason = reasonOf(failure.cause).trim();
+	const isLong = reason.includes("\n");
+	return (
+		<Notice
+			tone="error"
+			className="side-pane__notice"
+			title={isLong ? failure.what : withReason(failure.what, failure.cause)}
+			details={isLong ? reason : undefined}
+			onDismiss={onDismiss}
+		/>
+	);
+}
+
 function CommitBox({ sessionKey, repo, step }: StepProps) {
 	const { t } = useTranslation("git");
 	const [message, setMessage] = useState("");
 	const [committing, setCommitting] = useState(false);
+	const [failure, setFailure] = useState<Failure | null>(null);
 	const draft = useAgentDraft({
 		sessionKey,
 		kind: "commit",
@@ -176,6 +198,7 @@ function CommitBox({ sessionKey, repo, step }: StepProps) {
 
 	const submit = async () => {
 		setCommitting(true);
+		setFailure(null);
 		try {
 			const done = await commit(sessionKey, message);
 			showToast(t("committed", { sha: done.sha.slice(0, 7) }), "success");
@@ -184,7 +207,7 @@ function CommitBox({ sessionKey, repo, step }: StepProps) {
 			// The form goes away with the last file: the push comes next.
 			focusNext(".git-view [data-push]");
 		} catch (cause) {
-			showToast(withReason(t("commitFailed"), cause), "error");
+			setFailure({ what: t("commitFailed"), cause });
 		} finally {
 			setCommitting(false);
 		}
@@ -234,6 +257,7 @@ function CommitBox({ sessionKey, repo, step }: StepProps) {
 					{t("commit")}
 				</Button>
 			</div>
+			<FailureNotice failure={failure} onDismiss={() => setFailure(null)} />
 		</form>
 	);
 }
@@ -250,6 +274,7 @@ function syncText(repo: GitRepo, t: (key: string, vars?: { count: number }) => s
 function BranchBar({ sessionKey, repo, step }: StepProps) {
 	const { t } = useTranslation("git");
 	const [busy, setBusy] = useState<"push" | "rebase" | "remove" | null>(null);
+	const [pushFailure, setPushFailure] = useState<Failure | null>(null);
 	const force = needsForce(repo);
 
 	const failed = {
@@ -263,7 +288,8 @@ function BranchBar({ sessionKey, repo, step }: StepProps) {
 		try {
 			await action();
 		} catch (cause) {
-			showToast(withReason(failed[name], cause), "error");
+			if (name === "push") setPushFailure({ what: failed.push, cause });
+			else showToast(withReason(failed[name], cause), "error");
 		} finally {
 			setBusy(null);
 		}
@@ -280,6 +306,7 @@ function BranchBar({ sessionKey, repo, step }: StepProps) {
 				});
 				if (!yes) return;
 			}
+			setPushFailure(null);
 			const done = await push(sessionKey, force);
 			showToast(t("pushed", { branch: done.branch }), "success");
 		});
@@ -372,6 +399,7 @@ function BranchBar({ sessionKey, repo, step }: StepProps) {
 				</Button>
 				{repo.worktree ? <MenuButton getMenu={worktreeMenu} label={t("branchMenu")} /> : null}
 			</div>
+			<FailureNotice failure={pushFailure} onDismiss={() => setPushFailure(null)} />
 		</div>
 	);
 }

@@ -31,7 +31,7 @@ export function ProjectPicker({ iconOnly }: ProjectPickerProps): VNode | null {
 	);
 }
 
-function projectMenu(): MenuSpec {
+function projectMenu(onPicked?: () => void): MenuSpec {
 	const current = sessionProjectId.value;
 	const options = [
 		{ id: "", label: t("common:sessions.noProject") },
@@ -42,7 +42,10 @@ function projectMenu(): MenuSpec {
 		items: options.map((option) => ({
 			...option,
 			checked: option.id === current,
-			onSelect: () => selectProject(option.id),
+			onSelect: () => {
+				selectProject(option.id);
+				if (option.id) onPicked?.();
+			},
 		})),
 	};
 }
@@ -60,14 +63,17 @@ export function projectMenuItem(): MenuItem | null {
 	};
 }
 
-/** Opens the list of projects: the one of the header, or under the title of the session where the header hides it. */
-export function openProjectPicker(): void {
+/**
+ * Opens the list of projects: the one of the header, or under the title of the session where the header hides it.
+ * `onPicked` runs once a project is chosen, not when the list is closed.
+ */
+export function openProjectPicker(onPicked?: () => void): void {
 	const picker = document.getElementById("projectComboBtn");
-	if (picker?.getClientRects().length) {
+	if (!onPicked && picker?.getClientRects().length) {
 		picker.focus();
 		picker.click();
 		return;
 	}
 	const title = document.querySelector<HTMLElement>("#sessionNameMount .chat-toolbar__title button");
-	if (title) openContextMenu(projectMenu(), title, { returnFocus: title });
+	if (title) openContextMenu(projectMenu(onPicked), title, { returnFocus: title });
 }

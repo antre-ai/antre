@@ -181,6 +181,7 @@ export default {
 		searching: "Searching the messages…",
 		toggleTheme: "Switch theme",
 		groups: {
+			recent: "Recent sessions",
 			navigation: "Navigation",
 			settings: "Settings",
 			actions: "Actions",

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { classNames } from "../../../../components/ui/class-names";
 import { RetryNotice } from "../../../../components/ui/Failures";
 import { Icon } from "../../../../components/ui/Icon";
+import { IconButton } from "../../../../components/ui/IconButton";
 import { focusNext } from "../../../../components/ui/kept-focus";
 import { contextMenuTrigger, MenuButton, type MenuSpec } from "../../../../components/ui/Menu";
 import { PathText } from "../../../../components/ui/PathText";
@@ -47,6 +48,7 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 	const [selected, setSelected] = useState<string | null>(null);
 	const [document, setDocument] = useState<DocumentRequest | null>(null);
 	const [changes, setChanges] = useState<ChangedFile[]>([]);
+	const [refreshing, setRefreshing] = useState(false);
 
 	const loadDirectory = async (path: string): Promise<WorkspaceEntry[] | null> => {
 		try {
@@ -91,12 +93,60 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 		setSelected(null);
 	};
 
-	useEffect(() => {
-		if (!visible) return;
-		if (load.kind === "ready") void followProject().catch(() => undefined);
+	const readChanges = () =>
 		listChanges(sessionKey)
 			.then(setChanges)
 			.catch(() => setChanges([]));
+
+	const treeRef = useRef(tree);
+	treeRef.current = tree;
+	/** Reads the open folders again. One that is gone closes by itself; the root says why it cannot be read. */
+	const refresh = async () => {
+		const { root, children, expanded } = treeRef.current;
+		if (root === null) return;
+		const folders = Object.keys(children).filter((path) => path !== "" && expanded.has(path));
+		const [top, ...others] = await Promise.all([
+			listDirectory(sessionKey, ""),
+			...folders.map((path) => listDirectory(sessionKey, path).catch(() => null)),
+			readChanges(),
+		]);
+		if (rootRef.current !== root || top.root !== root) return;
+		const read: TreeState["children"] = { "": top.entries };
+		folders.forEach((path, index) => {
+			const folder = others[index];
+			if (folder) read[path] = folder.entries;
+		});
+		setTree((current) => ({
+			root,
+			children: read,
+			expanded: new Set([...current.expanded].filter((path) => path in read || !(path in children))),
+		}));
+	};
+	const refreshNow = async () => {
+		setRefreshing(true);
+		try {
+			await refresh();
+		} catch (error) {
+			showToast(reasonOf(error), "error");
+		} finally {
+			setRefreshing(false);
+		}
+	};
+
+	useEffect(() => {
+		if (!visible) return;
+		return onEvent(WsEventName.Chat, (payload) => {
+			if (payload.sessionKey === sessionKey && payload.state === "final") void refresh().catch(() => undefined);
+		});
+	}, [sessionKey, visible]);
+
+	useEffect(() => {
+		if (!visible) return;
+		if (load.kind === "ready")
+			void followProject()
+				.then(refresh)
+				.catch(() => undefined);
+		void readChanges();
 		return onEvent(WsEventName.Session, (payload) => {
 			if (payload.kind === "patched" && payload.sessionKey === sessionKey) void followProject().catch(() => undefined);
 		});
@@ -240,6 +290,13 @@ export function FilesPane({ sessionKey, visible }: PaneContext) {
 			{tree.root ? (
 				<div className="side-pane__path">
 					<PathText path={tree.root} />
+					<IconButton
+						className="ml-auto"
+						icon="refresh"
+						label={t("refresh")}
+						busy={refreshing}
+						onClick={() => void refreshNow()}
+					/>
 				</div>
 			) : null}
 			{load.kind === "loading" ? <Loading block /> : null}

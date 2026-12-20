@@ -182,6 +182,7 @@ export default {
 		searching: "Recherche dans les messages…",
 		toggleTheme: "Changer de thème",
 		groups: {
+			recent: "Sessions récentes",
 			navigation: "Navigation",
 			settings: "Paramètres",
 			actions: "Actions",

@@ -16,14 +16,15 @@ export interface UploadFailure {
 	reason: string;
 }
 
-/** Sends the files, a few at a time, and gives back the ones that did not go through. */
+/** Sends the files, a few at a time, and gives back the ones that did not go through, in their order. */
 export async function uploadFiles(
 	items: UploadFile[],
 	destination: string,
 	signal: AbortSignal,
+	overwrite = false,
 ): Promise<RefusedFile[]> {
 	let nextIndex = 0;
-	const refused: RefusedFile[] = [];
+	const errors = new Map<UploadFile, unknown>();
 	const worker = async (): Promise<void> => {
 		for (;;) {
 			const index = nextIndex;
@@ -31,14 +32,14 @@ export async function uploadFiles(
 			if (index >= items.length) return;
 			const item = items[index];
 			try {
-				await uploadFile(joinPath(destination, item.relativePath), item.file, false, signal);
+				await uploadFile(joinPath(destination, item.relativePath), item.file, overwrite, signal);
 			} catch (error) {
-				refused.push({ item, error });
+				errors.set(item, error);
 			}
 		}
 	};
 	await Promise.all(Array.from({ length: Math.min(PARALLEL_UPLOADS, items.length) }, worker));
-	return refused;
+	return items.filter((item) => errors.has(item)).map((item) => ({ item, error: errors.get(item) }));
 }
 
 /** Creates the folders, parents first. One that is already there is not a failure. */

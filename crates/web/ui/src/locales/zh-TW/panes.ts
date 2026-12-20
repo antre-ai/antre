@@ -43,6 +43,7 @@ export default {
 	noWorkspace: "此工作階段沒有專案",
 	noWorkspaceHint: "選擇一個專案以瀏覽其檔案。",
 	pickProject: "選擇專案",
+	refresh: "重新整理",
 	addProject: "新增專案",
 	mentionInChat: "在訊息中提及",
 	copyPath: "複製路徑",
