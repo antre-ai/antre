@@ -413,6 +413,19 @@ test.describe("Command palette", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("outside a Mac the shortcut is written in words of the language", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "Linux x86_64" }));
+		await navigateAndWait(page, "/");
+
+		await page.locator("#commandPaletteBtn").hover();
+		await expect(page.locator("#cmdPaletteKbd")).toHaveText("Ctrl+K");
+		await page.locator("#newSessionBtn").hover();
+		await expect(page.locator("#newChatKbd")).toHaveText("Ctrl+Shift+O");
+
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("mobile: header kbd badge is hidden", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await page.setViewportSize({ width: 390, height: 844 });

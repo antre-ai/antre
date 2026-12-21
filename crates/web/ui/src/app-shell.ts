@@ -1,6 +1,6 @@
 // ── App shell: sidebar collapse, phone drawer and top bar ────
 
-import { labelStaticElement } from "./i18n";
+import { init as i18nReady, labelStaticElement } from "./i18n";
 import { closeSessions, isMobile, toggleSessions } from "./mobile";
 import { shortcutText } from "./pages/chat/shortcut-keys";
 
@@ -78,10 +78,9 @@ export function initAppShell(): void {
 		if (isMobile()) closeSessions();
 	});
 
-	const newChatKbd = document.getElementById("newChatKbd");
-	if (newChatKbd) newChatKbd.textContent = shortcutText("new-chat");
-	const paletteKbd = document.getElementById("cmdPaletteKbd");
-	if (paletteKbd) paletteKbd.textContent = shortcutText("palette");
+	// Outside a Mac the keys are words of the language, there once it is loaded.
+	void i18nReady().then(showShortcutKeys, showShortcutKeys);
+	window.addEventListener("antre:locale-changed", showShortcutKeys);
 
 	document.addEventListener("keydown", (e) => {
 		if (e.key === "b" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !isMobile()) {
@@ -89,4 +88,11 @@ export function initAppShell(): void {
 			setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
 		}
 	});
+}
+
+function showShortcutKeys(): void {
+	const newChatKbd = document.getElementById("newChatKbd");
+	if (newChatKbd) newChatKbd.textContent = shortcutText("new-chat");
+	const paletteKbd = document.getElementById("cmdPaletteKbd");
+	if (paletteKbd) paletteKbd.textContent = shortcutText("palette");
 }
