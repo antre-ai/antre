@@ -192,6 +192,29 @@ impl KimiCodeProvider {
     }
 }
 
+/// The messages of a request, each earlier reply with its `reasoning_content`.
+///
+/// Kimi's thinking models expect the reasoning of earlier steps back
+/// (<https://platform.kimi.com/docs/guide/use-kimi-k2-thinking-model>); without
+/// it the model loses its thinking channel and starts thinking in its reply.
+fn request_messages(messages: &[ChatMessage]) -> Vec<serde_json::Value> {
+    messages
+        .iter()
+        .map(|message| {
+            let mut value = message.to_openai_value();
+            if let ChatMessage::Assistant {
+                reasoning: Some(reasoning),
+                ..
+            } = message
+                && !reasoning.is_empty()
+            {
+                value["reasoning_content"] = serde_json::Value::String(reasoning.clone());
+            }
+            value
+        })
+        .collect()
+}
+
 #[cfg(test)]
 impl KimiCodeProvider {
     /// An OAuth instance on `store` and `account`, against test servers.
@@ -346,8 +369,7 @@ impl LlmProvider for KimiCodeProvider {
     ) -> anyhow::Result<CompletionResponse> {
         let token = self.get_auth_token().await?;
 
-        let openai_messages: Vec<serde_json::Value> =
-            messages.iter().map(ChatMessage::to_openai_value).collect();
+        let openai_messages = request_messages(messages);
         let mut body = serde_json::json!({
             "model": self.model,
             "messages": openai_messages,
@@ -407,12 +429,16 @@ impl LlmProvider for KimiCodeProvider {
         let message = &resp["choices"][0]["message"];
 
         let text = message["content"].as_str().map(|s| s.to_string());
+        let reasoning = message["reasoning_content"]
+            .as_str()
+            .filter(|text| !text.is_empty())
+            .map(str::to_owned);
         let tool_calls = parse_tool_calls(message);
 
         let usage = parse_openai_compat_usage_from_payload(&resp).unwrap_or_default();
 
         Ok(CompletionResponse {
-            reasoning: None,
+            reasoning,
             text,
             tool_calls,
             usage,
@@ -442,8 +468,7 @@ impl LlmProvider for KimiCodeProvider {
                 }
             };
 
-            let openai_messages: Vec<serde_json::Value> =
-                messages.iter().map(ChatMessage::to_openai_value).collect();
+            let openai_messages = request_messages(&messages);
             let mut body = serde_json::json!({
                 "model": self.model,
                 "messages": openai_messages,
@@ -608,7 +633,10 @@ mod tests {
 
     use std::sync::{Arc, Mutex};
 
-    use axum::{Router, extract::Request, routing::post};
+    use {
+        antre_agents::model::ToolCall,
+        axum::{Router, extract::Request, routing::post},
+    };
 
     #[derive(Default, Clone)]
     struct CapturedRequest {
@@ -944,6 +972,76 @@ mod tests {
         let body = reqs[0].body.as_ref().unwrap();
         assert_eq!(body["reasoning_effort"], "max");
         assert_eq!(body["stream"], true);
+    }
+
+    #[tokio::test]
+    async fn stream_sends_back_the_reasoning_of_earlier_replies() {
+        use futures::StreamExt as _;
+
+        let (base_url, captured) = start_mock_sse_with_capture("data: [DONE]\n\n").await;
+        let provider = KimiCodeProvider::new_with_api_key(
+            SecretString::from("sk-kimi"),
+            "kimi-k3".into(),
+            base_url,
+        );
+        let call = ToolCall {
+            id: "call-1".into(),
+            name: "read_file".into(),
+            arguments: serde_json::json!({ "path": "a" }),
+            argument_diagnostic: None,
+            metadata: None,
+        };
+        let messages = vec![
+            ChatMessage::user("hi"),
+            ChatMessage::Assistant {
+                content: None,
+                tool_calls: vec![call],
+                reasoning: Some("look at a first".into()),
+            },
+            ChatMessage::tool("call-1", "contents"),
+            ChatMessage::Assistant {
+                content: Some("done".into()),
+                tool_calls: vec![],
+                reasoning: None,
+            },
+            ChatMessage::user("next"),
+        ];
+
+        let _: Vec<StreamEvent> = provider.stream_with_tools(messages, vec![]).collect().await;
+
+        let reqs = captured.lock().unwrap();
+        let sent = reqs[0].body.as_ref().unwrap()["messages"]
+            .as_array()
+            .unwrap()
+            .clone();
+        assert_eq!(sent[1]["reasoning_content"], "look at a first");
+        assert!(sent[3].get("reasoning_content").is_none());
+    }
+
+    #[tokio::test]
+    async fn complete_keeps_the_reasoning_apart_from_the_text() {
+        let body = serde_json::json!({
+            "choices": [{ "message": {
+                "role": "assistant",
+                "content": "Hello",
+                "reasoning_content": "the user greets me"
+            }}],
+            "usage": { "prompt_tokens": 1, "completion_tokens": 1 }
+        });
+        let (base_url, _captured) = start_mock_with_capture(body).await;
+        let provider = KimiCodeProvider::new_with_api_key(
+            SecretString::from("sk-kimi"),
+            "kimi-k3".into(),
+            base_url,
+        );
+
+        let response = provider
+            .complete(&[ChatMessage::user("hi")], &[])
+            .await
+            .unwrap();
+
+        assert_eq!(response.text.as_deref(), Some("Hello"));
+        assert_eq!(response.reasoning.as_deref(), Some("the user greets me"));
     }
 
     #[tokio::test]
