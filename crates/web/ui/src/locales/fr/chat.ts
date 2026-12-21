@@ -429,6 +429,7 @@ export default {
 		restoreErrors_one: "{{count}} modification de fichier n’a pas pu être annulée",
 		restoreErrors_other: "{{count}} modifications de fichiers n’ont pas pu être annulées",
 		replyRunning: "Une réponse est encore en cours",
+		stillRewinding: "La conversation est encore en train de revenir en arrière",
 		nothingToRegenerate: "Rien à régénérer pour l’instant",
 		regenerateAttachments: "Ce message a des pièces jointes. Modifiez-le pour le renvoyer.",
 		modeLabel: "Ce qui revient en arrière",

@@ -26,6 +26,10 @@ export interface RewindPoint {
 	runIds: string[];
 	/** One of `runIds` changed a file. */
 	filesChanged?: boolean;
+	/** The message's `created_at`, checked by `sessions.truncate`. */
+	createdAt?: number;
+	/** User messages after this one when the points were read. */
+	usersAfter?: number;
 }
 
 /** The user message the edit dialog is open for; `null` when closed. */
@@ -44,16 +48,19 @@ export async function fetchRewindPoints(sessionKey: string): Promise<RewindPoint
 /**
  * Match a rendered user message to its rewind point. Items sent in this
  * page view have no history index yet, so they are matched by their rank
- * from the end, which history paging cannot shift.
+ * from the end, which history paging cannot shift. An item with a history
+ * index matches that point or none: guessing would cut the conversation
+ * at another message.
  */
 export function pointForUserItem(item: UserItem, points: RewindPoint[]): RewindPoint | null {
 	if (item.historyIndex !== undefined) {
-		const exact = points.find((point) => point.index === item.historyIndex);
-		if (exact) return exact;
+		return points.find((point) => point.index === item.historyIndex) || null;
 	}
 	const userItems = transcriptItems.value.filter((entry) => entry.kind === "user");
-	const rankFromEnd = userItems.length - 1 - userItems.findIndex((entry) => entry.id === item.id);
-	if (rankFromEnd < 0 || rankFromEnd >= points.length) return null;
+	const position = userItems.findIndex((entry) => entry.id === item.id);
+	if (position < 0) return null;
+	const rankFromEnd = userItems.length - 1 - position;
+	if (rankFromEnd >= points.length) return null;
 	return points[points.length - 1 - rankFromEnd];
 }
 
@@ -78,11 +85,38 @@ interface FilesOutcome {
 	errors: string[];
 }
 
-async function truncateTo(sessionKey: string, keep: number, restoreFiles = false): Promise<FilesOutcome | null> {
+/** Sessions with a rewind under way: a second one would cut from a history about to change. */
+const rewinding = new Set<string>();
+
+async function oneRewindAtATime<T>(sessionKey: string, rewind: () => Promise<T>): Promise<T> {
+	if (rewinding.has(sessionKey)) throw new Error(t("chat:edit.stillRewinding"));
+	rewinding.add(sessionKey);
+	try {
+		return await rewind();
+	} finally {
+		rewinding.delete(sessionKey);
+	}
+}
+
+/**
+ * Cut the conversation before `point`. The server refuses when the message
+ * there is no longer `point`'s; `lastTurn` also asks that no user message
+ * follows it.
+ */
+async function truncateTo(
+	sessionKey: string,
+	point: RewindPoint,
+	options: { restoreFiles?: boolean; lastTurn?: boolean } = {},
+): Promise<FilesOutcome | null> {
 	const answer = await callRpc<{ files?: FilesOutcome | null }>("sessions.truncate", {
 		key: sessionKey,
-		keep,
-		files: restoreFiles ? "restore" : "keep",
+		keep: point.index,
+		files: options.restoreFiles ? "restore" : "keep",
+		expect: {
+			role: "user",
+			...(point.createdAt === undefined ? {} : { createdAt: point.createdAt }),
+			...(options.lastTurn ? { usersAfter: 0 } : {}),
+		},
 	});
 	clearSessionHistoryCache(sessionKey);
 	clearHistoryPaginationState(sessionKey);
@@ -146,13 +180,22 @@ export async function editFrom(
 	mode: RewindMode,
 ): Promise<void> {
 	if (sessionIsReplying(sessionKey)) throw new Error(t("chat:edit.stopFirst"));
+	await oneRewindAtATime(sessionKey, () => rewindTo(sessionKey, point, points, mode));
+}
+
+async function rewindTo(
+	sessionKey: string,
+	point: RewindPoint,
+	points: RewindPoint[],
+	mode: RewindMode,
+): Promise<void> {
 	if (mode === "code") {
 		const outcome = await restoreFilesFor(sessionKey, runIdsFrom(point, points));
 		if (outcome.errors.length) showToast(t("chat:edit.restoreErrors", { count: outcome.errors.length }), "error");
 		else showToast(t("chat:edit.codeDone", { count: outcome.restored }), "success");
 		return;
 	}
-	const outcome = await truncateTo(sessionKey, point.index, mode === "both");
+	const outcome = await truncateTo(sessionKey, point, { restoreFiles: mode === "both" });
 	fetchSessions();
 	await showSessionAgain(sessionKey).catch(() => undefined);
 	putInComposer(sessionKey, point.text);
@@ -167,11 +210,13 @@ export async function editFrom(
 /** Drop the last reply and ask again with the same user message. */
 export async function regenerateLastTurn(sessionKey: string): Promise<void> {
 	if (sessionIsReplying(sessionKey)) throw new Error(t("chat:edit.replyRunning"));
-	const points = await fetchRewindPoints(sessionKey);
-	const last = points[points.length - 1];
-	if (!last) throw new Error(t("chat:edit.nothingToRegenerate"));
-	if (last.hasAttachments) throw new Error(t("chat:edit.regenerateAttachments"));
-	await truncateTo(sessionKey, last.index);
-	await showSessionAgain(sessionKey);
-	await dispatchChatMessage({ sessionKey, text: last.text });
+	await oneRewindAtATime(sessionKey, async () => {
+		const points = await fetchRewindPoints(sessionKey);
+		const last = points[points.length - 1];
+		if (!last) throw new Error(t("chat:edit.nothingToRegenerate"));
+		if (last.hasAttachments) throw new Error(t("chat:edit.regenerateAttachments"));
+		await truncateTo(sessionKey, last, { lastTurn: true });
+		await showSessionAgain(sessionKey);
+		await dispatchChatMessage({ sessionKey, text: last.text });
+	});
 }

@@ -426,6 +426,7 @@ export default {
 		restoreErrors_one: "{{count}} file change could not be undone",
 		restoreErrors_other: "{{count}} file changes could not be undone",
 		replyRunning: "A reply is still running",
+		stillRewinding: "The conversation is still being rewound",
 		nothingToRegenerate: "Nothing to regenerate yet",
 		regenerateAttachments: "This message has attachments. Edit it to send it again.",
 		modeLabel: "What to go back to",

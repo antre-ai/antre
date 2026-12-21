@@ -354,6 +354,7 @@ export default {
 		restoreErrors_one: "有 {{count}} 处文件更改无法撤销",
 		restoreErrors_other: "有 {{count}} 处文件更改无法撤销",
 		replyRunning: "回复仍在进行中",
+		stillRewinding: "对话仍在回退中",
 		nothingToRegenerate: "暂无可重新生成的内容",
 		regenerateAttachments: "此消息带有附件。请编辑后重新发送。",
 		modeLabel: "要回退的内容",

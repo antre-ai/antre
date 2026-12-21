@@ -354,6 +354,7 @@ export default {
 		restoreErrors_one: "有 {{count}} 處檔案變更無法復原",
 		restoreErrors_other: "有 {{count}} 處檔案變更無法復原",
 		replyRunning: "回覆仍在進行中",
+		stillRewinding: "對話仍在倒回中",
 		nothingToRegenerate: "尚無可重新產生的內容",
 		regenerateAttachments: "此訊息含有附件。請編輯後重新傳送。",
 		modeLabel: "要回退的內容",

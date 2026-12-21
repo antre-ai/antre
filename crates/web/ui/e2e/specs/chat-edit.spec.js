@@ -10,7 +10,8 @@ const {
 /**
  * Answer the listed RPC methods locally and record their params in
  * `window.__rpcCalls`. A response can be an object, `{ __error }` for a
- * refusal, or an array consumed one entry per call (the last entry repeats).
+ * refusal, `{ __release: true }` to hold the answer, or an array consumed one
+ * entry per call (the last entry repeats).
  */
 async function mockRpcs(page, responses) {
 	await page.evaluate((table) => {
@@ -29,7 +30,14 @@ async function mockRpcs(page, responses) {
 			if (typeof resolve !== "function") return;
 			delete state.pending[parsed.id];
 			const error = payload?.__error;
-			resolve({ ok: !error, payload, error });
+			const answer = () => resolve({ ok: !error, payload, error });
+			// `__release`: the answer waits until the test sets window.__rpcRelease[method].
+			if (!payload?.__release) return answer();
+			const wait = setInterval(() => {
+				if (!window.__rpcRelease?.[parsed.method]) return;
+				clearInterval(wait);
+				answer();
+			}, 20);
 		};
 	}, responses);
 }
@@ -46,14 +54,33 @@ const HISTORY = [
 ];
 
 const POINTS = [
-	{ index: 0, text: "first question", hasAttachments: false, runIds: ["r1"], filesChanged: true },
-	{ index: 2, text: "second question", hasAttachments: false, runIds: ["r2"], filesChanged: true },
+	{
+		index: 0,
+		text: "first question",
+		hasAttachments: false,
+		runIds: ["r1"],
+		filesChanged: true,
+		createdAt: 100,
+		usersAfter: 1,
+	},
+	{
+		index: 2,
+		text: "second question",
+		hasAttachments: false,
+		runIds: ["r2"],
+		filesChanged: true,
+		createdAt: 300,
+		usersAfter: 0,
+	},
 ];
 
 const POINTS_WITHOUT_FILES = [
-	{ index: 0, text: "first question", hasAttachments: false, runIds: ["r1"], filesChanged: false },
-	{ index: 2, text: "second question", hasAttachments: true, runIds: ["r2"], filesChanged: false },
+	{ index: 0, text: "first question", hasAttachments: false, runIds: ["r1"], filesChanged: false, usersAfter: 1 },
+	{ index: 2, text: "second question", hasAttachments: true, runIds: ["r2"], filesChanged: false, usersAfter: 0 },
 ];
+
+/** What `sessions.truncate` is asked to check at the message it cuts before. */
+const EXPECT_SECOND = { role: "user", createdAt: 300 };
 
 function switchPayload(key, history) {
 	return { entry: { key, label: key, messageCount: history.length }, history, replying: false };
@@ -110,7 +137,9 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await dialog.getByRole("radio", { name: /^Conversation only/ }).check();
 		await dialog.getByRole("button", { name: "Edit the message", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
-		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2, files: "keep" }]);
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([
+			{ key: "main", keep: 2, files: "keep", expect: EXPECT_SECOND },
+		]);
 		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([]);
 		expect(await rpcCalls(page, "sessions.fork")).toEqual([]);
 		await expect(page.locator("#chatInput")).toHaveValue("second question");
@@ -135,7 +164,9 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await dialog.getByRole("button", { name: "Edit the message", exact: true }).click();
 		await expect(dialog).toHaveCount(0);
 		expect(await rpcCalls(page, "checkpoints.restore")).toEqual([]);
-		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 0, files: "restore" }]);
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([
+			{ key: "main", keep: 0, files: "restore", expect: { role: "user", createdAt: 100 } },
+		]);
 		await expect(
 			page.getByText("Went back to the message and undid 3 file checkpoints", { exact: true }),
 		).toBeVisible();
@@ -197,7 +228,9 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await editButton(page, "second question").click();
 		await expect(page.locator("#chatInput")).toHaveValue("second question");
 		await expect(page.getByRole("dialog")).toHaveCount(0);
-		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2, files: "keep" }]);
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([
+			{ key: "main", keep: 2, files: "keep", expect: { role: "user" } },
+		]);
 		await expect(page.getByText("The attachments of the message were not put back", { exact: true })).toBeVisible();
 		expect(pageErrors).toEqual([]);
 	});
@@ -269,11 +302,62 @@ test.describe("Edit an earlier message, regenerate", () => {
 		await last.getByRole("button", { name: "Retry", exact: true }).click();
 		await page.getByRole("menuitem", { name: "Regenerate", exact: true }).click();
 		await expect.poll(() => rpcCalls(page, "chat.send")).toHaveLength(1);
-		expect(await rpcCalls(page, "sessions.truncate")).toEqual([{ key: "main", keep: 2, files: "keep" }]);
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([
+			{ key: "main", keep: 2, files: "keep", expect: { ...EXPECT_SECOND, usersAfter: 0 } },
+		]);
 		const [send] = await rpcCalls(page, "chat.send");
 		expect(send.text).toBe("second question");
 		await expect(page.locator("#messages .msg.user")).toHaveCount(2);
 		await expect(page.locator("#messages .msg.assistant").filter({ hasText: "second answer" })).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a second regenerate while the first one runs cuts nothing more", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await loadHistory(page);
+		await mockRpcs(page, {
+			"sessions.rewind_points": { points: POINTS },
+			"sessions.truncate": { messageCount: 2, removed: 2, __release: true },
+			"sessions.switch": switchPayload("main", HISTORY.slice(0, 2)),
+			"chat.send": { runId: "run-regen" },
+		});
+		const last = page.locator("#messages .msg.assistant").filter({ hasText: "second answer" });
+		const regenerate = async () => {
+			await last.hover();
+			await last.getByRole("button", { name: "Retry", exact: true }).click();
+			await page.getByRole("menuitem", { name: "Regenerate", exact: true }).click();
+		};
+		await regenerate();
+		await expect.poll(() => rpcCalls(page, "sessions.truncate")).toHaveLength(1);
+		await regenerate();
+		await expect(page.getByText("The conversation is still being rewound", { exact: false })).toBeVisible();
+		await page.evaluate(() => {
+			window.__rpcRelease = { "sessions.truncate": true };
+		});
+		await expect.poll(() => rpcCalls(page, "chat.send")).toHaveLength(1);
+		expect(await rpcCalls(page, "sessions.truncate")).toHaveLength(1);
+		expect(await rpcCalls(page, "sessions.rewind_points")).toHaveLength(1);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a message whose saved place is unknown is not edited from a guess", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await loadHistory(page);
+		// The server's user messages sit elsewhere than the page's history
+		// indexes say: matching by rank would cut at "much later question".
+		await mockRpcs(page, {
+			"sessions.rewind_points": {
+				points: [
+					{ index: 0, text: "first question", hasAttachments: false, runIds: ["r1"], usersAfter: 1 },
+					{ index: 9, text: "much later question", hasAttachments: false, runIds: ["r9"], usersAfter: 0 },
+				],
+			},
+			"sessions.truncate": { messageCount: 9, removed: 1 },
+		});
+		await editButton(page, "second question").click();
+		await expect(page.getByText("This message is not in the saved history yet", { exact: false })).toBeVisible();
+		expect(await rpcCalls(page, "sessions.truncate")).toEqual([]);
+		await expect(page.locator("#messages .msg.user")).toHaveCount(2);
 		expect(pageErrors).toEqual([]);
 	});
 
