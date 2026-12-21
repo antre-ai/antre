@@ -20,6 +20,23 @@ async function waitForActiveChatSessionSettled(page, expectedKey = "main") {
 		.toBe(true);
 }
 
+/**
+ * `nodes.set_session` is mocked: the real server still lists the session without a node. Its list now says what the
+ * mock answered. Gives back how many lists it answered.
+ */
+async function answerNodeInSessionList(page, sessionKey, nodeId) {
+	let answered = 0;
+	await page.route("**/api/sessions*", async (route) => {
+		const response = await route.fetch();
+		const payload = await response.json();
+		const sessions = Array.isArray(payload) ? payload : payload.sessions || [];
+		for (const session of sessions) if (session.key === sessionKey) session.node_id = nodeId;
+		answered += 1;
+		await route.fulfill({ response, json: payload });
+	});
+	return () => answered;
+}
+
 test.describe("Node selector", () => {
 	const NODES = [
 		{ nodeId: "studio", displayName: "Studio Mac", platform: "macos" },
@@ -55,11 +72,14 @@ test.describe("Node selector", () => {
 
 		const picker = page.getByRole("combobox", { name: "Node of the session", exact: true });
 		await expect(picker).toBeVisible();
+		const lists = await answerNodeInSessionList(page, "main", "studio");
 
 		await picker.click();
 		await expect(page.getByRole("option", { name: /^Box/ })).toContainText("OpenSSH");
 		await page.getByRole("option", { name: /^Studio Mac/ }).click();
 		await expect.poll(() => rpc.params("nodes.set_session")).toEqual([{ session_key: "main", node_id: "studio" }]);
+		// The list asked again after the choice does not undo it.
+		await expect.poll(lists).toBeGreaterThan(0);
 		await expect(picker).toContainText("Studio Mac");
 		expect(pageErrors).toEqual([]);
 	});
