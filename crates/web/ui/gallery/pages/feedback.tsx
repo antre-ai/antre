@@ -69,6 +69,7 @@ export function FeedbackPage(): VNode {
 					<Notice
 						tone="warn"
 						compact
+						data-testid="compact-plain"
 						actions={
 							<>
 								<Button size="sm">Use another account</Button>

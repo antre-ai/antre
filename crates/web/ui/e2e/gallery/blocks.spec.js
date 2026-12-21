@@ -138,7 +138,12 @@ test.describe("on a phone", () => {
 		expect(Math.abs(icon.y + icon.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(2);
 		expect(button.y).toBeGreaterThanOrEqual(text.y + text.height);
 		expect(button.x).toBeCloseTo(text.x, 0);
-		expect(title.y - (await box(notice)).y, "the cross adds no room above the text").toBeLessThanOrEqual(8);
+		// Measured against a notice without a cross: the room above a line of text depends on the fonts of the system.
+		const plain = page.getByTestId("compact-plain");
+		const plainText = await textBox(plain.getByText("Quota reached. Goes on at 14:00."));
+		expect(title.y - (await box(notice)).y, "the cross adds no room above the text").toBeLessThanOrEqual(
+			plainText.y - (await box(plain)).y + 1,
+		);
 	});
 
 	test("the main button stays on the line of a title that leaves it room", async ({ page }) => {
