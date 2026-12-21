@@ -142,15 +142,27 @@ async fn a_summary_not_ready_at_the_trigger_is_awaited_not_written_twice() {
     fixture.report(OVER_TRIGGER);
     fixture.send(json!({"message": "second turn"})).await;
 
-    let (_, ()) = tokio::join!(fixture.send(json!({"message": "third turn"})), async {
+    let (_, written) = tokio::join!(fixture.send(json!({"message": "third turn"})), async {
         fixture
             .wait_for("the compaction", async || {
                 !fixture.runtime.auto_compact_phases().await.is_empty()
             })
             .await;
         fixture.behaviour.summaries.add_permits(10);
+        fixture
+            .wait_for("the end of the compaction", async || {
+                fixture
+                    .runtime
+                    .auto_compact_phases()
+                    .await
+                    .contains(&"done".into())
+            })
+            .await;
+        fixture.summaries().len()
     });
-    assert_eq!(fixture.summaries().len(), 1);
+    // Counted when the compaction ends: the third turn still reports a context
+    // over the trigger, so the summary it then prepares for later is right.
+    assert_eq!(written, 1);
     assert_eq!(fixture.compact_events().await[0]["mode"], "structured");
 }
 
