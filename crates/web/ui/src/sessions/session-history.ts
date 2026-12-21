@@ -53,6 +53,8 @@ interface OutgoingUserMessage extends HistoryMessage {
 }
 
 const SESSION_HISTORY_PAGE_LIMIT = 120;
+/** The largest page the server returns (`SESSION_HISTORY_MAX_LIMIT`). */
+const SESSION_HISTORY_MAX_PAGE_LIMIT = 500;
 const HISTORY_AUTOLOAD_THRESHOLD_PX = 120;
 const sessionHistoryPaging = new Map<string, HistoryPaginationState>();
 
@@ -297,10 +299,12 @@ export async function retryOlderHistory(key: string): Promise<void> {
 }
 
 /**
- * Loads older pages until the message at `index` is in the thread, so the
+ * Loads older history until the message at `index` is in the thread, so the
  * table of contents can take the reader to a chapter from a part of the
- * session that was not loaded yet. Stops when a page fails or makes no
- * progress, so it never loops without end.
+ * session that was not loaded yet. Each request asks for the whole gap, up to
+ * the server's page cap, so a distant chapter takes a few requests rather than
+ * one per page; the thread stays contiguous. Stops when a page fails or makes
+ * no progress, so it never loops without end.
  */
 export async function ensureHistoryLoadedToIndex(key: string, index: number): Promise<void> {
 	for (let guard = 0; guard < 200; guard++) {
@@ -308,7 +312,8 @@ export async function ensureHistoryLoadedToIndex(key: string, index: number): Pr
 		// No pages left, or the smallest loaded index already reaches `index`.
 		if (!paging?.hasMore || paging.nextCursor === null || index >= paging.nextCursor) return;
 		const reachedBefore = paging.nextCursor;
-		await loadOlderHistoryPage(key);
+		const gap = Math.min(SESSION_HISTORY_MAX_PAGE_LIMIT, Math.max(1, reachedBefore - index));
+		await loadOlderHistoryPage(key, Math.max(SESSION_HISTORY_PAGE_LIMIT, gap), false);
 		if (sessionStore.activeSessionKey.value !== key) return;
 		const after = getHistoryPaginationState(key);
 		if (!after || after.nextCursor === reachedBefore) return;
@@ -328,11 +333,49 @@ function restoreScrollAfterOlderPage(beforeTop: number, beforeHeight: number): v
 	if (shownAll.length > WINDOW_MAX) updateWindowForScroll(box, shownAll);
 }
 
-async function loadOlderHistoryPage(key: string): Promise<void> {
-	if (!canLoadOlderHistory(key)) return;
+/**
+ * Fetches the page before the oldest loaded message. `continueFromScroll`
+ * chains the next page while the reader is still at the top of a thread short
+ * enough to be drawn whole; a windowed thread waits for the reader's next
+ * scroll instead, and a chapter jump drives its own requests.
+ */
+async function loadOlderHistoryPage(
+	key: string,
+	limit = SESSION_HISTORY_PAGE_LIMIT,
+	continueFromScroll = true,
+): Promise<void> {
+	// One request per session at a time: a second caller waits for it.
+	const pending = olderPageInFlight.get(key);
+	if (pending) return pending;
+	const request = fetchOlderHistoryPage(key, limit);
+	olderPageInFlight.set(
+		key,
+		request.then(() => undefined),
+	);
+	let fetched = false;
+	try {
+		fetched = await request;
+	} finally {
+		olderPageInFlight.delete(key);
+	}
+	if (
+		fetched &&
+		continueFromScroll &&
+		sessionStore.activeSessionKey.value === key &&
+		getLastShown().length <= WINDOW_MAX
+	) {
+		maybeLoadOlderHistoryFromScroll();
+	}
+}
+
+const olderPageInFlight = new Map<string, Promise<void>>();
+
+/** Whether a page was requested; `false` when there was nothing to load. */
+async function fetchOlderHistoryPage(key: string, limit: number): Promise<boolean> {
+	if (!canLoadOlderHistory(key)) return false;
 	const paging = getHistoryPaginationState(key);
-	if (!paging) return;
-	if (sessionStore.activeSessionKey.value !== key) return;
+	if (!paging) return false;
+	if (sessionStore.activeSessionKey.value !== key) return false;
 
 	const nextState = { ...paging, loadingOlder: true };
 	sessionHistoryPaging.set(key, nextState);
@@ -342,9 +385,9 @@ async function loadOlderHistoryPage(key: string): Promise<void> {
 	try {
 		const payload = await fetchSessionHistoryViaHttp(key, {
 			cursor: nextState.nextCursor as number,
-			limit: SESSION_HISTORY_PAGE_LIMIT,
+			limit,
 		});
-		if (sessionStore.activeSessionKey.value !== key) return;
+		if (sessionStore.activeSessionKey.value !== key) return false;
 
 		const older = Array.isArray(payload.history) ? payload.history : [];
 		const current = getSessionHistory(key) || [];
@@ -371,10 +414,8 @@ async function loadOlderHistoryPage(key: string): Promise<void> {
 	} finally {
 		const latest = getHistoryPaginationState(key);
 		if (latest) sessionHistoryPaging.set(key, { ...latest, loadingOlder: false });
-		if (sessionStore.activeSessionKey.value === key) {
-			maybeLoadOlderHistoryFromScroll();
-		}
 	}
+	return true;
 }
 
 export function shouldApplyServerHistory(
