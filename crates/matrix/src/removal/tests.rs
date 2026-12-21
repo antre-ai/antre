@@ -433,6 +433,8 @@ async fn strange_account_ids_only_lose_their_own_files() {
     }
 }
 
+// `my bot` and `my-bot` share their files on every system; `My bot` only where
+// the case of a name is ignored.
 #[tokio::test]
 #[serial]
 async fn files_shared_with_a_running_account_are_kept() {
@@ -440,7 +442,7 @@ async fn files_shared_with_a_running_account_are_kept() {
     let server = homeserver().await;
     setup.log_in("my-bot", with_password(&server.uri())).await;
 
-    let warnings = setup.remove("My bot").await;
+    let warnings = setup.remove("my bot").await;
 
     assert_eq!(code(&warnings), ["sign_out_failed", "files_kept"]);
     assert!(setup.file("my-bot/matrix-sdk-crypto.sqlite3").exists());
@@ -461,7 +463,7 @@ async fn an_account_that_is_not_running_is_known_by_its_saved_settings() {
         })
         .await;
     let same_files = setup
-        .remove_saved("My bot", SavedAccounts {
+        .remove_saved("my bot", SavedAccounts {
             removed: vec![with_password(UNREACHABLE)],
             others: vec![("my-bot".into(), with_password(UNREACHABLE))],
         })
