@@ -229,14 +229,32 @@ interface ToolGroupProps {
 	sessionKey: string;
 }
 
+/**
+ * Groups the reader opened or closed, under every call they held: older
+ * messages prepend calls to a group, which then mounts again under a new key.
+ */
+const groupChoices = new Map<string, boolean>();
+
+function groupChoice(sessionKey: string, items: ToolItem[]): boolean | null {
+	for (const item of items) {
+		const choice = groupChoices.get(`${sessionKey}\n${item.id}`);
+		if (choice !== undefined) return choice;
+	}
+	return null;
+}
+
 /** Consecutive tool calls with no text between them, folded into one line. */
 export function ToolGroup({ items, sessionKey }: ToolGroupProps) {
 	const running = items.some((item) => item.status === "running");
 	const errors = items.filter((item) => item.status === "error" && !isValidationError(item)).length;
 	const failed = errors + items.filter((item) => failedExit(item) !== null).length;
-	const [open, setOpen] = useState<boolean | null>(null);
-	// A command that ends badly is often expected: only a call that could not run opens the group.
-	const expanded = open ?? (running || errors > 0);
+	const [, setChoiceRevision] = useState(0);
+	// Open while it runs; once done, the header's failed count says enough.
+	const expanded = groupChoice(sessionKey, items) ?? running;
+	const toggle = () => {
+		for (const item of items) groupChoices.set(`${sessionKey}\n${item.id}`, !expanded);
+		setChoiceRevision((revision) => revision + 1);
+	};
 	const startedAt = items.find((item) => item.startedAt)?.startedAt;
 	const now = useTicker(running);
 	return (
@@ -247,7 +265,7 @@ export function ToolGroup({ items, sessionKey }: ToolGroupProps) {
 				longLabel="wrap"
 				className="tool-group-header"
 				aria-expanded={expanded}
-				onClick={() => setOpen(!expanded)}
+				onClick={toggle}
 				data-testid="tool-group-toggle"
 			>
 				<span className="tool-row">
