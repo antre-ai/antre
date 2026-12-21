@@ -48,7 +48,6 @@ struct Server {
     store: Arc<CredentialStore>,
     state: Arc<GatewayState>,
     client: reqwest::Client,
-    _dir: tempfile::TempDir,
 }
 
 impl Server {
@@ -69,9 +68,12 @@ impl Server {
     }
 
     async fn with_routes(change: impl FnOnce(Router<AppState>) -> Router<AppState>) -> Self {
+        // The directories are global: a test that ends must not delete the ones
+        // another test running in this process now uses (`cargo test` threads).
         let dir = tempfile::tempdir().unwrap();
         antre_config::set_config_dir(dir.path().to_path_buf());
         antre_config::set_data_dir(dir.path().to_path_buf());
+        std::mem::forget(dir);
 
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         let store = Arc::new(
@@ -133,7 +135,6 @@ impl Server {
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
                 .unwrap(),
-            _dir: dir,
         }
     }
 
