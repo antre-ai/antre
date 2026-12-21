@@ -4,12 +4,9 @@ use {
 };
 
 /// Input tokens the latest assistant turn sent, cache included.
-fn last_request_input_tokens(messages: &[serde_json::Value]) -> u64 {
-    let Some(last) = messages
-        .iter()
-        .rev()
-        .find(|message| message.get("role").and_then(|v| v.as_str()) == Some("assistant"))
-    else {
+/// Input tokens of the request behind the last assistant reply.
+fn last_request_input_tokens(last_assistant: Option<&serde_json::Value>) -> u64 {
+    let Some(last) = last_assistant else {
         return 0;
     };
     let field = |name: &str| last.get(name).and_then(serde_json::Value::as_u64);
@@ -55,9 +52,13 @@ async fn session_facts(ctx: &MethodContext, session_key: &str) -> SessionFacts {
             }),
         None => None,
     };
-    let messages = match services.session_store.as_ref() {
-        Some(store) => store.read(session_key).await.unwrap_or_default(),
-        None => Vec::new(),
+    let last_assistant = match services.session_store.as_ref() {
+        Some(store) => store
+            .transcript_summary(session_key)
+            .await
+            .ok()
+            .and_then(|summary| summary.last_assistant),
+        None => None,
     };
     let usage = services
         .usage
@@ -100,7 +101,7 @@ async fn session_facts(ctx: &MethodContext, session_key: &str) -> SessionFacts {
             .unwrap_or(0.0),
         total_input_tokens: tokens("input") + tokens("cacheRead") + tokens("cacheWrite"),
         total_output_tokens: tokens("output"),
-        last_request_input_tokens: last_request_input_tokens(&messages),
+        last_request_input_tokens: last_request_input_tokens(last_assistant.as_ref()),
         context_window,
     }
 }
@@ -172,12 +173,8 @@ mod tests {
 
     #[test]
     fn last_request_counts_cache_tokens_of_the_latest_reply() {
-        let messages = vec![
-            serde_json::json!({"role": "assistant", "inputTokens": 999}),
-            serde_json::json!({"role": "assistant", "requestInputTokens": 100, "inputTokens": 5_000, "cacheReadTokens": 40, "requestCacheWriteTokens": 2}),
-            serde_json::json!({"role": "user", "content": "next"}),
-        ];
-        assert_eq!(last_request_input_tokens(&messages), 142);
-        assert_eq!(last_request_input_tokens(&[]), 0);
+        let last = serde_json::json!({"role": "assistant", "requestInputTokens": 100, "inputTokens": 5_000, "cacheReadTokens": 40, "requestCacheWriteTokens": 2});
+        assert_eq!(last_request_input_tokens(Some(&last)), 142);
+        assert_eq!(last_request_input_tokens(None), 0);
     }
 }

@@ -1296,18 +1296,10 @@ impl LiveChatService {
                         && let Some(mm) = state.memory_manager()
                     {
                         let window = (interval as usize) * 2;
-                        let recent: Vec<serde_json::Value> =
-                            if let Ok(h) = session_store.read(&session_key_clone).await {
-                                h.into_iter()
-                                    .rev()
-                                    .take(window)
-                                    .collect::<Vec<_>>()
-                                    .into_iter()
-                                    .rev()
-                                    .collect()
-                            } else {
-                                Vec::new()
-                            };
+                        let recent = session_store
+                            .read_last_n(&session_key_clone, window)
+                            .await
+                            .unwrap_or_default();
                         if !recent.is_empty() {
                             let chat_msgs = values_to_chat_messages_with_tool_result_limit(
                                 &recent,

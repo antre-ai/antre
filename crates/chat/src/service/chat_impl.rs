@@ -591,16 +591,15 @@ impl ChatService for LiveChatService {
             })
             .collect();
 
-        // Token usage from API-reported counts stored in messages.
-        let messages = self
-            .session_store
-            .read(&session_key)
-            .await
-            .unwrap_or_default();
-        let usage = session_token_usage_from_messages(&messages);
-        // Session totals cover the whole transcript; the next request only
-        // what the model sees since the last compaction.
-        let model_context = antre_sessions::compaction::model_context(&messages);
+        // Token usage from API-reported counts stored in messages. Session
+        // totals cover the whole transcript, summed without loading it; the
+        // next request only what the model sees since the last compaction.
+        let (summary, context) = tokio::join!(
+            self.session_store.transcript_summary(&session_key),
+            self.session_store.read_context(&session_key),
+        );
+        let usage = session_token_usage_from_summary(&summary.unwrap_or_default());
+        let model_context = context.map(|context| context.messages).unwrap_or_default();
         let next_input_tokens = crate::auto_compact::estimate_next_input(
             &session_token_usage_from_messages(&model_context),
             &model_context,
@@ -665,7 +664,7 @@ impl ChatService for LiveChatService {
             .context_breakdown(
                 &params,
                 &tool_schemas,
-                &messages,
+                &model_context,
                 &project_info,
                 &usage,
                 context_window,

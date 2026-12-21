@@ -6,7 +6,10 @@ use std::{collections::BTreeMap, sync::Arc};
 use {
     antre_model_catalog::{Cost, TokenCounts},
     antre_service_traits::{ServiceResult, UsageService},
-    antre_sessions::{metadata::SqliteSessionMetadata, store::SessionStore},
+    antre_sessions::{
+        ReplyUsage, metadata::SqliteSessionMetadata, store::SessionStore,
+        transcript_index::reply_usage,
+    },
     async_trait::async_trait,
     serde::Serialize,
     serde_json::Value,
@@ -70,23 +73,26 @@ impl UsageSummary {
 
 /// Sum the token counts of the assistant messages in `messages`.
 pub fn summarize(messages: &[Value], price: impl Fn(&str, &str) -> Option<Cost>) -> UsageSummary {
+    summarize_replies(&reply_usage(messages), price)
+}
+
+/// Price token counts already grouped by the provider and model the replies
+/// name. Cost is linear in tokens, so pricing a group's sum equals summing
+/// each reply's price.
+pub fn summarize_replies(
+    replies: &[ReplyUsage],
+    price: impl Fn(&str, &str) -> Option<Cost>,
+) -> UsageSummary {
     let mut by_model: BTreeMap<(String, String), ModelUsage> = BTreeMap::new();
-    for message in messages {
-        if message.get("role").and_then(Value::as_str) != Some("assistant") {
-            continue;
-        }
-        let count = |key: &str| message.get(key).and_then(Value::as_u64).unwrap_or(0);
+    for reply in replies {
         let tokens = TokenCounts {
-            input: count("inputTokens"),
-            output: count("outputTokens"),
-            cache_read: count("cacheReadTokens"),
-            cache_write: count("cacheWriteTokens"),
+            input: reply.tokens.input_tokens,
+            output: reply.tokens.output_tokens,
+            cache_read: reply.tokens.cache_read_tokens,
+            cache_write: reply.tokens.cache_write_tokens,
         };
-        if tokens.total() == 0 {
-            continue;
-        }
-        let (provider, model) = provider_and_model(message);
-        let turn_cost = price(&provider, &model).map(|cost| cost.usd(&tokens));
+        let (provider, model) = provider_and_model(reply.provider.as_deref(), &reply.model);
+        let group_cost = price(&provider, &model).map(|cost| cost.usd(&tokens));
         let entry = by_model
             .entry((provider.clone(), model.clone()))
             .or_insert_with(|| ModelUsage {
@@ -95,9 +101,9 @@ pub fn summarize(messages: &[Value], price: impl Fn(&str, &str) -> Option<Cost>)
                 cost: Some(0.0),
                 ..ModelUsage::default()
             });
-        entry.turns += 1;
+        entry.turns += reply.turns;
         entry.tokens += tokens;
-        entry.cost = entry.cost.zip(turn_cost).map(|(a, b)| a + b);
+        entry.cost = entry.cost.zip(group_cost).map(|(a, b)| a + b);
     }
 
     let mut summary = UsageSummary {
@@ -118,14 +124,8 @@ pub fn summarize(messages: &[Value], price: impl Fn(&str, &str) -> Option<Cost>)
 
 /// `provider` and the bare model id of a message. Model ids may carry the
 /// provider as a `provider::` prefix and a `@reasoning-*` suffix.
-fn provider_and_model(message: &Value) -> (String, String) {
-    let model = message
-        .get("model")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let provider = message
-        .get("provider")
-        .and_then(Value::as_str)
+fn provider_and_model(provider: Option<&str>, model: &str) -> (String, String) {
+    let provider = provider
         .map(str::to_string)
         .or_else(|| {
             model
@@ -168,8 +168,12 @@ impl LiveUsageService {
     }
 
     async fn session(&self, key: &str) -> Result<UsageSummary, String> {
-        let messages = self.store.read(key).await.map_err(|e| e.to_string())?;
-        Ok(summarize(&messages, catalog_price))
+        let summary = self
+            .store
+            .transcript_summary(key)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(summarize_replies(&summary.replies, catalog_price))
     }
 
     async fn all_sessions(&self) -> (UsageSummary, usize) {

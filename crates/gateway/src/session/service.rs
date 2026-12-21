@@ -409,9 +409,8 @@ impl SessionService for LiveSessionService {
             // Backfill preview for sessions that have messages but no preview yet.
             if e.preview.is_none()
                 && e.message_count > 0
-                && let Ok(history) = self.store.read(&e.key).await
+                && let Ok(new_preview) = stored_history::stored_preview(&self.store, &e.key).await
             {
-                let new_preview = extract_preview(&history);
                 if let Some(ref preview) = new_preview {
                     self.metadata.set_preview(&e.key, Some(preview)).await;
                     e.preview = new_preview;
@@ -515,21 +514,27 @@ impl SessionService for LiveSessionService {
             }));
         }
 
-        let raw_history = self.store.read(key).await.map_err(ServiceError::message)?;
+        let empty = self
+            .store
+            .transcript_summary(key)
+            .await
+            .map_err(ServiceError::message)?
+            .transcript_len
+            == 0;
 
         // Recompute preview from combined messages every time resolve runs,
         // so sessions get the latest multi-message preview algorithm.
-        if !raw_history.is_empty() {
-            let new_preview = extract_preview(&raw_history);
+        if !empty {
+            let new_preview = stored_history::stored_preview(&self.store, key)
+                .await
+                .map_err(ServiceError::message)?;
             if new_preview.as_deref() != entry.preview.as_deref() {
                 self.metadata.set_preview(key, new_preview.as_deref()).await;
             }
         }
 
         // Dispatch SessionStart hook for newly created sessions (empty history).
-        if raw_history.is_empty()
-            && let Some(ref hooks) = self.hook_registry
-        {
+        if empty && let Some(ref hooks) = self.hook_registry {
             let channel = resolve_hook_channel_binding(key, Some(&entry));
             let payload = antre_common::hooks::HookPayload::SessionStart {
                 session_key: key.to_string(),
@@ -541,7 +546,9 @@ impl SessionService for LiveSessionService {
             }
         }
 
-        let (history, dropped_count) = trim_ui_history(filter_ui_history(raw_history));
+        let (history, dropped_count) = stored_history::stored_ui_history(&self.store, key)
+            .await
+            .map_err(ServiceError::message)?;
 
         Ok(serde_json::json!({
             "entry": {

@@ -1,6 +1,7 @@
 use std::{
     fs::{self, File, OpenOptions},
     io::{BufRead, BufReader, Read, Write},
+    ops::ControlFlow,
     path::PathBuf,
 };
 
@@ -221,42 +222,56 @@ impl SessionStore {
         .await?
     }
 
-    /// Read all messages from a session that match a given `run_id`.
+    /// Read all messages from a session that match a given `run_id`,
+    /// keeping only those in memory.
     pub async fn read_by_run_id(&self, key: &str, run_id: &str) -> Result<Vec<serde_json::Value>> {
-        let all = self.read(key).await?;
         let run_id = run_id.to_string();
-        Ok(all
-            .into_iter()
-            .filter(|msg| msg.get("run_id").and_then(|v| v.as_str()) == Some(&run_id))
-            .collect())
+        self.scan(key, Vec::new(), move |matching, message| {
+            if message.get("run_id").and_then(|v| v.as_str()) == Some(run_id.as_str()) {
+                matching.push(message);
+            }
+            ControlFlow::Continue(())
+        })
+        .await
     }
 
-    /// Read the last N messages from a session file.
-    pub async fn read_last_n(&self, key: &str, n: usize) -> Result<Vec<serde_json::Value>> {
+    /// Feed the session's messages, oldest first, to `visit` until it breaks,
+    /// keeping in memory only what `visit` puts in `state`.
+    pub async fn scan<S, F>(&self, key: &str, state: S, mut visit: F) -> Result<S>
+    where
+        S: Send + 'static,
+        F: FnMut(&mut S, serde_json::Value) -> ControlFlow<()> + Send + 'static,
+    {
         self.ensure_migrated(key).await?;
         let path = self.path_for(key);
-
-        tokio::task::spawn_blocking(move || -> Result<Vec<serde_json::Value>> {
+        tokio::task::spawn_blocking(move || -> Result<S> {
+            let mut state = state;
             if !path.exists() {
-                return Ok(vec![]);
+                return Ok(state);
             }
-            let file = File::open(&path)?;
-            let reader = BufReader::new(file);
-            let mut all: Vec<serde_json::Value> = Vec::new();
+            let reader = BufReader::new(File::open(&path)?);
             for line in reader.lines() {
                 let line = line?;
                 let trimmed = line.trim();
                 if trimmed.is_empty() {
                     continue;
                 }
-                if let Ok(val) = serde_json::from_str(trimmed) {
-                    all.push(val);
+                let Ok(message) = serde_json::from_str(trimmed) else {
+                    continue;
+                };
+                if visit(&mut state, message).is_break() {
+                    break;
                 }
             }
-            let start = all.len().saturating_sub(n);
-            Ok(all[start..].to_vec())
+            Ok(state)
         })
         .await?
+    }
+
+    /// Read the last N messages from a session file, parsing only those.
+    pub async fn read_last_n(&self, key: &str, n: usize) -> Result<Vec<serde_json::Value>> {
+        self.with_transcript_index(key, move |index, path| index.tail(path, n))
+            .await
     }
 
     /// Delete the session file and its media directory.
@@ -430,36 +445,31 @@ impl SessionStore {
         .await?
     }
 
-    /// Read the last N messages as typed [`PersistedMessage`] values.
+    /// Read the last N messages as typed [`PersistedMessage`] values,
+    /// keeping at most N in memory.
     pub async fn read_last_n_typed(
         &self,
         key: &str,
         n: usize,
     ) -> Result<Vec<crate::message::PersistedMessage>> {
-        self.ensure_migrated(key).await?;
-        let path = self.path_for(key);
-
-        tokio::task::spawn_blocking(move || -> Result<Vec<crate::message::PersistedMessage>> {
-            if !path.exists() {
-                return Ok(vec![]);
-            }
-            let file = File::open(&path)?;
-            let reader = BufReader::new(file);
-            let mut all: Vec<crate::message::PersistedMessage> = Vec::new();
-            for line in reader.lines() {
-                let line = line?;
-                let trimmed = line.trim();
-                if trimmed.is_empty() {
-                    continue;
-                }
-                if let Ok(msg) = serde_json::from_str(trimmed) {
-                    all.push(msg);
-                }
-            }
-            let start = all.len().saturating_sub(n);
-            Ok(all[start..].to_vec())
-        })
-        .await?
+        let last = self
+            .scan(
+                key,
+                std::collections::VecDeque::with_capacity(n),
+                move |last, message| {
+                    if let Ok(typed) = serde_json::from_value(message) {
+                        if last.len() == n {
+                            last.pop_front();
+                        }
+                        if n > 0 {
+                            last.push_back(typed);
+                        }
+                    }
+                    ControlFlow::Continue(())
+                },
+            )
+            .await?;
+        Ok(last.into())
     }
 
     /// Replace the entire session history with typed messages.

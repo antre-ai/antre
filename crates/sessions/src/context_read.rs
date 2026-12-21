@@ -4,7 +4,7 @@
 
 use std::{
     fs::{File, OpenOptions},
-    io::{BufRead, BufReader, Read, Write},
+    io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
     path::Path,
 };
 
@@ -62,9 +62,13 @@ impl SessionStore {
         key: &str,
         limits: Option<ContextLimits>,
     ) -> Result<SessionContext> {
-        self.ensure_migrated(key).await?;
-        let path = self.path_for(key);
-        tokio::task::spawn_blocking(move || read_context_file(&path, limits)).await?
+        // The context starts at the last boundary: everything before it is
+        // replaced by the boundary's own context, so it is not even read.
+        self.with_transcript_index(key, move |index, path| {
+            let (offset, transcript_len) = index.context_start();
+            read_context_file(path, offset, transcript_len, limits)
+        })
+        .await
     }
 
     /// Append a compaction boundary and return its transcript index. Entries
@@ -99,14 +103,22 @@ impl SessionStore {
     }
 }
 
-fn read_context_file(path: &Path, limits: Option<ContextLimits>) -> Result<SessionContext> {
+/// Read what the model sees, from byte `offset`, which holds transcript entry
+/// `transcript_len` (the start of the file, or the last boundary).
+fn read_context_file(
+    path: &Path,
+    offset: u64,
+    mut transcript_len: usize,
+    limits: Option<ContextLimits>,
+) -> Result<SessionContext> {
     if !path.exists() {
         return Ok(SessionContext::default());
     }
-    let mut reader = BufReader::new(File::open(path)?);
+    let mut file = File::open(path)?;
+    file.seek(SeekFrom::Start(offset))?;
+    let mut reader = BufReader::new(file);
     let line_cap = limits.map_or(u64::MAX, |limits| limits.max_bytes as u64 + 1);
     let mut builder = ModelContextBuilder::default();
-    let mut transcript_len = 0usize;
     let mut appended = 0usize;
     let mut bytes_since_boundary = 0usize;
     let mut overflow: Option<Error> = None;

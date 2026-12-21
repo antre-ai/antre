@@ -47,6 +47,8 @@ const SHARE_PREVIEW_MAX_IMAGE_WIDTH: u32 = 430;
 const SHARE_PREVIEW_MAX_IMAGE_HEIGHT: u32 = 430;
 const SHARE_REDACTED_VALUE: &str = "[REDACTED]";
 const SESSION_PREVIEW_MAX_CHARS: usize = 200;
+/// Text gathered from the first messages before a preview stops reading.
+const PREVIEW_TARGET_CHARS: usize = 80;
 const UI_HISTORY_MAX_BYTES: usize = 2 * 1024 * 1024;
 const UI_HISTORY_MIN_MESSAGES: usize = 120;
 const UI_HISTORY_TRIM_STEP: usize = 50;
@@ -208,8 +210,6 @@ fn truncate_preview(s: &str, max: usize) -> String {
 /// Build a preview by combining user and assistant messages until we
 /// have enough text (target ~80 chars). Skips tool_result messages.
 fn extract_preview(history: &[Value]) -> Option<String> {
-    const TARGET: usize = 80;
-
     let mut combined = String::new();
     for msg in history {
         let role = msg.get("role").and_then(|v| v.as_str()).unwrap_or("");
@@ -223,7 +223,7 @@ fn extract_preview(history: &[Value]) -> Option<String> {
             combined.push_str(" — ");
         }
         combined.push_str(&text);
-        if combined.len() >= TARGET {
+        if combined.len() >= PREVIEW_TARGET_CHARS {
             break;
         }
     }
@@ -233,6 +233,8 @@ fn extract_preview(history: &[Value]) -> Option<String> {
     Some(truncate_preview(&combined, SESSION_PREVIEW_MAX_CHARS))
 }
 
+/// The reference `stored_history::stored_ui_history` must match.
+#[cfg(test)]
 fn trim_ui_history(mut history: Vec<Value>) -> (Vec<Value>, usize) {
     if history.is_empty() {
         return (history, 0);
@@ -877,6 +879,7 @@ pub(crate) mod proposals;
 pub mod row;
 mod service;
 mod share;
+mod stored_history;
 pub(crate) mod summary;
 #[cfg(test)]
 mod tests;
