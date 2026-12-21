@@ -123,6 +123,7 @@ uuid                   = { workspace = true }
 which                  = { workspace = true }
 
 [target.'cfg(all(not(target_os = "windows"), not(all(target_os = "linux", target_arch = "aarch64"))))'.dependencies]
+tikv-jemalloc-sys = { optional = true, workspace = true }
 tikv-jemallocator = { optional = true, workspace = true }
 
 [dev-dependencies]
@@ -245,7 +246,7 @@ embedded-wasm      = ["antre-tools/embedded-wasm"]
 file-watcher       = ["antre-gateway/file-watcher"]
 firecrawl          = ["antre-gateway/firecrawl"]
 fs-tools           = ["antre-gateway/fs-tools"]
-jemalloc           = ["dep:tikv-jemallocator"]
+jemalloc           = ["dep:tikv-jemalloc-sys", "dep:tikv-jemallocator"]
 lang-bash          = ["antre-memory/lang-bash"]
 lang-c             = ["antre-memory/lang-c"]
 lang-cpp           = ["antre-memory/lang-cpp"]

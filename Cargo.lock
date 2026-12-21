@@ -314,6 +314,7 @@ dependencies = [
  "serial_test",
  "sqlx",
  "tempfile",
+ "tikv-jemalloc-sys",
  "tikv-jemallocator",
  "time",
  "tokio",

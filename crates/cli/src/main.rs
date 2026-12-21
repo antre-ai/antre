@@ -3,26 +3,7 @@
     not(target_os = "windows"),
     not(all(target_os = "linux", target_arch = "aarch64"))
 ))]
-#[global_allocator]
-static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
-
-/// Tune jemalloc to return unused pages to the OS faster, reducing RSS for
-/// long-running processes. `dirty_decay_ms` and `muzzy_decay_ms` control how
-/// aggressively freed pages are purged (lower = faster return to OS).
-/// `background_thread:true` enables jemalloc's background thread for
-/// asynchronous page purging without stalling allocation.
-///
-/// SAFETY: `export_name` overrides the well-known jemalloc configuration
-/// symbol. There is exactly one definition in the program and the value is a
-/// valid NUL-terminated C string.
-#[cfg(all(
-    feature = "jemalloc",
-    not(target_os = "windows"),
-    not(all(target_os = "linux", target_arch = "aarch64"))
-))]
-#[allow(unsafe_code, non_upper_case_globals)]
-#[unsafe(export_name = "malloc_conf")]
-static malloc_conf: &[u8] = b"dirty_decay_ms:1000,muzzy_decay_ms:1000,background_thread:true\0";
+mod allocator;
 
 mod accounts;
 #[cfg(feature = "acp")]
@@ -585,6 +566,12 @@ async fn run(legacy_env: Vec<antre_config::legacy_brand::EnvPromotion>) -> anyho
     };
 
     info!(version = antre_config::VERSION, "antre starting");
+    #[cfg(all(
+        feature = "jemalloc",
+        not(target_os = "windows"),
+        not(all(target_os = "linux", target_arch = "aarch64"))
+    ))]
+    allocator::log_config();
     for promotion in &legacy_env {
         warn!(
             legacy = %promotion.legacy,
