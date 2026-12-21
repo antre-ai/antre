@@ -7,8 +7,12 @@ static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 /// `dirty_decay_ms` and `muzzy_decay_ms` control how fast freed pages are
 /// purged (lower = faster return to the OS); `background_thread` purges
-/// asynchronously instead of stalling allocations.
+/// asynchronously instead of stalling allocations. jemalloc only runs that
+/// thread on Linux and prints a warning at every start elsewhere.
+#[cfg(target_os = "linux")]
 const CONF: &CStr = c"dirty_decay_ms:1000,muzzy_decay_ms:1000,background_thread:true";
+#[cfg(not(target_os = "linux"))]
+const CONF: &CStr = c"dirty_decay_ms:1000,muzzy_decay_ms:1000";
 
 /// tikv-jemalloc-sys builds jemalloc with the `_rjem_` prefix unless its
 /// `unprefixed_malloc_on_supported_platforms` feature is on, so jemalloc reads
@@ -58,6 +62,9 @@ mod tests {
     fn jemalloc_reads_the_configuration() {
         assert_eq!(option::<isize>(c"opt.dirty_decay_ms"), Some(1000));
         assert_eq!(option::<isize>(c"opt.muzzy_decay_ms"), Some(1000));
-        assert_eq!(option::<bool>(c"opt.background_thread"), Some(true));
+        assert_eq!(
+            option::<bool>(c"opt.background_thread"),
+            Some(cfg!(target_os = "linux"))
+        );
     }
 }
