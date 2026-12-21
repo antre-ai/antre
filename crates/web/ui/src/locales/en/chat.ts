@@ -156,6 +156,7 @@ export default {
 		compactAtWindow: "{{threshold}} ({{percent}} of the usable window)",
 		compactRefused: "A hook refused to compact the conversation. It goes on as it is.",
 		hookOutput: "Added by a {{event}} hook",
+		messageFromSession: "Message from {{session}}",
 		compactPausedLabel: "Automatic compaction",
 		compactPausedValue: "Paused: use /compact or /clear",
 		compactPausedRefilling:

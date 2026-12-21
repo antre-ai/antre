@@ -88,6 +88,7 @@ export default {
 		compactAtWindow: "{{threshold}}（可用視窗的 {{percent}}）",
 		compactRefused: "有一個 Hook 拒絕壓縮對話，對話維持原樣繼續。",
 		hookOutput: "由 {{event}} Hook 加入",
+		messageFromSession: "來自 {{session}} 的訊息",
 		compactPausedLabel: "自動壓縮",
 		compactPausedValue: "已暫停：使用 /compact 或 /clear",
 		compactPausedRefilling:

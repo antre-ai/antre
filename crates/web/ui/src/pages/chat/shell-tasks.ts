@@ -10,6 +10,7 @@ import { callRpc, sendRpc } from "../../helpers";
 import type { SubAgentNotice } from "./delegation";
 import type { GoalTurnNotice } from "./goal";
 import type { HookNotice } from "./transcript/HookOutput";
+import type { SessionSender } from "./transcript/SessionMessageRow";
 
 export type ShellTaskStatus = "running" | "exited" | "failed" | "stopped";
 
@@ -44,9 +45,8 @@ export interface BackgroundTaskNotice {
 	tail: string;
 }
 
-/** Why a user-role message was sent by the server; mirrors `MessageOrigin`, without
- *  the kinds shown as ordinary messages, such as `session`. */
-export type MessageOrigin = BackgroundTaskNotice | GoalTurnNotice | SubAgentNotice | HookNotice;
+/** Why a user-role message was sent by the server; mirrors `MessageOrigin`. */
+export type MessageOrigin = BackgroundTaskNotice | GoalTurnNotice | SubAgentNotice | HookNotice | SessionSender;
 
 export function isMessageOrigin(value: unknown): value is MessageOrigin {
 	if (!value || typeof value !== "object") return false;
@@ -60,6 +60,7 @@ export function isMessageOrigin(value: unknown): value is MessageOrigin {
 	};
 	if (origin.kind === "background_task" || origin.kind === "sub_agent") return typeof origin.taskId === "string";
 	if (origin.kind === "hook") return typeof origin.event === "string" && typeof origin.output === "string";
+	if (origin.kind === "session") return typeof (value as { sessionKey?: unknown }).sessionKey === "string";
 	return origin.kind === "goal" && typeof origin.objective === "string" && typeof origin.turn === "number";
 }
 

@@ -23,6 +23,7 @@ import { AssistantMessage, DomSlot, NoticeMessage, SessionLoading, UserMessage }
 import { THINKING_ITEM_ID, type ToolItem, type TranscriptItem } from "./model";
 import { isQuestionItem, QuestionAnswerEntry } from "./QuestionAnswerEntry";
 import { RunStatus } from "./RunStatus";
+import { SessionMessageRow } from "./SessionMessageRow";
 import { SubAgentCard } from "./SubAgentCard";
 import { getItem, transcriptItems } from "./store";
 import { OlderMessagesFailure, ThreadError } from "./ThreadError";
@@ -57,6 +58,9 @@ function renderItem(item: TranscriptItem, sessionKey: string, isLast: boolean) {
 			}
 			if (item.origin?.kind === "hook") {
 				return <HookOutput key={item.id} notice={item.origin} item={item} />;
+			}
+			if (item.origin?.kind === "session") {
+				return <SessionMessageRow key={item.id} sender={item.origin} item={item} />;
 			}
 			return <UserMessage key={item.id} item={item} sessionKey={sessionKey} />;
 		case "assistant":
