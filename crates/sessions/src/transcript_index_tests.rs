@@ -15,8 +15,8 @@ fn reply(turn: usize) -> Value {
         "outputTokens": 10 + turn,
         "cacheReadTokens": turn,
         "requestInputTokens": 1000 + turn,
-        "provider": if turn % 2 == 0 { Some("anthropic") } else { None },
-        "model": if turn % 3 == 0 { "zai::glm" } else { "claude" },
+        "provider": if turn.is_multiple_of(2) { Some("anthropic") } else { None },
+        "model": if turn.is_multiple_of(3) { "zai::glm" } else { "claude" },
     })
 }
 

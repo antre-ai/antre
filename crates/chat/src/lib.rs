@@ -34,6 +34,7 @@ mod streaming;
 mod test_runtime;
 #[cfg(test)]
 mod test_support;
+mod token_usage;
 mod types;
 
 pub mod chat_error;

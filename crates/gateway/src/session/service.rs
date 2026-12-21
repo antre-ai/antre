@@ -409,12 +409,10 @@ impl SessionService for LiveSessionService {
             // Backfill preview for sessions that have messages but no preview yet.
             if e.preview.is_none()
                 && e.message_count > 0
-                && let Ok(new_preview) = stored_history::stored_preview(&self.store, &e.key).await
+                && let Ok(Some(preview)) = stored_history::stored_preview(&self.store, &e.key).await
             {
-                if let Some(ref preview) = new_preview {
-                    self.metadata.set_preview(&e.key, Some(preview)).await;
-                    e.preview = new_preview;
-                }
+                self.metadata.set_preview(&e.key, Some(&preview)).await;
+                e.preview = Some(preview);
             }
 
             e.agent_id = Some(agent_id);
