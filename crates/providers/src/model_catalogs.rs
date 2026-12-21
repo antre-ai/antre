@@ -315,6 +315,12 @@ const HOSTED_CAPABILITIES: OpenAiProviderCapabilities = OpenAiProviderCapabiliti
     ..OpenAiProviderCapabilities::DEFAULT
 };
 
+/// GLM keeps its earlier reasoning ("preserved thinking"): on by default on the
+/// Coding Plan endpoint, and on every endpoint from GLM-5.4. The client must
+/// send each earlier reply's `reasoning_content` back, unchanged
+/// (<https://docs.z.ai/guides/capabilities/thinking-mode>).
+const ZAI_REPLAYED_REASONING_PREFIXES: &[&str] = &["glm-"];
+
 pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
     OpenAiCompatDef {
         config_name: "mistral",
@@ -406,7 +412,7 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         models: ZAI_MODELS,
         capabilities: OpenAiProviderCapabilities {
             reasoning_effort_policy: ReasoningEffortPolicy::Zai,
-            optional_reasoning_content_model_prefixes: &["glm-5.3", "glm-5.2"],
+            optional_reasoning_content_model_prefixes: ZAI_REPLAYED_REASONING_PREFIXES,
             ..OpenAiProviderCapabilities::DEFAULT
         },
         ..OpenAiCompatDef::DEFAULT
@@ -419,7 +425,7 @@ pub(crate) const OPENAI_COMPAT_PROVIDERS: &[OpenAiCompatDef] = &[
         models: ZAI_CODE_MODELS,
         capabilities: OpenAiProviderCapabilities {
             reasoning_effort_policy: ReasoningEffortPolicy::Zai,
-            optional_reasoning_content_model_prefixes: &["glm-5.3", "glm-5.2"],
+            optional_reasoning_content_model_prefixes: ZAI_REPLAYED_REASONING_PREFIXES,
             ..OpenAiProviderCapabilities::DEFAULT
         },
         ..OpenAiCompatDef::DEFAULT
@@ -1047,6 +1053,23 @@ mod tests {
                 .optional_reasoning_content_model_prefixes,
             deepseek.capabilities.reasoning_content_model_prefixes
         );
+    }
+
+    #[test]
+    fn zai_replays_the_reasoning_of_every_glm_model() {
+        for name in ["zai", "zai-code"] {
+            let zai = OPENAI_COMPAT_PROVIDERS
+                .iter()
+                .find(|d| d.config_name == name)
+                .expect("zai entries must exist");
+            let prefixes = zai.capabilities.optional_reasoning_content_model_prefixes;
+            for model in ["glm-4.6", "glm-4.7", "glm-5.1", "glm-5.3", "glm-5.4"] {
+                assert!(
+                    prefixes.iter().any(|prefix| model.starts_with(prefix)),
+                    "{name} must replay the reasoning of {model}"
+                );
+            }
+        }
     }
 
     #[test]
