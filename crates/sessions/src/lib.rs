@@ -17,6 +17,8 @@ pub mod session_events;
 pub mod state_store;
 mod storage_layout;
 pub mod store;
+pub mod transcript_index;
+pub mod ui_history;
 pub mod unknown_agents;
 pub mod versions;
 
@@ -29,6 +31,8 @@ pub use {
     key::SessionKey,
     message::{ContentBlock, MediaImage, MessageContent, PersistedMessage, UserDocument},
     store::SearchResult,
+    transcript_index::{ReplyUsage, TokenTotals, TranscriptSummary},
+    ui_history::UiHistoryPage,
 };
 
 /// Run database migrations for the sessions crate.

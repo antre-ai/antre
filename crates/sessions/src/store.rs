@@ -271,6 +271,7 @@ impl SessionStore {
             storage_layout::suppress_legacy_fallback(&base_dir, &key)?;
             if path.exists() {
                 fs::remove_file(&path)?;
+                crate::transcript_index::note_rewrite();
             }
             if media_dir.exists() {
                 fs::remove_dir_all(&media_dir)?;
@@ -388,6 +389,7 @@ impl SessionStore {
                 let line = serde_json::to_string(msg)?;
                 writeln!(*guard, "{line}")?;
             }
+            crate::transcript_index::note_rewrite();
             Ok(())
         })
         .await??;
@@ -487,6 +489,7 @@ impl SessionStore {
                 let line = serde_json::to_string(msg)?;
                 writeln!(*guard, "{line}")?;
             }
+            crate::transcript_index::note_rewrite();
             Ok(())
         })
         .await??;
