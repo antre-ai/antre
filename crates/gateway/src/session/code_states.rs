@@ -11,10 +11,10 @@
 use std::path::{Path, PathBuf};
 
 use {
+    antre_sessions::versions::BranchDigest,
     antre_tools::checkpoints::{CheckpointManager, TurnRecord, TurnRestoreOutcome},
     serde::{Deserialize, Serialize},
     serde_json::Value,
-    sha2::{Digest, Sha256},
 };
 
 /// What a rewind or a version switch does to the files the agent changed.
@@ -74,33 +74,6 @@ struct Snapshot {
 pub(crate) struct CodeStates {
     checkpoints: CheckpointManager,
     dir: PathBuf,
-}
-
-/// Run ids in `messages`, in order, without repeats.
-pub(crate) fn run_ids(messages: &[Value]) -> Vec<String> {
-    let mut ids: Vec<String> = Vec::new();
-    for id in messages
-        .iter()
-        .filter_map(|message| message.get("run_id").and_then(Value::as_str))
-        .filter(|id| !id.is_empty())
-    {
-        if !ids.iter().any(|known| known == id) {
-            ids.push(id.to_string());
-        }
-    }
-    ids
-}
-
-fn branch_key(session_key: &str, anchor: usize, branch: &[Value]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(session_key.as_bytes());
-    hasher.update([0]);
-    hasher.update(anchor.to_le_bytes());
-    for message in branch {
-        hasher.update(message.to_string().as_bytes());
-        hasher.update([0]);
-    }
-    hex::encode(hasher.finalize())
 }
 
 fn now_ms() -> i64 {
@@ -165,11 +138,11 @@ impl CodeStates {
         !self.touched_paths(session_key).is_empty()
     }
 
-    /// Snapshot the session's files as the files of `branch`, the messages
-    /// from `anchor` on. Nothing is saved when the agent never changed a file.
-    pub(crate) async fn save(&self, session_key: &str, anchor: usize, branch: &[Value]) {
+    /// Snapshot the session's files as the files of `branch`. Nothing is
+    /// saved when the agent never changed a file.
+    pub(crate) async fn save(&self, session_key: &str, branch: &BranchDigest) {
         let paths = self.touched_paths(session_key);
-        if paths.is_empty() || branch.is_empty() {
+        if paths.is_empty() || branch.len == 0 {
             return;
         }
         let mut checkpoint_ids = Vec::with_capacity(paths.len());
@@ -188,7 +161,7 @@ impl CodeStates {
             created_at: now_ms(),
             checkpoint_ids,
         };
-        let file = self.snapshot_file(session_key, anchor, branch);
+        let file = self.snapshot_file(branch);
         let written = async {
             tokio::fs::create_dir_all(&self.dir).await?;
             let body = serde_json::to_vec(&snapshot).map_err(std::io::Error::other)?;
@@ -200,9 +173,8 @@ impl CodeStates {
         }
     }
 
-    /// Undo the file changes of the runs in `branch`.
-    pub(crate) async fn undo(&self, session_key: &str, branch: &[Value]) -> FilesOutcome {
-        let ids = run_ids(branch);
+    /// Undo the file changes of the runs `ids`.
+    pub(crate) async fn undo(&self, session_key: &str, ids: &[String]) -> FilesOutcome {
         let mut outcome = FilesOutcome::default();
         if ids.is_empty() {
             return outcome;
@@ -216,9 +188,8 @@ impl CodeStates {
         outcome
     }
 
-    fn snapshot_file(&self, session_key: &str, anchor: usize, branch: &[Value]) -> PathBuf {
-        self.dir
-            .join(format!("{}.json", branch_key(session_key, anchor, branch)))
+    fn snapshot_file(&self, branch: &BranchDigest) -> PathBuf {
+        self.dir.join(format!("{}.json", branch.key))
     }
 
     /// Swap the files of the branch `left` for those saved for `entered`.
@@ -227,11 +198,10 @@ impl CodeStates {
     pub(crate) async fn switch_files(
         &self,
         session_key: &str,
-        anchor: usize,
-        left: &[Value],
-        entered: &[Value],
+        left: &BranchDigest,
+        entered: &BranchDigest,
     ) -> FilesOutcome {
-        let saved = tokio::fs::try_exists(self.snapshot_file(session_key, anchor, entered))
+        let saved = tokio::fs::try_exists(self.snapshot_file(entered))
             .await
             .unwrap_or(false);
         if !saved {
@@ -240,11 +210,8 @@ impl CodeStates {
                 ..FilesOutcome::default()
             };
         }
-        let mut outcome = self.undo(session_key, left).await;
-        if !self
-            .bring_back(session_key, anchor, entered, &mut outcome)
-            .await
-        {
+        let mut outcome = self.undo(session_key, &left.run_ids).await;
+        if !self.bring_back(entered, &mut outcome).await {
             outcome.missing_snapshot = true;
         }
         outcome
@@ -253,12 +220,10 @@ impl CodeStates {
     /// Put back the files saved for `branch`. `false` when none were saved.
     pub(crate) async fn bring_back(
         &self,
-        session_key: &str,
-        anchor: usize,
-        branch: &[Value],
+        branch: &BranchDigest,
         outcome: &mut FilesOutcome,
     ) -> bool {
-        let file = self.snapshot_file(session_key, anchor, branch);
+        let file = self.snapshot_file(branch);
         let Ok(body) = tokio::fs::read(&file).await else {
             return false;
         };
@@ -300,7 +265,15 @@ impl CodeStates {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 #[cfg(test)]
 mod tests {
-    use {super::*, serde_json::json};
+    use {super::*, antre_sessions::versions::branch_digest, serde_json::json};
+
+    fn digest(session_key: &str, anchor: usize, messages: &[Value]) -> BranchDigest {
+        branch_digest(session_key, anchor, messages)
+    }
+
+    fn runs(messages: &[Value]) -> Vec<String> {
+        digest("s", 0, messages).run_ids
+    }
 
     struct Fixture {
         states: CodeStates,
@@ -368,12 +341,32 @@ mod tests {
         assert!(FileMode::from_params(&json!({"files": "both"})).is_err());
     }
 
+    /// Snapshots saved before branches were read through the transcript
+    /// index are filed under this hash; they must still be found.
+    #[test]
+    fn the_snapshot_key_is_the_one_earlier_versions_used() {
+        use sha2::{Digest, Sha256};
+        let messages = reply("r1", "a");
+        let mut hasher = Sha256::new();
+        hasher.update(b"s");
+        hasher.update([0]);
+        hasher.update(3usize.to_le_bytes());
+        for message in &messages {
+            hasher.update(message.to_string().as_bytes());
+            hasher.update([0]);
+        }
+        assert_eq!(
+            digest("s", 3, &messages).key,
+            hex::encode(hasher.finalize())
+        );
+    }
+
     #[test]
     fn run_ids_are_ordered_and_unique() {
         let mut messages = reply("r1", "a");
         messages.extend(reply("r2", "b"));
         messages.push(json!({"role": "assistant", "content": "x"}));
-        assert_eq!(run_ids(&messages), vec!["r1", "r2"]);
+        assert_eq!(runs(&messages), vec!["r1", "r2"]);
     }
 
     #[tokio::test]
@@ -383,7 +376,7 @@ mod tests {
         fx.agent_writes("r1", "a.txt", "v1").await;
         fx.agent_writes("r1", "new.txt", "created").await;
 
-        let outcome = fx.states.undo("s", &reply("r1", "edit a")).await;
+        let outcome = fx.states.undo("s", &runs(&reply("r1", "edit a"))).await;
         assert_eq!(outcome.restored, 2);
         assert!(outcome.errors.is_empty());
         assert_eq!(fx.read("a.txt").as_deref(), Some("original"));
@@ -402,8 +395,8 @@ mod tests {
         fx.agent_writes("r1", "a.txt", "v1").await;
 
         // Edit with files restored: save v1's files, then undo them.
-        fx.states.save("s", 0, &first).await;
-        fx.states.undo("s", &first).await;
+        fx.states.save("s", &digest("s", 0, &first)).await;
+        fx.states.undo("s", &runs(&first)).await;
         assert_eq!(fx.read("a.txt").as_deref(), Some("original"));
 
         // The second version writes something else.
@@ -411,14 +404,22 @@ mod tests {
         fx.agent_writes("r2", "a.txt", "v2").await;
 
         // Switch back to the first version.
-        fx.states.save("s", 0, &second).await;
-        let mut outcome = fx.states.undo("s", &second).await;
-        assert!(fx.states.bring_back("s", 0, &first, &mut outcome).await);
+        fx.states.save("s", &digest("s", 0, &second)).await;
+        let mut outcome = fx.states.undo("s", &runs(&second)).await;
+        assert!(
+            fx.states
+                .bring_back(&digest("s", 0, &first), &mut outcome)
+                .await
+        );
         assert_eq!(fx.read("a.txt").as_deref(), Some("v1"));
 
         // And forward again.
-        let mut outcome = fx.states.undo("s", &first).await;
-        assert!(fx.states.bring_back("s", 0, &second, &mut outcome).await);
+        let mut outcome = fx.states.undo("s", &runs(&first)).await;
+        assert!(
+            fx.states
+                .bring_back(&digest("s", 0, &second), &mut outcome)
+                .await
+        );
         assert_eq!(fx.read("a.txt").as_deref(), Some("v2"));
     }
 
@@ -429,13 +430,19 @@ mod tests {
         let old = reply("r0", "from before this feature");
         let current = reply("r1", "make it v1");
         fx.agent_writes("r1", "a.txt", "v1").await;
-        let outcome = fx.states.switch_files("s", 0, &current, &old).await;
+        let outcome = fx
+            .states
+            .switch_files("s", &digest("s", 0, &current), &digest("s", 0, &old))
+            .await;
         assert!(outcome.missing_snapshot);
         assert_eq!(outcome.restored, 0);
         assert_eq!(fx.read("a.txt").as_deref(), Some("v1"));
 
-        fx.states.save("s", 0, &old).await;
-        let outcome = fx.states.switch_files("s", 0, &current, &old).await;
+        fx.states.save("s", &digest("s", 0, &old)).await;
+        let outcome = fx
+            .states
+            .switch_files("s", &digest("s", 0, &current), &digest("s", 0, &old))
+            .await;
         assert!(!outcome.missing_snapshot);
         assert!(outcome.restored > 0);
     }
@@ -456,19 +463,31 @@ mod tests {
     async fn unknown_branches_and_untouched_sessions_have_no_snapshot() {
         let fx = fixture();
         let branch = reply("r1", "hi");
-        fx.states.save("s", 0, &branch).await;
+        fx.states.save("s", &digest("s", 0, &branch)).await;
         let mut outcome = FilesOutcome::default();
-        assert!(!fx.states.bring_back("s", 0, &branch, &mut outcome).await);
-
-        fx.agent_writes("r1", "a.txt", "v1").await;
-        fx.states.save("s", 0, &branch).await;
-        assert!(!fx.states.bring_back("s", 2, &branch, &mut outcome).await);
         assert!(
             !fx.states
-                .bring_back("other", 0, &branch, &mut outcome)
+                .bring_back(&digest("s", 0, &branch), &mut outcome)
                 .await
         );
-        assert!(fx.states.bring_back("s", 0, &branch, &mut outcome).await);
+
+        fx.agent_writes("r1", "a.txt", "v1").await;
+        fx.states.save("s", &digest("s", 0, &branch)).await;
+        assert!(
+            !fx.states
+                .bring_back(&digest("s", 2, &branch), &mut outcome)
+                .await
+        );
+        assert!(
+            !fx.states
+                .bring_back(&digest("other", 0, &branch), &mut outcome)
+                .await
+        );
+        assert!(
+            fx.states
+                .bring_back(&digest("s", 0, &branch), &mut outcome)
+                .await
+        );
     }
 
     #[tokio::test]
@@ -476,11 +495,19 @@ mod tests {
         let fx = fixture();
         fx.agent_writes("r1", "a.txt", "v1").await;
         let branch = reply("r1", "hi");
-        fx.states.save("s", 0, &branch).await;
+        fx.states.save("s", &digest("s", 0, &branch)).await;
         fx.states.forget("other").await;
         let mut outcome = FilesOutcome::default();
-        assert!(fx.states.bring_back("s", 0, &branch, &mut outcome).await);
+        assert!(
+            fx.states
+                .bring_back(&digest("s", 0, &branch), &mut outcome)
+                .await
+        );
         fx.states.forget("s").await;
-        assert!(!fx.states.bring_back("s", 0, &branch, &mut outcome).await);
+        assert!(
+            !fx.states
+                .bring_back(&digest("s", 0, &branch), &mut outcome)
+                .await
+        );
     }
 }

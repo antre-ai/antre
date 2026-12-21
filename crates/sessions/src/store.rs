@@ -7,7 +7,6 @@ use std::{
 
 use {
     crate::{Error, Result, storage_layout},
-    fd_lock::RwLock,
     serde::{Deserialize, Serialize},
 };
 
@@ -115,19 +114,8 @@ impl SessionStore {
         let path = self.path_for(key);
         let line = serde_json::to_string(message)?;
 
-        tokio::task::spawn_blocking(move || -> Result<()> {
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let file = OpenOptions::new().create(true).append(true).open(&path)?;
-            let mut lock = RwLock::new(file);
-            let mut guard = lock
-                .write()
-                .map_err(|e| Error::lock_failed(e.to_string()))?;
-            writeln!(*guard, "{line}")?;
-            Ok(())
-        })
-        .await??;
+        tokio::task::spawn_blocking(move || crate::transcript_file::append_line(&path, &line))
+            .await??;
 
         Ok(())
     }
@@ -388,26 +376,13 @@ impl SessionStore {
     pub async fn replace_history(&self, key: &str, messages: Vec<serde_json::Value>) -> Result<()> {
         self.ensure_migrated(key).await?;
         let path = self.path_for(key);
-
+        let _index = crate::transcript_index::full_read_turn(&path).await;
         tokio::task::spawn_blocking(move || -> Result<()> {
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let file = OpenOptions::new()
-                .create(true)
-                .write(true)
-                .truncate(true)
-                .open(&path)?;
-            let mut lock = RwLock::new(file);
-            let mut guard = lock
-                .write()
-                .map_err(|e| Error::lock_failed(e.to_string()))?;
-            for msg in &messages {
-                let line = serde_json::to_string(msg)?;
-                writeln!(*guard, "{line}")?;
-            }
-            crate::transcript_index::note_rewrite();
-            Ok(())
+            let lines = messages
+                .iter()
+                .map(serde_json::to_string)
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            crate::transcript_file::replace(&path, lines)
         })
         .await??;
 
@@ -480,33 +455,8 @@ impl SessionStore {
         key: &str,
         messages: &[crate::message::PersistedMessage],
     ) -> Result<()> {
-        self.ensure_migrated(key).await?;
-        let path = self.path_for(key);
         let values: Vec<serde_json::Value> = messages.iter().map(|m| m.to_value()).collect();
-
-        tokio::task::spawn_blocking(move || -> Result<()> {
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let file = OpenOptions::new()
-                .create(true)
-                .write(true)
-                .truncate(true)
-                .open(&path)?;
-            let mut lock = RwLock::new(file);
-            let mut guard = lock
-                .write()
-                .map_err(|e| Error::lock_failed(e.to_string()))?;
-            for msg in &values {
-                let line = serde_json::to_string(msg)?;
-                writeln!(*guard, "{line}")?;
-            }
-            crate::transcript_index::note_rewrite();
-            Ok(())
-        })
-        .await??;
-
-        Ok(())
+        self.replace_history(key, values).await
     }
 
     /// Append a typed message to the session file.

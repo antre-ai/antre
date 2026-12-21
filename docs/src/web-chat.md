@@ -332,10 +332,23 @@ RPC: `sessions.versions` `{ key }` returns
 `{ groups: [{ anchor, positions, active, userRankFromEnd }] }`, where
 `anchor` is the history index where the versions diverge.
 `sessions.switch_version` `{ key, anchor, position, files? }` makes a version
-the history. `sessions.truncate` `{ key, keep, files? }` keeps what it removes
-as a version. With `files: "restore"` (default `"keep"`), truncate undoes the
-removed turns' file changes and switch_version swaps the files; both then
-return `files: { restored, paths, errors, missingSnapshot }`.
+the history. `sessions.truncate` `{ key, keep, files?, expect? }` keeps what it
+removes as a version. `expect: { role?, createdAt?, usersAfter? }` describes the
+message at `keep` as the client saw it (`sessions.rewind_points` gives each
+point's `createdAt` and `usersAfter`); when the message there no longer matches,
+the truncation is refused and nothing changes. A regeneration sends
+`usersAfter: 0`, so it can only cut before the last user message. A `keep`
+equal to the message count changes nothing, so a repeated request is harmless.
+With `files: "restore"` (default `"keep"`), truncate undoes the removed turns'
+file changes and switch_version swaps the files; both then return
+`files: { restored, paths, errors, missingSnapshot }`. The web chat runs one
+rewind of a conversation at a time.
+
+A truncation or a switch rewrites the history file as a new file renamed over
+the old one, and holds the session's transcript index meanwhile, so no read of
+the session sees it half rewritten. The branch set aside is copied as JSON text
+through the index and stored before the history file changes; the conversation
+is never parsed whole.
 
 ## Sending while a reply runs
 

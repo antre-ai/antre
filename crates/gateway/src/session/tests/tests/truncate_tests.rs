@@ -64,10 +64,13 @@ async fn truncate_rejects_keep_beyond_history_and_missing_params() {
     assert_eq!(store.read("main").await.unwrap().len(), 4);
 }
 
-#[test]
-fn rewind_points_group_runs_under_their_user_message() {
-    let messages = vec![
-        serde_json::json!({"role": "user", "content": "one", "run_id": "r1"}),
+#[tokio::test]
+async fn rewind_points_group_runs_under_their_user_message() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(SessionStore::new(dir.path().to_path_buf()));
+    let metadata = Arc::new(SqliteSessionMetadata::new(sqlite_pool().await));
+    for message in [
+        serde_json::json!({"role": "user", "content": "one", "run_id": "r1", "created_at": 10}),
         serde_json::json!({"role": "assistant", "content": "", "run_id": "r1"}),
         serde_json::json!({"role": "tool_result", "run_id": "r1"}),
         serde_json::json!({"role": "assistant", "content": "done", "run_id": "r1"}),
@@ -77,17 +80,66 @@ fn rewind_points_group_runs_under_their_user_message() {
             {"type": "image_url", "image_url": {"url": "data:"}}
         ]}),
         serde_json::json!({"role": "assistant", "content": "a cat", "run_id": "r2"}),
-    ];
-    let points = maintenance::rewind_points(&messages);
-    assert_eq!(points.len(), 2);
-    assert_eq!(points[0].index, 0);
-    assert_eq!(points[0].text, "one");
-    assert_eq!(points[0].run_ids, vec!["r1".to_string()]);
-    assert!(!points[0].has_attachments);
-    assert_eq!(points[1].index, 5);
-    assert_eq!(points[1].text, "look");
-    assert!(points[1].has_attachments);
-    assert_eq!(points[1].run_ids, vec!["r2".to_string()]);
+    ] {
+        store.append("main", &message).await.unwrap();
+    }
+    let svc = LiveSessionService::new(Arc::clone(&store), metadata);
+    let result = svc
+        .rewind_points(serde_json::json!({ "key": "main" }))
+        .await
+        .unwrap();
+    assert_eq!(result["messageCount"], 7);
+    assert_eq!(
+        result["points"],
+        serde_json::json!([
+            {
+                "index": 0, "text": "one", "hasAttachments": false, "runIds": ["r1"],
+                "filesChanged": false, "createdAt": 10, "usersAfter": 1
+            },
+            {
+                "index": 5, "text": "look", "hasAttachments": true, "runIds": ["r2"],
+                "filesChanged": false, "usersAfter": 0
+            },
+        ])
+    );
+}
+
+#[tokio::test]
+async fn truncate_refuses_a_message_that_is_not_the_one_chosen() {
+    let (svc, store, _dir) = seeded_service().await;
+    // A regeneration chose message 0 as the last user message (a partial
+    // view of the history), but message 2 follows it.
+    let refused = svc
+        .truncate(serde_json::json!({
+            "key": "main", "keep": 0, "expect": { "role": "user", "usersAfter": 0 }
+        }))
+        .await;
+    assert!(refused.is_err());
+    assert_eq!(store.read("main").await.unwrap().len(), 4);
+
+    let result = svc
+        .truncate(serde_json::json!({
+            "key": "main", "keep": 2, "expect": { "role": "user", "usersAfter": 0 }
+        }))
+        .await
+        .unwrap();
+    assert_eq!(result["messageCount"], 2);
+    // The same request again (a retry) cuts nothing more.
+    let again = svc
+        .truncate(serde_json::json!({
+            "key": "main", "keep": 2, "expect": { "role": "user", "usersAfter": 0 }
+        }))
+        .await
+        .unwrap();
+    assert_eq!(again["removed"], 0);
+    assert_eq!(store.read("main").await.unwrap().len(), 2);
+    assert!(
+        svc.truncate(
+            serde_json::json!({ "key": "main", "keep": 1, "expect": { "usersAfter": "x" } })
+        )
+        .await
+        .is_err()
+    );
 }
 
 #[tokio::test]

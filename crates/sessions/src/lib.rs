@@ -17,6 +17,7 @@ pub mod session_events;
 pub mod state_store;
 mod storage_layout;
 pub mod store;
+mod transcript_file;
 pub mod transcript_index;
 pub mod ui_history;
 pub mod unknown_agents;
@@ -31,7 +32,7 @@ pub use {
     key::SessionKey,
     message::{ContentBlock, MediaImage, MessageContent, PersistedMessage, UserDocument},
     store::SearchResult,
-    transcript_index::{ReplyUsage, TokenTotals, TranscriptSummary},
+    transcript_index::{ReplyUsage, TokenTotals, TranscriptSummary, UserTurnEntry},
     ui_history::UiHistoryPage,
 };
 

@@ -31,6 +31,11 @@ pub(crate) struct RewindPoint {
     pub run_ids: Vec<String>,
     /// One of `run_ids` changed a file the agent checkpointed.
     pub files_changed: bool,
+    /// The message's `created_at`, which `sessions.truncate` checks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<i64>,
+    /// User messages after this one, which `sessions.truncate` checks.
+    pub users_after: usize,
 }
 
 fn user_message_text(message: &Value) -> (String, bool) {
@@ -84,31 +89,57 @@ pub(crate) async fn copy_media_images(
 }
 
 /// Every user message with the run ids seen from it up to the next one.
-pub(crate) fn rewind_points(messages: &[Value]) -> Vec<RewindPoint> {
-    let mut points: Vec<RewindPoint> = Vec::new();
-    for (index, message) in messages.iter().enumerate() {
-        let run_id = message
-            .get("run_id")
-            .and_then(Value::as_str)
-            .filter(|id| !id.is_empty());
-        if message.get("role").and_then(Value::as_str) == Some("user") {
-            let (text, has_attachments) = user_message_text(message);
-            points.push(RewindPoint {
-                index,
+pub(crate) fn rewind_points(turns: Vec<antre_sessions::UserTurnEntry>) -> Vec<RewindPoint> {
+    let count = turns.len();
+    turns
+        .into_iter()
+        .enumerate()
+        .map(|(position, turn)| {
+            let (text, has_attachments) = user_message_text(&turn.message);
+            RewindPoint {
+                index: turn.index,
                 text,
                 has_attachments,
-                run_ids: run_id.map(str::to_string).into_iter().collect(),
+                run_ids: turn.run_ids,
                 files_changed: false,
-            });
-            continue;
+                created_at: turn.message.get("created_at").and_then(Value::as_i64),
+                users_after: count - 1 - position,
+            }
+        })
+        .collect()
+}
+
+/// The `expect` parameter of `sessions.truncate`: what the client saw at the
+/// message it rewinds to.
+fn truncate_check(params: &Value) -> Result<antre_sessions::versions::TruncateCheck, String> {
+    let Some(expect) = params.get("expect").filter(|value| !value.is_null()) else {
+        return Ok(antre_sessions::versions::TruncateCheck::default());
+    };
+    let usize_field = |name: &str| -> Result<Option<usize>, String> {
+        match expect.get(name) {
+            None | Some(Value::Null) => Ok(None),
+            Some(value) => value
+                .as_u64()
+                .and_then(|value| usize::try_from(value).ok())
+                .map(Some)
+                .ok_or_else(|| format!("'expect.{name}' must be a count")),
         }
-        if let (Some(point), Some(run_id)) = (points.last_mut(), run_id)
-            && !point.run_ids.iter().any(|id| id == run_id)
-        {
-            point.run_ids.push(run_id.to_string());
-        }
-    }
-    points
+    };
+    Ok(antre_sessions::versions::TruncateCheck {
+        created_at: match expect.get("createdAt") {
+            None | Some(Value::Null) => None,
+            Some(value) => Some(
+                value
+                    .as_i64()
+                    .ok_or_else(|| "'expect.createdAt' must be a timestamp".to_string())?,
+            ),
+        },
+        role: expect
+            .get("role")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        users_after: usize_field("usersAfter")?,
+    })
 }
 
 impl LiveSessionService {
@@ -206,8 +237,12 @@ impl LiveSessionService {
             .get("key")
             .and_then(|v| v.as_str())
             .ok_or_else(|| "missing 'key' parameter".to_string())?;
-        let messages = self.store.read(key).await.map_err(ServiceError::message)?;
-        let mut points = rewind_points(&messages);
+        let (turns, message_count) = self
+            .store
+            .user_turns(key)
+            .await
+            .map_err(ServiceError::message)?;
+        let mut points = rewind_points(turns);
         if let Some(states) = &self.code_states {
             let changed = states.runs_with_file_changes(key);
             for point in &mut points {
@@ -216,14 +251,15 @@ impl LiveSessionService {
         }
         Ok(serde_json::json!({
             "key": key,
-            "messageCount": messages.len(),
+            "messageCount": message_count,
             "points": points,
         }))
     }
 
     /// Keep the first `keep` messages of a session; the rest is kept as an
-    /// earlier version. The caller must make sure no run is writing to the
-    /// session.
+    /// earlier version. With `expect`, the message at `keep` must still be
+    /// the one the client chose. The caller must make sure no run is writing
+    /// to the session.
     pub(super) async fn truncate_impl(&self, params: Value) -> ServiceResult {
         let key = params
             .get("key")
@@ -232,30 +268,36 @@ impl LiveSessionService {
         let keep = params
             .get("keep")
             .and_then(|v| v.as_u64())
-            .ok_or_else(|| "missing 'keep' parameter".to_string())? as usize;
+            .and_then(|keep| usize::try_from(keep).ok())
+            .ok_or_else(|| "missing 'keep' parameter".to_string())?;
         let files = FileMode::from_params(&params)?;
-        let mut files_outcome = None;
-        if let Some(states) = &self.code_states {
-            let history = self.store.read(key).await.map_err(ServiceError::message)?;
-            let branch = history.get(keep..).unwrap_or_default();
-            // Saved even when the files stay, so switching back to the
-            // version cut off here brings its files back.
-            states.save(key, keep, branch).await;
-            if files == FileMode::Restore {
-                files_outcome = Some(states.undo(key, branch).await);
-            }
-        }
-        let (kept, removed) = self
+        let check = truncate_check(&params)?;
+        let states = self
+            .code_states
+            .as_ref()
+            .filter(|states| states.has_file_changes(key));
+        let outcome = self
             .metadata
             .versions()
-            .truncate(&self.store, key, keep)
+            .truncate(&self.store, key, keep, &check, states.is_some())
             .await
             .map_err(ServiceError::message)?;
-        self.metadata.touch(key, kept as u32).await;
+        self.metadata
+            .touch(key, u32::try_from(outcome.kept).unwrap_or(u32::MAX))
+            .await;
+        let mut files_outcome = None;
+        if let (Some(states), Some(branch)) = (states, outcome.branch.as_ref()) {
+            // Saved even when the files stay, so switching back to the
+            // version cut off here brings its files back.
+            states.save(key, branch).await;
+            if files == FileMode::Restore {
+                files_outcome = Some(states.undo(key, &branch.run_ids).await);
+            }
+        }
         Ok(serde_json::json!({
             "key": key,
-            "messageCount": kept,
-            "removed": removed,
+            "messageCount": outcome.kept,
+            "removed": outcome.removed,
             "files": files_outcome,
         }))
     }
@@ -295,30 +337,29 @@ impl LiveSessionService {
             .and_then(|position| u32::try_from(position).ok())
             .ok_or_else(|| "missing 'position' parameter".to_string())?;
         let files = FileMode::from_params(&params)?;
-        let before = match &self.code_states {
-            Some(_) => self.store.read(key).await.map_err(ServiceError::message)?,
-            None => Vec::new(),
-        };
-        let count = self
+        let states = self
+            .code_states
+            .as_ref()
+            .filter(|states| states.has_file_changes(key));
+        let outcome = self
             .metadata
             .versions()
-            .switch(&self.store, key, anchor, position)
+            .switch(&self.store, key, anchor, position, states.is_some())
             .await
             .map_err(ServiceError::message)?;
         self.metadata
-            .touch(key, u32::try_from(count).unwrap_or(u32::MAX))
+            .touch(key, u32::try_from(outcome.count).unwrap_or(u32::MAX))
             .await;
         let mut files_outcome = None;
-        if let Some(states) = &self.code_states {
-            let left = before.get(anchor..).unwrap_or_default();
-            states.save(key, anchor, left).await;
-            if files == FileMode::Restore {
-                let after = self.store.read(key).await.map_err(ServiceError::message)?;
-                let entered = after.get(anchor..).unwrap_or_default();
-                files_outcome = Some(states.switch_files(key, anchor, left, entered).await);
+        if let (Some(states), Some(left)) = (states, outcome.left.as_ref()) {
+            states.save(key, left).await;
+            if files == FileMode::Restore
+                && let Some(entered) = outcome.entered.as_ref()
+            {
+                files_outcome = Some(states.switch_files(key, left, entered).await);
             }
         }
-        Ok(serde_json::json!({ "key": key, "messageCount": count, "files": files_outcome }))
+        Ok(serde_json::json!({ "key": key, "messageCount": outcome.count, "files": files_outcome }))
     }
 
     pub(super) async fn fork_impl(&self, params: Value) -> ServiceResult {

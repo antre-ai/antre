@@ -156,6 +156,22 @@ pub(crate) struct LineSlot {
     pub len: u64,
 }
 
+/// A user message of a transcript, read through its index.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UserTurnEntry {
+    pub index: usize,
+    pub message: Value,
+    /// Run ids seen from this message up to the next user message.
+    pub run_ids: Vec<String>,
+}
+
+/// A user message and the run ids seen from it up to the next one.
+#[derive(Debug, Clone)]
+pub(crate) struct UserTurn {
+    pub slot: LineSlot,
+    pub run_ids: Vec<String>,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct TranscriptIndex {
     rewrites: u64,
@@ -170,6 +186,7 @@ pub(crate) struct TranscriptIndex {
     chapters: Vec<Value>,
     last_boundary: Option<LineSlot>,
     last_assistant: Option<LineSlot>,
+    users: Vec<UserTurn>,
     tokens: TokenTotals,
     replies: BTreeMap<(Option<String>, String), (u64, TokenTotals)>,
 }
@@ -177,7 +194,7 @@ pub(crate) struct TranscriptIndex {
 impl TranscriptIndex {
     /// Bring the index up to date with `path`, reading only what was appended
     /// since the last call unless the file was rewritten.
-    fn refresh(&mut self, path: &Path) -> Result<()> {
+    pub(crate) fn refresh(&mut self, path: &Path) -> Result<()> {
         let rewrites = rewrites();
         let (len, file_id) = match std::fs::metadata(path) {
             Ok(metadata) => (metadata.len(), file_id(&metadata)),
@@ -230,6 +247,7 @@ impl TranscriptIndex {
                 self.last_assistant = Some(slot);
                 add_reply(&mut self.replies, &entry);
             }
+            self.note_turn(slot, &entry);
             let Some(entry) = ui_entry(entry) else {
                 continue;
             };
@@ -239,6 +257,63 @@ impl TranscriptIndex {
             self.visible.push(slot);
         }
         Ok(())
+    }
+
+    fn note_turn(&mut self, slot: LineSlot, entry: &Value) {
+        let run_id = entry
+            .get("run_id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty());
+        if entry.get("role").and_then(Value::as_str) == Some("user") {
+            self.users.push(UserTurn {
+                slot,
+                run_ids: run_id.map(str::to_string).into_iter().collect(),
+            });
+            return;
+        }
+        if let (Some(turn), Some(run_id)) = (self.users.last_mut(), run_id)
+            && !turn.run_ids.iter().any(|id| id == run_id)
+        {
+            turn.run_ids.push(run_id.to_string());
+        }
+    }
+
+    /// Number of entries, as [`SessionStore::read`] would return them.
+    pub(crate) fn len(&self) -> usize {
+        self.transcript_len
+    }
+
+    /// Byte offset where entry `index` starts; the end of the indexed lines
+    /// for `index == len()`.
+    pub(crate) fn byte_start(&self, index: usize) -> u64 {
+        self.spans
+            .get(index)
+            .map_or(self.indexed_bytes, |(offset, _)| *offset)
+    }
+
+    /// Byte offset and length of entries `range`, by transcript index.
+    pub(crate) fn spans(&self, range: std::ops::Range<usize>) -> &[(u64, u64)] {
+        self.spans.get(range).unwrap_or_default()
+    }
+
+    pub(crate) fn entry(&self, path: &Path, index: usize) -> Result<Value> {
+        let (offset, len) = self.spans.get(index).copied().ok_or_else(changed)?;
+        self.read_entry(path, offset, len)
+    }
+
+    pub(crate) fn users(&self) -> &[UserTurn] {
+        &self.users
+    }
+
+    pub(crate) fn is_user(&self, index: usize) -> bool {
+        self.users
+            .binary_search_by_key(&index, |turn| turn.slot.index)
+            .is_ok()
+    }
+
+    /// User messages after entry `index`.
+    pub(crate) fn users_after(&self, index: usize) -> usize {
+        self.users.len() - self.users.partition_point(|turn| turn.slot.index <= index)
     }
 
     /// Whether the byte before `indexed_bytes` is still a line end, a cheap
@@ -375,7 +450,8 @@ fn cache_slot(path: &Path) -> Slot {
 }
 
 /// Hold `path`'s index while reading the whole transcript, so full reads of
-/// one session run one at a time instead of each holding a parsed copy.
+/// one session run one at a time instead of each holding a parsed copy, or
+/// while rewriting it, so no read through the index sees it half way.
 pub(crate) async fn full_read_turn(path: &Path) -> tokio::sync::OwnedMutexGuard<TranscriptIndex> {
     cache_slot(path).lock_owned().await
 }
@@ -405,6 +481,26 @@ impl SessionStore {
             }
         })
         .await?
+    }
+
+    /// Every user message with its transcript index and the run ids seen
+    /// from it up to the next one, and the transcript's entry count.
+    pub async fn user_turns(&self, key: &str) -> Result<(Vec<UserTurnEntry>, usize)> {
+        self.with_transcript_index(key, |index, path| {
+            let turns = index
+                .users()
+                .iter()
+                .map(|turn| {
+                    Ok(UserTurnEntry {
+                        index: turn.slot.index,
+                        message: index.read_entry(path, turn.slot.offset, turn.slot.len)?,
+                        run_ids: turn.run_ids.clone(),
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            Ok((turns, index.len()))
+        })
+        .await
     }
 
     /// Entry count, token sums and last assistant reply of a transcript,
