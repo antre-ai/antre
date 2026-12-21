@@ -80,6 +80,17 @@ async function expectHeaderInOrder(page) {
 	}).toPass({ timeout: 5000 });
 }
 
+/** Where a text of the header gives way depends on the fonts of the system: narrow on until it does, short of a phone. */
+async function narrowUntilGivenUp(page, part) {
+	const givenUp = async () => ((await page.locator(".chat-toolbar").getAttribute("data-without")) || "").split(" ");
+	for (const width of [800, 768]) {
+		if ((await givenUp()).includes(part)) break;
+		await page.setViewportSize({ width, height: 800 });
+		await expectHeaderInOrder(page);
+	}
+	await expect.poll(givenUp).toContain(part);
+}
+
 async function getChatPaneBounds(page) {
 	return await page.evaluate(() => {
 		var pageContent = document.getElementById("pageContent");
@@ -328,6 +339,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 				icons = now.icons;
 			}
 			expect(icons).toBeGreaterThan(0);
+			await narrowUntilGivenUp(page, "project");
 			const tip = await project.evaluate((chip) => chip.dataset.tip || chip.title);
 			expect(tip).toBe("Projet\u00a0: Header of the conversations");
 			// What it gave up comes back with the room.
