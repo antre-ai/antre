@@ -48,13 +48,19 @@ function buildHistory() {
 	return msgs;
 }
 
-async function routePaginatedHistory(page, history) {
-	const seen = { older: 0 };
+/** With `holdOlder`, the older pages wait for `seen.release()`. */
+async function routePaginatedHistory(page, history, { holdOlder = false } = {}) {
+	let release = null;
+	const released = holdOlder ? new Promise((resolve) => (release = resolve)) : Promise.resolve();
+	const seen = { older: 0, release: () => release?.() };
 	await page.route("**/api/sessions/*/history*", async (route) => {
 		const url = new URL(route.request().url());
 		const cursor = url.searchParams.get("cursor");
 		const limit = Math.min(500, Number(url.searchParams.get("limit")) || 120);
-		if (cursor !== null) seen.older += 1;
+		if (cursor !== null) {
+			seen.older += 1;
+			await released;
+		}
 		let scoped = cursor === null ? history : history.filter((m) => m.historyIndex < Number(cursor));
 		if (scoped.length > limit) scoped = scoped.slice(scoped.length - limit);
 		const first = scoped[0]?.historyIndex ?? 0;
@@ -158,7 +164,8 @@ test.describe("Finished calls loaded with older messages", () => {
 	test("keep the reader's choice when older calls join the group", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const history = buildHistory();
-		await routePaginatedHistory(page, history);
+		// The folded first page may not fill the thread, and the older one would then come before the group is opened.
+		const seen = await routePaginatedHistory(page, history, { holdOlder: true });
 		await openOmittedSession(page, history.length);
 
 		const messages = page.locator("#messages");
@@ -173,6 +180,7 @@ test.describe("Finished calls loaded with older messages", () => {
 		await cutGroup.getByTestId("tool-group-toggle").click();
 		await expect(cutGroup.getByTestId("tool-group-toggle")).toHaveAttribute("aria-expanded", "true");
 
+		seen.release();
 		await scrollToFirstQuestion(messages);
 		await expect(cutGroup).toHaveAttribute("data-tool-count", String(BATCH));
 		await expect(cutGroup.getByTestId("tool-group-toggle")).toHaveAttribute("aria-expanded", "true");
