@@ -146,3 +146,21 @@ async fn limits_only_count_what_follows_the_boundary() {
     };
     assert!(store.read_context_bounded("main", too_tight).await.is_err());
 }
+
+#[tokio::test]
+async fn full_reads_of_one_session_wait_for_each_other() {
+    let (_dir, store) = store_with(&transcript(&[])).await;
+    let path = store.history_path_for("main");
+    let held = full_read_turn(&path).await;
+
+    let store = Arc::new(store);
+    let reader = {
+        let store = Arc::clone(&store);
+        tokio::spawn(async move { store.read("main").await.unwrap().len() })
+    };
+    tokio::task::yield_now().await;
+    assert!(!reader.is_finished(), "the read waits for the turn");
+
+    drop(held);
+    assert_eq!(reader.await.unwrap(), 60);
+}

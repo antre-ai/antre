@@ -1145,8 +1145,27 @@ pub async fn handle_connection(
                 let rpc_request_id = req.id.clone();
                 let rpc_methods = Arc::clone(&methods);
                 let rpc_state = Arc::clone(&state);
+                let read_only = methods.is_read_only(&req.method);
                 tokio::spawn(async move {
-                    let response = rpc_methods.dispatch(ctx).await;
+                    let dispatch = rpc_methods.dispatch(ctx);
+                    // A read for a client that has gone answers no one: stop
+                    // it rather than finish work such as a transcript read.
+                    let response = if read_only {
+                        tokio::select! {
+                            response = dispatch => response,
+                            () = rpc_tx.closed() => {
+                                debug!(
+                                    conn_id = %rpc_conn_id,
+                                    request_id = %rpc_request_id,
+                                    method = %rpc_method,
+                                    "ws: client gone, read request dropped"
+                                );
+                                return;
+                            },
+                        }
+                    } else {
+                        dispatch.await
+                    };
                     if rpc_state.ws_request_logs {
                         info!(
                             conn_id = %rpc_conn_id,

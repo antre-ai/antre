@@ -136,8 +136,10 @@ impl SessionStore {
     pub async fn read(&self, key: &str) -> Result<Vec<serde_json::Value>> {
         self.ensure_migrated(key).await?;
         let path = self.path_for(key);
+        let turn = crate::transcript_index::full_read_turn(&path).await;
 
         tokio::task::spawn_blocking(move || -> Result<Vec<serde_json::Value>> {
+            let _turn = turn;
             if !path.exists() {
                 return Ok(vec![]);
             }

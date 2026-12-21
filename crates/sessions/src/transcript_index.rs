@@ -374,6 +374,12 @@ fn cache_slot(path: &Path) -> Slot {
     slot
 }
 
+/// Hold `path`'s index while reading the whole transcript, so full reads of
+/// one session run one at a time instead of each holding a parsed copy.
+pub(crate) async fn full_read_turn(path: &Path) -> tokio::sync::OwnedMutexGuard<TranscriptIndex> {
+    cache_slot(path).lock_owned().await
+}
+
 impl SessionStore {
     /// Run `read` on the up-to-date index of `key`'s transcript, on a blocking
     /// thread, while no other caller uses that index. A read that finds the

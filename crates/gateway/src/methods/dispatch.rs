@@ -616,6 +616,14 @@ impl MethodRegistry {
         reg
     }
 
+    /// Whether `method` only reads, so its work can be dropped once the
+    /// caller is gone.
+    #[must_use]
+    pub fn is_read_only(&self, method: &str) -> bool {
+        (is_in(method, READ_METHODS) || is_in(method, MCP_FEATURE_READ_METHODS))
+            && !is_in(method, WRITE_METHODS)
+    }
+
     pub fn register(&mut self, method: impl Into<String>, handler: HandlerFn) {
         self.handlers.insert(method.into(), handler);
     }
@@ -702,6 +710,24 @@ mod tests {
 
     fn scopes(s: &[&str]) -> Vec<String> {
         s.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn only_methods_without_writes_are_read_only() {
+        let registry = MethodRegistry {
+            handlers: HashMap::new(),
+        };
+        assert!(registry.is_read_only("chat.context"));
+        assert!(registry.is_read_only("usage.cost"));
+        assert!(!registry.is_read_only("chat.send"));
+        assert!(!registry.is_read_only("sessions.switch"));
+        assert!(!registry.is_read_only("unknown.method"));
+        for method in READ_METHODS {
+            assert_eq!(
+                registry.is_read_only(method),
+                !WRITE_METHODS.contains(method)
+            );
+        }
     }
 
     fn assert_error_code(result: Option<ErrorShape>, expected_code: &str) {
