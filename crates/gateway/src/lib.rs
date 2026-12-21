@@ -57,6 +57,7 @@ pub mod imported_agents;
 pub(crate) mod learning;
 #[cfg(feature = "local-llm")]
 pub mod local_llm_setup;
+pub mod log_file;
 pub mod logs;
 pub(crate) mod loops;
 pub mod mcp_agent_tools;

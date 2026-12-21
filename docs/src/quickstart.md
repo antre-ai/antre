@@ -152,6 +152,7 @@ Add knowledge by placing Markdown files in `~/.antre/memory/`.
 | `~/.config/antre/antre.toml` | Configuration |
 | `~/.antre/antre.db` | Database, with the provider accounts added in Antre |
 | `~/.antre/` | Data (sessions, memory, logs) |
+| `~/.antre/logs.jsonl` | Gateway logs. At 32 MiB the file moves to `logs.jsonl.1`, and the three latest such files are kept |
 
 ## Getting Help
 

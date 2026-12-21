@@ -6,14 +6,14 @@
 //! clients.
 //!
 //! When persistence is enabled via [`LogBuffer::enable_persistence`], entries
-//! are appended to a JSONL file. Historical entries are read lazily from the
-//! file only when the UI requests them — nothing is loaded into memory at
-//! startup.
+//! are appended to a size-capped, rotated JSONL file ([`crate::log_file`]).
+//! Historical entries are read lazily from the files only when the UI requests
+//! them — nothing is loaded into memory at startup.
 
 use std::{
     collections::VecDeque,
-    fs::{File, OpenOptions},
-    io::{BufRead, BufReader, Write},
+    fs::File,
+    io::{BufRead, BufReader},
     path::PathBuf,
     sync::{
         Arc, Mutex, RwLock,
@@ -30,7 +30,10 @@ use {
     tracing_subscriber::{Layer, filter::LevelFilter, layer::Context},
 };
 
-use crate::services::{LogsService, ServiceResult};
+use crate::{
+    log_file::{self, KEPT_ROTATIONS, MAX_FILE_BYTES, RotatingLogFile},
+    services::{LogsService, ServiceResult},
+};
 
 // ── LogEntry ────────────────────────────────────────────────────────────────
 
@@ -82,8 +85,8 @@ pub struct LogBuffer {
     buf: Arc<RwLock<VecDeque<LogEntry>>>,
     capacity: usize,
     tx: broadcast::Sender<LogEntry>,
-    /// Append-only file writer (set after `enable_persistence`).
-    writer: Arc<Mutex<Option<File>>>,
+    /// Rotating file writer (set after `enable_persistence`).
+    writer: Arc<Mutex<Option<RotatingLogFile>>>,
     /// Path to the JSONL file for on-demand reads.
     file_path: Arc<RwLock<Option<PathBuf>>>,
     /// Path to a small file persisting visit state.
@@ -94,6 +97,8 @@ pub struct LogBuffer {
     /// Snapshot of totals at last ack (visit).
     acked_warns: Arc<AtomicU64>,
     acked_errors: Arc<AtomicU64>,
+    /// Rotated files kept next to the active one.
+    kept_rotations: Arc<AtomicU64>,
     /// Log-level capabilities derived from the active tracing filter.
     enabled_levels: Arc<RwLock<EnabledLogLevels>>,
 }
@@ -112,27 +117,46 @@ impl LogBuffer {
             total_errors: Arc::new(AtomicU64::new(0)),
             acked_warns: Arc::new(AtomicU64::new(0)),
             acked_errors: Arc::new(AtomicU64::new(0)),
+            kept_rotations: Arc::new(AtomicU64::new(0)),
             enabled_levels: Arc::new(RwLock::new(EnabledLogLevels::default())),
         }
     }
 
-    /// Enable file-backed persistence. New entries will be appended to `path`.
+    /// Enable file-backed persistence. New entries will be appended to `path`,
+    /// which rotates once it reaches [`MAX_FILE_BYTES`].
     /// Historical entries are **not** loaded into memory — they are read
     /// on-demand when [`Self::list_from_file`] is called.
     ///
-    /// Scans the JSONL file once to seed warn/error counters, and loads acked
+    /// Scans the kept files once to seed warn/error counters, and loads acked
     /// counters from a sibling `.visited` file.
     pub fn enable_persistence(&self, path: PathBuf) {
-        // Store path for on-demand reads.
+        self.enable_persistence_with_limits(path, MAX_FILE_BYTES, KEPT_ROTATIONS);
+    }
+
+    fn enable_persistence_with_limits(&self, path: PathBuf, max_bytes: u64, kept: usize) {
         if let Ok(mut fp) = self.file_path.write() {
             *fp = Some(path.clone());
         }
 
-        // Seed running totals by scanning existing log file.
-        if let Ok(file) = File::open(&path) {
-            let reader = BufReader::new(file);
-            let (mut w, mut e) = (0u64, 0u64);
-            for line in reader.lines() {
+        // Opening first cuts an oversized file down before the scan below reads it.
+        match RotatingLogFile::open(path.clone(), max_bytes, kept) {
+            Ok(file) => {
+                if let Ok(mut writer) = self.writer.lock() {
+                    *writer = Some(file);
+                }
+            },
+            Err(error) => {
+                tracing::warn!(path = %path.display(), %error, "cannot open the log file")
+            },
+        }
+
+        // Seed running totals by scanning the kept files.
+        let (mut w, mut e) = (0u64, 0u64);
+        for file_path in log_file::existing_files(&path, kept) {
+            let Ok(file) = File::open(&file_path) else {
+                continue;
+            };
+            for line in BufReader::new(file).lines() {
                 let Ok(line) = line else {
                     continue;
                 };
@@ -143,27 +167,22 @@ impl LogBuffer {
                     e += 1;
                 }
             }
-            self.total_warns.store(w, Ordering::Relaxed);
-            self.total_errors.store(e, Ordering::Relaxed);
         }
-
-        // Open the file for appending.
-        if let Ok(file) = OpenOptions::new().create(true).append(true).open(&path)
-            && let Ok(mut w) = self.writer.lock()
-        {
-            *w = Some(file);
-        }
+        self.total_warns.store(w, Ordering::Relaxed);
+        self.total_errors.store(e, Ordering::Relaxed);
+        self.kept_rotations.store(kept as u64, Ordering::Relaxed);
 
         // Load acked counters from sibling file.
-        // Format: "acked_warns acked_errors"
+        // Format: "acked_warns acked_errors". Rotation can leave fewer entries
+        // than were acked: clamp, or new warnings would stay hidden.
         let vpath = path.with_extension("visited");
         if let Ok(contents) = std::fs::read_to_string(&vpath) {
             let parts: Vec<&str> = contents.split_whitespace().collect();
             if parts.len() == 2
                 && let (Ok(aw), Ok(ae)) = (parts[0].parse::<u64>(), parts[1].parse::<u64>())
             {
-                self.acked_warns.store(aw, Ordering::Relaxed);
-                self.acked_errors.store(ae, Ordering::Relaxed);
+                self.acked_warns.store(aw.min(w), Ordering::Relaxed);
+                self.acked_errors.store(ae.min(e), Ordering::Relaxed);
             }
         }
         if let Ok(mut vp) = self.visited_path.write() {
@@ -191,7 +210,7 @@ impl LogBuffer {
             && let Some(ref mut file) = *w
             && let Ok(json) = serde_json::to_string(&entry)
         {
-            let _ = writeln!(file, "{json}");
+            let _ = file.write_line(&json);
         }
 
         if let Ok(mut buf) = self.buf.write() {
@@ -223,8 +242,8 @@ impl LogBuffer {
             .collect()
     }
 
-    /// Read the last `limit` matching entries from the persisted JSONL file.
-    /// This scans the entire file but does not keep entries in memory beyond
+    /// Read the last `limit` matching entries from the persisted JSONL files.
+    /// This scans every kept file but does not keep entries in memory beyond
     /// the returned vector.
     pub fn list_from_file(&self, filter: &LogFilter, limit: usize) -> Vec<LogEntry> {
         let path = match self.file_path.read() {
@@ -235,31 +254,31 @@ impl LogBuffer {
             Err(_) => return vec![],
         };
 
-        let file = match File::open(&path) {
-            Ok(f) => f,
-            Err(_) => return vec![],
-        };
-
-        // Collect the last `limit` matching entries using a ring.
-        let reader = BufReader::new(file);
+        // Collect the last `limit` matching entries using a ring, oldest file first.
+        let kept = self.kept_rotations.load(Ordering::Relaxed) as usize;
         let mut ring = VecDeque::with_capacity(limit);
-        for line in reader.lines() {
-            let Ok(line) = line else {
+        for file_path in log_file::existing_files(&path, kept) {
+            let Ok(file) = File::open(&file_path) else {
                 continue;
             };
-            if line.is_empty() {
-                continue;
+            for line in BufReader::new(file).lines() {
+                let Ok(line) = line else {
+                    continue;
+                };
+                if line.is_empty() {
+                    continue;
+                }
+                let Ok(entry) = serde_json::from_str::<LogEntry>(&line) else {
+                    continue;
+                };
+                if !filter.matches(&entry) {
+                    continue;
+                }
+                if ring.len() >= limit {
+                    ring.pop_front();
+                }
+                ring.push_back(entry);
             }
-            let Ok(entry) = serde_json::from_str::<LogEntry>(&line) else {
-                continue;
-            };
-            if !filter.matches(&entry) {
-                continue;
-            }
-            if ring.len() >= limit {
-                ring.pop_front();
-            }
-            ring.push_back(entry);
         }
         ring.into()
     }
@@ -747,6 +766,42 @@ mod tests {
             assert_eq!(file[0].message, "old1");
             assert_eq!(file[2].message, "new1");
         }
+    }
+
+    #[test]
+    fn list_from_file_reads_across_rotations() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("logs.jsonl");
+
+        let buf = LogBuffer::default();
+        buf.enable_persistence_with_limits(path.clone(), 200, 2);
+        for i in 0..6 {
+            buf.push(make_entry("INFO", "test", &format!("msg{i}")));
+        }
+        assert!(log_file::rotated_path(&path, 1).exists());
+
+        let all = LogFilter {
+            level: None,
+            target: None,
+            search: None,
+        };
+        let entries = buf.list_from_file(&all, 3);
+        let messages: Vec<_> = entries.iter().map(|entry| entry.message.as_str()).collect();
+        assert_eq!(messages, ["msg3", "msg4", "msg5"]);
+    }
+
+    #[test]
+    fn rotation_clamps_acked_counters_to_what_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("logs.jsonl");
+        std::fs::write(path.with_extension("visited"), "50 40").unwrap();
+
+        let buf = LogBuffer::default();
+        buf.enable_persistence(path);
+        assert_eq!(buf.count_unseen(), (0, 0));
+
+        buf.push(make_entry("WARN", "test", "fresh"));
+        assert_eq!(buf.count_unseen(), (1, 0));
     }
 
     #[test]
