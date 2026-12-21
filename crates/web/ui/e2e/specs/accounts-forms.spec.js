@@ -139,7 +139,13 @@ test.describe("the account next to a model in forms", () => {
 	test("the compaction settings save the account's name", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		const rpc = await open(page, "/settings/memory", {
-			"memory.compaction.get": { model: KIMI, account: "work", instructions: null, maxContextTokens: 0 },
+			"memory.compaction.get": {
+				model: KIMI,
+				account: "work",
+				instructions: null,
+				maxContextTokens: 0,
+				idleMinutes: 0,
+			},
 			"memory.compaction.update": OK,
 		});
 		await offerModels(page, MODELS);
