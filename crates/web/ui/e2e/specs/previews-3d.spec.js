@@ -136,6 +136,8 @@ test.describe("3D model previews", () => {
 				return around.length === 1 && around[0] !== middle;
 			};
 			await expect.poll(isWhole).toBe(true);
+			// Left on the row of the file, the pointer would land on its actions button, whose tip shades the model.
+			await canvas.hover();
 			// A narrower pane takes the model back with it, until it is moved by hand.
 			await page.setViewportSize({ width: width === 390 ? 320 : 1024, height });
 			await expect.poll(isWhole).toBe(true);
