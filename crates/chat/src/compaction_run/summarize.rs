@@ -37,11 +37,23 @@ const SECTIONS: &str = "\
 ## Request and Intent
 What the user wants overall, and why when it is known. Say so when the work was asked by something else.
 
+## User Messages
+Every message the user wrote or dictated, in order. Quote the short ones; condense the long ones without losing a request, an idea or a condition.
+
+## User Ideas and Hypotheses
+Every approach, idea, hypothesis or correction of reasoning the user put forward, tried or not yet tried, each quoted word for word with the conditions and nuances it came with (\"impossible without X\" is not \"possible through Y\"). Say what became of each: adopted, tried with what result, set aside and why, or still open.
+
 ## Constraints
 Every rule, limit and preference the user gave that still applies, each quoted word for word. Then, each with its source, the ones that come from a skill or another session.
 
 ## Decisions
-What was decided, with the reason, and what was ruled out.
+What was decided, by whom, with the reason, and what was ruled out. Quote the user when the decision is theirs.
+
+## Current State
+Where the work stands as a whole: the latest step, milestone, version or identifier reached, by its exact name; what is done, what is blocked and on what, and what is superseded and by what. Name the report, file or artifact that records each point, so it can be checked.
+
+## Pending Tasks
+What was asked for and is not finished.
 
 ## Files
 Each file read, changed or created that still matters: its path, and what changed or was learned.
@@ -52,17 +64,19 @@ Each problem met, what caused it, how it was solved, and any correction the user
 ## Checks and Outside Changes
 Each test, build or other check that was run: the command and its result, failures included. Name the ones that were planned and not run. Then everything the agent changed, deleted or stopped that it had not created itself: files, branches, processes, settings, remote services.
 
-## User Messages
-Every message the user wrote or dictated, in order. Quote the short ones; condense the long ones without losing a request.
-
-## Pending Tasks
-What was asked for and is not finished.
-
 ## Current Work
 What was being done at the very end, with the exact names, commands and values needed to pick it up.
 
 ## Next Step
-The one thing to do next, only if it follows from the user's last request.";
+The next action as it was decided, and by whom, quoting the user when they decided it. Only an action that follows from the user's last request; \"(none)\" when nothing was decided.";
+
+/// What may go first when the notes must be cut, oldest first.
+const CUT_ORDER: &str = "\
+Use the room the conversation needs, up to the limit: a fuller note is better than a short one \
+that loses a thread. Spend it first on what came from the user (their messages, ideas, \
+constraints and decisions) and on Current State and Next Step, then on files, errors and checks. \
+If you must cut, cut tool output and the detail of finished work, oldest first; never drop what \
+the user said or decided.";
 
 /// Room for the system prompt and the template, in tokens.
 const PROMPT_TOKENS: u32 = 2_000;
@@ -184,9 +198,11 @@ fn prompt(
         let notes = notes.replace("</", "<\\/");
         format!(
             "<previous_notes>\n{notes}\n</previous_notes>\n\nThe previous notes cover what came \
-             before the transcript. Update them: keep what still holds, word for word where it \
-             quotes the user, add what is new, move finished tasks out of Pending Tasks and drop \
-             what no longer matters.\n\n"
+             before the transcript. Update them: keep everything that came from the user, word for \
+             word where it quotes them, whatever its age. When something the user said, proposed or \
+             decided no longer applies, keep it marked superseded and say what replaced it, rather \
+             than drop it. Add what is new, bring Current State and Next Step up to date, and move \
+             finished tasks out of Pending Tasks. Only the detail of finished work may go.\n\n"
         )
     });
     let limit = budget.max_chars * 3 / 4;
@@ -194,8 +210,8 @@ fn prompt(
         "<transcript>\n{transcript}\n</transcript>\n\n{previous}Write the notes with exactly these \
          headings, kept in English, and \"(none)\" under a heading with nothing to report. Write \
          the rest in the language the user writes in.\n\n{SECTIONS}\n\nGive exact paths, commands, \
-         identifiers and error messages. Replace any password, key or token with [secret]. Stay \
-         under {limit} characters; if you must cut, cut old finished work first.{}",
+         identifiers and error messages. Replace any password, key or token with [secret]. The \
+         limit is {limit} characters. {CUT_ORDER}{}",
         instructions_directive(instructions)
     )
 }
@@ -425,19 +441,46 @@ mod tests {
         assert_eq!(text.matches("</previous_notes>").count(), 1);
         assert!(rest.contains("Update them"));
         assert!(rest.contains("Keep test names"));
-        for heading in [
+        let headings = [
             "Request and Intent",
+            "User Messages",
+            "User Ideas and Hypotheses",
             "Constraints",
             "Decisions",
+            "Current State",
+            "Pending Tasks",
             "Files",
             "Errors and Fixes",
-            "User Messages",
-            "Pending Tasks",
+            "Checks and Outside Changes",
             "Current Work",
             "Next Step",
-        ] {
-            assert!(rest.contains(&format!("## {heading}\n")), "{heading}");
-        }
+        ];
+        let positions: Vec<usize> = headings
+            .iter()
+            .map(|heading| {
+                rest.find(&format!("## {heading}\n"))
+                    .unwrap_or_else(|| panic!("{heading}"))
+            })
+            .collect();
+        assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn updated_notes_keep_what_the_user_said_and_mark_it_superseded() {
+        let text = prompt("{}", Some("old notes"), None, SummaryBudget::default());
+        let (_, rest) = text.split_once("</previous_notes>").unwrap();
+        assert!(rest.contains("keep everything that came from the user"));
+        assert!(rest.contains("whatever its age"));
+        assert!(rest.contains("marked superseded"));
+        assert!(!rest.contains("drop what no longer matters"));
+    }
+
+    #[test]
+    fn the_size_rule_asks_to_use_the_room_and_protects_the_user() {
+        let text = prompt("{}", None, None, SummaryBudget::default());
+        assert!(text.contains("Use the room the conversation needs"));
+        assert!(text.contains("never drop what the user said or decided"));
+        assert!(!text.contains("Stay under"));
     }
 
     #[test]

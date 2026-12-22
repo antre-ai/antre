@@ -49,11 +49,17 @@ fn note(has_recent: bool, readable: Option<&str>) -> String {
                 .to_string(),
         );
     }
+    lines.push(
+        "The summary may have left out something that mattered. Before you say where the work \
+         stands, call something blocked or done, or change direction, check it against the \
+         reports, files and artifacts the summary names, and against the recent messages."
+            .to_string(),
+    );
     if let Some(key) = readable {
         let key = Value::from(key);
         lines.push(format!(
             "The whole conversation is still stored. When you need an exact detail that is not \
-             here, read it with the `{TRANSCRIPT_TOOL}` tool (key {key}; `offset` skips the newest \
+             here, or the summary seems to have lost a thread, read it with the `{TRANSCRIPT_TOOL}` tool (key {key}; `offset` skips the newest \
              messages) rather than guess, a few messages at a time."
         ));
     }
@@ -123,7 +129,20 @@ mod tests {
         assert!(text.contains("did not see them"));
         assert!(text.contains(r#"key "session:\"a\"""#), "{text}");
         assert!(text.contains("no recap"));
+        assert!(text.contains("lost a thread"));
         assert_eq!(messages[0]["content"], "first");
+    }
+
+    #[test]
+    fn it_asks_to_check_the_sources_before_saying_where_the_work_stands() {
+        for (recent, readable) in [(true, Some("main")), (false, None)] {
+            let mut messages = kept(recent);
+            add_note(&mut messages, readable);
+            let text = text(&messages);
+            assert!(text.contains("may have left out"), "{text}");
+            assert!(text.contains("call something blocked or done"), "{text}");
+            assert!(text.contains("reports, files and artifacts"), "{text}");
+        }
     }
 
     #[test]
