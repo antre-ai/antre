@@ -102,6 +102,55 @@ test.describe("A reply that failed", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("tries an account held back by its limit again, before the reset", async ({ page }) => {
+		const { errors, rpc } = await openChat(page, [QUESTION], {
+			"sessions.rewind_points": {
+				points: [{ index: 0, text: QUESTION.content, hasAttachments: false, runIds: ["r1"], filesChanged: false }],
+			},
+			"sessions.truncate": {},
+			"providers.accounts.clear_limits": { ok: true, account: "acc_work" },
+			"chat.send": { runId: "r2" },
+		});
+		fail(rpc, {
+			type: "quota_exhausted",
+			title: "Quota used up",
+			detail: 'zai-code account "Work" is limited: weekly limit',
+			provider: "zai-code",
+			account: { id: "acc_work", slug: "work", label: "Work" },
+			resetsAt: Date.now() + 2 * 86_400_000,
+		});
+		await page.getByTestId("thread-error").getByRole("button", { name: "Retry", exact: true }).click();
+		await expect.poll(() => rpc.params("chat.send").map(({ text }) => text)).toEqual([QUESTION.content]);
+		const order = rpc.calls
+			.map(({ method }) => method)
+			.filter((method) => method === "providers.accounts.clear_limits" || method === "chat.send");
+		expect(order).toEqual(["providers.accounts.clear_limits", "chat.send"]);
+		expect(rpc.params("providers.accounts.clear_limits")).toEqual([{ provider: "zai-code", id: "acc_work" }]);
+		expect(errors).toEqual([]);
+	});
+
+	test("waiting for a quota can be cut short", async ({ page }) => {
+		const { errors, rpc } = await openChat(page, [QUESTION], {
+			"chat.retry_quota_wait": { retrying: true },
+		});
+		const at = Date.now() + 3_600_000;
+		rpc.emit("chat", {
+			sessionKey: "main",
+			state: "quota_wait",
+			provider: "zai-code",
+			resetsAt: at,
+			nextAttemptAt: at,
+			reasons: [],
+		});
+		const status = page.getByTestId("quota-wait-status");
+		await status.getByRole("button", { name: "Try now", exact: true }).click();
+		await expect.poll(() => rpc.params("chat.retry_quota_wait")).toEqual([{ sessionKey: "main" }]);
+		// The server sends the run again: the wait ends with the reply it starts.
+		rpc.emit("chat", { sessionKey: "main", state: "thinking", runId: "r2" });
+		await expect(status).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
 	test("leads to the account when its key was refused", async ({ page }) => {
 		const { errors, rpc } = await openChat(page, [QUESTION]);
 		fail(rpc, { type: "auth_error", title: "Invalid key", detail: "The key was refused", provider: "openai" });

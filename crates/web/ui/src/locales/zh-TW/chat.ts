@@ -899,6 +899,8 @@ export default {
 		cancel: "停止等待",
 		cancelFailed: "無法停止等待",
 		cancelFailedIn: "無法停止「{{session}}」中的等待",
+		retry: "立即重試",
+		retryFailed: "無法立即重試",
 	},
 	welcome: {
 		greeting: "你好，{{name}}！",

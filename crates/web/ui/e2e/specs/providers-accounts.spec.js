@@ -94,6 +94,11 @@ async function openAccounts(page, options = {}) {
 			];
 			return ok;
 		},
+		"providers.accounts.clear_limits": ({ id }) => {
+			if (options.clearError) return { __error: options.clearError };
+			accounts = accounts.map((entry) => (entry.id === id ? { ...entry, status: "ready", limits: [] } : entry));
+			return { ok: true, account: id };
+		},
 		"providers.accounts.remove": ({ id }) => {
 			accounts = accounts.filter((entry) => entry.id !== id);
 			return ok;
@@ -204,7 +209,9 @@ test.describe("Provider accounts", () => {
 		await expect(file.getByTestId("provider-account-limit").nth(0)).toContainText("Weekly quota used up until");
 		await expect(file.getByTestId("provider-account-limit").nth(1)).toContainText("Too many requests, next try at");
 		await expect(file.getByText("This plan has no request left", { exact: true })).toBeVisible();
-		await expect(file.getByRole("button")).toHaveCount(0);
+		// Set in the file, so not editable here; its limit can still be tried again.
+		await expect(file.getByRole("button")).toHaveCount(1);
+		await expect(file.getByRole("button", { name: "Try Main again now", exact: true })).toBeVisible();
 
 		await expect(rows.nth(1).getByText("Stored without encryption.", { exact: true })).toBeVisible();
 		await expect(rows.nth(2).getByTestId("provider-account-detail")).toHaveText(
@@ -220,6 +227,27 @@ test.describe("Provider accounts", () => {
 			variable.getByText("Used automatically only when no other account can be.", { exact: true }),
 		).toBeVisible();
 		await expect(variable.getByRole("button")).toHaveCount(0);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("a limited account can be tried again before its reset", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		const options = { clearError: { code: "INTERNAL", message: "the database is busy" } };
+		const rpc = await openAccounts(page, options);
+		const row = (await expand(page)).getByTestId("provider-account").nth(0);
+		const retry = row.getByRole("button", { name: "Try Main again now", exact: true });
+
+		await retry.click();
+		await expect(row.getByText("the database is busy", { exact: false })).toBeVisible();
+		await expect(row.getByTestId("provider-account-limit")).toHaveCount(2);
+
+		options.clearError = undefined;
+		await retry.click();
+		await expect(row).toHaveAttribute("data-status", "ready");
+		await expect(row.getByTestId("provider-account-limit")).toHaveCount(0);
+		await expect(row.getByRole("button")).toHaveCount(0);
+		const asked = { provider: "kimi-code", id: "acc_main" };
+		expect(rpc.params("providers.accounts.clear_limits")).toEqual([asked, asked]);
 		expect(pageErrors).toEqual([]);
 	});
 

@@ -116,6 +116,12 @@ export async function setAutomatic(provider: string, automatic: AutomaticMode): 
 	return afterChange(provider, AUTOMATIC_ROW, res);
 }
 
+/** Forget the limits of an account so that the next call tries it. */
+export async function retryLimitedAccount(provider: string, id: string): Promise<boolean> {
+	const res = await sendRpc("providers.accounts.clear_limits", { provider, id });
+	return afterChange(provider, id, res);
+}
+
 export async function removeAccount(provider: string, id: string): Promise<boolean> {
 	const res = await sendRpc("providers.accounts.remove", { provider, id });
 	return afterChange(provider, id, res);

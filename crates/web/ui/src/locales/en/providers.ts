@@ -139,6 +139,7 @@ export default {
 		loginTimedOut: "No login after 3 minutes. Try again.",
 		loginDismiss: "Close",
 		relogin: "Log in to {{name}} again",
+		retryLimit: "Try {{name}} again now",
 		notLoggedIn: "Not logged in",
 		loadFailed: "Could not load the accounts.",
 		saveFailed: "Could not save the account.",

@@ -136,6 +136,7 @@ export default {
 		loginTimedOut: "3 分鐘內未完成登入。請重試。",
 		loginDismiss: "關閉",
 		relogin: "重新登入 {{name}}",
+		retryLimit: "立即重試 {{name}}",
 		notLoggedIn: "未登入",
 		loadFailed: "無法載入帳號。",
 		saveFailed: "無法儲存帳號。",

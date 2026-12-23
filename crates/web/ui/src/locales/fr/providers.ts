@@ -143,6 +143,7 @@ export default {
 		loginTimedOut: "Aucune connexion après 3 minutes. Réessayez.",
 		loginDismiss: "Fermer",
 		relogin: "Se reconnecter à {{name}}",
+		retryLimit: "Réessayer {{name}} maintenant",
 		notLoggedIn: "Non connecté",
 		loadFailed: "Impossible de charger les comptes.",
 		saveFailed: "Impossible d’enregistrer le compte.",

@@ -5,6 +5,7 @@ import { Button } from "../../../components/ui/Button";
 import { RetryNotice } from "../../../components/ui/Failures";
 import { Notice } from "../../../components/ui/Notice";
 import { formatDuration } from "../../../format";
+import { sendRpc } from "../../../helpers";
 import { useTranslation } from "../../../i18n";
 import { withReason } from "../../../refusal";
 import { navigate } from "../../../router";
@@ -13,6 +14,7 @@ import { olderHistoryFailures, retryOlderHistory } from "../../../sessions/sessi
 import * as S from "../../../state";
 import { providerWithAccount } from "../../../stores/account-store";
 import { sessionStore } from "../../../stores/session-store";
+import type { AccountRef } from "../../../types/account";
 import { showToast } from "../../../ui";
 import { providerToOpen } from "../../providers/state";
 import { sendChat } from "../chat-send";
@@ -62,8 +64,16 @@ function ContinueButton() {
 	);
 }
 
+interface RetryButtonProps {
+	itemId: string;
+	sessionKey: string;
+	provider?: string;
+	/** The account that refused: its limit is forgotten first, for every conversation. */
+	account?: AccountRef | null;
+}
+
 /** Sends the last message again, unless another one came after the failure. */
-function RetryButton({ itemId, sessionKey }: { itemId: string; sessionKey: string }) {
+function RetryButton({ itemId, sessionKey, provider, account }: RetryButtonProps) {
 	const { t } = useTranslation("common");
 	const [busy, setBusy] = useState(false);
 	const items = transcriptItems.value;
@@ -72,6 +82,8 @@ function RetryButton({ itemId, sessionKey }: { itemId: string; sessionKey: strin
 	const retry = async () => {
 		setBusy(true);
 		try {
+			// The message sent again tries the account anyway: a refusal here changes nothing.
+			if (provider && account) await sendRpc("providers.accounts.clear_limits", { provider, id: account.id });
 			await regenerateLastTurn(sessionKey);
 		} catch (cause) {
 			setBusy(false);
@@ -116,7 +128,7 @@ export function ThreadError({ item }: { item: ErrorItem }) {
 				) : canRetry ? (
 					<>
 						{type === "auth_error" ? <AccountButton provider={provider} /> : null}
-						<RetryButton itemId={item.id} sessionKey={sessionKey} />
+						<RetryButton itemId={item.id} sessionKey={sessionKey} provider={provider} account={account} />
 					</>
 				) : undefined
 			}

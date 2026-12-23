@@ -31,6 +31,8 @@ export default {
 		cancel: "Stop waiting",
 		cancelFailed: "Could not stop waiting",
 		cancelFailedIn: "Could not stop waiting in “{{session}}”",
+		retry: "Try now",
+		retryFailed: "Could not try again now",
 	},
 	welcome: {
 		greeting: "Hello, {{name}}!",

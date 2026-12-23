@@ -32,6 +32,8 @@ export default {
 		cancel: "Ne plus attendre",
 		cancelFailed: "Impossible d’arrêter l’attente",
 		cancelFailedIn: "Impossible d’arrêter l’attente dans « {{session}} »",
+		retry: "Réessayer maintenant",
+		retryFailed: "Impossible de réessayer maintenant",
 	},
 	welcome: {
 		greeting: "Bonjour, {{name}} !",

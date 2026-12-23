@@ -26,9 +26,11 @@ export function QuotaWaitStatus(): VNode | null {
 	const wait = session?.quotaWait.value ?? null;
 	const [now, setNow] = useState(Date.now());
 	const [cancelling, setCancelling] = useState(false);
+	const [retrying, setRetrying] = useState(false);
 
 	useEffect(() => {
 		setCancelling(false);
+		setRetrying(false);
 		setNow(Date.now());
 		if (!wait) return;
 		const timer = window.setInterval(() => setNow(Date.now()), TICK_MS);
@@ -54,6 +56,17 @@ export function QuotaWaitStatus(): VNode | null {
 		}
 	}
 
+	async function retry(): Promise<void> {
+		setRetrying(true);
+		const res = await sendRpc<{ retrying?: boolean }>("chat.retry_quota_wait", { sessionKey: parked.key });
+		if (res.ok) {
+			if (!res.payload?.retrying) setSessionQuotaWait(parked.key, null);
+			return;
+		}
+		setRetrying(false);
+		chatAddErrorMsg(withReason(t("quotaWait.retryFailed"), res.error));
+	}
+
 	return (
 		<span className="quota-wait-row" role="status" data-testid="quota-wait-status">
 			<Icon name="clock" className="quota-wait-row__icon" />
@@ -61,7 +74,10 @@ export function QuotaWaitStatus(): VNode | null {
 			<span key={String(counting)} aria-live={counting ? "off" : undefined} className="quota-wait-row__text">
 				{quotaWaitStatusText(wait, now)}
 			</span>
-			<Button size="sm" disabled={cancelling} onClick={() => void keepFocusAfter(cancel)}>
+			<Button size="sm" icon="refresh" busy={retrying} disabled={cancelling} onClick={() => void keepFocusAfter(retry)}>
+				{t("quotaWait.retry")}
+			</Button>
+			<Button size="sm" disabled={cancelling || retrying} onClick={() => void keepFocusAfter(cancel)}>
 				{t("quotaWait.cancel")}
 			</Button>
 		</span>

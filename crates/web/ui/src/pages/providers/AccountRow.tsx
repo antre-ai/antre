@@ -15,6 +15,7 @@ import {
 	movedAccounts,
 	removeAccount,
 	reorderAccounts,
+	retryLimitedAccount,
 	setAccountEnabled,
 	startAccountLogin,
 } from "./accounts";
@@ -107,7 +108,22 @@ function AccountActions({ provider, account, accounts, editing, onEdit }: Accoun
 			testId="provider-account-relogin"
 		/>
 	) : null;
-	if (account.readOnly) return relogin;
+	const retry =
+		currentStatus(account) === "limited" ? (
+			<IconButton
+				icon="refresh"
+				label={t("providers:accounts.retryLimit", { name })}
+				onClick={() => void retryLimitedAccount(provider, account.id)}
+				testId="provider-account-retry"
+			/>
+		) : null;
+	if (account.readOnly)
+		return (
+			<>
+				{retry}
+				{relogin}
+			</>
+		);
 	const up = movedAccounts(accounts, account.id, -1);
 	const down = movedAccounts(accounts, account.id, 1);
 
@@ -141,6 +157,7 @@ function AccountActions({ provider, account, accounts, editing, onEdit }: Accoun
 					/>
 				</>
 			) : null}
+			{retry}
 			{relogin}
 			<IconButton
 				icon="edit"
