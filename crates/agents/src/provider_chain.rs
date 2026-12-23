@@ -371,8 +371,13 @@ impl ProviderState {
         None
     }
 
+    /// An answer disproves the limit the provider was blocked by.
     fn record_success(&self) {
         self.consecutive_failures.store(0, Ordering::SeqCst);
+        blocked_until()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&self.key);
     }
 
     fn record_failure(&self, failure: &ProviderFailure) {
@@ -414,6 +419,8 @@ struct ChainEntry {
 /// Implements `LlmProvider` itself so callers don't need to know about failover.
 pub struct ProviderChain {
     chain: Vec<ChainEntry>,
+    /// A turn the user started: the primary is tried even when blocked.
+    retest: bool,
 }
 
 impl ProviderChain {
@@ -426,7 +433,10 @@ impl ProviderChain {
                 provider,
             })
             .collect();
-        Self { chain }
+        Self {
+            chain,
+            retest: false,
+        }
     }
 
     /// Build a chain with one provider (no failover). Useful as a passthrough.
@@ -436,6 +446,12 @@ impl ProviderChain {
 
     fn primary(&self) -> &ChainEntry {
         &self.chain[0]
+    }
+
+    /// Whether a call tries the entry at `index`: one that is not tripped,
+    /// and the primary when every entry is or when the user asked.
+    fn tries(&self, index: usize, force_primary: bool) -> bool {
+        !self.chain[index].state.is_tripped() || (index == 0 && (force_primary || self.retest))
     }
 
     /// Why the providers that were not tried are skipped, so the aggregated
@@ -460,7 +476,7 @@ impl ProviderChain {
             let mut failures: Vec<(usize, ProviderFailure)> = Vec::new();
             let force_primary = self.chain.iter().all(|entry| entry.state.is_tripped());
             let candidates: Vec<usize> = (0..self.chain.len())
-                .filter(|&index| !self.chain[index].state.is_tripped() || (force_primary && index == 0))
+                .filter(|&index| self.tries(index, force_primary))
                 .collect();
             let notice = |position: usize, refused: &ProviderIdentity, cause, message: &str| {
                 FailoverNotice {
@@ -653,7 +669,28 @@ impl LlmProvider for ProviderChain {
                     .unwrap_or_else(|| Arc::clone(&entry.provider))
             })
             .collect();
-        Some(Arc::new(Self::new(providers)))
+        Some(Arc::new(Self {
+            retest: self.retest,
+            ..Self::new(providers)
+        }))
+    }
+
+    /// Each provider that holds accounts back re-tests them; the primary is
+    /// tried even when blocked.
+    fn with_limit_retest(self: Arc<Self>) -> Option<Arc<dyn LlmProvider>> {
+        let providers = self
+            .chain
+            .iter()
+            .map(|entry| {
+                Arc::clone(&entry.provider)
+                    .with_limit_retest()
+                    .unwrap_or_else(|| Arc::clone(&entry.provider))
+            })
+            .collect();
+        Some(Arc::new(Self {
+            retest: true,
+            ..Self::new(providers)
+        }))
     }
 
     fn supports_vision(&self) -> bool {
@@ -685,7 +722,10 @@ impl LlmProvider for ProviderChain {
                 .with_reasoning_effort(effort)
                 .unwrap_or(provider)
         }));
-        Some(Arc::new(Self::new(providers)))
+        Some(Arc::new(Self {
+            retest: self.retest,
+            ..Self::new(providers)
+        }))
     }
 
     async fn probe(&self) -> anyhow::Result<()> {
@@ -747,7 +787,7 @@ impl LlmProvider for ProviderChain {
         let start = Instant::now();
 
         for (index, entry) in self.chain.iter().enumerate() {
-            if entry.state.is_tripped() && !(force_primary && index == 0) {
+            if !self.tries(index, force_primary) {
                 continue;
             }
             tried.push(index);

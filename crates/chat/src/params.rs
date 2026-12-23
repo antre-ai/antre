@@ -47,6 +47,15 @@ pub const MESSAGE_ORIGIN: &str = "_origin";
 /// the saved text.
 pub const GOAL_ENDED: &str = "_goal_ended";
 
+/// `true` when a person sent the message: through the web UI, the API or a
+/// channel. Such a turn tries the provider accounts held back by a limit
+/// again, since the quota may have been reset or topped up early.
+///
+/// Set by the server where the message comes in: `chat.send` from a client
+/// and the channel dispatch. Background features (jobs, quota resumes,
+/// notices) call the chat service without it.
+pub const USER_SENT: &str = "_user_sent";
+
 /// Params that only the server may set, stripped from client-supplied params at
 /// the RPC boundary.
 ///

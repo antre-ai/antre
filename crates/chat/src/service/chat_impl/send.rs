@@ -70,6 +70,7 @@ impl LiveChatService {
             stream_only,
         } = parse(&params, self.has_tools_sync())?;
         let quota_resume = crate::quota_wait::is_resume(&params);
+        let user_sent = crate::quota_wait::retests_limits(&params);
         let sync_waiter = sync_waiters::waiter_id(&params);
 
         // Resolve session key from explicit overrides, public request params, or connection context.
@@ -533,11 +534,17 @@ impl LiveChatService {
             self.build_send_provider(&reg, &choice, stream_only)
         };
         let (provider, account_id, removed_account) = match provider_result {
-            Ok(selected) => (
-                self.apply_fast_mode(&session_key, selected.provider).await,
-                selected.account_id,
-                selected.removed_account,
-            ),
+            Ok(selected) => {
+                let provider = self.apply_fast_mode(&session_key, selected.provider).await;
+                let provider = if user_sent {
+                    Arc::clone(&provider)
+                        .with_limit_retest()
+                        .unwrap_or(provider)
+                } else {
+                    provider
+                };
+                (provider, selected.account_id, selected.removed_account)
+            },
             Err(error) => {
                 self.finish_unstarted_turn(&run_id, &session_key, permit, queued_replay)
                     .await;

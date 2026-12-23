@@ -133,6 +133,11 @@ impl LlmProvider for RegistryModelProvider {
         Some(self.around(inner, self.model_id.clone()))
     }
 
+    fn with_limit_retest(self: Arc<Self>) -> Option<Arc<dyn LlmProvider>> {
+        let inner = Arc::clone(&self.inner).with_limit_retest()?;
+        Some(self.around(inner, self.model_id.clone()))
+    }
+
     async fn probe(&self) -> anyhow::Result<()> {
         self.inner.probe().await.map_err(redact_error)
     }

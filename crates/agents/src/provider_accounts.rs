@@ -8,6 +8,10 @@
 //! chain moves on to other providers and the quota wait knows how long to
 //! wait. A pool of one is an account the call must not leave: it fails as
 //! that account does.
+//!
+//! A turn the user started re-tests the held-back accounts once the others
+//! have failed ([`LlmProvider::with_limit_retest`]): a quota may have been
+//! reset or topped up before the date the provider gave.
 
 mod limits;
 
@@ -35,9 +39,9 @@ use crate::{
 
 pub use limits::{
     AccountLimit, account_limits, account_limits_of, clear_account_limits, restore_account_limits,
-    set_account_limit_observer,
+    set_account_limit_observer, set_account_limits_cleared_observer,
 };
-use limits::{RATE_LIMIT_DEFAULT, clear_guessed_limits, record_limit};
+use limits::{RATE_LIMIT_DEFAULT, clear_disproved_limits, record_limit};
 
 fn count_limit(_provider: &str, _account: &AccountRef, _limit: &AccountLimit) {
     #[cfg(feature = "metrics")]
@@ -71,6 +75,8 @@ pub struct AccountPool {
     /// Provider name for messages and metrics (`kimi-code`, ...).
     provider: String,
     accounts: Vec<PoolAccount>,
+    /// Try the held-back accounts too, after the others.
+    retest: bool,
 }
 
 /// What the pool does after an account failed.
@@ -88,6 +94,7 @@ impl AccountPool {
         (!accounts.is_empty()).then(|| Self {
             provider: provider.into(),
             accounts,
+            retest: false,
         })
     }
 
@@ -122,6 +129,22 @@ impl AccountPool {
             .iter()
             .filter(|member| !self.is_held_back(member))
             .collect()
+    }
+
+    /// The accounts a call tries, in order: the available ones, then, when
+    /// the user asked, the held-back ones.
+    fn to_try(&self) -> Vec<&PoolAccount> {
+        let (available, held_back): (Vec<_>, Vec<_>) = self
+            .accounts
+            .iter()
+            .partition(|member| !self.is_held_back(member));
+        if !self.retest {
+            return available;
+        }
+        if !held_back.is_empty() {
+            debug!(provider = %self.provider, count = held_back.len(), "re-testing held-back accounts");
+        }
+        available.into_iter().chain(held_back).collect()
     }
 
     /// What holds each limited account back the longest: the account cannot
@@ -199,9 +222,7 @@ impl AccountPool {
     }
 
     fn on_success(&self, member: &PoolAccount) {
-        if self.only().is_some() {
-            clear_guessed_limits(&member.account.id);
-        }
+        clear_disproved_limits(&member.account.id);
     }
 
     /// The failure reported once no account is left: the limit that lifts
@@ -298,8 +319,12 @@ impl AccountPool {
         if !changed {
             return None;
         }
-        Self::new(self.provider.clone(), accounts)
-            .map(|pool| Arc::new(pool) as Arc<dyn LlmProvider>)
+        Self::new(self.provider.clone(), accounts).map(|pool| {
+            Arc::new(Self {
+                retest: self.retest,
+                ..pool
+            }) as Arc<dyn LlmProvider>
+        })
     }
 
     fn pooled_stream(
@@ -310,7 +335,7 @@ impl AccountPool {
     ) -> Pin<Box<dyn Stream<Item = TrackedStreamEvent> + Send + '_>> {
         Box::pin(async_stream::stream! {
             let mut errors = Vec::new();
-            for member in self.available() {
+            for member in self.to_try() {
                 debug!(provider = %self.provider, account = %member.account.slug, "streaming with account");
                 let mut stream = member.provider.stream_with_tools_and_options_tracked(
                     messages.clone(),
@@ -436,6 +461,14 @@ impl LlmProvider for AccountPool {
         self.map_accounts(LlmProvider::with_fast_mode)
     }
 
+    fn with_limit_retest(self: Arc<Self>) -> Option<Arc<dyn LlmProvider>> {
+        Some(Arc::new(Self {
+            provider: self.provider.clone(),
+            accounts: self.accounts.clone(),
+            retest: true,
+        }))
+    }
+
     fn probe_timeout(&self) -> Duration {
         self.primary().provider.probe_timeout()
     }
@@ -482,7 +515,7 @@ impl LlmProvider for AccountPool {
         on_attempt: &mut (dyn FnMut(ProviderAttemptEvent) + Send),
     ) -> anyhow::Result<CompletionResponse> {
         let mut errors = Vec::new();
-        for member in self.available() {
+        for member in self.to_try() {
             let mut on_member_attempt =
                 |event: ProviderAttemptEvent| on_attempt(Self::identify_attempt(member, event));
             match member

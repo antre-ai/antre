@@ -180,6 +180,19 @@ others. Without a reset time from the provider, an account is tried again after
 billing error. Limits are kept when the server restarts. Replacing a key or logging in
 again clears them.
 
+A limit does not stop you before its reset: providers often reset early, or a
+plan is topped up. Each message you send (in the web chat, through the API or
+from a channel) tries the limited accounts again, after the ones that are not
+limited. An answer clears the account's limits; a new refusal replaces them
+with what the provider now says. Jobs, heartbeats, sub-agents and the automatic
+resumption of a [parked run](rate-limits.md#what-happens) keep respecting the
+limit until its reset.
+
+To clear a limit without sending a message, press "Try … again now" on the
+account's row in Settings → Providers, or call the `providers.accounts.clear_limits`
+RPC (`{"provider": "zai-code", "id": "<account id or slug>"}`). The next call,
+from any conversation, tries the account.
+
 `antre doctor` lists the accounts that need attention.
 
 ## Encryption

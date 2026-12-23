@@ -389,6 +389,12 @@ pub trait ChatService: Send + Sync {
         Err("quota waits are not supported".into())
     }
 
+    /// Send a session's run that waits for a provider quota now, after
+    /// forgetting the limit of its account.
+    async fn retry_quota_wait(&self, _params: Value) -> ServiceResult {
+        Err("quota waits are not supported".into())
+    }
+
     async fn history(&self, params: Value) -> ServiceResult;
     async fn inject(&self, params: Value) -> ServiceResult;
     async fn clear(&self, params: Value) -> ServiceResult;
@@ -1032,6 +1038,11 @@ pub trait ProviderSetupService: Send + Sync {
         Err("provider setup not configured".into())
     }
     async fn accounts_remove(&self, _params: Value) -> ServiceResult {
+        Err("provider setup not configured".into())
+    }
+    /// Forget the limits of the account `id` names, so the next call tries
+    /// it (`{"provider", "id"}`).
+    async fn accounts_clear_limits(&self, _params: Value) -> ServiceResult {
         Err("provider setup not configured".into())
     }
     /// Set the order accounts are tried in (`{"provider", "ids"}`).

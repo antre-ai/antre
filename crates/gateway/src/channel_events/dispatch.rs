@@ -215,6 +215,7 @@ pub(in crate::channel_events) async fn dispatch_to_chat(
             // starts executing this message (after semaphore acquire).
             antre_chat::params::CHANNEL_REPLY_TARGET: &reply_to,
             "_native_channel_request": true,
+            antre_chat::params::USER_SENT: true,
         });
 
         // Only an operator in a proven direct chat is trusted outright; every

@@ -673,3 +673,149 @@ async fn a_run_reports_the_account_that_answered() {
         named("run-e")
     ]);
 }
+
+/// A limit stored with a reset two days away, as the provider announced it.
+fn held_back(id: &str) {
+    let now = OffsetDateTime::now_utc();
+    restore_account_limits(vec![AccountLimit {
+        account_id: account_ref(id).id,
+        kind: AccountLimitKind::QuotaWeekly,
+        until: now + time::Duration::days(2),
+        reset_known: true,
+        reported_at: now - time::Duration::days(1),
+        message: "weekly limit".into(),
+    }]);
+}
+
+fn retesting(pool: AccountPool) -> Arc<dyn LlmProvider> {
+    Arc::new(pool).with_limit_retest().unwrap()
+}
+
+#[tokio::test]
+async fn a_user_turn_tries_a_held_back_account_and_clears_it_on_success() {
+    held_back("retest-ok");
+    let (only, calls) = Scripted::account("retest-ok", Script::Ok);
+    let pool = AccountPool::new("p-retest", vec![only.clone()]).unwrap();
+
+    // An automatic run keeps waiting for the reset.
+    let error = pool.complete(&messages(), &[]).await.unwrap_err();
+    assert!(error.to_string().contains("is limited"));
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+    let pool = retesting(AccountPool::new("p-retest", vec![only.clone()]).unwrap());
+    let response = pool.complete(&messages(), &[]).await.unwrap();
+    assert_eq!(response.text.as_deref(), Some("ok"));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert!(kinds("retest-ok").is_empty());
+
+    // Lifted for automatic runs too.
+    let pool = AccountPool::new("p-retest", vec![only]).unwrap();
+    pool.complete(&messages(), &[]).await.unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn a_failed_retest_keeps_the_account_limited_with_the_new_answer() {
+    held_back("retest-fail");
+    let (only, calls) = Scripted::account("retest-fail", Script::Fail(quota(3)));
+    let pool = retesting(AccountPool::new("p-retest-fail", vec![only]).unwrap());
+
+    let error = pool.complete(&messages(), &[]).await.unwrap_err();
+    assert_eq!(error.to_string(), "limited");
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let limits = account_limits_of(&account_ref("retest-fail").id);
+    let fresh = limits
+        .iter()
+        .find(|limit| limit.kind == AccountLimitKind::Quota5h)
+        .unwrap();
+    assert!(fresh.reported_at > OffsetDateTime::now_utc() - time::Duration::minutes(1));
+}
+
+#[tokio::test]
+async fn a_user_turn_tries_the_available_accounts_before_the_held_back_ones() {
+    held_back("order-held");
+    let (held, held_calls) = Scripted::account("order-held", Script::Ok);
+    let (free, free_calls) = Scripted::account("order-free", Script::Ok);
+    let pool = retesting(AccountPool::new("p-order", vec![held, free]).unwrap());
+    pool.complete(&messages(), &[]).await.unwrap();
+    assert_eq!(held_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(free_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(kinds("order-held"), vec![AccountLimitKind::QuotaWeekly]);
+
+    held_back("order-held-2");
+    let (held, held_calls) = Scripted::account("order-held-2", Script::Ok);
+    let (limited, _) = Scripted::account("order-limited", Script::Fail(quota(1)));
+    let pool = retesting(AccountPool::new("p-order-2", vec![held, limited]).unwrap());
+    let mut stream = pool.stream(messages());
+    let mut answered = false;
+    while let Some(event) = stream.next().await {
+        answered |= matches!(event, StreamEvent::Done(_));
+    }
+    assert!(answered);
+    assert_eq!(held_calls.load(Ordering::SeqCst), 1);
+    assert!(kinds("order-held-2").is_empty());
+}
+
+#[tokio::test]
+async fn cleared_limits_are_reported_so_the_stored_ones_go() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&seen);
+    set_account_limits_cleared_observer(Box::new(move |account_id| {
+        sink.lock().unwrap().push(account_id.to_string());
+    }));
+    let reported = |id: &str| {
+        let id = account_ref(id).id;
+        seen.lock()
+            .unwrap()
+            .iter()
+            .filter(|seen| **seen == id)
+            .count()
+    };
+
+    held_back("cleared-by-user");
+    clear_account_limits(&account_ref("cleared-by-user").id);
+    assert_eq!(reported("cleared-by-user"), 1);
+
+    held_back("cleared-by-answer");
+    let (only, _) = Scripted::account("cleared-by-answer", Script::Ok);
+    let pool = retesting(AccountPool::new("p-cleared", vec![only.clone()]).unwrap());
+    pool.complete(&messages(), &[]).await.unwrap();
+    // A later answer has nothing left to clear.
+    pool.complete(&messages(), &[]).await.unwrap();
+    assert_eq!(reported("cleared-by-answer"), 1);
+}
+
+/// The chain skips a blocked primary for automatic runs only.
+#[tokio::test]
+async fn a_user_turn_tries_the_blocked_primary_of_a_chain() {
+    let alone = |id: &str, script| {
+        let (member, _) = Scripted::account(id, script);
+        Arc::new(AccountPool::new("p-chain-retest", vec![member]).unwrap()) as Arc<dyn LlmProvider>
+    };
+    let chain = |primary| ProviderChain::new(vec![primary, alone("retest-backup", Script::Ok)]);
+    let limited = chain(alone("retest-primary", Script::Fail(quota(2))));
+    started_accounts(&limited).await;
+    assert_eq!(started_accounts(&limited).await, vec![named(
+        "retest-backup"
+    )]);
+
+    let retested = Arc::new(chain(alone("retest-primary", Script::Fail(quota(2)))))
+        .with_limit_retest()
+        .unwrap();
+    assert_eq!(started_accounts(&*retested).await, vec![
+        named("retest-primary"),
+        named("retest-backup")
+    ]);
+
+    let reset = Arc::new(chain(alone("retest-primary", Script::Ok)))
+        .with_limit_retest()
+        .unwrap();
+    assert_eq!(started_accounts(&*reset).await, vec![named(
+        "retest-primary"
+    )]);
+    // The answer lifted the block for the runs that follow.
+    let after = chain(alone("retest-primary", Script::Ok));
+    assert_eq!(started_accounts(&after).await, vec![named(
+        "retest-primary"
+    )]);
+}

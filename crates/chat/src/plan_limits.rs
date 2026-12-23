@@ -151,6 +151,14 @@ pub(crate) fn record_refusal(notice: &FailoverNotice) {
     }
 }
 
+/// Forget what an account reported: the person asked to try it again.
+pub fn forget_account(account_id: &str) {
+    limits()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|(_, account), _| account.as_deref() != Some(account_id));
+}
+
 /// Limits still in force: those whose reset has not passed. A limit with no
 /// known reset is kept for a day after it was reported.
 #[must_use]

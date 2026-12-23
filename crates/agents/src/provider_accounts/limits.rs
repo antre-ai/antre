@@ -105,9 +105,15 @@ fn limits() -> &'static Mutex<Limits> {
 }
 
 type Observer = Arc<dyn Fn(&AccountLimit) + Send + Sync>;
+type ClearObserver = Arc<dyn Fn(&str) + Send + Sync>;
 
 fn observer() -> &'static RwLock<Option<Observer>> {
     static OBSERVER: OnceLock<RwLock<Option<Observer>>> = OnceLock::new();
+    OBSERVER.get_or_init(|| RwLock::new(None))
+}
+
+fn clear_observer() -> &'static RwLock<Option<ClearObserver>> {
+    static OBSERVER: OnceLock<RwLock<Option<ClearObserver>>> = OnceLock::new();
     OBSERVER.get_or_init(|| RwLock::new(None))
 }
 
@@ -115,6 +121,22 @@ fn observer() -> &'static RwLock<Option<Observer>> {
 /// call that met the limit: it must not block.
 pub fn set_account_limit_observer(notify: Box<dyn Fn(&AccountLimit) + Send + Sync>) {
     *observer().write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::from(notify));
+}
+
+/// Called with the account id each time an account's limits are forgotten,
+/// so that the stored ones go too. Same rules as the limit observer.
+pub fn set_account_limits_cleared_observer(notify: Box<dyn Fn(&str) + Send + Sync>) {
+    *clear_observer().write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::from(notify));
+}
+
+fn notify_cleared(account_id: &str) {
+    let notify = clear_observer()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    if let Some(notify) = notify {
+        notify(account_id);
+    }
 }
 
 /// The limits that hold an account back now, one per kind.
@@ -144,20 +166,28 @@ pub fn account_limits() -> Vec<AccountLimit> {
     known.values().flat_map(BTreeMap::values).cloned().collect()
 }
 
-/// Forget an account's limits (the user replaced its key, or removed it).
+/// Forget an account's limits: the user replaced its key, removed it, or
+/// asked to try it again.
 pub fn clear_account_limits(account_id: &str) {
     limits()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .remove(account_id);
     crate::provider_chain::forget_account_blocks(account_id);
+    notify_cleared(account_id);
 }
 
-/// Forget the limits a successful call has just disproved.
-pub(super) fn clear_guessed_limits(account_id: &str) {
-    let mut known = limits().lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(kinds) = known.get_mut(account_id) {
-        kinds.retain(|_, limit| !limit.is_a_guess());
+/// Forget the limits a successful call has just disproved: the account
+/// answers, whatever was said about it before.
+pub(super) fn clear_disproved_limits(account_id: &str) {
+    let had_any = limits()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(account_id)
+        .is_some();
+    if had_any {
+        crate::provider_chain::forget_account_blocks(account_id);
+        notify_cleared(account_id);
     }
 }
 

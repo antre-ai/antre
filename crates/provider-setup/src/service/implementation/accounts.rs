@@ -201,6 +201,21 @@ impl LiveProviderSetupService {
         Ok(serde_json::json!({ "ok": true }))
     }
 
+    pub(super) async fn accounts_clear_limits_inner(&self, params: Value) -> ServiceResult {
+        let (provider, _) = provider_param(&params)?;
+        let reference = required_param(&params, "id")?;
+        let account_id = self
+            .accounts
+            .store()
+            .view()
+            .find(&provider, reference)
+            .map(|resolved| resolved.account.id.clone())
+            .ok_or_else(|| ServiceError::message(format!("unknown account '{reference}'")))?;
+        clear_account_limits(&account_id);
+        self.accounts.announce_change().await;
+        Ok(serde_json::json!({ "ok": true, "account": account_id }))
+    }
+
     pub(super) async fn accounts_reorder_inner(&self, params: Value) -> ServiceResult {
         let (provider, _) = provider_param(&params)?;
         let references: Vec<String> = params

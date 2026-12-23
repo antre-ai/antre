@@ -186,6 +186,11 @@ async fn prepare_collected(
     );
 
     merged["_queued_replay"] = Value::Bool(true);
+    // One person's message among them is enough for the run to re-test a limit.
+    let user_sent = queued
+        .iter()
+        .any(|message| message.params[crate::params::USER_SENT] == true);
+    merged[crate::params::USER_SENT] = Value::Bool(user_sent);
     // One run now answers every collected message, so it owns all of their
     // acknowledgments and each inbound message gets the terminal reaction.
     let keys = crate::channel_acks::merged_ack_keys(queued.iter().map(|m| &m.params));

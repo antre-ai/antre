@@ -25,6 +25,7 @@ async fn prepare_chat_send_params(ctx: &MethodContext) -> serde_json::Value {
     antre_chat::params::strip_server_only(&mut params);
     strip_internal_channel_fields(&mut params);
     params["_conn_id"] = serde_json::json!(ctx.client_conn_id);
+    params[antre_chat::params::USER_SENT] = serde_json::json!(true);
 
     // Forward client Accept-Language, public remote IP, and timezone.
     let registry = ctx.state.client_registry.read().await;
@@ -597,6 +598,19 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                 ctx.state
                     .chat()
                     .cancel_quota_wait(ctx.params.clone())
+                    .await
+                    .map_err(ErrorShape::from)
+            })
+        }),
+    );
+
+    reg.register(
+        "chat.retry_quota_wait",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                ctx.state
+                    .chat()
+                    .retry_quota_wait(ctx.params.clone())
                     .await
                     .map_err(ErrorShape::from)
             })
@@ -1270,6 +1284,7 @@ mod tests {
         .await;
 
         assert_eq!(params["_conn_id"], "conn-1");
+        assert_eq!(params[antre_chat::params::USER_SENT], true);
     }
 
     #[tokio::test]

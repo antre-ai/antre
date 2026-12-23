@@ -208,6 +208,10 @@ impl ProviderSetupService for LiveProviderSetupService {
         self.accounts_remove_inner(params).await
     }
 
+    async fn accounts_clear_limits(&self, params: Value) -> ServiceResult {
+        self.accounts_clear_limits_inner(params).await
+    }
+
     async fn accounts_reorder(&self, params: Value) -> ServiceResult {
         self.accounts_reorder_inner(params).await
     }

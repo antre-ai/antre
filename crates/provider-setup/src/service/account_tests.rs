@@ -667,3 +667,47 @@ async fn payloads_have_the_fields_the_ui_reads() {
         "status",
     ]);
 }
+
+#[tokio::test]
+async fn a_limited_account_is_tried_again_when_its_limit_is_cleared() {
+    let svc = service().await;
+    svc.accounts_save(json!({
+        "provider": "deepseek", "label": "Retry", "apiKey": "sk-deepseek-retry-00001",
+    }))
+    .await
+    .unwrap();
+    let id = svc
+        .accounts
+        .store()
+        .view()
+        .find("deepseek", "retry")
+        .unwrap()
+        .account
+        .id
+        .clone();
+    let now = time::OffsetDateTime::now_utc();
+    restore_account_limits(vec![AccountLimit {
+        account_id: id.clone(),
+        kind: AccountLimitKind::QuotaWeekly,
+        until: now + time::Duration::days(2),
+        reset_known: true,
+        reported_at: now,
+        message: "weekly limit".into(),
+    }]);
+    let status = |listed: Value| listed["accounts"][0]["status"].clone();
+    assert_eq!(status(list(&svc, "deepseek").await), "limited");
+
+    let cleared = svc
+        .accounts_clear_limits(json!({ "provider": "deepseek", "id": "retry" }))
+        .await
+        .unwrap();
+    assert_eq!(cleared["account"], id);
+    assert_eq!(status(list(&svc, "deepseek").await), "ready");
+
+    for params in [
+        json!({ "provider": "deepseek" }),
+        json!({ "provider": "deepseek", "id": "nobody" }),
+    ] {
+        assert!(svc.accounts_clear_limits(params).await.is_err());
+    }
+}

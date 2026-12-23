@@ -51,6 +51,10 @@ pub const RESUME_FLAG: &str = "_quota_resume";
 /// run has been tried without a known reset (a [`Probing`]).
 pub const PROBING: &str = "_quota_probing";
 
+/// Parameter flag telling `chat.send` that the person asked to try a parked
+/// run now: it re-tests the limited accounts like a message they sent.
+pub const RETRY_NOW: &str = "_quota_retry_now";
+
 /// A parked run, as persisted.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(from = "StoredWait")]
@@ -252,11 +256,19 @@ fn jitter() -> std::time::Duration {
 }
 
 fn schedule(state: Arc<dyn ChatRuntime>, wait: QuotaWait) -> AbortHandle {
+    schedule_after(state, wait, jitter())
+}
+
+fn schedule_after(
+    state: Arc<dyn ChatRuntime>,
+    wait: QuotaWait,
+    jitter: std::time::Duration,
+) -> AbortHandle {
     tracing::debug!(session = %wait.session_key, resume_at = %wait.resume_at, "scheduling quota resume");
     tokio::spawn(async move {
         let delay = std::time::Duration::try_from(wait.resume_at - OffsetDateTime::now_utc())
             .unwrap_or_default();
-        tokio::time::sleep(delay + jitter()).await;
+        tokio::time::sleep(delay + jitter).await;
         if !with_registry(|registry| is_current(registry, &wait)) {
             return;
         }
@@ -343,6 +355,7 @@ pub(crate) async fn park_noted_run(
             Value::String(session_key.to_string()),
         );
         object.remove(PROBING);
+        object.remove(RETRY_NOW);
         if let Some(probing) = next.probing {
             object.insert(PROBING.into(), serde_json::json!(probing));
         }
@@ -369,6 +382,30 @@ pub(crate) async fn park_noted_run(
     });
     state.broadcast("chat", event).await;
     true
+}
+
+/// Send a session's parked run now, as the person asked: it re-tests the
+/// accounts held back by a limit. Returns the wait as it now stands, `None`
+/// when nothing was waiting.
+pub(crate) fn resume_now(state: &Arc<dyn ChatRuntime>, session_key: &str) -> Option<QuotaWait> {
+    with_registry(|registry| {
+        let (wait, handle) = registry.waits.get_mut(session_key)?;
+        if let Some(handle) = handle.take() {
+            handle.abort();
+        }
+        wait.resume_at = OffsetDateTime::now_utc();
+        if let Some(object) = wait.params.as_object_mut() {
+            object.insert(RETRY_NOW.into(), Value::Bool(true));
+        }
+        let wait = wait.clone();
+        *handle = Some(schedule_after(
+            Arc::clone(state),
+            wait.clone(),
+            std::time::Duration::ZERO,
+        ));
+        persist(registry);
+        Some(wait)
+    })
 }
 
 /// Cancel a session's parked run. Returns `true` when one was waiting.
@@ -471,6 +508,24 @@ pub(crate) fn drop_resumed_user_message(history: &mut Vec<Value>) {
 #[must_use]
 pub(crate) fn is_resume(params: &Value) -> bool {
     params.get(RESUME_FLAG).and_then(Value::as_bool) == Some(true)
+}
+
+/// `true` when `params` resume a parked run the person asked to try now.
+#[must_use]
+pub(crate) fn is_retry_now(params: &Value) -> bool {
+    is_resume(params) && params.get(RETRY_NOW).and_then(Value::as_bool) == Some(true)
+}
+
+/// `true` when the run of `params` tries the accounts held back by a limit:
+/// a person sent it. A quota resume replays their params, but no person is
+/// there unless they asked to try it now.
+#[must_use]
+pub(crate) fn retests_limits(params: &Value) -> bool {
+    params
+        .get(crate::params::USER_SENT)
+        .and_then(Value::as_bool)
+        == Some(true)
+        && (!is_resume(params) || is_retry_now(params))
 }
 
 #[cfg(test)]
@@ -718,6 +773,26 @@ mod tests {
             .unwrap_or_default()
     }
 
+    #[test]
+    fn only_a_person_retests_the_limits() {
+        let user = crate::params::USER_SENT;
+        for (params, retests) in [
+            (serde_json::json!({ "text": "hi" }), false),
+            (serde_json::json!({ "text": "hi", user: true }), true),
+            (serde_json::json!({ user: true, RESUME_FLAG: true }), false),
+            (
+                serde_json::json!({ user: true, RESUME_FLAG: true, RETRY_NOW: true }),
+                true,
+            ),
+            (
+                serde_json::json!({ RESUME_FLAG: true, RETRY_NOW: true }),
+                false,
+            ),
+        ] {
+            assert_eq!(retests_limits(&params), retests, "{params}");
+        }
+    }
+
     /// One test, because the registry is process-wide: park, resume after a
     /// simulated reset, cancel, and restore after a restart.
     #[tokio::test(start_paused = true)]
@@ -826,5 +901,24 @@ mod tests {
         assert_eq!(replayed.len(), 2);
         assert_eq!(replayed[1]["text"], "again");
         assert!(stored(&path).is_empty());
+
+        // Try now: sent at once, without the jitter, and marked so that it
+        // re-tests the limited accounts; parked again, it waits as before.
+        let failure = quota(Some(
+            OffsetDateTime::now_utc() + time::Duration::minutes(30),
+        ));
+        assert!(note_failure("run-5", &failure).is_some());
+        assert!(park_noted_run(&state, "run-5", "s5", &params).await);
+        assert!(resume_now(&state, "missing").is_none());
+        let now = resume_now(&state, "s5").unwrap();
+        assert!(is_retry_now(&now.params));
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        let replayed = sent(&chat);
+        assert_eq!(replayed.len(), 3);
+        assert!(is_retry_now(&replayed[2]));
+        assert!(note_failure("run-6", &failure).is_some());
+        assert!(park_noted_run(&state, "run-6", "s5", &replayed[2]).await);
+        assert!(!is_retry_now(&pending("s5").unwrap().params));
+        assert!(cancel("s5"));
     }
 }

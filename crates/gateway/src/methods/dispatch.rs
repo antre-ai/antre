@@ -331,6 +331,7 @@ const WRITE_METHODS: &[&str] = &[
     "questions.answer",
     "chat.cancel_queued",
     "chat.cancel_quota_wait",
+    "chat.retry_quota_wait",
     "chat.steer",
     "chat.inject_queued",
     "external_agents.bind",
@@ -352,6 +353,7 @@ const WRITE_METHODS: &[&str] = &[
     "providers.add_custom",
     "providers.accounts.save",
     "providers.accounts.remove",
+    "providers.accounts.clear_limits",
     "providers.accounts.reorder",
     "providers.accounts.automatic",
     "providers.accounts.delete_backups",
@@ -806,6 +808,7 @@ mod tests {
             "providers.accounts.save",
             "providers.accounts.automatic",
             "providers.accounts.delete_backups",
+            "providers.accounts.clear_limits",
         ] {
             assert_error_code(
                 authorize_method(method, "operator", &scopes(&["operator.read"])),

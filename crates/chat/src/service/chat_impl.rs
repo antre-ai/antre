@@ -369,6 +369,32 @@ impl ChatService for LiveChatService {
         Ok(serde_json::json!({ "cancelled": cancelled }))
     }
 
+    async fn retry_quota_wait(&self, params: Value) -> ServiceResult {
+        let session_key = params
+            .get("sessionKey")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "missing 'sessionKey'".to_string())?;
+        let Some(parked) = crate::quota_wait::pending(session_key) else {
+            return Ok(serde_json::json!({ "retrying": false }));
+        };
+        if let Some(account) = &parked.account {
+            antre_agents::provider_accounts::clear_account_limits(&account.id);
+            crate::plan_limits::forget_account(&account.id);
+        }
+        let Some(wait) = crate::quota_wait::resume_now(&self.state, session_key) else {
+            return Ok(serde_json::json!({ "retrying": false }));
+        };
+        info!(session = %session_key, provider = %wait.provider, "chat.retry_quota_wait: trying the parked run now");
+        broadcast(
+            &self.state,
+            "chat",
+            crate::quota_wait::waiting_event(&wait),
+            BroadcastOpts::default(),
+        )
+        .await;
+        Ok(serde_json::json!({ "retrying": true }))
+    }
+
     async fn history(&self, params: Value) -> ServiceResult {
         let session_key = self.resolve_session_key_from_params(&params).await;
         let messages = self

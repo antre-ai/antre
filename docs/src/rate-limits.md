@@ -73,7 +73,7 @@ chosen for the conversation, unless it names its own.
    backoff.
 3. **Every provider is out and a reset is known** within
    `chat.quota_wait.max_wait_hours` (default 6 h): the run is parked. The
-   chat shows which quota is used up, when the run resumes and a "Stop waiting" button;
+   chat shows which quota is used up, when the run resumes, a "Try now" and a "Stop waiting" button;
    channels (Telegram, Discord, Signal...) get a message saying when the run
    resumes, in your timezone. At the reset (plus up to 30 s of jitter) the run
    resumes with the same message, which is not stored twice.
@@ -116,7 +116,14 @@ event is a `chat` event with `state: "provider_failover"` and the fields
 Parked runs are saved in `data_dir()/chat/quota-waits.json` and rescheduled
 after a restart; a reset that passed while Antre was down resumes right away.
 Cancel with "Stop waiting" in the chat, or with the `chat.cancel_quota_wait` RPC
-(`{"sessionKey": "..."}`).
+(`{"sessionKey": "..."}`). "Try now", or the `chat.retry_quota_wait` RPC (same
+parameter), clears the limit of the account that stopped the run and sends the
+run at once, as if you had sent it again: it tries the limited accounts. If the
+provider still refuses, the run is parked again with its new answer.
+
+A message you send also tries the limited accounts, even before their reset
+(see [Status and limits](provider-accounts.md#status-and-limits)). The "Retry"
+button of a failed run clears the limit of the account it names first.
 
 While a run is parked the web UI shows it as waiting, not running: the end of
 the thread reads "kimi-code quota used up — resuming automatically at 14:30

@@ -1216,6 +1216,10 @@ impl ChatService for ExternalAgentChatService {
         self.inner.cancel_quota_wait(params).await
     }
 
+    async fn retry_quota_wait(&self, params: Value) -> ServiceResult {
+        self.inner.retry_quota_wait(params).await
+    }
+
     async fn history(&self, params: Value) -> ServiceResult {
         self.inner.history(params).await
     }

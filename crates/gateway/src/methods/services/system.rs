@@ -1166,6 +1166,24 @@ pub(super) fn register(reg: &mut MethodRegistry) {
         }),
     );
     reg.register(
+        "providers.accounts.clear_limits",
+        Box::new(|ctx| {
+            Box::pin(async move {
+                let result = ctx
+                    .state
+                    .services
+                    .provider_setup
+                    .accounts_clear_limits(ctx.params.clone())
+                    .await
+                    .map_err(ErrorShape::from)?;
+                if let Some(account) = result["account"].as_str() {
+                    antre_chat::plan_limits::forget_account(account);
+                }
+                Ok(result)
+            })
+        }),
+    );
+    reg.register(
         "providers.accounts.reorder",
         Box::new(|ctx| {
             Box::pin(async move {

@@ -296,6 +296,13 @@ pub trait LlmProvider: Send + Sync {
         None
     }
 
+    /// Return a new provider that also tries the accounts held back by a
+    /// limit, for a turn the user started; `None` when it has no accounts
+    /// to hold back.
+    fn with_limit_retest(self: Arc<Self>) -> Option<Arc<dyn LlmProvider>> {
+        None
+    }
+
     /// Send the cheapest request available that proves the model can answer.
     ///
     /// The default implementation streams a tiny prompt and returns as soon as
