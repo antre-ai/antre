@@ -188,7 +188,9 @@ async fn write_notes(
     })
 }
 
-fn prompt(
+/// Build the prompt the summary model answers. `pub(super)` so the
+/// regression tests can exercise it; visibility only.
+pub(super) fn prompt(
     transcript: &str,
     previous: Option<&str>,
     instructions: Option<&str>,
@@ -291,7 +293,9 @@ fn call_failed(kind: ProviderErrorKind, message: String) -> CompactionRunError {
     }
 }
 
-fn cut_at_line(text: &str, max_chars: usize) -> String {
+/// Cut `text` to `max_chars` at the last full line. `pub(super)` so the
+/// regression tests can exercise it; visibility only.
+pub(super) fn cut_at_line(text: &str, max_chars: usize) -> String {
     if text.len() <= max_chars {
         return text.to_string();
     }

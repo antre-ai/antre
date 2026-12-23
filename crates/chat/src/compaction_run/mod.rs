@@ -35,6 +35,9 @@ mod transcript;
 #[cfg(test)]
 mod test_support;
 
+#[cfg(test)]
+mod regression_tests;
+
 #[cfg(feature = "metrics")]
 pub(crate) use runner::compaction_mode_key;
 pub(crate) use {
