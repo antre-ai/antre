@@ -182,6 +182,11 @@ events only with `operator.approvals`, and the `device.pair.*` and
 (`questions.requested`, `questions.resolved`, `questions.list` and the
 `pendingQuestions` of `sessions.switch`) show a key the agent's questions with
 `operator.read`, and the forms of MCP servers only with `operator.approvals`.
+`logs.tail` and `logs.list` take `operator.read`, but the `logs.entry` events
+reach every connected key, whatever its scopes. When an answer to an MCP
+server's form fails, the log names the method and the error code but not the
+reason, which can quote the form: only the caller gets it. Lines written before
+this version keep the reason until the log rotates.
 
 ### REST routes
 
