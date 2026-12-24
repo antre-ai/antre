@@ -107,6 +107,19 @@ export async function changeGoal(action: "pause" | "resume" | "stop", sessionKey
 	await callRpc(`goal.${action}`, { sessionKey });
 }
 
+/** The `/goal` command that sets this goal again, to edit in the composer. */
+export function goalCommand(goal: SessionGoal): string {
+	const parts = ["/goal"];
+	if (goal.checkCommand) {
+		const quote = goal.checkCommand.includes('"') ? "'" : '"';
+		parts.push(`--check ${quote}${goal.checkCommand}${quote}`);
+	}
+	parts.push(goal.objective);
+	if (goal.criteria) parts.push(`done when: ${goal.criteria}`);
+	if (goal.maxTurns !== null) parts.push(`--turns ${goal.maxTurns}`);
+	return parts.join(" ");
+}
+
 /** A reason in the language of the page. One the progress check wrote has no code and stays as it is. */
 export function goalReasonText(sentence: string | null | undefined, reason: GoalReason | null | undefined): string {
 	if (!reason) return sentence ?? "";

@@ -57,6 +57,38 @@ test.describe("Session goals", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("Edit puts the goal's /goal command in the composer", async ({ page }) => {
+		const pageErrors = await navigateAndWait(page, "/chats/main");
+		await waitForWsConnected(page);
+		await expectRpcOk(page, "goal.set", {
+			sessionKey: "main",
+			objective: "Make the e2e suite green",
+			criteria: "every spec passes",
+			check: 'grep -q "ok" out.txt',
+			maxTurns: 3,
+			start: false,
+		});
+		const banner = page.locator("#chatComposer").getByTestId("goal-banner");
+		const input = page.locator("#chatInput");
+		await input.fill("draft that goes away");
+		await banner.getByRole("button", { name: "Edit the goal", exact: true }).click();
+		await expect(input).toHaveValue(
+			"/goal --check 'grep -q \"ok\" out.txt' Make the e2e suite green done when: every spec passes --turns 3",
+		);
+		await expect(input).toBeFocused();
+
+		// A paused goal can be edited too.
+		await banner.getByRole("button", { name: "Pause the goal", exact: true }).click();
+		await expect(banner.getByText("Paused", { exact: true })).toBeVisible();
+		await expect(banner.getByRole("button", { name: "Edit the goal", exact: true })).toBeVisible();
+		await expectRpcOk(page, "goal.set", { sessionKey: "main", objective: "Plain goal", start: false });
+		await expect(banner.getByText("Plain goal", { exact: true })).toBeVisible();
+		await input.fill("");
+		await banner.getByRole("button", { name: "Edit the goal", exact: true }).click();
+		await expect(input).toHaveValue(/^\/goal Plain goal( --turns \d+)?$/);
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the banner shows the goal when the page opens on the session", async ({ page }) => {
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);

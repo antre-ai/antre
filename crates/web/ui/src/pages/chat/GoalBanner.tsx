@@ -9,8 +9,9 @@ import { withReason } from "../../refusal";
 import { connected } from "../../signals";
 import { sessionStore } from "../../stores/session-store";
 import { showToast } from "../../ui";
-import { changeGoal, type GoalStatus, goalReasonText, refreshGoal, sessionGoal, watchGoal } from "./goal";
+import { changeGoal, type GoalStatus, goalCommand, goalReasonText, refreshGoal, sessionGoal, watchGoal } from "./goal";
 import { keepFocusAfter } from "./keep-focus-after";
+import { replaceComposer } from "./panes/composer";
 import { RunBanner } from "./RunBanner";
 
 /** A stopped goal has no banner. */
@@ -67,6 +68,9 @@ export function GoalBanner() {
 			}
 			actions={
 				<>
+					{status === "active" || status === "paused" ? (
+						<IconButton icon="edit" label={t("goal.edit")} onClick={() => replaceComposer(goalCommand(goal))} />
+					) : null}
 					{status === "active" ? (
 						<IconButton icon="pause" label={t("goal.pause")} disabled={busy} onClick={() => void act("pause")} />
 					) : null}

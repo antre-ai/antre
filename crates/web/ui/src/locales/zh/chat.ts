@@ -790,6 +790,7 @@ export default {
 		},
 		lastCheck: "上次检查：{{reason}}",
 		pause: "暂停目标",
+		edit: "编辑目标",
 		resume: "继续目标",
 		stop: "停止目标",
 		dismiss: "关闭",

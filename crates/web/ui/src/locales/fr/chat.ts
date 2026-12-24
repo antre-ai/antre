@@ -869,6 +869,7 @@ export default {
 		},
 		lastCheck: "Dernière vérification : {{reason}}",
 		pause: "Mettre l’objectif en pause",
+		edit: "Modifier l’objectif",
 		resume: "Reprendre l’objectif",
 		stop: "Arrêter l’objectif",
 		dismiss: "Masquer",

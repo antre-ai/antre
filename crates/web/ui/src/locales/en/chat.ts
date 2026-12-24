@@ -866,6 +866,7 @@ export default {
 		},
 		lastCheck: "Last check: {{reason}}",
 		pause: "Pause the goal",
+		edit: "Edit the goal",
 		resume: "Resume the goal",
 		stop: "Stop the goal",
 		dismiss: "Dismiss",

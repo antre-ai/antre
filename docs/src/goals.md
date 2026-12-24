@@ -43,7 +43,10 @@ channel.
 
 The goal heads the composer: the objective, its status, the turn count, and
 buttons to pause, resume or stop it. The last check's reason, the completion
-criteria and the validation command sit under it.
+criteria and the validation command sit under it. While the goal is running or
+paused, **Edit** puts the `/goal` command that sets it (objective, `--check`,
+`done when:` and `--turns`) in the message box: change it and send it to replace
+the goal, which starts again from turn 0.
 
 Each turn the goal starts shows in the transcript as a thin marker ("Goal
 continues · Turn 12") with the suggested next step or the validation command

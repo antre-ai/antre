@@ -20,6 +20,11 @@ export function insertIntoComposer(text: string): void {
 	rewriteComposer((current) => (current.trim() ? `${current.replace(/\s+$/, "")}\n\n${text}` : text));
 }
 
+/** Replace what the composer holds with `text` and focus it. */
+export function replaceComposer(text: string): void {
+	rewriteComposer(() => text);
+}
+
 /** A fenced block whose fence is longer than any backtick run in `body`. */
 export function fenced(body: string, lang = ""): string {
 	const longest = Math.max(2, ...(body.match(/`+/g) ?? []).map((run) => run.length));
