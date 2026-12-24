@@ -558,6 +558,34 @@ async fn test_null_optional_array_params_are_treated_as_absent() {
 }
 
 #[tokio::test]
+async fn test_empty_lists_and_null_words_are_treated_as_absent() {
+    let (provider, seen_tool_names) = MockProvider::with_capture("done", "mock");
+    let spawn_tool = SpawnAgentTool::new(
+        make_empty_provider_registry(),
+        provider,
+        registry_with_tools(&["spawn_agent", "exec", "web_fetch", "task_list"]),
+    );
+
+    let params = serde_json::json!({
+        "task": "analyze code",
+        "allow_tools": [],
+        "active_tools": [],
+        "account": "null",
+        "model": "null",
+        "preset": "None",
+    });
+    let result = spawn_tool.execute(params).await.unwrap();
+    assert_eq!(result["text"], "done");
+    let mut seen = seen_tool_names.lock().unwrap().clone();
+    seen.sort();
+    assert_eq!(seen, vec![
+        "exec".to_string(),
+        "task_list".to_string(),
+        "web_fetch".to_string(),
+    ]);
+}
+
+#[tokio::test]
 async fn test_missing_task_parameter() {
     let (provider, _) = MockProvider::with_capture("nope", "mock");
     let spawn_tool = SpawnAgentTool::new(

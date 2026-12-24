@@ -10,7 +10,7 @@ use {async_trait::async_trait, tracing::info};
 use crate::{
     error::Error,
     model_account::{self, ACCOUNT_PARAMS},
-    params::{bool_param, str_param, str_param_any, string_array_param, u64_param},
+    params::{bool_param, selector_param_any, str_param, string_array_param, u64_param},
     spawn_agent_tasks::SpawnTaskStore,
 };
 
@@ -279,7 +279,7 @@ impl SpawnAgentTool {
         &self,
         params: &serde_json::Value,
     ) -> crate::Result<(Option<String>, Option<AgentPreset>)> {
-        let explicit_name = str_param(params, "preset").map(String::from);
+        let explicit_name = selector_param_any(params, &["preset"]).map(String::from);
 
         let Some(ref agents_config) = self.agents_config else {
             if explicit_name.is_some() {
@@ -748,7 +748,7 @@ impl SpawnAgentTool {
         let config = antre_config::discover_and_load();
         let runtime_limits =
             AgentRuntimeLimits::resolve_for_spawned_agent(&config.tools, preset.as_ref());
-        let chosen_model = str_param(params, "model")
+        let chosen_model = selector_param_any(params, &["model"])
             .map(String::from)
             .or_else(|| preset.as_ref().and_then(|p| p.model.clone()));
 
@@ -781,12 +781,16 @@ impl SpawnAgentTool {
             .as_ref()
             .map(|p| p.tool_controls.clone())
             .unwrap_or_default();
-        // Models often send `null` for optional fields they leave unset.
+        // Models often send `null` or `[]` for optional fields they leave
+        // unset; an empty whitelist would hide every tool from the sub-agent.
         if params
             .get("active_tools")
             .is_some_and(|value| !value.is_null())
         {
-            tool_controls.active_tools = Some(string_array_param(params, "active_tools")?);
+            let active_tools = string_array_param(params, "active_tools")?;
+            if !active_tools.is_empty() {
+                tool_controls.active_tools = Some(active_tools);
+            }
         }
         if let Some(value) = params.get("tool_choice").filter(|value| !value.is_null()) {
             tool_controls.tool_choice = Some(
@@ -802,10 +806,10 @@ impl SpawnAgentTool {
             )));
         }
 
-        let asked_account = str_param_any(params, ACCOUNT_PARAMS);
+        let asked_account = selector_param_any(params, ACCOUNT_PARAMS);
         let preset_account = preset
             .as_ref()
-            .filter(|_| str_param(params, "model").is_none())
+            .filter(|_| selector_param_any(params, &["model"]).is_none())
             .and_then(|preset| preset.account.as_deref());
         let parent_account = str_param(params, PARENT_ACCOUNT_KEY);
         let (provider, account_id, account_notice) = {

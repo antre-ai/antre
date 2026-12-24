@@ -63,17 +63,22 @@ impl AgentToolControls {
             return Self::default();
         };
 
-        let active_tools = context.get("active_tools").and_then(|value| {
-            value.as_array().map(|items| {
-                items
-                    .iter()
-                    .filter_map(serde_json::Value::as_str)
-                    .map(str::trim)
-                    .filter(|name| !name.is_empty())
-                    .map(str::to_string)
-                    .collect::<Vec<_>>()
+        // An empty list is how models write "unset"; hiding every tool is
+        // `tool_choice: none`.
+        let active_tools = context
+            .get("active_tools")
+            .and_then(|value| {
+                value.as_array().map(|items| {
+                    items
+                        .iter()
+                        .filter_map(serde_json::Value::as_str)
+                        .map(str::trim)
+                        .filter(|name| !name.is_empty())
+                        .map(str::to_string)
+                        .collect::<Vec<_>>()
+                })
             })
-        });
+            .filter(|names| !names.is_empty());
 
         let tool_choice =
             context.get("tool_choice").and_then(|value| {
@@ -663,6 +668,16 @@ mod tests {
                 name: "classify_destination".to_string(),
             })
         );
+    }
+
+    #[test]
+    fn an_empty_active_tools_list_is_unset() {
+        for active in [serde_json::json!([]), serde_json::json!(["", "  "])] {
+            let context = serde_json::json!({ "active_tools": active });
+            let controls = AgentToolControls::from_tool_context(Some(&context));
+            assert!(controls.active_tools.is_none());
+            assert!(controls.is_empty());
+        }
     }
 
     #[test]

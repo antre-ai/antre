@@ -103,7 +103,10 @@ LLMs. These controls apply **per agent run** (not per iteration within a run)
 and are available on agent presets, `spawn_agent`, and `cron` `agentTurn`
 payloads.
 
-- `active_tools` filters the tool schemas visible to the agent.
+- `active_tools` filters the tool schemas visible to the agent. An empty list
+  means no filter, like leaving it out: to send no tools, use
+  `tool_choice: none`. A call to a tool the list leaves out is refused with a
+  message saying the tool exists but is not enabled for this run.
 - `tool_choice` controls provider-level tool selection:
   - `auto` — model decides (default).
   - `any` — model must call some tool but chooses which one.

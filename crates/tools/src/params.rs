@@ -24,6 +24,17 @@ pub fn str_param_any<'a>(params: &'a Value, keys: &[&str]) -> Option<&'a str> {
     keys.iter().find_map(|key| str_param(params, key))
 }
 
+/// Like [`str_param_any`] for an optional selector (a model, account or
+/// preset): models often write the words `"null"` or `"none"` for one they
+/// leave unset, which no real selector is named.
+pub fn selector_param_any<'a>(params: &'a Value, keys: &[&str]) -> Option<&'a str> {
+    str_param_any(params, keys).filter(|value| {
+        !["null", "none", "undefined"]
+            .iter()
+            .any(|word| value.eq_ignore_ascii_case(word))
+    })
+}
+
 /// Like [`str_param`] but returns a `crate::Error` when missing.
 pub fn require_str<'a>(params: &'a Value, key: &str) -> crate::Result<&'a str> {
     str_param(params, key)
@@ -109,6 +120,19 @@ mod tests {
     fn str_param_any_finds_first_match() {
         let p = json!({"chatId": "42"});
         assert_eq!(str_param_any(&p, &["chat_id", "chatId"]), Some("42"));
+    }
+
+    #[test]
+    fn selector_param_any_treats_null_words_as_unset() {
+        for value in ["null", "None", " undefined "] {
+            let p = json!({ "account": value });
+            assert_eq!(selector_param_any(&p, &["account"]), None, "{value}");
+        }
+        let p = json!({ "account_id": "work" });
+        assert_eq!(
+            selector_param_any(&p, &["account", "account_id"]),
+            Some("work")
+        );
     }
 
     #[test]
