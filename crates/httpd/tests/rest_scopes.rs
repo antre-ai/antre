@@ -53,7 +53,12 @@ struct Server {
 impl Server {
     /// A server with a password set, so that only credentials give access.
     async fn start() -> Self {
-        let server = Self::without_password().await;
+        Self::start_with(GatewayServices::noop()).await
+    }
+
+    /// [`Self::start`] with these services.
+    async fn start_with(services: GatewayServices) -> Self {
+        let server = Self::build(services, |router| router).await;
         server
             .store
             .set_initial_password(&uuid::Uuid::new_v4().to_string())
@@ -68,6 +73,13 @@ impl Server {
     }
 
     async fn with_routes(change: impl FnOnce(Router<AppState>) -> Router<AppState>) -> Self {
+        Self::build(GatewayServices::noop(), change).await
+    }
+
+    async fn build(
+        services: GatewayServices,
+        change: impl FnOnce(Router<AppState>) -> Router<AppState>,
+    ) -> Self {
         // The directories are global: a test that ends must not delete the ones
         // another test running in this process now uses (`cargo test` threads).
         let dir = tempfile::tempdir().unwrap();
@@ -83,7 +95,7 @@ impl Server {
         );
         let state = GatewayState::with_options(
             auth::resolve_auth(None, None),
-            GatewayServices::noop(),
+            services,
             antre_config::AntreConfig::default(),
             antre_gateway::state::empty_provider_registry(),
             None,

@@ -5,11 +5,12 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 use {
     futures::{SinkExt, StreamExt},
     serde_json::{Value, json},
-    tokio::net::TcpStream,
+    tokio::{net::TcpStream, sync::broadcast::error::RecvError},
     tokio_tungstenite::{
         MaybeTlsStream, WebSocketStream, connect_async,
         tungstenite::{Message, client::IntoClientRequest},
     },
+    tracing_subscriber::{Layer, filter::LevelFilter, layer::SubscriberExt},
 };
 
 use {
@@ -17,8 +18,10 @@ use {
     antre_gateway::{
         approval::GatewayApprovalBroadcaster,
         broadcast::{BroadcastOpts, broadcast},
+        logs::{LiveLogsService, LogBroadcastLayer, LogBuffer},
         mcp_host::GatewayMcpHost,
         mcp_service::LiveMcpService,
+        services::GatewayServices,
         state::{GatewayState, empty_provider_registry},
     },
     antre_mcp::{
@@ -208,19 +211,25 @@ async fn a_key_receives_only_the_events_of_its_scopes() {
     );
 }
 
-/// An MCP server's question through the real host, with the store that
-/// `mcp.elicitation.resolve` answers it in.
+/// An MCP service without servers, which keeps the questions they ask.
+fn mcp_service() -> Arc<LiveMcpService> {
+    Arc::new(LiveMcpService::new(
+        Arc::new(McpManager::new(McpRegistry::new())),
+        HashMap::new(),
+        None,
+    ))
+}
+
+/// An MCP server's question through the real host, with the store of `live`
+/// that it waits in.
 fn ask_mcp_question(
     state: &Arc<GatewayState>,
+    live: Arc<LiveMcpService>,
+    schema: ElicitationSchema,
 ) -> (
     tokio::task::JoinHandle<ElicitResult>,
     Arc<PendingElicitations>,
 ) {
-    let live = Arc::new(LiveMcpService::new(
-        Arc::new(McpManager::new(McpRegistry::new())),
-        HashMap::new(),
-        None,
-    ));
     let projects = tempfile::tempdir().unwrap();
     let host = GatewayMcpHost::new(
         Arc::clone(state),
@@ -236,7 +245,7 @@ fn ask_mcp_question(
             server: "forms".into(),
             session_key: Some("main".into()),
             message: "secret".into(),
-            schema: ElicitationSchema::default(),
+            schema,
         })
         .await
         .unwrap()
@@ -258,7 +267,8 @@ async fn only_a_key_that_answers_mcp_questions_receives_them() {
     ];
     let mut approver_socket = server.socket(&approver).await;
 
-    let (question, store) = ask_mcp_question(&server.state);
+    let (question, store) =
+        ask_mcp_question(&server.state, mcp_service(), ElicitationSchema::default());
     let requested = next_event_among(&mut approver_socket, &["questions.requested"]).await;
     assert_eq!(requested["payload"]["kind"], "elicitation", "{requested}");
     assert_eq!(requested["payload"]["message"], "secret", "{requested}");
@@ -317,6 +327,158 @@ async fn only_a_key_that_answers_mcp_questions_receives_them() {
         assert_eq!(
             next(next_event_among(&mut approver_socket, &watched).await).as_deref(),
             Some(*event)
+        );
+    }
+}
+
+/// A form whose refusals name its fields, a limit, the allowed values and the
+/// rejected one.
+fn launch_form() -> ElicitationSchema {
+    serde_json::from_value(json!({
+        "type": "object",
+        "properties": {
+            "launch_code": { "type": "string", "maxLength": 4 },
+            "colours": { "type": "array", "items": { "enum": ["ultraviolet"] } },
+        },
+    }))
+    .unwrap()
+}
+
+/// What of `launch_form` and its answers shows in `text`.
+fn form_details_in(text: &str) -> Vec<&'static str> {
+    [
+        "launch_code",
+        "colours",
+        "ultraviolet",
+        "chartreuse",
+        "Some(4)",
+    ]
+    .into_iter()
+    .filter(|detail| text.contains(detail))
+    .collect()
+}
+
+/// Send the log lines to the WebSocket clients, as the gateway runtime does.
+fn forward_logs(state: &Arc<GatewayState>, buffer: &LogBuffer) {
+    let state = Arc::clone(state);
+    let mut entries = buffer.subscribe();
+    tokio::spawn(async move {
+        loop {
+            match entries.recv().await {
+                Ok(entry) => {
+                    let payload = serde_json::to_value(entry).unwrap();
+                    broadcast(&state, "logs.entry", payload, BroadcastOpts {
+                        drop_if_slow: true,
+                        ..Default::default()
+                    })
+                    .await;
+                },
+                Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Closed) => break,
+            }
+        }
+    });
+}
+
+#[tokio::test]
+async fn the_logs_never_show_a_read_key_the_form_of_an_mcp_server() {
+    let buffer = LogBuffer::new(4096);
+    // The test runtime runs every task on this thread, the server's included.
+    let _subscriber = tracing::subscriber::set_default(
+        tracing_subscriber::registry()
+            .with(LogBroadcastLayer::new(buffer.clone()).with_filter(LevelFilter::DEBUG)),
+    );
+    let live = mcp_service();
+    let mut services = GatewayServices::noop();
+    services.mcp = Arc::clone(&live) as _;
+    services.logs = Arc::new(LiveLogsService::new(buffer.clone()));
+    let server = Server::start_with(services).await;
+    forward_logs(&server.state, &buffer);
+    let end = "every answer was sent";
+    let reader = server.key(&[READ]).await;
+    let mut reader_socket = server.socket(&reader).await;
+    let watcher = tokio::spawn(async move {
+        let mut seen = Vec::new();
+        loop {
+            let entry =
+                next_event_among(&mut reader_socket, &["logs.entry"]).await["payload"].take();
+            if entry["message"] == end {
+                return seen;
+            }
+            seen.push(entry);
+        }
+    });
+
+    let mut approver = server.socket(&server.key(&[READ, APPROVALS]).await).await;
+    let mut browser = server.socket(&server.session().await).await;
+    let switched = ws_call(&mut browser, "sessions.switch", json!({ "key": "main" })).await;
+    assert_eq!(switched["ok"], true, "{switched}");
+    let (question, store) = ask_mcp_question(&server.state, live, launch_form());
+    let requested = next_event_among(&mut approver, &["questions.requested"]).await;
+    let id = requested["payload"]["id"].as_str().unwrap().to_string();
+
+    let resolved = ws_call(
+        &mut approver,
+        "mcp.elicitation.resolve",
+        json!({ "requestId": id, "action": "accept", "content": { "colours": ["chartreuse"] } }),
+    )
+    .await;
+    assert_eq!(
+        form_details_in(&resolved["error"]["message"].to_string()),
+        ["colours", "ultraviolet", "chartreuse"],
+        "{resolved}"
+    );
+    for (content, quoted) in [
+        (
+            json!({ "launch_code": "12345" }),
+            &["launch_code", "Some(4)"][..],
+        ),
+        // Not even a form: the parameters are refused before the schema is read.
+        (json!("chartreuse"), &["chartreuse"]),
+    ] {
+        let answered = ws_call(
+            &mut browser,
+            "questions.answer",
+            json!({
+                "id": id,
+                "sessionKey": "main",
+                "reply": { "type": "form", "content": content },
+            }),
+        )
+        .await;
+        assert_eq!(
+            form_details_in(&answered["error"]["message"].to_string()),
+            quoted,
+            "{answered}"
+        );
+    }
+    store.resolve(&id, ElicitResult::decline()).await.unwrap();
+    question.await.unwrap();
+    tracing::info!("{end}");
+
+    let seen = watcher.await.unwrap();
+    for method in ["mcp.elicitation.resolve", "questions.answer"] {
+        assert!(
+            seen.iter()
+                .any(|entry| entry["level"] == "WARN" && entry["fields"]["method"] == method),
+            "the refused {method} is not in the logs"
+        );
+    }
+    let mut kept = Vec::new();
+    for method in ["logs.tail", "logs.list"] {
+        let answer = server
+            .rpc_with(&reader, method, json!({ "limit": 4096 }))
+            .await;
+        let entries = answer["payload"]["entries"].as_array().cloned();
+        let entries = entries.unwrap_or_default();
+        assert!(!entries.is_empty(), "{method}: {answer}");
+        kept.extend(entries);
+    }
+    for entry in seen.iter().chain(&kept) {
+        assert_eq!(
+            form_details_in(&entry.to_string()),
+            Vec::<&str>::new(),
+            "{entry}"
         );
     }
 }

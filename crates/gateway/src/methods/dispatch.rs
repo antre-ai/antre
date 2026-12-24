@@ -527,6 +527,11 @@ const PAIRING_METHODS: &[&str] = &[
     "node.rename",
 ];
 
+/// Methods whose errors may quote the form of an MCP server (its fields,
+/// limits and allowed values) or the rejected answer. `operator.read` keys see
+/// the logs, so these messages only go back to the caller.
+const FORM_ANSWER_METHODS: &[&str] = &["questions.answer", "mcp.elicitation.resolve"];
+
 fn is_in(method: &str, list: &[&str]) -> bool {
     list.contains(&method)
 }
@@ -658,7 +663,9 @@ impl MethodRegistry {
                 ResponseFrame::ok(&request_id, payload)
             },
             Err(err) => {
-                if err.code == error_codes::UNAVAILABLE {
+                if is_in(&method, FORM_ANSWER_METHODS) {
+                    warn!(method, request_id = %request_id, code = %err.code, "answer failed, reason withheld from the logs");
+                } else if err.code == error_codes::UNAVAILABLE {
                     debug!(method, request_id = %request_id, code = %err.code, msg = %err.message, "method unavailable");
                 } else {
                     warn!(method, request_id = %request_id, code = %err.code, msg = %err.message, "method error");
