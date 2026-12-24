@@ -112,20 +112,22 @@ pub(crate) fn sub_agent_origin(task: &SpawnTask) -> antre_protocol::MessageOrigi
     })
 }
 
-/// The turn in which the parent agent tells the user what a background
-/// task found. It runs with every tool denied, so it cannot start another
-/// background task whose result would come back the same way.
+/// The turn in which the parent agent takes a background task's result.
+/// It runs with the session's own tools, so an orchestrator can check the
+/// result and start its next tasks; it is not the user's message, so it
+/// does not re-test held-back provider accounts.
 #[must_use]
 pub(crate) fn summary_turn(session_key: &str, task: &SpawnTask) -> Value {
     let (title, text) = announcement(task);
     let prompt = format!(
         "[{title}]\n\n{text}\n\nThis comes from a background task you started earlier, not \
-         from the user. Tell the user what it found in a few sentences."
+         from the user. Check its result against its sources if needed. When the work the user \
+         asked for goes on from here (the next steps of your plan, further tasks), carry on \
+         with it. Then tell the user what the task found and what you did."
     );
     json!({
         "sessionKey": session_key,
         "text": prompt,
-        "_tool_policy": { "deny": ["*"] },
         crate::params::MESSAGE_ORIGIN: sub_agent_origin(task),
     })
 }
@@ -381,19 +383,19 @@ mod tests {
     }
 
     #[test]
-    fn the_summary_turn_carries_the_outcome_and_denies_every_tool() {
+    fn the_summary_turn_carries_the_outcome_with_the_sessions_own_tools() {
         let params = summary_turn(
             "main",
             &task(SpawnTaskStatus::Completed, Some("all good"), None),
         );
         assert_eq!(params["sessionKey"], "main");
-        assert_eq!(params["_tool_policy"], json!({ "deny": ["*"] }));
+        assert!(params.get("_tool_policy").is_none(), "{params}");
+        assert!(params.get(crate::params::USER_SENT).is_none(), "{params}");
         let text = params["text"].as_str().unwrap();
         assert!(text.starts_with("[Background task finished]"), "{text}");
         assert!(text.contains("summarize the logs\n\nall good"), "{text}");
         assert!(text.contains("not from the user"), "{text}");
-        let policy: antre_tools::policy::ToolPolicy =
-            serde_json::from_value(params["_tool_policy"].clone()).unwrap();
-        assert!(!policy.is_allowed("spawn_agent"));
+        assert!(text.contains("carry on"), "{text}");
+        assert!(text.contains("what you did"), "{text}");
     }
 }

@@ -32,8 +32,10 @@ happens.
 ## Results reach the parent, even when it is idle
 
 When a background task finishes, the agent of the session that started it
-gets the result in a new turn and tells the user what it found, in the web UI
-and on the session's channel (see
+gets the result in a new turn, with the session's usual tools. It can check
+the result, carry on with the work the user asked for (an orchestrator starts
+its next tasks there), and tells the user what the task found and what it did,
+in the web UI and on the session's channel (see
 [Delivery](delivery.md#background-sub-agents-report-back)). This works whether
 or not the parent session is in the middle of a turn: the turn waits for the
 current one to end, and starts right away when the session is idle.

@@ -148,14 +148,17 @@ returns `{"messages": [{"seq", "text", "steering", "queuedAtMs"}], "reason"}`).
 
 A `spawn_agent` call with `nonblocking: true` keeps running after the turn that
 started it ends. When it finishes, the parent agent gets the result in a new
-turn of its own and tells the user what it found, unless it already read the
-result with `spawn_result`. The turn is queued like any message, so it starts
-only after the parent's current turn ends. Its reply reaches the session's
-channel like any other reply. Each result is handed over only once, and each
-costs one model call.
+turn of its own, unless it already read the result with `spawn_result`. The
+turn is queued like any message, so it starts only after the parent's current
+turn ends. Its reply reaches the session's channel like any other reply. Each
+result is handed over only once.
 
-That turn runs with every tool denied, so it cannot start another background
-task whose result would come back the same way. In the transcript, it appears
+That turn runs with the session's usual tools and tool policy. The agent is
+told the result comes from its own task, not from the user: it can check it,
+carry on with the work the user asked for (an orchestrator starts its next
+tasks there), then tells the user what the task found and what it did. It is
+not a message from the user, so it does not retry a provider account held back
+by a limit. In the transcript, it appears
 as a message labelled "[Background task finished]" (or "failed") before the
 agent's reply. If the turn cannot start, the result is posted as is, as a
 notice. Results longer than 8,000 characters are cut; the full text stays
