@@ -6,12 +6,17 @@
 //! 1. **Fenced blocks**: `` ```tool_call\n{...}\n``` ``
 //! 2. **XML function calls**: `<function=name><parameter=key>value</parameter></function>`
 //! 3. **XML invoke calls**: `<invoke name="..."><arg name="...">value</arg></invoke>`
-//! 4. **Zhipu (Z.AI) XML**: `<tool_call>name<arg_key>k</arg_key><arg_value>v</arg_value></tool_call>`
+//! 4. **Zhipu (Z.AI) XML**: `<tool_call>name<arg_key>k</arg_key><arg_value>v</arg_value></tool_call>`,
+//!    also without the wrapper (see [`glm`])
 //! 5. **Bare JSON**: `{"tool": "name", "arguments": {...}}`
 
 use std::fmt::Write;
 
 use crate::{json_repair, model::ToolCall};
+
+mod glm;
+
+pub use glm::{repair_leaked_tool_call, repair_leaked_tool_calls};
 
 /// Maximum length for synthetic tool call IDs (OpenAI compatibility).
 const SYNTHETIC_TOOL_CALL_ID_MAX_LEN: usize = 40;
@@ -75,6 +80,7 @@ pub fn parse_tool_calls_from_text(text: &str) -> (Vec<ToolCall>, Option<String>)
 
     // 4. Find Zhipu (Z.AI) <tool_call>name<arg_key>...</arg_key><arg_value>...</arg_value></tool_call> blocks.
     collect_zhipu_blocks(text, &mut blocks);
+    glm::collect_unwrapped_blocks(text, &mut blocks);
 
     // 5. Find bare JSON {"tool": ...} blocks.
     collect_bare_json_blocks(text, &mut blocks);
@@ -1008,13 +1014,16 @@ between
         assert!(rem.contains("between"));
     }
 
-    /// Unclosed Zhipu block is gracefully skipped — no panic, no partial call.
+    /// A Zhipu block missing only `</tool_call>` still has complete arguments,
+    /// and GLM writes it that way.
     #[test]
-    fn zhipu_unclosed_block_skipped() {
+    fn zhipu_unclosed_block_with_complete_arguments_is_parsed() {
         let text =
             r#"before <tool_call>exec<arg_key>command</arg_key><arg_value>ls</arg_value> no-close"#;
-        let (calls, _remaining) = parse_tool_calls_from_text(text);
-        assert!(calls.is_empty());
+        let (calls, remaining) = parse_tool_calls_from_text(text);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].arguments["command"], "ls");
+        assert_eq!(remaining.as_deref(), Some("before\nno-close"));
     }
 
     /// Empty tool name is rejected (not a Zhipu block, advance past opener).

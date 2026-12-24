@@ -167,3 +167,66 @@ fn resolve_tool_lookup_falls_back_to_legacy_name_when_no_public_tool_exists() {
     assert_eq!(resolved_name, "web_search_wasm");
     assert_eq!(tool.name(), "web_search_wasm");
 }
+
+fn registry_with(names: &[&'static str]) -> ToolRegistry {
+    let mut tools = ToolRegistry::new();
+    for name in names {
+        tools.register(Box::new(LargeResultTool {
+            tool_name: name,
+            payload: String::new(),
+        }));
+    }
+    tools
+}
+
+#[test]
+fn shell_names_resolve_to_exec() {
+    let tools = registry_with(&["exec", "read_file"]);
+    for name in ["bash", "sh", "Shell"] {
+        let (tool, resolved) = resolve_tool_lookup(&tools, name);
+        assert_eq!(tool.expect("exec stands in").name(), "exec", "{name}");
+        assert_eq!(resolved, "exec");
+    }
+    assert_eq!(tool_alias_target("read_file"), None);
+}
+
+#[test]
+fn a_shell_name_stays_unknown_without_exec() {
+    let tools = registry_with(&["read_file"]);
+    let (tool, resolved) = resolve_tool_lookup(&tools, "bash");
+    assert!(tool.is_none());
+    assert_eq!(resolved, "bash");
+}
+
+#[test]
+fn a_registered_tool_wins_over_an_alias() {
+    let tools = registry_with(&["exec", "bash"]);
+    let (tool, resolved) = resolve_tool_lookup(&tools, "bash");
+    assert_eq!(tool.expect("bash is registered").name(), "bash");
+    assert_eq!(resolved, "bash");
+}
+
+#[test]
+fn an_unknown_tool_names_the_closest_ones() {
+    let tools = registry_with(&["exec", "read_file", "write_file", "tool_search"]);
+    let message = unknown_tool_message(&tools, "read_files");
+    assert!(
+        message.starts_with("unknown tool: read_files."),
+        "{message}"
+    );
+    assert!(message.contains("Closest tools: read_file"), "{message}");
+    assert!(message.contains("tool_search"), "{message}");
+
+    let message = unknown_tool_message(&registry_with(&["exec"]), "zzzzzzzz");
+    assert_eq!(message, "unknown tool: zzzzzzzz.");
+}
+
+#[test]
+fn an_inactive_tool_is_said_to_exist() {
+    let active = ["web_fetch".to_string(), "read_file".to_string()]
+        .into_iter()
+        .collect();
+    let message = inactive_tool_message("exec", &active);
+    assert!(message.contains("tool `exec` exists"), "{message}");
+    assert!(message.contains("read_file, web_fetch"), "{message}");
+}

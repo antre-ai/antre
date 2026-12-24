@@ -424,6 +424,12 @@ Streaming transport failures include timeout/connection flags and the underlying
 cause, with the request URL removed. These errors are distinct from HTTP model
 availability or authentication errors.
 
+GLM models sometimes write a tool call as text in their own format
+(`exec<arg_key>command</arg_key><arg_value>ls</arg_value>`, with or without the
+`<tool_call>` wrapper), or put that markup in the name of a native call. Antre
+rebuilds both into normal tool calls, and runs a call to `bash`, `sh` or
+`shell` with `exec`.
+
 ### MiniMax
 
 The built-in `minimax` provider uses the OpenAI-compatible chat completions

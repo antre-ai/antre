@@ -19,6 +19,7 @@ use crate::{
     tool_loop_detector::ToolCallFingerprint,
     tool_parsing::{
         looks_like_failed_tool_call, new_synthetic_tool_call_id, parse_tool_calls_from_text,
+        repair_leaked_tool_calls,
     },
     tool_registry::ToolRegistry,
 };
@@ -30,14 +31,16 @@ use super::{
     channel_binding_from_tool_context, dispatch_after_llm_call_hook,
     dispatch_before_agent_start_hook, empty_tool_name_retry_prompt,
     explicit_shell_command_from_user_content, find_empty_tool_name_call, finish_agent_run,
-    has_named_tool_call, instrumentation, is_substantive_answer_text, log_tool_argument_diagnostic,
-    record_answer_text, record_turn_stagnation_metric, resolve_tool_lookup,
+    has_named_tool_call, inactive_tool_message, instrumentation, is_substantive_answer_text,
+    log_tool_argument_diagnostic, record_answer_text, record_turn_stagnation_metric,
+    resolve_tool_lookup,
     retry::{
         RATE_LIMIT_MAX_RETRIES, is_context_window_error, next_retry_delay_ms,
         resolve_agent_max_iterations,
     },
     sanitize_tool_name,
     tool_result::{sanitize_tool_result, tool_result_failure},
+    unknown_tool_message,
 };
 
 use crate::{
@@ -456,6 +459,11 @@ pub async fn run_agent_loop_with_context_and_limits(
             );
         }
 
+        let repaired = repair_leaked_tool_calls(&mut response.tool_calls);
+        if repaired > 0 {
+            info!(count = repaired, "rebuilt tool calls with argument markup in their name");
+        }
+
         // Fallback: parse tool calls from model text if the provider returned
         // no structured tool calls (some providers/models emit text-based calls).
         if response.tool_calls.is_empty()
@@ -720,8 +728,9 @@ pub async fn run_agent_loop_with_context_and_limits(
                             "tool `{tc_name}` cannot be called: tool use is disabled for this turn"
                         )
                     } else {
-                        format!(
-                            "tool `{tc_name}` is not active for this turn; choose one of the currently available tools"
+                        inactive_tool_message(
+                            &tc_name,
+                            active_tool_names.as_ref().unwrap_or(&HashSet::new()),
                         )
                     };
                     Some(reason)
@@ -890,7 +899,7 @@ pub async fn run_agent_loop_with_context_and_limits(
                             },
                         }
                     } else {
-                        let err_str = format!("unknown tool: {tc_name}");
+                        let err_str = unknown_tool_message(tools, &tc_name);
                         (
                             false,
                             serde_json::json!({ "error": err_str }),

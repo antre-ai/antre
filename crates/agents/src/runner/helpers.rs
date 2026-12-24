@@ -431,6 +431,26 @@ pub(crate) fn legacy_public_tool_alias(name: &str) -> Option<&str> {
     name.strip_suffix("_wasm").filter(|base| !base.is_empty())
 }
 
+/// Shell names models reach for (GLM calls `bash`); Antre's shell tool is `exec`.
+const SHELL_TOOL_ALIASES: &[&str] = &[
+    "bash",
+    "sh",
+    "zsh",
+    "shell",
+    "terminal",
+    "run_shell",
+    "run_command",
+    "execute_command",
+];
+
+/// The tool an alias stands for, when the alias is not a tool itself.
+pub(crate) fn tool_alias_target(name: &str) -> Option<&'static str> {
+    SHELL_TOOL_ALIASES
+        .iter()
+        .any(|alias| alias.eq_ignore_ascii_case(name))
+        .then_some("exec")
+}
+
 pub(crate) fn resolve_tool_lookup<'a>(
     tools: &crate::tool_registry::ToolRegistry,
     name: &'a str,
@@ -443,8 +463,96 @@ pub(crate) fn resolve_tool_lookup<'a>(
     {
         return (Some(tool), Cow::Owned(alias.to_string()));
     }
+    if let Some(tool) = tools.get(name) {
+        return (Some(tool), Cow::Borrowed(name));
+    }
+    if let Some(target) = tool_alias_target(name)
+        && let Some(tool) = tools.get(target)
+    {
+        return (Some(tool), Cow::Borrowed(target));
+    }
 
-    (tools.get(name), Cow::Borrowed(name))
+    (None, Cow::Borrowed(name))
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = (above + 1)
+                .min(row[j] + 1)
+                .min(diagonal + usize::from(ca != *cb));
+            diagonal = above;
+        }
+    }
+    row[b.len()]
+}
+
+/// Up to five tool names close to `name`, closest first.
+fn closest_tool_names(names: &[String], name: &str) -> Vec<String> {
+    let wanted = name.to_ascii_lowercase();
+    let mut scored: Vec<(usize, &String)> = names
+        .iter()
+        .filter_map(|candidate| {
+            let lower = candidate.to_ascii_lowercase();
+            let distance = edit_distance(&wanted, &lower);
+            let related = lower.contains(&wanted) || wanted.contains(&lower);
+            (related || distance <= 3).then_some((
+                if related {
+                    0
+                } else {
+                    distance
+                },
+                candidate,
+            ))
+        })
+        .collect();
+    scored.sort();
+    scored
+        .into_iter()
+        .take(5)
+        .map(|(_, name)| name.clone())
+        .collect()
+}
+
+/// What a model reads when it calls a tool that is not registered: the
+/// closest real names, and how to load one that exists but is deferred.
+pub(crate) fn unknown_tool_message(
+    tools: &crate::tool_registry::ToolRegistry,
+    name: &str,
+) -> String {
+    let mut message = format!("unknown tool: {name}.");
+    let names = tools.list_names();
+    let closest = closest_tool_names(&names, name);
+    if !closest.is_empty() {
+        message.push_str(&format!(" Closest tools: {}.", closest.join(", ")));
+    }
+    if names.iter().any(|candidate| candidate == "tool_search") {
+        message.push_str(
+            " A tool that exists but is not loaded yet is activated with tool_search (name = its exact name).",
+        );
+    }
+    message
+}
+
+/// What a model reads when it calls a real tool the turn's active list
+/// leaves out: it exists, and which tools it can use instead.
+pub(crate) fn inactive_tool_message(
+    name: &str,
+    active: &std::collections::HashSet<String>,
+) -> String {
+    let mut active: Vec<&str> = active.iter().map(String::as_str).collect();
+    active.sort_unstable();
+    format!(
+        "tool `{name}` exists, but whoever started this turn limited it to these tools: {}. \
+         It cannot be enabled from inside the turn; use one of them, or say in your answer that \
+         `{name}` is needed.",
+        active.join(", ")
+    )
 }
 
 /// Detect an explicit shell command in the latest user turn.

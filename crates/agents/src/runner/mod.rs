@@ -38,14 +38,15 @@ pub(crate) use helpers::{
     channel_binding_from_tool_context, dispatch_after_llm_call_hook,
     dispatch_before_agent_start_hook, empty_tool_name_retry_prompt, enforce_prompt_budget,
     explicit_shell_command_from_user_content, find_empty_tool_name_call, finish_agent_run,
-    has_named_tool_call, is_substantive_answer_text, log_tool_argument_diagnostic,
-    record_answer_text, record_turn_stagnation_metric, reported_prompt_tokens, resolve_tool_lookup,
-    sanitize_tool_name, streaming_tool_call_message_content,
+    has_named_tool_call, inactive_tool_message, is_substantive_answer_text,
+    log_tool_argument_diagnostic, record_answer_text, record_turn_stagnation_metric,
+    reported_prompt_tokens, resolve_tool_lookup, sanitize_tool_name,
+    streaming_tool_call_message_content, unknown_tool_message,
 };
 
 // Items only consumed by test submodules (`tests`, `tests_legacy`).
 #[cfg(test)]
 pub(crate) use helpers::{
     TOOL_RESULT_COMPACTION_PLACEHOLDER, compact_tool_results_oldest_first_in_place,
-    enforce_tool_result_context_budget, legacy_public_tool_alias,
+    enforce_tool_result_context_budget, legacy_public_tool_alias, tool_alias_target,
 };
