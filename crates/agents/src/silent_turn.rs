@@ -29,7 +29,20 @@ use crate::{
 /// Nobody sees these turns, so nobody would stop one that keeps writing.
 const MAX_ITERATIONS: usize = 8;
 
-const MEMORY_FLUSH_SYSTEM_PROMPT: &str = r#"You are a memory management agent. Your job is to review the conversation below and save any important information to memory files using the write_file tool.
+/// Appended to every memory pass prompt: its own tool list is not the
+/// session's, and a remembered tool outage outlives the outage.
+macro_rules! tool_scope_rule {
+    () => {
+        "\n\nThe write_file tool is this memory pass's only tool and says nothing about the \
+         tools the agent has in the conversation. Never record which tools are or are not \
+         available, tool errors, or claims that a tool or the infrastructure is down: they \
+         change from one turn to the next, and a stale note makes the agent stop using a tool \
+         that works."
+    };
+}
+
+const MEMORY_FLUSH_SYSTEM_PROMPT: &str = concat!(
+    r#"You are a memory management agent. Your job is to review the conversation below and save any important information to memory files using the write_file tool.
 
 Save information that would be useful in future conversations:
 - User preferences and working style
@@ -45,7 +58,9 @@ Write to these paths:
 
 Format files as clean Markdown. Be concise but preserve important context.
 Do NOT respond to the user: only use the write_file tool to save memories.
-As soon as everything is saved, or if there is nothing to save, stop calling tools and reply with just NO_REPLY."#;
+As soon as everything is saved, or if there is nothing to save, stop calling tools and reply with just NO_REPLY."#,
+    tool_scope_rule!()
+);
 
 #[must_use]
 fn truncate_at_char_boundary(content: &str, max_bytes: usize) -> &str {
@@ -133,7 +148,8 @@ impl AgentTool for MemoryWriteFileTool {
     }
 }
 
-const SESSION_SUMMARY_SYSTEM_PROMPT: &str = r#"You are a session summarizer. Review the conversation and write a concise summary to memory using the write_file tool.
+const SESSION_SUMMARY_SYSTEM_PROMPT: &str = concat!(
+    r#"You are a session summarizer. Review the conversation and write a concise summary to memory using the write_file tool.
 
 Focus on:
 - What was accomplished (key outcomes and decisions)
@@ -144,9 +160,12 @@ Focus on:
 Write to `memory/YYYY-MM-DD.md` (append, don't overwrite).
 Be concise — 5-15 bullet points maximum.
 Do NOT respond to the user: only use the write_file tool to save the summary.
-As soon as everything is saved, or if there is nothing to save, stop calling tools and reply with just NO_REPLY."#;
+As soon as everything is saved, or if there is nothing to save, stop calling tools and reply with just NO_REPLY."#,
+    tool_scope_rule!()
+);
 
-const PERIODIC_EXTRACT_SYSTEM_PROMPT: &str = r#"You are a memory extraction agent. Review the recent conversation turns below and save any important new information to memory using the write_file tool.
+const PERIODIC_EXTRACT_SYSTEM_PROMPT: &str = concat!(
+    r#"You are a memory extraction agent. Review the recent conversation turns below and save any important new information to memory using the write_file tool.
 
 Save information that would be useful in future conversations:
 - User preferences and working style
@@ -157,7 +176,9 @@ Save information that would be useful in future conversations:
 Write to `memory/YYYY-MM-DD.md` (append, don't overwrite).
 Be concise — only save genuinely new information not already in memory.
 Do NOT respond to the user: only use the write_file tool to save memories.
-As soon as everything is saved, or if there is nothing to save, stop calling tools and reply with just NO_REPLY."#;
+As soon as everything is saved, or if there is nothing to save, stop calling tools and reply with just NO_REPLY."#,
+    tool_scope_rule!()
+);
 
 /// Normalize the date portion of a `memory/YYYY-MM-DD.md` path to today's date.
 ///
@@ -721,6 +742,19 @@ mod tests {
         .unwrap();
 
         assert!(paths.is_empty());
+    }
+
+    #[test]
+    fn every_memory_pass_is_told_its_tool_is_not_the_sessions() {
+        for prompt in [
+            MEMORY_FLUSH_SYSTEM_PROMPT,
+            PERIODIC_EXTRACT_SYSTEM_PROMPT,
+            SESSION_SUMMARY_SYSTEM_PROMPT,
+        ] {
+            assert!(prompt.contains("says nothing about the tools the agent has"));
+            assert!(prompt.contains("Never record which tools are or are not available"));
+            assert!(prompt.contains("reply with just NO_REPLY."));
+        }
     }
 
     #[test]
