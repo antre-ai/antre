@@ -43,13 +43,8 @@ import * as S from "../state";
 import { modelStore } from "../stores/model-store";
 import { sessionStore } from "../stores/session-store";
 import type { HistoryMessage } from "../types";
-
-import {
-	computeHistoryTailIndex,
-	ensureHistoryScrollBinding,
-	historyIndexFromMessage,
-	syncHistoryState,
-} from "./session-history";
+import { historyIndexFromMessage } from "./history-pages";
+import { computeHistoryTailIndex, ensureHistoryScrollBinding, syncHistoryState } from "./session-history";
 import { NoProvidersCard, WelcomeCard } from "./welcome-card";
 
 // ── Types ────────────────────────────────────────────────────

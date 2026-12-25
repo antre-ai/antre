@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import type { HistoryMessage } from "../types";
-import type { HistoryPayload } from "./session-history";
+import type { HistoryPayload } from "./history-pages";
 import { fetchSessionHistoryViaHttp, mergeHistoryPages } from "./session-history";
 
 const SESSION_EXPORT_PAGE_LIMIT = 500;

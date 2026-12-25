@@ -19,6 +19,7 @@ import {
 import { clearUnreadReplies } from "../stores/session-row-store";
 import { sessionStore } from "../stores/session-store";
 import type { HistoryMessage } from "../types";
+import { type HistoryPayload, historyIndexFromMessage, toValidHistoryIndex } from "./history-pages";
 import { clearSessionChapters, parseChapterMarks, setSessionChapters } from "./session-chapters";
 
 interface ChatParams {
@@ -32,18 +33,6 @@ interface HistoryPaginationState {
 	nextCursor: number | null;
 	totalMessages: number | null;
 	loadingOlder: boolean;
-}
-
-export interface HistoryPayload {
-	historyCacheHit?: boolean;
-	history?: HistoryMessage[];
-	historyTruncated?: boolean;
-	historyDroppedCount?: number;
-	historyOmitted?: boolean;
-	hasMore?: boolean;
-	nextCursor?: number;
-	totalMessages?: number;
-	chapters?: unknown;
 }
 
 /** History message with optional created_at and seq fields for outgoing user messages. */
@@ -75,13 +64,6 @@ function setOlderHistoryFailure(key: string, failure: OlderHistoryFailure | null
 }
 let historyScrollEl: HTMLElement | null = null;
 let historyScrollRaf = 0;
-
-function toValidHistoryIndex(value: unknown): number | null {
-	if (value === null || value === undefined) return null;
-	const idx = Number(value);
-	if (!Number.isInteger(idx) || idx < 0) return null;
-	return idx;
-}
 
 export function clearHistoryPaginationState(key?: string): void {
 	if (key === undefined) {
@@ -121,13 +103,6 @@ export function getHistoryPaginationState(key: string): HistoryPaginationState |
 export function isHistoryCacheComplete(key: string): boolean {
 	const paging = getHistoryPaginationState(key);
 	return !paging || paging.hasMore !== true;
-}
-
-export function historyIndexFromMessage(message: HistoryMessage | null | undefined): number | null {
-	if (!(message && typeof message === "object")) return null;
-	const idx = toValidHistoryIndex(message.historyIndex);
-	if (idx !== null) return idx;
-	return toValidHistoryIndex(message.messageIndex);
 }
 
 export function computeHistoryTailIndex(history: HistoryMessage[]): number {

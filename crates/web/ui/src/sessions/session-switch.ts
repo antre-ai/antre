@@ -21,6 +21,7 @@ import {
 	clearSessionHistory,
 	getHistoryRevision,
 	getSessionHistory,
+	pinSessionHistory,
 	replaceSessionHistory,
 } from "../stores/session-history-cache";
 import {
@@ -35,11 +36,11 @@ import {
 import type { HistoryMessage, RpcResponse, SessionMeta } from "../types";
 import type { WebQuestion } from "../types/questions";
 import type { QuotaWaitInfo } from "../types/session";
+import { type HistoryPayload, pagingFromLoadedHistory, withCachedOlderHistory } from "./history-pages";
 import {
 	clearHistoryPaginationState,
 	fetchSessionHistoryViaHttp,
 	getHistoryPaginationState,
-	type HistoryPayload,
 	isHistoryCacheComplete,
 	SESSION_HISTORY_PAGE_LIMIT,
 	setHistoryPaginationState,
@@ -268,6 +269,7 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 	const focusedAtSwitch = document.activeElement;
 	sessionStore.setActive(key);
 	S.setActiveSessionKey(key);
+	pinSessionHistory(key);
 	localStorage.setItem("antre-session", key);
 	history.replaceState(null, "", sessionPath(key));
 	resetSwitchViewState();
@@ -356,23 +358,28 @@ export function switchSession(key: string, searchContext?: SearchContext | null,
 			}
 			const clearedSince = sessionClearCount(key) !== clearCountAtRequest;
 			if (clearedSince) historyPayload = { history: [] };
-			setHistoryPaginationState(key, historyPayload);
-			const pagingAfter = getHistoryPaginationState(key);
-			const pagingAfterHasMore = pagingAfter?.hasMore === true;
-			const pagingAfterCursor = Number.isInteger(pagingAfter?.nextCursor) ? pagingAfter?.nextCursor : null;
-			const paginationChanged = pagingBeforeHasMore !== pagingAfterHasMore || pagingBeforeCursor !== pagingAfterCursor;
 
 			const cacheHit = historyPayload.historyCacheHit === true;
 			const serverHistory = Array.isArray(historyPayload.history) ? historyPayload.history : [];
 			let appliedServerHistory = false;
 			if (!cacheHit && shouldApplyServerHistory(key, serverHistory, cacheRevisionAtRequest)) {
-				replaceSessionHistory(key, serverHistory);
+				replaceSessionHistory(
+					key,
+					clearedSince ? serverHistory : withCachedOlderHistory(serverHistory, getSessionHistory(key) || []),
+				);
 				appliedServerHistory = true;
 			} else if (!(cacheHit || hasCache)) {
 				replaceSessionHistory(key, withNewerMessages(serverHistory, getSessionHistory(key) || []));
 				appliedServerHistory = true;
 			}
 			const resolvedHistory = getSessionHistory(key) || serverHistory;
+			// The paging follows what is loaded: a cache hit or a merged page keeps
+			// older pages the server's newest page does not know about.
+			setHistoryPaginationState(key, pagingFromLoadedHistory(historyPayload, resolvedHistory));
+			const pagingAfter = getHistoryPaginationState(key);
+			const pagingAfterHasMore = pagingAfter?.hasMore === true;
+			const pagingAfterCursor = Number.isInteger(pagingAfter?.nextCursor) ? pagingAfter?.nextCursor : null;
+			const paginationChanged = pagingBeforeHasMore !== pagingAfterHasMore || pagingBeforeCursor !== pagingAfterCursor;
 			setSessionQuestions(key, switchPayload.pendingQuestions);
 			if (stillActive) {
 				restoreSessionState(entry, projectId);

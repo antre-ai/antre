@@ -11,6 +11,9 @@ const revisionByKey = new Map<string, number>();
 const bytesByKey = new Map<string, number>();
 const lastAccessByKey = new Map<string, number>();
 let totalBytes = 0;
+// The session on screen keeps every page: the older ones were loaded as the
+// reader scrolled back, and trimming them would cut the thread under them.
+let pinnedKey: string | null = null;
 const encoder: TextEncoder | null = typeof TextEncoder === "function" ? new TextEncoder() : null;
 
 const MAX_TOTAL_HISTORY_BYTES = 12 * 1024 * 1024;
@@ -97,20 +100,22 @@ function trimSessionHistoryInPlace(list: HistoryMessage[]): number {
 	return bytes;
 }
 
+function leastRecentlyUsedKey(spared: string | null): string | null {
+	let victim: string | null = null;
+	let oldest = Number.POSITIVE_INFINITY;
+	for (const [key, ts] of lastAccessByKey.entries()) {
+		if (key === pinnedKey || key === spared) continue;
+		if (ts < oldest) {
+			oldest = ts;
+			victim = key;
+		}
+	}
+	return victim;
+}
+
 function evictGlobalHistoryBudget(preferredKey: string): void {
-	while (totalBytes > MAX_TOTAL_HISTORY_BYTES && historyByKey.size > 0) {
-		let victim: string | null = null;
-		let oldest = Number.POSITIVE_INFINITY;
-		for (const [key, ts] of lastAccessByKey.entries()) {
-			if (key === preferredKey && historyByKey.size > 1) continue;
-			if (ts < oldest) {
-				oldest = ts;
-				victim = key;
-			}
-		}
-		if (!victim) {
-			victim = historyByKey.keys().next().value ?? null;
-		}
+	while (totalBytes > MAX_TOTAL_HISTORY_BYTES) {
+		const victim = leastRecentlyUsedKey(preferredKey) ?? leastRecentlyUsedKey(null);
 		if (!victim) break;
 		dropHistoryKey(victim);
 	}
@@ -119,10 +124,17 @@ function evictGlobalHistoryBudget(preferredKey: string): void {
 function enforceHistoryBudgets(key: string): void {
 	const list = historyByKey.get(key);
 	if (!list) return;
-	const bytes = trimSessionHistoryInPlace(list);
+	const bytes = key === pinnedKey ? estimateHistoryBytes(list) : trimSessionHistoryInPlace(list);
 	updateHistorySize(key, bytes);
 	touchHistoryKey(key);
 	evictGlobalHistoryBudget(key);
+}
+
+/** Marks the session on screen; the one it replaces goes back under the budgets. */
+export function pinSessionHistory(key: string | null): void {
+	const previous = pinnedKey;
+	pinnedKey = key;
+	if (previous && previous !== key && historyByKey.has(previous)) enforceHistoryBudgets(previous);
 }
 
 function normalizeMessage(message: unknown, fallbackIndex?: number | null): HistoryMessage {
