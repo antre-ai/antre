@@ -304,3 +304,18 @@ fn chapters_survive_pagination_to_the_tail() {
     assert_eq!(page.chapters[0]["title"], "Early");
     assert_eq!(page.chapters[0]["index"], 0);
 }
+
+#[test]
+fn the_older_cursor_is_the_first_index_unless_it_starts_the_thread() {
+    let tail = vec![
+        json!({ "role": "user", "historyIndex": 42 }),
+        json!({ "role": "assistant", "historyIndex": 43 }),
+    ];
+    assert_eq!(older_entries_cursor(&tail), Some(42));
+    assert_eq!(
+        older_entries_cursor(&[json!({ "role": "user", "historyIndex": 0 })]),
+        None
+    );
+    assert_eq!(older_entries_cursor(&[]), None);
+    assert_eq!(older_entries_cursor(&[json!({ "role": "user" })]), None);
+}

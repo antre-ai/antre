@@ -928,6 +928,8 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                     obj.insert("historyOmitted".to_string(), serde_json::Value::Bool(true));
                     obj.remove("historyTruncated");
                     obj.remove("historyDroppedCount");
+                    obj.remove("hasMore");
+                    obj.remove("nextCursor");
                 }
                 if let Some(cached) = cached_count
                     && include_history
@@ -941,6 +943,8 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                     obj.insert("historyCacheHit".to_string(), serde_json::Value::Bool(true));
                     obj.remove("historyTruncated");
                     obj.remove("historyDroppedCount");
+                    obj.remove("hasMore");
+                    obj.remove("nextCursor");
                 }
 
                 // Inject replying state so frontend restores thinking

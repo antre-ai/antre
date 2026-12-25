@@ -169,6 +169,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_trimmed_history_points_at_the_entries_it_dropped() {
+        let (_dir, store) = store_with(&turns(400, 10_000)).await;
+        let (history, dropped) = stored_ui_history(&store, "main").await.unwrap();
+        assert!(dropped > 0);
+        let cursor = antre_sessions::ui_history::older_entries_cursor(&history).unwrap();
+        assert_eq!(history[0]["historyIndex"].as_u64(), Some(cursor));
+        let older = store
+            .ui_history_page("main", usize::try_from(cursor).ok(), 100)
+            .await
+            .unwrap();
+        let last_older = older.history.last().unwrap()["historyIndex"]
+            .as_u64()
+            .unwrap();
+        assert!(last_older < cursor);
+
+        let (_dir, store) = store_with(&turns(30, 10)).await;
+        let (history, _) = stored_ui_history(&store, "main").await.unwrap();
+        assert_eq!(
+            antre_sessions::ui_history::older_entries_cursor(&history),
+            None
+        );
+    }
+
+    #[tokio::test]
     async fn an_empty_session_has_no_history_or_preview() {
         assert_same_as_full_read(&[]).await;
     }

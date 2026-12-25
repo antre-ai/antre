@@ -507,6 +507,8 @@ impl SessionService for LiveSessionService {
                     "version": entry.version,
                 },
                 "history": [],
+                "hasMore": false,
+                "nextCursor": null,
                 "historyTruncated": false,
                 "historyDroppedCount": 0,
             }));
@@ -547,6 +549,7 @@ impl SessionService for LiveSessionService {
         let (history, dropped_count) = stored_history::stored_ui_history(&self.store, key)
             .await
             .map_err(ServiceError::message)?;
+        let next_cursor = antre_sessions::ui_history::older_entries_cursor(&history);
 
         Ok(serde_json::json!({
             "entry": {
@@ -576,6 +579,8 @@ impl SessionService for LiveSessionService {
                 "node_id": entry.node_id,
                 "version": entry.version,
             },
+            "hasMore": next_cursor.is_some(),
+            "nextCursor": next_cursor,
             "history": history,
             "historyTruncated": dropped_count > 0,
             "historyDroppedCount": dropped_count,

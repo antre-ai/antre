@@ -110,17 +110,24 @@ pub fn page_from_entries(
     finish_page(history, total_messages, chapters, transcript_len)
 }
 
+/// The cursor of the page before `history`, a run of entries ending the
+/// thread: the `historyIndex` of its first entry, when entries precede it.
+#[must_use]
+pub fn older_entries_cursor(history: &[Value]) -> Option<u64> {
+    history
+        .first()
+        .and_then(|entry| entry.get("historyIndex"))
+        .and_then(Value::as_u64)
+        .filter(|index| *index > 0)
+}
+
 fn finish_page(
     history: Vec<Value>,
     total_messages: u64,
     chapters: Vec<Value>,
     transcript_len: u64,
 ) -> UiHistoryPage {
-    let next_cursor = history
-        .first()
-        .and_then(|entry| entry.get("historyIndex"))
-        .and_then(Value::as_u64)
-        .filter(|index| *index > 0);
+    let next_cursor = older_entries_cursor(&history);
     UiHistoryPage {
         history,
         has_more: next_cursor.is_some(),
