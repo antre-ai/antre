@@ -724,7 +724,7 @@ export default {
 	},
 	permissions: {
 		failed: "Impossible de modifier le mode de permission",
-		flagged: "Signalé par le mode auto : {{reason}}",
+		flagged: "Signalé par le mode auto : {{reason}}",
 	},
 	agentMode: {
 		label: "Où travaille l’agent et quand il demande",
@@ -737,7 +737,7 @@ export default {
 		sandboxHint: "Isolé de vos fichiers, sauf le dossier de la session.",
 		hostHint: "Avec vos fichiers et vos droits.",
 		when: "Quand demander",
-		hostResets: "Passer sur la machine remet « Demander ». Votre choix pour le bac à sable est gardé.",
+		hostResets: "Passer sur la machine remet « Demander ». Votre choix pour le bac à sable est gardé.",
 		levels: {
 			plan: "Plan d’abord",
 			default: "Demander",
@@ -762,10 +762,10 @@ export default {
 			trusted: "Votre liste",
 			bypass: "Ouvert",
 			blockedHint: "Aucun accès à Internet.",
-			trustedHint: "Les sites de votre liste passent ; les autres sont bloqués.",
-			trustedNoListHint: "Votre liste est vide : tous les sites passent, et sont journalisés.",
+			trustedHint: "Les sites de votre liste passent ; les autres sont bloqués.",
+			trustedNoListHint: "Votre liste est vide : tous les sites passent, et sont journalisés.",
 			bypassHint: "Tous les sites passent, sans filtre.",
-			trustedUnavailable: "Aucune liste de sites de confiance : ajoutez-en dans tools.exec.sandbox.trusted_domains.",
+			trustedUnavailable: "Aucune liste de sites de confiance : ajoutez-en dans tools.exec.sandbox.trusted_domains.",
 		},
 	},
 
