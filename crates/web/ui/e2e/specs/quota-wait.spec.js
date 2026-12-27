@@ -79,7 +79,8 @@ test.describe("quota wait", () => {
 		const clock = row.locator(".session-slot--quotaWait");
 		await expect(clock).toBeVisible();
 		await expect(clock).toHaveAccessibleName(/^kimi-code quota used up — resumes at /);
-		await expect(row.locator(".session-line2")).toHaveText(/^Quota · \d/);
+		// A reset after midnight also names its day: "Quota · Dec 28 12:03 AM".
+		await expect(row.locator(".session-line2")).toHaveText(/^Quota · ([A-Z][a-z]{2} \d{1,2} )?\d/);
 		// The whole label fits: the time is what matters.
 		const chip = row.locator(".session-chip .an-badge");
 		await expect(chip).toHaveAccessibleDescription(/^kimi-code quota used up — resumes at /);
@@ -144,11 +145,11 @@ test.describe("quota wait", () => {
 			/reset time unknown — next attempt at/,
 		);
 
-		// One notice and one button, also when the run is refused again.
+		// One notice and one pair of buttons, also when the run is refused again.
 		await refuseMain(page, "12:30 CET");
 		await expect(status).toBeVisible();
 		await expect(page.getByTestId("thread-error")).toHaveCount(0);
-		await expect(status.getByRole("button")).toHaveCount(1);
+		await expect(status.getByRole("button")).toHaveText(["Try now", "Stop waiting"]);
 
 		expect(pageErrors).toEqual([]);
 	});
