@@ -46,7 +46,6 @@
   .chat-toolbar[data-without~="branch"] .chat-toolbar__branch,
   .chat-toolbar[data-without~="places"] > :is(.chat-toolbar__project, .chat-toolbar__image, #sessionHeaderToolbarMount),
   .chat-toolbar[data-without~="pull"] .chat-toolbar__pull,
-  .chat-toolbar[data-without~="sandbox"] > .chat-toolbar__sandbox,
   .chat-toolbar[data-without~="changes"] > #gitStatusMount { display: none; }
   /* Whole buttons only go for what it takes to tell the session from another. */
   .chat-toolbar[data-without~="pull"] .chat-toolbar__title { --room: 110px; }

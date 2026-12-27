@@ -23,7 +23,7 @@ import { ChatWidthToggle } from "./chat-width";
 import { EditDialog } from "./EditDialog";
 import { changesMenuItem } from "./panes/git/GitHeader";
 import { ProjectPicker, projectMenuItem } from "./pickers/ProjectPicker";
-import { SandboxChip, SandboxImagePicker, sandboxMenuItem } from "./pickers/SandboxControls";
+import { SandboxImagePicker, sandboxImageMenuItem } from "./pickers/SandboxControls";
 import { QueueTray } from "./QueueTray";
 import { QuestionDock } from "./questions/QuestionDock";
 import { useRoomStep } from "./row-room";
@@ -32,20 +32,10 @@ import { SessionWork } from "./SessionWork";
 /**
  * What the header gives up without room, the less useful first: names go to the tooltip of their icon, `pull` keeps the
  * state of the branch without the number of its pull request, and `places` (where the session runs) goes to the menu of
- * the session, as do the last three, whole buttons. The name of the session and a request waiting elsewhere always stay.
+ * the session, as do the last two, whole buttons. The name of the session and a request waiting elsewhere always stay.
  */
-type HeaderPart = "image" | "project" | "runPlace" | "branch" | "places" | "agent" | "pull" | "sandbox" | "changes";
-const GIVEN_UP: HeaderPart[] = [
-	"image",
-	"project",
-	"runPlace",
-	"branch",
-	"places",
-	"agent",
-	"pull",
-	"sandbox",
-	"changes",
-];
+type HeaderPart = "image" | "project" | "runPlace" | "branch" | "places" | "agent" | "pull" | "changes";
+const GIVEN_UP: HeaderPart[] = ["image", "project", "runPlace", "branch", "places", "agent", "pull", "changes"];
 /** The name of a project says more than that there is none. */
 const GIVEN_UP_IN_A_PROJECT: HeaderPart[] = ["image", "runPlace", "project", ...GIVEN_UP.slice(3)];
 /** The reading width and the margins of the thread: a narrower column has no other width to offer. */
@@ -69,7 +59,7 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 		return [
 			cuts("changes") && changesMenuItem(),
 			noPlaces && projectMenuItem(),
-			cuts("sandbox") && sandboxMenuItem(),
+			noPlaces && sandboxImageMenuItem(),
 			...menuItems(),
 		].filter((item) => !!item);
 	};
@@ -95,9 +85,6 @@ function Toolbar({ menuItems }: ToolbarProps): VNode {
 			</div>
 			<div id="gitStatusMount" />
 			<div id="modStatusMount" />
-			<div className="chat-toolbar__sandbox">
-				<SandboxChip iconOnly={cuts("runPlace")} withImage={cuts("places") || isPhone()} />
-			</div>
 			<div className="chat-toolbar__image">
 				<SandboxImagePicker iconOnly={cuts("image")} />
 			</div>

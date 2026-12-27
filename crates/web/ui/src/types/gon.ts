@@ -66,6 +66,12 @@ export interface SandboxGonInfo {
 	available_backends: SandboxBackendId[];
 	/** Whether sessions without their own setting are sandboxed. */
 	mode?: SandboxMode;
+	/** Network of sandboxes whose session did not choose one. */
+	network?: "blocked" | "trusted" | "bypass";
+	/** Whether the trusted-network proxy runs, so a session can pick it. */
+	network_proxy?: boolean;
+	/** Whether `trusted_domains` lists sites; without one every site passes. */
+	trusted_list?: boolean;
 }
 
 /** `[tools.exec.sandbox] mode`, as serialized by the gateway. */
@@ -250,7 +256,7 @@ export interface GonData {
 	previews?: { emulators: boolean; desktop: boolean };
 	rpc_timeout_ms: number;
 	reasoning_default: "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | null;
-	permission_mode_default: "default" | "accept_edits" | "plan" | "auto" | "bypass";
+	permission_mode_default: "default" | "plan" | "auto" | "bypass";
 	git_branch?: string;
 	mem: MemSnapshot;
 	deploy_platform?: string;

@@ -41,6 +41,8 @@ export interface SessionMeta {
 	/** Auto permission mode: a fast model reviews calls, risky ones ask. */
 	autoApprove?: boolean;
 	permissionMode?: PermissionMode | null;
+	/** The network of the session's sandbox, `null` for the server's. */
+	sandboxNetwork?: SandboxNetwork | null;
 	preview?: string | null;
 	archived?: boolean;
 	/** Snake_case form emitted by the server. */
@@ -92,4 +94,7 @@ export interface ProviderReason {
 }
 
 /** Per-session permission mode; see docs/src/permission-modes.md. */
-export type PermissionMode = "default" | "accept_edits" | "plan" | "auto" | "bypass";
+export type PermissionMode = "default" | "plan" | "auto" | "bypass";
+
+/** `[tools.exec.sandbox] network`, or a session's own. */
+export type SandboxNetwork = "blocked" | "trusted" | "bypass";

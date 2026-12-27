@@ -9,10 +9,11 @@ import { Spinner } from "./Spinner";
 import { cutTipAttributes, tipAttributes } from "./Tooltip";
 
 /**
- * `mono` for a file or a reference, `warn` for a mode that lowers a protection, `todo` for a choice still to make,
+ * `mono` for a file or a reference, `warn` for a mode that lowers a protection, `caution` for one that keeps
+ * asking but works without a protection around it (on the host machine), `todo` for a choice still to make,
  * `plain` for a fact beside the controls of a toolbar.
  */
-export type ChipLook = "default" | "mono" | "warn" | "todo" | "plain";
+export type ChipLook = "default" | "mono" | "warn" | "caution" | "todo" | "plain";
 
 interface ChipStyle {
 	/** An icon of the set, or a drawn one such as a brand logo or a small `Avatar`. */
@@ -56,7 +57,7 @@ function ChipIcon({ icon }: Pick<ChipStyle, "icon">): VNode | null {
 	return icon ?? null;
 }
 
-const LOOK_CLASS = { mono: "file", warn: "mode", todo: "todo", plain: "plain" };
+const LOOK_CLASS = { mono: "file", warn: "mode", caution: "caution", todo: "todo", plain: "plain" };
 
 function chipClass(look: ChipLook | undefined, className?: string): string {
 	return classNames("an-chip", look && look !== "default" && `an-chip--${LOOK_CLASS[look]}`, className);

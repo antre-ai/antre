@@ -102,8 +102,6 @@ export default {
 	sandboxUnavailable: "Indisponible",
 	sandboxDisabledHint:
 		"Pas de bac à sable ici : cette machine n’a pas de moteur de conteneurs, comme chez la plupart des hébergeurs cloud. Installez Antre sur une machine avec Docker ou Apple Container pour en avoir un.",
-	sandboxState: "Bac à sable : {{state}}",
-	sandboxToggleTooltip: "Où s’exécutent les commandes",
 	sandboxImageTooltip: "Image du bac à sable",
 
 	// ── Reasoning toggle ─────────────────────────────────────
@@ -725,19 +723,50 @@ export default {
 		copyLabel: "Copier le code",
 	},
 	permissions: {
-		label: "Permissions",
-		default: "Demander",
-		defaultHint: "Demander avant chaque modification de fichier ; les commandes suivent les règles d’approbation",
-		accept_edits: "Accepter les modifications",
-		accept_editsHint: "Modifier les fichiers sans demander ; les commandes suivent les règles d’approbation",
-		plan: "Plan",
-		planHint: "Lecture seule jusqu’à ce que vous approuviez le plan de l’agent",
-		auto: "Auto",
-		autoHint: "Un modèle rapide examine chaque appel et ne vous demande que pour les actions risquées",
-		bypass: "Sans confirmation",
-		bypassHint: "Tout exécuter sans demander, sauf les commandes dangereuses",
 		failed: "Impossible de modifier le mode de permission",
-		flagged: "Signalé par le mode auto : {{reason}}",
+		flagged: "Signalé par le mode auto : {{reason}}",
+	},
+	agentMode: {
+		label: "Où travaille l’agent et quand il demande",
+		chip: "{{place}} · {{level}}",
+		where: "Où travaille l’agent",
+		sandbox: "Bac à sable",
+		host: "Sur la machine",
+		sandboxShort: "Bac à sable",
+		hostShort: "Machine",
+		sandboxHint: "Isolé de vos fichiers, sauf le dossier de la session.",
+		hostHint: "Avec vos fichiers et vos droits.",
+		when: "Quand demander",
+		hostResets: "Passer sur la machine remet « Demander ». Votre choix pour le bac à sable est gardé.",
+		levels: {
+			plan: "Plan d’abord",
+			default: "Demander",
+			auto: "Auto",
+			bypass: "Sans confirmation",
+		},
+		sandboxLevels: {
+			plan: "Lit et propose un plan. N’agit qu’après votre feu vert.",
+			default: "Demande avant de modifier le dossier de la session.",
+			auto: "Modifie le dossier de la session sans demander. Un modèle rapide examine les autres demandes et ne vous transmet que les risquées.",
+			bypass: "Ne demande jamais.",
+		},
+		hostLevels: {
+			plan: "Lit et propose un plan. N’agit qu’après votre feu vert.",
+			default: "Demande avant chaque modification et chaque commande hors de vos règles.",
+			auto: "Modifie les fichiers sans demander. Un modèle rapide vérifie le reste et ne demande que pour les actions risquées.",
+			bypass: "Exécute tout sans demander, sauf les commandes dangereuses.",
+		},
+		network: {
+			label: "Réseau",
+			blocked: "Coupé",
+			trusted: "Votre liste",
+			bypass: "Ouvert",
+			blockedHint: "Aucun accès à Internet.",
+			trustedHint: "Les sites de votre liste passent ; les autres sont bloqués.",
+			trustedNoListHint: "Votre liste est vide : tous les sites passent, et sont journalisés.",
+			bypassHint: "Tous les sites passent, sans filtre.",
+			trustedUnavailable: "Aucune liste de sites de confiance : ajoutez-en dans tools.exec.sandbox.trusted_domains.",
+		},
 	},
 
 	autocompact: {
@@ -1126,10 +1155,6 @@ export default {
 		title: "Contexte",
 	},
 	sandbox: {
-		inside: "Dans le bac à sable",
-		insideHint: "Isolées de vos fichiers, sauf le dossier de la session",
-		outside: "Directement sur la machine",
-		outsideHint: "Avec vos fichiers et vos droits",
 		enabled: "Bac à sable activé. Les commandes s’exécutent maintenant dans le bac à sable.",
 		disabled:
 			"Bac à sable désactivé. Les commandes s’exécutent maintenant directement sur la machine qui héberge Antre.",

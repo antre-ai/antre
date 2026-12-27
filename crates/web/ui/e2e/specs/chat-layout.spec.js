@@ -161,10 +161,15 @@ test.describe("Chat layout — sandbox availability", () => {
 		await waitForWsConnected(page);
 		await waitForChatSessionReady(page);
 
-		await expect(page.locator("#sandboxToggle")).toHaveText("Direct");
+		await expect(page.locator("#agentModeChip")).toHaveText(/^Machine · /);
 		await expect(page.locator("#sandboxImageBtn")).toHaveText("Unavailable");
-		await expect(page.locator("#sandboxToggle")).toBeDisabled();
 		await expect(page.locator("#sandboxImageBtn")).toBeDisabled();
+		await page.locator("#agentModeChip").click();
+		const panel = page.getByRole("dialog", { name: "Where the agent works and when it asks", exact: true });
+		await expect(panel.getByRole("radio", { name: "Sandbox", exact: true })).toHaveAttribute("aria-disabled", "true");
+		await expect(panel.getByRole("radio", { name: "On the machine", exact: true })).toBeChecked();
+		await page.keyboard.press("Escape");
+		await expect(panel).toHaveCount(0);
 
 		expect(pageErrors).toEqual([]);
 	});
@@ -230,19 +235,18 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		await waitForChatSessionReady(page);
 	});
 
-	test("sandbox controls sit in the session header next to the branch chip", async ({ page }) => {
+	test("the image sits in the session header, where the agent works under the message box", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
-		const toggle = page.locator(".chat-toolbar #sandboxToggle");
-		await expect(toggle).toBeVisible();
+		await expect(page.locator("#chatComposer #agentModeChip")).toBeVisible();
+		await expect(page.locator(".chat-toolbar #agentModeChip")).toHaveCount(0);
 		await expect(page.locator(".chat-toolbar #sandboxImageBtn")).toBeAttached();
-		await expect(page.locator("#chatComposer #sandboxToggle")).toHaveCount(0);
 		await expect(page.locator("#chatComposer #sandboxImageBtn")).toHaveCount(0);
-		// The chips follow the branch chip mount, not the composer tools.
+		// The image follows the branch chip mount, not the composer tools.
 		const order = await page.evaluate(() => {
 			const ids = [...document.querySelectorAll(".chat-toolbar [id]")].map((el) => el.id);
-			return { git: ids.indexOf("gitStatusMount"), sandbox: ids.indexOf("sandboxToggle") };
+			return { git: ids.indexOf("gitStatusMount"), sandbox: ids.indexOf("sandboxImageBtn") };
 		});
 		expect(order.sandbox).toBeGreaterThan(order.git);
 		expect(pageErrors).toEqual([]);
@@ -256,9 +260,8 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 		await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
 		await page.getByRole("button", { name: "Panes", exact: true }).click();
-		const sandbox = page.locator("#sandboxToggle");
-		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
-		await expect.poll(async () => (await sandbox.boundingBox()).width).toBe(28);
+		const image = page.locator("#sandboxImageBtn");
+		await expect.poll(async () => (await image.boundingBox()).width).toBe(28);
 		await expectHeaderInOrder(page);
 		expect(pageErrors).toEqual([]);
 	});
@@ -486,11 +489,11 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 				await expectHeaderInOrder(page);
 				await expect.poll(widthOfTitle, { message: `at ${width}px` }).toBeGreaterThan(100);
 				await expect(page.getByTestId("approvals-badge")).toBeVisible();
-				await expect(page.locator("#permissionModeMount").getByRole("button")).toBeVisible();
+				await expect(page.locator("#agentModeChip")).toBeVisible();
 			}
 			await title(page).click();
 			await expect(page.getByRole("menuitem", { name: /^Changes.*#1482/ })).toBeVisible();
-			await expect(page.getByRole("menuitem", { name: "Where commands run Direct" })).toBeVisible();
+			await expect(page.getByRole("menuitem", { name: /^Sandbox image/ })).toBeVisible();
 			await page.keyboard.press("Escape");
 
 			await page.setViewportSize({ width: 1100, height: 844 });
@@ -529,7 +532,7 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			const pageErrors = watchPageErrors(page);
 			await page.addInitScript(() => localStorage.setItem("antre-locale", "fr"));
 			await openSession(page, 360);
-			const permissions = page.locator("#permissionModeMount").getByRole("button");
+			const permissions = page.locator("#agentModeChip");
 			await expect(permissions).toBeVisible();
 			await title(page).click();
 			await expect(page.getByRole("menuitem", { name: /^Projet/ })).toBeVisible();
@@ -538,8 +541,8 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 
 			// The mode is under the message box on every screen.
 			await permissions.click();
-			const modes = page.getByRole("menu", { name: "Permissions", exact: true });
-			await expect(modes.getByRole("menuitemradio", { name: /^Accepter les modifications/ })).toBeChecked();
+			const modes = page.getByRole("dialog", { name: "Où travaille l’agent et quand il demande", exact: true });
+			await expect(modes.getByRole("radio", { name: "Demander", exact: true })).toBeChecked();
 			await page.keyboard.press("Escape");
 			await expectHeaderInOrder(page);
 

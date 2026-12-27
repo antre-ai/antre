@@ -288,6 +288,7 @@ input:is(.an-check:checked, .an-radio:checked)::after { transform: none; }
 .an-chip--file { background: var(--lake-wash); border-color: transparent; color: var(--ink-strong); font-family: var(--font-code); font-weight: 400; }
 .an-chip--mode { background: var(--state-warn-wash); border-color: var(--state-warn-wash); color: var(--state-warn); }
 .an-chip--mode > .an-i { color: inherit; }
+.an-chip--button.an-chip--caution { border-color: var(--state-warn); }
 .an-chip--button { cursor: pointer; }
 /* A control of a toolbar has no box of its own: the background only shows under the pointer, or while its list is open. */
 .an-chip--button:where(:not([aria-pressed], .an-chip--mode, .an-chip--file)) { background: transparent; border-color: transparent; font-size: 13px; }

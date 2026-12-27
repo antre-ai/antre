@@ -1103,25 +1103,27 @@ test.describe("Session management", () => {
 	test("toggling sandbox updates toolbar state", async ({ page }) => {
 		const pageErrors = await navigateAndWait(page, "/chats/main");
 		await waitForWsConnected(page);
-		const sandboxToggle = page.locator("#sandboxToggle");
-		await expect(sandboxToggle).toBeVisible();
+		const chip = page.locator("#agentModeChip");
+		await expect(chip).toBeVisible();
 
-		const initialLabel = (await sandboxToggle.textContent())?.trim();
+		const initiallySandboxed = ((await chip.textContent()) || "").startsWith("Sandbox");
 		const choose = async (name, label) => {
-			await sandboxToggle.click();
-			await page.getByRole("menuitemradio", { name }).click();
-			await expect(sandboxToggle).toHaveText(label, { timeout: 5_000 });
+			await chip.click();
+			await page.getByRole("radio", { name, exact: true }).click();
+			await expect(chip).toHaveText(label, { timeout: 5_000 });
+			await page.keyboard.press("Escape");
 		};
-		const inside = () => choose(/^Run commands in the sandbox/, "Sandboxed");
-		const outside = () => choose(/^Run commands on the machine/, "Direct");
-		for (const step of initialLabel === "Sandboxed" ? [outside, inside] : [inside, outside]) await step();
+		const inside = () => choose("Sandbox", /^Sandbox · /);
+		const outside = () => choose("On the machine", /^Machine · /);
+		for (const step of initiallySandboxed ? [outside, inside] : [inside, outside]) await step();
+		await expectRpcOk(page, "sessions.patch", { key: "main", permissionMode: null });
 
 		// The label must match what the server stores: later specs share this
 		// gateway and would otherwise run main in a sandbox.
 		const listed = await expectRpcOk(page, "sessions.list", {});
 		const sessions = Array.isArray(listed.payload) ? listed.payload : listed.payload?.sessions || [];
 		const main = sessions.find((entry) => entry.key === "main");
-		expect(main.sandbox_enabled ?? false).toBe(initialLabel === "Sandboxed");
+		expect(main.sandbox_enabled ?? false).toBe(initiallySandboxed);
 		expect(pageErrors).toEqual([]);
 	});
 

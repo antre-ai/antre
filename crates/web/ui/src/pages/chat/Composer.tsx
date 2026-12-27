@@ -7,12 +7,12 @@ import { IconButton } from "../../components/ui/IconButton";
 import { tipAttributes } from "../../components/ui/Tooltip";
 import { useTranslation } from "../../i18n";
 import { attachFiles, attachPastedFiles } from "../../media-drop";
+import { AgentModeMenu } from "./AgentModeMenu";
 import { Attachments } from "./Attachments";
 import { ComposerSettings } from "./ComposerSettings";
 import { ContextMeter } from "./ContextMeter";
 import { FileMentionMenu } from "./FileMentions";
 import { GoalBanner } from "./GoalBanner";
-import { PermissionModePicker } from "./PermissionModePicker";
 import { PromptSearch } from "./PromptSearch";
 import { EffortPicker } from "./pickers/EffortPicker";
 import { FastModeToggle } from "./pickers/FastModeToggle";
@@ -43,7 +43,7 @@ interface ComposerProps {
 	onSend: () => void;
 }
 
-/** One line, where a narrow one gives up the name of the permission mode. */
+/** One line, where a narrow one gives up the text of the agent mode. */
 function Footer({ onSend }: ComposerProps): VNode {
 	const row = useRef<HTMLDivElement>(null);
 	const step = useRoomStep(row, 1);
@@ -51,8 +51,8 @@ function Footer({ onSend }: ComposerProps): VNode {
 		<div ref={row} className="chat-composer-footer">
 			<div className="chat-composer-tools">
 				<AttachButton />
-				<div id="permissionModeMount" className="contents">
-					<PermissionModePicker iconOnly={step > 0} />
+				<div id="agentModeMount" className="contents">
+					<AgentModeMenu iconOnly={step > 0} />
 				</div>
 			</div>
 			<div className="chat-composer-actions">

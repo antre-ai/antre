@@ -590,8 +590,11 @@ Failover triggers:
 
 ## Per-session overrides
 
-The web UI allows toggling sandboxing per session and selecting a custom
-container image. These overrides persist across gateway restarts.
+The web UI lets each session choose where its agent works (in the sandbox or
+on the machine) and, in a container sandbox, its network, in one chip under the
+message box, beside its [permission mode](permission-modes.md#in-a-sandbox).
+The header keeps the container image. These overrides persist across gateway
+restarts; see [per-session network](trusted-network.md#per-session-network).
 
 ## Home persistence
 

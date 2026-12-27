@@ -7,7 +7,7 @@ import type { Signal } from "@preact/signals";
 import { computed, signal } from "@preact/signals";
 import type { UserItem } from "../pages/chat/transcript/model";
 import type { ChannelBinding, SessionMeta, SessionTokens } from "../types";
-import type { PermissionMode, QuotaWaitInfo } from "../types/session";
+import type { PermissionMode, QuotaWaitInfo, SandboxNetwork } from "../types/session";
 
 /** A message the server refused, with what it needs to be sent again. */
 export interface SendError {
@@ -55,6 +55,7 @@ export class Session {
 	mcpDisabled: boolean | undefined;
 	autoApprove: boolean | undefined;
 	permissionMode: PermissionMode | null;
+	sandboxNetwork: SandboxNetwork | null;
 	archived: boolean | undefined;
 	activeChannel: string | undefined;
 	version: number;
@@ -107,6 +108,7 @@ export class Session {
 		this.mcpDisabled = serverData.mcpDisabled;
 		this.autoApprove = serverData.autoApprove;
 		this.permissionMode = serverData.permissionMode ?? null;
+		this.sandboxNetwork = serverData.sandboxNetwork ?? null;
 		this.archived = serverData.archived;
 		this.activeChannel = serverData.activeChannel;
 		this.version = serverData.version || 0;
@@ -181,6 +183,7 @@ export class Session {
 		this.mcpDisabled = serverData.mcpDisabled;
 		this.autoApprove = serverData.autoApprove;
 		this.permissionMode = serverData.permissionMode ?? null;
+		this.sandboxNetwork = serverData.sandboxNetwork ?? null;
 		this.archived = serverData.archived;
 		this.activeChannel = serverData.activeChannel;
 		// Partial entries (events) leave the wait out: keep it.
@@ -239,6 +242,7 @@ export class Session {
 			mcpDisabled: this.mcpDisabled,
 			autoApprove: this.autoApprove,
 			permissionMode: this.permissionMode,
+			sandboxNetwork: this.sandboxNetwork,
 			preview: this.preview,
 			archived: this.archived,
 			agent_id: this.agent_id,

@@ -340,12 +340,13 @@ test.describe("Exec allowlist", () => {
 		await expect(sendBtn).toHaveAttribute("data-mode", "stop");
 		const card = await requestApproval(page, "req-menu-keys");
 
-		await page.locator("#permissionModeMount").getByRole("button").click();
-		const menu = page.getByRole("menu", { name: "Permissions", exact: true });
-		await expect(menu.getByRole("menuitemradio").first()).toBeFocused();
+		await page.locator("#agentModeChip").click();
+		const panel = page.getByRole("dialog", { name: "Where the agent works and when it asks", exact: true });
+		await expect(panel).toBeVisible();
+		await panel.getByRole("radio", { name: "Ask", exact: true }).focus();
 		await page.keyboard.press("a");
 		await page.keyboard.press("Escape");
-		await expect(menu).toHaveCount(0);
+		await expect(panel).toHaveCount(0);
 
 		await offerMockModels(page);
 		await page.locator("#modelComboBtn").click();

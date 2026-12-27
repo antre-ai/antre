@@ -134,7 +134,7 @@ test.describe("Session list while it is refreshed", () => {
 
 	test("a session that changed while the list was read is read again, once", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
-		const picker = page.locator("#permissionModeMount").getByRole("button");
+		const picker = page.locator("#agentModeChip");
 		const version = await page.evaluate(() => window.__antre_stores.sessionStore.getByKey("main").version);
 		const withMain = (changes) => (body) => ({
 			...body,
@@ -148,9 +148,9 @@ test.describe("Session list while it is refreshed", () => {
 		const again = await holdNextList(page, withMain({ version: version + 2, permissionMode: "plan" }));
 		late.give();
 		await again.asked;
-		await expect(picker).toHaveAccessibleName("Permissions: Accept edits");
+		await expect(picker).toHaveText(/· Ask$/);
 		again.give();
-		await expect(picker).toHaveAccessibleName("Permissions: Plan");
+		await expect(picker).toHaveText(/· Plan first$/);
 
 		// A session made anew starts its versions over: its list is not asked for without end.
 		let asked = 0;
