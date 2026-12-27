@@ -10,15 +10,16 @@ proxy   = ["dep:uuid"]
 service = []
 
 [dependencies]
-antre-metrics = { optional = true, workspace = true }
-async-trait   = { workspace = true }
-serde         = { workspace = true }
-serde_json    = { workspace = true }
-thiserror     = { workspace = true }
-time          = { workspace = true }
-tokio         = { workspace = true }
-tracing       = { workspace = true }
-uuid          = { optional = true, workspace = true }
+antre-metrics  = { optional = true, workspace = true }
+antre-protocol = { workspace = true }
+async-trait    = { workspace = true }
+serde          = { workspace = true }
+serde_json     = { workspace = true }
+thiserror      = { workspace = true }
+time           = { workspace = true }
+tokio          = { workspace = true }
+tracing        = { workspace = true }
+uuid           = { optional = true, workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

@@ -1498,6 +1498,7 @@ name = "antre-network-filter"
 version = "0.1.0"
 dependencies = [
  "antre-metrics",
+ "antre-protocol",
  "async-trait",
  "serde",
  "serde_json",

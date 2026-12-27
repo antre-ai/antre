@@ -14,18 +14,7 @@ pub const DEFAULT_PROXY_PORT: u16 = 18791;
 
 // ── Network policy ──────────────────────────────────────────────────────────
 
-/// Network policy for sandboxed containers.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum NetworkPolicy {
-    /// No network access (`--network=none`).
-    Blocked,
-    /// Isolated network with HTTP CONNECT proxy filtering by domain allowlist.
-    #[default]
-    Trusted,
-    /// Unrestricted network, bypasses proxy entirely (no audit logging).
-    Bypass,
-}
+pub use antre_protocol::NetworkPolicy;
 
 // ── Audit entry ─────────────────────────────────────────────────────────────
 

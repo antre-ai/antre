@@ -14,6 +14,7 @@ mod external_agent;
 mod goal_reason;
 pub mod message;
 mod message_origin;
+mod network_policy;
 mod node_exec;
 mod permission_mode;
 mod types;
@@ -24,6 +25,7 @@ pub use {
         BackgroundTaskNotice, BackgroundTaskStatus, GoalTurnNotice, GoalTurnPhase, HookNotice,
         MessageOrigin, SessionSender, SubAgentNotice, SubAgentOutcome,
     },
+    network_policy::NetworkPolicy,
     node_exec::*,
     permission_mode::PermissionMode,
     types::*,
