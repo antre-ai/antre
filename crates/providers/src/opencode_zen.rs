@@ -216,6 +216,14 @@ impl LlmProvider for ZenProvider {
         }))
     }
 
+    fn with_limit_retest(self: Arc<Self>) -> Option<Arc<dyn LlmProvider>> {
+        let inner = Arc::clone(&self.inner).with_limit_retest()?;
+        Some(Arc::new(Self {
+            model_id: self.model_id.clone(),
+            inner,
+        }))
+    }
+
     async fn probe(&self) -> anyhow::Result<()> {
         self.inner.probe().await
     }
