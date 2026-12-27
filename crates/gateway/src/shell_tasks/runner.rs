@@ -404,6 +404,11 @@ pub(crate) fn ending_origin(view: &TaskView, tail: &str) -> MessageOrigin {
     })
 }
 
+/// Whether the session still needs a turn to learn how the task ended.
+fn should_post_ending(id: &str) -> bool {
+    !tasks().ending_seen(id)
+}
+
 fn announce(view: &TaskView) {
     let Some(state) = STATE.get().map(Arc::clone) else {
         return;
@@ -414,6 +419,7 @@ fn announce(view: &TaskView) {
     let mut params = json!({ "sessionKey": key, "text": text });
     params[antre_chat::params::MESSAGE_ORIGIN] = json!(ending_origin(view, &tail));
     let line = ending_line(view);
+    let id = view.id.clone();
     tokio::spawn(async move {
         crate::session_channel::send_notice(&state, &key, &line).await;
         let deadline = tokio::time::Instant::now() + IDLE_WAIT;
@@ -423,6 +429,12 @@ fn announce(view: &TaskView) {
                 return;
             }
             tokio::time::sleep(IDLE_POLL).await;
+        }
+        // Checked after the wait: the agent may read the ending in the turn
+        // that kept the session busy.
+        if !should_post_ending(&id) {
+            debug!(session = %key, task = %id, "agent already read the ending; not posted");
+            return;
         }
         if let Err(error) = state.chat().send(params).await {
             warn!(session = %key, %error, "could not tell the session a background command ended");
@@ -593,6 +605,33 @@ mod tests {
         assert_eq!(notice.exit_code, Some(1));
         assert_eq!(notice.duration_ms, 3_500);
         assert_eq!(notice.tail, "1 failed");
+    }
+
+    #[tokio::test]
+    async fn an_ending_the_agent_read_is_not_posted_again() {
+        use {crate::shell_tasks::tools::ShellOutputTool, antre_agents::tool_registry::AgentTool};
+
+        let seen = tasks().register("runner-seen", "make").unwrap();
+        let running = ShellOutputTool
+            .execute(json!({"task_id": seen.id, "_session_key": "runner-seen"}))
+            .await
+            .unwrap();
+        assert_eq!(running["task"]["status"], "running");
+        assert!(
+            should_post_ending(&seen.id),
+            "reading a running task does not count"
+        );
+
+        tasks().finish(&seen.id, Ending::Exited(0)).unwrap();
+        ShellOutputTool
+            .execute(json!({"task_id": seen.id, "_session_key": "runner-seen"}))
+            .await
+            .unwrap();
+        assert!(!should_post_ending(&seen.id));
+
+        let unseen = tasks().register("runner-seen", "make test").unwrap();
+        tasks().finish(&unseen.id, Ending::Exited(1)).unwrap();
+        assert!(should_post_ending(&unseen.id));
     }
 
     #[tokio::test]

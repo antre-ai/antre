@@ -11,7 +11,7 @@ use {
 
 use super::{
     runner::tasks,
-    store::{Ending, TaskView},
+    store::{Ending, TaskStatus, TaskView},
 };
 
 /// Longest a `shell_output` call may wait for new output.
@@ -98,6 +98,9 @@ impl AgentTool for ShellOutputTool {
             .read(&task.id, since, max_chars)
             .ok_or_else(|| anyhow::anyhow!("background command {} is gone", task.id))?;
         let task = tasks().get(&task.id).unwrap_or(task);
+        if task.status != TaskStatus::Running {
+            tasks().mark_ending_seen(&task.id);
+        }
         Ok(json!({
             "task": task,
             "output": slice.output,

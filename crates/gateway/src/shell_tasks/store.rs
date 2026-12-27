@@ -72,6 +72,8 @@ struct Task {
     /// to the background.
     tool_call_id: Option<String>,
     send_to_background: Arc<Notify>,
+    /// The agent already read how the task ended, with `shell_output`.
+    ending_seen: bool,
 }
 
 impl Task {
@@ -274,6 +276,28 @@ impl ShellTasks {
         Some(view)
     }
 
+    /// Note that the agent read how a finished task ended, so its ending is
+    /// not posted to the session again. A running task is left alone.
+    pub(crate) fn mark_ending_seen(&self, id: &str) -> bool {
+        let mut tasks = self.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(task) = tasks.get_mut(id) else {
+            return false;
+        };
+        if task.view.status == TaskStatus::Running {
+            return false;
+        }
+        task.ending_seen = true;
+        true
+    }
+
+    pub(crate) fn ending_seen(&self, id: &str) -> bool {
+        self.tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .is_some_and(|task| task.ending_seen)
+    }
+
     pub(crate) fn get(&self, id: &str) -> Option<TaskView> {
         self.tasks
             .lock()
@@ -385,6 +409,7 @@ fn insert(
         attached: attached.is_some(),
         tool_call_id: attached.flatten().map(str::to_string),
         send_to_background: Arc::default(),
+        ending_seen: false,
     });
     forget_old(tasks);
     view
