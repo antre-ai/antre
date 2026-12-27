@@ -1476,3 +1476,46 @@ fn tool_description_names_the_powershell_version() {
     assert!(pwsh.contains("PowerShell 7"));
     assert!(tool_description(base, HostShell::WindowsPowerShell).contains("PowerShell 5.1"));
 }
+
+#[test]
+fn a_zero_or_negative_timeout_is_the_longest_allowed() {
+    let asked = |timeout: serde_json::Value| {
+        requested_timeout_secs(&serde_json::json!({ "timeout": timeout }), 30, 1800)
+    };
+    assert_eq!(asked(serde_json::json!(0)), 1800);
+    assert_eq!(asked(serde_json::json!(-5)), 1800);
+    assert_eq!(asked(serde_json::json!("0")), 1800);
+    assert_eq!(asked(serde_json::json!(90)), 90);
+    assert_eq!(asked(serde_json::json!("90")), 90);
+    assert_eq!(asked(serde_json::json!(2.5)), 3);
+    assert_eq!(asked(serde_json::json!(0.2)), 1);
+    assert_eq!(asked(serde_json::json!(60_000)), 1800);
+    assert_eq!(asked(serde_json::json!(null)), 30);
+    assert_eq!(asked(serde_json::json!("soon")), 30);
+    assert_eq!(asked(serde_json::json!({})), 30);
+    assert_eq!(requested_timeout_secs(&serde_json::json!({}), 30, 1800), 30);
+}
+
+#[tokio::test]
+async fn a_zero_timeout_lets_the_command_run() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let tool = ExecTool {
+        working_dir: Some(temp_dir.path().to_path_buf()),
+        ..Default::default()
+    };
+    let result = tool
+        .execute(serde_json::json!({ "command": "sleep 0.2; echo done", "timeout": 0 }))
+        .await
+        .unwrap();
+    assert_eq!(result["exit_code"], 0);
+    assert!(result["stdout"].as_str().unwrap().contains("done"));
+}
+
+#[test]
+fn the_schema_says_what_a_zero_timeout_means() {
+    let schema = ExecTool::default().parameters_schema();
+    let desc = schema["properties"]["timeout"]["description"]
+        .as_str()
+        .unwrap();
+    assert!(desc.contains("0 means the max"), "got: {desc}");
+}

@@ -10,7 +10,8 @@ use {
     antre_agents::tool_registry::ToolRegistry,
     antre_protocol::{BackgroundTaskNotice, MessageOrigin},
     antre_tools::exec::{
-        AttachedRun, BACKGROUND_RUN_PARAM, BackgroundExec, OUTPUT_TAP, OutputTap, RUN_STARTED,
+        AttachedRun, BACKGROUND_RUN_PARAM, BackgroundExec, MAX_BACKGROUND_TIMEOUT_SECS, OUTPUT_TAP,
+        OutputTap, RUN_STARTED, requested_timeout_secs,
     },
     serde_json::{Value, json},
     tokio::sync::{Notify, RwLock, oneshot},
@@ -74,9 +75,14 @@ fn run_params(params: &Value) -> Value {
     if let Some(object) = run.as_object_mut() {
         object.remove("background");
         object.insert(BACKGROUND_RUN_PARAM.into(), Value::Bool(true));
-        object
-            .entry("timeout")
-            .or_insert_with(|| Value::from(DEFAULT_TIMEOUT_SECS));
+        object.insert(
+            "timeout".into(),
+            Value::from(requested_timeout_secs(
+                params,
+                DEFAULT_TIMEOUT_SECS,
+                MAX_BACKGROUND_TIMEOUT_SECS,
+            )),
+        );
     }
     run
 }
@@ -335,8 +341,13 @@ pub(crate) fn ending_message(view: &TaskView, tail: &str) -> String {
     } else {
         format!("Last output:\n```\n{}\n```", tail.trim_end())
     };
+    // A failure's reason may already carry a duration ("timed out after 30s").
+    let elapsed = match view.status {
+        TaskStatus::Failed => String::new(),
+        _ => format!(" after {seconds}s"),
+    };
     format!(
-        "[Background command {id} ended]\n\n`{command}` {outcome} after {seconds}s. {output}\n\n\
+        "[Background command {id} ended]\n\n`{command}` {outcome}{elapsed}. {output}\n\n\
          This comes from a command you started in the background, not from the user. Carry on \
          with your work; use shell_output with task_id {id} for more output.",
         id = view.id,
@@ -436,6 +447,19 @@ mod tests {
     }
 
     #[test]
+    fn a_zero_timeout_runs_as_long_as_allowed() {
+        for asked in [json!(0), json!(-1), json!("0")] {
+            let run = run_params(&json!({"command": "make", "timeout": asked}));
+            assert_eq!(
+                run["timeout"], MAX_BACKGROUND_TIMEOUT_SECS,
+                "timeout {asked}"
+            );
+        }
+        let past_max = run_params(&json!({"command": "make", "timeout": 10_000_000}));
+        assert_eq!(past_max["timeout"], MAX_BACKGROUND_TIMEOUT_SECS);
+    }
+
+    #[test]
     fn a_moved_command_tells_the_agent_to_carry_on() {
         let view = TaskView {
             id: "sh-1".into(),
@@ -498,6 +522,24 @@ mod tests {
         view.status = TaskStatus::Stopped;
         assert!(ending_message(&view, "").contains("was stopped by the user"));
         assert!(ending_message(&view, "").contains("It printed nothing."));
+    }
+
+    #[test]
+    fn a_failure_is_not_given_a_second_duration() {
+        let view = TaskView {
+            id: "sh-4".into(),
+            session_key: "s".into(),
+            command: "make".into(),
+            status: TaskStatus::Failed,
+            exit_code: None,
+            error: Some("podman exec timed out after 30s".into()),
+            started_at: 0,
+            finished_at: Some(30_000),
+            output_bytes: 0,
+        };
+        let text = ending_message(&view, "");
+        assert!(text.contains("`make` could not run: podman exec timed out after 30s. It printed"));
+        assert_eq!(text.matches("after 30s").count(), 1);
     }
 
     #[test]

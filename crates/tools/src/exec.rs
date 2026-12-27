@@ -31,7 +31,28 @@ use antre_agents::tool_registry::AgentTool;
 /// Longest timeout of a command run in the background (24 hours).
 pub const MAX_BACKGROUND_TIMEOUT_SECS: u64 = 24 * 60 * 60;
 /// Longest timeout of a command the agent waits for.
-const MAX_FOREGROUND_TIMEOUT_SECS: u64 = 1800;
+pub const MAX_FOREGROUND_TIMEOUT_SECS: u64 = 1800;
+
+/// The timeout in seconds an `exec` call asks for, within `max_secs`.
+///
+/// Models write `"timeout": 0` (or a negative number) to mean "no limit": that
+/// is the longest allowed, never a timeout that fires at once. A missing or
+/// unreadable value is the default; a fraction is rounded up.
+#[must_use]
+pub fn requested_timeout_secs(params: &serde_json::Value, default_secs: u64, max_secs: u64) -> u64 {
+    let requested = match params.get("timeout") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(text)) => text.trim().parse::<f64>().ok(),
+        Some(value) => value.as_f64(),
+    };
+    let secs = match requested {
+        Some(value) if !value.is_finite() || value <= 0.0 => max_secs,
+        // Saturating float-to-int cast; values past `max_secs` are clamped below.
+        Some(value) => value.ceil() as u64,
+        None => default_secs,
+    };
+    secs.clamp(1, max_secs.max(1))
+}
 
 /// Receives a running command's output as it is read, for commands run on
 /// this host. Commands in a container sandbox report theirs when they end.
@@ -606,12 +627,12 @@ impl AgentTool for ExecTool {
                 "type": "integer",
                 "description": if self.background.is_some() {
                     format!(
-                        "Seconds to wait for the command (default {timeout_default}, max 1800). \
-                         One still running then goes on in the background instead of being \
-                         stopped, and you get its task id."
+                        "Seconds to wait for the command (default {timeout_default}, max 1800; \
+                         0 means the max). One still running then goes on in the background \
+                         instead of being stopped, and you get its task id."
                     )
                 } else {
-                    format!("Timeout in seconds (default {timeout_default}, max 1800)")
+                    format!("Timeout in seconds (default {timeout_default}, max 1800; 0 means the max)")
                 }
             },
             "working_dir": {
@@ -635,7 +656,8 @@ impl AgentTool for ExecTool {
                     "description": "Run it in the background for long commands (builds, test suites, \
                         servers): returns a task id at once so you can keep working. You get a \
                         message when it exits; read or wait on its output with shell_output, end \
-                        it with shell_stop. The timeout may then be up to 86400 seconds."
+                        it with shell_stop. The timeout may then be up to 86400 seconds; 0 means \
+                        86400."
                 }),
             );
         }
@@ -694,11 +716,8 @@ impl AgentTool for ExecTool {
         } else {
             MAX_FOREGROUND_TIMEOUT_SECS
         };
-        let timeout_secs = params
-            .get("timeout")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(self.default_timeout.as_secs())
-            .min(max_timeout);
+        let timeout_secs =
+            requested_timeout_secs(&params, self.default_timeout.as_secs(), max_timeout);
 
         if !background_run
             && let Some(attached) = self.background.as_ref().and_then(|background| {
