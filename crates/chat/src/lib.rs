@@ -29,6 +29,7 @@ mod reasoning;
 mod run_with_tools;
 mod service;
 mod session_compaction;
+mod silent_reply;
 mod streaming;
 #[cfg(test)]
 mod test_runtime;

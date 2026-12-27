@@ -1184,7 +1184,7 @@ pub(crate) async fn run_with_tools(
             let request_usage = result.request_usage;
             let llm_api_response = (!result.raw_llm_responses.is_empty())
                 .then_some(Value::Array(result.raw_llm_responses));
-            let display_text = result.text;
+            let display_text = crate::silent_reply::settle(result.text);
             let answered_by = result
                 .answered_by
                 .unwrap_or_else(|| ProviderIdentity::of(&*provider_ref));

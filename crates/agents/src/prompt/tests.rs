@@ -699,7 +699,8 @@ fn test_silent_replies_section_in_tool_prompt() {
     let tools = ToolRegistry::new();
     let prompt = build_system_prompt(&tools, true, None);
     assert!(prompt.contains("## Silent Replies"));
-    assert!(prompt.contains("empty response"));
+    assert!(prompt.contains("end your turn with no text at all"));
+    assert!(prompt.contains("Never write a placeholder or a tag"));
     assert!(prompt.contains("Do not call tools for greetings"));
     assert!(prompt.contains("`/sh `"));
     assert!(prompt.contains("run it with `exec` exactly as written"));

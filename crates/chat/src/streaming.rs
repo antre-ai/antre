@@ -405,6 +405,7 @@ pub(crate) async fn run_streaming(
                         .record(duration);
                     }
 
+                    accumulated = crate::silent_reply::settle(accumulated);
                     let is_silent = accumulated.trim().is_empty();
                     let reasoning = live_reasoning.current();
                     info!(

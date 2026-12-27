@@ -56,7 +56,8 @@ const TOOL_GUIDELINES: &str = concat!(
     "the task cannot be completed in sandbox.\n",
     "- The UI already shows raw tool output (stdout/stderr/exit). Summarize outcomes instead.\n\n",
     "## Silent Replies\n\n",
-    "When you have nothing meaningful to add after a tool call, return an empty response.\n",
+    "When you have nothing meaningful to add after a tool call, end your turn with no text at ",
+    "all. Never write a placeholder or a tag in its place.\n",
 );
 const MINIMAL_GUIDELINES: &str = concat!(
     "## Guidelines\n\n",
