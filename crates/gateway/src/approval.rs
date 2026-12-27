@@ -392,6 +392,7 @@ mod tests {
             sandbox_enabled: None,
             sandbox_image: None,
             sandbox_backend: None,
+            sandbox_network: None,
             channel_binding: Some(
                 serde_json::json!({
                     "channel_type": "telegram",
@@ -440,6 +441,7 @@ mod tests {
             sandbox_enabled: None,
             sandbox_image: None,
             sandbox_backend: None,
+            sandbox_network: None,
             channel_binding: Some("{not-json".into()),
             parent_session_key: None,
             fork_point: None,

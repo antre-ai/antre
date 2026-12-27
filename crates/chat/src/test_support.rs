@@ -24,6 +24,7 @@ pub(crate) fn session_entry(key: &str) -> antre_sessions::metadata::SessionEntry
         sandbox_enabled: None,
         sandbox_image: None,
         sandbox_backend: None,
+        sandbox_network: None,
         channel_binding: None,
         parent_session_key: None,
         fork_point: None,

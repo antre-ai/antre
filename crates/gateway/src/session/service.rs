@@ -138,6 +138,9 @@ impl LiveSessionService {
             if let Some(ref image) = entry.sandbox_image {
                 router.set_image_override(&entry.key, image.clone()).await;
             }
+            if let Some(network) = entry.sandbox_network {
+                router.set_network_override(&entry.key, Some(network)).await;
+            }
             if let Some(ref backend) = entry.sandbox_backend
                 && let Err(e) = router.set_backend_override(&entry.key, backend).await
             {
@@ -494,6 +497,7 @@ impl SessionService for LiveSessionService {
                     "mcpDisabled": entry.mcp_disabled,
                     "autoApprove": entry.auto_approve,
                     "permissionMode": entry.permission_mode,
+                    "sandboxNetwork": entry.sandbox_network,
                     "agent_id": entry.agent_id,
                     "agentId": entry.agent_id,
                     "mode_id": entry.mode_id,
@@ -572,6 +576,7 @@ impl SessionService for LiveSessionService {
                 "mcpDisabled": entry.mcp_disabled,
                 "autoApprove": entry.auto_approve,
                 "permissionMode": entry.permission_mode,
+                "sandboxNetwork": entry.sandbox_network,
                 "agent_id": entry.agent_id,
                 "agentId": entry.agent_id,
                 "mode_id": entry.mode_id,
@@ -725,6 +730,14 @@ impl SessionService for LiveSessionService {
                 }
             }
         }
+        if let Some(sandbox_network) = p.sandbox_network {
+            self.metadata
+                .set_sandbox_network(key, sandbox_network)
+                .await;
+            if let Some(ref router) = self.sandbox_router {
+                router.set_network_override(key, sandbox_network).await;
+            }
+        }
         if let Some(sandbox_backend_opt) = p.sandbox_backend {
             let sandbox_backend = sandbox_backend_opt.filter(|s| !s.is_empty());
             self.metadata
@@ -763,6 +776,7 @@ impl SessionService for LiveSessionService {
             "mcpDisabled": entry.mcp_disabled,
             "autoApprove": entry.auto_approve,
             "permissionMode": entry.permission_mode,
+            "sandboxNetwork": entry.sandbox_network,
             "channelBinding": entry.channel_binding,
             "agent_id": entry.agent_id,
             "agentId": entry.agent_id,

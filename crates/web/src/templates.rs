@@ -138,6 +138,13 @@ struct SandboxGonInfo {
     available_backends: Vec<antre_tools::sandbox::SandboxBackendId>,
     /// Whether sessions without their own setting are sandboxed.
     mode: antre_tools::sandbox::SandboxMode,
+    /// Network of sandboxes whose session did not choose one.
+    network: antre_protocol::NetworkPolicy,
+    /// Whether the trusted-network proxy runs, so a session can pick it.
+    network_proxy: bool,
+    /// Whether `trusted_domains` lists sites; without one the proxy lets
+    /// every site through and only logs it.
+    trusted_list: bool,
 }
 
 /// Memory snapshot included in gon data and tick broadcasts.
@@ -304,6 +311,7 @@ async fn build_recent_sessions_snapshot(gw: &GatewayState, limit: usize) -> Vec<
             "mcpDisabled": entry.mcp_disabled,
             "autoApprove": entry.auto_approve,
             "permissionMode": entry.permission_mode,
+            "sandboxNetwork": entry.sandbox_network,
             "preview": preview,
             "archived": entry.archived,
             "agent_id": agent_id,
@@ -554,6 +562,11 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> GonData {
                 .map(SandboxBackendId::from_name)
                 .collect(),
             mode: router.config().mode.clone(),
+            network: router.config().network,
+            network_proxy: cfg!(feature = "trusted-network")
+                && (router.config().network == antre_protocol::NetworkPolicy::Trusted
+                    || !router.config().trusted_domains.is_empty()),
+            trusted_list: !router.config().trusted_domains.is_empty(),
         }
     } else {
         use antre_tools::sandbox::SandboxBackendId;
@@ -564,6 +577,9 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> GonData {
             image_building: false,
             available_backends: vec![SandboxBackendId::None],
             mode: antre_tools::sandbox::SandboxMode::Off,
+            network: antre_protocol::NetworkPolicy::default(),
+            network_proxy: false,
+            trusted_list: false,
         }
     };
 

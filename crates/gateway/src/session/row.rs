@@ -64,6 +64,7 @@ pub(super) async fn of(
         "mcpDisabled": entry.mcp_disabled,
         "autoApprove": entry.auto_approve,
         "permissionMode": entry.permission_mode,
+        "sandboxNetwork": entry.sandbox_network,
         "preview": preview,
         "archived": entry.archived,
         "agent_id": entry.agent_id,
@@ -157,6 +158,9 @@ mod tests {
             .await;
         metadata.set_auto_approve("main", Some(true)).await;
         metadata
+            .set_sandbox_network("main", Some(antre_protocol::NetworkPolicy::Blocked))
+            .await;
+        metadata
             .set_account_id("main", Some("acc_work"))
             .await
             .unwrap();
@@ -175,6 +179,7 @@ mod tests {
         let entry = &payload["entry"];
         assert_eq!(entry["permissionMode"], "plan");
         assert_eq!(entry["autoApprove"], true);
+        assert_eq!(entry["sandboxNetwork"], "blocked");
         assert_eq!(entry["accountId"], "acc_work");
         assert_eq!(entry["externalAgentKind"], "codex");
         assert_eq!(entry["externalAgentId"], "codex");

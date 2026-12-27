@@ -40,6 +40,9 @@ pub struct SessionEntry {
     pub sandbox_image: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sandbox_backend: Option<String>,
+    /// Network of this session's sandbox; unset uses `tools.exec.sandbox.network`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sandbox_network: Option<antre_protocol::NetworkPolicy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub channel_binding: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -160,6 +163,7 @@ impl SessionMetadata {
                 sandbox_enabled: None,
                 sandbox_image: None,
                 sandbox_backend: None,
+                sandbox_network: None,
                 channel_binding: None,
                 parent_session_key: None,
                 fork_point: None,
@@ -261,6 +265,19 @@ impl SessionMetadata {
     pub fn set_sandbox_backend(&mut self, key: &str, backend: Option<String>) {
         if let Some(entry) = self.entries.get_mut(key) {
             entry.sandbox_backend = backend;
+            entry.updated_at = now_ms();
+            entry.version += 1;
+        }
+    }
+
+    /// Set or clear the network of a session's sandbox.
+    pub fn set_sandbox_network(
+        &mut self,
+        key: &str,
+        network: Option<antre_protocol::NetworkPolicy>,
+    ) {
+        if let Some(entry) = self.entries.get_mut(key) {
+            entry.sandbox_network = network;
             entry.updated_at = now_ms();
             entry.version += 1;
         }
@@ -397,6 +414,8 @@ struct SessionRow {
     sandbox_enabled: Option<i32>,
     sandbox_image: Option<String>,
     sandbox_backend: Option<String>,
+    #[sqlx(default)]
+    sandbox_network: Option<String>,
     channel_binding: Option<String>,
     parent_session_key: Option<String>,
     fork_point: Option<i32>,
@@ -434,6 +453,10 @@ impl From<SessionRow> for SessionEntry {
             sandbox_enabled: r.sandbox_enabled.map(|v| v != 0),
             sandbox_image: r.sandbox_image,
             sandbox_backend: r.sandbox_backend,
+            sandbox_network: r
+                .sandbox_network
+                .as_deref()
+                .and_then(antre_protocol::NetworkPolicy::parse),
             channel_binding: r.channel_binding,
             parent_session_key: r.parent_session_key,
             fork_point: r.fork_point.map(|v| v as u32),
@@ -513,6 +536,7 @@ impl SqliteSessionMetadata {
                 sandbox_enabled     INTEGER,
                 sandbox_image       TEXT,
                 sandbox_backend     TEXT,
+                sandbox_network     TEXT,
                 channel_binding     TEXT,
                 parent_session_key  TEXT,
                 fork_point          INTEGER,
@@ -948,6 +972,26 @@ impl SqliteSessionMetadata {
             .execute(&self.pool)
             .await
             .ok();
+        self.emit(crate::session_events::SessionEvent::Patched {
+            session_key: key.to_string(),
+        });
+    }
+
+    pub async fn set_sandbox_network(
+        &self,
+        key: &str,
+        network: Option<antre_protocol::NetworkPolicy>,
+    ) {
+        let now = now_ms() as i64;
+        sqlx::query(
+            "UPDATE sessions SET sandbox_network = ?, updated_at = ?, version = version + 1 WHERE key = ?",
+        )
+        .bind(network.map(antre_protocol::NetworkPolicy::as_str))
+        .bind(now)
+        .bind(key)
+        .execute(&self.pool)
+        .await
+        .ok();
         self.emit(crate::session_events::SessionEvent::Patched {
             session_key: key.to_string(),
         });

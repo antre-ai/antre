@@ -28,8 +28,8 @@ use {
         no_sandbox::NoSandbox,
         platform::RestrictedHostSandbox,
         types::{
-            BuildImageResult, DEFAULT_SANDBOX_IMAGE, Sandbox, SandboxConfig, SandboxId,
-            SandboxMode, SandboxRuntimeInfo,
+            BuildImageResult, DEFAULT_SANDBOX_IMAGE, NetworkPolicy, Sandbox, SandboxConfig,
+            SandboxId, SandboxMode, SandboxRuntimeInfo,
         },
     },
     crate::{
@@ -37,6 +37,12 @@ use {
         exec::{ExecOpts, ExecResult},
     },
 };
+
+/// Backends whose network is fixed when their container starts, so that a
+/// session can have its own.
+fn network_variant_supported(backend_name: &str) -> bool {
+    matches!(backend_name, "docker" | "podman" | "apple-container")
+}
 
 /// Wrapper sandbox that can fail over from a primary backend to a fallback backend.
 ///
@@ -815,6 +821,11 @@ pub struct SandboxRouter {
     image_overrides: RwLock<HashMap<String, String>>,
     /// Runtime image overrides scoped to a backend.
     backend_image_overrides: RwLock<HashMap<String, String>>,
+    /// Per-session network overrides, on top of `config.network`.
+    network_overrides: RwLock<HashMap<String, NetworkPolicy>>,
+    /// Container backends built for a network other than `config.network`,
+    /// keyed by backend name and network, created on first use.
+    network_backends: RwLock<HashMap<(String, NetworkPolicy), Arc<dyn Sandbox>>>,
     /// Runtime override for the global default image (set via API, persisted externally).
     global_image_override: RwLock<Option<String>>,
     /// Event channel for sandbox lifecycle events (prepare/provision/build feedback).
@@ -857,6 +868,8 @@ impl SandboxRouter {
             backend_overrides: RwLock::new(HashMap::new()),
             image_overrides: RwLock::new(HashMap::new()),
             backend_image_overrides: RwLock::new(HashMap::new()),
+            network_overrides: RwLock::new(HashMap::new()),
+            network_backends: RwLock::new(HashMap::new()),
             global_image_override: RwLock::new(None),
             event_tx,
             prepared_sessions: RwLock::new(HashSet::new()),
@@ -881,6 +894,8 @@ impl SandboxRouter {
             backend_overrides: RwLock::new(HashMap::new()),
             image_overrides: RwLock::new(HashMap::new()),
             backend_image_overrides: RwLock::new(HashMap::new()),
+            network_overrides: RwLock::new(HashMap::new()),
+            network_backends: RwLock::new(HashMap::new()),
             global_image_override: RwLock::new(None),
             event_tx,
             prepared_sessions: RwLock::new(HashSet::new()),
@@ -1063,6 +1078,7 @@ impl SandboxRouter {
         self.remove_agent_override(session_key).await;
         self.remove_backend_override(session_key).await;
         self.remove_image_override(session_key).await;
+        self.network_overrides.write().await.remove(session_key);
         self.clear_prepared_session(session_key).await;
         self.clear_synced_session(session_key).await;
         Ok(())
@@ -1078,7 +1094,70 @@ impl SandboxRouter {
     /// Priority (highest to lowest):
     /// 1. Per-session backend override (`backend_overrides[session_key]`)
     /// 2. Default backend
+    ///
+    /// A session whose network differs from `config.network` gets the same
+    /// kind of container backend, built for its network.
     pub async fn resolve_backend(&self, session_key: &str) -> Arc<dyn Sandbox> {
+        let base = self.resolve_base_backend(session_key).await;
+        let network = self.network_for(session_key).await;
+        if network == self.config.network || !network_variant_supported(base.backend_name()) {
+            return base;
+        }
+        let key = (base.backend_name().to_string(), network);
+        if let Some(variant) = self.network_backends.read().await.get(&key) {
+            return Arc::clone(variant);
+        }
+        let mut variants = self.network_backends.write().await;
+        let variant = variants.entry(key).or_insert_with(|| {
+            select_backend_by_name(base.backend_name(), &SandboxConfig {
+                network,
+                ..self.config.clone()
+            })
+        });
+        Arc::clone(variant)
+    }
+
+    /// The network of a session's sandbox: its own choice, else the config.
+    pub async fn network_for(&self, session_key: &str) -> NetworkPolicy {
+        self.network_overrides
+            .read()
+            .await
+            .get(session_key)
+            .copied()
+            .unwrap_or(self.config.network)
+    }
+
+    /// Set or clear a session's network. A container started with another
+    /// network is removed, so the next command starts one with the new one.
+    pub async fn set_network_override(&self, session_key: &str, network: Option<NetworkPolicy>) {
+        let before = self.network_for(session_key).await;
+        let old_backend = self.resolve_backend(session_key).await;
+        match network {
+            Some(network) => {
+                self.network_overrides
+                    .write()
+                    .await
+                    .insert(session_key.to_string(), network);
+            },
+            None => {
+                self.network_overrides.write().await.remove(session_key);
+            },
+        }
+        if self.network_for(session_key).await == before {
+            return;
+        }
+        let id = self.sandbox_id_for(session_key);
+        if let Err(error) = old_backend.cleanup(&id).await {
+            warn!(
+                session = session_key,
+                %error,
+                "could not remove the sandbox started with the previous network"
+            );
+        }
+        self.clear_runtime_state(session_key).await;
+    }
+
+    async fn resolve_base_backend(&self, session_key: &str) -> Arc<dyn Sandbox> {
         if let Some(name) = self.backend_overrides.read().await.get(session_key) {
             if let Some(backend) = self.backends.get(name.as_str()) {
                 return Arc::clone(backend);

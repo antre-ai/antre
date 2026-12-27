@@ -1348,3 +1348,69 @@ async fn test_cleanup_session_clears_backend_override() {
         "docker"
     );
 }
+
+#[tokio::test]
+async fn a_session_network_gets_its_own_container_backend() {
+    let config = SandboxConfig {
+        network: NetworkPolicy::Trusted,
+        ..SandboxConfig::default()
+    };
+    let backend = Arc::new(TestSandbox::new("docker", None, None));
+    let router = SandboxRouter::with_backend(config, Arc::clone(&backend) as Arc<dyn Sandbox>);
+    let base = router.resolve_backend("session:a").await;
+    assert_eq!(
+        router.network_for("session:a").await,
+        NetworkPolicy::Trusted
+    );
+
+    // The same network as the server's changes nothing.
+    router
+        .set_network_override("session:a", Some(NetworkPolicy::Trusted))
+        .await;
+    assert_eq!(backend.cleanup_calls.load(Ordering::SeqCst), 0);
+    assert!(Arc::ptr_eq(
+        &base,
+        &router.resolve_backend("session:a").await
+    ));
+
+    router
+        .set_network_override("session:a", Some(NetworkPolicy::Blocked))
+        .await;
+    // The container started with the old network is removed.
+    assert_eq!(backend.cleanup_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        router.network_for("session:a").await,
+        NetworkPolicy::Blocked
+    );
+    assert_eq!(
+        router.network_for("session:b").await,
+        NetworkPolicy::Trusted
+    );
+    let blocked = router.resolve_backend("session:a").await;
+    assert!(!Arc::ptr_eq(&base, &blocked));
+    assert_eq!(blocked.backend_name(), "docker");
+    assert!(Arc::ptr_eq(
+        &blocked,
+        &router.resolve_backend("session:a").await
+    ));
+    assert!(Arc::ptr_eq(
+        &base,
+        &router.resolve_backend("session:b").await
+    ));
+}
+
+#[tokio::test]
+async fn backends_without_a_container_network_keep_their_backend() {
+    let backend: Arc<dyn Sandbox> = Arc::new(TestSandbox::new("restricted-host", None, None));
+    let router = SandboxRouter::with_backend(SandboxConfig::default(), Arc::clone(&backend));
+    router
+        .set_network_override("main", Some(NetworkPolicy::Bypass))
+        .await;
+    assert!(Arc::ptr_eq(&backend, &router.resolve_backend("main").await));
+    assert_eq!(router.network_for("main").await, NetworkPolicy::Bypass);
+    router.cleanup_session("main").await.unwrap();
+    assert_eq!(
+        router.network_for("main").await,
+        SandboxConfig::default().network
+    );
+}

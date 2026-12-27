@@ -48,6 +48,9 @@ pub struct PatchParams {
     pub sandbox_enabled: Option<Option<bool>>,
     #[serde(default, deserialize_with = "double_option", alias = "sandbox_backend")]
     pub sandbox_backend: Option<Option<String>>,
+    /// Network of the session's sandbox; `null` follows the server setting.
+    #[serde(default, deserialize_with = "double_option", alias = "sandbox_network")]
+    pub sandbox_network: Option<Option<antre_protocol::NetworkPolicy>>,
     /// Channel binding. Only clearing (`null`) is accepted — see
     /// `SessionService::patch`. A non-null value is rejected rather than
     /// ignored, so a caller cannot believe it bound a session that it did not.
@@ -194,6 +197,28 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(p.sandbox_enabled, Some(None));
+    }
+
+    #[test]
+    fn patch_params_sandbox_network() {
+        let p: PatchParams = serde_json::from_value(json!({
+            "key": "main",
+            "sandboxNetwork": "bypass",
+        }))
+        .unwrap();
+        assert_eq!(
+            p.sandbox_network,
+            Some(Some(antre_protocol::NetworkPolicy::Bypass))
+        );
+        let cleared: PatchParams =
+            serde_json::from_value(json!({ "key": "main", "sandboxNetwork": null })).unwrap();
+        assert_eq!(cleared.sandbox_network, Some(None));
+        assert!(
+            serde_json::from_value::<PatchParams>(
+                json!({ "key": "main", "sandboxNetwork": "open" })
+            )
+            .is_err()
+        );
     }
 
     #[test]

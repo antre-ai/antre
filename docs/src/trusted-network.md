@@ -73,6 +73,30 @@ is not in this table, such as `"open"`, counts as not set. Only use this when yo
 fully trust the LLM output or are running on a throw-away machine.
 ```
 
+### Per-session network
+
+The policy above is the default of every session. A session can choose its
+own in the composer, in the panel of **Sandbox · …**: **Off** (`blocked`),
+**Your list** (`trusted`) or **Open** (`bypass`). Through the API:
+
+```json
+{ "key": "main", "sandboxNetwork": "blocked" }
+```
+
+`null` follows the server setting again; `sessions.list` carries
+`sandboxNetwork`, `null` when the session has none.
+
+- A container's network is fixed when it starts, so changing it removes the
+  session's container: the next command starts a new one with the new
+  network. A command still running in the old container stops.
+- **Your list** needs the proxy, which runs when `network = "trusted"` or
+  when `trusted_domains` is not empty. Without either, the choice is offered
+  but greyed out.
+- The session's network applies to Docker, Podman and Apple Container
+  sandboxes. OS sandboxes, WASM and remote backends keep the server policy.
+- It governs the sandbox only. Antre's own web tools (`web_fetch`, search)
+  follow the server policy.
+
 ### Domain patterns
 
 The `trusted_domains` list supports three pattern types:

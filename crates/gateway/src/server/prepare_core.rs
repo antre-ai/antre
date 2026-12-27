@@ -57,6 +57,18 @@ fn apply_web_fetch_network_policy(
     tool.with_proxy(proxy)
 }
 
+/// The trusted-network proxy runs when the server's sandboxes use it, or when
+/// a list of trusted sites lets a session choose it for its own sandbox.
+#[cfg(feature = "trusted-network")]
+fn needs_trusted_proxy(
+    profile: CoreStartupProfile,
+    sandbox: &antre_tools::sandbox::SandboxConfig,
+) -> bool {
+    !profile.is_headless()
+        && (sandbox.network == antre_network_filter::NetworkPolicy::Trusted
+            || !sandbox.trusted_domains.is_empty())
+}
+
 /// Prepare the core gateway: load config, run migrations, wire services,
 /// spawn background tasks, and return the core state without any HTTP layer.
 /// This is the transport-agnostic initialisation. Non-HTTP consumers (TUI,
@@ -911,9 +923,7 @@ pub async fn prepare_gateway_core_with_profile(
     let (audit_tx, audit_rx) =
         tokio::sync::mpsc::channel::<antre_network_filter::NetworkAuditEntry>(1024);
     #[cfg(feature = "trusted-network")]
-    let trusted_proxy = if !profile.is_headless()
-        && sandbox_config.network == antre_network_filter::NetworkPolicy::Trusted
-    {
+    let trusted_proxy = if needs_trusted_proxy(profile, &sandbox_config) {
         let domain_mgr = Arc::new(
             antre_network_filter::domain_approval::DomainApprovalManager::new(
                 &sandbox_config.trusted_domains,
@@ -975,24 +985,26 @@ pub async fn prepare_gateway_core_with_profile(
 
         let trusted = !profile.is_headless()
             && sandbox_config.network == antre_network_filter::NetworkPolicy::Trusted;
-        if let Some(proxy) = trusted_proxy {
+        let proxy_running = trusted_proxy.is_some();
+        proxy_shutdown_tx = trusted_proxy.map(|proxy| {
             let (shutdown_tx, proxy_shutdown_rx) = tokio::sync::watch::channel(false);
             tokio::spawn(async move {
                 if let Err(e) = proxy.run(proxy_shutdown_rx).await {
                     tracing::warn!("network proxy exited: {e}");
                 }
             });
+            shutdown_tx
+        });
+        if trusted && proxy_running {
             let url = format!("http://127.0.0.1:{}", sandbox_config.proxy_port);
             info!(
                 proxy_url = %url,
                 "trusted-network proxy started, routing all HTTP tools through proxy"
             );
             antre_tools::init_shared_http_client(Some(&url));
-            proxy_shutdown_tx = Some(shutdown_tx);
         } else if trusted {
             // The proxy failed to bind: fail closed rather than bypass policy.
             antre_tools::init_shared_http_client(Some("http://127.0.0.1:0"));
-            proxy_shutdown_tx = None;
         } else {
             debug!(
                 network_policy = ?sandbox_config.network,
@@ -1009,7 +1021,6 @@ pub async fn prepare_gateway_core_with_profile(
             } else {
                 antre_tools::init_shared_http_client(upstream_proxy);
             }
-            proxy_shutdown_tx = None;
         }
 
         let audit_log_path = data_dir.join("network-audit.jsonl");

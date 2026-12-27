@@ -364,6 +364,43 @@ fn test_worktree_branch() {
 }
 
 #[tokio::test]
+async fn test_sqlite_sandbox_network() {
+    use antre_protocol::NetworkPolicy;
+    let pool = sqlite_pool().await;
+    let meta = SqliteSessionMetadata::new(pool);
+
+    meta.upsert("main", None).await.unwrap();
+    assert!(meta.get("main").await.unwrap().sandbox_network.is_none());
+
+    meta.set_sandbox_network("main", Some(NetworkPolicy::Blocked))
+        .await;
+    assert_eq!(
+        meta.get("main").await.unwrap().sandbox_network,
+        Some(NetworkPolicy::Blocked)
+    );
+
+    meta.set_sandbox_network("main", None).await;
+    assert!(meta.get("main").await.unwrap().sandbox_network.is_none());
+}
+
+#[test]
+fn test_sandbox_network_survives_a_reload() {
+    use antre_protocol::NetworkPolicy;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("meta.json");
+    let mut meta = SessionMetadata::load(path.clone()).unwrap();
+    meta.upsert("main", None);
+    meta.set_sandbox_network("main", Some(NetworkPolicy::Bypass));
+    meta.save().unwrap();
+
+    let reloaded = SessionMetadata::load(path).unwrap();
+    assert_eq!(
+        reloaded.get("main").unwrap().sandbox_network,
+        Some(NetworkPolicy::Bypass)
+    );
+}
+
+#[tokio::test]
 async fn test_sqlite_worktree_branch() {
     let pool = sqlite_pool().await;
     let meta = SqliteSessionMetadata::new(pool);
