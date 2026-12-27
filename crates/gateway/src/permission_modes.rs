@@ -1,13 +1,13 @@
 //! Per-session permission modes, enforced on every tool call.
 //!
 //! The tool registry's gate refuses side effects in plan mode and asks
-//! before file edits in default mode. Prompts that tools raise themselves
-//! (commands, MCP calls, edits under `tools.fs.require_approval`) go through
-//! the approval manager, whose reviewer follows the same mode: accept edits
-//! and auto let edits run, auto lets a model judge the rest, bypass lets
-//! everything run except dangerous commands.
+//! before file edits in default mode, except edits that stay inside a
+//! session's sandbox. Prompts that tools raise themselves (commands, MCP
+//! calls, edits under `tools.fs.require_approval`) go through the approval
+//! manager, whose reviewer follows the same mode: auto lets edits run and a
+//! model judge the rest, bypass lets everything run except dangerous commands.
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use {
     antre_agents::{
@@ -106,7 +106,7 @@ pub(crate) fn mode_allows_prompt(mode: PermissionMode, kind: ReviewKind) -> Opti
     match (mode, kind) {
         (PermissionMode::Bypass, ReviewKind::Plan) => None,
         (PermissionMode::Bypass, _) => Some(true),
-        (PermissionMode::AcceptEdits | PermissionMode::Auto, ReviewKind::FileChange) => Some(true),
+        (PermissionMode::Auto, ReviewKind::FileChange) => Some(true),
         _ => None,
     }
 }
@@ -115,13 +115,26 @@ pub(crate) const PLAN_MODE_REFUSAL: &str = "This session is in plan mode: it is 
 the user approves a plan. Investigate with read-only tools, then call exit_plan_mode with your \
 plan.";
 
-fn edit_description(tool: &str, params: &Value) -> String {
-    let path = params
+fn edit_path(params: &Value) -> Option<&str> {
+    params
         .get("file_path")
         .or_else(|| params.get("path"))
         .and_then(Value::as_str)
-        .unwrap_or("a file");
-    format!("{tool} {path}")
+}
+
+fn edit_description(tool: &str, params: &Value) -> String {
+    format!("{tool} {}", edit_path(params).unwrap_or("a file"))
+}
+
+/// An edit inside a session's own sandbox filesystem touches nothing of the
+/// host, so default mode lets it run.
+async fn edit_stays_in_sandbox(state: &GatewayState, session_key: &str, params: &Value) -> bool {
+    let (Some(router), Some(path)) = (state.sandbox_router.as_ref(), edit_path(params)) else {
+        return false;
+    };
+    router
+        .edit_stays_in_sandbox(session_key, Path::new(path))
+        .await
 }
 
 /// The registry gate: plan mode refusals and default-mode edit prompts.
@@ -181,6 +194,9 @@ impl ToolGate for PermissionGate {
                 antre_metrics::counter!("antre_permission_mode_refusals_total", "mode" => mode.as_str())
                     .increment(1);
                 GateDecision::Deny(reason.to_string())
+            },
+            None if edit_stays_in_sandbox(&self.state, &session_key, &params).await => {
+                GateDecision::Allow(params)
             },
             None => {
                 let description = edit_description(tool, &params);
@@ -320,13 +336,17 @@ mod tests {
 
     #[test]
     fn the_session_choice_wins_then_legacy_auto_then_config() {
-        let configured = PermissionMode::AcceptEdits;
+        let configured = PermissionMode::Auto;
         assert_eq!(
             resolve(Some(PermissionMode::Plan), Some(true), configured),
             PermissionMode::Plan
         );
         assert_eq!(resolve(None, Some(true), configured), PermissionMode::Auto);
         assert_eq!(resolve(None, Some(false), configured), configured);
+        assert_eq!(
+            resolve(None, Some(false), PermissionMode::Plan),
+            PermissionMode::Plan
+        );
         assert_eq!(
             resolve(None, None, PermissionMode::Default),
             PermissionMode::Default
@@ -371,11 +391,7 @@ mod tests {
         assert_eq!(decide(PermissionMode::Default, "Edit", false), None);
         assert_eq!(decide(PermissionMode::Default, "Edit", true), Some(Ok(())));
         assert_eq!(decide(PermissionMode::Default, "exec", false), Some(Ok(())));
-        for mode in [
-            PermissionMode::AcceptEdits,
-            PermissionMode::Auto,
-            PermissionMode::Bypass,
-        ] {
+        for mode in [PermissionMode::Auto, PermissionMode::Bypass] {
             assert_eq!(decide(mode, "Write", false), Some(Ok(())), "{mode:?}");
             assert_eq!(decide(mode, "exec", false), Some(Ok(())), "{mode:?}");
         }
@@ -394,14 +410,6 @@ mod tests {
         );
         assert_eq!(mode_allows_prompt(PermissionMode::Bypass, Plan), None);
         assert_eq!(
-            mode_allows_prompt(PermissionMode::AcceptEdits, FileChange),
-            Some(true)
-        );
-        assert_eq!(
-            mode_allows_prompt(PermissionMode::AcceptEdits, Command),
-            None
-        );
-        assert_eq!(
             mode_allows_prompt(PermissionMode::Auto, FileChange),
             Some(true)
         );
@@ -417,11 +425,7 @@ mod tests {
     fn device_control_asks_except_in_bypass() {
         let kind = ReviewKind::DeviceControl;
         assert_eq!(mode_allows_prompt(PermissionMode::Bypass, kind), Some(true));
-        for mode in [
-            PermissionMode::Default,
-            PermissionMode::AcceptEdits,
-            PermissionMode::Auto,
-        ] {
+        for mode in [PermissionMode::Default, PermissionMode::Auto] {
             assert_eq!(mode_allows_prompt(mode, kind), None, "{mode:?}");
         }
         assert!(!is_read_only("emulator") && !is_read_only("desktop"));

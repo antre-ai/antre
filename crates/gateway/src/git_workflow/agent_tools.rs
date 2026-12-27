@@ -294,11 +294,7 @@ mod tests {
             mode_allows_prompt(PermissionMode::Bypass, ReviewKind::Publish),
             Some(true)
         );
-        for mode in [
-            PermissionMode::Default,
-            PermissionMode::AcceptEdits,
-            PermissionMode::Auto,
-        ] {
+        for mode in [PermissionMode::Default, PermissionMode::Auto] {
             assert_eq!(
                 mode_allows_prompt(mode, ReviewKind::Publish),
                 None,

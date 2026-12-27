@@ -178,7 +178,7 @@ The `emulator` and `desktop` tools are only registered when their section is
 enabled. They follow the session's [permission mode](permission-modes.md):
 
 - **Plan**: refused, like every tool with effects.
-- **Default** and **Accept edits**: the first action marked "asks first"
+- **Ask** (`default`): the first action marked "asks first"
   asks you, once per session and target: a device for the `emulator` tool
   ("let the agent control the iOS Simulator *iPhone 18 Pro* in this chat"),
   an application for the `desktop` tool. Approved, the agent may act on that

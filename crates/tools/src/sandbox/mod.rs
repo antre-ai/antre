@@ -13,6 +13,7 @@ pub(crate) mod file_system;
 #[cfg(target_os = "linux")]
 pub(crate) mod firecracker;
 pub(crate) mod host;
+pub mod host_share;
 pub(crate) mod no_sandbox;
 pub(crate) mod oci_host;
 #[cfg(feature = "os-sandbox")]

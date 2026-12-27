@@ -27,7 +27,7 @@ pub struct ToolsConfig {
     #[serde(default)]
     pub desktop: DesktopConfig,
     /// Permission mode of sessions that did not choose one: `default` (ask
-    /// before edits), `accept_edits`, `plan` (read-only), `auto` or `bypass`.
+    /// before edits), `plan` (read-only), `auto` or `bypass`.
     #[serde(default)]
     pub permission_mode: antre_protocol::PermissionMode,
     /// Maximum wall-clock seconds for an agent run (0 = no timeout, the

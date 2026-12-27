@@ -1,25 +1,43 @@
 # Permission Modes
 
 Each session runs in a permission mode that says what its agent may do
-without asking you. Pick it in the composer (the shield button next to the
-model) and change it at any time, even during a reply: the next tool call
-follows the new mode.
+without asking you. Pick it in the composer, in the chip that also says where
+the agent works (**Sandbox** or **Machine**) and, in a sandbox, which network
+it has. Change it at any time, even during a reply: the next tool call follows
+the new mode.
 
 | Mode | File edits | Commands, MCP calls | Other side effects |
 | --- | --- | --- | --- |
-| **Ask** (`default`) | asked every time | as the approval rules say | as the approval rules say |
-| **Accept edits** (`accept_edits`) | run | as the approval rules say | as the approval rules say |
-| **Plan** (`plan`) | refused | refused | refused, until you approve a plan |
+| **Plan first** (`plan`) | refused | refused | refused, until you approve a plan |
+| **Ask** (`default`) | asked, except in a sandbox (below) | as the approval rules say | as the approval rules say |
 | **Auto** (`auto`) | run | a fast model reviews each call that would ask; only risky ones reach you | same |
-| **Bypass** (`bypass`) | run | run, except commands matching a dangerous pattern | run |
+| **No confirmation** (`bypass`) | run | run, except commands matching a dangerous pattern | run |
 
 "The approval rules" are the settings under `[tools.exec]` (`approval_mode`,
 `security_level`, allowlist), MCP server trust and `[tools.fs]
 require_approval`.
 
 A session that never picked a mode uses `tools.permission_mode` (default
-`accept_edits`, which matches how Antre behaved before modes existed).
-Sessions that only turned the older auto setting on count as **Auto**.
+`default`). Sessions that only turned the older auto setting on count as
+**Auto**. The former `accept_edits` mode is read as `default`, in the
+configuration, in stored sessions and in `sessions.patch`.
+
+## In a sandbox
+
+In a container or VM sandbox, commands never ask: they cannot reach your
+files. What still reaches the host, "the folder of the session" in the
+panel, is what is mounted into the sandbox: the workspace entries of the data
+directory (`MEMORY.md`, `memory/`…) and the managed Files. So **Ask** only asks before an edit
+of one of those; edits elsewhere in the sandbox run. OS sandboxes (Seatbelt,
+bubblewrap) share the host filesystem, so every edit asks there.
+
+The composer shows the place with the level: **Sandbox · Ask**, **Machine ·
+Auto**. On the machine the chip has an orange border, and **Machine · No
+confirmation** is filled in orange. Moving a session to the machine sets
+**Ask** again; moving it back to the sandbox restores the level it had there.
+
+The network of the sandbox is chosen in the same panel; see
+[Trusted Network](trusted-network.md#per-session-network).
 
 ## Plan mode
 
@@ -42,21 +60,22 @@ The server checks the mode on every tool call, before the tool runs, so a
 client cannot step around it:
 
 - the tool registry's gate refuses side effects in plan mode and asks before
-  edits in **Ask** mode;
+  edits in **Ask** mode, except edits that stay inside a sandbox;
 - prompts that tools raise themselves (commands, MCP calls, edits with
   `tools.fs.require_approval`) go through the approval manager, which runs
-  them without asking in **Bypass**, runs edits in **Accept edits** and
-  **Auto**, and lets the auto-mode model judge the rest in **Auto**.
+  them without asking in **No confirmation**, runs edits in **Auto**, and
+  lets the auto-mode model judge the rest in **Auto**.
 
 Sub-agents started with `spawn_agent`, including background tasks, run under
 their parent session's mode. Commands matching a dangerous pattern (`rm -rf
-/`, force pushes…) always reach you, even in **Bypass**.
+/`, force pushes…) always reach you on the machine, even in **No
+confirmation**.
 
 ## Configuration and API
 
 ```toml
 [tools]
-permission_mode = "accept_edits"   # default | accept_edits | plan | auto | bypass
+permission_mode = "default"   # default | plan | auto | bypass
 ```
 
 Set a session's mode with `sessions.patch`:

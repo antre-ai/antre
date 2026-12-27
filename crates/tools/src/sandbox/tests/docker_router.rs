@@ -1414,3 +1414,24 @@ async fn backends_without_a_container_network_keep_their_backend() {
         SandboxConfig::default().network
     );
 }
+
+#[tokio::test]
+async fn edits_inside_the_sandbox_home_stay_in_the_sandbox() {
+    let router = router_with_real_backend(SandboxConfig::default());
+    assert!(
+        router
+            .edit_stays_in_sandbox("main", std::path::Path::new("/home/sandbox/a.rs"))
+            .await
+    );
+    assert!(
+        !router
+            .edit_stays_in_sandbox("main", &antre_config::data_dir().join("MEMORY.md"))
+            .await
+    );
+    router.set_override("main", false).await;
+    assert!(
+        !router
+            .edit_stays_in_sandbox("main", std::path::Path::new("/home/sandbox/a.rs"))
+            .await
+    );
+}

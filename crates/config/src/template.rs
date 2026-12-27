@@ -673,13 +673,13 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 
 # ── Permission mode ──────────────────────────────────────────────────────────
 # What a session may do without asking, until the session picks another mode in
-# the composer: "default" (ask before edits), "accept_edits", "plan"
+# the composer: "default" (ask before edits that reach the host), "plan"
 # (read-only until you approve a plan), "auto" (a fast model reviews risky
-# calls) or "bypass" (no prompts except dangerous commands).
-# See docs: permission-modes.md.
+# calls) or "bypass" (no prompts except dangerous commands). The former
+# "accept_edits" reads as "default". See docs: permission-modes.md.
 
 # [tools]
-# permission_mode = "accept_edits"
+# permission_mode = "default"
 
 # ── Maps ─────────────────────────────────────────────────────────────────────
 
