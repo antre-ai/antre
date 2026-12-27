@@ -704,6 +704,13 @@ first. A workspace file created on the host afterwards (a first `MEMORY.md`)
 changes the container's mount fingerprint, so the container is recreated on
 its next use.
 
+File tools (`Write`, `Edit`, `MultiEdit`) follow the same access. With
+`workspace_mount = "ro"` they refuse to change these entries and say so; the
+user edits them on the host or in the settings. With `"rw"`, a top-level file
+such as `AGENTS.md` is rewritten in place, because each file has its own bind
+mount and a file replaced on the host would leave the container reading the
+old one.
+
 ## Managed Files mount
 
 [Managed Files](managed-files.md) use a separate mount from the Antre

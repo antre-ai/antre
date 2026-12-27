@@ -38,6 +38,9 @@ use {
             canonical_sandbox_packages, tail_lines, truncate_output_for_display,
         },
         workspace_entries::create_writable_dirs,
+        workspace_write::{
+            WorkspaceWrite, overwrite_in_place, read_only_payload, workspace_write_on_host,
+        },
     },
     crate::{
         error::{Error, Result},
@@ -1203,6 +1206,20 @@ impl Sandbox for DockerSandbox {
                     .await;
             },
             ManagedFilesPath::Unmanaged => {},
+        }
+
+        match workspace_write_on_host(&self.config, Some(self.cli), Path::new(file_path)) {
+            Some(WorkspaceWrite::ReadOnly { installed }) => {
+                return Ok(Some(read_only_payload(file_path, installed)));
+            },
+            Some(WorkspaceWrite::Host {
+                path,
+                in_place: true,
+            }) => {
+                overwrite_in_place(path, content).await?;
+                return Ok(None);
+            },
+            Some(WorkspaceWrite::Host { .. }) | None => {},
         }
 
         if let Some(host_path) = self.mounted_host_path(id, file_path) {

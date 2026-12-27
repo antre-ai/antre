@@ -2139,6 +2139,7 @@ dependencies = [
  "ignore",
  "image",
  "ipnet",
+ "libc",
  "mockito",
  "pdf-extract",
  "regex",

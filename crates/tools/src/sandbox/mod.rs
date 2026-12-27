@@ -27,6 +27,7 @@ pub(crate) mod types;
 pub(crate) mod vercel;
 pub(crate) mod wasm;
 pub(crate) mod workspace_entries;
+pub(crate) mod workspace_write;
 
 #[cfg(test)]
 mod tests;

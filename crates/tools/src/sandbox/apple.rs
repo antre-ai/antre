@@ -39,6 +39,10 @@ use super::types::{
     truncate_output_for_display,
 };
 #[cfg(target_os = "macos")]
+use super::workspace_write::{
+    WorkspaceWrite, overwrite_in_place, read_only_payload, workspace_write_on_host,
+};
+#[cfg(target_os = "macos")]
 use crate::error::{Error, Result};
 #[cfg(target_os = "macos")]
 use crate::exec::{ExecOpts, ExecResult};
@@ -1215,6 +1219,24 @@ impl Sandbox for AppleContainerSandbox {
                 return command_write_file(self, id, file_path, content).await;
             },
             ManagedFilesPath::Unmanaged => {},
+        }
+
+        match workspace_write_on_host(
+            &self.config,
+            Some("container"),
+            std::path::Path::new(file_path),
+        ) {
+            Some(WorkspaceWrite::ReadOnly { installed }) => {
+                return Ok(Some(read_only_payload(file_path, installed)));
+            },
+            Some(WorkspaceWrite::Host {
+                path,
+                in_place: true,
+            }) => {
+                overwrite_in_place(path, content).await?;
+                return Ok(None);
+            },
+            Some(WorkspaceWrite::Host { .. }) | None => {},
         }
 
         if let Some(host_path) = self.mounted_host_path(id, file_path) {
