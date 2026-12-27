@@ -402,17 +402,25 @@ test.describe("What the server refuses in a session", () => {
 		);
 		const { errors, rpc } = await openChat(page, { answers: { "sessions.switch": switchAnswer } });
 		const patch = await holdRpc(page, "sessions.patch");
-		const sandbox = page.getByRole("button", { name: /^Sandbox: / });
+		const chip = page.locator("#agentModeChip");
+		const panel = page.getByRole("dialog", { name: "Where the agent works and when it asks", exact: true });
 		const image = page.getByRole("button", { name: /^Sandbox image: / });
-		const inside = page.getByRole("menuitemradio", { name: /^Run commands in the sandbox/ });
+		const moveToSandbox = async () => {
+			await chip.click();
+			await panel.getByRole("radio", { name: "Sandbox", exact: true }).click();
+		};
+		const closePanel = async () => {
+			await page.keyboard.press("Escape");
+			await expect(panel).toBeHidden();
+		};
 		const failed = toast(page, `Could not change the sandbox of the session: ${WHY}`);
 
-		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
-		await sandbox.click();
-		await inside.click();
+		await expect(chip).toHaveText(/^Machine · /);
+		await moveToSandbox();
 		await patch.answer(REFUSED);
 		await expect(failed).toBeVisible();
-		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
+		await closePanel();
+		await expect(chip).toHaveText(/^Machine · /);
 		await page.getByTestId("toast").getByRole("button", { name: "Dismiss", exact: true }).click();
 
 		for (const name of [/^mine:latest/, /^Docker/]) {
@@ -426,17 +434,17 @@ test.describe("What the server refuses in a session", () => {
 		}
 
 		// An answer that comes once another session is open is not about that one.
-		await sandbox.click();
-		await inside.click();
+		await moveToSandbox();
+		await closePanel();
 		await page.evaluate(() => window.__antre_modules.sessions.switchSession("session:other"));
 		await waitForChatSessionReady(page);
 		await patch.answer({ sandbox_enabled: true });
 		expect(rpc.params("sessions.patch").at(-1).key).toBe("main");
-		await expect(sandbox).toHaveAccessibleName("Sandbox: Direct");
-		await sandbox.click();
-		await inside.click();
+		await expect(chip).toHaveText(/^Machine · /);
+		await moveToSandbox();
 		await patch.answer({ sandbox_enabled: true });
-		await expect(sandbox).toHaveAccessibleName("Sandbox: Sandboxed");
+		await closePanel();
+		await expect(chip).toHaveText(/^Sandbox · /);
 		expect(errors).toEqual([]);
 	});
 

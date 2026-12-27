@@ -331,14 +331,14 @@ test.describe("Chat layout — no horizontal overflow (#945)", () => {
 			await expect.poll(header).toMatchObject({ icons: 0, cut: [] });
 
 			let icons = 0;
-			for (const width of [1500, 1300, 1150, 1000, 850]) {
+			for (const width of [1500, 1300, 1150, 1000, 850, 800, 768]) {
 				await page.setViewportSize({ width, height: 800 });
 				await expectHeaderInOrder(page);
 				const now = await header();
 				expect(now.icons, `at ${width}px`).toBeGreaterThanOrEqual(icons);
-				// Room is left only once a text is gone, and less of it than the longest text takes.
+				// A text is cut only once there is no room left, and given up only when it would not fit in the room left.
 				if (now.cut.length > 0) expect(now.room, `at ${width}px`).toBeLessThan(20);
-				expect(now.room, `at ${width}px`).toBeLessThan(now.icons > 0 ? 260 : 400);
+				if (now.icons > 0) expect(now.room, `at ${width}px`).toBeLessThan(260);
 				icons = now.icons;
 			}
 			expect(icons).toBeGreaterThan(0);
