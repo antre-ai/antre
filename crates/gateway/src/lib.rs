@@ -99,6 +99,8 @@ pub mod session_types;
 pub mod share_store;
 pub(crate) mod shell_tasks;
 pub mod side_panes;
+#[cfg(feature = "trusted-network")]
+pub(crate) mod site_approval;
 pub mod state;
 pub mod status_line;
 #[cfg(feature = "tailscale")]

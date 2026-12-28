@@ -104,7 +104,8 @@ pub(crate) async fn mode_for(state: &GatewayState, session_key: &str) -> Permiss
 /// it, `None` leaves it to the auto-mode model or the user.
 pub(crate) fn mode_allows_prompt(mode: PermissionMode, kind: ReviewKind) -> Option<bool> {
     match (mode, kind) {
-        (PermissionMode::Bypass, ReviewKind::Plan) => None,
+        // Bypass never asks for sites: they stay blocked (`site_approval`).
+        (PermissionMode::Bypass, ReviewKind::Plan | ReviewKind::Site) => None,
         (PermissionMode::Bypass, _) => Some(true),
         (PermissionMode::Auto, ReviewKind::FileChange) => Some(true),
         _ => None,
@@ -419,6 +420,13 @@ mod tests {
             None
         );
         assert_eq!(mode_allows_prompt(PermissionMode::Plan, Plan), None);
+        for mode in [
+            PermissionMode::Bypass,
+            PermissionMode::Auto,
+            PermissionMode::Default,
+        ] {
+            assert_eq!(mode_allows_prompt(mode, ReviewKind::Site), None, "{mode:?}");
+        }
     }
 
     #[test]

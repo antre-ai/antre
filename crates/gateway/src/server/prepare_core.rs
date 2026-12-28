@@ -924,12 +924,19 @@ pub async fn prepare_gateway_core_with_profile(
         tokio::sync::mpsc::channel::<antre_network_filter::NetworkAuditEntry>(1024);
     #[cfg(feature = "trusted-network")]
     let trusted_proxy = if needs_trusted_proxy(profile, &sandbox_config) {
+        // Bounds the wait whatever the prompter does: past the approval
+        // timeout, plus the auto-mode review.
         let domain_mgr = Arc::new(
             antre_network_filter::domain_approval::DomainApprovalManager::new(
                 &sandbox_config.trusted_domains,
-                std::time::Duration::from_secs(30),
+                approval_manager.timeout + std::time::Duration::from_secs(30),
             ),
         );
+        domain_mgr.set_prompter(Arc::new(crate::site_approval::GatewaySitePrompter::new(
+            Arc::clone(&deferred_state),
+            Arc::clone(&approval_manager),
+            crate::site_approval::SiteStore::new(db_pool.clone()),
+        )));
         let requested_port = config.tools.exec.sandbox.proxy_port.unwrap_or(0);
         match antre_network_filter::proxy::NetworkProxyServer::bind(
             ([0, 0, 0, 0], requested_port).into(),

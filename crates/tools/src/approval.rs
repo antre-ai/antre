@@ -498,12 +498,13 @@ struct PendingApproval {
     expires_at_ms: u64,
     tx: oneshot::Sender<ApprovalDecision>,
     /// "Always allow" adds an entry to the allowlist. False for requests
-    /// whose caller remembers the answer itself (MCP tools).
+    /// whose caller remembers the answer itself (MCP tools, sites).
     remember_command: bool,
+    site: Option<String>,
 }
 
 /// Serializable summary of a pending approval request.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PendingApprovalView {
     pub id: String,
     pub command: String,
@@ -519,6 +520,9 @@ pub struct PendingApprovalView {
     /// the request can only be allowed once.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub always_options: Vec<String>,
+    /// `host:port` when the sandbox asks to reach a site outside the list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<String>,
 }
 
 fn now_epoch_ms() -> u64 {
@@ -689,6 +693,7 @@ impl ApprovalManager {
             session_key: session_key.map(str::to_string),
             expires_at_ms,
             always_options: always_options(command),
+            site: None,
         };
         if let Some(broadcaster) = broadcaster
             && let Err(error) = broadcaster.broadcast_pending(&view).await
@@ -834,7 +839,7 @@ impl ApprovalManager {
         session_key: Option<&str>,
         reason: Option<String>,
     ) -> (String, oneshot::Receiver<ApprovalDecision>) {
-        self.create_request_inner(command, session_key, reason, true)
+        self.create_request_inner(command, session_key, reason, true, None)
             .await
     }
 
@@ -847,8 +852,61 @@ impl ApprovalManager {
         session_key: Option<&str>,
         reason: Option<String>,
     ) -> (String, oneshot::Receiver<ApprovalDecision>) {
-        self.create_request_inner(description, session_key, reason, false)
+        self.create_request_inner(description, session_key, reason, false, None)
             .await
+    }
+
+    /// Ask the user whether the sandbox of `session_key` may reach `site`
+    /// (`host:port`), outside the configured list. Returns the decision and
+    /// whether it was "always allow", which the caller remembers.
+    pub async fn request_site_and_wait(
+        &self,
+        site: &str,
+        session_key: &str,
+        reason: Option<String>,
+        broadcaster: &Arc<dyn ApprovalBroadcaster>,
+    ) -> (ApprovalDecision, bool) {
+        let description = format!("open {site} from the sandbox");
+        let (request_id, receiver) = self
+            .create_request_inner(
+                &description,
+                Some(session_key),
+                reason.clone(),
+                false,
+                Some(site.to_string()),
+            )
+            .await;
+        let expires_at_ms = self
+            .pending
+            .read()
+            .await
+            .get(&request_id)
+            .map(|pending| pending.expires_at_ms)
+            .unwrap_or_default();
+        let view = PendingApprovalView {
+            id: request_id.clone(),
+            command: description.clone(),
+            reason,
+            session_key: Some(session_key.to_string()),
+            expires_at_ms,
+            always_options: vec![description],
+            site: Some(site.to_string()),
+        };
+        if let Err(error) = broadcaster.broadcast_pending(&view).await {
+            warn!(%error, "failed to broadcast site approval request");
+        }
+        let decision = self.wait_for_decision(receiver).await;
+        if decision == ApprovalDecision::Timeout {
+            self.pending.write().await.remove(&request_id);
+        }
+        let always = self.take_always(&request_id).await;
+        if let Err(error) = broadcaster
+            .broadcast_resolved(&request_id, &decision, Some(session_key))
+            .await
+        {
+            warn!(%error, "failed to broadcast site approval resolution");
+        }
+        (decision, always)
     }
 
     /// Whether the external request `id` was approved with "always allow".
@@ -863,6 +921,7 @@ impl ApprovalManager {
         session_key: Option<&str>,
         reason: Option<String>,
         remember_command: bool,
+        site: Option<String>,
     ) -> (String, oneshot::Receiver<ApprovalDecision>) {
         let id = uuid::Uuid::new_v4().to_string();
         let (tx, rx) = oneshot::channel();
@@ -877,6 +936,7 @@ impl ApprovalManager {
                 expires_at_ms: now_epoch_ms().saturating_add(timeout_ms),
                 tx,
                 remember_command,
+                site,
             });
         debug!(id = %id, command, session_key, "approval request created");
         (id, rx)
@@ -954,6 +1014,7 @@ impl ApprovalManager {
                 } else {
                     vec![pending.command.clone()]
                 },
+                site: pending.site.clone(),
             })
             .collect();
         requests.sort_by(|left, right| left.id.cmp(&right.id));

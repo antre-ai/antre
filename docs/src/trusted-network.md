@@ -97,6 +97,23 @@ own in the composer, in the panel of **Sandbox · …**: **Off** (`blocked`),
 - It governs the sandbox only. Antre's own web tools (`web_fetch`, search)
   follow the server policy.
 
+### Sites outside the list
+
+With **Your list**, a site outside `trusted_domains` follows the session's
+[permission level](permission-modes.md#in-a-sandbox): **Ask** puts it to
+you in the chat of the session, **Auto** lets a fast model decide and asks
+only for the sites it flags, **Plan first** and **No confirmation** keep it
+blocked.
+
+- **Allow once** opens the site to that session for ten minutes, so the many
+  connections of one command ask a single time.
+- **Always allow** opens it to that session from now on, across restarts. It
+  is stored in `antre.db` (`sandbox_trusted_sites`), not added to
+  `trusted_domains`: other sessions are still asked.
+- Unanswered, the request is refused when the approval times out
+  (`tools.exec` approval timeout, two minutes by default).
+- Requests for the same site while one is asked wait for that answer.
+
 ### Domain patterns
 
 The `trusted_domains` list supports three pattern types:
@@ -120,13 +137,29 @@ For each connection the proxy:
 
 1. Extracts the target domain from the `CONNECT` request (or `Host` header
    for plain HTTP).
-2. Checks the domain against the allowlist in `DomainApprovalManager`.
-3. If **allowed** — opens a TCP tunnel to the target and relays data
-   bidirectionally.
-4. If the domain is **not on the list** — holds the request for 30 seconds,
-   then returns `403 Forbidden` and logs a `timeout`. The wait is for an
-   approval, which no page or command can give yet: add the domain to
-   `trusted_domains` and restart.
+2. Finds the session it comes from (below).
+3. Checks the domain against `trusted_domains`, then against what that
+   session allowed, and otherwise asks as the session's level says.
+4. If **allowed**, opens a TCP tunnel to the target and relays data
+   bidirectionally. Otherwise it answers `403 Forbidden`.
+
+### Which session a request comes from
+
+Each session gets a random token when its sandbox is set up. Commands in a
+Docker, Podman or Apple Container sandbox get the proxy as
+`http://antre:<token>@host:port`, so clients send the token in
+`Proxy-Authorization`. The proxy strips that header before forwarding a
+request, so sites never see it.
+
+- A request without credentials is answered `407 Proxy Authentication
+  Required`, so clients that wait to be challenged send them; one with an
+  unknown token gets `403`. Either way only `trusted_domains` applies to it,
+  and nobody is asked.
+- A token names one session: a session cannot be asked, or answer, for
+  another. Deleting the session revokes its token; a restart issues new
+  ones.
+- OS sandboxes and Antre's own web tools send no token: for them, sites
+  outside the list are refused.
 
 Both allowed and refused requests are recorded in the network audit log.
 
@@ -146,7 +179,7 @@ accessible from:
 | Field | Description |
 |-------|-------------|
 | `timestamp` | ISO 8601 timestamp (RFC 3339) |
-| `session` | Address of the client that asked |
+| `session` | The session the request came from, else the address of the client |
 | `domain` | Target domain name |
 | `port` | Target port number |
 | `protocol` | `http_connect` (a tunnel: HTTPS, WebSocket) or `http_forward` (plain HTTP) |

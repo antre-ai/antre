@@ -17,6 +17,8 @@ pub enum ReviewKind {
     Publish,
     /// Driving an emulator or a desktop window on the gateway host.
     DeviceControl,
+    /// A site outside the trusted list, asked for from the sandbox.
+    Site,
 }
 
 impl ReviewKind {
@@ -30,6 +32,7 @@ impl ReviewKind {
             Self::Plan => "plan",
             Self::Publish => "outward action (push, pull request comment)",
             Self::DeviceControl => "control of an emulator or desktop window on the host",
+            Self::Site => "connection from the sandbox to a site outside the trusted list",
         }
     }
 }

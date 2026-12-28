@@ -191,6 +191,7 @@ impl ApprovalBroadcaster for GatewayApprovalBroadcaster {
             session_key: session_key.map(str::to_string),
             expires_at_ms: 0,
             always_options: always_options(command),
+            site: None,
         })
         .await
     }
@@ -248,6 +249,7 @@ fn approval_requested_payload(request: &PendingApprovalView) -> Value {
         "sessionKey": request.session_key,
         "expiresAtMs": expires_at_ms,
         "alwaysOptions": request.always_options,
+        "site": request.site,
     })
 }
 
@@ -321,11 +323,13 @@ mod tests {
             session_key: Some("s1".into()),
             expires_at_ms: 42,
             always_options: always_options("make"),
+            site: None,
         });
         assert_eq!(payload["requestId"], "r1");
         assert_eq!(payload["sessionKey"], "s1");
         assert_eq!(payload["expiresAtMs"], 42);
         assert_eq!(payload["alwaysOptions"], serde_json::json!(["make"]));
+        assert!(payload["site"].is_null());
 
         let without_expiry = approval_requested_payload(&PendingApprovalView {
             id: "r2".into(),
@@ -334,6 +338,7 @@ mod tests {
             session_key: None,
             expires_at_ms: 0,
             always_options: Vec::new(),
+            site: None,
         });
         assert!(without_expiry["expiresAtMs"].is_null());
     }

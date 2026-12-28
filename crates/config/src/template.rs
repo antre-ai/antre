@@ -738,6 +738,8 @@ loopback_http = true                # Plain HTTP on loopback binds: http://local
 # os_write_paths = []               # Extra host paths writable in the OS sandbox
 # no_network = true                 # Disable network access in sandbox
 # network = "trusted"              # "blocked" | "trusted" | "bypass"; a session may choose its own
+# trusted_domains = ["github.com", "*.npmjs.org"] # "trusted": these pass; other sites follow
+                                    # the session's permission level (asked, reviewed or blocked)
 # proxy_port = 18791                # Trusted-network egress proxy port (default: ephemeral, picked at startup)
 # image = "custom-image:tag"        # Custom Docker image (default: auto-built)
 # packages = [...]                  # Packages installed in sandbox containers

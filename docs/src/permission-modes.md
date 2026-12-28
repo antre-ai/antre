@@ -37,7 +37,17 @@ confirmation** is filled in orange. Moving a session to the machine sets
 **Ask** again; moving it back to the sandbox restores the level it had there.
 
 The network of the sandbox is chosen in the same panel; see
-[Trusted Network](trusted-network.md#per-session-network).
+[Trusted Network](trusted-network.md#per-session-network). With **Your
+list**, a site outside the list follows the level:
+
+| Level | A site outside the list |
+| --- | --- |
+| **Plan first** | blocked |
+| **Ask** | asked, in the chat of the session: allow once (for ten minutes), always (for this session) or deny |
+| **Auto** | a fast model decides; it asks you only for sites it judges risky |
+| **No confirmation** | blocked, without asking |
+
+See [Trusted Network](trusted-network.md#sites-outside-the-list).
 
 ## Plan mode
 

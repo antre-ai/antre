@@ -111,6 +111,7 @@ impl GatewayMcpHost {
             } else {
                 Vec::new()
             },
+            site: None,
         };
         if let Err(error) = self.broadcaster.broadcast_pending(&view).await {
             warn!(%error, "failed to broadcast MCP approval request");
