@@ -157,10 +157,16 @@ function anchorRow(box: HTMLElement, keep: "top" | "bottom"): { el: HTMLElement;
 	return last ? { el: last, top: last.getBoundingClientRect().top } : null;
 }
 
-/** After the window moved, put `kept` back where it was so the reader does not jump. */
+/**
+ * After the window moved, put `kept` back where it was so the reader does not jump.
+ * Preact draws the moved window in a microtask queued by `setAnchor`, so this one
+ * runs after it and before the frame is painted.
+ */
 function restoreAfterSlide(box: HTMLElement, kept: { el: HTMLElement; top: number } | null): void {
-	if (!(kept && box.contains(kept.el))) return;
-	box.scrollTop += kept.el.getBoundingClientRect().top - kept.top;
+	void Promise.resolve().then(() => {
+		if (!(kept && box.contains(kept.el))) return;
+		box.scrollTop += kept.el.getBoundingClientRect().top - kept.top;
+	});
 }
 
 /**
@@ -180,7 +186,7 @@ export function updateWindowForScroll(box: HTMLElement, all: TranscriptItem[]): 
 		const newEnd = Math.min(all.length, newStart + WINDOW_MAX);
 		const kept = anchorRow(box, "top");
 		setAnchor(all, newStart, newEnd, false);
-		requestAnimationFrame(() => restoreAfterSlide(box, kept));
+		restoreAfterSlide(box, kept);
 		return { wantsOlderPage: false };
 	}
 	if (nearBottom && end < all.length) {
@@ -189,7 +195,7 @@ export function updateWindowForScroll(box: HTMLElement, all: TranscriptItem[]): 
 		const newStart = Math.max(0, newEnd - WINDOW_MAX);
 		const kept = anchorRow(box, "bottom");
 		setAnchor(all, newStart, newEnd, atTail);
-		requestAnimationFrame(() => restoreAfterSlide(box, kept));
+		restoreAfterSlide(box, kept);
 		return { wantsOlderPage: false };
 	}
 	// At the top of everything mounted, with more history to fetch.
