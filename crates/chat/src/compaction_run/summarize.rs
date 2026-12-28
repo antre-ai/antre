@@ -291,7 +291,8 @@ fn call_failed(kind: ProviderErrorKind, message: String) -> CompactionRunError {
     }
 }
 
-fn cut_at_line(text: &str, max_chars: usize) -> String {
+/// Cut `text` to `max_chars` at the last full line.
+pub(super) fn cut_at_line(text: &str, max_chars: usize) -> String {
     if text.len() <= max_chars {
         return text.to_string();
     }
